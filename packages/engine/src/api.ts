@@ -203,7 +203,13 @@ export interface Targets {
   readonly hdr: GPUTexture;
   /** Last frame's `hdr`, or its TAA result. */
   readonly history: GPUTexture;
+  /**
+   * rgba16float, 3D, `FOG_SIZE`: light scattered between the camera and a point, and the part of what
+   * is behind it that the air swallows. Written before `composite`; read it with `fog_at`.
+   */
+  readonly fog: GPUTexture;
 }
+export const FOG_SIZE = [160, 90, 64] as const;
 
 /** Everything a feature gets when created. */
 export interface EngineContext {
