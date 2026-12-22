@@ -6,13 +6,17 @@ export function createHistory(floats: number) {
   const current = new Float32Array(floats);
   const previous = new Float32Array(floats); // between flushes: what was last drawn
   let written = false;
+  let writes = 0;
   let drawn = false;
   let behind = false; // the GPU's previous still differs from current
   return {
     write(matrices: Float32Array): void {
       current.set(matrices);
       written = true;
+      writes++;
     },
+    /** Written at most once: textures and puddles may be anchored to where it stands. */
+    isStatic: (): boolean => writes <= 1,
     flush(upload: (which: 0 | 1, data: Float32Array<ArrayBuffer>) => void): void {
       if (written) {
         if (!drawn) previous.set(current);

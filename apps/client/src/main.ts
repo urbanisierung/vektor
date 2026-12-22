@@ -1,10 +1,12 @@
 import { createDevices, createEngine, type Quality, type Tier } from "@vektor/engine";
-import { loadSim, TICK_HZ } from "@vektor/sim-wasm";
+import { loadSim, Match, TICK_HZ } from "@vektor/sim-wasm";
 import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
 import { createContent } from "./content";
 import type { GameFrame } from "./frame";
 import { createGame } from "./game";
 import { readControls } from "./game/controls";
+import { loadSettings } from "./game/settings";
+import { ui } from "./game/ui";
 import { shoot, shotFrom } from "./shot";
 
 const TICK = 1 / TICK_HZ;
@@ -20,7 +22,7 @@ function element<T extends HTMLElement>(id: string, type: new () => T): T {
 /** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
 function qualityFrom(params: URLSearchParams): Partial<Quality> {
   const quality: Partial<Quality> = {};
-  const tier = params.get("tier") as Tier | null;
+  const tier = (params.get("tier") as Tier | null) ?? loadSettings().tier;
   if (tier) quality.tier = tier;
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
@@ -69,7 +71,8 @@ async function start(): Promise<void> {
   const loop = (now: number): void => {
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
-    owed += dt;
+    // Offline, a menu pauses the world.
+    if (sim.match[Match.online] || !ui.menuOpen) owed += dt;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;
     sim.setInput(readControls(devices));

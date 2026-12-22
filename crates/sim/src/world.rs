@@ -62,9 +62,34 @@ impl World {
     pub fn step(&mut self, inputs: &[Input; MAX_CARS]) {
         self.event_len = 0;
         self.tick = self.tick.wrapping_add(1);
-        for (car, input) in self.cars.iter_mut().zip(inputs) {
+        let mut controls = [vehicle::Controls::default(); MAX_CARS];
+        for ((car, input), ctl) in self.cars.iter_mut().zip(inputs).zip(&mut controls) {
             if car.active {
-                vehicle::step(car, *input, &self.level);
+                *ctl = vehicle::begin(car, *input, &self.level);
+            }
+        }
+        for _ in 0..vehicle::SUBSTEPS {
+            for (car, ctl) in self.cars.iter_mut().zip(&mut controls) {
+                if car.active {
+                    vehicle::substep(car, ctl, &self.level);
+                }
+            }
+            for car in self.cars.iter_mut().filter(|c| c.active) {
+                vehicle::integrate(car, &self.level);
+            }
+        }
+        for (slot, ctl) in controls.iter().enumerate() {
+            if !self.cars[slot].active {
+                continue;
+            }
+            if let Some(land) = vehicle::end(&mut self.cars[slot], ctl) {
+                self.emit(Event {
+                    kind: EventKind::Land,
+                    car: slot as u32,
+                    pos: land.pos,
+                    normal: land.normal,
+                    strength: land.speed,
+                });
             }
         }
     }
