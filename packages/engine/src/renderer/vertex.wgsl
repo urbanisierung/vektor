@@ -8,18 +8,48 @@ struct MaterialData {
   porosity: f32,
   tiling: f32,
   layer: f32,
+  opacity: f32,
+  pad0: f32,
+  pad1: f32,
+  pad2: f32,
 }
-@group(1) @binding(0) var<storage, read> transforms: array<mat4x4f>;
-@group(1) @binding(1) var<storage, read> instances: array<u32>;
-@group(1) @binding(2) var<uniform> material: MaterialData;
-// Nonzero while the transforms have only been written once.
-@group(1) @binding(4) var<uniform> static_transforms: u32;
+// The draw list (cull.ts) and the pieces it names (geometry.ts).
+@group(1) @binding(0) var<storage, read> geometry: array<u32>; // vertices, indices, cluster records
+@group(1) @binding(1) var<storage, read> transforms: array<mat4x4f>; // current half, previous half
+@group(1) @binding(2) var<storage, read> pieces: array<vec4u>; // cluster, matrix, material, batch
+@group(1) @binding(3) var<storage, read> visible: array<u32>; // piece | view << 24
+@group(1) @binding(4) var<storage, read> materials: array<MaterialData>;
+// The fragment's own entry, set first thing by every fragment shader.
+var<private> material: MaterialData;
 
-struct VertexInput {
-  @builtin(instance_index) instance: u32,
-  @location(0) position: vec3f,
-  @location(1) normal: vec3f,
-  @location(2) uv: vec2f,
+struct Pulled {
+  position: vec3f,
+  normal: vec3f,
+  uv: vec2f,
+  transform: u32,
+  material: u32,
+  is_static: bool,
+  view: u32,
+  valid: bool, // false for the vertices that fill a cluster up to 64 triangles
+}
+
+fn pull(vertex: u32, instance: u32) -> Pulled {
+  let entry = visible[instance];
+  let piece = pieces[entry & 0xffffffu];
+  let cluster = piece.x;
+  // Record words 8 to 10: first index, triangle count, first vertex.
+  let valid = vertex < geometry[cluster + 9u] * 3u;
+  let at = geometry[cluster + 10u] + geometry[geometry[cluster + 8u] + select(0u, vertex, valid)] * 8u;
+  return Pulled(
+    bitcast<vec3f>(vec3u(geometry[at], geometry[at + 1u], geometry[at + 2u])),
+    bitcast<vec3f>(vec3u(geometry[at + 3u], geometry[at + 4u], geometry[at + 5u])),
+    bitcast<vec2f>(vec2u(geometry[at + 6u], geometry[at + 7u])),
+    piece.y,
+    piece.z & 0x7fffffffu,
+    (piece.z >> 31u) != 0u,
+    entry >> 24u,
+    valid,
+  );
 }
 
 struct Varying {
@@ -35,6 +65,7 @@ struct Varying {
   @location(6) @interpolate(flat) axis_y: vec3f,
   @location(7) @interpolate(flat) axis_z: vec3f,
   @location(8) previous_clip: vec4f, // prepass only
+  @location(9) @interpolate(flat) material: u32,
 }
 
 fn cofactor(m: mat4x4f) -> mat3x3f {
@@ -53,17 +84,17 @@ fn clip_position(world: vec4f) -> vec4f {
   return g.view_proj * world;
 }
 
-fn vary(in: VertexInput) -> Varying {
-  let m = transforms[instances[in.instance]];
+fn vary(in: Pulled) -> Varying {
+  let m = transforms[in.transform];
   let world = world_position(m, in.position);
   let scale = max(vec3f(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3f(1e-6));
   let rotation = mat3x3f(m[0].xyz / scale.x, m[1].xyz / scale.y, m[2].xyz / scale.z);
   var out: Varying;
-  out.clip = clip_position(world);
+  out.clip = select(vec4f(0.0), clip_position(world), in.valid);
   out.world = world.xyz;
   out.normal = cofactor(m) * in.normal;
   out.object = in.position * scale;
-  if static_transforms != 0u {
+  if in.is_static {
     // Shift by the translation so the pattern runs on from one slab to the next.
     out.object += m[3].xyz * rotation;
   }
@@ -72,5 +103,6 @@ fn vary(in: VertexInput) -> Varying {
   out.axis_x = rotation[0];
   out.axis_y = rotation[1];
   out.axis_z = rotation[2];
+  out.material = in.material;
   return out;
 }

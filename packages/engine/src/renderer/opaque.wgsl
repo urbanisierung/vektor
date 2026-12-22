@@ -3,8 +3,8 @@
 @group(2) @binding(1) var reflection_map: texture_2d<f32>;
 
 @vertex
-fn vs(in: VertexInput) -> Varying {
-  return vary(in);
+fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Varying {
+  return vary(pull(vertex, instance));
 }
 
 // Radiance arriving from direction r where the screen has no reflection.
@@ -14,6 +14,7 @@ fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {
 
 @fragment
 fn fs(in: Varying) -> @location(0) vec4f {
+  material = materials[in.material];
   let footprint = length(fwidth(in.object));
   let s = surface(in);
   let n = s.normal;

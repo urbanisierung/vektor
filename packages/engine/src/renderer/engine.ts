@@ -84,7 +84,7 @@ export async function createEngine({
     roll: 0,
   };
 
-  const scene = createScene(context, stats);
+  const scene = createScene(context, stats, camera);
   const particles = createParticles(context);
   const features: Feature[] = [
     scene.feature,

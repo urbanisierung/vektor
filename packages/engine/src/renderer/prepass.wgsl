@@ -1,10 +1,9 @@
-@group(1) @binding(3) var<storage, read> previous_transforms: array<mat4x4f>;
-
 @vertex
-fn vs(in: VertexInput) -> Varying {
+fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Varying {
+  let in = pull(vertex, instance);
   var out = vary(in);
-  let before = world_position(previous_transforms[instances[in.instance]], in.position);
-  out.previous_clip = g.prev_view_proj * before;
+  let previous = transforms[in.transform + arrayLength(&transforms) / 2u];
+  out.previous_clip = g.prev_view_proj * world_position(previous, in.position);
   return out;
 }
 
@@ -15,6 +14,7 @@ struct Prepass {
 
 @fragment
 fn fs(in: Varying) -> Prepass {
+  material = materials[in.material];
   let s = surface(in);
   var velocity = vec2f(0.0);
   // Not in front of last frame's camera (or not drawn then, an all-zero matrix): no motion known.
