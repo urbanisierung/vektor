@@ -20,9 +20,18 @@ export interface Material {
   clearcoat?: number;
   /** HDR, same unit as light colour. Default black. */
   emissive?: Rgb;
-  /** Layer in `setMaterialTextures`, -1 for none. Default -1. */
+  /**
+   * Layer in `setMaterialTextures`, -1 for none. Default -1. With a layer: base colour is
+   * `baseColor * albedo.rgb`, roughness is `roughness * surface.b` (so use roughness 1 to get the
+   * texture's own), `surface.a` darkens ambient light and environment reflections only, and
+   * `albedo.a` is the height that decides where water stands.
+   */
   layer?: number;
-  /** Texture repeats per metre, triplanar in object space. 0 uses mesh UVs. Default 0. */
+  /**
+   * Texture repeats per metre, triplanar in object space, with the repetition broken up. 0 uses mesh
+   * UVs. Default 0. Transforms written only once are static, and their pattern runs on across
+   * neighbouring instances; written again, it sticks to the object.
+   */
   tiling?: number;
   /** How much rain changes it: 0 dry, 1 puddles. Scaled by `environment.wetness`. Default 0. */
   porosity?: number;
@@ -30,11 +39,14 @@ export interface Material {
   opacity?: number;
 }
 
-/** 2D array textures with full mip chains, one layer per surface. */
+/**
+ * 2D array textures with full mip chains, one layer per surface. They stay the caller's: the engine
+ * neither copies nor destroys them.
+ */
 export interface MaterialTextures {
   /** rgba8unorm-srgb: base colour, height in alpha. */
   albedo: GPUTexture;
-  /** rgba8unorm: tangent normal xy, roughness, occlusion. */
+  /** rgba8unorm: tangent normal xy (+x towards +u, +y towards +v), roughness, occlusion. */
   surface: GPUTexture;
 }
 
