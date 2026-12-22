@@ -1,0 +1,114 @@
+// The output pass: sharpening, lens, bloom, exposure, AgX, grain. `SHARPEN` is prepended.
+@group(1) @binding(0) var picture: texture_2d<f32>;
+@group(1) @binding(1) var bloom: texture_2d<f32>;
+@group(1) @binding(2) var<storage, read> adapted: f32;
+
+const BLOOM = 0.05;
+const FRINGE_PIXELS = 1.5;
+const VIGNETTE = 0.2;
+// Makes up for AgX placing middle grey lower than the lighting was made for.
+const EXPOSURE_BIAS = 1.3;
+const LOOK_POWER = 1.25;
+const LOOK_SATURATION = 1.35;
+// How far saturated colours keep their hue instead of AgX's drift towards white.
+const KEEP_HUE = 0.75;
+const GRAIN = 1.5 / 255.0;
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> Fullscreen {
+  return fullscreen(i);
+}
+
+fn luma(c: vec3f) -> f32 {
+  return dot(c, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+fn load(uv: vec2f) -> vec3f {
+  return min(max(textureSampleLevel(picture, linear_clamp, uv, 0.0).rgb, vec3f(0.0)), vec3f(64000.0));
+}
+
+// Contrast-limited sharpening on x / (1 + x): never leaves the neighbourhood's range, so no halos.
+fn sharpening(uv: vec2f, centre: vec3f) -> vec3f {
+  let texel = 1.0 / vec2f(textureDimensions(picture));
+  let e = centre / (1.0 + centre);
+  var low = e;
+  var high = e;
+  var sum = vec3f(0.0);
+  let around = array<vec2f, 4>(vec2f(-1.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, -1.0), vec2f(0.0, 1.0));
+  for (var i = 0; i < 4; i++) {
+    let c = load(uv + around[i] * texel);
+    let t = c / (1.0 + c);
+    low = min(low, t);
+    high = max(high, t);
+    sum += t;
+  }
+  let sharp = clamp(e + SHARPEN * (4.0 * e - sum), low, high);
+  return sharp / max(1.0 - sharp, vec3f(1e-5)) - centre;
+}
+
+// AgX (Troy Sobotka), Benjamin Wrensch's minimal fit.
+fn agx_curve(x: vec3f) -> vec3f {
+  let v = saturate((log2(max(x, vec3f(1e-10))) + 12.47393) / (4.026069 + 12.47393));
+  let v2 = v * v;
+  let v4 = v2 * v2;
+  return 15.5 * v4 * v2 - 40.14 * v4 * v + 31.96 * v4 - 6.868 * v2 * v + 0.4298 * v2 + 0.1191 * v - 0.00232;
+}
+
+// Scene linear to display linear, with a punchy look.
+fn tone_map(color: vec3f) -> vec3f {
+  let inset = mat3x3f(
+    0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+    0.0784335999999992, 0.878468636469772, 0.0784336,
+    0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+  let outset = mat3x3f(
+    1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+    -0.0980208811401368, 1.15190312639708, -0.0980434501171241,
+    -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+  var v = pow(max(agx_curve(inset * color), vec3f(0.0)), vec3f(LOOK_POWER));
+  v = luma(v) + LOOK_SATURATION * (v - luma(v));
+  let agx = pow(saturate(outset * v), vec3f(2.2));
+
+  let peak = max(max(color.r, color.g), max(color.b, 1e-6));
+  let saturation = saturate(1.0 - min(color.r, min(color.g, color.b)) / peak);
+  let level = pow(saturate(pow(max(agx_curve(vec3f(peak)).x, 0.0), LOOK_POWER)), 2.2);
+  return mix(agx, color / peak * level, KEEP_HUE * saturation * saturation * saturation);
+}
+
+fn hash(v: vec3u) -> vec2f {
+  var h = v * 1664525u + 1013904223u;
+  h.x += h.y * h.z;
+  h.y += h.z * h.x;
+  h.z += h.x * h.y;
+  h ^= h >> vec3u(16u);
+  h.x += h.y * h.z;
+  h.y += h.z * h.x;
+  return vec2f(h.xy >> vec2u(8u)) / 16777216.0;
+}
+
+@fragment
+fn fs(in: Fullscreen) -> @location(0) vec4f {
+  let size = vec2f(textureDimensions(picture));
+  let from_centre = (in.uv - 0.5) * size;
+  let r = length(from_centre) / length(0.5 * size);
+  // Red spreads outwards, blue inwards.
+  let fringe = from_centre / max(length(from_centre), 1e-3) * FRINGE_PIXELS * r * r * r / size;
+  let centre = load(in.uv);
+  var color = vec3f(load(in.uv - fringe).r, centre.g, load(in.uv + fringe).b);
+  if SHARPEN > 0.0 {
+    color = max(color + sharpening(in.uv, centre), vec3f(0.0));
+  }
+  color = mix(color, textureSampleLevel(bloom, linear_clamp, in.uv, 0.0).rgb, BLOOM);
+  color *= g.exposure * adapted * EXPOSURE_BIAS * (1.0 - VIGNETTE * r * r);
+
+  let linear = saturate(tone_map(color));
+  var srgb = select(1.055 * pow(linear, vec3f(1.0 / 2.4)) - 0.055, linear * 12.92, linear <= vec3f(0.0031308));
+  let pixel = vec2u(in.position.xy);
+  // Triangular noise: the grain (rms 0.41 of its amplitude), weaker in black and in highlights, and
+  // one code value of dither against banding.
+  let grain = hash(vec3u(pixel, g.frame));
+  let dither = hash(vec3u(pixel.yx, g.frame + 7919u));
+  let tone = luma(srgb);
+  let strength = GRAIN / 0.41 * mix(0.35, 1.0, smoothstep(0.0, 0.1, tone)) * (1.0 - 0.6 * tone);
+  srgb += (grain.x + grain.y - 1.0) * strength + (dither.x + dither.y - 1.0) / 255.0;
+  return vec4f(srgb, 1.0);
+}
