@@ -93,6 +93,13 @@ fn touching(a: &Car, b: &Car) -> bool {
 }
 
 impl Match {
+    /// Forgets the car in `slot`. The server calls it on despawn, so that a slot reused before the
+    /// next `step` still counts as a late joiner.
+    pub fn leave(&mut self, slot: usize) {
+        self.rules.present &= !bit(slot);
+        self.infected &= !bit(slot);
+    }
+
     /// Call once per tick after `World::step`.
     pub fn step(&mut self, world: &World) {
         let present = (0..MAX_CARS)
@@ -422,5 +429,24 @@ mod tests {
         beside(&mut w, 0, 1, 0.0);
         run(&mut m, &mut w, 1);
         assert_eq!(m.scores[0], u16::MAX);
+    }
+
+    #[test]
+    fn slot_reused_within_one_tick_joins_infected() {
+        let mut world = World::new(Level::deck9());
+        let mut game = Match::default();
+        world.spawn(0);
+        world.spawn(1);
+        world.spawn(2);
+        for _ in 0..=COUNTDOWN_TICKS + 1 {
+            game.step(&world);
+        }
+        assert_eq!(game.phase, Phase::Playing);
+        let clean = (0..3).find(|&i| game.infected & bit(i) == 0).unwrap();
+        world.despawn(clean);
+        game.leave(clean);
+        world.spawn(clean);
+        game.step(&world);
+        assert_ne!(game.infected & bit(clean), 0);
     }
 }

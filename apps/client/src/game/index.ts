@@ -32,7 +32,11 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
   const camera = createChaseCamera();
   const effects = createEffects();
   const audio = createAudio(settings.volume);
-  const overlay = createHud(hud, () => sim.localSlot);
+  const overlay = createHud(
+    hud,
+    () => sim.localSlot,
+    () => settings.name,
+  );
   // Stills have no menu.
   const menu = new URLSearchParams(location.search).has("shot")
     ? null
@@ -84,7 +88,7 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
       audio.horn(
         driving && (held(keys, ui.bindings.horn) || pad?.buttons[Pad.ls]?.pressed === true),
       );
-      audio.update(sim, engine.camera, dt, events, engine.environment.rain);
+      audio.update(sim, engine.camera, dt, events, engine.environment.rain, offline && ui.menuOpen);
       overlay.update(sim, engine.camera, dt, drift);
     },
   };

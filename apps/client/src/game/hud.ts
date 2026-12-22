@@ -29,7 +29,8 @@ const NEARBY = 80;
 const REDLINE_RPM = 7000;
 const FEED_LINES = 4;
 const FEED_SECONDS = 4;
-const nameOf = (slot: number, me: number): string => (slot === me ? "You" : NAMES[slot]!);
+const nameOf = (slot: number, me: number, own: string): string =>
+  slot === me ? own.trim() || "You" : NAMES[slot]!;
 
 const TEMPLATE = `
 <div class="edge" hidden></div>
@@ -52,7 +53,7 @@ const TEMPLATE = `
   <div class="boost" role="meter" aria-label="Boost"><i></i></div><span class="boostlabel">Boost</span>
 </div>`;
 
-export function createHud(root: HTMLElement, me: () => number) {
+export function createHud(root: HTMLElement, me: () => number, myName: () => string) {
   const el = root.ownerDocument.createElement("div");
   el.className = "hud";
   el.innerHTML = TEMPLATE;
@@ -109,7 +110,7 @@ export function createHud(root: HTMLElement, me: () => number) {
     const self = slot === me();
     line.li.textContent =
       kind === "infected"
-        ? `${nameOf(slot, me())} ${self ? "are" : "is"} infected`
+        ? `${nameOf(slot, me(), myName())} ${self && !myName().trim() ? "are" : "is"} infected`
         : `${NAMES[slot]} ${kind === "join" ? "joined" : "left"}`;
     line.li.classList.toggle("sick", kind === "infected");
     line.li.hidden = false;
@@ -139,13 +140,13 @@ export function createHud(root: HTMLElement, me: () => number) {
     q(".results h2").textContent =
       log.winner < 0
         ? "Match over"
-        : `${nameOf(log.winner, slot)} ${log.winner === slot ? "win" : "wins"}`;
+        : `${nameOf(log.winner, slot, myName())} ${log.winner === slot && !myName().trim() ? "win" : "wins"}`;
     q(".results ol").replaceChildren(
       ...order.map((i) => {
         const li = el.ownerDocument.createElement("li");
         li.classList.toggle("winner", i === log.winner);
         make("s", "", li).style.background = SWATCHES[i]!;
-        make("span", "", li).textContent = nameOf(i, slot);
+        make("span", "", li).textContent = nameOf(i, slot, myName());
         make("b", "", li).textContent = String(match[Match.scores + i]);
         return li;
       }),
@@ -220,7 +221,7 @@ export function createHud(root: HTMLElement, me: () => number) {
           if (state === row.seen) continue;
           row.seen = state;
           row.li.hidden = state === -2;
-          row.name.textContent = nameOf(i, own);
+          row.name.textContent = nameOf(i, own, myName());
           row.tag.hidden = !(sick & (1 << i));
           row.score.textContent = String(score);
         }

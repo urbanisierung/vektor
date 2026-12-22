@@ -305,7 +305,14 @@ export function createAudio(volume: number, target: Window = window) {
   page.addEventListener("visibilitychange", sync);
 
   return {
-    update(sim: Sim, camera: Camera, dt: number, events: number, rain: number): void {
+    update(
+      sim: Sim,
+      camera: Camera,
+      dt: number,
+      events: number,
+      rain: number,
+      paused = false,
+    ): void {
       if (!graph || page.hidden) return;
       const { shared, voices, next } = graph;
       const { ctx } = shared;
@@ -314,13 +321,13 @@ export function createAudio(volume: number, target: Window = window) {
 
       for (let slot = 0; slot < MAX_CARS; slot++) {
         let v = voices[slot];
-        if (sim.telemetry[slot * TELEMETRY_STRIDE + Tel.active]) {
+        if (!paused && sim.telemetry[slot * TELEMETRY_STRIDE + Tel.active]) {
           v ??= voices[slot] = createVoice(shared);
           drive(graph, v, sim, slot, dt);
         } else if (v?.live) silence(v, now);
       }
 
-      for (let i = 0; i < events; i++) {
+      for (let i = 0; i < (paused ? 0 : events); i++) {
         const at = i * EVENT_STRIDE;
         const kind = sim.events[at + Ev.kind] ?? 0;
         const strength = impactLevel(sim.events[at + Ev.strength] ?? 0);
