@@ -53,6 +53,9 @@ fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
     let light = sample_light(index, p);
+    if all(light.radiance == vec3f(0.0)) {
+      continue;
+    }
     // A froxel cannot resolve the inverse square peak next to a lamp; without the limit it sparkles.
     let radiance = min(light.radiance, lights[index].color * soften);
     let c = dot(light.to_light, ray);
