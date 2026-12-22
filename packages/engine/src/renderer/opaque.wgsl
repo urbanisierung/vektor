@@ -58,7 +58,7 @@ fn fs(in: Varying) -> @location(0) vec4f {
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
     let light = sample_light(index, in.world);
-    let source = lamp(index, in.world, light.to_light, r);
+    let source = lamp(index, in.world, light, r);
     let l = source.to_light;
     let h = normalize(v + l);
     let f = fresnel(s.f0, dot(v, h));
@@ -75,14 +75,15 @@ fn fs(in: Varying) -> @location(0) vec4f {
     var shaded = lambert + f * energy * lobe;
     if coated {
       let through = coat * fresnel(vec3f(0.04), dot(v, h)).x;
-      let top = lamp(index, in.world, light.to_light, coat_r);
+      let top = lamp(index, in.world, light, coat_r);
       let top_h = normalize(v + top.to_light);
       shaded *= 1.0 - through;
       shaded += coat * fresnel(vec3f(0.04), dot(v, top_h))
         * ggx(geo, v, top.to_light, s.coat_roughness, top);
     }
     // A tilted detail normal must not catch a lamp that is behind the surface itself.
-    color += light.radiance * shaded * saturate(8.0 * dot(geo, light.to_light));
+    let facing = max(dot(geo, light.to_light), dot(geo, source.to_light));
+    color += light.radiance * shaded * saturate(8.0 * facing);
   }
   return vec4f(color, 1.0);
 }
