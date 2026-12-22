@@ -1,5 +1,7 @@
 # Deck 9 plan
 
+> Carried out in December 2026. The code is the truth now; branches and sessions below are history.
+
 **Goal:** a night-time drift and pursuit game in the browser that looks like a console title, runs at
 120 fps on a good laptop, downloads in under a second, and plays 4 to 8 people against each other.
 

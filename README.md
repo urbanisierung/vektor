@@ -10,14 +10,39 @@ a rain-soaked parking garage at night.
 - `apps/client`: the game
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the game under `/play/`
 
+![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
+
 ```bash
 bash scripts/setup.sh                      # once
-pnpm build                                 # builds sim.wasm and the client
-pnpm --filter @vektor/client dev           # play: WASD or arrows, space drifts, gamepad works
+pnpm build                                 # builds sim.wasm, the client and the landing page
+pnpm --filter @vektor/client dev           # the game, alone
+cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests
-pnpm --filter @vektor/client shot out.png "shot=hall"   # headless still
 ```
 
-Needs Node 22 or later, pnpm, stable Rust, and a browser with WebGPU.
+**Play online on one machine:** run the server and the client's `dev`, then open the game in two
+windows side by side (a hidden tab stands still). The countdown starts with the second player.
+The landing page's own `dev` has no server behind it. To get everything on one port, as in production:
+
+```bash
+docker build -f crates/server/Dockerfile -t deck9 . && docker run -p 8080:8080 deck9
+```
+
+| Action        | Keyboard          | Gamepad           |
+| ------------- | ----------------- | ----------------- |
+| Drive         | WASD or arrows    | Triggers, stick   |
+| Handbrake     | Space             | A                 |
+| Boost         | Shift             | X                 |
+| Horn          | H                 | Left stick press  |
+| Reset the car | R, standing still | Y                 |
+| Look back     | C                 | Right stick press |
+| Pause         | Esc or P          | Start             |
+
+Add to the game's address: `?stats` for live timings against the budgets, `?tier=low|medium|high|ultra`,
+`?scale=0.7` for a fixed resolution, `?offline`, `?server=wss://host/ws`.
+
+Stills and an end-to-end match in headless browsers: [docs/agents/project.md](docs/agents/project.md).
+
+Needs Node 22.18 or later, pnpm, stable Rust, and a browser with WebGPU.
 The plan is in [docs/plan](docs/plan/README.md).
