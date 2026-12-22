@@ -246,8 +246,10 @@ mod tests {
             },
         );
         loop {
-            let Packet::Snapshot(s) = recv(&client).await else {
-                panic!("no snapshot");
+            let s = match recv(&client).await {
+                Packet::Snapshot(s) => s,
+                Packet::Names { .. } => continue,
+                _ => panic!("no snapshot"),
             };
             if s.input_tick == tick + 20 {
                 assert_eq!(s.inputs[usize::from(slot)], input);

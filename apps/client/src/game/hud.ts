@@ -201,7 +201,11 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
         shownResults = -1;
       }
       if (online) log.update(phase, present, sick, match, own, Match.scores);
-      else log.reset();
+      else {
+        log.reset();
+        // Names of an old session are never announced.
+        before.fill("");
+      }
       const infected = (sick & (1 << own)) !== 0;
       const seconds = Math.ceil(match[Match.ticksLeft]! / TICK_HZ);
 

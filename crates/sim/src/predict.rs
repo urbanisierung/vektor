@@ -74,8 +74,10 @@ impl Offset {
 struct Session {
     /// Our slot, once the server accepted us.
     welcomed: Option<usize>,
-    /// The name the server has welcomed, or the one in the Hello that asked to join.
+    /// The name the server has welcomed.
     named: [u8; 16],
+    /// The name in the last Hello.
+    sent: [u8; 16],
     /// Tick of the newest snapshot. Valid while online.
     newest: u32,
     /// Usual number of ticks from a new snapshot to our tick.
@@ -100,6 +102,7 @@ impl Session {
         Self {
             welcomed: None,
             named: [0; 16],
+            sent: [0; 16],
             newest: 0,
             lead: 6.0,
             jumped_to: 0,
@@ -279,9 +282,9 @@ impl Client {
     pub fn receive(&mut self, packet: &[u8]) {
         match decode(packet) {
             Some(Packet::Welcome { version, slot, .. }) => {
-                if self.online {
-                    self.session.named = self.name;
-                } else {
+                // Welcomes the name we sent, which may not be the current one any more.
+                self.session.named = self.session.sent;
+                if !self.online {
                     if version == VERSION {
                         self.session.welcomed = Some(usize::from(slot));
                         self.rejected = None;
@@ -441,9 +444,7 @@ impl Client {
         let may_join = !self.online && self.rejected != Some(Reject::Version);
         let renamed = self.online && self.name != s.named;
         if (may_join || renamed) && diff(now, s.next_hello) >= 0 {
-            if may_join {
-                s.named = self.name;
-            }
+            s.sent = self.name;
             s.next_hello = now.wrapping_add(HELLO);
             return Some(Packet::Hello {
                 version: VERSION,
@@ -1120,5 +1121,30 @@ mod tests {
         assert_eq!(rig.client.slot, ME);
         assert_eq!(rig.worst, 0.0);
         rig.assert_same();
+    }
+
+    #[test]
+    fn a_rename_while_a_welcome_is_in_flight_is_sent_again() {
+        let mut rig = Rig::synced(5);
+        let hello = |c: &mut Client, name: u8| {
+            let want = [name; 16];
+            (0..60).any(|_| {
+                let sent = transmit(c);
+                c.step(Input::default());
+                sent.iter()
+                    .any(|p| matches!(decode(p), Some(Packet::Hello { name, .. }) if name == want))
+            })
+        };
+        let c = &mut rig.client;
+        c.name = [b'a'; 16];
+        assert!(hello(c, b'a'));
+        c.name = [b'b'; 16];
+        // Answers the first name only.
+        c.receive(&bytes(&Packet::Welcome {
+            version: VERSION,
+            slot: ME as u8,
+            tick: 0,
+        }));
+        assert!(hello(c, b'b'));
     }
 }

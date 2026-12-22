@@ -13,6 +13,8 @@ use tokio::sync::mpsc;
 const RING: u32 = 64;
 /// Ticks in a row a missing input repeats the last one before the car goes neutral.
 const NEUTRAL_AFTER: u32 = TICK_HZ;
+/// Ticks between two Names packets caused by renames.
+const RENAME_EVERY: u32 = TICK_HZ / 2;
 /// `input_tick` inside an encoded snapshot: after the type byte and the tick.
 const INPUT_TICK_AT: std::ops::Range<usize> = 5..9;
 
@@ -25,6 +27,8 @@ struct Player {
     missed: u32,
     /// Cleaned, zero padded.
     name: [u8; 16],
+    /// Has said Hello.
+    greeted: bool,
 }
 
 /// What others get to see of a name from a Hello: the valid UTF-8 at its start without control,
@@ -36,7 +40,8 @@ fn clean(raw: &[u8; 16]) -> [u8; 16] {
         .filter(|c| {
             !c.is_control()
                 && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
-                    | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+                    | '\u{2060}'..='\u{2069}' | '\u{FEFF}' | '\u{061C}' | '\u{00AD}'
+                    | '\u{180E}' | '\u{E0000}'..='\u{E007F}')
         })
         .collect();
     let mut name = [0; 16];
@@ -56,6 +61,10 @@ pub struct Room {
     pub(crate) world: World,
     pub(crate) game: Match,
     players: [Option<Player>; MAX_CARS],
+    /// A name changed since the last Names packet.
+    renamed: bool,
+    /// Tick of the last Names packet.
+    named_at: u32,
 }
 
 impl Room {
@@ -64,6 +73,8 @@ impl Room {
             world: World::new(Level::deck9()),
             game: Match::default(),
             players: Default::default(),
+            renamed: false,
+            named_at: 0,
         }
     }
 
@@ -87,6 +98,7 @@ impl Room {
             input_tick: 0,
             missed: 0,
             name: [0; 16],
+            greeted: false,
         });
         self.world.spawn(slot);
         Some(slot)
@@ -118,12 +130,14 @@ impl Room {
         let Some(Some(player)) = self.players.get_mut(slot) else {
             return;
         };
-        let mut renamed = false;
+        let mut first = false;
         let reply = match *packet {
             Packet::Hello { ref name, .. } => {
                 let name = clean(name);
-                renamed = name != player.name;
-                player.name = name;
+                first = !player.greeted;
+                // Renames wait for `tick`, so that a client cannot flood the room.
+                self.renamed |= name != player.name;
+                (player.name, player.greeted) = (name, true);
                 Packet::Welcome {
                     version: VERSION,
                     slot: slot as u8,
@@ -148,12 +162,13 @@ impl Room {
         let mut buf = [0; MAX_PACKET];
         let n = encode(&reply, &mut buf);
         player.send(Bytes::copy_from_slice(&buf[..n]));
-        if renamed {
+        if first {
             self.send_names();
         }
     }
 
-    fn send_names(&self) {
+    fn send_names(&mut self) {
+        (self.renamed, self.named_at) = (false, self.world.tick);
         let mut mask = 0;
         let mut names = [[0; 16]; MAX_CARS];
         for (i, player) in self.players.iter().enumerate() {
@@ -196,7 +211,8 @@ impl Room {
             self.broadcast(inputs);
         }
         // Again every second: datagrams can be lost.
-        if self.world.tick.is_multiple_of(TICK_HZ) {
+        let due = self.renamed && self.world.tick.wrapping_sub(self.named_at) >= RENAME_EVERY;
+        if due || self.world.tick.is_multiple_of(TICK_HZ) {
             self.send_names();
         }
     }
@@ -295,7 +311,9 @@ mod tests {
             tick: 0,
         };
         let pong = Packet::Pong { stamp: 9, tick: 0 };
-        assert_eq!(drain(&mut rx), [welcome, welcome, pong]);
+        let mut got = drain(&mut rx);
+        got.retain(|p| !matches!(p, Packet::Names { .. }));
+        assert_eq!(got, [welcome, welcome, pong]);
     }
 
     #[test]
@@ -442,8 +460,14 @@ mod tests {
         room.packet(a, &hello(b"Ada"));
         assert!(names(&mut rx_b).is_empty(), "nothing changed");
         room.packet(a, &hello(b"Eve"));
+        assert!(names(&mut rx_b).is_empty(), "a rename waits");
+        for _ in 0..29 {
+            room.tick();
+        }
+        assert!(names(&mut rx_b).is_empty());
+        room.tick();
         assert_eq!(names(&mut rx_b)[0].1[a], "Eve");
-        for _ in 0..59 {
+        for _ in 0..29 {
             room.tick();
         }
         assert!(names(&mut rx_b).is_empty());
@@ -455,10 +479,40 @@ mod tests {
     }
 
     #[test]
-    fn names_are_cleaned() {
+    fn a_first_hello_is_answered_with_names_even_without_one() {
         let mut room = Room::new();
-        let (a, mut rx) = join(&mut room);
-        let cases: [(&[u8], &str); 6] = [
+        let (a, mut rx_a) = join(&mut room);
+        room.packet(a, &hello(b"Ada"));
+        let (b, mut rx_b) = join(&mut room);
+        room.packet(b, &hello(b""));
+        assert_eq!(names(&mut rx_b)[0].1[a], "Ada");
+        drain(&mut rx_a);
+        room.packet(b, &hello(b""));
+        assert!(names(&mut rx_b).is_empty());
+    }
+
+    #[test]
+    fn alternating_names_do_not_flood_the_room() {
+        let mut room = Room::new();
+        let mut seats: Vec<_> = (0..8).map(|_| join(&mut room)).collect();
+        for _ in 0..60 {
+            for name in [b"a", b"b", b"a", b"b"] {
+                room.packet(0, &hello(name));
+            }
+            room.tick();
+        }
+        for (slot, rx) in &mut seats {
+            let got = names(rx);
+            assert!(got.len() <= 3, "{slot}: {}", got.len());
+            assert_eq!(got.last().unwrap().1[0], "b");
+        }
+    }
+
+    #[test]
+    fn names_are_cleaned() {
+        let cases: [(&[u8], &str); 8] = [
+            ("a\u{61c}b\u{ad}c\u{180e}d".as_bytes(), "abcd"),
+            ("\u{e0000}e\u{e0041}\u{e007f}".as_bytes(), "e"),
             (b" a\tb\n\x7f ", "ab"),
             ("\u{202e}x\u{200b}\u{feff}y".as_bytes(), "xy"),
             ("\u{2066}q\u{2028} ".as_bytes(), "q"),
@@ -467,6 +521,8 @@ mod tests {
             (" Zo\u{eb} \u{200f}".as_bytes(), "Zo\u{eb}"),
         ];
         for (raw, clean) in cases {
+            let mut room = Room::new();
+            let (a, mut rx) = join(&mut room);
             room.packet(a, &hello(raw));
             assert_eq!(names(&mut rx)[0].1[a], clean, "{raw:?}");
         }

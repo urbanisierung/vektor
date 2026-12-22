@@ -127,6 +127,22 @@ test("the feed uses names, also for who has already left", () => {
   expect(h.feed()).toContain("Amber left");
 });
 
+test("a name from an old session is never announced", () => {
+  const h = setup();
+  h.name(2, "Ada");
+  h.car(2, true);
+  h.update();
+  h.sim.match[Match.online] = 0;
+  h.name(2, "");
+  h.update();
+  h.sim.match[Match.online] = 1;
+  h.update();
+  h.car(2, false);
+  h.update();
+  expect(h.feed()).toContain("Amber left");
+  expect(h.feed()).not.toContain("Ada left");
+});
+
 test("the notice of the online connection is shown as it changes", () => {
   const h = setup();
   h.update();
