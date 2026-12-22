@@ -11,7 +11,7 @@ const PARTICLE_BYTES = 128;
 /** The smoke density grid of sim.wgsl. */
 const CLOUD_BYTES = 64 * 16 * 64 * 4;
 const DROP_BYTES = 32;
-const MAX_DROPS = 16_384;
+const MAX_DROPS = 4_608;
 const NOISE_SIZE = 128;
 /** Byte offsets of the indirect draws in `args`. */
 const DRAW_SMOKE = 0;

@@ -100,11 +100,12 @@ fn spawn(@builtin(global_invocation_id) id: vec3u) {
   p.seed = rand(&state);
   // Spread along the path travelled this frame so fast emitters leave no beads.
   let back = e.vel * sim.dt * rand(&state);
+  p.floor = e.pos.y - 0.2;
   if e.kind == 0u {
     p.pos = e.pos - back + rand3(&state) * vec3f(0.18, 0.08, 0.18);
-    p.vel = e.vel * 0.22 + rand3(&state) * vec3f(0.6, 0.25, 0.6) + vec3f(0.0, 0.35, 0.0);
-    p.life = 1.5 + 2.5 * rand(&state);
-    p.size = 0.1 + 0.25 * rand(&state);
+    p.vel = e.vel * 0.22 + rand3(&state) * vec3f(0.6, 0.25, 0.6) + vec3f(0.0, 0.3, 0.0);
+    p.life = 1.2 + 2.0 * rand(&state);
+    p.size = 0.14 + 0.18 * rand(&state);
     // A tyre smokes in bursts: puffs born together share a density.
     let burst = hash(u32(g.time * 11.0) * 31u + u32(abs(e.pos.x + e.pos.z) * 0.4));
     let dense = f32(burst >> 8u) / 16777216.0;
@@ -113,16 +114,26 @@ fn spawn(@builtin(global_invocation_id) id: vec3u) {
     p.open = 1.0;
   } else if e.kind == 1u {
     p.pos = e.pos - back;
+    // Mostly short lived crumbs, a few big grains that fly far.
+    let big = select(0.0, 1.0, rand(&state) > 0.9);
     let kick = rand(&state);
-    p.vel = e.vel * (0.25 + 1.1 * kick * kick) + rand3(&state) * vec3f(2.4, 1.4, 2.4) * rand(&state)
-      + vec3f(0.0, 0.3 + 2.2 * rand(&state) * rand(&state), 0.0);
-    p.life = 0.15 + 1.2 * rand(&state) * rand(&state);
-    p.size = 0.0007 + 0.0017 * rand(&state) * rand(&state);
+    p.vel = e.vel * (0.25 + (1.1 + 0.5 * big) * kick * kick)
+      + rand3(&state) * vec3f(2.6, 1.6, 2.6) * rand(&state)
+      + vec3f(0.0, 0.3 + 2.4 * rand(&state) * rand(&state), 0.0);
+    p.life = 0.08 + 0.6 * rand(&state) * rand(&state) + big * (0.5 + 0.7 * rand(&state));
+    p.size = 0.0006 + 0.0008 * rand(&state) + 0.0012 * big;
   } else {
-    p.pos = e.pos - back + rand3(&state) * vec3f(0.12, 0.03, 0.12);
-    p.vel = e.vel * 0.3 + rand3(&state) * vec3f(1.1, 0.4, 1.1) + vec3f(0.0, 0.7 + 1.5 * rand(&state), 0.0);
+    // Thrown off the back of the tyre; the faster the car, the higher the tail.
+    let flat_speed = length(e.vel.xz);
+    let behind = e.vel.xz / max(flat_speed, 1e-3) * (0.15 + 0.2 * rand(&state));
+    let side = rand3(&state);
+    p.pos = e.pos - back - vec3f(behind.x, 0.0, behind.y) + side * vec3f(0.08, 0.03, 0.08);
+    let kick = rand(&state);
+    p.vel = vec3f(e.vel.x * 0.4, e.vel.y * (0.3 + 1.2 * kick * kick), e.vel.z * 0.4)
+      + rand3(&state) * vec3f(0.55, 0.3, 0.55) + vec3f(0.0, 0.3, 0.0);
     p.life = 0.25 + 0.45 * rand(&state);
-    p.size = 0.05 + 0.07 * rand(&state);
+    p.size = 0.05 + 0.06 * rand(&state);
+    p.clump = saturate(flat_speed / 4.5); // how hard it is thrown
   }
   particles[slot] = p;
 }
@@ -249,7 +260,7 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
         through += density(p.pos + lamps.key_dir * (f32(k) * 0.4 - 0.1));
       }
       let above = density(p.pos + vec3f(0.0, 0.4, 0.0)) + density(p.pos + vec3f(0.0, 0.9, 0.0));
-      p.shadow = mix(p.shadow, exp(-0.55 * through), blend);
+      p.shadow = mix(p.shadow, exp(-0.8 * through), blend);
       p.open = mix(p.open, exp(-0.3 * (above + density(p.pos))), blend);
     }
   }
@@ -260,11 +271,24 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 
-const RAIN_BOX = vec3f(34.0, 14.0, 34.0);
+const RAIN_BOX = vec3f(26.0, 12.0, 26.0);
 const ROOF_Y = 10.2;
 const HALF_FOOTPRINT = vec2f(32.1, 22.1);
+/** How long a splash is seen, in seconds. */
+const SPLASH = 0.09;
 
-// Stateless drops in a box that follows the camera, kept only where the sky is open.
+// Height of what rain hits below p, from the rain cover; the ground where there is none.
+fn surface_under(p: vec3f) -> f32 {
+  let q = (p.xz - shadows.cover_min.xz) / shadows.cover_size.xz;
+  if any(q < vec2f(0.0)) || any(q >= vec2f(1.0)) {
+    return 0.0;
+  }
+  let height = textureLoad(rain_cover, vec2u(q * vec2f(textureDimensions(rain_cover))), 0);
+  return max(shadows.cover_min.y + height * shadows.cover_size.y, 0.0);
+}
+
+// Stateless drops in a box that follows the camera, kept only where the sky is open. A drop that has
+// just passed through a surface near the camera is shown as its splash.
 @compute @workgroup_size(64)
 fn rain(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;
@@ -279,13 +303,32 @@ fn rain(@builtin(global_invocation_id) id: vec3u) {
   let fall = vec3f(1.1, -12.0 - 4.0 * rand(&state), 0.4);
   // Centre the box a little ahead of the camera.
   let ahead = -vec3f(g.view[0].z, g.view[1].z, g.view[2].z);
-  let corner = g.camera + ahead * vec3f(14.0, 3.0, 14.0) - RAIN_BOX * 0.5;
-  let p = corner + fract((start * RAIN_BOX + fall * g.time - corner) / RAIN_BOX) * RAIN_BOX;
-  let outside = any(abs(p.xz) > HALF_FOOTPRINT);
-  if p.y < 0.0 || !(outside || p.y > ROOF_Y) {
+  let corner = g.camera + ahead * vec3f(11.0, 3.0, 11.0) - RAIN_BOX * 0.5;
+  var p = corner + fract((start * RAIN_BOX + fall * g.time - corner) / RAIN_BOX) * RAIN_BOX;
+  var splash = 0.0;
+  var open = 1.0;
+  if shadows.cover_size.x > 0.0 {
+    let ground = surface_under(p);
+    if p.y < ground {
+      let since = (ground - p.y) / -fall.y;
+      if since > SPLASH || distance(p, g.camera) > 16.0 {
+        return;
+      }
+      splash = max(since / SPLASH, 0.01);
+      p = vec3f(p.x - fall.x * since, ground + 0.015, p.z - fall.z * since);
+    } else {
+      open = rain_at(p);
+      if open < 0.05 {
+        return;
+      }
+    }
+  } else if p.y < 0.0 || (all(abs(p.xz) <= HALF_FOOTPRINT) && p.y <= ROOF_Y) {
     return;
   }
-  let lit = gather(p).total;
+  let lamps = gather(p);
+  // Drops are little lenses: far brighter with the lamp behind them than lit from the camera's side.
+  let forward = pow(saturate(dot(normalize(p - g.camera), lamps.key_dir)), 6.0);
+  let lit = lamps.total * 0.45 + lamps.key * forward * 6.0 + vec3f(0.06, 0.078, 0.11);
   let n = atomicAdd(&args[13], 1u);
-  drops[n] = Drop(p, 0.0, (lit * 0.45 + vec3f(0.05, 0.065, 0.095)) * (0.4 + 1.2 * rand(&state)), 0.0);
+  drops[n] = Drop(p, splash, lit * (0.4 + 1.2 * rand(&state)) * open, 0.22 + 0.35 * rand(&state));
 }
