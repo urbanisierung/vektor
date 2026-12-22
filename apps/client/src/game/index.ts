@@ -1,34 +1,91 @@
-import type { Engine } from "@vektor/engine";
-import { PARTS, type Sim, Tel, TELEMETRY_STRIDE } from "@vektor/sim-wasm";
+import { createDevices, type Engine } from "@vektor/engine";
+import {
+  Ev,
+  EVENT_STRIDE,
+  EventKind,
+  Match,
+  PARTS,
+  Phase,
+  type Sim,
+  Tel,
+  TELEMETRY_STRIDE,
+} from "@vektor/sim-wasm";
 import type { Part } from "../frame";
+import { createAudio } from "./audio";
+import { createChaseCamera } from "./camera";
+import { held, Pad } from "./controls";
+import { createDrift } from "./drift";
+import { createEffects } from "./effects";
+import { createHud } from "./hud";
+import { createMenu } from "./menu";
+import { loadSettings } from "./settings";
+import { ui } from "./ui";
 
-/**
- * Camera, HUD, audio, menus, and turning telemetry and events into effects.
- * Foundation: chase camera and a speed readout. Owner: ws/game. Entry point and signature stay.
- */
-export function createGame(engine: Engine, _sim: Sim, hud: HTMLElement): Part {
-  const speed = document.createElement("output");
-  speed.style.cssText = "position:absolute;right:2rem;bottom:1.5rem;font-size:2.5rem";
-  hud.append(speed);
-  let shown = -1;
-  const { camera } = engine;
-  let placed = false;
+/** A jump this far in one frame is a reset, not driving. */
+const TELEPORT = 8;
+
+/** Camera, HUD, audio, menus, and turning telemetry and events into effects. Owner: ws/game. */
+export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
+  const settings = loadSettings();
+  ui.bindings = settings.bindings;
+  const devices = createDevices();
+  const camera = createChaseCamera();
+  const effects = createEffects();
+  const audio = createAudio(settings.volume);
+  const overlay = createHud(hud, () => sim.localSlot);
+  // Stills have no menu.
+  const menu = new URLSearchParams(location.search).has("shot")
+    ? null
+    : createMenu(hud, settings, (volume) => audio.setVolume(volume));
+  const drift = createDrift();
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const options = { lookBack: false, reducedMotion: motion.matches, events: 0 };
+  motion.addEventListener("change", () => (options.reducedMotion = motion.matches));
+  let lastX = 0;
+  let lastZ = 0;
+
   return {
-    update({ sim, dt }) {
-      const m = sim.transforms.subarray(sim.localSlot * PARTS * 16);
-      const follow = placed ? 1 - Math.exp(-6 * dt) : 1;
-      placed = true;
-      for (let i = 0; i < 3; i++) {
-        const at = m[12 + i] ?? 0;
-        const back = m[8 + i] ?? 0;
-        const up = i === 1 ? 1 : 0;
-        const eye = at + back * 6.5 + up * 1.7;
-        camera.position[i] = (camera.position[i] ?? 0) + (eye - (camera.position[i] ?? 0)) * follow;
-        camera.target[i] = at - back * 3 + up * 0.5;
-      }
-      const v = sim.telemetry[sim.localSlot * TELEMETRY_STRIDE + Tel.speed] ?? 0;
-      const kmh = Math.round(Math.abs(v) * 3.6);
-      if (kmh !== shown) speed.value = String((shown = kmh));
+    update({ dt, events }) {
+      const pad = devices.gamepad();
+      menu?.poll(pad, dt);
+      const driving = !ui.menuOpen;
+      const { keys } = devices;
+
+      options.events = events;
+      options.lookBack =
+        driving && (held(keys, ui.bindings.lookBack) || pad?.buttons[Pad.rs]?.pressed === true);
+      camera.update(engine.camera, sim, dt, options);
+
+      const own = sim.localSlot;
+      const offline = !sim.match[Match.online];
+      // A held sim leaves the car mid-slide: nothing may score then.
+      if (offline ? driving : sim.match[Match.phase] === Phase.lobby) {
+        const t = own * TELEMETRY_STRIDE;
+        const angle = sim.telemetry[t + Tel.drift]!;
+        const x = sim.transforms[own * PARTS * 16 + 12]!;
+        const z = sim.transforms[own * PARTS * 16 + 14]!;
+        if (Math.hypot(x - lastX, z - lastZ) > TELEPORT) drift.drop();
+        lastX = x;
+        lastZ = z;
+        let crashed = false;
+        for (let i = 0; i < events; i++) {
+          const at = i * EVENT_STRIDE;
+          if (sim.events[at + Ev.car] === own && sim.events[at + Ev.kind] === EventKind.crash) {
+            crashed = true;
+          }
+        }
+        // Telemetry has forward speed only; over the ground it is faster by the slide.
+        const speed = Math.abs(sim.telemetry[t + Tel.speed]!) / Math.max(0.1, Math.cos(angle));
+        const grounded = sim.telemetry[t + Tel.grounded]!;
+        drift.update(dt, grounded ? angle : 0, speed, crashed);
+      } else if (!offline) drift.reset();
+
+      effects.update(engine.effects, sim, dt, events, engine.environment.wetness);
+      audio.horn(
+        driving && (held(keys, ui.bindings.horn) || pad?.buttons[Pad.ls]?.pressed === true),
+      );
+      audio.update(sim, engine.camera, dt, events, engine.environment.rain);
+      overlay.update(sim, engine.camera, dt, drift);
     },
   };
 }

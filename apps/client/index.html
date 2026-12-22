@@ -38,6 +38,416 @@
       #fatal[hidden] {
         display: none;
       }
+      /* HUD and menu (src/game). Dark backing keeps AA contrast over any scene. */
+      #hud {
+        --ink: #eef3f8;
+        --dim: #aab6c4;
+        --cold: #bfe3ff;
+        --sodium: #ffb347;
+        --acid: #b6ff3a;
+        --brake: #ff3b30;
+        --back: rgb(5 8 12 / 78%);
+        font-family:
+          "Roboto Condensed", "Archivo Narrow", "Arial Narrow", "Liberation Sans Narrow",
+          "Helvetica Neue", system-ui, sans-serif;
+        font-stretch: condensed;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        text-shadow: 0 1px 3px rgb(0 0 0 / 90%);
+      }
+      #hud [hidden] {
+        display: none !important;
+      }
+      #hud ul,
+      #hud ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #hud.in-menu .hud {
+        display: none;
+      }
+      .hud .panel {
+        background: var(--back);
+        border-top: 1px solid rgb(191 227 255 / 28%);
+        padding: 0.35rem 0.85rem;
+      }
+      .hud .edge {
+        position: absolute;
+        inset: 0;
+        box-shadow: inset 0 0 7rem rgb(182 255 58 / 28%);
+      }
+      .hud .clock {
+        position: absolute;
+        top: 1rem;
+        left: 50%;
+        translate: -50%;
+        display: grid;
+        justify-items: center;
+        min-width: 9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+      }
+      .hud .time {
+        font-size: 2rem;
+        line-height: 1.1;
+      }
+      .hud .status {
+        font-size: 0.78rem;
+        color: var(--cold);
+        white-space: nowrap;
+      }
+      .hud .sick {
+        color: var(--acid);
+      }
+      .hud .drift {
+        position: absolute;
+        top: 5.5rem;
+        left: 50%;
+        translate: -50%;
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-content: center;
+        align-items: baseline;
+        column-gap: 0.5rem;
+        min-width: 8rem;
+      }
+      .hud .points {
+        font-size: 1.8rem;
+        color: var(--sodium);
+        line-height: 1.1;
+      }
+      .hud .multi {
+        font-weight: 700;
+      }
+      .hud .banked {
+        grid-column: 1 / -1;
+        text-align: center;
+        font-size: 0.78rem;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+      }
+      .hud .players {
+        position: absolute;
+        top: 1rem;
+        left: 1rem;
+        min-width: 13rem;
+      }
+      .hud .players li,
+      .hud .results li {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      .hud s {
+        width: 0.3rem;
+        height: 1em;
+        outline: 1px solid rgb(255 255 255 / 45%);
+      }
+      .hud .players .name,
+      .hud .results li span {
+        flex: 1;
+      }
+      .hud em {
+        font-style: normal;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #071003;
+        background: var(--acid);
+        padding: 0 0.3rem;
+        text-shadow: none;
+      }
+      .hud .players b {
+        min-width: 2.5rem;
+        text-align: right;
+      }
+      .hud .feed {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        display: grid;
+        justify-items: end;
+        gap: 0.25rem;
+      }
+      .hud .feed li {
+        animation: in 0.2s ease-out;
+      }
+      .hud .count {
+        position: absolute;
+        top: 30%;
+        left: 50%;
+        translate: -50%;
+        font-size: 9rem;
+        font-weight: 700;
+        line-height: 1;
+        text-shadow: 0 0 1.5rem #000;
+      }
+      .hud .results {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        translate: -50% -50%;
+        width: min(22rem, 80vw);
+      }
+      .hud .results h2 {
+        margin: 0.2rem 0 0.6rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+      .hud .results .winner {
+        color: var(--sodium);
+        font-weight: 700;
+      }
+      .hud .results p {
+        margin: 0.6rem 0 0;
+        color: var(--dim);
+      }
+      .hud .mark {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+      .hud .mark i {
+        position: absolute;
+        left: -8px;
+        top: -8px;
+        border: 8px solid transparent;
+        border-top: 0;
+        border-bottom-width: 15px;
+        filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #fff);
+      }
+      .hud .mark span {
+        position: absolute;
+        bottom: 12px;
+        translate: -50%;
+        white-space: nowrap;
+        font-size: 0.75rem;
+        padding: 0 0.35rem;
+        background: var(--back);
+      }
+      .hud .mark.sick span {
+        color: var(--acid);
+        border-bottom: 2px solid var(--acid);
+      }
+      .hud .gauge {
+        position: absolute;
+        right: 1.5rem;
+        bottom: 1.25rem;
+        width: 11rem;
+        height: 11rem;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, var(--back) 68%, rgb(5 8 12 / 0%));
+      }
+      .hud .gauge svg {
+        position: absolute;
+        inset: 0;
+        rotate: 135deg;
+      }
+      .hud circle {
+        fill: none;
+        stroke-width: 5;
+        stroke-dasharray: 75 100;
+      }
+      .hud circle.track {
+        stroke: rgb(191 227 255 / 16%);
+      }
+      .hud circle.red {
+        stroke: var(--brake);
+        stroke-dasharray: 10 100;
+        stroke-dashoffset: -65;
+        opacity: 0.55;
+      }
+      .hud circle.rpm {
+        stroke: var(--cold);
+        stroke-dasharray: 0 100;
+      }
+      .hud .speed,
+      .hud .unit,
+      .hud .gear,
+      .hud .boost,
+      .hud .boostlabel {
+        position: absolute;
+        left: 50%;
+        translate: -50%;
+      }
+      .hud .speed {
+        top: 2.6rem;
+        font-size: 3.6rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .hud .unit {
+        top: 6.2rem;
+        font-size: 0.75rem;
+        color: var(--dim);
+      }
+      .hud .gear {
+        top: 7.5rem;
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--sodium);
+      }
+      .hud .boost {
+        bottom: 0.9rem;
+        width: 6rem;
+        height: 5px;
+        background: rgb(191 227 255 / 18%);
+      }
+      .hud .boost i {
+        display: block;
+        height: 100%;
+        background: var(--sodium);
+        transform-origin: left;
+      }
+      .hud .boostlabel {
+        bottom: -0.35rem;
+        font-size: 0.65rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .menu {
+        position: absolute;
+        inset: 0;
+        overflow: auto;
+        display: flex;
+        pointer-events: auto;
+        background: linear-gradient(
+          90deg,
+          rgb(4 6 10 / 92%),
+          rgb(4 6 10 / 70%) 40rem,
+          transparent 60rem
+        );
+      }
+      .menu.paused {
+        background-color: rgb(4 6 10 / 12%);
+      }
+      .menu .card {
+        margin: auto auto auto 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 3rem;
+        padding: 1.25rem clamp(1rem, 5vw, 4rem);
+      }
+      .menu section {
+        width: 18rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        justify-content: center;
+      }
+      .menu h1 {
+        margin: 0;
+        font-size: 4rem;
+        line-height: 1;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .menu h1 b {
+        color: var(--sodium);
+      }
+      .menu h2 {
+        margin: 0;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        color: var(--cold);
+      }
+      .menu p {
+        margin: 0;
+        color: var(--dim);
+      }
+      .menu .lead {
+        text-transform: uppercase;
+        letter-spacing: 0.22em;
+        font-size: 0.8rem;
+        margin-bottom: 0.6rem;
+      }
+      .menu .touch {
+        color: var(--sodium);
+      }
+      .menu .hint {
+        font-size: 0.8rem;
+      }
+      .menu button,
+      .menu input,
+      .menu select {
+        font: inherit;
+        color: var(--ink);
+        background: rgb(20 28 38 / 85%);
+        border: 1px solid #64748b;
+        border-radius: 2px;
+        padding: 0.3rem 0.7rem;
+        cursor: pointer;
+      }
+      .menu :focus-visible {
+        outline: 2px solid var(--sodium);
+        outline-offset: 2px;
+      }
+      .menu button:hover {
+        border-color: var(--cold);
+      }
+      .menu .play {
+        font-size: 1.5rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        background: var(--sodium);
+        border-color: var(--sodium);
+        color: #140b00;
+        text-shadow: none;
+      }
+      .menu .play:focus-visible {
+        outline-color: var(--ink);
+      }
+      .menu label {
+        display: grid;
+        grid-template-columns: 5rem 1fr;
+        align-items: center;
+      }
+      .menu input,
+      .menu select {
+        min-width: 0;
+      }
+      .menu input[type="range"] {
+        accent-color: var(--sodium);
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+      .menu ul {
+        display: grid;
+        gap: 2px;
+      }
+      .menu li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .menu li span {
+        white-space: nowrap;
+      }
+      .menu li button {
+        width: 10.5rem;
+        white-space: nowrap;
+        padding: 0.05rem 0.4rem;
+        font-size: 0.85rem;
+      }
+      @keyframes in {
+        from {
+          opacity: 0;
+          transform: translateX(1rem);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #hud * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
     </style>
   </head>
   <body>
