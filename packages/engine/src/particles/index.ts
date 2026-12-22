@@ -16,6 +16,10 @@ const DRAW_SMOKE = 0;
 const DRAW_SPARK = 16;
 const DRAW_SPLASH = 32;
 const DRAW_RAIN = 48;
+const DROPLETS = 14;
+/** `?fx=demo` runs this much ahead of the first frame, so a still shows developed smoke. */
+const PREWARM_SECONDS = 2.5;
+const PREWARM_DT = 1 / 30;
 
 /** GPU particles, rain and skid marks. */
 export function createParticles(ctx: EngineContext): { effects: Effects; feature: Feature } {
@@ -72,7 +76,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
     addressModeV: "repeat",
   });
 
-  const resetArgs = new Uint32Array([6, 0, 0, 0, 6, 0, 0, 0, 6, 0, 0, 0, 6, 0, 0, 0]);
+  const resetArgs = new Uint32Array([6, 0, 0, 0, 6, 0, 0, 0, 6 * DROPLETS, 0, 0, 0, 6, 0, 0, 0]);
   const simData = new ArrayBuffer(32);
   const simF = new Float32Array(simData);
   const simU = new Uint32Array(simData);
@@ -106,6 +110,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
       { binding: 4, visibility: F, texture: {} },
       { binding: 5, visibility: F, sampler: {} },
       { binding: 6, visibility: V, buffer: readOnly },
+      { binding: 7, visibility: F, texture: { viewDimension: "3d" } },
     ],
   });
   const skidLayout = device.createBindGroupLayout({
@@ -188,6 +193,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
       depthStencil: readDepth,
     });
   const sparkPipeline = streaks("spark_vs");
+  const sprayPipeline = streaks("spray_vs");
   const rainDrawPipeline = streaks("rain_vs");
 
   const compositeModule = shader("particle composite", compositeShader);
@@ -273,6 +279,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
           { binding: 4, resource: noise.createView() },
           { binding: 5, resource: repeat },
           { binding: 6, resource: { buffer: drops } },
+          { binding: 7, resource: targets.fog.createView() },
         ],
       }),
       compositeGroup: device.createBindGroup({
@@ -318,6 +325,54 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
     skids.uploaded();
   };
 
+  let prewarmed = false;
+  /** Spawns what was emitted and advances everything by `dt`. */
+  function step(
+    encoder: GPUCommandEncoder,
+    globals: GPUBindGroup,
+    time: number,
+    dt: number,
+    rain: boolean,
+    frame?: Frame,
+  ): void {
+    if (!sized) return;
+    queue.flush(time);
+    puffsLive = queue.highWater > 0;
+    rainOn = rain && ctx.environment.rain > 0;
+    if (!puffsLive && !rainOn) return;
+
+    if (queue.count > 0) {
+      device.queue.writeBuffer(emissions, 0, queue.data, 0, queue.count * 12);
+    }
+    simF[0] = dt;
+    simU[1] = queue.count;
+    simU[2] = queue.start;
+    simU[3] = queue.total;
+    simU[4] = capacity;
+    simU[5] = queue.highWater;
+    simU[6] = rainCount;
+    device.queue.writeBuffer(uniform, 0, simData);
+    device.queue.writeBuffer(args, 0, resetArgs);
+
+    if (frame) stamp(frame, sized.simPass);
+    const pass = encoder.beginComputePass(sized.simPass);
+    pass.setBindGroup(0, globals);
+    pass.setBindGroup(1, sized.simGroup);
+    if (queue.total > 0) {
+      pass.setPipeline(spawnPipeline);
+      pass.dispatchWorkgroups(Math.ceil(queue.total / 64));
+    }
+    if (puffsLive) {
+      pass.setPipeline(simulatePipeline);
+      pass.dispatchWorkgroups(Math.ceil(queue.highWater / 64));
+    }
+    if (rainOn) {
+      pass.setPipeline(rainPipeline);
+      pass.dispatchWorkgroups(Math.ceil(rainCount / 64));
+    }
+    pass.end();
+  }
+
   const feature: Feature = {
     name: "particles",
     resize(targets) {
@@ -329,43 +384,21 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
         if (!sized) return;
         now = frame.time;
         const dt = Math.min(frame.dt, 0.1);
+        if (demo && !prewarmed) {
+          prewarmed = true;
+          // One submit per step: buffer writes all land before the next submit.
+          for (let t = frame.time - PREWARM_SECONDS; t < frame.time - dt; t += PREWARM_DT) {
+            const encoder = device.createCommandEncoder({ label: "particle prewarm" });
+            now = t;
+            demo(t, PREWARM_DT);
+            step(encoder, frame.globals, t, PREWARM_DT, false);
+            device.queue.submit([encoder.finish()]);
+          }
+          now = frame.time;
+        }
         demo?.(frame.time, dt);
         uploadSkids();
-        queue.flush(frame.time);
-        puffsLive = queue.highWater > 0;
-        rainOn = ctx.environment.rain > 0;
-        if (!puffsLive && !rainOn) return;
-
-        if (queue.count > 0) {
-          device.queue.writeBuffer(emissions, 0, queue.data, 0, queue.count * 12);
-        }
-        simF[0] = dt;
-        simU[1] = queue.count;
-        simU[2] = queue.start;
-        simU[3] = queue.total;
-        simU[4] = capacity;
-        simU[5] = queue.highWater;
-        simU[6] = rainCount;
-        device.queue.writeBuffer(uniform, 0, simData);
-        device.queue.writeBuffer(args, 0, resetArgs);
-
-        stamp(frame, sized.simPass);
-        const pass = frame.encoder.beginComputePass(sized.simPass);
-        pass.setBindGroup(0, frame.globals);
-        pass.setBindGroup(1, sized.simGroup);
-        if (queue.total > 0) {
-          pass.setPipeline(spawnPipeline);
-          pass.dispatchWorkgroups(Math.ceil(queue.total / 64));
-        }
-        if (puffsLive) {
-          pass.setPipeline(simulatePipeline);
-          pass.dispatchWorkgroups(Math.ceil(queue.highWater / 64));
-        }
-        if (rainOn) {
-          pass.setPipeline(rainPipeline);
-          pass.dispatchWorkgroups(Math.ceil(rainCount / 64));
-        }
-        pass.end();
+        step(frame.encoder, frame.globals, frame.time, dt, true, frame);
       },
 
       opaque(frame) {
@@ -405,6 +438,8 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
         if (puffsLive) {
           pass.setPipeline(sparkPipeline);
           pass.drawIndirect(args, DRAW_SPARK);
+          pass.setPipeline(sprayPipeline);
+          pass.drawIndirect(args, DRAW_SPLASH);
         }
         if (rainOn) {
           pass.setPipeline(rainDrawPipeline);

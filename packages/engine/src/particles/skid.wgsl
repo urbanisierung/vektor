@@ -18,6 +18,7 @@ struct Mark {
   @builtin(position) clip: vec4f,
   @location(0) uv: vec2f, // metres along, -1..1 across
   @location(1) strength: f32,
+  @location(2) ground: vec2f,
 }
 
 @vertex
@@ -34,16 +35,26 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Mark {
     g.view_proj * vec4f(p, 1.0),
     vec2f(select(s.u_a, s.u_b, far), sides[v]),
     select(s.strength_a, s.strength_b, far) * fade,
+    p.xz,
   );
 }
 
 // Multiplies what is there, so the rubber darkens the floor and its reflections alike.
 @fragment
 fn fs(in: Mark) -> @location(0) vec4f {
-  let grain = textureSample(noise, repeat, vec2f(in.uv.x * 0.35, in.uv.y * 0.11)).r;
-  let speckle = textureSample(noise, repeat, vec2f(in.uv.x * 1.9, in.uv.y * 0.53)).a;
-  let edge = 1.0 - smoothstep(0.65, 1.0, abs(in.uv.y));
-  let groove = 1.0 - 0.45 * (1.0 - smoothstep(0.05, 0.14, abs(abs(in.uv.y) - 0.34)));
-  let dark = saturate(in.strength * edge * groove * (0.55 + 0.75 * grain) * (0.75 + 0.5 * speckle)) * 0.88;
+  // Rubber smears along the direction of travel: slow noise along, fast across.
+  let smear = textureSample(noise, repeat, vec2f(in.uv.x * 0.09, in.uv.y * 0.47)).r;
+  let fine = textureSample(noise, repeat, vec2f(in.uv.x * 0.21, in.uv.y * 1.6)).a;
+  // Patches where the tyre bit or skipped, tied to the floor so the four wheels differ.
+  let patchy = textureSample(noise, repeat, in.ground * 0.31).r;
+  let grit = textureSample(noise, repeat, in.ground * 1.3).a;
+  let ragged = abs(in.uv.y) + (grit - 0.5) * 0.2;
+  let edge = 1.0 - smoothstep(0.6, 1.0, ragged);
+  // Four ribs with three grooves between them.
+  let across = in.uv.y * 2.0 + (smear - 0.5) * 0.25;
+  let groove = smoothstep(0.08, 0.2, abs(across - round(across)));
+  let tread = mix(0.25, 1.0, groove) * (0.55 + 0.75 * smoothstep(0.3, 0.7, fine));
+  let body = in.strength * smoothstep(0.0, 0.65, patchy * 0.6 + smear * 0.4 + in.strength * 0.2);
+  let dark = saturate(body * edge * tread * (0.6 + 0.8 * grit)) * 0.85;
   return vec4f(vec3f(1.0 - dark), 1.0);
 }

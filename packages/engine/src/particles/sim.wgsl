@@ -62,9 +62,11 @@ fn spawn(@builtin(global_invocation_id) id: vec3u) {
     p.size = 0.18 + 0.2 * rand(&state);
   } else if e.kind == 1u {
     p.pos = e.pos - back;
-    p.vel = e.vel * (0.5 + 0.6 * rand(&state)) + rand3(&state) * 2.2 + vec3f(0.0, 1.2, 0.0);
-    p.life = 0.3 + 1.1 * rand(&state) * rand(&state);
-    p.size = 0.005 + 0.007 * rand(&state);
+    let kick = rand(&state);
+    p.vel = e.vel * (0.25 + 1.1 * kick * kick) + rand3(&state) * vec3f(2.4, 1.4, 2.4) * rand(&state)
+      + vec3f(0.0, 0.3 + 2.2 * rand(&state) * rand(&state), 0.0);
+    p.life = 0.15 + 1.2 * rand(&state) * rand(&state);
+    p.size = 0.0018 + 0.0045 * rand(&state) * rand(&state);
   } else {
     p.pos = e.pos - back + rand3(&state) * vec3f(0.12, 0.03, 0.12);
     p.vel = e.vel * 0.3 + rand3(&state) * vec3f(1.1, 0.4, 1.1) + vec3f(0.0, 0.7 + 1.5 * rand(&state), 0.0);
