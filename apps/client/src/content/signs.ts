@@ -466,7 +466,7 @@ function levelSign(kit: Kit, deck: number, origin: V3, out: V3): void {
   panel(2.02, 0.262, [0.015, 0.13, 0.85]);
   panel(1.55, 0.118, [0.65, 0.75, 0.75]);
   lettering(kit, deck, f, "P", 0.34, 0, 2.02, 0.078, [1.8, 2.1, 2.3]);
-  lettering(kit, deck, f, `L ${deck + 1}`, 0.14, 0, 1.55, 0.078, [0.01, 0.015, 0.03]);
+  lettering(kit, deck, f, `L ${deck + 6}`, 0.14, 0, 1.55, 0.078, [0.01, 0.015, 0.03]);
   signLight(kit, f, 0, 1.9, 0.35, [0.12, 0.4, 1.5], 0.15, 5);
 }
 
@@ -474,7 +474,8 @@ export function buildSigns(kit: Kit): void {
   neonSigns(kit);
   roofSign(kit);
   for (let d = 0; d < 3; d++) {
-    levelSign(kit, d, [-12.36, 0, -6], [-1, 0, 0]);
+    // The ramp mirror of deck 1 hangs on the usual pillar.
+    levelSign(kit, d, [d === 1 ? -20.36 : -12.36, 0, -6], [-1, 0, 0]);
     levelSign(kit, d, [19.64, 0, 6], [-1, 0, 0]);
   }
 }

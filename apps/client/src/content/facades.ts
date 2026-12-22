@@ -31,6 +31,20 @@ function window(
     v1,
     0.02,
   );
+  if (lit) {
+    // The room behind: ceiling, darker side walls, curtains, something standing at the sill.
+    const [wide, tall] = [u1 - u0, v1 - v0];
+    const ceiling = kit.get(mat.ceilings[tone] as typeof mat.glass, 0, false);
+    const shade = kit.get(mat.shades[tone] as typeof mat.glass, 0, false);
+    w.panel(ceiling, u0 + wide * 0.12, v1 - tall * 0.13, u1 - wide * 0.12, v1, 0.024);
+    const near = rnd() < 0.5 ? 0.1 : 0.2;
+    w.panel(shade, u0, v0, u0 + wide * near, v1, 0.026);
+    w.panel(shade, u1 - wide * (0.3 - near), v0, u1, v1, 0.026);
+    for (let u = u0 + wide * 0.22; u < u1 - wide * 0.3; u += 0.35 + rnd() * 0.5) {
+      if (rnd() < 0.6)
+        w.panel(shade, u, v0, u + 0.15 + rnd() * 0.3, v0 + tall * (0.1 + rnd() * 0.35), 0.028);
+    }
+  }
   const panes = u1 - u0 > 1.7 ? 3 : u1 - u0 > 0.9 ? 2 : 1;
   for (let i = 1; i < panes; i++) {
     const u = u0 + ((u1 - u0) * i) / panes;

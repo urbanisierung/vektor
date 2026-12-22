@@ -28,7 +28,7 @@ function hanger(m: Mesher, x: number, y: number, top: number, z: number): void {
 }
 
 /** Where a branch from the main towards `end` stops: short of the ramp hole. */
-export function branchEnd(deck: number, x: number, end: number): number {
+function branchEnd(deck: number, x: number, end: number): number {
   const side = Math.sign(end);
   return Math.abs(x) < 14 && side === rampSide(deck) ? side * 7.4 : end;
 }
@@ -173,6 +173,8 @@ function pillarFittings(kit: Kit, mat: GarageMaterials, deck: number): void {
       const face = pz + s * 0.35;
       const out = (d: number): number => face + s * d;
       const pick = (i * 3 + row + deck) % 5;
+      // The ramp lamps hang here.
+      if (Math.abs(px) === 12 && Math.abs(pz) === 20) continue;
       if (pick === 0) {
         block(metal, [px + 0.21, y + 1.95, out(0)], [px + 0.23, y + 2.95, out(0.022)]);
         block(metal, [px + 0.14, y + 1.68, out(0)], [px + 0.3, y + 1.95, out(0.065)], 0.008);

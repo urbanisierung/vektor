@@ -13,8 +13,8 @@ const KERB = 0.1;
 /** Widths across the street, from the garage wall outwards. */
 const PAVEMENT = 2.5;
 const ROAD = 11;
-const FAR = HALF_X + PAVEMENT * 2 + ROAD;
-const FAR_Z = HALF_Z + PAVEMENT * 2 + ROAD;
+export const FAR = HALF_X + PAVEMENT * 2 + ROAD;
+export const FAR_Z = HALF_Z + PAVEMENT * 2 + ROAD;
 
 /** Poses for parked cars at the kerbs: centre height 0.66, length along Z at yaw 0. */
 export const streetParking: Place[] = [

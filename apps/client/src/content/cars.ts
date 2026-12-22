@@ -59,7 +59,9 @@ const CREASE: Partial<Record<keyof CarParts, number>> = {
 };
 
 const AMBER: Rgb = [1, 0.35, 0.02];
-const LIGHTS_PER_CAR = 5;
+/** Per car: two headlights, tail, reverse, flame. */
+const RANGES = [42, 42, 7, 7, 4] as const;
+const LIGHTS_PER_CAR = RANGES.length;
 /** Lamp matrices per car: brake, reverse, flame. */
 const LAMPS = 3;
 const EXHAUST_Z = 2.05;
@@ -198,7 +200,7 @@ export function createCars(engine: Engine, shared: Materials, parking: readonly 
         position: [0, 0, 0],
         direction: [0, 0, -1],
         color: [0, 0, 0],
-        range: spot ? 42 : i === 4 ? 4 : 7,
+        range: RANGES[i] ?? 0,
         inner: 0.12,
         outer: 0.44,
         halfLength: 0.6,
@@ -208,6 +210,7 @@ export function createCars(engine: Engine, shared: Materials, parking: readonly 
   }
 
   const boostBefore = new Float32Array(MAX_CARS);
+  const burnUntil = new Float64Array(MAX_CARS);
   const flame = new Float32Array(MAX_CARS);
   const data = engine.lights.data;
 
@@ -223,7 +226,9 @@ export function createCars(engine: Engine, shared: Materials, parking: readonly 
     b: number,
   ): void => {
     for (let i = 0; i < 3; i++) {
-      const [x, y, z] = [m[from + i] ?? 0, m[from + 4 + i] ?? 0, m[from + 8 + i] ?? 0];
+      const x = m[from + i] ?? 0;
+      const y = m[from + 4 + i] ?? 0;
+      const z = m[from + 8 + i] ?? 0;
       data[at + i] = (m[from + 12 + i] ?? 0) + x * p[0] + y * p[1] + z * p[2];
       data[at + 8 + i] = x * d[0] + y * d[1] + z * d[2];
     }
@@ -245,19 +250,19 @@ export function createCars(engine: Engine, shared: Materials, parking: readonly 
         const at = (first + car * LIGHTS_PER_CAR) * 16;
         const on = (sim.telemetry[t + Tel.active] ?? 0) > 0 ? 1 : 0;
         const gear = sim.telemetry[t + Tel.gear] ?? 0;
-        const braking =
-          on === 1 &&
-          ((sim.telemetry[t + Tel.brake] ?? 0) > 0.05 ||
-            (sim.telemetry[t + Tel.handbrake] ?? 0) > 0.5) &&
-          gear >= 0;
+        // In reverse the throttle is the brake.
+        const pedal = sim.telemetry[t + (gear < 0 ? Tel.throttle : Tel.brake)] ?? 0;
+        const handbrake = sim.telemetry[t + Tel.handbrake] ?? 0;
+        const braking = on === 1 && (pedal > 0.05 || handbrake > 0.5);
         const reversing = on === 1 && gear < 0;
-        // The meter only falls while boost burns.
+        // The meter only falls while boost burns, and only on frames with a sim tick.
         const boost = sim.telemetry[t + Tel.boost] ?? 0;
-        const burning = on === 1 && boost < (boostBefore[car] ?? 0) - 1e-5;
+        if (boost < (boostBefore[car] ?? 0) - 1e-5) burnUntil[car] = time + 0.05;
+        const burning = time < (burnUntil[car] ?? 0);
         boostBefore[car] = boost;
-        const heat =
-          (flame[car] ?? 0) +
-          ((burning ? 1 : 0) - (flame[car] ?? 0)) * Math.min(1, dt * (burning ? 30 : 9));
+        const before = flame[car] ?? 0;
+        const rate = Math.min(1, dt * (burning ? 30 : 9));
+        const heat = on * (before + ((burning ? 1 : 0) - before) * rate);
         flame[car] = heat;
         const pulse = heat * (0.8 + 0.2 * Math.sin(time * 91 + car) * Math.sin(time * 57));
 
@@ -268,6 +273,10 @@ export function createCars(engine: Engine, shared: Materials, parking: readonly 
         const white = reversing ? 2.2 : 0;
         put(at + 48, m, from, REVERSE_LAMP, ACROSS, white, white, white * 0.92);
         put(at + 64, m, from, FLAME, ACROSS, pulse * 0.4, pulse * 1, pulse * 3);
+
+        // A tiny range keeps empty slots out of light culling and shadows.
+        for (let i = 0; i < LIGHTS_PER_CAR; i++)
+          data[at + i * 16 + 3] = on * (RANGES[i] ?? 0) || 0.001;
 
         const slot = car * LAMPS;
         show(m, from, slot, braking);

@@ -83,10 +83,10 @@ function ramp(kit: Kit, mat: GarageMaterials, b: LevelBox): void {
   shell(kit, b.deck, b, mat.floor, mat.concrete);
   const grooves = kit.get(mat.rubber, b.deck, false);
   const lift = 1 + LIFT / b.half[1];
-  const n = 72;
+  const n = 48;
   for (let i = 1; i < n; i++) {
     const x = -1 + (2 * i) / n;
-    const w = 0.012 / b.half[0];
+    const w = 0.02 / b.half[0];
     grooves.face(
       [
         onBox(b, x - w, lift, -0.94),
@@ -266,7 +266,7 @@ function inHole(deck: number, x: number, z: number): boolean {
 }
 
 /** The z ranges of a member along Z at `x` under the slab above `deck`. */
-export function clearOfHole(deck: number, x: number, z0: number, z1: number): [number, number][] {
+function clearOfHole(deck: number, x: number, z0: number, z1: number): [number, number][] {
   if (Math.abs(x) >= 14) return [[z0, z1]];
   const mid = rampSide(deck) * 12;
   const spans: [number, number][] = [

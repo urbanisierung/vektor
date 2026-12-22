@@ -20,7 +20,7 @@ function floorText(
 }
 
 /** Clips a convex polygon in XZ to a rectangle. */
-export function clip(
+function clip(
   poly: readonly (readonly [number, number])[],
   [x0, z0, x1, z1]: readonly [number, number, number, number],
 ): [number, number][] {

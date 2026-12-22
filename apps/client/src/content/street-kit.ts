@@ -2,7 +2,10 @@
 import type { Engine, MaterialId, Rgb } from "@vektor/engine";
 import { Kit } from "./garage-kit";
 import type { Materials } from "./materials";
-import { add, cross, type Mesher, scale, type V3 } from "./mesh";
+import { add, cross, type Mesher, mix, scale, type V3 } from "./mesh";
+
+/** Lit rooms: a bright ceiling and the shade under the sill, relative to the wall between. */
+export const ROOM = [1.9, 0.42] as const;
 
 /** Window light, linear HDR: incandescent, amber, neutral, TV blue, office green, dimmed blind. */
 const TONES: readonly Rgb[] = [
@@ -14,21 +17,39 @@ const TONES: readonly Rgb[] = [
   [0.2, 0.12, 0.055],
 ];
 
-/** Sky bands from the horizon up: sodium haze fading into blue black. */
-const SKY: readonly Rgb[] = [
-  [0.032, 0.018, 0.014],
-  [0.022, 0.014, 0.014],
-  [0.013, 0.01, 0.014],
-  [0.007, 0.007, 0.013],
-  [0.0035, 0.0044, 0.01],
-  [0.0016, 0.0023, 0.0065],
+/** Sky from the horizon up (sine of the height, colour): sodium haze fading into blue black. */
+const SKY: readonly (readonly [number, Rgb])[] = [
+  [0, [0.034, 0.02, 0.015]],
+  [0.06, [0.022, 0.014, 0.014]],
+  [0.16, [0.01, 0.0085, 0.013]],
+  [0.35, [0.0042, 0.0048, 0.0105]],
+  [1, [0.0014, 0.002, 0.006]],
 ];
+export const SKY_BANDS = 26;
+/** Upper edge of band `i` as the sine of its height: narrow at the horizon. */
+export const skyEdge = (i: number): number => (i / SKY_BANDS) ** 1.8;
+function skyColor(sine: number): Rgb {
+  const next = Math.max(
+    1,
+    SKY.findIndex(([at]) => at >= sine),
+  );
+  const [a, b] = [SKY[next - 1], SKY[next]] as [(typeof SKY)[number], (typeof SKY)[number]];
+  return mix(a[1], b[1], (sine - a[0]) / (b[0] - a[0]));
+}
 
 export function streetMaterials(engine: Engine, materials: Materials) {
   const glow = (emissive: Rgb): MaterialId =>
     engine.addMaterial({ baseColor: [0, 0, 0], roughness: 1, emissive });
+  // The city's own glow keeps unlit walls just above black.
   const wall = (baseColor: Rgb): MaterialId =>
-    engine.addMaterial({ baseColor, roughness: 0.85, layer: 6, tiling: 0.3, porosity: 0.2 });
+    engine.addMaterial({
+      baseColor,
+      emissive: scale(baseColor, 0.022),
+      roughness: 1,
+      layer: 6,
+      tiling: 0.3,
+      porosity: 0.2,
+    });
   return {
     ...materials,
     walls: [
@@ -37,12 +58,18 @@ export function streetMaterials(engine: Engine, materials: Materials) {
       wall([0.085, 0.095, 0.11]),
     ] as readonly MaterialId[],
     glass: engine.addMaterial({ baseColor: [0.012, 0.016, 0.022], roughness: 0.08 }),
-    tower: engine.addMaterial({ baseColor: [0.022, 0.025, 0.032], roughness: 0.6 }),
+    tower: engine.addMaterial({
+      baseColor: [0.022, 0.025, 0.032],
+      emissive: [0.0026, 0.0026, 0.0042],
+      roughness: 0.6,
+    }),
     tones: TONES.map(glow),
+    ceilings: TONES.map((t) => glow(scale(t, ROOM[0]))),
+    shades: TONES.map((t) => glow(scale(t, ROOM[1]))),
     /** Shop windows are large, so dimmer than a flat's: warm, neutral, greenish. */
     shops: [glow([0.42, 0.24, 0.1]), glow([0.3, 0.3, 0.26]), glow([0.18, 0.3, 0.26])],
     beacon: glow([3.5, 0.08, 0.05]),
-    sky: SKY.map(glow),
+    sky: Array.from({ length: SKY_BANDS }, (_, i) => glow(skyColor(skyEdge(i + 0.5)))),
   };
 }
 export type StreetMaterials = ReturnType<typeof streetMaterials>;

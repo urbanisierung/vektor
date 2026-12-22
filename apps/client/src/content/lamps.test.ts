@@ -23,18 +23,15 @@ function build() {
       return batch;
     },
   } as unknown as Engine;
-  const started = performance.now();
   const part = createLamps(engine, createMaterials(engine));
-  const ms = performance.now() - started;
-  return { part, lights, meshes, batches, ms };
+  return { part, lights, meshes, batches };
 }
 
 const at = (time: number): GameFrame => ({ time }) as GameFrame;
 
 test("lights are few, finite and shadow casters are rare", () => {
-  const { lights, meshes, ms } = build();
+  const { lights, meshes } = build();
   const triangles = meshes.reduce((n, m) => n + m.indices.length / 3, 0);
-  console.log({ lights: lights.count, triangles, batches: meshes.length, ms: Math.round(ms) });
   expect(lights.count).toBeGreaterThan(80);
   expect(lights.count).toBeLessThanOrEqual(150);
   expect(triangles).toBeLessThanOrEqual(120_000);
