@@ -58,7 +58,7 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let list = lights_near(in.world);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
-    let light = sample_light(index, in.world);
+    let light = sample_light_on(index, in.world, geo);
     let source = lamp(index, in.world, light, r);
     let l = source.to_light;
     let h = normalize(v + l);

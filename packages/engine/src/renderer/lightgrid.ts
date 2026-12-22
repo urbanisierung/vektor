@@ -1,12 +1,18 @@
-import { type Feature, LIGHT_FLOATS, LightKind, type Lights } from "../api";
+import { type Feature, LIGHT_FLOATS, LightKind, type Lights, MAX_LIGHTS } from "../api";
 import shader from "./lightgrid.wgsl?raw";
+import { type ShadowResources } from "./shadows";
 
 /** The world-space light grid; common.wgsl and lightgrid.wgsl declare the same numbers. */
-export const GRID = [32, 8, 32] as const;
+export const GRID = [32, 16, 32] as const;
 export const CELL_LIGHTS = 128;
 const CELLS = GRID[0] * GRID[1] * GRID[2];
 /** Per cell: a count, then the light indices. */
 export const CELL_BYTES = CELLS * (CELL_LIGHTS + 1) * 4;
+
+/** The box snaps to this, so that the cells stay put while lights move about. */
+const SNAP = 4;
+/** Per cell, one bit per light: its static map shows that it cannot see into the cell. */
+const HIDDEN_BYTES = (CELLS * MAX_LIGHTS) / 8;
 
 const low = new Float32Array(3);
 const high = new Float32Array(3);
@@ -31,9 +37,37 @@ export function gridBounds(out: Float32Array, offset: number, lights: Lights): v
   }
   const empty = low[0] === Infinity;
   for (let i = 0; i < 3; i++) {
+    low[i] = Math.floor(low[i]! / SNAP) * SNAP;
+    high[i] = Math.ceil(high[i]! / SNAP) * SNAP;
+  }
+  for (let i = 0; i < 3; i++) {
     out[offset + i] = empty ? 0 : low[i]!;
     out[offset + 4 + i] = (empty ? 1 : high[i]! - low[i]!) / GRID[i]!;
   }
+}
+
+/** A box larger than needed by more than this on some side is given up. */
+const SLACK = 24;
+
+/**
+ * `gridBounds` that moves only when it has to, so that lights on the move do not reshuffle the cells.
+ * Returns the origin at 0 and the cell size at 4, in an array of its own.
+ */
+export function createStickyBounds(): (lights: Lights) => Float32Array {
+  const kept = new Float32Array(8);
+  const next = new Float32Array(8);
+  return (lights) => {
+    gridBounds(next, 0, lights);
+    for (let i = 0; i < 3; i++) {
+      const under = next[i]! - kept[i]!;
+      const over = kept[i]! + kept[4 + i]! * GRID[i]! - next[i]! - next[4 + i]! * GRID[i]!;
+      if (under < -1e-3 || over < -1e-3 || under > SLACK || over > SLACK) {
+        kept.set(next);
+        break;
+      }
+    }
+    return kept;
+  };
 }
 
 /** Fills the cell lists each frame, before any pass that asks for lights. */
@@ -41,47 +75,74 @@ export function createLightGrid(
   device: GPUDevice,
   common: string,
   buffers: { uniforms: GPUBuffer; lights: GPUBuffer; cells: GPUBuffer },
+  shadowMaps: ShadowResources,
+  shadows: { readonly visibilityDirty: boolean },
 ): Feature {
   const visibility = GPUShaderStage.COMPUTE;
-  // Not group 0: that one reads the cells this pass writes.
+  // Not the global group, which reads the cells this pass writes: its bindings under their numbers.
   const input = device.createBindGroupLayout({
     label: "light grid input",
     entries: [
       { binding: 0, visibility, buffer: { type: "uniform" } },
       { binding: 1, visibility, buffer: { type: "read-only-storage" } },
+      { binding: 4, visibility, buffer: { type: "read-only-storage" } },
+      { binding: 5, visibility, texture: { sampleType: "depth" } },
     ],
   });
   const output = device.createBindGroupLayout({
     label: "light grid output",
-    entries: [{ binding: 0, visibility, buffer: { type: "storage" } }],
+    entries: [
+      { binding: 0, visibility, buffer: { type: "storage" } },
+      { binding: 1, visibility, buffer: { type: "storage" } },
+    ],
   });
   const inputGroup = device.createBindGroup({
     layout: input,
     entries: [
       { binding: 0, resource: { buffer: buffers.uniforms } },
       { binding: 1, resource: { buffer: buffers.lights } },
+      { binding: 4, resource: { buffer: shadowMaps.slots } },
+      { binding: 5, resource: shadowMaps.staticView },
     ],
+  });
+  const hidden = device.createBuffer({
+    label: "lights hidden from cells",
+    size: HIDDEN_BYTES,
+    usage: GPUBufferUsage.STORAGE,
   });
   const outputGroup = device.createBindGroup({
     layout: output,
-    entries: [{ binding: 0, resource: { buffer: buffers.cells } }],
+    entries: [
+      { binding: 0, resource: { buffer: buffers.cells } },
+      { binding: 1, resource: { buffer: hidden } },
+    ],
   });
-  const pipeline = device.createComputePipeline({
-    label: "light grid",
-    layout: device.createPipelineLayout({ bindGroupLayouts: [input, output] }),
-    compute: { module: device.createShaderModule({ label: "light grid", code: common + shader }) },
-  });
+  const layout = device.createPipelineLayout({ bindGroupLayouts: [input, output] });
+  const module = device.createShaderModule({ label: "light grid", code: common + shader });
+  const create = (entryPoint: string): GPUComputePipeline =>
+    device.createComputePipeline({
+      label: `light grid ${entryPoint}`,
+      layout,
+      compute: { module, entryPoint },
+    });
+  const visibilityPipeline = create("visibility");
+  const pipeline = create("main");
   return {
     name: "lightgrid",
     passes: {
       simulate(frame) {
         const pass = frame.encoder.beginComputePass(frame.timestamps("lightgrid"));
-        pass.setPipeline(pipeline);
         pass.setBindGroup(0, inputGroup);
         pass.setBindGroup(1, outputGroup);
+        if (shadows.visibilityDirty) {
+          pass.setPipeline(visibilityPipeline);
+          pass.dispatchWorkgroups(Math.ceil(CELLS / 64));
+        }
+        pass.setPipeline(pipeline);
         pass.dispatchWorkgroups(Math.ceil(CELLS / 64));
         pass.end();
       },
     },
+    destroy: () => hidden.destroy(),
   };
 }

@@ -3,7 +3,7 @@ import type { Quality, Tier } from "../api";
 const TIERS: Record<Tier, Omit<Quality, "tier">> = {
   low: {
     renderScale: 0.6,
-    shadowSize: 1024,
+    shadowSize: 2048,
     ao: false,
     reflections: false,
     volumetrics: false,
