@@ -74,7 +74,7 @@ export async function createEngine({
     globalsLayout: globals.layout,
     common,
   };
-  const stats: Stats = { drawCalls: 0, gpu: new Map() };
+  const stats: Stats = { drawCalls: 0, culled: 0, gpu: new Map() };
   const lights = createLights();
   const camera = {
     position: new Float32Array([0, 2, 6]),
@@ -112,6 +112,7 @@ export async function createEngine({
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
     setMaterialTextures() {}, // ws/render
+    setReflectionProbes() {}, // ws/render
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));
