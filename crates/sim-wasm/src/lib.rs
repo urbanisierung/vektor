@@ -12,7 +12,7 @@ use sim::{
     world::MAX_EVENTS,
 };
 
-const ABI_VERSION: u32 = 1;
+const ABI_VERSION: u32 = 2;
 /// Matrices per car: body, then FL, FR, RL, RR.
 const PARTS: usize = 1 + WHEELS;
 const TELEMETRY: usize = 16;
@@ -113,7 +113,7 @@ impl State {
             }
             let along = car.vel.dot(car.forward());
             let across = car.vel.dot(car.right());
-            let local = slot == self.client.slot;
+            let input = self.client.inputs[slot];
             t[0] = 1.0;
             t[1] = along;
             t[2] = car.rpm;
@@ -124,9 +124,9 @@ impl State {
                 0.0
             };
             t[5] = car.steer;
-            t[6] = if local { self.input.throttle_f() } else { 0.0 };
-            t[7] = if local { self.input.brake_f() } else { 0.0 };
-            t[8] = f32::from(u8::from(local && self.input.pressed(BTN_HANDBRAKE)));
+            t[6] = input.throttle_f();
+            t[7] = input.brake_f();
+            t[8] = f32::from(u8::from(input.pressed(BTN_HANDBRAKE)));
             t[9] = car.boost;
             for (out, w) in t[10..14].iter_mut().zip(&car.wheels) {
                 *out = w.slip;
@@ -227,4 +227,18 @@ pub extern "C" fn transmit() -> usize {
         let State { client, tx, .. } = s;
         client.transmit(tx)
     })
+}
+/// Factor for the host's frame time.
+#[unsafe(no_mangle)]
+pub extern "C" fn time_scale() -> f32 {
+    with(|s| s.client.time_scale())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn disconnect() {
+    with(|s| s.client.disconnect());
+}
+/// 0 when the server did not reject us, else `sim::protocol::Reject` + 1.
+#[unsafe(no_mangle)]
+pub extern "C" fn rejected() -> u32 {
+    with(|s| s.client.rejected.map_or(0, |r| r as u32 + 1))
 }

@@ -11,6 +11,8 @@ use axum::response::{IntoResponse, Response};
 use axum::{Router, routing::get};
 use tower_http::services::{ServeDir, ServeFile};
 
+use crate::ws::{self, Net};
+
 /// A header every request must carry (set by the CDN in front, e.g. Cloudflare), so the app
 /// refuses traffic that went around it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,8 +27,12 @@ pub struct OriginLock {
 /// paths fall back to its `index.html`, so a single-page app can use client-side routes.
 ///
 /// With `origin_lock`, every request but `/healthz` (platform health checks) needs the header.
-pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>) -> Router {
-    let router = Router::new().route("/healthz", get(healthz));
+///
+/// `GET /ws` is the game connection.
+pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: Net) -> Router {
+    let router = Router::new()
+        .route("/healthz", get(healthz))
+        .route("/ws", get(ws::upgrade).with_state(net));
     let router = match static_dir {
         Some(dir) => router
             .fallback_service(ServeDir::new(dir).fallback(ServeFile::new(dir.join("index.html")))),
@@ -69,7 +75,12 @@ mod tests {
     use axum::http::{Request, StatusCode};
     use tower::ServiceExt;
 
-    use super::{OriginLock, constant_time_eq, router};
+    use super::{OriginLock, constant_time_eq};
+    use crate::ws::Net;
+
+    fn router(dir: Option<&std::path::Path>, lock: Option<OriginLock>) -> axum::Router {
+        super::router(dir, lock, Net::new(1, None))
+    }
 
     async fn get(app: axum::Router, path: &str) -> (StatusCode, Vec<u8>) {
         let response = app

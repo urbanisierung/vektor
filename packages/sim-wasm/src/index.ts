@@ -3,7 +3,7 @@
  * The layout mirrors crates/sim-wasm/src/lib.rs; `loadSim` throws when the two disagree.
  */
 
-export const ABI_VERSION = 1;
+export const ABI_VERSION = 2;
 export const TICK_HZ = 60;
 export const MAX_CARS = 8;
 /** Matrices per car: body, then wheels FL, FR, RL, RR. */
@@ -47,6 +47,9 @@ export const EventKind = { scrape: 0, crash: 1, land: 2 } as const;
 export const Match = { phase: 0, ticksLeft: 1, infected: 2, online: 3, scores: 4 } as const;
 export const Phase = { lobby: 0, countdown: 1, playing: 2, results: 3 } as const;
 
+/** Values of `Sim.rejected`. */
+export const Rejected = { none: 0, version: 1, full: 2 } as const;
+
 export const Button = { handbrake: 1, boost: 2, horn: 4, reset: 8 } as const;
 
 /** Packs one input. `steer` is -1..1 (right positive), the pedals 0..1. */
@@ -75,6 +78,9 @@ interface Exports {
   receive(len: number): void;
   tx(): number;
   transmit(): number;
+  time_scale(): number;
+  disconnect(): void;
+  rejected(): number;
 }
 
 export interface Sim {
@@ -90,6 +96,10 @@ export interface Sim {
   /** See `Match`. */
   readonly match: Uint32Array<ArrayBuffer>;
   readonly localSlot: number;
+  /** Multiply the frame time with this before counting ticks; 1 when offline. */
+  readonly timeScale: number;
+  /** Why the server refused us, see `Rejected`. Cleared by `disconnect`. */
+  readonly rejected: number;
   setInput(bits: number): void;
   /** One 60 Hz tick. */
   step(): void;
@@ -99,6 +109,8 @@ export interface Sim {
   receive(packet: Uint8Array): void;
   /** Next packet to send or null. The view is reused: send it before the next call. */
   transmit(): Uint8Array<ArrayBuffer> | null;
+  /** The connection is gone: drive on offline and start a new session with the next `transmit`. */
+  disconnect(): void;
 }
 
 export async function loadSim(source: Response | Promise<Response> | BufferSource): Promise<Sim> {
@@ -149,6 +161,12 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
     get localSlot() {
       return x.local_slot();
     },
+    get timeScale() {
+      return x.time_scale();
+    },
+    get rejected() {
+      return x.rejected();
+    },
     setInput: x.set_input,
     step: x.step,
     view: x.view,
@@ -162,5 +180,6 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
       const len = x.transmit();
       return len === 0 ? null : tx.subarray(0, len);
     },
+    disconnect: x.disconnect,
   };
 }

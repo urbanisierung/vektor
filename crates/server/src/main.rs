@@ -1,8 +1,13 @@
 mod app;
 mod config;
+mod hub;
+mod room;
+mod session;
+mod ws;
 
 use std::process::ExitCode;
 
+use axum::serve::ListenerExt;
 use tokio::net::TcpListener;
 
 use crate::config::Config;
@@ -43,7 +48,16 @@ async fn serve(config: &Config) -> Result<(), String> {
         .await
         .map_err(|e| format!("cannot bind {}: {e}", config.bind_addr()))?;
     tracing::info!(addr = %config.bind_addr(), "listening");
-    let router = app::router(config.static_dir.as_deref(), config.origin_lock.clone());
+    let net = ws::Net::new(config.max_rooms, config.allowed_origins.clone());
+    let router = app::router(
+        config.static_dir.as_deref(),
+        config.origin_lock.clone(),
+        net,
+    );
+    // Small packets at 30 Hz: waiting to fill a segment would only add latency.
+    let listener = listener.tap_io(|stream| {
+        let _ = stream.set_nodelay(true);
+    });
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown())
         .await

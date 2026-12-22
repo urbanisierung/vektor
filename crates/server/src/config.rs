@@ -7,6 +7,9 @@ use crate::app::OriginLock;
 use tracing_subscriber::filter::LevelFilter;
 
 const DEFAULT_PORT: u16 = 8080;
+const DEFAULT_MAX_ROOMS: usize = 16;
+/// Far beyond one machine; keeps the connection limit computable.
+const MAX_ROOMS_LIMIT: usize = 10_000;
 
 /// Settings read from the environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +23,10 @@ pub struct Config {
     pub static_dir: Option<PathBuf>,
     /// Origin lock (`ORIGIN_LOCK_HEADER` + `ORIGIN_LOCK_VALUE`, both or neither; unset: off).
     pub origin_lock: Option<OriginLock>,
+    /// Most rooms of eight players at once (`MAX_ROOMS`, default 16).
+    pub max_rooms: usize,
+    /// Origins that may open `/ws` (`ALLOWED_ORIGINS`, comma list; unset: same host only).
+    pub allowed_origins: Option<Vec<String>>,
 }
 
 impl Config {
@@ -57,7 +64,28 @@ impl Config {
                 return Err("set ORIGIN_LOCK_HEADER and ORIGIN_LOCK_VALUE together".to_owned());
             }
         };
+        let max_rooms = match lookup("MAX_ROOMS") {
+            None => DEFAULT_MAX_ROOMS,
+            Some(v) => v
+                .parse()
+                .ok()
+                .filter(|n| (1..=MAX_ROOMS_LIMIT).contains(n))
+                .ok_or_else(|| {
+                    format!("MAX_ROOMS must be a number from 1 to {MAX_ROOMS_LIMIT}, got {v:?}")
+                })?,
+        };
+        let allowed_origins = lookup("ALLOWED_ORIGINS")
+            .map(|v| {
+                v.split(',')
+                    .map(str::trim)
+                    .filter(|o| !o.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|list| !list.is_empty());
         Ok(Self {
+            max_rooms,
+            allowed_origins,
             port,
             origin_lock,
             log_level,
@@ -100,6 +128,23 @@ mod tests {
         assert_eq!(config.port, 9090);
         assert_eq!(config.log_level, LevelFilter::DEBUG);
         assert_eq!(config.static_dir, Some("/srv/web".into()));
+    }
+
+    #[test]
+    fn room_limit_and_origins() {
+        let config = Config::from_lookup(|_| None).unwrap();
+        assert_eq!((config.max_rooms, config.allowed_origins), (16, None));
+        let config = Config::from_lookup(|k| match k {
+            "MAX_ROOMS" => Some("2".to_owned()),
+            "ALLOWED_ORIGINS" => Some("https://a.test, https://b.test,".to_owned()),
+            _ => None,
+        })
+        .unwrap();
+        assert_eq!(config.max_rooms, 2);
+        let origins = config.allowed_origins.unwrap();
+        assert_eq!(origins, ["https://a.test", "https://b.test"]);
+        let err = Config::from_lookup(|k| (k == "MAX_ROOMS").then(|| "0".to_owned())).unwrap_err();
+        assert!(err.contains("MAX_ROOMS"), "{err}");
     }
 
     #[test]

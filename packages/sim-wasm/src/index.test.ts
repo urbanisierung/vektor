@@ -1,6 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vite-plus/test";
-import { Box, BoxKind, BOX_STRIDE, Button, loadSim, packInput, PARTS, Tel } from "./index";
+import {
+  Box,
+  BoxKind,
+  BOX_STRIDE,
+  Button,
+  loadSim,
+  packInput,
+  MAX_PACKET,
+  PARTS,
+  Rejected,
+  Tel,
+} from "./index";
 
 const load = async () => loadSim(await readFile(new URL("../dist/sim.wasm", import.meta.url)));
 
@@ -18,6 +29,7 @@ test("throttle moves the local car, seen through the memory views", async () => 
   expect(sim.transforms.byteLength).toBeGreaterThan(0); // memory did not grow
   expect(sim.transforms[14]).toBeLessThan(z - 1); // yaw 0 faces -Z
   expect(sim.telemetry[Tel.active]).toBe(1);
+  expect(sim.telemetry[Tel.throttle]).toBe(1);
   expect(sim.transforms[PARTS * 16]).toBe(0); // slot 1 is empty
 });
 
@@ -28,4 +40,19 @@ test("the level comes through", async () => {
     if (sim.boxes[i * BOX_STRIDE + Box.kind] === BoxKind.ramp) ramps++;
   }
   expect(ramps).toBe(3);
+});
+
+test("a session starts with hello and ping, and a reject is reported until disconnect", async () => {
+  const sim = await load();
+  expect(sim.timeScale).toBe(1);
+  expect(sim.transmit()?.[0]).toBe(0x01);
+  expect(sim.transmit()?.[0]).toBe(0x03);
+  expect(sim.transmit()).toBeNull();
+  sim.receive(new Uint8Array(MAX_PACKET + 1).fill(0x84));
+  expect(sim.rejected).toBe(Rejected.none);
+  sim.receive(new Uint8Array([0x84, 1]));
+  expect(sim.rejected).toBe(Rejected.full);
+  sim.disconnect();
+  expect(sim.rejected).toBe(Rejected.none);
+  expect(sim.transmit()?.[0]).toBe(0x01);
 });
