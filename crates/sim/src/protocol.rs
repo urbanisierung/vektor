@@ -245,6 +245,7 @@ pub fn decode(bytes: &[u8]) -> Option<Packet> {
                     infected: r.u8()?,
                     ticks_left: r.u32()?,
                     scores: [0; MAX_CARS],
+                    ..Match::default()
                 },
                 cars: [Car::default(); MAX_CARS],
                 inputs: [Input::default(); MAX_CARS],
@@ -307,6 +308,7 @@ mod tests {
                 infected: 0b101,
                 ticks_left: 9000,
                 scores: [1, 2, 3, 4, 5, 6, 7, 8],
+                ..Match::default()
             },
             cars,
             inputs: [Input::from_bits(0x0102_0304); MAX_CARS],
