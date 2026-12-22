@@ -204,8 +204,10 @@ impl Level {
         let heading = Vec2::from_angle(yaw);
         let near = |a: &f32| heading.dot(Vec2::from_angle(*a));
         axes.sort_unstable_by(|a, b| near(b).total_cmp(&near(a)));
+        // 0 and PI are one line, as are the other two: the first two cover both.
+        let [a, b, ..] = axes;
         spots(pos).find_map(|at| {
-            core::iter::once(yaw).chain(axes).find_map(|yaw| {
+            [yaw, a, b].into_iter().find_map(|yaw| {
                 let pos = self.stand(at, yaw, others)?;
                 self.open(pos, yaw, others).then_some((pos, yaw))
             })

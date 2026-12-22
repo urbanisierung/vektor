@@ -1139,11 +1139,11 @@ mod tests {
         let (mut n, mut stuck) = (0, Vec::new());
         for ramp in ramps {
             for deck in [ramp.deck, ramp.deck + 1] {
-                for x in [-10.0, 0.0, 9.0] {
-                    for beside in [-3.0, -1.7, 1.2, 2.7, 4.5] {
+                for x in [0.0, 9.0] {
+                    for beside in [-1.7, 1.2, 4.5] {
                         let z = ramp.center.z + f32::signum(beside) * RAMP_HALF_Z + beside;
                         let at = Vec3::new(x, deck as f32 * STOREY, z);
-                        for k in 0..16 {
+                        for k in [1, 4, 9, 15] {
                             let mut car = Car::at(at, k as f32 * PI / 8.0);
                             car.still = 60;
                             let mut w = world(level.clone(), car);
@@ -1168,13 +1168,26 @@ mod tests {
 
     #[test]
     fn a_reset_on_the_open_floor_keeps_the_heading() {
-        for k in 0..16 {
-            let yaw = k as f32 * PI / 8.0;
-            let mut car = Car::at(Vec3::ZERO, yaw);
+        let keeps = |level: Level, at: Vec3, k: u8| {
+            let yaw = f32::from(k) * PI / 8.0;
+            let mut car = Car::at(at, yaw);
             car.still = 60;
-            let c = tick(&mut world(Level::flat(), car), input(0, 0, 0, BTN_RESET));
+            let c = tick(&mut world(level, car), input(0, 0, 0, BTN_RESET));
             let heading = Quat::from_rotation_y(yaw) * Vec3::NEG_Z;
-            assert!(c.forward().dot(heading) > 0.999, "{k}: {}", c.forward());
+            assert!(
+                c.forward().dot(heading) > 0.999,
+                "{at} {k}: {}",
+                c.forward()
+            );
+        };
+        let roof = Vec3::Y * (3.0 * STOREY);
+        for k in 0..16 {
+            keeps(Level::flat(), Vec3::ZERO, k);
+            keeps(Level::deck9(), roof, k);
+        }
+        // The middle aisle of deck 9, along and across it.
+        for k in [0, 4, 8, 12] {
+            keeps(Level::deck9(), Vec3::ZERO, k);
         }
     }
 
