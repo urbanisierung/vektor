@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
 import { findBlocker, gameUrl, serverAnswers } from "./game";
 
@@ -42,4 +43,6 @@ test("a server on another host is asked for its health", async () => {
   };
   expect(await serverAnswers("wss://a.test/ws", get as typeof fetch)).toBe(true);
   expect(asked).toBe("https://a.test/healthz");
+  expect(await serverAnswers("/ws", get as typeof fetch)).toBe(true);
+  expect(asked).toBe(new URL("/healthz", location.href).href);
 });

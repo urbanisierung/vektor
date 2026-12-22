@@ -35,7 +35,9 @@ export async function serverAnswers(server = "", get: typeof fetch = fetch): Pro
   const signal = AbortSignal.timeout(5000);
   try {
     if (server) {
-      const url = new URL("/healthz", server.replace(/^ws/, "http"));
+      // The game takes a path here too.
+      const socket = new URL(server, location.href);
+      const url = new URL("/healthz", socket.href.replace(/^ws/, "http"));
       // The other host sends no CORS headers. An opaque answer is enough.
       await get(url, { mode: "no-cors", signal });
       return true;

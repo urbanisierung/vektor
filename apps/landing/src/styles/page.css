@@ -86,14 +86,14 @@
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(0deg, var(--cascivo-color-background), transparent 45%),
-      linear-gradient(75deg, rgb(10 12 16 / 88%), transparent 55%);
+      linear-gradient(0deg, var(--cascivo-color-background), transparent 38%),
+      linear-gradient(75deg, rgb(10 12 16 / 80%), transparent 48%);
   }
 
   .hero-still {
     block-size: 100%;
     object-fit: cover;
-    object-position: 60% 50%;
+    object-position: 76% 50%;
   }
 
   .hero-text {
@@ -126,6 +126,10 @@
     gap: 1rem;
     max-inline-size: 34rem;
     scroll-margin-block: 40vh;
+  }
+
+  .play:focus {
+    outline: none;
   }
 
   .play-actions {

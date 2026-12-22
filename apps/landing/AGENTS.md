@@ -9,7 +9,8 @@ needs to `dist/`, the game included.
   with `data-play="solo"` or `"online"` open it anywhere on the page; without script they are links.
 - **Solo** passes `?offline`, so a static host never sees a connection attempt. **Online** is offered
   once a server answers: `/ws/info` on the same host, or `/healthz` of `PUBLIC_GAME_SERVER`
-  (`wss://host/ws`, read at build time). That server must list the page's origin.
+  (`wss://host/ws`, read at build time). That server must list the page's origin in
+  `ALLOWED_ORIGINS`. The probe only sees that the host answers, not with what.
 - The page's own query reaches the game: `?tier=low`, `?server=...`.
 - UI: cascivo first. `@cascivo/react` and `--cascivo-*` tokens before own markup or CSS; no Tailwind,
   CSS-in-JS or other component library. Own CSS stays in `@layer cascivo.deck9`; state is signals.

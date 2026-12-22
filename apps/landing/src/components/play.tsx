@@ -10,6 +10,9 @@ import {
 import { useRef } from "react";
 import { type Blocker, findBlocker, gameUrl, type Mode, serverAnswers } from "../lib/game";
 
+/** After this long without a menu, say so instead of only turning the spinner. */
+const SLOW = 30_000;
+
 const BLOCKED: Record<Exclude<Blocker, null>, { title: string; text: string }> = {
   browser: {
     title: "This browser can't run Deck 9",
@@ -39,11 +42,13 @@ export function Play({ base, server }: Props) {
   const [touchOnly, setTouchOnly] = useSignalState(false);
   const [url, setUrl] = useSignalState("");
   const [ready, setReady] = useSignalState(false);
+  const [stuck, setStuck] = useSignalState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   const start = (mode: Mode): void => {
     setReady(false);
+    setStuck(false);
     setUrl(gameUrl(base, mode, location.search, server));
     dialog.current?.showModal();
   };
@@ -63,7 +68,7 @@ export function Play({ base, server }: Props) {
       const link = (event.target as Element).closest<HTMLElement>("a[data-play]");
       if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      if (blocked) document.getElementById("play")?.scrollIntoView();
+      if (blocked) document.getElementById("play")?.focus();
       else start(link.dataset["play"] as Mode);
     };
     document.addEventListener("click", onClick);
@@ -80,12 +85,16 @@ export function Play({ base, server }: Props) {
       frame.current?.contentWindow?.focus();
       game.querySelector<HTMLElement>(".menu .play")?.focus();
     }, 100);
-    return () => clearInterval(timer);
+    const slow = setTimeout(() => setStuck(true), SLOW);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(slow);
+    };
   });
 
   const problem = blocker.value && BLOCKED[blocker.value];
   return (
-    <div className="play" id="play">
+    <div className="play" id="play" tabIndex={-1}>
       {problem ? (
         <Alert variant="warning" title={problem.title}>
           {problem.text}
@@ -132,6 +141,12 @@ export function Play({ base, server }: Props) {
         ref={dialog}
         className="stage"
         aria-label="Deck 9, the game"
+        onCancel={(event) => {
+          // Escape pauses the game. It must not end it when the focus happens to be on the bar.
+          if (!ready.value) return;
+          event.preventDefault();
+          frame.current?.contentWindow?.focus();
+        }}
         onClose={() => setUrl("")}
       >
         <div className="stage-bar">
@@ -160,11 +175,20 @@ export function Play({ base, server }: Props) {
               title="Deck 9"
               allow="fullscreen; autoplay; gamepad"
               data-ready={ready.value}
+              onLoad={() => {
+                if (!frame.current?.contentDocument?.getElementById("hud")) setStuck(true);
+              }}
             />
           )}
           {url.value && !ready.value && (
             <p className="stage-loading" role="status">
-              <Spinner /> Switching on the lights
+              {stuck.value ? (
+                "The game is not loading. Leave it and try again, or reload the page."
+              ) : (
+                <>
+                  <Spinner /> Switching on the lights
+                </>
+              )}
             </p>
           )}
         </div>
