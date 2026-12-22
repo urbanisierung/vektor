@@ -53,9 +53,9 @@ struct ShadowSlot {
 }
 struct Shadows {
   cover_min: vec3f, // the box the rain cover was drawn over
-  taps: u32, // 1: cheapest filtering
+  taps: u32, // of the soft shadows' filter; 1: cheapest filtering
   cover_size: vec3f,
-  pad: f32,
+  search: u32, // taps of the soft shadows' blocker search
   slots: array<ShadowSlot, 256>,
 }
 @group(0) @binding(4) var<uniform> shadows: Shadows;
@@ -63,6 +63,10 @@ struct Shadows {
 @group(0) @binding(6) var dynamic_shadows: texture_depth_2d;
 @group(0) @binding(7) var shadow_sampler: sampler_comparison;
 @group(0) @binding(8) var rain_cover: texture_depth_2d; // height above cover_min, seen from above
+// For each NEAREST_BLOCK square of dynamic_shadows, the nearest caster in it and its eight neighbours.
+@group(0) @binding(9) var dynamic_nearest: texture_2d<f32>;
+// Larger than the widest filter below, so that one load covers every tap.
+const NEAREST_BLOCK = 16u;
 
 fn shadow_tile(index: u32, i: u32) -> u32 {
   return shadows.slots[index].tiles[i / 4u][i % 4u];
@@ -265,12 +269,20 @@ fn static_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: ve
     let at = tile_uv(tile, size, q.uv, side);
     return textureSampleCompareLevel(static_shadows, shadow_sampler, at, reference);
   }
-  var lit = 0.0;
-  for (var i = 0u; i < 4u; i++) {
-    let o = (vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0) * 0.6 / size;
-    let at = tile_uv(tile, size, q.uv + o, side);
-    lit += textureSampleCompareLevel(static_shadows, shadow_sampler, at, reference);
+  // Two opposite corners first: where they agree on fully lit or dark, the other two would as well.
+  let o = 0.6 / size;
+  var lit = textureSampleCompareLevel(static_shadows, shadow_sampler,
+      tile_uv(tile, size, q.uv - o, side), reference)
+    + textureSampleCompareLevel(static_shadows, shadow_sampler,
+      tile_uv(tile, size, q.uv + o, side), reference);
+  if lit == 0.0 || lit == 2.0 {
+    return 0.5 * lit;
   }
+  let across = vec2f(o, -o);
+  lit += textureSampleCompareLevel(static_shadows, shadow_sampler,
+      tile_uv(tile, size, q.uv - across, side), reference)
+    + textureSampleCompareLevel(static_shadows, shadow_sampler,
+      tile_uv(tile, size, q.uv + across, side), reference);
   return 0.25 * lit;
 }
 
@@ -302,6 +314,11 @@ fn dynamic_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: v
   let tile = shadow_tile(index, q.face + 6u);
   let side = f32(textureDimensions(dynamic_shadows).x);
   let reference = near / max(q.z - 0.015, near);
+  // Nothing around is nearer than the receiver: every tap would pass.
+  let block = vec2u(tile_uv(tile, size, q.uv, side) * side) / NEAREST_BLOCK;
+  if textureLoad(dynamic_nearest, block, 0).r <= reference {
+    return 1.0;
+  }
   if shadows.taps <= 1u || all(normal == vec3f(0.0)) {
     let at = tile_uv(tile, size, q.uv, side);
     return textureSampleCompareLevel(dynamic_shadows, shadow_sampler, at, reference);
@@ -318,8 +335,8 @@ fn dynamic_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: v
   let search = clamp(spread / max(0.5 * q.z, 0.3), texel, 8.0 * texel);
   var blockers = 0.0;
   var depth = 0.0;
-  for (var i = 0u; i < 8u; i++) {
-    let at = tile_uv(tile, size, q.uv + disc(i, 8u, turn) * search, side);
+  for (var i = 0u; i < shadows.search; i++) {
+    let at = tile_uv(tile, size, q.uv + disc(i, shadows.search, turn) * search, side);
     let stored = textureLoad(dynamic_shadows, vec2u(at * side), 0);
     if stored > reference {
       blockers += 1.0;
@@ -337,6 +354,22 @@ fn dynamic_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: v
     lit += textureSampleCompareLevel(dynamic_shadows, shadow_sampler, at, reference);
   }
   return lit / f32(shadows.taps);
+}
+
+// A contribution below this, in scene-linear light, can be dropped: twenty of them together move
+// no pixel by 0.3 of an 8-bit step at the steepest point of the tone curve and the widest adaptation.
+const UNSEEN = 3e-6;
+fn unseen(light: vec3f) -> bool {
+  return all(light * g.exposure <= vec3f(UNSEEN));
+}
+// Whether no part of the lamp is in front of the surface at p.
+fn lamp_behind(index: u32, p: vec3f, normal: vec3f) -> bool {
+  let light = lights[index];
+  var height = dot(normal, light.position - p);
+  if light.kind > 1.5 {
+    height += abs(dot(normal, light.direction)) * light.shape;
+  }
+  return height <= 0.0;
 }
 
 // How much of light `index` reaches p. A zero normal means no surface: one tap each.
@@ -360,7 +393,9 @@ fn sample_light(index: u32, p: vec3f) -> LightSample {
 // For surfaces, with their geometric normal: soft shadows without acne.
 fn sample_light_on(index: u32, p: vec3f, normal: vec3f) -> LightSample {
   var light = unshadowed_light(index, p);
-  if any(light.radiance > vec3f(1e-4)) {
+  if lamp_behind(index, p, normal) {
+    light.radiance = vec3f(0.0);
+  } else if !unseen(light.radiance) {
     light.radiance *= shadow_of(index, p, normal, light.to_light);
   }
   return light;

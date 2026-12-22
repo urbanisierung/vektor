@@ -139,7 +139,7 @@ export function createLightGrid(
           pass.dispatchWorkgroups(Math.ceil(CELLS / 64));
         }
         pass.setPipeline(pipeline);
-        pass.dispatchWorkgroups(Math.ceil(CELLS / 64));
+        pass.dispatchWorkgroups(GRID[0] / 4, GRID[1] / 4, GRID[2] / 4);
         pass.end();
       },
     },
