@@ -1,6 +1,7 @@
 import { type Sim, Match, MAX_CARS, PARTS, Phase, Tel, TELEMETRY_STRIDE } from "@vektor/sim-wasm";
 import { expect, test } from "vite-plus/test";
 import { createHud } from "./hud";
+import { ui } from "./ui";
 
 /** Just enough DOM for the HUD: one node per selector, children in order. */
 class Node {
@@ -124,4 +125,16 @@ test("the feed uses names, also for who has already left", () => {
   h.update();
   expect(h.feed()).toContain("Amber joined");
   expect(h.feed()).toContain("Amber left");
+});
+
+test("the notice of the online connection is shown as it changes", () => {
+  const h = setup();
+  h.update();
+  expect(h.at(".notice").textContent).toBe("");
+  ui.notice = "Connection lost. Reconnecting.";
+  h.update();
+  expect(h.at(".notice").textContent).toBe("Connection lost. Reconnecting.");
+  ui.notice = "";
+  h.update();
+  expect(h.at(".notice").textContent).toBe("");
 });

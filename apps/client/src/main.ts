@@ -7,6 +7,7 @@ import { createGame } from "./game";
 import { readControls } from "./game/controls";
 import { loadSettings } from "./game/settings";
 import { ui } from "./game/ui";
+import { createOnline } from "./online";
 import { shoot, shotFrom } from "./shot";
 
 const TICK = 1 / TICK_HZ;
@@ -65,6 +66,7 @@ async function start(): Promise<void> {
   if (shot) return shoot(shot, engine, sim, advance);
 
   addEventListener("resize", fit);
+  const online = params.has("offline") ? null : createOnline(sim, params.get("server") || "/ws");
   const devices = createDevices();
   let last = performance.now();
   let owed = 0;
@@ -72,11 +74,15 @@ async function start(): Promise<void> {
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
     // Offline, a menu pauses the world.
-    if (sim.match[Match.online] || !ui.menuOpen) owed += dt;
+    if (sim.match[Match.online] || !ui.menuOpen) owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;
     sim.setInput(readControls(devices));
     advance(dt, ticks, owed / TICK);
+    if (online) {
+      online.pump();
+      ui.notice = online.notice;
+    }
     engine.render(dt);
     requestAnimationFrame(loop);
   };

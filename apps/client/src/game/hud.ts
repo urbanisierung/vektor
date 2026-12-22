@@ -13,6 +13,7 @@ import {
 } from "@vektor/sim-wasm";
 import { createMatchLog, type Note } from "./match";
 import { createProjector } from "./project";
+import { ui } from "./ui";
 
 /** A player without a name is their car's paint, by slot. */
 const NAMES = ["Red", "Blue", "Amber", "Green", "Silver", "Violet", "Teal", "Black"];
@@ -42,6 +43,7 @@ const TEMPLATE = `
 <div class="count" hidden></div>
 <section class="results panel" hidden><h2></h2><ol></ol><p></p></section>
 <div class="marks"></div>
+<p class="notice panel" aria-live="polite"></p>
 <div class="gauge">
   <svg viewBox="0 0 120 120" aria-hidden="true">
     <circle class="track" cx="60" cy="60" r="52" pathLength="100"/>
@@ -78,6 +80,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
   const gear = q(".gear");
   const rpm = q<SVGCircleElement>(".rpm");
   const boost = q(".boost > i");
+  const notice = q(".notice");
 
   const rows = Array.from({ length: MAX_CARS }, (_, i) => {
     const li = make("li", "", players);
@@ -144,6 +147,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
   let shownMulti = -1;
   let shownBanked = -1;
   let shownResults = -1;
+  let shownNotice = "";
 
   const fillResults = (present: number, match: Uint32Array, slot: number): void => {
     const order = NAMES.map((_, i) => i)
@@ -256,6 +260,8 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
           fillResults(present, match, own);
         }
       }
+
+      if (ui.notice !== shownNotice) notice.textContent = shownNotice = ui.notice;
 
       // Feed.
       for (let i = 0; i < FEED_LINES; i++) {

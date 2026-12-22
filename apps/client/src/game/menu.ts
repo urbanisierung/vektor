@@ -112,6 +112,7 @@ export function createMenu(
   const close = (): void => {
     capturing = null;
     showKeys();
+    ui.name = settings.name;
     ui.menuOpen = false;
     el.hidden = true;
     root.classList.remove("in-menu");

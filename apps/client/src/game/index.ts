@@ -28,6 +28,7 @@ const TELEPORT = 8;
 export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
   const settings = loadSettings();
   ui.bindings = settings.bindings;
+  ui.name = settings.name;
   const devices = createDevices();
   const camera = createChaseCamera();
   const effects = createEffects();
