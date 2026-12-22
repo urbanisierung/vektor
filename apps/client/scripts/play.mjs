@@ -1,6 +1,6 @@
 // End to end: the real server and headless browsers in one match, from the lobby to a catch.
 //   cargo build --release -p server && pnpm --filter @vektor/client build
-//   pnpm --filter @vektor/client play out/ [players=2] [url]
+//   pnpm --filter @vektor/client play out/ [players=2] [url of the game, for the image http://host/play]
 // Without a url it starts target/release/server. Drawing is off except at the start and for one picture:
 // software rendering is too slow to keep up with the server. Needs Playwright, like shot.mjs.
 import { spawn } from "node:child_process";
@@ -61,7 +61,7 @@ const browser = await chromium.launch({
 try {
   for (let i = 0; ; i++) {
     if (
-      await fetch(`${url}/healthz`)
+      await fetch(new URL("/healthz", url))
         .then((r) => r.ok)
         .catch(() => false)
     )
