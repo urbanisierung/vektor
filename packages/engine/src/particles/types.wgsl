@@ -3,13 +3,19 @@ struct Particle {
   age: f32,
   vel: vec3f,
   life: f32,
-  light: vec3f, // radiance gathered around the particle
+  light: vec3f, // radiance of the strongest lamp around
   seed: f32,
-  ldir: vec3f, // mean direction to that light, length 0..1 by how directional it is
+  ldir: vec3f, // towards it
   size: f32,
+  tint: vec3f, // radiance of the most coloured other lamp
   kind: u32,
+  tdir: vec3f, // towards it
   bounced: u32,
-  pad: vec2u,
+  fill: vec3f, // all remaining lamps
+  shadow: f32, // smoke: share of the key light that gets through the cloud
+  clump: f32, // smoke: density of the burst this puff came out in
+  open: f32, // smoke: share of the surrounding light that reaches it
+  pad: vec2f,
 }
 struct Sim {
   dt: f32,

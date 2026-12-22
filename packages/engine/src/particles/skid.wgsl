@@ -48,13 +48,16 @@ fn fs(in: Mark) -> @location(0) vec4f {
   // Patches where the tyre bit or skipped, tied to the floor so the four wheels differ.
   let patchy = textureSample(noise, repeat, in.ground * 0.31).r;
   let grit = textureSample(noise, repeat, in.ground * 1.3).a;
-  let ragged = abs(in.uv.y) + (grit - 0.5) * 0.2;
-  let edge = 1.0 - smoothstep(0.6, 1.0, ragged);
-  // Four ribs with three grooves between them.
-  let across = in.uv.y * 2.0 + (smear - 0.5) * 0.25;
-  let groove = smoothstep(0.08, 0.2, abs(across - round(across)));
-  let tread = mix(0.25, 1.0, groove) * (0.55 + 0.75 * smoothstep(0.3, 0.7, fine));
-  let body = in.strength * smoothstep(0.0, 0.65, patchy * 0.6 + smear * 0.4 + in.strength * 0.2);
-  let dark = saturate(body * edge * tread * (0.6 + 0.8 * grit)) * 0.85;
+  let ragged = abs(in.uv.y) + (grit - 0.5) * 0.16;
+  let edge = 1.0 - smoothstep(0.82, 1.0, ragged);
+  // Four ribs with three grooves between them; the loaded shoulders lay down most rubber. Far away,
+  // where a groove is under a pixel, the bands give way to their mean.
+  let across = in.uv.y * 2.0 + (smear - 0.5) * 0.18;
+  let far = saturate(fwidth(in.uv.y) * 4.0 - 0.3);
+  let groove = mix(smoothstep(0.07, 0.17, abs(across - round(across))), 0.85, far);
+  let shoulder = 0.85 + 0.45 * smoothstep(0.4, 0.75, abs(in.uv.y));
+  let tread = mix(0.12, 1.0, groove) * shoulder * (0.6 + 0.8 * smoothstep(0.3, 0.7, fine));
+  let body = in.strength * mix(0.45, 1.0, smoothstep(0.2, 0.75, patchy * 0.6 + smear * 0.4));
+  let dark = saturate(body * edge * tread * (0.75 + 0.5 * grit) * 1.35) * 0.95;
   return vec4f(vec3f(1.0 - dark), 1.0);
 }
