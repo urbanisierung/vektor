@@ -15,7 +15,8 @@
     "test": "vp test run && cargo test -p sim-wasm --locked"
   },
   "dependencies": {
-    "@vektor/sim": "workspace:*"
+    "@vektor/sim": "workspace:*",
+    "@vektor/sim-wasm-crate": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -8,5 +8,8 @@
     "format:check": "cargo fmt -p server --check",
     "typecheck": "cargo check -p server --all-targets --locked",
     "test": "cargo nextest run -p server --locked"
+  },
+  "dependencies": {
+    "@vektor/sim": "workspace:*"
   }
 }

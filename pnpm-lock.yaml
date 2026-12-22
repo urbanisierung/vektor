@@ -326,9 +326,15 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
-  crates/server: {}
+  crates/server:
+    dependencies:
+      '@vektor/sim':
+        specifier: workspace:*
+        version: link:../sim
 
   crates/sim: {}
+
+  crates/sim-wasm: {}
 
   packages/engine:
     devDependencies:
@@ -347,6 +353,9 @@ importers:
       '@vektor/sim':
         specifier: workspace:*
         version: link:../../crates/sim
+      '@vektor/sim-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/sim-wasm
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
