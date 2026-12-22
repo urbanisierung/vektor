@@ -10,6 +10,7 @@
 //! | 0x82 | Snapshot | tick u32, input_tick u32, match, mask u8, one car per set bit |
 //! | 0x83 | Pong     | stamp u32, tick u32 |
 //! | 0x84 | Reject   | reason u8 |
+//! | 0x85 | Names    | mask u8, one name [u8; 16] per set bit (as in Hello, cleaned by the server) |
 //!
 //! match: phase u8, infected u8, ticks_left u32, scores 8 x u16.
 //! car: pos, rot xyzw, vel, ang_vel, steer, rpm, boost (16 x f32), gear i8, still u8, input u32,
@@ -23,7 +24,7 @@ use crate::{
 };
 use glam::{Quat, Vec3};
 
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 /// Fits a WebTransport datagram.
 pub const MAX_PACKET: usize = 1200;
 /// Inputs repeated per packet, so losing a few in a row costs nothing.
@@ -77,6 +78,11 @@ pub enum Packet {
         tick: u32,
     },
     Reject(Reject),
+    /// Names by slot; zero for slots not in `mask`.
+    Names {
+        mask: u8,
+        names: [[u8; 16]; MAX_CARS],
+    },
 }
 
 struct Writer<'a> {
@@ -206,6 +212,13 @@ pub fn encode(packet: &Packet, buf: &mut [u8]) -> usize {
             w.u8(0x84);
             w.u8(*reason as u8);
         }
+        Packet::Names { mask, names } => {
+            w.u8(0x85);
+            w.u8(*mask);
+            for (_, name) in (0..).zip(names).filter(|(i, _)| mask & (1 << i) != 0) {
+                w.bytes(name);
+            }
+        }
     }
     w.at
 }
@@ -287,6 +300,14 @@ pub fn decode(bytes: &[u8]) -> Option<Packet> {
             1 => Reject::Full,
             _ => return None,
         }),
+        0x85 => {
+            let mask = r.u8()?;
+            let mut names = [[0; 16]; MAX_CARS];
+            for i in (0..MAX_CARS).filter(|i| mask & (1 << i) != 0) {
+                names[i] = r.take()?;
+            }
+            Packet::Names { mask, names }
+        }
         _ => return None,
     };
     r.0.is_empty().then_some(packet)
@@ -342,6 +363,10 @@ mod tests {
             full_snapshot(),
             Packet::Pong { stamp: 1, tick: 2 },
             Packet::Reject(Reject::Full),
+            Packet::Names {
+                mask: 0b1000_0101,
+                names: core::array::from_fn(|i| [u8::from([0, 2, 7].contains(&i)) * b'a'; 16]),
+            },
         ];
         let mut buf = [0; MAX_PACKET];
         for packet in packets {

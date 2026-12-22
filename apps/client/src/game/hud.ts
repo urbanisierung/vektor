@@ -3,6 +3,7 @@ import type { Camera } from "@vektor/engine";
 import {
   Match,
   MAX_CARS,
+  NAME_BYTES,
   PARTS,
   Phase,
   type Sim,
@@ -13,7 +14,7 @@ import {
 import { createMatchLog, type Note } from "./match";
 import { createProjector } from "./project";
 
-/** Players have no names on the wire: they are their car's paint, by slot. */
+/** A player without a name is their car's paint, by slot. */
 const NAMES = ["Red", "Blue", "Amber", "Green", "Silver", "Violet", "Teal", "Black"];
 const SWATCHES = [
   "#e0303a",
@@ -29,8 +30,6 @@ const NEARBY = 80;
 const REDLINE_RPM = 7000;
 const FEED_LINES = 4;
 const FEED_SECONDS = 4;
-const nameOf = (slot: number, me: number, own: string): string =>
-  slot === me ? own.trim() || "You" : NAMES[slot]!;
 
 const TEMPLATE = `
 <div class="edge" hidden></div>
@@ -104,14 +103,27 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
   });
   let nextLine = 0;
 
+  /** Decoded names by slot, "" for none, and what each was before its last change. */
+  const names = Array.from({ length: MAX_CARS }, () => "");
+  const before = [...names];
+  let shownNames = 0;
+  const decoder = new TextDecoder();
+  const label = (slot: number): string => names[slot] || NAMES[slot]!;
+  const nameOf = (slot: number, own: number): string =>
+    slot === own ? myName().trim() || "You" : label(slot);
+
   const log = createMatchLog((kind: Note, slot: number) => {
     const line = feed[nextLine]!;
     nextLine = (nextLine + 1) % FEED_LINES;
     const self = slot === me();
+    // A newcomer does not inherit the name of whoever had the seat.
+    if (kind === "join") before[slot] = "";
+    // Who left has lost their name by now.
+    const other = names[slot] || (kind === "left" && before[slot]) || NAMES[slot]!;
     line.li.textContent =
       kind === "infected"
-        ? `${nameOf(slot, me(), myName())} ${self && !myName().trim() ? "are" : "is"} infected`
-        : `${NAMES[slot]} ${kind === "join" ? "joined" : "left"}`;
+        ? `${self ? myName().trim() || "You" : other} ${self && !myName().trim() ? "are" : "is"} infected`
+        : `${other} ${kind === "join" ? "joined" : "left"}`;
     line.li.classList.toggle("sick", kind === "infected");
     line.li.hidden = false;
     line.left = FEED_SECONDS;
@@ -140,13 +152,13 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
     q(".results h2").textContent =
       log.winner < 0
         ? "Match over"
-        : `${nameOf(log.winner, slot, myName())} ${log.winner === slot && !myName().trim() ? "win" : "wins"}`;
+        : `${nameOf(log.winner, slot)} ${log.winner === slot && !myName().trim() ? "win" : "wins"}`;
     q(".results ol").replaceChildren(
       ...order.map((i) => {
         const li = el.ownerDocument.createElement("li");
         li.classList.toggle("winner", i === log.winner);
         make("s", "", li).style.background = SWATCHES[i]!;
-        make("span", "", li).textContent = nameOf(i, slot, myName());
+        make("span", "", li).textContent = nameOf(i, slot);
         make("b", "", li).textContent = String(match[Match.scores + i]);
         return li;
       }),
@@ -169,6 +181,20 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       let present = 0;
       for (let i = 0; i < MAX_CARS; i++) {
         if (telemetry[i * TELEMETRY_STRIDE + Tel.active]) present |= 1 << i;
+      }
+      // Before the log, so that the feed has the names. Rows, marks and results follow.
+      if (sim.namesRevision !== shownNames) {
+        shownNames = sim.namesRevision;
+        for (let i = 0; i < MAX_CARS; i++) {
+          const bytes = sim.names.subarray(i * NAME_BYTES, (i + 1) * NAME_BYTES);
+          const end = bytes.indexOf(0);
+          const name = decoder.decode(end < 0 ? bytes : bytes.subarray(0, end));
+          if (name !== names[i]) before[i] = names[i]!;
+          names[i] = name;
+          rows[i]!.seen = -1;
+          marks[i]!.state = -1;
+        }
+        shownResults = -1;
       }
       if (online) log.update(phase, present, sick, match, own, Match.scores);
       else log.reset();
@@ -221,7 +247,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
           if (state === row.seen) continue;
           row.seen = state;
           row.li.hidden = state === -2;
-          row.name.textContent = nameOf(i, own, myName());
+          row.name.textContent = nameOf(i, own);
           row.tag.hidden = !(sick & (1 << i));
           row.score.textContent = String(score);
         }
@@ -297,7 +323,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
         const state = metres * 2 + (sick & (1 << i) ? 1 : 0);
         if (state !== mark.state) {
           mark.state = state;
-          mark.label.textContent = `${NAMES[i]} ${metres} m`;
+          mark.label.textContent = `${label(i)} ${metres} m`;
           mark.node.classList.toggle("sick", (sick & (1 << i)) !== 0);
         }
       }

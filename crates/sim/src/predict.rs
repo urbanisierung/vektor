@@ -74,6 +74,8 @@ impl Offset {
 struct Session {
     /// Our slot, once the server accepted us.
     welcomed: Option<usize>,
+    /// The name the server has welcomed, or the one in the Hello that asked to join.
+    named: [u8; 16],
     /// Tick of the newest snapshot. Valid while online.
     newest: u32,
     /// Usual number of ticks from a new snapshot to our tick.
@@ -97,6 +99,7 @@ impl Session {
     fn new(now: u32) -> Self {
         Self {
             welcomed: None,
+            named: [0; 16],
             newest: 0,
             lead: 6.0,
             jumped_to: 0,
@@ -124,8 +127,12 @@ pub struct Client {
     pub inputs: [Input; MAX_CARS],
     /// Why the server did not let us in. Stays set until a server does.
     pub rejected: Option<Reject>,
-    /// UTF-8, zero padded. Sent when a connection starts.
+    /// UTF-8, zero padded. Sent when a connection starts and when it changes.
     pub name: [u8; 16],
+    /// Everyone's name by slot as the server tells it, zero for none.
+    pub names: [[u8; 16]; MAX_CARS],
+    /// Rises when `names` changes.
+    pub names_revision: u32,
     prev: [Car; MAX_CARS],
     off: [Offset; MAX_CARS],
     prev_off: [Offset; MAX_CARS],
@@ -153,6 +160,8 @@ impl Client {
             inputs: [Input::default(); MAX_CARS],
             rejected: None,
             name: [0; 16],
+            names: [[0; 16]; MAX_CARS],
+            names_revision: 0,
             off: [Offset::ZERO; MAX_CARS],
             prev_off: [Offset::ZERO; MAX_CARS],
             ring: [Input::default(); RING],
@@ -216,6 +225,7 @@ impl Client {
         self.online = false;
         self.game = Match::default();
         self.session = Session::new(self.now);
+        self.set_names([[0; 16]; MAX_CARS]);
         for slot in (0..MAX_CARS).filter(|s| *s != self.slot) {
             self.world.despawn(slot);
             self.inputs[slot] = Input::default();
@@ -224,6 +234,13 @@ impl Client {
         }
         if !self.world.cars[self.slot].active {
             self.world.spawn(self.slot);
+        }
+    }
+
+    fn set_names(&mut self, names: [[u8; 16]; MAX_CARS]) {
+        if self.names != names {
+            self.names = names;
+            self.names_revision = self.names_revision.wrapping_add(1);
         }
     }
 
@@ -262,7 +279,9 @@ impl Client {
     pub fn receive(&mut self, packet: &[u8]) {
         match decode(packet) {
             Some(Packet::Welcome { version, slot, .. }) => {
-                if !self.online {
+                if self.online {
+                    self.session.named = self.name;
+                } else {
                     if version == VERSION {
                         self.session.welcomed = Some(usize::from(slot));
                         self.rejected = None;
@@ -278,6 +297,8 @@ impl Client {
             }
             Some(Packet::Pong { stamp, tick }) => self.pong(stamp, tick),
             Some(Packet::Snapshot(s)) => self.snapshot(&s),
+            // Returns: it must not look like the first packet after a pause, see `snapshot`.
+            Some(Packet::Names { names, .. }) => return self.set_names(names),
             _ => return,
         }
         self.session.heard_at = self.now;
@@ -418,7 +439,11 @@ impl Client {
         let now = self.now;
         let s = &mut self.session;
         let may_join = !self.online && self.rejected != Some(Reject::Version);
-        if may_join && diff(now, s.next_hello) >= 0 {
+        let renamed = self.online && self.name != s.named;
+        if (may_join || renamed) && diff(now, s.next_hello) >= 0 {
+            if may_join {
+                s.named = self.name;
+            }
             s.next_hello = now.wrapping_add(HELLO);
             return Some(Packet::Hello {
                 version: VERSION,
@@ -1044,5 +1069,56 @@ mod tests {
         for t in [0x01, 0x02, 0x03] {
             rig.client.receive(&[t; 20]);
         }
+    }
+
+    fn names(mask: u8, letter: u8) -> Vec<u8> {
+        let names = core::array::from_fn(|i| [u8::from(mask & (1 << i) != 0) * letter; 16]);
+        bytes(&Packet::Names { mask, names })
+    }
+
+    #[test]
+    fn names_are_kept_until_disconnect_and_count_their_changes() {
+        let mut c = Client::new();
+        assert_eq!((c.names, c.names_revision), ([[0; 16]; MAX_CARS], 0));
+        c.step(Input::default());
+        c.receive(&names(0b101, b'a'));
+        assert_eq!(c.names[0], [b'a'; 16]);
+        assert_eq!(c.names[2], [b'a'; 16]);
+        assert_eq!(c.names_revision, 1);
+        // Not a sign of the clock: a snapshot right after it still counts as the first.
+        assert_eq!(c.session.heard_at, 0);
+        c.receive(&names(0b101, b'a'));
+        assert_eq!(c.names_revision, 1, "a repeat changes nothing");
+        c.receive(&names(0b100, b'a'));
+        assert_eq!(c.names[0], [0; 16]);
+        assert_eq!(c.names_revision, 2);
+        c.disconnect();
+        assert_eq!(c.names, [[0; 16]; MAX_CARS]);
+        assert_eq!(c.names_revision, 3);
+        c.disconnect();
+        assert_eq!(c.names_revision, 3);
+    }
+
+    #[test]
+    fn a_new_name_says_hello_again_until_welcomed_without_disturbing_the_drive() {
+        let mut rig = Rig::synced(5);
+        let hellos = |rig: &Rig| {
+            let sent = rig.up.iter().filter_map(|(_, p)| decode(p));
+            sent.filter(|p| matches!(p, Packet::Hello { name, .. } if name == &[b'n'; 16]))
+                .count()
+        };
+        rig.client.name = [b'n'; 16];
+        rig.run(1);
+        assert_eq!(hellos(&rig), 1);
+        // Lost on the way: it is sent again.
+        rig.up.clear();
+        rig.run(31);
+        assert_eq!(hellos(&rig), 1);
+        rig.run(600);
+        assert_eq!(hellos(&rig), 0, "welcomed, so no more");
+        assert!(rig.client.online);
+        assert_eq!(rig.client.slot, ME);
+        assert_eq!(rig.worst, 0.0);
+        rig.assert_same();
     }
 }

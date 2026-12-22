@@ -1,0 +1,127 @@
+import { type Sim, Match, MAX_CARS, PARTS, Phase, Tel, TELEMETRY_STRIDE } from "@vektor/sim-wasm";
+import { expect, test } from "vite-plus/test";
+import { createHud } from "./hud";
+
+/** Just enough DOM for the HUD: one node per selector, children in order. */
+class Node {
+  children: Node[] = [];
+  parentElement: Node | null = null;
+  found = new Map<string, Node>();
+  textContent = "";
+  className = "";
+  innerHTML = "";
+  hidden = false;
+  style: Record<string, string> = {};
+  classList = { toggle: () => false };
+  ownerDocument = { createElement: () => new Node() };
+  querySelector(s: string): Node {
+    if (!this.found.has(s)) this.found.set(s, new Node());
+    return this.found.get(s)!;
+  }
+  append(node: Node): void {
+    this.appendChild(node);
+  }
+  appendChild(node: Node): Node {
+    const old = node.parentElement?.children;
+    old?.splice(old.indexOf(node), 1);
+    node.parentElement = this;
+    this.children.push(node);
+    return node;
+  }
+  replaceChildren(...nodes: Node[]): void {
+    this.children = nodes;
+  }
+  texts(): string[] {
+    return [this.textContent, ...this.children.flatMap((c) => c.texts())].filter(Boolean);
+  }
+}
+
+function setup() {
+  Object.assign(globalThis, { window: { innerWidth: 800, innerHeight: 600 } });
+  const root = new Node();
+  const hud = createHud(
+    root as unknown as HTMLElement,
+    () => 0,
+    () => "",
+  );
+  const el = root.children[0]!;
+  const sim = {
+    match: new Uint32Array(12),
+    telemetry: new Float32Array(MAX_CARS * TELEMETRY_STRIDE),
+    transforms: new Float32Array(MAX_CARS * PARTS * 16),
+    names: new Uint8Array(MAX_CARS * 16),
+    namesRevision: 0,
+    localSlot: 0,
+  };
+  const camera = { position: [0, 5, 10], target: [0, 0, 0], fov: 1 };
+  const car = (slot: number, here: boolean) => {
+    sim.telemetry[slot * TELEMETRY_STRIDE + Tel.active] = +here;
+  };
+  const name = (slot: number, text: string) => {
+    sim.names.fill(0, slot * 16, slot * 16 + 16);
+    new TextEncoder().encodeInto(text, sim.names.subarray(slot * 16, slot * 16 + 16));
+    sim.namesRevision++;
+  };
+  const update = () =>
+    hud.update(sim as unknown as Sim, camera as never, 1 / 60, {
+      total: 0,
+      pending: 0,
+      multiplier: 1,
+    });
+  const at = (s: string) => el.querySelector(s);
+  const rows = () => at(".players").children.map((li) => li.children[1]!.textContent);
+  const mark = (slot: number) => at(".marks").children[slot]!.children[1]!.textContent;
+  const feed = () => at(".feed").texts();
+  sim.match[Match.online] = 1;
+  sim.match[Match.phase] = Phase.playing;
+  car(0, true);
+  car(1, true);
+  return { sim, car, name, update, at, rows, mark, feed };
+}
+
+test("a player's name replaces the paint name everywhere, as soon as it arrives", () => {
+  const h = setup();
+  h.update();
+  expect(h.rows().slice(0, 2)).toEqual(["You", "Blue"]);
+  expect(h.mark(1)).toBe("Blue 0 m");
+  h.name(1, "Zoë <b>");
+  h.update();
+  expect(h.rows()[1]).toBe("Zoë <b>");
+  expect(h.mark(1)).toBe("Zoë <b> 0 m");
+
+  h.sim.match[Match.phase] = Phase.results;
+  h.sim.match[Match.infected] = 1;
+  h.sim.match[Match.scores + 1] = 7;
+  h.update();
+  expect(h.at(".results h2").textContent).toBe("Zoë <b> wins");
+  expect(h.at(".results ol").texts()).toContain("Zoë <b>");
+  h.name(1, "Ada");
+  h.update();
+  expect(h.at(".results h2").textContent).toBe("Ada wins");
+  expect(h.at(".results ol").texts()).toContain("Ada");
+});
+
+test("the feed uses names, also for who has already left", () => {
+  const h = setup();
+  h.update();
+  h.name(2, "Ada");
+  h.car(2, true);
+  h.update();
+  expect(h.feed()).toContain("Ada joined");
+  h.sim.match[Match.infected] = 1 << 2;
+  h.update();
+  expect(h.feed()).toContain("Ada is infected");
+  // The server drops the name before the car is gone from the snapshots.
+  h.name(2, "");
+  h.update();
+  h.car(2, false);
+  h.update();
+  expect(h.feed()).toContain("Ada left");
+  // Whoever takes the seat next does not inherit it.
+  h.car(2, true);
+  h.update();
+  h.car(2, false);
+  h.update();
+  expect(h.feed()).toContain("Amber joined");
+  expect(h.feed()).toContain("Amber left");
+});

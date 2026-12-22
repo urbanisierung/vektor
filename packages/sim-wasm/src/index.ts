@@ -3,7 +3,7 @@
  * The layout mirrors crates/sim-wasm/src/lib.rs; `loadSim` throws when the two disagree.
  */
 
-export const ABI_VERSION = 2;
+export const ABI_VERSION = 3;
 export const TICK_HZ = 60;
 export const MAX_CARS = 8;
 /** Matrices per car: body, then wheels FL, FR, RL, RR. */
@@ -14,6 +14,8 @@ export const EVENT_STRIDE = 9;
 export const EVENT_CAP = 128;
 export const MATCH_LEN = 12;
 export const MAX_PACKET = 1200;
+/** Bytes per slot in `Sim.names`. */
+export const NAME_BYTES = 16;
 
 /** Offsets into one car's telemetry. */
 export const Tel = {
@@ -77,6 +79,8 @@ interface Exports {
   rx(): number;
   receive(len: number): void;
   set_name(): void;
+  names(): number;
+  names_revision(): number;
   tx(): number;
   transmit(): number;
   time_scale(): number;
@@ -96,6 +100,10 @@ export interface Sim {
   readonly events: Float32Array<ArrayBuffer>;
   /** See `Match`. */
   readonly match: Uint32Array<ArrayBuffer>;
+  /** `MAX_CARS * NAME_BYTES`: each player's name, UTF-8 and zero padded, all zeros for none. */
+  readonly names: Uint8Array<ArrayBuffer>;
+  /** Rises when `names` changes. */
+  readonly namesRevision: number;
   readonly localSlot: number;
   /** Multiply the frame time with this before counting ticks; 1 when offline. */
   readonly timeScale: number;
@@ -111,7 +119,7 @@ export interface Sim {
   view(alpha: number): void;
   takeEvents(): number;
   receive(packet: Uint8Array): void;
-  /** Sent to the server when a connection starts. Cut to 16 bytes of UTF-8. */
+  /** Sent to the server when a connection starts and when it changes. Cut to 16 bytes of UTF-8. */
   setName(name: string): void;
   /**
    * Next packet to send or null. The view is reused: send it before the next call. Call it only
@@ -139,6 +147,7 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
     game: x.game(),
     rx: x.rx(),
     tx: x.tx(),
+    names: x.names(),
   };
   const buffer = x.memory.buffer as ArrayBuffer;
   const layout = [...new Uint32Array(buffer, x.layout(), 9)];
@@ -165,6 +174,10 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
     telemetry: new Float32Array(buffer, at.telemetry, MAX_CARS * TELEMETRY_STRIDE),
     boxes: new Float32Array(buffer, at.boxes, boxCount * BOX_STRIDE),
     boxCount,
+    names: new Uint8Array(buffer, at.names, MAX_CARS * NAME_BYTES),
+    get namesRevision() {
+      return x.names_revision();
+    },
     events: new Float32Array(buffer, at.events, EVENT_CAP * EVENT_STRIDE),
     match: new Uint32Array(buffer, at.game, MATCH_LEN),
     get localSlot() {

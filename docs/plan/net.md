@@ -51,7 +51,7 @@ if (net.state === "open") for (let p; (p = sim.transmit());) net.send(p);
 - WebTransport locally: `WT_PORT=4433 cargo run --release -p server`. Env list: `crates/server/AGENTS.md`.
 - Every snapshot replays the ticks since it. With 8 cars and a long round trip that is the largest
   CPU cost on the main thread: measure it in a real browser first.
-- The name reaches the server but no packet sends it to the other players.
+- The server cleans each name and sends all of them in `Names`; see `Sim.names`.
 - `soak_hash(3600)` is equal native and in Wasm. Physics tuning changes the constant in
   `crates/sim/src/world.rs` and `packages/sim-wasm/src/index.test.ts` together.
 - One tick with 8 cars takes about 0.12 ms in Wasm (Node, cloud CPU).

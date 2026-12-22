@@ -6,6 +6,7 @@ import {
   BOX_STRIDE,
   Button,
   loadSim,
+  MAX_CARS,
   packInput,
   MAX_PACKET,
   PARTS,
@@ -70,4 +71,19 @@ test("a minute with 8 cars gives the same bits as the native build", async () =>
   const soakHash = instance.exports["soak_hash"] as (ticks: number) => number;
   // The constant pinned in crates/sim/src/world.rs. Physics tuning changes both.
   expect(soakHash(3600) >>> 0).toBe(3609554987);
+});
+
+test("names arrive through the memory view and are counted", async () => {
+  const sim = await load();
+  expect(sim.namesRevision).toBe(0);
+  const packet = new Uint8Array(2 + 16);
+  packet.set([0x85, 1 << 3]);
+  packet.set(new TextEncoder().encode("Ada"), 2);
+  sim.receive(packet);
+  expect(sim.namesRevision).toBe(1);
+  expect(sim.names.length).toBe(MAX_CARS * 16);
+  expect(new TextDecoder().decode(sim.names.subarray(48, 51))).toBe("Ada");
+  sim.disconnect();
+  expect(sim.namesRevision).toBe(2);
+  expect(sim.names.every((b) => b === 0)).toBe(true);
 });

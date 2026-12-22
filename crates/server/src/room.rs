@@ -23,6 +23,26 @@ struct Player {
     /// Tick of the newest real input applied.
     input_tick: u32,
     missed: u32,
+    /// Cleaned, zero padded.
+    name: [u8; 16],
+}
+
+/// What others get to see of a name from a Hello: the valid UTF-8 at its start without control,
+/// invisible and direction-changing characters.
+fn clean(raw: &[u8; 16]) -> [u8; 16] {
+    let valid = raw.utf8_chunks().next().map_or("", |c| c.valid());
+    let visible: String = valid
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+                    | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+        })
+        .collect();
+    let mut name = [0; 16];
+    let kept = visible.trim().as_bytes();
+    name[..kept.len()].copy_from_slice(kept);
+    name
 }
 
 impl Player {
@@ -66,6 +86,7 @@ impl Room {
             last: Input::default(),
             input_tick: 0,
             missed: 0,
+            name: [0; 16],
         });
         self.world.spawn(slot);
         Some(slot)
@@ -75,6 +96,7 @@ impl Room {
         if self.players.get_mut(slot).and_then(Option::take).is_some() {
             self.world.despawn(slot);
             self.game.leave(slot);
+            self.send_names();
         }
     }
 
@@ -96,12 +118,18 @@ impl Room {
         let Some(Some(player)) = self.players.get_mut(slot) else {
             return;
         };
+        let mut renamed = false;
         let reply = match *packet {
-            Packet::Hello { .. } => Packet::Welcome {
-                version: VERSION,
-                slot: slot as u8,
-                tick: now,
-            },
+            Packet::Hello { ref name, .. } => {
+                let name = clean(name);
+                renamed = name != player.name;
+                player.name = name;
+                Packet::Welcome {
+                    version: VERSION,
+                    slot: slot as u8,
+                    tick: now,
+                }
+            }
             Packet::Ping { stamp } => Packet::Pong { stamp, tick: now },
             Packet::Inputs {
                 tick, len, inputs, ..
@@ -120,6 +148,26 @@ impl Room {
         let mut buf = [0; MAX_PACKET];
         let n = encode(&reply, &mut buf);
         player.send(Bytes::copy_from_slice(&buf[..n]));
+        if renamed {
+            self.send_names();
+        }
+    }
+
+    fn send_names(&self) {
+        let mut mask = 0;
+        let mut names = [[0; 16]; MAX_CARS];
+        for (i, player) in self.players.iter().enumerate() {
+            if let Some(player) = player {
+                mask |= 1 << i;
+                names[i] = player.name;
+            }
+        }
+        let mut buf = [0; MAX_PACKET];
+        let n = encode(&Packet::Names { mask, names }, &mut buf);
+        let bytes = Bytes::copy_from_slice(&buf[..n]);
+        for player in self.players.iter().flatten() {
+            player.send(bytes.clone());
+        }
     }
 
     /// Advances one tick and, every second tick, sends each player a snapshot.
@@ -146,6 +194,10 @@ impl Room {
         self.game.step(&self.world);
         if self.world.tick.is_multiple_of(2) {
             self.broadcast(inputs);
+        }
+        // Again every second: datagrams can be lost.
+        if self.world.tick.is_multiple_of(TICK_HZ) {
+            self.send_names();
         }
     }
 
@@ -350,5 +402,73 @@ mod tests {
             room.tick();
         }
         assert_eq!(room.len(), 1);
+    }
+
+    fn hello(name: &[u8]) -> Packet {
+        let mut padded = [0; 16];
+        padded[..name.len()].copy_from_slice(name);
+        Packet::Hello {
+            version: VERSION,
+            name: padded,
+        }
+    }
+
+    /// The names packets received, each as (mask, names up to the padding).
+    fn names(rx: &mut mpsc::Receiver<Bytes>) -> Vec<(u8, [String; 8])> {
+        drain(rx)
+            .into_iter()
+            .filter_map(|p| match p {
+                Packet::Names { mask, names } => Some((
+                    mask,
+                    names.map(|n| String::from_utf8(n.to_vec()).unwrap().replace('\0', "")),
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn names_go_to_everyone_on_a_change_a_leave_and_every_second() {
+        let mut room = Room::new();
+        let (a, mut rx_a) = join(&mut room);
+        let (b, mut rx_b) = join(&mut room);
+        room.packet(a, &hello(b"Ada"));
+        let got = names(&mut rx_b);
+        assert_eq!(
+            (got.len(), got[0].0, got[0].1[a].as_str()),
+            (1, 0b11, "Ada")
+        );
+        assert_eq!(names(&mut rx_a), got);
+        room.packet(a, &hello(b"Ada"));
+        assert!(names(&mut rx_b).is_empty(), "nothing changed");
+        room.packet(a, &hello(b"Eve"));
+        assert_eq!(names(&mut rx_b)[0].1[a], "Eve");
+        for _ in 0..59 {
+            room.tick();
+        }
+        assert!(names(&mut rx_b).is_empty());
+        room.tick();
+        assert_eq!(names(&mut rx_b)[0].1[a], "Eve");
+        room.leave(a);
+        let got = names(&mut rx_b);
+        assert_eq!((got[0].0, got[0].1[a].as_str()), (1 << b, ""));
+    }
+
+    #[test]
+    fn names_are_cleaned() {
+        let mut room = Room::new();
+        let (a, mut rx) = join(&mut room);
+        let cases: [(&[u8], &str); 6] = [
+            (b" a\tb\n\x7f ", "ab"),
+            ("\u{202e}x\u{200b}\u{feff}y".as_bytes(), "xy"),
+            ("\u{2066}q\u{2028} ".as_bytes(), "q"),
+            (b"ok\xffno", "ok"),
+            (b"123456789012345\xc3", "123456789012345"),
+            (" Zo\u{eb} \u{200f}".as_bytes(), "Zo\u{eb}"),
+        ];
+        for (raw, clean) in cases {
+            room.packet(a, &hello(raw));
+            assert_eq!(names(&mut rx)[0].1[a], clean, "{raw:?}");
+        }
     }
 }

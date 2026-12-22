@@ -12,7 +12,7 @@ use sim::{
     world::MAX_EVENTS,
 };
 
-const ABI_VERSION: u32 = 2;
+const ABI_VERSION: u32 = 3;
 /// Matrices per car: body, then FL, FR, RL, RR.
 const PARTS: usize = 1 + WHEELS;
 const TELEMETRY: usize = 16;
@@ -223,6 +223,16 @@ pub extern "C" fn set_name() {
         let State { client, rx, .. } = s;
         client.name.copy_from_slice(&rx[..16]);
     });
+}
+/// MAX_CARS names of 16 bytes, UTF-8 and zero padded.
+#[unsafe(no_mangle)]
+pub extern "C" fn names() -> *const u8 {
+    with(|s| s.client.names.as_ptr().cast())
+}
+/// Rises when `names()` changes.
+#[unsafe(no_mangle)]
+pub extern "C" fn names_revision() -> u32 {
+    with(|s| s.client.names_revision)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn tx() -> *const u8 {
