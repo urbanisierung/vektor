@@ -157,6 +157,7 @@ export function createGeometry(device: GPUDevice) {
   let pieceCount = 0;
   let stale = false; // the piece table
   let staticVersion = 0; // of the static shadow casters
+  let glazed = false; // some batch draws in the transparent slot
   const fixedCaster = BatchFlag.static | BatchFlag.castsShadow;
 
   return {
@@ -177,6 +178,10 @@ export function createGeometry(device: GPUDevice) {
     },
     get batches(): GPUBuffer {
       return batchBuffer;
+    },
+    /** Whether any visible batch is transparent. */
+    get glazed(): boolean {
+      return glazed;
     },
     /** Changes whenever the static shadow casters do. */
     get staticVersion(): number {
@@ -301,8 +306,10 @@ export function createGeometry(device: GPUDevice) {
         batchBuffer = replace(batchBuffer, flags.byteLength, []);
         changed = true;
       }
+      glazed = false;
       for (let i = 0; i < batches.length; i++) {
         const b = batches[i]!;
+        if (b.handle.visible && b.opacity < 1) glazed = true;
         const now = batchFlags(b.handle.visible, b.opacity, b.castsShadow, b.moved());
         const was = flags[i]!;
         if (was === now) continue;

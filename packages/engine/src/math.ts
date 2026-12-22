@@ -66,10 +66,23 @@ export function multiply(out: Mat4, a: Vec, b: Vec): Mat4 {
 
 /** General inverse; leaves zeros for a singular matrix. */
 export function invert(out: Mat4, m: Vec): Mat4 {
-  const [a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q] = Array.from(m) as [
-    ...[number, number, number, number, number, number, number, number],
-    ...[number, number, number, number, number, number, number, number],
-  ];
+  // Read everything first: `out` may be `m`.
+  const a = at(m, 0);
+  const b = at(m, 1);
+  const c = at(m, 2);
+  const d = at(m, 3);
+  const e = at(m, 4);
+  const f = at(m, 5);
+  const g = at(m, 6);
+  const h = at(m, 7);
+  const i = at(m, 8);
+  const j = at(m, 9);
+  const k = at(m, 10);
+  const l = at(m, 11);
+  const n = at(m, 12);
+  const o = at(m, 13);
+  const p = at(m, 14);
+  const q = at(m, 15);
   const b0 = a * f - b * e;
   const b1 = a * g - c * e;
   const b2 = a * h - d * e;

@@ -31,3 +31,10 @@ test("invert undoes a transform", () => {
   const id = multiply(mat4(), invert(mat4(), m), m);
   id.forEach((v, i) => expect(v).toBeCloseTo(i % 5 === 0 ? 1 : 0));
 });
+
+test("invert works in place", () => {
+  const m = mat4();
+  compose(m, 0, [1, 2, 3], [0, Math.SQRT1_2, 0, Math.SQRT1_2], [2, 3, 4]);
+  const inverse = invert(mat4(), m);
+  expect(invert(m, m)).toEqual(inverse);
+});
