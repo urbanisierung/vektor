@@ -537,7 +537,9 @@ fn generate(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= dim) || id.z >= LAYERS) {
     return;
   }
-  let uv = (vec2f(id.xy) + 0.5) / vec2f(dim);
+  // Written with v pointing up; the renderer samples walls with v pointing down.
+  var uv = (vec2f(id.xy) + 0.5) / vec2f(dim);
+  uv.y = 1.0 - uv.y;
   var sizes = SIZE;
   let px = sizes[id.z] * 1000.0 / f32(dim.x); // texel in mm
   var s: Surf;

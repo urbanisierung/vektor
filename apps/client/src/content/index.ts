@@ -5,6 +5,7 @@ import { createCars } from "./cars";
 import { buildGarage } from "./garage";
 import { applyEnvironment, createLamps } from "./lamps";
 import { createMaterials } from "./materials";
+import { createSurfaceTextures } from "./textures";
 import { buildStreet, streetParking } from "./street";
 
 const STOREY = 3.4;
@@ -15,6 +16,8 @@ const STOREY = 3.4;
  */
 export async function createContent(engine: Engine, sim: Sim): Promise<Part> {
   const materials = createMaterials(engine);
+  const { device, quality } = engine.context;
+  engine.setMaterialTextures(createSurfaceTextures(device, quality.tier === "low" ? 512 : 1024));
   buildGarage(engine, sim, materials);
   buildStreet(engine, materials);
   applyEnvironment(engine.environment);
