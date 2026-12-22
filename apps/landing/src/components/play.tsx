@@ -1,0 +1,174 @@
+import {
+  Alert,
+  Button,
+  Spinner,
+  Status,
+  useSignalEffect,
+  useSignals,
+  useSignalState,
+} from "@cascivo/react";
+import { useRef } from "react";
+import { type Blocker, findBlocker, gameUrl, type Mode, serverAnswers } from "../lib/game";
+
+const BLOCKED: Record<Exclude<Blocker, null>, { title: string; text: string }> = {
+  browser: {
+    title: "This browser can't run Deck 9",
+    text: "The game needs WebGPU. Open this page in a current Chrome or Edge, or in Safari 26 or later.",
+  },
+  adapter: {
+    title: "No graphics card available",
+    text: "Your browser has WebGPU but offers no graphics card for it. Turn on hardware acceleration in the browser settings, update your graphics driver, or try another browser.",
+  },
+  insecure: {
+    title: "This page needs HTTPS",
+    text: "Browsers only allow WebGPU on secure addresses. Open the https:// version of this page.",
+  },
+};
+
+interface Props {
+  base: string;
+  /** WebSocket address of a game server on another host, or "". */
+  server: string;
+}
+
+/** The play buttons, what they depend on, and the game itself in a full-window dialog. */
+export function Play({ base, server }: Props) {
+  useSignals();
+  const [blocker, setBlocker] = useSignalState<Blocker>(null);
+  const [online, setOnline] = useSignalState<boolean | null>(null);
+  const [touchOnly, setTouchOnly] = useSignalState(false);
+  const [url, setUrl] = useSignalState("");
+  const [ready, setReady] = useSignalState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  const start = (mode: Mode): void => {
+    setReady(false);
+    setUrl(gameUrl(base, mode, location.search, server));
+    dialog.current?.showModal();
+  };
+
+  // Runs once: it reads no signal.
+  useSignalEffect(() => {
+    void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
+    const asked = new URLSearchParams(location.search).get("server") ?? server;
+    void serverAnswers(asked).then(setOnline);
+    setTouchOnly(!matchMedia("(any-pointer: fine)").matches);
+  });
+
+  // Links marked data-play anywhere on the page open the game here. Without script they still work.
+  useSignalEffect(() => {
+    const blocked = blocker.value !== null;
+    const onClick = (event: MouseEvent): void => {
+      const link = (event.target as Element).closest<HTMLElement>("a[data-play]");
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      if (blocked) document.getElementById("play")?.scrollIntoView();
+      else start(link.dataset["play"] as Mode);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  });
+
+  // The game is up once its menu or its own error message is on screen.
+  useSignalEffect(() => {
+    if (!url.value || ready.value) return;
+    const timer = setInterval(() => {
+      const game = frame.current?.contentDocument;
+      if (!game?.querySelector(".menu .play, #fatal:not([hidden])")) return;
+      setReady(true);
+      frame.current?.contentWindow?.focus();
+      game.querySelector<HTMLElement>(".menu .play")?.focus();
+    }, 100);
+    return () => clearInterval(timer);
+  });
+
+  const problem = blocker.value && BLOCKED[blocker.value];
+  return (
+    <div className="play" id="play">
+      {problem ? (
+        <Alert variant="warning" title={problem.title}>
+          {problem.text}
+        </Alert>
+      ) : (
+        <>
+          <div className="play-actions">
+            <Button asChild size="lg">
+              <a href={gameUrl(base, "solo")} data-play="solo">
+                Drive solo
+              </a>
+            </Button>
+            {online.value ? (
+              <Button asChild size="lg" variant="secondary">
+                <a href={gameUrl(base, "online", "", server)} data-play="online">
+                  Play online
+                </a>
+              </Button>
+            ) : (
+              <Button size="lg" variant="secondary" disabled>
+                Play online
+              </Button>
+            )}
+          </div>
+          <div className="play-status" aria-live="polite">
+            {online.value === null ? (
+              <Status status="neutral">Looking for a game server</Status>
+            ) : online.value ? (
+              <Status status="success">Game server is up. A match starts with two drivers.</Status>
+            ) : (
+              <Status status="neutral">
+                No game server here right now. Solo works without one.
+              </Status>
+            )}
+            {touchOnly.value && (
+              <Status status="warning">
+                There are no touch controls. Connect a gamepad or a keyboard.
+              </Status>
+            )}
+          </div>
+        </>
+      )}
+      <dialog
+        ref={dialog}
+        className="stage"
+        aria-label="Deck 9, the game"
+        onClose={() => setUrl("")}
+      >
+        <div className="stage-bar">
+          <span className="stage-name">Deck 9</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="stage-full"
+            onClick={() => {
+              void frame.current?.requestFullscreen?.().catch(() => {});
+              frame.current?.contentWindow?.focus();
+            }}
+          >
+            Full screen
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => dialog.current?.close()}>
+            Leave game
+          </Button>
+        </div>
+        <div className="stage-view">
+          {/* Removing the frame is what frees the graphics memory. */}
+          {url.value && (
+            <iframe
+              ref={frame}
+              src={url.value}
+              title="Deck 9"
+              allow="fullscreen; autoplay; gamepad"
+              data-ready={ready.value}
+            />
+          )}
+          {url.value && !ready.value && (
+            <p className="stage-loading" role="status">
+              <Spinner /> Switching on the lights
+            </p>
+          )}
+        </div>
+      </dialog>
+    </div>
+  );
+}

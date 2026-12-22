@@ -1,0 +1,385 @@
+/* The page's own layer sits above cascivo's components and below cascivo.override. */
+@layer cascivo.deck9 {
+  /* Colours of the garage: sodium lamps for what you act on, pillar blue and lane yellow for signs. */
+  [data-theme="dark"] {
+    --deck-blue: #1f5fae;
+    --deck-yellow: #f2b11c;
+    --deck-sign: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --cascivo-font-sans: "Barlow", system-ui, sans-serif;
+    --cascivo-font-display: var(--deck-sign);
+    --cascivo-color-background: #0a0c10;
+    --cascivo-color-surface: #11151b;
+    --cascivo-color-surface-2: #1a2028;
+    --cascivo-color-foreground: #e9eef4;
+    --cascivo-color-foreground-muted: #a7b2bf;
+    --cascivo-color-accent: #ffb347;
+    --cascivo-color-accent-foreground: #160d00;
+    --cascivo-color-text-on-accent: #160d00;
+    --cascivo-color-accent-hover: #ffc674;
+    --cascivo-color-accent-active: #ffd79c;
+    --cascivo-button-primary-bg: var(--cascivo-color-accent);
+    --cascivo-button-primary-bg-hover: var(--cascivo-color-accent-hover);
+    --cascivo-button-primary-bg-active: var(--cascivo-color-accent-active);
+    --cascivo-radius-button: 3px;
+    --cascivo-radius-md: 3px;
+    --cascivo-radius-sm: 2px;
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  body {
+    margin: 0;
+    background: var(--cascivo-color-background);
+    color: var(--cascivo-color-text);
+    font-family: var(--cascivo-font-sans);
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2 {
+    margin: 0;
+    font-family: var(--deck-sign);
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  h2 {
+    font-size: clamp(2.25rem, 5vw, 3.75rem);
+    line-height: 1.05;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  picture {
+    display: block;
+  }
+
+  img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    display: grid;
+    align-items: end;
+    min-block-size: 100svh;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .hero picture {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .hero picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(0deg, var(--cascivo-color-background), transparent 45%),
+      linear-gradient(75deg, rgb(10 12 16 / 88%), transparent 55%);
+  }
+
+  .hero-still {
+    block-size: 100%;
+    object-fit: cover;
+    object-position: 60% 50%;
+  }
+
+  .hero-text {
+    display: grid;
+    gap: 1.5rem;
+    max-inline-size: 40rem;
+    padding: 6rem clamp(1.25rem, 5vw, 5rem) clamp(2rem, 7vh, 5rem);
+  }
+
+  h1 {
+    font-size: clamp(6rem, 17vw, 13rem);
+    line-height: 0.8;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  h1 b {
+    color: var(--cascivo-color-accent);
+  }
+
+  .lead {
+    max-inline-size: 32rem;
+    font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+    line-height: 1.45;
+  }
+
+  .play {
+    display: grid;
+    gap: 1rem;
+    max-inline-size: 34rem;
+    scroll-margin-block: 40vh;
+  }
+
+  .play-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .play-actions > *,
+  .exit > * {
+    min-block-size: 3.25rem;
+    padding-inline: 1.75rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .play-status {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .play-status [data-status] {
+    font-size: 1rem;
+  }
+
+  /* Decks: you walk down from level 9, and every level has its painted pillar. */
+  .deck {
+    display: grid;
+    grid-template-columns: clamp(4rem, 9vw, 8rem) minmax(0, 1fr);
+    column-gap: clamp(1.5rem, 5vw, 5rem);
+    max-inline-size: 88rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 5vw, 5rem);
+  }
+
+  .pillar {
+    display: grid;
+    align-content: start;
+    background: linear-gradient(90deg, #20252c, #2c323a 35%, #171b21);
+    border-block-start: 1px solid #39414b;
+    font-family: var(--deck-sign);
+    font-size: clamp(3rem, 7vw, 6rem);
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    color: #fff;
+  }
+
+  /* The painted band with its yellow and black kick strip. */
+  .pillar span {
+    padding-block: 0.12em 0.16em;
+    background: var(--deck-blue);
+    border-block-end: 0.14em solid;
+    border-image: repeating-linear-gradient(
+        -45deg,
+        var(--deck-yellow) 0 0.12em,
+        #14161a 0.12em 0.24em
+      )
+      1;
+    border-image-width: 0 0 0.14em;
+  }
+
+  .deck-body {
+    display: grid;
+    gap: clamp(2rem, 4vw, 3.5rem);
+    /* The heading stands level with the number on the pillar. */
+    padding-block: clamp(1rem, 2vw, 1.75rem) clamp(5rem, 11vw, 10rem);
+  }
+
+  .split {
+    display: grid;
+    gap: clamp(2rem, 4vw, 4rem);
+    align-items: center;
+  }
+
+  .copy {
+    display: grid;
+    gap: 1.25rem;
+    max-inline-size: 36rem;
+  }
+
+  .score {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    gap: 2.5rem;
+    margin-block-start: 0.75rem;
+  }
+
+  .score .cv-stat-label {
+    font-size: 1rem;
+  }
+
+  .score .cv-stat-value {
+    color: var(--cascivo-color-accent);
+    font-family: var(--deck-sign);
+    font-size: 3.5rem;
+    line-height: 1;
+  }
+
+  .views {
+    display: grid;
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  figure {
+    margin: 0;
+  }
+
+  figcaption {
+    margin-block-start: 0.75rem;
+    color: var(--cascivo-color-text-subtle);
+  }
+
+  .controls {
+    inline-size: 100%;
+    max-inline-size: 52rem;
+    border-collapse: collapse;
+    text-align: start;
+  }
+
+  .controls :is(th, td) {
+    padding: 0.7rem 1rem 0.7rem 0;
+    border-block-end: 1px solid var(--cascivo-color-border);
+    text-align: start;
+    font-weight: 400;
+  }
+
+  .controls thead th {
+    color: var(--cascivo-color-text-subtle);
+    font-size: 1rem;
+  }
+
+  .controls tbody th {
+    font-weight: 600;
+  }
+
+  .controls kbd {
+    margin-inline-end: 0.35rem;
+    font-size: 1rem;
+  }
+
+  .note,
+  footer {
+    color: var(--cascivo-color-text-subtle);
+  }
+
+  .deck-body summary h3 {
+    font-size: 1.125rem;
+  }
+
+  .deck-body details > div {
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    max-inline-size: 46rem;
+  }
+
+  .exit {
+    display: flex;
+  }
+
+  footer {
+    padding: 2.5rem clamp(1.25rem, 5vw, 5rem);
+    border-block-start: 1px solid var(--cascivo-color-border);
+    font-size: 1rem;
+  }
+
+  /* The game */
+  .stage {
+    inline-size: 100%;
+    block-size: 100dvh;
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #07090d;
+    color: inherit;
+  }
+
+  .stage[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .stage-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border-block-end: 1px solid var(--cascivo-color-border);
+  }
+
+  .stage-name {
+    margin-inline-end: auto;
+    font-family: var(--deck-sign);
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .stage-view {
+    position: relative;
+  }
+
+  .stage iframe {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border: 0;
+  }
+
+  .stage iframe[data-ready="false"] {
+    opacity: 0;
+  }
+
+  .stage-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+
+  @media (min-width: 60rem) {
+    .split {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .views {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .views figure:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    /* The pillar turns into a beam across the top of each deck. */
+    .deck {
+      grid-template-columns: minmax(0, 1fr);
+      padding-inline: 0;
+    }
+
+    .deck-body {
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .stage-full {
+      display: none;
+    }
+  }
+}

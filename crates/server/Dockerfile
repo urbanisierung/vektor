@@ -1,4 +1,4 @@
-# Portable OCI image for server and the game client it serves: static musl binary on scratch, non-root, config from env only.
+# Portable OCI image for server and the landing page with the game that it serves: static musl binary on scratch, non-root, config from env only.
 # Runs unchanged on Fly.io, AWS (ECS, App Runner), GCP (Cloud Run) and Kubernetes; nothing here is
 # platform specific. Build from the repo root:
 #   docker build -f crates/server/Dockerfile -t server .
@@ -36,13 +36,13 @@ WORKDIR /src
 COPY . .
 # The version that package.json names.
 RUN npm install --global "$(node -p 'require("./package.json").packageManager.split("+")[0]')" \
- && pnpm install --frozen-lockfile --filter "@vektor/client..."
+ && pnpm install --frozen-lockfile --filter "@vektor/landing..."
 COPY --from=wasm /src/target/wasm32-unknown-unknown/release/sim_wasm.wasm packages/sim-wasm/dist/sim.wasm
-RUN pnpm --filter @vektor/client build
+RUN pnpm --filter @vektor/client build && pnpm --filter @vektor/landing build
 
 FROM scratch
 COPY --from=build /server /server
-COPY --from=web /src/apps/client/dist /web
+COPY --from=web /src/apps/landing/dist /web
 ENV PORT=8080 STATIC_DIR=/web
 USER 65532:65532
 EXPOSE 8080

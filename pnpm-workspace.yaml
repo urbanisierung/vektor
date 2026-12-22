@@ -9,6 +9,8 @@ catalog:
   "@cascivo/astro": 1.14.0
   "@cascivo/react": 1.14.0
   "@cascivo/themes": 1.1.1
+  "@fontsource/barlow": 5.3.1
+  "@fontsource/barlow-condensed": 5.3.1
   "@cloudflare/workers-types": 5.20261214.1
   "@preact/preset-vite": 2.10.6
   "@preact/signals-react": 3.13.0
