@@ -19,7 +19,7 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
     ctx,
     "reflections trace",
     code + traceShader,
-    [texture("depth"), texture(), texture(), texture(), raw, storage("rgba32uint"), color, color],
+    [texture("depth"), texture(), texture(), texture(), raw, storage("rg32uint"), color, color],
     animate,
   );
   const spatial = computePipeline(
@@ -38,13 +38,15 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
     raw,
     color,
     storage("r32float"),
-    color,
   ]);
   const desc: GPUComputePassDescriptor = { label: "reflections" };
   let owned: GPUTexture[] = [];
   let traceGroup: GPUBindGroup;
   let spatialGroup: GPUBindGroup;
   let temporalGroups: GPUBindGroup[];
+  let result: GPUTexelCopyTextureInfo;
+  let target: GPUTexelCopyTextureInfo;
+  let copySize: [number, number];
   let workgroups: [number, number];
   const destroy = (): void => owned.forEach((t) => t.destroy());
 
@@ -54,23 +56,27 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
       destroy();
       owned = [];
       const size = halfSize(targets.width, targets.height);
-      const make = (label: string, format: GPUTextureFormat): GPUTextureView => {
+      const make = (label: string, format: GPUTextureFormat): GPUTexture => {
         const made = device.createTexture({
           label: `reflections ${label}`,
           format,
           size,
-          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+          usage:
+            GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.STORAGE_BINDING |
+            GPUTextureUsage.COPY_SRC,
         });
         owned.push(made);
-        return made.createView();
+        return made;
       };
-      const surface = make("surface", "rgba32uint");
-      const radiance = make("radiance", "rgba16float");
-      const ray = make("ray", "rgba16float");
-      const filtered = make("filtered", "rgba16float");
-      const hit = make("hit distance", "r32float");
-      const colors = [make("history", "rgba16float"), make("history", "rgba16float")];
-      const distances = [make("distance", "r32float"), make("distance", "r32float")];
+      const surface = make("surface", "rg32uint").createView();
+      const rays = make("radiance", "rgba16float");
+      result = { texture: rays };
+      const radiance = rays.createView();
+      const ray = make("ray", "rgba16float").createView();
+      const filtered = make("filtered", "rgba16float").createView();
+      const hit = make("hit distance", "r32float").createView();
+      const distances = [0, 1].map(() => make("distance", "r32float").createView());
       const velocity = targets.velocity.createView();
       const out = targets.reflections.createView();
       traceGroup = trace.bind(
@@ -90,13 +96,15 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
           velocity,
           filtered,
           hit,
-          colors[1 - i]!,
-          distances[1 - i]!,
-          colors[i]!,
-          distances[i]!,
           out,
+          distances[1 - i]!,
+          // Its rays are used up by now.
+          radiance,
+          distances[i]!,
         ),
       );
+      copySize = size;
+      target = { texture: targets.reflections };
       workgroups = [Math.ceil(size[0] / 8), Math.ceil(size[1] / 8)];
     },
     passes: {
@@ -114,6 +122,8 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
         pass.setBindGroup(1, temporalGroups[frame.index & 1]!);
         pass.dispatchWorkgroups(...workgroups);
         pass.end();
+        // The target itself is the history.
+        frame.encoder.copyTextureToTexture(result, target, copySize);
       },
     },
     destroy,

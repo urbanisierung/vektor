@@ -3,7 +3,7 @@
 override ANIMATE: bool;
 @group(1) @binding(0) var depth_map: texture_depth_2d;
 @group(1) @binding(1) var normal_map: texture_2d<f32>;
-@group(1) @binding(2) var out: texture_storage_2d<rg32float, write>;
+@group(1) @binding(2) var out: texture_storage_2d<r32uint, write>;
 
 const RADIUS = 1.2;
 const SLICES = 3;
@@ -23,7 +23,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let pixel = min(vec2i(id.xy) * 2, size - 1);
   let depth = textureLoad(depth_map, pixel, 0);
   if depth <= 0.0 {
-    textureStore(out, id.xy, vec4f(1.0, 0.0, 0.0, 0.0));
+    textureStore(out, id.xy, pack_occlusion(1.0, 0.0));
     return;
   }
   let distance = view_distance(depth);
@@ -88,5 +88,5 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       visibility = pow(saturate(sum / open), POWER);
     }
   }
-  textureStore(out, id.xy, vec4f(visibility, distance, 0.0, 0.0));
+  textureStore(out, id.xy, pack_occlusion(visibility, distance));
 }

@@ -13,18 +13,18 @@ export function createOcclusion(ctx: EngineContext): Feature {
     ctx,
     "occlusion",
     view + shader,
-    [depth, texture(), storage("rg32float")],
+    [depth, texture(), storage("r32uint")],
     { ANIMATE: ctx.quality.taa ? 1 : 0 },
   );
   const blur = computePipeline(ctx, "occlusion blur", view + blurShader, [
     texture(),
-    texture("unfilterable-float"),
-    storage("rg32float"),
+    texture("uint"),
+    storage("r32uint"),
   ]);
   const upsample = computePipeline(ctx, "occlusion upsample", view + upsampleShader, [
     depth,
     texture(),
-    texture("unfilterable-float"),
+    texture("uint"),
     storage("rgba8unorm"),
   ]);
   const desc: GPUComputePassDescriptor = { label: "occlusion" };
@@ -45,7 +45,7 @@ export function createOcclusion(ctx: EngineContext): Feature {
       owned = ["noisy", "smooth"].map((label) =>
         device.createTexture({
           label: `occlusion ${label}`,
-          format: "rg32float",
+          format: "r32uint",
           size,
           usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
         }),

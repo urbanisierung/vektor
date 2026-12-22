@@ -50,7 +50,9 @@ export function createTaa(ctx: EngineContext) {
       return;
     }
     const size: [number, number] = [targets.outputWidth, targets.outputHeight];
-    textures = [0, 1].map((i) =>
+    // At full scale the last result is in `history` already, so one texture does.
+    const sameSize = size[0] === targets.width && size[1] === targets.height;
+    textures = (sameSize ? [0] : [0, 1]).map((i) =>
       device.createTexture({
         label: `taa ${i}`,
         format: "rgba16float",
@@ -61,25 +63,20 @@ export function createTaa(ctx: EngineContext) {
           GPUTextureUsage.COPY_SRC,
       }),
     );
-    const [a, b] = textures as [GPUTexture, GPUTexture];
-    colors = [a.createView(), b.createView()];
+    const views = textures.map((t) => t.createView());
+    colors = [views[0]!, views[1] ?? views[0]!];
+    const previous = sameSize ? targets.history.createView() : undefined;
     const hdr = targets.hdr.createView();
     const depth = targets.depth.createView();
     const velocity = targets.velocity.createView();
     groups = [0, 1].map((i) =>
-      resolve.bind(
-        hdr,
-        depth,
-        velocity,
-        colors[1 - i] as GPUTextureView,
-        colors[i] as GPUTextureView,
-      ),
+      resolve.bind(hdr, depth, velocity, previous ?? colors[1 - i]!, colors[i]!),
     );
     dispatch = [Math.ceil(size[0] / 8), Math.ceil(size[1] / 8)];
-    if (size[0] === targets.width && size[1] === targets.height) {
+    if (sameSize) {
       copies = [
-        [{ texture: a }, history],
-        [{ texture: b }, history],
+        [{ texture: textures[0]! }, history],
+        [{ texture: textures[0]! }, history],
       ];
     } else {
       copies = [];

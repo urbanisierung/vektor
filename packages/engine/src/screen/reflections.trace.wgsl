@@ -5,7 +5,7 @@ override ANIMATE: bool;
 @group(1) @binding(2) var velocity_map: texture_2d<f32>;
 @group(1) @binding(3) var history_map: texture_2d<f32>;
 @group(1) @binding(4) var hiz_map: texture_2d<f32>;
-@group(1) @binding(5) var surface_out: texture_storage_2d<rgba32uint, write>;
+@group(1) @binding(5) var surface_out: texture_storage_2d<rg32uint, write>;
 @group(1) @binding(6) var radiance_out: texture_storage_2d<rgba16float, write>; // times confidence
 @group(1) @binding(7) var ray_out: texture_storage_2d<rgba16float, write>; // direction, hit distance
 

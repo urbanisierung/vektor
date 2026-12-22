@@ -1,7 +1,7 @@
 // Half-res occlusion up to full resolution, keeping the edges between surfaces.
 @group(1) @binding(0) var depth_map: texture_depth_2d;
 @group(1) @binding(1) var normal_map: texture_2d<f32>;
-@group(1) @binding(2) var half_map: texture_2d<f32>;
+@group(1) @binding(2) var half_map: texture_2d<u32>;
 @group(1) @binding(3) var out: texture_storage_2d<rgba8unorm, write>;
 
 @compute @workgroup_size(8, 8)
@@ -23,7 +23,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   for (var y = 0; y <= 1; y++) {
     for (var x = 0; x <= 1; x++) {
       let q = clamp(base + vec2i(x, y), vec2i(0), last);
-      let value = textureLoad(half_map, q, 0).rg;
+      let value = unpack2x16float(textureLoad(half_map, q, 0).r);
       if value.g <= 0.0 {
         continue;
       }

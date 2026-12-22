@@ -7,7 +7,6 @@
 @group(1) @binding(5) var old_distance: texture_2d<f32>;
 @group(1) @binding(6) var new_color: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(7) var new_distance: texture_storage_2d<r32float, write>;
-@group(1) @binding(8) var out: texture_storage_2d<rgba16float, write>;
 
 const BLEND = 0.1;
 const CLIP = 1.25;
@@ -15,10 +14,10 @@ const CLIP = 1.25;
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let q = id.xy;
-  if any(q >= textureDimensions(out)) {
+  if any(q >= textureDimensions(new_color)) {
     return;
   }
-  let size = vec2i(textureDimensions(out));
+  let size = vec2i(textureDimensions(new_color));
   let s = unpack_surface(textureLoad(surface_map, q, 0), q, vec2u(g.resolution));
   var mean = vec4f(0.0);
   var square = vec4f(0.0);
@@ -71,5 +70,4 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   result = vec4f(finite(result.rgb), saturate(result.a));
   textureStore(new_color, q, result);
   textureStore(new_distance, q, vec4f(s.distance, 0.0, 0.0, 0.0));
-  textureStore(out, q, result);
 }

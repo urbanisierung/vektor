@@ -37,7 +37,7 @@ export function createTargets(
     normal: make("normal", "rgba16float"),
     velocity: make("velocity", "rg16float"),
     occlusion: make("occlusion", "rgba8unorm", compute),
-    reflections: make("reflections", "rgba16float", compute, 2),
+    reflections: make("reflections", "rgba16float", compute | GPUTextureUsage.COPY_DST, 2),
     hdr: make("hdr", "rgba16float", compute),
     history: make("history", "rgba16float", compute | GPUTextureUsage.COPY_DST),
     fog,
