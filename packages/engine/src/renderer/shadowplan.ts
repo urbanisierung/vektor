@@ -164,6 +164,33 @@ export function createMotion() {
   };
 }
 
+/** Position, direction, range, shape and kind of a light, as offsets into its floats. */
+const DRAWN_FIELDS = [0, 1, 2, 8, 9, 10, 3, 11, 7];
+/** What a light may stray before its static map is redrawn: more than motion takes for standing. */
+const REDRAW = 2e-3;
+
+/**
+ * What each static map was last drawn for. Comparing with that, and not with the frame before, lets
+ * a parked car's lamps tremble and still notices a slow drift.
+ */
+export function createDrawn() {
+  const drawn = new Float32Array(MAX_LIGHTS * DRAWN_FIELDS.length);
+  return {
+    changed({ data }: Lights, l: number): boolean {
+      for (let i = 0; i < DRAWN_FIELDS.length; i++) {
+        const value = data[l * LIGHT_FLOATS + DRAWN_FIELDS[i]!]!;
+        if (Math.abs(value - drawn[l * DRAWN_FIELDS.length + i]!) > REDRAW) return true;
+      }
+      return false;
+    },
+    record({ data }: Lights, l: number): void {
+      for (let i = 0; i < DRAWN_FIELDS.length; i++) {
+        drawn[l * DRAWN_FIELDS.length + i] = data[l * LIGHT_FLOATS + DRAWN_FIELDS[i]!]!;
+      }
+    },
+  };
+}
+
 /** What a light already chosen counts for, so that near equals do not take turns. */
 const KEEP = 1.3;
 

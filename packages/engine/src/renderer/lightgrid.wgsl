@@ -101,29 +101,43 @@ fn visibility(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 
-@compute @workgroup_size(64)
-fn main(@builtin(global_invocation_id) id: vec3u) {
-  let cell = id.x;
-  if cell >= GRID.x * GRID.y * GRID.z {
-    return;
+// The lights that reach a block of 4 x 4 x 4 cells: its cells test these only.
+var<workgroup> near_block: array<atomic<u32>, 8>;
+
+@compute @workgroup_size(4, 4, 4)
+fn main(
+  @builtin(global_invocation_id) id: vec3u,
+  @builtin(workgroup_id) block: vec3u,
+  @builtin(local_invocation_index) thread: u32,
+) {
+  let block_half = 2.0 * g.grid_cell + 0.001;
+  let block_centre = g.grid_min + (vec3f(block) * 4.0 + 2.0) * g.grid_cell;
+  for (var i = thread; i < g.light_count; i += 64u) {
+    if any(lights[i].color > vec3f(0.0)) && reaches(lights[i], block_centre, block_half) {
+      atomicOr(&near_block[i >> 5u], 1u << (i & 31u));
+    }
   }
+  workgroupBarrier();
+  let cell = id.x + GRID.x * (id.y + GRID.y * id.z);
   let centre = g.grid_min + (vec3f(cell_coords(cell)) + 0.5) * g.grid_cell;
   // The margin covers rounding where a point on a face is assigned to this cell.
   let half_box = 0.5 * g.grid_cell + 0.001;
   let first = cell * (CELL_LIGHTS + 1u);
   var count = 0u;
   // In index order, so that sums over a list do not flicker.
-  for (var i = 0u; i < g.light_count && count < CELL_LIGHTS; i++) {
-    if all(lights[i].color <= vec3f(0.0)) {
-      continue;
-    }
-    // A bit counts only while the light has a map: a light that left it may be anywhere.
-    if shadows.slots[i].static_size > 0.0 && (hidden[cell * 8u + (i >> 5u)] & (1u << (i & 31u))) != 0u {
-      continue;
-    }
-    if reaches(lights[i], centre, half_box) {
-      count++;
-      cells[first + count] = i;
+  for (var w = 0u; w < 8u; w++) {
+    var left = atomicLoad(&near_block[w]);
+    while left != 0u && count < CELL_LIGHTS {
+      let i = w * 32u + firstTrailingBit(left);
+      left &= left - 1u;
+      // A bit counts only while the light has a map: a light that left it may be anywhere.
+      if shadows.slots[i].static_size > 0.0 && (hidden[cell * 8u + w] & (1u << (i & 31u))) != 0u {
+        continue;
+      }
+      if reaches(lights[i], centre, half_box) {
+        count++;
+        cells[first + count] = i;
+      }
     }
   }
   cells[first] = count;

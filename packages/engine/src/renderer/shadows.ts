@@ -21,10 +21,12 @@ import { BatchFlag } from "./geometry";
 import { GRID } from "./lightgrid";
 import { type createScene } from "./scene";
 import shader from "./shadow.wgsl?raw";
+import { createNearest, createNearestMap } from "./nearest";
 import clipShader from "./shadow_clip.wgsl?raw";
 import {
   basisFor,
   chooseFaceSize,
+  createDrawn,
   createMotion,
   createSelection,
   createTileAllocator,
@@ -35,12 +37,16 @@ import {
 } from "./shadowplan";
 import vertexShader from "./vertex.wgsl?raw";
 
+/** Soft shadow taps per tier: filter, blocker search. */
+const TAPS = { low: [1, 0], medium: [4, 4], high: [6, 5], ultra: [10, 8] } as const;
 /** Views of static maps drawn in one frame. */
 const STATIC_VIEWS = 240;
 const DYNAMIC_LIGHTS = 24;
 /** The dynamic atlas is this many cells wide: a cube face is one. */
 const DYNAMIC_CELLS = 16;
 const COVER_SIZE = 1024;
+/** The cover reaches this far above and below the grid: roofs can be higher than every lamp. */
+const COVER_MARGIN = 16;
 /** Back faces need no fine bias, and a lamp's reach is short: half the memory is enough. */
 const STATIC_FORMAT = "depth16unorm";
 const DYNAMIC_FORMAT = "depth32float";
@@ -77,6 +83,7 @@ export function createShadowResources(device: GPUDevice, quality: Readonly<Quali
   const staticAtlas = atlas("static shadows", staticSide, STATIC_FORMAT);
   const dynamicAtlas = atlas("dynamic shadows", dynamicSide, DYNAMIC_FORMAT);
   const cover = atlas("rain cover", COVER_SIZE, STATIC_FORMAT);
+  const nearest = createNearestMap(device, dynamicSide);
   const slots = device.createBuffer({
     label: "shadow slots",
     size: (HEADER_WORDS + MAX_LIGHTS * SLOT_WORDS) * 4,
@@ -89,13 +96,14 @@ export function createShadowResources(device: GPUDevice, quality: Readonly<Quali
     staticView: staticAtlas.createView(),
     dynamicView: dynamicAtlas.createView(),
     coverView: cover.createView(),
+    nearestView: nearest.createView(),
     sampler: device.createSampler({
       compare: "greater-equal",
       magFilter: "linear",
       minFilter: "linear",
     }),
     destroy(): void {
-      for (const t of [staticAtlas, dynamicAtlas, cover]) t.destroy();
+      for (const t of [staticAtlas, dynamicAtlas, cover, nearest]) t.destroy();
       slots.destroy();
     },
   };
@@ -201,7 +209,7 @@ export function createShadows(
 
   const header = new Float32Array(HEADER_WORDS + MAX_LIGHTS * SLOT_WORDS);
   const words = new Uint32Array(header.buffer);
-  words[3] = ctx.quality.tier === "low" ? 1 : 10; // taps
+  [words[3], words[7]] = TAPS[ctx.quality.tier]; // temporal antialiasing hides the noise
 
   const basis = new Float32Array(9);
   const eye = new Float32Array(3);
@@ -275,8 +283,7 @@ export function createShadows(
   const held = new Uint8Array(MAX_LIGHTS); // Map
   const ready = new Uint8Array(MAX_LIGHTS);
   const dirty = new Uint8Array(MAX_LIGHTS);
-  /** What the map was drawn for: position, direction, range, shape, kind. */
-  const drawn = new Float32Array(MAX_LIGHTS * 9);
+  const drawn = createDrawn();
   const units = new Uint32Array(MAX_LIGHTS * 6); // tiles in face cells
   const queue = new Uint16Array(MAX_LIGHTS);
   const distance = new Float32Array(MAX_LIGHTS);
@@ -336,25 +343,18 @@ export function createShadows(
     allocator = createTileAllocator(staticSide / size);
     held.fill(0);
     ready.fill(0);
+    dirty.fill(0);
     allocateAll();
   };
 
   const planStatic = (casterChange: boolean): void => {
-    const d = lights.data;
     let waiting = false;
     for (let l = 0; l < MAX_LIGHTS; l++) {
       const map = resting(l);
       if (held[l] !== map && held[l] !== Map.none) release(l);
       if (map === Map.none) continue;
-      const o = l * LIGHT_FLOATS;
-      let changed = false;
-      for (let i = 0; i < 9; i++) {
-        const from = i < 3 ? i : i < 6 ? i + 5 : i === 6 ? 3 : i === 7 ? 11 : 7;
-        if (drawn[l * 9 + i] !== d[o + from]!) changed = true;
-        drawn[l * 9 + i] = d[o + from]!;
-      }
       if (held[l] === Map.none) waiting = true;
-      else if (changed) {
+      else if (drawn.changed(lights, l)) {
         // The shader projects with the light as it is now, so the old map is no use.
         ready[l] = 0;
         dirty[l] = 1;
@@ -401,10 +401,12 @@ export function createShadows(
           ((tile & 0xffff) * faceSize) | (((tile >>> 16) * faceSize) << 16);
       }
       addLight(fixed, l, STATIC_TILES, size, staticSide, required, 0);
+      drawn.record(lights, l);
       ready[l] = 1;
       dirty[l] = 0;
     }
-    if (done > 0 && done === n) api.visibilityDirty = true;
+    // Each batch, or cells would keep the bits of maps since redrawn while the queue drains.
+    if (done > 0) api.visibilityDirty = true;
     // A probe captured before every map is there would keep the light that leaks through floors.
     scene.holdProbes(done < n);
   };
@@ -466,10 +468,11 @@ export function createShadows(
 
   const builtBounds = new Float32Array(8);
 
-  /** A view straight down on the static casters, over everything the lights reach. */
+  /** A view straight down on the static casters, over everything the lights reach and more. */
   const planCover = (): void => {
-    const [x, y, z] = [box[0]!, box[1]!, box[2]!];
-    const [w, h, d] = [box[4]! * GRID[0], box[5]! * GRID[1], box[6]! * GRID[2]];
+    const [x, y, z] = [box[0]!, box[1]! - COVER_MARGIN, box[2]!];
+    const [w, d] = [box[4]! * GRID[0], box[6]! * GRID[2]];
+    const h = box[5]! * GRID[1] + 2 * COVER_MARGIN;
     header.set([x, y, z], 0);
     header.set([w, h, d], 4);
     const centre = [x + w / 2, y, z + d / 2];
@@ -529,6 +532,7 @@ export function createShadows(
     stats.drawCalls++;
   };
 
+  const nearest = createNearest(device, dynamicSide, resources.dynamicView, resources.nearestView);
   const motion = createMotion();
   let casterVersion = -1;
 
@@ -538,7 +542,10 @@ export function createShadows(
       // After the scene has brought the geometry up to date, before the light grid reads the maps.
       simulate(frame) {
         motion.update(lights);
-        api.visibilityDirty = box.some((v, i) => v !== builtBounds[i]);
+        api.visibilityDirty = false;
+        for (let i = 0; i < box.length; i++) {
+          if (box[i] !== builtBounds[i]) api.visibilityDirty = true;
+        }
         builtBounds.set(box);
 
         const version = scene.geometry.staticVersion;
@@ -582,6 +589,7 @@ export function createShadows(
         const pass = frame.encoder.beginRenderPass(dynamicDesc);
         if (dynamic.count > 0) drawCasters(pass, dynamicCasters, dynamic);
         pass.end();
+        nearest.record(frame);
       },
     },
     destroy() {
@@ -589,6 +597,7 @@ export function createShadows(
         views.list.destroy();
         views.buffer.destroy();
       }
+      nearest.destroy();
     },
   };
   const api = {

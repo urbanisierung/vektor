@@ -91,7 +91,14 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let list = lights_near(in.world);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
-    let light = sample_light_on(index, in.world, geo);
+    // The shadow comes last, so that it is looked up only for light that would be seen.
+    if lamp_behind(index, in.world, geo) {
+      continue;
+    }
+    let light = unshadowed_light(index, in.world);
+    if unseen(light.radiance) {
+      continue;
+    }
     let source = lamp(index, in.world, light, r);
     let l = source.to_light;
     let h = normalize(v + l);
@@ -117,7 +124,11 @@ fn fs(in: Varying) -> @location(0) vec4f {
     }
     // A tilted detail normal must not catch a lamp that is behind the surface itself.
     let facing = max(dot(geo, light.to_light), dot(geo, source.to_light));
-    color += light.radiance * shaded * saturate(8.0 * facing);
+    let added = light.radiance * shaded * saturate(8.0 * facing);
+    if unseen(added) {
+      continue;
+    }
+    color += added * shadow_of(index, in.world, geo, light.to_light);
   }
   if capture {
     color = limit(color, CAPTURE_LIMIT);

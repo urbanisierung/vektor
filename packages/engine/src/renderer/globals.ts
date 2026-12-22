@@ -32,6 +32,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
       { binding: 6, visibility, texture: { sampleType: "depth" } },
       { binding: 7, visibility, sampler: { type: "comparison" } },
       { binding: 8, visibility, texture: { sampleType: "depth" } },
+      { binding: 9, visibility, texture: { sampleType: "unfilterable-float" } },
     ],
   });
   const uniforms = device.createBuffer({
@@ -64,6 +65,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
         { binding: 6, resource: shadows.dynamicView },
         { binding: 7, resource: shadows.sampler },
         { binding: 8, resource: shadows.coverView },
+        { binding: 9, resource: shadows.nearestView },
       ],
     });
   const group = bind(uniforms);

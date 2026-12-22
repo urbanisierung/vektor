@@ -145,6 +145,12 @@ const mipFaces = (of: GPUTexture, level: number, layer = 0): GPUTextureView =>
     arrayLayerCount: 6,
   });
 
+/** A filter step over six square faces. */
+function dispatch(pass: GPUComputePassEncoder, group: GPUBindGroup, texels: number): void {
+  pass.setBindGroup(1, group);
+  pass.dispatchWorkgroups(Math.ceil(texels / 8), Math.ceil(texels / 8), 6);
+}
+
 export function createProbes(ctx: EngineContext, host: CaptureHost) {
   const { device } = ctx;
   const size = ctx.quality.tier === "low" ? 64 : ctx.quality.tier === "ultra" ? 256 : 128;
@@ -315,7 +321,7 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
   let entries: GPUBindGroupEntry[];
   let capture: ReturnType<typeof createCapture> | undefined;
   let version = 0;
-  let dirty = true;
+  let dirty = false; // a probe became valid since the last upload
   const schedule = createSchedule();
   const viewProj = mat4();
   const filterPass: GPUComputePassDescriptor = { label: "probe filter" };
@@ -352,7 +358,9 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
       floats.set(min, o + 4);
       floats.set(max, o + 8);
     });
-    dirty = true;
+    // At once, not in record(), which may be held: the old flags would point at the new, black maps.
+    device.queue.writeBuffer(uniforms, 0, data);
+    dirty = false;
     version++;
     // After `entries`: the capture's bind group holds them.
     capture = count ? createCapture(count, maps) : undefined;
@@ -402,17 +410,17 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
       Object.assign(filterPass, frame.timestamps("probe filter"));
       const pass = frame.encoder.beginComputePass(filterPass);
       pass.setBindGroup(0, none);
-      const run = (group: GPUBindGroup, texels: number): void => {
-        pass.setBindGroup(1, group);
-        pass.dispatchWorkgroups(Math.ceil(texels / 8), Math.ceil(texels / 8), 6);
-      };
       pass.setPipeline(downsample);
-      capture.chain.forEach((group, i) => run(group, size >> (i + 1)));
+      for (let i = 0; i < capture.chain.length; i++) {
+        dispatch(pass, capture.chain[i]!, size >> (i + 1));
+      }
       const filter = capture.filters[step.probe]!;
       pass.setPipeline(specular);
-      filter.specular.forEach((group, level) => run(group, size >> level));
+      for (let level = 0; level < filter.specular.length; level++) {
+        dispatch(pass, filter.specular[level]!, size >> level);
+      }
       pass.setPipeline(irradiance);
-      run(filter.irradiance, size >> (probeMips - 1));
+      dispatch(pass, filter.irradiance, size >> (probeMips - 1));
       pass.end();
 
       const valid = HEADER_FLOATS + step.probe * PROBE_FLOATS + 3;
