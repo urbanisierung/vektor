@@ -36,18 +36,12 @@ Your own car reacts instantly; the others move smoothly; the server decides.
 
 `crates/server/AGENTS.md` describes the service conventions. Keep `/healthz` as it is.
 
-## State: N1 and N2 merged. For `ws/final`
+## State: merged and connected
 
-Wiring in `main.ts` (checked in Chromium over both transports with a page that does this):
+`apps/client/src/online.ts` connects the page: `?server=` or `/ws`, `?offline` for none. Without a
+server the game stays offline and keeps trying quietly.
 
-```ts
-sim.setName(loadSettings().name);
-const net = connect("/ws", (p) => sim.receive(p), { onClose: () => sim.disconnect() });
-// loop: owed += dt * sim.timeScale; and after the ticks of the frame:
-if (net.state === "open") for (let p; (p = sim.transmit());) net.send(p);
-```
-
-- `sim.rejected === Rejected.version`: call `net.close()` and ask for a reload. `full`: it keeps trying.
+- End-to-end test, two browsers from countdown to results: `pnpm --filter @vektor/client play`.
 - WebTransport locally: `WT_PORT=4433 cargo run --release -p server`. Env list: `crates/server/AGENTS.md`.
 - Every snapshot replays the ticks since it. With 8 cars and a long round trip that is the largest
   CPU cost on the main thread: measure it in a real browser first.

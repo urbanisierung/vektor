@@ -8,6 +8,9 @@ deterministic Rust sim (`crates/sim`). Plan, contracts and file ownership: `docs
 - See your work: `pnpm --filter @vektor/client build`, then `... shot out.png "shot=hall"`. Views are
   in `apps/client/src/shot.ts`. Software rendering takes seconds per frame: keep the size at
   960x540 or below, and never judge speed by it. The Chromium flags in `shot.mjs` matter.
+- Play a whole online match in headless browsers: `cargo build --release -p server`, then
+  `pnpm --filter @vektor/client play out/`. A page that really draws runs at about 1 fps in software, so
+  the script skips drawing except for its pictures.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
