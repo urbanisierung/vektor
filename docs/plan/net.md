@@ -35,3 +35,22 @@ Your own car reacts instantly; the others move smoothly; the server decides.
 - Docker build works with the client included: add `sim.wasm` and the web build to the image.
 
 `crates/server/AGENTS.md` describes the service conventions. Keep `/healthz` as it is.
+
+## State: N1 and N2 merged. For `ws/final`
+
+Wiring in `main.ts` (checked in Chromium over both transports with a page that does this):
+
+```ts
+sim.setName(loadSettings().name);
+const net = connect("/ws", (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+// loop: owed += dt * sim.timeScale; and after the ticks of the frame:
+if (net.state === "open") for (let p; (p = sim.transmit());) net.send(p);
+```
+
+- `sim.rejected === Rejected.version`: call `net.close()` and ask for a reload. `full`: it keeps trying.
+- WebTransport locally: `WT_PORT=4433 cargo run --release -p server`. Env list: `crates/server/AGENTS.md`.
+- Every snapshot replays the ticks since it. With 8 cars and a long round trip that is the largest
+  CPU cost on the main thread: measure it in a real browser first.
+- The name reaches the server but no packet sends it to the other players.
+- Open: export `soak_hash` from `sim-wasm` once `ws/sim` has merged its contacts (S2), then run
+  `cargo test --release -p server soak -- --ignored --nocapture` again (4 minutes).

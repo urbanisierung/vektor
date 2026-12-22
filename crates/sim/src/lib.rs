@@ -3,11 +3,13 @@
 #![no_std]
 
 pub mod car;
+mod contact;
 pub mod input;
 pub mod level;
 pub mod mode;
 pub mod predict;
 pub mod protocol;
+pub mod tyre;
 pub mod vehicle;
 pub mod world;
 

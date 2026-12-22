@@ -7,6 +7,18 @@ use crate::app::OriginLock;
 use tracing_subscriber::filter::LevelFilter;
 
 const DEFAULT_PORT: u16 = 8080;
+const DEFAULT_MAX_ROOMS: usize = 16;
+/// Far beyond one machine; keeps the connection limit computable.
+const MAX_ROOMS_LIMIT: usize = 10_000;
+
+/// Where and as whom WebTransport listens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WtConfig {
+    /// UDP port.
+    pub port: u16,
+    /// Certificate chain and key, PEM. `None`: a self-signed one for local use.
+    pub pem: Option<(PathBuf, PathBuf)>,
+}
 
 /// Settings read from the environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +32,12 @@ pub struct Config {
     pub static_dir: Option<PathBuf>,
     /// Origin lock (`ORIGIN_LOCK_HEADER` + `ORIGIN_LOCK_VALUE`, both or neither; unset: off).
     pub origin_lock: Option<OriginLock>,
+    /// Most rooms of eight players at once (`MAX_ROOMS`, default 16).
+    pub max_rooms: usize,
+    /// Origins that may open `/ws` (`ALLOWED_ORIGINS`, comma list; unset: same host only).
+    pub allowed_origins: Option<Vec<String>>,
+    /// WebTransport (`WT_PORT`, unset: off; `WT_CERT` + `WT_KEY`, both or neither).
+    pub web_transport: Option<WtConfig>,
 }
 
 impl Config {
@@ -57,7 +75,50 @@ impl Config {
                 return Err("set ORIGIN_LOCK_HEADER and ORIGIN_LOCK_VALUE together".to_owned());
             }
         };
+        let max_rooms = match lookup("MAX_ROOMS") {
+            None => DEFAULT_MAX_ROOMS,
+            Some(v) => v
+                .parse()
+                .ok()
+                .filter(|n| (1..=MAX_ROOMS_LIMIT).contains(n))
+                .ok_or_else(|| {
+                    format!("MAX_ROOMS must be a number from 1 to {MAX_ROOMS_LIMIT}, got {v:?}")
+                })?,
+        };
+        let allowed_origins = lookup("ALLOWED_ORIGINS")
+            .map(|v| {
+                v.split(',')
+                    .map(str::trim)
+                    .filter(|o| !o.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|list| !list.is_empty());
+        let set = |key| lookup(key).filter(|v| !v.is_empty());
+        let pem = match (set("WT_CERT"), set("WT_KEY")) {
+            (None, None) => None,
+            (Some(cert), Some(key)) => Some((cert.into(), key.into())),
+            _ => return Err("set WT_CERT and WT_KEY together".to_owned()),
+        };
+        let web_transport = match set("WT_PORT") {
+            None if pem.is_some() => return Err("WT_CERT needs WT_PORT".to_owned()),
+            None => None,
+            Some(_) if origin_lock.is_some() => {
+                return Err(
+                    "WT_PORT cannot be used with ORIGIN_LOCK_*: UDP bypasses the CDN".to_owned(),
+                );
+            }
+            Some(v) => Some(WtConfig {
+                port: v
+                    .parse()
+                    .map_err(|_| format!("WT_PORT must be a number from 0 to 65535, got {v:?}"))?,
+                pem,
+            }),
+        };
         Ok(Self {
+            web_transport,
+            max_rooms,
+            allowed_origins,
             port,
             origin_lock,
             log_level,
@@ -76,7 +137,7 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
-    use super::Config;
+    use super::{Config, WtConfig};
     use tracing_subscriber::filter::LevelFilter;
 
     #[test]
@@ -103,6 +164,23 @@ mod tests {
     }
 
     #[test]
+    fn room_limit_and_origins() {
+        let config = Config::from_lookup(|_| None).unwrap();
+        assert_eq!((config.max_rooms, config.allowed_origins), (16, None));
+        let config = Config::from_lookup(|k| match k {
+            "MAX_ROOMS" => Some("2".to_owned()),
+            "ALLOWED_ORIGINS" => Some("https://a.test, https://b.test,".to_owned()),
+            _ => None,
+        })
+        .unwrap();
+        assert_eq!(config.max_rooms, 2);
+        let origins = config.allowed_origins.unwrap();
+        assert_eq!(origins, ["https://a.test", "https://b.test"]);
+        let err = Config::from_lookup(|k| (k == "MAX_ROOMS").then(|| "0".to_owned())).unwrap_err();
+        assert!(err.contains("MAX_ROOMS"), "{err}");
+    }
+
+    #[test]
     fn origin_lock_needs_both_variables() {
         let both = Config::from_lookup(|k| match k {
             "ORIGIN_LOCK_HEADER" => Some("X-Origin-Verify".to_owned()),
@@ -114,6 +192,52 @@ mod tests {
         let one = Config::from_lookup(|k| (k == "ORIGIN_LOCK_VALUE").then(|| "v".to_owned()))
             .unwrap_err();
         assert!(one.contains("ORIGIN_LOCK_HEADER"), "{one}");
+    }
+
+    fn lookup(vars: &[(&str, &str)]) -> Result<Config, String> {
+        Config::from_lookup(|k| {
+            let found = vars.iter().find(|(name, _)| *name == k);
+            found.map(|(_, v)| (*v).to_owned())
+        })
+    }
+
+    #[test]
+    fn web_transport_is_off_without_a_port() {
+        assert_eq!(lookup(&[]).unwrap().web_transport, None);
+        assert_eq!(lookup(&[("WT_PORT", "")]).unwrap().web_transport, None);
+        let wt = lookup(&[("WT_PORT", "4433")]).unwrap().web_transport;
+        assert_eq!(
+            wt,
+            Some(WtConfig {
+                port: 4433,
+                pem: None
+            })
+        );
+        let wt = lookup(&[("WT_PORT", "1"), ("WT_CERT", "c"), ("WT_KEY", "k")]);
+        let pem = wt.unwrap().web_transport.unwrap().pem;
+        assert_eq!(pem, Some(("c".into(), "k".into())));
+    }
+
+    #[test]
+    fn bad_web_transport_settings_are_refused() {
+        let cases: [(&[(&str, &str)], &str); 5] = [
+            (&[("WT_PORT", "x")], "WT_PORT"),
+            (&[("WT_PORT", "1"), ("WT_CERT", "c")], "WT_KEY"),
+            (&[("WT_PORT", "1"), ("WT_KEY", "k")], "WT_CERT"),
+            (&[("WT_CERT", "c"), ("WT_KEY", "k")], "WT_PORT"),
+            (
+                &[
+                    ("WT_PORT", "1"),
+                    ("ORIGIN_LOCK_HEADER", "x-a"),
+                    ("ORIGIN_LOCK_VALUE", "v"),
+                ],
+                "ORIGIN_LOCK",
+            ),
+        ];
+        for (vars, word) in cases {
+            let err = lookup(vars).unwrap_err();
+            assert!(err.contains(word), "{err}");
+        }
     }
 
     #[test]

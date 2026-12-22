@@ -20,9 +20,18 @@ export interface Material {
   clearcoat?: number;
   /** HDR, same unit as light colour. Default black. */
   emissive?: Rgb;
-  /** Layer in `setMaterialTextures`, -1 for none. Default -1. */
+  /**
+   * Layer in `setMaterialTextures`, -1 for none. Default -1. With a layer: base colour is
+   * `baseColor * albedo.rgb`, roughness is `roughness * surface.b` (so use roughness 1 to get the
+   * texture's own), `surface.a` darkens ambient light and environment reflections only, and
+   * `albedo.a` is the height that decides where water stands.
+   */
   layer?: number;
-  /** Texture repeats per metre, triplanar in object space. 0 uses mesh UVs. Default 0. */
+  /**
+   * Texture repeats per metre, triplanar in object space, with the repetition broken up. 0 uses mesh
+   * UVs. Default 0. Transforms written only once are static, and their pattern runs on across
+   * neighbouring instances; written again, it sticks to the object.
+   */
   tiling?: number;
   /** How much rain changes it: 0 dry, 1 puddles. Scaled by `environment.wetness`. Default 0. */
   porosity?: number;
@@ -30,13 +39,27 @@ export interface Material {
   opacity?: number;
 }
 
-/** 2D array textures with full mip chains, one layer per surface. */
+/**
+ * 2D array textures with full mip chains, one layer per surface. They stay the caller's: the engine
+ * neither copies nor destroys them.
+ */
 export interface MaterialTextures {
   /** rgba8unorm-srgb: base colour, height in alpha. */
   albedo: GPUTexture;
-  /** rgba8unorm: tangent normal xy, roughness, occlusion. */
+  /** rgba8unorm: tangent normal xy (+x towards +u, +y towards +v), roughness, occlusion. */
   surface: GPUTexture;
 }
+
+/**
+ * A point the scene is captured from, for reflections that miss the screen. The picture is projected
+ * onto the box min..max, so make it match the room. Overlapping boxes blend.
+ */
+export interface ReflectionProbe {
+  position: Rgb;
+  min: Rgb;
+  max: Rgb;
+}
+export const MAX_PROBES = 8;
 
 export type MeshId = number & { readonly __id: "mesh" };
 export type MaterialId = number & { readonly __id: "material" };
@@ -192,7 +215,13 @@ export interface Targets {
   readonly hdr: GPUTexture;
   /** Last frame's `hdr`, or its TAA result. */
   readonly history: GPUTexture;
+  /**
+   * rgba16float, 3D, `FOG_SIZE`: light scattered between the camera and a point, and the part of what
+   * is behind it that the air swallows. Written before `composite`; read it with `fog_at`.
+   */
+  readonly fog: GPUTexture;
 }
+export const FOG_SIZE = [160, 90, 64] as const;
 
 /** Everything a feature gets when created. */
 export interface EngineContext {
@@ -229,6 +258,8 @@ export interface Feature {
 
 export interface Stats {
   drawCalls: number;
+  /** Mesh pieces rejected on the GPU before drawing, a few frames old. */
+  culled: number;
   /** GPU milliseconds per label, empty without timestamp-query. */
   gpu: Map<string, number>;
 }
@@ -245,6 +276,8 @@ export interface Engine {
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;
+  /** Replaces all probes, at most MAX_PROBES. Without any, paint reflects `environment.ambient`. */
+  setReflectionProbes(probes: readonly ReflectionProbe[]): void;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   render(dt: number): void;

@@ -12,7 +12,7 @@ use sim::{
     world::MAX_EVENTS,
 };
 
-const ABI_VERSION: u32 = 1;
+const ABI_VERSION: u32 = 2;
 /// Matrices per car: body, then FL, FR, RL, RR.
 const PARTS: usize = 1 + WHEELS;
 const TELEMETRY: usize = 16;
@@ -113,7 +113,7 @@ impl State {
             }
             let along = car.vel.dot(car.forward());
             let across = car.vel.dot(car.right());
-            let local = slot == self.client.slot;
+            let input = self.client.inputs[slot];
             t[0] = 1.0;
             t[1] = along;
             t[2] = car.rpm;
@@ -124,9 +124,9 @@ impl State {
                 0.0
             };
             t[5] = car.steer;
-            t[6] = if local { self.input.throttle_f() } else { 0.0 };
-            t[7] = if local { self.input.brake_f() } else { 0.0 };
-            t[8] = f32::from(u8::from(local && self.input.pressed(BTN_HANDBRAKE)));
+            t[6] = input.throttle_f();
+            t[7] = input.brake_f();
+            t[8] = f32::from(u8::from(input.pressed(BTN_HANDBRAKE)));
             t[9] = car.boost;
             for (out, w) in t[10..14].iter_mut().zip(&car.wheels) {
                 *out = w.slip;
@@ -216,6 +216,14 @@ pub extern "C" fn receive(len: usize) {
         }
     });
 }
+/// Takes the player name from the first 16 bytes of `rx()`, UTF-8 and zero padded.
+#[unsafe(no_mangle)]
+pub extern "C" fn set_name() {
+    with(|s| {
+        let State { client, rx, .. } = s;
+        client.name.copy_from_slice(&rx[..16]);
+    });
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn tx() -> *const u8 {
     with(|s| s.tx.as_ptr())
@@ -227,4 +235,73 @@ pub extern "C" fn transmit() -> usize {
         let State { client, tx, .. } = s;
         client.transmit(tx)
     })
+}
+/// Factor for the host's frame time.
+#[unsafe(no_mangle)]
+pub extern "C" fn time_scale() -> f32 {
+    with(|s| s.client.time_scale())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn disconnect() {
+    with(|s| s.client.disconnect());
+}
+/// 0 when the server did not reject us, else `sim::protocol::Reject` + 1.
+#[unsafe(no_mangle)]
+pub extern "C" fn rejected() -> u32 {
+    with(|s| s.client.rejected.map_or(0, |r| r as u32 + 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        car::Car,
+        glam::Vec3,
+        mode::Match,
+        protocol::{Packet, Snapshot, VERSION, encode},
+    };
+
+    #[test]
+    fn telemetry_shows_the_pedals_of_other_cars() {
+        let mut s = State::new();
+        let receive = |s: &mut State, packet: Packet| {
+            let mut buf = [0; MAX_PACKET];
+            let n = encode(&packet, &mut buf);
+            s.client.receive(&buf[..n]);
+        };
+        let mut cars = [Car::default(); MAX_CARS];
+        cars[0] = Car::at(Vec3::ZERO, 0.0);
+        cars[3] = Car::at(Vec3::X * 8.0, 0.0);
+        let mut inputs = [Input::default(); MAX_CARS];
+        inputs[3] = Input {
+            brake: 255,
+            buttons: BTN_HANDBRAKE,
+            ..Input::default()
+        };
+        let (version, slot, tick) = (VERSION, 0, 100);
+        receive(
+            &mut s,
+            Packet::Welcome {
+                version,
+                slot,
+                tick,
+            },
+        );
+        receive(&mut s, Packet::Pong { stamp: 0, tick });
+        receive(
+            &mut s,
+            Packet::Snapshot(Snapshot {
+                tick,
+                input_tick: tick,
+                game: Match::default(),
+                cars,
+                inputs,
+            }),
+        );
+        s.step();
+        s.view(1.0);
+        let pedals = |slot: usize| s.telemetry[slot * TELEMETRY..][6..9].to_vec();
+        assert_eq!(pedals(3), [0.0, 1.0, 1.0]);
+        assert_eq!(pedals(0), [0.0, 0.0, 0.0]);
+    }
 }

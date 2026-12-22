@@ -1,0 +1,28 @@
+@group(1) @binding(3) var<storage, read> previous_transforms: array<mat4x4f>;
+
+@vertex
+fn vs(in: VertexInput) -> Varying {
+  var out = vary(in);
+  let before = world_position(previous_transforms[instances[in.instance]], in.position);
+  out.previous_clip = g.prev_view_proj * before;
+  return out;
+}
+
+struct Prepass {
+  @location(0) normal: vec4f,
+  @location(1) velocity: vec2f,
+}
+
+@fragment
+fn fs(in: Varying) -> Prepass {
+  let s = surface(in);
+  var velocity = vec2f(0.0);
+  // Not in front of last frame's camera (or not drawn then, an all-zero matrix): no motion known.
+  if in.previous_clip.w > 0.0 {
+    let previous = in.previous_clip.xy / in.previous_clip.w * vec2f(0.5, -0.5) + 0.5;
+    velocity = in.clip.xy / g.resolution - g.jitter - previous;
+  }
+  // Reflections are traced for this roughness: on coated paint it is the coat's.
+  let roughness = mix(s.roughness, s.coat_roughness, material.clearcoat);
+  return Prepass(vec4f(s.normal, roughness), velocity);
+}
