@@ -1,5 +1,8 @@
 // Prepended to every shader. Group 0 is global; features use groups 1 to 3.
 struct Globals {
+  // proj, view_proj and inv_view_proj include this frame's sub-pixel `jitter`; prev_view_proj is last
+  // frame's without it. jitter is in UV units (y down), zero without TAA. The velocity target holds
+  // (current uv - jitter) - previous uv.
   view: mat4x4f,
   proj: mat4x4f,
   view_proj: mat4x4f,
