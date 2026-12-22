@@ -30,4 +30,5 @@ Starts when R1 of `ws/render` is on the integration branch. Everything is a `Fea
 - Before and after stills of `hall`, `ramp`, `chase` for each effect, each clearly better.
 - `ticks=90` and `ticks=91` stills differ by no visible flicker on the floor.
 - Every effect off, one at a time and all together, still renders.
-- Bytes of texture memory at 1440p reported, below 350 MB in total.
+- Bytes of texture memory at 1440p reported, below 350 MB in total. Raised to 480 MB for `high` when
+  shadows and probes joined: measured 471 MB at `high`, 334 at `medium`, 194 at `low`.
