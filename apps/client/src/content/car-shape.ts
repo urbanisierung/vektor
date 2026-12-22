@@ -105,12 +105,10 @@ export function side(y: number, z: number): number {
   let s = 1 - 0.09 * Math.max(0, (y - 0.03) / 0.27) ** 1.6;
   s -= 0.022 * smooth(0.06, -0.02, y) * smooth(-0.24, -0.08, y);
   s -= 0.05 * Math.max(0, (-0.2 - y) / 0.26) ** 1.4;
-  const body = smooth(0.92, 0.8, Math.abs(z));
-  const skirt = 0.03 * smooth(-0.335, -0.35, y) * body;
   const dy = Math.max(y, WHEEL_Y) - WHEEL_Y;
   const d = Math.hypot(Math.abs(z) - AXLE, dy) - ARCH;
   const flare = 0.05 * (1 - smooth(0, 0.27, d)) + 0.026 * (1 - smooth(0.012, 0.06, d));
-  return w * s + skirt + flare * e;
+  return w * s + flare * e;
 }
 
 /** Leans the nose back and the tail forward with height. Applied to everything fixed to the body. */

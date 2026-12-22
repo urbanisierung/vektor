@@ -593,11 +593,11 @@ function nose(parts: CarParts): void {
   });
   for (const s of [-1, 1]) {
     for (const [x, y, r] of [
-      [0.625, -0.072, 0.05],
-      [0.49, -0.082, 0.05],
+      [0.592, -0.073, 0.048],
+      [0.475, -0.083, 0.048],
     ] as const) {
-      // Its foot clears the skin, which falls away towards the corner.
-      const z = Math.min(endZ(x - r, y, -1), endZ(x, y + r, -1), endZ(x, y - r, -1));
+      // Half sunk into the skin, which falls away towards the corner.
+      const z = (endZ(x - r, y, -1) + endZ(x, y, -1)) / 2;
       roundLamp(parts.lampHousing, parts.headLens, lean([s * x, y, z - 0.004]), -1, r, 0.03);
     }
     cover(parts, -1, 0.042, (u, v) => {
@@ -873,11 +873,10 @@ function details(parts: CarParts): void {
     }
     // Side skirt: a blade under the door with a ledge that catches light.
     const skirt = range(-0.95, 0.95, 14).map((z): V3[] => {
-      // Clears the bulge the painted side has just above it.
-      const x = side(-0.36, z) + 0.004;
+      const x = side(-0.33, z) + 0.004;
       const out = 0.03 + 0.022 * ((z + 0.95) / 1.9);
       return [
-        [x - 0.045, -0.328, z],
+        [x - 0.02, -0.33, z],
         [x + 0.006, -0.345, z],
         [x + out, -0.408, z],
         [x + out + 0.004, -0.455, z],
