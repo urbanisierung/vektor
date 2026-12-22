@@ -17,6 +17,51 @@ struct Emission {
 @group(1) @binding(5) var scene_depth: texture_depth_2d;
 @group(1) @binding(6) var<storage, read_write> drops: array<Drop>;
 
+// How much smoke there is around, for self shadowing: a world grid that wraps.
+@group(1) @binding(7) var<storage, read_write> cloud: array<atomic<u32>>;
+const CLOUD = vec3i(64, 16, 64); // matches CLOUD_BYTES in index.ts
+const CELL = 0.45;
+const UNIT = 256.0;
+
+fn cloud_at(c: vec3i) -> u32 {
+  let w = vec3u(((c % CLOUD) + CLOUD) % CLOUD);
+  return w.x + u32(CLOUD.x) * (w.y + u32(CLOUD.y) * w.z);
+}
+// Smoke amount around p, in puffs per cell, trilinear.
+fn density(p: vec3f) -> f32 {
+  let q = p / CELL - 0.5;
+  let base = vec3i(floor(q));
+  let f = fract(q);
+  var sum = 0.0;
+  for (var i = 0; i < 8; i++) {
+    let o = vec3i(i & 1, (i >> 1) & 1, i >> 2);
+    let w = select(1.0 - f, f, o == vec3i(1));
+    sum += f32(atomicLoad(&cloud[cloud_at(base + o)])) * w.x * w.y * w.z;
+  }
+  return sum / UNIT;
+}
+
+@compute @workgroup_size(64)
+fn splat(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x;
+  if i >= sim.high_water {
+    return;
+  }
+  let p = particles[i];
+  if p.kind != 0u || p.age >= p.life {
+    return;
+  }
+  let amount = p.clump * (1.0 - p.age / p.life);
+  let q = p.pos / CELL - 0.5;
+  let base = vec3i(floor(q));
+  let f = fract(q);
+  for (var k = 0; k < 8; k++) {
+    let o = vec3i(k & 1, (k >> 1) & 1, k >> 2);
+    let w = select(1.0 - f, f, o == vec3i(1));
+    atomicAdd(&cloud[cloud_at(base + o)], u32(amount * w.x * w.y * w.z * UNIT));
+  }
+}
+
 fn hash(n: u32) -> u32 {
   let s = n * 747796405u + 2891336453u;
   let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
@@ -59,14 +104,20 @@ fn spawn(@builtin(global_invocation_id) id: vec3u) {
     p.pos = e.pos - back + rand3(&state) * vec3f(0.18, 0.08, 0.18);
     p.vel = e.vel * 0.22 + rand3(&state) * vec3f(0.6, 0.25, 0.6) + vec3f(0.0, 0.35, 0.0);
     p.life = 1.5 + 2.5 * rand(&state);
-    p.size = 0.18 + 0.2 * rand(&state);
+    p.size = 0.1 + 0.25 * rand(&state);
+    // A tyre smokes in bursts: puffs born together share a density.
+    let burst = hash(u32(g.time * 11.0) * 31u + u32(abs(e.pos.x + e.pos.z) * 0.4));
+    let dense = f32(burst >> 8u) / 16777216.0;
+    p.clump = 0.15 + 1.5 * dense * dense + 0.35 * rand(&state);
+    p.shadow = 1.0;
+    p.open = 1.0;
   } else if e.kind == 1u {
     p.pos = e.pos - back;
     let kick = rand(&state);
     p.vel = e.vel * (0.25 + 1.1 * kick * kick) + rand3(&state) * vec3f(2.4, 1.4, 2.4) * rand(&state)
       + vec3f(0.0, 0.3 + 2.2 * rand(&state) * rand(&state), 0.0);
     p.life = 0.15 + 1.2 * rand(&state) * rand(&state);
-    p.size = 0.0018 + 0.0045 * rand(&state) * rand(&state);
+    p.size = 0.0007 + 0.0017 * rand(&state) * rand(&state);
   } else {
     p.pos = e.pos - back + rand3(&state) * vec3f(0.12, 0.03, 0.12);
     p.vel = e.vel * 0.3 + rand3(&state) * vec3f(1.1, 0.4, 1.1) + vec3f(0.0, 0.7 + 1.5 * rand(&state), 0.0);
@@ -83,20 +134,49 @@ fn swirl(p: vec3f, t: f32) -> vec3f {
   return (sin(a.zxy) + cos(a.yzx)) * 0.7 + (sin(b.zxy) + cos(b.yzx)) * 0.35;
 }
 
-struct Gathered {
-  radiance: vec3f,
-  weighted: vec3f,
-  weight: f32,
+struct Lamps {
+  total: vec3f,
+  key: vec3f,
+  key_dir: vec3f,
+  key_score: f32,
+  key_index: u32,
+  tint: vec3f,
+  tint_dir: vec3f,
+  tint_score: f32,
+  tint_index: u32,
 }
-fn gather(p: vec3f, sum: ptr<function, Gathered>) {
+// The strongest and the most coloured lamp at p are kept apart, so that smoke has a lit side and
+// picks up neon and tail lights; the rest is summed.
+fn gather(p: vec3f) -> Lamps {
+  var out: Lamps;
+  out.key_index = 0xffffffffu;
+  out.tint_index = 0xfffffffeu;
   let list = lights_near(p);
   for (var i = 0u; i < list.count; i++) {
-    let s = sample_light(light_index(list, i), p);
+    let index = light_index(list, i);
+    let s = sample_light(index, p);
     let lum = dot(s.radiance, vec3f(0.2126, 0.7152, 0.0722));
-    (*sum).radiance += s.radiance;
-    (*sum).weighted += s.to_light * lum;
-    (*sum).weight += lum;
+    out.total += s.radiance;
+    if lum > out.key_score {
+      out.key_score = lum;
+      out.key = s.radiance;
+      out.key_dir = s.to_light;
+      out.key_index = index;
+    }
+    let peak = max(s.radiance.r, max(s.radiance.g, s.radiance.b));
+    let chroma = (peak - min(s.radiance.r, min(s.radiance.g, s.radiance.b))) / max(peak, 1e-6);
+    let score = peak * chroma * chroma * chroma;
+    if score > out.tint_score {
+      out.tint_score = score;
+      out.tint = s.radiance;
+      out.tint_dir = s.to_light;
+      out.tint_index = index;
+    }
   }
+  if out.tint_index == out.key_index {
+    out.tint = vec3f(0.0);
+  }
+  return out;
 }
 
 fn collide(p: ptr<function, Particle>, before: vec3f) {
@@ -155,20 +235,23 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
   }
   // Sparks glow by themselves; the others are relit a few frames apart.
   if p.kind != 1u && (newborn || (i + g.frame) % 4u == 0u) {
-    var sum = Gathered();
-    gather(p.pos, &sum);
-    var samples = 1.0;
-    if p.kind == 0u {
-      let reach = min(0.3 + p.age * 0.5, 1.0);
-      gather(p.pos + vec3f(reach, 0.3, 0.0), &sum);
-      gather(p.pos - vec3f(reach, 0.0, 0.0), &sum);
-      samples = 3.0;
-    }
-    let light = sum.radiance / samples;
-    let dir = sum.weighted / max(sum.weight, 1e-5);
+    let lamps = gather(p.pos);
     let blend = select(0.5, 1.0, newborn);
-    p.light = mix(p.light, light, blend);
-    p.ldir = mix(p.ldir, dir, blend);
+    p.light = mix(p.light, lamps.key, blend);
+    p.ldir = mix(p.ldir, lamps.key_dir, blend);
+    p.tint = mix(p.tint, lamps.tint, blend);
+    p.tdir = mix(p.tdir, lamps.tint_dir, blend);
+    p.fill = mix(p.fill, max(lamps.total - lamps.key - lamps.tint, vec3f(0.0)), blend);
+    if p.kind == 0u {
+      // March the cloud towards the key light, and upwards for the light from all around.
+      var through = 0.0;
+      for (var k = 1; k <= 4; k++) {
+        through += density(p.pos + lamps.key_dir * (f32(k) * 0.4 - 0.1));
+      }
+      let above = density(p.pos + vec3f(0.0, 0.4, 0.0)) + density(p.pos + vec3f(0.0, 0.9, 0.0));
+      p.shadow = mix(p.shadow, exp(-0.55 * through), blend);
+      p.open = mix(p.open, exp(-0.3 * (above + density(p.pos))), blend);
+    }
   }
   particles[i] = p;
   if p.age < p.life {
@@ -177,7 +260,7 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 
-const RAIN_BOX = vec3f(44.0, 18.0, 44.0);
+const RAIN_BOX = vec3f(34.0, 14.0, 34.0);
 const ROOF_Y = 10.2;
 const HALF_FOOTPRINT = vec2f(32.1, 22.1);
 
@@ -202,8 +285,7 @@ fn rain(@builtin(global_invocation_id) id: vec3u) {
   if p.y < 0.0 || !(outside || p.y > ROOF_Y) {
     return;
   }
-  var sum = Gathered();
-  gather(p, &sum);
+  let lit = gather(p).total;
   let n = atomicAdd(&args[13], 1u);
-  drops[n] = Drop(p, 0.0, (sum.radiance * 0.3 + vec3f(0.022, 0.03, 0.048)) * (0.4 + 1.2 * rand(&state)), 0.0);
+  drops[n] = Drop(p, 0.0, (lit * 0.45 + vec3f(0.05, 0.065, 0.095)) * (0.4 + 1.2 * rand(&state)), 0.0);
 }

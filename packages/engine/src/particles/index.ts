@@ -7,7 +7,9 @@ import simShader from "./sim.wgsl?raw";
 import skidShader from "./skid.wgsl?raw";
 import types from "./types.wgsl?raw";
 
-const PARTICLE_BYTES = 80;
+const PARTICLE_BYTES = 128;
+/** The smoke density grid of sim.wgsl. */
+const CLOUD_BYTES = 64 * 16 * 64 * 4;
 const DROP_BYTES = 32;
 const MAX_DROPS = 16_384;
 const NOISE_SIZE = 128;
@@ -16,7 +18,7 @@ const DRAW_SMOKE = 0;
 const DRAW_SPARK = 16;
 const DRAW_SPLASH = 32;
 const DRAW_RAIN = 48;
-const DROPLETS = 14;
+const DROPLETS = 24;
 /** `?fx=demo` runs this much ahead of the first frame, so a still shows developed smoke. */
 const PREWARM_SECONDS = 2.5;
 const PREWARM_DT = 1 / 30;
@@ -54,6 +56,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
   const drops = buffer("rain", rainCount * DROP_BYTES, STORAGE);
   const args = buffer("particle draws", 64, STORAGE | INDIRECT);
   const uniform = buffer("particle sim", 32, UNIFORM);
+  const cloud = buffer("smoke density", CLOUD_BYTES, STORAGE);
   const segments = buffer("skid marks", skids.data.byteLength, STORAGE);
 
   const noise = device.createTexture({
@@ -98,6 +101,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
       { binding: 4, visibility: C, buffer: { type: "uniform" } },
       { binding: 5, visibility: C, texture: depthTexture },
       { binding: 6, visibility: C, buffer: storage },
+      { binding: 7, visibility: C, buffer: storage },
     ],
   });
   const drawLayout = device.createBindGroupLayout({
@@ -145,6 +149,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
   const spawnPipeline = compute("spawn");
   const simulatePipeline = compute("simulate");
   const rainPipeline = compute("rain");
+  const splatPipeline = compute("splat");
 
   const drawModule = shader("particle draw", types + drawShader);
   const drawPipelineLayout = pipelineLayout(drawLayout);
@@ -268,6 +273,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
           ...buffers([particles, emissions, lists, args, uniform]),
           { binding: 5, resource: depth },
           { binding: 6, resource: { buffer: drops } },
+          { binding: 7, resource: { buffer: cloud } },
         ],
       }),
       drawGroup: device.createBindGroup({
@@ -354,6 +360,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
     device.queue.writeBuffer(uniform, 0, simData);
     device.queue.writeBuffer(args, 0, resetArgs);
 
+    encoder.clearBuffer(cloud);
     if (frame) stamp(frame, sized.simPass);
     const pass = encoder.beginComputePass(sized.simPass);
     pass.setBindGroup(0, globals);
@@ -363,6 +370,8 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
       pass.dispatchWorkgroups(Math.ceil(queue.total / 64));
     }
     if (puffsLive) {
+      pass.setPipeline(splatPipeline);
+      pass.dispatchWorkgroups(Math.ceil(queue.highWater / 64));
       pass.setPipeline(simulatePipeline);
       pass.dispatchWorkgroups(Math.ceil(queue.highWater / 64));
     }

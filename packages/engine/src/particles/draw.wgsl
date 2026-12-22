@@ -29,39 +29,48 @@ struct Puff {
   @location(1) distance: f32,
   @location(2) radius: f32,
   @location(3) opacity: f32,
-  @location(4) @interpolate(flat) light: vec3f,
+  @location(4) @interpolate(flat) key: vec4f, // radiance, shadow
   @location(5) @interpolate(flat) ldir: vec3f, // view space
   @location(6) @interpolate(flat) seed: f32,
   @location(7) rotated: vec2f,
+  @location(8) @interpolate(flat) tint: vec3f,
+  @location(9) @interpolate(flat) tdir: vec3f, // view space
+  @location(10) @interpolate(flat) fill: vec4f, // radiance, openness
+  @location(11) @interpolate(flat) spin: vec3f, // cos, sin of the noise turn; age 0..1
 }
 
 @vertex
 fn puff_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Puff {
+  // Splash instances carry many vertices for their droplets; the mist is the first quad only.
+  if v >= 6u {
+    return Puff();
+  }
   let p = particles[lists[KIND * sim.capacity + i]];
   let t = p.age / p.life;
   var radius: f32;
   var opacity: f32;
   var spin: f32;
   if KIND == 0u {
-    radius = p.size + (0.8 + p.seed * 0.55) * (1.0 - exp(-p.age * 1.1));
-    opacity = 0.42 * smoothstep(0.0, 0.12, p.age) * (1.0 - smoothstep(0.25, 1.0, t)) * mix(1.0, 0.55, t);
-    spin = (p.seed - 0.5) * 1.6;
+    radius = p.size + (0.55 + p.seed * 0.65) * (1.0 - exp(-p.age * 1.1));
+    opacity = 0.5 * smoothstep(0.0, 0.12, p.age) * (1.0 - smoothstep(0.3, 1.0, t)) * mix(1.0, 0.6, t)
+      * min(p.clump, 1.4);
+    spin = (p.seed - 0.5) * 1.8;
   } else {
-    radius = p.size * (1.5 + 4.0 * t);
-    opacity = 0.16 * (1.0 - t * t);
+    radius = p.size * (1.5 + 4.5 * t);
+    opacity = 0.24 * (1.0 - t * t);
     spin = 0.0;
-  }
-  // Splash instances carry many vertices for their droplets; the mist is the first quad only.
-  if v >= 6u {
-    return Puff(vec4f(0.0), vec2f(0.0), 0.0, 1.0, 0.0, vec3f(0.0), vec3f(0.0), 0.0, vec2f(0.0));
   }
   let c = corner(v);
   let view = g.view * vec4f(p.pos, 1.0);
   let pos = view + vec4f(c * radius, 0.0, 0.0);
   let a = p.seed * 6.283 + p.age * spin;
-  let rotated = vec2f(c.x * cos(a) - c.y * sin(a), c.x * sin(a) + c.y * cos(a));
-  let ldir = (g.view * vec4f(p.ldir, 0.0)).xyz;
-  return Puff(g.proj * pos, c, -view.z, radius, opacity, p.light, ldir, p.seed, rotated);
+  let turn = vec3f(cos(a), sin(a), t);
+  let rotated = vec2f(c.x * turn.x - c.y * turn.y, c.x * turn.y + c.y * turn.x);
+  return Puff(
+    g.proj * pos, c, -view.z, radius, opacity, vec4f(p.light, p.shadow),
+    (g.view * vec4f(p.ldir, 0.0)).xyz, p.seed, rotated, p.tint,
+    (g.view * vec4f(p.tdir, 0.0)).xyz, vec4f(p.fill, p.open), turn,
+  );
 }
 
 struct Blended {
@@ -73,13 +82,30 @@ fn weighted(color: vec3f, alpha: f32, distance: f32) -> Blended {
   return Blended(vec4f(color * alpha, alpha) * w, vec4f(alpha));
 }
 
+// Light from l on a lump of smoke with normal n: soft wrapped diffuse, plus what shines through from
+// behind, strongest in the thin parts.
+fn scatter(n: vec3f, l: vec3f, view_ray: vec3f, thin: f32) -> f32 {
+  let wrap = saturate((dot(n, l) + 0.35) / 1.35);
+  let forward = pow(saturate(dot(view_ray, l)), 4.0);
+  return wrap * wrap + forward * (0.3 + 1.8 * thin);
+}
+
 @fragment
 fn puff_fs(in: Puff) -> Blended {
   let r2 = dot(in.uv, in.uv);
+  let t = in.spin.z;
   let offset = vec2f(in.seed * 7.31, in.seed * 3.17);
   let scroll = vec2f(0.011, -0.023) * g.time;
-  let coarse = textureSample(noise, repeat, in.rotated * 0.15 + offset + scroll);
-  let fine = textureSample(noise, repeat, in.rotated * 0.34 - offset - scroll * 1.7 + (coarse.gb - 0.5) * 0.1);
+  let at = in.rotated * 0.16 + offset + scroll;
+  let coarse = textureSample(noise, repeat, at);
+  let warp = (coarse.gb - 0.5) * 0.16;
+  let fine = textureSample(noise, repeat, in.rotated * 0.43 - offset - scroll * 1.7 + warp);
+  // Stretched noise: filaments that take over as the puff ages.
+  let thread = textureSample(noise, repeat, in.rotated * vec2f(0.17, 0.75) + offset.yx + warp).r;
+  let l = in.ldir / max(length(in.ldir), 1e-4);
+  // The same noise a step towards the light: denser there means this spot is in its shade.
+  let turned = vec2f(l.x * in.spin.x - l.y * in.spin.y, l.x * in.spin.y + l.y * in.spin.x);
+  let toward = textureSample(noise, repeat, at + turned * 0.045).r;
   let scene = textureLoad(scene_depth, vec2u(in.clip.xy), 0);
   var behind = 1e4;
   if scene > 0.0 {
@@ -88,13 +114,15 @@ fn puff_fs(in: Puff) -> Blended {
   let near_fade = saturate((in.distance - 0.3) / 1.5);
   var density: f32;
   if KIND == 0u {
-    // Billows: the noise eats into a round falloff, so edges stay ragged and soft.
-    let lumps = coarse.r * 0.75 + fine.r * 0.25;
-    density = smoothstep(0.02, 0.85, (1.0 - r2) * 1.15 + (lumps - 0.54) * 2.0) * (1.0 - smoothstep(0.6, 1.0, r2));
+    // Billows: the noise eats into a round falloff, and more so with age, opening holes.
+    let lumps = coarse.r * 0.65 + fine.r * 0.35;
+    let body = (1.0 - r2) * 1.1 + (lumps - 0.55) * 2.8 - t * 0.55;
+    density = smoothstep(0.0, 0.75, body) * (1.0 - smoothstep(0.6, 1.0, r2));
+    density *= mix(1.0, smoothstep(0.3, 0.7, thread) * 1.5, smoothstep(0.05, 0.6, t));
     density *= saturate(behind / (in.radius * 0.6));
   } else {
     // A faint mist around the droplets.
-    density = coarse.r * 0.7 * saturate(1.0 - r2) * saturate(behind / 0.15);
+    density = smoothstep(0.25, 0.8, fine.r) * saturate(1.0 - r2) * saturate(behind / 0.15);
   }
   let alpha = saturate(density * in.opacity) * near_fade;
   if alpha < 0.003 {
@@ -102,24 +130,22 @@ fn puff_fs(in: Puff) -> Blended {
   }
 
   let bulge = sqrt(saturate(1.0 - r2));
-  let slope = (coarse.gb - 0.5) * 1.1 + (fine.gb - 0.5) * 0.45;
-  let n = normalize(vec3f(in.uv * 0.8 + slope, bulge + 0.25));
-  let directionality = saturate(length(in.ldir));
-  let l = in.ldir / max(length(in.ldir), 1e-4);
-  let wrap = saturate((dot(n, l) + 0.55) / 1.55);
+  let slope = (coarse.gb - 0.5) * 1.5 + (fine.gb - 0.5) * 0.9;
+  let n = normalize(vec3f(in.uv * 0.8 + slope, bulge + 0.2));
   let view_ray = normalize(vec3f(
     (in.clip.x / g.resolution.x * 2.0 - 1.0) / g.proj[0][0],
     (1.0 - in.clip.y / g.resolution.y * 2.0) / g.proj[1][1],
     -1.0,
   ));
-  // Light behind the smoke shines through its thin parts.
-  let forward = pow(saturate(dot(view_ray, l)), 5.0) * directionality * (1.0 - 0.6 * density);
-  let cavity = mix(0.55, 1.25, coarse.r * 0.5 + fine.r * 0.5);
-  let diffuse = mix(0.3, wrap * wrap * 0.95, directionality);
-  // Lamps hang above: tops bright, undersides in their own shadow.
-  let above = 0.75 + 0.45 * n.y;
-  var color = in.light * (diffuse * cavity * above + forward * 0.9) * 0.34 + g.ambient * (0.8 + 0.8 * n.y);
-  color *= select(vec3f(0.95, 0.96, 1.0), vec3f(2.0, 2.2, 2.5), KIND == 2u);
+  let thin = saturate(1.0 - density);
+  let shade = saturate(1.0 - (toward - coarse.r) * 2.2);
+  let cavity = mix(0.45, 1.35, smoothstep(0.2, 0.8, coarse.r * 0.45 + fine.r * 0.55));
+  let tdir = in.tdir / max(length(in.tdir), 1e-4);
+  let key = in.key.rgb * scatter(n, l, view_ray, thin) * (0.12 + 0.88 * in.key.a) * shade;
+  let tint = in.tint * scatter(n, tdir, view_ray, thin) * (0.5 + 0.5 * in.key.a) * 1.8;
+  let around = (in.fill.rgb * 0.16 + g.ambient * (1.0 + 0.8 * n.y)) * mix(0.35, 1.0, in.fill.a);
+  var color = (key * 0.5 + tint * 0.4) * cavity + around * cavity;
+  color *= select(vec3f(0.97, 0.98, 1.0), vec3f(1.8, 2.0, 2.3), KIND == 2u);
   let haze = fog_here(in.clip, in.distance);
   return weighted(color * (1.0 - haze.a) + haze.rgb, alpha, in.distance);
 }
@@ -148,7 +174,7 @@ fn streak(v: u32, head: vec3f, tail: vec3f, radius: f32, color: vec3f, floor_gai
   let end = c.y * 0.5 + 0.5;
   var clip = mix(a, b, end);
   let pixels = radius * mix(0.35, 1.0, end) * g.proj[1][1] * g.resolution.y * 0.5 / clip.w;
-  let half_width = max(pixels, 0.7);
+  let half_width = max(pixels, 0.6);
   let offset = (vec2f(-along.y, along.x) * c.x + along * c.y * 0.5) * half_width;
   clip += vec4f(offset * 2.0 / g.resolution * clip.w, 0.0, 0.0);
   return Streak(clip, vec2f(c.x, end), color * clamp(pixels / half_width, floor_gain, 1.0), clip.w);
@@ -160,27 +186,29 @@ fn spark_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> S
   let t = p.age / p.life;
   // White for an instant, then orange cooling to a dull red.
   var color = mix(vec3f(6.0, 1.7, 0.2), vec3f(1.0, 0.1, 0.01), smoothstep(0.2, 0.9, t));
-  color = mix(vec3f(10.0, 7.0, 4.0), color, smoothstep(0.0, 0.07, p.age));
-  color *= (0.35 + 1.3 * p.seed * p.seed) * (1.0 - smoothstep(0.7, 1.0, t));
+  color = mix(vec3f(12.0, 8.0, 4.5), color, smoothstep(0.0, 0.07, p.age));
+  color *= (0.8 + 2.4 * p.seed * p.seed) * (1.0 - smoothstep(0.7, 1.0, t));
   // The exposure time of a camera, never reaching back past the birth.
-  let tail = p.pos - p.vel * min(0.08, p.age);
+  let tail = p.pos - p.vel * min(0.11 + 0.1 * p.seed, p.age);
   // A glowing grain blooms: it keeps some brightness however thin it gets.
-  return streak(v, p.pos, tail, p.size, color, 0.35);
+  return streak(v, p.pos, tail, p.size, color, 0.55);
 }
 
-// Many droplets per splash particle, flying apart from it.
+// Many droplets per splash particle, fanned out from it: narrow sideways spread for each, wide in
+// speed, so they draw as fine lines rather than grain.
 @vertex
 fn spray_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Streak {
   let p = particles[lists[2u * sim.capacity + i]];
   let k = f32(v / 6u) + p.seed * 61.0;
   let h = fract(sin(vec3f(k * 12.9898, k * 78.233, k * 37.719)) * 43758.5453);
-  let spread = (h - 0.5) * vec3f(2.2, 1.6, 2.2);
-  var pos = p.pos + spread * (0.06 + p.age * 0.9);
+  let spread = (h - 0.5) * vec3f(1.8, 1.0, 1.8);
+  let vel = p.vel * (0.6 + 0.8 * h.z) + spread;
+  var pos = p.pos + spread * (0.05 + p.age * 0.7) + p.vel * p.age * (h.z - 0.5) * 0.8;
   pos.y = max(pos.y, p.pos.y - 0.06);
-  let vel = p.vel + spread * 0.9;
   let t = p.age / p.life;
-  let color = (p.light * 0.07 + g.ambient * 0.6 + vec3f(0.008, 0.01, 0.014)) * (0.4 + h.x) * (1.0 - t * t);
-  return streak(v % 6u, pos, pos - vel * min(0.035, p.age), 0.0025 + 0.003 * h.y, color, 0.0);
+  let lamps = p.light + p.tint * 2.0 + p.fill * 0.5;
+  let color = (lamps * 0.3 + g.ambient + vec3f(0.07, 0.09, 0.12)) * (0.4 + h.x) * (1.0 - t * t);
+  return streak(v % 6u, pos, pos - vel * min(0.06, p.age), 0.002 + 0.0025 * h.y, color, 0.22);
 }
 
 @vertex
@@ -188,7 +216,7 @@ fn rain_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> St
   let d = drops[i];
   let distance = length(d.pos - g.camera);
   let fade = saturate((distance - 1.0) / 2.0) * (1.0 - smoothstep(24.0, 34.0, distance));
-  return streak(v, d.pos, d.pos - vec3f(0.035, -0.5, 0.013), 0.0035, min(d.color * 1.3, vec3f(0.55)) * fade, 0.0);
+  return streak(v, d.pos, d.pos - vec3f(0.05, -0.65, 0.02), 0.004, min(d.color * 1.5, vec3f(0.7)) * fade, 0.3);
 }
 
 @fragment
