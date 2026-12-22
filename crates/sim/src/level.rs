@@ -5,6 +5,10 @@
 //! Ramps alternate: from even decks at z = +12 rising towards +X, from odd decks at z = -12
 //! rising towards -X.
 
+use crate::{
+    car::{Car, HALF, MOUNTS, RIDE_HEIGHT, SUSPENSION_REST, WHEEL_RADIUS},
+    contact,
+};
 use glam::{Quat, Vec2, Vec3};
 
 pub const MAX_BOXES: usize = 256;
@@ -164,6 +168,61 @@ impl Level {
         best
     }
 
+    /// The body position for an upright car near `pos`: `pos` itself or the first of rings
+    /// around it, up to 8 m, where it has floor under all wheels and overlaps nothing.
+    pub(crate) fn free_spot(&self, pos: Vec3, yaw: f32, others: &[Car]) -> Option<Vec3> {
+        const D: f32 = core::f32::consts::FRAC_1_SQRT_2;
+        const RING: [(f32, f32); 8] = [
+            (1.0, 0.0),
+            (-1.0, 0.0),
+            (0.0, 1.0),
+            (0.0, -1.0),
+            (D, D),
+            (-D, D),
+            (D, -D),
+            (-D, -D),
+        ];
+        let rings = (1..=4).flat_map(|r| {
+            RING.iter()
+                .map(move |&(x, z)| Vec3::new(x, 0.0, z) * (2.0 * r as f32))
+        });
+        core::iter::once(Vec3::ZERO)
+            .chain(rings)
+            .find_map(|offset| self.stand(pos + offset, yaw, others))
+    }
+
+    fn stand(&self, at: Vec3, yaw: f32, others: &[Car]) -> Option<Vec3> {
+        let floor = |p: Vec3, max: f32| self.raycast(p, Vec3::NEG_Y, max).map(|(t, _)| p.y - t);
+        let y = floor(at + Vec3::Y * 0.3, 50.0)?;
+        let pos = Vec3::new(at.x, y + RIDE_HEIGHT, at.z);
+        let rot = Quat::from_rotation_y(yaw);
+        // Every wheel on about the same floor.
+        let reach = 0.3 + SUSPENSION_REST + WHEEL_RADIUS + 0.4;
+        if !MOUNTS.iter().all(|&m| {
+            floor(pos + rot * m + Vec3::Y * 0.3, reach).is_some_and(|h| (h - y).abs() < 0.4)
+        }) {
+            return None;
+        }
+        let extent = (rot * Vec3::X).abs() * HALF.x + (rot * Vec3::Z).abs() * HALF.z;
+        if pos.x.abs() + extent.x > self.bounds.x || pos.z.abs() + extent.z > self.bounds.y {
+            return None;
+        }
+        let half = extent + Vec3::Y * HALF.y;
+        let blocked = indices(self.query(pos - half, pos + half)).any(|i| {
+            let b = &self.boxes[i];
+            let (mut center, mut body) = (pos, HALF);
+            // A slope reaches into the belly of a level car; that is its floor, not an obstacle.
+            if matches!(b.kind, BoxKind::Slab | BoxKind::Ramp) {
+                center.y += 0.15;
+                body.y -= 0.15;
+            }
+            contact::overlaps(center, rot, body, (b.center, b.rot, b.half))
+        }) || others
+            .iter()
+            .any(|c| c.active && contact::overlaps(pos, rot, HALF, (c.pos, c.rot, HALF)));
+        (!blocked).then_some(pos)
+    }
+
     fn push(&mut self, kind: BoxKind, deck: usize, center: Vec3, half: Vec3, rot: Quat) {
         self.boxes[self.len] = StaticBox {
             center,
@@ -296,6 +355,20 @@ impl Level {
                 l.slab(0, (x, x + 4.0), (z, z + 5.0));
             }
         }
+        l
+    }
+
+    /// Flat, with a long wall whose near face is at x = 10.
+    #[cfg(test)]
+    pub fn walled() -> Self {
+        let mut l = Self::flat();
+        l.push(
+            BoxKind::Parapet,
+            0,
+            Vec3::new(10.15, 0.55, 0.0),
+            Vec3::new(0.15, 0.55, 500.0),
+            Quat::IDENTITY,
+        );
         l
     }
 
