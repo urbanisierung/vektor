@@ -1,7 +1,7 @@
 //! At most a few game sessions per client address, over both transports.
 
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv6Addr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 
 use axum::http::{HeaderMap, HeaderName};
@@ -48,7 +48,7 @@ impl Peers {
     pub fn client(&self, headers: &HeaderMap, peer: IpAddr) -> IpAddr {
         let name = self.header.as_ref();
         name.and_then(|name| headers.get_all(name).iter().next_back())
-            .and_then(|value| value.to_str().ok()?.rsplit(',').next()?.trim().parse().ok())
+            .and_then(|value| address(value.to_str().ok()?.rsplit(',').next()?.trim()))
             .unwrap_or(peer)
     }
 
@@ -81,6 +81,12 @@ impl Drop for Place {
             }
         }
     }
+}
+
+/// An address as proxies write it, with or without the port.
+fn address(text: &str) -> Option<IpAddr> {
+    let with_port = || text.parse::<SocketAddr>().map(|peer| peer.ip());
+    text.parse().or_else(|_| with_port()).ok()
 }
 
 /// What one subscriber holds: an IPv4 address (also when mapped into IPv6), or an IPv6 /64.
@@ -118,6 +124,20 @@ mod tests {
         assert!(peers.enter(ip("192.0.2.1")).is_some());
         drop(second);
         assert!(lock(&peers.open).is_empty(), "no entry outlives its places");
+    }
+
+    #[test]
+    fn a_header_address_may_carry_a_port() {
+        let peers = Peers::new(1, Some(HeaderName::from_static("x-client")));
+        for (value, address) in [
+            ("192.0.2.1:5678", "192.0.2.1"),
+            ("[2001:db8::1]:5678", "2001:db8::1"),
+            ("2001:db8::1", "2001:db8::1"),
+        ] {
+            let mut headers = HeaderMap::new();
+            headers.insert("x-client", value.parse().unwrap());
+            assert_eq!(peers.client(&headers, ip("127.0.0.1")), ip(address));
+        }
     }
 
     #[test]

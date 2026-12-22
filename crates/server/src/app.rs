@@ -65,7 +65,7 @@ async fn cache_headers(req: Request, next: Next) -> Response {
     };
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
-    // `ServeDir` picks the encoding but does not say so to caches.
+    // Which file is sent depends on the encodings the browser takes.
     headers.insert(header::VARY, HeaderValue::from_static("accept-encoding"));
     response
 }
