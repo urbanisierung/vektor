@@ -8,7 +8,7 @@ const FULL = "Server full. Driving offline until a place is free.";
 const LOST = "Connection lost. Reconnecting.";
 
 export function createOnline(sim: Sim, url: string, open: typeof connect = connect) {
-  const net = open(url, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+  let net: ReturnType<typeof connect> | undefined;
   /** What the sim was last told. */
   let name: string | undefined;
   let wasOnline = false;
@@ -24,11 +24,19 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
      * of a lost Hello or Ping.
      */
     get joining(): boolean {
-      return net.state === "open" && !sim.match[Match.online] && !sim.rejected;
+      return net?.state === "open" && !sim.match[Match.online] && !sim.rejected;
     },
     /** Call once per frame, after its ticks. */
     pump(): void {
       if (outdated) return;
+      if (!ui.playing) {
+        net?.close();
+        net = undefined;
+        wasOnline = false;
+        notice = "";
+        return;
+      }
+      net ??= open(url, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
       const { rejected } = sim;
       if (rejected === Rejected.version) {
         outdated = true;
