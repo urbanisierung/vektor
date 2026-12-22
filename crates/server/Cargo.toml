@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 sim = { path = "../sim" }
 bytes = "=1.12.2"
+base64 = "=0.22.1"
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
 tokio = { version = "=1.54.2", features = [
   "rt-multi-thread",
@@ -24,6 +25,11 @@ tokio = { version = "=1.54.2", features = [
   "time",
 ] }
 tower-http = { version = "=0.7.1", default-features = false, features = ["fs"] }
+wtransport = { version = "=0.7.2", default-features = false, features = [
+  "quinn",
+  "ring",
+  "self-signed",
+] }
 tracing = "=0.1.45"
 tracing-subscriber = { version = "=0.3.24", default-features = false, features = [
   "fmt",

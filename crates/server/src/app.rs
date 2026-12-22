@@ -28,11 +28,12 @@ pub struct OriginLock {
 ///
 /// With `origin_lock`, every request but `/healthz` (platform health checks) needs the header.
 ///
-/// `GET /ws` is the game connection.
+/// `GET /ws` is the game connection; `GET /ws/info` says where WebTransport is.
 pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: Net) -> Router {
     let router = Router::new()
         .route("/healthz", get(healthz))
-        .route("/ws", get(ws::upgrade).with_state(net));
+        .route("/ws", get(ws::upgrade).with_state(net.clone()))
+        .route("/ws/info", get(ws::info).with_state(net));
     let router = match static_dir {
         Some(dir) => router
             .fallback_service(ServeDir::new(dir).fallback(ServeFile::new(dir.join("index.html")))),
@@ -97,6 +98,32 @@ mod tests {
         let (status, body) = get(router(None, None), "/healthz").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body, b"ok");
+    }
+
+    #[tokio::test]
+    async fn ws_info_says_whether_and_where_web_transport_is() {
+        let info = |net| async {
+            let request = Request::get("/ws/info").body(Body::empty()).unwrap();
+            let app = super::router(None, None, net);
+            let response = app.oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(response.headers()["cache-control"], "no-store");
+            assert_eq!(response.headers()["content-type"], "application/json");
+            let body = to_bytes(response.into_body(), 1024).await.unwrap();
+            String::from_utf8(body.to_vec()).unwrap()
+        };
+        assert_eq!(info(Net::new(1, None)).await, r#"{"webTransport":null}"#);
+        let mut net = Net::new(1, None);
+        net.advertise(4433, None);
+        assert_eq!(
+            info(net.clone()).await,
+            r#"{"webTransport":{"port":4433,"hash":null}}"#
+        );
+        net.advertise(1, Some([0xfb; 32]));
+        assert_eq!(
+            info(net).await,
+            r#"{"webTransport":{"port":1,"hash":"+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/s="}}"#
+        );
     }
 
     #[tokio::test]

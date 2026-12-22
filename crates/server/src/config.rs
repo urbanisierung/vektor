@@ -11,6 +11,15 @@ const DEFAULT_MAX_ROOMS: usize = 16;
 /// Far beyond one machine; keeps the connection limit computable.
 const MAX_ROOMS_LIMIT: usize = 10_000;
 
+/// Where and as whom WebTransport listens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WtConfig {
+    /// UDP port.
+    pub port: u16,
+    /// Certificate chain and key, PEM. `None`: a self-signed one for local use.
+    pub pem: Option<(PathBuf, PathBuf)>,
+}
+
 /// Settings read from the environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -27,6 +36,8 @@ pub struct Config {
     pub max_rooms: usize,
     /// Origins that may open `/ws` (`ALLOWED_ORIGINS`, comma list; unset: same host only).
     pub allowed_origins: Option<Vec<String>>,
+    /// WebTransport (`WT_PORT`, unset: off; `WT_CERT` + `WT_KEY`, both or neither).
+    pub web_transport: Option<WtConfig>,
 }
 
 impl Config {
@@ -83,7 +94,29 @@ impl Config {
                     .collect::<Vec<_>>()
             })
             .filter(|list| !list.is_empty());
+        let set = |key| lookup(key).filter(|v| !v.is_empty());
+        let pem = match (set("WT_CERT"), set("WT_KEY")) {
+            (None, None) => None,
+            (Some(cert), Some(key)) => Some((cert.into(), key.into())),
+            _ => return Err("set WT_CERT and WT_KEY together".to_owned()),
+        };
+        let web_transport = match set("WT_PORT") {
+            None if pem.is_some() => return Err("WT_CERT needs WT_PORT".to_owned()),
+            None => None,
+            Some(_) if origin_lock.is_some() => {
+                return Err(
+                    "WT_PORT cannot be used with ORIGIN_LOCK_*: UDP bypasses the CDN".to_owned(),
+                );
+            }
+            Some(v) => Some(WtConfig {
+                port: v
+                    .parse()
+                    .map_err(|_| format!("WT_PORT must be a number from 0 to 65535, got {v:?}"))?,
+                pem,
+            }),
+        };
         Ok(Self {
+            web_transport,
             max_rooms,
             allowed_origins,
             port,
@@ -104,7 +137,7 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
-    use super::Config;
+    use super::{Config, WtConfig};
     use tracing_subscriber::filter::LevelFilter;
 
     #[test]
@@ -159,6 +192,52 @@ mod tests {
         let one = Config::from_lookup(|k| (k == "ORIGIN_LOCK_VALUE").then(|| "v".to_owned()))
             .unwrap_err();
         assert!(one.contains("ORIGIN_LOCK_HEADER"), "{one}");
+    }
+
+    fn lookup(vars: &[(&str, &str)]) -> Result<Config, String> {
+        Config::from_lookup(|k| {
+            let found = vars.iter().find(|(name, _)| *name == k);
+            found.map(|(_, v)| (*v).to_owned())
+        })
+    }
+
+    #[test]
+    fn web_transport_is_off_without_a_port() {
+        assert_eq!(lookup(&[]).unwrap().web_transport, None);
+        assert_eq!(lookup(&[("WT_PORT", "")]).unwrap().web_transport, None);
+        let wt = lookup(&[("WT_PORT", "4433")]).unwrap().web_transport;
+        assert_eq!(
+            wt,
+            Some(WtConfig {
+                port: 4433,
+                pem: None
+            })
+        );
+        let wt = lookup(&[("WT_PORT", "1"), ("WT_CERT", "c"), ("WT_KEY", "k")]);
+        let pem = wt.unwrap().web_transport.unwrap().pem;
+        assert_eq!(pem, Some(("c".into(), "k".into())));
+    }
+
+    #[test]
+    fn bad_web_transport_settings_are_refused() {
+        let cases: [(&[(&str, &str)], &str); 5] = [
+            (&[("WT_PORT", "x")], "WT_PORT"),
+            (&[("WT_PORT", "1"), ("WT_CERT", "c")], "WT_KEY"),
+            (&[("WT_PORT", "1"), ("WT_KEY", "k")], "WT_CERT"),
+            (&[("WT_CERT", "c"), ("WT_KEY", "k")], "WT_PORT"),
+            (
+                &[
+                    ("WT_PORT", "1"),
+                    ("ORIGIN_LOCK_HEADER", "x-a"),
+                    ("ORIGIN_LOCK_VALUE", "v"),
+                ],
+                "ORIGIN_LOCK",
+            ),
+        ];
+        for (vars, word) in cases {
+            let err = lookup(vars).unwrap_err();
+            assert!(err.contains(word), "{err}");
+        }
     }
 
     #[test]

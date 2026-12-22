@@ -8,11 +8,15 @@ use bytes::Bytes;
 use sim::protocol::{MAX_PACKET, Packet, Reject, VERSION, decode, encode};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until, timeout};
+use wtransport::error::SendDatagramError;
+use wtransport::{Connection, VarInt};
 
 use crate::hub::{Hub, lock};
 
 /// For the first Hello, between valid packets, and for one send.
 const TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a WebTransport peer has to close before the server does.
+const LINGER: Duration = Duration::from_secs(1);
 /// Packets per second, and the burst.
 const RATE: f64 = 240.0;
 /// Ignored packets (over the rate, or not a client packet) before the connection is closed.
@@ -26,9 +30,11 @@ pub enum Frame {
     Control,
 }
 
-/// A connection. WebTransport becomes a second variant.
+/// A connection.
 pub enum Link {
     Ws(Box<WebSocket>),
+    /// WebTransport: one packet per datagram.
+    Wt(Box<Connection>),
     #[cfg(test)]
     Test {
         rx: mpsc::Receiver<Frame>,
@@ -45,6 +51,11 @@ impl Link {
                 Message::Ping(_) | Message::Pong(_) => Some(Frame::Control),
                 Message::Text(_) | Message::Close(_) => None,
             },
+            Self::Wt(connection) => {
+                let datagram = connection.receive_datagram().await.ok()?;
+                let bytes = datagram.payload();
+                (bytes.len() <= MAX_PACKET).then_some(Frame::Data(bytes))
+            }
             #[cfg(test)]
             Self::Test { rx, .. } => rx.recv().await,
         }
@@ -57,16 +68,27 @@ impl Link {
                 let send = socket.send(Message::Binary(bytes));
                 matches!(timeout(TIMEOUT, send).await, Ok(Ok(())))
             }
+            // Never waits: a full queue loses its oldest datagram. Too large for this path is
+            // a lost packet, not a lost peer.
+            Self::Wt(connection) => matches!(
+                connection.send_datagram(bytes),
+                Ok(()) | Err(SendDatagramError::TooLarge)
+            ),
             #[cfg(test)]
             Self::Test { tx, .. } => tx.send(bytes).is_ok(),
         }
     }
 
-    /// A close frame, so the peer reads what was sent before the socket goes.
+    /// Closes so that the peer still reads what was sent.
     async fn close(mut self) {
         match &mut self {
             Self::Ws(socket) => {
                 let _ = timeout(TIMEOUT, socket.send(Message::Close(None))).await;
+            }
+            // Closing drops datagrams not yet sent, so give the peer a moment to close first.
+            Self::Wt(connection) => {
+                let _ = timeout(LINGER, connection.closed()).await;
+                connection.close(VarInt::from_u32(0), b"");
             }
             #[cfg(test)]
             Self::Test { .. } => {}

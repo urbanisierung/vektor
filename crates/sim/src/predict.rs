@@ -120,7 +120,7 @@ pub struct Client {
     pub online: bool,
     /// Last input used for each car.
     pub inputs: [Input; MAX_CARS],
-    /// Why the server did not let us in.
+    /// Why the server did not let us in. Stays set until a server does.
     pub rejected: Option<Reject>,
     prev: [Car; MAX_CARS],
     off: [Offset; MAX_CARS],
@@ -209,7 +209,6 @@ impl Client {
     /// lost; a new session starts with the next `transmit`.
     pub fn disconnect(&mut self) {
         self.online = false;
-        self.rejected = None;
         self.game = Match::default();
         self.session = Session::new(self.now);
         for slot in (0..MAX_CARS).filter(|s| *s != self.slot) {
@@ -864,8 +863,8 @@ mod tests {
         c.receive(&bytes(&Packet::Reject(Reject::Version)));
         assert_eq!(hellos(&mut c), 0);
         c.disconnect();
-        assert_eq!(c.rejected, None);
-        assert_eq!(hellos(&mut c), 4);
+        assert_eq!(c.rejected, Some(Reject::Version));
+        assert_eq!(hellos(&mut c), 0);
         c.receive(&bytes(&Packet::Welcome {
             version: VERSION + 1,
             slot: 0,

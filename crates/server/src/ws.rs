@@ -4,8 +4,10 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use sim::MAX_CARS;
 use sim::protocol::MAX_PACKET;
 use tokio::sync::Semaphore;
@@ -19,9 +21,12 @@ const SPARE: usize = 64;
 /// What the route shares between connections.
 #[derive(Clone)]
 pub struct Net {
-    hub: Arc<Hub>,
-    limit: Arc<Semaphore>,
-    origins: Option<Arc<[String]>>,
+    pub(crate) hub: Arc<Hub>,
+    /// Connections of either transport.
+    pub(crate) limit: Arc<Semaphore>,
+    pub(crate) origins: Option<Arc<[String]>>,
+    /// The body of `GET /ws/info`.
+    info: Arc<str>,
 }
 
 impl Net {
@@ -31,28 +36,51 @@ impl Net {
             hub: Hub::new(max_rooms),
             limit: Arc::new(Semaphore::new(max_rooms * MAX_CARS + SPARE)),
             origins: origins.map(Into::into),
+            info: r#"{"webTransport":null}"#.into(),
         }
+    }
+
+    /// Tells clients where WebTransport is. `hash`: SHA-256 of a self-signed certificate.
+    pub fn advertise(&mut self, port: u16, hash: Option<[u8; 32]>) {
+        let hash = hash.map_or_else(
+            || "null".to_owned(),
+            |h| format!("\"{}\"", STANDARD.encode(h)),
+        );
+        self.info = format!(r#"{{"webTransport":{{"port":{port},"hash":{hash}}}}}"#).into();
     }
 }
 
 /// A request without `Origin` does not come from a browser, so there is no user to protect.
-fn origin_allowed(
+/// `any_port`: without a list compare hostnames only, for a transport on a port of its own.
+pub(crate) fn origin_allowed(
     list: Option<&[String]>,
-    origin: Option<&HeaderValue>,
-    host: Option<&HeaderValue>,
+    origin: Option<&str>,
+    host: Option<&str>,
+    any_port: bool,
 ) -> bool {
     let Some(origin) = origin else { return true };
-    let Ok(origin) = origin.to_str() else {
-        return false;
-    };
-    match list {
-        Some(list) => list.iter().any(|allowed| allowed == origin),
-        None => {
-            let authority = origin.split_once("://").map(|(_, rest)| rest);
-            let host = host.and_then(|h| h.to_str().ok());
-            matches!((authority, host), (Some(a), Some(h)) if a.eq_ignore_ascii_case(h))
-        }
+    if let Some(list) = list {
+        return list.iter().any(|allowed| allowed == origin);
     }
+    let authority = origin.split_once("://").map(|(_, rest)| rest);
+    let part = |a| if any_port { hostname(a) } else { a };
+    matches!((authority, host), (Some(a), Some(h)) if part(a).eq_ignore_ascii_case(part(h)))
+}
+
+/// `host[:port]` without the port; an IPv6 address keeps its brackets.
+fn hostname(authority: &str) -> &str {
+    match authority.rsplit_once(':') {
+        Some((host, port)) if port.bytes().all(|b| b.is_ascii_digit()) => host,
+        _ => authority,
+    }
+}
+
+pub async fn info(State(net): State<Net>) -> impl IntoResponse {
+    let headers = [
+        (header::CONTENT_TYPE, "application/json"),
+        (header::CACHE_CONTROL, "no-store"),
+    ];
+    (headers, String::from(&*net.info))
 }
 
 pub async fn upgrade(
@@ -60,8 +88,10 @@ pub async fn upgrade(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
-    let (origin, host) = (headers.get(header::ORIGIN), headers.get(header::HOST));
-    if !origin_allowed(net.origins.as_deref(), origin, host) {
+    // A header that is not text matches nothing.
+    let text = |name| headers.get(name).map(|v| v.to_str().unwrap_or(""));
+    let (origin, host) = (text(header::ORIGIN), text(header::HOST));
+    if !origin_allowed(net.origins.as_deref(), origin, host, false) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let Ok(permit) = Arc::clone(&net.limit).try_acquire_owned() else {
@@ -95,12 +125,7 @@ mod tests {
 
     fn allowed(list: Option<&[&str]>, origin: Option<&str>, host: &str) -> bool {
         let list: Option<Vec<String>> = list.map(|l| l.iter().map(|s| (*s).to_owned()).collect());
-        let value = |s: &str| HeaderValue::from_str(s).unwrap();
-        origin_allowed(
-            list.as_deref(),
-            origin.map(value).as_ref(),
-            Some(&value(host)),
-        )
+        origin_allowed(list.as_deref(), origin, Some(host), false)
     }
 
     #[test]
@@ -112,6 +137,22 @@ mod tests {
         assert!(!allowed(None, Some("https://evil.test"), "a.test"));
         assert!(!allowed(None, Some("null"), "a.test"));
         assert!(!allowed(None, Some("a.test"), "a.test"));
+    }
+
+    #[test]
+    fn with_any_port_only_the_hostname_counts() {
+        let ok = |origin, host| origin_allowed(None, Some(origin), Some(host), true);
+        assert!(ok("https://a.test", "A.test:4433"));
+        assert!(ok("http://127.0.0.1:8080", "127.0.0.1:4433"));
+        assert!(ok("http://[::1]:8080", "[::1]:4433"));
+        assert!(!ok("http://[::1]:8080", "[::2]:4433"));
+        assert!(!ok("https://a.test.evil", "a.test:4433"));
+        assert!(!ok("https://evil.test:4433", "a.test:4433"));
+        assert!(!ok("null", "a.test:4433"));
+        let list = ["https://a.test".to_owned()];
+        let listed = |origin| origin_allowed(Some(&list), Some(origin), Some("a.test:1"), true);
+        assert!(listed("https://a.test"));
+        assert!(!listed("http://a.test"));
     }
 
     #[test]
