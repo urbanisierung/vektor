@@ -2,11 +2,13 @@ import {
   type Engine,
   type Environment,
   type Feature,
+  type Frame,
   type Quality,
   SLOTS,
   type Stats,
 } from "../api";
 import { requestDevice } from "../gpu/device";
+import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createParticles } from "../particles";
 import { createPost } from "../post";
@@ -19,10 +21,35 @@ import { createTargets, type OwnedTargets } from "./targets";
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
   quality?: Partial<Quality>;
+  /** The GPU device is gone and nothing more will be drawn. Default: a message over the canvas. */
+  onLost?: (message: string) => void;
 }
 
-export async function createEngine({ canvas, quality: wanted }: EngineOptions): Promise<Engine> {
+const LOST = "The graphics device was lost. Reload the page.";
+
+function showMessage(canvas: HTMLCanvasElement, message: string): void {
+  const box = document.createElement("div");
+  box.role = "alert";
+  box.textContent = message;
+  box.style.cssText =
+    "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:10;" +
+    "padding:1em 1.5em;border-radius:6px;background:#151a22;color:#fff;font:16px/1.5 system-ui,sans-serif;text-align:center";
+  canvas.after(box);
+}
+
+export async function createEngine({
+  canvas,
+  quality: wanted,
+  onLost = (message) => showMessage(canvas, message),
+}: EngineOptions): Promise<Engine> {
   const device = await requestDevice();
+  let lost = false;
+  void device.lost.then(({ reason, message }) => {
+    if (reason === "destroyed") return; // our own destroy()
+    lost = true;
+    console.warn(`WebGPU device lost: ${message}`);
+    onLost(LOST);
+  });
   device.addEventListener("uncapturederror", (e) => console.error(e.error.message));
   const surface = canvas.getContext("webgpu");
   if (!surface) throw new Error("The canvas has no WebGPU context.");
@@ -47,7 +74,7 @@ export async function createEngine({ canvas, quality: wanted }: EngineOptions): 
     globalsLayout: globals.layout,
     common,
   };
-  const stats: Stats = { drawCalls: 0, gpu: new Map() };
+  const stats: Stats = { drawCalls: 0, culled: 0, gpu: new Map() };
   const lights = createLights();
   const camera = {
     position: new Float32Array([0, 2, 6]),
@@ -69,6 +96,9 @@ export async function createEngine({ canvas, quality: wanted }: EngineOptions): 
   let targets: OwnedTargets | undefined;
   let index = 0;
   let time = 0;
+  const timestamps = createTimestamps(device, stats.gpu);
+  // Reused every frame.
+  let frame: { -readonly [K in keyof Frame]: Frame[K] } | undefined;
 
   return {
     context,
@@ -82,6 +112,7 @@ export async function createEngine({ canvas, quality: wanted }: EngineOptions): 
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
     setMaterialTextures() {}, // ws/render
+    setReflectionProbes() {}, // ws/render
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));
@@ -94,26 +125,37 @@ export async function createEngine({ canvas, quality: wanted }: EngineOptions): 
       for (const f of features) f.resize?.(targets);
     },
     render(dt) {
-      if (!targets) return;
+      if (!targets || lost) return;
       time += dt;
-      globals.write(camera, environment, lights, targets, { index, time, dt });
+      stats.drawCalls = 0;
+      globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa);
       const encoder = device.createCommandEncoder();
-      const frame = {
+      const output = surface.getCurrentTexture().createView();
+      frame ??= {
         encoder,
         globals: globals.group,
         targets,
-        output: surface.getCurrentTexture().createView(),
+        output,
         index,
         dt,
         time,
-        timestamps: () => ({}), // ws/render
+        timestamps: timestamps.pass,
       };
+      frame.encoder = encoder;
+      frame.targets = targets;
+      frame.output = output;
+      frame.index = index;
+      frame.dt = dt;
+      frame.time = time;
       for (const slot of SLOTS) for (const f of features) f.passes[slot]?.(frame);
+      timestamps.resolve(encoder);
       device.queue.submit([encoder.finish()]);
+      timestamps.read();
       index++;
     },
     destroy() {
       for (const f of features) f.destroy?.();
+      timestamps.destroy();
       targets?.destroy();
       globals.destroy();
       device.destroy();

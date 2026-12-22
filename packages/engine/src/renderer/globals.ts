@@ -1,6 +1,7 @@
 import { type Camera, type Environment, type Lights, MAX_LIGHTS, LIGHT_FLOATS } from "../api";
 import { invert, lookAt, mat4, multiply, perspective } from "../math";
 import common from "./common.wgsl?raw";
+import { jitterProjection, jitterUv } from "./jitter";
 
 export { common };
 
@@ -44,6 +45,8 @@ export function createGlobals(device: GPUDevice) {
   const proj = mat4();
   const viewProj = mat4();
   const inverse = mat4();
+  const unjittered = mat4();
+  const jitter = new Float32Array(2);
 
   return {
     layout,
@@ -54,10 +57,16 @@ export function createGlobals(device: GPUDevice) {
       lights: Lights,
       size: { width: number; height: number },
       frame: { index: number; time: number; dt: number },
+      taa: boolean,
     ): void {
       lookAt(view, camera.position, camera.target, camera.roll);
       perspective(proj, camera.fov, size.width / size.height, camera.near);
-      f.set(frame.index === 0 ? multiply(viewProj, proj, view) : viewProj, 64); // previous
+      if (frame.index > 0) f.set(unjittered, 64); // last frame's
+      multiply(unjittered, proj, view);
+      if (frame.index === 0) f.set(unjittered, 64);
+      if (taa) jitterUv(jitter, frame.index, size.width, size.height);
+      else jitter.fill(0);
+      jitterProjection(proj, jitter);
       multiply(viewProj, proj, view);
       f.set(view, 0);
       f.set(proj, 16);
@@ -67,8 +76,7 @@ export function createGlobals(device: GPUDevice) {
       f[83] = frame.time;
       f[84] = size.width;
       f[85] = size.height;
-      f[86] = 0;
-      f[87] = 0;
+      f.set(jitter, 86);
       f.set(env.ambient, 88);
       f[91] = env.exposure;
       f.set(env.fogColor, 92);
