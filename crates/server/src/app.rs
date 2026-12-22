@@ -5,11 +5,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing::get};
-use tower_http::services::{ServeDir, ServeFile};
+use tower_http::services::ServeDir;
 
 use crate::ws::{self, Net};
 
@@ -23,8 +23,8 @@ pub struct OriginLock {
 
 /// Builds the router. Add routes here; keep `/healthz` cheap and dependency-free.
 ///
-/// With `static_dir`, every path no route handles is served from that directory and unknown
-/// paths fall back to its `index.html`, so a single-page app can use client-side routes.
+/// With `static_dir`, every path no route handles is served from that directory, as `<file>.gz`
+/// if that exists and the client takes gzip. A missing file is a 404.
 ///
 /// With `origin_lock`, every request but `/healthz` (platform health checks) needs the header.
 ///
@@ -35,14 +35,39 @@ pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: N
         .route("/ws", get(ws::upgrade).with_state(net.clone()))
         .route("/ws/info", get(ws::info).with_state(net));
     let router = match static_dir {
-        Some(dir) => router
-            .fallback_service(ServeDir::new(dir).fallback(ServeFile::new(dir.join("index.html")))),
+        Some(dir) => {
+            let files = ServeDir::new(dir).precompressed_gzip();
+            let files = Router::new().fallback_service(files);
+            router.merge(files.layer(middleware::from_fn(cache_headers)))
+        }
         None => router,
     };
     match origin_lock {
         Some(lock) => router.layer(middleware::from_fn_with_state(Arc::new(lock), origin_guard)),
         None => router,
     }
+}
+
+/// Where Astro and Vite put files with a content hash in the name.
+const HASHED: [&str; 2] = ["/_astro/", "/play/assets/"];
+
+/// Files with a hash in the name never change; everything else is asked for again each time.
+async fn cache_headers(req: Request, next: Next) -> Response {
+    let path = req.uri().path();
+    let hashed = HASHED.iter().any(|dir| path.starts_with(dir));
+    let mut response = next.run(req).await;
+    let status = response.status();
+    let found = status.is_success() || status == StatusCode::NOT_MODIFIED;
+    let cache = if hashed && found {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    // `ServeDir` picks the encoding but does not say so to caches.
+    headers.insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    response
 }
 
 async fn origin_guard(State(lock): State<Arc<OriginLock>>, req: Request, next: Next) -> Response {
@@ -73,7 +98,7 @@ async fn healthz() -> &'static str {
 #[cfg(test)]
 mod tests {
     use axum::body::{Body, to_bytes};
-    use axum::http::{Request, StatusCode};
+    use axum::http::{HeaderMap, Request, StatusCode};
     use tower::ServiceExt;
 
     use super::{OriginLock, constant_time_eq};
@@ -132,21 +157,106 @@ mod tests {
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
+    /// A directory of its own for each test, gone at the end.
+    struct Site(std::path::PathBuf);
+
+    impl Site {
+        fn new(name: &str, files: &[&str]) -> Self {
+            let dir = std::env::temp_dir().join(format!("static-{name}-{}", std::process::id()));
+            for file in files {
+                let path = dir.join(file);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, file).unwrap();
+            }
+            Self(dir)
+        }
+
+        async fn get(&self, path: &str, header: (&str, &str)) -> (StatusCode, HeaderMap, String) {
+            let request = Request::get(path).header(header.0, header.1);
+            let request = request.body(Body::empty()).unwrap();
+            let app = router(Some(&self.0), None);
+            let (parts, body) = app.oneshot(request).await.unwrap().into_parts();
+            let body = to_bytes(body, 1 << 20).await.unwrap().to_vec();
+            (
+                parts.status,
+                parts.headers,
+                String::from_utf8(body).unwrap(),
+            )
+        }
+    }
+
+    impl Drop for Site {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    const PLAIN: (&str, &str) = ("accept", "*/*");
+    const GZIP: (&str, &str) = ("accept-encoding", "br, gzip");
+    const HASHED: &str = "public, max-age=31536000, immutable";
+
     #[tokio::test]
-    async fn static_files_are_served_and_unknown_paths_get_index_html() {
-        let dir = std::env::temp_dir().join(format!("static-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("index.html"), "<p>spa</p>").unwrap();
-        std::fs::write(dir.join("app.js"), "1").unwrap();
+    async fn static_files_are_served_and_missing_ones_are_404() {
+        let site = Site::new("404", &["index.html", "play/index.html"]);
+        for (path, body) in [
+            ("/", "index.html"),
+            ("/play/", "play/index.html"),
+            ("/healthz", "ok"),
+        ] {
+            let got = site.get(path, PLAIN).await;
+            assert_eq!((got.0, got.2.as_str()), (StatusCode::OK, body));
+        }
+        for path in ["/nope", "/some/route", "/_astro/x.js", "/play/assets/x.js"] {
+            let (status, headers, body) = site.get(path, PLAIN).await;
+            assert_eq!((status, body.as_str()), (StatusCode::NOT_FOUND, ""));
+            assert_eq!(headers["cache-control"], "no-cache", "{path}");
+        }
+    }
 
-        let (status, body) = get(router(Some(&dir), None), "/app.js").await;
-        assert_eq!((status, body.as_slice()), (StatusCode::OK, &b"1"[..]));
-        let (_, body) = get(router(Some(&dir), None), "/some/client/route").await;
-        assert_eq!(body, b"<p>spa</p>");
-        let (status, body) = get(router(Some(&dir), None), "/healthz").await;
-        assert_eq!((status, body.as_slice()), (StatusCode::OK, &b"ok"[..]));
+    #[tokio::test]
+    async fn only_files_with_a_hash_in_the_name_are_cached_for_ever() {
+        let (page, icon) = ("index.html", "icon.svg");
+        let (style, script) = ("_astro/a.B1.css", "play/assets/a-B1.js");
+        let site = Site::new("cache", &[page, icon, style, script, "play/index.html"]);
+        for (path, expected) in [
+            ("/", "no-cache"),
+            ("/index.html", "no-cache"),
+            ("/icon.svg", "no-cache"),
+            ("/play/", "no-cache"),
+            ("/play", "no-cache"),
+            ("/_astro/a.B1.css", HASHED),
+            ("/play/assets/a-B1.js", HASHED),
+        ] {
+            let (_, headers, _) = site.get(path, PLAIN).await;
+            assert_eq!(headers["cache-control"], expected, "{path}");
+        }
+        let etag = site.get("/_astro/a.B1.css", PLAIN).await.1["etag"].clone();
+        let known = ("if-none-match", etag.to_str().unwrap());
+        let (status, headers, _) = site.get("/_astro/a.B1.css", known).await;
+        assert_eq!(status, StatusCode::NOT_MODIFIED);
+        assert_eq!(headers["cache-control"], HASHED);
+    }
 
-        std::fs::remove_dir_all(&dir).unwrap();
+    #[tokio::test]
+    async fn a_gzip_file_beside_the_original_is_preferred() {
+        let wasm = "play/assets/sim-B1.wasm";
+        let gz = format!("{wasm}.gz");
+        let site = Site::new("gzip", &["index.html", "index.html.gz", wasm, &gz]);
+        for (path, file, mime) in [
+            ("/", "index.html", "text/html"),
+            ("/play/assets/sim-B1.wasm", wasm, "application/wasm"),
+        ] {
+            let (_, headers, body) = site.get(path, GZIP).await;
+            assert_eq!(body, format!("{file}.gz"));
+            assert_eq!(headers["content-encoding"], "gzip");
+            assert_eq!(headers["content-type"], mime);
+            assert_eq!(headers["vary"], "accept-encoding");
+            let (_, headers, body) = site.get(path, PLAIN).await;
+            assert_eq!(body, file);
+            assert!(!headers.contains_key("content-encoding"));
+            assert_eq!(headers["content-type"], mime);
+            assert_eq!(headers["vary"], "accept-encoding");
+        }
     }
 
     fn locked() -> axum::Router {

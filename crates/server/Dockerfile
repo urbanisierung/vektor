@@ -3,7 +3,7 @@
 # platform specific. Build from the repo root:
 #   docker build -f crates/server/Dockerfile -t server .
 # Commands: the image runs `/server` (serve). Run `/server migrate` as the pre-deploy
-# job of your platform (docs/deploy.md).
+# job of your platform.
 # MAX_BYTES: the build fails when the binary is not fully static or larger than this.
 
 FROM rust:1.100.1-alpine AS build
@@ -39,6 +39,9 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager.sp
  && pnpm install --frozen-lockfile --filter "@vektor/landing..."
 COPY --from=wasm /src/target/wasm32-unknown-unknown/release/sim_wasm.wasm packages/sim-wasm/dist/sim.wasm
 RUN pnpm --filter @vektor/client build && pnpm --filter @vektor/landing build
+# The server sends `<file>.gz` to clients that take gzip.
+RUN find apps/landing/dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.wasm' \) \
+  -exec gzip -9 -k {} +
 
 FROM scratch
 COPY --from=build /server /server
