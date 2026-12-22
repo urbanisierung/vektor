@@ -27,6 +27,14 @@ export interface CarParts {
   trim: Mesher;
   metal: Mesher;
   interior: Mesher;
+  /** Only in cars somebody drives. */
+  driver: Mesher;
+  /** High-gloss black: lamp panels, helmet visor. */
+  gloss: Mesher;
+  /** Clear covers over the lamps. */
+  lens: Mesher;
+  /** Red plastic of the brake lights when they are off. */
+  brakeLens: Mesher;
   /** Reflector housings behind the lamps. */
   lampHousing: Mesher;
   headLens: Mesher;
@@ -411,6 +419,50 @@ function cabin(parts: CarParts): void {
   );
 }
 
+/** Helmet, shoulders and arms on the wheel. Seen through tinted glass, so shape is enough. */
+function driver(parts: CarParts): void {
+  const [x, z] = [-0.36, 0.4];
+  const helmet = (m: Mesher, grow: number, from: number, to: number, open: boolean): void => {
+    const rows = range(from, to, 9).map((t): V3[] =>
+      range(open ? -0.95 : -Math.PI, open ? 0.95 : Math.PI, 18).map((a): V3 => {
+        const r = Math.sin(t) * (0.128 + grow);
+        // Longer than wide, with the chin forward.
+        return [
+          x + r * Math.sin(a) * 0.92,
+          0.315 + Math.cos(t) * (0.14 + grow),
+          z - r * Math.cos(a) * 1.08 - 0.02 * Math.max(0, -Math.cos(t)),
+        ];
+      }),
+    );
+    m.grid(rows);
+  };
+  helmet(parts.driver, 0, 0.02, 2.5, false);
+  helmet(parts.gloss, 0.004, 1.12, 1.78, true);
+  const chest: V3[][] = [
+    [-0.16, 0.17, 0.12],
+    [0.0, 0.19, 0.13],
+    [0.1, 0.21, 0.11],
+    [0.165, 0.14, 0.08],
+    [0.2, 0.055, 0.055],
+  ].map(([y = 0, w = 0, d = 0]) =>
+    range(0, Math.PI * 2, 14)
+      .slice(0, 14)
+      .map((a): V3 => [x + w * Math.cos(a), y, z + 0.03 + d * Math.sin(a)]),
+  );
+  parts.driver.grid(chest, true);
+  for (const s of [-1, 1]) {
+    parts.driver.pipe(
+      [
+        [x + s * 0.19, 0.1, z + 0.02],
+        [x + s * 0.235, -0.03, z - 0.2],
+        [x + s * 0.15, 0.17, -0.17],
+      ],
+      0.042,
+      7,
+    );
+  }
+}
+
 const smoothBow = (z: number): number => {
   const front = Math.max(0, Math.min(1, (0.1 - z) / 0.5));
   const back = Math.max(0, Math.min(1, (z - 0.8) / 0.5));
@@ -458,9 +510,19 @@ function seatBack(m: Mesher, x: number): void {
   }
 }
 
-/** Round lamp on the nose or tail: housing ring, dish and glowing core. */
-function roundLamp(ring: Mesher, glow: Mesher, at: V3, dir: -1 | 1, r: number, core: number): void {
-  const n = 28;
+/**
+ * Lamp unit standing on the nose: a tube with a bright lip, a bowl `depth` deep and the glowing
+ * projector at its bottom. `at` is the centre of the foot.
+ */
+function roundLamp(
+  ring: Mesher,
+  glow: Mesher,
+  at: V3,
+  dir: -1 | 1,
+  r: number,
+  depth: number,
+): void {
+  const n = 20;
   const circle = (radius: number, z: number): V3[] =>
     range(0, Math.PI * 2, n)
       .slice(0, n)
@@ -469,28 +531,61 @@ function roundLamp(ring: Mesher, glow: Mesher, at: V3, dir: -1 | 1, r: number, c
         at[1] + radius * Math.sin(a),
         at[2] + dir * z,
       ]);
-  const rows = [circle(r, 0), circle(r, 0.012), circle(r * 0.88, 0.012), circle(core, -0.0)];
+  const core = r * 0.5;
+  // Outside wall, lip, then the bowl; the last step is the collar around the projector.
+  const profile = [
+    [r, 0],
+    [r, depth],
+    [r * 0.93, depth + 0.002],
+    [r * 0.86, depth * 0.72],
+    [r * 0.72, depth * 0.36],
+    [core * 1.12, depth * 0.2],
+    [core * 1.1, depth * 0.55],
+    [core, depth * 0.55],
+  ] as const;
+  const rows = profile.map(([radius, z]) => circle(radius, z));
   for (let i = 1; i < rows.length; i++) {
+    const [[r0, z0], [r1, z1]] = [profile[i - 1], profile[i]] as [P2, P2];
     for (let k = 0; k < n; k++) {
       const [p, q] = [rows[i - 1], rows[i]] as [V3[], V3[]];
       const j = (k + 1) % n;
-      const quad = [p[k], p[j], q[j], q[k]] as V3[];
-      const mid = p[k] as V3;
-      const radial: V3 = [mid[0] - at[0], mid[1] - at[1], 0];
-      ring.face(
-        quad,
-        i === 1 ? radial : i === 2 ? [0, 0, dir] : [-radial[0] * 2, -radial[1] * 2, dir * 0.2],
-      );
+      const angle = ((k + 0.5) / n) * Math.PI * 2;
+      // Left of the profile's direction is outside.
+      const [radial, axial] = [z1 - z0, r0 - r1];
+      ring.face([p[k], p[j], q[j], q[k]] as V3[], [
+        radial * Math.cos(angle),
+        radial * Math.sin(angle),
+        dir * axial,
+      ]);
     }
   }
-  glow.face(circle(core, 0.002), [0, 0, dir]);
+  glow.face(circle(core, depth * 0.5), [0, 0, dir]);
+}
+
+/** Clear cover `lift` in front of the nose or tail, with a dark rim down to the skin. */
+function cover(parts: CarParts, dir: -1 | 1, lift: number, at: (u: number, v: number) => P2): void {
+  onEnd(parts.lens, dir, lift, 12, 3, at);
+  const outline = [
+    ...range(0, 1, 16).map((u) => at(u, 0)),
+    ...range(0, 1, 5).map((v) => at(1, v)),
+    ...range(1, 0, 16).map((u) => at(u, 1)),
+    ...range(1, 0, 5).map((v) => at(0, v)),
+  ];
+  const middle = at(0.5, 0.5);
+  const put = ([x, y]: P2, z: number): V3 => lean([x, y, endZ(x, y, dir) + dir * z]);
+  for (let i = 1; i < outline.length; i++) {
+    const [a, b] = [outline[i - 1], outline[i]] as [P2, P2];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5) continue;
+    const out: V3 = [a[0] + b[0] - 2 * middle[0], 4 * (a[1] + b[1] - 2 * middle[1]), 0];
+    parts.gloss.face([put(a, 0), put(b, 0), put(b, lift + 0.001), put(a, lift + 0.001)], out);
+  }
 }
 
 const down = (p: V3): V3 => [p[0], p[1] - 0.014, p[2]];
 
 function nose(parts: CarParts): void {
   // Full-width black band holding twin round lamps each side.
-  onEnd(parts.trim, -1, 0.003, 44, 5, (u, v) => {
+  onEnd(parts.gloss, -1, 0.003, 44, 5, (u, v) => {
     const x = (u * 2 - 1) * 0.76;
     const y0 = -0.155 + 0.03 * Math.abs(u * 2 - 1);
     const y1 = -0.04 + 0.045 * Math.abs(u * 2 - 1);
@@ -501,17 +596,22 @@ function nose(parts: CarParts): void {
       [0.625, -0.072, 0.05],
       [0.49, -0.082, 0.05],
     ] as const) {
-      const z = endZ(x, y, -1);
-      const at = lean([s * x, y, z - 0.014]);
-      roundLamp(parts.lampHousing, parts.headLens, at, -1, r, r * 0.62);
+      // Its foot clears the skin, which falls away towards the corner.
+      const z = Math.min(endZ(x - r, y, -1), endZ(x, y + r, -1), endZ(x, y - r, -1));
+      roundLamp(parts.lampHousing, parts.headLens, lean([s * x, y, z - 0.004]), -1, r, 0.03);
     }
+    cover(parts, -1, 0.042, (u, v) => {
+      const x = 0.405 + 0.335 * u;
+      const y0 = -0.153 + 0.028 * u;
+      return [s * x, y0 + (-0.026 + 0.022 * u - y0) * v];
+    });
     // Daylight blade under the lamps, indicator at the corner.
-    onEnd(parts.headLens, -1, 0.006, 10, 1, (u, v) => [
+    onEnd(parts.headLens, -1, 0.03, 10, 1, (u, v) => [
       s * (0.42 + 0.3 * u),
       -0.14 + 0.022 * u + 0.008 * v,
     ]);
     onEnd(parts.indicator, -1, 0.006, 3, 2, (u, v) => [
-      s * (0.695 + 0.045 * u),
+      s * (0.695 + 0.035 * u),
       -0.1 + 0.06 * v + 0.01 * u,
     ]);
     // Brake ducts.
@@ -562,12 +662,16 @@ function plate(parts: CarParts, dir: -1 | 1, y: number): void {
 
 function rear(parts: CarParts): void {
   // Black panel, a thin light bar across it and a brake block on each side.
-  onEnd(parts.trim, 1, 0.003, 40, 5, (u, v) => [(u * 2 - 1) * 0.8, 0.045 + 0.15 * v]);
+  onEnd(parts.gloss, 1, 0.003, 40, 5, (u, v) => [(u * 2 - 1) * 0.8, 0.045 + 0.15 * v]);
   onEnd(parts.tailGlow, 1, 0.008, 40, 1, (u, v) => [(u * 2 - 1) * 0.785, 0.166 + 0.013 * v]);
   for (const s of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const x = 0.4 + i * 0.093;
       onEnd(parts.brake, 1, 0.008, 3, 3, (u, v) => [
+        s * (x + 0.078 * u + 0.012 * v),
+        0.078 + 0.066 * v,
+      ]);
+      onEnd(parts.brakeLens, 1, 0.006, 3, 3, (u, v) => [
         s * (x + 0.078 * u + 0.012 * v),
         0.078 + 0.066 * v,
       ]);
@@ -767,16 +871,37 @@ function details(parts: CarParts): void {
         0.003,
       );
     }
-    // Black sill, so the body looks lower.
-    onSide(
-      m,
-      dense([
-        [-0.93, -0.41],
-        [0.93, -0.41],
-      ]),
-      0.085,
-      0.003,
-    );
+    // Side skirt: a blade under the door with a ledge that catches light.
+    const skirt = range(-0.95, 0.95, 14).map((z): V3[] => {
+      // Clears the bulge the painted side has just above it.
+      const x = side(-0.36, z) + 0.004;
+      const out = 0.03 + 0.022 * ((z + 0.95) / 1.9);
+      return [
+        [x - 0.045, -0.328, z],
+        [x + 0.006, -0.345, z],
+        [x + out, -0.408, z],
+        [x + out + 0.004, -0.455, z],
+        [x + out - 0.012, -0.472, z],
+        [x - 0.12, -0.476, z],
+      ];
+    });
+    for (let i = 1; i < skirt.length; i++) {
+      for (let k = 1; k < 6; k++) {
+        const [a, b, c, d] = [
+          skirt[i - 1]?.[k - 1],
+          skirt[i - 1]?.[k],
+          skirt[i]?.[k],
+          skirt[i]?.[k - 1],
+        ] as [V3, V3, V3, V3];
+        m.face([a, b, c, d], [b[1] < a[1] - 0.002 ? 1 : 0, b[1] < -0.46 ? -1 : 0.3, 0]);
+      }
+    }
+    for (const [row, dir] of [
+      [skirt[0], -1],
+      [skirt[skirt.length - 1], 1],
+    ] as const) {
+      if (row) m.face(row, [0, 0, dir]);
+    }
     m.box([0.79, 0.265, -0.4], [0.05, 0.012, 0.018], 0.004);
   });
   both(parts.paint, (m) => {
@@ -827,6 +952,10 @@ export function carBody(): CarParts {
     trim: new Mesher(),
     metal: new Mesher(),
     interior: new Mesher(),
+    driver: new Mesher(),
+    gloss: new Mesher(),
+    lens: new Mesher(),
+    brakeLens: new Mesher(),
     lampHousing: new Mesher(),
     headLens: new Mesher(),
     tailGlow: new Mesher(),
@@ -838,6 +967,7 @@ export function carBody(): CarParts {
   };
   shell(parts);
   cabin(parts);
+  driver(parts);
   nose(parts);
   rear(parts);
   details(parts);

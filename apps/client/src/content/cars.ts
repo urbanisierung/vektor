@@ -20,21 +20,24 @@ interface Paint {
   metallic: number;
   roughness: number;
 }
-/** By slot. Different in lightness as well as hue, so they read apart in the dark. */
+/**
+ * By slot. Different in lightness as well as hue, so they read apart in the dark. The colours are
+ * deep: at night the shape of a car is told by what its coat mirrors, not by its own brightness.
+ */
 const PAINTS: readonly Paint[] = [
-  { color: [0.62, 0.012, 0.02], metallic: 0.35, roughness: 0.32 }, // pearl red
-  { color: [0.02, 0.11, 0.62], metallic: 0.5, roughness: 0.3 }, // electric blue
-  { color: [0.9, 0.42, 0.01], metallic: 0.05, roughness: 0.4 }, // signal amber
-  { color: [0.24, 0.62, 0.05], metallic: 0.15, roughness: 0.36 }, // acid green
-  { color: [0.82, 0.82, 0.8], metallic: 0.05, roughness: 0.38 }, // chalk white
-  { color: [0.26, 0.03, 0.5], metallic: 0.5, roughness: 0.3 }, // midnight purple
-  { color: [0.02, 0.45, 0.46], metallic: 0.4, roughness: 0.32 }, // teal
-  { color: [0.035, 0.037, 0.042], metallic: 0.6, roughness: 0.28 }, // black
+  { color: [0.34, 0.004, 0.009], metallic: 0.55, roughness: 0.36 }, // pearl red
+  { color: [0.008, 0.05, 0.36], metallic: 0.65, roughness: 0.34 }, // electric blue
+  { color: [0.66, 0.24, 0.004], metallic: 0.3, roughness: 0.4 }, // signal amber
+  { color: [0.12, 0.38, 0.02], metallic: 0.4, roughness: 0.38 }, // acid green
+  { color: [0.6, 0.6, 0.58], metallic: 0.1, roughness: 0.4 }, // chalk white
+  { color: [0.13, 0.012, 0.28], metallic: 0.65, roughness: 0.34 }, // midnight purple
+  { color: [0.008, 0.24, 0.25], metallic: 0.55, roughness: 0.36 }, // teal
+  { color: [0.022, 0.023, 0.027], metallic: 0.6, roughness: 0.32 }, // black
 ];
 const PARKED: readonly Paint[] = [
-  { color: [0.32, 0.33, 0.34], metallic: 0.7, roughness: 0.35 },
-  { color: [0.05, 0.07, 0.12], metallic: 0.5, roughness: 0.35 },
-  { color: [0.3, 0.05, 0.04], metallic: 0.3, roughness: 0.4 },
+  { color: [0.24, 0.25, 0.26], metallic: 0.75, roughness: 0.38 },
+  { color: [0.03, 0.045, 0.08], metallic: 0.6, roughness: 0.36 },
+  { color: [0.17, 0.02, 0.016], metallic: 0.4, roughness: 0.4 },
 ];
 
 type Shared = Exclude<keyof CarParts, "paint" | "brake" | "reverse" | "flame">;
@@ -43,6 +46,10 @@ const SHARED: readonly Shared[] = [
   "trim",
   "metal",
   "interior",
+  "driver",
+  "gloss",
+  "lens",
+  "brakeLens",
   "lampHousing",
   "headLens",
   "tailGlow",
@@ -55,6 +62,9 @@ const CREASE: Partial<Record<keyof CarParts, number>> = {
   metal: 40,
   lampHousing: 30,
   interior: 30,
+  driver: 50,
+  gloss: 40,
+  lens: 40,
   flame: 60,
 };
 
@@ -69,7 +79,7 @@ const EXHAUST_Z = 2.05;
 interface CarMeshes {
   body: Record<keyof CarParts, MeshId>;
   /** Left and right. */
-  wheels: Record<"tyre" | "rim" | "disc", readonly [MeshId, MeshId]>;
+  wheels: Record<"tyre" | "rim" | "disc" | "caliper", readonly [MeshId, MeshId]>;
 }
 
 function mirrored(m: Mesher): Mesher {
@@ -91,7 +101,12 @@ function upload(engine: Engine): CarMeshes {
   ];
   return {
     body,
-    wheels: { tyre: pair(wheel.tyre, 32), rim: pair(wheel.rim, 38), disc: pair(wheel.disc, 35) },
+    wheels: {
+      tyre: pair(wheel.tyre, 32),
+      rim: pair(wheel.rim, 38),
+      disc: pair(wheel.disc, 35),
+      caliper: pair(wheel.caliper, 40),
+    },
   };
 }
 
@@ -101,11 +116,15 @@ function carMaterials(engine: Engine, shared: Materials, lit: boolean) {
     make({ baseColor: dark, roughness: 0.15, ...(lit && { emissive: color }) });
   const trim = make({ baseColor: [0.012, 0.012, 0.013], roughness: 0.42 });
   const body: Record<Shared, MaterialId> = {
-    glass: make({ baseColor: [0.008, 0.01, 0.012], roughness: 0.05, opacity: 0.62 }),
+    glass: make({ baseColor: [0.008, 0.01, 0.012], roughness: 0.04, opacity: 0.4 }),
     trim,
     metal: make({ baseColor: [0.6, 0.6, 0.62], roughness: 0.22, metallic: 1 }),
     interior: make({ baseColor: [0.03, 0.03, 0.033], roughness: 0.8 }),
-    lampHousing: make({ baseColor: [0.35, 0.35, 0.37], roughness: 0.18, metallic: 1 }),
+    driver: make({ baseColor: [0.2, 0.2, 0.21], roughness: 0.45, clearcoat: 0.5 }),
+    gloss: make({ baseColor: [0.006, 0.006, 0.007], roughness: 0.12, clearcoat: 1 }),
+    lens: make({ baseColor: [0.02, 0.02, 0.022], roughness: 0.04, opacity: 0.08 }),
+    brakeLens: glow([0.09, 0.001, 0.0005], [0.16, 0.004, 0.004]),
+    lampHousing: make({ baseColor: [0.62, 0.62, 0.64], roughness: 0.16, metallic: 0.9 }),
     headLens: glow([26, 27, 30], [0.5, 0.5, 0.5]),
     tailGlow: glow([5, 0.06, 0.03], [0.2, 0.01, 0.01]),
     indicator: glow([0.5, 0.16, 0.01], AMBER),
@@ -113,8 +132,10 @@ function carMaterials(engine: Engine, shared: Materials, lit: boolean) {
   };
   const wheels = {
     tyre: shared.rubber,
-    rim: make({ baseColor: [0.38, 0.39, 0.41], roughness: 0.26, metallic: 1 }),
-    disc: make({ baseColor: [0.16, 0.16, 0.17], roughness: 0.4, metallic: 1 }),
+    // Lacquered alloy: the part that is not metallic keeps it visible where there is little to mirror.
+    rim: make({ baseColor: [0.46, 0.47, 0.49], roughness: 0.28, metallic: 0.6, clearcoat: 0.6 }),
+    disc: make({ baseColor: [0.3, 0.3, 0.31], roughness: 0.36, metallic: 0.75 }),
+    caliper: make({ baseColor: [0.62, 0.33, 0.01], roughness: 0.35, clearcoat: 1 }),
   };
   return { body, wheels };
 }
@@ -125,7 +146,10 @@ function addCars(
   mats: ReturnType<typeof carMaterials>,
   paints: readonly Paint[],
   transforms: Transforms,
+  /** One matrix per wheel, see `caliperMatrices`. */
+  calipers: Transforms,
   count: number,
+  driven: boolean,
 ): void {
   const bodies = Uint32Array.from({ length: count }, (_, i) => i * PARTS);
   paints.forEach((p, i) => {
@@ -140,6 +164,7 @@ function addCars(
     engine.addBatch({ mesh: meshes.body.paint, material, transforms, instances });
   });
   for (const key of SHARED) {
+    if (key === "driver" && !driven) continue;
     const castsShadow = key === "glass" || key === "trim";
     engine.addBatch({
       mesh: meshes.body[key],
@@ -164,17 +189,66 @@ function addCars(
       });
     }
   }
+  for (const right of [0, 1] as const) {
+    engine.addBatch({
+      mesh: meshes.wheels.caliper[right],
+      material: mats.wheels.caliper,
+      transforms: calipers,
+      instances: Uint32Array.from({ length: count * 2 }, (_, i) => i * 2 + right),
+      castsShadow: false,
+    });
+  }
+}
+
+/** Calipers steer with their wheel but do not turn: its axle, with the body's up. Zero stays zero. */
+function caliperMatrices(m: Float32Array, out: Float32Array, cars: number): void {
+  for (let car = 0; car < cars; car++) {
+    const body = car * PARTS * 16;
+    for (let w = 0; w < 4; w++) {
+      const from = body + (1 + w) * 16;
+      const to = (car * 4 + w) * 16;
+      const [ax, ay, az] = [m[from]!, m[from + 1]!, m[from + 2]!];
+      let [ux, uy, uz] = [m[body + 4]!, m[body + 5]!, m[body + 6]!];
+      const along = ax * ux + ay * uy + az * uz;
+      ux -= along * ax;
+      uy -= along * ay;
+      uz -= along * az;
+      const scale = 1 / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1);
+      ux *= scale;
+      uy *= scale;
+      uz *= scale;
+      out[to] = ax;
+      out[to + 1] = ay;
+      out[to + 2] = az;
+      out[to + 4] = ux;
+      out[to + 5] = uy;
+      out[to + 6] = uz;
+      out[to + 8] = ay * uz - az * uy;
+      out[to + 9] = az * ux - ax * uz;
+      out[to + 10] = ax * uy - ay * ux;
+      for (let i = 12; i < 16; i++) out[to + i] = m[from + i]!;
+    }
+  }
 }
 
 /** The eight players' cars with every lamp, and parked ones at `parking`. */
 export function createCars(engine: Engine, shared: Materials, parking: readonly Place[]): Part {
   const meshes = upload(engine);
   const transforms = engine.createTransforms(MAX_CARS * PARTS);
-  addCars(engine, meshes, carMaterials(engine, shared, true), PAINTS, transforms, MAX_CARS);
+  const caliperData = new Float32Array(MAX_CARS * 4 * 16);
+  const calipers = engine.createTransforms(MAX_CARS * 4);
+  const lit = carMaterials(engine, shared, true);
+  addCars(engine, meshes, lit, PAINTS, transforms, calipers, MAX_CARS, true);
 
   const still = engine.createTransforms(parking.length * PARTS);
-  still.write(parkedMatrices(parking));
-  addCars(engine, meshes, carMaterials(engine, shared, false), PARKED, still, parking.length);
+  const parked = parkedMatrices(parking);
+  still.write(parked);
+  const stillData = new Float32Array(parking.length * 4 * 16);
+  caliperMatrices(parked, stillData, parking.length);
+  const stillCalipers = engine.createTransforms(parking.length * 4);
+  stillCalipers.write(stillData);
+  const dark = carMaterials(engine, shared, false);
+  addCars(engine, meshes, dark, PARKED, still, stillCalipers, parking.length, false);
 
   const lampMatrices = new Float32Array(MAX_CARS * LAMPS * 16);
   const lamps = engine.createTransforms(MAX_CARS * LAMPS);
@@ -244,6 +318,8 @@ export function createCars(engine: Engine, shared: Materials, parking: readonly 
     update({ sim, dt, time }: GameFrame): void {
       const m = sim.transforms;
       transforms.write(m);
+      caliperMatrices(m, caliperData, MAX_CARS);
+      calipers.write(caliperData);
       for (let car = 0; car < MAX_CARS; car++) {
         const t = car * TELEMETRY_STRIDE;
         const from = car * PARTS * 16;

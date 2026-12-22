@@ -30,7 +30,7 @@ function setup() {
   /** Channel 1 is green, 2 blue, 0 red. */
   const color = (light: number, channel: number, car = 0): number =>
     lights.data[(car * 5 + light) * LIGHT_FLOATS + 4 + channel] ?? 0;
-  const lamp = (slot: number): boolean => (writes[2]?.[slot * 16 + 15] ?? 0) > 0;
+  const lamp = (slot: number): boolean => (writes[4]?.[slot * 16 + 15] ?? 0) > 0;
   return { lights, telemetry, tick, color, lamp };
 }
 

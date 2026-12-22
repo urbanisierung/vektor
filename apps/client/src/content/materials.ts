@@ -37,7 +37,8 @@ export function createMaterials(engine: Engine) {
     }),
     floor: make({
       baseColor: [0.2, 0.2, 0.21],
-      roughness: 1,
+      // A sealed slab, smoother than its texture: damp concrete still smears the lamps above it.
+      roughness: 0.78,
       layer: Layer.floor,
       tiling: 0.125,
       porosity: 1,

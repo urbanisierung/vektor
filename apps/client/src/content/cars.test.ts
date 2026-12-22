@@ -8,7 +8,8 @@ test("car meshes are sound, on budget and inside the collider's footprint", () =
   let triangles = 0;
   for (const [name, mesher] of parts) {
     for (const crease of [0, 36]) expect(meshProblem(mesher.build(crease)), name).toBe(null);
-    if (name !== "tyre" && name !== "rim" && name !== "disc") triangles += mesher.triangles;
+    if (name !== "tyre" && name !== "rim" && name !== "disc" && name !== "caliper")
+      triangles += mesher.triangles;
     else triangles += mesher.triangles * 4;
   }
   expect(triangles).toBeGreaterThan(15_000);

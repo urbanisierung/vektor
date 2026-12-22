@@ -276,7 +276,8 @@ fn floorSlab(uv: vec2f, px: f32) -> Surf {
   var hue = mix(vec3f(1.035, 1.0, 0.95), vec3f(0.96, 0.99, 1.03), clamp(0.5 + 1.8 * cloud, 0.0, 1.0));
   var rough = 0.5 + mid * 0.12 + s * 0.06 - cloud * 0.08;
   var relief = s * 0.1 + mid * 0.5 + speck * 0.08;
-  var height = basins(uv, 55u) + mid * 0.03;
+  // Low overall: rain is carried in by the cars, so much of the slab stands under water.
+  var height = clamp(basins(uv, 55u) * 0.8 - 0.12, 0.0, 1.0) + mid * 0.03;
   var occ = 1.0;
 
   let tyre = tyreArcs(uv, px) * (0.75 + 0.5 * noise(uv, vec2i(150, 150), 56u));
