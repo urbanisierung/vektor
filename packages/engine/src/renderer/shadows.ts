@@ -343,6 +343,7 @@ export function createShadows(
     allocator = createTileAllocator(staticSide / size);
     held.fill(0);
     ready.fill(0);
+    dirty.fill(0);
     allocateAll();
   };
 
