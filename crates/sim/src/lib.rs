@@ -8,6 +8,7 @@ pub mod level;
 pub mod mode;
 pub mod predict;
 pub mod protocol;
+pub mod tyre;
 pub mod vehicle;
 pub mod world;
 
