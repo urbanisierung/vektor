@@ -4,18 +4,23 @@ use std::future::Future;
 use std::io::{self, IoSlice};
 use std::pin::Pin;
 use std::sync::Arc;
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
 use axum::Router;
+use hyper::Request;
+use hyper::body::Incoming;
 use hyper::server::conn::http1;
+use hyper::service::{Service, service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinSet;
-use tokio::time::{sleep, timeout};
+use tokio::time::{Instant, Sleep, sleep, timeout};
+
+use crate::peers::Peer;
 
 /// Connections allowed beyond the WebSocket cap, for plain HTTP requests.
 pub const HTTP_SPARE: usize = 256;
@@ -28,6 +33,8 @@ pub struct Limits {
     pub connections: usize,
     /// For a whole request head, from the accept or from the previous response.
     pub header: Duration,
+    /// Without a byte accepted while data waits, before the client counts as gone.
+    pub write: Duration,
     /// For requests in flight at shutdown.
     pub drain: Duration,
 }
@@ -37,6 +44,7 @@ impl Limits {
         Self {
             connections,
             header: Duration::from_secs(10),
+            write: Duration::from_secs(30),
             drain: Duration::from_secs(5),
         }
     }
@@ -63,8 +71,8 @@ pub async fn serve(
             Some(_) = tasks.join_next() => continue,
             accepted = listener.accept() => accepted,
         };
-        let stream = match accepted {
-            Ok((stream, _)) => stream,
+        let (stream, peer) = match accepted {
+            Ok((stream, address)) => (stream, Peer(address.ip())),
             Err(error) => {
                 tracing::warn!(%error, "accept failed");
                 sleep(ACCEPT_PAUSE).await;
@@ -79,11 +87,17 @@ pub async fn serve(
         let _ = stream.set_nodelay(true);
         let io = TokioIo::new(Counted {
             stream,
+            write: limits.write,
+            timer: None,
+            waiting: false,
             _permit: permit,
         });
-        let connection = http
-            .serve_connection(io, TowerToHyperService::new(router.clone()))
-            .with_upgrades();
+        let app = TowerToHyperService::new(router.clone());
+        let service = service_fn(move |mut request: Request<Incoming>| {
+            request.extensions_mut().insert(peer);
+            app.call(request)
+        });
+        let connection = http.serve_connection(io, service).with_upgrades();
         let mut closed = closed.clone();
         tasks.spawn(async move {
             tokio::pin!(connection);
@@ -103,10 +117,60 @@ pub async fn serve(
     .await;
 }
 
-/// A stream that holds its place under the cap until it is closed, also after an upgrade.
+/// A stream that holds its place under the cap until it is closed, also after an upgrade. Writes
+/// fail when the peer takes nothing for `write`.
 struct Counted {
     stream: TcpStream,
+    write: Duration,
+    /// Made for the first write that has to wait, then used again.
+    timer: Option<Pin<Box<Sleep>>>,
+    /// `timer` runs: data waits and nothing was accepted since it started.
+    waiting: bool,
     _permit: OwnedSemaphorePermit,
+}
+
+impl Counted {
+    /// Passes on the result of a write of `bufs`, or ends a wait that was too long.
+    fn or_too_long(
+        &mut self,
+        cx: &mut Context<'_>,
+        result: Poll<io::Result<usize>>,
+        bufs: &[IoSlice<'_>],
+    ) -> Poll<io::Result<usize>> {
+        if result.is_ready() {
+            self.waiting = false;
+            return result;
+        }
+        let write = self.write;
+        let timer = self.timer.get_or_insert_with(|| Box::pin(sleep(write)));
+        if !self.waiting {
+            timer.as_mut().reset(Instant::now() + write);
+            self.waiting = true;
+        }
+        ready!(timer.as_mut().poll(cx));
+        self.waiting = false;
+        Poll::Ready(match write_now(&self.stream, bufs) {
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => Err(io::ErrorKind::TimedOut.into()),
+            result => result,
+        })
+    }
+}
+
+/// Writes without asking tokio, which waits until the kernel reports the socket as writable: on
+/// Linux when a third of a buffer of up to megabytes is free, too long for a slow download.
+#[cfg(unix)]
+fn write_now(stream: &TcpStream, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+    use std::io::Write;
+    use std::os::fd::AsFd;
+
+    // A second descriptor of the same non-blocking socket, closed again right away.
+    let socket = stream.as_fd().try_clone_to_owned()?;
+    std::net::TcpStream::from(socket).write_vectored(bufs)
+}
+
+#[cfg(not(unix))]
+fn write_now(_: &TcpStream, _: &[IoSlice<'_>]) -> io::Result<usize> {
+    Err(io::ErrorKind::WouldBlock.into())
 }
 
 impl AsyncRead for Counted {
@@ -125,7 +189,8 @@ impl AsyncWrite for Counted {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.stream).poll_write(cx, buf)
+        let result = Pin::new(&mut self.stream).poll_write(cx, buf);
+        self.or_too_long(cx, result, &[IoSlice::new(buf)])
     }
 
     fn poll_write_vectored(
@@ -133,7 +198,8 @@ impl AsyncWrite for Counted {
         cx: &mut Context<'_>,
         bufs: &[IoSlice<'_>],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.stream).poll_write_vectored(cx, bufs)
+        let result = Pin::new(&mut self.stream).poll_write_vectored(cx, bufs);
+        self.or_too_long(cx, result, bufs)
     }
 
     fn is_write_vectored(&self) -> bool {
@@ -154,10 +220,11 @@ mod tests {
     use std::net::SocketAddr;
     use std::time::Duration;
 
+    use axum::routing::get;
     use futures_util::{SinkExt, StreamExt};
     use sim::protocol::{MAX_PACKET, Packet, VERSION, decode, encode};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::{TcpListener, TcpStream};
+    use tokio::net::{TcpListener, TcpSocket, TcpStream};
     use tokio::sync::oneshot;
     use tokio::task::JoinHandle;
     use tokio::time::{sleep, timeout};
@@ -172,10 +239,15 @@ mod tests {
     const WAIT: Duration = Duration::from_secs(5);
     const HEALTHZ: &[u8] = b"GET /healthz HTTP/1.1\r\nhost: a\r\n\r\n";
 
+    /// More than the socket buffers of both sides hold.
+    const BIG: usize = 16 << 20;
+    const GET_BIG: &[u8] = b"GET /big HTTP/1.1\r\nhost: a\r\nconnection: close\r\n\r\n";
+
     async fn start(limits: Limits) -> (SocketAddr, oneshot::Sender<()>, JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let router = crate::app::router(None, None, Net::new(1, None));
+        let router = crate::app::router(None, None, Net::new(1, None))
+            .route("/big", get(|| async { vec![0u8; BIG] }));
         let (stop, stopped) = oneshot::channel::<()>();
         let task = tokio::spawn(serve(listener, router, limits, async {
             let _ = stopped.await;
@@ -187,6 +259,7 @@ mod tests {
         Limits {
             connections,
             header,
+            write: LONG,
             drain: SHORT,
         }
     }
@@ -266,6 +339,54 @@ mod tests {
         let reply = timeout(WAIT, client.next()).await.unwrap().unwrap();
         let welcome = decode(&reply.unwrap().into_data());
         assert!(matches!(welcome, Some(Packet::Welcome { .. })));
+    }
+
+    fn write_limit(write: Duration) -> Limits {
+        Limits {
+            write,
+            ..limits(1, LONG)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_client_that_stops_reading_loses_its_place() {
+        let (addr, _stop, _task) = start(write_limit(SHORT)).await;
+        let _stuck = open(addr, GET_BIG).await;
+        timeout(WAIT, async {
+            loop {
+                let mut next = open(addr, b"").await;
+                let _ = next.write_all(HEALTHZ).await;
+                if matches!(next.read(&mut [0]).await, Ok(1)) {
+                    break;
+                }
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the place is still taken");
+    }
+
+    /// Slower than the kernel reports a full socket as writable again, but never still.
+    #[tokio::test]
+    async fn a_slow_download_that_moves_is_finished() {
+        let (addr, _stop, _task) = start(write_limit(Duration::from_millis(300))).await;
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.set_recv_buffer_size(64 * 1024).unwrap();
+        let mut stream = socket.connect(addr).await.unwrap();
+        stream.write_all(GET_BIG).await.unwrap();
+        let (mut got, mut buf) = (0, vec![0; 64 * 1024]);
+        loop {
+            let n = timeout(WAIT, stream.read(&mut buf)).await.unwrap().unwrap();
+            if n == 0 {
+                break;
+            }
+            got += n;
+            // The first part slowly, the rest at once.
+            if got < 4 << 20 {
+                sleep(Duration::from_millis(20)).await;
+            }
+        }
+        assert!(got > BIG, "cut after {got} bytes");
     }
 
     #[tokio::test]

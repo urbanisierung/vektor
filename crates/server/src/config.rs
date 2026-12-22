@@ -4,10 +4,13 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use crate::app::OriginLock;
+use axum::http::HeaderName;
 use tracing_subscriber::filter::LevelFilter;
 
 const DEFAULT_PORT: u16 = 8080;
 const DEFAULT_MAX_ROOMS: usize = 16;
+/// One full room from one household or office.
+pub const DEFAULT_MAX_PER_ADDRESS: usize = 8;
 /// Far beyond one machine; keeps the connection limit computable.
 const MAX_ROOMS_LIMIT: usize = 10_000;
 
@@ -34,6 +37,12 @@ pub struct Config {
     pub origin_lock: Option<OriginLock>,
     /// Most rooms of eight players at once (`MAX_ROOMS`, default 16).
     pub max_rooms: usize,
+    /// Most game sessions of one client address, loopback excepted (`MAX_PER_ADDRESS`, default 8,
+    /// 0: no limit).
+    pub max_per_address: usize,
+    /// Header with the client address (`CLIENT_IP_HEADER`, unset: the TCP peer). Only for a proxy
+    /// that always sets it.
+    pub client_ip_header: Option<HeaderName>,
     /// Origins that may open `/ws` (`ALLOWED_ORIGINS`, comma list; unset: same host only).
     pub allowed_origins: Option<Vec<String>>,
     /// WebTransport (`WT_PORT`, unset: off; `WT_CERT` + `WT_KEY`, both or neither).
@@ -85,6 +94,17 @@ impl Config {
                     format!("MAX_ROOMS must be a number from 1 to {MAX_ROOMS_LIMIT}, got {v:?}")
                 })?,
         };
+        let max_per_address = match lookup("MAX_PER_ADDRESS") {
+            None => DEFAULT_MAX_PER_ADDRESS,
+            Some(v) => v.parse().map_err(|_| {
+                format!("MAX_PER_ADDRESS must be a number, 0 for no limit, got {v:?}")
+            })?,
+        };
+        let client_ip_header = lookup("CLIENT_IP_HEADER")
+            .filter(|v| !v.is_empty())
+            .map(|v| HeaderName::from_bytes(v.as_bytes()))
+            .transpose()
+            .map_err(|_| "CLIENT_IP_HEADER must be a valid header name".to_owned())?;
         let allowed_origins = lookup("ALLOWED_ORIGINS")
             .map(|v| {
                 v.split(',')
@@ -118,6 +138,8 @@ impl Config {
         Ok(Self {
             web_transport,
             max_rooms,
+            max_per_address,
+            client_ip_header,
             allowed_origins,
             port,
             origin_lock,
@@ -178,6 +200,20 @@ mod tests {
         assert_eq!(origins, ["https://a.test", "https://b.test"]);
         let err = Config::from_lookup(|k| (k == "MAX_ROOMS").then(|| "0".to_owned())).unwrap_err();
         assert!(err.contains("MAX_ROOMS"), "{err}");
+    }
+
+    #[test]
+    fn address_limit_and_header() {
+        let config = lookup(&[]).unwrap();
+        assert_eq!((config.max_per_address, config.client_ip_header), (8, None));
+        let vars = [("MAX_PER_ADDRESS", "0"), ("CLIENT_IP_HEADER", "X-Real-IP")];
+        let config = lookup(&vars).unwrap();
+        assert_eq!(config.max_per_address, 0);
+        assert_eq!(config.client_ip_header.unwrap(), "x-real-ip");
+        for bad in [("MAX_PER_ADDRESS", "-1"), ("CLIENT_IP_HEADER", "a b")] {
+            let err = lookup(&[bad]).unwrap_err();
+            assert!(err.contains(bad.0), "{err}");
+        }
     }
 
     #[test]

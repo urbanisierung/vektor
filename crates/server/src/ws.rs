@@ -1,7 +1,8 @@
-//! `GET /ws`: the origin check, the connection cap and the upgrade.
+//! `GET /ws`: the origin check, the connection limits and the upgrade.
 
 use std::sync::Arc;
 
+use axum::Extension;
 use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -12,7 +13,9 @@ use sim::MAX_CARS;
 use sim::protocol::MAX_PACKET;
 use tokio::sync::Semaphore;
 
+use crate::config::DEFAULT_MAX_PER_ADDRESS;
 use crate::hub::Hub;
+use crate::peers::{Peer, Peers};
 use crate::session::{self, Link};
 
 /// Connections allowed beyond the seats, so a full server can still say it is full.
@@ -24,6 +27,8 @@ pub struct Net {
     pub(crate) hub: Arc<Hub>,
     /// Connections of either transport.
     pub(crate) limit: Arc<Semaphore>,
+    /// Connections of either transport, per client address.
+    pub(crate) peers: Arc<Peers>,
     pub(crate) origins: Option<Arc<[String]>>,
     /// The body of `GET /ws/info`.
     info: Arc<str>,
@@ -35,6 +40,7 @@ impl Net {
         Self {
             hub: Hub::new(max_rooms),
             limit: Arc::new(Semaphore::new(max_rooms * MAX_CARS + SPARE)),
+            peers: Arc::new(Peers::new(DEFAULT_MAX_PER_ADDRESS, None)),
             origins: origins.map(Into::into),
             info: r#"{"webTransport":null}"#.into(),
         }
@@ -85,6 +91,7 @@ pub async fn info(State(net): State<Net>) -> impl IntoResponse {
 
 pub async fn upgrade(
     State(net): State<Net>,
+    Extension(Peer(peer)): Extension<Peer>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
@@ -94,6 +101,9 @@ pub async fn upgrade(
     if !origin_allowed(net.origins.as_deref(), origin, host, false) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let Some(place) = net.peers.enter(net.peers.client(&headers, peer)) else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
     let Ok(permit) = Arc::clone(&net.limit).try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -106,13 +116,17 @@ pub async fn upgrade(
         .write_buffer_size(0)
         .on_upgrade(move |socket| async move {
             session::run(Link::Ws(Box::new(socket)), &net.hub).await;
-            drop(permit);
+            drop((permit, place));
         })
 }
 
 #[cfg(test)]
 mod tests {
-    use axum::http::HeaderValue;
+    use std::future::pending;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use axum::http::{HeaderName, HeaderValue};
     use futures_util::{SinkExt, StreamExt};
     use sim::input::Input;
     use sim::protocol::{MAX_INPUTS, MAX_PACKET, Packet, VERSION, decode, encode};
@@ -121,7 +135,7 @@ mod tests {
     use tokio_tungstenite::tungstenite::{Error, Message};
     use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
-    use super::{Net, origin_allowed};
+    use super::{Net, Peers, origin_allowed};
 
     fn allowed(list: Option<&[&str]>, origin: Option<&str>, host: &str) -> bool {
         let list: Option<Vec<String>> = list.map(|l| l.iter().map(|s| (*s).to_owned()).collect());
@@ -172,7 +186,8 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let app = crate::app::router(None, None, net);
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let limits = crate::serve::Limits::new(100);
+        tokio::spawn(crate::serve::serve(listener, app, limits, pending()));
         format!("ws://{addr}/ws")
     }
 
@@ -261,5 +276,37 @@ mod tests {
         assert_eq!(limit.available_permits(), 72);
         let _all = limit.acquire_many_owned(72).await.unwrap();
         assert_eq!(status(url.as_str()).await, 503);
+    }
+
+    #[tokio::test]
+    async fn one_address_gets_429_over_its_limit_until_a_session_ends() {
+        let mut net = Net::new(1, None);
+        let header = HeaderName::from_static("x-client");
+        net.peers = Arc::new(Peers::new(1, Some(header)));
+        let limit = net.limit.clone();
+        let url = serve(net).await;
+        let from = |address: &'static str| {
+            let mut request = url.as_str().into_client_request().unwrap();
+            let address = HeaderValue::from_static(address);
+            request.headers_mut().insert("x-client", address);
+            request
+        };
+        let (first, _) = connect_async(from("192.0.2.1")).await.unwrap();
+        assert_eq!(status(from("192.0.2.1")).await, 429);
+        assert_eq!(limit.available_permits(), 71);
+        let (_other, _) = connect_async(from("192.0.2.2")).await.unwrap();
+        // Without the header this is loopback, which has no limit.
+        let _local = [
+            connect_async(&url).await.unwrap(),
+            connect_async(&url).await.unwrap(),
+        ];
+        drop(first);
+        for _ in 0..500 {
+            if status(from("192.0.2.1")).await == 101 {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("the place was not given back");
     }
 }

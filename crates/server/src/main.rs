@@ -3,6 +3,7 @@ mod config;
 mod hub;
 #[cfg(test)]
 mod netsim;
+mod peers;
 mod room;
 mod serve;
 mod session;
@@ -10,9 +11,12 @@ mod ws;
 mod wt;
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
+use tracing_subscriber::filter::{LevelFilter, Targets};
+use tracing_subscriber::prelude::*;
 
 use crate::config::Config;
 
@@ -30,13 +34,15 @@ async fn main() -> ExitCode {
 }
 
 /// `<bin>` or `<bin> serve` runs the server; `<bin> migrate` applies migrations and exits. Run
-/// `migrate` as the pre-deploy step of every platform (docs/deploy.md).
+/// `migrate` as the pre-deploy step of every platform.
 async fn run(args: &[String]) -> Result<(), String> {
     let config = Config::from_env()?;
-    tracing_subscriber::fmt()
+    let json = tracing_subscriber::fmt::layer()
         .json()
-        .with_max_level(config.log_level)
-        .with_current_span(false)
+        .with_current_span(false);
+    tracing_subscriber::registry()
+        .with(json)
+        .with(log_filter(config.log_level))
         .init();
     match args.first().map(String::as_str) {
         None | Some("serve") => serve(&config).await,
@@ -47,12 +53,24 @@ async fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// Client addresses stay out of the log: the QUIC crates write them, `quinn_udp` even in warnings.
+fn log_filter(level: LevelFilter) -> Targets {
+    Targets::new()
+        .with_default(level)
+        .with_target("quinn_udp", LevelFilter::OFF)
+        .with_target("quinn_proto", level.min(LevelFilter::INFO))
+        .with_target("quinn", level.min(LevelFilter::INFO))
+        .with_target("wtransport", level.min(LevelFilter::INFO))
+}
+
 async fn serve(config: &Config) -> Result<(), String> {
     let listener = TcpListener::bind(config.bind_addr())
         .await
         .map_err(|e| format!("cannot bind {}: {e}", config.bind_addr()))?;
     tracing::info!(addr = %config.bind_addr(), "listening");
     let mut net = ws::Net::new(config.max_rooms, config.allowed_origins.clone());
+    let (max, header) = (config.max_per_address, config.client_ip_header.clone());
+    net.peers = Arc::new(peers::Peers::new(max, header));
     let limits = serve::Limits::new(net.limit.available_permits() + serve::HTTP_SPARE);
     let mut web_transport = None;
     let mut stop_web_transport = None;
@@ -117,5 +135,27 @@ async fn shutdown() {
 async fn shutdown() {
     if tokio::signal::ctrl_c().await.is_err() {
         std::future::pending::<()>().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tracing_subscriber::filter::LevelFilter;
+
+    use tracing::Level;
+
+    use super::log_filter;
+
+    #[test]
+    fn crates_that_log_client_addresses_are_kept_quiet() {
+        let filter = log_filter(LevelFilter::TRACE);
+        assert!(filter.would_enable("server::session", &Level::TRACE));
+        assert!(!filter.would_enable("quinn_udp", &Level::ERROR));
+        for target in ["quinn_proto::endpoint", "quinn::endpoint", "wtransport"] {
+            assert!(filter.would_enable(target, &Level::WARN), "{target}");
+            assert!(!filter.would_enable(target, &Level::DEBUG), "{target}");
+        }
+        let filter = log_filter(LevelFilter::ERROR);
+        assert!(!filter.would_enable("quinn_proto", &Level::WARN));
     }
 }

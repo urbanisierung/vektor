@@ -119,6 +119,11 @@ impl WebTransport {
                 incoming.retry();
                 continue;
             }
+            // Always the UDP peer: no HTTP proxy is on this path, so a header would be the client's claim.
+            let Some(place) = net.peers.enter(incoming.remote_address().ip()) else {
+                incoming.refuse();
+                continue;
+            };
             let Ok(permit) = Arc::clone(&net.limit).try_acquire_owned() else {
                 incoming.refuse();
                 continue;
@@ -128,7 +133,7 @@ impl WebTransport {
                 if let Ok(Some(connection)) = timeout(HANDSHAKE, handshake(incoming, &net)).await {
                     session::run(Link::Wt(Box::new(connection)), &net.hub).await;
                 }
-                drop(permit);
+                drop((permit, place));
             });
         }
         self.endpoint.close(VarInt::from_u32(0), b"");
@@ -152,6 +157,8 @@ async fn handshake(incoming: IncomingSession, net: &Net) -> Option<Connection> {
 
 #[cfg(test)]
 mod tests {
+    use std::net::Ipv4Addr;
+    use std::sync::Arc;
     use std::time::Duration;
 
     use sim::input::Input;
@@ -164,6 +171,7 @@ mod tests {
 
     use super::{WebTransport, bind};
     use crate::config::WtConfig;
+    use crate::peers::Peers;
     use crate::ws::Net;
 
     struct Server {
@@ -174,11 +182,15 @@ mod tests {
     }
 
     async fn server() -> Server {
+        server_with(Net::new(1, None)).await
+    }
+
+    async fn server_with(net: Net) -> Server {
         let config = WtConfig { port: 0, pem: None };
         let wt: WebTransport = bind(&config).await.unwrap();
         let (port, hash) = (wt.port(), wt.hash().unwrap());
         let (stop, stopped) = oneshot::channel::<()>();
-        let task = tokio::spawn(wt.serve(Net::new(1, None), async {
+        let task = tokio::spawn(wt.serve(net, async {
             let _ = stopped.await;
         }));
         Server {
@@ -192,7 +204,7 @@ mod tests {
     impl Server {
         async fn connect(&self, path: &str, origin: Option<&str>) -> Option<Connection> {
             let config = ClientConfig::builder()
-                .with_bind_address((std::net::Ipv4Addr::LOCALHOST, 0).into())
+                .with_bind_address((Ipv4Addr::LOCALHOST, 0).into())
                 .with_server_certificate_hashes([Sha256Digest::new(self.hash)])
                 .build();
             let url = format!("https://127.0.0.1:{}{path}", self.port);
@@ -262,6 +274,25 @@ mod tests {
         let wait = Duration::from_secs(5);
         timeout(wait, server.task).await.unwrap().unwrap();
         timeout(wait, client.closed()).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn sessions_over_the_address_limit_are_refused() {
+        let mut net = Net::new(1, None);
+        net.peers = Arc::new(Peers::counting_loopback(1));
+        // The other transport uses the same count.
+        let elsewhere = net.peers.enter(Ipv4Addr::LOCALHOST.into()).unwrap();
+        let server = server_with(net).await;
+        assert!(server.connect("/ws", None).await.is_none());
+        drop(elsewhere);
+        let first = server.connect("/ws", None).await.unwrap();
+        assert!(server.connect("/ws", None).await.is_none());
+        first.close(0u32.into(), b"");
+        timeout(Duration::from_secs(5), async {
+            while server.connect("/ws", None).await.is_none() {}
+        })
+        .await
+        .expect("the place was not given back");
     }
 
     #[tokio::test]
