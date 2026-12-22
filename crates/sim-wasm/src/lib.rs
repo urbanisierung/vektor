@@ -250,3 +250,58 @@ pub extern "C" fn disconnect() {
 pub extern "C" fn rejected() -> u32 {
     with(|s| s.client.rejected.map_or(0, |r| r as u32 + 1))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        car::Car,
+        glam::Vec3,
+        mode::Match,
+        protocol::{Packet, Snapshot, VERSION, encode},
+    };
+
+    #[test]
+    fn telemetry_shows_the_pedals_of_other_cars() {
+        let mut s = State::new();
+        let receive = |s: &mut State, packet: Packet| {
+            let mut buf = [0; MAX_PACKET];
+            let n = encode(&packet, &mut buf);
+            s.client.receive(&buf[..n]);
+        };
+        let mut cars = [Car::default(); MAX_CARS];
+        cars[0] = Car::at(Vec3::ZERO, 0.0);
+        cars[3] = Car::at(Vec3::X * 8.0, 0.0);
+        let mut inputs = [Input::default(); MAX_CARS];
+        inputs[3] = Input {
+            brake: 255,
+            buttons: BTN_HANDBRAKE,
+            ..Input::default()
+        };
+        let (version, slot, tick) = (VERSION, 0, 100);
+        receive(
+            &mut s,
+            Packet::Welcome {
+                version,
+                slot,
+                tick,
+            },
+        );
+        receive(&mut s, Packet::Pong { stamp: 0, tick });
+        receive(
+            &mut s,
+            Packet::Snapshot(Snapshot {
+                tick,
+                input_tick: tick,
+                game: Match::default(),
+                cars,
+                inputs,
+            }),
+        );
+        s.step();
+        s.view(1.0);
+        let pedals = |slot: usize| s.telemetry[slot * TELEMETRY..][6..9].to_vec();
+        assert_eq!(pedals(3), [0.0, 1.0, 1.0]);
+        assert_eq!(pedals(0), [0.0, 0.0, 0.0]);
+    }
+}

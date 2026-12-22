@@ -32,16 +32,13 @@ const sim = await loadSim(
   await readFile(new URL("../../../../packages/sim-wasm/dist/sim.wasm", import.meta.url)),
 );
 const boxes = levelBoxes(sim.boxes, sim.boxCount);
-const started = performance.now();
 const meshes = garageKit(boxes, fakeMaterials())
   .meshes()
   .map((m) => m.data);
-const millis = performance.now() - started;
 
 test("meshes are sound and within budget", () => {
   for (const m of meshes) expect(meshProblem(m)).toBe(null);
   const triangles = meshes.reduce((n, m) => n + m.indices.length / 3, 0);
-  console.log(`garage: ${triangles} triangles, ${millis.toFixed(0)} ms, ${meshes.length} meshes`);
   expect(triangles).toBeLessThan(350_000);
 });
 

@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { meshProblem } from "./mesh.check";
 import { streetKit, streetParking } from "./street";
-import type { StreetMaterials } from "./street-kit";
+import { SKY_BANDS, type StreetMaterials } from "./street-kit";
 
 /** Every material its own id. */
 function fakeMaterials(): StreetMaterials {
@@ -25,18 +25,17 @@ function fakeMaterials(): StreetMaterials {
     walls: some(3),
     tones: some(6),
     shops: some(3),
-    sky: some(6),
+    sky: some(SKY_BANDS),
+    ceilings: some(6),
+    shades: some(6),
   } as unknown as StreetMaterials;
 }
 
-const started = performance.now();
 const meshes = streetKit(fakeMaterials()).meshes();
-const millis = performance.now() - started;
 
 test("meshes are sound and within budget", () => {
   for (const m of meshes) expect(meshProblem(m.data)).toBe(null);
   const triangles = meshes.reduce((n, m) => n + m.data.indices.length / 3, 0);
-  console.log(`street: ${triangles} triangles, ${millis.toFixed(0)} ms, ${meshes.length} meshes`);
   expect(triangles).toBeLessThan(150_000);
 });
 
