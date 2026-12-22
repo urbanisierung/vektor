@@ -29,16 +29,20 @@ const SLOP: f32 = 0.005;
 /// Share of the overlap beyond the slop removed per substep, and its cap in m.
 const PUSH: f32 = 0.3;
 const MAX_PUSH: f32 = 0.03;
-/// m: an overlap this shallow on a second face means a corner was clipped. The face that does
-/// not oppose the motion then wins, so the car is eased past instead of stopped dead.
-const GRAZE: f32 = 0.25;
+/// m of sideways overlap with a pillar or parapet over which a clipped corner turns into a
+/// head-on hit: up to the first the car is eased past, from the second on it is stopped.
+const CLIP: (f32, f32) = (0.15, 0.42);
+/// A clipped corner is heard as at least this share of the closing speed it was eased past.
+const CLIP_HIT: f32 = 0.1;
 /// Extra cost of a vertical push between cars, so cars side by side part sideways instead of
 /// stacking.
 const CAR_LIFT_COST: f32 = 2.0;
 /// Edge axes must be this much shallower than the best face axis, which gives stable patches.
 const EDGE_BIAS: (f32, f32) = (1.05, 0.005);
-/// Scrape events on slabs below this strength are just resting.
-const SLAB_SCRAPE: f32 = 0.05;
+/// A contact is worth an event if it slides faster than this (m/s) or hits harder than
+/// HARD_HIT (impulse / mass, m/s). Resting, wedged and pushing contacts do neither.
+const SLIDE_SPEED: f32 = 1.0;
+const HARD_HIT: f32 = 0.5;
 const MAX_CONTACTS: usize = 160;
 
 /// An oriented box.
@@ -77,6 +81,14 @@ impl Obb {
         (0..3)
             .map(|i| self.axes[i].abs() * self.half[i])
             .sum::<Vec3>()
+    }
+
+    /// The point of the box nearest to `p`.
+    fn closest(&self, p: Vec3) -> Vec3 {
+        let d = p - self.center;
+        (0..3).fold(self.center, |q, i| {
+            q + self.axes[i] * d.dot(self.axes[i]).clamp(-self.half[i], self.half[i])
+        })
     }
 
     /// Centre of the edge along axis `i` that lies furthest towards `n`.
@@ -146,45 +158,81 @@ pub(crate) fn overlaps(center: Vec3, rot: Quat, half: Vec3, b: (Vec3, Quat, Vec3
     overlaps_on_axes(&Obb::new(center, rot, half), &Obb::new(b.0, b.1, b.2)).is_some()
 }
 
-/// Picks the axis to push along. `velocity` is that of `a` relative to `b`.
+/// The shallowest axis to push along.
 fn choose(
     candidates: &[Option<Candidate>; 15],
-    velocity: Vec3,
     lift_cost: f32,
     allowed: impl Fn(Vec3) -> bool,
 ) -> Option<Candidate> {
     let cost = |c: &Candidate| c.overlap * (1.0 + lift_cost * c.normal.y.abs());
     let mut face: Option<Candidate> = None;
     let mut edge: Option<Candidate> = None;
-    let mut graze: Option<(f32, Candidate)> = None;
     for c in candidates.iter().flatten().filter(|c| allowed(c.normal)) {
-        let is_edge = matches!(c.axis, Axis::Edge(..));
-        let best = if is_edge { &mut edge } else { &mut face };
+        let best = if matches!(c.axis, Axis::Edge(..)) {
+            &mut edge
+        } else {
+            &mut face
+        };
         // A later axis must be clearly better, so the choice does not flicker between equals.
         if best.is_none_or(|b| cost(c) < cost(&b) - 1e-4) {
             *best = Some(*c);
         }
-        if !is_edge && c.overlap < GRAZE {
-            let closing = velocity.dot(c.normal).abs();
-            if graze.is_none_or(|(v, b)| {
-                closing < v - 0.5 || (closing < v + 0.5 && cost(c) < cost(&b) - 1e-4)
-            }) {
-                graze = Some((closing, *c));
-            }
-        }
     }
-    let face = graze.map(|g| g.1).or(face);
-    // After a clipped corner, an edge must not bring the head-on direction back.
-    let eases = |e: &Candidate, f: &Candidate| {
-        graze.is_none() || velocity.dot(e.normal).abs() < velocity.dot(f.normal).abs() + 0.5
-    };
     match (face, edge) {
-        (Some(f), Some(e)) if cost(&e) * EDGE_BIAS.0 + EDGE_BIAS.1 < cost(&f) && eases(&e, &f) => {
-            Some(e)
-        }
+        (Some(f), Some(e)) if cost(&e) * EDGE_BIAS.0 + EDGE_BIAS.1 < cost(&f) => Some(e),
         (None, e) => e,
         (f, _) => f,
     }
+}
+
+/// A corner clipping an upright obstacle.
+struct Clip {
+    /// The face that opposes the motion least, and the one that opposes it most.
+    side: Candidate,
+    head: Candidate,
+    /// 0 pushes along the side face, 1 along the head-on face.
+    weight: f32,
+    /// m/s towards the head-on face.
+    closing: f32,
+}
+
+/// `plain` is what `choose` picked, `velocity` that of the car.
+fn clip_corner(
+    candidates: &[Option<Candidate>; 15],
+    plain: Candidate,
+    velocity: Vec3,
+) -> Option<Clip> {
+    let closing = |c: &Candidate| -velocity.dot(c.normal);
+    let mut side: Option<Candidate> = None;
+    let mut head: Option<Candidate> = None;
+    for c in candidates.iter().flatten() {
+        let shallow = c.overlap < CLIP.1;
+        if matches!(c.axis, Axis::Edge(..))
+            || c.normal.y.abs() > 0.5
+            || !(shallow || c.axis == plain.axis)
+        {
+            continue;
+        }
+        if shallow
+            && side.is_none_or(|b| {
+                // Signed: a face the car is already leaving stays the way out.
+                let (new, old) = (closing(c), closing(&b));
+                new < old - 0.5 || (new < old + 0.5 && c.overlap < b.overlap - 1e-4)
+            })
+        {
+            side = Some(*c);
+        }
+        if head.is_none_or(|b| closing(c) > closing(&b) + 1e-4) {
+            head = Some(*c);
+        }
+    }
+    let (side, head) = (side?, head?);
+    (closing(&head) - closing(&side) > 1.0).then(|| Clip {
+        side,
+        head,
+        weight: ((side.overlap - CLIP.0) / (CLIP.1 - CLIP.0)).clamp(0.0, 1.0),
+        closing: closing(&head).max(0.0),
+    })
 }
 
 /// Up to four points of a manifold.
@@ -300,7 +348,9 @@ fn manifold(a: &Obb, b: &Obb, c: Candidate) -> Manifold {
         }
     }
     if m.len == 0 {
-        m.add(incident.support_edge(k, -out), c.overlap);
+        // Clipped away: take the point of the car nearest to its own centre's foot on the
+        // other box. An edge centre of a long wall could be far from the car.
+        m.add(a.closest(b.closest(a.center)), c.overlap);
     }
     m
 }
@@ -353,6 +403,10 @@ struct Contact {
     depth: f32,
     bounce: f32,
     impulse: f32,
+    /// Strength to report at least, for a hit the normal was turned away from.
+    hit: f32,
+    /// m/s along the surface before solving.
+    slide: f32,
     /// Friction impulse along the two tangents.
     friction: Vec2,
     pushed: f32,
@@ -378,8 +432,15 @@ struct Contacts {
 }
 
 impl Contacts {
+    fn new() -> Self {
+        Self {
+            list: [Contact::default(); MAX_CONTACTS],
+            len: 0,
+        }
+    }
+
     /// Drops the shallowest when full.
-    fn add(&mut self, a: usize, other: u16, normal: Vec3, m: &Manifold) {
+    fn add(&mut self, a: usize, other: u16, normal: Vec3, m: &Manifold, hit: f32) {
         for &(pos, depth) in m.points() {
             let c = Contact {
                 a: a as u8,
@@ -387,6 +448,7 @@ impl Contacts {
                 pos,
                 normal,
                 depth,
+                hit,
                 ..Contact::default()
             };
             if self.len < MAX_CONTACTS {
@@ -434,9 +496,26 @@ fn collect(cars: &[Car], start: &[(Vec3, Vec3)], level: &Level, out: &mut Contac
                     along.abs() <= 0.1 || !sides[usize::from(along > 0.0)]
                 })
             };
-            if let Some(c) = choose(&axes, start[slot].0, 0.0, open) {
-                out.add(slot, index as u16, c.normal, &manifold(&a, &obb, c));
+            let Some(c) = choose(&axes, 0.0, open) else {
+                continue;
+            };
+            let clip = matches!(b.kind, BoxKind::Pillar | BoxKind::Parapet)
+                .then(|| clip_corner(&axes, c, start[slot].0))
+                .flatten();
+            let Some(clip) = clip else {
+                out.add(slot, index as u16, c.normal, &manifold(&a, &obb, c), 0.0);
+                continue;
+            };
+            let w = clip.weight;
+            let normal = clip.side.normal.lerp(clip.head.normal, w).normalize();
+            let face = if w < 0.5 { clip.side } else { clip.head };
+            let mut m = manifold(&a, &obb, face);
+            // The push-out must not use the deeper face's overlap along the other one.
+            let deepest = clip.side.overlap + (clip.head.overlap - clip.side.overlap) * w;
+            for p in &mut m.points[..m.len] {
+                p.1 = p.1.min(deepest);
             }
+            out.add(slot, index as u16, normal, &m, CLIP_HIT * clip.closing);
         }
         // The bounds are walls without a top, at the outer face of the parapets.
         for (axis, limit) in [(0, level.bounds.x), (2, level.bounds.y)] {
@@ -456,7 +535,7 @@ fn collect(cars: &[Car], start: &[(Vec3, Vec3)], level: &Level, out: &mut Contac
                         m.add(p, depth);
                     }
                 }
-                out.add(slot, BOUNDS, Vec3::AXES[axis] * -side, &m);
+                out.add(slot, BOUNDS, Vec3::AXES[axis] * -side, &m, 0.0);
             }
         }
         for (second, other) in cars.iter().enumerate().skip(slot + 1) {
@@ -468,10 +547,9 @@ fn collect(cars: &[Car], start: &[(Vec3, Vec3)], level: &Level, out: &mut Contac
             let Some(axes) = overlaps_on_axes(&a, &b) else {
                 continue;
             };
-            let velocity = start[slot].0 - start[second].0;
-            if let Some(c) = choose(&axes, velocity, CAR_LIFT_COST, |_| true) {
+            if let Some(c) = choose(&axes, CAR_LIFT_COST, |_| true) {
                 let m = manifold(&a, &b, c);
-                out.add(slot, CARS + second as u16, c.normal, &m);
+                out.add(slot, CARS + second as u16, c.normal, &m, 0.0);
             }
         }
     }
@@ -524,59 +602,72 @@ impl Contact {
     }
 }
 
+/// What one car has felt from one obstacle so far in a tick.
+#[derive(Clone, Copy, Default)]
+struct Felt {
+    car: u8,
+    other: u16,
+    event: Event,
+    /// The strongest impulse / mass, which gives the event its place.
+    strongest: f32,
+    slide: f32,
+    hit: f32,
+}
+
 /// Contact events of one tick, one per car and obstacle.
 pub(crate) struct Tally {
-    /// (car, obstacle, event, strongest impulse, strength it must exceed)
-    list: [(u8, u16, Event, f32, f32); MAX_EVENTS],
+    list: [Felt; MAX_EVENTS],
     len: usize,
 }
 
 impl Tally {
     pub(crate) fn new() -> Self {
         Self {
-            list: [(0, 0, Event::default(), 0.0, 0.0); MAX_EVENTS],
+            list: [Felt::default(); MAX_EVENTS],
             len: 0,
         }
     }
 
-    fn add(&mut self, c: &Contact, level: &Level) {
-        if c.impulse <= 0.0 {
+    fn add(&mut self, c: &Contact) {
+        if c.impulse <= 0.0 && c.hit <= 0.0 {
             return;
         }
         let strength = c.impulse / vehicle::MASS;
         let found = self.list[..self.len]
             .iter()
-            .position(|e| e.0 == c.a && e.1 == c.other);
+            .position(|e| e.car == c.a && e.other == c.other);
         let i = match found {
             Some(i) => i,
             None if self.len < MAX_EVENTS => {
-                self.len += 1;
-                let slab = level
-                    .boxes()
-                    .get(usize::from(c.other))
-                    .is_some_and(|b| b.kind == BoxKind::Slab);
                 let kind = if c.other_car().is_some() {
                     EventKind::Crash
                 } else {
                     EventKind::Scrape
                 };
-                let event = Event {
-                    kind,
-                    car: u32::from(c.a),
-                    ..Event::default()
+                self.list[self.len] = Felt {
+                    car: c.a,
+                    other: c.other,
+                    event: Event {
+                        kind,
+                        car: u32::from(c.a),
+                        ..Event::default()
+                    },
+                    strongest: -1.0,
+                    ..Felt::default()
                 };
-                let quiet = if slab { SLAB_SCRAPE } else { 0.0 };
-                self.list[self.len - 1] = (c.a, c.other, event, 0.0, quiet);
+                self.len += 1;
                 self.len - 1
             }
             None => return,
         };
-        let (_, _, event, strongest, _) = &mut self.list[i];
-        event.strength += strength;
-        if strength > *strongest {
-            *strongest = strength;
-            event.pos = c.pos;
-            event.normal = c.normal;
+        let felt = &mut self.list[i];
+        felt.event.strength += strength;
+        felt.slide = felt.slide.max(c.slide);
+        felt.hit = felt.hit.max(c.hit);
+        if strength > felt.strongest {
+            felt.strongest = strength;
+            felt.event.pos = c.pos;
+            felt.event.normal = c.normal;
         }
     }
 
@@ -584,8 +675,13 @@ impl Tally {
     pub(crate) fn events(&self) -> impl Iterator<Item = Event> {
         self.list[..self.len]
             .iter()
-            .filter(|e| e.2.strength > e.4)
-            .flat_map(|&(_, other, event, _, _)| {
+            .map(|felt| {
+                let mut event = felt.event;
+                event.strength = event.strength.max(felt.hit);
+                (felt, event)
+            })
+            .filter(|(felt, event)| felt.slide > SLIDE_SPEED || event.strength > HARD_HIT)
+            .flat_map(|(&Felt { other, .. }, event)| {
                 let second = other.checked_sub(CARS).map(|b| Event {
                     car: u32::from(b),
                     normal: -event.normal,
@@ -606,10 +702,7 @@ pub(crate) fn solve(
     tally: &mut Tally,
 ) -> [(Vec3, Vec3); MAX_CARS] {
     let mut pushes = [(Vec3::ZERO, Vec3::ZERO); MAX_CARS];
-    let mut contacts = Contacts {
-        list: [Contact::default(); MAX_CONTACTS],
-        len: 0,
-    };
+    let mut contacts = Contacts::new();
     collect(cars, start, level, &mut contacts);
     let contacts = &mut contacts.list[..contacts.len];
     if contacts.is_empty() {
@@ -639,6 +732,8 @@ pub(crate) fn solve(
             let (turn_a, turn_b, mass) = c.response(&inertia, d);
             (d, (turn_a, turn_b), mass)
         });
+        let v = c.relative(&bodies);
+        c.slide = v.reject_from_normalized(c.normal).length();
         let closing = c.relative(&before).dot(c.normal);
         if closing < -BOUNCE_SPEED {
             c.bounce = -RESTITUTION * closing;
@@ -685,7 +780,7 @@ pub(crate) fn solve(
     }
 
     for c in contacts.iter() {
-        tally.add(c, level);
+        tally.add(c);
     }
     for (i, car) in cars.iter_mut().enumerate() {
         (car.vel, car.ang_vel) = (bodies[i].vel, bodies[i].ang);
@@ -1080,6 +1175,179 @@ mod tests {
         }
     }
 
+    #[test]
+    fn contacts_stay_by_the_car() {
+        let level = Level::deck9();
+        // The two fence ends of the first hole, its end wall, and two pillars.
+        let spots = [
+            (-14.0, 7.85),
+            (14.0, 7.85),
+            (-14.0, 16.15),
+            (-14.15, 12.0),
+            (4.0, 6.0),
+            (-12.0, 20.0),
+        ];
+        let mut seed = 1u32;
+        let mut unit = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1u32 << 23) as f32 - 1.0
+        };
+        let (mut seen, mut worst) = (0, 0.0f32);
+        for &(x, z) in &spots {
+            for n in 0..4000 {
+                let pos = Vec3::new(x + 3.0 * unit(), 4.3 + 0.4 * unit(), z + 3.0 * unit());
+                let mut car = Car::at(Vec3::ZERO, PI * unit());
+                car.pos = pos;
+                let tilt = if n % 2 == 0 { 0.0 } else { 0.4 };
+                car.rot *=
+                    Quat::from_rotation_x(tilt * unit()) * Quat::from_rotation_z(tilt * unit());
+                let vel = Vec3::new(unit(), 0.0, unit()) * 30.0;
+                let mut found = super::Contacts::new();
+                super::collect(&[car], &[(vel, Vec3::ZERO)], &level, &mut found);
+                for c in &found.list[..found.len] {
+                    seen += 1;
+                    let over = c.pos.distance(car.pos) - HALF.length() - c.depth;
+                    worst = worst.max(over);
+                }
+            }
+        }
+        println!("{seen} contacts, worst {worst} m beyond reach");
+        assert!(seen > 1000);
+        assert!(worst < 0.01, "{worst}");
+    }
+
+    /// Ticks, out of the last 120 of `ticks`, that told of anything but a landing.
+    fn noise(w: &mut World, i: Input, ticks: u32) -> usize {
+        let mut loud = 0;
+        for t in 0..ticks {
+            tick(w, i);
+            if t + 120 >= ticks && w.events().iter().any(|e| e.kind != EventKind::Land) {
+                loud += 1;
+            }
+        }
+        loud
+    }
+
+    #[test]
+    fn a_car_resting_on_its_roof_is_silent() {
+        let car = upside_down(Vec3::new(0.0, 1.0, 0.0), 0.0);
+        assert_eq!(noise(&mut world(Level::flat(), &[car]), IDLE, 420), 0);
+    }
+
+    #[test]
+    fn a_car_resting_on_a_car_is_silent() {
+        let above = Car::at(Vec3::new(0.0, 1.5, 0.0), 0.0);
+        let mut w = world(Level::flat(), &[above, Car::at(Vec3::ZERO, 0.0)]);
+        assert_eq!(noise(&mut w, IDLE, 420), 0);
+        assert!(w.cars[0].pos.y > 1.0, "{}", w.cars[0].pos);
+    }
+
+    #[test]
+    fn a_wedged_car_is_silent() {
+        let car = moving(Vec3::new(4.0, 0.0, 12.0), -EAST, 15.0);
+        let mut w = world(Level::deck9(), &[car]);
+        assert_eq!(noise(&mut w, IDLE, 420), 0);
+    }
+
+    #[test]
+    fn a_nose_held_against_a_wall_is_silent() {
+        let car = Car::at(Vec3::new(10.0 - HALF.z - 0.05, 0.0, 0.0), EAST);
+        let mut w = world(Level::walled(), &[car]);
+        assert_eq!(noise(&mut w, drive(0, 255, 0), 420), 0);
+        assert!(w.cars[0].pos.x > 10.0 - HALF.z - 0.1, "{}", w.cars[0].pos);
+    }
+
+    #[test]
+    fn a_sliding_roof_reports() {
+        let mut car = upside_down(Vec3::new(0.0, HALF.y - 0.005, 0.0), EAST);
+        car.vel.x = 11.0;
+        let mut w = world(Level::flat(), &[car]);
+        let mut loud = 0;
+        for _ in 0..60 {
+            tick(&mut w, IDLE);
+            loud += w.events().len();
+        }
+        assert!(loud > 50, "{loud}");
+    }
+
+    /// Clips the pillar at (4, 6) by `overlap` m of the body's width: the speed left after
+    /// half a second and the strongest Scrape.
+    fn clip_pillar(overlap: f32, speed: f32) -> (f32, f32) {
+        let z = 6.0 + 0.35 + HALF.x - overlap;
+        let car = moving(Vec3::new(-1.0, 0.0, z), EAST, speed);
+        let mut w = world(Level::deck9(), &[car]);
+        let mut strength = 0.0f32;
+        for _ in 0..30 {
+            tick(&mut w, IDLE);
+            for e in w.events().iter().filter(|e| e.kind == EventKind::Scrape) {
+                strength = strength.max(e.strength);
+            }
+        }
+        (w.cars[0].vel.length(), strength)
+    }
+
+    #[test]
+    fn a_deeper_clip_costs_more_speed() {
+        let table = [0.10, 0.20, 0.24, 0.26, 0.30, 0.35, 0.45].map(|o| (o, clip_pillar(o, 30.0)));
+        for (o, (v, s)) in table {
+            println!("{:.0} cm: {v:.2} m/s left, strength {s:.2}", o * 100.0);
+        }
+        for pair in table.windows(2) {
+            let (a, b) = (pair[0].1.0, pair[1].1.0);
+            assert!(b <= a && a - b <= 0.35 * 30.0, "{table:?}");
+        }
+        assert!(table.iter().all(|t| t.1.1 > 0.3), "{table:?}");
+        for overlap in [0.06, 0.11, 0.16] {
+            let (_, s) = clip_pillar(overlap, 45.0);
+            assert!(s > 0.3, "{overlap}: {s}");
+        }
+    }
+
+    #[test]
+    fn a_clipped_rear_end_moves_the_struck_car() {
+        let a = moving(Vec3::new(-7.0, 0.0, 2.0 * HALF.x - 0.2), EAST, 30.0);
+        let b = Car::at(Vec3::ZERO, EAST);
+        let mut w = world(Level::flat(), &[a, b]);
+        for _ in 0..20 {
+            tick(&mut w, IDLE);
+        }
+        let v = w.cars[1].vel;
+        println!("struck car at {v}");
+        assert!(v.x > 5.0, "{v}");
+    }
+
+    #[test]
+    fn crossed_edges_make_one_point() {
+        let turn = core::f32::consts::FRAC_PI_4;
+        let top = core::f32::consts::SQRT_2;
+        let b = super::Obb::new(Vec3::ZERO, Quat::from_rotation_x(turn), Vec3::ONE);
+        let at = Vec3::Y * (2.0 * top - 0.1);
+        let a = super::Obb::new(at, Quat::from_rotation_z(turn), Vec3::ONE);
+        let axes = super::overlaps_on_axes(&a, &b).unwrap();
+        let c = super::choose(&axes, 0.0, |_| true).unwrap();
+        let m = super::manifold(&a, &b, c);
+        assert!(c.normal.distance(Vec3::Y) < 1e-4, "{}", c.normal);
+        let [(p, depth)] = m.points() else {
+            panic!("{:?}", m.points())
+        };
+        assert!(p.distance(Vec3::Y * (top - 0.05)) < 1e-4, "{p}");
+        assert!((depth - 0.1).abs() < 1e-4, "{depth}");
+    }
+
+    #[test]
+    fn cars_rubbing_drag_each_other() {
+        // In the air and side by side, so only the contact acts.
+        let mut cars = [
+            Car::at(Vec3::new(0.0, 5.0, 0.0), 0.0),
+            Car::at(Vec3::new(2.0 * HALF.x - 0.004, 5.0, 0.0), 0.0),
+        ];
+        cars[0].vel = Vec3::new(2.0, 0.0, -10.0);
+        let start = cars.map(|c| (c.vel, c.ang_vel));
+        super::solve(&mut cars, &start, &Level::flat(), &mut super::Tally::new());
+        println!("struck car at {}", cars[1].vel);
+        assert!(cars[1].vel.z < -0.3, "{}", cars[1].vel);
+    }
+
     /// Random held inputs for all cars; every tick must leave them sane.
     fn fuzz(seed: u32) {
         let mut w = World::new(Level::deck9());
@@ -1087,7 +1355,17 @@ mod tests {
         let mut script = crate::world::Script::new(seed);
         let mut events = [0u32; 3];
         let mut top = 0.0f32;
+        let mut fling = seed;
         for t in 0..9000 {
+            // Driving alone stays slow, so throw the cars around now and then.
+            if t % (20 * TICK_HZ) == 0 {
+                for c in w.cars.iter_mut() {
+                    fling = fling.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    let angle = (fling >> 16) as f32 / 65536.0 * 2.0 * PI;
+                    let speed = 15.0 + 30.0 * ((fling >> 8) & 255) as f32 / 255.0;
+                    c.vel = Quat::from_rotation_y(angle) * Vec3::X * speed;
+                }
+            }
             w.step(&script.next());
             w.events().iter().for_each(|e| events[e.kind as usize] += 1);
             for (slot, c) in w.cars.iter().enumerate() {

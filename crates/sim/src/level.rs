@@ -193,7 +193,8 @@ impl Level {
 
     fn stand(&self, at: Vec3, yaw: f32, others: &[Car]) -> Option<Vec3> {
         let floor = |p: Vec3, max: f32| self.raycast(p, Vec3::NEG_Y, max).map(|(t, _)| p.y - t);
-        let y = floor(at + Vec3::Y * 0.3, 50.0)?;
+        // Short, or a spot over a ramp hole would find the deck below.
+        let y = floor(at + Vec3::Y * 0.3, 2.5)?;
         let pos = Vec3::new(at.x, y + RIDE_HEIGHT, at.z);
         let rot = Quat::from_rotation_y(yaw);
         // Every wheel on about the same floor.
@@ -450,6 +451,25 @@ mod tests {
             .raycast(Vec3::new(20.0, 3.3, 0.0), Vec3::NEG_Y, 5.0)
             .unwrap();
         assert!((t - 3.3).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_free_spot_beside_a_ramp_hole_stays_on_its_deck() {
+        let l = Level::deck9();
+        let start = STOREY + RIDE_HEIGHT;
+        for ix in 0..48 {
+            for z in [5.0, 6.5, 17.5, 18.27] {
+                let at = Vec3::new(-12.0 + 0.5 * ix as f32, start, z);
+                // A car on the spot, so the rings are searched.
+                let others = [Car::at(Vec3::new(at.x, STOREY, at.z), 0.0)];
+                for yaw in [0.0, 1.5] {
+                    if let Some(p) = l.free_spot(at, yaw, &others) {
+                        // Down the ramp is fine; the deck below is not.
+                        assert!(p.y > start - 2.5, "{at} -> {p}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

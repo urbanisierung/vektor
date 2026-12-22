@@ -265,7 +265,7 @@ mod tests {
     /// Changes with any tuning or physics change; ws/net checks the same number in Wasm.
     #[test]
     fn soak_hash_is_pinned() {
-        assert_eq!(soak_hash(3600), 1_612_846_321);
+        assert_eq!(soak_hash(3600), 3_609_554_987);
     }
 
     #[test]
