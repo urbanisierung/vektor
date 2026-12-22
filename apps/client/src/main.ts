@@ -8,6 +8,8 @@ import { readControls } from "./game/controls";
 import { loadSettings } from "./game/settings";
 import { ui } from "./game/ui";
 import { createOnline } from "./online";
+import { createResolution } from "./resolution";
+import type { Overlay } from "./stats";
 import { shoot, shotFrom } from "./shot";
 
 const TICK = 1 / TICK_HZ;
@@ -53,8 +55,11 @@ async function start(): Promise<void> {
   };
   fit();
 
+  let overlay: Overlay | undefined;
   const advance = (dt: number, ticks: number, alpha: number): void => {
+    const before = overlay ? performance.now() : 0;
     for (let i = 0; i < ticks; i++) sim.step();
+    overlay?.ticks(performance.now() - before);
     sim.view(alpha);
     frame.events = sim.takeEvents();
     frame.dt = dt;
@@ -68,9 +73,23 @@ async function start(): Promise<void> {
   addEventListener("resize", fit);
   const online = params.has("offline") ? null : createOnline(sim, params.get("server") || "/ws");
   const devices = createDevices();
+  const scaling =
+    params.has("scale") || params.has("fixed")
+      ? undefined
+      : createResolution(engine.context.quality.renderScale, engine.setRenderScale);
+  if (params.has("stats")) {
+    const shown = (overlay = (await import("./stats")).showStats());
+    const receive = sim.receive.bind(sim);
+    sim.receive = (packet) => {
+      const before = performance.now();
+      receive(packet);
+      shown.packet(performance.now() - before);
+    };
+  }
   let last = performance.now();
   let owed = 0;
   const loop = (now: number): void => {
+    const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
     // Offline, a menu pauses the world.
@@ -84,6 +103,9 @@ async function start(): Promise<void> {
       ui.notice = online.notice;
     }
     engine.render(dt);
+    scaling?.update(dt, engine.stats.gpu);
+    const { renderScale } = engine.context.quality;
+    overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
