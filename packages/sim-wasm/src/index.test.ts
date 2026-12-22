@@ -56,3 +56,11 @@ test("a session starts with hello and ping, and a reject is reported until disco
   expect(sim.rejected).toBe(Rejected.none);
   expect(sim.transmit()?.[0]).toBe(0x01);
 });
+
+test("the name goes out in Hello, cut at a whole character", async () => {
+  const sim = await load();
+  sim.setName("123456789012345é");
+  const hello = sim.transmit();
+  expect(hello?.[0]).toBe(0x01);
+  expect(new TextDecoder().decode(hello?.subarray(3))).toBe("123456789012345\0");
+});

@@ -26,6 +26,8 @@ const OFFER_TIMEOUT = 2000;
 const READY_TIMEOUT = 2000;
 const SOCKET_TIMEOUT = 10_000;
 const SILENCE_TIMEOUT = 5000;
+/** A connection that lived this long resets the backoff; a full server closes sooner. */
+const STABLE = 2000;
 const BACKOFF_MIN = 500;
 const BACKOFF_MAX = 8000;
 
@@ -52,6 +54,7 @@ export function connect(
   let closed = false;
   let open = false;
   let received = false;
+  let openedAt = 0;
   let kind: Kind = "websocket";
   let link: Link | undefined;
   let offer: AbortController | undefined;
@@ -123,13 +126,14 @@ export function connect(
       open() {
         if (mine !== generation) return;
         open = true;
+        openedAt = Date.now();
         arm(SILENCE_TIMEOUT, fail);
         notify(() => options.onOpen?.());
       },
       packet(data) {
         if (mine !== generation) return;
         received = true;
-        backoff = BACKOFF_MIN;
+        if (Date.now() - openedAt >= STABLE) backoff = BACKOFF_MIN;
         arm(SILENCE_TIMEOUT, fail);
         notify(() => onPacket(data));
       },

@@ -76,6 +76,7 @@ interface Exports {
   game(): number;
   rx(): number;
   receive(len: number): void;
+  set_name(): void;
   tx(): number;
   transmit(): number;
   time_scale(): number;
@@ -107,7 +108,12 @@ export interface Sim {
   view(alpha: number): void;
   takeEvents(): number;
   receive(packet: Uint8Array): void;
-  /** Next packet to send or null. The view is reused: send it before the next call. */
+  /** Sent to the server when a connection starts. Cut to 16 bytes of UTF-8. */
+  setName(name: string): void;
+  /**
+   * Next packet to send or null. The view is reused: send it before the next call. Call it only
+   * while the connection is open, or the first Hello is lost and joining takes longer.
+   */
   transmit(): Uint8Array<ArrayBuffer> | null;
   /** The connection is gone: drive on offline and start a new session with the next `transmit`. */
   disconnect(): void;
@@ -175,6 +181,11 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
       if (packet.length > MAX_PACKET) return;
       rx.set(packet);
       x.receive(packet.length);
+    },
+    setName(name) {
+      rx.fill(0, 0, 16);
+      new TextEncoder().encodeInto(name, rx.subarray(0, 16));
+      x.set_name();
     },
     transmit() {
       const len = x.transmit();

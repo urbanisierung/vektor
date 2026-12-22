@@ -74,6 +74,7 @@ impl Room {
     pub fn leave(&mut self, slot: usize) {
         if self.players.get_mut(slot).and_then(Option::take).is_some() {
             self.world.despawn(slot);
+            self.game.leave(slot);
         }
     }
 

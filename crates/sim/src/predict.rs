@@ -122,6 +122,8 @@ pub struct Client {
     pub inputs: [Input; MAX_CARS],
     /// Why the server did not let us in. Stays set until a server does.
     pub rejected: Option<Reject>,
+    /// UTF-8, zero padded. Sent when a connection starts.
+    pub name: [u8; 16],
     prev: [Car; MAX_CARS],
     off: [Offset; MAX_CARS],
     prev_off: [Offset; MAX_CARS],
@@ -148,6 +150,7 @@ impl Client {
             online: false,
             inputs: [Input::default(); MAX_CARS],
             rejected: None,
+            name: [0; 16],
             off: [Offset::ZERO; MAX_CARS],
             prev_off: [Offset::ZERO; MAX_CARS],
             ring: [Input::default(); RING],
@@ -387,7 +390,8 @@ impl Client {
     }
 
     /// Writes the next packet to send into `buf` (at least MAX_PACKET bytes); 0 when there is
-    /// none. Call until 0.
+    /// none. Call until 0, and only while the connection is open: a Hello sent into nothing is not
+    /// repeated for half a second.
     pub fn transmit(&mut self, buf: &mut [u8]) -> usize {
         self.next_packet().map_or(0, |p| encode(&p, buf))
     }
@@ -400,10 +404,11 @@ impl Client {
             s.next_hello = now.wrapping_add(HELLO);
             return Some(Packet::Hello {
                 version: VERSION,
-                name: [0; 16],
+                name: self.name,
             });
         }
-        if self.rejected.is_none() && diff(now, s.next_ping) >= 0 {
+        // The server wants Hello first, and earlier packets may have gone nowhere.
+        if s.welcomed.is_some() && diff(now, s.next_ping) >= 0 {
             let every = if s.pongs < FAST_PONGS {
                 PING_FAST
             } else {
@@ -658,18 +663,19 @@ mod tests {
     }
 
     #[test]
-    fn a_new_client_says_hello_then_pings() {
+    fn a_new_client_says_hello_and_pings_once_welcome() {
         let mut c = Client::new();
         let sent = transmit(&mut c);
-        assert_eq!(sent.len(), 2);
-        assert!(matches!(
-            decode(&sent[0]),
-            Some(Packet::Hello {
-                version: VERSION,
-                ..
-            })
-        ));
-        assert_eq!(decode(&sent[1]), Some(Packet::Ping { stamp: 0 }));
+        assert_eq!(sent.len(), 1);
+        assert!(matches!(decode(&sent[0]), Some(Packet::Hello { .. })));
+        c.receive(&bytes(&Packet::Welcome {
+            version: VERSION,
+            slot: 0,
+            tick: 0,
+        }));
+        let sent = transmit(&mut c);
+        assert_eq!(sent.len(), 1);
+        assert_eq!(decode(&sent[0]), Some(Packet::Ping { stamp: 0 }));
         for _ in 0..30 {
             c.step(Input::default());
         }

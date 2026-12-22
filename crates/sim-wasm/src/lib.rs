@@ -216,6 +216,14 @@ pub extern "C" fn receive(len: usize) {
         }
     });
 }
+/// Takes the player name from the first 16 bytes of `rx()`, UTF-8 and zero padded.
+#[unsafe(no_mangle)]
+pub extern "C" fn set_name() {
+    with(|s| {
+        let State { client, rx, .. } = s;
+        client.name.copy_from_slice(&rx[..16]);
+    });
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn tx() -> *const u8 {
     with(|s| s.tx.as_ptr())

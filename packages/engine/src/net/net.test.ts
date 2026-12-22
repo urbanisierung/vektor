@@ -166,7 +166,7 @@ describe("websocket", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  test("reconnects with doubling backoff, reset by a packet", async () => {
+  test("reconnects with doubling backoff, reset by a connection that lasts", async () => {
     start(undefined, plain);
     for (const delay of [500, 1000, 2000, 4000, 8000, 8000]) {
       const n = sockets().length;
@@ -176,12 +176,21 @@ describe("websocket", () => {
       await wait(1);
       expect(sockets()).toHaveLength(n + 1);
     }
+    // A server that answers and hangs up (it is full) is not asked more often.
     socket().open();
     socket().receive(1);
     socket().drop();
-    await wait(500);
+    await wait(7999);
+    expect(sockets()).toHaveLength(7);
+    await wait(1);
     expect(sockets()).toHaveLength(8);
-    expect(log).toEqual(["open", "close"]);
+    socket().open();
+    await wait(2000);
+    socket().receive(1);
+    socket().drop();
+    await wait(500);
+    expect(sockets()).toHaveLength(9);
+    expect(log).toEqual(["open", "close", "open", "close"]);
   });
 
   test.each([

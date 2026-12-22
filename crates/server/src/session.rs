@@ -21,6 +21,8 @@ const LINGER: Duration = Duration::from_secs(1);
 const RATE: f64 = 240.0;
 /// Ignored packets (over the rate, or not a client packet) before the connection is closed.
 const MAX_IGNORED: u32 = 2000;
+/// The same before the Hello.
+const MAX_BEFORE_HELLO: u32 = 100;
 /// Packets waiting for a slow reader; further ones are dropped, so latency cannot pile up.
 const QUEUE: usize = 8;
 
@@ -121,14 +123,17 @@ impl Bucket {
     }
 }
 
-/// The first data packet, if it is a Hello and arrives in time.
+/// Waits for the Hello. Other packets may be left over from the client's last connection.
 async fn hello(link: &mut Link) -> Option<Packet> {
     let first = async {
-        loop {
-            if let Frame::Data(bytes) = link.recv().await? {
-                return decode(&bytes).filter(|p| matches!(p, Packet::Hello { .. }));
+        for _ in 0..MAX_BEFORE_HELLO {
+            if let Frame::Data(bytes) = link.recv().await?
+                && let Some(hello @ Packet::Hello { .. }) = decode(&bytes)
+            {
+                return Some(hello);
             }
         }
+        None
     };
     timeout(TIMEOUT, first).await.ok()?
 }
@@ -277,8 +282,16 @@ mod tests {
     async fn hello_must_come_first_with_the_right_version() {
         let hub = Hub::new(1);
         let peer = connect(&hub);
-        peer.send(Packet::Ping { stamp: 1 }).await;
+        for _ in 0..100 {
+            peer.send(Packet::Ping { stamp: 1 }).await;
+        }
         assert_eq!(peer.dropped_after().await, 0);
+        let mut late = connect(&hub);
+        late.send(Packet::Ping { stamp: 1 }).await;
+        late.send(HELLO).await;
+        assert!(matches!(late.recv().await, Some(Packet::Welcome { .. })));
+        drop(late);
+        sleep(Duration::from_millis(100)).await;
         let mut old = connect(&hub);
         old.send(Packet::Hello {
             version: VERSION + 1,
