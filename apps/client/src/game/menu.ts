@@ -1,0 +1,267 @@
+/** Start and pause screen over the live scene, usable with keyboard or gamepad alone. */
+import type { Tier } from "@vektor/engine";
+import { deadzone, Pad } from "./controls";
+import { type Action, ACTIONS, defaultSettings, saveSettings, type Settings } from "./settings";
+import { ui } from "./ui";
+
+const LABELS: Record<Action, string> = {
+  throttle: "Accelerate",
+  brake: "Brake / reverse",
+  left: "Steer left",
+  right: "Steer right",
+  handbrake: "Handbrake",
+  boost: "Boost",
+  horn: "Horn",
+  reset: "Reset car",
+  lookBack: "Look back",
+  pause: "Pause",
+};
+
+/** Delay before a held direction repeats, then the interval. */
+const REPEAT = 0.4;
+const REPEAT_NEXT = 0.12;
+
+function keyName(code: string): string {
+  return code
+    .replace(/^Key|^Digit/, "")
+    .replace(/^Arrow(.*)/, "$1 arrow")
+    .replace(/^(Shift|Control|Alt)(Left|Right)$/, "$2 $1")
+    .replace("Escape", "Esc");
+}
+
+const TEMPLATE = `
+<div class="card">
+  <section>
+    <h1>Deck <b>9</b></h1>
+    <p class="lead">Night shift. Level nine.</p>
+    <p class="touch" hidden>Touch controls are not supported. Use a keyboard or a gamepad.</p>
+    <button type="button" class="play">Play</button>
+    <button type="button" class="quit" hidden>Back to title</button>
+    <label>Name <input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Driver"></label>
+    <label>Volume <input class="volume" type="range" min="0" max="100" step="5"></label>
+    <label>Quality <select class="tier">
+      <option value="">Auto</option><option value="low">Low</option><option value="medium">Medium</option>
+      <option value="high">High</option><option value="ultra">Ultra</option>
+    </select></label>
+    <button type="button" class="apply" hidden>Apply and reload</button>
+  </section>
+  <section>
+    <h2>Controls</h2>
+    <ul></ul>
+    <button type="button" class="defaults">Restore default keys</button>
+    <p class="hint">Gamepad: RT and LT drive, A handbrake, X boost, Y reset, L3 horn, R3 look back, Start pause.</p>
+  </section>
+</div>`;
+
+export function createMenu(
+  root: HTMLElement,
+  settings: Settings,
+  onVolume: (volume: number) => void,
+) {
+  const doc = root.ownerDocument;
+  const el = doc.createElement("div");
+  el.className = "menu";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Deck 9 menu");
+  el.innerHTML = TEMPLATE;
+  root.append(el);
+  const q = <T extends HTMLElement = HTMLElement>(s: string): T => el.querySelector<T>(s)!;
+  const play = q<HTMLButtonElement>(".play");
+  const quit = q<HTMLButtonElement>(".quit");
+  const name = q<HTMLInputElement>(".name");
+  const volume = q<HTMLInputElement>(".volume");
+  const tier = q<HTMLSelectElement>(".tier");
+  const apply = q<HTMLButtonElement>(".apply");
+  const abort = new AbortController();
+  const { signal } = abort;
+
+  let paused = false;
+  let capturing: Action | null = null;
+  const applied = settings.tier ?? "";
+
+  const keys = new Map<Action, HTMLButtonElement>();
+  for (const action of ACTIONS) {
+    const li = q("ul").appendChild(doc.createElement("li"));
+    li.appendChild(doc.createElement("span")).textContent = LABELS[action];
+    const button = li.appendChild(doc.createElement("button"));
+    button.type = "button";
+    button.addEventListener("click", () => {
+      showKeys();
+      capturing = action;
+      button.textContent = "Press a key…";
+    });
+    keys.set(action, button);
+  }
+  function showKeys(): void {
+    for (const [action, button] of keys) {
+      button.textContent = settings.bindings[action].map(keyName).join(", ") || "Not set";
+      button.setAttribute("aria-label", `${LABELS[action]}: ${button.textContent}`);
+    }
+  }
+
+  const open = (pause: boolean): void => {
+    paused = pause;
+    ui.menuOpen = true;
+    play.textContent = pause ? "Resume" : "Play";
+    quit.hidden = !pause;
+    el.classList.toggle("paused", pause);
+    root.classList.add("in-menu");
+    el.hidden = false;
+    play.focus();
+  };
+  const close = (): void => {
+    capturing = null;
+    showKeys();
+    ui.menuOpen = false;
+    el.hidden = true;
+    root.classList.remove("in-menu");
+    (doc.activeElement as HTMLElement | null)?.blur();
+  };
+
+  play.addEventListener("click", close);
+  quit.addEventListener("click", () => open(false));
+  name.value = settings.name;
+  name.addEventListener("input", () => {
+    settings.name = name.value;
+    saveSettings(settings);
+  });
+  volume.value = String(Math.round(settings.volume * 100));
+  volume.addEventListener("input", () => {
+    settings.volume = Number(volume.value) / 100;
+    saveSettings(settings);
+    onVolume(settings.volume);
+  });
+  tier.value = applied;
+  tier.addEventListener("change", () => {
+    apply.hidden = tier.value === applied;
+  });
+  apply.addEventListener("click", () => {
+    settings.tier = (tier.value || null) as Tier | null;
+    saveSettings(settings);
+    location.reload();
+  });
+  q(".defaults").addEventListener("click", () => {
+    settings.bindings = defaultSettings().bindings;
+    ui.bindings = settings.bindings;
+    saveSettings(settings);
+    showKeys();
+  });
+
+  const bind = (code: string): void => {
+    const action = capturing!;
+    capturing = null;
+    if (code !== "Escape") {
+      // One key, one action.
+      for (const other of ACTIONS) {
+        settings.bindings[other] = settings.bindings[other].filter((c) => c !== code);
+      }
+      settings.bindings[action] = [code];
+      saveSettings(settings);
+    }
+    showKeys();
+  };
+
+  /** Moves focus by `step` through what can be operated. */
+  const move = (step: number): void => {
+    const all = [...el.querySelectorAll<HTMLElement>("button, input, select")].filter(
+      (e) => e.offsetParent !== null,
+    );
+    const at = all.indexOf(doc.activeElement as HTMLElement);
+    all[at < 0 ? 0 : (at + step + all.length) % all.length]?.focus();
+  };
+  /** Left and right on the slider or the quality list. */
+  const adjust = (step: number): boolean => {
+    const at = doc.activeElement;
+    if (at === volume) {
+      volume.value = String(Number(volume.value) + step * 5);
+      volume.dispatchEvent(new Event("input"));
+    } else if (at === tier) {
+      tier.selectedIndex = Math.max(0, Math.min(tier.length - 1, tier.selectedIndex + step));
+      tier.dispatchEvent(new Event("change"));
+    } else return false;
+    return true;
+  };
+
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (capturing) {
+        e.preventDefault();
+        if (!e.repeat) bind(e.code);
+        return;
+      }
+      const typing = doc.activeElement === name;
+      const pause = e.code === "Escape" || (!typing && settings.bindings.pause.includes(e.code));
+      if (pause) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (!ui.menuOpen) open(true);
+        else if (paused) close();
+      } else if (!ui.menuOpen) return;
+      else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
+        e.preventDefault();
+        move(e.code === "ArrowUp" ? -1 : 1);
+      } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+        if (adjust(e.code === "ArrowLeft" ? -1 : 1)) e.preventDefault();
+      }
+    },
+    { signal, capture: true },
+  );
+
+  const touch =
+    matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+  q(".touch").hidden = !touch;
+  showKeys();
+  open(false);
+
+  /** Gamepad buttons and stick directions that were down last frame. */
+  let before = 0;
+  let wait = 0;
+  return {
+    /** Polled once per frame. */
+    poll(pad: Gamepad | null, dt: number): void {
+      if (!pad) {
+        before = 0;
+        return;
+      }
+      let now = 0;
+      for (let i = 0; i < pad.buttons.length && i < 16; i++) {
+        if (pad.buttons[i]!.pressed) now |= 1 << i;
+      }
+      const x = deadzone(pad.axes[0] ?? 0);
+      const y = deadzone(pad.axes[1] ?? 0);
+      if (y < -0.5) now |= 1 << Pad.up;
+      if (y > 0.5) now |= 1 << Pad.down;
+      if (x < -0.5) now |= 1 << Pad.left;
+      if (x > 0.5) now |= 1 << Pad.right;
+      let pressed = now & ~before;
+      const directions = now & (0b1111 << Pad.up);
+      if (directions && !(pressed & directions)) {
+        if ((wait -= dt) <= 0) {
+          pressed |= directions;
+          wait = REPEAT_NEXT;
+        }
+      } else wait = REPEAT;
+      before = now;
+      if (!pressed) return;
+      const hit = (button: number): boolean => (pressed & (1 << button)) !== 0;
+
+      if (!ui.menuOpen) {
+        if (hit(Pad.start)) open(true);
+      } else if (capturing) {
+        if (hit(Pad.b) || hit(Pad.start)) bind("Escape");
+      } else if (hit(Pad.start)) close();
+      else if (hit(Pad.b)) {
+        if (paused) close();
+      } else if (hit(Pad.a)) (doc.activeElement as HTMLElement | null)?.click();
+      else if (hit(Pad.up)) move(-1);
+      else if (hit(Pad.down)) move(1);
+      else if (hit(Pad.left)) adjust(-1);
+      else if (hit(Pad.right)) adjust(1);
+    },
+    destroy(): void {
+      abort.abort();
+      el.remove();
+    },
+  };
+}
