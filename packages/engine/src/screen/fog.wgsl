@@ -6,7 +6,7 @@
 // Lifts scattering by lights over what the air swallows: at physical strength the thin air that keeps
 // the far end of the hall readable would show no beams. Headlights (the spots) get more, so their
 // cones read from the side and from behind; lamps at that gain would grey out the hall.
-const LAMP_GAIN = 1.0;
+const LAMP_GAIN = 0.8;
 const BEAM_GAIN = 3.0;
 // How fast old light leaves, per second: beams must not trail the car.
 const FORGET = 6.3;
@@ -37,7 +37,7 @@ fn density(p: vec3f, distance: f32) -> f32 {
   let noise = value_noise(p * vec3f(0.22, 0.45, 0.22) + drift) * 0.7
     + value_noise(p * 0.7 - drift * 1.7) * 0.3;
   let height = p.y - floor(p.y / DECK_HEIGHT) * DECK_HEIGHT;
-  return g.fog_density * (0.35 + 1.3 * noise) * (1.0 + 0.7 * exp(-height * 1.6))
+  return g.fog_density * (0.2 + 0.8 * noise) * (1.0 + 0.7 * exp(-height * 1.6))
     * (1.0 - 0.9 * smoothstep(CLEARING.x, CLEARING.y, distance));
 }
 
