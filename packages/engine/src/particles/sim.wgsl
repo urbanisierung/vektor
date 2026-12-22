@@ -109,7 +109,7 @@ fn spawn(@builtin(global_invocation_id) id: vec3u) {
     // A tyre smokes in bursts: puffs born together share a density.
     let burst = hash(u32(g.time * 11.0) * 31u + u32(abs(e.pos.x + e.pos.z) * 0.4));
     let dense = f32(burst >> 8u) / 16777216.0;
-    p.clump = 0.15 + 1.5 * dense * dense + 0.35 * rand(&state);
+    p.clump = 0.3 + 1.0 * dense * dense + 0.35 * rand(&state);
     p.shadow = 1.0;
     p.open = 1.0;
   } else if e.kind == 1u {

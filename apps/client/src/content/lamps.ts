@@ -642,7 +642,7 @@ export function applyEnvironment(environment: Environment): void {
   environment.fogColor = [0.008, 0.012, 0.022];
   environment.fogDensity = 0.012;
   environment.exposure = 1.25;
-  environment.wetness = 0.95;
+  environment.wetness = 0.88;
   environment.rain = 0.6;
 }
 

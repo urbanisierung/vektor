@@ -62,7 +62,9 @@ export function createEffects(): {
           const z = m[at + 2]! - m[base + 6]! * WHEEL_RADIUS;
 
           if (on && speed > 2 && slip > SLIDING) {
-            effects.emit(ParticleKind.smoke, x, y, z, vx * 0.15, 0.8, vz * 0.15, slip * 45 * dt);
+            // Per metre rather than per second, or a fast car leaves separate puffs behind.
+            const smoke = slip * (25 + Math.min(speed, 40) * 4) * dt;
+            effects.emit(ParticleKind.smoke, x, y, z, vx * 0.15, 0.8, vz * 0.15, smoke);
             effects.skid(wheel, x, y, z, Math.min(1, slip));
             marking[wheel] = 1;
           } else if (marking[wheel]) {
