@@ -12,7 +12,7 @@
 //! | 0x84 | Reject   | reason u8 |
 //!
 //! match: phase u8, infected u8, ticks_left u32, scores 8 x u16.
-//! car: pos, rot xyzw, vel, ang_vel, steer, rpm, boost (16 x f32), gear i8, input u32,
+//! car: pos, rot xyzw, vel, ang_vel, steer, rpm, boost (16 x f32), gear i8, still u8, input u32,
 //! 4 x (length f32, spin_vel f32). Full floats: a rewind starts from the server's exact bits.
 
 use crate::{
@@ -23,12 +23,12 @@ use crate::{
 };
 use glam::{Quat, Vec3};
 
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 /// Fits a WebTransport datagram.
 pub const MAX_PACKET: usize = 1200;
 /// Inputs repeated per packet, so losing a few in a row costs nothing.
 pub const MAX_INPUTS: usize = 8;
-pub const CAR_BYTES: usize = 16 * 4 + 1 + 4 + WHEELS * 8;
+pub const CAR_BYTES: usize = 16 * 4 + 1 + 1 + 4 + WHEELS * 8;
 pub const SNAPSHOT_MAX: usize = 1 + 4 + 4 + 22 + 1 + MAX_CARS * CAR_BYTES;
 const _: () = assert!(SNAPSHOT_MAX <= MAX_PACKET);
 
@@ -190,6 +190,7 @@ pub fn encode(packet: &Packet, buf: &mut [u8]) -> usize {
                 w.f32s(&car.ang_vel.to_array());
                 w.f32s(&[car.steer, car.rpm, car.boost]);
                 w.u8(car.gear as u8);
+                w.u8(car.still);
                 w.u32(input.to_bits());
                 for wheel in &car.wheels {
                     w.f32s(&[wheel.length, wheel.spin_vel]);
@@ -264,6 +265,7 @@ pub fn decode(bytes: &[u8]) -> Option<Packet> {
                 car.rpm = r.f32()?;
                 car.boost = r.f32()?;
                 car.gear = r.u8()? as i8;
+                car.still = r.u8()?;
                 s.inputs[i] = Input::from_bits(r.u32()?);
                 for wheel in &mut car.wheels {
                     *wheel = Wheel {
@@ -298,6 +300,7 @@ mod tests {
         for (i, car) in cars.iter_mut().enumerate() {
             *car = Car::at(Vec3::splat(i as f32), 0.1 * i as f32);
             car.gear = -1;
+            car.still = 42;
         }
         Packet::Snapshot(Snapshot {
             tick: 77,
