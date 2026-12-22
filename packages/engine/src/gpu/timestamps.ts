@@ -1,5 +1,5 @@
 // Pass timings through timestamp-query. Without the feature every call is a no-op.
-const PAIRS = 32;
+const PAIRS = 48;
 const RING = 3;
 const SMOOTHING = 0.1;
 const NONE: { timestampWrites?: GPURenderPassTimestampWrites } = {};
