@@ -191,7 +191,7 @@ fn surface(in: Varying) -> Surface {
     let turned = mat2x2f(0.8, 0.6, -0.6, 0.8) * q;
     let level = 0.62 * noise(q / 4.2) + 0.28 * noise(turned / 1.3) + 0.1 * noise(turned * 2.9)
       + (height - 0.5) * 0.16;
-    let water = mix(-0.1, PUDDLE_LEVEL, smoothstep(0.2, 1.0, wet));
+    let water = mix(-0.1, PUDDLE_LEVEL, smoothstep(0.1, 0.8, wet));
     // Water only stands on what is close to level.
     let flatness = smoothstep(0.975, 0.998, geo.y);
     let soft = 0.006 + 0.15 * (length(dx.xz) + length(dy.xz));

@@ -1,4 +1,4 @@
-// Foundation lighting: every light, no shadows. Owner: ws/render.
+// Shades with the lights of the grid, the probes and the screen-space maps.
 // Set for probe faces: nothing there may sparkle, and lamps are dimmed.
 override capture: bool = false;
 // Analytic highlights already draw the lamps, so in probes their glow is only a hint.

@@ -68,7 +68,7 @@ fn occluded(index: u32, centre: vec3f, half_box: vec3f) -> bool {
       continue;
     }
     mapped = true;
-    let texel = tile_uv(shadows.slots[index].static_tiles[q.face], size, q.uv, side) * side;
+    let texel = tile_uv(shadow_tile(index, q.face), size, q.uv, side) * side;
     if near / max(q.z - 0.05, near) >= textureLoad(static_shadows, vec2u(texel), 0) {
       return false;
     }

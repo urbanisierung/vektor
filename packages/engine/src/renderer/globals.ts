@@ -27,7 +27,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
       { binding: 1, visibility, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility, sampler: {} },
       { binding: 3, visibility, buffer: { type: "read-only-storage" } },
-      { binding: 4, visibility, buffer: { type: "read-only-storage" } },
+      { binding: 4, visibility, buffer: { type: "uniform" } },
       { binding: 5, visibility, texture: { sampleType: "depth" } },
       { binding: 6, visibility, texture: { sampleType: "depth" } },
       { binding: 7, visibility, sampler: { type: "comparison" } },

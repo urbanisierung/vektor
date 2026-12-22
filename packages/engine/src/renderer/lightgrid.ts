@@ -85,7 +85,7 @@ export function createLightGrid(
     entries: [
       { binding: 0, visibility, buffer: { type: "uniform" } },
       { binding: 1, visibility, buffer: { type: "read-only-storage" } },
-      { binding: 4, visibility, buffer: { type: "read-only-storage" } },
+      { binding: 4, visibility, buffer: { type: "uniform" } },
       { binding: 5, visibility, texture: { sampleType: "depth" } },
     ],
   });

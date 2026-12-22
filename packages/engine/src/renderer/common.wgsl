@@ -49,8 +49,7 @@ struct ShadowSlot {
   dynamic_size: f32,
   near: f32,
   scale: f32, // spot: 1 / tan(outer), one tile; 0: a cube of six
-  static_tiles: array<u32, 6>,
-  dynamic_tiles: array<u32, 6>,
+  tiles: array<vec4u, 3>, // six static ones, then six dynamic ones
 }
 struct Shadows {
   cover_min: vec3f, // the box the rain cover was drawn over
@@ -59,11 +58,15 @@ struct Shadows {
   pad: f32,
   slots: array<ShadowSlot, 256>,
 }
-@group(0) @binding(4) var<storage, read> shadows: Shadows;
+@group(0) @binding(4) var<uniform> shadows: Shadows;
 @group(0) @binding(5) var static_shadows: texture_depth_2d; // reversed, back faces of static casters
 @group(0) @binding(6) var dynamic_shadows: texture_depth_2d;
 @group(0) @binding(7) var shadow_sampler: sampler_comparison;
 @group(0) @binding(8) var rain_cover: texture_depth_2d; // height above cover_min, seen from above
+
+fn shadow_tile(index: u32, i: u32) -> u32 {
+  return shadows.slots[index].tiles[i / 4u][i % 4u];
+}
 
 const GRID = vec3u(32u, 16u, 32u);
 const CELL_LIGHTS = 128u;
@@ -255,7 +258,7 @@ fn static_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: ve
   if outside_map(q, near) {
     return 1.0;
   }
-  let tile = shadows.slots[index].static_tiles[q.face];
+  let tile = shadow_tile(index, q.face);
   let side = f32(textureDimensions(static_shadows).x);
   let reference = near / max(q.z - 0.03, near);
   if shadows.taps <= 1u || all(normal == vec3f(0.0)) {
@@ -296,7 +299,7 @@ fn dynamic_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: v
   if outside_map(q, near) {
     return 1.0;
   }
-  let tile = shadows.slots[index].dynamic_tiles[q.face];
+  let tile = shadow_tile(index, q.face + 6u);
   let side = f32(textureDimensions(dynamic_shadows).x);
   let reference = near / max(q.z - 0.015, near);
   if shadows.taps <= 1u || all(normal == vec3f(0.0)) {

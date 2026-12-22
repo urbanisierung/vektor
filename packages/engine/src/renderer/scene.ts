@@ -186,6 +186,7 @@ export function createScene(
   let opaqueDesc: GPURenderPassDescriptor;
   let screenViews: [GPUTextureView, GPUTextureView];
   let screenGroup: GPUBindGroup;
+  let held = false;
   let boundProbes = -1; // the probes version in screenGroup
 
   const feature: Feature = {
@@ -225,7 +226,7 @@ export function createScene(
       },
       prepass(frame) {
         // After the shadow slot, so that captures see this frame's shadows.
-        probes.record(frame, camera.position);
+        if (!held) probes.record(frame, camera.position);
         Object.assign(prepassDesc, frame.timestamps("prepass"));
         const pass = frame.encoder.beginRenderPass(prepassDesc);
         pass.setPipeline(prepass);
@@ -267,6 +268,10 @@ export function createScene(
       probes.restart();
     },
     setReflectionProbes: probes.set,
+    /** No captures while the light in the scene is not final. */
+    holdProbes(hold: boolean): void {
+      held = hold;
+    },
     addMesh: geometry.addMesh,
     addMaterial(material: Material): MaterialId {
       probes.restart();
