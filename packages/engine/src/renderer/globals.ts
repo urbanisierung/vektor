@@ -2,7 +2,8 @@ import { type Camera, type Environment, type Lights, MAX_LIGHTS, LIGHT_FLOATS } 
 import { invert, lookAt, mat4, multiply, perspective } from "../math";
 import common from "./common.wgsl?raw";
 import { jitterProjection, jitterUv } from "./jitter";
-import { CELL_BYTES, gridBounds } from "./lightgrid";
+import { CELL_BYTES, createStickyBounds } from "./lightgrid";
+import { type ShadowResources } from "./shadows";
 
 export { common };
 
@@ -16,8 +17,8 @@ export interface GlobalsView {
   destroy(): void;
 }
 
-/** Owns group 0: the uniforms in common.wgsl, the light list, the light grid and the shared sampler. */
-export function createGlobals(device: GPUDevice) {
+/** Owns group 0, the bindings in common.wgsl; the shadow ones are made by shadows.ts. */
+export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: "globals",
@@ -26,6 +27,11 @@ export function createGlobals(device: GPUDevice) {
       { binding: 1, visibility, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility, sampler: {} },
       { binding: 3, visibility, buffer: { type: "read-only-storage" } },
+      { binding: 4, visibility, buffer: { type: "read-only-storage" } },
+      { binding: 5, visibility, texture: { sampleType: "depth" } },
+      { binding: 6, visibility, texture: { sampleType: "depth" } },
+      { binding: 7, visibility, sampler: { type: "comparison" } },
+      { binding: 8, visibility, texture: { sampleType: "depth" } },
     ],
   });
   const uniforms = device.createBuffer({
@@ -53,6 +59,11 @@ export function createGlobals(device: GPUDevice) {
         { binding: 1, resource: { buffer: lightBuffer } },
         { binding: 2, resource: sampler },
         { binding: 3, resource: { buffer: cells } },
+        { binding: 4, resource: { buffer: shadows.slots } },
+        { binding: 5, resource: shadows.staticView },
+        { binding: 6, resource: shadows.dynamicView },
+        { binding: 7, resource: shadows.sampler },
+        { binding: 8, resource: shadows.coverView },
       ],
     });
   const group = bind(uniforms);
@@ -66,6 +77,8 @@ export function createGlobals(device: GPUDevice) {
   const inverse = mat4();
   const unjittered = mat4();
   const jitter = new Float32Array(2);
+  const bounds = createStickyBounds();
+  const box = new Float32Array(8);
 
   function createView(): GlobalsView {
     const buffer = device.createBuffer({
@@ -93,6 +106,8 @@ export function createGlobals(device: GPUDevice) {
     layout,
     group,
     createView,
+    /** The light grid's origin at 0 and cell size at 4, as of the last `write`. */
+    box,
     /** For the pass that fills the light grid. */
     buffers: { uniforms, lights: lightBuffer, cells },
     write(
@@ -131,7 +146,8 @@ export function createGlobals(device: GPUDevice) {
       f[99] = env.rain;
       f[100] = camera.near;
       f[101] = frame.dt;
-      gridBounds(f, 104, lights);
+      box.set(bounds(lights));
+      f.set(box, 104);
       device.queue.writeBuffer(uniforms, 0, data);
       device.queue.writeBuffer(lightBuffer, 0, lights.data, 0, lights.count * LIGHT_FLOATS);
     },

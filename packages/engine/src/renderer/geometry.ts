@@ -156,6 +156,8 @@ export function createGeometry(device: GPUDevice) {
   let table = new Uint32Array(256 * PIECE_WORDS);
   let pieceCount = 0;
   let stale = false; // the piece table
+  let staticVersion = 0; // of the static shadow casters
+  const fixedCaster = BatchFlag.static | BatchFlag.castsShadow;
 
   return {
     get version(): number {
@@ -175,6 +177,10 @@ export function createGeometry(device: GPUDevice) {
     },
     get batches(): GPUBuffer {
       return batchBuffer;
+    },
+    /** Changes whenever the static shadow casters do. */
+    get staticVersion(): number {
+      return staticVersion;
     },
     get pieceCount(): number {
       return pieceCount;
@@ -279,6 +285,7 @@ export function createGeometry(device: GPUDevice) {
       for (const flush of histories) flush();
       if (stale) {
         stale = false;
+        staticVersion++;
         for (const batch of batches) batch.isStatic = batch.moved();
         const written = writePieces(batches, table);
         table = written.data;
@@ -297,7 +304,11 @@ export function createGeometry(device: GPUDevice) {
       for (let i = 0; i < batches.length; i++) {
         const b = batches[i]!;
         const now = batchFlags(b.handle.visible, b.opacity, b.castsShadow, b.moved());
-        if (flags[i] === now) continue;
+        const was = flags[i]!;
+        if (was === now) continue;
+        if ((was & fixedCaster) === fixedCaster || (now & fixedCaster) === fixedCaster) {
+          staticVersion++;
+        }
         flags[i] = now;
         changed = true;
       }

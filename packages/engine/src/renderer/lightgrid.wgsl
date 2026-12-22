@@ -1,6 +1,11 @@
 // Lists, for every cell of the world grid, the lights that can reach it. The tests may keep a light
 // too many, never one too few.
 @group(1) @binding(0) var<storage, read_write> cells: array<u32>;
+@group(1) @binding(1) var<storage, read_write> hidden: array<u32>; // 8 words per cell, a bit a light
+
+// Sample points in a cell are at most this far apart, and reach a little past its faces.
+const PROBE_SPACING = 1.25;
+const PROBE_MARGIN = 0.3;
 
 // The segment a..b against the box grown by `reach`, and against the box's bounding sphere.
 fn tube_reaches(centre: vec3f, half_box: vec3f, a: vec3f, b: vec3f, reach: f32) -> bool {
@@ -17,7 +22,7 @@ fn tube_reaches(centre: vec3f, half_box: vec3f, a: vec3f, b: vec3f, reach: f32) 
 }
 
 fn reaches(light: Light, centre: vec3f, half_box: vec3f) -> bool {
-  if light.range <= 0.0 || all(light.color <= vec3f(0.0)) {
+  if light.range <= 0.0 {
     return false;
   }
   if light.kind > 1.5 {
@@ -40,20 +45,82 @@ fn reaches(light: Light, centre: vec3f, half_box: vec3f) -> bool {
   return light.shape * across - sine * along <= radius && (light.shape <= 0.0 || along >= -radius);
 }
 
+// Whether the static map of light `index` blocks it from every sample point of the box. Points
+// outside a spot's map are outside its cone and do not count, unless there are only such points.
+fn occluded(index: u32, centre: vec3f, half_box: vec3f) -> bool {
+  let light = lights[index];
+  let size = shadows.slots[index].static_size;
+  let near = shadows.slots[index].near;
+  let side = f32(textureDimensions(static_shadows).x);
+  var mapped = false;
+  let probes = vec3u(clamp(ceil(2.0 * half_box / PROBE_SPACING) + 1.0, vec3f(2.0), vec3f(6.0)));
+  for (var i = 0u; i < probes.x * probes.y * probes.z; i++) {
+    let at = vec3u(i % probes.x, i / probes.x % probes.y, i / (probes.x * probes.y));
+    let p = centre + (vec3f(at) / vec3f(probes - 1u) * 2.0 - 1.0) * half_box;
+    let q = shadow_point(light, shadows.slots[index].scale, size, p);
+    if q.z <= near {
+      if distance(p, light.position) <= near * 2.0 {
+        return false;
+      }
+      continue;
+    }
+    if any(q.uv < vec2f(0.0)) || any(q.uv > vec2f(1.0)) {
+      continue;
+    }
+    mapped = true;
+    let texel = tile_uv(shadows.slots[index].static_tiles[q.face], size, q.uv, side) * side;
+    if near / max(q.z - 0.05, near) >= textureLoad(static_shadows, vec2u(texel), 0) {
+      return false;
+    }
+  }
+  return mapped;
+}
+
+fn cell_coords(cell: u32) -> vec3u {
+  return vec3u(cell % GRID.x, cell / GRID.x % GRID.y, cell / (GRID.x * GRID.y));
+}
+
+// Run only when the static maps or the cells have changed.
+@compute @workgroup_size(64)
+fn visibility(@builtin(global_invocation_id) id: vec3u) {
+  let cell = id.x;
+  if cell >= GRID.x * GRID.y * GRID.z {
+    return;
+  }
+  let centre = g.grid_min + (vec3f(cell_coords(cell)) + 0.5) * g.grid_cell;
+  let half_box = 0.5 * g.grid_cell + PROBE_MARGIN;
+  var words = array<u32, 8>();
+  for (var i = 0u; i < g.light_count; i++) {
+    if shadows.slots[i].static_size > 0.0 && reaches(lights[i], centre, half_box)
+      && occluded(i, centre, half_box) {
+      words[i >> 5u] |= 1u << (i & 31u);
+    }
+  }
+  for (var w = 0u; w < 8u; w++) {
+    hidden[cell * 8u + w] = words[w];
+  }
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let cell = id.x;
   if cell >= GRID.x * GRID.y * GRID.z {
     return;
   }
-  let c = vec3u(cell % GRID.x, cell / GRID.x % GRID.y, cell / (GRID.x * GRID.y));
-  let centre = g.grid_min + (vec3f(c) + 0.5) * g.grid_cell;
+  let centre = g.grid_min + (vec3f(cell_coords(cell)) + 0.5) * g.grid_cell;
   // The margin covers rounding where a point on a face is assigned to this cell.
   let half_box = 0.5 * g.grid_cell + 0.001;
   let first = cell * (CELL_LIGHTS + 1u);
   var count = 0u;
   // In index order, so that sums over a list do not flicker.
   for (var i = 0u; i < g.light_count && count < CELL_LIGHTS; i++) {
+    if all(lights[i].color <= vec3f(0.0)) {
+      continue;
+    }
+    // A bit counts only while the light has a map: a light that left it may be anywhere.
+    if shadows.slots[i].static_size > 0.0 && (hidden[cell * 8u + (i >> 5u)] & (1u << (i & 31u))) != 0u {
+      continue;
+    }
     if reaches(lights[i], centre, half_box) {
       count++;
       cells[first + count] = i;

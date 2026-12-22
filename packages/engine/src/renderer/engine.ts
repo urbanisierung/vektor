@@ -17,6 +17,7 @@ import { common, createGlobals } from "./globals";
 import { createLightGrid } from "./lightgrid";
 import { qualityFor } from "./quality";
 import { createScene } from "./scene";
+import { createShadowResources, createShadows } from "./shadows";
 import { createTargets, type OwnedTargets } from "./targets";
 
 export interface EngineOptions {
@@ -66,7 +67,8 @@ export async function createEngine({
     wetness: 1,
     rain: 1,
   };
-  const globals = createGlobals(device);
+  const shadowResources = createShadowResources(device, quality);
+  const globals = createGlobals(device, shadowResources);
   const context = {
     device,
     outputFormat,
@@ -86,10 +88,21 @@ export async function createEngine({
   };
 
   const scene = createScene(context, stats, camera, globals.createView);
+  const shadows = createShadows(
+    context,
+    shadowResources,
+    scene,
+    lights,
+    camera,
+    globals.box,
+    stats,
+  );
   const particles = createParticles(context);
+  // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
-    createLightGrid(device, common, globals.buffers),
     scene.feature,
+    shadows.feature,
+    createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
     particles.feature,
     ...createPost(context),
@@ -160,6 +173,7 @@ export async function createEngine({
       timestamps.destroy();
       targets?.destroy();
       globals.destroy();
+      shadowResources.destroy();
       device.destroy();
     },
   };
