@@ -8,6 +8,8 @@
 // cones read from the side and from behind; lamps at that gain would grey out the hall.
 const LAMP_GAIN = 0.8;
 const BEAM_GAIN = 3.0;
+// Looking into a headlight the forward scattering is strong enough alone: more hides the car.
+const DAZZLE_GAIN = 0.35;
 // How fast old light leaves, per second: beams must not trail the car.
 const FORGET = 6.3;
 // Air beyond the building is clearer, or the skyline would drown.
@@ -63,7 +65,8 @@ fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
     // A froxel cannot resolve the inverse square peak next to a lamp; without the limit it sparkles.
     let radiance = min(light.radiance, lights[index].color * soften);
     let c = dot(light.to_light, ray);
-    let gain = select(LAMP_GAIN, BEAM_GAIN, lights[index].kind == 1.0);
+    let beam = mix(BEAM_GAIN, DAZZLE_GAIN, smoothstep(0.2, 0.85, c));
+    let gain = select(LAMP_GAIN, beam, lights[index].kind == 1.0);
     sum += gain * radiance * mix(henyey_greenstein(c, -0.2), henyey_greenstein(c, 0.75), 0.6);
   }
   return sum;
