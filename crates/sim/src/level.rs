@@ -9,6 +9,7 @@ use crate::{
     car::{Car, HALF, MOUNTS, RIDE_HEIGHT, SUSPENSION_REST, WHEEL_RADIUS},
     contact,
 };
+use core::f32::consts::{FRAC_PI_2, PI};
 use glam::{Quat, Vec2, Vec3};
 
 pub const MAX_BOXES: usize = 256;
@@ -51,6 +52,8 @@ const CELLS_Z: usize = 11;
 const MARGIN: f32 = 0.1;
 /// How far a deck's layer reaches below its floor, to cover the slab.
 const UNDER: f32 = 0.5;
+/// Metres of clear floor a reset wants ahead of the car or behind it.
+const RUN: u32 = 10;
 
 /// One bit per box, by box index.
 pub type BoxMask = [u64; MAX_BOXES / 64];
@@ -91,6 +94,26 @@ fn cells(min: Vec3, max: Vec3) -> [core::ops::RangeInclusive<usize>; 3] {
         lo..=hi,
         along(min.z, HALF_Z, CELLS_Z)..=along(max.z, HALF_Z, CELLS_Z),
     ]
+}
+
+/// `pos`, then eight points on each of four rings around it.
+fn spots(pos: Vec3) -> impl Iterator<Item = Vec3> {
+    const D: f32 = core::f32::consts::FRAC_1_SQRT_2;
+    const RING: [(f32, f32); 8] = [
+        (1.0, 0.0),
+        (-1.0, 0.0),
+        (0.0, 1.0),
+        (0.0, -1.0),
+        (D, D),
+        (-D, D),
+        (D, -D),
+        (-D, -D),
+    ];
+    let rings = (1..=4).flat_map(move |r| {
+        RING.iter()
+            .map(move |&(x, z)| pos + Vec3::new(x, 0.0, z) * (2.0 * r as f32))
+    });
+    core::iter::once(pos).chain(rings)
 }
 
 /// World-space half extents of a box's AABB.
@@ -171,24 +194,32 @@ impl Level {
     /// The body position for an upright car near `pos`: `pos` itself or the first of rings
     /// around it, up to 8 m, where it has floor under all wheels and overlaps nothing.
     pub(crate) fn free_spot(&self, pos: Vec3, yaw: f32, others: &[Car]) -> Option<Vec3> {
-        const D: f32 = core::f32::consts::FRAC_1_SQRT_2;
-        const RING: [(f32, f32); 8] = [
-            (1.0, 0.0),
-            (-1.0, 0.0),
-            (0.0, 1.0),
-            (0.0, -1.0),
-            (D, D),
-            (-D, D),
-            (D, -D),
-            (-D, -D),
-        ];
-        let rings = (1..=4).flat_map(|r| {
-            RING.iter()
-                .map(move |&(x, z)| Vec3::new(x, 0.0, z) * (2.0 * r as f32))
-        });
-        core::iter::once(Vec3::ZERO)
-            .chain(rings)
-            .find_map(|offset| self.stand(pos + offset, yaw, others))
+        spots(pos).find_map(|at| self.stand(at, yaw, others))
+    }
+
+    /// As `free_spot`, but only a spot the car can also drive away from: along `yaw`, or else
+    /// along the level's axis closest to it.
+    pub(crate) fn way_out(&self, pos: Vec3, yaw: f32, others: &[Car]) -> Option<(Vec3, f32)> {
+        let mut axes = [0.0, FRAC_PI_2, PI, -FRAC_PI_2];
+        let heading = Vec2::from_angle(yaw);
+        let near = |a: &f32| heading.dot(Vec2::from_angle(*a));
+        axes.sort_unstable_by(|a, b| near(b).total_cmp(&near(a)));
+        spots(pos).find_map(|at| {
+            core::iter::once(yaw).chain(axes).find_map(|yaw| {
+                let pos = self.stand(at, yaw, others)?;
+                self.open(pos, yaw, others).then_some((pos, yaw))
+            })
+        })
+    }
+
+    /// Whether a car standing at `pos` can roll `RUN` metres forwards or backwards.
+    fn open(&self, pos: Vec3, yaw: f32, others: &[Car]) -> bool {
+        let forward = Quat::from_rotation_y(yaw) * Vec3::NEG_Z;
+        [forward, -forward].into_iter().any(|step| {
+            (0..RUN)
+                .try_fold(pos, |p, _| self.stand(p + step, yaw, others))
+                .is_some()
+        })
     }
 
     fn stand(&self, at: Vec3, yaw: f32, others: &[Car]) -> Option<Vec3> {
@@ -212,8 +243,11 @@ impl Level {
         let blocked = indices(self.query(pos - half, pos + half)).any(|i| {
             let b = &self.boxes[i];
             let (mut center, mut body) = (pos, HALF);
-            // A slope reaches into the belly of a level car; that is its floor, not an obstacle.
-            if matches!(b.kind, BoxKind::Slab | BoxKind::Ramp) {
+            // A slope reaches into the belly of a level car standing on it; that is its floor.
+            // From beside, the same box is a kerb.
+            let over = b.rot.conjugate() * (pos - b.center);
+            let on = over.x.abs() <= b.half.x && over.z.abs() <= b.half.z;
+            if on && matches!(b.kind, BoxKind::Slab | BoxKind::Ramp) {
                 center.y += 0.15;
                 body.y -= 0.15;
             }
