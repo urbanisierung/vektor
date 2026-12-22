@@ -44,7 +44,7 @@ Wiring in `main.ts` (checked in Chromium over both transports with a page that d
 sim.setName(loadSettings().name);
 const net = connect("/ws", (p) => sim.receive(p), { onClose: () => sim.disconnect() });
 // loop: owed += dt * sim.timeScale; and after the ticks of the frame:
-if (net.state === "open") for (let p; (p = sim.transmit()); ) net.send(p);
+if (net.state === "open") for (let p; (p = sim.transmit());) net.send(p);
 ```
 
 - `sim.rejected === Rejected.version`: call `net.close()` and ask for a reload. `full`: it keeps trying.
