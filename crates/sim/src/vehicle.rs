@@ -49,6 +49,9 @@ mod tune {
     pub const STATIC_ITERATIONS: u32 = 8;
     /// m/s: without pedals the brakes hold below this.
     pub const HOLD_SPEED: f32 = 0.3;
+    /// m/s: rolling back faster than this in a forward gear, the brake pedal brakes and does
+    /// not select reverse, which would push the car on.
+    pub const REVERSE_ENTRY: f32 = 1.0;
 
     // Drivetrain.
     /// kg m^2 per wheel, with its share of the driveline.
@@ -269,9 +272,10 @@ pub fn begin(car: &mut Car, input: Input, level: &Level) -> Controls {
     if car.gear == 0 {
         car.gear = 1;
     }
-    if car.gear > 0 && pedal > 0.0 && throttle == 0.0 && !handbrake && forward_speed < 0.5 {
+    let near_rest = forward_speed < 0.5 && forward_speed > -REVERSE_ENTRY;
+    if car.gear > 0 && pedal > 0.0 && throttle == 0.0 && !handbrake && near_rest {
         car.gear = -1;
-    } else if car.gear < 0 && throttle > 0.0 && forward_speed > -0.5 {
+    } else if car.gear < 0 && (forward_speed > 0.5 || (throttle > 0.0 && forward_speed > -0.5)) {
         car.gear = 1;
     } else if car.gear > 0 {
         let rpm = rpm_at(forward_speed, ratio(car.gear));
@@ -309,7 +313,9 @@ pub fn begin(car: &mut Car, input: Input, level: &Level) -> Controls {
     let target = target.clamp(-MAX_STEER, MAX_STEER);
     car.steer += (target - car.steer).clamp(-STEER_RATE * DT, STEER_RATE * DT);
 
-    let boost = input.pressed(BTN_BOOST) && throttle > 0.0 && car.boost > 0.0 && car.gear > 0;
+    // Boost pushes the body, past the tyres, so it would drag a car held on the handbrake.
+    let boost =
+        input.pressed(BTN_BOOST) && !handbrake && throttle > 0.0 && car.boost > 0.0 && car.gear > 0;
     if boost {
         car.boost = (car.boost - DT / BOOST_DRAIN).max(0.0);
     }
@@ -410,10 +416,15 @@ fn tyres(car: &mut Car, ctl: &Controls, contacts: &mut [Contact; WHEELS], slip: 
     // Engine torque at each rear wheel.
     let gearing = ratio(car.gear) * FINAL * EFFICIENCY;
     let driven = (car.wheels[2].spin_vel + car.wheels[3].spin_vel) * 0.5 * WHEEL_RADIUS;
-    let rpm = rpm_at(driven, ratio(car.gear))
-        .max(IDLE_RPM + ctl.drive * (LAUNCH_RPM - IDLE_RPM))
-        .min(MAX_RPM);
-    let engine = torque(rpm) * ctl.drive;
+    let revs = |speed: f32| {
+        rpm_at(speed, ratio(car.gear))
+            .max(IDLE_RPM + ctl.drive * (LAUNCH_RPM - IDLE_RPM))
+            .min(MAX_RPM)
+    };
+    // Wheels turning against the gear must not hit the limiter, or the engine could not stop
+    // a car rolling the wrong way. Engine braking follows the speed either way.
+    let engine = torque(revs((driven * direction).max(0.0))) * ctl.drive;
+    let rpm = revs(driven);
     let drive = direction * engine * gearing * 0.5;
     let engine_brake = if ctl.drive == 0.0 {
         ENGINE_BRAKE * gearing * 0.5 * rpm / MAX_RPM
@@ -459,7 +470,9 @@ fn tyres(car: &mut Car, ctl: &Controls, contacts: &mut [Contact; WHEELS], slip: 
         let slow = Vec2::new(long, lat).length() < STATIC_SPEED;
         let grip = tyre::grip(c.load, QUARTER);
         stick[i] = slow;
-        lock[i] = locked || (ctl.brake > 0.0 && ctl.drive == 0.0);
+        // The brake holds the wheel when it is stronger than what the engine puts into it.
+        let torque = if rear { drive.abs() } else { 0.0 };
+        lock[i] = locked || ctl.brake * BRAKE[i / 2] > torque;
 
         let angle = -lat / reference;
         let ratio_at = |spin: f32| (spin * WHEEL_RADIUS - long) / reference;
@@ -527,6 +540,9 @@ fn tyres(car: &mut Car, ctl: &Controls, contacts: &mut [Contact; WHEELS], slip: 
         }
     }
 
+    // A light pedal holds only lightly, or a touch of brake would stop the car dead.
+    let hard_locked = |i: usize| held || (i >= 2 && ctl.handbrake);
+
     // Static friction, solved together so that a parked car stops exactly.
     let mut total = [Vec2::ZERO; WHEELS];
     for _ in 0..STATIC_ITERATIONS {
@@ -536,11 +552,18 @@ fn tyres(car: &mut Car, ctl: &Controls, contacts: &mut [Contact; WHEELS], slip: 
             }
             let v = car.vel + car.ang_vel.cross(c.r);
             let mut want = total[i];
+            let grip = tyre::grip(c.load, QUARTER) * H;
             if lock[i] {
+                let max = if hard_locked(i) {
+                    grip
+                } else {
+                    grip * ctl.brake
+                };
                 want.x -= v.dot(c.fwd) * effective_mass(car.rot, c.r, c.fwd);
+                want.x = want.x.clamp(-max, max);
             }
             want.y -= v.dot(c.side) * effective_mass(car.rot, c.r, c.side);
-            let want = want.clamp_length_max(tyre::grip(c.load, QUARTER) * H);
+            let want = want.clamp_length_max(grip);
             let d = want - total[i];
             total[i] = want;
             push(car, c.r, c.fwd * d.x + c.side * d.y);
@@ -1102,5 +1125,138 @@ mod tests {
         assert!(!landings.is_empty() && landings.last().unwrap().0 - landings[0].0 <= 3);
         assert!(bottom > -0.05, "{bottom}");
         assert!((w.cars[0].pos.y - RIDE_HEIGHT).abs() < 0.01);
+    }
+
+    /// Flat ground, rolling backwards at `speed` with the wheels turning to match.
+    fn backwards(speed: f32, gear: i8) -> World {
+        let mut w = flat();
+        let c = &mut w.cars[0];
+        c.vel = Vec3::Z * speed;
+        c.gear = gear;
+        for wheel in &mut c.wheels {
+            wheel.spin_vel = -speed / WHEEL_RADIUS;
+        }
+        w
+    }
+
+    /// m/s lost backwards from `speed` after `seconds` of `i`.
+    fn lost(speed: f32, gear: i8, i: Input, seconds: f32) -> f32 {
+        let c = run(&mut backwards(speed, gear), i, seconds);
+        speed + c.vel.dot(c.forward())
+    }
+
+    fn pedal_beats_coasting(speed: f32, gear: i8, i: Input, seconds: f32) {
+        let coast = lost(speed, gear, IDLE, seconds);
+        let pedal = lost(speed, gear, i, seconds);
+        println!("{speed} m/s back, gear {gear}: coast lost {coast}, pedal lost {pedal}");
+        assert!(pedal > 2.0 * coast && pedal > 6.0, "{pedal} vs {coast}");
+    }
+
+    #[test]
+    fn throttle_slows_a_car_rolling_backwards_fast() {
+        pedal_beats_coasting(30.0, 1, GAS, 3.0);
+    }
+    #[test]
+    fn brake_slows_a_car_rolling_backwards_fast() {
+        pedal_beats_coasting(30.0, 1, input(0, 0, 255, 0), 3.0);
+    }
+    #[test]
+    fn brake_slows_a_car_rolling_backwards_in_a_forward_gear() {
+        pedal_beats_coasting(15.0, 1, input(0, 0, 255, 0), 1.0);
+    }
+    #[test]
+    fn throttle_brakes_a_car_reversing_fast() {
+        pedal_beats_coasting(30.0, -1, GAS, 3.0);
+    }
+
+    #[test]
+    fn full_brake_holds_on_a_ramp_against_a_little_throttle() {
+        stays_put(on_ramp(FRAC_PI_2), input(0, 8, 255, 0));
+    }
+
+    #[test]
+    fn a_light_brake_at_walking_pace_does_not_jerk() {
+        let mut w = flat();
+        w.cars[0].vel = Vec3::NEG_Z * 0.9;
+        for wheel in &mut w.cars[0].wheels {
+            wheel.spin_vel = 0.9 / WHEEL_RADIUS;
+        }
+        let c = tick(&mut w, input(0, 0, 25, 0));
+        let speed = c.vel.dot(c.forward());
+        println!("0.9 m/s after one tick of 10% brake: {speed}");
+        assert!(c.gear == 1 && speed > 0.85 && speed < 0.9, "{speed}");
+    }
+
+    #[test]
+    fn boost_does_not_creep_against_the_handbrake() {
+        let mut w = flat();
+        let i = input(0, 255, 0, BTN_HANDBRAKE | BTN_BOOST);
+        run(&mut w, i, 1.0);
+        assert_eq!(w.cars[0].boost, 1.0);
+        stays_put(w, i);
+    }
+
+    #[test]
+    fn reverse_gear_rolling_forward_returns_to_first() {
+        let mut w = flat();
+        w.cars[0].vel = Vec3::NEG_Z * 10.0;
+        w.cars[0].gear = -1;
+        assert_eq!(tick(&mut w, IDLE).gear, 1);
+    }
+
+    /// Eight cars on the deck, driven by a script that uses every control. With `scramble`, the
+    /// output-only wheel fields are garbage before every tick, as after a rewind to a snapshot.
+    fn scripted(scramble: bool) -> [Car; MAX_CARS] {
+        let mut w = World::new(Level::deck9());
+        (0..MAX_CARS).for_each(|slot| w.spawn(slot));
+        for t in 0..3000u32 {
+            if scramble {
+                for (slot, c) in w.cars.iter_mut().enumerate() {
+                    for (i, wheel) in c.wheels.iter_mut().enumerate() {
+                        let n = t as usize + slot * 3 + i;
+                        wheel.spin = [f32::NAN, 1e9, -3.0][n % 3];
+                        wheel.slip = [1.0, f32::NAN, 0.0][n % 3];
+                        wheel.grounded = n.is_multiple_of(2);
+                    }
+                }
+            }
+            let mut inputs = [IDLE; MAX_CARS];
+            for (slot, i) in inputs.iter_mut().enumerate() {
+                let phase = (t / 45 + slot as u32 * 5) % 11;
+                *i = match phase {
+                    0..=2 => input((slot as i8 - 4) * 20, 255, 0, 0),
+                    3 => input(127, 255, 0, BTN_BOOST),
+                    4 => input(-127, 0, 0, BTN_HANDBRAKE),
+                    5 => input(-127, 255, 0, 0),
+                    6 => input(0, 0, 255, 0),
+                    7 => input(60, 0, 200, 0),
+                    8 => input(0, 30, 90, 0),
+                    9 => input(0, 0, 0, BTN_RESET),
+                    _ => IDLE,
+                };
+            }
+            w.step(&inputs);
+        }
+        w.cars
+    }
+
+    #[test]
+    fn output_only_wheel_fields_never_feed_back() {
+        let bits = |c: &Car| {
+            let mut v = Vec::new();
+            v.extend(c.pos.to_array().map(f32::to_bits));
+            v.extend(c.rot.to_array().map(f32::to_bits));
+            v.extend(c.vel.to_array().map(f32::to_bits));
+            v.extend(c.ang_vel.to_array().map(f32::to_bits));
+            v.extend([c.steer, c.rpm, c.boost].map(f32::to_bits));
+            v.extend([c.gear as u32, u32::from(c.still)]);
+            for w in &c.wheels {
+                v.extend([w.length, w.spin_vel].map(f32::to_bits));
+            }
+            v
+        };
+        for (slot, (a, b)) in scripted(false).iter().zip(&scripted(true)).enumerate() {
+            assert_eq!(bits(a), bits(b), "car {slot}");
+        }
     }
 }
