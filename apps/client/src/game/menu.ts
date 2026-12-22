@@ -102,6 +102,7 @@ export function createMenu(
   const open = (pause: boolean): void => {
     paused = pause;
     ui.menuOpen = true;
+    ui.playing = pause;
     play.textContent = pause ? "Resume" : "Play";
     quit.hidden = !pause;
     el.classList.toggle("paused", pause);
@@ -114,6 +115,7 @@ export function createMenu(
     showKeys();
     ui.name = settings.name;
     ui.menuOpen = false;
+    ui.playing = true;
     el.hidden = true;
     root.classList.remove("in-menu");
     (doc.activeElement as HTMLElement | null)?.blur();

@@ -13,7 +13,7 @@ import {
 /** Pivot height above the body centre, then the arm from the pivot. */
 const PIVOT = 1.1;
 const DISTANCE = 6.2;
-const RISE = 0.9;
+const RISE = 0.55;
 /** The look target, from the pivot. */
 const AHEAD = 3;
 const DROP = 0.6;

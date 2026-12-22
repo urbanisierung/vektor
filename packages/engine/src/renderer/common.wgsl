@@ -313,7 +313,8 @@ fn dynamic_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: v
   }
   let tile = shadow_tile(index, q.face + 6u);
   let side = f32(textureDimensions(dynamic_shadows).x);
-  let reference = near / max(q.z - 0.015, near);
+  // Far out one step of the 16 bit map is longer than the fixed bias.
+  let reference = near / max(q.z - max(0.015, q.z * q.z / (near * 65535.0)), near);
   // Nothing around is nearer than the receiver: every tap would pass.
   let block = vec2u(tile_uv(tile, size, q.uv, side) * side) / NEAREST_BLOCK;
   if textureLoad(dynamic_nearest, block, 0).r <= reference {

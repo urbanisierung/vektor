@@ -41,7 +41,7 @@ try {
     await page
       .waitForSelector('html[data-shot="ready"], #fatal:not([hidden])', {
         state: "attached",
-        timeout: 600_000,
+        timeout: 900_000,
       })
       .catch((e) => errors.push(String(e)));
     const path = i === 0 ? out : out.replace(/(\.\w+)$/, `-${view}$1`);

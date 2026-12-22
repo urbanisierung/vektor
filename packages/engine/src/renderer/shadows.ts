@@ -48,8 +48,7 @@ const COVER_SIZE = 1024;
 /** The cover reaches this far above and below the grid: roofs can be higher than every lamp. */
 const COVER_MARGIN = 16;
 /** Back faces need no fine bias, and a lamp's reach is short: half the memory is enough. */
-const STATIC_FORMAT = "depth16unorm";
-const DYNAMIC_FORMAT = "depth32float";
+const FORMAT = "depth16unorm";
 const NEAR = 0.1;
 /** Headlights sit in the car's nose, which must not black out their own beam. */
 const MOVING_NEAR = 0.3;
@@ -73,16 +72,16 @@ export type ShadowResources = ReturnType<typeof createShadowResources>;
 export function createShadowResources(device: GPUDevice, quality: Readonly<Quality>) {
   const staticSide = Math.min(quality.shadowSize, device.limits.maxTextureDimension2D);
   const dynamicSide = Math.min(staticSide, 4096);
-  const atlas = (label: string, side: number, format: GPUTextureFormat): GPUTexture =>
+  const atlas = (label: string, side: number): GPUTexture =>
     device.createTexture({
       label,
-      format,
+      format: FORMAT,
       size: [side, side],
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
     });
-  const staticAtlas = atlas("static shadows", staticSide, STATIC_FORMAT);
-  const dynamicAtlas = atlas("dynamic shadows", dynamicSide, DYNAMIC_FORMAT);
-  const cover = atlas("rain cover", COVER_SIZE, STATIC_FORMAT);
+  const staticAtlas = atlas("static shadows", staticSide);
+  const dynamicAtlas = atlas("dynamic shadows", dynamicSide);
+  const cover = atlas("rain cover", COVER_SIZE);
   const nearest = createNearestMap(device, dynamicSide);
   const slots = device.createBuffer({
     label: "shadow slots",
@@ -154,37 +153,31 @@ export function createShadows(
     stages: { vertex: string; fragment?: string | undefined },
     cullMode: GPUCullMode,
     depthCompare: GPUCompareFunction,
-    format: GPUTextureFormat,
   ): GPURenderPipeline => {
     const made: GPURenderPipelineDescriptor = {
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: groups }),
       vertex: { module, entryPoint: stages.vertex },
       primitive: { cullMode },
-      depthStencil: { format, depthWriteEnabled: true, depthCompare },
+      depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare },
     };
     if (stages.fragment) made.fragment = { module, entryPoint: stages.fragment, targets: [] };
     return device.createRenderPipeline(made);
   };
   // Back faces only: a lit surface is never its own occluder, so little bias is needed.
-  const castersFor = (format: GPUTextureFormat): GPURenderPipeline =>
-    pipeline(
-      "shadow casters",
-      [noneLayout, scene.drawLayout, viewLayout],
-      clips ? { vertex: "vs_clipped" } : { vertex: "vs_discard", fragment: "fs_discard" },
-      "front",
-      "greater",
-      format,
-    );
-  const staticCasters = castersFor(STATIC_FORMAT);
-  const dynamicCasters = castersFor(DYNAMIC_FORMAT);
+  const casters = pipeline(
+    "shadow casters",
+    [noneLayout, scene.drawLayout, viewLayout],
+    clips ? { vertex: "vs_clipped" } : { vertex: "vs_discard", fragment: "fs_discard" },
+    "front",
+    "greater",
+  );
   const clear = pipeline(
     "shadow clear",
     [noneLayout, noneLayout, viewLayout],
     { vertex: "vs_clear" },
     "none",
     "always",
-    STATIC_FORMAT,
   );
 
   const createViews = (label: string, count: number) => {
@@ -520,11 +513,7 @@ export function createShadows(
     device.queue.writeBuffer(views.buffer, 0, views.data, 0, views.count * VIEW_FLOATS);
     views.list.record(frame.encoder, views.count);
   };
-  const drawCasters = (
-    pass: GPURenderPassEncoder,
-    casters: GPURenderPipeline,
-    views: Views,
-  ): void => {
+  const drawCasters = (pass: GPURenderPassEncoder, views: Views): void => {
     pass.setPipeline(casters);
     pass.setBindGroup(0, none);
     pass.setBindGroup(2, views.group);
@@ -573,13 +562,13 @@ export function createShadows(
           pass.setBindGroup(2, fixed.group);
           pass.draw(6, fixed.count);
           stats.drawCalls++;
-          drawCasters(pass, staticCasters, fixed);
+          drawCasters(pass, fixed);
           pass.end();
         }
         if (casterChange) {
           prepare(frame, cover);
           const pass = frame.encoder.beginRenderPass(coverDesc);
-          drawCasters(pass, staticCasters, cover);
+          drawCasters(pass, cover);
           pass.end();
         }
       },
@@ -587,7 +576,7 @@ export function createShadows(
         if (dynamic.count > 0) prepare(frame, dynamic);
         Object.assign(dynamicDesc, frame.timestamps("shadow"));
         const pass = frame.encoder.beginRenderPass(dynamicDesc);
-        if (dynamic.count > 0) drawCasters(pass, dynamicCasters, dynamic);
+        if (dynamic.count > 0) drawCasters(pass, dynamic);
         pass.end();
         nearest.record(frame);
       },

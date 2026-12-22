@@ -233,7 +233,6 @@ function parapet(kit: Kit, mat: GarageMaterials, b: LevelBox): void {
   const scuff = kit.get(mat.darkSteel, b.deck, false);
   const stripe = kit.get(mat.bands[b.deck] ?? mat.bands[0], b.deck, false);
   for (const t of faces) {
-    const out = (thick - inset + 0.002) * t;
     const normal: V3 = alongX ? [0, 0, t] : [t, 0, 0];
     const panel = (
       m: typeof scuff,
@@ -243,6 +242,7 @@ function parapet(kit: Kit, mat: GarageMaterials, b: LevelBox): void {
       h1: number,
       tilt = 0,
     ): void => {
+      const out = (thick - inset + (m === stripe ? 0.002 : 0.004)) * t;
       m.face(
         [at(s0, h0, out), at(s1, h0 + tilt, out), at(s1, h1 + tilt, out), at(s0, h1, out)],
         normal,

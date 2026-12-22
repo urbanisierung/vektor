@@ -6,6 +6,7 @@ import { createOnline } from "./online";
 
 function setup(name = "") {
   ui.name = name;
+  ui.playing = true;
   const log: string[] = [];
   const packet = new Uint8Array([7]);
   let queued = 0;
@@ -39,6 +40,8 @@ function setup(name = "") {
       },
     };
   });
+  online.pump(); // connects
+  log.length = 0;
   return {
     sim,
     log,
@@ -134,11 +137,11 @@ test("the name is set before the first packet, then only when it changes", () =>
   h.queue(1);
   h.pump();
   h.pump();
-  expect(h.log).toEqual(["name Ada", "send 7"]);
+  expect(h.log).toEqual(["send 7"]);
   ui.name = "Zoë";
   h.pump();
   h.pump();
-  expect(h.log).toEqual(["name Ada", "send 7", "name Zoë"]);
+  expect(h.log).toEqual(["send 7", "name Zoë"]);
 });
 
 test("joining only while a connection is open and no server has answered", () => {
@@ -151,4 +154,33 @@ test("joining only while a connection is open and no server has answered", () =>
   t.sim.match[Match.online] = 0;
   t.sim.rejected = Rejected.full;
   expect(t.online.joining).toBe(false);
+});
+
+test("the title screen is not in a match: it connects on Play and leaves on quit", () => {
+  ui.playing = false;
+  let connections = 0;
+  const log: string[] = [];
+  const sim = { match: new Uint32Array(12), rejected: 0, setName() {}, transmit: () => null };
+  const online = createOnline(sim as unknown as Sim, "/ws", () => {
+    connections++;
+    return { state: "open", kind: null, send() {}, close: () => log.push("close") };
+  });
+  online.pump();
+  expect(connections).toBe(0);
+  expect(online.joining).toBe(false);
+  ui.playing = true;
+  online.pump();
+  online.pump();
+  expect(connections).toBe(1);
+  sim.match[Match.online] = 1;
+  online.pump();
+  ui.playing = false;
+  sim.match[Match.online] = 0;
+  online.pump();
+  online.pump();
+  expect(log).toEqual(["close"]);
+  expect(online.notice).toBe("");
+  ui.playing = true;
+  online.pump();
+  expect(connections).toBe(2);
 });

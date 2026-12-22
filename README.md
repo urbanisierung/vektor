@@ -8,11 +8,13 @@ a rain-soaked parking garage at night.
 - `crates/server`: authoritative server
 - `packages/engine`: the renderer, raw WebGPU, no dependencies
 - `apps/client`: the game
+- `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the game under `/play/`
 
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm and the client
 pnpm --filter @vektor/client dev           # play: WASD or arrows, space drifts, gamepad works
+pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests
 pnpm --filter @vektor/client shot out.png "shot=hall"   # headless still
 ```

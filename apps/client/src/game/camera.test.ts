@@ -258,3 +258,12 @@ test("the eye is never inside the level during 60 s of fuzzed driving", async ()
     expect(inside).toEqual([]);
   }
 });
+
+test("the eye stays below the pipes and trays under the ceiling, even when shaken", () => {
+  const chase = createChaseCamera();
+  const camera = newCamera();
+  const sim = fakeSim();
+  // The lowest of them hang at 2.6 m (garage-services.ts); the near plane needs room as well.
+  cruise(chase, camera, sim, 0, -20, 2);
+  expect(camera.position[1]! + 0.14).toBeLessThan(2.5);
+});
