@@ -3,6 +3,7 @@
 #![no_std]
 
 pub mod car;
+mod contact;
 pub mod input;
 pub mod level;
 pub mod mode;

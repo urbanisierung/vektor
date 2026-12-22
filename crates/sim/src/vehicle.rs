@@ -1,13 +1,13 @@
 //! Vehicle dynamics: a rigid body on four suspension rays, slip-based tyres, a rear-wheel
 //! drivetrain and the assists that make it drivable with a keyboard.
 //!
-//! A tick is `begin`, then `SUBSTEPS` times `substep` (forces into velocity) and `integrate`
-//! (velocity into position), then `end`. The two halves of a substep are separate so contacts
-//! can be solved for all cars between them. Nothing here reads `spin`, `slip` or `grounded`.
+//! A tick is `begin`, then `substeps`, then `end`. A substep turns forces into velocity, solves
+//! the contacts of all cars together and then turns velocity into position. Nothing here reads `spin`, `slip` or `grounded`.
 
 use crate::{
-    DT, WHEELS,
+    DT, MAX_CARS, WHEELS,
     car::{Car, HALF, MOUNTS, RIDE_HEIGHT, SUSPENSION_REST, WHEEL_RADIUS, Wheel},
+    contact::{self, Tally},
     input::{BTN_BOOST, BTN_HANDBRAKE, BTN_RESET, Input},
     level::{DECKS, Level, STOREY},
     tyre,
@@ -140,11 +140,10 @@ mod tune {
 
     /// m/s into the ground that makes a landing worth an event.
     pub const LAND_SPEED: f32 = 2.5;
-    /// m the centre stays inside the level bounds until there are wall contacts.
-    pub const BOUNDS_INSET: f32 = 2.5;
     /// Ticks of standing still before a reset is allowed.
     pub const STILL_TICKS: u8 = 60;
 }
+pub(crate) use tune::MASS;
 use tune::*;
 
 const QUARTER: f32 = MASS * GRAVITY / 4.0;
@@ -207,7 +206,7 @@ fn torque(rpm: f32) -> f32 {
 }
 
 /// Rigid-body helper: inverse inertia of the box, applied in world space.
-fn inv_inertia(rot: Quat, v: Vec3) -> Vec3 {
+pub(crate) fn inv_inertia(rot: Quat, v: Vec3) -> Vec3 {
     let s = HALF * HALF;
     let inertia = Vec3::new(s.y + s.z, s.x + s.z, s.x + s.y) * (MASS / 3.0);
     rot * ((rot.conjugate() * v) / inertia)
@@ -225,7 +224,8 @@ fn effective_mass(rot: Quat, r: Vec3, d: Vec3) -> f32 {
     1.0 / (1.0 / MASS + a.dot(inv_inertia(rot, a)))
 }
 
-fn reset(car: &mut Car, level: &Level) {
+/// Upright on the nearest free spot; `others` are the cars to stay clear of.
+fn reset(car: &mut Car, level: &Level, others: &[Car]) {
     let mut f = car.forward();
     f.y = 0.0;
     if f.length_squared() < 1e-4 {
@@ -234,12 +234,15 @@ fn reset(car: &mut Car, level: &Level) {
         f.y = 0.0;
     }
     let yaw = Vec2::new(-f.z, -f.x).to_angle();
-    let origin = car.pos + Vec3::Y * 0.3;
-    let floor = match level.raycast(origin, Vec3::NEG_Y, 50.0) {
-        Some((t, _)) => origin.y - t,
-        None => ((car.pos.y / STOREY).max(0.0) as usize).min(DECKS - 1) as f32 * STOREY,
-    };
-    car.pos.y = floor + RIDE_HEIGHT;
+    car.pos = level.free_spot(car.pos, yaw, others).unwrap_or_else(|| {
+        // Nowhere free: stand up where it is.
+        let origin = car.pos + Vec3::Y * 0.3;
+        let floor = match level.raycast(origin, Vec3::NEG_Y, 50.0) {
+            Some((t, _)) => origin.y - t,
+            None => ((car.pos.y / STOREY).max(0.0) as usize).min(DECKS - 1) as f32 * STOREY,
+        };
+        Vec3::new(car.pos.x, floor + RIDE_HEIGHT, car.pos.z)
+    });
     car.rot = Quat::from_rotation_y(yaw);
     car.vel = Vec3::ZERO;
     car.ang_vel = Vec3::ZERO;
@@ -253,15 +256,16 @@ fn reset(car: &mut Car, level: &Level) {
     }; WHEELS];
 }
 
-/// Per tick, before the substeps: reset, gearbox, steering and boost.
-pub fn begin(car: &mut Car, input: Input, level: &Level) -> Controls {
+/// Per tick, before the substeps: reset, gearbox, steering and boost. A reset keeps clear of
+/// the active cars in `others`, which must not hold this one.
+pub fn begin(car: &mut Car, input: Input, level: &Level, others: &[Car]) -> Controls {
     car.still = if car.vel.length() < 0.5 && car.ang_vel.length() < 0.5 {
         (car.still + 1).min(STILL_TICKS)
     } else {
         0
     };
     if input.pressed(BTN_RESET) && car.still == STILL_TICKS {
-        reset(car, level);
+        reset(car, level, others);
     }
 
     let handbrake = input.pressed(BTN_HANDBRAKE);
@@ -544,6 +548,18 @@ fn tyres(car: &mut Car, ctl: &Controls, contacts: &mut [Contact; WHEELS], slip: 
     let hard_locked = |i: usize| held || (i >= 2 && ctl.handbrake);
 
     // Static friction, solved together so that a parked car stops exactly.
+    // The body does not turn while they are solved, so each wheel's response is computed once.
+    let response: [[(Vec3, f32); 2]; WHEELS] = core::array::from_fn(|i| {
+        let c = &contacts[i];
+        [c.fwd, c.side].map(|d| {
+            if !stick[i] {
+                return (Vec3::ZERO, 0.0);
+            }
+            let arm = c.r.cross(d);
+            let turn = inv_inertia(car.rot, arm);
+            (turn, 1.0 / (1.0 / MASS + arm.dot(turn)))
+        })
+    });
     let mut total = [Vec2::ZERO; WHEELS];
     for _ in 0..STATIC_ITERATIONS {
         for (i, c) in contacts.iter().enumerate() {
@@ -559,14 +575,15 @@ fn tyres(car: &mut Car, ctl: &Controls, contacts: &mut [Contact; WHEELS], slip: 
                 } else {
                     grip * ctl.brake
                 };
-                want.x -= v.dot(c.fwd) * effective_mass(car.rot, c.r, c.fwd);
+                want.x -= v.dot(c.fwd) * response[i][0].1;
                 want.x = want.x.clamp(-max, max);
             }
-            want.y -= v.dot(c.side) * effective_mass(car.rot, c.r, c.side);
+            want.y -= v.dot(c.side) * response[i][1].1;
             let want = want.clamp_length_max(grip);
             let d = want - total[i];
             total[i] = want;
-            push(car, c.r, c.fwd * d.x + c.side * d.y);
+            car.vel += (c.fwd * d.x + c.side * d.y) / MASS;
+            car.ang_vel += response[i][0].0 * d.x + response[i][1].0 * d.y;
         }
     }
 
@@ -618,7 +635,7 @@ fn assists(car: &mut Car, ctl: &Controls, grounded: usize, slip: f32) {
 }
 
 /// Forces into velocity, for one substep.
-pub fn substep(car: &mut Car, ctl: &mut Controls, level: &Level) {
+fn substep(car: &mut Car, ctl: &mut Controls, level: &Level) {
     let slip = if car.vel.length() > 3.0 && car.gear > 0 {
         body_slip(car)
     } else {
@@ -641,20 +658,29 @@ pub fn substep(car: &mut Car, ctl: &mut Controls, level: &Level) {
     assists(car, ctl, grounded, slip);
 }
 
-/// Velocity into position, for one substep.
-pub fn integrate(car: &mut Car, level: &Level) {
-    car.pos += car.vel * H;
-    let spin = Quat::from_vec4((car.ang_vel * (0.5 * H)).extend(0.0));
+/// Velocity into position, for one substep. `push` is the contact solver's pseudo velocity
+/// (linear, angular), which moves the body without speeding it up.
+fn integrate(car: &mut Car, push: (Vec3, Vec3)) {
+    car.pos += (car.vel + push.0) * H;
+    let spin = Quat::from_vec4(((car.ang_vel + push.1) * (0.5 * H)).extend(0.0));
     let dq = spin * car.rot;
     car.rot = Quat::from_vec4(glam::Vec4::from(car.rot) + glam::Vec4::from(dq)).normalize();
+}
 
-    let limit = (level.bounds - Vec2::splat(BOUNDS_INSET)).max(Vec2::ZERO);
-    for (axis, max) in [(0, limit.x), (2, limit.y)] {
-        if car.pos[axis].abs() > max {
-            let side = car.pos[axis].signum();
-            car.pos[axis] = side * max;
-            if car.vel[axis] * side > 0.0 {
-                car.vel[axis] = 0.0;
+/// The substeps of one tick for all cars together, so they can collide. At most MAX_CARS.
+pub(crate) fn substeps(cars: &mut [Car], ctl: &mut [Controls], level: &Level, tally: &mut Tally) {
+    for _ in 0..SUBSTEPS {
+        let mut start = [(Vec3::ZERO, Vec3::ZERO); MAX_CARS];
+        for ((car, ctl), start) in cars.iter_mut().zip(ctl.iter_mut()).zip(&mut start) {
+            if car.active {
+                *start = (car.vel, car.ang_vel);
+                substep(car, ctl, level);
+            }
+        }
+        let pushes = contact::solve(cars, &start, level, tally);
+        for (car, push) in cars.iter_mut().zip(pushes) {
+            if car.active {
+                integrate(car, push);
             }
         }
     }
@@ -683,14 +709,16 @@ pub fn end(car: &mut Car, ctl: &Controls) -> Option<Landing> {
     ctl.landing
 }
 
-/// One tick for a car on its own.
+/// One tick for an active car on its own.
 pub fn step(car: &mut Car, input: Input, level: &Level) -> Option<Landing> {
-    let mut ctl = begin(car, input, level);
-    for _ in 0..SUBSTEPS {
-        substep(car, &mut ctl, level);
-        integrate(car, level);
-    }
-    end(car, &ctl)
+    let mut ctl = [begin(car, input, level, &[])];
+    substeps(
+        core::slice::from_mut(car),
+        &mut ctl,
+        level,
+        &mut Tally::new(),
+    );
+    end(car, &ctl[0])
 }
 
 #[cfg(test)]
@@ -1074,18 +1102,20 @@ mod tests {
     #[test]
     fn upside_down_resets_after_a_second_and_not_before() {
         let mut w = flat();
-        let pos = Vec3::new(1.0, HALF.y, 2.0);
-        let rot = Quat::from_rotation_y(1.0) * Quat::from_rotation_z(PI);
-        for t in 1..=60 {
-            // Until there are body contacts, hold it where it would lie.
-            let c = &mut w.cars[0];
-            (c.pos, c.rot, c.vel, c.ang_vel) = (pos, rot, Vec3::ZERO, Vec3::ZERO);
-            let c = tick(&mut w, input(0, 0, 0, BTN_RESET));
-            if t < 60 {
-                assert!(up_y(&c) < -0.9, "reset early at tick {t}");
-            }
+        let car = &mut w.cars[0];
+        car.pos = Vec3::new(1.0, 1.0, 2.0);
+        car.rot = Quat::from_rotation_y(1.0) * Quat::from_rotation_z(PI);
+        for wheel in &mut car.wheels {
+            wheel.length = 0.42;
         }
-        let c = w.cars[0];
+        let mut c = w.cars[0];
+        let mut t = 0;
+        while up_y(&c) < 0.0 && t < 300 {
+            c = tick(&mut w, input(0, 0, 0, BTN_RESET));
+            t += 1;
+        }
+        // It falls, then has to lie still for a second.
+        assert!((60..180).contains(&t), "reset at tick {t}");
         assert!(up_y(&c) > 0.999 && c.still == 0, "{c:?}");
         assert!(
             (c.pos - Vec3::new(1.0, RIDE_HEIGHT, 2.0)).length() < 0.02,
@@ -1207,6 +1237,7 @@ mod tests {
     /// Eight cars on the deck, driven by a script that uses every control. With `scramble`, the
     /// output-only wheel fields are garbage before every tick, as after a rewind to a snapshot.
     fn scripted(scramble: bool) -> [Car; MAX_CARS] {
+        let mut hits = [false; 2];
         let mut w = World::new(Level::deck9());
         (0..MAX_CARS).for_each(|slot| w.spawn(slot));
         for t in 0..3000u32 {
@@ -1236,7 +1267,13 @@ mod tests {
                 };
             }
             w.step(&inputs);
+            for e in w.events() {
+                hits[0] |= e.kind == EventKind::Scrape;
+                hits[1] |= e.kind == EventKind::Crash;
+            }
         }
+        // The comparison has to cover cars in contact.
+        assert_eq!(hits, [true; 2]);
         w.cars
     }
 
