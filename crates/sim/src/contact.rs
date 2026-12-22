@@ -499,7 +499,10 @@ fn collect(cars: &[Car], start: &[(Vec3, Vec3)], level: &Level, out: &mut Contac
             let Some(c) = choose(&axes, 0.0, open) else {
                 continue;
             };
-            let clip = matches!(b.kind, BoxKind::Pillar | BoxKind::Parapet)
+            // Not when the car is on top of a fence: that is a floor, not a corner.
+            let corner =
+                matches!(b.kind, BoxKind::Pillar | BoxKind::Parapet) && c.normal.y.abs() < 0.5;
+            let clip = corner
                 .then(|| clip_corner(&axes, c, start[slot].0))
                 .flatten();
             let Some(clip) = clip else {
@@ -1301,6 +1304,17 @@ mod tests {
             let (_, s) = clip_pillar(overlap, 45.0);
             assert!(s > 0.3, "{overlap}: {s}");
         }
+    }
+
+    #[test]
+    fn skimming_over_a_fence_end_is_not_a_side_hit() {
+        // Deck 1 fence: ends at x = 14, inner face z = 7.7, top at 4.5. 1 cm below the top.
+        let mut car = moving(Vec3::ZERO, -EAST, 30.0);
+        car.pos = Vec3::new(15.9, 4.5 - 0.01 + HALF.y, 7.7 + 0.3 - HALF.x);
+        let mut w = world(Level::deck9(), &[car]);
+        tick(&mut w, IDLE);
+        let v = w.cars[0].vel;
+        assert!(v.x < -29.0 && v.z.abs() < 0.5, "{v}");
     }
 
     #[test]
