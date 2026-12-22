@@ -110,8 +110,9 @@ function slot(
     else flat(m, x + t0, z + s0, x + t1, z + s1, y + h);
   };
   put(frame, -len / 2, len / 2, -0.13, 0.13, LIFT * 0.5);
-  for (const t of [-0.12, 0.1]) put(bars, -len / 2, len / 2, t, t + 0.02, LIFT);
-  for (let s = -len / 2; s <= len / 2 - 0.03; s += 0.09) put(bars, s, s + 0.028, -0.1, 0.1, LIFT);
+  for (const t of [-0.12, 0.1]) put(bars, -len / 2, len / 2, t, t + 0.02, LIFT * 1.5);
+  for (let s = -len / 2; s <= len / 2 - 0.03; s += 0.09)
+    put(bars, s, s + 0.028, -0.1, 0.1, LIFT * 1.5);
 }
 
 function paint(kit: Kit, mat: GarageMaterials, deck: number): void {
@@ -140,18 +141,18 @@ function paint(kit: Kit, mat: GarageMaterials, deck: number): void {
     flat(white, -30, s * 4.8 - 0.06, 30, s * 4.8 + 0.06, y);
     for (let x = -24; x <= 24; x += 16) arrow(white, x, s * 2.4, y, s);
   }
-  for (let x = -29; x < 29; x += 3) flat(yellow, x, -0.05, x + 1.5, 0.05, y);
+  for (let x = -29; x < 29; x += 3) flat(yellow, x, -0.05, x + 1.5, 0.05, y + 0.001);
   for (let i = 0; i < 8; i++) {
-    for (const z of [-6, 6, -20, 20]) if (!roof) hatch(yellow, -28 + 8 * i, z, y);
+    for (const z of [-6, 6, -20, 20]) if (!roof) hatch(yellow, -28 + 8 * i, z, y + 0.001);
   }
   // Expansion joints and drains.
   const joint = kit.get(mat.rubber, deck, false);
   for (const x of [-16.2, 0.2, 16.2]) {
     if (Math.abs(x) >= 14 || deck === 0)
-      flat(joint, x, -21.6, x + 0.035, 21.6, floorY(deck) + LIFT * 0.4);
+      flat(joint, x, -21.6, x + 0.035, 21.6, floorY(deck) + LIFT * 0.25);
     else
       for (const s of [-1, 1])
-        flat(joint, x, s * 7.6, x + 0.035, -s * 7.6, floorY(deck) + LIFT * 0.4);
+        flat(joint, x, s * 7.6, x + 0.035, -s * 7.6, floorY(deck) + LIFT * 0.25);
   }
   for (const x of [-22.4, 22.4]) slot(kit, mat, deck, x, 0, 9, false);
   for (const s of [-1, 1])
@@ -184,7 +185,7 @@ function rampMarks(kit: Kit, mat: GarageMaterials, deck: number): void {
     flat(white, -side * 16.6, z + k - 0.25, -side * 14.5, z + k + 0.25, y);
   }
   slot(kit, mat, deck, -side * 14.25, z, 8, false);
-  floorText(yellow, "SLOW", 1.3, -side * 19.4, y, z, side);
+  floorText(yellow, "SLOW", 1.3, -side * 19.4, y + 0.001, z, side);
   flat(white, -side * 17.45 - 0.15, z - 3.8, -side * 17.45 + 0.15, z + 3.8, y);
 
   // Height bar: striped steel on two rods, its sign facing the approach.

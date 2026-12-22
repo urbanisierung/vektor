@@ -203,7 +203,7 @@ function house(kit: Kit, mat: StreetMaterials, plot: House, rnd: Random): void {
       }
       if (!banded) w.block(stone, c - open / 2 - 0.12, v - 0.11, c + open / 2 + 0.12, v, 0, 0.13);
       if (rnd() < 0.06) {
-        w.block(kit.get(mat.galvanised, 0), c - 0.35, v - 0.6, c + 0.35, v - 0.14, 0, 0.3);
+        w.block(kit.get(mat.galvanised, 0), c - 0.35, v - 0.6, c + 0.35, v - 0.15, 0, 0.3);
       }
     }
   }
