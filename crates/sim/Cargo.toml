@@ -6,3 +6,7 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+# libm + scalar-math: same bits on x86-64 (server) and wasm32 (client). Do not enable SIMD here.
+glam = { version = "=0.34.4", default-features = false, features = ["libm", "scalar-math"] }

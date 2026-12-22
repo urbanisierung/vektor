@@ -1,8 +1,18 @@
 # Project notes
 
-Repo-specific notes for AI agents. `CLAUDE.md` imports this file; template updates never touch
-it.
+Vektor: a raw-WebGPU engine (`packages/engine`) and the game Deck 9 (`apps/client`) over a
+deterministic Rust sim (`crates/sim`). Plan, contracts and file ownership: `docs/plan/README.md`.
 
-- What this project is:
-- Commands beyond `pnpm check` and `pnpm run ci`:
-- Conventions and decisions:
+- Setup in a new session: `bash scripts/setup.sh` (nextest compiles for minutes; run it in the
+  background, `cargo test -p sim` works meanwhile).
+- See your work: `pnpm --filter @vektor/client build`, then `... shot out.png "shot=hall"`. Views are
+  in `apps/client/src/shot.ts`. Software rendering takes seconds per frame: keep the size at
+  960x540 or below, and never judge speed by it. The Chromium flags in `shot.mjs` matter.
+- The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
+  `common.wgsl` prepended.
+- No allocation per frame in TypeScript; none per tick in Rust.
+- TS packages export source, so Vite hot-reloads across packages. Only `sim-wasm` has a build.
+- `glam` runs with `libm` and `scalar-math` so server and browser compute the same bits.
+- `sim-wasm` is a plain `cargo build` with C exports: no wasm-bindgen, no wasm-pack.
+- The template's sample package `packages/shared` was removed on purpose; `splice check` reports it.
+- Format with `vp fmt` inside a package, not at the root: at the root it rewrites template files.

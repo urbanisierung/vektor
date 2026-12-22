@@ -1,37 +1,21 @@
-# vektor
+# Vektor
 
-Generated from hull 0.29.0.
+A small WebGPU engine and its first game, **Deck 9**: 4 to 8 cars drift and hunt each other through
+a rain-soaked parking garage at night.
 
-## Measure CI time
-
-Budget for job `ci`: 45 s on a typical PR, 15 s docs-only. Measure the last 20 runs:
+- `crates/sim`: deterministic 60 Hz physics, rules, wire protocol and prediction (Rust, `no_std`)
+- `crates/sim-wasm` + `packages/sim-wasm`: the same sim in the browser, read through shared memory
+- `crates/server`: authoritative server
+- `packages/engine`: the renderer, raw WebGPU, no dependencies
+- `apps/client`: the game
 
 ```bash
-gh run list -w ci.yml -L 20 --json databaseId
-gh run view <id> --json jobs   # completedAt - startedAt of job "ci"
+bash scripts/setup.sh                      # once
+pnpm build                                 # builds sim.wasm and the client
+pnpm --filter @vektor/client dev           # play: WASD or arrows, space drifts, gamepad works
+pnpm check                                 # lint, format, types, tests
+pnpm --filter @vektor/client shot out.png "shot=hall"   # headless still
 ```
 
-Ignore cancelled and skipped runs. The job summary of each run also shows its duration.
-
-## PR previews
-
-`preview.yml` builds apps on every PR with no secrets; `preview-deploy.yml` (environment `preview`)
-uploads the result as version `pr-<n>` of `<app>-preview`. Store `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` only as secrets of the `preview` environment (and of the prod deploy
-environment), with Deployment branches set to Selected, `main`; never as repository secrets, which
-every PR workflow could read.
-
-## Update bot
-
-`splice.yml` runs the weekly `splice update` in every CI mode. Create the environment `splice-bot`
-first (Deployment branches = Selected, `main`) and keep its credentials only there, never as
-repository secrets. It also refreshes `pnpm-lock.yaml`; after resolving a conflict PR run
-`pnpm install --lockfile-only` and push.
-
-A PR opened with `github.token` gets no CI and cannot change workflows. Pick a token, in order:
-
-1. GitHub App with Contents, Pull requests and Workflows write: variable `SPLICE_APP_CLIENT_ID`,
-   secret `SPLICE_APP_KEY` (in `splice-bot`).
-2. PAT (same permissions): environment secret `SPLICE_BOT_TOKEN`.
-3. Session mode: repository variable `SPLICE_BOT=off` skips the job; an agent runs
-   `splice update --all` on a branch and opens the PR (workflow files need the workflow scope).
+Needs Node 22 or later, pnpm, stable Rust, and a browser with WebGPU.
+The plan is in [docs/plan](docs/plan/README.md).

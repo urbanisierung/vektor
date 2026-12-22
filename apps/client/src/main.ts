@@ -1,0 +1,75 @@
+import { createDevices, createEngine, type Tier } from "@vektor/engine";
+import { loadSim, TICK_HZ } from "@vektor/sim-wasm";
+import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
+import { createContent } from "./content";
+import type { GameFrame } from "./frame";
+import { createGame } from "./game";
+import { readControls } from "./game/controls";
+import { shoot, shotFrom } from "./shot";
+
+const TICK = 1 / TICK_HZ;
+/** Longer gaps (a hidden tab) are dropped instead of simulated. */
+const MAX_FRAME = 0.1;
+
+function element<T extends HTMLElement>(id: string, type: new () => T): T {
+  const found = document.getElementById(id);
+  if (!(found instanceof type)) throw new Error(`#${id} is missing`);
+  return found;
+}
+
+async function start(): Promise<void> {
+  const canvas = element("view", HTMLCanvasElement);
+  const params = new URLSearchParams(location.search);
+  const tier = params.get("tier") as Tier | null;
+  const [engine, sim] = await Promise.all([
+    createEngine({ canvas, ...(tier && { quality: { tier } }) }),
+    loadSim(fetch(wasmUrl)),
+  ]);
+  const parts = [
+    await createContent(engine, sim),
+    createGame(engine, sim, element("hud", HTMLElement)),
+  ];
+  const frame: GameFrame = { engine, sim, dt: 0, time: 0, events: 0 };
+
+  const fit = (): void => {
+    const scale = Math.min(devicePixelRatio, 2);
+    engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
+  };
+  fit();
+
+  const advance = (dt: number, ticks: number, alpha: number): void => {
+    for (let i = 0; i < ticks; i++) sim.step();
+    sim.view(alpha);
+    frame.events = sim.takeEvents();
+    frame.dt = dt;
+    frame.time += dt;
+    for (const part of parts) part.update(frame);
+  };
+
+  const shot = shotFrom(params);
+  if (shot) return shoot(shot, engine, sim, advance);
+
+  addEventListener("resize", fit);
+  const devices = createDevices();
+  let last = performance.now();
+  let owed = 0;
+  const loop = (now: number): void => {
+    const dt = Math.min((now - last) / 1000, MAX_FRAME);
+    last = now;
+    owed += dt;
+    const ticks = Math.floor(owed / TICK);
+    owed -= ticks * TICK;
+    sim.setInput(readControls(devices));
+    advance(dt, ticks, owed / TICK);
+    engine.render(dt);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+start().catch((error: unknown) => {
+  console.error(error);
+  const fatal = element("fatal", HTMLElement);
+  fatal.textContent = error instanceof Error ? error.message : String(error);
+  fatal.hidden = false;
+});

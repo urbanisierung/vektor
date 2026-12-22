@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/sim/**", "$TURBO_ROOT$/crates/sim-wasm/**"]
+    },
+    "lint": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/sim/**", "$TURBO_ROOT$/crates/sim-wasm/**"]
+    },
+    "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/sim-wasm/**"] },
+    "test": { "dependsOn": ["build"] }
+  }
+}

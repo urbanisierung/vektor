@@ -1,0 +1,90 @@
+import { type Camera, type Environment, type Lights, MAX_LIGHTS, LIGHT_FLOATS } from "../api";
+import { invert, lookAt, mat4, multiply, perspective } from "../math";
+import common from "./common.wgsl?raw";
+
+export { common };
+
+const BYTES = 416;
+
+/** Owns group 0: the uniforms in common.wgsl, the light list and the shared sampler. */
+export function createGlobals(device: GPUDevice) {
+  const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
+  const layout = device.createBindGroupLayout({
+    label: "globals",
+    entries: [
+      { binding: 0, visibility, buffer: { type: "uniform" } },
+      { binding: 1, visibility, buffer: { type: "read-only-storage" } },
+      { binding: 2, visibility, sampler: {} },
+    ],
+  });
+  const uniforms = device.createBuffer({
+    label: "globals",
+    size: BYTES,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const lightBuffer = device.createBuffer({
+    label: "lights",
+    size: MAX_LIGHTS * LIGHT_FLOATS * 4,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  const group = device.createBindGroup({
+    label: "globals",
+    layout,
+    entries: [
+      { binding: 0, resource: { buffer: uniforms } },
+      { binding: 1, resource: { buffer: lightBuffer } },
+      { binding: 2, resource: device.createSampler({ magFilter: "linear", minFilter: "linear" }) },
+    ],
+  });
+
+  const data = new ArrayBuffer(BYTES);
+  const f = new Float32Array(data);
+  const u = new Uint32Array(data);
+  const view = mat4();
+  const proj = mat4();
+  const viewProj = mat4();
+  const inverse = mat4();
+
+  return {
+    layout,
+    group,
+    write(
+      camera: Camera,
+      env: Environment,
+      lights: Lights,
+      size: { width: number; height: number },
+      frame: { index: number; time: number; dt: number },
+    ): void {
+      lookAt(view, camera.position, camera.target, camera.roll);
+      perspective(proj, camera.fov, size.width / size.height, camera.near);
+      f.set(frame.index === 0 ? multiply(viewProj, proj, view) : viewProj, 64); // previous
+      multiply(viewProj, proj, view);
+      f.set(view, 0);
+      f.set(proj, 16);
+      f.set(viewProj, 32);
+      f.set(invert(inverse, viewProj), 48);
+      f.set(camera.position, 80);
+      f[83] = frame.time;
+      f[84] = size.width;
+      f[85] = size.height;
+      f[86] = 0;
+      f[87] = 0;
+      f.set(env.ambient, 88);
+      f[91] = env.exposure;
+      f.set(env.fogColor, 92);
+      f[95] = env.fogDensity;
+      u[96] = lights.count;
+      u[97] = frame.index;
+      f[98] = env.wetness;
+      f[99] = env.rain;
+      f[100] = camera.near;
+      f[101] = frame.dt;
+      device.queue.writeBuffer(uniforms, 0, data);
+      device.queue.writeBuffer(lightBuffer, 0, lights.data, 0, lights.count * LIGHT_FLOATS);
+    },
+    destroy(): void {
+      uniforms.destroy();
+      lightBuffer.destroy();
+    },
+  };
+}

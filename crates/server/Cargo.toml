@@ -12,11 +12,16 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
-axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
+sim = { path = "../sim" }
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
 tokio = { version = "=1.54.2", features = ["rt-multi-thread", "macros", "net", "signal"] }
 tower-http = { version = "=0.7.1", default-features = false, features = ["fs"] }
 tracing = "=0.1.45"
-tracing-subscriber = { version = "=0.3.24", default-features = false, features = ["fmt", "json", "std"] }
+tracing-subscriber = { version = "=0.3.24", default-features = false, features = [
+  "fmt",
+  "json",
+  "std",
+] }
 
 [dev-dependencies]
 tower = { version = "=0.5.3", features = ["util"] }
