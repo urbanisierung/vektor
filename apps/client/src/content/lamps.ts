@@ -15,6 +15,7 @@ import type { Part } from "../frame";
 import type { Materials } from "./materials";
 import { add, Mesher, scale, type V3 } from "./mesh";
 import { buildSigns } from "./signs";
+import { FAR, FAR_Z } from "./street";
 
 const STOREY = 3.4;
 const UP: V3 = [0, 1, 0];
@@ -420,9 +421,9 @@ function roofPosts(kit: Kit): void {
     kit.light({
       kind: LightKind.spot,
       position: lamp,
-      direction: [0, -0.97, -Math.sign(z) * 0.243],
-      color: scale3(color, 260),
-      range: 22,
+      direction: [0, -0.8, -Math.sign(z) * 0.6],
+      color: scale3(color, 420),
+      range: 32,
       inner: 0.35,
       outer: 1.05,
       castsShadow: true,
@@ -484,6 +485,57 @@ function streetLamps(kit: Kit): void {
       shown: [[], [weak], [lens]],
     });
   });
+}
+
+/** Shop-front lamps across the street: position along the wall, wall, colour. They give the city a face. */
+const FRONTS: readonly (readonly [number, "north" | "south" | "east" | "west", Rgb])[] = [
+  [-34, "south", [1, 0.55, 0.2]],
+  [-14, "south", [0.35, 0.9, 1]],
+  [3, "south", [1, 0.62, 0.3]],
+  [22, "south", [1, 0.2, 0.4]],
+  [38, "south", [1, 0.72, 0.42]],
+  [-36, "north", [1, 0.62, 0.3]],
+  [-18, "north", [0.45, 1, 0.6]],
+  [0, "north", [1, 0.55, 0.2]],
+  [17, "north", [1, 0.75, 0.5]],
+  [36, "north", [0.4, 0.6, 1]],
+  [-20, "east", [1, 0.55, 0.2]],
+  [2, "east", [1, 0.3, 0.25]],
+  [22, "east", [0.9, 0.95, 1]],
+  [-22, "west", [0.4, 0.8, 1]],
+  [0, "west", [1, 0.6, 0.28]],
+  [20, "west", [1, 0.45, 0.15]],
+];
+
+function frontLamps(kit: Kit): void {
+  for (const [along, wall, color] of FRONTS) {
+    const alongX = wall === "north" || wall === "south";
+    const s = wall === "south" || wall === "east" ? 1 : -1;
+    const at = (off: number, y: number): V3 =>
+      alongX ? [along, y, s * (FAR_Z - off)] : [s * (FAR - off), y, along];
+    const steel = kit.mesh(kit.materials.darkSteel, 0);
+    steel.pipe([at(0, 4.3), at(0.5, 4.5), at(0.95, 4.3)], 0.025, 6);
+    const lamp = at(0.95, 4.2);
+    steel.lathe(
+      [
+        [-0.02, 0.19],
+        [0.05, 0.12],
+        [0.14, 0.04],
+        [0.16, 0],
+      ],
+      14,
+      lamp,
+      "y",
+    );
+    kit.mesh(kit.glow(scale3(color, 7)), 0).box(add(lamp, [0, -0.04, 0]), [0.09, 0.05, 0.09], 0.03);
+    kit.light({
+      kind: LightKind.point,
+      position: at(1.15, 4),
+      direction: [0, -1, 0],
+      color: scale3(color, 11),
+      range: 15,
+    });
+  }
 }
 
 // --- exit signs ---------------------------------------------------------------------------------
@@ -604,6 +656,7 @@ export function createLamps(engine: Engine, materials: Materials): Part {
   }
   roofPosts(kit);
   streetLamps(kit);
+  frontLamps(kit);
   buildSigns(kit);
   kit.flush();
 

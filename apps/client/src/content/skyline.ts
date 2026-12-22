@@ -1,7 +1,7 @@
 /** The city behind: stepped towers with sparse windows, masts with red lamps, and the sky. */
 import { block, random } from "./garage-kit";
 import type { V3 } from "./mesh";
-import { type Kit, type StreetMaterials, Wall } from "./street-kit";
+import { type Kit, skyEdge, type StreetMaterials, Wall } from "./street-kit";
 
 const SKY_RADIUS = 900;
 
@@ -99,7 +99,6 @@ export function skyline(kit: Kit, mat: StreetMaterials): void {
 
 /** A dome of bands seen from inside, brightest at the horizon. */
 export function sky(kit: Kit, mat: StreetMaterials): void {
-  const bands = [-0.04, 0.03, 0.07, 0.13, 0.23, 0.45, Math.PI / 2];
   const segments = 64;
   const point = (lat: number, i: number): V3 => {
     const a = (i / segments) * Math.PI * 2;
@@ -108,7 +107,8 @@ export function sky(kit: Kit, mat: StreetMaterials): void {
   };
   for (const [band, material] of mat.sky.entries()) {
     const m = kit.get(material, 0, false);
-    const [low, high] = [bands[band] as number, bands[band + 1] as number];
+    const low = band === 0 ? -0.04 : Math.asin(skyEdge(band));
+    const high = Math.asin(skyEdge(band + 1));
     for (let i = 0; i < segments; i++) {
       const quad = [point(low, i), point(low, i + 1), point(high, i + 1), point(high, i)];
       const [x, y, z] = quad[0] as V3;
