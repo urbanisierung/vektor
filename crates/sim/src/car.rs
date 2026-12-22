@@ -49,6 +49,8 @@ pub struct Car {
     pub gear: i8,
     /// 0..=1
     pub boost: f32,
+    /// Ticks spent standing or lying still, saturating at one second. Gates BTN_RESET.
+    pub still: u8,
     pub wheels: [Wheel; WHEELS],
 }
 
