@@ -15,7 +15,8 @@ struct Particle {
   shadow: f32, // smoke: share of the key light that gets through the cloud
   clump: f32, // smoke: density of the burst this puff came out in
   open: f32, // smoke: share of the surrounding light that reaches it
-  pad: vec2f,
+  floor: f32, // height of what it came off
+  pad: f32,
 }
 struct Sim {
   dt: f32,
@@ -29,7 +30,7 @@ struct Sim {
 }
 struct Drop {
   pos: vec3f,
-  pad0: f32,
+  splash: f32, // 0: falling; else the age of its splash, 0..1
   color: vec3f,
-  pad1: f32,
+  len: f32, // of the streak, metres
 }

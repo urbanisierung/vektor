@@ -14,5 +14,7 @@ fn fs(in: Fullscreen) -> @location(0) vec4f {
     discard;
   }
   let sum = textureLoad(accum, at, 0);
-  return vec4f(sum.rgb / max(sum.a, 1e-5) * (1.0 - revealed), 1.0 - revealed);
+  // Even the thickest of it lets a little through.
+  let covered = (1.0 - revealed) * (1.0 - 0.25 * (1.0 - revealed));
+  return vec4f(sum.rgb / max(sum.a, 1e-5) * covered, covered);
 }

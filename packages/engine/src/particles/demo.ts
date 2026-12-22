@@ -34,10 +34,10 @@ export function createDemo(effects: Effects): (time: number, dt: number) => void
       const load = 0.75 + 0.25 * Math.sin(angle * 3.7 + w * 2.1);
       effects.skid(spot.wheel + w, x, spot.y, z, (w < 2 ? 0.35 : 0.95) * load);
       if (w < 2 || dt === 0) continue;
-      effects.emit(ParticleKind.smoke, x, spot.y + 0.2, z, vx * 0.5, 0, vz * 0.5, 42 * dt);
-      effects.emit(ParticleKind.splash, x, spot.y + 0.08, z, vx * 0.6, 0, vz * 0.6, 90 * dt);
+      effects.emit(ParticleKind.smoke, x, spot.y + 0.2, z, vx * 0.5, 0, vz * 0.5, 60 * dt);
+      effects.emit(ParticleKind.splash, x, spot.y + 0.08, z, vx * 0.6, 1.6, vz * 0.6, 90 * dt);
       if (w === 3) {
-        effects.emit(ParticleKind.spark, x, spot.y + 0.12, z, vx * 1.1, 0.6, vz * 1.1, 45 * dt);
+        effects.emit(ParticleKind.spark, x, spot.y + 0.12, z, vx * 1.1, 0.6, vz * 1.1, 130 * dt);
       }
     }
   };
