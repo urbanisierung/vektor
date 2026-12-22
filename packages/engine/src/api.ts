@@ -201,6 +201,9 @@ export type Slot = (typeof SLOTS)[number];
 export interface Targets {
   readonly width: number;
   readonly height: number;
+  /** The canvas; differs from the size above by `quality.renderScale`. */
+  readonly outputWidth: number;
+  readonly outputHeight: number;
   /** depth32float, reversed: 1 near, 0 infinitely far. */
   readonly depth: GPUTexture;
   /** rgba16float: world normal xyz, roughness. */
