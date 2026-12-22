@@ -26,6 +26,7 @@ import clipShader from "./shadow_clip.wgsl?raw";
 import {
   basisFor,
   chooseFaceSize,
+  createDrawn,
   createMotion,
   createSelection,
   createTileAllocator,
@@ -44,6 +45,8 @@ const DYNAMIC_LIGHTS = 24;
 /** The dynamic atlas is this many cells wide: a cube face is one. */
 const DYNAMIC_CELLS = 16;
 const COVER_SIZE = 1024;
+/** The cover reaches this far above and below the grid: roofs can be higher than every lamp. */
+const COVER_MARGIN = 16;
 /** Back faces need no fine bias, and a lamp's reach is short: half the memory is enough. */
 const STATIC_FORMAT = "depth16unorm";
 const DYNAMIC_FORMAT = "depth32float";
@@ -280,8 +283,7 @@ export function createShadows(
   const held = new Uint8Array(MAX_LIGHTS); // Map
   const ready = new Uint8Array(MAX_LIGHTS);
   const dirty = new Uint8Array(MAX_LIGHTS);
-  /** What the map was drawn for: position, direction, range, shape, kind. */
-  const drawn = new Float32Array(MAX_LIGHTS * 9);
+  const drawn = createDrawn();
   const units = new Uint32Array(MAX_LIGHTS * 6); // tiles in face cells
   const queue = new Uint16Array(MAX_LIGHTS);
   const distance = new Float32Array(MAX_LIGHTS);
@@ -345,21 +347,13 @@ export function createShadows(
   };
 
   const planStatic = (casterChange: boolean): void => {
-    const d = lights.data;
     let waiting = false;
     for (let l = 0; l < MAX_LIGHTS; l++) {
       const map = resting(l);
       if (held[l] !== map && held[l] !== Map.none) release(l);
       if (map === Map.none) continue;
-      const o = l * LIGHT_FLOATS;
-      let changed = false;
-      for (let i = 0; i < 9; i++) {
-        const from = i < 3 ? i : i < 6 ? i + 5 : i === 6 ? 3 : i === 7 ? 11 : 7;
-        if (drawn[l * 9 + i] !== d[o + from]!) changed = true;
-        drawn[l * 9 + i] = d[o + from]!;
-      }
       if (held[l] === Map.none) waiting = true;
-      else if (changed) {
+      else if (drawn.changed(lights, l)) {
         // The shader projects with the light as it is now, so the old map is no use.
         ready[l] = 0;
         dirty[l] = 1;
@@ -406,10 +400,12 @@ export function createShadows(
           ((tile & 0xffff) * faceSize) | (((tile >>> 16) * faceSize) << 16);
       }
       addLight(fixed, l, STATIC_TILES, size, staticSide, required, 0);
+      drawn.record(lights, l);
       ready[l] = 1;
       dirty[l] = 0;
     }
-    if (done > 0 && done === n) api.visibilityDirty = true;
+    // Each batch, or cells would keep the bits of maps since redrawn while the queue drains.
+    if (done > 0) api.visibilityDirty = true;
     // A probe captured before every map is there would keep the light that leaks through floors.
     scene.holdProbes(done < n);
   };
@@ -471,10 +467,11 @@ export function createShadows(
 
   const builtBounds = new Float32Array(8);
 
-  /** A view straight down on the static casters, over everything the lights reach. */
+  /** A view straight down on the static casters, over everything the lights reach and more. */
   const planCover = (): void => {
-    const [x, y, z] = [box[0]!, box[1]!, box[2]!];
-    const [w, h, d] = [box[4]! * GRID[0], box[5]! * GRID[1], box[6]! * GRID[2]];
+    const [x, y, z] = [box[0]!, box[1]! - COVER_MARGIN, box[2]!];
+    const [w, d] = [box[4]! * GRID[0], box[6]! * GRID[2]];
+    const h = box[5]! * GRID[1] + 2 * COVER_MARGIN;
     header.set([x, y, z], 0);
     header.set([w, h, d], 4);
     const centre = [x + w / 2, y, z + d / 2];
@@ -544,7 +541,10 @@ export function createShadows(
       // After the scene has brought the geometry up to date, before the light grid reads the maps.
       simulate(frame) {
         motion.update(lights);
-        api.visibilityDirty = box.some((v, i) => v !== builtBounds[i]);
+        api.visibilityDirty = false;
+        for (let i = 0; i < box.length; i++) {
+          if (box[i] !== builtBounds[i]) api.visibilityDirty = true;
+        }
         builtBounds.set(box);
 
         const version = scene.geometry.staticVersion;

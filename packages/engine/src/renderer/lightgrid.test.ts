@@ -45,6 +45,45 @@ describe("gridBounds", () => {
   });
 });
 
+describe("gridBounds of spots", () => {
+  // A fixed generator, so that a failure repeats.
+  let seed = 1;
+  const random = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const unit = (): [number, number, number] => {
+    const y = 2 * random() - 1;
+    const a = 2 * Math.PI * random();
+    const r = Math.sqrt(1 - y * y);
+    return [r * Math.cos(a), y, r * Math.sin(a)];
+  };
+  const spot = { ...lamp, kind: LightKind.spot, position: [0, 0, 0], range: 40 } as const;
+
+  it("holds every point inside the cone", () => {
+    for (let n = 0; n < 200; n++) {
+      const direction = unit();
+      const outer = 0.05 + 3 * random();
+      const lights = createLights();
+      addLight(lights, { ...spot, direction, outer });
+      const { min, max } = bounds(lights);
+      for (let p = 0; p < 500; p++) {
+        const v = unit();
+        const dot = v[0] * direction[0] + v[1] * direction[1] + v[2] * direction[2];
+        if (dot < Math.cos(outer)) continue;
+        const distance = 40 * (p % 2 ? 1 : random());
+        for (let i = 0; i < 3; i++) {
+          expect(v[i]! * distance).toBeGreaterThanOrEqual(min[i]! - 1e-3);
+          expect(v[i]! * distance).toBeLessThanOrEqual(max[i]! + 1e-3);
+        }
+      }
+    }
+  });
+
+  it("does not reach behind a downward lamp", () => {
+    const lights = createLights();
+    addLight(lights, { ...spot, position: [0, 6, 0], direction: [0, -1, 0], range: 10 });
+    expect(bounds(lights)).toEqual({ min: [-8, -4, -8], max: [8, 8, 8] });
+  });
+});
+
 describe("createStickyBounds", () => {
   it("keeps the box while the lights stay inside and near its sides", () => {
     const lights = createLights();
