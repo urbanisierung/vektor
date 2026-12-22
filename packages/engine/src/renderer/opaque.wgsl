@@ -1,4 +1,11 @@
 // Foundation lighting: every light, no shadows. Owner: ws/render.
+// Set for probe faces: nothing there may sparkle, and lamps are dimmed.
+override capture: bool = false;
+// Analytic highlights already draw the lamps, so in probes their glow is only a hint.
+const CAPTURE_GLOW = 1.5;
+const CAPTURE_LIMIT = 8.0;
+const CAPTURE_ROUGHNESS = 0.3;
+
 @group(2) @binding(0) var occlusion_map: texture_2d<f32>;
 @group(2) @binding(1) var reflection_map: texture_2d<f32>;
 
@@ -7,16 +14,23 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   return vary(pull(vertex, instance));
 }
 
-// Radiance arriving from direction r where the screen has no reflection.
-fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {
-  return g.ambient;
+// How much of the environment a lobe still sees where `open` of the hemisphere is free (Lagarde).
+fn specular_open(open: f32, nv: f32, rough: f32) -> f32 {
+  return saturate(pow(nv + open, exp2(-16.0 * rough - 1.0)) - 1.0 + open);
+}
+
+fn limit(color: vec3f, top: f32) -> vec3f {
+  return color * min(1.0, top / max(max(color.r, max(color.g, color.b)), 1e-4));
 }
 
 @fragment
 fn fs(in: Varying) -> @location(0) vec4f {
   material = materials[in.material];
   let footprint = length(fwidth(in.object));
-  let s = surface(in);
+  var s = surface(in);
+  if capture {
+    s.roughness = max(s.roughness, CAPTURE_ROUGHNESS);
+  }
   let n = s.normal;
   let geo = normalize(in.normal);
   let v = normalize(g.camera - in.world);
@@ -36,7 +50,18 @@ fn fs(in: Varying) -> @location(0) vec4f {
     around = reflected.rgb + around * (1.0 - reflected.a);
   }
   let mirrored = (s.f0 * terms.x + terms.y) * energy;
-  var color = (diffuse * (1.0 - mirrored) * g.ambient + mirrored * around) * open;
+  // Without probes the environment is flat, and none of the directional dimming applies.
+  let probed = probe_set.count > 0u;
+  var shut = open;
+  var horizon = 1.0;
+  if probed {
+    shut = specular_open(open, nv, s.roughness);
+    // A detail normal can mirror the ray into the surface itself.
+    let above = saturate(1.0 + 1.2 * dot(r, geo));
+    horizon = above * above;
+  }
+  var color = diffuse * (1.0 - mirrored) * environment_irradiance(in.world, n) * open
+    + mirrored * around * (shut * horizon);
 
   let coat_r = reflect(-v, geo);
   let coat_nv = max(dot(geo, v), 1e-3);
@@ -45,9 +70,17 @@ fn fs(in: Varying) -> @location(0) vec4f {
       + environment_radiance(in.world, coat_r, s.coat_roughness) * (1.0 - reflected.a);
     let coat_terms = env_terms(s.coat_roughness, coat_nv);
     color *= 1.0 - coat * fresnel(vec3f(0.04), coat_nv).x;
-    color += coat * (0.04 * coat_terms.x + coat_terms.y) * coat_around * open;
+    var coat_shut = open;
+    if probed {
+      coat_shut = specular_open(open, coat_nv, s.coat_roughness);
+    }
+    color += coat * (0.04 * coat_terms.x + coat_terms.y) * coat_around * coat_shut;
   }
-  color += material.emissive;
+  if capture {
+    color += limit(material.emissive, CAPTURE_GLOW);
+  } else {
+    color += material.emissive;
+  }
 
   let sparkle = coated && s.metallic > 0.0;
   var flake: Flakes;
@@ -85,6 +118,9 @@ fn fs(in: Varying) -> @location(0) vec4f {
     // A tilted detail normal must not catch a lamp that is behind the surface itself.
     let facing = max(dot(geo, light.to_light), dot(geo, source.to_light));
     color += light.radiance * shaded * saturate(8.0 * facing);
+  }
+  if capture {
+    color = limit(color, CAPTURE_LIMIT);
   }
   return vec4f(color, 1.0);
 }

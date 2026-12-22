@@ -85,7 +85,7 @@ export async function createEngine({
     roll: 0,
   };
 
-  const scene = createScene(context, stats, camera);
+  const scene = createScene(context, stats, camera, globals.createView);
   const particles = createParticles(context);
   const features: Feature[] = [
     createLightGrid(device, common, globals.buffers),
@@ -114,7 +114,7 @@ export async function createEngine({
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
     setMaterialTextures: scene.setMaterialTextures,
-    setReflectionProbes() {}, // ws/render
+    setReflectionProbes: scene.setReflectionProbes,
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));

@@ -8,6 +8,14 @@ export { common };
 
 const BYTES = 448;
 
+/** Group 0 for a camera of its own (probe faces): this frame's globals with another view_proj. */
+export interface GlobalsView {
+  readonly group: GPUBindGroup;
+  /** After the frame's `write`. A square, unjittered target; `view`, `proj` stay the camera's. */
+  write(faceViewProj: Float32Array<ArrayBuffer>, eye: ArrayLike<number>, size: number): void;
+  destroy(): void;
+}
+
 /** Owns group 0: the uniforms in common.wgsl, the light list, the light grid and the shared sampler. */
 export function createGlobals(device: GPUDevice) {
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
@@ -35,16 +43,19 @@ export function createGlobals(device: GPUDevice) {
     size: CELL_BYTES,
     usage: GPUBufferUsage.STORAGE,
   });
-  const group = device.createBindGroup({
-    label: "globals",
-    layout,
-    entries: [
-      { binding: 0, resource: { buffer: uniforms } },
-      { binding: 1, resource: { buffer: lightBuffer } },
-      { binding: 2, resource: device.createSampler({ magFilter: "linear", minFilter: "linear" }) },
-      { binding: 3, resource: { buffer: cells } },
-    ],
-  });
+  const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+  const bind = (uniform: GPUBuffer): GPUBindGroup =>
+    device.createBindGroup({
+      label: "globals",
+      layout,
+      entries: [
+        { binding: 0, resource: { buffer: uniform } },
+        { binding: 1, resource: { buffer: lightBuffer } },
+        { binding: 2, resource: sampler },
+        { binding: 3, resource: { buffer: cells } },
+      ],
+    });
+  const group = bind(uniforms);
 
   const data = new ArrayBuffer(BYTES);
   const f = new Float32Array(data);
@@ -56,9 +67,32 @@ export function createGlobals(device: GPUDevice) {
   const unjittered = mat4();
   const jitter = new Float32Array(2);
 
+  function createView(): GlobalsView {
+    const buffer = device.createBuffer({
+      label: "globals view",
+      size: BYTES,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    const own = new Float32Array(BYTES / 4);
+    return {
+      group: bind(buffer),
+      write(faceViewProj, eye, size) {
+        own.set(f);
+        own.set(faceViewProj, 32);
+        own.set(invert(inverse, faceViewProj), 48);
+        own.set(eye, 80);
+        own[84] = own[85] = size;
+        own[86] = own[87] = 0;
+        device.queue.writeBuffer(buffer, 0, own);
+      },
+      destroy: () => buffer.destroy(),
+    };
+  }
+
   return {
     layout,
     group,
+    createView,
     /** For the pass that fills the light grid. */
     buffers: { uniforms, lights: lightBuffer, cells },
     write(
