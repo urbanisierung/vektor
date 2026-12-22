@@ -1,4 +1,4 @@
-# Portable OCI image for server: static musl binary on scratch, non-root, config from env only.
+# Portable OCI image for server and the game client it serves: static musl binary on scratch, non-root, config from env only.
 # Runs unchanged on Fly.io, AWS (ECS, App Runner), GCP (Cloud Run) and Kubernetes; nothing here is
 # platform specific. Build from the repo root:
 #   docker build -f crates/server/Dockerfile -t server .
@@ -24,10 +24,28 @@ RUN t="$(rustc -vV | sed -n 's/^host: //p')" \
  && size="$(stat -c %s /server)" \
  && if [ "$size" -gt "$MAX_BYTES" ]; then echo "gate: server is $size bytes, over MAX_BYTES=$MAX_BYTES" >&2; exit 1; fi
 
+FROM rust:1.100.1-alpine AS wasm
+ENV RUSTUP_TOOLCHAIN=1.100.1
+RUN apk add --no-cache musl-dev && rustup target add wasm32-unknown-unknown
+WORKDIR /src
+COPY . .
+RUN cargo build --release --locked --target wasm32-unknown-unknown -p sim-wasm
+
+FROM node:24-alpine AS web
+WORKDIR /src
+COPY . .
+# The version that package.json names.
+RUN npm install --global "$(node -p 'require("./package.json").packageManager.split("+")[0]')" \
+ && pnpm install --frozen-lockfile --filter "@vektor/client..."
+COPY --from=wasm /src/target/wasm32-unknown-unknown/release/sim_wasm.wasm packages/sim-wasm/dist/sim.wasm
+RUN pnpm --filter @vektor/client build
+
 FROM scratch
 COPY --from=build /server /server
-ENV PORT=8080
+COPY --from=web /src/apps/client/dist /web
+ENV PORT=8080 STATIC_DIR=/web
 USER 65532:65532
 EXPOSE 8080
+# WebTransport is off until WT_PORT is set; then publish that port as UDP as well.
 # CMD, not ENTRYPOINT: a platform's command override (`/server migrate`) replaces it.
 CMD ["/server"]
