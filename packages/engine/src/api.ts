@@ -38,6 +38,17 @@ export interface MaterialTextures {
   surface: GPUTexture;
 }
 
+/**
+ * A point the scene is captured from, for reflections that miss the screen. The picture is projected
+ * onto the box min..max, so make it match the room. Overlapping boxes blend.
+ */
+export interface ReflectionProbe {
+  position: Rgb;
+  min: Rgb;
+  max: Rgb;
+}
+export const MAX_PROBES = 8;
+
 export type MeshId = number & { readonly __id: "mesh" };
 export type MaterialId = number & { readonly __id: "material" };
 
@@ -192,7 +203,13 @@ export interface Targets {
   readonly hdr: GPUTexture;
   /** Last frame's `hdr`, or its TAA result. */
   readonly history: GPUTexture;
+  /**
+   * rgba16float, 3D, `FOG_SIZE`: light scattered between the camera and a point, and the part of what
+   * is behind it that the air swallows. Written before `composite`; read it with `fog_at`.
+   */
+  readonly fog: GPUTexture;
 }
+export const FOG_SIZE = [160, 90, 64] as const;
 
 /** Everything a feature gets when created. */
 export interface EngineContext {
@@ -229,6 +246,8 @@ export interface Feature {
 
 export interface Stats {
   drawCalls: number;
+  /** Mesh pieces rejected on the GPU before drawing, a few frames old. */
+  culled: number;
   /** GPU milliseconds per label, empty without timestamp-query. */
   gpu: Map<string, number>;
 }
@@ -245,6 +264,8 @@ export interface Engine {
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;
+  /** Replaces all probes, at most MAX_PROBES. Without any, paint reflects `environment.ambient`. */
+  setReflectionProbes(probes: readonly ReflectionProbe[]): void;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   render(dt: number): void;

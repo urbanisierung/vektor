@@ -1,42 +1,18 @@
 // Foundation shading: GGX over every light, no shadows. Owner: ws/render.
-struct MaterialData {
-  base: vec3f,
-  roughness: f32,
-  emissive: vec3f,
-  metallic: f32,
-  clearcoat: f32,
-  porosity: f32,
-  tiling: f32,
-  layer: f32,
-}
-@group(1) @binding(0) var<storage, read> transforms: array<mat4x4f>;
-@group(1) @binding(1) var<storage, read> instances: array<u32>;
-@group(1) @binding(2) var<uniform> material: MaterialData;
+@group(2) @binding(0) var occlusion_map: texture_2d<f32>;
+@group(2) @binding(1) var reflection_map: texture_2d<f32>;
 
 struct Varying {
-  @builtin(position) clip: vec4f,
+  @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
 }
 
-fn cofactor(m: mat4x4f) -> mat3x3f {
-  return mat3x3f(
-    cross(m[1].xyz, m[2].xyz),
-    cross(m[2].xyz, m[0].xyz),
-    cross(m[0].xyz, m[1].xyz),
-  );
-}
-
 @vertex
-fn vs(
-  @builtin(instance_index) instance: u32,
-  @location(0) position: vec3f,
-  @location(1) normal: vec3f,
-  @location(2) uv: vec2f,
-) -> Varying {
-  let m = transforms[instances[instance]];
-  let world = m * vec4f(position, 1.0);
-  return Varying(g.view_proj * world, world.xyz, cofactor(m) * normal);
+fn vs(in: VertexInput) -> Varying {
+  let m = transforms[instances[in.instance]];
+  let world = world_position(m, in.position);
+  return Varying(clip_position(world), world.xyz, cofactor(m) * in.normal);
 }
 
 fn specular(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
@@ -52,15 +28,36 @@ fn specular(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   return d * vis * f;
 }
 
+// Split-sum environment BRDF, analytic fit (Karis, after Lazarov).
+fn env_brdf(f0: vec3f, rough: f32, nv: f32) -> vec3f {
+  let r = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04);
+  let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  let ab = vec2f(-1.04, 1.04) * a004 + r.zw;
+  return f0 * ab.x + ab.y;
+}
+
+// Radiance arriving from direction r where the screen has no reflection.
+fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {
+  return g.ambient;
+}
+
 @fragment
 fn fs(in: Varying) -> @location(0) vec4f {
   let n = normalize(in.normal);
   let v = normalize(g.camera - in.world);
-  let wet = material.porosity * g.wetness * smoothstep(0.7, 1.0, n.y);
-  let rough = mix(material.roughness, 0.12, wet);
+  let wet = wetness(n);
+  let rough = surface_roughness(wet);
   let base = material.base * mix(1.0, 0.5, wet);
   let f0 = mix(vec3f(0.04), base, material.metallic);
-  var color = base * g.ambient + material.emissive;
+  let open = 1.0 - textureLoad(occlusion_map, vec2u(in.clip.xy), 0).r;
+  let reflected = textureSampleLevel(reflection_map, linear_clamp, in.clip.xy / g.resolution, 0.0);
+  let r = reflect(-v, n);
+  let nv = max(dot(n, v), 1e-3);
+  let around = reflected.rgb + environment_radiance(in.world, r, rough) * (1.0 - reflected.a);
+  let coat = reflected.rgb + environment_radiance(in.world, r, 0.08) * (1.0 - reflected.a);
+  var color = base * (1.0 - material.metallic) * g.ambient * open + material.emissive;
+  color += env_brdf(f0, rough, nv) * around * open;
+  color += material.clearcoat * env_brdf(vec3f(0.04), 0.08, nv) * coat * open;
   let list = lights_near(in.world);
   for (var i = 0u; i < list.count; i++) {
     let light = sample_light(light_index(list, i), in.world);
