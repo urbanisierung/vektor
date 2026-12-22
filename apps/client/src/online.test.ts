@@ -140,3 +140,15 @@ test("the name is set before the first packet, then only when it changes", () =>
   h.pump();
   expect(h.log).toEqual(["name Ada", "send 7", "name Zoë"]);
 });
+
+test("joining only while a connection is open and no server has answered", () => {
+  const t = setup();
+  expect(t.online.joining).toBe(false);
+  t.up();
+  expect(t.online.joining).toBe(true);
+  t.sim.match[Match.online] = 1;
+  expect(t.online.joining).toBe(false);
+  t.sim.match[Match.online] = 0;
+  t.sim.rejected = Rejected.full;
+  expect(t.online.joining).toBe(false);
+});

@@ -67,7 +67,7 @@
       #hud .players {
         padding: 0.35rem 0.85rem;
       }
-      #hud.in-menu .hud {
+      #hud.in-menu .hud > :not(.notice) {
         display: none;
       }
       .hud .panel {
@@ -325,6 +325,10 @@
         padding: 0;
         border: 0;
         background: none;
+      }
+      #hud.in-menu .notice {
+        inset: 1rem 1rem auto auto;
+        z-index: 1;
       }
       .menu {
         position: absolute;

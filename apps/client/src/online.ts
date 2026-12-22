@@ -19,6 +19,13 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
     get notice(): string {
       return notice;
     },
+    /**
+     * A server is waiting for us. The sim must tick, even behind a menu: its ticks time the retries
+     * of a lost Hello or Ping.
+     */
+    get joining(): boolean {
+      return net.state === "open" && !sim.match[Match.online] && !sim.rejected;
+    },
     /** Call once per frame, after its ticks. */
     pump(): void {
       if (outdated) return;

@@ -74,7 +74,7 @@ async function start(): Promise<void> {
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
     // Offline, a menu pauses the world.
-    if (sim.match[Match.online] || !ui.menuOpen) owed += dt * sim.timeScale;
+    if (sim.match[Match.online] || !ui.menuOpen || online?.joining) owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;
     sim.setInput(readControls(devices));
