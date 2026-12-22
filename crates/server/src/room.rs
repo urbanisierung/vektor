@@ -65,6 +65,9 @@ pub struct Room {
     renamed: bool,
     /// Tick of the last Names packet.
     named_at: u32,
+    /// Makes the next tick panic.
+    #[cfg(test)]
+    pub(crate) broken: bool,
 }
 
 impl Room {
@@ -75,6 +78,8 @@ impl Room {
             players: Default::default(),
             renamed: false,
             named_at: 0,
+            #[cfg(test)]
+            broken: false,
         }
     }
 
@@ -110,6 +115,11 @@ impl Room {
             self.game.leave(slot);
             self.send_names();
         }
+    }
+
+    /// Lets every player go: dropping the senders ends their sessions.
+    pub fn dismiss(&mut self) {
+        self.players = Default::default();
     }
 
     /// Frees the seats whose receiver is gone.
@@ -187,6 +197,8 @@ impl Room {
 
     /// Advances one tick and, every second tick, sends each player a snapshot.
     pub fn tick(&mut self) {
+        #[cfg(test)]
+        assert!(!self.broken, "broken on purpose");
         self.purge();
         let tick = self.world.tick.wrapping_add(1);
         let mut inputs = [Input::default(); MAX_CARS];

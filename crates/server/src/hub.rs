@@ -83,6 +83,10 @@ impl Hub {
         lock(&self.rooms).len()
     }
 
+    fn remove(&self, room_id: u64) {
+        lock(&self.rooms).retain(|(id, _)| *id != room_id);
+    }
+
     /// Joins hold the `rooms` lock, so a room found empty here cannot gain a player.
     fn close_if_empty(&self, room_id: u64) -> bool {
         let mut rooms = lock(&self.rooms);
@@ -92,8 +96,24 @@ impl Hub {
     }
 }
 
+/// Takes a room off the list however its clock ends, a panic included, and lets go of anyone
+/// still seated: their sessions end, and they can join a room that runs.
+struct Listed {
+    hub: Arc<Hub>,
+    room_id: u64,
+    room: SharedRoom,
+}
+
+impl Drop for Listed {
+    fn drop(&mut self) {
+        self.hub.remove(self.room_id);
+        lock(&self.room).dismiss();
+    }
+}
+
 /// Ticks a room until it is empty. Deadline n is computed from the start, so nothing drifts.
 async fn clock(hub: Arc<Hub>, room_id: u64, room: SharedRoom) {
+    let listed = Listed { hub, room_id, room };
     let mut start = Instant::now();
     let mut n = 0u64;
     loop {
@@ -105,11 +125,11 @@ async fn clock(hub: Arc<Hub>, room_id: u64, room: SharedRoom) {
         }
         sleep_until(due).await;
         let empty = {
-            let mut room = lock(&room);
+            let mut room = lock(&listed.room);
             room.tick();
             room.is_empty()
         };
-        if empty && hub.close_if_empty(room_id) {
+        if empty && listed.hub.close_if_empty(room_id) {
             tracing::info!(room = room_id, "room closed");
             return;
         }
@@ -149,6 +169,21 @@ mod tests {
         assert!(join(&hub).is_none());
         seats.pop();
         assert!(join(&hub).is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_clock_panics_leaves_the_list_and_lets_its_players_go() {
+        let hub = Hub::new(1);
+        let (seat, mut queue) = join(&hub).unwrap();
+        lock(&seat.room).broken = true;
+        sleep(Duration::from_millis(100)).await;
+        assert_eq!(hub.room_count(), 0);
+        while queue.try_recv().is_ok() {}
+        assert!(queue.is_closed(), "the session would wait for ever");
+        let (next, _queue) = join(&hub).unwrap();
+        assert_ne!(next.room_id, seat.room_id);
+        sleep(Duration::from_millis(100)).await;
+        assert!(lock(&next.room).world.tick > 0);
     }
 
     #[tokio::test(start_paused = true)]
