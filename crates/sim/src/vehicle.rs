@@ -224,7 +224,7 @@ fn effective_mass(rot: Quat, r: Vec3, d: Vec3) -> f32 {
     1.0 / (1.0 / MASS + a.dot(inv_inertia(rot, a)))
 }
 
-/// Upright on the nearest free spot; `others` are the cars to stay clear of.
+/// Upright on the nearest free spot with a way out; `others` are the cars to stay clear of.
 fn reset(car: &mut Car, level: &Level, others: &[Car]) {
     let mut f = car.forward();
     f.y = 0.0;
@@ -234,15 +234,19 @@ fn reset(car: &mut Car, level: &Level, others: &[Car]) {
         f.y = 0.0;
     }
     let yaw = Vec2::new(-f.z, -f.x).to_angle();
-    car.pos = level.free_spot(car.pos, yaw, others).unwrap_or_else(|| {
+    let found = level
+        .way_out(car.pos, yaw, others)
+        .or_else(|| Some((level.free_spot(car.pos, yaw, others)?, yaw)));
+    let (pos, yaw) = found.unwrap_or_else(|| {
         // Nowhere free: stand up where it is.
         let origin = car.pos + Vec3::Y * 0.3;
         let floor = match level.raycast(origin, Vec3::NEG_Y, 50.0) {
             Some((t, _)) => origin.y - t,
             None => ((car.pos.y / STOREY).max(0.0) as usize).min(DECKS - 1) as f32 * STOREY,
         };
-        Vec3::new(car.pos.x, floor + RIDE_HEIGHT, car.pos.z)
+        (Vec3::new(car.pos.x, floor + RIDE_HEIGHT, car.pos.z), yaw)
     });
+    car.pos = pos;
     car.rot = Quat::from_rotation_y(yaw);
     car.vel = Vec3::ZERO;
     car.ang_vel = Vec3::ZERO;
@@ -1124,6 +1128,54 @@ mod tests {
         );
         let heading = Quat::from_rotation_y(1.0) * Vec3::NEG_Z;
         assert!(c.forward().dot(heading) > 0.999, "{}", c.forward());
+    }
+
+    /// The lanes beside every ramp, on the deck it starts from and the deck it reaches.
+    #[test]
+    fn a_reset_beside_a_ramp_leaves_a_way_out() {
+        use crate::level::{BoxKind, RAMP_HALF_Z};
+        let level = Level::deck9();
+        let ramps = level.boxes().iter().filter(|b| b.kind == BoxKind::Ramp);
+        let (mut n, mut stuck) = (0, Vec::new());
+        for ramp in ramps {
+            for deck in [ramp.deck, ramp.deck + 1] {
+                for x in [-10.0, 0.0, 9.0] {
+                    for beside in [-3.0, -1.7, 1.2, 2.7, 4.5] {
+                        let z = ramp.center.z + f32::signum(beside) * RAMP_HALF_Z + beside;
+                        let at = Vec3::new(x, deck as f32 * STOREY, z);
+                        for k in 0..16 {
+                            let mut car = Car::at(at, k as f32 * PI / 8.0);
+                            car.still = 60;
+                            let mut w = world(level.clone(), car);
+                            let stood = tick(&mut w, input(0, 0, 0, BTN_RESET));
+                            let out = [GAS, input(0, 0, 255, 0)].iter().any(|&pedal| {
+                                let mut w = world(level.clone(), stood);
+                                (0..4 * TICK_HZ)
+                                    .any(|_| tick(&mut w, pedal).pos.distance(stood.pos) >= 10.0)
+                            });
+                            n += 1;
+                            if !out {
+                                stuck.push((deck, x, z, k, stood.pos));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let first = &stuck[..stuck.len().min(20)];
+        assert!(stuck.is_empty(), "{} of {n} stuck: {first:?}", stuck.len());
+    }
+
+    #[test]
+    fn a_reset_on_the_open_floor_keeps_the_heading() {
+        for k in 0..16 {
+            let yaw = k as f32 * PI / 8.0;
+            let mut car = Car::at(Vec3::ZERO, yaw);
+            car.still = 60;
+            let c = tick(&mut world(Level::flat(), car), input(0, 0, 0, BTN_RESET));
+            let heading = Quat::from_rotation_y(yaw) * Vec3::NEG_Z;
+            assert!(c.forward().dot(heading) > 0.999, "{k}: {}", c.forward());
+        }
     }
 
     #[test]

@@ -69,5 +69,5 @@ test("a minute with 8 cars gives the same bits as the native build", async () =>
   const { instance } = await WebAssembly.instantiate(wasm);
   const soakHash = instance.exports["soak_hash"] as (ticks: number) => number;
   // The constant pinned in crates/sim/src/world.rs. Physics tuning changes both.
-  expect(soakHash(3600) >>> 0).toBe(3609554987);
+  expect(soakHash(3600) >>> 0).toBe(2904120484);
 });
