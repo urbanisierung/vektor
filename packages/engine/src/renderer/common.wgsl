@@ -98,3 +98,15 @@ fn sample_light(index: u32, p: vec3f) -> LightSample {
   }
   return LightSample(l, light.color * power);
 }
+
+// The fog volume (`targets.fog`) covers view distances FOG_NEAR to FOG_FAR, finer up close.
+const FOG_NEAR = 0.5;
+const FOG_FAR = 120.0;
+// Fog between the camera and a point `distance` metres along -Z: scattered light, swallowed part.
+// Over a surface: color * (1 - fog.a) + fog.rgb. Premultiplied: color.rgb * (1 - fog.a) + fog.rgb * color.a.
+fn fog_at(volume: texture_3d<f32>, uv: vec2f, distance: f32) -> vec4f {
+  let slices = f32(textureDimensions(volume).z);
+  let s = log(max(distance, FOG_NEAR) / FOG_NEAR) / log(FOG_FAR / FOG_NEAR);
+  let fog = textureSampleLevel(volume, linear_clamp, vec3f(uv, s - 0.5 / slices), 0.0);
+  return fog * saturate(distance / FOG_NEAR);
+}

@@ -1,4 +1,4 @@
-import { createDevices, createEngine, type Tier } from "@vektor/engine";
+import { createDevices, createEngine, type Quality, type Tier } from "@vektor/engine";
 import { loadSim, TICK_HZ } from "@vektor/sim-wasm";
 import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
 import { createContent } from "./content";
@@ -17,12 +17,25 @@ function element<T extends HTMLElement>(id: string, type: new () => T): T {
   return found;
 }
 
+/** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
+function qualityFrom(params: URLSearchParams): Partial<Quality> {
+  const quality: Partial<Quality> = {};
+  const tier = params.get("tier") as Tier | null;
+  if (tier) quality.tier = tier;
+  const scale = Number(params.get("scale"));
+  if (scale > 0) quality.renderScale = scale;
+  for (const name of params.get("off")?.split(",") ?? []) {
+    if (name === "ao" || name === "reflections" || name === "volumetrics" || name === "taa")
+      quality[name] = false;
+  }
+  return quality;
+}
+
 async function start(): Promise<void> {
   const canvas = element("view", HTMLCanvasElement);
   const params = new URLSearchParams(location.search);
-  const tier = params.get("tier") as Tier | null;
   const [engine, sim] = await Promise.all([
-    createEngine({ canvas, ...(tier && { quality: { tier } }) }),
+    createEngine({ canvas, quality: qualityFrom(params) }),
     loadSim(fetch(wasmUrl)),
   ]);
   const parts = [
