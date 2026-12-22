@@ -1,11 +1,11 @@
 import { expect, test } from "vite-plus/test";
-import { createResolution } from "./resolution";
+import { createResolution, median } from "./resolution";
 
 const DT = 1 / 60; // budget 0.9 * 16.67 = 15 ms
 
-function setup(start = 1) {
+function setup(start = 1, interval = DT) {
   const scales: number[] = [];
-  const resolution = createResolution(start, (s) => scales.push(s));
+  const resolution = createResolution(start, (s) => scales.push(s), interval);
   const gpu = new Map<string, number>();
   let clock = 0;
   const changed: number[] = []; // when, in seconds
@@ -48,19 +48,28 @@ test("within the budget nothing changes", () => {
 });
 
 test("the budget follows the display, held between 8.3 and 16.7 ms", () => {
-  const fast = setup();
-  fast.run(3.2, 10, 1 / 240); // 0.9 * 8.3 = 7.5 ms
+  const fast = setup(1, 1 / 240);
+  fast.run(3.2, 10); // 0.9 * 8.3 = 7.5 ms, though frames come at 60 Hz
   expect(fast.scales).toEqual([0.85]);
-  const slow = setup();
-  slow.run(5, 14, 1 / 20); // still 0.9 * 16.7 = 15 ms
+  const slow = setup(1, 1 / 20);
+  slow.run(5, 14); // still 0.9 * 16.7 = 15 ms
   expect(slow.scales).toEqual([]);
 });
 
-test("frames of a hidden tab do not count", () => {
+test("the display's interval is the median, whatever single frames do", () => {
+  expect(median([16, 8, 17, 16, 90])).toBe(16);
+});
+
+test("a long frame now and then is a hidden tab, several in a row are a slow machine", () => {
   const h = setup();
   h.run(2.1, 5);
-  h.run(5, 100, 0.1);
+  for (let i = 0; i < 20; i++) {
+    h.run(0.1, 100, 0.1);
+    h.run(0.2, 5);
+  }
   expect(h.scales).toEqual([]);
+  h.run(3, 100, 0.1);
+  expect(h.scales[0]).toBe(0.5);
 });
 
 test("three calm windows give one step up, never above the start", () => {
@@ -103,7 +112,10 @@ test("without GPU timing slow frames lower it, against 20 ms, and nothing raises
   const h = setup();
   h.run(5, null, 1 / 51);
   expect(h.scales).toEqual([]);
-  h.run(1.6, null, 1 / 30); // sqrt(20 / 33.3) = 0.77
+  h.run(0.8, null, 1 / 30); // one slow second is a hitch
+  h.run(3, null, 1 / 60);
+  expect(h.scales).toEqual([]);
+  h.run(2.5, null, 1 / 30); // sqrt(20 / 33.3) = 0.77
   expect(h.scales).toEqual([0.75]);
   h.run(20, null, 1 / 144);
   expect(h.scales).toEqual([0.75]);

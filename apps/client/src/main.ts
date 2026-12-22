@@ -8,7 +8,7 @@ import { readControls } from "./game/controls";
 import { loadSettings } from "./game/settings";
 import { ui } from "./game/ui";
 import { createOnline } from "./online";
-import { createResolution } from "./resolution";
+import { createResolution, displayInterval } from "./resolution";
 import type { Overlay } from "./stats";
 import { shoot, shotFrom } from "./shot";
 
@@ -76,7 +76,11 @@ async function start(): Promise<void> {
   const scaling =
     params.has("scale") || params.has("fixed")
       ? undefined
-      : createResolution(engine.context.quality.renderScale, engine.setRenderScale);
+      : createResolution(
+          engine.context.quality.renderScale,
+          engine.setRenderScale,
+          await displayInterval(),
+        );
   if (params.has("stats")) {
     const shown = (overlay = (await import("./stats")).showStats());
     const receive = sim.receive.bind(sim);
