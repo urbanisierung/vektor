@@ -1,4 +1,4 @@
-import { type BatchDesc, type Engine, LIGHT_FLOATS, MAX_LIGHTS } from "@vektor/engine";
+import { type Engine, LIGHT_FLOATS, MAX_LIGHTS } from "@vektor/engine";
 import { MAX_CARS, PARTS, type Sim, Tel, TELEMETRY_STRIDE } from "@vektor/sim-wasm";
 import { expect, test } from "vite-plus/test";
 import type { GameFrame } from "../frame";
@@ -13,7 +13,7 @@ function setup() {
     lights,
     addMesh: () => next++,
     addMaterial: () => next++,
-    addBatch: (_: BatchDesc) => ({ visible: true }),
+    addBatch: () => ({ visible: true }),
     createTransforms: () => {
       const slot = writes.push(new Float32Array()) - 1;
       return { write: (m: Float32Array) => (writes[slot] = m) };
