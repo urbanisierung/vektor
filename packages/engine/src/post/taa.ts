@@ -1,7 +1,6 @@
 import type { EngineContext, Feature, Targets } from "../api";
 import { computePipeline, screenPipeline, storage, texture } from "../screen/pipelines";
 import resampleShader from "./resample.wgsl?raw";
-import { outputSize } from "./sizes";
 import shader from "./taa.wgsl?raw";
 
 /**
@@ -50,7 +49,7 @@ export function createTaa(ctx: EngineContext) {
       ];
       return;
     }
-    const size = outputSize(targets.width, targets.height, quality.renderScale);
+    const size: [number, number] = [targets.outputWidth, targets.outputHeight];
     textures = [0, 1].map((i) =>
       device.createTexture({
         label: `taa ${i}`,

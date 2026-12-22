@@ -4,7 +4,8 @@
 @group(1) @binding(2) var<storage, read> adapted: f32;
 
 const BLOOM = 0.05;
-const FRINGE_PIXELS = 1.5;
+// In the corner, of the picture height: 1.5 pixels at 1440p.
+const FRINGE = 0.00104;
 const VIGNETTE = 0.2;
 // Makes up for AgX placing middle grey lower than the lighting was made for.
 const EXPOSURE_BIAS = 1.3;
@@ -91,7 +92,7 @@ fn fs(in: Fullscreen) -> @location(0) vec4f {
   let from_centre = (in.uv - 0.5) * size;
   let r = length(from_centre) / length(0.5 * size);
   // Red spreads outwards, blue inwards.
-  let fringe = from_centre / max(length(from_centre), 1e-3) * FRINGE_PIXELS * r * r * r / size;
+  let fringe = from_centre / max(length(from_centre), 1e-3) * FRINGE * size.y * r * r * r / size;
   let centre = load(in.uv);
   var color = vec3f(load(in.uv - fringe).r, centre.g, load(in.uv + fringe).b);
   if SHARPEN > 0.0 {

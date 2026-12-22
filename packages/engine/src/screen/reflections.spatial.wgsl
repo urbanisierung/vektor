@@ -5,6 +5,8 @@ override ANIMATE: bool;
 @group(1) @binding(1) var radiance_map: texture_2d<f32>;
 @group(1) @binding(2) var ray_map: texture_2d<f32>;
 @group(1) @binding(3) var out: texture_storage_2d<rgba16float, write>;
+// Mean distance to what is reflected, 0 for nothing.
+@group(1) @binding(4) var hit_out: texture_storage_2d<r32float, write>;
 
 const SAMPLES = 12;
 const MAX_RADIUS = 24.0;
@@ -13,16 +15,18 @@ struct Sum {
   color: vec3f,
   color_weight: f32,
   confidence: f32,
+  hit: f32,
   weight: f32,
 }
 
-fn add(sum: ptr<function, Sum>, value: vec4f, w: f32) {
+fn add(sum: ptr<function, Sum>, value: vec4f, hit: f32, w: f32) {
   // Weighted down by brightness, so single bright rays do not sparkle.
   let color = value.rgb / max(value.a, 1e-4);
   let bright = w / (1.0 + luminance(color));
   (*sum).color += value.rgb * bright;
   (*sum).color_weight += value.a * bright;
   (*sum).confidence += value.a * w;
+  (*sum).hit += hit * value.a * w;
   (*sum).weight += w;
 }
 
@@ -46,12 +50,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     for (var y = -1; y <= 1; y++) {
       for (var x = -1; x <= 1; x++) {
         let other = vec2u(clamp(vec2i(q) + vec2i(x, y), vec2i(0), last));
-        if textureLoad(ray_map, other, 0).w > 0.0 {
-          add(&sum, textureLoad(radiance_map, other, 0), 1.0);
+        let hit = textureLoad(ray_map, other, 0).w;
+        if hit > 0.0 {
+          add(&sum, textureLoad(radiance_map, other, 0), hit, 1.0);
         }
       }
     }
     textureStore(out, q, resolve(sum));
+    textureStore(hit_out, q, vec4f(0.0));
     return;
   }
   let p = world_position_of(s);
@@ -103,7 +109,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     } else {
       w = max(w, 0.05);
     }
-    add(&sum, textureLoad(radiance_map, other, 0), w);
+    add(&sum, textureLoad(radiance_map, other, 0), ray.w, w);
   }
   textureStore(out, q, resolve(sum));
+  textureStore(hit_out, q, vec4f(sum.hit / max(sum.confidence, 1e-8), 0.0, 0.0, 0.0));
 }

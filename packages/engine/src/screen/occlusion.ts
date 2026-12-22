@@ -1,4 +1,5 @@
 import type { EngineContext, Feature } from "../api";
+import blurShader from "./occlusion.blur.wgsl?raw";
 import upsampleShader from "./occlusion.upsample.wgsl?raw";
 import shader from "./occlusion.wgsl?raw";
 import { computePipeline, storage, texture } from "./pipelines";
@@ -15,6 +16,11 @@ export function createOcclusion(ctx: EngineContext): Feature {
     [depth, texture(), storage("rg32float")],
     { ANIMATE: ctx.quality.taa ? 1 : 0 },
   );
+  const blur = computePipeline(ctx, "occlusion blur", view + blurShader, [
+    texture(),
+    texture("unfilterable-float"),
+    storage("rg32float"),
+  ]);
   const upsample = computePipeline(ctx, "occlusion upsample", view + upsampleShader, [
     depth,
     texture(),
@@ -22,33 +28,34 @@ export function createOcclusion(ctx: EngineContext): Feature {
     storage("rgba8unorm"),
   ]);
   const desc: GPUComputePassDescriptor = { label: "occlusion" };
-  let half: GPUTexture | undefined;
+  let owned: GPUTexture[] = [];
   let traceGroup: GPUBindGroup;
+  let blurGroup: GPUBindGroup;
   let upsampleGroup: GPUBindGroup;
   let halfGroups: [number, number];
   let fullGroups: [number, number];
 
+  const destroy = (): void => owned.forEach((t) => t.destroy());
+
   return {
     name: "occlusion",
     resize(targets) {
-      half?.destroy();
+      destroy();
       const size = halfSize(targets.width, targets.height);
-      half = device.createTexture({
-        label: "occlusion half",
-        format: "rg32float",
-        size,
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
-      });
-      const halfView = half.createView();
+      owned = ["noisy", "smooth"].map((label) =>
+        device.createTexture({
+          label: `occlusion ${label}`,
+          format: "rg32float",
+          size,
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+        }),
+      );
+      const [noisy, smooth] = owned.map((t) => t.createView()) as [GPUTextureView, GPUTextureView];
       const depthView = targets.depth.createView();
       const normalView = targets.normal.createView();
-      traceGroup = trace.bind(depthView, normalView, halfView);
-      upsampleGroup = upsample.bind(
-        depthView,
-        normalView,
-        halfView,
-        targets.occlusion.createView(),
-      );
+      traceGroup = trace.bind(depthView, normalView, noisy);
+      blurGroup = blur.bind(normalView, noisy, smooth);
+      upsampleGroup = upsample.bind(depthView, normalView, smooth, targets.occlusion.createView());
       halfGroups = [Math.ceil(size[0] / 8), Math.ceil(size[1] / 8)];
       fullGroups = [Math.ceil(targets.width / 8), Math.ceil(targets.height / 8)];
     },
@@ -60,12 +67,15 @@ export function createOcclusion(ctx: EngineContext): Feature {
         pass.setPipeline(trace.pipeline);
         pass.setBindGroup(1, traceGroup);
         pass.dispatchWorkgroups(...halfGroups);
+        pass.setPipeline(blur.pipeline);
+        pass.setBindGroup(1, blurGroup);
+        pass.dispatchWorkgroups(...halfGroups);
         pass.setPipeline(upsample.pipeline);
         pass.setBindGroup(1, upsampleGroup);
         pass.dispatchWorkgroups(...fullGroups);
         pass.end();
       },
     },
-    destroy: () => half?.destroy(),
+    destroy,
   };
 }

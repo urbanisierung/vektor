@@ -2,7 +2,12 @@ import { FOG_SIZE, type Targets } from "../api";
 
 export type OwnedTargets = Targets & { destroy(): void };
 
-export function createTargets(device: GPUDevice, width: number, height: number): OwnedTargets {
+export function createTargets(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  output: { width: number; height: number },
+): OwnedTargets {
   const all: GPUTexture[] = [];
   const make = (label: string, format: GPUTextureFormat, extra = 0, scale = 1): GPUTexture => {
     const texture = device.createTexture({
@@ -26,6 +31,8 @@ export function createTargets(device: GPUDevice, width: number, height: number):
   return {
     width,
     height,
+    outputWidth: output.width,
+    outputHeight: output.height,
     depth: make("depth", "depth32float"),
     normal: make("normal", "rgba16float"),
     velocity: make("velocity", "rg16float"),

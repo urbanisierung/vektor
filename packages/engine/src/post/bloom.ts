@@ -1,6 +1,6 @@
 import type { EngineContext, Feature } from "../api";
 import shader from "./bloom.wgsl?raw";
-import { BLOOM_LEVELS, bloomBase, outputSize } from "./sizes";
+import { BLOOM_LEVELS, bloomBase } from "./sizes";
 
 interface Step {
   pipeline: GPUComputePipeline;
@@ -16,7 +16,7 @@ const mips = (texture: GPUTexture): GPUTextureView[] =>
 
 /** `result()` is the blurred picture at half output resolution, `smallest()` the last level. */
 export function createBloom(ctx: EngineContext, colors: () => [GPUTextureView, GPUTextureView]) {
-  const { device, quality } = ctx;
+  const { device } = ctx;
   // Two entry points with different bindings: the pipeline helpers only know `main`.
   const module = device.createShaderModule({ label: "bloom", code: ctx.common + shader });
   const visibility = GPUShaderStage.COMPUTE;
@@ -53,7 +53,7 @@ export function createBloom(ctx: EngineContext, colors: () => [GPUTextureView, G
     name: "bloom",
     resize(targets) {
       destroyTextures();
-      const size = bloomBase(...outputSize(targets.width, targets.height, quality.renderScale));
+      const size = bloomBase(targets.outputWidth, targets.outputHeight);
       const create = (label: string, mipLevelCount: number): GPUTexture =>
         device.createTexture({
           label,

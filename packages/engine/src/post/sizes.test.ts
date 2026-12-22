@@ -1,10 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { BLOOM_LEVELS, bloomBase, outputSize } from "./sizes";
-
-test("output size undoes the render scale", () => {
-  expect(outputSize(1536, 864, 0.6)).toEqual([2560, 1440]);
-  expect(outputSize(2560, 1440, 1)).toEqual([2560, 1440]);
-});
+import { BLOOM_LEVELS, bloomBase } from "./sizes";
 
 test("the bloom pyramid starts at half output resolution", () => {
   expect(bloomBase(2560, 1440)).toEqual([1280, 720]);

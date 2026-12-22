@@ -155,7 +155,8 @@ fn march(origin: vec3f, direction: vec3f, normal: vec3f, from_surface: vec3f) ->
       }
     }
     t = exit;
-    level = 0;
+    // Behind something thick every pixel needs this test; the coarse levels only cost steps.
+    level = select(0, -1, max(z0, z1) < surface);
   }
   return miss;
 }

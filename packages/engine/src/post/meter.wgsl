@@ -8,24 +8,24 @@ const KEY = 0.034;
 // Only part of the difference is made up, so dark places stay dark.
 const STRENGTH = 0.6;
 const RANGE = vec2f(0.6, 1.8);
+// Samples over the picture; that level is blurred far wider than their spacing.
+const GRID = vec2u(16u, 9u);
 // Per second: the eye takes longer to open than to close.
 const BRIGHTEN = 0.8;
 const DARKEN = 2.5;
 
 @compute @workgroup_size(1)
 fn main() {
-  let size = textureDimensions(picture);
   var sum = 0.0;
   var total = 0.0;
-  for (var y = 0u; y < size.y; y++) {
-    for (var x = 0u; x < size.x; x++) {
-      let color = textureLoad(picture, vec2u(x, y), 0).rgb;
-      let luminance = min(max(dot(color, vec3f(0.2126, 0.7152, 0.0722)), 1e-4), 64000.0);
-      let d = (vec2f(f32(x), f32(y)) + 0.5) / vec2f(size) - 0.5;
-      let weight = 1.0 - 1.5 * dot(d, d);
-      sum += log2(luminance) * weight;
-      total += weight;
-    }
+  for (var i = 0u; i < GRID.x * GRID.y; i++) {
+    let uv = (vec2f(vec2u(i % GRID.x, i / GRID.x)) + 0.5) / vec2f(GRID);
+    let color = textureSampleLevel(picture, linear_clamp, uv, 0.0).rgb;
+    let luminance = min(max(dot(color, vec3f(0.2126, 0.7152, 0.0722)), 1e-4), 64000.0);
+    let d = uv - 0.5;
+    let weight = 1.0 - 1.5 * dot(d, d);
+    sum += log2(luminance) * weight;
+    total += weight;
   }
   let average = exp2(sum / total) * g.exposure;
   let goal = clamp(pow(KEY / max(average, 1e-5), STRENGTH), RANGE.x, RANGE.y);

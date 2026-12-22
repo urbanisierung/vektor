@@ -26,14 +26,14 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
     ctx,
     "reflections spatial",
     code + spatialShader,
-    [texture("uint"), texture(), texture(), color],
+    [texture("uint"), texture(), texture(), color, storage("r32float")],
     animate,
   );
   const temporal = computePipeline(ctx, "reflections temporal", code + temporalShader, [
     texture("uint"),
     texture(),
     texture(),
-    texture(),
+    raw,
     texture(),
     raw,
     color,
@@ -68,6 +68,7 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
       const radiance = make("radiance", "rgba16float");
       const ray = make("ray", "rgba16float");
       const filtered = make("filtered", "rgba16float");
+      const hit = make("hit distance", "r32float");
       const colors = [make("history", "rgba16float"), make("history", "rgba16float")];
       const distances = [make("distance", "r32float"), make("distance", "r32float")];
       const velocity = targets.velocity.createView();
@@ -82,13 +83,13 @@ export function createReflections(ctx: EngineContext, hiz: HiZ): Feature {
         radiance,
         ray,
       );
-      spatialGroup = spatial.bind(surface, radiance, ray, filtered);
+      spatialGroup = spatial.bind(surface, radiance, ray, filtered, hit);
       temporalGroups = [0, 1].map((i) =>
         temporal.bind(
           surface,
           velocity,
           filtered,
-          ray,
+          hit,
           colors[1 - i]!,
           distances[1 - i]!,
           colors[i]!,
