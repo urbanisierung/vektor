@@ -1,0 +1,309 @@
+/** The HUD: DOM and CSS only (styles in index.html). The DOM is written only when a value changes. */
+import type { Camera } from "@vektor/engine";
+import {
+  Match,
+  MAX_CARS,
+  PARTS,
+  Phase,
+  type Sim,
+  Tel,
+  TELEMETRY_STRIDE,
+  TICK_HZ,
+} from "@vektor/sim-wasm";
+import { createMatchLog, type Note } from "./match";
+import { createProjector } from "./project";
+
+/** Players have no names on the wire: they are their car's paint, by slot. */
+const NAMES = ["Red", "Blue", "Amber", "Green", "Silver", "Violet", "Teal", "Black"];
+const SWATCHES = [
+  "#e0303a",
+  "#3d6dff",
+  "#f2a11c",
+  "#1f9e5c",
+  "#c9ced6",
+  "#9a4ad8",
+  "#1cabc4",
+  "#2b2d33",
+];
+const NEARBY = 80;
+const REDLINE_RPM = 7000;
+const FEED_LINES = 4;
+const FEED_SECONDS = 4;
+const nameOf = (slot: number, me: number, own: string): string =>
+  slot === me ? own.trim() || "You" : NAMES[slot]!;
+
+const TEMPLATE = `
+<div class="edge" hidden></div>
+<header class="clock panel">
+  <b class="time"></b><span class="status"></span>
+</header>
+<div class="drift panel" hidden><b class="points"></b><i class="multi"></i><span class="banked"></span></div>
+<ul class="players panel" hidden></ul>
+<ol class="feed" aria-live="polite"></ol>
+<div class="count" hidden></div>
+<section class="results panel" hidden><h2></h2><ol></ol><p></p></section>
+<div class="marks"></div>
+<div class="gauge">
+  <svg viewBox="0 0 120 120" aria-hidden="true">
+    <circle class="track" cx="60" cy="60" r="52" pathLength="100"/>
+    <circle class="red" cx="60" cy="60" r="52" pathLength="100"/>
+    <circle class="rpm" cx="60" cy="60" r="52" pathLength="100"/>
+  </svg>
+  <output class="speed">0</output><span class="unit">km/h</span><span class="gear">1</span>
+  <div class="boost" role="meter" aria-label="Boost"><i></i></div><span class="boostlabel">Boost</span>
+</div>`;
+
+export function createHud(root: HTMLElement, me: () => number, myName: () => string) {
+  const el = root.ownerDocument.createElement("div");
+  el.className = "hud";
+  el.innerHTML = TEMPLATE;
+  root.append(el);
+  const q = <T extends Element = HTMLElement>(s: string): T => el.querySelector(s) as unknown as T;
+  const make = (tag: string, cls: string, parent: Element): HTMLElement => {
+    const node = parent.appendChild(el.ownerDocument.createElement(tag));
+    node.className = cls;
+    return node;
+  };
+
+  const edge = q(".edge");
+  const time = q(".time");
+  const status = q(".status");
+  const driftBox = q(".drift");
+  const points = q(".points");
+  const multi = q(".multi");
+  const banked = q(".banked");
+  const players = q(".players");
+  const count = q(".count");
+  const results = q(".results");
+  const speed = q(".speed");
+  const gear = q(".gear");
+  const rpm = q<SVGCircleElement>(".rpm");
+  const boost = q(".boost > i");
+
+  const rows = Array.from({ length: MAX_CARS }, (_, i) => {
+    const li = make("li", "", players);
+    li.hidden = true;
+    make("s", "", li).style.background = SWATCHES[i]!;
+    const name = make("span", "name", li);
+    const tag = make("em", "", li);
+    tag.textContent = "Infected";
+    return { li, name, tag, score: make("b", "", li), seen: -1 };
+  });
+  const marks = Array.from({ length: MAX_CARS }, (_, i) => {
+    const node = make("div", "mark", q(".marks"));
+    node.hidden = true;
+    const tip = make("i", "", node);
+    tip.style.borderBottomColor = SWATCHES[i]!;
+    const label = make("span", "", node);
+    return { node, tip, label, x: -1, y: -1, angle: -999, state: -1 };
+  });
+  const feed = Array.from({ length: FEED_LINES }, () => {
+    const li = make("li", "panel", q(".feed"));
+    li.hidden = true;
+    return { li, left: 0 };
+  });
+  let nextLine = 0;
+
+  const log = createMatchLog((kind: Note, slot: number) => {
+    const line = feed[nextLine]!;
+    nextLine = (nextLine + 1) % FEED_LINES;
+    const self = slot === me();
+    line.li.textContent =
+      kind === "infected"
+        ? `${nameOf(slot, me(), myName())} ${self && !myName().trim() ? "are" : "is"} infected`
+        : `${NAMES[slot]} ${kind === "join" ? "joined" : "left"}`;
+    line.li.classList.toggle("sick", kind === "infected");
+    line.li.hidden = false;
+    line.left = FEED_SECONDS;
+    // Newest at the bottom.
+    line.li.parentElement!.append(line.li);
+  });
+
+  const projector = createProjector();
+  /** Last written values, as numbers. */
+  let shownPhase = -1;
+  let shownClock = -1;
+  let shownCount = -1;
+  let shownSpeed = -1;
+  let shownGear = -9;
+  let shownRpm = -1;
+  let shownBoost = -1;
+  let shownPoints = -1;
+  let shownMulti = -1;
+  let shownBanked = -1;
+  let shownResults = -1;
+
+  const fillResults = (present: number, match: Uint32Array, slot: number): void => {
+    const order = NAMES.map((_, i) => i)
+      .filter((i) => present & (1 << i))
+      .toSorted((a, b) => match[Match.scores + b]! - match[Match.scores + a]!);
+    q(".results h2").textContent =
+      log.winner < 0
+        ? "Match over"
+        : `${nameOf(log.winner, slot, myName())} ${log.winner === slot && !myName().trim() ? "win" : "wins"}`;
+    q(".results ol").replaceChildren(
+      ...order.map((i) => {
+        const li = el.ownerDocument.createElement("li");
+        li.classList.toggle("winner", i === log.winner);
+        make("s", "", li).style.background = SWATCHES[i]!;
+        make("span", "", li).textContent = nameOf(i, slot, myName());
+        make("b", "", li).textContent = String(match[Match.scores + i]);
+        return li;
+      }),
+    );
+  };
+
+  return {
+    update(
+      sim: Sim,
+      camera: Camera,
+      dt: number,
+      drift: { total: number; pending: number; multiplier: number },
+    ): void {
+      const { match, telemetry, transforms } = sim;
+      const own = sim.localSlot;
+      const t = own * TELEMETRY_STRIDE;
+      const online = match[Match.online]!;
+      const phase = online ? match[Match.phase]! : Phase.lobby;
+      const sick = online ? match[Match.infected]! : 0;
+      let present = 0;
+      for (let i = 0; i < MAX_CARS; i++) {
+        if (telemetry[i * TELEMETRY_STRIDE + Tel.active]) present |= 1 << i;
+      }
+      if (online) log.update(phase, present, sick, match, own, Match.scores);
+      else log.reset();
+      const infected = (sick & (1 << own)) !== 0;
+      const seconds = Math.ceil(match[Match.ticksLeft]! / TICK_HZ);
+
+      // Header.
+      const head = phase * 4 + (online ? 2 : 0) + (infected ? 1 : 0);
+      if (head !== shownPhase) {
+        shownPhase = head;
+        shownClock = -1;
+        status.textContent =
+          phase === Phase.playing
+            ? infected
+              ? "You are infected"
+              : "Stay clean"
+            : phase === Phase.countdown
+              ? "Get ready"
+              : phase === Phase.results
+                ? "Next match soon"
+                : online
+                  ? "Waiting for players"
+                  : "Free drive";
+        status.classList.toggle("sick", phase === Phase.playing && infected);
+        edge.hidden = !(phase === Phase.playing && infected);
+        time.hidden = phase === Phase.lobby;
+        results.hidden = phase !== Phase.results;
+        count.hidden = phase !== Phase.countdown;
+        players.hidden = !online || phase === Phase.results;
+        shownResults = -1;
+      }
+      if (phase !== Phase.lobby && seconds !== shownClock) {
+        shownClock = seconds;
+        time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        if (phase === Phase.results) q(".results p").textContent = `Next match in ${seconds}`;
+      }
+      if (phase === Phase.countdown && seconds !== shownCount) {
+        count.textContent = String((shownCount = seconds));
+      }
+
+      // Player list, results.
+      if (online) {
+        let sum = present + sick * 256 + (log.winner + 1) * 65536;
+        for (let i = 0; i < MAX_CARS; i++) {
+          const row = rows[i]!;
+          const score = match[Match.scores + i]!;
+          sum = (sum * 31 + score) % 1e12;
+          const state =
+            present & (1 << i) ? score * 4 + (sick & (1 << i) ? 2 : 0) + +(i === own) : -2;
+          if (state === row.seen) continue;
+          row.seen = state;
+          row.li.hidden = state === -2;
+          row.name.textContent = nameOf(i, own, myName());
+          row.tag.hidden = !(sick & (1 << i));
+          row.score.textContent = String(score);
+        }
+        if (phase === Phase.results && sum !== shownResults) {
+          shownResults = sum;
+          fillResults(present, match, own);
+        }
+      }
+
+      // Feed.
+      for (let i = 0; i < FEED_LINES; i++) {
+        const line = feed[i]!;
+        if (line.left > 0 && (line.left -= dt) <= 0) line.li.hidden = true;
+      }
+
+      // Gauge.
+      const kmh = Math.round(Math.abs(telemetry[t + Tel.speed]!) * 3.6);
+      if (kmh !== shownSpeed) speed.textContent = String((shownSpeed = kmh));
+      const g = telemetry[t + Tel.gear]!;
+      if (g !== shownGear) {
+        shownGear = g;
+        gear.textContent = g < 0 ? "R" : g === 0 ? "N" : String(g);
+      }
+      // 75 of 100 is the three-quarter arc.
+      const revs = Math.round(Math.min(1, telemetry[t + Tel.rpm]! / REDLINE_RPM) * 75);
+      if (revs !== shownRpm) rpm.style.strokeDasharray = `${(shownRpm = revs)} 100`;
+      const charge = Math.round(Math.max(0, Math.min(1, telemetry[t + Tel.boost]!)) * 100);
+      if (charge !== shownBoost) boost.style.transform = `scaleX(${(shownBoost = charge) / 100})`;
+
+      // Drift score.
+      const pending = Math.round(drift.pending);
+      if (
+        pending !== shownPoints ||
+        drift.total !== shownBanked ||
+        drift.multiplier !== shownMulti
+      ) {
+        shownPoints = pending;
+        shownBanked = drift.total;
+        shownMulti = drift.multiplier;
+        driftBox.hidden = pending === 0 && drift.total === 0;
+        points.textContent = pending ? String(pending) : "";
+        multi.textContent = pending ? `×${drift.multiplier}` : "";
+        banked.textContent = `Score ${drift.total}`;
+      }
+
+      // Arrows to nearby players.
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      projector.view(camera, w, h);
+      const mine = own * PARTS * 16 + 12;
+      for (let i = 0; i < MAX_CARS; i++) {
+        const mark = marks[i]!;
+        const at = i * PARTS * 16 + 12;
+        const x = transforms[at]!;
+        const y = transforms[at + 1]!;
+        const z = transforms[at + 2]!;
+        const far = Math.hypot(x - transforms[mine]!, z - transforms[mine + 2]!);
+        const show = i !== own && (present & (1 << i)) !== 0 && far < NEARBY;
+        if (mark.node.hidden === show) mark.node.hidden = !show;
+        if (!show) continue;
+        projector.point(x, y + 1.4, z, 48);
+        if (projector.x !== mark.x || projector.y !== mark.y) {
+          mark.x = projector.x;
+          mark.y = projector.y;
+          mark.node.style.transform = `translate(${mark.x}px, ${mark.y}px)`;
+        }
+        // Off screen the arrow points outwards, on screen down at the car.
+        const angle = projector.off
+          ? Math.round((Math.atan2(mark.x - w / 2, h / 2 - mark.y) * 180) / Math.PI / 3) * 3
+          : 180;
+        if (angle !== mark.angle) mark.tip.style.transform = `rotate(${(mark.angle = angle)}deg)`;
+        const metres = Math.round(far / 5) * 5;
+        const state = metres * 2 + (sick & (1 << i) ? 1 : 0);
+        if (state !== mark.state) {
+          mark.state = state;
+          mark.label.textContent = `${NAMES[i]} ${metres} m`;
+          mark.node.classList.toggle("sick", (sick & (1 << i)) !== 0);
+        }
+      }
+    },
+    destroy(): void {
+      el.remove();
+    },
+  };
+}
