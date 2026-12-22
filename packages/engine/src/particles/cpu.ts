@@ -90,7 +90,7 @@ export const SKID_HOLD = 30;
 export const SKID_FADE = 4;
 const WHEELS = 32;
 const MIN_STEP = 0.12;
-const MAX_STEP = 3;
+const MAX_STEP = 8;
 const HALF_WIDTH = 0.13;
 
 /** Skid ribbons of all wheels in one ring of segments. */
