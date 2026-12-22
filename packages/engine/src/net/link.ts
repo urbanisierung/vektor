@@ -32,6 +32,9 @@ export function webSocketLink(url: string, events: LinkEvents): Link {
   };
 }
 
+/** Datagrams handed to the browser and not taken yet. */
+const MAX_PENDING = 8;
+
 export function webTransportLink(url: string, hash: string | null, events: LinkEvents): Link {
   const options: WebTransportOptions = {
     requireUnreliable: true,
@@ -44,6 +47,7 @@ export function webTransportLink(url: string, hash: string | null, events: LinkE
   const session = new WebTransport(url, options);
   let writer: WritableStreamDefaultWriter<Uint8Array> | undefined;
   let closed = false;
+  let pending = 0;
   const lost = () => events.closed();
 
   async function run(): Promise<void> {
@@ -64,8 +68,11 @@ export function webTransportLink(url: string, hash: string | null, events: LinkE
 
   return {
     send(packet) {
-      // A full queue means the packet is already late; drop it.
-      if (writer && (writer.desiredSize ?? 0) > 0) writer.write(packet.slice()).catch(lost);
+      // Not `desiredSize`: it is 0 between two packets of the same turn. A backlog means the
+      // packet is already late; drop it.
+      if (!writer || pending >= MAX_PENDING) return;
+      pending++;
+      writer.write(packet.slice()).then(() => pending--, lost);
     },
     close() {
       closed = true;

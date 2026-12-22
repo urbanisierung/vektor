@@ -4,13 +4,13 @@ mod hub;
 #[cfg(test)]
 mod netsim;
 mod room;
+mod serve;
 mod session;
 mod ws;
 mod wt;
 
 use std::process::ExitCode;
 
-use axum::serve::ListenerExt;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
@@ -53,7 +53,9 @@ async fn serve(config: &Config) -> Result<(), String> {
         .map_err(|e| format!("cannot bind {}: {e}", config.bind_addr()))?;
     tracing::info!(addr = %config.bind_addr(), "listening");
     let mut net = ws::Net::new(config.max_rooms, config.allowed_origins.clone());
+    let limits = serve::Limits::new(net.limit.available_permits() + serve::HTTP_SPARE);
     let mut web_transport = None;
+    let mut stop_web_transport = None;
     if let Some(wt_config) = &config.web_transport {
         let endpoint = wt::bind(wt_config).await?;
         net.advertise(endpoint.port(), endpoint.hash());
@@ -63,23 +65,21 @@ async fn serve(config: &Config) -> Result<(), String> {
             // Dropping the sender stops it too.
             let _ = stopped.await;
         };
-        web_transport = Some((stop, tokio::spawn(endpoint.serve(net.clone(), stopped))));
+        web_transport = Some(tokio::spawn(endpoint.serve(net.clone(), stopped)));
+        stop_web_transport = Some(stop);
     }
     let router = app::router(
         config.static_dir.as_deref(),
         config.origin_lock.clone(),
         net,
     );
-    // Small packets at 30 Hz: waiting to fill a segment would only add latency.
-    let listener = listener.tap_io(|stream| {
-        let _ = stream.set_nodelay(true);
-    });
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown())
-        .await
-        .map_err(|e| format!("server error: {e}"))?;
-    if let Some((stop, task)) = web_transport {
-        drop(stop);
+    // Both transports stop on the same signal.
+    let stop = async {
+        shutdown().await;
+        drop(stop_web_transport);
+    };
+    serve::serve(listener, router, limits, stop).await;
+    if let Some(task) = web_transport {
         let _ = task.await;
     }
     tracing::info!("stopped");

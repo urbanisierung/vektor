@@ -10,6 +10,7 @@ use wtransport::config::IpBindConfig;
 use wtransport::endpoint::IncomingSession;
 use wtransport::endpoint::endpoint_side::Server;
 use wtransport::quinn::TransportConfig;
+use wtransport::quinn::rustls;
 use wtransport::{Connection, Endpoint, Identity, ServerConfig, VarInt};
 
 use crate::config::WtConfig;
@@ -41,6 +42,24 @@ fn transport() -> TransportConfig {
     config
 }
 
+/// `wtransport` panics on a key that does not belong to the certificate, so ask rustls first.
+fn check_pair(identity: &Identity) -> Result<(), String> {
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+
+    let chain = identity.certificate_chain().as_slice().iter();
+    let chain = chain.map(|c| CertificateDer::from(c.der().to_vec()));
+    let key = PrivateKeyDer::try_from(identity.private_key().secret_der().to_vec())?;
+    #[allow(deprecated)] // the provider `wtransport` itself uses; it only reads the key here
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .with_no_client_auth()
+        .with_single_cert(chain.collect(), key)
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Loads or makes the certificate and binds the UDP port.
 pub async fn bind(config: &WtConfig) -> Result<WebTransport, String> {
     let identity = match &config.pem {
@@ -54,6 +73,7 @@ pub async fn bind(config: &WtConfig) -> Result<WebTransport, String> {
                 .map_err(|e| format!("cannot make a certificate: {e}"))?
         }
     };
+    check_pair(&identity).map_err(|e| format!("cannot use WT_CERT and WT_KEY: {e}"))?;
     let hash = match (&config.pem, identity.certificate_chain().as_slice()) {
         (None, [certificate, ..]) => Some(*certificate.hash().as_ref()),
         _ => None,
@@ -140,7 +160,7 @@ mod tests {
     use tokio::time::timeout;
     use wtransport::endpoint::ConnectOptions;
     use wtransport::tls::Sha256Digest;
-    use wtransport::{ClientConfig, Connection, Endpoint};
+    use wtransport::{ClientConfig, Connection, Endpoint, Identity};
 
     use super::{WebTransport, bind};
     use crate::config::WtConfig;
@@ -254,6 +274,25 @@ mod tests {
         assert_eq!(recv(&client).await, Packet::Reject(Reject::Version));
         let closed = timeout(Duration::from_secs(5), client.closed());
         closed.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_key_of_another_certificate_is_an_error() {
+        let dir = std::env::temp_dir().join(format!("wt-pair-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (cert, key) = (dir.join("cert.pem"), dir.join("key.pem"));
+        let identity = || Identity::self_signed(["localhost"]).unwrap();
+        let chain = identity().certificate_chain().clone();
+        chain.store_pemfile(&cert).await.unwrap();
+        let other = identity().private_key().clone_key();
+        other.store_secret_pemfile(&key).await.unwrap();
+        let config = WtConfig {
+            port: 0,
+            pem: Some((cert, key)),
+        };
+        let error = bind(&config).await.err().unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(error.contains("WT_KEY"), "{error}");
     }
 
     #[tokio::test]

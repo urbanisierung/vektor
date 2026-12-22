@@ -33,6 +33,8 @@ const MAX_RTT: u32 = 600;
 const TIMEOUT: u32 = 180;
 const RAISE_EVERY: u32 = 30;
 const LOWER_AFTER: u32 = 1200;
+/// A lead (ticks) this much below the usual one means that we were paused.
+const PAUSED: f32 = 3.0;
 
 /// `a - b` for counters that wrap.
 fn diff(a: u32, b: u32) -> i32 {
@@ -74,8 +76,8 @@ struct Session {
     welcomed: Option<usize>,
     /// Tick of the newest snapshot. Valid while online.
     newest: u32,
-    /// Ticks from the newest snapshot to our tick when it arrived.
-    lead: i32,
+    /// Usual number of ticks from a new snapshot to our tick.
+    lead: f32,
     /// Our tick after the last hard jump. The server never saw most inputs up to it.
     jumped_to: u32,
     /// The tick we should be at minus `world.tick`. Valid with `pongs > 0`.
@@ -96,7 +98,7 @@ impl Session {
         Self {
             welcomed: None,
             newest: 0,
-            lead: 6,
+            lead: 6.0,
             jumped_to: 0,
             err: 0.0,
             pongs: 0,
@@ -308,26 +310,33 @@ impl Client {
             if s.pongs > 0 && snap.cars[slot].active {
                 self.online = true;
                 self.slot = slot;
-                self.jump(snap, lead.saturating_add(round(self.session.err)));
+                let lead = lead.saturating_add(round(self.session.err));
+                self.jump(snap, lead);
+                self.session.lead = lead.clamp(1, MAX_LEAD) as f32;
             }
             return;
         }
         if diff(snap.tick, s.newest) <= 0 {
             return;
         }
+        // Packets that pile up during a pause or a slow frame arrive without a step in between.
+        // Only the first says how far ahead we run; the host may still make up for the time.
+        let fresh = s.heard_at != self.now;
         if lead <= 0 {
-            // We were paused. The clock error is unknown until new pongs arrive.
-            s.pongs = 0;
-            s.pings_from = self.now.wrapping_add(1);
-            s.next_ping = s.pings_from;
-            let lead = s.lead;
+            self.jump(snap, 1);
+            self.forget_clock();
+        } else if fresh && (lead as f32) < s.lead - PAUSED {
+            let lead = round(s.lead.into());
             self.jump(snap, lead);
-            self.session.err = 0.0;
+            self.forget_clock();
         } else if s.err.abs() > MAX_ERR || lead > 120 {
             let lead = lead.saturating_add(round(s.err));
             self.jump(snap, lead);
+            self.session.lead = lead.clamp(1, MAX_LEAD) as f32;
         } else {
-            s.lead = lead.min(MAX_LEAD);
+            if fresh {
+                s.lead += 0.1 * (lead as f32 - s.lead);
+            }
             if snap.input_tick != snap.tick && diff(snap.tick, s.jumped_to) > 0 && s.err.abs() < 1.0
             {
                 s.starved_at = self.now;
@@ -339,6 +348,15 @@ impl Client {
             }
             self.correct(snap);
         }
+    }
+
+    /// After a pause the clock error is unknown until new pongs arrive.
+    fn forget_clock(&mut self) {
+        let s = &mut self.session;
+        s.err = 0.0;
+        s.pongs = 0;
+        s.pings_from = self.now.wrapping_add(1);
+        s.next_ping = s.pings_from;
     }
 
     /// Moves to `lead` ticks after the snapshot, as if the last input had been held.
@@ -792,7 +810,10 @@ mod tests {
     #[test]
     fn the_drawn_pose_is_continuous_over_a_correction_and_converges() {
         let mut rig = Rig::synced(5);
-        rig.run(1);
+        // By now they lean on a wall, which would hide the correction. Start from the grid.
+        rig.world.spawn(ME);
+        rig.world.spawn(BOT);
+        rig.run(41);
         for slot in [ME, BOT] {
             let car = &mut rig.world.cars[slot];
             car.pos += Vec3::new(0.7, 0.0, -0.4);
@@ -927,6 +948,28 @@ mod tests {
             rig.worst = 0.0;
             rig.run(200);
             assert_eq!(rig.worst, 0.0);
+        }
+    }
+
+    #[test]
+    fn inputs_are_on_time_again_soon_after_a_pause() {
+        for delay in [3, 6] {
+            for pause in [6, 12, 30, 120] {
+                let mut rig = Rig::synced(delay);
+                for _ in 0..pause {
+                    rig.now += 1;
+                    rig.server();
+                }
+                let mut late = 0;
+                for _ in 0..400 {
+                    rig.run(1);
+                    late += u32::from(rig.input_tick != rig.world.tick);
+                }
+                assert!(
+                    late <= 30,
+                    "delay {delay}, pause {pause}: {late} ticks late"
+                );
+            }
         }
     }
 

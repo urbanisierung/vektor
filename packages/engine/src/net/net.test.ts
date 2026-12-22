@@ -43,7 +43,7 @@ class FakeWebTransport {
   static all: FakeWebTransport[] = [];
   closeCalls = 0;
   sent: Uint8Array[] = [];
-  room = 1;
+  stuck = false;
   ready: Promise<void>;
   closed: Promise<void>;
   datagrams: unknown;
@@ -69,13 +69,11 @@ class FakeWebTransport {
       },
     });
     const writer = {
-      desiredSize: 1,
       write: (data: Uint8Array) => {
         this.sent.push(data);
-        return Promise.resolve();
+        return this.stuck ? new Promise<void>(() => {}) : Promise.resolve();
       },
     };
-    Object.defineProperty(writer, "desiredSize", { get: () => this.room });
     this.datagrams = { readable, writable: { getWriter: () => writer } };
   }
   receive(...bytes: number[]): void {
@@ -290,13 +288,13 @@ describe("webtransport", () => {
     await wait();
     expect([t.state, t.kind]).toEqual(["open", "webtransport"]);
     const bytes = new Uint8Array([5]);
-    t.send(bytes);
+    session().stuck = true;
+    // Several packets of one turn all go out; a real backlog does not grow.
+    for (let i = 0; i < 20; i++) t.send(bytes);
     bytes[0] = 6;
-    session().room = 0;
-    t.send(bytes);
     session().receive(7);
     await wait();
-    expect(session().sent).toEqual([new Uint8Array([5])]);
+    expect(session().sent).toEqual(Array.from({ length: 8 }, () => new Uint8Array([5])));
     expect(packets).toEqual([[7]]);
     expect(sockets()).toHaveLength(0);
   });
@@ -376,15 +374,25 @@ describe("webtransport", () => {
     ["dies", () => session().die()],
     ["stays silent", () => vi.advanceTimersByTime(5000)],
   ])("falls back when an open session %s with nothing received", async (_, failure) => {
-    start();
+    const t = start();
     await wait();
     session().accept();
     await wait();
+    t.send(new Uint8Array([1]));
     failure();
     await wait(600);
     expect(sockets()).toHaveLength(1);
     expect(sessions()).toHaveLength(1);
     expect(log).toEqual(["open", "close"]);
+  });
+
+  test("is kept when a hidden tab sent nothing", async () => {
+    start();
+    await wait();
+    session().accept();
+    await wait(5600);
+    expect(sessions()).toHaveLength(2);
+    expect(sockets()).toHaveLength(0);
   });
 
   test("is retried after a session that worked", async () => {

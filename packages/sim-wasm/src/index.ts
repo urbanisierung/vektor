@@ -99,7 +99,10 @@ export interface Sim {
   readonly localSlot: number;
   /** Multiply the frame time with this before counting ticks; 1 when offline. */
   readonly timeScale: number;
-  /** Why the server refused us, see `Rejected`. Cleared by `disconnect`. */
+  /**
+   * Why the server refused us, see `Rejected`. Stays set until a server accepts us. After
+   * `version` no more joins are tried: close the transport and ask for a reload.
+   */
   readonly rejected: number;
   setInput(bits: number): void;
   /** One 60 Hz tick. */

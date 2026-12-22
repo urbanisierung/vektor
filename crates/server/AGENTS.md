@@ -15,7 +15,8 @@ axum HTTP service in the root Cargo workspace; the binary is named like the crat
 - `wt.rs`: the same packets as WebTransport datagrams, path `/ws`; `GET /ws/info` tells clients the port and, for
   a self-signed certificate, its SHA-256.
 - Subcommands: `<bin>` / `<bin> serve`, `<bin> migrate` (pre-deploy hook, `main.rs`).
-- Shutdown on SIGTERM/SIGINT is graceful (`src/main.rs`); keep handlers short.
+- Shutdown on SIGTERM/SIGINT is graceful and waits at most 5 s (`src/serve.rs`: also the header timeout and the
+  TCP connection cap); keep handlers short.
 - Logs are JSON lines on stdout (`tracing`); never log query strings, headers, bodies or secrets.
 - Network code uses rustls; `deny.toml` bans openssl and native-tls. Pin dependencies `=x.y.z`.
 - `Dockerfile`: static musl binary on `scratch`, user 65532, plain OCI, no platform code; with a

@@ -1152,6 +1152,8 @@ dependencies = [
  "base64",
  "bytes",
  "futures-util",
+ "hyper",
+ "hyper-util",
  "sim",
  "tokio",
  "tokio-tungstenite",

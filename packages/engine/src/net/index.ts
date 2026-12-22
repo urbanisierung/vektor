@@ -53,6 +53,7 @@ export function connect(
   let tryWebTransport = options.webTransport ?? true;
   let closed = false;
   let open = false;
+  let sent = false;
   let received = false;
   let openedAt = 0;
   let kind: Kind = "websocket";
@@ -120,6 +121,7 @@ export function connect(
     drop();
     const mine = generation;
     kind = next;
+    sent = false;
     received = false;
     arm(limit, fail);
     const events: LinkEvents = {
@@ -152,8 +154,9 @@ export function connect(
     const wasOpen = open;
     open = false;
     drop();
-    // Never got a byte through: UDP is probably blocked, so stay on WebSocket.
-    if (kind === "webtransport" && !received) {
+    // Nothing gets through: UDP is probably blocked, so stay on WebSocket. An open connection we
+    // sent nothing on (a hidden tab) proves nothing.
+    if (kind === "webtransport" && !received && (sent || !wasOpen)) {
       tryWebTransport = false;
       if (!wasOpen) return useWebSocket();
     }
@@ -172,7 +175,9 @@ export function connect(
       return open ? kind : null;
     },
     send(packet) {
-      if (open) link?.send(packet);
+      if (!open) return;
+      sent = true;
+      link?.send(packet);
     },
     close() {
       if (closed) return;
