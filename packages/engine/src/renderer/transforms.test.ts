@@ -58,3 +58,13 @@ test("nothing is uploaded before the first write", () => {
   r.frame();
   expect(r.uploads()).toBe(0);
 });
+
+test("a transforms buffer is static until it is written a second time", () => {
+  const history = createHistory(2);
+  expect(history.isStatic()).toBe(true);
+  history.write(new Float32Array(2));
+  history.flush(() => {});
+  expect(history.isStatic()).toBe(true);
+  history.write(new Float32Array(2));
+  expect(history.isStatic()).toBe(false);
+});

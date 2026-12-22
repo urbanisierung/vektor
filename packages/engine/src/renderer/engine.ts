@@ -111,7 +111,7 @@ export async function createEngine({
     addMaterial: scene.addMaterial,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
-    setMaterialTextures() {}, // ws/render
+    setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes() {}, // ws/render
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));

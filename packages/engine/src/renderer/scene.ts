@@ -5,15 +5,18 @@ import {
   type Feature,
   type Material,
   type MaterialId,
+  type MaterialTextures,
   type MeshData,
   type MeshId,
   type Stats,
   type Transforms,
   VERTEX_FLOATS,
 } from "../api";
+import brdfShader from "./brdf.wgsl?raw";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
 import { createHistory } from "./transforms";
+import surfaceShader from "./surface.wgsl?raw";
 import vertexShader from "./vertex.wgsl?raw";
 
 interface Mesh {
@@ -45,7 +48,8 @@ export function createScene(ctx: EngineContext, stats: Stats) {
   const materials: { buffer: GPUBuffer; opacity: number }[] = [];
   const batches: Drawable[] = [];
   const histories: (() => void)[] = [];
-  const previousOf = new Map<Transforms, GPUBuffer>();
+  // The GPU side of each Transforms beyond its public buffer.
+  const extras = new Map<Transforms, { previous: GPUBuffer; isStatic: GPUBuffer }>();
 
   const upload = (
     label: string,
@@ -70,6 +74,7 @@ export function createScene(ctx: EngineContext, stats: Stats) {
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: read },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
       { binding: 3, visibility: GPUShaderStage.VERTEX, buffer: read },
+      { binding: 4, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform" } },
     ],
   });
   const texture: GPUTextureBindingLayout = {};
@@ -80,6 +85,52 @@ export function createScene(ctx: EngineContext, stats: Stats) {
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture },
     ],
   });
+  const array: GPUTextureBindingLayout = { viewDimension: "2d-array" };
+  const materialLayout = device.createBindGroupLayout({
+    label: "material textures",
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: array },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: array },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+    ],
+  });
+  const materialSampler = device.createSampler({
+    addressModeU: "repeat",
+    addressModeV: "repeat",
+    magFilter: "linear",
+    minFilter: "linear",
+    mipmapFilter: "linear",
+    maxAnisotropy: 8,
+  });
+  const materialGroupOf = ({ albedo, surface }: MaterialTextures): GPUBindGroup =>
+    device.createBindGroup({
+      label: "material textures",
+      layout: materialLayout,
+      entries: [
+        { binding: 0, resource: albedo.createView({ dimension: "2d-array" }) },
+        { binding: 1, resource: surface.createView({ dimension: "2d-array" }) },
+        { binding: 2, resource: materialSampler },
+      ],
+    });
+  // Stand-ins until setMaterialTextures: white, mid height, flat normal.
+  const blank = (format: GPUTextureFormat, texel: number[]): GPUTexture => {
+    const made = device.createTexture({
+      label: "blank material",
+      format,
+      size: [1, 1, 1],
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    device.queue.writeTexture({ texture: made }, new Uint8Array(texel), {}, [1, 1]);
+    return made;
+  };
+  const blanks: MaterialTextures = {
+    albedo: blank("rgba8unorm-srgb", [255, 255, 255, 128]),
+    surface: blank("rgba8unorm", [128, 128, 255, 255]),
+  };
+  let materialGroup = materialGroupOf(blanks);
+  // The prepass has nothing in group 2, but the textures sit in group 3 for both passes.
+  const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
+  const none = device.createBindGroup({ label: "none", layout: noneLayout, entries: [] });
   const buffers: GPUVertexBufferLayout[] = [
     {
       arrayStride: VERTEX_FLOATS * 4,
@@ -97,7 +148,10 @@ export function createScene(ctx: EngineContext, stats: Stats) {
     targets: GPUTextureFormat[],
     depth: { write: boolean; compare: GPUCompareFunction },
   ): GPURenderPipeline => {
-    const module = device.createShaderModule({ label, code: ctx.common + vertexShader + code });
+    const module = device.createShaderModule({
+      label,
+      code: ctx.common + vertexShader + surfaceShader + code,
+    });
     return device.createRenderPipeline({
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: groups }),
@@ -114,14 +168,14 @@ export function createScene(ctx: EngineContext, stats: Stats) {
   const prepass = createPipeline(
     "prepass",
     prepassShader,
-    [ctx.globalsLayout, layout],
+    [ctx.globalsLayout, layout, noneLayout, materialLayout],
     ["rgba16float", "rg16float"],
     { write: true, compare: "greater" },
   );
   const opaque = createPipeline(
     "opaque",
-    shader,
-    [ctx.globalsLayout, layout, screenLayout],
+    brdfShader + shader,
+    [ctx.globalsLayout, layout, screenLayout, materialLayout],
     ["rgba16float"],
     { write: false, compare: "equal" },
   );
@@ -180,6 +234,8 @@ export function createScene(ctx: EngineContext, stats: Stats) {
         const pass = frame.encoder.beginRenderPass(prepassDesc);
         pass.setPipeline(prepass);
         pass.setBindGroup(0, frame.globals);
+        pass.setBindGroup(2, none);
+        pass.setBindGroup(3, materialGroup);
         draw(pass);
         pass.end();
       },
@@ -189,15 +245,23 @@ export function createScene(ctx: EngineContext, stats: Stats) {
         pass.setPipeline(opaque);
         pass.setBindGroup(0, frame.globals);
         pass.setBindGroup(2, screenGroup);
+        pass.setBindGroup(3, materialGroup);
         draw(pass);
         pass.end();
       },
     },
-    destroy: () => owned.forEach((b) => b.destroy()),
+    destroy() {
+      for (const buffer of owned) buffer.destroy();
+      blanks.albedo.destroy();
+      blanks.surface.destroy();
+    },
   };
 
   return {
     feature,
+    setMaterialTextures(textures: MaterialTextures): void {
+      materialGroup = materialGroupOf(textures);
+    },
     addMesh(data: MeshData): MeshId {
       meshes.push({
         vertices: upload("vertices", data.vertices, GPUBufferUsage.VERTEX),
@@ -236,19 +300,30 @@ export function createScene(ctx: EngineContext, stats: Stats) {
       const buffer = create("transforms");
       const previous = create("previous transforms");
       const history = createHistory(capacity * 16);
+      const isStatic = upload("static flag", new Uint32Array([1]), GPUBufferUsage.UNIFORM);
+      const moving = new Uint32Array([0]);
+      let flagged = false;
       const send = (which: 0 | 1, data: Float32Array<ArrayBuffer>): void =>
         device.queue.writeBuffer(which === 0 ? buffer : previous, 0, data);
       histories.push(() => history.flush(send));
-      const transforms: Transforms = { buffer, write: (matrices) => history.write(matrices) };
-      previousOf.set(transforms, previous);
+      const transforms: Transforms = {
+        buffer,
+        write(matrices) {
+          history.write(matrices);
+          if (flagged || history.isStatic()) return;
+          flagged = true;
+          device.queue.writeBuffer(isStatic, 0, moving);
+        },
+      };
+      extras.set(transforms, { previous, isStatic });
       return transforms;
     },
     addBatch(desc: BatchDesc): Batch {
       const mesh = meshes[desc.mesh];
       const material = materials[desc.material];
-      const previous = previousOf.get(desc.transforms);
+      const extra = extras.get(desc.transforms);
       if (!mesh || !material) throw new RangeError("unknown mesh or material");
-      if (!previous) throw new RangeError("transforms from another engine");
+      if (!extra) throw new RangeError("transforms from another engine");
       const batch: Drawable = {
         visible: true,
         mesh,
@@ -263,7 +338,8 @@ export function createScene(ctx: EngineContext, stats: Stats) {
               resource: { buffer: upload("instances", desc.instances, GPUBufferUsage.STORAGE) },
             },
             { binding: 2, resource: { buffer: material.buffer } },
-            { binding: 3, resource: { buffer: previous } },
+            { binding: 3, resource: { buffer: extra.previous } },
+            { binding: 4, resource: { buffer: extra.isStatic } },
           ],
         }),
       };
