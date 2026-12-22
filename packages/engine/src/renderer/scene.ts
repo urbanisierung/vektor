@@ -6,6 +6,7 @@ import {
   type MaterialId,
   type BatchDesc,
   type Batch,
+  type Frame,
   type MaterialTextures,
   type Stats,
 } from "../api";
@@ -13,12 +14,19 @@ import { lookAt, mat4, multiply, perspective } from "../math";
 import brdfShader from "./brdf.wgsl?raw";
 import { createCuller, createRejectedReadback } from "./cull";
 import { BatchFlag, createGeometry } from "./geometry";
+import glassShader from "./glass.wgsl?raw";
 import { type GlobalsView } from "./globals";
+import { createPyramid, isCameraCut } from "./hiz";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
 import { createProbes, probeLayoutEntries, probeLookup } from "./probes";
 import surfaceShader from "./surface.wgsl?raw";
 import vertexShader from "./vertex.wgsl?raw";
+
+const keep = (attachment: GPURenderPassColorAttachment): GPURenderPassColorAttachment => ({
+  ...attachment,
+  loadOp: "load",
+});
 
 const cleared = (target: GPUTexture): GPURenderPassColorAttachment => ({
   view: target.createView(),
@@ -27,8 +35,9 @@ const cleared = (target: GPUTexture): GPURenderPassColorAttachment => ({
 });
 
 /**
- * The geometry, the prepass and the opaque pass. Both draw the same GPU-culled list with one
- * indirect draw. Owner: ws/render.
+ * The geometry, the prepass, the opaque pass and the glass. The main view is culled on the GPU in two
+ * phases (cull.ts); the prepass and the opaque pass each draw both lists, one indirect draw per list.
+ * Owner: ws/render.
  */
 export function createScene(
   ctx: EngineContext,
@@ -39,12 +48,19 @@ export function createScene(
   const { device } = ctx;
   const geometry = createGeometry(device);
   const culler = createCuller(ctx, geometry);
-  const list = culler.createDrawList("main view", { maxViews: 1 });
+  const pyramid = createPyramid(ctx);
+  const list = culler.createOccludedList("main view", pyramid);
+  const glassList = culler.createDrawList("glass", { maxViews: 1 });
   const rejected = createRejectedReadback(device, (count) => (stats.culled = count));
   const view = mat4();
   const proj = mat4();
   const viewProj = mat4();
-  let aspect = 1;
+  const previousViewProj = mat4();
+  const eye = new Float32Array(3);
+  const forward = new Float32Array(3);
+  const previousForward = new Float32Array(3);
+  let size = [1, 1];
+  let history = false; // the pyramid holds last frame's depth
 
   const texture: GPUTextureBindingLayout = {};
   const screenLayout = device.createBindGroupLayout({
@@ -154,10 +170,35 @@ export function createScene(
     true,
   );
 
-  const draw = (pass: GPURenderPassEncoder): void => {
-    list.draw(pass);
-    stats.drawCalls++;
-  };
+  const glassLayout = device.createBindGroupLayout({
+    label: "glass inputs",
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: "3d" } },
+      ...probeLayoutEntries(GPUShaderStage.FRAGMENT),
+    ],
+  });
+  const glassModule = device.createShaderModule({
+    label: "glass",
+    code: ctx.common + vertexShader + brdfShader + probeLookup + glassShader,
+  });
+  const over: GPUBlendComponent = { srcFactor: "one", dstFactor: "one-minus-src-alpha" };
+  const glass = device.createRenderPipeline({
+    label: "glass",
+    layout: device.createPipelineLayout({
+      bindGroupLayouts: [ctx.globalsLayout, culler.drawLayout, glassLayout],
+    }),
+    vertex: { module: glassModule },
+    fragment: {
+      module: glassModule,
+      targets: [{ format: "rgba16float", blend: { color: over, alpha: over } }],
+    },
+    primitive: { cullMode: "back" },
+    depthStencil: {
+      format: "depth32float",
+      depthWriteEnabled: false,
+      depthCompare: "greater-equal",
+    },
+  });
 
   const screenGroupOf = (occlusion: GPUTextureView, reflections: GPUTextureView): GPUBindGroup =>
     device.createBindGroup({
@@ -183,7 +224,28 @@ export function createScene(
 
   // Views, descriptors and bind groups that depend on the targets.
   let prepassDesc: GPURenderPassDescriptor;
+  let lateDesc: GPURenderPassDescriptor;
   let opaqueDesc: GPURenderPassDescriptor;
+  let glassDesc: GPURenderPassDescriptor;
+  let fogView: GPUTextureView;
+  let glassGroup: GPUBindGroup;
+  let glassProbes = -1; // the probes version in glassGroup
+  const drawPrepass = (
+    frame: Frame,
+    desc: GPURenderPassDescriptor,
+    label: string,
+    phase: (pass: GPURenderPassEncoder) => void,
+  ): void => {
+    Object.assign(desc, frame.timestamps(label));
+    const pass = frame.encoder.beginRenderPass(desc);
+    pass.setPipeline(prepass);
+    pass.setBindGroup(0, frame.globals);
+    pass.setBindGroup(2, none);
+    pass.setBindGroup(3, materialGroup);
+    phase(pass);
+    stats.drawCalls++;
+    pass.end();
+  };
   let screenViews: [GPUTextureView, GPUTextureView];
   let screenGroup: GPUBindGroup;
   let held = false;
@@ -192,7 +254,9 @@ export function createScene(
   const feature: Feature = {
     name: "scene",
     resize(targets) {
-      aspect = targets.width / targets.height;
+      size = [targets.width, targets.height];
+      history = false;
+      pyramid.resize(targets.depth);
       const depth = targets.depth.createView();
       prepassDesc = {
         label: "prepass",
@@ -204,6 +268,18 @@ export function createScene(
           depthStoreOp: "store",
         },
       };
+      lateDesc = {
+        label: "prepass late",
+        colorAttachments: [...prepassDesc.colorAttachments].map((a) => keep(a!)),
+        depthStencilAttachment: { view: depth, depthLoadOp: "load", depthStoreOp: "store" },
+      };
+      glassDesc = {
+        label: "glass",
+        colorAttachments: [{ view: targets.hdr.createView(), loadOp: "load", storeOp: "store" }],
+        depthStencilAttachment: { view: depth, depthReadOnly: true },
+      };
+      fogView = targets.fog.createView();
+      glassProbes = -1;
       opaqueDesc = {
         label: "opaque",
         colorAttachments: [cleared(targets.hdr)],
@@ -217,24 +293,35 @@ export function createScene(
       simulate(frame) {
         geometry.update();
         // Without the sub-pixel jitter, which cluster spheres are far too coarse to notice.
+        const [width, height] = size as [number, number];
         lookAt(view, camera.position, camera.target, camera.roll);
-        multiply(viewProj, perspective(proj, camera.fov, aspect, camera.near), view);
+        multiply(viewProj, perspective(proj, camera.fov, width / height, camera.near), view);
+        // The view matrix's third row points backwards.
+        for (let i = 0; i < 3; i++) forward[i] = -view[i * 4 + 2]!;
+        if (history && isCameraCut(eye, previousForward, camera.position, forward)) history = false;
         const required = BatchFlag.visible | BatchFlag.opaque;
-        list.setView(0, viewProj, camera.position, required, 0, true);
-        list.record(frame.encoder, 1, frame.timestamps("cull"));
-        rejected.record(frame.encoder, list);
+        list.setView(viewProj, previousViewProj, camera.position, required, width, height, history);
+        list.recordEarly(frame.encoder, frame.timestamps("cull"));
+        previousViewProj.set(viewProj);
+        previousForward.set(forward);
+        eye.set(camera.position);
+        history = true;
+        if (geometry.glazed) {
+          const wanted = BatchFlag.visible | BatchFlag.transparent;
+          glassList.setView(0, viewProj, camera.position, wanted, 0, true);
+          glassList.record(frame.encoder, 1, frame.timestamps("cull glass"));
+        }
       },
       prepass(frame) {
         // After the shadow slot, so that captures see this frame's shadows.
         if (!held) probes.record(frame, camera.position);
-        Object.assign(prepassDesc, frame.timestamps("prepass"));
-        const pass = frame.encoder.beginRenderPass(prepassDesc);
-        pass.setPipeline(prepass);
-        pass.setBindGroup(0, frame.globals);
-        pass.setBindGroup(2, none);
-        pass.setBindGroup(3, materialGroup);
-        draw(pass);
-        pass.end();
+        drawPrepass(frame, prepassDesc, "prepass", list.drawEarly);
+        pyramid.record(frame.encoder, frame.timestamps("pyramid"));
+        list.recordLate(frame.encoder, frame.timestamps("cull late"));
+        rejected.record(frame.encoder, list);
+        drawPrepass(frame, lateDesc, "prepass late", list.drawLate);
+        // Again with everything in it, for the next frame.
+        pyramid.record(frame.encoder, frame.timestamps("pyramid late"));
       },
       opaque(frame) {
         if (boundProbes !== probes.version) {
@@ -247,12 +334,36 @@ export function createScene(
         pass.setBindGroup(0, frame.globals);
         pass.setBindGroup(2, screenGroup);
         pass.setBindGroup(3, materialGroup);
-        draw(pass);
+        list.drawEarly(pass);
+        list.drawLate(pass);
+        stats.drawCalls += 2;
+        pass.end();
+      },
+      // Before the particles, which are features further down the list.
+      transparent(frame) {
+        if (!geometry.glazed) return;
+        if (glassProbes !== probes.version) {
+          glassProbes = probes.version;
+          glassGroup = device.createBindGroup({
+            label: "glass inputs",
+            layout: glassLayout,
+            entries: [{ binding: 0, resource: fogView }, ...probes.entries],
+          });
+        }
+        Object.assign(glassDesc, frame.timestamps("glass"));
+        const pass = frame.encoder.beginRenderPass(glassDesc);
+        pass.setPipeline(glass);
+        pass.setBindGroup(0, frame.globals);
+        pass.setBindGroup(2, glassGroup);
+        glassList.draw(pass);
+        stats.drawCalls++;
         pass.end();
       },
     },
     destroy() {
       list.destroy();
+      glassList.destroy();
+      pyramid.destroy();
       probes.destroy();
       rejected.destroy();
       geometry.destroy();
