@@ -1,5 +1,7 @@
 // Renders one deterministic still with headless Chromium (software WebGPU works, slowly).
 //   pnpm --filter @vektor/client shot out.png "shot=roof&ticks=90"
+// Several views in one load: `shot=front,rear` writes out.png and out-rear.png.
+// `hud=0` hides the display.
 // Needs a built client (`pnpm build`) and Playwright, which is not a dependency of this repo.
 // Exits 1 on any console error, so it also works as a smoke test.
 import { createRequire } from "node:module";
@@ -32,13 +34,19 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await page.goto(`${server.resolvedUrls.local[0]}?${query}`);
-  await page
-    .waitForSelector('html[data-shot="ready"], #fatal:not([hidden])', {
-      state: "attached",
-      timeout: 300_000,
-    })
-    .catch((e) => errors.push(String(e)));
-  await page.screenshot({ path: resolve(process.env.INIT_CWD ?? ".", out) });
+  if (/\bhud=0\b/.test(query)) await page.addStyleTag({ content: "#hud { display: none }" });
+  const views = (new URLSearchParams(query).get("shot") ?? "").split(",");
+  for (const [i, view] of views.entries()) {
+    if (i > 0) await page.evaluate(() => delete document.documentElement.dataset.shot);
+    await page
+      .waitForSelector('html[data-shot="ready"], #fatal:not([hidden])', {
+        state: "attached",
+        timeout: 600_000,
+      })
+      .catch((e) => errors.push(String(e)));
+    const path = i === 0 ? out : out.replace(/(\.\w+)$/, `-${view}$1`);
+    await page.screenshot({ path: resolve(process.env.INIT_CWD ?? ".", path) });
+  }
 } finally {
   await browser.close();
   await server.close();
