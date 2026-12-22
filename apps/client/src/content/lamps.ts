@@ -421,8 +421,8 @@ function roofPosts(kit: Kit): void {
       kind: LightKind.spot,
       position: lamp,
       direction: [0, -0.97, -Math.sign(z) * 0.243],
-      color: scale3(color, 120),
-      range: 17,
+      color: scale3(color, 260),
+      range: 22,
       inner: 0.35,
       outer: 1.05,
       castsShadow: true,
@@ -445,7 +445,7 @@ function streetLamps(kit: Kit): void {
   STREET.forEach(([x, z], i) => {
     const inward: V3 = Math.abs(x) > 36 ? [-Math.sign(x), 0, 0] : [0, 0, -Math.sign(z)];
     const flickers = i === 5;
-    const color = scale3(SODIUM, 60);
+    const color = scale3(SODIUM, 130);
     const lamp = lampPost(
       kit,
       0,
@@ -460,9 +460,9 @@ function streetLamps(kit: Kit): void {
       position: lamp,
       direction: [0, -1, 0],
       color,
-      range: 15,
-      inner: 0.5,
-      outer: 1.25,
+      range: 20,
+      inner: 0.7,
+      outer: 1.45,
     });
     if (!flickers) return;
     const yaw = Math.atan2(-inward[2], inward[0]);
