@@ -6,8 +6,6 @@ publish = false
 
 [lib]
 crate-type = ["cdylib"]
-# Nothing to test natively; packages/sim-wasm tests the built module.
-test = false
 doctest = false
 
 # No workspace lints: exporting symbols needs `#[unsafe(no_mangle)]`. There is no unsafe block here.
