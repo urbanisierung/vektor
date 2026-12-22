@@ -283,6 +283,8 @@ export interface Engine {
   setReflectionProbes(probes: readonly ReflectionProbe[]): void;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
+  /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */
+  setRenderScale(scale: number): void;
   render(dt: number): void;
   destroy(): void;
 }

@@ -48,8 +48,10 @@ export function createTimestamps(device: GPUDevice, ms: Map<string, number>): Ti
         labels.forEach((label, i) => {
           const begin = times[i * 2] ?? 0n;
           const end = times[i * 2 + 1] ?? 0n;
-          if (!entry.used[i] || end < begin) return;
-          const now = Number(end - begin) / 1e6;
+          // A pass that did not run took no time; without this its old value would stay for ever.
+          const ran = entry.used[i] === 1;
+          if (ran ? end < begin : !ms.has(label)) return;
+          const now = ran ? Number(end - begin) / 1e6 : 0;
           const last = ms.get(label) ?? now;
           ms.set(label, last + (now - last) * SMOOTHING);
         });
