@@ -7,6 +7,7 @@ const OPTIONAL: GPUFeatureName[] = [
   "rg11b10ufloat-renderable",
   "float32-filterable",
   "shader-f16",
+  "clip-distances",
 ];
 
 export async function requestDevice(): Promise<GPUDevice> {

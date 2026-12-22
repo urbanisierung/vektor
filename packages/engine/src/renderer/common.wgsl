@@ -43,8 +43,32 @@ struct Light {
 @group(0) @binding(2) var linear_clamp: sampler;
 // The light grid: GRID cells from grid_min, each a count followed by CELL_LIGHTS light indices.
 @group(0) @binding(3) var<storage, read> light_cells: array<u32>;
+// Shadows (shadows.ts). A tile is x | y << 16 in texels; size 0 means no map.
+struct ShadowSlot {
+  static_size: f32,
+  dynamic_size: f32,
+  near: f32,
+  scale: f32, // spot: 1 / tan(outer), one tile; 0: a cube of six
+  tiles: array<vec4u, 3>, // six static ones, then six dynamic ones
+}
+struct Shadows {
+  cover_min: vec3f, // the box the rain cover was drawn over
+  taps: u32, // 1: cheapest filtering
+  cover_size: vec3f,
+  pad: f32,
+  slots: array<ShadowSlot, 256>,
+}
+@group(0) @binding(4) var<uniform> shadows: Shadows;
+@group(0) @binding(5) var static_shadows: texture_depth_2d; // reversed, back faces of static casters
+@group(0) @binding(6) var dynamic_shadows: texture_depth_2d;
+@group(0) @binding(7) var shadow_sampler: sampler_comparison;
+@group(0) @binding(8) var rain_cover: texture_depth_2d; // height above cover_min, seen from above
 
-const GRID = vec3u(32u, 8u, 32u);
+fn shadow_tile(index: u32, i: u32) -> u32 {
+  return shadows.slots[index].tiles[i / 4u][i % 4u];
+}
+
+const GRID = vec3u(32u, 16u, 32u);
 const CELL_LIGHTS = 128u;
 
 const PI = 3.14159265359;
@@ -126,7 +150,7 @@ struct LightSample {
   radiance: vec3f, // attenuated and shadowed, without the cosine
   falloff: f32, // the distance term inside radiance: 1 / d^2, or the tube's integral
 }
-fn sample_light(index: u32, p: vec3f) -> LightSample {
+fn unshadowed_light(index: u32, p: vec3f) -> LightSample {
   let light = lights[index];
   var to = light.position - p;
   if light.kind > 1.5 {
@@ -146,6 +170,216 @@ fn sample_light(index: u32, p: vec3f) -> LightSample {
     power *= smoothstep(light.shape, light.cos_inner, dot(-l, light.direction));
   }
   return LightSample(l, light.color * power, falloff);
+}
+
+// Cube faces +X, -X, +Y, -Y, +Z, -Z (shadowplan.ts), right x up = -forward.
+const FACE_RIGHT = array<vec3f, 6>(
+  vec3f(0.0, 0.0, 1.0), vec3f(0.0, 0.0, -1.0), vec3f(1.0, 0.0, 0.0),
+  vec3f(1.0, 0.0, 0.0), vec3f(-1.0, 0.0, 0.0), vec3f(1.0, 0.0, 0.0),
+);
+const FACE_UP = array<vec3f, 6>(
+  vec3f(0.0, 1.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0),
+  vec3f(0.0, 0.0, -1.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 1.0, 0.0),
+);
+
+struct ShadowPoint {
+  uv: vec2f, // within the tile
+  z: f32, // distance along the map's axis
+  face: u32,
+  scale: f32, // tile units per tangent, times two
+}
+// Where p lands in a map of `size` texels of the light.
+fn shadow_point(light: Light, spot_scale: f32, size: f32, p: vec3f) -> ShadowPoint {
+  let v = p - light.position;
+  let guard = 1.0 - 4.0 / size;
+  var right: vec3f;
+  var up: vec3f;
+  var z: f32;
+  var face = 0u;
+  var scale = guard;
+  if spot_scale == 0.0 {
+    let a = abs(v);
+    if a.x >= a.y && a.x >= a.z {
+      face = select(1u, 0u, v.x >= 0.0);
+      z = a.x;
+    } else if a.y >= a.z {
+      face = select(3u, 2u, v.y >= 0.0);
+      z = a.y;
+    } else {
+      face = select(5u, 4u, v.z >= 0.0);
+      z = a.z;
+    }
+    right = FACE_RIGHT[face];
+    up = FACE_UP[face];
+  } else {
+    let forward = normalize(light.direction);
+    let helper = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(forward.y) < 0.99);
+    right = normalize(cross(forward, helper));
+    up = cross(right, forward);
+    z = dot(v, forward);
+    scale *= spot_scale;
+  }
+  let q = vec2f(dot(v, right), -dot(v, up)) / max(z, 1e-4);
+  return ShadowPoint(0.5 + 0.5 * scale * q, z, face, scale);
+}
+fn outside_map(q: ShadowPoint, near: f32) -> bool {
+  return q.z <= near || any(q.uv < vec2f(0.0)) || any(q.uv > vec2f(1.0));
+}
+
+// Atlas coordinates of a tap, kept inside the tile.
+fn tile_uv(tile: u32, size: f32, uv: vec2f, side: f32) -> vec2f {
+  let at = clamp(uv * size, vec2f(0.5), vec2f(size - 0.5));
+  return (vec2f(f32(tile & 0xffffu), f32(tile >> 16u)) + at) / side;
+}
+// Moves a surface point off itself by about one texel, more at grazing angles.
+fn shadow_offset(
+  light: Light,
+  p: vec3f,
+  normal: vec3f,
+  to_light: vec3f,
+  size: f32,
+  most: f32,
+) -> vec3f {
+  // A 90 degree map's texel; narrower spots have smaller ones.
+  let texel = 2.0 * distance(light.position, p) / size;
+  let slant = 1.0 - saturate(dot(normal, to_light));
+  return p + normal * min(texel * (0.5 + slant), most);
+}
+
+fn static_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: vec3f) -> f32 {
+  let size = shadows.slots[index].static_size;
+  if size == 0.0 {
+    return 1.0;
+  }
+  let near = shadows.slots[index].near;
+  let spot = shadows.slots[index].scale;
+  let at_texel = shadow_offset(light, p, normal, to_light, size, 0.15);
+  let q = shadow_point(light, spot, size, at_texel);
+  if outside_map(q, near) {
+    return 1.0;
+  }
+  let tile = shadow_tile(index, q.face);
+  let side = f32(textureDimensions(static_shadows).x);
+  let reference = near / max(q.z - 0.03, near);
+  if shadows.taps <= 1u || all(normal == vec3f(0.0)) {
+    let at = tile_uv(tile, size, q.uv, side);
+    return textureSampleCompareLevel(static_shadows, shadow_sampler, at, reference);
+  }
+  var lit = 0.0;
+  for (var i = 0u; i < 4u; i++) {
+    let o = (vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0) * 0.6 / size;
+    let at = tile_uv(tile, size, q.uv + o, side);
+    lit += textureSampleCompareLevel(static_shadows, shadow_sampler, at, reference);
+  }
+  return 0.25 * lit;
+}
+
+// Turns the taps' disc per pixel and frame (interleaved gradient noise, Jimenez).
+fn shadow_rotation(p: vec3f) -> f32 {
+  let clip = g.view_proj * vec4f(p, 1.0);
+  let pixel = (clip.xy / max(clip.w, 1e-3) * vec2f(0.5, -0.5) + 0.5) * g.resolution
+    + 5.588238 * f32(g.frame % 64u);
+  return 2.0 * PI * fract(52.9829189 * fract(dot(pixel, vec2f(0.06711056, 0.00583715))));
+}
+fn disc(i: u32, count: u32, turn: f32) -> vec2f {
+  let angle = f32(i) * 2.39996323 + turn;
+  return sqrt((f32(i) + 0.5) / f32(count)) * vec2f(cos(angle), sin(angle));
+}
+
+// Penumbra as wide as the lamp's size and the distances make it (PCSS).
+fn dynamic_shadow(index: u32, light: Light, p: vec3f, normal: vec3f, to_light: vec3f) -> f32 {
+  let size = shadows.slots[index].dynamic_size;
+  if size == 0.0 {
+    return 1.0;
+  }
+  let near = shadows.slots[index].near;
+  let spot = shadows.slots[index].scale;
+  let at_texel = shadow_offset(light, p, normal, to_light, size, 0.02);
+  let q = shadow_point(light, spot, size, at_texel);
+  if outside_map(q, near) {
+    return 1.0;
+  }
+  let tile = shadow_tile(index, q.face + 6u);
+  let side = f32(textureDimensions(dynamic_shadows).x);
+  let reference = near / max(q.z - 0.015, near);
+  if shadows.taps <= 1u || all(normal == vec3f(0.0)) {
+    let at = tile_uv(tile, size, q.uv, side);
+    return textureSampleCompareLevel(dynamic_shadows, shadow_sampler, at, reference);
+  }
+  var lamp = 0.1;
+  if light.kind > 1.5 {
+    lamp = 0.05 + 0.25 * light.shape;
+  } else if light.kind > 0.5 {
+    lamp = 0.05;
+  }
+  let spread = 0.5 * q.scale * lamp; // tile units, for unit distance ratios
+  let texel = 1.0 / size;
+  let turn = shadow_rotation(p);
+  let search = clamp(spread / max(0.5 * q.z, 0.3), texel, 8.0 * texel);
+  var blockers = 0.0;
+  var depth = 0.0;
+  for (var i = 0u; i < 8u; i++) {
+    let at = tile_uv(tile, size, q.uv + disc(i, 8u, turn) * search, side);
+    let stored = textureLoad(dynamic_shadows, vec2u(at * side), 0);
+    if stored > reference {
+      blockers += 1.0;
+      depth += near / stored;
+    }
+  }
+  if blockers == 0.0 {
+    return 1.0;
+  }
+  let blocker = depth / blockers;
+  let radius = clamp(spread * (q.z - blocker) / (blocker * q.z), 0.7 * texel, 10.0 * texel);
+  var lit = 0.0;
+  for (var i = 0u; i < shadows.taps; i++) {
+    let at = tile_uv(tile, size, q.uv + disc(i, shadows.taps, turn) * radius, side);
+    lit += textureSampleCompareLevel(dynamic_shadows, shadow_sampler, at, reference);
+  }
+  return lit / f32(shadows.taps);
+}
+
+// How much of light `index` reaches p. A zero normal means no surface: one tap each.
+fn shadow_of(index: u32, p: vec3f, normal: vec3f, to_light: vec3f) -> f32 {
+  let light = lights[index];
+  let still = static_shadow(index, light, p, normal, to_light);
+  if still <= 0.0 {
+    return 0.0;
+  }
+  return still * dynamic_shadow(index, light, p, normal, to_light);
+}
+
+// For points in the air (fog, smoke).
+fn sample_light(index: u32, p: vec3f) -> LightSample {
+  var light = unshadowed_light(index, p);
+  if any(light.radiance > vec3f(1e-4)) {
+    light.radiance *= shadow_of(index, p, vec3f(0.0), light.to_light);
+  }
+  return light;
+}
+// For surfaces, with their geometric normal: soft shadows without acne.
+fn sample_light_on(index: u32, p: vec3f, normal: vec3f) -> LightSample {
+  var light = unshadowed_light(index, p);
+  if any(light.radiance > vec3f(1e-4)) {
+    light.radiance *= shadow_of(index, p, normal, light.to_light);
+  }
+  return light;
+}
+
+// How open the sky is above p, 0..1. Rain drifts in about a metre and a half at open sides.
+fn rain_at(p: vec3f) -> f32 {
+  if shadows.cover_size.x <= 0.0 {
+    return 1.0;
+  }
+  let q = (p - shadows.cover_min) / shadows.cover_size;
+  let spread = 0.75 / shadows.cover_size.xz;
+  let height = q.y + 0.1 / shadows.cover_size.y;
+  var open = textureSampleCompareLevel(rain_cover, shadow_sampler, q.xz, height);
+  for (var i = 0u; i < 8u; i++) {
+    let at = q.xz + disc(i, 8u, 0.0) * spread;
+    open += textureSampleCompareLevel(rain_cover, shadow_sampler, at, height);
+  }
+  return open / 9.0;
 }
 
 // The fog volume (`targets.fog`) covers view distances FOG_NEAR to FOG_FAR, finer up close.

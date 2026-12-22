@@ -95,6 +95,29 @@ fn widen(roughness: f32, dx: vec3f, dy: vec3f) -> f32 {
 
 const PUDDLE_LEVEL = 0.385; // about a third of the floor lies below it
 
+// Slope of the water from rings spreading where drops land: one drop at a time in each cell of
+// three offset layers, its ring ending inside the cell.
+const RING_CELL = 0.28;
+fn ripples(p: vec2f, time: f32) -> vec2f {
+  var tilt = vec2f(0.0);
+  for (var layer = 0; layer < 3; layer++) {
+    let q = p / RING_CELL + f32(layer) * vec2f(0.37, 0.71);
+    let cell = vec2i(floor(q));
+    let seed = hash2(cell + vec2i(layer * 71, layer * 113));
+    let beat = time * 1.4 + seed;
+    let age = fract(beat);
+    // Every drop lands somewhere new.
+    let drop = cell + vec2i(i32(floor(beat)) * 17, layer);
+    let centre = 0.3 + 0.4 * vec2f(hash2(drop), hash2(drop + 57));
+    let out = fract(q) - centre;
+    let d = length(out);
+    let wave = (d - 0.3 * age) * 40.0;
+    let envelope = max(1.0 - wave * wave / 10.0, 0.0) * (1.0 - age) * (1.0 - age);
+    tilt += out / max(d, 1e-4) * sin(wave * 1.6) * envelope;
+  }
+  return tilt;
+}
+
 fn surface(in: Varying) -> Surface {
   let geo = normalize(in.normal);
   // Derivatives come first: the sampling below branches, and they may not.
@@ -168,7 +191,7 @@ fn surface(in: Varying) -> Surface {
     let turned = mat2x2f(0.8, 0.6, -0.6, 0.8) * q;
     let level = 0.62 * noise(q / 4.2) + 0.28 * noise(turned / 1.3) + 0.1 * noise(turned * 2.9)
       + (height - 0.5) * 0.16;
-    let water = mix(-0.1, PUDDLE_LEVEL, smoothstep(0.2, 1.0, wet));
+    let water = mix(-0.1, PUDDLE_LEVEL, smoothstep(0.1, 0.8, wet));
     // Water only stands on what is close to level.
     let flatness = smoothstep(0.975, 0.998, geo.y);
     let soft = 0.006 + 0.15 * (length(dx.xz) + length(dy.xz));
@@ -190,6 +213,14 @@ fn surface(in: Varying) -> Surface {
     f0 = mix(f0, vec3f(0.02), puddle);
     metallic *= 1.0 - puddle;
     occlusion = mix(occlusion, 1.0, puddle);
+
+    // Rings fade out where they would be finer than the pixels and only alias.
+    let sharp = 1.0 - smoothstep(0.012, 0.05, length(dx.xz) + length(dy.xz));
+    let fall = g.rain * up * sharp * mix(0.12 * damp, 1.0, puddle);
+    if fall > 0.0 {
+      let slant = ripples(in.world.xz, g.time) * 0.3 * fall * rain_at(in.world);
+      n = normalize(n + vec3f(slant.x, 0.0, slant.y));
+    }
   }
   return Surface(base, metallic, n, rough, f0, occlusion, coat_roughness, puddle);
 }
