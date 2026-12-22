@@ -21,6 +21,7 @@ import { BatchFlag } from "./geometry";
 import { GRID } from "./lightgrid";
 import { type createScene } from "./scene";
 import shader from "./shadow.wgsl?raw";
+import { createNearest, createNearestMap } from "./nearest";
 import clipShader from "./shadow_clip.wgsl?raw";
 import {
   basisFor,
@@ -35,6 +36,8 @@ import {
 } from "./shadowplan";
 import vertexShader from "./vertex.wgsl?raw";
 
+/** Soft shadow taps per tier: filter, blocker search. */
+const TAPS = { low: [1, 0], medium: [4, 4], high: [6, 5], ultra: [10, 8] } as const;
 /** Views of static maps drawn in one frame. */
 const STATIC_VIEWS = 240;
 const DYNAMIC_LIGHTS = 24;
@@ -77,6 +80,7 @@ export function createShadowResources(device: GPUDevice, quality: Readonly<Quali
   const staticAtlas = atlas("static shadows", staticSide, STATIC_FORMAT);
   const dynamicAtlas = atlas("dynamic shadows", dynamicSide, DYNAMIC_FORMAT);
   const cover = atlas("rain cover", COVER_SIZE, STATIC_FORMAT);
+  const nearest = createNearestMap(device, dynamicSide);
   const slots = device.createBuffer({
     label: "shadow slots",
     size: (HEADER_WORDS + MAX_LIGHTS * SLOT_WORDS) * 4,
@@ -89,13 +93,14 @@ export function createShadowResources(device: GPUDevice, quality: Readonly<Quali
     staticView: staticAtlas.createView(),
     dynamicView: dynamicAtlas.createView(),
     coverView: cover.createView(),
+    nearestView: nearest.createView(),
     sampler: device.createSampler({
       compare: "greater-equal",
       magFilter: "linear",
       minFilter: "linear",
     }),
     destroy(): void {
-      for (const t of [staticAtlas, dynamicAtlas, cover]) t.destroy();
+      for (const t of [staticAtlas, dynamicAtlas, cover, nearest]) t.destroy();
       slots.destroy();
     },
   };
@@ -201,7 +206,7 @@ export function createShadows(
 
   const header = new Float32Array(HEADER_WORDS + MAX_LIGHTS * SLOT_WORDS);
   const words = new Uint32Array(header.buffer);
-  words[3] = ctx.quality.tier === "low" ? 1 : 10; // taps
+  [words[3], words[7]] = TAPS[ctx.quality.tier]; // temporal antialiasing hides the noise
 
   const basis = new Float32Array(9);
   const eye = new Float32Array(3);
@@ -529,6 +534,7 @@ export function createShadows(
     stats.drawCalls++;
   };
 
+  const nearest = createNearest(device, dynamicSide, resources.dynamicView, resources.nearestView);
   const motion = createMotion();
   let casterVersion = -1;
 
@@ -582,6 +588,7 @@ export function createShadows(
         const pass = frame.encoder.beginRenderPass(dynamicDesc);
         if (dynamic.count > 0) drawCasters(pass, dynamicCasters, dynamic);
         pass.end();
+        nearest.record(frame);
       },
     },
     destroy() {
@@ -589,6 +596,7 @@ export function createShadows(
         views.list.destroy();
         views.buffer.destroy();
       }
+      nearest.destroy();
     },
   };
   const api = {
