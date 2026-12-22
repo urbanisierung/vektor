@@ -250,6 +250,11 @@ pub extern "C" fn disconnect() {
 pub extern "C" fn rejected() -> u32 {
     with(|s| s.client.rejected.map_or(0, |r| r as u32 + 1))
 }
+/// For the test that server and browser compute the same bits. Touches no state.
+#[unsafe(no_mangle)]
+pub extern "C" fn soak_hash(ticks: u32) -> u32 {
+    sim::world::soak_hash(ticks)
+}
 
 #[cfg(test)]
 mod tests {

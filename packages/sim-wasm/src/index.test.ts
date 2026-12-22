@@ -63,3 +63,11 @@ test("the name goes out in Hello, cut at a whole character", async () => {
   expect(hello?.[0]).toBe(0x01);
   expect(new TextDecoder().decode(hello?.subarray(3))).toBe("123456789012345\0");
 });
+
+test("a minute with 8 cars gives the same bits as the native build", async () => {
+  const wasm = await readFile(new URL("../dist/sim.wasm", import.meta.url));
+  const { instance } = await WebAssembly.instantiate(wasm);
+  const soakHash = instance.exports["soak_hash"] as (ticks: number) => number;
+  // The constant pinned in crates/sim/src/world.rs. Physics tuning changes both.
+  expect(soakHash(3600) >>> 0).toBe(3609554987);
+});

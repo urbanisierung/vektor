@@ -52,5 +52,6 @@ if (net.state === "open") for (let p; (p = sim.transmit());) net.send(p);
 - Every snapshot replays the ticks since it. With 8 cars and a long round trip that is the largest
   CPU cost on the main thread: measure it in a real browser first.
 - The name reaches the server but no packet sends it to the other players.
-- Open: export `soak_hash` from `sim-wasm` once `ws/sim` has merged its contacts (S2), then run
-  `cargo test --release -p server soak -- --ignored --nocapture` again (4 minutes).
+- `soak_hash(3600)` is equal native and in Wasm. Physics tuning changes the constant in
+  `crates/sim/src/world.rs` and `packages/sim-wasm/src/index.test.ts` together.
+- One tick with 8 cars takes about 0.12 ms in Wasm (Node, cloud CPU).
