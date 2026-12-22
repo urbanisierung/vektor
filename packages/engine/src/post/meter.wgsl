@@ -9,7 +9,7 @@ const KEY = 0.034;
 const STRENGTH = 0.6;
 const RANGE = vec2f(0.6, 1.8);
 // Samples over the picture; that level is blurred far wider than their spacing.
-const GRID = vec2u(16u, 9u);
+const SAMPLES = vec2u(16u, 9u);
 // Per second: the eye takes longer to open than to close.
 const BRIGHTEN = 0.8;
 const DARKEN = 2.5;
@@ -18,8 +18,8 @@ const DARKEN = 2.5;
 fn main() {
   var sum = 0.0;
   var total = 0.0;
-  for (var i = 0u; i < GRID.x * GRID.y; i++) {
-    let uv = (vec2f(vec2u(i % GRID.x, i / GRID.x)) + 0.5) / vec2f(GRID);
+  for (var i = 0u; i < SAMPLES.x * SAMPLES.y; i++) {
+    let uv = (vec2f(vec2u(i % SAMPLES.x, i / SAMPLES.x)) + 0.5) / vec2f(SAMPLES);
     let color = textureSampleLevel(picture, linear_clamp, uv, 0.0).rgb;
     let luminance = min(max(dot(color, vec3f(0.2126, 0.7152, 0.0722)), 1e-4), 64000.0);
     let d = uv - 0.5;
