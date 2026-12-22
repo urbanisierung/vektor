@@ -136,6 +136,7 @@ export async function createEngine({
         device,
         Math.max(1, Math.round(canvas.width * quality.renderScale)),
         Math.max(1, Math.round(canvas.height * quality.renderScale)),
+        canvas,
       );
       for (const f of features) f.resize?.(targets);
     },
