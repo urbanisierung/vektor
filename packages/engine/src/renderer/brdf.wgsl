@@ -16,31 +16,49 @@ fn compensation(f0: vec3f, terms: vec2f) -> vec3f {
   return 1.0 + f0 * (1.0 / clamp(terms.x + terms.y, 0.05, 1.0) - 1.0);
 }
 
-// A lamp as the specular lobe sees it: its nearest point to the mirror ray, and how much the lamp's
-// size widens (a sphere) and stretches (a tube) the highlight.
+// A lamp as the specular lobe sees it: the point of it that the lobe favours most, and how
+// much the lamp's size widens (a sphere) and stretches (a tube) the highlight.
 struct Lamp {
   to_light: vec3f,
   widening: f32, // added to alpha
-  stretch: f32, // half length over distance
+  stretch: f32, // apparent half length, radians
+  gain: f32, // from the sample's radiance to that of the whole lamp placed at the point
 }
 
 const LAMP_RADIUS = 0.06;
 
-fn lamp(index: u32, p: vec3f, to_light: vec3f, r: vec3f) -> Lamp {
+fn lamp(index: u32, p: vec3f, seen: LightSample, r: vec3f) -> Lamp {
   let light = lights[index];
-  var to = light.position - p;
-  var half_length = 0.0;
-  if light.kind > 1.5 {
-    half_length = light.shape;
-    let start = to - light.direction * half_length;
-    let span = light.direction * (2.0 * half_length);
-    let along = dot(r, span);
-    let t = (dot(r, start) * along - dot(start, span)) / max(dot(span, span) - along * along, 1e-4);
-    to = start + span * saturate(t);
+  let to = light.position - p;
+  if light.kind <= 1.5 {
+    return Lamp(seen.to_light, 0.5 * LAMP_RADIUS / max(length(to), 0.1), 0.0, 1.0);
   }
-  let d = max(length(to), 0.1);
-  let direction = select(to_light, to / d, light.kind > 1.5);
-  return Lamp(direction, 0.5 * LAMP_RADIUS / d, half_length / d);
+  let a = to - light.direction * light.shape;
+  let b = to + light.direction * light.shape;
+  // Seen at a slant the lobe is long in the plane of incidence and narrow across it, by the cosine.
+  // Widening the space across that plane makes it round again, and keeps t along the tube.
+  let v = normalize(g.camera - p);
+  let across = cross(r, v);
+  let nv = sqrt(saturate(0.5 + 0.5 * dot(r, v)));
+  let scale = across * ((1.0 / max(nv, 0.05) - 1.0) / max(dot(across, across), 1e-6));
+  let wide_a = a + scale * dot(a, across);
+  let wide_b = b + scale * dot(b, across);
+  // Where r, dropped into the plane through p and the tube, falls between the ends.
+  let plane = cross(wide_a, wide_b);
+  let x = dot(cross(wide_a, r), plane);
+  let y = dot(cross(r, wide_b), plane);
+  var t: f32;
+  if x >= 0.0 && y >= 0.0 && x + y > 0.0 {
+    t = x / (x + y);
+  } else {
+    t = select(0.0, 1.0, dot(r, wide_b) * length(wide_a) > dot(r, wide_a) * length(wide_b));
+  }
+  let at = mix(a, b, t);
+  let d = max(length(at), 0.1);
+  let direction = at / d;
+  // Seen end on, a tube stretches nothing.
+  let stretch = light.shape * length(cross(light.direction, direction)) / d;
+  return Lamp(direction, 0.5 * LAMP_RADIUS / d, stretch, 1.0 / (d * d * seen.falloff));
 }
 
 // GGX with height-correlated Smith visibility, times the cosine. Without Fresnel.
@@ -60,7 +78,7 @@ fn ggx(n: vec3f, v: vec3f, l: vec3f, roughness: f32, source: Lamp) -> f32 {
   let d = a2 / (PI * q * q);
   let nv = max(dot(n, v), 1e-3);
   let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2));
-  return d * vis * nl * alpha / (alpha + source.stretch);
+  return d * vis * nl * alpha / (alpha + source.stretch) * source.gain;
 }
 
 // Metallic flakes: a random tilt per cell of the object, about 0.8 mm up close.

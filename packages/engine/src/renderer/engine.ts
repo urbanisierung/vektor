@@ -14,6 +14,7 @@ import { createParticles } from "../particles";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { common, createGlobals } from "./globals";
+import { createLightGrid } from "./lightgrid";
 import { qualityFor } from "./quality";
 import { createScene } from "./scene";
 import { createTargets, type OwnedTargets } from "./targets";
@@ -84,9 +85,10 @@ export async function createEngine({
     roll: 0,
   };
 
-  const scene = createScene(context, stats);
+  const scene = createScene(context, stats, camera);
   const particles = createParticles(context);
   const features: Feature[] = [
+    createLightGrid(device, common, globals.buffers),
     scene.feature,
     ...createScreenSpace(context),
     particles.feature,
