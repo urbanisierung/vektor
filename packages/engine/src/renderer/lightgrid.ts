@@ -18,6 +18,17 @@ const low = new Float32Array(3);
 const high = new Float32Array(3);
 
 /**
+ * How far a cone of unit radius reaches along an axis: `toward` is the axis' share of the cone's
+ * direction and `cos` that of its outer angle. All of it if the axis is inside the cone, else the
+ * rim's best point, or the apex if the whole cone points away.
+ */
+function coneReach(toward: number, cos: number): number {
+  if (toward >= cos) return 1;
+  const rim = toward * cos + Math.sqrt(Math.max((1 - toward * toward) * (1 - cos * cos), 0));
+  return Math.max(rim, 0);
+}
+
+/**
  * The box around everything any lit light reaches, as the grid's origin at `out[offset]` and its
  * cell size at `out[offset + 4]`.
  */
@@ -28,11 +39,19 @@ export function gridBounds(out: Float32Array, offset: number, lights: Lights): v
   for (let l = 0, at = 0; l < lights.count; l++, at += LIGHT_FLOATS) {
     const range = d[at + 3]!;
     if (range <= 0 || Math.max(d[at + 4]!, d[at + 5]!, d[at + 6]!) <= 0) continue;
-    const half = d[at + 7] === LightKind.tube ? d[at + 11]! : 0;
+    const kind = d[at + 7];
+    const shape = d[at + 11]!;
+    const half = kind === LightKind.tube ? shape : 0;
     for (let i = 0; i < 3; i++) {
-      const reach = range + half * Math.abs(d[at + 8 + i]!);
-      low[i] = Math.min(low[i]!, d[at + i]! - reach);
-      high[i] = Math.max(high[i]!, d[at + i]! + reach);
+      const along = d[at + 8 + i]!;
+      let up = range + half * Math.abs(along);
+      let down = up;
+      if (kind === LightKind.spot) {
+        up = range * coneReach(along, shape);
+        down = range * coneReach(-along, shape);
+      }
+      low[i] = Math.min(low[i]!, d[at + i]! - down);
+      high[i] = Math.max(high[i]!, d[at + i]! + up);
     }
   }
   const empty = low[0] === Infinity;
@@ -139,7 +158,7 @@ export function createLightGrid(
           pass.dispatchWorkgroups(Math.ceil(CELLS / 64));
         }
         pass.setPipeline(pipeline);
-        pass.dispatchWorkgroups(Math.ceil(CELLS / 64));
+        pass.dispatchWorkgroups(GRID[0] / 4, GRID[1] / 4, GRID[2] / 4);
         pass.end();
       },
     },

@@ -5,6 +5,7 @@ import { mat4 } from "../math";
 import {
   basisFor,
   chooseFaceSize,
+  createDrawn,
   createMotion,
   createSelection,
   createTileAllocator,
@@ -143,5 +144,52 @@ describe("selection", () => {
     lights.data.set([2, 2, 2], 16 + 4);
     s.update(lights, eye, at);
     expect(s.chosen[0]).toBe(1);
+  });
+});
+
+function downLamp() {
+  const lights = createLights();
+  addLight(lights, {
+    kind: LightKind.spot,
+    position: [3, 2, 1],
+    direction: [0, -1, 0],
+    color: [1, 1, 1],
+    range: 6,
+  });
+  return lights;
+}
+
+/** 600 frames of a light that `shift` moves; the redraws it takes. */
+const redraws = (shift: (data: Float32Array, frame: number) => void): number => {
+  const lights = downLamp();
+  const drawn = createDrawn();
+  drawn.record(lights, 0);
+  let count = 0;
+  for (let frame = 0; frame < 600; frame++) {
+    shift(lights.data, frame);
+    if (!drawn.changed(lights, 0)) continue;
+    drawn.record(lights, 0);
+    count++;
+  }
+  return count;
+};
+
+describe("createDrawn", () => {
+  it("ignores sub-millimetre jitter", () => {
+    expect(redraws((d, frame) => (d[0] = 3 + 4e-4 * Math.sin(frame * 7)))).toBe(0);
+  });
+
+  it("notices a drift too slow to show from one frame to the next", () => {
+    expect(redraws((d) => (d[1] = d[1]! + 1e-4))).toBeGreaterThan(10);
+  });
+
+  it("notices a change of range, direction or shape", () => {
+    for (const i of [3, 8, 11]) {
+      const lights = downLamp();
+      const drawn = createDrawn();
+      drawn.record(lights, 0);
+      lights.data[i] = lights.data[i]! + 0.1;
+      expect(drawn.changed(lights, 0)).toBe(true);
+    }
   });
 });

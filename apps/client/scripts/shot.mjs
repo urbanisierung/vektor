@@ -35,7 +35,7 @@ try {
   await page
     .waitForSelector('html[data-shot="ready"], #fatal:not([hidden])', {
       state: "attached",
-      timeout: 300_000,
+      timeout: 900_000,
     })
     .catch((e) => errors.push(String(e)));
   await page.screenshot({ path: resolve(process.env.INIT_CWD ?? ".", out) });

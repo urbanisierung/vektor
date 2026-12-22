@@ -79,7 +79,7 @@ function ground(kit: Kit, mat: StreetMaterials): void {
         s * (FAR_Z - PAVEMENT - off) - 0.05,
         mx,
         s * (FAR_Z - PAVEMENT - off) + 0.05,
-        y,
+        y + 0.002,
       );
     }
     for (let k = 0.6; k < ROAD - 0.5; k += 1.1) {

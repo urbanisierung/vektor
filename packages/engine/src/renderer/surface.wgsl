@@ -52,6 +52,14 @@ fn texel_varied(uv: vec2f, dx: vec2f, dy: vec2f) -> Texel {
   let k = noise(uv * 0.37) * 8.0;
   let i = floor(k);
   let f = k - i;
+  // Near the ends of a step one copy wins whatever the heights are, and the other is not read.
+  let reach = 1.6 * f * (1.0 - f);
+  if f + reach <= 0.2 {
+    return texel(uv + sin(vec2f(3.0, 7.0) * i), dx, dy);
+  }
+  if f - reach >= 0.8 {
+    return texel(uv + sin(vec2f(3.0, 7.0) * (i + 1.0)), dx, dy);
+  }
   let a = texel(uv + sin(vec2f(3.0, 7.0) * i), dx, dy);
   let b = texel(uv + sin(vec2f(3.0, 7.0) * (i + 1.0)), dx, dy);
   let t = smoothstep(0.2, 0.8, f - 1.6 * f * (1.0 - f) * (a.albedo.a - b.albedo.a));
@@ -189,19 +197,25 @@ fn surface(in: Varying) -> Surface {
     // Metres on the ground; the height term keeps storeys from repeating each other.
     let q = in.object.xz + in.object.y * vec2f(5.1, 2.7);
     let turned = mat2x2f(0.8, 0.6, -0.6, 0.8) * q;
-    let level = 0.62 * noise(q / 4.2) + 0.28 * noise(turned / 1.3) + 0.1 * noise(turned * 2.9)
-      + (height - 0.5) * 0.16;
-    let water = mix(-0.1, PUDDLE_LEVEL, smoothstep(0.1, 0.8, wet));
     // Water only stands on what is close to level.
     let flatness = smoothstep(0.975, 0.998, geo.y);
+    var level = 1.0; // above any water
+    if flatness > 0.0 {
+      level = 0.62 * noise(q / 4.2) + 0.28 * noise(turned / 1.3) + 0.1 * noise(turned * 2.9)
+        + (height - 0.5) * 0.16;
+    }
+    let water = mix(-0.1, PUDDLE_LEVEL, smoothstep(0.1, 0.8, wet));
     let soft = 0.006 + 0.15 * (length(dx.xz) + length(dy.xz));
     puddle = (1.0 - smoothstep(water - soft, water + soft, level)) * flatness;
     let rim = (1.0 - smoothstep(water, water + 0.07, level)) * flatness;
 
     let damp = saturate(wet) * up;
     // Low spots and patches stay glossier, so the sheen breaks up.
-    let patchy = noise(turned * 1.7 + 31.0) * 0.5 + noise(q * 0.6 + 7.0) * 0.5;
-    let dryness = smoothstep(0.25, 0.75, patchy + (height - 0.5) * 0.8);
+    var dryness = 0.0; // of no account where nothing is damp
+    if damp > 0.0 {
+      let patchy = noise(turned * 1.7 + 31.0) * 0.5 + noise(q * 0.6 + 7.0) * 0.5;
+      dryness = smoothstep(0.25, 0.75, patchy + (height - 0.5) * 0.8);
+    }
     rough *= mix(1.0, mix(0.34, 0.8, dryness) * (1.0 - 0.35 * rim), damp);
     base *= mix(1.0, mix(0.58, 0.72, dryness) - 0.14 * rim, damp);
     base *= 1.0 - 0.18 * saturate(wet) * (1.0 - up); // porous walls only darken a little
@@ -218,8 +232,11 @@ fn surface(in: Varying) -> Surface {
     let sharp = 1.0 - smoothstep(0.012, 0.05, length(dx.xz) + length(dy.xz));
     let fall = g.rain * up * sharp * mix(0.12 * damp, 1.0, puddle);
     if fall > 0.0 {
-      let slant = ripples(in.world.xz, g.time) * 0.3 * fall * rain_at(in.world);
-      n = normalize(n + vec3f(slant.x, 0.0, slant.y));
+      let open = rain_at(in.world);
+      if open > 0.0 {
+        let slant = ripples(in.world.xz, g.time) * 0.3 * fall * open;
+        n = normalize(n + vec3f(slant.x, 0.0, slant.y));
+      }
     }
   }
   return Surface(base, metallic, n, rough, f0, occlusion, coat_roughness, puddle);

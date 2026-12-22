@@ -2,6 +2,7 @@
 import { type EngineContext } from "../api";
 import shader from "./cull.wgsl?raw";
 import { type Geometry } from "./geometry";
+import { type Pyramid } from "./hiz";
 import { CLUSTER_TRIANGLES } from "./meshlets";
 
 /** Per view in `DrawList.views`: view_proj, camera position, cone on, two flag masks (u32), pad. */
@@ -12,6 +13,8 @@ const REJECTED_WORD = 5;
 const WORKGROUP = 64;
 /** The visible list keeps the view in the top 8 bits. */
 const MAX_VIEWS = 256;
+/** The `Occlusion` struct of cull.wgsl. */
+const OCCLUSION_FLOATS = 20;
 
 /**
  * Writes the six planes (normal towards the inside, distance) of a view_proj with depth in 0..1,
@@ -64,9 +67,49 @@ export interface DrawList {
   ): void;
   /** One indirect draw of everything that survived; sets group 1. */
   draw(pass: GPURenderPassEncoder): void;
-  /** Copies the first view's rejected count into `to`, after `record`. */
+  /** Copies the first view's rejected count into `to` at byte `at`, after `record`. */
+  copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer, at?: number): void;
+  destroy(): void;
+}
+
+/**
+ * The main view's list, culled against the depth pyramid too: draw `recordEarly`'s pieces, build the
+ * pyramid from their depth, then `recordLate` finds what was wrongly left out.
+ */
+export interface OccludedList {
+  setView(
+    viewProj: Float32Array,
+    previousViewProj: Float32Array,
+    eye: ArrayLike<number>,
+    required: number,
+    width: number,
+    height: number,
+    history: boolean,
+  ): void;
+  recordEarly(
+    encoder: GPUCommandEncoder,
+    timestamps?: { timestampWrites?: GPUComputePassTimestampWrites },
+  ): void;
+  recordLate(
+    encoder: GPUCommandEncoder,
+    timestamps?: { timestampWrites?: GPUComputePassTimestampWrites },
+  ): void;
+  drawEarly(pass: GPURenderPassEncoder): void;
+  drawLate(pass: GPURenderPassEncoder): void;
+  /** Both phases' rejected counts, after `recordLate`. */
   copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer): void;
   destroy(): void;
+}
+
+/** What differs between the entry points of cull.wgsl. */
+interface Phase {
+  pipeline: GPUComputePipeline;
+  layout: GPUBindGroupLayout;
+  bindings: readonly number[];
+  /** Bindings 8 and up. */
+  extra(binding: number): GPUBindingResource;
+  /** Changes whenever an `extra` resource does. */
+  version(): number;
 }
 
 export function createCuller(ctx: EngineContext, scene: Geometry) {
@@ -84,25 +127,53 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     ],
   });
   const compute = GPUShaderStage.COMPUTE;
-  const ro: GPUBufferBindingType = "read-only-storage";
-  const types: GPUBufferBindingType[] = [ro, ro, ro, ro, ro, "storage", "storage", "uniform"];
-  const cullLayout = device.createBindGroupLayout({
-    label: "cull",
-    entries: types.map((type, binding) => ({ binding, visibility: compute, buffer: { type } })),
-  });
+  const buffers: Record<number, GPUBufferBindingType> = {
+    0: "read-only-storage",
+    1: "read-only-storage",
+    2: "read-only-storage",
+    3: "read-only-storage",
+    4: "read-only-storage",
+    5: "storage",
+    6: "storage",
+    7: "uniform",
+    8: "storage",
+    10: "uniform",
+  };
   // Group 0 stays empty, so that the globals' storage buffers do not count against this stage.
   const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
   const none = device.createBindGroup({ label: "none", layout: noneLayout, entries: [] });
-  const pipeline = device.createComputePipeline({
-    label: "cull",
-    layout: device.createPipelineLayout({ bindGroupLayouts: [noneLayout, cullLayout] }),
-    compute: { module: device.createShaderModule({ label: "cull", code: ctx.common + shader }) },
-  });
+  const module = device.createShaderModule({ label: "cull", code: ctx.common + shader });
+  /** `bindings` are the ones `entryPoint` uses; at most 8 of them may be storage buffers. */
+  const createStage = (entryPoint: string, bindings: readonly number[]) => {
+    const layout = device.createBindGroupLayout({
+      label: entryPoint,
+      entries: bindings.map((binding) => {
+        const type = buffers[binding];
+        return type
+          ? { binding, visibility: compute, buffer: { type } }
+          : {
+              binding,
+              visibility: compute,
+              texture: { sampleType: "unfilterable-float" as const },
+            };
+      }),
+    });
+    const pipeline = device.createComputePipeline({
+      label: entryPoint,
+      layout: device.createPipelineLayout({ bindGroupLayouts: [noneLayout, layout] }),
+      compute: { module, entryPoint },
+    });
+    return { pipeline, layout, bindings };
+  };
+  const single = createStage("cs", [0, 1, 2, 3, 4, 5, 6, 7]);
+  const early = createStage("cs_early", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const late = createStage("cs_late", [0, 1, 2, 5, 6, 7, 8, 9, 10]);
 
   /** `capacity` is the length of the visible list; by default every piece in every view fits. */
   function createDrawList(
     label: string,
     { maxViews, capacity }: { maxViews: number; capacity?: number },
+    phase?: Phase,
   ): DrawList {
     if (maxViews > MAX_VIEWS) throw new RangeError("too many views");
     const buffer = (name: string, size: number, usage: number): GPUBuffer =>
@@ -132,14 +203,9 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     let cullGroup: GPUBindGroup;
     let group: GPUBindGroup;
     let built = -1; // the geometry version the groups were made for
+    let builtExtra = -1;
+    const stage = phase ?? single;
     const passDesc: GPUComputePassDescriptor = { label };
-
-    const bind = (layout: GPUBindGroupLayout, buffers: GPUBuffer[]): GPUBindGroup =>
-      device.createBindGroup({
-        label,
-        layout,
-        entries: buffers.map((b, binding) => ({ binding, resource: { buffer: b } })),
-      });
 
     return {
       views,
@@ -162,9 +228,11 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
           visible = createVisible();
           built = -1;
         }
-        if (built !== scene.version) {
+        const extra = phase?.version() ?? 0;
+        if (built !== scene.version || builtExtra !== extra) {
           built = scene.version;
-          cullGroup = bind(cullLayout, [
+          builtExtra = extra;
+          const own = [
             scene.geometry,
             scene.transforms,
             scene.pieces,
@@ -173,14 +241,22 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
             visible,
             args,
             count,
-          ]);
-          group = bind(drawLayout, [
-            scene.geometry,
-            scene.transforms,
-            scene.pieces,
-            visible,
-            scene.materials,
-          ]);
+          ];
+          cullGroup = device.createBindGroup({
+            label,
+            layout: stage.layout,
+            entries: stage.bindings.map((binding) => {
+              const shared = own[binding];
+              return { binding, resource: shared ? { buffer: shared } : phase!.extra(binding) };
+            }),
+          });
+          group = device.createBindGroup({
+            label,
+            layout: drawLayout,
+            entries: [scene.geometry, scene.transforms, scene.pieces, visible, scene.materials].map(
+              (b, binding) => ({ binding, resource: { buffer: b } }),
+            ),
+          });
         }
         for (let view = 0; view < viewCount; view++) {
           const from = view * VIEW_FLOATS;
@@ -197,7 +273,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
 
         passDesc.timestampWrites = timestamps?.timestampWrites;
         const pass = encoder.beginComputePass(passDesc);
-        pass.setPipeline(pipeline);
+        pass.setPipeline(stage.pipeline);
         pass.setBindGroup(0, none);
         pass.setBindGroup(1, cullGroup);
         pass.dispatchWorkgroups(Math.ceil(pieces / WORKGROUP), viewCount);
@@ -207,8 +283,8 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
         pass.setBindGroup(1, group);
         pass.drawIndirect(args, 0);
       },
-      copyRejected(encoder, to) {
-        encoder.copyBufferToBuffer(args, REJECTED_WORD * 4, to, 0, 4);
+      copyRejected(encoder, to, at = 0) {
+        encoder.copyBufferToBuffer(args, REJECTED_WORD * 4, to, at, 4);
       },
       destroy() {
         for (const b of [viewBuffer, args, count, visible]) b.destroy();
@@ -216,7 +292,84 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     };
   }
 
-  return { drawLayout, createDrawList };
+  function createOccludedList(label: string, pyramid: Pyramid): OccludedList {
+    // One flag per piece: what the early phase leaves for the late one.
+    let room = 256;
+    const createRetest = (): GPUBuffer =>
+      device.createBuffer({
+        label: `${label} retest`,
+        size: room * 4,
+        usage: GPUBufferUsage.STORAGE,
+      });
+    let retest = createRetest();
+    let grown = 0;
+    const data = new Float32Array(OCCLUSION_FLOATS);
+    const words = new Uint32Array(data.buffer);
+    const phaseList = (name: string, stage: typeof early) => {
+      const uniforms = device.createBuffer({
+        label: `${name} occlusion`,
+        size: data.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      const list = createDrawList(
+        name,
+        { maxViews: 1 },
+        {
+          ...stage,
+          extra: (binding) =>
+            binding === 9 ? pyramid.view : { buffer: binding === 8 ? retest : uniforms },
+          // Both only ever count up.
+          version: () => grown + pyramid.version,
+        },
+      );
+      return { list, uniforms };
+    };
+    const first = phaseList(label, early);
+    const second = phaseList(`${label} late`, late);
+    const reserve = (): void => {
+      if (scene.pieceCount <= room) return;
+      while (room < scene.pieceCount) room *= 2;
+      retest.destroy();
+      retest = createRetest();
+      grown++;
+    };
+
+    return {
+      setView(viewProj, previousViewProj, eye, required, width, height, history) {
+        first.list.setView(0, viewProj, eye, required, 0, true);
+        second.list.setView(0, viewProj, eye, required, 0, true);
+        data[16] = width;
+        data[17] = height;
+        words[18] = history ? 1 : 0;
+        data.set(previousViewProj);
+        device.queue.writeBuffer(first.uniforms, 0, data);
+        data.set(viewProj);
+        device.queue.writeBuffer(second.uniforms, 0, data);
+      },
+      recordEarly(encoder, timestamps) {
+        reserve();
+        first.list.record(encoder, 1, timestamps);
+      },
+      recordLate(encoder, timestamps) {
+        second.list.record(encoder, 1, timestamps);
+      },
+      drawEarly: (pass) => first.list.draw(pass),
+      drawLate: (pass) => second.list.draw(pass),
+      copyRejected(encoder, to) {
+        first.list.copyRejected(encoder, to, 0);
+        second.list.copyRejected(encoder, to, 4);
+      },
+      destroy() {
+        for (const { list, uniforms } of [first, second]) {
+          list.destroy();
+          uniforms.destroy();
+        }
+        retest.destroy();
+      },
+    };
+  }
+
+  return { drawLayout, createDrawList, createOccludedList };
 }
 
 /**
@@ -228,7 +381,7 @@ export function createRejectedReadback(device: GPUDevice, report: (rejected: num
   const ring = Array.from({ length: 3 }, () => {
     const buffer = device.createBuffer({
       label: "rejected readback",
-      size: 4,
+      size: 8, // the second word stays zero for a list with one phase
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     const entry = {
@@ -237,7 +390,8 @@ export function createRejectedReadback(device: GPUDevice, report: (rejected: num
       filled: false,
       done(): void {
         if (destroyed) return;
-        report(new Uint32Array(buffer.getMappedRange())[0]!);
+        const words = new Uint32Array(buffer.getMappedRange());
+        report(words[0]! + words[1]!);
         buffer.unmap();
         entry.busy = false;
       },
@@ -247,7 +401,7 @@ export function createRejectedReadback(device: GPUDevice, report: (rejected: num
     return entry;
   });
   return {
-    record(encoder: GPUCommandEncoder, list: DrawList): void {
+    record(encoder: GPUCommandEncoder, list: Pick<DrawList, "copyRejected">): void {
       let free: (typeof ring)[number] | undefined;
       for (const entry of ring) {
         if (entry.filled) {

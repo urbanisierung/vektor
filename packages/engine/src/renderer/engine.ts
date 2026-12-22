@@ -115,6 +115,13 @@ export async function createEngine({
   // Reused every frame.
   let frame: { -readonly [K in keyof Frame]: Frame[K] } | undefined;
 
+  const scaled = (pixels: number): number => Math.max(1, Math.round(pixels * quality.renderScale));
+  const rebuild = (): void => {
+    targets?.destroy();
+    targets = createTargets(device, scaled(canvas.width), scaled(canvas.height), canvas);
+    for (const f of features) f.resize?.(targets);
+  };
+
   return {
     context,
     camera,
@@ -131,14 +138,13 @@ export async function createEngine({
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));
-      targets?.destroy();
-      targets = createTargets(
-        device,
-        Math.max(1, Math.round(canvas.width * quality.renderScale)),
-        Math.max(1, Math.round(canvas.height * quality.renderScale)),
-        canvas,
-      );
-      for (const f of features) f.resize?.(targets);
+      rebuild();
+    },
+    setRenderScale(scale) {
+      quality.renderScale = scale;
+      if (!targets) return; // the first resize uses it
+      if (scaled(canvas.width) !== targets.width || scaled(canvas.height) !== targets.height)
+        rebuild();
     },
     render(dt) {
       if (!targets || lost) return;
