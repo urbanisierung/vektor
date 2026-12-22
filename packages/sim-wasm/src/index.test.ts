@@ -42,18 +42,17 @@ test("the level comes through", async () => {
   expect(ramps).toBe(3);
 });
 
-test("a session starts with hello and ping, and a reject is reported until disconnect", async () => {
+test("a session starts with hello, and a reject outlives the connection", async () => {
   const sim = await load();
   expect(sim.timeScale).toBe(1);
   expect(sim.transmit()?.[0]).toBe(0x01);
-  expect(sim.transmit()?.[0]).toBe(0x03);
   expect(sim.transmit()).toBeNull();
   sim.receive(new Uint8Array(MAX_PACKET + 1).fill(0x84));
   expect(sim.rejected).toBe(Rejected.none);
   sim.receive(new Uint8Array([0x84, 1]));
   expect(sim.rejected).toBe(Rejected.full);
   sim.disconnect();
-  expect(sim.rejected).toBe(Rejected.none);
+  expect(sim.rejected).toBe(Rejected.full);
   expect(sim.transmit()?.[0]).toBe(0x01);
 });
 

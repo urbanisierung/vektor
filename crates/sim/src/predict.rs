@@ -820,6 +820,8 @@ mod tests {
             car.rot = (Quat::from_rotation_y(0.2) * car.rot).normalize();
         }
         let packet = bytes(&Packet::Snapshot(rig.snapshot()));
+        // Delivered at once, which must not look like the end of a pause.
+        rig.client.session.lead = lead(&rig) as f32;
         let alphas = [0.0, 0.3, 0.5, 1.0];
         let draw = |c: &Client| [ME, BOT].map(|s| alphas.map(|a| c.view(s, a)));
         let before = draw(&rig.client);
