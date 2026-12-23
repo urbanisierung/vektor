@@ -12,12 +12,19 @@ vi.mock("../gpu/device", () => ({
 }));
 vi.mock("../gpu/timestamps", () => ({ createTimestamps: () => ({}) }));
 vi.mock("./globals", () => ({ common: "", createGlobals: () => ({}) }));
+vi.mock("./daylight", () => ({ createDaylight: () => ({}) }));
+vi.mock("./sun", () => ({ createSun: () => ({ feature: { name: "sun", passes: {} } }) }));
+vi.mock("./sky", () => ({ createSky: () => ({ feature: { name: "sky", passes: {} } }) }));
+vi.mock("./volume", () => ({ createVolume: () => ({ feature: { name: "volume", passes: {} } }) }));
 vi.mock("./shadows", () => ({
   createShadowResources: () => ({}),
   createShadows: () => ({ feature: { name: "shadows", passes: {} } }),
 }));
 vi.mock("./scene", () => ({
   createScene: () => ({ feature: { name: "scene", passes: {}, resize: () => made.resized++ } }),
+}));
+vi.mock("./beams", () => ({
+  createBeams: () => ({ feature: { name: "beams", passes: {} } }),
 }));
 vi.mock("./lightgrid", () => ({ createLightGrid: () => ({ name: "grid", passes: {} }) }));
 vi.mock("../particles", () => ({

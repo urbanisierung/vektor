@@ -4,6 +4,8 @@ import { loadSim, SOLID_STRIDE } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
 import { LAYOUT, SEATS } from "./index";
 
+const squash = (text: string) => text.replace(/[\s,;]|\/\/.*/g, "");
+
 const load = async () =>
   loadSim(await readFile(new URL("../dist/sim.wasm", import.meta.url)), LAYOUT);
 
@@ -25,4 +27,14 @@ test("the browser computes the server's bits", async () => {
     { encoding: "utf8" },
   );
   expect((await load()).soakHash(3600)).toBe(Number(native));
+}, 120_000);
+
+test("museum.ts is what the crate prints", async () => {
+  const native = execFileSync(
+    "cargo",
+    ["run", "--quiet", "--release", "--locked", "-p", "heist", "--example", "museum"],
+    { encoding: "utf8" },
+  );
+  const checkedIn = await readFile(new URL("museum.ts", import.meta.url), "utf8");
+  expect(squash(checkedIn)).toBe(squash(native));
 }, 120_000);

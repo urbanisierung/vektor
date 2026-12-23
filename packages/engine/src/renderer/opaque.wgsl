@@ -23,6 +23,30 @@ fn limit(color: vec3f, top: f32) -> vec3f {
   return color * min(1.0, top / max(max(color.r, max(color.g, color.b)), 1e-4));
 }
 
+// The sun as the lamps below, without flakes.
+fn sunlight(
+  s: Surface, geo: vec3f, v: vec3f, r: vec3f, coat_r: vec3f, p: vec3f, diffuse: vec3f, energy: vec3f,
+) -> vec3f {
+  let l = day.sun_direction;
+  let nl = dot(s.normal, l);
+  let facing = dot(geo, l);
+  if facing <= 0.0 {
+    return vec3f(0.0);
+  }
+  let source = sun_disk(r);
+  let f = fresnel(s.f0, dot(v, normalize(v + source.to_light)));
+  var shaded = diffuse * (1.0 - f) * max(nl, 0.0) / PI
+    + f * energy * ggx(s.normal, v, source.to_light, s.roughness, source);
+  let coat = material.clearcoat;
+  if coat > 0.0 {
+    let top = sun_disk(coat_r);
+    let top_f = coat * fresnel(vec3f(0.04), dot(v, normalize(v + top.to_light))).x;
+    shaded *= 1.0 - top_f;
+    shaded += top_f * ggx(geo, v, top.to_light, s.coat_roughness, top);
+  }
+  return shaded * saturate(8.0 * facing) * sun_light_on(p, geo).radiance;
+}
+
 @fragment
 fn fs(in: Varying) -> @location(0) vec4f {
   material = materials[in.material];
@@ -44,7 +68,13 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let energy = compensation(s.f0, terms);
 
   // The reflection map was traced for the outermost layer: under a coat only the environment is left.
-  let reflected = textureSampleLevel(reflection_map, linear_clamp, in.clip.xy / g.resolution, 0.0);
+  var reflected = textureSampleLevel(reflection_map, linear_clamp, in.clip.xy / g.resolution, 0.0);
+  if !capture && on_mirror(in.world, geo) {
+    let gloss = select(s.roughness, s.coat_roughness, coated);
+    let tilted = select(n, geo, coated);
+    reflected = vec4f(mirror_radiance(in.clip.xy, in.world, tilted, v, gloss), 1.0);
+  }
+  let ambient = environment_irradiance(in.world, n);
   var around = environment_radiance(in.world, r, s.roughness);
   if !coated {
     around = reflected.rgb + around * (1.0 - reflected.a);
@@ -60,7 +90,7 @@ fn fs(in: Varying) -> @location(0) vec4f {
     let above = saturate(1.0 + 1.2 * dot(r, geo));
     horizon = above * above;
   }
-  var color = diffuse * (1.0 - mirrored) * environment_irradiance(in.world, n) * open
+  var color = diffuse * (1.0 - mirrored) * ambient * open
     + mirrored * around * (shut * horizon);
 
   let coat_r = reflect(-v, geo);
@@ -86,6 +116,10 @@ fn fs(in: Varying) -> @location(0) vec4f {
   var flake: Flakes;
   if sparkle {
     flake = flakes(n, in.object, footprint);
+  }
+
+  if day.sun_on > 0.0 {
+    color += sunlight(s, geo, v, r, coat_r, in.world, diffuse, energy);
   }
 
   let list = lights_near(in.world);

@@ -1,24 +1,32 @@
 import { type Camera, type Environment, type Lights, MAX_LIGHTS, LIGHT_FLOATS } from "../api";
 import { invert, lookAt, mat4, multiply, perspective } from "../math";
-import common from "./common.wgsl?raw";
+import commonShader from "./common.wgsl?raw";
+import { type Daylight, daylightLayoutEntries } from "./daylight";
+import daylightShader from "./daylight.wgsl?raw";
 import { jitterProjection, jitterUv } from "./jitter";
 import { CELL_BYTES, createStickyBounds } from "./lightgrid";
 import { type ShadowResources } from "./shadows";
+import { type Sight } from "./sight";
 
-export { common };
+export const common = commonShader + daylightShader;
 
-const BYTES = 448;
+const BYTES = 480;
 
 /** Group 0 for a camera of its own (probe faces): this frame's globals with another view_proj. */
 export interface GlobalsView {
   readonly group: GPUBindGroup;
-  /** After the frame's `write`. A square, unjittered target; `view`, `proj` stay the camera's. */
-  write(faceViewProj: Float32Array<ArrayBuffer>, eye: ArrayLike<number>, size: number): void;
+  /** After the frame's `write`. An unjittered target, square by default; `view`, `proj` stay the camera's. */
+  write(
+    viewProj: Float32Array<ArrayBuffer>,
+    eye: ArrayLike<number>,
+    width: number,
+    height?: number,
+  ): void;
   destroy(): void;
 }
 
 /** Owns group 0, the bindings in common.wgsl; the shadow ones are made by shadows.ts. */
-export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
+export function createGlobals(device: GPUDevice, shadows: ShadowResources, daylight: Daylight) {
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: "globals",
@@ -33,6 +41,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
       { binding: 7, visibility, sampler: { type: "comparison" } },
       { binding: 8, visibility, texture: { sampleType: "depth" } },
       { binding: 9, visibility, texture: { sampleType: "unfilterable-float" } },
+      ...daylightLayoutEntries(visibility),
     ],
   });
   const uniforms = device.createBuffer({
@@ -66,9 +75,22 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
         { binding: 7, resource: shadows.sampler },
         { binding: 8, resource: shadows.coverView },
         { binding: 9, resource: shadows.nearestView },
+        ...daylight.entries,
       ],
     });
-  const group = bind(uniforms);
+  /** The group for `uniform`, made again when the daylight textures change. */
+  const createGroup = (uniform: GPUBuffer): (() => GPUBindGroup) => {
+    let version = daylight.version;
+    let group = bind(uniform);
+    return () => {
+      if (version !== daylight.version) {
+        version = daylight.version;
+        group = bind(uniform);
+      }
+      return group;
+    };
+  };
+  const group = createGroup(uniforms);
 
   const data = new ArrayBuffer(BYTES);
   const f = new Float32Array(data);
@@ -81,6 +103,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
   const jitter = new Float32Array(2);
   const bounds = createStickyBounds();
   const box = new Float32Array(8);
+  const marked = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
 
   function createView(): GlobalsView {
     const buffer = device.createBuffer({
@@ -88,17 +111,21 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
       size: BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    const own = new Float32Array(BYTES / 4);
+    const values = new Float32Array(BYTES / 4);
+    const own = createGroup(buffer);
     return {
-      group: bind(buffer),
-      write(faceViewProj, eye, size) {
-        own.set(f);
-        own.set(faceViewProj, 32);
-        own.set(invert(inverse, faceViewProj), 48);
-        own.set(eye, 80);
-        own[84] = own[85] = size;
-        own[86] = own[87] = 0;
-        device.queue.writeBuffer(buffer, 0, own);
+      get group() {
+        return own();
+      },
+      write(faceViewProj, eye, width, height = width) {
+        values.set(f);
+        values.set(faceViewProj, 32);
+        values.set(invert(inverse, faceViewProj), 48);
+        values.set(eye, 80);
+        values[84] = width;
+        values[85] = height;
+        values[86] = values[87] = 0;
+        device.queue.writeBuffer(buffer, 0, values);
       },
       destroy: () => buffer.destroy(),
     };
@@ -106,10 +133,14 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
 
   return {
     layout,
-    group,
+    get group(): GPUBindGroup {
+      return group();
+    },
     createView,
     /** The light grid's origin at 0 and cell size at 4, as of the last `write`. */
     box,
+    /** With the jitter, as of the last `write`. */
+    viewProj,
     /** For the pass that fills the light grid. */
     buffers: { uniforms, lights: lightBuffer, cells },
     write(
@@ -119,6 +150,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
       size: { width: number; height: number },
       frame: { index: number; time: number; dt: number },
       taa: boolean,
+      sight: Sight,
     ): void {
       lookAt(view, camera.position, camera.target, camera.roll);
       perspective(proj, camera.fov, size.width / size.height, camera.near);
@@ -150,8 +182,23 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources) {
       f[101] = frame.dt;
       box.set(bounds(lights));
       f.set(box, 104);
+      const { mirror } = sight;
+      if (mirror) {
+        f.set(mirror.min, 112);
+        f.set(mirror.max, 114);
+        f[116] = mirror.height;
+      }
+      f[117] = mirror && sight.mirrored ? 1 : 0;
+      f[118] = sight.fogFar;
       device.queue.writeBuffer(uniforms, 0, data);
-      device.queue.writeBuffer(lightBuffer, 0, lights.data, 0, lights.count * LIGHT_FLOATS);
+      let uploaded = lights.data;
+      if (sight.active) {
+        // Marked, not left out: maps and cells know a light by its index.
+        uploaded = marked;
+        marked.set(lights.data);
+        for (let l = 0; l < lights.count; l++) marked[l * LIGHT_FLOATS + 14] = sight.lit[l] ? 0 : 1;
+      }
+      device.queue.writeBuffer(lightBuffer, 0, uploaded, 0, lights.count * LIGHT_FLOATS);
     },
     destroy(): void {
       uniforms.destroy();

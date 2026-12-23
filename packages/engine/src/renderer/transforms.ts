@@ -10,6 +10,7 @@ export function createHistory(floats: number) {
   let drawn = false;
   let behind = false; // the GPU's previous still differs from current
   return {
+    current: current as Readonly<Float32Array>,
     write(matrices: Float32Array): void {
       current.set(matrices);
       written = true;

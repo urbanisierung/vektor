@@ -509,6 +509,8 @@ impl Bots {
         let pressed = match driver.goal {
             Goal::Catch(_) => driver.gap < 30.0,
             Goal::Avoid(_) | Goal::Hold(_) => driver.gap < 20.0,
+            // The road to an exit or the roof is a race.
+            Goal::Go(_) => !driver.last_leg,
             _ => {
                 wanted *= 0.75;
                 false

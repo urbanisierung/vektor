@@ -1,7 +1,10 @@
 //! What the browser gets. The offsets are mirrored in packages/tag-wasm/src/index.ts; raise `ABI` with every
 //! change.
 
-use crate::{Solids, Tag, movement::Move};
+use crate::{
+    Solids, Tag,
+    movement::{GRACE_TICKS, LUNGE_COOLDOWN, Move},
+};
 use netplay::{Host, Input, MAX_SEATS, View, solid::Solid};
 
 /// Per runner: active, feet xyz, yaw, pitch, velocity xyz, capsule height, lean (radians, positive
@@ -45,16 +48,19 @@ impl Host for Tag {
             out[4] = yaw.yaw_f() + turn * (core::f32::consts::TAU / 65536.0);
             out[5] = yaw.pitch_f();
             out[6..9].copy_from_slice(&b.vel.to_array());
-            out[9] = crate::movement::HEIGHT;
+            out[9] = b.height();
             out[10] = match b.state {
                 Move::WallLeft => 1.0,
                 Move::WallRight => -1.0,
                 _ => 0.0,
             } * 0.21;
+            // It only grows; the short way from 1 to 0.
+            let steps = f32::from(b.stride.wrapping_sub(a.stride)) * alpha.min(1.0);
+            out[11] = (f32::from(a.stride) + steps) / 65536.0 % 1.0;
             out[12] = f32::from(b.state as u8);
             out[13] = f32::from(b.since) / 60.0;
-            out[14] = 1.0 - f32::from(b.lunge) / 240.0;
-            out[15] = f32::from(b.grace) / 120.0;
+            out[14] = 1.0 - f32::from(b.lunge) / f32::from(LUNGE_COOLDOWN);
+            out[15] = f32::from(b.grace) / f32::from(GRACE_TICKS);
         }
         let game = view.newest();
         words[..5].copy_from_slice(&[
@@ -62,7 +68,7 @@ impl Host for Tag {
             game.ticks_left,
             game.mode as u32,
             game.hunters.into(),
-            0,
+            game.winners.into(),
         ]);
         for (out, score) in words[8..].iter_mut().zip(game.scores) {
             *out = score.into();
