@@ -4,6 +4,8 @@
 
 struct SkyParams {
   sun: vec3f, // towards the sun, unit
+  coverage: f32,
+  drift: vec2f, // of the clouds, km
 }
 @group(1) @binding(0) var<uniform> params: SkyParams;
 @group(1) @binding(1) var<uniform> face_index: u32;
@@ -313,7 +315,6 @@ fn detail(@builtin(global_invocation_id) id: vec3u) {
 
 const CLOUD_BOTTOM = 1.5;
 const CLOUD_TOP = 2.8;
-const COVERAGE = 0.14;
 const SHAPE_SIZE = 4.3; // km per tile of the noise
 const WEATHER_SIZE = 19.0;
 const DETAIL_SIZE = 0.9;
@@ -333,10 +334,10 @@ fn cloud_density(p: vec3f, fine: f32) -> f32 {
   if h <= 0.0 || h >= 1.0 {
     return 0.0;
   }
-  let at = vec3f(p.x, height, p.z);
+  let at = vec3f(p.x - params.drift.x, height, p.z - params.drift.y);
   // Where clouds are and how tall they grow.
   let weather = textureSampleLevel(shape_noise, tiled, vec3f(at.x, 3.1, at.z) / WEATHER_SIZE, 0.0);
-  let cover = saturate(COVERAGE + (weather.r - 0.68) * 1.3);
+  let cover = saturate(params.coverage + (weather.r - 0.68) * 1.3);
   let top = 0.45 + 0.55 * saturate((weather.g - 0.25) * 2.2);
   // A flat soft base and a rounded top.
   let profile = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.25 * top, top, h));
@@ -437,6 +438,31 @@ fn march_clouds(dir: vec3f, pixel: vec2f) -> Clouds {
     result.distance = distance / weight;
   }
   return result;
+}
+
+// ---- their shade on a wide land (sunland.ts) ----
+
+@group(1) @binding(13) var<uniform> land_area: vec4f; // least x and z, side; km
+
+// The darkest that a cloud makes the ground: never as dark as real shade, which means something in the game.
+const CLOUD_SHADE = 0.55;
+
+@compute @workgroup_size(8, 8)
+fn land_clouds(@builtin(global_invocation_id) id: vec3u) {
+  let xz = land_area.xy + (vec2f(id.xy) + 0.5) / vec2f(textureDimensions(table_out)) * land_area.z;
+  // Low light comes from so far that it finds its way under them.
+  let strength = smoothstep(0.08, 0.35, params.sun.y);
+  var depth = 0.0;
+  if strength > 0.0 {
+    let origin = vec3f(xz.x, BOTTOM + 0.06, xz.y);
+    let near = sphere_exit(origin.y, params.sun.y, BOTTOM + CLOUD_BOTTOM);
+    let step = (sphere_exit(origin.y, params.sun.y, BOTTOM + CLOUD_TOP) - near) / 12.0;
+    for (var i = 0; i < 12; i++) {
+      depth += cloud_density(origin + params.sun * (near + (f32(i) + 0.5) * step), 0.0) * step;
+    }
+  }
+  let through = mix(1.0, exp(-0.25 * EXTINCTION * depth), strength);
+  textureStore(table_out, id.xy, vec4f(max(through, CLOUD_SHADE), 0.0, 0.0, 1.0));
 }
 
 // ---- the cube ----

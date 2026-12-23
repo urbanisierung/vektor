@@ -166,6 +166,9 @@ fn fs(in: Varying) -> @location(0) vec4f {
   }
   if capture {
     color = limit(color, CAPTURE_LIMIT);
+  } else {
+    let air = air_to(in.world);
+    color = color * air.through + air.light;
   }
   return vec4f(color, 1.0);
 }

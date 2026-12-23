@@ -6,12 +6,14 @@ import { BAKE_FRAMES, bakedFaces, createSky, skySizes } from "./sky";
 
 describe("sky", () => {
   test("the shaders are told how much it is night", () => {
-    const environment = { sky: 0, night: 1 };
+    const mist = { density: 0.01, height: 30, depth: 12 };
+    const environment = { sky: 0, night: 1, fogDensity: 0.001, mist };
     const ctx = { quality: { tier: "high" }, environment } as unknown as EngineContext;
     const data = new Float32Array(100);
     const sky = createSky(ctx, { data } as unknown as Daylight);
     sky.prepare();
     expect(data[Day.night]).toBe(1);
+    expect([...data.slice(Day.mist, Day.mist + 3)]).toEqual([Math.fround(0.01), 30, 12]);
     environment.night = 0;
     sky.prepare();
     expect(data[Day.night]).toBe(0);

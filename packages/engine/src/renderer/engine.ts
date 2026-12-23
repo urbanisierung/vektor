@@ -127,7 +127,7 @@ export async function createEngine({
     sky,
     () => sky.version + volume.version,
   );
-  const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground);
+  const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground, sky);
   const volume = createVolume(context, daylight, scene, stats);
   const shadows = createShadows(
     context,

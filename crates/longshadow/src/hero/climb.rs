@@ -55,7 +55,7 @@ impl Hero {
             return false;
         }
         self.push = 0;
-        if self.over(now, wall.point, wall.normal, 0.45..1.35) {
+        if self.over(now, self.pos, wall.point, wall.normal, 0.45..1.35) {
             return true;
         }
         // A low thing without room on top is no wall.
@@ -87,28 +87,69 @@ impl Hero {
                     .filter(|t| t.normal.y < WALKABLE);
             }
         }
-        [CHEST, 0.6].into_iter().find_map(|height| {
-            now.feel(self.pos + Vec3::Y * height, dir, RADIUS + 0.22)
-                .filter(|t| (LEANS..WALKABLE).contains(&t.normal.y))
-                .filter(|t| flat(t.normal).normalize_or_zero().dot(dir) < -0.6)
+        let grips = |t: &Touch| {
+            (LEANS..WALKABLE).contains(&t.normal.y)
+                && flat(t.normal).normalize_or_zero().dot(dir) < -0.6
+        };
+        let reach = RADIUS + 0.22;
+        let chest = now.feel(self.pos + Vec3::Y * CHEST, dir, reach);
+        chest.filter(grips).or_else(|| {
+            // Anything between her knees and her chest, however thin.
+            let front = Capsule {
+                pos: self.pos + Vec3::Y * 0.85,
+                half: 0.4,
+                radius: 0.08,
+            };
+            let hit = now.shapes().sweep(&front, dir * reach, |_| false);
+            let low = hit.map(|hit| Touch {
+                t: hit.t * reach,
+                point: hit.point,
+                normal: hit.normal,
+                held: now.held_at(hit.solid),
+            });
+            let rock = || now.feel(self.pos + Vec3::Y * 0.6, dir, reach);
+            low.filter(grips).or_else(rock).filter(grips)
         })
     }
 
-    /// Pulls herself over the edge above `point` when there is a place to stand, this high above her feet.
+    /// From `by`, pulls herself over the edge above `point` when there is a place to stand, this high above her feet.
     fn over(
         &mut self,
         now: &Now<'_>,
+        by: Vec3,
         point: Vec3,
         normal: Vec3,
         rise: core::ops::Range<f32>,
     ) -> bool {
-        let inside = point - flat(normal).normalize_or_zero() * (RADIUS + 0.06);
-        let from = inside.with_y(self.pos.y + rise.end + 0.05);
-        let Some(top) = now.feel(from, Vec3::NEG_Y, rise.end - rise.start + 0.05) else {
+        let into = -flat(normal).normalize_or_zero();
+        let top = |far: f32| {
+            let from = (point + into * far).with_y(self.pos.y + rise.end + 0.05);
+            now.feel(from, Vec3::NEG_Y, rise.end - rise.start + 0.05)
+        };
+        // A thin wall ends before the place where she would like to stand.
+        let (near, far) = (top(0.08), top(RADIUS + 0.06));
+        let thin = near.is_some_and(|n| far.is_none_or(|f| f.point.y < n.point.y - 0.1));
+        let Some(top) = (if thin { near } else { far }) else {
             return false;
         };
         // Starting inside a wall is no edge.
         if top.t < 0.02 || top.normal.y < WALKABLE || !fits(now, top.point + Vec3::Y * 0.01) {
+            return false;
+        }
+        // Up beside the wall and in over its top, whatever it is made of.
+        let ball = |feet: Vec3| Capsule {
+            radius: 0.18,
+            half: 0.4,
+            pos: feet + Vec3::Y * 0.75,
+        };
+        let shapes = now.shapes();
+        let over = by.with_y(top.point.y + 0.05);
+        let up = Vec3::Y * (over.y - by.y).max(0.0);
+        if shapes.sweep(&ball(by), up, |_| false).is_some()
+            || shapes
+                .sweep(&ball(over), top.point - by.with_y(top.point.y), |_| false)
+                .is_some()
+        {
             return false;
         }
         self.aim = top.point;
@@ -178,6 +219,10 @@ impl Hero {
             self.let_go(now, away * 1.2, 45);
             return;
         }
+        if !leaps && !self.rests && !self.slipped && self.breath_left() < SLIPS {
+            (self.slip, self.slipped) = (SLIP_TICKS, true);
+        }
+        self.slip = self.slip.saturating_sub(1);
         if leaps {
             self.vel *= 0.955;
             if self.since > LEAP_TICKS {
@@ -197,6 +242,8 @@ impl Hero {
         } else if want.presses(button::DODGE) {
             self.let_go(now, away * 0.6, 30);
             return;
+        } else if self.slip > 0 {
+            self.vel = up * -SLIP;
         } else {
             self.vel = toward(
                 self.vel,
@@ -238,7 +285,15 @@ impl Hero {
                 .feel(hands + normal * 0.05, -normal, GAP + 0.35)
                 .is_none();
             let edge = chest - normal * GAP;
-            if free && self.over(now, edge, normal, CHEST - 0.2..CHEST + HANDS + 0.5) {
+            if free
+                && self.over(
+                    now,
+                    self.pos,
+                    edge,
+                    normal,
+                    CHEST - 0.2..CHEST + HANDS + 0.5,
+                )
+            {
                 return;
             }
             let roof = now.shapes().ray(chest, up, 0.68, |_| false);
@@ -276,6 +331,11 @@ impl Hero {
         }
 
         let to = chest + step;
+        // A bank beside the wall: no way through the ground.
+        if to.y < now.valley.land.height(to.x, to.z) + 0.05 {
+            self.vel = Vec3::ZERO;
+            return;
+        }
         if let Some(wall) = now.feel(to + normal * 0.3, -normal, GAP + 0.85) {
             if wall.normal.y > WALKABLE {
                 // The wall has become a slope.
@@ -294,6 +354,14 @@ impl Hero {
             }
             return;
         }
+        if now
+            .feel(chest + normal * 0.3, -normal, GAP + 0.85)
+            .is_none()
+        {
+            // It is gone: water that runs again.
+            self.let_go(now, Vec3::ZERO, 20);
+            return;
+        }
         // Past an outer edge.
         if !self.round(now, to, up) {
             self.vel = Vec3::ZERO;
@@ -302,7 +370,13 @@ impl Hero {
 
     fn round(&mut self, now: &Now<'_>, to: Vec3, up: Vec3) -> bool {
         if rises_most(self.vel, up) {
-            return self.over(now, to - self.normal * GAP, self.normal, 0.3..CHEST + 0.9);
+            return self.over(
+                now,
+                self.pos,
+                to - self.normal * GAP,
+                self.normal,
+                0.3..CHEST + 0.9,
+            );
         }
         let way = (self.vel - up * self.vel.dot(up)).normalize_or_zero();
         if way == Vec3::ZERO {
@@ -354,7 +428,13 @@ impl Hero {
                 true
             }
             Some(_) => false,
-            None => self.over(now, chest + out * 0.7, away, CHEST..CHEST + RISE + 0.8),
+            None => self.over(
+                now,
+                self.pos + out,
+                chest + out * 0.7,
+                away,
+                CHEST..CHEST + RISE + 0.8,
+            ),
         }
     }
 }
