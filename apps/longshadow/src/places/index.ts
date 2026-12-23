@@ -21,6 +21,7 @@ import { thingMatrix } from "./matrix";
 import { createNeedle } from "./needle";
 import { createSallow } from "./sallow";
 import { createStair } from "./stair";
+import { createSaltreach } from "./saltreach";
 
 const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
   [SolidKind.stone]: [0.3, 0.28, 0.25],
@@ -45,6 +46,7 @@ export const FINISHED: Readonly<
   [Place.stair]: createStair,
   [Place.sallow]: createSallow,
   [Place.corrieWood]: createCorrie,
+  [Place.saltreach]: createSaltreach,
 };
 
 const plain = (place: number): boolean => !(place in FINISHED);

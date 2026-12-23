@@ -24,7 +24,7 @@ export const WHERE = {
   marit: at(Place.burn, 625, 388, 0.56),
   dov: at(Place.burn, 631, 374, 2.07),
   pim: at(Place.burn, 611, 382, -1.35),
-  aune: at(Place.saltreach, 154, 782, 3.14),
+  aune: at(Place.saltreach, 148, 778.4, 3.14),
   oda: up(Place.needle, 3.7, 0, 215.38, -1.57),
   // Held people of Sallow, and Ines on the road below. Veit sits on Frida's arm, Edda has the three children before
   // her: whoever moves one moves the others with them.
@@ -96,8 +96,8 @@ export const WHERE = {
   sallow: at(Place.sallow, 370, -91, -1.19),
   heap: at(Place.burn, 649, 378, -1.2),
   school: at(Place.burn, 608, 384, -1.25),
-  log: at(Place.saltreach, 159, 766, 1.99),
-  table: at(Place.saltreach, 146, 790, -0.2),
+  log: { ...at(Place.saltreach, 157.6, 788.9, 1.99), y: 39.05 },
+  table: at(Place.saltreach, 148, 779.5, -0.2),
   made: up(Place.needle, -1.4, -2.6, 129.73, 0.0),
   cradle: up(Place.needle, -1.4, -2.6, 197.53, 0.0),
   stone: at(Place.needle, 20, 56, 1.11),
