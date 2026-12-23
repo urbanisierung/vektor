@@ -340,4 +340,15 @@ export interface Pack {
   pages?: readonly Page[];
   props?: readonly Prop[];
   errands?: readonly Errand[];
+  /** What the chat bot says to the player's own words. The first that fits wins. */
+  botty?: readonly BottyAnswer[];
+  /** For `fortune` in the terminals and the slips in the fortune toast. */
+  fortunes?: readonly string[];
+}
+
+export interface BottyAnswer {
+  /** One of these words is in the message, in any case. Empty: whenever nothing else fits. */
+  words: readonly string[];
+  /** One of them, by chance. */
+  say: readonly string[];
 }
