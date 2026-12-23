@@ -307,15 +307,15 @@ export function report(info: Info, data: Data): string {
   }
 
   if (timed) {
-    out.push("", row("per pass, ms", 26, ["mean", "median", "95 %"]));
+    out.push("", row("per pass, ms", 26, ["mean", "median", "95 %", "of frames"]));
     const passes = [...data.passes].map(([label, v]) => [label, summary(v)] as const);
     for (const [label, s] of passes.toSorted((a, b) => b[1].mean - a[1].mean))
       out.push(
-        row(
-          label.slice(0, 25),
-          26,
-          [s.mean, s.median, s.p95].map((v) => num(v)),
-        ),
+        row(label.slice(0, 25), 26, [
+          ...[s.mean, s.median, s.p95].map((v) => num(v)),
+          // The times are of frames with the pass; some passes take turns.
+          `${num((100 * data.passes.get(label)!.length) / data.gpuSpan.length, 0)} %`,
+        ]),
       );
   }
 
