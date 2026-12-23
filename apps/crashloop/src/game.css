@@ -56,3 +56,8 @@
 .label-kind {
   opacity: 0.7;
 }
+
+/* The menu has the screen for itself. */
+.in-menu > :not(.menu) {
+  visibility: hidden;
+}
