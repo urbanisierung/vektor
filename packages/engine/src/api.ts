@@ -193,6 +193,31 @@ export interface GrassKind {
   reeds?: number;
 }
 
+/**
+ * Buildings of one square of a city as outlines with a height. Coordinates are eighths of a metre from `origin`
+ * as i16 pairs, x | z << 16; heights are decimetres above the sea as i16.
+ */
+export interface CityBlockDesc {
+  /** x and z. */
+  origin: readonly [number, number];
+  /** Of everything in it. */
+  min: Rgb;
+  max: Rgb;
+  /** Per building, at most 65536: bottom | top << 16, kind | shape of the roof << 8 | seed << 16. */
+  buildings: Uint32Array<ArrayBuffer>;
+  /**
+   * Per wall: from, to, building | quarter metres along the outline << 16. Seen from above with north (-z) up,
+   * outlines run clockwise in x and z and courtyards the other way round.
+   */
+  walls: Uint32Array<ArrayBuffer>;
+  /** Triangles of the roofs, per corner: place, building. They face up. */
+  corners: Uint32Array<ArrayBuffer>;
+}
+export interface CityBlock {
+  visible: boolean;
+  remove(): void;
+}
+
 /** A mesh that bends with bones. */
 export interface SkinDesc {
   mesh: MeshData;
@@ -528,6 +553,8 @@ export interface Engine {
   /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */
   readonly bend: Float32Array<ArrayBuffer>;
   addWater(water: WaterDesc): Water;
+  /** Buildings by the hundred thousand, see outdoor/city.ts. */
+  addCityBlock(block: CityBlockDesc): CityBlock;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the

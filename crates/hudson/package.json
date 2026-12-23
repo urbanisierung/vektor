@@ -1,0 +1,15 @@
+{
+  "name": "@vektor/hudson-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p hudson",
+    "lint": "cargo clippy -p hudson --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p hudson --check",
+    "typecheck": "cargo check -p hudson --all-targets",
+    "test": "cargo nextest run -p hudson"
+  },
+  "dependencies": {
+    "@vektor/netplay": "workspace:*"
+  }
+}

@@ -198,6 +198,7 @@ export async function createEngine({
     setGrass: outdoor.setGrass,
     bend,
     addWater: outdoor.addWater,
+    addCityBlock: outdoor.addCityBlock,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {

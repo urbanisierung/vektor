@@ -9,6 +9,7 @@ the workstreams of `docs/plan/longshadow` run. All of it is off until its `Engin
 | `beyond.ts`  | `setTerrain` (`beyond`)   | mountains and sea bed to the horizon, one baked polar map               |
 | `grass.ts`   | `setGrass`                | blades sown on the GPU to 90 m, wind, `Engine.bend`, mown by `height`   |
 | `water.ts`   | `addWater`                | level water, the sea, falls, `held` frost, the camera under water       |
+| `city.ts`    | `addCityBlock`            | outlines pulled up to buildings, culled per block, windows by shader    |
 | `skin.ts`    | `addSkin`, `addCharacter` | bent in compute, four bones per vertex, `rate` for far ones             |
 
 `outdoor.feature` runs before the scene: `simulate` is the place to write transforms.

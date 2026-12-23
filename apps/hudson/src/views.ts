@@ -1,0 +1,15 @@
+import type { Pose } from "@vektor/shell";
+
+/** Cameras for stills. Any other name keeps the game's own view. */
+export const VIEWS: Readonly<Record<string, Pose>> = {
+  /** Lower Manhattan from over the harbour, the picture everybody knows. */
+  harbour: { eye: [-5200, 330, 4900], at: [-3400, 170, 1500] },
+  midtown: { eye: [-2700, 560, -600], at: [-1000, 200, -2600] },
+  /** Down between the towers. */
+  street: { eye: [-1650, 60, -1500], at: [-1000, 80, -2700] },
+  park: { eye: [-200, 700, -3000], at: [500, 0, -6500] },
+  /** Row houses to the horizon. */
+  brooklyn: { eye: [-1500, 260, 6400], at: [800, 20, 9000] },
+  bridges: { eye: [-2700, 220, 4300], at: [-1900, 60, 2300] },
+  above: { eye: [-6500, 5200, 11000], at: [-1000, 0, -1500] },
+};

@@ -490,6 +490,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
 
 [[package]]
+name = "hudson"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "netplay",
+]
+
+[[package]]
+name = "hudson-wasm"
+version = "0.0.0"
+dependencies = [
+ "hudson",
+ "netplay",
+]
+
+[[package]]
 name = "hybrid-array"
 version = "0.4.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
