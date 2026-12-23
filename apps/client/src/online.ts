@@ -44,10 +44,15 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
         net.close();
         net = undefined;
         wasOnline = false;
+        notice = "";
+        // The sim still shows the old match until its next view.
+        return;
       }
-      mode = ui.mode;
-      const where = `${url}${url.includes("?") ? "&" : "?"}mode=${MODES[mode]!.key}`;
-      net ??= open(where, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+      if (!net) {
+        mode = ui.mode;
+        const where = `${url}${url.includes("?") ? "&" : "?"}mode=${MODES[mode]!.key}`;
+        net = open(where, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+      }
       const { rejected } = sim;
       if (rejected === Rejected.version) {
         outdated = true;

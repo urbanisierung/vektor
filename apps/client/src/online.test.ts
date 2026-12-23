@@ -191,6 +191,8 @@ test("another mode means other rooms: it reconnects without calling that a loss"
   h.sim.match[Match.online] = 1;
   h.pump();
   ui.mode = 1;
+  // The view still shows the old match in this frame.
+  expect(h.pump()).toBe("");
   h.sim.match[Match.online] = 0;
   expect(h.pump()).toBe("");
   expect(h.log).toEqual(["close", "disconnect"]);

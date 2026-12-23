@@ -234,6 +234,7 @@ test("Escape: the open exit, the arrest meter and who got away", () => {
   expect(h.at(".status").textContent).toBe("Get to exit 2");
   expect(h.at(".marks").children[MAX_CARS]!.texts()).toEqual(["Exit 2 30 m"]);
   h.sim.match[Match.out] = 1;
+  h.sim.match[Match.away] = 1;
   h.update();
   expect(h.at(".status").textContent).toBe("You got away");
   expect(h.feed()).toContain("You got away");

@@ -33,7 +33,7 @@ export const MODES: readonly ModeText[] = [
     title: "Escape",
     rule: "Robbers reach an open exit on the ground floor. Cops pin them until they are caught.",
     tag: "Cop",
-    caught: ["is arrested", "are arrested"],
+    caught: ["joins the cops", "join the cops"],
   },
 ];
 

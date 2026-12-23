@@ -600,9 +600,10 @@ export function createGoals(engine: Engine, sim: Sim, materials: Materials): Par
             side * transforms[from + 2]! +
             high * transforms[from + 6]! +
             BAR_Z * transforms[from + 10]!,
-          9,
+          // Weak: the driver of a cop car looks at this for minutes.
+          7,
           redSide ? RED : BLUE,
-          0.45,
+          0.14,
         );
       }
 

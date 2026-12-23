@@ -22,7 +22,7 @@ const BOX: usize = 12;
 const EVENT: usize = 9;
 /// Frames can span several ticks; keep a few ticks of events.
 const EVENT_CAP: usize = MAX_EVENTS * 4;
-const MATCH: usize = 4 + MAX_CARS + 3 + MAX_CARS;
+const MATCH: usize = 4 + MAX_CARS + 4 + MAX_CARS;
 
 static LAYOUT: [u32; 9] = [
     ABI_VERSION,
@@ -152,8 +152,13 @@ impl State {
             *out = u32::from(s);
         }
         let rest = &mut self.game[4 + MAX_CARS..];
-        rest[..3].copy_from_slice(&[g.mode as u32, u32::from(g.out), u32::from(g.exit)]);
-        for (out, a) in rest[3..].iter_mut().zip(g.arrest) {
+        rest[..4].copy_from_slice(&[
+            g.mode as u32,
+            u32::from(g.out),
+            u32::from(g.exit),
+            u32::from(g.away),
+        ]);
+        for (out, a) in rest[4..].iter_mut().zip(g.arrest) {
             *out = u32::from(a) * 100 / u32::from(ARREST_TICKS);
         }
     }

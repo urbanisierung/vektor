@@ -89,8 +89,10 @@ pub struct Match {
     pub phase: Phase,
     /// Bit per slot: the infected, the king, or the cops.
     pub marked: u8,
-    /// Bit per slot: robbers who got away. Kept when they leave the game.
+    /// Bit per slot: robbers who got away.
     pub out: u8,
+    /// How many got away, also counting those who have left the game since.
+    pub away: u8,
     /// The open exit, as an index into `EXITS` plus one; 0 while all are shut.
     pub exit: u8,
     /// How close each robber is to being caught, up to `ARREST_TICKS`.
@@ -196,6 +198,7 @@ impl Match {
     pub fn leave(&mut self, slot: usize) {
         self.rules.present &= !bit(slot);
         self.marked &= !bit(slot);
+        self.out &= !bit(slot);
         self.arrest[slot] = 0;
     }
 
@@ -207,6 +210,7 @@ impl Match {
         let joined = present & !self.rules.present;
         self.rules.present = present;
         self.marked &= present;
+        self.out &= present;
         let enough = present.count_ones() >= 2;
 
         match self.phase {
@@ -250,7 +254,6 @@ impl Match {
                     self.rules.held[i] = 0;
                     self.scores[i] = 0;
                     self.arrest[i] = 0;
-                    self.out &= !bit(i);
                 }
                 self.ticks_left = self.ticks_left.saturating_sub(1);
                 let decided = match self.mode {
@@ -284,7 +287,7 @@ impl Match {
     }
 
     fn clear(&mut self) {
-        (self.marked, self.out, self.exit) = (0, 0, 0);
+        (self.marked, self.out, self.away, self.exit) = (0, 0, 0, 0);
         self.arrest = [0; MAX_CARS];
     }
 
@@ -363,9 +366,13 @@ impl Match {
             if free.count_ones() < 2 {
                 // Nobody is left to chase the last one.
                 self.out |= free;
+                self.away += free.count_ones() as u8;
                 return true;
             }
             self.marked = pick(world.tick, free);
+            for i in slots(self.marked) {
+                self.arrest[i] = 0;
+            }
         }
         if (1..=EXIT_TICKS).contains(&self.ticks_left) && self.ticks_left.is_multiple_of(EXIT_EVERY)
         {
@@ -383,6 +390,7 @@ impl Match {
                 d.x < EXIT_HALF.x && d.z < EXIT_HALF.y && d.y < TOUCH_HEIGHT
             }) {
                 self.out |= bit(i);
+                self.away = self.away.saturating_add(1);
                 self.arrest[i] = 0;
                 self.award(i, ESCAPE_POINTS);
                 continue;
@@ -827,16 +835,24 @@ mod tests {
         m.leave(1);
         w.cars[2].pos = w.cars[0].pos + Vec3::X * 3.0;
         run(&mut m, &mut w, 1);
-        assert_eq!((m.out, m.exit, m.phase), (0b110, 0, Phase::Results));
+        assert_eq!(
+            (m.out, m.away, m.exit, m.phase),
+            (0b100, 2, 0, Phase::Results)
+        );
+        park(&mut w, 1);
+        run(&mut m, &mut w, 1);
+        assert_eq!((m.out, m.away), (0b100, 2), "a newcomer did not escape");
         run(&mut m, &mut w, RESULTS_TICKS);
-        assert_eq!((m.out, m.marked), (0, 0));
+        assert_eq!((m.out, m.away, m.marked), (0, 0, 0));
     }
 
     #[test]
     fn escape_when_the_cops_leave_or_somebody_joins() {
         let (mut m, mut w) = hunt(&[0, 1, 2], 1);
+        m.arrest = [9; MAX_CARS];
         w.despawn(0);
         run(&mut m, &mut w, 1);
+        assert_eq!(m.arrest[m.marked.trailing_zeros() as usize], 0);
         assert_eq!((m.phase, m.marked.count_ones()), (Phase::Playing, 1));
         park(&mut w, 0);
         run(&mut m, &mut w, 1);

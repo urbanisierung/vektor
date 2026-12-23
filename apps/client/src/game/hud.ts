@@ -156,6 +156,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
   let shownMode = 0;
   let shownArrest = -1;
   let shownGoal = -1;
+  const goalAt = { x: -1, y: -1, angle: -999 };
   let shownPhase = -1;
   let shownClock = -1;
   let shownCount = -1;
@@ -174,7 +175,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
     const order = NAMES.map((_, i) => i)
       .filter((i) => present & (1 << i))
       .toSorted((a, b) => match[Match.scores + b]! - match[Match.scores + a]!);
-    const away = NAMES.filter((_, i) => match[Match.out]! & (1 << i)).length;
+    const away = match[Match.away]!;
     q(".results h2").textContent =
       shownMode === Mode.escape
         ? away
@@ -378,8 +379,15 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
         const at = up ? ROOF : sim.exits;
         const o = up ? 0 : (exit - 1) * 3;
         projector.point(at[o]!, at[o + 1]! + 2, at[o + 2]!, 48);
-        goal.style.transform = `translate(${projector.x}px, ${projector.y}px)`;
-        goalTip.style.transform = `rotate(${pointer(w, h)}deg)`;
+        if (projector.x !== goalAt.x || projector.y !== goalAt.y) {
+          goalAt.x = projector.x;
+          goalAt.y = projector.y;
+          goal.style.transform = `translate(${goalAt.x}px, ${goalAt.y}px)`;
+        }
+        const angle = pointer(w, h);
+        if (angle !== goalAt.angle) {
+          goalTip.style.transform = `rotate(${(goalAt.angle = angle)}deg)`;
+        }
         const far = Math.hypot(
           at[o]! - transforms[mine]!,
           at[o + 1]! - transforms[mine + 1]!,

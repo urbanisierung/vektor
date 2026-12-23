@@ -12,7 +12,7 @@ export const TELEMETRY_STRIDE = 16;
 export const BOX_STRIDE = 12;
 export const EVENT_STRIDE = 9;
 export const EVENT_CAP = 128;
-export const MATCH_LEN = 23;
+export const MATCH_LEN = 24;
 export const MAX_PACKET = 1200;
 /** Bytes per slot in `Sim.names`. */
 export const NAME_BYTES = 16;
@@ -60,8 +60,10 @@ export const Match = {
   out: 13,
   /** The open exit in `Sim.exits`, plus one; 0 while all are shut. */
   exit: 14,
+  /** How many got away, also counting those who have left since. */
+  away: 15,
   /** Percent per slot: how close each robber is to being caught. */
-  arrest: 15,
+  arrest: 16,
 } as const;
 export const Mode = { infected: 0, king: 1, escape: 2 } as const;
 export const EXIT_COUNT = 3;

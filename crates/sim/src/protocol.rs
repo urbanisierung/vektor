@@ -12,7 +12,7 @@
 //! | 0x84 | Reject   | reason u8 |
 //! | 0x85 | Names    | mask u8, one name [u8; 16] per set bit (as in Hello, cleaned by the server) |
 //!
-//! match: mode u8, phase u8, marked u8, out u8, exit u8, ticks_left u32, scores 8 x u16,
+//! match: mode u8, phase u8, marked u8, out u8, away u8, exit u8, ticks_left u32, scores 8 x u16,
 //! arrest 8 x u8.
 //! car: pos, rot xyzw, vel, ang_vel, steer, rpm, boost (16 x f32), gear i8, still u8, input u32,
 //! 4 x (length f32, spin_vel f32). Full floats: a rewind starts from the server's exact bits.
@@ -31,7 +31,7 @@ pub const MAX_PACKET: usize = 1200;
 /// Inputs repeated per packet, so losing a few in a row costs nothing.
 pub const MAX_INPUTS: usize = 8;
 pub const CAR_BYTES: usize = 16 * 4 + 1 + 1 + 4 + WHEELS * 8;
-pub const SNAPSHOT_MAX: usize = 1 + 4 + 4 + 33 + 1 + MAX_CARS * CAR_BYTES;
+pub const SNAPSHOT_MAX: usize = 1 + 4 + 4 + 34 + 1 + MAX_CARS * CAR_BYTES;
 const _: () = assert!(SNAPSHOT_MAX <= MAX_PACKET);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,6 +186,7 @@ pub fn encode(packet: &Packet, buf: &mut [u8]) -> usize {
             w.u8(s.game.phase as u8);
             w.u8(s.game.marked);
             w.u8(s.game.out);
+            w.u8(s.game.away);
             w.u8(s.game.exit);
             w.u32(s.game.ticks_left);
             for score in s.game.scores {
@@ -264,6 +265,7 @@ pub fn decode(bytes: &[u8]) -> Option<Packet> {
                     phase: Phase::from_u8(r.u8()?)?,
                     marked: r.u8()?,
                     out: r.u8()?,
+                    away: r.u8()?,
                     exit: r.u8().filter(|e| usize::from(*e) <= EXITS.len())?,
                     ticks_left: r.u32()?,
                     scores: [0; MAX_CARS],
@@ -341,6 +343,7 @@ mod tests {
                 phase: Phase::Playing,
                 marked: 0b101,
                 out: 0b10,
+                away: 2,
                 exit: 3,
                 arrest: [8, 7, 6, 5, 4, 3, 2, 1],
                 ticks_left: 9000,
@@ -401,7 +404,7 @@ mod tests {
     fn hostile_values_are_rejected() {
         let mut buf = [0; MAX_PACKET];
         let n = encode(&full_snapshot(), &mut buf);
-        buf[43..47].copy_from_slice(&f32::NAN.to_le_bytes());
+        buf[44..48].copy_from_slice(&f32::NAN.to_le_bytes());
         assert_eq!(decode(&buf[..n]), None);
         assert_eq!(decode(&[0x02, 0, 0, 0, 0, 0, 0, 0, 0, 9]), None);
         assert_eq!(decode(&[0x81, 1, 0, 8, 0, 0, 0, 0]), None);
