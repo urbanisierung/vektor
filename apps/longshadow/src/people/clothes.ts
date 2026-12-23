@@ -33,7 +33,7 @@ const B = Object.fromEntries(
   ["hips", "spine", "chest", "neck", "head"].map((n) => [n, bone(n)]),
 ) as Record<"hips" | "spine" | "chest" | "neck" | "head", number>;
 const HEM = Array.from({ length: COLUMNS }, (_, c) =>
-  Array.from({ length: ROWS }, (_, r) => bone(`hem${c}_${r}`)),
+  Array.from({ length: ROWS }, (_row, r) => bone(`hem${c}_${r}`)),
 );
 
 /** Trunk: height, half breadth, depth in front, depth behind, all of the body itself. */
@@ -827,11 +827,11 @@ export function mouldScarf(m: Mould, b: Body, c: { fat: number; ends: boolean })
           0.0036 * noise(a * 3.4, w * 1.7, seed + 2);
         const across = 0.0035 * noise(a * 0.8, w * 5, seed + 3);
         const q = r + along + across;
-        const out_ = Math.cos(a) * q * 0.86;
+        const puff = Math.cos(a) * q * 0.86;
         const y =
-          1.443 + turn * 0.034 + Math.sin(a) * q * 1.08 + tilt * Math.cos(w) - 0.016 * Math.cos(w);
-        const rx = 0.071 + 0.006 * turn * -1 + out_;
-        const rz = 0.074 - 0.005 * turn + out_;
+          1.4431 + turn * 0.034 + Math.sin(a) * q * 1.08 + tilt * Math.cos(w) - 0.016 * Math.cos(w);
+        const rx = 0.071 + 0.006 * turn * -1 + puff;
+        const rz = 0.074 - 0.005 * turn + puff;
         out[0] = Math.sin(w) * rx * k;
         out[1] = y * k;
         out[2] = (0.012 - Math.cos(w) * rz) * k;

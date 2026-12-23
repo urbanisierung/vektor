@@ -7,6 +7,7 @@ const at = (rig: ReturnType<typeof make>, name: string): number[] => [
   ...rig.at.subarray(bone(name) * 3, bone(name) * 3 + 3),
 ];
 
+const d = (p: number[], q: number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
 test("hands and feet come to where the pose wants them, whichever way it faces", () => {
   const rig = make();
   const pose = standing(rig);
@@ -41,7 +42,6 @@ test("out of reach, a leg stretches out and keeps its length", () => {
   pose[P.foot + Foot.at + 1] = -3;
   apply(rig, pose, [0, 0, 0], 0);
   const [a, b, c] = ["thighL", "shinL", "footL"].map((n) => at(rig, n));
-  const d = (p: number[], q: number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
   expect(d(a!, c!)).toBeGreaterThan((d(a!, b!) + d(b!, c!)) * 0.99);
   expect(FOOT).toBe(8);
 });

@@ -341,7 +341,7 @@ export class Mould {
 export function strongest(pull: Pull): number[] {
   const all = new Map<number, number>();
   for (const [b, w] of pull) if (w > 0) all.set(b, (all.get(b) ?? 0) + w);
-  const best = [...all].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const best = [...all].toSorted((a, b) => b[1] - a[1]).slice(0, 4);
   const sum = best.reduce((s, [, w]) => s + w, 0);
   if (sum === 0) throw new RangeError("a point without bones");
   const out = [0, 0, 0, 0, 0, 0, 0, 0];

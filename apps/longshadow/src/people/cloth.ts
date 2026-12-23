@@ -20,6 +20,8 @@ interface Chain {
   drag: number;
 }
 
+const row = (name: (r: number) => string, n: number): number[] =>
+  Array.from({ length: n }, (_, r) => bone(name(r)));
 const LEGS = ["L", "R"].map(
   (s) => [bone(`thigh${s}`), bone(`shin${s}`), bone(`foot${s}`)] as const,
 );
@@ -66,8 +68,6 @@ export class Cloth {
       this.chains.push({ bones, at: points, lengths, outward, undo, hem, stiff: s, drag });
       points += n + 1;
     };
-    const row = (name: (r: number) => string, n: number): number[] =>
-      Array.from({ length: n }, (_, r) => bone(name(r)));
     if (parts.hem)
       for (let c = 0; c < COLUMNS; c++) {
         const a = ((c + 0.5) / COLUMNS) * Math.PI * 2;
@@ -134,9 +134,10 @@ export class Cloth {
       before.set(want);
       this.started = true;
     }
+    if (dt <= 0) return this.point();
     const steps = dt > 0.012 ? 2 : 1;
     const h = Math.min(dt, 0.034) / steps;
-    for (let s = 0; s < steps && h > 0; s++) {
+    for (let s = 0; s < steps; s++) {
       const part = (s + 1) / steps;
       for (const c of chains) {
         const n = c.bones.length;
@@ -187,7 +188,13 @@ export class Cloth {
         this.clear(k);
       }
     }
-    // Bones along the chains.
+    this.point();
+  }
+
+  /** Bones along the chains. */
+  private point(): void {
+    const { rig, chains, now } = this;
+    const { world } = rig;
     for (const c of chains) {
       const p = PARENT[c.bones[0]!]!;
       rotate(tmp, 0, world, p * 4, ...c.outward);

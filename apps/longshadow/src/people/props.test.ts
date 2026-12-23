@@ -35,6 +35,7 @@ const triangles = (p: Prop): number => p.parts.reduce((s, q) => s + q.mesh.indic
 const SIZES: Record<PropName, [number, number][]> = {
   lamp: [[1, 0.24]],
   striker: [[1, 0.78]],
+  stake: [[1, 0.64]],
   parasolClosed: [[1, 1.05]],
   satchel: [
     [0, 0.26],

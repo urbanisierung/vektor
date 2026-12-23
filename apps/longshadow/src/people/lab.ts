@@ -68,44 +68,54 @@ const materials = createMaterials(engine);
 const wall = act === Act.climb || act === Act.mantle || act === Act.leap;
 const slope = Math.tan((n("slope", 0) * Math.PI) / 180);
 const heading = n("yaw", 0);
+const plain = (_x: number, _y: number, z: number): number => -z * slope;
+const cliff = (
+  _x: number,
+  _y: number,
+  z: number,
+  _dx: number,
+  _dy: number,
+  dz: number,
+  max: number,
+) => (dz < 0 ? Math.min(max, z + 0.36) : max);
 for (let i = 0; i < strip; i++) {
   const x = (i - (strip - 1) / 2) * n("apart", 1.1);
-  // All arrive at the same place, whatever way they come.
-  const ground = (_x: number, _y: number, z: number): number => -z * slope;
-  const ray = (
-    _x: number,
-    _y: number,
-    z: number,
-    _dx: number,
-    _dy: number,
-    dz: number,
-    max: number,
-  ) => (dz < 0 ? Math.min(max, z + 0.36) : max);
-  const tam = createTam(engine, materials, { ground, ray }, n("fine", strip > 1 ? 0.4 : 0.6));
+  const tam = createTam(
+    engine,
+    materials,
+    { ground: plain, ray: cliff },
+    n("fine", strip > 1 ? 0.4 : 0.6),
+  );
   if (i === 0) console.log(`Tam in ${(performance.now() - start).toFixed(0)} ms`);
-  const floats = new Float32Array(24);
+  const floats = new Float32Array(32);
   const step = 1 / 60;
   const lead = 1;
   const frames = Math.round((lead + n("t", 1) + i * n("gap", 0.12)) / step);
   const v = n("v", 0);
-  const up = n("up", 0);
+  const lifts = n("up", 0);
   for (let f = 0; f <= frames; f++) {
     const left = (frames - f) * step;
     const own = f * step - lead;
     floats[Hero.yaw] = heading - n("turn", 0) * left;
     const [s, c] = [Math.sin(floats[Hero.yaw]!), Math.cos(floats[Hero.yaw]!)];
     floats[Hero.vel] = -s * v;
-    floats[Hero.vel + 1] = up;
+    floats[Hero.vel + 1] = lifts;
     floats[Hero.vel + 2] = -c * v;
     floats[Hero.pos] = x + s * v * left;
     floats[Hero.pos + 2] = wall ? 0 : c * v * left;
-    floats[Hero.pos + 1] = (act ? n("lift", 0) : 0) - up * left - floats[Hero.pos + 2]! * slope;
+    floats[Hero.pos + 1] = (act ? n("lift", 0) : 0) - lifts * left - floats[Hero.pos + 2]! * slope;
     const l = Math.hypot(1, slope);
     floats[Hero.normal + 1] = wall ? 0 : 1 / l;
     floats[Hero.normal + 2] = wall ? 1 : slope / l;
     floats[Hero.act] = own < 0 ? Act.ground : act;
     floats[Hero.since] = own < 0 ? f * step : own;
     floats[Hero.bits] = own < 0 ? 0 : n("bits", 0);
+    floats[Hero.breath] = n("breath", 1);
+    floats[Hero.charge] = own < 0 ? 0 : n("charge", 0);
+    floats[Hero.swing] = n("swing", 0);
+    floats[Hero.lampPos] = x - 0.6;
+    floats[Hero.lampPos + 2] = -0.4;
+    floats[Hero.parasolPos] = x + 1;
     floats[Hero.bank] = n("bank", 0);
     tam.update(floats, step, f * step);
   }

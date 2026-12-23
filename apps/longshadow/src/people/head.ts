@@ -464,8 +464,8 @@ function mouldPlait(m: Mould, { at, size }: HeadPlace, fine: number): void {
         out[2] = at[2] + (0.098 + 0.012 * ramp(0, 0.2, v) + cz + Math.sin(a) * slim * 0.85) * size;
       },
       pull(_u, v) {
-        const s = v * 4;
-        return bones.map((b, i) => [b, Math.max(0, 1 - Math.abs(s - i + 0.4))] as [number, number]);
+        const down = v * 4 + 0.4;
+        return bones.map((b, i) => [b, Math.max(0, 1 - Math.abs(down - i))] as [number, number]);
       },
     });
   }

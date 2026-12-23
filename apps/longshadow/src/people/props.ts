@@ -22,6 +22,7 @@ export type PropName =
   | "lamp"
   | "striker"
   | "parasolClosed"
+  | "stake"
   | "satchel"
   | "coil"
   | "spade"
@@ -357,6 +358,16 @@ const strikerShaft = (y0: number, y1: number, n: number): V3[] =>
     const y = mix(y0, y1, t);
     return [BEND(y), y, 0];
   });
+
+/** What slides out of the parasol's handle to plant it. */
+const stake = make((part) => {
+  tube(
+    part(BRASS),
+    along(6, (t): V3 => [0, mix(-0.62, 0.02, t), 0]),
+    (t) => (t < 0.05 ? [0.002, 0.002] : [0.009, 0.009]),
+    8,
+  );
+});
 
 const striker = make((part) => {
   tube(part(ASH), strikerShaft(-0.13, 0.626, 12), (t) => strikerHalf(mix(-0.13, 0.626, t)), 9);
@@ -1073,12 +1084,12 @@ const basket = make((part) => {
   const rim = part(look("handle", [0.42, 0.26, 0.11]));
   for (let k = 0; k < 16; k++) {
     const u = ((k + 0.5) / 16) * TAU;
-    const stake = [-0.338, -0.27, -0.19].map((y): V3 => [
+    const post = [-0.338, -0.27, -0.19].map((y): V3 => [
       sin(u) * basketR(y) * 0.975,
       y,
       cos(u) * basketR(y) * 0.975,
     ]);
-    tube(rim, stake, () => 0.0036, 3, [cos(u), 0, -sin(u)]);
+    tube(rim, post, () => 0.0036, 3, [cos(u), 0, -sin(u)]);
   }
   for (const y of [-0.19, -0.338])
     ring(rim, [0, y, 0], Z, X, basketR(y), y > -0.2 ? 0.0095 : 0.007, 28, 5);
@@ -1243,6 +1254,7 @@ export const PROPS: Readonly<Record<PropName, () => Prop>> = {
   lamp,
   striker,
   parasolClosed,
+  stake,
   satchel,
   coil,
   spade,

@@ -108,6 +108,10 @@ export class Mover {
   private sway = 0;
   private swayAside = 0;
   private stroke = 0;
+  private tired = 0;
+  private pant = 0;
+  /** Seconds since her hand slipped, -1 before. */
+  private slip = -1;
   private fall = 0;
   private readonly grabs = new Float32Array(12);
   /** 0 .. 1: how far the parasol is open, and whether it is in her hands. */
@@ -145,11 +149,13 @@ export class Mover {
       offset.set(pose);
       this.enter(act, m);
     }
-    const flies = act === Act.glide || (bits & HeroBit.guards) !== 0;
+    const flies = act === Act.glide || (bits & (HeroBit.guards | HeroBit.planted)) !== 0;
     this.open = clamp(this.open + (flies ? dt / 0.32 : -dt / 0.25));
 
     pose.set(this.rest);
-    this.write(act, since, bits, m, dt);
+    this.write(act, since, bits, m, dt, floats[Hero.swing]!);
+    if (floats[Hero.charge]! > 0 && act === Act.ground) this.draw(floats[Hero.charge]!);
+    this.tire(dt, 1 - floats[Hero.breath]!, act);
     this.face(act, dt, m);
     if (act !== this.act) {
       // What the old move still had is carried over and fades.
@@ -189,7 +195,14 @@ export class Mover {
     }
   }
 
-  private write(act: number, since: number, bits: number, m: Motion, dt: number): void {
+  private write(
+    act: number,
+    since: number,
+    bits: number,
+    m: Motion,
+    dt: number,
+    swing: number,
+  ): void {
     const { pose, k } = this;
     if (act !== Act.ground) this.fall = m.vy;
     switch (act) {
@@ -219,8 +232,8 @@ export class Mover {
       default:
         this.ground(m, dt);
     }
-    if (act === Act.strike) this.strike(since, false);
-    else if (act === Act.heavy) this.strike(since, true);
+    if (act === Act.strike) this.strike(since, BLOWS[swing] ?? STRIKE, 0.62, 0.42);
+    else if (act === Act.heavy) this.strike(since + 0.4, HEAVY, 1.15, 0.85);
     else if (act === Act.throw) this.toss(since);
     else if (act === Act.hurt) this.hurt(since);
     else if (act === Act.reach) this.reach(since);
@@ -650,24 +663,50 @@ export class Mover {
     }
   }
 
-  private strike(since: number, heavy: boolean): void {
+  /** There is no gauge: how far she is out of breath shows in how she moves. */
+  private tire(dt: number, spent: number, act: number): void {
+    const { pose } = this;
+    this.tired += (clamp(spent * 1.15) - this.tired) * (1 - Math.exp(-3 * dt));
+    const t = this.tired;
+    this.pant += dt * mix(1.6, 6.5, t);
+    if (t < 0.05) return;
+    const breath = Math.sin(this.pant) * t;
+    pose[P.spine]! += 0.035 * breath;
+    pose[P.head]! += 0.03 * breath;
+    pose[P.jaw]! += 0.1 * ramp(0.35, 0.9, t) * (0.7 + 0.3 * Math.sin(this.pant));
+    pose[LEFT + 1]! += 0.012 * breath;
+    pose[RIGHT + 1]! += 0.012 * breath;
+    if (act === Act.ground) {
+      pose[P.tilt]! -= 0.1 * t;
+      pose[P.spine]! -= 0.16 * t;
+      pose[P.head]! += 0.12 * t;
+      return;
+    }
+    if (act !== Act.climb) return;
+    // Near the end one hand slips, once, and finds its hold again.
+    if (t > 0.88 && this.slip < 0) this.slip = 0;
+    if (t < 0.6) this.slip = -1;
+    if (this.slip < 0 || this.slip > 1) return;
+    this.slip += dt;
+    const w = ramp(0, 0.09, this.slip) * ramp(0.95, 0.5, this.slip);
+    pose[RIGHT + 1]! -= 0.42 * w;
+    pose[RIGHT + 2]! += 0.22 * w;
+    pose[RIGHT]! += 0.12 * w;
+    pose[P.tilt + 2]! -= 0.16 * w;
+    pose[P.hips + 1]! -= 0.05 * w;
+  }
+  /** Winds up for the heavy blow for as long as it is drawn. */
+  private draw(charge: number): void {
+    this.strike(0.1 + 0.3 * charge, HEAVY, 1.15, 0.85);
+    this.pose[P.hips]! += 0.004 * charge * Math.sin(this.time * 31);
+  }
+  private strike(since: number, keys: typeof STRIKE, over: number, ends: number): void {
     const { pose, k } = this;
-    const keys = heavy ? HEAVY : STRIKE;
     const at = (i: number): number => keys(since, i);
-    const w = ramp(0, 0.08, since) * ramp(heavy ? 1.15 : 0.62, heavy ? 0.85 : 0.42, since);
+    const w = ramp(0, 0.08, since) * ramp(over, ends, since);
     this.hand(RIGHT, w, at(1), at(2), at(3), 0.8, -0.5, 0.5, 1.5);
     // The second hand holds the handle's end.
-    this.hand(
-      LEFT,
-      w * (heavy ? 1 : 0.85),
-      at(1) - 0.1,
-      at(2) - 0.12,
-      at(3) + 0.03,
-      -0.8,
-      -0.6,
-      0.2,
-      1.5,
-    );
+    this.hand(LEFT, w * 0.9, at(1) - 0.1, at(2) - 0.12, at(3) + 0.03, -0.8, -0.6, 0.2, 1.5);
     pose[RIGHT + Hand.side]! += at(4) * w;
     pose[P.spine + 1]! += at(5) * w;
     pose[P.spine]! += at(6) * w;
@@ -772,6 +811,22 @@ const STRIKE = curve([
   [0.36, -0.24, 0.86, -0.34, -0.3, 0.75, -0.35, 0.09],
   [0.6, 0.1, 1.0, -0.25, 0, 0.1, -0.05, 0.02],
 ]);
+/** Back from the left, and down from above. */
+const BACK = curve([
+  [0, -0.1, 1.0, -0.3, 0, 0.1, 0, 0],
+  [0.13, -0.3, 1.3, -0.1, -0.9, 0.7, 0, 0.03],
+  [0.25, 0.05, 1.1, -0.54, -0.1, -0.1, -0.3, 0.1],
+  [0.36, 0.42, 1.0, -0.25, 0.4, -0.6, -0.2, 0.06],
+  [0.6, 0.3, 1.0, -0.15, 0, 0, 0, 0],
+]);
+const OVER = curve([
+  [0, 0.3, 1.05, -0.15, 0, 0, 0, 0],
+  [0.13, 0.17, 1.78, 0.06, 1.2, -0.2, 0.25, 0],
+  [0.25, 0.08, 1.15, -0.56, 0.2, 0.05, -0.35, 0.13],
+  [0.36, 0.06, 0.7, -0.46, -0.2, 0.1, -0.65, 0.2],
+  [0.6, 0.2, 1.0, -0.2, 0, 0, 0, 0.02],
+]);
+const BLOWS = [STRIKE, BACK, OVER];
 const HEAVY = curve([
   [0, 0.3, 1.05, -0.15, 0, 0, 0, 0],
   [0.4, 0.17, 1.82, 0.12, 1.2, -0.2, 0.32, -0.02],

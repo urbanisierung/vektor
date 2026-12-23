@@ -34,18 +34,18 @@ export function createTam(
   const striker = createProp(engine, materials, "striker");
   const rolled = createProp(engine, materials, "parasolClosed");
   const satchel = createProp(engine, materials, "satchel");
+  const stake = createProp(engine, materials, "stake");
   const parasol = createParasol(engine, materials);
 
-  const hips = bone("hips");
   const chest = bone("chest");
   const handR = bone("handR");
   // On the coat, so that they swing with it.
-  const hem = [bone("hem7_0"), bone("hem3_0")] as const;
+  const hem = [bone("hem7_0"), bone("hem3_0"), bone("hem5_0")] as const;
   const at = {
     lamp: local([-0.245, 0.985, -0.05], [0, 1, 0], [0, 0, -1]),
     satchel: local([0.255, 1.0, 0.03], [0, 1, 0], [1, 0, 0]),
-    // Head up at the back of the belt.
-    striker: local([0.13, 0.93, 0.2], [0.42, 0.9, 0.05], [0, 0, 1]),
+    // In a loop at the back of the belt, the head on top.
+    striker: local([0.075, 0.42, 0.205], [-0.02, 1, -0.06], [0, 0, 1]),
     // Across the back, the spike over the left shoulder.
     rolled: local([0.2, 0.93, 0.185], [-0.48, 0.87, 0.02], [0, 0, 1]),
     hit: local(palm(rig.rest, 1), [0, 0.12, -1], [-1, 0, 0]),
@@ -82,35 +82,66 @@ export function createTam(
       cloth.update(dt, wet ? 0 : wind[0], wet ? 0 : wind[1], time);
       actor.commit();
 
-      if (bits & HeroBit.lampSet) lamp.matrix.set(zero);
+      if (bits & HeroBit.lampSet) stand(lamp.matrix, floats, Hero.lampPos, LAMP_FOOT, 0, 1, 0);
       else carry(lamp.matrix, rig, hem[1], at.lamp);
       lamp.commit();
       for (let c = 0; c < 3; c++) light[c] = lamp.matrix[12 + c]! - (c === 1 ? 0.13 : 0);
       carry(satchel.matrix, rig, hem[0], at.satchel);
       satchel.commit();
-      const strikes = act === Act.strike || act === Act.heavy;
-      carry(striker.matrix, rig, strikes ? handR : hips, strikes ? at.hit : at.striker);
+      const strikes = act === Act.strike || act === Act.heavy || floats[Hero.charge]! > 0;
+      carry(striker.matrix, rig, strikes ? handR : hem[2], strikes ? at.hit : at.striker);
       striker.commit();
       const { open } = mover;
       const out = open > 0.01;
-      if (out || bits & HeroBit.planted) rolled.matrix.set(zero);
+      if (out) rolled.matrix.set(zero);
       else carry(rolled.matrix, rig, chest, at.rolled);
       rolled.commit();
-      if (out) {
+      stake.matrix.set(zero);
+      if (bits & HeroBit.planted) {
+        const { sun } = engine.environment;
+        const [x, y, z] = sun.direction;
+        stand(parasol.matrix, floats, Hero.parasolPos, SPIKE, x, y + 0.35, z);
+        stake.matrix.set(parasol.matrix);
+      } else if (out) {
         carry(parasol.matrix, rig, handR, at.hold);
         if (act === Act.glide || !(bits & HeroBit.guards))
-          upright(parasol.matrix, m, floats[Hero.bank]!);
+          upright(parasol.matrix, m, 0.1, floats[Hero.bank]!);
+        else upright(parasol.matrix, m, 3.4 * open, 0);
       }
+      stake.commit();
       parasol.update(open);
     },
   };
 }
 
-/** Turns the shaft over her head, tilted a little into the way she flies. */
-function upright(out: Float32Array, m: Motion, bank: number): void {
+/** How far the handles are above the ground when the lamp stands and the parasol is planted. */
+const LAMP_FOOT = 0.27;
+const SPIKE = 0.62;
+/** A thing on its own, its foot at `at` in the hero's data, its +Y along x, y, z. */
+function stand(
+  out: Float32Array,
+  floats: Float32Array,
+  at: number,
+  grip: number,
+  x: number,
+  y: number,
+  z: number,
+) {
+  const l = grip / Math.hypot(x, y, z);
+  out.set(
+    local(
+      [floats[at]! + x * l, floats[at + 1]! + y * l, floats[at + 2]! + z * l],
+      [x, y, z],
+      [0.3, 0, -1],
+    ),
+  );
+}
+
+/** Turns the shaft over her head and into the way she flies, or towards whom she guards against. */
+function upright(out: Float32Array, m: Motion, lean: number, bank: number): void {
   const [s, c] = [Math.sin(m.yaw), Math.cos(m.yaw)];
   const right = Math.sin(bank) * -0.7;
-  const ahead = 0.1 + 0.02 * Math.min(10, Math.hypot(m.vx, m.vz));
+  const ahead = lean + 0.02 * Math.min(10, Math.hypot(m.vx, m.vz));
   const made = local(
     [out[12]!, out[13]!, out[14]!],
     [c * right - s * ahead, 1, -s * right - c * ahead],

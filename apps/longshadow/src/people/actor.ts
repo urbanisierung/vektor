@@ -109,8 +109,8 @@ export function createParasol(engine: Engine, materials: Materials) {
   };
 }
 
-/** out = where a bone carries something: `at` in the rest pose, turned there by pitch, yaw, roll (see `local`). */
-export function carry(out: Float32Array, rig: Rig, bone: number, local: Float32Array): void {
+/** out = where a bone carries something: `at` in the rest pose, turned there by pitch, yaw, roll (`to`, see `local`). */
+export function carry(out: Float32Array, rig: Rig, bone: number, to: Float32Array): void {
   const { rest, world, at } = rig;
   const [x, y, z, w] = [
     world[bone * 4]!,
@@ -133,7 +133,7 @@ export function carry(out: Float32Array, rig: Rig, bone: number, local: Float32A
     for (let r = 0; r < 3; r++) {
       let v = 0;
       for (let k = 0; k < 3; k++) {
-        const l = local[c * 4 + k]! - (c === 3 ? rest[bone * 3 + k]! : 0);
+        const l = to[c * 4 + k]! - (c === 3 ? rest[bone * 3 + k]! : 0);
         v += m[k * 3 + r]! * l;
       }
       out[c * 4 + r] = v + (c === 3 ? at[bone * 3 + r]! : 0);
