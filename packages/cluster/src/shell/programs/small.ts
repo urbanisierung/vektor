@@ -21,7 +21,18 @@ const REFUSALS: Record<string, string> = {
   vim: "An editor with root is how /etc/hosts got a poem.",
 };
 
+/** On a node these need root, and whoever sits there is trusted with them. */
+const ALLOWED = new Set(["crictl", "etcdctl", "journalctl", "systemctl"]);
+
 export const sudo: Builtin = (args, context) => {
+  const [name = ""] = args;
+  if (ALLOWED.has(name) && context.shell.programs.has(name))
+    return context.shell.invoke(args, {
+      out: (t) => context.write(1, t),
+      err: (t) => context.write(2, t),
+      stdin: context.piped ? context.stdin : null,
+      signal: context.signal,
+    });
   const { history } = context.shell;
   const again = args[0] === "!!" || history.at(-1) === `sudo ${history.at(-2)}`;
   const why = again

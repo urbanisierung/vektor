@@ -26,11 +26,8 @@ const id = (text: string, length = 13): string => {
   return out.slice(0, length);
 };
 
-const annotation = (unit: string) => `hyperloaf.example/${unit}`;
-
 const stopped = (context: Context, unit: string): boolean =>
-  context.cluster.get(`node/${nodeOf(context)}`)?.metadata.annotations?.[annotation(unit)] ===
-  "stopped";
+  context.cluster.host(nodeOf(context))?.running(unit) === false;
 
 const podsOf = (context: Context): Manifest[] =>
   context.cluster.list("pod").filter((p) => p["spec"].nodeName === nodeOf(context));
@@ -260,10 +257,7 @@ export const systemctl: Builtin = ([command = "", ...args], context) => {
           "",
         ].join("\n"),
       );
-    } else
-      context.cluster.patch(`node/${nodeOf(context)}`, {
-        metadata: { annotations: { [annotation(unit)]: command === "stop" ? "stopped" : null } },
-      });
+    } else context.cluster.host(nodeOf(context))?.setRunning(unit, command !== "stop");
   }
   return code;
 };
@@ -281,46 +275,18 @@ export const journalctl: Builtin = (args, context) => {
       return 1;
     }
   }
-  const known = UNITS[unit];
-  if (!known) {
+  if (!UNITS[unit]) {
     context.write(
       unit ? 1 : 2,
       unit ? "-- No entries --\n" : "journalctl: say which: -u kubelet\n",
     );
     return unit ? 0 : 1;
   }
-  const node = nodeOf(context);
-  const stamp = (time: number) => `Mar 13 ${iso(time).slice(11, 19)} ${node}`;
-  const line = (time: number, text: string) => `${stamp(time)} ${unit}[${known[1]}]: ${text}`;
-  const lines = [
-    `${stamp(0)} systemd[1]: Started ${unit}.service - ${known[0]}.`,
-    ...(unit === "kubelet"
-      ? podsOf(context).flatMap((p) => {
-          const pod = `pod="${p.metadata.namespace}/${p.metadata.name}"`;
-          return [
-            line(1, `I0313 "SyncLoop ADD" source="api" ${pod}`),
-            ...((p["status"]?.containerStatuses ?? []) as Status[])
-              .filter((c) => c.state?.waiting)
-              .map((c) =>
-                line(
-                  context.cluster.now,
-                  `E0313 "Error syncing pod, skipping" err="${c.state!.waiting!.reason}: container ${c.name}" ${pod}`,
-                ),
-              ),
-          ];
-        })
-      : [line(1, 'level=info msg="containerd successfully booted in 0.042s"')]),
-    ...(stopped(context, unit)
-      ? [`${stamp(context.cluster.now)} systemd[1]: Stopped ${unit}.service - ${known[0]}.`]
-      : []),
-  ];
-  context.write(
-    1,
-    lines
-      .slice(Math.max(0, lines.length - count))
-      .map((l) => `${l}\n`)
-      .join(""),
-  );
+  const lines = context.cluster.host(nodeOf(context))?.journal(unit) ?? [];
+  const shown = lines.length
+    ? lines.slice(Math.max(0, lines.length - count))
+    : ["-- No entries --"];
+  context.write(1, shown.map((l) => `${l}\n`).join(""));
   return 0;
 };
 

@@ -1,20 +1,14 @@
+import { DOMAIN } from "../../baseline";
 import { PUBLIC_IP } from "../../network/addresses";
 import type { Builtin, Context } from "../types";
 
-/** As `Network.resolve` answers outside the cluster: public names of an Ingress, nothing else. */
+/** As `Network.resolve` answers outside the cluster. */
 export function address(context: Context, host: string): string | null {
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return host;
   if (host === "localhost") return "127.0.0.1";
   const name = host.replace(/\.$/, "");
-  const served = context.cluster
-    .list("ingress")
-    .some((ingress) =>
-      ingress["spec"].rules?.some(
-        ({ host: rule }: { host?: string }) =>
-          rule === name || (rule?.startsWith("*.") && name.endsWith(rule.slice(1))),
-      ),
-    );
-  return served ? PUBLIC_IP : null;
+  // As the public name server has it: one entry for all names of the company.
+  return name === DOMAIN || name.endsWith(`.${DOMAIN}`) ? PUBLIC_IP : null;
 }
 
 export const dig: Builtin = (args, context) => {

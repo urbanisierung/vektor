@@ -12,7 +12,9 @@ const WASM =
   process.env["KUBECTL_WASM"] ?? new URL("../../kubectl/dist/kubectl.wasm.gz", import.meta.url);
 
 let loading: Promise<Kubectl> | undefined;
-const load = (): Promise<Kubectl> => (loading ??= createKubectl(gunzipSync(readFileSync(WASM))));
+/** The original kubectl, loaded once. */
+export const kubectlProgram = (): Promise<Kubectl> =>
+  (loading ??= createKubectl(gunzipSync(readFileSync(WASM))));
 
 export const baseline = (): Cluster => createCluster({ apps: APPS, manifests: BASELINE });
 
@@ -57,7 +59,7 @@ export async function kubectl(
     signal,
   }: Options = {},
 ): Promise<{ code: number; out: string }> {
-  const program = await load();
+  const program = await kubectlProgram();
   const files = new Files();
   files.write("/root/.kube/config", config(user, namespace));
   for (const [path, text] of Object.entries(given)) files.write(`/root/${path}`, text);
