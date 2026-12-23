@@ -529,7 +529,6 @@ export const TRAFFIC_JAM: Incident = {
       title: "Scales by Itself, Unless",
       place: "noc",
       alert: "WARNING hpa/mailer: target <unknown>/70%, 1 replica, thousands of mails",
-      waitsFor: "HPA controller (missing cpu request gives <unknown>, FailedGetResourceMetric)",
       fault: [
         {
           apply: {

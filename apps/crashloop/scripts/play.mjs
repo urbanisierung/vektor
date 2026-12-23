@@ -47,7 +47,7 @@ const see = (words, where = "#hud", timeout = 60_000) =>
       ([text, part]) =>
         [...document.querySelectorAll(part)].some((n) => new RegExp(text).test(n.textContent)),
       [words, where],
-      { timeout },
+      { timeout, polling: 200 },
     )
     .then(() => check(true, `sees "${words}"`))
     .catch(() => check(false, `sees "${words}" in ${where}`));
@@ -59,7 +59,7 @@ const type = async (line, wanted) => {
     .waitForFunction(
       ([text, rows]) => new RegExp(text).test(document.querySelector(rows).textContent),
       [wanted, ROWS],
-      { timeout: 60_000 },
+      { timeout: 60_000, polling: 200 },
     )
     .then(() => true)
     .catch(() => false);
@@ -110,6 +110,26 @@ try {
       budget.held.push(call);
       budget.done();
       return 0;
+    };
+    // A canvas picture that is never drawn keeps the browser's compositor busy: hand out a spare one.
+    const current = GPUCanvasContext.prototype.getCurrentTexture;
+    const configure = GPUCanvasContext.prototype.configure;
+    let config;
+    let spare;
+    GPUCanvasContext.prototype.configure = function (c) {
+      config = c;
+      configure.call(this, c);
+    };
+    GPUCanvasContext.prototype.getCurrentTexture = function () {
+      if (window.drawing) return current.call(this);
+      const { width, height } = this.canvas;
+      if (spare?.width !== width || spare.height !== height)
+        spare = config.device.createTexture({
+          size: [width, height],
+          format: config.format,
+          usage: config.usage ?? GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+      return spare;
     };
   });
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&fixed&example`);
