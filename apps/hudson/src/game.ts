@@ -1,13 +1,13 @@
 import type { Engine } from "@vektor/engine";
 import { openCity } from "@vektor/hudson-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
-import { createCamera } from "./aircraft/camera";
-import { createAircraft } from "./aircraft/model";
+import { createAircraft } from "./aircraft";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
 import { createSky } from "./sky";
+import { loadSurfaces } from "./surfaces";
 import { advance, createWeather } from "./weather";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
@@ -25,17 +25,18 @@ export async function create(
   const weather = createWeather(params);
   const settings = loadSettings();
   const city = openCity(sim);
-  await createGround(engine, city);
-  const stream = createStream(engine, city);
-  const camera = createCamera(engine.camera, sim);
-  const parts: Part[] = [createSky(engine, params), createAircraft(engine, sim)];
+  const [textures] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
+  // `?hangar`: without the city, for quick stills of the aircraft.
+  const stream = params.has("hangar") ? null : createStream(engine, city);
+  const aircraft = createAircraft({ engine, sim, city, weather, textures, params });
+  const parts: Part[] = [createSky(engine, params)];
   let play: ReturnType<typeof createPlay> | undefined;
   if (still) {
     document.getElementById("loading")?.remove();
     // A still waits for everything that it can see.
     sim.view(1);
-    camera.update(0);
-    await stream.settle(params);
+    aircraft.update(0, 0);
+    await stream?.settle(params);
   } else {
     const root = document.getElementById("hud")!;
     play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
@@ -46,9 +47,11 @@ export async function create(
     controls: (out) => play?.controls(out),
     update({ dt, time }) {
       advance(weather, session.paused ? 0 : dt);
-      camera.update(dt);
+      // Lamps that move or burn by the hour are put there anew by every part.
+      engine.lights.count = 0;
+      aircraft.update(dt, time);
       if (play && settings.reducedMotion) engine.camera.roll = 0;
-      stream.update();
+      stream?.update();
       for (const part of parts) part.update(dt, time);
       play?.update(dt);
     },

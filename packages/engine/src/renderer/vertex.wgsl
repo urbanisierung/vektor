@@ -93,8 +93,20 @@ fn cofactor(m: mat4x4f) -> mat3x3f {
   );
 }
 
+// The w of the first three columns is no part of the matrix, see `precise_offset`.
 fn world_position(m: mat4x4f, position: vec3f) -> vec4f {
-  return m * vec4f(position, 1.0);
+  return vec4f((m * vec4f(position, 1.0)).xyz, m[3].w);
+}
+
+// `Transforms` may hold a second translation in the w of the first three columns: from the camera, for
+// things an arm's length away. Kilometres from the origin a world position in f32 has steps of a millimetre.
+fn precise_offset(m: mat4x4f) -> vec3f {
+  return vec3f(m[0].w, m[1].w, m[2].w);
+}
+// Under the main camera's matrix, whose translation then plays no part: the camera itself lands at (0, 0, near, 0).
+fn precise_clip(view_proj: mat4x4f, m: mat4x4f, position: vec3f) -> vec4f {
+  let from_camera = (m * vec4f(position, 0.0)).xyz + precise_offset(m);
+  return view_proj * vec4f(from_camera, 0.0) + vec4f(0.0, 0.0, g.near, 0.0);
 }
 
 // Seconds of this frame and of the last, in the geometry header (geometry.ts).
@@ -155,7 +167,11 @@ fn vary(in: Pulled) -> Varying {
   let scale = max(vec3f(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3f(1e-6));
   let rotation = mat3x3f(m[0].xyz / scale.x, m[1].xyz / scale.y, m[2].xyz / scale.z);
   var out: Varying;
-  out.clip = select(vec4f(0.0), clip_position(world), in.valid);
+  var clip = clip_position(world);
+  if any(precise_offset(m) != vec3f(0.0)) {
+    clip = precise_clip(g.view_proj, m, in.position);
+  }
+  out.clip = select(vec4f(0.0), clip, in.valid);
   out.world = world.xyz;
   out.normal = cofactor(m) * in.normal;
   out.object = in.position * scale;
