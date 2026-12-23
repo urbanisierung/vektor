@@ -205,8 +205,8 @@ impl Ways {
             cost: [[FAR; N]; N],
             first: [[u16::MAX; N]; N],
         };
-        for i in 0..N {
-            ways.cost[i][i] = 0;
+        for (i, row) in ways.cost.iter_mut().enumerate() {
+            row[i] = 0;
         }
         for (i, l) in LINKS.iter().enumerate() {
             let mut cost = u16::from(l.ticks) + if dry && l.wet { WET } else { 0 };

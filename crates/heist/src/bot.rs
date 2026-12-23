@@ -246,8 +246,8 @@ impl Bots {
                 }
                 self.brains[seat].crewed = team;
                 let mut others = 0_u32;
-                for s in 0..SEATS {
-                    let t = self.brains[s].target;
+                for (s, brain) in self.brains.iter().enumerate() {
+                    let t = brain.target;
                     if s != seat && game.flies(s) && usize::from(t) < TERMINALS {
                         others += 1 << (4 * t);
                     }

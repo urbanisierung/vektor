@@ -62,7 +62,12 @@ impl State {
     fn new() -> Self {
         let client = Client::new();
         let mut boxes = [0.0; MAX_BOXES * BOX];
-        for (out, b) in boxes.chunks_exact_mut(BOX).zip(client.world.level.boxes()) {
+        for (out, b) in boxes
+            .as_chunks_mut::<BOX>()
+            .0
+            .iter_mut()
+            .zip(client.world.level.boxes())
+        {
             out[..3].copy_from_slice(&b.center.to_array());
             out[3..6].copy_from_slice(&b.half.to_array());
             out[6..10].copy_from_slice(&b.rot.to_array());
@@ -86,7 +91,12 @@ impl State {
     fn step(&mut self) {
         self.client.step(self.input);
         for e in self.client.events() {
-            let Some(out) = self.events.chunks_exact_mut(EVENT).nth(self.event_len) else {
+            let Some(out) = self
+                .events
+                .as_chunks_mut::<EVENT>()
+                .0
+                .get_mut(self.event_len)
+            else {
                 break;
             };
             out[0] = e.kind as u32 as f32;
@@ -110,7 +120,7 @@ impl State {
                 continue;
             }
             mats[..16].copy_from_slice(&car.body_matrix().to_cols_array());
-            for (w, out) in mats[16..].chunks_exact_mut(16).enumerate() {
+            for (w, out) in mats[16..].as_chunks_mut::<16>().0.iter_mut().enumerate() {
                 out.copy_from_slice(&car.wheel_matrix(w).to_cols_array());
             }
             let along = car.vel.dot(car.forward());

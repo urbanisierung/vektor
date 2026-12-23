@@ -22,7 +22,7 @@ impl Host for Tag {
     }
 
     fn draw(view: &View<'_, Self>, _: &Solids, _: Input, floats: &mut [f32], words: &mut [u32]) {
-        for (seat, out) in floats.chunks_exact_mut(RUNNER).enumerate() {
+        for (seat, out) in floats.as_chunks_mut::<RUNNER>().0.iter_mut().enumerate() {
             let (from, to, alpha) = view.of(seat);
             let (a, b) = (&from.runners[seat], &to.runners[seat]);
             out.fill(0.0);

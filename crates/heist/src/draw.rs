@@ -60,7 +60,7 @@ impl Host for Heist {
         let (seats, rest) = floats.split_at_mut(GUNS_AT);
         let (guns, rest) = rest.split_at_mut(NODES * GUN);
         let (rovers, bolts) = rest.split_at_mut(ROVERS * ROVER);
-        for (seat, out) in seats.chunks_exact_mut(SEAT).enumerate() {
+        for (seat, out) in seats.as_chunks_mut::<SEAT>().0.iter_mut().enumerate() {
             let (from, to, alpha) = view.of(seat);
             let (a, b) = (&from.drones[seat], &to.drones[seat]);
             out.fill(0.0);
@@ -95,7 +95,7 @@ impl Host for Heist {
                     && usize::from(game.operators[*s].node) == node
             })
         };
-        for (i, out) in guns.chunks_exact_mut(GUN).enumerate() {
+        for (i, out) in guns.as_chunks_mut::<GUN>().0.iter_mut().enumerate() {
             let who = operator(i);
             let (from, to, alpha) = who.map_or(view.world(), |seat| view.of(seat));
             let (a, b) = (&from.guns[i], &to.guns[i]);
@@ -118,7 +118,7 @@ impl Host for Heist {
             let emp = who.map_or(b.emp, |seat| to.operators[seat].emp);
             out[12] = 1.0 - f32::from(emp) / f32::from(weapon::EMP_COOLDOWN);
         }
-        for (i, out) in rovers.chunks_exact_mut(ROVER).enumerate() {
+        for (i, out) in rovers.as_chunks_mut::<ROVER>().0.iter_mut().enumerate() {
             let who = operator(TURRETS + i);
             let (from, to, alpha) = who.map_or(view.world(), |seat| view.of(seat));
             let (a, b) = (&from.rovers[i], &to.rovers[i]);
@@ -135,7 +135,7 @@ impl Host for Heist {
             }
         }
         let (from, to, alpha) = view.world();
-        for (i, out) in bolts.chunks_exact_mut(BOLT).enumerate() {
+        for (i, out) in bolts.as_chunks_mut::<BOLT>().0.iter_mut().enumerate() {
             let (a, b) = (&from.bolts[i], &to.bolts[i]);
             out.fill(0.0);
             if b.from == 0 || b.burst > 0 {

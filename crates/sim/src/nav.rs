@@ -368,9 +368,9 @@ mod tests {
     #[test]
     fn every_waypoint_reaches_every_other() {
         let nav = Nav::new(&Level::deck9());
-        for a in 0..NODES {
-            for b in 0..NODES {
-                assert!(nav.apart[a][b] < 400.0, "{a} {b}: {}", nav.apart[a][b]);
+        for (a, row) in nav.apart.iter().enumerate() {
+            for (b, way) in row.iter().enumerate() {
+                assert!(*way < 400.0, "{a} {b}: {way}");
             }
         }
     }
