@@ -216,9 +216,6 @@ export function createBeyond(
       structOf(vertexShader, "MaterialData") +
       before(surfaceShader, "surface") +
       functionOf(shadeShader, "weathered") +
-      "const MATERIAL = 0xffffffffu;\n" +
-      functionOf(shadeShader, "kept_uncut") +
-      functionOf(shadeShader, "two_sided") +
       landShader +
       drawShader;
     const { common } = ctx;
