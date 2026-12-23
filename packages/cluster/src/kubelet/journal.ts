@@ -47,15 +47,22 @@ const bare = (id = ""): string => id.replace("containerd://", "");
 export class Journal implements Notes {
   private readonly host: Host;
   private readonly now: () => number;
+  private readonly isOld: () => boolean;
   private readonly events: Recorder;
   /** Why the API server does not answer; undefined while it does. */
   private readonly trouble: () => string | undefined;
   private complained = -Infinity;
   private readonly clocks = { kubelet: new Clock(), containerd: new Clock() };
 
-  constructor(host: Host, now: () => number, events: Recorder, trouble: () => string | undefined) {
+  constructor(
+    host: Host,
+    store: { readonly now: number; readonly uptime: number },
+    events: Recorder,
+    trouble: () => string | undefined,
+  ) {
     this.host = host;
-    this.now = now;
+    this.now = () => store.now;
+    this.isOld = () => store.uptime > 0;
     this.events = events;
     this.trouble = trouble;
   }
@@ -122,7 +129,7 @@ export class Journal implements Notes {
       node: node.name,
     });
     // The cluster is older than its first second.
-    const trouble = this.now() > 0 ? this.trouble() : undefined;
+    const trouble = this.isOld() ? this.trouble() : undefined;
     if (trouble)
       this.kubelet("E", "kubelet_node_status.go:108", "Unable to register node with API server", {
         err: failure("Post", "/api/v1/nodes", trouble),

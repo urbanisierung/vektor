@@ -136,7 +136,7 @@ export function componentApp(plane: Plane, role: Role): App {
     };
     c.memory["component"] = component;
     plane.components.set(role.name, component);
-    if (c.now === 0) lead(c, component);
+    if (c.uptime === 0) lead(c, component);
   }
 
   const lock = `kube-system/${role.name}`;
@@ -169,13 +169,13 @@ export function componentApp(plane: Plane, role: Role): App {
     component.leads = true;
     component.renewedAt = c.now;
     if (!component.elects) return;
-    if (c.now === 0)
+    if (c.uptime === 0)
       say("I", "leaderelection.go:360", "Attempting to acquire leader lease...", { lock });
     say("I", "leaderelection.go:375", "Successfully acquired lease", { lock });
     if (!plane.store.get("namespace", "", "kube-system")) return;
     write(component);
     const lease = read();
-    if (lease && c.now > 0) plane.ground.elected(lease, `${component.identity} became leader`);
+    if (lease && c.uptime > 0) plane.ground.elected(lease, `${component.identity} became leader`);
   }
 
   /** Why the API server does not take the lease. */

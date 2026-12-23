@@ -1,5 +1,5 @@
 /** Small things that all three incidents use. */
-import type { App, Container, Manifest } from "@vektor/cluster";
+import { type App, type Container, type Manifest, START } from "@vektor/cluster";
 import type { Character } from "../../format";
 
 /** Images of our own `apps`: the registry knows those only by their short name. */
@@ -10,7 +10,7 @@ export const own = (name: string, tag: string): string =>
 
 /** "2026-03-13 08:00:05", as many small programs write it. */
 export const time = (c: Container): string =>
-  new Date(Date.UTC(2026, 2, 13, 8) + c.now * 1000).toISOString().slice(0, 19).replace("T", " ");
+  new Date(START + c.now * 1000).toISOString().slice(0, 19).replace("T", " ");
 
 export const text = (stdout: string, code = 0) =>
   code === 0 ? { code, stdout, stderr: "" } : { code, stdout: "", stderr: stdout };

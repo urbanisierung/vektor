@@ -112,7 +112,7 @@ function start(c: Container): void {
   c.log("==> Vault server started! Log data will stream in below:\n");
   log(c, "INFO", 'proxy environment: http_proxy="" https_proxy="" no_proxy=""');
   log(c, "INFO", "core: Initializing version history cache for core");
-  if (!stateOf(c) && c.now < SET_UP) {
+  if (!stateOf(c) && c.uptime < SET_UP) {
     baselineState(c);
     unsealed(c);
   }

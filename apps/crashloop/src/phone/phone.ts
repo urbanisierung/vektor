@@ -32,6 +32,8 @@ export interface Phone {
   readonly ringing: boolean;
   acknowledge(): void;
   take(said: Said): void;
+  /** Seconds since midnight. */
+  time(clock: number): void;
   typing(who: CharacterId, on: boolean): void;
   update(view: StoryView): void;
   shown(visible: boolean): void;
@@ -519,9 +521,12 @@ export function createPhone(
       return pages > 0;
     },
     acknowledge,
+    time(now) {
+      clock = now;
+      const text = clockText(clock);
+      if (time.textContent !== text) time.textContent = text;
+    },
     take(said) {
-      clock = said.clock;
-      time.textContent = clockText(clock);
       typists.delete(said.who);
       if (said.via === "page") {
         pages += 1;

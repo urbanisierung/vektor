@@ -159,8 +159,8 @@ export function serve(
     story = new Story({
       content: load(example),
       save,
-      create(apps) {
-        const next = create(apps);
+      create(apps, start) {
+        const next = create(apps, start);
         ({ user } = next);
         const stood = stand(next);
         worlds.set(stood, next);

@@ -30,8 +30,8 @@ async function shift(save?: Save, content = contentOf([EXAMPLE])) {
   const { page, worker } = ports();
   const make: MakeWorld = (_seed, progress) => {
     progress(1, 1);
-    return (apps) => {
-      const cluster = createCluster({ apps: [...APPS, ...apps], manifests: BASELINE });
+    return (apps, start) => {
+      const cluster = createCluster({ apps: [...APPS, ...apps], manifests: BASELINE, start });
       cluster.advance(60);
       const terminal = (user: string, host: string) =>
         createTerminal({ cluster, kubectl: program, user, host });
@@ -168,6 +168,11 @@ test("the building's clock shows what the problem says", async () => {
     await s.pass(20);
     const page = s.lines.findLast((l) => l.text === problems[problem]!.alert)!;
     expect(Math.floor(page.clock / 60)).toBe(minutes);
+    // The machines and the logs have the same clock.
+    const [, hours, mins] = /(\d\d):(\d\d):/.exec(await s.type("date"))!;
+    expect(Math.abs(Number(hours) * 60 + Number(mins) - minutes)).toBeLessThanOrEqual(1);
+    const lease = s.client.view.get("kube-system/lease/kube-scheduler")!;
+    expect(lease["spec"].renewTime.slice(0, 13)).toBe(`2026-03-13T${hours}`);
   }
 }, 120_000);
 

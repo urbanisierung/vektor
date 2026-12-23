@@ -24,7 +24,7 @@ export interface Manifest {
 export type Ref = string;
 
 export interface Cluster {
-  /** Seconds since the start. */
+  /** The time: seconds since `START`, the midnight before. */
   readonly now: number;
   /** Runs controllers, kubelets and apps, in steps of one second. */
   advance(seconds: number): void;
@@ -171,7 +171,10 @@ export interface Container {
   file(path: string): string | undefined;
   /** Seconds since the start of this container. */
   readonly age: number;
+  /** The time, as in `Cluster.now`. */
   readonly now: number;
+  /** Seconds since the cluster was made. */
+  readonly uptime: number;
   /** Lost at a restart. */
   readonly memory: Record<string, unknown>;
   /** What is on the volume that is mounted at `path`: survives with the volume. Undefined without one. */
@@ -214,7 +217,9 @@ export class ApiError extends Error {
 export interface ClusterOptions {
   seed?: number;
   apps: readonly App[];
-  /** Applied in this order at second 0. */
+  /** `Cluster.now` at the beginning: the time of day in seconds. Default 08:00. */
+  start?: number;
+  /** Applied in this order in the first second. */
   manifests: readonly Manifest[];
 }
 

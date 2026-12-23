@@ -17,7 +17,10 @@ import {
   type Stage,
   step,
   type Talk,
+  startOf,
   type TalkOption,
+  timeOfDay,
+  waitFor,
 } from "@vektor/incidents";
 import { type Content, isOpen, problemsOf, tierOf } from "./content";
 import { harmed, healthy } from "./health";
@@ -36,7 +39,7 @@ export interface StoryOptions {
   /** The player's name in RBAC. */
   user: string;
   /** A cluster on a good day. */
-  create(apps: readonly App[]): StoryWorld;
+  create(apps: readonly App[], start: number): StoryWorld;
   /** The building now shows this one. Terminals start anew. */
   adopt(world: StoryWorld): void;
   /** kubectl is there: checks that need it can be asked. */
@@ -60,13 +63,6 @@ const OFFER = 60;
 const PATIENCE = 180;
 /** Milliseconds for a check with kubectl. One that took longer was cut off and says nothing. */
 const CUT_OFF = 4000;
-/** The shift starts at 3 a.m., of course. */
-const SHIFT = 3 * 3600;
-const DAY = 86_400;
-const clockOf = ({ clock }: Problem): number | undefined => {
-  const [hours, minutes] = clock?.split(":").map(Number) ?? [];
-  return hours === undefined ? undefined : hours * 3600 + minutes! * 60;
-};
 const TYPING = 2.5;
 
 const emptyScore = (par: number): Score => ({ hints: 0, commands: 0, par, seconds: 0, harmed: [] });
@@ -102,8 +98,7 @@ export class Story {
   private score = emptyScore(0);
   private talks = new Map<string, Open>();
   private offer: string | null = null;
-  /** The building's clock at second 0 of `now`. */
-  private midnight = SHIFT;
+  /** Seconds played. The time of day is the cluster's. */
   private now = 0;
   /** `talk`: goes on when a problem is solved. */
   private queue: { at: number; run(): void; talk: boolean }[] = [];
@@ -119,7 +114,7 @@ export class Story {
 
   constructor(private readonly options: StoryOptions) {
     this.save = structuredClone(options.save ?? emptySave());
-    this.world = options.create([]);
+    this.world = options.create([], startOf());
     options.adopt(this.world);
     this.roam();
   }
@@ -228,16 +223,15 @@ export class Story {
     this.options.changed();
     await breathe();
     try {
-      const world = this.options.create(incident.apps ?? []);
+      const world = this.options.create(incident.apps ?? [], startOf(incident));
       await this.prepare(world, incident, epoch);
       const problem = this.problem!;
       if (epoch !== this.epoch) return;
+      waitFor(world.cluster, problem);
       applyChanges(world.cluster, problem.fault);
       world.cluster.advance(problem.settle ?? 60);
       this.world = world;
       this.options.adopt(world);
-      const clocks = this.problems.slice(0, this.index + 1).map(clockOf);
-      this.midnight = (clocks.findLast((c) => c !== undefined) ?? SHIFT) - this.now + DAY;
       if (this.index === 0) this.speak(incident.opening, 1);
       this.broken();
     } catch (error) {
@@ -269,6 +263,7 @@ export class Story {
     }
     const earlier = this.problems.slice(0, this.index);
     for (const [i, problem] of earlier.entries()) {
+      waitFor(cluster, problem);
       applyChanges(cluster, problem.fault);
       cluster.advance(problem.settle ?? 60);
       for (const [n, what] of problem.solution.entries()) {
@@ -290,8 +285,6 @@ export class Story {
   /** The player's turn begins. */
   private broken(): void {
     const problem = this.problem!;
-    const ahead = (clockOf(problem) ?? 0) - ((this.midnight + this.now) % DAY);
-    if (problem.clock && ahead > 0) this.midnight += ahead;
     this.phase = "broken";
     this.hints = 0;
     this.epoch++;
@@ -377,6 +370,7 @@ export class Story {
     const problem = this.problem!;
     this.phase = "breaking";
     try {
+      waitFor(this.world.cluster, problem);
       applyChanges(this.world.cluster, problem.fault);
       this.rush = problem.settle ?? 60;
       if (this.rush === 0) this.broken();
@@ -409,7 +403,7 @@ export class Story {
   }
 
   private renew(): void {
-    this.world = this.options.create([]);
+    this.world = this.options.create([], startOf());
     this.options.adopt(this.world);
     this.roam();
   }
@@ -454,7 +448,7 @@ export class Story {
   }
 
   private emit(line: Omit<Said, "n" | "clock">): void {
-    this.options.said({ ...line, n: ++this.numbers, clock: (this.midnight + this.now) % DAY });
+    this.options.said({ ...line, n: ++this.numbers, clock: timeOfDay(this.world.cluster.now) });
   }
 
   /** Says lines one after the other, `first` seconds from now. Returns when the last one is said. */

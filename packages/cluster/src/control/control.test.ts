@@ -201,10 +201,11 @@ test("a CronJob makes Jobs and forgets old ones", () => {
 });
 
 test("cron schedules", () => {
-  // Second 0 is Friday, 8:00.
-  expect(nextRun("0 6 * * *", 0)).toBe(22 * 3600);
-  expect(nextRun("*/15 8-10 * * fri", 60)).toBe(15 * 60);
-  expect(nextRun("0 0 1 jan *", 0)).toBe((Date.UTC(2027, 0, 1) - Date.UTC(2026, 2, 13, 8)) / 1000);
+  // Second 0 is Friday, 0:00.
+  const morning = 8 * 3600;
+  expect(nextRun("0 6 * * *", morning)).toBe(30 * 3600);
+  expect(nextRun("*/15 8-10 * * fri", morning + 60)).toBe(morning + 15 * 60);
+  expect(nextRun("0 0 1 jan *", 0)).toBe((Date.UTC(2027, 0, 1) - Date.UTC(2026, 2, 13)) / 1000);
   expect(nextRun("0 0 31 2 *", 0)).toBeUndefined();
   expect(cronError("0 25 * * *")).toBe("end of range (25) above maximum (23): 25");
   expect(cronError("0 6 * *")).toContain("expected exactly 5 fields, found 4");

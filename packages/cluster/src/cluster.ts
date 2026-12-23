@@ -131,8 +131,15 @@ function guarded(api: Api, plane: Plane): Api {
 const planes = new WeakMap<Cluster, Plane>();
 export const planeOf = (cluster: Cluster): Plane => planes.get(cluster)!;
 
-export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cluster {
-  const store = new Store(new Random(seed));
+const MORNING = 8 * 3600;
+
+export function createCluster({
+  seed = 1,
+  start = MORNING,
+  apps,
+  manifests,
+}: ClusterOptions): Cluster {
+  const store = new Store(new Random(seed), start);
   const events = new Recorder(store);
   const objects = new Objects(store);
   const plane: Plane = new Plane({

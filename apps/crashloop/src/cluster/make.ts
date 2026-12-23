@@ -29,17 +29,18 @@ export interface World {
 export type MakeWorld = (
   seed: number | undefined,
   progress: Progress,
-) => (apps: readonly App[]) => World;
+) => (apps: readonly App[], start: number) => World;
 
 /** Seconds until the baseline stands: the player finds it running. */
 const WARM_UP = 60;
 
 export const makeWorld: MakeWorld = (seed, progress) => {
   const kubectl = lazily(() => loadKubectl(wasm, progress));
-  return (apps) => {
+  return (apps, start) => {
     const cluster = createCluster({
       apps: [...APPS, ...apps],
       manifests: BASELINE,
+      start,
       ...(seed !== undefined && { seed }),
     });
     cluster.advance(WARM_UP);

@@ -30,4 +30,5 @@ Pure parts tested. `play out/` grows into a run through the first incident in th
   Looking at a prop must send `cluster.deed({ type: "find", prop: id })`, or errands stop there. For text use `hud.quest.say(...)`.
 - Pages lie on stands beside each `shelf` spot (`book/stands.ts`), screens glow from `terminal/screens.ts` (seven pictures of 512 x 316).
 - Stars: solved, no hint, at most twice the authors' commands plus five, nothing healthy broken (`story/health.ts`).
+- **One clock:** `Cluster.now` is the time of day in seconds. `startOf` and `waitFor` (`packages/incidents/src/clock.ts`) set it from `Problem.clock`, without one the shift starts at 03:00.
 - Machines show a label when one looks at them (`play/label.ts`, from `machines.inspect`). Not done: `inspect` of props, a printer in the world, dialogs by gamepad.

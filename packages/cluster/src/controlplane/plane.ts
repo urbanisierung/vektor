@@ -137,7 +137,7 @@ export class Plane {
 
   /** After everything else in a second: the API server shows what its etcd has. */
   step(): void {
-    if (this.store.now === NIGHT) this.remember();
+    if (this.store.uptime === NIGHT) this.remember();
     if (this.served && !this.serving) this.ground.hangUp();
     this.served = this.serving;
     if (!this.managed || !this.serving || !this.stored) return;

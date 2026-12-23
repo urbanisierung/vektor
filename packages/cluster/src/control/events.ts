@@ -13,7 +13,7 @@ export interface Source {
 export class Recorder {
   private readonly store: Store;
   private readonly known = new Map<string, string>();
-  private swept = 0;
+  private swept = -Infinity;
   constructor(store: Store) {
     this.store = store;
   }

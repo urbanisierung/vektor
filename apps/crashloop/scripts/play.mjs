@@ -175,6 +175,13 @@ try {
 
   await page.keyboard.press("KeyE");
   await page.locator(ROWS).waitFor({ timeout: 20_000 });
+  // One clock for the phone and the machines; a minute may end in between.
+  const [hours, minutes] = (await page.locator(".phone-time").textContent()).split(":").map(Number);
+  const near = [0, 1].map((more) => {
+    const at = hours * 60 + minutes + more;
+    return `${String(Math.floor(at / 60) % 24).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`;
+  });
+  await type("date", `13 Mar 2026 (${near.join("|")}):`);
   await type("kubectl get pods -n console", "console-backend-\\S+\\s+0/1");
   await type(
     "kubectl logs -n console deploy/console-backend | grep FATAL",

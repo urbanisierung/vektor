@@ -9,6 +9,7 @@ import { Mounts, type Volume } from "./volumes";
 /** What a process needs from the world around it. */
 export interface World {
   now(): number;
+  uptime(): number;
   pod(): Manifest;
   dial(host: string, port: number, message: Message): Reply;
   resolve(host: string): Resolved;
@@ -71,6 +72,9 @@ export class Process implements Container {
   }
   get now(): number {
     return this.world.now();
+  }
+  get uptime(): number {
+    return this.world.uptime();
   }
   get age(): number {
     return this.now - this.startedAt;

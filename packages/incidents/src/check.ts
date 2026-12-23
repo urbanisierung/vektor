@@ -1,4 +1,5 @@
 /** Plays the content against a cluster, as a player would, and says what does not work. */
+import { startOf, waitFor } from "./clock";
 import type { App, Cluster, Terminal } from "@vektor/cluster";
 import { applyChanges, evaluate, runLine } from "./evaluate";
 import type { Check, Grant, Incident, Problem, Step, TalkOption, TerminalId } from "./format";
@@ -17,8 +18,8 @@ export interface Stage {
 }
 
 export interface PlayOptions {
-  /** `apps` are those of the incident, to be added to the usual ones. */
-  create(apps: readonly App[]): Stage | Promise<Stage>;
+  /** `apps` are those of the incident, to be added to the usual ones; `start` is for `ClusterOptions`. */
+  create(apps: readonly App[], start: number): Stage | Promise<Stage>;
 }
 
 export interface Report {
@@ -136,6 +137,7 @@ export async function playProblem(
   const report = (solved: boolean) => ({ findings, solved });
   const settle = problem.settle ?? 60;
   try {
+    waitFor(cluster, problem);
     applyChanges(cluster, problem.fault);
     cluster.advance(settle);
     for (const failed of await failing(stage, problem.symptoms))
@@ -242,7 +244,7 @@ function recordEtcd(stage: Stage, calls: Call[]): void {
 
 /** A fresh stage, settled, with the incident's setup. */
 async function prepare(incident: Incident, { create }: PlayOptions): Promise<Stage> {
-  const stage = await create(incident.apps ?? []);
+  const stage = await create(incident.apps ?? [], startOf(incident));
   const { cluster } = stage;
   const unready = () =>
     cluster

@@ -1,5 +1,5 @@
 /** Everything that lies over the world except the menu and the terminals, and what of it is kept. */
-import type { PageId } from "@vektor/incidents";
+import { type PageId, timeOfDay } from "@vektor/incidents";
 import { type Book, createBook } from "../book/book";
 import type { ClusterClient } from "../cluster/client";
 import { el } from "../dom";
@@ -141,6 +141,7 @@ export function createHud(
     }
   };
 
+  cluster.view.onChange(() => phone.time(timeOfDay(cluster.view.now)));
   cluster.onStory({
     said: (line) => phone.take(line),
     typing: (who, is) => phone.typing(who, is),
