@@ -19,14 +19,14 @@ interface Held extends Joint {
   m: Float64Array;
 }
 
-const ROOM = 64;
+const ROOM = 128;
 
 export function createRig(engine: Engine, craft: Craft) {
   const transforms = engine.createTransforms(ROOM);
   const data = new Float32Array(ROOM * 16);
   const joints: Held[] = [];
   const panes: { pane: Pane; joint: Held; wanted: boolean }[] = [];
-  const batches: { batch: { visible: boolean }; group: Group }[] = [];
+  const batches: { batch: { visible: boolean }; group: Group; wanted: boolean }[] = [];
   let shown = true;
 
   /** `inside`: only from the cockpit. `outside`: only from elsewhere. */
@@ -124,6 +124,7 @@ export function createRig(engine: Engine, craft: Craft) {
     root,
     /** `at` and `axis` in the parent's axes, which are the aircraft's unless the parent has turned. Meshes on a joint are built around `at`. */
     joint,
+    /** Returns a switch that hides it apart from its group. */
     add(
       mesh: MeshData,
       material: MaterialId,
@@ -132,8 +133,8 @@ export function createRig(engine: Engine, craft: Craft) {
         group = "always" as Group,
         shadow = true,
       }: { on?: Joint; group?: Group; shadow?: boolean } = {},
-    ): void {
-      if (mesh.indices.length === 0) return;
+    ): { show(wanted: boolean): void } {
+      if (mesh.indices.length === 0) return { show() {} };
       const batch = engine.addBatch({
         mesh: engine.addMesh(mesh),
         material,
@@ -141,7 +142,13 @@ export function createRig(engine: Engine, craft: Craft) {
         instances: new Uint32Array([on.index]),
         castsShadow: shadow,
       });
-      batches.push({ batch, group });
+      const entry = { batch, group, wanted: true };
+      batches.push(entry);
+      return {
+        show(wanted: boolean): void {
+          entry.wanted = wanted;
+        },
+      };
     },
     /** Its `visible` is the rig's to write; use `show` below. */
     pane(desc: PaneDesc, on: Joint = root) {
@@ -170,8 +177,8 @@ export function createRig(engine: Engine, craft: Craft) {
       }
       transforms.write(data);
       for (let i = 0; i < batches.length; i++) {
-        const { batch, group } = batches[i]!;
-        const on = shown && (group === "always" || (group === "inside") === inside);
+        const { batch, group, wanted } = batches[i]!;
+        const on = shown && wanted && (group === "always" || (group === "inside") === inside);
         if (batch.visible !== on) batch.visible = on;
       }
       for (let i = 0; i < panes.length; i++) {

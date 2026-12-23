@@ -24,11 +24,11 @@ export async function create(
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
   const city = openCity(sim);
-  const [textures] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
+  const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar") ? null : createStream(engine, city);
   const weather = createWeather(params);
-  const aircraft = createAircraft({ engine, sim, city, weather, textures, params });
+  const aircraft = createAircraft({ engine, sim, city, weather, textures, params, cover });
   const parts: Part[] = [createSky(engine, params)];
   const controls = createControls(createDevices());
   if (still) {

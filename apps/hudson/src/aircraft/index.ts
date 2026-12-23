@@ -16,6 +16,8 @@ export interface World {
   weather: Readonly<Weather>;
   textures: MaterialTextures;
   params: URLSearchParams;
+  /** What covers the land, see `Area` in packages/newyork: for moving maps. */
+  cover?: Uint8Array;
 }
 /** What a machine is made with. */
 export interface Making extends World {
@@ -31,7 +33,7 @@ export function createAircraft(world: World) {
   const rig = createRig(engine, craft);
   const making: Making = { ...world, craft, rig };
   // Outside, then the cabin; both on one rig.
-  const parts = [createKite(making), createCabin()];
+  const parts = [createKite(making), createCabin(making)];
   return {
     craft,
     update(dt: number, time: number): void {
