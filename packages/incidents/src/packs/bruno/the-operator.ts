@@ -320,6 +320,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-terminating",
       title: "Neither Here nor Gone",
       place: "customers",
+      clock: "05:12",
       alert: "CRITICAL loaf-grandma: namespace is Terminating since 23:00",
       fault: [
         { patch: operator, merge: { spec: { replicas: 0 } } },
@@ -443,6 +444,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-no-such-plan",
       title: "There Is No Such Thing as a Crumb",
       place: "operator",
+      clock: "05:23",
       alert: "WARNING loaf-grandma: no Loaf of this name. Nobody has ordered it",
       fault: [
         plans(["crumb"]),
@@ -534,6 +536,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-tied-hands",
       title: "Look, but Do Not Touch",
       place: "operator",
+      clock: "05:33",
       alert: "WARNING loaf-operator: Reconciler error, forbidden",
       fault: [],
       symptoms: [{ gone: space }],
@@ -647,6 +650,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-police",
       title: "Papers, Please",
       place: "controlplane",
+      clock: "05:42",
       alert: "CRITICAL whole cluster: no new pods, failed calling webhook",
       fault: [
         {
@@ -797,6 +801,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-heirloom",
       title: "Recipes Since 1974",
       place: "storage",
+      clock: "05:46",
       alert: "WARNING loaf-grandma/recipes: claim is Pending, recipe-box does not start",
       fault: [...box],
       symptoms: [
@@ -875,6 +880,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-browning",
       title: "Five, Please",
       place: "customers",
+      clock: "05:50",
       alert: "INFO letter from a customer: browning 5 in place of 4",
       fault: [
         {
@@ -955,6 +961,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-two-robots",
       title: "One Robot Too Many",
       place: "legacy",
+      clock: "05:56",
       alert: "WARNING loaf-grandma: engines 1, 3, 1, 3, 1, 3",
       fault: [{ patch: classic, merge: { spec: { replicas: 1 } } }],
       symptoms: [

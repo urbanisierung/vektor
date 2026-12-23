@@ -70,6 +70,8 @@ export interface Problem {
   alert: string;
   /** Breaks the cluster, in this order. */
   fault: readonly Change[];
+  /** "05:12": what the building's clock shows when this breaks. It never goes back within an incident. */
+  clock?: string;
   /** Seconds until the symptoms are there. Default 60. */
   settle?: number;
   /** True once it is broken, false when solved. The first is what the player notices. */

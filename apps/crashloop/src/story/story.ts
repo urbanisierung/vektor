@@ -62,6 +62,11 @@ const PATIENCE = 180;
 const CUT_OFF = 4000;
 /** The shift starts at 3 a.m., of course. */
 const SHIFT = 3 * 3600;
+const DAY = 86_400;
+const clockOf = ({ clock }: Problem): number | undefined => {
+  const [hours, minutes] = clock?.split(":").map(Number) ?? [];
+  return hours === undefined ? undefined : hours * 3600 + minutes! * 60;
+};
 const TYPING = 2.5;
 
 const emptyScore = (par: number): Score => ({ hints: 0, commands: 0, par, seconds: 0, harmed: [] });
@@ -97,6 +102,8 @@ export class Story {
   private score = emptyScore(0);
   private talks = new Map<string, Open>();
   private offer: string | null = null;
+  /** The building's clock at second 0 of `now`. */
+  private midnight = SHIFT;
   private now = 0;
   /** `talk`: goes on when a problem is solved. */
   private queue: { at: number; run(): void; talk: boolean }[] = [];
@@ -229,6 +236,8 @@ export class Story {
       world.cluster.advance(problem.settle ?? 60);
       this.world = world;
       this.options.adopt(world);
+      const clocks = this.problems.slice(0, this.index + 1).map(clockOf);
+      this.midnight = (clocks.findLast((c) => c !== undefined) ?? SHIFT) - this.now + DAY;
       if (this.index === 0) this.speak(incident.opening, 1);
       this.broken();
     } catch (error) {
@@ -281,6 +290,8 @@ export class Story {
   /** The player's turn begins. */
   private broken(): void {
     const problem = this.problem!;
+    const ahead = (clockOf(problem) ?? 0) - ((this.midnight + this.now) % DAY);
+    if (problem.clock && ahead > 0) this.midnight += ahead;
     this.phase = "broken";
     this.hints = 0;
     this.epoch++;
@@ -443,7 +454,7 @@ export class Story {
   }
 
   private emit(line: Omit<Said, "n" | "clock">): void {
-    this.options.said({ ...line, n: ++this.numbers, clock: (SHIFT + this.now) % 86_400 });
+    this.options.said({ ...line, n: ++this.numbers, clock: (this.midnight + this.now) % DAY });
   }
 
   /** Says lines one after the other, `first` seconds from now. Returns when the last one is said. */
