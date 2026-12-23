@@ -19,7 +19,7 @@ export const THINGS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
 const AWAKE_AT = 8;
 const FLAGS_AT = AWAKE_AT + MAX_HELD / 32;
 export const LAYOUT: Layout = {
-  abi: 304,
+  abi: 305,
   floats: THINGS_AT + MAX_HELD * THING_STRIDE,
   words: FLAGS_AT + FLAGS / 32,
 };
@@ -199,13 +199,45 @@ export const Place = {
 
 /** Per plant: `PlantKind`, foot xyz, yaw, scale. */
 export const PLANT_STRIDE = 6;
-/** Per held thing: `HeldKind`, place xyz, yaw, size xyz. */
-export const HELD_STRIDE = 8;
+/** Per held thing: `HeldKind`, place xyz, yaw, size xyz, how to draw it (0 plain). */
+export const HELD_STRIDE = 9;
 /**
  * Per point of the river and the brook, 2 m apart: x, z, level of the water, half its width, depth, 1 for the
  * first of a stream. Where the level drops by more than a metre from one point to the next, it falls.
  */
 export const STREAM_STRIDE = 6;
+/**
+ * Per thing that a place draws in detail (`Part` in crates/longshadow/src/places/mod.rs): `PartKind`, `Place`, foot xyz,
+ * yaw, width, height, depth, style.
+ */
+export const PART_STRIDE = 10;
+/** Mirrors `part` in crates/longshadow/src/places/kit.rs. From 64 on: the eastern places. */
+export const PartKind = {
+  house: 0,
+  wall: 1,
+  fence: 2,
+  bench: 3,
+  table: 4,
+  barrel: 5,
+  cart: 6,
+  wood: 7,
+  sheets: 8,
+  sign: 9,
+  well: 10,
+  steps: 11,
+  deck: 12,
+  boat: 13,
+  ladder: 14,
+  post: 15,
+  heliograph: 16,
+  bell: 17,
+  beam: 18,
+  block: 19,
+  basket: 20,
+  pot: 21,
+  stool: 22,
+  awning: 23,
+} as const;
 
 export const CommandKind = { setFlag: 0, clearFlag: 1, turnTo: 2, warp: 3, lamp: 4 } as const;
 
@@ -218,6 +250,7 @@ export interface Valley {
   readonly plants: Float32Array<ArrayBuffer>;
   readonly held: Float32Array<ArrayBuffer>;
   readonly streams: Float32Array<ArrayBuffer>;
+  readonly parts: Float32Array<ArrayBuffer>;
   command(kind: number, value: number): void;
   /** Metres to the first thing in the way, at most `max`. The direction has unit length. */
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): number;
@@ -240,9 +273,9 @@ interface Exports {
 export function openValley(sim: Sim): Valley {
   const x = sim.exports as unknown as Exports;
   const buffer = x.memory.buffer as ArrayBuffer;
-  const table = [...new Uint32Array(buffer, x.valley(), 10)];
-  const [side, millimetres, heights, cover, plants, plantCount, held, heldCount, streams, points] =
-    table as [number, number, number, number, number, number, number, number, number, number];
+  const table = [...new Uint32Array(buffer, x.valley(), 12)];
+  const [side, millimetres, heights, cover, plants, plantCount, held, heldCount, streams, points, parts, partCount] =
+    table as [number, number, number, number, number, number, number, number, number, number, number, number];
   return {
     side,
     spacing: millimetres / 1000,
@@ -251,6 +284,7 @@ export function openValley(sim: Sim): Valley {
     plants: new Float32Array(buffer, plants, plantCount * PLANT_STRIDE),
     held: new Float32Array(buffer, held, heldCount * HELD_STRIDE),
     streams: new Float32Array(buffer, streams, points * STREAM_STRIDE),
+    parts: new Float32Array(buffer, parts, partCount * PART_STRIDE),
     command: x.command,
     ray: x.ray,
     save: () => new Uint8Array(buffer, x.tx(), x.save()).slice(),

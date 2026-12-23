@@ -1,9 +1,17 @@
 //! What stands in the valley: one file per place, each adding its solids and held things.
 
 mod haverley;
+pub mod kit;
 mod needle;
 
-use crate::{Solid, held::Held, land::Land, light::Hour};
+use crate::{
+    Solid,
+    flags::Flags,
+    held::{Held, HeldState},
+    hero::Hero,
+    land::Land,
+    light::Hour,
+};
 use alloc::vec::Vec;
 use netplay::glam::Vec3;
 
@@ -24,6 +32,53 @@ pub struct Built {
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
+    pub zones: Vec<Zone>,
+    pub parts: Vec<Part>,
+}
+
+/// Tam's feet within `reach` set a flag for good: a lost minute found, a landing reached.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Zone {
+    pub at: Vec3,
+    pub reach: f32,
+    pub sets: u16,
+    pub needs: Option<u16>,
+}
+
+/// Something the page draws in detail: a house, a boat, a table. The simulation knows only its solids. It is drawn by the
+/// place's folder in apps/longshadow/src/places, which gets this list, so that nothing is placed twice.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Part {
+    /// `PartKind` in packages/longshadow-wasm: 0..64 are `kit::part`, 64..128 those of the eastern places.
+    pub kind: u8,
+    /// Index in `map::PLACES`.
+    pub place: u8,
+    /// On the ground, in the middle.
+    pub at: Vec3,
+    /// 0 looks along -z, grows to the left.
+    pub yaw: f32,
+    /// Width, height, depth.
+    pub size: Vec3,
+    /// Bits and numbers that the kind explains; below 2^24.
+    pub style: u32,
+}
+
+/// What a place may change in a tick.
+pub struct Deeds<'a> {
+    pub hero: &'a Hero,
+    /// Also of a thing that lies in shade.
+    pub held: &'a mut HeldState,
+    pub flags: &'a mut Flags,
+}
+
+/// Once per tick, after Tam. The logic of single places that no table can say; each looks first whether she is near.
+pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
+    for zone in &valley.zones {
+        let near = zone.at.distance_squared(deeds.hero.pos) < zone.reach * zone.reach;
+        if near && zone.needs.is_none_or(|f| deeds.flags.get(f)) {
+            deeds.flags.set(zone.sets, true);
+        }
+    }
 }
 
 /// A lamp that belongs to a place. It burns always, or while its flag is set.

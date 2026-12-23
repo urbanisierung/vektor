@@ -5,7 +5,8 @@ use longshadow::Command;
 use netplay::{Game, Reader, Writer, glam::Vec3, wire::MAX_STATE};
 
 thread_local! {
-    static TABLE: RefCell<[u32; 10]> = const { RefCell::new([0; 10]) };
+    static TABLE: RefCell<[u32; 12]> = const { RefCell::new([0; 12]) };
+    static PARTS: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static PLANTS: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static HELD: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static STREAMS: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
@@ -19,7 +20,7 @@ pub extern "C" fn prepare() {
 
 /// Addresses and sizes of what never changes, `LAND` in packages/longshadow-wasm: samples a side, metres between them
 /// in millimetres, heights, cover, plants, their number, held things, their number,
-/// points of the streams, their number.
+/// points of the streams, their number, parts, their number.
 #[unsafe(no_mangle)]
 pub extern "C" fn valley() -> *const u32 {
     TABLE.with_borrow(|t| t.as_ptr())
@@ -59,6 +60,7 @@ fn fill() {
                         h.size.x,
                         h.size.y,
                         h.size.z,
+                        h.look.into(),
                     ]
                 })
                 .collect();
@@ -76,6 +78,27 @@ fn fill() {
                 first = false;
             }
         });
+        PARTS.with_borrow_mut(|out| {
+            *out = valley
+                .parts
+                .iter()
+                .flat_map(|p| {
+                    let (at, size) = (p.at, p.size);
+                    [
+                        p.kind.into(),
+                        p.place.into(),
+                        at.x,
+                        at.y,
+                        at.z,
+                        p.yaw,
+                        size.x,
+                        size.y,
+                        size.z,
+                        p.style as f32,
+                    ]
+                })
+                .collect();
+        });
         TABLE.with_borrow_mut(|t| {
             t[0] = longshadow::land::SIDE as u32;
             t[1] = (longshadow::land::SPACING * 1000.0) as u32;
@@ -87,6 +110,8 @@ fn fill() {
             t[7] = valley.held.len() as u32;
             t[8] = STREAMS.with_borrow(|s| s.as_ptr() as u32);
             t[9] = STREAMS.with_borrow(|s| s.len() as u32 / 6);
+            t[10] = PARTS.with_borrow(|p| p.as_ptr() as u32);
+            t[11] = valley.parts.len() as u32;
         })
     })
 }
