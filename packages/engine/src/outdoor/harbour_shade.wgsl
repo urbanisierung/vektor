@@ -125,11 +125,11 @@ fn skyline(p: vec3f, r: vec3f, rough: f32) -> vec3f {
     let take = clear * saturate(0.5 + 0.5 * (roof - y) / cone) * smoothstep(3.0, 9.0, roof) * exp(-t * day.haze);
     if take > 0.0 {
       var glow = vec3f(0.0);
-      if day.lamps > 0.0 {
+      if g.lamps > 0.0 {
         let own = hash2(vec2i(floor(at / 48.0)));
         let warm = mix(vec3f(1.0, 0.62, 0.3), vec3f(0.8, 0.9, 1.0), step(0.7, fract(own * 7.3)));
         // Windows, and the street along the shore.
-        glow = day.lamps * warm * (0.07 + 0.35 * own * own + 0.25 * exp(-y / 7.0));
+        glow = g.lamps * warm * (0.07 + 0.35 * own * own + 0.25 * exp(-y / 7.0));
       }
       lit += take * (wall + glow);
       clear -= take;

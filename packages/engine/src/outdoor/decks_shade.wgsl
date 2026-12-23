@@ -164,7 +164,7 @@ fn surface(in: Varying) -> Surface {
     base = mix(base, vec3f(0.8, 0.83, 0.88), lies * 0.95);
     rough = mix(rough, 0.75, lies);
   }
-  let night = day.lamps;
+  let night = g.lamps;
   if top && part == DECK && !rail && night > 0.0 {
     // A lamp every 32 m, on one side and then the other.
     let k = floor(u / 32.0);
