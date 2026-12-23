@@ -41,7 +41,7 @@ export async function create(
     createSky(engine, sim),
     createLand(engine, valley),
     createPlaces(engine, sim, valley),
-    createPeople(engine, sim),
+    createPeople(engine, sim, valley),
   ];
   const canvas = document.getElementById("view")!;
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);

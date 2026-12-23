@@ -35,7 +35,7 @@ fn turn(from: f32, to: f32, t: f32) -> f32 {
 }
 
 impl Host for World {
-    const ABI: u32 = 305;
+    const ABI: u32 = 306;
     const FLOATS: usize = HERO + LIGHT + MAX_FOES * FOE + MAX_BOLTS * BOLT + MAX_HELD * THING;
     /// Hour it leaves, hour it goes to, 6 spare, a bit per held thing that is awake, the flags.
     const WORDS: usize = 8 + MAX_HELD / 32 + COUNT / 32;

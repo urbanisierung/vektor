@@ -32,7 +32,7 @@ use netplay::{
     solid::{self, Field},
 };
 use now::{Near, Now};
-use places::{Bell, PlaceLamp, Spot};
+use places::{Bell, Part, PlaceLamp, Spot, Zone};
 use plants::Plants;
 
 /// Bits of `Input::buttons` (`Button` in packages/longshadow-wasm).
@@ -143,6 +143,8 @@ pub struct Valley {
     pub spots: Vec<Spot>,
     pub camps: Vec<Camp>,
     pub arenas: [Option<Arena>; 6],
+    pub zones: Vec<Zone>,
+    pub parts: Vec<Part>,
 }
 
 impl Valley {
@@ -158,6 +160,8 @@ impl Valley {
             spots: built.spots,
             camps: built.camps,
             arenas: built.arenas,
+            zones: built.zones,
+            parts: built.parts,
             land,
             plants,
         }
@@ -332,6 +336,12 @@ impl Game for World {
             self.flags.set(flag, true);
         }
         self.ring(valley);
+        let deeds = &mut places::Deeds {
+            hero: &self.hero,
+            held: &mut self.held,
+            flags: &mut self.flags,
+        };
+        places::step(valley, deeds);
     }
     /// Never online.
     fn predict(&mut self, _: &Self::Level, _: usize, _: Input, _: u32) {}

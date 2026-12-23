@@ -210,6 +210,40 @@ fn the_river_runs_from_the_tarn_to_the_sea() {
 }
 
 #[test]
+fn every_minute_lies_dry_and_near_a_path() {
+    let land = &VALLEY.land;
+    let far = walks(0);
+    for (i, (x, z)) in map::MINUTES.into_iter().enumerate() {
+        let (p, place) = (Vec2::new(x, z), map::PLACES[i / 3]);
+        assert!(land.normal(x, z).y > 0.88, "minute {i} is steep");
+        assert!(land.water(x, z).is_none(), "minute {i} is wet");
+        assert!(far[sample(x, z)] < 3000.0, "minute {i} cannot be reached");
+        let to = p.distance(Vec2::new(place.x, place.z));
+        assert!(to < 290.0, "minute {i} is {to:.0} m from {}", place.name);
+        let way = land.ways.iter().flatten().map(|w| w.distance(p));
+        let way = way.fold(f32::MAX, f32::min);
+        assert!(way < 70.0, "minute {i} is {way:.0} m from a path");
+        for (x, z) in &map::MINUTES[..i] {
+            assert!(p.distance(Vec2::new(*x, *z)) > 60.0, "minute {i} crowds");
+        }
+    }
+}
+
+#[test]
+fn each_heliograph_sees_the_next() {
+    let far = walks(0);
+    let eye = |(x, z): (f32, f32), high| Vec3::new(x, VALLEY.land.height(x, z) + high, z);
+    let mut chain: Vec<Vec3> = map::HELIOGRAPHS.iter().map(|h| eye(*h, 4.0)).collect();
+    chain.push(eye(map::LIGHTHOUSE, 18.0));
+    for (i, pair) in chain.windows(2).enumerate() {
+        let to = pair[1] - pair[0];
+        let d = to.length();
+        assert!(VALLEY.land.ray(pair[0], to / d, d - 2.0).is_none(), "{i}");
+        assert!(far[sample(pair[0].x, pair[0].z)] < 3000.0, "{i} on foot");
+    }
+}
+
+#[test]
 fn all_kinds_of_ground_exist() {
     for kind in 0..=Cover::Marsh as u8 {
         let n = VALLEY

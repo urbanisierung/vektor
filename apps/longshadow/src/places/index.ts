@@ -20,8 +20,13 @@ const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
 };
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-/** Whether a place (`Solid.room`, the index in `Place`) still has the plain look. */
-const plain = (_place: number): boolean => true;
+/**
+ * Places that draw themselves, by their index in `Place`. Each gets what the simulation built, and may leave out what it
+ * draws only in `update`. The others are shown as plain boxes.
+ */
+const FINISHED: Readonly<Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>> = {};
+
+const plain = (place: number): boolean => !(place in FINISHED);
 
 /** Writes place and turn of a held thing as a matrix. */
 export function thingMatrix(out: Float32Array, o: number, floats: Float32Array, at: number): void {
@@ -44,6 +49,7 @@ export function thingMatrix(out: Float32Array, o: number, floats: Float32Array, 
 
 /** What is built, and the held things. */
 export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
+  const parts = Object.values(FINISHED).map((create) => create(engine, sim, valley));
   const still = engine.createTransforms(1);
   still.write(IDENTITY);
   for (const kind of Object.values(SolidKind)) {
@@ -55,7 +61,7 @@ export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   }
 
   const count = Math.min(MAX_HELD, valley.held.length / HELD_STRIDE);
-  if (count === 0) return { update() {} };
+
   const box = new Mesher();
   box.box([0, 0, 0], [0.5, 0.5, 0.5], 0.12);
   const moving = engine.createTransforms(count);
@@ -65,8 +71,11 @@ export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   const instances = Uint32Array.from({ length: count }, (_, i) => i);
   engine.addBatch({ mesh, material, transforms: moving, instances });
   return {
-    update() {
+    update(dt, time) {
+      for (const part of parts) part.update(dt, time);
       for (let i = 0; i < count; i++) {
+        // Those with a look of their own are drawn by their place; all zeros draw nothing.
+        if (valley.held[i * HELD_STRIDE + 8]! !== 0) continue;
         thingMatrix(matrices, i * 16, sim.floats, THINGS_AT + i * THING_STRIDE);
         for (let c = 0; c < 12; c++)
           matrices[i * 16 + c]! *= valley.held[i * HELD_STRIDE + 5 + (c >> 2)]!;
