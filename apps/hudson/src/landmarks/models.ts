@@ -1,5 +1,6 @@
 /** All landmarks that have a model. */
 import type { Model } from "./kit/model";
+import { citiField, yankeeStadium } from "./ballparks";
 import { bayonne } from "./bayonne-bridge";
 import { brooklynBridge } from "./brooklyn-bridge";
 import { goethals, kosciuszko } from "./cable-stayed";
@@ -72,4 +73,6 @@ export const MODELS: readonly Model[] = [
   guggenheimMuseum,
   naturalHistoryMuseum,
   madisonSquareGarden,
+  yankeeStadium,
+  citiField,
 ];

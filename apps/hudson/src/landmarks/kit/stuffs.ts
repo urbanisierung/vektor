@@ -269,6 +269,57 @@ const table = {
     atNight: true,
     emissive: [5, 3, 3],
   },
+  /** A ballpark's grass, the darker stripes, the clay and the seats: softly lit by the light banks at night. */
+  turf: {
+    baseColor: [0.085, 0.17, 0.04],
+    roughness: 0.95,
+    lit: true,
+    atNight: true,
+    emissive: [1.6, 1.7, 1.5],
+  },
+  turfDark: {
+    baseColor: [0.055, 0.12, 0.028],
+    roughness: 0.95,
+    lit: true,
+    atNight: true,
+    emissive: [1.6, 1.7, 1.5],
+  },
+  clay: {
+    baseColor: [0.36, 0.17, 0.08],
+    roughness: 0.95,
+    lit: true,
+    atNight: true,
+    emissive: [1.3, 1.3, 1.3],
+  },
+  seatBlue: {
+    baseColor: [0.018, 0.06, 0.2],
+    roughness: 0.6,
+    lit: true,
+    atNight: true,
+    emissive: [4, 4, 4],
+  },
+  seatGreen: {
+    baseColor: [0.018, 0.085, 0.055],
+    roughness: 0.6,
+    lit: true,
+    atNight: true,
+    emissive: [4, 4, 4],
+  },
+  /** Brick without windows. */
+  brickPlain: {
+    ...plain("lm-granite", 3),
+    baseColor: [0.37, 0.14, 0.08],
+    lit: true,
+    atNight: true,
+    emissive: [0.45, 0.35, 0.28],
+  },
+  /** A plain big video board, by day too. */
+  videoBoard: {
+    baseColor: [0.015, 0.03, 0.07],
+    roughness: 0.3,
+    lit: true,
+    emissive: [4, 5.5, 7],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
