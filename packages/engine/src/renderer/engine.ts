@@ -10,6 +10,7 @@ import {
 import { requestDevice } from "../gpu/device";
 import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
+import { createOutdoor } from "../outdoor";
 import { createParticles } from "../particles";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
@@ -75,6 +76,9 @@ export async function createEngine({
     exposure: 1,
     wetness: 1,
     rain: 1,
+    night: 0,
+    clouds: 0.35,
+    wind: [2, 1],
   };
   const daylight = createDaylight(device);
   const shadowResources = createShadowResources(device, quality);
@@ -122,9 +126,11 @@ export async function createEngine({
     stats,
     sight,
   );
+  const outdoor = createOutdoor(context, scene);
   const particles = createParticles(context);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
+    outdoor.feature, // first: it moves what the scene uploads
     scene.feature,
     sun.feature,
     sky.feature,
@@ -171,6 +177,11 @@ export async function createEngine({
       sight.reset();
       return sight.rooms.set(rooms, portals);
     },
+    setTerrain: outdoor.setTerrain,
+    setGrass: outdoor.setGrass,
+    addWater: outdoor.addWater,
+    addSkin: outdoor.addSkin,
+    addCharacter: outdoor.addCharacter,
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));

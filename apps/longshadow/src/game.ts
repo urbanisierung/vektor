@@ -1,0 +1,69 @@
+import type { Engine } from "@vektor/engine";
+import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
+import { Button, CommandKind, Flag, flag, Hour, openValley } from "@vektor/longshadow-wasm";
+import { createLand } from "./land";
+import { createPeople } from "./people";
+import { createPlaces } from "./places";
+import { createCamera } from "./play/camera";
+import { createSky } from "./sky";
+
+/** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
+export interface Part {
+  update(dt: number, time: number): void;
+}
+
+const KEYS: Readonly<Record<string, number>> = {
+  Space: Button.jump,
+  ShiftLeft: Button.sprint,
+  KeyE: Button.use,
+  KeyF: Button.lamp,
+  KeyR: Button.parasol,
+};
+
+/** Puts the parts together. The menu, the display and the sound come with the `play` session. */
+export async function create(
+  engine: Engine,
+  sim: Sim,
+  session: Session,
+  still: boolean,
+): Promise<GameParts> {
+  const valley = openValley(sim);
+  const parts: Part[] = [
+    createSky(engine, sim),
+    createLand(engine, valley),
+    createPlaces(engine, sim, valley),
+    createPeople(engine, sim),
+  ];
+  const canvas = document.getElementById("view")!;
+  const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
+  const camera = createCamera(engine.camera, valley);
+  const down = new Set<string>();
+  if (!still) {
+    // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
+    canvas.addEventListener("click", () => look.lock());
+    addEventListener("keydown", (e) => {
+      down.add(e.code);
+      const hour = Number(e.key) - 1;
+      if (hour >= Hour.held && hour <= Hour.midnight) {
+        if (!flag(sim, Flag.HOURS + hour)) valley.command(CommandKind.setFlag, Flag.HOURS + hour);
+        valley.command(CommandKind.turnTo, hour);
+      }
+    });
+    addEventListener("keyup", (e) => down.delete(e.code));
+    addEventListener("blur", () => down.clear());
+  }
+  return {
+    controls(out) {
+      out.x = Number(down.has("KeyD")) - Number(down.has("KeyA"));
+      out.y = Number(down.has("KeyW")) - Number(down.has("KeyS"));
+      out.buttons = 0;
+      for (const code in KEYS) if (down.has(code)) out.buttons |= KEYS[code]!;
+      out.yaw = look.yaw;
+      out.pitch = look.pitch;
+    },
+    update({ dt, time }) {
+      camera.update(sim.floats, look.yaw, look.pitch, dt);
+      for (const part of parts) part.update(dt, time);
+    },
+  };
+}

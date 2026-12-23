@@ -2,9 +2,9 @@
 
 use glam::Vec3;
 
-use crate::{Capsule, Contact, Level, shape};
+use crate::{Capsule, Contact, Shapes, shape};
 
-/// The distance [`Level::slide`] keeps from solids.
+/// The distance [`Shapes::slide`] keeps from solids.
 pub const SKIN: f32 = 0.005;
 
 const MOVES: usize = 4;
@@ -71,7 +71,7 @@ impl Slide {
     }
 }
 
-impl<const N: usize> Level<N> {
+impl Shapes<'_> {
     /// Sweep and slide with depenetration. Keeps [`SKIN`] distance.
     pub fn slide(
         &self,

@@ -411,3 +411,30 @@ fn timing() {
     let share = 100 * touching / slides;
     println!("{ns} ns per slide, 400 solids, {share}% touching something");
 }
+
+#[test]
+fn a_field_answers_like_a_level() {
+    let solids: Vec<Solid> = (0..40)
+        .map(|i| {
+            Solid::new(
+                Vec3::new(i as f32 * 3.0, 0.0, (i % 7) as f32),
+                Vec3::ONE,
+                0,
+                0,
+            )
+        })
+        .collect();
+    let level = Level::<64>::new(&solids);
+    let field = solid::Field::new(solids);
+    for i in 0..40 {
+        let from = Vec3::new(i as f32 * 3.1, 9.0, 2.0);
+        let ray = level.ray(from, Vec3::NEG_Y, 20.0, |_| false);
+        assert_eq!(field.shapes().ray(from, Vec3::NEG_Y, 20.0, |_| false), ray);
+    }
+    assert!(
+        solid::Field::default()
+            .shapes()
+            .ray(Vec3::ZERO, Vec3::X, 1.0, |_| false)
+            .is_none()
+    );
+}

@@ -1,0 +1,106 @@
+//! What the browser gets. The offsets are repeated in packages/longshadow-wasm/src/index.ts; raise `ABI` with every
+//! change.
+
+use crate::{Valley, World, flags::COUNT, foes::MAX_FOES, held::MAX_HELD, hero::BREATH};
+use alloc::boxed::Box;
+use netplay::{Host, Input, View, solid::Solid};
+
+/// Feet xyz, yaw, velocity xyz, `Act`, seconds in it, breath 0..1, embers, lamp, 4 spare.
+pub const HERO: usize = 16;
+/// Towards the sun xyz, how far it has turned 0..1.
+pub const LIGHT: usize = 4;
+/// `Kind`, feet xyz, yaw, act, seconds in it, health 0..1, held, 3 spare.
+pub const FOE: usize = 12;
+/// Position xyz, progress 0..1.
+pub const THING: usize = 4;
+
+fn turn(from: f32, to: f32, t: f32) -> f32 {
+    use core::f32::consts::{PI, TAU};
+    let mut d = to - from;
+    if d > PI {
+        d -= TAU;
+    } else if d < -PI {
+        d += TAU;
+    }
+    from + d * t
+}
+
+impl Host for World {
+    const ABI: u32 = 301;
+    const FLOATS: usize = HERO + LIGHT + MAX_FOES * FOE + MAX_HELD * THING;
+    /// Hour it leaves, hour it goes to, 6 spare, a bit per held thing that is awake, the flags.
+    const WORDS: usize = 8 + MAX_HELD / 32 + COUNT / 32;
+
+    fn solids(level: &Box<Valley>) -> &[Solid] {
+        level.field.shapes().solids
+    }
+
+    fn draw(
+        view: &View<'_, Self>,
+        valley: &Box<Valley>,
+        _: Input,
+        floats: &mut [f32],
+        words: &mut [u32],
+    ) {
+        let (a, b, t) = view.of(0);
+        let (hero, rest) = floats.split_at_mut(HERO);
+        let near = a.hero.pos.distance(b.hero.pos) < 3.0;
+        let pos = if near {
+            a.hero.pos.lerp(b.hero.pos, t)
+        } else {
+            b.hero.pos
+        };
+        hero[..3].copy_from_slice(&pos.to_array());
+        hero[3] = turn(a.hero.yaw, b.hero.yaw, t);
+        hero[4..7].copy_from_slice(&b.hero.vel.to_array());
+        hero[7] = f32::from(b.hero.act as u8);
+        hero[8] = f32::from(b.hero.since) / 60.0;
+        hero[9] = b.hero.breath / BREATH;
+        hero[10] = f32::from(b.hero.embers);
+        hero[11] = f32::from(u8::from(b.hero.lamp_on));
+
+        let (light, rest) = rest.split_at_mut(LIGHT);
+        let sun = a.light.sun().lerp(b.light.sun(), t).normalize();
+        light[..3].copy_from_slice(&sun.to_array());
+        light[3] = 1.0 - f32::from(b.light.left) / f32::from(crate::light::TURN);
+
+        let (foes, things) = rest.split_at_mut(MAX_FOES * FOE);
+        for ((out, a), b) in foes
+            .as_chunks_mut::<FOE>()
+            .0
+            .iter_mut()
+            .zip(&a.foes.0)
+            .zip(&b.foes.0)
+        {
+            let pos = if a.kind == b.kind {
+                a.pos.lerp(b.pos, t)
+            } else {
+                b.pos
+            };
+            out[0] = f32::from(b.kind as u8);
+            out[1..4].copy_from_slice(&pos.to_array());
+            out[4] = turn(a.yaw, b.yaw, t);
+            out[5] = f32::from(b.act);
+            out[6] = f32::from(b.since) / 60.0;
+            out[7] = b.health;
+            out[8] = f32::from(u8::from(b.held));
+        }
+        words.fill(0);
+        words[0] = a.light.from as u32;
+        words[1] = b.light.to as u32;
+        let (awake, flags) = words[8..].split_at_mut(MAX_HELD / 32);
+        for (i, (out, thing)) in things
+            .as_chunks_mut::<THING>()
+            .0
+            .iter_mut()
+            .zip(&valley.held)
+            .enumerate()
+        {
+            let pos = a.held.place(thing, i).lerp(b.held.place(thing, i), t);
+            out[..3].copy_from_slice(&pos.to_array());
+            out[3] = f32::from(b.held.progress[i]) / 65535.0;
+            awake[i / 32] |= u32::from(b.held.awake[i]) << (i % 32);
+        }
+        flags.copy_from_slice(&b.flags.0);
+    }
+}

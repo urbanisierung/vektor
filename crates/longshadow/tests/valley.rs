@@ -1,0 +1,145 @@
+use longshadow::{
+    Command, Valley, World, button,
+    hero::Act,
+    light::{Hour, TURN},
+    map,
+};
+use netplay::{Game, Input, MAX_SEATS, Reader, Turn, Writer, glam::Vec3};
+use std::sync::LazyLock;
+
+static VALLEY: LazyLock<Box<Valley>> = LazyLock::new(World::level);
+
+fn start(place: u32) -> World {
+    let mut world = World::new(1, place);
+    world.join(&VALLEY, 0);
+    world
+}
+
+fn run(world: &mut World, input: Input, ticks: u32) {
+    for tick in 1..=ticks {
+        let mut inputs = [Input::default(); MAX_SEATS];
+        inputs[0] = input;
+        world.step(&VALLEY, &Turn::new(tick, &inputs));
+    }
+}
+
+/// Raw yaw towards x, z.
+fn towards(world: &World, x: f32, z: f32) -> u16 {
+    let d = Vec3::new(x, 0.0, z) - world.hero.pos;
+    ((-d.x).atan2(-d.z).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 65536.0) as u16
+}
+
+#[test]
+fn places_are_level_and_dry() {
+    for p in map::PLACES {
+        assert!(VALLEY.land.normal(p.x, p.z).y > 0.95, "{}", p.name);
+        assert!(VALLEY.land.water(p.x, p.z).is_none(), "{}", p.name);
+    }
+    assert!(VALLEY.land.water(map::LAKE.x, map::LAKE.y).is_some());
+    assert!(VALLEY.land.water(150.0, 1000.0).is_some());
+}
+
+#[test]
+fn a_ray_stops_at_the_ground() {
+    let from = Vec3::new(-420.0, 300.0, 420.0);
+    let t = VALLEY.ray(None, from, Vec3::NEG_Y, 500.0);
+    assert!((from.y - t - VALLEY.land.height(from.x, from.z)).abs() < 0.1);
+}
+
+#[test]
+fn tam_walks_from_home_towards_the_needle() {
+    let mut world = start(0);
+    for _ in 0..60 {
+        let yaw = towards(&world, 0.0, 46.0);
+        run(
+            &mut world,
+            Input {
+                y: 127,
+                yaw,
+                ..Input::default()
+            },
+            60,
+        );
+        let p = world.hero.pos;
+        assert!(p.is_finite() && p.y >= VALLEY.land.height(p.x, p.z) - 0.01);
+    }
+    let start = Vec3::new(-420.0, 0.0, 420.0);
+    assert!(
+        world.hero.pos.with_y(0.0).distance(start) > 150.0,
+        "{:?}",
+        world.hero
+    );
+}
+
+#[test]
+fn jumps_and_comes_down_again() {
+    let mut world = start(0);
+    run(&mut world, Input::default(), 10);
+    run(
+        &mut world,
+        Input {
+            buttons: button::JUMP,
+            ..Input::default()
+        },
+        5,
+    );
+    assert_eq!(world.hero.act, Act::Air);
+    run(&mut world, Input::default(), 90);
+    assert_eq!(world.hero.act, Act::Ground);
+}
+
+#[test]
+fn an_hour_needs_its_bell() {
+    let mut world = start(0);
+    world.command(&VALLEY, Command::TurnTo(Hour::Noon));
+    assert!(!world.light.turning());
+    world.command(&VALLEY, Command::SetFlag(Hour::Noon.flag()));
+    world.command(&VALLEY, Command::TurnTo(Hour::Noon));
+    run(&mut world, Input::default(), TURN.into());
+    assert!(!world.light.turning() && world.light.sun().y > 0.7);
+}
+
+#[test]
+fn the_needle_holds_what_is_in_its_shadow_until_the_light_turns() {
+    let mut world = start(1);
+    run(&mut world, Input::default(), 60);
+    let hung = world.held.place(&VALLEY.held[2], 2);
+    assert_eq!(hung, VALLEY.held[2].at, "in shade it hangs");
+    let sallow = map::PLACES[5];
+    let y = VALLEY.land.height(sallow.x, sallow.z) + 1.0;
+    let p = Vec3::new(sallow.x, y, sallow.z);
+    assert!(
+        !world.light.lit(&VALLEY, p, None),
+        "the Quarter lies in the shadow"
+    );
+    assert!(world.light.lit(&VALLEY, p, Some(p)), "a lamp wakes it");
+    world.flags.set(Hour::Noon.flag(), true);
+    world.command(&VALLEY, Command::TurnTo(Hour::Noon));
+    run(&mut world, Input::default(), 400);
+    assert!(
+        world.held.place(&VALLEY.held[2], 2).y < hung.y - 1.0,
+        "in the light it falls"
+    );
+}
+
+#[test]
+fn a_save_brings_everything_back() {
+    let mut world = start(0);
+    world.command(&VALLEY, Command::SetFlag(300));
+    run(
+        &mut world,
+        Input {
+            y: 127,
+            buttons: button::LAMP,
+            ..Input::default()
+        },
+        200,
+    );
+    let mut buf = [0; netplay::wire::MAX_STATE];
+    let mut w = Writer::new(&mut buf);
+    world.write(None, &mut w);
+    let n = w.finish().expect("fits into a packet");
+    let back = World::read(None, &mut Reader(&buf[..n])).expect("reads");
+    assert_eq!((back.hero.pos, back.flags), (world.hero.pos, world.flags));
+    assert!(World::read(None, &mut Reader(&[1, 2, 3])).is_none());
+}

@@ -34,3 +34,5 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `shot=runner&wall&y=1&yaw=90&ticks=5&settle=5` or `shot=own&wall&...` put the player on a wall. Match: `pnpm --filter @vektor/tag play out/`.
 - Drone Heist on screen (`apps/heist`): `art/` builds museum and machines, `play/` cameras, controls, display, menu, sound. How to take
   stills and play online rounds: end of `docs/plan/arcade/heist-game.md`.
+- Longshadow (`crates/longshadow`, `apps/longshadow`), an open world for one player: plan `docs/plan/longshadow/README.md`, story and rules
+  `story.md` beside it. The valley from above in a second: `cargo run --release -p longshadow --example map /tmp/v.ppm [hour]`.

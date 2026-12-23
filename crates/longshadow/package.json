@@ -1,0 +1,15 @@
+{
+  "name": "@vektor/longshadow-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p longshadow",
+    "lint": "cargo clippy -p longshadow --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p longshadow --check",
+    "typecheck": "cargo check -p longshadow --all-targets",
+    "test": "cargo nextest run -p longshadow"
+  },
+  "dependencies": {
+    "@vektor/netplay": "workspace:*"
+  }
+}

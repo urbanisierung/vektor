@@ -37,6 +37,15 @@ export interface Material {
   porosity?: number;
   /** Below 1 the batch draws in the transparent slot. Default 1. */
   opacity?: number;
+  /**
+   * How far wind moves it, metres at 10 m above its origin; grows with the square of the height. Default 0.
+   * Not done yet: outdoor/README.md.
+   */
+  sway?: number;
+  /** Light that comes through from behind, 0..1: leaves, linen. Default 0. Not done yet. */
+  translucency?: number;
+  /** Where the texture's height (`albedo.a`) is below this nothing is drawn. Default 0. Not done yet. */
+  cutout?: number;
 }
 
 /**
@@ -80,6 +89,72 @@ export interface BatchDesc {
   castsShadow?: boolean;
   /** Index in `setRooms`: drawn only while that room can be seen. Default: always drawn. */
   room?: number;
+  /**
+   * An instance is drawn while its origin is this far from the camera, metres. For levels of detail: the
+   * `far` of one is the `near` of the next, and they fade into each other. Default: 0 and no end. Not done yet.
+   */
+  near?: number;
+  far?: number;
+}
+
+/** The ground of an open world: a square grid of heights. At most one. */
+export interface Terrain {
+  /** Samples per side, a power of two plus one. */
+  side: number;
+  /** Metres between samples. */
+  spacing: number;
+  /** x and z of the first sample. x grows with the index, then z. */
+  min: readonly [number, number];
+  /**
+   * Metres, side * side. Each cell is two triangles, split from its first corner to its last. Near the
+   * camera exactly these are drawn, so that feet stand on them.
+   */
+  heights: Float32Array<ArrayBuffer>;
+  /** What the ground is made of, side * side indices into `layers`. Neighbours blend into each other. */
+  cover: Uint8Array<ArrayBuffer>;
+  /** At most 16. With `layer` and `tiling`, as triplanar textures. */
+  layers: readonly MaterialId[];
+}
+
+/** One surface of water. It is clipped by whatever stands in it. */
+export interface WaterDesc {
+  /** World space, facing out of the water. uv: which way it flows, metres per second along x and z. */
+  mesh: MeshData;
+  /** `fall`: comes down a cliff; foam and spray instead of waves. */
+  kind: "still" | "river" | "sea" | "fall";
+  /** Linear: what a metre of it lets through. Default a clear mountain lake. */
+  clarity?: Rgb;
+}
+export interface Water {
+  visible: boolean;
+  /** 0 runs, 1 stands like glass, with frost on it. */
+  held: number;
+}
+
+/** What grows on the ground around the camera, placed on the GPU. */
+export interface GrassDesc {
+  /** Per sample of the terrain: how dense, 0..255. */
+  density: Uint8Array<ArrayBuffer>;
+  /** Per index of `Terrain.layers`: height in metres and colour of the tips; null: nothing grows there. */
+  kinds: readonly ({ height: number; color: Rgb; flowers?: Rgb } | null)[];
+}
+
+/** A mesh that bends with bones. */
+export interface SkinDesc {
+  mesh: MeshData;
+  /** Four bones per vertex, and their weights, which add up to 255. */
+  joints: Uint8Array<ArrayBuffer>;
+  weights: Uint8Array<ArrayBuffer>;
+  bones: number;
+}
+export type SkinId = number & { readonly __id: "skin" };
+export interface Character {
+  visible: boolean;
+  /**
+   * `bones` column-major matrices from the mesh's rest pose to the world. Written every frame; the engine keeps
+   * the last ones for motion.
+   */
+  readonly matrices: Float32Array<ArrayBuffer>;
 }
 
 /**
@@ -196,6 +271,15 @@ export interface Environment {
   wetness: number;
   /** 0..1, falling rain on the open roof. */
   rain: number;
+  /**
+   * 0 day, 1 night: stars and a moon. `sun` is then the moon, and `sky` is the brightness of its sky.
+   * Default 0. Not done yet.
+   */
+  night: number;
+  /** Part of the sky that clouds cover, 0..1; they drift and darken the land. Default 0.35. Not done yet. */
+  clouds: number;
+  /** Where the wind blows to, x and z, metres per second. */
+  wind: [number, number];
 }
 
 export type Tier = "low" | "medium" | "high" | "ultra";
@@ -361,6 +445,13 @@ export interface Engine {
    * hangs in and shines on through open portals. With rooms the fog keeps its detail for indoors.
    */
   setRooms(rooms: readonly Room[], portals: readonly Portal[]): Rooms;
+  /** Null for none, the default. Outdoor worlds: outdoor/README.md. */
+  setTerrain(terrain: Terrain | null): void;
+  /** After `setTerrain`. Null for none, the default. */
+  setGrass(grass: GrassDesc | null): void;
+  addWater(water: WaterDesc): Water;
+  addSkin(skin: SkinDesc): SkinId;
+  addCharacter(skin: SkinId, material: MaterialId): Character;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */

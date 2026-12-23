@@ -2,10 +2,13 @@
 //! Same bits on native and wasm: no std maths, no clocks, no allocation.
 #![no_std]
 
+extern crate alloc;
+
 mod bvh;
 mod shape;
 mod slide;
 
+use alloc::{vec, vec::Vec};
 pub use glam;
 use glam::{Quat, Vec3};
 
@@ -103,6 +106,84 @@ impl<const N: usize> Level<N> {
         &self.nodes.as_flattened()[..(2 * self.len).saturating_sub(1)]
     }
 
+    /// Everything that can be asked of the solids.
+    pub fn shapes(&self) -> Shapes<'_> {
+        Shapes {
+            solids: self.solids(),
+            nodes: self.nodes(),
+        }
+    }
+
+    /// See [`Shapes::ray`].
+    pub fn ray(
+        &self,
+        from: Vec3,
+        dir: Vec3,
+        max: f32,
+        open: impl Fn(usize) -> bool,
+    ) -> Option<Hit> {
+        self.shapes().ray(from, dir, max, open)
+    }
+
+    /// See [`Shapes::sweep`].
+    pub fn sweep(
+        &self,
+        shape: &Capsule,
+        motion: Vec3,
+        open: impl Fn(usize) -> bool,
+    ) -> Option<Hit> {
+        self.shapes().sweep(shape, motion, open)
+    }
+
+    /// See [`Shapes::overlap`].
+    pub fn overlap(&self, shape: &Capsule, open: impl Fn(usize) -> bool) -> Option<Contact> {
+        self.shapes().overlap(shape, open)
+    }
+
+    /// See [`Shapes::slide`].
+    pub fn slide(
+        &self,
+        shape: &Capsule,
+        vel: Vec3,
+        dt: f32,
+        open: impl Fn(usize) -> bool + Copy,
+    ) -> Slide {
+        self.shapes().slide(shape, vel, dt, open)
+    }
+}
+
+/// Any number of solids and a BVH over them, on the heap: for worlds too large for a `Level`.
+#[derive(Clone, Default)]
+pub struct Field {
+    solids: Vec<Solid>,
+    nodes: Vec<bvh::Node>,
+}
+
+impl Field {
+    /// Solids keep their order and index.
+    pub fn new(solids: Vec<Solid>) -> Self {
+        let mut nodes = vec![bvh::Node::default(); (2 * solids.len()).saturating_sub(1)];
+        let mut order: Vec<usize> = (0..solids.len()).collect();
+        bvh::build(&mut nodes, &solids, &mut order);
+        Self { solids, nodes }
+    }
+
+    pub fn shapes(&self) -> Shapes<'_> {
+        Shapes {
+            solids: &self.solids,
+            nodes: &self.nodes,
+        }
+    }
+}
+
+/// Borrowed solids with their BVH: the queries of [`Level`] and [`Field`].
+#[derive(Clone, Copy)]
+pub struct Shapes<'a> {
+    pub solids: &'a [Solid],
+    nodes: &'a [bvh::Node],
+}
+
+impl Shapes<'_> {
     /// Nearest hit along the unit vector `dir`. A ray starting inside a solid
     /// ignores that solid. `open(i)` true: solid `i` lets everything through.
     pub fn ray(
@@ -113,7 +194,7 @@ impl<const N: usize> Level<N> {
         open: impl Fn(usize) -> bool,
     ) -> Option<Hit> {
         let path = bvh::Path::new(from, dir, Vec3::splat(bvh::MARGIN));
-        bvh::first(self.nodes(), &path, max, |i| {
+        bvh::first(self.nodes, &path, max, |i| {
             if open(i) {
                 return None;
             }
@@ -133,7 +214,7 @@ impl<const N: usize> Level<N> {
             return None;
         }
         let path = bvh::Path::new(shape.pos, motion, extent(shape));
-        bvh::first(self.nodes(), &path, 1.0, |i| {
+        bvh::first(self.nodes, &path, 1.0, |i| {
             if open(i) {
                 return None;
             }
@@ -145,7 +226,7 @@ impl<const N: usize> Level<N> {
     pub fn overlap(&self, shape: &Capsule, open: impl Fn(usize) -> bool) -> Option<Contact> {
         let e = extent(shape);
         let mut best: Option<Contact> = None;
-        bvh::touching(self.nodes(), shape.pos - e, shape.pos + e, |i| {
+        bvh::touching(self.nodes, shape.pos - e, shape.pos + e, |i| {
             if open(i) {
                 return;
             }

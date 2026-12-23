@@ -30,6 +30,8 @@ export interface Layout {
 }
 
 interface Exports {
+  /** A game's own large tables, made before any address is taken. */
+  prepare?(): void;
   memory: WebAssembly.Memory;
   layout(): number;
   solids(): number;
@@ -65,6 +67,8 @@ export interface Controls {
 }
 
 export interface Sim {
+  /** For exports that only one game has. */
+  readonly exports: WebAssembly.Exports;
   /** Seats this game has. */
   readonly seats: number;
   /** The game's own layout, as of the last `view`. */
@@ -122,6 +126,7 @@ export async function loadSim(
       ? await WebAssembly.instantiate(source)
       : await WebAssembly.instantiateStreaming(source);
   const x = instance.exports as unknown as Exports;
+  x.prepare?.();
   // The first call allocates everything, so memory does not grow and detach these views later.
   const at = {
     layout: x.layout(),
@@ -146,6 +151,7 @@ export async function loadSim(
   const tx = new Uint8Array(buffer, at.tx, packet);
   const packed = new Uint32Array(2);
   return {
+    exports: instance.exports,
     seats,
     floats: new Float32Array(buffer, at.floats, floats),
     words: new Uint32Array(buffer, at.words, words),
