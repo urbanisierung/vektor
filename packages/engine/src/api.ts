@@ -105,6 +105,20 @@ export interface BatchDesc {
   far?: number;
 }
 
+/** Far copies of a mesh as pictures that take light, for trees. */
+export interface ImpostorDesc {
+  /** Photographed together, from around and from up to 75 degrees above. */
+  parts: readonly { mesh: MeshId; material: MaterialId }[];
+  transforms: Transforms;
+  instances: Uint32Array<ArrayBuffer>;
+  /** Metres from the camera where they fade in: the `far` of the last level of the meshes. */
+  near: number;
+  /** Default true. */
+  castsShadow?: boolean;
+  /** As `Material.translucency`, for the whole picture. Default: that of the parts' leaves. */
+  translucency?: number;
+}
+
 /** The ground of an open world: a square grid of heights. At most one. */
 export interface Terrain {
   /** Samples per side, a power of two plus one. */
@@ -159,8 +173,22 @@ export interface Water {
 export interface GrassDesc {
   /** Per sample of the terrain: how dense, 0..255. */
   density: Uint8Array<ArrayBuffer>;
-  /** Per index of `Terrain.layers`: height in metres and colour of the tips; null: nothing grows there. */
-  kinds: readonly ({ height: number; color: Rgb; flowers?: Rgb } | null)[];
+  /** Per index of `Terrain.layers`; null: nothing grows there. */
+  kinds: readonly (GrassKind | null)[];
+}
+export interface GrassKind {
+  /** Metres. */
+  height: number;
+  /** Linear colour of the tips. */
+  color: Rgb;
+  /** Coloured heads on some stalks, in patches. */
+  flowers?: Rgb;
+  /** 0..1: share of straw-coloured stalks, with seed heads. */
+  dry?: number;
+  /** Frosted: it never moves, and its edges are white-blue. */
+  still?: boolean;
+  /** Metres: tall stiff reeds of this height in water up to 0.8 m and right beside it. */
+  reeds?: number;
 }
 
 /** A mesh that bends with bones. */
@@ -470,6 +498,8 @@ export interface Engine {
   addMaterial(material: Material): MaterialId;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
+  /** Needs about 6 MB of GPU memory per call on high and ultra, 1.4 MB below. */
+  addImpostor(desc: ImpostorDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;
   /** Replaces all probes, at most MAX_PROBES. Without any, paint reflects `environment.ambient`. */
   setReflectionProbes(probes: readonly ReflectionProbe[]): void;
@@ -491,6 +521,8 @@ export interface Engine {
   setTerrain(terrain: Terrain | null): void;
   /** After `setTerrain`. Null for none, the default. */
   setGrass(grass: GrassDesc | null): void;
+  /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */
+  readonly bend: Float32Array<ArrayBuffer>;
   addWater(water: WaterDesc): Water;
   addSkin(skin: SkinDesc): SkinId;
   /**
