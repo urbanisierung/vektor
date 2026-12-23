@@ -29,7 +29,10 @@ pub fn head_for(hero: &Hero, valley: &Valley, x: f32, z: f32, tick: u32) -> Inpu
             // Out of breath before a wall: rest first.
             let ahead = hero.pos + way.normalize_or_zero() * 1.5;
             let steep = valley.land.normal(ahead.x, ahead.z).y < 0.75;
-            if hero.breath < super::BREATH - 0.5 && (steep || hero.spent) {
+            // And before a swim.
+            let shore = hero.pos + way.normalize_or_zero() * 12.0;
+            let wet = valley.land.water(shore.x, shore.z).is_some();
+            if hero.breath < super::BREATH - 0.5 && (steep || wet || hero.spent) {
                 input.y = 0;
             }
             press(button::SPRINT, hero.breath > 5.0);
@@ -39,6 +42,8 @@ pub fn head_for(hero: &Hero, valley: &Valley, x: f32, z: f32, tick: u32) -> Inpu
             button::PARASOL,
             over > 5.0 && hero.vel.y < -3.0 && tick.is_multiple_of(2),
         ),
+        // Down in time, so that it does not come to a lake out of breath.
+        Act::Glide => press(button::PARASOL, hero.breath < 2.5 && over < 5.0),
         Act::Climb if hero.rests && hero.breath < 9.0 => input.y = 0,
         _ => {}
     }

@@ -11,6 +11,8 @@ import {
 import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
 import { createBurn } from "./burn";
+import { createGlasswater } from "./glasswater";
+import { createCorrie } from "./corrie";
 import { createHaverley } from "./haverley";
 import { createHeliographs, HILLTOPS } from "./heliographs";
 import { chooseLevels } from "./kit";
@@ -20,6 +22,7 @@ import { thingMatrix } from "./matrix";
 import { createNeedle } from "./needle";
 import { createSallow } from "./sallow";
 import { createStair } from "./stair";
+import { createSaltreach } from "./saltreach";
 
 const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
   [SolidKind.stone]: [0.3, 0.28, 0.25],
@@ -38,10 +41,13 @@ export const FINISHED: Readonly<
   Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>
 > = {
   [Place.haverley]: createHaverley,
+  [Place.glasswater]: createGlasswater,
   [Place.needle]: createNeedle,
   [Place.burn]: createBurn,
   [Place.stair]: createStair,
   [Place.sallow]: createSallow,
+  [Place.corrieWood]: createCorrie,
+  [Place.saltreach]: createSaltreach,
 };
 
 const plain = (place: number): boolean => place !== HILLTOPS && !(place in FINISHED);

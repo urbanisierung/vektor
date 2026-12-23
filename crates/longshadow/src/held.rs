@@ -35,7 +35,8 @@ const SHADES: f32 = 1.4;
 pub enum Kind {
     /// Falls by `travel` over `time`, then lies there.
     Rock,
-    /// Water that runs in the light and pushes by `travel`, m/s; solid glass to climb in shade.
+    /// Water that runs in the light and pushes by `travel`, m/s; solid glass to climb in shade. When `travel` goes
+    /// up it is smoke: never solid, and only rising carries.
     Fall,
     /// Turns once per `time` round its own z axis.
     Wheel,
@@ -315,7 +316,7 @@ impl HeldState {
     /// None: nothing to stand on or bump into now.
     pub fn solid(&self, thing: &Held, i: usize) -> Option<Solid> {
         let made_of = match thing.kind {
-            Kind::Fall if self.awake[i] => return None,
+            Kind::Fall if self.awake[i] || thing.travel.y > 0.0 => return None,
             Kind::Rock | Kind::Fall => matter::STONE,
             Kind::Mirror => matter::BRONZE,
             _ => matter::WOOD,

@@ -47,6 +47,15 @@ export const NOTES: readonly Note[] = [
     ],
   },
   {
+    id: "bellPlate",
+    title: "A brass plate beside a bell",
+    spot: WHERE.bellPlate,
+    say: [
+      "THE BELL OF SIX",
+      "Rung when the day's burning is done, so that the fires are banked and everybody goes home.",
+    ],
+  },
+  {
     id: "report",
     title: "Weather report, this morning",
     spot: WHERE.report,
