@@ -44,16 +44,13 @@ function live(...objects: Manifest[]) {
   return papersOf(view.list("certificate"), view.list("secret"), START + view.now * 1000);
 }
 
-test("healthy: a TLS Secret on its own gets a diploma without a date", () => {
+test("healthy: every Certificate has a date, a TLS Secret on its own gets a diploma without", () => {
   const papers = live();
-  expect(papers).toHaveLength(1);
-  expect(papers[0]).toMatchObject({
-    name: "loaf-webhook-tls",
-    namespace: "loaf-system",
-    until: "",
-    status: "good",
-    kind: "Secret",
-  });
+  expect(papers.filter((p) => p.kind === "Certificate")).toHaveLength(7);
+  expect(papers.every((p) => p.status === "good")).toBe(true);
+  expect(papers.filter((p) => p.kind === "Secret")).toMatchObject([
+    { name: "hyperloaf-ca", namespace: "cert-manager", until: "" },
+  ]);
 });
 
 test("broken: expired, expiring and not ready certificates look like it", () => {

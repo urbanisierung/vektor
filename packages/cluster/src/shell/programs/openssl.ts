@@ -1,11 +1,11 @@
-import type { Manifest } from "../../api";
+import { peerProblem, trustedBy } from "../../network/tls";
 import { START } from "../../util/time";
 import type { Builtin, Context } from "../types";
 import { type CertificateFields, readCertificate } from "./pem";
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
-function stamp(iso: string): string {
+export function stamp(iso: string): string {
   const d = new Date(iso);
   const day = String(d.getUTCDate()).padStart(2);
   return `${MONTHS[d.getUTCMonth()]} ${day} ${d.toISOString().slice(11, 19)} ${d.getUTCFullYear()} GMT`;
@@ -79,28 +79,6 @@ function x509(args: string[], context: Context): number {
   return expires ? 1 : 0;
 }
 
-const covers = (pattern: string | undefined, host: string): boolean =>
-  pattern === host ||
-  (!!pattern?.startsWith("*.") && host.slice(host.indexOf(".")) === pattern.slice(1));
-
-/** What the Ingress for this host presents. */
-function served(context: Context, host: string): string | null {
-  const ingress = context.cluster
-    .list("ingress")
-    .find((i) => i["spec"].rules?.some((r: Manifest["spec"]) => covers(r.host, host)));
-  const tls = ingress?.["spec"].tls?.find(
-    (t: { hosts?: string[] }) => !t.hosts || t.hosts.some((h) => covers(h, host)),
-  );
-  if (!tls?.secretName) return null;
-  const secret = context.cluster.get(`${ingress!.metadata.namespace}/secret/${tls.secretName}`);
-  const data = secret?.["data"]?.["tls.crt"];
-  try {
-    return data ? atob(data) : (secret?.["stringData"]?.["tls.crt"] ?? null);
-  } catch {
-    return null;
-  }
-}
-
 function client(args: string[], context: Context): number {
   let connect = "";
   let servername: string | undefined;
@@ -114,7 +92,13 @@ function client(args: string[], context: Context): number {
     }
   }
   const [host = "", port = "4433"] = connect.split(":");
-  const reply = context.cluster.dial(context.pod || null, host, Number(port), { protocol: "tcp" });
+  const name = servername ?? host;
+  const reply = context.cluster.dial(context.pod || null, host, Number(port), {
+    protocol: "tcp",
+    headers: { host: name },
+    tls: true,
+    insecure: true,
+  });
   if (reply.error === "nxdomain") {
     context.write(2, `BIO_lookup_ex: Name or service not known\nconnect:errno=-2\n`);
     return 1;
@@ -125,20 +109,24 @@ function client(args: string[], context: Context): number {
     context.write(2, `BIO_connect: ${why}\nconnect:errno=${errno}\n`);
     return 1;
   }
-  const pem = served(context, servername ?? host);
-  const certificate = pem === null ? null : readCertificate(pem);
+  const pem = reply.error === undefined ? reply.certificate : undefined;
+  const certificate = pem === undefined ? null : readCertificate(pem);
   context.write(1, "CONNECTED(00000003)\n");
   if (!certificate) {
     context.write(
       2,
-      "00000000:error:0A000458:SSL routines:ssl3_read_bytes:tlsv1 unrecognized name:ssl/record/rec_layer_s3.c:907:SSL alert number 112\n",
+      "00000000:error:0A00010B:SSL routines:ssl3_get_record:wrong version number:ssl/record/rec_layer_s3.c:907:\n",
     );
     context.write(1, "---\nno peer certificate available\n---\n");
     return 1;
   }
-  const { subject, issuer, notAfter } = certificate;
-  const verify = Date.parse(notAfter) <= now(context) ? "10 (certificate has expired)" : "0 (ok)";
-  context.write(2, `depth=0 ${subject}\nverify return:1\n`);
+  const { subject, issuer } = certificate;
+  const problem = peerProblem(pem!, name, context.cluster.now, trustedBy(!!context.pod));
+  // Without `-verify_hostname` the name is not looked at.
+  const wrong = problem && problem.code !== 62 ? problem : undefined;
+  const verify = wrong ? `${wrong.code} (${wrong.reason})` : "0 (ok)";
+  const error = wrong ? `verify error:num=${wrong.code}:${wrong.reason}\n` : "";
+  context.write(2, `depth=0 ${subject}\n${error}verify return:1\n`);
   context.write(
     1,
     `---\nCertificate chain\n 0 s:${subject}\n   i:${issuer}\n---\nServer certificate\n${pem!.trim()}\nsubject=${subject}\nissuer=${issuer}\n---\nVerify return code: ${verify}\n---\n`,

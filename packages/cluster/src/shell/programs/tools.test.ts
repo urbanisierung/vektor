@@ -218,8 +218,10 @@ test("argocd", async () => {
       ],
     },
   });
+  // The CLI alone: nobody answers it.
+  cluster.patch("argocd/statefulset/argocd-application-controller", { spec: { replicas: 0 } });
+  cluster.advance(60);
   cluster.apply(application);
-  cluster.advance(90);
   const run = terminal(cluster);
   const app = () => cluster.get("argocd/application/console")!;
 
@@ -237,7 +239,7 @@ test("argocd", async () => {
   expect(app()["spec"].source.targetRevision).toBe("v2");
   expect(app()["spec"].source.helm.parameters).toEqual([{ name: "image.tag", value: "1" }]);
   expect(app()["spec"].syncPolicy.automated).toBeDefined();
-  expect((await run("argocd app sync console")).code).toBe(0);
+  expect((await run("argocd app sync console --async")).code).toBe(0);
   expect(app()["operation"].sync.revision).toBe("v2");
   expect((await run("argocd app sync console")).err).toContain("already in progress");
   expect((await run("argocd app get nothing")).err).toContain("code = NotFound");
@@ -259,6 +261,8 @@ test("openssl", async () => {
   expect(readCertificate("toast")).toBeNull();
 
   const cluster = baseline();
+  // Or cert-manager renews what is put there.
+  cluster.delete("console/certificate/console-tls");
   cluster.apply({
     apiVersion: "v1",
     kind: "Secret",
@@ -285,8 +289,8 @@ test("openssl", async () => {
   const end = await run("openssl x509 -in c.pem -noout -checkend 0");
   expect([end.code, end.out]).toEqual([1, "Certificate will expire\n"]);
   expect((await run("openssl x509 -in c.pem -noout -text")).out).toContain("Not After : Mar 12");
-  expect((await run("openssl s_client -connect login.hyperloaf.example:443")).err).toContain(
-    "unrecognized name",
+  expect((await run("openssl s_client -connect login.hyperloaf.example:443")).out).toContain(
+    "issuer=CN=Let's Encrypt R13\n---\nVerify return code: 0 (ok)",
   );
   expect((await run("openssl s_client -connect nothing.example:443")).err).toContain(
     "Name or service not known",

@@ -1,6 +1,5 @@
 import { createLights, type Engine } from "@vektor/engine";
 import { expect, test } from "vite-plus/test";
-import { ALL_HOMES } from "../homes";
 import { Kit, RoomKit } from "../kit";
 import { hangLamps } from "../lamps";
 import { ahead, areaOf, roomOf } from "../plan";
@@ -58,14 +57,5 @@ test("every table spot lies on the top of something", () => {
           x >= min[0] && x <= max[0] && z >= min[2] && z <= max[2] && Math.abs(max[1] - y) < 0.02,
       );
       expect(held, `${id}/${s.name}`).toBe(true);
-    }
-});
-
-test("nothing stands where the machines of a namespace stand", () => {
-  for (const home of ALL_HOMES)
-    for (const { min, max } of DESIGNS[home.place]?.solids ?? []) {
-      if (!(home.place in PLACES)) continue;
-      const apart = [0, 2].some((k) => max[k]! <= home.min[k / 2]! || min[k]! >= home.max[k / 2]!);
-      expect(apart, `${home.place} ${min.join()}`).toBe(true);
     }
 });

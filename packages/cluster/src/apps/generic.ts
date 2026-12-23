@@ -40,5 +40,4 @@ const distroless = (image: string, ...tags: string[]): App & { tags: readonly st
   tags,
 });
 
-export const certManager = distroless("jetstack/cert-manager-controller", "v1.20.0");
 export const metricsServer = distroless("metrics-server/metrics-server", "v0.8.1");

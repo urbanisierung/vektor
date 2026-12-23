@@ -130,11 +130,24 @@ export interface Message {
   /** Lower case names. */
   headers?: Record<string, string>;
   body?: string;
+  /** A TLS client that checks the certificate, as curl for https. */
+  tls?: boolean;
+  /** `-k`: takes any certificate. */
+  insecure?: boolean;
+  /** `--cacert`: the authorities that it trusts, instead of the usual ones. */
+  ca?: string;
 }
 
 /** `error` is what the caller's network library would say, in its short form. */
 export type Reply =
-  | { status: number; body: string; headers?: Record<string, string>; error?: undefined }
+  | {
+      status: number;
+      body: string;
+      headers?: Record<string, string>;
+      /** PEM that the server has presented, over TLS. */
+      certificate?: string;
+      error?: undefined;
+    }
   | { error: "nxdomain" | "refused" | "timeout" | "reset" | "tls"; detail?: string };
 
 /**

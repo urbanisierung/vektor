@@ -7,13 +7,13 @@ const inConsole = { namespace: "console" };
 test("drain evicts; proxy says that it cannot; can-i --list has the rows of everybody", async () => {
   const cluster = baseline();
   cluster.advance(60);
-  const drain = await kubectl(cluster, "drain node-3 --ignore-daemonsets --delete-emptydir-data", {
+  const drain = await kubectl(cluster, "drain node-2 --ignore-daemonsets --delete-emptydir-data", {
     flow: true,
   });
   expect(drain.code).toBe(0);
   expect(drain.out).toContain("evicting pod platform/vault-0\n");
   expect(drain.out).toContain("pod/vault-0 evicted\n");
-  expect(drain.out).toContain("node/node-3 drained\n");
+  expect(drain.out).toContain("node/node-2 drained\n");
   expect((await kubectl(cluster, "proxy")).out).toBe(
     "error: kubectl proxy does not work on this terminal: nothing here could connect to it\n",
   );

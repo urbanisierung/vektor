@@ -6,7 +6,7 @@ import { equal, type Json } from "../util/json";
 import { hash } from "../util/random";
 import { iso } from "../util/time";
 import { Slot, type Surroundings } from "./container";
-import { filled } from "./disk";
+import { type Disk, filled } from "./disk";
 import { type Disks, mount, MountError, type Volume } from "./volumes";
 
 const RETRY = 5;
@@ -59,7 +59,10 @@ export class Worker {
   private disrupted = false;
 
   volumeBytes(name: string): number {
-    return filled(this.volumes.get(name)?.disk ?? {});
+    return filled(this.diskOf(name) ?? {});
+  }
+  diskOf(name: string): Disk | undefined {
+    return this.volumes.get(name)?.disk;
   }
 
   /** The containers stop, what they wrote goes, the pod stays behind as Failed. */

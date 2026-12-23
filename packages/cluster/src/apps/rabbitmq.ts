@@ -2,6 +2,7 @@ import type { App, Container, Message, Output, Reply } from "../api";
 import type { Json } from "../util/json";
 import { quantity } from "../util/quantity";
 import { err, OPEN, out, page, stamp } from "./lib";
+import { expose, point } from "./monitoring/exposition";
 
 const PATH = "/var/lib/rabbitmq";
 const USERS = "/etc/rabbitmq/users";
@@ -265,6 +266,18 @@ export const rabbitmq: App & { tags: readonly string[] } = {
     watch(c, used);
     c.use(20, used);
   },
-  serve: (c, port, message) => (port === 5672 && c.age >= START ? serve(c, message) : null),
+  serve(c, port, message) {
+    if (c.age < START) return null;
+    // The plugin rabbitmq_prometheus.
+    if (port === 15692)
+      return message.protocol === "tcp"
+        ? OPEN
+        : expose(
+            Object.entries(brokerOf(c).queues).map(([queue, messages]) =>
+              point("rabbitmq_queue_messages", messages.length, { vhost: "/", queue }),
+            ),
+          );
+    return port === 5672 ? serve(c, message) : null;
+  },
   programs: { rabbitmqctl: ctl, "rabbitmq-diagnostics": diagnostics },
 };

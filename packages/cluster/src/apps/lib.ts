@@ -11,7 +11,7 @@
  *          message. Reply 200, 204 for an empty queue, 403 for a refused login.
  *   dns    path: a zone. 200 when CoreDNS serves it.
  */
-import type { Container, Output, Reply } from "../api";
+import type { Container, Manifest, Output, Reply } from "../api";
 import { iso } from "../util/time";
 import { hash } from "../util/random";
 
@@ -132,3 +132,43 @@ export const node = (c: Container, level: "info" | "warn" | "error", text: strin
 /** True once in `seconds`, not at the same time in all pods. */
 export const every = (c: Container, seconds: number): boolean =>
   (c.age + hash(c.pod.metadata.name)) % seconds === 0;
+
+/** A Kubernetes event, as a client writes it: the same again only raises the count. */
+export function event(
+  c: Container,
+  about: Manifest,
+  type: string,
+  reason: string,
+  message: string,
+  component: string,
+): void {
+  const { name: of, namespace: own } = about.metadata;
+  const namespace = own ?? "default";
+  const id = `${namespace}/${about.kind}/${of} ${reason} ${message} ${String(about.metadata["uid"])}`;
+  const name = `${of}.${hash(id).toString(16)}`;
+  const old = c.api.get(`${namespace}/event/${name}`);
+  const time = iso(c.now);
+  if (old) {
+    c.api.patch(`${namespace}/event/${name}`, { count: old["count"] + 1, lastTimestamp: time });
+    return;
+  }
+  c.api.apply({
+    apiVersion: "v1",
+    kind: "Event",
+    metadata: { name, namespace },
+    involvedObject: {
+      apiVersion: about.apiVersion,
+      kind: about.kind,
+      name: of,
+      ...(own && { namespace }),
+      uid: about.metadata["uid"],
+    },
+    type,
+    reason,
+    message,
+    source: { component },
+    firstTimestamp: time,
+    lastTimestamp: time,
+    count: 1,
+  });
+}

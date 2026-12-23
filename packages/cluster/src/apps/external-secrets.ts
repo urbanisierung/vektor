@@ -4,7 +4,7 @@ import { encode } from "../store/defaults";
 import { equal, type Json } from "../util/json";
 import { hash } from "../util/random";
 import { iso, seconds } from "../util/time";
-import { OPEN } from "./lib";
+import { event as record, OPEN } from "./lib";
 import { ProviderError, providerClient } from "./vault/client";
 
 const RETRY = [5, 10, 20, 40, 60];
@@ -30,35 +30,21 @@ function interval(text: string | undefined): number {
 const refOf = (o: Manifest): string =>
   `${o.metadata.namespace ? `${o.metadata.namespace}/` : ""}${o.kind.toLowerCase()}/${o.metadata.name}`;
 
-function event(c: Container, about: Manifest, type: string, reason: string, message: string): void {
-  const namespace = about.metadata.namespace ?? "default";
-  const name = `${about.metadata.name}.${hash(`${refOf(about)} ${reason} ${message}`).toString(16)}`;
-  const old = c.api.get(`${namespace}/event/${name}`);
-  const time = iso(c.now);
-  if (old) {
-    c.api.patch(`${namespace}/event/${name}`, { count: old["count"] + 1, lastTimestamp: time });
-    return;
-  }
-  c.api.apply({
-    apiVersion: "v1",
-    kind: "Event",
-    metadata: { name, namespace },
-    involvedObject: {
-      apiVersion: about.apiVersion,
-      kind: about.kind,
-      name: about.metadata.name,
-      ...(about.metadata.namespace && { namespace }),
-      uid: about.metadata["uid"],
-    },
+const event = (
+  c: Container,
+  about: Manifest,
+  type: string,
+  reason: string,
+  message: string,
+): void =>
+  record(
+    c,
+    about,
     type,
     reason,
     message,
-    source: { component: about.kind === "ExternalSecret" ? "external-secrets" : "secret-store" },
-    firstTimestamp: time,
-    lastTimestamp: time,
-    count: 1,
-  });
-}
+    about.kind === "ExternalSecret" ? "external-secrets" : "secret-store",
+  );
 
 function condition(
   c: Container,

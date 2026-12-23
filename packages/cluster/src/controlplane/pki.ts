@@ -10,7 +10,7 @@ const TEN_YEARS = "2035-10-19T09:17:44Z";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 /** Looks like a key, and is none. */
-function keyPem(name: string, title: string, length: number): string {
+export function keyPem(name: string, title: string, length: number): string {
   let body = "";
   for (let i = 0; i < length; i++)
     body += ALPHABET[hash(`${name}/${i}`) % 64]! + ((i + 1) % 64 === 0 ? "\n" : "");

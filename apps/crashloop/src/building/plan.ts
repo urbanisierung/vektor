@@ -118,7 +118,7 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
       table("table4", 28.4, 0, 15.4, E, 0.74),
       table("podium", 20.4, 0, 5.4, N, 0.45),
       spot("wall1", 9.2, 0, 4.4, W),
-      spot("wall2", 9.2, 0, 10.4, W),
+      spot("wall2", 9.2, 0, 15.4, W),
       spot("wall3", 9.2, 0, 19.6, W),
       spot("note1", 13.4, 0, 3.2, N),
       spot("note2", 27, 0, 3.2, N),
