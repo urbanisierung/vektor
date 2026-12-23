@@ -185,6 +185,11 @@ fn surface(in: Varying) -> Surface {
     occlusion = layer.occlusion;
   }
 
+  // Leaves: whole units of u are how deep in the crown the card hangs, 0 (outside) to 7.
+  if material.translucency > 0.0 {
+    occlusion *= 1.0 - clamp(floor(in.uv.x), 0.0, 7.0) / 8.0;
+  }
+
   rough = widen(rough, dpdx(n), dpdy(n));
   let coat_roughness = widen(0.05, dpdx(geo), dpdy(geo));
   var metallic = material.metallic;
