@@ -72,7 +72,9 @@ test("gauges: load, queues, disks; no load without a metrics-server", async () =
   expect(Object.keys(all.nodes)).toHaveLength(6);
   expect(all.nodes["node-1"]!.memory).toBeGreaterThan(0.02);
   expect(all.nodes["node-1"]!.memory).toBeLessThan(1);
-  expect(Object.values(all.pods).every((v) => v > 0 && v < 1)).toBe(true);
+  // The static pods of the control plane have no memory limit, so they show no load.
+  const load = Object.entries(all.pods).filter(([name]) => !name.endsWith("-control-1"));
+  expect(load.every(([, v]) => v > 0 && v < 1)).toBe(true);
   expect(all.queues["platform/pod/rabbitmq-0"]).toEqual({
     invoices: expect.any(Number),
     mails: expect.any(Number),
