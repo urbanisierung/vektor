@@ -11,11 +11,17 @@ import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
 import { createSky } from "./sky";
 import { loadSurfaces } from "./surfaces";
-import { advance, createWeather } from "./weather";
+import { advance, createWeather, type Weather } from "./weather";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
   update(dt: number, time: number): void;
+}
+
+let weather: Weather;
+/** For stills, several in one load: `shot=harbour@hour=8;sky=fog,midtown@hour=20`. */
+export function retune(says: string): void {
+  Object.assign(weather, createWeather(new URLSearchParams(says.replaceAll(";", "&"))));
 }
 
 export async function create(
@@ -25,7 +31,7 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
-  const weather = createWeather(params);
+  weather = createWeather(params);
   const settings = loadSettings();
   const city = openCity(sim);
   const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);

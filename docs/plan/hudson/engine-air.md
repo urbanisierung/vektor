@@ -28,3 +28,32 @@ The half hour around sunset is the poster: exposure, colour of the sky opposite 
 Lightning stays out. Rain on the canopy's glass is `aircraft`'s; rain in the air and lying snow's light are yours.
 
 Cost: shadows 1.3 ms, clouds 1.2 ms on `high`; `low` keeps the painted clouds. End with a cost table.
+
+## As built
+
+- All of it hangs on `Environment.air` (`packages/engine/src/api.ts`): null, and every game draws what it drew (Parkour Tag and Longshadow stills equal pixel for pixel).
+  `apps/hudson/src/sky.ts` fills it from `Weather` each frame. Stills of several hours: `shot=harbour@hour=8;sky=fog,midtown@hour=20`; views `clouds`, `canyon`, `low`.
+- Sun: maps fitted to the first 26 m and around the camera (`FLIGHT` in `sun.ts`), beyond them `suncity.*`: the city photographed from above, swept along the sun, for the whole land and
+  finer around the camera. Its third result is how open the sky is, for canyons. The photograph is drawn in 8 strips, one per frame.
+- Clouds: `outdoor/clouds*`, a quarter of the resolution, gathered over frames at half. Where the picture jumps they need about 8 frames to get sharp (stills: `settle=16`). They move with the wind at
+  their base; on `low` they are painted on the sky and stand still. Shade: 24.6 km a side, an eighth per frame.
+- Trap: the shade may only be written once the clouds' noise is baked (`sky.noise` is undefined until then), else a straight edge lies over the city.
+- For walls and roofs: `sun_shadow` holds over kilometres, `day.lying` is lying snow, `day.glow` the city's light at night, already in the sky's light and in `sky_irradiance`.
+- Open: milliseconds; exposure in motion; at night the lit windows set the exposure, so walls stay black: dimmer windows would show them. Shafts of light between towers were not looked at by themselves.
+
+| Per tier                                        | low         | medium         | high           | ultra          |
+| ----------------------------------------------- | ----------- | -------------- | -------------- | -------------- |
+| Sun maps: metres around the camera              | 260, 1200   | 130, 430, 1300 | 130, 430, 1300 | 130, 430, 1300 |
+| each drawn anew after frames                    | 4, 40       | 2, 8, 40       | 2, 8, 40       | 2, 8, 40       |
+| Sun maps drawn per frame, mean, with the first  | 1.28        | 1.65           | 1.65           | 1.65           |
+| Texels a side; written per frame, mean          | 1024; 1.3M  | 1536; 3.9M     | 2048; 6.9M     | 3072; 15.6M    |
+| Bytes of the sun maps, without glass            | 6 MB        | 19 MB          | 34 MB          | 75 MB          |
+| City's shade: texels a side, bytes of 4 layers  | 1024; 34 MB | 1024; 34 MB    | 1536; 75 MB    | 2048; 134 MB   |
+| City from above: 2 pictures, bytes with heights | 1024; 21 MB | 1536; 47 MB    | 2048; 84 MB    | 3072; 189 MB   |
+| Shadow taps per pixel, search and filter        | 4           | 11             | 18             | 28             |
+| Cloud steps per ray; to the sun; in fog         | painted     | 40; 4; 8       | 64; 5; 12      | 96; 6; 18      |
+| Clouds' pictures at 2560 x 1440                 | 0           | 33 MB          | 33 MB          | 33 MB          |
+| Rain or snow: drops, 2 triangles each           | 3000        | 8000           | 15,000         | 24,000         |
+
+Draws besides the sun maps: 1 for the clouds, up to 2 for rain and snow. A step in a cloud reads up to 4 textures (shape twice, detail twice), a pixel laid over the picture 9. Ultra takes 430 MB for this alone: smaller
+pictures from above are the first thing to give. The figures are counted from the code; milliseconds were never measured, no graphics card here.

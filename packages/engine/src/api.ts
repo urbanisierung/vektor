@@ -634,7 +634,7 @@ export interface Environment {
   air: Air | null;
 }
 
-/** See `Environment.air`. In shaders: `day.lamps`, `day.lying`, and `day.air_on` > 0 where there is one. */
+/** See `Environment.air`. In shaders: `day.lying`, and `day.air_on` > 0 where there is one. */
 export interface Air {
   /** Metres over which `fogDensity` thins to a third, upwards. */
   hazeDepth: number;
@@ -645,11 +645,12 @@ export interface Air {
   cover: number;
   base: number;
   top: number;
+  /** Fog on the water and the low ground, 0..1, and the height in metres it lies up to. */
+  fog: number;
+  fogTop: number;
   /** 0..1, falling snow; and snow that lies on level ground and roofs. */
   snow: number;
   lying: number;
-  /** 0..1: how many of the city's lamps burn. A lamp with the threshold t burns while `lamps` > t. */
-  lamps: number;
   /** 0..1: light of the city on the haze, the clouds and the night sky. */
   glow: number;
 }
