@@ -120,3 +120,23 @@ test("under a low ceiling the player stays crouched", () => {
   expect(go(0.5)[Walk.crouched]).toBe(1);
   expect(go(5, { y: 1 })[Walk.crouched]).toBe(0);
 });
+
+test("obstacles that come later push the player out, but not into a wall", () => {
+  const { sim, go } = walker({ min: [-20, 0, -3.1], max: [20, 3, -3] });
+  sim.obstacles = {
+    push: (at) => {
+      if (at[2]! < -1) at[2] = -1;
+    },
+  };
+  expect(go(2, { y: 1 })[2]).toBeCloseTo(-1);
+  sim.obstacles = { push: (at) => void (at[2]! -= 0.05) };
+  expect(go(2)[2]).toBeCloseTo(-2.7, 2);
+});
+
+test("a door is solid once it is locked", () => {
+  const { sim, go } = walker({ min: [-2, 0, -3.1], max: [2, 3, -3] });
+  sim.passable[1] = 1;
+  expect(go(2, { y: 1 })[2]).toBeLessThan(-4);
+  sim.passable[1] = 0;
+  expect(go(3, { y: -1 })[2]).toBeCloseTo(-3.4, 2);
+});

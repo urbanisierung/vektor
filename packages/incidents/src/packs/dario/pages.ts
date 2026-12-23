@@ -110,7 +110,7 @@ One quick test for the whole control plane, once somebody answers: \`kubectl get
     5,
     "controlplane",
     ["etcd"],
-    `etcd keeps every object of the cluster. It has a limit of 2 GB, and at the limit it raises an alarm and refuses every write: **mvcc: database space exceeded**. Reading and deleting still work.
+    `etcd keeps every object of the cluster. It has a limit: 2 GB, or what \`--quota-backend-bytes\` in its manifest says. \`etcdctl endpoint status -w table\` shows it under QUOTA. At the limit it raises an alarm and refuses every write: **mvcc: database space exceeded**. Reading and deleting still work.
 
 First find out who writes so much, and stop them. Delete what they wrote. Then, on control-1:
 

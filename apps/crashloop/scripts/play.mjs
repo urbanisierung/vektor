@@ -1,5 +1,6 @@
 // End to end in a headless browser: the authors' example from the pager to the postmortem, by mouse and keyboard.
 //   pnpm --filter @vektor/crashloop build && pnpm --filter @vektor/crashloop play out/
+// `PICTURES=0` leaves them out: each one takes minutes without a graphics card.
 // Drawing is off except for the pictures: software rendering is too slow. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -27,6 +28,7 @@ const check = (ok, what) => {
 let page;
 /** Draws a few frames, and stops the clock of the page while the picture is taken. */
 const picture = async (name) => {
+  if (process.env.PICTURES === "0") return;
   await page.evaluate(async () => {
     window.drawing = true;
     await new Promise((done) => (window.budget = { left: 5, held: [], done }));
@@ -132,7 +134,7 @@ try {
       return spare;
     };
   });
-  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&fixed&example`);
+  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&tex=64&fixed&example`);
   await page.locator("#hud .menu .play").waitFor({ timeout: 60_000 });
   // Shadows of lamps are drawn once, in the first frames. Without them the world stays black.
   await picture("menu");
