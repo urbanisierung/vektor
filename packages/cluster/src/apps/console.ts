@@ -3,6 +3,7 @@ import type { App, Container, Reply } from "../api";
 import { Database, isTrouble, Queue, redis, type Trouble } from "./clients";
 import { busy, handled } from "./load";
 import { answer, every, get, java, javaError, node, nodeError, OPEN, page, parseUrl } from "./lib";
+import { counted, requestMetrics } from "./monitoring/requests";
 
 /** Seconds until the JVM listens, and until it gives up on a database that is not there. */
 const BOOT = 4;
@@ -145,6 +146,7 @@ function connect(c: Container): void {
 
 function handle(c: Container, path: string): Reply {
   if (path === "/healthz") return answer({ status: "UP" });
+  if (path === "/actuator/prometheus") return requestMetrics(c);
   const down = troubles(c);
   const status = Object.keys(down).length ? "DOWN" : "UP";
   if (path === "/ready") {
@@ -247,9 +249,9 @@ export const consoleBackend: App & { tags: readonly string[] } = {
   serve(c, port, message) {
     if (port !== 8080 || !stateOf(c).up) return null;
     if (message.protocol === "tcp") return OPEN;
-    return message.protocol === "http"
-      ? handle(c, (message.path ?? "/").split("?")[0]!)
-      : { error: "reset" };
+    if (message.protocol !== "http") return { error: "reset" };
+    const path = (message.path ?? "/").split("?")[0]!;
+    return path.startsWith("/api") ? counted(c, path, handle(c, path)) : handle(c, path);
   },
 };
 

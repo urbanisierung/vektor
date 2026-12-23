@@ -6,10 +6,12 @@ import { certManager, metricsServer, nginx } from "./generic";
 import { dbBackup, invoiceRun } from "./jobs";
 import { externalSecrets } from "./external-secrets";
 import { loafOperator } from "./loaf-operator";
+import { MONITORING } from "./monitoring";
 import { postgres } from "./postgres";
 import { rabbitmq } from "./rabbitmq";
 import { redis } from "./redis";
 import { registry } from "./registry";
+import { sso } from "./sso";
 import { archiver, toasterGateway, toastEngine } from "./toast";
 import { vaultServer } from "./vault";
 import { billingWorker, mailer } from "./workers";
@@ -32,7 +34,9 @@ export const APPS: readonly App[] = [
   rabbitmq,
   redis,
   registry,
+  sso,
   toastEngine,
   toasterGateway,
   vaultServer,
+  ...MONITORING,
 ];

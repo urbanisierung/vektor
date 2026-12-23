@@ -11,6 +11,7 @@ import type { Manifest } from "../api";
 import { REGISTRY_PASSWORD, Space } from "./build";
 import { certificatePem } from "../shell/programs/pem";
 import { loafDefinition } from "./loaf";
+import { OBSERVING } from "./observing";
 import { API_SERVICES } from "./apiservices";
 import { RIGHTS } from "./rights";
 import { EXTERNAL_SECRETS } from "./secrets";
@@ -261,6 +262,7 @@ const platform = new Space("platform", { team: "platform" })
     replicas: 2,
     port: 8080,
     memory: "512Mi",
+    mounts: { "/opt/keycloak/data/import": "secret/sso-clients" },
     ready: "/health/ready",
   })
   .secret("registry-users", { robot: REGISTRY_PASSWORD })
@@ -280,13 +282,19 @@ const monitoring = new Space("monitoring", { team: "sre" })
   .stateful("prometheus", {
     image: "quay.io/prometheus/prometheus:v3.9.0",
     port: 9090,
-    mounts: { "/prometheus": "volume/50Gi" },
+    account: "prometheus",
+    mounts: {
+      "/prometheus": "volume/50Gi",
+      "/etc/prometheus": "config/prometheus-config",
+      "/etc/prometheus/rules": "config/prometheus-rules",
+    },
     memory: "1Gi",
     ready: "/-/ready",
   })
   .deployment("alertmanager", {
     image: "quay.io/prometheus/alertmanager:v0.31.0",
     port: 9093,
+    mounts: { "/etc/alertmanager": "config/alertmanager-config" },
     ready: "/-/ready",
   })
   .deployment("grafana", {
@@ -468,4 +476,5 @@ export const BASELINE: readonly Manifest[] = [
   ),
   ...RIGHTS,
   ...API_SERVICES,
+  ...OBSERVING,
 ];
