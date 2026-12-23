@@ -61,7 +61,7 @@ export const Gun = {
   operator: 10,
   /** 0..1 while the trigger is held; fires at 1. */
   charge: 11,
-  /** 0..1, 1 when the EMP can fire. */
+  /** 0..1, 1 when the EMP can fire. A guard has one EMP charge for all nodes. */
   emp: 12,
 } as const;
 

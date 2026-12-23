@@ -2,10 +2,12 @@
 //! building; netcode is `netplay`. Plan: docs/plan/arcade/heist-sim.md.
 #![no_std]
 
+mod bot;
 mod cues;
 pub mod draw;
 pub mod drone;
 pub mod level;
+pub mod nav;
 pub mod rover;
 pub mod rules;
 #[cfg(test)]
@@ -119,6 +121,8 @@ pub struct Operator {
     pub pitch: i16,
     /// The low buttons of the last tick, to notice a new press.
     pub held: u8,
+    /// Ticks until the next EMP, whatever node it comes from.
+    pub emp: u8,
 }
 
 /// The weapon of one node: a turret or the dome of a rover.
@@ -128,8 +132,9 @@ pub struct Gun {
     pub pitch: i16,
     /// Ticks the laser has been charging.
     pub charge: u8,
-    /// Ticks until the laser and the EMP can fire again.
+    /// Ticks until the laser can fire again.
     pub cooldown: u8,
+    /// `Operator::emp` of who controls it.
     pub emp: u8,
     /// Counts shots of the laser, so that a client sees each one.
     pub shots: u8,
@@ -167,6 +172,8 @@ pub struct Bolt {
     pub pos: Vec3,
     pub yaw: u16,
     pub pitch: i16,
+    /// Ticks for which the place where it burst is still told.
+    pub burst: u8,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -189,6 +196,8 @@ pub struct Heist {
     pub lock: u16,
     /// Bits by seat.
     pub escaped: u8,
+    /// How many drones must escape to win.
+    pub needed: u8,
     /// What only `step` needs. Never sent.
     pub backstage: Backstage,
 }
@@ -202,14 +211,18 @@ pub struct Backstage {
     /// Bits by seat: drones shot down in this round, and seats that got a second one.
     pub lost: u8,
     pub reborn: u8,
+    /// Health of the drones whose players left, 0 for none: coming back does not repair.
+    pub health: [u8; SEATS],
+    /// What the match was made with; the bots draw their luck from it.
+    pub seed: u32,
 }
 
 impl Game for Heist {
-    const VERSION: u16 = 2;
+    const VERSION: u16 = 3;
     const SEATS: usize = SEATS;
     const FILL: usize = 5;
     type Level = Solids;
-    type Bots = ();
+    type Bots = bot::Bots;
 
     fn level() -> Solids {
         level::museum()
@@ -217,7 +230,7 @@ impl Game for Heist {
 
     /// `options`: seat 0 takes turns like everybody (0, online), or is always security (1) or a
     /// drone (2).
-    fn new(_seed: u32, options: u32) -> Self {
+    fn new(seed: u32, options: u32) -> Self {
         Self {
             backstage: Backstage {
                 wish: match options {
@@ -227,6 +240,7 @@ impl Game for Heist {
                 },
                 // a newcomer flies first
                 turn: 1,
+                seed,
                 ..Backstage::default()
             },
             rovers: level::ROVERS.map(Rover::at),
@@ -241,6 +255,9 @@ impl Game for Heist {
     }
 
     fn leave(&mut self, seat: usize) {
+        if self.flies(seat) {
+            self.backstage.health[seat] = self.drones[seat].health;
+        }
         self.roles[seat] = Role::None;
         self.drones[seat] = Drone::default();
         self.operators[seat] = Operator::default();
@@ -258,8 +275,8 @@ impl Game for Heist {
         self.tend_guns(turn.tick);
         self.rest_rovers(level);
         if matches!(self.phase, Phase::Playing | Phase::Lobby) {
-            self.judge(turn, &acts);
             self.fly_bolts(level);
+            self.judge(turn, &acts);
         }
         if self.phase == Phase::Playing {
             self.guard_building(level);
@@ -270,12 +287,14 @@ impl Game for Heist {
 
     fn predict(&mut self, level: &Solids, seat: usize, input: Input, _tick: u32) {
         self.act(level, seat, input);
+        self.foresee_clock();
     }
 
     fn write(&self, base: Option<&Self>, w: &mut Writer<'_>) {
         w.u8(self.phase as u8 | (self.winner as u8) << 4);
         w.u16(self.ticks_left as u16);
         w.u8(self.escaped);
+        w.u8(self.needed);
         w.u16(self.alarm);
         w.u16(self.lock);
         for seat in 0..SEATS {
@@ -289,6 +308,7 @@ impl Game for Heist {
                     w.u16(o.yaw);
                     w.u16(o.pitch as u16);
                     w.u8(o.held);
+                    w.u8(o.emp);
                 }
             }
         }
@@ -305,6 +325,7 @@ impl Game for Heist {
                 w.vec3(b.pos);
                 w.u16(b.yaw);
                 w.u16(b.pitch as u16);
+                w.u8(b.burst);
             }
         }
         let same = base.is_some_and(|b| b.world == self.world);
@@ -337,6 +358,7 @@ impl Game for Heist {
             winner: role(head >> 4)?,
             ticks_left: r.u16()?.into(),
             escaped: r.u8()?,
+            needed: r.u8()?,
             alarm: r.u16()?,
             lock: r.u16()?,
             ..Self::default()
@@ -352,6 +374,7 @@ impl Game for Heist {
                         yaw: r.u16()?,
                         pitch: r.u16()? as i16,
                         held: r.u8()?,
+                        emp: r.u8()?,
                     }
                 }
             }
@@ -360,7 +383,7 @@ impl Game for Heist {
             *g = Gun {
                 yaw: r.u16()?,
                 pitch: r.u16()? as i16,
-                charge: r.u8()?,
+                charge: r.u8().filter(|c| *c < weapon::CHARGE)?,
                 cooldown: r.u8()?,
                 emp: r.u8()?,
                 shots: r.u8()?,
@@ -378,6 +401,7 @@ impl Game for Heist {
                     pos: r.vec3()?,
                     yaw: r.u16()?,
                     pitch: r.u16()? as i16,
+                    burst: r.u8()?,
                 };
             }
         }
@@ -388,7 +412,10 @@ impl Game for Heist {
                 doors: r.u32()?,
                 lasers: r.u16()?,
                 alert: r.u8()? != 0,
-                panes: u64::from_le_bytes(r.take()?),
+                panes: r
+                    .take()
+                    .map(u64::from_le_bytes)
+                    .filter(|p| p >> level::PANE_COUNT == 0)?,
                 terminals: r
                     .take()
                     .filter(|t: &[u8; TERMINALS]| t.iter().all(|t| *t <= HACKED))?,
@@ -404,15 +431,8 @@ impl Game for Heist {
         }
     }
 
-    /// Flies in circles until the workstream gives the bots a head.
-    fn drive(&self, _level: &Solids, _bots: &mut (), seat: usize, _skill: u32) -> Input {
-        Input {
-            y: 80,
-            yaw: (self.ticks_left as u16)
-                .wrapping_mul(150)
-                .wrapping_add(seat as u16 * 9000),
-            ..Input::default()
-        }
+    fn drive(&self, level: &Solids, bots: &mut bot::Bots, seat: usize, skill: u32) -> Input {
+        bots.drive(self, level, seat, skill)
     }
 
     fn bot_name(seat: usize) -> &'static str {
@@ -476,7 +496,13 @@ mod game {
                 let phase = game.phase;
                 game.step(&level, &Turn::new(tick, &inputs));
                 assert_eq!(game.roles[0], role);
-                if game.phase != phase {
+                if phase == Phase::Countdown {
+                    assert_eq!(
+                        (foreseen.phase, foreseen.ticks_left),
+                        (game.phase, game.ticks_left)
+                    );
+                }
+                if game.phase == Phase::Countdown && phase != Phase::Countdown {
                     continue;
                 }
                 if role == Role::Drone {

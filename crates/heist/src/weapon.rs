@@ -15,6 +15,8 @@ const GENEROUS: f32 = 0.07;
 const EMP_SPEED: f32 = 40.0 * netplay::DT;
 const EMP_TRIGGER: f32 = 0.8;
 const EMP_REACH: f32 = 1.5;
+/// Long enough for a snapshot or two.
+const BURST: u8 = 4;
 const STUN: u8 = 90;
 /// Of a guard's camera: metres and the cosine of half its angle.
 const SIGHT: f32 = 22.0;
@@ -82,10 +84,11 @@ impl Heist {
 
     /// Turns the weapon and pulls its triggers. Foreseeable, so it runs in `predict` too: the shot
     /// flies to the wall and breaks glass; whether a drone was in between is for `hit`.
-    pub(crate) fn operate(&mut self, level: &Solids, node: usize, input: Input, act: &mut Act) {
+    pub(crate) fn operate(&mut self, level: &Solids, seat: usize, input: Input, act: &mut Act) {
+        let node = usize::from(self.operators[seat].node);
         let from = self.muzzle(node);
         let armed = matches!(self.phase, Phase::Playing | Phase::Lobby);
-        let gun = &mut self.guns[node];
+        let (gun, emp) = (&mut self.guns[node], &mut self.operators[seat].emp);
         if let Some(mount) = level::TURRETS.get(node) {
             let turn = i32::from(input.yaw.wrapping_sub(mount.yaw) as i16);
             gun.yaw = mount.yaw.wrapping_add(turn.clamp(-TURN, TURN) as u16);
@@ -95,7 +98,8 @@ impl Heist {
             gun.pitch = input.pitch.clamp(DOME_PITCH[0], DOME_PITCH[1]);
         }
         let dir = aim(gun.yaw, gun.pitch);
-        if armed && gun.emp == 0 && input.pressed(crate::button::SPECIAL) {
+        if armed && *emp == 0 && input.pressed(crate::button::SPECIAL) {
+            *emp = EMP_COOLDOWN;
             gun.emp = EMP_COOLDOWN;
             act.emp = Some(node);
         }
@@ -151,6 +155,7 @@ impl Heist {
                 pos: from,
                 yaw: gun.yaw,
                 pitch: gun.pitch,
+                burst: 0,
             };
         }
     }
@@ -159,6 +164,13 @@ impl Heist {
         for i in 0..self.bolts.len() {
             let bolt = self.bolts[i];
             if bolt.from == 0 {
+                continue;
+            }
+            if bolt.burst > 0 {
+                self.bolts[i].burst -= 1;
+                if self.bolts[i].burst == 0 {
+                    self.bolts[i] = Bolt::default();
+                }
                 continue;
             }
             let dir = aim(bolt.yaw, bolt.pitch);
@@ -192,7 +204,11 @@ impl Heist {
             {
                 self.world.shatter(wall.solid);
             }
-            self.bolts[i] = Bolt::default();
+            self.bolts[i] = Bolt {
+                pos: at,
+                burst: BURST,
+                ..bolt
+            };
         }
     }
 
@@ -226,10 +242,10 @@ impl Heist {
             let crewed = self.guard_at(node).is_some();
             let gun = &mut self.guns[node];
             gun.cooldown = gun.cooldown.saturating_sub(u8::from(!crewed));
-            gun.emp = gun.emp.saturating_sub(u8::from(!crewed));
             if crewed {
                 continue;
             }
+            gun.emp = 0;
             gun.charge = 0;
             let Some(mount) = level::TURRETS.get(node) else {
                 continue;

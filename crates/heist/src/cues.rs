@@ -45,39 +45,45 @@ pub fn find(old: &Heist, new: &Heist, who: Who, out: &mut Cues) {
     if restarted {
         return;
     }
-    for seat in (0..SEATS).filter(|s| who.seat(*s)) {
+    // What the server decides (hits, stuns, escapes) comes with the world, for the own seat too: it is
+    // never part of the own prediction.
+    for seat in 0..SEATS {
+        let (told, own) = (who.world(), who.seat(seat));
         let (a, b) = (&old.drones[seat], &new.drones[seat]);
         let same = old.roles[seat] == Role::Drone && new.roles[seat] == Role::Drone;
         if !same || !a.alive || a.pos.distance(b.pos) > 3.0 {
             continue;
         }
         let id = seat as u32;
-        if new.escaped >> seat & 1 > old.escaped >> seat & 1 {
+        if told && new.escaped >> seat & 1 > old.escaped >> seat & 1 {
             push(cue::ESCAPE, id, b.pos, Vec3::Y, 0.0);
             continue;
         }
-        if b.health < a.health {
+        if told && b.health < a.health {
             let lost = f32::from(a.health - b.health) / 100.0;
             push(cue::HIT, id, b.pos, Vec3::ZERO, lost);
         }
         if !b.alive {
-            push(cue::CRASH, id, b.pos, b.vel, 1.0);
+            if told {
+                push(cue::CRASH, id, b.pos, b.vel, 1.0);
+            }
             continue;
         }
-        if b.stunned > a.stunned {
+        if told && b.stunned > a.stunned {
             push(cue::STUN, id, b.pos, Vec3::ZERO, 1.0);
         }
-        if b.cloak > a.cloak {
+        if own && b.cloak > a.cloak {
             push(cue::CLOAK, id, b.pos, Vec3::ZERO, 1.0);
         }
         let jolt = b.vel - a.vel;
-        if jolt.length() > BUMP {
+        if own && jolt.length() > BUMP {
             push(cue::BUMP, id, b.pos, jolt.normalize(), jolt.length());
         }
     }
     for node in 0..NODES {
         // a guard hears their own shot at once, everybody else's when it comes on screen
-        let mine = new.guard_at(node).map_or(who.world(), |s| who.seat(s));
+        let guard = new.guard_at(node).or_else(|| old.guard_at(node));
+        let mine = guard.map_or(who.world(), |s| who.seat(s));
         let gun = &new.guns[node];
         if mine && gun.shots != old.guns[node].shots {
             let from = new.muzzle(node);
@@ -103,12 +109,12 @@ pub fn find(old: &Heist, new: &Heist, who: Who, out: &mut Cues) {
         if a.from == 0 && b.from != 0 {
             push(cue::EMP, node(b.from), b.pos, aim(b.yaw, b.pitch), 1.0);
         }
-        if a.from != 0 && b.from == 0 {
+        if a.burst == 0 && b.burst != 0 {
             push(
                 cue::EMP_BURST,
-                node(a.from),
-                a.pos,
-                aim(a.yaw, a.pitch),
+                node(b.from),
+                b.pos,
+                aim(b.yaw, b.pitch),
                 1.0,
             );
         }
@@ -151,7 +157,9 @@ fn breaker(new: &Heist, old: &Heist, pos: Vec3) -> (Option<usize>, Vec3) {
             return (new.guard_at(node), aim(gun.yaw, gun.pitch));
         }
     }
-    let there = |s: &usize| new.flies(*s) && new.drones[*s].pos.distance(pos) < 1.6;
+    let there = |s: &usize| {
+        new.flies(*s) && new.drones[*s].pos.distance(pos) < 1.6 && new.drones[*s].vel.length() > 3.0
+    };
     if let Some(s) = (0..SEATS).find(there) {
         return (Some(s), new.drones[s].vel.normalize_or_zero());
     }
