@@ -1,0 +1,189 @@
+/**
+ * The contract of the simulated cluster. It behaves like Kubernetes 1.38 as far as a person with
+ * kubectl can tell. Deterministic: time passes only in `advance`, randomness comes from a seed.
+ */
+import type { HttpReply } from "@vektor/kubectl";
+
+/** Any Kubernetes object, as JSON. */
+export interface Manifest {
+  apiVersion: string;
+  kind: string;
+  metadata: {
+    name: string;
+    namespace?: string;
+    labels?: Record<string, string>;
+    annotations?: Record<string, string>;
+    [field: string]: unknown;
+  };
+  // Objects of every kind pass through here. What reads one narrows it.
+  // oxlint-disable-next-line typescript/no-explicit-any
+  [field: string]: any;
+}
+
+/** `kind/name`, or `namespace/kind/name`. Kind in lower case and singular: "console/deployment/console-backend". */
+export type Ref = string;
+
+export interface Cluster {
+  /** Seconds since the start. */
+  readonly now: number;
+  /** Runs controllers, kubelets and apps, in steps of one second. */
+  advance(seconds: number): void;
+
+  /** An HTTP request with the user's token in `authorization`. RBAC applies. For kubectl's host. */
+  request(
+    method: string,
+    uri: string,
+    headers: Record<string, string>,
+    body: string,
+  ): Promise<HttpReply>;
+
+  /** Below: the hand of the game itself. No RBAC, no admission. */
+  get(ref: Ref): Manifest | undefined;
+  /** `kind` in lower case and singular. All namespaces without `namespace`. */
+  list(kind: string, namespace?: string): Manifest[];
+  /** Creates or replaces. Keeps `status` when the manifest has none. */
+  apply(manifest: Manifest): void;
+  /** JSON merge patch: null deletes a field, lists are replaced. */
+  patch(ref: Ref, merge: object): void;
+  delete(ref: Ref): void;
+  /** Rises with every change; for views. */
+  readonly revision: number;
+  /** Objects changed or gone since `revision`, for the 3D world. */
+  changes(revision: number): { changed: Manifest[]; gone: Ref[] };
+
+  /** Opens a connection as a pod, or from outside the cluster (null). DNS, Services, NetworkPolicy apply. */
+  dial(from: Ref | null, host: string, port: number, message: Message): Reply;
+  /** Runs a program in a container, without a shell. The first container without `container`. */
+  exec(pod: Ref, container: string | undefined, argv: readonly string[], stdin: string): Output;
+  /** The log of a container; `previous` is the one before the last restart. */
+  logs(pod: Ref, container?: string, previous?: boolean): string[];
+}
+
+export interface Output {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** What goes over a connection: HTTP, or the protocol of that system ("sql", "redis", "amqp"). */
+export interface Message {
+  protocol: string;
+  method?: string;
+  path?: string;
+  /** Lower case names. */
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+/** `error` is what the caller's network library would say, in its short form. */
+export type Reply =
+  | { status: number; body: string; headers?: Record<string, string>; error?: undefined }
+  | { error: "nxdomain" | "refused" | "timeout" | "reset" | "tls"; detail?: string };
+
+/**
+ * How a container image behaves. One object serves all its containers, so state lives in the context.
+ * Symptoms must come out of the configuration: an app reads its env and its files, dials what it
+ * needs, and logs and fails as the real one would.
+ */
+export interface App {
+  /** Image without registry host and tag: "hyperloaf/console-backend", "library/redis". */
+  image: string;
+  /** Once per container start. `exit` in here is a crash at start. */
+  start?(c: Container): void;
+  /** Once per second while the container runs. */
+  tick?(c: Container): void;
+  /** A connection to `port`. Without this method, or for a null, the connection is refused. */
+  serve?(c: Container, port: number, message: Message): Reply | null;
+  /** Programs in the container besides the usual ones (ls, cat, env, ps, …), for `exec`. */
+  programs?: Record<string, (c: Container, args: readonly string[], stdin: string) => Output>;
+}
+
+export interface Container {
+  readonly pod: Manifest;
+  readonly name: string;
+  /** The tag, "latest" without one. */
+  readonly tag: string;
+  readonly args: readonly string[];
+  /** With `valueFrom` and `envFrom` resolved at the start, as in a real container. */
+  readonly env: Readonly<Record<string, string>>;
+  /** Mounted ConfigMaps, Secrets and projected files follow their source after some seconds. */
+  file(path: string): string | undefined;
+  /** Seconds since the start of this container. */
+  readonly age: number;
+  readonly now: number;
+  /** Lost at a restart. */
+  readonly memory: Record<string, unknown>;
+  /** What is on the volume that is mounted at `path`: survives with the volume. Undefined without one. */
+  disk(path: string): Record<string, unknown> | undefined;
+  log(line: string): void;
+  /** Ends the container; the restart policy decides what follows. */
+  exit(code: number): void;
+  /** Megabytes. Above the memory limit the container is OOMKilled. */
+  use(cpuMillis: number, memory: number): void;
+  /** From this pod. */
+  dial(host: string, port: number, message: Message): Reply;
+  /** The API with the pod's service account, for operators. RBAC applies. Throws `ApiError`. */
+  readonly api: Pick<Cluster, "get" | "list" | "apply" | "patch" | "delete">;
+}
+
+export class ApiError extends Error {
+  readonly code: number;
+  /** "Forbidden", "NotFound", … */
+  readonly reason: string;
+  constructor(code: number, reason: string, message: string) {
+    super(message);
+    this.code = code;
+    this.reason = reason;
+  }
+}
+
+export interface ClusterOptions {
+  seed?: number;
+  apps: readonly App[];
+  /** Applied in this order at second 0. */
+  manifests: readonly Manifest[];
+}
+
+/**
+ * A command line on a machine in the building. The checker and the game use the same one, so a
+ * solution that passes the tests is what a player can type.
+ */
+export interface Terminal {
+  /** "you@bastion:~$ " */
+  readonly prompt: string;
+  /** Runs one line, with pipes, quotes, variables, `&&`, `;`, redirections. */
+  run(line: string, io?: TerminalIo): Promise<number>;
+  /** Completions of the last word. */
+  complete(line: string): Promise<string[]>;
+}
+
+export interface TerminalIo {
+  write(fd: 1 | 2, text: string): void;
+  /** Ctrl-C. */
+  signal?: AbortSignal;
+  /** An editor (vi, nano, `kubectl edit`): resolves with the new text, null for no change. */
+  edit?(name: string, text: string): Promise<string | null>;
+}
+
+/** Another program for the terminals: helm, vault, argocd, … */
+export interface Program {
+  name: string;
+  run(
+    args: readonly string[],
+    io: {
+      cluster: Cluster;
+      /** User name in RBAC. */
+      user: string;
+      /** "" for a machine outside every pod, or the pod whose shell this is. */
+      pod: Ref | "";
+      cwd: string;
+      env: Record<string, string>;
+      stdin: string;
+      file(path: string): string | null;
+      writeFile(path: string, text: string): void;
+      write(fd: 1 | 2, text: string): void;
+      signal?: AbortSignal;
+      edit?: TerminalIo["edit"];
+    },
+  ): Promise<number>;
+}
