@@ -1,7 +1,7 @@
 // Builds dist/kubectl.wasm.gz from the pinned kubectl source, and copies Go's loader next to it.
 // Needs Go; an older one fetches the version in go/go.mod by itself. Takes a minute the first time.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { constants, gzipSync } from "node:zlib";
 
@@ -113,6 +113,28 @@ writeFileSync(
   'package editor\n\nimport "vektor/kubectl/host"\n\nfunc (e Editor) Launch(path string) error { return host.Edit(path) }\n',
 );
 
+/** The licences and notices of Go and of every module that ends up in the file, as their terms ask for. */
+function licenses() {
+  const list = "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}";
+  const modules = go(["list", "-mod=vendor", "-deps", "-f", list, "."], {
+    GOOS: "js",
+    GOARCH: "wasm",
+  });
+  const text = (title, dir) => {
+    const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice|patents)/i.test(f));
+    if (!files.some((f) => !/^(notice|patents)/i.test(f))) throw new Error(`${title}: no licence`);
+    const texts = files.sort().map((f) => readFileSync(join(dir, f), "utf8").trim());
+    return [`${"=".repeat(80)}\n${title}`, ...texts].join("\n\n");
+  };
+  return `${[
+    "CrashLoopBackOff contains kubectl 1.38.0, compiled to WebAssembly and changed: its ways to a terminal,\nto files and to other programs lead into the game (packages/kubectl/build.mjs).\nkubectl is Apache-2.0. Below: its licence, and those of Go and of the modules in it.",
+    text(`Go ${go(["env", "GOVERSION"])}`, go(["env", "GOROOT"])),
+    ...[...new Set(modules.split("\n").filter(Boolean))]
+      .sort()
+      .map((m) => text(m, join(vendor, m.split(" ")[0]))),
+  ].join("\n\n")}\n`;
+}
+
 const V = "k8s.io/component-base/version";
 const version = [
   ["gitVersion", "v1.38.0"],
@@ -141,5 +163,6 @@ writeFileSync(`${wasm}.gz`, packed);
 const loader = readFileSync(join(go(["env", "GOROOT"]), "lib/wasm/wasm_exec.js"), "utf8");
 writeFileSync(join(dist, "wasm_exec.js"), loader);
 rmSync(wasm);
+writeFileSync(join(dist, "LICENSES.txt"), licenses());
 rmSync(work, { recursive: true, force: true });
 console.log(`kubectl.wasm.gz: ${(packed.length / 2 ** 20).toFixed(1)} MiB`);

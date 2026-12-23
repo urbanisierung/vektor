@@ -4,6 +4,7 @@ import { Stat } from "@cascivo/react";
 import Deck from "../../components/Deck.astro";
 import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
+import { root } from "../../lib/game";
 import { wide } from "../../lib/pictures";
 import grandma from "../../stills/crashloop-grandma.webp";
 import hero from "../../stills/crashloop-hero.webp";
@@ -161,7 +162,8 @@ const questions: Question[] = [
     </p>
     <p>
       Kubernetes is a trademark of The Linux Foundation. This game is not affiliated with Kubernetes
-      or The Linux Foundation. It uses kubectl under the Apache License 2.0.
+      or The Linux Foundation. It contains kubectl, compiled to WebAssembly and changed, under the
+      Apache License 2.0: <a href={`${root(import.meta.env.BASE_URL)}crashloop/play/LICENSES.txt`}>licences</a>.
     </p>
   </Fragment>
 </GamePage>

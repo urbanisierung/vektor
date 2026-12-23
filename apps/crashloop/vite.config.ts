@@ -16,6 +16,16 @@ export default defineConfig({
   test: { testTimeout: 30_000 },
   plugins: [
     {
+      // The menu and the site link to it.
+      name: "licences",
+      async generateBundle() {
+        const source = await readFile(
+          new URL("../../packages/kubectl/dist/LICENSES.txt", import.meta.url),
+        );
+        this.emitFile({ type: "asset", fileName: "LICENSES.txt", source });
+      },
+    },
+    {
       // Shaders travel as text: leave out comments and indentation.
       name: "short-wgsl",
       enforce: "pre",

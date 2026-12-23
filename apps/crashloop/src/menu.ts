@@ -373,6 +373,9 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     ),
   );
 
+  const licences = el("a", "", "kubectl's licences");
+  licences.href = "./LICENSES.txt";
+  licences.target = "_blank";
   panel(
     "help",
     "Help",
@@ -381,6 +384,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
       "",
       ...HELP.flatMap(([term, text]) => [el("dt", "", term), el("dd", "", ...rich(text))]),
     ),
+    el("p", "menu-note", "Not affiliated with Kubernetes or The Linux Foundation. ", licences),
   );
 
   // The column on the left.
