@@ -57,7 +57,7 @@ export function createMaterials(engine: Engine) {
     window: plain({ baseColor: [0.012, 0.016, 0.018], roughness: 0.05 }),
     lit: plain({ baseColor: [0.4, 0.3, 0.2], roughness: 0.5, emissive: [0.5, 0.3, 0.14] }),
     frame: plain({ baseColor: [0.035, 0.034, 0.032], roughness: 0.5, metallic: 0.3 }),
-    door: plain({ baseColor: [0.05, 0.075, 0.07], roughness: 0.42 }),
+    door: plain({ baseColor: [0.1, 0.15, 0.14], roughness: 0.42 }),
     lamp: plain({ baseColor: [1, 0.85, 0.65], roughness: 0.4, emissive: [14, 8.6, 4.2] }),
     leaves: [
       plain({ baseColor: [0.07, 0.15, 0.028], roughness: 0.55 }),
