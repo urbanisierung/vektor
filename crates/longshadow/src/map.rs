@@ -175,10 +175,11 @@ pub fn in_lake(p: Vec2) -> bool {
         .any(|(middle, size)| ((p - *middle) / *size).length() < 0.86)
 }
 
-/// Whether p lies in the strip of the Needle's shadow at the held hour. The works hold it: no sun counts there.
+/// Whether the works hold p: the strip of the Needle's shadow at the held hour, and the slope that hangs over
+/// Sallow. No sun counts there.
 pub fn quarter(p: Vec3) -> bool {
     let (off, _) = along(p.xz(), Vec2::ZERO, SHADOW_END);
-    p.x > 60.0 && off < shadow_width(p.x)
+    p.x > 60.0 && off < shadow_width(p.x) || crate::land::shape::slide(p.x, p.z) > 0.0
 }
 
 /// Where the Needle's shadow ends at the held hour.
