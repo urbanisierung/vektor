@@ -46,6 +46,19 @@ describe("look", () => {
     expect(row(6).look(EYE, AHEAD)).toBe(0b011);
   });
 
+  it("does not come back through a wall it has crossed", () => {
+    // A side room with a second opening back into the wide hall, which ends at the same wall.
+    const { look } = plan(
+      [room(-10, 10, 0, 10), room(-10, 0, -10, 0), room(0, 10, -10, 0), room(-10, 10, 0, 10, 5, 9)],
+      [
+        door(0, 1, -3, -1, -0.1, 0.1),
+        door(1, 2, -0.1, 0.1, -9, -1),
+        { rooms: [2, 3], min: [1, 0, -0.1], max: [3, 3, 0.1] },
+      ],
+    );
+    expect(look([-4, 1.5, 5], [0, 1.5, -4])).toBe(0b0111);
+  });
+
   it("reads `open` live", () => {
     const { open, look } = row();
     open[0] = 0;
@@ -176,20 +189,20 @@ describe("reflect", () => {
     const { rooms, open } = hall();
     const seen = rooms.look(viewProj, eye);
     expect(seen).toBe(0b01);
-    expect(rooms.reflect(mirrored, seen, mirror)).toBe(0b11);
+    expect(rooms.reflect(mirrored, eye, seen, mirror)).toBe(0b11);
     open[0] = 0;
-    expect(rooms.reflect(mirrored, seen, mirror)).toBe(0b01);
+    expect(rooms.reflect(mirrored, eye, seen, mirror)).toBe(0b01);
   });
 
   it("answers 0 for a mirror in no seen room", () => {
     const { rooms } = hall();
-    expect(rooms.reflect(mirrored, 0b01, { ...mirror, min: [20, 20], max: [30, 30] })).toBe(0);
-    expect(rooms.reflect(mirrored, 0b10, mirror)).toBe(0);
+    expect(rooms.reflect(mirrored, eye, 0b01, { ...mirror, min: [20, 20], max: [30, 30] })).toBe(0);
+    expect(rooms.reflect(mirrored, eye, 0b10, mirror)).toBe(0);
   });
 
   it("answers ALL_ROOMS when everything is seen", () => {
-    expect(hall().rooms.reflect(mirrored, ALL_ROOMS, mirror)).toBe(ALL_ROOMS);
-    expect(plan([]).rooms.reflect(mirrored, 0, mirror)).toBe(ALL_ROOMS);
+    expect(hall().rooms.reflect(mirrored, eye, ALL_ROOMS, mirror)).toBe(ALL_ROOMS);
+    expect(plan([]).rooms.reflect(mirrored, eye, 0, mirror)).toBe(ALL_ROOMS);
   });
 });
 

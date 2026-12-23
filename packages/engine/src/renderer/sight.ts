@@ -74,7 +74,7 @@ export function createSight(camera: Camera, lights: Lights, stats: Stats, mirror
         frustumPlanes(planes, 0, viewProj);
         if (floorInView(planes, mirror)) {
           mirrorMatrix(flipped, viewProj, mirror.height);
-          sight.mirrored = rooms.reflect(flipped, sight.seen, mirror);
+          sight.mirrored = rooms.reflect(flipped, camera.position, sight.seen, mirror);
         }
       }
       if (!sight.active) {
