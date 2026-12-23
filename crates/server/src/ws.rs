@@ -85,6 +85,8 @@ pub async fn info(State(net): State<Net>) -> impl IntoResponse {
     let headers = [
         (header::CONTENT_TYPE, "application/json"),
         (header::CACHE_CONTROL, "no-store"),
+        // The page can live on another host.
+        (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
     ];
     (headers, String::from(&*net.info))
 }

@@ -122,7 +122,7 @@ export function Play({ base, server }: Props) {
               <Status status="neutral">Looking for a game server</Status>
             ) : online.value ? (
               <Status status="success">
-                Game server is up. An online match starts with two drivers.
+                Online play is open. An online match starts with two drivers.
               </Status>
             ) : (
               <Status status="neutral">

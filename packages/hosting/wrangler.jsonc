@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Also the address: https://deck9.<account>.workers.dev. fly.toml lists it in ALLOWED_ORIGINS.
+  "name": "deck9",
+  "compatibility_date": "2026-12-17",
+  // Files only, no code: requests are free and unlimited. The game server is on Fly.io.
+  "assets": { "directory": "dist" },
+}
