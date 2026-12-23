@@ -57,7 +57,60 @@ const SIZES: Record<PropName, [number, number][]> = {
   basket: [[0, 0.36]],
   spyglass: [[1, 0.45]],
   oar: [[1, 2.1]],
+  rake: [
+    [1, 1.7],
+    [0, 0.6],
+  ],
+  fork: [
+    [1, 1.6],
+    [0, 0.5],
+  ],
+  // 2.6 m along the bend; less from end to end.
+  rod: [[1, 2.4]],
+  tray: [
+    [0, 0.55],
+    [2, 0.36],
+  ],
+  rolls: [[1, 0.43]],
+  sheet: [
+    [0, 0.62],
+    [1, 0.55],
+  ],
+  cat: [[2, 0.45]],
+  frog: [[2, 0.09]],
+  candle: [[1, 0.17]],
+  crate: [
+    [0, 0.5],
+    [1, 0.42],
+    [2, 0.38],
+  ],
+  yard: [
+    [0, 0.8],
+    [1, 0.75],
+  ],
 };
+
+/** Triangles a prop may have; 2000 unless said here. */
+const MOST: Partial<Record<PropName, number>> = {
+  lamp: 3200,
+  rake: 1500,
+  fork: 2500,
+  rod: 1500,
+  tray: 1500,
+  rolls: 1500,
+  sheet: 1500,
+  cat: 1500,
+  frog: 1500,
+  candle: 1500,
+  crate: 1500,
+  yard: 1500,
+};
+
+/** Lowest and highest of one axis. */
+function span({ parts }: Prop, axis: number): [number, number] {
+  const all = parts.flatMap((p) => Array.from(p.mesh.vertices).filter((_, i) => i % 8 === axis));
+  return [Math.min(...all), Math.max(...all)];
+}
 
 test.each(Object.keys(SIZES) as PropName[])("%s is sound and of its size", (name) => {
   const prop = PROPS[name]();
@@ -70,13 +123,34 @@ test.each(Object.keys(SIZES) as PropName[])("%s is sound and of its size", (name
     expect(extent(prop, axis)).toBeLessThan(size * 1.15);
   }
   expect(triangles(prop)).toBeGreaterThan(50);
-  expect(triangles(prop)).toBeLessThan(name === "lamp" ? 3200 : 2000);
+  expect(triangles(prop)).toBeLessThan(MOST[name] ?? 2000);
 });
 
 test("the lamp has glass to see through and a flame that shines", () => {
   const { parts } = PROPS.lamp();
   expect(parts.some((p) => p.opacity === 0.25)).toBe(true);
   expect(parts.some((p) => p.emissive?.[0] === 14 && p.layer === "")).toBe(true);
+});
+
+test("what is held or sat on lies where it should about its origin", () => {
+  expect(span(PROPS.tray(), 2)[1]).toBeCloseTo(0, 2);
+  expect(span(PROPS.crate(), 1)[1]).toBeCloseTo(0, 2);
+  expect(span(PROPS.yard(), 1)[0]).toBeLessThan(-0.7);
+  expect(span(PROPS.frog(), 1)[0]).toBeGreaterThan(-0.005);
+  const [low, high] = span(PROPS.rolls(), 1);
+  expect(low).toBeGreaterThan(0.14);
+  expect(high).toBeLessThan(0.61);
+  // The rod is pulled forwards, and its line hangs 1.6 m from the tip.
+  const rod = PROPS.rod();
+  expect(span(rod, 2)[0]).toBeLessThan(-0.6);
+  const line = rod.parts.find((p) => p.layer === "")!;
+  const [from, to] = span({ parts: [line] }, 1);
+  expect(to - from).toBeCloseTo(1.6, 1);
+});
+
+test("the sheet drips and the candle burns", () => {
+  expect(PROPS.sheet().parts.some((p) => p.opacity === 0.35 && p.layer === "")).toBe(true);
+  expect(PROPS.candle().parts.some((p) => p.emissive?.[0] === 6 && p.layer === "")).toBe(true);
 });
 
 const FROM = new Float32Array([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 3, 1, -2, 1]);
