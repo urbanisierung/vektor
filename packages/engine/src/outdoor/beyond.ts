@@ -218,9 +218,7 @@ export function createBeyond(
       functionOf(shadeShader, "weathered") +
       landShader +
       drawShader;
-    // beyond_draw.wgsl wraps the sun's shadow.
-    const common = ctx.common.replace("fn sun_shadow(", "fn mapped_shadow(");
-    if (common === ctx.common) throw new Error("no fn sun_shadow in the shaders");
+    const { common } = ctx;
     const prepassModule = device.createShaderModule({
       label: "beyond prepass",
       code: common + painted + passShader,

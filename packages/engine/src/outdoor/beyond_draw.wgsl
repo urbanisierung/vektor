@@ -11,15 +11,6 @@ const SECTOR = 16u; // columns of the mesh
 const STEP = 5u; // rows of the map per row of the mesh
 const SEAM = 260.0; // metres over which the ground's own look fades
 
-// The shadow maps only span the terrain's heights: what lies further from the sun than they reach would find
-// nothing there and count as shaded.
-fn sun_shadow(p: vec3f, normal: vec3f) -> vec3f {
-  if dot(day.depth_row, vec4f(p, 1.0)) < 0.01 {
-    return vec3f(1.0);
-  }
-  return mapped_shadow(p, normal);
-}
-
 struct Varying {
   @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,

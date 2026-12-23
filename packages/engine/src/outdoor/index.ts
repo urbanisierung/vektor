@@ -49,6 +49,10 @@ export function createOutdoor(
       terrain.set(desc);
       beyond.set(desc);
     },
+    /** Null without a terrain. */
+    get ground() {
+      return terrain.ground;
+    },
     setGrass: grass.set,
     addWater: water.add,
     addSkin: skin.addSkin,

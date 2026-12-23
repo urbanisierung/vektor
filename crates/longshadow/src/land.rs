@@ -422,7 +422,7 @@ impl Land {
                 return None;
             }
             before = t;
-            t = (t + (gap * 0.5).clamp(0.25, 12.0)).min(max);
+            t = (t + (gap * 0.5).clamp(0.25, 40.0)).min(max);
         }
     }
 }

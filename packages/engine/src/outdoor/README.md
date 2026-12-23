@@ -18,4 +18,3 @@ the workstreams of `docs/plan/longshadow` run. All of it is off until its `Engin
   afar) for whoever needs them on the GPU, see `land.wgsl`.
 - Water draws first in the transparent slot, over a copy of the fogged picture. It writes no depth: things in the
   transparent slot are drawn over it. `waterplan.ts` tells the ground how deep it lies, for wet shores and light on the bed.
-- `beyond_draw.wgsl` wraps `sun_shadow` of `daylight.wgsl` by its name.
