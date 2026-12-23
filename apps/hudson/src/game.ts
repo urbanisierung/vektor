@@ -4,6 +4,7 @@ import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createAircraft } from "./aircraft";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
+import { createLandmarks } from "./landmarks";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
 import { createSky } from "./sky";
@@ -29,14 +30,15 @@ export async function create(
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar") ? null : createStream(engine, city);
   const aircraft = createAircraft({ engine, sim, city, weather, textures, params });
-  const parts: Part[] = [createSky(engine, params)];
+  const landmarks = createLandmarks(engine, params);
+  const parts: Part[] = [createSky(engine, params), landmarks];
   let play: ReturnType<typeof createPlay> | undefined;
   if (still) {
     document.getElementById("loading")?.remove();
     // A still waits for everything that it can see.
     sim.view(1);
     aircraft.update(0, 0);
-    await stream?.settle(params);
+    await Promise.all([stream?.settle(params), landmarks.ready]);
   } else {
     const root = document.getElementById("hud")!;
     play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });

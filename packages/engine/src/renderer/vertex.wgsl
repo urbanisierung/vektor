@@ -144,6 +144,20 @@ fn bend(at: vec3f, origin: vec3f, batch: u32, time: f32) -> vec3f {
   return (vec3f(to.x, 0.0, to.y) * lean + tremble * flutter) * saturate(speed / 6.0);
 }
 
+// `Material.lines`: metres to push the skin of a line outwards, so that it covers a pixel; lines that would stand closer than a few pixels
+// shrink to nothing instead. Only under the main camera: shadows keep the true width.
+fn widened(in: Pulled, m: mat4x4f, world: vec4f) -> vec4f {
+  if materials[in.material].layer > -1.5 {
+    return world;
+  }
+  let uv = in.uv;
+  let at = world.xyz;
+  let half_pixel = distance(at, g.camera) / (g.proj[1][1] * g.resolution.y);
+  let room = select(saturate(uv.y / (half_pixel * 14.0) - 0.5), 1.0, uv.y == 0.0);
+  let push = max(uv.x, half_pixel) * room - uv.x;
+  return vec4f(at + (m * vec4f(in.normal, 0.0)).xyz * push, world.w);
+}
+
 // Where a piece's vertex is in the world, in every pass: under the matrix, and pushed by the wind.
 fn piece_position(in: Pulled, m: mat4x4f, time: f32) -> vec4f {
   let world = world_position(m, in.position);
@@ -163,7 +177,7 @@ fn clip_position(world: vec4f) -> vec4f {
 
 fn vary(in: Pulled) -> Varying {
   let m = transforms[in.transform];
-  let world = piece_position(in, m, frame_time());
+  let world = widened(in, m, piece_position(in, m, frame_time()));
   let scale = max(vec3f(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3f(1e-6));
   let rotation = mat3x3f(m[0].xyz / scale.x, m[1].xyz / scale.y, m[2].xyz / scale.z);
   var out: Varying;

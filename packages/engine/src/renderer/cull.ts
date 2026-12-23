@@ -146,7 +146,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
       { binding: 1, visibility: vertex, buffer: read },
       { binding: 2, visibility: vertex, buffer: read },
       { binding: 3, visibility: vertex, buffer: read },
-      { binding: 4, visibility: GPUShaderStage.FRAGMENT, buffer: read },
+      { binding: 4, visibility: vertex | GPUShaderStage.FRAGMENT, buffer: read },
     ],
   });
   const compute = GPUShaderStage.COMPUTE;

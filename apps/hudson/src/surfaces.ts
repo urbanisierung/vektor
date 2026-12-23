@@ -6,6 +6,7 @@ import type { Engine, MaterialTextures } from "@vektor/engine";
 import { paintSurfaces } from "@vektor/shell";
 import { COCKPIT } from "./aircraft/cockpit/surfaces";
 import { AIRCRAFT } from "./aircraft/surfaces";
+import { LANDMARKS } from "./landmarks/kit/surfaces";
 
 /** Layers that belong together, and the WGSL that paints them. */
 export interface SurfaceSet {
@@ -20,7 +21,7 @@ export interface SurfaceSet {
   drawn?: Readonly<Record<string, (context: OffscreenCanvasRenderingContext2D) => void>>;
 }
 
-const SETS: readonly SurfaceSet[] = [AIRCRAFT, COCKPIT];
+const SETS: readonly SurfaceSet[] = [AIRCRAFT, COCKPIT, LANDMARKS];
 /** Pixels per side. A layer takes 11 MB. */
 export const SIZE = 1024;
 /** Layers to one compute module: more compile together, but one after another. */
