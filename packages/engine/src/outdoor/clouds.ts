@@ -44,7 +44,8 @@ export function createClouds(
   let shades: { of: SunCity; group: GPUBindGroup } | undefined;
   let targets: Parameters<NonNullable<Feature["resize"]>>[0] | undefined;
   let sized: ReturnType<typeof createSized> | undefined;
-  let shadedAt: [number, number] | undefined;
+  /** Place, cover, base and sun of the shade that lies there now. */
+  const shaded = new Float32Array(6).fill(Infinity);
 
   function create(noise: NonNullable<Sky["noise"]>) {
     const { steps, sun, fog } = TIERS[tier === "low" ? "medium" : tier];
@@ -225,15 +226,25 @@ export function createClouds(
     values[9] = z;
     values[10] = SHADE_SIZE;
     values[11] = frame.time;
+    const sun = environment.sun.direction;
+    // Another hour or another sky at once: rows of the old one would leave a straight edge on the city.
     const jumped =
-      !shadedAt || Math.hypot(x - shadedAt[0], z - shadedAt[1]) > SHADE_SIZE / SHADE_FRAMES;
+      !(Math.hypot(x - shaded[0]!, z - shaded[1]!) <= SHADE_SIZE / SHADE_FRAMES) ||
+      Math.abs(air.cover - shaded[2]!) > 0.02 ||
+      Math.abs(air.base - shaded[3]!) > 20 ||
+      Math.hypot(sun[0]! - shaded[4]!, sun[2]! - shaded[5]!) > 0.01;
     values[13] = jumped ? side : Math.ceil(side / SHADE_FRAMES / 8) * 8;
     values[12] = jumped ? 0 : (frame.index % SHADE_FRAMES) * values[13];
     values[14] = side;
     values[15] = [0, 3, 1, 2][frame.index & 3]!;
-    shadedAt = [x, z];
+    shaded[0] = x;
+    shaded[1] = z;
+    shaded[2] = air.cover;
+    shaded[3] = air.base;
+    shaded[4] = sun[0]!;
+    shaded[5] = sun[2]!;
     device.queue.writeBuffer(made!.params, 0, values);
-    sunData.set(environment.sun.direction);
+    sunData.set(sun);
     device.queue.writeBuffer(made!.sunBuffer, 0, sunData);
   };
 

@@ -454,7 +454,8 @@ export function createSun(
         const glazed = geometry.glazed && glass !== undefined;
         words[Day.glass] = glazed ? 1 : 0;
         const ends = wide ? wideTier.ends : tier.ends;
-        for (let i = 0; on && i < ends.length; i++) {
+        const count = on ? ends.length : 0;
+        for (let i = 0; i < count; i++) {
           const near = i === 0 ? camera.near : ends[i - 1]!;
           const { distance, radius } = sliceSphere(near, ends[i]!, k2);
           // A texel spare on each side makes up for the snapping, and a few for the blend.

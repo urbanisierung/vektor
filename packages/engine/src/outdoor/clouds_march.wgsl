@@ -97,8 +97,8 @@ fn march_clouds(ray: Ray, noise: f32) -> Marched {
     }
     let h = saturate((p.y - clouds.base) / (clouds.top - clouds.base));
     let depth = sun_depth(p, to_sun, d);
-    let direct = phase.x * exp(-depth) + 0.55 * phase.y * exp(-0.35 * depth)
-      + 0.3 * phase.z * exp(-0.12 * depth);
+    let direct = phase.x * exp(-depth) + 0.55 * phase.y * exp(-0.3 * depth)
+      + 0.3 * phase.z * exp(-0.08 * depth);
     // Thin edges seen away from the sun are darker: little light has gathered there yet.
     let powder = 1.0 - 0.5 * exp(-d * 6.0) * saturate(0.5 - 0.5 * mu);
     // The deeper under the layer, the less of the sky.

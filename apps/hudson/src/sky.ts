@@ -10,7 +10,8 @@ const smooth = (low: number, high: number, v: number): number => {
 /** Light and air follow the hour and the weather. `?sun=30&from=230` puts the sun by hand: degrees up, and its bearing. */
 export function createSky(engine: Engine, weather: Weather, params: URLSearchParams): Part {
   const { environment } = engine;
-  const { sun, wind } = environment;
+  const { sun, wind, drift } = environment;
+  const aloft: [number, number] = [0, 0];
   const painted = engine.context.quality.tier === "low";
   // Before the first frame: it decides what the engine makes.
   const air: Air = {
@@ -35,7 +36,7 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
     weather.lamps = 1 - Math.min(1, Math.max(0, (Math.sin(height) + 0.02) / 0.14));
   }
   const part = {
-    update() {
+    update(dt: number) {
       const height = weather.sun[1];
       // Sun and moon trade places at -6 degrees, when neither gives light.
       const night = smooth(-0.105, -0.21, height);
@@ -76,8 +77,14 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       air.lying = weather.lying;
       air.glow = smooth(0.02, -0.16, height);
       windAt(weather, 10, wind);
+      // Painted clouds stand still: every metre would bake the sky again.
+      if (!painted) {
+        windAt(weather, weather.base, aloft);
+        drift[0] += aloft[0] * dt;
+        drift[1] += aloft[1] * dt;
+      }
     },
   };
-  part.update();
+  part.update(0);
   return part;
 }

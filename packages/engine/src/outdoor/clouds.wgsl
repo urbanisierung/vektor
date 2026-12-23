@@ -56,7 +56,13 @@ fn cloud_density(p: vec3f, fine: f32) -> f32 {
     let wear = ((1.0 - erosion) * 0.46 + (1.0 - finer) * 0.24) * fine + 0.25 * (1.0 - fine);
     d = saturate((d - wear) / (1.0 - wear));
   }
-  return d;
+  if fine <= 0.0 {
+    // Worn as much on the mean, or the shade would be larger than its cloud.
+    d = saturate((d - 0.3) / 0.7);
+  }
+  // Dense soon behind the edge: cauliflower, not cotton wool.
+  let thin = 1.0 - d;
+  return 1.0 - thin * thin * thin;
 }
 
 // ---- their shade on the city, a quarter of a layer of `sun_sheets` ----

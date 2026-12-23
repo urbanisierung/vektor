@@ -372,8 +372,9 @@ export function createSky(
     wanted[3] = coverage(air ? air.cover * above : clouds);
     wanted[6] = air ? sheetOf(air.cover) * above : 0;
     wanted[7] = air ? clouds : 0;
-    wanted[4] = drift[0] / 1000;
-    wanted[5] = drift[1] / 1000;
+    // Clouds in space move by themselves; a bake for each metre would never end.
+    wanted[4] = air && real() ? 0 : drift[0] / 1000;
+    wanted[5] = air && real() ? 0 : drift[1] / 1000;
     let same = baked;
     for (let i = 0; same && i < wanted.length; i++) same = wanted[i] === sun[i];
     if (same) return;
@@ -473,9 +474,9 @@ export function createSky(
       sun[3] = Number.NaN; // bakes again
       return map.createView();
     },
-    /** What clouds are made of, once there is a sky; see `shape` and `detail` in sky.wgsl. */
+    /** What clouds are made of, once it is baked; see `shape` and `detail` in sky.wgsl. */
     get noise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {
-      return resources?.noise;
+      return baked ? resources?.noise : undefined;
     },
     /** Counts up when the clouds' shade on the land has changed. */
     get cloudVersion(): number {

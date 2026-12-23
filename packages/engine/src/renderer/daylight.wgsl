@@ -289,7 +289,7 @@ fn sky_radiance(r: vec3f, rough: f32) -> vec3f {
 }
 // Irradiance / PI of the open sky and the ground below it on a surface facing n.
 fn sky_irradiance(n: vec3f) -> vec3f {
-  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb + CITY_GLOW * (0.4 * day.glow);
+  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb + CITY_GLOW * (day.glow * (0.55 - 0.25 * n.y));
 }
 // What stands in for light from all around where nothing better is known.
 fn ambient_light(n: vec3f) -> vec3f {
