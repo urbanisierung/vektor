@@ -100,7 +100,10 @@ impl Host for Heist {
             let (from, to, alpha) = who.map_or(view.world(), |seat| view.of(seat));
             let (a, b) = (&from.guns[i], &to.guns[i]);
             out.fill(0.0);
-            let muzzle = blend(from.muzzle(i), to.muzzle(i), alpha);
+            let mut muzzle = blend(from.muzzle(i), to.muzzle(i), alpha);
+            if i >= TURRETS && who == Some(view.seat) {
+                muzzle += view.offset;
+            }
             out[..3].copy_from_slice(&muzzle.to_array());
             out[3] = yaw(a.yaw, b.yaw, alpha);
             out[4] = pitch(b.pitch);
@@ -118,7 +121,11 @@ impl Host for Heist {
             let (from, to, alpha) = who.map_or(view.world(), |seat| view.of(seat));
             let (a, b) = (&from.rovers[i], &to.rovers[i]);
             out.fill(0.0);
-            out[..3].copy_from_slice(&blend(a.pos, b.pos, alpha).to_array());
+            let mut pos = blend(a.pos, b.pos, alpha);
+            if who == Some(view.seat) {
+                pos += view.offset;
+            }
+            out[..3].copy_from_slice(&pos.to_array());
             out[3..7].copy_from_slice(&a.rot.slerp(b.rot, alpha.min(1.0)).to_array());
             out[7..10].copy_from_slice(&b.vel.to_array());
             for (out, wheel) in out[10..14].iter_mut().zip(b.wheels) {

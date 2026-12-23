@@ -2,15 +2,21 @@
 //! building; netcode is `netplay`. Plan: docs/plan/arcade/heist-sim.md.
 #![no_std]
 
+mod cues;
 pub mod draw;
 pub mod drone;
 pub mod level;
 pub mod rover;
+pub mod rules;
+#[cfg(test)]
+mod tests;
 pub mod weapon;
+pub mod world;
 
 use drone::Drone;
-use netplay::{Cues, DT, Game, Input, Reader, TICK_HZ, Turn, Who, Writer, glam::Vec3, solid};
+use netplay::{Cues, Game, Input, Reader, TICK_HZ, Turn, Who, Writer, glam::Vec3, solid};
 use rover::Rover;
+pub use world::World;
 
 /// The building holds at most this many solids.
 pub const MAX_SOLIDS: usize = 512;
@@ -132,6 +138,21 @@ pub struct Gun {
 }
 
 impl Gun {
+    /// Every weapon ready, looking straight ahead.
+    pub fn parked() -> [Self; NODES] {
+        core::array::from_fn(|node| {
+            let mount = level::TURRETS.get(node).copied();
+            Self {
+                yaw: mount.unwrap_or_else(|| level::ROVERS[node - TURRETS]).yaw,
+                ..Self::default()
+            }
+        })
+    }
+
+    pub(crate) fn set_end(&mut self, at: Vec3) {
+        self.end = (at * 64.0).to_array().map(|v| v as i16);
+    }
+
     pub fn end(&self) -> Vec3 {
         let [x, y, z] = self.end.map(|v| f32::from(v) / 64.0);
         Vec3::new(x, y, z)
@@ -146,31 +167,6 @@ pub struct Bolt {
     pub pos: Vec3,
     pub yaw: u16,
     pub pitch: i16,
-}
-
-/// What players change in the building. Sent only when it changed.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct World {
-    /// 0 open, 1 closed, 2 locked.
-    pub doors: u32,
-    /// Bit set: on.
-    pub lasers: u16,
-    pub alert: bool,
-    /// Bit set: broken.
-    pub panes: u64,
-    /// How far each is decrypted, up to HACKED.
-    pub terminals: [u8; TERMINALS],
-}
-
-impl World {
-    /// Solids that let everything through now. Pass it to the queries of `Solids`.
-    pub fn open(&self, solid: usize) -> bool {
-        match level::part(solid) {
-            level::Part::Fixed => false,
-            level::Part::Door(i) => self.doors >> (2 * i) & 3 == 0,
-            level::Part::Pane(i) => self.panes >> i & 1 != 0,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -201,14 +197,11 @@ pub struct Heist {
 pub struct Backstage {
     /// The side that seat 0 always takes, None to take turns.
     pub wish: Role,
-}
-
-impl Heist {
-    /// How many drones must escape to win.
-    pub fn needed(&self) -> u32 {
-        let drones = self.roles.iter().filter(|r| **r == Role::Drone).count();
-        drones.div_ceil(2) as u32
-    }
+    /// The seat from which the next guards are chosen.
+    pub turn: u8,
+    /// Bits by seat: drones shot down in this round, and seats that got a second one.
+    pub lost: u8,
+    pub reborn: u8,
 }
 
 impl Game for Heist {
@@ -226,31 +219,25 @@ impl Game for Heist {
     /// drone (2).
     fn new(_seed: u32, options: u32) -> Self {
         Self {
-            phase: Phase::Playing,
-            ticks_left: ROUND_TICKS,
             backstage: Backstage {
                 wish: match options {
                     1 => Role::Security,
                     2 => Role::Drone,
                     _ => Role::None,
                 },
+                // a newcomer flies first
+                turn: 1,
+                ..Backstage::default()
             },
             rovers: level::ROVERS.map(Rover::at),
+            guns: Gun::parked(),
+            world: World::closed(),
             ..Self::default()
         }
     }
 
     fn join(&mut self, _level: &Solids, seat: usize) {
-        let guards = self.roles.iter().filter(|r| **r == Role::Security).count();
-        self.roles[seat] = match seat {
-            0 if self.backstage.wish == Role::Security => Role::Security,
-            0 => Role::Drone,
-            _ if guards == 0 => Role::Security,
-            _ => Role::Drone,
-        };
-        if self.roles[seat] == Role::Drone {
-            self.drones[seat] = Drone::at(level::spawn(seat));
-        }
+        self.enter(seat);
     }
 
     fn leave(&mut self, seat: usize) {
@@ -264,27 +251,25 @@ impl Game for Heist {
     }
 
     fn step(&mut self, level: &Solids, turn: &Turn<'_, Self>) {
-        for seat in 0..SEATS {
-            self.predict(level, seat, turn.inputs[seat], turn.tick);
+        let mut acts = [world::Act::default(); SEATS];
+        for (seat, act) in acts.iter_mut().enumerate() {
+            *act = self.act(level, seat, turn.inputs[seat]);
         }
-        self.ticks_left = self.ticks_left.saturating_sub(1);
+        self.tend_guns(turn.tick);
+        self.rest_rovers(level);
+        if matches!(self.phase, Phase::Playing | Phase::Lobby) {
+            self.judge(turn, &acts);
+            self.fly_bolts(level);
+        }
+        if self.phase == Phase::Playing {
+            self.guard_building(level);
+        }
+        self.close_doors();
+        self.referee();
     }
 
     fn predict(&mut self, level: &Solids, seat: usize, input: Input, _tick: u32) {
-        match self.roles[seat] {
-            Role::None => {}
-            Role::Drone => self.drones[seat].step(level, &self.world, input, DT),
-            Role::Security => {
-                let operator = &mut self.operators[seat];
-                (operator.yaw, operator.pitch) = (input.yaw, input.pitch);
-                let wanted = (input.buttons >> button::NODE_SHIFT) as u8;
-                if (1..=(TURRETS + ROVERS) as u8).contains(&wanted) {
-                    operator.node = wanted - 1;
-                }
-                let node = usize::from(operator.node);
-                (self.guns[node].yaw, self.guns[node].pitch) = (input.yaw, input.pitch);
-            }
-        }
+        self.act(level, seat, input);
     }
 
     fn write(&self, base: Option<&Self>, w: &mut Writer<'_>) {
@@ -413,7 +398,10 @@ impl Game for Heist {
     }
 
     fn pos(&self, seat: usize) -> Vec3 {
-        self.drones[seat].pos
+        match self.roles[seat] {
+            Role::Security => self.muzzle(self.operators[seat].node.into()),
+            _ => self.drones[seat].pos,
+        }
     }
 
     /// Flies in circles until the workstream gives the bots a head.
@@ -431,11 +419,13 @@ impl Game for Heist {
         ["Moth", "Wasp", "Gnat", "Hornet", "Cicada", "Mantis"][seat % SEATS]
     }
 
-    fn cues(_old: &Self, _new: &Self, _who: Who, _out: &mut Cues) {}
+    fn cues(old: &Self, new: &Self, who: Who, out: &mut Cues) {
+        cues::find(old, new, who, out);
+    }
 }
 
 #[cfg(test)]
-mod tests {
+mod game {
     use super::*;
     use netplay::{Client, host::soak_hash, room::Room, wire::MAX_PACKET};
 
@@ -459,11 +449,62 @@ mod tests {
     }
 
     #[test]
-    fn a_match_has_one_guard_and_a_drone_flies() {
+    fn predicting_does_what_the_server_does() {
+        let level = Heist::level();
+        for (options, role) in [(2, Role::Drone), (1, Role::Security)] {
+            let mut game = Heist::new(1, options);
+            game.join(&level, 0);
+            game.join(&level, 1);
+            let mut seed = 5_u32;
+            let mut input = Input::default();
+            for tick in 1..6000 {
+                if tick % 20 == 1 {
+                    seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    let word = seed >> 8;
+                    input = Input {
+                        x: word as i8,
+                        y: (word >> 6) as i8,
+                        buttons: (word >> 12) as u16 & 15,
+                        yaw: (word as u16).wrapping_mul(7),
+                        pitch: (word >> 9) as i16 / 2,
+                    };
+                }
+                let mut inputs = [Input::default(); netplay::MAX_SEATS];
+                inputs[0] = input;
+                let mut foreseen = game;
+                foreseen.predict(&level, 0, input, tick);
+                let phase = game.phase;
+                game.step(&level, &Turn::new(tick, &inputs));
+                assert_eq!(game.roles[0], role);
+                if game.phase != phase {
+                    continue;
+                }
+                if role == Role::Drone {
+                    let (mut a, mut b) = (foreseen.drones[0], game.drones[0]);
+                    // what others do to it
+                    (a.health, a.alive, a.seen) = (0, true, 0);
+                    (b.health, b.alive, b.seen) = (0, true, 0);
+                    assert_eq!(a, b, "tick {tick}");
+                } else {
+                    assert_eq!(foreseen.operators[0], game.operators[0]);
+                    let node = usize::from(game.operators[0].node);
+                    let (mut a, b) = (foreseen.guns[node], game.guns[node]);
+                    if a.shots == b.shots {
+                        a.end = b.end;
+                    }
+                    assert_eq!(a, b, "tick {tick}");
+                    if node >= TURRETS {
+                        let i = node - TURRETS;
+                        assert_eq!(foreseen.rovers[i], game.rovers[i], "tick {tick}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_client_alone_flies_around() {
         let mut client = Client::<Heist>::new();
-        client.solo(4, 1, 0, 0);
-        let guards = client.game.roles.iter().filter(|r| **r == Role::Security);
-        assert_eq!(guards.count(), 1);
         let start = client.game.pos(0);
         for _ in 0..60 {
             client.step(Input {
@@ -471,6 +512,7 @@ mod tests {
                 ..Input::default()
             });
         }
+        assert_eq!(client.game.phase, Phase::Lobby);
         assert!((client.game.pos(0) - start).length() > 2.0);
     }
 }
