@@ -26,3 +26,14 @@ test("the browser computes the server's bits", async () => {
   );
   expect((await load()).soakHash(3600)).toBe(Number(native));
 }, 120_000);
+
+test("museum.ts is what the crate prints", async () => {
+  const squash = (text: string) => text.replace(/[\s,;]|\/\/.*/g, "");
+  const native = execFileSync(
+    "cargo",
+    ["run", "--quiet", "--release", "--locked", "-p", "heist", "--example", "museum"],
+    { encoding: "utf8" },
+  );
+  const checkedIn = await readFile(new URL("museum.ts", import.meta.url), "utf8");
+  expect(squash(checkedIn)).toBe(squash(native));
+}, 120_000);
