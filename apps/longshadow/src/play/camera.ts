@@ -7,7 +7,7 @@ const TUNE = {
   ground: { away: 4.6, fov: 0, lift: 1.55 },
   sprint: { away: 5.4, fov: 0.06, lift: 1.55 },
   glide: { away: 7.5, fov: 0.14, lift: 1.55 },
-  climb: { away: 5.2, fov: 0, lift: 2.4 },
+  climb: { away: 5.6, fov: 0, lift: 1.9 },
   /** Her feet are 1.25 under the water. */
   swim: { away: 4.4, fov: 0, lift: 1.7 },
   dive: { away: 3.6, fov: 0, lift: 0.9 },
@@ -16,7 +16,7 @@ const TUNE = {
   sprintAbove: 5.5,
   /** Climbing upward: the pivot goes higher and the view tips up. */
   upAbove: 0.2,
-  upLift: 0.5,
+  upLift: 0.3,
   upPitch: 0.12,
   /** The pivot, away from the wall she climbs. */
   offWall: 0.9,
