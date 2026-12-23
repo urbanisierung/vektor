@@ -1,12 +1,13 @@
 # Landing page: the Vektor site
 
-Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the three
-games; `/deck9/`, `/tag/` and `/heist/` are their pages (`layouts/GamePage.astro`, colours per
+Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the four
+games; `/deck9/`, `/tag/`, `/heist/` and `/crashloop/` are their pages (`layouts/GamePage.astro`, colours per
 `data-mood` in `styles/page.css`; `tag` is light). The pages are static HTML; the only
 hydrated island is `Play` (`src/components/play.tsx`). `pnpm build` writes everything a static host
 needs to `dist/`, the game included.
 
-- **The games** are the builds of `client`, `tag` and `heist`, copied to `public/{,tag/,heist/}play/`
+- **The games** are the builds of `client`, `tag`, `heist` and `crashloop`, copied to
+  `public/{,tag/,heist/,crashloop/}play/`
   by `scripts/game.mjs`. A page
   loads one into an iframe when somebody presses a play button and removes it when they leave. Links
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
@@ -27,6 +28,9 @@ needs to `dist/`, the game included.
   Hide `#hud` first.
   `tag-*` and `heist-*` come from those games' `shot` scripts; replace under the same names and check
   the alt texts.
+  `crashloop-*` come from `apps/crashloop/src/building/views.ts` (hero `bread`, nodes `nodesaisle`, `grandma`, `orbit`, `noc`,
+  vault `vaultinside`; `terminal` is a picture of the game's `play` script); replace under the same names.
+- A game with `soloOnly` in `GAMES` (CrashLoopBackOff) gets no online button and no server probe.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in
   `packages/hosting`.
 - oxlint and oxfmt skip `.astro` files; review them by hand.

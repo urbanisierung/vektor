@@ -381,6 +381,9 @@ importers:
       '@vektor/client':
         specifier: workspace:*
         version: link:../client
+      '@vektor/crashloop':
+        specifier: workspace:*
+        version: link:../crashloop
       '@vektor/heist':
         specifier: workspace:*
         version: link:../heist

@@ -8,9 +8,20 @@ export const GAMES = {
   deck9: { name: "Deck 9", dir: "client", path: "", page: "deck9/", socket: "" },
   tag: { name: "Parkour Tag", dir: "tag", path: "tag/", page: "tag/", socket: "/tag" },
   heist: { name: "Drone Heist", dir: "heist", path: "heist/", page: "heist/", socket: "/heist" },
+  crashloop: {
+    name: "CrashLoopBackOff",
+    dir: "crashloop",
+    path: "crashloop/",
+    page: "crashloop/",
+    socket: "",
+    soloOnly: true,
+  },
 };
 
 export type Game = keyof typeof GAMES;
+
+/** A single player game: no socket, and online play is not offered anywhere. */
+export const soloOnly = (game: Game): boolean => "soloOnly" in GAMES[game];
 
 /** `base` with one slash at its end. */
 export const root = (base: string): string => base.replace(/\/?$/, "/");
@@ -45,7 +56,7 @@ export function gameUrl(
 ): string {
   const { path, socket } = GAMES[game];
   const params = new URLSearchParams(search);
-  if (mode === "solo") params.set("offline", "");
+  if (mode === "solo" || soloOnly(game)) params.set("offline", "");
   else {
     params.delete("offline");
     const host = params.get("server") || server;

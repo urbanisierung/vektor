@@ -1,0 +1,167 @@
+---
+import { Picture } from "astro:assets";
+import { Stat } from "@cascivo/react";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import grandma from "../../stills/crashloop-grandma.webp";
+import hero from "../../stills/crashloop-hero.webp";
+import noc from "../../stills/crashloop-noc.webp";
+import nodes from "../../stills/crashloop-nodes.webp";
+import orbit from "../../stills/crashloop-orbit.webp";
+import terminal from "../../stills/crashloop-terminal.webp";
+import vault from "../../stills/crashloop-vault.webp";
+
+// Titles and taglines as in packages/incidents/src/packs.
+const incidents: [string, string][] = [
+  ["First Day, Nobody Panic", "Point 3 of your onboarding checklist: fix production (if needed)."],
+  ["It Is Only a Tiny Change", "Friday, 16:47. The pipeline is green. The person who started it is in a tent."],
+  ["Nobody Answers", "Everybody was at home last night. Everybody says so. Without being asked."],
+  ["The Museum of Toast", "Eleven lawyers have asked us to keep every slice. Every slice."],
+  ["As Seen on TV", "Chad said one sentence on live television. It contained the words “free” and “infinitely”."],
+  ["Musical Chairs", "Ninety pods, five nodes, and somebody is stealing the seats."],
+  ["Zero Trust", "Bob has gone on holiday. Before that, he read a blog post."],
+  ["Crumbs", "It said “plan: crumb”. Somebody had just been told to sweep up."],
+  ["Expired", "It was not unexpected. It said so on the certificate."],
+  ["Toast Day", "Eight billion people. One breakfast. Marvin has prepared everything."],
+];
+const controls: [string, string[], string][] = [
+  ["Walk", ["W", "A", "S", "D", "Arrows"], "Left stick"],
+  ["Look", ["Mouse"], "Right stick"],
+  ["Run", ["Shift"], "Right trigger"],
+  ["Crouch", ["C"], "Left trigger"],
+  ["Jump", ["Space"], "None"],
+  ["Use, or sit down at a terminal", ["E"], "A"],
+  ["Leave a terminal", ["Esc Esc"], "B"],
+  ["Phone", ["F", "F2"], "X"],
+  ["Handbook", ["B", "F1"], "Y"],
+  ["Map", ["M"], "RB"],
+  ["Hint", ["H"], "LB"],
+  ["Pause", ["Esc", "P"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Do I need to know Kubernetes?",
+    "Not to start. The first incident asks for the basics: get, describe, logs, delete a pod, scale. A handbook page with the command lies near the first problem that needs it. The last incident is not for beginners, and does not pretend to be.",
+  ],
+  [
+    "Is that really kubectl?",
+    "Yes, the original kubectl 1.38, compiled to WebAssembly. Flags, error messages and tab completion are the real ones, and so are your typos. The other programs, such as helm, vault and psql, are rebuilt for the parts the incidents need, and say so when you ask for more.",
+  ],
+  [
+    "Does it touch a real cluster?",
+    "No. The cluster, its nodes and its programs are simulated inside your browser tab. kubectl talks to that and nothing else, so delete whatever you like.",
+  ],
+  [
+    "How much does it download?",
+    "kubectl is about 19 MB. It loads once, in the background, and your browser keeps it for next time.",
+  ],
+  [
+    "Can I play on a phone?",
+    "No. You type commands, so you need a keyboard. Your boss would also prefer that.",
+  ],
+  [
+    "Which browsers can run it?",
+    "Any with WebGPU: Chrome and Edge on a computer, Safari 26 or later, and Firefox 141 or later on Windows. The game has a quality setting if your graphics chip struggles.",
+  ],
+  [
+    "Is there a timer, or other players?",
+    "Neither. It is single player and nothing kills you on a clock. There are messages and sirens, which are worse. Your progress is saved in your browser.",
+  ],
+];
+---
+
+<GamePage
+  game="crashloop"
+  title="CrashLoopBackOff: fix a broken Kubernetes cluster in first person"
+  description="You are on call in a building that is a Kubernetes cluster. Walk to what is broken and fix it with the real kubectl. A single player game in your browser."
+  color="#100b07"
+  hero={{ src: hero, alt: "An office hall with a meeting booth shaped like a slice of bread under a glowing sign, Bread Room" }}
+  name={["CrashLoop", "BackOff"]}
+  lead="Hyperloaf sells Toast as a Service. The building is their Kubernetes cluster, something in it is broken, and you are on call."
+  level={5}
+  controls={[{ rows: controls }]}
+  controlsNote="You can change the keys in the game menu. A gamepad can walk you there, but commands are typed on a keyboard."
+  questionsTitle="Before your shift"
+  questions={questions}
+>
+  <Deck level={8} id="incident" title="How an incident runs">
+    <div class="split">
+      <div class="copy">
+        <p>
+          The pager goes off, or you take an incident from the board in the control room. Then you
+          walk. Rooms are namespaces and machines, and the pods stand in them where you can see which
+          one is unwell.
+        </p>
+        <p>
+          Read the notes and handbook pages. Ask colleagues on your phone, and ask them for access
+          when the cluster says you may not. Sit down at a terminal and repair it. When you are stuck
+          there is a handbook page, a colleague and a hint, in that order.
+        </p>
+        <div class="score">
+          <Stat label="Incidents" value="10" />
+          <Stat label="Problems in them" value="85" />
+        </div>
+      </div>
+      <figure>
+        <Picture src={terminal} alt="A terminal in the game showing a restarted deployment, with the on-call handbook open beside it" {...wide} />
+        <figcaption>The terminal and the on-call binder. The binder starts empty.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+
+  <Deck level={7} id="building" title="The building">
+    <p>
+      Two floors: a lobby that is the Ingress, a console hall, glass suites for the customers, a
+      robot that is the operator, a bank vault for Secrets, six racks of nodes and one very important
+      machine in the control plane. There is also a room with a sign that says no.
+    </p>
+    <div class="views">
+      <figure>
+        <Picture src={nodes} alt="A cage door opening onto aisles of racks with glowing pods, labelled node 2 and node 3" {...wide} />
+        <figcaption>The nodes hall. Each lit toaster in a rack is a pod.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={grandma} alt="A room with flowered wallpaper and a wall clock, with cabinets for the toaster gateway and the toast engine" {...wide} />
+        <figcaption>Grandma's cluster. One toaster. Everybody is afraid of her.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={orbit} alt="A padded white space module with cabinets for the toaster gateway and three toast engines" {...wide} />
+        <figcaption>The orbit customer. A space station, 600 ms away.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={noc} alt="A dark control room with a holographic globe and a wall of dashboards" {...wide} />
+        <figcaption>The control room, where the incident board hangs.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={vault} alt="A vault with a round steel door, rows of deposit boxes and a desk with a green lamp" {...wide} />
+        <figcaption>The vault. Secrets are kept here, officially.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+
+  <Deck level={6} id="incidents" title="Ten incidents">
+    <p>Later ones stay sealed until you have survived earlier ones.</p>
+    <ol class="incidents">
+      {
+        incidents.map(([name, tagline]) => (
+          <li>
+            <h3>{name}</h3>
+            <p>{tagline}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </Deck>
+  <Fragment slot="footer">
+    <p>
+      CrashLoopBackOff runs on Vektor, a WebGPU engine. Hyperloaf GmbH and everybody in it are made
+      up.
+    </p>
+    <p>
+      Kubernetes is a trademark of The Linux Foundation. This game is not affiliated with Kubernetes
+      or The Linux Foundation. It uses kubectl under the Apache License 2.0.
+    </p>
+  </Fragment>
+</GamePage>
