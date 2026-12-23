@@ -17,6 +17,7 @@ import { queensboro } from "./queensboro";
 import { newarkBay } from "./newark-bay-bridge";
 import { pulaskiSkyway } from "./pulaski-skyway";
 import { rockefeller } from "./rockefeller";
+import { rooseveltTram } from "./roosevelt-tram";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
@@ -47,4 +48,5 @@ export const MODELS: readonly Model[] = [
   newarkBay,
   pulaskiSkyway,
   wittpenn(),
+  rooseveltTram,
 ];
