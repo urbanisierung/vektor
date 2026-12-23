@@ -55,6 +55,8 @@ fn fs(in: Varying) -> @location(0) vec4f {
   }
 
   let alpha = 1.0 - (1.0 - material.opacity) * (1.0 - faces * fresnel(F0, nv).x);
+  let air = air_to(in.world);
+  color = color * air.through + air.light * alpha;
   let fog = fog_at(fog_volume, in.clip.xy / g.resolution, view_distance(in.clip.z));
   return vec4f(color * (1.0 - fog.a) + fog.rgb * alpha, alpha);
 }

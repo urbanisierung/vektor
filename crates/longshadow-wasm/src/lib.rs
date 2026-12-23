@@ -134,16 +134,15 @@ pub extern "C" fn ray(x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, max: f3
     })
 }
 
-/// Whether the sun reaches a point now, by the rule of the game. For tests of the picture.
+/// Whether the sun reaches a point now, by the rule of the game, also where it does not count (`map::quarter`).
+/// For tests of the picture.
 #[unsafe(no_mangle)]
 pub extern "C" fn sunlit(x: f32, y: f32, z: f32) -> u32 {
     with(|s| {
         let (valley, light) = (&s.client.level, s.client.game.light);
-        u32::from(light.lit(
-            valley,
-            Vec3::new(x, y, z),
-            &longshadow::light::Lights::default(),
-        ))
+        let mut sun = longshadow::light::Lights::default();
+        sun.struck = true;
+        u32::from(light.lit(valley, Vec3::new(x, y, z), &sun))
     })
 }
 
