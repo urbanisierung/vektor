@@ -130,6 +130,7 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
 
   const names = Array.from({ length: SEATS }, () => "");
   let shownNames = -1;
+  let shownSeat = -1;
   const label = (seat: number): string =>
     seat === sim.seat ? settings.name.trim() || "You" : names[seat] || `Player ${seat + 1}`;
 
@@ -414,8 +415,10 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       const playing = phase === Phase.playing;
       const seconds = Math.ceil(words[Match.ticksLeft]! / TICKS);
       role(side);
-      if (sim.namesRevision !== shownNames) {
+      // The own seat's label is the own name: going online moves the seat.
+      if (sim.namesRevision !== shownNames || sim.seat !== shownSeat) {
         shownNames = sim.namesRevision;
+        shownSeat = sim.seat;
         for (let i = 0; i < SEATS; i++) {
           names[i] = nameOf(sim, i);
           teamRows[i]!.name.textContent = label(i);

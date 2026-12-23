@@ -1,8 +1,8 @@
-import { type Engine, LightKind } from "@vektor/engine";
+import { type Engine } from "@vektor/engine";
 import { type GameParts, type Session, type Sim, createSurfaceTextures } from "@vektor/shell";
 import { createDrones } from "./art/drones";
 import { createGlass } from "./art/glass";
-import { Kit, NO_ROOM, type Part } from "./art/kit";
+import { Kit, type Part } from "./art/kit";
 import { SIZES } from "./art/materials";
 import { createMuseum } from "./art/museum";
 import { createRovers } from "./art/rovers";
@@ -27,9 +27,6 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const { context } = engine;
-  const lab: string | undefined = import.meta.env["VITE_LAB"];
-  if (lab) return createLab(engine, sim, lab);
-
   engine.setMaterialTextures(
     createSurfaceTextures(
       context.device,
@@ -75,45 +72,6 @@ export async function create(
       for (const part of parts) part.update(frame);
       sound?.update(frame);
       hud.update(engine.camera, frame.dt);
-    },
-  };
-}
-
-/** One of the scenes in `lab/`, for work on a single thing. */
-async function createLab(engine: Engine, sim: Sim, name: string): Promise<GameParts> {
-  const scenes = import.meta.glob<{ build(kit: Kit, sim: Sim): Part }>("./lab/*.ts");
-  const kit = new Kit(engine);
-  const { ceiling, marble } = kit.materials;
-  kit.mesh(marble, NO_ROOM).box([0, -0.2, 0], [16, 0.2, 12]);
-  for (const s of [-1, 1]) {
-    kit.mesh(ceiling, NO_ROOM).box([16.2 * s, 3, 0], [0.2, 3, 12]);
-    kit.mesh(ceiling, NO_ROOM).box([0, 3, 12.2 * s], [16, 3, 0.2]);
-  }
-  for (let i = 0; i < 3; i++) {
-    const a = (i * 2 * Math.PI) / 3 + 0.5;
-    const [x, z] = [Math.sin(a) * 3.5, Math.cos(a) * 3.5];
-    const d = Math.hypot(x, 3, z);
-    kit.lamp({
-      kind: LightKind.spot,
-      position: [x, 4, z],
-      direction: [-x / d, -3 / d, -z / d],
-      color: i === 2 ? [30, 38, 55] : [60, 50, 38],
-      range: 12,
-      inner: 0.3,
-      outer: 0.6,
-      castsShadow: true,
-    });
-  }
-  engine.environment.exposure = 1.25;
-  engine.environment.ambient = [0.02, 0.022, 0.03];
-  engine.environment.rain = engine.environment.wetness = 0;
-  const part = (await scenes[`./lab/${name}.ts`]!()).build(kit, sim);
-  kit.flush();
-  return {
-    controls: () => {},
-    update(frame) {
-      kit.begin();
-      part.update(frame);
     },
   };
 }

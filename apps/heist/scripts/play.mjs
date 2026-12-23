@@ -134,6 +134,10 @@ try {
     console.log(`page ${i}: main thread ms per frame: median ${q(0.5)}, 95 % ${q(0.95)}`);
     const text = await page.locator("#hud").innerText();
     check(text.includes("Grace") || text.includes("Ada <b>"), "a player's name is on the display");
+    check(
+      names.every((n) => text.split(n).length < 3),
+      "no name is there twice",
+    );
     await page.screenshot({ path: join(out, `hud-${i}.png`), timeout: 120_000 });
   }
 } finally {
