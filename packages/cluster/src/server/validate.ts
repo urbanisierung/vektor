@@ -1,7 +1,7 @@
 /** The mistakes that people make, in the API server's words. Not the whole of its validation. */
 import type { Manifest } from "../api";
 import { matches } from "../store/selectors";
-import { cronError } from "../control/schedule";
+import { cronError, knownZone } from "../control/schedule";
 import { equal, type Json } from "../util/json";
 import { quantity } from "../util/quantity";
 import type { Cause } from "./errors";
@@ -38,6 +38,10 @@ export function validate(object: Manifest, old?: Manifest): Cause[] {
     if (!(label ? LABEL : SUBDOMAIN).test(name))
       errors.push(wrong("metadata.name", name, label ? LABEL_TEXT : SUBDOMAIN_TEXT));
   }
+  let annotated = 0;
+  for (const [key, value] of Object.entries(object.metadata.annotations ?? {}))
+    annotated += key.length + String(value).length;
+  if (annotated > MOST_ANNOTATIONS) errors.push(long("metadata.annotations", MOST_ANNOTATIONS));
   errors.push(...(KINDS[object.kind]?.(object["spec"], old?.["spec"], object, old) ?? []));
   return errors;
 }
@@ -157,7 +161,11 @@ const KINDS: Record<string, (spec: Json, old: Json, o: Manifest, before?: Manife
         ],
   CronJob(spec) {
     const why = cronError(spec.schedule);
-    return why ? [wrong("spec.schedule", spec.schedule, why)] : [];
+    const errors = why ? [wrong("spec.schedule", spec.schedule, why)] : [];
+    const zone = spec.timeZone;
+    if (zone !== undefined && !knownZone(zone))
+      errors.push(wrong("spec.timeZone", zone, `unknown time zone ${String(zone)}`));
+    return errors;
   },
   Service(spec, old) {
     const errors: Cause[] = [];
@@ -198,16 +206,53 @@ function fixedRole(_spec: Json, _old: Json, o: Manifest, before?: Manifest): Cau
     : [];
 }
 
+const MOST_DATA = 1_048_576;
+const MOST_ANNOTATIONS = 262_144;
+const KEY = /^[-._a-zA-Z0-9]+$/;
+const KEY_TEXT =
+  "a valid config key must consist of alphanumeric characters, '-', '_' or '.' (e.g. 'key.name',  or 'KEY_NAME',  or 'key-name', regex used for validation is '[-._a-zA-Z0-9]+')";
+
+const long = (field: string, most: number): Cause => ({
+  field,
+  message: `Too long: may not be more than ${most} bytes`,
+  reason: "FieldValueTooLong",
+});
+const forbid = (field: string): Cause => ({
+  field,
+  message: "Forbidden: field is immutable when `immutable` is set",
+  reason: "FieldValueForbidden",
+});
+
+/** Bytes that base64 stands for. */
+const decoded = (text: string): number =>
+  Math.floor((text.length * 3) / 4) - (/=*$/.exec(text)?.[0].length ?? 0);
+
+const NEEDED: Record<string, string[]> = {
+  "kubernetes.io/tls": ["tls.crt", "tls.key"],
+  "kubernetes.io/dockerconfigjson": [".dockerconfigjson"],
+};
+
+/** Of ConfigMaps and Secrets. */
 function fixedData(o: Manifest, before?: Manifest): Cause[] {
-  if (o.kind === "Secret" && before && before["type"] !== o["type"])
+  const secret = o.kind === "Secret";
+  if (secret && before && before["type"] !== o["type"])
     return [wrong("type", o["type"], "field is immutable")];
-  if (before?.["immutable"] && !equal(o["data"], before["data"]))
-    return [
-      {
-        field: "data",
-        message: "Forbidden: field is immutable when `immutable` is set",
-        reason: "FieldValueForbidden",
-      },
-    ];
-  return [];
+  const errors: Cause[] = [];
+  if (before?.["immutable"]) {
+    if (!o["immutable"]) errors.push(forbid("immutable"));
+    for (const field of ["data", "binaryData"])
+      if (!equal(o[field], before[field])) errors.push(forbid(field));
+  }
+  let total = 0;
+  for (const field of ["data", "binaryData"])
+    for (const [key, value] of Object.entries((o[field] ?? {}) as Record<string, string>)) {
+      if (!KEY.test(key)) errors.push(wrong(`${field}[${key}]`, key, KEY_TEXT));
+      if (field === "data" && o["binaryData"]?.[key] !== undefined)
+        errors.push(wrong(`data[${key}]`, key, "duplicate of key present in binaryData"));
+      total += secret || field === "binaryData" ? decoded(value) : new Blob([value]).size;
+    }
+  if (total > MOST_DATA) errors.push(long(secret ? "data" : "[]", MOST_DATA));
+  for (const key of (secret && NEEDED[o["type"]]) || [])
+    if (o["data"]?.[key] === undefined) errors.push(required(`data[${key}]`));
+  return errors;
 }

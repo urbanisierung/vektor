@@ -6,7 +6,7 @@ import { hash } from "../util/random";
 import { iso } from "../util/time";
 
 /** Seconds between two signs of life. */
-export const RENEW = 60;
+export const RENEW = 10;
 
 /** The Lease of a node: `kubectl describe node` shows when its kubelet was last heard. */
 export function renew(store: Store, name: string): void {
@@ -22,7 +22,7 @@ export function renew(store: Store, name: string): void {
   });
 }
 
-const HEALTHY = [
+export const HEALTHY = [
   [
     "MemoryPressure",
     "False",

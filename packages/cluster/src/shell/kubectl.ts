@@ -1,8 +1,9 @@
 /** The original kubectl, wired to the simulated cluster. */
 import type { ExecReply, Host, Kubectl } from "@vektor/kubectl";
 import { START } from "../util/time";
+import { attach, portForward, type Running } from "./attach";
 import { enter } from "./session";
-import type { Builtin, Context } from "./types";
+import type { Builtin } from "./types";
 
 export const kubeconfig = (user: string): string => `apiVersion: v1
 kind: Config
@@ -34,7 +35,8 @@ function knock(url: URL): string {
   return asked.pathname + asked.search;
 }
 
-function host(context: Context): Host {
+function host(running: Running): Host {
+  const { context } = running;
   const { cluster, user, shell } = context;
   // Not `cluster.exec`: this needs the right to do it.
   const exec = async (uri: string, stdin: string): Promise<ExecReply> => {
@@ -45,6 +47,8 @@ function host(context: Context): Host {
     return { code: 1, stdout: "", stderr };
   };
   return {
+    attach: attach(running),
+    portForward: portForward(running),
     request: (method, uri, headers, body) =>
       cluster.request(method, uri, { ...headers, authorization: `Bearer ${user}` }, body),
     async exec(uri, stdin) {
@@ -74,17 +78,32 @@ function host(context: Context): Host {
 
 export const kubectlProgram =
   (kubectl: Kubectl): Builtin =>
-  (args, context) =>
-    kubectl.run(args, {
-      host: host(context),
+  (args, context) => {
+    let out = context.write;
+    let entered: (code: number) => void;
+    const left = new Promise<number>((resolve) => (entered = resolve));
+    const write = (fd: 1 | 2, text: string): void => {
+      const shown = fd === 2 ? text.replace(NO_TTY, "") : text;
+      if (shown) out(fd, shown);
+    };
+    const running: Running = {
+      context,
+      write,
+      retarget: (streams) => {
+        out = (fd, text) => (fd === 1 ? streams.out : streams.err)(text);
+      },
+      entered: () => entered(0),
+      done: () => done,
+    };
+    const done: Promise<number> = kubectl.run(args, {
+      host: host(running),
       files: context.files,
       cwd: context.cwd,
       env: context.env,
       stdin: context.stdin,
       now: () => START + context.cluster.now * 1000,
       signal: context.signal,
-      write: (fd, text) => {
-        const shown = fd === 2 ? text.replace(NO_TTY, "") : text;
-        if (shown) context.write(fd, shown);
-      },
+      write,
     });
+    return Promise.race([done, left]);
+  };

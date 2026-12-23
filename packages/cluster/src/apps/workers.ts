@@ -1,6 +1,7 @@
 /** Who works off the queues: invoices and mails. */
 import type { App, Container } from "../api";
 import { Database, isTrouble, Queue, type Trouble } from "./clients";
+import { busy, handled } from "./load";
 import { every, node, nodeError } from "./lib";
 
 const say = (t: Trouble, host: string, port: number): string =>
@@ -50,6 +51,7 @@ function worker(
       );
     },
     tick(c) {
+      busy(c, 9, 40);
       if (c.age === 0 || c.age % 5 !== 0) return;
       const queue = c.memory["queue"] as Queue;
       const db = c.memory["db"] as Database | undefined;
@@ -62,7 +64,10 @@ function worker(
         const message = queue.take(c.env["QUEUE"] ?? "");
         if (message === null) return;
         const trouble = typeof message === "string" ? done(c, message) : message;
-        if (!trouble) continue;
+        if (!trouble) {
+          handled(c);
+          continue;
+        }
         stumble(c, "queue", trouble, queue.host, 5672);
         return;
       }
@@ -78,7 +83,14 @@ export const billingWorker = worker(
     const reply = db?.query(
       `insert into invoices (customer_id, amount, status) values (${Number(message) || 1}, 4.99, 'open')`,
     );
-    if (reply && isTrouble(reply)) return reply;
+    if (reply && isTrouble(reply)) {
+      // A statement that fails is not a lost connection: the message goes back.
+      if (reply.kind === "network" || reply.message.startsWith("FATAL")) return reply;
+      const [first = ""] = reply.message.split("\n");
+      node(c, "error", `invoice for customer ${message}: ${first.replace("ERROR:  ", "error: ")}`);
+      (c.memory["queue"] as Queue).publish("invoices", message);
+      return undefined;
+    }
     node(c, "info", `invoice for customer ${message}: written`);
     return undefined;
   },

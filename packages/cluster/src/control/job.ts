@@ -5,6 +5,7 @@ import { uidOf } from "../store/store";
 import type { Json } from "../util/json";
 import { iso, seconds } from "../util/time";
 import { type Controller, type Core, watchOwned } from "./loop";
+import { indexEnv, indexOf, INDEX, missing, ranges } from "./job-index";
 import { createPod, isActive, isReady } from "./pods";
 
 const SOURCE = "job-controller";
@@ -61,6 +62,7 @@ export function job(core: Core): Controller {
       if (!it || it.metadata["deletionTimestamp"]) return;
       if (!it["spec"].selector) it = store.update({ ...it, spec: labelled(it) });
       const {
+        completionMode,
         parallelism,
         completions,
         backoffLimit,
@@ -83,7 +85,11 @@ export function job(core: Core): Controller {
       const pods = store.owned(uidOf(it), "pod");
       const count = (phase: string): number =>
         pods.filter((p) => p["status"]?.phase === phase).length;
-      const succeeded = count("Succeeded");
+      const indexed = completionMode === "Indexed";
+      const done = new Set(
+        indexed ? pods.filter((p) => p["status"]?.phase === "Succeeded").map(indexOf) : [],
+      );
+      const succeeded = indexed ? done.size : count("Succeeded");
       // With OnFailure the pod stays and its containers count.
       const failed =
         count("Failed") +
@@ -93,10 +99,16 @@ export function job(core: Core): Controller {
               .reduce((n, p) => n + (p["status"]?.containerStatuses?.[0]?.restartCount ?? 0), 0)
           : 0);
       let active = pods.filter(isActive);
-      const startTime = it["status"]?.startTime ?? iso(store.now);
+      const source = { component: SOURCE };
+      const paused = isTrue(it, "Suspended");
+      // A suspended Job has no start time; resuming sets a new one.
+      const startTime = suspend
+        ? undefined
+        : ((paused ? undefined : it["status"]?.startTime) ?? iso(store.now));
       const status = (): Json => ({
         ...(it!["status"]?.conditions && { conditions: it!["status"].conditions }),
-        startTime,
+        ...(startTime && { startTime }),
+        ...(indexed && done.size > 0 && { completedIndexes: ranges(done) }),
         ...(active.length > 0 && { active: active.length }),
         ...(succeeded > 0 && { succeeded }),
         ...(count("Failed") > 0 && { failed: count("Failed") }),
@@ -105,10 +117,16 @@ export function job(core: Core): Controller {
         uncountedTerminatedPods: {},
       });
       const stop = (): void => {
-        for (const p of active) remove(store, p);
+        for (const p of active) {
+          remove(store, p);
+          events.normal(it!, "SuccessfulDelete", `Deleted pod: ${p.metadata.name}`, source);
+        }
         active = [];
       };
-      if (succeeded >= completions) {
+      // Without a count it is done when one pod succeeded and the others have ended.
+      if (
+        completions === undefined ? succeeded > 0 && active.length === 0 : succeeded >= completions
+      ) {
         finish(
           it,
           status(),
@@ -129,8 +147,8 @@ export function job(core: Core): Controller {
         );
         return;
       }
-      const age = store.now - seconds(startTime);
-      if (activeDeadlineSeconds !== undefined) {
+      if (activeDeadlineSeconds !== undefined && startTime) {
+        const age = store.now - seconds(startTime);
         if (age >= activeDeadlineSeconds) {
           stop();
           finish(
@@ -144,9 +162,25 @@ export function job(core: Core): Controller {
         }
         again(activeDeadlineSeconds - age);
       }
+      if (Boolean(suspend) !== paused) {
+        const conditions = withCondition(
+          it["status"]?.conditions,
+          {
+            type: "Suspended",
+            status: suspend ? "True" : "False",
+            reason: suspend ? "JobSuspended" : "JobResumed",
+            message: suspend ? "Job suspended" : "Job resumed",
+          },
+          store.now,
+        );
+        it = store.status(it, { ...it["status"], conditions });
+        const verb = suspend ? "Suspended" : "Resumed";
+        events.normal(it, verb, `Job ${verb.toLowerCase()}`, source);
+      }
       if (suspend) stop();
       else {
-        const want = Math.min(parallelism, completions - succeeded);
+        const left = completions === undefined ? parallelism : completions - succeeded;
+        const want = succeeded && completions === undefined ? 0 : Math.min(parallelism, left);
         // After a failure it waits 10 s, 20 s, 40 s, a minute.
         const wait = failed ? Math.min(60, 10 * 2 ** (failed - 1)) : 0;
         const last = Math.max(
@@ -160,14 +194,23 @@ export function job(core: Core): Controller {
             ),
           -Infinity,
         );
+        const free = indexed ? missing(completions, done, active) : [];
         if (active.length < want && last + wait > store.now) again(last + wait - store.now);
         else
           for (let i = active.length; i < want; i++) {
+            const index = indexed ? free.shift() : undefined;
+            const name = `${it.metadata.name}-${index === undefined ? "" : `${index}-`}`;
             const pod = createPod(
               core,
               it,
-              template,
-              { generateName: `${it.metadata.name}-` },
+              index === undefined ? template : indexEnv(template),
+              {
+                generateName: name,
+                ...(index !== undefined && {
+                  labels: { [INDEX]: String(index) },
+                  annotations: { [INDEX]: String(index) },
+                }),
+              },
               SOURCE,
             );
             if (!pod) {

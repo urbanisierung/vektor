@@ -105,13 +105,20 @@ export const curl: Builtin = (args, context) => {
     accept: "*/*",
     ...given.headers,
   };
-  const reply = context.cluster.dial(null, pinned ?? host, port, {
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host);
+  const forwarded = local ? context.shell.forwards.get(port) : undefined;
+  const message = {
     protocol: "http",
     method,
     path,
     headers,
     ...(data !== undefined && { body: data }),
-  });
+  };
+  const reply =
+    forwarded?.(message) ??
+    (local
+      ? { error: "refused" as const }
+      : context.cluster.dial(null, pinned ?? host, port, message));
   const verbose = (text: string) => {
     if (flags.has("v")) context.write(2, text);
   };

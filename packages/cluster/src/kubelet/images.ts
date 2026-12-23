@@ -54,7 +54,8 @@ export class Images {
   constructor(apps: readonly Tagged[]) {
     for (const image of imagesOf(BASELINE)) this.add(image);
     for (const full of this.tags.keys()) {
-      const app = apps.find((a) => parseImage(full).name === a.image);
+      // The last one counts, as in the kubelet: an incident may bring a version of its own.
+      const app = apps.findLast((a) => parseImage(full).name === a.image);
       for (const tag of app?.tags ?? []) this.add(`${full}:${tag}`);
     }
     for (const app of apps)

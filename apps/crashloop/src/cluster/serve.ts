@@ -17,6 +17,7 @@ export function serve(port: Port<FromWorker, ToWorker>, make: MakeWorld): () => 
   const runs = new Map<number, AbortController>();
   const edits = new Map<number, (text: string | null) => void>();
   let world: World | undefined;
+  let watch: (() => void) | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   let sent = -1;
   let paused = false;
@@ -38,7 +39,10 @@ export function serve(port: Port<FromWorker, ToWorker>, make: MakeWorld): () => 
     if (!paused) owed = Math.min(owed + (now - last) / 1000, MAX_OWED);
     last = now;
     try {
-      for (; owed >= 1; owed--) world?.cluster.advance(1);
+      for (; owed >= 1; owed--) {
+        world?.cluster.advance(1);
+        watch?.();
+      }
       feed();
     } catch (error) {
       // Goes on: one broken controller must not stop the clock for good.
@@ -94,6 +98,7 @@ export function serve(port: Port<FromWorker, ToWorker>, make: MakeWorld): () => 
         if (world) return;
         world = make(message.seed, (loaded, total) => send({ type: "progress", loaded, total }));
         last = performance.now();
+        watch = world.watch?.((traffic) => send({ type: "traffic", traffic }));
         feed();
         send({ type: "ready" });
         timer = setInterval(tick, FEED_MS);

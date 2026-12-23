@@ -8,11 +8,53 @@ import { type AreaId, spotOf } from "./building/plan";
 import { startCluster } from "./cluster/client";
 import { el } from "./dom";
 import { createMenu } from "./menu";
-import { createPods } from "./pods/pods";
+import { createMachines } from "./machines";
 import { createOverlay } from "./terminal/overlay";
 import { Glide, stationAt } from "./terminal/stations";
 import { readControls } from "./walk/controls";
 import { Walk, type WalkSim } from "./walk/walk";
+
+/** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
+function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => void {
+  camera.fov = 1.2;
+  camera.near = 0.05;
+  return (yaw, pitch) => {
+    const { floats } = sim;
+    const flat = Math.cos(pitch);
+    camera.position[0] = floats[Walk.pos]!;
+    camera.position[1] = floats[Walk.eye]!;
+    camera.position[2] = floats[Walk.pos + 2]!;
+    camera.target[0] = camera.position[0]! - Math.sin(yaw) * flat;
+    camera.target[1] = camera.position[1]! + Math.sin(pitch);
+    camera.target[2] = camera.position[2]! - Math.cos(yaw) * flat;
+    camera.roll = 0;
+  };
+}
+
+/** For stills: a cluster in this thread, broken as `?fault=` says. */
+async function createStill(
+  engine: Engine,
+  sim: Sim,
+  building: ReturnType<typeof createBuilding>,
+  live: (dt: number) => void,
+): Promise<GameParts> {
+  const { createBrokenCluster } = await import("./machines/faults");
+  const params = new URLSearchParams(location.search);
+  building.mood = (params.get("mood") as Mood | null) ?? "day";
+  const cluster = await createBrokenCluster(params.get("fault") ?? "none");
+  const machines = createMachines(engine, cluster);
+  const follow = eyes(engine, sim);
+  let owed = 0;
+  return {
+    controls() {},
+    update({ dt }) {
+      follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
+      live(dt);
+      for (owed += dt; owed >= 1; owed--) void cluster.run(1);
+      machines.update(dt);
+    },
+  };
+}
 
 export async function create(
   engine: Engine,
@@ -35,40 +77,12 @@ export async function create(
   /** Doors and lamps, for where the player stands. */
   const live = (dt: number): void =>
     building.update(dt, sim.floats[0]!, sim.floats[1]!, sim.floats[2]!);
+  if (still) return createStill(engine, sim, building, live);
   const cluster = startCluster();
   await cluster.ready;
-  const pods = createPods(engine, cluster.view);
+  const machines = createMachines(engine, cluster);
   const { camera } = engine;
-  camera.fov = 1.2;
-  camera.near = 0.05;
-
-  /** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
-  const follow = (yaw: number, pitch: number): void => {
-    const { floats } = sim;
-    const flat = Math.cos(pitch);
-    camera.position[0] = floats[Walk.pos]!;
-    camera.position[1] = floats[Walk.eye]!;
-    camera.position[2] = floats[Walk.pos + 2]!;
-    camera.target[0] = camera.position[0]! - Math.sin(yaw) * flat;
-    camera.target[1] = camera.position[1]! + Math.sin(pitch);
-    camera.target[2] = camera.position[2]! - Math.cos(yaw) * flat;
-    camera.roll = 0;
-  };
-  if (still) {
-    // A cluster that has been up for a while.
-    cluster.advance(60);
-    building.mood = (params.get("mood") as Mood | null) ?? "day";
-    await new Promise((done) => setTimeout(done, 500));
-    return {
-      controls() {},
-      update(frame) {
-        follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
-        live(frame.dt);
-        pods.update(frame.dt);
-      },
-    };
-  }
-
+  const follow = eyes(engine, sim);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
@@ -135,12 +149,12 @@ export async function create(
     controls: (out) => readControls(devices, look, !atScreen, out),
     update(frame) {
       follow(look.yaw, look.pitch);
+      live(frame.dt);
       if (!atScreen) station = stationAt(camera.position, look.yaw, look.pitch);
       glide.update(frame.dt, camera.position, camera.target);
       if (atScreen && glide.there && !overlay.open && station) overlay.show(station.id);
       overlay.progress(cluster.progress);
-      live(frame.dt);
-      pods.update(frame.dt);
+      machines.update(frame.dt);
       if (paused || atScreen) say("");
       else if (station) say("E  use the terminal");
       else say(look.locked ? "" : "Click to look around");

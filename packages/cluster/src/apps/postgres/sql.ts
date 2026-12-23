@@ -1,9 +1,24 @@
 /** A small honest part of SQL over plain rows. What it cannot do, it says. */
+import {
+  databaseSize,
+  fileOf,
+  grow,
+  relationSize,
+  sizePretty,
+  totalSize,
+  vacuum,
+  type Writes,
+} from "./storage";
+
 export type Value = string | number | boolean | null;
 export type Row = Record<string, Value>;
 export interface Table {
   columns: { name: string; type: "integer" | "text" | "boolean" | "timestamp" | "numeric" }[];
   rows: Row[];
+  /** Pages of the file, when more than the rows need. */
+  pages?: number;
+  /** Rows that are deleted or replaced, but still take room. */
+  dead?: number;
 }
 export interface Role {
   password: string;
@@ -13,6 +28,8 @@ export interface Role {
 export interface Data {
   roles: Record<string, Role>;
   databases: Record<string, { owner: string; tables: Record<string, Table> }>;
+  /** Bytes of WAL since the last checkpoint. */
+  wal?: number;
 }
 export interface Result {
   columns: string[];
@@ -62,7 +79,11 @@ export interface Session {
   user: string;
   /** `now()` */
   time: string;
+  /** Without it there is always room. */
+  disk?: Writes;
 }
+
+const VERSION = "PostgreSQL 18.1 on x86_64-pc-linux-gnu, compiled by gcc 14.2.0, 64-bit";
 
 class Statement {
   private readonly list: Token[];
@@ -130,6 +151,50 @@ class Statement {
       );
     return { name, table };
   }
+  private named(database: string): string {
+    if (!this.s.data.databases[database])
+      throw new SqlError(`ERROR:  database "${database}" does not exist`);
+    return database;
+  }
+  private relation(name: string): Table {
+    const table = this.s.data.databases[this.s.database]!.tables[name.replace(/^public\./, "")];
+    if (!table) throw new SqlError(`ERROR:  relation "${name}" does not exist`);
+    return table;
+  }
+
+  /** A function of the server, or undefined when the next words are none. */
+  private call(): Value | undefined {
+    const { text } = this.next;
+    if (this.next.kind !== "word" || this.list[this.at + 1]?.text !== "(") return undefined;
+    const functions: Record<string, (arg: Value) => Value> = {
+      now: () => this.s.time,
+      version: () => VERSION,
+      current_database: () => this.s.database,
+      pg_database_size: (a) => databaseSize(this.s.data, this.named(String(a))),
+      pg_relation_size: (a) => relationSize(this.relation(String(a))),
+      pg_total_relation_size: (a) => totalSize(this.relation(String(a))),
+      pg_size_pretty: (a) => sizePretty(Number(a)),
+    };
+    const found = functions[text];
+    if (!found) return undefined;
+    this.at += 2;
+    let arg: Value = null;
+    if (!this.is(")")) {
+      arg = this.call() ?? this.value();
+      if (this.is("::")) this.name();
+      this.need(")");
+    }
+    return found(arg);
+  }
+
+  private write(name: string, table: Table): void {
+    if (this.s.disk && !this.s.disk.room())
+      throw new SqlError(
+        `ERROR:  could not extend file "${fileOf(this.s.data, this.s.database, name)}": No space left on device\nHINT:  Check free disk space.`,
+      );
+    grow(table);
+  }
+
   private column(table: Table): string {
     const token = this.next;
     let name = this.name();
@@ -227,6 +292,13 @@ class Statement {
         return this.delete();
       case "truncate":
         return this.truncate();
+      case "vacuum":
+        return this.vacuum();
+      case "checkpoint":
+        this.end();
+        this.s.data.wal = 0;
+        this.s.disk?.wrote(0);
+        return done("CHECKPOINT");
       case "alter":
       case "create":
         return this.role(verb);
@@ -253,22 +325,12 @@ class Statement {
         if (!this.is("*")) this.name();
         this.need(")");
         count = true;
-      } else if (
-        this.next.text === "version" ||
-        this.next.text === "current_database" ||
-        this.next.text === "now"
-      ) {
-        const name = this.name();
-        this.need("(", ")");
-        fixed.push({
-          name,
-          value:
-            name === "now"
-              ? this.s.time
-              : name === "version"
-                ? "PostgreSQL 18.1 on x86_64-pc-linux-gnu, compiled by gcc 14.2.0, 64-bit"
-                : this.s.database,
-        });
+      } else if (this.list[this.at + 1]?.text === "(") {
+        const name = this.next.text;
+        const value = this.call();
+        if (value === undefined) throw this.wrong();
+        if (this.is("as")) fixed.push({ name: this.name(), value });
+        else fixed.push({ name, value });
       } else if (this.next.text === "current_user")
         fixed.push({ name: this.name(), value: this.s.user });
       else if (this.next.kind === "number" || this.next.kind === "text")
@@ -333,7 +395,7 @@ class Statement {
   }
 
   private update(): Result {
-    const { table } = this.table();
+    const { name, table } = this.table();
     this.need("set");
     const changes = this.commas(() => {
       const column = this.column(table);
@@ -342,13 +404,16 @@ class Statement {
     });
     const rows = table.rows.filter(this.where(table));
     this.end();
+    if (rows.length) this.write(name, table);
     for (const row of rows) for (const [column, value] of changes) row[column] = value;
+    table.dead = (table.dead ?? 0) + rows.length;
+    this.s.disk?.wrote(rows.length);
     return done(`UPDATE ${rows.length}`);
   }
 
   private insert(): Result {
     this.need("into");
-    const { table } = this.table();
+    const { name, table } = this.table();
     let columns = table.columns.map((c) => c.name);
     if (this.is("(")) {
       columns = this.commas(() => this.column(table));
@@ -369,12 +434,15 @@ class Statement {
       ]) as Row;
     });
     this.end();
+    this.write(name, table);
     for (const row of rows) {
       // Like a serial: a missing id is the next one.
       if (row["id"] === null)
         row["id"] = Math.max(0, ...table.rows.map((r) => Number(r["id"]))) + 1;
       table.rows.push(row);
     }
+    grow(table);
+    this.s.disk?.wrote(rows.length);
     return done(`INSERT 0 ${rows.length}`);
   }
 
@@ -385,7 +453,10 @@ class Statement {
     this.end();
     const kept = table.rows.filter((r) => !test(r));
     const count = table.rows.length - kept.length;
+    grow(table);
     table.rows = kept;
+    table.dead = (table.dead ?? 0) + count;
+    this.s.disk?.wrote(count);
     return done(`DELETE ${count}`);
   }
 
@@ -394,7 +465,27 @@ class Statement {
     const { table } = this.table();
     this.end();
     table.rows = [];
+    table.dead = 0;
+    table.pages = 0;
+    this.s.disk?.wrote(0);
     return done("TRUNCATE TABLE");
+  }
+
+  /** `VACUUM [FULL] [VERBOSE] [table]`. */
+  private vacuum(): Result {
+    const full = this.is("full");
+    this.is("verbose");
+    const all = this.s.data.databases[this.s.database]!.tables;
+    const list =
+      this.next.kind === "end" || this.next.text === ";" ? Object.keys(all) : [this.table().name];
+    this.end();
+    for (const name of list) {
+      // FULL writes a new copy beside the old one.
+      if (full) this.write(name, all[name]!);
+      vacuum(all[name]!);
+    }
+    this.s.disk?.wrote(0);
+    return done("VACUUM");
   }
 
   private role(verb: "alter" | "create"): Result {

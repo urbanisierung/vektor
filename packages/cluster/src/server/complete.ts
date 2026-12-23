@@ -36,6 +36,10 @@ const COMPLETE: Record<string, (store: Store, o: Manifest, old?: Manifest) => vo
     spec.serviceAccountName ??= "default";
     spec.serviceAccount = spec.serviceAccountName;
     spec.enableServiceLinks ??= true;
+    spec.priorityClassName ||= store
+      .list("priorityclass")
+      .find((c) => c["globalDefault"])?.metadata.name;
+    if (spec.priorityClassName === undefined) delete spec.priorityClassName;
     const priority = store.get("priorityclass", "", spec.priorityClassName ?? "");
     spec.priority = priority?.["value"] ?? 0;
     spec.preemptionPolicy = priority?.["preemptionPolicy"] ?? "PreemptLowerPriority";
@@ -49,7 +53,9 @@ const COMPLETE: Record<string, (store: Store, o: Manifest, old?: Manifest) => vo
       )
         tolerations.push({ key, operator: "Exists", effect: "NoExecute", tolerationSeconds: 300 });
     }
-    if (spec.automountServiceAccountToken !== false) addToken(store, spec);
+    const account = store.get("serviceaccount", o.metadata.namespace, spec.serviceAccountName);
+    const mount = spec.automountServiceAccountToken ?? account?.["automountServiceAccountToken"];
+    if (mount !== false) addToken(store, spec);
     o["status"] = { phase: "Pending", qosClass: quality(spec), ...o["status"] };
   },
 };
@@ -82,7 +88,7 @@ function addToken(store: Store, spec: Json): void {
     (c.volumeMounts ??= []).push({ name, readOnly: true, mountPath: TOKEN_PATH });
 }
 
-function quality(spec: Json): string {
+export function quality(spec: Json): string {
   const resources: Json[] = spec.containers.map((c: Json) => c.resources ?? {});
   if (resources.every((r) => !r.requests && !r.limits)) return "BestEffort";
   const full = resources.every((r) =>

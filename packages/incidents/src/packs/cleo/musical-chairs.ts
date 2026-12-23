@@ -743,7 +743,7 @@ export const MUSICAL_CHAIRS: Incident = {
                       name: "dreamer",
                       image: "docker.io/library/busybox:1.37",
                       command: ["sh", "-c", "echo dreaming of toast; sleep 86400"],
-                      resources: { requests: { cpu: "2", memory: "3Gi" } },
+                      resources: { requests: { cpu: "1200m", memory: "1Gi" } },
                     },
                   ],
                 },
@@ -781,7 +781,6 @@ export const MUSICAL_CHAIRS: Incident = {
       ],
       teaches: ["priority", "scale", "events"],
       pages: ["chairs-preemption"],
-      waitsFor: "preemption by PriorityClass",
       hints: [
         "Nobody is ill. They were asked to get up. Who is so important that others must stand?",
         "`kubectl get priorityclass`: the dreams come first, everybody else has 0. Chad must keep all thirty. But must they come first?",

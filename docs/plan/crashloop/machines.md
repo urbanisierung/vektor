@@ -23,3 +23,24 @@ expert can see the problem from the door, and somebody new learns what belongs t
 - Instanced, moving parts written only when they change, culled by room. Up to 256 pods.
 
 Stills: each element healthy and broken. Test: state of the cluster to state of the picture, pure functions.
+
+## How it is made
+
+`createMachines(engine, cluster)` in `src/machines/index.ts` runs one `Section` (`world.ts`) per kind of machine.
+
+- **Data:** `world.view` has all objects; `world.gauges` what is measured (load of nodes, memory of pods, messages in
+  queues, fill level of claims); `traffic(…)` the requests and connections of the last second (`traffic.ts`, runs in the worker).
+  State of the picture = a pure function of these, tested in `*.test.ts`. Never invent a state.
+- **Places:** `places.ts` has the rows of cabinets per namespace, `seating.ts` who stands where. `Stand.companion` is the
+  place of the fridge, the conveyor, the card index and the robot.
+- **Drawing:** `stage.ts`. A mesh (`shapes.ts`, `Mesher`, `Flat`) and a material of `looks.ts` make a part, `Group.put` places a
+  copy. Keep a thing below about 1,500 triangles, share meshes, `castsShadow: false` for small parts, call `Piece.set` per frame only
+  while something moves and only when `world.near(pose)`. `Label` writes names (capitals).
+- **Looking:** `world.things.set(key, {pose, min, max, describe})`. `state` says what is, never what to do.
+- **Requests:** `traffic.ts` gives a `Trip` per visitor; `journey.ts` turns it into steps (pure), `ways.ts` knows where the tubes run
+  (`TRUNKS`, 3.25 m above each floor, through the walls above the doors), `tubes.ts` builds them as Services and callers appear,
+  `parcels.ts` moves the parcels and the lights in the cables, `desk.ts` is the Ingress desk with a pigeonhole per host. The
+  parcel turns red at the machine of the last leg and returns with its status. When a door or a row moves, `ways.test.ts` tells.
+- **Stills:** `pnpm build`, then
+  `pnpm shot /tmp/a.png "shot=console&fault=pods&ticks=150&settle=4&tier=medium&eye=22.6,1.6,5.6&at=21.6,1.2,8.4" 1280x720`.
+  Faults are in `stills/`; `ticks` are 1/60 s.

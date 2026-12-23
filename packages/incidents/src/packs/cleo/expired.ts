@@ -171,6 +171,15 @@ export const EXPIRED: Incident = {
       apply: role("conductor", [everything("argoproj.io", ["applications"])]),
     },
     {
+      apply: role("boarding-party", [
+        {
+          apiGroups: [""],
+          resources: ["pods/ephemeralcontainers"],
+          verbs: ["get", "patch", "update"],
+        },
+      ]),
+    },
+    {
       apply: {
         apiVersion: "v1",
         kind: "ConfigMap",
@@ -937,7 +946,6 @@ export const EXPIRED: Incident = {
       title: "E42",
       place: "customers",
       alert: "CRITICAL orbit: earth-link 0 of 1 ready. Log: E42",
-      waitsFor: "kubectl debug with an ephemeral container; an image without a shell",
       fault: [
         { apply: ca("earth-ca", "2026-03-13T00:00:00Z") },
         { apply: ca("earth-ca-2026", "2027-03-13T00:00:00Z") },
@@ -1009,7 +1017,10 @@ export const EXPIRED: Incident = {
         "`kubectl debug` adds a container to a running pod. From there `localhost` is the pod's own. Its author left a note about port 6060.",
         "It asks for a newer CA: in `kubectl edit deployment earth-link -n loaf-orbit`, let the volume `ca` use `earth-ca-2026`.",
       ],
-      access: [{ role: "edit", namespace: "loaf-orbit" }],
+      access: [
+        { role: "edit", namespace: "loaf-orbit" },
+        { role: "boarding-party", namespace: "loaf-orbit" },
+      ],
       talks: [
         {
           id: "dana-orbit",
@@ -1023,7 +1034,10 @@ export const EXPIRED: Incident = {
                 "The commander says: permission granted. And: do not open the window.",
               ],
               delay: 6,
-              grants: [{ role: "edit", namespace: "loaf-orbit" }],
+              grants: [
+                { role: "edit", namespace: "loaf-orbit" },
+                { role: "boarding-party", namespace: "loaf-orbit" },
+              ],
             },
             {
               id: "restart-station",

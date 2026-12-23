@@ -1,5 +1,6 @@
 /** What the CronJobs run: a few seconds of work, then the end. */
 import type { App, Container } from "../api";
+import { File } from "../kubelet/disk";
 import { Database, isTrouble } from "./clients";
 import { go, goError, stamp } from "./lib";
 
@@ -46,12 +47,19 @@ function dump(c: Container): string | undefined {
     password: c.env["PGPASSWORD"] ?? "",
     database: "toast",
   });
-  const reply = db.query("select count(*) from toasts");
+  const reply = db.query("select pg_database_size('toast')");
   if (isTrouble(reply))
     return `pg_dump: error: connection to server at "${host}", port 5432 failed: ${reply.kind === "refused" ? reply.message : goError(reply.reply, host, 5432)}`;
   const disk = c.disk("/backup");
   if (!disk)
     return 'pg_dump: error: could not open output file "/backup/toast.dump": No such file or directory';
-  disk[`toast-${stamp(c).slice(0, 10)}.dump`] = `toasts: ${reply.rows[0]![0]}\n`;
-  return undefined;
+  const file = `toast-${stamp(c).slice(0, 10)}.dump`;
+  // Compressed, a fifth of what the database takes.
+  const size = Math.ceil(Number(reply.rows[0]![0]) / 5);
+  delete disk[file];
+  const room = c.space("/backup")!.free;
+  disk[file] = new File(Math.min(size, room), c.now);
+  return size > room
+    ? "pg_dump: error: could not write to output file: No space left on device"
+    : undefined;
 }
