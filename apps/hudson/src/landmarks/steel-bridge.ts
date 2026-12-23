@@ -131,8 +131,8 @@ export function necklace(kit: Kit, c: Cables, gap: number): void {
     const z = c.ends[0] + ((c.ends[1] - c.ends[0]) * i) / n;
     for (const x of [-outer, outer]) {
       const at: V3 = [x, y(z) + c.radius + 0.3, z];
-      kit.near("lineLamp").lamp(at, 0.3);
-      if (i % 4 === 0) kit.far("lineLamp").lamp(at, 0.3);
+      kit.near("lineLamp").lamp(at, 0.2);
+      if (i % 6 === 0) kit.far("lineLamp").lamp(at, 0.2);
     }
   }
 }

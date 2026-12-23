@@ -99,7 +99,7 @@ export const SIGHTS: readonly Sight[] = [
     kind: "bridge",
     x: -180,
     z: 1824,
-    height: 102,
+    height: 94,
     view: [-250, 150, 2400],
     text: "Its towers are steel, a bold choice when its older neighbour downriver stood on stone. From 1903 until 1924 no suspension bridge anywhere had a longer span.",
   },

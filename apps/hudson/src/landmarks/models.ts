@@ -2,5 +2,11 @@
 import { brooklynBridge } from "./brooklyn-bridge";
 import type { Model } from "./kit/model";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
+import { williamsburgBridge } from "./williamsburg-bridge";
 
-export const MODELS: readonly Model[] = [brooklynBridge, manhattanBridge, manhattanArch];
+export const MODELS: readonly Model[] = [
+  brooklynBridge,
+  manhattanBridge,
+  manhattanArch,
+  williamsburgBridge,
+];
