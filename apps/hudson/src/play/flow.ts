@@ -14,7 +14,7 @@ import {
 } from "@vektor/hudson-wasm";
 import type { Controls, Session, Sim } from "@vektor/shell";
 import { createSound } from "../sound/sound";
-import type { Weather } from "../weather";
+import { heavens, type Weather } from "../weather";
 import { createAir } from "./air";
 import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
@@ -24,7 +24,7 @@ import { createMenu } from "./menu";
 import { createProgress } from "./progress";
 import { saveSettings } from "./settings";
 import { nearSight, SIGHTS } from "./sights";
-import { createOutcome } from "./tasks";
+import { createOutcome, hourFor } from "./tasks";
 import { createTouch, touch } from "./touch";
 
 /** By `Aircraft`. */
@@ -77,7 +77,8 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
       const f = sim.floats;
       return f[Plane.pos + 1]! - city.top(f[Plane.pos]!, f[Plane.pos + 2]!);
     },
-    goal: () => goal,
+    // While a task runs, only its own target is shown.
+    goal: () => (sim.words[World.taskState] === TaskState.running ? null : goal),
     touching: () => touch.active || coarse,
   });
 
@@ -139,6 +140,12 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
       sim.words[World.taskState] === TaskState.running ? sim.words[World.task]! - 1 : -1,
     start: (index) => {
       stopTour();
+      const hour = hourFor(TASKS[index]!.id, weather);
+      if (hour !== null) {
+        weather.hour = hour;
+        heavens(weather);
+        air.say();
+      }
       pilot.task(index);
       if (TASKS[index]!.kind !== "tour") return;
       touring = true;

@@ -149,6 +149,34 @@ try {
   );
   check(runs, "task: Landing at JFK runs");
   await picture("landing");
+  const goalLine = page.locator(".hd-numbers > div", { hasText: "Goal" });
+  check(await goalLine.isHidden(), "task: the map's goal is off the display");
+
+  /** Starts a task from the menu and waits for its name on the display. */
+  const startTask = async (name) => {
+    await page.keyboard.press("Escape");
+    await tab("Tasks").click();
+    await press(`Start ${name}`);
+    await menu.waitFor({ state: "hidden" });
+    const shown = await task
+      .filter({ hasText: name })
+      .waitFor({ timeout: 30_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(shown, `task: ${name} runs`);
+  };
+  await startTask("Bridge run");
+  await startTask("Sunset photograph");
+  check((await task.innerText()).includes("when ready"), "task: the photograph can be taken");
+  await picture("photo");
+  await startTask("Evening tour");
+  check((await task.innerText()).includes("Flying by itself"), "task: the tour flies itself");
+  await picture("tour");
+  // A task of another aircraft changes over to it.
+  await startTask("Rooftop landing");
+  await picture("wasp");
 } catch (error) {
   errors.push(String(error));
 } finally {

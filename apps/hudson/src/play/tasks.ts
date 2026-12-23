@@ -1,5 +1,6 @@
 /** What there is to do, in words, and what became of it. The list itself is `TASKS` of @vektor/hudson-wasm. */
 import { Plane, type TaskKind, TASKS, TaskState } from "@vektor/hudson-wasm";
+import { heavens, type Weather } from "../weather";
 import type { Units } from "./api";
 import { distanceText } from "./display";
 import type { createProgress, Medal } from "./progress";
@@ -52,14 +53,58 @@ export interface TaskEntry {
   index: number;
   id: string;
   kind: TaskKind;
+  /** Bits `1 << Aircraft.light` and so on. */
+  machines: number;
   name: string;
   about: string;
 }
 
+const entry = (t: (typeof TASKS)[number], index: number): TaskEntry => ({
+  index,
+  id: t.id,
+  kind: t.kind,
+  machines: t.machines,
+  ...TASK_TEXTS[t.id]!,
+});
+export const allTasks = (): TaskEntry[] => TASKS.map(entry);
+
+const MACHINES = ["Kite", "Heron", "Wasp"];
+
+/** Null when `aircraft` can do it, else one that can, and the words that say so. */
+export function needs(task: TaskEntry, aircraft: number) {
+  if (task.machines & (1 << aircraft)) return null;
+  const able = MACHINES.flatMap((_, i) => (task.machines & (1 << i) ? [i] : []));
+  return {
+    aircraft: able[0]!,
+    text: `Needs ${able.map((i) => `the ${MACHINES[i]}`).join(" or ")}`,
+  };
+}
+
 export const tasksFor = (aircraft: number): TaskEntry[] =>
-  TASKS.flatMap((t, index) =>
-    t.machines & (1 << aircraft) ? [{ index, id: t.id, kind: t.kind, ...TASK_TEXTS[t.id]! }] : [],
-  );
+  allTasks().filter((t) => !needs(t, aircraft));
+
+/** Hours before sunset at which a task that goes by the evening light begins. */
+const BEFORE_SUNSET: Readonly<Record<string, number>> = {
+  "photo-sunset": 0.5,
+  "evening-tour": 0.25,
+};
+
+/** The hour to set when the task is chosen, or null to leave the clock as it is. */
+export function hourFor(id: string, weather: Weather): number | null {
+  const before = BEFORE_SUNSET[id];
+  if (before === undefined) return null;
+  const probe: Weather = { ...weather, sun: [0, 1, 0], moon: [0, -1, 0] };
+  // The sun only sinks between noon and midnight.
+  let up = 12;
+  let down = 24;
+  for (let i = 0; i < 20; i++) {
+    probe.hour = (up + down) / 2;
+    heavens(probe);
+    if (probe.sun[1] > 0) up = probe.hour;
+    else down = probe.hour;
+  }
+  return up - before;
+}
 
 const MEDALS = ["", "Bronze", "Silver", "Gold"];
 
