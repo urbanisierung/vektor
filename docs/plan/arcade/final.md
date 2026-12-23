@@ -10,7 +10,7 @@ Starts when the other six are merged into `integration/arcade`.
 3. End-to-end test like `apps/client/scripts/play.mjs` for both games: two browsers, lobby to results.
 4. Tuning: look at every still of both games next to its picture in the briefs. Realism is the wish that was
    repeated. Then budgets, memory (Deck 9 uses 471 MB of textures on `high`), download size.
-5. Docker image, the Cloudflare setup (one container for all games: check CPU with 16 mixed rooms), README,
+5. Docker image, the hosting on Cloudflare and Fly.io (one process for all games: check CPU with 16 mixed rooms), README,
    `docs/agents/project.md`, AGENTS files, changelog.
 6. All checks. Then the pull request as Adam decided: into PR 1, or one PR of its own into `main`.
 

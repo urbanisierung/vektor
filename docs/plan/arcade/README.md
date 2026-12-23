@@ -111,6 +111,9 @@ measured, contracts changed, stills (in `/mnt/project-files/<branch name>/`).
 
 Cloud sessions have no GPU: report draws, texture reads and bytes, never software frame times.
 
+Hosting: one process for all games on one small Fly.io machine, page on Cloudflare (another host, so
+`?server=wss://…/ws/tag`). No second process, no disk. Deck 9 today: 32 players take about 7 % of a core.
+
 ## Deviations from the specification
 
 | Specification                | Here                                      | Why                                                       |
