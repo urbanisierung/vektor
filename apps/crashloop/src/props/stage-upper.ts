@@ -1,6 +1,18 @@
 /** Furniture and clutter of the upper floor and the roof. */
 import type { AreaId } from "../building/plan";
-import { at, drop, floor, type Furnishing, on, put, showing, stuck, wall } from "./rules";
+import {
+  at,
+  drop,
+  floor,
+  type Furnishing,
+  on,
+  press,
+  put,
+  type Rule,
+  showing,
+  stuck,
+  wall,
+} from "./rules";
 import { atDesk } from "./stage-screens";
 
 /** In the control room: row, desk, how far right of its middle, and degrees askew. */
@@ -28,6 +40,18 @@ const ON_CONSOLES = [
   ["mugstack", "back", 3, 0.4, 0.05, 0],
 ] as const;
 
+/** A drawing of `paper/hangings.ts` as furnishing of a wall. */
+const art = (key: string, rule: Rule): Furnishing => showing(key, put(key, "sheet", rule));
+/** Small things that lie about: model, x, z, the height to fall from, turn. */
+type Bit = readonly [model: string, x: number, z: number, below: number, turn?: number];
+const litter = (bits: readonly Bit[]): Furnishing[] =>
+  bits.map(([model, x, z, below, turn = 0], i) =>
+    put(`${model}-l${i}`, model, drop(x, z, below, { turn })),
+  );
+/** In one of the nine empty frames of the corridor: north wall -1, south 1. */
+const framedAt = (key: string, x: number, side: -1 | 1): Furnishing =>
+  art(key, press([x, 1.55, side * 1.6], side < 0 ? 0 : 180, { turn: 0 }));
+
 export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
   noc: [
     // The consoles are the room's, with their screens; what lies on them is the shift's.
@@ -48,6 +72,22 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("printer", "printer", floor(-14.4, 13.5, 180)),
     put("printer-paper", "box", floor(-15.1, 13.7, 172)),
     put("bin", "trashbin", floor(-13.6, 13.7, 180)),
+    // The empty cork board, at last in use.
+    art("wallNoc", press([-25, 1.55, 13], 180, { turn: 0 })),
+    art("wallSleep", wall("south", -15.4, 1.6)),
+    ...litter([
+      ["box", -19.6, 2.55, 2.1, 6],
+      ["box", -18.4, 2.55, 2.1, -9],
+      ["tapereel", -17.8, 2.55, 2.1],
+      ["sodacan", -12.17, 12.55, 1.1],
+      ["energydrinks", -12.85, 12.6, 1.1, 20],
+      ["duck", -11.97, 12.29, 1.1, 150],
+      ["mug", -12.95, 12.35, 1.1, 40],
+    ]),
+    put("boxes", "box", floor(-27.6, 13.6, 4)),
+    put("boxes-2", "box", stuck("boxes", "top", 0, 0, { turn: -12 })),
+    put("cables", "cables", floor(-27, 13.3, 30)),
+    put("fan", "standingfan", floor(-27, 2.9, 40)),
   ],
   warroom: [
     put("shelf", "shelf", floor(-29.42, 18.47, 90, { spot: "shelf" })),
@@ -56,12 +96,44 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("shelf-ball", "magic8ball", on("shelf", 0, 0, { face: "board-2" })),
     put("shelf-box", "box", on("shelf", 0, 0, { face: "board-0", turn: 0 })),
     put("shelf-trophy", "trophy", on("shelf", 0.2, 0, { face: "board-3" })),
-    // On the room's own empty boards.
-    showing("rootCauses", put("board", "sheet", at("whiteboard2", 0.3, 1.6, { turn: 0 }))),
-    showing("agenda", put("board-2", "sheet", at("whiteboard3", 0, 1.6, { turn: 0, scale: 0.95 }))),
     put("plant", "deadplant", floor(-8.8, 14.9, 0)),
     put("bin", "trashbin", floor(-10.1, 21.7, 0)),
     put("dartboard", "dartboard", wall("east", 15.6, 1.65)),
+    art("wallWar", wall("east", 17.2, 1.6)),
+    art("wallTried", wall("north", -28.4, 1.65)),
+    art("wallBridge", wall("west", 15.1, 1.7)),
+    put("out-tray", "lettertray", drop(-20.55, 14.55, 1.2, { turn: 8 })),
+    put("whiteboard-fan", "standingfan", floor(-27.9, 19.2, 80)),
+    put("cans-bin", "trashbin", floor(-24.9, 19.9, 0)),
+    put("boxes", "box", floor(-10.9, 21.6, 186)),
+    put("boxes-2", "box", stuck("boxes", "top", 0, 0, { turn: 10 })),
+    put("boxes-3", "box", floor(-11.5, 21.7, 172)),
+    ...litter([
+      // The long table, four hours in.
+      ["pizzabox", -21.7, 18.0, 1.1, 14],
+      ["pizzabox", -16.6, 18.55, 1.1, -30],
+      ["donutbox", -18.3, 17.8, 1.1, 190],
+      ["energydrinks", -20.8, 18.6, 1.1, 40],
+      ["sodacan", -20.55, 18.45, 1.1],
+      ["sodacan", -17.2, 18.6, 1.1],
+      ["mug", -22.0, 17.65, 1.1, 120],
+      ["mug", -19.7, 18.75, 1.1, -40],
+      ["mug", -16.0, 17.7, 1.1, 60],
+      ["paperstack", -19.6, 17.7, 1.1, -14],
+      ["headset", -17.5, 17.75, 1.1, 30],
+      ["cablecoil", -19.93, 18.32, 1.1, 0],
+      ["stressball", -18.0, 18.65, 1.1],
+      ["duck", -15.8, 18.1, 1.1, -90],
+      // The night shift's low table.
+      ["mugstack", -26.9, 20.15, 0.8, 20],
+      ["sandwich", -26.4, 20.1, 0.8, 40],
+      ["energydrinks", -26.05, 20.25, 0.8, 170],
+      ["candle", -26.7, 20.3, 0.8],
+      // On the lockers.
+      ["coffeemachine", -22.3, 14.55, 1.2, 0],
+      ["mugstack", -21.7, 14.55, 1.2, 10],
+      ["pizzabox", -21.15, 14.55, 1.2, 8],
+    ]),
   ],
   kitchen: [
     // On the worktop, from the fridge to the drying rack.
@@ -95,6 +167,28 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("flower", "cactus", drop(15.05, 4.8, 1.1)),
     put("vending", "vendingmachine", floor(8.82, 2.92, 90, { spot: "wall1" })),
     put("wet-floor", "wetfloorsign", floor(14.45, 12.35, 200)),
+    art("wallKitchen", wall("east", 11.3, 1.85)),
+    art("wallSnack", wall("east", 4.7, 2.5, { scale: 0.85 })),
+    art("wallSpecials", wall("north", 10.2, 1.65)),
+    ...litter([
+      // Along the bar.
+      ["mug", 8.55, 4.55, 1.5, 200],
+      ["yoghurt", 8.6, 6.0, 1.5],
+      ["cactus", 8.5, 6.95, 1.5],
+      ["waterbottle", 8.55, 9.4, 1.5],
+      ["newspaper", 8.6, 9.95, 1.5, 100],
+      ["sodacan", 8.55, 10.6, 1.5],
+      ["jamjars", 8.55, 11.1, 1.5, 90],
+      // More of the meeting, and more of the worktop.
+      ["donutbox", 12.9, 8.45, 1.1, 190],
+      ["cutcake", 13.15, 7.55, 1.1],
+      ["mug", 11.75, 8.45, 1.1, 20],
+      ["sodacan", 14.35, 8.05, 1.1],
+      ["butterdish", 11.3, 13.62, 1.3, 180],
+      ["sourdough", 10.95, 13.7, 1.3],
+      ["milk", 16.91, 13.6, 1.3],
+    ]),
+    put("wall-clock", "clock", wall("east", 13.0, 2.45)),
   ],
   desk: [
     // Your corner: the side desk next to the laptop.
@@ -135,14 +229,66 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("bin", "trashbin", floor(24.85, 12.2, 180)),
     put("boxes", "box", floor(28.9, 2.75, 5)),
     put("boxes-2", "box", stuck("boxes", "top", 0, 0, { turn: -9 })),
+    art("wallMemes", wall("west", 10.8, 1.7)),
+    art("wallSprint", wall("west", 5.5, 1.65)),
+    art("wallMap", wall("north", 27.6, 1.65, { scale: 1.25 })),
+    ...litter([
+      // The low cabinets along the east window, and what is left on the tall ones.
+      ["bookrow", 29.45, 8.7, 1.0, -90],
+      ["box", 29.38, 10.2, 1.0, -96],
+      ["duckarmy", 29.45, 10.9, 1.0, -90],
+      ["trophy", 29.45, 11.45, 1.0, -90],
+      ["cactus", 29.45, 12.0, 1.0],
+      ["binder", 25.5, 13.75, 1.2, 180],
+      ["mugstack", 22.7, 13.72, 1.2, 200],
+      ["box", 19.8, 2.55, 2.0, 8],
+      ["plushtoaster", 20.7, 2.55, 2.0, -12],
+      ["box", 21.2, 2.55, 2.0, -5],
+      ["paperstack", 21.9, 6.2, 1.4, 14],
+      ["mug", 23.0, 6.2, 1.4],
+    ]),
+    put("world-clocks", "threeclocks", wall("north", 27.6, 2.55)),
+    put("desk-darts", "dartboard", wall("north", 22.5, 1.65)),
   ],
   security: [
-    put("board", "noticeboard", wall("north", 14.6, 1.55)),
+    showing("safety", put("board", "noticeboard", wall("north", 14.6, 1.55))),
     // Bob sits with his back to the wall. Of course.
     put("bob-chair", "officechair", floor(19.1, -4.3, -85)),
     put("badges", "sideboard", floor(11.6, -11.65, 0)),
     put("badge-printer", "printer", floor(12.75, -11.55, 0)),
     put("messenger", "fax", on("badges", 0.3, 0, { turn: 5 })),
+    art("wallRogues", wall("north", 14.6, 2.65, { scale: 0.6 })),
+    art("wallSeeSomething", wall("north", 10.1, 1.8)),
+    art("wallClickbait", wall("north", 19.2, 1.85)),
+    put("later-tray", "lettertray", drop(16.0, -4.75, 1.2, { turn: 184 })),
+    put("out-tray", "lettertray", drop(17.75, -4.75, 1.2, { turn: 172 })),
+    put("confiscated", "box", floor(19.0, -11.0, -84), "CONFISCATED"),
+    put("confiscated-2", "box", stuck("confiscated", "top", 0, 0, { turn: 8 }), "USB, MISC"),
+    put("old-server", "oldserver", floor(19.2, -8.2, -90)),
+    put("cone", "cone", floor(12.5, -3.2, 0)),
+    put("cables", "cables", floor(11.5, -9.3, 30)),
+    ...litter([
+      // On the filing cabinets: what nobody may have back.
+      ["duckarmy", 16.45, -11.7, 1.5],
+      ["megaphone", 17.45, -11.7, 1.5, 30],
+      ["penguin", 17.95, -11.7, 1.5, -10],
+      ["binder", 18.35, -11.7, 1.5],
+      // Bob's desk.
+      ["banhammer", 16.68, -4.85, 1.2, 70],
+      ["mug", 17.35, -4.7, 1.2, 30],
+      ["deskphone", 16.05, -5.15, 1.2, 170],
+      ["donut", 17.05, -4.7, 1.2],
+      ["rubberstamp", 17.43, -5.26, 1.2],
+      ["lockbox", 15.95, -5.4, 1.2, 180],
+      // His corner.
+      ["sodacan", 10.75, -4.1, 0.8],
+      ["bento", 10.9, -4.45, 0.8, 80],
+      ["sandwich", 11.05, -4.15, 0.8, 20],
+      ["keyring", 12.3, -11.55, 1.3],
+      ["pager", 11.3, -11.55, 1.1],
+    ]),
+    // The queue for those who want something.
+    put("rope", "velvetrope", floor(13.9, -9.7, 0)),
   ],
   rooftop: [
     put("crate", "box", floor(-6.6, -13.3, 12)),
@@ -152,10 +298,94 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("plant", "plant", floor(19.3, -13.2, 0)),
     put("cone-2", "cone", floor(11.4, -10.2, 0)),
     put("cone-4", "cone", floor(11.4, -5.8, 0)),
+    put("toolbox", "toolbox", floor(12.6, -10.4, 30)),
+    put("coil", "cablecoil", floor(11.9, -10.8, 0)),
+    put("coil-2", "tapereel", floor(6, -10.8, 0)),
+    put("ladder", "ladder", floor(0, -10.2, 0)),
+    put("old-router", "oldserver", floor(-6.2, -11.2, 70)),
+    put("dead-fern", "deadplant", floor(-6.5, -7.6, 0)),
+    put("crate-3", "box", stuck("crate", "top", 0, 0, { turn: 14 }), "XMAS LIGHTS"),
+    put("brolly", "umbrella", floor(-6.9, -8.2, 0)),
+    put("towel-chair", "campchair", floor(15.6, -7.6, 190)),
+    put("uplink-post", "signstand", floor(13.6, -10.3, 0)),
+    put("megaphone", "megaphone", on("table", 0.2, 0, { turn: 30 })),
+    put("cans", "energydrinks", on("table", -0.25, 0.05)),
+    put("cone-5", "cone", floor(8.6, -11.2, 0)),
+    put("pigeon-4", "pigeon", drop(5.1, -9.8, 1.9, { turn: 60 })),
+    ...litter([
+      ["pizzabox", 13.75, -4.1, 0.8, 20],
+      ["sodacan", 13.95, -3.85, 0.8],
+      ["sparklertin", 9.2, -7.25, 1.1, 10],
+      ["waterbottle", 9.0, -7.1, 1.1],
+      ["mug", 17.05, -5.4, 1.2, 40],
+      ["sandwich", 17.05, -5.7, 1.2],
+    ]),
   ],
   upper: [
     put("sideboard", "sideboard", floor(5.4, -1.6, 0)),
     put("sideboard-phone", "deskphone", on("sideboard", 0.3, 0)),
-    showing("menu", put("board", "noticeboard", wall("north", 8, 1.55))),
+    showing("menu", put("board", "noticeboard", wall("north", 8, 1.75))),
+    // The nine frames were empty since the move.
+    framedAt("wallUptime", -12, -1),
+    framedAt("wallRestart", -5, -1),
+    framedAt("wallCache", 4, -1),
+    framedAt("wallCalm", 10, -1),
+    framedAt("wallEmployee", 22, -1),
+    framedAt("wallLegacy", -22, 1),
+    framedAt("wallLogs", -10, 1),
+    framedAt("wallFriday", 17, 1),
+    framedAt("wallMeeting", 27, 1),
+    showing("safety", put("board-2", "noticeboard", wall("south", -27.2, 1.55))),
+    showing("lostAndFound", put("board-3", "noticeboard", wall("north", 25.5, 1.55))),
+    put("lift-cone", "cone", floor(19.1, 1.6, 0)),
+    put("lift-sign", "wetfloorsign", floor(20.9, 1.55, 200)),
+    put("parcels", "box", floor(-26.6, -1.7, 4)),
+    put("parcels-2", "box", stuck("parcels", "top", 0, 0, { turn: -12 })),
+    put("parcels-3", "box", floor(-27.1, -1.72, -8)),
+    put("coats", "coatstand", floor(8.2, 1.55, 180)),
+    put("extinguisher", "fireextinguisher", floor(-16.4, 1.8, 180)),
+    put("servers", "oldserver", floor(25.0, -1.65, 0)),
+    put("fan", "standingfan", floor(7.2, 1.55, 160)),
+    ...litter([
+      // The long shelf: everything that was put down "for a second".
+      ["bonsai", 6.55, -1.8, 1.3],
+      ["bookrow", 7.1, -1.82, 1.3],
+      ["box", 7.75, -1.82, 1.3, 6],
+      ["duck", 8.15, -1.8, 1.3, 20],
+      ["mugstack", 8.45, -1.8, 1.3],
+      ["snowglobe", 8.8, -1.8, 1.3],
+      // Sideboard and lounge table.
+      ["cookiejar", 5.0, -1.6, 1.3],
+      ["mug", -18.75, 1.2, 0.8, 40],
+      ["newspaper", -18.54, 1.3, 0.8, 30],
+    ]),
+    // The long blind walls.
+    put("clocks", "threeclocks", wall("north", -15.8, 2.3)),
+    put("clock", "clock", wall("north", 7.6, 2.4)),
+    put("hooks", "hookrack", wall("north", 19.6, 1.75)),
+    put("darts", "dartboard", wall("south", -23.6, 1.65)),
+    put("sill-1", "windowsill", wall("north", -8.2, 1.25)),
+    put("sill-1-plant", "cactus", on("sill-1", -0.2, 0)),
+    put("sill-1-duck", "duck", on("sill-1", 0.2, 0)),
+    put("sill-2", "windowsill", wall("south", -15.84, 1.16)),
+    put("sill-2-bonsai", "bonsai", on("sill-2", 0, 0)),
+  ],
+  stairs: [
+    art("wallSteps", wall("west", -3.8, 1.6)),
+    art("wallClimb", wall("west", -3.8, 5.6)),
+    art("wallTop", press([-11, 3.6, -12.6], 0, { turn: 0 })),
+    // Under the flights lives what has no owner.
+    put("cellar-box", "box", floor(-11.4, -12.0, 8), "DO NOT OPEN"),
+    put("cellar-box-2", "box", stuck("cellar-box", "top", 0, 0, { turn: -14 }), "XMAS 2022"),
+    put("cellar-box-3", "box", floor(-10.5, -12.1, -6), "MISC CABLES"),
+    put("cellar-server", "oldserver", floor(-11.5, -11.0, 90)),
+    put("cellar-chair", "brokenchair", floor(-10.5, -10.6, 30)),
+    put("cellar-cables", "cables", floor(-10.5, -11.4, 60)),
+    put("cellar-ladder", "ladder", floor(-11.5, -10.1, 90)),
+    put("east-box", "box", floor(-8.2, -11.8, -12), "PRINTER (BROKEN)"),
+    put("east-fan", "standingfan", floor(-8.3, -10.8, -60)),
+    put("east-cone", "cone", floor(-8.4, -9.6, 0)),
+    put("door-plant", "deadplant", floor(-11.6, -2.7, 0)),
+    put("umbrella", "umbrella", floor(-11.8, -4.6, 0)),
   ],
 };
