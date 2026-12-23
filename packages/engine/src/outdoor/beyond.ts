@@ -370,7 +370,9 @@ export function createBeyond(
     };
 
     return {
-      bake(encoder: GPUCommandEncoder): void {
+      /** Once, on its own: the raw heights are only for this and are given back with it. */
+      bake(): void {
+        const encoder = device.createCommandEncoder({ label: "beyond bake" });
         const run = (
           target: GPUTextureView,
           pipeline: GPURenderPipeline,
@@ -402,6 +404,8 @@ export function createBeyond(
           [2, rawView],
         ]);
         for (let mip = 1; mip < mips; mip++) run(level(mip), s.mip, [[2, level(mip - 1)]]);
+        device.queue.submit([encoder.finish()]);
+        raw.destroy();
       },
       cull(viewProj: Float32Array): void {
         frustumPlanes(planes, 0, viewProj);
@@ -430,7 +434,6 @@ export function createBeyond(
       draw: (pass: GPURenderPassEncoder) => draw(pass, count),
       drawAll: (pass: GPURenderPassEncoder) => draw(pass, SECTORS),
       destroy(): void {
-        raw.destroy();
         map.destroy();
         for (const b of [uniforms, border, list, every]) b.destroy();
       },
@@ -468,7 +471,7 @@ export function createBeyond(
       refresh();
       if (!baked) {
         baked = true;
-        made.bake(frame.encoder);
+        made.bake();
       }
       made.cull(view.viewProj);
     },

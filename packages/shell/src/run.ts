@@ -1,7 +1,15 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
 import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
 import { createResolution, displayInterval } from "./resolution";
-import { type Controls, type Layout, loadSim, type Sim, Status, TICK_HZ } from "./sim";
+import {
+  type Controls,
+  type Layout,
+  loadSim,
+  memoryFromWorker,
+  type Sim,
+  Status,
+  TICK_HZ,
+} from "./sim";
 import type { Overlay } from "./stats";
 
 const TICK = 1 / TICK_HZ;
@@ -48,6 +56,8 @@ export interface GameParts {
 export interface GameSetup {
   /** URL of the sim module. */
   wasm: string;
+  /** Starts a worker running `serveMemory`: the sim is then prepared off the main thread. */
+  prepareWorker?(): Worker;
   layout: Layout;
   /** The game's socket on this host, such as "/ws/tag". */
   socket: string;
@@ -135,7 +145,11 @@ async function start(setup: GameSetup): Promise<void> {
   const still = params.has("shot");
   const [engine, sim] = await Promise.all([
     createEngine({ canvas, quality: qualityFrom(params, setup.tier()) }),
-    loadSim(fetch(setup.wasm), setup.layout),
+    loadSim(
+      fetch(setup.wasm),
+      setup.layout,
+      setup.prepareWorker && memoryFromWorker(setup.prepareWorker),
+    ),
   ]);
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
   const parts = await setup.create(engine, sim, session, still);

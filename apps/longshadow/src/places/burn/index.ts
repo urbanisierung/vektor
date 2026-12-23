@@ -2,6 +2,7 @@
  * The Burn: a miners' camp in a red hollow after 23 years of afternoon. What can be climbed is dressed stone by stone
  * and never stands far in front of the simulation's solids.
  */
+import { runNow, type Steps } from "../../steps";
 import type { Engine } from "@vektor/engine";
 import { Place, type Valley } from "@vektor/longshadow-wasm";
 import type { Sim } from "@vektor/shell";
@@ -48,7 +49,10 @@ const STUFF: Readonly<Record<Name, Stuff>> = {
   burnFruit: { baseColor: [0.36, 0.075, 0.045], roughness: 0.55 },
 };
 
-export function createBurn(engine: Engine, sim: Sim, valley: Valley): Part {
+export const createBurn = (engine: Engine, sim: Sim, valley: Valley): Part =>
+  runNow(buildBurn(engine, sim, valley));
+
+export function* buildBurn(engine: Engine, sim: Sim, valley: Valley): Steps<Part> {
   const blocks = blocksOf(sim.solids, Place.burn);
   const site = new Site(engine, [620, 90, 380], STUFF);
   const ctx = context(site, valley);
@@ -57,10 +61,12 @@ export function createBurn(engine: Engine, sim: Sim, valley: Valley): Part {
   const walls = of(Role.lining).filter((b) => b.half[1] > 2);
   lining(ctx, walls);
   rim(ctx, of(Role.rim));
+  yield;
   stairs(ctx, of(Role.step));
   belfry(ctx, of(Role.belfry));
   driedMud(ctx);
 
+  yield;
   const mineBlocks = of(Role.mine);
   mine(
     ctx,
@@ -75,6 +81,7 @@ export function createBurn(engine: Engine, sim: Sim, valley: Valley): Part {
       { [Role.crag]: { as: "rock", stuff: "burnRed", cell: 0.85, rough: 0.12 } },
       underground(valley),
     );
+  yield;
   const posts = of(Role.post);
   stand(
     ctx,
@@ -86,12 +93,16 @@ export function createBurn(engine: Engine, sim: Sim, valley: Valley): Part {
   const furniture = of(Role.furniture);
   school(ctx, schoolPosts, of(Role.cloth), furniture.slice(0, 3));
   pithead(ctx, furniture.slice(3));
+  yield;
   awnings(ctx, wooden.slice(6));
   terraces(ctx, of(Role.terrace));
+  yield;
   shaded(ctx, of(Role.stone));
   orchard(ctx, of(Role.tree), of(Role.crown)[0]!);
+  yield;
   scree(ctx);
 
+  yield;
   site.finish();
   // Nothing of its own moves: mirrors, wheel, grate and the running cloths are held things of the kit.
   return { update() {} };

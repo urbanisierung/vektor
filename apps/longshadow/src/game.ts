@@ -15,7 +15,7 @@ import {
 } from "@vektor/longshadow-wasm";
 import { createLand } from "./land";
 import { createPeople } from "./people";
-import { createPlaces } from "./places";
+import { buildPlaces } from "./places";
 import { createEnding } from "./places/needle/ending";
 import { createCamera } from "./play/camera";
 import { createControls } from "./play/controls";
@@ -28,11 +28,12 @@ import { loadSettings, saveSettings } from "./play/settings";
 import { createTouchControls, touch } from "./play/touch";
 import { createSky } from "./sky";
 import { createSound } from "./sound/sound";
+import { macrotask, runInSteps, runNow, type Steps } from "./steps";
 import { createStory, type Story } from "./story";
 import { PAGES } from "./story/journal";
 import { loadSurfaces } from "./surfaces";
 import { VIEWS } from "./views";
-import { createWardens } from "./wardens";
+import { buildWardens } from "./wardens";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -41,8 +42,18 @@ export interface Part {
 
 const loaded = (): void => document.getElementById("loading")?.remove();
 
+/** The line on the loading picture, 0..1. */
+function progress(share: number): void {
+  const line = document.querySelector<HTMLElement>("#loading .bar i");
+  if (line) line.style.transform = `scaleX(${share})`;
+}
+
+/** Milliseconds of building after which the page gets to breathe. */
+const SLICE = 40;
+
 /** True: a menu took the key, and the story must not. */
 type Gate = (code: string) => boolean;
+const deaf: Gate = () => true;
 const STORY_KEYS = /^(Key[EJ]|Space|Enter|NumpadEnter|Escape|Arrow\w+|(Digit|Numpad)[1-4])$/;
 
 export async function create(
@@ -54,7 +65,8 @@ export async function create(
   const valley = openValley(sim);
   // Listeners run in the order they are added: the keys that are down first, then the menus' say, then the story.
   const devices = createDevices();
-  let gate: Gate | undefined;
+  // While the world is built the story hears nothing.
+  let gate: Gate | undefined = deaf;
   addEventListener("keydown", (e) => {
     if (STORY_KEYS.test(e.code) && gate?.(e.code)) e.stopImmediatePropagation();
   });
@@ -64,13 +76,33 @@ export async function create(
   const painted = loadSurfaces(engine, Number(params.get("texels")) || undefined);
   // `?skip=land,people`: quick looks at one thing where a processor draws them.
   const skip = params.get("skip")?.split(",") ?? [];
+  progress(0.3);
   const parts: Part[] = [createSky(engine, sim)];
-  if (!skip.includes("land")) parts.push(createLand(engine, sim, valley));
-  if (!skip.includes("places")) parts.push(createPlaces(engine, sim, valley));
-  if (!skip.includes("people")) parts.push(createPeople(engine, sim, valley, story, still));
-  // After the people: they start the frame's list of lights.
-  parts.push(createWardens(engine, sim, valley));
-  const ending = createEnding(engine, sim, valley, story);
+  function* build(): Steps<ReturnType<typeof createEnding>> {
+    yield;
+    if (!skip.includes("land")) parts.push(createLand(engine, sim, valley));
+    progress(0.4);
+    yield;
+    if (!skip.includes("places"))
+      parts.push(yield* buildPlaces(engine, sim, valley, (n) => progress(0.4 + 0.35 * n)));
+    if (!skip.includes("people")) parts.push(createPeople(engine, sim, valley, story, still));
+    progress(0.8);
+    yield;
+    // After the people: they start the frame's list of lights.
+    const found = (n: number): void => progress(0.8 + 0.15 * n);
+    parts.push(yield* buildWardens(engine, sim, valley, found));
+    return createEnding(engine, sim, valley, story);
+  }
+  // A still is taken of the finished world: nobody watches it being built.
+  let since = performance.now();
+  const ending = still
+    ? runNow(build())
+    : await runInSteps(build(), async () => {
+        if (performance.now() - since < SLICE) return;
+        await macrotask();
+        since = performance.now();
+      });
+  gate = undefined;
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
     ? (await import("./bench")).createBench(engine, valley, params)

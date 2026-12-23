@@ -9,7 +9,7 @@ const middle = (i: number): number => i + MIN + 0.5;
 /** What Tam steps up, and where she fits below. */
 const STEP = 0.45;
 const TALL = 1.75;
-const WIDE = 0.4;
+const WIDE = 0.25;
 /** Radius of a trunk at scale 1, `plants::size`. */
 const TRUNK = { 0: 0.45, 1: 0.35, 2: 0.3, 3: 0.2, 4: 1.1 } as Record<number, number>;
 

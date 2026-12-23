@@ -529,7 +529,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
   let earlyCull: GPUBindGroup | undefined;
   let lateCull: GPUBindGroup | undefined;
   let bakedWith: GPUBindGroup | undefined; // the material textures in the map
-  let bakedMaterials = -1;
+  let bakedMaterials: GPUBuffer | undefined;
   let baked = false;
   const clipped = mat4();
 
@@ -599,11 +599,11 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
       if (
         !baked ||
         bakedWith !== scene.materialGroup ||
-        bakedMaterials !== scene.geometry.version
+        bakedMaterials !== scene.geometry.materials
       ) {
         baked = true;
         bakedWith = scene.materialGroup;
-        bakedMaterials = scene.geometry.version;
+        bakedMaterials = scene.geometry.materials;
         made.bake(frame.encoder, frame.globals);
       }
       for (const { data, words } of [made.early, made.late]) {

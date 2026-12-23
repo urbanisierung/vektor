@@ -298,6 +298,17 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
     jobWords[o + 15] = copy.clusterCount;
   };
 
+  /** Gives back the vertices of bodies that nobody shows: before any are taken. */
+  const release = (): void => {
+    for (const rig of rigs) {
+      for (const body of rig.bodies) {
+        let shown = false;
+        for (const user of body.users) shown ||= user.character.visible;
+        if (!shown) body.copy.release();
+      }
+    }
+  };
+
   /** Shows the batches and decides what happens to the body; true if it is bent. */
   const plan = (body: Body, index: number): boolean => {
     let rate = Infinity;
@@ -306,6 +317,8 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
       if (character.visible) rate = Math.min(rate, Math.max(1, Math.round(character.rate ?? 1)));
     }
     const visible = rate !== Infinity;
+    // Before the pass: it may replace the geometry buffer.
+    if (visible) body.copy.hold();
     const due = visible && (!body.live || (frame + index) % rate === 0);
     body.mode = due
       ? body.live
@@ -415,6 +428,7 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
       reserve();
       jobCount = 0;
       floats = 0;
+      release();
       for (const rig of rigs) prepare(rig);
       if (jobCount === 0) return;
       if (floats > 0) device.queue.writeBuffer(matrixBuffer!, 0, matrices, 0, floats);

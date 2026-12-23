@@ -22,6 +22,7 @@ import {
 } from "@vektor/longshadow-wasm";
 import { Mesher, type Sim } from "@vektor/shell";
 import type { Part } from "../game";
+import { runNow, type Steps } from "../steps";
 import { SURFACES } from "../surfaces";
 import { type Entry, machineOf, MACHINES } from "./machines";
 import { type Ground, type Plan, Puppet } from "./puppet";
@@ -106,9 +107,23 @@ export function createModel(engine: Engine, entry: Entry, looks = [false, true])
   return { plan: fine.plan, entry, near: fine.copies, far: make(false, entry.far).copies };
 }
 
-export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
+export const createWardens = (engine: Engine, sim: Sim, valley: Valley): Part =>
+  runNow(buildWardens(engine, sim, valley));
+
+/** `createWardens`, one machine after the other; `progress` hears the share that is done. */
+export function* buildWardens(
+  engine: Engine,
+  sim: Sim,
+  valley: Valley,
+  progress?: (share: number) => void,
+): Steps<Part> {
   // All while the game loads: later a frame would wait a tenth of a second for each.
-  const models = MACHINES.map((entry) => createModel(engine, entry));
+  const models: Model[] = [];
+  for (const entry of MACHINES) {
+    models.push(createModel(engine, entry));
+    progress?.(models.length / MACHINES.length);
+    yield;
+  }
   const ground: Ground = (x, z, near) => {
     const from = near + 1.3;
     const far = valley.ray(x, from, z, 0, -1, 0, 3);

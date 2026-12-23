@@ -4,6 +4,7 @@ import {
   batchFlags,
   createArena,
   createGeometry,
+  createPool,
   CUT_BIT,
   ditherKeeps,
   HEADER_WORDS,
@@ -34,7 +35,7 @@ describe("arena", () => {
   it("a large one grows in steps instead of doubling", () => {
     const arena = createArena(1 << 24);
     arena.alloc((1 << 24) + 1);
-    expect(arena.capacity).toBe((1 << 24) + (1 << 22));
+    expect(arena.capacity).toBe((1 << 24) + (1 << 21));
   });
 
   it("allows empty ranges", () => {
@@ -197,5 +198,44 @@ describe("what a scene needs", () => {
     const geometry = createGeometry(fakeDevice());
     for (let i = 0; i < 65536; i++) geometry.addMaterial({ baseColor: [1, 1, 1] });
     expect(() => geometry.addMaterial({ baseColor: [1, 1, 1] })).toThrow(RangeError);
+  });
+});
+
+const pooled = (chunk: number) => {
+  const arena = createArena(1024);
+  return { arena, pool: createPool((size) => arena.alloc(size), chunk) };
+};
+
+describe("pool", () => {
+  it("takes a chunk and hands out what was given back before taking another", () => {
+    const { arena, pool } = pooled(100);
+    const [a, b] = [pool.alloc(40), pool.alloc(40)];
+    pool.free(a, 40);
+    expect(pool.alloc(40)).toBe(a);
+    expect([b, arena.used]).toEqual([40, 100]);
+  });
+
+  it("joins neighbours, also across chunks", () => {
+    const { arena, pool } = pooled(100);
+    const [a, b, c] = [pool.alloc(60), pool.alloc(60), pool.alloc(60)];
+    for (const at of [a, c, b]) pool.free(at, 60);
+    expect(pool.alloc(180)).toBe(a);
+    expect(arena.used).toBeLessThanOrEqual(220);
+  });
+});
+
+describe("skinned copies", () => {
+  it("hold vertices only while asked, and give them back", () => {
+    const geometry = createGeometry(fakeDevice());
+    const mesh = geometry.addMesh(triangle);
+    const [a, b, c] = [0, 1, 2].map(() => geometry.addSkinnedCopy(mesh));
+    expect(a!.held).toBe(false);
+    a!.hold();
+    b!.hold();
+    const at = a!.vertexAt;
+    expect([a!.previousAt, b!.vertexAt === at]).toEqual([at + 24, false]);
+    a!.release();
+    c!.hold();
+    expect([a!.held, c!.vertexAt]).toEqual([false, at]);
   });
 });

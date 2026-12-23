@@ -38,6 +38,8 @@ export interface Host {
   /** The plain fighter's keys against warden `i`. */
   fight(i: number, tick: number): Controls;
   say(what: string): void;
+  /** A picture, where there is one to take. */
+  shot?(name: string): Promise<void>;
 }
 
 const BYE = "I must go on.";
