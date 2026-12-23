@@ -1,5 +1,6 @@
 import { createDevices, type Engine } from "@vektor/engine";
 import {
+  Button,
   Ev,
   EVENT_STRIDE,
   EventKind,
@@ -19,6 +20,7 @@ import { createEffects } from "./effects";
 import { createHud } from "./hud";
 import { createMenu } from "./menu";
 import { loadSettings } from "./settings";
+import { createTouchControls, touch } from "./touch";
 import { ui } from "./ui";
 
 /** A jump this far in one frame is a reset, not driving. */
@@ -43,6 +45,7 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
   const menu = params.has("shot")
     ? null
     : createMenu(hud, settings, (volume) => audio.setVolume(volume), params.has("offline"));
+  const fingers = menu && createTouchControls(hud, menu.pause);
   const drift = createDrift();
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const options = { lookBack: false, reducedMotion: motion.matches, events: 0 };
@@ -54,12 +57,16 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
     update({ dt, events }) {
       const pad = devices.gamepad();
       menu?.poll(pad, dt);
+      fingers?.sync(pad);
       const driving = !ui.menuOpen;
       const { keys } = devices;
 
       options.events = events;
       options.lookBack =
-        driving && (held(keys, ui.bindings.lookBack) || pad?.buttons[Pad.rs]?.pressed === true);
+        driving &&
+        (touch.lookBack ||
+          held(keys, ui.bindings.lookBack) ||
+          pad?.buttons[Pad.rs]?.pressed === true);
       camera.update(engine.camera, sim, dt, options);
 
       const own = sim.localSlot;
@@ -89,7 +96,10 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
 
       effects.update(engine.effects, sim, dt, events, engine.environment.wetness);
       audio.horn(
-        driving && (held(keys, ui.bindings.horn) || pad?.buttons[Pad.ls]?.pressed === true),
+        driving &&
+          ((touch.buttons & Button.horn) !== 0 ||
+            held(keys, ui.bindings.horn) ||
+            pad?.buttons[Pad.ls]?.pressed === true),
       );
       audio.update(sim, engine.camera, dt, events, engine.environment.rain, offline && ui.menuOpen);
       overlay.update(sim, engine.camera, dt, drift);

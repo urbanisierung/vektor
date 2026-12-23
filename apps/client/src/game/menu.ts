@@ -35,7 +35,7 @@ const TEMPLATE = `
   <section>
     <h1>Deck <b>9</b></h1>
     <p class="lead">Night shift. Level nine.</p>
-    <p class="touch" hidden>Touch controls are not supported. Use a keyboard or a gamepad.</p>
+    <p class="touch" hidden>Drag on the left to steer. Pedals are on the right. Turn the phone sideways for a wider view.</p>
     <button type="button" class="play">Play</button>
     <button type="button" class="quit" hidden>Back to title</button>
     <label>Name <input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Driver"></label>
@@ -261,9 +261,7 @@ export function createMenu(
     { signal, capture: true },
   );
 
-  const touch =
-    matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
-  q(".touch").hidden = !touch;
+  q(".touch").hidden = !matchMedia("(pointer: coarse)").matches;
   showKeys();
   open(false);
 
@@ -271,6 +269,8 @@ export function createMenu(
   let before = 0;
   let wait = 0;
   return {
+    /** For the on-screen pause button. */
+    pause: (): void => open(true),
     /** Polled once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
       if (!pad) {
