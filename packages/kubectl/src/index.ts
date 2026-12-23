@@ -1,0 +1,121 @@
+/** The original kubectl, compiled for the browser, against any API server written in JavaScript. */
+import { Files, goFs, resolvePath } from "./files";
+
+export { Files, resolvePath } from "./files";
+
+export interface HttpReply {
+  status: number;
+  /** Content type. */
+  type: string;
+  /** The body in pieces, null at its end. A watch or a followed log goes on until `cancel`. */
+  body: { next(): Promise<string | null>; cancel(): void };
+}
+
+export interface ExecReply {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** What kubectl reaches outside itself. */
+export interface Host {
+  /** `uri` is path and query. Header names are in lower case. */
+  request(
+    method: string,
+    uri: string,
+    headers: Record<string, string>,
+    body: string,
+  ): Promise<HttpReply>;
+  /**
+   * `kubectl exec`: `uri` is /api/v1/namespaces/…/pods/…/exec?command=…&container=….
+   * With `tty`, reply with nothing and open the shell in the container after kubectl has ended.
+   */
+  exec(uri: string, stdin: string, tty: boolean): Promise<ExecReply>;
+  /** `kubectl edit`: let the user change this file, then return. */
+  edit(path: string): Promise<void>;
+}
+
+export interface Run {
+  host: Host;
+  files: Files;
+  cwd: string;
+  /** KUBECONFIG and HOME matter most. */
+  env: Record<string, string>;
+  stdin?: string;
+  write(fd: 1 | 2, text: string): void;
+  /** Ctrl-C. */
+  signal?: AbortSignal;
+}
+
+export interface Kubectl {
+  /** `args` without the word kubectl. Returns the exit code, 130 when aborted. */
+  run(args: readonly string[], run: Run): Promise<number>;
+}
+
+interface Go {
+  argv: string[];
+  env: Record<string, string>;
+  importObject: WebAssembly.Imports;
+  exit(code: number): void;
+  run(instance: WebAssembly.Instance): Promise<void>;
+}
+
+/**
+ * `wasm`: the unpacked module, see `unpack`. Compiling takes about a second, a command then 0.2 to
+ * 0.5 s of processor time, so run it in a worker.
+ */
+export async function createKubectl(wasm: BufferSource | Response): Promise<Kubectl> {
+  // @ts-expect-error: Go's own loader, a script that sets `globalThis.Go`
+  await import("../dist/wasm_exec.js");
+  const module = await (wasm instanceof Response
+    ? WebAssembly.compileStreaming(wasm)
+    : WebAssembly.compile(wasm));
+  const scope = globalThis as unknown as Record<string, unknown> & { Go: new () => Go };
+  return {
+    async run(args, { host, files, cwd, env, stdin = "", write, signal }) {
+      const go = new scope.Go();
+      let code = 0;
+      let over = false;
+      go.argv = ["kubectl", ...args];
+      go.env = env;
+      go.exit = (c) => {
+        code = c;
+      };
+      const instance = await WebAssembly.instantiate(module, go.importObject);
+      const own: Record<string, unknown> = {
+        kubectlHost: host,
+        fs: goFs(files, cwd, stdin, (fd, text) => {
+          if (!over) write(fd as 1 | 2, text);
+        }),
+        path: { resolve: (path: string) => resolvePath(cwd, path) },
+        process: { cwd: () => cwd, pid: 1, ppid: 0, getuid: () => 0, getgid: () => 0 },
+      };
+      // The program takes these once, before `run` first gives way, so runs do not get in each other's way.
+      const before = Object.fromEntries(Object.keys(own).map((name) => [name, scope[name]]));
+      Object.assign(scope, own);
+      let ended: Promise<void>;
+      try {
+        ended = go.run(instance);
+      } finally {
+        Object.assign(scope, before);
+      }
+      const aborted = new Promise<"aborted">((done) => {
+        if (signal?.aborted) done("aborted");
+        signal?.addEventListener("abort", () => done("aborted"), { once: true });
+      });
+      if ((await Promise.race([ended, aborted])) === "aborted") {
+        over = true;
+        return 130;
+      }
+      return code;
+    },
+  };
+}
+
+/** For `createKubectl`: unpacks kubectl.wasm.gz while it loads. */
+export function unpack(response: Response): Response {
+  if (!response.ok || !response.body) throw new Error(`kubectl: ${response.status}`);
+  return new Response(response.body.pipeThrough(new DecompressionStream("gzip")), {
+    headers: { "content-type": "application/wasm" },
+  });
+}

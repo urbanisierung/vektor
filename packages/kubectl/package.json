@@ -1,0 +1,22 @@
+{
+  "name": "@vektor/kubectl",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./kubectl.wasm.gz": "./dist/kubectl.wasm.gz"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "vp lint",
+    "format:check": "vp fmt --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

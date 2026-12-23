@@ -1,0 +1,90 @@
+// Builds dist/kubectl.wasm.gz from the pinned kubectl source, and copies Go's loader next to it.
+// Needs Go; an older one fetches the version in go/go.mod by itself. Takes a minute the first time.
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { constants, gzipSync } from "node:zlib";
+
+const here = import.meta.dirname;
+const work = join(here, "dist/go");
+const dist = join(here, "dist");
+const env = { ...process.env, GOFLAGS: "-mod=mod" };
+const go = (args, more = {}) =>
+  execFileSync("go", args, {
+    cwd: work,
+    env: { ...env, ...more },
+    stdio: ["ignore", "pipe", "inherit"],
+  })
+    .toString()
+    .trim();
+
+rmSync(work, { recursive: true, force: true });
+mkdirSync(dist, { recursive: true });
+cpSync(join(here, "go"), work, { recursive: true });
+go(["mod", "vendor"]);
+
+const vendor = join(work, "vendor");
+/** Fails when the source is not what the patch was written for. */
+const patch = (file, from, to) => {
+  const path = join(vendor, file);
+  const old = readFileSync(path, "utf8");
+  if (!(from instanceof RegExp ? from.test(old) : old.includes(from)))
+    throw new Error(`${file}: nothing to patch at ${from}`);
+  writeFileSync(path, old.replace(from, to));
+};
+const K = "k8s.io/kubectl/pkg";
+// What a browser has no counterpart for: terminal modes, signals, umask, replacing the process.
+const term = join(vendor, "github.com/moby/term");
+rmSync(join(term, "termios_unix.go"));
+rmSync(join(term, "termios_nonbsd.go"));
+cpSync(join(here, "go/patch/term_unix.go.txt"), join(term, "term_unix.go"));
+rmSync(join(vendor, K, "util/term/resizeevents.go"));
+writeFileSync(
+  join(vendor, K, "util/term/resizeevents.go"),
+  "package term\n\nfunc monitorResizeEvents(uintptr, chan<- TerminalSize, chan struct{}) {}\n",
+);
+writeFileSync(
+  join(vendor, K, "util/umask.go"),
+  "package util\n\nfunc Umask(int) (int, error) { return 0, nil }\n",
+);
+patch(`${K}/util/interrupt/interrupt.go`, "syscall.SIGHUP, ", "");
+patch(`${K}/cmd/plugin.go`, /return syscall\.Exec\(.*\)/, 'return fmt.Errorf("no plugins here")');
+patch(`${K}/cmd/plugin.go`, '\t"syscall"\n', "");
+// The ways out that are not HTTP requests.
+patch(
+  `${K}/cmd/exec/exec.go`,
+  "\texec, err := createExecutor(url, config)\n",
+  `	if code, err := host.Exec(url.RequestURI(), stdin, stdout, stderr, tty); err != nil || code == 0 {
+		return err
+	} else if code != 0 {
+		return utilexec.CodeExitError{Err: fmt.Errorf("command terminated with exit code %d", code), Code: code}
+	}
+	exec, err := createExecutor(url, config)
+`,
+);
+patch(
+  `${K}/cmd/exec/exec.go`,
+  '\t"k8s.io/client-go/tools/remotecommand"\n',
+  '\t"k8s.io/client-go/tools/remotecommand"\n\tutilexec "k8s.io/client-go/util/exec"\n\t"vektor/kubectl/host"\n',
+);
+rmSync(join(vendor, K, "cmd/util/editor/launcher_others.go"));
+writeFileSync(
+  join(vendor, K, "cmd/util/editor/launcher_others.go"),
+  'package editor\n\nimport "vektor/kubectl/host"\n\nfunc (e Editor) Launch(path string) error { return host.Edit(path) }\n',
+);
+
+const wasm = join(dist, "kubectl.wasm");
+execFileSync("go", ["build", "-mod=vendor", "-trimpath", "-ldflags=-s -w", "-o", wasm, "."], {
+  cwd: work,
+  env: { ...process.env, GOOS: "js", GOARCH: "wasm" },
+  stdio: "inherit",
+});
+const packed = gzipSync(readFileSync(wasm), { level: constants.Z_BEST_COMPRESSION });
+// Cloudflare Pages refuses files above 25 MiB.
+if (packed.length > 24.5 * 2 ** 20) throw new Error(`kubectl.wasm.gz: ${packed.length} bytes`);
+writeFileSync(`${wasm}.gz`, packed);
+const loader = readFileSync(join(go(["env", "GOROOT"]), "lib/wasm/wasm_exec.js"), "utf8");
+writeFileSync(join(dist, "wasm_exec.js"), loader);
+rmSync(wasm);
+rmSync(work, { recursive: true, force: true });
+console.log(`kubectl.wasm.gz: ${(packed.length / 2 ** 20).toFixed(1)} MiB`);
