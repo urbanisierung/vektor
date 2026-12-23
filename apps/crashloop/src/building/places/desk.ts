@@ -16,6 +16,7 @@ import { local, type RoomKit } from "../kit";
 import { shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, solid } from "./design";
+import { neon } from "./signs";
 
 const Y = 4;
 /** Middle of the two islands of four desks. */
@@ -327,6 +328,7 @@ function standingLamp(r: RoomKit, at: V3): void {
 }
 
 function build(r: RoomKit): void {
+  neon(r, "IT WORKED YESTERDAY", [18.33, Y + 2.7, 8.2], "+x", 0.34, [0.75, 0.9, 1]);
   const { m } = r;
   ISLANDS.forEach(([x, z], i) => island(r, x, z, 5 + i));
   CHAIRS.forEach(([x, z, yaw], i) =>

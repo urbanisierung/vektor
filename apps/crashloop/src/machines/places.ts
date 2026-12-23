@@ -42,15 +42,15 @@ const HOMES: Readonly<Record<string, Home>> = {
   console: {
     place: "console",
     rows: [
-      { x: 26, z: 8.4, length: 13, yaw: NORTH, names: ["console-frontend", "console-backend"] },
+      { x: 22.8, z: 8.4, length: 9.8, yaw: NORTH, names: ["console-frontend", "console-backend"] },
       {
-        x: 26,
+        x: 22.8,
         z: 12.6,
-        length: 13,
+        length: 9.8,
         yaw: NORTH,
         names: ["accounts-db", "billing-worker", "mailer", "invoice-run"],
       },
-      { x: 26, z: 16.8, length: 13, yaw: NORTH },
+      { x: 22.8, z: 16.8, length: 9.8, yaw: NORTH },
     ],
   },
   "loaf-grandma": suite("loaf-grandma"),

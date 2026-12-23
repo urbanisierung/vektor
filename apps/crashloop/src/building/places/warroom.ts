@@ -17,6 +17,7 @@ import type { RoomKit } from "../kit";
 import { downlight, linear, shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, solid } from "./design";
+import { neon } from "./signs";
 
 const Y = 4;
 const N = 14.3;
@@ -266,6 +267,7 @@ function lamp(r: RoomKit, at: V3): void {
 }
 
 function build(r: RoomKit): void {
+  neon(r, "THIS IS FINE", [-29.67, Y + 2.75, 18.2], "+x", 0.42, [1, 0.22, 0.06]);
   const { m } = r;
   longTable(r);
   CHAIRS.forEach(([x, z, yaw], i) =>

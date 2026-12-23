@@ -7,6 +7,7 @@ import { Duty } from "../kit";
 import { pendant } from "../lamps";
 import { random } from "../outside";
 import { type Design, solid } from "./design";
+import { neon } from "./signs";
 
 const Z = -14;
 const COLUMNS = [
@@ -719,6 +720,7 @@ export const platform: Design = {
     ...COLUMNS.map(([x, z]) => solid(x - 0.14, 0, z - 0.14, x + 0.14, 3.7, z + 0.14)),
   ],
   build(r) {
+    neon(r, "IT IS ALWAYS DNS", [-7.37, 2.72, -8.2], "+x", 0.5, [0.15, 0.75, 1]);
     piping(r);
     skid(r);
     bench(r);
