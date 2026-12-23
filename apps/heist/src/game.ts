@@ -6,10 +6,10 @@ import {
   SEAT_STRIDE,
   SEATS,
   Role,
-  Turret,
-  TURRET_STRIDE,
-  TURRETS,
-  TURRETS_AT,
+  Gun,
+  GUN_STRIDE,
+  GUNS_AT,
+  NODES,
 } from "@vektor/heist-wasm";
 import { createLook, type GameParts, type Session, type Sim, solidsMesh } from "@vektor/shell";
 
@@ -55,6 +55,11 @@ export async function create(
     [Kind.door]: steel,
     [Kind.rack]: steel,
     [Kind.duct]: steel,
+    [Kind.plinth]: wall,
+    [Kind.case]: glass,
+    [Kind.exhibit]: steel,
+    [Kind.bench]: steel,
+    [Kind.ramp]: steel,
   };
   const fixed = engine.createTransforms(1);
   fixed.write(IDENTITY);
@@ -109,7 +114,7 @@ export async function create(
         (keys.has("ControlLeft") ? Button.down : 0) |
         (keys.has("KeyE") ? Button.special : 0) |
         (view.buttons & 1 ? Button.fire : 0);
-      for (let i = 0; i < TURRETS; i++)
+      for (let i = 0; i < NODES; i++)
         if (keys.has(`Digit${i + 1}`)) out.buttons |= (i + 1) << Button.nodeShift;
       out.yaw = view.yaw;
       out.pitch = view.pitch;
@@ -130,8 +135,8 @@ export async function create(
       const x = -Math.sin(yaw) * Math.cos(pitch);
       const y = Math.sin(pitch);
       const z = -Math.cos(yaw) * Math.cos(pitch);
-      const turret = TURRETS_AT + Math.min(floats[own + Seat.node]!, TURRETS - 1) * TURRET_STRIDE;
-      const from = flying ? own + Seat.pos : turret + Turret.pos;
+      const gun = GUNS_AT + floats[own + Seat.node]! * GUN_STRIDE;
+      const from = flying ? own + Seat.pos : gun + Gun.pos;
       const back = flying ? 1.6 : 0;
       camera.target[0] = floats[from]! + x;
       camera.target[1] = floats[from + 1]! + y + (flying ? 0.35 : 0);

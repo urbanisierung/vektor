@@ -1,21 +1,24 @@
 //! What the browser gets. The offsets are mirrored in packages/heist-wasm/src/index.ts; raise `ABI` with
 //! every change.
 
-use crate::{Heist, ROVERS, SEATS, Solids, TERMINALS, TURRETS, level};
+use crate::{
+    BOLTS, HACKED, Heist, NODES, ROVERS, SEATS, Solids, TERMINALS, TURRETS, drone::SEEN, weapon,
+};
 use netplay::{Host, Input, View, glam::Vec3, solid::Solid};
 
 /// Per seat: `Role`, alive, position xyz, rotation xyzw, velocity xyz, yaw, pitch, health 0..1,
-/// cloaked, cloak ready 0..1, stunned, node an operator controls, spare.
+/// cloaked, cloak ready 0..1, stunned, node an operator controls, seen by a guard 0..1.
 pub const SEAT: usize = 20;
-/// Per turret: position xyz, yaw, pitch, ready 0..1, shot counter, end of the last shot xyz,
-/// 1 + the operator's seat, spare.
-pub const TURRET: usize = 12;
-/// Per rover: position xyz, rotation xyzw, velocity xyz, suspension lengths FL FR RL RR, ready,
-/// 1 + the operator's seat.
+/// Per node, turrets first: position of the muzzle xyz, yaw, pitch, laser ready 0..1, shot counter,
+/// end of the last shot xyz, 1 + the operator's seat, charge 0..1, EMP ready 0..1, 3 spare.
+pub const GUN: usize = 16;
+/// Per rover: position xyz, rotation xyzw, velocity xyz, suspension lengths FL FR RL RR, 2 spare.
 pub const ROVER: usize = 16;
-const TURRETS_AT: usize = SEATS * SEAT;
-const ROVERS_AT: usize = TURRETS_AT + TURRETS * TURRET;
-const TERMINALS_AT: usize = ROVERS_AT + ROVERS * ROVER;
+/// Per EMP on its way: 1 + the node it came from or 0 for none, position xyz, direction xyz, spare.
+pub const BOLT: usize = 8;
+const GUNS_AT: usize = SEATS * SEAT;
+const ROVERS_AT: usize = GUNS_AT + NODES * GUN;
+const BOLTS_AT: usize = ROVERS_AT + ROVERS * ROVER;
 
 /// Radians between two raw angles, the short way round.
 fn yaw(from: u16, to: u16, alpha: f32) -> f32 {
@@ -41,21 +44,22 @@ fn blend(a: Vec3, b: Vec3, alpha: f32) -> Vec3 {
 }
 
 impl Host for Heist {
-    const ABI: u32 = 1;
-    /// Seats, turrets, rovers, then the terminals' positions.
-    const FLOATS: usize = TERMINALS_AT + TERMINALS * 3;
+    const ABI: u32 = 2;
+    /// Seats, guns, rovers, EMPs.
+    const FLOATS: usize = BOLTS_AT + BOLTS * BOLT;
     /// Phase, ticks left, alert, escaped, doors, lasers, panes low, panes high, terminals in
-    /// percent, winner (`Role`), 2 spare.
-    const WORDS: usize = 16;
+    /// percent, winner (`Role`), ticks until the alarm is over, ticks until the doors unlock, drones
+    /// that must escape, 3 spare.
+    const WORDS: usize = 20;
 
     fn solids(level: &Solids) -> &[Solid] {
         level.solids()
     }
 
     fn draw(view: &View<'_, Self>, _: &Solids, _: Input, floats: &mut [f32], words: &mut [u32]) {
-        let (seats, rest) = floats.split_at_mut(TURRETS_AT);
-        let (turrets, rest) = rest.split_at_mut(TURRETS * TURRET);
-        let (rovers, terminals) = rest.split_at_mut(ROVERS * ROVER);
+        let (seats, rest) = floats.split_at_mut(GUNS_AT);
+        let (guns, rest) = rest.split_at_mut(NODES * GUN);
+        let (rovers, bolts) = rest.split_at_mut(ROVERS * ROVER);
         for (seat, out) in seats.chunks_exact_mut(SEAT).enumerate() {
             let (from, to, alpha) = view.of(seat);
             let (a, b) = (&from.drones[seat], &to.drones[seat]);
@@ -73,9 +77,10 @@ impl Host for Heist {
             out[13] = pitch(b.pitch);
             out[14] = f32::from(b.health) / 100.0;
             out[15] = f32::from(u8::from(b.cloak > 0));
-            out[16] = f32::from(u8::from(b.recharge == 0));
+            out[16] = 1.0 - f32::from(b.recharge) / f32::from(crate::drone::RECHARGE);
             out[17] = f32::from(u8::from(b.stunned > 0));
             out[18] = f32::from(to.operators[seat].node);
+            out[19] = f32::from(b.seen) / f32::from(SEEN);
         }
         // An operator sees their own node move at once, everybody else's as it was.
         let operator = |node: usize| {
@@ -90,31 +95,48 @@ impl Host for Heist {
                     && usize::from(game.operators[*s].node) == node
             })
         };
-        for (i, out) in turrets.chunks_exact_mut(TURRET).enumerate() {
+        for (i, out) in guns.chunks_exact_mut(GUN).enumerate() {
             let who = operator(i);
             let (from, to, alpha) = who.map_or(view.world(), |seat| view.of(seat));
-            let (a, b) = (&from.turrets[i], &to.turrets[i]);
-            out[..3].copy_from_slice(&level::TURRETS[i].to_array());
+            let (a, b) = (&from.guns[i], &to.guns[i]);
+            out.fill(0.0);
+            let muzzle = blend(from.muzzle(i), to.muzzle(i), alpha);
+            out[..3].copy_from_slice(&muzzle.to_array());
             out[3] = yaw(a.yaw, b.yaw, alpha);
             out[4] = pitch(b.pitch);
-            out[5] = f32::from(u8::from(b.cooldown == 0));
-            out[6] = b.shots.into();
-            out[7..10].copy_from_slice(&b.end.to_array());
+            out[5] = 1.0 - f32::from(b.cooldown) / f32::from(weapon::COOLDOWN);
+            // the server decides about shots, so they come from its last word
+            let shot = &view.newest().guns[i];
+            out[6] = shot.shots.into();
+            out[7..10].copy_from_slice(&shot.end().to_array());
             out[10] = who.map_or(0.0, |seat| seat as f32 + 1.0);
+            out[11] = f32::from(b.charge) / f32::from(weapon::CHARGE);
+            out[12] = 1.0 - f32::from(b.emp) / f32::from(weapon::EMP_COOLDOWN);
         }
         for (i, out) in rovers.chunks_exact_mut(ROVER).enumerate() {
             let who = operator(TURRETS + i);
             let (from, to, alpha) = who.map_or(view.world(), |seat| view.of(seat));
             let (a, b) = (&from.rovers[i], &to.rovers[i]);
+            out.fill(0.0);
             out[..3].copy_from_slice(&blend(a.pos, b.pos, alpha).to_array());
             out[3..7].copy_from_slice(&a.rot.slerp(b.rot, alpha.min(1.0)).to_array());
             out[7..10].copy_from_slice(&b.vel.to_array());
-            out[10..14].copy_from_slice(&b.wheels);
-            out[14] = f32::from(u8::from(b.cooldown == 0));
-            out[15] = who.map_or(0.0, |seat| seat as f32 + 1.0);
+            for (out, wheel) in out[10..14].iter_mut().zip(b.wheels) {
+                *out = f32::from(wheel) / 500.0;
+            }
         }
-        for (out, at) in terminals.chunks_exact_mut(3).zip(level::TERMINALS) {
-            out.copy_from_slice(&at.to_array());
+        let (from, to, alpha) = view.world();
+        for (i, out) in bolts.chunks_exact_mut(BOLT).enumerate() {
+            let (a, b) = (&from.bolts[i], &to.bolts[i]);
+            out.fill(0.0);
+            out[0] = b.from.into();
+            let pos = if a.from == b.from {
+                blend(a.pos, b.pos, alpha)
+            } else {
+                b.pos
+            };
+            out[1..4].copy_from_slice(&pos.to_array());
+            out[4..7].copy_from_slice(&weapon::aim(b.yaw, b.pitch).to_array());
         }
         let (game, world) = (view.newest(), &view.newest().world);
         words.fill(0);
@@ -128,8 +150,14 @@ impl Host for Heist {
             world.panes as u32,
             (world.panes >> 32) as u32,
         ]);
-        for (out, percent) in words[8..].iter_mut().zip(world.terminals) {
-            *out = percent.into();
+        for (out, done) in words[8..].iter_mut().zip(world.terminals) {
+            *out = u32::from(done) * 100 / u32::from(HACKED);
         }
+        words[8 + TERMINALS..][..4].copy_from_slice(&[
+            game.winner as u32,
+            game.alarm.into(),
+            game.lock.into(),
+            game.needed(),
+        ]);
     }
 }
