@@ -42,6 +42,9 @@ docker build -f crates/server/Dockerfile -t deck9 . && docker run -p 8080:8080 d
 Add to the game's address: `?stats` for live timings against the budgets, `?tier=low|medium|high|ultra`,
 `?scale=0.7` for a fixed resolution, `?offline`, `?server=wss://host/ws`.
 
+With `?offline` you play solo against up to seven computer drivers, set in the game menu under
+Opponents and Skill. Stills take them from the address: `?shot=hall&opponents=3&skill=2`.
+
 Stills and an end-to-end match in headless browsers: [docs/agents/project.md](docs/agents/project.md).
 
 Needs Node 22.18 or later, pnpm, stable Rust, and a browser with WebGPU.
