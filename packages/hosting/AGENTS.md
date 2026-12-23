@@ -1,6 +1,7 @@
 # Hosting
 
-`README.md`: deploy, cost, limits. Nothing here runs in CI; a person deploys.
+`README.md`: deploy, cost, limits. `.github/workflows/deploy-page.yml` deploys the page alone, solo play
+only; a person deploys the server.
 
 - Page: `scripts/page.mjs` builds `apps/landing` with `PUBLIC_GAME_SERVER` from the app name in `/fly.toml`,
   into `dist/`. `_headers` holds the cache rules; a new game adds its `play/assets/`.

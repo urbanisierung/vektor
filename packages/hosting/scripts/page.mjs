@@ -1,5 +1,6 @@
-// Builds the page and the game into dist/, for a server on another host.
-// GAME_SERVER=ws://localhost:8080/ws replaces the address from fly.toml.
+// Builds the page and the games into dist/, for a server on another host.
+// GAME_SERVER=ws://localhost:8080/ws replaces the address from fly.toml; GAME_SERVER=none builds a page
+// that offers solo play only.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -7,8 +8,9 @@ import { gameServer, root } from "./server.mjs";
 
 const here = join(import.meta.dirname, "..");
 const dist = join(here, "dist");
-const env = { ...process.env, PUBLIC_GAME_SERVER: process.env.GAME_SERVER || gameServer() };
-console.log(`game server: ${env.PUBLIC_GAME_SERVER}`);
+const given = process.env.GAME_SERVER || gameServer();
+const env = { ...process.env, PUBLIC_GAME_SERVER: given === "none" ? "" : given };
+console.log(`game server: ${given}`);
 execFileSync("pnpm", ["--filter", "@vektor/landing...", "run", "build"], {
   cwd: root,
   env,

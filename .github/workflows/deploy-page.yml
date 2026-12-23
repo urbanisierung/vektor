@@ -1,0 +1,53 @@
+name: deploy-page
+
+# Puts the landing page and its games on Cloudflare: https://deck9.<account>.workers.dev.
+# Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, see
+# packages/hosting/README.md.
+#
+# Solo play only until the game server is on Fly.io. Then the page and the server must go out together,
+# server first, because they refuse each other when their protocol versions differ: add a step with
+# `flyctl deploy --remote-only --ha=false` and the secret FLY_API_TOKEN before the build, and remove
+# GAME_SERVER, so that the page takes the address from fly.toml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# ci-minutes: allow concurrency a deploy is never cut off, the next one waits for it
+concurrency:
+  group: deploy-page
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # A manual run can name any branch; only main goes live.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build
+        env:
+          GAME_SERVER: none
+        run: pnpm --filter @vektor/hosting run page
+      # The token is only here, out of reach of everything that the build runs.
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @vektor/hosting exec wrangler deploy

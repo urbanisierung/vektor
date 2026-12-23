@@ -81,7 +81,7 @@ id = "cloudflare-preview"
 provider = "cloudflare"
 kind = "api_token"
 role = "deploy-preview"
-purpose = "Upload PR preview versions of apps/*/wrangler.jsonc Workers (preview-deploy.yml, environment preview)"
+purpose = "Upload PR preview versions of apps/*/wrangler.jsonc Workers (preview-deploy.yml, environment preview) and deploy the page (deploy-page.yml, repository secret)"
 owner = "urbanisierung"
 scopes = ["Workers Scripts Write"]
 # provider_ref = "<Cloudflare token id>"   (or "hoist:<name>" for a token hoist minted)
@@ -93,8 +93,12 @@ rotation = { strategy = "auto", command = "hoist secrets rotate cloudflare-previ
 ] }
 storage = [
   { kind = "gh-env-secret", repo = "urbanisierung/vektor", env = "preview", key = "CLOUDFLARE_API_TOKEN" },
+  { kind = "gh-secret", repo = "urbanisierung/vektor", key = "CLOUDFLARE_API_TOKEN" },
 ]
-consumers = [{ workflow = "preview-deploy.yml", job = "deploy", environment = "preview" }]
+consumers = [
+  { workflow = "preview-deploy.yml", job = "deploy", environment = "preview" },
+  { workflow = "deploy-page.yml", job = "deploy" },
+]
 
 [[credential]]
 id = "cloudflare-account"
@@ -105,12 +109,16 @@ purpose = "Cloudflare account id for wrangler (not a credential, kept beside the
 owner = "urbanisierung"
 expires_at = "never"
 rotation = { strategy = "manual", command = "hoist secrets rotate cloudflare-account", steps = [
-  "Only when the account changes: gh secret set CLOUDFLARE_ACCOUNT_ID --env preview",
+  "Only when the account changes: gh secret set CLOUDFLARE_ACCOUNT_ID, and again with --env preview",
 ] }
 storage = [
   { kind = "gh-env-secret", repo = "urbanisierung/vektor", env = "preview", key = "CLOUDFLARE_ACCOUNT_ID" },
+  { kind = "gh-secret", repo = "urbanisierung/vektor", key = "CLOUDFLARE_ACCOUNT_ID" },
 ]
-consumers = [{ workflow = "preview-deploy.yml", job = "deploy", environment = "preview" }]
+consumers = [
+  { workflow = "preview-deploy.yml", job = "deploy", environment = "preview" },
+  { workflow = "deploy-page.yml", job = "deploy" },
+]
 
 [[trust]]
 provider = "github"
