@@ -167,7 +167,7 @@ test("what the player broke is in the score", async () => {
 
 test("the pager offers an incident, errands and small talk go on without one", async () => {
   const errand = {
-    id: "donut",
+    id: "donut-1",
     title: "The Donut Affair",
     from: 1,
     reward: "A crumb.",
@@ -177,12 +177,16 @@ test("the pager offers an incident, errands and small talk go on without one", a
       { text: "List the suspects", type: "kubectl get pods" },
     ],
   } as const;
-  const s = await shift(undefined, contentOf([{ ...EXAMPLE, errands: [errand] }]));
+  const s = await shift(
+    undefined,
+    contentOf([{ ...EXAMPLE, errands: [errand, { ...errand, id: "donut-2" }] }]),
+  );
+  expect(s.view().save.errands).toEqual({ "donut-1": 0 });
   s.client.deed({ type: "visit", place: "kitchen" });
   s.client.deed({ type: "find", prop: "donut-note" });
   await s.type("kubectl  get pods -n console");
   await s.pass(1);
-  expect(s.view().save.errands).toEqual({ donut: 3 });
+  expect(s.view().save.errands).toEqual({ "donut-1": 3, "donut-2": 0 });
   const small = s.view().talks.find((t) => t.with === "botty")!;
   expect(small.matters).toBe(false);
   s.client.deed({ type: "say", talk: small.id, option: small.options[0]!.id });

@@ -545,7 +545,15 @@ export class Story {
     const { errands } = this.options.content;
     const tier = tierOf(this.save);
     const free = 2 - [...this.running()].length;
-    const fresh = errands.filter((e) => e.from <= tier && !(e.id in this.save.errands));
+    /** "donut-2" comes after "donut-1". */
+    const waits = ({ id }: Errand): boolean => {
+      const [, story, part] = /^(.+)-(\d+)$/.exec(id) ?? [];
+      const before = errands.find((e) => e.id === `${story}-${Number(part) - 1}`);
+      return before !== undefined && (this.save.errands[before.id] ?? 0) < before.steps.length;
+    };
+    const fresh = errands.filter(
+      (e) => e.from <= tier && !(e.id in this.save.errands) && !waits(e),
+    );
     for (const { id } of fresh.toSorted((a, b) => a.from - b.from).slice(0, Math.max(0, free)))
       this.save.errands[id] = 0;
   }
