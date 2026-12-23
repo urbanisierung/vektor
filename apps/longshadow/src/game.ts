@@ -6,6 +6,7 @@ import { createPeople } from "./people";
 import { createPlaces } from "./places";
 import { createCamera } from "./play/camera";
 import { createSky } from "./sky";
+import { createSurfaces } from "./surfaces";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -30,6 +31,7 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const valley = openValley(sim);
+  createSurfaces(engine);
   const parts: Part[] = [
     createSky(engine, sim),
     createLand(engine, valley),
