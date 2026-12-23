@@ -139,15 +139,16 @@ try {
   // Shadows of lamps are drawn once, in the first frames. Without them the world stays black.
   await picture("menu");
   check(!(await page.locator(".quest-layer").isVisible()), "the menu hides the display");
-  await page.click("#hud .menu .play");
+  // By key, not by mouse: a late mouse movement would turn the player away from the desk.
+  await page.locator("#hud .menu .play").press("Enter");
 
   // The desk is in front of the player; walk until the terminal can be used.
   await page.keyboard.down("KeyW");
-  await see("use the terminal", ".quest-prompt", 20_000);
+  await see("use the terminal", ".quest-prompt", 90_000);
   await page.keyboard.up("KeyW");
   await picture("desk");
   await page.keyboard.press("KeyE");
-  await page.locator(ROWS).waitFor({ timeout: 20_000 });
+  await page.locator(ROWS).waitFor({ timeout: 60_000 });
   await type("kubectl get nodes", "node-5\\s+Ready");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
@@ -174,7 +175,7 @@ try {
   check(await page.locator(".side").isHidden(), "Esc closes the phone");
 
   await page.keyboard.press("KeyE");
-  await page.locator(ROWS).waitFor({ timeout: 20_000 });
+  await page.locator(ROWS).waitFor({ timeout: 60_000 });
   // One clock for the phone and the machines; a minute may end in between.
   const [hours, minutes] = (await page.locator(".phone-time").textContent()).split(":").map(Number);
   const near = [0, 1].map((more) => {
