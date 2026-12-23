@@ -77,10 +77,11 @@ function shine(engine: Engine, lamp: Lamp, at: Float32Array, up: number): void {
   lamp.position[2] = at[2]!;
   addLight(engine.lights, lamp);
 }
+/** Seen beside moonlight. */
 const CANDLE: Lamp = {
   kind: LightKind.point,
   position: [0, 0, 0],
   direction: [0, -1, 0],
-  color: [0.4, 0.21, 0.08],
+  color: [2, 1.05, 0.4],
   range: 6,
 };

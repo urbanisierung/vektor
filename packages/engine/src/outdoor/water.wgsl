@@ -469,8 +469,10 @@ fn fs(in: Wet, @builtin(front_facing) front: bool) -> Pixel {
     above = mix(above, frosted(p, UP, v, frost, sun), frost.cover);
     share *= 1.0 - frost.cover;
   }
-  let fog = fog_at(fog_volume, uv, own);
   let covers = 1.0 - share;
+  let air = air_to(p); // what lies below has its own already
+  above = above * air.through + air.light * covers;
+  let fog = fog_at(fog_volume, uv, own);
   // At its very edge water is thinner than a film.
   let film = smoothstep(0.0, 0.035, distance(floor_at, p));
   let color = above * (1.0 - fog.a) + fog.rgb * covers + behind(at) * share;
@@ -561,6 +563,8 @@ fn fs_fall(in: Wet, @builtin(front_facing) front: bool) -> Pixel {
     above = mix(above, frosted(p, n, v, frost, sun), frost.cover * 0.9);
     share *= 1.0 - 0.9 * frost.cover;
   }
+  let air = air_to(p);
+  above = above * air.through + air.light * (1.0 - share);
   let fog = fog_at(fog_volume, uv, own);
   let color = above * (1.0 - fog.a) + fog.rgb * (1.0 - share) + behind(at) * tinted * share;
   // Its foot dissolves in the spray.

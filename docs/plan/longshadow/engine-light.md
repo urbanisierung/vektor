@@ -58,6 +58,6 @@ Cost: 2.6 ms for all of it on `high`. End with a cost table.
 | Land shade, a side; bytes of its two layers | 1024; 17 MB | 1024; 17 MB | 1536; 38 MB | 2048; 67 MB |
 | Shadow taps per pixel, search and filter    | 4           | 11          | 18          | 28          |
 
-More reads per pixel in a wide world: 4 loads (land shade), 3 filtered (cloud shade, openness here and above); the air is arithmetic. While the
+More reads per pixel in a wide world: 4 loads (land shade), 2 filtered (cloud shade, openness); the air is arithmetic. While the
 sun turns, also: the sweep over the land shade, 2 of 6 sky faces per frame, 256 x 256 cloud shade. Milliseconds: not measured, no graphics card here;
 `?bench` on a real one lists them as `sun`, `sky` and `opaque`.
