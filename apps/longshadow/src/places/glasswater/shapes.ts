@@ -36,12 +36,16 @@ function proud(job: Job, [w, h, d]: V3, axis: 0 | 2, sign: number, bottom: numbe
   // Moss where the afternoon never comes: on the faces that look east, along the top and in the joints.
   if (axis !== 0 || sign < 0) return;
   const moss = job.of("thatchMoss");
-  for (let i = 0; i < Math.round(across * 1.6); i++) {
-    const wide = Math.min(across, 0.2 + luck() * 0.7);
-    const u = jitter(luck) * (across / 2 - wide / 2);
-    const tall = 0.05 + luck() * 0.22;
-    const y = luck() < 0.55 ? h - tall / 2 : bottom + luck() * (high - tall);
-    box(moss, at(u, y, 0.01), dims(wide, tall, 0.07), 0.025);
+  // Cushions that have crept into each other, thickest under the coping.
+  for (let i = 0; i < Math.round(across * 1.3); i++) {
+    const u = jitter(luck) * (across / 2 - 0.2);
+    const y = luck() < 0.6 ? h - 0.08 : bottom + luck() * (high - 0.2);
+    for (let k = 0; k < 7; k++) {
+      const [wide, tall] = [0.05 + luck() * 0.13, 0.03 + luck() * 0.08];
+      const to = Math.max(-across / 2 + wide, Math.min(across / 2 - wide, u + jitter(luck) * 0.28));
+      const low = Math.max(bottom, Math.min(h - tall / 2, y - luck() * 0.16));
+      box(moss, at(to, low, 0), dims(wide, tall, 0.035 + luck() * 0.05), 0.03);
+    }
   }
 }
 
@@ -414,12 +418,12 @@ export function drawOwn(job: Job, piece: Piece): void {
   const what = piece.style & 15;
   const gear = [net, bundle, eels];
   const draws = [
-    undefined,
+    reeds,
     masonry,
     roof,
     stilt,
     gear[(piece.style >> 4) & 15],
-    reeds,
+    undefined,
     weir,
     sunk,
     slab,

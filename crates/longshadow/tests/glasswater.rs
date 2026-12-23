@@ -414,6 +414,36 @@ fn the_low_sun_drops_the_stone_on_the_drowned_bell() {
 }
 
 #[test]
+fn water_that_stands_round_her_lets_her_out() {
+    for (at, to) in [
+        (tower(1.25, YARD, 0.0), tower(-1.5, YARD, 0.0)),
+        (tower(4.2, YARD, 0.0), tower(7.0, YARD, 0.0)),
+    ] {
+        let mut play = Play::at(at + Vec3::X * 0.1);
+        play.lamp(true);
+        play.put(at + Vec3::X * 0.1);
+        play.go(0, 5);
+        play.lamp(false);
+        play.walk(to.x, to.z, 200);
+        assert!(play.pos().distance(to) < 1.0, "from {at}: {}", play.pos());
+    }
+}
+
+#[test]
+fn the_dipper_holds_the_churchyard() {
+    let mut play = Play::at(Vec3::new(-497.0, YARD, 131.0));
+    play.go(0, 600);
+    let dipper = play
+        .world
+        .foes
+        .list
+        .iter()
+        .find(|f| (f.pos - Vec3::new(-504.0, YARD, 128.0)).length() < 16.0);
+    let dipper = dipper.expect("a warden");
+    assert!((dipper.pos.y - YARD).abs() < 0.2, "{}", dipper.pos);
+}
+
+#[test]
 fn what_stands_there() {
     let solids = VALLEY
         .field

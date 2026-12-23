@@ -127,28 +127,36 @@ const lift: DrawThing = (stock, [w, h, d]) => {
   for (const s of [-1, 1]) {
     bar(iron, [-w / 2, -0.04, (s * d) / 2], [w / 2, -0.04, (s * d) / 2], 0.05, 0.12);
     bar(iron, [(s * w) / 2, -0.04, -d / 2], [(s * w) / 2, -0.04, d / 2], 0.05, 0.12);
-    for (const t of [-1, 1])
-      rope(line, [(s * w) / 2, 0, (t * d) / 2], [(s * w) / 2, -1.2, (t * d) / 2], 0, 1, job.luck);
+    for (const t of [-1, 1]) rope(line, [(s * w) / 2, 0, (t * d) / 2], [0, 2.1, 0], 0, 1, job.luck);
   }
 };
 
 /** The hung stone: a boss of the broken arch in an iron strap. */
 const stone: DrawThing = (stock, [w, h, d]) => {
   const job = moved(stock);
-  const rock = stock("stone").stand([0, 0, 0], 0);
-  rock.lathe(
-    [0, -h / 2, 0],
-    [
-      [0, 0],
-      [0.08 * h, w * 0.34],
-      [0.35 * h, d * 0.52],
-      [0.75 * h, w * 0.46],
-      [h, d * 0.24],
-      [h * 1.04, 0],
-    ],
-    9,
-    0.9,
+  const rock = stock("rubble").stand([0, 0, 0], 0);
+  // Rough hewn: a few rings, every corner its own way out, and flat faces between them.
+  const rings = [0.34, 0.5, 0.47, 0.3].map((r, j) =>
+    Array.from({ length: 9 }, (_, i): V3 => {
+      const a = (i / 9) * Math.PI * 2;
+      const out = r * (0.82 + job.luck() * 0.34);
+      const y = -h / 2 + (j / 3) * h + (job.luck() - 0.5) * h * 0.16;
+      return [Math.sin(a) * out * w, y, Math.cos(a) * out * d];
+    }),
   );
+  const face = (points: V3[]): void =>
+    rock.face(
+      points,
+      points.map((p, i) => [(p[0] + p[2]) / 1.6 + (i % 2) * 0.01, p[1] / 1.6] as const),
+    );
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 9; i++) {
+      const k = (i + 1) % 9;
+      face([rings[j]![i]!, rings[j]![k]!, rings[j + 1]![k]!]);
+      face([rings[j]![i]!, rings[j + 1]![k]!, rings[j + 1]![i]!]);
+    }
+  face(rings[3]!);
+  face(rings[0]!.toReversed());
   const iron = job.of("iron");
   for (let i = 0; i < 12; i++) {
     bar(iron, hoop(i, w, d), hoop(i + 1, w, d), 0.04, 0.09, 0);

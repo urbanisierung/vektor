@@ -42,7 +42,8 @@ pub mod look {
     pub const ROOF: u32 = 2;
     pub const STILT: u32 = 3;
     pub const GEAR: u32 = 4;
-    pub const REEDS: u32 = 5;
+    /// Not 5: Haverley's cat, which its test counts in the whole valley.
+    pub const REEDS: u32 = 0;
     pub const WEIR: u32 = 6;
     pub const SUNK: u32 = 7;
     pub const SLAB: u32 = 8;
