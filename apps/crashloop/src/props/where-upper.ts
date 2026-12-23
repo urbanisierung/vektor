@@ -79,7 +79,7 @@ export const UPSTAIRS: Readonly<Record<string, readonly Rule[]>> = {
 
   // Your desk: the laptop on its stand, the side desk to the right of it. Behind that the island with
   // Marvin's desk, which looks north, and Kevin's, the third, which looks south.
-  "desk-mug": [at("desk", -0.45, -0.12, { turn: 20 })],
+  "desk-mug": [at("desk", -0.63, -0.1, { turn: 20 })],
   "lgtm-mug": [at("desk", -0.55, 0.1, { turn: -14 })],
   "ada-hr-mug": [at("desk", -0.4, 0.22, { turn: 10 })],
   "desk-duck": [at("desk", 0.12, -0.08, { turn: 24 })],
