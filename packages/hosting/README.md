@@ -1,6 +1,6 @@
 # Deck 9 online
 
-- **The page and the game** are files on Cloudflare: free plan, no code, nothing to keep running.
+- **The page and the game** are files on Cloudflare Pages: free plan, no code, nothing to keep running.
 - **The game server** is one small machine on Fly.io, set up in [`fly.toml`](../../fly.toml). It sleeps while
   nobody plays online, and the first player wakes it. A visit to the page does not.
 
@@ -23,15 +23,14 @@ the old page open have to reload.
 
 - **The name `deck9` is taken on Fly.io:** choose another one and change `app` in `fly.toml`. The page
   takes the address from there.
-- **The address** is `https://deck9.<account>.workers.dev`. `fly.toml` has it with the account
-  `urbanisierung` in `ALLOWED_ORIGINS`; the server refuses players from any other page.
-- **Own domain:** add `"routes": [{ "pattern": "deck9.example.com", "custom_domain": true }]` to
-  `wrangler.jsonc`, for a domain in the same Cloudflare account, add `https://deck9.example.com` to
-  `ALLOWED_ORIGINS`, and deploy.
+- **The address** is `https://vektor-deck9.pages.dev`, from the Pages project in `wrangler.jsonc`. `fly.toml`
+  has it in `ALLOWED_ORIGINS`; the server refuses players from any other page.
+- **Own domain:** add it in the Cloudflare dashboard (the project, Custom domains), add
+  `https://deck9.example.com` to `ALLOWED_ORIGINS`, and deploy.
 - **Region:** Frankfurt, `primary_region` in `fly.toml`. Players far away have more delay.
 - **Never two machines.** Matches live in the memory of one. `fly scale count 1` if there are ever more.
 - **Logs:** `fly logs`. **Take it down:** `fly apps destroy deck9` and
-  `pnpm --filter @vektor/hosting exec wrangler delete`.
+  `pnpm --filter @vektor/hosting exec wrangler pages project delete vektor-deck9`.
 
 ## The page alone, from GitHub
 
@@ -40,7 +39,7 @@ every merge into `main` or by hand (Actions, deploy-page, Run workflow). It need
 two repository secrets (Settings, Secrets and variables, Actions):
 
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token for this one account with the permission
-  Account, Workers Scripts, Edit. An own domain also needs Zone, Workers Routes, Edit for that domain.
+  Account, Cloudflare Pages, Edit.
 - `CLOUDFLARE_ACCOUNT_ID`: the account's id, from the address of its dashboard.
 
 Once the server runs on Fly.io, the workflow has to deploy it too; its first lines say how. Until it does,

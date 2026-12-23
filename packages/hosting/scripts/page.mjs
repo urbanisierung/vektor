@@ -18,4 +18,5 @@ execFileSync("pnpm", ["--filter", "@vektor/landing...", "run", "build"], {
 });
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, "apps/landing/dist"), dist, { recursive: true });
-copyFileSync(join(here, "_headers"), join(dist, "_headers"));
+// Without a 404.html Pages answers every unknown address with the start page.
+for (const file of ["_headers", "404.html"]) copyFileSync(join(here, file), join(dist, file));

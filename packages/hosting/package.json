@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "page": "node scripts/page.mjs",
-    "preview": "pnpm run page && wrangler dev",
+    "preview": "pnpm run page && wrangler pages dev --port 8787",
     "deploy": "pnpm run deploy:server && pnpm run deploy:page",
     "deploy:server": "cd ../.. && fly deploy --ha=false",
-    "deploy:page": "pnpm run page && wrangler deploy",
+    "deploy:page": "pnpm run page && pnpm run upload",
+    "upload": "wrangler pages deploy --branch main",
     "bots": "node scripts/bots.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check"
