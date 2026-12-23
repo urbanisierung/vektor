@@ -6,6 +6,7 @@ import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
+import { hellGate } from "./hell-gate";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { queensboro } from "./queensboro";
@@ -31,4 +32,5 @@ export const MODELS: readonly Model[] = [
   whitestone,
   triborough,
   queensboro,
+  hellGate,
 ];
