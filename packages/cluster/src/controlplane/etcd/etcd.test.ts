@@ -118,7 +118,7 @@ test("a cut or edited snapshot is not restored", async () => {
   host.write("/tmp/edited.db", text.replace("console", "konsole"));
   host.write("/tmp/toast.db", "toast");
   const { out } = await node("etcdutl snapshot status /tmp/good.db");
-  expect(out).toMatch(/^[0-9a-f]{8}, \d+, \d+, [\d.]+ MB, 3\.7\.0\n$/);
+  expect(out).toMatch(/^[0-9a-f]{8}, \d+, \d+, [\d.]+ [kM]B, 3\.7\.0\n$/);
   expect((await node("etcdutl snapshot status /tmp/cut.db")).out).toContain(
     "Error: snapshot file integrity check failed",
   );

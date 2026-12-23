@@ -76,7 +76,13 @@ const HOMES: Readonly<Record<string, Home>> = {
   argocd: {
     place: "operator",
     rows: [
-      { x: 14.6, z: -8.4, length: 2.7, yaw: SOUTH, names: ["argocd-server"] },
+      {
+        x: 14.6,
+        z: -8.4,
+        length: 2.7,
+        yaw: SOUTH,
+        names: ["argocd-server", "argocd-application-controller"],
+      },
       { x: 14.8, z: -5.2, length: 2.8, yaw: SOUTH },
     ],
   },
@@ -100,6 +106,7 @@ const HOMES: Readonly<Record<string, Home>> = {
     rows: [
       { x: 23.4, z: -5.8, length: 5.2, yaw: SOUTH, names: ["coredns", "metrics-server"] },
       { x: 23.4, z: -10.6, length: 5.2, yaw: SOUTH, names: ["kube-proxy", "cni"] },
+      { x: 24.4, z: -8.2, length: 3.5, yaw: SOUTH },
     ],
   },
   legacy: {

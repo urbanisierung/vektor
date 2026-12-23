@@ -10,8 +10,11 @@
 import type { Manifest } from "../api";
 import { REGISTRY_PASSWORD, Space } from "./build";
 import { certificatePem } from "../shell/programs/pem";
+import { applications, DELIVERY } from "./delivery";
 import { loafDefinition } from "./loaf";
+import { OBSERVING } from "./observing";
 import { API_SERVICES } from "./apiservices";
+import { certificateObjects } from "./certificates";
 import { RIGHTS } from "./rights";
 import { EXTERNAL_SECRETS } from "./secrets";
 
@@ -159,11 +162,6 @@ const operator = new Space("loaf-system", { team: "platform" })
     ready: "/readyz",
     live: "/healthz",
   })
-  .secret(
-    "loaf-webhook-tls",
-    { "tls.crt": certificate("loaf-operator.loaf-system.svc"), "tls.key": "-" },
-    "kubernetes.io/tls",
-  )
   .pulls();
 
 /** What the operator makes of a Loaf. The baseline contains it, so the cluster is up at second 0. */
@@ -261,6 +259,7 @@ const platform = new Space("platform", { team: "platform" })
     replicas: 2,
     port: 8080,
     memory: "512Mi",
+    mounts: { "/opt/keycloak/data/import": "secret/sso-clients" },
     ready: "/health/ready",
   })
   .secret("registry-users", { robot: REGISTRY_PASSWORD })
@@ -280,13 +279,19 @@ const monitoring = new Space("monitoring", { team: "sre" })
   .stateful("prometheus", {
     image: "quay.io/prometheus/prometheus:v3.9.0",
     port: 9090,
-    mounts: { "/prometheus": "volume/50Gi" },
+    account: "prometheus",
+    mounts: {
+      "/prometheus": "volume/50Gi",
+      "/etc/prometheus": "config/prometheus-config",
+      "/etc/prometheus/rules": "config/prometheus-rules",
+    },
     memory: "1Gi",
     ready: "/-/ready",
   })
   .deployment("alertmanager", {
     image: "quay.io/prometheus/alertmanager:v0.31.0",
     port: 9093,
+    mounts: { "/etc/alertmanager": "config/alertmanager-config" },
     ready: "/-/ready",
   })
   .deployment("grafana", {
@@ -318,17 +323,12 @@ const edge = new Space("ingress-nginx", { team: "platform" }).deployment(
   },
 );
 
-const certificates = new Space("cert-manager", { team: "platform" }).deployment("cert-manager", {
-  image: "quay.io/jetstack/cert-manager-controller:v1.20.0",
-});
-
-const delivery = new Space("argocd", { team: "platform" })
-  .deployment("argocd-server", {
-    image: "quay.io/argoproj/argocd:v3.3.0",
-    port: 8080,
-    ready: "/healthz",
-  })
-  .deployment("argocd-repo-server", { image: "quay.io/argoproj/argocd:v3.3.0", port: 8081 });
+const certificates = new Space("cert-manager", { team: "platform" })
+  .account("cert-manager")
+  .deployment("cert-manager", {
+    image: "quay.io/jetstack/cert-manager-controller:v1.20.0",
+    account: "cert-manager",
+  });
 
 /** Nobody knows what it does. It has been running for 1,987 days. Do not touch. */
 const legacy = new Space("legacy", { team: "unknown", "do-not": "touch" })
@@ -392,6 +392,9 @@ const nodes = NODES.map((name) => {
     kind: "Node",
     metadata: {
       name,
+      // The day of the founding; node-5 came with the third customer.
+      creationTimestamp:
+        name === "node-5" ? "2025-06-02T09:41:17Z" : `2024-10-31T16:5${NODES.indexOf(name)}:08Z`,
       labels: {
         "kubernetes.io/hostname": name,
         "topology.kubernetes.io/zone": `eu-${"abc"[NODES.indexOf(name) % 3]}`,
@@ -446,7 +449,7 @@ const shared: Manifest[] = [
   }),
 ];
 
-export const BASELINE: readonly Manifest[] = [
+const MANIFESTS: readonly Manifest[] = [
   ...nodes,
   ...shared,
   ...new Space("default").manifests,
@@ -458,7 +461,7 @@ export const BASELINE: readonly Manifest[] = [
     consoleApp,
     operator,
     monitoring,
-    delivery,
+    { manifests: DELIVERY },
     legacy,
   ].flatMap((s) => s.manifests),
   ...loafs,
@@ -468,4 +471,8 @@ export const BASELINE: readonly Manifest[] = [
   ),
   ...RIGHTS,
   ...API_SERVICES,
+  ...applications([...consoleApp.manifests, ...monitoring.manifests]),
+  ...OBSERVING,
 ];
+
+export const BASELINE: readonly Manifest[] = [...MANIFESTS, ...certificateObjects(MANIFESTS)];

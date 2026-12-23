@@ -14,7 +14,7 @@ test("the vault is the truth: changed Secrets come back, at the refresh or when 
   expect(shown).toMatch(
     /NAME +STORETYPE +STORE +REFRESH INTERVAL +STATUS +READY +LAST SYNC\nconsole-secrets +ClusterSecretStore +vault +1h +SecretSynced +True/,
   );
-  expect((await kubectl(c, "get css")).out).toMatch(/vault +\d+s +Valid +ReadWrite +True/);
+  expect((await kubectl(c, "get css")).out).toMatch(/vault +\d+d +Valid +ReadWrite +True/);
   expect(c.get("console/secret/console-secrets")!.metadata["ownerReferences"]).toMatchObject([
     { kind: "ExternalSecret", name: "console-secrets" },
   ]);

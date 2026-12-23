@@ -19,7 +19,8 @@ import { Host } from "./host";
 import { type Image, Images } from "./images";
 import { Journal } from "./journal";
 import type { Log } from "./logs";
-import { join, register, RENEW, renew } from "./node";
+import { beat, BEAT, join, register, RENEW, renew } from "./node";
+import { type Telemetry, telemetry } from "./observe";
 import { EVERY, Pressure } from "./pressure";
 import { pull } from "./pull";
 import { Worker } from "./pod";
@@ -86,6 +87,7 @@ export class Kubelet {
   private readonly nodes = new Map<string, Machine>();
 
   private readonly pressure: Pressure;
+  private readonly telemetry: Telemetry;
   private readonly hosts = new Map<string, Host>();
 
   constructor(store: Store, events: Recorder, apps: readonly App[], outside: Outside) {
@@ -101,6 +103,17 @@ export class Kubelet {
       () => this.workers.values(),
       (node) => this.fileSystem(node).used!(),
     );
+    this.telemetry = telemetry({
+      store,
+      workers: () => this.workers.values(),
+      worker: (pod) => this.of(pod),
+      usage: (pod) => this.usage(pod),
+      nodeDisk: (node) => {
+        const { size, used } = this.fileSystem(node);
+        return { size: size(), used: used!() };
+      },
+      dial: (from, host, port, message) => outside.dial(from, host, port, message),
+    });
     store.listen((change) => {
       const { kind, object } = change;
       if (kind.singular === "pod") this.seePod(change);
@@ -268,6 +281,7 @@ export class Kubelet {
         api: outside.account(namespace!, worker.pod["spec"].serviceAccountName),
         root: () => attach({}, this.fileSystem(node)),
         catalog: () => images.catalog(),
+        observe: () => this.telemetry,
       },
       target: (slot) => this.target(worker, slot),
       host: this.host(node),
@@ -342,6 +356,7 @@ export class Kubelet {
       }
       if (!node.known) continue;
       if (now % RENEW === 1 && node.posting) renew(this.store, name);
+      if (now % BEAT === 1 + node.index * 7 && node.posting) beat(this.store, name);
       if (!node.changed) continue;
       node.changed = false;
       report(this.store, this.events, name);
@@ -431,7 +446,9 @@ export class Kubelet {
       const reply = process.app.serve?.(process, port, message);
       if (!reply) continue;
       const pem =
-        message.protocol === "https" ? process.app.certificate?.(process, port) : undefined;
+        message.protocol === "https" || message.tls
+          ? process.app.certificate?.(process, port)
+          : undefined;
       return pem === undefined || reply.error !== undefined
         ? reply
         : { ...reply, headers: { ...reply.headers, "x-tls-certificate": pem } };

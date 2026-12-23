@@ -38,6 +38,7 @@ export const curl: Usual = (c, args, stdin) => {
   const flags = new Set<string>();
   let [url, method, body, format, wait]: (string | undefined)[] = [];
   let sink = false;
+  let cacert: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     const [name, inline] = a.startsWith("--") ? (a.split(/=(.*)/s) as [string, string?]) : [a];
@@ -51,6 +52,7 @@ export const curl: Usual = (c, args, stdin) => {
       if (body === "@-") body = stdin;
     } else if (name === "-w" || name === "--write-out") format = value();
     else if (name === "-o" || name === "--output") sink = value() !== "-";
+    else if (name === "--cacert") cacert = value();
     else if (name === "-u" || name === "--user")
       headers["authorization"] = `Basic ${btoa(value())}`;
     else if (/^(-m|--max-time|--connect-timeout)$/.test(name)) wait = value();
@@ -72,6 +74,8 @@ export const curl: Usual = (c, args, stdin) => {
     method: method ?? (has("I", "head") ? "HEAD" : body === undefined ? "GET" : "POST"),
     path: at.path,
     headers,
+    ...(url?.startsWith("https://") && { tls: true, insecure: has("k", "insecure") }),
+    ...(cacert !== undefined && { ca: c.file(cacert) ?? "" }),
     ...(body !== undefined && { body }),
   });
   if (reply.error !== undefined)
@@ -86,7 +90,10 @@ export const curl: Usual = (c, args, stdin) => {
       case "timeout":
         return fail(28, `Connection timed out after ${Number(wait ?? 30) * 1000 + 1} milliseconds`);
       case "tls":
-        return fail(60, "SSL certificate problem: unable to get local issuer certificate");
+        return fail(
+          60,
+          reply.detail ?? "SSL certificate problem: unable to get local issuer certificate",
+        );
       default:
         return fail(52, "Empty reply from server");
     }

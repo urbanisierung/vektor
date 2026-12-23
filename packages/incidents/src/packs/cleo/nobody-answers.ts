@@ -113,6 +113,7 @@ export const NOBODY_ANSWERS: Incident = {
       title: "Wrong Number",
       place: "lobby",
       alert: "CRITICAL probe console.hyperloaf.example: HTTP 404 from the front door",
+      clock: "08:02",
       fault: [
         {
           patch: "console/ingress/console",

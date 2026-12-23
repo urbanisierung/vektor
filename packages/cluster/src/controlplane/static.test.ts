@@ -24,7 +24,7 @@ test("the control plane is up at second 0, as pods that belong to their node", a
   const { out } = await kubectl(c, `${get} -o wide`);
   for (const name of ["etcd", "kube-apiserver", "kube-controller-manager", "kube-scheduler"])
     expect(out).toMatch(
-      new RegExp(`${name}-control-1 +1/1 +Running +0 +0s +10\\.0\\.0\\.10 +control-1`),
+      new RegExp(`${name}-control-1 +1/1 +Running +0 +\\d+d +10\\.0\\.0\\.10 +control-1`),
     );
   const pod = c.get("kube-system/pod/etcd-control-1")!;
   expect(pod.metadata["ownerReferences"]).toMatchObject([

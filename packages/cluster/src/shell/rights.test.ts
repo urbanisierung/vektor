@@ -26,5 +26,5 @@ test("a shell in a container needs the right to it; ages follow the cluster's cl
   await sh("\\q");
   expect(await sh("k version")).toContain("Client Version: v1.38.0");
   expect(await sh("k get nodes")).toMatch(/node-1 +Ready +\S+ +\S+ +v1\.38\.0/);
-  expect(await sh("k describe pod -n console accounts-db-0")).toMatch(/Scheduled +\d+[sm]\S* /);
+  expect(await sh("k get pod -n console accounts-db-0")).toMatch(/Running +0 +\d+d/);
 });

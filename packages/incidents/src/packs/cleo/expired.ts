@@ -211,8 +211,7 @@ export const EXPIRED: Incident = {
       title: "The Obituary",
       place: "lobby",
       alert: "CRITICAL probe console.hyperloaf.example: certificate has expired",
-      waitsFor:
-        "cert-manager: Certificate, ClusterIssuer, renewal; https with an expired certificate",
+      clock: "00:13",
       fault: [
         { apply: acmeIssuer },
         {
@@ -344,8 +343,6 @@ export const EXPIRED: Incident = {
       title: "In the Name of Kevin",
       place: "platform",
       alert: "CRITICAL login.hyperloaf.example: certificate has expired, renewal fails",
-      waitsFor:
-        "cert-manager: ACME account that is deactivated, CertificateRequest and Order with reasons",
       fault: [
         {
           apply: {
@@ -449,7 +446,6 @@ export const EXPIRED: Incident = {
       title: "A Valid Certificate for Somebody Else",
       place: "customers",
       alert: "CRITICAL megacorp.hyperloaf.example: no alternative certificate subject name matches",
-      waitsFor: "cert-manager: CA issuer; https with a certificate for another name",
       fault: [
         {
           apply: {
@@ -547,8 +543,10 @@ export const EXPIRED: Incident = {
       title: "Yesterday's Paper",
       place: "operator",
       alert: "CRITICAL loaf-operator: webhook refuses all changes, certificate has expired",
-      waitsFor: "webhooks, and an operator that reads its certificate only at the start",
       fault: [
+        // Or cert-manager renews it before the operator has read it.
+        { patch: "cert-manager/deployment/cert-manager", merge: { spec: { replicas: 0 } } },
+        { wait: 5 },
         {
           apply: tlsSecret(
             "loaf-system",
@@ -600,6 +598,7 @@ export const EXPIRED: Incident = {
             pem("loaf-operator.loaf-system.svc", OWN_CA, MIDNIGHT, SPRING),
           ),
         },
+        { patch: "cert-manager/deployment/cert-manager", merge: { spec: { replicas: 1 } } },
       ],
       settle: 90,
       symptoms: [
@@ -620,9 +619,9 @@ export const EXPIRED: Incident = {
       solution: [
         "kubectl get loaves",
         "kubectl get validatingwebhookconfigurations",
-        "kubectl get secret loaf-webhook-tls -n loaf-system -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -dates",
         "kubectl get pods -n loaf-system",
         { say: "old-paper" },
+        "kubectl get secret loaf-webhook-tls -n loaf-system -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -dates",
         "kubectl rollout restart deployment loaf-operator -n loaf-system",
         { wait: 30 },
       ],
@@ -637,7 +636,7 @@ export const EXPIRED: Incident = {
       pages: ["date-old-paper"],
       hints: [
         "The new certificate exists. You can hold it in your hand. So who is still showing people the old one?",
-        "Compare the dates in the Secret `loaf-webhook-tls` with the AGE of the operator's pod. Which was there first?",
+        "Ask Priya to let you into `loaf-system`. Then compare the dates in the Secret `loaf-webhook-tls` with the AGE of the operator's pod. Which was there first?",
         "The process read the file at its start and never again. `kubectl rollout restart deployment loaf-operator -n loaf-system`.",
       ],
       access: [{ role: "edit", namespace: "loaf-system" }],
@@ -648,9 +647,9 @@ export const EXPIRED: Incident = {
           options: [
             {
               id: "old-paper",
-              say: "Priya, the secret is new, the operator is older than the secret. It still holds the old certificate. Can I restart it?",
+              say: "Priya, the robot shows a certificate that died at midnight. May I look in its secret? If the one in there is newer than the robot, I'd like to restart it.",
               reply: [
-                "you worked that out from two timestamps?",
+                "you want to compare two timestamps? before you delete anything?",
                 "edit in loaf-system. also do you want my job. brb",
               ],
               delay: 5,
@@ -810,7 +809,6 @@ export const EXPIRED: Incident = {
       title: "The Ghost in the Repository",
       place: "operator",
       alert: "WARNING mailer: ImagePullBackOff. Somebody repaired it. It broke again. Twice",
-      waitsFor: "argocd: Application with automated sync and selfHeal, helm parameter image.tag",
       fault: [
         {
           apply: {

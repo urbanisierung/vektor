@@ -23,6 +23,15 @@ export function renew(store: Store, name: string): void {
   });
 }
 
+/** Every five minutes the kubelet tells how the node is, even when nothing has changed. */
+export const BEAT = 300;
+export function beat(store: Store, name: string): void {
+  const node = store.get("node", "", name)!;
+  const lastHeartbeatTime = iso(store.now);
+  const conditions = node["status"].conditions.map((c: Json) => ({ ...c, lastHeartbeatTime }));
+  store.status(node, { ...node["status"], conditions });
+}
+
 export const HEALTHY = [
   [
     "MemoryPressure",
@@ -62,6 +71,7 @@ export function register(store: Store, node: Manifest, index: number): void {
   const status: Json = node["status"] ?? {};
   if (status.nodeInfo && status.conditions && status.addresses) return;
   const time = iso(store.now);
+  const since = store.past.old(node, store.now) ? node.metadata["creationTimestamp"] : time;
   const id = hash(node.metadata.name).toString(16);
   store.status(node, {
     ...status,
@@ -71,7 +81,7 @@ export function register(store: Store, node: Manifest, index: number): void {
           type,
           status: value,
           lastHeartbeatTime: time,
-          lastTransitionTime: time,
+          lastTransitionTime: since,
           reason,
           message,
         },

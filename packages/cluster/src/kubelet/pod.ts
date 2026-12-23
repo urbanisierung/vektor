@@ -4,9 +4,9 @@ import { withCondition } from "../store/conditions";
 import { uidOf } from "../store/store";
 import { equal, type Json } from "../util/json";
 import { hash } from "../util/random";
-import { iso } from "../util/time";
+import { iso, seconds } from "../util/time";
 import { Slot, type Surroundings } from "./container";
-import { filled } from "./disk";
+import { type Disk, filled } from "./disk";
 import { type Disks, mount, MountError, type Volume } from "./volumes";
 
 const RETRY = 5;
@@ -41,11 +41,15 @@ export class Worker {
     this.disks = disks;
     this.volumes = new Map();
     this.around = around(this, this.volumes);
-    this.startTime = iso(this.around.store.now);
+    const { store } = this.around;
+    const born = pod.metadata["creationTimestamp"] as string | undefined;
+    const old = store.past.old(pod, store.now);
+    this.startTime = old && born ? born : iso(store.now);
     this.slots = [
       ...(pod["spec"].initContainers ?? []).map((c: Json) => new Slot(this.around, c, true)),
       ...pod["spec"].containers.map((c: Json) => new Slot(this.around, c, false)),
     ];
+    if (old) for (const s of this.slots) s.since = iso(seconds(this.startTime) + 4);
     if (pod["spec"].initContainers?.length)
       for (const s of this.slots) if (!s.init) s.state = { waiting: { reason: "PodInitializing" } };
   }
@@ -59,7 +63,10 @@ export class Worker {
   private disrupted = false;
 
   volumeBytes(name: string): number {
-    return filled(this.volumes.get(name)?.disk ?? {});
+    return filled(this.diskOf(name) ?? {});
+  }
+  diskOf(name: string): Disk | undefined {
+    return this.volumes.get(name)?.disk;
   }
 
   /** The containers stop, what they wrote goes, the pod stays behind as Failed. */
