@@ -44,3 +44,23 @@ export const Match = {
   winners: 4,
   scores: 8,
 } as const;
+
+/** Of a cue. `pos` is at the feet, `dir` the velocity unless something else is said. */
+export const CueKind = {
+  jump: 0,
+  /** `strength`: how fast it fell, m/s. */
+  land: 1,
+  /** `dir`: the normal of the wall. */
+  wallRun: 2,
+  /** `dir`: the normal of the wall. */
+  kick: 3,
+  slide: 4,
+  mantle: 5,
+  lunge: 6,
+  /** `seat` was tagged by the seat in `strength`. */
+  tag: 7,
+  /** Out of grace on the plaza. */
+  caught: 8,
+  /** Seat 255. `strength`: seconds left, 5 to 1; 0 is go. */
+  countdown: 9,
+} as const;
