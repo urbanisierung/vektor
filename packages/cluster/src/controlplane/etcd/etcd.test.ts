@@ -79,6 +79,9 @@ test("a full database: writes fail, reads work; compact, defragment, disarm", as
   expect((await kubectl(c, "get configmap crumbs -n console")).code).toBe(0);
   expect((await kubectl(c, "get --raw=/readyz")).out).toBe("ok");
   expect((await node("etcdctl alarm list")).out).toMatch(/^memberID:\d+ alarm:NOSPACE\n$/);
+  // What is not stored needs no room.
+  expect((await kubectl(c, "exec -n kube-system etcd-control-1 -- etcd --version")).code).toBe(0);
+  expect((await kubectl(c, "auth can-i create pods")).out).toBe("yes\n");
   const health = await node("etcdctl endpoint health");
   expect(health.code).toBe(1);
   expect(health.out).toContain("is unhealthy: failed to commit proposal: Active Alarm(s): NOSPACE");
