@@ -150,7 +150,8 @@ function sideRows(z: number, low: number, shoulder: number): number[] {
     const t = free + (exact - free) * Math.min(1, line.on(z) * 5);
     return Math.max(0.1 + 0.4 * i, Math.min(0.6 + 0.35 * i, t));
   }) as [number, number];
-  const step = STEP / (shoulder - low);
+  // Over the wheels little height is left: the pair must not swallow its neighbours.
+  const step = Math.min(0.09, STEP / (shoulder - low));
   return [...range(0, b - step, 6), ...range(b, a - step, 5), ...range(a, 1, 2)];
 }
 const CORNER = 4;
