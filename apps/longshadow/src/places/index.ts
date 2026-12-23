@@ -10,6 +10,7 @@ import {
 } from "@vektor/longshadow-wasm";
 import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
+import { createCorrie } from "./corrie";
 import { createHaverley } from "./haverley";
 import { chooseLevels } from "./kit";
 import { createMinutes } from "./kit/minutes";
@@ -35,6 +36,7 @@ export const FINISHED: Readonly<
 > = {
   [Place.haverley]: createHaverley,
   [Place.needle]: createNeedle,
+  [Place.corrieWood]: createCorrie,
 };
 
 const plain = (place: number): boolean => !(place in FINISHED);
