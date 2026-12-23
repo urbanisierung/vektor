@@ -17,6 +17,7 @@ import { Host } from "./host";
 import { type Image, Images } from "./images";
 import type { Log } from "./logs";
 import { register, RENEW, renew } from "./node";
+import { EVERY, Pressure } from "./pressure";
 import { Worker } from "./pod";
 import type { Target } from "./probe";
 import type { Process } from "./process";
@@ -57,6 +58,7 @@ export class Kubelet {
     { index: number; used: number; cached: Set<string>; up: boolean }
   >();
 
+  private readonly pressure: Pressure;
   private readonly hosts = new Map<string, Host>();
 
   constructor(store: Store, events: Recorder, apps: readonly App[], outside: Outside) {
@@ -66,6 +68,12 @@ export class Kubelet {
     this.apps = new Map(apps.map((a) => [a.image, a]));
     this.images = new Images(apps);
     this.disks = new Disks(store, (node) => this.fileSystem(node));
+    this.pressure = new Pressure(
+      store,
+      events,
+      () => this.workers.values(),
+      (node) => this.fileSystem(node).used!(),
+    );
     store.listen(({ type, kind, object }) => {
       if (kind.singular === "pod") this.seePod(type, object);
       else if (kind.singular === "node") this.seeNode(type, object);
@@ -200,6 +208,8 @@ export class Kubelet {
     // Pods come and go while they work.
     for (const worker of this.workers.values())
       if (this.nodes.get(worker.pod["spec"].nodeName)?.up) worker.step();
+    if (this.store.now % EVERY === 0)
+      this.pressure.check([...this.nodes].filter(([, n]) => n.up).map(([name]) => name));
   }
 
   /** The pod with this address, running or not. */

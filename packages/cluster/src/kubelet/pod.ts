@@ -51,6 +51,35 @@ export class Worker {
     return this.slots.filter((s) => s.process);
   }
 
+  /** Why the kubelet gave the pod up. */
+  private evicted: string | undefined;
+  private disrupted = false;
+
+  volumeBytes(name: string): number {
+    return filled(this.volumes.get(name)?.disk ?? {});
+  }
+
+  /** The containers stop, what they wrote goes, the pod stays behind as Failed. */
+  evict(message: string, pressure = false): void {
+    if (this.evicted) return;
+    const { events, node } = this.around;
+    const source = { component: "kubelet", host: node };
+    events.warning(this.pod, "Evicted", message, source);
+    for (const { spec } of this.running)
+      events.normal(
+        this.pod,
+        "Killing",
+        `Stopping container ${spec.name}`,
+        source,
+        `spec.containers{${spec.name}}`,
+      );
+    this.evicted = message;
+    this.disrupted = pressure;
+    this.close();
+    this.volumes.clear();
+    this.publish();
+  }
+
   /** Bytes on the node's disk: emptyDirs and what the containers wrote. */
   ephemeral(): number {
     let sum = 0;
@@ -192,6 +221,7 @@ export class Worker {
   }
 
   private phase(main: readonly Slot[], inits: readonly Slot[]): string {
+    if (this.evicted) return "Failed";
     if (inits.some((s) => !s.sidecar && s.done && s.exitCode !== 0)) return "Failed";
     if (inits.some((s) => (s.sidecar ? !s.started : !s.done))) return "Pending";
     if (main.every((s) => s.done))
@@ -236,6 +266,17 @@ export class Worker {
     });
     set("Ready", ready, why);
     set("ContainersReady", ready, why);
+    if (this.disrupted)
+      conditions = withCondition(
+        conditions,
+        {
+          type: "DisruptionTarget",
+          status: "True",
+          reason: "TerminationByKubelet",
+          message: this.evicted!,
+        },
+        store.now,
+      );
     const host = store.get("node", "", node)?.["status"]?.addresses?.[0]?.address;
     this.pod = store.status(this.pod, {
       ...this.pod["status"],
@@ -245,8 +286,13 @@ export class Worker {
       hostIPs: [{ ip: host }],
       ...(this.mounted && { podIP: this.ip, podIPs: [{ ip: this.ip }] }),
       startTime: this.startTime,
-      ...(inits.length > 0 && { initContainerStatuses: inits.map((s) => s.status()) }),
-      containerStatuses: main.map((s) => s.status()),
+      // Without container states `kubectl get pods` says "Evicted".
+      ...(this.evicted
+        ? { reason: "Evicted", message: this.evicted, containerStatuses: undefined }
+        : {
+            ...(inits.length > 0 && { initContainerStatuses: inits.map((s) => s.status()) }),
+            containerStatuses: main.map((s) => s.status()),
+          }),
     });
   }
 }

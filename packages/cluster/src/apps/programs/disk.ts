@@ -1,6 +1,6 @@
 /** Programs that fill and free disks: fallocate, dd, truncate, touch, rm, du, df. */
 import { File, human, spaceOf } from "../../kubelet/disk";
-import type { Process, Usual } from "../../kubelet/process";
+import type { Usual } from "../../kubelet/process";
 import { err, out } from "../lib";
 import { absolute, entries, sizeAt, spot } from "./paths";
 
