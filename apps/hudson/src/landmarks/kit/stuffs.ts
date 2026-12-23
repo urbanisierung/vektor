@@ -132,6 +132,14 @@ const table = {
     atNight: true,
     emissive: [2, 1.6, 1.1],
   },
+  floodChrome: {
+    baseColor: [0.62, 0.63, 0.64],
+    roughness: 0.3,
+    metallic: 1,
+    lit: true,
+    atNight: true,
+    emissive: [0.7, 0.66, 0.56],
+  },
   floodGold: {
     baseColor: [0.9, 0.6, 0.2],
     roughness: 0.3,

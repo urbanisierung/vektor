@@ -34,33 +34,80 @@ const CORNERS = [
   { from: 199, to: 229.3, w: 25.5, d: 27, c: 5 },
 ] as const;
 
-/** Half width, springing and apex of the crown's arches. */
+/**
+ * Half width, springing and apex of the crown's arches. Each stands back from the one below, by more the higher it is, so that the
+ * crown swells out like a pointed arch.
+ */
 const ARCHES = [
-  [11.6, 238, 253],
-  [10.8, 245, 260],
-  [9.7, 252, 266.5],
-  [8.3, 258.5, 272.5],
-  [6.7, 264.5, 278],
-  [5, 270, 282.5],
-  [3.2, 275.5, 287],
+  [11.7, 240, 251],
+  [11, 247.5, 259.5],
+  [10, 255, 267],
+  [8.7, 262.5, 273.8],
+  [7.1, 269.5, 279.8],
+  [5.2, 276, 284.8],
+  [3.2, 281.5, 289],
 ] as const;
 
 /** A point of an arch, from the right foot (0) over the apex to the left (1). */
 function rim(k: number, t: number): P2 {
   const [w, spring, apex] = ARCHES[k]!;
   const a = t * Math.PI;
-  return [Math.cos(a) * w, spring + Math.sin(a) ** 0.75 * (apex - spring)];
+  return [Math.cos(a) * w, spring + Math.sin(a) ** 0.9 * (apex - spring)];
+}
+/** Height of arch k above x. */
+function over(k: number, x: number): number {
+  const [w, spring, apex] = ARCHES[k]!;
+  const c = Math.min(1, Math.abs(x) / w);
+  return spring + Math.sqrt(1 - c * c) ** 0.9 * (apex - spring);
+}
+/** The arch drawn in by `inset` metres, as a path `proud` before its gable. */
+const bow = (k: number, n: number, inset: number, proud: number): V3[] =>
+  Array.from({ length: n + 1 }, (_, i): V3 => {
+    const [w, spring, apex] = ARCHES[k]!;
+    const [x, y] = rim(k, i / n);
+    return [
+      (x * (w - inset)) / w,
+      spring + ((y - spring) * (apex - spring - inset)) / (apex - spring),
+      -w - proud,
+    ];
+  });
+
+/** Triangles that point outwards like rays, in what one sees of an arch above the one before it. */
+function rays(kit: Kit, k: number): void {
+  const [w, spring] = ARCHES[k]!;
+  const windows = kit.both("lampWindow");
+  const count = [7, 7, 7, 6, 5, 4, 3][k]!;
+  const middle = spring - 5;
+  for (let i = 0; i < count; i++) {
+    const t = 0.15 + (0.7 * i) / (count - 1);
+    const [tx, ty] = rim(k, t);
+    const [dx, dy] = [tx, ty - middle];
+    const l = Math.hypot(dx, dy);
+    const tip: P2 = [tx - (dx / l) * 1.4, ty - (dy / l) * 1.4];
+    const room = k === 0 ? 5.5 : tip[1] - over(k - 1, tip[0]);
+    const long = Math.max(1.8, Math.min(5, room * 0.95));
+    const half = Math.min(1.25, (w * 1.5) / count);
+    const [bx, by] = [tip[0] - (dx / l) * long, tip[1] - (dy / l) * long];
+    windows.facing(
+      [
+        [tip[0], tip[1], -w - 0.12],
+        [bx - (dy / l) * half, by + (dx / l) * half, -w - 0.12],
+        [bx + (dy / l) * half, by - (dx / l) * half, -w - 0.12],
+      ],
+      [0, 0, -1],
+    );
+  }
 }
 
 function crown(kit: Kit): void {
   const middle: V3 = [X, 0, Z];
   for (let q = 0; q < 4; q++) {
     const yaw = (q * Math.PI) / 2;
-    ARCHES.forEach(([w, spring], k) => {
+    ARCHES.forEach(([w], k) => {
       const foot = k === 0 ? 239 : ARCHES[k - 1]![1];
       for (const [shape, n] of [
         [kit.near("chrome"), 20],
-        [kit.far("chrome"), 8],
+        [kit.far("chrome"), 5],
       ] as const) {
         shape.place(middle, yaw);
         const curve = Array.from({ length: n + 1 }, (_, i) => rim(k, i / n));
@@ -75,53 +122,50 @@ function crown(kit: Kit): void {
         ]);
         shape.place();
       }
-      const lip = Array.from({ length: 21 }, (_, i): V3 => {
-        const [x, y] = rim(k, i / 20);
-        return [x, y, -w - 0.15];
-      });
-      kit.near("chrome").place(middle, yaw).bars(lip, 0.45, 0.5).place();
-      // Triangles that point outwards like rays.
-      const windows = kit.both("lampWindow").place(middle, yaw);
-      const count = [7, 7, 6, 6, 5, 4, 3][k]!;
-      for (let i = 0; i < count; i++) {
-        const t = 0.14 + (0.72 * i) / (count - 1);
-        const [tx, ty] = rim(k, t);
-        const tip: P2 = [tx * 0.93, ty - 0.7];
-        const [dx, dy] = [tip[0], tip[1] - (spring - 4)];
-        const l = Math.hypot(dx, dy);
-        const long = (k === 6 ? 4.2 : 5.4) * (0.65 + 0.35 * Math.sin(t * Math.PI));
-        const half = Math.min(1.35, (w * 1.8) / count);
-        const [bx, by] = [tip[0] - (dx / l) * long, tip[1] - (dy / l) * long];
-        windows.facing(
-          [
-            [tip[0], tip[1], -w - 0.25],
-            [bx - (dy / l) * half, by + (dx / l) * half, -w - 0.25],
-            [bx + (dy / l) * half, by - (dx / l) * half, -w - 0.25],
-          ],
-          [0, 0, -1],
-        );
-      }
-      windows.place();
+      // Ribs of bright steel round every arch, a shadow under them.
+      kit
+        .near("steelWhite")
+        .place(middle, yaw)
+        .bars(bow(k, 20, 0.1, 0.2), 0.5, 0.55)
+        .place();
+      kit
+        .far("steelWhite")
+        .place(middle, yaw)
+        .bars(bow(k, 4, 0.2, 0.2), 0.6, 0.6)
+        .place();
+      kit
+        .near("steelDark")
+        .place(middle, yaw)
+        .bars(bow(k, 20, 0.7, 0.04), 0.1, 0.4)
+        .place();
+      kit
+        .near("steelPale")
+        .place(middle, yaw)
+        .bars(bow(k, 20, 1.1, 0.08), 0.15, 0.2)
+        .place();
+      kit.both("lampWindow").place(middle, yaw);
+      rays(kit, k);
+      kit.both("lampWindow").place();
     });
   }
-  // The needle.
+  // The needle, faintly lit at night.
   for (const [shape, sides] of [
-    [kit.near("chrome"), 8],
-    [kit.far("chrome"), 4],
+    [kit.near("floodChrome"), 8],
+    [kit.far("floodChrome"), 4],
   ] as const)
     shape.lathe(
       middle,
       [
-        [281, 2.6],
-        [289, 1.7],
-        [289, 1.35],
-        [302, 0.8],
+        [283, 2.5],
+        [291, 1.6],
+        [291, 1.25],
+        [303, 0.75],
         [319, 0.12],
       ],
       sides,
     );
-  for (const y of [291, 297, 303, 309])
-    kit.both("lineLamp").lamp([X, y, Z + 1.4 - (y - 289) / 20], 0.12);
+  for (const y of [293, 299, 305, 311])
+    kit.both("lineLamp").lamp([X, y, Z + 1.35 - (y - 291) / 22], 0.12);
   kit.both("lineLampRed").lamp([X, 319.4, Z], 0.35);
 }
 
