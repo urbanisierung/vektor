@@ -13,6 +13,15 @@ struct Varying {
   @location(4) previous_clip: vec4f, // prepass only
 }
 
+// What opaque.wgsl asks of pieces that are cut out or have two sides: the ground has none.
+const MATERIAL = 0xffffffffu;
+fn kept_uncut(in: Varying) -> bool {
+  return true;
+}
+fn two_sided(in: Varying, front: bool, translucency: f32) -> Varying {
+  return in;
+}
+
 fn pull(vertex: u32, instance: u32) -> GroundVertex {
   return ground_vertex(vertex, instance);
 }

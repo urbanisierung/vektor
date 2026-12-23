@@ -146,15 +146,24 @@ export function createVolume(
         vertexShader +
         code,
     });
-    const pipeline = device.createRenderPipeline({
-      label: "bounce capture",
-      layout: device.createPipelineLayout({
-        bindGroupLayouts: [ctx.globalsLayout, scene.drawLayout, firstLayout, scene.materialLayout],
-      }),
-      vertex: { module },
-      fragment: { module, targets: [{ format: ALBEDO }, { format: SHAPE }] },
-      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+    const layout = device.createPipelineLayout({
+      bindGroupLayouts: [ctx.globalsLayout, scene.drawLayout, firstLayout, scene.materialLayout],
     });
+    const pipelineOf = (cut: boolean): GPURenderPipeline =>
+      device.createRenderPipeline({
+        label: cut ? "bounce capture cut" : "bounce capture",
+        layout,
+        vertex: { module, ...(cut && { constants: { from_end: 1 } }) },
+        fragment: {
+          module,
+          targets: [{ format: ALBEDO }, { format: SHAPE }],
+          ...(cut && { constants: { cut_discard: 1 } }),
+        },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+      });
+    const pipeline = pipelineOf(false);
+    // Made with the first cut-out or scattered batch.
+    let cutPipeline: GPURenderPipeline | undefined;
     const pass: GPURenderPassDescriptor = {
       label: "bounce capture",
       colorAttachments: [albedo, shape].map((t) => ({
@@ -174,6 +183,7 @@ export function createVolume(
     return {
       rows,
       pipeline,
+      cut: () => (cutPipeline ??= pipelineOf(true)),
       pass,
       /** The i-th list of this frame. */
       list(i: number) {
@@ -212,8 +222,8 @@ export function createVolume(
   function capture(frame: Frame): void {
     const { min, step, count, total } = grid!;
     capturing ??= createCapture(made!);
-    const { pieceCount } = scene.geometry;
-    const wanted = Math.max(1, Math.floor(PIECE_VIEWS / Math.max(pieceCount, 1) / 6 / COLUMNS));
+    const { pieceBound } = scene.geometry;
+    const wanted = Math.max(1, Math.floor(PIECE_VIEWS / Math.max(pieceBound, 1) / 6 / COLUMNS));
     const lists = Math.min(wanted, Math.ceil((total - next) / COLUMNS));
     const required = BatchFlag.visible | BatchFlag.opaque | BatchFlag.static;
     const start = next;
@@ -250,6 +260,17 @@ export function createVolume(
       pass.setBindGroup(2, group);
       list.draw(pass);
       stats.drawCalls++;
+    }
+    if (scene.geometry.cuts) {
+      pass.setPipeline(capturing.cut());
+      for (let l = 0; l < lists; l++) {
+        const { list, group } = capturing.list(l);
+        const row = (start / COLUMNS + l) * 2 * face;
+        pass.setScissorRect(0, row, COLUMNS * 3 * face, 2 * face);
+        pass.setBindGroup(2, group);
+        list.drawCut(pass);
+        stats.drawCalls++;
+      }
     }
     pass.end();
     if (next === total) rounds = ROUNDS;

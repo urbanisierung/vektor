@@ -39,12 +39,19 @@ export interface Material {
   opacity?: number;
   /**
    * How far wind moves it, metres at 10 m above its origin; grows with the square of the height. Default 0.
-   * Not done yet: outdoor/README.md.
+   * Opaque materials only; with `translucency` the leaves tremble too.
    */
   sway?: number;
-  /** Light that comes through from behind, 0..1: leaves, linen. Default 0. Not done yet. */
+  /**
+   * Light that comes through from behind, 0..1: leaves, linen. Default 0. Above 0 the mesh's normals are
+   * not turned on back faces (crowns have normals that point out of them), and `floor(uv.x)`, 0..7, is how
+   * much crown shade a card has.
+   */
   translucency?: number;
-  /** Where the texture's height (`albedo.a`) is below this nothing is drawn. Default 0. Not done yet. */
+  /**
+   * Where the texture's height (`albedo.a`) is not above this nothing is drawn, and both sides of what is
+   * show. At the mesh's UVs, so for materials with `tiling` 0. Default 0. Opaque materials only.
+   */
   cutout?: number;
 }
 
@@ -91,7 +98,8 @@ export interface BatchDesc {
   room?: number;
   /**
    * An instance is drawn while its origin is this far from the camera, metres. For levels of detail: the
-   * `far` of one is the `near` of the next, and they fade into each other. Default: 0 and no end. Not done yet.
+   * `far` of one is the `near` of the next, and they fade into each other. Default: 0 and no end. Measured from the main camera for every view; what
+   * covers less than a pixel there is left out of it.
    */
   near?: number;
   far?: number;

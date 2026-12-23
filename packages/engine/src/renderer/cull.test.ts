@@ -68,7 +68,7 @@ describe("the readback", () => {
   it("adds up what both phases rejected and drew", async () => {
     vi.stubGlobal("GPUBufferUsage", {});
     vi.stubGlobal("GPUMapMode", { READ: 1 });
-    const data = new Uint32Array([1, 2, 30, 40]);
+    const data = new Uint32Array([1, 2, 30, 40, 0, 0]);
     const device = {
       createBuffer: ({ size }: { size: number }) => ({
         getMappedRange: () => data.buffer.slice(0, size),
