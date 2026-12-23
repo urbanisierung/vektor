@@ -20,6 +20,41 @@ export interface Place {
   yaw?: number;
 }
 
+/** Numbers triples of integers in the order in which they come: 0, 1, 2, … */
+class Keys {
+  private readonly mask: number;
+  /** Number + 1 per place, 0 for a free one. */
+  private readonly slots: Uint32Array;
+  private readonly keys: Int32Array;
+  private count = 0;
+
+  /** For at most three triples per triangle. */
+  constructor(triangles: number) {
+    const size = 1 << Math.ceil(Math.log2(triangles * 6 + 2));
+    this.mask = size - 1;
+    this.slots = new Uint32Array(size);
+    this.keys = new Int32Array(triangles * 9);
+  }
+
+  of(a: number, b: number, c: number): number {
+    const { keys, slots, mask } = this;
+    let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791);
+    h ^= h >>> 15;
+    for (let i = h & mask; ; i = (i + 1) & mask) {
+      const known = slots[i]! - 1;
+      if (known < 0) {
+        slots[i] = this.count + 1;
+        keys[this.count * 3] = a;
+        keys[this.count * 3 + 1] = b;
+        keys[this.count * 3 + 2] = c;
+        return this.count++;
+      }
+      const k = known * 3;
+      if (keys[k] === a && keys[k + 1] === b && keys[k + 2] === c) return known;
+    }
+  }
+}
+
 /**
  * Collects triangles in one space and builds one mesh. Every method keeps faces counter-clockwise
  * seen from outside. UVs are planar along the main axis of the normal, in metres.
@@ -204,6 +239,11 @@ export class Mesher {
     }
   }
 
+  /** All corners as they were added, nine floats per triangle. */
+  get corners(): readonly number[] {
+    return this.soup;
+  }
+
   /** Welds equal vertices. Edges sharper than `crease` degrees stay hard; 0 is flat shading. */
   build(crease = 0): MeshData {
     const { soup } = this;
@@ -211,7 +251,7 @@ export class Mesher {
     const normals = new Float32Array(count * 3);
     const areas = new Float32Array(count * 3);
     const ids = new Uint32Array(count * 3);
-    const seen = new Map<string, number>();
+    const seen = new Keys(count);
     const around: number[][] = [];
     for (let t = 0; t < count; t++) {
       const o = t * 9;
@@ -226,13 +266,8 @@ export class Mesher {
       normals.set(unit(n), t * 3);
       for (let i = 0; i < 3; i++) {
         const [x, y, z] = p(i);
-        const key = `${Math.round(x * 2e4)},${Math.round(y * 2e4)},${Math.round(z * 2e4)}`;
-        let id = seen.get(key);
-        if (id === undefined) {
-          id = around.length;
-          seen.set(key, id);
-          around.push([]);
-        }
+        const id = seen.of(Math.round(x * 2e4), Math.round(y * 2e4), Math.round(z * 2e4));
+        if (id === around.length) around.push([]);
         ids[t * 3 + i] = id;
         around[id]?.push(t);
       }
@@ -240,7 +275,7 @@ export class Mesher {
     const limit = Math.cos((Math.max(crease, 0.5) * Math.PI) / 180);
     const vertices: number[] = [];
     const indices = new Uint32Array(count * 3);
-    const made = new Map<string, number>();
+    const made = new Keys(count);
     for (let t = 0; t < count; t++) {
       const [fx, fy, fz] = [normals[t * 3] ?? 0, normals[t * 3 + 1] ?? 0, normals[t * 3 + 2] ?? 0];
       const [ax, ay, az] = [Math.abs(fx), Math.abs(fy), Math.abs(fz)];
@@ -257,11 +292,12 @@ export class Mesher {
           sum = add(sum, [areas[q * 3] ?? 0, areas[q * 3 + 1] ?? 0, areas[q * 3 + 2] ?? 0]);
         }
         const n = unit(sum);
-        const key = `${id},${main},${Math.round(n[0] * 500)},${Math.round(n[1] * 500)},${Math.round(n[2] * 500)}`;
-        let v = made.get(key);
-        if (v === undefined) {
-          v = vertices.length / 8;
-          made.set(key, v);
+        const v = made.of(
+          id * 3 + main,
+          Math.round(n[0] * 500) * 1024 + Math.round(n[1] * 500),
+          Math.round(n[2] * 500),
+        );
+        if (v === vertices.length / 8) {
           const o = t * 9 + i * 3;
           const [x, y, z] = [soup[o] ?? 0, soup[o + 1] ?? 0, soup[o + 2] ?? 0];
           vertices.push(x, y, z, ...n, main === 0 ? z : x, main === 1 ? z : y);

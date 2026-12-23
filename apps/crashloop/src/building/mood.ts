@@ -46,6 +46,8 @@ const AIR: Readonly<Record<Mood, Air>> = {
 const SUN: Rgb = [0.46, 0.55, 0.7];
 /** Strobes that shine at the same time. */
 const STROBES = 4;
+/** How red everything gets at the height of a turn. */
+const GLOW = 0.12;
 /** Turns of a strobe per second. */
 const TURN = 0.8;
 
@@ -87,10 +89,10 @@ export function createMoods(kit: Kit): Moods {
         kind: LightKind.spot,
         position: strobes[0]!,
         direction: [-1, 0, 0],
-        color: [70, 2.2, 1.1],
-        range: 13,
-        outer: 0.62,
-        inner: 0.3,
+        color: [420, 11, 5],
+        range: 19,
+        outer: 0.8,
+        inner: 0.25,
       },
       ALWAYS,
     ),
@@ -167,15 +169,18 @@ export function createMoods(kit: Kit): Moods {
         return;
       }
       choose();
+      // The whole room breathes red with them.
+      const pulse = 0.5 + 0.5 * Math.sin(time * TURN * 2 * Math.PI);
+      environment.ambient[0] = AIR[mood].ambient[0]! + GLOW * pulse;
       const { data } = engine.lights;
       for (let i = 0; i < STROBES; i++) {
         const o = pool[i]!.index * LIGHT_FLOATS;
         const which = nearest[i]!;
         const a = time * TURN * 2 * Math.PI + which * 1.7;
         for (let k = 0; k < 3; k++) data[o + k] = strobes[which]![k]!;
-        data[o + 8] = Math.cos(a) * 0.94;
-        data[o + 9] = -0.342;
-        data[o + 10] = Math.sin(a) * 0.94;
+        data[o + 8] = Math.cos(a) * 0.96;
+        data[o + 9] = -0.28;
+        data[o + 10] = Math.sin(a) * 0.96;
       }
     },
   };

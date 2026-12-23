@@ -2,7 +2,7 @@
 import "./ui.css";
 import "./game.css";
 import { createDevices, type Engine } from "@vektor/engine";
-import type { Place, TerminalId } from "@vektor/incidents";
+import type { Place, Prop, TerminalId } from "@vektor/incidents";
 import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
 import { createStands, pagesAt, standOf } from "./book/stands";
 import { type Building, createBuilding } from "./building/building";
@@ -16,9 +16,12 @@ import { createHud } from "./play/hud";
 import { createLabel } from "./play/label";
 import { createPad, turnLook } from "./play/pad";
 import { areaAt, type Thing, thingAt } from "./play/things";
+import { placeProps } from "./props/place";
+import { presentIn } from "./props/present";
+import { createPropsWorld } from "./props/world";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
-import { loadContent, problemOf } from "./story/content";
+import { loadContent, problemOf, problemsOf } from "./story/content";
 import { load, store } from "./story/store";
 import { createOverlay } from "./terminal/overlay";
 import { createScreens } from "./terminal/screens";
@@ -68,14 +71,23 @@ async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
   const machines = createMachines(engine, cluster);
   createScreens(engine);
   createStands(engine).show(new Set(PLACE_PLAN.map((p) => p.id)));
+  const only = params.get("only");
+  const placed = placeProps().filter((p) => !only || p.area === only);
+  const props = createPropsWorld(engine, params.has("bare") ? [] : placed, { still: true });
+  props.show(new Set(placed.flatMap((p) => p.from ?? [])));
+  const gaze = [0, 0, 0];
   const follow = eyes(engine, sim);
   let owed = 0;
   return {
     controls() {},
     update({ dt }) {
+      // The camera of the still, from the frame before; the player's own comes next.
+      const { position, target } = engine.camera;
+      for (let i = 0; i < 3; i++) gaze[i] = target[i]! - position[i]!;
+      props.update(dt, position, gaze);
       follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
-      for (owed += dt; owed >= 1; owed--) void cluster.run(1);
       live(dt);
+      for (owed += dt; owed >= 1; owed--) void cluster.run(1);
       machines.update(dt);
     },
   };
@@ -101,6 +113,7 @@ export async function create(
   const machines = createMachines(engine, cluster);
   (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
+  const props = createPropsWorld(engine, placeProps());
   const { camera } = engine;
   const follow = eyes(engine, sim);
   const feel = createFeel(sim.solids, (sim as WalkSim).passable);
@@ -168,6 +181,7 @@ export async function create(
           PLACE_PLAN.map((p) => p.id).filter((id) => pagesAt(content, id, view, has).length > 0),
         ),
       );
+      props.show(presentIn(view, content.incidents, problemsOf));
       menu.stuck(view.phase === "broken");
     },
   });
@@ -252,6 +266,8 @@ export async function create(
   const gaze = [0, 0, 0];
   let sinceLabel = 0;
   let thing: Thing | null = null;
+  /** The prop in view, when nothing else is there to use. */
+  let prop: Prop | null = null;
 
   const act = (action: Action | "back"): void => {
     switch (action) {
@@ -263,7 +279,11 @@ export async function create(
           look.unlock();
           sound.play("terminal-on");
           if (station.id === "laptop") hud.did("laptop");
-        } else thing?.use();
+        } else if (thing) thing.use();
+        else if (prop) {
+          hud.quest.say(prop.inspect ?? prop.text ?? "");
+          cluster.deed({ type: "find", prop: prop.id });
+        }
         return;
       case "phone":
       case "book":
@@ -372,6 +392,7 @@ export async function create(
         if (!paused && !busy()) turnLook(look, gamepad, dt, settings);
       }
       follow(look.yaw, look.pitch);
+      live(dt);
       const { floats } = sim;
       const { position, target } = camera;
       camera.roll = feel.apply(dt, floats, look.yaw, look.pitch, position, target, settings.calm);
@@ -402,6 +423,8 @@ export async function create(
       menu.loading(cluster.progress);
       screens.update(dt);
       live(dt);
+      for (let i = 0; i < 3; i++) gaze[i] = camera.target[i]! - camera.position[i]!;
+      props.update(dt, camera.position, gaze);
       if (heard.alarm && !wasAlarm) building.ring(20);
       wasAlarm = heard.alarm;
       machines.update(dt);
@@ -409,16 +432,19 @@ export async function create(
       const idle = paused || busy();
       dot.hidden = idle;
       sinceLabel += dt;
-      if (idle || station || thing) label.show(null);
-      else if (sinceLabel > 0.12) {
+      if (idle || station || thing) {
+        label.show(null);
+        prop = null;
+      } else if (sinceLabel > 0.12) {
         // Reading a label takes a moment anyway, and every one makes some objects.
         sinceLabel = 0;
-        for (let i = 0; i < 3; i++) gaze[i] = camera.target[i]! - camera.position[i]!;
+        prop = props.inspect(camera.position, gaze)?.prop ?? null;
         label.show(machines.inspect(camera.position, gaze));
       }
       if (idle) hud.quest.prompt("");
       else if (station) hud.quest.prompt(`${key("use")}  use the terminal`);
       else if (thing) hud.quest.prompt(thing.prompt() ?? "");
+      else if (prop) hud.quest.prompt(`${key("use")}  look closer`);
       else hud.quest.prompt(look.locked || gamepad ? "" : "Click  to look around");
     },
   };
