@@ -11,6 +11,7 @@ import { grandCentral } from "./grand-central";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { rockefeller } from "./rockefeller";
+import { unitedNations } from "./united-nations";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
@@ -33,4 +34,5 @@ export const MODELS: readonly Model[] = [
   triborough,
   timesSquare,
   grandCentral,
+  unitedNations,
 ];

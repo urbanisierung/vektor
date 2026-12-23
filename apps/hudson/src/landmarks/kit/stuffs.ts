@@ -44,6 +44,7 @@ const table = {
   deco: { ...DECO, baseColor: [0.56, 0.51, 0.43], emissive: ROOMS },
   decoWhite: { ...DECO, baseColor: [0.68, 0.67, 0.64], emissive: ROOMS },
   curtain: { ...CURTAIN, baseColor: [1, 1, 1], emissive: ROOMS },
+  curtainGreen: { ...CURTAIN, baseColor: [0.5, 0.95, 0.82], emissive: ROOMS },
   curtainDark: { ...CURTAIN, baseColor: [0.55, 0.5, 0.45], emissive: ROOMS },
   curtainBlue: { ...CURTAIN, baseColor: [0.75, 1, 1.25], emissive: ROOMS },
   brickRed: { ...BRICK, baseColor: [0.33, 0.13, 0.08], emissive: ROOMS },
