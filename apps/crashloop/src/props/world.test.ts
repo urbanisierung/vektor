@@ -5,6 +5,8 @@ import { areaOf, roomOf, type V3 } from "../building/plan";
 import type { Placed } from "./placed";
 import type { Drawing } from "./types";
 import { SLOTS } from "./sheets";
+import { createPainter } from "./painter";
+import { planProps } from "./plan";
 import { createPropsWorld } from "./world";
 
 /** An engine that only remembers what it was given. */
@@ -71,7 +73,12 @@ function build(items: Placed[], still = false) {
   painted.length = 0;
   const parts = fake();
   let clock = 0;
-  const world = createPropsWorld(parts.engine, items, { still, canvas, now: () => (clock += 0.5) });
+  const { plan, brushes } = planProps(items);
+  const now = () => (clock += 0.01);
+  const world = createPropsWorld(parts.engine, plan, createPainter(brushes, canvas), {
+    still,
+    now,
+  });
   const run = (frames: number, look: V3 | number[] = ahead) => {
     for (let i = 0; i < frames; i++) world.update(1 / 60, eye, look);
   };
@@ -95,11 +102,12 @@ const thing = (id: string, x: number, from?: string): Placed => ({
 });
 
 test("furniture is merged by room and finish, and what comes later is its own", () => {
-  const { batches, meshes, world } = build([
+  const { batches, meshes, world, run } = build([
     thing("a", 3),
     thing("b", 5),
     thing("c", 7, "first-day"),
   ]);
+  run(1);
   expect(batches).toHaveLength(2);
   expect(batches.map((b) => b.room)).toEqual([roomOf("spine"), roomOf("spine")]);
   const xs = meshes[0]!.vertices.filter((_, i) => i % 8 === 0);
@@ -129,7 +137,7 @@ test("what is hidden or too far is never painted", () => {
   world.show(new Set(["first-day"]));
   run(10);
   expect(painted).toEqual(["later", "later"]);
-  expect(world.inspect(eye, ahead)).toBe(later);
+  expect(world.inspect(eye, ahead)).toMatchObject({ id: "later" });
 });
 
 test("only a few stay sharp, and reading them does not swap them", () => {

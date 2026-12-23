@@ -16,9 +16,8 @@ import { createHud } from "./play/hud";
 import { createLabel } from "./play/label";
 import { createPad, turnLook } from "./play/pad";
 import { areaAt, type Thing, thingAt } from "./play/things";
-import { placeProps } from "./props/place";
+import { startProps } from "./props/client";
 import { closer, presentIn } from "./props/present";
-import { createPropsWorld } from "./props/world";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
 import { loadContent, problemOf, problemsOf } from "./story/content";
@@ -71,10 +70,9 @@ async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
   const machines = createMachines(engine, cluster);
   createScreens(engine);
   createStands(engine).show(new Set(PLACE_PLAN.map((p) => p.id)));
-  const only = params.get("only");
-  const placed = placeProps().filter((p) => !only || p.area === only);
-  const props = createPropsWorld(engine, params.has("bare") ? [] : placed, { still: true });
-  props.show(new Set(placed.flatMap((p) => p.from ?? [])));
+  const props = params.has("bare")
+    ? null
+    : (await import("./props/still")).createStillProps(engine, params.get("only"));
   const gaze = [0, 0, 0];
   const follow = eyes(engine, sim);
   let owed = 0;
@@ -84,7 +82,7 @@ async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
       // The camera of the still, from the frame before; the player's own comes next.
       const { position, target } = engine.camera;
       for (let i = 0; i < 3; i++) gaze[i] = target[i]! - position[i]!;
-      props.update(dt, position, gaze);
+      props?.update(dt, position, gaze);
       follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
       live(dt);
       for (owed += dt; owed >= 1; owed--) void cluster.run(1);
@@ -100,6 +98,8 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   if (still) return createStill(engine, sim);
+  // Its worker makes them while the building and the cluster start.
+  const props = startProps(engine);
   const building = createBuilding(engine, sim.solids, (sim as WalkSim).passable);
   const live = liven(building, sim);
   const example = new URLSearchParams(location.search).has("example");
@@ -113,8 +113,6 @@ export async function create(
   const machines = createMachines(engine, cluster);
   (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
-  const placed = placeProps();
-  const props = createPropsWorld(engine, placed);
   const { camera } = engine;
   const follow = eyes(engine, sim);
   const feel = createFeel(sim.solids, (sim as WalkSim).passable);
@@ -395,7 +393,8 @@ export async function create(
 
   let wasAlarm = false;
   // For `scripts/errand.mjs`, which has no time to walk.
-  if (new URLSearchParams(location.search).has("drive"))
+  if (new URLSearchParams(location.search).has("drive")) {
+    const { placeProps } = await import("./props/make");
     Object.assign(globalThis, {
       drive: {
         stand(at: V3, yaw: number, pitch: number) {
@@ -404,11 +403,12 @@ export async function create(
           look.pitch = pitch;
         },
         things,
-        placed,
+        placed: placeProps(),
         states,
         seen: () => prop?.id,
       },
     });
+  }
   return {
     controls: (out) => readControls(devices, look, !busy(), out, settings.bindings, pad.read()),
     update({ dt }) {

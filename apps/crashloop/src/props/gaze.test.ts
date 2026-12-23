@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { areaOf, type V3 } from "../building/plan";
 import { gazeAt } from "./gaze";
-import { placeProps } from "./place";
+import { placeProps } from "./make";
 import type { Placed } from "./placed";
 
 const at = (id: string, [x, y, z]: V3, half: V3, prop = true): Placed => ({
