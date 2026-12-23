@@ -6,6 +6,7 @@ import { createPeople } from "./people";
 import { createPlaces } from "./places";
 import { createCamera } from "./play/camera";
 import { createSky } from "./sky";
+import { createStory } from "./story";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -28,6 +29,7 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const valley = openValley(sim);
+  const story = createStory(sim, valley, undefined, still);
   const parts: Part[] = [
     createSky(engine, sim),
     createLand(engine, valley),
@@ -42,7 +44,10 @@ export async function create(
     // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
     canvas.addEventListener("click", () => look.lock());
     addEventListener("keydown", (e) => {
-      down.add(e.code);
+      // The story has taken it.
+      if (e.defaultPrevented) return;
+      if (!e.repeat) down.add(e.code);
+      if (story.busy) return;
       const hour = Number(e.key) - 1;
       if (hour >= Hour.held && hour <= Hour.midnight) {
         if (!flag(sim, Flag.HOURS + hour)) valley.command(CommandKind.setFlag, Flag.HOURS + hour);
@@ -54,16 +59,19 @@ export async function create(
   }
   return {
     controls(out) {
-      out.x = Number(down.has("KeyD")) - Number(down.has("KeyA"));
-      out.y = Number(down.has("KeyW")) - Number(down.has("KeyS"));
+      // While something is said or read, Tam stands.
+      const free = !story.busy;
+      out.x = free ? Number(down.has("KeyD")) - Number(down.has("KeyA")) : 0;
+      out.y = free ? Number(down.has("KeyW")) - Number(down.has("KeyS")) : 0;
       out.buttons = 0;
-      for (const code in KEYS) if (down.has(code)) out.buttons |= KEYS[code]!;
+      for (const code in KEYS) if (free && down.has(code)) out.buttons |= KEYS[code]!;
       out.yaw = look.yaw;
       out.pitch = look.pitch;
     },
     update({ dt, time }) {
       camera.update(sim.floats, look.yaw, look.pitch, dt);
       for (const part of parts) part.update(dt, time);
+      story.update(session.paused ? 0 : dt, time);
     },
   };
 }

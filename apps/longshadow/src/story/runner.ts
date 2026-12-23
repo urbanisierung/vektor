@@ -47,7 +47,12 @@ export interface Running {
 
 const NONE: readonly Choice[] = [];
 
-export function run(talk: Talk, world: World, set: (flag: FlagId) => void): Running {
+export function run(
+  talk: Talk,
+  world: World,
+  set: (flag: FlagId) => void,
+  cover: () => void = () => {},
+): Running {
   let node: Node | undefined;
   let bubble = 0;
   let line: Line | null = null;
@@ -69,7 +74,10 @@ export function run(talk: Talk, world: World, set: (flag: FlagId) => void): Runn
     bubble = 0;
     show();
   };
-  const read = (): void => node?.sets?.forEach(set);
+  const read = (): void => {
+    node?.sets?.forEach(set);
+    if (node?.covers) cover();
+  };
 
   enter(talk.start.find((s) => holds(s.when, world))?.node);
   return {
@@ -85,6 +93,7 @@ export function run(talk: Talk, world: World, set: (flag: FlagId) => void): Runn
       const picked = choice === undefined ? undefined : line.choices[choice];
       if (line.choices.length > 0 && !picked) return;
       read();
+      if (picked?.covers) cover();
       enter(picked ? picked.to : node.to);
     },
     leave() {
