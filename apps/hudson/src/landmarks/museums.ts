@@ -1,5 +1,6 @@
 /**
  * The museums on Central Park. The Met: a long front of limestone with paired columns and three great arches, glass roofs behind.
+ * The Guggenheim, 1959: a white spiral drum that widens upwards, the small drum beside it and the slab behind.
  */
 import type { Kit, Model } from "./kit/model";
 import { arch, circle, type P2, rect, type V3 } from "./kit/shape";
@@ -163,4 +164,113 @@ export const metMuseum: Model = {
   at: [555, 28.2, -5486],
   bearing: 119,
   build: met,
+};
+
+/** A closed ring of the drum: out from `low` to `high` radius, with its underside and its top. */
+function ring(kit: Kit, level: "near" | "far", [x, z]: P2, [from, to]: P2, [low, high]: P2): void {
+  const stone = kit[level]("floodMarble");
+  const sides = level === "near" ? 36 : 12;
+  stone.lathe(
+    [x, 0, z],
+    [
+      [from, low - 2.5],
+      [from, low],
+    ],
+    sides,
+  );
+  stone.lathe(
+    [x, 0, z],
+    [
+      [from, low],
+      [to, high],
+    ],
+    sides,
+  );
+  stone.lathe(
+    [x, 0, z],
+    [
+      [to, high],
+      [to, high - 2.5],
+    ],
+    sides,
+  );
+}
+
+/** The drum of glass that shows between the rings. */
+function slot(kit: Kit, [x, z]: P2, [from, to]: P2, r: number): void {
+  kit.both("warmWindow").lathe(
+    [x, 0, z],
+    [
+      [from, r],
+      [to, r],
+    ],
+    24,
+  );
+}
+
+function guggenheim(kit: Kit): void {
+  // x is uptown, z east: the front looks west to the park.
+  const main: P2 = [-12, -1.5];
+  const small: P2 = [17, -5.5];
+  for (const level of ["near", "far"] as const) {
+    for (const [y, r] of [
+      [8, 12.6],
+      [12.8, 14.2],
+      [17.6, 15.8],
+      [22.4, 17.4],
+    ] as const)
+      ring(kit, level, main, [y, y + 3.8], [r, r + 0.7]);
+    ring(kit, level, small, [8, 11.5], [8.4, 8.7]);
+    ring(kit, level, small, [12.6, 16.5], [9.2, 9.5]);
+  }
+  for (const [y, r] of [
+    [11.8, 11.8],
+    [16.6, 13.4],
+    [21.4, 15],
+  ] as const)
+    slot(kit, main, [y, y + 1], r);
+  slot(kit, main, [-3, 8], 10.5);
+  slot(kit, small, [8, 12.6], 7);
+  // The dome of glass over the great hall, with its ribs.
+  const dome: P2[] = [
+    [26.2, 11],
+    [28, 8],
+    [29.2, 4],
+    [29.6, 0.05],
+  ];
+  kit.near("glass").lathe([main[0], 0, main[1]], dome, 12);
+  kit.far("glass").lathe([main[0], 0, main[1]], dome, 8);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    kit.near("floodMarble").bars(
+      dome.map(([y, r]): V3 => [main[0] + Math.cos(a) * r, y + 0.1, main[1] + Math.sin(a) * r]),
+      0.3,
+    );
+  }
+  // The long flat band that ties both drums, on a ground floor set back behind it.
+  const band: P2[] = [
+    [-29.5, -17],
+    [-25, -19.5],
+    [26, -19.5],
+    [30, -16],
+    [30, 3],
+    [-27, 3],
+  ];
+  kit.both("floodMarble").walls(band, { from: 4.6, to: 8, bottom: true });
+  kit.both("floodMarble").walls(rect(0, 8, 59, 15), { from: -3, to: 8 });
+  kit.both("glass").walls(rect(3, -9, 46, 17), { from: -3, to: 4.6, top: false });
+  // The slab of galleries behind, with its grid of small windows.
+  kit
+    .both("brickWhite")
+    .walls(rect(13, 9, 32, 11), { from: 8, to: 41.6, top: false, bay: 2.7, storey: 3.5 });
+  kit.both("roof").flat(rect(13, 9, 32, 11), 41.6);
+  kit.near("floodMarble").walls(rect(13, 9, 32.8, 11.8), { from: 40.8, to: 42, top: false });
+}
+
+export const guggenheimMuseum: Model = {
+  id: "guggenheim",
+  marks: [30],
+  at: [938, 33.3, -5886],
+  bearing: 299,
+  build: guggenheim,
 };

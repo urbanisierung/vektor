@@ -11,7 +11,7 @@ import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { grandCentral } from "./grand-central";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
-import { metMuseum } from "./museums";
+import { guggenheimMuseum, metMuseum } from "./museums";
 import { rockefeller } from "./rockefeller";
 import { unitedNations } from "./united-nations";
 import { verrazzanoBridge } from "./verrazzano-bridge";
@@ -39,4 +39,5 @@ export const MODELS: readonly Model[] = [
   unitedNations,
   stPatricks,
   metMuseum,
+  guggenheimMuseum,
 ];
