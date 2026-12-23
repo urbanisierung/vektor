@@ -2,6 +2,7 @@
 import type { Model } from "./kit/model";
 import { brooklynBridge } from "./brooklyn-bridge";
 import { chrysler } from "./chrysler";
+import { stPatricks } from "./st-patricks";
 import { timesSquare } from "./times-square";
 import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
@@ -35,4 +36,5 @@ export const MODELS: readonly Model[] = [
   timesSquare,
   grandCentral,
   unitedNations,
+  stPatricks,
 ];

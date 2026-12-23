@@ -198,6 +198,14 @@ const table = {
     atNight: true,
     emissive: [0.55, 0.35, 0.5],
   },
+  /** White marble under floodlights. */
+  floodMarble: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.74, 0.73, 0.7],
+    lit: true,
+    atNight: true,
+    emissive: [0.55, 0.5, 0.42],
+  },
   /** Great windows with a hall behind them: warm at night. */
   warmWindow: {
     baseColor: [0.03, 0.035, 0.04],
