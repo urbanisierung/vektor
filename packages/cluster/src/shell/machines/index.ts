@@ -2,11 +2,13 @@
 import type { Builtin } from "../types";
 import { psql, rabbitmqctl, redisCli } from "./data";
 import { git, REPO_FILES } from "./git";
+import { mv, scp } from "./transfer";
 import { k9s } from "./k9s";
-import { crictl, etcdctl, journalctl, ssh, systemctl } from "./node";
+import { crictl, etcdctl, etcdutl, journalctl, ssh, systemctl } from "./node";
 
 export { git, k9s, psql, rabbitmqctl, redisCli };
-export { crictl, etcdctl, journalctl, ssh, systemctl };
+export { mv, scp };
+export { crictl, etcdctl, etcdutl, journalctl, ssh, systemctl };
 
 export type TerminalId = "laptop" | "noc" | "bastion" | "database" | "vault" | "node" | "legacy";
 
@@ -24,7 +26,9 @@ const node = (): Record<string, Builtin> => ({
   systemctl,
   journalctl,
   etcdctl,
+  etcdutl,
   ssh,
+  scp,
 });
 
 const NOTES = `Day 1 at Hyperloaf GmbH, "Toast as a Service"
@@ -137,12 +141,13 @@ External Secrets cannot sync while Vault is sealed. The apps notice later. That 
     programs: node(),
   }),
   legacy: () => ({
-    motd: "\x1b[32mTOASTMASTER-2000 MAINTENANCE TERMINAL\nUPTIME: 1987 DAYS. DO NOT TOUCH.\nHOME OF KEVIN (LEFT 2021). HE ALSO ATE THE LAST DONUT.\x1b[0m\n",
+    motd: "\x1b[32mTOASTMASTER-2000 MAINTENANCE TERMINAL\nUPTIME: 1987 DAYS. DO NOT TOUCH.\nHOME OF KEVIN (LEFT 2021).\x1b[0m\n",
     files: {
       ...shared,
       ...REPO_FILES,
       "README.txt":
-        "If you are reading this, I am gone. The history is in git. -- Kevin\ncd toastmaster && git log\n",
+        "If you are reading this, I am gone. The history is in git. -- Kevin\ncd toastmaster && git log\nWhat I save every night is in /srv/tape.\n",
+      "/srv/tape/etcd-0300.db": "etcd snapshot, Kevin's cron, 03:00, night 1987\n",
       ".bash_history": history(
         "cd toastmaster",
         "git log --oneline",
@@ -151,7 +156,7 @@ External Secrets cannot sync while Vault is sealed. The apps notice later. That 
         "exit  # forever",
       ),
     },
-    programs: { git },
+    programs: { git, scp },
   }),
 };
 
