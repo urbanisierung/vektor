@@ -10,6 +10,11 @@ const VIGNETTE = 0.2;
 // Makes up for AgX placing middle grey lower than the lighting was made for.
 const EXPOSURE_BIAS = 1.3;
 const LOOK_POWER = 1.25;
+// By day: deeper shade under sunlit concrete, which the curve's shoulder keeps from washing out.
+const DAY_LOOK_POWER = 1.6;
+// Film for daylight: shade leans to the blue of the sky, sunlit surfaces to the sun.
+const DAY_SHADE = vec3f(0.84, 0.98, 1.24);
+const DAY_LIT = vec3f(1.04, 1.0, 0.94);
 const LOOK_SATURATION = 1.35;
 // How far saturated colours keep their hue instead of AgX's drift towards white.
 const KEEP_HUE = 0.75;
@@ -65,13 +70,14 @@ fn tone_map(color: vec3f) -> vec3f {
     1.19687900512017, -0.0528968517574562, -0.0529716355144438,
     -0.0980208811401368, 1.15190312639708, -0.0980434501171241,
     -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  var v = pow(max(agx_curve(inset * color), vec3f(0.0)), vec3f(LOOK_POWER));
+  let power = select(LOOK_POWER, DAY_LOOK_POWER, day.sun_on > 0.0);
+  var v = pow(max(agx_curve(inset * color), vec3f(0.0)), vec3f(power));
   v = luma(v) + LOOK_SATURATION * (v - luma(v));
   let agx = pow(saturate(outset * v), vec3f(2.2));
 
   let peak = max(max(color.r, color.g), max(color.b, 1e-6));
   let saturation = saturate(1.0 - min(color.r, min(color.g, color.b)) / peak);
-  let level = pow(saturate(pow(max(agx_curve(vec3f(peak)).x, 0.0), LOOK_POWER)), 2.2);
+  let level = pow(saturate(pow(max(agx_curve(vec3f(peak)).x, 0.0), power)), 2.2);
   return mix(agx, color / peak * level, KEEP_HUE * saturation * saturation * saturation);
 }
 
@@ -100,6 +106,9 @@ fn fs(in: Fullscreen) -> @location(0) vec4f {
   }
   color = mix(color, textureSampleLevel(bloom, linear_clamp, in.uv, 0.0).rgb, BLOOM);
   color *= g.exposure * adapted * EXPOSURE_BIAS * (1.0 - VIGNETTE * r * r);
+  if day.sun_on > 0.0 {
+    color *= mix(DAY_SHADE, DAY_LIT, smoothstep(0.08, 0.8, luma(color)));
+  }
 
   let linear = saturate(tone_map(color));
   var srgb = select(1.055 * pow(linear, vec3f(1.0 / 2.4)) - 0.055, linear * 12.92, linear <= vec3f(0.0031308));

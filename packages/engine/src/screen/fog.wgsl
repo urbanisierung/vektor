@@ -69,7 +69,9 @@ fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
     sum += sun.radiance * mix(henyey_greenstein(c, 0.0), henyey_greenstein(c, 0.7), 0.5);
   }
   if day.sky > 0.0 {
-    sum += 0.5 * (sky_irradiance(vec3f(0.0, 1.0, 0.0)) + sky_irradiance(vec3f(0.0, -1.0, 0.0)));
+    // What reaches this place, so that air under a roof does not glow.
+    let up = vec3f(0.0, 1.0, 0.0);
+    sum += 0.5 * (indirect_light(p, up) + indirect_light(p, -up));
   }
   let list = lights_near(p);
   for (var i = 0u; i < list.count; i++) {
