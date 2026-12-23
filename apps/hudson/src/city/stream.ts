@@ -110,7 +110,7 @@ export function createStream(engine: Engine, city: City) {
     };
     held[best]!.ordered = true;
     rings.set(best, wanted);
-    workers[best % workers.length]!.postMessage(order);
+    workers[best % workers.length]!.postMessage(order, []);
     busy++;
     return true;
   };
@@ -118,7 +118,7 @@ export function createStream(engine: Engine, city: City) {
   const update = (): void => {
     // Looking through all tiles costs a little: not in every frame.
     if (frame++ % 4 !== 0) return;
-    while (busy < BUSY && next());
+    for (let i = busy; i < BUSY; i++) if (!next()) break;
   };
   return {
     update,
@@ -132,7 +132,7 @@ export function createStream(engine: Engine, city: City) {
       for (;;) {
         frame = 0;
         update();
-        if (busy === 0) return;
+        if (rings.size === 0) return;
         await new Promise((done) => setTimeout(done, 20));
       }
     },

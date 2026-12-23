@@ -64,7 +64,7 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
   let version = 0;
 
   function create() {
-    const { VERTEX, FRAGMENT } = GPUShaderStage;
+    const { VERTEX } = GPUShaderStage;
     const buffer: GPUBufferBindingLayout = { type: "read-only-storage" };
     const blockLayout = device.createBindGroupLayout({
       label: "city block",

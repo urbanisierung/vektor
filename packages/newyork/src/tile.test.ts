@@ -15,6 +15,7 @@ import {
 
 const file = async (path: string) =>
   unpack(new Uint8Array(await readFile(new URL(`../data/${path}`, import.meta.url))));
+const pair = (v: number) => [(v << 16) >> 16, v >> 16] as const;
 /** The Empire State Building. */
 const EMPIRE = { x: -1321, z: -2048, height: 443 };
 const column = Math.floor((EMPIRE.x + HALF) / TILE);
@@ -37,7 +38,6 @@ describe("the city's files", () => {
   it("become walls that face out and roofs that face up", async () => {
     const tile = readTile(await file(`tiles/${column}_${row}.bin`));
     const block = buildBlock(tile, column, row)!;
-    const pair = (v: number) => [(v << 16) >> 16, v >> 16] as const;
     let up = 0;
     for (let i = 0; i < block.corners.length; i += 6) {
       const a = pair(block.corners[i]!);

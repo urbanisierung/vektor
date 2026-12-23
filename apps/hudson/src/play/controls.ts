@@ -5,13 +5,14 @@ import type { Controls } from "@vektor/shell";
 /** How fast a key moves the stick, per second. */
 const HAND = 3.5;
 
+const toward = (now: number, wanted: number, step: number): number =>
+  now + Math.max(-step, Math.min(step, wanted - now));
+
 /** Arrows or WASD: stick. Q and E: pedals. Shift and Ctrl: throttle. F and R: flaps. Space: brakes. Gamepad too. */
 export function createControls(devices: Devices) {
   const { keys } = devices;
   const stick: Stick = { roll: 0, pitch: 0, rudder: 0, throttle: 0.65 };
   const down = (...codes: string[]): number => (codes.some((c) => keys.has(c)) ? 1 : 0);
-  const toward = (now: number, wanted: number, step: number): number =>
-    now + Math.max(-step, Math.min(step, wanted - now));
   let last = performance.now();
   return {
     read(out: Controls): void {

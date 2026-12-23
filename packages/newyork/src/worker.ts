@@ -21,10 +21,12 @@ export interface Delivery {
 }
 
 const scope = self as unknown as {
-  onmessage: (event: MessageEvent<Order>) => void;
+  addEventListener(kind: "message", listen: (event: MessageEvent<Order>) => void): void;
   postMessage(message: Delivery, transfer: Transferable[]): void;
 };
-scope.onmessage = async ({ data: { id, url, column, row, least, raw } }) => {
+const deliver = async ({
+  data: { id, url, column, row, least, raw },
+}: MessageEvent<Order>): Promise<void> => {
   try {
     const bytes = await unpack(await fetch(url));
     const block = buildBlock(readTile(bytes), column, row, least);
@@ -37,3 +39,4 @@ scope.onmessage = async ({ data: { id, url, column, row, least, raw } }) => {
     scope.postMessage({ id, block: null, error: String(error) }, []);
   }
 };
+scope.addEventListener("message", (event) => void deliver(event));

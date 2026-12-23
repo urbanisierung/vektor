@@ -70,19 +70,24 @@ impl World {
         let change =
             i8::from(input.pressed(button::FLAPS_DOWN)) - i8::from(input.pressed(button::FLAPS_UP));
         self.flaps = (self.flaps + f32::from(change) * 0.01).clamp(0.0, 1.0);
-        let stick = Stick {
+        let stick = Self::stick(input, self.flaps);
+        if let Some(touch) = self.plane.step(city, stick) {
+            self.ended = 1 + touch as u8;
+            self.since = 0;
+        }
+    }
+
+    /// What the pilot holds, as `toControls` in packages/hudson-wasm sends it.
+    pub fn stick(input: Input, flaps: f32) -> Stick {
+        Stick {
             roll: f32::from(input.x) / 127.0,
             // Forward on the stick lowers the nose.
             pitch: -f32::from(input.y) / 127.0,
             // A quarter turn is all the way, to the left as every yaw.
             rudder: (-f32::from(input.yaw as i16) / 16384.0).clamp(-1.0, 1.0),
             throttle: (f32::from(input.pitch) / 32767.0).clamp(0.0, 1.0),
-            flaps: self.flaps,
+            flaps,
             brakes: input.pressed(button::BRAKES),
-        };
-        if let Some(touch) = self.plane.step(city, stick) {
-            self.ended = 1 + touch as u8;
-            self.since = 0;
         }
     }
 }
