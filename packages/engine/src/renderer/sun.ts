@@ -37,7 +37,7 @@ export function createSun(
   const tier = TIERS[ctx.quality.tier];
   const cascades = tier.ends.length + 1;
   const glassSize = tier.size / 2;
-  const { sun } = ctx.environment;
+  const { environment } = ctx;
   const { data, words } = daylight;
 
   const basis = new Float32Array(9);
@@ -238,6 +238,7 @@ export function createSun(
       shadow(frame) {
         if (!on) return;
         const { geometry } = scene;
+        const { sun } = environment;
         let moved = false;
         if (builtBounds !== geometry.staticVersion) {
           builtBounds = geometry.staticVersion;
@@ -319,6 +320,7 @@ export function createSun(
     feature,
     /** Before the frame's bind groups are taken. */
     prepare(): void {
+      const { sun } = environment;
       on = sun.color[0] > 0 || sun.color[1] > 0 || sun.color[2] > 0;
       data[Day.sunOn] = on ? 1 : 0;
       if (!on) return;
