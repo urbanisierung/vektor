@@ -82,6 +82,42 @@ function boxOf({ vertices }: MeshData): number[] {
   return box;
 }
 
+/** The tiling picture of small waves that all water reads. */
+export function paintWaves(device: GPUDevice): GPUTexture {
+  const mips = Math.log2(PAINT_SIZE) + 1;
+  const texture = device.createTexture({
+    label: "waves",
+    format: "rgba16float",
+    size: [PAINT_SIZE, PAINT_SIZE],
+    mipLevelCount: mips,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+  });
+  const module = device.createShaderModule({ label: "waves", code: paintShader });
+  const encoder = device.createCommandEncoder({ label: "waves" });
+  const pass = encoder.beginComputePass();
+  const level = (baseMipLevel: number): GPUTextureView =>
+    texture.createView({ baseMipLevel, mipLevelCount: 1 });
+  const run = (entryPoint: string, mip: number, pipeline: GPUComputePipeline): void => {
+    pass.setPipeline(pipeline);
+    const entries = [{ binding: 0, resource: level(mip) }];
+    if (entryPoint === "shrink") entries.push({ binding: 1, resource: level(mip - 1) });
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries }),
+    );
+    const n = Math.ceil((PAINT_SIZE >> mip) / 8);
+    pass.dispatchWorkgroups(n, n);
+  };
+  const pipeline = (entryPoint: string): GPUComputePipeline =>
+    device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
+  run("paint", 0, pipeline("paint"));
+  const shrink = pipeline("shrink");
+  for (let mip = 1; mip < mips; mip++) run("shrink", mip, shrink);
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  return texture;
+}
+
 export function createWater(
   ctx: EngineContext,
   ground: ReturnType<typeof createTerrain>,
@@ -111,41 +147,6 @@ export function createWater(
   const proj = mat4();
   const viewProj = mat4();
   const planes = new Float32Array(24);
-
-  function paint(): GPUTexture {
-    const mips = Math.log2(PAINT_SIZE) + 1;
-    const texture = device.createTexture({
-      label: "waves",
-      format: "rgba16float",
-      size: [PAINT_SIZE, PAINT_SIZE],
-      mipLevelCount: mips,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
-    });
-    const module = device.createShaderModule({ label: "waves", code: paintShader });
-    const encoder = device.createCommandEncoder({ label: "waves" });
-    const pass = encoder.beginComputePass();
-    const level = (baseMipLevel: number): GPUTextureView =>
-      texture.createView({ baseMipLevel, mipLevelCount: 1 });
-    const run = (entryPoint: string, mip: number, pipeline: GPUComputePipeline): void => {
-      pass.setPipeline(pipeline);
-      const entries = [{ binding: 0, resource: level(mip) }];
-      if (entryPoint === "shrink") entries.push({ binding: 1, resource: level(mip - 1) });
-      pass.setBindGroup(
-        0,
-        device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries }),
-      );
-      const n = Math.ceil((PAINT_SIZE >> mip) / 8);
-      pass.dispatchWorkgroups(n, n);
-    };
-    const pipeline = (entryPoint: string): GPUComputePipeline =>
-      device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
-    run("paint", 0, pipeline("paint"));
-    const shrink = pipeline("shrink");
-    for (let mip = 1; mip < mips; mip++) run("shrink", mip, shrink);
-    pass.end();
-    device.queue.submit([encoder.finish()]);
-    return texture;
-  }
 
   /** Made with the first water. */
   function create() {
@@ -202,7 +203,7 @@ export function createWater(
       });
     return {
       layout,
-      waves: paint(),
+      waves: paintWaves(device),
       sampler: device.createSampler({
         addressModeU: "repeat",
         addressModeV: "repeat",

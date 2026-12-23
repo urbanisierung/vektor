@@ -16,6 +16,10 @@ export interface World {
   weather: Readonly<Weather>;
   textures: MaterialTextures;
   params: URLSearchParams;
+  /** The photo mode stops time with it. */
+  session?: { paused: boolean };
+  /** What covers the land, see `Area` in packages/newyork: for moving maps. */
+  cover?: Uint8Array;
 }
 /** What a machine is made with. */
 export interface Making extends World {
@@ -31,11 +35,15 @@ export function createAircraft(world: World) {
   const rig = createRig(engine, craft);
   const making: Making = { ...world, craft, rig };
   // Outside, then the cabin; both on one rig.
-  const parts = [createKite(making), createCabin()];
+  const parts = [createKite(making), createCabin(making)];
+  // Seconds that the photo mode has held the clock.
+  let held = 0;
   return {
     craft,
+    camera,
     update(dt: number, time: number): void {
-      read(dt, time);
+      if (camera.frozen) held += dt;
+      read(camera.frozen ? 0 : dt, time - held);
       camera.update(dt);
       for (const part of parts) part.update();
       rig.update();

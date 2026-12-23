@@ -204,6 +204,7 @@ export async function createEngine({
     bend,
     addWater: outdoor.addWater,
     addCityBlock: outdoor.addCityBlock,
+    addStreetTile: outdoor.addStreetTile,
     addPane: panes.add,
     addCrowd: outdoor.addCrowd,
     addSkin: outdoor.addSkin,

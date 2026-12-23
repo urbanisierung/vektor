@@ -11,7 +11,9 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   /** Row houses to the horizon. */
   brooklyn: { eye: [-1500, 260, 6400], at: [800, 20, 9000] },
   /** Fronts from close by: row houses, old walk-ups with shops, towers over an avenue. */
-  stoops: { eye: [-870, 32, 6480], at: [-790, 8, 6560] },
+  stoops: { eye: [-880, 60, 6470], at: [-780, 8, 6570] },
+  roofs: { eye: [-1390, 95, 900], at: [-1230, 15, 1090] },
+  tanks: { eye: [-1330, 150, -900], at: [-1130, 70, -1120] },
   walkups: { eye: [-1330, 34, 960], at: [-1240, 10, 1040] },
   avenue: { eye: [-1130, 95, -2150], at: [-1010, 60, -2420] },
   bridges: { eye: [-2700, 220, 4300], at: [-1900, 60, 2300] },

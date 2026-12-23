@@ -1,7 +1,7 @@
 //! What covers the ground of a tile, every four metres: the map's areas and runways, cut out as the picture has them.
 
 use crate::city::{RUNWAY, SECTIONS, TILE};
-use crate::maths::{floor, sqrt};
+use crate::maths::sqrt;
 
 /// Cells a side, each `CELL` metres.
 pub const CELLS: usize = 256;
@@ -44,7 +44,7 @@ pub struct Brush {
 
 /// The first line of cells' middles at or beyond a place.
 fn line_at(v: f32) -> usize {
-    (floor(v / CELL + 0.5).max(0.0) as usize).min(CELLS)
+    ((v / CELL + 0.5).max(0.0) as usize).min(CELLS)
 }
 
 impl Default for Brush {

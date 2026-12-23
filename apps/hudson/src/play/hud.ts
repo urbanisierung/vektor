@@ -1,5 +1,5 @@
 /** Next to nothing on screen: numbers that fade, quiet signs, hints, a sight, and the map's credit. */
-import { Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
+import { Flag, Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
 import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
 import type { Settings, Sight } from "./api";
@@ -122,9 +122,12 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
     }
     const press = !look ? "" : state.touching() ? "Photo button when ready" : "C when ready";
     if (press !== jobKey) jobPhoto.textContent = jobKey = press;
-    // The tour flies by itself.
-    jobLine.hidden = task.kind === "tour";
-    if (jobLine.hidden) return;
+    if (task.kind === "tour") {
+      const flying = (sim.words[World.flags]! & Flag.autopilot) !== 0;
+      const line = flying ? "Flying by itself. Move the stick to take over." : "You are flying.";
+      if (jobLine.textContent !== line) jobLine.textContent = line;
+      return;
+    }
     toGoal(to, f[Plane.pos]!, f[Plane.pos + 2]!, f[Plane.target]!, f[Plane.target + 2]!);
     const distance = f[Plane.taskDistance]!;
     const far = Math.round(distance / 100);
