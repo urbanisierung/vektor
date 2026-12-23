@@ -73,7 +73,7 @@ export async function create(
       engine.lights.count = 0;
       aircraft.update(dt, time);
       bench?.fly();
-      stream?.update();
+      if (!still) stream?.update(); // `settle` has loaded all that a still shows
       for (const part of parts) part.update(dt, time);
       play?.update(dt);
     },

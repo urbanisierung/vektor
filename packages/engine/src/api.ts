@@ -151,6 +151,11 @@ export interface Terrain {
   cover: Uint8Array<ArrayBuffer>;
   /** At most 16. With `layer` and `tiling`, as triplanar textures. */
   layers: readonly MaterialId[];
+  /**
+   * A city: the ground is painted from `addStreetTile`, `layers` are not seen, and water shows where the tiles have it.
+   * `cover`: `Area` of packages/newyork every 20 m, 2049 a side, for where no tile is.
+   */
+  streets?: { cover: Uint8Array<ArrayBuffer> };
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
 }
@@ -294,6 +299,58 @@ export interface CityBlock {
   visible: boolean;
   /** Whether it is on the GPU: large ones take a few frames. Until then an older one can stand in for it. */
   readonly ready: boolean;
+  remove(): void;
+}
+
+/** Cells a side of a street tile's `roadCells` and `wallCells`. */
+export const STREET_CELLS = 8;
+/** Samples a side of its `tops`. */
+export const STREET_TOPS = 64;
+/** Samples a side of its `roofs`. */
+export const STREET_ROOFS = 128;
+/**
+ * What lies on the ground of one square of a city. It is painted into maps around the camera (outdoor/streets.ts).
+ * Places are eighths of a metre from `origin` as i16 pairs, x | z << 16. Pieces sorted into cells: cell (i, j) holds
+ * those from `cells[j * STREET_CELLS + i]` up to the next number; a piece lies in the cell of its middle and is at most
+ * 64 m long.
+ */
+export interface StreetTileDesc {
+  /** x and z. */
+  origin: readonly [number, number];
+  /** Metres a side. */
+  size: number;
+  /** Triangles in the order they are painted, 4 words: three corners, `Area` | seed << 8. */
+  areas: Uint32Array<ArrayBuffer>;
+  /** The triangles of water in `areas`: the first, and the first after them. */
+  water: readonly [number, number];
+  /**
+   * Straight pieces, 6 words: from, to; metres / 8 from the start of its stretch to `from` | length of the stretch << 16;
+   * width in quarter metres | kind << 8 | setback at the start << 16 | at the end << 24 (quarter metres, half the
+   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0. A stretch runs from junction to junction.
+   * First the paths (footways, pedestrian streets, tracks of railways), then everything for cars and aircraft.
+   */
+  roads: Uint32Array<ArrayBuffer>;
+  /** Number of pieces in `roads` that are paths. */
+  paths: number;
+  /** STREET_CELLS squared + 1 numbers for the paths, then as many for the rest, both counted from the start of `roads`. */
+  roadCells: Uint32Array<ArrayBuffer>;
+  /** Sports fields and car parks, 5 words: middle; half length | half width << 16 (1/8 m); direction of the length x | z << 16 (i16 / 32767); `Field` | seed << 16; 0. */
+  fields: Uint32Array<ArrayBuffer>;
+  /** Feet of the buildings, 3 words: from, to, height in decimetres | kind of building << 16. */
+  walls: Uint32Array<ArrayBuffer>;
+  wallCells: Uint32Array<ArrayBuffer>;
+  /** Edges between land and water, 3 words: from, to, `Area` of the land beside it. Water is on the right on the way. */
+  shores: Uint32Array<ArrayBuffer>;
+  /** Roads and railways on bridges, 6 words as `roads`; the last one is the height over the sea in decimetres, i16 from | to << 16, 0: on the ground. */
+  decks: Uint32Array<ArrayBuffer>;
+  /** Mean height of the roofs over the sea, 2 metres a step, STREET_TOPS squared, rows along x. */
+  tops: Uint8Array<ArrayBuffer>;
+  /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
+  roofs: Uint32Array<ArrayBuffer>;
+}
+export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4 } as const;
+export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
+export interface StreetTile {
   remove(): void;
 }
 
@@ -772,6 +829,8 @@ export interface Engine {
   addWater(water: WaterDesc): Water;
   /** Buildings by the hundred thousand, see outdoor/city.ts. */
   addCityBlock(block: CityBlockDesc): CityBlock;
+  /** What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts. */
+  addStreetTile(tile: StreetTileDesc): StreetTile;
   /** At most MAX_PANES. */
   addPane(pane: PaneDesc): Pane;
   /** Once per world, see outdoor/crowd.ts. */

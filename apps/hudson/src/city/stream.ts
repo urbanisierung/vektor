@@ -1,5 +1,5 @@
 /** Which tiles of the city are here, and how much of each: `buildBlock` has four levels, one per ring. */
-import { CITY_REACH, type CityBlock, type Engine } from "@vektor/engine";
+import { CITY_REACH, type CityBlock, type Engine, type StreetTile } from "@vektor/engine";
 import type { City } from "@vektor/hudson-wasm";
 import {
   COLUMNS,
@@ -27,6 +27,8 @@ interface Held {
   block: CityBlock | null;
   /** On its way to the GPU: until then `old` is shown. */
   old: CityBlock | null;
+  /** Null in the farthest ring: there the land's own cover is enough. */
+  ground: StreetTile | null;
   ordered: boolean;
   solid: boolean;
 }
@@ -48,6 +50,7 @@ export function createStream(engine: Engine, city: City) {
     ring: -1,
     block: null,
     old: null,
+    ground: null,
     ordered: false,
     solid: false,
   }));
@@ -60,6 +63,10 @@ export function createStream(engine: Engine, city: City) {
   const failed = new Set<number>();
   let busy = 0;
   let frame = 0;
+  // For stills in a hurry: `?reach=1500` loads no more than that, `?bare` leaves the buildings out.
+  const wishes = new URLSearchParams(location.search);
+  const reach = Number(wishes.get("reach") ?? Infinity);
+  const bare = wishes.has("bare");
 
   let skyline = false; // the far ring is here, or has to be loaded tile by tile
   const swapping: Held[] = [];
@@ -93,7 +100,7 @@ export function createStream(engine: Engine, city: City) {
       else for (const tile of held) if (tile.ring < 0) tile.ring = 3; // most have nothing tall
       for (const { id, block } of data.skyline) {
         const tile = held[id]!;
-        if (tile.ring === 3 && !tile.block) tile.block = engine.addCityBlock(block);
+        if (tile.ring === 3 && !tile.block && !bare) tile.block = engine.addCityBlock(block);
       }
       skyline = true;
       return;
@@ -108,7 +115,9 @@ export function createStream(engine: Engine, city: City) {
       failed.add(data.id);
       return;
     }
-    show(tile, data.block && engine.addCityBlock(data.block));
+    show(tile, data.block && !bare ? engine.addCityBlock(data.block) : null);
+    tile.ground?.remove();
+    tile.ground = data.ground && engine.addStreetTile(data.ground);
     tile.ring = ring;
     if (data.raw) {
       city.tile(data.id % COLUMNS, Math.floor(data.id / COLUMNS), data.raw);
@@ -132,11 +141,13 @@ export function createStream(engine: Engine, city: City) {
       const dx = (column + 0.5) * TILE - HALF - x;
       const dz = (row + 0.5) * TILE - HALF - z;
       const distance = Math.hypot(dx, dz);
-      const ring = ringOf(rings, distance, tile.ring);
+      const ring = distance > reach ? -1 : ringOf(rings, distance, tile.ring);
       const solid = Math.max(Math.abs(dx), Math.abs(dz)) < (SOLID + 0.5) * TILE;
       if (!solid) tile.solid = false;
       if (ring < 0 && !tile.ordered) {
         show(tile, null);
+        tile.ground?.remove();
+        tile.ground = null;
         tile.ring = -1;
       }
       if (ring < 0 || tile.ordered || failed.has(id)) continue;
