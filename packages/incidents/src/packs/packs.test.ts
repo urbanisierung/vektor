@@ -37,6 +37,7 @@ for (const incident of incidents) {
       problems: incident.problems.filter((p) => !waits(p)),
     });
     expect(report.findings).toEqual([]);
-  });
+    // Ten problems, and for each alternative all the problems before it once more.
+  }, 300_000);
   for (const p of incident.problems.filter(waits)) test.todo(`${p.id} waits for: ${p.waitsFor}`);
 }

@@ -594,7 +594,7 @@ export const FIRST_DAY: Incident = {
       settle: 45,
       symptoms: [
         { that: backend, path: "status.unavailableReplicas", atLeast: 1 },
-        { run: "kubectl get events -n console", prints: "Insufficient cpu" },
+        { run: "kubectl get pods -n console -l app=console-backend", prints: "Pending" },
       ],
       goal: [
         { that: backend, path: "status.readyReplicas", atLeast: 6 },
@@ -608,7 +608,6 @@ export const FIRST_DAY: Incident = {
         "kubectl logs -n console deployment/toast-gpt",
         "kubectl scale deployment toast-gpt toast-gpt-opinions -n console --replicas=0",
       ],
-      alternatives: [["kubectl delete deployment toast-gpt -n console"]],
       teaches: ["events"],
       pages: ["ada-events"],
       hints: [
@@ -742,7 +741,6 @@ export const FIRST_DAY: Incident = {
         "kubectl delete configmap badge-printer-lock -n console",
         "kubectl delete pod -n console -l app=badge-printer",
       ],
-      alternatives: [["kubectl delete configmap badge-printer-lock -n console"]],
       teaches: ["logs-previous"],
       pages: ["ada-previous"],
       hints: [
