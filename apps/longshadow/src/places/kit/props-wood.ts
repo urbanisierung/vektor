@@ -22,6 +22,7 @@ const REPEAT = {
   rope: 0.3,
   glass: 1,
   cloth: 0.6,
+  curtain: 0.6,
 } as const;
 export type Name = keyof typeof REPEAT;
 
