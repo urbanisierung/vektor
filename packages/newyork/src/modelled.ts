@@ -1,2 +1,2 @@
 /** Ids of landmarks.json that apps/hudson/src/landmarks draws: buildings and roads with these marks are left out of the picture. */
-export const MODELLED: ReadonlySet<number> = new Set<number>([1]);
+export const MODELLED: ReadonlySet<number> = new Set<number>([1, 20]);

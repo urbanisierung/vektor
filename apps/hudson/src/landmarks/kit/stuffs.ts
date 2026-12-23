@@ -20,6 +20,15 @@ const LAMP = { baseColor: [0.5, 0.5, 0.48], atNight: true } as const;
 const LINE = { lines: true, roughness: 0.6 } as const;
 /** Light behind windows, as strong as a room looks from outside. */
 const ROOMS = [1.5, 1.5, 1.5] as const;
+/** A flat glow has no folds, so a statue is split by how much light its parts get: `Shape.part`. */
+const copperLit = (r: number, g: number, b: number) =>
+  ({
+    ...plain("lm-copper", 5),
+    baseColor: [0.31, 0.46, 0.39],
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
 const plain = (surface: string, size: number) => ({
   surface,
   repeat: [size, size] as const,
@@ -91,6 +100,20 @@ const table = {
     atNight: true,
     emissive: [2.6, 2.1, 1.5],
   },
+  floodStoneDim: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [0.2, 0.15, 0.1],
+  },
+  floodStoneMid: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [0.62, 0.47, 0.32],
+  },
   floodCopper: {
     ...plain("lm-copper", 5),
     baseColor: [0.27, 0.46, 0.38],
@@ -98,12 +121,23 @@ const table = {
     atNight: true,
     emissive: [2.2, 2.2, 1.9],
   },
+  floodCopperDim: copperLit(0.16, 0.12, 0.12),
+  floodCopperMid: copperLit(0.58, 0.43, 0.42),
+  floodCopperBright: copperLit(1.5, 1.08, 1.02),
   floodGranite: {
     ...plain("lm-granite", 4),
     baseColor: [0.4, 0.36, 0.3],
     lit: true,
     atNight: true,
     emissive: [2, 1.6, 1.1],
+  },
+  floodGold: {
+    baseColor: [0.9, 0.6, 0.2],
+    roughness: 0.3,
+    metallic: 1,
+    lit: true,
+    atNight: true,
+    emissive: [7, 6, 4],
   },
   lampWhite: { baseColor: [0.6, 0.6, 0.6], roughness: 0.4, atNight: true, emissive: [9, 8.6, 7.8] },
   lampWarm: {

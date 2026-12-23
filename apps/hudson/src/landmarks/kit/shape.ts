@@ -415,6 +415,25 @@ export class Shape {
     return this;
   }
 
+  /** Those triangles of another shape whose middle normal `keep` wants. */
+  part({ vertices, indices }: MeshData, keep: (normal: V3) => boolean): this {
+    const ids = new Map<number, number>();
+    const put = (i: number): number => {
+      let id = ids.get(i);
+      if (id === undefined) {
+        ids.set(i, (id = this.vertices.length / 8));
+        this.vertices.push(...vertices.subarray(i * 8, i * 8 + 8));
+      }
+      return id;
+    };
+    for (let i = 0; i < indices.length; i += 3) {
+      const three = [...indices.subarray(i, i + 3)];
+      const of = (k: number): number => three.reduce((sum, v) => sum + vertices[v * 8 + k]! / 3, 0);
+      if (keep([of(3), of(4), of(5)])) this.indices.push(...three.map(put));
+    }
+    return this;
+  }
+
   build(): MeshData {
     return { vertices: new Float32Array(this.vertices), indices: new Uint32Array(this.indices) };
   }
