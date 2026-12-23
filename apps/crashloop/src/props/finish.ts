@@ -46,6 +46,8 @@ export const FINISHES = {
   chocolate: { ...plain(0.06, 0.022, 0.01, 0.3), clearcoat: 0.5 },
   toast: plain(0.55, 0.3, 0.1, 0.9),
   tape: plain(0.62, 0.58, 0.42, 0.3),
+  /** Domes and cases. Transparent, so never below a picture. */
+  glass: { ...plain(0.55, 0.68, 0.72, 0.04), opacity: 0.16 },
   redLight: { baseColor: [0, 0, 0], emissive: [6, 0.25, 0.1] },
   greenLight: { baseColor: [0, 0, 0], emissive: [0.2, 4, 0.5] },
   amberLight: { baseColor: [0, 0, 0], emissive: [5, 2, 0.2] },
