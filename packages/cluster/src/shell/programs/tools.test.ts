@@ -296,3 +296,21 @@ test("openssl", async () => {
   );
   expect((await run("openssl genrsa")).code).toBe(1);
 });
+
+test("vaultCli answers inside the vault's own pod", async () => {
+  const { vaultCli } = await import("./vault");
+  const asked: string[] = [];
+  const container = {
+    env: {},
+    memory: {},
+    file: () => undefined,
+    dial: (host: string, port: number) => {
+      asked.push(`${host}:${port}`);
+      return { status: 200, body: JSON.stringify({ type: "shamir", sealed: true, t: 3, n: 5 }) };
+    },
+  };
+  const result = vaultCli(container as unknown as Parameters<typeof vaultCli>[0], ["status"], "");
+  expect(asked).toEqual(["localhost:8200"]);
+  expect(result.code).toBe(2);
+  expect(result.stdout).toMatch(/Sealed +true/);
+});

@@ -7,3 +7,4 @@ export { START } from "./util/time";
 export { createTerminal, type TerminalOptions } from "./shell";
 export { helmRelease, type Release } from "./shell/programs/helm";
 export { certificatePem, readCertificate } from "./shell/programs/pem";
+export { vaultCli } from "./shell/programs/vault";

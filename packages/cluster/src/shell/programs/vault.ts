@@ -1,4 +1,5 @@
 /** The `vault` CLI, speaking Vault's HTTP API. */
+import type { Container, Output } from "../../api";
 import type { Builtin, Context } from "../types";
 
 const DEFAULT_ADDR = "http://vault.platform:8200";
@@ -299,3 +300,24 @@ export const vault: Builtin = (args, context) => {
     return error.code;
   }
 };
+
+/**
+ * The same CLI inside the vault's own pod, for the app's `programs`:
+ * `kubectl exec -n platform vault-0 -- vault status`. The token of a login lasts as long as the pod.
+ */
+export function vaultCli(c: Container, args: readonly string[], stdin: string): Output {
+  const result = { code: 0, stdout: "", stderr: "" };
+  const inside = {
+    cluster: { dial: (_from: unknown, ...to: Parameters<Container["dial"]>) => c.dial(...to) },
+    env: { VAULT_ADDR: "http://127.0.0.1:8200", HOME: "/home/vault", ...c.env },
+    stdin,
+    pod: "",
+    file: (path: string) =>
+      (c.memory[`file:${path}`] as string | undefined) ?? c.file(path) ?? null,
+    writeFile: (path: string, text: string) => (c.memory[`file:${path}`] = text),
+    write: (fd: 1 | 2, text: string) => (result[fd === 1 ? "stdout" : "stderr"] += text),
+  };
+  // Only these parts of a terminal are used.
+  result.code = vault([...args], inside as unknown as Context) as number;
+  return result;
+}
