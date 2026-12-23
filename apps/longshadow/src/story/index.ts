@@ -271,7 +271,14 @@ export function createStory(
       }
       voice.left = 1.6 + 0.055 * text.length;
     }
-    if (!voiceShown) view.voice(voice.of.who, voice.of.say[voice.line]);
+    if (!voiceShown) {
+      // After a talk it may no longer be true.
+      if (!holds(voice.of.when, world)) {
+        voice = null;
+        return view.voice(null);
+      }
+      view.voice(voice.of.who, voice.of.say[voice.line]);
+    }
     voiceShown = true;
   };
 
