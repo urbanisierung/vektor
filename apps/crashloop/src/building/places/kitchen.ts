@@ -5,6 +5,7 @@ import { chair, duct, lockers, piece, plant, sprinklers, table, tipped, vent } f
 import type { RoomKit } from "../kit";
 import { downlight, pendant } from "../lamps";
 import { type Design, solid } from "./design";
+import { neon } from "./signs";
 
 const Y = 4;
 const STOOLS = [5, 6.3, 8.6, 10.1] as const;
@@ -251,6 +252,7 @@ function corner(r: RoomKit): void {
 }
 
 function build(r: RoomKit): void {
+  neon(r, "TOAST", [17.97, Y + 2.45, 9.6], "-x", 0.62, [1, 0.32, 0.1]);
   const { m } = r;
   corner(r);
   fridge(r);

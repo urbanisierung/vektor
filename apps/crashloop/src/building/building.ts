@@ -51,7 +51,7 @@ export function createBuilding(
   );
   const kit = new Kit(engine);
   buildShell(kit, solids);
-  if (!only) buildOutside(kit);
+  buildOutside(kit);
   const parts: Part[] = [];
   AREAS.forEach((area, room) => {
     if (only && only !== area.id) return;

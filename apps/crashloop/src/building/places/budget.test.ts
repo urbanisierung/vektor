@@ -35,5 +35,5 @@ test("lamps and triangles stay within the budget, place by place and together", 
   moods.update(0.1, 0.1);
   // What is left of the engine's 256 is for machines and props.
   expect(kit.lamps.length).toBe(engine.lights.count);
-  expect(kit.lamps.length).toBeLessThanOrEqual(232);
+  expect(kit.lamps.length).toBeLessThanOrEqual(236);
 });

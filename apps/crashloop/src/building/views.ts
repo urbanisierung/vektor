@@ -5,6 +5,7 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   desk: { eye: [20, 5.7, 3.4], at: [25.5, 4.9, 11] },
   lobby: { eye: [6.5, 2, 5], at: [-3, 2.2, 19] },
   lobbyin: { eye: [1.5, 1.7, 20.4], at: [-1, 2.6, 8] },
+  toaster: { eye: [-1, 1.7, 17.4], at: [0.5, 4.3, 6.5] },
   lobbylounge: { eye: [-2.4, 1.7, 15.6], at: [-6.6, 0.8, 21] },
   lobbyside: { eye: [1.8, 2.2, 5], at: [7.5, 1.4, 17] },
   consoledesks: { eye: [27.6, 2.1, 14.6], at: [15, 0.9, 20.4] },

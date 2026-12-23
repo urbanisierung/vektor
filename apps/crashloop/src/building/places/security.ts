@@ -7,6 +7,7 @@ import { Duty } from "../kit";
 import { panel, shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, type Part, solid } from "./design";
+import { neon } from "./signs";
 
 const Y = 4;
 const [X0, X1, Z0, Z1] = [9.3, 20, -12, -2.3];
@@ -554,6 +555,7 @@ export const security: Design = {
     solid(X0, Y, -6.15, 9.92, Y + 0.87, -5.55),
   ],
   build(r) {
+    neon(r, "TRUST NOBODY", [14.6, Y + 2.6, -11.97], "+z", 0.6, [1, 0.1, 0.55]);
     desk(r);
     interrogation(r);
     officeChair(r, [16.8, Y, -6.05], 0.25, r.m.leather);

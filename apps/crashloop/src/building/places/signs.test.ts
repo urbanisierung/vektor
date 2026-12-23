@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { popped } from "./toaster";
+import { popped } from "./signs";
 
 test("the toast jumps up, settles, and goes down again", () => {
   expect(popped(0)).toBe(0);
