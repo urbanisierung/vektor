@@ -229,7 +229,7 @@ export function createLamps(kit: Kit, p: Palette): Part {
     [-10.5, 3],
     [-10.5, 13],
   ] as const) {
-    track(L, x < -14 ? -18.6 : -9, z + 0.3, [x, 1.1, z], WARM, 18, { outer: 0.4 });
+    track(L, x < -14 ? -18.6 : -9, z + 0.3, [x, 1.1, z], WARM, 26, { outer: 0.42 });
   }
   track(L, -15.4, 9.3, [-14, 1.5, 7.55], SOFT, 20, { outer: 0.62, shadow: true });
   track(L, -12, 5, [-14, 1.5, 7.25], SOFT, 14, { outer: 0.62 });
@@ -244,7 +244,7 @@ export function createLamps(kit: Kit, p: Palette): Part {
     [10.5, 3],
     [10.5, 13],
   ] as const) {
-    track(R, x > 14 ? 18.6 : 9, z + 0.3, [x, 1.1, z], SOFT, 17, { outer: 0.4 });
+    track(R, x > 14 ? 18.6 : 9, z + 0.3, [x, 1.1, z], SOFT, 27, { outer: 0.42 });
   }
   track(R, 15.6, 10.6, [12.55, 1.5, 10.6], SOFT, 16, { outer: 0.6 });
   track(R, 9, 10.6, [12.25, 1.5, 10.6], SOFT, 16, { outer: 0.55 });
@@ -268,9 +268,9 @@ export function createLamps(kit: Kit, p: Palette): Part {
     });
   });
   for (const [room, x, z, k] of [
-    [Room.upperWest, -11, 4, 16],
-    [Room.upperWest, -11, 11, 16],
-    [Room.upperWest, -17.5, 7.5, 16],
+    [Room.upperWest, -11, 4, 32],
+    [Room.upperWest, -11, 11, 32],
+    [Room.upperWest, -17.5, 7.5, 32],
     [Room.upperEast, 10.5, 12.5, 18],
     [Room.upperEast, 17.5, 5, 15],
     [Room.upperNorthEast, 10.5, -4, 16],
@@ -293,9 +293,9 @@ export function createLamps(kit: Kit, p: Palette): Part {
   }
 
   // ---- Server room: blue tubes over the aisles and the glow between the racks ----
-  for (const z of [-8.2, -5.6, -3]) tube(Room.server, [-12, 0, z], 1.2, BLUE, 30, 5.2);
-  tube(Room.server, [-17, 0, -6], 0.9, BLUE, 22, 5.2);
-  spot(Room.server, [-8.3, 3.55, -6], [-13, 0.3, -5.4], COLD, 24, {
+  for (const z of [-8.2, -5.6, -3]) tube(Room.server, [-12, 0, z], 1.2, BLUE, 56, 6);
+  tube(Room.server, [-17, 0, -6], 0.9, BLUE, 42, 6);
+  spot(Room.server, [-8.3, 3.55, -6], [-13, 0.3, -5.4], COLD, 46, {
     shadow: true,
     outer: 0.75,
     ceiling: 3.8,
@@ -309,9 +309,9 @@ export function createLamps(kit: Kit, p: Palette): Part {
   });
 
   // ---- Vault: cold light ----
-  for (const z of [-8.2, -3]) tube(Room.vault, [11.8, 0, z], 0.9, COLD, 13, 4.8);
-  tube(Room.vault, [16.2, 0, -8.2], 0.7, COLD, 10, 4.8);
-  spot(Room.vault, [15.6, 3.6, -3.4], [18.9, 1.1, -3.4], COLD, 30, {
+  for (const z of [-8.2, -3]) tube(Room.vault, [11.8, 0, z], 0.9, COLD, 20, 5.4);
+  tube(Room.vault, [16.2, 0, -8.2], 0.7, COLD, 16, 5.4);
+  spot(Room.vault, [15.6, 3.6, -3.4], [18.9, 1.1, -3.4], COLD, 42, {
     shadow: true,
     outer: 0.55,
     ceiling: 3.8,

@@ -114,7 +114,9 @@ impl Host for Heist {
             out[7..10].copy_from_slice(&shot.end().to_array());
             out[10] = who.map_or(0.0, |seat| seat as f32 + 1.0);
             out[11] = f32::from(b.charge) / f32::from(weapon::CHARGE);
-            out[12] = 1.0 - f32::from(b.emp) / f32::from(weapon::EMP_COOLDOWN);
+            // A guard has one charge for all their nodes.
+            let emp = who.map_or(b.emp, |seat| to.operators[seat].emp);
+            out[12] = 1.0 - f32::from(emp) / f32::from(weapon::EMP_COOLDOWN);
         }
         for (i, out) in rovers.chunks_exact_mut(ROVER).enumerate() {
             let who = operator(TURRETS + i);
