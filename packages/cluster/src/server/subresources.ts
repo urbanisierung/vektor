@@ -1,14 +1,15 @@
 import type { Manifest } from "../api";
 import type { Kubelet } from "../kubelet/kubelet";
-import { ACCOUNT } from "../rbac/authorize";
+import { issue } from "../rbac/token";
 import type { Kind } from "../store/kinds";
 import { patched } from "../patch";
 import { disruption } from "../control/disruption";
+import { isTrue, withCondition } from "../store/conditions";
 import type { Store } from "../store/store";
 import { selector } from "../tables/column";
 import type { Json } from "../util/json";
 import { iso } from "../util/time";
-import { StatusError } from "./errors";
+import { invalid, StatusError } from "./errors";
 import type { Objects } from "./objects";
 import { json, type Request, type Response, text } from "./request";
 import { Pipe } from "./stream";
@@ -69,9 +70,19 @@ export const SUBRESOURCES: Record<string, Handler> = {
 
   eviction({ store, objects }, kind, pod, r) {
     const options = r.body ? JSON.parse(r.body).deleteOptions : undefined;
-    for (const budget of store.list("poddisruptionbudget", pod.metadata.namespace)) {
-      const { covers, allowed, healthy, needed } = disruption(store, budget, pod);
-      if (!covers || allowed > 0) continue;
+    const budgets = store
+      .list("poddisruptionbudget", pod.metadata.namespace)
+      .map((budget) => ({ budget, ...disruption(store, budget, pod) }))
+      .filter((b) => b.covers);
+    if (budgets.length > 1)
+      throw new StatusError(
+        500,
+        "InternalError",
+        "This pod has more than one PodDisruptionBudget, which the eviction subresource does not support.",
+      );
+    for (const { budget, allowed, healthy, needed } of budgets) {
+      // A pod that is not ready may go while the others are enough.
+      if (allowed > 0 || (!isTrue(pod, "Ready") && healthy >= needed)) continue;
       const { name } = budget.metadata;
       throw new StatusError(
         429,
@@ -87,7 +98,18 @@ export const SUBRESOURCES: Record<string, Handler> = {
         },
       );
     }
-    objects.delete(kind, pod, { grace: options?.gracePeriodSeconds });
+    const conditions = withCondition(
+      pod["status"]?.conditions,
+      {
+        type: "DisruptionTarget",
+        status: "True",
+        reason: "EvictionByEvictionAPI",
+        message: "Eviction API: evicting",
+      },
+      store.now,
+    );
+    const marked = store.status(pod, { ...pod["status"], conditions });
+    objects.delete(kind, marked, { grace: options?.gracePeriodSeconds });
     return json(
       { kind: "Status", apiVersion: "v1", metadata: {}, status: "Success", code: 201 },
       201,
@@ -100,15 +122,32 @@ export const SUBRESOURCES: Record<string, Handler> = {
     return json(kubelet.exec(pod, query.get("container") ?? undefined, argv, body));
   },
 
-  token({ store }, _kind, account, { body }) {
-    const seconds = JSON.parse(body || "{}").spec?.expirationSeconds ?? 3600;
+  token({ store }, kind, account, { body }) {
+    const asked = JSON.parse(body || "{}").spec ?? {};
+    const seconds: number = asked.expirationSeconds ?? 3600;
+    if (seconds < 600)
+      throw invalid(
+        { ...kind, kind: "TokenRequest", group: "authentication.k8s.io" },
+        account.metadata.name,
+        [
+          {
+            field: "spec.expirationSeconds",
+            message: `Invalid value: ${seconds}: may not specify a duration less than 10 minutes`,
+          },
+        ],
+      );
     return json(
       {
         kind: "TokenRequest",
         apiVersion: "authentication.k8s.io/v1",
         metadata: { name: account.metadata.name, namespace: account.metadata.namespace },
         status: {
-          token: `${ACCOUNT}${account.metadata.namespace}:${account.metadata.name}`,
+          token: issue(store, {
+            namespace: account.metadata.namespace!,
+            account: account.metadata.name,
+            seconds,
+            audiences: asked.audiences,
+          }),
           expirationTimestamp: iso(store.now + seconds),
         },
       },

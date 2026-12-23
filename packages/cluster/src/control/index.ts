@@ -6,6 +6,7 @@ import { budgets } from "./disruption";
 import { edge } from "./edge";
 import { endpoints } from "./endpoints";
 import { garbage } from "./garbage";
+import { autoscaler } from "./hpa";
 import { job } from "./job";
 import type { Controller, Core } from "./loop";
 import { namespaces } from "./namespace";
@@ -27,6 +28,7 @@ const ALL: readonly ((core: Core) => Controller)[] = [
   replicaSet,
   statefulSet,
   daemonSet,
+  autoscaler,
   scheduler,
   endpoints,
   edge,

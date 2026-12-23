@@ -66,9 +66,10 @@ const template = (spec: Json): void => {
 
 const job = (spec: Json): void => {
   template(spec);
+  // Neither given: one run. Only `parallelism`: a work queue without a count.
+  if (spec.parallelism === undefined) spec.completions ??= 1;
   fill(spec, {
     parallelism: 1,
-    completions: 1,
     backoffLimit: 6,
     completionMode: "NonIndexed",
     suspend: false,
@@ -150,6 +151,23 @@ const BY_KIND: Record<string, (o: Json) => void> = {
       (o.data ??= {})[key] = encode(String(value));
     delete o.stringData;
   },
+  HorizontalPodAutoscaler({ spec }) {
+    spec.minReplicas ??= 1;
+    spec.metrics ??= [
+      {
+        type: "Resource",
+        resource: { name: "cpu", target: { type: "Utilization", averageUtilization: 80 } },
+      },
+    ];
+    if (spec.behavior) scaling(spec.behavior);
+  },
+  LimitRange({ spec }) {
+    for (const item of spec?.limits ?? []) {
+      if (item.type !== "Container") continue;
+      fill((item.default ??= {}), item.max ?? {});
+      fill((item.defaultRequest ??= {}), { ...item.min, ...item.default });
+    }
+  },
   PersistentVolumeClaim({ spec }) {
     spec.volumeMode ??= "Filesystem";
   },
@@ -173,6 +191,18 @@ const BY_KIND: Record<string, (o: Json) => void> = {
   RoleBinding: subjects,
   ClusterRoleBinding: subjects,
 };
+
+const rule = (type: string, value: number): Json => ({ type, value, periodSeconds: 15 });
+
+/** What a `behavior` of an autoscaler leaves open. */
+function scaling(behavior: Json): void {
+  fill((behavior.scaleUp ??= {}), {
+    stabilizationWindowSeconds: 0,
+    selectPolicy: "Max",
+    policies: [rule("Pods", 4), rule("Percent", 100)],
+  });
+  fill((behavior.scaleDown ??= {}), { selectPolicy: "Max", policies: [rule("Percent", 100)] });
+}
 
 function subjects(o: Json): void {
   o.roleRef.apiGroup ??= "rbac.authorization.k8s.io";

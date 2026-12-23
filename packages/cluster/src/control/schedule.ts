@@ -69,8 +69,47 @@ export function cronError(schedule: string): string | undefined {
   }
 }
 
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+/** What the clocks of a zone say at `t`, as if it were UTC. */
+function wall(t: number, zone: string): number {
+  let clock = clocks.get(zone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+    clocks.set(zone, clock);
+  }
+  const part = Object.fromEntries(clock.formatToParts(t).map((p) => [p.type, Number(p.value)]));
+  return Date.UTC(
+    part["year"]!,
+    part["month"]! - 1,
+    part["day"]!,
+    part["hour"]!,
+    part["minute"]!,
+    part["second"]!,
+  );
+}
+
+/** False for a zone that there is not. */
+export function knownZone(zone: string): boolean {
+  try {
+    wall(START, zone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The first second after `now` at which the schedule is due. Undefined when it never is. */
-export function nextRun(schedule: string, now: number): number | undefined {
+export function nextRun(schedule: string, now: number, zone?: string): number | undefined {
   const { fields, anyDay } = parse(schedule);
   const [minutes, hours, days, months, weekdays] = fields as [
     Set<number>,
@@ -79,7 +118,9 @@ export function nextRun(schedule: string, now: number): number | undefined {
     Set<number>,
     Set<number>,
   ];
-  const first = START + (Math.floor(now / 60) + 1) * 60_000;
+  const after = START + (Math.floor(now / 60) + 1) * 60_000;
+  const offset = zone ? wall(after, zone) - after : 0;
+  const first = after + offset;
   const end = first + 5 * 366 * 86_400_000;
   for (let t = first; t < end;) {
     const d = new Date(t);
@@ -89,7 +130,7 @@ export function nextRun(schedule: string, now: number): number | undefined {
       t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
     else if (!hours.has(d.getUTCHours())) t += (60 - d.getUTCMinutes()) * 60_000;
     else if (!minutes.has(d.getUTCMinutes())) t += 60_000;
-    else return (t - START) / 1000;
+    else return (t - (zone ? wall(t - offset, zone) - (t - offset) : 0) - START) / 1000;
   }
   return undefined;
 }
