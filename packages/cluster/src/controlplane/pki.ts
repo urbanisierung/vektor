@@ -138,6 +138,9 @@ export function kubeletFiles(node: string): Promised {
   };
 }
 
+/** Instead of TLS: a client sends its certificate as a token, this word and base64 of the PEM. */
+export const CERTIFICATE = "certificate.";
+
 /** Name and groups that a client certificate stands for; undefined for one of another authority. */
 export function userOfCertificate(pem: string): { name: string; groups: string[] } | undefined {
   const read = readCertificate(pem);

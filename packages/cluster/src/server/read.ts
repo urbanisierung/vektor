@@ -39,8 +39,9 @@ export function list(
   kind: Kind,
   namespace: string | undefined,
   r: Request,
+  objects = store.list(kind.singular, namespace),
 ): Response {
-  const all = store.list(kind.singular, namespace).filter(filter(r.query)).toSorted(byKey);
+  const all = objects.filter(filter(r.query)).toSorted(byKey);
   const from = Number(r.query.get("continue") ?? 0);
   const limit = Number(r.query.get("limit") ?? 0) || Infinity;
   const items = all.slice(from, from + limit);

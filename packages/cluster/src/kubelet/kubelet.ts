@@ -394,6 +394,9 @@ export class Kubelet {
     }
     return { error: "refused" };
   }
+  address(node: string): string {
+    return nodeAddress(this.nodes.get(node)?.index ?? 0);
+  }
   /** The power is off. */
   dead(node: string): boolean {
     return this.nodes.get(node)?.mode === "dead";

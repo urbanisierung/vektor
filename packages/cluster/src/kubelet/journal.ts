@@ -33,6 +33,15 @@ const API = "https://api.hyperloaf.example:6443";
 /** What the client in the kubelet makes of it: a lost connection, or the answer of the API server. */
 const failure = (method: string, path: string, trouble: string): string =>
   trouble.startsWith("dial") ? `${method} "${API}${path}": ${trouble}` : trouble;
+const CONDITIONS = ["MemoryPressure", "DiskPressure", "PIDPressure", "Ready"];
+/** The patch with which a kubelet reports that nothing has changed. */
+const heartbeat = (now: number): string =>
+  JSON.stringify({
+    status: {
+      "$setElementOrder/conditions": CONDITIONS.map((type) => ({ type })),
+      conditions: CONDITIONS.map((type) => ({ lastHeartbeatTime: iso(now), type })),
+    },
+  });
 const bare = (id = ""): string => id.replace("containerd://", "");
 
 export class Journal implements Notes {
@@ -124,13 +133,21 @@ export class Journal implements Notes {
     const { name } = this.host;
     const trouble = this.trouble();
     if (!trouble) return;
+    // It answers, but takes nothing.
+    const full = trouble.startsWith("etcdserver");
     this.kubelet("E", "kubelet_node_status.go:486", "Error updating node status, will retry", {
-      err: `error getting node "${name}": ${failure("Get", `/api/v1/nodes/${name}?resourceVersion=0&timeout=10s`, trouble)}`,
+      err: full
+        ? `failed to patch status ${JSON.stringify(heartbeat(this.now()))} for node "${name}": ${trouble}`
+        : `error getting node "${name}": ${failure("Get", `/api/v1/nodes/${name}?resourceVersion=0&timeout=10s`, trouble)}`,
     });
     this.kubelet("E", "kubelet_node_status.go:472", "Unable to update node status", {
       err: "update node status exceeds retry count",
     });
-    this.kubelet("E", "controller.go:145", "Failed to ensure lease exists, will retry", {
+    if (full) {
+      this.kubelet("E", "controller.go:260", "Failed to update lease", { err: trouble });
+      return;
+    }
+    this.kubelet("E", "controller.go:208", "Failed to ensure lease exists, will retry", {
       err: failure(
         "Get",
         `/apis/coordination.k8s.io/v1/namespaces/kube-node-lease/leases/${name}?timeout=10s`,

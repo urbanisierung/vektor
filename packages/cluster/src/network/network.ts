@@ -2,16 +2,16 @@
 import { type Hop, type Manifest, MAX_HOPS, type Message, type Ref, type Reply } from "../api";
 import { targetPort } from "../control/endpoints";
 import type { Kubelet } from "../kubelet/kubelet";
-import type { Response } from "../server/request";
 import { isTrue } from "../store/conditions";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
 import { iso } from "../util/time";
-import { PUBLIC_IP } from "./addresses";
+import { nodeAddress, PUBLIC_IP } from "./addresses";
 import { candidates, lookup, readyAddresses } from "./dns";
 import { route, throughNginx } from "./ingress";
 import { type End, permits } from "./policy";
 
+const API_HOST = "api.hyperloaf.example";
 const IP = /^\d+\.\d+\.\d+\.\d+$/;
 /** Deeper than any chain of systems; a circle of them ends here. */
 const DEPTH = 16;
@@ -23,13 +23,13 @@ export type Resolved =
 export class Network {
   private readonly store: Store;
   private readonly kubelet: Kubelet;
-  private readonly api: (message: Message) => Response;
+  private readonly api: (message: Message) => Reply;
   private turn = 0;
   /** Those that wait for an answer, the outermost first. */
   private readonly open: Hop[] = [];
   private past: Hop[] = [];
 
-  constructor(store: Store, kubelet: Kubelet, api: (message: Message) => Response) {
+  constructor(store: Store, kubelet: Kubelet, api: (message: Message) => Reply) {
     this.store = store;
     this.kubelet = kubelet;
     this.api = api;
@@ -87,6 +87,7 @@ export class Network {
   /** `nslookup` and everybody else. From outside there is only the public name server. */
   resolve(from: Manifest | null, host: string): Resolved {
     if (IP.test(host)) return { addresses: [host] };
+    if (host === API_HOST) return { addresses: [nodeAddress(0)] };
     if (host === "localhost") return { addresses: [from?.["status"]?.podIP ?? "127.0.0.1"] };
     const inside = from !== null && from["spec"].dnsPolicy !== "Default";
     if (inside) {
@@ -129,8 +130,7 @@ export class Network {
     const { name, namespace } = service.metadata;
     this.open.at(-1)!.via = `${namespace}/service/${name}`;
     if (namespace === "default" && name === "kubernetes") {
-      const { code, body } = this.api(message);
-      return { status: code, body: typeof body === "string" ? body : JSON.stringify(body) };
+      return this.api(message);
     }
     const wanted = service["spec"].ports.find((p: Json) => p.port === port);
     if (!wanted) return { error: "refused" };
@@ -150,7 +150,7 @@ export class Network {
   /** Straight to a pod. */
   private reach(from: Manifest | null, ip: string, port: number, message: Message): Reply {
     const worker = this.kubelet.at(ip);
-    if (!worker) return { error: "timeout" };
+    if (!worker) return this.kubelet.onHost(ip, port, message) ?? { error: "timeout" };
     const self = from !== null && from.metadata["uid"] === worker.pod.metadata["uid"];
     const { store } = this;
     const open =

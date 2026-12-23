@@ -32,6 +32,7 @@ type Row = [
 const C = { cluster: true } as const;
 const TABLE: Record<string, Row[]> = {
   v1: [
+    ["ComponentStatus", "componentstatuses", "cs", rest.COMPONENTSTATUS, C],
     ["ConfigMap", "configmaps", "cm", rest.CONFIGMAP],
     ["Endpoints", "endpoints", "ep", rest.ENDPOINTS],
     ["Event", "events", "ev", rest.EVENT],
