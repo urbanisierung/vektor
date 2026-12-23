@@ -227,10 +227,6 @@ export function buildShell(kit: Kit, solids: Float32Array): void {
       default:
     }
   }
-  for (const { screen, spot, area } of STATIONS)
-    kit
-      .mesh(kit.glow([0.05, 0.42, 0.18]), roomOf(area), false)
-      .box(screen, [0.39, 0.24, 0.011], 0, spot.yaw);
   for (const o of OPENINGS) for (const id of o.between) frame(kit, o, roomOf(id));
   facades(kit);
   stands(kit);

@@ -9,7 +9,7 @@ import {
   SOLID_STRIDE,
   TICK_HZ,
 } from "@vektor/shell";
-import { createCollider, STEP } from "./collide";
+import { createCollider, RADIUS, STEP } from "./collide";
 
 export const Button = { jump: 1, run: 2, crouch: 4 } as const;
 /** Offsets into `Sim.floats`. `pos` are the feet; `bob` counts metres walked, for the sound of steps. */
@@ -54,6 +54,8 @@ export interface WalkSim extends Sim {
   place(pose: Pose): void;
   /** 1 for each solid that lets the player through. May change at any time. */
   readonly passable: Uint8Array;
+  /** Things that come and go, such as the cluster's machines. Moves `at` (x, feet, z) out of them. */
+  obstacles: { push(at: Float64Array, height: number, radius: number): void } | null;
 }
 
 /** `solids` as in `Sim.solids`: level boxes, turned about the vertical only. */
@@ -116,6 +118,10 @@ export function createWalk(
     at[0]! += vx * DT;
     at[2]! += vz * DT;
     collider.push(at, height);
+    if (sim.obstacles) {
+      sim.obstacles.push(at, height, RADIUS);
+      collider.push(at, height); // or it might end up in a wall
+    }
     // Standing against a wall must not store up speed.
     vx = (at[0]! - x) / DT;
     vz = (at[2]! - z) / DT;
@@ -149,7 +155,7 @@ export function createWalk(
     else eye = wanted;
   };
 
-  return {
+  const sim: WalkSim = {
     seats: 1,
     floats,
     words: new Uint32Array(1),
@@ -163,6 +169,7 @@ export function createWalk(
     timeScale: 1,
     place,
     passable,
+    obstacles: null,
     solo: () => place(spawn),
     setControls(controls) {
       input.x = controls.x;
@@ -189,4 +196,5 @@ export function createWalk(
     disconnect() {},
     soakHash: () => 0,
   };
+  return sim;
 }

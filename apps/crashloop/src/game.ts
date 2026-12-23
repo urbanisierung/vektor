@@ -27,6 +27,7 @@ import { createOverlay } from "./terminal/overlay";
 import { createScreens } from "./terminal/screens";
 import { Glide, stationAt } from "./terminal/stations";
 import { readControls } from "./walk/controls";
+import { createFeel } from "./walk/feel";
 import { Walk, type WalkSim } from "./walk/walk";
 
 const MOUSE = 0.0022;
@@ -50,16 +51,22 @@ function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => voi
   };
 }
 
+/** Doors, lamps and screens for where the player stands: call the result once per frame. */
+function liven(building: Building, { floats }: Sim): (dt: number) => void {
+  return (dt) => building.update(dt, floats[0]!, floats[1]!, floats[2]!);
+}
+
 /** For stills: a cluster in this thread, broken as `?fault=` says. */
-async function createStill(
-  engine: Engine,
-  sim: Sim,
-  building: Building,
-  live: (dt: number) => void,
-): Promise<GameParts> {
+async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
   const { createBrokenCluster } = await import("./machines/faults");
   const params = new URLSearchParams(location.search);
+  const building = createBuilding(engine, sim.solids, (sim as WalkSim).passable, {
+    only: params.get("only") as AreaId | null,
+    ...(params.has("tex") && { texels: Number(params.get("tex")) }),
+  });
+  if (params.has("alarm")) building.ring(1e9);
   building.mood = (params.get("mood") as Mood | null) ?? "day";
+  const live = liven(building, sim);
   const cluster = await createBrokenCluster(params.get("fault") ?? "none");
   const machines = createMachines(engine, cluster);
   createScreens(engine);
@@ -92,23 +99,10 @@ export async function create(
   session: Session,
   still: boolean,
 ): Promise<GameParts> {
-  const params = new URLSearchParams(location.search);
-  const building = createBuilding(
-    engine,
-    sim.solids,
-    (sim as WalkSim).passable,
-    still
-      ? {
-          only: params.get("only") as AreaId | null,
-          ...(params.has("tex") && { texels: Number(params.get("tex")) }),
-        }
-      : {},
-  );
-  /** Doors and lamps, for where the player stands. */
-  const live = (dt: number): void =>
-    building.update(dt, sim.floats[0]!, sim.floats[1]!, sim.floats[2]!);
-  if (still) return createStill(engine, sim, building, live);
-  const example = params.has("example");
+  if (still) return createStill(engine, sim);
+  const building = createBuilding(engine, sim.solids, (sim as WalkSim).passable);
+  const live = liven(building, sim);
+  const example = new URLSearchParams(location.search).has("example");
   const content = loadContent(example);
   const stored = load();
   const cluster = startCluster({
@@ -117,10 +111,12 @@ export async function create(
   });
   await cluster.ready;
   const machines = createMachines(engine, cluster);
+  (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
   const props = createPropsWorld(engine, placeProps());
   const { camera } = engine;
   const follow = eyes(engine, sim);
+  const feel = createFeel(sim.solids, (sim as WalkSim).passable);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
@@ -382,6 +378,7 @@ export async function create(
     if (learned.look > LEARNED.look) hud.did("look");
   };
 
+  let wasAlarm = false;
   return {
     controls: (out) => readControls(devices, look, !busy(), out, settings.bindings, pad.read()),
     update({ dt }) {
@@ -397,6 +394,8 @@ export async function create(
       follow(look.yaw, look.pitch);
       live(dt);
       const { floats } = sim;
+      const { position, target } = camera;
+      camera.roll = feel.apply(dt, floats, look.yaw, look.pitch, position, target, settings.calm);
       if (!atScreen) {
         station = stationAt(camera.position, look.yaw, look.pitch);
         thing = station ? null : thingAt(camera.position, look.yaw, look.pitch, things);
@@ -423,8 +422,11 @@ export async function create(
       overlay.progress(cluster.progress);
       menu.loading(cluster.progress);
       screens.update(dt);
+      live(dt);
       for (let i = 0; i < 3; i++) gaze[i] = camera.target[i]! - camera.position[i]!;
       props.update(dt, camera.position, gaze);
+      if (heard.alarm && !wasAlarm) building.ring(20);
+      wasAlarm = heard.alarm;
       machines.update(dt);
 
       const idle = paused || busy();

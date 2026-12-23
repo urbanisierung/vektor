@@ -227,7 +227,7 @@ fn painted(uv: vec2f, px: f32) -> Surf {
   let peel = noise(uv, vec2i(150, 150), 150u) + 0.5 * noise(uv, vec2i(290, 290), 151u);
   let cloud = fbm(uv, vec2i(3, 3), 5u, 152u);
   let dirt = smoothstep(0.0, 0.45, fbm(uv + 0.03 * warp2(uv, 6, 153u), vec2i(6, 6), 5u, 154u));
-  var colour = vec3f(0.9 + cloud * 0.13) * mix(vec3f(1.0), vec3f(0.74, 0.7, 0.62), dirt);
+  var colour = vec3f(0.9 + cloud * 0.13) * mix(vec3f(1.0), vec3f(0.92, 0.9, 0.86), dirt);
   var rough = 0.34 + 0.22 * dirt + 0.05 * peel;
   var relief = peel * 0.07;
   var metal = 0.0;

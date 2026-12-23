@@ -26,13 +26,14 @@ const WEST = -Math.PI / 2;
 /** Deep enough for a cabinet and what hangs in front of it. */
 export const DEPTH = 0.8;
 
-const suite = (name: keyof typeof GLASS_ROOMS): Home => {
+/** `x` metres from the east wall, where something else may stand. */
+const suite = (name: keyof typeof GLASS_ROOMS, x = 0.5, length = 5.2): Home => {
   const [, to] = GLASS_ROOMS[name];
   return {
     place: "customers",
     rows: [
-      { x: to - 0.5, z: 14, length: 5.2, yaw: NORTH, names: ["toaster-gateway", "toast-engine"] },
-      { x: to - 0.5, z: 17.4, length: 5.2, yaw: NORTH, names: ["db", "archiver", "db-backup"] },
+      { x: to - x, z: 14, length, yaw: NORTH, names: ["toaster-gateway", "toast-engine"] },
+      { x: to - x, z: 17.4, length, yaw: NORTH, names: ["db", "archiver", "db-backup"] },
     ],
   };
 };
@@ -53,12 +54,12 @@ const HOMES: Readonly<Record<string, Home>> = {
     ],
   },
   "loaf-grandma": suite("loaf-grandma"),
-  "loaf-megacorp": suite("loaf-megacorp"),
+  "loaf-megacorp": suite("loaf-megacorp", 1.2, 4.6),
   "loaf-orbit": suite("loaf-orbit"),
   platform: {
     place: "platform",
     rows: [
-      { x: -4, z: -6.8, length: 10, yaw: SOUTH, names: ["redis", "rabbitmq"] },
+      { x: -3.7, z: -6.8, length: 9.7, yaw: SOUTH, names: ["redis", "rabbitmq"] },
       {
         x: -4,
         z: -10.4,
@@ -75,7 +76,7 @@ const HOMES: Readonly<Record<string, Home>> = {
   argocd: {
     place: "operator",
     rows: [
-      { x: 14.8, z: -8.4, length: 2.8, yaw: SOUTH, names: ["argocd-server"] },
+      { x: 14.6, z: -8.4, length: 2.7, yaw: SOUTH, names: ["argocd-server"] },
       { x: 14.8, z: -5.2, length: 2.8, yaw: SOUTH },
     ],
   },
@@ -103,7 +104,7 @@ const HOMES: Readonly<Record<string, Home>> = {
   },
   legacy: {
     place: "legacy",
-    rows: [{ x: 26, z: -19.4, length: 3, yaw: WEST }],
+    rows: [{ x: 26.5, z: -21.75, length: 2.4, yaw: WEST }],
   },
 };
 /** Namespaces that players and incidents make. A customer without a suite waits outside the others'. */
@@ -117,8 +118,8 @@ const NEW_CUSTOMER: Home = {
 const ANY: Home = {
   place: "lobby",
   rows: [
-    { x: -6.2, z: 10.5, length: 6, yaw: EAST },
-    { x: 6.2, z: 4.5, length: 6, yaw: WEST },
+    { x: -6, z: 10.5, length: 6, yaw: EAST },
+    { x: 4.3, z: 4.6, length: 5, yaw: WEST },
   ],
 };
 
