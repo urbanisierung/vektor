@@ -108,7 +108,7 @@ fn from_every_place_two_others_can_be_seen() {
             .filter(|j| *j != i)
             .filter(|j| {
                 (0..16).any(|a| {
-                    let edge = Vec2::from_angle(a as f32 * 0.3927) * p.flat;
+                    let edge = Vec2::from_angle(a as f32 * std::f32::consts::FRAC_PI_8) * p.flat;
                     let (x, z) = (p.x + edge.x, p.z + edge.y);
                     let eye = Vec3::new(x, VALLEY.land.height(x, z) + 1.6, z);
                     let to = top(*j) - eye;

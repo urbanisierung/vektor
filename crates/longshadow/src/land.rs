@@ -7,7 +7,7 @@ pub mod ways;
 
 use crate::{
     map,
-    maths::{fbm, floor, mix, ramp},
+    maths::{fbm, floor, mix, ramp, rough_sqrt},
 };
 use alloc::{vec, vec::Vec};
 use erode::Grid;
@@ -114,13 +114,21 @@ impl Land {
 
     /// From the 4 m between the samples of the rain to 2 m: beds of rock, gullies, bumps.
     fn refine(&mut self, rain: &Grid) {
+        let n = rain.n;
+        let slopes: Vec<f32> = (0..n * n)
+            .map(|k| {
+                let (i, j) = (k % n, k / n);
+                let (left, right) = (i.max(1) - 1, (i + 1).min(n - 1));
+                let (up, down) = (j.max(1) - 1, (j + 1).min(n - 1));
+                let dx = rain.h[j * n + right] - rain.h[j * n + left];
+                let dz = rain.h[down * n + i] - rain.h[up * n + i];
+                rough_sqrt(dx * dx + dz * dz) / (2.0 * rain.cell)
+            })
+            .collect();
         for k in 0..self.heights.len() {
             let p = position(k);
             let (u, v) = ((k % SIDE) as f32 * 0.5, (k / SIDE) as f32 * 0.5);
-            let at = |du: f32, dv: f32| Grid::linear(&rain.h, rain.n, u + du, v + dv);
-            let slope = Vec2::new(at(1.5, 0.0) - at(-1.5, 0.0), at(0.0, 1.5) - at(0.0, -1.5))
-                .length()
-                / 12.0;
+            let slope = Grid::linear(&slopes, rain.n, u, v);
             let mut h = Grid::sample(&rain.h, rain.n, u, v);
             let red = shape::burn(p.x, p.y);
             let rock = ramp(0.45, 0.8, slope).max(red * ramp(0.2, 0.45, slope));
@@ -141,7 +149,7 @@ impl Land {
                 h = mix(h, big, rock * mix(0.3, 0.95, layered));
             }
             let bump = 0.5 + 1.2 * rock;
-            self.heights[k] = h + bump * fbm(p.x / 13.0, p.y / 13.0, 3, 83);
+            self.heights[k] = h + bump * fbm(p.x / 11.0, p.y / 11.0, 2, 83);
         }
     }
 
@@ -232,10 +240,14 @@ impl Land {
     }
 
     fn choose_cover(&mut self, rain: &Grid, path: &[f32]) {
-        for k in 0..self.cover.len() {
+        for (k, &way) in path.iter().enumerate() {
             let Vec2 { x, y: z } = position(k);
             let h = self.heights[k];
-            let up = self.normal(x, z).y;
+            // The y of the normal.
+            let at = |k: usize| self.heights[k.min(SIDE * SIDE - 1)];
+            let dx = at(k + 1) - at(k.max(1) - 1);
+            let dz = at(k + SIDE) - at(k.max(SIDE) - SIDE);
+            let up = 2.0 * SPACING / rough_sqrt(4.0 * SPACING * SPACING + dx * dx + dz * dz);
             let wild = fbm(x / 45.0, z / 45.0, 3, 107);
             let p = Vec2::new(x, z);
             let (u, v) = ((k % SIDE) as f32 * 0.5, (k / SIDE) as f32 * 0.5);
@@ -251,7 +263,7 @@ impl Land {
             let high = h + 40.0 * wild;
             self.cover[k] = if stream {
                 Cover::Shingle
-            } else if path[k] < 1.5 && h > map::SEA_LEVEL + 0.4 {
+            } else if way < 1.5 && h > map::SEA_LEVEL + 0.4 {
                 Cover::Path
             } else if shore && up < 0.78 && shape::chalk(x) > 0.3 {
                 Cover::Chalk

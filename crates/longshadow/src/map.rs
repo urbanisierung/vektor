@@ -168,6 +168,13 @@ pub const TRAILS: [(usize, f32, f32); 6] = [
     (3, -800.0, 0.0),
 ];
 
+/// Well inside the water of the lake or the tarn.
+pub fn in_lake(p: Vec2) -> bool {
+    [(LAKE, LAKE_SIZE), (TARN, TARN_SIZE)]
+        .iter()
+        .any(|(middle, size)| ((p - *middle) / *size).length() < 0.86)
+}
+
 /// Distance from p to the segment, and how far along it that is (0..1).
 pub fn along(p: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let ab = b - a;

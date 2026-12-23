@@ -11,7 +11,7 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use core::cmp::Reverse;
+use core::{cmp::Reverse, f32::consts::SQRT_2};
 use netplay::glam::Vec2;
 
 /// Of the grid they are looked for on: every fourth sample.
@@ -26,10 +26,10 @@ const MOVES: [(i32, i32, f32); 16] = [
     (0, 1, 1.0),
     (-1, 0, 1.0),
     (0, -1, 1.0),
-    (1, 1, 1.4142),
-    (-1, 1, 1.4142),
-    (-1, -1, 1.4142),
-    (1, -1, 1.4142),
+    (1, 1, SQRT_2),
+    (-1, 1, SQRT_2),
+    (-1, -1, SQRT_2),
+    (1, -1, SQRT_2),
     (2, 1, 2.2361),
     (1, 2, 2.2361),
     (-1, 2, 2.2361),

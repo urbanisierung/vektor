@@ -284,7 +284,7 @@ fn grid(n: usize, banks: &[Bank]) -> Grid {
 /// The heights after the rain, on 513 x 513 samples.
 pub fn eroded(banks: &[Bank]) -> Grid {
     let mut coarse = grid(129, banks);
-    coarse.erode(45);
+    coarse.erode(52);
     let mut fine = grid(257, banks);
     for k in 0..fine.h.len() {
         if !fine.base[k] {
@@ -292,7 +292,7 @@ pub fn eroded(banks: &[Bank]) -> Grid {
             fine.h[k] = Grid::sample(&coarse.h, 129, u, v);
         }
     }
-    fine.erode(22);
+    fine.erode(16);
     let mut last = Grid::new(513, 4.0);
     for k in 0..last.h.len() {
         let (u, v) = ((k % 513) as f32 * 0.5, (k / 513) as f32 * 0.5);
@@ -302,12 +302,12 @@ pub fn eroded(banks: &[Bank]) -> Grid {
         last.talus[k] = Grid::linear(&fine.talus, 257, u, v);
         let near = (floor(v + 0.5) * 257.0 + floor(u + 0.5)) as usize;
         last.base[k] = fine.base[near];
-        last.low[k] = fine.low[near];
+        last.low[k] = Grid::linear(&fine.low, 257, u, v) - 0.5;
         if last.lift[k] == 0.0 {
             last.soft[k] *= 0.3;
         }
         last.h[k] += 2.5 * last.lift[k] * fbm(u / 6.0, v / 6.0, 2, 41);
     }
-    last.erode(5);
+    last.erode(3);
     last
 }

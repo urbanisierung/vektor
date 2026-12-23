@@ -1,8 +1,9 @@
 //! Rain and time: water collects downhill, cuts its valleys the deeper the more of it there is, and slopes too
 //! steep for their rock slide. An implicit solution of the stream power law, so that a few dozen steps are enough.
 
-use crate::maths::{floor, hash, sqrt};
+use crate::maths::{floor, hash, rough_sqrt};
 use alloc::{vec, vec::Vec};
+use core::f32::consts::SQRT_2;
 
 pub struct Grid {
     pub n: usize,
@@ -49,7 +50,7 @@ impl Grid {
             lift: vec![0.0; all],
             soft: vec![0.0; all],
             talus: vec![1.0; all],
-            low: vec![-1000.0; all],
+            low: vec![-60.0; all],
             area: vec![0.0; all],
         }
     }
@@ -137,9 +138,9 @@ impl Grid {
                     (i % n).abs_diff(to % n) as i32,
                     (i / n).abs_diff(to / n) as i32,
                 );
-                let straight = self.cell * if dx + dz == 2 { 1.414_213_5 } else { 1.0 };
+                let straight = self.cell * if dx + dz == 2 { SQRT_2 } else { 1.0 };
                 let d = self.length(&shift, i, to, straight);
-                let cut = self.soft[i] * sqrt(self.area[i]) / d;
+                let cut = self.soft[i] * rough_sqrt(self.area[i]) / d;
                 let below = self.h[to];
                 let h = (self.h[i] + self.lift[i] + cut * below) / (1.0 + cut);
                 // Never lower than where it drains to: hollows fill up.
@@ -154,7 +155,7 @@ impl Grid {
             (j % self.n) as f32 - (i % self.n) as f32 + shift[j].0 - shift[i].0,
             (j / self.n) as f32 - (i / self.n) as f32 + shift[j].1 - shift[i].1,
         );
-        (self.cell * sqrt(dx * dx + dz * dz)).max(0.5 * straight)
+        (self.cell * rough_sqrt(dx * dx + dz * dz)).max(0.5 * straight)
     }
 
     fn around(&self, i: usize, mut visit: impl FnMut(usize, f32)) {
@@ -162,7 +163,7 @@ impl Grid {
         for (k, (dx, dz)) in AROUND.into_iter().enumerate() {
             let (x, z) = (x + dx, z + dz);
             if x >= 0 && z >= 0 && x < n && z < n {
-                let d = self.cell * if k < 4 { 1.0 } else { 1.414_213_5 };
+                let d = self.cell * if k < 4 { 1.0 } else { SQRT_2 };
                 visit((z * n + x) as usize, d);
             }
         }

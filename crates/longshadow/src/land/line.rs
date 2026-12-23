@@ -1,6 +1,7 @@
 //! Streams and paths: a line of points, and for every sample of the land the nearest of them.
 
 use super::{MIN, SIDE, SPACING};
+use crate::maths::sqrt;
 use alloc::{vec, vec::Vec};
 use netplay::glam::Vec2;
 
@@ -38,12 +39,18 @@ impl Nearest {
             for j in sample(p.y - reach)..=sample(p.y + reach) {
                 for k in sample(p.x - reach)..=sample(p.x + reach) {
                     let q = Vec2::new(MIN + k as f32 * SPACING, MIN + j as f32 * SPACING);
-                    let (d, k) = (q.distance(p), j * SIDE + k);
-                    if d < reach && d < all.distance[k] {
+                    // Squared until the end.
+                    let (d, k) = (q.distance_squared(p), j * SIDE + k);
+                    if d < reach * reach && d < all.distance[k] {
                         all.distance[k] = d;
                         all.index[k] = i as u16;
                     }
                 }
+            }
+        }
+        for (d, i) in all.distance.iter_mut().zip(&all.index) {
+            if *i != NONE {
+                *d = sqrt(*d);
             }
         }
         all
