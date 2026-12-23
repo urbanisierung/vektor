@@ -69,6 +69,15 @@ export class Worker {
     this.refreshAt ??= this.around.store.now + 5 + (hash(uidOf(this.pod)) % 10);
   }
 
+  /** Without a kubelet: what runs goes on, nothing is started, stopped or reported. */
+  coast(): void {
+    for (const slot of this.slots) slot.coast();
+  }
+  /** The machine was off. */
+  reboot(): void {
+    for (const slot of this.slots) slot.lose();
+  }
+
   step(): void {
     const { store } = this.around;
     const { now } = store;

@@ -1,23 +1,17 @@
 import type { Manifest } from "../api";
 import { withCondition } from "../store/conditions";
 import { fits, selected, untolerated } from "../store/nodes";
-import { matches } from "../store/selectors";
 import { controllerOf, keyOf } from "../store/store";
 import type { Json } from "../util/json";
 import { quantity } from "../util/quantity";
 import { iso } from "../util/time";
 import type { Controller, Core } from "./loop";
+import { between, penalty, type Room } from "./placement";
 
 const SOURCE = { component: "default-scheduler" };
 /** One key for all: any change may make room for any pod. */
 const ALL = "pending";
 const RETRY = 60;
-
-interface Room {
-  node: Manifest;
-  pods: Manifest[];
-  used: Record<string, number>;
-}
 
 export function requests(spec: Json): Record<string, number> {
   const sum: Record<string, number> = { pods: 1 };
@@ -38,37 +32,15 @@ function take(room: Room, pod: Manifest): void {
     room.used[name] = (room.used[name] ?? 0) + value;
 }
 
-/** Required rules between pods. Undefined when the node is fine. */
-function neighbours(pod: Manifest, room: Room, all: Room[]): string | undefined {
-  const { affinity } = pod["spec"];
-  const near = (term: Json): boolean => {
-    const zone = room.node.metadata.labels?.[term.topologyKey];
-    return all.some(
-      (r) =>
-        r.node.metadata.labels?.[term.topologyKey] === zone &&
-        r.pods.some(
-          (p) =>
-            (term.namespaces ?? [pod.metadata.namespace]).includes(p.metadata.namespace) &&
-            matches(term.labelSelector, p.metadata.labels),
-        ),
-    );
-  };
-  const rule = "requiredDuringSchedulingIgnoredDuringExecution";
-  if (affinity?.podAntiAffinity?.[rule]?.some(near))
-    return "node(s) didn't match pod anti-affinity rules";
-  if (affinity?.podAffinity?.[rule]?.some((t: Json) => !near(t)))
-    return "node(s) didn't match pod affinity rules";
-  return undefined;
-}
-
 /** The emptiest node, one without a pod of the same owner if possible. */
-function best(pod: Manifest, free: Room[]): Room {
+function best(pod: Manifest, free: Room[], all: Room[]): Room {
   const owner = controllerOf(pod)?.uid;
-  const score = ({ node, used, pods }: Room): number => {
+  const score = (room: Room): number => {
+    const { node, used, pods } = room;
     const part = (name: string): number =>
       (used[name] ?? 0) / quantity(node["status"].allocatable[name]);
     const same = owner ? pods.filter((p) => controllerOf(p)?.uid === owner).length : 0;
-    return same + (part("cpu") + part("memory")) / 2;
+    return same + penalty(pod, room, all) + (part("cpu") + part("memory")) / 2;
   };
   return free.reduce((a, b) => (score(b) < score(a) ? b : a));
 }
@@ -97,7 +69,7 @@ function refusals(pod: Manifest, room: Room, all: Room[]): string[] {
     )
     .map(([name]) => RESOURCES[name] ?? `Insufficient ${name}`);
   if (short.length) return short;
-  const why = neighbours(pod, room, all);
+  const why = between(pod, room, all);
   return why ? [why] : [];
 }
 
@@ -178,7 +150,7 @@ export function scheduler({ store, events }: Core): Controller {
       );
       return;
     }
-    const room = best(pod, free);
+    const room = best(pod, free, all);
     const nodeName = room.node.metadata.name;
     const conditions = [
       ...((pod["status"]?.conditions as Json[]) ?? []).filter((c) => c.type !== "PodScheduled"),

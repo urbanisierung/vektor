@@ -1,4 +1,5 @@
 /** The kubelets of all nodes: a worker per pod, one step per second. */
+import { ApiError } from "../api";
 import type { App, Cluster, Manifest, Message, Output, Ref, Reply } from "../api";
 import { generic } from "../apps/generic";
 import { USUAL } from "../apps/programs";
@@ -7,10 +8,10 @@ import type { Recorder } from "../control/events";
 import { podAddress } from "../network/addresses";
 import type { Resolved } from "../network/network";
 import { badRequest } from "../server/errors";
-import { isTrue } from "../store/conditions";
 import { type Store, uidOf } from "../store/store";
 import type { Json } from "../util/json";
 import type { Slot, Surroundings } from "./container";
+import { type Mode, modeOf, posting, powerOff, report } from "./health";
 import { Host } from "./host";
 import { type Image, Images } from "./images";
 import type { Log } from "./logs";
@@ -49,7 +50,16 @@ export class Kubelet {
   /** Per node: its number, how many addresses it gave away, its images. */
   private readonly nodes = new Map<
     string,
-    { index: number; used: number; cached: Set<string>; up: boolean }
+    {
+      index: number;
+      used: number;
+      cached: Set<string>;
+      mode: Mode;
+      posting: boolean;
+      off: boolean;
+      /** The kubelet has something to report. */
+      changed: boolean;
+    }
   >();
 
   private readonly hosts = new Map<string, Host>();
@@ -94,15 +104,22 @@ export class Kubelet {
       index: this.nodes.size,
       used: 0,
       cached: new Set(),
-      up: true,
+      mode: "fine" as Mode,
+      posting: true,
+      off: false,
+      changed: false,
     };
     this.nodes.set(name, known);
     register(this.store, node, known.index);
-    const up = !node["status"]?.conditions || isTrue(node, "Ready");
-    // Others have called the pods unready in the meantime.
-    if (up && !known.up)
-      for (const w of this.workers.values()) if (w.pod["spec"].nodeName === name) w.dirty = true;
-    known.up = up;
+    const before = { ...known };
+    Object.assign(known, { mode: modeOf(node), posting: posting(node), off: powerOff(node) });
+    if (before.mode !== known.mode || before.posting !== known.posting) known.changed = true;
+    for (const w of this.workers.values()) {
+      if (w.pod["spec"].nodeName !== name) continue;
+      // Others have called the pods unready in the meantime.
+      if (known.mode === "fine" && before.mode !== "fine") w.dirty = true;
+      if (before.off && !known.off) w.reboot();
+    }
   }
 
   private seePod(type: string, pod: Manifest): void {
@@ -175,11 +192,31 @@ export class Kubelet {
   }
 
   step(): void {
-    if (this.store.now % RENEW === 1)
-      for (const [name, { up }] of this.nodes) if (up) renew(this.store, name);
+    for (const [name, node] of this.nodes) {
+      const due = this.store.now % RENEW === 1 && node.posting && node.mode !== "dead";
+      if (due) renew(this.store, name);
+      if (!node.changed) continue;
+      node.changed = false;
+      report(this.store, this.events, name);
+    }
     // Pods come and go while they work.
-    for (const worker of this.workers.values())
-      if (this.nodes.get(worker.pod["spec"].nodeName)?.up) worker.step();
+    for (const worker of this.workers.values()) {
+      const mode = this.modeOf(worker.pod);
+      if (mode === "fine") worker.step();
+      else if (mode === "unmanaged") worker.coast();
+    }
+  }
+
+  private modeOf(pod: Manifest): Mode | undefined {
+    return this.nodes.get(pod["spec"].nodeName)?.mode;
+  }
+
+  /** Why the API server does not get through to the kubelet of this pod. */
+  private unreachable(pod: Manifest): string | undefined {
+    const node = this.nodes.get(pod["spec"].nodeName);
+    if (!node || (node.mode !== "dead" && node.posting)) return undefined;
+    const why = node.mode === "dead" ? "no route to host" : "connection refused";
+    return `dial tcp ${pod["status"]?.hostIP}:10250: connect: ${why}`;
   }
 
   /** The pod with this address, running or not. */
@@ -192,7 +229,7 @@ export class Kubelet {
 
   /** A connection that has arrived at the pod. */
   serve(worker: Worker, port: number, message: Message): Reply {
-    if (!this.nodes.get(worker.pod["spec"].nodeName)?.up) return { error: "timeout" };
+    if (this.modeOf(worker.pod) === "dead") return { error: "timeout" };
     for (const { process } of worker.slots) {
       if (!process || process.exitCode !== undefined) continue;
       const reply = process.app.serve?.(process, port, message);
@@ -217,6 +254,13 @@ export class Kubelet {
     const wanted = container ?? all[0].name;
     if (!all.some((c) => c.name === wanted))
       throw badRequest(`container ${wanted} is not valid for pod ${name}`);
+    const gone = this.unreachable(pod);
+    if (gone)
+      throw new ApiError(
+        500,
+        "InternalError",
+        `Get "https://${pod["status"]?.hostIP}:10250/containerLogs/${pod.metadata.namespace}/${name}/${wanted}": ${gone}`,
+      );
     const slot = this.slotOf(pod, wanted);
     const log = slot?.log(previous);
     if (log) return log;
@@ -241,10 +285,8 @@ export class Kubelet {
       return fail(
         `Error from server (BadRequest): container ${container} is not valid for pod ${pod.metadata.name}`,
       );
-    if (!this.nodes.get(pod["spec"].nodeName)?.up && slot)
-      return fail(
-        `Error from server: error dialing backend: dial tcp ${pod["status"]?.hostIP}:10250: connect: no route to host`,
-      );
+    const gone = this.unreachable(pod);
+    if (gone && slot) return fail(`Error from server: error dialing backend: ${gone}`);
     if (/Succeeded|Failed/.test(pod["status"]?.phase))
       return fail(
         `error: cannot exec into a container in a completed pod; current phase is ${pod["status"].phase}`,

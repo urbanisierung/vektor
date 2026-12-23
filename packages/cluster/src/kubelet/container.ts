@@ -113,6 +113,19 @@ export class Slot {
     }
   }
 
+  /** The application alone, as when no kubelet looks. */
+  coast(): void {
+    const { process } = this;
+    if (!process) return;
+    process.app.tick?.(process);
+    this.settle(process);
+  }
+
+  /** The process is gone without anybody having seen it end. */
+  lose(): void {
+    if (this.process) this.end(this.process, 255, "Unknown");
+  }
+
   /** False while the image is not there. */
   private hasImage(): boolean {
     const { images, cached } = this.around;

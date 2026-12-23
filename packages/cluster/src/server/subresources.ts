@@ -4,6 +4,7 @@ import { ACCOUNT } from "../rbac/authorize";
 import type { Kind } from "../store/kinds";
 import { patched } from "../patch";
 import { disruption } from "../control/disruption";
+import { isTrue, withCondition } from "../store/conditions";
 import type { Store } from "../store/store";
 import { selector } from "../tables/column";
 import type { Json } from "../util/json";
@@ -69,9 +70,19 @@ export const SUBRESOURCES: Record<string, Handler> = {
 
   eviction({ store, objects }, kind, pod, r) {
     const options = r.body ? JSON.parse(r.body).deleteOptions : undefined;
-    for (const budget of store.list("poddisruptionbudget", pod.metadata.namespace)) {
-      const { covers, allowed, healthy, needed } = disruption(store, budget, pod);
-      if (!covers || allowed > 0) continue;
+    const budgets = store
+      .list("poddisruptionbudget", pod.metadata.namespace)
+      .map((budget) => ({ budget, ...disruption(store, budget, pod) }))
+      .filter((b) => b.covers);
+    if (budgets.length > 1)
+      throw new StatusError(
+        500,
+        "InternalError",
+        "This pod has more than one PodDisruptionBudget, which the eviction subresource does not support.",
+      );
+    for (const { budget, allowed, healthy, needed } of budgets) {
+      // A pod that is not ready may go while the others are enough.
+      if (allowed > 0 || (!isTrue(pod, "Ready") && healthy >= needed)) continue;
       const { name } = budget.metadata;
       throw new StatusError(
         429,
@@ -87,7 +98,18 @@ export const SUBRESOURCES: Record<string, Handler> = {
         },
       );
     }
-    objects.delete(kind, pod, { grace: options?.gracePeriodSeconds });
+    const conditions = withCondition(
+      pod["status"]?.conditions,
+      {
+        type: "DisruptionTarget",
+        status: "True",
+        reason: "EvictionByEvictionAPI",
+        message: "Eviction API: evicting",
+      },
+      store.now,
+    );
+    const marked = store.status(pod, { ...pod["status"], conditions });
+    objects.delete(kind, marked, { grace: options?.gracePeriodSeconds });
     return json(
       { kind: "Status", apiVersion: "v1", metadata: {}, status: "Success", code: 201 },
       201,

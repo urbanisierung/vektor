@@ -1,4 +1,5 @@
 import type { Manifest } from "../api";
+import { withCondition } from "../store/conditions";
 import { matches } from "../store/selectors";
 import { keyOf, type Store } from "../store/store";
 import type { Controller, Core } from "./loop";
@@ -53,6 +54,18 @@ export function budgets({ store }: Core): Controller {
         disruptionsAllowed: allowed,
         expectedPods: expected,
         observedGeneration: budget.metadata["generation"],
+        conditions: withCondition(
+          budget["status"]?.conditions,
+          allowed > 0
+            ? { type: "DisruptionAllowed", status: "True", reason: "SufficientPods", message: "" }
+            : {
+                type: "DisruptionAllowed",
+                status: "False",
+                reason: "InsufficientPods",
+                message: "",
+              },
+          store.now,
+        ),
       });
     },
   };
