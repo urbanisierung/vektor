@@ -209,7 +209,8 @@ fn uses_what_is_near_and_wakes_where_she_rested() {
 #[test]
 fn lost_minutes_make_her_stronger() {
     let mut walk = Walk::new(0.0, 0.0);
-    for i in 0..8 {
+    walk.world.flags.set(flags::BELLS + 3, true);
+    for i in 0..6 {
         walk.world.flags.set(flags::MINUTES + i, true);
     }
     walk.world.hero.embers = 99;
@@ -401,4 +402,44 @@ fn the_parasol_breaks_a_fall_without_breath() {
     walk.go(held(STILL, button::PARASOL), 1);
     walk.until(STILL, 1200, |h| h.act == Act::Ground);
     assert_eq!(walk.world.hero.embers, EMBERS);
+}
+
+#[test]
+fn a_mirror_goes_out_at_midnight() {
+    let mut walk = Walk::new(-190.0, 40.0);
+    walk.go(STILL, 20);
+    assert!(walk.world.held.awake[8]);
+    walk.world.light = longshadow::light::Light {
+        to: Hour::Midnight,
+        ..Default::default()
+    };
+    walk.go(STILL, 20);
+    assert!(!walk.world.held.awake[8]);
+}
+
+#[test]
+fn a_loaded_lamp_still_rides_its_lift() {
+    use longshadow::World;
+    use netplay::{Game, Reader, Writer};
+    let mut walk = Walk::new(-100.0, 5.0);
+    let lift = YARD.held[0].at;
+    walk.world.hero.lamp_on = true;
+    walk.world.hero.tools.lamp = LampIs::Set;
+    walk.world.hero.tools.lamp_at = lift + Vec3::Y * 0.1;
+    let mut buf = [0; netplay::wire::MAX_STATE];
+    let mut w = Writer::new(&mut buf);
+    walk.world.write(None, &mut w);
+    let n = w.finish().expect("fits");
+    walk.world = World::read(None, &mut Reader(&buf[..n])).expect("reads");
+    walk.go(STILL, 200);
+    assert!(walk.world.hero.tools.lamp_at.y > Y + 3.0);
+}
+
+#[test]
+fn planting_again_and_again_is_no_shield() {
+    let mut walk = Walk::new(0.0, 0.0);
+    press(&mut walk, button::PARASOL);
+    assert_eq!(walk.world.hero.act, Act::Reach);
+    let from = Vec3::new(0.0, Y, -2.0);
+    assert_eq!(walk.world.hero.strike_at(from, 1, 1.0, false), Struck::Hit);
 }
