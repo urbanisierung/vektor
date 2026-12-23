@@ -38,7 +38,13 @@ export async function create(
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
   const camera = createCamera(engine.camera, valley);
   const down = new Set<string>();
-  if (!still) {
+  const params = new URLSearchParams(location.search);
+  // A speed test flies on its own: nobody steers, and the world goes on.
+  const bench = params.has("bench")
+    ? (await import("./bench")).createBench(engine, valley, params)
+    : undefined;
+  if (bench) session.paused = false;
+  if (!still && !bench) {
     // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
     canvas.addEventListener("click", () => look.lock());
     addEventListener("keydown", (e) => {
@@ -53,6 +59,7 @@ export async function create(
     addEventListener("blur", () => down.clear());
   }
   return {
+    bench: bench?.overlay,
     controls(out) {
       out.x = Number(down.has("KeyD")) - Number(down.has("KeyA"));
       out.y = Number(down.has("KeyW")) - Number(down.has("KeyS"));
@@ -63,6 +70,7 @@ export async function create(
     },
     update({ dt, time }) {
       camera.update(sim.floats, look.yaw, look.pitch, dt);
+      bench?.fly();
       for (const part of parts) part.update(dt, time);
     },
   };

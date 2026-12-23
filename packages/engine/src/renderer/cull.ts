@@ -10,6 +10,7 @@ import { ALL_ROOMS } from "./rooms";
 const VIEW_FLOATS = 24;
 const GPU_VIEW_FLOATS = 32;
 const ARGUMENT_WORDS = 6;
+const INSTANCE_WORD = 1;
 const REJECTED_WORD = 5;
 const WORKGROUP = 64;
 /** The visible list keeps the view in the top 8 bits. */
@@ -72,7 +73,10 @@ export interface DrawList {
   ): void;
   /** One indirect draw of everything that survived; sets group 1. */
   draw(pass: GPURenderPassEncoder): void;
-  /** Copies the first view's rejected count into `to` at byte `at`, after `record`. */
+  /**
+   * After `record`: the first view's rejected count into `to` at byte `at`, the number of clusters
+   * drawn 8 bytes further.
+   */
   copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer, at?: number): void;
   destroy(): void;
 }
@@ -102,7 +106,7 @@ export interface OccludedList {
   ): void;
   drawEarly(pass: GPURenderPassEncoder): void;
   drawLate(pass: GPURenderPassEncoder): void;
-  /** Both phases' rejected counts, after `recordLate`. */
+  /** Both phases' counts, after `recordLate`: rejected, then drawn, one word per phase. */
   copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer): void;
   destroy(): void;
 }
@@ -293,6 +297,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
       },
       copyRejected(encoder, to, at = 0) {
         encoder.copyBufferToBuffer(args, REJECTED_WORD * 4, to, at, 4);
+        encoder.copyBufferToBuffer(args, INSTANCE_WORD * 4, to, at + 8, 4);
       },
       destroy() {
         for (const b of [viewBuffer, args, count, visible]) b.destroy();
@@ -381,15 +386,18 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
 }
 
 /**
- * Brings a list's rejected count back to the CPU, a few frames late. A copy made in one frame is
- * mapped at the next call, by which time it has been submitted.
+ * Brings a list's rejected and drawn counts back to the CPU, a few frames late. A copy made in one
+ * frame is mapped at the next call, by which time it has been submitted.
  */
-export function createRejectedReadback(device: GPUDevice, report: (rejected: number) => void) {
+export function createRejectedReadback(
+  device: GPUDevice,
+  report: (rejected: number, clusters: number) => void,
+) {
   let destroyed = false;
   const ring = Array.from({ length: 3 }, () => {
     const buffer = device.createBuffer({
       label: "rejected readback",
-      size: 8, // the second word stays zero for a list with one phase
+      size: 16, // the second word of each pair stays zero for a list with one phase
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     const entry = {
@@ -399,7 +407,7 @@ export function createRejectedReadback(device: GPUDevice, report: (rejected: num
       done(): void {
         if (destroyed) return;
         const words = new Uint32Array(buffer.getMappedRange());
-        report(words[0]! + words[1]!);
+        report(words[0]! + words[1]!, words[2]! + words[3]!);
         buffer.unmap();
         entry.busy = false;
       },

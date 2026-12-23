@@ -13,6 +13,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Play a whole online match in headless browsers: `cargo build --release -p server`, then
   `pnpm --filter @vektor/client play out/`. A page that really draws runs at about 1 fps in software, so
   the script skips drawing except for its pictures.
+- Speed test: `apps/longshadow` with `?bench` (real GPU, 40 s, report to copy); `... bench out.png` checks headless that it runs, `src/bench.ts`.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
