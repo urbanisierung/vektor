@@ -3,6 +3,7 @@ import { LAYOUT, options } from "@vektor/hudson-wasm";
 import wasm from "@vektor/hudson-wasm/sim.wasm?url";
 import { runGame } from "@vektor/shell";
 import { create } from "./game";
+import { loadSettings } from "./play/settings";
 import { VIEWS } from "./views";
 
 runGame({
@@ -11,7 +12,7 @@ runGame({
   // One player, no server: `session.online` stays false.
   socket: "",
   views: VIEWS,
-  tier: () => null,
+  tier: () => loadSettings().tier,
   create,
   // `?shot=own&start=1&ticks=120`: which of `STARTS` in crates/hudson; `aircraft=0..2`, `real=1`.
   stage: (sim, params) => {
