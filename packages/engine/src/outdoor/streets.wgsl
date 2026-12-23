@@ -98,11 +98,11 @@ fn painted(xz: vec2f, dx: vec2f, dy: vec2f) -> Painted {
 
 // A little snow lies first on lawns, last where cars drive.
 fn snow_on(soft: f32, xz: vec2f) -> f32 {
-  if g.snow <= 0.0 {
+  if day.lying <= 0.0 {
     return 0.0;
   }
   let patchy = 0.6 * noise(xz * 0.13) + 0.4 * noise(xz * 0.9);
-  return smoothstep(0.35, 0.65, g.snow * 1.7 - (1.0 - soft) * 0.85 + 0.5 * (patchy - 0.5));
+  return smoothstep(0.35, 0.65, day.lying * 1.7 - (1.0 - soft) * 0.85 + 0.5 * (patchy - 0.5));
 }
 fn bumps(p: vec2f, size: f32) -> vec2f {
   let e = 0.35;

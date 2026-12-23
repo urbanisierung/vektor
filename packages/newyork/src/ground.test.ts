@@ -1,14 +1,15 @@
 import { readFile } from "node:fs/promises";
-import { Field, STREET_CELLS, STREET_TOPS, StreetFlag } from "@vektor/engine";
+import { Field, STREET_CELLS, STREET_ROOFS, STREET_TOPS, StreetFlag } from "@vektor/engine";
 import { describe, expect, it } from "vite-plus/test";
 import { buildGround, onManhattan } from "./ground";
+import { MODELLED } from "./modelled";
 import { Area, readTile, type Tile, unpack } from "./tile";
 
 type Ring = [number, number][];
 interface Made {
   areas?: [number, ...Ring[]][];
-  /** kind, level, width in metres, points. */
-  roads?: [number, number, number, Ring][];
+  /** kind, level, width in metres, points, then way, decimetres per point and the bridge's id. */
+  roads?: [number, number, number, Ring, number?, number[]?, number?][];
   /** top and base in metres, ground in metres, kind, rings. */
   buildings?: [number, number, number, number, ...Ring[]][];
 }
@@ -29,6 +30,9 @@ function tile({ areas = [], roads = [], buildings = [] }: Made): Tile {
       kind: new Uint8Array(roads.map((r) => r[0])),
       level: new Uint8Array(roads.map((r) => r[1])),
       width: new Uint8Array(roads.map((r) => r[2] * 4)),
+      way: new Uint8Array(roads.map((r) => r[4] ?? 0)),
+      height: new Int16Array(roads.flatMap((r) => r[5] ?? r[3].map(() => 0))),
+      bridge: new Uint8Array(roads.map((r) => r[6] ?? 0)),
     },
     buildings: {
       ...rings(buildings.map(([, , , , ...r]) => r)),
@@ -38,6 +42,12 @@ function tile({ areas = [], roads = [], buildings = [] }: Made): Tile {
       kind: new Uint8Array(buildings.map((b) => b[3])),
       roof: new Uint8Array(buildings.length),
       roofHeight: new Uint16Array(buildings.length),
+      mark: new Uint8Array(buildings.length),
+      colour: new Uint16Array(buildings.length),
+      roofColour: new Uint16Array(buildings.length),
+      material: new Uint8Array(buildings.length),
+      roofTurn: new Uint8Array(buildings.length),
+      floors: new Uint8Array(buildings.length),
     },
     trees: new Int16Array(0),
   };
@@ -67,7 +77,7 @@ const pieces = (words: Uint32Array) =>
       kind: (w[3]! >>> 8) & 0xff,
       setback: [((w[3]! >>> 16) & 0xff) / 4, (w[3]! >>> 24) / 4],
       flags: w[4]! >>> 16,
-      heights: [(w[5]! & 0xffff) / 10, (w[5]! >>> 16) / 10],
+      heights: [low(w[5]!) / 10, (w[5]! >> 16) / 10],
     };
   });
 
@@ -115,6 +125,37 @@ describe("areas", () => {
     expect(covered(g.areas)).toBeCloseTo(9600 + 100);
   });
 });
+
+/** The pieces' lengths of two streets that meet end to start. */
+function lengths(first: number, second: number): number[] {
+  const made = tile({
+    roads: [
+      [
+        6,
+        0,
+        9,
+        [
+          [0, 100],
+          [40, 100],
+        ],
+        first,
+      ],
+      [
+        6,
+        0,
+        9,
+        [
+          [90, 100],
+          [40, 100],
+        ],
+        second,
+      ],
+    ],
+  });
+  return pieces(buildGround(made, ...JERSEY, true).roads)
+    .map((p) => p.length)
+    .toSorted((a, b) => a - b);
+}
 
 describe("roads", () => {
   const cross = tile({
@@ -249,9 +290,9 @@ describe("roads", () => {
     expect(new Set(far.map((p) => p.kind))).toEqual(new Set([3, 6]));
   });
 
-  it("are wide and mostly one-way on Manhattan", () => {
-    const many: Made["roads"] = Array.from({ length: 80 }, (_, i) => [
-      i % 2 ? 6 : 3,
+  it("are wide on Manhattan", () => {
+    const two: Made["roads"] = [3, 6].map((kind, i) => [
+      kind,
       0,
       14,
       [
@@ -259,20 +300,88 @@ describe("roads", () => {
         [50, i * 10],
       ],
     ]);
-    const all = pieces(buildGround(tile({ roads: many }), ...MIDTOWN, true).roads);
+    const all = pieces(buildGround(tile({ roads: two }), ...MIDTOWN, true).roads);
     for (const p of all) {
       expect(p.flags & StreetFlag.manhattan).toBeTruthy();
       expect(p.width).toBe(p.kind === 3 ? 18 : 10);
     }
-    const one = all.filter((p) => p.flags & StreetFlag.oneWay).length;
-    expect(one).toBeGreaterThan(55);
-    expect(one).toBeLessThan(80);
-    const off = pieces(buildGround(tile({ roads: many }), ...JERSEY, true).roads);
-    for (const p of off) expect(p.width).toBe(14);
-    expect(off.filter((p) => p.kind === 3 && p.flags & StreetFlag.oneWay)).toEqual([]);
-    const some = off.filter((p) => p.flags & StreetFlag.oneWay).length;
-    expect(some).toBeGreaterThan(10);
-    expect(some).toBeLessThan(30);
+    for (const p of pieces(buildGround(tile({ roads: two }), ...JERSEY, true).roads))
+      expect(p.width).toBe(14);
+  });
+
+  it("are one-way where the map says so, in the direction of driving", () => {
+    const made = tile({
+      roads: [0, 1, 2].map((way, i) => [
+        6,
+        0,
+        9,
+        [
+          [0, i * 10],
+          [50, i * 10],
+        ],
+        way,
+      ]),
+    });
+    for (const at of [JERSEY, MIDTOWN] as const) {
+      const all = pieces(buildGround(made, at[0], at[1], true).roads).toSorted(
+        (a, b) => a.from[1] - b.from[1],
+      );
+      expect(all.map((p) => Boolean(p.flags & StreetFlag.oneWay))).toEqual([false, true, true]);
+      expect(all.map((p) => [p.from[0], p.to[0]])).toEqual([
+        [0, 50],
+        [0, 50],
+        [50, 0],
+      ]);
+    }
+  });
+
+  it("turn the setbacks round with a road driven against its points", () => {
+    const g = buildGround(
+      tile({
+        roads: [
+          [
+            6,
+            0,
+            9,
+            [
+              [0, 100],
+              [100, 100],
+            ],
+            2,
+          ],
+          [
+            3,
+            0,
+            14,
+            [
+              [100, 0],
+              [100, 100],
+              [100, 200],
+            ],
+          ],
+        ],
+      }),
+      ...JERSEY,
+      true,
+    );
+    const home = pieces(g.roads)
+      .filter((p) => p.kind === 6)
+      .toSorted((a, b) => a.along - b.along);
+    expect(home.map((p) => [p.along, p.from[0], p.to[0]])).toEqual([
+      [0, 100, 50],
+      [50, 50, 0],
+    ]);
+    for (const p of home) expect(p.setback).toEqual([7, 0]);
+  });
+
+  it("do not chain one-way roads against each other or with two-way ones", () => {
+    expect(lengths(0, 0)).toEqual([90, 90]);
+    expect(lengths(1, 2)).toEqual([90, 90]);
+    expect(lengths(2, 1)).toEqual([90, 90]);
+    expect(lengths(1, 1)).toEqual([40, 50]);
+    expect(lengths(2, 2)).toEqual([40, 50]);
+    expect(lengths(1, 0)).toEqual([40, 50]);
+    expect(lengths(0, 2)).toEqual([40, 50]);
   });
 });
 
@@ -328,14 +437,43 @@ describe("fields", () => {
     expect(made!.half[0]).toBeCloseTo(27.4, 0);
   });
 
-  it("are car parks only off Manhattan", () => {
-    const park: Made["areas"] = [[Area.paved, rect(0, 0, 60, 45)]];
-    expect(fields(park).map((f) => f.kind)).toEqual([Field.parking]);
-    expect(fields(park, MIDTOWN)).toEqual([]);
+  it("are car parks where the map says so, also on Manhattan", () => {
+    const park: Made["areas"] = [[Area.parking, rect(0, 0, 60, 45)]];
+    for (const at of [JERSEY, MIDTOWN])
+      expect(fields(park, at).map((f) => f.kind)).toEqual([Field.parking]);
+    expect(fields([[Area.parking, rect(0, 0, 19, 19)]])).toEqual([]);
+    expect(fields([[Area.parking, rect(0, 0, 300, 201)]])).toEqual([]);
+    expect(fields([[Area.paved, rect(0, 0, 60, 45)]])).toEqual([]);
+  });
+
+  it("are baseball where the map says so, of any size with a corner", () => {
+    const [made, ...rest] = fields([[Area.baseball, rect(100, 100, 30, 30)]]);
+    expect(rest).toEqual([]);
+    expect(made!.kind).toBe(Field.baseball);
+    const round: Ring = Array.from({ length: 32 }, (_, i) => [
+      Math.round(200 + 90 * Math.cos((i / 16) * Math.PI)),
+      Math.round(200 + 90 * Math.sin((i / 16) * Math.PI)),
+    ]);
+    expect(fields([[Area.baseball, round]])).toEqual([]);
+  });
+
+  it("are as many courts as fit where the map says tennis or basketball", () => {
+    const tennis = fields([[Area.tennis, rect(0, 0, 70, 17)]]);
+    expect(tennis.map((f) => [f.kind, f.middle, f.half])).toEqual([
+      [Field.tennis, [17.5, 8.5], [17.5, 8.5]],
+      [Field.tennis, [52.5, 8.5], [17.5, 8.5]],
+    ]);
+    const small = fields([[Area.tennis, rect(0, 0, 10, 8)]]);
+    expect(small.map((f) => [f.kind, f.half])).toEqual([[Field.tennis, [5, 4]]]);
+    const basket = fields([[Area.basketball, rect(0, 0, 28, 32)]]);
+    expect(basket.map((f) => [f.kind, f.half])).toEqual([
+      [Field.basketball, [14, 8]],
+      [Field.basketball, [14, 8]],
+    ]);
   });
 });
 
-describe("walls and tops", () => {
+describe("walls, tops and roofs", () => {
   const made = tile({
     buildings: [
       [30, 0, 10, 4, rect(0, 0, 100, 16)],
@@ -359,6 +497,26 @@ describe("walls and tops", () => {
     expect(tops[0]).toBe(20); // 40 m over the sea
     expect(tops[12]).toBeGreaterThan(0); // hangs in the air, still a roof
     expect(tops[STREET_TOPS * 5]).toBe(0);
+  });
+
+  it("keep the share of the ground under roofs", () => {
+    const part = tile({
+      buildings: [
+        [30, 0, 10, 4, rect(0, 0, 8, 8)],
+        [2, 0, 10, 2, rect(8, 0, 4, 4)],
+        [40, 20, 10, 2, rect(16, 0, 8, 8)],
+        [2, 0, 10, 2, rect(64, 8, 8, 4)],
+      ],
+    });
+    for (const whole of [true, false]) {
+      const { roofs } = buildGround(part, ...JERSEY, whole);
+      expect(roofs.length).toBe(STREET_ROOFS ** 2 / 8);
+      const share = (x: number, z: number) => {
+        const i = z * STREET_ROOFS + x;
+        return (roofs[i >> 3]! >>> ((i & 7) * 4)) & 15;
+      };
+      expect([share(0, 0), share(1, 0), share(2, 0), share(8, 1)]).toEqual([15, 4, 0, 8]);
+    }
   });
 });
 
@@ -403,46 +561,48 @@ describe("shores", () => {
 });
 
 describe("decks", () => {
-  it("rise from the roads they leave", () => {
-    const g = buildGround(
-      tile({
-        roads: [
-          [
-            6,
-            0,
-            9,
-            [
-              [0, 0],
-              [0, 100],
-            ],
-          ],
-          [
-            1,
-            1,
-            15,
-            [
-              [0, 100],
-              [300, 100],
-            ],
-          ],
-        ],
-      }),
-      ...JERSEY,
-      true,
-    );
-    const all = pieces(g.decks).toSorted((a, b) => a.along - b.along);
-    expect(all.length).toBe(10);
-    expect(all[0]!.heights[0]).toBe(0);
-    expect(all[0]!.heights[1]).toBeCloseTo(0.07 * 30, 1);
-    expect(all.at(-1)!.heights[1]).toBe(6);
-    expect(all[0]!.length).toBe(300);
-    expect(all[0]!.flags & StreetFlag.oneWay).toBeTruthy();
+  const road: Ring = [
+    [0, 100],
+    [100, 100],
+    [150, 100],
+    [214, 100],
+    [300, 100],
+  ];
+  const heights = [0, 0, 120, 200, 0];
+
+  it("keep the heights of the map, and leave to the ground what lies on it", () => {
+    const g = buildGround(tile({ roads: [[1, 0, 15, road, 1, heights]] }), ...JERSEY, true);
+    expect(pieces(g.roads).map((p) => [p.from[0], p.to[0]])).toEqual([
+      [0, 50],
+      [50, 100],
+    ]);
+    const up = pieces(g.decks);
+    // Pieces with one end on the ground stay whole.
+    expect(up.map((p) => [p.from[0], p.to[0], ...p.heights])).toEqual([
+      [100, 150, 0, 12],
+      [150, 182, 12, 16],
+      [182, 214, 16, 20],
+      [214, 300, 20, 0],
+    ]);
+    expect(up.map((p) => p.along)).toEqual([100, 150, 182, 214]);
+    for (const p of up) {
+      expect(p.length).toBe(300);
+      expect(p.flags & StreetFlag.oneWay).toBeTruthy();
+    }
   });
 
-  it("leave long bridges over water to their models", () => {
+  it("turn the heights round with a road driven against its points", () => {
+    const g = buildGround(tile({ roads: [[1, 1, 15, road, 2, heights]] }), ...JERSEY, true);
+    const up = pieces(g.decks);
+    expect(up[0]).toMatchObject({ from: [300, 100], to: [214, 100], along: 0, heights: [0, 20] });
+    expect(up.at(-1)).toMatchObject({ from: [150, 100], to: [100, 100], heights: [12, 0] });
+    expect(pieces(g.roads)[0]!.from).toEqual([100, 100]);
+  });
+
+  it("keep heights below the sea, and roads over water", () => {
     const g = buildGround(
       tile({
-        areas: [[Area.water, rect(100, 0, 200, 200)]],
+        areas: [[Area.water, rect(0, 0, 400, 200)]],
         roads: [
           [
             1,
@@ -452,13 +612,29 @@ describe("decks", () => {
               [50, 100],
               [350, 100],
             ],
+            0,
+            [-5, -5],
           ],
         ],
       }),
       ...JERSEY,
       true,
     );
-    expect(g.decks.length).toBe(0);
+    expect(pieces(g.decks).length).toBe(10);
+    expect(pieces(g.decks)[0]!.heights).toEqual([-0.5, -0.5]);
+    expect(g.roads.length).toBe(0);
+  });
+
+  it("leave a modelled bridge to its model", () => {
+    const made = tile({ roads: [[1, 1, 15, road, 0, heights, 7]] });
+    expect(buildGround(made, ...JERSEY, true).decks.length).toBeGreaterThan(0);
+    const modelled = MODELLED as Set<number>;
+    modelled.add(7);
+    try {
+      expect(buildGround(made, ...JERSEY, true).decks.length).toBe(0);
+    } finally {
+      modelled.delete(7);
+    }
   });
 });
 

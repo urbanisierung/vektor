@@ -13,8 +13,8 @@ pub const RING: usize = 5;
 /// Cells a side of a tile's map of tops, each `CELL` metres.
 const CELLS: usize = 256;
 const CELL: f32 = TILE / CELLS as f32;
-const MAGIC: u32 = 0x3143_594E;
-const SECTIONS: usize = 19;
+const MAGIC: u32 = 0x3243_594E;
+const SECTIONS: usize = 28;
 /// Heights are `i16` decimetres; nothing stands there.
 const EMPTY: i16 = i16::MIN;
 

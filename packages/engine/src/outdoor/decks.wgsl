@@ -72,11 +72,14 @@ fn deck_vertex(vertex: u32, instance: u32) -> DeckVertex {
   let kind = (shape >> 8u) & 0xffu;
   let rail = kind == RAIL;
   let half = select(f32(shape & 0xffu) * 0.125 + 0.6, 2.5, rail);
-  let over = vec2f(f32(high & 0xffffu), f32(high >> 16u)) * 0.1;
+  // Over the sea; 0: on the ground.
+  let sea = pair(high) * 0.1;
+  let ground = vec2f(ground_height(a), ground_height(b));
+  let over = select(max(sea - ground, vec2f(0.0)), vec2f(0.0), sea == vec2f(0.0));
   let hidden = max(over.x, over.y) < 0.6;
   // Heights depend on the end alone, so that pieces meet. A few millimetres by road keep twins from flickering.
   let lift = 0.1 + f32(seed & 7u) * 0.006;
-  let y = vec2f(ground_height(a), ground_height(b)) + over + lift;
+  let y = ground + over + lift;
   let thick = select(1.1, 0.3, rail);
   let two = f32(box & 1u) * 2.0 - 1.0; // the box on the left or the right
 

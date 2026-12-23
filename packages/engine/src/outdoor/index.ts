@@ -12,6 +12,7 @@ import {
 import { createBeyond } from "./beyond";
 import { createCity } from "./city";
 import { createDecks } from "./decks";
+import { createCrowd } from "./crowd";
 import { createGrass } from "./grass";
 import { type Scene } from "./scene";
 import { createSkin } from "./skin";
@@ -37,6 +38,7 @@ export function createOutdoor(
   const skin = createSkin(ctx, scene);
   const city = createCity(ctx, scene, stats);
   const decks = createDecks(ctx, scene, stats, () => terrain.ground ?? town.ground);
+  const crowd = createCrowd(ctx, scene, camera, stats);
   const feature: Feature = {
     name: "outdoor",
     passes: {
@@ -51,6 +53,7 @@ export function createOutdoor(
       water.destroy();
       city.destroy();
       decks.destroy();
+      crowd.destroy();
       beyond.destroy();
       grass.destroy();
       skin.destroy();
@@ -86,6 +89,7 @@ export function createOutdoor(
         },
       };
     },
+    addCrowd: crowd.add,
     addSkin: skin.addSkin,
     addCharacter: skin.addCharacter,
   };

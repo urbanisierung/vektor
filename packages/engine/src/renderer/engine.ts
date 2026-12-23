@@ -11,6 +11,7 @@ import { requestDevice } from "../gpu/device";
 import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
+import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
@@ -78,12 +79,13 @@ export async function createEngine({
     exposure: 1,
     wetness: 1,
     rain: 1,
-    snow: 0,
     night: 0,
+    lamps: 0,
     clouds: 0.35,
     drift: [0, 0],
     mist: { density: 0, height: 0, depth: 10 },
     wind: [2, 1],
+    air: null,
   };
   const daylight = createDaylight(device);
   const shadowResources = createShadowResources(device, quality);
@@ -144,6 +146,7 @@ export async function createEngine({
   const particles = createParticles(context);
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
+  const panes = createPanes(context, stats);
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
@@ -155,6 +158,7 @@ export async function createEngine({
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
+    panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
     particles.feature,
     ...createPost(context),
@@ -201,6 +205,8 @@ export async function createEngine({
     addWater: outdoor.addWater,
     addCityBlock: outdoor.addCityBlock,
     addStreetTile: outdoor.addStreetTile,
+    addPane: panes.add,
+    addCrowd: outdoor.addCrowd,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {

@@ -7,14 +7,14 @@ struct Spot {
   texel: f32,
   origin: vec2f, // of the tile
   tile: f32, // metres a side
-  green: f32, // share of gardens where no single house is known
+  spare: f32,
   areas: u32, // where the tile's lists start, in words
   roads: u32,
   fields: u32,
   walls: u32,
   shores: u32,
   whole: u32, // 1: with houses and paths
-  manhattan: f32,
+  roofs: u32,
 }
 @group(0) @binding(0) var<storage, read> words: array<u32>;
 @group(0) @binding(1) var<uniform> spot: Spot;
@@ -87,7 +87,7 @@ fn slabs(p: vec2f, size: f32) -> vec3f {
   let cell = vec2i(floor(p / size));
   let own = mix(0.5, hash2(cell), 1.0 - smoothstep(0.3, 1.0, spot.texel / size));
   let joint = max(lines(p.x, size, 0.03), lines(p.y, size, 0.03));
-  let c = 0.25 * (0.78 + 0.28 * own + 0.3 * (grains(p, 7.0) - 0.5) + 0.12 * (grains(p, 0.6) - 0.5));
+  let c = 0.25 * (0.87 + 0.1 * own + 0.34 * (grains(p, 7.0) - 0.5) + 0.12 * (grains(p, 0.6) - 0.5));
   // Old chewing gum.
   let gum = step(0.985, hash2(vec2i(floor(p * 7.0)))) * (1.0 - smoothstep(0.08, 0.2, spot.texel));
   return vec3f(1.0, 0.965, 0.9) * c * (1.0 - 0.35 * joint) * (1.0 - 0.45 * gum);
@@ -106,7 +106,8 @@ fn earth(p: vec2f) -> vec3f {
 fn lots(p: vec2f) -> vec3f {
   let q = vec2f(p.x * 0.88 + p.y * 0.48, p.y * 0.88 - p.x * 0.48);
   let kind = mix(0.5, hash2(vec2i(floor(q / vec2f(9.0, 17.0)))), 1.0 - smoothstep(4.0, 14.0, spot.texel));
-  let hard = mix(asphalt(p, 0.8), slabs(p, 3.0), smoothstep(0.35, 0.65, kind));
+  let worn = grains(p, 38.0);
+  let hard = mix(asphalt(p, 1.0) * 1.35, slabs(p, 3.0) * 0.78, smoothstep(0.35, 0.65, 0.55 * kind + 0.45 * worn));
   return hard;
 }
 fn yard(p: vec2f) -> vec3f {
@@ -160,9 +161,33 @@ fn vs_tile(@builtin(vertex_index) v: u32) -> Flat {
   let p = spot.origin + spot.tile * q;
   return Flat(on_page(p), p);
 }
+// Gardens and tiled roofs begin some way off Manhattan.
+fn suburb(p: vec2f) -> f32 {
+  let along = vec2f(6000.0, -12400.0);
+  let from_tip = p - vec2f(-3500.0, 3500.0);
+  let off = length(from_tip - along * saturate(dot(from_tip, along) / dot(along, along)));
+  return smoothstep(2500.0, 8000.0, off + (grains(p, 900.0) - 0.5) * 2500.0);
+}
+fn roof_at(q: vec2i) -> f32 {
+  let c = vec2u(clamp(q, vec2i(0), vec2i(127)));
+  let at = c.y * 128u + c.x;
+  return f32((words[spot.roofs + at / 8u] >> (4u * (at & 7u))) & 15u) / 15.0;
+}
 @fragment
 fn fs_tile(in: Flat) -> Paint {
   var out = cover_look(0u, in.p, 0u);
+  let roofs = smoothstep(1.2, 2.5, spot.texel);
+  if roofs > 0.0 {
+    // From afar the roofs lie on the ground: single buildings are no longer drawn there.
+    let q = (in.p - spot.origin) / 8.0 - 0.5;
+    let i = vec2i(floor(q));
+    let f = fract(q);
+    let share = mix(mix(roof_at(i), roof_at(i + vec2i(1, 0)), f.x),
+      mix(roof_at(i + vec2i(0, 1)), roof_at(i + vec2i(1, 1)), f.x), f.y);
+    let tone = mix(0.5, hash2(vec2i(floor(in.p / 13.0))), 1.0 - smoothstep(5.0, 16.0, spot.texel));
+    let roof = mix(vec3f(0.13, 0.125, 0.12), vec3f(0.29, 0.275, 0.25), tone) * mix(vec3f(1.0), vec3f(1.1, 0.95, 0.82), suburb(in.p));
+    out.look = vec4f(sqrt(mix(out.look.rgb * out.look.rgb, roof, roofs * smoothstep(0.1, 0.75, share))), 0.0);
+  }
   out.look.a = 0.0;
   out.more.a = 0.0;
   return out;
@@ -243,7 +268,7 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
     }
     default: {
       // Houses stand in gardens; where they are not known one by one, their mean.
-      let far = select(spot.green * 0.6, 0.0, spot.whole == 1u);
+      let far = select(suburb(p) * 0.6, 0.0, spot.whole == 1u);
       let c = mix(lots(p), yard(p), far);
       return paint(c, 0.9, 0.4 + 0.3 * far, 1.0);
     }
@@ -507,11 +532,11 @@ fn fs_marks(in: Line) -> Paint {
   let bikes = town && road.kind >= 3u && road.kind <= 4u && chance(road, 22u) > 0.55;
   if bus {
     let on = within(v, half - rim - lane, half - rim);
-    over(&c, vec3f(0.25, 0.062, 0.045), on * open * (0.55 + 0.35 * worn));
+    over(&c, vec3f(0.19, 0.06, 0.045), on * open * (0.55 + 0.35 * worn));
   }
   if bikes {
     let on = within(v, -half + 0.4, -half + 2.2);
-    over(&c, vec3f(0.05, 0.17, 0.085), on * open * (0.6 + 0.3 * worn));
+    over(&c, vec3f(0.055, 0.125, 0.075), on * open * (0.45 + 0.3 * worn));
     over(&c, WHITE, within(abs(v + half - 2.4), -1.0, 0.08) * open * worn);
   }
   if wide {

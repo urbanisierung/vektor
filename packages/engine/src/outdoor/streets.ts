@@ -44,16 +44,20 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
   type Made = ReturnType<typeof create>;
   let made: Made | undefined;
 
-  const { FRAGMENT } = GPUShaderStage;
-  const layout = device.createBindGroupLayout({
-    label: "street pages",
-    entries: [
-      { binding: 0, visibility: FRAGMENT, texture: { viewDimension: "2d-array" } },
-      { binding: 1, visibility: FRAGMENT, sampler: {} },
-      { binding: 2, visibility: FRAGMENT, buffer: { type: "read-only-storage" } },
-      { binding: 3, visibility: FRAGMENT, buffer: {} },
-    ],
-  });
+  // Made late: without a card there are no shader stages, and most games need no streets.
+  let layout: GPUBindGroupLayout | undefined;
+  const layoutOf = (): GPUBindGroupLayout => {
+    const { FRAGMENT } = GPUShaderStage;
+    return (layout ??= device.createBindGroupLayout({
+      label: "street pages",
+      entries: [
+        { binding: 0, visibility: FRAGMENT, texture: { viewDimension: "2d-array" } },
+        { binding: 1, visibility: FRAGMENT, sampler: {} },
+        { binding: 2, visibility: FRAGMENT, buffer: { type: "read-only-storage" } },
+        { binding: 3, visibility: FRAGMENT, buffer: {} },
+      ],
+    }));
+  };
 
   function create(ground: Ground, known: Uint8Array<ArrayBuffer>) {
     const texture = device.createTexture({
@@ -82,7 +86,7 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       painter,
       shade: device.createBindGroup({
         label: "street pages",
-        layout,
+        layout: layoutOf(),
         entries: [
           { binding: 0, resource: texture.createView() },
           {
@@ -151,20 +155,23 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       for (const at of pages.changed)
         device.queue.writeBuffer(made.table, at * 4, pages.table, at, 1);
       pages.changed.length = 0;
-      const { sun } = ctx.environment;
-      const up = sun.direction[1] * (sun.color[0] + sun.color[1] > 0 ? 1 : 0);
-      const t = Math.min(Math.max((0.12 - up) / 0.14, 0), 1);
       infoData[0] = pages.bias;
       infoData[1] = tier.across * TEXELS;
       infoWords[2] = tier.across;
-      infoData[3] = t * t * (3 - 2 * t);
+      infoData[3] = ctx.environment.lamps;
       device.queue.writeBuffer(made.info, 0, infoData);
     },
   };
 
   return {
     /** Takes the place of the ground's own paint, see terrain.ts. */
-    paint: { shader: shadeShader, layout, group: (): GPUBindGroup => made!.shade },
+    paint: {
+      shader: shadeShader,
+      get layout(): GPUBindGroupLayout {
+        return layoutOf();
+      },
+      group: (): GPUBindGroup => made!.shade,
+    },
     /** After the ground: null when it is no city's. */
     set(ground: Ground | null): void {
       made?.destroy();

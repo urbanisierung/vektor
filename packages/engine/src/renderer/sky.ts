@@ -23,6 +23,8 @@ export const bakedFaces = (step: number, steps: number): [number, number] => [
 
 /** `FOG_FAR` in common.wgsl: how far the fog volume reaches. */
 const FOG_FAR = 120;
+/** The same in a flight. */
+export const FLIGHT_FOG = 1500;
 const TRANSMITTANCE = [256, 64] as const;
 const SCATTER = [32, 32] as const;
 const VIEW = [192, 128] as const;
@@ -406,7 +408,15 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
       if (light > 0) follow();
       const { fogDensity, mist } = ctx.environment;
       daylight.data[Day.haze] = fogDensity;
-      daylight.data[Day.hazeFrom] = ctx.quality.volumetrics ? FOG_FAR : 0;
+      const { air } = ctx.environment;
+      daylight.data[Day.hazeFrom] = ctx.quality.volumetrics ? (air ? FLIGHT_FOG : FOG_FAR) : 0;
+      daylight.data[Day.airOn] = air ? 1 : 0;
+      if (air) {
+        daylight.data[Day.hazeDepth] = air.hazeDepth;
+        daylight.data[Day.lamps] = air.lamps;
+        daylight.data[Day.lying] = air.lying;
+        daylight.data[Day.glow] = air.glow;
+      }
       daylight.data[Day.mist] = mist.density;
       daylight.data[Day.mist + 1] = mist.height;
       daylight.data[Day.mist + 2] = mist.depth;

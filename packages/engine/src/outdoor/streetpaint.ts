@@ -32,8 +32,7 @@ interface Entry {
   wallCount: number;
   shoreCount: number;
   whole: number;
-  green: number;
-  manhattan: number;
+  roofs: number;
   /** What its roads reach: min x, min z, max x, max z. */
   box: [number, number, number, number];
   drawn: number; // its place among this page's spots
@@ -206,14 +205,13 @@ export function createStreetPainter(
       spotFloats[at + 4] = tile.desc.origin[0];
       spotFloats[at + 5] = tile.desc.origin[1];
       spotFloats[at + 6] = tile.desc.size;
-      spotFloats[at + 7] = tile.green;
       spotWords[at + 8] = tile.areas;
       spotWords[at + 9] = tile.roads;
       spotWords[at + 10] = tile.fields;
       spotWords[at + 11] = tile.walls;
       spotWords[at + 12] = tile.shores;
       spotWords[at + 13] = tile.whole;
-      spotFloats[at + 14] = tile.manhattan;
+      spotWords[at + 14] = tile.roofs;
     }
     return at * 4;
   };
@@ -347,7 +345,14 @@ export function createStreetPainter(
       if (spotCount > 0) device.queue.writeBuffer(spots, 0, spotData, 0, spotCount * SPOT_BYTES);
     },
     add(shapes: StreetTileDesc): StreetTile {
-      const lists = [shapes.areas, shapes.roads, shapes.fields, shapes.walls, shapes.shores];
+      const lists = [
+        shapes.areas,
+        shapes.roads,
+        shapes.fields,
+        shapes.walls,
+        shapes.shores,
+        shapes.roofs,
+      ];
       const count = lists.reduce((sum, l) => sum + l.length, 0);
       const at = space.take(count);
       if (at < 0) {
@@ -363,7 +368,6 @@ export function createStreetPainter(
       }
       const [ox, oz] = shapes.origin;
       const box: Entry["box"] = [ox, oz, ox + shapes.size, oz + shapes.size];
-      let manhattan = 0;
       for (let i = 0; i < shapes.roads.length; i += 6) {
         for (let k = 0; k < 2; k++) {
           const p = shapes.roads[i + k]!;
@@ -374,17 +378,9 @@ export function createStreetPainter(
           box[2] = Math.max(box[2], x + 40);
           box[3] = Math.max(box[3], z + 40);
         }
-        manhattan += (shapes.roads[i + 4]! >> 18) & 1;
       }
-      let roofs = 0;
-      let high = 0;
-      for (const top of shapes.tops) {
-        if (top === 0) continue;
-        roofs++;
-        high += top * 2;
-      }
-      const low = roofs === 0 ? 0 : Math.min(Math.max((26 - high / roofs) / 14, 0), 1);
-      const [areas, roads, fields, walls, shores] = starts as [
+      const [areas, roads, fields, walls, shores, roofs] = starts as [
+        number,
         number,
         number,
         number,
@@ -413,8 +409,7 @@ export function createStreetPainter(
         wallCount: shapes.walls.length / 3,
         shoreCount: shapes.shores.length / 3,
         whole: shapes.walls.length > 0 ? 1 : 0,
-        green: low,
-        manhattan: manhattan * 12 > shapes.roads.length ? 1 : 0,
+        roofs,
         box,
         drawn: 0,
       };

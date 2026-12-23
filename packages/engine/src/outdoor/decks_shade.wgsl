@@ -159,12 +159,12 @@ fn surface(in: Varying) -> Surface {
   let wet = g.wetness * select(0.5, 1.0, top);
   base *= 1.0 - 0.45 * wet;
   rough = mix(rough, select(0.45, 0.14, top), wet);
-  if top && g.snow > 0.0 {
-    let lies = smoothstep(0.35, 0.65, g.snow * 1.6 - 0.35 + 0.5 * (noise(in.world.xz * 0.4) - 0.5));
+  if top && day.lying > 0.0 {
+    let lies = smoothstep(0.35, 0.65, day.lying * 1.6 - 0.35 + 0.5 * (noise(in.world.xz * 0.4) - 0.5));
     base = mix(base, vec3f(0.8, 0.83, 0.88), lies * 0.95);
     rough = mix(rough, 0.75, lies);
   }
-  let night = g_night();
+  let night = day.lamps;
   if top && part == DECK && !rail && night > 0.0 {
     // A lamp every 32 m, on one side and then the other.
     let k = floor(u / 32.0);
@@ -177,10 +177,6 @@ fn surface(in: Varying) -> Surface {
   }
   let n = normalize(in.normal);
   return Surface(base, 0.0, n, widen(rough, dpdx(n), dpdy(n)), vec3f(0.04), 1.0, 0.05, 0.0);
-}
-// Lamps go on when the sun is about to set.
-fn g_night() -> f32 {
-  return 1.0 - smoothstep(-0.02, 0.12, day.sun_direction.y * day.sun_on);
 }
 
 @vertex

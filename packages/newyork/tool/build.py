@@ -17,12 +17,16 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pyarrow.parquet as pq
 import shapely
+import shapely.affinity
 import shapely.ops
 from PIL import Image, ImageDraw
 from scipy.ndimage import map_coordinates
+from scipy.spatial import cKDTree
+
+from decks import LANDMARKS, cut_at_bridges, raise_decks
 
 SOURCE, OUT = sys.argv[1], sys.argv[2]
-MAGIC = 0x3143594E  # "NYC1"
+MAGIC = 0x3243594E  # "NYC2"
 # The origin lies between Midtown and Queens; x points east, z south, metres.
 LON0, LAT0 = -73.9700, 40.7300
 KX = 111320 * math.cos(math.radians(LAT0))
@@ -33,6 +37,23 @@ UNIT = 8  # steps per metre inside a tile
 
 # Planned or never finished: the map has them at full height.
 NOT_BUILT = {"2 World Trade Center"}
+# x, z, metres: the highest that stands there, where the map says otherwise. Towers under construction as of December 2026
+# (newyorkyimby.com), and heights from the Council on Tall Buildings.
+HEIGHTS = [
+    (-1492, -3253, 230),  # 740 Eighth Avenue, half up in August 2026
+    (-656, -2696, 30),  # 343 Madison Avenue, just above the street
+    (-3514, 2113, 329),  # 3 World Trade Center
+    (-3542, 2186, 298),  # 4 World Trade Center
+    (170, -3524, 246),  # 731 Lexington Avenue
+    (2183, -2078, 251),  # The Orchard
+    (-3352, 2552, 283),  # 40 Wall Street
+]
+
+# x, z, width, depth, turn in degrees, metres: towers of which the map has only the podium.
+TOWERS = [
+    (-5757, 1390, 62, 21, 8, 191),  # Haus25
+    (-6037, 1049, 34, 24, 8, 140),  # The Hendrix
+]
 
 
 def project(g):
@@ -97,22 +118,27 @@ def heights():
 height_at = heights()
 
 # --- areas: everything flat that is not a road ---
-AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13)
+AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17)
+SPORT = dict(baseball="baseball", softball="baseball", tennis="tennis", pickleball="tennis", basketball="basketball")
+# In land.bin, which has room for few kinds.
+COARSE = {14: 6, 15: 5, 16: 5, 17: 5}
 
 
 def areas():
     out = []
 
     def take(name, pick):
-        g, a = load(name, ["subtype", "class"])
-        kinds = np.array([AREA.get(pick(s, c) or "", 0) for s, c in zip(a["subtype"], a["class"])])
+        g, a = load(name, ["subtype", "class", "source_tags"])
+        sports = [SPORT.get(dict(t or {}).get("sport")) for t in a["source_tags"]]
+        picked = (pick(s, c) for s, c in zip(a["subtype"], a["class"]))
+        kinds = np.array([AREA.get((sport if p == "pitch" and sport else p) or "", 0) for p, sport in zip(picked, sports)])
         keep = (kinds > 0) & (shapely.get_dimensions(g) == 2)
         out.append(pieces(shapely.make_valid(g[keep]), kinds[keep]))
 
     grass = {"park", "grass", "golf_course", "recreation_ground", "meadow", "garden", "village_green", "fairway", "green", "greenfield", "dog_park"}
     take("land_use", lambda s, c: "grass" if c in grass else "pitch" if c in ("pitch", "track", "playground") else "cemetery" if c in ("cemetery", "grave_yard") else "sand" if c in ("bunker", "beach") else "rail" if c == "railway" else "paved" if c in ("pedestrian", "plaza") else None)
     take("land", lambda s, c: "wood" if s == "forest" else "sand" if s == "sand" else "marsh" if s == "wetland" else "rock" if c in ("bare_rock", "scree", "shingle") else "grass" if s in ("grass", "shrub") else None)
-    take("infrastructure", lambda s, c: "pier" if s == "pier" else "runway" if c in ("runway", "taxiway", "helipad") else "paved" if c in ("apron", "parking") else None)
+    take("infrastructure", lambda s, c: "pier" if s == "pier" else "runway" if c in ("runway", "taxiway", "helipad") else "parking" if c == "parking" else "paved" if c == "apron" else None)
     dry = {"swimming_pool", "cape", "shoal", "fairway", "bay", "strait", "waterfall", "wastewater"}
     take("water", lambda s, c: "pool" if c == "swimming_pool" else None if c in dry else "water")
     g = np.concatenate([o[0] for o in out])
@@ -120,7 +146,7 @@ def areas():
     keep = (shapely.get_dimensions(g) == 2) & (shapely.area(g) > 30)
     g, k = shapely.simplify(g[keep], 0.6), k[keep]
     # Painted in this order: water over parks, piers over water, runways over all.
-    rank = {v: i for i, v in enumerate(AREA[n] for n in ("grass", "cemetery", "wood", "marsh", "rock", "sand", "rail", "paved", "pitch", "water", "pool", "pier", "runway"))}
+    rank = {v: i for i, v in enumerate(AREA[n] for n in ("grass", "cemetery", "wood", "marsh", "rock", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
     order = np.lexsort((-shapely.area(g), [rank[v] for v in k]))
     return g[order], k[order]
 
@@ -139,19 +165,27 @@ def spans(rules, value):
             yield a or 0, 1 if b is None else b, v
 
 
+def one_way(rule):
+    when = rule.get("when") or {}
+    modes = when.get("mode")
+    return rule["access_type"] == "denied" and when.get("heading") and not when.get("during") and not when.get("vehicle") and (not modes or "motor_vehicle" in modes)
+
+
 def roads():
-    g, a = load("segment", ["subtype", "class", "subclass", "road_flags", "level_rules"])
-    lines, kinds, levels = [], [], []
-    for line, cls, sub, flags, rules in zip(g, a["class"], a["subclass"], a["road_flags"], a["level_rules"]):
+    g, a = load("segment", ["subtype", "class", "subclass", "road_flags", "level_rules", "access_restrictions"])
+    lines, kinds, levels, ways = [], [], [], []
+    for line, _, cls, sub, flags, rules, access in zip(g, *a.values()):
         kind = ROAD.get(cls, 0)
         # Pavements are painted beside their street.
         if not kind or sub in ("sidewalk", "crosswalk", "driveway", "parking_aisle"):
             continue
+        closed = {r["when"]["heading"] for r in access or [] if one_way(r)}
+        way = 0 if len(closed) != 1 else 1 if "backward" in closed else 2
         tunnels = list(spans(flags, lambda r: "is_tunnel" in r["values"] and 1))
         bridges = list(spans(flags, lambda r: "is_bridge" in r["values"] and 1))
         level = list(spans(rules, lambda r: r["value"]))
         if not (tunnels or bridges or level):
-            lines.append(line), kinds.append(kind), levels.append(0)
+            lines.append(line), kinds.append(kind), levels.append(0), ways.append(way)
             continue
         cuts = sorted({0, 1, *(c for s in (tunnels, bridges, level) for a0, b0, _ in s for c in (a0, b0))})
         inside = lambda s, t: next((v for a0, b0, v in s if a0 <= t <= b0), 0)
@@ -161,14 +195,17 @@ def roads():
             if inside(tunnels, t) or high < 0:
                 continue
             lines.append(shapely.ops.substring(line, t0, t1, normalized=True) if (t0, t1) != (0, 1) else line)
-            kinds.append(kind), levels.append(min(high, 7))
+            kinds.append(kind), levels.append(min(high, 7)), ways.append(way)
     more, b = load("infrastructure", ["class"])
     for line, cls in zip(more, b["class"]):
         if cls in ("runway", "taxiway") and shapely.get_dimensions(line) == 1:
-            lines.append(line), kinds.append(ROAD[cls]), levels.append(0)
-    g, kinds, levels = pieces(np.array(lines), kinds, levels)
+            lines.append(line), kinds.append(ROAD[cls]), levels.append(0), ways.append(0)
+    g, kinds, levels, ways = pieces(np.array(lines), kinds, levels, ways)
+    g, i, bridge = cut_at_bridges(g, levels)
     keep = shapely.length(g) > 1
-    return shapely.simplify(g[keep], 0.4), kinds[keep], levels[keep]
+    g, i, bridge = g[keep], i[keep], bridge[keep]
+    decks = raise_decks(g, kinds[i], levels[i], bridge, height_at)
+    return shapely.linestrings(np.concatenate([p for p, _ in decks]), indices=np.repeat(np.arange(len(g)), [len(p) for p, _ in decks])), kinds[i], levels[i], ways[i], bridge, [h for _, h in decks]
 
 
 # --- buildings ---
@@ -194,8 +231,54 @@ def kind_of(subtype, cls, h, area, roll):
     return KIND["masonry"]
 
 
+STUFF = dict(brick=1, stone=2, limestone=2, concrete=3, cement_block=3, glass=4, metal=5, wood=6, plaster=7, brownstone=8, sandstone=8)
+
+
+def colour(text):
+    """#rrggbb as RGB565, 0 for none."""
+    if not text or len(text) != 7:
+        return 0
+    v = int(text[1:], 16)
+    return max((v >> 19 << 11) | ((v >> 10 & 63) << 5) | (v >> 3 & 31), 1)
+
+
+def neighbours(at, area, h):
+    """Heights where nobody measured: as the nearest measured buildings, most of all those of its size."""
+    has = np.flatnonzero(np.isfinite(h) & (h < 60))
+    none = ~np.isfinite(h)
+    far, i = cKDTree(at[has]).query(at[none], k=16, workers=-1)
+    alike = 1 / (0.15 + np.abs(np.log2(area[has][i] / area[none][:, None])) ** 2) * np.exp(-far / 200)
+    mean = (h[has][i] * alike).sum(1) / np.maximum(alike.sum(1), 1e-30)
+    usual = np.clip(3.2 + np.sqrt(area[none]) * 0.28, 3, 9)
+    out = np.zeros(len(h))
+    out[none] = np.where(far[:, 3] < 700, np.clip(mean, 3, 40), usual)
+    return out
+
+
+def between_parts(g, h, known, owner, p, base, ph, use):
+    """What the parts of a building leave of its outline: podiums, and houses of which only the lift's hut is a part."""
+    area = shapely.area(g)
+    out, of, high = [], [], []
+    order = np.argsort(owner, kind="stable")
+    order = order[(owner[order] >= 0) & use[order]]
+    for i, mine in zip(*(lambda v, s: (v, np.split(order, s[1:])))(*np.unique(owner[order], return_index=True))):
+        # Without a height the outline is often a station below the ground.
+        if area[i] < 60 or (not known[i] and area[i] > 8000) or area[i] > 100000:
+            continue
+        rest = shapely.difference(shapely.make_valid(g[i]), shapely.union_all(p[mine[base[mine] < 4]]).buffer(0.3))
+        rest = rest.buffer(-0.8, join_style="mitre").buffer(0.8, join_style="mitre")
+        if rest.area < max(40, 0.04 * area[i]):
+            continue
+        top = h[i] if known[i] else 8
+        # The outline's height is that of its highest part, not that of the podium.
+        if top > 50 and ph[mine].max() > 0.9 * top:
+            top = 20
+        out.append(rest), of.append(i), high.append(top)
+    return np.array(out), np.array(of), np.array(high, float)
+
+
 def buildings():
-    columns = ["id", "subtype", "class", "names", "height", "min_height", "num_floors", "roof_shape", "roof_height", "is_underground"]
+    columns = ["id", "subtype", "class", "names", "height", "min_height", "num_floors", "roof_shape", "roof_height", "is_underground", "facade_color", "roof_color", "facade_material", "roof_direction"]
     g, a = load("building", [*columns, "has_parts"])
     p, b = load("building_part", ["building_id", *columns])
     names = [(n or {}).get("primary") for n in a["names"]]
@@ -205,11 +288,22 @@ def buildings():
     floors = floats(a["num_floors"])
     area = shapely.area(g)
     h = np.where(np.isfinite(h), h, floors * 3.3 + 1)
-    # The usual height of an American building of that size, where nobody measured.
-    h = np.where(np.isfinite(h), h, np.clip(3.2 + np.sqrt(area) * 0.28, 3, 9))
+    known = np.isfinite(h)
+    h = np.where(known, h, neighbours(shapely.get_coordinates(shapely.centroid(g)), area, h))
     keep = np.array([i not in with_parts and not u and n not in NOT_BUILT for i, u, n in zip(a["id"], a["is_underground"], names)])
     keep &= (area > 24) & ~((area < 45) & (h < 4))
     base = np.nan_to_num(floats(a["min_height"]))
+    middle = shapely.get_coordinates(shapely.centroid(g))
+    mark = np.zeros(len(g), int)
+    for l in LANDMARKS:
+        for x, z, reach in l["buildings"]:
+            mark[np.hypot(middle[:, 0] - x, middle[:, 1] - z) < reach] = l["id"]
+    most = np.full(len(g), np.inf)
+    for x, z, high in HEIGHTS:
+        i = np.argmin(np.hypot(middle[:, 0] - x, middle[:, 1] - z))
+        most[i] = high
+        h[i] = high
+    look = lambda c: np.column_stack([[colour(v) for v in c["facade_color"]], [colour(v) for v in c["roof_color"]], [STUFF.get(v, 0) for v in c["facade_material"]], [0 if v is None else 1 + round(v % 360 * 254 / 360) for v in c["roof_direction"]], [min(int(v or 0), 255) for v in c["num_floors"]]])
     roll = (np.arange(len(g)) * 0.6180339887) % 1
     kinds = np.array([kind_of(s, c, *q) for s, c, *q in zip(a["subtype"], a["class"], h, area, roll)])
     shapes = np.array([ROOF.get(r, 0) for r in a["roof_shape"]])
@@ -220,22 +314,37 @@ def buildings():
     owner = np.array([whole.get(q, -1) for q in b["building_id"]])
     ph = np.where(np.isfinite(ph), ph, pf * 3.3)
     ph = np.where(np.isfinite(ph), ph, np.where(owner >= 0, h[owner], 8))
+    top_of = np.where(owner >= 0, most[owner], np.inf)
+    highest = np.zeros(len(g))
+    np.maximum.at(highest, owner[owner >= 0], ph[owner >= 0])
+    ph = np.where(np.isfinite(top_of), np.where(ph >= highest[owner] - 0.1, top_of, np.minimum(ph, top_of)), ph)
     pk = ~np.array([bool(u) for u in b["is_underground"]]) & (shapely.area(p) > 1)
     pk &= np.array([o < 0 or names[o] not in NOT_BUILT for o in owner])
+    rest, rest_of, rest_high = between_parts(g, h, known, owner, p, np.nan_to_num(floats(b["min_height"])), ph, pk)
+    own, others = look(a), look(b)
+    others = np.where((others == 0) & (owner >= 0)[:, None], own[owner], others)
+    more = lambda v, w: np.concatenate([v[keep], w[pk], v[rest_of]])
     cols = [
-        np.concatenate([g[keep], p[pk]]),
-        np.concatenate([h[keep], ph[pk]]),
-        np.concatenate([base[keep], np.nan_to_num(floats(b["min_height"]))[pk]]),
-        np.concatenate([kinds[keep], np.where(owner >= 0, kinds[owner], KIND["masonry"])[pk]]),
-        np.concatenate([shapes[keep], np.array([ROOF.get(r, 0) for r in b["roof_shape"]])[pk]]),
-        np.concatenate([tops[keep], np.nan_to_num(floats(b["roof_height"]))[pk]]),
+        np.concatenate([g[keep], p[pk], rest]),
+        np.concatenate([h[keep], ph[pk], rest_high]),
+        np.concatenate([base[keep], np.nan_to_num(floats(b["min_height"]))[pk], np.zeros(len(rest))]),
+        more(kinds, np.where(owner >= 0, kinds[owner], KIND["masonry"])),
+        np.concatenate([shapes[keep], np.array([ROOF.get(r, 0) for r in b["roof_shape"]])[pk], np.zeros(len(rest), int)]),
+        np.concatenate([tops[keep], np.nan_to_num(floats(b["roof_height"]))[pk], np.zeros(len(rest))]),
+        more(mark, np.where(owner >= 0, mark[owner], 0)),
+        *(more(own[:, i], others[:, i]) for i in range(own.shape[1])),
     ]
-    famous = [(round(float(h[i]), 1), n, i) for i, n in enumerate(names) if n and h[i] > 150]
+    # As high as its highest part, where it has any.
+    peak = np.minimum(np.where(highest > 0, highest, h), most)
+    famous = [(round(float(peak[i]), 1), n, i) for i, n in enumerate(names) if n and peak[i] > 150 and area[i] < 50000 and n not in NOT_BUILT | {"Art Students League of New York"}]
     marks = []
     for high, n, i in sorted(famous, reverse=True):
         c = shapely.centroid(g[i])
         marks.append(dict(name=n, x=round(c.x), z=round(c.y), height=high))
     g, *cols = pieces(*cols)
+    for x, z, w, d, turn, high in TOWERS:
+        g = np.append(g, shapely.affinity.rotate(shapely.box(x - w / 2, z - d / 2, x + w / 2, z + d / 2), turn))
+        cols = [np.append(c, v) for c, v in zip(cols, [high, 0, KIND["glass"], *[0] * 9])]
     ok = shapely.get_dimensions(g) == 2
     s = shapely.simplify(shapely.make_valid(g), 0.35)
     ok &= (shapely.get_type_id(s) == 3) & ~shapely.is_empty(s) & (cols[0] > cols[1] + 0.3)
@@ -293,7 +402,8 @@ def grouped(tile):
             yield int(v), index
 
 
-SECTIONS = ["buildingRings", "buildingSizes", "buildingPoints", "buildingTop", "buildingBase", "buildingGround", "buildingKind", "buildingRoof", "buildingRoofHeight", "roadSizes", "roadPoints", "roadKind", "roadLevel", "roadWidth", "areaRings", "areaSizes", "areaPoints", "areaKind", "trees"]
+SECTIONS = [  # new ones at the end
+    "buildingRings", "buildingSizes", "buildingPoints", "buildingTop", "buildingBase", "buildingGround", "buildingKind", "buildingRoof", "buildingRoofHeight", "roadSizes", "roadPoints", "roadKind", "roadLevel", "roadWidth", "areaRings", "areaSizes", "areaPoints", "areaKind", "trees", "buildingMark", "buildingColour", "buildingRoofColour", "buildingMaterial", "buildingRoofTurn", "buildingFloors", "roadWay", "roadHeight", "roadBridge"]
 
 
 def encode(s):
@@ -312,7 +422,7 @@ def encode(s):
 def main():
     os.makedirs(f"{OUT}/tiles", exist_ok=True)
     tiles = Tiles()
-    g, (top, base, kind, roof, roof_height), marks = buildings()
+    g, (top, base, kind, roof, roof_height, mark, *look), marks = buildings()
     print("buildings", len(g), flush=True)
     c = shapely.get_coordinates(shapely.centroid(g))
     ground = height_at(c[:, 0], c[:, 1])
@@ -326,8 +436,11 @@ def main():
         tiles.put(tile, "buildingKind", kind[i].astype(np.uint8))
         tiles.put(tile, "buildingRoof", roof[i].astype(np.uint8))
         tiles.put(tile, "buildingRoofHeight", dm(roof_height[i]))
+        tiles.put(tile, "buildingMark", mark[i].astype(np.uint8))
+        for name, v in zip(("Colour", "RoofColour", "Material", "RoofTurn", "Floors"), look):
+            tiles.put(tile, f"building{name}", v[i].astype(np.uint16 if "Colour" in name else np.uint8))
 
-    r, rk, rl = roads()
+    r, rk, rl, way, bridge, high = roads()
     print("roads", len(r), flush=True)
     m = shapely.get_coordinates(shapely.line_interpolate_point(r, 0.5, normalized=True))
     for tile, i in grouped(tile_of(m[:, 0], m[:, 1])):
@@ -338,6 +451,9 @@ def main():
         tiles.put(tile, "roadPoints", deltas(points - corner(tile), starts))
         tiles.put(tile, "roadKind", rk[i].astype(np.uint8))
         tiles.put(tile, "roadLevel", rl[i].astype(np.uint8))
+        tiles.put(tile, "roadWay", way[i].astype(np.uint8))
+        tiles.put(tile, "roadBridge", bridge[i].astype(np.uint8))
+        tiles.put(tile, "roadHeight", np.round(np.concatenate([high[k] for k in i]) * 10).astype(np.int16))
         tiles.put(tile, "roadWidth", np.array([WIDTH[k] * 4 for k in rk[i]], np.uint8))
 
     ag, ak = areas()
@@ -392,6 +508,7 @@ def main():
     draw = ImageDraw.Draw(image)
     spot = lambda ring: [((x + HALF) / 20, (z + HALF) / 20) for x, z in ring]
     for poly, k in zip(ag, ak):
+        k = COARSE.get(int(k), int(k))
         if shapely.area(poly) < 300:
             continue
         outline = spot(shapely.get_coordinates(poly.exterior))
@@ -401,9 +518,9 @@ def main():
             d.polygon(outline, fill=1)
             for ring in poly.interiors:
                 d.polygon(spot(shapely.get_coordinates(ring)), fill=0)
-            image.paste(int(k), mask=hole)
+            image.paste(k, mask=hole)
         else:
-            draw.polygon(outline, fill=int(k))
+            draw.polygon(outline, fill=k)
     q = np.round(high * 10).astype(np.int16)
     q = np.diff(q, axis=1, prepend=np.int16(0)).astype(np.int16)
     raw = np.frombuffer(q.tobytes(), np.uint8).reshape(-1, 2).T.tobytes() + np.asarray(image).tobytes()

@@ -37,8 +37,9 @@ const deliver = async ({
     const transfer: Transferable[] = block
       ? [block.buildings.buffer, block.walls.buffer, block.corners.buffer]
       : [];
-    const { areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops } = ground;
-    for (const a of [areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops])
+    const { areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops, roofs } =
+      ground;
+    for (const a of [areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops, roofs])
       transfer.push(a.buffer);
     if (raw) transfer.push(bytes.buffer);
     scope.postMessage({ id, block, ground, ...(raw && { raw: bytes }) }, transfer);

@@ -320,6 +320,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shell
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74

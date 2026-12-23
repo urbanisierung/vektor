@@ -1,11 +1,13 @@
 /** What lies on the ground of a tile, for the engine to paint: areas, roads, fields, walls, shores, bridges. */
 import type { StreetTileDesc } from "@vektor/engine";
 import earcut from "earcut";
+import { MODELLED } from "./modelled";
 import { Area, cornerOf, type Rings, TILE, type Tile, UNIT } from "./tile";
 
 // STREET_CELLS and STREET_TOPS of the engine; importing them would pull it into the worker.
 const CELLS = 8;
 const TOPS = 64;
+const ROOFS = 128;
 // StreetFlag and Field of the engine, for the same reason.
 const ONE_WAY = 1;
 const PAVEMENT = 2;
@@ -234,7 +236,6 @@ function paintAreas(tile: Tile, at: Starts, whole: boolean) {
 interface Road {
   index: number;
   kind: number;
-  level: number;
   /** Into `points`: its first point and the number. */
   first: number;
   size: number;
@@ -253,19 +254,54 @@ interface Arm {
   next: number;
 }
 
+/** The tile with the points and heights of the roads driven against them turned round. */
+function inDrivingOrder(tile: Tile): Tile {
+  const { sizes, way } = tile.roads;
+  const points = tile.roads.points.slice();
+  const height = tile.roads.height.slice();
+  for (let r = 0, first = 0; r < sizes.length; first += sizes[r]!, r++) {
+    if (way[r] !== 2) continue;
+    height.subarray(first, first + sizes[r]!).reverse();
+    for (let k = 0; k < sizes[r]!; k++) {
+      const from = (first + sizes[r]! - 1 - k) * 2;
+      points[(first + k) * 2] = tile.roads.points[from]!;
+      points[(first + k) * 2 + 1] = tile.roads.points[from + 1]!;
+    }
+  }
+  return { ...tile, roads: { ...tile.roads, points, height } };
+}
+
 function readRoads(tile: Tile, whole: boolean): Road[] {
-  const { sizes, kind, level } = tile.roads;
+  const { sizes, kind } = tile.roads;
   const out: Road[] = [];
   for (let r = 0, first = 0; r < sizes.length; first += sizes[r]!, r++) {
     const k = kind[r]!;
     if (!whole && (k === SERVICE || k === 8 || k === 9)) continue;
-    out.push({ index: r, kind: k, level: level[r]!, first, size: sizes[r]! });
+    out.push({ index: r, kind: k, first, size: sizes[r]! });
+  }
+  return out;
+}
+
+/** The stretches of the roads that lie on the ground: both heights of every segment are 0. */
+function onGround(tile: Tile, roads: Road[]): Road[] {
+  const { height } = tile.roads;
+  const out: Road[] = [];
+  for (const road of roads) {
+    const last = road.first + road.size - 1;
+    let from = -1;
+    for (let i = road.first; i <= last; i++) {
+      const flat = i < last && height[i] === 0 && height[i + 1] === 0;
+      if (flat && from < 0) from = i;
+      if (flat || from < 0) continue;
+      out.push({ index: road.index, kind: road.kind, first: from, size: i - from + 1 });
+      from = -1;
+    }
   }
   return out;
 }
 
 function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
-  const { points, width } = tile.roads;
+  const { points, width, way } = tile.roads;
   const [ox, oz] = cornerOf(column, row);
   const manhattan = (x: number, z: number) => onManhattan(ox + x / UNIT, oz + z / UNIT);
   /** Quarter metres. */
@@ -276,20 +312,17 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
   };
   const flagsOf = (road: Road, town: boolean) => {
     const { kind } = road;
-    const seed = hash(road.index);
-    const oneWay =
-      kind === 1 ||
-      kind === 2 ||
-      (town ? kind >= 3 && kind <= 6 && (seed & 7) !== 0 : kind === 6 && (seed & 8) !== 0);
     return (
-      (oneWay ? ONE_WAY : 0) | (kind >= 3 && kind <= 6 ? PAVEMENT : 0) | (town ? MANHATTAN : 0)
+      (way[road.index] ? ONE_WAY : 0) |
+      (kind >= 3 && kind <= 6 ? PAVEMENT : 0) |
+      (town ? MANHATTAN : 0)
     );
   };
   const key = (i: number) => pack(points[i * 2]!, points[i * 2 + 1]!);
 
   const arms = new Map<number, Arm[]>();
   for (const road of roads) {
-    if (road.level > 0 || !isDrivable(road.kind)) continue;
+    if (!isDrivable(road.kind)) continue;
     for (let k = 0; k < road.size; k++) {
       const at = road.first + k;
       let list = arms.get(key(at));
@@ -308,7 +341,6 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
   const runs: Run[] = [];
   const ending = new Map<number, Run[]>();
   for (const road of roads) {
-    if (road.level > 0) continue;
     const drivable = isDrivable(road.kind);
     let from = road.first;
     const last = road.first + road.size - 1;
@@ -331,7 +363,15 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
     const { kind, first, size } = run.road;
     if (!isDrivable(kind) || (end !== first && end !== first + size - 1)) return undefined;
     if (meeting(end, kind).length !== 2) return undefined;
-    return ending.get(key(end))!.find((o) => o.road !== run.road && o.road.kind === kind);
+    const one = Boolean(way[run.road.index]);
+    return ending.get(key(end))!.find((o) => {
+      if (o.road === run.road || o.road.kind !== kind) return false;
+      if (Boolean(way[o.road.index]) !== one) return false;
+      // One-way roads go on from the last point of one to the first of the next.
+      if (!one) return true;
+      const next = end === first ? o.road.first + o.road.size - 1 : o.road.first;
+      return key(next) === key(end);
+    });
   };
 
   /** Quarter metres: half the widest of what else is here. */
@@ -532,106 +572,36 @@ function buildShores(tile: Tile, at: Starts, raster: Uint8Array): Uint32Array<Ar
 
 // --- bridges ---
 
-/** Puts a node into a heap ordered by distance. */
-function push(heap: [number, number][], item: [number, number]): void {
-  let i = heap.push(item) - 1;
-  while (i > 0) {
-    const up = (i - 1) >> 1;
-    if (heap[up]![0] <= item[0]) break;
-    heap[i] = heap[up]!;
-    i = up;
-  }
-  heap[i] = item;
-}
-function pop(heap: [number, number][]): [number, number] {
-  const top = heap[0]!;
-  const last = heap.pop()!;
-  if (heap.length > 0) {
-    let i = 0;
-    for (;;) {
-      let down = 2 * i + 1;
-      if (down >= heap.length) break;
-      if (down + 1 < heap.length && heap[down + 1]![0] < heap[down]![0]) down++;
-      if (heap[down]![0] >= last[0]) break;
-      heap[i] = heap[down]!;
-      i = down;
-    }
-    heap[i] = last;
-  }
-  return top;
-}
-
+/** What does not lie on the ground, at the heights of the map. */
 function buildDecks(
   tile: Tile,
   roads: Road[],
-  raster: Uint8Array,
   { widthAt, flagsOf, manhattan }: ReturnType<typeof buildRoads>,
 ): Uint32Array<ArrayBuffer> {
-  const { points } = tile.roads;
-  const key = (i: number) => pack(points[i * 2]!, points[i * 2 + 1]!);
+  const { points, height, bridge } = tile.roads;
   const length = (i: number) =>
     Math.hypot(points[i * 2 + 2]! - points[i * 2]!, points[i * 2 + 3]! - points[i * 2 + 1]!);
-  const high = roads.filter((r) => r.level > 0 && r.kind >= 1 && r.kind <= 12);
-  if (high.length === 0) return new Uint32Array(0);
-
-  const next = new Map<number, [number, number][]>();
-  const link = (a: number, b: number, d: number) => {
-    let list = next.get(a);
-    if (!list) next.set(a, (list = []));
-    list.push([d, b]);
-  };
-  for (const road of high)
-    for (let i = road.first; i < road.first + road.size - 1; i++) {
-      link(key(i), key(i + 1), length(i));
-      link(key(i + 1), key(i), length(i));
-    }
-  // Distance along the decks to the nearest node on the ground.
-  const far = new Map<number, number>();
-  const heap: [number, number][] = [];
-  for (const road of roads) {
-    if (road.level > 0) continue;
-    for (let i = road.first; i < road.first + road.size; i++)
-      if (next.has(key(i))) push(heap, [0, key(i)]);
-  }
-  while (heap.length > 0) {
-    const [d, node] = pop(heap);
-    if (far.has(node)) continue;
-    far.set(node, d);
-    for (const [step, to] of next.get(node)!) if (!far.has(to)) push(heap, [d + step, to]);
-  }
-
   const words: number[] = [];
-  for (const road of high) {
+  for (const road of roads) {
+    if (MODELLED.has(bridge[road.index]!)) continue;
+    const end = road.first + road.size - 1;
     let total = 0;
-    let wet = 0; // steps over water
-    for (let i = road.first; i < road.first + road.size - 1; i++) {
-      total += length(i);
-      cut(
-        points[i * 2]!,
-        points[i * 2 + 1]!,
-        points[i * 2 + 2]!,
-        points[i * 2 + 3]!,
-        16 * UNIT,
-        (ax, az, bx, bz, from, to) => {
-          if (under(raster, (ax + bx) / 2, (az + bz) / 2) === Area.water) wet += to - from;
-        },
-      );
-    }
-    if (wet > 100 * UNIT) continue;
+    for (let i = road.first; i < end; i++) total += length(i);
     let along = 0;
-    for (let i = road.first; i < road.first + road.size - 1; i++) {
+    for (let i = road.first; i < end; along += length(i), i++) {
+      const low = height[i]!;
+      const rise = height[i + 1]! - low;
+      const top = low + rise;
+      if (low === 0 && top === 0) continue;
       const whole = length(i);
-      const a = far.get(key(i)) ?? Infinity;
-      const b = far.get(key(i + 1)) ?? Infinity;
-      /** Decimetres over the ground, `s` steps along this segment. */
-      const height = (s: number) =>
-        Math.round(Math.min(60 * road.level, (0.7 / UNIT) * Math.min(a + s, b + whole - s)));
+      const at = (s: number) => Math.round(low + (rise * s) / whole) & 0xffff;
       cut(
         points[i * 2]!,
         points[i * 2 + 1]!,
         points[i * 2 + 2]!,
         points[i * 2 + 3]!,
-        32 * UNIT,
+        // With one end on the ground the land's height would be needed in between: not cut.
+        low === 0 || top === 0 ? Infinity : 32 * UNIT,
         (ax, az, bx, bz, from, to) => {
           const town = manhattan((ax + bx) / 2, (az + bz) / 2);
           words.push(
@@ -642,11 +612,10 @@ function buildDecks(
               0,
             widthAt(road, town) | (road.kind << 8),
             (hash(road.index) | (flagsOf(road, town) << 16)) >>> 0,
-            (height(from) | (height(to) << 16)) >>> 0,
+            (at(from) | (at(to) << 16)) >>> 0,
           );
         },
       );
-      along += whole;
     }
   }
   return new Uint32Array(words);
@@ -748,18 +717,12 @@ function homePlate(ring: Point[]) {
 /** How far `v` is from a whole number of `unit`s. */
 const near = (v: number, unit: number) => Math.abs(v - Math.round(v / unit) * unit);
 
-function buildFields(
-  tile: Tile,
-  column: number,
-  row: number,
-  at: Starts,
-): Uint32Array<ArrayBuffer> {
+function buildFields(tile: Tile, at: Starts): Uint32Array<ArrayBuffer> {
   const { areas } = tile;
-  const [ox, oz] = cornerOf(column, row);
   const words: number[] = [];
   for (let p = 0; p < areas.rings.length; p++) {
     const kind = areas.kind[p]!;
-    if (kind !== Area.pitch && kind !== Area.paved) continue;
+    if (kind !== Area.pitch && kind !== Area.paved && kind < Area.parking) continue;
     const first = at.point[p]!;
     const size = areas.sizes[at.ring[p]!]!;
     const ring: Point[] = [];
@@ -786,7 +749,37 @@ function buildFields(
         0,
       );
     const whole = (field: number) => emit(field, x, z, long / 2, short / 2, ux, uz);
-    if (l >= 30 && l <= 42 && w >= 14 && w <= 22) whole(TENNIS);
+    const diamond = () => {
+      const home = homePlate(ring);
+      const half = 27.4 * UNIT;
+      if (home) emit(BASEBALL, home.x, home.z, half, half, home.ux, home.uz);
+    };
+    /** n x m courts of about `a` x `b` metres, the lengths along whichever side of the box suits better. */
+    const courts = (field: number, a: number, b: number) => {
+      const split = (length: number, width: number) => {
+        const [n, m] = [Math.max(1, Math.round(length / a)), Math.max(1, Math.round(width / b))];
+        return { n, m, off: Math.abs(length / n / a - 1) + Math.abs(width / m / b - 1) };
+      };
+      const [long1, short1] = [split(l, w), split(w, l)];
+      // A single court always lies the long way.
+      const alongLong = long1.off <= short1.off || long1.n * long1.m * short1.n * short1.m === 1;
+      const { n, m } = alongLong ? long1 : short1;
+      const [dx, dz] = alongLong ? [ux, uz] : [-uz, ux];
+      const da = (alongLong ? long : short) / n;
+      const db = (alongLong ? short : long) / m;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < m; j++) {
+          const s = (i - (n - 1) / 2) * da;
+          const t = (j - (m - 1) / 2) * db;
+          emit(field, x + s * dx - t * dz, z + s * dz + t * dx, da / 2, db / 2, dx, dz);
+        }
+    };
+    if (kind === Area.parking) {
+      if (area >= 400 && area <= 60000 && fill > 0.5) whole(PARKING);
+    } else if (kind === Area.baseball) diamond();
+    else if (kind === Area.tennis) courts(TENNIS, 36, 18);
+    else if (kind === Area.basketball) courts(BASKETBALL, 28, 16);
+    else if (l >= 30 && l <= 42 && w >= 14 && w <= 22) whole(TENNIS);
     else if (l >= 20 && l <= 32 && w >= 10 && w <= 19) whole(BASKETBALL);
     else if (l >= 75 && l <= 130 && w >= 40 && w <= 85 && fill > 0.85) whole(FOOTBALL);
     else if (kind === Area.pitch) {
@@ -811,17 +804,9 @@ function buildFields(
         area <= 16000 &&
         ((fill >= 0.5 && fill <= 0.93) || (l / w < 1.35 && area > 2500))
       ) {
-        const home = homePlate(ring);
-        const half = 27.4 * UNIT;
-        if (home) emit(BASEBALL, home.x, home.z, half, half, home.ux, home.uz);
+        diamond();
       }
-    } else if (
-      area >= 400 &&
-      area <= 60000 &&
-      fill > 0.55 &&
-      !onManhattan(ox + x / UNIT, oz + z / UNIT)
-    )
-      whole(PARKING);
+    }
   }
   return new Uint32Array(words);
 }
@@ -849,15 +834,23 @@ function buildWalls(tile: Tile, at: Starts) {
   return { walls, wallCells };
 }
 
-/** As `fill` in crates/hudson/src/city.rs: roofs at 4 m, then the mean of 4 x 4 samples. */
-function buildTops(tile: Tile, at: Starts): Uint8Array<ArrayBuffer> {
+/**
+ * `tops` as `fill` in crates/hudson/src/city.rs: roofs at 4 m, then the mean of 4 x 4 samples. `roofs`: how many of
+ * 2 x 2 samples stand on the ground.
+ */
+function buildRoofs(tile: Tile, at: Starts) {
   const fine = TOPS * 4;
   const { buildings } = tile;
   const high = new Int16Array(fine * fine).fill(-32768);
+  const covered = new Uint8Array(fine * fine);
   for (let b = 0; b < buildings.rings.length; b++) {
     const roof = Math.min(buildings.ground[b]! + buildings.top[b]!, 32767);
+    const grounded = buildings.base[b] === 0;
     scan(buildings, at, b, fine, (from, to) => {
-      for (let i = from; i < to; i++) if (roof > high[i]!) high[i] = roof;
+      for (let i = from; i < to; i++) {
+        if (roof > high[i]!) high[i] = roof;
+        if (grounded) covered[i] = 1;
+      }
     });
   }
   const sums = new Int32Array(TOPS * TOPS);
@@ -865,21 +858,29 @@ function buildTops(tile: Tile, at: Starts): Uint8Array<ArrayBuffer> {
     if (high[i] === -32768) continue;
     sums[Math.floor(i / fine / 4) * TOPS + ((i % fine) >> 2)]! += high[i]!;
   }
+  const roofs = new Uint32Array((ROOFS * ROOFS) / 8);
+  for (let i = 0; i < ROOFS * ROOFS; i++) {
+    const s = Math.floor(i / ROOFS) * 2 * fine + (i % ROOFS) * 2;
+    const count = covered[s]! + covered[s + 1]! + covered[s + fine]! + covered[s + fine + 1]!;
+    roofs[i >> 3]! |= Math.round((count * 15) / 4) << ((i & 7) * 4);
+  }
   // Decimetres, 16 samples; a step is 2 m.
-  return Uint8Array.from(sums, (s) => Math.min(255, Math.max(0, Math.round(s / 16 / 20))));
+  const tops = Uint8Array.from(sums, (s) => Math.min(255, Math.max(0, Math.round(s / 16 / 20))));
+  return { tops, roofs };
 }
 
 /** `whole` false leaves out what cannot be seen from afar. Places are as in the tile: eighths of a metre. */
 export function buildGround(
-  tile: Tile,
+  map: Tile,
   column: number,
   row: number,
   whole: boolean,
 ): StreetTileDesc {
+  const tile = inDrivingOrder(map);
   const areas = offsets(tile.areas);
   const buildings = offsets(tile.buildings);
   const roads = readRoads(tile, whole);
-  const built = buildRoads(tile, column, row, roads);
+  const built = buildRoads(tile, column, row, onGround(tile, roads));
   const raster = rasterise(tile, areas);
   return {
     origin: cornerOf(column, row),
@@ -888,12 +889,12 @@ export function buildGround(
     roads: built.roads,
     paths: built.paths,
     roadCells: built.roadCells,
-    fields: whole ? buildFields(tile, column, row, areas) : new Uint32Array(0),
+    fields: whole ? buildFields(tile, areas) : new Uint32Array(0),
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
     shores: buildShores(tile, areas, raster),
-    decks: buildDecks(tile, roads, raster, built),
-    tops: buildTops(tile, buildings),
+    decks: buildDecks(tile, roads, built),
+    ...buildRoofs(tile, buildings),
   };
 }

@@ -37,16 +37,17 @@ export function deckBox(desc: StreetTileDesc, terrain: Terrain | null): number[]
       const word = decks[at + end]!;
       const x = origin[0] + ((word << 16) >> 16) / 8;
       const z = origin[1] + (word >> 16) / 8;
-      const over = ((decks[at + 5]! >>> (16 * end)) & 0xffff) / 10;
-      let low = -100;
-      let high = 600;
+      const level = (((decks[at + 5]! >>> (16 * end)) << 16) >> 16) / 10;
+      let low = level;
+      let high = level;
       if (terrain) {
         const { side, spacing, min, heights } = terrain;
         const i = Math.min(Math.max(Math.round((x - min[0]) / spacing), 0), side - 1);
         const j = Math.min(Math.max(Math.round((z - min[1]) / spacing), 0), side - 1);
-        low = high = heights[j * side + i]!;
+        low = heights[j * side + i]!;
+        high = Math.max(low, level);
       }
-      grow(x, low, high + over, z);
+      grow(x, low, high, z);
     }
   }
   // Widths and supports, below, parapets.
