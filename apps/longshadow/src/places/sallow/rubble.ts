@@ -21,7 +21,11 @@ const SHAPES = 2;
 const apart = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 export function createRubble(engine: Engine, sim: Sim, valley: Valley, stuff: Stuff): Part {
-  const { held } = valley;
+  const { held, side, spacing, heights } = valley;
+  const ground = (x: number, z: number): number => {
+    const [i, j] = [x, z].map((v) => Math.round(v / spacing + (side - 1) / 2)) as [number, number];
+    return heights[j * side + i]!;
+  };
   const rocks: number[] = [];
   for (let i = 0; i * HELD_STRIDE < held.length; i++)
     if (held[i * HELD_STRIDE + 8] === EastLook.slide) rocks.push(i);
@@ -107,7 +111,9 @@ export function createRubble(engine: Engine, sim: Sim, valley: Valley, stuff: St
       last = sum;
       for (let r = 0; r < rocks.length; r++) {
         const at = THINGS_AT + rocks[r]! * THING_STRIDE;
-        const wide = held[rocks[r]! * HELD_STRIDE + 5]! * 1.3;
+        const done = sim.floats[at + Thing.progress]!;
+        // The specks come down too.
+        const wide = held[rocks[r]! * HELD_STRIDE + 5]! * 1.3 * Math.max(0.001, 1 - done);
         around[r * 16] = around[r * 16 + 5] = around[r * 16 + 10] = wide;
         for (let c = 0; c < 3; c++) around[r * 16 + 12 + c] = sim.floats[at + c]!;
         around[r * 16 + 15] = 1;
@@ -115,6 +121,12 @@ export function createRubble(engine: Engine, sim: Sim, valley: Valley, stuff: St
           const n = r * EACH + k;
           for (let c = 0; c < 3; c++)
             matrices[n * 16 + 12 + c] = sim.floats[at + c]! + offsets[n * 4 + c]!;
+          if (done <= 0) continue;
+          // Each stone falls to the ground under it, some sooner than their rock.
+          const o = n * 16 + 12;
+          const floor = ground(matrices[o]!, matrices[o + 2]!) + 0.25 * offsets[n * 4 + 3]!;
+          const fallen = Math.min(1, done * (1 + 0.5 * luck(n, 63))) ** 2;
+          matrices[o + 1] = Math.max(floor, matrices[o + 1]! + (floor - matrices[o + 1]!) * fallen);
         }
       }
       transforms.write(matrices);
