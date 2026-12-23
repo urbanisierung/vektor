@@ -219,6 +219,10 @@ impl Hero {
             self.let_go(now, away * 1.2, 45);
             return;
         }
+        if !leaps && !self.rests && !self.slipped && self.breath_left() < SLIPS {
+            (self.slip, self.slipped) = (SLIP_TICKS, true);
+        }
+        self.slip = self.slip.saturating_sub(1);
         if leaps {
             self.vel *= 0.955;
             if self.since > LEAP_TICKS {
@@ -238,6 +242,8 @@ impl Hero {
         } else if want.presses(button::DODGE) {
             self.let_go(now, away * 0.6, 30);
             return;
+        } else if self.slip > 0 {
+            self.vel = up * -SLIP;
         } else {
             self.vel = toward(
                 self.vel,

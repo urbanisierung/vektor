@@ -1,7 +1,7 @@
 //! The hour, and what lies in the light. The rule of the game: see `lit`.
 
 use crate::{
-    Valley, flags,
+    Valley, flags, map,
     maths::{mix, ramp, sin_cos},
 };
 use netplay::{Reader, Writer, glam::Vec3, solid::Solid};
@@ -117,6 +117,7 @@ impl Light {
         let first = walls.solids.len();
         let itself = |i: usize| i >= first && Some(lights.ids[i - first]) == own;
         sun.y > 0.02
+            && (lights.struck || !map::quarter(p))
             && !lights.under_canopy(p, sun)
             && walls.ray(p, sun, FAR, itself).is_none()
             && valley.land.ray(p + Vec3::Y * 0.3, sun, FAR).is_none()
@@ -176,6 +177,8 @@ pub struct Lights {
     ids: [u16; BLINDS],
     gaps: [f32; BLINDS],
     blind: usize,
+    /// The works are free: the sun counts in the Quarter too.
+    pub struck: bool,
     /// Foot of the planted parasol.
     pub canopy: Option<Vec3>,
 }

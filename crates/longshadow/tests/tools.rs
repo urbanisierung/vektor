@@ -214,7 +214,8 @@ fn uses_what_is_near_and_wakes_where_she_rested() {
 #[test]
 fn lost_minutes_make_her_stronger() {
     let mut walk = Walk::new(0.0, 0.0);
-    for i in 0..8 {
+    walk.world.flags.set(flags::BELLS + 3, true);
+    for i in 0..6 {
         walk.world.flags.set(flags::MINUTES + i, true);
     }
     walk.world.hero.embers = 99;

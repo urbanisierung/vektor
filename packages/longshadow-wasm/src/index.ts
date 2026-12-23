@@ -57,7 +57,8 @@ export const Hero = {
   /** Foot of the parasol, while `HeroBit.planted`. Its canopy turns to the sun, 1.1 m wide to each side, 1.5 m up. */
   parasolPos: 27,
 } as const;
-/** In `Hero.bits`. `spent`: out of breath until some of it is back. `rests`: her feet found a ledge while climbing. */
+/** In `Hero.bits`. `spent`: out of breath until some of it is back. `rests`: her feet found a ledge while climbing. `slips`: her grip slips,
+ * once at the last fifth of breath. */
 export const HeroBit = {
   spent: 1,
   rests: 2,
@@ -65,6 +66,7 @@ export const HeroBit = {
   planted: 8,
   lampSet: 16,
   safe: 32,
+  slips: 64,
 } as const;
 export const UseKind = {
   none: 0,
@@ -139,6 +141,7 @@ export const CueKind = {
   plant: 14,
   wake: 15,
   bell: 16,
+  slip: 17,
 } as const;
 /** Of the ground. */
 export const Cover = {

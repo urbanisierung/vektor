@@ -83,6 +83,8 @@ pub mod cue {
     pub const WAKE: u32 = 15;
     /// A bell. Strength: its index in `Valley::bells`.
     pub const BELL: u32 = 16;
+    /// Her grip slips: little breath is left.
+    pub const SLIP: u32 = 17;
 }
 
 /// `command` of the browser module: what menus and talks do to the world.
@@ -173,6 +175,7 @@ impl World {
         // As far as held things go on.
         const NEAR: f32 = 146.0;
         let mut lights = Lights::default();
+        lights.struck = self.flags.get(flags::HOUR_STRUCK);
         self.hero.light_up(&mut lights);
         self.foes.light_up(&mut lights);
         for lamp in &valley.lamps {
