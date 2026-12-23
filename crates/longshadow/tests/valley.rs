@@ -219,8 +219,7 @@ fn no_sun_counts_in_the_quarter_until_the_hour_strikes() {
         }
     }
     assert!(suns > 100, "{suns}");
-    // The hanging slope, and the stones at the Needle's foot.
-    assert!(
-        !map::quarter(Vec3::new(500.0, 0.0, -330.0)) && !map::quarter(Vec3::new(40.0, 0.0, -10.0))
-    );
+    // The hanging slope is held too, or it would fall at noon; the stones at the Needle's foot are not.
+    assert!(map::quarter(Vec3::new(500.0, 0.0, -330.0)));
+    assert!(!map::quarter(Vec3::new(40.0, 0.0, -10.0)));
 }

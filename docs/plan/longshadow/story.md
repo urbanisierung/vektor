@@ -99,7 +99,7 @@ blue-grey frost and slow drifting motes while it is held):
 
 Whoever carries a light is not held, and whoever was asleep when the hour stopped, or was born since, never is. Everyone in the valley carries a lamp in the shade and calls it manners.
 
-**Two exceptions, both simple.** The Quarter is held by the works themselves, not by shade: turned sunlight does not get through its frost at any
+**Two exceptions, both simple.** The Quarter, with the slope over it, is held by the works themselves, not by shade: turned sunlight does not get through its frost at any
 hour, only a lamp does (or the slope would fall at noon). And at midnight everybody who is awake sits with a candle: it keeps one person, and
 wakes nothing else.
 

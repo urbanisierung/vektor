@@ -60,6 +60,8 @@ export async function create(
     ? (await import("./bench")).createBench(engine, valley, params)
     : undefined;
   if (bench) session.paused = false;
+  // A still shows the land without anybody's words, unless it asks for them.
+  const tells = !bench && (!still || ["talk", "note", "journal"].some((name) => params.has(name)));
   if (!still && !bench) {
     // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
     canvas.addEventListener("click", () => look.lock());
@@ -101,7 +103,7 @@ export async function create(
       if (sim.floats[Hero.lock]! >= 0) look.yaw = camera.yaw;
       bench?.fly();
       for (const part of parts) part.update(dt, time);
-      if (!bench) story.update(session.paused ? 0 : dt, time);
+      if (tells) story.update(session.paused ? 0 : dt, time);
     },
   };
 }
