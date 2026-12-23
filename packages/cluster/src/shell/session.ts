@@ -83,6 +83,22 @@ function within(line: string, cwd: string, ls: (path: string) => { code: number 
   return READERS.has(words[0]!) ? full.join(" ") : line.trim();
 }
 
+/** `vault operator unseal` without a share asks for one, once. */
+export function askShare(
+  shell: Shell,
+  then: (key: string, streams: Streams) => number,
+  leave?: Leave,
+): void {
+  shell.sessions.push({
+    prompt: "Unseal Key (will be hidden): ",
+    run(line, streams) {
+      shell.sessions.pop();
+      const code = then(line.trim(), streams);
+      return leave ? leave(code, streams) : code;
+    },
+  });
+}
+
 /** Enters the program in the container. False when there is nothing to stay in. */
 export function enter(
   shell: Shell,
@@ -152,6 +168,10 @@ export function enter(
         return exec(shell, target, ["sh", "-c", script], streams.stdin ?? "", streams);
       },
     });
+    return true;
+  }
+  if (name === "vault" && argv.slice(1).join(" ") === "operator unseal") {
+    askShare(shell, (key, streams) => exec(shell, target, [...argv, key], "", streams), leave);
     return true;
   }
   const prompt = replPrompt(shell, target, argv);

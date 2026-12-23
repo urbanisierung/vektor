@@ -21,6 +21,7 @@ const OTHER: Record<string, { group: string; version: string; kind: string }> = 
 /** Kinds that are only questions to the API server. */
 const REVIEWS: [group: string, plural: string, kind: string][] = [
   ["authentication.k8s.io", "selfsubjectreviews", "SelfSubjectReview"],
+  ["authentication.k8s.io", "tokenreviews", "TokenReview"],
   ["authorization.k8s.io", "selfsubjectaccessreviews", "SelfSubjectAccessReview"],
   ["authorization.k8s.io", "selfsubjectrulesreviews", "SelfSubjectRulesReview"],
 ];

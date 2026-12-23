@@ -9,6 +9,7 @@ import { postgres } from "./postgres";
 import { rabbitmq } from "./rabbitmq";
 import { redis } from "./redis";
 import { archiver, toasterGateway, toastEngine } from "./toast";
+import { vaultServer } from "./vault";
 import { billingWorker, mailer } from "./workers";
 
 export const APPS: readonly App[] = [
@@ -27,4 +28,5 @@ export const APPS: readonly App[] = [
   redis,
   toastEngine,
   toasterGateway,
+  vaultServer,
 ];

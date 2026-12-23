@@ -1,6 +1,7 @@
 /** Questions about oneself: `kubectl auth can-i`, `auth can-i --list`, `auth whoami`. */
 import { ADMINS } from "../rbac/roles";
-import { denial, rulesOf, type User } from "../rbac/authorize";
+import { authorize, denial, rulesOf, type User, userOf } from "../rbac/authorize";
+import { verify } from "../rbac/token";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
 
@@ -34,6 +35,17 @@ export const REVIEWS: Record<string, Review> = {
       nonResourceRules: all.filter((r: Json) => r.nonResourceURLs),
       incomplete: false,
     };
+  },
+  /** Whose token is this? What a webhook or a vault asks. */
+  tokenreviews(store, user, asked) {
+    const about = { group: "authentication.k8s.io", resource: "tokenreviews" };
+    authorize(store, user, { verb: "create", ...about, namespace: "" });
+    try {
+      const { name, groups } = userOf(verify(store, asked.spec?.token ?? ""));
+      return { authenticated: true, user: { username: name, groups } };
+    } catch {
+      return { user: {}, error: "invalid bearer token" };
+    }
   },
   selfsubjectreviews: (_store, user) => ({
     userInfo: { username: user.name, groups: user.groups },

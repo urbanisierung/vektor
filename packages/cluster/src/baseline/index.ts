@@ -198,12 +198,15 @@ const platform = new Space("platform", { team: "platform" })
     memory: "512Mi",
     ready: "tcp",
   })
+  .account("vault")
   .stateful("vault", {
     image: "docker.io/hashicorp/vault:1.21.2",
     port: 8200,
+    account: "vault",
     mounts: { "/vault/data": "volume/5Gi" },
     ready: "/v1/sys/health",
   })
+  .account("external-secrets")
   .deployment("external-secrets", { image: "ghcr.io/external-secrets/external-secrets:v1.2.0" })
   .deployment("sso", {
     image: "quay.io/keycloak/keycloak:26.5.0",
@@ -219,6 +222,10 @@ const platform = new Space("platform", { team: "platform" })
     ready: "/v2/",
   })
   .ingress("sso", `login.${DOMAIN}`, "sso", 8080);
+// A sealed vault is not ready, and one still has to reach it to open it.
+platform.manifests.find((m) => m.kind === "Service" && m.metadata.name === "vault")!["spec"][
+  "publishNotReadyAddresses"
+] = true;
 
 const monitoring = new Space("monitoring", { team: "sre" })
   .stateful("prometheus", {

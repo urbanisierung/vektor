@@ -51,6 +51,15 @@ export const RIGHTS: readonly Manifest[] = [
     name: "loaf-operator",
     namespace: "loaf-system",
   }),
+  role("system:auth-delegator", [
+    { apiGroups: ["authentication.k8s.io"], resources: ["tokenreviews"], verbs: ["create"] },
+    { apiGroups: ["authorization.k8s.io"], resources: ["subjectaccessreviews"], verbs: ["create"] },
+  ]),
+  bind("vault-server-binding", "system:auth-delegator", {
+    kind: "ServiceAccount",
+    name: "vault",
+    namespace: "platform",
+  }),
   // First day on call: look at everything but secrets, work on the console. The rest is given in a `Talk`.
   role("oncall", [
     { apiGroups: [""], resources: ["nodes", "persistentvolumes", "namespaces"], verbs: READ },

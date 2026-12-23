@@ -1,5 +1,6 @@
 /** The `vault` CLI, speaking Vault's HTTP API. */
 import type { Container, Output } from "../../api";
+import { askShare } from "../session";
 import type { Builtin, Context } from "../types";
 
 const DEFAULT_ADDR = "http://vault.platform:8200";
@@ -72,6 +73,8 @@ function client(context: Context) {
     } catch {
       parsed = { errors: [reply.body] };
     }
+    // A deleted version of a secret: not found, but with something to show.
+    if (reply.status === 404 && parsed.data?.metadata) return parsed;
     if (reply.status >= 400) throw new Refused(reply.status, method, full, parsed.errors ?? []);
     return parsed;
   };
@@ -130,6 +133,8 @@ const tokenRows = (id: string, data: Json): [string, unknown][] => [
   ["policies", JSON.stringify(data.policies ?? [])],
 ];
 
+const FLAGS = new Set(["field", "mount", "version", "versions", "cas", "reset"]);
+
 function run(args: string[], context: Context): number {
   const api = client(context);
   const flags: Record<string, string> = {};
@@ -137,13 +142,13 @@ function run(args: string[], context: Context): number {
   for (const arg of args) {
     const flag = /^--?([a-z][a-z-]*)(?:=(.*))?$/s.exec(arg);
     if (!flag) words.push(arg);
-    else if (flag[1] === "field" || flag[1] === "mount") flags[flag[1]] = flag[2] ?? "";
+    else if (FLAGS.has(flag[1]!)) flags[flag[1]!] = flag[2] ?? "";
     else throw new Failure(`flag provided but not defined: -${flag[1]}`, 1);
   }
   const [command, ...rest] = words;
   const unknown = () =>
     new Failure(
-      `Usage: vault <command> [args]\n\nThis terminal knows: status, operator unseal, login, kv get|put|list,\npolicy list|read, token lookup.`,
+      `Usage: vault <command> [args]\n\nThis terminal knows: status, operator init|unseal|seal, login,\nkv get|put|list|delete|undelete|destroy, policy list|read, token lookup.`,
       1,
     );
   /** What the CLI was doing, in front of the reason. */
@@ -164,6 +169,21 @@ function run(args: string[], context: Context): number {
 
   if (command === "operator" && rest[0] === "unseal") {
     const key = rest[1] === "-" ? context.stdin.trim() : rest[1];
+    if ("reset" in flags) {
+      sealStatus(
+        context,
+        doing("Error unsealing", () => api("PUT", "/v1/sys/unseal", { reset: true })),
+      );
+      return 0;
+    }
+    // At a terminal of its own the share is asked for.
+    if (!key && "shell" in context && !context.piped) {
+      askShare(context.shell, (share, streams) => {
+        const at = context.shell.context(streams);
+        return vault(["operator", "unseal", share], at) as number;
+      });
+      return 0;
+    }
     if (!key)
       throw new Failure(
         "file descriptor 0 is not a terminal. Pass the key: vault operator unseal KEY",
@@ -171,6 +191,22 @@ function run(args: string[], context: Context): number {
       );
     const reply = doing("Error unsealing", () => api("PUT", "/v1/sys/unseal", { key }));
     sealStatus(context, reply);
+    return 0;
+  }
+
+  if (command === "operator" && rest[0] === "seal") {
+    doing("Error sealing", () => api("PUT", "/v1/sys/seal"));
+    context.write(1, "Success! Vault is sealed.\n");
+    return 0;
+  }
+
+  if (command === "operator" && rest[0] === "init") {
+    const reply = doing("Error initializing", () => api("PUT", "/v1/sys/init", {}));
+    const keys = (reply.keys as string[]).map((k, i) => `Unseal Key ${i + 1}: ${k}`).join("\n");
+    context.write(
+      1,
+      `${keys}\n\nInitial Root Token: ${reply.root_token}\n\nVault initialized with 5 key shares and a key threshold of 3. Please securely\ndistribute the key shares printed above.\n`,
+    );
     return 0;
   }
 
@@ -228,7 +264,8 @@ ${table(tokenRows(token, data))}`,
   }
 
   const [verb, given, ...pairs] = rest;
-  if (command !== "kv" || !["get", "put", "list"].includes(verb ?? "")) throw unknown();
+  const changes = ["delete", "undelete", "destroy"];
+  if (command !== "kv" || !["get", "put", "list", ...changes].includes(verb ?? "")) throw unknown();
   if (!given) throw new Failure("Not enough arguments (expected 1, got 0)", 1);
   const parts = given.replace(/\/$/, "").split("/");
   const mount = flags["mount"] || parts.shift()!;
@@ -259,6 +296,24 @@ ${table(tokenRows(token, data))}`,
       ]),
     );
 
+  if (changes.includes(verb!)) {
+    const versions = flags["versions"]?.split(",").map(Number);
+    if (verb !== "delete" && !versions)
+      throw new Failure(
+        'No versions provided, use the "-versions" flag to specify the version to ' + verb,
+        1,
+      );
+    const at = `${mount}/${versions ? verb : "data"}/${key}`;
+    doing(
+      `Error ${verb === "delete" ? "deleting" : verb === "undelete" ? "undeleting" : "destroying"} ${at}`,
+      () => api(versions ? "POST" : "DELETE", `/v1/${at}`, versions && { versions }),
+    );
+    context.write(
+      1,
+      `Success! Data ${verb === "delete" ? "deleted (if it existed)" : verb === "undelete" ? "written" : "written"} to: ${at}\n`,
+    );
+    return 0;
+  }
   if (verb === "list") {
     const { data } = kv("listing", () => api("GET", `/v1/${path}?list=true`));
     context.write(1, `Keys\n----\n${data.keys.join("\n")}\n`);
@@ -275,15 +330,23 @@ ${table(tokenRows(token, data))}`,
         throw new Failure(`Failed to parse K=V data: ${value}: no such file or directory`, 1);
       values[name] = from;
     }
-    const { data } = kv("writing data to", () => api("POST", `/v1/${path}`, { data: values }));
+    const options = "cas" in flags ? { cas: Number(flags["cas"]) } : undefined;
+    const { data } = kv("writing data to", () =>
+      api("POST", `/v1/${path}`, { data: values, ...(options && { options }) }),
+    );
     context.write(1, `${secretPath}\n${metadata(data)}`);
     return 0;
   }
-  const { data } = kv("reading", () => api("GET", `/v1/${path}`));
+  const version = flags["version"] ? `?version=${flags["version"]}` : "";
+  const { data } = kv("reading", () => api("GET", `/v1/${path}${version}`));
   const field = flags["field"];
   if (field !== undefined) {
     if (!(field in data.data)) throw new Failure(`Field "${field}" not present in secret`, 1);
     context.write(1, `${show(data.data[field])}\n`);
+    return 0;
+  }
+  if (!data.data) {
+    context.write(1, `${secretPath}\n${metadata(data.metadata)}`);
     return 0;
   }
   const values = section("Data", table(Object.entries(data.data)));
