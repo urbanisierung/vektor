@@ -11,6 +11,7 @@ import {
   TURRETS,
   TURRETS_AT,
 } from "@vektor/heist-wasm";
+import { Kit, type Part } from "./art/kit";
 import { createLook, type GameParts, type Session, type Sim, solidsMesh } from "@vektor/shell";
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -59,6 +60,7 @@ export async function create(
   const fixed = engine.createTransforms(1);
   fixed.write(IDENTITY);
   for (const kind of Object.values(Kind)) {
+    if (import.meta.env["VITE_LAB"] && kind > Kind.wall) continue;
     const data = solidsMesh(sim.solids, (k) => k === kind);
     if (!data) continue;
     engine.addBatch({
@@ -91,6 +93,38 @@ export async function create(
       color: [14, 13, 11],
       range: 14,
     });
+  }
+
+  const lab: string | undefined = import.meta.env["VITE_LAB"];
+  if (lab) {
+    const rooms = import.meta.glob<{ build(kit: Kit, sim: Sim): Part }>("./lab/*.ts");
+    engine.lights.count = 0;
+    const kit = new Kit(engine);
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 2 * Math.PI) / 3 + 0.5;
+      const [x, z] = [Math.sin(a) * 3.5, Math.cos(a) * 3.5];
+      const d = Math.hypot(x, 3, z);
+      kit.lamp({
+        kind: LightKind.spot,
+        position: [x, 4, z],
+        direction: [-x / d, -3 / d, -z / d],
+        color: i === 2 ? [30, 38, 55] : [60, 50, 38],
+        range: 12,
+        inner: 0.3,
+        outer: 0.6,
+        castsShadow: true,
+      });
+    }
+    environment.exposure = 1.25;
+    const part = (await rooms[`./lab/${lab}.ts`]!()).build(kit, sim);
+    kit.flush();
+    return {
+      controls: () => {},
+      update(frame) {
+        kit.begin();
+        part.update(frame);
+      },
+    };
   }
 
   const devices = createDevices();

@@ -1,0 +1,18 @@
+/** What the menu, the controls and the camera tell each other. One object, no events. */
+export const ui = {
+  /** A menu is up: controls are neutral; offline the world stands still. */
+  menuOpen: true,
+  /** 0..1, for the sound. */
+  volume: 0.8,
+  /** Radians. The controls turn them, the camera looks along them. */
+  yaw: 0,
+  pitch: 0,
+  /** Drone: seen from its own camera instead of from behind. */
+  onboard: false,
+  /** Security: the floor plan is open; the mouse is free. */
+  map: false,
+  /** Security: 1 + the turret or rover to take over, sent until the sim has it. 0 for none. */
+  node: 0,
+  /** Follow the player's reduced-motion setting: no shake, no field-of-view kick. */
+  calm: false,
+};
