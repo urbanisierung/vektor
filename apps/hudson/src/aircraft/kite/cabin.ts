@@ -9,16 +9,27 @@ import { createMaterials } from "./cabin-materials";
 import { createPanel } from "./cabin-panel";
 import { buildShell } from "./cabin-shell";
 
-/** Small flood lights: place in the aircraft's axes, range, colour. */
-const FLOODS = [
-  // The dome lamp, turned low, over the panel.
+/** Small lamps: place in the aircraft's axes, range, colour. */
+type Lamp = readonly [number, number, number, number, number, number, number];
+const FLOODS: readonly Lamp[] = [
+  // The dome lamp, turned low, over the panel; a little of it reaches the seats and yokes.
   [0, 0.66, -0.2, 0.95, 0.03, 0.015, 0.0055],
+  [0, 0.42, -0.02, 1.4, 0.038, 0.024, 0.016],
   // Two strips under the glare shield wash the panel.
-  [-0.24, 0.235, -0.54, 0.5, 0.0085, 0.004, 0.0012],
-  [0.22, 0.235, -0.54, 0.5, 0.006, 0.0028, 0.0009],
-  // Green over the console, to find the levers by.
-  [0.05, 0.02, -0.44, 0.45, 0.0008, 0.0034, 0.0013],
-] as const;
+  [-0.24, 0.235, -0.54, 0.5, 0.013, 0.006, 0.0018],
+  [0.22, 0.235, -0.54, 0.5, 0.01, 0.0047, 0.0015],
+];
+/** By day what the windows let in, at their places: the screen's, the two doors', the rear ones'. The colour is the hour's. */
+const WINDOWS: readonly Lamp[] = [
+  [0, 0.52, -0.36, 1.7, 0.6, 0.6, 0.6],
+  [-0.46, 0.52, 0.02, 1.6, 0.9, 0.9, 0.9],
+  [0.46, 0.52, 0.02, 1.6, 0.9, 0.9, 0.9],
+  [0, 0.6, 0.9, 1.9, 0.7, 0.7, 0.7],
+];
+/** How bright, and the colours of a high and of a low sun. */
+const DAYLIGHT = 0.08;
+const HIGH = [0.82, 0.9, 1.05] as const;
+const LOW = [1.15, 0.72, 0.45] as const;
 
 export function createCabin(making: Making) {
   const { engine, rig, craft } = making;
@@ -32,20 +43,22 @@ export function createCabin(making: Making) {
   const at = new Float64Array(3);
   let lit: boolean | undefined;
 
-  const floods = (): void => {
+  const tint = new Float64Array(3);
+
+  const shine = (lamps: readonly Lamp[], by: Float64Array | null): void => {
     const { lights } = engine;
     const { data } = lights;
-    for (let i = 0; i < FLOODS.length; i++) {
-      const [x, y, z, range, r, g, b] = FLOODS[i]!;
+    for (let i = 0; i < lamps.length; i++) {
+      const [x, y, z, range, r, g, b] = lamps[i]!;
       const o = lights.count * LIGHT_FLOATS;
       toWorld(at, craft, x, y, z);
       data[o] = at[0]!;
       data[o + 1] = at[1]!;
       data[o + 2] = at[2]!;
       data[o + 3] = range;
-      data[o + 4] = r;
-      data[o + 5] = g;
-      data[o + 6] = b;
+      data[o + 4] = by ? r * by[0]! : r;
+      data[o + 5] = by ? g * by[1]! : g;
+      data[o + 6] = by ? b * by[2]! : b;
       data[o + 7] = LightKind.point;
       data[o + 8] = 0;
       data[o + 9] = -1;
@@ -59,6 +72,15 @@ export function createCabin(making: Making) {
     }
   };
 
+  /** The sky through the windows: fades with the sun, warm when it is low, dull under cloud. */
+  const daylight = (): void => {
+    const { sun, cover, rain, lamps } = craft.weather;
+    const up = Math.min(1, Math.max(0, sun[1] / 0.45));
+    const bright = DAYLIGHT * (1 - lamps) * (0.35 + 0.65 * Math.sqrt(up)) * (1 - 0.35 * cover * cover - 0.2 * rain);
+    for (let c = 0; c < 3; c++) tint[c] = bright * (LOW[c]! + (HIGH[c]! - LOW[c]!) * up);
+    shine(WINDOWS, tint);
+  };
+
   return {
     triangles,
     update(): void {
@@ -70,7 +92,9 @@ export function createCabin(making: Making) {
       }
       controls.update(craft);
       panel.update();
-      if (dark && craft.view.inside) floods();
+      if (!craft.view.inside) return;
+      if (dark) shine(FLOODS, null);
+      if (craft.weather.lamps < 0.999) daylight();
     },
   };
 }
