@@ -1,0 +1,30 @@
+/** Cameras for stills: every place as seen from its door, and a few closer ones. */
+import type { Pose } from "@vektor/shell";
+
+export const VIEWS: Readonly<Record<string, Pose>> = {
+  desk: { eye: [20, 5.7, 3.4], at: [25.5, 4.9, 11] },
+  lobby: { eye: [6.5, 2, 5], at: [-3, 2.2, 19] },
+  lobbyin: { eye: [1.5, 1.7, 20.4], at: [-1, 2.6, 8] },
+  console: { eye: [9.6, 1.7, 3.6], at: [22, 1.2, 15] },
+  customers: { eye: [-9.2, 1.7, 7], at: [-22, 1.3, 11] },
+  grandma: { eye: [-26.2, 1.65, 11.6], at: [-26.4, 1.2, 20] },
+  megacorp: { eye: [-19, 1.65, 11.6], at: [-19.2, 1.2, 20] },
+  orbit: { eye: [-11.8, 1.65, 11.6], at: [-11.9, 1.3, 20] },
+  nodes: { eye: [-19, 1.7, -3], at: [-24, 1.7, -15] },
+  platform: { eye: [1, 1.7, -2.8], at: [-3, 1.2, -11] },
+  storage: { eye: [4, 1.7, -14.8], at: [-6, 1.2, -20] },
+  operator: { eye: [14, 1.7, -2.8], at: [13, 1.2, -11] },
+  vault: { eye: [16, 1.7, -12.8], at: [13, 1.3, -21] },
+  vaultdoor: { eye: [17.4, 1.7, -7.5], at: [15.9, 1.3, -12] },
+  controlplane: { eye: [25.6, 1.7, -2.8], at: [26.4, 1.5, -13] },
+  deadend: { eye: [21.3, 1.7, -3], at: [21.3, 1.1, -20] },
+  legacy: { eye: [23.2, 1.7, -20], at: [28, 1.2, -16.5] },
+  noc: { eye: [-14, 5.7, 3], at: [-25, 5.4, 9.5] },
+  warroom: { eye: [-18, 5.7, 15], at: [-23, 5, 21] },
+  kitchen: { eye: [12, 5.7, 2.9], at: [13.5, 5, 13] },
+  security: { eye: [14, 5.7, -2.9], at: [14.8, 5, -11] },
+  rooftop: { eye: [-6.6, 9.7, -4], at: [10, 8.6, -10] },
+  spine: { eye: [-6, 1.7, 0.6], at: [20, 1.5, -0.4] },
+  upper: { eye: [6, 5.7, 0.5], at: [-14, 5.4, 0] },
+  stairs: { eye: [-9.85, 1.7, -2.9], at: [-10.6, 2.2, -9] },
+};
