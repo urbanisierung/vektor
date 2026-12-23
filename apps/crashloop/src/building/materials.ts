@@ -60,6 +60,9 @@ export function createMaterials(engine: Engine) {
     return plain({ baseColor: [r, g, b], roughness, metallic, layer, tiling: 1 / SIZES[layer]! });
   };
   return {
+    // Bread, at the scale of architecture: the pores are the ones of concrete.
+    crust: tex("plaster", 0.36, 0.145, 0.04, 0.8),
+    crumb: tex("concrete", 0.86, 0.6, 0.31, 1.2),
     // Floors.
     polished: tex("polished", 0.36, 0.35, 0.335),
     polishedDark: tex("polished", 0.13, 0.13, 0.135),

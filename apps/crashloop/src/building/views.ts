@@ -9,6 +9,7 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   lobbylounge: { eye: [-2.4, 1.7, 15.6], at: [-6.6, 0.8, 21] },
   lobbyside: { eye: [1.8, 2.2, 5], at: [7.5, 1.4, 17] },
   consoledesks: { eye: [27.6, 2.1, 14.6], at: [15, 0.9, 20.4] },
+  bread: { eye: [12.6, 1.65, 4.4], at: [10.2, 1.5, 11] },
   consolenorth: { eye: [15, 1.7, 9.5], at: [20, 1.7, 2.3] },
   console: { eye: [9.6, 1.7, 3.6], at: [22, 1.2, 15] },
   customers: { eye: [-9.2, 1.7, 7], at: [-22, 1.3, 11] },

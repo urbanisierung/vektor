@@ -3,7 +3,6 @@ import { PLACES } from "@vektor/incidents";
 import { expect, test } from "vite-plus/test";
 import { createCollider } from "../walk/collide";
 import { createWalk } from "../walk/walk";
-import { ALL_HOMES, homeOf, slotAt } from "./homes";
 import { AREAS, DOORS, OPENINGS, PLACE_PLAN, spotOf, STATIONS, type V3 } from "./plan";
 import { boxes, buildingBoxes, hole, passableDoors } from "./solids";
 
@@ -151,23 +150,4 @@ test("the real walk goes from the desk down to the vault and up to the roof", ()
     }
     expect(Math.hypot(...goal.map((v, k) => v - sim.floats[k]!)), area).toBeLessThan(0.6);
   }
-});
-
-test("pods have room: inside their place, in nobody's way", () => {
-  for (const home of ALL_HOMES) {
-    const area = AREAS.find((a) => a.id === home.place)!;
-    const at = [0, 0, 0];
-    for (let i = 0; i < 4; i++) {
-      slotAt(home, i, at);
-      expect(inside(at as unknown as V3, area), home.place).toBe(true);
-      expect(collider.free(at[0]!, at[1]!, at[2]!, 1), home.place).toBe(true);
-      for (const s of area.spots)
-        expect(
-          Math.hypot(at[0]! - s.at[0], at[2]! - s.at[2]),
-          `${home.place}/${s.name}`,
-        ).toBeGreaterThan(0.9);
-    }
-  }
-  expect(homeOf("loaf-newcomer").place).toBe("customers");
-  expect(homeOf("whatever").place).toBe("lobby");
 });

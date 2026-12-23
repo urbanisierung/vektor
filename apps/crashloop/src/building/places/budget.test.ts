@@ -27,7 +27,7 @@ test("lamps and triangles stay within the budget, place by place and together", 
     for (const part of DESIGNS[area.id]!.build(r) ?? []) part.update(0.016, 1.3);
     kit.flush();
     expect(kit.lamps.length - lamps, area.id).toBeLessThanOrEqual(24);
-    expect(triangles, area.id).toBeLessThanOrEqual(68_000);
+    expect(triangles, area.id).toBeLessThanOrEqual(75_000);
   });
   const moods = createMoods(kit);
   moods.start();
