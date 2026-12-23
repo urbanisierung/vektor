@@ -1,7 +1,7 @@
 /** The mistakes that people make, in the API server's words. Not the whole of its validation. */
 import type { Manifest } from "../api";
 import { matches } from "../store/selectors";
-import { cronError } from "../control/schedule";
+import { cronError, knownZone } from "../control/schedule";
 import { equal, type Json } from "../util/json";
 import { quantity } from "../util/quantity";
 import type { Cause } from "./errors";
@@ -157,7 +157,11 @@ const KINDS: Record<string, (spec: Json, old: Json, o: Manifest, before?: Manife
         ],
   CronJob(spec) {
     const why = cronError(spec.schedule);
-    return why ? [wrong("spec.schedule", spec.schedule, why)] : [];
+    const errors = why ? [wrong("spec.schedule", spec.schedule, why)] : [];
+    const zone = spec.timeZone;
+    if (zone !== undefined && !knownZone(zone))
+      errors.push(wrong("spec.timeZone", zone, `unknown time zone ${String(zone)}`));
+    return errors;
   },
   Service(spec, old) {
     const errors: Cause[] = [];

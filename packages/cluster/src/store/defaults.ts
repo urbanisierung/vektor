@@ -66,9 +66,10 @@ const template = (spec: Json): void => {
 
 const job = (spec: Json): void => {
   template(spec);
+  // Neither given: one run. Only `parallelism`: a work queue without a count.
+  if (spec.parallelism === undefined) spec.completions ??= 1;
   fill(spec, {
     parallelism: 1,
-    completions: 1,
     backoffLimit: 6,
     completionMode: "NonIndexed",
     suspend: false,
