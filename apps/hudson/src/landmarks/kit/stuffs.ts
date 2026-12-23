@@ -36,6 +36,7 @@ const table = {
   // Fronts with windows, for `Shape.front`; `repeat` is a whole number of bays and storeys.
   deco: { ...DECO, baseColor: [0.56, 0.51, 0.43], emissive: ROOMS },
   decoWhite: { ...DECO, baseColor: [0.68, 0.67, 0.64], emissive: ROOMS },
+  decoCream: { ...DECO, baseColor: [0.7, 0.64, 0.5], emissive: ROOMS },
   curtain: { ...CURTAIN, baseColor: [1, 1, 1], emissive: ROOMS },
   curtainDark: { ...CURTAIN, baseColor: [0.55, 0.5, 0.45], emissive: ROOMS },
   curtainBlue: { ...CURTAIN, baseColor: [0.75, 1, 1.25], emissive: ROOMS },
@@ -100,6 +101,13 @@ const table = {
     lit: true,
     atNight: true,
     emissive: [4, 4.2, 4.6],
+  },
+  floodCream: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.72, 0.67, 0.54],
+    lit: true,
+    atNight: true,
+    emissive: [2.5, 2.2, 1.7],
   },
   floodCopper: {
     ...plain("lm-copper", 5),

@@ -5,6 +5,7 @@ import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
 import type { Model } from "./kit/model";
 import { rockefeller } from "./rockefeller";
+import { woolworth } from "./woolworth";
 
 export const MODELS: readonly Model[] = [
   brooklynBridge,
@@ -12,4 +13,5 @@ export const MODELS: readonly Model[] = [
   chrysler,
   flatiron,
   rockefeller,
+  woolworth,
 ];
