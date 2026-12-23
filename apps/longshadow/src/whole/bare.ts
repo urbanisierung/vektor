@@ -52,7 +52,11 @@ export async function bare(loud = false): Promise<Bare> {
   };
   start();
   return {
-    sim, valley, story, log, start,
+    sim,
+    valley,
+    story,
+    log,
+    start,
     nav: createNav(sim, valley),
     floats: sim.floats,
     words: sim.words,

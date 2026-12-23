@@ -44,7 +44,9 @@ export interface Host {
 }
 
 /** Ticks between two lines about a fight; 0 for silence. `TRACE=120 npx vp test run src/whole/routes`. */
-const TRACE = Number((globalThis as { process?: { env: Record<string, string> } }).process?.env["TRACE"] ?? 0);
+export const LOUD = Number(
+  (globalThis as { process?: { env: Record<string, string> } }).process?.env["TRACE"] ?? 0,
+);
 const BYE = "I must go on.";
 const TURN = 2 * Math.PI;
 export const seconds = (s: number): number => Math.round(s * 60);
@@ -75,7 +77,8 @@ export function createPilot(host: Host, nav: Nav) {
       if (done()) return;
       await step(c);
     }
-    if (!done()) throw new Error(`${what}: never, at ${pos().map((v) => v.toFixed(1))}, act ${act()}`);
+    if (!done())
+      throw new Error(`${what}: never, at ${pos().map((v) => v.toFixed(1))}, act ${act()}`);
   };
   const press = async (buttons: number, rest = 25): Promise<void> => {
     await step({ buttons });
@@ -89,7 +92,7 @@ export function createPilot(host: Host, nav: Nav) {
     for (let i = 0; i < MAX_FOES; i++) {
       const o = FOES_AT + i * FOE_STRIDE;
       const a = f[o + Foe.act]!;
-      if (f[o]! === 0 || a === FoeAct.broken || a === FoeAct.sleep || f[o + Foe.held]! > 0) continue;
+      if (f[o] === 0 || a === FoeAct.broken || a === FoeAct.sleep || f[o + Foe.held]! > 0) continue;
       const d = Math.hypot(f[o + 1]! - f[0]!, f[o + 3]! - f[2]!);
       if (f[o + Foe.alarm]! >= 1 && d < 7 && Math.abs(f[o + 2]! - f[1]!) < 3) return i;
     }
@@ -100,10 +103,11 @@ export function createPilot(host: Host, nav: Nav) {
     const o = FOES_AT + i * FOE_STRIDE;
     const kind = f[o]!;
     for (let t = 0; t < most; t++) {
-      if (f[o]! !== kind || f[o + Foe.act]! === FoeAct.broken) return;
+      if (f[o]! !== kind || f[o + Foe.act] === FoeAct.broken) return;
       if (Math.hypot(f[o + 1]! - f[0]!, f[o + 3]! - f[2]!) > 40) return;
-      if (TRACE && t % TRACE === 0) {
-        const at = (k: number): string => [f[k]!, f[k + 1]!, f[k + 2]!].map((v) => v.toFixed(1)).join();
+      if (LOUD && t % LOUD === 0) {
+        const at = (k: number): string =>
+          [f[k]!, f[k + 1]!, f[k + 2]!].map((v) => v.toFixed(1)).join();
         host.say(
           `  foe ${at(o + 1)} act ${f[o + Foe.act]} since ${f[o + Foe.since]!.toFixed(1)} health ${f[o + Foe.health]!.toFixed(2)}` +
             ` held ${f[o + Foe.held]} | she ${at(0)} act ${act()} embers ${f[Hero.embers]} breath ${f[Hero.breath]!.toFixed(2)} lock ${f[Hero.lock]} bits ${f[Hero.bits]}`,
@@ -137,7 +141,9 @@ export function createPilot(host: Host, nav: Nav) {
   };
   const must = async (x: number, z: number, reach?: Reach): Promise<void> => {
     if (await go(x, z, reach)) return;
-    throw new Error(`cannot get to ${x.toFixed(1)}, ${z.toFixed(1)}: stands at ${pos().map((v) => v.toFixed(1))}, act ${act()}`);
+    throw new Error(
+      `cannot get to ${x.toFixed(1)}, ${z.toFixed(1)}: stands at ${pos().map((v) => v.toFixed(1))}, act ${act()}`,
+    );
   };
 
   /** The stick towards a point for so long, softer the nearer she is. */
@@ -208,7 +214,11 @@ export function createPilot(host: Host, nav: Nav) {
     if (host.words[World.to] === hour) return;
     host.turn(hour);
     await step();
-    await until(`hour ${hour}`, 400, () => host.words[World.to] === hour && f[LIGHT_AT + Light.turned]! >= 1);
+    await until(
+      `hour ${hour}`,
+      400,
+      () => host.words[World.to] === hour && f[LIGHT_AT + Light.turned]! >= 1,
+    );
   };
 
   /** Says everything there is to say, or only what holds one of `wants`, and goes. */
@@ -233,7 +243,9 @@ export function createPilot(host: Host, nav: Nav) {
   const meet = async (label: string, wants?: readonly string[]): Promise<void> => {
     await wait(4);
     if (!host.near().includes(label))
-      throw new Error(`wants ${label}, is offered "${host.near()}" at ${pos().map((v) => v.toFixed(1))}`);
+      throw new Error(
+        `wants ${label}, is offered "${host.near()}" at ${pos().map((v) => v.toFixed(1))}`,
+      );
     host.use();
     heard.add(label);
     await wait(2);
@@ -241,13 +253,39 @@ export function createPilot(host: Host, nav: Nav) {
   };
 
   return {
-    host, nav, f, said, heard,
-    pos, act, off, step, wait, until, press, facing, danger, fight, steer, hop, go, must, walk, rest, lamp, turn, converse, meet,
+    host,
+    nav,
+    f,
+    said,
+    heard,
+    pos,
+    act,
+    off,
+    step,
+    wait,
+    until,
+    press,
+    facing,
+    danger,
+    fight,
+    steer,
+    hop,
+    go,
+    must,
+    walk,
+    rest,
+    lamp,
+    turn,
+    converse,
+    meet,
     has: (flag: number) => host.has(flag),
     safe: () => (f[Hero.bits]! & HeroBit.safe) !== 0,
     need(what: string, ...flags: number[]) {
       const missing = flags.filter((x) => !host.has(x));
-      if (missing.length > 0) throw new Error(`${what}: flags ${missing} are not set, at ${pos().map((v) => v.toFixed(1))}`);
+      if (missing.length > 0)
+        throw new Error(
+          `${what}: flags ${missing} are not set, at ${pos().map((v) => v.toFixed(1))}`,
+        );
       host.say(`${(ticks / 60 / 60).toFixed(1)} min  ${what}`);
     },
     get ticks() {

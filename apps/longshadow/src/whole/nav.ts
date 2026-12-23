@@ -1,6 +1,6 @@
 /** Ways over the ground of the valley for the script that plays the game: a grid of one metre, round walls and trees. */
 import { PLANT_STRIDE, PlantKind, STREAM_STRIDE, type Valley } from "@vektor/longshadow-wasm";
-import { type Sim, Solid, SOLID_STRIDE } from "@vektor/shell";
+import { type Sim, SOLID_STRIDE } from "@vektor/shell";
 
 const SIDE = 2048;
 const MIN = -1024;
@@ -25,7 +25,12 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
     return (h(0, 0) * (1 - s) + h(1, 0) * s) * (1 - t) + (h(0, 1) * (1 - s) + h(1, 1) * s) * t;
   };
   const shut = new Uint8Array(SIDE * SIDE);
-  const block = (x: number, z: number, reach: number, inside: (x: number, z: number) => boolean) => {
+  const block = (
+    x: number,
+    z: number,
+    reach: number,
+    inside: (x: number, z: number) => boolean,
+  ) => {
     for (let j = cell(z - reach); j <= cell(z + reach); j++)
       for (let i = cell(x - reach); i <= cell(x + reach); i++)
         if (inside(middle(i), middle(j))) shut[j * SIDE + i] = 1;
@@ -33,7 +38,16 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
   for (let s = 0; s < sim.solidCount; s++) {
     const b = sim.solids.subarray(s * SOLID_STRIDE, (s + 1) * SOLID_STRIDE);
     const [cx, cy, cz, hx, hy, hz, qx, qy, qz, qw] = b as unknown as number[] as [
-      number, number, number, number, number, number, number, number, number, number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
     ];
     // Half size of the turned box along the world's height.
     const up =
@@ -58,7 +72,12 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
   }
   for (let p = 0; p < valley.plants.length; p += PLANT_STRIDE) {
     const [kind, x, , z, , scale] = valley.plants.subarray(p, p + PLANT_STRIDE) as unknown as [
-      number, number, number, number, number, number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
     ];
     const r = TRUNK[kind]! * scale * (kind === PlantKind.boulder ? 1.1 : 1) + WIDE;
     block(x, z, r, (a, b) => Math.hypot(a - x, b - z) < r);
@@ -67,7 +86,10 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
   const wet = new Uint8Array(SIDE * SIDE);
   for (let p = 0; p < valley.streams.length; p += STREAM_STRIDE) {
     const [x, z, level, half] = valley.streams.subarray(p, p + 4) as unknown as [
-      number, number, number, number,
+      number,
+      number,
+      number,
+      number,
     ];
     for (let j = cell(z - half); j <= cell(z + half); j++)
       for (let i = cell(x - half); i <= cell(x + half); i++)
@@ -120,7 +142,7 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
         const way: Way = [[toX, toZ]];
         for (let c: number | undefined = k; c !== undefined; c = from.get(c))
           way.push([middle(c % SIDE), middle(Math.floor(c / SIDE))]);
-        return way.reverse();
+        return way.toReversed();
       }
       const here = height(middle(i), middle(j));
       for (let dj = -1; dj <= 1; dj++)
