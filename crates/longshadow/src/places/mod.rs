@@ -3,7 +3,13 @@
 mod haverley;
 mod needle;
 
-use crate::{Solid, held::Held, land::Land, light::Hour};
+use crate::{
+    Solid,
+    foes::{Arena, camps::{self, Camp}},
+    held::Held,
+    land::Land,
+    light::Hour,
+};
 use alloc::vec::Vec;
 use netplay::glam::Vec3;
 
@@ -24,6 +30,10 @@ pub struct Built {
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
+    /// More wardens than the open country has.
+    pub camps: Vec<Camp>,
+    /// By `Hour` of the bell, the first for the Escapement: where the large warden stands.
+    pub arenas: [Arena; 6],
 }
 
 /// A lamp that belongs to a place. It burns always, or while its flag is set.
@@ -69,7 +79,11 @@ pub enum Use {
 }
 
 pub fn build(land: &Land) -> Built {
-    let mut built = Built::default();
+    let mut built = Built {
+        camps: camps::country(),
+        arenas: camps::arenas(land),
+        ..Built::default()
+    };
     haverley::build(land, &mut built);
     needle::build(land, &mut built);
     built
