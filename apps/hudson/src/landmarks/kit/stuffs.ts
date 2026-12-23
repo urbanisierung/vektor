@@ -181,6 +181,30 @@ const table = {
     atNight: true,
     emissive: [0.25, 0.23, 0.19],
   },
+  /** Big screens that show themselves, by day too: `uv`s pick a picture, see screens.ts. */
+  screen: {
+    surface: "lm-screens",
+    baseColor: [1, 1, 1],
+    roughness: 1,
+    lit: true,
+    emissive: [1.1, 1.1, 1.1],
+  },
+  /** Paving that the screens colour at night. */
+  plaza: {
+    ...plain("lm-limestone", 6),
+    baseColor: [0.3, 0.29, 0.28],
+    lit: true,
+    atNight: true,
+    emissive: [0.55, 0.35, 0.5],
+  },
+  /** Red glass steps, lit from below at night. */
+  floodRed: {
+    baseColor: [0.55, 0.03, 0.03],
+    roughness: 0.25,
+    lit: true,
+    atNight: true,
+    emissive: [5, 3, 3],
+  },
   linePale: { ...LINE, baseColor: [0.56, 0.59, 0.6] },
   lineFloodSteel: {
     ...LINE,

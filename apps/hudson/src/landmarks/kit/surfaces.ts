@@ -1,4 +1,5 @@
 import type { SurfaceSet } from "../../surfaces";
+import { drawScreens } from "./screens";
 import wgsl from "./surfaces.wgsl?raw";
 
 /** Metres that one repeat covers; fronts are painted square and stretched to their bays, see stuffs.ts. */
@@ -20,6 +21,9 @@ export const LANDMARKS: SurfaceSet = {
     "lm-copper": 5,
     /** Roadway: u across, four lanes; v along. */
     "lm-road": 14.4,
+    /** Adverts of Times Square, see screens.ts. */
+    "lm-screens": 16,
   },
+  drawn: { "lm-screens": drawScreens },
   wgsl,
 };
