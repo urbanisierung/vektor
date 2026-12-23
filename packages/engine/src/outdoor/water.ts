@@ -52,6 +52,10 @@ interface Entry {
   box: number[];
   foot: FallFoot | null;
   tide: number;
+  /** Whether the ground was told of it. */
+  wet: boolean;
+  /** Of a fall's foot from the camera. */
+  away: number;
 }
 
 const attribute = (
@@ -296,12 +300,14 @@ export function createWater(
     );
     if (d > SPRAY) return;
     const runs = (1 - Math.min(water.held * 1.5, 1)) * Math.min(drop / 8, 1.6) * (1 - d / SPRAY);
-    const [x, , z] = at;
+    const x = at[0];
     const y = at[1];
+    const z = at[2];
     // A few places along the foot; across is out turned by a right angle.
     for (let k = 0; k < 2; k++) {
       const s = (Math.random() * 2 - 1) * half;
-      const [px, pz] = [x - out[1] * s, z + out[0] * s];
+      const px = x - out[1] * s;
+      const pz = z + out[0] * s;
       const up = 1.2 + Math.random() * (1 + 0.12 * drop);
       effects.emit(
         ParticleKind.splash,
@@ -326,16 +332,29 @@ export function createWater(
     }
   }
 
-  const nearest: { entry: Entry; d: number }[] = [];
+  /** The colour under water is that of the water the camera is in. */
+  function murk(level: number): void {
+    const x = camera.position[0]!;
+    const z = camera.position[2]!;
+    for (const { box, kind, wet, absorb } of all) {
+      if (!wet || kind === "fall" || level < box[1]! - 0.1 || level > box[4]! + 0.1) continue;
+      if (x < box[0]! || x > box[3]! || z < box[2]! || z > box[5]!) continue;
+      for (let c = 0; c < 3; c++) data[28 + c] = 0.45 * absorb[c]!;
+      return;
+    }
+  }
+
+  const nearest: Entry[] = []; // falls
+  const closer = (a: Entry, b: Entry): number => a.away - b.away;
   function placeFeet(): void {
     nearest.length = 0;
     for (const entry of all) {
       if (!entry.foot || !entry.water.visible) continue;
       const { at } = entry.foot;
-      const d = Math.hypot(at[0] - camera.position[0]!, at[2] - camera.position[2]!);
-      nearest.push({ entry, d });
+      entry.away = Math.hypot(at[0] - camera.position[0]!, at[2] - camera.position[2]!);
+      nearest.push(entry);
     }
-    nearest.sort((a, b) => a.d - b.d);
+    nearest.sort(closer);
     for (let i = 0; i < FEET; i++) {
       const o = 4 + i * 4;
       const near = nearest[i];
@@ -343,7 +362,7 @@ export function createWater(
         data[o + 3] = 0;
         continue;
       }
-      const { foot, water } = near.entry;
+      const { foot, water } = near;
       data.set(foot!.at, o);
       data[o + 3] = (foot!.half + 1 + 0.12 * foot!.drop) * (1 - 0.6 * water.held);
     }
@@ -387,7 +406,7 @@ export function createWater(
         ],
       });
     }
-    const size = [targets.width, targets.height] as const;
+    const size = copy; // as large
     if (seen) {
       encoder.copyTextureToTexture({ texture: targets.hdr }, { texture: copy }, size);
       Object.assign(drawDesc, frame.timestamps("water"));
@@ -429,6 +448,7 @@ export function createWater(
   return {
     add({ mesh, kind, clarity = [0.62, 0.86, 0.88] }: WaterDesc): Water {
       if (all.length === MAX_WATERS) throw new RangeError(`more than ${MAX_WATERS} waters`);
+      if (kind === "sea" && all.some((e) => e.kind === "sea")) throw new Error("a second sea");
       const water: Water = { visible: true, held: 0 };
       all.push({
         water,
@@ -442,6 +462,8 @@ export function createWater(
         box: boxOf(mesh),
         foot: kind === "fall" ? footOf(mesh) : null,
         tide: 0,
+        wet: false,
+        away: 0,
       });
       return water;
     },
@@ -457,8 +479,13 @@ export function createWater(
         build();
         flooded = -1;
       }
+      for (const e of all) {
+        if (e.wet === e.water.visible) continue;
+        e.wet = e.water.visible;
+        if (e.kind !== "fall") flooded = -1;
+      }
       if (flooded !== ground.version) {
-        ground.flood(all.filter((e) => e.kind !== "fall").map((e) => e.mesh));
+        ground.flood(all.filter((e) => e.wet && e.kind !== "fall").map((e) => e.mesh));
         flooded = ground.version;
       }
       lookAt(view, camera.position, camera.target, camera.roll);
@@ -494,11 +521,10 @@ export function createWater(
       }
       placeFeet();
       seen = sea >= 0 || sheets || falling;
-      const [x, y, z] = camera.position as unknown as [number, number, number];
-      const level = ground.waterAt(x, z);
-      under = level !== null && y < level;
+      const level = ground.waterAt(camera.position[0]!, camera.position[2]!);
+      under = level !== null && camera.position[1]! < level;
       data[3] = under ? level! : -1e6;
-      if (under) for (let c = 0; c < 3; c++) data[28 + c] = 0.45 * all[0]!.absorb[c]!;
+      if (under) murk(level!);
       let tide = 0;
       for (const e of all) tide = Math.max(tide, e.tide);
       ground.setTide(tide);

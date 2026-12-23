@@ -28,3 +28,25 @@ The valley ends after 1 km. Beyond it mountains and sea go on to the horizon (15
 - Under water: the camera's picture turns blue-green, light patterns on the ground.
 
 Cost: terrain 0.8 ms in all passes, water 0.5 ms with half the screen covered. End with a cost table.
+
+## What it came to
+
+Counted, not timed: no graphics card in the cloud. Time it with `?bench`. Triangles before culling, a third or less is in view.
+
+| Tier   | Ground triangles | Pattern until | Water: steps on screen + over the heights |
+| ------ | ---------------- | ------------- | ----------------------------------------- |
+| low    | 63,000           | 260 m         | 0 + 6                                     |
+| medium | 105,000          | 700 m         | 8 + 7                                     |
+| high   | 150,000          | 1,800 m       | 14 + 9                                    |
+| ultra  | 236,000          | 2,600 m       | 24 + 12                                   |
+
+- Draws: one each for ground and mountains per pass. Water at most four: sea, level water, falls, and the picture under water.
+- Memory: ground heights 4 MB, water depth 4 MB, map 22 MB, mountains 11 MB, waves 2.8 MB, and one copy of the picture (8 bytes per pixel) while
+  the game has water.
+- A ground pixel reads two layers with two textures each, at one size (up close on high two), times two or three where it is steep.
+- Without terrain and water nothing is made on the graphics card.
+
+Contracts, additions only: `Terrain.beyond`, `WaterDesc.clarity` is used now. The page holds a stream while the sun does not reach it
+(`apps/longshadow/src/land/runs.ts`); lakes and the sea never stop, because Tam swims in them. Stills: views `fall`, `river`, `ice`, `beach`, `under`, with `held=0..1`.
+
+Open: bounce light does not know the ground's shape beyond the probes; light on a bed under a stream moves for all water alike.

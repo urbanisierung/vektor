@@ -120,7 +120,8 @@ const HORIZON = 15000.0;
 @vertex
 fn vs_sea(@builtin(vertex_index) vertex: u32, @builtin(instance_index) id: u32) -> Wet {
   let water = waters.list[id];
-  let piece = vertex / 6u;
+  // From the horizon inwards: nearer waves cover those behind them.
+  let piece = RINGS * SPOKES - 1u - vertex / 6u;
   let corner = vertex % 6u;
   let out_one = u32(corner == 2u || corner == 4u || corner == 5u);
   let round_one = u32(corner == 1u || corner == 2u || corner == 4u);

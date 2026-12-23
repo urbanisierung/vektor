@@ -451,6 +451,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     );
 
     return {
+      ground: { heights: heightView, map: mapView, info: land, terrain } satisfies Ground,
       terrain,
       nodes,
       land,
@@ -694,9 +695,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     },
     /** Null without a terrain. Its views change with `version`. */
     get ground(): Ground | null {
-      if (!made) return null;
-      const { heights, map, land, terrain } = made;
-      return { heights, map, info: land, terrain };
+      return made?.ground ?? null;
     },
     get version(): number {
       return version;

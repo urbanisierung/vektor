@@ -245,7 +245,8 @@ fn surface(in: Varying) -> Surface {
       let sharp = smoothstep(0.02, 0.5, shape.b) * exp(-0.28 * shape.b)
         * (1.0 - smoothstep(50.0, 90.0, d)) * smoothstep(0.55, 0.85, geo.y);
       let falls = in.world.xz + day.sun_direction.xz / max(day.sun_direction.y, 0.35) * shape.b;
-      base *= 1.0 + sharp * (min(caustics(falls, land.tide), 2.4) - 0.45);
+      base *= 1.0 + sharp * day.sun_on * sun_shadow(in.world, geo).g
+        * (min(caustics(falls, land.tide), 2.4) - 0.45);
     }
   }
   let rain = g.wetness * smoothstep(0.4, 0.9, geo.y);
