@@ -2,6 +2,8 @@
 
 Vektor: a raw-WebGPU engine (`packages/engine`) and the game Deck 9 (`apps/client`) over a
 deterministic Rust sim (`crates/sim`). Plan, contracts and file ownership: `docs/plan/README.md`.
+Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{solid,netplay}` and
+`packages/shell`: `docs/plan/arcade/README.md`. After a change to a game's crate build its `-wasm` package.
 
 - Setup in a new session: `bash scripts/setup.sh` (nextest compiles for minutes; run it in the
   background, `cargo test -p sim` works meanwhile).

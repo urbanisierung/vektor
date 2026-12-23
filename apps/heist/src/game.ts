@@ -97,6 +97,7 @@ export async function create(
   const canvas = document.getElementById("view")!;
   const view = createLook(canvas, (locked) => (session.paused = !locked));
   if (!still) canvas.addEventListener("click", () => view.lock());
+  session.online = true;
 
   return {
     controls(out) {

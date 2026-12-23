@@ -212,6 +212,7 @@ async function shoot(
   const free = `${params.get("eye")},${params.get("at")}`.split(",").map(Number);
   const place = (view: string): void => {
     const pose = setup.views[view];
+    advance(0, 0, 1); // back to the game's own camera
     if (free.length === 6 && free.every(Number.isFinite)) {
       engine.camera.position.set(free.slice(0, 3));
       engine.camera.target.set(free.slice(3));
@@ -232,7 +233,7 @@ async function shoot(
   // Software rendering is slow: draw only the frames that can still influence the last one.
   for (let i = 0; i < ticks; i++) {
     advance(TICK, 1, 1);
-    place(views[0]!);
+    if (i >= ticks - settle) place(views[0]!);
     if (i < ticks - settle) continue;
     engine.render(TICK);
     await engine.context.device.queue.onSubmittedWorkDone();
