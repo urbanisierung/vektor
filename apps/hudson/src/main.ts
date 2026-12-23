@@ -3,6 +3,7 @@ import { LAYOUT, options } from "@vektor/hudson-wasm";
 import wasm from "@vektor/hudson-wasm/sim.wasm?url";
 import { runGame } from "@vektor/shell";
 import { create, retune } from "./game";
+import { landmarkViews } from "./landmarks";
 import { loadSettings } from "./play/settings";
 import { VIEWS } from "./views";
 
@@ -11,7 +12,7 @@ runGame({
   layout: LAYOUT,
   // One player, no server: `session.online` stays false.
   socket: "",
-  views: VIEWS,
+  views: { ...VIEWS, ...landmarkViews(new URLSearchParams(location.search)) },
   tier: () => loadSettings().tier,
   create,
   mark: (_sim, says) => retune(says),

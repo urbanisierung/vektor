@@ -18,7 +18,8 @@
     "@vektor/engine": "workspace:*",
     "@vektor/hudson-wasm": "workspace:*",
     "@vektor/newyork": "workspace:*",
-    "@vektor/shell": "workspace:*"
+    "@vektor/shell": "workspace:*",
+    "earcut": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

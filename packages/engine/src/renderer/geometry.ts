@@ -482,7 +482,8 @@ export function createGeometry(device: GPUDevice) {
         m.clearcoat ?? 0,
         m.porosity ?? 0,
         m.tiling ?? 0,
-        m.layer ?? -1,
+        // -2: `lines`.
+        m.lines ? -2 : (m.layer ?? -1),
         // Above 1: 2 `lit`, 3 `atNight`, 3.5 both, from 4 on `windows`.
         m.windows
           ? 4 + m.windows[0] + m.windows[1] * 64

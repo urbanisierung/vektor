@@ -24,6 +24,9 @@
 /hudson/play/land.bin
   ! Cache-Control
   Cache-Control: public, max-age=86400
+/hudson/play/landmarks.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 /hudson/play/index.json
   ! Cache-Control
   Cache-Control: public, max-age=86400

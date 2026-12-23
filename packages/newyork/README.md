@@ -20,6 +20,9 @@ mkdir -p /tmp/ny/map
 
 `REL` in `fetch.py` is the map's release; Overture keeps only the newest two.
 
+After `build.py`: `python level.py` (takes ships, cranes and halls out of the land's height, cuts bridges' ends into hills), then
+`node packages/newyork/tool/tall.ts`.
+
 ## Files
 
 Metres; x east, z south, y above the sea. The origin is at 40.73 N, 73.97 W. Everything is gzipped, little-endian.
@@ -27,6 +30,7 @@ Metres; x east, z south, y above the sea. The origin is at 40.73 N, 73.97 W. Eve
 - `index.json`: `tile` metres a side, `columns` a side, `sizes` in bytes, `tall`: named buildings over 150 m.
 - `land.bin`: 1025 x 1025 `i16` decimetres every 40 m, each row as differences, all low bytes first; then 2049 x 2049 `u8`:
   what covers the land every 20 m, `AREA` in `build.py`, 0 for town.
+- `landmarks.bin`: boxes one can touch at the landmarks, made by `apps/hudson/src/landmarks/solids.mjs`; format in the README there.
 - `tiles/<column>_<row>.bin`: `NYC2`, 28 lengths in bytes (`u32`), then the sections in the order of `SECTIONS` in `build.py`.
   16-bit sections have all low bytes first. Points are `i16` eighths of a metre from the tile's corner, all x and then all z, as
   differences from the point before; a ring's (or road's) first point is the difference from the last ring's first.

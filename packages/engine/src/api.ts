@@ -30,6 +30,12 @@ export interface Material {
    */
   windows?: readonly [number, number];
   /**
+   * Cables, railings, lattices: drawn at least a pixel wide, or they would sparkle far away. Normals of the mesh point away from the line's
+   * axis, uv is its radius in metres and, so that a row of lines gets no wall, how far apart those are that are as important (0: always
+   * drawn). No texture.
+   */
+  lines?: boolean;
+  /**
    * Layer in `setMaterialTextures`, -1 for none. Default -1. With a layer: base colour is
    * `baseColor * albedo.rgb`, roughness is `roughness * surface.b` (so use roughness 1 to get the
    * texture's own), `surface.a` darkens ambient light and environment reflections only, and

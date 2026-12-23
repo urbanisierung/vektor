@@ -626,14 +626,15 @@ describe("decks", () => {
   });
 
   it("leave a modelled bridge to its model", () => {
-    const made = tile({ roads: [[1, 1, 15, road, 0, heights, 7]] });
+    // An id that no landmark has.
+    const made = tile({ roads: [[1, 1, 15, road, 0, heights, 250]] });
     expect(buildGround(made, ...JERSEY, true).decks.length).toBeGreaterThan(0);
     const modelled = MODELLED as Set<number>;
-    modelled.add(7);
+    modelled.add(250);
     try {
       expect(buildGround(made, ...JERSEY, true).decks.length).toBe(0);
     } finally {
-      modelled.delete(7);
+      modelled.delete(250);
     }
   });
 });

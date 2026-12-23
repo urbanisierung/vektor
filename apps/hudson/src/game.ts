@@ -5,6 +5,7 @@ import { createAircraft } from "./aircraft";
 import { bindCamera } from "./aircraft/camera";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
+import { createLandmarks } from "./landmarks";
 import { createAir } from "./life/air";
 import { createLife } from "./life";
 import { createPlay } from "./play/flow";
@@ -38,8 +39,9 @@ export async function create(
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar") ? null : createStream(engine, city);
   const aircraft = createAircraft({ engine, sim, city, weather, textures, params, session, cover });
+  const landmarks = createLandmarks(engine, params);
   const life = params.has("hangar") ? null : createLife(engine, weather, still);
-  const parts: Part[] = [createSky(engine, weather, params)];
+  const parts: Part[] = [createSky(engine, weather, params), landmarks];
   if (life) parts.push(life, createAir(engine, sim));
   let cameraKeys: ((dt: number) => void) | null = null;
   let play: ReturnType<typeof createPlay> | undefined;
@@ -47,7 +49,7 @@ export async function create(
   if (bench) {
     // The flight begins with everything there that its first picture shows.
     bench.fly();
-    await stream?.settle();
+    await Promise.all([stream?.settle(), landmarks.ready]);
     bench.begin();
   }
   if (still) {
@@ -55,7 +57,7 @@ export async function create(
     // A still waits for everything that it can see.
     sim.view(1);
     aircraft.update(0, 0);
-    await stream?.settle(params);
+    await Promise.all([stream?.settle(params), landmarks.ready]);
     await life?.settle();
   } else if (bench) {
     document.getElementById("loading")?.remove();
