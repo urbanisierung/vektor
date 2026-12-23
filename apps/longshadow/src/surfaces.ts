@@ -3,8 +3,9 @@
  * layers here and asks for them by name: `layer: SURFACES["meadow"]!`.
  */
 import type { Engine } from "@vektor/engine";
-import { createSurfaceTextures } from "@vektor/shell";
+import { createSurfaceTextures, paintSurfaces } from "@vektor/shell";
 import { GROUND } from "./land/ground";
+import { PLANTS } from "./land/plants/surfaces";
 import { CLOTHES } from "./people/surfaces";
 import { RUIN } from "./places/kit/ruin-surfaces";
 
@@ -12,11 +13,15 @@ import { RUIN } from "./places/kit/ruin-surfaces";
 export interface SurfaceSet {
   /** Names of functions `paint_<name>(uv: vec2f, px: f32) -> Surf`, and the metres that one repeat covers. */
   layers: Readonly<Record<string, number>>;
-  /** See surface.wgsl in the shell. Prefix helpers, because all sets share one module. */
+  /** See surface.wgsl in the shell. Prefix helpers, because sets may share a module. */
   wgsl: string;
+  /** A storage buffer at binding 6 for the layers that read it; only `paintSurfaces` can bind it. */
+  data?: { layers: readonly string[]; make: () => Float32Array<ArrayBuffer> };
 }
 
-const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, RUIN];
+const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, RUIN, PLANTS];
+/** Layers to one compute module: more compile together, but one after another. */
+const PER_JOB = 2;
 /** Pixels per side. A layer takes 2.8 MB at 512 and 11 MB at 1024. */
 const SIZE = 512;
 
@@ -48,7 +53,39 @@ export const SURFACES: Readonly<Record<string, number>> = Object.fromEntries(
   SETS.flatMap(({ layers }) => Object.keys(layers)).map((name, i) => [name, i]),
 );
 
-export function createSurfaces(engine: Engine, size = SIZE, wanted = SETS): void {
+/** The same layers in small pieces for `paintSurfaces`: each job counts its layers from 0. */
+export function surfaceJobs(
+  sets: readonly SurfaceSet[],
+  wanted = sets,
+  per = PER_JOB,
+): { wgsl: string; sizes: number[]; data?: Float32Array<ArrayBuffer> }[] {
+  return sets.flatMap((set) => {
+    const layers = Object.entries(set.layers);
+    return Array.from({ length: Math.ceil(layers.length / per) }, (_, i) => {
+      const piece = {
+        layers: Object.fromEntries(layers.slice(i * per, (i + 1) * per)),
+        wgsl: set.wgsl,
+      };
+      if (!wanted.includes(set)) return joinSurfaces([piece], []);
+      const job = joinSurfaces([piece]);
+      const reads = set.data?.layers.some((name) => name in piece.layers);
+      return reads ? { ...job, data: set.data!.make() } : job;
+    });
+  });
+}
+
+/** What the game paints at its start. */
+export async function loadSurfaces(engine: Engine, size = SIZE): Promise<void> {
+  const { device } = engine.context;
+  engine.setMaterialTextures(await paintSurfaces(device, surfaceJobs(SETS), size));
+}
+
+/** At once, for the labs: what is not wanted stays white. They show no plants. */
+export function createSurfaces(
+  engine: Engine,
+  size = SIZE,
+  wanted = SETS.filter((set) => set !== PLANTS),
+): void {
   const { wgsl, sizes } = joinSurfaces(SETS, wanted);
   engine.setMaterialTextures(createSurfaceTextures(engine.context.device, wgsl, sizes, size));
 }
