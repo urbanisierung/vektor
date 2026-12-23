@@ -148,6 +148,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
   let shownBanked = -1;
   let shownResults = -1;
   let shownNotice = "";
+  let shownRestarts = ui.restarts;
 
   const fillResults = (present: number, match: Uint32Array, slot: number): void => {
     const order = NAMES.map((_, i) => i)
@@ -180,8 +181,20 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       const own = sim.localSlot;
       const t = own * TELEMETRY_STRIDE;
       const online = match[Match.online]!;
-      const phase = online ? match[Match.phase]! : Phase.lobby;
-      const sick = online ? match[Match.infected]! : 0;
+      // A match: online, or solo against AI cars.
+      const inMatch = online !== 0 || sim.opponents > 0;
+      const phase = inMatch ? match[Match.phase]! : Phase.lobby;
+      const sick = inMatch ? match[Match.infected]! : 0;
+      // Before the names: a match started over has no past to announce.
+      if (ui.restarts !== shownRestarts) {
+        shownRestarts = ui.restarts;
+        log.reset();
+        before.fill("");
+        for (const line of feed) {
+          line.li.hidden = true;
+          line.left = 0;
+        }
+      }
       let present = 0;
       for (let i = 0; i < MAX_CARS; i++) {
         if (telemetry[i * TELEMETRY_STRIDE + Tel.active]) present |= 1 << i;
@@ -200,7 +213,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
         }
         shownResults = -1;
       }
-      if (online) log.update(phase, present, sick, match, own, Match.scores);
+      if (inMatch) log.update(phase, present, sick, match, own, Match.scores);
       else {
         log.reset();
         // Names of an old session are never announced.
@@ -210,7 +223,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       const seconds = Math.ceil(match[Match.ticksLeft]! / TICK_HZ);
 
       // Header.
-      const head = phase * 4 + (online ? 2 : 0) + (infected ? 1 : 0);
+      const head = phase * 4 + (inMatch ? 2 : 0) + (infected ? 1 : 0);
       if (head !== shownPhase) {
         shownPhase = head;
         shownClock = -1;
@@ -225,13 +238,15 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
                 ? "Next match soon"
                 : online
                   ? "Waiting for players"
-                  : "Free drive";
+                  : inMatch
+                    ? "Get ready"
+                    : "Free drive";
         status.classList.toggle("sick", phase === Phase.playing && infected);
         edge.hidden = !(phase === Phase.playing && infected);
         time.hidden = phase === Phase.lobby;
         results.hidden = phase !== Phase.results;
         count.hidden = phase !== Phase.countdown;
-        players.hidden = !online || phase === Phase.results;
+        players.hidden = !inMatch || phase === Phase.results;
         shownResults = -1;
       }
       if (phase !== Phase.lobby && seconds !== shownClock) {
@@ -244,7 +259,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       }
 
       // Player list, results.
-      if (online) {
+      if (inMatch) {
         let sum = present + sick * 256 + (log.winner + 1) * 65536;
         for (let i = 0; i < MAX_CARS; i++) {
           const row = rows[i]!;

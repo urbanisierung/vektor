@@ -9,6 +9,7 @@ a rain-soaked parking garage at night.
 - `packages/engine`: the renderer, raw WebGPU, no dependencies
 - `apps/client`: the game
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the game under `/play/`
+- `packages/cloudflare`: hosting on Cloudflare; [how to go live](packages/cloudflare/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
 
@@ -41,6 +42,9 @@ docker build -f crates/server/Dockerfile -t deck9 . && docker run -p 8080:8080 d
 
 Add to the game's address: `?stats` for live timings against the budgets, `?tier=low|medium|high|ultra`,
 `?scale=0.7` for a fixed resolution, `?offline`, `?server=wss://host/ws`.
+
+With `?offline` you play solo against up to seven computer drivers, set in the game menu under
+Opponents and Skill. Stills take them from the address: `?shot=hall&opponents=3&skill=2`.
 
 Stills and an end-to-end match in headless browsers: [docs/agents/project.md](docs/agents/project.md).
 

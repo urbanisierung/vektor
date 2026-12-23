@@ -2,11 +2,13 @@
 //! No clocks, no randomness, no allocation, no std. Trig goes through glam's libm feature.
 #![no_std]
 
+pub mod bot;
 pub mod car;
 mod contact;
 pub mod input;
 pub mod level;
 pub mod mode;
+pub mod nav;
 pub mod predict;
 pub mod protocol;
 pub mod tyre;

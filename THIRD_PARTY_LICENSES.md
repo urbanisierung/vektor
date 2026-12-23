@@ -15,14 +15,14 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | BSD-2-Clause OR Apache-2.0 OR MIT | 2 |
 | BSD-3-Clause | 2 |
 | ISC | 5 |
-| MIT | 169 |
+| MIT | 196 |
 | MIT AND BSD-3-Clause | 1 |
 | MIT OR Apache-2.0 | 113 |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 2 |
 | MIT OR Apache-2.0 OR Zlib | 1 |
 | MIT/Apache-2.0 | 4 |
 | MPL-2.0 | 12 |
-| UNKNOWN | 62 |
+| UNKNOWN | 92 |
 | Unicode-3.0 | 18 |
 | Unlicense OR MIT | 1 |
 | Zlib OR Apache-2.0 OR MIT | 1 |
@@ -256,30 +256,86 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | @bruits/satteri-wasm32-wasi | 0.11.7 | UNKNOWN | no | yes | platform build of satteri |
 | npm | @bruits/satteri-win32-arm64-msvc | 0.11.7 | UNKNOWN | no | yes | platform build of satteri |
 | npm | @bruits/satteri-win32-x64-msvc | 0.11.7 | UNKNOWN | no | yes | platform build of satteri |
+| npm | @cloudflare/workerd-darwin-64 | 1.20261208.1 | UNKNOWN | no | yes | platform build of workerd |
+| npm | @cloudflare/workerd-darwin-arm64 | 1.20261208.1 | UNKNOWN | no | yes | platform build of workerd |
+| npm | @cloudflare/workerd-linux-64 | 1.20261208.1 | UNKNOWN | no | yes | platform build of workerd |
+| npm | @cloudflare/workerd-linux-arm64 | 1.20261208.1 | UNKNOWN | no | yes | platform build of workerd |
+| npm | @cloudflare/workerd-windows-64 | 1.20261208.1 | UNKNOWN | no | yes | platform build of workerd |
+| npm | @esbuild/aix-ppc64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/android-arm | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/android-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/android-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/darwin-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/darwin-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/freebsd-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/freebsd-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-arm | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-ia32 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-loong64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-mips64el | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-ppc64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-riscv64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-s390x | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/linux-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/netbsd-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/netbsd-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/openbsd-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/openbsd-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/openharmony-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/sunos-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/win32-arm64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/win32-ia32 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @esbuild/win32-x64 | 0.28.2 | MIT | no | yes | platform build of esbuild |
+| npm | @img/sharp-darwin-arm64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-darwin-arm64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-darwin-x64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-darwin-x64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-freebsd-wasm32 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-freebsd-wasm32 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-libvips-darwin-arm64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-darwin-arm64 |
 | npm | @img/sharp-libvips-darwin-arm64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-darwin-arm64 |
+| npm | @img/sharp-libvips-darwin-x64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-darwin-x64 |
 | npm | @img/sharp-libvips-darwin-x64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-darwin-x64 |
+| npm | @img/sharp-libvips-linux-arm | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linux-arm |
 | npm | @img/sharp-libvips-linux-arm | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linux-arm |
+| npm | @img/sharp-libvips-linux-arm64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linux-arm64 |
 | npm | @img/sharp-libvips-linux-arm64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linux-arm64 |
+| npm | @img/sharp-libvips-linux-ppc64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linux-ppc64 |
 | npm | @img/sharp-libvips-linux-ppc64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linux-ppc64 |
+| npm | @img/sharp-libvips-linux-riscv64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linux-riscv64 |
 | npm | @img/sharp-libvips-linux-riscv64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linux-riscv64 |
+| npm | @img/sharp-libvips-linux-s390x | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linux-s390x |
 | npm | @img/sharp-libvips-linux-s390x | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linux-s390x |
+| npm | @img/sharp-libvips-linux-x64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linux-x64 |
 | npm | @img/sharp-libvips-linux-x64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linux-x64 |
+| npm | @img/sharp-libvips-linuxmusl-arm64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linuxmusl-arm64 |
 | npm | @img/sharp-libvips-linuxmusl-arm64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linuxmusl-arm64 |
+| npm | @img/sharp-libvips-linuxmusl-x64 | 1.3.4 | UNKNOWN | no | yes | platform build of @img/sharp-linuxmusl-x64 |
 | npm | @img/sharp-libvips-linuxmusl-x64 | 1.3.5 | UNKNOWN | no | yes | platform build of @img/sharp-linuxmusl-x64 |
+| npm | @img/sharp-linux-arm | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linux-arm | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-linux-arm64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linux-arm64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-linux-ppc64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linux-ppc64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-linux-riscv64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linux-riscv64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-linux-s390x | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linux-s390x | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-linux-x64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linux-x64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-linuxmusl-arm64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linuxmusl-arm64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-linuxmusl-x64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-linuxmusl-x64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-webcontainers-wasm32 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-webcontainers-wasm32 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-win32-arm64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-win32-arm64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-win32-ia32 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-win32-ia32 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
+| npm | @img/sharp-win32-x64 | 0.35.5 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @img/sharp-win32-x64 | 0.35.6 | UNKNOWN | no | yes | platform build of sharp |
 | npm | @jridgewell/resolve-uri | 3.1.3 | MIT | no | yes | https://github.com/jridgewell/resolve-uri#readme |
 | npm | @jridgewell/sourcemap-codec | 1.6.0 | MIT | no | yes | https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec |
@@ -420,6 +476,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | dom-accessibility-api | 0.5.16 | MIT | no | yes | https://github.com/eps1lon/dom-accessibility-api#readme |
 | npm | entities | 7.0.1 | BSD-2-Clause | no | yes | https://github.com/fb55/entities#readme |
 | npm | es-module-lexer | 2.3.2 | MIT | no | yes | https://github.com/guybedford/es-module-lexer#readme |
+| npm | esbuild | 0.28.2 | MIT | no | yes | https://github.com/evanw/esbuild#readme |
 | npm | estree-walker | 3.0.3 | MIT | no | yes | https://github.com/Rich-Harris/estree-walker#readme |
 | npm | expect-type | 1.4.0 | Apache-2.0 | no | yes | https://github.com/mmkal/expect-type#readme |
 | npm | fdir | 6.5.0 | MIT | no | yes | https://github.com/thecodrr/fdir#readme |

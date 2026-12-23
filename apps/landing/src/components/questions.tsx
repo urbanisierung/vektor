@@ -15,7 +15,7 @@ const QUESTIONS = [
   ],
   [
     "What if nobody else is online?",
-    "You drive freely until a second car arrives. Then the countdown starts by itself.",
+    "Play solo against up to seven computer drivers. You pick how many and how good in the game menu, and no server is needed. Online, you drive freely until a second car arrives. Then the countdown starts by itself.",
   ],
 ] as const;
 
