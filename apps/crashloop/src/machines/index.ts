@@ -32,6 +32,8 @@ export interface Machines {
   update(dt: number): void;
   /** What the player looks at, or null. `direction` has unit length. */
   inspect(from: ArrayLike<number>, direction: ArrayLike<number>): Info | null;
+  /** Moves the player (x, feet, z) out of the machines. Call it in every step of the walk; does not allocate. */
+  push(at: Float64Array, height: number, radius: number): void;
 }
 
 export function createMachines(
@@ -92,6 +94,7 @@ export function createMachines(
       for (let i = 0; i < sections.length; i++) sections[i]!.update?.(dt);
       stage.flush();
     },
+    push: (at, height, radius) => things.push(at, height, radius),
     inspect: (from, direction) => things.inspect(from, direction),
   };
 }
