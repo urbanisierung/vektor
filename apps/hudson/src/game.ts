@@ -5,6 +5,7 @@ import { createCamera } from "./aircraft/camera";
 import { createAircraft } from "./aircraft/model";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
+import { createAir } from "./life/air";
 import { createLife } from "./life";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
@@ -30,7 +31,12 @@ export async function create(
   const stream = createStream(engine, city);
   const camera = createCamera(engine.camera, sim);
   const life = createLife(engine, weather, still);
-  const parts: Part[] = [createSky(engine, params), createAircraft(engine, sim), life];
+  const parts: Part[] = [
+    createSky(engine, params),
+    createAircraft(engine, sim),
+    life,
+    createAir(engine, sim),
+  ];
   let play: ReturnType<typeof createPlay> | undefined;
   if (still) {
     document.getElementById("loading")?.remove();
