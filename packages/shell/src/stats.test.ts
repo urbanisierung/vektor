@@ -9,7 +9,7 @@ function setup() {
     shown = lines;
     refreshes++;
   });
-  const engine: Stats = { drawCalls: 10, culled: 4, gpu: new Map() };
+  const engine: Stats = { drawCalls: 10, culled: 4, rooms: 0, lamps: 0, gpu: new Map() };
   let now = 1000;
   stats.frame(now, 0, engine, 1); // starts the clock
   const frame = (main = 1, scale = 1): void => stats.frame((now += 100), main, engine, scale);
