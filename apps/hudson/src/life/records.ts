@@ -127,7 +127,8 @@ function hash(x: number, z: number, salt: number): number {
 /** Midtown and Times Square, where people crowd. */
 const midtown = (x: number, z: number) => x >= -2000 && x <= -200 && z >= -3500 && z <= -1500;
 
-type Point = [number, number];
+/** x, z, and the map's height above the sea on bridges and ramps, 0 on the ground. */
+type Point = [number, number, number];
 
 interface Road {
   points: Point[];
@@ -138,13 +139,13 @@ interface Road {
 }
 
 function* roadsOf(tile: Tile, column: number, row: number): Generator<Road> {
-  const { sizes, points, kind, level, width, way } = tile.roads;
+  const { sizes, points, kind, level, width, way, height } = tile.roads;
   const [ox, oz] = cornerOf(column, row);
   let at = 0;
   for (let r = 0; r < sizes.length; r++) {
     const line: Point[] = [];
     for (let k = 0; k < sizes[r]!; k++, at++) {
-      line.push([ox + points[at * 2]! / UNIT, oz + points[at * 2 + 1]! / UNIT]);
+      line.push([ox + points[at * 2]! / UNIT, oz + points[at * 2 + 1]! / UNIT, height[at]! / 10]);
     }
     yield {
       points: line,
@@ -176,7 +177,8 @@ export function trafficOf(
   major: boolean,
 ): Records {
   const out = collector();
-  const height = (x: number, z: number, level: number) => {
+  const height = ([x, z, mapped]: Point, level: number) => {
+    if (mapped > 0) return mapped + 0.1;
     const ground = groundAt(land, x, z);
     if (level === 0) return ground + 0.1;
     const up = Math.max(ground, 0) + 7 * level;
@@ -219,8 +221,8 @@ export function trafficOf(
             const tz = bz + dx * offset;
             out.lane(
               id,
-              [fx, height(ax, az, road.level), fz],
-              [tx, height(bx, bz, road.level), tz],
+              [fx, height(line[k - 1]!, road.level), fz],
+              [tx, height(line[k]!, road.level), tz],
               s,
             );
           }
@@ -250,7 +252,7 @@ export function trafficOf(
           const ahead = oneWay ? (road.way === 1 ? 1 : -1) : side;
           out.thing(
             Thing.parked,
-            [x, height(x, z, 0), z],
+            [x, groundAt(land, x, z) + 0.1, z],
             hash(x, z, 2),
             Math.atan2(dz * ahead, dx * ahead),
             1,

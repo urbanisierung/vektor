@@ -41,6 +41,8 @@ export interface GameParts {
   update(frame: GameFrame): void;
   /** Fills in the player's controls. Not called while paused. */
   controls(out: Controls): void;
+  /** For stills after the first: loads what the camera sees from where it is now. */
+  settle?(): Promise<void>;
   /** Takes the place of `?stats`, for a speed test: the resolution then stays as it is. */
   bench?: Overlay;
 }
@@ -160,7 +162,7 @@ async function start(setup: GameSetup): Promise<void> {
   const controls: Controls = { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 };
   if (still) {
     setup.stage?.(sim, params);
-    return shoot(setup, engine, sim, params, controls, advance);
+    return shoot(setup, parts, engine, sim, params, controls, advance);
   }
 
   addEventListener("resize", fit);
@@ -208,6 +210,7 @@ async function start(setup: GameSetup): Promise<void> {
  */
 async function shoot(
   setup: GameSetup,
+  parts: GameParts,
   engine: Engine,
   sim: Sim,
   params: URLSearchParams,
@@ -252,17 +255,24 @@ async function shoot(
     await engine.context.device.queue.onSubmittedWorkDone();
   }
   const { dataset } = document.documentElement;
-  dataset["shot"] = "ready";
+  /** shot.mjs prints the counts. */
+  const ready = (): void => {
+    const { drawCalls, triangles, culled } = engine.stats;
+    dataset["stats"] = `${drawCalls} draws, ${triangles} triangles, ${culled} pieces hidden`;
+    dataset["shot"] = "ready";
+  };
+  ready();
   for (const view of views.slice(1)) {
     // The script asks for the next view by clearing the mark.
     while (dataset["shot"]) await new Promise((done) => setTimeout(done, 50));
     mark(view);
     place(view);
+    await parts.settle?.();
     for (let i = 0; i < settle; i++) {
       engine.render(0);
       await engine.context.device.queue.onSubmittedWorkDone();
     }
-    dataset["shot"] = "ready";
+    ready();
   }
 }
 

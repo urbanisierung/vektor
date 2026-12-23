@@ -87,7 +87,7 @@ fn vs_lamp(v: Vertex, i: Instance) -> Varying {
   out.clip = g.view_proj * vec4f(world, 1.0);
   out.world = world;
   out.normal = away / max(far, 1e-3);
-  out.object = vec3f(v.position.xy, sqrt(0.3 / size));
+  out.object = vec3f(v.position.xy, pow(0.3 / size, 0.8) * i.data.w);
   out.colour = linear(i.colour);
   out.look = 0u;
   out.kind = LAMP;

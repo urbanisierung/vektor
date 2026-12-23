@@ -22,3 +22,23 @@ pub fn smooth(low: f32, high: f32, v: f32) -> f32 {
     let t = ((v - low) / (high - low)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
+pub fn sin(v: f32) -> f32 {
+    libm::sinf(v)
+}
+pub fn cos(v: f32) -> f32 {
+    libm::cosf(v)
+}
+pub fn pow(v: f32, e: f32) -> f32 {
+    libm::powf(v, e)
+}
+/// Into -pi..pi, for angles that are at most a few turns off.
+pub fn wrap(mut v: f32) -> f32 {
+    use core::f32::consts::{PI, TAU};
+    while v > PI {
+        v -= TAU;
+    }
+    while v < -PI {
+        v += TAU;
+    }
+    v
+}

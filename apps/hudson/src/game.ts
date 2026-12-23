@@ -2,6 +2,7 @@ import type { Engine } from "@vektor/engine";
 import { openCity } from "@vektor/hudson-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createAircraft } from "./aircraft";
+import { bindCamera } from "./aircraft/camera";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
 import { createAir } from "./life/air";
@@ -33,19 +34,20 @@ export async function create(
   weather = createWeather(params);
   const settings = loadSettings();
   const city = openCity(sim);
-  const [textures] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
+  const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar") ? null : createStream(engine, city);
-  const aircraft = createAircraft({ engine, sim, city, weather, textures, params });
+  const aircraft = createAircraft({ engine, sim, city, weather, textures, params, session, cover });
   const life = params.has("hangar") ? null : createLife(engine, weather, still);
   const parts: Part[] = [createSky(engine, weather, params)];
   if (life) parts.push(life, createAir(engine, sim));
+  let cameraKeys: ((dt: number) => void) | null = null;
   let play: ReturnType<typeof createPlay> | undefined;
   const bench = params.has("bench") ? (await import("./bench")).createBench(engine) : undefined;
   if (bench) {
     // The flight begins with everything there that its first picture shows.
     bench.fly();
-    await stream?.settle(params);
+    await stream?.settle();
     bench.begin();
   }
   if (still) {
@@ -62,18 +64,21 @@ export async function create(
     const root = document.getElementById("hud")!;
     play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
     session.paused = false;
+    cameraKeys = bindCamera(aircraft.camera, document.getElementById("view")!);
   }
   return {
     // A still has its controls from the query and never asks; the speed test flies by itself.
     controls: (out) => play?.controls(out),
     bench: bench?.overlay,
+    settle: async () => stream?.settle(),
     update({ dt, time }) {
+      cameraKeys?.(dt);
       if (!still) advance(weather, session.paused ? 0 : dt);
+      if (play) aircraft.camera.reducedMotion = settings.reducedMotion;
       // Lamps that move or burn by the hour are put there anew by every part.
       engine.lights.count = 0;
       aircraft.update(dt, time);
       bench?.fly();
-      if (play && settings.reducedMotion) engine.camera.roll = 0;
       stream?.update();
       for (const part of parts) part.update(dt, time);
       play?.update(dt);

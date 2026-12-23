@@ -18,7 +18,7 @@ import opaqueShader from "../renderer/opaque.wgsl?raw";
 import { probeLookup } from "../renderer/probes";
 import surfaceShader from "../renderer/surface.wgsl?raw";
 import vertexShader from "../renderer/vertex.wgsl?raw";
-import { inside } from "./city";
+import { inside } from "./cityplan";
 import drawShader from "./crowd_draw.wgsl?raw";
 import placeShader from "./crowd_place.wgsl?raw";
 import { type Scene } from "./scene";

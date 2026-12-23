@@ -378,6 +378,9 @@ importers:
       '@vektor/heist':
         specifier: workspace:*
         version: link:../heist
+      '@vektor/hudson':
+        specifier: workspace:*
+        version: link:../hudson
       '@vektor/longshadow':
         specifier: workspace:*
         version: link:../longshadow
