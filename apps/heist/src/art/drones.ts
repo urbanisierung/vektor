@@ -2,7 +2,7 @@ import { type Batch, type MaterialId, ParticleKind, type Rgb } from "@vektor/eng
 import { Role, Seat, SEAT_STRIDE, SEATS } from "@vektor/heist-wasm";
 import { type GameFrame, Mesher, type Sim, type V3 } from "@vektor/shell";
 import { pose } from "./pose";
-import { type Kit, type Part } from "./kit";
+import { createMovers, type Kit, type Part } from "./kit";
 
 /** LED colour by seat, linear: cyan, amber, magenta, lime, white, violet. */
 export const SEAT_COLORS: readonly Rgb[] = [
@@ -697,10 +697,7 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
     engine.addMaterial({ baseColor, roughness, metallic, clearcoat });
   const all = Uint32Array.from({ length: SEATS }, (_, i) => i);
   const rotorsAll = Uint32Array.from({ length: SEATS * 4 }, (_, i) => i);
-  const make = (n: number) => {
-    const data = new Float32Array(n * 16);
-    return { data, transforms: engine.createTransforms(n) };
-  };
+  const make = (n: number) => createMovers(engine, n);
   const bodies = make(SEATS);
   const gimbals = make(SEATS);
   const ghosts = make(SEATS);
@@ -890,7 +887,8 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
 
         if (lit) {
           const color = flicker ? SEAT_COLORS[4]! : SEAT_COLORS[seat]!;
-          const k = stunned ? (flicker ? 0.9 : 0) : 0.35;
+          // The player's own stays faint: in a duct it would tint everything they see.
+          const k = stunned ? (flicker ? 0.9 : 0) : seat === sim.seat ? 0.07 : 0.35;
           if (!own && k > 0)
             kit.point(x, y - 0.11, z, 1.4, color[0] * k, color[1] * k, color[2] * k);
           // Headlight from the camera, following its pitch a little.
@@ -937,7 +935,7 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
       stunBatch.visible = anyStun;
       lampBatch.visible = anyLamp;
       redBatch.visible = anyRed;
-      for (const g of groups) g.transforms.write(g.data);
+      for (const g of groups) g.send();
     },
   };
 }

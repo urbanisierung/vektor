@@ -16,7 +16,7 @@ import {
 } from "@vektor/heist-wasm";
 import { Cue, CUE_STRIDE, type GameFrame, Mesher, type Sim } from "@vektor/shell";
 import { noise } from "./drones";
-import type { Kit, Part } from "./kit";
+import { createMovers, type Kit, type Part } from "./kit";
 import { muzzle } from "./turrets";
 
 /** Line segments of one colour that can show at once. */
@@ -78,17 +78,16 @@ export function createWeapons(kit: Kit, sim: Sim): Part {
   const { engine } = kit;
   const mesh = engine.addMesh(ball().build(60));
   const orbs = (material: ReturnType<typeof engine.addMaterial>, n: number) => {
-    const data = new Float32Array(n * 16);
-    const transforms = engine.createTransforms(n);
+    const movers = createMovers(engine, n);
     const batch = engine.addBatch({
       mesh,
       material,
-      transforms,
+      transforms: movers.transforms,
       instances: Uint32Array.from({ length: n }, (_, i) => i),
       castsShadow: false,
     });
     batch.visible = false;
-    return { data, transforms, batch };
+    return { ...movers, batch };
   };
   // A white-blue core, and a thin glassy corona around it.
   const cores = orbs(kit.glow([14, 24, 40]), BOLTS + NODES);
@@ -130,17 +129,16 @@ export function createWeapons(kit: Kit, sim: Sim): Part {
       [0.4, 9, 4],
     ] as const
   ).map((color) => {
-    const data = new Float32Array(LINES * 16);
-    const transforms = engine.createTransforms(LINES);
+    const movers = createMovers(engine, LINES);
     const batch = engine.addBatch({
       mesh: rodMesh,
       material: kit.glow(color),
-      transforms,
+      transforms: movers.transforms,
       instances: Uint32Array.from({ length: LINES }, (_, i) => i),
       castsShadow: false,
     });
     batch.visible = false;
-    return { data, transforms, batch, used: 0 };
+    return { ...movers, batch, used: 0 };
   });
 
   const line = (
@@ -442,12 +440,12 @@ export function createWeapons(kit: Kit, sim: Sim): Part {
       for (const ink of inks) {
         ink.batch.visible = ink.used > 0;
         // Also when empty, so that nothing old is left in the buffer.
-        ink.transforms.write(ink.data);
+        ink.send();
       }
       cores.batch.visible = halos.batch.visible = any;
       if (any) {
-        cores.transforms.write(cores.data);
-        halos.transforms.write(halos.data);
+        cores.send();
+        halos.send();
       }
     },
   };

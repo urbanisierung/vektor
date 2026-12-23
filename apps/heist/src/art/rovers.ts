@@ -12,7 +12,7 @@ import {
 import { type GameFrame, glyphs, Mesher, type Sim, type V3 } from "@vektor/shell";
 import { pose } from "./pose";
 import { attach, loft, obox, torus, zero } from "./drones";
-import { type Kit, type Part } from "./kit";
+import { createMovers, type Kit, type Part } from "./kit";
 
 // Origin in the middle of the chassis (the sim's position), front towards -Z. The floor is 0.34
 // below at rest. The head with camera and laser is turrets.ts's work.
@@ -392,10 +392,7 @@ export function createRovers(kit: Kit, sim: Sim): Part {
   const { engine, materials } = kit;
   const parts = body();
   const w = wheel();
-  const make = (n: number) => {
-    const data = new Float32Array(n * 16);
-    return { data, transforms: engine.createTransforms(n) };
-  };
+  const make = (n: number) => createMovers(engine, n);
   const bodies = make(ROVERS);
   const wheels = make(ROVERS * 4);
   const struts = make(ROVERS * 4);
@@ -558,7 +555,7 @@ export function createRovers(kit: Kit, sim: Sim): Part {
         );
       }
       emp.visible = anyReady;
-      for (const g of groups) g.transforms.write(g.data);
+      for (const g of groups) g.send();
     },
   };
 }

@@ -23,6 +23,34 @@ export interface Part {
 export const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 export const NO_ROOM = ANY_ROOM;
 
+/** Matrices of moving things. */
+export interface Movers {
+  data: Float32Array;
+  transforms: Transforms;
+  /** Uploads `data` if it changed. */
+  send(): void;
+}
+
+export function createMovers(engine: Engine, count: number): Movers {
+  const data = new Float32Array(count * 16);
+  const sent = new Float32Array(count * 16);
+  const transforms = engine.createTransforms(count);
+  let sends = 0;
+  return {
+    data,
+    transforms,
+    send() {
+      // Twice in any case: what was written once counts as part of the building.
+      let same = sends > 1;
+      for (let i = 0; same && i < data.length; i++) same = data[i] === sent[i];
+      if (same) return;
+      if (sends < 2) sends++;
+      sent.set(data);
+      transforms.write(data);
+    },
+  };
+}
+
 /** Collects the building per material and room, hands out glow materials, and takes moving lights. */
 export class Kit {
   readonly materials: Materials;

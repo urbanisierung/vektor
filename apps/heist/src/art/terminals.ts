@@ -2,7 +2,7 @@ import { type Rgb } from "@vektor/engine";
 import { Match, TERMINALS, terminals } from "@vektor/heist-wasm";
 import { type GameFrame, glyphs, Mesher, type Sim, type V3 } from "@vektor/shell";
 import { attach, noise, obox, torus } from "./drones";
-import { type Kit, NO_ROOM, type Part } from "./kit";
+import { createMovers, type Kit, NO_ROOM, type Part } from "./kit";
 
 // The sim's position is the middle of the screens; the floor is 1.4 m below, and the console fills
 // the 0.6 x 1.1 x 0.6 m block that the sim collides with.
@@ -274,16 +274,15 @@ export function createTerminals(kit: Kit, sim: Sim): Part {
   const quad = engine.addMesh(unit.build());
   const room = TERMINALS * (2 * PER_SCREEN + STRIPS);
   const states = COLORS.map((color) => {
-    const data = new Float32Array(room * 16);
-    const transforms = engine.createTransforms(room);
+    const movers = createMovers(engine, room);
     const batch = engine.addBatch({
       mesh: quad,
       material: kit.glow(color),
-      transforms,
+      transforms: movers.transforms,
       instances: Uint32Array.from({ length: room }, (_, i) => i),
       castsShadow: false,
     });
-    return { data, transforms, batch, used: 0 };
+    return { ...movers, batch, used: 0 };
   });
 
   const before = new Int16Array(TERMINALS).fill(-1);
@@ -383,7 +382,7 @@ export function createTerminals(kit: Kit, sim: Sim): Part {
       }
       for (const g of states) {
         g.batch.visible = g.used > 0;
-        g.transforms.write(g.data);
+        g.send();
       }
     },
   };

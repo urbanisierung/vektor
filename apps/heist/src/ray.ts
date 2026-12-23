@@ -23,6 +23,29 @@ export function createRay(
   const skip = Uint8Array.from({ length: solidCount }, (_, i) =>
     throughGlass && GLASS.includes(solids[i * SOLID_STRIDE + Solid.kind]!) ? 1 : 0,
   );
+  // Boxes along the axes around the solids: most rays miss most of them.
+  const bounds = new Float32Array(solidCount * 6);
+  for (let i = 0; i < solidCount; i++) {
+    const s = i * SOLID_STRIDE;
+    const r = s + Solid.rot;
+    const [x, y, z, w] = [solids[r]!, solids[r + 1]!, solids[r + 2]!, solids[r + 3]!];
+    const [hx, hy, hz] = [solids[s + 3]!, solids[s + 4]!, solids[s + 5]!];
+    const size = [
+      Math.abs(1 - 2 * (y * y + z * z)) * hx +
+        Math.abs(2 * (x * y - w * z)) * hy +
+        Math.abs(2 * (x * z + w * y)) * hz,
+      Math.abs(2 * (x * y + w * z)) * hx +
+        Math.abs(1 - 2 * (x * x + z * z)) * hy +
+        Math.abs(2 * (y * z - w * x)) * hz,
+      Math.abs(2 * (x * z - w * y)) * hx +
+        Math.abs(2 * (y * z + w * x)) * hy +
+        Math.abs(1 - 2 * (x * x + y * y)) * hz,
+    ];
+    for (let k = 0; k < 3; k++) {
+      bounds[i * 6 + k] = solids[s + k]! - size[k]! - 1e-3;
+      bounds[i * 6 + 3 + k] = solids[s + k]! + size[k]! + 1e-3;
+    }
+  }
   const open = (i: number): boolean => {
     if (i < FIRST_PANE) return i < DOORS && ((words[Match.doors]! >>> (2 * i)) & 3) === 0;
     const n = i - FIRST_PANE;
@@ -30,7 +53,24 @@ export function createRay(
   };
   return (x, y, z, dx, dy, dz, max) => {
     let best = max;
-    for (let i = 0; i < solidCount; i++) {
+    const ix = 1 / (Math.abs(dx) < 1e-7 ? 1e-7 : dx);
+    const iy = 1 / (Math.abs(dy) < 1e-7 ? 1e-7 : dy);
+    const iz = 1 / (Math.abs(dz) < 1e-7 ? 1e-7 : dz);
+    for (let i = 0, o = 0; i < solidCount; i++, o += 6) {
+      const x0 = (bounds[o]! - x) * ix;
+      const x1 = (bounds[o + 3]! - x) * ix;
+      let from = x0 < x1 ? x0 : x1;
+      let to = x0 < x1 ? x1 : x0;
+      if (to < 0 || from > best) continue;
+      const y0 = (bounds[o + 1]! - y) * iy;
+      const y1 = (bounds[o + 4]! - y) * iy;
+      from = Math.max(from, y0 < y1 ? y0 : y1);
+      to = Math.min(to, y0 < y1 ? y1 : y0);
+      const z0 = (bounds[o + 2]! - z) * iz;
+      const z1 = (bounds[o + 5]! - z) * iz;
+      from = Math.max(from, z0 < z1 ? z0 : z1);
+      to = Math.min(to, z0 < z1 ? z1 : z0);
+      if (from > to || to < 0 || from > best) continue;
       if (skip[i] || open(i)) continue;
       const s = i * SOLID_STRIDE;
       let px = x - solids[s]!;

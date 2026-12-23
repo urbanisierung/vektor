@@ -1,9 +1,18 @@
 import { type MaterialId, ParticleKind, type Rgb } from "@vektor/engine";
-import { Gun, GUN_STRIDE, GUNS_AT, NODES, TURRETS } from "@vektor/heist-wasm";
+import {
+  Gun,
+  GUN_STRIDE,
+  GUNS_AT,
+  NODES,
+  Role,
+  Seat,
+  SEAT_STRIDE,
+  TURRETS,
+} from "@vektor/heist-wasm";
 import { type GameFrame, glyphs, Mesher, type Sim, type V3 } from "@vektor/shell";
 import { createRay, type Ray } from "../ray";
 import { attach, loft, obox, torus, zero } from "./drones";
-import { IDENTITY, type Kit, NO_ROOM, type Part } from "./kit";
+import { createMovers, IDENTITY, type Kit, NO_ROOM, type Part } from "./kit";
 
 export type { Ray };
 
@@ -350,10 +359,7 @@ export function createTurrets(kit: Kit, sim: Sim, ray: Ray = createRay(sim)): Pa
 
   const f = fork();
   const h = head();
-  const make = () => ({
-    data: new Float32Array(NODES * 16),
-    transforms: engine.createTransforms(NODES),
-  });
+  const make = () => createMovers(engine, NODES);
   const forks = make();
   const heads = make();
   const busy = make();
@@ -393,6 +399,8 @@ export function createTurrets(kit: Kit, sim: Sim, ray: Ray = createRay(sim)): Pa
   return {
     update({ time }: GameFrame): void {
       const { floats } = sim;
+      const me = sim.seat * SEAT_STRIDE;
+      const mine = floats[me + Seat.role] === Role.security ? floats[me + Seat.node]! : -1;
       let anyBusy = false;
       let anyIdle = false;
       for (let i = 0; i < NODES; i++) {
@@ -444,7 +452,8 @@ export function createTurrets(kit: Kit, sim: Sim, ray: Ray = createRay(sim)): Pa
           const length = ray(mx, my, mz, dx, dy, dz, RANGE);
           const [tx, ty, tz] = [mx + dx * length, my + dy * length, mz + dz * length];
           if (operated) {
-            kit.beam(mx, my, mz, tx, ty, tz, 0.0026, 4.5, 0.06, 0.03);
+            // Along the own line of sight it would only cover the target.
+            if (i !== mine) kit.beam(mx, my, mz, tx, ty, tz, 0.0026, 4.5, 0.06, 0.03);
             // The dot where it ends.
             kit.beam(
               tx,
@@ -464,7 +473,7 @@ export function createTurrets(kit: Kit, sim: Sim, ray: Ray = createRay(sim)): Pa
       }
       busyRing.visible = anyBusy;
       idleRing.visible = anyIdle;
-      for (const g of groups) g.transforms.write(g.data);
+      for (const g of groups) g.send();
     },
   };
 }

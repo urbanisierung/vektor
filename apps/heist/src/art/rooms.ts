@@ -27,6 +27,8 @@ export function createPalette(kit: Kit) {
   const tex = (layer: number, r: number, g: number, b: number, roughness = 1, metallic = 0) =>
     m({ baseColor: [r, g, b], roughness, metallic, layer, tiling: 1 / SIZES[layer]! });
   return {
+    /** For `paving`, by mesh UVs. */
+    paving: m({ baseColor: [0.72, 0.7, 0.67], roughness: 1, layer: Layer.marble }),
     /** Lower west: deep blue-green. */
     teal: tex(Layer.plaster, 0.045, 0.115, 0.12),
     /** Lower east: the design gallery. */
@@ -125,17 +127,60 @@ function looks(kit: Kit, p: Palette): Look[] {
 
 function shell(kit: Kit, p: Palette, list: Block[], look: Look[]): void {
   const { darkMarble } = kit.materials;
+  const slabs = new Map<number, number[]>();
   for (const b of list) {
     const { kind, room, min, max } = b;
     if (kind === Kind.duct) slab(kit.mesh(p.vent, room), min, max);
     else if (kind === Kind.marble) {
-      slab(kit.mesh(room === ANY_ROOM ? darkMarble : look[room]!.floor, room), min, max);
+      const floor = room === ANY_ROOM ? darkMarble : look[room]!.floor;
+      if (floor === kit.materials.marble) {
+        slab(kit.mesh(darkMarble, room), min, [max[0], max[1] - 0.003, max[2]]);
+        paving(slabs, room, min, max);
+      } else slab(kit.mesh(floor, room), min, max);
     } else if (kind === Kind.wall) {
       if (room === ANY_ROOM) slab(kit.mesh(p.sill, room), min, max);
       else {
         const flat = max[1] - min[1] < 0.11 && max[0] - min[0] > 0.5 && max[2] - min[2] > 0.5;
         const above = flat && min[1] > rooms[room]!.min[1] + 1;
         slab(kit.mesh(above ? look[room]!.ceiling : look[room]!.wall, room), min, max);
+      }
+    }
+  }
+  for (const [room, v] of slabs) {
+    const indices = Uint32Array.from({ length: (v.length / 32) * 6 }, (_, i) => {
+      return Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]!;
+    });
+    addRaw(kit, room, p.paving, { vertices: new Float32Array(v), indices }, false);
+  }
+}
+
+/**
+ * Marble slabs of 1 m on whole metres. Each shows one of the texture's 16 slabs in one of 8 ways, so no
+ * pattern repeats and every joint is where a slab ends.
+ */
+export function paving(slabs: Map<number, number[]>, room: number, min: V3, max: V3): void {
+  let v = slabs.get(room);
+  if (!v) slabs.set(room, (v = []));
+  const y = max[1];
+  for (let i = Math.floor(min[0]); i < max[0]; i++) {
+    for (let k = Math.floor(min[2]); k < max[2]; k++) {
+      let h = Math.imul(i * 73856093 + Math.round(y * 10) * 83492791, 0x9e3779b1) ^ (k * 19349663);
+      h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+      h = (h ^ (h >>> 13)) >>> 0;
+      const [x0, x1] = [Math.max(min[0], i), Math.min(max[0], i + 1)];
+      const [z0, z1] = [Math.max(min[2], k), Math.min(max[2], k + 1)];
+      if (x1 - x0 < 1e-4 || z1 - z0 < 1e-4) continue;
+      for (const [x, z] of [
+        [x0, z1],
+        [x1, z1],
+        [x1, z0],
+        [x0, z0],
+      ] as const) {
+        let [a, b] = [x - i, z - k];
+        if (h & 16) a = 1 - a;
+        if (h & 32) b = 1 - b;
+        if (h & 64) [a, b] = [b, a];
+        v.push(x, y, z, 0, 1, 0, ((h & 3) + a) / 4, (((h >> 2) & 3) + b) / 4);
       }
     }
   }
