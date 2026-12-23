@@ -49,6 +49,27 @@ const greetings: App & { tags: readonly string[] } = {
   },
 };
 
+/** Marvin's registry of births: every slice of toast becomes an object, with all its crumbs. */
+const toastTracker: App & { tags: readonly string[] } = {
+  image: "marvinkern/toast-tracker",
+  tags: ["v1"],
+  start: (c) => c.log("Every toast is unique! Registering all of them, crumb by crumb :)"),
+  tick(c) {
+    const name = `toast-${String(4117 + c.now).padStart(7, "0")}`;
+    try {
+      c.api.apply({
+        apiVersion: "marvin.example/v1",
+        kind: "Toast",
+        metadata: { name, namespace: "console", labels: { browning: "medium" } },
+        spec: { side: "A", crumbs: "crumb,".repeat(25_000) },
+      });
+      if (c.age % 10 === 0) c.log(`${name} registered. Welcome to the world!`);
+    } catch (error) {
+      c.log(`${name} could not be registered: ${error instanceof Error ? error.message : error}`);
+    }
+  },
+};
+
 /** Kevin's order for the kitchen. */
 const donutOrder: App & { tags: readonly string[] } = {
   image: "kweck/donut-order",
@@ -117,6 +138,22 @@ const cronJob = (
   },
 });
 
+const LOAF_BAKER = role("loaf-baker", "hyperloaf.example", "loaves");
+const DONUT_ORDER: Change = {
+  apply: cronJob(
+    "legacy",
+    "donut-order",
+    "0 9 31 2 *",
+    { app: "donut-order", owner: "kevin" },
+    "docker.io/kweck/donut-order:1.0.0",
+    [],
+    { note: "new donuts, as promised. runs tomorrow. - w." },
+  ),
+};
+/** `etcdctl` in etcd's own pod, for the checks: they don't sit at the machine. */
+const inEtcd = (command: string): string =>
+  `kubectl exec -n kube-system etcd-control-1 -- etcdctl --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key ${command}`;
+
 export const TOAST_DAY: Incident = {
   number: 10,
   id: "toast-day",
@@ -126,21 +163,13 @@ export const TOAST_DAY: Incident = {
   briefing:
     "It is Friday the 13th, 07:00, and it is Toast Day. At 08:00 sharp every connected toaster on Earth, and one above it, goes down at the same moment. Chad promised this on stage, with a countdown. MegaCorp has invited the press. Gertrud has set out the good butter. Marvin stayed late to prepare the cluster, alone, with love and with admin rights, and has left you a note: “All done! You can take it easy tomorrow!” Your pager has been ringing since you read the word “done”.",
   after: ["traffic-jam", "musical-chairs"],
-  apps: [greetings, donutOrder],
+  apps: [greetings, toastTracker, donutOrder],
   setup: [
     role("quota-keeper", "", "resourcequotas"),
-    role("loaf-baker", "hyperloaf.example", "loaves"),
-    {
-      apply: cronJob(
-        "legacy",
-        "donut-order",
-        "0 9 31 2 *",
-        { app: "donut-order", owner: "kevin" },
-        "docker.io/kweck/donut-order:1.0.0",
-        [],
-        { note: "new donuts, as promised. runs tomorrow. - w." },
-      ),
-    },
+    DONUT_ORDER,
+    LOAF_BAKER,
+    // The toastmaster writes its tape in the first minute: before anything breaks.
+    { wait: 60 },
   ],
   opening: [
     { who: "dana", text: "GOOD MORNING. IT IS TOAST DAY. NOTHING TOASTS.", via: "page" },
@@ -768,7 +797,6 @@ export const TOAST_DAY: Incident = {
       title: "Nobody Says No",
       place: "controlplane",
       alert: "CRITICAL: pods Pending for 5 minutes. No events. No reason. No manners.",
-      waitsFor: "static pods on control-1: kube-scheduler.yaml in /etc/kubernetes/manifests",
       fault: [
         {
           host: CONTROL,
@@ -865,8 +893,6 @@ export const TOAST_DAY: Incident = {
       title: "One Toast, One Object",
       place: "controlplane",
       alert: "CRITICAL etcd: NOSPACE. The cluster can still read. It has stopped writing.",
-      waitsFor:
-        "etcd with a space quota and the NOSPACE alarm (writes fail, deletes pass); etcdctl compact, defrag, alarm, status -w json",
       fault: [
         {
           apply: {
@@ -895,6 +921,36 @@ export const TOAST_DAY: Incident = {
         },
         {
           apply: {
+            apiVersion: `${RBAC}/v1`,
+            kind: "Role",
+            metadata: { name: "toast-lover", namespace: "console" },
+            rules: [{ apiGroups: ["marvin.example"], resources: ["toasts"], verbs: ["*"] }],
+          },
+        },
+        {
+          apply: {
+            apiVersion: `${RBAC}/v1`,
+            kind: "RoleBinding",
+            metadata: { name: "toast-is-for-everyone", namespace: "console" },
+            roleRef: { apiGroup: RBAC, kind: "Role", name: "toast-lover" },
+            subjects: ["system:authenticated", "system:serviceaccounts"].map((name) => ({
+              apiGroup: RBAC,
+              kind: "Group",
+              name,
+            })),
+          },
+        },
+        {
+          host: CONTROL,
+          file: `${MANIFESTS}/etcd.yaml`,
+          replace: [
+            "- --name=control-1",
+            "- --name=control-1\n    - --quota-backend-bytes=8000000",
+          ],
+        },
+        { wait: 30 },
+        {
+          apply: {
             apiVersion: "apps/v1",
             kind: "Deployment",
             metadata: { name: "toast-tracker", namespace: "console" },
@@ -913,15 +969,18 @@ export const TOAST_DAY: Incident = {
         { wait: 120 },
       ],
       symptoms: [
-        { run: "kubectl create configmap knock-knock -n default", prints: "" },
-        { run: "etcdctl alarm list", prints: "NOSPACE" },
+        { run: inEtcd("alarm list"), prints: "NOSPACE" },
+        { that: "console/deployment/toast-tracker", path: "status.readyReplicas", atLeast: 1 },
       ],
       goal: [
-        { that: "console/deployment/toast-tracker", path: "status.readyReplicas", atMost: 0 },
-        { log: "kube-system/pod/etcd-control-1", never: "database space exceeded" },
+        {
+          run: "kubectl get pods -n console -l app=toast-tracker 2>&1",
+          prints: "No resources found",
+        },
+        { run: inEtcd("endpoint health"), prints: "is healthy" },
       ],
       solution: [
-        "kubectl scale deployment mailer -n console --replicas=2",
+        "kubectl scale deployment mailer -n console --replicas=2 || true",
         { at: "node", type: "etcdctl endpoint status -w table" },
         { at: "node", type: "etcdctl alarm list" },
         "kubectl delete deployment toast-tracker -n console",
@@ -933,6 +992,15 @@ export const TOAST_DAY: Incident = {
         { at: "node", type: "etcdctl compact $rev" },
         { at: "node", type: "etcdctl defrag" },
         { at: "node", type: "etcdctl alarm disarm" },
+      ],
+      alternatives: [
+        // More room instead of less toast; the tracker has to go all the same.
+        [
+          "kubectl delete deployment toast-tracker -n console",
+          { at: "node", type: `sed -i '/quota-backend-bytes/d' ${MANIFESTS}/etcd.yaml` },
+          { wait: 60 },
+          { at: "node", type: "etcdctl alarm disarm" },
+        ],
       ],
       teaches: ["etcd", "crd"],
       pages: ["w-etcd-full"],
@@ -951,6 +1019,11 @@ export const TOAST_DAY: Incident = {
           who: "marvin",
           text: "Every slice on Earth gets its own Kubernetes object! With labels! `browning: medium`!",
           after: 6,
+        },
+        {
+          who: "ute",
+          text: "I gave the holy machine a budget last night. 8 megabytes. My first computer had four, and it did the whole payroll.",
+          after: 8,
         },
         { who: "priya", text: "I am leaving the meeting", after: 10 },
         { who: "dana", text: "PRIYA HAS LEFT A MEETING. HOW BAD IS IT.", after: 4 },
@@ -978,8 +1051,6 @@ export const TOAST_DAY: Incident = {
       title: "The Secret Port",
       place: "controlplane",
       alert: "kubectl: The connection to the server api.hyperloaf.example:6443 was refused",
-      waitsFor:
-        "the API server as a static pod that needs etcd; kubectl says connection refused without it",
       fault: [
         {
           host: CONTROL,
@@ -1059,8 +1130,6 @@ export const TOAST_DAY: Incident = {
       title: "The Toastmaster",
       place: "legacy",
       alert: "INFO: no problems found. INFO: nothing found. INFO: nothing.",
-      waitsFor:
-        "etcd data lost and restored: etcdutl snapshot restore, super-admin.conf, /srv/tape and scp at the terminal legacy",
       fault: [{ host: CONTROL, file: "/var/lib/etcd/member/snap/db", remove: true }, { wait: 60 }],
       symptoms: [{ gone: "namespace/console" }, { gone: "namespace/loaf-grandma" }],
       goal: [
@@ -1191,6 +1260,9 @@ export const TOAST_DAY: Incident = {
       place: "customers",
       alert: "WARNING loaf-megacorp: 3 engines. Again. Or still. What time is it?",
       fault: [
+        // The tape may be older than what this day has added to the cluster.
+        LOAF_BAKER,
+        DONUT_ORDER,
         { patch: OPERATOR, merge: { spec: { replicas: 0 } } },
         { wait: 5 },
         {
