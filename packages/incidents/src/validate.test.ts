@@ -56,3 +56,8 @@ test("keeps two incidents open and `after` free of cycles", () => {
     "cycle",
   );
 });
+
+test("smalltalk is with somebody who exists", () => {
+  const talk = { id: "hi", with: "nobody", options: [] };
+  expect(says([{ ...EXAMPLE, smalltalk: [talk] }]).join()).toContain("`nobody` is not a character");
+});

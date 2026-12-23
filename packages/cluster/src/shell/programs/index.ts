@@ -1,6 +1,12 @@
 import type { Builtin } from "../types";
 import { awk } from "./awk";
 import { base64 } from "./base64";
+import { argocd } from "./argocd";
+import { fun } from "./fun";
+import { helm } from "./helm";
+import { man } from "./man";
+import { openssl } from "./openssl";
+import { vault } from "./vault";
 import { alias, cd, exit, exportProgram, history, pwd, unalias } from "./bash";
 import { cat } from "./cat";
 import { cp } from "./cp";
@@ -17,7 +23,7 @@ import { mkdir } from "./mkdir";
 import { rm } from "./rm";
 import { sed } from "./sed";
 import { sleep } from "./sleep";
-import { clear, falsity, help, hostname, man, sudo, truth, whoami } from "./small";
+import { clear, falsity, help, hostname, sudo, truth, whoami } from "./small";
 import { sort } from "./sort";
 import { tee } from "./tee";
 import { touch } from "./touch";
@@ -29,7 +35,9 @@ import { wc } from "./wc";
 import { xargs } from "./xargs";
 
 export const builtins: Record<string, Builtin> = {
+  ...fun,
   alias,
+  argocd,
   awk,
   base64,
   cat,
@@ -46,6 +54,7 @@ export const builtins: Record<string, Builtin> = {
   false: falsity,
   grep,
   head,
+  helm,
   help,
   history,
   hostname,
@@ -55,6 +64,7 @@ export const builtins: Record<string, Builtin> = {
   mkdir,
   nano: vi,
   nslookup,
+  openssl,
   pwd,
   rm,
   sed,
@@ -68,6 +78,7 @@ export const builtins: Record<string, Builtin> = {
   true: truth,
   unalias,
   uniq,
+  vault,
   vi,
   vim: vi,
   watch,

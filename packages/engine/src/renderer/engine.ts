@@ -161,8 +161,8 @@ export async function createEngine({
     stats,
     addMesh: scene.addMesh,
     addMaterial: scene.addMaterial,
-    // A stand-in: materials do not read pictures yet.
-    createPicture: (width, height) => ({ width, height, update() {} }),
+    createPicture: scene.createPicture,
+    setPicture: scene.setPicture,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
     setMaterialTextures: scene.setMaterialTextures,
