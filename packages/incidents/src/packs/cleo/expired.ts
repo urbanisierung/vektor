@@ -211,6 +211,7 @@ export const EXPIRED: Incident = {
       title: "The Obituary",
       place: "lobby",
       alert: "CRITICAL probe console.hyperloaf.example: certificate has expired",
+      clock: "00:13",
       fault: [
         { apply: acmeIssuer },
         {
