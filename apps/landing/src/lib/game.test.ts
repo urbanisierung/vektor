@@ -68,9 +68,7 @@ test("a server on another host is not woken by a visit", async () => {
 
 test("Longshadow is played alone, from its own folder", () => {
   expect(pageUrl("/", "longshadow")).toBe("/longshadow/");
-  expect(gameUrl("/", "solo", "", "", "longshadow")).toBe(
-    "/longshadow/play/index.html?free=&offline=",
-  );
+  expect(gameUrl("/", "solo", "", "", "longshadow")).toBe("/longshadow/play/index.html?offline=");
   expect(isSolo("longshadow")).toBe(true);
   expect(isSolo("tag")).toBe(false);
 });

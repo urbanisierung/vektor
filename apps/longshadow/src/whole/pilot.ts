@@ -44,9 +44,10 @@ export interface Host {
 }
 
 /** Ticks between two lines about a fight; 0 for silence. `TRACE=120 npx vp test run src/whole/routes`. */
-export const LOUD = Number(
-  (globalThis as { process?: { env: Record<string, string> } }).process?.env["TRACE"] ?? 0,
-);
+const ENV = (globalThis as { process?: { env: Record<string, string> } }).process?.env;
+export const LOUD = Number(ENV?.["TRACE"] ?? 0);
+/** `LONG=1`: also the games that take minutes to test. */
+export const LONG = ENV?.["LONG"] === "1";
 const BYE = "I must go on.";
 const TURN = 2 * Math.PI;
 export const seconds = (s: number): number => Math.round(s * 60);
@@ -231,7 +232,9 @@ export function createPilot(host: Host, nav: Nav) {
 
   /** Says everything there is to say, or only what holds one of `wants`, and goes. */
   const converse = async (person: string, wants?: readonly string[]): Promise<void> => {
-    for (let t = 0; host.busy(); t++) {
+    // The last sequence is watched, not skipped.
+    const ending = (): boolean => host.has(Flag.HOUR_STRUCK) && !host.has(Flag.EVENING);
+    for (let t = 0; host.busy() && !ending(); t++) {
       if (t > 400) throw new Error(`${person} never stops talking`);
       const list = host.choices();
       if (list.length === 0) host.next();

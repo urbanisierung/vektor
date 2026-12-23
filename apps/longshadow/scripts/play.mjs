@@ -4,7 +4,7 @@
 // Routes are `ROUTES` of src/whole/routes.ts. A route that is a list of parts has the page saved and reloaded between them.
 // Time is virtual: a frame runs when the pilot asks for one, a sixtieth of a second after the last. Drawing is off but for
 // the pictures. `PLAY_UNPAINTED=1` does not paint the surfaces: loads much faster, and turns the
-// hour without baking the sky, for runs that need no pictures. `PLAY_TEXELS=64` paints them coarser, `PLAY_ONE_GO=1` never reloads. Exits 1 on any page or console error. Needs Playwright, like shot.mjs.
+// hour without baking the sky, for runs that need no pictures. `PLAY_TEXELS=64` paints them coarser, `PLAY_ONE_GO=1` never reloads. `PLAY_FROM=4` goes on where an earlier run into the same folder had finished four parts. Exits 1 on any page or console error. Needs Playwright, like shot.mjs.
 import { existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -80,7 +80,7 @@ function prepare(paint) {
   let warm = 4;
   let drew = false;
   let kept = false;
-  const KEPT = /bake|probe|land shade|bounce capture/;
+  const KEPT = /bake|mips|probe|land shade|bounce capture|impostor (shots|reduce)/;
   let taken = false;
   let queue = [];
   let now = 0;
@@ -152,6 +152,12 @@ function prepare(paint) {
       };
     }
   }
+  // A buffer that has grown takes its content along.
+  const copy = GPUCommandEncoder.prototype.copyBufferToBuffer;
+  GPUCommandEncoder.prototype.copyBufferToBuffer = function (...args) {
+    kept ||= (args[4] ?? args[2] ?? Infinity) > 65536;
+    copy.apply(this, args);
+  };
   // Passes that draw nothing still clear their targets, which costs much in software.
   GPUQueue.prototype.submit = function (buffers) {
     if (!taken || play.drawing || loading || kept) submit.call(this, buffers);
@@ -235,7 +241,12 @@ const state = () =>
 const where = (s) => `${s.pos.map((v) => v.toFixed(1)).join(", ")}, hour ${s.hour}`;
 
 try {
-  const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
+  const from = Number(process.env.PLAY_FROM ?? 0);
+  const saved = (part) => join(out, `part-${part}.json`);
+  const context = await browser.newContext({
+    viewport: { width: 640, height: 360 },
+    storageState: from > 0 ? saved(from) : undefined,
+  });
   page = await context.newPage();
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
@@ -253,13 +264,16 @@ try {
     localStorage.setItem("longshadow.settings", JSON.stringify({ tier: "low" })),
   );
   await open(false);
-  await page.getByRole("button", { name: "New game" }).click({ timeout: 120_000 });
-  await page.locator(".ls-menu button").first().click({ timeout: 120_000 });
+  if (from > 0) await page.getByRole("button", { name: "Continue" }).click({ timeout: 120_000 });
+  else {
+    await page.getByRole("button", { name: "New game" }).click({ timeout: 120_000 });
+    await page.locator(".ls-menu button").first().click({ timeout: 120_000 });
+  }
 
   let memory = { said: [], heard: [] };
   let name = wanted;
-  for (let part = 0, parts = 1; part < parts; part++) {
-    if (part > 0 && !process.env.PLAY_ONE_GO) {
+  for (let part = from, parts = from + 1; part < parts; part++) {
+    if (part > from && !process.env.PLAY_ONE_GO) {
       const before = await state();
       await open(true);
       await page.getByRole("button", { name: "Continue" }).click({ timeout: 120_000 });
@@ -268,12 +282,13 @@ try {
       console.log(`reload: at ${where(before)} before, at ${where(after)} after`);
       if (before.flags !== after.flags) errors.push(`reload: the flags differ after part ${part}`);
     }
-    if (part === 0 || !process.env.PLAY_ONE_GO) await page.addScriptTag({ content: code });
+    if (part === from || !process.env.PLAY_ONE_GO) await page.addScriptTag({ content: code });
     name ??= existsSync(at("src/whole/routes.ts")) ? "" : "smoke";
     const since = Date.now();
     try {
       const done = await page.evaluate(([n, i, m]) => window.route(n, i, m), [name, part, memory]);
       ({ parts, ...memory } = done);
+      await context.storageState({ path: saved(part + 1) });
     } finally {
       const { steps, frames } = await page.evaluate(() => window.play);
       total.steps += steps;
