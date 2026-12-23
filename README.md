@@ -1,14 +1,19 @@
 # Vektor
 
-A small WebGPU engine and its first game, **Deck 9**: 4 to 8 cars drift and hunt each other through
-a rain-soaked parking garage at night.
+A small WebGPU engine and three games made for it:
+
+- **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
+- **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
+- **Drone Heist**: up to four drones against one or two guards in a museum after midnight.
 
 - `crates/sim`: deterministic 60 Hz physics, rules, wire protocol and prediction (Rust, `no_std`)
 - `crates/sim-wasm` + `packages/sim-wasm`: the same sim in the browser, read through shared memory
 - `crates/server`: authoritative server
 - `packages/engine`: the renderer, raw WebGPU, no dependencies
-- `apps/client`: the game
-- `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the game under `/play/`
+- `apps/client`: Deck 9
+- `crates/{tag,heist}`, `apps/{tag,heist}`: rules and screen of the other two games
+- `crates/{solid,netplay}`, `packages/shell`: what these two share: collision, netcode, page frame
+- `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
@@ -16,7 +21,7 @@ a rain-soaked parking garage at night.
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm, the client and the landing page
-pnpm --filter @vektor/client dev           # the game, alone
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist
 cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests
@@ -29,6 +34,8 @@ The landing page's own `dev` has no server behind it. To get everything on one p
 ```bash
 docker build -f crates/server/Dockerfile -t deck9 . && docker run -p 8080:8080 deck9
 ```
+
+Keys of Deck 9; the pages of the other games list theirs.
 
 | Action        | Keyboard          | Gamepad           |
 | ------------- | ----------------- | ----------------- |

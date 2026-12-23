@@ -58,3 +58,10 @@ loops with a way out. Example program like `crates/sim/examples/bots.rs` that pl
 time as It per skill and how often bots get stuck. Goal: a normal bot is stuck less than 2 % of the time.
 
 Finish with a room of 8 at 100 ms delay and 2 % loss: no correction above 1 cm while nobody lunges.
+
+## State (2026-12-23)
+
+- Computer runners in Lava plan the whole way so that they arrive before any hunter. At normal skill half of the
+  matches last longer than 115 s with 8 seats and 108 s with 4, and about a quarter goes to the clock. Easy
+  runners still flee late: about 35 s.
+- Hot Potato with 4 computer players: It changes about every 8 s, stuck 0.45 % of the time.

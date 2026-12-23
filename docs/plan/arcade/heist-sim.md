@@ -65,9 +65,11 @@ drones at normal against normal.
 - `Heist::act` is what a seat does alone, the same in `step` and `predict`. `judge` and
   `guard_building` are for the server only. `Backstage` is never sent.
 - Laser 3 hits, EMP every 3 s per guard whatever the node, shots at past drone positions but present glass.
-- Balance: `cargo run --release -p heist --example bots [skill] [players] [rounds]`. Drones win 52 % (normal, 5
-  players), 56 % (4), 72 % (6), 70 % (easy, 5), 32 % (hard, 5); rounds last about 100 s. With two guards the
-  computer guards are made slower and less exact on purpose; two human guards will be stronger.
+- Balance: `cargo run --release -p heist --example bots [skill] [players] [rounds]`. Drones win with 4, 5, 6 players:
+  normal 59, 45, 52 %; easy 63, 67, 75 %; hard 58, 32, 50 %. With two guards the computer guards are made
+  slower and less exact on purpose, more so against three drones; two human guards will be stronger.
 - `tests/online.rs`: six players, 100 ms each way, 2 % loss: 0.2 % of the snapshots move the own seat by over 1 cm.
 - Wasm: a step with all bots takes 20 microseconds, `sim.wasm` is 97 KB gzipped, a full snapshot below 700 bytes.
-- Open: two rovers do not collide with each other; six players favour the drones (2 of 4 must escape).
+- Rovers are solid to each other: the one that moves gives way, nobody is pushed. `predict` moves other guards'
+  rovers on by their speed, which is nearer to the server than leaving them.
+- Open: hard with five players favours the guards (32 %).
