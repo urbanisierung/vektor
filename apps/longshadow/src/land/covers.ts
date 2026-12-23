@@ -6,7 +6,7 @@ import { GROUND } from "./ground";
 /** By `Cover`: the layer, a tint, and how large it is laid compared with its true size. */
 const COVERS: Readonly<Record<keyof typeof Cover, readonly [string, Rgb, number?]>> = {
   meadow: ["turf", [1, 1, 1]],
-  forest: ["leaves", [1, 1, 1]],
+  forest: ["leaves", [0.62, 0.78, 0.72]],
   rock: ["limestone", [0.86, 0.86, 0.87], 1.5],
   sand: ["beach", [1, 1, 1]],
   burnt: ["redearth", [1, 1, 1]],
@@ -24,7 +24,7 @@ const COVERS: Readonly<Record<keyof typeof Cover, readonly [string, Rgb, number?
 /** One material per `Cover`, in its order. */
 export function groundMaterials(engine: Engine): MaterialId[] {
   return Object.entries(Cover)
-    .sort(([, a], [, b]) => a - b)
+    .toSorted(([, a], [, b]) => a - b)
     .map(([name]) => {
       const [layer, baseColor, size = 1] = COVERS[name as keyof typeof Cover];
       return engine.addMaterial({

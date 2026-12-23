@@ -25,3 +25,13 @@ Rules for where plants grow (light, wet, wind), clearings, forest edge, orchards
 cairns and signposts along the ways (solids, so they are in the sim). Warm ground (`Land::lifts`): where the parasol rises when the sun
 is on it. 24 spots for the lost minutes and four hilltops for the heliographs, as tables in `map.rs`, spread evenly.
 Render distance views at all six hours and fix what looks like a pattern.
+
+## State
+
+- V1 to V3 are done. Tables for the others in `map.rs`: `ORCHARDS`, `HELIOGRAPHS`, `LIGHTHOUSE`, `MINUTES` (three per place, in the order of
+  `PLACES`). `Land::damp` is 0 to 1. The wild has the place number `places::WILD`; `places::wayside::signs` says where signposts stand and point.
+- After a change to the shape: `cargo test --release -p longshadow --test land --test wayside` tells which spot has come to lie wrong, `--example cross`
+  whether every place can still be reached. `--example map out.ppm hour ex,+ey,ez ax,ay,az` is a view from a spot in a second.
+- Ground: layers in `apps/longshadow/src/land/ground.wgsl`, which cover wears which layer in `covers.ts`.
+- Open: `Land::new` takes most of a `prepare` of 1.5 s (wasm, cloud machine), right at the limit. The bot still sticks on one way of 56,
+  The Stair to The Needle, at the Needle's foot.
