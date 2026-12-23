@@ -3,7 +3,7 @@ import type { Engine } from "@vektor/engine";
 import { HELD_STRIDE, THING_STRIDE, THINGS_AT, type Valley } from "@vektor/longshadow-wasm";
 import type { Sim, V3 } from "@vektor/shell";
 import { thingMatrix } from "../matrix";
-import { materialOf, nameOf, Stock, type Stuff } from "./index";
+import { addByHour, nameOf, Stock, type Stuff } from "./index";
 
 /** Fills stocks in the thing's own space: its middle is the origin. */
 export type DrawThing = (stock: (material: string) => Stock, size: V3, at: V3) => void;
@@ -45,9 +45,8 @@ export function createMoving(
     draw[look]!(stock, [w, h, d], [x, y, z]);
     for (const [name, filled] of stocks) {
       if (filled.triangles === 0) continue;
-      engine.addBatch({
+      addByHour(engine, name, stuffs, {
         mesh: engine.addMesh(filled.build()),
-        material: materialOf(engine, name, stuffs),
         transforms,
         instances: new Uint32Array([n]),
         far,

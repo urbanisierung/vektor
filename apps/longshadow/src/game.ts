@@ -30,7 +30,7 @@ import { createSky } from "./sky";
 import { createSound } from "./sound/sound";
 import { createStory, type Story } from "./story";
 import { PAGES } from "./story/journal";
-import { createSurfaces } from "./surfaces";
+import { loadSurfaces } from "./surfaces";
 import { VIEWS } from "./views";
 import { createWardens } from "./wardens";
 
@@ -59,12 +59,11 @@ export async function create(
     if (STORY_KEYS.test(e.code) && gate?.(e.code)) e.stopImmediatePropagation();
   });
   const story = createStory(sim, valley, undefined, still);
-  // Stills without a graphics card: `texels=128` paints the surfaces in seconds.
-  const texels = still ? Number(new URLSearchParams(location.search).get("texels")) : 0;
-  createSurfaces(engine, texels || undefined);
   const params = new URLSearchParams(location.search);
-  // `?skip=land,people`: quick stills of one thing where a processor draws them.
-  const skip = (still && params.get("skip")?.split(",")) || [];
+  // Without a graphics card: `texels=128` paints the surfaces in seconds. Painted while the world is built.
+  const painted = loadSurfaces(engine, Number(params.get("texels")) || undefined);
+  // `?skip=land,people`: quick looks at one thing where a processor draws them.
+  const skip = params.get("skip")?.split(",") ?? [];
   const parts: Part[] = [createSky(engine, sim)];
   if (!skip.includes("land")) parts.push(createLand(engine, sim, valley));
   if (!skip.includes("places")) parts.push(createPlaces(engine, sim, valley));
@@ -79,6 +78,7 @@ export async function create(
       ? (await import("./shade")).createShadeCheck(engine, sim, valley)
       : undefined;
   if (bench) session.paused = false;
+  await painted;
   if (!still && !bench) {
     const free = params.has("free");
     const wired = play(engine, sim, session, valley, story, devices, parts, ending, free);
@@ -87,7 +87,7 @@ export async function create(
   }
 
   // Stills and the speed test: no menu, no display, no sound.
-  if (still) loaded();
+  loaded();
   const camera = createCamera(engine.camera, valley);
   let yaw = 0;
   let pitch = 0;

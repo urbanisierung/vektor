@@ -36,12 +36,13 @@ try {
     })
     .catch((e) => errors.push(String(e)));
   const path = resolve(process.env.INIT_CWD ?? ".", out);
-  await page.screenshot({ path });
   const text = await page.evaluate(() => document.querySelector("pre")?.textContent);
   if (text) {
     await writeFile(path.replace(/\.\w+$/, ".txt"), `${text}\n`);
     console.log(text);
   } else errors.push("no report");
+  // The game goes on drawing behind the report, seconds per frame in software.
+  await page.screenshot({ path, timeout: 180_000 });
 } finally {
   await browser.close();
   await server.close();

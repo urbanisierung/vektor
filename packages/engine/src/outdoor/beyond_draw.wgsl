@@ -22,6 +22,15 @@ struct Varying {
   @location(6) seam: f32, // 1 at the border
 }
 
+// What opaque.wgsl asks of pieces that are cut out or have two sides: the ground has none.
+const MATERIAL = 0xffffffffu;
+fn kept_uncut(in: Varying) -> bool {
+  return true;
+}
+fn two_sided(in: Varying, front: bool, translucency: f32) -> Varying {
+  return in;
+}
+
 struct BeyondVertex {
   position: vec3f,
   texel: vec2u,

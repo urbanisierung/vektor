@@ -1,5 +1,5 @@
 /** What the places are drawn with: one mesh per material and level of detail, near the place's own origin. */
-import type { Batch, Engine, Material, MaterialId, MeshData } from "@vektor/engine";
+import type { Batch, BatchDesc, Engine, Material, MaterialId, MeshData } from "@vektor/engine";
 import { PART_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import type { V3 } from "@vektor/shell";
 import { SURFACES } from "../../surfaces";
@@ -75,7 +75,31 @@ export const nameOf = (wanted: string): string => LIKE[wanted] ?? wanted;
 
 /** Until the engine looks at `near` and `far` itself: shows the level that fits the distance. */
 const levels = new WeakMap<Engine, { batch: Batch; at: V3; far: number; level: Level }[]>();
+export function onlyNear(engine: Engine, batch: Batch, at: V3, far: number): void {
+  if (!levels.has(engine)) levels.set(engine, []);
+  levels.get(engine)!.push({ batch, at, far, level: "near" });
+}
+/** A little light of its own shows by day what would be too dark, but it would glow at night: then the other one is drawn. */
+const nights = new WeakMap<Engine, { day: Batch; night: Batch }[]>();
+/** Adds the batch, and a second one if the table has the same stuff with `Night` at the end of its name. */
+export function addByHour(
+  engine: Engine,
+  name: string,
+  stuffs: Readonly<Record<string, Stuff>>,
+  desc: Omit<BatchDesc, "material">,
+): void {
+  const day = engine.addBatch({ ...desc, material: materialOf(engine, name, stuffs) });
+  if (!(`${name}Night` in stuffs)) return;
+  const night = engine.addBatch({ ...desc, material: materialOf(engine, `${name}Night`, stuffs) });
+  if (!nights.has(engine)) nights.set(engine, []);
+  nights.get(engine)!.push({ day, night });
+}
 export function chooseLevels(engine: Engine): void {
+  const dark = engine.environment.night > 0.5;
+  for (const { day, night } of nights.get(engine) ?? []) {
+    day.visible = !dark;
+    night.visible = dark;
+  }
   const [x, y, z] = engine.camera.position as unknown as V3;
   for (const { batch, at, far, level } of levels.get(engine) ?? [])
     batch.visible = Math.hypot(x - at[0], y - at[1], z - at[2]) < far === (level === "near");

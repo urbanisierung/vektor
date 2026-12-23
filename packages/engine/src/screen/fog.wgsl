@@ -89,6 +89,9 @@ fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
   let list = lights_near(p);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
+    if lights[index].no_air > 0.0 {
+      continue;
+    }
     let light = sample_light(index, p);
     if all(light.radiance == vec3f(0.0)) {
       continue;

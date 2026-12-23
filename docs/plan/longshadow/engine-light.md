@@ -39,8 +39,8 @@ Cost: 2.6 ms for all of it on `high`. End with a cost table.
 
 - `sun.ts` two kinds of maps: fitted to the view every frame, around the camera in turns. `sunland.*` everything beyond: heights of land and tall things swept along the
   sun once per hour; its second layer holds crowns, ground, cloud shade, openness. The ground is in no shadow map (`DrawList.ground`), the sweep has it.
-- Check after a change to land, plants or walls: `pnpm --filter @vektor/longshadow bench shade.png "check=shade&hours=1,4&tier=high&off=ao,reflections,volumetrics&scale=0.3" 160x90`.
-  At least 93 % must agree (crowns are balls in the rule). Now: Six 175 of 183, Dusk 162 of 169.
+- Check after a change to land, plants or walls: `pnpm --filter @vektor/longshadow bench shade.png "check=shade&hours=1,4&tier=high&off=ao,reflections,volumetrics&scale=0.3&texels=64&skip=people" 160x90`.
+  At least 93 % must agree (crowns are balls in the rule). Now: Six 182 of 185, Dusk 159 of 166.
 - Stills of several hours in one load: `shot=valley@1,valley@4,valley@5&settle=5`. The hours: `AIRS` in `apps/longshadow/src/sky.ts`.
 - A burning lamp: `lightLamp` in `skylamp.ts`: a flame with shadows and a weak glow above it, stronger by day, since the eye must find six metres in shade too.
 - All of it hangs on a terrain being set (`day.land_size`): the other games draw what they drew.

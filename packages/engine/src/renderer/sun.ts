@@ -9,6 +9,7 @@ import { type Camera, type EngineContext, type Feature, type Frame, type Stats }
 import { mat4 } from "../math";
 import { type Ground } from "../outdoor/terrain";
 import { Day, type Daylight } from "./daylight";
+import { type DrawList } from "./cull";
 import { type Drawer } from "./drawer";
 import { BatchFlag } from "./geometry";
 import { type createScene } from "./scene";
@@ -41,6 +42,8 @@ const GLASS_FORMAT = "rgba16float";
 const MARGIN = 3;
 /** The last cascade's half side is at most this; larger scenes get it centred on the camera. */
 const FARTHEST = 90;
+/** The land's shade is drawn once for every place: all trees are the far ones. */
+const FAR_AWAY = [0, 1e6, 0] as const;
 const VIEW_FLOATS = 12;
 const CASTS = BatchFlag.visible | BatchFlag.castsShadow;
 
@@ -226,12 +229,35 @@ export function createSun(
     data[Day.scales + i * 4 + 1] = range;
   };
 
-  const casts = (d: Drawer, at: number): boolean => at >= 0 && !(wide && d.ground);
-  /** Everything opaque that casts over the rectangle in `values`; drawers only for a cascade `at`. */
+  // For the cut list, made with the first cut-out or scattered batch.
+  let cutPipeline: GPURenderPipeline | undefined;
+  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
+    cutPipeline ??= device.createRenderPipeline({
+      label: "sun shadows cut",
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: [noneLayout, scene.drawLayout, viewLayout, scene.materialLayout],
+      }),
+      vertex: { module: maps!.module, entryPoint: "vs_cut", constants: { from_end: 1 } },
+      fragment: { module: maps!.module, entryPoint: "fs_cut", targets: [] },
+      primitive: { cullMode: "none" },
+      depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: "greater" },
+    });
+    pass.setPipeline(cutPipeline);
+    pass.setBindGroup(3, scene.materialGroup);
+    list.drawCut(pass);
+    stats.drawCalls++;
+  };
+
+  const casts = (d: Drawer): boolean => !(wide && d.ground);
+  /**
+   * Everything opaque that casts over the rectangle in `values`. `at`: the drawers' view, one per cascade and
+   * one for the picture from above; `eye`: where their levels of detail are measured from.
+   */
   const drawView = (
     frame: Frame,
     { desc, buffer, group, list, values }: ReturnType<typeof createView>,
     at: number,
+    eye: ArrayLike<number> = camera.position,
   ): void => {
     device.queue.writeBuffer(buffer, 0, values);
     for (let c = 0; c < 4; c++) {
@@ -245,8 +271,7 @@ export function createSun(
     viewProj[15] = 1;
     list.setView(0, viewProj, camera.position, CASTS | BatchFlag.opaque, 0, false);
     list.record(frame.encoder, 1);
-    for (const d of scene.drawers)
-      if (casts(d, at)) d.sun?.cull(frame.encoder, at, values, camera.position);
+    for (const d of scene.drawers) if (casts(d)) d.sun?.cull(frame.encoder, at, values, eye);
     Object.assign(desc, frame.timestamps(desc.label!));
     const pass = frame.encoder.beginRenderPass(desc);
     pass.setPipeline(maps!.pipeline);
@@ -254,7 +279,8 @@ export function createSun(
     pass.setBindGroup(2, group);
     list.draw(pass);
     stats.drawCalls++;
-    for (const d of scene.drawers) if (casts(d, at)) d.sun?.draw(pass, at);
+    if (scene.geometry.cuts) drawCut(pass, list);
+    for (const d of scene.drawers) if (casts(d)) d.sun?.draw(pass, at);
     pass.end();
   };
   /** What touches the cascade, however far towards the sun. */
@@ -290,7 +316,10 @@ export function createSun(
         y += camera.position[c]! * basis[3 + c]!;
         z += camera.position[c]! * basis[6 + c]!;
       }
-      place(first + i, snap(x, texel), snap(y, texel), half, half, z - half, 2 * half);
+      // Level ground runs deeper into the map the lower the sun stands.
+      const [sx, sy, sz] = environment.sun.direction;
+      const below = half * Math.min(4, 1 + Math.hypot(sx, sz) / Math.max(sy, 0.05));
+      place(first + i, snap(x, texel), snap(y, texel), half, half, z - below, below + half);
       drawCascade(frame, first + i, false);
     }
     const restack = stacked !== scene.boundsVersion;
@@ -298,7 +327,7 @@ export function createSun(
       stacked = scene.boundsVersion;
       above ??= createView(shade.top, "sun above", "land above");
       shade.rows(above.values, box[1]!, box[4]!);
-      drawView(frame, above, -1);
+      drawView(frame, above, reaches.length + first, FAR_AWAY);
     }
     const clouds = clouded !== sky.cloudVersion;
     clouded = sky.cloudVersion;

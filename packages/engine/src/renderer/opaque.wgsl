@@ -23,20 +23,29 @@ fn limit(color: vec3f, top: f32) -> vec3f {
   return color * min(1.0, top / max(max(color.r, max(color.g, color.b)), 1e-4));
 }
 
+// Light that comes through a leaf from behind, yellower than what it reflects: most where its back is
+// towards the light, and against the light.
+fn through_leaf(base: vec3f, n: vec3f, v: vec3f, l: vec3f) -> vec3f {
+  let back = saturate(-dot(n, l)) * 0.6 + 0.4 * pow(saturate(dot(-v, l)), 4.0);
+  return base * vec3f(1.1, 1.15, 0.5) * (material.translucency * back / PI);
+}
+
 // The sun as the lamps below, without flakes.
 fn sunlight(
-  s: Surface, geo: vec3f, v: vec3f, r: vec3f, coat_r: vec3f, p: vec3f, diffuse: vec3f, energy: vec3f,
+  s: Surface, glint: vec3f, geo: vec3f, v: vec3f, r: vec3f, coat_r: vec3f, p: vec3f, diffuse: vec3f,
+  energy: vec3f,
 ) -> vec3f {
   let l = day.sun_direction;
   let nl = dot(s.normal, l);
   let facing = dot(geo, l);
-  if facing <= 0.0 {
+  let leaf = material.translucency > 0.0;
+  if facing <= 0.0 && !leaf {
     return vec3f(0.0);
   }
   let source = sun_disk(r);
   let f = fresnel(s.f0, dot(v, normalize(v + source.to_light)));
   var shaded = diffuse * (1.0 - f) * max(nl, 0.0) / PI
-    + f * energy * ggx(s.normal, v, source.to_light, s.roughness, source);
+    + f * energy * ggx(glint, v, source.to_light, s.roughness, source);
   let coat = material.clearcoat;
   if coat > 0.0 {
     let top = sun_disk(coat_r);
@@ -44,12 +53,26 @@ fn sunlight(
     shaded *= 1.0 - top_f;
     shaded += top_f * ggx(geo, v, top.to_light, s.coat_roughness, top);
   }
+  if leaf {
+    var front = vec3f(0.0);
+    if facing > 0.0 {
+      front = shaded * saturate(8.0 * facing);
+    }
+    // The shadow is looked up on the side the light is on.
+    let side = select(-geo, geo, facing > 0.0);
+    return (front + through_leaf(s.base, s.normal, v, l)) * crown_light * sun_light_on(p, side).radiance;
+  }
   return shaded * saturate(8.0 * facing) * sun_light_on(p, geo).radiance;
 }
 
 @fragment
-fn fs(in: Varying) -> @location(0) vec4f {
-  material = materials[in.material];
+fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  // Probe faces have no prepass to cut for them.
+  if !kept_uncut(input) {
+    discard;
+  }
+  material = materials[input.material & MATERIAL];
+  let in = two_sided(input, front, material.translucency);
   let footprint = length(fwidth(in.object));
   var s = surface(in);
   if capture {
@@ -58,8 +81,14 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let n = s.normal;
   let geo = normalize(in.normal);
   let v = normalize(g.camera - in.world);
-  let r = reflect(-v, n);
-  let nv = max(dot(n, v), 1e-3);
+  // A leaf's normal points out of the crown, often away from the eye: what it mirrors is taken from a
+  // normal turned towards us, or every such card would shine like one seen edge on.
+  var glint = n;
+  if material.translucency > 0.0 {
+    glint = normalize(n + v * max(0.6 - dot(n, v), 0.0));
+  }
+  let r = reflect(-v, glint);
+  let nv = max(dot(glint, v), 1e-3);
   let coat = material.clearcoat;
   let coated = coat > 0.0;
   let open = (1.0 - textureLoad(occlusion_map, vec2u(in.clip.xy), 0).r) * s.occlusion;
@@ -119,14 +148,15 @@ fn fs(in: Varying) -> @location(0) vec4f {
   }
 
   if day.sun_on > 0.0 {
-    color += sunlight(s, geo, v, r, coat_r, in.world, diffuse, energy);
+    color += sunlight(s, glint, geo, v, r, coat_r, in.world, diffuse, energy);
   }
 
   let list = lights_near(in.world);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
     // The shadow comes last, so that it is looked up only for light that would be seen.
-    if lamp_behind(index, in.world, geo) {
+    let leaf = material.translucency > 0.0;
+    if !leaf && lamp_behind(index, in.world, geo) {
       continue;
     }
     let light = unshadowed_light(index, in.world);
@@ -137,7 +167,7 @@ fn fs(in: Varying) -> @location(0) vec4f {
     let l = source.to_light;
     let h = normalize(v + l);
     let f = fresnel(s.f0, dot(v, h));
-    var lobe = ggx(n, v, l, s.roughness, source);
+    var lobe = ggx(glint, v, l, s.roughness, source);
     if sparkle && flake.strength > 0.0 {
       let glints = mix(
         ggx(flake.a, v, l, FLAKE_ROUGHNESS, source),
@@ -158,11 +188,19 @@ fn fs(in: Varying) -> @location(0) vec4f {
     }
     // A tilted detail normal must not catch a lamp that is behind the surface itself.
     let facing = max(dot(geo, light.to_light), dot(geo, source.to_light));
-    let added = light.radiance * shaded * saturate(8.0 * facing);
+    var added = light.radiance * shaded * saturate(8.0 * facing);
+    var side = geo;
+    if leaf {
+      if facing <= 0.0 {
+        added = vec3f(0.0); // not what a light behind the surface does to its front
+      }
+      added += light.radiance * through_leaf(s.base, n, v, light.to_light);
+      side = select(-geo, geo, dot(geo, light.to_light) >= 0.0);
+    }
     if unseen(added) {
       continue;
     }
-    color += added * shadow_of(index, in.world, geo, light.to_light);
+    color += added * shadow_of(index, in.world, side, light.to_light);
   }
   if capture {
     color = limit(color, CAPTURE_LIMIT);

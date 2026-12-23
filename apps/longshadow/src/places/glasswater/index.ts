@@ -2,7 +2,8 @@ import type { Engine } from "@vektor/engine";
 import { Flag, flag, PartKind, Place, type Valley } from "@vektor/longshadow-wasm";
 import type { Sim, V3 } from "@vektor/shell";
 import type { Part } from "../../game";
-import { piecesOf, Site, Stock } from "../kit";
+import { type Level, piecesOf, Site, Stock, type Stuff } from "../kit";
+import { EAST } from "../kit/east";
 import { drawHouse } from "../kit/house";
 import { createMoving, type DrawThing } from "../kit/moving";
 import { drawProp } from "../kit/props";
@@ -23,9 +24,35 @@ const Look = {
   stone: 27,
   stream: 28,
 } as const;
-/** `look::HAND`, and `TOLLED`. */
+/** `look::MASONRY`, `look::HAND`, and `TOLLED`. */
+const MASONRY = 1;
 const HAND = 9;
 const TOLLED = 163;
+
+/** The dressed stone of the church, as the lake left it; `ashlar` is what never was under water. */
+const MATERIALS: Readonly<Record<string, Stuff>> = {
+  ...STUFFS,
+  ashlar: EAST.ashlar!,
+  paving: EAST.paving!,
+  crust: { ...EAST.ashlar!, baseColor: [1.18, 1.12, 0.93] },
+  wetStone: { ...EAST.ashlar!, baseColor: [0.27, 0.28, 0.2], roughness: 0.7 },
+};
+
+/** Small things of one look borrow a material, so that the village costs few draws of its own. */
+const SAME: Readonly<Record<string, string>> = {
+  floor: "planks",
+  stone: "ashlar",
+  plaster: "ashlar",
+  clay: "ashlar",
+  cloth: "linen",
+  curtain: "linen",
+  glass: "iron",
+};
+class Church extends Site {
+  override stock(wanted: string, level?: Level): Stock {
+    return super.stock(SAME[wanted] ?? wanted, level);
+  }
+}
 
 /** A job that fills the stocks of a moving thing, in its own space. */
 function moved(stock: (name: string) => Stock): Job {
@@ -198,13 +225,15 @@ function createHand(engine: Engine, sim: Sim, [x, y, z]: V3): (time: number) => 
 
 export function createGlasswater(engine: Engine, sim: Sim, valley: Valley): Part {
   // One site for all: from the village to the belfry it is a hundred metres.
-  const site = new Site(engine, [-470, 30, 140], STUFFS, 210);
+  const site = new Church(engine, [-470, 30, 140], MATERIALS, 210);
   let hand: V3 = [0, 0, 0];
-  for (const piece of piecesOf(valley, Place.glasswater)) {
+  const pieces = piecesOf(valley, Place.glasswater);
+  const masonry = pieces.filter((p) => p.kind === PartKind.own && (p.style & 15) === MASONRY);
+  for (const piece of pieces) {
     if (piece.kind === PartKind.house) drawHouse(site, piece);
     else if (piece.kind !== PartKind.own) drawProp(site, piece);
     else if ((piece.style & 15) === HAND) hand = piece.at;
-    else drawOwn(jobFor(site, piece), piece);
+    else drawOwn(jobFor(site, piece), piece, masonry);
   }
   site.finish();
 

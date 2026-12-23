@@ -1,8 +1,7 @@
 //! Every puzzle of Saltreach, played in the simulation, and shut before it is solved.
 use longshadow::{
     Command, Valley, World, button,
-    flags::{BELL_WARDENS, LENS, LIGHTHOUSE, MINUTES, TOOLS},
-    held::{Held, Kind},
+    flags::{BELL_WARDENS, HELIOGRAPHS, LENS, LIGHTHOUSE, MINUTES, TOOLS},
     hero::{Act, Hero},
     light::{Hour, TURN},
     map,
@@ -525,25 +524,17 @@ fn she_climbs_the_lighthouse_and_gives_it_its_lens() {
 }
 
 #[test]
-fn or_a_beam_from_the_downs_finds_the_old_mirror() {
-    let mut valley = World::level();
-    let old = valley.held[held(47)].at;
-    let (x, z) = map::HELIOGRAPHS[3];
-    let from = Vec3::new(x, valley.land.height(x, z) + 3.0, z);
-    let way = old - from;
-    let pitch = way.y.atan2(way.with_y(0.0).length());
-    let mirror = Held::new(Kind::Mirror, from, Vec3::splat(0.8), 1.0)
-        .yaw((-way.x).atan2(-way.z))
-        .travel(Vec3::new(pitch, 0.0, 0.0));
-    valley.held.push(mirror);
-    // Far off while the sun goes down.
-    let mut play = Play::on(&valley, ground(-200.0, 700.0));
-    play.turn(Hour::Midnight);
-    play.put(ground(x + 3.0, z));
-    assert!(!play.has(LIGHTHOUSE), "night, and nothing shines");
-    play.world.hero.lamp_on = true;
-    play.go(0, 60);
-    assert!(play.has(LIGHTHOUSE), "the beam came in past the shutters");
+fn or_two_heliographs_wake_the_old_mirror() {
+    for (first, second, wakes) in [(0, 3, true), (3, 1, true), (0, 1, false)] {
+        // Wherever she is when the second one shines.
+        let mut play = Play::at(ground(-200.0, 700.0));
+        play.world.flags.set(HELIOGRAPHS + first, true);
+        play.go(0, 5);
+        assert!(!play.has(LIGHTHOUSE), "one is not enough");
+        play.world.flags.set(HELIOGRAPHS + second, true);
+        play.go(0, 5);
+        assert_eq!(play.has(LIGHTHOUSE), wakes, "{first} {second}");
+    }
 }
 
 #[test]
