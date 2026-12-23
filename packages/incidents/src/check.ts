@@ -167,6 +167,22 @@ export async function playProblem(
   }
 }
 
+/**
+ * Brings a fresh stage to where a problem starts, without judging: `playIncident` has judged the
+ * problems before it already. Commands that only look are left out, they are most of the time.
+ */
+async function skipProblem(stage: Stage, problem: Problem): Promise<void> {
+  const { cluster } = stage;
+  applyChanges(cluster, problem.fault);
+  cluster.advance(problem.settle ?? 60);
+  for (const what of problem.solution)
+    if (typeof what !== "string" || !onlyLooks(what)) await step(stage, problem, what);
+  for (let waited = 0; waited < PATIENCE; waited += 5) {
+    if ((await failing(stage, problem.goal)).length === 0) return;
+    cluster.advance(5);
+  }
+}
+
 /** A fresh stage, settled, with the incident's setup. */
 async function prepare(incident: Incident, { create }: PlayOptions): Promise<Stage> {
   const stage = await create(incident.apps ?? []);
@@ -192,8 +208,7 @@ export async function playIncident(incident: Incident, options: PlayOptions): Pr
     findings.push(...main.findings);
     for (const [n, steps] of (problem.alternatives ?? []).entries()) {
       const fresh = await prepare(incident, options);
-      for (const earlier of incident.problems.slice(0, i))
-        await playProblem(fresh, incident, earlier);
+      for (const earlier of incident.problems.slice(0, i)) await skipProblem(fresh, earlier);
       const other = await playProblem(fresh, incident, problem, steps);
       findings.push(
         ...other.findings.map((f) => ({ ...f, say: `alternative ${n + 1}: ${f.say}` })),
