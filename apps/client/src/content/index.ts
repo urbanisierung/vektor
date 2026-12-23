@@ -3,6 +3,7 @@ import type { Sim } from "@vektor/sim-wasm";
 import type { Part } from "../frame";
 import { createCars } from "./cars";
 import { buildGarage } from "./garage";
+import { createGoals } from "./goals";
 import { applyEnvironment, createLamps } from "./lamps";
 import { createMaterials } from "./materials";
 import { createSurfaceTextures } from "./textures";
@@ -24,10 +25,12 @@ export async function createContent(engine: Engine, sim: Sim): Promise<Part> {
   engine.setReflectionProbes(probes());
   const lamps = createLamps(engine, materials);
   const cars = createCars(engine, materials, streetParking);
+  const goals = createGoals(engine, sim, materials);
   return {
     update(frame) {
       lamps.update(frame);
       cars.update(frame);
+      goals.update(frame);
     },
   };
 }
