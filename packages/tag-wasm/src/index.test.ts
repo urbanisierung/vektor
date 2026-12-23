@@ -1,11 +1,22 @@
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { loadSim, SOLID_STRIDE } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
 import { LAYOUT, SEATS } from "./index";
 
 const load = async () =>
   loadSim(await readFile(new URL("../dist/sim.wasm", import.meta.url)), LAYOUT);
+
+// The test script builds these first: compiling can take minutes and must not count as test time.
+const example = (name: string, ...args: string[]) =>
+  execFileSync(
+    fileURLToPath(new URL(`../../../target/release/examples/${name}`, import.meta.url)),
+    args,
+    {
+      encoding: "utf8",
+    },
+  );
 
 test("the module matches the layout and runs a match of bots", async () => {
   const sim = await load();
@@ -19,10 +30,6 @@ test("the module matches the layout and runs a match of bots", async () => {
 });
 
 test("the browser computes the server's bits", async () => {
-  const native = execFileSync(
-    "cargo",
-    ["run", "--quiet", "--release", "--locked", "-p", "tag", "--example", "soak", "3600"],
-    { encoding: "utf8" },
-  );
+  const native = example("tag_soak", "3600");
   expect((await load()).soakHash(3600)).toBe(Number(native));
-}, 120_000);
+}, 30_000);
