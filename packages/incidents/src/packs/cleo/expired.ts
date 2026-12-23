@@ -75,7 +75,7 @@ const earthLink: App & { tags: readonly string[] } = {
   start: (c) => c.log("earth-link 1.0.0"),
   tick(c) {
     const until = /not after: (\S+)/.exec(c.file("/etc/earth/ca.txt") ?? "")?.[1];
-    const good = until !== undefined && until > "2026-03-13";
+    const good = until !== undefined && until > "2026-03-14";
     c.memory["why"] = good
       ? `ok: ca valid until ${until}\n`
       : `ca in /etc/earth expired on ${until ?? "?"}. the new one is in the configmap earth-ca-2026. sorry. - w.\n`;
@@ -997,14 +997,9 @@ export const EXPIRED: Incident = {
         },
       ],
       alternatives: [
-        // Or the note itself gets the new date.
         [
           { say: "commander" },
-          {
-            type: "kubectl edit configmap earth-ca -n loaf-orbit",
-            replace: [["not after: 2026-03-13T00:00:00Z", "not after: 2027-03-13T00:00:00Z"]],
-          },
-          { wait: 90 },
+          `kubectl patch deployment earth-link -n loaf-orbit -p '{"spec":{"template":{"spec":{"volumes":[{"name":"ca","configMap":{"name":"earth-ca-2026"}}]}}}}'`,
         ],
       ],
       teaches: ["debug", "exec", "configmap"],
