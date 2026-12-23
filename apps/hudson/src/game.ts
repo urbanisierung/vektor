@@ -4,6 +4,7 @@ import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createAircraft } from "./aircraft";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
+import { createAir } from "./life/air";
 import { createLife } from "./life";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
@@ -31,8 +32,8 @@ export async function create(
   const stream = params.has("hangar") ? null : createStream(engine, city);
   const aircraft = createAircraft({ engine, sim, city, weather, textures, params });
   const life = params.has("hangar") ? null : createLife(engine, weather, still);
-  const parts: Part[] = [createSky(engine, params)];
-  if (life) parts.push(life);
+  const parts: Part[] = [createSky(engine, weather, params)];
+  if (life) parts.push(life, createAir(engine, sim));
   let play: ReturnType<typeof createPlay> | undefined;
   const bench = params.has("bench") ? (await import("./bench")).createBench(engine) : undefined;
   if (bench) {
@@ -62,7 +63,7 @@ export async function create(
     bench: bench?.overlay,
     settle: async () => stream?.settle(),
     update({ dt, time }) {
-      advance(weather, session.paused ? 0 : dt);
+      if (!still) advance(weather, session.paused ? 0 : dt);
       // Lamps that move or burn by the hour are put there anew by every part.
       engine.lights.count = 0;
       aircraft.update(dt, time);
