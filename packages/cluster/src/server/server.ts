@@ -226,8 +226,11 @@ export class Server {
   }
 
   /** Whether etcd has to take something in. A delete frees room, unless it only marks the object. */
-  private writes({ kind, namespace, name }: Target, r: Request): boolean {
+  private writes({ kind, namespace, name, subresource = "" }: Target, r: Request): boolean {
     if (r.method === "GET" || r.query.get("dryRun") === "All") return false;
+    // Answered or passed on, but never stored.
+    if (/^(exec|attach|portforward|proxy|token)$/.test(subresource)) return false;
+    if (kind.singular.endsWith("review")) return false;
     if (r.method !== "DELETE") return true;
     if (kind.singular === "namespace") return true;
     if (kind.singular === "pod") return !/gracePeriodSeconds"?[:=]0/.test(r.body);
