@@ -48,7 +48,9 @@ export function gameUrl(
   if (mode === "solo") params.set("offline", "");
   else {
     params.delete("offline");
-    if (server && !params.has("server")) params.set("server", server + socket);
+    const host = params.get("server") || server;
+    // An address that already names the game stays.
+    if (host) params.set("server", host.endsWith("/ws") ? host + socket : host);
   }
   const query = params.toString();
   return `${root(base)}${path}play/index.html${query && `?${query}`}`;

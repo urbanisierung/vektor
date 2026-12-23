@@ -8,5 +8,8 @@
     "format:check": "cargo fmt -p tag --check",
     "typecheck": "cargo check -p tag --all-targets",
     "test": "cargo nextest run -p tag"
+  },
+  "dependencies": {
+    "@vektor/netplay": "workspace:*"
   }
 }

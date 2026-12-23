@@ -5,7 +5,7 @@
     "build": {
       "inputs": [
         "src/**",
-        "$TURBO_ROOT$/crates/sim/**",
+        "$TURBO_ROOT$/crates/{sim,solid,netplay,tag,heist}/**",
         "migrations/**",
         "build.rs",
         "Cargo.toml",
@@ -18,7 +18,7 @@
     "lint": {
       "inputs": [
         "src/**",
-        "$TURBO_ROOT$/crates/sim/**",
+        "$TURBO_ROOT$/crates/{sim,solid,netplay,tag,heist}/**",
         "tests/**",
         "Cargo.toml",
         "deny.toml",
@@ -35,7 +35,7 @@
     "typecheck": {
       "inputs": [
         "src/**",
-        "$TURBO_ROOT$/crates/sim/**",
+        "$TURBO_ROOT$/crates/{sim,solid,netplay,tag,heist}/**",
         "migrations/**",
         "tests/**",
         "build.rs",
@@ -48,7 +48,7 @@
     "test": {
       "inputs": [
         "src/**",
-        "$TURBO_ROOT$/crates/sim/**",
+        "$TURBO_ROOT$/crates/{sim,solid,netplay,tag,heist}/**",
         "migrations/**",
         "tests/**",
         "build.rs",

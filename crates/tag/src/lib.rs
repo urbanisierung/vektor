@@ -83,7 +83,8 @@ pub struct Tag {
 }
 
 impl Game for Tag {
-    const VERSION: u16 = 4;
+    /// Counts from 100: a game refuses the clients of the others, whose packets look alike.
+    const VERSION: u16 = 104;
     const SEATS: usize = MAX_SEATS;
     const FILL: usize = 4;
     type Level = Solids;

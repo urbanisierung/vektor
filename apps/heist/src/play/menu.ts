@@ -143,6 +143,7 @@ export function createMenu(
   session: Session,
   sim: Pick<Sim, "solo" | "status">,
   callbacks: MenuCallbacks,
+  offline = false,
 ) {
   const doc = root.ownerDocument;
   const el = doc.createElement("div");
@@ -293,6 +294,7 @@ export function createMenu(
     sim.solo(5, settings.skill, sideOption(settings.side));
     close();
   });
+  q(".online").hidden = offline;
   q(".online").addEventListener("click", () => {
     session.online = true;
     close();

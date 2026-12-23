@@ -245,3 +245,7 @@
     zoom: 1.4;
   }
 }
+
+.menu [hidden] {
+  display: none;
+}

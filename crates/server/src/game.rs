@@ -152,4 +152,14 @@ mod tests {
         assert_eq!(Kind::at("/ws/heist", None), Some(Kind::Heist));
         assert_eq!(Kind::at("/ws/", None), None);
     }
+
+    #[test]
+    fn a_client_of_one_game_is_refused_in_the_room_of_another() {
+        // A Hello has the same bytes in all games: only the version tells them apart.
+        let deck9 = Kind::Deck9(Mode::King).version();
+        let versions = [deck9, Kind::Tag.version(), Kind::Heist.version()];
+        for (i, a) in versions.iter().enumerate() {
+            assert!(!versions[..i].contains(a), "{versions:?}");
+        }
+    }
 }

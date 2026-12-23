@@ -218,7 +218,8 @@ pub struct Backstage {
 }
 
 impl Game for Heist {
-    const VERSION: u16 = 4;
+    /// Counts from 200: a game refuses the clients of the others, whose packets look alike.
+    const VERSION: u16 = 204;
     const SEATS: usize = SEATS;
     const FILL: usize = 5;
     type Level = Solids;

@@ -57,7 +57,15 @@ export async function create(
   // The menu comes last: it lies over the display.
   const hud = createHud(root, sim, session, settings);
   const menu =
-    controls && createMenu(root, settings, session, sim, { resume: () => controls.lock() });
+    controls &&
+    createMenu(
+      root,
+      settings,
+      session,
+      sim,
+      { resume: () => controls.lock() },
+      new URLSearchParams(location.search).has("offline"),
+    );
   const sound = still ? null : createSound(engine, sim);
   if (still) ui.menuOpen = false;
 

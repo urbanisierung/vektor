@@ -42,6 +42,13 @@ test("each game has its own play folder and socket", () => {
   );
 });
 
+test("a server from the page's address gets the game's socket", () => {
+  const search = "?server=wss://a.test/ws";
+  expect(gameUrl("/", "online", search, "", "tag")).toContain("%2Fws%2Ftag");
+  expect(gameUrl("/", "online", `${search}/heist`, "", "heist")).toMatch(/%2Fws%2Fheist$/);
+  expect(gameUrl("/", "online", search)).toMatch(/%2Fws$/);
+});
+
 const says = (body: string, status = 200) =>
   serverAnswers("", async () => new Response(body, { status }));
 

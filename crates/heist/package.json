@@ -8,5 +8,8 @@
     "format:check": "cargo fmt -p heist --check",
     "typecheck": "cargo check -p heist --all-targets",
     "test": "cargo nextest run -p heist"
+  },
+  "dependencies": {
+    "@vektor/netplay": "workspace:*"
   }
 }
