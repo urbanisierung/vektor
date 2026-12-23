@@ -121,8 +121,8 @@ function lampRoom({ side, spacing, heights }: Valley): V3 {
 
 /** A thin light from one mirror to the next, four-sided, thicker where it ends. */
 function beam(from: V3, to: V3): Stock {
-  const stock = new Stock(from);
-  stock.beam(from, to, 0.22, 0.22, 40, 0);
+  const stock = new Stock(from).stand([0, 0, 0], 0);
+  stock.beam(from, to, 0.08, 0.08, 40, 0);
   return stock;
 }
 
@@ -146,9 +146,9 @@ export function createHeliographs(engine: Engine, sim: Sim, valley: Valley): Par
   });
   const light = engine.addMaterial({
     baseColor: [0, 0, 0],
-    emissive: [2.6, 2, 1.1],
+    emissive: [2.4, 1.9, 1.1],
     roughness: 1,
-    opacity: 0.35,
+    opacity: 0.25,
   });
   const beams: Batch[] = heads.map((from, i) => {
     const transforms = engine.createTransforms(1);

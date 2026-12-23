@@ -481,7 +481,8 @@ function play(
         camera.update(sim.floats, look.yaw, look.pitch, dt);
         // After a lock the view stays where it was.
         if (sim.floats[Hero.lock]! >= 0) look.yaw = camera.yaw;
-        if (!session.paused) ending.update(engine.camera, dt);
+        // The last sequence keeps its picture behind the menu too, and nothing lies over it but what is said.
+        hud.show(!ending.update(engine.camera, session.paused ? 0 : dt));
         hud.useKey(promptText());
         const quiet = story.busy || story.near !== "";
         hud.update(sim, engine.camera, dt, cues, ring, settings.reducedMotion, quiet);
