@@ -11,7 +11,7 @@ struct Emission {
 @group(1) @binding(0) var<storage, read_write> particles: array<Particle>;
 @group(1) @binding(1) var<storage, read> emissions: array<Emission>;
 @group(1) @binding(2) var<storage, read_write> lists: array<u32>;
-// Four indirect draws: smoke, spark, splash, rain.
+// Five indirect draws: smoke, spark, splash, rain streaks, rain splashes.
 @group(1) @binding(3) var<storage, read_write> args: array<atomic<u32>>;
 @group(1) @binding(4) var<uniform> sim: Sim;
 @group(1) @binding(5) var scene_depth: texture_depth_2d;
@@ -123,15 +123,21 @@ fn spawn(@builtin(global_invocation_id) id: vec3u) {
     p.life = 0.08 + 0.6 * rand(&state) * rand(&state) + big * (0.5 + 0.7 * rand(&state));
     p.size = 0.0006 + 0.0008 * rand(&state) + 0.0012 * big;
   } else {
-    // Thrown off the back of the tyre; the faster the car, the higher the tail.
+    // Thrown off the tyre; the faster the car, the higher the tail.
     let flat_speed = length(e.vel.xz);
-    let behind = e.vel.xz / max(flat_speed, 1e-3) * (0.15 + 0.2 * rand(&state));
+    let along = e.vel.xz / max(flat_speed, 1e-3);
+    let behind = along * (0.15 + 0.2 * rand(&state));
     let side = rand3(&state);
-    p.pos = e.pos - back - vec3f(behind.x, 0.0, behind.y) + side * vec3f(0.08, 0.03, 0.08);
+    p.pos = e.pos - back - vec3f(behind.x, 0.0, behind.y) + side * vec3f(0.08, 0.03, 0.08) + vec3f(0.0, 0.09, 0.0);
     let kick = rand(&state);
     p.vel = vec3f(e.vel.x * 0.4, e.vel.y * (0.3 + 1.2 * kick * kick), e.vel.z * 0.4)
       + rand3(&state) * vec3f(0.55, 0.3, 0.55) + vec3f(0.0, 0.3, 0.0);
-    p.life = 0.25 + 0.45 * rand(&state);
+    // Some leave sideways and low: the sheet a tyre pushes out. The rest make the tail.
+    if rand(&state) < 0.3 {
+      let out = select(-1.0, 1.0, rand(&state) > 0.5) * (0.8 + 0.25 * min(flat_speed, 12.0) * rand(&state));
+      p.vel = vec3f(p.vel.x - along.y * out, p.vel.y * 0.45, p.vel.z + along.x * out);
+    }
+    p.life = 0.45 + 0.65 * rand(&state);
     p.size = 0.05 + 0.06 * rand(&state);
     p.clump = saturate(flat_speed / 4.5); // how hard it is thrown
   }
@@ -236,8 +242,10 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
     let turbulence = swirl(p.pos, g.time) * vec3f(0.42, 0.2, 0.42) * min(p.age * 1.5, 1.0);
     p.pos += (p.vel + turbulence) * dt;
   } else {
-    let drag = select(0.7, 2.2, p.kind == 2u);
-    p.vel = p.vel * exp(-drag * dt) - vec3f(0.0, 9.81, 0.0) * dt;
+    // Spray is mostly mist: it hangs, where sparks fall.
+    let drag = select(0.7, 2.6, p.kind == 2u);
+    let fall = select(9.81, 4.5, p.kind == 2u);
+    p.vel = p.vel * exp(-drag * dt) - vec3f(0.0, fall, 0.0) * dt;
     let before = p.pos;
     p.pos += p.vel * dt;
     if p.kind == 1u {
@@ -274,8 +282,12 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
 const RAIN_BOX = vec3f(26.0, 12.0, 26.0);
 const ROOF_Y = 10.2;
 const HALF_FOOTPRINT = vec2f(32.1, 22.1);
-/** How long a splash is seen, in seconds. */
-const SPLASH = 0.09;
+/** How long a splash is seen, in seconds; draw.wgsl has the same. */
+const SPLASH = 0.28;
+
+// The cover is drawn with back faces, so it holds the underside of the top slab: add its thickness
+// (SLAB in the level).
+const COVER_SLAB = 0.3;
 
 // Height of what rain hits below p, from the rain cover; the ground where there is none.
 fn surface_under(p: vec3f) -> f32 {
@@ -284,7 +296,7 @@ fn surface_under(p: vec3f) -> f32 {
     return 0.0;
   }
   let height = textureLoad(rain_cover, vec2u(q * vec2f(textureDimensions(rain_cover))), 0);
-  return max(shadows.cover_min.y + height * shadows.cover_size.y, 0.0);
+  return max(shadows.cover_min.y + height * shadows.cover_size.y + COVER_SLAB, 0.0);
 }
 
 // Stateless drops in a box that follows the camera, kept only where the sky is open. A drop that has
@@ -329,6 +341,12 @@ fn rain(@builtin(global_invocation_id) id: vec3u) {
   // Drops are little lenses: far brighter with the lamp behind them than lit from the camera's side.
   let forward = pow(saturate(dot(normalize(p - g.camera), lamps.key_dir)), 6.0);
   let lit = lamps.total * 0.45 + lamps.key * forward * 6.0 + vec3f(0.06, 0.078, 0.11);
-  let n = atomicAdd(&args[13], 1u);
+  // Falling drops fill `drops` from the front, splashes from the back: each has its own draw.
+  var n: u32;
+  if splash > 0.0 {
+    n = sim.rain_count - 1u - atomicAdd(&args[17], 1u);
+  } else {
+    n = atomicAdd(&args[13], 1u);
+  }
   drops[n] = Drop(p, splash, lit * (0.4 + 1.2 * rand(&state)) * open, 0.22 + 0.35 * rand(&state));
 }

@@ -5,7 +5,7 @@ export const MAX_EMISSIONS = 256;
 export const EMISSION_FLOATS = 12;
 export const MAX_SPAWN = 4096;
 /** Longest life per particle kind in seconds; sim.wgsl stays within it. */
-export const MAX_LIFE = [4, 1.4, 0.7] as const;
+export const MAX_LIFE = [4, 1.4, 1.1] as const;
 
 /**
  * Collects one frame of emissions and places them in the particle ring. `count`, `total`, `start` and

@@ -28,6 +28,7 @@ struct Sim {
   rain_count: u32,
   pad: u32,
 }
+// Rain: falling drops from the front of the array, splashes from its back.
 struct Drop {
   pos: vec3f,
   splash: f32, // 0: falling; else the age of its splash, 0..1

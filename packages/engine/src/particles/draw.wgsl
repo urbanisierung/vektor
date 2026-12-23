@@ -59,9 +59,10 @@ fn puff_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pu
       * min(p.clump, 1.4);
     spin = (p.seed - 0.5) * 1.8;
   } else {
-    radius = p.size * (2.0 + 5.0 * t) * (0.7 + 0.5 * p.clump);
-    opacity = 0.2 * (0.25 + p.clump) * (1.0 - t * t);
-    spin = 0.0;
+    // Haze that swells behind the car and thins out.
+    radius = p.size * (2.2 + 9.0 * sqrt(t)) * (0.7 + 0.5 * p.clump);
+    opacity = 0.55 * (0.2 + p.clump) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 1.0, t));
+    spin = (p.seed - 0.5) * 1.5;
   }
   let c = corner(v);
   let view = g.view * vec4f(p.pos, 1.0);
@@ -128,8 +129,11 @@ fn puff_fs(in: Puff) -> Blended {
     density *= mix(1.0, smoothstep(0.3, 0.7, thread) * 1.7, smoothstep(0.02, 0.45, t));
     density *= saturate(behind / (in.radius * 0.6));
   } else {
-    // A faint mist around the droplets.
-    density = smoothstep(0.25, 0.8, fine.r) * saturate(1.0 - r2) * saturate(behind / 0.15);
+    // Torn haze around the droplets; the noise bends the outline so none reads as a disc.
+    let bent = in.uv + (coarse.gb - 0.5) * 0.5 + (fine.gb - 0.5) * 0.3;
+    let body = (1.0 - dot(bent, bent)) + (coarse.r * 0.5 + fine.r * 0.5 - 0.55) * 2.6;
+    density = smoothstep(0.0, 1.3, body) * (1.0 - smoothstep(0.35, 1.0, r2))
+      * mix(0.5, 1.3, smoothstep(0.3, 0.7, thread)) * saturate(behind / 0.15);
   }
   let alpha = saturate(density * in.opacity) * near_fade;
   if alpha < 0.003 {
@@ -152,7 +156,14 @@ fn puff_fs(in: Puff) -> Blended {
   let tint = in.tint * scatter(n, tdir, view_ray, thin) * (0.5 + 0.5 * in.key.a) * 1.8;
   let around = (in.fill.rgb * 0.16 + g.ambient * (1.0 + 0.8 * n.y)) * mix(0.2, 1.0, in.fill.a * in.fill.a);
   var color = (key * 0.9 + tint * 0.65 + around * 0.8) * cavity;
-  color *= select(vec3f(0.97, 0.98, 1.0), vec3f(1.8, 2.0, 2.3), KIND == 2u);
+  if KIND == 2u {
+    // Water throws light on: bright against a lamp, red in the tail lights' glow.
+    let glint = pow(saturate(dot(view_ray, l)), 4.0);
+    color = color * vec3f(1.8, 2.0, 2.3) + in.key.rgb * glint * 0.5 + in.tint * 0.6
+      + (g.ambient + vec3f(0.025, 0.03, 0.038)) * 1.5;
+  } else {
+    color *= vec3f(0.97, 0.98, 1.0);
+  }
   let haze = fog_here(in.clip, in.distance);
   return weighted(color * (1.0 - haze.a) + haze.rgb, alpha, in.distance);
 }
@@ -216,8 +227,12 @@ fn spray_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> S
   let t = p.age / p.life;
   let forward = pow(saturate(dot(normalize(pos - g.camera), p.ldir)), 6.0);
   let lamps = p.light * (0.3 + 2.5 * forward) + p.tint * 0.7 + p.fill * 0.15;
-  let color = (lamps + g.ambient + vec3f(0.07, 0.09, 0.12)) * (0.12 + 0.8 * h.x * h.x) * (1.0 - t * t) * flying;
-  return streak(v % 6u, pos, pos - vel * min(0.035, p.age), 0.001 + 0.0018 * h.y, color, 0.12);
+  // Most are fine; a few fat ones carry the look.
+  let big = select(0.0, 1.0, h.y > 0.9);
+  let color = (lamps + g.ambient + vec3f(0.09, 0.11, 0.15))
+    * (0.3 + 1.1 * h.x * h.x + 0.8 * big) * (1.0 - t * t) * flying;
+  let radius = 0.0014 + 0.0018 * h.y + 0.0025 * big;
+  return streak(v % 6u, pos, pos - vel * min(0.055, p.age), radius, color, 0.3);
 }
 
 @vertex
@@ -225,12 +240,6 @@ fn rain_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> St
   let d = drops[i];
   let distance = length(d.pos - g.camera);
   let fade = saturate((distance - 0.8) / 1.5) * (1.0 - smoothstep(17.0, 24.0, distance));
-  if d.splash > 0.0 {
-    // A small crown that jumps up and falls apart.
-    let up = vec3f(0.0, 0.025 + 0.3 * d.splash * (1.0 - d.splash), 0.0);
-    let glow = min(d.color * 2.2, vec3f(1.2)) * (1.0 - d.splash) * fade;
-    return streak(v, d.pos + up, d.pos, 0.008 + 0.03 * d.splash, glow, 0.3);
-  }
   // Close to the lens they smear into long soft strokes.
   let near = 1.0 - smoothstep(2.5, 9.0, distance);
   let tail = d.pos - vec3f(0.08, -1.0, 0.03) * d.len * (1.0 + 0.6 * near);
@@ -243,4 +252,63 @@ fn streak_fs(in: Streak) -> @location(0) vec4f {
   let across = saturate(1.0 - in.uv.x * in.uv.x);
   let along = smoothstep(0.0, 0.7, in.uv.y) * saturate((1.0 - in.uv.y) * 8.0 + 0.3);
   return vec4f(in.color * across * along * (1.0 - fog_here(in.clip, in.distance).a), 0.0);
+}
+
+// ---- rain splashes: a ring on the ground and a crown of droplets, additive ----
+
+/** As in sim.wgsl. */
+const SPLASH = 0.28;
+
+struct Splash {
+  @builtin(position) clip: vec4f,
+  @location(0) uv: vec2f, // ring: from its centre; droplet: as a streak
+  @location(1) color: vec3f,
+  @location(2) distance: f32,
+  @location(3) @interpolate(flat) ring: f32, // radius of the ring 0..1 of the quad; 0: a droplet
+}
+
+@vertex
+fn splash_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Splash {
+  let d = drops[sim.rain_count - 1u - i];
+  let t = d.splash;
+  let fade = 1.0 - smoothstep(11.0, 16.0, length(d.pos - g.camera));
+  let k = f32(v / 6u) + d.len * 917.0; // one random set per splash
+  let h = fract(sin(vec3f(k * 12.9898, k * 78.233, k * 37.719)) * 43758.5453);
+  // Water flashes the sky and lamps back, so it never goes quite dark.
+  let glow = (min(d.color, vec3f(0.6)) + vec3f(0.045, 0.055, 0.075)) * fade;
+  if v < 6u {
+    let c = corner(v);
+    let reach = 0.08 + 0.035 * h.x;
+    let at = d.pos + vec3f(c.x, 0.0, c.y) * reach + vec3f(0.0, 0.008, 0.0);
+    let clip = g.view_proj * vec4f(at, 1.0);
+    let radius = 0.3 + 0.65 * sqrt(t);
+    return Splash(clip, c, glow * 1.1 * (1.0 - t), clip.w, radius);
+  }
+  // The crown: thrown out and up, back down within the first part of the splash.
+  let age = t * SPLASH;
+  let up = 0.6 + 0.7 * h.y;
+  let angle = (f32(v / 6u) + h.x) * 1.047;
+  let vel = vec3f(cos(angle), 0.0, sin(angle)) * (0.25 + 0.45 * h.z) + vec3f(0.0, up, 0.0);
+  let life = up / 4.9;
+  let head = d.pos + vel * age - vec3f(0.0, 4.9 * age * age, 0.0);
+  let tail = head - (vel - vec3f(0.0, 9.81 * age, 0.0)) * 0.022;
+  let alive = max(1.0 - age / min(life, 0.45 * SPLASH), 0.0);
+  let s = streak(v % 6u, head, max(tail, vec3f(-1e5, d.pos.y, -1e5)), 0.0035, glow * 4.0 * alive, 0.5);
+  return Splash(s.clip, s.uv, s.color, s.distance, 0.0);
+}
+
+@fragment
+fn splash_fs(in: Splash) -> @location(0) vec4f {
+  var shape: f32;
+  let r = length(in.uv);
+  let pixel = fwidth(r); // derivatives only in uniform control flow
+  if in.ring > 0.0 {
+    // A thin soft ring, widened to at least a pixel.
+    let width = max(0.05, pixel * 0.7);
+    shape = saturate(1.0 - abs(r - in.ring) / width) * min(0.05 / width + 0.35, 1.0);
+  } else {
+    shape = saturate(1.0 - in.uv.x * in.uv.x) * smoothstep(0.0, 0.7, in.uv.y)
+      * saturate((1.0 - in.uv.y) * 8.0 + 0.3);
+  }
+  return vec4f(in.color * shape * (1.0 - fog_here(in.clip, in.distance).a), 0.0);
 }
