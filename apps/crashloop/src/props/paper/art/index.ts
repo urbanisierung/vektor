@@ -29,4 +29,5 @@ export const ART: Readonly<Record<string, Art>> = {
   ...TRAFFIC,
   ...OPERATOR,
 };
-export const artFor = (id: string): Art | undefined => ART[id];
+export const artFor = (id: string): Art | undefined =>
+  Object.hasOwn(ART, id) ? ART[id] : undefined;

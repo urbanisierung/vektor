@@ -8,6 +8,13 @@ const COLOURS = ["#f7e16d", "#f6a5c1", "#a9e6bd", "#a8d5f4"] as const;
 const DOODLES = ["arrow", "toaster", "sad", "coffee"] as const;
 /** Which part of a note stands on its head. */
 export type Turned = "signature" | "body";
+/** Notes on which somebody drew what they meant. */
+type Margin = "tent" | "rocket" | "yoghurt" | "key" | "flower";
+const MARGIN_OF: Readonly<Record<string, Margin>> = {
+  "friday-tent": "tent",
+  "traffic-yoghurt": "yoghurt",
+  "operator-booth-key": "key",
+};
 const TURNED: Readonly<Record<string, Turned>> = {
   "kitchen-donut-note": "signature",
   "td-donut-note": "body",
@@ -122,6 +129,122 @@ function flower(c: Ctx, x: number, y: number, s: number, random: Random) {
   );
 }
 
+/** Biro drawings in a square of side `s` with its top left at (x, y). */
+const MARGINS: Record<Margin, (c: Ctx, x: number, y: number, s: number, random: Random) => void> = {
+  flower: (c, x, y, s, random) => flower(c, x + s / 2, y + s * 0.3, s * 0.65, random),
+  tent: (c, x, y, s, random) => {
+    strokes(c, x, y, s, random, [
+      [
+        [0, 0.9],
+        [0.5, 0.15],
+        [1, 0.9],
+        [0, 0.9],
+      ],
+      [
+        [0.5, 0.15],
+        [0.36, 0.9],
+      ],
+      [
+        [0.5, 0.15],
+        [0.64, 0.9],
+      ],
+      [
+        [1.1, 0.2],
+        [1.3, 0.05],
+        [1.2, 0.3],
+        [1.4, 0.2],
+      ],
+    ]);
+  },
+  rocket: (c, x, y, s, random) => {
+    strokes(c, x, y, s, random, [
+      [
+        [0.2, 0.75],
+        [0.45, 0.3],
+        [0.95, 0.05],
+        [0.75, 0.55],
+        [0.3, 0.85],
+        [0.2, 0.75],
+      ],
+      [
+        [0.35, 0.48],
+        [0.08, 0.52],
+        [0.24, 0.68],
+      ],
+      [
+        [0.56, 0.68],
+        [0.52, 0.96],
+        [0.38, 0.8],
+      ],
+      [
+        [0.14, 0.86],
+        [0, 1.02],
+      ],
+      [
+        [0.66, 0.32],
+        [0.7, 0.36],
+      ],
+    ]);
+  },
+  yoghurt: (c, x, y, s, random) => {
+    strokes(c, x, y, s, random, [
+      [
+        [0.15, 0.3],
+        [0.3, 0.95],
+        [0.75, 0.95],
+        [0.9, 0.3],
+        [0.15, 0.3],
+      ],
+      [
+        [0.3, 0.55],
+        [0.75, 0.55],
+      ],
+      [
+        [0.35, 0.18],
+        [0.3, 0],
+      ],
+      [
+        [0.6, 0.18],
+        [0.7, 0],
+      ],
+    ]);
+  },
+  key: (c, x, y, s, random) => {
+    strokes(c, x, y, s, random, [
+      [
+        [0.35, 0.5],
+        [0.2, 0.3],
+        [0, 0.5],
+        [0.2, 0.72],
+        [0.35, 0.5],
+        [1.3, 0.5],
+        [1.3, 0.8],
+      ],
+      [
+        [1.05, 0.5],
+        [1.05, 0.72],
+      ],
+    ]);
+  },
+};
+
+function strokes(
+  c: Ctx,
+  x: number,
+  y: number,
+  s: number,
+  random: Random,
+  paths: readonly (readonly (readonly [number, number])[])[],
+) {
+  const o = { colour: "#2a2b31", width: s * 0.05, wobble: s * 0.015, random };
+  for (const path of paths)
+    scribble(
+      c,
+      path.map(([a, b]): [number, number] => [x + a * s, y + b * s]),
+      o,
+    );
+}
+
 /** Draws about a middle, upside down when asked. */
 function about(c: Ctx, x: number, y: number, over: boolean, draw: () => void) {
   c.save();
@@ -133,11 +256,14 @@ function about(c: Ctx, x: number, y: number, over: boolean, draw: () => void) {
 }
 
 export function postitFor(id: string, text: string, random: Random): Drawing {
-  return postit(text, random, Object.hasOwn(TURNED, id) ? TURNED[id] : undefined);
+  const turned = Object.hasOwn(TURNED, id) ? TURNED[id] : undefined;
+  return postit(text, random, turned, Object.hasOwn(MARGIN_OF, id) ? MARGIN_OF[id] : undefined);
 }
 
-export function postit(text: string, random: Random, turned?: Turned): Drawing {
-  const flowered = /\p{Extended_Pictographic}/u.test(text);
+export function postit(text: string, random: Random, turned?: Turned, asked?: Margin): Drawing {
+  // The hand has no emoji: a rocket is drawn as a rocket, any other as a flower.
+  const emoji = /\p{Extended_Pictographic}/u.test(text);
+  const margin = asked ?? (emoji ? (text.includes("🚀") ? "rocket" : "flower") : undefined);
   const { body, signature } = signed(text.replace(/\s*\p{Extended_Pictographic}/gu, ""));
   const hand = handFor(text);
   const width = body.length > 62 || body.split("\n").length > 4 ? 127 : 76;
@@ -154,7 +280,7 @@ export function postit(text: string, random: Random, turned?: Turned): Drawing {
       shade(c, [0, 14, width, 4], "90,60,0,0.07", "255,255,255,0");
       shade(c, [0, height * 0.5, width, height * 0.35], "255,255,255,0", "255,255,255,0.14");
       shade(c, [0, height * 0.85, width, height * 0.15], "255,255,255,0.14", "70,45,0,0.14");
-      const room = height - 11 - (signature ? 11 : 0);
+      const room = height - 11 - (signature ? 11 : 0) - (margin ? 14 : 0);
       const size = fit(body, hand, width - 9, room, 10);
       // Measure by writing off the paper, then set it in the middle of the free room.
       const at = { hand, x: 4.5, size, width: width - 9 };
@@ -178,7 +304,7 @@ export function postit(text: string, random: Random, turned?: Turned): Drawing {
       }
       const below = height - (top + probe.height) - 4;
       const left = signature ? 6 : between(r, 6, width - 26);
-      if (flowered) flower(c, width - 15, height * 0.4, 16, r);
+      if (margin) MARGINS[margin](c, width - 24, height - 18, 15, r);
       else if (below > 12 && !turned)
         doodle(c, left, height - 3 - Math.min(below, 16), Math.min(below, 16), r);
     },

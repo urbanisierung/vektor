@@ -7,7 +7,7 @@ import * as sketches from "./sketches";
 import { INKS, paper, print, scribble, shade } from "./stock";
 import { arrow, heading, rows, type Sketch, surface, whiteboard } from "./whiteboard";
 
-const [BLACK, BLUE, RED] = INKS;
+const [BLACK, BLUE, RED, GREEN] = INKS;
 
 function planks(c: Ctx, w: number, h: number, random: Random) {
   fill(c, box(0, 0, w, h), "#8a6036");
@@ -386,7 +386,78 @@ const orgChart: Look = {
   },
 };
 
+/** The clean-up list, with boxes that can be ticked: the hand has no such letters. */
+const cleanup: Look = {
+  size: [2400, 1200],
+  density: 0.6,
+  paint(c, text, random) {
+    surface(c, 2400, 1200, random);
+    const [title = "", ...list] = text.split("\n");
+    const top = heading(c, title.replace(/\s*\p{Extended_Pictographic}/gu, ""), 2400, random);
+    list.forEach((row, i) => {
+      const y = top + 60 + i * 195;
+      const o = { colour: BLACK, width: 10, wobble: 4, random };
+      const corners: [number, number][] = [
+        [130, y],
+        [250, y - 4],
+        [254, y + 116],
+        [126, y + 120],
+        [130, y - 8],
+      ];
+      for (let k = 1; k < corners.length; k++) scribble(c, [corners[k - 1]!, corners[k]!], o);
+      if (row.startsWith("☑"))
+        scribble(
+          c,
+          [
+            [150, y + 50],
+            [186, y + 100],
+            [290, y - 30],
+          ],
+          { colour: GREEN, width: 18, random },
+        );
+      pen(c, row.slice(1).trim(), box(330, y, 1400, 130), {
+        hand: "marker",
+        random,
+        most: 110,
+        down: 0.5,
+        colour: i === 3 ? RED : BLUE,
+      });
+    });
+    // A broom, leaning against the list.
+    const o = { colour: BLACK, width: 14, wobble: 4, random };
+    scribble(
+      c,
+      [
+        [2180, 300],
+        [1960, 850],
+      ],
+      o,
+    );
+    scribble(
+      c,
+      [
+        [1880, 820],
+        [2040, 890],
+        [1960, 1080],
+        [1720, 990],
+        [1880, 820],
+      ],
+      o,
+    );
+    for (let i = 1; i < 6; i++)
+      scribble(
+        c,
+        [
+          [1880 + i * 27, 820 + i * 12],
+          [1720 + i * 40, 990 + i * 15],
+        ],
+        { ...o, width: 8 },
+      );
+  },
+};
+
 const LOOKS: Readonly<Record<string, Look>> = {
+  "operator-cleanup-list": cleanup,
   "ada-badge-wall": badgeWall,
   "ada-key-board": keyBoard,
   "suspects-board": suspects,
@@ -405,6 +476,9 @@ const SKETCHES: Readonly<Record<string, Sketch>> = {
   "security-threats": sketches.lock,
   "fuel-sum": sketches.rocket,
   "warroom-strategy": sketches.cloud,
+  "friday-cradle": sketches.pint,
+  "traffic-viewers": sketches.stadium,
+  "traffic-reminder-wall": sketches.bell,
 };
 
 /** The two that are not to be wiped. */

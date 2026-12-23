@@ -182,3 +182,40 @@ export const cloud: Sketch = (c, area, random) => {
   p.word("?", 92, 76, 20, RED);
   p.word("DO NOT WIPE (2019)", 46, 92, 6.5, RED);
 };
+
+/** Idea number three, fully worked out. */
+export const pint: Sketch = (c, area, random) => {
+  const p = square(c, area, random);
+  p.line(BLACK, [28, 26], [32, 92], [68, 92], [72, 26], [28, 26]);
+  p.line(BLACK, [70, 38], [86, 42], [84, 64], [70, 70]);
+  p.line(BLUE, [28, 26], [32, 16], [44, 20], [50, 10], [62, 18], [72, 14], [72, 26]);
+  for (const x of [42, 52, 61]) p.line(RED, [x, 40], [x + 1, 80]);
+  p.word("!", 88, 12, 16, RED);
+};
+
+/** Chad draws the crowd, and then the measurement. */
+export const stadium: Sketch = (c, area, random) => {
+  const p = square(c, area, random);
+  p.ring(BLACK, 50, 30, 40, 16);
+  p.ring(BLUE, 50, 30, 24, 8);
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
+    p.ring(RED, 50 + Math.cos(a) * 32, 30 + Math.sin(a) * 12, 1.4);
+  }
+  p.line(BLACK, [12, 62], [12, 94], [90, 94]);
+  p.line(RED, [14, 92], [34, 88], [52, 78], [88, 56]);
+  p.to(RED, [76, 63], [90, 54]);
+  p.word("?!", 26, 70, 13, BLUE);
+};
+
+export const bell: Sketch = (c, area, random) => {
+  const p = square(c, area, random);
+  p.line(BLACK, [22, 66], [30, 58], [32, 34], [40, 22], [50, 19], [60, 22], [68, 34]);
+  p.line(BLACK, [68, 34], [70, 58], [78, 66], [22, 66]);
+  p.ring(BLACK, 50, 73, 6);
+  for (const d of [-1, 1]) {
+    p.line(RED, [50 + d * 34, 26], [50 + d * 42, 20]);
+    p.line(RED, [50 + d * 36, 40], [50 + d * 46, 40]);
+  }
+  p.word("x 4112", 50, 90, 12, BLUE);
+};

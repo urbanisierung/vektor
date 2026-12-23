@@ -19,6 +19,7 @@ import {
   title,
   W,
 } from "./screen-kit";
+import { autoscaler, review, tvShop } from "./screens-story";
 import { widthOf } from "./stock";
 
 export { AMBIENT };
@@ -28,6 +29,9 @@ export const SCREEN_SAMPLES: Readonly<Record<string, Drawing>> = Object.fromEntr
 
 export type Screen =
   | "countdown"
+  | "review"
+  | "shop"
+  | "scaler"
   | "player"
   | "reviews"
   | "kiosk"
@@ -38,7 +42,10 @@ export type Screen =
   | "app";
 
 const LOOKED: readonly (readonly [RegExp, Screen])[] = [
-  [/\b\d\d:\d\d:\d\d\b/, "countdown"],
+  [/\b\d\d:\d\d:\d\d\b|UNTIL.*\n\d\d:\d\d\b/, "countdown"],
+  [/^author:/m, "review"],
+  [/CALL NOW/, "shop"],
+  [/^AUTOSCALING/, "scaler"],
   [/NOW PLAYING/i, "player"],
   [/★/, "reviews"],
   [/^BOTTY\b/, "kiosk"],
@@ -115,11 +122,17 @@ function thumb(c: Ctx, x: number, base: number, size: number) {
 }
 
 const SCREENS: Record<Screen, (text: string, picture: string | undefined) => Drawing> = {
+  review,
+  shop: tvShop,
+  scaler: autoscaler,
+
   countdown(text) {
     const lines = text.split("\n");
-    const at = lines.findIndex((l) => /\d\d:\d\d:\d\d/.test(l));
-    const [h, m, s] = /(\d\d):(\d\d):(\d\d)/.exec(text)!.slice(1).map(Number);
-    const start = h! * 3600 + m! * 60 + s!;
+    const clock = /\b\d\d(:\d\d){1,2}\b/.exec(text)![0];
+    const at = lines.findIndex((l) => l.includes(clock));
+    const parts = clock.split(":").map(Number);
+    const start = parts.reduce((sum, v) => sum * 60 + v, 0);
+    const pairs = parts.length;
     return monitor((c, _r, time) => {
       // A sun over the horizon that is clearly a slice of toast.
       c.fillStyle = "#3a2410";
@@ -129,13 +142,17 @@ const SCREENS: Record<Screen, (text: string, picture: string | undefined) => Dra
       column(c, lines.slice(0, at), { x: 20, y: 8, w: 480, h: 58, most: 44 }, () => TEXT, true);
       const left = Math.max(0, start - Math.floor(time));
       const shown = [left / 3600, (left / 60) % 60, left % 60]
+        .slice(3 - pairs)
         .map((v) => String(Math.floor(v)).padStart(2, "0"))
         .join("");
-      for (let i = 0; i < 6; i++) {
-        const x = 37 + i * 66 + Math.floor(i / 2) * 26;
+      // Two pairs or three, in the middle either way.
+      const first = 37 + (3 - pairs) * 79;
+      for (let i = 0; i < pairs * 2; i++) {
+        const x = first + i * 66 + Math.floor(i / 2) * 26;
         digit(c, Number(shown[i]), x, 82, 52, 118);
       }
-      for (const x of [177, 335]) for (const y of [116, 160]) bar(c, x, y, 11, 11, AMBER);
+      for (let i = 1; i < pairs; i++)
+        for (const y of [116, 160]) bar(c, first + i * 158 - 18, y, 11, 11, AMBER);
       column(c, lines.slice(at + 1), { x: 20, y: 222, w: 480, h: 52, most: 36 }, () => TEXT, true);
     }, 1);
   },

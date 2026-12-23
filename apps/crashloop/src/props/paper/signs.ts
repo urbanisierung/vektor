@@ -6,6 +6,7 @@ import { box, disc, drawn, fill, frame, head, line, type Look, pen, poly, type }
 import { sign } from "./sign";
 import { blotch, coffeeRing, paper, print, scribble, shade, tape, toastMark } from "./stock";
 import { METAL } from "./signs-metal";
+import { STORY_SIGNS } from "./signs-story";
 
 const lamina: Look = {
   size: [297, 210],
@@ -87,6 +88,8 @@ const counter: Look = {
     paper(c, 360, 300, "#eef0ec", random);
     frame(c, box(6, 6, 348, 288), 5, "#23355e");
     const rows = text.split("\n");
+    // What somebody added under the number.
+    const added = rows.at(-1)!.startsWith("(") ? rows.pop()! : "";
     const digits = rows.pop()!;
     type(c, rows.join(" "), box(24, 20, 312, 92), 34, {
       bold: true,
@@ -104,7 +107,15 @@ const counter: Look = {
       line(c, x, 192, x + 84, 192, 2, "#000");
       for (const side of [x - 3, x + 81]) fill(c, box(side, 185, 6, 14), "#8d9094");
     }
-    print(c, "Hyperloaf safety programme", 180, 285, 9, { align: "center", colour: "#666" });
+    if (added)
+      pen(c, added, box(30, 266, 300, 24), {
+        hand: "marker",
+        random,
+        most: 16,
+        align: "center",
+        colour: "#1d3f9e",
+      });
+    else print(c, "Hyperloaf safety programme", 180, 285, 9, { align: "center", colour: "#666" });
   },
 };
 
@@ -383,6 +394,7 @@ const taped: Look = {
 
 export const SIGN_LOOKS = {
   ...METAL,
+  ...STORY_SIGNS,
   lamina,
   neck,
   counter,
@@ -436,6 +448,14 @@ export const SIGN_OF: Readonly<Record<string, keyof typeof SIGN_LOOKS>> = {
   "td-banner": "banner",
   "td-operator-sign": "neck",
   "td-reserved": "tent",
+  "friday-days-sign": "counter",
+  "friday-paused-sign": "backSoon",
+  "friday-policy": "policy",
+  "traffic-conveyor-sign": "beltSign",
+  "traffic-dead-letters": "postal",
+  "traffic-nine-chairs": "capacity",
+  "operator-price-list": "chalk",
+  "operator-police-booth": "police",
 };
 
 /** "+ " lines, written by somebody on a strip of tape under the official words. */

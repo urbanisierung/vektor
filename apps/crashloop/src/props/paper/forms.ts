@@ -3,6 +3,7 @@ import type { Drawing, Random } from "../types";
 import { FRAMED } from "./forms-framed";
 import { HANDMADE } from "./forms-hand";
 import { OFFICE } from "./forms-office";
+import { SLIPS } from "./forms-slips";
 import { box, dashed, drawn, type Look, type } from "./kit";
 import { letter, type LetterKind } from "./letter";
 import { paper } from "./stock";
@@ -21,7 +22,7 @@ const reserved: Look = {
   },
 };
 
-export const LOOKS = { ...OFFICE, ...HANDMADE, ...FRAMED, reserved };
+export const LOOKS = { ...OFFICE, ...HANDMADE, ...FRAMED, ...SLIPS, reserved };
 export type Form = keyof typeof LOOKS;
 
 export const FORM_OF: Readonly<Record<string, Form>> = {
@@ -80,6 +81,15 @@ export const FORM_OF: Readonly<Record<string, Form>> = {
   "td-press": "press",
   "td-ute-letter": "glassLetter",
   "td-greetings": "flyer",
+  "friday-ute-letter": "pencilled",
+  "traffic-savings-1": "saving",
+  "traffic-savings-2": "saving",
+  "traffic-savings-3": "saving",
+  "traffic-savings-4": "saving",
+  "traffic-pen-friend": "thread",
+  "operator-birth-certificate": "birth",
+  "operator-letter-five": "sealed",
+  "td-checklist": "onboarding",
 };
 
 const KINDS: readonly (readonly [RegExp, LetterKind])[] = [

@@ -10,9 +10,11 @@ import { signFor } from "./paper/signs";
 import { seeded } from "./random";
 import type { Drawing } from "./types";
 
-/** Null for things: they are models, see `modelOf`. */
-export function drawingOf({ id, kind, text = "", picture }: Prop): Drawing | null {
+/** Null for things: they are models, see `modelFor`. */
+export function drawingOf({ id, kind, text = "", picture, inspect }: Prop): Drawing | null {
   const random = seeded(id);
+  // A prop that nobody drew yet still shows figures that fit what is said about it.
+  const figures = picture || inspect || text;
   switch (kind) {
     case "postit":
       return postitFor(id, text, random);
@@ -23,11 +25,11 @@ export function drawingOf({ id, kind, text = "", picture }: Prop): Drawing | nul
     case "whiteboard":
       return boardFor(id, text, picture, random);
     case "poster":
-      return poster(text, picture, random, artFor(id));
+      return poster(text, figures, random, artFor(id));
     case "sticker":
-      return sticker(text, picture, random, artFor(id));
+      return sticker(text, figures, random, artFor(id));
     case "mug":
-      return mugPrint(text, picture, random, artFor(id));
+      return mugPrint(text, figures, random, artFor(id));
     case "screen":
       return screen(text, picture, random);
     default:
