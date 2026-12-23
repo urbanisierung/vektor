@@ -439,7 +439,6 @@ export function createSky(
       daylight.data[Day.airOn] = air ? 1 : 0;
       if (air) {
         daylight.data[Day.hazeDepth] = air.hazeDepth;
-        daylight.data[Day.lamps] = air.lamps;
         daylight.data[Day.lying] = air.lying;
         daylight.data[Day.glow] = air.glow;
       }

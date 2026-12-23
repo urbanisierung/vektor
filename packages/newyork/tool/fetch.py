@@ -24,8 +24,8 @@ def get(theme,typ,cols):
     t=pa.concat_tables(r,promote_options="permissive");pq.write_table(t,f"{OUT}/{typ}.parquet",compression="zstd")
     print(theme,typ,len(files),"files",t.num_rows,os.path.getsize(f"{OUT}/{typ}.parquet")>>20,"MB",flush=True)
 A=["id","geometry","bbox","subtype","class","names"]
-J={"building":("buildings",A+["height","min_height","num_floors","has_parts","roof_shape","roof_height","facade_material","facade_color","is_underground","sources"]),
-"building_part":("buildings",A+["building_id","height","min_height","num_floors","roof_shape","roof_height","is_underground","facade_color"]),
-"water":("base",A+["is_salt","is_intermittent"]),"land_use":("base",A),"land":("base",A),"land_cover":("base",A+["cartography"]),"infrastructure":("base",A+["height","level"]),
-"segment":("transportation",A+["subclass","road_flags","width_rules","level_rules","road_surface"])}
+J={"building":("buildings",A+["height","min_height","num_floors","has_parts","roof_shape","roof_height","facade_material","facade_color","roof_color","roof_direction","is_underground","sources"]),
+"building_part":("buildings",A+["building_id","height","min_height","num_floors","roof_shape","roof_height","is_underground","facade_material","facade_color","roof_color","roof_direction"]),
+"water":("base",A+["is_salt","is_intermittent"]),"land_use":("base",A+["source_tags"]),"land":("base",A),"land_cover":("base",A+["cartography"]),"infrastructure":("base",A+["height","level"]),
+"segment":("transportation",A+["subclass","road_flags","width_rules","level_rules","road_surface","access_restrictions"])}
 for k in sys.argv[2:] or J: get(J[k][0],k,J[k][1])

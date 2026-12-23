@@ -330,10 +330,11 @@ export function createSun(
     const { shade, city } = wide!;
     focus.set(camera.position);
     if (city) focus[1] = Math.min(focus[1]!, FLIGHT_HEIGHT);
-    turns.next(focus, moved, reaches);
+    if (on) turns.next(focus, moved, reaches);
+    else turns.reset();
     const first = wideTier.ends.length;
     for (let i = 0; i < reaches.length; i++) {
-      if (!turns.due[i]) continue;
+      if (!on || !turns.due[i]) continue;
       const half = reaches[i]! * (1 + 8 / size);
       const texel = (2 * half) / size;
       let x = 0;
@@ -417,7 +418,8 @@ export function createSun(
     passes: {
       // After the scene's `simulate`: the geometry is this frame's.
       shadow(frame) {
-        if (!on) return;
+        // A flight needs heights and openness by night too.
+        if (!on && !wide?.city) return;
         const { geometry } = scene;
         const { sun } = environment;
         let moved = false;
@@ -452,7 +454,7 @@ export function createSun(
         const glazed = geometry.glazed && glass !== undefined;
         words[Day.glass] = glazed ? 1 : 0;
         const ends = wide ? wideTier.ends : tier.ends;
-        for (let i = 0; i < ends.length; i++) {
+        for (let i = 0; on && i < ends.length; i++) {
           const near = i === 0 ? camera.near : ends[i - 1]!;
           const { distance, radius } = sliceSphere(near, ends[i]!, k2);
           // A texel spare on each side makes up for the snapping, and a few for the blend.
@@ -509,7 +511,7 @@ export function createSun(
       const { sun } = environment;
       on = sun.color[0] > 0 || sun.color[1] > 0 || sun.color[2] > 0;
       data[Day.sunOn] = on ? 1 : 0;
-      if (!on) return;
+      if (!on && !environment.air) return;
       const ground = land();
       if (maps && ground?.heights !== wide?.ground.heights) dropMaps();
       if (!maps) {

@@ -22,7 +22,6 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
     fogTop: 60,
     snow: 0,
     lying: 0,
-    lamps: 0,
     glow: 0,
   };
   environment.air = air;
@@ -33,6 +32,7 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
     weather.sun[0] = Math.sin(bearing) * Math.cos(height);
     weather.sun[1] = Math.sin(height);
     weather.sun[2] = -Math.cos(bearing) * Math.cos(height);
+    weather.lamps = 1 - Math.min(1, Math.max(0, (Math.sin(height) + 0.02) / 0.14));
   }
   const part = {
     update() {
@@ -57,12 +57,13 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       }
       environment.night = night;
       // The eye follows into the dusk: the sky after sunset is brighter to it than it is.
-      const dusk = 1 + 6 * smooth(0.09, -0.06, height);
+      const dusk = Math.exp(Math.min(4.2, Math.max(0, (0.05 - height) / 0.045)));
       environment.sky = Math.max(
         0.03,
         3.2 * dusk * smooth(-0.21, -0.07, height) * (0.45 + 0.55 * veil),
       );
       environment.clouds = 0.45;
+      environment.lamps = weather.lamps;
       environment.wetness = weather.wetness;
       environment.rain = weather.rain;
       environment.fogDensity = weather.haze;
@@ -73,7 +74,6 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       air.fogTop = weather.fogTop;
       air.snow = weather.snow;
       air.lying = weather.lying;
-      air.lamps = weather.lamps;
       air.glow = smooth(0.02, -0.16, height);
       windAt(weather, 10, wind);
     },
