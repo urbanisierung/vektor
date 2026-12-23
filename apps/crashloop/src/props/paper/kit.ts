@@ -235,3 +235,8 @@ export function autograph(c: Ctx, x: number, y: number, w: number, colour: strin
   ]);
   scribble(c, points, { colour, width: Math.max(0.4, w / 90), random });
 }
+
+/** Blue lines to write on. */
+export function ruled(c: Ctx, x: number, y: number, w: number, h: number, step: number) {
+  for (let at = y + step; at < y + h; at += step) line(c, x, at, x + w, at, 0.25, "#9db6d6");
+}
