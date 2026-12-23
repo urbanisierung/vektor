@@ -67,6 +67,7 @@ export function createMaterials(engine: Engine) {
     carpetGrey: tex("carpet", 0.085, 0.09, 0.1),
     carpetBlue: tex("carpet", 0.035, 0.06, 0.12),
     carpetRed: tex("carpet", 0.16, 0.022, 0.02),
+    carpetCream: tex("carpet", 0.5, 0.42, 0.3),
     raised: tex("raised", 0.42, 0.44, 0.46),
     lino: tex("lino", 0.34, 0.3, 0.2),
     // Walls.

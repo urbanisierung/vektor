@@ -1,7 +1,8 @@
 /** Furniture and services that several places share. Everything is real size, bevelled, and stands on `at`. */
 import type { MaterialId } from "@vektor/engine";
-import type { V3 } from "@vektor/shell";
+import { Mesher, type V3 } from "@vektor/shell";
 import { local, type RoomKit } from "./kit";
+import { Quick } from "./mesher";
 import { random } from "./outside";
 
 type Path = readonly V3[];
@@ -414,4 +415,144 @@ export function monitor(r: RoomKit, at: V3, yaw: number, w: number, glow: V3 | n
   f.box(r.m.plasticBlack, [0, 0, 0], [w / 2 + 0.008, h / 2 + 0.008, 0.014], 0.004);
   if (glow) r.glow(glow).box(f.p(0, 0, 0.0145), [w / 2, h / 2, 0.001], 0, yaw);
   else f.box(r.m.screen, [0, 0, 0.0145], [w / 2, h / 2, 0.001], 0);
+}
+
+/**
+ * Meshes built around the origin and drawn `count` times at matrices of their own. Change `matrices`
+ * (column-major, identity at first), then call `write`.
+ */
+export function movable(
+  r: RoomKit,
+  parts: readonly (readonly [ReturnType<RoomKit["mesh"]>, MaterialId])[],
+  count = 1,
+): { matrices: Float32Array<ArrayBuffer>; write(): void } {
+  const { engine } = r.kit;
+  const matrices = new Float32Array(count * 16);
+  for (let i = 0; i < count; i++) for (let k = 0; k < 4; k++) matrices[i * 16 + k * 5] = 1;
+  const transforms = engine.createTransforms(count);
+  const instances = Uint32Array.from({ length: count }, (_, i) => i);
+  for (const [mesher, material] of parts)
+    engine.addBatch({
+      mesh: engine.addMesh(mesher.build(40)),
+      material,
+      transforms,
+      instances,
+      castsShadow: false,
+      room: r.room,
+    });
+  transforms.write(matrices);
+  return { matrices, write: () => transforms.write(matrices) };
+}
+
+/** A red fire extinguisher hung on the wall: `at` on the floor at the wall, `yaw` as for `piece`. */
+export function extinguisher(r: RoomKit, at: V3, yaw: number): void {
+  const f = piece(r, at, yaw);
+  const { paintRed, paintBlack, plasticBlack, chrome, paintWhite } = r.m;
+  f.box(paintBlack, [0, 0.95, 0.008], [0.04, 0.09, 0.008], 0.003);
+  f.lathe(
+    paintRed,
+    [0, 0, 0.095],
+    [
+      [0.62, 0.001],
+      [0.625, 0.07],
+      [0.65, 0.078],
+      [1.06, 0.078],
+      [1.11, 0.062],
+      [1.14, 0.022],
+    ],
+    18,
+  );
+  f.lathe(
+    chrome,
+    [0, 0, 0.095],
+    [
+      [1.14, 0.022],
+      [1.19, 0.022],
+      [1.19, 0.001],
+    ],
+    10,
+  );
+  f.box(plasticBlack, [0.03, 1.215, 0.095], [0.055, 0.009, 0.012], 0.004);
+  f.pipe(
+    plasticBlack,
+    [
+      [-0.02, 1.17, 0.095],
+      [-0.11, 1.12, 0.12],
+      [-0.105, 0.82, 0.13],
+    ],
+    0.013,
+    8,
+  );
+  f.box(paintWhite, [0, 0.86, 0.174], [0.045, 0.07, 0.002], 0);
+  f.box(paintRed, [0, 1.42, 0.004], [0.08, 0.08, 0.004], 0.002);
+  f.box(paintWhite, [0, 1.42, 0.0095], [0.022, 0.048, 0.001], 0);
+}
+
+/** A thing that moves: built around the origin, placed by writing `matrix` and calling `write`. */
+export function mover(r: RoomKit, material: MaterialId, build: (m: Mesher) => void) {
+  const m = new Quick();
+  build(m);
+  const matrix = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const transforms = r.kit.engine.createTransforms(1);
+  transforms.write(matrix);
+  r.kit.engine.addBatch({
+    mesh: r.kit.engine.addMesh(m.build()),
+    material,
+    transforms,
+    instances: new Uint32Array([0]),
+    castsShadow: false,
+    room: r.room,
+  });
+  return { matrix, write: () => transforms.write(matrix) };
+}
+
+/** Passes everything on to another mesher, turned about an axis; `drop` leaves faces out. */
+class Tipped extends Mesher {
+  constructor(
+    private readonly to: Mesher,
+    private readonly turn: (p: V3) => V3,
+    private readonly drop: (p: V3) => boolean,
+  ) {
+    super();
+  }
+  override tri(a: V3, b: V3, c: V3): void {
+    if (!this.drop(a)) this.to.tri(this.turn(a), this.turn(b), this.turn(c));
+  }
+  override face(points: readonly V3[], out: V3): void {
+    if (this.drop(points[0]!)) return;
+    const [o, q] = [this.turn([0, 0, 0]), this.turn(out)];
+    this.to.face(points.map(this.turn), [q[0] - o[0], q[1] - o[1], q[2] - o[2]]);
+  }
+  override grid(rows: readonly (readonly V3[])[], closed = false): void {
+    this.to.grid(
+      rows.map((row) => row.map(this.turn)),
+      closed,
+    );
+  }
+}
+
+/**
+ * `r`, but what is drawn with it leans or lies: turned by `angle` about the line through `pivot` along the
+ * unit vector `axis`. `drop` leaves parts out, by material and a point before turning.
+ */
+export function tipped(
+  r: RoomKit,
+  pivot: V3,
+  [x, y, z]: V3,
+  angle: number,
+  drop: (material: MaterialId, p: V3) => boolean = () => false,
+): RoomKit {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const turn = (p: V3): V3 => {
+    const [a, b, d] = [p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]];
+    const along = (x * a + y * b + z * d) * (1 - c);
+    return [
+      pivot[0] + a * c + (y * d - z * b) * s + x * along,
+      pivot[1] + b * c + (z * a - x * d) * s + y * along,
+      pivot[2] + d * c + (x * b - y * a) * s + z * along,
+    ];
+  };
+  const mesh: RoomKit["mesh"] = (material, shadow, group) =>
+    new Tipped(r.mesh(material, shadow, group), turn, (p) => drop(material, p));
+  return Object.assign(Object.create(r) as RoomKit, { mesh });
 }

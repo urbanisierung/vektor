@@ -1,5 +1,5 @@
 /** Day, night, power saving and alarm: what the lamps, the sun and the strobes do. */
-import { type Engine, LightKind, type Rgb } from "@vektor/engine";
+import { LightKind, type Rgb } from "@vektor/engine";
 import { ALWAYS, CEILING, DARK, type Kit, type Lamp, NIGHT } from "./kit";
 import type { Part } from "./places/design";
 import { AREAS } from "./plan";
@@ -72,6 +72,7 @@ export interface Moods extends Part {
 
 export function createMoods(kit: Kit): Moods {
   const { engine } = kit;
+  const { environment } = engine;
   // A strobe for each place, high on a wall.
   const strobes: { lamp: Lamp; phase: number }[] = [];
   const spots = AREAS.filter((a) => !a.open && a.id !== "stairs");
@@ -100,9 +101,8 @@ export function createMoods(kit: Kit): Moods {
   const own = new Set(strobes.map((s) => s.lamp));
   let mood: Mood = "day";
 
-  const apply = (engine: Engine): void => {
+  const apply = (): void => {
     const air = AIR[mood];
-    const { environment } = engine;
     const l = Math.hypot(...SUN);
     for (let k = 0; k < 3; k++) {
       environment.sun.direction[k] = SUN[k]! / l;
@@ -126,14 +126,14 @@ export function createMoods(kit: Kit): Moods {
   };
 
   return {
-    start: () => apply(engine),
+    start: () => apply(),
     get mood() {
       return mood;
     },
     set(next) {
       if (next === mood) return;
       mood = next;
-      apply(engine);
+      apply();
     },
     update(_dt, time) {
       if (mood !== "alarm") return;
