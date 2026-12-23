@@ -1,48 +1,54 @@
 /**
- * Where people stand and letters lie. Guesses from the empty map: whoever builds a place moves its entries
- * to where they belong. Metres in the world, x east, z south; `yaw` as in `Spot`.
+ * Where people stand and letters lie. Whoever builds a place moves its entries to where they
+ * belong. Metres in the world, x east, z south; `yaw` as in `Spot`.
  */
 import { Place } from "@vektor/longshadow-wasm";
 import type { Spot } from "./types";
 
 const at = (place: number, x: number, z: number, yaw = 0): Spot => ({ place, at: [x, z], yaw });
 
+/** On a floor above the ground, `y` metres above the sea. */
+const up = (place: number, x: number, z: number, y: number, yaw = 0): Spot => ({
+  ...at(place, x, z, yaw),
+  y,
+});
+
 export const WHERE = {
   // People
   bram: at(Place.haverley, -413, 411, 2.48),
   nettie: at(Place.haverley, -435, 426, -1.19),
   corvin: at(Place.corrieWood, -554, -475, 0.88),
-  halla: at(Place.stair, 52, -686, -1.11),
-  emmet: at(Place.stair, 70, -693, 1.86),
+  halla: at(Place.stair, 42.6, -701, 1.57),
+  emmet: at(Place.stair, 62, -698, 1.86),
   jory: at(Place.glasswater, -409, 153, 1.17),
   marit: at(Place.burn, 625, 388, 0.56),
   dov: at(Place.burn, 631, 374, 2.07),
   pim: at(Place.burn, 611, 382, -1.35),
   aune: at(Place.saltreach, 154, 782, 3.14),
-  oda: at(Place.needle, 0, 16, 3.14),
+  oda: up(Place.needle, 3.7, 0, 215.38, -1.57),
   // Held people of Sallow, and Ines on the road below. Veit sits on Frida's arm, Edda has the three children before
   // her: whoever moves one moves the others with them.
-  ines: at(Place.sallow, 346, -84, 1.93),
-  henrik: at(Place.sallow, 386, -101, 1.93),
-  osric: at(Place.sallow, 389, -97, 1.92),
-  frida: at(Place.sallow, 382, -96, -0.67),
-  veit: at(Place.sallow, 382.11, -96.3, 2.5),
-  lotte: at(Place.sallow, 406, -81, -2.82),
-  hanne: at(Place.sallow, 411, -78, -3.0),
-  piet: at(Place.sallow, 413, -79, 2.03),
-  matthis: at(Place.sallow, 400, -77, 3.14),
-  greta: at(Place.sallow, 424, -107, -1.57),
-  ilse: at(Place.sallow, 426, -106, 1.11),
-  agnes: at(Place.sallow, 438, -101, -1.57),
-  tobias: at(Place.sallow, 445, -113, 0.0),
-  edda: at(Place.sallow, 450, -135, 3.14),
-  lukas: at(Place.sallow, 450.75, -134.7, 3.14),
-  sanne: at(Place.sallow, 450.3, -134.45, 3.14),
-  benno: at(Place.sallow, 450.3, -134.1, 3.14),
-  anselm: at(Place.sallow, 460, -155, 2.36),
-  wilma: at(Place.sallow, 468, -151, -0.39),
-  joost: at(Place.sallow, 464, -158, -1.57),
-  karl: at(Place.sallow, 466, -158, 1.57),
+  ines: at(Place.sallow, 343.45, -90.26, 1.83),
+  henrik: at(Place.sallow, 397.17, -106.93, 1.93),
+  osric: at(Place.sallow, 396.4, -105.17, 1.73),
+  frida: at(Place.sallow, 399.71, -105.95, 1.83),
+  veit: at(Place.sallow, 399.44, -105.78, -1.28),
+  lotte: at(Place.sallow, 396.6, -99.01, -2.88),
+  hanne: at(Place.sallow, 400.12, -97.47, -2.34),
+  piet: at(Place.sallow, 401.11, -96.49, 1.83),
+  matthis: at(Place.sallow, 398.43, -96.81, -2.88),
+  greta: at(Place.sallow, 405.88, -120.03, -1.31),
+  ilse: at(Place.sallow, 406.88, -119.78, 1.83),
+  agnes: at(Place.sallow, 418.86, -122.57, 0.26),
+  tobias: at(Place.sallow, 425.76, -101.44, -2.88),
+  edda: at(Place.sallow, 436.88, -128.75, 1.83),
+  lukas: at(Place.sallow, 436.78, -127.95, 1.83),
+  sanne: at(Place.sallow, 436.42, -128.32, 1.83),
+  benno: at(Place.sallow, 436.09, -128.22, 1.83),
+  anselm: at(Place.sallow, 432.96, -146.44, 2.46),
+  wilma: at(Place.sallow, 431.41, -149.13, -0.34),
+  joost: at(Place.sallow, 430.75, -145.43, -1.34),
+  karl: at(Place.sallow, 434.81, -146.11, 1.76),
   // The evening after: a table on the green at Haverley, and who sits where
   henrikHome: at(Place.haverley, -420, 435, 0.0),
   osricHome: at(Place.haverley, -417, 432, 0.29),
@@ -81,18 +87,18 @@ export const WHERE = {
   curtains: at(Place.haverley, -437, 429, -1.08),
   ferry: at(Place.glasswater, -412, 155, -1.18),
   wood: at(Place.corrieWood, -566, -466, -0.4),
-  report: at(Place.stair, 50, -682, -0.9),
-  reports: at(Place.stair, 47, -682, -1.02),
-  warning: at(Place.needle, 3, 18, 3.03),
+  report: at(Place.stair, 42.4, -699, 1.57),
+  reports: at(Place.stair, 45.6, -695.3, 3.14),
+  warning: up(Place.needle, -1.4, 2.2, 158.88, 3.14),
   handbook: at(Place.needle, -6, 50, -0.98),
-  proposal: at(Place.sallow, 451, -134, 2.31),
+  proposal: at(Place.sallow, 437.35, -127.74, -1.31),
   sallow: at(Place.sallow, 370, -91, -1.19),
-  heap: at(Place.burn, 638, 394, 0.91),
+  heap: at(Place.burn, 649, 378, -1.2),
   school: at(Place.burn, 608, 384, -1.25),
   log: at(Place.saltreach, 159, 766, 1.99),
   table: at(Place.saltreach, 146, 790, -0.2),
-  made: at(Place.needle, -3, 26, -2.99),
-  cradle: at(Place.needle, 4, 24, 2.96),
+  made: up(Place.needle, -1.4, -2.6, 129.73, 0.0),
+  cradle: up(Place.needle, -1.4, -2.6, 197.53, 0.0),
   stone: at(Place.needle, 20, 56, 1.11),
   // On the four hilltops, in the order of `Flag.HELIOGRAPHS`, at `HELIOGRAPHS` in crates/longshadow/src/map.rs
   plate0: at(Place.haverley, -278, 278, -2.03),

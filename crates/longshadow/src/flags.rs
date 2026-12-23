@@ -48,6 +48,8 @@ pub const WALL_LAID: u16 = 233;
 pub const LAMP_AT_HAND: u16 = 235;
 pub const WALL_READY: u16 = 236;
 pub const CAPSTONE_SITS: u16 = 237;
+/// The slope over Sallow lets go: in the last sequence, a little after the hour has struck.
+pub const SLOPE_FALLS: u16 = 238;
 /// Sallow: the heap is off the road.
 pub const ROAD_CLEAR: u16 = 240;
 /// Sallow: the bridge has its planks.

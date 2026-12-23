@@ -377,7 +377,7 @@ fn slope(land: &Land, f: &Frame, out: &mut Built) {
         let rock = Held::new(Kind::Gate, at, dims, 5.0 + 3.0 * back)
             .yaw(6.3 * hash(i, 7, 239))
             .travel(end - at)
-            .needs(flags::HOUR_STRUCK)
+            .needs(flags::SLOPE_FALLS)
             .always()
             .look(look::SLIDE);
         f.hold(out, rock);
@@ -475,6 +475,10 @@ fn wall_gap(land: &Land, f: &Frame, out: &mut Built) {
 }
 
 pub fn step(valley: &Valley, held: &HeldState, foes: &Foes, flags: &mut Flags) {
+    // Nobody comes back to a slope that still hangs.
+    if flags.get(flags::EVENING) {
+        flags.set(flags::SLOPE_FALLS, true);
+    }
     let given = flags.count(flags::LAMPS, 10);
     let hung = flags.count(flags::LAMP_POSTS, 6);
     flags.set(flags::LAMP_AT_HAND, given > hung);

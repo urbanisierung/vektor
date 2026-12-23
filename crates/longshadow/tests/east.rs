@@ -281,11 +281,17 @@ fn the_slope_comes_down_when_the_hour_strikes() {
     let first = VALLEY
         .held
         .iter()
-        .position(|h| h.needs == Some(flags::HOUR_STRUCK))
+        .position(|h| h.needs == Some(flags::SLOPE_FALLS))
         .expect("the slope");
     p.wait(60);
     assert_eq!(p.world.held.progress[first], 0);
     p.world.flags.set(flags::HOUR_STRUCK, true);
+    p.wait(60);
+    assert_eq!(
+        p.world.held.progress[first], 0,
+        "first the clock, then the hill"
+    );
+    p.world.flags.set(flags::EVENING, true);
     p.wait(600);
     let down = |i: usize| p.world.held.progress[i] == u16::MAX;
     assert!((first..first + sallow::SLIDE).all(down));

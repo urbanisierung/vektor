@@ -4,6 +4,7 @@ import { Button, CommandKind, Flag, flag, Hero, Hour, openValley } from "@vektor
 import { createLand } from "./land";
 import { createPeople } from "./people";
 import { createPlaces } from "./places";
+import { createEnding } from "./places/needle/ending";
 import { createCamera } from "./play/camera";
 import { createSky } from "./sky";
 import { createStory } from "./story";
@@ -47,6 +48,7 @@ export async function create(
   const canvas = document.getElementById("view")!;
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
   const camera = createCamera(engine.camera, valley);
+  const ending = createEnding(engine, sim, valley, story);
   const down = new Set<string>();
   if (still) {
     // `look` turns the camera away from where she goes.
@@ -101,6 +103,7 @@ export async function create(
       camera.update(sim.floats, look.yaw, look.pitch, dt);
       // After a lock the view stays where it was.
       if (sim.floats[Hero.lock]! >= 0) look.yaw = camera.yaw;
+      if (!session.paused) ending.update(engine.camera, dt);
       bench?.fly();
       for (const part of parts) part.update(dt, time);
       if (tells) story.update(session.paused ? 0 : dt, time);
