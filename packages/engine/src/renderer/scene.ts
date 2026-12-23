@@ -8,6 +8,7 @@ import {
   type Batch,
   type Frame,
   type MaterialTextures,
+  type Mirror,
   type Stats,
 } from "../api";
 import { lookAt, mat4, multiply, perspective } from "../math";
@@ -16,11 +17,15 @@ import { createCuller, createRejectedReadback } from "./cull";
 import { BatchFlag, createGeometry } from "./geometry";
 import glassShader from "./glass.wgsl?raw";
 import { type GlobalsView } from "./globals";
+import { createMirror } from "./mirror";
+import mirrorShader from "./mirror.wgsl?raw";
+import mirrorLookup from "./mirror_lookup.wgsl?raw";
 import { createPyramid, isCameraCut } from "./hiz";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
 import { createProbes, probeLayoutEntries, probeLookup } from "./probes";
 import { type Sky } from "./sky";
+import { type Sight } from "./sight";
 import surfaceShader from "./surface.wgsl?raw";
 import vertexShader from "./vertex.wgsl?raw";
 
@@ -44,9 +49,15 @@ export function createScene(
   ctx: EngineContext,
   stats: Stats,
   camera: Camera,
-  createView: () => GlobalsView,
+  globals: { createView: () => GlobalsView; viewProj: ArrayLike<number> },
+  sight: Sight,
+  /** Draws the beams into the mirror's pass. */
+  mirrorBeams: (pass: GPURenderPassEncoder, globals: GPUBindGroup) => void,
   sky: Sky,
+  /** Counts up when light that probes see has changed. */
+  lightVersion: () => number,
 ) {
+  const { createView } = globals;
   const { device } = ctx;
   const geometry = createGeometry(device);
   const culler = createCuller(ctx, geometry);
@@ -71,6 +82,7 @@ export function createScene(
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture },
       ...probeLayoutEntries(GPUShaderStage.FRAGMENT),
+      { binding: 5, visibility: GPUShaderStage.FRAGMENT, texture },
     ],
   });
   const array: GPUTextureBindingLayout = { viewDimension: "2d-array" };
@@ -156,7 +168,7 @@ export function createScene(
     ["rgba16float", "rg16float"],
     { write: true, compare: "greater" },
   );
-  const lit = brdfShader + probeLookup + shader;
+  const lit = brdfShader + probeLookup + mirrorLookup + shader;
   const litGroups = [ctx.globalsLayout, culler.drawLayout, screenLayout, materialLayout];
   const opaque = createPipeline("opaque", lit, litGroups, ["rgba16float"], {
     write: false,
@@ -202,7 +214,11 @@ export function createScene(
     },
   });
 
-  const screenGroupOf = (occlusion: GPUTextureView, reflections: GPUTextureView): GPUBindGroup =>
+  const screenGroupOf = (
+    occlusion: GPUTextureView,
+    reflections: GPUTextureView,
+    mirrored: GPUTextureView,
+  ): GPUBindGroup =>
     device.createBindGroup({
       label: "screen inputs",
       layout: screenLayout,
@@ -210,12 +226,13 @@ export function createScene(
         { binding: 0, resource: occlusion },
         { binding: 1, resource: reflections },
         ...probes.entries,
+        { binding: 5, resource: mirrored },
       ],
     });
   const probes = createProbes(ctx, {
     createView,
     createDrawList: culler.createDrawList,
-    screenGroup: screenGroupOf,
+    screenGroup: (occlusion, reflections) => screenGroupOf(occlusion, reflections, occlusion),
     draw(pass, faceList) {
       pass.setPipeline(captured);
       pass.setBindGroup(3, materialGroup);
@@ -223,6 +240,33 @@ export function createScene(
       stats.drawCalls++;
       sky.drawFace(pass);
     },
+  });
+
+  const mirrorLayout = device.createBindGroupLayout({
+    label: "mirror inputs",
+    entries: probeLayoutEntries(GPUShaderStage.FRAGMENT),
+  });
+  let mirrorGroup: GPUBindGroup;
+  let mirrorProbes = -1; // the probes version in mirrorGroup
+  const mirror = createMirror(ctx, sight, camera, {
+    createView,
+    createDrawList: culler.createDrawList,
+    layouts: [culler.drawLayout, mirrorLayout, materialLayout],
+    code: ctx.common + vertexShader + surfaceShader + brdfShader + probeLookup + mirrorShader,
+    viewProj: globals.viewProj,
+    bind(pass) {
+      if (mirrorProbes !== probes.version) {
+        mirrorProbes = probes.version;
+        mirrorGroup = device.createBindGroup({
+          label: "mirror inputs",
+          layout: mirrorLayout,
+          entries: probes.entries,
+        });
+      }
+      pass.setBindGroup(2, mirrorGroup);
+      pass.setBindGroup(3, materialGroup);
+    },
+    finish: mirrorBeams,
   });
 
   // Views, descriptors and bind groups that depend on the targets.
@@ -251,9 +295,11 @@ export function createScene(
   };
   let screenViews: [GPUTextureView, GPUTextureView];
   let screenGroup: GPUBindGroup;
+  let texturesVersion = 0;
   let held = false;
-  let skyVersion = sky.version;
+  let seenLight = 0;
   let boundProbes = -1; // the probes version in screenGroup
+  let boundMirror = -1; // the mirror's
 
   const feature: Feature = {
     name: "scene",
@@ -291,6 +337,7 @@ export function createScene(
       };
       screenViews = [targets.occlusion.createView(), targets.reflections.createView()];
       boundProbes = -1;
+      mirror.resize(targets);
     },
     passes: {
       // The first slot: every later one sees this frame's matrices.
@@ -304,7 +351,16 @@ export function createScene(
         for (let i = 0; i < 3; i++) forward[i] = -view[i * 4 + 2]!;
         if (history && isCameraCut(eye, previousForward, camera.position, forward)) history = false;
         const required = BatchFlag.visible | BatchFlag.opaque;
-        list.setView(viewProj, previousViewProj, camera.position, required, width, height, history);
+        list.setView(
+          viewProj,
+          previousViewProj,
+          camera.position,
+          required,
+          width,
+          height,
+          history,
+          sight.seen,
+        );
         list.recordEarly(frame.encoder, frame.timestamps("cull"));
         previousViewProj.set(viewProj);
         previousForward.set(forward);
@@ -312,14 +368,14 @@ export function createScene(
         history = true;
         if (geometry.glazed) {
           const wanted = BatchFlag.visible | BatchFlag.transparent;
-          glassList.setView(0, viewProj, camera.position, wanted, 0, true);
+          glassList.setView(0, viewProj, camera.position, wanted, 0, true, sight.seen);
           glassList.record(frame.encoder, 1, frame.timestamps("cull glass"));
         }
       },
       prepass(frame) {
         // After the shadow slot, so that captures see this frame's shadows.
-        if (skyVersion !== sky.version) {
-          skyVersion = sky.version;
+        if (seenLight !== lightVersion()) {
+          seenLight = lightVersion();
           probes.restart();
         }
         if (!held) probes.record(frame, camera.position);
@@ -331,10 +387,14 @@ export function createScene(
         // Again with everything in it, for the next frame.
         pyramid.record(frame.encoder, frame.timestamps("pyramid late"));
       },
+      screen(frame) {
+        stats.drawCalls += mirror.record(frame);
+      },
       opaque(frame) {
-        if (boundProbes !== probes.version) {
+        if (boundProbes !== probes.version || boundMirror !== mirror.version) {
           boundProbes = probes.version;
-          screenGroup = screenGroupOf(...screenViews);
+          boundMirror = mirror.version;
+          screenGroup = screenGroupOf(...screenViews, mirror.view);
         }
         Object.assign(opaqueDesc, frame.timestamps("opaque"));
         const pass = frame.encoder.beginRenderPass(opaqueDesc);
@@ -373,6 +433,7 @@ export function createScene(
       glassList.destroy();
       pyramid.destroy();
       probes.destroy();
+      mirror.destroy();
       rejected.destroy();
       geometry.destroy();
       blanks.albedo.destroy();
@@ -383,10 +444,17 @@ export function createScene(
   return {
     feature,
     setMaterialTextures(textures: MaterialTextures): void {
+      texturesVersion++;
       materialGroup = materialGroupOf(textures);
       probes.restart();
     },
     setReflectionProbes: probes.set,
+    /** Where a probe is captured this frame, if any. */
+    upcomingProbe: () => probes.upcoming(camera.position),
+    setMirror(wanted: Mirror | null): void {
+      sight.mirror = wanted;
+      mirror.update();
+    },
     /** No captures while the light in the scene is not final. */
     holdProbes(hold: boolean): void {
       held = hold;
@@ -404,6 +472,15 @@ export function createScene(
     // For probe and shadow passes: their own lists over the same pieces.
     createDrawList: culler.createDrawList,
     drawLayout: culler.drawLayout,
+    /** Group 3 of pipelines built on surface.wgsl. */
+    materialLayout,
+    get materialGroup(): GPUBindGroup {
+      return materialGroup;
+    },
+    /** Counts up when the static scene looks different. */
+    get pictureVersion(): number {
+      return geometry.staticVersion + texturesVersion;
+    },
     geometry,
   };
 }

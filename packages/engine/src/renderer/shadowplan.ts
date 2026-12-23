@@ -206,7 +206,13 @@ export function createSelection(capacity: number) {
   const selection = {
     chosen,
     count: 0,
-    update({ data, count }: Lights, eye: ArrayLike<number>, target: ArrayLike<number>): void {
+    /** `shown` is 0 for lights that reach nothing on screen. */
+    update(
+      { data, count }: Lights,
+      eye: ArrayLike<number>,
+      target: ArrayLike<number>,
+      shown?: Uint8Array,
+    ): void {
       let fx = target[0]! - eye[0]!;
       let fy = target[1]! - eye[1]!;
       let fz = target[2]! - eye[2]!;
@@ -224,6 +230,7 @@ export function createSelection(capacity: number) {
         const distance = Math.hypot(dx, dy, dz);
         const flagged = data[o + 13]! > 0;
         const wanted =
+          shown?.[l] !== 0 &&
           range > 0.5 &&
           luminance > 0 &&
           distance < 1.5 * range + 10 &&

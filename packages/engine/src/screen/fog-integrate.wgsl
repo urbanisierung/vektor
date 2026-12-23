@@ -15,7 +15,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var transmittance = 1.0;
   var near_edge = 0.0;
   for (var z = 0u; z < size.z; z++) {
-    let far_edge = FOG_NEAR * pow(FOG_FAR / FOG_NEAR, f32(z + 1u) / f32(size.z));
+    let far_edge = FOG_NEAR * pow(fog_far() / FOG_NEAR, f32(z + 1u) / f32(size.z));
     let froxel = textureLoad(froxels, vec3u(id.xy, z), 0);
     let sigma = max(froxel.a, 1e-6);
     let through = exp(-sigma * (far_edge - near_edge) * stretch);

@@ -1,6 +1,6 @@
 //! One drone: a sphere with thrust and drag that levels itself.
 
-use crate::{Solids, World, button};
+use crate::{Solids, World, button, level::Mount};
 use netplay::{
     Input, Reader, Writer,
     glam::{Quat, Vec3},
@@ -8,6 +8,11 @@ use netplay::{
 };
 
 pub const RADIUS: f32 = 0.28;
+/// Ticks in sight until the alarm goes off.
+pub const SEEN: u8 = 15;
+/// Ticks of cloak, and until the next one.
+pub const CLOAK: u8 = 180;
+pub const RECHARGE: u16 = 720;
 const THRUST: f32 = 18.0;
 const DRAG: f32 = 2.2;
 /// Radians of tilt per m/s^2.
@@ -20,6 +25,8 @@ pub struct Drone {
     pub pos: Vec3,
     pub rot: Quat,
     pub vel: Vec3,
+    /// Angular velocity, rad/s.
+    pub spin: Vec3,
     pub yaw: u16,
     pub pitch: i16,
     pub health: u8,
@@ -28,13 +35,16 @@ pub struct Drone {
     pub recharge: u16,
     /// Ticks without control after an EMP.
     pub stunned: u8,
+    /// Ticks in a guard's sight; raises the alarm at SEEN.
+    pub seen: u8,
 }
 
 impl Drone {
-    pub fn at(pos: Vec3) -> Self {
+    pub fn at(start: Mount) -> Self {
         Self {
             alive: true,
-            pos,
+            pos: start.pos,
+            yaw: start.yaw,
             health: 100,
             ..Self::default()
         }
@@ -68,12 +78,14 @@ impl Drone {
         w.vec3(self.pos);
         w.quat(self.rot);
         w.vec3(self.vel);
+        w.vec3(self.spin);
         w.u16(self.yaw);
         w.u16(self.pitch as u16);
         w.u8(self.health);
         w.u8(self.cloak);
         w.u16(self.recharge);
         w.u8(self.stunned);
+        w.u8(self.seen);
     }
 
     pub fn read(r: &mut Reader<'_>) -> Option<Self> {
@@ -82,12 +94,14 @@ impl Drone {
             pos: r.vec3()?,
             rot: r.quat()?,
             vel: r.vec3()?,
+            spin: r.vec3()?,
             yaw: r.u16()?,
             pitch: r.u16()? as i16,
             health: r.u8()?,
             cloak: r.u8()?,
             recharge: r.u16()?,
             stunned: r.u8()?,
+            seen: r.u8()?,
         })
     }
 }

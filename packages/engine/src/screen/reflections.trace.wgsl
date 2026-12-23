@@ -177,8 +177,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let s = unpack_surface(packed, q, textureDimensions(depth_map));
   var radiance = vec4f(0.0);
   var ray = vec4f(0.0);
-  if traced(s) {
-    let p = world_position_of(s);
+  let p = world_position_of(s);
+  if traced(s) && !on_mirror(p, s.normal) {
     let v = normalize(g.camera - p);
     // The second dimension uses another lattice, or the two correlate into visible ribs.
     var xi = vec2f(gradient_noise(vec2f(q)), fract(dot(vec2f(q), vec2f(0.754877666, 0.569840291))));

@@ -84,7 +84,7 @@ export interface BatchDesc {
 
 /**
  * A polished horizontal floor that shows a mirror image of the scene, blurred by its roughness.
- * It takes the place of screen-space reflections within its bounds.
+ * Glass and particles are not in the image. It takes the place of screen-space reflections within its bounds. Tier `low` leaves it to the probes.
  */
 export interface Mirror {
   height: number;
@@ -107,7 +107,10 @@ export interface Portal {
 }
 
 export interface Rooms {
-  /** One entry per portal: 1 lets the view through, 0 is a closed door. Starts all 1. */
+  /**
+   * One entry per portal: 1 lets the view and the light through, 0 is a closed door. Write 0 only once
+   * the door is wholly shut. Starts all 1.
+   */
   readonly open: Uint8Array;
 }
 
@@ -165,7 +168,10 @@ export interface Camera {
   roll: number;
 }
 
-/** One distant light over everything, with shadows. */
+/**
+ * One distant light over everything, with shadows. Static batches with `castsShadow` set the reach of its
+ * shadow maps: turn it off for a distant backdrop. Transparent batches tint the light.
+ */
 export interface Sun {
   /** Unit, from the ground towards the sun. */
   direction: [number, number, number];
@@ -177,7 +183,8 @@ export interface Environment {
   sun: Sun;
   /**
    * Brightness of the procedural daylight sky, 0 for none. It is drawn where nothing else is, lights
-   * what `ambient` would, and is reflected. Its colours follow `sun.direction`.
+   * what `ambient` would, and is reflected. Its colours follow `sun.direction`. It is the strength of the
+   * sun above the atmosphere: natural is a little more than `sun.color`, such as 3.2 with [3, 2.8, 2.5].
    */
   sky: number;
   ambient: [number, number, number];
@@ -317,6 +324,10 @@ export interface Stats {
   drawCalls: number;
   /** Mesh pieces rejected on the GPU before drawing, a few frames old. */
   culled: number;
+  /** Rooms of `setRooms` drawn, in the mirror too. All of them while the camera is outside. */
+  rooms: number;
+  /** Lights that can reach what is drawn. The others cost nothing. */
+  lamps: number;
   /** GPU milliseconds per label, empty without timestamp-query. */
   gpu: Map<string, number>;
 }
@@ -336,11 +347,18 @@ export interface Engine {
   setMaterialTextures(textures: MaterialTextures): void;
   /** Replaces all probes, at most MAX_PROBES. Without any, paint reflects `environment.ambient`. */
   setReflectionProbes(probes: readonly ReflectionProbe[]): void;
+  /**
+   * The box in which daylight is followed as it bounces off the static scene: shade then has the light
+   * and the colour that its surroundings give it. Without it, `sky` lights every surface as if it stood in the
+   * open. Null for none, the default. One box around what players see from inside is right.
+   */
+  setLightVolume(box: { min: Rgb; max: Rgb } | null): void;
   /** Null for none, the default. */
   setMirror(mirror: Mirror | null): void;
   /**
    * Splits the scene for occlusion: a room is drawn when the camera is in it or sees it through open
-   * portals. Outside all rooms everything is drawn. At most MAX_ROOMS.
+   * portals. Outside all rooms everything is drawn. At most MAX_ROOMS. A light belongs to the room it
+   * hangs in and shines on through open portals. With rooms the fog keeps its detail for indoors.
    */
   setRooms(rooms: readonly Room[], portals: readonly Portal[]): Rooms;
   /** Output size in physical pixels. */
