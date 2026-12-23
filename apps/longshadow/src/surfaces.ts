@@ -18,7 +18,7 @@ export interface SurfaceSet {
 
 const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, RUIN];
 /** Pixels per side. A layer takes 2.8 MB at 512 and 11 MB at 1024. */
-const SIZE = 256;
+const SIZE = 512;
 
 /** WGSL of all sets with one `paint`. Those not in `wanted` keep their number and stay white. */
 export function joinSurfaces(
