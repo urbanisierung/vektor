@@ -9,6 +9,9 @@
  */
 import type { Manifest } from "../api";
 import { Space } from "./build";
+import { RIGHTS } from "./rights";
+
+export { PLAYER } from "./rights";
 
 export const DOMAIN = "hyperloaf.example";
 export const REGISTRY = "registry.hyperloaf.example";
@@ -403,4 +406,5 @@ export const BASELINE: readonly Manifest[] = [
   ...Object.entries(CUSTOMERS).flatMap(
     ([name, c]) => customer(name, c.engines, c.version).manifests,
   ),
+  ...RIGHTS,
 ];

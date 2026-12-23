@@ -1,0 +1,283 @@
+/** The kubelets of all nodes: a worker per pod, one step per second. */
+import type { App, Cluster, Manifest, Message, Output, Ref, Reply } from "../api";
+import { generic } from "../apps/generic";
+import { USUAL } from "../apps/programs";
+import { isToolbox, toolbox } from "../apps/toolbox";
+import type { Recorder } from "../control/events";
+import { podAddress } from "../network/addresses";
+import type { Resolved } from "../network/network";
+import { badRequest } from "../server/errors";
+import { isTrue } from "../store/conditions";
+import { type Store, uidOf } from "../store/store";
+import type { Json } from "../util/json";
+import type { Slot, Surroundings } from "./container";
+import { type Image, Images } from "./images";
+import type { Log } from "./logs";
+import { register, RENEW, renew } from "./node";
+import { Worker } from "./pod";
+import type { Target } from "./probe";
+import type { Process } from "./process";
+import { Disks, type Volume } from "./volumes";
+
+type Api = Pick<Cluster, "get" | "list" | "apply" | "patch" | "delete">;
+
+export interface Outside {
+  dial(from: Ref, host: string, port: number, message: Message): Reply;
+  resolve(from: Manifest, host: string): Resolved;
+  /** The API as this service account. */
+  account(namespace: string, name: string): Api;
+}
+
+const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+
+const fail = (stderr: string, code = 1): Output => ({
+  code,
+  stdout: "",
+  stderr: `${stderr}\n`,
+});
+
+export class Kubelet {
+  readonly images: Images;
+  private readonly store: Store;
+  private readonly events: Recorder;
+  private readonly apps: Map<string, App>;
+  private readonly outside: Outside;
+  private readonly disks: Disks;
+  private readonly workers = new Map<string, Worker>();
+  private readonly byAddress = new Map<string, Worker>();
+  /** Per node: its number, how many addresses it gave away, its images. */
+  private readonly nodes = new Map<
+    string,
+    { index: number; used: number; cached: Set<string>; up: boolean }
+  >();
+
+  constructor(store: Store, events: Recorder, apps: readonly App[], outside: Outside) {
+    this.store = store;
+    this.events = events;
+    this.outside = outside;
+    this.apps = new Map(apps.map((a) => [a.image, a]));
+    this.images = new Images(apps);
+    this.disks = new Disks(store);
+    store.listen(({ type, kind, object }) => {
+      if (kind.singular === "pod") this.seePod(type, object);
+      else if (kind.singular === "node") this.seeNode(type, object);
+      else if (kind.singular === "configmap" || kind.singular === "secret") {
+        const what = kind.singular === "secret" ? "secret" : "configMap";
+        for (const w of this.workers.values())
+          if (
+            w.pod.metadata.namespace === object.metadata.namespace &&
+            w.uses(what, object.metadata.name)
+          )
+            w.refreshSoon();
+      }
+    });
+  }
+
+  private seeNode(type: string, node: Manifest): void {
+    const { name } = node.metadata;
+    if (type === "DELETED") {
+      this.nodes.delete(name);
+      return;
+    }
+    const known = this.nodes.get(name) ?? {
+      index: this.nodes.size,
+      used: 0,
+      cached: new Set(),
+      up: true,
+    };
+    this.nodes.set(name, known);
+    register(this.store, node, known.index);
+    const up = !node["status"]?.conditions || isTrue(node, "Ready");
+    // Others have called the pods unready in the meantime.
+    if (up && !known.up)
+      for (const w of this.workers.values()) if (w.pod["spec"].nodeName === name) w.dirty = true;
+    known.up = up;
+  }
+
+  private seePod(type: string, pod: Manifest): void {
+    const uid = uidOf(pod);
+    const worker = this.workers.get(uid);
+    if (type === "DELETED") {
+      worker?.close();
+      this.workers.delete(uid);
+      if (worker) this.byAddress.delete(worker.ip);
+      return;
+    }
+    if (worker) worker.see(pod);
+    else {
+      const node = this.nodes.get(pod["spec"].nodeName);
+      if (!node) return;
+      const made = new Worker(pod, podAddress(node.index, node.used++), this.disks, (w, volumes) =>
+        this.around(w, volumes, node.cached),
+      );
+      this.workers.set(uid, made);
+      this.byAddress.set(made.ip, made);
+    }
+  }
+
+  private around(worker: Worker, volumes: Map<string, Volume>, cached: Set<string>): Surroundings {
+    const { store, events, images, outside } = this;
+    const { namespace, name } = worker.pod.metadata;
+    const node = worker.pod["spec"].nodeName;
+    return {
+      store,
+      events,
+      images,
+      cached,
+      node,
+      volumes,
+      world: {
+        now: () => store.now,
+        pod: () => worker.pod,
+        dial: (host, port, message) =>
+          outside.dial(`${namespace}/pod/${name}`, host, port, message),
+        resolve: (host) => outside.resolve(worker.pod, host),
+        api: outside.account(namespace!, worker.pod["spec"].serviceAccountName),
+      },
+      target: (slot) => this.target(worker, slot),
+      appOf: (image, command) => this.appOf(image, command),
+      finds: (process, program) => this.finds(process, program),
+      run: (process, argv, stdin) => this.run(process, argv, stdin),
+    };
+  }
+
+  private appOf(image: Image, command: readonly string[] | undefined): App {
+    const app = this.apps.get(image.name) ?? (isToolbox(image) ? toolbox(image.name) : generic);
+    if (!command || runs(app, base(command[0]!))) return app;
+    // The image's own program does not run, but the others in it are there.
+    return { ...toolbox(image.name), ...(app.programs && { programs: app.programs }) };
+  }
+
+  private target(worker: Worker, slot: Slot): Target {
+    return {
+      ip: worker.ip,
+      dial: (port, message) => this.serve(worker, port, message),
+      exec: (argv) => {
+        const { code, stdout, stderr } = this.run(slot.process!, argv, "");
+        return { code, text: stdout + stderr };
+      },
+      port: (port) =>
+        typeof port === "number"
+          ? port
+          : (slot.spec.ports?.find((p: Json) => p.name === port)?.containerPort ?? Number(port)),
+    };
+  }
+
+  step(): void {
+    if (this.store.now % RENEW === 1)
+      for (const [name, { up }] of this.nodes) if (up) renew(this.store, name);
+    // Pods come and go while they work.
+    for (const worker of this.workers.values())
+      if (this.nodes.get(worker.pod["spec"].nodeName)?.up) worker.step();
+  }
+
+  /** The pod with this address, running or not. */
+  at(ip: string): Worker | undefined {
+    return this.byAddress.get(ip);
+  }
+  of(pod: Manifest): Worker | undefined {
+    return this.workers.get(uidOf(pod));
+  }
+
+  /** A connection that has arrived at the pod. */
+  serve(worker: Worker, port: number, message: Message): Reply {
+    if (!this.nodes.get(worker.pod["spec"].nodeName)?.up) return { error: "timeout" };
+    for (const { process } of worker.slots) {
+      if (!process || process.exitCode !== undefined) continue;
+      const reply = process.app.serve?.(process, port, message);
+      if (reply) return reply;
+    }
+    return { error: "refused" };
+  }
+
+  private slotOf(pod: Manifest, container: string | undefined): Slot | undefined {
+    const slots = this.of(pod)?.slots;
+    return container ? slots?.find((s) => s.spec.name === container) : slots?.find((s) => !s.init);
+  }
+
+  /** Throws what `kubectl logs` prints when there is no log. */
+  logOf(pod: Manifest, container: string | undefined, previous: boolean): Log {
+    const { name } = pod.metadata;
+    const all: Json[] = [...pod["spec"].containers, ...(pod["spec"].initContainers ?? [])];
+    if (!container && pod["spec"].containers.length > 1)
+      throw badRequest(
+        `a container name must be specified for pod ${name}, choose one of: [${all.map((c) => c.name).join(" ")}]`,
+      );
+    const wanted = container ?? all[0].name;
+    if (!all.some((c) => c.name === wanted))
+      throw badRequest(`container ${wanted} is not valid for pod ${name}`);
+    const slot = this.slotOf(pod, wanted);
+    const log = slot?.log(previous);
+    if (log) return log;
+    if (previous)
+      throw badRequest(`previous terminated container "${wanted}" in pod "${name}" not found`);
+    const reason = slot?.state.waiting?.reason;
+    if (!reason) throw badRequest(`pod ${name} does not have a host assigned`);
+    const pulling = /ImagePull/.test(reason);
+    throw badRequest(
+      `container "${wanted}" in pod "${name}" is waiting to start: ${pulling ? "trying and failing to pull image" : reason}`,
+    );
+  }
+
+  exec(
+    pod: Manifest,
+    container: string | undefined,
+    argv: readonly string[],
+    stdin: string,
+  ): Output {
+    const slot = this.slotOf(pod, container);
+    if (container && !slot && this.of(pod))
+      return fail(
+        `Error from server (BadRequest): container ${container} is not valid for pod ${pod.metadata.name}`,
+      );
+    if (!this.nodes.get(pod["spec"].nodeName)?.up && slot)
+      return fail(
+        `Error from server: error dialing backend: dial tcp ${pod["status"]?.hostIP}:10250: connect: no route to host`,
+      );
+    if (/Succeeded|Failed/.test(pod["status"]?.phase))
+      return fail(
+        `error: cannot exec into a container in a completed pod; current phase is ${pod["status"].phase}`,
+      );
+    if (!slot?.process)
+      return fail(
+        `error: Internal error occurred: unable to upgrade connection: container not found ("${slot?.spec.name ?? container ?? pod["spec"].containers[0].name}")`,
+      );
+    return this.run(slot.process, argv, stdin);
+  }
+
+  private finds(process: Process, program: string): boolean {
+    const name = base(program);
+    return name in USUAL || Boolean(process.app.programs?.[name]) || runs(process.app, name);
+  }
+
+  private run(process: Process, argv: readonly string[], stdin: string): Output {
+    const [program = "", ...args] = argv;
+    const name = base(program);
+    const own = process.app.programs?.[name];
+    if (own) return own(process, args, stdin);
+    const usual = USUAL[name];
+    if (usual) return usual(process, args, stdin);
+    const why = program.includes("/")
+      ? `stat ${program}: no such file or directory`
+      : "executable file not found in $PATH";
+    return {
+      code: 126,
+      stdout: "",
+      stderr: `OCI runtime exec failed: exec failed: unable to start container process: exec: "${program}": ${why}: unknown\n`,
+    };
+  }
+
+  usage(pod: Manifest): { name: string; cpu: number; memory: number }[] {
+    return (this.of(pod)?.running ?? []).map((s) => ({ name: s.spec.name, ...s.process!.usage }));
+  }
+}
+
+/** Whether `command` names the image's own program, so that the app goes on working. */
+export function runs(app: App, name: string): boolean {
+  const own = base(app.image);
+  return (
+    name.startsWith(own) ||
+    own.startsWith(name) ||
+    /^(java|node|python3?|tini|docker-entrypoint\.sh)$/.test(name)
+  );
+}

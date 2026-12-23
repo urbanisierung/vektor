@@ -1,0 +1,316 @@
+/** The API server: from an HTTP request to what kubectl reads. */
+import type { HttpReply } from "@vektor/kubectl";
+import type { Manifest } from "../api";
+import { AGGREGATED, discover } from "../discovery/discovery";
+import { openapi } from "../discovery/openapi";
+import { APPLY, patched } from "../patch";
+import { authorize, type User, userOf } from "../rbac/authorize";
+import type { DeleteOptions } from "../store/deletion";
+import { apiVersion, type Kind } from "../store/kinds";
+import { uidOf } from "../store/store";
+import type { Json } from "../util/json";
+import { badRequest, notFound, statusOf, StatusError } from "./errors";
+import { hasMetrics, metrics } from "./metrics";
+import { getOne, list, watch } from "./read";
+import { json, type Request, type Response, text } from "./request";
+import { REVIEWS } from "./reviews";
+import { Pipe } from "./stream";
+import { type Services, SUBRESOURCES } from "./subresources";
+
+const VERSION = {
+  major: "1",
+  minor: "38",
+  emulationMajor: "1",
+  emulationMinor: "38",
+  minCompatibilityMajor: "1",
+  minCompatibilityMinor: "37",
+  gitVersion: "v1.38.0",
+  gitCommit: "70a57e0c0a57e2b0a57e4a7e1bada55c0ffee000",
+  gitTreeState: "clean",
+  buildDate: "2026-12-09T14:00:00Z",
+  goVersion: "go1.26.0",
+  compiler: "gc",
+  platform: "linux/amd64",
+};
+
+interface Target {
+  kind: Kind;
+  namespace: string | undefined;
+  name: string | undefined;
+  subresource: string | undefined;
+}
+
+export class Server {
+  private readonly services: Services;
+  constructor(services: Services) {
+    this.services = services;
+  }
+
+  async request(
+    method: string,
+    uri: string,
+    headers: Record<string, string>,
+    body: string,
+  ): Promise<HttpReply> {
+    const { code, type, body: reply } = this.handle(method, uri, headers, body);
+    if (reply instanceof Pipe) return { status: code, type, body: reply.body };
+    const pipe = new Pipe();
+    pipe.write(typeof reply === "string" ? reply : JSON.stringify(reply));
+    pipe.end();
+    return { status: code, type, body: pipe.body };
+  }
+
+  handle(method: string, uri: string, headers: Record<string, string>, body: string): Response {
+    const [path = "", query] = uri.split("?");
+    try {
+      const user = this.userOf(headers);
+      return this.route({
+        method,
+        path: path.replace(/\/$/, "") || "/",
+        query: new URLSearchParams(query),
+        headers,
+        body,
+        user,
+      });
+    } catch (error) {
+      const { code, body: status } = statusOf(
+        error instanceof SyntaxError
+          ? badRequest(`couldn't decode the body: ${error.message}`)
+          : error,
+      );
+      return json(status, code);
+    }
+  }
+
+  /** `--as` and `--as-group`: for those who may. */
+  private userOf(headers: Record<string, string>): User {
+    const user = userOf(headers["authorization"]);
+    const name = headers["impersonate-user"];
+    if (!name) return user;
+    authorize(this.services.store, user, {
+      verb: "impersonate",
+      group: "",
+      resource: "users",
+      namespace: "",
+      name,
+    });
+    const other = userOf(name);
+    const groups = headers["impersonate-group"]?.split(",") ?? [];
+    return { ...other, groups: [...groups, ...other.groups] };
+  }
+
+  private route(r: Request): Response {
+    const { store, kubelet } = this.services;
+    const { path } = r;
+    if (r.body && r.headers["content-type"]?.includes("protobuf"))
+      throw new StatusError(
+        415,
+        "UnsupportedMediaType",
+        "the body of the request was in an unknown format - accepted media types include: application/json",
+      );
+    if (path === "/version") return json(VERSION);
+    if (/^\/(healthz|livez|readyz)(\/|$)/.test(path)) return text("ok");
+    if (r.user.name === "system:anonymous")
+      throw new StatusError(
+        403,
+        "Forbidden",
+        `forbidden: User "system:anonymous" cannot ${r.method.toLowerCase()} path "${path}"`,
+      );
+    if (path.startsWith("/openapi")) return this.known(openapi(store, path));
+    if (/^\/(api(\/v1)?|apis(\/[^/]+){0,2})$/.test(path)) {
+      const accept = r.headers["accept"] ?? "";
+      const found = discover(store, path, accept, hasMetrics(store));
+      return json(
+        this.known(found).body,
+        200,
+        found.kind === "APIGroupDiscoveryList" ? AGGREGATED : undefined,
+      );
+    }
+    const [, group, plural] =
+      /^\/apis\/(authentication|authorization)\.k8s\.io\/v1\/(\w+)$/.exec(path) ?? [];
+    if (plural && r.method === "POST" && REVIEWS[plural])
+      return this.review(plural, `${group}.k8s.io/v1`, r);
+    if (path.startsWith("/apis/metrics.k8s.io/")) {
+      const [, namespace = "", resource = "", name] =
+        /v1beta1\/(?:namespaces\/([^/]+)\/)?(\w+)(?:\/(.+))?$/.exec(path) ?? [];
+      authorize(store, r.user, {
+        verb: name ? "get" : "list",
+        group: "metrics.k8s.io",
+        resource,
+        namespace,
+        name,
+      });
+      return this.known(metrics(store, kubelet, path, r.query));
+    }
+    return this.resource(this.target(path), r);
+  }
+
+  private known(found: Json | null): Response {
+    if (found) return json(found);
+    throw new StatusError(404, "NotFound", "the server could not find the requested resource", {});
+  }
+
+  private review(plural: string, version: string, r: Request): Response {
+    const asked = JSON.parse(r.body);
+    const status = REVIEWS[plural]!(this.services.store, r.user, asked);
+    return json({ ...asked, apiVersion: asked.apiVersion ?? version, status }, 201);
+  }
+
+  private target(path: string): Target {
+    const [, gv = "", rest = ""] =
+      /^\/(?:api\/(?=v1)|apis\/)(v1|[^/]+\/[^/]+)\/(.+)$/.exec(path) ?? [];
+    const parts = rest.split("/").map(decodeURIComponent);
+    let namespace: string | undefined;
+    if (parts[0] === "namespaces" && parts.length > 2 && !/^(status|finalize)$/.test(parts[2]!))
+      namespace = parts.splice(0, 2)[1];
+    const [plural = "", name, subresource] = parts;
+    const kind = this.services.store.kinds.served(gv, plural);
+    if (!kind || (name !== undefined && kind.namespaced && namespace === undefined))
+      this.known(null);
+    return { kind: kind!, namespace, name, subresource };
+  }
+
+  private allow(
+    user: User,
+    verb: string,
+    { kind, namespace = "", name, subresource }: Target,
+  ): void {
+    authorize(this.services.store, user, {
+      verb,
+      group: kind.group,
+      resource: kind.plural,
+      subresource,
+      // For a Namespace itself, a RoleBinding in it counts, too.
+      namespace: kind.singular === "namespace" ? (name ?? "") : namespace,
+      name,
+    });
+  }
+
+  private resource(target: Target, r: Request): Response {
+    const { store, objects } = this.services;
+    const { kind, namespace, name, subresource } = target;
+    const dryRun = r.query.get("dryRun") === "All";
+    if (subresource) return this.subresource(target, r);
+    switch (r.method) {
+      case "GET": {
+        const watching = /^(true|1)$/.test(r.query.get("watch") ?? "");
+        this.allow(r.user, watching ? "watch" : name ? "get" : "list", target);
+        if (watching) return watch(store, kind, namespace, name, r);
+        if (!name) return list(store, kind, namespace, r);
+        return getOne(store, kind, objects.read(kind, namespace, name), r);
+      }
+      case "POST":
+        this.allow(r.user, "create", target);
+        return json(objects.create(this.read(target, r), { dryRun }), 201);
+      case "PUT": {
+        this.allow(r.user, "update", target);
+        return json(objects.replace(this.read(target, r), { dryRun }));
+      }
+      case "PATCH":
+        return this.patch(target, r, dryRun);
+      case "DELETE":
+        return this.delete(target, r, dryRun);
+      default:
+        throw new StatusError(
+          405,
+          "MethodNotAllowed",
+          "the server does not allow this method on the requested resource",
+        );
+    }
+  }
+
+  /** The object in the body, which must fit the path. */
+  private read({ kind, namespace, name }: Target, r: Request): Manifest {
+    const object: Manifest = JSON.parse(r.body);
+    object.apiVersion ??= apiVersion(kind);
+    object.kind ??= kind.kind;
+    object.metadata ??= {} as Manifest["metadata"];
+    const { metadata } = object;
+    if (namespace !== undefined) {
+      if (metadata.namespace && metadata.namespace !== namespace)
+        throw badRequest(
+          `the namespace of the provided object does not match the namespace sent on the request`,
+        );
+      metadata.namespace = namespace;
+    }
+    if (name !== undefined && metadata.name !== name)
+      throw badRequest(
+        `the name of the object (${metadata.name}) does not match the name on the URL (${name})`,
+      );
+    return object;
+  }
+
+  private patch(target: Target, r: Request, dryRun: boolean): Response {
+    const { store, objects } = this.services;
+    const { kind, namespace, name = "" } = target;
+    const type = r.headers["content-type"] ?? "";
+    this.allow(r.user, "patch", target);
+    const old = store.get(kind.singular, namespace, name);
+    if (!old && type.startsWith(APPLY)) {
+      this.allow(r.user, "create", target);
+      return json(objects.create(this.read(target, r), { dryRun }), 201);
+    }
+    if (!old) throw notFound(kind, name);
+    const next = patched(old, type, JSON.parse(r.body), kind.custom);
+    return json(objects.replace(next, { dryRun }));
+  }
+
+  private delete(target: Target, r: Request, dryRun: boolean): Response {
+    const { store, objects } = this.services;
+    const { kind, namespace, name } = target;
+    this.allow(r.user, name ? "delete" : "deletecollection", target);
+    const asked: Json = r.body ? JSON.parse(r.body) : {};
+    const grace = asked.gracePeriodSeconds ?? r.query.get("gracePeriodSeconds");
+    const options: DeleteOptions = {
+      ...(grace !== undefined && grace !== null && { grace: Number(grace) }),
+      propagation: asked.propagationPolicy ?? r.query.get("propagationPolicy") ?? undefined,
+    };
+    const success = { kind: "Status", apiVersion: "v1", metadata: {}, status: "Success" };
+    if (!name) {
+      const found = list(store, kind, namespace, { ...r, headers: {} }).body as Json;
+      if (!dryRun) for (const o of found.items) objects.delete(kind, o, options);
+      return json(success);
+    }
+    const object = objects.read(kind, namespace, name);
+    const uid = asked.preconditions?.uid;
+    if (uid && uid !== uidOf(object))
+      throw new StatusError(
+        409,
+        "Conflict",
+        `Precondition failed: UID in precondition: ${uid}, UID in object meta: ${uidOf(object)}`,
+      );
+    if (!dryRun && !asked.dryRun?.length) objects.delete(kind, object, options);
+    const left = store.get(kind.singular, namespace, name);
+    if (left && uidOf(left) === uidOf(object)) return json(left);
+    return json({
+      ...success,
+      details: {
+        name,
+        ...(kind.group && { group: kind.group }),
+        kind: kind.plural,
+        uid: uidOf(object),
+      },
+    });
+  }
+
+  private subresource(target: Target, r: Request): Response {
+    const { kind, namespace, name = "", subresource = "" } = target;
+    const { store, objects } = this.services;
+    if (subresource === "finalize" && kind.singular === "namespace") {
+      this.allow(r.user, "update", target);
+      return json(
+        store.update({ ...JSON.parse(r.body), metadata: objects.read(kind, "", name).metadata }),
+      );
+    }
+    const handler = SUBRESOURCES[subresource];
+    if (!handler || !kind.subresources.includes(subresource)) return this.known(null);
+    const verbs: Record<string, string> = {
+      GET: "get",
+      POST: "create",
+      PUT: "update",
+      PATCH: "patch",
+    };
+    this.allow(r.user, verbs[r.method] ?? r.method.toLowerCase(), target);
+    return handler(this.services, kind, objects.read(kind, namespace, name), r);
+  }
+}

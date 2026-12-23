@@ -1,2 +1,6 @@
 export * from "./api";
-export { BASELINE, CUSTOMERS, customer, DOMAIN, NODES, REGISTRY } from "./baseline";
+export { APPS } from "./apps";
+export { BASELINE, CUSTOMERS, customer, DOMAIN, NODES, PLAYER, REGISTRY } from "./baseline";
+export { createCluster } from "./cluster";
+export { START } from "./util/time";
+export { createTerminal, type TerminalOptions } from "./shell";

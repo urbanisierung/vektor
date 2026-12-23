@@ -1,0 +1,135 @@
+import type { Manifest } from "../api";
+import type { Kubelet } from "../kubelet/kubelet";
+import { ACCOUNT } from "../rbac/authorize";
+import type { Kind } from "../store/kinds";
+import { patched } from "../patch";
+import { disruption } from "../control/disruption";
+import type { Store } from "../store/store";
+import { selector } from "../tables/column";
+import type { Json } from "../util/json";
+import { iso } from "../util/time";
+import { StatusError } from "./errors";
+import type { Objects } from "./objects";
+import { json, type Request, type Response, text } from "./request";
+import { Pipe } from "./stream";
+
+export interface Services {
+  store: Store;
+  objects: Objects;
+  kubelet: Kubelet;
+}
+
+type Handler = (s: Services, kind: Kind, object: Manifest, r: Request) => Response;
+
+/** Of all kinds; `kind.subresources` says which one has what. */
+export const SUBRESOURCES: Record<string, Handler> = {
+  status(s, kind, object, r) {
+    if (r.method === "GET") return json(object);
+    return json(s.objects.replace(changed(object, kind, r), { subresource: "status" }));
+  },
+
+  scale(s, kind, object, r) {
+    const scale = scaleOf(object);
+    if (r.method === "GET") return json(scale);
+    const next = changed(scale, kind, r);
+    const { resourceVersion } = next.metadata;
+    const written = s.objects.replace(
+      {
+        ...object,
+        metadata: { ...object.metadata, resourceVersion },
+        spec: { ...object["spec"], replicas: next["spec"].replicas ?? 0 },
+      },
+      { dryRun: r.query.get("dryRun") === "All" },
+    );
+    return json(scaleOf(written));
+  },
+
+  log({ store, kubelet }, _kind, pod, { query }) {
+    const lines = kubelet.logOf(
+      pod,
+      query.get("container") ?? undefined,
+      query.get("previous") === "true",
+    );
+    const since = query.get("sinceSeconds");
+    const stamps = query.get("timestamps") === "true";
+    const print = (l: { at: number; text: string }): string =>
+      `${stamps ? `${iso(l.at).replace("Z", ".000000000Z")} ` : ""}${l.text}\n`;
+    let old = lines.lines.filter((l) => !since || l.at >= store.now - Number(since));
+    const tail = query.get("tailLines");
+    if (tail !== null) old = Number(tail) ? old.slice(-Number(tail)) : [];
+    let start = old.map(print).join("");
+    const limit = query.get("limitBytes");
+    if (limit) start = start.slice(0, Number(limit));
+    if (query.get("follow") !== "true" || lines.closed) return text(start);
+    const pipe = new Pipe();
+    pipe.write(start);
+    pipe.onClose = lines.listen((line) => (line ? pipe.write(print(line)) : pipe.end()));
+    return { code: 200, type: "text/plain", body: pipe };
+  },
+
+  eviction({ store, objects }, kind, pod, r) {
+    const options = r.body ? JSON.parse(r.body).deleteOptions : undefined;
+    for (const budget of store.list("poddisruptionbudget", pod.metadata.namespace)) {
+      const { covers, allowed, healthy, needed } = disruption(store, budget, pod);
+      if (!covers || allowed > 0) continue;
+      const { name } = budget.metadata;
+      throw new StatusError(
+        429,
+        "TooManyRequests",
+        "Cannot evict pod as it would violate the pod's disruption budget.",
+        {
+          causes: [
+            {
+              reason: "DisruptionBudget",
+              message: `The disruption budget ${name} needs ${needed} healthy pods and has ${healthy} currently`,
+            },
+          ],
+        },
+      );
+    }
+    objects.delete(kind, pod, { grace: options?.gracePeriodSeconds });
+    return json(
+      { kind: "Status", apiVersion: "v1", metadata: {}, status: "Success", code: 201 },
+      201,
+    );
+  },
+
+  /** Not the real protocol: the reply is an `Output`. RBAC has been asked by then. */
+  exec({ kubelet }, _kind, pod, { query, body }) {
+    const argv = query.getAll("command");
+    return json(kubelet.exec(pod, query.get("container") ?? undefined, argv, body));
+  },
+
+  token({ store }, _kind, account, { body }) {
+    const seconds = JSON.parse(body || "{}").spec?.expirationSeconds ?? 3600;
+    return json(
+      {
+        kind: "TokenRequest",
+        apiVersion: "authentication.k8s.io/v1",
+        metadata: { name: account.metadata.name, namespace: account.metadata.namespace },
+        status: {
+          token: `${ACCOUNT}${account.metadata.namespace}:${account.metadata.name}`,
+          expirationTimestamp: iso(store.now + seconds),
+        },
+      },
+      201,
+    );
+  },
+};
+
+const changed = (object: Manifest, kind: Kind, r: Request): Manifest =>
+  r.method === "PATCH"
+    ? patched(object, r.headers["content-type"] ?? "", JSON.parse(r.body), kind.custom)
+    : JSON.parse(r.body);
+
+function scaleOf(object: Manifest): Manifest {
+  const { name, namespace, uid, resourceVersion, creationTimestamp } = object.metadata;
+  const status: Json = object["status"];
+  return {
+    kind: "Scale",
+    apiVersion: "autoscaling/v1",
+    metadata: { name, namespace: namespace!, uid, resourceVersion, creationTimestamp },
+    spec: { replicas: object["spec"].replicas },
+    status: { replicas: status?.replicas ?? 0, selector: selector(object["spec"].selector) },
+  };
+}

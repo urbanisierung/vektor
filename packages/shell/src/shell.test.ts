@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vite-plus/test";
 import { solidsMesh } from "./boxes";
-import { createOnline, type Session } from "./run";
-import { packControls, Status } from "./sim";
+import { createOnline, type Session, simOf } from "./run";
+import { packControls, type Sim, Status } from "./sim";
 
 test("controls match the Rust bit layout", () => {
   const out = new Uint32Array(2);
@@ -68,4 +68,9 @@ test("online play joins, sends and says what is wrong", () => {
   online.pump();
   expect(session.notice).toContain("Reload");
   expect(net.close).toHaveBeenCalledOnce();
+});
+
+test("a game may bring its own simulation", async () => {
+  const sim = {} as Sim;
+  expect(await simOf({ sim: () => Promise.resolve(sim) })).toBe(sim);
 });

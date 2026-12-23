@@ -73,12 +73,25 @@ writeFileSync(
   'package editor\n\nimport "vektor/kubectl/host"\n\nfunc (e Editor) Launch(path string) error { return host.Edit(path) }\n',
 );
 
+const V = "k8s.io/component-base/version";
+const version = [
+  ["gitVersion", "v1.38.0"],
+  ["gitMajor", "1"],
+  ["gitMinor", "38"],
+  ["buildDate", "2026-12-16T20:00:00Z"],
+]
+  .map(([name, value]) => `-X ${V}.${name}=${value}`)
+  .join(" ");
 const wasm = join(dist, "kubectl.wasm");
-execFileSync("go", ["build", "-mod=vendor", "-trimpath", "-ldflags=-s -w", "-o", wasm, "."], {
-  cwd: work,
-  env: { ...process.env, GOOS: "js", GOARCH: "wasm" },
-  stdio: "inherit",
-});
+execFileSync(
+  "go",
+  ["build", "-mod=vendor", "-trimpath", `-ldflags=-s -w ${version}`, "-o", wasm, "."],
+  {
+    cwd: work,
+    env: { ...process.env, GOOS: "js", GOARCH: "wasm" },
+    stdio: "inherit",
+  },
+);
 const packed = gzipSync(readFileSync(wasm), { level: constants.Z_BEST_COMPRESSION });
 // Cloudflare Pages refuses files above 25 MiB.
 if (packed.length > 24.5 * 2 ** 20) throw new Error(`kubectl.wasm.gz: ${packed.length} bytes`);

@@ -37,6 +37,16 @@ export interface Material {
   porosity?: number;
   /** Below 1 the batch draws in the transparent slot. Default 1. */
   opacity?: number;
+  /** Albedo from this picture by mesh UV; with `emissive` it glows as a screen does. */
+  picture?: Picture;
+}
+
+/** An image on a surface: a note, a screen, a page. Does nothing visible yet. */
+export interface Picture {
+  readonly width: number;
+  readonly height: number;
+  /** Copies `source`, which has the size of the picture. Call it only when the image changed. */
+  update(source: OffscreenCanvas | ImageBitmap): void;
 }
 
 /**
@@ -342,6 +352,8 @@ export interface Engine {
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
   addMaterial(material: Material): MaterialId;
+  /** For `Material.picture`. Black until the first `update`. */
+  createPicture(width: number, height: number): Picture;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;

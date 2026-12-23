@@ -24,6 +24,8 @@ func main() {
 		WithWrapConfigFn(func(c *rest.Config) *rest.Config {
 			c.Wrap(host.Transport)
 			c.QPS = -1
+			// Not protobuf: bodies cross to JavaScript as text.
+			c.ContentType, c.AcceptContentTypes = "application/json", "application/json"
 			return c
 		})
 	command := cmd.NewDefaultKubectlCommandWithArgs(cmd.KubectlOptions{

@@ -1,0 +1,74 @@
+/** Who may do what on a good day. */
+import type { Manifest } from "../api";
+
+/** The player's name in RBAC. */
+export const PLAYER = "you";
+
+const API = "rbac.authorization.k8s.io";
+const READ = ["get", "list", "watch"];
+
+const role = (name: string, rules: object[]): Manifest => ({
+  apiVersion: `${API}/v1`,
+  kind: "ClusterRole",
+  metadata: { name },
+  rules,
+});
+/** In the whole cluster, or in one namespace. */
+const bind = (name: string, to: string, subject: object, namespace?: string): Manifest => ({
+  apiVersion: `${API}/v1`,
+  kind: namespace ? "RoleBinding" : "ClusterRoleBinding",
+  metadata: { name, ...(namespace && { namespace }) },
+  roleRef: { apiGroup: API, kind: "ClusterRole", name: to },
+  subjects: [subject],
+});
+const player = { apiGroup: API, kind: "User", name: PLAYER };
+
+export const RIGHTS: readonly Manifest[] = [
+  role("loaf-operator", [
+    {
+      apiGroups: ["hyperloaf.example"],
+      resources: ["loaves", "loaves/status"],
+      verbs: [...READ, "patch", "update"],
+    },
+    {
+      apiGroups: ["", "apps", "batch", "networking.k8s.io"],
+      resources: [
+        "namespaces",
+        "configmaps",
+        "secrets",
+        "services",
+        "persistentvolumeclaims",
+        "deployments",
+        "statefulsets",
+        "cronjobs",
+        "ingresses",
+      ],
+      verbs: [...READ, "create", "patch", "update"],
+    },
+  ]),
+  bind("loaf-operator", "loaf-operator", {
+    kind: "ServiceAccount",
+    name: "loaf-operator",
+    namespace: "loaf-system",
+  }),
+  // First day on call: look at everything but secrets, work on the console. The rest is given in a `Talk`.
+  role("oncall", [
+    { apiGroups: [""], resources: ["nodes", "persistentvolumes", "namespaces"], verbs: READ },
+    {
+      apiGroups: [
+        "storage.k8s.io",
+        "scheduling.k8s.io",
+        "apiextensions.k8s.io",
+        "hyperloaf.example",
+        "metrics.k8s.io",
+        "networking.k8s.io",
+      ],
+      resources: ["*"],
+      verbs: READ,
+    },
+    { apiGroups: [API], resources: ["*"], verbs: READ },
+  ]),
+  bind("oncall", "oncall", player),
+  bind("oncall-view", "view", player),
+  bind("oncall-edit", "edit", player, "console"),
+];

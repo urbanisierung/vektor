@@ -1,0 +1,461 @@
+/**
+ * The building as data. Metres, y up; front is +Z, right is +X. A yaw of 0 looks along -Z and grows to
+ * the left. Between neighbouring rooms are `GAP` metres of wall; `solids.ts` makes the walls.
+ */
+import type { Place, TerminalId } from "@vektor/incidents";
+
+export type V3 = readonly [number, number, number];
+/** Areas that are no `Place`: ways between places. */
+export type Hall = "spine" | "upper" | "stairs" | "deadend";
+export type AreaId = Place | Hall;
+export type Side = "north" | "east" | "south" | "west";
+
+export interface Spot {
+  /** Unique within its area: "terminal", "shelf", "board", … */
+  name: string;
+  /** Where a person stands (feet) and looks to. The thing itself is `REACH` ahead, see `ahead`. */
+  at: V3;
+  yaw: number;
+  /** There is a machine here. The same id at two spots is the same machine. */
+  terminal?: TerminalId;
+}
+
+export interface Box {
+  min: V3;
+  max: V3;
+  /** About the vertical through its centre. */
+  yaw?: number;
+}
+
+export interface Furniture extends Box {
+  kind: "furniture" | "glass";
+}
+
+export interface Area<Id extends AreaId = AreaId> extends Box {
+  id: Id;
+  title: string;
+  /** Linear colour of the walls. */
+  color: V3;
+  /** Brightness of its lamps, default 1. */
+  light?: number;
+  /** Under the open sky, with a parapet where there is no door. */
+  open?: boolean;
+  spots: readonly Spot[];
+  furniture?: readonly Furniture[];
+}
+
+export const GAP = 0.3;
+export const REACH = 0.9;
+const [N, W, S, E] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+/** Floor heights. */
+const UP = 4;
+const ROOF = 8;
+
+const spot = (
+  name: string,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  terminal?: TerminalId,
+): Spot => ({ name, at: [x, y, z], yaw, ...(terminal && { terminal }) });
+const block = (min: V3, max: V3): Furniture => ({ kind: "furniture", min, max });
+const pane = (min: V3, max: V3): Furniture => ({ kind: "glass", min, max });
+
+/** The glass rooms of the customers' wing: x from, x to. All go from z 11 to the front wall. */
+export const GLASS_ROOMS = {
+  "loaf-grandma": [-29.7, -22.7],
+  "loaf-megacorp": [-22.6, -15.4],
+  "loaf-orbit": [-15.3, -8.3],
+} as const;
+
+export const PLACE_PLAN: readonly Area<Place>[] = [
+  {
+    id: "lobby",
+    title: "Lobby (Ingress)",
+    min: [-8, 0, 2.3],
+    max: [8, 7.7, 22.2],
+    color: [0.5, 0.52, 0.55],
+    spots: [
+      spot("entrance", 0, 0, 20, N),
+      spot("terminal", 5, 0, 21, S, "bastion"),
+      spot("shelf", -6.8, 0, 14, W),
+      spot("board", 6.8, 0, 14, E),
+    ],
+    furniture: [block([-2.5, 0, 11], [2.5, 1.1, 12])],
+  },
+  {
+    id: "console",
+    title: "Console Hall",
+    min: [8.3, 0, 2.3],
+    max: [29.7, 3.7, 22.2],
+    color: [0.16, 0.3, 0.55],
+    spots: [
+      spot("terminal", 28.5, 0, 12, E, "bastion"),
+      spot("database", 12, 0, 21, S, "database"),
+      spot("shelf", 20, 0, 21, S),
+      spot("board", 16, 0, 3.5, N),
+    ],
+  },
+  {
+    id: "customers",
+    title: "Customers' Wing",
+    min: [-29.7, 0, 2.3],
+    max: [-8.3, 3.7, 22.2],
+    color: [0.5, 0.4, 0.2],
+    spots: [
+      spot("terminal", -28.5, 0, 6, W, "bastion"),
+      spot("grandma", -26.2, 0, 21, S),
+      spot("megacorp", -19, 0, 21, S, "database"),
+      spot("orbit", -11.8, 0, 21, S),
+      spot("shelf", -13, 0, 3.5, N),
+      spot("board", -18, 0, 3.5, N),
+    ],
+    furniture: [
+      ...Object.values(GLASS_ROOMS).flatMap(([from, to]) => {
+        const middle = (from + to) / 2;
+        return [
+          pane([from, 0, 10.9], [middle - 0.8, 3.7, 11]),
+          pane([middle + 0.8, 0, 10.9], [to, 3.7, 11]),
+        ];
+      }),
+      pane([-22.7, 0, 10.9], [-22.6, 3.7, 22.2]),
+      pane([-15.4, 0, 10.9], [-15.3, 3.7, 22.2]),
+    ],
+  },
+  {
+    id: "nodes",
+    title: "Nodes Hall",
+    min: [-29.7, 0, -22.2],
+    max: [-12.3, 7.7, -2.3],
+    color: [0.1, 0.2, 0.26],
+    light: 0.7,
+    spots: [
+      spot("terminal", -28.5, 0, -12, W, "node"),
+      spot("shelf", -13.5, 0, -14, E),
+      spot("board", -24, 0, -3.5, S),
+    ],
+    // Six racks: control-1, node-1 … node-5, see `RACKS`.
+    furniture: [-26, -21, -16].flatMap((x) =>
+      [-18, -9.5].map((z) => block([x - 1, 0, z - 1.6], [x + 1, 2.4, z + 1.6])),
+    ),
+  },
+  {
+    id: "platform",
+    title: "Platform",
+    min: [-7.4, 0, -14],
+    max: [9, 3.7, -2.3],
+    color: [0.45, 0.2, 0.1],
+    spots: [
+      spot("terminal", -6.2, 0, -8, W, "bastion"),
+      spot("shelf", -4, 0, -12.8, N),
+      spot("board", 5, 0, -3.5, S),
+    ],
+  },
+  {
+    id: "storage",
+    title: "Storage",
+    min: [-12, 0, -22.2],
+    max: [9, 3.7, -14.3],
+    color: [0.3, 0.27, 0.22],
+    light: 0.7,
+    spots: [
+      spot("terminal", 7.8, 0, -18, E, "database"),
+      spot("shelf", -4, 0, -21, N),
+      spot("board", 1, 0, -21, N),
+    ],
+  },
+  {
+    id: "operator",
+    title: "Operator",
+    min: [9.3, 0, -12],
+    max: [20, 3.7, -2.3],
+    color: [0.12, 0.36, 0.2],
+    spots: [
+      spot("terminal", 18.8, 0, -7, E, "bastion"),
+      spot("shelf", 12, 0, -10.8, N),
+      spot("board", 17.5, 0, -3.5, S),
+    ],
+  },
+  {
+    id: "vault",
+    title: "Vault",
+    min: [9.3, 0, -22.2],
+    max: [20, 3.7, -12.3],
+    color: [0.42, 0.34, 0.1],
+    light: 0.7,
+    spots: [
+      spot("terminal", 14.6, 0, -21, N, "vault"),
+      spot("shelf", 10.5, 0, -18, W),
+      spot("board", 18.8, 0, -18, E),
+    ],
+  },
+  {
+    id: "controlplane",
+    title: "Control Plane",
+    min: [22.6, 0, -14],
+    max: [29.7, 3.7, -2.3],
+    color: [0.14, 0.2, 0.6],
+    spots: [
+      spot("terminal", 28.5, 0, -8, E, "node"),
+      spot("shelf", 26, 0, -12.8, N),
+      spot("board", 23.8, 0, -8, W),
+    ],
+  },
+  {
+    id: "legacy",
+    title: "Legacy (do not enter)",
+    min: [22.6, 0, -22.2],
+    max: [29.7, 3.7, -14.3],
+    color: [0.16, 0.15, 0.12],
+    light: 0.12,
+    spots: [
+      spot("terminal", 28.5, 0, -18, E, "legacy"),
+      spot("shelf", 25, 0, -21, N),
+      spot("board", 25, 0, -15.5, S),
+    ],
+  },
+  {
+    id: "noc",
+    title: "Network Operations Center",
+    min: [-29.7, UP, 2.3],
+    max: [-8.3, UP + 3.7, 14],
+    color: [0.08, 0.14, 0.24],
+    light: 0.6,
+    spots: [
+      spot("terminal", -20, UP, 9, W, "noc"),
+      spot("screens", -28.5, UP, 8, W),
+      spot("shelf", -25, UP, 3.5, N),
+      spot("board", -25, UP, 12.8, S),
+    ],
+  },
+  {
+    id: "warroom",
+    title: "War Room",
+    min: [-29.7, UP, 14.3],
+    max: [-8.3, UP + 3.7, 22.2],
+    color: [0.45, 0.1, 0.09],
+    spots: [
+      spot("terminal", -9.5, UP, 18, E, "bastion"),
+      spot("shelf", -28.5, UP, 18, W),
+      spot("board", -19, UP, 21, S),
+    ],
+    furniture: [block([-22.5, UP, 17.4], [-15.5, UP + 0.75, 19])],
+  },
+  {
+    id: "kitchen",
+    title: "Kitchen",
+    min: [8.3, UP, 2.3],
+    max: [18, UP + 3.7, 14],
+    color: [0.5, 0.46, 0.3],
+    spots: [
+      spot("fridge", 10, UP, 12.8, S),
+      spot("coffee", 13, UP, 12.8, S),
+      spot("shelf", 16, UP, 12.8, S),
+      spot("board", 16, UP, 3.5, N),
+    ],
+    furniture: [block([11.5, UP, 7.2], [14.5, UP + 0.75, 8.8])],
+  },
+  {
+    id: "desk",
+    title: "Your Desk",
+    min: [18.3, UP, 2.3],
+    max: [29.7, UP + 3.7, 14],
+    color: [0.36, 0.38, 0.42],
+    spots: [
+      spot("start", 24, UP, 7, S),
+      spot("terminal", 24, UP, 10, S, "laptop"),
+      spot("shelf", 28.5, UP, 6, E),
+      spot("board", 20.5, UP, 12.8, S),
+    ],
+  },
+  {
+    id: "security",
+    title: "Security",
+    min: [9.3, UP, -12],
+    max: [20, UP + 3.7, -2.3],
+    color: [0.3, 0.12, 0.34],
+    spots: [
+      spot("terminal", 18.8, UP, -7, E, "bastion"),
+      spot("shelf", 10.5, UP, -7, W),
+      spot("board", 14.6, UP, -10.8, N),
+    ],
+  },
+  {
+    id: "rooftop",
+    title: "Rooftop",
+    min: [-7.4, ROOF, -14],
+    max: [20, ROOF + 3.7, -2.3],
+    color: [0.3, 0.3, 0.3],
+    light: 0.5,
+    open: true,
+    spots: [
+      spot("shelf", 0, ROOF, -12.8, N),
+      spot("board", 18.8, ROOF, -8, E),
+      spot("edge", 8, ROOF, -3.5, S),
+    ],
+  },
+];
+
+/** The stairwell: two lanes beside a wall, a landing at each floor in front and at half height behind. */
+const LANES = { west: [-12, -9.95], east: [-9.75, -7.7], front: -5.3, back: -8.8 } as const;
+const stairs: readonly Furniture[] = [
+  block([LANES.west[1], 0, LANES.back], [LANES.east[0], 11.7, LANES.front]),
+  ...[0, UP].flatMap((base) => [
+    ...Array.from({ length: 10 }, (_, i) => {
+      const z = LANES.front - i * 0.35;
+      const y = base + (i + 1) * 0.2;
+      return block([LANES.west[0], y - 0.3, z - 0.35], [LANES.west[1], y, z]);
+    }),
+    block([-12, base + 1.7, -14], [-7.7, base + 2, LANES.back]),
+    ...Array.from({ length: 10 }, (_, i) => {
+      const z = LANES.back + i * 0.35;
+      const y = base + 2 + (i + 1) * 0.2;
+      return block([LANES.east[0], y - 0.3, z], [LANES.east[1], y, z + 0.35]);
+    }),
+    block([-12, base + UP - 0.3, LANES.front], [-7.7, base + UP, -2.3]),
+  ]),
+  // Nobody falls from the top landing down the first lane.
+  block([LANES.west[0], ROOF, LANES.front], [LANES.west[1], ROOF + 1.1, LANES.front + 0.1]),
+];
+
+export const HALL_PLAN: readonly Area<Hall>[] = [
+  {
+    id: "spine",
+    title: "Service Mesh Corridor",
+    min: [-29.7, 0, -2],
+    max: [29.7, 3.7, 2],
+    color: [0.42, 0.43, 0.45],
+    spots: [],
+  },
+  {
+    id: "upper",
+    title: "Upper Corridor",
+    min: [-29.7, UP, -2],
+    max: [29.7, UP + 3.7, 2],
+    color: [0.42, 0.43, 0.45],
+    spots: [],
+  },
+  {
+    id: "stairs",
+    title: "Stairs",
+    min: [-12, 0, -14],
+    max: [-7.7, ROOF + 3.7, -2.3],
+    color: [0.4, 0.4, 0.36],
+    spots: [],
+    furniture: stairs,
+  },
+  {
+    id: "deadend",
+    title: "Corridor to Legacy",
+    min: [20.3, 0, -22.2],
+    max: [22.3, 3.7, -2.3],
+    color: [0.14, 0.14, 0.13],
+    light: 0.15,
+    spots: [],
+  },
+];
+
+/** The index is the room of `Engine.setRooms`, of batches and of solids. */
+export const AREAS: readonly Area[] = [...PLACE_PLAN, ...HALL_PLAN];
+export const roomOf = (id: AreaId): number => AREAS.findIndex((a) => a.id === id);
+export const areaOf = (id: AreaId): Area => AREAS[roomOf(id)]!;
+
+/** A hole in the wall between two areas. */
+export interface Opening {
+  between: readonly [AreaId, AreaId];
+  /** Middle of its lower edge. */
+  at: V3;
+  width: number;
+  height: number;
+  /** A window: nobody gets through. */
+  glass?: boolean;
+}
+
+const door = (a: AreaId, b: AreaId, at: V3, width = 1.6, height = 2.4): Opening => ({
+  between: [a, b],
+  at,
+  width,
+  height,
+});
+
+export const DOORS: readonly Opening[] = [
+  door("lobby", "spine", [0, 0, 2.15], 3, 3),
+  door("lobby", "console", [8.15, 0, 7], 2.4),
+  door("lobby", "customers", [-8.15, 0, 7], 2.4),
+  door("console", "spine", [24, 0, 2.15]),
+  door("customers", "spine", [-24, 0, 2.15]),
+  door("nodes", "spine", [-20, 0, -2.15], 2.4),
+  door("nodes", "storage", [-12.15, 0, -18]),
+  door("stairs", "spine", [-9.85, 0, -2.15], 1.8),
+  door("platform", "spine", [1, 0, -2.15], 2),
+  door("platform", "storage", [4, 0, -14.15], 2),
+  door("platform", "operator", [9.15, 0, -7]),
+  door("operator", "spine", [14, 0, -2.15]),
+  door("operator", "vault", [16, 0, -12.15], 1.4),
+  door("controlplane", "spine", [26, 0, -2.15]),
+  door("deadend", "spine", [21.3, 0, -2.15], 1.4),
+  door("deadend", "legacy", [22.45, 0, -20], 1.2),
+  door("stairs", "upper", [-9.85, UP, -2.15], 1.8),
+  door("noc", "upper", [-14, UP, 2.15]),
+  door("noc", "warroom", [-18, UP, 14.15]),
+  door("kitchen", "upper", [12, UP, 2.15]),
+  door("kitchen", "desk", [18.15, UP, 8]),
+  door("desk", "upper", [24, UP, 2.15]),
+  door("security", "upper", [14, UP, -2.15]),
+  door("stairs", "rooftop", [-7.55, ROOF, -3.8], 1.4),
+];
+
+const windowed = (a: AreaId, b: AreaId, at: V3, width: number): Opening => ({
+  between: [a, b],
+  at,
+  width,
+  height: 2,
+  glass: true,
+});
+
+export const WINDOWS: readonly Opening[] = [
+  windowed("noc", "lobby", [-8.15, UP + 1, 8], 9),
+  windowed("kitchen", "lobby", [8.15, UP + 1, 8], 9),
+  windowed("upper", "lobby", [0, UP + 1, 2.15], 13),
+  windowed("upper", "nodes", [-21, UP + 1, -2.15], 14),
+];
+export const OPENINGS: readonly Opening[] = [...DOORS, ...WINDOWS];
+
+/** The place where the thing of a spot is, `up` metres above the floor. */
+export const ahead = ({ at, yaw }: Pick<Spot, "at" | "yaw">, up: number, reach = REACH): V3 => [
+  at[0] - Math.sin(yaw) * reach,
+  at[1] + up,
+  at[2] - Math.cos(yaw) * reach,
+];
+
+export function spotOf(area: AreaId, name: string): Spot {
+  const found = areaOf(area).spots.find((s) => s.name === name);
+  if (!found) throw new Error(`no spot ${area}/${name}`);
+  return found;
+}
+
+/** A screen to walk up to. */
+export interface Station {
+  id: TerminalId;
+  area: AreaId;
+  spot: Spot;
+  /** Middle of the screen; it faces the person at the spot. */
+  screen: V3;
+}
+export const SCREEN_HEIGHT = 1.3;
+export const STATIONS: readonly Station[] = AREAS.flatMap((area) =>
+  area.spots.flatMap((s) =>
+    s.terminal ? [{ id: s.terminal, area: area.id, spot: s, screen: ahead(s, SCREEN_HEIGHT) }] : [],
+  ),
+);
+
+/** Which machine of the cluster stands where in the nodes hall: middle of the rack's top. */
+export const RACKS: Readonly<Record<string, V3>> = {
+  "control-1": [-26, 2.4, -9.5],
+  "node-1": [-26, 2.4, -18],
+  "node-2": [-21, 2.4, -9.5],
+  "node-3": [-21, 2.4, -18],
+  "node-4": [-16, 2.4, -9.5],
+  "node-5": [-16, 2.4, -18],
+};

@@ -1,0 +1,30 @@
+/** All apps with a mind of their own. A new one goes into this list; other images get `generic`. */
+import type { App } from "../api";
+import { consoleBackend, consoleFrontend } from "./console";
+import { coredns } from "./coredns";
+import { nginx } from "./generic";
+import { dbBackup, invoiceRun } from "./jobs";
+import { loafOperator } from "./loaf-operator";
+import { postgres } from "./postgres";
+import { rabbitmq } from "./rabbitmq";
+import { redis } from "./redis";
+import { archiver, toasterGateway, toastEngine } from "./toast";
+import { billingWorker, mailer } from "./workers";
+
+export const APPS: readonly App[] = [
+  archiver,
+  billingWorker,
+  consoleBackend,
+  consoleFrontend,
+  coredns,
+  dbBackup,
+  invoiceRun,
+  loafOperator,
+  mailer,
+  nginx,
+  postgres,
+  rabbitmq,
+  redis,
+  toastEngine,
+  toasterGateway,
+];

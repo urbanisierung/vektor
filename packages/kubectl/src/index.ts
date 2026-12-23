@@ -43,6 +43,8 @@ export interface Run {
   env: Record<string, string>;
   stdin?: string;
   write(fd: 1 | 2, text: string): void;
+  /** Milliseconds since 1970, for the ages that kubectl prints. Default: the real time. */
+  now?(): number;
   /** Ctrl-C. */
   signal?: AbortSignal;
 }
@@ -58,6 +60,30 @@ interface Go {
   importObject: WebAssembly.Imports;
   exit(code: number): void;
   run(instance: WebAssembly.Instance): Promise<void>;
+  mem: DataView;
+  _resume(): void;
+  _scheduledTimeouts: Map<number, ReturnType<typeof setTimeout>>;
+}
+
+/** The program's wall clock: seconds as int64, then nanoseconds, at the stack pointer. */
+function setClock(go: Go, now: () => number): void {
+  go.importObject["gojs"]!["runtime.walltime"] = (stack: number) => {
+    const at = stack >>> 0;
+    const ms = now();
+    const seconds = Math.floor(ms / 1000);
+    go.mem.setUint32(at + 8, seconds, true);
+    go.mem.setUint32(at + 12, Math.floor(seconds / 2 ** 32), true);
+    go.mem.setInt32(at + 16, Math.floor(ms % 1000) * 1_000_000, true);
+  };
+}
+
+/** Timers and promises outlive the program, for instance after a watch, and would throw. */
+function silence(go: Go): void {
+  // Go's own names.
+  // oxlint-disable-next-line no-underscore-dangle
+  for (const timer of go._scheduledTimeouts.values()) clearTimeout(timer);
+  // oxlint-disable-next-line no-underscore-dangle
+  go._resume = () => {};
 }
 
 /**
@@ -72,7 +98,7 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
     : WebAssembly.compile(wasm));
   const scope = globalThis as unknown as Record<string, unknown> & { Go: new () => Go };
   return {
-    async run(args, { host, files, cwd, env, stdin = "", write, signal }) {
+    async run(args, { host, files, cwd, env, stdin = "", write, now, signal }) {
       const go = new scope.Go();
       let code = 0;
       let over = false;
@@ -81,6 +107,7 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
       go.exit = (c) => {
         code = c;
       };
+      if (now) setClock(go, now);
       const instance = await WebAssembly.instantiate(module, go.importObject);
       const own: Record<string, unknown> = {
         kubectlHost: host,
@@ -105,8 +132,9 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
       });
       if ((await Promise.race([ended, aborted])) === "aborted") {
         over = true;
-        return 130;
+        code = 130;
       }
+      silence(go);
       return code;
     },
   };

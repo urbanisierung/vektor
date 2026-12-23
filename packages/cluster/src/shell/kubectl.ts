@@ -1,0 +1,90 @@
+/** The original kubectl, wired to the simulated cluster. */
+import type { ExecReply, Host, Kubectl } from "@vektor/kubectl";
+import { START } from "../util/time";
+import { enter } from "./session";
+import type { Builtin, Context } from "./types";
+
+export const kubeconfig = (user: string): string => `apiVersion: v1
+kind: Config
+current-context: prod
+clusters:
+  - name: prod
+    cluster:
+      server: https://api.hyperloaf.example:6443
+users:
+  - name: ${user}
+    user:
+      token: ${user}
+contexts:
+  - name: prod
+    context:
+      cluster: prod
+      user: ${user}
+      namespace: default
+`;
+
+/** kubectl says this because there is no real terminal; here there is one. */
+const NO_TTY = /^Unable to use a TTY.*\n/m;
+
+/** Asks for the same container with a command that does nothing: may this user, and is it running? */
+function knock(url: URL): string {
+  const asked = new URL(url);
+  asked.searchParams.delete("command");
+  asked.searchParams.set("command", "true");
+  return asked.pathname + asked.search;
+}
+
+function host(context: Context): Host {
+  const { cluster, user, shell } = context;
+  // Not `cluster.exec`: this needs the right to do it.
+  const exec = async (uri: string, stdin: string): Promise<ExecReply> => {
+    const reply = await cluster.request("POST", uri, { authorization: `Bearer ${user}` }, stdin);
+    const body = JSON.parse((await reply.body.next()) ?? "{}");
+    if (reply.status < 400) return body;
+    const stderr = `Error from server (${body.reason}): ${body.message}\n`;
+    return { code: 1, stdout: "", stderr };
+  };
+  return {
+    request: (method, uri, headers, body) =>
+      cluster.request(method, uri, { ...headers, authorization: `Bearer ${user}` }, body),
+    async exec(uri, stdin) {
+      const url = new URL(uri, "http://cluster");
+      // `exec -i` without a pipe: the player types, so stay in the container.
+      if (!context.piped && url.searchParams.get("stdin") === "true") {
+        const answer = await exec(knock(url), "");
+        if (answer.code !== 0) return answer;
+        const [, namespace, pod] = /namespaces\/([^/]+)\/pods\/([^/]+)\/exec/.exec(url.pathname)!;
+        const target = {
+          ref: `${namespace}/pod/${pod}`,
+          container: url.searchParams.get("container") ?? undefined,
+        };
+        if (enter(shell, target, url.searchParams.getAll("command")))
+          return { code: 0, stdout: "", stderr: "" };
+      }
+      return exec(uri, stdin);
+    },
+    async edit(path) {
+      if (!context.edit) throw new Error("there is no editor on this terminal");
+      const name = path.slice(path.lastIndexOf("/") + 1);
+      const text = await context.edit(name, context.files.read(path) ?? "");
+      if (text !== null) context.files.write(path, text);
+    },
+  };
+}
+
+export const kubectlProgram =
+  (kubectl: Kubectl): Builtin =>
+  (args, context) =>
+    kubectl.run(args, {
+      host: host(context),
+      files: context.files,
+      cwd: context.cwd,
+      env: context.env,
+      stdin: context.stdin,
+      now: () => START + context.cluster.now * 1000,
+      signal: context.signal,
+      write: (fd, text) => {
+        const shown = fd === 2 ? text.replace(NO_TTY, "") : text;
+        if (shown) context.write(fd, shown);
+      },
+    });

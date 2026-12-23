@@ -1,0 +1,79 @@
+#hud .machine {
+  position: absolute;
+  inset: 5vh 6vw;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #2b3a35;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0a0e12;
+  pointer-events: auto;
+}
+.machine header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  background: #141c1f;
+  font-size: 13px;
+}
+.machine header span:first-child {
+  flex: 1;
+  font-weight: 650;
+}
+.machine .loading {
+  color: #f0c869;
+}
+.machine .keys {
+  opacity: 0.6;
+}
+.machine button {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #3a4d47;
+  border-radius: 5px;
+  background: #1d292b;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.machine .bodies {
+  flex: 1;
+  min-height: 0;
+  padding: 0.4rem;
+}
+.machine .editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0a0e12;
+}
+.editor .page {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  font:
+    14px/1.45 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.editor .numbers {
+  margin: 0;
+  padding: 0.5rem 0.6rem 2rem;
+  overflow: hidden;
+  color: #5c7068;
+  text-align: right;
+  font: inherit;
+}
+.editor textarea {
+  flex: 1;
+  padding: 0.5rem;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: #0d1318;
+  color: #d5e2da;
+  font: inherit;
+  white-space: pre;
+}
