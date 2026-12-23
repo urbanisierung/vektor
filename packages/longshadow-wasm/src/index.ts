@@ -277,8 +277,33 @@ export function openValley(sim: Sim): Valley {
   const x = sim.exports as unknown as Exports;
   const buffer = x.memory.buffer as ArrayBuffer;
   const table = [...new Uint32Array(buffer, x.valley(), 12)];
-  const [side, millimetres, heights, cover, plants, plantCount, held, heldCount, streams, points, parts, partCount] =
-    table as [number, number, number, number, number, number, number, number, number, number, number, number];
+  const [
+    side,
+    millimetres,
+    heights,
+    cover,
+    plants,
+    plantCount,
+    held,
+    heldCount,
+    streams,
+    points,
+    parts,
+    partCount,
+  ] = table as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   return {
     side,
     spacing: millimetres / 1000,
