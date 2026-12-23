@@ -466,7 +466,6 @@ export const TRAFFIC_JAM: Incident = {
       ],
       symptoms: [
         { run: "kubectl describe pods -n console -l app=mailer", prints: "OOMKilled" },
-        { run: `${queues} | grep mails`, prints: "mails\t4" },
       ],
       goal: [
         { that: mailer, path: "status.readyReplicas", atLeast: 1 },
