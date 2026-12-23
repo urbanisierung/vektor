@@ -218,8 +218,10 @@ test("argocd", async () => {
       ],
     },
   });
+  // The CLI alone: nobody answers it.
+  cluster.patch("argocd/statefulset/argocd-application-controller", { spec: { replicas: 0 } });
+  cluster.advance(60);
   cluster.apply(application);
-  cluster.advance(90);
   const run = terminal(cluster);
   const app = () => cluster.get("argocd/application/console")!;
 
@@ -237,7 +239,7 @@ test("argocd", async () => {
   expect(app()["spec"].source.targetRevision).toBe("v2");
   expect(app()["spec"].source.helm.parameters).toEqual([{ name: "image.tag", value: "1" }]);
   expect(app()["spec"].syncPolicy.automated).toBeDefined();
-  expect((await run("argocd app sync console")).code).toBe(0);
+  expect((await run("argocd app sync console --async")).code).toBe(0);
   expect(app()["operation"].sync.revision).toBe("v2");
   expect((await run("argocd app sync console")).err).toContain("already in progress");
   expect((await run("argocd app get nothing")).err).toContain("code = NotFound");
