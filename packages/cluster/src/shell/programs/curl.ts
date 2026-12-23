@@ -1,5 +1,6 @@
 import type { Builtin } from "../types";
 import { options } from "./args";
+import { address } from "./dns";
 
 const REASONS: Record<number, string> = {
   200: "OK",
@@ -19,27 +20,57 @@ const REASONS: Record<number, string> = {
   504: "Gateway Timeout",
 };
 
-/** `-H` may come several times, so headers are taken out before the other options. */
-function headers(args: readonly string[]) {
-  const found: Record<string, string> = {};
+const LONG: Record<string, string> = {
+  "--header": "-H",
+  "--insecure": "-k",
+  "--max-time": "-m",
+  "--verbose": "-v",
+  "--write-out": "-w",
+};
+
+/** `-H` and `--resolve` may come several times, so they are taken out before the other options. */
+function repeated(args: readonly string[]) {
+  const headers: Record<string, string> = {};
+  const resolve: string[] = [];
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i] !== "-H") {
-      rest.push(args[i]!);
-      continue;
-    }
-    const header = args[++i] ?? "";
-    const colon = header.indexOf(":");
-    if (colon > 0) found[header.slice(0, colon).toLowerCase()] = header.slice(colon + 1).trim();
+    const arg = LONG[args[i]!] ?? args[i]!;
+    if (arg === "--resolve") resolve.push(args[++i] ?? "");
+    else if (arg === "-H") {
+      const header = args[++i] ?? "";
+      const colon = header.indexOf(":");
+      if (colon > 0) headers[header.slice(0, colon).toLowerCase()] = header.slice(colon + 1).trim();
+    } else rest.push(arg);
   }
-  return { found, rest };
+  return { headers, resolve, rest };
+}
+
+const statusLine = (status: number) => `HTTP/1.1 ${status} ${REASONS[status] ?? ""}`;
+
+/** What `-v` says before the request leaves. */
+function connecting(host: string, ip: string, port: number, tls: boolean): string {
+  const resolved = ip === host ? "" : `* Host ${host}:${port} was resolved.\n* IPv4: ${ip}\n`;
+  const hello = tls
+    ? "* ALPN: curl offers h2,http/1.1\n* TLSv1.3 (OUT), TLS handshake, Client hello (1):\n"
+    : "";
+  return `${resolved}*   Trying ${ip}:${port}...\n${hello}`;
 }
 
 export const curl: Builtin = (args, context) => {
-  const h = headers(args);
-  const { flags, values, rest } = options(h.rest, "Xdo");
+  const given = repeated(args);
+  const { flags, values, rest } = options(given.rest, "Xdomw");
   const silent = flags.has("s") && !flags.has("S");
+  const format = values.get("w");
+  const writeOut = (status: number) => {
+    if (format === undefined) return;
+    const code = String(status).padStart(3, "0");
+    context.write(
+      1,
+      format.replaceAll("%{http_code}", code).replaceAll("\\n", "\n").replaceAll("\\t", "\t"),
+    );
+  };
   const fail = (code: number, text: string): number => {
+    writeOut(0);
     if (!silent) context.write(2, `curl: (${code}) ${text}\n`);
     return code;
   };
@@ -55,40 +86,89 @@ export const curl: Builtin = (args, context) => {
     return fail(3, "URL rejected: Malformed input to a URL function");
   }
   const host = url.hostname;
-  const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+  const tls = url.protocol === "https:";
+  const port = Number(url.port || (tls ? 443 : 80));
+  let pinned: string | undefined;
+  for (const entry of given.resolve) {
+    const [, name, at, to] = /^([^:]+):(\d+):(.+)$/.exec(entry) ?? [];
+    if (!to) return fail(49, `Couldn't parse CURLOPT_RESOLVE entry '${entry}'`);
+    if (name === host && Number(at) === port) pinned = to;
+  }
   const data = values.get("d");
-  if (data !== undefined) h.found["content-type"] ??= "application/x-www-form-urlencoded";
+  if (data !== undefined) given.headers["content-type"] ??= "application/x-www-form-urlencoded";
   const head = flags.has("I");
-  const reply = context.cluster.dial(null, host, port, {
+  const method = values.get("X") ?? (head ? "HEAD" : data === undefined ? "GET" : "POST");
+  const path = url.pathname + url.search;
+  const headers: Record<string, string> = {
+    host: url.host,
+    "user-agent": "curl/8.17.0",
+    accept: "*/*",
+    ...given.headers,
+  };
+  const reply = context.cluster.dial(null, pinned ?? host, port, {
     protocol: "http",
-    method: values.get("X") ?? (head ? "HEAD" : data === undefined ? "GET" : "POST"),
-    path: url.pathname + url.search,
-    headers: { host: url.host, "user-agent": "curl/8.17.0", ...h.found },
+    method,
+    path,
+    headers,
     ...(data !== undefined && { body: data }),
   });
+  const verbose = (text: string) => {
+    if (flags.has("v")) context.write(2, text);
+  };
+  const ip = flags.has("v") ? (pinned ?? address(context, host)) : null;
+  if (reply.error !== "nxdomain" && ip !== null) verbose(connecting(host, ip, port, tls));
   if (reply.error !== undefined) {
     const where = `${host} port ${port}`;
+    const limit = values.get("m");
     switch (reply.error) {
       case "nxdomain":
         return fail(6, `Could not resolve host: ${host}`);
       case "refused":
         return fail(7, `Failed to connect to ${where} after 2 ms: Couldn't connect to server`);
       case "timeout":
-        return fail(28, `Failed to connect to ${where} after 130012 ms: Connection timed out`);
+        return fail(
+          28,
+          limit === undefined
+            ? `Failed to connect to ${where} after 130012 ms: Connection timed out`
+            : `Connection timed out after ${Number(limit) * 1000 + 1} milliseconds`,
+        );
       case "reset":
         return fail(56, "Recv failure: Connection reset by peer");
       case "tls":
         return fail(60, `SSL certificate problem: ${reply.detail ?? "certificate has expired"}`);
     }
   }
+  const received = Object.entries(reply.headers ?? {}).map(([k, v]) => `${k}: ${v}`);
+  if (tls)
+    verbose(
+      `* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384\n* Server certificate:\n*  subject: CN=${host}\n` +
+        (flags.has("k") ? "" : "*  SSL certificate verify ok.\n"),
+    );
+  verbose(
+    [
+      `* Connected to ${host} (${ip ?? host}) port ${port}`,
+      `> ${method} ${path} HTTP/1.1`,
+      ...Object.entries(headers).map(
+        ([k, v]) => `> ${k.replace(/\b[a-z]/g, (c) => c.toUpperCase())}: ${v}`,
+      ),
+      "> ",
+      `< ${statusLine(reply.status)}`,
+      ...received.map((line) => `< ${line}`),
+      "< ",
+      "",
+    ].join("\n"),
+  );
   let out = "";
-  if (head || flags.has("i")) {
-    const lines = Object.entries(reply.headers ?? {}).map(([k, v]) => `${k}: ${v}\n`);
-    out = `HTTP/1.1 ${reply.status} ${REASONS[reply.status] ?? ""}\n${lines.join("")}\n`;
-  }
+  if (head || flags.has("i"))
+    out = `${statusLine(reply.status)}\n${received.map((line) => `${line}\n`).join("")}\n`;
   if (!head) out += reply.body;
   const file = values.get("o");
   if (file === undefined) context.write(1, out);
   else if (file !== "/dev/null") context.writeFile(file, out);
+  if (flags.has("f") && reply.status >= 400) {
+    writeOut(reply.status);
+    return fail(22, `The requested URL returned error: ${reply.status}`);
+  }
+  writeOut(reply.status);
   return 0;
 };
