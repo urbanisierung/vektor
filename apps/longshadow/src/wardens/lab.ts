@@ -10,6 +10,7 @@ import { createSurfaces } from "../surfaces";
 import { bring } from "./act";
 import { createModel } from "./index";
 import { machineOf, MACHINES } from "./machines";
+import { MACHINES as WARDENS } from "./surfaces";
 
 const VIEWS: Record<string, readonly number[]> = {
   front: [1.5, 1.7, -4.2, 0, 1.15, 0],
@@ -28,7 +29,7 @@ const engine = await createEngine({
   quality: { tier: (params.get("tier") as Tier | null) ?? "low", renderScale: n("scale", 1) },
 });
 engine.resize(canvas.clientWidth, canvas.clientHeight);
-createSurfaces(engine);
+createSurfaces(engine, 512, [WARDENS]);
 const [compass, up] = (params.get("sun") ?? "40,34")
   .split(",")
   .map((d) => (Number(d) * Math.PI) / 180);

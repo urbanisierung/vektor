@@ -7,7 +7,7 @@ fn paint_wardenmetal(uv: vec2f, px: f32) -> Surf {
   let fine = fbm(uv, vec2i(70), 3u, 710u);
   // Runs of rain, thin and long.
   let runs = smoothstep(0.12, 0.55, noise(uv + vec2f(0.008 * noise(uv, vec2i(9, 5), 712u), 0.0), vec2i(46, 3), 714u) + 0.35 * mid);
-  let salt = clamp(smoothstep(0.02, 0.42, 0.75 * big + 0.55 * mid + 0.3 * fine) + 0.55 * runs, 0.0, 1.0);
+  let salt = clamp(0.85 * smoothstep(-0.12, 0.66, 0.6 * big + 0.6 * mid + 0.5 * fine) + 0.45 * runs, 0.0, 1.0);
   let dents = worley(uv + 0.02 * vec2f(mid, big), vec2i(13), 720u);
   let dent = 1.0 - smoothstep(0.0, 0.55, dents.f1);
   let pit = smoothstep(0.32, 0.62, noise(uv, vec2i(120), 724u) + 0.4 * mid) * (0.4 + salt);
@@ -16,9 +16,9 @@ fn paint_wardenmetal(uv: vec2f, px: f32) -> Surf {
   let bare = clamp(0.75 * rubbed + mark, 0.0, 1.0) * (1.0 - 0.75 * salt);
   let skin = vec3f(0.17, 0.095, 0.052) * (0.85 + 0.5 * mid + 0.3 * fine);
   let metal = vec3f(0.62, 0.37, 0.17) * (0.9 + 0.25 * fine);
-  let green = mix(vec3f(0.13, 0.27, 0.215), vec3f(0.27, 0.42, 0.34), clamp(0.5 + 1.2 * fine + 0.4 * mid, 0.0, 1.0));
+  let green = mix(vec3f(0.1, 0.165, 0.125), vec3f(0.23, 0.35, 0.28), clamp(0.5 + 1.2 * fine + 0.4 * mid, 0.0, 1.0));
   var tint = mix(skin, metal, bare);
-  tint = mix(tint, green, salt * (0.62 + 0.38 * smoothstep(-0.2, 0.3, fine)));
+  tint = mix(tint, green, pow(salt, 1.35) * (0.6 + 0.4 * smoothstep(-0.2, 0.3, fine)));
   tint *= 1.0 - 0.55 * pit;
   let rough = mix(mix(0.52, 0.3, bare), 0.88, salt) + 0.1 * fine;
   return Surf(tint, 0.5, 0.35 * salt + 0.4 * fine * salt - 1.1 * dent - 0.5 * pit - 0.2 * mark + 0.5 * mid, rough, 1.0 - 0.25 * pit);

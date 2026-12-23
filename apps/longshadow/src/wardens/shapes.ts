@@ -311,7 +311,7 @@ export function sheet(
   thick = 0.008,
 ): void {
   const front = Array.from({ length: nv + 1 }, (_, j) =>
-    Array.from({ length: nu + 1 }, (_, i) => at(i / nu, j / nv)),
+    Array.from({ length: nu + 1 }, (__, i) => at(i / nu, j / nv)),
   );
   const back = front.map((row, j) =>
     row.map((p, i) => {

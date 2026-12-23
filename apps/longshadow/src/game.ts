@@ -37,7 +37,8 @@ export async function create(
 ): Promise<GameParts> {
   const valley = openValley(sim);
   const story = createStory(sim, valley, undefined, still);
-  createSurfaces(engine);
+  // Stills in software: `texels=128` paints the surfaces in seconds instead of minutes.
+  createSurfaces(engine, Number(new URLSearchParams(location.search).get("texels") ?? 512));
   const parts: Part[] = [
     createSky(engine, sim),
     createLand(engine, valley),

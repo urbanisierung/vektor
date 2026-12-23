@@ -107,7 +107,8 @@ export function createModel(engine: Engine, entry: Entry, looks = [false, true])
 }
 
 export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
-  const models: (Model | undefined)[] = [];
+  // All while the game loads: later a frame would wait a tenth of a second for each.
+  const models = MACHINES.map((entry) => createModel(engine, entry));
   const ground: Ground = (x, z, near) => {
     const from = near + 1.3;
     const far = valley.ray(x, from, z, 0, -1, 0, 3);
@@ -120,20 +121,13 @@ export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
   const fine = new Uint8Array(MAX_FOES);
   const stages = new Uint8Array(MAX_FOES);
   const throwBolts = createBolts(engine);
-  let next = 0;
 
   return {
     update(dt) {
       const f = sim.floats;
       const eye = engine.camera.position;
-      // One model a frame while the game starts, so that nobody waits when the first warden comes.
-      if (next < MACHINES.length) {
-        const entry = MACHINES[next];
-        if (entry && !models[next]) models[next] = createModel(engine, entry);
-        next++;
-      }
-      for (const m of models) if (m) for (const c of m.near) c.used = false;
-      for (const m of models) if (m) for (const c of m.far) c.used = false;
+      for (const m of models) for (const c of m.near) c.used = false;
+      for (const m of models) for (const c of m.far) c.used = false;
 
       throwBolts(f);
       let count = 0;
@@ -156,7 +150,7 @@ export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
           kinds[i] = -1;
           continue;
         }
-        const model = (models[m] ??= createModel(engine, entry));
+        const model = models[m]!;
         if (kinds[i] !== m) {
           kinds[i] = m;
           fine[i] = 0;
@@ -203,7 +197,6 @@ export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
           }
       }
       for (const m of models) {
-        if (!m) continue;
         hide(m.near);
         hide(m.far);
       }

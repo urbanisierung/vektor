@@ -22,12 +22,12 @@ runGame({
     const hour = n("hour", 0);
     valley.command(CommandKind.setFlag, Flag.HOURS + hour);
     valley.command(CommandKind.turnTo, hour);
+    if (hour > 0) for (let i = 0; i < 200; i++) sim.step();
     // `foe=1&extra=0&act=16&since=20`: a warden in front of Tam, see `FoeKind` and `FoeAct`.
     if (params.has("foe")) {
       const bits = n("foe", 1) | (n("extra", 0) << 4) | (n("act", 0) << 8) | (n("since", 0) << 16);
       valley.command(CommandKind.putFoe, bits);
     }
-    if (hour > 0) for (let i = 0; i < 200; i++) sim.step();
     if (params.has("lamp")) valley.command(CommandKind.lamp, 1);
     for (const move of params.get("moves")?.split(";") ?? []) {
       const [ticks = 0, y = 0, yaw = 0, buttons = 0] = move.split(",").map(Number);
