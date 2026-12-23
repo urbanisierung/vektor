@@ -1,6 +1,7 @@
 /** The API server: from an HTTP request to what kubectl reads. */
 import type { HttpReply } from "@vektor/kubectl";
 import type { Manifest } from "../api";
+import { CERTIFICATE, userOfCertificate } from "../controlplane/pki";
 import { AGGREGATED, discover } from "../discovery/discovery";
 import { openapi } from "../discovery/openapi";
 import { loadSchemas } from "../discovery/schemas";
@@ -11,9 +12,12 @@ import type { DeleteOptions } from "../store/deletion";
 import { apiVersion, type Kind } from "../store/kinds";
 import { uidOf } from "../store/store";
 import type { Json } from "../util/json";
-import { badRequest, notFound, statusOf, StatusError } from "./errors";
-import { hasMetrics, metrics } from "./metrics";
-import { getOne, list, watch } from "./read";
+import { iso } from "../util/time";
+import { applied, record, type Writer } from "./apply";
+import { convert, stored } from "./convert";
+import { badRequest, notFound, patchOptions, statusOf, StatusError } from "./errors";
+import { freshness, metrics } from "./metrics";
+import { type Convert, getOne, list, watch } from "./read";
 import { json, type Request, type Response, text } from "./request";
 import { REVIEWS } from "./reviews";
 import { Pipe } from "./stream";
@@ -37,6 +41,18 @@ const VERSION = {
   platform: "linux/amd64",
 };
 
+/** What stands before the API server and behind it: its own process, and its etcd. */
+export interface Gate {
+  /** Why nobody answers; undefined when somebody does. */
+  offline(): string | undefined;
+  /** Why a request for objects fails. */
+  failure(writes: boolean): StatusError | undefined;
+  /** etcd did not take a write. */
+  refused(why: string): void;
+  health(path: string): { code: number; text: string };
+  statuses(): Manifest[];
+}
+
 interface Target {
   kind: Kind;
   namespace: string | undefined;
@@ -46,8 +62,18 @@ interface Target {
 
 export class Server {
   private readonly services: Services;
-  constructor(services: Services) {
+  private readonly gate: Gate;
+  /** What somebody still reads. */
+  private pipes: Pipe[] = [];
+
+  constructor(services: Services, gate: Gate) {
     this.services = services;
+    this.gate = gate;
+  }
+
+  /** The process is gone: no watch goes on. */
+  hangUp(): void {
+    for (const pipe of this.pipes.splice(0)) pipe.end();
   }
 
   async request(
@@ -56,13 +82,18 @@ export class Server {
     headers: Record<string, string>,
     body: string,
   ): Promise<HttpReply> {
+    const offline = this.gate.offline();
+    if (offline) throw new Error(offline);
     // The schemas come when first needed; `handle` stays synchronous.
     if (uri.startsWith("/openapi/v3/") || /^(POST|PUT|PATCH)$/.test(method)) await loadSchemas();
     const { code, type, body: reply, warnings: said } = this.handle(method, uri, headers, body);
     const more = said?.length
       ? { headers: { warning: said.map((w) => `299 - ${JSON.stringify(w)}`).join(", ") } }
       : {};
-    if (reply instanceof Pipe) return { status: code, type, body: reply.body, ...more };
+    if (reply instanceof Pipe) {
+      this.pipes = [...this.pipes.filter((p) => !p.ended), reply];
+      return { status: code, type, body: reply.body, ...more };
+    }
     const pipe = new Pipe();
     pipe.write(typeof reply === "string" ? reply : JSON.stringify(reply));
     pipe.end();
@@ -94,6 +125,11 @@ export class Server {
   /** `--as` and `--as-group`: for those who may. */
   private userOf(headers: Record<string, string>): User {
     const bearer = headers["authorization"]?.replace(/^Bearer /i, "").trim() ?? "";
+    if (bearer.startsWith(CERTIFICATE)) {
+      const known = userOfCertificate(atob(bearer.slice(CERTIFICATE.length)));
+      if (!known) throw new StatusError(401, "Unauthorized", "Unauthorized");
+      return { name: known.name, groups: [...known.groups, "system:authenticated"] };
+    }
     const user = userOf(isJwt(bearer) ? verify(this.services.store, bearer) : bearer);
     const name = headers["impersonate-user"];
     if (!name) return user;
@@ -119,7 +155,11 @@ export class Server {
         "the body of the request was in an unknown format - accepted media types include: application/json",
       );
     if (path === "/version") return json(VERSION);
-    if (/^\/(healthz|livez|readyz)(\/|$)/.test(path)) return text("ok");
+    if (/^\/(healthz|livez|readyz)(\/|$)/.test(path)) {
+      const { code, text: body } = this.gate.health(`${path}?${r.query.toString()}`);
+      if (code === 404) throw new StatusError(404, "NotFound", "404 page not found");
+      return text(body, code);
+    }
     if (r.user.name === "system:anonymous")
       throw new StatusError(
         403,
@@ -129,7 +169,17 @@ export class Server {
     if (path.startsWith("/openapi")) return this.known(openapi(store, path));
     if (/^\/(api(\/v1)?|apis(\/[^/]+){0,2})$/.test(path)) {
       const accept = r.headers["accept"] ?? "";
-      const found = discover(store, path, accept, hasMetrics(store));
+      const found = discover(store, path, accept, freshness(store));
+      if (
+        path.startsWith("/apis/metrics.k8s.io") &&
+        freshness(store) === "Stale" &&
+        !found?.kind.startsWith("APIGroup")
+      )
+        throw new StatusError(
+          503,
+          "ServiceUnavailable",
+          "the server is currently unable to handle the request",
+        );
       return json(
         this.known(found).body,
         200,
@@ -153,14 +203,51 @@ export class Server {
       return this.known(metrics(store, kubelet, path, r.query));
     }
     const target = this.target(path);
+    if (target.kind.singular === "componentstatus") return this.statuses(target, r);
+    const trouble = this.gate.failure(this.writes(target, r));
+    if (trouble) {
+      this.allow(r.user, r.method === "GET" ? "get" : "update", target);
+      this.gate.refused(trouble.message);
+      throw trouble;
+    }
+    const { objects } = this.services;
+    objects.user = r.user.name;
+    objects.warnings = [];
     const reply = this.resource(target, r);
+    objects.user = "system:apiserver";
     if (reply.code < 300)
       reply.warnings = [
         ...deprecation(target.kind),
         ...(r.notes ?? []),
+        ...objects.warnings.splice(0),
         ...this.grumbles(reply, r),
       ];
     return reply;
+  }
+
+  /** Whether etcd has to take something in. A delete frees room, unless it only marks the object. */
+  private writes({ kind, namespace, name }: Target, r: Request): boolean {
+    if (r.method === "GET" || r.query.get("dryRun") === "All") return false;
+    if (r.method !== "DELETE") return true;
+    if (kind.singular === "namespace") return true;
+    if (kind.singular === "pod") return !/gracePeriodSeconds"?[:=]0/.test(r.body);
+    const { store } = this.services;
+    const found = name
+      ? [store.get(kind.singular, namespace, name)]
+      : store.list(kind.singular, namespace);
+    return found.some((o) => (o?.metadata["finalizers"] as string[] | undefined)?.length);
+  }
+
+  private statuses(target: Target, r: Request): Response {
+    const { store } = this.services;
+    const all = this.gate.statuses();
+    this.allow(r.user, target.name ? "get" : "list", target);
+    const one = all.find((o) => o.metadata.name === target.name);
+    if (target.name && !one) throw notFound(target.kind, target.name);
+    const reply = one
+      ? getOne(store, target.kind, one, r)
+      : list(store, target.kind, undefined, r, undefined, all);
+    return { ...reply, warnings: deprecation(target.kind) };
   }
 
   /** About the object that was written, which is the reply. */
@@ -220,16 +307,24 @@ export class Server {
       case "GET": {
         const watching = /^(true|1)$/.test(r.query.get("watch") ?? "");
         this.allow(r.user, watching ? "watch" : name ? "get" : "list", target);
-        if (watching) return watch(store, kind, namespace, name, r);
-        if (!name) return list(store, kind, namespace, r);
-        return getOne(store, kind, objects.read(kind, namespace, name), r);
+        const show: Convert = (all) => this.convert(kind, all, apiVersion(kind));
+        if (watching) return watch(store, kind, namespace, name, r, show);
+        if (!name) return list(store, kind, namespace, r, show);
+        return getOne(store, kind, show([objects.read(kind, namespace, name)])[0]!, r);
       }
       case "POST":
         this.allow(r.user, "create", target);
-        return json(objects.create(this.checked(target, r), { dryRun }), 201);
+        return this.written(
+          kind,
+          objects.create(this.incoming(target, r), { dryRun, managed: this.recorder(kind, r) }),
+          201,
+        );
       case "PUT": {
         this.allow(r.user, "update", target);
-        return json(objects.replace(this.checked(target, r), { dryRun }));
+        return this.written(
+          kind,
+          objects.replace(this.incoming(target, r), { dryRun, managed: this.recorder(kind, r) }),
+        );
       }
       case "PATCH":
         return this.patch(target, r, dryRun);
@@ -265,6 +360,19 @@ export class Server {
     return object;
   }
 
+  private convert(kind: Kind, all: readonly Manifest[], to: string): Manifest[] {
+    return convert(this.services.objects, kind, all, to);
+  }
+
+  /** The body of POST and PUT, as it is stored. */
+  private incoming(target: Target, r: Request): Manifest {
+    return this.convert(target.kind, [this.checked(target, r)], stored(target.kind))[0]!;
+  }
+
+  private written(kind: Kind, object: Manifest, code = 200): Response {
+    return json(this.convert(kind, [object], apiVersion(kind))[0]!, code);
+  }
+
   /** Field validation, as the query asks for it: the fields that make the request fail. */
   private fields({ kind }: Target, r: Request, object: Manifest): string[] {
     const found = unknownFields(this.services.store, kind, object);
@@ -287,16 +395,49 @@ export class Server {
     const type = r.headers["content-type"] ?? "";
     this.allow(r.user, "patch", target);
     const old = store.get(kind.singular, namespace, name);
-    if (!old && type.startsWith(APPLY)) {
-      this.allow(r.user, "create", target);
-      return json(objects.create(this.checked(target, r), { dryRun }), 201);
-    }
+    if (type.startsWith(APPLY)) return this.apply(target, r, old, dryRun);
     if (!old) throw notFound(kind, name);
+    if (r.query.get("force"))
+      throw patchOptions("force", "Forbidden: may not be specified for non-apply patch");
     const patch = JSON.parse(r.body);
-    const next = patched(old, type, patch, kind.custom);
+    const next = patched(this.convert(kind, [old], apiVersion(kind))[0]!, type, patch, kind.custom);
     const found = this.fields(target, r, next);
     if (found.length) throw notPatchable(kind, next, type, patch, found);
-    return json(objects.replace(next, { dryRun }));
+    const kept = this.convert(kind, [next], stored(kind))[0]!;
+    return this.written(kind, objects.replace(kept, { dryRun, managed: this.recorder(kind, r) }));
+  }
+
+  private writer(kind: Kind, r: Request): Writer {
+    // Without a name, the manager is the program that calls.
+    const agent = r.headers["user-agent"]?.split("/")[0] ?? "kubectl";
+    return {
+      manager: r.query.get("fieldManager") || agent,
+      time: iso(this.services.store.now),
+      typed: !kind.custom,
+    };
+  }
+
+  private recorder(kind: Kind, r: Request): (made: Manifest, old?: Manifest) => Manifest {
+    return (made, old) => record(made, old, this.writer(kind, r));
+  }
+
+  private apply(target: Target, r: Request, old: Manifest | undefined, dryRun: boolean): Response {
+    const { kind, namespace, name = "" } = target;
+    const { objects } = this.services;
+    if (!r.query.get("fieldManager"))
+      throw patchOptions("fieldManager", "Required value: is required for apply patch");
+    if (!old) this.allow(r.user, "create", target);
+    const config = this.read(target, { ...r, body: r.body });
+    config.metadata.name ??= name;
+    if (kind.namespaced) config.metadata.namespace ??= namespace!;
+    const found = this.fields(target, r, config);
+    if (found.length) throw notPatchable(kind, config, APPLY, config, found);
+    const live = old && this.convert(kind, [old], apiVersion(kind))[0]!;
+    const next = applied(live, config, this.writer(kind, r), r.query.get("force") === "true");
+    const kept = this.convert(kind, [next], stored(kind))[0]!;
+    return old
+      ? this.written(kind, objects.replace(kept, { dryRun }))
+      : this.written(kind, objects.create(kept, { dryRun }), 201);
   }
 
   private delete(target: Target, r: Request, dryRun: boolean): Response {
@@ -323,9 +464,9 @@ export class Server {
         "Conflict",
         `Precondition failed: UID in precondition: ${uid}, UID in object meta: ${uidOf(object)}`,
       );
-    if (!dryRun && !asked.dryRun?.length) objects.delete(kind, object, options);
+    objects.delete(kind, object, { ...options, dryRun: dryRun || !!asked.dryRun?.length });
     const left = store.get(kind.singular, namespace, name);
-    if (left && uidOf(left) === uidOf(object)) return json(left);
+    if (left && uidOf(left) === uidOf(object)) return this.written(kind, left);
     return json({
       ...success,
       details: {
@@ -342,9 +483,12 @@ export class Server {
     const { store, objects } = this.services;
     if (subresource === "finalize" && kind.singular === "namespace") {
       this.allow(r.user, "update", target);
-      return json(
-        store.update({ ...JSON.parse(r.body), metadata: objects.read(kind, "", name).metadata }),
-      );
+      const old = objects.read(kind, "", name);
+      const next = store.update({ ...JSON.parse(r.body), metadata: old.metadata });
+      // Without a finalizer it goes at once, whatever is left in it stays behind.
+      if (old.metadata["deletionTimestamp"] && !next["spec"]?.finalizers?.length)
+        store.remove(next);
+      return json(next);
     }
     const handler = SUBRESOURCES[subresource];
     if (!handler || !kind.subresources.includes(subresource)) return this.known(null);

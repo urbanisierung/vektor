@@ -649,7 +649,7 @@ export const ZERO_TRUST: Incident = {
       goal: [{ run: sealed, prints: "false" }],
       solution: [
         "kubectl get pods -n platform",
-        { at: "vault", type: "vault status" },
+        { at: "vault", type: "vault status | grep -i seal" },
         { at: "vault", type: `vault operator unseal ${crumbs}` },
         { say: "seal-bob" },
         { at: "vault", type: `vault operator unseal ${bob}` },
@@ -762,7 +762,6 @@ export const ZERO_TRUST: Incident = {
             "It is the only one that everybody has found, and the only one that does not work.",
         },
       ],
-      waitsFor: "the vault app: sealed after a restart, unseal with VAULT.shares",
     },
     {
       id: "kevins-ghost",

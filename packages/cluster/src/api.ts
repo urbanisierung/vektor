@@ -78,6 +78,8 @@ export interface NodeHost {
   setRunning(unit: string, running: boolean): void;
   /** What journalctl -u shows, the oldest first. */
   journal(unit: string): string[];
+  /** Kills a container, as `crictl stop`; its kubelet notices. False when it does not run. */
+  stop?(id: string): boolean;
 }
 
 export interface HostContainer {
@@ -149,6 +151,10 @@ export interface App {
   tick?(c: Container): void;
   /** A connection to `port`. Without this method, or for a null, the connection is refused. */
   serve?(c: Container, port: number, message: Message): Reply | null;
+  /** A distroless image: no shell and none of the usual programs. */
+  bare?: true;
+  /** The certificate (PEM) that it shows on `port` over https. Without it no client checks one. */
+  certificate?(c: Container, port: number): string | undefined;
   /** Programs in the container besides the usual ones (ls, cat, env, ps, …), for `exec`. */
   programs?: Record<string, (c: Container, args: readonly string[], stdin: string) => Output>;
 }

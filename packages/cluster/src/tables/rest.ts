@@ -240,6 +240,19 @@ export const PRIORITYCLASS: Column[] = [
 ];
 export const WEBHOOK: Column[] = [NAME, int("Webhooks", (o) => o["webhooks"]?.length ?? 0), AGE];
 export const LEASE: Column[] = [NAME, col("Holder", (o) => o["spec"]?.holderIdentity ?? ""), AGE];
+const healthy = (field: string): ((o: Manifest) => string) => {
+  const words: Record<string, string> = { True: "Healthy", False: "Unhealthy" };
+  return (o) => {
+    const [c] = o["conditions"] as Json[];
+    return field === "status" ? words[c.status]! : (c[field] ?? "");
+  };
+};
+export const COMPONENTSTATUS: Column[] = [
+  NAME,
+  col("Status", healthy("status")),
+  col("Message", healthy("message")),
+  col("Error", healthy("error")),
+];
 export const APISERVICE: Column[] = [
   NAME,
   col("Service", (o) =>

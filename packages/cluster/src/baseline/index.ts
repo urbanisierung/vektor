@@ -8,8 +8,12 @@
  *   vault > external-secrets > Secrets of all of them
  */
 import type { Manifest } from "../api";
-import { Space } from "./build";
+import { REGISTRY_PASSWORD, Space } from "./build";
+import { certificatePem } from "../shell/programs/pem";
+import { loafDefinition } from "./loaf";
+import { API_SERVICES } from "./apiservices";
 import { RIGHTS } from "./rights";
+import { EXTERNAL_SECRETS } from "./secrets";
 
 export { PLAYER } from "./rights";
 
@@ -104,7 +108,42 @@ const consoleApp = new Space("console", { team: "console" })
     image: own("invoice-run", "2.8.3"),
     env: { DB_HOST: "accounts-db", QUEUE_HOST: "config/QUEUE_HOST@console-config" },
   })
-  .ingress("console", `console.${DOMAIN}`, "console-frontend", 8080);
+  .ingress("console", `console.${DOMAIN}`, "console-frontend", 8080)
+  .pulls();
+
+/** Signed by the company's own authority, or that authority itself. */
+function certificate(subject: string): string {
+  return certificatePem({
+    subject: `CN=${subject}`,
+    issuer: "CN=Hyperloaf Internal CA",
+    serial: "01:70:A5:7E:D0",
+    notBefore: "2026-01-05T09:00:00Z",
+    notAfter: subject.includes(" ") ? "2035-12-13T00:00:00Z" : "2027-01-05T09:00:00Z",
+    dnsNames: [subject],
+  });
+}
+
+const hook = (name: string, path: string, more: object): object => ({
+  name,
+  admissionReviewVersions: ["v1"],
+  clientConfig: {
+    service: { name: "loaf-operator", namespace: "loaf-system", port: 9443, path },
+    caBundle: btoa(certificate("Hyperloaf Internal CA")),
+  },
+  failurePolicy: "Fail",
+  // Who lets go of a Loaf must not need the operator for it.
+  matchConditions: [{ name: "alive", expression: "!has(object.metadata.deletionTimestamp)" }],
+  sideEffects: "None",
+  rules: [
+    {
+      apiGroups: [DOMAIN],
+      apiVersions: ["v1"],
+      operations: ["CREATE", "UPDATE"],
+      resources: ["loaves"],
+    },
+  ],
+  ...more,
+});
 
 const operator = new Space("loaf-system", { team: "platform" })
   .account("loaf-operator")
@@ -120,7 +159,12 @@ const operator = new Space("loaf-system", { team: "platform" })
     ready: "/readyz",
     live: "/healthz",
   })
-  .secret("loaf-webhook-tls", { "tls.crt": "-", "tls.key": "-" }, "kubernetes.io/tls");
+  .secret(
+    "loaf-webhook-tls",
+    { "tls.crt": certificate("loaf-operator.loaf-system.svc"), "tls.key": "-" },
+    "kubernetes.io/tls",
+  )
+  .pulls();
 
 /** What the operator makes of a Loaf. The baseline contains it, so the cluster is up at second 0. */
 export function customer(name: string, engines: number, version: string): Space {
@@ -179,7 +223,8 @@ export function customer(name: string, engines: number, version: string): Space 
         resources: { requests: { storage: "100Gi" } },
       },
     })
-    .ingress("toasters", `${name.slice("loaf-".length)}.${DOMAIN}`, "toaster-gateway", 8080);
+    .ingress("toasters", `${name.slice("loaf-".length)}.${DOMAIN}`, "toaster-gateway", 8080)
+    .pulls();
 }
 
 const platform = new Space("platform", { team: "platform" })
@@ -198,13 +243,19 @@ const platform = new Space("platform", { team: "platform" })
     memory: "512Mi",
     ready: "tcp",
   })
+  .account("vault")
   .stateful("vault", {
     image: "docker.io/hashicorp/vault:1.21.2",
     port: 8200,
+    account: "vault",
     mounts: { "/vault/data": "volume/5Gi" },
     ready: "/v1/sys/health",
   })
-  .deployment("external-secrets", { image: "ghcr.io/external-secrets/external-secrets:v1.2.0" })
+  .account("external-secrets")
+  .deployment("external-secrets", {
+    image: "ghcr.io/external-secrets/external-secrets:v1.2.0",
+    account: "external-secrets",
+  })
   .deployment("sso", {
     image: "quay.io/keycloak/keycloak:26.5.0",
     replicas: 2,
@@ -212,13 +263,18 @@ const platform = new Space("platform", { team: "platform" })
     memory: "512Mi",
     ready: "/health/ready",
   })
+  .secret("registry-users", { robot: REGISTRY_PASSWORD })
   .stateful("registry", {
     image: "docker.io/library/registry:3.0.0",
     port: 5000,
-    mounts: { "/var/lib/registry": "volume/200Gi" },
-    ready: "/v2/",
+    mounts: { "/var/lib/registry": "volume/200Gi", "/auth": "secret/registry-users" },
+    ready: "/",
   })
   .ingress("sso", `login.${DOMAIN}`, "sso", 8080);
+// A sealed vault is not ready, and one still has to reach it to open it.
+platform.manifests.find((m) => m.kind === "Service" && m.metadata.name === "vault")!["spec"][
+  "publishNotReadyAddresses"
+] = true;
 
 const monitoring = new Space("monitoring", { team: "sre" })
   .stateful("prometheus", {
@@ -281,7 +337,8 @@ const legacy = new Space("legacy", { team: "unknown", "do-not": "touch" })
     port: 80,
     labels: { owner: "kevin" },
   })
-  .config("readme", { "README.txt": "Ask Kevin.\n\n(Kevin left in 2021.)\n" });
+  .config("readme", { "README.txt": "Ask Kevin.\n\n(Kevin left in 2021.)\n" })
+  .pulls();
 
 const system = new Space("kube-system")
   .deployment("coredns", {
@@ -349,34 +406,22 @@ const nodes = NODES.map((name) => {
   } satisfies Manifest;
 });
 
-const CRD = "apiextensions.k8s.io/v1";
+const ADMISSION = "admissionregistration.k8s.io/v1";
 const loafs: Manifest[] = [
-  cluster(CRD, "CustomResourceDefinition", `loaves.${DOMAIN}`, {
-    spec: {
-      group: DOMAIN,
-      scope: "Cluster",
-      names: { plural: "loaves", singular: "loaf", kind: "Loaf", shortNames: ["lf"] },
-      versions: [
-        {
-          name: "v1",
-          served: true,
-          storage: true,
-          schema: {
-            openAPIV3Schema: { type: "object", "x-kubernetes-preserve-unknown-fields": true },
-          },
-          additionalPrinterColumns: [
-            { name: "Plan", type: "string", jsonPath: ".spec.plan" },
-            { name: "Engines", type: "integer", jsonPath: ".spec.engines" },
-            { name: "Version", type: "string", jsonPath: ".spec.version" },
-            { name: "Ready", type: "string", jsonPath: ".status.ready" },
-          ],
-        },
-      ],
-    },
+  cluster(ADMISSION, "MutatingWebhookConfiguration", "loaf-operator", {
+    webhooks: [hook("mutate.loaves.hyperloaf.example", "/mutate-loaf", { timeoutSeconds: 5 })],
   }),
-  ...Object.entries(CUSTOMERS).map(([name, spec]) =>
-    cluster(`${DOMAIN}/v1`, "Loaf", name, { spec: { ...spec } }),
-  ),
+  cluster(ADMISSION, "ValidatingWebhookConfiguration", "loaf-operator", {
+    webhooks: [hook("loaves.hyperloaf.example", "/validate-loaf", { timeoutSeconds: 10 })],
+  }),
+  loafDefinition(DOMAIN, certificate("Hyperloaf Internal CA")),
+  ...Object.entries(CUSTOMERS).map(([name, spec]) => ({
+    apiVersion: `${DOMAIN}/v1`,
+    kind: "Loaf",
+    // The operator holds on to it until the customer's namespace is gone.
+    metadata: { name, finalizers: [`${DOMAIN}/cleanup`] },
+    spec: { ...spec },
+  })),
 ];
 
 const shared: Manifest[] = [
@@ -417,8 +462,10 @@ export const BASELINE: readonly Manifest[] = [
     legacy,
   ].flatMap((s) => s.manifests),
   ...loafs,
+  ...EXTERNAL_SECRETS,
   ...Object.entries(CUSTOMERS).flatMap(
     ([name, c]) => customer(name, c.engines, c.version).manifests,
   ),
   ...RIGHTS,
+  ...API_SERVICES,
 ];

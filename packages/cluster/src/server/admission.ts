@@ -59,19 +59,33 @@ const quota: Check = (store, kind, object, old) => {
   if (kind.namespaced && !old && kind.singular !== "event") checkQuota(store, kind, object);
 };
 
-/** In this order. More of them go here: webhooks, pod security. */
+/** In this order, before the webhooks. More of them go here: pod security. */
+const definitionStays: Check = (store, kind, _object, old) => {
+  if (!kind.custom || old) return;
+  const definition = store.get("customresourcedefinition", "", `${kind.plural}.${kind.group}`);
+  if (definition?.metadata["deletionTimestamp"])
+    throw new StatusError(
+      405,
+      "MethodNotAllowed",
+      "create not allowed while custom resource definition is terminating",
+    );
+};
+
 const CHECKS: readonly Check[] = [
+  definitionStays,
   namespaceExists,
   accountExists,
   priorityExists,
   volumeGrows,
   limitRanges,
-  quota,
 ];
 
 export function admit(store: Store, kind: Kind, object: Manifest, old?: Manifest): void {
   for (const check of CHECKS) check(store, kind, object, old);
 }
+
+/** After the webhooks, as the last word. */
+export const admitQuota = quota;
 
 const PROTECTED = new Set(["default", "kube-system", "kube-public"]);
 

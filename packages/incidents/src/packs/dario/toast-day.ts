@@ -1214,16 +1214,19 @@ export const TOAST_DAY: Incident = {
         "kubectl get deployment loaf-operator -n loaf-system",
         { say: "deja-keys" },
         "kubectl scale deployment loaf-operator -n loaf-system --replicas=1",
+        // Its webhook answers for the Loafs: nobody changes one while it is not there.
+        { wait: 30 },
         `kubectl patch loaf loaf-megacorp --type merge -p '{"spec":{"engines":6,"plan":"baguette-royale"}}'`,
       ],
       alternatives: [
         [
           { say: "deja-keys" },
+          "kubectl scale deployment loaf-operator -n loaf-system --replicas=1",
+          { wait: 30 },
           {
             type: "kubectl edit loaf loaf-megacorp",
             replace: [["engines: 3", "engines: 6"]],
           },
-          "kubectl scale deployment loaf-operator -n loaf-system --replicas=1",
         ],
       ],
       teaches: ["operator", "crd", "patch"],

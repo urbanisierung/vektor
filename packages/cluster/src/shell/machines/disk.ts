@@ -6,6 +6,30 @@ const MOUNTED = /^\/(etc|var|tmp)(\/|$)/;
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
+/** Files that are made when somebody looks at them. */
+export class LazyFiles extends Files {
+  private readonly promised: Map<string, () => string>;
+
+  constructor(promised: Record<string, () => string>) {
+    super();
+    this.promised = new Map(Object.entries(promised));
+    for (const path of this.promised.keys()) super.write(path, "");
+  }
+  override bytes(path: string): Uint8Array | undefined {
+    const make = this.promised.get(path);
+    if (make) this.write(path, make());
+    return super.bytes(path);
+  }
+  override read(path: string): string | null {
+    this.bytes(path);
+    return super.read(path);
+  }
+  override write(path: string, content: string | Uint8Array): void {
+    this.promised.delete(path);
+    super.write(path, content);
+  }
+}
+
 export class NodeFiles extends Files {
   private readonly cluster: Cluster;
   /** The node the terminal is on just now, if any. */

@@ -5,6 +5,9 @@ export class Pipe {
   private readonly parts: string[] = [];
   private wake: (() => void) | null = null;
   private over = false;
+  get ended(): boolean {
+    return this.over;
+  }
   /** Called once: at the end, or when the reader goes. */
   onClose: (() => void) | undefined;
 

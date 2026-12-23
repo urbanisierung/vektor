@@ -1,5 +1,6 @@
 /** The original kubectl, wired to the simulated cluster. */
 import type { ExecReply, Host, Kubectl } from "@vektor/kubectl";
+import { CERTIFICATE } from "../controlplane/pki";
 import { START } from "../util/time";
 import { attach, portForward, type Running } from "./attach";
 import { enter } from "./session";
@@ -23,6 +24,13 @@ contexts:
       user: ${user}
       namespace: default
 `;
+
+const CERTIFIED = `Bearer ${CERTIFICATE}`;
+/** Who asks: the player, unless kubectl has a certificate from another kubeconfig. */
+const authorization = (user: string, headers: Record<string, string>): string => {
+  const given = headers["authorization"];
+  return given?.startsWith(CERTIFIED) ? given : `Bearer ${user}`;
+};
 
 /** kubectl says this because there is no real terminal; here there is one. */
 const NO_TTY = /^Unable to use a TTY.*\n/m;
@@ -50,7 +58,12 @@ function host(running: Running): Host {
     attach: attach(running),
     portForward: portForward(running),
     request: (method, uri, headers, body) =>
-      cluster.request(method, uri, { ...headers, authorization: `Bearer ${user}` }, body),
+      cluster.request(
+        method,
+        uri,
+        { ...headers, authorization: authorization(user, headers) },
+        body,
+      ),
     async exec(uri, stdin) {
       const url = new URL(uri, "http://cluster");
       // `exec -i` without a pipe: the player types, so stay in the container.

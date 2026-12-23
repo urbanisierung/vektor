@@ -1,6 +1,7 @@
 import type { Manifest } from "../api";
 import { remove } from "../store/deletion";
-import { seconds } from "../util/time";
+import type { Json } from "../util/json";
+import { iso, seconds } from "../util/time";
 import { type Controller, type Core, watchOwned } from "./loop";
 import { claim, createPod, isActive, isAvailable, isReady } from "./pods";
 
@@ -33,10 +34,11 @@ export function replicaSet(core: Core): Controller {
       const pods = claim(core, set).filter(isActive);
       const { replicas, template, minReadySeconds } = set["spec"];
       let failed = false;
+      let why: string | undefined;
       if (!set.metadata["deletionTimestamp"]) {
         for (let i = pods.length; i < replicas && !failed; i++) {
           const generateName = `${set.metadata.name}-`;
-          const pod = createPod(core, set, template, { generateName }, SOURCE);
+          const pod = createPod(core, set, template, { generateName }, SOURCE, (e) => (why = e));
           if (pod) pods.push(pod);
           else failed = true;
         }
@@ -61,7 +63,24 @@ export function replicaSet(core: Core): Controller {
       if (available < ready) again(1);
       const current = store.at("replicaset", key);
       if (!current) return;
+      const before: Json = current["status"]?.conditions?.find(
+        (c: Json) => c.type === "ReplicaFailure",
+      );
+      // Until the next pod that the API server takes.
+      const failure =
+        why !== undefined
+          ? {
+              type: "ReplicaFailure",
+              status: "True",
+              lastTransitionTime: before?.lastTransitionTime ?? iso(store.now),
+              reason: "FailedCreate",
+              message: why,
+            }
+          : pods.length < replicas
+            ? before
+            : undefined;
       store.status(current, {
+        ...(failure && { conditions: [failure] }),
         replicas: pods.length,
         ...(pods.length > 0 && { fullyLabeledReplicas: pods.length }),
         ...(ready > 0 && { readyReplicas: ready }),

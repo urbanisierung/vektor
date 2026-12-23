@@ -8,18 +8,21 @@ import type { Json } from "../util/json";
 import { badRequest, StatusError } from "./errors";
 
 /** Paths such as `spec.containers[0].imagee`. They are taken out of `value`: nothing stores them. */
-function unknown(value: Json, schema: Json, path: string): string[] {
+function unknown(value: Json, schema: Json, path: string, custom: boolean): string[] {
   const s = resolve(schema);
   if (!s || value === null || typeof value !== "object") return [];
   if (Array.isArray(value))
-    return s.items ? value.flatMap((v, i) => unknown(v, s.items, `${path}[${i}]`)) : [];
+    return s.items ? value.flatMap((v, i) => unknown(v, s.items, `${path}[${i}]`, custom)) : [];
   const { properties, additionalProperties } = s;
-  if (!properties && typeof additionalProperties !== "object") return [];
+  // A custom object without properties keeps none, unless it says so. `metadata` is the server's own.
+  const open = additionalProperties === true || s["x-kubernetes-preserve-unknown-fields"];
+  const empty = custom && s.type === "object" && !open && !path.startsWith("metadata");
+  if (!properties && typeof additionalProperties !== "object" && !empty) return [];
   return Object.entries(value).flatMap(([key, v]) => {
     const at = path ? `${path}.${key}` : key;
     const next = properties?.[key] ?? additionalProperties;
-    if (next) return typeof next === "object" ? unknown(v as Json, next, at) : [];
-    if (s["x-kubernetes-preserve-unknown-fields"]) return [];
+    if (next) return typeof next === "object" ? unknown(v as Json, next, at, custom) : [];
+    if (open) return [];
     delete (value as Json)[key];
     return [at];
   });
@@ -27,7 +30,7 @@ function unknown(value: Json, schema: Json, path: string): string[] {
 
 export function unknownFields(store: Store, kind: Kind, object: Manifest): string[] {
   const schema = schemaOf(store, kind)?.[1];
-  return schema ? unknown(object, schema, "") : [];
+  return schema ? unknown(object, schema, "", kind.custom) : [];
 }
 
 /** `%v` of Go for what comes out of JSON. */

@@ -48,6 +48,7 @@ export function createPod(
   template: Json,
   metadata: Json,
   source: string,
+  refused?: (why: string) => void,
 ): Manifest | null {
   const component = { component: source };
   try {
@@ -78,6 +79,7 @@ export function createPod(
         ? `create Pod ${metadata.name} in StatefulSet ${owner.metadata.name} failed error: ${error.message}`
         : `Error creating: ${error.message}`;
     events.warning(owner, "FailedCreate", text, component);
+    refused?.(error.message);
     return null;
   }
 }

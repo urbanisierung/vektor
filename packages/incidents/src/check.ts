@@ -199,6 +199,10 @@ function record(cluster: Cluster): Call[] {
         containers: () => found.containers(),
         running: (unit) => found.running(unit),
         journal: (unit) => found.journal(unit),
+        stop(id) {
+          calls.push((c) => c.host(node)!.stop?.(id));
+          return found.stop?.(id) ?? false;
+        },
         write(path, text) {
           calls.push((c) => c.host(node)!.write(path, text));
           found.write(path, text);
