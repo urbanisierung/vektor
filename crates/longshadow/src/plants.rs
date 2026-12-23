@@ -76,7 +76,10 @@ fn sow(land: &Land, i: i32, j: i32) -> Option<Plant> {
         Cover::Frost => (Kind::Bare, 0.04),
         Cover::Snow => (Kind::Boulder, 0.02),
         Cover::Rock | Cover::Sand => (Kind::Boulder, 0.03),
-        Cover::Path => return None,
+        Cover::RedRock | Cover::Scree => (Kind::Boulder, 0.05),
+        Cover::Alp => (Kind::Pine, 0.03 * grove),
+        Cover::Marsh => (Kind::Beech, 0.01),
+        Cover::Path | Cover::Chalk | Cover::Shingle => return None,
     };
     let near = map::PLACES
         .iter()

@@ -85,9 +85,9 @@ impl Light {
         Vec3::new(sin * flat, up, -cos * flat)
     }
 
-    /// Whether held matter at `p` goes on: the sun sees it, or a lamp is near.
-    pub fn lit(&self, valley: &Valley, p: Vec3, lamp: Option<Vec3>) -> bool {
-        lamp.is_some_and(|l| l.distance_squared(p) < LAMP * LAMP) || self.sees(valley, p)
+    /// Whether held matter at `p` goes on: the sun sees it, or one of the lamps is near.
+    pub fn lit(&self, valley: &Valley, p: Vec3, lamps: &[Vec3]) -> bool {
+        lamps.iter().any(|l| l.distance_squared(p) < LAMP * LAMP) || self.sees(valley, p)
     }
 
     fn sees(&self, valley: &Valley, p: Vec3) -> bool {

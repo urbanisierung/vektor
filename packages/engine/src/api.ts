@@ -414,8 +414,16 @@ export interface Stats {
   rooms: number;
   /** Lights that can reach what is drawn. The others cost nothing. */
   lamps: number;
+  /** Triangles sent to the main view after culling, a few frames old. */
+  triangles: number;
   /** GPU milliseconds per label, empty without timestamp-query. */
   gpu: Map<string, number>;
+  /** GPU milliseconds per label of the newest frame read back, not smoothed, without passes that did not run. */
+  gpuFrame: Map<string, number>;
+  /** Counts up with every frame read back. */
+  gpuFrames: number;
+  /** From its first pass to its last, ms. */
+  gpuSpan: number;
 }
 
 export interface Engine {
