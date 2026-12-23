@@ -55,15 +55,15 @@ For the game:
 
 Extra cost over the engine as it was, at an output of 1440p:
 
-|                     | low      | medium                  | high                    |
-| ------------------- | -------- | ----------------------- | ----------------------- |
-| mirror image        | none     | 640 x 360, 3 MB         | 1280 x 720, 14 MB       |
-| its draws           | 0        | 2, one more with beams  | 2, one more with beams  |
-| texels shaded, blur | 0        | 0.23 M + 0.08 M x 5     | 0.92 M + 0.31 M x 5     |
-| reads on the floor  | 0        | 2 smooth, 5 blurred     | 2 smooth, 5 blurred     |
-| saved there         | nothing  | the reflection ray      | the reflection ray      |
-| beams               | one draw | one draw                | one draw                |
-| rooms, CPU          | 0.05 ms  | 0.05 to 0.1 ms with 256 lights | 0.05 to 0.1 ms   |
+|                     | low      | medium                         | high                   |
+| ------------------- | -------- | ------------------------------ | ---------------------- |
+| mirror image        | none     | 640 x 360, 3 MB                | 1280 x 720, 14 MB      |
+| its draws           | 0        | 2, one more with beams         | 2, one more with beams |
+| texels shaded, blur | 0        | 0.23 M + 0.08 M x 5            | 0.92 M + 0.31 M x 5    |
+| reads on the floor  | 0        | 2 smooth, 5 blurred            | 2 smooth, 5 blurred    |
+| saved there         | nothing  | the reflection ray             | the reflection ray     |
+| beams               | one draw | one draw                       | one draw               |
+| rooms, CPU          | 0.05 ms  | 0.05 to 0.1 ms with 256 lights | 0.05 to 0.1 ms         |
 
 The mirror shades a quarter of the picture's pixels once, with one shadow tap per lamp: estimated at 0.5 ms of the
 8.3 ms on `high`, never measured on a real GPU. Off screen, the floor costs nothing.
