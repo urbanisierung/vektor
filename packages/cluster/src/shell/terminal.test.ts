@@ -59,6 +59,7 @@ const cluster: Cluster = {
     };
   },
   get: () => pod("db-0"),
+  list: () => [{ spec: { rules: [{ host: "console.hyperloaf.example" }] } }],
   exec(ref: string, container: string | undefined, argv: readonly string[], stdin: string) {
     execs.push(`${ref} ${container ?? "-"} ${argv.join(" ")} <${stdin.trim()}`);
     return { code: argv.at(-1) === "false" ? 1 : 0, stdout: `ran ${argv.at(-1)}\n`, stderr: "" };
@@ -173,7 +174,7 @@ test("curl and dig", async () => {
   expect(gone.code).toBe(6);
   expect((await sh("curl -s console:81")).code).toBe(7);
   expect((await sh("nslookup nowhere")).out).toContain("NXDOMAIN");
-  expect((await sh("dig +short console")).out).toMatch(/^\d+\.\d+\.\d+\.\d+\n$/);
+  expect((await sh("dig +short console.hyperloaf.example")).out).toMatch(/^\d+\.\d+\.\d+\.\d+\n$/);
 });
 
 test("editor", async () => {
