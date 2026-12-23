@@ -57,17 +57,6 @@ test("cues emit, harder landings more", () => {
   expect(s.cue(CueKind.countdown, 3)).toEqual([]);
 });
 
-test("steps puff on concrete when running, not on steel", () => {
-  const s = setup();
-  s.strikes[0] = 1;
-  s.floats[Runner.vel] = 2;
-  expect(s.run()).toEqual([]);
-  s.floats[Runner.vel] = 8;
-  expect(s.run().length).toBe(1);
-  s.solids[Solid.kind] = Kind.steel;
-  expect(s.run()).toEqual([]);
-});
-
 test("slide trail, wall scuffs away from the wall, lunge streak", () => {
   const s = setup();
   s.floats[Runner.vel + 2] = -9;

@@ -58,7 +58,7 @@ const TEMPLATE = `
 </section>
 <p class="notice plate" aria-live="polite" hidden></p>`;
 
-/** Whether no solid stands between two points. Glass is seen through. */
+/** Whether no solid stands between two points. Glass is seen through, but not reached through. */
 export function visible(
   solids: Float32Array,
   count: number,
@@ -68,10 +68,11 @@ export function visible(
   bx: number,
   by: number,
   bz: number,
+  glass = true,
 ): boolean {
   for (let n = 0; n < count; n++) {
     const at = n * SOLID_STRIDE;
-    if (solids[at + Solid.kind] === Kind.glass) continue;
+    if (glass && solids[at + Solid.kind] === Kind.glass) continue;
     // Into the box's frame: rotate by the inverse of its quaternion.
     const qx = -solids[at + Solid.rot]!;
     const qy = -solids[at + Solid.rot + 1]!;
@@ -331,7 +332,7 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session) {
         }
         if (scored) {
           const place = rank(mode, scores, present, own);
-          const key = (Math.floor(scores[own]! / TICK_HZ) * 64 + place * 16 + n) * 2 + mode;
+          const key = (Math.floor(scores[own]! / TICK_HZ) * 256 + place * 16 + n) * 2 + mode;
           if (key !== shownMine) {
             shownMine = key;
             mineLabel.text(mode === Mode.lava ? "Survived" : "Time as It");
@@ -415,7 +416,18 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session) {
         const ex = floats[p]! - eye[0]!;
         const ey = floats[p + 1]! + 1 - eye[1]!;
         const ez = floats[p + 2]! - eye[2]!;
-        reach ||= ex * fx + ey * fy + ez * fz > 0.75 * forward * Math.hypot(ex, ey, ez);
+        if (ex * fx + ey * fy + ez * fz < 0.75 * forward * Math.hypot(ex, ey, ez)) continue;
+        reach ||= visible(
+          sim.solids,
+          sim.solidCount,
+          eye[0]!,
+          eye[1]!,
+          eye[2]!,
+          eye[0]! + ex,
+          eye[1]! + ey,
+          eye[2]! + ez,
+          false,
+        );
       }
       if ((sight -= dt) <= 0) {
         sight = 0.1;

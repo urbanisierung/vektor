@@ -181,16 +181,12 @@ fn gravel(uv: vec2f, per: i32, seed: u32) -> vec4f {
 
 fn paving(uv: vec2f, px: f32) -> Surf {
   let m = vec2f(uv.x, 1.0 - uv.y) * 4.0;
-  // Slabs of 1 x 0.5 m in running bond; the bond closes every 2 m.
-  let row = i32(floor(m.y * 2.0));
-  let x = m.x + select(0.0, 0.5, (row & 1) == 1);
-  let block = vec2i(i32(floor(m.x * 0.5)), i32(floor(m.y * 0.5)));
-  let id = vec2i(i32(floor(x)) & 3, row);
-  let q = vec2f(fract(x), fract(m.y * 2.0) * 0.5);
-  // Half slabs at the block's border keep their own colour on both sides.
-  let own = rand4(id + block * 16, 300u);
-  let tilt = rand4(id + block * 16, 301u);
-  let e = min(min(q.x, 1.0 - q.x), min(q.y, 0.5 - q.y)) * 1000.0 + 2.5 * noise(uv, vec2i(130, 130), 302u);
+  // Precast slabs, a square metre each.
+  let id = vec2i(floor(m));
+  let q = fract(m);
+  let own = rand4(id, 300u);
+  let tilt = rand4(id, 301u);
+  let e = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)) * 1000.0 + 2.5 * noise(uv, vec2i(130, 130), 302u);
 
   let cloud = fbm(uv, vec2i(3, 3), 4u, 303u);
   let dirt = fbm(uv + 0.02 * cloud, vec2i(9, 9), 4u, 307u);
@@ -204,7 +200,7 @@ fn paving(uv: vec2f, px: f32) -> Surf {
   hue *= mix(vec3f(1.0), mix(vec3f(1.08, 0.98, 0.87), vec3f(0.92, 0.98, 1.05), g.w), 0.7 * bare);
   tone *= mix(1.0, g.y, 0.75 * bare);
   var relief = mid * 0.4 + speck * 0.1 + bare * g.z * 1.4 + (tilt.x - 0.5) * 2.0
-    + dot(q - vec2f(0.5, 0.25), tilt.yz - 0.5) * 5.0;
+    + dot(q - 0.5, tilt.yz - 0.5) * 5.0;
   var s = Surf(vec3f(1.0), 0.0, 0.0, 0.8 - 0.1 * bare + mid * 0.1, 1.0);
 
   // Grime, old gum, rust, and moss in the joints.

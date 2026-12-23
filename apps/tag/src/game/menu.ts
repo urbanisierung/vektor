@@ -455,6 +455,9 @@ export function createMenu(
 
   /** Gamepad buttons and stick directions that were down last frame. */
   let before = 0;
+  /** The gamepad was the last to be used. */
+  let steered = false;
+  addEventListener("mousemove", () => (steered = false));
   let wait = 0;
   return {
     pause,
@@ -464,7 +467,7 @@ export function createMenu(
     /** Once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
       touch.sync(pad);
-      const hint = !open && fine && !look.locked && !touch.shown;
+      const hint = !open && fine && !look.locked && !touch.shown && !steered;
       if (lockhint.hidden === hint) lockhint.hidden = !hint;
       if (!pad) {
         before = 0;
@@ -490,6 +493,7 @@ export function createMenu(
       } else wait = REPEAT;
       before = now;
       if (!pressed) return;
+      steered = true;
       const hit = (button: number): boolean => (pressed & (1 << button)) !== 0;
 
       if (!open) {

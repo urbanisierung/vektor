@@ -30,7 +30,9 @@ function setup(keys: string[] = [], pad: { axes?: number[]; buttons?: number[] }
     controls.read(out, 0.5);
     return out;
   };
-  return { settings, look, read };
+  const press = (down: number[]): void =>
+    gamepad?.buttons.forEach((b, i) => (b.pressed = down.includes(i)));
+  return { settings, look, read, press };
 }
 
 test("keys and mouse buttons map to movement and actions", () => {
@@ -123,4 +125,17 @@ test("the mouse looks up and down, or inverted", () => {
   look.invert = true;
   move();
   expect(look.pitch).toBeCloseTo(0);
+});
+
+test("the pad's button that closed the menu does nothing until it is let go", () => {
+  const pad = { buttons: [Pad.a] };
+  ui.menuOpen = true;
+  const h = setup([], pad);
+  h.read();
+  ui.menuOpen = false;
+  expect(h.read().buttons).toBe(0);
+  h.press([]);
+  expect(h.read().buttons).toBe(0);
+  h.press([Pad.a]);
+  expect(h.read().buttons).toBe(Button.jump);
 });

@@ -106,7 +106,7 @@ export function createHands(): Hands {
     } else if (state === Move.air) {
       put(0.36, -0.2, 0.44, 0.12, 0.45, 0.85, 0.15, 0.6, 0.8, -0.5, -0.85, 0.1);
     } else if (wall === side) {
-      put(0.42, -0.06, 0.45, 0.45, 0.4, 0.75, 0.35, 0.8, 0.45, 0.95, -0.1, -0.3);
+      put(0.29, -0.12, 0.5, 0.12, 0.8, 0.5, 0.2, 0.85, 0.45, 0.95, -0.1, -0.3);
     } else {
       const run = ease((speed - 0.3) / 5);
       // Right hand forward when the left foot strikes.

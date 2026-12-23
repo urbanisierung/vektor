@@ -117,7 +117,7 @@ export function createProjector() {
     off: false,
     /** Of an off-screen point: degrees clockwise from up, towards it. */
     angle: 0,
-    view(camera: Pick<Camera, "position" | "target" | "fov">, w: number, h: number): void {
+    view(camera: Pick<Camera, "position" | "target" | "roll" | "fov">, w: number, h: number): void {
       const { position: p, target: t } = camera;
       width = w;
       height = h;
@@ -140,6 +140,13 @@ export function createProjector() {
       b[6] = b[4]! * b[11]! - b[5]! * b[10]!;
       b[7] = b[5]! * b[9]! - b[3]! * b[11]!;
       b[8] = b[3]! * b[10]! - b[4]! * b[9]!;
+      const c = Math.cos(camera.roll);
+      const s = Math.sin(camera.roll);
+      for (let k = 0; k < 3; k++) {
+        const across = b[3 + k]!;
+        b[3 + k] = c * across + s * b[6 + k]!;
+        b[6 + k] = c * b[6 + k]! - s * across;
+      }
     },
     /** Sets `x`, `y`, `off` and `angle`; `margin` keeps clear of the edges. */
     point(x: number, y: number, z: number, margin: number): void {

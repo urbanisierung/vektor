@@ -46,6 +46,8 @@ function held(keys: ReadonlySet<string>, mouse: number, codes: readonly string[]
 
 export function createControls(settings: Settings, look: Look, devices: Devices = createDevices()) {
   let pad: Gamepad | null = null;
+  /** The button that closed the menu is still down. */
+  let stale = false;
   const turn = (yaw: number, pitch: number): void => {
     look.yaw -= yaw;
     const up = settings.invertY ? pitch : -pitch;
@@ -57,7 +59,8 @@ export function createControls(settings: Settings, look: Look, devices: Devices 
       pad = devices.gamepad();
       look.sensitivity = 0.0022 * settings.sensitivity;
       look.invert = settings.invertY;
-      if (!ui.menuOpen) {
+      if (ui.menuOpen) stale = true;
+      else {
         const x = pad?.axes[2] ?? 0;
         const y = pad?.axes[3] ?? 0;
         // Round dead zone and a squared response: fine aim near the centre, fast at the rim.
@@ -83,7 +86,8 @@ export function createControls(settings: Settings, look: Look, devices: Devices 
       const on = (codes: readonly string[]): number => +held(keys, mouse, codes);
       out.x = on(b.right) - on(b.left) || deadzone(pad?.axes[0] ?? 0) || touch.x;
       out.y = on(b.forward) - on(b.back) || -deadzone(pad?.axes[1] ?? 0) || touch.y;
-      const press = (i: number): boolean => pad?.buttons[i]?.pressed === true;
+      if (stale && !pad?.buttons.some((p) => p.pressed)) stale = false;
+      const press = (i: number): boolean => !stale && pad?.buttons[i]?.pressed === true;
       if (on(b.jump) || press(Pad.a)) out.buttons |= Button.jump;
       if (on(b.crouch) || press(Pad.b) || press(Pad.ls)) out.buttons |= Button.crouch;
       if (on(b.lunge) || press(Pad.x) || press(Pad.rt)) out.buttons |= Button.lunge;

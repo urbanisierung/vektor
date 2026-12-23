@@ -320,7 +320,8 @@ export function courtyardMeshes(solids: Float32Array): Map<string, MeshData> {
     if (!b) made.set(name, (b = new Bucket()));
     return b;
   };
-  const [steel, frame, clamp, lamp, doors] = [0, 1, 2, 3, 4].map(() => new Mesher()) as [
+  const [steel, frame, clamp, lamp, doors, bars] = [0, 1, 2, 3, 4, 5].map(() => new Mesher()) as [
+    Mesher,
     Mesher,
     Mesher,
     Mesher,
@@ -332,8 +333,8 @@ export function courtyardMeshes(solids: Float32Array): Map<string, MeshData> {
   const slots = windows();
   const holes = slots.map(holeOf);
   layConcrete(blocks, buckets, holes);
-  layConcrete(TOWERS, buckets, holes);
-  for (const o of slots) windowIn(o, buckets, frame);
+  layConcrete(TOWERS, (name) => buckets(`far ${name}`), holes);
+  for (const o of slots) windowIn(o, buckets, Math.abs(o.plane) > HALF ? bars : frame);
   for (const b of blocks) {
     if (b.kind === Kind.steel) beam(steel, b);
     else if (b.kind === Kind.glass) walkway(b, buckets, steel, clamp);
@@ -394,6 +395,7 @@ export function courtyardMeshes(solids: Float32Array): Map<string, MeshData> {
   clump([19, 14, 19.4], [19, 14, 22], [-1, 0, 0], 5, 22);
 
   buckets("steel").add(steel.build(35));
+  buckets("far frame").add(bars.build(35));
   buckets("frame").add(frame.build(35));
   buckets("clamp").add(clamp.build(35));
   buckets("door").add(doors.build(35));
@@ -408,11 +410,11 @@ export function createCourtyard(engine: Engine, solids: Float32Array, look: Mate
   transforms.write(IDENTITY);
   const instances = new Uint32Array([0]);
   for (const [name, data] of courtyardMeshes(solids)) {
-    // "board2" is the third of its kind.
-    const [, base, digit] = /^(\D+)(\d?)$/.exec(name)!;
+    // "board2" is the third of its kind; what is far stays out of the shadow maps.
+    const [, far, base, digit] = /^(far )?(\D+)(\d?)$/.exec(name)!;
     const found = look[base as keyof Materials];
     const material = typeof found === "object" ? found[Number(digit)]! : found;
-    const castsShadow = !["glass", "lamp", "clamp"].includes(name);
+    const castsShadow = !far && !["lamp", "clamp"].includes(name);
     engine.addBatch({ mesh: engine.addMesh(data), material, transforms, instances, castsShadow });
   }
 
@@ -421,18 +423,18 @@ export function createCourtyard(engine: Engine, solids: Float32Array, look: Mate
   const sun: Rgb = [-0.62, 0.59, 0.52];
   const l = Math.hypot(...sun);
   environment.sun.direction = [sun[0] / l, sun[1] / l, sun[2] / l];
-  environment.sun.color = [10, 8.3, 6.1];
-  environment.sky = 1;
-  environment.ambient = [0.5, 0.55, 0.65];
+  environment.sun.color = [3.2, 2.65, 1.95];
+  environment.exposure = 3; // until the engine meters daylight
+  environment.sky = 3.2;
   environment.rain = environment.wetness = 0;
-  environment.fogColor = [0.5, 0.55, 0.62];
+  environment.fogColor = [0.16, 0.18, 0.21];
   environment.fogDensity = 0.0015;
   lampSpots().forEach(([x, y, z], i) =>
     setLight(lights, i, {
       kind: LightKind.spot,
       position: [x, y - 0.12, z],
       direction: [0, -1, 0],
-      color: [7, 4.4, 2.1],
+      color: [2.4, 1.5, 0.72],
       range: 6.5,
       inner: 0.5,
       outer: 1.35,

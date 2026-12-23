@@ -68,6 +68,7 @@ test("the projector keeps points on screen and aims the arrow at the rest", () =
       position: new Float32Array([0, 0, 0]),
       target: new Float32Array([0, 0, -1]),
       fov: Math.PI / 2,
+      roll: 0,
     },
     800,
     600,
@@ -91,4 +92,19 @@ test("walls hide, glass and gaps do not", () => {
   expect(visible(solids, 1, 3, 0, 0, 3, 0, -10)).toBe(true);
   solids[10] = 3;
   expect(visible(solids, 1, 0, 0, 0, 0, 0, -10)).toBe(true);
+});
+
+test("the projector follows the camera's roll", () => {
+  const p = text.createProjector();
+  const camera = {
+    position: new Float32Array(3),
+    target: new Float32Array([0, 0, -1]),
+    fov: Math.PI / 2,
+    roll: Math.PI / 2,
+  };
+  p.view(camera, 800, 800);
+  // Tipped to the left by a quarter turn, what is above lies to the right.
+  p.point(0, 1, -10, 0);
+  expect(Math.round(p.x)).toBe(440);
+  expect(Math.round(p.y)).toBe(400);
 });

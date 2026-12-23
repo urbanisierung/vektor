@@ -1,9 +1,7 @@
 /** Dust, scuffs and sparks. Thin: the courtyard is in full sun. */
 import { type Effects, ParticleKind } from "@vektor/engine";
 import { Cue, CUE_STRIDE, type Sim } from "@vektor/shell";
-import { Kind, Move, Runner, RUNNER_STRIDE, SEATS } from "@vektor/tag-wasm";
-import { CueKind } from "@vektor/tag-wasm";
-import { surfaceAt } from "./audio-kit";
+import { CueKind, Move, Runner, RUNNER_STRIDE, SEATS } from "@vektor/tag-wasm";
 
 const { smoke, spark } = ParticleKind;
 
@@ -25,12 +23,12 @@ function burst(effects: Effects, sim: Sim, at: number): void {
   const nx = c[at + Cue.dir]!;
   const nz = c[at + Cue.dir + 2]!;
   if (kind === CueKind.land) {
-    ring(effects, x, y, z, Math.max(0.3, Math.min(4, strength / 4)));
+    ring(effects, x, y, z, Math.min(1.5, Math.max(0, strength - 5) / 8));
   } else if (kind === CueKind.wallRun || kind === CueKind.kick) {
-    const n = kind === CueKind.kick ? 6 : 3;
+    const n = kind === CueKind.kick ? 3 : 1;
     effects.emit(smoke, x + nx * 0.05, y + 0.3, z + nz * 0.05, nx * 1.5, 0.3, nz * 1.5, n);
   } else if (kind === CueKind.lunge || kind === CueKind.slide) {
-    effects.emit(smoke, x, y + 0.05, z, 0, 0.6, 0, 3);
+    effects.emit(smoke, x, y + 0.05, z, 0, 0.6, 0, 1);
   } else if (kind === CueKind.tag) {
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * 2 * Math.PI;
@@ -57,7 +55,7 @@ export function createEffects() {
         const move = f[o + Runner.move];
 
         if (move === Move.slide && speed > 2) {
-          const amount = speed * 2.5 * dt;
+          const amount = speed * 1.2 * dt;
           effects.emit(smoke, x, y + 0.05, z, vx * 0.15, 0.5, vz * 0.15, amount);
         }
         // The first quarter second of a lunge: `lunge` refills over four.
@@ -78,12 +76,7 @@ export function createEffects() {
           const side = move === Move.wallLeft ? 1 : -1;
           const nx = Math.cos(f[o + Runner.yaw]!) * side;
           const nz = -Math.sin(f[o + Runner.yaw]!) * side;
-          effects.emit(smoke, x - nx * 0.35, y + 0.2, z - nz * 0.35, nx, 0.2, nz, 2);
-        } else if (speed > 4) {
-          const kind = surfaceAt(sim, x, y, z);
-          if (kind === Kind.concrete || kind === Kind.plaza) {
-            effects.emit(smoke, x, y + 0.03, z, -vx * 0.05, 0.3, -vz * 0.05, 1);
-          }
+          effects.emit(smoke, x - nx * 0.35, y + 0.2, z - nz * 0.35, nx, 0.2, nz, 0.3);
         }
       }
       for (let i = 0; i < cues; i++) burst(effects, sim, i * CUE_STRIDE);

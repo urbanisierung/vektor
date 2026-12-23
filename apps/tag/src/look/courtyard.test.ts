@@ -55,7 +55,7 @@ test("the courtyard has a mesh for every material and stays small", async () => 
   const file = new URL("../../../../packages/tag-wasm/dist/sim.wasm", import.meta.url);
   const sim = await loadSim(await readFile(file), LAYOUT);
   const meshes = courtyardMeshes(sim.solids);
-  const names = [...meshes.keys()].map((n) => n.replace(/\d$/, ""));
+  const names = [...meshes.keys()].map((n) => n.replace(/^far |\d$/g, ""));
   expect(new Set(names)).toEqual(
     new Set(
       "smooth board paving deck tread steel glass glassEdge clamp window lit frame door lamp leaves".split(
