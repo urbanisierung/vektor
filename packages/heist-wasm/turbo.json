@@ -3,10 +3,11 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,heist,heist-wasm}/**"]
     },
     "lint": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "@vektor/sim-wasm#target"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,heist,heist-wasm}/**"]
     },
     "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/heist-wasm/**"] },

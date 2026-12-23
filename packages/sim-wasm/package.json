@@ -8,6 +8,7 @@
     "./sim.wasm": "./dist/sim.wasm"
   },
   "scripts": {
+    "target": "rustup target add wasm32-unknown-unknown",
     "build": "node build.mjs",
     "lint": "vp lint && cargo clippy -p sim-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
     "format:check": "vp fmt --check && cargo fmt -p sim-wasm --check",

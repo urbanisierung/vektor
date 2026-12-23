@@ -2,11 +2,14 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
+    // The build adds the target too, but not when it comes from the cache. Once, for all three packages.
+    "target": { "cache": false },
     "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/sim/**", "$TURBO_ROOT$/crates/sim-wasm/**"]
     },
     "lint": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "@vektor/sim-wasm#target"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/sim/**", "$TURBO_ROOT$/crates/sim-wasm/**"]
     },
     "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/sim-wasm/**"] },
