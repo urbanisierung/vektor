@@ -8,7 +8,31 @@ const limit = (c: Cluster, ref: string, memory: string): void => {
   });
 };
 
+/** As the console does it: from one of its pods, with its password. */
+const publish = (c: Cluster, queue: string, count: number): void => {
+  const from = `console/pod/${c.list("pod", "console")[0]!.metadata.name}`;
+  for (let i = 0; i < count; i++)
+    c.dial(from, "rabbitmq.platform", 5672, {
+      protocol: "amqp",
+      method: "publish",
+      path: queue,
+      headers: { user: "console", password: "crumbs" },
+      body: "1",
+    });
+};
+
 export const DATA: Faults = {
+  /** Nobody takes the invoices, and the mails wait too. */
+  queue: [
+    (c) => {
+      c.patch("console/deployment/billing-worker", { spec: { replicas: 0 } });
+      c.patch("console/deployment/mailer", { spec: { replicas: 0 } });
+      c.advance(10);
+      publish(c, "invoices", 4200);
+      publish(c, "mails", 37);
+    },
+    5,
+  ],
   /** The cache is gone. */
   "cache-down": [(c) => c.patch("platform/statefulset/redis", { spec: { replicas: 0 } }), 30],
   /** The cache is nearly full. */
