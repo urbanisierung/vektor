@@ -15,7 +15,68 @@ import {
   write,
   TAU,
 } from "./kit";
+import type { Build } from "../shapes";
 import type { Makers } from "./types";
+
+/** An office clock with its middle at height `y`; "16:55" or "stopped" sets the hands. */
+export function wallClock(b: Build, text: string | undefined, y: number): void {
+  posed(b.of("blackPlastic"), { at: [0, y, 0], rx: Math.PI / 2 }, (m) =>
+    turned(
+      m,
+      [0, 0, 0],
+      [
+        [0, 0],
+        [0, 0.16],
+        [0.045, 0.16],
+        [0.045, 0.145],
+        [0.02, 0.14],
+        [0.02, 0],
+      ],
+      48,
+    ),
+  );
+  const stopped = text === "stopped";
+  const [hours = 4, minutes = 59] = stopped || !text ? [] : text.split(":").map(Number);
+  label(
+    b,
+    0.285,
+    0.285,
+    (c, _r, w) => {
+      const m = w / 2;
+      dot(c, "#f4f1e8", m, m, m);
+      for (let i = 1; i <= 12; i++) {
+        const a = (i / 12) * TAU - Math.PI / 2;
+        write(c, `${i}`, m + Math.cos(a) * 112, m + Math.sin(a) * 112, 24, "#111");
+      }
+      write(
+        c,
+        stopped ? "STOPPED SINCE" : "UTC (probably)",
+        m,
+        m + 45,
+        11,
+        "#777",
+        "center",
+        "sans-serif",
+      );
+      if (stopped) write(c, "THE MIGRATION", m, m + 60, 11, "#777", "center", "sans-serif");
+      for (const [turn, length, thick] of [
+        [(hours + minutes / 60) / 12, 68, 8],
+        [minutes / 60, 102, 5],
+      ] as const) {
+        const a = turn * TAU - Math.PI / 2;
+        c.strokeStyle = "#111";
+        c.lineWidth = thick;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(m, m);
+        c.lineTo(m + Math.cos(a) * length, m + Math.sin(a) * length);
+        c.stroke();
+      }
+      dot(c, "#b00", m, m, 7);
+    },
+    { at: [0, y, 0.022], round: true },
+  );
+}
 
 export const TOOLS: Makers = {
   monitorarm: thing(["monitor arm", "monitorarm"], (b) => {
@@ -352,66 +413,5 @@ export const TOOLS: Makers = {
       },
     );
   }),
-  clock: thing(
-    ["clock", "wall clock"],
-    (b, { text }) => {
-      posed(b.of("blackPlastic"), { at: [0, 0.16, 0], rx: Math.PI / 2 }, (m) =>
-        turned(
-          m,
-          [0, 0, 0],
-          [
-            [0, 0],
-            [0, 0.16],
-            [0.045, 0.16],
-            [0.045, 0.145],
-            [0.02, 0.14],
-            [0.02, 0],
-          ],
-          48,
-        ),
-      );
-      const stopped = text === "stopped";
-      const [hours = 4, minutes = 59] = stopped || !text ? [] : text.split(":").map(Number);
-      label(
-        b,
-        0.285,
-        0.285,
-        (c, _r, w) => {
-          const m = w / 2;
-          dot(c, "#f4f1e8", m, m, m);
-          for (let i = 1; i <= 12; i++) {
-            const a = (i / 12) * TAU - Math.PI / 2;
-            write(c, `${i}`, m + Math.cos(a) * 112, m + Math.sin(a) * 112, 24, "#111");
-          }
-          write(
-            c,
-            stopped ? "STOPPED SINCE" : "UTC (probably)",
-            m,
-            m + 45,
-            11,
-            "#777",
-            "center",
-            "sans-serif",
-          );
-          if (stopped) write(c, "THE MIGRATION", m, m + 60, 11, "#777", "center", "sans-serif");
-          for (const [turn, length, thick] of [
-            [(hours + minutes / 60) / 12, 68, 8],
-            [minutes / 60, 102, 5],
-          ] as const) {
-            const a = turn * TAU - Math.PI / 2;
-            c.strokeStyle = "#111";
-            c.lineWidth = thick;
-            c.lineCap = "round";
-            c.beginPath();
-            c.moveTo(m, m);
-            c.lineTo(m + Math.cos(a) * length, m + Math.sin(a) * length);
-            c.stroke();
-          }
-          dot(c, "#b00", m, m, 7);
-        },
-        { at: [0, 0.16, 0.022], round: true },
-      );
-    },
-    { hangs: true },
-  ),
+  clock: thing(["clock", "wall clock"], (b, { text }) => wallClock(b, text, 0.16), { hangs: true }),
 };

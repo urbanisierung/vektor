@@ -5,6 +5,7 @@ import { CURIOS } from "./curios";
 import { DISPLAYS } from "./displays";
 import { DRINKS } from "./drinks";
 import { FOOD } from "./food";
+import { FRIDAY_THINGS } from "./friday";
 import { FURNITURE } from "./furniture";
 import { GADGETS } from "./gadgets";
 import { GAMES } from "./games";
@@ -19,13 +20,16 @@ import { LOUNGE } from "./lounge";
 import { MACHINES } from "./machines";
 import { ODDITIES } from "./oddities";
 import { OFFICE } from "./office";
+import { OPERATOR_THINGS } from "./operator";
 import { OUTDOORS } from "./outdoors";
 import { PANTRY } from "./pantry";
 import { PLANTS } from "./plants";
 import { STORES } from "./stores";
 import { TOOLS } from "./tools";
 import { TOYS } from "./toys";
+import { TRAFFIC_THINGS } from "./traffic";
 import type { Makers } from "./types";
+import { WORKSHOP_THINGS } from "./workshop";
 
 export type { Maker } from "./types";
 export { mugSheet } from "./drinks";
@@ -58,4 +62,8 @@ export const MODELS: Makers = {
   ...LARDER,
   ...KEEPSAKES,
   ...GARMENTS,
+  ...FRIDAY_THINGS,
+  ...TRAFFIC_THINGS,
+  ...OPERATOR_THINGS,
+  ...WORKSHOP_THINGS,
 };
