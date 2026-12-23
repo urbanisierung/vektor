@@ -23,7 +23,7 @@ import landShader from "./land.wgsl?raw";
 import { type createTerrain } from "./terrain";
 import shader from "./water.wgsl?raw";
 import paintShader from "./water_paint.wgsl?raw";
-import { type FallFoot, footOf, rims } from "./waterplan";
+import { type FallFoot, footOf, neighbours, rims } from "./waterplan";
 
 const MAX_WATERS = 256;
 const HEADER_FLOATS = 32;
@@ -260,16 +260,22 @@ export function createWater(
     const vertexData = new Float32Array(vertexCount * VERTEX_WORDS);
     const ids = new Uint32Array(vertexData.buffer);
     const indexData = new Uint32Array(indexCount);
+    const level = order.filter((e) => e.kind !== "fall");
+    const beside = neighbours(level.map((e) => e.mesh));
     let v = 0;
     let i = 0;
-    for (const entry of order) {
+    for (const [k, entry] of order.entries()) {
       const { vertices, indices } = entry.mesh;
-      const rim = entry.kind === "fall" ? rims(entry.mesh) : null;
+      // Falls: how near to the side. Level water: which water goes on from here.
+      const rim =
+        entry.kind === "fall"
+          ? rims(entry.mesh)
+          : beside[k]!.map((other) => all.indexOf(level[other]!));
       const id = all.indexOf(entry);
       for (const index of indices) indexData[i++] = index + v;
       for (let o = 0, n = 0; o < vertices.length; o += VERTEX_FLOATS, n++, v++) {
         vertexData.set(vertices.subarray(o, o + VERTEX_FLOATS), v * VERTEX_WORDS);
-        vertexData[v * VERTEX_WORDS + 8] = rim ? rim[n]! : 1;
+        vertexData[v * VERTEX_WORDS + 8] = rim[n]!;
         ids[v * VERTEX_WORDS + 9] = id;
       }
     }

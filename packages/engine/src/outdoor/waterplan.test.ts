@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { flood, footOf, rims, surfaceAt } from "./waterplan";
+import { flood, footOf, neighbours, rims, surfaceAt } from "./waterplan";
 
 const DRY = -100;
 const sheet = (x0: number, z0: number, x1: number, z1: number, y: number) => ({
@@ -54,4 +54,13 @@ test("a fall knows its sides and its foot", () => {
   expect(foot.at).toEqual([0, 0, 2]);
   expect(foot.half).toBe(2);
   expect(foot.drop).toBe(10);
+});
+
+test("sheets that share an edge know each other there", () => {
+  const all = neighbours([sheet(0, 0, 2, 1, 5), sheet(2, 0, 4, 1, 5), sheet(2, 0, 4, 1, 9)]);
+  expect(all.map((a) => [...a])).toEqual([
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+    [2, 2, 2, 2],
+  ]);
 });
