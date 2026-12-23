@@ -110,6 +110,9 @@ pub enum Command {
     Warp(usize),
     /// Light Tam's lamp or cover it.
     Lamp(bool),
+    /// For stills and tests: puts a warden 5 m in front of Tam that looks at her. Bits: 4 of its `Kind`, 4 of `extra`
+    /// (the hour of a bell warden), 8 of its `act`, the rest ticks in it.
+    Put(u32),
 }
 
 impl Command {
@@ -121,6 +124,7 @@ impl Command {
             2 => Self::TurnTo(Hour::from_u8(value.try_into().ok()?)?),
             3 => Self::Warp(value as usize),
             4 => Self::Lamp(value != 0),
+            5 => Self::Put(value),
             _ => return None,
         })
     }
@@ -136,7 +140,7 @@ pub struct Valley {
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
     pub camps: Vec<Camp>,
-    pub arenas: [Arena; 6],
+    pub arenas: [Option<Arena>; 6],
 }
 
 impl Valley {
@@ -150,6 +154,8 @@ impl Valley {
             lamps: built.lamps,
             bells: built.bells,
             spots: built.spots,
+            camps: built.camps,
+            arenas: built.arenas,
             land,
             plants,
         }
@@ -233,6 +239,12 @@ impl World {
                 }
             }
             Command::Lamp(on) => self.hero.lamp_on = on,
+            Command::Put(bits) => {
+                let (sin, cos) = maths::sin_cos(self.hero.yaw);
+                let at = self.hero.pos - Vec3::new(sin, 0.0, cos) * 5.0;
+                let at = at.with_y(valley.land.height(at.x, at.z));
+                self.foes.stage(bits, at, self.hero.yaw);
+            }
             Command::Warp(place) => {
                 if let Some(p) = map::PLACES.get(place) {
                     let burns = self.hero.lamp_on;
@@ -363,6 +375,7 @@ impl Game for World {
             });
         };
         hero::cues(&old.hero, &new.hero, &mut push);
+        foes::cues(&old.foes, &new.foes, &mut push);
         if new.light.turning() && !old.light.turning() {
             push(cue::TURN, 255, new.hero.pos, f32::from(new.light.to as u8));
         }

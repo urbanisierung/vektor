@@ -5,7 +5,10 @@ mod needle;
 
 use crate::{
     Solid,
-    foes::{Arena, camps::{self, Camp}},
+    foes::{
+        Arena,
+        camps::{self, Camp},
+    },
     held::Held,
     land::Land,
     light::Hour,
@@ -33,7 +36,7 @@ pub struct Built {
     /// More wardens than the open country has.
     pub camps: Vec<Camp>,
     /// By `Hour` of the bell, the first for the Escapement: where the large warden stands.
-    pub arenas: [Arena; 6],
+    pub arenas: [Option<Arena>; 6],
 }
 
 /// A lamp that belongs to a place. It burns always, or while its flag is set.
@@ -80,7 +83,7 @@ pub enum Use {
 
 pub fn build(land: &Land) -> Built {
     let mut built = Built {
-        camps: camps::country(),
+        camps: camps::country(land),
         arenas: camps::arenas(land),
         ..Built::default()
     };

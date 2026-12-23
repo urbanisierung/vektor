@@ -3,6 +3,7 @@
 
 use longshadow::{
     Command, Solid, Valley, World, flags,
+    foes::Arena,
     held::{Held, Kind},
     hero::{Act, Hero},
     land::{Cover, MIN, SIDE, SPACING},
@@ -19,6 +20,8 @@ use netplay::{
 use std::{f32::consts::PI, sync::LazyLock};
 
 /// The yard's ground.
+/// Of all bell wardens, far from everything else.
+pub const ARENA: Vec3 = Vec3::new(700.0, Y, -700.0);
 pub const Y: f32 = 50.0;
 pub const CLIFF: f32 = 30.0;
 
@@ -126,6 +129,20 @@ pub static YARD: LazyLock<Box<Valley>> = LazyLock::new(|| {
         what,
         needs: None,
     };
+    valley.camps.clear();
+    // All in the same place: set the flags of those that shall lie broken.
+    let post = |x: f32, z: f32| Some((ARENA.x + x, ARENA.z + z));
+    valley.arenas = [Some(Arena {
+        at: ARENA,
+        yaw: 0.0,
+        radius: 16.0,
+        posts: [
+            post(6.0, 6.0),
+            post(-6.0, 6.0),
+            post(6.0, -6.0),
+            post(-6.0, -6.0),
+        ],
+    }); 6];
     valley.spots = vec![
         spot(0.0, 320.0, Use::Flag(405)),
         spot(10.0, 320.0, Use::Rest),

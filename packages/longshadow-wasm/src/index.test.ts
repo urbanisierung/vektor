@@ -11,6 +11,7 @@ import {
   Hour,
   LAYOUT,
   LIGHT_AT,
+  MOVES,
   openValley,
   Place,
   World,
@@ -66,6 +67,16 @@ test("both sides know the same flags", async () => {
     Number(m[2]),
   ]);
   expect(Object.fromEntries(found)).toEqual(Flag);
+});
+
+test("both sides know the same moves", async () => {
+  const rust = await readFile(file("../../../crates/longshadow/src/foes/kinds.rs"), "utf8");
+  const table = rust.slice(rust.indexOf("pub const MOVES"));
+  const found = [...table.matchAll(/act\(\s*\[(\d+), (\d+), (\d+)\]/g)].map((m) =>
+    m.slice(1).map(Number),
+  );
+  const names = [...rust.matchAll(/pub const (\w+): u8 = \d+;/g)].map((m) => m[1]!.toLowerCase());
+  expect(Object.fromEntries(names.map((name, i) => [name, found[i]]))).toEqual(MOVES);
 });
 
 test("the browser computes the same bits as native code", async () => {

@@ -19,6 +19,7 @@ use crate::{
 };
 pub use bells::Arena;
 use body::{ahead, angle, flat};
+use core::f32::consts::PI;
 use kinds::{MOVES, Shape};
 use netplay::{DT, glam::Vec3};
 
@@ -192,9 +193,9 @@ impl Foe {
         Hour::from_u8(self.extra as u8).unwrap_or_default()
     }
 
-    /// Middle of the body: what has to be in the light.
+    /// Its works, which have to be in the light: low in all of them, where the shade of a planted parasol reaches.
     pub fn heart(&self) -> Vec3 {
-        self.pos + Vec3::Y * self.spec().height * 0.6
+        self.pos + Vec3::Y * 1.1
     }
 
     pub fn broken(&self) -> bool {
@@ -257,11 +258,15 @@ impl Foe {
             self.health = 0.0;
             // In shade it stands on until the light finds out.
             self.become_(act::BROKEN);
-        } else if !self.held && self.kind != Kind::Bell {
+        } else if self.kind == Kind::Bell {
+            bells::shut(self, before);
+        } else if !self.held {
             self.poise += blow.force * if self.act == act::STAGGER { 0.5 } else { 1.0 };
             let armoured = self.kind == Kind::Roller && front;
-            if (self.poise >= spec.poise || blow.force >= 2.0) && !armoured && self.act != act::OPEN {
-                self.poise = 0.0;
+            if (self.poise >= spec.poise || blow.force >= 2.0) && !armoured && self.act != act::OPEN
+            {
+                // The next time it takes twice as much.
+                self.poise = -spec.poise;
                 self.become_(act::STAGGER);
                 self.vel = flat(blow.dir) * (1.5 + blow.force);
             } else if matches!(self.act, act::REST | act::WALK | act::SEARCH) {
@@ -278,6 +283,23 @@ impl Foes {
         let i = self.list.iter().position(|f| f.kind == Kind::None)?;
         self.list[i] = foe;
         Some(i)
+    }
+
+    /// See `Command::Put`.
+    pub fn stage(&mut self, bits: u32, at: Vec3, behind: f32) {
+        use Kind::{Bell, CrowScarer, Lampbearer, Mower, Picker, Roller};
+        let kinds = [Mower, Picker, Roller, CrowScarer, Lampbearer, Bell];
+        let Some(kind) = kinds.get((bits as usize & 15).wrapping_sub(1)) else {
+            return;
+        };
+        let mut foe = Foe::new(*kind, at, angle(0.0, behind + PI));
+        foe.act = (bits >> 8) as u8;
+        foe.since = (bits >> 16) as u16;
+        foe.aim = at + ahead(foe.yaw) * 4.0;
+        if *kind == Bell {
+            foe.extra = (bits >> 4 & 15).min(5) as f32;
+        }
+        self.put(foe);
     }
 
     /// Lamps that wardens carry: they wake what is held as Tam's own does.
@@ -304,7 +326,9 @@ impl Foes {
 
     pub fn step(&mut self, now: &Now<'_>, hero: &mut Hero) -> Asks {
         let mut asks = Asks::default();
-        if now.light.left == crate::light::TURN - 1 || (hero.act == hero::Act::Down && hero.since == 1) {
+        if now.light.left == crate::light::TURN - 1
+            || (hero.act == hero::Act::Down && hero.since == 1)
+        {
             self.refill();
         }
         if now.tick.is_multiple_of(16) {
@@ -314,7 +338,11 @@ impl Foes {
             self.bright = hero.lamp_on || now.lit(hero.pos + Vec3::Y);
         }
         let blow = hero.tools.blow;
-        let mut busy = self.list.iter().filter(|f| f.moving().is_some() && !f.held).count();
+        let mut busy = self
+            .list
+            .iter()
+            .filter(|f| f.moving().is_some() && !f.held)
+            .count();
         let mut cry = None;
         for i in 0..MAX_FOES {
             if self.list[i].kind == Kind::None {
@@ -330,12 +358,18 @@ impl Foes {
                 }
             }
             if let Some(blow) = blow.filter(|b| foe.reached(b)) {
+                let phase = bells::phase(&foe);
                 foe.take(&blow);
+                if foe.kind == Kind::Bell && bells::phase(&foe) > phase && !foe.broken() {
+                    // What drove it warms her.
+                    hero.embers += 1;
+                }
             }
             if !foe.held {
                 foe.since = foe.since.saturating_add(1);
                 foe.waits = foe.waits.saturating_sub(1);
-                foe.poise = (foe.poise - 0.6 * DT).max(0.0);
+                let back = 0.6 * DT;
+                foe.poise -= foe.poise.clamp(-back, back);
                 if looks {
                     foe.sees = foe.looks_for(now, hero, self.bright);
                 }
@@ -350,7 +384,7 @@ impl Foes {
                 if foe.act == act::NOTICE && before != act::NOTICE {
                     cry = Some((foe.camp, foe.pos));
                 }
-                self.strike(&mut foe, now, hero);
+                self.strike(&mut foe, hero);
             }
             if foe.broken() && foe.since == 0 {
                 self.fell(&foe, &mut asks);
@@ -375,7 +409,10 @@ impl Foes {
     /// Fills camps that she comes near to, and empties those she leaves.
     fn wake(&mut self, now: &Now<'_>, tam: Vec3) {
         for foe in &mut self.list {
-            if foe.kind != Kind::None && foe.pos.distance(tam) > SLEEPS && foe.home.distance(tam) > SLEEPS {
+            if foe.kind != Kind::None
+                && foe.pos.distance(tam) > SLEEPS
+                && foe.home.distance(tam) > SLEEPS
+            {
                 *foe = Foe::default();
             }
         }
@@ -385,7 +422,11 @@ impl Foes {
             if self.due >> c & 1 != 0 && d > UNSEEN {
                 self.due &= !(1 << c);
                 self.down[c] = 0;
-                for foe in self.list.iter_mut().filter(|f| f.camp == c as u8 && f.broken()) {
+                for foe in self
+                    .list
+                    .iter_mut()
+                    .filter(|f| f.camp == c as u8 && f.broken())
+                {
                     *foe = Foe::default();
                 }
             }
@@ -393,7 +434,8 @@ impl Foes {
                 continue;
             }
             for (slot, kind) in camp.kinds.iter().enumerate() {
-                let there = |f: &Foe| f.kind != Kind::None && f.camp == c as u8 && f.slot == slot as u8;
+                let there =
+                    |f: &Foe| f.kind != Kind::None && f.camp == c as u8 && f.slot == slot as u8;
                 if self.down[c] >> slot & 1 == 0 && !self.list.iter().any(there) {
                     self.put(camps::foe(now.valley, c, slot, *kind));
                 }
@@ -401,7 +443,11 @@ impl Foes {
         }
         for (hour, arena) in now.valley.arenas.iter().enumerate() {
             let camp = BELL + hour as u8;
-            let there = self.list.iter().any(|f| f.kind != Kind::None && f.camp == camp);
+            let there = self
+                .list
+                .iter()
+                .any(|f| f.kind != Kind::None && f.camp == camp);
+            let Some(arena) = arena else { continue };
             if arena.at.distance(tam) > WAKES || there {
                 continue;
             }
@@ -426,7 +472,7 @@ impl Foes {
     }
 
     /// What a move does while it strikes.
-    fn strike(&mut self, foe: &mut Foe, now: &Now<'_>, hero: &mut Hero) {
+    fn strike(&mut self, foe: &mut Foe, hero: &mut Hero) {
         let Some((i, 1)) = foe.moving() else { return };
         let m = &MOVES[i];
         if matches!(m.shape, Shape::Bolt) {
@@ -488,8 +534,17 @@ impl Foes {
                 let middle = hero.pos + Vec3::Y * 0.9;
                 let off = bolt.pos - middle;
                 if bolt.ours {
-                    let hit = Blow { at: bolt.pos, dir: bolt.vel.normalize_or_zero(), reach: 0.3, force: 2.0 };
-                    if let Some(foe) = self.list.iter_mut().find(|f| f.kind != Kind::None && f.reached(&hit)) {
+                    let hit = Blow {
+                        at: bolt.pos,
+                        dir: bolt.vel.normalize_or_zero(),
+                        reach: 0.3,
+                        force: 2.0,
+                    };
+                    if let Some(foe) = self
+                        .list
+                        .iter_mut()
+                        .find(|f| f.kind != Kind::None && f.reached(&hit))
+                    {
                         foe.take(&hit);
                         if foe.broken() && foe.since == 0 {
                             let foe = *foe;
@@ -552,10 +607,13 @@ impl Foe {
         match m.shape {
             Shape::Arc { reach, half, low } => {
                 let over = low && up > 0.75;
-                tall && !over && d < reach + hero::RADIUS && (off < half || d < self.spec().radius + 0.4)
+                tall && !over
+                    && d < reach + hero::RADIUS
+                    && (off < half || d < self.spec().radius + 0.4)
             }
             Shape::Spot { radius } => {
-                hero.pos.distance(self.aim) < radius + hero::RADIUS && (hero.pos.y - self.aim.y).abs() < 1.5
+                hero.pos.distance(self.aim) < radius + hero::RADIUS
+                    && (hero.pos.y - self.aim.y).abs() < 1.5
             }
             Shape::Body => tall && d < self.spec().radius + hero::RADIUS + 0.25,
             Shape::Ring { reach } => {
@@ -624,7 +682,7 @@ impl Foe {
             act::STAGGER => {
                 self.go(now, Vec3::ZERO);
                 if self.since > 48 {
-                    self.waits = 18;
+                    self.waits = 0;
                     self.become_(act::CHASE);
                 }
             }
@@ -663,9 +721,15 @@ impl Foe {
         let faces = angle(self.yaw, hero::facing(to)).abs() < 0.45;
         if self.waits == 0 && may && self.sees && level && faces {
             let pick = hash(now.tick as i32, me, 71);
-            let fit = |i: &&u8| (MOVES[usize::from(**i)].near..MOVES[usize::from(**i)].far).contains(&d);
+            let fit =
+                |i: &&u8| (MOVES[usize::from(**i)].near..MOVES[usize::from(**i)].far).contains(&d);
             let fits = spec.moves.iter().filter(fit).count();
-            if let Some(i) = spec.moves.iter().filter(fit).nth((pick * fits as f32) as usize) {
+            if let Some(i) = spec
+                .moves
+                .iter()
+                .filter(fit)
+                .nth((pick * fits as f32) as usize)
+            {
                 self.begin(*i);
                 return;
             }
@@ -678,7 +742,10 @@ impl Foe {
             // Gives ground when she is too close, and circles while it waits.
             let side = Vec3::new(-to.z, 0.0, to.x) * if me % 2 == 0 { 1.0 } else { -1.0 };
             let back = -to * ((stand - d) / stand);
-            self.go(now, (side.normalize_or_zero() * 0.35 + back.normalize_or_zero() * 0.5) * spec.walk);
+            self.go(
+                now,
+                (side.normalize_or_zero() * 0.35 + back.normalize_or_zero() * 0.5) * spec.walk,
+            );
         }
     }
 
@@ -699,6 +766,12 @@ impl Foe {
                 self.go(now, Vec3::ZERO);
             }
             1 => {
+                // Past her it lets go.
+                let past = matches!(m.shape, Shape::Body)
+                    && flat(hero.pos - self.pos).dot(ahead(self.yaw)) < -2.5;
+                if past {
+                    self.since = m.wind + m.hit;
+                }
                 let blocked = m.drive > 0.0 && self.go_hard(now, ahead(self.yaw) * m.drive);
                 if blocked && matches!(m.shape, Shape::Body) {
                     self.become_(act::OPEN);
@@ -716,13 +789,13 @@ impl Foe {
 }
 
 /// For `World::cues`: (kind, seat, place, strength).
-pub fn cues(old: &Foes, new: &Foes, push: &mut impl FnMut(u32, u8, Vec3, f32)) {
+pub fn cues(old: &Foes, new: &Foes, push: &mut impl FnMut(u32, u32, Vec3, f32)) {
     use crate::cue;
     for (i, (a, b)) in old.list.iter().zip(&new.list).enumerate() {
         if a.kind != b.kind || b.kind == Kind::None {
             continue;
         }
-        let mut say = |kind, strength| push(kind, i as u8 + 1, b.pos, strength);
+        let mut say = |kind, strength| push(kind, i as u32 + 1, b.pos, strength);
         if a.held != b.held {
             say(cue::FOE_HELD, if b.held { 0.0 } else { 0.5 });
         }

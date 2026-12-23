@@ -1,7 +1,11 @@
 //! The five bell wardens and the Escapement: one idea each. None is hurt until its works lie open, and what opens them
-//! is light or shade at the right moment. A third of its health is one phase; no single opening ends more than that.
+//! is light or shade at the right moment. A third of its health is one phase; an opening costs it half of that at most.
 
-use super::{Asks, Foe, act, body::flat, kinds::{MOVES, Shape, moves}};
+use super::{
+    Asks, Foe, act,
+    body::flat,
+    kinds::{MOVES, Shape, moves},
+};
 use crate::{
     hero::{Act, HEIGHT, Hero},
     light::Hour,
@@ -32,7 +36,7 @@ const SHADOW: f32 = 9.0;
 
 /// 0, 1, 2: how often it has been brought down.
 pub fn phase(foe: &Foe) -> u8 {
-    u8::from(foe.health < 0.667) + u8::from(foe.health < 0.334)
+    u8::from(foe.health < 0.67) + u8::from(foe.health < 0.34)
 }
 
 /// The Sinker carries lamps until its last phase.
@@ -58,19 +62,29 @@ pub fn open(foe: &Foe) -> bool {
         }
 }
 
+/// Sixths of its health: what one opening can cost it.
+const PARTS: f32 = 6.0;
+
+fn part(health: f32) -> u8 {
+    // A hair less than whole counts as whole.
+    libm::ceilf(health * PARTS - 0.01) as u8
+}
+
 /// What of a blow gets through.
-pub fn take(foe: &mut Foe, hard: f32) -> f32 {
+pub fn take(foe: &Foe, hard: f32) -> f32 {
     if !open(foe) {
         return 0.0;
     }
-    let floor = [0.666, 0.333, 0.0][usize::from(phase(foe))];
-    let gets = hard.min(foe.health - floor);
-    if gets >= foe.health - floor && floor > 0.0 {
-        // It wrenches itself shut and goes on, faster. A held one does so once it wakes.
+    hard.min(foe.health - f32::from(part(foe.health) - 1) / PARTS)
+}
+
+/// After a blow: when that was all that this opening gives, it wrenches itself shut and goes on, faster. A held one
+/// does so once it wakes.
+pub fn shut(foe: &mut Foe, before: f32) {
+    if part(foe.health) < part(before) {
         foe.become_(act::STAGGER);
         foe.count = 0;
     }
-    gets
 }
 
 /// The light is back on it. What shade cut short has jammed.
@@ -86,16 +100,25 @@ pub fn woke(foe: &mut Foe) {
     }
 }
 
+/// From her feet to the end of her shadow.
+fn cast(sun: Vec3) -> Vec3 {
+    let long = HEIGHT * flat(sun).length() / sun.y.max(0.02);
+    -flat(sun).normalize_or_zero() * long.min(SHADOW)
+}
+
+/// Where she has to stand so that her shadow ends at `post`.
+pub(super) fn under(sun: Vec3, post: Vec3) -> Vec3 {
+    post - cast(sun)
+}
+
 /// Where the shadow of her head falls.
 fn shadow(now: &Now<'_>, hero: &Hero) -> Vec3 {
-    let sun = now.light.sun();
-    let long = HEIGHT * flat(sun).length() / sun.y.max(0.02);
-    let tip = hero.pos - flat(sun).normalize_or_zero() * long.min(SHADOW);
+    let tip = hero.pos + cast(now.light.sun());
     tip.with_y(now.valley.land.height(tip.x, tip.z).max(hero.pos.y - 1.0))
 }
 
 pub fn live(foe: &mut Foe, now: &Now<'_>, hero: &mut Hero, bright: bool, asks: &mut Asks) {
-    let Some(arena) = now.valley.arenas.get(foe.bell() as usize) else {
+    let Some(arena) = now.valley.arenas[foe.bell() as usize] else {
         return;
     };
     if foe.act == act::BROKEN {
@@ -132,7 +155,11 @@ pub fn live(foe: &mut Foe, now: &Now<'_>, hero: &mut Hero, bright: bool, asks: &
         act::DRINK => {
             foe.go(now, Vec3::ZERO);
             foe.face(hero.pos, spec.turn * 0.4);
-            if hero.tools.blow.is_some_and(|b| b.force >= 2.0 && foe.reached(&b)) {
+            if hero
+                .tools
+                .blow
+                .is_some_and(|b| b.force >= 2.0 && foe.reached(&b))
+            {
                 foe.become_(act::OPEN);
             } else if foe.since > DRINK {
                 foe.begin(moves::FLASH);
@@ -141,7 +168,11 @@ pub fn live(foe: &mut Foe, now: &Now<'_>, hero: &mut Hero, bright: bool, asks: &
         act::STAGGER => {
             foe.go(now, Vec3::ZERO);
             if foe.since > 80 {
-                foe.begin(if spec.run == 0.0 { moves::RING } else { moves::STAMP });
+                foe.begin(if spec.run == 0.0 {
+                    moves::RING
+                } else {
+                    moves::STAMP
+                });
             }
         }
         act::OPEN => {
@@ -157,7 +188,7 @@ pub fn live(foe: &mut Foe, now: &Now<'_>, hero: &mut Hero, bright: bool, asks: &
             let aim = foe.aim;
             if foe.bell() == Hour::Held && matches!(before, Some((_, 0))) {
                 // Turns in steps, once per beat.
-                if foe.since % 22 == 0 {
+                if foe.since.is_multiple_of(22) {
                     foe.face(hero.pos, 60.0);
                     foe.aim = hero.pos;
                 }
@@ -166,7 +197,9 @@ pub fn live(foe: &mut Foe, now: &Now<'_>, hero: &mut Hero, bright: bool, asks: &
             }
             if rake {
                 foe.aim = match foe.moving() {
-                    Some((i, 0)) if foe.since + super::kinds::COMMITS < MOVES[i].wind => shadow(now, hero),
+                    Some((i, 0)) if foe.since + super::kinds::COMMITS < MOVES[i].wind => {
+                        shadow(now, hero)
+                    }
                     _ => aim,
                 };
                 let lands = matches!((before, foe.moving()), (Some((_, 1)), Some((_, 1))));
@@ -197,7 +230,7 @@ fn fight(foe: &mut Foe, now: &Now<'_>, hero: &Hero, bright: bool, asks: &mut Ask
         close_in(foe, now, hero.pos, d);
         return;
     }
-    let every = |n: u8| foe.count > 0 && foe.count % n == 0;
+    let every = |n: u8| foe.count > 0 && foe.count.is_multiple_of(n);
     let next = match foe.bell() {
         Hour::Held => {
             if phase(foe) > 0 && foe.count >= TURNS && !now.light.turning() {
@@ -210,11 +243,10 @@ fn fight(foe: &mut Foe, now: &Now<'_>, hero: &Hero, bright: bool, asks: &mut Ask
         Hour::Six if every(3) => {
             // Puts out the light nearest to it: hers, on her belt or where she has set it down.
             let lamp = now.lights.glows().iter().map(|g| g.from).min_by(|a, b| {
-                a.distance_squared(foe.pos).total_cmp(&b.distance_squared(foe.pos))
+                a.distance_squared(foe.pos)
+                    .total_cmp(&b.distance_squared(foe.pos))
             });
-            foe.aim = lamp.map_or(hero.pos, |l| {
-                l.with_y(l.y.min(hero.pos.y.max(foe.pos.y)))
-            });
+            foe.aim = lamp.map_or(hero.pos, |l| l.with_y(l.y.min(hero.pos.y.max(foe.pos.y))));
             Some(moves::SNUFF)
         }
         Hour::Nine if every(3) => {
@@ -225,9 +257,14 @@ fn fight(foe: &mut Foe, now: &Now<'_>, hero: &Hero, bright: bool, asks: &mut Ask
         // Blind to whoever throws no shadow.
         Hour::Dusk if !bright => None,
         _ => {
-            let fits = |i: &&u8| (MOVES[usize::from(**i)].near..MOVES[usize::from(**i)].far).contains(&d);
+            let fits =
+                |i: &&u8| (MOVES[usize::from(**i)].near..MOVES[usize::from(**i)].far).contains(&d);
             let many = spec.moves.iter().filter(fits).count().max(1);
-            spec.moves.iter().filter(fits).nth(usize::from(foe.count) % many).copied()
+            spec.moves
+                .iter()
+                .filter(fits)
+                .nth(usize::from(foe.count) % many)
+                .copied()
         }
     };
     match next {

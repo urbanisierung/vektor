@@ -346,9 +346,7 @@ impl Hero {
     fn look_for_foes(&mut self, now: &Now<'_>, want: &Want) {
         let chest = self.pos + Vec3::Y;
         let look = Vec3::Y.cross(want.right);
-        let there = |i: usize| {
-            now.foes.list[i].target().map(|(middle, _)| middle - chest)
-        };
+        let there = |i: usize| now.foes.list[i].target().map(|(middle, _)| middle - chest);
         if self
             .tools
             .lock
@@ -458,9 +456,7 @@ impl Hero {
         tools.lamp_vel.y -= 14.0 * DT;
         let at = tools.lamp_at;
         let mut foes = now.foes.list.iter();
-        if foes
-            .any(|f| f.target().is_some() && f.touched(at, 0.35))
-        {
+        if foes.any(|f| f.target().is_some() && f.touched(at, 0.35)) {
             // It strikes like a light blow and drops there.
             tools.blow = Some(Blow {
                 at,

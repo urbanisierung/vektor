@@ -81,7 +81,11 @@ impl Foe {
         };
         if sure > 0.0 {
             self.alarm = (self.alarm + sure * 2.0 * DT).min(1.0);
-            self.aim = if self.moving().is_some() { self.aim } else { hero.pos };
+            self.aim = if self.moving().is_some() {
+                self.aim
+            } else {
+                hero.pos
+            };
             self.lost = 0;
         } else {
             self.alarm = (self.alarm - 0.25 * DT).max(0.0);
@@ -119,7 +123,7 @@ impl Foe {
             self.stuck = self.stuck.saturating_add(1);
             if self.stuck > 25 {
                 self.stuck = 0;
-                self.veer = if self.leg % 2 == 0 { 80 } else { -80 };
+                self.veer = if self.leg.is_multiple_of(2) { 80 } else { -80 };
                 self.leg = self.leg.wrapping_add(1);
             }
         } else {
@@ -154,7 +158,11 @@ impl Foe {
             half,
             radius: spec.radius,
         };
-        let slide = now.valley.field.shapes().slide(&body, self.vel, DT, |_| false);
+        let slide = now
+            .valley
+            .field
+            .shapes()
+            .slide(&body, self.vel, DT, |_| false);
         let mut to = flat(slide.pos).with_y(from.y);
         for plant in now.valley.plants.near(to, 3.0) {
             let room = plants::size(plant.kind).0 * plant.scale + spec.radius;
@@ -168,7 +176,11 @@ impl Foe {
         let mut ground = land.height(to.x, to.z);
         // A floor that is built: a bridge, a yard.
         let over = to + Vec3::Y * STEP;
-        if let Some(hit) = now.valley.field.shapes().ray(over, Vec3::NEG_Y, STEP + DROP, |_| false)
+        if let Some(hit) = now
+            .valley
+            .field
+            .shapes()
+            .ray(over, Vec3::NEG_Y, STEP + DROP, |_| false)
             && hit.normal.y > WALKABLE
         {
             ground = ground.max(hit.point.y);

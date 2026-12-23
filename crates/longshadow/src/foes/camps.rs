@@ -70,22 +70,42 @@ const CAMPS: [Camp; 31] = [
     camp(-180.0, 600.0, 18.0, &[Mower, CrowScarer]),
 ];
 
-pub fn country() -> Vec<Camp> {
-    CAMPS.to_vec()
+/// The camps of the table, each moved to the nearest ground that one can stand on: the land may still change.
+pub fn country(land: &Land) -> Vec<Camp> {
+    let good = |c: &Camp| {
+        let near = [(0.0, 0.0), (5.0, 0.0), (-5.0, 0.0), (0.0, 5.0), (0.0, -5.0)];
+        near.iter().all(|(x, z)| stands(land, c.x + x, c.z + z))
+    };
+    let moved = |c: &Camp| {
+        let round = (0..200).map(|i| {
+            let i = i as f32;
+            let (sin, cos) = sin_cos(i * 2.4);
+            let far = 3.2 * crate::maths::sqrt(i);
+            Camp {
+                x: c.x + sin * far,
+                z: c.z + cos * far,
+                ..*c
+            }
+        });
+        round.into_iter().find(good).unwrap_or(*c)
+    };
+    CAMPS.iter().map(moved).collect()
 }
 
 /// Until its place sets it, each stands on level ground beside the place.
-pub fn arenas(land: &Land) -> [Arena; 6] {
-    let at = |x: f32, z: f32| Arena {
-        at: Vec3::new(x, land.height(x, z), z),
-        yaw: 0.0,
-        radius: 16.0,
-        posts: [
-            Some((x + 6.0, z + 6.0)),
-            Some((x - 6.0, z + 6.0)),
-            Some((x + 6.0, z - 6.0)),
-            Some((x - 6.0, z - 6.0)),
-        ],
+pub fn arenas(land: &Land) -> [Option<Arena>; 6] {
+    let at = |x: f32, z: f32| {
+        Some(Arena {
+            at: Vec3::new(x, land.height(x, z), z),
+            yaw: 0.0,
+            radius: 16.0,
+            posts: [
+                Some((x + 6.0, z + 6.0)),
+                Some((x - 6.0, z + 6.0)),
+                Some((x + 6.0, z - 6.0)),
+                Some((x - 6.0, z - 6.0)),
+            ],
+        })
     };
     [
         at(0.0, 80.0),
@@ -136,7 +156,11 @@ pub(super) fn foe(valley: &Valley, c: usize, slot: usize, kind: Kind) -> Foe {
     if kind == Kind::CrowScarer {
         // On top of whatever is there: roofs are where crows sit.
         let over = at + Vec3::Y * 30.0;
-        if let Some(roof) = valley.field.shapes().ray(over, Vec3::NEG_Y, 30.0, |_| false) {
+        if let Some(roof) = valley
+            .field
+            .shapes()
+            .ray(over, Vec3::NEG_Y, 30.0, |_| false)
+        {
             at = roof.point;
         }
     }
