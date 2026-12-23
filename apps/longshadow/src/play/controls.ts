@@ -193,7 +193,7 @@ export function createControls(settings: Settings, look: Look, devices: Devices 
       out.buttons |= touch.buttons & ~blockedTouch;
     },
     /** True once per press, in the frame of the `poll` that saw it. */
-    taken(action: "pause" | "map" | "journal"): boolean {
+    taken(action: "pause" | "map" | "journal" | "use"): boolean {
       const i = ACTIONS.indexOf(action as Action);
       const hit = pressed[i]!;
       pressed[i] = false;

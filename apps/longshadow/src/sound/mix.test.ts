@@ -6,6 +6,7 @@ import {
   PLACE_SPOTS,
   TUNE,
   attenuation,
+  breathing,
   cutoff,
   nearestPlace,
   nearestWater,
@@ -110,4 +111,14 @@ test("a plucked string starts loud and dies", () => {
   expect(data).toHaveLength(8000);
   expect(power(7200)).toBeLessThan(power(0) * 0.3);
   expect(data.every((v) => Math.abs(v) <= 1)).toBe(true);
+});
+
+test("breath is heard as it runs low, louder and faster", () => {
+  expect(breathing(1, false)).toBeNull();
+  expect(breathing(0.6, false)).toBeNull();
+  const low = breathing(0.4, false)!;
+  const lower = breathing(0.1, false)!;
+  expect(lower.peak).toBeGreaterThan(low.peak);
+  expect(lower.every).toBeLessThan(low.every);
+  expect(breathing(0.5, true)!.every).toBeLessThanOrEqual(lower.every);
 });

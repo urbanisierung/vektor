@@ -41,6 +41,7 @@ const ACTION_NAMES: Readonly<Record<Action, string>> = {
   guard: "Guard",
   dodge: "Dodge / dive",
   use: "Use",
+  lock: "Lock on",
   lamp: "Lamp",
   parasol: "Parasol",
   hour: "Hour ring",
@@ -114,7 +115,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
 
   let screen: Screen = "title";
   /** Where settings and journal lead back to. */
-  let from: "title" | "pause" | "play" = "title";
+  let from: "title" | "pause" = "title";
   /** Waiting for the new key or pad button of an action. */
   let capture: { action: Action; pad: boolean } | undefined;
   let chosen = 0;
@@ -192,8 +193,8 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
     );
   };
 
-  const journal = (direct = false): void => {
-    from = direct ? "play" : "pause";
+  const journal = (): void => {
+    from = "pause";
     const flags = host.flags;
     const hour = host.hour();
     const lamp = host.lamp();
@@ -352,8 +353,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       relabel();
     } else if (screen === "settings" || screen === "journal") {
       if (from === "title") title();
-      else if (from === "pause") pause();
-      else host.resume();
+      else pause();
     } else if (screen === "confirm") newGame();
     else if (screen === "new" || screen === "load") title();
     else if (screen === "pause") host.resume();

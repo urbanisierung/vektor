@@ -207,14 +207,16 @@ export function createSun(
     const casts = BatchFlag.visible | BatchFlag.castsShadow;
     list.setView(0, viewProj, camera.position, casts | BatchFlag.opaque, 0, false);
     list.record(frame.encoder, 1);
+    for (const d of scene.drawers) d.sun?.cull(frame.encoder, i, values, camera.position);
     Object.assign(desc, frame.timestamps(desc.label!));
     const pass = frame.encoder.beginRenderPass(desc);
     pass.setPipeline(maps!.pipeline);
     pass.setBindGroup(0, none);
     pass.setBindGroup(2, group);
     list.draw(pass);
-    pass.end();
     stats.drawCalls++;
+    for (const d of scene.drawers) d.sun?.draw(pass, i);
+    pass.end();
     if (!glazed) return;
     const panes = glass!.cascades[i]!;
     panes.list.setView(0, viewProj, camera.position, casts | BatchFlag.transparent, 0, false);
@@ -240,9 +242,9 @@ export function createSun(
         const { geometry } = scene;
         const { sun } = environment;
         let moved = false;
-        if (builtBounds !== geometry.staticVersion) {
-          builtBounds = geometry.staticVersion;
-          geometry.staticBounds(box);
+        if (builtBounds !== scene.boundsVersion) {
+          builtBounds = scene.boundsVersion;
+          scene.staticBounds(box);
           if (box[0]! > box[3]!) box.fill(0);
           for (let c = 0; c < 3; c++) {
             box[c]! -= MARGIN;

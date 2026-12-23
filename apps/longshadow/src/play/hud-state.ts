@@ -81,6 +81,7 @@ const USES: Readonly<Record<number, string>> = {
   [UseKind.bell]: "Ring the bell",
   [UseKind.rest]: "Rest",
   [UseKind.turn]: "Turn",
+  [UseKind.flag]: "Use",
 };
 
 export const useLabel = (kind: number): string => USES[kind] ?? "";
@@ -91,11 +92,13 @@ export function flagNotice(flag: number): string {
   if (bell > Hour.held && bell <= Hour.midnight) return `The bell of ${BELLS[bell]} rings`;
   const hour = flag - Flag.HOURS;
   if (hour > Hour.held && hour <= Hour.midnight) return `A new hour: ${HOUR_NAMES[hour]}`;
-  if (flag >= Flag.HELIOGRAPHS && flag < Flag.HELIOGRAPHS + 4) return "The map fills in";
   if (flag >= Flag.MINUTES && flag < Flag.MINUTES + 24) return "A lost minute";
   const tool = TOOLS[flag - Flag.TOOLS];
   return tool ? `Yours now: ${tool}` : "";
 }
+
+/** The last fifth of her breath: the edge of the picture darkens. There is no gauge. */
+export const outOfBreath = (breath: number): boolean => breath < 0.2;
 
 /** One short line at a time, `seconds` each. */
 export function createNotices(seconds = 3.5) {

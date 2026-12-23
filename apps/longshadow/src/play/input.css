@@ -103,6 +103,10 @@
   right: calc(168px + env(safe-area-inset-right));
   bottom: calc(176px + env(safe-area-inset-bottom));
 }
+.touchpad .lock {
+  right: calc(244px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+}
 .touchpad :is(.pause, .map) {
   top: calc(8px + env(safe-area-inset-top));
   width: 56px;

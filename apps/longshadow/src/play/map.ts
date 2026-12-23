@@ -1,21 +1,25 @@
-/** A hand-drawn sheet of the valley: paper, pencil, and only what a heliograph has sent its light to. */
+/** A hand-drawn sheet of the valley: whole, as her mother drew it, corrected in Tam's hand where she has been. */
 import { Flag, Hour, STREAM_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import "./hud.css";
 import { HOUR_NAMES } from "./hud-state";
 import {
   addPin,
-  type Circle,
   COAST,
   contours,
   createShade,
+  createVisited,
+  parseVisited,
+  serialiseVisited,
+  VISITED_CELL,
+  VISITED_SIDE,
+  visitedAt,
+  walk,
   hatching,
-  known,
   LAKE,
   parsePins,
   type Pin,
   PLACES,
   removePin,
-  revealed,
   serialisePins,
 } from "./map-data";
 
@@ -32,6 +36,21 @@ const RAYS = 2000;
 /** A pin this close to a click, in pixels of the page, is removed. */
 const NEAR = 14;
 const PENCIL = "#3b3833";
+/** Her mother's faded brown, and Tam's blue-black. */
+const MOTHER = {
+  line: "#8a6b4a",
+  water: "#7d8076",
+  sea: "rgb(120 125 110 / 18%)",
+  alpha: 0.75,
+  weight: 1,
+};
+const TAM = {
+  line: "#1f2a44",
+  water: "#2f4a78",
+  sea: "rgb(50 80 130 / 22%)",
+  alpha: 1,
+  weight: 1.6,
+};
 
 const segments = (c: CanvasRenderingContext2D, list: number[]) => {
   c.beginPath();
@@ -61,7 +80,9 @@ export function createMap(root: HTMLElement, valley: Valley) {
   let hatches: number[] = [];
   let drawn = "";
   let state: MapState | undefined;
-  let circles: Circle[] = [];
+  let visited = createVisited();
+  /** Counts what she has added, so that the sheet is drawn anew. */
+  let walked = 0;
   /** The hour whose shadow is drawn, -1 for none. */
   let hour = -1;
   let shade = createShade(valley.ray, valley.heights, valley.side, valley.spacing);
@@ -70,7 +91,14 @@ export function createMap(root: HTMLElement, valley: Valley) {
   let pins: Pin[] = [];
 
   const storageKey = () => `longshadow.pins.${slot}`;
+  const visitedKey = () => `longshadow.visited.${slot}`;
   const load = () => {
+    walked++;
+    try {
+      visited = parseVisited(localStorage.getItem(visitedKey()));
+    } catch {
+      visited = createVisited();
+    }
     try {
       pins = parsePins(localStorage.getItem(storageKey()));
     } catch {
@@ -90,16 +118,69 @@ export function createMap(root: HTMLElement, valley: Valley) {
   const inMetres = (c: CanvasRenderingContext2D, size: number) =>
     c.setTransform(size / extent, 0, 0, size / extent, size / 2, size / 2);
 
-  const clipKnown = (c: CanvasRenderingContext2D) => {
+  /** The cells she has been in, as one rounded region. */
+  const clipVisited = (c: CanvasRenderingContext2D) => {
     c.beginPath();
-    for (const { x, z, r } of circles) {
-      c.moveTo(x + r, z);
-      c.arc(x, z, r, 0, 2 * Math.PI);
+    for (let i = 0; i < visited.length; i++) {
+      if (visited[i] === 0) continue;
+      const x = ((i % VISITED_SIDE) - VISITED_SIDE / 2 + 0.5) * VISITED_CELL;
+      const z = (Math.floor(i / VISITED_SIDE) - VISITED_SIDE / 2 + 0.5) * VISITED_CELL;
+      c.moveTo(x + VISITED_CELL * 0.75, z);
+      c.arc(x, z, VISITED_CELL * 0.75, 0, 2 * Math.PI);
     }
     c.clip();
   };
 
-  /** Everything that stays: drawn anew only when more is known or the size changes. */
+  /** Coast, lake, heights and streams in one hand. */
+  const ink = (c: CanvasRenderingContext2D, hand: typeof TAM, px: number) => {
+    c.strokeStyle = hand.line;
+    c.lineCap = "round";
+    c.lineWidth = px * hand.weight;
+
+    c.globalAlpha = hand.alpha;
+    c.fillStyle = hand.sea;
+    c.fillRect(-extent / 2, COAST, extent, extent / 2 - COAST);
+    c.beginPath();
+    c.ellipse(LAKE.x, LAKE.z, LAKE.halfX, LAKE.halfZ, 0, 0, 2 * Math.PI);
+    c.fill();
+    c.stroke();
+
+    c.globalAlpha = 0.3 * hand.alpha;
+    segments(c, lines!.minor);
+    c.globalAlpha = 0.6 * hand.alpha;
+    c.lineWidth = 1.6 * px * hand.weight;
+    segments(c, lines!.major);
+
+    c.lineWidth = 0.8 * px * hand.weight;
+    for (let i = 0; i < hatches.length; i += 5) {
+      const x = hatches[i]!;
+      const z = hatches[i + 1]!;
+      const dx = hatches[i + 2]!;
+      const dz = hatches[i + 3]!;
+      const strength = hatches[i + 4]!;
+      const long = 4 + 8 * strength;
+      // A little unevenly, as by hand.
+      const off = Math.sin(x * 12.9898 + z * 78.233) * 3;
+      c.globalAlpha = (0.2 + 0.4 * strength) * hand.alpha;
+      c.beginPath();
+      c.moveTo(x + off, z - off);
+      c.lineTo(x + off + dx * long, z - off + dz * long);
+      c.stroke();
+    }
+
+    c.globalAlpha = 0.9 * hand.alpha;
+    c.strokeStyle = hand.water;
+    c.lineWidth = 2 * px * hand.weight;
+    const s = valley.streams;
+    c.beginPath();
+    for (let i = 0; i < s.length; i += STREAM_STRIDE) {
+      if (s[i + 5] === 1) c.moveTo(s[i]!, s[i + 1]!);
+      else c.lineTo(s[i]!, s[i + 1]!);
+    }
+    c.stroke();
+  };
+
+  /** Everything that stays: drawn anew only when she has been further or the size changes. */
   const drawSheet = (size: number, text: number) => {
     lines ??= contours(valley.heights, valley.side, valley.spacing, 20, 100, 4);
     if (hatches.length === 0) hatches = hatching(valley.heights, valley.side, valley.spacing, 8);
@@ -112,66 +193,26 @@ export function createMap(root: HTMLElement, valley: Valley) {
     for (let i = 0; i < size * 8; i++)
       c.fillRect((i * 7919.37) % size, (i * 104.729 * 1.618) % size, 1.5, 1.5);
 
+    const px = extent / size;
     c.save();
     inMetres(c, size);
-    clipKnown(c);
-    const px = extent / size;
-    c.strokeStyle = PENCIL;
-    c.lineCap = "round";
-
-    c.fillStyle = "rgb(90 120 130 / 25%)";
-    c.fillRect(-extent / 2, COAST, extent, extent / 2 - COAST);
-    c.beginPath();
-    c.ellipse(LAKE.x, LAKE.z, LAKE.halfX, LAKE.halfZ, 0, 0, 2 * Math.PI);
-    c.fill();
-    c.lineWidth = px;
-    c.stroke();
-
-    c.globalAlpha = 0.3;
-    segments(c, lines.minor);
-    c.globalAlpha = 0.6;
-    c.lineWidth = 1.6 * px;
-    segments(c, lines.major);
-
-    c.lineWidth = 0.8 * px;
-    for (let i = 0; i < hatches.length; i += 5) {
-      const x = hatches[i]!;
-      const z = hatches[i + 1]!;
-      const dx = hatches[i + 2]!;
-      const dz = hatches[i + 3]!;
-      const strength = hatches[i + 4]!;
-      const long = 4 + 8 * strength;
-      // A little unevenly, as by hand.
-      const off = Math.sin(x * 12.9898 + z * 78.233) * 3;
-      c.globalAlpha = 0.2 + 0.4 * strength;
-      c.beginPath();
-      c.moveTo(x + off, z - off);
-      c.lineTo(x + off + dx * long, z - off + dz * long);
-      c.stroke();
-    }
-
-    c.globalAlpha = 0.9;
-    c.strokeStyle = "#4f6f7d";
-    c.lineWidth = 2 * px;
-    const s = valley.streams;
-    c.beginPath();
-    for (let i = 0; i < s.length; i += STREAM_STRIDE) {
-      if (s[i + 5] === 1) c.moveTo(s[i]!, s[i + 1]!);
-      else c.lineTo(s[i]!, s[i + 1]!);
-    }
-    c.stroke();
+    ink(c, MOTHER, px);
+    clipVisited(c);
+    // Redrawn a hair beside the old lines.
+    c.translate(1.5 * px, -px);
+    ink(c, TAM, px);
     c.restore();
 
-    c.fillStyle = PENCIL;
     c.textAlign = "center";
     c.font = `italic ${Math.round((size / 55) * text)}px Georgia, serif`;
-    for (const p of PLACES)
-      if (revealed(state!.flags, p.x, p.z))
-        c.fillText(
-          p.name,
-          ((p.x + extent / 2) / extent) * size,
-          ((p.z + extent / 2) / extent) * size - size / 45,
-        );
+    for (const p of PLACES) {
+      c.fillStyle = visitedAt(visited, p.x, p.z) ? TAM.line : MOTHER.line;
+      c.fillText(
+        p.name,
+        ((p.x + extent / 2) / extent) * size,
+        ((p.z + extent / 2) / extent) * size - size / 45,
+      );
+    }
   };
 
   const paintShade = () => {
@@ -190,12 +231,7 @@ export function createMap(root: HTMLElement, valley: Valley) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(sheet, 0, 0);
     inMetres(ctx, size);
-    if (hour >= 0) {
-      ctx.save();
-      clipKnown(ctx);
-      ctx.drawImage(shadows, -extent / 2, -extent / 2, extent, extent);
-      ctx.restore();
-    }
+    if (hour >= 0) ctx.drawImage(shadows, -extent / 2, -extent / 2, extent, extent);
     const px = (extent / size) * unit;
     ctx.strokeStyle = PENCIL;
     ctx.lineWidth = 1.5 * px;
@@ -249,7 +285,7 @@ export function createMap(root: HTMLElement, valley: Valley) {
     const text = Number(getComputedStyle(box).getPropertyValue("--text")) || 1;
     canvas.style.width = canvas.style.height = `${css}px`;
     canvas.width = canvas.height = size;
-    const key = [size, text, ...circles.map((c) => `${c.x},${c.z}`)].join();
+    const key = [size, text, walked].join();
     if (key !== drawn) {
       drawn = key;
       drawSheet(size, text);
@@ -285,7 +321,6 @@ export function createMap(root: HTMLElement, valley: Valley) {
   return {
     open(next: MapState): void {
       state = next;
-      circles = known(next.flags);
       bar.replaceChildren();
       for (let h = Hour.held as number; h <= Hour.midnight; h++) {
         if (h !== Hour.held && !next.flags(Flag.HOURS + h)) continue;
@@ -300,10 +335,20 @@ export function createMap(root: HTMLElement, valley: Valley) {
       bar.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
     },
     close,
+    /** While playing: where she is. Allocates only when that is new ground, and then keeps it. */
+    walk(x: number, z: number): void {
+      if (!walk(visited, x, z)) return;
+      walked++;
+      try {
+        localStorage.setItem(visitedKey(), serialiseVisited(visited));
+      } catch {
+        // Without storage it lasts as long as the page.
+      }
+    },
     get isOpen(): boolean {
       return !box.hidden;
     },
-    /** Pins are kept per save slot. */
+    /** Pins and where she has been are kept per save slot. */
     setSlot(n: number): void {
       slot = n;
       load();

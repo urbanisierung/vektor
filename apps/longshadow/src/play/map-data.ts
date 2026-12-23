@@ -1,6 +1,5 @@
 /** What the map is drawn from, without a canvas. Metres, x east, z south, the origin in the middle. */
-import { Flag, Hour } from "@vektor/longshadow-wasm";
-import { WHERE } from "../story/where";
+import { Hour } from "@vektor/longshadow-wasm";
 
 /** `PLACES` of crates/longshadow/src/map.rs. */
 export const PLACES = [
@@ -102,26 +101,43 @@ export function hatching(
   return out;
 }
 
-export interface Circle {
-  x: number;
-  z: number;
-  r: number;
+/** The ground Tam has been on, in coarse cells: `VISITED_SIDE` squared of them about the middle. 1 once seen. */
+export const VISITED_SIDE = 32;
+export const VISITED_CELL = 64;
+export const createVisited = (): Uint8Array => new Uint8Array(VISITED_SIDE ** 2);
+const column = (v: number): number => Math.floor(v / VISITED_CELL) + VISITED_SIDE / 2;
+
+export function visitedAt(visited: Uint8Array, x: number, z: number): boolean {
+  const i = column(x);
+  const j = column(z);
+  return i >= 0 && i < VISITED_SIDE && visited[j * VISITED_SIDE + i] === 1;
 }
 
-const HOME: Circle = { x: PLACES[0].x, z: PLACES[0].z, r: 260 };
-const PLATES = [WHERE.plate0, WHERE.plate1, WHERE.plate2, WHERE.plate3].map(({ at }): Circle => ({
-  x: at[0],
-  z: at[1],
-  r: 520,
-}));
-
-/** What of the sheet is drawn. Allocates. */
-export function known(flags: (i: number) => boolean): Circle[] {
-  return [HOME, ...PLATES.filter((_, i) => flags(Flag.HELIOGRAPHS + i))];
+/** Marks her cell and those round it. True if any is new. Does not allocate. */
+export function walk(visited: Uint8Array, x: number, z: number): boolean {
+  const i = column(x);
+  const j = column(z);
+  let news = false;
+  for (let v = j - 1; v <= j + 1; v++) {
+    for (let u = i - 1; u <= i + 1; u++) {
+      if (!(u >= 0 && u < VISITED_SIDE && v >= 0 && v < VISITED_SIDE)) continue;
+      const at = v * VISITED_SIDE + u;
+      if (visited[at] === 0) news = true;
+      visited[at] = 1;
+    }
+  }
+  return news;
 }
 
-export const revealed = (flags: (i: number) => boolean, x: number, z: number): boolean =>
-  known(flags).some((c) => Math.hypot(x - c.x, z - c.z) <= c.r);
+export const serialiseVisited = (visited: Uint8Array): string => visited.join("");
+
+/** From storage: anything may be in it. */
+export function parseVisited(text: string | null): Uint8Array {
+  const out = createVisited();
+  if (text?.length === out.length && /^[01]*$/.test(text))
+    for (let i = 0; i < out.length; i++) out[i] = Number(text[i]);
+  return out;
+}
 
 /** `Valley.ray`. */
 export type Ray = (

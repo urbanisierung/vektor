@@ -17,6 +17,7 @@ import "./hud.css";
 import {
   createEmbers,
   createNotices,
+  outOfBreath,
   flagNotice,
   HOUR_NAMES,
   pickHour,
@@ -36,11 +37,8 @@ const EMBERS = 16;
 const HOURS = HOUR_NAMES.length;
 
 const TEMPLATE = `
+<div class="ls-tired"></div>
 <div class="ls-embers" role="img" hidden>${"<i></i>".repeat(EMBERS)}</div>
-<svg class="ls-at ls-breath" width="1" height="1" aria-hidden="true" hidden>
-  <circle r="13" stroke-width="1" opacity="0.3"/>
-  <circle class="left" r="13" stroke-width="3" pathLength="100" transform="rotate(-90)"/>
-</svg>
 <div class="ls-at ls-use" hidden><kbd>E</kbd><span></span></div>
 <svg class="ls-at ls-lock" width="1" height="1" aria-hidden="true" hidden>
   <path d="M-16-8V-16H-8M8-16H16V-8M16 8V16H8M-8 16H-16V8" stroke-width="1.5"/>
@@ -71,8 +69,7 @@ export function createHud(root: HTMLElement) {
   const find = <T extends Element>(selector: string): T => hud.querySelector<T>(selector)!;
   const emberBox = find<HTMLElement>(".ls-embers");
   const pips = [...emberBox.querySelectorAll<HTMLElement>("i")];
-  const breathMark = find<SVGElement>(".ls-breath");
-  const breathArc = find<SVGElement>(".ls-breath .left");
+  const tired = find<HTMLElement>(".ls-tired");
   const use = find<HTMLElement>(".ls-use");
   const useText = find<HTMLElement>(".ls-use span");
   const lock = find<SVGElement>(".ls-lock");
@@ -96,7 +93,7 @@ export function createHud(root: HTMLElement) {
   // What is on screen now.
   let shownEmbers = -1;
   let shownMost = -1;
-  let shownBreath = -1;
+  let shownTired = false;
   let shownUse = -1;
   let shownNotice = "";
   let ringKey = -1;
@@ -164,10 +161,21 @@ export function createHud(root: HTMLElement) {
     reset(): void {
       embers = createEmbers();
       notices = createNotices();
-      shownEmbers = shownMost = shownBreath = shownUse = picked = ringKey = -1;
+      shownEmbers = shownMost = shownUse = picked = ringKey = -1;
+      shownTired = false;
+      tired.style.opacity = "0";
       shownNotice = noticeLine.textContent = "";
     },
-    update(sim: Sim, camera: Camera, dt: number, cues: number, ring: Ring, reduced: boolean): void {
+    /** `quiet`: the story offers or says something, so no prompt of its own. */
+    update(
+      sim: Sim,
+      camera: Camera,
+      dt: number,
+      cues: number,
+      ring: Ring,
+      reduced: boolean,
+      quiet: boolean,
+    ): void {
       const f = sim.floats;
       hear(sim.cues, cues);
 
@@ -183,23 +191,15 @@ export function createHud(root: HTMLElement) {
         emberBox.setAttribute("aria-label", `${count} of ${shownMost} embers`);
       }
 
-      const x = f[Hero.pos]!;
-      const y = f[Hero.pos + 1]!;
-      const z = f[Hero.pos + 2]!;
-      const breath = f[Hero.breath]!;
-      const winded = breath < 0.999 && project(at, camera, width, height, x, y + 1.2, z);
-      toggle(breathMark, winded);
-      if (winded) {
-        place(breathMark, at[0]! + 0.04 * height, at[1]!);
-        const percent = Math.round(breath * 100);
-        if (percent !== shownBreath) {
-          shownBreath = percent;
-          breathArc.setAttribute("stroke-dasharray", `${percent} 100`);
-        }
+      const dark = outOfBreath(f[Hero.breath]!);
+      if (dark !== shownTired) {
+        shownTired = dark;
+        tired.style.opacity = dark ? "1" : "0";
       }
 
       const kind = f[Hero.use]!;
       const usable =
+        !quiet &&
         !ring.open &&
         kind !== UseKind.none &&
         project(

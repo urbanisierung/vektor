@@ -1,6 +1,7 @@
 import { createDevices, type Engine } from "@vektor/engine";
 import { createLook, Cue, CUE_STRIDE, type GameParts, type Session, type Sim } from "@vektor/shell";
 import {
+  Button,
   CommandKind,
   CueKind,
   Flag,
@@ -23,10 +24,11 @@ import { createMap } from "./play/map";
 import { createMenu } from "./play/menu";
 import { createSaves } from "./play/saves";
 import { loadSettings, saveSettings } from "./play/settings";
-import { createTouchControls } from "./play/touch";
+import { createTouchControls, touch } from "./play/touch";
 import { createSky } from "./sky";
 import { createSound } from "./sound/sound";
-import type { Page } from "./story/types";
+import { createStory, type Story } from "./story";
+import { PAGES } from "./story/journal";
 import { createSurfaces } from "./surfaces";
 import { VIEWS } from "./views";
 
@@ -35,15 +37,11 @@ export interface Part {
   update(dt: number, time: number): void;
 }
 
-/** The journal. The story session writes it. */
-const PAGES: readonly Page[] = [];
-
 const loaded = (): void => document.getElementById("loading")?.remove();
 
-/** Until the story hands them out. */
-function giveTools(valley: Valley): void {
-  for (let tool = 0; tool < 3; tool++) valley.command(CommandKind.setFlag, Flag.TOOLS + tool);
-}
+/** True: a menu took the key, and the story must not. */
+type Gate = (code: string) => boolean;
+const STORY_KEYS = /^(Key[EJ]|Space|Enter|NumpadEnter|Escape|Arrow\w+|(Digit|Numpad)[1-4])$/;
 
 export async function create(
   engine: Engine,
@@ -52,25 +50,47 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const valley = openValley(sim);
+  // Listeners run in the order they are added: the keys that are down first, then the menus' say, then the story.
+  const devices = createDevices();
+  let gate: Gate | undefined;
+  addEventListener("keydown", (e) => {
+    if (STORY_KEYS.test(e.code) && gate?.(e.code)) e.stopImmediatePropagation();
+  });
+  const story = createStory(sim, valley, undefined, still);
   createSurfaces(engine);
   const parts: Part[] = [
     createSky(engine, sim),
     createLand(engine, valley),
     createPlaces(engine, sim, valley),
-    createPeople(engine, sim),
+    createPeople(engine, sim, valley),
   ];
-  giveTools(valley);
+  // Until the wheel stands in Haverley: Bram gives lamp, parasol and striker without it.
+  valley.command(CommandKind.setFlag, Flag.MILL_WHEEL);
   const params = new URLSearchParams(location.search);
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
     ? (await import("./bench")).createBench(engine, valley, params)
     : undefined;
   if (bench) session.paused = false;
-  if (!still && !bench) return play(engine, sim, session, valley, parts, params.has("free"));
+  if (!still && !bench) {
+    const free = params.has("free");
+    const wired = play(engine, sim, session, valley, story, devices, parts, free);
+    gate = wired.gate;
+    return wired.game;
+  }
 
   // Stills and the speed test: no menu, no display, no sound.
   if (still) loaded();
   const camera = createCamera(engine.camera, valley);
+  let yaw = 0;
+  let pitch = 0;
+  if (still) {
+    // `look` turns the camera away from where she goes.
+    yaw = (Number(params.get("look") ?? params.get("yaw") ?? 0) * Math.PI) / 180;
+    pitch = (Number(params.get("pitch") ?? 0) * Math.PI) / 180;
+  }
+  // A still shows the land without anybody's words, unless it asks for them.
+  const tells = !bench && ["talk", "note", "journal"].some((name) => params.has(name));
   let first = !still;
   return {
     bench: bench?.overlay,
@@ -80,9 +100,10 @@ export async function create(
       out.pitch = 0;
     },
     update({ dt, time }) {
-      camera.update(sim.floats, 0, 0, dt);
+      camera.update(sim.floats, yaw, pitch, dt);
       bench?.fly();
       for (const part of parts) part.update(dt, time);
+      if (tells) story.update(session.paused ? 0 : dt, time);
       if (first) reveal(engine);
       first = false;
     },
@@ -100,14 +121,15 @@ function play(
   sim: Sim,
   session: Session,
   valley: Valley,
+  story: Story,
+  devices: ReturnType<typeof createDevices>,
   parts: Part[],
   free: boolean,
-): GameParts {
+): { game: GameParts; gate: Gate } {
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const settings = loadSettings();
   const saves = createSaves();
-  const devices = createDevices();
   const view = VIEWS["valley"]!;
   const flags = (i: number): boolean => flag(sim, i);
 
@@ -126,6 +148,11 @@ function play(
   let promptCode: string | number | undefined = "";
   let prompt = "";
   const ring = { open: false, aim: { x: 0, y: 0 } };
+  /** The controls are neutral: a menu, the map or the story has them. */
+  let neutral = false;
+  /** The story took the Escape that would also pause. */
+  let spent = false;
+  let touchUse = 0;
 
   const hud = createHud(root);
   const look = createLook(
@@ -169,14 +196,22 @@ function play(
     if (!saves.write(slot, valley.save(), meta)) hud.notice("Could not save");
   };
 
+  /** Hands the controls over or back. What is held then must be let go before it counts. */
+  const steady = (): void => {
+    const now = !playing || menu.isOpen || map.isOpen || story.busy;
+    if (now === neutral) return;
+    neutral = now;
+    controls.setMenu(now);
+    wasRing = false;
+    ring.open = false;
+  };
+
   /** Stops or starts the world and the controls, after a menu or the map came or went. */
   const sync = (): void => {
     const open = !playing || menu.isOpen || map.isOpen;
     session.paused = open;
-    controls.setMenu(open);
+    steady();
     root.classList.toggle("in-menu", open);
-    wasRing = false;
-    ring.open = false;
     if (open && look.locked) look.unlock();
   };
   const busy = (): boolean => !playing || menu.isOpen || map.isOpen;
@@ -213,7 +248,14 @@ function play(
     if (!map.isOpen && !menu.isOpen) resume();
   });
 
+  /** Nothing said or open carries over into another game. */
+  const hush = (): void => {
+    story.leave();
+    story.journal(false);
+  };
+
   const title = (): void => {
+    hush();
     playing = false;
     map.close();
     hud.show(false);
@@ -223,6 +265,8 @@ function play(
 
   /** The world was changed from outside: take it in without telling of it. */
   const settle = (): void => {
+    // Until the wheel stands in Haverley.
+    valley.command(CommandKind.setFlag, Flag.MILL_WHEEL);
     if (free) {
       for (let h = Hour.six as number; h <= Hour.midnight; h++)
         valley.command(CommandKind.setFlag, Flag.HOURS + h);
@@ -235,6 +279,7 @@ function play(
   const enter = (next: number, seconds: number): void => {
     playing = true;
     slot = next;
+    spent = false;
     played = seconds;
     map.setSlot(slot);
     sound.reset();
@@ -259,14 +304,15 @@ function play(
     list: saves.list,
     latest: saves.latest,
     newGame(next) {
+      hush();
       saves.erase(next);
       try {
         localStorage.removeItem(`longshadow.pins.${next}`);
+        localStorage.removeItem(`longshadow.visited.${next}`);
       } catch {
-        // Without storage there are no pins to remove.
+        // Without storage there is nothing to remove.
       }
       sim.solo(0, 1, Place.haverley);
-      giveTools(valley);
       settle();
       enter(next, 0);
       autosave();
@@ -274,6 +320,7 @@ function play(
     load(next) {
       const save = saves.read(next);
       if (!save) return false;
+      hush();
       sim.solo(0, 1, save.meta.place);
       if (!valley.restore(save.bytes)) return false;
       settle();
@@ -311,9 +358,14 @@ function play(
     },
     { capture: true },
   );
-  addEventListener("keydown", () => {
+  const pressedKey = (): void => {
     usedPad = false;
     gesture();
+  };
+  // After the story's listener: an Escape that it consumed does not also pause.
+  addEventListener("keydown", (e) => {
+    pressedKey();
+    if (e.code === "Escape") spent = e.defaultPrevented;
   });
   addEventListener("pagehide", autosave);
   apply();
@@ -329,6 +381,8 @@ function play(
     const paused = controls.taken("pause");
     const onMap = controls.taken("map");
     const journal = controls.taken("journal");
+    const eaten = spent && devices.keys.has("Escape");
+    spent &&= eaten;
     // The key that was just bound, or that cancelled, does nothing else.
     const captured = wasCapturing || menu.capturing;
     wasCapturing = menu.capturing;
@@ -336,13 +390,10 @@ function play(
     if (!playing) {
       if (paused) menu.back();
     } else if (!busy()) {
-      if (paused) pause();
+      if (paused && !eaten) pause();
       else if (onMap) openMap();
-      else if (journal) {
-        autosave();
-        menu.journal(true);
-        sync();
-      }
+      // The story reads keyboard J itself.
+      else if (journal && !devices.keys.has("KeyJ")) story.journal();
     } else if (paused || (map.isOpen && onMap) || (menu.isOpen && journal)) cancel();
   };
 
@@ -362,6 +413,21 @@ function play(
     ring.aim.y = -controls.hourAim.y;
   };
 
+  /** `use` that the story does not hear by itself: another key, another pad button or a finger. */
+  const tellStory = (pad: Gamepad | null): void => {
+    const tapped = touch.buttons & Button.use;
+    const finger = tapped !== 0 && touchUse === 0;
+    touchUse = tapped;
+    // It reads E and X, and A while somebody speaks.
+    const heard =
+      devices.keys.has("KeyE") ||
+      pad?.buttons[2]?.pressed ||
+      (story.busy && pad?.buttons[0]?.pressed);
+    if (!(controls.taken("use") && !heard) && !finger) return;
+    if (story.busy) story.next();
+    else story.use();
+  };
+
   const promptText = (): string => {
     if (touchControls.shown) return "Use";
     const code = usedPad ? settings.pad.use[0] : settings.bindings.use[0];
@@ -373,8 +439,9 @@ function play(
     return prompt;
   };
 
-  return {
+  const game: GameParts = {
     controls(out) {
+      steady();
       poll(frameDt);
       controls.read(out);
       // Locked on to somebody, the camera leads.
@@ -391,7 +458,10 @@ function play(
       actions();
       if (!busy()) {
         played += dt;
-        turnLight();
+        tellStory(pad);
+        steady();
+        if (!story.busy) turnLight();
+        map.walk(sim.floats[Hero.pos]!, sim.floats[Hero.pos + 2]!);
       }
       if (playing) {
         for (let i = 0; i < cues; i++) {
@@ -402,8 +472,11 @@ function play(
           }
         }
         camera.update(sim.floats, look.yaw, look.pitch, dt);
+        // After a lock the view stays where it was.
+        if (sim.floats[Hero.lock]! >= 0) look.yaw = camera.yaw;
         hud.useKey(promptText());
-        hud.update(sim, engine.camera, dt, cues, ring, settings.reducedMotion);
+        const quiet = story.busy || story.near !== "";
+        hud.update(sim, engine.camera, dt, cues, ring, settings.reducedMotion, quiet);
       } else {
         const { position, target } = engine.camera;
         titleEye(position, view.eye, view.at, time, settings.reducedMotion);
@@ -413,6 +486,8 @@ function play(
       }
       sound.update(sim, engine.camera, cues, dt, playing && session.paused);
       for (const part of parts) part.update(dt, time);
+      if (playing) story.update(session.paused ? 0 : dt, time);
+      steady();
       touchControls.sync(pad);
       // Last: a press here may change the world.
       if (menu.isOpen) menu.tick(pad, root.querySelector(".ls-menu"), cancel);
@@ -421,4 +496,10 @@ function play(
       first = false;
     },
   };
+  const gate: Gate = () => {
+    if (!busy()) return false;
+    pressedKey();
+    return true;
+  };
+  return { game, gate };
 }

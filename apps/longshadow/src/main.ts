@@ -14,14 +14,26 @@ runGame({
   views: VIEWS,
   tier: () => loadSettings().tier,
   create,
-  // `?shot=...&place=5&hour=3&lamp`
+  // `?shot=...&place=5&hour=3&lamp&moves=300,1;20,1,-90,1`: before the still, ticks, forward, yaw in degrees and buttons.
   stage: (sim, params) => {
     const valley = openValley(sim);
     const n = (key: string, or: number) => Number(params.get(key) ?? or);
     sim.solo(0, 1, n("place", Place.haverley), 1);
+    for (let tool = 0; tool < 3; tool++) valley.command(CommandKind.setFlag, Flag.TOOLS + tool);
     const hour = n("hour", 0);
     valley.command(CommandKind.setFlag, Flag.HOURS + hour);
     valley.command(CommandKind.turnTo, hour);
+    // `foe=1&extra=0&act=16&since=20`: a warden in front of Tam, see `FoeKind` and `FoeAct`.
+    if (params.has("foe")) {
+      const bits = n("foe", 1) | (n("extra", 0) << 4) | (n("act", 0) << 8) | (n("since", 0) << 16);
+      valley.command(CommandKind.putFoe, bits);
+    }
     if (hour > 0) for (let i = 0; i < 200; i++) sim.step();
+    if (params.has("lamp")) valley.command(CommandKind.lamp, 1);
+    for (const move of params.get("moves")?.split(";") ?? []) {
+      const [ticks = 0, y = 0, yaw = 0, buttons = 0] = move.split(",").map(Number);
+      sim.setControls({ x: 0, y, yaw: (yaw * Math.PI) / 180, pitch: 0, buttons });
+      for (let i = 0; i < ticks; i++) sim.step();
+    }
   },
 });

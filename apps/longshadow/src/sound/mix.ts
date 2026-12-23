@@ -73,6 +73,13 @@ export const cutoff = (shade: number): number => 18_000 * (180 / 18_000) ** clam
 /** Level of the world. */
 export const worldLevel = (shade: number): number => 1 - clamp(shade) ** 3;
 
+/** Of Tam's breath, heard as it runs low: seconds between two, and how loud. Null while there is plenty. */
+export function breathing(breath: number, spent: boolean): { every: number; peak: number } | null {
+  if (spent) return { every: 0.55, peak: 0.2 };
+  const low = clamp((0.5 - breath) / 0.5);
+  return low > 0 ? { every: 1.2 - 0.6 * low, peak: 0.04 + 0.14 * low } : null;
+}
+
 /** Metres between two steps. */
 export const stride = (speed: number): number => 0.55 + 0.16 * speed;
 

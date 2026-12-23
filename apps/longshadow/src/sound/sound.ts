@@ -20,6 +20,7 @@ import { dial, filter, gain, loop, oscillator, shot, valleyImpulse, whiteNoise }
 import {
   BELL_PARTIALS,
   attenuation,
+  breathing,
   cutoff,
   nearestPlace,
   nearestWater,
@@ -243,6 +244,49 @@ export function createSound(valley: Valley, volumes: Volumes) {
       case CueKind.tired:
         noise(g, out, "bandpass", 1100, 1.5, 0.22, 0.5, 0, 700, 0.15);
         break;
+      case CueKind.slip:
+        // Fingers scraping off stone, and a gasp.
+        noise(g, out, "bandpass", 2400, 2, 0.35, 0.25, 0, 800);
+        noise(g, out, "bandpass", 900, 2, 0.2, 0.3, 0.1, 1600, 0.08);
+        break;
+      case CueKind.bell:
+        // The striker on the bell; the hour that it gives rings by itself.
+        bronze(g, placed(g, sim, camera, at), 220, 0.35, 2.5);
+        break;
+      // Wardens are bronze.
+      case CueKind.foeHeld:
+        bronze(g, placed(g, sim, camera, at), s > 0 ? 180 : 90, 0.2, s > 0 ? 0.8 : 1.6);
+        break;
+      case CueKind.foeHit:
+        bronze(g, placed(g, sim, camera, at), 170, 0.35, 1.2);
+        break;
+      case CueKind.foeNotice: {
+        const to = placed(g, sim, camera, at);
+        bronze(g, to, 196, 0.2, 0.8);
+        tone(g, to, 392, 0.14, 0.6, 0.18, 440, 0.05);
+        break;
+      }
+      case CueKind.foeWind:
+        tone(g, placed(g, sim, camera, at), 70, 0.3, 0.6, 0, 140, 0.3);
+        break;
+      case CueKind.foeBlow: {
+        const to = placed(g, sim, camera, at);
+        noise(g, to, "bandpass", 700, 1, 0.3, 0.25, 0, 1600, 0.05);
+        bronze(g, to, 110, 0.2, 0.7);
+        break;
+      }
+      case CueKind.foeOpen:
+        bronze(g, placed(g, sim, camera, at), 300, 0.2, 1);
+        break;
+      case CueKind.foeBreak: {
+        const to = placed(g, sim, camera, at);
+        bronze(g, to, 80, 0.45, 2.5);
+        noise(g, to, "lowpass", 2000, 0.7, 0.35, 0.8, 0.05, 300);
+        break;
+      }
+      case CueKind.bolt:
+        noise(g, placed(g, sim, camera, at), "bandpass", 1400, 3, 0.25, 0.35, 0, 600, 0.08);
+        break;
       case CueKind.hurt:
         tone(g, out, 160, 0.45, 0.25, 0, 60);
         noise(g, out, "bandpass", 700, 1, 0.3, 0.2);
@@ -307,10 +351,10 @@ export function createSound(valley: Valley, volumes: Volumes) {
     const falling = act === Act.air ? Math.max(0, -vy - 6) : 0;
     g.rush(Math.min(0.35, gliding * 0.02 + falling * 0.02), at);
     g.rushHz(400 + 60 * gliding + 40 * falling, at);
-    const spent = (f[Hero.bits]! & HeroBit.spent) !== 0;
-    if (!spent && f[Hero.breath]! > 0.25) breathIn = 0;
+    const breath = breathing(f[Hero.breath]!, (f[Hero.bits]! & HeroBit.spent) !== 0);
+    if (!breath) breathIn = 0;
     else if ((breathIn -= dt) <= 0) {
-      breathIn = spent ? 0.55 : 0.9;
+      breathIn = breath.every;
       breathOut = !breathOut;
       noise(
         g,
@@ -318,7 +362,7 @@ export function createSound(valley: Valley, volumes: Volumes) {
         "bandpass",
         breathOut ? 800 : 1300,
         2,
-        spent ? 0.16 : 0.08,
+        breath.peak,
         0.45,
         0,
         breathOut ? 600 : 1500,

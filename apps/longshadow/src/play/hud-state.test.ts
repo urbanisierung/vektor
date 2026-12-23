@@ -4,6 +4,7 @@ import {
   createEmbers,
   createNotices,
   flagNotice,
+  outOfBreath,
   pickHour,
   project,
   ringSpot,
@@ -66,7 +67,8 @@ test("use has a label for every kind but none", () => {
 test("flags that are worth a word", () => {
   expect(flagNotice(Flag.BELLS + Hour.nine)).toBe("The bell of the Glasswater rings");
   expect(flagNotice(Flag.HOURS + Hour.noon)).toBe("A new hour: noon");
-  expect(flagNotice(Flag.HELIOGRAPHS)).toBe("The map fills in");
+  // Heliographs uncover nothing: the map is whole.
+  expect(flagNotice(Flag.HELIOGRAPHS)).toBe("");
   expect(flagNotice(Flag.MINUTES + 3)).toBe("A lost minute");
   expect(flagNotice(Flag.LENS)).toBe("");
 });
@@ -90,4 +92,10 @@ test("embers show while she is hurt, and a while after they change", () => {
   expect(embers.step(5, 4)).toBe(false);
   expect(embers.step(6, 0)).toBe(true);
   expect(embers.most).toBe(6);
+});
+
+test("the edge of the picture darkens in the last fifth of breath", () => {
+  expect(outOfBreath(1)).toBe(false);
+  expect(outOfBreath(0.2)).toBe(false);
+  expect(outOfBreath(0.19)).toBe(true);
 });

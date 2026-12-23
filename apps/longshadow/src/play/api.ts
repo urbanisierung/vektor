@@ -12,6 +12,7 @@ export const ACTIONS = [
   "guard",
   "dodge",
   "use",
+  "lock",
   "lamp",
   "parasol",
   "hour",

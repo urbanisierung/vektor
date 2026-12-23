@@ -26,6 +26,17 @@
   stroke: var(--linen);
   filter: drop-shadow(0 1px 1px rgb(20 18 14 / 70%));
 }
+.ls-tired {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s;
+  background: radial-gradient(farthest-corner, transparent 55%, rgb(10 9 7 / 55%));
+}
+/* The story's own parts wait while a menu or the title is up. */
+#hud.in-menu .story {
+  display: none;
+}
 .ls-at {
   position: absolute;
   top: 0;

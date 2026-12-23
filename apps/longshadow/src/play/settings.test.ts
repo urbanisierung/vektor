@@ -65,3 +65,12 @@ test("rebinding moves a code so that one action has it", () => {
   expect(bindings.use).toEqual(["Space"]);
   expect(bindings.jump).toEqual([]);
 });
+
+test("lock-on is its own action; the hour ring keeps Q", () => {
+  const s = loadSettings(null);
+  expect(s.bindings.lock).toEqual(["Mouse1", "KeyT"]);
+  expect(s.bindings.hour).toEqual(["KeyQ"]);
+  expect(s.pad.lock).toEqual([11]);
+  // X does what E does, as the story reads it.
+  expect(s.pad.use).toEqual([2]);
+});

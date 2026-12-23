@@ -1,19 +1,24 @@
 import { describe, expect, test } from "vite-plus/test";
 import lightRs from "../../../../crates/longshadow/src/light.rs?raw";
 import mapRs from "../../../../crates/longshadow/src/map.rs?raw";
-import { Flag, Hour } from "@vektor/longshadow-wasm";
-import { WHERE } from "../story/where";
+import { Hour } from "@vektor/longshadow-wasm";
 import {
   addPin,
   contours,
   createShade,
+  createVisited,
+  parseVisited,
+  serialiseVisited,
+  VISITED_CELL,
+  VISITED_SIDE,
+  visitedAt,
+  walk,
   hatching,
   LAKE,
   MAX_PINS,
   parsePins,
   PLACES,
   removePin,
-  revealed,
   serialisePins,
   SUN,
   sunOf,
@@ -77,15 +82,31 @@ test("hatching lies on slopes, runs downhill and grows with steepness", () => {
   expect(steep[4]!).toBeGreaterThanOrEqual(strength!);
 });
 
-const none = () => false;
-
-const third = (i: number) => i === Flag.HELIOGRAPHS + 2;
-
-test("Haverley is known from the start, each heliograph adds its hilltop", () => {
-  expect(revealed(none, -420, 420)).toBe(true);
-  expect(revealed(none, ...(WHERE.plate2.at as [number, number]))).toBe(false);
-  expect(revealed(third, ...(WHERE.plate2.at as [number, number]))).toBe(true);
-  expect(revealed(third, ...(WHERE.plate3.at as [number, number]))).toBe(false);
+describe("where Tam has been", () => {
+  test("walking marks the ground about her, once", () => {
+    const seen = createVisited();
+    expect(visitedAt(seen, -420, 420)).toBe(false);
+    expect(walk(seen, -420, 420)).toBe(true);
+    expect(walk(seen, -420, 420)).toBe(false);
+    expect(visitedAt(seen, -420, 420)).toBe(true);
+    expect(visitedAt(seen, -420 + VISITED_CELL, 420)).toBe(true);
+    expect(visitedAt(seen, 400, -400)).toBe(false);
+  });
+  test("off the sheet marks nothing outside the grid", () => {
+    const seen = createVisited();
+    expect(walk(seen, 5000, 5000)).toBe(false);
+    expect(walk(seen, Number.NaN, 0)).toBe(false);
+    walk(seen, 1023, 1023);
+    expect(seen).toHaveLength(VISITED_SIDE ** 2);
+  });
+  test("is stored and read back; anything else reads as nowhere", () => {
+    const seen = createVisited();
+    walk(seen, 100, -200);
+    expect(parseVisited(serialiseVisited(seen))).toEqual(seen);
+    const text = serialiseVisited(seen);
+    for (const bad of [null, "", "{}", text.slice(1), `${text}0`, text.replace("1", "x")])
+      expect(parseVisited(bad)).toEqual(createVisited());
+  });
 });
 
 describe("shade", () => {

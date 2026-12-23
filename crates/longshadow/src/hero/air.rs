@@ -12,6 +12,8 @@ const STALL: f32 = 5.6;
 const GLIDE_TURN: f32 = 1.5;
 /// Metres a second and second along the flight.
 const GLIDE_PULL: f32 = 5.0;
+/// Out of breath she only hangs on: sinks so much faster, but it breaks the fall.
+const TIRED: f32 = 4.0;
 /// Radians, in the tightest turn.
 const BANK: f32 = 0.6;
 /// How fast the parasol catches a fall, m/s².
@@ -64,7 +66,7 @@ impl Hero {
     pub(super) fn glide(&mut self, now: &Now<'_>, want: &Want) {
         let up = lift(now, self.pos);
         self.breathe(if up > 1.0 { 0.0 } else { COST_GLIDE });
-        if want.presses(button::PARASOL) || want.presses(button::DODGE) || self.spent {
+        if want.presses(button::PARASOL) || want.presses(button::DODGE) {
             self.become_(Act::Air);
             return;
         }
@@ -94,7 +96,8 @@ impl Hero {
         let sink = 1.6
             + 3.4 * crate::maths::ramp(CRUISE, FAST, speed)
             + 5.0 * crate::maths::ramp(STALL, SLOW - 0.6, speed)
-            + 1.2 * self.bank.abs() / BANK;
+            + 1.2 * self.bank.abs() / BANK
+            + if self.spent { TIRED } else { 0.0 };
         let falls = self.vel.y + (up - sink - self.vel.y) * 0.08;
         let most = CATCH * DT;
         self.vel.y = self.vel.y + (falls - self.vel.y).clamp(-most, most);

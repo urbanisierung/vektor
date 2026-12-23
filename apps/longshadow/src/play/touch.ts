@@ -51,6 +51,7 @@ const TEMPLATE = `
 <button type="button" class="hold parasol" data-bit="${Button.parasol}">Parasol</button>
 <button type="button" class="hold lamp" data-bit="${Button.lamp}">Lamp</button>
 <button type="button" class="hold use" data-bit="${Button.use}">Use</button>
+<button type="button" class="hold lock" data-bit="${Button.lock}">Lock</button>
 <button type="button" class="hold strike" data-bit="${Button.strike}">Strike</button>
 <button type="button" class="hold jump" data-bit="${Button.jump}">Jump</button>
 <button type="button" class="hold dodge" data-bit="${Button.dodge}">Dodge</button>
