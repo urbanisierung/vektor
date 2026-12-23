@@ -3,6 +3,7 @@
 
 use super::{
     Built, Spot, Use, Zone, kind,
+    kit::{Site, Stand, style},
     ruin::{Frame, part},
 };
 use crate::{
@@ -13,6 +14,7 @@ use crate::{
     land::Land,
     maths::{hash, mix, sin_cos},
 };
+use core::f32::consts::PI;
 use netplay::glam::Vec3;
 
 const PLACE: u8 = 5;
@@ -44,102 +46,60 @@ pub fn frame(land: &Land) -> Frame {
     Frame::new(Vec3::new(x, land.height(x, z), z), YAW, PLACE)
 }
 
-/// A house with its long side along the street. `at`: middle of the floor; `door`: +1 towards +z, -1 towards -z.
-pub struct House {
-    pub at: (f32, f32),
-    /// Half of its length and depth, outside.
-    pub half: (f32, f32),
-    /// Up to the eaves.
-    pub high: f32,
-    pub door: f32,
-    /// Where along the front the door is.
-    pub way: f32,
-    pub loft: bool,
-}
-const fn house(x: f32, z: f32, long: f32, deep: f32, high: f32, door: f32, way: f32) -> House {
-    House {
-        at: (x, z),
-        half: (long, deep),
-        high,
-        door,
-        way,
-        loft: high > 4.0,
-    }
-}
-/// In the order of `HOUSES` in apps/longshadow/src/places/sallow: Greta, Agnes, the school, the Weirs, Tobias, a shed.
+/// A house with its long side along the street: middle of the floor, length, height of the eaves, depth, whether its
+/// door looks to +z, style.
+type House = ((f32, f32), [f32; 3], bool, u32);
+/// Greta, Agnes, the school, the Weirs, Tobias, a shed.
 pub const HOUSES: [House; 6] = [
-    house(-21.5, -9.6, 4.6, 3.5, 5.0, 1.0, 1.4),
-    house(-8.5, -10.2, 4.2, 3.6, 5.2, 1.0, -1.2),
-    house(8.0, -11.4, 6.0, 4.0, 3.6, 1.0, 0.0),
-    house(-20.0, 10.6, 5.0, 3.6, 4.9, -1.0, 1.6),
-    house(-6.0, 11.4, 4.4, 3.5, 5.1, -1.0, -1.0),
-    house(9.0, 12.6, 3.2, 2.8, 2.9, -1.0, 0.0),
+    (
+        (-21.5, -9.6),
+        [9.2, 4.9, 7.0],
+        true,
+        style::SLATE | style::CHIMNEY_LEFT | style::UPPER | style::door(10) | style::color(3),
+    ),
+    (
+        (-8.5, -10.2),
+        [8.4, 5.1, 7.2],
+        true,
+        style::SLATE | style::FRAME | style::CHIMNEY_RIGHT | style::UPPER | style::color(6),
+    ),
+    (
+        (8.0, -11.4),
+        [12.0, 3.7, 8.0],
+        true,
+        style::SLATE | style::PLASTER | style::CHIMNEY_LEFT | style::door(7) | style::color(1),
+    ),
+    (
+        (-20.0, 10.6),
+        [10.0, 4.8, 7.2],
+        false,
+        style::SLATE | style::PLASTER | style::CHIMNEY_RIGHT | style::UPPER | style::door(4),
+    ),
+    (
+        (-6.0, 11.4),
+        [8.8, 5.0, 7.0],
+        false,
+        style::SLATE | style::CHIMNEY_LEFT | style::UPPER | style::door(9) | style::color(9),
+    ),
+    (
+        (9.0, 12.6),
+        [6.4, 2.8, 5.6],
+        false,
+        style::BOARDS | style::PLANKS | style::door(7) | style::color(4),
+    ),
 ];
-const THICK: f32 = 0.5;
-const DOOR: f32 = 0.62;
-/// Rise of a roof over half the depth of the house.
-pub const PITCH: f32 = 1.02;
 
-fn put(f: &Frame, out: &mut Built, h: &House) {
-    let ((x, z), (l, d)) = (h.at, h.half);
-    let g = f.inner(
-        Vec3::new(x, 0.0, z),
-        if h.door > 0.0 {
-            0.0
-        } else {
-            core::f32::consts::PI
-        },
-    );
-    // In here the door is towards +z.
-    let way = h.way * h.door;
-    let wall = part(kind::STONE, role::WALL);
-    let inside = l - THICK;
-    let (y0, y1) = (-0.8, h.high);
-    g.span(out, [-l, y0, -d], [l, y1, THICK - d], wall);
-    for side in [-1.0, 1.0] {
-        let (a, b) = (side * inside, side * l);
-        g.span(
-            out,
-            [a.min(b), y0, THICK - d],
-            [a.max(b), y1, d - THICK],
-            wall,
-        );
-        // The gable, as two steps under the roof.
-        let gable = part(kind::STONE, role::GABLE);
-        let rise = d * PITCH;
-        g.span(
-            out,
-            [a.min(b), y1, -d * 0.62],
-            [a.max(b), y1 + rise * 0.36, d * 0.62],
-            gable,
-        );
-        g.span(
-            out,
-            [a.min(b), y1 + rise * 0.36, -d * 0.3],
-            [a.max(b), y1 + rise * 0.7, d * 0.3],
-            gable,
-        );
-        // Roof: from the ridge over the eaves.
-        let over = 0.55;
-        let ridge = [0.0, y1 + rise + 0.24, side * -0.02];
-        let eaves = [0.0, y1 - over * PITCH + 0.24, side * (d + over)];
-        let roof = part(kind::STONE, role::ROOF);
-        g.bar(out, eaves, ridge, 2.0 * l + 0.9, 0.24, roof);
-    }
-    g.span(out, [-l, y0, d - THICK], [way - DOOR, y1, d], wall);
-    g.span(out, [way + DOOR, y0, d - THICK], [l, y1, d], wall);
-    g.span(out, [way - DOOR, 2.1, d - THICK], [way + DOOR, y1, d], wall);
-    let floor = part(kind::STONE, role::FLOOR);
-    g.span(out, [-inside, -0.6, THICK - d], [inside, 0.12, d], floor);
-    if h.loft {
-        // Boards over the room, open at one end: a ladder leads up.
-        let boards = part(kind::WOOD, role::FLOOR);
-        g.span(
-            out,
-            [1.4 - inside, 2.5, THICK - d],
-            [inside, 2.68, d - THICK],
-            boards,
-        );
+fn houses(site: &mut Site<'_>, f: &Frame) {
+    for (i, ((x, z), size, south, style)) in HOUSES.into_iter().enumerate() {
+        let g = f.inner(Vec3::new(x, 0.1, z), if south { PI } else { 0.0 });
+        let style = style | style::OPEN | style::seed(i as u32 * 7 + 3);
+        site.house(Stand::new(g.at, g.yaw), size, style);
+        if size[1] > 4.0 {
+            // Boards over the room, open at one end.
+            let boards = part(kind::WOOD, role::FLOOR);
+            let (l, d) = (size[0] / 2.0 - 0.45, size[2] / 2.0 - 0.45);
+            g.span(site.out, [1.5 - l, 2.5, -d], [l, 2.68, d], boards);
+        }
     }
 }
 
@@ -429,9 +389,13 @@ fn minutes(f: &Frame, out: &mut Built) {
 
 pub fn build(land: &Land, out: &mut Built) {
     let f = frame(land);
-    for h in &HOUSES {
-        put(&f, out, h);
-    }
+    let site = &mut Site {
+        land,
+        place: PLACE,
+        out,
+    };
+    houses(site, &f);
+    let out = &mut *site.out;
     things(&f, out);
     barn(land, &f, out);
     old_wall(land, &f, out);

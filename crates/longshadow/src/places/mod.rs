@@ -2,17 +2,20 @@
 
 pub mod burn;
 mod haverley;
+pub mod kit;
 pub mod needle;
 pub mod ruin;
 pub mod sallow;
 pub mod stair;
 
 use crate::{
-    Solid, Valley, World,
+    Solid,
     flags::Flags,
-    held::Held,
+    foes::Foes,
+    held::{Held, HeldState},
+    hero::Hero,
     land::Land,
-    light::{Hour, Lights},
+    light::{Hour, Light, Lights},
 };
 use alloc::vec::Vec;
 use netplay::glam::Vec3;
@@ -35,6 +38,69 @@ pub struct Built {
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
     pub zones: Vec<Zone>,
+    pub parts: Vec<Part>,
+}
+
+/// Tam's feet within `reach` set a flag for good: a lost minute found, a landing reached.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Zone {
+    pub at: Vec3,
+    pub reach: f32,
+    pub sets: u16,
+    pub needs: Option<u16>,
+    /// Only while the light stands at this hour.
+    pub hour: Option<Hour>,
+}
+
+/// Something the page draws in detail: a house, a boat, a table. The simulation knows only its solids. It is drawn by the
+/// place's folder in apps/longshadow/src/places, which gets this list, so that nothing is placed twice.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Part {
+    /// `PartKind` in packages/longshadow-wasm: 0..64 are `kit::part`, 64..128 those of the eastern places.
+    pub kind: u8,
+    /// Index in `map::PLACES`.
+    pub place: u8,
+    /// On the ground, in the middle.
+    pub at: Vec3,
+    /// 0 looks along -z, grows to the left.
+    pub yaw: f32,
+    /// Width, height, depth.
+    pub size: Vec3,
+    /// Bits and numbers that the kind explains; below 2^24.
+    pub style: u32,
+}
+
+/// What a place may change in a tick.
+pub struct Deeds<'a> {
+    pub hero: &'a Hero,
+    /// Also of a thing that lies in shade.
+    pub held: &'a mut HeldState,
+    pub flags: &'a mut Flags,
+    pub light: &'a Light,
+    pub lights: &'a Lights,
+    pub foes: &'a Foes,
+}
+
+/// Once per tick, after Tam. The logic of single places that no table can say; each looks first whether she is near.
+pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
+    for zone in &valley.zones {
+        let near = zone.at.distance_squared(deeds.hero.pos) < zone.reach * zone.reach;
+        let on_time = zone
+            .hour
+            .is_none_or(|h| deeds.light.to == h && !deeds.light.turning());
+        if near && on_time && zone.needs.is_none_or(|f| deeds.flags.get(f)) {
+            deeds.flags.set(zone.sets, true);
+        }
+    }
+    needle::step(deeds.flags);
+    sallow::step(valley, deeds.held, deeds.foes, deeds.flags);
+    burn::step(
+        valley,
+        deeds.light,
+        deeds.hero.pos,
+        deeds.lights,
+        deeds.flags,
+    );
 }
 
 /// A lamp that belongs to a place. It burns always, or while its flag is set.
@@ -54,17 +120,6 @@ pub struct Bell {
     pub needs: Option<u16>,
     /// Another flag that a stroke sets.
     pub sets: Option<u16>,
-}
-
-/// Sets a flag when Tam stands there: for minutes and landings.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Zone {
-    pub at: Vec3,
-    pub reach: f32,
-    /// Only while the light stands at this hour.
-    pub hour: Option<Hour>,
-    pub needs: Option<u16>,
-    pub sets: u16,
 }
 
 /// Where the use key does something.
@@ -98,19 +153,4 @@ pub fn build(land: &Land) -> Built {
     stair::build(land, &mut built);
     burn::build(land, &mut built);
     built
-}
-
-/// What happens in the places once per tick, after everything else.
-pub fn step(world: &World, lights: &Lights, valley: &Valley, flags: &mut Flags) {
-    let (light, tam) = (&world.light, world.hero.pos);
-    for zone in &valley.zones {
-        let on_time = zone.hour.is_none_or(|h| light.to == h && !light.turning());
-        let allowed = zone.needs.is_none_or(|f| flags.get(f));
-        if on_time && allowed && zone.at.distance_squared(tam) < zone.reach * zone.reach {
-            flags.set(zone.sets, true);
-        }
-    }
-    needle::step(flags);
-    sallow::step(valley, &world.held, &world.foes, flags);
-    burn::step(valley, light, tam, lights, flags);
 }

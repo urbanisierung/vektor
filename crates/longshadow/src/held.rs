@@ -70,6 +70,8 @@ pub struct Held {
     pub by: Option<u16>,
     /// Goes on in shade too, and far from Tam at once to its end: what a flag does, not the light.
     pub always: bool,
+    /// How the page draws it, `Look` in packages/longshadow-wasm: 0 plain, below 64 the western places, below 128 the eastern.
+    pub look: u8,
 }
 
 impl Held {
@@ -85,6 +87,7 @@ impl Held {
             sets: None,
             by: None,
             always: false,
+            look: 0,
         }
     }
     pub const fn yaw(self, yaw: f32) -> Self {
@@ -117,6 +120,9 @@ impl Held {
             always: true,
             ..self
         }
+    }
+    pub const fn look(self, look: u8) -> Self {
+        Self { look, ..self }
     }
     /// Whether p is inside the box round `at`.
     pub fn holds(&self, p: Vec3) -> bool {
