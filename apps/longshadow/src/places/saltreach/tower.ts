@@ -106,14 +106,18 @@ export function lighthouse(site: Site, piece: Piece): void {
     for (const dy of [-0.58, 0.58]) bar(stone, at(0.34, dy), at(0.66, dy), 0.2, 0.14, 0.02);
   }
   // Moss where the afternoon never came: the east faces, low down.
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 260; i++) {
     const face = 1 + Math.floor(luck() * 3);
-    const y = luck() * luck() * 7;
-    const [a, b] = [corner(face, across + 0.02, y), corner(face + 1, across + 0.02, y)];
-    const u = luck();
-    const p: V3 = [a[0] + (b[0] - a[0]) * u, y, a[2] + (b[2] - a[2]) * u];
-    const s = 0.12 + luck() * 0.3;
-    box(moss, p, [s * 0.5, s, s * 0.5], 0.05);
+    const y = 0.9 + luck() * luck() * 5;
+    const [a, b] = [corner(face, across + 0.015, y), corner(face + 1, across + 0.015, y)];
+    const u = 0.04 + 0.9 * luck();
+    const at = (du: number, dy: number): V3 => [
+      a[0] + (b[0] - a[0]) * (u + du),
+      y + dy,
+      a[2] + (b[2] - a[2]) * (u + du),
+    ];
+    const s = 0.02 + luck() * 0.06;
+    flat(moss, [at(s, 0), at(0, -s * 2), at(-s, 0), at(0, s * 3)]);
   }
   // Lamp room: bronze mullions, glazing bars, and what panes are left high up. None between north and north-east.
   const top = gallery + 2.8;

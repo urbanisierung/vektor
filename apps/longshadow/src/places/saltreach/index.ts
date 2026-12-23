@@ -69,6 +69,8 @@ const OWN: Readonly<Record<number, (site: Site, piece: Piece) => void>> = {
   [Own.anchor]: things.anchor,
   [Own.stump]: things.stump,
   [Own.pen]: things.pen,
+  // Those with `style >> 4` 0 hold the lens, and are drawn apart.
+  [Own.crate]: wreck.chest,
   [Own.extra]: (site, piece) => (piece.style >> 4 === 2 ? wreck.house : things.extra)(site, piece),
 };
 
@@ -110,7 +112,7 @@ export function createSaltreach(engine: Engine, sim: Sim, valley: Valley): Part 
         keep.push({ batch, shown: () => flag(sim, PLACED + which) });
         tables.push(piece);
       } else keep.push({ batch, shown: () => !flag(sim, TAKEN + which) });
-    } else if (what === Own.crate) {
+    } else if (what === Own.crate && piece.style >> 4 === 0) {
       wreck.lensCrate(site, piece);
       const { batch } = single(
         "sea",
@@ -242,6 +244,10 @@ function lens(r: number): Stock {
   return stock;
 }
 
+/** How far from `p` going `d` to the face at `low` or `high`. */
+const wall = (p: number, d: number, low: number, high: number): number =>
+  d > 1e-3 ? (high - p) / d : d < -1e-3 ? (low - p) / d : 99;
+
 /**
  * The matrix of the shaft out of the mirror: along its -z, raised by its pitch. It ends at the windlass when it
  * points there, else at the bulkhead.
@@ -261,7 +267,12 @@ function aim(
   const [fx, fz] = [-m[8]!, -m[10]!];
   const dir = [fx * Math.cos(pitch), Math.sin(pitch), fz * Math.cos(pitch)];
   const hits = (fx * to[0] + fz * to[2]) / flatTo > 0.985;
-  const long = hits ? Math.hypot(...to) : 4 / Math.max(0.35, Math.abs(fx));
+  // Else the first board of the hold stops it: bulkheads and sides, from the wreck's middle.
+  const inside = Math.min(
+    wall(m[12]! - 300, dir[0]!, 0.15, 11.85),
+    wall(m[14]! - 893, dir[2]!, -2.6, 3),
+  );
+  const long = hits ? Math.hypot(...to) : Math.max(0.3, inside);
   const side = [-fz, 0, fx];
   const up = [
     side[1]! * -dir[2]! - side[2]! * -dir[1]!,

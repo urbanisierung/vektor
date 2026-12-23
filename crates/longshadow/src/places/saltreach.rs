@@ -58,8 +58,9 @@ pub mod look {
     pub const PEN: u32 = 12;
     /// `style >> 4`: which of the four, plus 4 for the copy on its mark.
     pub const THING: u32 = 13;
+    /// `style >> 4`: 0 the lens's, 1 a chest to climb by.
     pub const CRATE: u32 = 14;
-    /// `style >> 4`: 0 the brass plate at the bell, 1 the board on the laid table, 2 the windlass house.
+    /// `style >> 4`: 0 the brass plate at the bell, 1 the laid table, 2 the windlass house, 3 the vane's niche.
     pub const EXTRA: u32 = 15;
 }
 
@@ -229,7 +230,20 @@ fn hamlet(site: &mut Site<'_>) {
     }
     site.part(part::OWN, t, [2.0, 0.76, 0.85], look::EXTRA + 16);
 
+    site.part(part::SIGN, s.then(-3.2, 2.6, -4.0, 0.0), [0.9, 0.7, 0.9], 1);
     site.lamp_post(s.then(5.4, 0.0, -5.0, 0.0), None);
+    site.part(
+        part::BARREL,
+        s.then(-5.4, 0.0, -4.5, 0.4),
+        [0.62, 0.86, 0.62],
+        0,
+    );
+    site.part(
+        part::BENCH,
+        s.then(-3.0, 0.0, -4.5, 0.0),
+        [1.8, 0.46, 0.4],
+        0,
+    );
     site.out.spots.push(Spot {
         at: s.to(5.4, 1.0, -5.3),
         reach: 1.6,
@@ -640,7 +654,8 @@ fn aft(site: &mut Site<'_>) {
     });
     for (x, z, high) in [(6.4, 0.1, 1.1), (7.5, -0.1, 2.2)] {
         let crate_ = s.then(x, 0.0, z, 0.0);
-        site.plain(part::BLOCK, crate_, [1.0, high, 1.0], 1, kind::WOOD);
+        site.part(part::OWN, crate_, [1.0, high, 1.0], look::CRATE + 16);
+        site.solid(crate_, [0.0, high / 2.0, 0.0], [1.0, high, 1.0], kind::WOOD);
     }
     let lens = s.then(10.4, 0.0, -1.5, 0.3);
     site.part(part::OWN, lens, [0.9, 0.7, 0.7], look::CRATE);
@@ -756,6 +771,7 @@ fn warm_wall(site: &mut Site<'_>) {
     for side in [-0.9, 0.9] {
         site.solid(n, [side, 0.0, 0.0], [0.5, 2.4, 2.6], kind::STONE);
     }
+    site.part(part::OWN, n, [2.3, 2.4, 2.6], look::EXTRA + 48);
     let vane = site.held(
         Held::new(Kind::Sail, eye, Vec3::new(0.9, 0.9, 0.1), 3.0)
             .yaw(0.0)

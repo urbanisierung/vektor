@@ -31,7 +31,7 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   /** Saltreach: the lighthouse, hulls below the deck, the held sea, polished bronze, and light that can be seen. */
   whitewash: { baseColor: [0.8, 0.77, 0.69], roughness: 1, surface: "plaster" },
   tarred: { baseColor: [0.11, 0.085, 0.062], roughness: 0.9, surface: "planks" },
-  sea: { baseColor: [0.07, 0.2, 0.2], roughness: 0.06, opacity: 0.82 },
+  sea: { baseColor: [0.018, 0.075, 0.068], roughness: 0.12, opacity: 0.86 },
   mirror: { baseColor: [0.8, 0.68, 0.46], roughness: 0.12, metallic: 1 },
   beam: { baseColor: [0, 0, 0], emissive: [1.6, 1.05, 0.45], roughness: 1, opacity: 0.35 },
 };

@@ -33,8 +33,8 @@ export function upturned(site: Site, piece: Piece): void {
   const stations = Array.from({ length: 17 }, (_, i) => -long / 2 + (long * i) / 16);
   const at = (x: number, a: number): V3 => {
     const u = (2 * x) / long;
-    const half = (wide / 2) * Math.max(0.04, 1 - Math.abs(u) ** 2.6) + 0.04;
-    return [x, 1.15 + (high - 1.15) * Math.sin(a) * (1 - 0.18 * u * u), Math.cos(a) * half];
+    const half = (wide / 2) * Math.max(0.03, 1 - Math.abs(u) ** 1.9) + 0.03;
+    return [x, 1.1 + (high - 0.9) * Math.sin(a) * (1 - 0.62 * u * u), Math.cos(a) * half];
   };
   const rows = Array.from({ length: 13 }, (_, r) => stations.map((x) => at(x, (r / 12) * Math.PI)));
   // Rows run from the south side over the keel to the north.
@@ -236,7 +236,7 @@ export function extra(site: Site, piece: Piece): void {
     const wood = tool(site, piece, "planks", 1.6);
     box(wood, [0, 0.86, -0.28], [0.34, 0.18, 0.04], 0.008);
   } else if (which === 3) {
-    const chalk = tool(site, piece, "whitewash", 3, "both");
+    const chalk = tool(site, piece, "rubble", 2.4, "both");
     for (const x of [-0.9, 0.9])
       for (let y = -1.2; y < 1.2; y += 0.4)
         box(
@@ -246,6 +246,11 @@ export function extra(site: Site, piece: Piece): void {
           0.06,
         );
     box(chalk, [0, -1.35, 0], [2.3, 0.25, 2.6], 0.06);
+    // Down into the slope it grew from.
+    for (let i = 0; i < 9; i++) {
+      const w = 2.3 + luck() * 0.5 + i * 0.12;
+      box(chalk, [(luck() - 0.5) * 0.3, -1.75 - i * 0.55, -0.3 - i * 0.12], [w, 0.56, 2.4], 0.14);
+    }
     pole(tool(site, piece, "iron", 0.5), [0, 0, -0.9], [0, 0, -0.06], 0.04, 0.04, 6, luck);
   }
 }
@@ -330,7 +335,7 @@ export function dust(t: Tool, x: number, y: number, z: number, which: number): v
   ][which]!;
   const turn = which === 2 ? Math.PI / 4 : 0;
   const at = (i: number, r: number): V3 => {
-    const a = -(i / sides) * Math.PI * 2 + turn;
+    const a = (i / sides) * Math.PI * 2 + turn;
     return [x + Math.sin(a) * rx! * r, y, z + Math.cos(a) * rz! * r];
   };
   for (let i = 0; i < sides; i++)

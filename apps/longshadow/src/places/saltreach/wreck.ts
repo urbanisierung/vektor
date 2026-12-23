@@ -1,7 +1,7 @@
 /** The Second Thursday, broken in two on the sand, and everything that is still aboard. */
 import type { V3 } from "@vektor/shell";
 import type { Level, Piece, Site } from "../kit";
-import { bar, box, cloth, jobFor, type Luck, pole, rope, type Tool } from "../kit/props-wood";
+import { bar, box, cloth, jobFor, type Luck, pole, type Tool } from "../kit/props-wood";
 
 export const tool = (
   site: Site,
@@ -80,11 +80,26 @@ function rib(wood: Tool, x: number, from: (t: number) => V3, luck: Luck): void {
   }
 }
 
+/** A tarred stay, thick enough to be seen from the beach. */
+function stay(tar: Tool, a: V3, b: V3, sag = 0): void {
+  const mid: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - sag, (a[2] + b[2]) / 2];
+  bar(tar, a, mid, 0.07, 0.07, 0);
+  bar(tar, mid, b, 0.07, 0.07, 0);
+}
+
 /** A sail that hangs, torn to strips. */
-function rags(linen: Tool, a: V3, b: V3, drop: number, luck: Luck, swell: V3 = [0, 0, 0.25]): void {
+function rags(
+  linen: Tool,
+  a: V3,
+  b: V3,
+  drop: number | ((t: number) => number),
+  luck: Luck,
+  swell: V3 = [0, 0, 0.25],
+): void {
   const strips = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.55));
   for (let i = 0; i < strips; i++) {
-    const long = drop * (0.45 + 0.55 * luck()) * (luck() < 0.12 ? 0.25 : 1);
+    const full = typeof drop === "number" ? drop : drop((i + 0.5) / strips);
+    const long = full * (0.45 + 0.55 * luck()) * (luck() < 0.12 ? 0.25 : 1);
     const at = (t: number): V3 => [
       a[0] + (b[0] - a[0]) * t,
       a[1] + (b[1] - a[1]) * t,
@@ -115,7 +130,6 @@ export function fore(site: Site, piece: Piece): void {
   const pale = tool(site, piece, "stone", 0.5);
   const weed = tool(site, piece, "thatchMoss", 1.8);
   const iron = tool(site, piece, "iron", 0.5);
-  const line = tool(site, piece, "rope", 0.3);
   const xs = range(-5, 5, 20);
   for (const s of [-1, 1]) {
     side(tar, xs, bowEdge, s, 6);
@@ -152,9 +166,9 @@ export function fore(site: Site, piece: Piece): void {
       rib(wood, 5 + i * 0.35, (t) => [0, -0.2 + t * 5.4, s * (0.8 + 2 * t ** 0.85)], luck);
   // The cargo boom out over the pallet: what the windlass pulls.
   bar(wood, [-1, 5.5, -0.5], [-1, 9.4, -3.9], 0.3, 0.3, 0.05);
-  rope(line, [-1, 9.4, -3.9], [-1, 7.2, -3.97], 0, 1, luck);
-  rope(line, [-1, 9.4, -3.9], [3, 6.3, -1.4], 0.25, 6, luck);
-  rope(line, [-1, 9.4, -3.9], [-1, 13.2, -3.4], 0.1, 4, luck);
+  stay(tar, [-1, 9.4, -3.9], [-1, 7.2, -3.97]);
+  stay(tar, [-1, 9.4, -3.9], [3, 6.3, -1.4], 0.25);
+  stay(tar, [-1, 9.4, -3.9], [-1, 13.2, -3.4], 0.1);
   pole(iron, [-1.2, 9.35, -3.95], [-0.8, 9.35, -3.95], 0.18, 0.18, 9, luck);
   // Far off: her shape.
   const far = tool(site, piece, "tarred", 1.6, "far");
@@ -250,8 +264,9 @@ export function aft(site: Site, piece: Piece): void {
     [0.7, 2],
   ] as const)
     bar(wood, [x, deckY(z) - 0.1, z], [x, top, z], 0.12, 0.12, 0.02);
-  rags(linen, [-3.4, top, -2.1], [-3.4, top, 2.1], top - 2.5, luck, [0.12, 0, 0]);
-  rags(linen, [-3.4, top, 2], [0.6, top, 2], top - 2.9, luck, [0, 0, 0.14]);
+  const west = (t: number): number => top - deckY(-2.1 + 4.2 * t) - 0.15;
+  rags(linen, [-3.4, top, -2.1], [-3.4, top, 2.1], west, luck, [0.12, 0, 0]);
+  rags(linen, [-3.4, top, 2], [0.6, top, 2], top - deckY(2) - 0.15, luck, [0, 0, 0.14]);
   // Stern post and rudder, fallen aslant.
   bar(wood, [8.6, -0.2, 0.6], [9.8, 4.8, -0.4], 0.4, 0.45, 0.06);
   box(tar, [10.3, 1.4, 1], [1.2, 2.6, 0.2], 0.03);
@@ -321,7 +336,7 @@ export function nest(site: Site, piece: Piece): void {
   const [w, , d] = piece.size;
   const planks = tool(site, piece, "planks", 1.6, "both");
   const wood = tool(site, piece, "timber", 1.2);
-  const line = tool(site, piece, "rope", 0.3);
+  const tar = tool(site, piece, "tarred", 1.6, "both");
   const n = Math.round(w / 0.24);
   for (let i = 0; i < n; i++)
     box(
@@ -341,7 +356,7 @@ export function nest(site: Site, piece: Piece): void {
       [3, 895],
       [15, 895],
     ] as const)
-      rope(line, [0, -0.2, 0], deck(x, z), 0.35, 14, luck);
+      stay(tar, [0, -0.2, 0], deck(x, z), 0.35);
     for (const x of [-w / 2 + 0.08, w / 2 - 0.08]) {
       bar(wood, [x, 0, d / 2 - 0.1], [x, 0.5, d / 2 - 0.1], 0.08, 0.08);
     }
@@ -354,8 +369,22 @@ export function nest(site: Site, piece: Piece): void {
     [1, 1],
   ] as const) {
     bar(wood, [x * 0.86, 0, z * 1], [x * 0.9, 0.85, z * 1.05], 0.07, 0.07);
-    rope(line, [x * 0.9, 0, z * 0.9 - 0.35], [x * 1.3, -8.5, 3.6 + z * 0.3], 0.05, 6, luck);
-    rope(line, [x * 0.9, 0.85, z * 1.05], [x * 1.4, 2.7, z * 1.4 - 0.35], 0, 1, luck);
+    // Shrouds down to the deck's edge, and what holds the canvas.
+    const foot: V3 = [x * 2.5, -8.5, 3.4 + z * 1.1];
+    const head: V3 = [x * 0.9, 0, z * 0.9 - 0.35];
+    stay(tar, head, foot);
+    stay(tar, [x * 0.9, 0.85, z * 1.05], [x * 1.4, 2.7, z * 1.4 - 0.35]);
+    // Ratlines between each pair.
+    if (z < 0)
+      for (let k = 1; k < 13; k++) {
+        const t = k / 14;
+        const at = (dz: number): V3 => [
+          head[0] + (foot[0] - head[0]) * t,
+          foot[1] * t,
+          head[2] + dz + (foot[2] + (dz ? 2.2 : 0) - head[2] - dz) * t,
+        ];
+        bar(tar, at(0), at(1.8), 0.035, 0.035, 0);
+      }
   }
   for (const x of [-1, 1]) bar(wood, [x * 0.9, 0.85, -1.05], [x * 0.9, 0.85, 1.05], 0.06, 0.08);
   // What is left of the topsail, over her head.
@@ -379,6 +408,15 @@ export function house(site: Site, piece: Piece): void {
   for (const s of [-1.15, 1.15])
     for (let x = -1.06; x <= 1.0; x += 0.32) box(planks, [x, 1.4, s], [0.31, 2.8, 0.14], 0.012);
   for (let z = -1.1; z <= 1.15; z += 0.32) box(planks, [0, roof, z], [2.5, 0.14, 0.31], 0.012);
+  // A low pitched cap, and the frames of her windows.
+  const tar = tool(site, piece, "tarred", 1.6);
+  for (const s of [-1, 1])
+    for (let x = -1.35; x <= 1.35; x += 0.3)
+      bar(tar, [x, roof + 0.42, 0], [x, roof + 0.06, s * 1.38], 0.29, 0.06, 0.008);
+  for (const s of [-1.23, 1.23]) {
+    for (const x of [-0.55, 0.45]) box(tar, [x, 1.85, s], [0.6, 0.55, 0.04], 0.008);
+    for (const y of [1.55, 2.15]) box(wood, [-0.05, y, s], [1.9, 0.08, 0.1], 0.015);
+  }
   for (let z = -1.0; z <= 1.0; z += 0.32) box(planks, [1.1, 2.27, z], [0.1, 1.06, 0.31], 0.01);
   for (const x of [-1.1, 1.1])
     for (const z of [-1.15, 1.15]) box(wood, [x, 1.45, z], [0.2, 2.9, 0.2], 0.03);
@@ -402,4 +440,20 @@ export function lensCrate(site: Site, piece: Piece): void {
     ];
     bar(straw, [x, 0.42, z], to, 0.012, 0.012, 0);
   }
+}
+
+/** A sea chest to climb by: boards, corner irons. */
+export function chest(site: Site, piece: Piece): void {
+  const [w, h, d] = piece.size;
+  const planks = tool(site, piece, "planks", 1.6);
+  const wood = tool(site, piece, "timber", 1.2);
+  const iron = tool(site, piece, "iron", 0.5);
+  const n = Math.round(h / 0.27);
+  for (let i = 0; i < n; i++)
+    box(planks, [0, (h * (i + 0.5)) / n, 0], [w - 0.04, h / n - 0.012, d - 0.04], 0.015);
+  for (const x of [-w / 2 + 0.04, w / 2 - 0.04])
+    for (const z of [-d / 2 + 0.04, d / 2 - 0.04]) {
+      box(wood, [x, h / 2, z], [0.1, h, 0.1], 0.015);
+      box(iron, [x, h - 0.08, z], [0.13, 0.12, 0.13], 0.01);
+    }
 }
