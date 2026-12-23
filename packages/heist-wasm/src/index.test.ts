@@ -4,6 +4,8 @@ import { loadSim, SOLID_STRIDE } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
 import { LAYOUT, SEATS } from "./index";
 
+const squash = (text: string) => text.replace(/[\s,;]|\/\/.*/g, "");
+
 const load = async () =>
   loadSim(await readFile(new URL("../dist/sim.wasm", import.meta.url)), LAYOUT);
 
@@ -28,7 +30,6 @@ test("the browser computes the server's bits", async () => {
 }, 120_000);
 
 test("museum.ts is what the crate prints", async () => {
-  const squash = (text: string) => text.replace(/[\s,;]|\/\/.*/g, "");
   const native = execFileSync(
     "cargo",
     ["run", "--quiet", "--release", "--locked", "-p", "heist", "--example", "museum"],
