@@ -387,7 +387,7 @@ impl Hero {
         if let Some(held) = now.held_at(hit.solid) {
             let speed = now.speed(held, self.pos + Vec3::Y);
             if speed.dot(hit.normal) > 3.0 || speed.y < -4.0 {
-                self.strike_at(self.pos - speed, 1, 1.0);
+                self.strike_at(self.pos - speed, 1, 1.0, true);
             }
         }
     }
@@ -664,7 +664,8 @@ impl Hero {
         }
     }
 
-    fn keep_off(&mut self, middle: Vec3, reach: f32) {
+    /// Pushes her out of a round thing this wide, seen from above.
+    pub(crate) fn keep_off(&mut self, middle: Vec3, reach: f32) {
         let away = flat(self.pos - middle);
         let d = away.length();
         if d < reach && d > 1e-4 {
@@ -695,7 +696,7 @@ impl Hero {
             self.leave(now, JUMP);
         }
         let folded = self.tools.parasol.is_none() && now.flags.get(flags::TOOLS + 1);
-        if want.presses(button::PARASOL) && folded && !self.spent {
+        if want.presses(button::PARASOL) && folded {
             self.become_(Act::Glide);
             return;
         }

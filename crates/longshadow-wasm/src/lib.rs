@@ -8,6 +8,7 @@ thread_local! {
     static TABLE: RefCell<[u32; 10]> = const { RefCell::new([0; 10]) };
     static PLANTS: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static HELD: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
+    static STREAMS: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Called by the loader before it takes any address, because this may grow the memory.
@@ -17,7 +18,8 @@ pub extern "C" fn prepare() {
 }
 
 /// Addresses and sizes of what never changes, `LAND` in packages/longshadow-wasm: samples a side, metres between them
-/// in millimetres, heights, cover, plants, their number, held things, their number.
+/// in millimetres, heights, cover, plants, their number, held things, their number,
+/// points of the streams, their number.
 #[unsafe(no_mangle)]
 pub extern "C" fn valley() -> *const u32 {
     TABLE.with_borrow(|t| t.as_ptr())
@@ -61,6 +63,19 @@ fn fill() {
                 })
                 .collect();
         });
+        STREAMS.with_borrow_mut(|out| {
+            // The lake has its own water.
+            let mut first = true;
+            for b in valley.land.banks.iter().filter(|b| b.wet) {
+                if longshadow::map::in_lake(b.at) {
+                    first = true;
+                    continue;
+                }
+                let begins = u8::from(first || b.first).into();
+                out.extend([b.at.x, b.at.y, b.level, b.half, b.depth, begins]);
+                first = false;
+            }
+        });
         TABLE.with_borrow_mut(|t| {
             t[0] = longshadow::land::SIDE as u32;
             t[1] = (longshadow::land::SPACING * 1000.0) as u32;
@@ -70,6 +85,8 @@ fn fill() {
             t[5] = valley.plants.list.len() as u32;
             t[6] = HELD.with_borrow(|h| h.as_ptr() as u32);
             t[7] = valley.held.len() as u32;
+            t[8] = STREAMS.with_borrow(|s| s.as_ptr() as u32);
+            t[9] = STREAMS.with_borrow(|s| s.len() as u32 / 6);
         })
     })
 }

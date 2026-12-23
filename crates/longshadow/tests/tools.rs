@@ -106,17 +106,27 @@ fn guards_in_front_dodges_in_time_and_is_hit_otherwise() {
     let north = Vec3::new(0.0, Y, -2.0);
     walk.go(held(STILL, button::GUARD), 20);
     let hero = &mut walk.world.hero;
-    assert_eq!(hero.strike_at(north, 1, 1.0), Struck::Guarded);
+    assert_eq!(hero.strike_at(north, 1, 1.0, false), Struck::Guarded);
     assert!(hero.embers == EMBERS && hero.breath < BREATH - 2.0);
-    assert_eq!(hero.strike_at(-north.with_y(-Y), 1, 1.0), Struck::Hit);
+    assert_eq!(
+        hero.strike_at(-north.with_y(-Y), 1, 1.0, false),
+        Struck::Hit
+    );
     assert_eq!((hero.act, hero.embers), (Act::Hurt, EMBERS - 1));
-    assert_eq!(hero.strike_at(north, 1, 1.0), Struck::Missed, "mercy");
+    assert_eq!(
+        hero.strike_at(north, 1, 1.0, false),
+        Struck::Missed,
+        "mercy"
+    );
     walk.until(STILL, 60, |h| h.act == Act::Ground);
     walk.go(STILL, 60);
     walk.go(held(stick(127, 0), button::DODGE), 1);
     let hero = walk.go(stick(127, 0), 6);
     assert_eq!(hero.act, Act::Dodge);
-    assert_eq!(walk.world.hero.strike_at(north, 1, 1.0), Struck::Missed);
+    assert_eq!(
+        walk.world.hero.strike_at(north, 1, 1.0, false),
+        Struck::Missed
+    );
     let from = hero.pos.x;
     walk.until(STILL, 60, |h| h.act == Act::Ground);
     assert!(walk.world.hero.pos.x > from + 1.0);
@@ -364,4 +374,36 @@ fn cost_of_256_held_things() {
         }
         println!("near: {all_near}, {:?} a tick", start.elapsed() / 2000);
     }
+}
+
+#[test]
+fn a_lever_is_always_on_one_side() {
+    let mut walk = Walk::new(20.0, 321.0);
+    let sides = |walk: &Walk| [406, 407].map(|f| walk.world.flags.get(f));
+    for expects in [[true, false], [false, true], [true, false]] {
+        walk.go(STILL, 40);
+        press(&mut walk, button::USE);
+        assert_eq!(sides(&walk), expects);
+    }
+}
+
+#[test]
+fn a_thrown_lamp_strikes_a_foe() {
+    let mut walk = with_foe(Vec3::new(0.0, Y, -6.0));
+    press(&mut walk, button::LOCK);
+    walk.go(held(STILL, button::GUARD), 5);
+    walk.go(held(STILL, button::GUARD | button::LAMP), 2);
+    walk.until(held(STILL, button::GUARD), 100, |h| h.tools.blow.is_some());
+    walk.until(STILL, 100, |h| h.tools.lamp == LampIs::Set);
+    assert!(walk.world.hero.tools.lamp_at.z > -7.5);
+}
+
+#[test]
+fn the_parasol_breaks_a_fall_without_breath() {
+    let mut walk = Walk::above(0.0, 50.0, 0.0);
+    walk.world.hero.breath = 0.0;
+    walk.world.hero.spent = true;
+    walk.go(held(STILL, button::PARASOL), 1);
+    walk.until(STILL, 1200, |h| h.act == Act::Ground);
+    assert_eq!(walk.world.hero.embers, EMBERS);
 }

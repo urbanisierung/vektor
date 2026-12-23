@@ -60,6 +60,8 @@ pub struct Spot {
 pub enum Use {
     /// Sets this flag, and is gone.
     Flag(u16),
+    /// A lever: always one of the two flags is set, once it has been used.
+    Either(u16, u16),
     /// A lamp to rest at: embers and breath come back, and here she wakes.
     Rest,
     /// Turns this held mirror while the key is held: to the left, or where the stick says.

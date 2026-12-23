@@ -127,7 +127,7 @@ impl<'a> Now<'a> {
             held: self.held_at(h.solid),
         });
         let reach = |best: &Option<Touch>| best.map_or(max, |b| b.t);
-        if let Some(t) = self.valley.land.ray(from, dir, reach(&best)) {
+        if let Some(t) = self.ground(from, dir, reach(&best)) {
             let point = from + dir * t;
             best = Some(Touch {
                 t,
@@ -152,6 +152,33 @@ impl<'a> Now<'a> {
             }
         }
         best
+    }
+
+    /// Like `Land::ray`, in steps short enough for hands and feet on a steep cliff.
+    fn ground(&self, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
+        if max > 3.0 {
+            return self.valley.land.ray(from, dir, max);
+        }
+        let under = |t: f32| {
+            let p = from + dir * t;
+            p.y < self.valley.land.height(p.x, p.z)
+        };
+        if under(0.0) {
+            return Some(0.0);
+        }
+        let steps = (max / 0.25) as u32 + 1;
+        let length = max / steps as f32;
+        let hit = (1..=steps).find(|i| under(*i as f32 * length))?;
+        let (mut lo, mut hi) = ((hit - 1) as f32 * length, hit as f32 * length);
+        for _ in 0..8 {
+            let mid = 0.5 * (lo + hi);
+            if under(mid) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        Some(hi)
     }
 
     /// Middle and radius.

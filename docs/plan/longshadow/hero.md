@@ -37,10 +37,10 @@ touch give it angles as the mouse does.
 
 - Every step gets a `Now` (`now.rs`): `lit(p)` with sun, lamps, beams, parasol and shadows of held things; `shapes()` walls and near held things for sweeps;
   `feel(from, dir, max)` the first wall, held thing, boulder or ground with its normal; `flags`; `tick`.
-- **Wardens:** `Foes::step(&Now, &mut Hero)`. Hit her with `hero.strike_at(from, embers, force)`: it says `Hit`, `Guarded` or `Missed` (dodged, or just hit before). Her own
-  blow is `hero.tools.blow`, there for one tick: a ball with `force` 1, or 2 to 3 when drawn back, which stuns. Lamps that foes carry: `Foes::light_up`.
+- **Wardens:** `Foes::step(&Now, &mut Hero)`. Hit her with `hero.strike_at(from, embers, force, breaks)`: it says `Hit`, `Guarded` or `Missed` (dodged, or just hit before). Her own
+  blow is `hero.tools.blow`, there for one tick: a ball with `force` 1, or 2 to 3 when drawn back, which stuns; a thrown lamp counts as a light one. Lamps that foes carry: `Foes::light_up`.
   She locks on to foes with `health > 0`.
-- **Places** list in `Built`: `held`, `lamps` (`needs` a flag), `bells` (give `BELLS` and `HOURS` in the same tick), `spots` for the use key: `Use::Flag`, `Use::Rest`, `Use::Turn(mirror)`.
+- **Places** list in `Built`: `held`, `lamps` (`needs` a flag), `bells` (give `BELLS` and `HOURS` in the same tick), `spots` for the use key: `Use::Flag`, `Use::Either` (a lever with two flags), `Use::Rest`, `Use::Turn(mirror)`.
   `Held::new(kind, at, size, time)` with `.yaw .travel .needs(flag) .sets(flag) .by(index)`: solid boxes round `at` that she stands on, rides and climbs.
   Rock and gate go by `travel`; lift there and back; bridge hangs on its hinge `at` and comes down; water pushes by `travel` m/s; a mirror throws its beam where it looks (-z), `travel.x` radians
   up, and so does the next mirror that it meets; `sets` of wheel, sail, water, lift and mirror is on while they are awake, of the others for good at their end.

@@ -77,6 +77,7 @@ pub enum Struck {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Deed {
     pub flag: Option<u16>,
+    pub clears: Option<u16>,
     /// A mirror and which way, -1..1.
     pub turn: Option<(u16, f32)>,
 }
@@ -95,7 +96,7 @@ impl Offer {
         match self {
             Self::TakeLamp => 1,
             Self::TakeParasol => 2,
-            Self::Spot(Use::Flag(_)) => 7,
+            Self::Spot(Use::Flag(_) | Use::Either(..)) => 7,
             Self::Spot(Use::Rest) => 5,
             Self::Spot(Use::Turn(_)) => 6,
         }
@@ -168,13 +169,14 @@ impl Hero {
         Vec3::new(-sin, 0.0, -cos)
     }
 
-    /// A blow or bolt from `from` that takes `embers`. `force` 1 is a mower's swing.
-    pub fn strike_at(&mut self, from: Vec3, embers: u8, force: f32) -> Struck {
+    /// A blow or bolt from `from` that takes `embers`. `force` 1 is a mower's swing, how far it
+    /// throws her. `breaks`: the parasol is no help.
+    pub fn strike_at(&mut self, from: Vec3, embers: u8, force: f32, breaks: bool) -> Struck {
         if self.safe() {
             return Struck::Missed;
         }
         let away = flat(self.pos - from).normalize_or(-self.ahead());
-        if self.tools.guards && self.ahead().dot(-away) > COVERS {
+        if self.tools.guards && !breaks && self.ahead().dot(-away) > COVERS {
             self.breath = (self.breath - GUARD_COST * force).max(0.0);
             self.vel = away * 3.0 * force;
             if self.breath > 0.0 {
@@ -228,7 +230,7 @@ impl Hero {
             self.breath = (self.breath - COST_DODGE).max(0.01);
             self.become_(Act::Dodge);
         } else if want.holds(button::USE) {
-            self.use_it(want, deed);
+            self.use_it(now, want, deed);
         } else if self.has(now, 2) && !self.spent {
             self.draw_back(want);
         }
@@ -451,6 +453,21 @@ impl Hero {
     fn lamp_flies(&mut self, now: &Now<'_>) {
         let tools = &mut self.tools;
         tools.lamp_vel.y -= 14.0 * DT;
+        let at = tools.lamp_at;
+        let mut foes = now.foes.0.iter();
+        if foes
+            .any(|f| f.kind != Foe::None && f.health > 0.0 && (f.pos + Vec3::Y).distance(at) < 1.1)
+        {
+            // It strikes like a light blow and drops there.
+            tools.blow = Some(Blow {
+                at,
+                dir: tools.lamp_vel.normalize_or_zero(),
+                reach: 0.6,
+                force: 1.0,
+            });
+            tools.lamp_vel = tools.lamp_vel * -0.15;
+            tools.lamp_at += tools.lamp_vel * 0.1;
+        }
         let step = tools.lamp_vel * DT;
         let length = step.length().max(1e-4);
         if let Some(hit) = now.feel(tools.lamp_at, step / length, length + 0.1) {
@@ -538,7 +555,7 @@ impl Hero {
         best.map(|(_, offer, at)| (offer, at))
     }
 
-    fn use_it(&mut self, want: &Want, deed: &mut Deed) {
+    fn use_it(&mut self, now: &Now<'_>, want: &Want, deed: &mut Deed) {
         let Some((offer, at)) = self.tools.offer else {
             return;
         };
@@ -556,6 +573,14 @@ impl Hero {
             Offer::TakeLamp => self.tools.lamp = LampIs::OnBelt,
             Offer::TakeParasol => self.tools.parasol = None,
             Offer::Spot(Use::Flag(flag)) => deed.flag = Some(flag),
+            Offer::Spot(Use::Either(one, other)) => {
+                let (sets, clears) = if now.flags.get(one) {
+                    (other, one)
+                } else {
+                    (one, other)
+                };
+                (deed.flag, deed.clears) = (Some(sets), Some(clears));
+            }
             Offer::Spot(_) => {
                 self.rest = self.pos;
                 self.embers = u8::MAX;

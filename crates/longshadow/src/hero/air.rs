@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::map;
-use netplay::glam::Vec2;
 
 // Gliding. A parasol is no wing: it is slow to answer, and falls when it is held back too long.
 const CRUISE: f32 = 9.5;
@@ -13,6 +12,8 @@ const STALL: f32 = 5.6;
 const GLIDE_TURN: f32 = 1.5;
 /// Metres a second and second along the flight.
 const GLIDE_PULL: f32 = 5.0;
+/// Out of breath she only hangs on: sinks so much faster, but it breaks the fall.
+const TIRED: f32 = 4.0;
 /// Radians, in the tightest turn.
 const BANK: f32 = 0.6;
 /// How fast the parasol catches a fall, m/s².
@@ -24,52 +25,40 @@ const SWIM: f32 = 2.4;
 const SWIM_FAST: f32 = 3.2;
 const SWIM_SPENT: f32 = 1.3;
 const DIVE: f32 = 2.2;
-/// Of a river, m/s, and how far from its middle.
+/// Of a river, m/s.
 const CURRENT: f32 = 1.4;
-const RIVER: f32 = 12.0;
 /// Out of breath in deep water, an ember goes out every so many ticks.
 const COLD: u16 = 240;
 
-/// Warm ground that lifts a parasol while the sun is on it: place, radius, m/s. Until the valley has its own.
-const LIFTS: [(Vec2, f32, f32); 6] = [
-    (Vec2::new(-330.0, 380.0), 45.0, 4.0),
-    (Vec2::new(-60.0, 130.0), 50.0, 4.5),
-    (Vec2::new(160.0, 140.0), 50.0, 4.5),
-    (Vec2::new(560.0, 330.0), 80.0, 5.5),
-    (Vec2::new(690.0, 470.0), 60.0, 5.5),
-    (Vec2::new(120.0, 640.0), 50.0, 4.5),
-];
+/// Metres a second upwards over the warmest ground, and how far around it the ground counts.
+const LIFT: f32 = 5.5;
+const LIFT_REACH: f32 = 14.0;
 
 /// Metres a second upwards at p.
 fn lift(now: &Now<'_>, p: Vec3) -> f32 {
-    let (at, over) = (Vec2::new(p.x, p.z), p.y - now.valley.land.height(p.x, p.z));
+    let land = &now.valley.land;
     let sun = crate::maths::ramp(0.1, 0.35, now.light.sun().y);
-    let fades = crate::maths::ramp(110.0, 70.0, over);
-    LIFTS
+    let fades = crate::maths::ramp(110.0, 70.0, p.y - land.height(p.x, p.z));
+    if sun * fades <= 0.0 {
+        return 0.0;
+    }
+    // Warm air rises from a wide place, not from a single path.
+    let r = LIFT_REACH;
+    let around = [(0.0, 0.0), (r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)];
+    let warm: f32 = around
         .iter()
-        .map(|(middle, radius, up)| {
-            up * crate::maths::ramp(*radius, radius * 0.5, at.distance(*middle))
-        })
-        .sum::<f32>()
-        * sun
-        * fades
+        .map(|(x, z)| land.lifts(p.x + x, p.z + z))
+        .sum();
+    LIFT * warm / around.len() as f32 * sun * fades
 }
 
 /// The river's pull at p. Lake and sea stand still.
-fn current(p: Vec3, water: Option<f32>) -> Vec3 {
+fn current(now: &Now<'_>, p: Vec3, water: Option<f32>) -> Vec3 {
     let still = |level: f32| water.is_none_or(|w| (w - level).abs() < 0.01);
     if still(map::LAKE_LEVEL) || still(map::SEA_LEVEL) {
         return Vec3::ZERO;
     }
-    let at = Vec2::new(p.x, p.z);
-    let mut best = (RIVER * 3.0, Vec2::ZERO);
-    for pair in map::RIVER.windows(2) {
-        let (d, _) = map::along(at, pair[0], pair[1]);
-        if d < best.0 {
-            best = (d, (pair[1] - pair[0]).normalize());
-        }
-    }
-    let way = best.1 * CURRENT * crate::maths::ramp(RIVER * 3.0, RIVER, best.0);
+    let way = now.valley.land.flow(p.x, p.z) * CURRENT;
     Vec3::new(way.x, 0.0, way.y)
 }
 
@@ -77,7 +66,7 @@ impl Hero {
     pub(super) fn glide(&mut self, now: &Now<'_>, want: &Want) {
         let up = lift(now, self.pos);
         self.breathe(if up > 1.0 { 0.0 } else { COST_GLIDE });
-        if want.presses(button::PARASOL) || want.presses(button::DODGE) || self.spent {
+        if want.presses(button::PARASOL) || want.presses(button::DODGE) {
             self.become_(Act::Air);
             return;
         }
@@ -107,7 +96,8 @@ impl Hero {
         let sink = 1.6
             + 3.4 * crate::maths::ramp(CRUISE, FAST, speed)
             + 5.0 * crate::maths::ramp(STALL, SLOW - 0.6, speed)
-            + 1.2 * self.bank.abs() / BANK;
+            + 1.2 * self.bank.abs() / BANK
+            + if self.spent { TIRED } else { 0.0 };
         let falls = self.vel.y + (up - sink - self.vel.y) * 0.08;
         let most = CATCH * DT;
         self.vel.y = self.vel.y + (falls - self.vel.y).clamp(-most, most);
@@ -196,7 +186,7 @@ impl Hero {
         } else {
             ((surface - self.pos.y) * 4.0).clamp(-2.0, DIVE)
         };
-        let aim = (want.dir * speed + current(self.pos, water)).with_y(rise);
+        let aim = (want.dir * speed + current(now, self.pos, water)).with_y(rise);
         // Water stops a fall.
         self.vel.y = self.vel.y.max(mix(self.vel.y, -DIVE, 0.09));
         self.vel = toward(self.vel, aim, 9.0 * DT);

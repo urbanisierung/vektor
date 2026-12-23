@@ -79,6 +79,8 @@ pub static YARD: LazyLock<Box<Valley>> = LazyLock::new(|| {
     }
     valley.plants = Plants::new(&valley.land, &solids);
     assert!(valley.plants.list.is_empty());
+    // No warm air rises over it.
+    valley.land.cover.fill(Cover::Marsh);
     valley.field = Field::new(solids);
     let box_ = |kind, x: f32, y: f32, size: [f32; 3]| {
         Held::new(kind, Vec3::new(x, Y + y, 0.0), size.into(), 4.0)
@@ -127,6 +129,7 @@ pub static YARD: LazyLock<Box<Valley>> = LazyLock::new(|| {
     valley.spots = vec![
         spot(0.0, 320.0, Use::Flag(405)),
         spot(10.0, 320.0, Use::Rest),
+        spot(20.0, 320.0, Use::Either(406, 407)),
         spot(-195.0, 31.0, Use::Turn(8)),
     ];
     valley

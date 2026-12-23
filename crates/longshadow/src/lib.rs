@@ -283,6 +283,9 @@ impl Game for World {
         if let Some((mirror, way)) = deed.turn {
             self.held.turn(mirror.into(), way);
         }
+        if let Some(flag) = deed.clears {
+            self.flags.set(flag, false);
+        }
         if let Some(flag) = deed.flag {
             self.flags.set(flag, true);
         }

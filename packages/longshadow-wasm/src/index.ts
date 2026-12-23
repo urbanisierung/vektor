@@ -19,7 +19,7 @@ export const THINGS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
 const AWAKE_AT = 8;
 const FLAGS_AT = AWAKE_AT + MAX_HELD / 32;
 export const LAYOUT: Layout = {
-  abi: 303,
+  abi: 304,
   floats: THINGS_AT + MAX_HELD * THING_STRIDE,
   words: FLAGS_AT + FLAGS / 32,
 };
@@ -150,6 +150,16 @@ export const Cover = {
   frost: 5,
   path: 6,
   snow: 7,
+  chalk: 8,
+  /** Rounded stones at streams and on beaches. */
+  shingle: 9,
+  /** Loose stones under walls of rock. */
+  scree: 10,
+  redRock: 11,
+  /** Short dry turf high up. */
+  alp: 12,
+  /** Wet ground with reeds. */
+  marsh: 13,
 } as const;
 /** Of a solid. */
 export const SolidKind = { stone: 0, wood: 1, plaster: 2, thatch: 3, bronze: 4 } as const;
@@ -191,6 +201,11 @@ export const Place = {
 export const PLANT_STRIDE = 6;
 /** Per held thing: `HeldKind`, place xyz, yaw, size xyz. */
 export const HELD_STRIDE = 8;
+/**
+ * Per point of the river and the brook, 2 m apart: x, z, level of the water, half its width, depth, 1 for the
+ * first of a stream. Where the level drops by more than a metre from one point to the next, it falls.
+ */
+export const STREAM_STRIDE = 6;
 
 export const CommandKind = { setFlag: 0, clearFlag: 1, turnTo: 2, warp: 3 } as const;
 
@@ -202,6 +217,7 @@ export interface Valley {
   readonly cover: Uint8Array<ArrayBuffer>;
   readonly plants: Float32Array<ArrayBuffer>;
   readonly held: Float32Array<ArrayBuffer>;
+  readonly streams: Float32Array<ArrayBuffer>;
   command(kind: number, value: number): void;
   /** Metres to the first thing in the way, at most `max`. The direction has unit length. */
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): number;
@@ -224,11 +240,9 @@ interface Exports {
 export function openValley(sim: Sim): Valley {
   const x = sim.exports as unknown as Exports;
   const buffer = x.memory.buffer as ArrayBuffer;
-  const [side, millimetres, heights, cover, plants, plantCount, held, heldCount] = new Uint32Array(
-    buffer,
-    x.valley(),
-    8,
-  ) as unknown as [number, number, number, number, number, number, number, number];
+  const table = [...new Uint32Array(buffer, x.valley(), 10)];
+  const [side, millimetres, heights, cover, plants, plantCount, held, heldCount, streams, points] =
+    table as [number, number, number, number, number, number, number, number, number, number];
   return {
     side,
     spacing: millimetres / 1000,
@@ -236,6 +250,7 @@ export function openValley(sim: Sim): Valley {
     cover: new Uint8Array(buffer, cover, side * side),
     plants: new Float32Array(buffer, plants, plantCount * PLANT_STRIDE),
     held: new Float32Array(buffer, held, heldCount * HELD_STRIDE),
+    streams: new Float32Array(buffer, streams, points * STREAM_STRIDE),
     command: x.command,
     ray: x.ray,
     save: () => new Uint8Array(buffer, x.tx(), x.save()).slice(),
