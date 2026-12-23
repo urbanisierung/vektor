@@ -4,6 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { areaOf, roomOf, type V3 } from "../building/plan";
 import type { Placed } from "./placed";
 import type { Drawing } from "./types";
+import { SLOTS } from "./sheets";
 import { createPropsWorld } from "./world";
 
 /** An engine that only remembers what it was given. */
@@ -132,13 +133,13 @@ test("what is hidden or too far is never painted", () => {
 });
 
 test("only a few stay sharp, and reading them does not swap them", () => {
-  const items = Array.from({ length: 12 }, (_, i) => note(`n${i}`, 1 + i * 0.01));
+  const items = Array.from({ length: SLOTS + 4 }, (_, i) => note(`n${i}`, 1 + i * 0.01));
   const { run, pictures, width, world } = build(items);
   run(60);
-  expect(pictures.size).toBe(12 + 8);
-  expect(width(0)).toBeGreaterThan(width(11));
+  expect(pictures.size).toBe(2 * SLOTS + 4);
+  expect(width(0)).toBeGreaterThan(width(SLOTS + 3));
   run(60);
-  expect(painted).toHaveLength(12 + 8);
+  expect(painted).toHaveLength(2 * SLOTS + 4);
   world.show(new Set());
 });
 
@@ -147,16 +148,16 @@ const behind = (id: string, away: number) =>
   note(id, away, { matrix: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, mx, my, mz + away, 1] });
 
 test("turning round, those behind the back make way", () => {
-  const names = Array.from({ length: 8 }, (_, i) => i);
+  const names = Array.from({ length: SLOTS }, (_, i) => i);
   const { run, width, pictures } = build([
     ...names.map((i) => note(`a${i}`, 1 + i * 0.01)),
     ...names.map((i) => behind(`b${i}`, 1 + i * 0.01)),
   ]);
-  run(40);
-  expect(width(0)).toBeGreaterThan(width(8));
-  run(40, [0, 0, 1]);
-  expect(width(8)).toBeGreaterThan(width(0));
-  expect(pictures.size).toBe(16 + 8);
+  run(60);
+  expect(width(0)).toBeGreaterThan(width(SLOTS));
+  run(80, [0, 0, 1]);
+  expect(width(SLOTS)).toBeGreaterThan(width(0));
+  expect(pictures.size).toBe(3 * SLOTS);
 });
 
 test("screens repaint in their time while they are seen", () => {

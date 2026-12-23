@@ -19,3 +19,17 @@ Owns `apps/crashloop/src/props` and pictures in the engine.
 
 Memes: parodies in our own drawing, no photos, no characters or logos that belong to somebody.
 Stills: kitchen, desk, noc, vault door, one of each kind from 0.5 m.
+
+## How it fits together
+
+- **Engine:** `Engine.createPicture` and `Material.picture` (`renderer/{atlas,pictures}.ts`): pages of 2048 x 2048 with mips, 1 to 4 of them by quality.
+- **Drawings** (`props/paper`): canvas in millimetres. `drawing.ts` finds the drawing of a prop, `paper/art` has the posters, stickers and mugs by
+  prop id. An unknown id still gets something.
+- **Things** (`props/things`): `MODELS` by name, `ofprop.ts` says which one a prop is.
+- **Places:** `stage-*.ts` furniture and clutter, `where-*.ts` props by id, in the words of `rules.ts`. `node scripts/place.mjs [--area kitchen]`
+  puts them on the real triangles of the rooms and writes `places.gen.ts`, all that the page reads. Run it after every change to `building/places`,
+  `building/plan.ts`, the machine rows or a pack's props; a test compares. `--probe x,y,z` lists the surfaces around a point.
+- **On screen:** `world.ts` merges by room and finish, `sheets.ts` paints at most one drawing per frame: a thumbnail for each, sharp ones near the eye.
+  `present.ts`: props of an incident come with it (or with their problem) and stay.
+- **Look at it:** `node scripts/gallery.mjs out.png "draw=prop-poster&width=230" 1500x1700` or `"model=duck,mug" 960x540`; in the building
+  `shot out.png "shot=x&only=desk&eye=22,5.9,7.6&at=25,4.7,12.5&hud=0"`.

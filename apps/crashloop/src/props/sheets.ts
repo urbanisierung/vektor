@@ -37,11 +37,11 @@ export interface Sheets {
 }
 
 /** Metres. */
-const SHARP_WITHIN = 1.8;
+const SHARP_WITHIN = 2.8;
 const THUMBNAIL_WITHIN = 22;
 const LIVE_WITHIN = 6;
 const STILL_WITHIN = 25;
-const SLOTS = 8;
+export const SLOTS = 16;
 const CANVASES = 4;
 /** A paint that took longer than this many milliseconds is followed by a rest of a few times as long. */
 const CHEAP = 2;
