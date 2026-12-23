@@ -4,3 +4,4 @@ export { BASELINE, CUSTOMERS, customer, DOMAIN, NODES, PLAYER, REGISTRY } from "
 export { createCluster } from "./cluster";
 export { START } from "./util/time";
 export { createTerminal, type TerminalOptions } from "./shell";
+export { podStatus } from "./tables/workloads";

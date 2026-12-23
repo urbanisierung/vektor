@@ -14,7 +14,15 @@ import {
   type V3,
 } from "./plan";
 
-export const Kind = { floor: 0, wall: 1, ceiling: 2, furniture: 3, glass: 4, screen: 5 } as const;
+export const Kind = {
+  floor: 0,
+  wall: 1,
+  ceiling: 2,
+  furniture: 3,
+  glass: 4,
+  screen: 5,
+  machine: 6,
+} as const;
 export type KindId = (typeof Kind)[keyof typeof Kind];
 
 export interface SolidBox extends Box {
