@@ -49,7 +49,6 @@ export function Play({ base, server, game = "deck9" }: Props) {
   const { name } = GAMES[game];
   const [blocker, setBlocker] = useSignalState<Blocker>(null);
   const [online, setOnline] = useSignalState<boolean | null>(null);
-  const [touchOnly, setTouchOnly] = useSignalState(false);
   const [url, setUrl] = useSignalState("");
   const [ready, setReady] = useSignalState(false);
   const [stuck, setStuck] = useSignalState(false);
@@ -68,7 +67,6 @@ export function Play({ base, server, game = "deck9" }: Props) {
     void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
     const asked = new URLSearchParams(location.search).get("server") ?? server;
     void serverAnswers(asked).then(setOnline);
-    setTouchOnly(!matchMedia("(any-pointer: fine)").matches);
   });
 
   // Links marked data-play anywhere on the page open the game here. Without script they still work.
@@ -142,11 +140,6 @@ export function Play({ base, server, game = "deck9" }: Props) {
             ) : (
               <Status status="neutral">
                 No game server here right now. Solo play works without one.
-              </Status>
-            )}
-            {touchOnly.value && (
-              <Status status="warning">
-                There are no touch controls. Connect a gamepad or a keyboard.
               </Status>
             )}
           </div>

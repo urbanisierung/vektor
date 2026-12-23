@@ -30,7 +30,8 @@ import {
 } from "./audio-map";
 import { createVoice, panner, type Shared, type Voice } from "./audio-voice";
 
-const GESTURES = ["keydown", "pointerdown"] as const;
+// A finger counts as a gesture only when it lifts.
+const GESTURES = ["keydown", "pointerdown", "pointerup"] as const;
 /** Minimum seconds between impacts of one kind, indexed by `EventKind`. */
 const GAP = [0.09, 0.18, 0.25] as const;
 

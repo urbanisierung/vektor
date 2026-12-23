@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#07090d" />
     <title>Deck 9</title>
     <style>
@@ -21,6 +21,7 @@
         display: block;
         width: 100%;
         height: 100%;
+        touch-action: none;
       }
       #hud {
         position: fixed;
@@ -54,6 +55,9 @@
         font-variant-numeric: tabular-nums;
         color: var(--ink);
         text-shadow: 0 1px 3px rgb(0 0 0 / 90%);
+      }
+      #hud.in-menu .touchpad {
+        display: none;
       }
       #hud [hidden] {
         display: none !important;
@@ -456,6 +460,189 @@
         white-space: nowrap;
         padding: 0.05rem 0.4rem;
         font-size: 0.85rem;
+      }
+      .touchpad {
+        position: absolute;
+        inset: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .touchpad .steer,
+      .touchpad button {
+        pointer-events: auto;
+        touch-action: none;
+      }
+      .touchpad .steer {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 45%;
+        height: 65%;
+      }
+      .touchpad .steer span {
+        position: absolute;
+        left: max(1.5rem, env(safe-area-inset-left));
+        bottom: max(2rem, env(safe-area-inset-bottom));
+        padding: 1.1rem 1.6rem;
+        border: 1px solid rgb(191 227 255 / 35%);
+        border-radius: 3rem;
+        background: var(--back);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        font-size: 0.8rem;
+      }
+      .touchpad .steer.down span,
+      .touchpad .steer:not(.down) i {
+        display: none;
+      }
+      .touchpad .steer i {
+        position: absolute;
+        width: 112px;
+        height: 12px;
+        translate: -50% -50%;
+        border-radius: 6px;
+        background: var(--back);
+      }
+      .touchpad .steer b {
+        position: absolute;
+        left: 32px;
+        top: -18px;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--cold);
+        opacity: 0.8;
+      }
+      .touchpad button {
+        font: inherit;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ink);
+        background: var(--back);
+        border: 1px solid rgb(191 227 255 / 40%);
+        border-radius: 50%;
+        padding: 0;
+      }
+      .touchpad button.down {
+        background: var(--sodium);
+        color: #140b00;
+        text-shadow: none;
+      }
+      .touchpad .pedals {
+        position: absolute;
+        right: max(1rem, env(safe-area-inset-right));
+        bottom: max(1rem, env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-items: center;
+        align-items: end;
+        gap: 0.6rem;
+      }
+      .touchpad .pedals button {
+        width: 4rem;
+        height: 4rem;
+        font-size: 0.8rem;
+      }
+      .touchpad .pedals [data-hold="brake"] {
+        width: 4.75rem;
+        height: 4.75rem;
+      }
+      .touchpad .pedals [data-hold="gas"] {
+        width: 6rem;
+        height: 6rem;
+        font-size: 1.1rem;
+      }
+      .touchpad .extras {
+        position: absolute;
+        top: max(0.5rem, env(safe-area-inset-top));
+        right: max(0.5rem, env(safe-area-inset-right));
+        display: flex;
+        gap: 0.4rem;
+      }
+      .touchpad .extras button {
+        border-radius: 2px;
+        min-height: 2.5rem;
+        padding: 0 0.6rem;
+        font-size: 0.7rem;
+      }
+      /* The rest of the HUD keeps clear of the thumbs. */
+      #hud.touching .players {
+        top: max(0.5rem, env(safe-area-inset-top));
+        left: max(0.5rem, env(safe-area-inset-left));
+        min-width: 9rem;
+        font-size: 0.8rem;
+      }
+      #hud.touching .clock {
+        top: 3.5rem;
+      }
+      #hud.touching .drift {
+        top: 7.5rem;
+      }
+      #hud.touching .feed {
+        top: 3.5rem;
+        right: 0.5rem;
+        font-size: 0.8rem;
+      }
+      #hud.touching .gauge {
+        right: auto;
+        left: 50%;
+        bottom: 0;
+        translate: -50%;
+        scale: 0.65;
+        transform-origin: bottom;
+      }
+      #hud.touching:not(.in-menu) .notice {
+        bottom: auto;
+        top: 40%;
+        max-width: 14rem;
+      }
+      /* Upright, the pedals need the bottom: the gauge moves above them. */
+      @media (orientation: portrait) {
+        .touchpad .extras {
+          display: grid;
+          grid-template-columns: auto auto;
+        }
+        #hud.touching .clock {
+          left: auto;
+          right: 0.5rem;
+          translate: none;
+          top: 6.5rem;
+        }
+        #hud.touching .feed {
+          top: 11rem;
+        }
+        #hud.touching .drift {
+          top: 14rem;
+        }
+        #hud.touching .gauge {
+          left: auto;
+          right: 0.5rem;
+          translate: none;
+          transform-origin: bottom right;
+          bottom: 13rem;
+        }
+      }
+      @media (pointer: coarse) {
+        /* Key bindings are no use to a thumb, and a short screen has no room for them. */
+        .menu section + section {
+          display: none;
+        }
+        .menu {
+          touch-action: pan-y;
+        }
+      }
+      @media (pointer: coarse) and (max-height: 30rem) {
+        .menu h1 {
+          font-size: 2.2rem;
+        }
+        .menu section {
+          gap: 0.4rem;
+        }
+        .menu .lead {
+          display: none;
+        }
       }
       @keyframes in {
         from {

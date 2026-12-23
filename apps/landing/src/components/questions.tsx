@@ -7,7 +7,7 @@ const QUESTIONS = [
   ],
   [
     "Can I play on a phone?",
-    "Only with a gamepad or keyboard connected, and only if the phone's browser has WebGPU. There are no touch controls.",
+    "Yes, if the phone's browser has WebGPU. Drag on the left to steer and use the pedals on the right. Turn the phone sideways for a wider view.",
   ],
   [
     "Do I need an account?",
