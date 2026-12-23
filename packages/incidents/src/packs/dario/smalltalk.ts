@@ -141,6 +141,19 @@ export const SMALLTALK: readonly Talk[] = [
     ],
   },
   {
+    id: "small-helga",
+    with: "helga",
+    options: [
+      option("helga-ten", "Helga, what is point ten of the checklist?", [
+        "I have asked everybody, dear. Priya thinks it is a printing error. Bob has classified it.",
+        "Kevin always said: “you will see.” Then Kevin left. The window on the stairs opens to the left. 🌷",
+      ]),
+      option("helga-bread", "Is there bread?", [
+        "For the baker? Always. Top shelf, behind the forms.",
+      ]),
+    ],
+  },
+  {
     id: "small-olaf",
     with: "olaf",
     options: [
