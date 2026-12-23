@@ -97,6 +97,8 @@ export function pitchLimits(role: number, node: number): readonly [number, numbe
 }
 const DRONE_PITCH = [-1.2, 1.2] as const;
 const TURRET_PITCH = [(-80 * Math.PI) / 180, (10 * Math.PI) / 180] as const;
+/** For a turret nobody has aimed yet: level, half the picture would be ceiling. */
+const TURRET_REST = -0.35;
 const ROVER_PITCH = [-0.7, 0.7] as const;
 
 /** Where a node looks now: a turret's gimbal, a rover's nose. */
@@ -104,7 +106,7 @@ export function nodeAim(floats: Float32Array, node: number, out: { yaw: number; 
   if (node < TURRETS) {
     const at = GUNS_AT + node * GUN_STRIDE;
     out.yaw = floats[at + Gun.yaw]!;
-    out.pitch = floats[at + Gun.pitch]!;
+    out.pitch = floats[at + Gun.pitch]! || TURRET_REST;
   } else {
     const at = ROVERS_AT + (node - TURRETS) * ROVER_STRIDE + Rover.rot;
     const x = floats[at]!;

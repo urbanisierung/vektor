@@ -174,12 +174,16 @@ export function createLamps(kit: Kit, p: Palette): Part {
   spot(A, [2.6, 4.6, 9.9], [2.6, 1, 9.5], WARM, 34, { outer: 0.34, ceiling: 8, range: 4.6 });
   spot(A, [-3.6, 4.4, -1.6], [-3.6, 1, -2], WARM, 30, { outer: 0.36, ceiling: 8, range: 4.4 });
   // Reception and the name.
-  spot(A, [0, 4.2, 12.6], [0, 1.6, 14.8], WARM, 30, {
-    shadow: true,
-    outer: 0.7,
-    ceiling: 8,
-    range: 4.6,
-  });
+  // On an arm from the wall: a stem from the ceiling would hang before the turret above.
+  kit.mesh(darkSteel, A, false).pipe(
+    [
+      [0, 4.05, 13.4],
+      [0, 4.05, 15],
+    ],
+    0.014,
+    8,
+  );
+  spot(A, [0, 3.95, 13.35], [0, 1.4, 14.8], WARM, 30, { shadow: true, outer: 0.8, range: 4.4 });
   spot(A, [0, 4.0, -9.6], [0, 2.9, -11.4], SOFT, 28, { outer: 0.8, ceiling: 8, range: 4 });
   for (const x of [-4.1, 4.1]) {
     spot(A, [x, 3.95, -10.6], [x, 2, -11.4], SOFT, 7, { outer: 0.7, range: 3.4 });
