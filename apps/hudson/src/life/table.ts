@@ -20,6 +20,7 @@ export const Shape = {
   ship: 14,
   bird: 15,
   wake: 16,
+  crane: 17,
 } as const;
 
 const PAINT: readonly Rgb[] = [
@@ -69,6 +70,8 @@ export const Thing = {
   gull: 14,
   parked: 15,
   wake: 16,
+  crane: 17,
+  stroller: 18,
 } as const;
 
 export function things(leaves: readonly Rgb[] = GREEN): readonly CrowdThing[] {
@@ -126,6 +129,16 @@ export function things(leaves: readonly Rgb[] = GREEN): readonly CrowdThing[] {
     one(Shape.bird, 900, [[0.9, 0.9, 0.88]]),
     { levels: car(PAINT).levels, tints: PAINT },
     one(Shape.wake, 7000, [[1, 1, 1]]),
+    one(Shape.crane, 12000, [
+      [0.1, 0.25, 0.5],
+      [0.8, 0.82, 0.8],
+      [0.55, 0.12, 0.08],
+    ]),
+    one(Shape.person, 450, [
+      [0.55, 0.12, 0.1],
+      [0.15, 0.25, 0.5],
+      [0.75, 0.72, 0.65],
+    ]),
   ];
 }
 

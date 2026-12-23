@@ -9,7 +9,7 @@ vi.mock("@vektor/shell", () => import("../../../../packages/shell/src/mesh"));
 const CROWD_VERTEX_FLOATS = 8;
 const shapes = buildShapes();
 const names = Object.keys(Shape) as (keyof typeof Shape)[];
-const BUDGET = [160, 16, 160, 140, 2, 320, 60, 12, 80, 40, 120, 300, 200, 60, 350, 8, 40];
+const BUDGET = [160, 16, 160, 140, 2, 320, 60, 12, 80, 40, 120, 300, 200, 60, 350, 8, 40, 260];
 const of = (name: keyof typeof Shape): CrowdShape => shapes[Shape[name]] as CrowdShape;
 
 type P = [number, number, number];
@@ -35,6 +35,7 @@ describe("buildShapes", () => {
     expect(shapes).toHaveLength(names.length);
     expect(shapes.map((s) => s.capacity)).toEqual([
       3000, 14000, 600, 900, 60000, 1500, 12000, 70000, 6000, 2000, 400, 64, 32, 128, 32, 1500, 160,
+      64,
     ]);
     const forms: Partial<Record<keyof typeof Shape, string>> = {
       lamp: "lamp",

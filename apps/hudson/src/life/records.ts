@@ -401,7 +401,14 @@ export function treesOf(tile: Tile, column: number, row: number, land: Land): Re
         if (x < ox || x >= ox + TILE || z < oz || z >= oz + TILE) continue;
         const at = cell(x, z);
         if (cover[at] !== area || road[at]! & VERGE || wet(land, x, z)) continue;
-        if (noise(x, z, size) < bare) continue;
+        if (noise(x, z, size) < bare) {
+          // Somebody out on the lawn.
+          if (area === Area.grass && hash(i, j, 11) < 0.12) {
+            const spot = [x, groundAt(land, x, z), z] as const;
+            out.orbit(Thing.stroller, spot, hash(i, j, 12), 3 + 5 * hash(i, j, 13), 0.7, 0);
+          }
+          continue;
+        }
         plant(x, z, conifers);
       }
     }
