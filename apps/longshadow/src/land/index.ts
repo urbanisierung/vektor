@@ -1,6 +1,6 @@
 import type { Engine, MeshData } from "@vektor/engine";
-import { Mesher } from "@vektor/shell";
-import { PLANT_STRIDE, type Valley } from "@vektor/longshadow-wasm";
+import { Mesher, type Sim } from "@vektor/shell";
+import { PLANT_STRIDE, stands, type Valley } from "@vektor/longshadow-wasm";
 import type { Part } from "../game";
 import { createRuns } from "./runs";
 import { groundMaterials } from "./covers";
@@ -100,7 +100,7 @@ const CROWNS = [
 ] as const;
 
 /** The ground, its plants and the water. */
-export function createLand(engine: Engine, valley: Valley): Part {
+export function createLand(engine: Engine, sim: Pick<Sim, "words">, valley: Valley): Part {
   const layers = groundMaterials(engine);
   const { side, spacing, heights, cover, plants } = valley;
   const from = (-(side - 1) * spacing) / 2;
@@ -152,15 +152,14 @@ export function createLand(engine: Engine, valley: Valley): Part {
   engine.addWater({ mesh: sheet(332, -616, 488, -504, 214), kind: "still", clarity: MELT });
   const { rivers, falls } = streamMeshes(valley.streams);
   const stretches = [
-    ...rivers.map((mesh) => ({
-      mesh,
+    ...rivers.map(({ mesh, part }) => ({
+      part,
       water: engine.addWater({ mesh, kind: "river", clarity: MELT }),
     })),
-    ...falls.map((mesh) => ({ mesh, water: engine.addWater({ mesh, kind: "fall" }) })),
+    ...falls.map(({ mesh, part }) => ({ part, water: engine.addWater({ mesh, kind: "fall" }) })),
   ];
   engine.addWater({ mesh: sheet(-15000, 600, 15000, 15000, 0), kind: "sea" });
-  const { environment } = engine;
-  const runs = createRuns(valley, stretches, environment.sun, () => (environment.night ?? 0) > 0);
+  const runs = createRuns(stretches, (part) => stands(sim, part));
   // For stills: `held=0.5` stops every stream half way.
   const fixed = new URLSearchParams(location.search).get("held");
   return {

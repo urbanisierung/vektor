@@ -6,6 +6,7 @@ use crate::{
     flags::COUNT,
     foes::{MAX_BOLTS, MAX_FOES},
     held::MAX_HELD,
+    runs::MAX,
 };
 use alloc::boxed::Box;
 use netplay::{Host, Input, View, glam::Vec3, solid::Solid};
@@ -35,10 +36,10 @@ fn turn(from: f32, to: f32, t: f32) -> f32 {
 }
 
 impl Host for World {
-    const ABI: u32 = 306;
+    const ABI: u32 = 307;
     const FLOATS: usize = HERO + LIGHT + MAX_FOES * FOE + MAX_BOLTS * BOLT + MAX_HELD * THING;
-    /// Hour it leaves, hour it goes to, 6 spare, a bit per held thing that is awake, the flags.
-    const WORDS: usize = 8 + MAX_HELD / 32 + COUNT / 32;
+    /// Hour it leaves, hour it goes to, 6 spare, a bit per held thing that is awake, a bit per stretch of water that stands, the flags.
+    const WORDS: usize = 8 + MAX_HELD / 32 + COUNT / 32 + MAX / 32;
 
     fn solids(level: &Box<Valley>) -> &[Solid] {
         level.field.shapes().solids
@@ -141,7 +142,9 @@ impl Host for World {
         words.fill(0);
         words[0] = a.light.from as u32;
         words[1] = b.light.to as u32;
-        let (awake, flags) = words[8..].split_at_mut(MAX_HELD / 32);
+        let (awake, rest) = words[8..].split_at_mut(MAX_HELD / 32);
+        let (stands, flags) = rest.split_at_mut(MAX / 32);
+        stands.copy_from_slice(&b.held.runs.stands);
         for (i, (out, thing)) in things
             .as_chunks_mut::<THING>()
             .0

@@ -111,16 +111,22 @@ impl Light {
             || self.sees(valley, p, lights, Some(own))
     }
 
+    /// Whether the sun reaches p over hills and mountains. In the Quarter it counts for nothing.
+    pub fn over_land(&self, valley: &Valley, p: Vec3, lights: &Lights) -> bool {
+        let sun = self.sun();
+        sun.y > 0.02
+            && (lights.struck || !map::quarter(p))
+            && valley.land.ray(p, sun, FAR).is_none()
+    }
+
     fn sees(&self, valley: &Valley, p: Vec3, lights: &Lights, own: Option<u16>) -> bool {
         let sun = self.sun();
         let walls = valley.field.shapes().with(&lights.blinds[..lights.blind]);
         let first = walls.solids.len();
         let itself = |i: usize| i >= first && Some(lights.ids[i - first]) == own;
-        sun.y > 0.02
-            && (lights.struck || !map::quarter(p))
+        self.over_land(valley, p + Vec3::Y * 0.3, lights)
             && !lights.under_canopy(p, sun)
             && walls.ray(p, sun, FAR, itself).is_none()
-            && valley.land.ray(p + Vec3::Y * 0.3, sun, FAR).is_none()
             && !valley.plants.shade(&valley.land, p, sun, FAR)
     }
 
@@ -157,9 +163,13 @@ impl Glow {
         }
     }
     fn reaches(&self, p: Vec3, wide: f32) -> bool {
+        self.meets(p, if self.of.is_some() { wide } else { 0.0 })
+    }
+    /// Whether it touches the ball of radius `wide` round p.
+    pub fn meets(&self, p: Vec3, wide: f32) -> bool {
         let (way, off) = (self.to - self.from, p - self.from);
         let t = (off.dot(way) / way.length_squared().max(1e-6)).clamp(0.0, 1.0);
-        let reach = self.reach + if self.of.is_some() { wide } else { 0.0 };
+        let reach = self.reach + wide;
         (off - way * t).length_squared() < reach * reach
     }
 }

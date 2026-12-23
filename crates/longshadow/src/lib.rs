@@ -18,6 +18,7 @@ pub mod maths;
 pub mod now;
 pub mod places;
 pub mod plants;
+pub mod runs;
 
 use alloc::{boxed::Box, vec::Vec};
 use flags::Flags;
@@ -137,6 +138,7 @@ pub struct Valley {
     pub land: Land,
     pub field: Field,
     pub plants: Plants,
+    pub streams: runs::Streams,
     pub held: Vec<Held>,
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
@@ -152,6 +154,7 @@ impl Valley {
         let land = Land::new();
         let built = places::build(&land);
         let plants = Plants::new(&land, &built.solids);
+        let streams = runs::Streams::new(&land);
         Self {
             field: Field::new(built.solids),
             held: built.held,
@@ -164,6 +167,7 @@ impl Valley {
             arenas: built.arenas,
             land,
             plants,
+            streams,
         }
     }
 
@@ -173,7 +177,23 @@ impl Valley {
         let shapes = self.field.shapes().with(near.solids());
         let wall = shapes.ray(from, dir, max, |_| false);
         let max = wall.map_or(max, |h| h.t);
-        self.land.ray(from, dir, max).unwrap_or(max)
+        let hit = match world {
+            Some(w) => land::march(from, dir, max, |x, z| self.floor(&w.held, x, z)),
+            None => self.land.ray(from, dir, max),
+        };
+        hit.unwrap_or(max)
+    }
+
+    /// The surface of a stream that stands at x, z, when it covers the ground.
+    pub fn ice(&self, held: &HeldState, x: f32, z: f32) -> Option<f32> {
+        let (stretch, level) = self.streams.at(&self.land, x, z)?;
+        (held.runs.stands(stretch) && level > self.land.height(x, z)).then_some(level)
+    }
+
+    /// What one can stand on, walls and things aside.
+    pub fn floor(&self, held: &HeldState, x: f32, z: f32) -> f32 {
+        self.ice(held, x, z)
+            .unwrap_or_else(|| self.land.height(x, z))
     }
 }
 

@@ -14,6 +14,8 @@ const GLIDE_TURN: f32 = 1.5;
 const GLIDE_PULL: f32 = 5.0;
 /// Out of breath she only hangs on: sinks so much faster, but it breaks the fall.
 const TIRED: f32 = 4.0;
+/// No stream is deeper.
+const ICED: f32 = 3.0;
 /// Radians, in the tightest turn.
 const BANK: f32 = 0.6;
 /// How fast the parasol catches a fall, m/s².
@@ -112,17 +114,27 @@ impl Hero {
         self.fall_on(now);
         if self.act == Act::Glide && self.vel.y >= 0.0 {
             // Rising past an edge she must not sink into the slope.
-            self.pos.y = self
-                .pos
-                .y
-                .max(now.valley.land.height(self.pos.x, self.pos.z));
+            self.pos.y = self.pos.y.max(now.height(self.pos.x, self.pos.z));
         }
     }
 
     pub(super) fn enter_water(&mut self, now: &Now<'_>, water: Option<f32>) {
         let swims = matches!(self.act, Act::Swim | Act::Dive);
+        // It stops round her and lifts her out.
+        if let Some(ice) = now.ice(self.pos.x, self.pos.z)
+            && (0.0..ICED).contains(&(ice - self.pos.y - 0.01))
+            && !matches!(self.act, Act::Climb | Act::Leap | Act::Mantle | Act::Glide)
+        {
+            self.lag.y = (self.lag.y + self.pos.y - ice).max(-1.4);
+            self.pos.y = ice;
+            self.vel.y = 0.0;
+            if swims {
+                self.become_(Act::Ground);
+            }
+            return;
+        }
         let deep = water.is_some_and(|w| {
-            let bed = now.valley.land.height(self.pos.x, self.pos.z);
+            let bed = now.height(self.pos.x, self.pos.z);
             w - self.pos.y > if swims { DEEP - 0.25 } else { DEEP } && w - bed > DEEP - 0.2
         });
         let busy = matches!(self.act, Act::Climb | Act::Leap | Act::Mantle | Act::Down);
@@ -141,7 +153,7 @@ impl Hero {
 
     pub(super) fn swim(&mut self, now: &Now<'_>, want: &Want, water: Option<f32>) {
         let surface = water.unwrap_or(self.pos.y + FLOAT) - FLOAT;
-        let bed = now.valley.land.height(self.pos.x, self.pos.z);
+        let bed = now.height(self.pos.x, self.pos.z);
         let down = want.holds(button::DODGE) && !self.spent;
         let fast = want.holds(button::SPRINT) && !self.spent && want.dir != Vec3::ZERO;
         let dives = self.act == Act::Dive;
@@ -196,7 +208,7 @@ impl Hero {
         }
         self.travel(now, false);
         self.pos.y = self.pos.y.max(bed);
-        let shore = now.valley.land.height(self.pos.x, self.pos.z);
+        let shore = now.height(self.pos.x, self.pos.z);
         self.pos.y = self.pos.y.max(shore);
     }
 }

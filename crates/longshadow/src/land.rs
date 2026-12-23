@@ -379,14 +379,19 @@ impl Land {
         self.cover[k + usize::from(u > 0.5) + SIDE * usize::from(v > 0.5)]
     }
 
-    /// The water's surface over this point, when it is under water.
-    pub fn water(&self, x: f32, z: f32) -> Option<f32> {
+    /// The nearest point of the stream that is here, an index of `banks`.
+    pub fn bank(&self, x: f32, z: f32) -> Option<usize> {
         let (k, u, v) = Self::cell(x, z);
         let near = self.stream[k + usize::from(u > 0.5) + SIDE * usize::from(v > 0.5)];
+        (near != line::NONE).then_some(usize::from(near))
+    }
+
+    /// The water's surface over this point, when it is under water.
+    pub fn water(&self, x: f32, z: f32) -> Option<f32> {
         let p = Vec2::new(x, z);
         let within = |middle: Vec2, size: Vec2| ((p - middle) / size).length() < 1.25;
-        let level = if near != line::NONE {
-            self.banks[usize::from(near)].level
+        let level = if let Some(near) = self.bank(x, z) {
+            self.banks[near].level
         } else if within(map::LAKE, map::LAKE_SIZE) {
             map::LAKE_LEVEL
         } else if within(map::TARN, map::TARN_SIZE) {
@@ -407,12 +412,9 @@ impl Land {
 
     /// The way a stream runs here, as a unit vector, or zero away from streams.
     pub fn flow(&self, x: f32, z: f32) -> Vec2 {
-        let (k, u, v) = Self::cell(x, z);
-        let near = self.stream[k + usize::from(u > 0.5) + SIDE * usize::from(v > 0.5)];
-        if near == line::NONE {
+        let Some(i) = self.bank(x, z) else {
             return Vec2::ZERO;
-        }
-        let i = usize::from(near);
+        };
         let same = |i: usize| self.banks.get(i).filter(|b| !b.first);
         let (from, to) = match same(i + 1) {
             Some(next) => (self.banks[i].at, next.at),
@@ -436,18 +438,25 @@ impl Land {
 
     /// Distance along the unit vector `dir` to the ground, None beyond `max`. Steps grow with the height above it.
     pub fn ray(&self, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
+        march(from, dir, max, |x, z| self.height(x, z))
+    }
+}
+
+/// `Land::ray` over any ground.
+pub fn march(from: Vec3, dir: Vec3, max: f32, height: impl Fn(f32, f32) -> f32) -> Option<f32> {
+    {
         let mut t = 0.0;
         let mut before = 0.0;
         loop {
             let p = from + dir * t;
-            let gap = p.y - self.height(p.x, p.z);
+            let gap = p.y - height(p.x, p.z);
             if gap < 0.0 {
                 // Between `before` and `t`.
                 let (mut lo, mut hi) = (before, t);
                 for _ in 0..8 {
                     let mid = 0.5 * (lo + hi);
                     let q = from + dir * mid;
-                    if q.y < self.height(q.x, q.z) {
+                    if q.y < height(q.x, q.z) {
                         hi = mid;
                     } else {
                         lo = mid;

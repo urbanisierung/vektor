@@ -39,7 +39,7 @@ export async function create(
   createSurfaces(engine);
   const parts: Part[] = [
     createSky(engine, sim),
-    createLand(engine, valley),
+    createLand(engine, sim, valley),
     createPlaces(engine, sim, valley),
     createPeople(engine, sim, valley, story, still),
   ];

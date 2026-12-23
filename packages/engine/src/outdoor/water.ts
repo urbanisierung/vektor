@@ -25,7 +25,7 @@ import shader from "./water.wgsl?raw";
 import paintShader from "./water_paint.wgsl?raw";
 import { type FallFoot, footOf, rims } from "./waterplan";
 
-const MAX_WATERS = 128;
+const MAX_WATERS = 256;
 const HEADER_FLOATS = 32;
 const INFO_FLOATS = 12;
 const FEET = 6;
@@ -52,6 +52,8 @@ interface Entry {
   box: number[];
   foot: FallFoot | null;
   tide: number;
+  /** Held in the last frame. */
+  stood: boolean;
   /** Whether the ground was told of it. */
   wet: boolean;
   /** Of a fall's foot from the camera. */
@@ -281,6 +283,8 @@ export function createWater(
     };
   }
 
+  /** Seconds of water that has never stood. */
+  let clock = 0;
   const inView = (box: number[], margin: number): boolean => {
     for (let p = 0; p < 24; p += 4) {
       let d = planes[p + 3]! + margin;
@@ -462,6 +466,7 @@ export function createWater(
         box: boxOf(mesh),
         foot: kind === "fall" ? footOf(mesh) : null,
         tide: 0,
+        stood: false,
         wet: false,
         away: 0,
       });
@@ -473,6 +478,7 @@ export function createWater(
       copy = undefined;
     },
     update({ dt }: Frame): void {
+      clock += dt;
       if (all.length === 0 || !targets || !ground.ground) return;
       made ??= create();
       if (built !== all.length) {
@@ -500,7 +506,13 @@ export function createWater(
         const entry = all[i]!;
         const { water, kind, box, absorb } = entry;
         const held = Math.min(Math.max(water.held, 0), 1);
-        entry.tide += dt * (1 - held);
+        if (kind === "still" || kind === "sea") entry.tide += dt * (1 - held);
+        else {
+          // Stretches of one river share their waves, so that no seam shows: one that stood joins the others.
+          if (entry.stood && held < 1) entry.tide = clock;
+          entry.stood = held === 1;
+          entry.tide = Math.min(entry.tide + 1.5 * dt * (1 - held), clock);
+        }
         const o = HEADER_FLOATS + i * INFO_FLOATS;
         const shown = water.visible && inView(box, kind === "sea" ? 2 : 0.5);
         data[o] = held;

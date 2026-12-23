@@ -6,6 +6,7 @@ use crate::{
     light::{BEAM, Glow, Light, Lights, TURN},
     maths::{ramp, sin_cos},
     places::kind as matter,
+    runs::Runs,
 };
 use core::f32::consts::{FRAC_PI_2, TAU};
 use netplay::{
@@ -141,6 +142,8 @@ pub struct HeldState {
     /// How far each has come, 0..=65535 of its `time`.
     pub progress: [u16; MAX_HELD],
     pub awake: [bool; MAX_HELD],
+    /// Rivers and brooks.
+    pub runs: Runs,
 }
 
 impl Default for HeldState {
@@ -148,6 +151,7 @@ impl Default for HeldState {
         Self {
             progress: [0; MAX_HELD],
             awake: [false; MAX_HELD],
+            runs: Runs::default(),
         }
     }
 }
@@ -163,6 +167,7 @@ impl HeldState {
         eye: Vec3,
         tick: u32,
     ) {
+        self.runs.step(valley, light, lights, eye, tick);
         // The first tick of a new hour.
         let turns = light.left == TURN - 1;
         for (i, thing) in valley.held.iter().enumerate().take(MAX_HELD) {
