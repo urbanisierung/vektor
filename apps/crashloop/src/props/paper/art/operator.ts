@@ -2,9 +2,7 @@
 import { face } from "../figures/face";
 import {
   type Art,
-  bubble,
   ellipse,
-  fig,
   frame,
   HUE,
   INK,

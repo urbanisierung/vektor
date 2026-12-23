@@ -2,23 +2,8 @@
 import type { V3 } from "@vektor/shell";
 import { write as pen } from "../paper/hand";
 import type { Build } from "../shapes";
-import {
-  ball,
-  curve,
-  cyl,
-  dot,
-  fill,
-  label,
-  loft,
-  posed,
-  soft,
-  thing,
-  tint,
-  turned,
-  TAU,
-  write,
-} from "./kit";
-import { card, cushion, drape, flat, lerp } from "./props-kit";
+import { ball, cyl, dot, fill, label, loft, posed, soft, thing, tint, write } from "./kit";
+import { card, cushion, drape, lerp } from "./props-kit";
 import type { Makers } from "./types";
 
 /** A quilted oven mitt standing on its cuff, thumb towards `side`. */

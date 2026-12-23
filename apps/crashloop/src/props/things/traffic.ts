@@ -3,21 +3,7 @@ import type { V3 } from "@vektor/shell";
 import { between } from "../random";
 import type { Build } from "../shapes";
 import type { Random } from "../types";
-import {
-  ball,
-  curve,
-  cyl,
-  dot,
-  fill,
-  label,
-  loft,
-  posed,
-  soft,
-  thing,
-  tint,
-  turned,
-  write,
-} from "./kit";
+import { ball, cyl, dot, fill, label, posed, soft, thing, tint, turned, write } from "./kit";
 import { card, flat } from "./props-kit";
 import type { Makers } from "./types";
 

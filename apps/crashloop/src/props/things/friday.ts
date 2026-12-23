@@ -17,7 +17,7 @@ import {
   TAU,
   write,
 } from "./kit";
-import { card, flat } from "./props-kit";
+import { flat } from "./props-kit";
 import { wallClock } from "./tools";
 import type { Makers } from "./types";
 

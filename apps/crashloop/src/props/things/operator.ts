@@ -215,6 +215,9 @@ function parlour(b: Build): void {
   });
 }
 
+/** Height of the crown's edge: eight points, every other one the taller. */
+const rise = (i: number): number => (i % 4 === 2 ? 0.11 : i % 2 ? 0.082 : 0.056);
+
 function crown(b: Build): void {
   cushion(b, [0, 0, 0], 0.3, 0.3, 0.07);
   // A band of card with eight points, shiny from the laminator.
@@ -223,7 +226,6 @@ function crown(b: Build): void {
     const a = (i / 32) * TAU;
     return [Math.sin(a) * r, base + y, Math.cos(a) * r];
   };
-  const rise = (i: number): number => (i % 4 === 2 ? 0.11 : i % 2 ? 0.082 : 0.056);
   const gold = b.of("yellowPaper");
   for (let i = 0; i < 32; i++) {
     const [p, q, s, t] = [
