@@ -33,5 +33,5 @@ Render distance views at all six hours and fix what looks like a pattern.
 - After a change to the shape: `cargo test --release -p longshadow --test land --test wayside` tells which spot has come to lie wrong, `--example cross`
   whether every place can still be reached. `--example map out.ppm hour ex,+ey,ez ax,ay,az` is a view from a spot in a second.
 - Ground: layers in `apps/longshadow/src/land/ground.wgsl`, which cover wears which layer in `covers.ts`.
-- Open: `Land::new` takes most of a `prepare` of 1.5 s (wasm, cloud machine), right at the limit. The bot still sticks on one way of 56,
-  The Stair to The Needle, at the Needle's foot.
+- Open: `Land::new` takes most of a `prepare` of 1.5 s (wasm, cloud machine), right at the limit. The bot of
+  `cross` gets through 54 of 56 ways: between The Needle and The Stair it climbs the tower instead of walking round it.

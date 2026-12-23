@@ -1,6 +1,6 @@
 //! Where things are: the valley as a table. x east, z south, metres.
 
-use netplay::glam::Vec2;
+use netplay::glam::{Vec2, Vec3, Vec3Swizzles};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
@@ -240,6 +240,21 @@ pub const MINUTES: [(f32, f32); 24] = [
     (322.0, 859.0),
     (163.0, 590.0),
 ];
+
+/// Whether the works hold p: the strip of the Needle's shadow at the held hour, and the slope that hangs over
+/// Sallow. No sun counts there.
+pub fn quarter(p: Vec3) -> bool {
+    let (off, _) = along(p.xz(), Vec2::ZERO, SHADOW_END);
+    p.x > 60.0 && off < shadow_width(p.x) || crate::land::shape::slide(p.x, p.z) > 0.0
+}
+
+/// Where the Needle's shadow ends at the held hour.
+pub const SHADOW_END: Vec2 = Vec2::new(620.0, -166.0);
+
+/// Half of it, so far east. It widens: the cold has spread.
+pub fn shadow_width(x: f32) -> f32 {
+    (30.0 + 0.05 * x) * crate::maths::ramp(5.0, 100.0, x)
+}
 
 /// Distance from p to the segment, and how far along it that is (0..1).
 pub fn along(p: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {

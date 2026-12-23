@@ -259,8 +259,7 @@ impl Land {
             let wild = fbm(x / 45.0, z / 45.0, 3, 107);
             let p = Vec2::new(x, z);
             let damp = self.damp(x, z);
-            // The Needle's shadow at the held hour, wider with distance: the cold has spread.
-            let (off, _) = map::along(p, Vec2::ZERO, Vec2::new(620.0, -166.0));
+            let (off, _) = map::along(p, Vec2::ZERO, map::SHADOW_END);
             let wood = p.distance(Vec2::new(-560.0, -480.0)) + 130.0 * wild;
             let red = shape::burn(x, z);
             let shore = z > 700.0 && z > shape::coast(x) - 90.0;
@@ -286,7 +285,7 @@ impl Land {
                 Cover::Marsh
             } else if tarn < 1.08 {
                 Cover::Shingle
-            } else if x > 5.0 && off + 14.0 * wild < (30.0 + 0.05 * x) * ramp(5.0, 100.0, x) {
+            } else if x > 5.0 && off + 14.0 * wild < map::shadow_width(x) {
                 if up < 0.7 { Cover::Rock } else { Cover::Frost }
             } else if shape::slide(x, z) > 0.4 + 0.5 * wild {
                 if up < 0.62 { Cover::Rock } else { Cover::Scree }
