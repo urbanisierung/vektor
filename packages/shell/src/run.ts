@@ -59,6 +59,8 @@ export interface GameSetup {
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
   stage?(sim: Sim, params: URLSearchParams): void;
+  /** For stills: what a view's name says after an @, such as the hour in `shot=valley@1,valley@4`. */
+  mark?(sim: Sim, mark: string): void;
 }
 
 /** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
@@ -213,8 +215,12 @@ async function shoot(
   const n = (key: string, fallback: number): number => Number(params.get(key) ?? fallback);
   const views = (params.get("shot") ?? "").split(",");
   const free = `${params.get("eye")},${params.get("at")}`.split(",").map(Number);
+  const mark = (view: string): void => {
+    const [, says] = view.split("@");
+    if (says) setup.mark?.(sim, says);
+  };
   const place = (view: string): void => {
-    const pose = setup.views[view];
+    const pose = setup.views[view.split("@")[0]!];
     advance(0, 0, 1); // back to the game's own camera
     if (free.length === 6 && free.every(Number.isFinite)) {
       engine.camera.position.set(free.slice(0, 3));
@@ -233,6 +239,7 @@ async function shoot(
   const settle = n("settle", 8);
   const ticks = Math.max(n("ticks", 30), settle);
   sim.setControls(controls);
+  mark(views[0]!);
   // Software rendering is slow: draw only the frames that can still influence the last one.
   for (let i = 0; i < ticks; i++) {
     advance(TICK, 1, 1);
@@ -246,6 +253,7 @@ async function shoot(
   for (const view of views.slice(1)) {
     // The script asks for the next view by clearing the mark.
     while (dataset["shot"]) await new Promise((done) => setTimeout(done, 50));
+    mark(view);
     place(view);
     for (let i = 0; i < settle; i++) {
       engine.render(0);

@@ -12,6 +12,7 @@ import { Day, type Daylight } from "./daylight";
 import { type Drawer } from "./drawer";
 import { BatchFlag } from "./geometry";
 import { type createScene } from "./scene";
+import { type Sky } from "./sky";
 import shader from "./sun.wgsl?raw";
 import { createSunLand, type SunLand } from "./sunland";
 import { createTurns, extent, sliceSphere, snap, sunBasis } from "./sunplan";
@@ -50,6 +51,7 @@ export function createSun(
   camera: Camera,
   stats: Stats,
   land: () => Ground | null,
+  sky: Pick<Sky, "coverLand" | "cloudVersion">,
 ) {
   const { device } = ctx;
   const tier = TIERS[ctx.quality.tier];
@@ -76,6 +78,7 @@ export function createSun(
   let glass: ReturnType<typeof createGlass> | undefined;
   let above: ReturnType<typeof createView> | undefined; // straight down on everything
   let stacked = -1; // the static version in it
+  let clouded = -1; // the clouds in the land's shade
 
   const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
   const none = device.createBindGroup({ label: "none", layout: noneLayout, entries: [] });
@@ -297,11 +300,15 @@ export function createSun(
       shade.rows(above.values, box[1]!, box[4]!);
       drawView(frame, above, -1);
     }
-    if (restack || turns.sweep)
+    const clouds = clouded !== sky.cloudVersion;
+    clouded = sky.cloudVersion;
+    if (restack || clouds || turns.sweep)
       shade.record(
         frame.encoder,
         environment.sun.direction,
         restack,
+        turns.sweep,
+        clouds,
         frame.timestamps("land shade"),
       );
   };
@@ -424,7 +431,7 @@ export function createSun(
         size = ground ? wideTier.size : tier.size;
         data[Day.landSize] = 0;
         if (ground) {
-          wide = { ground, shade: createSunLand(ctx, daylight, ground) };
+          wide = { ground, shade: createSunLand(ctx, daylight, ground, sky) };
           daylight.set("glass", wide.shade.map);
           stacked = -1;
           turns.reset();

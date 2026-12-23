@@ -159,7 +159,7 @@ fn sun_shadow(p: vec3f, normal: vec3f) -> vec3f {
     if land.y == 0.0 {
       return vec3f(0.0);
     }
-    return land.y * sun_shadow_maps(p, normal, land.x / land.y);
+    return land.y * cloud_shadow(p) * sun_shadow_maps(p, normal, land.x / land.y);
   }
   return sun_shadow_maps(p, normal, 1.0);
 }
@@ -188,6 +188,19 @@ fn sun_shadow_maps(p: vec3f, normal: vec3f, beyond: f32) -> vec3f {
     return mix(sun_cascade(i + 1u, p, normal, next), near, (inside - 0.01) / 0.04);
   }
   return vec3f(beyond);
+}
+
+// Layer 1 of a wide world's `sun_sheets`: mean height of what grows and stands around here, height of the
+// ground, what clouds let through, how much of the sky the ground sees.
+fn land_sample(xz: vec2f) -> vec4f {
+  let uv = (xz - day.land_centre) / (day.land_size * 0.70710678) + 0.5;
+  return textureSampleLevel(sun_sheets, linear_clamp, uv, 1, 0.0);
+}
+// Clouds are kept for the ray that ends at this height.
+const CLOUD_GROUND = 60.0;
+fn cloud_shadow(p: vec3f) -> f32 {
+  let sun = day.sun_direction;
+  return land_sample(p.xz - sun.xz / max(sun.y, 0.05) * (p.y - CLOUD_GROUND)).b;
 }
 
 // For points in the air (fog, smoke).
@@ -226,6 +239,69 @@ fn ambient_light(n: vec3f) -> vec3f {
     return g.ambient;
   }
   return sky_irradiance(n);
+}
+// How much of the sky a point sees in a wide world: hills, walls and crowns stand around and above it.
+fn land_open(p: vec3f, n: vec3f) -> f32 {
+  let here = land_sample(p.xz + n.xz * 2.5);
+  let up = saturate((p.y - here.g) / max(here.r - here.g, 1.0));
+  return mix(here.a, 1.0, up);
+}
+// What leaves and slopes send into the shade, as part of the light of the whole sky.
+const LAND_BOUNCE = vec3f(0.17, 0.2, 0.11);
+// `ambient_light` where the land may stand in the way.
+fn open_light(p: vec3f, n: vec3f) -> vec3f {
+  if day.land_size == 0.0 || day.sky == 0.0 {
+    return ambient_light(n);
+  }
+  let open = land_open(p, n);
+  return sky_irradiance(n) * open + sky_irradiance(vec3f(0.0, 1.0, 0.0)) * LAND_BOUNCE * (1.0 - open);
+}
+
+// ---- air of a wide world ----
+
+const HAZE_DEPTH = 300.0;
+// Blue scatters most: distance turns blue, and what shines through it warm.
+const HAZE_TINT = vec3f(0.62, 0.88, 1.35);
+
+// Per metre at height y: haze, mist.
+fn air_density(y: f32) -> vec2f {
+  return vec2f(day.haze * exp(-max(y, 0.0) / HAZE_DEPTH),
+    day.mist.x * exp(-max(y - day.mist.y, 0.0) / max(day.mist.z, 0.1)));
+}
+// Mist below height y, per unit of its density.
+fn mist_below(y: f32) -> f32 {
+  let over = y - day.mist.y;
+  let depth = max(day.mist.z, 0.1);
+  return select(over, depth * (1.0 - exp(-over / depth)), over > 0.0);
+}
+struct Air {
+  light: vec3f,
+  through: vec3f,
+}
+// Between the camera and `world`, beyond what the fog volume covers.
+fn air_to(world: vec3f) -> Air {
+  if day.land_size == 0.0 || day.sky == 0.0 {
+    return Air(vec3f(0.0), vec3f(1.0));
+  }
+  let way = world - g.camera;
+  let whole = length(way);
+  let ray = way / max(whole, 1e-3);
+  let length = max(whole - day.haze_from, 0.0);
+  let y0 = world.y - ray.y * length;
+  let rise = world.y - y0;
+  let e0 = exp(-max(y0, 0.0) / HAZE_DEPTH);
+  let e1 = exp(-max(world.y, 0.0) / HAZE_DEPTH);
+  var haze = 0.5 * (e0 + e1);
+  var mist = exp(-max(world.y - day.mist.y, 0.0) / max(day.mist.z, 0.1));
+  if abs(rise) > 0.5 {
+    haze = (e0 - e1) * HAZE_DEPTH / rise;
+    mist = (mist_below(world.y) - mist_below(y0)) / rise;
+  }
+  let depth = length * (day.haze * max(haze, 0.0) * HAZE_TINT + day.mist.x * max(mist, 0.0));
+  let through = exp(-depth);
+  // The sky just over the horizon that way has the colour of endless haze.
+  let towards = normalize(vec3f(ray.x, max(ray.y, 0.0) + 0.04, ray.z));
+  return Air(sky_radiance(towards, 0.3) * (1.0 - through), through);
 }
 
 // ---- bounce light: a grid of small captures of irradiance and distance (volume.ts) ----
@@ -300,5 +376,5 @@ fn indirect_light(p: vec3f, n: vec3f) -> vec3f {
   if near.a >= 1.0 {
     return near.rgb;
   }
-  return mix(ambient_light(n), near.rgb, near.a);
+  return mix(open_light(p, n), near.rgb, near.a);
 }
