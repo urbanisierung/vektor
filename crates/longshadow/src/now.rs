@@ -3,8 +3,9 @@
 use crate::{
     Solid, Valley,
     flags::Flags,
-    held::HeldState,
-    light::Light,
+    foes::Foes,
+    held::{HeldState, Kind as Held, MAX_HELD},
+    light::{Light, Lights},
     plants::{self, Kind},
 };
 use netplay::{
@@ -20,22 +21,45 @@ pub struct Near {
     solids: [Solid; NEAR],
     ids: [u16; NEAR],
     len: usize,
+    /// Of the running water at that point, m/s.
+    pub flow: Vec3,
 }
 
 impl Near {
-    /// Those that reach within `reach` metres of p; what does not fit is left out.
-    pub fn new(valley: &Valley, held: &HeldState, p: Vec3, reach: f32) -> Self {
+    /// Those that reach within `reach` metres of p, the nearest when there are too many. `on` always belongs to them.
+    pub fn new(valley: &Valley, held: &HeldState, p: Vec3, reach: f32, on: Option<u16>) -> Self {
         let mut near = Self::default();
-        for (i, thing) in valley.held.iter().enumerate() {
+        let mut gaps = [0.0_f32; NEAR];
+        for (i, thing) in valley.held.iter().enumerate().take(MAX_HELD) {
             let far = reach + thing.reach();
-            if thing.at.distance_squared(p) > far * far || near.len == NEAR {
+            if thing.at.distance_squared(p) > far * far {
                 continue;
             }
-            if let Some(solid) = held.solid(thing, i) {
-                near.solids[near.len] = solid;
-                near.ids[near.len] = i as u16;
+            let Some(solid) = held.solid(thing, i) else {
+                if thing.kind == Held::Fall && thing.holds(p + Vec3::Y) {
+                    near.flow += thing.travel;
+                }
+                continue;
+            };
+            let on = on == Some(i as u16);
+            let gap = if on {
+                -1.0
+            } else {
+                solid.center.distance(p) - thing.size.max_element() * 0.5
+            };
+            let slot = if near.len < NEAR {
                 near.len += 1;
-            }
+                near.len - 1
+            } else {
+                let far = |a: &usize, b: &usize| gaps[*a].total_cmp(&gaps[*b]);
+                match (0..NEAR).max_by(far) {
+                    Some(k) if gaps[k] > gap => k,
+                    _ => continue,
+                }
+            };
+            near.solids[slot] = solid;
+            near.ids[slot] = i as u16;
+            gaps[slot] = gap;
         }
         near
     }
@@ -48,8 +72,9 @@ impl Near {
 pub struct Now<'a> {
     pub valley: &'a Valley,
     pub light: &'a Light,
-    /// Every lamp that burns near Tam.
-    pub lamps: &'a [Vec3],
+    pub lights: &'a Lights,
+    /// As they were at the end of the last tick.
+    pub foes: &'a Foes,
     pub flags: &'a Flags,
     pub near: &'a Near,
     /// Held things in this tick and in the last one.
@@ -70,12 +95,21 @@ pub struct Touch {
 
 impl<'a> Now<'a> {
     pub fn lit(&self, p: Vec3) -> bool {
-        self.light.lit(self.valley, p, self.lamps)
+        self.light.lit(self.valley, p, self.lights)
     }
 
     /// Walls and near held things.
     pub fn shapes(&self) -> Shapes<'a> {
         self.valley.field.shapes().with(self.near.solids())
+    }
+
+    /// How fast a point fixed to a held thing moves, m/s.
+    pub fn speed(&self, held: u16, p: Vec3) -> Vec3 {
+        let (i, thing) = (usize::from(held), &self.valley.held[usize::from(held)]);
+        let (was, turned) = self.before.pose(thing, i);
+        let (is, turns) = self.held.pose(thing, i);
+        let then = was + turned * (turns.conjugate() * (p - is));
+        (p - then) / netplay::DT
     }
 
     /// The held thing that solid `i` of `shapes` is.

@@ -1,7 +1,7 @@
 use longshadow::{
     Command, Valley, World, button,
     hero::Act,
-    light::{Hour, TURN},
+    light::{Glow, Hour, Lights, TURN},
     map,
 };
 use netplay::{Game, Input, MAX_SEATS, Reader, Turn, Writer, glam::Vec3};
@@ -109,10 +109,13 @@ fn the_needle_holds_what_is_in_its_shadow_until_the_light_turns() {
     let y = VALLEY.land.height(sallow.x, sallow.z) + 1.0;
     let p = Vec3::new(sallow.x, y, sallow.z);
     assert!(
-        !world.light.lit(&VALLEY, p, &[]),
+        !world.light.lit(&VALLEY, p, &Lights::default()),
         "the Quarter lies in the shadow"
     );
-    assert!(world.light.lit(&VALLEY, p, &[p]), "a lamp wakes it");
+    assert!(
+        world.light.lit(&VALLEY, p, &Glow::lamp(p).into()),
+        "a lamp wakes it"
+    );
     world.flags.set(Hour::Noon.flag(), true);
     world.command(&VALLEY, Command::TurnTo(Hour::Noon));
     run(&mut world, Input::default(), 400);

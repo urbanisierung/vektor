@@ -3,8 +3,9 @@
 mod haverley;
 mod needle;
 
-use crate::{Solid, held::Held, land::Land};
+use crate::{Solid, held::Held, land::Land, light::Hour};
 use alloc::vec::Vec;
+use netplay::glam::Vec3;
 
 /// Of a solid (`SolidKind` in packages/longshadow-wasm): what it is made of, for steps, climbing and plain pictures.
 pub mod kind {
@@ -20,6 +21,49 @@ pub mod kind {
 pub struct Built {
     pub solids: Vec<Solid>,
     pub held: Vec<Held>,
+    pub lamps: Vec<PlaceLamp>,
+    pub bells: Vec<Bell>,
+    pub spots: Vec<Spot>,
+}
+
+/// A lamp that belongs to a place. It burns always, or while its flag is set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlaceLamp {
+    pub at: Vec3,
+    pub needs: Option<u16>,
+}
+
+/// Struck with the striker within `reach` it gives its hour. A bell without an hour only sounds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bell {
+    pub at: Vec3,
+    pub reach: f32,
+    pub hour: Option<Hour>,
+    /// Silent until this flag is set, for example `BELL_WARDENS + hour`.
+    pub needs: Option<u16>,
+    /// Another flag that a stroke sets.
+    pub sets: Option<u16>,
+}
+
+/// Where the use key does something.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    pub at: Vec3,
+    pub reach: f32,
+    pub what: Use,
+    /// Offered only while this flag is set.
+    pub needs: Option<u16>,
+}
+
+/// `UseKind` in packages/longshadow-wasm has a number for each, see `Use::number`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Use {
+    /// Sets this flag, and is gone.
+    Flag(u16),
+    /// A lamp to rest at: embers and breath come back, and here she wakes.
+    Rest,
+    /// Turns this held mirror while the key is held: to the left, or where the stick says.
+    Turn(u16),
 }
 
 pub fn build(land: &Land) -> Built {

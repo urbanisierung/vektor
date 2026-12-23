@@ -6,7 +6,7 @@ import type { Layout, Sim } from "@vektor/shell";
 
 export * from "./flags";
 
-export const HERO_STRIDE = 24;
+export const HERO_STRIDE = 32;
 export const LIGHT_STRIDE = 4;
 export const MAX_FOES = 24;
 export const FOE_STRIDE = 12;
@@ -19,7 +19,7 @@ export const THINGS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
 const AWAKE_AT = 8;
 const FLAGS_AT = AWAKE_AT + MAX_HELD / 32;
 export const LAYOUT: Layout = {
-  abi: 302,
+  abi: 303,
   floats: THINGS_AT + MAX_HELD * THING_STRIDE,
   words: FLAGS_AT + FLAGS / 32,
 };
@@ -50,6 +50,12 @@ export const Hero = {
   lock: 21,
   /** Of a blow, 0..1. */
   charge: 22,
+  /** Which blow of a row: 0, 1, 2. */
+  swing: 23,
+  /** Foot of the lamp, while `HeroBit.lampSet`. */
+  lampPos: 24,
+  /** Foot of the parasol, while `HeroBit.planted`. Its canopy turns to the sun, 1.1 m wide to each side, 1.5 m up. */
+  parasolPos: 27,
 } as const;
 /** In `Hero.bits`. `spent`: out of breath until some of it is back. `rests`: her feet found a ledge while climbing. */
 export const HeroBit = {
@@ -68,6 +74,7 @@ export const UseKind = {
   bell: 4,
   rest: 5,
   turn: 6,
+  flag: 7,
 } as const;
 /** From `LIGHT_AT`: unit vector towards the sun, how far it has turned. */
 export const Light = { sun: 0, turned: 3 } as const;
@@ -111,6 +118,7 @@ export const Button = {
   use: 32,
   lamp: 64,
   parasol: 128,
+  lock: 256,
 } as const;
 export const Hour = { held: 0, six: 1, nine: 2, noon: 3, dusk: 4, midnight: 5 } as const;
 export const CueKind = {
@@ -130,6 +138,7 @@ export const CueKind = {
   lamp: 13,
   plant: 14,
   wake: 15,
+  bell: 16,
 } as const;
 /** Of the ground. */
 export const Cover = {

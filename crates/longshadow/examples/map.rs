@@ -47,7 +47,7 @@ fn main() {
                 (_, Cover::Snow) => [240.0, 242.0, 250.0],
             };
             let _ = y;
-            let lit = if light.lit(&valley, p + netplay::glam::Vec3::Y, &[]) {
+            let lit = if light.lit(&valley, p + netplay::glam::Vec3::Y, &Default::default()) {
                 1.0
             } else {
                 0.4
