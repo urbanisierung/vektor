@@ -39,6 +39,8 @@ export function steepest(view: ArrayLike<number>, fov: number, aspect: number): 
 export interface MirrorHost {
   createView(): GlobalsView;
   createDrawList(label: string, options: { maxViews: number }): DrawList;
+  /** Whether the list's cut pieces are to be drawn too. */
+  cuts(): boolean;
   /** Layouts of groups 1 to 3 of the shading. */
   layouts: readonly GPUBindGroupLayout[];
   /** With the vertex stage, for a depth pass and then the shading where the depth is equal. */
@@ -127,26 +129,33 @@ export function createMirror(ctx: EngineContext, sight: Sight, camera: Camera, h
     const layout = device.createPipelineLayout({
       bindGroupLayouts: [ctx.globalsLayout, ...host.layouts],
     });
-    const pipeline = (label: string, shaded: boolean): GPURenderPipeline =>
+    const pipeline = (label: string, shaded: boolean, cut = false): GPURenderPipeline =>
       device.createRenderPipeline({
         label,
         layout,
-        vertex: { module },
+        vertex: { module, ...(cut && { constants: { from_end: 1 } }) },
         // The depth pass keeps a colour target it does not write: both share one render pass.
         fragment: {
           module,
-          entryPoint: shaded ? "fs" : "fs_none",
+          entryPoint: shaded ? "fs" : cut ? "fs_none_cut" : "fs_none",
           targets: [{ format: FORMAT, writeMask: shaded ? GPUColorWrite.ALL : 0 }],
         },
         // A mirror image winds the other way.
-        primitive: { cullMode: "back", frontFace: "cw" },
+        primitive: { cullMode: cut ? "none" : "back", frontFace: "cw" },
         depthStencil: {
           format: "depth32float",
           depthWriteEnabled: !shaded,
           depthCompare: shaded ? "equal" : "greater",
         },
       });
+    // Made with the first cut-out or scattered batch.
+    let cut: { depth: GPURenderPipeline; shade: GPURenderPipeline } | undefined;
     return {
+      cut: () =>
+        (cut ??= {
+          depth: pipeline("mirror depth cut", false, true),
+          shade: pipeline("mirror cut", true, true),
+        }),
       depth: pipeline("mirror depth", false),
       shade: pipeline("mirror", true),
       blur: device.createComputePipeline({
@@ -224,6 +233,13 @@ export function createMirror(ctx: EngineContext, sight: Sight, camera: Camera, h
       list.draw(pass);
       pass.setPipeline(pipelines.shade);
       list.draw(pass);
+      if (host.cuts()) {
+        const cut = pipelines.cut();
+        pass.setPipeline(cut.depth);
+        list.drawCut(pass);
+        pass.setPipeline(cut.shade);
+        list.drawCut(pass);
+      }
       host.finish(pass, globals.group);
       pass.end();
 

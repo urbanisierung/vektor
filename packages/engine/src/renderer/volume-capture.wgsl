@@ -15,6 +15,7 @@ const FACE_Z = array<vec3f, 6>(
 const NEAR = 0.05;
 
 @group(3) @binding(0) var albedo_map: texture_2d_array<f32>;
+@group(3) @binding(2) var cut_sampler: sampler;
 @group(2) @binding(0) var<uniform> first: vec4u; // capture of view 0
 
 struct Seen {
@@ -23,6 +24,7 @@ struct Seen {
   @location(1) normal: vec3f,
   @location(2) @interpolate(flat) material: u32,
   @location(3) @interpolate(flat) tile: vec2f,
+  @location(4) uv: vec2f,
   CLIP_FIELD
 }
 
@@ -38,9 +40,11 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let face = in.view % 6u;
   let count = day.volume_count;
   let cell = vec3u(capture % count.x, (capture / count.x) % count.y, capture / (count.x * count.y));
-  out.away = world_position(m, in.position).xyz - (day.volume_min + vec3f(cell) * day.volume_step);
+  out.away = piece_position(in, m, frame_time()).xyz - (day.volume_min + vec3f(cell) * day.volume_step);
   out.normal = cofactor(m) * in.normal;
-  out.material = in.material;
+  // What discards needs the fade as well.
+  out.material = select(in.material, in.word, from_end);
+  out.uv = in.uv;
   out.tile = vec2f(vec2u(capture % day.volume_columns * 3u + face % 3u,
     capture / day.volume_columns * 2u + face / 3u)) * FACE;
   let local = vec4f(dot(out.away, FACE_X[face]), dot(out.away, FACE_Y[face]), NEAR, dot(out.away, FACE_Z[face]));
@@ -63,22 +67,31 @@ fn fs(
   @location(1) normal: vec3f,
   @location(2) @interpolate(flat) which: u32,
   @location(3) @interpolate(flat) tile: vec2f,
+  @location(4) uv: vec2f,
 ) -> Stored {
+  if cut_discard && !cut_kept(albedo_map, cut_sampler, uv, which, position.xy, 0.0) {
+    discard;
+  }
   let inside = position.xy - tile;
   if any(inside < vec2f(0.0)) || any(inside > vec2f(FACE)) {
     discard;
   }
-  let seen = materials[which];
+  let seen = materials[which & MATERIAL];
+  let sheet = (which & CUT) != 0u; // not a solid that only fades
   var albedo = seen.base;
   if seen.layer >= 0.0 {
     // The texture's mean colour: a texel here is far wider than any pattern.
     let last = textureNumLevels(albedo_map) - 1u;
     albedo *= textureLoad(albedo_map, vec2u(0u), i32(seen.layer), last).rgb;
   }
-  let n = normalize(normal);
+  var n = normalize(normal);
+  // A cut card has no inside: either side of it counts as its front.
+  if sheet && seen.translucency == 0.0 && dot(away, n) > 0.0 {
+    n = -n;
+  }
   let glow = dot(seen.emissive, vec3f(0.2126, 0.7152, 0.0722));
   return Stored(
-    vec4f(min(albedo, vec3f(0.9)), select(0.0, 1.0, dot(away, n) < 0.0)),
+    vec4f(min(albedo, vec3f(0.9)), select(0.0, 1.0, sheet || dot(away, n) < 0.0)),
     vec4f(oct_encode(n), length(away), glow),
   );
 }
