@@ -24,7 +24,7 @@ export function createTam(
   engine: Engine,
   materials: Materials,
   env: { ground: Ground; ray: Ray },
-  fine = 0.6,
+  fine = 0.5,
 ) {
   const actor = createActor(engine, materials, TAM, fine);
   const { rig } = actor;
@@ -42,7 +42,7 @@ export function createTam(
   // On the coat, so that they swing with it.
   const hem = [bone("hem7_0"), bone("hem3_0"), bone("hem5_0")] as const;
   const at = {
-    lamp: local([-0.245, 0.985, -0.05], [0, 1, 0], [0, 0, -1]),
+    lamp: local([-0.245, 0.985, 0.07], [0, 1, 0], [0, 0, -1]),
     satchel: local([0.255, 1.0, 0.03], [0, 1, 0], [1, 0, 0]),
     // In a loop at the back of the belt, the head on top.
     striker: local([0.075, 0.42, 0.205], [-0.02, 1, -0.06], [0, 0, 1]),

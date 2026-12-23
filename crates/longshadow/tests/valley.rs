@@ -1,5 +1,6 @@
 use longshadow::{
     Command, Valley, World, button,
+    held::Kind,
     hero::Act,
     light::{Glow, Hour, Lights, TURN},
     map,
@@ -103,8 +104,14 @@ fn an_hour_needs_its_bell() {
 fn the_needle_holds_what_is_in_its_shadow_until_the_light_turns() {
     let mut world = start(1);
     run(&mut world, Input::default(), 60);
-    let hung = world.held.pose(&VALLEY.held[2], 2).0;
-    assert_eq!(hung, VALLEY.held[2].at, "in shade it hangs");
+    let slot = (0..VALLEY.held.len())
+        .find(|&i| {
+            let thing = &VALLEY.held[i];
+            thing.kind == Kind::Rock && thing.needs.is_none() && thing.travel.y < -20.0
+        })
+        .expect("a rock hangs in the shadow");
+    let hung = world.held.pose(&VALLEY.held[slot], slot).0;
+    assert_eq!(hung, VALLEY.held[slot].at, "in shade it hangs");
     let sallow = map::PLACES[5];
     let y = VALLEY.land.height(sallow.x, sallow.z) + 1.0;
     let p = Vec3::new(sallow.x, y, sallow.z);
@@ -120,7 +127,7 @@ fn the_needle_holds_what_is_in_its_shadow_until_the_light_turns() {
     world.command(&VALLEY, Command::TurnTo(Hour::Noon));
     run(&mut world, Input::default(), 400);
     assert!(
-        world.held.pose(&VALLEY.held[2], 2).0.y < hung.y - 1.0,
+        world.held.pose(&VALLEY.held[slot], slot).0.y < hung.y - 1.0,
         "in the light it falls"
     );
 }

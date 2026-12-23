@@ -1,6 +1,6 @@
-import { expect, test } from "vite-plus/test";
+import { describe, expect, it, test } from "vite-plus/test";
 import { growBox } from "./geometry";
-import { extent, sliceSphere, snap, sunBasis } from "./sunplan";
+import { createTurns, extent, sliceSphere, snap, sunBasis } from "./sunplan";
 
 test("the slice sphere holds the slice's corners", () => {
   for (const [near, far, k2] of [
@@ -46,4 +46,49 @@ test("extents and boxes follow the transform", () => {
 test("snapping moves by whole texels", () => {
   expect(snap(1.26, 0.25)).toBe(1.25);
   expect(snap(-0.4, 0.25)).toBe(-0.5);
+});
+
+describe("turns of the maps around the camera", () => {
+  const eye = [0, 0, 0];
+  const reach = [100, 300];
+  const run = (frames: number, moved: boolean, turns = createTurns([4, 12])) => {
+    const drawn = [0, 0];
+    let most = 0;
+    let sweeps = 0;
+    for (let f = 0; f < frames; f++) {
+      turns.next(eye, moved, reach);
+      const due = turns.due[0]! + turns.due[1]!;
+      most = Math.max(most, due);
+      for (let i = 0; i < 2; i++) drawn[i]! += turns.due[i]!;
+      sweeps += Number(turns.sweep);
+    }
+    return { drawn, most, sweeps, turns };
+  };
+
+  it("draws all at first, then one at a time, the far one more rarely", () => {
+    const { turns, most } = run(1, true);
+    expect(most).toBe(2);
+    const later = run(48, false, turns);
+    expect(later.most).toBe(1);
+    expect(later.drawn[0]).toBeGreaterThanOrEqual(11);
+    expect(later.drawn[1]).toBe(4);
+    expect(later.sweeps).toBeLessThanOrEqual(1);
+  });
+
+  it("takes turns while the sun moves, and ends with maps of where it stopped", () => {
+    const { turns } = run(1, true);
+    const turning = run(20, true, turns);
+    expect(turning.most).toBe(1);
+    expect(turning.drawn).toEqual([10, 10]);
+    expect(turning.sweeps).toBe(10);
+    const after = run(3, false, turns);
+    expect(after.drawn[0]! + after.drawn[1]!).toBeGreaterThanOrEqual(1);
+    expect(after.sweeps).toBeLessThanOrEqual(1);
+  });
+
+  it("draws all at once when the camera jumps", () => {
+    const { turns } = run(1, true);
+    turns.next([500, 0, 0], false, reach);
+    expect([...turns.due]).toEqual([1, 1]);
+  });
 });

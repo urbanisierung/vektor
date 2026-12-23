@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Longshadow: people and wardens</title>
+    <title>Longshadow: lab</title>
     <style>
       html,
       body {
@@ -19,9 +19,11 @@
   <body>
     <canvas id="view"></canvas>
     <script type="module">
-      // `foe=1`: wardens, otherwise people.
-      if (new URLSearchParams(location.search).has("foe")) import("/src/wardens/lab.ts");
-      else import("/src/people/lab.ts");
+      // `?place=1`: one place on its ground; `?foe=1`: wardens; else people.
+      const asked = new URLSearchParams(location.search);
+      if (asked.has("place")) await import("/src/places/lab.ts");
+      else if (asked.has("foe")) await import("/src/wardens/lab.ts");
+      else await import("/src/people/lab.ts");
     </script>
   </body>
 </html>

@@ -7,6 +7,7 @@ import { createSurfaceTextures } from "@vektor/shell";
 import { GROUND } from "./land/ground";
 import { CLOTHES } from "./people/surfaces";
 import { MACHINES } from "./wardens/surfaces";
+import { RUIN } from "./places/kit/ruin-surfaces";
 
 /** Layers that belong together, and the WGSL that paints them. */
 export interface SurfaceSet {
@@ -16,17 +17,23 @@ export interface SurfaceSet {
   wgsl: string;
 }
 
-const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, MACHINES];
+const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, RUIN, MACHINES];
 /** Pixels per side. A layer takes 2.8 MB at 512 and 11 MB at 1024. */
 const SIZE = 512;
 
-/** WGSL of all sets with one `paint`. */
-export function joinSurfaces(sets: readonly SurfaceSet[]): { wgsl: string; sizes: number[] } {
+/** WGSL of all sets with one `paint`. Those not in `wanted` keep their number and stay white. */
+export function joinSurfaces(
+  sets: readonly SurfaceSet[],
+  wanted = sets,
+): { wgsl: string; sizes: number[] } {
   const names = sets.flatMap(({ layers }) => Object.keys(layers));
   if (new Set(names).size !== names.length) throw new Error("two surfaces with one name");
-  const cases = names.map((name, i) => `case ${i}u: { return paint_${name}(uv, px); }`);
+  const painted = new Set(wanted.flatMap(({ layers }) => Object.keys(layers)));
+  const cases = names.flatMap((name, i) =>
+    painted.has(name) ? [`case ${i}u: { return paint_${name}(uv, px); }`] : [],
+  );
   return {
-    wgsl: `${sets.map(({ wgsl }) => wgsl).join("\n")}
+    wgsl: `${wanted.map(({ wgsl }) => wgsl).join("\n")}
 fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
   switch layer {
     ${cases.join("\n    ")}
@@ -42,7 +49,7 @@ export const SURFACES: Readonly<Record<string, number>> = Object.fromEntries(
   SETS.flatMap(({ layers }) => Object.keys(layers)).map((name, i) => [name, i]),
 );
 
-export function createSurfaces(engine: Engine): void {
-  const { wgsl, sizes } = joinSurfaces(SETS);
-  engine.setMaterialTextures(createSurfaceTextures(engine.context.device, wgsl, sizes, SIZE));
+export function createSurfaces(engine: Engine, size = SIZE, wanted = SETS): void {
+  const { wgsl, sizes } = joinSurfaces(SETS, wanted);
+  engine.setMaterialTextures(createSurfaceTextures(engine.context.device, wgsl, sizes, size));
 }

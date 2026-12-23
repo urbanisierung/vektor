@@ -2,11 +2,16 @@ import type { Engine, MeshData } from "@vektor/engine";
 import { Mesher } from "@vektor/shell";
 import { PLANT_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import type { Part } from "../game";
+import { createRuns } from "./runs";
 import { groundMaterials } from "./covers";
 import { streamMeshes } from "./water";
 
 const turn = (m: Mesher, profile: [number, number][], n: number) =>
   m.lathe(profile, n, [0, 0, 0], "y");
+
+/** What is left of light after a metre of water: brown from the bogs, and fresh from the snow. */
+const PEAT = [0.55, 0.72, 0.64] as const;
+const MELT = [0.66, 0.8, 0.78] as const;
 
 /** Level water between two corners. */
 const sheet = (x0: number, z0: number, x1: number, z1: number, y: number): MeshData => ({
@@ -99,7 +104,21 @@ export function createLand(engine: Engine, valley: Valley): Part {
   const layers = groundMaterials(engine);
   const { side, spacing, heights, cover, plants } = valley;
   const from = (-(side - 1) * spacing) / 2;
-  engine.setTerrain({ side, spacing, min: [from, from], heights, cover, layers });
+  engine.setTerrain({
+    side,
+    spacing,
+    min: [from, from],
+    heights,
+    cover,
+    layers,
+    beyond: {
+      reach: 15000,
+      // N, NE, E, SE, S, SW, W, NW. Low in the west-south-west, where the held sun stands.
+      peaks: [900, 800, 520, 200, 0, 60, 110, 500],
+      snow: 420,
+      layers: { low: 0, wood: 1, steep: 2, high: 7 },
+    },
+  });
 
   const count = plants.length / PLANT_STRIDE;
   const transforms = engine.createTransforms(count);
@@ -129,11 +148,25 @@ export function createLand(engine: Engine, valley: Valley): Part {
   });
 
   // `LAKE`, `TARN` and `SEA_LEVEL` in crates/longshadow/src/map.rs.
-  engine.addWater({ mesh: sheet(-840, -65, -362, 285, 28), kind: "still" });
-  engine.addWater({ mesh: sheet(332, -616, 488, -504, 214), kind: "still" });
+  engine.addWater({ mesh: sheet(-840, -65, -362, 285, 28), kind: "still", clarity: PEAT });
+  engine.addWater({ mesh: sheet(332, -616, 488, -504, 214), kind: "still", clarity: MELT });
   const { rivers, falls } = streamMeshes(valley.streams);
-  for (const mesh of rivers) engine.addWater({ mesh, kind: "river" });
-  for (const mesh of falls) engine.addWater({ mesh, kind: "fall" });
-  engine.addWater({ mesh: sheet(-6000, 600, 6000, 9000, 0), kind: "sea" });
-  return { update() {} };
+  const stretches = [
+    ...rivers.map((mesh) => ({
+      mesh,
+      water: engine.addWater({ mesh, kind: "river", clarity: MELT }),
+    })),
+    ...falls.map((mesh) => ({ mesh, water: engine.addWater({ mesh, kind: "fall" }) })),
+  ];
+  engine.addWater({ mesh: sheet(-15000, 600, 15000, 15000, 0), kind: "sea" });
+  const { environment } = engine;
+  const runs = createRuns(valley, stretches, environment.sun, () => (environment.night ?? 0) > 0);
+  // For stills: `held=0.5` stops every stream half way.
+  const fixed = new URLSearchParams(location.search).get("held");
+  return {
+    update(dt) {
+      if (fixed === null) runs(dt);
+      else for (const { water } of stretches) water.held = Number(fixed);
+    },
+  };
 }

@@ -42,7 +42,7 @@ export async function create(
     createSky(engine, sim),
     createLand(engine, valley),
     createPlaces(engine, sim, valley),
-    createPeople(engine, sim, valley),
+    createPeople(engine, sim, valley, story, still),
     // After the people: they start the frame's list of lights.
     createWardens(engine, sim, valley),
   ];
@@ -61,7 +61,9 @@ export async function create(
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
     ? (await import("./bench")).createBench(engine, valley, params)
-    : undefined;
+    : params.get("check") === "shade"
+      ? (await import("./shade")).createShadeCheck(engine, sim, valley)
+      : undefined;
   if (bench) session.paused = false;
   // A still shows the land without anybody's words, unless it asks for them.
   const tells = !bench && (!still || ["talk", "note", "journal"].some((name) => params.has(name)));

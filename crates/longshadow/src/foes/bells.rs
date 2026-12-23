@@ -125,7 +125,10 @@ pub fn live(foe: &mut Foe, now: &Now<'_>, hero: &mut Hero, bright: bool, asks: &
         return;
     }
     let spec = foe.spec();
-    let away = flat(hero.pos - arena.at).length();
+    // Not from the stairs far below.
+    let away = flat(hero.pos - arena.at)
+        .length()
+        .max((hero.pos.y - arena.at.y).abs());
     let left = away > arena.radius * 1.5 || hero.act == Act::Down;
     if left && foe.act != act::SLEEP {
         // Back to its place, and whole again.
