@@ -20,7 +20,7 @@ export const WHERE = {
   corvin: at(Place.corrieWood, -554, -475, 0.88),
   halla: at(Place.stair, 42.6, -701, 1.57),
   emmet: at(Place.stair, 62, -698, 1.86),
-  jory: at(Place.glasswater, -409, 153, 1.17),
+  jory: at(Place.glasswater, -401.5, 149.4, 1.17),
   marit: at(Place.burn, 625, 388, 0.56),
   dov: at(Place.burn, 631, 374, 2.07),
   pim: at(Place.burn, 611, 382, -1.35),
@@ -85,7 +85,7 @@ export const WHERE = {
   // Letters, reports, plates, signs
   welcome: at(Place.haverley, -400, 436, 0.9),
   curtains: at(Place.haverley, -437, 429, -1.08),
-  ferry: at(Place.glasswater, -412, 155, -1.18),
+  ferry: at(Place.glasswater, -403, 148.8, -1.18),
   wood: at(Place.corrieWood, -566, -466, -0.4),
   report: at(Place.stair, 42.4, -699, 1.57),
   reports: at(Place.stair, 45.6, -695.3, 3.14),

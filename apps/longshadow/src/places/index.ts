@@ -11,6 +11,7 @@ import {
 import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
 import { createBurn } from "./burn";
+import { createGlasswater } from "./glasswater";
 import { createHaverley } from "./haverley";
 import { chooseLevels } from "./kit";
 import { createMinutes } from "./kit/minutes";
@@ -37,6 +38,7 @@ export const FINISHED: Readonly<
   Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>
 > = {
   [Place.haverley]: createHaverley,
+  [Place.glasswater]: createGlasswater,
   [Place.needle]: createNeedle,
   [Place.burn]: createBurn,
   [Place.stair]: createStair,

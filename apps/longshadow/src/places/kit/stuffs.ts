@@ -28,4 +28,8 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   cloth: { baseColor: [0.24, 0.05, 0.035], roughness: 1, translucency: 0.15, surface: "wool" },
   /** Old panes: they mirror the sky and show the curtain. */
   glass: { baseColor: [0.1, 0.13, 0.13], roughness: 0.06, opacity: 0.35 },
+  /** Timber below an old water line. */
+  wetTimber: { baseColor: [0.075, 0.066, 0.052], roughness: 0.9, surface: "timber" },
+  /** Water: held it is as clear and hard as glass. */
+  water: { baseColor: [0.16, 0.34, 0.36], roughness: 0.03, opacity: 0.55 },
 };
