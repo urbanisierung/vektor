@@ -1,7 +1,17 @@
 import { Aircraft, Plane, TASKS, TaskState } from "@vektor/hudson-wasm";
 import { expect, test } from "vite-plus/test";
 import { createProgress } from "./progress";
-import { bestText, createOutcome, TASK_TEXTS, taskLine, tasksFor } from "./tasks";
+import {
+  bestText,
+  createOutcome,
+  TASK_TEXTS,
+  taskLine,
+  tasksFor,
+  allTasks,
+  hourFor,
+  needs,
+} from "./tasks";
+import { createWeather } from "../weather";
 
 test("every task has a name and one or two plain sentences", () => {
   expect(Object.keys(TASK_TEXTS).toSorted()).toEqual(TASKS.map((t) => t.id).toSorted());
@@ -49,4 +59,31 @@ test("an end is told and saved once", () => {
   outcome(jfk, TaskState.running, 0, 0, floats);
   expect(outcome(jfk, TaskState.failed, 0, 5, floats)).toBe("Try again");
   expect(outcome(0, TaskState.none, 0, 0, floats)).toBeNull();
+});
+
+test("timed tasks begin around sunset of the day", () => {
+  const weather = createWeather(new URLSearchParams());
+  for (const day of [1, 172, 280, 357]) {
+    weather.day = day;
+    const photo = hourFor("photo-sunset", weather)!;
+    const tour = hourFor("evening-tour", weather)!;
+    expect(photo).toBeGreaterThanOrEqual(15.5);
+    expect(tour).toBeGreaterThan(photo);
+    expect(tour).toBeLessThan(21.5);
+  }
+  weather.day = 357; // 23 December, sunset about 16:30 in New York
+  expect(hourFor("photo-sunset", weather)!).toBeCloseTo(16, 0);
+  expect(weather.hour).toBe(16.75);
+  expect(hourFor("land-jfk", weather)).toBeNull();
+});
+
+const entryOf = (id: string) => allTasks().find((t) => t.id === id)!;
+
+test("a task says which aircraft it needs", () => {
+  expect(needs(entryOf("bridge-run"), 0)).toBeNull();
+  expect(needs(entryOf("land-roof"), 0)).toEqual({ aircraft: 2, text: "Needs the Wasp" });
+  expect(needs(entryOf("parcel-pier"), 0)).toEqual({
+    aircraft: 1,
+    text: "Needs the Heron or the Wasp",
+  });
 });

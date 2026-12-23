@@ -3,7 +3,7 @@ import type { Tier } from "@vektor/engine";
 import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
-import { bestText, tasksFor } from "./tasks";
+import { allTasks, bestText, needs } from "./tasks";
 import "./menu.css";
 import { QUIET_SIGHTS, SIGHTS } from "./sights";
 
@@ -208,18 +208,23 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       const found = SIGHTS.filter((sight) => host.found(sight.id));
       const running = host.running();
       return [
-        ...tasksFor(host.aircraft()).flatMap((task) => {
+        ...allTasks().flatMap((task) => {
           const { medal, time, mark } = host.best(task.id);
           const best = bestText(medal, time, mark);
+          const other = needs(task, host.aircraft());
           const go = button(running === task.index ? "Stop" : "Start", () => {
             if (running === task.index) host.stop();
-            else host.start(task.index);
+            else {
+              if (other) host.fly(other.aircraft);
+              host.start(task.index);
+            }
             host.resume();
           });
           go.setAttribute("aria-label", `${go.textContent} ${task.name}`);
           return [
             el("h3", {}, task.name),
             el("p", {}, task.about),
+            ...(other ? [el("p", {}, `${other.text}. Start changes over.`)] : []),
             ...(best ? [el("p", {}, `Best: ${best}`)] : []),
             go,
           ];
