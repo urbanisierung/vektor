@@ -3,6 +3,7 @@
 
 use crate::boxes::Boxes;
 use crate::maths::{floor, sqrt};
+use crate::surface::{self, Brush};
 use netplay::glam::Vec3;
 
 /// Metres of one tile, and tiles a side of the whole map.
@@ -55,6 +56,10 @@ pub struct City {
     boxes: Boxes,
     /// A bit for each cell of the tops map where an outline begins or ends in its row.
     turns: Vec<Turns>,
+    /// What covers the ground of each slot every four metres, and whether its tile said so.
+    surface: Vec<u8>,
+    painted: [bool; RING * RING],
+    brush: Brush,
 }
 
 type Turns = [u64; CELLS / 64];
@@ -142,6 +147,9 @@ impl City {
             shapes: (0..RING * RING).map(|_| Shapes::new()).collect(),
             boxes: Boxes::new(),
             turns: vec![[0; CELLS / 64]; CELLS],
+            surface: vec![0; CELLS * CELLS * RING * RING],
+            painted: [false; RING * RING],
+            brush: Brush::new(),
         }
     }
 
@@ -179,7 +187,8 @@ impl City {
         let at = slot(column, row);
         self.held[at] = Some((column, row));
         let shapes = &mut self.shapes[at];
-        shapes.corner = (column as f32 * TILE - HALF, row as f32 * TILE - HALF);
+        let corner = (column as f32 * TILE - HALF, row as f32 * TILE - HALF);
+        shapes.corner = corner;
         let read = self
             .inbox
             .get(..len)
@@ -188,6 +197,9 @@ impl City {
         if !read {
             shapes.clear();
         }
+        let surface = &mut self.surface[at * CELLS * CELLS..(at + 1) * CELLS * CELLS];
+        self.painted[at] =
+            read && surface::paint(&self.inbox[..len], corner, &mut self.brush, surface).is_some();
         self.build(at);
         read
     }
@@ -297,17 +309,25 @@ impl City {
         let at = |di: usize, dj: usize| {
             f32::from(self.heights[(j as usize + dj) * LAND + i as usize + di]) * 0.1
         };
-        let near = at(0, 0) + (at(1, 0) - at(0, 0)) * fu;
-        let far = at(0, 1) + (at(1, 1) - at(0, 1)) * fu;
+        // Two triangles, parted from the first corner to the last, as the picture has them.
+        let height = if fu > fv {
+            at(0, 0) + (at(1, 0) - at(0, 0)) * fu + (at(1, 1) - at(1, 0)) * fv
+        } else {
+            at(0, 0) + (at(0, 1) - at(0, 0)) * fv + (at(1, 1) - at(0, 1)) * fu
+        };
         if self.cover_at(x, z) == WATER {
             0.0
         } else {
-            (near + (far - near) * fv).max(0.5)
+            height.max(1.0)
         }
     }
 
     /// What the place is, as `AREA` in packages/newyork/tool/build.py; off the map lies the sea.
     pub fn cover_at(&self, x: f32, z: f32) -> u8 {
+        let (column, row) = Self::tile_at(x, z);
+        if self.holds(column, row) && self.painted[slot(column, row)] {
+            return self.surface[Self::cell(column, row, x, z)];
+        }
         let (i, j) = (
             floor((x + HALF) / COVER_SPACING + 0.5),
             floor((z + HALF) / COVER_SPACING + 0.5),
@@ -325,11 +345,14 @@ impl City {
         if !self.holds(column, row) {
             return None;
         }
+        let top = self.tops[Self::cell(column, row, x, z)];
+        (top != EMPTY).then(|| f32::from(top) * 0.1)
+    }
+    /// Where a place lies in `tops` and `surface`; the tile is the one it lies in.
+    fn cell(column: i32, row: i32, x: f32, z: f32) -> usize {
         let i = ((x + HALF - column as f32 * TILE) / CELL) as usize;
         let j = ((z + HALF - row as f32 * TILE) / CELL) as usize;
-        let at = slot(column, row) * CELLS * CELLS + j.min(CELLS - 1) * CELLS + i.min(CELLS - 1);
-        let top = self.tops[at];
-        (top != EMPTY).then(|| f32::from(top) * 0.1)
+        slot(column, row) * CELLS * CELLS + j.min(CELLS - 1) * CELLS + i.min(CELLS - 1)
     }
 }
 
@@ -1007,7 +1030,7 @@ mod tests {
         assert!(near(hit(&city, 110.5, 20.0, 220.0).normal, Vec3::X));
         assert!(!free(&city, 105.0, 20.0, 220.0));
         let (height, kind) = city.floor(Vec3::new(120.0, 50.0, 220.0), 0.0);
-        assert_eq!((height, kind), (0.0, Floor::Water));
+        assert_eq!((height, kind), (1.0, Floor::Ground));
     }
 
     #[test]
@@ -1063,10 +1086,10 @@ mod tests {
         assert!(near(pitched.normal, Vec3::Y) && !pitched.roof);
         let above = |x| city.floor(Vec3::new(x, 36.0, 210.0), 0.0);
         assert_eq!(above(110.0), (35.0, Floor::Roof));
-        assert_eq!(above(210.0).1, Floor::Water);
+        assert_eq!(above(210.0).1, Floor::Ground);
         assert_eq!(
             city.floor(Vec3::new(110.0, 34.0, 210.0), 0.5).1,
-            Floor::Water
+            Floor::Ground
         );
         assert_eq!(
             city.floor(Vec3::new(110.0, 34.0, 210.0), 1.5),

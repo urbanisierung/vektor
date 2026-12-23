@@ -27,7 +27,7 @@ test("the city stands in the sim, and its memory stays where it is", async () =>
 
 test("it flies, turns and ends in the water", async () => {
   const sim = await load();
-  sim.solo(0, 1, 0, 1);
+  sim.solo(0, 1, options(0, contract.Aircraft.light, true), 1);
   const controls = { x: 0, y: 0, yaw: 0, pitch: 0, buttons: 0 };
   toControls({ roll: 0.3, pitch: 0, rudder: 0, throttle: 0.65 }, controls);
   sim.setControls(controls);

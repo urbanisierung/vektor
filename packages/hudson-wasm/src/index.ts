@@ -132,7 +132,7 @@ export const Flag = {
 } as const;
 export const Ended = { ground: 1, water: 2, building: 3 } as const;
 
-/** Kite, Heron, Wasp. The last two still fly like the first: docs/plan/hudson/flight.md, F2. */
+/** Kite, Heron, Wasp. */
 export const Aircraft = { light: 0, sea: 1, heli: 2 } as const;
 /** Kinds in `World.traffic`. */
 export const Other = { heli: 0, light: 1, airliner: 2, blimp: 3, sea: 4 } as const;
@@ -223,6 +223,7 @@ interface Exports {
   inbox(): number;
   inbox_size(): number;
   take_land(len: number): number;
+  take_landmarks(len: number): number;
   take_tile(column: number, row: number, len: number): number;
   ground(x: number, z: number): number;
   top(x: number, z: number): number;
@@ -231,6 +232,8 @@ interface Exports {
 export interface City {
   /** An unpacked `land.bin`. */
   land(bytes: Uint8Array): void;
+  /** An unpacked `landmarks.bin`: boxes to touch, and buildings to leave out. Once, before the tiles. */
+  landmarks(bytes: Uint8Array): void;
   /** An unpacked tile. Those within two tiles of the aircraft count; they push out older ones. */
   tile(column: number, row: number, bytes: Uint8Array): void;
   /** Metres above the sea. */
@@ -245,6 +248,10 @@ export function openCity(sim: Sim): City {
     land(bytes) {
       inbox.set(bytes);
       if (!x.take_land(bytes.length)) throw new Error("the land does not fit the sim");
+    },
+    landmarks(bytes) {
+      inbox.set(bytes);
+      if (!x.take_landmarks(bytes.length)) console.warn("the landmarks do not fit the sim");
     },
     tile(column, row, bytes) {
       inbox.set(bytes);
