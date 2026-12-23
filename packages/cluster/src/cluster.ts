@@ -1,5 +1,7 @@
 /** Puts the parts together. */
 import type { Cluster, ClusterOptions, Manifest } from "./api";
+import { furnish } from "./controlplane/machine";
+import { ETCD_IMAGE, VERSION } from "./controlplane/manifests";
 import { controllers } from "./control";
 import { Recorder } from "./control/events";
 import { Loop } from "./control/loop";
@@ -25,6 +27,8 @@ const space = (name: string): Manifest => ({
   kind: "Namespace",
   metadata: { name },
 });
+
+const CONTROL = "node-role.kubernetes.io/control-plane";
 
 /** Of every cluster, before its first manifest. */
 const BOOTSTRAP: readonly Manifest[] = [
@@ -89,6 +93,9 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
     dial: (from, host, port, message) => network.dial(from, host, port, message),
     resolve: (from, host) => network.resolve(from, host),
     account: (namespace, name) => accountApi(objects, namespace, name),
+    trouble: () => undefined,
+    furnish: (host, address, node) =>
+      furnish(host, address, CONTROL in (node.metadata.labels ?? {})),
   });
   const server = new Server({ store, objects, kubelet });
   const network = new Network(
@@ -169,8 +176,12 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
       const found = objects.read(kind, namespace, name);
       return kubelet.logOf(found, container, previous).lines.map((l) => l.text);
     },
-    host: (node) => (store.get("node", "", node) ? kubelet.host(node) : undefined),
+    host: (node) => (kubelet.knows(node) ? kubelet.host(node) : undefined),
   };
   for (const manifest of [...BOOTSTRAP, ...manifests]) cluster.apply(manifest);
+  for (const name of ["kube-apiserver", "kube-controller-manager", "kube-scheduler"])
+    kubelet.images.add(`registry.k8s.io/${name}:${VERSION}`);
+  kubelet.images.add(ETCD_IMAGE);
+  kubelet.warm();
   return cluster;
 }

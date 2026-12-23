@@ -4,6 +4,7 @@ import type { Store } from "../store/store";
 import type { Json } from "../util/json";
 import { hash } from "../util/random";
 import { iso } from "../util/time";
+import type { Host } from "./host";
 
 /** Seconds between two signs of life. */
 export const RENEW = 10;
@@ -33,6 +34,28 @@ export const HEALTHY = [
   ["PIDPressure", "False", "KubeletHasSufficientPID", "kubelet has sufficient PID available"],
   ["Ready", "True", "KubeletReady", "kubelet is posting ready status"],
 ] as const;
+
+/** The Node that a kubelet makes of its machine when there is none. */
+export const join = (host: Host): Manifest => ({
+  apiVersion: "v1",
+  kind: "Node",
+  metadata: {
+    name: host.name,
+    labels: {
+      "beta.kubernetes.io/arch": "amd64",
+      "beta.kubernetes.io/os": "linux",
+      "kubernetes.io/arch": "amd64",
+      "kubernetes.io/hostname": host.name,
+      "kubernetes.io/os": "linux",
+    },
+    annotations: {
+      "volumes.kubernetes.io/controller-managed-attach-detach": "true",
+      ...host.marks,
+    },
+  },
+  spec: {},
+  status: { capacity: host.capacity, allocatable: host.capacity },
+});
 
 /** What a kubelet reports when it joins. What the manifest says already stays: a sick node is made that way. */
 export function register(store: Store, node: Manifest, index: number): void {

@@ -16,6 +16,8 @@ export type { Disk };
 export interface Volume {
   files?: Files;
   disk?: Disk;
+  /** The volume is one file of the node. */
+  single?: () => string | undefined;
 }
 
 export class MountError extends Error {
@@ -33,7 +35,8 @@ export class Disks {
   readonly node: (name: string) => Medium;
   constructor(store: Store, node: (name: string) => Medium) {
     this.node = node;
-    store.listen(({ type, kind, object }) => {
+    store.listen(({ type, kind, object, lost }) => {
+      if (lost) return;
       if (type === "DELETED" && kind.singular === "persistentvolume")
         this.disks.delete(object.metadata.name);
     });
@@ -164,11 +167,6 @@ export function mount(store: Store, disks: Disks, pod: Manifest, v: Json): Volum
     if (v.downwardAPI) return { files: downward(pod, v.downwardAPI) };
     if (v.persistentVolumeClaim)
       return { disk: fromClaim(store, disks, pod, v.persistentVolumeClaim.claimName) };
-    const { nodeName } = pod["spec"];
-    if (v.hostPath)
-      return {
-        disk: attach(disks.of(`${nodeName}:${v.hostPath.path}`), disks.node(nodeName)),
-      };
     return { disk: scratch(disks, pod, v.emptyDir ?? {}) };
   } catch (error) {
     if (error instanceof MountError) throw error;
@@ -183,6 +181,8 @@ export interface Point {
   volume: Volume;
   /** One file of the volume, as it was when the container started. */
   single?: string | undefined;
+  /** The volume is a file, and so is the mount. */
+  file?: (() => string | undefined) | undefined;
   readOnly: boolean;
 }
 
@@ -196,13 +196,18 @@ export class Mounts {
         path: m.mountPath.replace(/\/$/, "") || "/",
         volume,
         readOnly: Boolean(m.readOnly),
+        ...(volume.single && { file: volume.single }),
         ...(m.subPath && volume.files && { single: volume.files[m.subPath] }),
       };
     });
   }
 
   read(path: string): string | undefined {
-    for (const { path: at, volume, single } of this.points) {
+    for (const { path: at, volume, single, file } of this.points) {
+      if (file) {
+        if (path === at) return file();
+        continue;
+      }
       if (single !== undefined) {
         if (path === at) return single;
         continue;
@@ -229,8 +234,8 @@ export class Mounts {
 
   /** All paths, for `ls`. */
   paths(): string[] {
-    return this.points.flatMap(({ path, volume, single }) =>
-      single === undefined
+    return this.points.flatMap(({ path, volume, single, file }) =>
+      single === undefined && !file
         ? [`${path}/`, ...names(volume.files ?? volume.disk ?? {}).map((n) => `${path}/${n}`)]
         : [path],
     );

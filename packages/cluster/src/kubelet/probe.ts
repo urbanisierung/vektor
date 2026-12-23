@@ -18,7 +18,7 @@ function ask(spec: Json, target: Target): string | undefined {
     return code === 0 ? undefined : text.trimEnd();
   }
   const port = target.port((spec.httpGet ?? spec.tcpSocket ?? spec.grpc).port);
-  const host = `${target.ip}:${port}`;
+  const host = `${(spec.httpGet ?? spec.tcpSocket)?.host ?? target.ip}:${port}`;
   if (!spec.httpGet) {
     const reply = target.dial(port, { protocol: "tcp" });
     if (!reply.error) return undefined;
