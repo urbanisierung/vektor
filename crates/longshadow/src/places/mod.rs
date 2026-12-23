@@ -3,6 +3,7 @@
 mod haverley;
 pub mod kit;
 mod needle;
+pub mod wayside;
 
 use crate::{
     Solid,
@@ -23,6 +24,9 @@ pub mod kind {
     pub const THATCH: u8 = 3;
     pub const BRONZE: u8 = 4;
 }
+
+/// `Solid::room` of what belongs to no place.
+pub const WILD: u8 = 8;
 
 /// `Solid::room` holds the index of the place in `map::PLACES`, so that each place's look finds its own.
 #[derive(Default)]
@@ -139,5 +143,6 @@ pub fn build(land: &Land) -> Built {
     let mut built = Built::default();
     haverley::build(land, &mut built);
     needle::build(land, &mut built);
+    wayside::build(land, &mut built);
     built
 }
