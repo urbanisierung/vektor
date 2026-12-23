@@ -1,26 +1,9 @@
-import type { Engine, MaterialId, MeshData } from "@vektor/engine";
+import type { Engine, MeshData } from "@vektor/engine";
 import { Mesher } from "@vektor/shell";
 import { PLANT_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import type { Part } from "../game";
+import { groundMaterials } from "./covers";
 import { streamMeshes } from "./water";
-
-/** By `Cover`, linear. */
-const COLORS = [
-  [0.13, 0.15, 0.045],
-  [0.07, 0.075, 0.03],
-  [0.27, 0.25, 0.22],
-  [0.45, 0.39, 0.28],
-  [0.33, 0.15, 0.075],
-  [0.42, 0.48, 0.55],
-  [0.3, 0.24, 0.16],
-  [0.75, 0.78, 0.82],
-  [0.66, 0.64, 0.57],
-  [0.3, 0.29, 0.26],
-  [0.31, 0.28, 0.24],
-  [0.27, 0.11, 0.06],
-  [0.2, 0.18, 0.07],
-  [0.08, 0.11, 0.035],
-] as const;
 
 const turn = (m: Mesher, profile: [number, number][], n: number) =>
   m.lathe(profile, n, [0, 0, 0], "y");
@@ -113,9 +96,7 @@ const CROWNS = [
 
 /** The ground, its plants and the water. */
 export function createLand(engine: Engine, valley: Valley): Part {
-  const layers: MaterialId[] = COLORS.map((baseColor) =>
-    engine.addMaterial({ baseColor, roughness: 0.95 }),
-  );
+  const layers = groundMaterials(engine);
   const { side, spacing, heights, cover, plants } = valley;
   const from = (-(side - 1) * spacing) / 2;
   engine.setTerrain({ side, spacing, min: [from, from], heights, cover, layers });

@@ -62,6 +62,11 @@ pub fn stair(x: f32, z: f32) -> f32 {
 
 /// 1 on the slope that hangs over Sallow.
 pub fn slide(x: f32, z: f32) -> f32 {
+    if (x - 470.0).abs() > 230.0 || !(-560.0..-150.0).contains(&z) {
+        return 0.0;
+    }
+    let x = x + 60.0 * fbm(x / 70.0, z / 70.0, 3, 197);
+    let z = z + 50.0 * fbm(x / 60.0, z / 60.0, 3, 199);
     ramp(125.0, 85.0, (x - 470.0 - 0.15 * (z + 300.0)).abs())
         * ramp(-520.0, -480.0, z)
         * ramp(-180.0, -205.0, z)
@@ -133,7 +138,7 @@ pub fn design(x: f32, z: f32) -> Design {
     Design {
         h,
         lift: dry * (1.0 - slope.max(steps)) * (2.4 * alp * ramp(0.0, 240.0, mountain) + 1.2 * red),
-        soft: dry * mix(mix(0.008, 0.02, alp), 0.06, red) * (1.0 - 0.85 * slope),
+        soft: dry * mix(mix(0.003, 0.02, alp), 0.06, red) * (1.0 - 0.85 * slope),
         talus: mix(
             0.42,
             mix(0.95, 1.5, hard) + 0.4 * red,
@@ -211,7 +216,13 @@ pub fn lake(p: Vec2, middle: Vec2, size: Vec2) -> f32 {
     if d > 1.7 {
         return d;
     }
-    d + 0.12 * fbm(p.x / 60.0, p.y / 60.0, 4, 101)
+    // Bays and spits, never beyond the ellipse by more than a little.
+    d + 0.1 + 0.36 * fbm(p.x / 95.0, p.y / 95.0, 4, 101)
+}
+
+/// Inside the water of the lake or the tarn.
+pub fn in_lake(p: Vec2) -> bool {
+    lake(p, map::LAKE, map::LAKE_SIZE) < 0.98 || lake(p, map::TARN, map::TARN_SIZE) < 0.98
 }
 
 /// A grid of the design with everything that keeps its height.
