@@ -2,7 +2,7 @@
 import type { App, Container, DiskSpace, Manifest, Message, Output, Reply } from "../api";
 import type { Resolved } from "../network/network";
 import type { Json } from "../util/json";
-import { attach, type Disk, File, spaceOf } from "./disk";
+import { type Disk, File, spaceOf } from "./disk";
 import { Log } from "./logs";
 import { Mounts, type Volume } from "./volumes";
 

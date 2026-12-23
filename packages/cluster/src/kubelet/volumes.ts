@@ -92,6 +92,22 @@ function fromClaim(store: Store, disks: Disks, pod: Manifest, name: string): Dis
   const claim = store.get("persistentvolumeclaim", pod.metadata.namespace, name);
   const volume = store.get("persistentvolume", "", claim?.["spec"].volumeName ?? "");
   if (!claim || !volume) throw new MountError(`persistentvolumeclaim "${name}" not found`);
+  if (volume["spec"].accessModes.includes("ReadWriteOncePod")) {
+    const taken = store
+      .list("pod", pod.metadata.namespace)
+      .some(
+        (p) =>
+          p.metadata.name !== pod.metadata.name &&
+          p["spec"].nodeName &&
+          isActive(p) &&
+          p["status"]?.containerStatuses?.some((s: Json) => s.state.running) &&
+          p["spec"].volumes?.some((v: Json) => v.persistentVolumeClaim?.claimName === name),
+      );
+    if (taken)
+      throw new MountError(
+        `MountVolume.SetUp failed for volume "${volume.metadata.name}" : rpc error: code = FailedPrecondition desc = volume uses the ReadWriteOncePod access mode and is already in use by another pod`,
+      );
+  }
   if (!volume["spec"].accessModes.some((m: string) => m.endsWith("Many"))) {
     const others = store
       .list("pod", pod.metadata.namespace)

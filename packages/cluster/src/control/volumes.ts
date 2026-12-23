@@ -2,8 +2,10 @@
 import type { Manifest } from "../api";
 import { remove } from "../store/deletion";
 import { keyOf, uidOf } from "../store/store";
+import { DEFAULT_CLASS } from "../tables/rest";
 import type { Json } from "../util/json";
 import { quantity } from "../util/quantity";
+import { expand } from "./expand";
 import type { Controller, Core } from "./loop";
 
 const SOURCE = { component: "persistentvolume-controller" };
@@ -21,7 +23,8 @@ const without = (o: Manifest, name: string): Manifest =>
     ((o.metadata["finalizers"] as string[]) ?? []).filter((f) => f !== name),
   );
 
-export function volumes({ store, events }: Core): Controller {
+export function volumes(core: Core): Controller {
+  const { store, events } = core;
   const usersOf = (claim: Manifest): Manifest[] =>
     store
       .list("pod", claim.metadata.namespace)
@@ -116,7 +119,13 @@ export function volumes({ store, events }: Core): Controller {
     return store
       .list("persistentvolume")
       .filter(({ metadata, spec }) => {
-        if (volumeName) return metadata.name === volumeName && !spec.claimRef;
+        if (volumeName)
+          return (
+            metadata.name === volumeName &&
+            !spec.claimRef?.uid &&
+            (!spec.claimRef || spec.claimRef.name === claim.metadata.name) &&
+            quantity(spec.capacity.storage) >= size
+          );
         const own =
           spec.claimRef?.name === claim.metadata.name &&
           spec.claimRef.namespace === claim.metadata.namespace &&
@@ -133,6 +142,29 @@ export function volumes({ store, events }: Core): Controller {
       )[0];
   }
 
+  const defaultClass = (): string | undefined =>
+    store.list("storageclass").find((c) => c.metadata.annotations?.[DEFAULT_CLASS] === "true")
+      ?.metadata.name;
+
+  /** Why the volume that the claim names cannot be its own. */
+  function refuse(claim: Manifest, name: string): void {
+    const volume = store.get("persistentvolume", "", name);
+    if (!volume) return;
+    const { claimRef, capacity } = volume["spec"];
+    const why = claimRef
+      ? "already bound to a different claim."
+      : quantity(capacity.storage) < quantity(claim["spec"].resources.requests.storage)
+        ? "requested PV is too small"
+        : undefined;
+    if (why)
+      events.warning(
+        claim,
+        claimRef ? "FailedBinding" : "VolumeMismatch",
+        claimRef ? `volume "${name}" ${why}` : `Cannot bind to requested volume "${name}": ${why}`,
+        SOURCE,
+      );
+  }
+
   function syncClaim(claim: Manifest, again: (s: number) => void): void {
     const finalizers = (claim.metadata["finalizers"] as string[] | undefined) ?? [];
     if (claim.metadata["deletionTimestamp"]) {
@@ -143,7 +175,7 @@ export function volumes({ store, events }: Core): Controller {
     const it = finalizers.includes(CLAIM)
       ? claim
       : store.update(withFinalizers(claim, [...finalizers, CLAIM]));
-    const { volumeName, storageClassName, resources } = it["spec"];
+    const { volumeName, storageClassName } = it["spec"];
     const phase = it["status"]?.phase;
     if (phase === "Bound") {
       const volume = store.get("persistentvolume", "", volumeName);
@@ -157,17 +189,9 @@ export function volumes({ store, events }: Core): Controller {
         );
         return;
       }
-      const size = resources.requests.storage;
-      if (quantity(size) > quantity(volume["spec"].capacity.storage)) {
-        store.update({ ...volume, spec: { ...volume["spec"], capacity: { storage: size } } });
-        store.status(it, { ...it["status"], capacity: { storage: size } });
-        events.normal(
-          it,
-          "FileSystemResizeSuccessful",
-          "MountVolume.NodeExpandVolume succeeded for volume",
-          { component: "kubelet" },
-        );
-      }
+      const running = (): Manifest | undefined =>
+        usersOf(it).find((p) => p["status"]?.phase === "Running");
+      expand(core, it, volume, running, again);
       return;
     }
     if (phase === "Lost") return;
@@ -177,7 +201,16 @@ export function volumes({ store, events }: Core): Controller {
       return;
     }
     again(15);
-    if (volumeName) return;
+    if (volumeName) {
+      refuse(it, volumeName);
+      return;
+    }
+    // A default class that came later is given to claims that wait without one.
+    const preferred = defaultClass();
+    if (storageClassName === undefined && preferred) {
+      store.update({ ...it, spec: { ...it["spec"], storageClassName: preferred } });
+      return;
+    }
     if (!storageClassName) {
       events.normal(
         it,
