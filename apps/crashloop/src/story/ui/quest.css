@@ -157,13 +157,13 @@
   transform: rotate(-0.7deg);
   animation: quest-drop 0.3s ease-out;
 }
-/* The newest one in full; the others gave less away. */
+/* The newest one is always there in full; the others have four lines. */
 .quest-note:not(:last-child) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
   padding-bottom: 0;
   border-bottom: 0.55rem solid var(--paper);
 }

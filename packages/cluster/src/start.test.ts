@@ -8,8 +8,11 @@ test("a cluster can start at another time of day and is the same otherwise", () 
     return c;
   });
   expect(night!.now).toBe(3 * 3600 + 90);
-  const pod = night!.list("pod", "console")[0]!;
-  expect(pod.metadata["creationTimestamp"]).toMatch(/^2026-03-13T03:00:/);
+  const beat = (c: typeof night): string =>
+    c!.list("node")[0]!["status"].conditions.find((n: { type: string }) => n.type === "Ready")
+      .lastHeartbeatTime;
+  expect(beat(night)).toMatch(/^2026-03-13T03:0/);
+  expect(beat(usual)).toBe(beat(night).replace("T03", "T08"));
   const ready = (c: typeof night) =>
     c!.list("deployment").map((d) => [d.metadata.name, d["status"]?.readyReplicas]);
   expect(ready(night)).toEqual(ready(usual));

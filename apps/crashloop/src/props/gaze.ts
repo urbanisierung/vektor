@@ -37,6 +37,14 @@ function hit(
 const size = ({ min, max }: Placed): number =>
   (max[0] - min[0] + 2 * GROWN) * (max[1] - min[1] + 2 * GROWN) * (max[2] - min[2] + 2 * GROWN);
 
+/** Its middle is in the other one or above it. */
+const within = (item: Placed, { min, max }: Placed): boolean =>
+  item.max[1] > min[1] &&
+  [0, 2].every((k) => {
+    const middle = (item.min[k]! + item.max[k]!) / 2;
+    return middle > min[k]! && middle < max[k]!;
+  });
+
 const clamp = (v: number, low: number, high: number): number => Math.min(high, Math.max(low, v));
 
 /** The nearest prop whose box the ray hits; else the one that it passes closest, within 4 degrees. */
@@ -52,12 +60,20 @@ export function gazeAt(
   const z = look[2]! / length;
 
   let first = Infinity;
-  for (const item of items) if (item.prop) first = Math.min(first, hit(item, eye, x, y, z));
+  let front: Placed | null = null;
+  for (const item of items) {
+    if (!item.prop) continue;
+    const near = hit(item, eye, x, y, z);
+    if (near < first) [first, front] = [near, item];
+  }
   let found: Placed | null = null;
   if (first <= reach) {
     let smallest = Infinity;
     for (const item of items) {
-      if (!item.prop || hit(item, eye, x, y, z) > Math.min(reach, first + BEHIND)) continue;
+      if (!item.prop) continue;
+      const near = hit(item, eye, x, y, z);
+      // What lies in or on a box is behind the box's edge for everybody who looks down at it.
+      if (near > reach || (near > first + BEHIND && !within(item, front!))) continue;
       const s = size(item);
       if (s < smallest) [smallest, found] = [s, item];
     }

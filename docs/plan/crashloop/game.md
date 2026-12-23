@@ -30,5 +30,8 @@ Pure parts tested. `play out/` grows into a run through the first incident in th
   Looking at a prop must send `cluster.deed({ type: "find", prop: id })`, or errands stop there. For text use `hud.quest.say(...)`.
 - Pages lie on stands beside each `shelf` spot (`book/stands.ts`), screens glow from `terminal/screens.ts` (seven pictures of 512 x 316).
 - Stars: solved, no hint, at most twice the authors' commands plus five, nothing healthy broken (`story/health.ts`).
-- **One clock:** `Cluster.now` is the time of day in seconds. `startOf` and `waitFor` (`packages/incidents/src/clock.ts`) set it from `Problem.clock`, without one the shift starts at 03:00.
+- **One clock:** `Cluster.now` is the time of day in seconds. `startOf` and `ahead` (`packages/incidents/src/clock.ts`) set it from `Problem.clock`, without one the shift starts at 03:00.
+- **Going on at a late problem:** `catchUp` applies the authors' solutions from `recorded.json` instead of typing them. After a change to a problem's fault, solution, talks or `settle`: `RECORD=1 ONLY=<incident> pnpm --filter @vektor/incidents exec vp test run src/recorded.test.ts`; without `RECORD` the test says what is stale.
+- **Closed doors:** `needs` in `building/plan.ts`. E at the door makes Bob's talk (`story/badges.ts`) appear and opens the phone; the badge is kept in the save. The talk exists in every phase but loading, so no incident can lock anybody out.
+- **Real page without pictures:** `errand out/` finishes an errand, takes all pages, opens the vault and reads a long hint. `?drive` puts the player anywhere.
 - Machines show a label when one looks at them (`play/label.ts`, from `machines.inspect`). Not done: `inspect` of props, a printer in the world, dialogs by gamepad.
