@@ -355,6 +355,23 @@ impl Land {
         (self.height(x, z) < level).then_some(level)
     }
 
+    /// The way a stream runs here, as a unit vector, or zero away from streams.
+    pub fn flow(&self, x: f32, z: f32) -> Vec2 {
+        let (k, u, v) = Self::cell(x, z);
+        let near = self.stream[k + usize::from(u > 0.5) + SIDE * usize::from(v > 0.5)];
+        if near == line::NONE {
+            return Vec2::ZERO;
+        }
+        let i = usize::from(near);
+        let same = |i: usize| self.banks.get(i).filter(|b| !b.first);
+        let (from, to) = match same(i + 1) {
+            Some(next) => (self.banks[i].at, next.at),
+            None if i > 0 => (self.banks[i - 1].at, self.banks[i].at),
+            None => return Vec2::ZERO,
+        };
+        (to - from).normalize_or_zero()
+    }
+
     /// How strongly warm air rises over this ground while the sun is on it, 0..1: the parasol lifts there.
     pub fn lifts(&self, x: f32, z: f32) -> f32 {
         match self.cover(x, z) {

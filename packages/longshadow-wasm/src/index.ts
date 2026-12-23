@@ -6,12 +6,12 @@ import type { Layout, Sim } from "@vektor/shell";
 
 export * from "./flags";
 
-export const HERO_STRIDE = 16;
+export const HERO_STRIDE = 24;
 export const LIGHT_STRIDE = 4;
 export const MAX_FOES = 24;
 export const FOE_STRIDE = 12;
 export const MAX_HELD = 256;
-export const THING_STRIDE = 4;
+export const THING_STRIDE = 8;
 export const FLAGS = 512;
 export const LIGHT_AT = HERO_STRIDE;
 export const FOES_AT = LIGHT_AT + LIGHT_STRIDE;
@@ -19,7 +19,7 @@ export const THINGS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
 const AWAKE_AT = 8;
 const FLAGS_AT = AWAKE_AT + MAX_HELD / 32;
 export const LAYOUT: Layout = {
-  abi: 302,
+  abi: 303,
   floats: THINGS_AT + MAX_HELD * THING_STRIDE,
   words: FLAGS_AT + FLAGS / 32,
 };
@@ -37,29 +37,100 @@ export const Hero = {
   breath: 9,
   embers: 10,
   lamp: 11,
+  /** Unit, away from what she stands on, slides on, holds or lies on. Smooth. */
+  normal: 12,
+  /** Of a glide, radians, positive to the left. */
+  bank: 15,
+  /** Bits, see `HeroBit`. */
+  bits: 16,
+  /** What `use` would do: see `UseKind`, and where it is. */
+  use: 17,
+  usePos: 18,
+  /** Index of the foe she is locked on to, -1 for none. */
+  lock: 21,
+  /** Of a blow, 0..1. */
+  charge: 22,
+} as const;
+/** In `Hero.bits`. `spent`: out of breath until some of it is back. `rests`: her feet found a ledge while climbing. */
+export const HeroBit = {
+  spent: 1,
+  rests: 2,
+  guards: 4,
+  planted: 8,
+  lampSet: 16,
+  safe: 32,
+} as const;
+export const UseKind = {
+  none: 0,
+  lamp: 1,
+  parasol: 2,
+  talk: 3,
+  bell: 4,
+  rest: 5,
+  turn: 6,
 } as const;
 /** From `LIGHT_AT`: unit vector towards the sun, how far it has turned. */
 export const Light = { sun: 0, turned: 3 } as const;
 /** From `FOES_AT + i * FOE_STRIDE`. */
 export const Foe = { kind: 0, pos: 1, yaw: 4, act: 5, since: 6, health: 7, held: 8 } as const;
-/** From `THINGS_AT + i * THING_STRIDE`, in the order of `Valley.held`. */
-export const Thing = { pos: 0, progress: 3 } as const;
+/** `turn` is a quaternion. From `THINGS_AT + i * THING_STRIDE`, in the order of `Valley.held`. */
+export const Thing = { pos: 0, progress: 3, turn: 4 } as const;
 /** Offsets into the words. */
 export const World = { from: 0, to: 1 } as const;
 
-export const Act = { ground: 0, air: 1, climb: 2, glide: 3, swim: 4 } as const;
+/**
+ * What she does. `mantle` pulls her over an edge, `leap` is a jump along a wall, `dive` is under water, `down` is out of
+ * embers. From `strike` on: tools.
+ */
+export const Act = {
+  ground: 0,
+  air: 1,
+  climb: 2,
+  glide: 3,
+  swim: 4,
+  slide: 5,
+  roll: 6,
+  mantle: 7,
+  leap: 8,
+  dive: 9,
+  strike: 10,
+  heavy: 11,
+  dodge: 12,
+  throw: 13,
+  hurt: 14,
+  down: 15,
+  reach: 16,
+} as const;
 export const Button = {
   jump: 1,
   sprint: 2,
   strike: 4,
   guard: 8,
+  /** Under water: dive. */
   dodge: 16,
   use: 32,
   lamp: 64,
   parasol: 128,
 } as const;
 export const Hour = { held: 0, six: 1, nine: 2, noon: 3, dusk: 4, midnight: 5 } as const;
-export const CueKind = { jump: 0, land: 1, turn: 2, held: 3, flag: 4, splash: 5 } as const;
+export const CueKind = {
+  jump: 0,
+  land: 1,
+  turn: 2,
+  held: 3,
+  flag: 4,
+  splash: 5,
+  tired: 6,
+  hurt: 7,
+  roll: 8,
+  grip: 9,
+  open: 10,
+  strike: 11,
+  hit: 12,
+  lamp: 13,
+  plant: 14,
+  wake: 15,
+} as const;
 /** Of the ground. */
 export const Cover = {
   meadow: 0,
@@ -84,7 +155,18 @@ export const Cover = {
 /** Of a solid. */
 export const SolidKind = { stone: 0, wood: 1, plaster: 2, thatch: 3, bronze: 4 } as const;
 export const PlantKind = { beech: 0, pine: 1, bare: 2, orchard: 3, boulder: 4 } as const;
-export const HeldKind = { rock: 0, fall: 1, wheel: 2, gate: 3 } as const;
+/** See `Kind` in crates/longshadow/src/held.rs. */
+export const HeldKind = {
+  rock: 0,
+  fall: 1,
+  wheel: 2,
+  gate: 3,
+  lift: 4,
+  bridge: 5,
+  leaf: 6,
+  mirror: 7,
+  sail: 8,
+} as const;
 export const FoeKind = {
   none: 0,
   mower: 1,
