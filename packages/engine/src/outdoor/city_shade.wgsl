@@ -56,6 +56,8 @@ const PANES = array<vec4f, 9>(
   vec4f(0.66, 0.56, 0.75, 0.10), vec4f(0.955, 0.72, 0.95, 0.03), vec4f(0.52, 0.60, 0.80, 0.26),
   vec4f(0.0, 0.0, 0.0, 0.0), vec4f(0.42, 0.70, 0.85, 0.34), vec4f(0.93, 0.44, 1.15, 0.9),
 );
+// How bright a lit room is, next to a sun of 3.
+const LAMP_LIGHT = 0.3;
 // Linear. Bricks, then stone and concrete, then what houses are clad with, then tints of glass.
 const COLOURS = array<vec3f, 24>(
   vec3f(0.235, 0.083, 0.055), vec3f(0.165, 0.082, 0.056), vec3f(0.310, 0.130, 0.078), vec3f(0.385, 0.262, 0.160),
@@ -74,7 +76,10 @@ fn city_hash(a: u32, b: u32, c: u32) -> f32 {
 // RGB565 as linear light.
 fn from_565(c: u32) -> vec3f {
   let v = vec3f(f32(c >> 11u) / 31.0, f32((c >> 5u) & 63u) / 63.0, f32(c & 31u) / 31.0);
-  return v * v * (0.7 + 0.3 * v) * 0.8 + 0.015;
+  let linear = v * v * (0.7 + 0.3 * v) * 0.8 + 0.015;
+  // The map says "red" where a wall is brick: nothing on a street is that pure.
+  let grey = dot(linear, vec3f(0.3, 0.6, 0.1));
+  return min(mix(vec3f(grey), linear, 0.62), vec3f(0.6));
 }
 
 fn colour_of(kind: u32, seed: u32, told: u32) -> vec3f {
@@ -174,12 +179,17 @@ fn lamp_in(kind: u32, seed: u32, key: u32, cell: vec2i) -> RoomLamp {
   let warm = mix(vec3f(1.0, 0.52, 0.22), vec3f(1.0, 0.76, 0.48), city_hash(x, y, seed + 3u));
   return RoomLamp(warm * (0.35 + 0.65 * city_hash(x, y, seed + 9u)), step(1.0 - 0.42, own));
 }
-// The same for a front whose windows are finer than a pixel.
-fn lamps_mean(kind: u32, seed: u32) -> vec3f {
-  if kind == TOWER || kind == GLASS || kind == STONE || kind == CIVIC {
-    return vec3f(0.93, 0.87, 0.78) * (0.15 + 0.36 * city_hash(seed, 11u, 7u));
-  }
-  return vec3f(1.0, 0.64, 0.35) * 0.28;
+// The same where windows are finer than a pixel: blocks of 2, 4, 8 ... windows with a brightness of their own, ever
+// closer to the mean, so that a front far away still looks inhabited. `q`: window and floor, `wide`: windows to a pixel.
+fn lamps_far(kind: u32, seed: u32, key: u32, q: vec2f, wide: vec2f) -> vec3f {
+  let office = kind == TOWER || kind == GLASS || kind == STONE || kind == CIVIC;
+  let share = select(0.42, 0.15 + 0.3 * city_hash(seed, 11u, 7u), office);
+  let colour = select(vec3f(1.0, 0.64, 0.35) * 0.67, vec3f(0.93, 0.87, 0.78) * 0.82, office);
+  let step_out = max(ceil(log2(max(wide, vec2f(1.0)) * 1.6)), vec2f(0.0));
+  let block = vec2u(vec2i(floor(q / exp2(step_out))) + 4096);
+  let own = city_hash(block.x + key * 131u, block.y, seed + 41u);
+  let spread = select(0.75, 0.95, office) / (1.0 + 0.35 * max(step_out.x, step_out.y));
+  return colour * share * (1.0 + spread * (2.0 * own - 1.0));
 }
 
 // A room behind a window, by the ray through the pane. `at`: metres from the room's middle and above its floor.
@@ -223,8 +233,8 @@ fn room(kind: u32, seed: u32, key: u32, cell: vec2i, at: vec2f, ray: vec3f, size
     }
   }
   let far = hit.z / deep;
-  let lit = lamp.colour * lamp.on * (0.55 + 0.45 * hit.y / size.y);
-  return paint * (daylight * mix(0.85, 0.16, sqrt(far)) + lit) + lamp.colour * lamp.on * glow;
+  let lit = lamp.colour * lamp.on * LAMP_LIGHT * (0.75 + 0.45 * hit.y / size.y);
+  return paint * (daylight * mix(0.85, 0.16, sqrt(far)) + lit) + lamp.colour * lamp.on * glow * LAMP_LIGHT;
 }
 
 struct Front {
@@ -245,7 +255,7 @@ fn bricks(p: vec2f, w: vec2f, seed: u32) -> f32 {
   let q = vec2f(p.x / size.x + 0.5 * (row - 2.0 * floor(row * 0.5)), p.y / size.y);
   let joint = min(covered(q.x, w.x / size.x, 0.95), covered(q.y, w.y / size.y, 0.87));
   let own = city_hash(u32(vec2i(floor(q)).x + 65536), u32(i32(row) + 4096), seed);
-  return mix(1.0, mix(1.25, 0.8 + 0.4 * own, joint), fine);
+  return mix(1.0, mix(1.18, 0.9 + 0.2 * own, joint), fine);
 }
 
 // Iron stairs and landings one metre in front of the wall, at a place on that plane: how much of it is iron.
@@ -362,14 +372,14 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let stain = noise(vec2f(u * 0.9 + f32(in.key & 255u), y * 0.11)) * 0.6 + noise(vec2f(u, y) * 0.23 + f32(seed & 63u)) * 0.4;
   let dirt = city_hash(seed, 12u, 7u);
   if kind != GLASS {
-    wall *= 1.0 - (0.10 + 0.32 * dirt) * smoothstep(0.35, 0.85, stain);
+    wall *= 1.0 - (0.10 + 0.32 * dirt) * smoothstep(0.25, 0.95, stain);
     wall *= mix(0.82, 1.0, smoothstep(0.0, 7.0, y));
   }
   if bald && kind != SHED && kind != GLASS {
     // Party walls were never meant to be seen: patched brick, old paint.
     let patched = noise(vec2f(u * 0.31 + f32(seed & 127u), y * 0.43));
     wall = mix(wall, mix(vec3f(0.24, 0.13, 0.09), vec3f(0.40, 0.37, 0.33), step(0.5, dirt)), 0.65)
-      * (0.88 + 0.2 * smoothstep(0.4, 0.6, patched));
+      * (0.95 + 0.1 * smoothstep(0.35, 0.65, patched));
   }
 
   // --- ledges: each a lighter band that throws a shade on what is under it ---
@@ -437,7 +447,8 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   }
   let lamp = lamp_in(kind, seed, in.key, cell);
   let always = select(0.0, 1.0, lobby || (shops && on_ground));
-  var glow = mix(lamps_mean(kind, seed), lamp.colour * lamp.on, 1.0 - smoothstep(0.5, 1.1, max(w.x / cell_size.x, w.y / cell_size.y)));
+  let per_pixel = w / cell_size;
+  var glow = mix(lamps_far(kind, seed, in.key, q, per_pixel), lamp.colour * lamp.on, 1.0 - smoothstep(0.5, 1.1, max(per_pixel.x, per_pixel.y)));
   if always > 0.0 {
     glow = mix(vec3f(1.0, 0.78, 0.5), vec3f(1.0, 0.93, 0.82), own) * 1.35;
   }
@@ -445,7 +456,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let blind = 0.5 * city_hash(u32(cell.x + 4096), u32(cell.y + 64) + in.key * 57u, seed + 5u);
   var inside = vec3f(0.030, 0.032, 0.034) + vec3f(0.10, 0.095, 0.085) * blind * select(1.0, 0.35, kind == GLASS);
   let daylight = day.sky * 0.055 * vec3f(0.95, 1.0, 1.06) + day.sun_color * (0.018 * day.sun_on * max(sun.z, 0.15));
-  var light = glow * night * 0.85;
+  var light = glow * night * 0.85 * LAMP_LIGHT;
   var pane_normal = n;
   var pane_rough = select(0.09, 0.05, kind == GLASS);
 
@@ -489,7 +500,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
         let curtain = half.x - abs(behind.x) < 0.16 * open.x && (kind <= MASONRY) && own > 0.35 && always == 0.0;
         if hangs || curtain {
           let cloth = mix(vec3f(0.55, 0.52, 0.45), vec3f(0.42, 0.45, 0.47), own) * (0.85 + 0.15 * sin(select(behind.x * 45.0, behind.y * 90.0, hangs) ) * near);
-          inside = cloth * (daylight * 1.6 + lamp.colour * lamp.on * night * 0.28);
+          inside = cloth * (daylight * 1.6 + lamp.colour * lamp.on * night * 0.4 * LAMP_LIGHT);
         } else {
           let size = vec2f(max(cell_size.x, 2.6), cell_size.y);
           let lamp_here = RoomLamp(select(lamp.colour * 0.8, glow, always > 0.0), select(lamp.on * night, max(night, 0.25), always > 0.0));
@@ -511,7 +522,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   pane_normal = normalize(n + (t * lean.x + up * lean.y) * wave * settled);
   pane_rough = mix(0.14, pane_rough, settled);
 
-  let through = 1.0 - mirror * 1.6;
+  let through = 1.0 - 1.4 * dot(mirror, vec3f(0.33));
   out.base = mix(out.base, inside, glazed);
   material.emissive = light * through * glazed;
   out.normal = normalize(mix(out.normal, pane_normal, glazed));
@@ -525,7 +536,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     let paint = COLOURS[u32(own * 17.9)] * vec3f(0.9, 0.95, 1.1) * select(0.35, 1.0, own > 0.4);
     out.base = mix(out.base, paint, sign_band);
     out.rough = mix(out.rough, 0.5, sign_band);
-    material.emissive = mix(material.emissive, paint * 1.1 * night, sign_band);
+    material.emissive = mix(material.emissive, paint * 1.5 * night * LAMP_LIGHT, sign_band);
     if own > 0.62 {
       let cloth = band(y, base_top - 1.95, base_top - 1.1, w.y) * covered(q.x, w.x / cell_size.x, 0.86);
       let stripes = mix(1.0, 0.45 + 0.55 * covered(u / 0.7, w.x / 0.7, 0.5) / 0.5, step(0.8, own));
