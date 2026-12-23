@@ -1,6 +1,7 @@
 /** Where the cameras are on each machine. Aircraft's axes: x right, y up, z back, metres. */
 import { Aircraft } from "@vektor/hudson-wasm";
 import type { V3 } from "@vektor/shell";
+import { EYE as HERON_EYE } from "../heron/shape";
 import { EYE } from "../kite/shape";
 
 export interface Places {
@@ -25,9 +26,9 @@ const KITE: Places = {
 const HERON: Places = {
   back: 13,
   up: 3.2,
-  seat: [-0.27, 0.5, 0.06],
-  wing: [7.5, 2.2, 2.5],
-  wingLook: [0, 0.6, -4.5],
+  seat: HERON_EYE,
+  wing: [6.8, 2, 2.6],
+  wingLook: [0, 0, -3.5],
 };
 const WASP: Places = {
   back: 13,
