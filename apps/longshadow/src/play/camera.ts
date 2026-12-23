@@ -1,5 +1,5 @@
 import type { Camera } from "@vektor/engine";
-import { Act, Foe, FOE_STRIDE, FOES_AT, Hero, type Valley } from "@vektor/longshadow-wasm";
+import { Act, Foe, FOE_STRIDE, FoeKind, FOES_AT, Hero, type Valley } from "@vektor/longshadow-wasm";
 
 /** Metres, radians, seconds. `*K` is how fast something blends: larger is faster. */
 const TUNE = {
@@ -40,6 +40,8 @@ const TUNE = {
   lockPitch: -0.15,
   lockGrow: 0.6,
   lockMost: 8,
+  /** Looks this much higher at the bell wardens, which are as tall as houses. */
+  lockTall: 1.6,
   shake: 0.03 / Math.sqrt(3),
   shakeRoll: (0.4 * Math.PI) / 180,
   shakeK: 6,
@@ -215,6 +217,7 @@ export function createCamera(
         }
         toX = ax / 2;
         toY = (floats[at + Foe.pos + 1]! - y) / 2;
+        if (floats[at + Foe.kind] === FoeKind.bell) toY += TUNE.lockTall;
         toZ = az / 2;
       }
       const turn = k(TUNE.lockK);
