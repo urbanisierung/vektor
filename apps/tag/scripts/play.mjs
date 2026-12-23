@@ -23,9 +23,13 @@ const check = (ok, what) => {
   if (!ok) errors.push(what);
 };
 
-/** Runs before the page: draws and dispatches do nothing while `window.drawing` is false. */
+/**
+ * Runs before the page: draws and dispatches do nothing while `window.drawing` is false. What is
+ * dispatched before the first draw paints the surfaces, and is let through.
+ */
 function muteGpu() {
-  window.drawing = true;
+  window.drawing = false;
+  let loading = true;
   for (const [type, methods] of [
     [GPURenderPassEncoder, ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"]],
     [GPUComputePassEncoder, ["dispatchWorkgroups", "dispatchWorkgroupsIndirect"]],
@@ -33,7 +37,8 @@ function muteGpu() {
     for (const name of methods) {
       const real = type.prototype[name];
       type.prototype[name] = function (...args) {
-        if (window.drawing) real.apply(this, args);
+        if (name.startsWith("draw")) loading = false;
+        if (window.drawing || loading) real.apply(this, args);
       };
     }
   }
@@ -59,9 +64,6 @@ const open = async (name, query) => {
   );
   await page.goto(`${url}/?scale=0.5&${query}`);
   await page.locator("#hud .menu .play").waitFor({ timeout: 60_000 });
-  // The surfaces are painted on the GPU before the first frame.
-  await page.waitForTimeout(1000);
-  await page.evaluate(() => (window.drawing = false));
   return page;
 };
 const text = (page, selector) => page.locator(selector).innerText();
@@ -107,7 +109,7 @@ try {
   }
   await a.keyboard.up("KeyW");
   await a.evaluate(() => (window.drawing = true));
-  await a.waitForTimeout(4000);
+  await a.waitForTimeout(15_000);
   await a.screenshot({ path: join(out, "online.png"), timeout: 60_000 });
   await a.evaluate(() => (window.drawing = false));
   const clock = await text(solo, ".hud .time");
