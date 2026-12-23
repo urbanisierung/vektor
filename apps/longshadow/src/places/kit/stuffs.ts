@@ -32,4 +32,30 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   wetTimber: { baseColor: [0.075, 0.066, 0.052], roughness: 0.9, surface: "timber" },
   /** Water: held it is as clear and hard as glass. */
   water: { baseColor: [0.16, 0.34, 0.36], roughness: 0.03, opacity: 0.55 },
+  /** Old beech: smooth and grey, pale where the afternoon has had it for twenty-three years. */
+  bark: { baseColor: [0.2, 0.205, 0.17], roughness: 1, surface: "timber" },
+  barkPale: { baseColor: [0.36, 0.35, 0.28], roughness: 1, surface: "timber" },
+  /** Beech leaves, green going gold, and the dark inside a crown. */
+  leaf: {
+    baseColor: [0.3, 0.33, 0.055],
+    emissive: [0.012, 0.014, 0.001],
+    roughness: 0.85,
+    translucency: 0.6,
+  },
+  leafDeep: { baseColor: [0.085, 0.11, 0.028], roughness: 0.95, translucency: 0.4 },
+  /** A leaf as large as a table: brighter than the rest, so that it reads as a step. */
+  leafStep: {
+    baseColor: [0.42, 0.44, 0.06],
+    emissive: [0.03, 0.032, 0.002],
+    roughness: 0.7,
+    translucency: 0.6,
+  },
+  ember: { baseColor: [0.1, 0.02, 0.01], emissive: [5, 1.3, 0.18], roughness: 1 },
+  /** Held in the air. */
+  smoke: {
+    baseColor: [0.3, 0.31, 0.31],
+    emissive: [0.008, 0.009, 0.01],
+    roughness: 1,
+    opacity: 0.13,
+  },
 };

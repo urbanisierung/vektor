@@ -12,6 +12,7 @@ import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
 import { createBurn } from "./burn";
 import { createGlasswater } from "./glasswater";
+import { createCorrie } from "./corrie";
 import { createHaverley } from "./haverley";
 import { chooseLevels } from "./kit";
 import { createMinutes } from "./kit/minutes";
@@ -43,6 +44,7 @@ export const FINISHED: Readonly<
   [Place.burn]: createBurn,
   [Place.stair]: createStair,
   [Place.sallow]: createSallow,
+  [Place.corrieWood]: createCorrie,
 };
 
 const plain = (place: number): boolean => !(place in FINISHED);

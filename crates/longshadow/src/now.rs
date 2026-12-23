@@ -39,7 +39,7 @@ impl Near {
                 continue;
             }
             let Some(solid) = held.solid(thing, i) else {
-                if thing.kind == Held::Fall && thing.holds(p + Vec3::Y) {
+                if thing.kind == Held::Fall && held.awake[i] && thing.holds(p + Vec3::Y) {
                     near.flow += thing.travel;
                 }
                 continue;
