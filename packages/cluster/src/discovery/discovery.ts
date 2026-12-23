@@ -6,9 +6,11 @@ import type { Json } from "../util/json";
 export const AGGREGATED = "application/json;g=apidiscovery.k8s.io;v=v2;as=APIGroupDiscoveryList";
 const VERBS = ["create", "delete", "deletecollection", "get", "list", "patch", "update", "watch"];
 const SUBVERBS: Record<string, string[]> = {
+  attach: ["create", "get"],
   eviction: ["create"],
   exec: ["create", "get"],
   log: ["get"],
+  portforward: ["create", "get"],
   token: ["create"],
 };
 /** Subresources that are objects of another kind. `kubectl drain` evicts only when it sees this. */

@@ -1,9 +1,10 @@
 /** Containers that run a command of the pod: `kubectl run look --image=busybox -- sleep 600`. */
-import type { App } from "../api";
+import type { App, Container } from "../api";
 import { type Image, TOOLS } from "../kubelet/images";
 import type { Process } from "../kubelet/process";
 import { runIn } from "./programs";
 import { split, words } from "./programs/words";
+import type { Json } from "../util/json";
 
 export const isToolbox = (image: Image): boolean => TOOLS.includes(image.full);
 
@@ -66,14 +67,26 @@ function work(c: Process): void {
   }
 }
 
+const SHELL = /(^|\/)(ba|a)?sh$/;
+
+const stdinOf = (c: Container): boolean => {
+  const spec: Json = c.pod["spec"];
+  const all: Json[] = [...spec.containers, ...(spec.ephemeralContainers ?? [])];
+  return Boolean(all.find((x) => x.name === c.name)?.stdin);
+};
+
 export function toolbox(image: string): App {
   return {
     image,
     start(c) {
-      const entry = ENTRY[image];
+      // The image's own program runs a command it is given: `-- sh` is a shell.
+      const entry = SHELL.test(c.args[0] ?? "") ? undefined : ENTRY[image];
       const command = (c as Process).command ?? (entry ? [entry] : []);
       const argv = [...command, ...c.args];
-      c.memory["steps"] = { ...plan(argv, c.env), at: 0, until: 0 } satisfies State;
+      // A shell on an open stdin waits for somebody to type.
+      const open = stdinOf(c) && (argv.length === 0 || (argv.length === 1 && SHELL.test(argv[0]!)));
+      const until = open ? Infinity : 0;
+      c.memory["steps"] = { ...plan(argv, c.env), at: 0, until } satisfies State;
       work(c as Process);
     },
     tick: (c) => work(c as Process),

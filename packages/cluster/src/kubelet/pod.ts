@@ -95,6 +95,11 @@ export class Worker {
     const old = this.pod;
     this.pod = pod;
     if (old["spec"] === pod["spec"] || equal(old["spec"], pod["spec"])) return;
+    for (const spec of pod["spec"].ephemeralContainers ?? [])
+      if (!this.slots.some((s) => s.spec.name === spec.name)) {
+        this.slots.push(new Slot(this.around, spec, false, true));
+        this.dirty = true;
+      }
     for (const spec of [...(pod["spec"].initContainers ?? []), ...pod["spec"].containers])
       this.slots.find((s) => s.spec.name === spec.name)?.respec(spec);
   }
@@ -125,7 +130,10 @@ export class Worker {
       this.leave();
       return;
     }
-    if (/Succeeded|Failed/.test(this.pod["status"]?.phase)) return;
+    if (/Succeeded|Failed/.test(this.pod["status"]?.phase)) {
+      if (this.dirty) this.publish();
+      return;
+    }
     if (!this.mounted && now >= this.tryAt) this.mount();
     if (this.refreshAt !== undefined && now >= this.refreshAt) this.refresh();
     if (this.mounted) this.work();
@@ -135,6 +143,10 @@ export class Worker {
   private work(): void {
     let ready = true;
     for (const slot of this.slots) {
+      if (slot.ephemeral) {
+        slot.step();
+        continue;
+      }
       if (!slot.init && !ready) return;
       // One init container after the other; a sidecar only has to be up.
       if (slot.init && !ready) continue;
@@ -148,7 +160,8 @@ export class Worker {
     for (const v of this.pod["spec"].volumes ?? []) {
       if (this.volumes.has(v.name)) continue;
       try {
-        this.volumes.set(v.name, mount(store, this.disks, this.pod, v));
+        const onHost = v.hostPath && this.around.hostFiles?.(v.hostPath.path);
+        this.volumes.set(v.name, onHost ? { disk: onHost } : mount(store, this.disks, this.pod, v));
         const claim =
           v.persistentVolumeClaim &&
           store.get(
@@ -244,7 +257,8 @@ export class Worker {
     this.dirty = false;
     for (const s of this.slots) s.dirty = false;
     const inits = this.slots.filter((s) => s.init);
-    const main = this.slots.filter((s) => !s.init);
+    const main = this.slots.filter((s) => !s.init && !s.ephemeral);
+    const debug = this.slots.filter((s) => s.ephemeral);
     const phase = this.phase(main, inits);
     const over = phase === "Succeeded" || phase === "Failed";
     const initialized = inits.every((s) => (s.sidecar ? s.started : s.done && s.exitCode === 0));
@@ -301,6 +315,9 @@ export class Worker {
         : {
             ...(inits.length > 0 && { initContainerStatuses: inits.map((s) => s.status()) }),
             containerStatuses: main.map((s) => s.status()),
+            ...(debug.length > 0 && {
+              ephemeralContainerStatuses: debug.map((s) => s.status()),
+            }),
           }),
     });
   }

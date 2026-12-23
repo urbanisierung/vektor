@@ -10,6 +10,8 @@ export interface Request {
   headers: Record<string, string>;
   body: string;
   user: User;
+  /** Collected on the way, for the `Warning` headers. */
+  notes?: string[];
 }
 
 export interface Response {
@@ -17,6 +19,8 @@ export interface Response {
   type: string;
   /** JSON unless it is a text. */
   body: Json | Pipe;
+  /** For the `Warning` headers. */
+  warnings?: string[];
 }
 
 export const json = (body: Json, code = 200, type = "application/json"): Response => ({

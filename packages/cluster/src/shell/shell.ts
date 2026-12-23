@@ -1,6 +1,7 @@
 /** The state of one terminal and how a line runs in it. */
 import { Files, resolvePath } from "@vektor/kubectl";
 import type { Cluster, TerminalIo } from "../api";
+import { type Forwarded, forwardsOf } from "./attach";
 import { expand, type Scope } from "./expand";
 import { type Command, parse, SyntaxFault, type Word } from "./parse";
 import type { Session } from "./session";
@@ -28,6 +29,10 @@ export class Shell {
   readonly programs = new Map<string, Builtin>();
   /** Containers and prompts that this terminal is inside of, the innermost last. */
   readonly sessions: Session[] = [];
+  /** Local ports that `kubectl port-forward` holds. */
+  get forwards(): Map<number, Forwarded> {
+    return forwardsOf(this);
+  }
   readonly cluster: Cluster;
   readonly user: string;
   readonly host: string;

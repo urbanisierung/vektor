@@ -122,6 +122,48 @@ export const SUBRESOURCES: Record<string, Handler> = {
     return json(kubelet.exec(pod, query.get("container") ?? undefined, argv, body));
   },
 
+  /**
+   * Not the real protocol either. Without `exit` the reply says what runs as the first process; with
+   * it, that process ends, as when the user leaves an attached shell.
+   */
+  attach({ kubelet }, _kind, pod, { query }) {
+    const container = query.get("container") ?? pod["spec"].containers[0].name;
+    const code = query.get("exit");
+    const argv = code === null ? kubelet.mainOf(pod, container) : [];
+    if (code !== null) kubelet.end(pod, container, Number(code));
+    if (argv) return json({ argv });
+    throw new StatusError(
+      400,
+      "BadRequest",
+      `container ${container} is not running in pod ${pod.metadata.name}`,
+    );
+  },
+
+  /** Only the question whether it may be done; the terminal carries the connections itself. */
+  portforward: () => json({}),
+
+  ephemeralcontainers({ store }, kind, pod, r) {
+    if (r.method === "GET") return json(pod);
+    const spec: Json = pod["spec"];
+    const old: Json[] = spec.ephemeralContainers ?? [];
+    const wanted: Json[] = changed(pod, kind, r)["spec"].ephemeralContainers ?? [];
+    const names = [...spec.containers, ...(spec.initContainers ?? []), ...old].map((c) => c.name);
+    const added = wanted.filter((c) => !old.some((o) => o.name === c.name));
+    for (const [i, c] of added.entries())
+      if (names.includes(c.name))
+        throw invalid(kind, pod.metadata.name, [
+          {
+            field: `spec.ephemeralContainers[${old.length + i}].name`,
+            message: `Duplicate value: "${c.name}"`,
+            reason: "FieldValueDuplicate",
+          },
+        ]);
+    if (added.length === 0 || r.query.get("dryRun") === "All") return json(pod);
+    return json(
+      store.update({ ...pod, spec: { ...spec, ephemeralContainers: [...old, ...added] } }),
+    );
+  },
+
   token({ store }, kind, account, { body }) {
     const asked = JSON.parse(body || "{}").spec ?? {};
     const seconds: number = asked.expirationSeconds ?? 3600;
