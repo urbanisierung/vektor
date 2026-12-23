@@ -122,13 +122,42 @@ fn gradient_noise(p: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
 }
 
-// Whether a cut piece covers this pixel: two levels that cross over take complementary shares of the
-// noise. `turn` moves the noise from frame to frame, for the temporal filter; 0 where there is none.
-fn cut_kept(word: u32, pixel: vec2f, turn: f32) -> bool {
+// Whether a cut piece covers this pixel: its texture's height (albedo.a) is above the material's
+// cut-out, and, where two levels cross over, the pixel's share of the noise is its own. `turn` moves
+// the noise from frame to frame, for the temporal filter; 0 where there is none. The same in every
+// pass, at the mesh's UVs.
+fn cut_kept(
+  map: texture_2d_array<f32>, filtering: sampler, uv: vec2f, word: u32, pixel: vec2f, turn: f32,
+) -> bool {
+  // Before anything that differs from pixel to pixel.
+  let dx = dpdx(uv);
+  let dy = dpdy(uv);
+  let m = materials[word & MATERIAL];
+  if m.cutout > 0.0 && m.layer >= 0.0 {
+    let size = vec2f(textureDimensions(map));
+    let across = dx * size;
+    let along = dy * size;
+    let mip = max(0.5 * log2(max(dot(across, across), dot(along, along))), 0.0);
+    // Mips average the alpha away: without the gain thin leaves vanish in the distance.
+    let alpha = textureSampleGrad(map, filtering, uv, i32(m.layer), dx, dy).a;
+    if alpha * (1.0 + 0.25 * mip) <= m.cutout {
+      return false;
+    }
+  }
   let fade = (word >> FADE_SHIFT) & 0xffu;
   if fade == 0u {
     return true;
   }
   let below = gradient_noise(pixel + 5.588238 * turn) < f32(fade) / 256.0;
   return below == ((word & FADE_IN) != 0u);
+}
+
+// Cut pieces have two sides: the back one faces the other way. Leaves keep their normals, which point
+// out of the crown. Single-sided pipelines never see a back.
+fn two_sided(in: Varying, front: bool, translucency: f32) -> Varying {
+  var out = in;
+  if !front && translucency == 0.0 {
+    out.normal = -in.normal;
+  }
+  return out;
 }

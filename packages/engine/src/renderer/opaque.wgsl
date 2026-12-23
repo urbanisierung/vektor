@@ -48,12 +48,15 @@ fn sunlight(
 }
 
 @fragment
-fn fs(in: Varying) -> @location(0) vec4f {
+fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // Probe faces have no prepass to cut for them.
-  if cut_discard && !cut_kept(in.material, in.clip.xy, 0.0) {
+  if cut_discard && !cut_kept(
+    albedo_map, material_sampler, input.uv, input.material, input.clip.xy, 0.0,
+  ) {
     discard;
   }
-  material = materials[in.material & MATERIAL];
+  material = materials[input.material & MATERIAL];
+  let in = two_sided(input, front, material.translucency);
   let footprint = length(fwidth(in.object));
   var s = surface(in);
   if capture {

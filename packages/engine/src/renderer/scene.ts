@@ -303,6 +303,7 @@ export function createScene(
   const mirror = createMirror(ctx, sight, camera, {
     createView,
     createDrawList: culler.createDrawList,
+    cuts: () => geometry.cuts,
     layouts: [culler.drawLayout, mirrorLayout, materialLayout],
     code: ctx.common + vertexShader + surfaceShader + brdfShader + probeLookup + mirrorShader,
     viewProj: globals.viewProj,

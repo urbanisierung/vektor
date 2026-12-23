@@ -5,6 +5,7 @@
 import { type Camera, type EngineContext, type Feature, type Frame, type Stats } from "../api";
 import { mat4 } from "../math";
 import { Day, type Daylight } from "./daylight";
+import { type DrawList } from "./cull";
 import { BatchFlag } from "./geometry";
 import { type createScene } from "./scene";
 import shader from "./sun.wgsl?raw";
@@ -191,6 +192,25 @@ export function createSun(
     data[Day.depthRange] = range;
   };
 
+  // For the cut list, made with the first cut-out or scattered batch.
+  let cutPipeline: GPURenderPipeline | undefined;
+  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
+    cutPipeline ??= device.createRenderPipeline({
+      label: "sun shadows cut",
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: [noneLayout, scene.drawLayout, viewLayout, scene.materialLayout],
+      }),
+      vertex: { module: maps!.module, entryPoint: "vs_cut", constants: { from_end: 1 } },
+      fragment: { module: maps!.module, entryPoint: "fs_cut", targets: [] },
+      primitive: { cullMode: "none" },
+      depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: "greater" },
+    });
+    pass.setPipeline(cutPipeline);
+    pass.setBindGroup(3, scene.materialGroup);
+    list.drawCut(pass);
+    stats.drawCalls++;
+  };
+
   /** Everything opaque that casts and touches the cascade, however far towards the sun. */
   const drawCascade = (frame: Frame, i: number, glazed: boolean): void => {
     const { desc, buffer, group, list, values } = maps!.cascades[i]!;
@@ -215,6 +235,7 @@ export function createSun(
     pass.setBindGroup(2, group);
     list.draw(pass);
     stats.drawCalls++;
+    if (scene.geometry.cuts) drawCut(pass, list);
     for (const d of scene.drawers) d.sun?.draw(pass, i);
     pass.end();
     if (!glazed) return;

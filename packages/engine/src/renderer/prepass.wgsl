@@ -13,12 +13,14 @@ struct Prepass {
 }
 
 @fragment
-fn fs(in: Varying) -> Prepass {
-  if cut_discard && !cut_kept(in.material, in.clip.xy, f32(g.frame % 64u)) {
+fn fs(in: Varying, @builtin(front_facing) front: bool) -> Prepass {
+  if cut_discard && !cut_kept(
+    albedo_map, material_sampler, in.uv, in.material, in.clip.xy, f32(g.frame % 64u),
+  ) {
     discard;
   }
   material = materials[in.material & MATERIAL];
-  let s = surface(in);
+  let s = surface(two_sided(in, front, material.translucency));
   var velocity = vec2f(0.0);
   // Not in front of last frame's camera (or not drawn then, an all-zero matrix): no motion known.
   if in.previous_clip.w > 0.0 {

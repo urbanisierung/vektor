@@ -64,6 +64,35 @@ fn fs_discard(in: Tiled) {
   }
 }
 
+// The cut list: cut-out and fading pieces, by the same test as in the other passes. It discards
+// anyway, so it keeps to its tile the same way whether or not the device clips.
+@group(3) @binding(0) var cut_map: texture_2d_array<f32>;
+@group(3) @binding(2) var cut_sampler: sampler;
+struct Cut {
+  @builtin(position) position: vec4f,
+  @location(0) @interpolate(flat) tile: vec4f,
+  @location(1) uv: vec2f,
+  @location(2) @interpolate(flat) word: u32,
+}
+
+@vertex
+fn vs_cut(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Cut {
+  let in = pull(vertex, instance);
+  let view = shadow_views[in.view];
+  let world = world_position(transforms[in.transform], in.position).xyz;
+  let clip = tile_position(view.tile, view_position(view, world));
+  return Cut(select(vec4f(0.0), clip, in.valid), view.tile, in.uv, in.word);
+}
+
+@fragment
+fn fs_cut(in: Cut) {
+  let kept = cut_kept(cut_map, cut_sampler, in.uv, in.word, in.position.xy, 0.0);
+  let at = in.position.xy - in.tile.xy;
+  if !kept || any(at < vec2f(0.0)) || any(at > vec2f(in.tile.z)) {
+    discard;
+  }
+}
+
 // Resets the tiles about to be drawn again; the rest of the atlas keeps its maps.
 @vertex
 fn vs_clear(@builtin(vertex_index) vertex: u32, @builtin(instance_index) view: u32)

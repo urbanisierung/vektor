@@ -19,6 +19,27 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   return select(vec4f(0.0), place(world), in.valid);
 }
 
+// The cut list: cut-out leaves and fading levels, by the same test as in the other passes.
+@group(3) @binding(0) var cut_map: texture_2d_array<f32>;
+@group(3) @binding(2) var cut_sampler: sampler;
+struct Cut {
+  @builtin(position) clip: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) @interpolate(flat) word: u32,
+}
+@vertex
+fn vs_cut(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Cut {
+  let in = pull(vertex, instance);
+  let world = world_position(transforms[in.transform], in.position);
+  return Cut(select(vec4f(0.0), place(world), in.valid), in.uv, in.word);
+}
+@fragment
+fn fs_cut(in: Cut) {
+  if !cut_kept(cut_map, cut_sampler, in.uv, in.word, in.clip.xy, 0.0) {
+    discard;
+  }
+}
+
 struct Pane {
   @builtin(position) clip: vec4f,
   @location(0) @interpolate(flat) material: u32,
