@@ -141,7 +141,10 @@ const ROLLERS = sculpt((m) => {
 /** Seams of the belt: what shows that it moves. */
 const SEAMS = 13;
 /** A parcel with its foot at the origin, and its tape. */
-const PARCEL = boxes([[0, BOX_H / 2, 0], [BOX_W / 2, BOX_H / 2, BOX_D / 2], 0.008]);
+const PARCEL = boxes([
+  [0, BOX_H / 2, 0],
+  [BOX_W / 2, BOX_H / 2, BOX_D / 2],
+]);
 const TAPE = boxes(
   [
     [0, BOX_H + 0.001, 0],

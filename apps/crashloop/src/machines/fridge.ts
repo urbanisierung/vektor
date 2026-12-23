@@ -81,6 +81,7 @@ export const SLICES = 36;
 const PER_SHELF = 12;
 /** Above this share of the limit the door does not close. */
 const FULL = 0.9;
+const LAMPS = ["good", "bad", "off"] as const;
 
 export interface FridgeState {
   door: "shut" | "ajar" | "open";
@@ -419,7 +420,7 @@ class Fridge implements Machine {
 
   private lamp(): void {
     const pose = this.stand.companion!.pose;
-    for (const lamp of ["good", "bad", "off"] as const) {
+    for (const lamp of LAMPS) {
       const lit = lamp === (this.dark ? "off" : this.state.lamp);
       if (lit) this.lamps[lamp].set(pose, 0, TOP + 0.27, 0, 0.07);
       else this.lamps[lamp].hide();

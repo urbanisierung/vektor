@@ -41,6 +41,45 @@ export const DATA: Faults = {
     },
     30,
   ],
+  /** Three shifts of the invoice run: one still at it, one done, one that went wrong. */
+  jobs: [
+    (c) => {
+      const cron = c.get("console/cronjob/invoice-run")!;
+      for (const [name, command] of [
+        ["invoice-run-failed", ["false"]],
+        ["invoice-run-done", ["true"]],
+        ["invoice-run-busy", ["sleep", "3600"]],
+      ] as const)
+        c.apply({
+          apiVersion: "batch/v1",
+          kind: "Job",
+          metadata: {
+            name,
+            namespace: "console",
+            ownerReferences: [
+              {
+                apiVersion: "batch/v1",
+                kind: "CronJob",
+                name: "invoice-run",
+                uid: cron.metadata["uid"],
+              },
+            ],
+          },
+          spec: {
+            backoffLimit: 0,
+            template: {
+              spec: {
+                restartPolicy: "Never",
+                containers: [{ name: "a", image: "busybox", command: [...command] }],
+              },
+            },
+          },
+        });
+    },
+    30,
+  ],
+  /** Nobody will be billed tonight. */
+  suspended: [(c) => c.patch("console/cronjob/invoice-run", { spec: { suspend: true } }), 10],
   /** Nobody takes the invoices, and the mails wait too. */
   queue: [
     (c) => {
