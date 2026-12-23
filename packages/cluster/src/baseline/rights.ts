@@ -51,6 +51,12 @@ export const RIGHTS: readonly Manifest[] = [
     name: "loaf-operator",
     namespace: "loaf-system",
   }),
+  // kubeadm's, for admin.conf.
+  bind("kubeadm:cluster-admins", "cluster-admin", {
+    apiGroup: API,
+    kind: "Group",
+    name: "kubeadm:cluster-admins",
+  }),
   // First day on call: look at everything but secrets, work on the console. The rest is given in a `Talk`.
   role("oncall", [
     { apiGroups: [""], resources: ["nodes", "persistentvolumes", "namespaces"], verbs: READ },

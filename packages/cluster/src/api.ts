@@ -78,6 +78,8 @@ export interface NodeHost {
   setRunning(unit: string, running: boolean): void;
   /** What journalctl -u shows, the oldest first. */
   journal(unit: string): string[];
+  /** Kills a container, as `crictl stop`; its kubelet notices. False when it does not run. */
+  stop?(id: string): boolean;
 }
 
 export interface HostContainer {

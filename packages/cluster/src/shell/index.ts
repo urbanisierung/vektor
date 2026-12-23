@@ -4,7 +4,7 @@ import type { Cluster, Program, Terminal } from "../api";
 import { complete } from "./complete";
 import { kubeconfig, kubectlProgram } from "./kubectl";
 import { machine } from "./machines";
-import { NodeFiles } from "./machines/disk";
+import { LazyFiles, NodeFiles } from "./machines/disk";
 import { builtins } from "./programs";
 import { Shell, type Streams } from "./shell";
 
@@ -22,7 +22,14 @@ export interface TerminalOptions {
 
 export function createTerminal(options: TerminalOptions): Terminal {
   const { cluster, kubectl, user, host } = options;
-  const shell = new Shell(cluster, user, host, options.env ?? {});
+  const here = machine(host);
+  const shell = new Shell(cluster, user, host, { ...here.env, ...options.env });
+  if (here.promised)
+    shell.files = new LazyFiles(
+      Object.fromEntries(
+        Object.entries(here.promised).map(([path, make]) => [path, () => make(cluster)]),
+      ),
+    );
   // Where `ssh` or the machine itself puts the player, the node's disk is underneath.
   if (host === "node" || host === "bastion") {
     shell.files = new NodeFiles(
@@ -33,7 +40,6 @@ export function createTerminal(options: TerminalOptions): Terminal {
       shell.files.mkdir(dir);
   }
   shell.files.write(`${shell.home}/.kube/config`, kubeconfig(user));
-  const here = machine(host);
   for (const [path, text] of Object.entries({ ...here.files, ...options.files })) {
     const at = resolvePath(shell.home, path);
     shell.files.mkdir(resolvePath(at, ".."));
