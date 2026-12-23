@@ -2,7 +2,7 @@
  * The ground: patches of a quadtree picked on the GPU (terrainplan.ts), drawn inside the scene's passes, painted
  * with up to 16 materials (terrain_shade.wgsl).
  */
-import { type EngineContext, type Stats, type Terrain, type Tier } from "../api";
+import { type EngineContext, type MeshData, type Stats, type Terrain, type Tier } from "../api";
 import { mat4 } from "../math";
 import brdfShader from "../renderer/brdf.wgsl?raw";
 import { frustumPlanes } from "../renderer/cull";
@@ -21,14 +21,15 @@ import cullShader from "./terrain_cull.wgsl?raw";
 import passShader from "./terrain_passes.wgsl?raw";
 import shadeShader from "./terrain_shade.wgsl?raw";
 import sunShader from "./terrain_sun.wgsl?raw";
+import { flood, surfaceAt } from "./waterplan";
 import { createNodes, type Nodes, patchIndices } from "./terrainplan";
 
 /** `finest`: how far the finest level reaches, metres; `far`: where the painted patterns end. */
 const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail: number }> = {
-  low: { finest: 80, far: 110, relief: 0, detail: 0 },
-  medium: { finest: 110, far: 180, relief: 0, detail: 0 },
-  high: { finest: 150, far: 1200, relief: 0.035, detail: 1 },
-  ultra: { finest: 220, far: 2000, relief: 0.035, detail: 1 },
+  low: { finest: 80, far: 260, relief: 0, detail: 0 },
+  medium: { finest: 110, far: 700, relief: 0, detail: 0 },
+  high: { finest: 150, far: 1800, relief: 0.035, detail: 1 },
+  ultra: { finest: 220, far: 2600, relief: 0.035, detail: 1 },
 };
 export const DRY = -100;
 const MAP_FORMAT = "rgba16float";
@@ -255,7 +256,14 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
           layout: device.createPipelineLayout({ bindGroupLayouts: [noneLayout, depthLayout] }),
           vertex: { module: sunModule },
           primitive: { cullMode: "none" },
-          depthStencil: { format, depthWriteEnabled: true, depthCompare: "greater" },
+          // Away from the sun: the smooth normals that the shading goes by are not those of the triangles.
+          depthStencil: {
+            format,
+            depthWriteEnabled: true,
+            depthCompare: "greater",
+            depthBias: -1,
+            depthBiasSlopeScale: -1.5,
+          },
         }),
       destroy(): void {
         indices.destroy();
@@ -360,10 +368,9 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     const heightMap = grid("heights", "r32float");
     const coverMap = grid("cover", "r8uint");
     const waterMap = grid("water", "r32float");
-    const depth = new Float32Array(side * side).fill(DRY);
     fill(heightMap, heights);
     fill(coverMap, cover);
-    fill(waterMap, depth);
+    fill(waterMap, new Float32Array(side * side).fill(DRY));
     const mips = Math.floor(Math.log2(side)) + 1;
     const map = device.createTexture({
       label: "ground map",
@@ -444,11 +451,11 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     );
 
     return {
+      ground: { heights: heightView, map: mapView, info: land, terrain } satisfies Ground,
       terrain,
       nodes,
       land,
       info,
-      depth,
       early,
       late,
       earlyGroup: early.cullGroup(retest, s.noPyramid),
@@ -473,7 +480,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
             { binding: 5, resource: { buffer: scene.geometry.materials } },
           ],
         }),
-      sendWater: () => fill(waterMap, depth),
+      sendWater: (depth: Float32Array<ArrayBuffer>) => fill(waterMap, depth),
       bake(encoder: GPUCommandEncoder, globals: GPUBindGroup): void {
         const group = device.createBindGroup({
           label: "ground bake",
@@ -657,7 +664,26 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     },
   };
 
+  let depth: Float32Array<ArrayBuffer> | undefined; // of water over the ground
+  const time = new Float32Array(1);
   return {
+    /** Tells the ground where water lies, for wet shores and light on its bed. */
+    flood(meshes: readonly MeshData[]): void {
+      if (!made) return;
+      depth = flood(made.terrain, meshes, DRY);
+      made.sendWater(depth);
+      baked = false;
+      version++;
+    },
+    /** Height of the water over a place, null where there is none. */
+    waterAt: (x: number, z: number): number | null =>
+      made && depth ? surfaceAt(made.terrain, depth, x, z) : null,
+    /** Seconds that the light on the beds has moved. */
+    setTide(seconds: number): void {
+      if (!made || time[0] === seconds) return;
+      time[0] = seconds;
+      device.queue.writeBuffer(made.land, TIDE * 4, time);
+    },
     set(terrain: Terrain | null): void {
       if (terrain && !scene.drawers.includes(drawer)) scene.drawers.push(drawer);
       made?.destroy();
@@ -665,13 +691,12 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
       builtFor = -1;
       earlyCull = lateCull = undefined;
       baked = false;
+      depth = undefined;
       version++;
     },
     /** Null without a terrain. Its views change with `version`. */
     get ground(): Ground | null {
-      if (!made) return null;
-      const { heights, map, land, terrain } = made;
-      return { heights, map, info: land, terrain };
+      return made?.ground ?? null;
     },
     get version(): number {
       return version;

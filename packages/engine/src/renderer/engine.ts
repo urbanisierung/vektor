@@ -139,8 +139,8 @@ export async function createEngine({
     stats,
     sight,
   );
-  const outdoor = createOutdoor(context, scene, stats);
   const particles = createParticles(context);
+  const outdoor = createOutdoor(context, scene, camera, particles.effects, stats);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     outdoor.feature, // first: it moves what the scene uploads

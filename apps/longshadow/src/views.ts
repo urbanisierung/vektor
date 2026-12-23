@@ -15,6 +15,11 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   stair: { eye: [0, 140, -330], at: [60, 190, -640] },
   burn: { eye: [470, 110, 300], at: [660, 70, 400] },
   coast: { eye: [60, 52, 800], at: [300, 20, 880] },
+  fall: { eye: [233, 191.5, -507], at: [251, 196, -516] },
+  river: { eye: [-101, 90.3, -264.5], at: [-108, 88.2, -268] },
+  ice: { eye: [-104.5, 89.4, -270.5], at: [-105.6, 88.5, -271.6] },
+  under: { eye: [-460, 26, 150], at: [-440, 24.5, 146] },
+  beach: { eye: [-110, 5, 890], at: [-60, 0, 960] },
   above: { eye: [-700, 520, 900], at: [0, 40, 0] },
   /** The street of Sallow in its one second, and the slope over it. */
   street: { eye: [383, 64, -102], at: [460, 72, -124] },
