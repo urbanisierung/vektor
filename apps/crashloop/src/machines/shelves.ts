@@ -239,14 +239,14 @@ export interface Slot {
   width: number;
 }
 
-/** What gets a place: gaps first, so that they are seen. A gap in the binders is twice as wide. */
+/** What gets a place: gaps first, so that they are seen. A gap in the binders is three wide, for its tag. */
 export function arrange(items: readonly Item[]): Slot[] {
   const out: Slot[] = [];
   const used = { ConfigMap: 0, Secret: 0 };
   for (const item of items.toSorted((a, b) => Number(b.missing) - Number(a.missing))) {
     const binder = item.kind === "ConfigMap";
     const perRow = binder ? BINDERS_IN_ROW : BOXES_IN_ROW;
-    const wide = binder && item.missing ? 2 : 1;
+    const wide = binder && item.missing ? 3 : 1;
     let at = used[item.kind];
     if ((at % perRow) + wide > perRow) at += perRow - (at % perRow);
     const y = (binder ? BINDER_ROWS : BOX_ROWS)[Math.floor(at / perRow)];
@@ -378,7 +378,7 @@ const gapOutline = (w: number, h: number) =>
       [0.004, h / 2, 0.004],
     ],
   );
-const BINDER_GAP = gapOutline(0.19, 0.37);
+const BINDER_GAP = gapOutline(0.29, 0.37);
 const BOX_GAP = gapOutline(0.25, 0.3);
 
 const hash = (text: string): number => {
@@ -425,12 +425,12 @@ function build(
       group.put([BALL, LOOKS.bad, QUIET], pose, x, lamp, 0.13, 0.022);
       // The tag hangs in the gap.
       const w = width - 0.025;
-      group.put([CUBE, LOOKS.white, QUIET], pose, x, y + 0.14, 0.158, w, 0.13, 0.004);
-      engrave(group, LOOKS.red, pose, "MISSING", 0.028, [x, y + 0.175, 0.162]);
-      const size = binder ? 0.019 : 0.022;
+      group.put([CUBE, LOOKS.white, QUIET], pose, x, y + 0.13, 0.158, w, 0.15, 0.004);
+      engrave(group, LOOKS.red, pose, "MISSING", 0.04, [x, y + 0.165, 0.162]);
+      const size = 0.027;
       engrave(group, LOOKS.ink, pose, fitted(item.name, size, w - 0.01), size, [
         x,
-        y + 0.11,
+        y + 0.095,
         0.162,
       ]);
       continue;
