@@ -44,25 +44,29 @@ export function piecesOf({ parts }: Pick<Valley, "parts">, place: number): Piece
 /** `Material` with its layer by name. Without `tiling` the mesh's UVs count, in repeats. */
 export type Stuff = Omit<Material, "layer"> & { surface?: string };
 
-/** Materials by name, made once for all places that use them. */
-const made = new WeakMap<Engine, Map<string, MaterialId>>();
+/** Made once for all places that use them. */
+const made = new WeakMap<Engine, Map<string | Stuff, MaterialId>>();
+/** Kept by `key`: a name, or the stuff itself where two tables may use one name for different things. */
+export function material(engine: Engine, key: string | Stuff, stuff: Stuff): MaterialId {
+  let all = made.get(engine);
+  if (!all) made.set(engine, (all = new Map()));
+  let id = all.get(key);
+  if (id === undefined) {
+    const { surface, ...rest } = stuff;
+    const layer = surface === undefined ? -1 : SURFACES[surface];
+    if (layer === undefined) throw new Error(`no surface ${surface}`);
+    all.set(key, (id = engine.addMaterial({ ...rest, layer })));
+  }
+  return id;
+}
 export function materialOf(
   engine: Engine,
   name: string,
   stuffs: Readonly<Record<string, Stuff>>,
 ): MaterialId {
-  let all = made.get(engine);
-  if (!all) made.set(engine, (all = new Map()));
-  let id = all.get(name);
-  if (id === undefined) {
-    const stuff = stuffs[name];
-    if (!stuff) throw new Error(`no material ${name}`);
-    const { surface, ...rest } = stuff;
-    const layer = surface === undefined ? -1 : SURFACES[surface];
-    if (layer === undefined) throw new Error(`no surface ${surface}`);
-    all.set(name, (id = engine.addMaterial({ ...rest, layer })));
-  }
-  return id;
+  const stuff = stuffs[name];
+  if (!stuff) throw new Error(`no material ${name}`);
+  return material(engine, stuff, stuff);
 }
 
 /** Small things borrow a material, so that they cost no draw of their own. */
@@ -89,7 +93,7 @@ export class Site {
 
   /** Where triangles of this material go. */
   stock(wanted: string, level: Level = "near"): Stock {
-    const name = nameOf(wanted);
+    const name = wanted in this.stuffs ? wanted : nameOf(wanted);
     const key = `${name} ${level}`;
     let found = this.stocks.get(key);
     if (!found) this.stocks.set(key, (found = { stock: new Stock(this.origin), name, level }));

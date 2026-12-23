@@ -342,6 +342,7 @@ impl Game for World {
             lights: &lights,
             held: &mut self.held,
             flags: &mut self.flags,
+            foes: &self.foes,
         };
         places::step(valley, deeds);
     }

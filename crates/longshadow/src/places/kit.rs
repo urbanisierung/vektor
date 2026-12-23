@@ -316,6 +316,7 @@ impl Site<'_> {
             reach: 1.3,
             sets: crate::flags::MINUTES + i,
             needs: None,
+            hour: None,
         });
     }
     /// Adds a held thing; what it returns goes into `Held::by` and `Use::Turn`.

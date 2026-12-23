@@ -1,15 +1,19 @@
 //! What stands in the valley: one file per place, each adding its solids and held things.
 
+pub mod burn;
 mod haverley;
 pub mod kit;
-mod needle;
+pub mod needle;
+pub mod ruin;
+pub mod sallow;
+pub mod stair;
 pub mod wayside;
 
 use crate::{
     Solid,
     flags::Flags,
     foes::{
-        Arena,
+        Arena, Foes,
         camps::{self, Camp},
     },
     held::{Held, HeldState},
@@ -55,6 +59,8 @@ pub struct Zone {
     pub reach: f32,
     pub sets: u16,
     pub needs: Option<u16>,
+    /// Only while the light stands at this hour.
+    pub hour: Option<Hour>,
 }
 
 /// Something the page draws in detail: a house, a boat, a table. The simulation knows only its solids. It is drawn by the
@@ -83,6 +89,7 @@ pub struct Deeds<'a> {
     /// Also of a thing that lies in shade.
     pub held: &'a mut HeldState,
     pub flags: &'a mut Flags,
+    pub foes: &'a Foes,
 }
 
 impl Deeds<'_> {
@@ -98,11 +105,24 @@ impl Deeds<'_> {
 /// Once per tick, after Tam. The logic of single places that no table can say; each looks first whether she is near.
 pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
     for zone in &valley.zones {
-        if deeds.near(zone.at, zone.reach) && zone.needs.is_none_or(|f| deeds.flags.get(f)) {
+        let near = deeds.near(zone.at, zone.reach);
+        let on_time = zone
+            .hour
+            .is_none_or(|h| deeds.light.to == h && !deeds.light.turning());
+        if near && on_time && zone.needs.is_none_or(|f| deeds.flags.get(f)) {
             deeds.flags.set(zone.sets, true);
         }
     }
     haverley::step(valley, deeds);
+    needle::step(deeds.flags);
+    sallow::step(valley, deeds.held, deeds.foes, deeds.flags);
+    burn::step(
+        valley,
+        deeds.light,
+        deeds.hero.pos,
+        deeds.lights,
+        deeds.flags,
+    );
 }
 
 /// A lamp that belongs to a place. It burns always, or while its flag is set.
@@ -155,6 +175,9 @@ pub fn build(land: &Land) -> Built {
     };
     haverley::build(land, &mut built);
     needle::build(land, &mut built);
+    sallow::build(land, &mut built);
+    stair::build(land, &mut built);
+    burn::build(land, &mut built);
     wayside::build(land, &mut built);
     built
 }

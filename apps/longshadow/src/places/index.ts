@@ -12,7 +12,9 @@ import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
 import { createHaverley } from "./haverley";
 import { createMinutes } from "./kit/minutes";
-import { thingMatrix } from "./kit/moving";
+import { createHeld } from "./kit/east";
+import { thingMatrix } from "./matrix";
+import { createNeedle } from "./needle";
 
 const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
   [SolidKind.stone]: [0.3, 0.28, 0.25],
@@ -27,8 +29,11 @@ const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
  * Places that draw themselves, by their index in `Place`. Each gets what the simulation built, and may leave out what it
  * draws only in `update`. The others are shown as plain boxes.
  */
-const FINISHED: Readonly<Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>> = {
+export const FINISHED: Readonly<
+  Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>
+> = {
   [Place.haverley]: createHaverley,
+  [Place.needle]: createNeedle,
 };
 
 const plain = (place: number): boolean => !(place in FINISHED);
@@ -37,10 +42,11 @@ const plain = (place: number): boolean => !(place in FINISHED);
 export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   const parts = Object.values(FINISHED).map((create) => create(engine, sim, valley));
   parts.push(createMinutes(engine, sim, valley));
+  parts.push(createHeld(engine, sim, valley));
   const still = engine.createTransforms(1);
   still.write(IDENTITY);
   for (const kind of Object.values(SolidKind)) {
-    const mesh = solidsMesh(sim.solids, (k, room) => k === kind && plain(room));
+    const mesh = solidsMesh(sim.solids, (k, room) => (k & 7) === kind && plain(room));
     if (!mesh) continue;
     const material = engine.addMaterial({ baseColor: COLORS[kind]!, roughness: 0.9 });
     const batch = { mesh: engine.addMesh(mesh), material, transforms: still };
