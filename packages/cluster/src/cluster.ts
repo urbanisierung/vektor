@@ -228,7 +228,7 @@ export function createCluster({
       const { kind, namespace, name } = parseRef(objects, ref);
       const old = store.get(kind.singular, namespace, name);
       if (!old) throw notFound(kind, name);
-      store.update(mergePatch(clone(old), merge));
+      store.update(complete(store, mergePatch(clone(old), merge) as Manifest, old));
     },
     delete(ref) {
       const { kind, namespace, name } = parseRef(objects, ref);

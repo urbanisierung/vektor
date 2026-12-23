@@ -23,6 +23,8 @@ interface Workload {
   priority?: string;
   /** Tolerates every taint, so it also runs on the control plane. */
   everywhere?: boolean;
+  /** Its Service goes by another name and is made apart. */
+  noService?: boolean;
 }
 
 const from = (value: string): object => {
@@ -130,7 +132,7 @@ export class Space {
         template: podTemplate(name, w),
       },
     });
-    return w.port ? this.service(name, w.port) : this;
+    return w.port && !w.noService ? this.service(name, w.port) : this;
   }
 
   /** With a headless Service of the same name. */

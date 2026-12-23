@@ -187,6 +187,26 @@ function ctl(c: Container, args: readonly string[]): Output {
         `Timeout: 60.0 seconds ...\nListing queues for vhost / ...\n${TABLE(columns, rows)}`,
       );
     }
+    case "list_consumers": {
+      const rows = Object.keys(broker.queues)
+        .toSorted()
+        .flatMap((queue) =>
+          [...(consumersOf(c).get(queue) ?? [])]
+            .filter(([, at]) => c.now - at < 30)
+            .map(([tag], i) => [
+              queue,
+              `<rabbit@${c.env["HOSTNAME"]}.1760000000.${i}.0>`,
+              tag,
+              "true",
+              1,
+              "true",
+              "[]",
+            ]),
+        );
+      const columns =
+        "queue_name channel_pid consumer_tag ack_required prefetch_count active arguments";
+      return out(`Listing consumers in vhost / ...\n${TABLE(columns.split(" "), rows)}`);
+    }
     case "list_users":
       return out(
         `Listing users ...\n${TABLE(

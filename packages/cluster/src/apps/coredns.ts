@@ -39,9 +39,10 @@ export const coredns: App & { tags: readonly string[] } = {
       c.exit(1);
       return;
     }
-    c.log(
-      `.:53\n[INFO] plugin/reload: Running configuration SHA512 = 591cf328cccc12bc490481273e738df59329c62c0b729d94e8b61db9961c2fa5\nCoreDNS-${c.tag.slice(1)}\nlinux/amd64, go1.26.0`,
-    );
+    const reload = /^\s*reload\b/m.test(text)
+      ? "[INFO] plugin/reload: Running configuration SHA512 = 591cf328cccc12bc490481273e738df59329c62c0b729d94e8b61db9961c2fa5\n"
+      : "";
+    c.log(`.:53\n${reload}CoreDNS-${c.tag.slice(1)}\nlinux/amd64, go1.26.0`);
   },
   serve(c, port, { protocol, path = "" }) {
     if (port !== 53) return null;

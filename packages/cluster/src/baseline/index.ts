@@ -345,6 +345,7 @@ const system = new Space("kube-system")
     image: "registry.k8s.io/coredns/coredns:v1.14.0",
     replicas: 2,
     port: 53,
+    noService: true,
     mounts: { "/etc/coredns": "config/coredns" },
     labels: { "k8s-app": "kube-dns" },
     priority: "system-cluster-critical",

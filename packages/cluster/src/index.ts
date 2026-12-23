@@ -1,5 +1,6 @@
 export * from "./api";
 export { APPS } from "./apps";
+export { stamp } from "./apps/lib";
 export { BASELINE, CUSTOMERS, customer, DOMAIN, NODES, PLAYER, REGISTRY } from "./baseline";
 export { VAULT } from "./baseline/vault";
 export { createCluster } from "./cluster";
