@@ -351,7 +351,7 @@ impl Tag {
 }
 
 /// Feet on the ground that burns.
-fn on_plaza(level: &Solids, r: &Runner) -> bool {
+pub(crate) fn on_plaza(level: &Solids, r: &Runner) -> bool {
     matches!(r.state, Move::Ground | Move::Slide)
         && level
             .ray(r.pos + Vec3::Y * 0.1, Vec3::NEG_Y, 0.5, |_| false)
