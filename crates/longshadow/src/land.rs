@@ -1,10 +1,17 @@
 //! The ground: a grid of heights and what covers it. The picture uses the same numbers.
 
+pub mod erode;
+pub mod line;
+pub mod shape;
+pub mod ways;
+
 use crate::{
     map,
-    maths::{fbm, floor, mix, ramp, ridges},
+    maths::{fbm, floor, mix, ramp, rough_sqrt},
 };
 use alloc::{vec, vec::Vec};
+use erode::Grid;
+use line::{Bank, Nearest};
 use netplay::glam::{Vec2, Vec3};
 
 /// Samples per side; x grows with the index, then z.
@@ -28,204 +35,277 @@ pub enum Cover {
     Frost,
     Path,
     Snow,
+    Chalk,
+    /// Rounded stones at streams and on beaches.
+    Shingle,
+    /// Loose stones under walls of rock.
+    Scree,
+    RedRock,
+    /// Short dry turf high up.
+    Alp,
+    /// Wet ground with reeds.
+    Marsh,
 }
 
 pub struct Land {
     pub heights: Vec<f32>,
     pub cover: Vec<Cover>,
+    /// The streams, point after point.
+    pub banks: Vec<Bank>,
+    /// Per sample the nearest of `banks` when it is wet there, else `line::NONE`.
+    pub stream: Vec<u16>,
+    /// The paths, as points `ways::STEP` apart.
+    pub ways: Vec<Vec<Vec2>>,
 }
 
-/// The height before anything has worn or been built.
-fn shape(x: f32, z: f32) -> f32 {
-    let p = Vec2::new(x, z);
-    // Warped, so that no border is a straight line.
-    let wx = x + 60.0 * fbm(x / 240.0, z / 240.0, 3, 11);
-    let wz = z + 60.0 * fbm(x / 240.0, z / 240.0, 3, 23);
-    let mut h = mix(34.0, 88.0, ramp(520.0, -420.0, wz)) + 26.0 * fbm(x / 230.0, z / 230.0, 5, 1);
-    // The hill of the Needle.
-    h += 34.0 * ramp(330.0, 40.0, p.length());
-    // The Stair: mountains with ledges.
-    let stair = ramp(-360.0, -780.0, wz);
-    let peaks = 60.0 + 330.0 * ridges(x / 380.0, z / 380.0, 6, 31);
-    h += stair * mix(peaks, terrace(peaks, 34.0), 0.6);
-    // The slope that hangs over Sallow.
-    h += 74.0 * ramp(210.0, 60.0, p.distance(Vec2::new(500.0, -330.0)));
-    // The Burn: red terraces with canyons between.
-    let burn = ramp(
-        360.0,
-        240.0,
-        Vec2::new(wx, wz).distance(Vec2::new(640.0, 390.0)),
-    );
-    let mesa = 26.0 + 120.0 * ramp(0.25, 0.75, 0.5 + fbm(x / 120.0, z / 120.0, 4, 47));
-    h = mix(h, terrace(mesa, 15.0), burn);
-    // Mountains close the valley in the east and west.
-    let rim = ramp(800.0, 1010.0, x.abs()) * ramp(880.0, 700.0, z);
-    // Low in the west, or the held sun would never reach the lake and Haverley.
-    let tall = mix(
-        40.0,
-        240.0,
-        ramp(-200.0, 200.0, x).max(ramp(-100.0, -500.0, z)),
-    );
-    h += rim * tall * (0.3 + 0.7 * ridges(x / 300.0, z / 300.0, 5, 61));
-    // Chalk cliffs down to the sea, with a beach in the west.
-    let coast = map::COAST + 46.0 * fbm(x / 150.0, 0.0, 4, 71);
-    let steep = mix(150.0, 22.0, ramp(-260.0, 0.0, x));
-    let sea = ramp(coast - steep * 0.5, coast + steep * 0.5, z);
-    mix(h, -9.0 - 0.05 * (z - coast).max(0.0), sea)
+/// Rock lies in beds: ledges with walls between them. `h` in metres, `thick` of a bed.
+fn beds(h: f32, thick: f32) -> f32 {
+    let bed = floor(h / thick);
+    let t = h / thick - bed;
+    // A ledge that rises a little, then a wall.
+    thick * (bed + 0.16 * ramp(0.0, 0.55, t) + 0.84 * ramp(0.42, 1.0, t))
 }
 
-/// Pulls heights towards steps of `size`.
-fn terrace(h: f32, size: f32) -> f32 {
-    let step = floor(h / size);
-    size * (step + ramp(0.55, 0.95, h / size - step))
+/// Exactly the drawn surface: two triangles per cell, split from the first corner (least x and z) to the last.
+fn height(h: &[f32], x: f32, z: f32) -> f32 {
+    let (k, u, v) = Land::cell(x, z);
+    let (a, d) = (h[k], h[k + SIDE + 1]);
+    if u > v {
+        let b = h[k + 1];
+        a + (b - a) * u + (d - b) * v
+    } else {
+        let c = h[k + SIDE];
+        a + (c - a) * v + (d - c) * u
+    }
+}
+
+fn position(k: usize) -> Vec2 {
+    Vec2::new(
+        MIN + (k % SIDE) as f32 * SPACING,
+        MIN + (k / SIDE) as f32 * SPACING,
+    )
 }
 
 impl Land {
     pub fn new() -> Self {
+        let banks = shape::streams();
         let mut land = Self {
             heights: vec![0.0; SIDE * SIDE],
             cover: vec![Cover::Meadow; SIDE * SIDE],
+            stream: Vec::new(),
+            banks,
+            ways: Vec::new(),
         };
-        for j in 0..SIDE {
-            for i in 0..SIDE {
-                let (x, z) = (MIN + i as f32 * SPACING, MIN + j as f32 * SPACING);
-                land.heights[j * SIDE + i] = shape(x, z);
-            }
-        }
-        land.place_places();
-        land.dig_river();
-        land.dig_lake();
-        land.lay_roads();
-        // Small bumps last, so that nothing is ever perfectly level.
-        for j in 0..SIDE {
-            for i in 0..SIDE {
-                let (x, z) = (MIN + i as f32 * SPACING, MIN + j as f32 * SPACING);
-                land.heights[j * SIDE + i] += 0.5 * fbm(x / 13.0, z / 13.0, 3, 83);
-            }
-        }
-        land.choose_cover();
+        let rain = shape::eroded(&land.banks);
+        land.refine(&rain);
+        land.level_places();
+        land.dig_lakes();
+        land.dig_streams();
+        land.ways = ways::find(&land.heights, &|p| {
+            land.water(p.x, p.y)
+                .map_or(0.0, |w| w - land.height(p.x, p.y))
+        });
+        let wet = land.stream.clone();
+        land.calm();
+        let path = ways::cut(&mut land.heights, &land.ways, &|k| wet[k] != line::NONE);
+        land.choose_cover(&rain, &path);
         land
     }
 
-    /// Visits the samples within `reach` of p with their distance to it.
-    fn around(&mut self, p: Vec2, reach: f32, mut visit: impl FnMut(&mut f32, &mut Cover, Vec2)) {
+    /// From the 4 m between the samples of the rain to 2 m: beds of rock, gullies, bumps.
+    fn refine(&mut self, rain: &Grid) {
+        let n = rain.n;
+        let slopes: Vec<f32> = (0..n * n)
+            .map(|k| {
+                let (i, j) = (k % n, k / n);
+                let (left, right) = (i.max(1) - 1, (i + 1).min(n - 1));
+                let (up, down) = (j.max(1) - 1, (j + 1).min(n - 1));
+                let dx = rain.h[j * n + right] - rain.h[j * n + left];
+                let dz = rain.h[down * n + i] - rain.h[up * n + i];
+                rough_sqrt(dx * dx + dz * dz) / (2.0 * rain.cell)
+            })
+            .collect();
+        for k in 0..self.heights.len() {
+            let p = position(k);
+            let (u, v) = ((k % SIDE) as f32 * 0.5, (k / SIDE) as f32 * 0.5);
+            let slope = Grid::linear(&slopes, rain.n, u, v);
+            let mut h = Grid::sample(&rain.h, rain.n, u, v);
+            let red = shape::burn(p.x, p.y);
+            let rock = ramp(0.45, 0.8, slope).max(red * ramp(0.2, 0.45, slope));
+            let steps = shape::stair(p.x, p.y) * ramp(0.12, 0.25, slope);
+            let rock = rock.max(steps);
+            if rock > 0.0 {
+                let wild = fbm(p.x / 34.0, p.y / 34.0, 4, 113);
+                h += rock * 5.0 * wild;
+                // The beds dip to the east and bend.
+                let dip = 0.09 * (p.x + p.y) + 34.0 * fbm(p.x / 210.0, p.y / 210.0, 3, 127);
+                // Some beds are thick, some thin.
+                let dip = dip + 7.0 * fbm((h + dip) / 31.0, 0.5, 2, 157);
+                let big = beds(h + dip, mix(18.0, 13.0, red)) - dip;
+                // Not every wall is layered.
+                let layered = ramp(-0.15, 0.3, fbm(p.x / 60.0, p.y / 60.0, 3, 149))
+                    .max(red)
+                    .max(steps);
+                h = mix(h, big, rock * mix(0.3, 0.95, layered));
+            }
+            let bump = 0.5 + 1.2 * rock;
+            self.heights[k] = h + bump * fbm(p.x / 11.0, p.y / 11.0, 2, 83);
+        }
+    }
+
+    /// Takes off what sticks out of its surroundings by a single sample.
+    fn calm(&mut self) {
+        let h = &mut self.heights;
+        for k in SIDE + 1..h.len() - SIDE - 1 {
+            let (mut low, mut high) = (f32::MAX, f32::MIN);
+            for d in [1, SIDE - 1, SIDE, SIDE + 1] {
+                low = low.min(h[k - d]).min(h[k + d]);
+                high = high.max(h[k - d]).max(h[k + d]);
+            }
+            h[k] = h[k].clamp(low - 1.0, high + 1.5);
+        }
+    }
+
+    fn level_places(&mut self) {
+        for p in map::PLACES {
+            let at = Vec2::new(p.x, p.z);
+            self.around(at, p.flat * 1.9, |h, q| {
+                let level = p.y + 0.35 * fbm(q.x / 17.0, q.y / 17.0, 3, 89);
+                *h = mix(level, *h, ramp(p.flat, p.flat * 1.8, q.distance(at)));
+            });
+        }
+    }
+
+    /// Visits the samples within `reach` of p.
+    fn around(&mut self, p: Vec2, reach: f32, mut visit: impl FnMut(&mut f32, Vec2)) {
         let index = |v: f32| ((v - MIN) / SPACING).clamp(0.0, (SIDE - 1) as f32) as usize;
         for j in index(p.y - reach)..=index(p.y + reach) {
             for i in index(p.x - reach)..=index(p.x + reach) {
-                let at = Vec2::new(MIN + i as f32 * SPACING, MIN + j as f32 * SPACING);
                 let k = j * SIDE + i;
-                visit(&mut self.heights[k], &mut self.cover[k], at);
+                visit(&mut self.heights[k], position(k));
             }
         }
     }
 
-    fn place_places(&mut self) {
-        for p in map::PLACES {
-            let at = Vec2::new(p.x, p.z);
-            self.around(at, p.flat * 2.5, |h, _, q| {
-                *h = mix(p.y, *h, ramp(p.flat, p.flat * 2.4, q.distance(at)));
+    fn dig_lakes(&mut self) {
+        for (middle, size, level, deep, shore) in [
+            (map::LAKE, map::LAKE_SIZE, map::LAKE_LEVEL, 12.0, 9.0),
+            (map::TARN, map::TARN_SIZE, map::TARN_LEVEL, 9.0, 7.0),
+        ] {
+            self.around(middle, size.x * 1.5, |h, q| {
+                let d = shape::lake(q, middle, size);
+                // Level with the water at 1, deep in the middle, out over a flat shore.
+                let slope = if d < 1.0 { deep * (d + 1.0) } else { shore };
+                let bowl = level + slope * (d - 1.0);
+                *h = mix(bowl, *h, ramp(1.03, 1.45, d));
             });
         }
     }
 
-    /// A bed that only ever falls. Its water is not there yet.
-    fn dig_river(&mut self) {
-        // The whole bed first: digging changes the heights it is measured from.
-        let mut bed = f32::MAX;
-        let mut way: Vec<(Vec2, f32)> = Vec::new();
-        for pair in map::RIVER.windows(2) {
-            let steps = (pair[0].distance(pair[1]) / 4.0) as u32;
-            for s in 0..steps {
-                let at = pair[0].lerp(pair[1], s as f32 / steps as f32);
-                let wild = 26.0 * fbm(at.x / 70.0, at.y / 70.0, 3, 97);
-                let at = at + Vec2::new(wild, -wild);
-                bed = bed.min(self.height(at.x, at.y) - 3.0);
-                way.push((at, bed));
+    fn dig_streams(&mut self) {
+        let near = Nearest::new(self.banks.iter().map(|b| b.at), 44.0);
+        self.stream = vec![line::NONE; SIDE * SIDE];
+        for k in 0..self.heights.len() {
+            if near.index[k] == line::NONE {
+                continue;
             }
-        }
-        for (at, bed) in way {
-            self.around(at, 90.0, |h, _, q| {
-                let d = q.distance(at);
-                let bank = bed + 0.45 * (d - 6.0).max(0.0);
-                *h = mix(h.min(bank), *h, ramp(50.0, 90.0, d));
-            });
-        }
-    }
-
-    fn dig_lake(&mut self) {
-        let reach = map::LAKE_SIZE.x * 1.5;
-        self.around(map::LAKE, reach, |h, _, q| {
-            let wild = 0.12 * fbm(q.x / 60.0, q.y / 60.0, 4, 101);
-            let d = ((q - map::LAKE) / map::LAKE_SIZE).length() + wild;
-            // Level with the water at 1, down to 12 m in the middle, out over a flat shore.
-            let bowl = map::LAKE_LEVEL
-                + if d < 1.0 {
-                    12.0 * (d * d - 1.0)
-                } else {
-                    9.0 * (d - 1.0)
-                };
-            *h = mix(bowl, h.max(bowl), ramp(1.05, 1.5, d));
-        });
-    }
-
-    fn lay_roads(&mut self) {
-        for (from, to) in map::ROADS {
-            let (a, b) = (map::PLACES[from], map::PLACES[to]);
-            let (a, b) = (Vec2::new(a.x, a.z), Vec2::new(b.x, b.z));
-            let across = (b - a).perp() / a.distance(b);
-            let steps = (a.distance(b) / 3.0) as u32;
-            for s in 0..=steps {
-                let t = s as f32 / steps as f32;
-                // Bends that fade out at both ends.
-                let bend = 90.0
-                    * fbm(t * 4.0, (from * 9 + to) as f32, 3, 103)
-                    * (4.0 * t * (1.0 - t)).min(1.0);
-                let at = a.lerp(b, t) + across * bend;
-                let level = self.height(at.x, at.y);
-                self.around(at, 7.0, |h, cover, q| {
-                    let d = q.distance(at);
-                    *h = mix(level, *h, ramp(1.0, 7.0, d));
-                    if d < 2.2 && level > map::SEA_LEVEL + 0.5 {
-                        *cover = Cover::Path;
-                    }
-                });
+            let (b, d, p) = (
+                self.banks[usize::from(near.index[k])],
+                near.distance[k],
+                position(k),
+            );
+            let still = shape::lake(p, map::LAKE, map::LAKE_SIZE) < 1.0
+                || shape::lake(p, map::TARN, map::TARN_SIZE) < 1.0;
+            if still {
+                continue;
             }
-        }
-    }
-
-    fn choose_cover(&mut self) {
-        for j in 0..SIDE {
-            for i in 0..SIDE {
-                let k = j * SIDE + i;
-                if self.cover[k] == Cover::Path {
-                    continue;
+            let out = d - b.half;
+            let h = &mut self.heights[k];
+            if out < 0.0 {
+                let t = d / b.half;
+                *h = b.level - 0.1 - b.depth * (1.0 - t * t);
+            } else {
+                // Banks: never lower than the water, and gentle near it.
+                let wild = 0.5 + fbm(p.x / 50.0, p.y / 50.0, 2, 139);
+                let high = b.level + 0.3 + mix(0.45, 1.1, wild) * out + 0.02 * out * out;
+                *h = h.min(high);
+                if out < 7.0 && b.level > 0.5 {
+                    *h = h.max(b.level + 0.25 - 0.3 * ramp(4.0, 7.0, out));
                 }
-                let (x, z) = (MIN + i as f32 * SPACING, MIN + j as f32 * SPACING);
-                let h = self.heights[k];
-                let up = self.normal(x, z).y;
-                let wild = fbm(x / 45.0, z / 45.0, 3, 107);
-                let p = Vec2::new(x, z);
-                // The Needle's shadow at the held hour, wider with distance: the cold has spread.
-                let (off, _) = map::along(p, Vec2::ZERO, Vec2::new(620.0, -166.0));
-                let wood = p.distance(Vec2::new(-560.0, -480.0)) + 130.0 * wild;
-                self.cover[k] = if h < map::SEA_LEVEL + 2.5
-                    || (h < map::LAKE_LEVEL + 0.8 && x < -380.0 && z < 330.0)
-                {
-                    Cover::Sand
-                } else if up < 0.74 {
-                    Cover::Rock
-                } else if x > 60.0 && off + 14.0 * wild < 30.0 + 0.05 * x {
-                    Cover::Frost
-                } else if h > 262.0 + 40.0 * wild {
-                    Cover::Snow
-                } else if p.distance(Vec2::new(640.0, 390.0)) + 70.0 * wild < 300.0 {
-                    Cover::Burnt
-                } else if wood < 300.0 || wild - 0.5 * ramp(150.0, 500.0, z) > 0.12 {
-                    Cover::Forest
-                } else {
-                    Cover::Meadow
-                };
             }
+            if b.wet && out < 3.0 {
+                self.stream[k] = near.index[k];
+            }
+        }
+    }
+
+    fn choose_cover(&mut self, rain: &Grid, path: &[f32]) {
+        for (k, &way) in path.iter().enumerate() {
+            let Vec2 { x, y: z } = position(k);
+            let h = self.heights[k];
+            // The y of the normal.
+            let at = |k: usize| self.heights[k.min(SIDE * SIDE - 1)];
+            let dx = at(k + 1) - at(k.max(1) - 1);
+            let dz = at(k + SIDE) - at(k.max(SIDE) - SIDE);
+            let up = 2.0 * SPACING / rough_sqrt(4.0 * SPACING * SPACING + dx * dx + dz * dz);
+            let wild = fbm(x / 45.0, z / 45.0, 3, 107);
+            let p = Vec2::new(x, z);
+            let (u, v) = ((k % SIDE) as f32 * 0.5, (k / SIDE) as f32 * 0.5);
+            let wet = Grid::linear(&rain.area, rain.n, u, v);
+            // The Needle's shadow at the held hour, wider with distance: the cold has spread.
+            let (off, _) = map::along(p, Vec2::ZERO, Vec2::new(620.0, -166.0));
+            let wood = p.distance(Vec2::new(-560.0, -480.0)) + 130.0 * wild;
+            let red = shape::burn(x, z);
+            let shore = z > 700.0 && z > shape::coast(x) - 90.0;
+            let lake = shape::lake(p, map::LAKE, map::LAKE_SIZE);
+            let tarn = shape::lake(p, map::TARN, map::TARN_SIZE);
+            let stream = self.stream[k] != line::NONE;
+            let high = h + 40.0 * wild;
+            self.cover[k] = if stream {
+                Cover::Shingle
+            } else if way < 1.5 && h > map::SEA_LEVEL + 0.4 {
+                Cover::Path
+            } else if shore && up < 0.78 && shape::chalk(x) > 0.3 {
+                Cover::Chalk
+            } else if shore && h < map::SEA_LEVEL + 3.5 + 3.0 * wild {
+                if wild > 0.22 {
+                    Cover::Shingle
+                } else {
+                    Cover::Sand
+                }
+            } else if lake < 1.07 {
+                Cover::Sand
+            } else if lake < 1.2 + 0.2 * wild {
+                Cover::Marsh
+            } else if tarn < 1.08 {
+                Cover::Shingle
+            } else if x > 5.0 && off + 14.0 * wild < (30.0 + 0.05 * x) * ramp(5.0, 100.0, x) {
+                if up < 0.7 { Cover::Rock } else { Cover::Frost }
+            } else if shape::slide(x, z) > 0.4 + 0.5 * wild {
+                if up < 0.62 { Cover::Rock } else { Cover::Scree }
+            } else if red + 0.4 * wild > 0.5 {
+                if up < 0.8 {
+                    Cover::RedRock
+                } else {
+                    Cover::Burnt
+                }
+            } else if up < 0.7 && !(high > 285.0 && up > 0.6) {
+                Cover::Rock
+            } else if high > 285.0 {
+                Cover::Snow
+            } else if up < 0.8 && high > 120.0 {
+                Cover::Scree
+            } else if wood < 300.0
+                || (high < 190.0
+                    && wild + ramp(9.0, 12.0, libm::log2f(wet)) * 0.2 - 0.5 * ramp(150.0, 500.0, z)
+                        > 0.14)
+            {
+                Cover::Forest
+            } else if high > 135.0 {
+                Cover::Alp
+            } else {
+                Cover::Meadow
+            };
         }
     }
 
@@ -237,18 +317,9 @@ impl Land {
         (k, (u - i).clamp(0.0, 1.0), (v - j).clamp(0.0, 1.0))
     }
 
-    /// Exactly the drawn surface: two triangles per cell, split from the first corner (least x and z) to the last.
+    /// Exactly the drawn surface.
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        let (k, u, v) = Self::cell(x, z);
-        let h = &self.heights;
-        let (a, d) = (h[k], h[k + SIDE + 1]);
-        if u > v {
-            let b = h[k + 1];
-            a + (b - a) * u + (d - b) * v
-        } else {
-            let c = h[k + SIDE];
-            a + (c - a) * v + (d - c) * u
-        }
+        height(&self.heights, x, z)
     }
 
     /// Smoothed over a few metres, so that feet and speed do not jump between triangles.
@@ -266,15 +337,51 @@ impl Land {
 
     /// The water's surface over this point, when it is under water.
     pub fn water(&self, x: f32, z: f32) -> Option<f32> {
-        let d = (Vec2::new(x, z) - map::LAKE) / map::LAKE_SIZE;
-        let level = if d.length() < 1.25 {
+        let (k, u, v) = Self::cell(x, z);
+        let near = self.stream[k + usize::from(u > 0.5) + SIDE * usize::from(v > 0.5)];
+        let p = Vec2::new(x, z);
+        let within = |middle: Vec2, size: Vec2| ((p - middle) / size).length() < 1.25;
+        let level = if near != line::NONE {
+            self.banks[usize::from(near)].level
+        } else if within(map::LAKE, map::LAKE_SIZE) {
             map::LAKE_LEVEL
+        } else if within(map::TARN, map::TARN_SIZE) {
+            map::TARN_LEVEL
         } else if z > 600.0 {
             map::SEA_LEVEL
         } else {
             return None;
         };
         (self.height(x, z) < level).then_some(level)
+    }
+
+    /// The way a stream runs here, as a unit vector, or zero away from streams.
+    pub fn flow(&self, x: f32, z: f32) -> Vec2 {
+        let (k, u, v) = Self::cell(x, z);
+        let near = self.stream[k + usize::from(u > 0.5) + SIDE * usize::from(v > 0.5)];
+        if near == line::NONE {
+            return Vec2::ZERO;
+        }
+        let i = usize::from(near);
+        let same = |i: usize| self.banks.get(i).filter(|b| !b.first);
+        let (from, to) = match same(i + 1) {
+            Some(next) => (self.banks[i].at, next.at),
+            None if i > 0 => (self.banks[i - 1].at, self.banks[i].at),
+            None => return Vec2::ZERO,
+        };
+        (to - from).normalize_or_zero()
+    }
+
+    /// How strongly warm air rises over this ground while the sun is on it, 0..1: the parasol lifts there.
+    pub fn lifts(&self, x: f32, z: f32) -> f32 {
+        match self.cover(x, z) {
+            Cover::Burnt | Cover::RedRock => 1.0,
+            Cover::Rock | Cover::Scree | Cover::Chalk => 0.8,
+            Cover::Path | Cover::Sand | Cover::Shingle => 0.6,
+            Cover::Alp => 0.4,
+            Cover::Meadow => 0.15,
+            Cover::Forest | Cover::Marsh | Cover::Frost | Cover::Snow => 0.0,
+        }
     }
 
     /// Distance along the unit vector `dir` to the ground, None beyond `max`. Steps grow with the height above it.

@@ -111,7 +111,7 @@ impl Shapes<'_> {
             let push = c.normal * c.depth;
             // the push must not carry the shape into something it was clear of
             let blocked = self.sweep(&thin, push, |i| {
-                open(i) || shape::near(&self.solids[i], thin.pos, thin.half).dist < thin.radius
+                open(i) || shape::near(self.solid(i), thin.pos, thin.half).dist < thin.radius
             });
             let part = blocked.map_or(1.0, |h| h.t);
             out.pos += push * part;
