@@ -161,3 +161,60 @@ export const throgsNeck: Model = suspended(
   stiffened(12, 8.5),
   9,
 );
+
+/** Plate girders at both sides of the roadway and the pointed fairings that keep the wind off them. */
+function faired(kit: Kit, deck: Deck, [a, b]: P2): void {
+  // Sections across one side, clockwise seen from the far end: girder below, fairing out to its edge, top.
+  const section: readonly P2[] = [
+    [11.4, -3.5],
+    [12.6, -3.5],
+    [16, -1.8],
+    [12.6, -0.15],
+    [11.4, -0.15],
+  ];
+  for (const side of [-1, 1])
+    for (const [shape, step] of [
+      [kit.near("steelPale"), 20],
+      [kit.far("steelPale"), 130],
+    ] as const) {
+      const path = deck.path(a, b, step);
+      for (let i = 1; i < path.length; i++)
+        section.forEach((p, k) => {
+          const q = section[(k + 1) % section.length]!;
+          const at = ([x, y]: P2, [, h, z]: V3): V3 => [side * x, h + y, z];
+          const out: V3 = [side * (q[1] - p[1]), p[0] - q[0], 0];
+          shape.facing(
+            [at(p, path[i - 1]!), at(q, path[i - 1]!), at(q, path[i]!), at(p, path[i]!)],
+            out,
+          );
+        });
+    }
+  for (const [, y, z] of deck.path(a, b, 12))
+    kit.near("steelPale").box([0, y - 1.1, z], [23.4, 1, 0.5]);
+}
+
+export const whitestone: Model = suspended(
+  "whitestone",
+  { x: 11.6, low: 2.4, gap: 15, sag: 7, radius: 0.29, road: 22 },
+  (deck) => {
+    const y = deck.y(deck.stations[1]!);
+    return {
+      top: 115,
+      x: 13.2,
+      foot: [5, 9.6],
+      head: [3.8, 6.6],
+      // The round portal, and a strut under the deck.
+      struts: [
+        [97, 108, 111],
+        [y - 17, y - 12, y - 7],
+      ],
+      cap: [
+        [3.8, 6.6, 1],
+        [3, 5.2, 1.4],
+        [2, 3.4, 1.6],
+      ],
+    };
+  },
+  faired,
+  4,
+);
