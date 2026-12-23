@@ -257,3 +257,27 @@ export function createSpace(size: number) {
     },
   };
 }
+
+/** A copy of the coarse map with 129 for all water (1) that cannot be reached from the map's edge over water. */
+export function markLakes(cover: Uint8Array, side: number): Uint8Array<ArrayBuffer> {
+  const out = Uint8Array.from(cover, (kind) => (kind === 1 ? 129 : kind));
+  const open: number[] = [];
+  const visit = (at: number): void => {
+    if (out[at] !== 129) return;
+    out[at] = 1;
+    open.push(at);
+  };
+  for (let i = 0; i < side; i++) {
+    for (const at of [i, (side - 1) * side + i, i * side, i * side + side - 1]) visit(at);
+  }
+  for (let at = open.pop(); at !== undefined; at = open.pop()) {
+    const x = at % side;
+    for (let step = -1; step <= 1; step++) {
+      if (x + step < 0 || x + step >= side) continue;
+      visit(at + step);
+      if (at >= side) visit(at + step - side);
+      if (at < side * (side - 1)) visit(at + step + side);
+    }
+  }
+  return out;
+}

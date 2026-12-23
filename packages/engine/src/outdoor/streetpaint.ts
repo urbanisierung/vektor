@@ -81,7 +81,7 @@ export function createStreetPainter(
   const pipeline = (
     vs: string,
     fs: string,
-    kind: "whole" | "land" | "water" | "shade" | "light" | "mark",
+    kind: "whole" | "land" | "water" | "shade" | "light" | "tide" | "mark",
     marked = false,
   ): GPURenderPipeline => {
     const water: GPUBlendComponent = {
@@ -90,6 +90,11 @@ export function createStreetPainter(
     };
     const least: GPUBlendComponent = { operation: "min", srcFactor: "one", dstFactor: "one" };
     const most: GPUBlendComponent = { operation: "max", srcFactor: "one", dstFactor: "one" };
+    const ONLY = {
+      shade: GPUColorWrite.BLUE,
+      light: GPUColorWrite.ALPHA,
+      tide: GPUColorWrite.RED,
+    };
     const extreme = kind === "shade" ? least : most;
     const targets: GPUColorTargetState[] =
       kind === "whole"
@@ -99,12 +104,12 @@ export function createStreetPainter(
               { format: FORMAT, writeMask: 0 },
               { format: FORMAT, writeMask: 0 },
             ]
-          : kind === "shade" || kind === "light"
+          : kind === "shade" || kind === "light" || kind === "tide"
             ? [
                 { format: FORMAT, writeMask: 0 },
                 {
                   format: FORMAT,
-                  writeMask: kind === "shade" ? GPUColorWrite.BLUE : GPUColorWrite.ALPHA,
+                  writeMask: ONLY[kind],
                   blend: { color: extreme, alpha: extreme },
                 },
               ]
@@ -180,6 +185,7 @@ export function createStreetPainter(
     marks: pipeline("vs_road", "fs_marks", "land"),
     shore: pipeline("vs_shore", "fs_shore", "land"),
     foot: pipeline("vs_foot", "fs_foot", "shade"),
+    tide: pipeline("vs_tide", "fs_tide", "tide"),
     lamps: pipeline("vs_lamps", "fs_lamps", "light"),
   };
   const spotData = new ArrayBuffer(SPOTS * SPOT_BYTES);
@@ -321,6 +327,14 @@ export function createStreetPainter(
         if (tile.wallCount === 0) continue;
         use(tile);
         pieces(tile, tile.desc.wallCells, 0);
+      }
+    }
+    if (texel < 5) {
+      pass.setPipeline(m.tide);
+      for (const tile of near) {
+        if (tile.shoreCount === 0) continue;
+        use(tile);
+        pass.draw(6, tile.shoreCount);
       }
     }
     roads(m.lamps, STREETS);

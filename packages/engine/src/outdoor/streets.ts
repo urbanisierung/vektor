@@ -12,8 +12,9 @@ import {
 import { frustumPlanes } from "../renderer/cull";
 import { type Drawer } from "../renderer/drawer";
 import { createStreetPainter, PAINT_FORMAT } from "./streetpaint";
-import { BORDER, createPages, FINEST, PAGE, type Page } from "./streetplan";
+import { BORDER, createPages, FINEST, markLakes, PAGE, type Page } from "./streetplan";
 import shadeShader from "./streets.wgsl?raw";
+import pagesShader from "./streets_pages.wgsl?raw";
 import { type Scene } from "./scene";
 import { type Ground } from "./terrain";
 
@@ -77,7 +78,13 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       size: 16,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    const painter = createStreetPainter(device, TEXELS, tier.words, known, pages.touch);
+    const painter = createStreetPainter(
+      device,
+      TEXELS,
+      tier.words,
+      markLakes(known, 2049),
+      pages.touch,
+    );
     return {
       ground,
       texture,
@@ -166,7 +173,7 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
   return {
     /** Takes the place of the ground's own paint, see terrain.ts. */
     paint: {
-      shader: shadeShader,
+      shader: pagesShader + shadeShader,
       get layout(): GPUBindGroupLayout {
         return layoutOf();
       },

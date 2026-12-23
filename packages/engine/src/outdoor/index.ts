@@ -14,6 +14,8 @@ import { createCity } from "./city";
 import { createDecks } from "./decks";
 import { createCrowd } from "./crowd";
 import { createGrass } from "./grass";
+import { createHarbour } from "./harbour";
+import { createQuays } from "./quays";
 import { type Scene } from "./scene";
 import { createSkin } from "./skin";
 import { createStreets } from "./streets";
@@ -38,6 +40,8 @@ export function createOutdoor(
   const skin = createSkin(ctx, scene);
   const city = createCity(ctx, scene, stats);
   const decks = createDecks(ctx, scene, stats, () => terrain.ground ?? town.ground);
+  const quays = createQuays(ctx, scene, stats, () => town.ground);
+  const harbour = createHarbour(ctx, scene, stats, streets);
   const crowd = createCrowd(ctx, scene, camera, stats);
   const feature: Feature = {
     name: "outdoor",
@@ -53,6 +57,8 @@ export function createOutdoor(
       water.destroy();
       city.destroy();
       decks.destroy();
+      quays.destroy();
+      harbour.destroy();
       crowd.destroy();
       beyond.destroy();
       grass.destroy();
@@ -70,6 +76,7 @@ export function createOutdoor(
       beyond.set(paved ? null : desc);
       town.set(paved);
       streets.set(town.ground);
+      harbour.set(paved !== null);
     },
     /** Null without a terrain. */
     get ground() {
@@ -79,13 +86,13 @@ export function createOutdoor(
     addWater: water.add,
     addCityBlock: city.add,
     addStreetTile(desc: StreetTileDesc): StreetTile {
-      const painted = streets.add(desc);
-      if (desc.decks.length === 0) return painted;
-      const raised = decks.add(desc);
+      harbour.add(desc);
+      const parts = [streets.add(desc)];
+      if (desc.decks.length > 0) parts.push(decks.add(desc));
+      if (desc.shores.length > 0) parts.push(quays.add(desc));
       return {
         remove() {
-          painted.remove();
-          raised.remove();
+          for (const part of parts) part.remove();
         },
       };
     },

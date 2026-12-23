@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 import { lookAt, mat4, multiply, perspective } from "../math";
 import { frustumPlanes } from "../renderer/cull";
-import { createPages, createSpace, entryOf, FINEST, NONE, pageSize, TABLE } from "./streetplan";
+import {
+  createPages,
+  createSpace,
+  entryOf,
+  FINEST,
+  markLakes,
+  NONE,
+  pageSize,
+  TABLE,
+} from "./streetplan";
 
 const HALF = 20480;
 function viewFrom(eye: [number, number, number], at: [number, number, number]) {
@@ -88,4 +97,10 @@ describe("space in a buffer", () => {
     space.give(b, 30);
     expect(space.largest).toBe(100);
   });
+});
+
+it("water with no way to the edge of the map is a lake", () => {
+  const cover = [2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2];
+  const out = markLakes(new Uint8Array(cover), 5);
+  expect([out[1], out[7], out[16], out[17], out[0]]).toEqual([1, 1, 129, 129, 2]);
 });

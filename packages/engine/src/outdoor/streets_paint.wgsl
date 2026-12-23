@@ -87,7 +87,7 @@ fn slabs(p: vec2f, size: f32) -> vec3f {
   let cell = vec2i(floor(p / size));
   let own = mix(0.5, hash2(cell), 1.0 - smoothstep(0.3, 1.0, spot.texel / size));
   let joint = max(lines(p.x, size, 0.03), lines(p.y, size, 0.03));
-  let c = 0.25 * (0.87 + 0.1 * own + 0.34 * (grains(p, 7.0) - 0.5) + 0.12 * (grains(p, 0.6) - 0.5));
+  let c = 0.215 * (0.87 + 0.1 * own + 0.34 * (grains(p, 7.0) - 0.5) + 0.12 * (grains(p, 0.6) - 0.5));
   // Old chewing gum.
   let gum = step(0.985, hash2(vec2i(floor(p * 7.0)))) * (1.0 - smoothstep(0.08, 0.2, spot.texel));
   return vec3f(1.0, 0.965, 0.9) * c * (1.0 - 0.35 * joint) * (1.0 - 0.45 * gum);
@@ -107,7 +107,7 @@ fn lots(p: vec2f) -> vec3f {
   let q = vec2f(p.x * 0.88 + p.y * 0.48, p.y * 0.88 - p.x * 0.48);
   let kind = mix(0.5, hash2(vec2i(floor(q / vec2f(9.0, 17.0)))), 1.0 - smoothstep(4.0, 14.0, spot.texel));
   let worn = grains(p, 38.0);
-  let hard = mix(asphalt(p, 1.0) * 1.35, slabs(p, 3.0) * 0.78, smoothstep(0.35, 0.65, 0.55 * kind + 0.45 * worn));
+  let hard = mix(asphalt(p, 1.0) * 1.35, slabs(p, 3.0) * 0.7, smoothstep(0.35, 0.65, 0.55 * kind + 0.45 * worn));
   return hard;
 }
 fn yard(p: vec2f) -> vec3f {
@@ -137,7 +137,18 @@ fn area_at(q: vec2i) -> u32 {
   if any(q < vec2i(0)) || any(q > vec2i(2048)) {
     return 1u;
   }
-  return textureLoad(cover_map, q, 0).r;
+  return textureLoad(cover_map, q, 0).r & 127u;
+}
+// Water that no way leads to from the sea lies as high as its park, see markLakes. Near a shore the coarse map is
+// often off by one.
+fn inland(p: vec2f) -> f32 {
+  let q = vec2i(round((p + HALF) / 20.0));
+  for (var k = 0; k < 9; k++) {
+    if textureLoad(cover_map, clamp(q + vec2i(k % 3, k / 3) - 1, vec2i(0), vec2i(2048)), 0).r == 1u {
+      return 0.0;
+    }
+  }
+  return 1.0;
 }
 @fragment
 fn fs_page(in: Flat) -> Paint {
@@ -297,7 +308,11 @@ fn vs_area(@builtin(vertex_index) v: u32) -> Covered {
 }
 @fragment
 fn fs_area(in: Covered) -> Paint {
-  return cover_look(in.kind & 0xffu, in.p, in.kind >> 8u);
+  var out = cover_look(in.kind & 0xffu, in.p, in.kind >> 8u);
+  if (in.kind & 0xffu) == 1u {
+    out.more.g = inland(in.p);
+  }
+  return out;
 }
 
 // ---- lines: a box around a piece from a to b, `reach` metres wider on all sides ----
@@ -748,6 +763,17 @@ fn fs_shore(in: Line) -> Paint {
   let edge = 1.0 - smoothstep(0.0, spot.texel, d - 0.55);
   let c = mix(vec3f(0.25, 0.24, 0.22), vec3f(0.14, 0.11, 0.085), f32(kind == 7u)) * (0.7 + 0.6 * grains(in.p, 1.3));
   return paint(c, 0.85, 0.45, edge * inland);
+}
+
+// How near the shore the water is, 0..1 over TIDE metres, in place of its roughness. Blended by the greater one.
+const TIDE = 12.0;
+@vertex
+fn vs_tide(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  return line(v, spot.shores + i * 3u, TIDE, 0.0, TIDE);
+}
+@fragment
+fn fs_tide(in: Line) -> Paint {
+  return Paint(vec4f(0.0), vec4f(saturate(1.0 - off(in) / TIDE), 0.0, 0.0, 0.0));
 }
 
 // ---- street lamps: only the light they lay on the ground ----

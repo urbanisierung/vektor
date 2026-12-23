@@ -1,17 +1,7 @@
 // What a city's ground looks like at a pixel: the pages that streets_paint.wgsl has painted, read where the table
 // says, with fine grain, wet, snow and the light of street lamps on top. After terrain.wgsl's vertices and the helpers of
 // surface.wgsl; stands in for terrain_shade.wgsl.
-struct Pages {
-  bias: f32, // of the footprint, see streetplan.ts
-  side: f32, // texels of the texture
-  across: u32, // pages a side
-  lamps: f32, // 0..1 how far the street lamps are on
-}
 @group(1) @binding(4) var ground_map: texture_2d_array<f32>;
-@group(3) @binding(0) var pages: texture_2d_array<f32>;
-@group(3) @binding(1) var page_sampler: sampler;
-@group(3) @binding(2) var<storage, read> page_table: array<u32>;
-@group(3) @binding(3) var<uniform> paging: Pages;
 
 const MATERIAL = 0u;
 var<private> material: MaterialData;
@@ -47,55 +37,6 @@ fn vary(in: GroundVertex) -> Varying {
   return out;
 }
 
-// ---- pages ----
-const PAGE_LEVELS = 10u;
-const PAGE_TEXELS = 256.0;
-const PAGE_BORDER = 8.0;
-const FINEST_TEXEL = 0.0625;
-const MAP_HALF = 20480.0;
-
-struct Painted {
-  look: vec4f,
-  more: vec4f,
-}
-fn page_read(level: u32, entry: u32, q: vec2f, dx: vec2f, dy: vec2f) -> Painted {
-  let slot = entry & 0xffu;
-  let corner = vec2f(vec2u(slot % paging.across, slot / paging.across)) * (PAGE_TEXELS + 2.0 * PAGE_BORDER);
-  let at = (corner + PAGE_BORDER + fract(q) * PAGE_TEXELS) / paging.side;
-  let k = 1.0 / (FINEST_TEXEL * f32(1u << level) * paging.side);
-  return Painted(textureSampleGrad(pages, page_sampler, at, 0, dx * k, dy * k),
-    textureSampleGrad(pages, page_sampler, at, 1, dx * k, dy * k));
-}
-// The pages around xz, by the pixel's footprint there: the finest ones that are here, faded into the next.
-fn painted(xz: vec2f, dx: vec2f, dy: vec2f) -> Painted {
-  let a = length(dx);
-  let b = length(dy);
-  let wide = max(min(a, b), max(a, b) * 0.25) * paging.bias;
-  let lod = clamp(log2(max(wide, 1e-5) / FINEST_TEXEL), 0.0, f32(PAGE_LEVELS - 1u));
-  var out = Painted(vec4f(0.3, 0.3, 0.3, 0.0), vec4f(0.9, 0.5, 1.0, 0.0));
-  var found = 0u;
-  let first = u32(lod);
-  let fade = smoothstep(0.55, 1.0, fract(lod));
-  for (var level = first; level < PAGE_LEVELS; level++) {
-    let q = (xz + MAP_HALF) / (PAGE_TEXELS * FINEST_TEXEL * f32(1u << level));
-    let page = vec2u(max(q, vec2f(0.0)));
-    let entry = page_table[(level * 64u + (page.y & 63u)) * 64u + (page.x & 63u)];
-    if entry == 0xffffffffu || (entry >> 8u) != (page.x | (page.y << 12u)) {
-      continue;
-    }
-    let here = page_read(level, entry, q, dx, dy);
-    if found == 1u {
-      return Painted(mix(out.look, here.look, fade), mix(out.more, here.more, fade));
-    }
-    out = here;
-    found = 1u;
-    if level != first || fade <= 0.0 {
-      break;
-    }
-  }
-  return out;
-}
-
 // A little snow lies first on lawns, last where cars drive.
 fn snow_on(soft: f32, xz: vec2f) -> f32 {
   if day.lying <= 0.0 {
@@ -111,16 +52,23 @@ fn bumps(p: vec2f, size: f32) -> vec2f {
   return vec2f(h - noise(q + vec2f(e, 0.0)), h - noise(q + vec2f(0.0, e))) / e;
 }
 
+// Lakes in parks lie higher than the harbour: still water, painted on the ground.
+fn pond_tilt(xz: vec2f, foot: f32) -> vec2f {
+  let way = vec2f(g.time * 0.31, g.time * 0.17);
+  return (1.0 - smoothstep(0.1, 0.6, foot)) * 0.03 * (bumps(xz + way, 0.7) + bumps(xz * 0.8 - way, 2.1));
+}
+
 fn surface(in: Varying) -> Surface {
   let dx = dpdx(in.world.xz);
   let dy = dpdy(in.world.xz);
   let geo = normalize(in.normal);
   let xz = in.world.xz;
   let ground = painted(xz, dx, dy);
-  if ground.look.a > 0.5 {
-    discard; // here the water shows, which lies below
-  }
   material = materials[0];
+  let lake = ground.look.a > 0.5;
+  if lake && (ground.more.g < 0.6 || in.world.y < 2.5) {
+    discard; // here the harbour shows, which lies below
+  }
   var base = ground.look.rgb * ground.look.rgb;
   var rough = ground.more.r;
   let soft = ground.more.g;
@@ -155,14 +103,20 @@ fn surface(in: Varying) -> Surface {
     let warm = mix(vec3f(1.0, 0.86, 0.68), vec3f(1.0, 0.6, 0.27), smoothstep(0.55, 0.7, noise(xz / 330.0)));
     material.emissive = base * warm * ground.more.a * paging.lamps * 0.75;
   }
-  let n = normalize(geo + vec3f(tilt.x, 0.0, tilt.y));
+  if lake {
+    base = ground.look.rgb * ground.look.rgb * 0.8;
+    rough = 0.13;
+    tilt = pond_tilt(xz, foot);
+    material.emissive = vec3f(0.0);
+  }
+  let n = normalize(select(geo, vec3f(0.0, 1.0, 0.0), lake) + vec3f(tilt.x, 0.0, tilt.y));
   var out: Surface;
   out.base = min(base, vec3f(0.95));
   out.metallic = 0.0;
   out.normal = n;
   out.roughness = widen(clamp(rough, 0.05, 1.0), dpdx(n), dpdy(n));
-  out.f0 = vec3f(0.04);
-  out.occlusion = ground.more.b;
+  out.f0 = vec3f(select(0.04, 0.02, lake));
+  out.occlusion = select(ground.more.b, 1.0, lake);
   out.coat_roughness = 0.05;
   out.puddle = 0.0;
   return out;
