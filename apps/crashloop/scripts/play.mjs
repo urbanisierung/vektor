@@ -29,13 +29,15 @@ let page;
 const picture = async (name) => {
   await page.evaluate(async () => {
     window.drawing = true;
-    await new Promise((done) => (window.frames = { left: 5, done }));
+    await new Promise((done) => (window.budget = { left: 5, held: [], done }));
     await window.device?.queue.onSubmittedWorkDone();
   });
   await page.screenshot({ path: join(out, `${name}.png`), timeout: 60_000 });
   await page.evaluate(() => {
+    const { held } = window.budget;
     window.drawing = false;
-    window.release();
+    window.budget = undefined;
+    for (const call of held) requestAnimationFrame(call);
   });
 };
 /** Waits for words anywhere in a part of the page. */
@@ -82,30 +84,39 @@ try {
   page.on("console", (m) => m.type() === "error" && failures.push(m.text()));
   await page.addInitScript(() => {
     window.drawing = false;
-    const submit = GPUQueue.prototype.submit;
-    GPUQueue.prototype.submit = function (list) {
-      if (window.drawing) submit.call(this, list);
-    };
+    // What is dispatched before the first draw paints the surfaces, and is let through.
+    let loading = true;
+    for (const [pass, methods] of [
+      [GPURenderPassEncoder, ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"]],
+      [GPUComputePassEncoder, ["dispatchWorkgroups", "dispatchWorkgroupsIndirect"]],
+    ]) {
+      for (const name of methods) {
+        const real = pass.prototype[name];
+        pass.prototype[name] = function (...args) {
+          if (name.startsWith("draw")) loading = false;
+          if (window.drawing || loading) real.apply(this, args);
+        };
+      }
+    }
     const request = GPUAdapter.prototype.requestDevice;
     GPUAdapter.prototype.requestDevice = async function (...args) {
       return (window.device = await request.apply(this, args));
     };
     const next = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (call) => {
-      const { frames } = window;
-      if (frames && frames.left-- <= 0) {
-        window.release = () => {
-          window.frames = undefined;
-          next(call);
-        };
-        frames.done();
-        return 0;
-      }
-      return next(call);
+      const { budget } = window;
+      if (!budget || budget.left-- > 0) return next(call);
+      // The terminal asks for frames, too: every call is kept.
+      budget.held.push(call);
+      budget.done();
+      return 0;
     };
   });
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&fixed&example`);
-  await page.click("#hud .menu .play", { timeout: 60_000 });
+  await page.locator("#hud .menu .play").waitFor({ timeout: 60_000 });
+  // Shadows of lamps are drawn once, in the first frames. Without them the world stays black.
+  await picture("menu");
+  await page.click("#hud .menu .play");
 
   // The desk is in front of the player; walk until the terminal can be used.
   await page.keyboard.down("KeyW");
