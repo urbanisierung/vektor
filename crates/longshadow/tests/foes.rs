@@ -141,8 +141,9 @@ fn a_ball_hangs_in_the_shade() {
 
 #[test]
 fn a_roller_topples_on_a_wall() {
-    // The house of the yard stands at x 120, z -3.
+    // The house of the yard stands at x 120, z -3, in the Quarter: dark until the hour has struck.
     let mut walk = Walk::new(120.0, 14.0);
+    walk.world.flags.set(flags::HOUR_STRUCK, true);
     let from = Vec3::new(120.0, Y, 16.0);
     walk.world.foes.put(Foe::new(Kind::Roller, from, 0.0));
     walk.world.foes.list[0].act = act::MOVE + moves::CHARGE;
@@ -236,7 +237,7 @@ fn each_bell_warden_falls_to_its_own_trick() {
     let mut bad = Vec::new();
     for bell in 0..6 {
         for skill in [0.0, 0.7, 1.0] {
-            let (won, time, embers) = fights(|| arena(bell), skill, 60 * 420);
+            let (won, time, embers) = fights(|| arena(bell), skill, 60 * 200);
             println!(
                 "{:?} skill {skill}: {won}/16 won, {time:.0} s, {embers:.1} embers",
                 Hour::from_u8(bell as u8)

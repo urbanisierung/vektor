@@ -352,7 +352,7 @@ impl Foes {
             let looks = (now.tick + i as u32).is_multiple_of(LOOKS);
             if looks && (foe.act != act::BROKEN || foe.since < 400) {
                 let was = foe.held;
-                foe.held = !now.lit(foe.heart());
+                foe.held = foe.shaded(now);
                 if was && !foe.held && foe.kind == Kind::Bell {
                     bells::woke(&mut foe);
                 }
@@ -587,6 +587,19 @@ impl Foes {
 const PULL: f32 = 7.0;
 
 impl Foe {
+    /// Shade holds it when its works lie in it; that of a planted parasol also when it falls on a part of them,
+    /// because Tam cannot plant it inside the machine.
+    fn shaded(&self, now: &Now<'_>) -> bool {
+        let heart = self.heart();
+        let near = |foot: Vec3| flat(foot - self.pos).length() < self.spec().radius + 1.6;
+        let wide = self.spec().radius * 0.6;
+        !now.lit(heart)
+            || now.lights.canopy.is_some_and(near)
+                && [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z]
+                    .iter()
+                    .any(|side| !now.lit(heart + *side * wide))
+    }
+
     /// Whether a ball of this radius touches its body.
     pub fn touched(&self, at: Vec3, radius: f32) -> bool {
         let spec = self.spec();
