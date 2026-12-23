@@ -14,6 +14,7 @@ import {
   HeroBit,
   LIGHT_AT,
   MAX_FOES,
+  UseKind,
   Light,
   World,
 } from "@vektor/longshadow-wasm";
@@ -42,6 +43,8 @@ export interface Host {
   shot?(name: string): Promise<void>;
 }
 
+/** Ticks between two lines about a fight; 0 for silence. `TRACE=120 npx vp test run src/whole/routes`. */
+const TRACE = Number((globalThis as { process?: { env: Record<string, string> } }).process?.env["TRACE"] ?? 0);
 const BYE = "I must go on.";
 const TURN = 2 * Math.PI;
 export const seconds = (s: number): number => Math.round(s * 60);
@@ -99,6 +102,13 @@ export function createPilot(host: Host, nav: Nav) {
     for (let t = 0; t < most; t++) {
       if (f[o]! !== kind || f[o + Foe.act]! === FoeAct.broken) return;
       if (Math.hypot(f[o + 1]! - f[0]!, f[o + 3]! - f[2]!) > 40) return;
+      if (TRACE && t % TRACE === 0) {
+        const at = (k: number): string => [f[k]!, f[k + 1]!, f[k + 2]!].map((v) => v.toFixed(1)).join();
+        host.say(
+          `  foe ${at(o + 1)} act ${f[o + Foe.act]} since ${f[o + Foe.since]!.toFixed(1)} health ${f[o + Foe.health]!.toFixed(2)}` +
+            ` held ${f[o + Foe.held]} | she ${at(0)} act ${act()} embers ${f[Hero.embers]} breath ${f[Hero.breath]!.toFixed(2)} lock ${f[Hero.lock]} bits ${f[Hero.bits]}`,
+        );
+      }
       await step(host.fight(i, ticks));
     }
     throw new Error(`warden ${kind} still stands after ${most / 60} s`);
@@ -128,6 +138,17 @@ export function createPilot(host: Host, nav: Nav) {
   const must = async (x: number, z: number, reach?: Reach): Promise<void> => {
     if (await go(x, z, reach)) return;
     throw new Error(`cannot get to ${x.toFixed(1)}, ${z.toFixed(1)}: stands at ${pos().map((v) => v.toFixed(1))}, act ${act()}`);
+  };
+
+  /** The stick towards a point for so long, softer the nearer she is. */
+  const steer = async (x: number, z: number, n: number, buttons = 0): Promise<void> => {
+    for (let i = 0; i < n; i++)
+      await step({ y: Math.min(1, off(x, z) / 1.2), yaw: facing(x, z), buttons });
+  };
+  /** One jump that comes down there. */
+  const hop = async (x: number, z: number): Promise<void> => {
+    await steer(x, z, 25, Button.jump);
+    await steer(x, z, 70);
   };
 
   /** Over land, round everything, fighting what comes too near. */
@@ -172,6 +193,13 @@ export function createPilot(host: Host, nav: Nav) {
     throw new Error(`never arrives at ${x}, ${z}: ${pos().map((v) => v.toFixed(1))}`);
   };
 
+  /** Sits down here, warm again; whoever falls wakes at the last such place. */
+  const rest = async (what: string): Promise<void> => {
+    await wait(4);
+    if (f[Hero.use] !== UseKind.rest) throw new Error(`no rest ${what}, at ${pos()}`);
+    await press(Button.use, 40);
+    host.say(`${(ticks / 3600).toFixed(1)} min  rests ${what}, ${f[Hero.embers]} embers`);
+  };
   const lamp = async (on: boolean): Promise<void> => {
     if (f[Hero.lamp]! > 0 !== on) await press(Button.lamp, 10);
     if (f[Hero.lamp]! > 0 !== on) throw new Error(`the lamp does not go ${on ? "on" : "off"}`);
@@ -214,7 +242,7 @@ export function createPilot(host: Host, nav: Nav) {
 
   return {
     host, nav, f, said, heard,
-    pos, act, off, step, wait, until, press, facing, danger, fight, go, must, walk, lamp, turn, converse, meet,
+    pos, act, off, step, wait, until, press, facing, danger, fight, steer, hop, go, must, walk, rest, lamp, turn, converse, meet,
     has: (flag: number) => host.has(flag),
     safe: () => (f[Hero.bits]! & HeroBit.safe) !== 0,
     need(what: string, ...flags: number[]) {

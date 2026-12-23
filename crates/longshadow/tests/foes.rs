@@ -270,6 +270,24 @@ fn a_bell_warden_is_whole_again_when_she_leaves_and_sets_its_flag_when_broken() 
 }
 
 #[test]
+fn a_bell_warden_broken_in_the_light_counts_at_once() {
+    for bell in 0..6 {
+        let mut walk = arena(bell);
+        walk.go(STILL, 150);
+        let foe = &mut walk.world.foes.list[0];
+        (foe.act, foe.since, foe.held, foe.health) = (act::OPEN, 0, false, 0.01);
+        walk.world.hero.pos = foe.pos + Vec3::Z * (foe.spec().radius + 0.8);
+        walk.world.hero.yaw = 0.0;
+        for _ in 0..40 {
+            walk.go(held(STILL, button::STRIKE), 1);
+            walk.go(STILL, 1);
+        }
+        let flags = &walk.world.flags;
+        assert!(flags.get(flags::BELL_WARDENS + bell as u16), "{bell}");
+    }
+}
+
+#[test]
 #[ignore = "prints a fight: KIND=2 SKILL=1"]
 fn trace() {
     let n = |k: &str, or: f32| std::env::var(k).map_or(or, |v| v.parse().unwrap());

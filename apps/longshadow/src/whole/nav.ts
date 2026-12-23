@@ -146,6 +146,8 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
   };
   return {
     height,
+    /** As in `Valley`. */
+    held: valley.held,
     find,
     /** Somebody got stuck there: go another way. */
     avoid: (x: number, z: number) => void (shut[cell(z) * SIDE + cell(x)] = 1),

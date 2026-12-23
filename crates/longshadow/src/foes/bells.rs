@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     hero::{Act, HEIGHT, Hero},
-    light::Hour,
+    light::{Hour, Light},
     maths::sqrt,
     now::Now,
 };
@@ -238,8 +238,17 @@ fn fight(foe: &mut Foe, now: &Now<'_>, hero: &Hero, bright: bool, asks: &mut Ask
         Hour::Held => {
             if phase(foe) > 0 && foe.count >= TURNS && !now.light.turning() {
                 foe.count = 0;
-                // Round the clock, but never into the night: nothing would move.
-                asks.turn = Hour::from_u8((now.light.to as u8 + 1) % 5);
+                // Round the clock, but only to where light still reaches it: it would hold itself.
+                asks.turn = (1..5)
+                    .filter_map(|i| Hour::from_u8((now.light.to as u8 + i) % 5))
+                    .find(|to| {
+                        let light = Light {
+                            from: *to,
+                            to: *to,
+                            left: 0,
+                        };
+                        light.open(now.valley, foe.heart(), now.lights)
+                    });
             }
             Some([moves::SWEEP, moves::DROP, moves::RING][usize::from(foe.count) % 3])
         }
