@@ -48,3 +48,8 @@ test("releasing lifts every finger", () => {
   releaseTouch();
   expect(touch).toEqual({ steer: 0, throttle: 0, brake: 0, buttons: 0, lookBack: false });
 });
+
+test("a thumb near the screen edge still reaches full lock towards it", () => {
+  expect(drag(30, 6, 56, 24)).toEqual({ anchor: 30, steer: -1 });
+  expect(drag(30, 86, 56, 24).steer).toBe(1);
+});

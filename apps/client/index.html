@@ -593,13 +593,29 @@
         scale: 0.65;
         transform-origin: bottom;
       }
-      #hud.touching .notice {
+      #hud.touching:not(.in-menu) .notice {
         bottom: auto;
         top: 40%;
         max-width: 14rem;
       }
       /* Upright, the pedals need the bottom: the gauge moves above them. */
       @media (orientation: portrait) {
+        .touchpad .extras {
+          display: grid;
+          grid-template-columns: auto auto;
+        }
+        #hud.touching .clock {
+          left: auto;
+          right: 0.5rem;
+          translate: none;
+          top: 6.5rem;
+        }
+        #hud.touching .feed {
+          top: 11rem;
+        }
+        #hud.touching .drift {
+          top: 14rem;
+        }
         #hud.touching .gauge {
           left: auto;
           right: 0.5rem;

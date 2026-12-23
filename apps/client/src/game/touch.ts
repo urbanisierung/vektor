@@ -14,11 +14,18 @@ export function releaseTouch(): void {
 const RANGE = 56;
 
 /** Steering from a thumb that came down at `anchor`. Past full lock the anchor follows. */
-export function drag(anchor: number, x: number, range: number): { anchor: number; steer: number } {
-  const moved = Math.max(anchor, x - range);
-  const next = Math.min(moved, x + range);
-  return { anchor: next, steer: (x - next) / range };
+export function drag(
+  anchor: number,
+  x: number,
+  range: number,
+  leftRange = range,
+): { anchor: number; steer: number } {
+  const next = Math.min(Math.max(anchor, x - range), x + leftRange);
+  return { anchor: next, steer: (x - next) / (x < next ? leftRange : range) };
 }
+
+/** Shortest travel to the left, for a thumb that came down next to the screen edge. */
+const MIN_RANGE = 24;
 
 const TEMPLATE = `
 <div class="steer" data-hold="steer" aria-label="Steer: drag left or right"><i><b></b></i><span>◀ steer ▶</span></div>
@@ -73,6 +80,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
   const knob = ring.querySelector<HTMLElement>("b")!;
   let thumb: number | null = null;
   let anchor = 0;
+  let leftRange = RANGE;
 
   const release = (): void => {
     for (const [control, down] of fingers) {
@@ -85,7 +93,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
   };
 
   const steer = (x: number): void => {
-    const next = drag(anchor, x, RANGE);
+    const next = drag(anchor, x, RANGE, leftRange);
     anchor = next.anchor;
     touch.steer = next.steer;
     ring.style.left = `${anchor - zone.getBoundingClientRect().left}px`;
@@ -95,6 +103,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
     if (thumb !== null) return;
     thumb = e.pointerId;
     anchor = e.clientX;
+    leftRange = Math.min(RANGE, Math.max(MIN_RANGE, e.clientX));
     zone.setPointerCapture(e.pointerId);
     zone.classList.add("down");
     ring.style.top = `${e.clientY - zone.getBoundingClientRect().top}px`;
@@ -113,24 +122,37 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
     zone.addEventListener(type, lift);
   }
 
+  const hold = (control: HTMLElement, finger: number, on: boolean): void => {
+    const down = fingers.get(control)!;
+    if (down.has(finger) === on) return;
+    if (on) down.add(finger);
+    else down.delete(finger);
+    control.classList.toggle("down", down.size > 0);
+    HOLDS[control.dataset["hold"]!]!(down.size > 0);
+  };
   for (const control of el.querySelectorAll<HTMLElement>("button[data-hold]")) {
-    const down = new Set<number>();
-    fingers.set(control, down);
-    const apply = (): void => {
-      control.classList.toggle("down", down.size > 0);
-      HOLDS[control.dataset["hold"]!]!(down.size > 0);
-    };
+    fingers.set(control, new Set());
     control.addEventListener("pointerdown", (e) => {
-      down.add(e.pointerId);
       control.setPointerCapture(e.pointerId);
-      apply();
+      hold(control, e.pointerId, true);
     });
-    const up = (e: PointerEvent): void => {
-      if (down.delete(e.pointerId)) apply();
-    };
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-      control.addEventListener(type, up);
+      control.addEventListener(type, (e) => hold(control, e.pointerId, false));
     }
+  }
+  // A thumb on the gas rolls onto drift or boost and keeps the gas.
+  const gas = el.querySelector<HTMLElement>('[data-hold="gas"]')!;
+  const beside = [...el.querySelectorAll<HTMLElement>('[data-hold="drift"], [data-hold="boost"]')];
+  gas.addEventListener("pointermove", (e) => {
+    if (!fingers.get(gas)!.has(e.pointerId)) return;
+    const over = el.ownerDocument.elementFromPoint(e.clientX, e.clientY);
+    for (const control of beside) hold(control, e.pointerId, control === over);
+  });
+  const roll = (e: PointerEvent): void => {
+    for (const control of beside) hold(control, e.pointerId, false);
+  };
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+    gas.addEventListener(type, roll);
   }
   el.querySelector(".pause")!.addEventListener("pointerup", pause);
   // A long press must not open the browser's menu over the pedals.
