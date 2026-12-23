@@ -54,6 +54,17 @@ interface Entry {
   tide: number;
 }
 
+const attribute = (
+  shaderLocation: number,
+  offset: number,
+  format: GPUVertexFormat,
+): GPUVertexAttribute => ({ shaderLocation, offset: offset * 4, format });
+const attachment = (texture: GPUTexture): GPURenderPassColorAttachment => ({
+  view: texture.createView(),
+  loadOp: "load",
+  storeOp: "store",
+});
+
 function boxOf({ vertices }: MeshData): number[] {
   const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (let o = 0; o < vertices.length; o += VERTEX_FLOATS) {
@@ -156,11 +167,6 @@ export function createWater(
     const pipelineLayout = device.createPipelineLayout({
       bindGroupLayouts: [ctx.globalsLayout, layout],
     });
-    const attribute = (
-      shaderLocation: number,
-      offset: number,
-      format: GPUVertexFormat,
-    ): GPUVertexAttribute => ({ shaderLocation, offset: offset * 4, format });
     const vertices: GPUVertexBufferLayout = {
       arrayStride: VERTEX_WORDS * 4,
       attributes: [
@@ -221,6 +227,15 @@ export function createWater(
   let drawDesc: GPURenderPassDescriptor;
   let underDesc: GPURenderPassDescriptor;
 
+  function buffer(label: string, bytes: ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer {
+    const b = device.createBuffer({
+      label,
+      size: Math.max(bytes.byteLength, 4),
+      usage: usage | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(b, 0, bytes);
+    return b;
+  }
   /** All level water, then all falls, in one pair of buffers; the sea has no vertices. */
   function build(): void {
     built = all.length;
@@ -254,15 +269,6 @@ export function createWater(
     }
     buffers?.vertices.destroy();
     buffers?.indices.destroy();
-    const buffer = (label: string, bytes: ArrayBufferView<ArrayBuffer>, usage: number) => {
-      const b = device.createBuffer({
-        label,
-        size: Math.max(bytes.byteLength, 4),
-        usage: usage | GPUBufferUsage.COPY_DST,
-      });
-      device.queue.writeBuffer(b, 0, bytes);
-      return b;
-    };
     buffers = {
       vertices: buffer("water vertices", vertexData, GPUBufferUsage.VERTEX),
       indices: buffer("water indices", indexData, GPUBufferUsage.INDEX),
@@ -348,8 +354,7 @@ export function createWater(
     const { waves, sampler, uniforms, layout } = made!;
     const { ground: g } = ground;
     if (!targets || !g) return;
-    if (!copy || copy.width !== targets.width || copy.height !== targets.height) {
-      copy?.destroy();
+    if (!copy) {
       copy = device.createTexture({
         label: "behind the water",
         format: "rgba16float",
@@ -357,6 +362,12 @@ export function createWater(
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       });
       group = undefined;
+      drawDesc = {
+        label: "water",
+        colorAttachments: [attachment(targets.hdr), attachment(targets.velocity)],
+        depthStencilAttachment: { view: targets.depth.createView(), depthReadOnly: true },
+      };
+      underDesc = { label: "under water", colorAttachments: [attachment(targets.hdr)] };
     }
     if (!group || groupGround !== ground.version) {
       groupGround = ground.version;
@@ -436,18 +447,8 @@ export function createWater(
     },
     resize(next: Targets): void {
       targets = next;
-      group = undefined;
-      const attachment = (texture: GPUTexture): GPURenderPassColorAttachment => ({
-        view: texture.createView(),
-        loadOp: "load",
-        storeOp: "store",
-      });
-      drawDesc = {
-        label: "water",
-        colorAttachments: [attachment(next.hdr), attachment(next.velocity)],
-        depthStencilAttachment: { view: next.depth.createView(), depthReadOnly: true },
-      };
-      underDesc = { label: "under water", colorAttachments: [attachment(next.hdr)] };
+      copy?.destroy();
+      copy = undefined;
     },
     update({ dt }: Frame): void {
       if (all.length === 0 || !targets || !ground.ground) return;

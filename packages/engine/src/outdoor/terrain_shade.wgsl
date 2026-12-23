@@ -187,8 +187,8 @@ fn surface(in: Varying) -> Surface {
     let both = pair_at(ground_at(q) + wander);
     let v = normalize(g.camera - in.world);
     // The pattern grows with distance instead of repeating: at most two sizes at a time.
-    let huge = smoothstep(150.0, 420.0, d);
-    let grown = select(smoothstep(22.0, 70.0, d), huge, huge > 0.0);
+    let huge = smoothstep(380.0, 950.0, d);
+    let grown = select(smoothstep(28.0, 90.0, d), huge, huge > 0.0);
     let sizes = select(vec2f(1.0, 5.3), vec2f(5.3, 27.0), huge > 0.0);
     var near = Layer(vec4f(0.0), 0.0, 0.0, vec3f(0.0));
     var tinted = vec3f(0.0);

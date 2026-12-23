@@ -26,10 +26,10 @@ import { createNodes, type Nodes, patchIndices } from "./terrainplan";
 
 /** `finest`: how far the finest level reaches, metres; `far`: where the painted patterns end. */
 const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail: number }> = {
-  low: { finest: 80, far: 110, relief: 0, detail: 0 },
-  medium: { finest: 110, far: 180, relief: 0, detail: 0 },
-  high: { finest: 150, far: 1200, relief: 0.035, detail: 1 },
-  ultra: { finest: 220, far: 2000, relief: 0.035, detail: 1 },
+  low: { finest: 80, far: 260, relief: 0, detail: 0 },
+  medium: { finest: 110, far: 700, relief: 0, detail: 0 },
+  high: { finest: 150, far: 1800, relief: 0.035, detail: 1 },
+  ultra: { finest: 220, far: 2600, relief: 0.035, detail: 1 },
 };
 export const DRY = -100;
 const MAP_FORMAT = "rgba16float";
