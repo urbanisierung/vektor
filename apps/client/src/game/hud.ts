@@ -181,7 +181,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       const t = own * TELEMETRY_STRIDE;
       const online = match[Match.online]!;
       const phase = online ? match[Match.phase]! : Phase.lobby;
-      const sick = online ? match[Match.infected]! : 0;
+      const sick = online ? match[Match.marked]! : 0;
       let present = 0;
       for (let i = 0; i < MAX_CARS; i++) {
         if (telemetry[i * TELEMETRY_STRIDE + Tel.active]) present |= 1 << i;

@@ -7,7 +7,7 @@ use crate::{
     car::Car,
     input::Input,
     level::Level,
-    mode::Match,
+    mode::{Match, Mode},
     protocol::{MAX_INPUTS, Packet, Reject, Snapshot, VERSION, decode, encode},
     world::{Event, World},
 };
@@ -123,6 +123,8 @@ impl Session {
 pub struct Client {
     pub world: World,
     pub game: Match,
+    /// What the player chose. Online, `game.mode` is the server's.
+    pub mode: Mode,
     /// Our car.
     pub slot: usize,
     pub online: bool,
@@ -158,6 +160,7 @@ impl Client {
             prev: world.cars,
             world,
             game: Match::default(),
+            mode: Mode::default(),
             slot: 0,
             online: false,
             inputs: [Input::default(); MAX_CARS],
@@ -226,7 +229,7 @@ impl Client {
     /// lost; a new session starts with the next `transmit`.
     pub fn disconnect(&mut self) {
         self.online = false;
-        self.game = Match::default();
+        self.game = Match::new(self.mode);
         self.session = Session::new(self.now);
         self.set_names([[0; 16]; MAX_CARS]);
         for slot in (0..MAX_CARS).filter(|s| *s != self.slot) {

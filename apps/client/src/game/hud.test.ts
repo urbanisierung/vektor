@@ -91,7 +91,7 @@ test("a player's name replaces the paint name everywhere, as soon as it arrives"
   expect(h.mark(1)).toBe("Zoë <b> 0 m");
 
   h.sim.match[Match.phase] = Phase.results;
-  h.sim.match[Match.infected] = 1;
+  h.sim.match[Match.marked] = 1;
   h.sim.match[Match.scores + 1] = 7;
   h.update();
   expect(h.at(".results h2").textContent).toBe("Zoë <b> wins");
@@ -109,7 +109,7 @@ test("the feed uses names, also for who has already left", () => {
   h.car(2, true);
   h.update();
   expect(h.feed()).toContain("Ada joined");
-  h.sim.match[Match.infected] = 1 << 2;
+  h.sim.match[Match.marked] = 1 << 2;
   h.update();
   expect(h.feed()).toContain("Ada is infected");
   // The server drops the name before the car is gone from the snapshots.
