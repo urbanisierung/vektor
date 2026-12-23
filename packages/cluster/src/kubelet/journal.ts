@@ -111,12 +111,18 @@ export class Journal implements Notes {
     this.register();
   }
 
+  restarted(unit: Unit): void {
+    this.unit(unit, false);
+    this.unit(unit, true);
+  }
+
   register(): void {
     const node = { name: this.host.name };
     this.kubelet("I", "kubelet_node_status.go:75", "Attempting to register node", {
       node: node.name,
     });
-    const trouble = this.trouble();
+    // The cluster is older than its first second.
+    const trouble = this.now() > 0 ? this.trouble() : undefined;
     if (trouble)
       this.kubelet("E", "kubelet_node_status.go:108", "Unable to register node with API server", {
         err: failure("Post", "/api/v1/nodes", trouble),
@@ -268,6 +274,7 @@ export class Journal implements Notes {
           this.containerd("error", `PullImage "${image}" failed`, err);
           this.kubelet("E", "log.go:32", "PullImage from image service failed", { err, image });
           this.kubelet("E", "kuberuntime_image.go:44", "Failed to pull image", { err, image });
+          skip("ErrImagePull", err ?? "");
         } else if (!/ErrImagePull|ImagePullBackOff/.test(message))
           skip(detail || "CreateContainerConfigError", message.replace(/^Error: /, ""));
         return;

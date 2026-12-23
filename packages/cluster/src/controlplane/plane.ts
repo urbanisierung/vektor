@@ -146,6 +146,8 @@ export class Plane {
   }
   private show(database: Database): void {
     const { store } = this;
+    // Whatever is lost now, the backup was made before.
+    this.remember();
     this.database.objects = everything(store);
     const objects = database.objects ?? [];
     database.objects = undefined;

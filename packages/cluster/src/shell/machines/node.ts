@@ -47,7 +47,8 @@ export const systemctl: Builtin = ([command = "", ...args], context) => {
           "",
         ].join("\n"),
       );
-    } else context.cluster.host(nodeOf(context))?.setRunning(unit, command !== "stop");
+    } else if (command !== "start" || stopped(context, unit))
+      context.cluster.host(nodeOf(context))?.setRunning(unit, command !== "stop");
   }
   return code;
 };

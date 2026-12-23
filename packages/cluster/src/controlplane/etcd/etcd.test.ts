@@ -204,3 +204,12 @@ test("a snapshot of now brings back what was deleted later", async () => {
   expect((await kubectl(c, "get pods -n monitoring --no-headers")).out).toContain("prometheus");
   expect((await kubectl(c, "get pods -A --no-headers")).out).not.toMatch(/Pending|Error|BackOff/);
 });
+
+test("the backup of the night is older than any loss", () => {
+  const c = baseline();
+  c.advance(5);
+  c.host("control-1")!.remove("/var/lib/etcd/member/snap/db");
+  c.advance(60);
+  expect(c.get("namespace/console")).toBeUndefined();
+  expect(snapshotOf(c)).toContain('"name":"console"');
+});

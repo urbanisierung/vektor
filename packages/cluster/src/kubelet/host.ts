@@ -59,6 +59,8 @@ export class Host implements NodeHost {
   private readonly journals = new Map<string, Log>();
   /** While there is no Node object to say so. */
   private readonly stopped = new Set<string>();
+  /** Units that were told to start while they ran. */
+  private readonly restarts = new Set<string>();
   /** Of the Node that was here last: the hardware does not change. */
   capacity: Json = {};
   /** Rises when a file changes. */
@@ -200,6 +202,7 @@ export class Host implements NodeHost {
     return node.metadata.annotations?.[annotation(unit)] !== "stopped";
   }
   setRunning(unit: string, running: boolean): void {
+    if (running && this.running(unit)) this.restarts.add(unit);
     if (running) this.stopped.delete(unit);
     else this.stopped.add(unit);
     const node = this.store.get("node", "", this.name);
@@ -207,6 +210,10 @@ export class Host implements NodeHost {
     const { [annotation(unit)]: _, ...rest } = node.metadata.annotations ?? {};
     const annotations = running ? rest : { ...rest, ...marks([unit]) };
     this.store.update({ ...node, metadata: { ...node.metadata, annotations } });
+  }
+  /** Once for each restart. */
+  restarted(unit: string): boolean {
+    return this.restarts.delete(unit);
   }
   /** For a Node object that is made anew. */
   get marks(): Record<string, string> {

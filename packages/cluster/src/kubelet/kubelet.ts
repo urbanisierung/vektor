@@ -55,8 +55,9 @@ interface Machine {
   known: boolean;
   /** When its kubelet registers it again, after the cluster has lost its data. */
   joins?: number | undefined;
-  /** Whether the kubelet ran a second ago. */
+  /** Whether the kubelet and containerd ran a second ago. */
   ran: boolean;
+  contained: boolean;
   statics: StaticPods;
   journal: Journal;
 }
@@ -163,6 +164,7 @@ export class Kubelet {
       changed: false,
       known: true,
       ran: true,
+      contained: true,
       journal,
       statics: new StaticPods(host, {
         store,
@@ -356,10 +358,19 @@ export class Kubelet {
       if (node.mode !== "dead")
         node.mode = node.posting && host.running("containerd") ? "fine" : "unmanaged";
     }
-    if (node.posting === node.ran) return;
+    const contains = host.running("containerd");
+    const { ran, contained } = node;
     node.ran = node.posting;
+    node.contained = contains;
     if (node.off) return;
-    node.journal.unit("kubelet", node.posting);
+    const { journal } = node;
+    if (contains !== contained) journal.unit("containerd", contains);
+    else if (host.restarted("containerd")) journal.restarted("containerd");
+    if (node.posting === ran) {
+      if (host.restarted("kubelet")) journal.restarted("kubelet");
+      return;
+    }
+    journal.unit("kubelet", node.posting);
     if (node.posting) node.statics.boot();
   }
 
