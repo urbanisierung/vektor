@@ -62,14 +62,47 @@ fn rnd(i: u32, seed: u32) -> vec4f {
   return rand4(vec2i(i32(i), i32(seed)), 900u + seed);
 }
 
+// The cards do not paint: they list the shapes that may reach this texel, and atlas() paints the list in
+// one loop. Each painter then has one call site. Compilers inline every call, and with the painters inlined
+// wherever a card draws, software WebGPU needed minutes to build this.
+const WOOD = 0u;
+const BLADE = 1u;
+const BRUSH = 2u;
+const HAW = 3u;
+const DRUPES = 4u;
+const BELL = 5u;
+const FRAME = 6u; // the shapes that follow are in a frond's own frame
+
+struct Shape {
+  kind: u32,
+  v: array<vec4f, 5>,
+}
+
+/** More than ever reach one texel. */
+const SHAPES = 96u;
+var<private> shapes: array<Shape, SHAPES>;
+var<private> shapeCount: u32;
+
+fn push(kind: u32, v0: vec4f, v1: vec4f, v2: vec4f, v3: vec4f, v4: vec4f) {
+  if (shapeCount < SHAPES) {
+    shapes[shapeCount] = Shape(kind, array<vec4f, 5>(v0, v1, v2, v3, v4));
+    shapeCount += 1u;
+  }
+}
+
+fn wood(q: vec2f, a: vec2f, b: vec2f, wa: f32, wb: f32, bark: vec3f) {
+  let e = b - a;
+  let p = q - a - e * clamp(dot(q - a, e) / dot(e, e), 0.0, 1.0);
+  if (dot(p, p) <= 0.003) {
+    push(WOOD, vec4f(a, b), vec4f(wa, wb, 0.0, 0.0), vec4f(bark, 0.0), vec4f(0.0), vec4f(0.0));
+  }
+}
+
 /** A round, tapering, slightly knotty piece of wood from a to b. */
-fn wood(c: ptr<function, Card>, q: vec2f, a: vec2f, b: vec2f, wa: f32, wb: f32, bark: vec3f) {
+fn drawWood(c: ptr<function, Card>, q: vec2f, a: vec2f, b: vec2f, wa: f32, wb: f32, bark: vec3f) {
   let e = b - a;
   let h = clamp(dot(q - a, e) / dot(e, e), 0.0, 1.0);
   let p = q - a - e * h;
-  if (dot(p, p) > 0.003) {
-    return;
-  }
   let w = mix(wa, wb, h) * (1.0 + 0.12 * noise(q, vec2i(70, 70), 40u));
   let d = length(p) - w;
   if (d > 0.035) {
@@ -104,13 +137,17 @@ struct Skin {
   lift: f32,  // mm above the card
 }
 
-/** A leaf blade with midrib, side veins, teeth and curl. */
-fn blade(c: ptr<function, Card>, q: vec2f, l: Blade, s: Skin, id: u32) {
+fn blade(q: vec2f, l: Blade, s: Skin, id: u32) {
   let mid = l.base + dirOf(l.angle) * l.len * 0.5;
   let reach = l.len * 0.5 + 0.04 + abs(l.bend) * l.len;
-  if (dot(q - mid, q - mid) > reach * reach) {
-    return;
+  if (dot(q - mid, q - mid) <= reach * reach) {
+    push(BLADE, vec4f(l.base, l.angle, l.len), vec4f(l.half, l.bend, l.round, l.teeth),
+      vec4f(l.veins, l.fold, s.gloss, s.lift), vec4f(s.col, s.dry), vec4f(s.vein, f32(id)));
   }
+}
+
+/** A leaf blade with midrib, side veins, teeth and curl. */
+fn drawBlade(c: ptr<function, Card>, q: vec2f, l: Blade, s: Skin, id: u32) {
   let p = into(q - l.base, dirOf(l.angle));
   let u = p.x / l.len;
   let uc = clamp(u, 0.0, 1.0);
@@ -197,7 +234,7 @@ fn at(w: Way, t: f32) -> vec2f {
   return mix(mix(w.a, w.b, t), mix(w.b, w.c, t), t);
 }
 
-fn twigs(c: ptr<function, Card>, q: vec2f, w: Way, wa: f32, wb: f32, bark: vec3f, kink: f32) {
+fn twigs(q: vec2f, w: Way, wa: f32, wb: f32, bark: vec3f, kink: f32) {
   var last = w.a;
   for (var k = 1; k <= 7; k++) {
     let t = f32(k) / 7.0;
@@ -205,7 +242,7 @@ fn twigs(c: ptr<function, Card>, q: vec2f, w: Way, wa: f32, wb: f32, bark: vec3f
     if (k < 7) {
       p.x += kink * (f32(k & 1) - 0.5);
     }
-    wood(c, q, last, p, mix(wa, wb, t - 1.0 / 7.0), mix(wa, wb, t), bark);
+    wood(q, last, p, mix(wa, wb, t - 1.0 / 7.0), mix(wa, wb, t), bark);
     last = p;
   }
 }
@@ -234,7 +271,7 @@ fn room(base: vec2f, a: f32) -> f32 {
 }
 
 /** Leaves alternating along a twig, the last one at its end. */
-fn sprig(c: ptr<function, Card>, q: vec2f, w: Way, n: u32, src: f32, sort: Sort, first: u32) {
+fn sprig(q: vec2f, w: Way, n: u32, src: f32, sort: Sort, first: u32) {
   for (var k = 0u; k < n; k++) {
     let id = first + k;
     let h = rnd(id, 1u);
@@ -257,32 +294,32 @@ fn sprig(c: ptr<function, Card>, q: vec2f, w: Way, n: u32, src: f32, sort: Sort,
       col = mix(sort.pale, vec3f(0.19, 0.095, 0.022), 0.6 + 0.4 * h.x);
       dry = 0.85;
     }
-    wood(c, q, p, base, 0.0042, 0.0032, sort.vein * 0.6);
+    wood(q, p, base, 0.0042, 0.0032, sort.vein * 0.6);
     let leaf = Blade(base, a, len, len * sort.half * (0.9 + 0.2 * g.y), (h.x - 0.5) * 0.16, sort.round,
       sort.teeth, sort.veins, (g.x - 0.35) * 1.6);
     let skin = Skin(col, mix(col * 1.7, sort.vein, 0.5), dry, sort.gloss + 0.08 * (h.z - 0.5),
       2.0 + 0.45 * f32(k % 5u) + 2.0 * h.z);
-    blade(c, q, leaf, skin, id);
+    blade(q, leaf, skin, id);
   }
 }
 
 const TWIG = vec3f(0.085, 0.06, 0.042);
 
-fn beechCard(c: ptr<function, Card>, q: vec2f) {
+fn beechCard(q: vec2f) {
   let sort = Sort(0.335, 0.41, 0.12, 0.09, 6.0, vec3f(0.066, 0.122, 0.022), vec3f(0.165, 0.19, 0.028),
     vec3f(0.2, 0.22, 0.055), 0.08, 0.5, 0.95);
   let main = Way(vec2f(0.5, MARGIN), vec2f(0.44, 0.42), vec2f(0.53, 0.78));
   let left = Way(vec2f(0.478, 0.21), vec2f(0.32, 0.27), vec2f(0.19, 0.53));
   let right = Way(vec2f(0.485, 0.36), vec2f(0.68, 0.4), vec2f(0.78, 0.66));
-  twigs(c, q, left, 0.008, 0.0035, TWIG, 0.014);
-  sprig(c, q, left, 7u, 0.28, sort, 40u);
-  twigs(c, q, right, 0.008, 0.0035, TWIG, 0.014);
-  sprig(c, q, right, 7u, 0.22, sort, 60u);
-  twigs(c, q, main, 0.012, 0.004, TWIG, 0.018);
-  sprig(c, q, main, 10u, 0.26, sort, 80u);
+  twigs(q, left, 0.008, 0.0035, TWIG, 0.014);
+  sprig(q, left, 7u, 0.28, sort, 40u);
+  twigs(q, right, 0.008, 0.0035, TWIG, 0.014);
+  sprig(q, right, 7u, 0.22, sort, 60u);
+  twigs(q, main, 0.012, 0.004, TWIG, 0.018);
+  sprig(q, main, 10u, 0.26, sort, 80u);
 }
 
-fn orchardCard(c: ptr<function, Card>, q: vec2f) {
+fn orchardCard(q: vec2f) {
   let sort = Sort(0.215, 0.415, 0.5, 0.06, 5.0, vec3f(0.052, 0.102, 0.024), vec3f(0.14, 0.17, 0.035),
     vec3f(0.17, 0.2, 0.07), 0.05, 0.46, 1.05);
   let main = Way(vec2f(0.5, MARGIN), vec2f(0.55, 0.45), vec2f(0.46, 0.82));
@@ -291,19 +328,19 @@ fn orchardCard(c: ptr<function, Card>, q: vec2f) {
   let upper = Way(vec2f(0.515, 0.5), vec2f(0.36, 0.56), vec2f(0.23, 0.72));
   let top = Way(vec2f(0.508, 0.56), vec2f(0.66, 0.63), vec2f(0.74, 0.79));
   let bark = vec3f(0.075, 0.055, 0.045);
-  twigs(c, q, left, 0.008, 0.003, bark, 0.02);
-  sprig(c, q, left, 8u, 0.2, sort, 100u);
-  twigs(c, q, right, 0.008, 0.003, bark, 0.02);
-  sprig(c, q, right, 8u, 0.2, sort, 120u);
-  twigs(c, q, upper, 0.007, 0.003, bark, 0.02);
-  sprig(c, q, upper, 7u, 0.25, sort, 140u);
-  twigs(c, q, top, 0.007, 0.003, bark, 0.02);
-  sprig(c, q, top, 7u, 0.25, sort, 160u);
-  twigs(c, q, main, 0.013, 0.0035, bark, 0.026);
-  sprig(c, q, main, 10u, 0.22, sort, 180u);
+  twigs(q, left, 0.008, 0.003, bark, 0.02);
+  sprig(q, left, 8u, 0.2, sort, 100u);
+  twigs(q, right, 0.008, 0.003, bark, 0.02);
+  sprig(q, right, 8u, 0.2, sort, 120u);
+  twigs(q, upper, 0.007, 0.003, bark, 0.02);
+  sprig(q, upper, 7u, 0.25, sort, 140u);
+  twigs(q, top, 0.007, 0.003, bark, 0.02);
+  sprig(q, top, 7u, 0.25, sort, 160u);
+  twigs(q, main, 0.013, 0.0035, bark, 0.026);
+  sprig(q, main, 10u, 0.22, sort, 180u);
 }
 
-fn bushCard(c: ptr<function, Card>, q: vec2f) {
+fn bushCard(q: vec2f) {
   let sort = Sort(0.182, 0.4, 0.4, 0.1, 4.0, vec3f(0.058, 0.108, 0.026), vec3f(0.15, 0.18, 0.032),
     vec3f(0.15, 0.18, 0.06), 0.06, 0.52, 0.95);
   let bark = vec3f(0.07, 0.048, 0.035);
@@ -314,8 +351,8 @@ fn bushCard(c: ptr<function, Card>, q: vec2f) {
     let tip = vec2f(0.5, 0.2) + dirOf(a) * vec2f(0.38, 0.62) * (0.9 + 0.16 * h.y);
     let bow = mix(src, tip, 0.5) + vec2f((h.z - 0.5) * 0.1, 0.08);
     let w = Way(src, bow, tip);
-    twigs(c, q, w, 0.009, 0.003, bark, 0.022);
-    sprig(c, q, w, 11u, 0.14, sort, 200u + 16u * k);
+    twigs(q, w, 0.009, 0.003, bark, 0.022);
+    sprig(q, w, 11u, 0.14, sort, 200u + 16u * k);
   }
   // Haws.
   for (var k = 0u; k < 14u; k++) {
@@ -323,15 +360,21 @@ fn bushCard(c: ptr<function, Card>, q: vec2f) {
     let at0 = vec2f(0.5, 0.52) + (vec2f(h.x, h.y) - 0.5) * vec2f(0.55, 0.45);
     let near = at0 + (vec2f(h.z, h.w) - 0.5) * 0.04;
     for (var j = 0; j < 2; j++) {
-      let p = q - select(near, at0, j == 0);
-      let d = length(p) - 0.011;
-      if (d < 0.035) {
-        let z = sqrt(max(1.0 - dot(p, p) / (0.011 * 0.011), 0.0));
-        var col = vec3f(0.22, 0.016, 0.01) * (0.6 + 0.8 * h.z) * (0.45 + 0.55 * z);
-        col += 0.06 * (1.0 - smoothstep(0.001, 0.005, length(p - vec2f(-0.004, 0.004))));
-        lay(c, d, Ink(col, 6.0 + 6.0 * z, 0.3, 0.7 + 0.3 * z));
+      let o = select(near, at0, j == 0);
+      if (distance(q, o) < 0.046) {
+        push(HAW, vec4f(o, h.z, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
       }
     }
+  }
+}
+
+fn drawHaw(c: ptr<function, Card>, p: vec2f, tone: f32) {
+  let d = length(p) - 0.011;
+  if (d < 0.035) {
+    let z = sqrt(max(1.0 - dot(p, p) / (0.011 * 0.011), 0.0));
+    var col = vec3f(0.22, 0.016, 0.01) * (0.6 + 0.8 * tone) * (0.45 + 0.55 * z);
+    col += 0.06 * (1.0 - smoothstep(0.001, 0.005, length(p - vec2f(-0.004, 0.004))));
+    lay(c, d, Ink(col, 6.0 + 6.0 * z, 0.3, 0.7 + 0.3 * z));
   }
 }
 
@@ -367,16 +410,29 @@ struct Brush {
   lift: f32,
 }
 
+/** How far the needles of a brush reach from its twig. */
+fn brushReach(br: Brush) -> f32 {
+  return br.len * 1.1 + 0.03;
+}
+
 /** Needles in pairs all along a twig from a to b, and a tuft at its end. */
-fn brush(c: ptr<function, Card>, q: vec2f, a: vec2f, b: vec2f, br: Brush, seed: u32) {
+fn brush(q: vec2f, a: vec2f, b: vec2f, br: Brush, seed: u32) {
+  let e = b - a;
+  let n = length(e);
+  let p = into(q - a, e / n);
+  let far = brushReach(br);
+  if (p.x >= -far && p.x <= n + far && abs(p.y) <= far) {
+    push(BRUSH, vec4f(a, b), vec4f(br.len, br.angle, br.gap, br.w), vec4f(br.col, br.lift),
+      vec4f(f32(seed), 0.0, 0.0, 0.0), vec4f(0.0));
+  }
+}
+
+fn drawBrush(c: ptr<function, Card>, q: vec2f, a: vec2f, b: vec2f, br: Brush, seed: u32) {
   let e = b - a;
   let n = length(e);
   let u = e / n;
   let p = into(q - a, u);
-  let far = br.len * 1.1 + 0.03;
-  if (p.x < -far || p.x > n + far || abs(p.y) > far) {
-    return;
-  }
+  let far = brushReach(br);
   let side = select(-1.0, 1.0, p.y > 0.0);
   let local = vec2f(p.x, abs(p.y));
   let count = i32(n / br.gap);
@@ -384,10 +440,7 @@ fn brush(c: ptr<function, Card>, q: vec2f, a: vec2f, b: vec2f, br: Brush, seed: 
     let slope = br.angle * (0.65 + 0.35 * f32(row));
     let shade = 0.62 + 0.19 * f32(row);
     let k0 = i32((local.x - local.y / tan(slope)) / br.gap);
-    for (var k = k0 - 4; k <= k0 + 4; k++) {
-      if (k < 0 || k > count) {
-        continue;
-      }
+    for (var k = max(k0 - 4, 0); k <= min(k0 + 4, count); k++) {
       let h = rand4(vec2i(k, i32(row) * 2 + i32(side)), seed);
       let src = vec2f((f32(k) + 0.33 * f32(row) + 0.5 * h.x) * br.gap, 0.0);
       let ang = slope + (h.y - 0.5) * 0.3;
@@ -395,8 +448,15 @@ fn brush(c: ptr<function, Card>, q: vec2f, a: vec2f, b: vec2f, br: Brush, seed: 
       let bend = src + dirOf(ang) * len * 0.55;
       let tip = bend + dirOf(ang - 0.18 * (h.w - 0.3)) * len * 0.45;
       let col = br.col * shade * (0.75 + 0.55 * h.w);
-      needle(c, local, src, bend, br.w, col, br.lift + 2.0 * f32(row) + h.z);
-      needle(c, local, bend, tip, br.w * 0.85, col, br.lift + 2.0 * f32(row) + h.z);
+      var tail = src;
+      var to = bend;
+      var w = br.w;
+      for (var half = 0; half < 2; half++) {
+        needle(c, local, tail, to, w, col, br.lift + 2.0 * f32(row) + h.z);
+        tail = bend;
+        to = tip;
+        w = br.w * 0.85;
+      }
     }
   }
   if (length(vec2f(p.x - n, p.y)) < far) {
@@ -410,7 +470,7 @@ fn brush(c: ptr<function, Card>, q: vec2f, a: vec2f, b: vec2f, br: Brush, seed: 
   }
 }
 
-fn pineCard(c: ptr<function, Card>, q: vec2f) {
+fn pineCard(q: vec2f) {
   let bark = vec3f(0.15, 0.08, 0.04);
   let col = vec3f(0.038, 0.083, 0.043);
   let br = Brush(0.19, 0.9, 0.0095, 0.0044, col, 2.0);
@@ -419,19 +479,19 @@ fn pineCard(c: ptr<function, Card>, q: vec2f) {
   var to = array<vec2f, 6>(vec2f(0.2, 0.37), vec2f(0.81, 0.4), vec2f(0.22, 0.65), vec2f(0.79, 0.68),
     vec2f(0.34, 0.83), vec2f(0.53, 0.84));
   for (var k = 0u; k < 6u; k++) {
-    wood(c, q, src[k], to[k], select(0.009, 0.015, k == 5u), 0.006, bark);
+    wood(q, src[k], to[k], select(0.009, 0.015, k == 5u), 0.006, bark);
     let start = select(mix(src[k], to[k], 0.16), vec2f(0.502, 0.2), k == 5u);
     var b = br;
     b.col *= 0.9 + 0.22 * rnd(k, 5u).x;
     b.lift = 1.0 + 2.0 * f32(k % 3u);
-    brush(c, q, start, to[k], b, 300u + k);
+    brush(q, start, to[k], b, 300u + k);
     // The twig shows through between the needles.
-    wood(c, q, src[k], mix(src[k], to[k], 0.8), select(0.006, 0.01, k == 5u), 0.003, bark);
+    wood(q, src[k], mix(src[k], to[k], 0.8), select(0.006, 0.01, k == 5u), 0.003, bark);
   }
 }
 
 /** A frond, pinnate twice. */
-fn fernCard(c: ptr<function, Card>, q: vec2f) {
+fn fernCard(q: vec2f) {
   let axis = Way(vec2f(0.5, MARGIN), vec2f(0.45, 0.55), vec2f(0.55, 0.95));
   let green = vec3f(0.062, 0.135, 0.025);
   let stem = vec3f(0.13, 0.12, 0.028);
@@ -450,9 +510,9 @@ fn fernCard(c: ptr<function, Card>, q: vec2f) {
       if (distance(q, mid) > len * 0.5 + 0.09) {
         continue;
       }
-      var p = into(q - o, dirOf(a));
-      let up = clamp(p.x / len, 0.0, 1.0);
-      p.y -= side * 0.09 * len * up * up; // tips turn up
+      let curl = side * 0.09 * len; // tips turn up
+      let p = frond(q, o, a, curl, len);
+      push(FRAME, vec4f(o, a, curl), vec4f(len, 0.0, 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
       let col = green * (0.85 + 0.35 * h.z) * mix(vec3f(1.0), vec3f(1.5, 1.3, 0.8), t * t * 0.6 + select(0.0, 1.2, h.w < 0.07));
       let lift = 3.0 + 3.0 * t + 1.5 * h.x;
       let gap = max(len / 9.0, 0.018);
@@ -468,21 +528,22 @@ fn fernCard(c: ptr<function, Card>, q: vec2f) {
           let ms = f32(m * 2 - 1);
           let pinnule = Blade(vec2f(x + 0.25 * gap * f32(m), 0.0), ms * (1.2 - 0.25 * x / len) + (w.x - 0.5) * 0.2,
             pl * (0.9 + 0.2 * w.y), min(pl * 0.38, gap * 0.6), -ms * 0.12, 0.6, 0.1, 4.0, 0.5);
-          blade(c, p, pinnule, Skin(col * (0.9 + 0.2 * w.z), col * 1.7, 0.0, 0.55, lift + 0.4 * w.w), u32(j * 2 + m + k * 40));
+          blade(p, pinnule, Skin(col * (0.9 + 0.2 * w.z), col * 1.7, 0.0, 0.55, lift + 0.4 * w.w), u32(j * 2 + m + k * 40));
         }
       }
       // Its end and its rib.
-      blade(c, p, Blade(vec2f(len - gap, 0.0), 0.0, gap * 1.9, gap * 0.36, 0.0, 0.1, 0.25, 4.0, 0.3),
+      blade(p, Blade(vec2f(len - gap, 0.0), 0.0, gap * 1.9, gap * 0.36, 0.0, 0.1, 0.25, 4.0, 0.3),
         Skin(col, col * 1.7, 0.0, 0.55, lift), u32(k));
-      wood(c, p, vec2f(0.0), vec2f(len - gap, 0.0), 0.004, 0.0016, stem);
+      wood(p, vec2f(0.0), vec2f(len - gap, 0.0), 0.004, 0.0016, stem);
+      push(FRAME, vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
     }
   }
-  twigs(c, q, axis, 0.011, 0.002, stem, 0.0);
-  blade(c, q, Blade(at(axis, 0.93), 1.33, 0.075, 0.016, 0.0, 0.2, 0.3, 5.0, 0.3),
+  twigs(q, axis, 0.011, 0.002, stem, 0.0);
+  blade(q, Blade(at(axis, 0.93), 1.33, 0.075, 0.016, 0.0, 0.2, 0.3, 5.0, 0.3),
     Skin(green * 1.4, green * 2.4, 0.0, 0.55, 6.0), 5u);
 }
 
-fn thorns(c: ptr<function, Card>, q: vec2f, w: Way, wa: f32) {
+fn thorns(q: vec2f, w: Way, wa: f32) {
   for (var k = 0u; k < 14u; k++) {
     let t = 0.05 + 0.065 * f32(k);
     let o = at(w, t);
@@ -490,13 +551,13 @@ fn thorns(c: ptr<function, Card>, q: vec2f, w: Way, wa: f32) {
     let side = select(-1.0, 1.0, (k & 1u) == 0u);
     let out = vec2f(-tan.y, tan.x) * side;
     let tip = o + out * (wa * (1.0 - 0.5 * t) + 0.017) - tan * 0.012;
-    wood(c, q, o, tip, 0.006, 0.0006, vec3f(0.2, 0.08, 0.045));
+    wood(q, o, tip, 0.006, 0.0006, vec3f(0.2, 0.08, 0.045));
   }
 }
 
 /** Five leaflets on a stalk, or three. */
-fn compound(c: ptr<function, Card>, q: vec2f, src: vec2f, hub: vec2f, len: f32, leaflets: u32, id: u32) {
-  wood(c, q, src, hub, 0.0055, 0.004, vec3f(0.1, 0.075, 0.03));
+fn compound(q: vec2f, src: vec2f, hub: vec2f, len: f32, leaflets: u32, id: u32) {
+  wood(q, src, hub, 0.0055, 0.004, vec3f(0.1, 0.075, 0.03));
   let dir = normalize(hub - src);
   let base = atan2(dir.y, dir.x);
   var turn = array<f32, 5>(0.0, 1.15, -1.15, 2.2, -2.2);
@@ -509,32 +570,32 @@ fn compound(c: ptr<function, Card>, q: vec2f, src: vec2f, hub: vec2f, len: f32, 
     let col = mix(vec3f(0.042, 0.092, 0.024), vec3f(0.1, 0.14, 0.03), h.z * h.z);
     let red = select(0.0, 1.0, h.w < 0.1);
     let leaf = Blade(hub + dirOf(a) * 0.018, a, l, l * 0.39, (h.z - 0.5) * 0.15, 0.25, 0.22, 7.0, 0.7);
-    blade(c, q, leaf, Skin(mix(col, vec3f(0.17, 0.05, 0.02), red), mix(col * 2.0, vec3f(0.16, 0.17, 0.07), 0.5),
+    blade(q, leaf, Skin(mix(col, vec3f(0.17, 0.05, 0.02), red), mix(col * 2.0, vec3f(0.16, 0.17, 0.07), 0.5),
       red * 0.4 + max(h.w - 0.75, 0.0), 0.5, 3.0 + f32(i) * 0.6 + 2.0 * h.x), id + i);
   }
 }
 
-fn brambleCard(c: ptr<function, Card>, q: vec2f) {
+fn brambleCard(q: vec2f) {
   let stem = vec3f(0.11, 0.045, 0.035);
   let cane = Way(vec2f(0.5, MARGIN), vec2f(0.36, 0.56), vec2f(0.66, 0.76));
   let shoot = Way(vec2f(0.47, 0.22), vec2f(0.64, 0.3), vec2f(0.74, 0.34));
-  twigs(c, q, shoot, 0.009, 0.005, stem, 0.012);
-  thorns(c, q, shoot, 0.009);
-  compound(c, q, at(shoot, 1.0), vec2f(0.76, 0.36), 0.24, 5u, 400u);
-  compound(c, q, at(cane, 0.2), vec2f(0.28, 0.26), 0.25, 5u, 410u);
-  compound(c, q, at(cane, 0.66), vec2f(0.27, 0.77), 0.2, 3u, 460u);
-  compound(c, q, at(shoot, 0.5), vec2f(0.68, 0.2), 0.19, 3u, 470u);
-  compound(c, q, at(cane, 0.45), vec2f(0.56, 0.66), 0.18, 3u, 480u);
-  twigs(c, q, cane, 0.014, 0.006, stem, 0.014);
-  thorns(c, q, cane, 0.014);
-  compound(c, q, at(cane, 0.55), vec2f(0.25, 0.55), 0.25, 5u, 420u);
-  compound(c, q, at(cane, 0.75), vec2f(0.71, 0.55), 0.24, 5u, 430u);
-  compound(c, q, at(cane, 0.92), vec2f(0.42, 0.75), 0.23, 5u, 440u);
-  compound(c, q, at(cane, 1.0), vec2f(0.74, 0.78), 0.18, 3u, 450u);
+  twigs(q, shoot, 0.009, 0.005, stem, 0.012);
+  thorns(q, shoot, 0.009);
+  compound(q, at(shoot, 1.0), vec2f(0.76, 0.36), 0.24, 5u, 400u);
+  compound(q, at(cane, 0.2), vec2f(0.28, 0.26), 0.25, 5u, 410u);
+  compound(q, at(cane, 0.66), vec2f(0.27, 0.77), 0.2, 3u, 460u);
+  compound(q, at(shoot, 0.5), vec2f(0.68, 0.2), 0.19, 3u, 470u);
+  compound(q, at(cane, 0.45), vec2f(0.56, 0.66), 0.18, 3u, 480u);
+  twigs(q, cane, 0.014, 0.006, stem, 0.014);
+  thorns(q, cane, 0.014);
+  compound(q, at(cane, 0.55), vec2f(0.25, 0.55), 0.25, 5u, 420u);
+  compound(q, at(cane, 0.75), vec2f(0.71, 0.55), 0.24, 5u, 430u);
+  compound(q, at(cane, 0.92), vec2f(0.42, 0.75), 0.23, 5u, 440u);
+  compound(q, at(cane, 1.0), vec2f(0.74, 0.78), 0.18, 3u, 450u);
   // Two clusters of fruit, some still red.
   var spots = array<vec2f, 2>(vec2f(0.56, 0.51), vec2f(0.34, 0.405));
   for (var s = 0u; s < 2u; s++) {
-    wood(c, q, at(cane, select(0.35, 0.58, s == 0u)), spots[s], 0.004, 0.003, stem);
+    wood(q, at(cane, select(0.35, 0.58, s == 0u)), spots[s], 0.004, 0.003, stem);
     for (var k = 0u; k < 6u; k++) {
       let h = rnd(k + 8u * s, 7u);
       let o = spots[s] + (vec2f(h.x, h.y) - 0.5) * 0.085;
@@ -542,22 +603,27 @@ fn brambleCard(c: ptr<function, Card>, q: vec2f) {
         continue;
       }
       let ripe = select(vec3f(0.012, 0.006, 0.014), vec3f(0.19, 0.015, 0.012), h.z < 0.3);
-      for (var j = 0u; j < 9u; j++) {
-        let p = q - o - select(dirOf(f32(j) * 0.785) * 0.0145, vec2f(0.0), j == 8u);
-        let d = length(p) - 0.0098;
-        if (d < 0.03) {
-          let z = sqrt(max(1.0 - dot(p, p) / 0.0001, 0.0));
-          var col = ripe * (0.5 + 0.9 * z);
-          col += 0.12 * (1.0 - smoothstep(0.0005, 0.0035, length(p - vec2f(-0.003, 0.0035))));
-          lay(c, d, Ink(col, 8.0 + 4.0 * z + select(0.0, 3.0, j == 8u), 0.28, 0.6 + 0.4 * z));
-        }
-      }
+      push(DRUPES, vec4f(o, 0.0, 0.0), vec4f(ripe, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
+    }
+  }
+}
+
+/** A blackberry: a ring of drupelets and one in the middle. */
+fn drawDrupes(c: ptr<function, Card>, q: vec2f, ripe: vec3f) {
+  for (var j = 0u; j < 9u; j++) {
+    let p = q - select(dirOf(f32(j) * 0.785) * 0.0145, vec2f(0.0), j == 8u);
+    let d = length(p) - 0.0098;
+    if (d < 0.03) {
+      let z = sqrt(max(1.0 - dot(p, p) / 0.0001, 0.0));
+      var col = ripe * (0.5 + 0.9 * z);
+      col += 0.12 * (1.0 - smoothstep(0.0005, 0.0035, length(p - vec2f(-0.003, 0.0035))));
+      lay(c, d, Ink(col, 8.0 + 4.0 * z + select(0.0, 3.0, j == 8u), 0.28, 0.6 + 0.4 * z));
     }
   }
 }
 
 /** A dead twig: forks of forks, buds, lichen and a few leaves that stayed. */
-fn dryCard(c: ptr<function, Card>, q: vec2f) {
+fn dryCard(q: vec2f) {
   let bark = vec3f(0.135, 0.11, 0.088);
   let main = Way(vec2f(0.5, MARGIN), vec2f(0.56, 0.45), vec2f(0.47, 0.94));
   for (var k = 0u; k < 9u; k++) {
@@ -573,7 +639,7 @@ fn dryCard(c: ptr<function, Card>, q: vec2f) {
     if (distance(q, bow) > len * 0.75 + 0.1) {
       continue;
     }
-    twigs(c, q, w, 0.0085 - 0.003 * t, 0.0028, bark * (0.85 + 0.35 * h.w), 0.016);
+    twigs(q, w, 0.0085 - 0.003 * t, 0.0028, bark * (0.85 + 0.35 * h.w), 0.016);
     for (var j = 0u; j < 6u; j++) {
       let g = rnd(k * 8u + j, 9u);
       let u = 0.2 + 0.14 * f32(j);
@@ -584,25 +650,25 @@ fn dryCard(c: ptr<function, Card>, q: vec2f) {
       let l = len * (0.16 + 0.26 * g.y) * (1.0 - 0.5 * u);
       let m = p + dirOf(b) * l * 0.6;
       let e = m + dirOf(b - flip * (0.5 * g.z)) * l * 0.5;
-      wood(c, q, p, m, 0.0042, 0.003, bark);
-      wood(c, q, m, e, 0.003, 0.0016, bark * 0.9);
-      wood(c, q, m, m + dirOf(b + flip * 0.9) * l * 0.35, 0.0024, 0.0014, bark);
+      wood(q, p, m, 0.0042, 0.003, bark);
+      wood(q, m, e, 0.003, 0.0016, bark * 0.9);
+      wood(q, m, m + dirOf(b + flip * 0.9) * l * 0.35, 0.0024, 0.0014, bark);
       // Bud.
-      wood(c, q, e, e + dirOf(b) * 0.012, 0.0045, 0.0012, vec3f(0.14, 0.065, 0.03));
+      wood(q, e, e + dirOf(b) * 0.012, 0.0045, 0.0012, vec3f(0.14, 0.065, 0.03));
     }
   }
-  twigs(c, q, main, 0.0165, 0.0035, bark, 0.022);
+  twigs(q, main, 0.0165, 0.0035, bark, 0.022);
   for (var k = 0u; k < 11u; k++) {
     let h = rnd(k, 10u);
     let o = at(main, 0.2 + 0.75 * h.x) + vec2f((h.y - 0.5) * 0.45, (h.z - 0.5) * 0.12);
     let col = mix(vec3f(0.15, 0.068, 0.022), vec3f(0.27, 0.17, 0.065), h.w);
     let leaf = Blade(o, -1.5708 + (h.z - 0.5) * 2.4, 0.1 + 0.05 * h.y, 0.024 + 0.016 * h.w, (h.x - 0.5) * 0.5, 0.2, 0.18, 6.0, 1.0);
-    blade(c, q, leaf, Skin(col, col * 1.4, 0.6, 0.72, 5.0 + h.y), 500u + k);
+    blade(q, leaf, Skin(col, col * 1.4, 0.6, 0.72, 5.0 + h.y), 500u + k);
   }
 }
 
 /** Upright woody stems thick with tiny leaves, small bells above. */
-fn heatherCard(c: ptr<function, Card>, q: vec2f) {
+fn heatherCard(q: vec2f) {
   let bark = vec3f(0.11, 0.062, 0.04);
   for (var k = 0u; k < 15u; k++) {
     let h = rnd(k, 11u);
@@ -612,15 +678,15 @@ fn heatherCard(c: ptr<function, Card>, q: vec2f) {
     let root = vec2f(0.5 + 0.05 * x, 0.07 + 0.05 * h.z);
     let tip = vec2f(0.5 + 0.4 * x + 0.12 * (h.x - 0.5), 0.94 - 0.28 * x * x - 0.3 * h.y);
     let w = Way(root, vec2f(0.5 + 0.34 * x + 0.14 * (h.w - 0.5), 0.34), tip);
-    wood(c, q, vec2f(0.5, MARGIN), root, 0.012, 0.006, bark);
-    twigs(c, q, w, 0.006, 0.0022, bark, 0.01);
+    wood(q, vec2f(0.5, MARGIN), root, 0.012, 0.006, bark);
+    twigs(q, w, 0.006, 0.0022, bark, 0.01);
     let tone = 0.8 + 0.45 * h.w;
     let dead = select(vec3f(1.0), vec3f(2.3, 1.25, 0.8), h.z < 0.14);
     var last = at(w, 0.22);
     for (var s = 1u; s <= 3u; s++) {
       let next = at(w, 0.22 + 0.26 * f32(s));
       let br = Brush(0.052, 0.75, 0.0105, 0.0047, vec3f(0.062, 0.092, 0.032) * tone * dead, 2.0 + h.x * 3.0);
-      brush(c, q, last, next, br, 320u + k * 3u + s);
+      brush(q, last, next, br, 320u + k * 3u + s);
       last = next;
     }
     // Side shoots break up the spikes.
@@ -630,7 +696,7 @@ fn heatherCard(c: ptr<function, Card>, q: vec2f) {
       let o = at(w, t);
       let end = o + dirOf(1.5708 + select(-0.8, 0.8, (s & 1u) == 0u) + (g.y - 0.5) * 0.5) * (0.07 + 0.08 * g.z);
       var br = Brush(0.033, 0.7, 0.0095, 0.0038, vec3f(0.075, 0.108, 0.034) * tone * dead, 4.0 + 3.0 * g.w);
-      brush(c, q, o, clamp(end, vec2f(0.09), vec2f(0.91)), br, 380u + k * 3u + s);
+      brush(q, o, clamp(end, vec2f(0.09), vec2f(0.91)), br, 380u + k * 3u + s);
     }
     // Bells hanging along the upper part.
     for (var j = 0u; j < 16u; j++) {
@@ -640,16 +706,53 @@ fn heatherCard(c: ptr<function, Card>, q: vec2f) {
       if (distance(q, o) > 0.045 || h.z < 0.14) {
         continue;
       }
-      let p = into(q - o, dirOf(-1.5708 + (g.z - 0.5) * 1.6));
-      let l = 0.0135 * (0.75 + 0.5 * g.w);
-      let d = (length((p - vec2f(l * 0.5, 0.0)) / vec2f(l * 0.85, l * 0.55)) - 1.0) * l * 0.55;
-      if (d < 0.03) {
-        var col = mix(vec3f(0.17, 0.05, 0.11), vec3f(0.34, 0.17, 0.24), g.y);
-        col = mix(col, vec3f(0.2, 0.11, 0.06), select(0.0, 1.0, g.w < 0.2));
-        col *= 0.6 + 0.6 * smoothstep(0.0, l * 1.3, p.x);
-        let z = clamp(-d / (l * 0.5), 0.0, 1.0);
-        lay(c, d, Ink(col, 8.0 + 3.0 * sqrt(z), 0.55, 0.75 + 0.25 * z));
+      push(BELL, vec4f(o, g.z, g.w), vec4f(g.y, 0.0, 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
+    }
+  }
+}
+
+fn drawBell(c: ptr<function, Card>, q: vec2f, turn: f32, size: f32, pink: f32) {
+  let p = into(q, dirOf(-1.5708 + (turn - 0.5) * 1.6));
+  let l = 0.0135 * (0.75 + 0.5 * size);
+  let d = (length((p - vec2f(l * 0.5, 0.0)) / vec2f(l * 0.85, l * 0.55)) - 1.0) * l * 0.55;
+  if (d < 0.03) {
+    var col = mix(vec3f(0.17, 0.05, 0.11), vec3f(0.34, 0.17, 0.24), pink);
+    col = mix(col, vec3f(0.2, 0.11, 0.06), select(0.0, 1.0, size < 0.2));
+    col *= 0.6 + 0.6 * smoothstep(0.0, l * 1.3, p.x);
+    let z = clamp(-d / (l * 0.5), 0.0, 1.0);
+    lay(c, d, Ink(col, 8.0 + 3.0 * sqrt(z), 0.55, 0.75 + 0.25 * z));
+  }
+}
+
+/** A point in the frame of a frond from `o` towards `dir`, whose tip turns up by `curl` over `len`. */
+fn frond(q: vec2f, o: vec2f, dir: f32, curl: f32, len: f32) -> vec2f {
+  var p = into(q - o, dirOf(dir));
+  let up = clamp(p.x / len, 0.0, 1.0);
+  p.y -= curl * up * up;
+  return p;
+}
+
+/** Paints the listed shapes, in the order they were listed. */
+fn drawShapes(c: ptr<function, Card>, q: vec2f) {
+  var p = q;
+  for (var i = 0u; i < shapeCount; i++) {
+    let s = shapes[i];
+    let a = s.v[0];
+    let b = s.v[1];
+    let k = s.v[2];
+    let col = s.v[3];
+    let vein = s.v[4];
+    switch s.kind {
+      case WOOD: { drawWood(c, p, a.xy, a.zw, b.x, b.y, k.xyz); }
+      case BLADE: {
+        let leaf = Blade(a.xy, a.z, a.w, b.x, b.y, b.z, b.w, k.x, k.y);
+        drawBlade(c, p, leaf, Skin(col.xyz, vein.xyz, col.w, k.z, k.w), u32(vein.w));
       }
+      case BRUSH: { drawBrush(c, p, a.xy, a.zw, Brush(b.x, b.y, b.z, b.w, k.xyz, k.w), u32(col.x)); }
+      case HAW: { drawHaw(c, p - a.xy, a.z); }
+      case DRUPES: { drawDrupes(c, p - a.xy, b.xyz); }
+      case BELL: { drawBell(c, p - a.xy, a.z, a.w, b.x); }
+      default: { p = select(q, frond(q, a.xy, a.z, a.w, b.x), b.x > 0.0); }
     }
   }
 }
@@ -667,16 +770,24 @@ fn atlas(layer: u32, uv: vec2f, px: f32) -> Surf {
   var mean = GROUND_COL;
   // `px` is in millimetres of a repeat of 1 m, a cell is half of it.
   var c = Card(Ink(mean[cell], 0.0, 0.55, 1.0), 1.0, 0.0, px / CELL_MM);
-  switch cell {
-    case 0u: { beechCard(&c, q); }
-    case 1u: { pineCard(&c, q); }
-    case 2u: { orchardCard(&c, q); }
-    case 3u: { bushCard(&c, q); }
-    case 4u: { fernCard(&c, q); }
-    case 5u: { brambleCard(&c, q); }
-    case 6u: { dryCard(&c, q); }
-    default: { heatherCard(&c, q); }
+  shapeCount = 0u;
+  // By layer first: it is a constant where atlas() is inlined, so each copy keeps only its own four cards.
+  if (layer == 0u) {
+    switch cell {
+      case 0u: { beechCard(q); }
+      case 1u: { pineCard(q); }
+      case 2u: { orchardCard(q); }
+      default: { bushCard(q); }
+    }
+  } else {
+    switch cell {
+      case 4u: { fernCard(q); }
+      case 5u: { brambleCard(q); }
+      case 6u: { dryCard(q); }
+      default: { heatherCard(q); }
+    }
   }
+  drawShapes(&c, q);
   let border = MARGIN - min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y));
   let d = max(c.d, border + 6.0 * c.t);
   let alpha = clamp(0.5 - d / (12.0 * c.t), 0.0, 1.0);
