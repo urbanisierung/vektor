@@ -68,6 +68,7 @@ const table = {
   steelGreen: { ...plain("lm-steel", 2), baseColor: [0.2, 0.31, 0.25] },
   steelWhite: { ...plain("lm-steel", 2), baseColor: [0.74, 0.74, 0.72] },
   steelBrown: { ...plain("lm-steel", 2), baseColor: [0.25, 0.175, 0.11] },
+  steelSlate: { ...plain("lm-steel", 2), baseColor: [0.17, 0.25, 0.31] },
   steelDark: { ...plain("lm-steel", 2), baseColor: [0.09, 0.09, 0.095] },
   // Thin things, only for `Shape.line`: cables, railings, lattices.
   line: { ...LINE, baseColor: [0.17, 0.165, 0.155] },
@@ -78,6 +79,7 @@ const table = {
   lineGreen: { ...LINE, baseColor: [0.2, 0.31, 0.25] },
   lineWhite: { ...LINE, baseColor: [0.74, 0.74, 0.72] },
   lineBrown: { ...LINE, baseColor: [0.25, 0.175, 0.11] },
+  lineSlate: { ...LINE, baseColor: [0.17, 0.25, 0.31] },
   lineDark: { ...LINE, baseColor: [0.09, 0.09, 0.095] },
   chrome: { baseColor: [0.62, 0.63, 0.64], roughness: 0.24, metallic: 1 },
   bronze: { baseColor: [0.45, 0.24, 0.12], roughness: 0.32, metallic: 1 },
