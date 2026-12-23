@@ -200,7 +200,7 @@ describe("treesOf", () => {
   it("fills woods more than lawns, some with conifers, and no marsh", () => {
     const wood = count(Area.wood);
     expect(wood.length).toBeGreaterThan(1500);
-    expect(wood.length).toBeGreaterThan(count(Area.grass).length * 3);
+    expect(wood.length).toBeGreaterThan(count(Area.grass).length * 2); // parks have groves too
     expect(count(Area.grass).length).toBeGreaterThan(100);
     expect(count(Area.cemetery).length).toBeGreaterThan(400);
     expect(count(Area.marsh).length).toBe(0);

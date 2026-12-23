@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { LANE_WORDS, packCrowd, SHAPE_WORDS, THING_WORDS } from "./crowd";
+import { LANE_WORDS, packCrowd, reachOf, SHAPE_WORDS, THING_WORDS } from "./crowd";
 
 const shape = (capacity: number) => ({
   vertices: new Float32Array(8 * 3),
@@ -33,4 +33,15 @@ test("a lane's shares are running totals, ending at one", () => {
   expect(floats.length).toBe(LANE_WORDS);
   expect([...floats.subarray(0, 4)]).toEqual([8, 20, 0.5, 0.75]);
   expect(floats[8]).toBeGreaterThanOrEqual(1);
+});
+
+test("a patch is as far seen as its farthest thing, and its lamps at night", () => {
+  const records = new Float32Array(16);
+  const bits = new Uint32Array(records.buffer);
+  bits[7] = 0; // lane 0
+  bits[15] = 1 << 24; // thing 0, standing
+  const lanes = [{ speed: 8, gap: 20, density: 1, stop: 0, things: [{ thing: 0, share: 1 }] }];
+  const things = [{ levels: [{ shape: 0, to: 100 }], lamp: { shape: 1, to: 900 }, tints: [] }];
+  expect(reachOf(things, lanes, records)).toEqual({ day: 100, night: 900 });
+  expect(reachOf(things, lanes, new Float32Array(0))).toEqual({ day: 0, night: 0 });
 });

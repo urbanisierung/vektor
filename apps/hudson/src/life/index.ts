@@ -93,13 +93,13 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
       row: (best - column) / COLUMNS,
       base: document.baseURI,
     };
-    worker.postMessage(order);
+    worker.postMessage(order, []);
     busy++;
     return true;
   };
 
   const fill = (): void => {
-    while (busy < BUSY && next());
+    for (let i = busy; i < BUSY; i++) if (!next()) break;
   };
 
   const part: Part = {

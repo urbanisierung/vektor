@@ -79,7 +79,30 @@ export function packCrowd({ shapes, things, lanes }: CrowdDesc) {
   return { shapes: ranges, instances, things: thingData, lanes: laneData };
 }
 
+/** How far the records of a patch can be seen: by day, and with their lamps lit. */
+export function reachOf(
+  things: CrowdDesc["things"],
+  lanes: CrowdDesc["lanes"],
+  records: Float32Array,
+) {
+  const bits = new Uint32Array(records.buffer, records.byteOffset, records.length);
+  let day = 0;
+  let night = 0;
+  const see = (thing: number): void => {
+    const { levels, lamp } = things[thing]!;
+    for (const level of levels) day = Math.max(day, level.to);
+    night = Math.max(night, lamp?.to ?? 0);
+  };
+  for (let i = 7; i < bits.length; i += CROWD_RECORD_FLOATS) {
+    const id = (bits[i]! >>> 16) & 0xff;
+    if (bits[i]! >>> 24 === 0) for (const { thing } of lanes[id]!.things) see(thing);
+    else see(id);
+  }
+  return { day, night: Math.max(day, night) };
+}
+
 interface Patch extends CrowdPatch {
+  reach: { day: number; night: number };
   box: readonly number[];
   records: GPUBuffer;
   count: number;
@@ -97,6 +120,14 @@ interface Mesh {
 
 const FORMS = ["solid", "lamp", "leaf", "foam"] as const;
 
+const attributes = (formats: GPUVertexFormat[], at: number): GPUVertexAttribute[] => {
+  let from = 0;
+  return formats.map((format, i) => {
+    const attribute = { format, offset: from, shaderLocation: at + i };
+    from += format === "uint32" ? 4 : format === "float32x3" ? 12 : 16;
+    return attribute;
+  });
+};
 export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, stats: Stats) {
   const { device } = ctx;
   const patches: Patch[] = [];
@@ -175,14 +206,6 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
         compute: { module: place, entryPoint },
       });
 
-    const attributes = (formats: GPUVertexFormat[], at: number): GPUVertexAttribute[] => {
-      let from = 0;
-      return formats.map((format, i) => {
-        const attribute = { format, offset: from, shaderLocation: at + i };
-        from += format === "uint32" ? 4 : format === "float32x3" ? 12 : 16;
-        return attribute;
-      });
-    };
     const buffers: GPUVertexBufferLayout[] = [
       {
         arrayStride: CROWD_VERTEX_FLOATS * 4,
@@ -321,6 +344,16 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
     }
   };
 
+  /** Metres from the camera to the nearest point of a box. */
+  const away = (box: readonly number[]): number => {
+    let sum = 0;
+    for (let c = 0; c < 3; c++) {
+      const d = Math.max(box[c]! - camera.position[c]!, 0, camera.position[c]! - box[c + 3]!);
+      sum += d * d;
+    }
+    return Math.sqrt(sum);
+  };
+
   const drawer: Drawer = {
     cull(frame: Frame, view: MainView) {
       const state = made!;
@@ -336,7 +369,8 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
       const pass = frame.encoder.beginComputePass(desc);
       pass.setPipeline(state.place);
       for (const patch of patches) {
-        if (!patch.visible || !inside(planes, patch.box)) continue;
+        const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
+        if (!patch.visible || away(patch.box) > reach || !inside(planes, patch.box)) continue;
         pass.setBindGroup(0, patch.group);
         pass.dispatchWorkgroups(Math.ceil(patch.count / GROUP));
       }
@@ -404,6 +438,7 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
           const patch: Patch = {
             visible: true,
             box: [...min, ...max],
+            reach: reachOf(wanted.things, wanted.lanes, records),
             records: buffer,
             count,
             group: bind(made!, buffer),
