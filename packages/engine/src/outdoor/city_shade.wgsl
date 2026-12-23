@@ -13,6 +13,7 @@ struct Varying {
   @location(3) @interpolate(flat) material: u32, // always 0
   @location(4) @interpolate(flat) look: u32,
   @location(5) previous_clip: vec4f, // prepass only
+  @location(6) @interpolate(flat) range: vec2f,
 }
 fn kept_uncut(in: Varying) -> bool {
   return true;
@@ -27,6 +28,7 @@ fn vary(in: CityVertex) -> Varying {
   out.normal = in.normal;
   out.object = vec3f(in.facade, in.height);
   out.look = in.look;
+  out.range = in.range;
   return out;
 }
 
@@ -75,7 +77,8 @@ fn surface(in: Varying) -> Surface {
     let panes = PANES[kind];
     // No windows in the last metre under the roof.
     let below = step(in.object.y, in.object.z - 1.0);
-    let glass = covered(q.x, w.x, panes.x) * covered(q.y, w.y, panes.y) * below;
+    let party = (in.look & 0x1000u) != 0u;
+    let glass = select(1.0, 0.0, party) * covered(q.x, w.x, panes.x) * covered(q.y, w.y, panes.y) * below;
     let room = vec2u(vec2i(floor(q)) + 32768);
     let lit = step(0.62, city_hash(room.x, room.y, seed)) * g_night();
     let near = 1.0 - smoothstep(0.5, 1.2, max(w.x, w.y));

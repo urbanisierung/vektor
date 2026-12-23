@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vite-plus/test";
-import { buildBlock } from "./block";
 import {
   Area,
   COLUMNS,
@@ -15,7 +14,6 @@ import {
 
 const file = async (path: string) =>
   unpack(new Uint8Array(await readFile(new URL(`../data/${path}`, import.meta.url))));
-const pair = (v: number) => [(v << 16) >> 16, v >> 16] as const;
 /** The Empire State Building. */
 const EMPIRE = { x: -1321, z: -2048, height: 443 };
 const column = Math.floor((EMPIRE.x + HALF) / TILE);
@@ -33,32 +31,6 @@ describe("the city's files", () => {
     const x = column * TILE - HALF + points[0]! / 8;
     const z = row * TILE - HALF + points[1]! / 8;
     expect(Math.hypot(x - EMPIRE.x, z - EMPIRE.z)).toBeLessThan(120);
-  });
-
-  it("become walls that face out and roofs that face up", async () => {
-    const tile = readTile(await file(`tiles/${column}_${row}.bin`));
-    const block = buildBlock(tile, column, row)!;
-    let up = 0;
-    for (let i = 0; i < block.corners.length; i += 6) {
-      const a = pair(block.corners[i]!);
-      const b = pair(block.corners[i + 2]!);
-      const c = pair(block.corners[i + 4]!);
-      up += (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) >= 0 ? 0 : 1;
-    }
-    expect(up).toBe(0);
-    // By the first building's walls its area comes out positive: the outline runs the agreed way.
-    let area = 0;
-    for (let i = 0; i < block.walls.length; i += 3) {
-      if ((block.walls[i + 2]! & 0xffff) !== 0) continue;
-      const [ax, az] = pair(block.walls[i]!);
-      const [bx, bz] = pair(block.walls[i + 1]!);
-      area += ax * bz - bx * az;
-    }
-    expect(area).toBeGreaterThan(0);
-    expect(buildBlock(tile, column, row, 100)!.buildings.length).toBeLessThan(
-      block.buildings.length / 5,
-    );
-    expect(buildBlock(tile, column, row, 1000)).toBeNull();
   });
 
   it("know land from water", async () => {

@@ -194,7 +194,7 @@ export interface GrassKind {
 }
 
 /**
- * Buildings of one square of a city as outlines with a height. Coordinates are eighths of a metre from `origin`
+ * A piece of a city, some 1 km a side, ready for the GPU. Places are eighths of a metre from the block's corner
  * as i16 pairs, x | z << 16; heights are decimetres above the sea as i16.
  */
 export interface CityBlockDesc {
@@ -203,18 +203,58 @@ export interface CityBlockDesc {
   /** Of everything in it. */
   min: Rgb;
   max: Rgb;
-  /** Per building, at most 65536: bottom | top << 16, kind | shape of the roof << 8 | seed << 16. */
-  buildings: Uint32Array<ArrayBuffer>;
   /**
-   * Per wall: from, to, building | quarter metres along the outline << 16. Seen from above with north (-z) up,
-   * outlines run clockwise in x and z and courtyards the other way round.
+   * Buildings, walls and roofs one after the other, as `pieces` say.
+   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | shape of the roof << 8 |
+   * seed << 16; colour of the front | of the roof << 16, both RGB565, 0 unknown; height of the roof in decimetres |
+   * material << 16 | floors << 24, all 0 when unknown.
+   * Wall, `CITY_WALL` words: from; to; building | half metres along the outline << 16 (11 bits) | `CityWall` << 27.
+   * Seen from above with north (-z) up, outlines run clockwise in x and z and courtyards the other way round.
+   * Roof triangle, `CITY_ROOF` words: three corners and the building. They face up.
    */
-  walls: Uint32Array<ArrayBuffer>;
-  /** Triangles of the roofs, per corner: place, building. They face up. */
-  corners: Uint32Array<ArrayBuffer>;
+  data: Uint32Array<ArrayBuffer>;
+  pieces: readonly CityPiece[];
+}
+export const CITY_BUILDING = 4;
+export const CITY_WALL = 3;
+export const CITY_ROOF = 4;
+/** What a piece holds at most. */
+export const CITY_PIECE_WALLS = 64;
+export const CITY_PIECE_ROOFS = 128;
+/** Bits of a wall. */
+export const CityWall = {
+  /** Touches a lower or equal neighbour: no windows. */
+  party: 1,
+  /** Faces a street with shops. */
+  shops: 2,
+} as const;
+/** The distances of all pieces are multiplied by this. */
+export const CITY_REACH: Readonly<Record<Tier, number>> = {
+  low: 0.6,
+  medium: 0.8,
+  high: 1,
+  ultra: 1,
+};
+/** Up to 64 walls or 128 triangles of a roof that lie together and are seen from the same distances. */
+export interface CityPiece {
+  kind: "walls" | "roofs";
+  /** The first wall or triangle, the block's buildings: words into `data`. */
+  first: number;
+  count: number;
+  buildings: number;
+  /** min xyz, max xyz in metres, in the world. */
+  box: readonly [number, number, number, number, number, number];
+  /**
+   * Metres from the camera between which it is seen; both ends blend over the last tenth before `from` and `to`.
+   * Where one piece ends another one of the same buildings with fewer walls begins.
+   */
+  from: number;
+  to: number;
 }
 export interface CityBlock {
   visible: boolean;
+  /** Whether it is on the GPU: large ones take a few frames. Until then an older one can stand in for it. */
+  readonly ready: boolean;
   remove(): void;
 }
 

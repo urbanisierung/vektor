@@ -32,7 +32,7 @@ export async function create(
   if (bench) {
     // The flight begins with everything there that its first picture shows.
     bench.fly();
-    await stream.settle(params);
+    await stream.settle();
     bench.begin();
   }
   if (still) {
@@ -47,6 +47,7 @@ export async function create(
   return {
     controls: controls.read,
     bench: bench?.overlay,
+    settle: () => stream.settle(),
     update({ dt, time }) {
       camera.update(dt);
       bench?.fly();
