@@ -330,7 +330,8 @@ export function write(c: Ctx, text: string, o: WriteOptions): Written {
         tail !== undefined &&
         first[0] - tail[0] < o.size * 0.7 &&
         first[0] - start < g.width * unit * 0.45;
-      if (tail && letter && near && random() < s.joined) {
+      // A join into an "r" turns it into an "o" or a "c".
+      if (tail && letter && near && char !== "r" && random() < s.joined) {
         const dip = Math.max(tail[1], first[1]) + unit * 0.4;
         penLine(
           c,
@@ -345,7 +346,7 @@ export function write(c: Ctx, text: string, o: WriteOptions): Written {
       const ends = strokes
         .map((p) => p.at(-1)!)
         .filter((p) => base + fall(p[0]) - p[1] < 2.5 * unit);
-      tail = letter ? ends.toSorted((a, b) => b[0] - a[0])[0] : undefined;
+      tail = letter && char !== "r" ? ends.toSorted((a, b) => b[0] - a[0])[0] : undefined;
       pen += (g.width * s.wide + s.gap) * unit;
       if (!word)
         words.push((word = { text: "", x: start, baseline: base + fall(start), width: 0 }));

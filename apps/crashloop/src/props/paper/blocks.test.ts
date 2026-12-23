@@ -25,3 +25,10 @@ describe("parseBlocks", () => {
     ]);
   });
 });
+
+it("single stars are italics, the stars of a timetable are not", () => {
+  expect(parseSpans("*It is not DNS.* at 0 9 * * 5")).toEqual([
+    { text: "It is not DNS.", style: "italic" },
+    { text: " at 0 9 * * 5", style: "plain" },
+  ]);
+});

@@ -20,6 +20,7 @@ export interface Column {
 const typeOf = (span: Span, column: Column): Type => ({
   family: span.style === "code" ? "monospace" : column.family,
   bold: span.style === "bold",
+  italic: span.style === "italic",
 });
 
 /** Lays out from the top and returns the height; draws only when `draw`. */

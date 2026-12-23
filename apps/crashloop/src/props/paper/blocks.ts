@@ -1,7 +1,7 @@
 /** The part of Markdown that printed pages need. */
 export interface Span {
   text: string;
-  style: "plain" | "bold" | "code";
+  style: "plain" | "bold" | "italic" | "code";
 }
 export interface Item {
   spans: Span[];
@@ -19,13 +19,15 @@ export type Block =
 
 export function parseSpans(text: string): Span[] {
   return text
-    .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
+    .split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s](?:[^*\n]*[^*\s])?\*)/)
     .filter(Boolean)
     .map((part) => {
       if (part.length > 4 && part.startsWith("**") && part.endsWith("**"))
         return { text: part.slice(2, -2), style: "bold" };
       if (part.length > 2 && part.startsWith("`") && part.endsWith("`"))
         return { text: part.slice(1, -1), style: "code" };
+      if (/^\*[^*\s](?:[^*]*[^*\s])?\*$/.test(part))
+        return { text: part.slice(1, -1), style: "italic" };
       return { text: part, style: "plain" };
     });
 }

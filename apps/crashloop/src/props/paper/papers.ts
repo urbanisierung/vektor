@@ -9,7 +9,7 @@ import { whiteboard } from "./whiteboard";
 
 export { parseBlocks, parseSpans } from "./blocks";
 export { letter, type LetterKind, type LetterOptions } from "./letter";
-export { postit } from "./postit";
+export { postit, postitFor } from "./postit";
 export { sign, type SignStyle } from "./sign";
 export { bookCover, bookSpine, calendar, donutLid, keyLabel, nameplate, ticketStub } from "./small";
 export { whiteboard } from "./whiteboard";

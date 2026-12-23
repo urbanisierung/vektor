@@ -1,11 +1,17 @@
 /** Sticky notes. */
 import { between, pick, seeded } from "../random";
 import type { Ctx, Drawing, Random } from "../types";
-import { fit, type Hand, type Placed, write } from "./hand";
+import { fit, type Hand, measure, type Placed, write } from "./hand";
 import { coffeeRing, paper, scribble, shade } from "./stock";
 
 const COLOURS = ["#f7e16d", "#f6a5c1", "#a9e6bd", "#a8d5f4"] as const;
 const DOODLES = ["arrow", "toaster", "sad", "coffee"] as const;
+/** Which part of a note stands on its head. */
+export type Turned = "signature" | "body";
+const TURNED: Readonly<Record<string, Turned>> = {
+  "kitchen-donut-note": "signature",
+  "td-donut-note": "body",
+};
 
 /** A trailing "- M." goes to the bottom right. */
 export function signed(text: string): { body: string; signature: string } {
@@ -94,8 +100,45 @@ function doodle(c: Ctx, x: number, y: number, s: number, random: Random) {
   }
 }
 
-export function postit(text: string, random: Random): Drawing {
-  const { body, signature } = signed(text);
+/** A flower in biro, where the words had a picture of one. */
+function flower(c: Ctx, x: number, y: number, s: number, random: Random) {
+  const o = { colour: "#2a2b31", width: s * 0.06, random };
+  for (let i = 0; i < 5; i++) {
+    const [px, py] = [x + Math.cos(i * 1.26) * s * 0.3, y + Math.sin(i * 1.26) * s * 0.3];
+    const petal = Array.from({ length: 9 }, (_, k): [number, number] => [
+      px + Math.cos(k * 0.8) * s * 0.17,
+      py + Math.sin(k * 0.8) * s * 0.17,
+    ]);
+    scribble(c, petal, { ...o, wobble: s * 0.02 });
+  }
+  scribble(
+    c,
+    [
+      [x, y + s * 0.45],
+      [x - s * 0.08, y + s * 0.8],
+      [x, y + s * 1.05],
+    ],
+    o,
+  );
+}
+
+/** Draws about a middle, upside down when asked. */
+function about(c: Ctx, x: number, y: number, over: boolean, draw: () => void) {
+  c.save();
+  c.translate(x, y);
+  if (over) c.rotate(Math.PI);
+  c.translate(-x, -y);
+  draw();
+  c.restore();
+}
+
+export function postitFor(id: string, text: string, random: Random): Drawing {
+  return postit(text, random, Object.hasOwn(TURNED, id) ? TURNED[id] : undefined);
+}
+
+export function postit(text: string, random: Random, turned?: Turned): Drawing {
+  const flowered = /\p{Extended_Pictographic}/u.test(text);
+  const { body, signature } = signed(text.replace(/\s*\p{Extended_Pictographic}/gu, ""));
   const hand = handFor(text);
   const width = body.length > 62 || body.split("\n").length > 4 ? 127 : 76;
   const height = 76;
@@ -118,16 +161,26 @@ export function postit(text: string, random: Random): Drawing {
       const probe = write(c, body, { ...at, random: seeded(body), y: -1000 });
       const spare = room - probe.height;
       const top = 6 + Math.min(spare * 0.35, 8);
-      const made = write(c, body, { ...at, random: r, y: top });
-      emphasise(c, made.words, size, r);
+      about(c, width / 2, top + probe.height / 2, turned === "body", () => {
+        const made = write(c, body, { ...at, random: r, y: top });
+        emphasise(c, made.words, size, r);
+      });
       if (signature) {
         const s = Math.min(6.5, size);
         const y = height - s * 1.6 - 3;
-        write(c, signature, { hand, random: r, x: width - 5, y, size: s, align: "right" });
+        // Turned round to sign: what reads as an M was a W all along.
+        const over = turned === "signature";
+        const words = over ? signature.replace("M", "W") : signature;
+        const made = measure(words, hand, s);
+        about(c, width - 5 - made / 2, y + s * 0.65, over, () => {
+          write(c, words, { hand, random: r, x: width - 5, y, size: s, align: "right" });
+        });
       }
-      const below = height - (top + made.height) - 4;
+      const below = height - (top + probe.height) - 4;
       const left = signature ? 6 : between(r, 6, width - 26);
-      if (below > 12) doodle(c, left, height - 3 - Math.min(below, 16), Math.min(below, 16), r);
+      if (flowered) flower(c, width - 15, height * 0.4, 16, r);
+      else if (below > 12 && !turned)
+        doodle(c, left, height - 3 - Math.min(below, 16), Math.min(below, 16), r);
     },
   };
 }
