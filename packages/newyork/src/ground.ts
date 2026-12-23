@@ -1,6 +1,7 @@
 /** What lies on the ground of a tile, for the engine to paint: areas, roads, fields, walls, shores, bridges. */
 import type { StreetTileDesc } from "@vektor/engine";
 import earcut from "earcut";
+import { withBeach } from "./beach";
 import { MODELLED } from "./modelled";
 import { Area, cornerOf, type Rings, TILE, type Tile, UNIT } from "./tile";
 
@@ -876,7 +877,7 @@ export function buildGround(
   row: number,
   whole: boolean,
 ): StreetTileDesc {
-  const tile = inDrivingOrder(map);
+  const tile = inDrivingOrder(withBeach(map, column, row));
   const areas = offsets(tile.areas);
   const buildings = offsets(tile.buildings);
   const roads = readRoads(tile, whole);

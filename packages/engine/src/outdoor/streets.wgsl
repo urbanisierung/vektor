@@ -101,7 +101,7 @@ fn surface(in: Varying) -> Surface {
   if paging.lamps > 0.0 {
     // Some lamps are old and yellow, most new and white.
     let warm = mix(vec3f(1.0, 0.86, 0.68), vec3f(1.0, 0.6, 0.27), smoothstep(0.55, 0.7, noise(xz / 330.0)));
-    material.emissive = base * warm * ground.more.a * paging.lamps * 0.75;
+    material.emissive = base * warm * ground.more.a * paging.lamps * 2.6;
   }
   if lake {
     base = ground.look.rgb * ground.look.rgb * 0.8;

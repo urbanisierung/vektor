@@ -66,7 +66,7 @@ fn surface(in: Varying) -> Surface {
   left = left * variance + g.rain * 0.004;
   let eye = normalize(g.camera - in.world);
   // Seen along the water, the slopes that face away hide: the mean one leans towards the eye.
-  let sigma = sqrt(left);
+  let sigma = sqrt(0.5 * left);
   let lean = sigma * (1.0 - smoothstep(0.0, 4.0 * sigma + 0.02, eye.y));
   let n = normalize(vec3f(in.normal.x, 0.0, in.normal.z) + vec3f(-tilt.x, 1.0, -tilt.y)
     + vec3f(eye.x, 0.0, eye.z) * lean);
@@ -105,12 +105,15 @@ fn skyline(p: vec3f, r: vec3f, rough: f32) -> vec3f {
   let level = max(length(r.xz), 1e-3);
   let dir = r.xz / level;
   let up = max(r.y, 0.0) / level;
-  let wide = rough * rough * 0.8;
+  // A slope turns what is mirrored by twice as much.
+  let wide = max(rough * rough * 1.7, 0.05);
   var clear = 1.0;
   var lit = vec3f(0.0);
   let facing = saturate(-dot(dir, day.sun_direction.xz)) * day.sun_on;
   let wall = 0.24 * (day.sun_color * facing * 0.55 / 3.14159 + sky_irradiance(vec3f(-dir.x, 0.0, -dir.y)));
   var t = 12.0 * (1.0 + 0.5 * noise(p.xz * 3.7));
+  // As far as 5 km in any number of steps.
+  let grow = pow(420.0, 1.0 / f32(SKYLINE_STEPS));
   for (var i = 0; i < SKYLINE_STEPS; i++) {
     let y = t * up;
     let cone = 2.0 + t * wide;
@@ -118,20 +121,20 @@ fn skyline(p: vec3f, r: vec3f, rough: f32) -> vec3f {
       break;
     }
     let at = p.xz + dir * t;
-    let roof = textureSampleLevel(skyline_map, linear_clamp, (at + MAP_HALF) / (2.0 * MAP_HALF), log2(max(cone / 12.0, 1.0))).r * 510.0;
-    let take = clear * smoothstep(y - cone, y + cone, roof) * smoothstep(3.0, 9.0, roof) * exp(-t * day.haze);
+    let roof = textureSampleLevel(skyline_map, linear_clamp, (at + MAP_HALF) / (2.0 * MAP_HALF), min(log2(max(cone / 12.0, 1.0)), 3.0)).r * 510.0;
+    let take = clear * saturate(0.5 + 0.5 * (roof - y) / cone) * smoothstep(3.0, 9.0, roof) * exp(-t * day.haze);
     if take > 0.0 {
       var glow = vec3f(0.0);
       if day.lamps > 0.0 {
         let own = hash2(vec2i(floor(at / 48.0)));
         let warm = mix(vec3f(1.0, 0.62, 0.3), vec3f(0.8, 0.9, 1.0), step(0.7, fract(own * 7.3)));
         // Windows, and the street along the shore.
-        glow = day.lamps * warm * (0.03 + 0.22 * own * own + 0.25 * exp(-y / 7.0));
+        glow = day.lamps * warm * (0.07 + 0.35 * own * own + 0.25 * exp(-y / 7.0));
       }
       lit += take * (wall + glow);
       clear -= take;
     }
-    t *= 1.62;
+    t *= grow;
   }
   return lit + open * clear;
 }

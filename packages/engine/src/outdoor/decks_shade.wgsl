@@ -173,7 +173,7 @@ fn surface(in: Varying) -> Surface {
     let pool = mix(0.12 + 0.8 * exp(-dot(d, d) / 90.0), 0.34, smoothstep(8.0, 24.0, px));
     // The colours of the ground's lamps (streets.wgsl).
     let warm = mix(vec3f(1.0, 0.86, 0.68), vec3f(1.0, 0.6, 0.27), smoothstep(0.55, 0.7, noise(in.world.xz / 330.0)));
-    material.emissive = base * warm * pool * night * 0.8;
+    material.emissive = base * warm * pool * night * 2.6;
   }
   let n = normalize(in.normal);
   return Surface(base, 0.0, n, widen(rough, dpdx(n), dpdy(n)), vec3f(0.04), 1.0, 0.05, 0.0);
