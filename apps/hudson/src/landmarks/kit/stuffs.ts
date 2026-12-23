@@ -197,6 +197,13 @@ const table = {
     atNight: true,
     emissive: [0.55, 0.35, 0.5],
   },
+  /** Great windows with a hall behind them: warm at night. */
+  warmWindow: {
+    baseColor: [0.03, 0.035, 0.04],
+    roughness: 0.15,
+    atNight: true,
+    emissive: [3.2, 2.2, 1.1],
+  },
   /** Red glass steps, lit from below at night. */
   floodRed: {
     baseColor: [0.55, 0.03, 0.03],
