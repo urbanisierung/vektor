@@ -99,17 +99,32 @@ impl Plants {
     /// None grow where something is built.
     pub fn new(land: &Land, solids: &[Solid]) -> Self {
         let side = (SQUARES as f32 * SQUARE / SOW) as i32;
+        // By square the solids that may keep a plant from growing there.
+        let mut built: Vec<Vec<usize>> = vec![Vec::new(); SQUARES * SQUARES];
+        let index = |v: f32| ((v - MIN) / SQUARE).clamp(0.0, (SQUARES - 1) as f32) as usize;
+        for (n, s) in solids.iter().enumerate() {
+            let (c, reach) = (s.center, s.half.max_element() + 2.0);
+            for j in index(c.z - reach)..=index(c.z + reach) {
+                for i in index(c.x - reach)..=index(c.x + reach) {
+                    built[j * SQUARES + i].push(n);
+                }
+            }
+        }
         let mut found: Vec<(usize, Plant)> = Vec::new();
         for j in 0..side {
             for i in 0..side {
                 let Some(plant) = sow(land, i, j) else {
                     continue;
                 };
-                let blocked = solids.iter().any(|s| {
+                let Some(square) = square(plant.pos.x, plant.pos.z) else {
+                    continue;
+                };
+                let blocked = built[square].iter().any(|n| {
+                    let s = &solids[*n];
                     let d = (s.center - plant.pos).abs();
                     d.x.max(d.z) < s.half.max_element() + 2.0
                 });
-                if let Some(square) = square(plant.pos.x, plant.pos.z).filter(|_| !blocked) {
+                if !blocked {
                     found.push((square, plant));
                 }
             }
