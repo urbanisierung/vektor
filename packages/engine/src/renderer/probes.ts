@@ -130,7 +130,14 @@ export interface CaptureHost {
   /** Group 2 of the opaque shading, with these as its occlusion and reflection maps. */
   screenGroup(occlusion: GPUTextureView, reflections: GPUTextureView): GPUBindGroup;
   /** Draws a face's list with the capture variant of the opaque pipeline. */
-  draw(pass: GPURenderPassEncoder, list: DrawList): void;
+  draw(pass: GPURenderPassEncoder, list: DrawList, face: number): void;
+  /** Before the face's pass, for what is not in the list. */
+  cull(
+    encoder: GPUCommandEncoder,
+    face: number,
+    viewProj: Float32Array<ArrayBuffer>,
+    position: Rgb,
+  ): void;
 }
 
 export function createProbes(ctx: EngineContext, host: CaptureHost) {
@@ -313,12 +320,13 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
         view.write(viewProj, position, size);
         list.setView(0, viewProj, position, required, 0, true);
         list.record(frame.encoder, 1);
+        host.cull(frame.encoder, face, viewProj, position);
         const desc = capture.passes[face]!;
         Object.assign(desc, frame.timestamps(desc.label!));
         const pass = frame.encoder.beginRenderPass(desc);
         pass.setBindGroup(0, view.group);
         pass.setBindGroup(2, capture.screen);
-        host.draw(pass, list);
+        host.draw(pass, list, face);
         pass.end();
       }
       if (!now.filter) return;
