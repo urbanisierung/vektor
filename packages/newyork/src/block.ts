@@ -1,12 +1,13 @@
 import type { CityBlockDesc } from "@vektor/engine";
 import earcut from "earcut";
+import { MODELLED } from "./modelled";
 import { cornerOf, type Tile, UNIT } from "./tile";
 
 const MOST = 65536;
 
 /**
  * The buildings of a tile for the engine, only those with a top at least `least` metres over their ground.
- * Null when there is none.
+ * Null when there is none. Buildings with a model of their own keep their number and get no walls.
  */
 export function buildBlock(
   tile: Tile,
@@ -14,7 +15,7 @@ export function buildBlock(
   row: number,
   least = 0,
 ): CityBlockDesc | null {
-  const { rings, sizes, points, top, base, ground, kind, roof } = tile.buildings;
+  const { rings, sizes, points, top, base, ground, kind, roof, mark } = tile.buildings;
   let count = 0;
   while (count < rings.length && count < MOST && top[count]! >= least * 10) count++;
   if (count === 0) return null;
@@ -26,6 +27,10 @@ export function buildBlock(
   let ring = 0;
   let at = 0; // points
   for (let b = 0; b < count; b++) {
+    if (MODELLED.has(mark[b]!)) {
+      for (let r = 0; r < rings[b]!; r++) at += sizes[ring++]!;
+      continue;
+    }
     // Down into the ground, which slopes; parts that hang in the air stay there.
     const low = ground[b]! + (base[b]! > 0 ? base[b]! : -40);
     const high = Math.min(ground[b]! + top[b]!, 32767);

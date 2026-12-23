@@ -1,55 +1,293 @@
 [
-  {"id": 1, "name": "brooklyn-bridge", "buildings": [], "width": 27, "deck": [[-2586.1, 2318.6, 27], [-2390, 2524, 37], [-2222.0, 2700.0, 43], [-2054, 2876, 37], [-1857.9, 3081.4, 27]]},
-  {"id": 2, "name": "manhattan-bridge", "buildings": [], "width": 38, "deck": [[-1898.9, 2149.4, 32], [-1813, 2353, 41], [-1726.5, 2558.0, 45], [-1640, 2763, 41], [-1554.1, 2966.6, 32]]},
-  {"id": 3, "name": "williamsburg-bridge", "buildings": [], "width": 38, "deck": [[-575.0, 1665.5, 37], [-407, 1733, 42], [-180.5, 1824.0, 45], [46, 1915, 42], [214.0, 1982.5, 37]]},
-  {"id": 4, "name": "queensboro", "buildings": [], "width": 32, "deck": [[793, -3278, 37], [917, -3207, 41], [1073, -3118, 43], [1230, -3028, 43], [1396, -2933, 43], [1526, -2859, 43], [1657, -2784, 41], [1778, -2714, 37]]},
-  {"id": 5, "name": "george-washington-bridge", "buildings": [], "width": 37, "deck": [[766.8, -13689.0, 66], [947, -13643, 69], [1464.0, -13511.0, 76], [1981, -13379, 69], [2172.8, -13330.0, 62]]},
-  {"id": 6, "name": "verrazzano", "buildings": [[-6960, 13986, 30], [-5768, 13479, 30]], "width": 33, "deck": [[-7300.5, 14130.8, 54], [-6960, 13986, 69], [-6364.0, 13732.5, 77], [-5768, 13479, 69], [-5427.5, 13334.2, 54]]},
-  {"id": 7, "name": "hell-gate", "buildings": [[4167, -5720, 25], [3932, -5951, 25]], "width": 32, "deck": [[3932, -5951, 45], [4050, -5835, 45], [4167, -5720, 45]]},
-  {"id": 8, "name": "triborough", "buildings": [], "width": 32, "deck": [[3445.7, -5874.5, 36], [3548, -5698, 43], [3653.5, -5516.0, 47], [3759, -5334, 43], [3861.3, -5157.5, 36]]},
-  {"id": 9, "name": "bayonne-bridge", "buildings": [], "width": 30, "deck": [[-14609, 10044, 65], [-14529, 9789, 69], [-14449, 9533, 65]]},
-  {"id": 10, "name": "whitestone", "buildings": [], "width": 32, "deck": [[11578.6, -8517.2, 34], [11677, -8316, 42], [11831.0, -8001.0, 46], [11985, -7686, 42], [12083.4, -7484.8, 34]]},
-  {"id": 11, "name": "throgs-neck", "buildings": [], "width": 32, "deck": [[14875.8, -8248.0, 37], [14877, -8079, 44], [14879.0, -7804.5, 48], [14881, -7530, 44], [14882.2, -7361.0, 37]]},
-  {"id": 12, "name": "goethals", "buildings": [], "width": 48, "deck": [[-19440, 10317, 38], [-19288, 10434, 43], [-19179, 10518, 45], [-19071, 10602, 43], [-18920, 10718, 38]]},
-  {"id": 13, "name": "kosciuszko", "buildings": [], "width": 48, "deck": [[3640, -70, 27], [3477, 120, 31], [3300, 328, 28]]},
-  {"id": 14, "name": "henry-hudson", "buildings": [], "width": 24, "deck": [[3956, -16352, 46], [4054, -16436, 47], [4152, -16520, 46]]},
-  {"id": 15, "name": "triborough-lift", "buildings": [], "width": 32, "deck": [[3573, -7803, 18], [3482, -7853, 18]]},
-  {"id": 20, "name": "statue-of-liberty", "buildings": [[-6288, 4526, 75]]},
-  {"id": 21, "name": "empire-state", "buildings": [[-1321, -2048, 20]]},
-  {"id": 22, "name": "chrysler", "buildings": [[-452, -2401, 30]]},
-  {"id": 23, "name": "one-world-trade", "buildings": [[-3643, 1888, 30]]},
-  {"id": 24, "name": "flatiron", "buildings": [[-1658, -1222, 25]]},
-  {"id": 25, "name": "rockefeller", "buildings": [[-813, -3238, 45]]},
-  {"id": 26, "name": "hudson-yards-edge", "buildings": [[-2580, -2659, 35]]},
-  {"id": 27, "name": "vessel", "buildings": [[-2713, -2643, 25]]},
-  {"id": 28, "name": "grand-central", "buildings": [[-608, -2521, 75]]},
-  {"id": 29, "name": "met-museum", "buildings": [[554, -5490, 40]]},
-  {"id": 30, "name": "guggenheim", "buildings": [[937, -5885, 20]]},
-  {"id": 31, "name": "natural-history", "buildings": [[-344, -5685, 40]]},
-  {"id": 32, "name": "st-patricks", "buildings": [[-533, -3173, 20]]},
-  {"id": 33, "name": "madison-square-garden", "buildings": [[-1982, -2280, 40]]},
-  {"id": 34, "name": "yankee-stadium", "buildings": [[3674, -11061, 90]]},
-  {"id": 35, "name": "citi-field", "buildings": [[10475, -3005, 90]]},
-  {"id": 36, "name": "tennis-centre", "buildings": [[10372, -2209, 40]]},
-  {"id": 37, "name": "unisphere", "buildings": []},
-  {"id": 38, "name": "central-park-tower", "buildings": [[-928, -4044, 30], [-894, -4024, 5]]},
-  {"id": 39, "name": "steinway", "buildings": [[-635, -3871, 8]]},
-  {"id": 40, "name": "432-park", "buildings": [[-156, -3520, 20]]},
-  {"id": 41, "name": "one57", "buildings": [[-762, -3944, 25]]},
-  {"id": 42, "name": "220-central-park-south", "buildings": [[-895, -4109, 20]]},
-  {"id": 43, "name": "united-nations", "buildings": [[160, -2102, 10], [203, -2171, 20]]},
-  {"id": 44, "name": "roosevelt-tram", "buildings": [[487, -3465, 8], [1341, -3033, 8]]},
-  {"id": 45, "name": "ellis-island", "buildings": [[-5862, 3427, 60]]},
-  {"id": 46, "name": "governors-island", "buildings": []},
-  {"id": 47, "name": "intrepid", "buildings": [[-2605, -3862, 50]]},
-  {"id": 48, "name": "wonder-wheel", "buildings": []},
-  {"id": 49, "name": "cyclone", "buildings": []},
-  {"id": 51, "name": "domino", "buildings": [[227, 1730, 35]]},
-  {"id": 52, "name": "belvedere-castle", "buildings": [[94, -5478, 20]]},
-  {"id": 53, "name": "woolworth", "buildings": [[-3232, 1950, 30]]},
-  {"id": 54, "name": "twa", "buildings": [[16218, 9355, 60]]},
-  {"id": 55, "name": "brooklyn-tower", "buildings": [[-1045, 4397, 35]]},
-  {"id": 56, "name": "newark-bay-bridge", "buildings": [], "width": 26, "deck": [[-13530, 3442, 24], [-12900, 3697, 40], [-12490, 3862, 43], [-12080, 4027, 40], [-11454, 4277, 22]]},
-  {"id": 57, "name": "pulaski-skyway", "buildings": [], "width": 30, "deck": [[-13340, -335, 15], [-13078, -504, 34], [-12768, -572, 42], [-12200, -542, 31], [-11040, -512, 26], [-10190, -606, 27], [-9500, -762, 38], [-9050, -880, 42], [-8640, -979, 38], [-8350, -1011, 34]]},
-  {"id": 58, "name": "wittpenn", "buildings": [], "width": 34, "deck": [[-9758, -1410, 15], [-9372, -1220, 25], [-8987, -1030, 16]]}
+  {
+    "id": 1,
+    "name": "brooklyn-bridge",
+    "buildings": [],
+    "width": 27,
+    "deck": [
+      [-2586.1, 2318.6, 27],
+      [-2390, 2524, 37],
+      [-2222.0, 2700.0, 43],
+      [-2054, 2876, 37],
+      [-1857.9, 3081.4, 27]
+    ]
+  },
+  {
+    "id": 2,
+    "name": "manhattan-bridge",
+    "buildings": [],
+    "width": 38,
+    "deck": [
+      [-1898.9, 2149.4, 32],
+      [-1813, 2353, 41],
+      [-1726.5, 2558.0, 45],
+      [-1640, 2763, 41],
+      [-1554.1, 2966.6, 32]
+    ]
+  },
+  {
+    "id": 3,
+    "name": "williamsburg-bridge",
+    "buildings": [],
+    "width": 38,
+    "deck": [
+      [-575.0, 1665.5, 37],
+      [-407, 1733, 42],
+      [-180.5, 1824.0, 45],
+      [46, 1915, 42],
+      [214.0, 1982.5, 37]
+    ]
+  },
+  {
+    "id": 4,
+    "name": "queensboro",
+    "buildings": [],
+    "width": 32,
+    "deck": [
+      [793, -3278, 37],
+      [917, -3207, 41],
+      [1073, -3118, 43],
+      [1230, -3028, 43],
+      [1396, -2933, 43],
+      [1526, -2859, 43],
+      [1657, -2784, 41],
+      [1778, -2714, 37]
+    ]
+  },
+  {
+    "id": 5,
+    "name": "george-washington-bridge",
+    "buildings": [],
+    "width": 37,
+    "deck": [
+      [766.8, -13689.0, 66],
+      [947, -13643, 69],
+      [1464.0, -13511.0, 76],
+      [1981, -13379, 69],
+      [2172.8, -13330.0, 62]
+    ]
+  },
+  {
+    "id": 6,
+    "name": "verrazzano",
+    "buildings": [
+      [-6960, 13986, 30],
+      [-5768, 13479, 30]
+    ],
+    "width": 33,
+    "deck": [
+      [-7300.5, 14130.8, 54],
+      [-6960, 13986, 69],
+      [-6364.0, 13732.5, 77],
+      [-5768, 13479, 69],
+      [-5427.5, 13334.2, 54]
+    ]
+  },
+  {
+    "id": 7,
+    "name": "hell-gate",
+    "buildings": [
+      [4167, -5720, 25],
+      [3932, -5951, 25]
+    ],
+    "width": 32,
+    "deck": [
+      [3932, -5951, 45],
+      [4050, -5835, 45],
+      [4167, -5720, 45]
+    ]
+  },
+  {
+    "id": 8,
+    "name": "triborough",
+    "buildings": [],
+    "width": 32,
+    "deck": [
+      [3445.7, -5874.5, 36],
+      [3548, -5698, 43],
+      [3653.5, -5516.0, 47],
+      [3759, -5334, 43],
+      [3861.3, -5157.5, 36]
+    ]
+  },
+  {
+    "id": 9,
+    "name": "bayonne-bridge",
+    "buildings": [],
+    "width": 30,
+    "deck": [
+      [-14609, 10044, 65],
+      [-14529, 9789, 69],
+      [-14449, 9533, 65]
+    ]
+  },
+  {
+    "id": 10,
+    "name": "whitestone",
+    "buildings": [],
+    "width": 32,
+    "deck": [
+      [11578.6, -8517.2, 34],
+      [11677, -8316, 42],
+      [11831.0, -8001.0, 46],
+      [11985, -7686, 42],
+      [12083.4, -7484.8, 34]
+    ]
+  },
+  {
+    "id": 11,
+    "name": "throgs-neck",
+    "buildings": [],
+    "width": 32,
+    "deck": [
+      [14875.8, -8248.0, 37],
+      [14877, -8079, 44],
+      [14879.0, -7804.5, 48],
+      [14881, -7530, 44],
+      [14882.2, -7361.0, 37]
+    ]
+  },
+  {
+    "id": 12,
+    "name": "goethals",
+    "buildings": [],
+    "width": 48,
+    "deck": [
+      [-19440, 10317, 38],
+      [-19288, 10434, 43],
+      [-19179, 10518, 45],
+      [-19071, 10602, 43],
+      [-18920, 10718, 38]
+    ]
+  },
+  {
+    "id": 13,
+    "name": "kosciuszko",
+    "buildings": [],
+    "width": 48,
+    "deck": [
+      [3640, -70, 27],
+      [3477, 120, 31],
+      [3300, 328, 28]
+    ]
+  },
+  {
+    "id": 14,
+    "name": "henry-hudson",
+    "buildings": [],
+    "width": 24,
+    "deck": [
+      [3956, -16352, 46],
+      [4054, -16436, 47],
+      [4152, -16520, 46]
+    ]
+  },
+  {
+    "id": 15,
+    "name": "triborough-lift",
+    "buildings": [],
+    "width": 32,
+    "deck": [
+      [3573, -7803, 18],
+      [3482, -7853, 18]
+    ]
+  },
+  { "id": 20, "name": "statue-of-liberty", "buildings": [[-6288, 4526, 75]] },
+  { "id": 21, "name": "empire-state", "buildings": [[-1321, -2048, 20]] },
+  { "id": 22, "name": "chrysler", "buildings": [[-452, -2401, 30]] },
+  { "id": 23, "name": "one-world-trade", "buildings": [[-3643, 1888, 30]] },
+  { "id": 24, "name": "flatiron", "buildings": [[-1658, -1222, 25]] },
+  { "id": 25, "name": "rockefeller", "buildings": [[-813, -3238, 45]] },
+  { "id": 26, "name": "hudson-yards-edge", "buildings": [[-2580, -2659, 35]] },
+  { "id": 27, "name": "vessel", "buildings": [[-2713, -2643, 25]] },
+  { "id": 28, "name": "grand-central", "buildings": [[-608, -2521, 75]] },
+  { "id": 29, "name": "met-museum", "buildings": [[554, -5490, 40]] },
+  { "id": 30, "name": "guggenheim", "buildings": [[937, -5885, 20]] },
+  { "id": 31, "name": "natural-history", "buildings": [[-344, -5685, 40]] },
+  { "id": 32, "name": "st-patricks", "buildings": [[-533, -3173, 20]] },
+  { "id": 33, "name": "madison-square-garden", "buildings": [[-1982, -2280, 40]] },
+  { "id": 34, "name": "yankee-stadium", "buildings": [[3674, -11061, 90]] },
+  { "id": 35, "name": "citi-field", "buildings": [[10475, -3005, 90]] },
+  { "id": 36, "name": "tennis-centre", "buildings": [[10372, -2209, 40]] },
+  { "id": 37, "name": "unisphere", "buildings": [] },
+  {
+    "id": 38,
+    "name": "central-park-tower",
+    "buildings": [
+      [-928, -4044, 30],
+      [-894, -4024, 5]
+    ]
+  },
+  { "id": 39, "name": "steinway", "buildings": [[-635, -3871, 8]] },
+  { "id": 40, "name": "432-park", "buildings": [[-156, -3520, 20]] },
+  { "id": 41, "name": "one57", "buildings": [[-762, -3944, 25]] },
+  { "id": 42, "name": "220-central-park-south", "buildings": [[-895, -4109, 20]] },
+  {
+    "id": 43,
+    "name": "united-nations",
+    "buildings": [
+      [160, -2102, 10],
+      [203, -2171, 20]
+    ]
+  },
+  {
+    "id": 44,
+    "name": "roosevelt-tram",
+    "buildings": [
+      [487, -3465, 8],
+      [1341, -3033, 8]
+    ]
+  },
+  { "id": 45, "name": "ellis-island", "buildings": [[-5862, 3427, 60]] },
+  { "id": 46, "name": "governors-island", "buildings": [] },
+  { "id": 47, "name": "intrepid", "buildings": [[-2605, -3862, 50]] },
+  { "id": 48, "name": "wonder-wheel", "buildings": [] },
+  { "id": 49, "name": "cyclone", "buildings": [] },
+  { "id": 51, "name": "domino", "buildings": [[227, 1730, 35]] },
+  { "id": 52, "name": "belvedere-castle", "buildings": [[94, -5478, 20]] },
+  { "id": 53, "name": "woolworth", "buildings": [[-3232, 1950, 30]] },
+  { "id": 54, "name": "twa", "buildings": [[16218, 9355, 60]] },
+  { "id": 55, "name": "brooklyn-tower", "buildings": [[-1045, 4397, 35]] },
+  {
+    "id": 56,
+    "name": "newark-bay-bridge",
+    "buildings": [],
+    "width": 26,
+    "deck": [
+      [-13530, 3442, 24],
+      [-12900, 3697, 40],
+      [-12490, 3862, 43],
+      [-12080, 4027, 40],
+      [-11454, 4277, 22]
+    ]
+  },
+  {
+    "id": 57,
+    "name": "pulaski-skyway",
+    "buildings": [],
+    "width": 30,
+    "deck": [
+      [-13340, -335, 15],
+      [-13078, -504, 34],
+      [-12768, -572, 42],
+      [-12200, -542, 31],
+      [-11040, -512, 26],
+      [-10190, -606, 27],
+      [-9500, -762, 38],
+      [-9050, -880, 42],
+      [-8640, -979, 38],
+      [-8350, -1011, 34]
+    ]
+  },
+  {
+    "id": 58,
+    "name": "wittpenn",
+    "buildings": [],
+    "width": 34,
+    "deck": [
+      [-9758, -1410, 15],
+      [-9372, -1220, 25],
+      [-8987, -1030, 16]
+    ]
+  }
 ]
