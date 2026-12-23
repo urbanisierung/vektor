@@ -5,6 +5,7 @@
 import type { Engine } from "@vektor/engine";
 import { createSurfaceTextures } from "@vektor/shell";
 import { CLOTHES } from "./people/surfaces";
+import { RUIN } from "./places/kit/ruin-surfaces";
 
 /** Layers that belong together, and the WGSL that paints them. */
 export interface SurfaceSet {
@@ -14,7 +15,7 @@ export interface SurfaceSet {
   wgsl: string;
 }
 
-const SETS: readonly SurfaceSet[] = [CLOTHES];
+const SETS: readonly SurfaceSet[] = [CLOTHES, RUIN];
 /** Pixels per side. A layer takes 2.8 MB at 512 and 11 MB at 1024. */
 const SIZE = 512;
 

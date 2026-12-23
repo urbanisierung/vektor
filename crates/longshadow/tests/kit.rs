@@ -43,6 +43,7 @@ fn a_zone_sets_its_flag() {
         reach: 1.0,
         sets: 500,
         needs: Some(499),
+        hour: None,
     }];
     let mut walk = Walk::new(0.0, 0.0);
     walk.world.hero.pos = Vec3::new(1.0, 2.0, 3.5);
@@ -54,6 +55,9 @@ fn a_zone_sets_its_flag() {
             hero: &walk.world.hero,
             held: &mut held,
             flags: &mut flags,
+            light: &walk.world.light,
+            lights: &Default::default(),
+            foes: &walk.world.foes,
         };
         longshadow::places::step(&valley, &mut deeds);
         assert_eq!(flags.get(500), sets);
