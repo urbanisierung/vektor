@@ -14,12 +14,22 @@ export class Line {
   /** Index in `text`. */
   cursor = 0;
   private readonly history: string[] = [];
+  /** What Ctrl-R looks for, null when it does not. */
+  private query: string | null = null;
   /** Position in the history; its length is the line being written. */
   private at = 0;
   private draft = "";
 
   /** Handles one key of `keysOf`. */
   key(key: string): LineEvent {
+    if (this.query !== null) {
+      const found = this.seek(key);
+      if (found !== "over") return found;
+    } else if (key === "\x12") {
+      this.query = "";
+      this.at = this.history.length;
+      return "changed";
+    }
     const { text, cursor } = this;
     switch (key) {
       case "\r":
@@ -84,6 +94,46 @@ export class Line {
     // oxlint-disable-next-line no-control-regex
     if (/^[\x00-\x1f\x7f]/.test(key)) return null;
     this.insert(key);
+    return "changed";
+  }
+
+  /** Shown instead of the prompt while Ctrl-R searches. */
+  get search(): string | null {
+    return this.query === null ? null : `(reverse-i-search)\`${this.query}': `;
+  }
+
+  /** Lines typed before the player came. */
+  remember(lines: readonly string[]): void {
+    this.history.splice(0, this.history.length, ...lines.slice(-HISTORY));
+    this.at = this.history.length;
+  }
+
+  /** Null when the key ends the search and means what it always means. */
+  private seek(key: string): LineEvent | "over" {
+    const find = (from: number): void => {
+      for (let i = from; i >= 0; i--) {
+        if (!this.query || !this.history[i]!.includes(this.query)) continue;
+        this.at = i;
+        this.text = this.history[i]!;
+        this.cursor = this.text.indexOf(this.query);
+        return;
+      }
+    };
+    if (key === "\x12") find(this.at - 1);
+    else if (key === "\x7f" || key === "\b") {
+      this.query = this.query!.slice(0, -1);
+      find(this.history.length - 1);
+    } else if (key === "\x07" || key === "\x03") {
+      this.query = null;
+      this.reset();
+      // oxlint-disable-next-line no-control-regex
+    } else if (/^[\x00-\x1f]/.test(key)) {
+      this.query = null;
+      return "over";
+    } else {
+      this.query += key;
+      find(Math.min(this.at, this.history.length - 1));
+    }
     return "changed";
   }
 

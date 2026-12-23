@@ -1,18 +1,34 @@
-/** Joins the building, the player, the cluster and the screens. Who may act is decided here. */
+/** Joins the building, the player, the cluster, the story and the screens. Who may act is decided here. */
+import "./ui.css";
 import "./game.css";
 import { createDevices, type Engine } from "@vektor/engine";
+import type { Place, TerminalId } from "@vektor/incidents";
 import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
-import { createBuilding } from "./building/building";
+import { createStands, pagesAt, standOf } from "./book/stands";
+import { type Building, createBuilding } from "./building/building";
 import type { Mood } from "./building/mood";
-import { type AreaId, spotOf } from "./building/plan";
+import { ahead, type Area, type AreaId, PLACE_PLAN, spotOf } from "./building/plan";
 import { startCluster } from "./cluster/client";
 import { el } from "./dom";
-import { createMenu } from "./menu";
 import { createMachines } from "./machines";
+import { createMenu } from "./menu";
+import { createHud } from "./play/hud";
+import { createLabel } from "./play/label";
+import { createPad, turnLook } from "./play/pad";
+import { areaAt, type Thing, thingAt } from "./play/things";
+import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
+import { createSound, type SoundState } from "./sound/sound";
+import { loadContent, problemOf } from "./story/content";
+import { load, store } from "./story/store";
 import { createOverlay } from "./terminal/overlay";
+import { createScreens } from "./terminal/screens";
 import { Glide, stationAt } from "./terminal/stations";
 import { readControls } from "./walk/controls";
 import { Walk, type WalkSim } from "./walk/walk";
+
+const MOUSE = 0.0022;
+/** Metres and radians after which somebody has learned to walk, to run and to look around. */
+const LEARNED = { walk: 1, run: 4, look: 1.5 } as const;
 
 /** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
 function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => void {
@@ -35,7 +51,7 @@ function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => voi
 async function createStill(
   engine: Engine,
   sim: Sim,
-  building: ReturnType<typeof createBuilding>,
+  building: Building,
   live: (dt: number) => void,
 ): Promise<GameParts> {
   const { createBrokenCluster } = await import("./machines/faults");
@@ -43,6 +59,8 @@ async function createStill(
   building.mood = (params.get("mood") as Mood | null) ?? "day";
   const cluster = await createBrokenCluster(params.get("fault") ?? "none");
   const machines = createMachines(engine, cluster);
+  createScreens(engine);
+  createStands(engine).show(new Set(PLACE_PLAN.map((p) => p.id)));
   const follow = eyes(engine, sim);
   let owed = 0;
   return {
@@ -78,86 +96,327 @@ export async function create(
   const live = (dt: number): void =>
     building.update(dt, sim.floats[0]!, sim.floats[1]!, sim.floats[2]!);
   if (still) return createStill(engine, sim, building, live);
-  const cluster = startCluster();
+  const example = params.has("example");
+  const content = loadContent(example);
+  const stored = load();
+  const cluster = startCluster({
+    example,
+    ...(stored.story && { save: stored.story }),
+  });
   await cluster.ready;
   const machines = createMachines(engine, cluster);
+  const stands = createStands(engine);
   const { camera } = engine;
   const follow = eyes(engine, sim);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
+  const pad = createPad();
   const glide = new Glide();
-  const hint = el("div", "hint");
-  hint.hidden = true;
-  root.append(el("div", "dot"), hint);
-  let atScreen = false;
+  const sound = createSound();
+  const settings = loadSettings();
+  const dot = el("div", "dot");
+  const label = createLabel();
+  root.append(dot, label.element);
   let paused = true;
+  /** At a terminal, or on the way to it. */
+  let atScreen = false;
 
+  // --- the mouse: it looks around only when nothing else needs it ----------------------------------
+  const busy = (): boolean => atScreen || hud.side !== null || hud.dialog !== null;
+  /** The first movement after the mouse is caught is its way from the button to the middle: not a look. */
+  let jump = false;
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      if (jump) e.stopImmediatePropagation();
+      jump = false;
+    },
+    { capture: true },
+  );
+  const look = createLook(canvas, (locked) => {
+    jump = locked;
+    if (!locked && !paused && !busy()) pause(true);
+  });
+  look.yaw = spotOf("desk", "start").yaw;
+  const grab = (): void => {
+    // When the browser refuses, a click does it.
+    if (!paused && !busy()) look.lock();
+  };
   const pause = (value: boolean): void => {
     paused = session.paused = value;
     cluster.pause(value);
+    sound.pause(value);
     if (value) menu.show();
-    else menu.hide();
+    else {
+      menu.hide();
+      grab();
+    }
   };
-  const look = createLook(canvas, (locked) => {
-    if (!locked && !atScreen && !paused) pause(true);
+
+  const hud = createHud(root, content, cluster, sound, stored, {
+    free(mouse) {
+      overlay.fit();
+      if (mouse) look.unlock();
+      else if (atScreen) overlay.focus();
+      else grab();
+    },
+    finished: () => leave(),
+    changed(view) {
+      overlay.note(view.phase === "broken" ? (problemOf(content, view)?.alert ?? "") : "");
+      const has = new Set(hud.book.pages);
+      stands.show(
+        new Set(
+          PLACE_PLAN.map((p) => p.id).filter((id) => pagesAt(content, id, view, has).length > 0),
+        ),
+      );
+      menu.stuck(view.phase === "broken");
+    },
   });
-  look.yaw = spotOf("desk", "start").yaw;
+
+  // --- terminals -----------------------------------------------------------------------------------
   const leave = (): void => {
     if (!atScreen) return;
     atScreen = false;
     overlay.hide();
+    root.classList.remove("at-screen");
     glide.back();
-    look.lock(); // when the browser refuses, a click does it
+    sound.play("terminal-off");
+    hud.did("leave");
+    grab();
   };
-  const overlay = createOverlay(root, cluster, leave);
-  // Last: it lies over everything.
-  const menu = createMenu(root, () => {
-    pause(false);
-    look.lock();
+  const overlay = createOverlay(root, cluster, {
+    leave,
+    book: () => hud.toggle("book"),
+    phone: () => hud.toggle("phone"),
+    written: (id: TerminalId) => screens.written(id),
+    ran(_, line) {
+      heard.kubectl++;
+      if (/\b(kubectl|k)\b.*\bpods?\b/.test(line)) hud.did("pods");
+    },
   });
+  const screens = createScreens(engine, overlay.rows);
+
+  // --- the menu lies over everything ---------------------------------------------------------------
+  const apply = (): void => {
+    look.sensitivity = MOUSE * settings.sensitivity;
+    look.invert = settings.invertY;
+    root.style.setProperty("--text", `${settings.textSize}px`);
+    root.classList.toggle("calm", settings.calm);
+    overlay.size(settings.terminalSize);
+    sound.volume(settings.volume);
+  };
+  const menu = createMenu(root, {
+    play: () => pause(false),
+    settings,
+    changed(now) {
+      saveSettings(now);
+      apply();
+    },
+    again() {
+      cluster.deed({ type: "reset" });
+      pause(false);
+    },
+    reset() {
+      store(null);
+      // What was saved meanwhile goes, too.
+      setTimeout(() => {
+        store(null);
+        location.reload();
+      }, 900);
+    },
+  });
+  apply();
   cluster.pause(true);
 
-  canvas.addEventListener("click", () => {
-    if (!paused && !atScreen && !look.locked) look.lock();
-  });
+  // --- things to use -------------------------------------------------------------------------------
+  const key = (action: Action): string => keyName(settings.bindings[action][0] ?? "");
+  const things: Thing[] = [
+    {
+      at: ahead(spotOf("noc", "board"), 1.5),
+      prompt: () => `${key("use")}  look at the incident board`,
+      use: () => hud.open("board"),
+    },
+    ...PLACE_PLAN.map(({ id }): Thing => {
+      const here = (): string[] => pagesAt(content, id, hud.view, new Set(hud.book.pages));
+      return {
+        at: standOf(id),
+        prompt() {
+          const { length } = here();
+          if (length === 0) return null;
+          return `${key("use")}  take ${length === 1 ? "a handbook page" : `${length} handbook pages`}`;
+        },
+        use: () => hud.take(here()),
+      };
+    }),
+  ];
   let station: ReturnType<typeof stationAt> = null;
+  const gaze = [0, 0, 0];
+  let sinceLabel = 0;
+  let thing: Thing | null = null;
+
+  const act = (action: Action | "back"): void => {
+    switch (action) {
+      case "use":
+        if (busy()) return;
+        if (station) {
+          atScreen = true;
+          glide.to(station);
+          look.unlock();
+          sound.play("terminal-on");
+          if (station.id === "laptop") hud.did("laptop");
+        } else thing?.use();
+        return;
+      case "phone":
+      case "book":
+        if (!hud.dialog) hud.toggle(action);
+        return;
+      case "map": {
+        if (hud.dialog === "map") return void hud.close();
+        const { floats } = sim;
+        const [x, y, z] = [floats[Walk.pos]!, floats[Walk.pos + 1]!, floats[Walk.pos + 2]!];
+        return hud.open("map", { x, y, z, yaw: look.yaw });
+      }
+      case "hint":
+        return hud.hint();
+      case "back":
+      case "pause":
+        if (hud.close()) return;
+        if (atScreen) return leave();
+        if (action === "pause") pause(true);
+    }
+  };
+
+  canvas.addEventListener("click", () => {
+    // Beside an open panel: back to walking.
+    if (!paused && !atScreen && !hud.dialog && hud.side) hud.close();
+    else grab();
+  });
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (paused) return;
+      // Also from a terminal, where letters are letters.
+      const tab = e.code === "F1" ? "book" : e.code === "F2" ? "phone" : null;
+      if (!tab) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat && !hud.dialog) hud.toggle(tab);
+    },
+    { capture: true },
+  );
   addEventListener("keydown", (e) => {
     if (paused) return;
-    if (atScreen) {
-      // On the way to the screen, before it takes the keys.
-      if (e.code === "Escape" && !overlay.open) leave();
-      return;
+    const typing = e.target instanceof Element && e.target.closest("input, textarea");
+    if (e.code === "Escape") {
+      // A terminal wants it twice, and counts itself.
+      if (typing && overlay.open && e.target instanceof Element && e.target.closest(".machine"))
+        return;
+      e.preventDefault();
+      return act("pause");
     }
-    if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
-    if (e.code === "Escape") pause(true);
-    if (e.code !== "KeyE" || e.repeat || !station) return;
-    e.preventDefault(); // or the terminal starts with an "e"
-    atScreen = true;
-    glide.to(station);
-    look.unlock();
+    if (typing || overlay.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === "Space" || e.code.startsWith("Arrow")) if (!busy()) e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === "KeyX") hud.skipLesson();
+    const action = actionOf(e.code, settings.bindings);
+    if (!action || action === "forward" || action === "jump") return;
+    // Or the search field and the terminal start with this letter.
+    if (action === "use" || action === "book" || action === "phone") e.preventDefault();
+    act(action);
   });
 
-  let text = "";
-  const say = (now: string): void => {
-    if (now === text) return;
-    text = hint.textContent = now;
-    hint.hidden = now === "";
+  // --- once per frame ------------------------------------------------------------------------------
+  const heard: SoundState = {
+    place: null,
+    metres: 0,
+    speed: 0,
+    crouched: false,
+    alarm: false,
+    kubectl: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+  };
+  const learned = { walk: 0, run: 0, look: 0, yaw: look.yaw, metres: 0 };
+  let area: Area | null = null;
+  const arrive = (now: Area): void => {
+    area = now;
+    if (PLACE_PLAN.some((p) => p.id === now.id))
+      cluster.deed({ type: "visit", place: now.id as Place });
+  };
+  const learn = (): void => {
+    const walked = heard.metres - learned.metres;
+    learned.metres = heard.metres;
+    learned.look += Math.abs(look.yaw - learned.yaw);
+    learned.yaw = look.yaw;
+    if (walked > 0) {
+      learned.walk += walked;
+      if (heard.speed > 4) learned.run += walked;
+    }
+    if (learned.walk > LEARNED.walk) hud.did("walk");
+    if (learned.run > LEARNED.run) hud.did("run");
+    if (learned.look > LEARNED.look) hud.did("look");
   };
 
   return {
-    controls: (out) => readControls(devices, look, !atScreen, out),
-    update(frame) {
+    controls: (out) => readControls(devices, look, !busy(), out, settings.bindings, pad.read()),
+    update({ dt }) {
+      const gamepad = pad.read();
+      if (gamepad) {
+        const pressed = pad.pressed();
+        for (let i = 0; i < pressed.length; i++) {
+          if (!paused) act(pressed[i]!);
+          else if (pressed[i] === "pause") pause(false);
+        }
+        if (!paused && !busy()) turnLook(look, gamepad, dt, settings);
+      }
       follow(look.yaw, look.pitch);
-      live(frame.dt);
-      if (!atScreen) station = stationAt(camera.position, look.yaw, look.pitch);
-      glide.update(frame.dt, camera.position, camera.target);
-      if (atScreen && glide.there && !overlay.open && station) overlay.show(station.id);
+      live(dt);
+      const { floats } = sim;
+      if (!atScreen) {
+        station = stationAt(camera.position, look.yaw, look.pitch);
+        thing = station ? null : thingAt(camera.position, look.yaw, look.pitch, things);
+      }
+      heard.x = camera.position[0]!;
+      heard.y = floats[Walk.pos + 1]!;
+      heard.z = camera.position[2]!;
+      heard.yaw = look.yaw;
+      heard.metres = floats[Walk.bob]!;
+      heard.speed = floats[Walk.speed]!;
+      heard.crouched = floats[Walk.crouched]! > 0.5;
+      heard.alarm = hud.view?.phase === "broken";
+      const now = areaAt(heard.x, heard.y + 0.5, heard.z);
+      if (now && now !== area) arrive(now);
+      heard.place = area?.id ?? null;
+      sound.update(dt, heard);
+      if (!paused) learn();
+
+      glide.update(dt, camera.position, camera.target);
+      if (atScreen && glide.there && !overlay.open && station) {
+        overlay.show(station.id);
+        root.classList.add("at-screen");
+      }
       overlay.progress(cluster.progress);
-      machines.update(frame.dt);
-      if (paused || atScreen) say("");
-      else if (station) say("E  use the terminal");
-      else say(look.locked ? "" : "Click to look around");
+      menu.loading(cluster.progress);
+      screens.update(dt);
+      machines.update(dt);
+
+      const idle = paused || busy();
+      dot.hidden = idle;
+      sinceLabel += dt;
+      if (idle || station || thing) label.show(null);
+      else if (sinceLabel > 0.12) {
+        // Reading a label takes a moment anyway, and every one makes some objects.
+        sinceLabel = 0;
+        for (let i = 0; i < 3; i++) gaze[i] = camera.target[i]! - camera.position[i]!;
+        label.show(machines.inspect(camera.position, gaze));
+      }
+      if (idle) hud.quest.prompt("");
+      else if (station) hud.quest.prompt(`${key("use")}  use the terminal`);
+      else if (thing) hud.quest.prompt(thing.prompt() ?? "");
+      else hud.quest.prompt(look.locked || gamepad ? "" : "Click  to look around");
     },
   };
 }
