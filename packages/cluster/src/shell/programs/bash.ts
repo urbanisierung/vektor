@@ -65,6 +65,13 @@ export const history: Builtin = (_, context) => {
 };
 
 export const exit: Builtin = (_, context) => {
+  const { vars } = context.shell;
+  const node = vars.get("NODE");
+  if (node !== undefined) {
+    vars.delete("NODE");
+    context.write(1, `logout\nConnection to ${node} closed.\n`);
+    return 0;
+  }
   context.write(
     1,
     "logout\nThe door stays locked: you are on call. Your replacement starts Monday (year not specified).\n",

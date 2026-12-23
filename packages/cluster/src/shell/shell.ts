@@ -118,8 +118,11 @@ export class Shell {
     const [source, ...filters] = pipeline as [Command, ...Command[]];
     let rest = "";
     let done = Promise.resolve();
+    let ran = false;
     const feed = (text: string) => {
-      if (text) done = done.then(() => this.pipe(filters, { ...streams, stdin: text }));
+      if (!text) return;
+      ran = true;
+      done = done.then(() => this.pipe(filters, { ...streams, stdin: text }));
     };
     const status = await this.command(source, {
       ...streams,
@@ -132,7 +135,9 @@ export class Shell {
     });
     feed(rest);
     await done;
-    if (streams.signal?.aborted) this.status = status;
+    // The last filter's status. Without input there is none: a failed source, or grep finding nothing.
+    if (!ran) this.status = status || (filters.at(-1)!.words[0]![0]!.value === "grep" ? 1 : 0);
+    else if (streams.signal?.aborted) this.status = status;
   }
 
   /** The words of an alias in place of its name. */

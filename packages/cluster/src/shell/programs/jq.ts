@@ -95,7 +95,17 @@ const WITH_ARGUMENT: Record<string, (f: Filter) => Filter> = {
   ],
 };
 
-const TOKEN = /\s*("(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?|==|!=|@?[A-Za-z_]\w*|[.|,:()[\]{}?])\s*/y;
+const HOLDS: Record<string, (order: number) => boolean> = {
+  "==": (o) => o === 0,
+  "!=": (o) => o !== 0,
+  "<": (o) => o < 0,
+  "<=": (o) => o <= 0,
+  ">": (o) => o > 0,
+  ">=": (o) => o >= 0,
+};
+
+const TOKEN =
+  /\s*("(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?|==|!=|<=|>=|<|>|@?[A-Za-z_]\w*|[.|,:()[\]{}?])\s*/y;
 const isName = (t: string | undefined): boolean => /^[A-Za-z_]/.test(t ?? "");
 
 /** A recursive descent: `|`, `,`, `or`, `and`, `==`, then paths. */
@@ -134,9 +144,11 @@ function program(source: string): Filter {
 
   const comparison = (): Filter => {
     const left = postfix();
-    const equal = eat("==");
-    if (!equal && !eat("!=")) return left;
-    return binary(left, postfix(), (x, y) => (compare(x, y) === 0) === equal);
+    const operator = tokens[at] ?? "";
+    const holds = Object.hasOwn(HOLDS, operator) ? HOLDS[operator] : undefined;
+    if (!holds) return left;
+    at++;
+    return binary(left, postfix(), (x, y) => holds(compare(x, y)));
   };
   const and = chain(comparison, "and", (a, b) => binary(a, b, (x, y) => truthy(x) && truthy(y)));
   const or = chain(and, "or", (a, b) => binary(a, b, (x, y) => truthy(x) || truthy(y)));
