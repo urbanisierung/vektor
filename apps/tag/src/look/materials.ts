@@ -38,9 +38,9 @@ export function createMaterials(engine: Engine) {
     glass: plain({ baseColor: [0.55, 0.78, 0.7], roughness: 0.04, opacity: 0.16 }),
     /** Light that ran through the pane comes out green at its edge. */
     glassEdge: plain({
-      baseColor: [0.1, 0.3, 0.23],
+      baseColor: [0.07, 0.17, 0.135],
       roughness: 0.12,
-      emissive: [0.005, 0.03, 0.02],
+      emissive: [0.001, 0.005, 0.0035],
     }),
     /** Old paint on concrete: the stones show through. */
     white: solid(3, [0.62, 0.6, 0.55]),
