@@ -10,6 +10,7 @@ import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { grandCentral } from "./grand-central";
 import { liberty } from "./liberty";
+import { madisonSquareGarden } from "./madison-square-garden";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { guggenheimMuseum, metMuseum, naturalHistoryMuseum } from "./museums";
 import { rockefeller } from "./rockefeller";
@@ -41,4 +42,5 @@ export const MODELS: readonly Model[] = [
   metMuseum,
   guggenheimMuseum,
   naturalHistoryMuseum,
+  madisonSquareGarden,
 ];
