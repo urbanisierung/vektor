@@ -16,6 +16,7 @@ import { createMinutes } from "./kit/minutes";
 import { createHeld } from "./kit/east";
 import { thingMatrix } from "./matrix";
 import { createNeedle } from "./needle";
+import { createSaltreach } from "./saltreach";
 
 const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
   [SolidKind.stone]: [0.3, 0.28, 0.25],
@@ -35,6 +36,7 @@ export const FINISHED: Readonly<
 > = {
   [Place.haverley]: createHaverley,
   [Place.needle]: createNeedle,
+  [Place.saltreach]: createSaltreach,
 };
 
 const plain = (place: number): boolean => !(place in FINISHED);
