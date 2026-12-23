@@ -7,7 +7,11 @@ import { Act, Hero } from "@vektor/longshadow-wasm";
 import { Mesher } from "@vektor/shell";
 import { createSurfaces } from "../surfaces";
 import { createMaterials } from "./actor";
+import { figure, type Name, NAMES } from "./cast";
+import { mouldFigure } from "./figures";
 import { createTam } from "./tam";
+import { Villager } from "./villager";
+import { STANCES } from "./work";
 
 const VIEWS: Record<string, readonly number[]> = {
   face: [0.22, 1.64, -0.72, 0, 1.58, 0],
@@ -17,6 +21,7 @@ const VIEWS: Record<string, readonly number[]> = {
   back: [-1.1, 1.5, 2.6, 0, 0.9, 0],
   row: [-2.6, 1.5, -6.2, 0, 0.95, 0],
   flank: [-6, 1.3, -1, 0, 0.95, 0],
+  crowd: [0, 2.1, -13, 0, 0.8, 1],
   play: [0.5, 2.1, 4.6, 0, 1.45, 0],
 };
 
@@ -78,7 +83,34 @@ const cliff = (
   dz: number,
   max: number,
 ) => (dz < 0 ? Math.min(max, z + 0.36) : max);
-for (let i = 0; i < strip; i++) {
+/* `cast=all`, or names: villagers in rows of ten instead of Tam. `held`, `near` (Tam in front of them), `midnight`. */
+const names = params.get("cast");
+if (names) {
+  const list = names === "all" ? NAMES : (names.split(",") as Name[]);
+  const around = {
+    dt: 1 / 60,
+    time: 0,
+    tam: new Float32Array([0, 1.6, -3]),
+    light: new Float32Array([0, 1, -3]),
+    lamp: false,
+    busy: params.has("near"),
+    midnight: params.has("midnight"),
+  };
+  list.forEach((name, i) => {
+    const built = [n("fine", 0.36)].map((fine) => mouldFigure(figure(name), fine));
+    const who = new Villager(engine, materials, name, built, () => 0);
+    const row = Math.min(10, list.length);
+    const [x, z] = [((i % 10) - (row - 1) / 2) * n("apart", 1.25), Math.floor(i / 10) * 1.9];
+    who.put(x, 0, z, heading);
+    if (!params.has("near")) around.tam[2] = -50;
+    const held = params.has("held") && STANCES[name].held !== undefined;
+    for (let f = 0; f <= (held ? 2 : n("t", 1) * 60 + i * 13); f++) {
+      around.time = f / 60;
+      who.update(around, held, 1);
+    }
+  });
+}
+for (let i = 0; i < (names ? 0 : strip); i++) {
   const x = (i - (strip - 1) / 2) * n("apart", 1.1);
   const tam = createTam(
     engine,
