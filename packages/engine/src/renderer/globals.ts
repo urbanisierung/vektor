@@ -190,6 +190,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources, dayli
       }
       f[117] = mirror && sight.mirrored ? 1 : 0;
       f[118] = sight.fogFar;
+      f[119] = env.lamps;
       device.queue.writeBuffer(uniforms, 0, data);
       let uploaded = lights.data;
       if (sight.active) {
