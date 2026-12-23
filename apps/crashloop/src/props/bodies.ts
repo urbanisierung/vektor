@@ -7,6 +7,7 @@ import { type Frame, type Obb, shift } from "./geometry";
 import { helipad } from "./helipad";
 import type { Flat } from "./placed";
 import { seeded } from "./random";
+import { BACK_WALLS } from "./paper/backwalls";
 import { NOTICE_BOARDS } from "./paper/noticeboards";
 import { AMBIENT } from "./paper/screens";
 import { WORK_BOARDS } from "./paper/workboards";
@@ -202,7 +203,7 @@ const FILLED: Readonly<Record<string, typeof WORK | typeof WHITE>> = {
 };
 
 /** For the "television", for a "pane" on a monitor and a "sheet" on a board that the room has. */
-const ANY = { ...AMBIENT, ...DESK_SCREENS, ...WORK_BOARDS, ...NOTICE_BOARDS };
+const ANY = { ...AMBIENT, ...DESK_SCREENS, ...WORK_BOARDS, ...NOTICE_BOARDS, ...BACK_WALLS };
 
 export function furnishingBody({
   model,

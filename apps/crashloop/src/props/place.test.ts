@@ -167,7 +167,7 @@ describe("layout", () => {
         (model?.sheets ?? []).reduce((s, m) => s + m.mesh.indices.length / 3, 0),
       0,
     );
-    expect(triangles).toBeLessThan(1_200_000);
+    expect(triangles).toBeLessThan(1_900_000);
   });
 
   it("finds room for props that no table knows", () => {
