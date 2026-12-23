@@ -31,6 +31,7 @@ import { unitedNations } from "./united-nations";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
+import { ellisIsland } from "./ellis-island";
 
 export const MODELS: readonly Model[] = [
   brooklynBridge,
@@ -72,4 +73,5 @@ export const MODELS: readonly Model[] = [
   guggenheimMuseum,
   naturalHistoryMuseum,
   madisonSquareGarden,
+  ellisIsland,
 ];
