@@ -36,7 +36,7 @@ export const LANDING: readonly Furnishing[] = [
   showing("survey", put("print-survey", "sheet", wall("west", 13.3, 1.7))),
   showing(
     "garland",
-    put("garland", "sheet", wall("north", 0.06, 4.45, { uneven: SLATS, turn: 0, scale: 2 })),
+    put("garland", "sheet", wall("north", -0.3, 4.45, { uneven: SLATS, turn: 0, scale: 2 })),
   ),
   // Where one waits for an answer.
   put("waiting-table", "coffeetable", floor(5.2, 17.6, 90)),

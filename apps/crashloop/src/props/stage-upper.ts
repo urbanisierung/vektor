@@ -261,7 +261,7 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("badges", "sideboard", floor(11.6, -11.65, 0)),
     put("badge-printer", "printer", floor(12.75, -11.55, 0)),
     put("messenger", "fax", on("badges", 0.3, 0, { turn: 5 })),
-    art("wallRogues", wall("north", 14.6, 2.65, { scale: 0.6 })),
+    art("wallRogues", wall("east", -10, 2.3, { scale: 0.6 })),
     art("wallSeeSomething", wall("north", 10.1, 1.8)),
     art("wallClickbait", wall("north", 19.2, 1.85)),
     put("later-tray", "lettertray", drop(16.0, -4.75, 1.2, { turn: 184 })),

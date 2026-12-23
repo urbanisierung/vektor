@@ -59,7 +59,7 @@ export const FRONT_OF_HOUSE: Readonly<Record<string, readonly Rule[]>> = {
   "marvin-learned": [wall("west", 19.2, 1.55, { frame: "aluminium" })],
   "chair-labels": [stuck("workshop", "front", 0, 0.4)],
   "label-maker": [on("workshop", 0.2, 0, { turn: 15 })],
-  "label-workshop": [wall("west", 13, 1.6)],
+  "label-workshop": [floor(12.6, 16.9, 120, { give: 3 })],
   "lamp-note": [stuck("backend", "back", -0.5, 1.3)],
   "lodger-toothbrush": [on("lodger", 0.05, -0.1), on("workshop", -0.4, 0)],
   "door-8081": [wall("west", 16.6, 1.55)],
