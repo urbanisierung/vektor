@@ -223,6 +223,8 @@ export interface Batch {
 export const LightKind = { point: 0, spot: 1, tube: 2 } as const;
 
 export interface Light {
+  /** Lights surfaces only, not the fog: for one that stands for light thrown back by its surroundings. */
+  noAir?: boolean;
   kind: (typeof LightKind)[keyof typeof LightKind];
   position: Rgb;
   /** Spot: where it points. Tube: its axis. Unit length. */

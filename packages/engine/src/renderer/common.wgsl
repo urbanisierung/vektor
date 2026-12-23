@@ -40,7 +40,7 @@ struct Light {
   cos_inner: f32,
   shadow: f32,
   unseen: f32, // nonzero: reaches nothing that is drawn, and stays out of the grid
-  pad: f32,
+  no_air: f32, // nonzero: lights surfaces, not the fog
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;

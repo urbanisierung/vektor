@@ -22,6 +22,7 @@ const glow = {
   position: [0, 0, 0] as [number, number, number],
   color: [0, 0, 0] as [number, number, number],
   castsShadow: false,
+  noAir: true, // or it hangs over her as a ball
 };
 
 /** Adds the light of one burning lamp for this frame. */
