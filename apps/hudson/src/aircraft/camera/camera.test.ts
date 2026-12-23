@@ -20,7 +20,7 @@ function cityWith(...boxes: Box[]): City {
         Math.abs(x - b.x) < 10 && Math.abs(z - b.z) < 10 ? Math.max(high, b.high) : high,
       0,
     );
-  return { land() {}, tile() {}, ground: () => 0, top };
+  return { land() {}, tile() {}, landmarks() {}, ground: () => 0, top };
 }
 
 function fakeCraft() {
