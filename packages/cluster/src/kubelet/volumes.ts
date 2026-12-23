@@ -57,7 +57,9 @@ function pickKeys(source: Json, all: Files, what: string): Files {
 function fromConfigMap(store: Store, pod: Manifest, source: Json): Files {
   const map = store.get("configmap", pod.metadata.namespace, source.name);
   if (!map && !source.optional) throw new Error(`configmap "${source.name}" not found`);
-  return map ? pickKeys(source, map["data"] ?? {}, "config") : {};
+  if (!map) return {};
+  const binary = Object.entries((map["binaryData"] ?? {}) as Files).map(([k, v]) => [k, decode(v)]);
+  return pickKeys(source, { ...map["data"], ...Object.fromEntries(binary) }, "config");
 }
 
 function fromSecret(store: Store, pod: Manifest, source: Json, name: string): Files {
