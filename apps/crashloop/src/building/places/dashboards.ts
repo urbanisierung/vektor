@@ -12,14 +12,15 @@ interface Pen {
   bar(u0: number, v0: number, u1: number, v1: number, ink?: number): void;
   line(points: readonly (readonly [number, number])[], width: number, ink?: number): void;
 }
-const [WHITE, GREEN, BLUE, AMBER, RED, GRID] = [0, 1, 2, 3, 4, 5];
+/** The later ones cover the earlier ones. */
+const [GRID, BLUE, GREEN, AMBER, RED, WHITE] = [0, 1, 2, 3, 4, 5];
 const INKS: readonly V3[] = [
-  [0.9, 0.95, 1],
-  [0.1, 0.95, 0.42],
+  [0.035, 0.06, 0.1],
   [0.14, 0.5, 1.3],
+  [0.1, 0.95, 0.42],
   [1.3, 0.6, 0.06],
   [1.4, 0.12, 0.06],
-  [0.035, 0.06, 0.1],
+  [0.9, 0.95, 1],
 ];
 
 /** A screen like those of `monitor`. */
@@ -74,8 +75,8 @@ function pen(r: RoomKit, at: V3, yaw: number, w: number): Pen {
 }
 
 const title = (p: Pen, words: string): void => {
-  p.text(words, -0.47, 0.225, 0.032);
-  p.bar(-0.47, 0.208, 0.47, 0.211, GRID);
+  p.text(words, -0.47, 0.22, 0.044);
+  p.bar(-0.47, 0.2, 0.47, 0.204, GRID);
 };
 const grid = (p: Pen): void => {
   for (let i = 0; i < 5; i++) p.bar(-0.47, -0.22 + i * 0.095, 0.47, -0.2185 + i * 0.095, GRID);
@@ -124,7 +125,7 @@ const SCREENS: readonly ((p: Pen) => void)[] = [
     title(p, "ERROR BUDGET");
     p.bar(-0.44, -0.06, 0.44, 0.06, GRID);
     p.bar(-0.43, -0.05, -0.395, 0.05, RED);
-    p.text("3 PER CENT LEFT. IT IS THE 2ND.", 0, -0.16, 0.036, WHITE, true);
+    p.text("3 LEFT. IT IS THE 2ND.", 0, -0.17, 0.06, WHITE, true);
   },
   (p) => {
     title(p, "NODES");
@@ -152,7 +153,7 @@ const SCREENS: readonly ((p: Pen) => void)[] = [
     }
   },
   (p) => {
-    title(p, "MEMORY OF THE TOAST ENGINE");
+    title(p, "TOAST ENGINE MEMORY");
     grid(p);
     p.line(wave(5, -0.13, 0.008, 0.3), 0.004, RED);
     p.text("NORMAL", 0.05, 0.09, 0.05, GREEN);
@@ -168,9 +169,9 @@ const SCREENS: readonly ((p: Pen) => void)[] = [
     ] as const;
     rows.forEach(([name, state, ink], i) => {
       const v = 0.135 - i * 0.078;
-      p.bar(-0.46, v, -0.435, v + 0.034, ink);
-      p.text(name, -0.41, v, 0.036);
-      p.text(state, 0.16, v, 0.036, ink);
+      p.bar(-0.46, v, -0.435, v + 0.044, ink);
+      p.text(name, -0.41, v, 0.046);
+      p.text(state, 0.16, v, 0.046, ink);
     });
   },
   (p) => {
@@ -185,7 +186,7 @@ const SCREENS: readonly ((p: Pen) => void)[] = [
   (p) => {
     title(p, "UPTIME");
     p.text("99.98", 0, -0.09, 0.2, GREEN, true);
-    p.text("NOT COUNTING OUTAGES", 0, -0.2, 0.034, WHITE, true);
+    p.text("NOT COUNTING OUTAGES", 0, -0.21, 0.052, WHITE, true);
   },
   (p) => {
     title(p, "TRAFFIC BY PRODUCT");
@@ -198,8 +199,8 @@ const SCREENS: readonly ((p: Pen) => void)[] = [
       ] as const
     ).entries()) {
       const v = 0.12 - i * 0.095;
-      p.text(name, -0.46, v, 0.032);
-      p.bar(-0.1, v - 0.006, -0.1 + share * 0.6, v + 0.038, ink);
+      p.text(name, -0.46, v, 0.042);
+      p.bar(0, v - 0.004, share * 0.5, v + 0.038, ink);
     }
   },
   (p) => {

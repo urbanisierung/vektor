@@ -19,6 +19,7 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   nodes: { eye: [-19, 1.7, -3], at: [-24, 1.7, -15] },
   platform: { eye: [1, 1.7, -2.8], at: [-3, 1.2, -11] },
   storage: { eye: [4, 1.7, -14.8], at: [-6, 1.2, -20] },
+  tanks: { eye: [1.6, 1.7, -19.6], at: [-4.4, 1.7, -14.4] },
   operator: { eye: [14, 1.7, -2.8], at: [14.8, 1.3, -11] },
   vault: { eye: [16, 1.7, -12.8], at: [13, 1.3, -21] },
   vaultdoor: { eye: [17.4, 1.7, -7.5], at: [15.9, 1.3, -12] },
