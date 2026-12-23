@@ -5,7 +5,9 @@ export const COLUMNS = 40;
 export const HALF = (TILE * COLUMNS) / 2;
 /** Points are this many steps per metre. */
 export const UNIT = 8;
-const MAGIC = 0x3143594e;
+const MAGIC = 0x3243594e;
+const SECTIONS = 28;
+const HEAD = 4 * (1 + SECTIONS);
 
 /** What covers the land. */
 export const Area = {
@@ -23,6 +25,11 @@ export const Area = {
   rock: 11,
   pool: 12,
   runway: 13,
+  // These only in the tiles: `Land.cover` has parking as paved and the others as pitch.
+  parking: 14,
+  baseball: 15,
+  tennis: 16,
+  basketball: 17,
 } as const;
 /** What a building looks like; guessed from its use, size and height. */
 export const Building = {
@@ -35,6 +42,19 @@ export const Building = {
   shed: 6,
   civic: 7,
   garage: 8,
+} as const;
+
+/** What a front is made of, where the map knows. */
+export const Stuff = {
+  unknown: 0,
+  brick: 1,
+  stone: 2,
+  concrete: 3,
+  glass: 4,
+  metal: 5,
+  wood: 6,
+  plaster: 7,
+  brownstone: 8,
 } as const;
 
 /** Outlines: polygons of one ring or more, x and z in turn. */
@@ -55,6 +75,17 @@ export interface Tile {
     kind: Uint8Array;
     roof: Uint8Array;
     roofHeight: Uint16Array;
+    /** Not 0: `id` in landmarks.json. Those in `MODELLED` have a model of their own and are left out of the picture. */
+    mark: Uint8Array;
+    /** RGB565 in sRGB, 0 unknown. */
+    colour: Uint16Array;
+    roofColour: Uint16Array;
+    /** `Stuff`. */
+    material: Uint8Array;
+    /** Bearing down the roof's slope: 0 unknown, else 1 + degrees * 254 / 360. */
+    roofTurn: Uint8Array;
+    /** 0 unknown. */
+    floors: Uint8Array;
   };
   /** Small roads first. `width` in quarter metres; `level` above 0 runs on a bridge. */
   roads: {
@@ -63,6 +94,12 @@ export interface Tile {
     kind: Uint8Array;
     level: Uint8Array;
     width: Uint8Array;
+    /** 0 both ways, 1 one way along the points, 2 one way against them. */
+    way: Uint8Array;
+    /** Per point: decimetres above the sea on bridges, viaducts and their ramps; 0 on the ground. */
+    height: Int16Array;
+    /** Not 0: on the bridge with this `id` in landmarks.json. If it is in `MODELLED` the model draws the road too. */
+    bridge: Uint8Array;
   };
   /** In the order they are painted. */
   areas: Rings & { kind: Uint8Array };
@@ -115,8 +152,8 @@ function follow(bytes: Uint8Array, sizes: Uint16Array): Int16Array {
 /** `bytes` unpacked. Throws when they are no tile. */
 export function readTile(bytes: Uint8Array<ArrayBuffer>): Tile {
   const head = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length < 80 || head.getUint32(0, true) !== MAGIC) throw new Error("not a tile");
-  let at = 80;
+  if (bytes.length < HEAD || head.getUint32(0, true) !== MAGIC) throw new Error("not a tile");
+  let at = HEAD;
   let next = 0;
   const section = (): Uint8Array => {
     const size = head.getUint32(4 + 4 * next++, true);
@@ -153,7 +190,25 @@ export function readTile(bytes: Uint8Array<ArrayBuffer>): Tile {
     trees[i * 2] = raw[i]!;
     trees[i * 2 + 1] = raw[n + i]!;
   }
-  return { buildings, roads, areas, trees };
+  return {
+    buildings: {
+      ...buildings,
+      mark: section(),
+      colour: words(section()),
+      roofColour: words(section()),
+      material: section(),
+      roofTurn: section(),
+      floors: section(),
+    },
+    roads: {
+      ...roads,
+      way: section(),
+      height: new Int16Array(words(section()).buffer),
+      bridge: section(),
+    },
+    areas,
+    trees,
+  };
 }
 
 export function readLand(bytes: Uint8Array<ArrayBuffer>): Land {

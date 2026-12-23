@@ -35,6 +35,28 @@ describe("the city's files", () => {
     expect(Math.hypot(x - EMPIRE.x, z - EMPIRE.z)).toBeLessThan(120);
   });
 
+  it("know which buildings have a model of their own", async () => {
+    const { mark, top } = readTile(await file(`tiles/${column}_${row}.bin`)).buildings;
+    expect(mark.length).toBe(top.length);
+    expect(mark[0]).toBe(21); // the Empire State Building
+    expect(mark.filter((id) => id === 0).length).toBeGreaterThan(mark.length * 0.9);
+  });
+
+  it("carry the Brooklyn Bridge over the river and send streets one way", async () => {
+    const [x, z] = [-2222, 2700];
+    const [c, r] = [Math.floor((x + HALF) / TILE), Math.floor((z + HALF) / TILE)];
+    const { roads } = readTile(await file(`tiles/${c}_${r}.bin`));
+    const count = roads.sizes.reduce((a, b) => a + b, 0);
+    expect(roads.height.length).toBe(count);
+    expect(roads.way.length).toBe(roads.sizes.length);
+    const own: number[] = [];
+    for (let i = 0, at = 0; i < roads.sizes.length; at += roads.sizes[i++]!)
+      if (roads.bridge[i] === 1) own.push(...roads.height.subarray(at, at + roads.sizes[i]!));
+    expect(Math.max(...own)).toBe(430);
+    const midtown = readTile(await file(`tiles/${column}_${row}.bin`)).roads.way;
+    expect(midtown.filter((w) => w > 0).length).toBeGreaterThan(midtown.length / 5);
+  });
+
   it("become walls that face out and roofs that face up", async () => {
     const tile = readTile(await file(`tiles/${column}_${row}.bin`));
     const block = buildBlock(tile, column, row)!;
