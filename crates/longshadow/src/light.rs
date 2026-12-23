@@ -92,12 +92,23 @@ impl Light {
 
     /// Whether held matter at `p` goes on: the sun sees it, or a lamp or beam reaches it.
     pub fn lit(&self, valley: &Valley, p: Vec3, lights: &Lights) -> bool {
-        self.lit_thing(valley, p, lights, None)
+        let glows = lights.glows().iter().any(|g| g.reaches(p, 0.0));
+        glows || self.sees(valley, p, lights, None)
     }
 
-    /// The same for held thing `own`, which does not stand in its own light.
-    pub fn lit_thing(&self, valley: &Valley, p: Vec3, lights: &Lights, own: Option<u16>) -> bool {
-        lights.glows().iter().any(|g| g.reaches(p)) || self.sees(valley, p, lights, own)
+    /// The same for held thing `own` with its middle at `p`: it neither shades nor lights itself, and a beam only has to
+    /// meet its outside, `wide` from the middle.
+    pub fn lit_thing(
+        &self,
+        valley: &Valley,
+        p: Vec3,
+        lights: &Lights,
+        own: u16,
+        wide: f32,
+    ) -> bool {
+        let mut glows = lights.glows().iter();
+        glows.any(|g| g.of != Some(own) && g.reaches(p, wide))
+            || self.sees(valley, p, lights, Some(own))
     }
 
     fn sees(&self, valley: &Valley, p: Vec3, lights: &Lights, own: Option<u16>) -> bool {
@@ -131,6 +142,8 @@ pub struct Glow {
     pub from: Vec3,
     pub to: Vec3,
     pub reach: f32,
+    /// The mirror it comes from.
+    pub of: Option<u16>,
 }
 
 impl Glow {
@@ -139,16 +152,18 @@ impl Glow {
             from: at,
             to: at,
             reach: LAMP,
+            of: None,
         }
     }
-    fn reaches(&self, p: Vec3) -> bool {
+    fn reaches(&self, p: Vec3, wide: f32) -> bool {
         let (way, off) = (self.to - self.from, p - self.from);
         let t = (off.dot(way) / way.length_squared().max(1e-6)).clamp(0.0, 1.0);
-        (off - way * t).length_squared() < self.reach * self.reach
+        let reach = self.reach + if self.of.is_some() { wide } else { 0.0 };
+        (off - way * t).length_squared() < reach * reach
     }
 }
 
-const GLOWS: usize = 12;
+const GLOWS: usize = 24;
 const BLINDS: usize = 24;
 
 /// What makes light and shade near Tam besides the sun and what stands still. Gathered anew in every tick.
@@ -159,25 +174,35 @@ pub struct Lights {
     /// Held things large enough to throw a shadow, and which they are.
     blinds: [Solid; BLINDS],
     ids: [u16; BLINDS],
+    gaps: [f32; BLINDS],
     blind: usize,
     /// Foot of the planted parasol.
     pub canopy: Option<Vec3>,
 }
 
 impl Lights {
-    /// Drops what does not fit, as does `blind`.
+    /// Drops what does not fit.
     pub fn add(&mut self, glow: Glow) {
         if let Some(slot) = self.glows.get_mut(self.glow) {
             *slot = glow;
             self.glow += 1;
         }
     }
-    pub fn blind(&mut self, id: u16, solid: Solid) {
-        if self.blind < BLINDS {
-            self.blinds[self.blind] = solid;
-            self.ids[self.blind] = id;
+    /// `gap` metres from Tam: the nearest are kept.
+    pub fn blind(&mut self, id: u16, solid: Solid, gap: f32) {
+        let slot = if self.blind < BLINDS {
             self.blind += 1;
-        }
+            self.blind - 1
+        } else {
+            let far = |a: &usize, b: &usize| self.gaps[*a].total_cmp(&self.gaps[*b]);
+            match (0..BLINDS).max_by(far) {
+                Some(k) if self.gaps[k] > gap => k,
+                _ => return,
+            }
+        };
+        self.blinds[slot] = solid;
+        self.ids[slot] = id;
+        self.gaps[slot] = gap;
     }
     pub fn full(&self) -> bool {
         self.glow == GLOWS

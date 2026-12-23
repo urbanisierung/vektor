@@ -43,8 +43,9 @@ touch give it angles as the mouse does.
 - **Places** list in `Built`: `held`, `lamps` (`needs` a flag), `bells` (give `BELLS` and `HOURS` in the same tick), `spots` for the use key: `Use::Flag`, `Use::Either` (a lever with two flags), `Use::Rest`, `Use::Turn(mirror)`.
   `Held::new(kind, at, size, time)` with `.yaw .travel .needs(flag) .sets(flag) .by(index)`: solid boxes round `at` that she stands on, rides and climbs.
   Rock and gate go by `travel`; lift there and back; bridge hangs on its hinge `at` and comes down; water pushes by `travel` m/s; a mirror throws its beam where it looks (-z), `travel.x` radians
-  up, and so does the next mirror that it meets; `sets` of wheel, sail, water, lift and mirror is on while they are awake, of the others for good at their end.
-  A stone without `sets` hangs again when the hour turns and she is 60 m away. Things farther than 140 m sleep. A driver has to come before what it drives.
+  up, and so does the next mirror that it meets; `sets` is for good: at the end of its way, or for wheel, sail,
+  water, lift and mirror when they first go on (to ask whether something runs now, look at `held.awake`).
+  A stone without `sets` hangs again when the hour turns and she is 60 m away. Things farther than 140 m sleep, except mirrors. A driver has to come before what it drives.
   Large held things throw a shadow; the page has to show it too.
 - **Page:** all in `packages/longshadow-wasm/src/index.ts`. Set lamp, planted parasol (its canopy turns to the sun), charge, offer of the use key, lock. A beam: from
   the thing along its turn, `valley.ray` for its end, while `awake`. The camera's `yaw` goes into the controls, so that a lock steers.

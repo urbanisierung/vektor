@@ -320,7 +320,7 @@ impl Hero {
 
     /// Returns what she did to the world.
     pub fn step(&mut self, now: &Now<'_>, input: Input) -> Deed {
-        let want = Want::new(input, self.before);
+        let mut want = Want::new(input, self.before);
         self.before = input.buttons;
         self.since = self.since.saturating_add(1);
         self.tick(&want);
@@ -330,7 +330,7 @@ impl Hero {
         self.enter_water(now, water);
         self.crush(now);
         let mut deed = Deed::default();
-        self.handle(now, &want, &mut deed);
+        self.handle(now, &mut want, &mut deed);
         self.grow(now);
         match self.act {
             Act::Ground => self.ground(now, &want, water),
@@ -839,7 +839,7 @@ impl Hero {
         w.vec3(self.rest);
         w.f32(self.yaw);
         w.u8(self.embers);
-        let (lamp, parasol) = (self.tools.lamp != LampIs::OnBelt, self.tools.parasol);
+        let (lamp, parasol) = (self.tools.lamp == LampIs::Set, self.tools.parasol);
         w.u8(u8::from(self.lamp_on) | u8::from(lamp) << 1 | u8::from(parasol.is_some()) << 2);
         w.vec3(self.tools.lamp_at);
         w.vec3(parasol.unwrap_or_default());
@@ -865,6 +865,7 @@ impl Hero {
             hero.tools.lamp_at = lamp_at;
         }
         hero.tools.parasol = (bits & 4 != 0).then_some(parasol);
+        hero.tools.fresh = true;
         Some(hero)
     }
 }
