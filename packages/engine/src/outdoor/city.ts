@@ -24,6 +24,7 @@ import cityShader from "./city.wgsl?raw";
 import blendShader from "./city_blend.wgsl?raw";
 import cullShader from "./city_cull.wgsl?raw";
 import passShader from "./city_passes.wgsl?raw";
+import roofShader from "./city_roof.wgsl?raw";
 import shadeShader from "./city_shade.wgsl?raw";
 import sunShader from "./city_sun.wgsl?raw";
 import { BLEND, createRanges } from "./cityplan";
@@ -32,6 +33,7 @@ import { before, structOf } from "./terrain";
 import groundPasses from "./terrain_passes.wgsl?raw";
 
 const PIECE_WORDS = 16;
+const SORTS = { walls: 0, roofs: 1, parapets: 2 } as const;
 const VERTICES = CITY_PIECE_WALLS * 6;
 const VIEW_FLOATS = 64;
 const DRAW_BYTES = 16;
@@ -72,7 +74,7 @@ function recordsOf(desc: CityBlockDesc, at: number): Uint32Array<ArrayBuffer> {
     floats.set(p.box.slice(0, 3), o);
     ints[o + 3] = at + p.first;
     floats.set(p.box.slice(3), o + 4);
-    ints[o + 7] = p.count | (p.kind === "roofs" ? 0x100 : 0);
+    ints[o + 7] = p.count | (SORTS[p.kind] << 8) | (p.raised ? 0x400 : 0);
     floats[o + 8] = desc.origin[0];
     floats[o + 9] = desc.origin[1];
     floats[o + 10] = p.from;
@@ -124,7 +126,10 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
       });
 
     const painted =
-      structOf(vertexShader, "MaterialData") + before(surfaceShader, "surface") + shadeShader;
+      structOf(vertexShader, "MaterialData") +
+      before(surfaceShader, "surface") +
+      shadeShader +
+      roofShader;
     const main = ctx.common + cityShader + painted + passShader;
     // The ground's prepass as a function that both of the city's call.
     const shared = groundPasses
