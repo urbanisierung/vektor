@@ -166,12 +166,11 @@ export function cables(kit: Kit, deck: Deck, c: Cables): void {
     hang(c.ends[0], c.towers[0], c.sideGap ?? c.gap);
     hang(c.towers[1], c.ends[1], c.sideGap ?? c.gap);
     if (c.lamps && Math.abs(x) === outer)
-      for (const [level, gap, size] of [
-        ["near", c.lamps, 0.24],
-        ["far", c.lamps * 8, 1.2],
-      ] as const)
-        for (let z = c.ends[0]; z <= c.ends[1]; z += gap)
-          kit[level]("lampWhite").box([x, y(z) + c.radius + size / 2, z], [size, size, size]);
+      for (let i = 0, z = c.ends[0]; z <= c.ends[1]; i++, z += c.lamps) {
+        const at: V3 = [x, y(z) + c.radius + 0.12, z];
+        kit.near("lineLamp").lamp(at, 0.12, rank(i, c.lamps) / 4);
+        if (i % 4 === 0) kit.far("lineLamp").lamp(at, 0.12);
+      }
   }
 }
 

@@ -16,6 +16,7 @@ const CURTAIN = {
   roughness: 1,
 } as const;
 const BRICK = { surface: "lm-brick", repeat: [10.8, 14], windows: [4, 4], roughness: 1 } as const;
+const LAMP = { baseColor: [0.5, 0.5, 0.48], atNight: true } as const;
 const LINE = { lines: true, roughness: 0.6 } as const;
 /** Light behind windows, as strong as a room looks from outside. */
 const ROOMS = [1.5, 1.5, 1.5] as const;
@@ -26,6 +27,10 @@ const plain = (surface: string, size: number) => ({
 });
 
 const table = {
+  // Small lamps, only for `Shape.lamp`: a pixel at least, so that they are seen from far away.
+  lineLamp: { ...LINE, ...LAMP, emissive: [16, 15, 13] },
+  lineLampWarm: { ...LINE, ...LAMP, emissive: [16, 9.5, 4.2] },
+  lineLampRed: { ...LINE, ...LAMP, emissive: [16, 0.5, 0.25] },
   // Fronts with windows, for `Shape.front`; `repeat` is a whole number of bays and storeys.
   deco: { ...DECO, baseColor: [0.56, 0.51, 0.43], emissive: ROOMS },
   decoWhite: { ...DECO, baseColor: [0.68, 0.67, 0.64], emissive: ROOMS },

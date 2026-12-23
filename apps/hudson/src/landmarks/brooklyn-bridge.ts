@@ -103,7 +103,7 @@ export const brooklynBridge: Model = {
         });
       // Light from below the arches.
       for (const x of [-9.2, 9.2]) kit.both("lampWarm").box([x, road + 0.4, z], [1.4, 0.3, 1.4]);
-      kit.both("lampRed").box([0, top + 0.7, z], [0.8, 1.2, 0.8]);
+      kit.both("lineLampRed").lamp([0, top + 0.6, z], 0.4);
       kit.solid([0, -5, z], [0, road, z], 42, 17);
       for (const x of [-17.2, 0, 17.2]) kit.solid([x, road, z], [x, 70, z], 6, 15);
       kit.solid([0, 73, z - 7.5], [0, 73, z + 7.5], 41, 23);
@@ -143,7 +143,7 @@ export const brooklynBridge: Model = {
           0.06,
           28,
         );
-        kit.near("lampWarm").box([x, p[1] + 9.2, p[2]], [0.4, 0.45, 0.4]);
+        kit.near("lineLampWarm").lamp([x, p[1] + 9.2, p[2]], 0.2);
       }
 
     // Anchorages.

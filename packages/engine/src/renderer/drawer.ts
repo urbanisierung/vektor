@@ -43,4 +43,6 @@ export interface Drawer {
   bounds?(box: Float32Array): void;
   /** Counts up when it looks different. */
   readonly version?: number;
+  /** Drawn in the main view, for the statistics. */
+  readonly triangles?: number;
 }

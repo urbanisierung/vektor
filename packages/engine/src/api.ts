@@ -283,6 +283,73 @@ export const PaneLook = {
   crept: 12,
 } as const;
 
+/**
+ * Things that move, or merely stand, by the hundred thousand: traffic, trees, boats, birds. The GPU places them from
+ * records and the clock, so the page does nothing per thing and per frame (outdoor/crowd.wgsl).
+ */
+export interface CrowdDesc {
+  shapes: readonly CrowdShape[];
+  things: readonly CrowdThing[];
+  /** What moves along lines. At most 256 things and lanes. */
+  lanes: readonly CrowdLane[];
+}
+export interface CrowdShape {
+  /**
+   * `CROWD_VERTEX_FLOATS` per vertex: position xyz (x forward, y up, z right), normal xyz, then as u32 bits the
+   * colour (r | g << 8 | b << 16 | share of the thing's tint << 24, sRGB) and the look (roughness | metallic << 8 |
+   * glow at night << 16).
+   */
+  vertices: Float32Array<ArrayBuffer>;
+  indices: Uint32Array<ArrayBuffer>;
+  /** Most of them drawn at once. */
+  capacity: number;
+  castsShadow?: boolean;
+  /**
+   * `lamp`: x and y are corners, -1..1, of a glow that faces the camera and is never smaller than a pixel.
+   * `leaf`: two sided, light comes through, with holes. `foam`: white water, thinning towards -x. Default `solid`.
+   */
+  form?: "solid" | "lamp" | "leaf" | "foam";
+}
+export interface CrowdThing {
+  /** Up to three levels of detail, each to its distance in metres; nothing beyond the last. */
+  levels: readonly { shape: number; to: number }[];
+  /** A `lamp` shape shown at night to its distance: white from ahead, red from behind. */
+  lamp?: { shape: number; to: number };
+  /** One is picked per thing, sRGB. */
+  tints: readonly Rgb[];
+}
+export interface CrowdLane {
+  /** Metres a second. */
+  speed: number;
+  /** Metres between places, and the share of places taken. */
+  gap: number;
+  density: number;
+  /** 0..1: how nearly they come to a stand every `CROWD_BLOCK` metres, at lights. */
+  stop: number;
+  /** `share`s add up to 1; at most 4. */
+  things: readonly { thing: number; share: number }[];
+}
+/**
+ * Floats per record: from xyz, s, to xyz, meta. `meta` (u32 bits) is place | id << 16 | motion << 24.
+ * Motion 0, a lane (`id`) from `from` to `to`: `s` is the distance along its road at `from`, and there is one record
+ * per `place`, 0 up to `ceil((length + stop * CROWD_BLOCK / PI) / gap)`. Motion 1, a thing (`id`) that stands at
+ * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, unused. Motion 2, a thing that
+ * circles `from`: `s` is where on the circle, 0..1, `to` is radius, metres a second, height of its swoops.
+ */
+export const CROWD_RECORD_FLOATS = 8;
+export const CROWD_VERTEX_FLOATS = 8;
+export const CROWD_BLOCK = 90;
+export interface Crowd {
+  /** Records of one part of the world; `min` and `max` hold all that they can reach. */
+  add(records: Float32Array<ArrayBuffer>, min: Rgb, max: Rgb): CrowdPatch;
+  /** 0 day, 1 night: lamps and windows. Set as you like. */
+  night: number;
+}
+export interface CrowdPatch {
+  visible: boolean;
+  remove(): void;
+}
+
 /** A mesh that bends with bones. */
 export interface SkinDesc {
   mesh: MeshData;
@@ -624,6 +691,8 @@ export interface Engine {
   addCityBlock(block: CityBlockDesc): CityBlock;
   /** At most MAX_PANES. */
   addPane(pane: PaneDesc): Pane;
+  /** Once per world, see outdoor/crowd.ts. */
+  addCrowd(desc: CrowdDesc): Crowd;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the

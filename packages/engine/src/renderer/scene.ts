@@ -71,6 +71,7 @@ export function createScene(
     stats.culled = count;
     // An upper limit: the last cluster of a mesh is padded with degenerate triangles.
     stats.triangles = clusters * CLUSTER_TRIANGLES;
+    for (const d of drawers) stats.triangles += d.triangles ?? 0;
   });
   const view = mat4();
   const proj = mat4();

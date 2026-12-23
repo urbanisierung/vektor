@@ -262,6 +262,27 @@ export class Shape {
     return this;
   }
 
+  /** Small lamp, for the stuffs called `lineLamp...`. In a row `apart` as for `line`. */
+  lamp(at: V3, radius = 0.15, apart = 0): this {
+    if (!this.thin) throw new Error("`lamp` needs a stuff called lineLamp...");
+    const ids = [
+      [1, 0, 0],
+      [0, 0, -1],
+      [-1, 0, 0],
+      [0, 0, 1],
+      [0, 1, 0],
+      [0, -1, 0],
+    ].map((n) =>
+      this.vertex(add(at, scale(n as unknown as V3, radius)), n as unknown as V3, radius, apart),
+    );
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = [ids[i]!, ids[(i + 1) % 4]!];
+      this.tri(a, b, ids[4]!);
+      this.tri(b, a, ids[5]!);
+    }
+    return this;
+  }
+
   /** Round tube along a path. */
   pipe(path: readonly V3[], radius: number, sides = 6): this {
     const m = new Mesher();

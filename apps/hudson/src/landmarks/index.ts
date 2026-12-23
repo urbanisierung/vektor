@@ -64,7 +64,7 @@ export function createLandmarks(engine: Engine, params: URLSearchParams): Landma
   let resolve = nothing;
   const ready = new Promise<void>((done) => (resolve = done));
   if (left === 0) resolve();
-  const still = params.has("shot");
+  const still = params.has("shot") || params.has("bench");
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   worker.addEventListener("message", ({ data }: MessageEvent<Made>) => {
     waiting.push(data);
