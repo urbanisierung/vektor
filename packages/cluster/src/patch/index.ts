@@ -26,7 +26,7 @@ export function patched(object: Manifest, type: string, patch: Json, custom: boo
       return mergePatch(copy, patch);
     case "application/strategic-merge-patch+json":
       return strategicPatch(copy, patch);
-    // Server-side apply without field ownership: what a manifest no longer says stays.
+    // Of a subresource; objects themselves go through `server/apply.ts`.
     case APPLY:
       return custom ? mergePatch(copy, patch) : strategicPatch(copy, patch);
     default:

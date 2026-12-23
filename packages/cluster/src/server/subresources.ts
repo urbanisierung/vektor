@@ -9,6 +9,7 @@ import type { Store } from "../store/store";
 import { selector } from "../tables/column";
 import { clone, type Json, jsonPath } from "../util/json";
 import { iso } from "../util/time";
+import { record } from "./apply";
 import { invalid, StatusError } from "./errors";
 import type { Objects } from "./objects";
 import { json, type Request, type Response, text } from "./request";
@@ -40,7 +41,16 @@ export const SUBRESOURCES: Record<string, Handler> = {
         metadata: { ...object.metadata, resourceVersion },
         ...withReplicas(object, kind, next["spec"].replicas ?? 0),
       },
-      { dryRun: r.query.get("dryRun") === "All" },
+      {
+        dryRun: r.query.get("dryRun") === "All",
+        managed: (made, old) =>
+          record(made, old, {
+            manager: r.query.get("fieldManager") || "kubectl",
+            time: iso(s.store.now),
+            typed: !kind.custom,
+            subresource: "scale",
+          }),
+      },
     );
     return json(scaleOf(written, kind));
   },

@@ -60,6 +60,9 @@ export const forbidden = (kind: Kind, name: string, why: string): StatusError =>
 export const badRequest = (message: string): StatusError =>
   new StatusError(400, "BadRequest", message);
 
+export const patchOptions = (field: string, why: string): StatusError =>
+  new StatusError(422, "Invalid", `PatchOptions.meta.k8s.io "" is invalid: ${field}: ${why}`);
+
 export function invalid(kind: Kind, name: string, causes: readonly Cause[]): StatusError {
   const texts = causes.map((c) => `${c.field}: ${c.message}`);
   const text = texts.length === 1 ? texts[0]! : `[${texts.join(", ")}]`;

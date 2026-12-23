@@ -18,6 +18,8 @@ export interface WriteOptions {
   dryRun?: boolean;
   /** "status": only that part is written. */
   subresource?: string | undefined;
+  /** The last word on the object before it is stored: who has said what. */
+  managed?: ((made: Manifest, old?: Manifest) => Manifest) | undefined;
 }
 
 export class Objects {
@@ -37,7 +39,7 @@ export class Objects {
     return found;
   }
 
-  create(object: Manifest, { dryRun = false }: WriteOptions = {}): Manifest {
+  create(object: Manifest, { dryRun = false, managed }: WriteOptions = {}): Manifest {
     const { store } = this;
     const kind = this.kindOf(object);
     const {
@@ -68,7 +70,8 @@ export class Objects {
     const fresh = complete(store, { ...object, metadata });
     // What the status subresource is for does not come in by the front door.
     if (kind.custom && kind.subresources.includes("status")) delete fresh["status"];
-    const made = this.admission(kind, "CREATE", fresh, { dryRun });
+    let made = this.admission(kind, "CREATE", fresh, { dryRun });
+    if (managed) made = managed(made);
     if (dryRun)
       return {
         ...made,
@@ -78,7 +81,7 @@ export class Objects {
   }
 
   /** With the `resourceVersion` in `object` the write fails when somebody was faster. */
-  replace(object: Manifest, { dryRun = false, subresource }: WriteOptions = {}): Manifest {
+  replace(object: Manifest, { dryRun = false, subresource, managed }: WriteOptions = {}): Manifest {
     const { store } = this;
     const kind = this.kindOf(object);
     const { name, namespace } = object.metadata;
@@ -120,7 +123,8 @@ export class Objects {
     );
     if (kind.custom && kind.subresources.includes("status") && old["status"] === undefined)
       delete made["status"];
-    const next = this.admission(kind, "UPDATE", made, { old, dryRun, subresource });
+    let next = this.admission(kind, "UPDATE", made, { old, dryRun, subresource });
+    if (managed) next = managed(next, old);
     return dryRun ? next : store.update(next);
   }
 

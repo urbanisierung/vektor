@@ -11,8 +11,10 @@ import type { DeleteOptions } from "../store/deletion";
 import { apiVersion, type Kind } from "../store/kinds";
 import { uidOf } from "../store/store";
 import type { Json } from "../util/json";
+import { iso } from "../util/time";
+import { applied, record, type Writer } from "./apply";
 import { convert, stored } from "./convert";
-import { badRequest, notFound, statusOf, StatusError } from "./errors";
+import { badRequest, notFound, patchOptions, statusOf, StatusError } from "./errors";
 import { hasMetrics, metrics } from "./metrics";
 import { type Convert, getOne, list, watch } from "./read";
 import { json, type Request, type Response, text } from "./request";
@@ -233,10 +235,17 @@ export class Server {
       }
       case "POST":
         this.allow(r.user, "create", target);
-        return this.written(kind, objects.create(this.incoming(target, r), { dryRun }), 201);
+        return this.written(
+          kind,
+          objects.create(this.incoming(target, r), { dryRun, managed: this.recorder(kind, r) }),
+          201,
+        );
       case "PUT": {
         this.allow(r.user, "update", target);
-        return this.written(kind, objects.replace(this.incoming(target, r), { dryRun }));
+        return this.written(
+          kind,
+          objects.replace(this.incoming(target, r), { dryRun, managed: this.recorder(kind, r) }),
+        );
       }
       case "PATCH":
         return this.patch(target, r, dryRun);
@@ -307,17 +316,49 @@ export class Server {
     const type = r.headers["content-type"] ?? "";
     this.allow(r.user, "patch", target);
     const old = store.get(kind.singular, namespace, name);
-    if (!old && type.startsWith(APPLY)) {
-      this.allow(r.user, "create", target);
-      return this.written(kind, objects.create(this.incoming(target, r), { dryRun }), 201);
-    }
+    if (type.startsWith(APPLY)) return this.apply(target, r, old, dryRun);
     if (!old) throw notFound(kind, name);
+    if (r.query.get("force"))
+      throw patchOptions("force", "Forbidden: may not be specified for non-apply patch");
     const patch = JSON.parse(r.body);
     const next = patched(this.convert(kind, [old], apiVersion(kind))[0]!, type, patch, kind.custom);
     const found = this.fields(target, r, next);
     if (found.length) throw notPatchable(kind, next, type, patch, found);
     const kept = this.convert(kind, [next], stored(kind))[0]!;
-    return this.written(kind, objects.replace(kept, { dryRun }));
+    return this.written(kind, objects.replace(kept, { dryRun, managed: this.recorder(kind, r) }));
+  }
+
+  private writer(kind: Kind, r: Request): Writer {
+    // Without a name, the manager is the program that calls.
+    const agent = r.headers["user-agent"]?.split("/")[0] ?? "kubectl";
+    return {
+      manager: r.query.get("fieldManager") || agent,
+      time: iso(this.services.store.now),
+      typed: !kind.custom,
+    };
+  }
+
+  private recorder(kind: Kind, r: Request): (made: Manifest, old?: Manifest) => Manifest {
+    return (made, old) => record(made, old, this.writer(kind, r));
+  }
+
+  private apply(target: Target, r: Request, old: Manifest | undefined, dryRun: boolean): Response {
+    const { kind, namespace, name = "" } = target;
+    const { objects } = this.services;
+    if (!r.query.get("fieldManager"))
+      throw patchOptions("fieldManager", "Required value: is required for apply patch");
+    if (!old) this.allow(r.user, "create", target);
+    const config = this.read(target, { ...r, body: r.body });
+    config.metadata.name ??= name;
+    if (kind.namespaced) config.metadata.namespace ??= namespace!;
+    const found = this.fields(target, r, config);
+    if (found.length) throw notPatchable(kind, config, APPLY, config, found);
+    const live = old && this.convert(kind, [old], apiVersion(kind))[0]!;
+    const next = applied(live, config, this.writer(kind, r), r.query.get("force") === "true");
+    const kept = this.convert(kind, [next], stored(kind))[0]!;
+    return old
+      ? this.written(kind, objects.replace(kept, { dryRun }))
+      : this.written(kind, objects.create(kept, { dryRun }), 201);
   }
 
   private delete(target: Target, r: Request, dryRun: boolean): Response {
