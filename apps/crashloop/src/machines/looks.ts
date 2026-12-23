@@ -27,6 +27,7 @@ export const LOOKS = {
   tape: { baseColor: [0.62, 0.5, 0.3], roughness: 0.35 },
   paper: { baseColor: [0.78, 0.76, 0.7], roughness: 0.9 },
   oak: { baseColor: [0.36, 0.21, 0.1], roughness: 0.55 },
+  water: { baseColor: [0.12, 0.3, 0.45], roughness: 0.02, opacity: 0.55 },
   red: { baseColor: [0.5, 0.03, 0.02], roughness: 0.35 },
   yellow: { baseColor: [0.75, 0.45, 0.02], roughness: 0.45 },
   blue: { baseColor: [0.03, 0.1, 0.36], roughness: 0.4 },
