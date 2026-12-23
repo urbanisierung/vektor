@@ -2,13 +2,16 @@
 //! Plan: docs/plan/arcade/tag-sim.md.
 #![no_std]
 
+#[cfg(test)]
+extern crate std;
+
 pub mod draw;
 pub mod level;
 pub mod movement;
 
 use movement::Runner;
 use netplay::{
-    Cues, DT, Game, Input, MAX_SEATS, Reader, TICK_HZ, Turn, Who, Writer, glam::Vec3, solid,
+    Cues, Game, Input, MAX_SEATS, Reader, TICK_HZ, Turn, Who, Writer, glam::Vec3, solid,
 };
 
 /// The level holds at most this many solids.
@@ -59,7 +62,7 @@ pub struct Tag {
 }
 
 impl Game for Tag {
-    const VERSION: u16 = 1;
+    const VERSION: u16 = 2;
     const SEATS: usize = MAX_SEATS;
     const FILL: usize = 4;
     type Level = Solids;
@@ -108,7 +111,8 @@ impl Game for Tag {
     }
 
     fn predict(&mut self, level: &Solids, seat: usize, input: Input, _tick: u32) {
-        self.runners[seat].step(level, input, DT);
+        let fast = self.mode == Mode::HotPotato && self.hunters & (1 << seat) != 0;
+        self.runners[seat].step(level, input, fast);
     }
 
     fn write(&self, _base: Option<&Self>, w: &mut Writer<'_>) {
