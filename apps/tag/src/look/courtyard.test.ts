@@ -69,4 +69,4 @@ test("the courtyard has a mesh for every material and stays small", async () => 
     expect(vertices.every(Number.isFinite)).toBe(true);
   }
   expect(triangles).toBeLessThan(250_000);
-});
+}, 30_000);

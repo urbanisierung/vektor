@@ -34,6 +34,8 @@ struct Daylight {
 const SUN_RADIUS = 0.0055;
 // Farthest a blocker is taken to be, metres of penumbra.
 const WIDEST_PENUMBRA = 0.3;
+// Least width of the filter, in texels: below this the shadow of a cable shows the map's steps.
+const SOFTEST_EDGE = 1.8;
 
 fn sun_uv(cascade: u32, p: vec3f) -> vec2f {
   let q = vec4f(p, 1.0);
@@ -75,9 +77,9 @@ fn sun_cascade(cascade: u32, at: vec3f, normal: vec3f, uv0: vec2f) -> vec3f {
   let slope = -vec2f(dot(normal, axis_x), dot(normal, axis_y)) / facing / day.depth_range;
   let turn = shadow_rotation(at);
 
-  var radius = 1.2 * texel;
+  var radius = SOFTEST_EDGE * texel;
   if day.search > 0u {
-    let widest = clamp(SUN_RADIUS * (1.0 - own) * day.depth_range, 1.5 * texel, WIDEST_PENUMBRA);
+    let widest = clamp(SUN_RADIUS * (1.0 - own) * day.depth_range, SOFTEST_EDGE * texel, WIDEST_PENUMBRA);
     var blockers = 0.0;
     var depth = 0.0;
     for (var i = 0u; i < day.search; i++) {
@@ -95,7 +97,7 @@ fn sun_cascade(cascade: u32, at: vec3f, normal: vec3f, uv0: vec2f) -> vec3f {
     if blockers == f32(day.search) {
       return vec3f(0.0);
     }
-    radius = clamp(SUN_RADIUS * (depth / blockers - own) * day.depth_range, 0.7 * texel, widest);
+    radius = clamp(SUN_RADIUS * (depth / blockers - own) * day.depth_range, SOFTEST_EDGE * texel, widest);
   }
   var lit = 0.0;
   for (var i = 0u; i < day.taps; i++) {

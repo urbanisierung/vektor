@@ -1,15 +1,19 @@
-// Fills one room with 8 simulated players and says whether the server keeps an even pace:
-//   pnpm --filter @vektor/hosting run bots [seconds=60] [address=the one from fly.toml]
+// Fills one room with simulated players and says whether the server keeps an even pace:
+//   pnpm --filter @vektor/hosting run bots [seconds=60] [address=the one from fly.toml] [players=a full room]
+// The address picks the game: .../ws is Deck 9, .../ws/tag Parkour Tag, .../ws/heist Drone Heist.
 // The server sends 30 states a second. A processor that is held back sends them late, in bursts.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gameServer, root } from "./server.mjs";
 
-const [seconds = "60", url = gameServer()] = process.argv.slice(2);
-const PLAYERS = 8;
+const [seconds = "60", url = gameServer(), players] = process.argv.slice(2);
+// Deck 9 has its own packets; the other games share theirs (crates/netplay/src/wire.rs).
+const game = /\/ws\/(tag|heist)$/.exec(new URL(url).pathname)?.[1];
+const PLAYERS = Number(players ?? (game === "heist" ? 6 : 8));
 const TICK_HZ = 60;
 const WARM_UP = 5000;
-const protocol = readFileSync(join(root, "crates/sim/src/protocol.rs"), "utf8");
+const source = game ? `crates/${game}/src/lib.rs` : "crates/sim/src/protocol.rs";
+const protocol = readFileSync(join(root, source), "utf8");
 const version = Number(/VERSION: u16 = (\d+)/.exec(protocol)?.[1]);
 
 const gaps = [];
@@ -52,14 +56,23 @@ function player(n) {
       tick = packet.getUint32(4, true) + 10;
       setInterval(() => {
         tick++;
-        send(14, (p) => {
+        send(game ? 19 : 14, (p) => {
           p.setUint8(0, 0x02);
           p.setUint32(1, tick, true);
           p.setUint32(5, seen, true);
-          p.setUint8(9, 1);
-          // Full throttle, each with another steering angle, so that they meet and crash.
-          p.setInt8(10, n * 30 - 105);
-          p.setUint8(11, 255);
+          if (game) {
+            p.setUint8(9, Math.min(tick - seen, 255));
+            p.setUint8(10, 1);
+            // Straight ahead while turning, now and then a jump or a shot.
+            p.setInt8(12, 127);
+            p.setUint16(13, tick % 90 < 4 ? 1 : 0, true);
+            p.setUint16(15, (tick * (90 + n * 40)) & 0xffff, true);
+          } else {
+            p.setUint8(9, 1);
+            // Full throttle, each with another steering angle, so that they meet and crash.
+            p.setInt8(10, n * 30 - 105);
+            p.setUint8(11, 255);
+          }
         });
       }, 1000 / TICK_HZ);
       setInterval(() => {

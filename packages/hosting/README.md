@@ -35,14 +35,15 @@ the old page open have to reload.
 
 ## Smooth or not
 
-`bots` plays one full room of 8 for a minute and checks that the server's states arrive evenly and that
+`bots` plays one full room of Deck 9 for a minute (`bots 60 wss://<app>.fly.dev/ws/tag` or `/ws/heist` for the others) and checks that the server's states arrive evenly and that
 its clock keeps up. A bad connection of your own looks the same, so run it twice before you believe a
 NOT SMOOTH. Run it while nobody plays: it takes all 8 places of your address.
 
 Fly.io's smallest processor may work 6.25 % of the time, more only from a saved-up reserve. With that
 limit copied on a cloud machine and no reserve, 3 full rooms (24 players) ran evenly and 6 did not.
-Fly.io's own processor can be slower, which only `bots` against the real server shows. Computer
-players on the server would cost extra.
+The other two games cost no more: 3 full rooms of
+Parkour Tag, 3 of Drone Heist, or one of each game ran evenly too, computer players included. Fly.io's own
+processor can be slower, which only `bots` against the real server shows.
 
 **Not smooth:** set `size = "shared-cpu-2x"` in `fly.toml` (twice the processor) with `memory = "512mb"`, or a
 `performance-1x` with `memory = "2gb"`, which is never held back, and deploy. The dashboard's panel "CPU Quota
