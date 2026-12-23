@@ -160,3 +160,59 @@ test("the backup fails on a full volume", () => {
     "pg_dump: error: could not write to output file: No space left on device",
   );
 });
+
+/** One mail every ten seconds. */
+const post: App & { tags: readonly string[] } = {
+  image: "test/post",
+  tags: ["1"],
+  tick(c) {
+    if (c.age % 10 === 0)
+      c.dial("rabbitmq.platform", 5672, {
+        protocol: "amqp",
+        method: "publish",
+        path: "turns",
+        headers: { user: "console", password: "crumbs" },
+        body: "x",
+      });
+  },
+};
+
+test("consumers of one queue take turns, whoever asks first", () => {
+  const c = createCluster({ apps: [...APPS, post], manifests: BASELINE });
+  c.advance(60);
+  const start = (name: string, image: string): void => {
+    c.apply({
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: { name, namespace: "default" },
+      spec: {
+        containers: [
+          {
+            name: "a",
+            image,
+            env: [
+              { name: "QUEUE_HOST", value: "rabbitmq.platform" },
+              { name: "QUEUE_PASSWORD", value: "crumbs" },
+              { name: "QUEUE", value: "turns" },
+            ],
+          },
+        ],
+      },
+    });
+  };
+  const mailer = "registry.hyperloaf.example/hyperloaf/mailer:1.19.6";
+  start("post", "test/post:1");
+  start("first", mailer);
+  c.advance(2);
+  start("second", mailer);
+  c.advance(120);
+  const sent = (name: string) =>
+    c.logs(`default/pod/${name}`).filter((l) => l.includes("sent")).length;
+  expect(sent("first")).toBeGreaterThan(3);
+  expect(Math.abs(sent("first") - sent("second"))).toBeLessThanOrEqual(1);
+  // Alone again, one of them gets all the mail.
+  const before = sent("second");
+  c.delete("default/pod/first");
+  c.advance(120);
+  expect(sent("second") - before).toBeGreaterThan(9);
+});

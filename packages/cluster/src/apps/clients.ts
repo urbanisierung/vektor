@@ -57,7 +57,11 @@ export class Queue {
   constructor(c: Container, host: string, user: string, password: string) {
     this.c = c;
     this.host = host;
-    this.headers = { user, password };
+    this.headers = {
+      user,
+      password,
+      consumer: `${c.pod.metadata.namespace}/${c.pod.metadata.name}`,
+    };
   }
   private ask(method: string, queue: string, body = ""): Reply {
     return this.c.dial(this.host, 5672, {
