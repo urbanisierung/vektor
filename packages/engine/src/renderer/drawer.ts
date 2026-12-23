@@ -45,4 +45,6 @@ export interface Drawer {
   readonly version?: number;
   /** Drawn in the main view, for the statistics. */
   readonly triangles?: number;
+  /** Pieces found hidden, likewise. */
+  readonly culled?: number;
 }

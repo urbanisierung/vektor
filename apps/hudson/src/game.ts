@@ -39,7 +39,7 @@ export async function create(
   if (bench) {
     // The flight begins with everything there that its first picture shows.
     bench.fly();
-    await stream?.settle(params);
+    await stream?.settle();
     bench.begin();
   }
   if (still) {
@@ -61,6 +61,7 @@ export async function create(
     // A still has its controls from the query and never asks; the speed test flies by itself.
     controls: (out) => play?.controls(out),
     bench: bench?.overlay,
+    settle: async () => stream?.settle(),
     update({ dt, time }) {
       if (!still) advance(weather, session.paused ? 0 : dt);
       // Lamps that move or burn by the hour are put there anew by every part.
