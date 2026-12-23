@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     foes::Kind as Foe,
     light::{CANOPY, Glow, Lights},
+    now::Near,
     places::Use,
 };
 
@@ -123,6 +124,12 @@ pub struct Tools {
     lamp_key: u8,
     /// Which blow of a row, for the picture.
     pub swing: u8,
+    /// Sits at a lamp.
+    rests: bool,
+    /// The flying lamp has struck somebody.
+    struck: bool,
+    /// Just loaded: what do lamp and parasol stand on?
+    pub(super) fresh: bool,
     mercy: u8,
     /// Index of the foe she keeps her eyes on.
     pub lock: Option<u8>,
@@ -160,7 +167,7 @@ impl Hero {
         self.act == Act::Down
             || self.act == Act::Dodge && self.since <= DODGE_SAFE
             || self.act == Act::Mantle
-            || self.act == Act::Reach
+            || self.act == Act::Reach && self.tools.rests
             || self.tools.mercy > 0
     }
 
@@ -203,9 +210,12 @@ impl Hero {
     }
 
     /// Before she moves: lamp, parasol, striker, guard, lock and use. True when a tool took over her body.
-    pub(super) fn handle(&mut self, now: &Now<'_>, want: &Want, deed: &mut Deed) {
+    pub(super) fn handle(&mut self, now: &Now<'_>, want: &mut Want, deed: &mut Deed) {
         self.tools.blow = None;
         self.tools.mercy = self.tools.mercy.saturating_sub(1);
+        if core::mem::take(&mut self.tools.fresh) {
+            self.settle(now);
+        }
         self.look_for_foes(now, want);
         self.carry_lamp(now, want);
         self.carry_parasol(now, want);
@@ -423,6 +433,26 @@ impl Hero {
         }
     }
 
+    /// Finds what lamp and parasol stand on after a load.
+    fn settle(&mut self, now: &Now<'_>) {
+        let below = |p: Vec3| {
+            let near = Near::new(now.valley, now.held, p, 2.0, None);
+            let now = Now {
+                near: &near,
+                ..*now
+            };
+            now.feel(p + Vec3::Y * 0.4, Vec3::NEG_Y, 1.0)
+        };
+        if self.tools.lamp == LampIs::Set
+            && let Some(ground) = below(self.tools.lamp_at)
+        {
+            (self.tools.lamp_at, self.tools.lamp_on) = (ground.point, ground.held);
+        }
+        if let Some(ground) = self.tools.parasol.and_then(below) {
+            (self.tools.parasol, self.tools.parasol_on) = (Some(ground.point), ground.held);
+        }
+    }
+
     fn set_lamp(&mut self, now: &Now<'_>) {
         let ahead = self.ahead();
         let free = now
@@ -443,6 +473,7 @@ impl Hero {
     fn throw_lamp(&mut self, now: &Now<'_>) {
         let aim = self.towards_foe(now).unwrap_or(self.ahead());
         self.tools.lamp = LampIs::Flies;
+        self.tools.struck = false;
         self.tools.lamp_at = self.pos + Vec3::Y * 1.3;
         self.tools.lamp_vel = aim * THROW + Vec3::Y * THROW_UP;
         self.lamp_on = true;
@@ -451,14 +482,23 @@ impl Hero {
     }
 
     fn lamp_flies(&mut self, now: &Now<'_>) {
+        // The held things there, not those round Tam.
+        let near = Near::new(now.valley, now.held, self.tools.lamp_at, 2.0, None);
+        let now = &Now {
+            near: &near,
+            ..*now
+        };
         let tools = &mut self.tools;
         tools.lamp_vel.y -= 14.0 * DT;
         let at = tools.lamp_at;
         let mut foes = now.foes.0.iter();
-        if foes
-            .any(|f| f.kind != Foe::None && f.health > 0.0 && (f.pos + Vec3::Y).distance(at) < 1.1)
+        if !tools.struck
+            && foes.any(|f| {
+                f.kind != Foe::None && f.health > 0.0 && (f.pos + Vec3::Y).distance(at) < 1.1
+            })
         {
             // It strikes like a light blow and drops there.
+            tools.struck = true;
             tools.blow = Some(Blow {
                 at,
                 dir: tools.lamp_vel.normalize_or_zero(),
@@ -494,7 +534,7 @@ impl Hero {
 
     // ---- Parasol
 
-    fn carry_parasol(&mut self, now: &Now<'_>, want: &Want) {
+    fn carry_parasol(&mut self, now: &Now<'_>, want: &mut Want) {
         let Some(foot) = self.tools.parasol else {
             if self.act == Act::Ground && want.presses(button::PARASOL) && self.has(now, 1) {
                 let over = self.pos + self.ahead() * 1.1 + Vec3::Y * 0.9;
@@ -517,7 +557,7 @@ impl Hero {
         self.tools.parasol = (!takes && far < LOST).then_some(foot);
         if takes {
             // Not opened again by the same press.
-            self.before |= button::PARASOL;
+            want.pressed &= !button::PARASOL;
             if self.act == Act::Ground {
                 self.become_(Act::Reach);
             }
@@ -569,6 +609,7 @@ impl Hero {
         if !want.presses(button::USE) {
             return;
         }
+        self.tools.rests = offer == Offer::Spot(Use::Rest);
         match offer {
             Offer::TakeLamp => self.tools.lamp = LampIs::OnBelt,
             Offer::TakeParasol => self.tools.parasol = None,
@@ -598,12 +639,13 @@ impl Hero {
         self.breathe(-BACK);
         self.vel = Vec3::ZERO;
         self.stand(now, STEP);
-        let rests = self.rest.distance_squared(self.pos) < 0.01
-            && self
-                .tools
-                .offer
-                .is_some_and(|o| o.0 == Offer::Spot(Use::Rest));
-        if self.act == Act::Reach && self.since >= if rests { REST_TICKS } else { REACH_TICKS } {
+        let ticks = if self.tools.rests {
+            REST_TICKS
+        } else {
+            REACH_TICKS
+        };
+        if self.act == Act::Reach && self.since >= ticks {
+            self.tools.rests = false;
             self.become_(Act::Ground);
         }
     }

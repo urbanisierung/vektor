@@ -83,6 +83,8 @@ pub mod cue {
     pub const WAKE: u32 = 15;
     /// A bell. Strength: its index in `Valley::bells`.
     pub const BELL: u32 = 16;
+    /// Her grip slips: little breath is left.
+    pub const SLIP: u32 = 17;
 }
 
 /// `command` of the browser module: what menus and talks do to the world.
@@ -170,8 +172,10 @@ pub struct World {
 impl World {
     /// Lamps, beams and what throws a shadow near Tam.
     pub fn lights(&self, valley: &Valley) -> Lights {
-        const NEAR: f32 = 60.0;
+        // As far as held things go on.
+        const NEAR: f32 = 146.0;
         let mut lights = Lights::default();
+        lights.struck = self.flags.get(flags::HOUR_STRUCK);
         self.hero.light_up(&mut lights);
         self.foes.light_up(&mut lights);
         for lamp in &valley.lamps {
@@ -230,7 +234,7 @@ impl World {
 
 impl Game for World {
     /// Also the version of a save: old ones are refused, so raise it only when `write` changes.
-    const VERSION: u16 = 303;
+    const VERSION: u16 = 304;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = Box<Valley>;

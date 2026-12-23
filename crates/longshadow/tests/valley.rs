@@ -190,3 +190,37 @@ fn streams_run_down_the_valley() {
     assert!(seen > 100 && still < seen / 10, "{seen} {still}");
     assert_eq!(land.flow(-900.0, -900.0), Default::default());
 }
+
+#[test]
+fn no_sun_counts_in_the_quarter_until_the_hour_strikes() {
+    let shadow = Vec3::new(620.0, 0.0, -166.0).normalize();
+    let side = Vec3::new(-shadow.z, 0.0, shadow.x);
+    let mut suns = 0;
+    for (far, off) in (330..=465)
+        .step_by(15)
+        .flat_map(|far| [-18.0, 0.0, 18.0].map(|off| (far as f32, off)))
+    {
+        let p = shadow * far + side * off;
+        for up in [1.0, 40.0] {
+            let p = p.with_y(VALLEY.land.height(p.x, p.z) + up);
+            assert!(map::quarter(p), "{p}");
+            for hour in 0..5 {
+                let to = Hour::from_u8(hour).expect("an hour");
+                let light = longshadow::light::Light {
+                    to,
+                    ..Default::default()
+                };
+                assert!(!light.lit(&VALLEY, p, &Lights::default()), "{p} {to:?}");
+                assert!(light.lit(&VALLEY, p, &Glow::lamp(p).into()));
+                let mut free = Lights::default();
+                free.struck = true;
+                suns += u32::from(light.lit(&VALLEY, p, &free));
+            }
+        }
+    }
+    assert!(suns > 100, "{suns}");
+    // The hanging slope, and the stones at the Needle's foot.
+    assert!(
+        !map::quarter(Vec3::new(500.0, 0.0, -330.0)) && !map::quarter(Vec3::new(40.0, 0.0, -10.0))
+    );
+}
