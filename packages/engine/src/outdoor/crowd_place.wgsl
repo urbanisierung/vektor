@@ -15,7 +15,7 @@ struct Record {
   from_: vec3f,
   s: f32,
   to: vec3f,
-  meta: u32,
+  info: u32,
 }
 struct Lane {
   speed: f32,
@@ -116,9 +116,9 @@ fn cs_place(@builtin(global_invocation_id) global: vec3u) {
     return;
   }
   let record = records[global.x];
-  let place = record.meta & 0xffffu;
-  let id = (record.meta >> 16u) & 0xffu;
-  let motion = record.meta >> 24u;
+  let place = record.info & 0xffffu;
+  let id = (record.info >> 16u) & 0xffu;
+  let motion = record.info >> 24u;
   if motion == 0u {
     let lane = lanes[id];
     let along = record.to - record.from_;

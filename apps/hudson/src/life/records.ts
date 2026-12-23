@@ -357,7 +357,7 @@ function noise(x: number, z: number, size: number): number {
 /** Trees grown over an area: metres apart, and the clearings (noise below `bare`, `size` metres across). */
 const GROWTH = [
   { area: Area.wood, apart: 9, size: 35, bare: 0.25, conifers: 0.12 },
-  { area: Area.grass, apart: 17, size: 60, bare: 0.55, conifers: 0 },
+  { area: Area.grass, apart: 11, size: 70, bare: 0.45, conifers: 0.03 },
   { area: Area.cemetery, apart: 22, size: 1, bare: 0, conifers: 0 },
 ];
 const TREELESS = new Set<number>([

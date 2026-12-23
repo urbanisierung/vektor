@@ -29,7 +29,7 @@ export async function create(
   const stream = createStream(engine, city);
   const camera = createCamera(engine.camera, sim);
   const weather = createWeather(params);
-  const life = createLife(engine, weather);
+  const life = createLife(engine, weather, still);
   const parts: Part[] = [createSky(engine, params), createAircraft(engine, sim), life];
   const controls = createControls(createDevices());
   if (still) {

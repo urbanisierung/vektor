@@ -22,7 +22,8 @@ interface Held {
   state: "none" | "ordered" | "held";
 }
 
-export function createLife(engine: Engine, weather: Weather) {
+/** `still`: tiles are loaded by `settle` alone, for the view it is called in. */
+export function createLife(engine: Engine, weather: Weather, still: boolean) {
   const crowd: Crowd = engine.addCrowd({
     shapes: buildShapes(),
     things: things(leavesOn(weather.day)),
@@ -105,7 +106,7 @@ export function createLife(engine: Engine, weather: Weather) {
     update() {
       crowd.night = weather.lamps;
       // Looking through all tiles costs a little: not in every frame.
-      if (frame++ % 6 === 0) fill();
+      if (!still && frame++ % 6 === 0) fill();
     },
   };
   return {

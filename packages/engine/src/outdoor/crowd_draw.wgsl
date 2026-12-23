@@ -140,10 +140,11 @@ struct Prepass {
 @fragment
 fn fs_prepass(in: Varying) -> Prepass {
   let s = surface(in);
+  let width = fwidth(in.object.x);
   // Holes are cut here only: the opaque pass draws where this one left its depth.
   if form == LEAF {
     let fine = noise3(in.object * 3.7);
-    if fine < 0.34 && fwidth(in.object.x) * 3.7 < 0.7 {
+    if fine < 0.34 && width * 3.7 < 0.7 {
       discard;
     }
   } else if form == LAMP {
