@@ -122,6 +122,8 @@ const version = [
 ]
   .map(([name, value]) => `-X ${V}.${name}=${value}`)
   .join(" ");
+// Measured, and left out: wasm-opt -O1 takes 6 minutes for 1 % off the download; -gcflags=all=-l takes
+// 17 % off, and every command is 20 to 40 % slower.
 const wasm = join(dist, "kubectl.wasm");
 execFileSync(
   "go",
