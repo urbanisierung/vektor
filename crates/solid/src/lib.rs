@@ -111,6 +111,7 @@ impl<const N: usize> Level<N> {
         Shapes {
             solids: self.solids(),
             nodes: self.nodes(),
+            more: &[],
         }
     }
 
@@ -172,6 +173,7 @@ impl Field {
         Shapes {
             solids: &self.solids,
             nodes: &self.nodes,
+            more: &[],
         }
     }
 }
@@ -181,9 +183,32 @@ impl Field {
 pub struct Shapes<'a> {
     pub solids: &'a [Solid],
     nodes: &'a [bvh::Node],
+    more: &'a [Solid],
 }
 
-impl Shapes<'_> {
+impl<'a> Shapes<'a> {
+    /// The same with a few solids that move. Every query looks at each of them; their indices follow the others'.
+    pub fn with(self, more: &'a [Solid]) -> Self {
+        Self { more, ..self }
+    }
+
+    pub fn solid(&self, i: usize) -> &'a Solid {
+        self.solids
+            .get(i)
+            .unwrap_or_else(|| &self.more[i - self.solids.len()])
+    }
+
+    /// The nearer of `best` and what `test` finds among the moving ones.
+    fn moving(&self, best: Option<Hit>, test: impl Fn(usize) -> Option<Hit>) -> Option<Hit> {
+        let first = self.solids.len();
+        (first..first + self.more.len())
+            .filter_map(test)
+            .fold(best, |best, hit| match best {
+                Some(b) if b.t <= hit.t => best,
+                _ => Some(hit),
+            })
+    }
+
     /// Nearest hit along the unit vector `dir`. A ray starting inside a solid
     /// ignores that solid. `open(i)` true: solid `i` lets everything through.
     pub fn ray(
@@ -194,12 +219,13 @@ impl Shapes<'_> {
         open: impl Fn(usize) -> bool,
     ) -> Option<Hit> {
         let path = bvh::Path::new(from, dir, Vec3::splat(bvh::MARGIN));
-        bvh::first(self.nodes, &path, max, |i| {
+        let test = |i| {
             if open(i) {
                 return None;
             }
-            shape::ray(&self.solids[i], i, from, dir).filter(|h| h.t <= max)
-        })
+            shape::ray(self.solid(i), i, from, dir).filter(|h| h.t <= max)
+        };
+        self.moving(bvh::first(self.nodes, &path, max, test), test)
     }
 
     /// First touch. Motion that leaves or grazes along an already touched solid
@@ -214,23 +240,24 @@ impl Shapes<'_> {
             return None;
         }
         let path = bvh::Path::new(shape.pos, motion, extent(shape));
-        bvh::first(self.nodes, &path, 1.0, |i| {
+        let test = |i| {
             if open(i) {
                 return None;
             }
-            shape::sweep(&self.solids[i], i, shape, motion)
-        })
+            shape::sweep(self.solid(i), i, shape, motion)
+        };
+        self.moving(bvh::first(self.nodes, &path, 1.0, test), test)
     }
 
     /// The deepest overlap.
     pub fn overlap(&self, shape: &Capsule, open: impl Fn(usize) -> bool) -> Option<Contact> {
         let e = extent(shape);
         let mut best: Option<Contact> = None;
-        bvh::touching(self.nodes, shape.pos - e, shape.pos + e, |i| {
+        let mut test = |i| {
             if open(i) {
                 return;
             }
-            let near = shape::near(&self.solids[i], shape.pos, shape.half);
+            let near = shape::near(self.solid(i), shape.pos, shape.half);
             let depth = shape.radius - near.dist;
             if depth > 0.0
                 && best.is_none_or(|b| depth > b.depth || (depth == b.depth && i < b.solid))
@@ -241,9 +268,17 @@ impl Shapes<'_> {
                     solid: i,
                 });
             }
-        });
+        };
+        bvh::touching(self.nodes, shape.pos - e, shape.pos + e, &mut test);
+        (self.solids.len()..self.solids.len() + self.more.len()).for_each(test);
         best
     }
+}
+
+/// Metres along the unit vector `dir` to one solid, at most `max`.
+pub fn ray(solid: &Solid, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
+    let hit = shape::ray(solid, 0, from, dir)?;
+    (hit.t <= max).then_some(hit.t)
 }
 
 fn extent(shape: &Capsule) -> Vec3 {

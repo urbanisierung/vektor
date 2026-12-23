@@ -11,6 +11,7 @@ const VIEW_FLOATS = 24;
 const GPU_VIEW_FLOATS = 32;
 /** The `Arguments` struct of cull.wgsl: the list's draw, its rejected count, the cut list's draw. */
 const ARGUMENT_WORDS = 10;
+const INSTANCE_WORD = 1;
 const REJECTED_WORD = 5;
 const CUT_WORD = 6;
 /** The `Scatter` struct of cull.wgsl. */
@@ -83,7 +84,10 @@ export interface DrawList {
    * vertex.wgsl and discard.
    */
   drawCut(pass: GPURenderPassEncoder): void;
-  /** Copies the first view's rejected count into `to` at byte `at`, after `record`. */
+  /**
+   * After `record`: the first view's rejected count into `to` at byte `at`, the number of clusters
+   * drawn 8 bytes further, of cut ones 16.
+   */
   copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer, at?: number): void;
   destroy(): void;
 }
@@ -115,7 +119,7 @@ export interface OccludedList {
   drawLate(pass: GPURenderPassEncoder): void;
   drawEarlyCut(pass: GPURenderPassEncoder): void;
   drawLateCut(pass: GPURenderPassEncoder): void;
-  /** Both phases' rejected counts, after `recordLate`. */
+  /** Both phases' counts, after `recordLate`: rejected, drawn, drawn cut, one word per phase. */
   copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer): void;
   destroy(): void;
 }
@@ -381,6 +385,8 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
       },
       copyRejected(encoder, to, at = 0) {
         encoder.copyBufferToBuffer(args, REJECTED_WORD * 4, to, at, 4);
+        encoder.copyBufferToBuffer(args, INSTANCE_WORD * 4, to, at + 8, 4);
+          encoder.copyBufferToBuffer(args, (CUT_WORD + INSTANCE_WORD) * 4, to, at + 16, 4);
       },
       destroy() {
         for (const b of [viewBuffer, args, count, visible]) b.destroy();
@@ -482,15 +488,18 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
 }
 
 /**
- * Brings a list's rejected count back to the CPU, a few frames late. A copy made in one frame is
- * mapped at the next call, by which time it has been submitted.
+ * Brings a list's rejected and drawn counts back to the CPU, a few frames late. A copy made in one
+ * frame is mapped at the next call, by which time it has been submitted.
  */
-export function createRejectedReadback(device: GPUDevice, report: (rejected: number) => void) {
+export function createRejectedReadback(
+  device: GPUDevice,
+  report: (rejected: number, clusters: number) => void,
+) {
   let destroyed = false;
   const ring = Array.from({ length: 3 }, () => {
     const buffer = device.createBuffer({
       label: "rejected readback",
-      size: 8, // the second word stays zero for a list with one phase
+      size: 24, // the second word of each pair stays zero for a list with one phase
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     const entry = {
@@ -500,7 +509,7 @@ export function createRejectedReadback(device: GPUDevice, report: (rejected: num
       done(): void {
         if (destroyed) return;
         const words = new Uint32Array(buffer.getMappedRange());
-        report(words[0]! + words[1]!);
+        report(words[0]! + words[1]!, words[2]! + words[3]! + words[4]! + words[5]!);
         buffer.unmap();
         entry.busy = false;
       },

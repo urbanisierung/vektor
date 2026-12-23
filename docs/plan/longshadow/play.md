@@ -4,9 +4,9 @@
 one line in `packages/hosting/_headers`). Starts after `hero` H1. Look at `apps/tag/src/{game,feel}` first: settings, touch, gamepad and audio kit can be taken over.
 
 - **Controls:** mouse and keyboard, gamepad, touch; all can be changed; hold or toggle; reduced motion; field of view; text size.
-- **Display:** nearly empty. Embers, breath ring at Tam, what `use` would do, the hour ring (hold a key: six hours in a circle, the free ones, a sketch of
+- **Display:** nearly empty. Embers, no gauge for breath (Tam shows it, see `story.md`), what `use` would do, the hour ring (hold a key: six hours in a circle, the free ones, a sketch of
   where shadows will fall), lock-on, short notices. Nothing that is not needed right now.
-- **Map:** a hand-drawn sheet from the real heights: contour lines, hatching, names; blank until a heliograph has sent its light there; own notes as pins; the shadow at the
+- **Map:** a hand-drawn sheet from the real heights: contour lines, hatching, names; whole from the start, as her mother drew it, corrected in Tam's hand where she has been; own notes as pins; the shadow at the
   chosen hour. Journal from `story`.
 - **Menu:** title over the valley, continue, new, settings, quality with `?bench` result; pause. Three saves plus autosave at each rest, flag and hour
   (`valley.save()` in localStorage with version, checksum and copy of the last good one).

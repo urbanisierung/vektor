@@ -11,8 +11,21 @@ pub fn sqrt(v: f32) -> f32 {
     libm::sqrtf(v)
 }
 
+/// For numbers that fit into an i32. Much faster than libm's in the browser.
 pub fn floor(v: f32) -> f32 {
-    libm::floorf(v)
+    let whole = v as i32 as f32;
+    if whole > v { whole - 1.0 } else { whole }
+}
+
+/// Straight lines between the powers of two.
+pub fn rough_log2(v: f32) -> f32 {
+    v.to_bits() as f32 / 8_388_608.0 - 127.0
+}
+
+/// Within a tenth of a percent, and several times as fast as `sqrt`.
+pub fn rough_sqrt(v: f32) -> f32 {
+    let y = f32::from_bits(0x1fbd_1df5 + (v.to_bits() >> 1));
+    0.5 * (y + v / y)
 }
 
 /// 0 at `a`, 1 at `b`, either way round.

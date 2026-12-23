@@ -31,12 +31,9 @@ pub fn build(land: &Land, out: &mut Built) {
         let (x, z) = (32.0 + i as f32 * 3.4, -8.5 - i as f32 * 0.9);
         let below = land.height(x, z);
         let hangs = 1.0 + i as f32 * 1.1;
-        out.held.push(Held {
-            kind: Kind::Rock,
-            at: Vec3::new(x, below + hangs, z),
-            yaw: i as f32,
-            size: Vec3::new(1.3, hangs, 1.3),
-            time: 0.8,
-        });
+        let at = Vec3::new(x, below + hangs, z);
+        let rock = Held::new(Kind::Rock, at, Vec3::splat(2.6), 0.8);
+        out.held
+            .push(rock.yaw(i as f32).travel(Vec3::NEG_Y * hangs));
     }
 }

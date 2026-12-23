@@ -91,7 +91,17 @@ export async function createEngine({
     globalsLayout: globals.layout,
     common,
   };
-  const stats: Stats = { drawCalls: 0, culled: 0, rooms: 0, lamps: 0, gpu: new Map() };
+  const stats: Stats = {
+    drawCalls: 0,
+    culled: 0,
+    rooms: 0,
+    lamps: 0,
+    triangles: 0,
+    gpu: new Map(),
+    gpuFrame: new Map(),
+    gpuFrames: 0,
+    gpuSpan: 0,
+  };
   const lights = createLights();
   const camera = {
     position: new Float32Array([0, 2, 6]),
@@ -126,7 +136,7 @@ export async function createEngine({
     stats,
     sight,
   );
-  const outdoor = createOutdoor(context, scene);
+  const outdoor = createOutdoor(context, scene, stats);
   const particles = createParticles(context);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
@@ -146,7 +156,7 @@ export async function createEngine({
   let targets: OwnedTargets | undefined;
   let index = 0;
   let time = 0;
-  const timestamps = createTimestamps(device, stats.gpu);
+  const timestamps = createTimestamps(device, stats);
   // Reused every frame.
   let frame: { -readonly [K in keyof Frame]: Frame[K] } | undefined;
 

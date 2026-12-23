@@ -856,11 +856,31 @@ fn pineBark(uv: vec2f, px: f32) -> Surf {
   return Surf(col, 0.3 + 0.5 * rise, relief, 0.86 - 0.08 * t * scale_.y, occ);
 }
 
-fn paint_plants(layer: u32, uv: vec2f, px: f32) -> Surf {
-  switch layer {
-    case 0u, 1u: { return atlas(layer, uv, px); }
-    case 2u: { return beechBark(uv, px); }
-    case 3u: { return pineBark(uv, px); }
-    default: { return Surf(vec3f(0.0), 0.0, 0.0, 1.0, 1.0); }
-  }
+fn paint_twigs(uv: vec2f, px: f32) -> Surf {
+  return atlas(0u, uv, px);
+}
+fn paint_brush(uv: vec2f, px: f32) -> Surf {
+  return atlas(1u, uv, px);
+}
+fn paint_beechbark(uv: vec2f, px: f32) -> Surf {
+  return beechBark(uv, px);
+}
+fn paint_pinebark(uv: vec2f, px: f32) -> Surf {
+  return pineBark(uv, px);
+}
+// Trees from afar: the engine draws them in (addImpostor).
+fn paint_far0(uv: vec2f, px: f32) -> Surf {
+  return Surf(vec3f(0.0), 0.0, 0.0, 1.0, 1.0);
+}
+fn paint_far1(uv: vec2f, px: f32) -> Surf {
+  return Surf(vec3f(0.0), 0.0, 0.0, 1.0, 1.0);
+}
+fn paint_far2(uv: vec2f, px: f32) -> Surf {
+  return Surf(vec3f(0.0), 0.0, 0.0, 1.0, 1.0);
+}
+fn paint_far3(uv: vec2f, px: f32) -> Surf {
+  return Surf(vec3f(0.0), 0.0, 0.0, 1.0, 1.0);
+}
+fn paint_far4(uv: vec2f, px: f32) -> Surf {
+  return Surf(vec3f(0.0), 0.0, 0.0, 1.0, 1.0);
 }

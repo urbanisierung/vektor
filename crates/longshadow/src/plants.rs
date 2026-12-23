@@ -4,7 +4,7 @@ use crate::{
     Solid,
     land::{Cover, Land, MIN},
     map,
-    maths::{fbm, hash},
+    maths::{fbm, hash, mix, ramp, sin_cos},
 };
 use alloc::{vec, vec::Vec};
 use netplay::glam::{Vec2, Vec3};
@@ -59,58 +59,153 @@ fn square(x: f32, z: f32) -> Option<usize> {
     (inside.contains(&i) && inside.contains(&j)).then(|| j as usize * SQUARES + i as usize)
 }
 
+/// How dense a wood stands here, 0..1: groves and glades.
+fn grove(x: f32, z: f32) -> f32 {
+    let glade = ramp(-0.32, -0.2, fbm(x / 37.0, z / 37.0, 2, 173));
+    (0.72 + 0.9 * fbm(x / 60.0, z / 60.0, 3, 131)).clamp(0.0, 1.0) * glade
+}
+
 fn sow(land: &Land, i: i32, j: i32) -> Option<Plant> {
-    let x = MIN + (i as f32 + hash(i, j, 1)) * SOW;
-    let z = MIN + (j as f32 + hash(i, j, 2)) * SOW;
-    let y = land.height(x, z);
-    let luck = hash(i, j, 3);
-    let grove = 0.5 + fbm(x / 60.0, z / 60.0, 3, 131);
-    let pine = y + 60.0 * fbm(x / 90.0, z / 90.0, 2, 137) > 105.0;
-    let (kind, chance) = match land.cover(x, z) {
-        Cover::Forest => (
-            if pine { Kind::Pine } else { Kind::Beech },
-            0.3 + 0.6 * grove,
-        ),
-        Cover::Meadow => (if pine { Kind::Pine } else { Kind::Beech }, 0.02 * grove),
-        Cover::Burnt => (Kind::Bare, 0.05),
-        Cover::Frost => (Kind::Bare, 0.04),
-        Cover::Snow => (Kind::Boulder, 0.02),
-        Cover::Rock | Cover::Sand => (Kind::Boulder, 0.03),
-        Cover::Path => return None,
-    };
-    let near = map::PLACES
-        .iter()
-        .any(|p| Vec2::new(p.x, p.z).distance(Vec2::new(x, z)) < p.flat);
-    if luck > chance || near || land.water(x, z).is_some() {
+    // Never so close to each other that Tam gets stuck between two trunks.
+    let x = MIN + (i as f32 + 0.7 * hash(i, j, 1)) * SOW;
+    let z = MIN + (j as f32 + 0.7 * hash(i, j, 2)) * SOW;
+    let cover = land.cover(x, z);
+    // Nothing roots in these.
+    if matches!(cover, Cover::Path | Cover::Shingle) {
         return None;
     }
-    Some(Plant {
+    let y = land.height(x, z);
+    let luck = hash(i, j, 3);
+    let size = hash(i, j, 5);
+    let damp = land.damp(x, z);
+    // Trees near the sea are few, low and bent.
+    let calm = ramp(860.0, 620.0, z);
+    let high = y + 60.0 * fbm(x / 90.0, z / 90.0, 2, 137);
+    let tree = if high > 105.0 {
+        Kind::Pine
+    } else {
+        Kind::Beech
+    };
+    // Up to the tree line they get smaller and fewer.
+    let line = ramp(275.0, 150.0, high);
+    let grown = (0.6 + 0.7 * size) * mix(0.45, 1.0, line) * mix(0.55, 1.0, calm);
+    let stone = 0.35 + 1.7 * size * size * size;
+    let (kind, chance, scale) = match cover {
+        Cover::Forest => {
+            // Young ones and light at the edge of a wood.
+            let edge = [(9.0, 0.0), (-9.0, 0.0), (0.0, 9.0), (0.0, -9.0)]
+                .iter()
+                .any(|(a, b)| land.cover(x + a, z + b) != Cover::Forest);
+            let scale = if edge { 0.62 * grown } else { grown };
+            (tree, 0.95 * grove(x, z) * calm.max(0.2), scale)
+        }
+        Cover::Meadow | Cover::Marsh => {
+            // Lone trees in the open, rows of them where water runs.
+            let open = 0.012 + 0.3 * ramp(0.62, 0.8, damp);
+            (tree, open * calm.max(0.25), grown)
+        }
+        Cover::Alp => (Kind::Pine, 0.07 * line * grove(x, z), 0.8 * grown),
+        Cover::Rock if luck < 0.018 * line => (Kind::Pine, 1.0, 0.6 * grown),
+        Cover::Burnt => (Kind::Bare, 0.04, grown),
+        Cover::Frost => (Kind::Bare, 0.035, grown),
+        Cover::Scree => (Kind::Boulder, 0.1, stone),
+        Cover::RedRock | Cover::Rock => (Kind::Boulder, 0.03, stone),
+        Cover::Snow | Cover::Sand => (Kind::Boulder, 0.02, stone),
+        Cover::Chalk | Cover::Path | Cover::Shingle => return None,
+    };
+    (luck < chance).then(|| Plant {
         kind,
         pos: Vec3::new(x, y - 0.1, z),
         yaw: hash(i, j, 4) * core::f32::consts::TAU,
-        scale: 0.6 + 0.7 * hash(i, j, 5),
+        scale,
     })
 }
+
+/// Fruit trees in rows; those of the Burn are long dead.
+fn orchards(land: &Land, mut add: impl FnMut(Plant)) {
+    for (n, o) in map::ORCHARDS.iter().enumerate() {
+        let (sin, cos) = sin_cos(o.turn);
+        let (rows, trees) = ((o.half.x / ROW) as i32, (o.half.y / TREE) as i32);
+        for i in -rows..=rows {
+            for j in -trees..=trees {
+                let luck = hash(i, j, 181 + n as u32);
+                // Gaps where one has died.
+                if luck < 0.12 {
+                    continue;
+                }
+                let near = Vec2::new(
+                    i as f32 * ROW + 0.5 * hash(i, j, 191),
+                    j as f32 * TREE + 0.7 * hash(i, j, 193),
+                );
+                let x = o.at.x + cos * near.x + sin * near.y;
+                let z = o.at.y - sin * near.x + cos * near.y;
+                let fits = if o.dead {
+                    matches!(land.cover(x, z), Cover::Burnt | Cover::Meadow)
+                } else {
+                    matches!(land.cover(x, z), Cover::Meadow | Cover::Forest)
+                };
+                if fits && land.normal(x, z).y > 0.85 {
+                    add(Plant {
+                        kind: if o.dead { Kind::Bare } else { Kind::Orchard },
+                        pos: Vec3::new(x, land.height(x, z) - 0.1, z),
+                        yaw: luck * 60.0,
+                        scale: if o.dead { 0.5 } else { 0.8 } + 0.35 * luck,
+                    });
+                }
+            }
+        }
+    }
+}
+/// Metres between the rows, and between the trees of a row.
+const ROW: f32 = 7.5;
+const TREE: f32 = 5.6;
 
 impl Plants {
     /// None grow where something is built.
     pub fn new(land: &Land, solids: &[Solid]) -> Self {
         let side = (SQUARES as f32 * SQUARE / SOW) as i32;
-        let mut found: Vec<(usize, Plant)> = Vec::new();
-        for j in 0..side {
-            for i in 0..side {
-                let Some(plant) = sow(land, i, j) else {
-                    continue;
-                };
-                let blocked = solids.iter().any(|s| {
-                    let d = (s.center - plant.pos).abs();
-                    d.x.max(d.z) < s.half.max_element() + 2.0
-                });
-                if let Some(square) = square(plant.pos.x, plant.pos.z).filter(|_| !blocked) {
-                    found.push((square, plant));
+        // By square the solids that may keep a plant from growing there.
+        let mut built: Vec<Vec<usize>> = vec![Vec::new(); SQUARES * SQUARES];
+        let index = |v: f32| ((v - MIN) / SQUARE).clamp(0.0, (SQUARES - 1) as f32) as usize;
+        for (n, s) in solids.iter().enumerate() {
+            let (c, reach) = (s.center, s.half.max_element() + 2.0);
+            for j in index(c.z - reach)..=index(c.z + reach) {
+                for i in index(c.x - reach)..=index(c.x + reach) {
+                    built[j * SQUARES + i].push(n);
                 }
             }
         }
+        let mut found: Vec<(usize, Plant)> = Vec::new();
+        let mut add = |plant: Plant, wild: bool| {
+            let p = Vec2::new(plant.pos.x, plant.pos.z);
+            let Some(square) = square(p.x, p.y) else {
+                return;
+            };
+            let kept = map::PLACES
+                .iter()
+                .any(|place| Vec2::new(place.x, place.z).distance(p) < place.flat)
+                || wild
+                    && map::ORCHARDS.iter().any(|o| {
+                        let away = Vec2::from_angle(o.turn).rotate(p - o.at).abs();
+                        away.cmplt(o.half + 5.0).all()
+                    });
+            let blocked = built[square].iter().any(|n| {
+                let s = &solids[*n];
+                let d = (s.center - plant.pos).abs();
+                d.x.max(d.z) < s.half.max_element() + 2.0
+            });
+            if !kept && !blocked && land.water(p.x, p.y).is_none() {
+                found.push((square, plant));
+            }
+        };
+        for j in 0..side {
+            for i in 0..side {
+                if let Some(plant) = sow(land, i, j) {
+                    add(plant, true);
+                }
+            }
+        }
+        orchards(land, |plant| add(plant, false));
         found.sort_by_key(|(square, _)| *square);
         let mut start = vec![0; SQUARES * SQUARES + 1];
         for (square, _) in &found {

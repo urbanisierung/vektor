@@ -43,8 +43,12 @@ struct Pulled {
   valid: bool, // false for the vertices that fill a cluster up to 64 triangles
 }
 
+fn listed(instance: u32) -> u32 {
+  return visible[select(instance, arrayLength(&visible) - 1u - instance, from_end)];
+}
+
 fn pull(vertex: u32, instance: u32) -> Pulled {
-  let entry = visible[select(instance, arrayLength(&visible) - 1u - instance, from_end)];
+  let entry = listed(instance);
   let piece = pieces[entry & 0xffffffu];
   let cluster = piece.x;
   // Record words 8 to 10: first index, triangle count, first vertex.

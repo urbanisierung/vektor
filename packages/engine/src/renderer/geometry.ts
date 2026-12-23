@@ -8,6 +8,7 @@ import {
   type MeshData,
   type MeshId,
   type Transforms,
+  VERTEX_FLOATS,
 } from "../api";
 import { buildMeshlets, CLUSTER_FLOATS } from "./meshlets";
 import { createHistory } from "./transforms";
@@ -272,6 +273,10 @@ export function createGeometry(device: GPUDevice) {
   };
 
   interface Mesh {
+    vertexAt: number;
+    vertexCount: number;
+    /** As uploaded, for skinned copies. */
+    records: Uint32Array<ArrayBuffer>;
     clusterAt: number;
     clusterCount: number;
     min: readonly number[];
@@ -417,8 +422,40 @@ export function createGeometry(device: GPUDevice) {
       device.queue.writeBuffer(geometry, vertexAt * 4, data.vertices);
       device.queue.writeBuffer(geometry, indexAt * 4, indices);
       device.queue.writeBuffer(geometry, clusterAt * 4, records);
-      meshes.push({ clusterAt, clusterCount: count, min, max });
+      const vertexCount = data.vertices.length / VERTEX_FLOATS;
+      meshes.push({ vertexAt, vertexCount, records, clusterAt, clusterCount: count, min, max });
       return (meshes.length - 1) as MeshId;
+    },
+
+    /** Raw words of `geometry`; returns their offset. */
+    allocWords,
+
+    /**
+     * A mesh with vertices of its own for a compute pass to write: own cluster records over the
+     * indices of `source`, with word 11 pointing at last frame's positions (3 floats per vertex).
+     * The pass also writes the records' spheres.
+     */
+    addSkinnedCopy(source: MeshId) {
+      const from = meshes[source];
+      if (!from) throw new RangeError("unknown mesh");
+      const { vertexCount, clusterCount } = from;
+      const vertexAt = allocWords(vertexCount * VERTEX_FLOATS);
+      const previousAt = allocWords(vertexCount * 3);
+      const clusterAt = allocWords(clusterCount * CLUSTER_FLOATS);
+      const records = from.records.slice();
+      const floats = new Float32Array(records.buffer);
+      for (let o = 0; o < records.length; o += CLUSTER_FLOATS) {
+        // No sphere yet, and a cone that never culls.
+        floats.fill(0, o, o + 7);
+        floats[o + 7] = 1;
+        records[o + 10] = vertexAt;
+        records[o + 11] = previousAt;
+      }
+      device.queue.writeBuffer(geometry, clusterAt * 4, records);
+      meshes.push({ ...from, vertexAt, records, clusterAt });
+      const mesh = (meshes.length - 1) as MeshId;
+      const restAt = from.vertexAt;
+      return { mesh, restAt, vertexAt, previousAt, vertexCount, clusterAt, clusterCount };
     },
 
     addMaterial(m: Material): MaterialId {

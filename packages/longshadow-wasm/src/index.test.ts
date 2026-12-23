@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { loadSim } from "@vektor/shell";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import {
   CommandKind,
   Flag,
@@ -11,10 +11,15 @@ import {
   Hour,
   LAYOUT,
   LIGHT_AT,
+  MOVES,
   openValley,
+  PartKind,
   Place,
   World,
 } from "./index";
+
+// Every test shapes the whole valley, beside the Rust tests in CI.
+vi.setConfig({ testTimeout: 30_000 });
 
 const file = (path: string) => new URL(path, import.meta.url);
 const load = async () => loadSim(await readFile(file("../dist/sim.wasm")), LAYOUT);
@@ -65,8 +70,27 @@ test("both sides know the same flags", async () => {
   expect(Object.fromEntries(found)).toEqual(Flag);
 });
 
+test("both sides know the same parts", async () => {
+  const rust = await readFile(file("../../../crates/longshadow/src/places/kit.rs"), "utf8");
+  const found = [...rust.matchAll(/pub const (\w+): u8 = (\d+);/g)].map((m) => [
+    m[1]!.toLowerCase(),
+    Number(m[2]),
+  ]);
+  expect(PartKind).toMatchObject(Object.fromEntries(found));
+});
+
+test("both sides know the same moves", async () => {
+  const rust = await readFile(file("../../../crates/longshadow/src/foes/kinds.rs"), "utf8");
+  const table = rust.slice(rust.indexOf("pub const MOVES"));
+  const found = [...table.matchAll(/act\(\s*\[(\d+), (\d+), (\d+)\]/g)].map((m) =>
+    m.slice(1).map(Number),
+  );
+  const names = [...rust.matchAll(/pub const (\w+): u8 = \d+;/g)].map((m) => m[1]!.toLowerCase());
+  expect(Object.fromEntries(names.map((name, i) => [name, found[i]]))).toEqual(MOVES);
+});
+
 test("the browser computes the same bits as native code", async () => {
   const soak = file("../../../target/release/examples/longshadow_soak");
   const native = execFileSync(fileURLToPath(soak), ["1800"], { encoding: "utf8" });
   expect((await load()).soakHash(1800)).toBe(Number(native));
-}, 30_000);
+});

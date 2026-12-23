@@ -3,7 +3,15 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let in = pull(vertex, instance);
   var out = vary(in);
   let previous = transforms[in.transform + arrayLength(&transforms) / 2u];
-  out.previous_clip = g.prev_view_proj * piece_position(in, previous, last_time());
+  var before = in;
+  // A skinned copy (geometry.ts) keeps where its vertices were: record word 11.
+  let cluster = pieces[listed(instance) & 0xffffffu].x;
+  let block = geometry[cluster + 11u];
+  if block != 0u {
+    let at = block + geometry[geometry[cluster + 8u] + select(0u, vertex, in.valid)] * 3u;
+    before.position = bitcast<vec3f>(vec3u(geometry[at], geometry[at + 1u], geometry[at + 2u]));
+  }
+  out.previous_clip = g.prev_view_proj * piece_position(before, previous, last_time());
   return out;
 }
 
