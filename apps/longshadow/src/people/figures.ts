@@ -2,8 +2,6 @@
 import type { Rgb } from "@vektor/engine";
 import {
   type Body,
-  mouldApron,
-  mouldArms,
   mouldBelt,
   mouldBoots,
   mouldCoat,
@@ -13,7 +11,6 @@ import {
   mouldNeck,
   mouldPatch,
   mouldScarf,
-  mouldShawl,
   mouldSleeves,
   mouldStrap,
   mouldTrousers,
@@ -52,7 +49,7 @@ export interface Figure {
   dress(wear: Wear, body: Body): void;
 }
 /** The mould for a material, made on first use. */
-type Wear = (layer: string, color: Rgb, metallic?: number) => Mould;
+export type Wear = (layer: string, color: Rgb, metallic?: number) => Mould;
 
 const TAN: Rgb = [0.56, 0.36, 0.26];
 
@@ -154,5 +151,3 @@ export const TAM: Figure = {
     });
   },
 };
-
-export { mouldApron, mouldArms, mouldShawl };

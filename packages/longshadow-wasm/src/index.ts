@@ -341,6 +341,8 @@ export interface Valley {
   command(kind: number, value: number): void;
   /** Metres to the first thing in the way, at most `max`. The direction has unit length. */
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): number;
+  /** Whether the sun reaches a point now, by the rule of the game. For tests of the picture. */
+  sunlit(x: number, y: number, z: number): boolean;
   save(): Uint8Array<ArrayBuffer>;
   /** False: broken or from another version, and nothing changed. */
   restore(save: Uint8Array): boolean;
@@ -351,6 +353,7 @@ interface Exports {
   valley(): number;
   command(kind: number, value: number): void;
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): number;
+  sunlit(x: number, y: number, z: number): number;
   save(): number;
   restore(len: number): number;
   rx(): number;
@@ -399,6 +402,7 @@ export function openValley(sim: Sim): Valley {
     parts: new Float32Array(buffer, parts, partCount * PART_STRIDE),
     command: x.command,
     ray: x.ray,
+    sunlit: (px, py, pz) => x.sunlit(px, py, pz) === 1,
     save: () => new Uint8Array(buffer, x.tx(), x.save()).slice(),
     restore(save) {
       if (save.length > 1200) return false;

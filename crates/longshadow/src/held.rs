@@ -68,6 +68,8 @@ pub struct Held {
     pub sets: Option<u16>,
     /// Driven: goes on while that one (its index) does, in the light or not.
     pub by: Option<u16>,
+    /// Goes on in shade too, and far from Tam at once to its end: what a flag does, not the light.
+    pub always: bool,
     /// How the page draws it, `Look` in packages/longshadow-wasm: 0 plain, below 64 the western places, below 128 the eastern.
     pub look: u8,
 }
@@ -84,6 +86,7 @@ impl Held {
             needs: None,
             sets: None,
             by: None,
+            always: false,
             look: 0,
         }
     }
@@ -108,6 +111,13 @@ impl Held {
     pub const fn by(self, index: u16) -> Self {
         Self {
             by: Some(index),
+            ..self
+        }
+    }
+    /// For things with `needs`.
+    pub const fn always(self) -> Self {
+        Self {
+            always: true,
             ..self
         }
     }
@@ -164,8 +174,14 @@ impl HeldState {
             let every = if far > NEAR * NEAR { 8 * TURNS } else { TURNS };
             let asleep =
                 thing.kind != Kind::Mirror && far > (NEAR + thing.reach()) * (NEAR + thing.reach());
-            if asleep || thing.needs.is_some_and(|f| !flags.get(f)) {
+            let allowed = thing.needs.is_none_or(|f| flags.get(f));
+            if thing.always && allowed && asleep {
+                self.progress[i] = u16::MAX;
+            }
+            if asleep || !allowed {
                 self.awake[i] = false;
+            } else if thing.always {
+                self.awake[i] = self.progress[i] < u16::MAX;
             } else if let Some(by) = thing.by {
                 self.awake[i] = self.awake.get(usize::from(by)).is_some_and(|on| *on);
             } else if i % every == tick as usize % every {

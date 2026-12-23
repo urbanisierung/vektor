@@ -113,6 +113,16 @@ fn main() {
         valley.held.len()
     );
     let sun = light.sun();
+    let state = longshadow::held::HeldState::default();
+    let mut all = valley.field.shapes().solids.to_vec();
+    all.extend(
+        valley
+            .held
+            .iter()
+            .enumerate()
+            .filter_map(|(i, h)| state.solid(h, i)),
+    );
+    let all = netplay::solid::Field::new(all);
     let view = args.len() > 3;
     let (w, h) = if view { (960, 540) } else { (SIDE, SIDE) };
     let pixel = |i: usize, j: usize| -> Vec3 {
@@ -140,7 +150,7 @@ fn main() {
                 far = t;
             }
         }
-        if let Some(hit) = valley.field.shapes().ray(eye, dir, far, |_| false) {
+        if let Some(hit) = all.shapes().ray(eye, dir, far, |_| false) {
             far = hit.t;
             seen = Vec3::splat(150.0) * (0.5 + 0.5 * hit.normal.dot(sun).max(0.0));
         }

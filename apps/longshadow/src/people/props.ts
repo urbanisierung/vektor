@@ -36,7 +36,18 @@ export type PropName =
   | "sack"
   | "basket"
   | "spyglass"
-  | "oar";
+  | "oar"
+  | "rake"
+  | "fork"
+  | "rod"
+  | "tray"
+  | "rolls"
+  | "sheet"
+  | "cat"
+  | "frog"
+  | "candle"
+  | "crate"
+  | "yard";
 
 type Look = Omit<PropPart, "mesh">;
 const look = (layer: string, color: Rgb, metallic = 0): Look => ({ layer, color, metallic });
@@ -1250,6 +1261,628 @@ const oar = make((part) => {
   for (const y of [0.43, 0.595]) ring(part(HEMP), [0, y, 0], Z, X, 0.034, 0.003, 16, 4);
 });
 
+/** An ellipsoid, or with `shape` a lump made from one; `axes` turn it. */
+function blob(
+  m: Mesher,
+  at: V3,
+  r: V3,
+  nu: number,
+  nv: number,
+  axes: readonly [V3, V3, V3] = [X, Y, Z],
+  shape: (p: V3) => V3 = (p) => p,
+): void {
+  grid(
+    m,
+    nu,
+    nv,
+    (u, v) => {
+      const [a, lat] = [u * TAU, (v - 0.5) * PI];
+      const [x, y, z] = shape([sin(a) * cos(lat), sin(lat), cos(a) * cos(lat)]);
+      return place(at, axes, [x * r[0], y * r[1], z * r[2]]);
+    },
+    true,
+  );
+}
+
+const place = (at: V3, [a, b, c]: readonly [V3, V3, V3], p: V3): V3 => [
+  at[0] + a[0] * p[0] + b[0] * p[1] + c[0] * p[2],
+  at[1] + a[1] * p[0] + b[1] * p[1] + c[1] * p[2],
+  at[2] + a[2] * p[0] + b[2] * p[1] + c[2] * p[2],
+];
+
+/** A surface seen from both sides. */
+function leaf(m: Mesher, nu: number, nv: number, at: (u: number, v: number) => V3): void {
+  grid(m, nu, nv, at);
+  grid(m, nu, nv, (u, v) => at(1 - u, v));
+}
+
+const WEATHERED = look("handle", [0.3, 0.21, 0.12]);
+
+const rake = make((part) => {
+  const wood = part(ASH);
+  stick(wood, -0.6, 1.1, 0.016, 0.017, 0.008);
+  // Head: a squared bar, worn round, and twelve pegs.
+  const head = part(WEATHERED);
+  tube(
+    head,
+    along(8, (t): V3 => [mix(-0.3, 0.3, t), 1.1 + 0.004 * noise(t * 5, 0, 61), 0]),
+    (t) => (t === 0 || t === 1 ? 0.017 : 0.022 + 0.002 * noise(t * 9, 1, 61)),
+    6,
+    Y,
+  );
+  for (let i = 0; i < 12; i++) {
+    const x = -0.275 + i * 0.05;
+    const lean = 0.006 * noise(i * 1.3, 0, 63);
+    tube(
+      part(WALNUT),
+      [
+        [x, 1.1, 0.026],
+        [x, 1.1, -0.02],
+        [x + lean, 1.095 - 0.004 * noise(i, 2, 63), -0.095 - 0.008 * noise(i, 3, 63)],
+      ],
+      (t) => 0.0085 - 0.004 * t,
+      5,
+    );
+  }
+  // Two bent bows that brace the head.
+  for (const s of [-1, 1])
+    tube(
+      wood,
+      along(8, (t): V3 => [s * 0.19 * sin((t * PI) / 2), mix(0.8, 1.095, t ** 1.4), 0]),
+      () => 0.0075,
+      5,
+      Z,
+    );
+  for (const y of [0.8, 1.06]) ring(part(HEMP), [0, y, 0], Z, X, 0.02, 0.0045, 12, 4);
+}, 45);
+
+const STRAW = look("handle", [0.68, 0.5, 0.16]);
+const OLD_STRAW = look("handle", [0.48, 0.38, 0.12]);
+
+const hash = (i: number, k: number): number => {
+  const h = sin(i * 12.9898 + k * 78.233) * 43758.5453;
+  return h - Math.floor(h);
+};
+
+const fork = make((part) => {
+  const wood = part(ASH);
+  stick(wood, -0.55, 0.7, 0.017, 0.019, 0.01);
+  // Two tines grown from one fork of the wood.
+  for (const s of [-1, 1])
+    tube(
+      wood,
+      along(10, (t): V3 => [
+        s * 0.085 * sin((Math.min(1, t * 1.7) * PI) / 2),
+        mix(0.66, 1.05, t),
+        -0.07 * t * t,
+      ]),
+      (t) => 0.014 * (1 - 0.7 * t ** 2),
+      6,
+      Z,
+    );
+  ring(part(IRON), [0, 0.67, 0], Z, X, 0.022, 0.006, 12, 5);
+  // A loose bundle of hay, thin bent blades lying every way but mostly across.
+  for (let i = 0; i < 152; i++) {
+    const r = (k: number): number => hash(i, k) - 0.5;
+    const c: V3 = [r(1) * 0.24, 0.95 + r(2) * 0.13, -0.045 + r(3) * 0.14];
+    const d = unit([1, r(4) * 1.1, r(5) * 1.3]);
+    const side = unit(cross(d, unit([r(6), r(7), 1])));
+    const half = 0.07 + hash(i, 8) * 0.07;
+    const droop = 0.03 + hash(i, 9) * 0.07;
+    leaf(part(i % 3 ? STRAW : OLD_STRAW), 1, 3, (u, v) => {
+      const t = 2 * v - 1;
+      const w = (u - 0.5) * 0.008 * (1 - 0.7 * t * t);
+      return [
+        c[0] + d[0] * half * t + side[0] * w,
+        c[1] + d[1] * half * t + side[1] * w - droop * (t * t - 0.35),
+        c[2] + d[2] * half * t + side[2] * w,
+      ];
+    });
+  }
+}, 45);
+
+/** The rod's length, grip included, and how far of it lies below the hand. */
+const ROD = 2.6;
+const BUTT = 0.3;
+/** Points of the bent rod: it leans forwards more and more towards the tip. */
+const ROD_PATH: V3[] = (() => {
+  const steps = 26;
+  const out: V3[] = [[0, -BUTT, 0]];
+  for (let i = 0; i < steps; i++) {
+    const a = 1.9 * ((i + 0.5) / steps) ** 3.2;
+    const [, y, z] = out[i]!;
+    out.push([0, y + (cos(a) * ROD) / steps, z - (sin(a) * ROD) / steps]);
+  }
+  return out;
+})();
+
+const fishingRod = make((part) => {
+  tube(part(WALNUT), ROD_PATH, (t) => mix(0.016, 0.0028, t ** 0.7), 7);
+  const cork = part(look("leather", [0.3, 0.17, 0.07]));
+  cork.lathe(
+    [
+      [-0.3, 0],
+      [-0.298, 0.019],
+      [-0.27, 0.022],
+      [-0.2, 0.018],
+      [-0.08, 0.021],
+      [0.07, 0.019],
+      [0.1, 0.015],
+    ],
+    12,
+    [0, 0, 0],
+    "y",
+  );
+  // Reel under the grip, and the rings the line runs through.
+  const brass = part(BRASS);
+  brass.box([0, 0.14, -0.024], [0.005, 0.03, 0.012], 0.002);
+  brass.lathe(
+    [
+      [-0.02, 0],
+      [-0.02, 0.035],
+      [-0.012, 0.035],
+      [-0.01, 0.018],
+      [0.01, 0.018],
+      [0.012, 0.035],
+      [0.02, 0.035],
+      [0.02, 0],
+    ],
+    14,
+    [0, 0.14, -0.065],
+    "x",
+  );
+  const eyes: V3[] = [];
+  for (const i of [8, 13, 17, 21, 24]) {
+    const [, y, z] = ROD_PATH[i]!;
+    const [, ny, nz] = ROD_PATH[i + 1]!;
+    const d = unit([0, ny - y, nz - z]);
+    // Out on the side the fish pulls from.
+    const out: V3 = [0, d[2], -d[1]];
+    const at: V3 = [0, y + out[1] * 0.018, z + out[2] * 0.018];
+    ring(brass, at, X, out, 0.009, 0.0018, 8, 3);
+    eyes.push(at);
+  }
+  const tip = ROD_PATH[ROD_PATH.length - 1]!;
+  const line = part(look("", [0.62, 0.62, 0.58]));
+  line.pipe([[0, 0.14, -0.083], ...eyes, tip], 0.0009, 3);
+  line.pipe([tip, [0, tip[1] - 0.8, tip[2] - 0.012], [0, tip[1] - 1.6, tip[2] - 0.03]], 0.0012, 3);
+  for (const y of [0.3, 0.33]) ring(part(THREAD), [0, y, 0], Z, X, 0.0135, 0.002, 10, 3);
+}, 50);
+
+const tray = make((part) => {
+  // Three planks, a little uneven.
+  for (let i = 0; i < 3; i++)
+    part(i === 1 ? WEATHERED : ASH).box(
+      [0.003 * noise(i, 0, 67), 0, -0.06 - i * 0.12],
+      [0.262, 0.008, 0.0585],
+      0.003,
+    );
+  const rim = part(WEATHERED);
+  rim.box([0, 0.016, -0.009], [0.262, 0.012, 0.009], 0.004);
+  rim.box([0, 0.028, -0.351], [0.262, 0.028, 0.009], 0.004);
+  for (const s of [-1, 1]) {
+    // Ends with their tops curved, higher towards the back.
+    const x = s * 0.266;
+    slab(
+      part(ASH),
+      10,
+      1,
+      (u, v) => {
+        const z = s > 0 ? -u * 0.36 : -(1 - u) * 0.36;
+        const top = 0.026 + 0.034 * ramp(0.05, 0.85, -z / 0.36);
+        return [x + s * 0.009, mix(-0.01, top, v), z];
+      },
+      [s * 0.018, 0, 0],
+    );
+  }
+  const nail = part(IRON);
+  for (const x of [-0.266, 0.266])
+    for (const z of [-0.05, -0.18, -0.31])
+      blob(nail, [x * 1.034, 0.008, z], [0.004, 0.004, 0.004], 6, 3);
+}, 45);
+
+const CRUST = look("felt", [0.3, 0.13, 0.035]);
+const CRUMB = look("felt", [0.62, 0.42, 0.18]);
+
+const rolls = make((part) => {
+  for (let i = 0; i < 9; i++) {
+    const at: V3 = [
+      ((i % 3) - 1) * 0.17 + 0.03 * noise(i * 1.9, 0, 71),
+      0.21 + ((i * 4) % 9) * 0.0425,
+      -0.18 + (Math.floor(i / 3) - 1) * 0.11 + 0.025 * noise(i * 2.3, 1, 71),
+    ];
+    // Tumbling: tipped and turned, each its own way.
+    const [tip, turn] = [0.9 * sin(i * 2.4), i * 2.1];
+    const up: V3 = [sin(tip) * cos(turn), cos(tip), sin(tip) * sin(turn)];
+    const right = unit(cross(up, Z));
+    const axes = [right, up, cross(right, up)] as const;
+    // Flat underneath, domed above, with a cut along the top.
+    const shape = ([x, y, z]: V3): V3 => {
+      const groove = y > 0 ? 0.24 * bump(x, 0.22) * (1 - ramp(0.55, 0.95, Math.abs(z))) : 0;
+      const lumpy = 1 + 0.07 * noise(x * 2 + i, z * 2, 73);
+      return [x * lumpy, (y < 0 ? y * 0.55 : y) * (1 - groove), z * lumpy];
+    };
+    blob(part(CRUST), at, [0.045, 0.034, 0.042], 12, 7, axes, shape);
+    leaf(part(CRUMB), 1, 4, (u, v) => {
+      const z = mix(-0.6, 0.6, v);
+      const x = (u - 0.5) * 0.3 * (1 - (z * z) / 0.5);
+      const y = Math.sqrt(Math.max(0, 1 - z * z)) * 0.8;
+      return place(at, axes, [x * 0.045, y * 0.034 + 0.0012, z * 0.042]);
+    });
+  }
+}, 55);
+
+const WET = look("linen", [0.5, 0.49, 0.42]);
+
+const sag = (x: number): number => -0.03 * (1 - (x / 0.28) ** 2);
+
+const sheet = make((part) => {
+  const cloth = part(WET);
+  // Wrung: two folds running round and round each other.
+  tube(
+    cloth,
+    along(30, (t): V3 => {
+      const x = mix(-0.28, 0.28, t);
+      return [x, sag(x), 0];
+    }),
+    (t, a) => {
+      const fold = Math.abs(cos(a - t * 4.5 * TAU));
+      return 0.035 * (0.7 + 0.36 * fold) * (1 + 0.08 * noise(t * 8, 0, 79));
+    },
+    10,
+    Z,
+  );
+  for (const s of [-1, 1])
+    leaf(cloth, 8, 5, (u, v) => {
+      const spread = 0.026 + 0.045 * v;
+      const w = (s > 0 ? u : 1 - u) * 2 - 1;
+      return [
+        s * (0.276 + 0.022 * ramp(0, 0.25, v) + 0.012 * v * cos(w * 2 * PI)),
+        0.012 - 0.35 * v * (1 - 0.14 * Math.abs(noise(w * 3, s, 83))),
+        -w * s * spread + 0.008 * noise(w * 2, v * 3, 85),
+      ];
+    });
+  const water = part({ layer: "", color: [0.7, 0.8, 0.85], opacity: 0.35 });
+  for (let i = 0; i < 10; i++) {
+    const x = -0.235 + i * 0.052 + 0.012 * noise(i * 1.7, 0, 87);
+    const y = sag(x) - 0.14 - ((i * 7) % 10) * 0.04;
+    const r = 0.0055 + 0.002 * Math.abs(noise(i, 1, 87));
+    // Drawn out to a point above.
+    blob(water, [x, y, 0.02 * noise(i * 2.1, 2, 87)], [r, r * 1.6, r], 6, 4, [X, Y, Z], (p) => [
+      p[0] * (1 - 0.5 * Math.max(0, p[1])),
+      p[1],
+      p[2] * (1 - 0.5 * Math.max(0, p[1])),
+    ]);
+  }
+}, 60);
+
+const FUR = look("hair", [0.17, 0.13, 0.095]);
+const FUR_DARK = look("hair", [0.075, 0.058, 0.045]);
+const FUR_PALE = look("hair", [0.34, 0.29, 0.23]);
+
+const cat = make((part) => {
+  const fur = part(FUR);
+  // Limp: the middle rests on the arm, chest and haunches slump either side.
+  const body = curve([
+    [0, 0.045, -0.13],
+    [0.25, 0.062, -0.075],
+    [0.5, 0.058, 0],
+    [0.75, 0.056, 0.075],
+    [1, 0.028, 0.135],
+  ]);
+  const girth = curve([
+    [0, 0.026],
+    [0.2, 0.052],
+    [0.5, 0.05],
+    [0.8, 0.058],
+    [1, 0.022],
+  ]);
+  tube(
+    fur,
+    along(14, (t): V3 => [0, body(t, 1), body(t, 2)]),
+    (t) => {
+      const r = girth(t, 1);
+      return [r * 0.9, r];
+    },
+    12,
+  );
+  // Head lolling forwards and down.
+  blob(fur, [0, 0.04, -0.162], [0.041, 0.037, 0.038], 12, 8);
+  blob(part(FUR_PALE), [0, 0.025, -0.19], [0.022, 0.016, 0.018], 8, 5);
+  blob(part(look("skin", [0.3, 0.13, 0.11])), [0, 0.031, -0.208], [0.006, 0.004, 0.004], 6, 3);
+  const dark = part(FUR_DARK);
+  for (const s of [-1, 1]) {
+    // Shut eyes.
+    dark.pipe(
+      [
+        [s * 0.009, 0.049, -0.197],
+        [s * 0.018, 0.046, -0.1965],
+        [s * 0.027, 0.05, -0.19],
+      ],
+      0.0017,
+      3,
+    );
+    const base: V3[] = [
+      [s * 0.012, 0.068, -0.17],
+      [s * 0.038, 0.058, -0.165],
+      [s * 0.022, 0.066, -0.148],
+    ];
+    const top: V3 = [s * 0.038, 0.1, -0.162];
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [base[k]!, base[(k + 1) % 3]!];
+      dark.face(
+        [a, b, top],
+        minus([a[0] + b[0], a[1] + b[1], a[2] + b[2]], [s * 0.072, 0.19, -0.483]),
+      );
+    }
+    // Legs hang, each a little differently, ending in a pale paw.
+    for (const [z, len, swing] of [
+      [-0.085, 0.135, -0.035],
+      [0.095, 0.12, 0.035],
+    ] as const) {
+      const l = len * (1 + 0.08 * s);
+      const foot: V3 = [s * 0.038, 0.035 - l, z + swing + s * 0.008];
+      tube(
+        fur,
+        [
+          [s * 0.028, 0.055, z],
+          [s * 0.044, 0.01, z + swing * 0.15],
+          [s * 0.04, 0.04 - l * 0.6, z + swing * 0.7],
+          foot,
+        ],
+        (t) => mix(0.022, 0.01, Math.sqrt(t)),
+        7,
+      );
+      blob(part(FUR_PALE), [foot[0], foot[1] - 0.004, foot[2] - 0.004], [0.012, 0.01, 0.016], 8, 4);
+    }
+  }
+  // Tabby stripes over the back.
+  for (const t of [0.34, 0.52, 0.7])
+    grid(dark, 8, 1, (u, v) => {
+      const s = t + (v - 0.5) * 0.04 * sin(PI * u);
+      const a = mix(0.1, 0.9, u) * PI;
+      const q = girth(s, 1) * 1.025;
+      return [cos(a) * q * 0.9, body(s, 1) + sin(a) * q, body(s, 2)];
+    });
+  tube(
+    fur,
+    [
+      [0, 0.035, 0.13],
+      [0.004, 0.005, 0.175],
+      [0.01, -0.055, 0.19],
+      [0.016, -0.12, 0.185],
+      [0.012, -0.17, 0.165],
+      [0.004, -0.195, 0.14],
+    ],
+    (t) => 0.018 * (1 - 0.3 * t * t),
+    7,
+  );
+}, 60);
+
+const FROG = look("skin", [0.11, 0.16, 0.035]);
+const FROG_BELLY = look("skin", [0.36, 0.33, 0.12]);
+const FROG_DARK = look("skin", [0.05, 0.065, 0.018]);
+
+const frog = make((part) => {
+  const skin = part(FROG);
+  // Head towards -Z: the back rises to the shoulders.
+  blob(skin, [0, 0.022, 0.004], [0.022, 0.018, 0.032], 14, 9, [
+    X,
+    unit([0, 1, 0.45]),
+    unit([0, -0.45, 1]),
+  ]);
+  blob(skin, [0, 0.033, -0.023], [0.019, 0.011, 0.018], 12, 7);
+  blob(part(FROG_BELLY), [0, 0.021, -0.018], [0.0185, 0.012, 0.021], 10, 6);
+  for (const s of [-1, 1]) {
+    blob(skin, [s * 0.012, 0.042, -0.022], [0.0075, 0.0075, 0.0075], 8, 5);
+    const eye = part(look("", [0.02, 0.015, 0.005]));
+    blob(eye, [s * 0.0165, 0.0445, -0.0255], [0.0038, 0.0042, 0.0042], 8, 4);
+    // Folded hind leg: thigh forwards, shin back, long foot forwards again.
+    tube(
+      skin,
+      [
+        [s * 0.012, 0.018, 0.028],
+        [s * 0.032, 0.02, 0.012],
+        [s * 0.038, 0.017, -0.001],
+      ],
+      (t) => 0.0095 - 0.004 * t,
+      7,
+    );
+    tube(
+      skin,
+      [
+        [s * 0.038, 0.017, -0.001],
+        [s * 0.034, 0.009, 0.02],
+        [s * 0.026, 0.006, 0.036],
+      ],
+      (t) => 0.006 - 0.0025 * t,
+      6,
+    );
+    const toes = (from: V3, tips: readonly V3[]): void => {
+      for (const tip of tips) tube(skin, [from, tip], (t) => 0.0028 - 0.0012 * t, 4, Y);
+    };
+    toes(
+      [s * 0.026, 0.005, 0.036],
+      [
+        [s * 0.045, 0.002, 0.012],
+        [s * 0.049, 0.002, 0.022],
+        [s * 0.047, 0.002, 0.034],
+      ],
+    );
+    // Front leg, elbow out.
+    tube(
+      skin,
+      [
+        [s * 0.013, 0.022, -0.018],
+        [s * 0.026, 0.012, -0.016],
+        [s * 0.019, 0.004, -0.031],
+      ],
+      (t) => 0.0055 - 0.0025 * t,
+      6,
+    );
+    toes(
+      [s * 0.019, 0.004, -0.031],
+      [
+        [s * 0.012, 0.002, -0.044],
+        [s * 0.022, 0.002, -0.046],
+        [s * 0.031, 0.002, -0.04],
+      ],
+    );
+  }
+  const spots = part(FROG_DARK);
+  for (const [x, y, z, r] of [
+    [0.008, 0.038, 0.004, 0.005],
+    [-0.01, 0.034, 0.016, 0.0045],
+    [0.004, 0.028, 0.027, 0.0035],
+  ] as const)
+    blob(spots, [x, y, z], [r, r * 0.5, r * 1.3], 6, 3);
+}, 65);
+
+const TALLOW = look("skin", [0.78, 0.66, 0.42]);
+
+const candle = make((part) => {
+  const brass = part(BRASS);
+  brass.lathe(
+    [
+      [-0.012, 0],
+      [-0.012, 0.038],
+      [-0.006, 0.052],
+      [0.006, 0.062],
+      [0.01, 0.063],
+      [0.009, 0.058],
+      [-0.001, 0.047],
+      [-0.004, 0],
+    ],
+    20,
+    [0, 0, 0],
+    "y",
+  );
+  brass.lathe(
+    [
+      [-0.005, 0.02],
+      [0.014, 0.018],
+      [0.014, 0.0145],
+    ],
+    14,
+    [0, 0, 0],
+    "y",
+  );
+  ring(brass, [0.081, 0.006, 0], X, Z, 0.019, 0.0038, 14, 5);
+  // The candle, burnt hollow, with what has run down it.
+  const wax = part(TALLOW);
+  wax.lathe(
+    [
+      [-0.002, 0.0135],
+      [0.05, 0.0128],
+      [0.124, 0.0125],
+      [0.13, 0.0118],
+      [0.131, 0.009],
+      [0.125, 0.004],
+      [0.124, 0],
+    ],
+    14,
+    [0, 0, 0],
+    "y",
+  );
+  for (const [a, from] of [
+    [0.6, 0.075],
+    [2.5, 0.098],
+    [4.4, 0.045],
+  ] as const) {
+    const [x, z] = [sin(a) * 0.0128, cos(a) * 0.0128];
+    tube(
+      wax,
+      [
+        [x * 0.92, 0.128, z * 0.92],
+        [x, mix(from, 0.128, 0.5), z],
+        [x * 1.04, from, z * 1.04],
+      ],
+      (t) => 0.0018 + 0.0018 * t * t,
+      5,
+    );
+  }
+  part(look("", [0.02, 0.015, 0.012])).pipe(
+    [
+      [0, 0.122, 0],
+      [0.0005, 0.133, 0],
+      [0.003, 0.138, 0],
+    ],
+    0.0011,
+    4,
+  );
+  part({ layer: "", color: [1, 0.6, 0.2], emissive: [6, 3, 0.9] }).lathe(
+    [
+      [0.134, 0],
+      [0.138, 0.0048],
+      [0.144, 0.0058],
+      [0.151, 0.0042],
+      [0.158, 0.0018],
+      [0.165, 0],
+    ],
+    10,
+    [0, 0, 0],
+    "y",
+  );
+}, 45);
+
+const worn = (i: number): number => 0.004 * noise(i * 1.3, 0, 89);
+
+const crate = make((part) => {
+  const wood = [part(WEATHERED), part(look("handle", [0.22, 0.17, 0.115]))];
+  let n = 0;
+  const board = (at: V3, half: V3): void => {
+    wood[n % 2]!.box([at[0], at[1], at[2]], half, 0.003);
+    n++;
+  };
+  // Lid planks to sit on: their top is the origin.
+  for (const z of [-0.128, 0, 0.128])
+    board([worn(z * 50), -0.01, z], [0.25 - Math.abs(worn(z * 90)), 0.01, 0.061]);
+  for (const x of [-0.222, 0.222])
+    for (const z of [-0.163, 0.163]) board([x, -0.22, z], [0.022, 0.2, 0.021]);
+  // Slats with gaps between, long sides and ends.
+  for (const [k, y] of [-0.075, -0.215, -0.355].entries()) {
+    for (const z of [-0.181, 0.181]) board([worn(n), y + worn(n + 3), z], [0.246, 0.052, 0.008]);
+    for (const x of [-0.24, 0.24])
+      board([x, y - 0.006 * (k % 2) + worn(n), 0], [0.008, 0.052, 0.17]);
+  }
+  for (const z of [-0.11, 0, 0.11]) board([0, -0.412, z], [0.236, 0.008, 0.048]);
+  const nail = part(IRON);
+  for (const x of [-0.222, 0.222])
+    for (const y of [-0.075, -0.215, -0.355])
+      for (const s of [-1, 1]) blob(nail, [x, y, s * 0.189], [0.006, 0.006, 0.003], 6, 3);
+  // Rope handles at the ends.
+  for (const s of [-1, 1])
+    tube(
+      part(HEMP),
+      along(8, (t): V3 => [
+        s * (0.246 + 0.001 * sin(t * PI)),
+        -0.07 - 0.055 * sin(t * PI),
+        mix(-0.08, 0.08, t),
+      ]),
+      () => 0.0085,
+      5,
+    );
+}, 35);
+
+// Deep folds that hang straighter and deeper the lower they fall.
+const yardCloth = (u: number, v: number): V3 => {
+  const x = mix(-0.4, 0.4, u);
+  const phase = u * 6 * TAU + 0.9 * noise(u * 3, v * 1.5, 97);
+  const deep = mix(0.022, 0.058, ramp(0, 0.6, v));
+  // The top edge sags from each hand, level in the middle.
+  const top = 0.02 * (x / 0.4) ** 2;
+  const bottom = -0.745 + 0.012 * noise(u * 7, 0, 99);
+  return [
+    x + 0.012 * sin(phase * 2) * v,
+    mix(top, bottom, v),
+    deep * sin(phase) + 0.008 * noise(u * 8, v * 4, 101) * v,
+  ];
+};
+
+const yard = make((part) => {
+  slab(part(look("wool", [0.018, 0.085, 0.095])), 40, 7, yardCloth, [0, 0, -0.007]);
+}, 65);
+
 export const PROPS: Readonly<Record<PropName, () => Prop>> = {
   lamp,
   striker,
@@ -1269,6 +1902,17 @@ export const PROPS: Readonly<Record<PropName, () => Prop>> = {
   basket,
   spyglass,
   oar,
+  rake,
+  fork,
+  rod: fishingRod,
+  tray,
+  rolls,
+  sheet,
+  cat,
+  frog,
+  candle,
+  crate,
+  yard,
 };
 
 // The open parasol: bone 0 is the shaft, 1..8 the ribs, hinged at the top.

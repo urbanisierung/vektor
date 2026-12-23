@@ -118,8 +118,8 @@ fn weathered(p: vec3f, up: f32) -> vec3f {
   let steep = 1.0 - smoothstep(0.55, 0.85, up);
   if steep > 0.0 {
     let along = dot(p.xz, vec2f(0.021, 0.017));
-    let bed = p.y * 0.42 + 2.5 * wide + 5.0 * along;
-    let bands = 0.6 * noise(vec2f(along * 3.0, bed)) + 0.4 * noise(vec2f(along * 9.0 + 5.0, bed * 3.3));
+    let bed = p.y * 0.17 + 2.5 * wide + 5.0 * along;
+    let bands = 0.6 * noise(vec2f(along * 3.0, bed)) + 0.4 * noise(vec2f(along * 9.0 + 5.0, bed * 2.7));
     // Water runs down in dark stripes.
     let run = noise(vec2f((p.x - p.z) * 0.33, p.y * 0.035 + 7.0));
     tint *= mix(1.0, (0.68 + 0.6 * bands) * (0.8 + 0.35 * run), steep);
@@ -129,7 +129,7 @@ fn weathered(p: vec3f, up: f32) -> vec3f {
 
 // Light that waves gather on the bed: bright lines where slow, bent waves cross.
 fn caustics(xz: vec2f, t: f32) -> f32 {
-  var q = xz * 1.9;
+  var q = xz * 4.3;
   var bright = 1.0;
   for (var i = 0; i < 3; i++) {
     let s = t * (0.55 + 0.17 * f32(i));
@@ -187,8 +187,8 @@ fn surface(in: Varying) -> Surface {
     let both = pair_at(ground_at(q) + wander);
     let v = normalize(g.camera - in.world);
     // The pattern grows with distance instead of repeating: at most two sizes at a time.
-    let huge = smoothstep(150.0, 420.0, d);
-    let grown = select(smoothstep(22.0, 70.0, d), huge, huge > 0.0);
+    let huge = smoothstep(380.0, 950.0, d);
+    let grown = select(smoothstep(28.0, 90.0, d), huge, huge > 0.0);
     let sizes = select(vec2f(1.0, 5.3), vec2f(5.3, 27.0), huge > 0.0);
     var near = Layer(vec4f(0.0), 0.0, 0.0, vec3f(0.0));
     var tinted = vec3f(0.0);
@@ -239,12 +239,17 @@ fn surface(in: Varying) -> Surface {
   material.emissive = vec3f(0.0);
 
   if shape.b > -1.0 {
-    soak(&base, &rough, height, shape.b);
+    // On a wall the samples lie metres apart in height: there it is wet in streaks, without an edge.
+    let wall = 1.0 - smoothstep(0.45, 0.8, geo.y);
+    let streak = noise(vec2f((in.world.x - in.world.z) * 0.9, in.world.y * 0.09));
+    soak(&base, &rough, height, mix(shape.b, min(shape.b, 0.1) - 0.75 * streak, wall));
     if shape.b > 0.0 && d < 90.0 {
       // Sharpest about a metre down.
-      let sharp = smoothstep(0.02, 0.5, shape.b) * exp(-0.28 * shape.b) * (1.0 - smoothstep(50.0, 90.0, d));
+      let sharp = smoothstep(0.02, 0.5, shape.b) * exp(-0.28 * shape.b)
+        * (1.0 - smoothstep(50.0, 90.0, d)) * smoothstep(0.55, 0.85, geo.y);
       let falls = in.world.xz + day.sun_direction.xz / max(day.sun_direction.y, 0.35) * shape.b;
-      base *= 1.0 + sharp * (caustics(falls, land.tide) - 0.45);
+      base *= 1.0 + sharp * day.sun_on * sun_shadow(in.world, geo).g
+        * (min(caustics(falls, land.tide), 2.4) - 0.45);
     }
   }
   let rain = g.wetness * smoothstep(0.4, 0.9, geo.y);

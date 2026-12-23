@@ -16,7 +16,7 @@ pub const BEAM: f32 = 0.9;
 pub const CANOPY: f32 = 1.1;
 pub const POLE: f32 = 1.5;
 /// Shade from farther away than this is not looked for.
-const FAR: f32 = 700.0;
+const FAR: f32 = 1600.0;
 
 /// `Hour` in packages/longshadow-wasm.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -121,7 +121,7 @@ impl Light {
             && !lights.under_canopy(p, sun)
             && walls.ray(p, sun, FAR, itself).is_none()
             && valley.land.ray(p + Vec3::Y * 0.3, sun, FAR).is_none()
-            && !valley.plants.shade(p, sun)
+            && !valley.plants.shade(&valley.land, p, sun, FAR)
     }
 
     pub fn write(&self, w: &mut Writer<'_>) {

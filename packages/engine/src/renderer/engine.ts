@@ -24,6 +24,7 @@ import { createScene } from "./scene";
 import { createShadowResources, createShadows } from "./shadows";
 import { createSky } from "./sky";
 import { createSun } from "./sun";
+import { measureSun } from "./sunprobe";
 import { createVolume } from "./volume";
 import { createSight } from "./sight";
 import { createTargets, type OwnedTargets } from "./targets";
@@ -78,6 +79,8 @@ export async function createEngine({
     rain: 1,
     night: 0,
     clouds: 0.35,
+    drift: [0, 0],
+    mist: { density: 0, height: 0, depth: 10 },
     wind: [2, 1],
   };
   const daylight = createDaylight(device);
@@ -124,7 +127,7 @@ export async function createEngine({
     sky,
     () => sky.version + volume.version,
   );
-  const sun = createSun(context, daylight, scene, camera, stats);
+  const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground, sky);
   const volume = createVolume(context, daylight, scene, stats);
   const shadows = createShadows(
     context,
@@ -136,8 +139,8 @@ export async function createEngine({
     stats,
     sight,
   );
-  const outdoor = createOutdoor(context, scene, stats);
   const particles = createParticles(context);
+  const outdoor = createOutdoor(context, scene, camera, particles.effects, stats);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     outdoor.feature, // first: it moves what the scene uploads
@@ -238,6 +241,7 @@ export async function createEngine({
       timestamps.read();
       index++;
     },
+    measureSun: (points) => measureSun(context, globals.group, points),
     destroy() {
       for (const f of features) f.destroy?.();
       timestamps.destroy();

@@ -62,7 +62,7 @@ export async function create(
     createSky(engine, sim),
     createLand(engine, valley),
     createPlaces(engine, sim, valley),
-    createPeople(engine, sim, valley),
+    createPeople(engine, sim, valley, story, still),
   ];
   // Until the wheel stands in Haverley: Bram gives lamp, parasol and striker without it.
   valley.command(CommandKind.setFlag, Flag.MILL_WHEEL);
@@ -70,7 +70,9 @@ export async function create(
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
     ? (await import("./bench")).createBench(engine, valley, params)
-    : undefined;
+    : params.get("check") === "shade"
+      ? (await import("./shade")).createShadeCheck(engine, sim, valley)
+      : undefined;
   if (bench) session.paused = false;
   if (!still && !bench) {
     const free = params.has("free");
