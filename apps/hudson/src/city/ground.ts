@@ -1,7 +1,7 @@
 /** The land: its heights for the ground, what covers it for where no tile is. The paint: packages/engine/src/outdoor/streets.ts. */
 import type { Engine } from "@vektor/engine";
 import type { City } from "@vektor/hudson-wasm";
-import { HALF, LAND_SIDE, readLand, unpack } from "@vektor/newyork";
+import { coverBeach, HALF, LAND_SIDE, readLand, unpack } from "@vektor/newyork";
 
 /** Land lies at least this high over the water, metres. */
 export const QUAY = 1;
@@ -10,6 +10,7 @@ export async function createGround(engine: Engine, city: City): Promise<void> {
   const bytes = await unpack(await fetch(new URL("land.bin", document.baseURI)));
   city.land(bytes);
   const { heights, cover } = readLand(bytes);
+  coverBeach(cover);
   for (let i = 0; i < heights.length; i++) heights[i] = Math.max(heights[i]!, QUAY);
   engine.setTerrain({
     side: LAND_SIDE,
