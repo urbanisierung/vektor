@@ -9,6 +9,7 @@ import { createStream } from "./city/stream";
 import { createControls } from "./play/controls";
 import { createHud } from "./play/hud";
 import { createSky } from "./sky";
+import { advance, createWeather } from "./weather";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -26,7 +27,9 @@ export async function create(
   await createGround(engine, city);
   const stream = createStream(engine, city);
   const camera = createCamera(engine.camera, sim);
-  const parts: Part[] = [createSky(engine, params), createAircraft(engine, sim)];
+  // Hour and weather: every part that needs them is given this one object.
+  const weather = createWeather(params);
+  const parts: Part[] = [createSky(engine, weather, params), createAircraft(engine, sim)];
   const controls = createControls(createDevices());
   if (still) {
     // A still waits for everything that it can see.
@@ -42,6 +45,7 @@ export async function create(
     update({ dt, time }) {
       camera.update(dt);
       stream.update();
+      if (!still) advance(weather, dt);
       for (const part of parts) part.update(dt, time);
     },
   };
