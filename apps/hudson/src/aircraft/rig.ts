@@ -26,7 +26,7 @@ export function createRig(engine: Engine, craft: Craft) {
   const data = new Float32Array(ROOM * 16);
   const joints: Held[] = [];
   const panes: { pane: Pane; joint: Held; wanted: boolean }[] = [];
-  const batches: { batch: { visible: boolean }; group: Group }[] = [];
+  const batches: { batch: { visible: boolean }; group: Group; chosen: boolean }[] = [];
   let shown = true;
 
   /** `inside`: only from the cockpit. `outside`: only from elsewhere. */
@@ -124,24 +124,40 @@ export function createRig(engine: Engine, craft: Craft) {
     root,
     /** `at` and `axis` in the parent's axes, which are the aircraft's unless the parent has turned. Meshes on a joint are built around `at`. */
     joint,
+    /**
+     * `material`: one, or several to choose between (liveries), which share the mesh. The returned `choose` shows the one
+     * at that index.
+     */
     add(
       mesh: MeshData,
-      material: MaterialId,
+      material: MaterialId | readonly MaterialId[],
       {
         on = root,
         group = "always" as Group,
         shadow = true,
       }: { on?: Joint; group?: Group; shadow?: boolean } = {},
-    ): void {
-      if (mesh.indices.length === 0) return;
-      const batch = engine.addBatch({
-        mesh: engine.addMesh(mesh),
-        material,
-        transforms,
-        instances: new Uint32Array([on.index]),
-        castsShadow: shadow,
-      });
-      batches.push({ batch, group });
+    ): { choose(index: number): void } {
+      const made: (typeof batches)[number][] = [];
+      if (mesh.indices.length > 0) {
+        const id = engine.addMesh(mesh);
+        for (const one of typeof material === "number" ? [material] : material) {
+          const batch = engine.addBatch({
+            mesh: id,
+            material: one,
+            transforms,
+            instances: new Uint32Array([on.index]),
+            castsShadow: shadow,
+          });
+          batch.visible = made.length === 0;
+          made.push({ batch, group, chosen: made.length === 0 });
+        }
+        batches.push(...made);
+      }
+      return {
+        choose(index: number): void {
+          for (let i = 0; i < made.length; i++) made[i]!.chosen = i === index;
+        },
+      };
     },
     /** Its `visible` is the rig's to write; use `show` below. */
     pane(desc: PaneDesc, on: Joint = root) {
@@ -170,8 +186,8 @@ export function createRig(engine: Engine, craft: Craft) {
       }
       transforms.write(data);
       for (let i = 0; i < batches.length; i++) {
-        const { batch, group } = batches[i]!;
-        const on = shown && (group === "always" || (group === "inside") === inside);
+        const { batch, group, chosen } = batches[i]!;
+        const on = chosen && shown && (group === "always" || (group === "inside") === inside);
         if (batch.visible !== on) batch.visible = on;
       }
       for (let i = 0; i < panes.length; i++) {
