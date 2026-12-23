@@ -26,6 +26,10 @@ export function createOutdoor(ctx: EngineContext, scene: Scene, stats: Stats) {
   };
   return {
     feature,
+    /** Null without a terrain. */
+    get ground() {
+      return terrain.ground;
+    },
     setTerrain: terrain.set,
     setGrass: grass.set,
     addWater: water.add,
