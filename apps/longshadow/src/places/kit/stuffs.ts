@@ -17,7 +17,6 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   bronze: { baseColor: [0.36, 0.25, 0.11], roughness: 0.8, metallic: 0.8, surface: "iron" },
   wicker: { baseColor: [0.4, 0.28, 0.15], roughness: 1, surface: "wicker" },
   linen: { baseColor: [0.72, 0.67, 0.56], roughness: 1, translucency: 0.5, surface: "linen" },
-  /** Curtains: heavy, dyed with madder. */
   /** Behind some windows a light was burning. Too weak to see by day. */
   curtain: {
     baseColor: [0.5, 0.4, 0.26],
@@ -25,6 +24,7 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
     roughness: 1,
     surface: "wool",
   },
+  /** Curtains: heavy, dyed with madder. */
   cloth: { baseColor: [0.24, 0.05, 0.035], roughness: 1, translucency: 0.15, surface: "wool" },
   /** Old panes: they mirror the sky and show the curtain. */
   glass: { baseColor: [0.1, 0.13, 0.13], roughness: 0.06, opacity: 0.35 },

@@ -44,12 +44,20 @@ fn lift(now: &Now<'_>, p: Vec3) -> f32 {
     if sun * fades <= 0.0 {
         return 0.0;
     }
-    // Warm air rises from a wide place, not from a single path.
+    // Warm air rises from a wide place, not from a single path, and never from deep water.
     let r = LIFT_REACH;
     let around = [(0.0, 0.0), (r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)];
     let warm: f32 = around
         .iter()
-        .map(|(x, z)| land.lifts(p.x + x, p.z + z))
+        .map(|(dx, dz)| {
+            let (x, z) = (p.x + dx, p.z + dz);
+            let deep = |level: f32| level > land.height(x, z) + 0.5;
+            if land.water(x, z).is_some_and(deep) {
+                0.0
+            } else {
+                land.lifts(x, z)
+            }
+        })
         .sum();
     LIFT * warm / around.len() as f32 * sun * fades
 }
