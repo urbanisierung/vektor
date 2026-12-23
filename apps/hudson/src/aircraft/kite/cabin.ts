@@ -14,7 +14,7 @@ type Lamp = readonly [number, number, number, number, number, number, number];
 const FLOODS: readonly Lamp[] = [
   // The dome lamp, turned low, over the panel; a little of it reaches the seats and yokes.
   [0, 0.66, -0.2, 0.95, 0.03, 0.015, 0.0055],
-  [0, 0.42, -0.02, 1.4, 0.038, 0.024, 0.016],
+  [0, 0.42, -0.02, 0.99, 0.045, 0.029, 0.019],
   // Two strips under the glare shield wash the panel.
   [-0.24, 0.235, -0.54, 0.5, 0.013, 0.006, 0.0018],
   [0.22, 0.235, -0.54, 0.5, 0.01, 0.0047, 0.0015],
@@ -76,7 +76,11 @@ export function createCabin(making: Making) {
   const daylight = (): void => {
     const { sun, cover, rain, lamps } = craft.weather;
     const up = Math.min(1, Math.max(0, sun[1] / 0.45));
-    const bright = DAYLIGHT * (1 - lamps) * (0.35 + 0.65 * Math.sqrt(up)) * (1 - 0.35 * cover * cover - 0.2 * rain);
+    const bright =
+      DAYLIGHT *
+      (1 - lamps) *
+      (0.35 + 0.65 * Math.sqrt(up)) *
+      (1 - 0.35 * cover * cover - 0.2 * rain);
     for (let c = 0; c < 3; c++) tint[c] = bright * (LOW[c]! + (HIGH[c]! - LOW[c]!) * up);
     shine(WINDOWS, tint);
   };

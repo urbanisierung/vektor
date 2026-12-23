@@ -28,6 +28,8 @@ export function createMaterials(engine: Engine) {
     clothDark: layered("cloth", [0.16, 0.13, 0.095], 0.12),
     vinyl: layered("leather", [0.17, 0.115, 0.07], 0.4),
     seat: layered("leather", [0.3, 0.11, 0.042], 0.3, 0.9),
+    seatScuffed: layered("leather", [0.335, 0.13, 0.052], 0.12, 0.85),
+    seatRubbed: layered("leather", [0.375, 0.158, 0.068], 0.08, 0.75),
     seatWorn: layered("leather", [0.46, 0.25, 0.12], 0.1),
     seatDark: layered("leather", [0.13, 0.05, 0.024], 0.3),
     hide: layered("leather", [0.048, 0.042, 0.036], 0.16),

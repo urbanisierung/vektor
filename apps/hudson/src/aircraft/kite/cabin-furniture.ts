@@ -1,7 +1,7 @@
 /** Seats, belts, door hardware and what thirty years of owners have left lying about. */
 import type { Mesher, V3 } from "@vektor/shell";
 import { type Build, frame, label, plate, rect, turned } from "../cockpit/panel";
-import { steps, type Surface } from "../shape";
+import { beyond, type Cut, steps, type Surface, within } from "../shape";
 import type { Materials } from "./cabin-materials";
 import { ceiling, FLOOR, wall } from "./cabin-shell";
 
@@ -30,24 +30,54 @@ function stuffed(
   build: Build,
   material: Materials["seat"],
   c: ReturnType<typeof cushion>,
-  fine = 28,
+  fine = 24,
+  wear?: { m: Materials; at: Cut },
 ): void {
-  build
-    .skin(material)
-    .patch(c.surface, steps(-Math.PI, Math.PI, fine), steps(-Math.PI / 2, Math.PI / 2, fine * 0.3));
+  const around = steps(-Math.PI, Math.PI, wear ? Math.round(fine * 1.1) : fine);
+  // A whole count, or the net stops short of the pole and leaves the cushion open.
+  const over = steps(-Math.PI / 2, Math.PI / 2, Math.round(fine * (wear ? 0.36 : 0.3)));
+  const part = (paint: Materials["seat"], keep: Cut[]): void => {
+    build.skin(paint).patch(c.surface, around, over, { keep });
+  };
+  if (!wear) return part(material, []);
+  // Two steps of paler leather with ragged borders read as rubbing.
+  const deep = beyond(wear.at, 0.014);
+  part(material, [within(wear.at)]);
+  part(wear.m.seatScuffed, [wear.at, within(deep)]);
+  part(wear.m.seatRubbed, [deep]);
 }
+
+/** Worn within `reach` of the line from `a` to `b`, metres, ragged. */
+const rubbed =
+  (a: V3, b: V3, reach: number): Cut =>
+  ([x, y, z]) => {
+    const [ex, ey, ez] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const along =
+      ((x - a[0]) * ex + (y - a[1]) * ey + (z - a[2]) * ez) / (ex * ex + ey * ey + ez * ez);
+    const t = Math.min(1, Math.max(0, along));
+    const from = Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t, z - a[2] - ez * t);
+    const ragged =
+      0.55 * Math.sin(x * 93 + z * 41) * Math.sin(z * 87 - y * 59) +
+      0.45 * Math.sin(x * 171 + y * 67) * Math.sin(z * 149 + x * 53);
+    return reach * (1 + 0.55 * ragged) - from;
+  };
 
 /** A back with bolsters, its piping and seams towards -z. */
 function back(build: Build, m: Materials, x: number, y: number, z: number, w: number): void {
   const c = cushion([x, y, z], [w, 0.29, 0.05], 0.2);
   stuffed(build, m.seat, c);
   for (const side of [-1, 1]) {
-    stuffed(
-      build,
-      m.seat,
-      cushion(c.put(side * (w - 0.035), -0.02, -0.035), [0.038, 0.24, 0.035], 0.2),
-      14,
-    );
+    const bolster = cushion(c.put(side * (w - 0.035), -0.02, -0.035), [0.038, 0.24, 0.035], 0.2);
+    // The shoulders and, on the side one climbs in from, the whole edge.
+    const out = side === Math.sign(x);
+    stuffed(build, m.seat, bolster, 11, {
+      m,
+      at: rubbed(
+        bolster.put(0, out ? -0.16 : 0.08, -0.035),
+        bolster.put(0, 0.19, -0.035),
+        out ? 0.038 : 0.024,
+      ),
+    });
     build.mesh(m.stitch).pipe(
       [-0.26, -0.1, 0.1, 0.25].map((h) => c.put(side * w * 0.42, h, -0.052)),
       0.0013,
@@ -68,14 +98,21 @@ function back(build: Build, m: Materials, x: number, y: number, z: number, w: nu
 
 function frontSeat(build: Build, m: Materials, x: number): void {
   const base = cushion([x, -0.31, 0.11], [0.205, 0.065, 0.225], 0.04);
-  stuffed(build, m.seat, base);
+  // The front edge, where legs slide over it.
+  stuffed(build, m.seat, base, 24, {
+    m,
+    at: rubbed(base.put(-0.15, 0.06, -0.21), base.put(0.15, 0.06, -0.21), 0.05),
+  });
   for (const side of [-1, 1]) {
-    stuffed(
-      build,
-      m.seat,
-      cushion(base.put(side * 0.165, 0.045, 0), [0.042, 0.035, 0.22], 0.04),
-      14,
-    );
+    const bolster = cushion(base.put(side * 0.165, 0.045, 0), [0.042, 0.035, 0.22], 0.04);
+    stuffed(build, m.seat, bolster, 11, {
+      m,
+      at: rubbed(
+        bolster.put(side * 0.02, 0.03, -0.2),
+        bolster.put(side * 0.02, 0.03, side === Math.sign(x) ? 0.12 : -0.1),
+        0.034,
+      ),
+    });
     build.mesh(m.stitch).pipe(
       [-0.2, 0, 0.2].map((z) => base.put(side * 0.085, 0.067, z)),
       0.0013,

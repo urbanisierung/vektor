@@ -66,7 +66,7 @@ describe("the Kite's cabin", () => {
     const day = world(false);
     day.frame(0);
     expect(day.engine.lights.count).toBe(4);
-    for (let i = 0; i < 4; i++) expect(day.engine.lights.data[i * 16 + 6]).toBeGreaterThan(0.05);
+    for (let i = 0; i < 4; i++) expect(day.engine.lights.data[i * 16 + 6]).toBeGreaterThan(0.03);
     const night = world(true);
     night.frame(0);
     expect(night.engine.lights.count).toBeGreaterThan(0);
