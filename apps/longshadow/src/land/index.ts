@@ -4,6 +4,7 @@ import { PLANT_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import type { Part } from "../game";
 import { createRuns } from "./runs";
 import { groundMaterials } from "./covers";
+import { createMeadow } from "./plants/meadow";
 import { streamMeshes } from "./water";
 
 const turn = (m: Mesher, profile: [number, number][], n: number) =>
@@ -119,6 +120,7 @@ export function createLand(engine: Engine, valley: Valley): Part {
       layers: { low: 0, wood: 1, steep: 2, high: 7 },
     },
   });
+  createMeadow(engine, valley);
 
   const count = plants.length / PLANT_STRIDE;
   const transforms = engine.createTransforms(count);

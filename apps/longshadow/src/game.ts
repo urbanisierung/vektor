@@ -7,7 +7,7 @@ import { createPlaces } from "./places";
 import { createCamera } from "./play/camera";
 import { createSky } from "./sky";
 import { createStory } from "./story";
-import { createSurfaces } from "./surfaces";
+import { loadSurfaces } from "./surfaces";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -36,7 +36,8 @@ export async function create(
 ): Promise<GameParts> {
   const valley = openValley(sim);
   const story = createStory(sim, valley, undefined, still);
-  createSurfaces(engine);
+  // Painted while the world is built.
+  const painted = loadSurfaces(engine);
   const parts: Part[] = [
     createSky(engine, sim),
     createLand(engine, valley),
@@ -86,6 +87,7 @@ export async function create(
     addEventListener("keyup", (e) => down.delete(e.code));
     addEventListener("blur", () => down.clear());
   }
+  await painted;
   return {
     bench: bench?.overlay,
     controls(out) {
@@ -104,6 +106,9 @@ export async function create(
       // After a lock the view stays where it was.
       if (sim.floats[Hero.lock]! >= 0) look.yaw = camera.yaw;
       bench?.fly();
+      // The grass leans away from Tam.
+      for (let c = 0; c < 3; c++) engine.bend[c] = sim.floats[Hero.pos + c]!;
+      engine.bend[3] = 0.8;
       for (const part of parts) part.update(dt, time);
       if (tells) story.update(session.paused ? 0 : dt, time);
     },

@@ -17,6 +17,7 @@ import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
 import { createBeams } from "./beams";
 import { common, createGlobals } from "./globals";
+import { createImpostors } from "./impostor";
 import { createLightGrid } from "./lightgrid";
 import { MIRROR_SCALE } from "./mirror";
 import { qualityFor } from "./quality";
@@ -140,7 +141,9 @@ export async function createEngine({
     sight,
   );
   const particles = createParticles(context);
-  const outdoor = createOutdoor(context, scene, camera, particles.effects, stats);
+  const impostors = createImpostors(context, scene, stats);
+  const bend = new Float32Array(4); // who walks through the grass
+  const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     outdoor.feature, // first: it moves what the scene uploads
@@ -182,6 +185,7 @@ export async function createEngine({
     addMaterial: scene.addMaterial,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
+    addImpostor: impostors.add,
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,
     setLightVolume: volume.set,
@@ -192,6 +196,7 @@ export async function createEngine({
     },
     setTerrain: outdoor.setTerrain,
     setGrass: outdoor.setGrass,
+    bend,
     addWater: outdoor.addWater,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
@@ -244,6 +249,7 @@ export async function createEngine({
     measureSun: (points) => measureSun(context, globals.group, points),
     destroy() {
       for (const f of features) f.destroy?.();
+      impostors.destroy();
       timestamps.destroy();
       targets?.destroy();
       globals.destroy();

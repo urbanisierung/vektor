@@ -20,10 +20,11 @@ export function createOutdoor(
   camera: Camera,
   effects: Effects,
   stats: Stats,
+  bend: Float32Array<ArrayBuffer>,
 ) {
   const terrain = createTerrain(ctx, scene, stats);
   const beyond = createBeyond(ctx, scene, stats, () => terrain.ground);
-  const grass = createGrass(ctx, scene);
+  const grass = createGrass(ctx, scene, stats, bend, () => terrain.ground);
   const water = createWater(ctx, terrain, camera, effects, stats);
   const skin = createSkin(ctx, scene);
   const feature: Feature = {
@@ -39,6 +40,7 @@ export function createOutdoor(
     destroy() {
       water.destroy();
       beyond.destroy();
+      grass.destroy();
       skin.destroy();
       terrain.destroy();
     },
