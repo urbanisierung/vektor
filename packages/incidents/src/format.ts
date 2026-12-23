@@ -105,6 +105,9 @@ export type Change =
   | { delete: Ref }
   /** In a container, as `kubectl exec` would: fill a queue, drop a table, eat a disk. A workload means its first pod. */
   | { exec: Ref; command: readonly string[] }
+  /** A file on a node, such as a static pod in /etc/kubernetes/manifests. */
+  | { host: string; file: string; replace: readonly [from: string, to: string] }
+  | { host: string; file: string; remove: true }
   | { wait: number };
 
 /** A statement about the cluster. */
@@ -323,7 +326,7 @@ export const SKILLS: Readonly<Record<string, Tier>> = {
   certificates: 4,
   openssl: 4,
   registry: 4,
-  pdb: 4,
+  pdb: 3,
   debug: 4,
   patch: 4,
   etcd: 5,
@@ -340,4 +343,6 @@ export interface Pack {
   pages?: readonly Page[];
   props?: readonly Prop[];
   errands?: readonly Errand[];
+  /** What people talk about when nothing else is to be said; each can be started again and again. For `botty` too. */
+  smalltalk?: readonly Talk[];
 }

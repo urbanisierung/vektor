@@ -198,6 +198,10 @@ export interface ClusterOptions {
 export interface Terminal {
   /** "you@bastion:~$ " */
   readonly prompt: string;
+  /** What the machine says when somebody sits down. */
+  readonly motd?: string;
+  /** Lines typed here and before, the oldest first: for a history search. */
+  history?(): readonly string[];
   /** Runs one line, with pipes, quotes, variables, `&&`, `;`, redirections. */
   run(line: string, io?: TerminalIo): Promise<number>;
   /** Completions of the last word. */
