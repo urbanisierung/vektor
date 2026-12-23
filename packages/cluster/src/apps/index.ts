@@ -4,6 +4,7 @@ import { consoleBackend, consoleFrontend } from "./console";
 import { coredns } from "./coredns";
 import { certManager, metricsServer, nginx } from "./generic";
 import { dbBackup, invoiceRun } from "./jobs";
+import { externalSecrets } from "./external-secrets";
 import { loafOperator } from "./loaf-operator";
 import { postgres } from "./postgres";
 import { rabbitmq } from "./rabbitmq";
@@ -21,6 +22,7 @@ export const APPS: readonly App[] = [
   consoleFrontend,
   coredns,
   dbBackup,
+  externalSecrets,
   invoiceRun,
   loafOperator,
   mailer,

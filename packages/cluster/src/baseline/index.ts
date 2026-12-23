@@ -10,6 +10,7 @@
 import type { Manifest } from "../api";
 import { REGISTRY_PASSWORD, Space } from "./build";
 import { RIGHTS } from "./rights";
+import { EXTERNAL_SECRETS } from "./secrets";
 
 export { PLAYER } from "./rights";
 
@@ -210,7 +211,10 @@ const platform = new Space("platform", { team: "platform" })
     ready: "/v1/sys/health",
   })
   .account("external-secrets")
-  .deployment("external-secrets", { image: "ghcr.io/external-secrets/external-secrets:v1.2.0" })
+  .deployment("external-secrets", {
+    image: "ghcr.io/external-secrets/external-secrets:v1.2.0",
+    account: "external-secrets",
+  })
   .deployment("sso", {
     image: "quay.io/keycloak/keycloak:26.5.0",
     replicas: 2,
@@ -429,6 +433,7 @@ export const BASELINE: readonly Manifest[] = [
     legacy,
   ].flatMap((s) => s.manifests),
   ...loafs,
+  ...EXTERNAL_SECRETS,
   ...Object.entries(CUSTOMERS).flatMap(
     ([name, c]) => customer(name, c.engines, c.version).manifests,
   ),

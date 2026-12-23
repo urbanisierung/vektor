@@ -61,6 +61,25 @@ export const RIGHTS: readonly Manifest[] = [
     name: "vault",
     namespace: "platform",
   }),
+  role("external-secrets-controller", [
+    {
+      apiGroups: ["external-secrets.io"],
+      resources: ["externalsecrets", "secretstores", "clustersecretstores"],
+      verbs: [...READ, "patch", "update"],
+    },
+    {
+      apiGroups: [""],
+      resources: ["secrets"],
+      verbs: [...READ, "create", "patch", "update", "delete"],
+    },
+    { apiGroups: [""], resources: ["events"], verbs: [...READ, "create", "patch", "update"] },
+    { apiGroups: [""], resources: ["serviceaccounts/token"], verbs: ["create"] },
+  ]),
+  bind("external-secrets-controller", "external-secrets-controller", {
+    kind: "ServiceAccount",
+    name: "external-secrets",
+    namespace: "platform",
+  }),
   // First day on call: look at everything but secrets, work on the console. The rest is given in a `Talk`.
   role("oncall", [
     { apiGroups: [""], resources: ["nodes", "persistentvolumes", "namespaces"], verbs: READ },
@@ -72,6 +91,7 @@ export const RIGHTS: readonly Manifest[] = [
         "hyperloaf.example",
         "metrics.k8s.io",
         "networking.k8s.io",
+        "external-secrets.io",
       ],
       resources: ["*"],
       verbs: READ,
