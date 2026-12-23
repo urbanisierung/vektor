@@ -27,5 +27,6 @@ test("a plain request does not start the container", async () => {
 test("only the exact paths are sockets", async () => {
   for (const path of ["/ws/", "/ws/tag/", "/ws/other", "/tag/ws"])
     expect(await ask(path, "websocket")).toEqual({ status: 404, forwarded: 0 });
-  expect(await ask("/ws/info")).toEqual({ status: 200, forwarded: 0 });
+  for (const path of ["/ws/info", "/ws/tag/info", "/ws/heist/info"])
+    expect(await ask(path)).toEqual({ status: 200, forwarded: 0 });
 });

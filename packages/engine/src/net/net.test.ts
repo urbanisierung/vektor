@@ -299,6 +299,18 @@ describe("webtransport", () => {
     expect(sockets()).toHaveLength(0);
   });
 
+  test("keeps the path of another game's socket", async () => {
+    let asked = "";
+    info = (url) => {
+      asked = url;
+      return offering(offer)();
+    };
+    start("ws://host:8080/ws/tag");
+    await wait();
+    expect(asked).toBe("http://host:8080/ws/tag/info");
+    expect(session().url).toBe("https://host:4433/ws/tag");
+  });
+
   test("uses public certificates without a hash", async () => {
     info = offering({ webTransport: { port: 443, hash: null } });
     start("/ws");

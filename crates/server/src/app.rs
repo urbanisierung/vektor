@@ -29,14 +29,16 @@ pub struct OriginLock {
 /// With `origin_lock`, every request but `/healthz` (platform health checks) needs the header.
 ///
 /// `GET /ws` is the connection of Deck 9, `/ws/tag` and `/ws/heist` those of the other games;
-/// `GET /ws/info` says where WebTransport is, for all of them.
+/// `/info` below each says where WebTransport is.
 pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: Net) -> Router {
     let router = Router::new()
         .route("/healthz", get(healthz))
         .route("/ws", get(ws::upgrade).with_state(net.clone()))
         .route("/ws/tag", get(ws::upgrade).with_state(net.clone()))
         .route("/ws/heist", get(ws::upgrade).with_state(net.clone()))
-        .route("/ws/info", get(ws::info).with_state(net));
+        .route("/ws/info", get(ws::info).with_state(net.clone()))
+        .route("/ws/tag/info", get(ws::info).with_state(net.clone()))
+        .route("/ws/heist/info", get(ws::info).with_state(net));
     let router = match static_dir {
         Some(dir) => {
             let files = ServeDir::new(dir).precompressed_gzip();
@@ -157,6 +159,15 @@ mod tests {
             info(net).await,
             r#"{"webTransport":{"port":1,"hash":"+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/s="}}"#
         );
+    }
+
+    #[tokio::test]
+    async fn every_socket_has_its_info() {
+        for path in ["/ws/info", "/ws/tag/info", "/ws/heist/info"] {
+            let (status, body) = get(router(None, None), path).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+            assert_eq!(body, br#"{"webTransport":null}"#);
+        }
     }
 
     #[tokio::test]

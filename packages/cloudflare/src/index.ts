@@ -40,7 +40,7 @@ export default {
     }
     // Answered here, so that visitors of the page do not start the container either. Containers take
     // no UDP, so there is never WebTransport.
-    if (pathname === "/ws/info")
+    if (pathname.endsWith("/info") && SOCKETS.has(pathname.slice(0, -"/info".length)))
       return Response.json({ webTransport: null }, { headers: { "cache-control": "no-store" } });
     if (pathname === "/healthz") return new Response("ok");
     return new Response("Not found", { status: 404 });
