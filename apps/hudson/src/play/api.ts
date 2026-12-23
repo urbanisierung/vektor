@@ -1,0 +1,95 @@
+/** What the parts of `play` and `sound` hand to each other. Types and constants only. */
+import type { Tier } from "@vektor/engine";
+
+export type Units = "aviation" | "metric";
+/** The stick asks for bank and climb, or moves the rudders. */
+export type Assist = "easy" | "real";
+export type AircraftId = "kite" | "heron" | "wasp";
+
+export interface Volumes {
+  /** All 0..1. */
+  master: number;
+  engine: number;
+  world: number;
+  music: number;
+}
+
+export interface Settings {
+  /** null keeps the engine's own choice. */
+  tier: Tier | null;
+  volume: Volumes;
+  units: Units;
+  assist: Assist;
+  /** Touch steers by tilting the phone. */
+  tilt: boolean;
+  invertY: boolean;
+  /** 0.2..3 */
+  sensitivity: number;
+  reducedMotion: boolean;
+  /** 0.85..1.6 */
+  textScale: number;
+  music: boolean;
+}
+
+/** What the fingers ask for; `play/controls.ts` adds it to keys and pad. */
+export interface TouchState {
+  active: boolean;
+  /** -1..1, right and nose up. */
+  roll: number;
+  pitch: number;
+  /** -1..1 */
+  rudder: number;
+  /** 0..1, or null while no finger has set it. */
+  throttle: number | null;
+  /** `Button` bits of @vektor/hudson-wasm. */
+  buttons: number;
+  /** The menu button was pressed; whoever reads it clears it. */
+  menu: boolean;
+}
+
+/** Metres in the city: x east, z south. Heading in radians clockwise from north. */
+export interface Fix {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+
+/** What the sound hears each frame. Reused: do not keep it. */
+export interface Hearing {
+  aircraft: AircraftId;
+  /** Seconds. */
+  dt: number;
+  /** Turns per second of the propeller or rotor. */
+  turns: number;
+  /** 0..1 */
+  power: number;
+  airspeed: number;
+  /** Above the ground or water. */
+  height: number;
+  /** Angle of attack, radians. */
+  attack: number;
+  flaps: number;
+  onWater: boolean;
+  onGround: boolean;
+  /** Camera inside the cabin. */
+  inside: boolean;
+  /** Metres from the camera to the aircraft, and how fast it grows (m/s), for the Doppler shift. */
+  distance: number;
+  closing: number;
+  rain: number;
+  /** A flight ended this frame: one thud. */
+  thud: boolean;
+  paused: boolean;
+}
+
+export interface Sight {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  /** Metres. */
+  height: number;
+  /** Two sentences worth knowing. */
+  about: string;
+}
