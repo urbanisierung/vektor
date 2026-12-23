@@ -1,6 +1,7 @@
 /** A customer's cluster: gateway, engine, archiver. */
 import type { App, Container, Reply } from "../api";
 import { Database, isTrouble, type Trouble } from "./clients";
+import { busy, handled } from "./load";
 import { answer, every, get, go, goError, java, javaError, OPEN, page, parseUrl } from "./lib";
 
 type Tagged = App & { tags: readonly string[] };
@@ -94,11 +95,13 @@ export const toasterGateway: Tagged = {
       version: c.tag,
       engine: c.env["ENGINE_URL"],
     }),
+  tick: (c) => busy(c, 9, 10),
   serve(c, port, message) {
     if (port !== 8080) return null;
     if (message.protocol === "tcp") return OPEN;
     const { path = "/" } = message;
     if (path === "/healthz") return page("ok\n");
+    if (path !== "/ready") handled(c);
     const { reply, trouble } = askEngine(c, "/ready");
     if (trouble && c.memory["trouble"] !== trouble)
       go(c, "ERROR", "engine unavailable", { err: trouble });

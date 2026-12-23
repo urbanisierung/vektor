@@ -98,7 +98,10 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
       server.handle(method, path, headers, body),
   );
   followDefinitions(store);
-  const loop = new Loop(store, controllers({ store, objects, events }));
+  const loop = new Loop(
+    store,
+    controllers({ store, objects, events, usage: (pod) => kubelet.usage(pod) }),
+  );
 
   const cluster: Cluster = {
     get now() {

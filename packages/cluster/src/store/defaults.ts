@@ -150,6 +150,16 @@ const BY_KIND: Record<string, (o: Json) => void> = {
       (o.data ??= {})[key] = encode(String(value));
     delete o.stringData;
   },
+  HorizontalPodAutoscaler({ spec }) {
+    spec.minReplicas ??= 1;
+    spec.metrics ??= [
+      {
+        type: "Resource",
+        resource: { name: "cpu", target: { type: "Utilization", averageUtilization: 80 } },
+      },
+    ];
+    if (spec.behavior) scaling(spec.behavior);
+  },
   PersistentVolumeClaim({ spec }) {
     spec.volumeMode ??= "Filesystem";
   },
@@ -173,6 +183,17 @@ const BY_KIND: Record<string, (o: Json) => void> = {
   RoleBinding: subjects,
   ClusterRoleBinding: subjects,
 };
+
+/** What a `behavior` of an autoscaler leaves open. */
+function scaling(behavior: Json): void {
+  const rule = (type: string, value: number): Json => ({ type, value, periodSeconds: 15 });
+  fill((behavior.scaleUp ??= {}), {
+    stabilizationWindowSeconds: 0,
+    selectPolicy: "Max",
+    policies: [rule("Pods", 4), rule("Percent", 100)],
+  });
+  fill((behavior.scaleDown ??= {}), { selectPolicy: "Max", policies: [rule("Percent", 100)] });
+}
 
 function subjects(o: Json): void {
   o.roleRef.apiGroup ??= "rbac.authorization.k8s.io";

@@ -1,6 +1,7 @@
 /** The console, where customers look at their toast: frontend and backend. */
 import type { App, Container, Reply } from "../api";
 import { Database, isTrouble, Queue, redis, type Trouble } from "./clients";
+import { busy, handled } from "./load";
 import { answer, every, get, java, javaError, node, nodeError, OPEN, page, parseUrl } from "./lib";
 
 /** Seconds until the JVM listens, and until it gives up on a database that is not there. */
@@ -156,6 +157,7 @@ function handle(c: Container, path: string): Reply {
     return answer({ status, components }, status === "UP" ? 200 : 503);
   }
   if (!path.startsWith("/api")) return answer({ status: 404, error: "Not Found", path }, 404);
+  handled(c);
   const [name] = Object.keys(down);
   if (name)
     return answer(
@@ -204,7 +206,10 @@ export const consoleBackend: App & { tags: readonly string[] } = {
   },
   tick(c) {
     const state = stateOf(c);
-    c.use(state.up ? 35 : 400, state.up ? 150 : 110);
+    if (state.up) {
+      c.use(35, 150);
+      busy(c, 35, 25);
+    } else c.use(400, 110);
     if (!state.up) {
       if (c.age >= BOOT) connect(c);
       return;
@@ -253,12 +258,14 @@ export const consoleFrontend: App & { tags: readonly string[] } = {
       "info",
       `console-frontend ${c.tag} listening on http://0.0.0.0:8080, backend ${c.env["BACKEND_URL"]}`,
     ),
+  tick: (c) => busy(c, 9, 10),
   serve(c, port, message) {
     if (port !== 8080) return null;
     if (message.protocol === "tcp") return OPEN;
     if (message.protocol !== "http") return { error: "reset" };
     const { path = "/", method = "GET" } = message;
     if (path === "/healthz") return page("ok\n");
+    handled(c);
     const url = c.env["BACKEND_URL"] ?? "";
     const api = path.startsWith("/api");
     const reply = get(c, url, api ? path : "/api/customers");

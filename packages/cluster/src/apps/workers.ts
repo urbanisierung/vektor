@@ -1,6 +1,7 @@
 /** Who works off the queues: invoices and mails. */
 import type { App, Container } from "../api";
 import { Database, isTrouble, Queue, type Trouble } from "./clients";
+import { busy, handled } from "./load";
 import { every, node, nodeError } from "./lib";
 
 const say = (t: Trouble, host: string, port: number): string =>
@@ -50,6 +51,7 @@ function worker(
       );
     },
     tick(c) {
+      busy(c, 9, 40);
       if (c.age === 0 || c.age % 5 !== 0) return;
       const queue = c.memory["queue"] as Queue;
       const db = c.memory["db"] as Database | undefined;
@@ -62,7 +64,10 @@ function worker(
         const message = queue.take(c.env["QUEUE"] ?? "");
         if (message === null) return;
         const trouble = typeof message === "string" ? done(c, message) : message;
-        if (!trouble) continue;
+        if (!trouble) {
+          handled(c);
+          continue;
+        }
         stumble(c, "queue", trouble, queue.host, 5672);
         return;
       }
