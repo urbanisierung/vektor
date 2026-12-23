@@ -54,7 +54,8 @@ export class Slot {
   exitCode: number | undefined;
   /** The status needs writing. */
   dirty = true;
-  private id: string | undefined;
+  /** With "containerd://", as in the status. */
+  id: string | undefined;
   /** Seconds that this restart waits, and that the next one will. */
   private delay = 0;
   private backoff = 0;

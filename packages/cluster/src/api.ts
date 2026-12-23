@@ -57,6 +57,40 @@ export interface Cluster {
   exec(pod: Ref, container: string | undefined, argv: readonly string[], stdin: string): Output;
   /** The log of a container; `previous` is the one before the last restart. */
   logs(pod: Ref, container?: string, previous?: boolean): string[];
+  /** The machine behind a Node, as root on it sees it. Works while the API server is down. */
+  host(node: string): NodeHost | undefined;
+}
+
+/** For `crictl`, `systemctl`, `journalctl` and an editor on a node. */
+export interface NodeHost {
+  /** Static pods are the files in /etc/kubernetes/manifests; the kubelet follows them. */
+  file(path: string): string | undefined;
+  write(path: string, text: string): void;
+  /** False when there was none. */
+  remove(path: string): boolean;
+  /** Paths of all files below a directory. */
+  files(directory: string): string[];
+  containers(): HostContainer[];
+  /** "kubelet" and "containerd". Kept in the annotation hyperloaf.example/<unit>=stopped of the Node. */
+  running(unit: string): boolean;
+  setRunning(unit: string, running: boolean): void;
+  /** What journalctl -u shows, the oldest first. */
+  journal(unit: string): string[];
+}
+
+export interface HostContainer {
+  /** 64 hex digits; crictl shows 13. */
+  id: string;
+  name: string;
+  image: string;
+  state: "Running" | "Exited";
+  /** Seconds, as in `Cluster.now`. */
+  startedAt: number;
+  attempt: number;
+  exitCode?: number;
+  pod: Ref;
+  podId: string;
+  log: string[];
 }
 
 export interface Output {
