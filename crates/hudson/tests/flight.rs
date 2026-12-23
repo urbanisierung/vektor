@@ -64,9 +64,10 @@ fn at_speed(body: &Body, speed: f32, throttle: f32, flaps: f32) -> Stick {
         brakes: false,
     }
 }
-/// Climb (m/s) at a steady air speed.
+/// Climb (m/s) at a steady air speed. With power it starts low, because the handbook's climb is that at sea level.
 fn climb(aircraft: u8, speed: f32, throttle: f32) -> f32 {
-    let mut f = Flight::new(aircraft, 700.0, speed);
+    let from = if throttle > 0.0 { 30.0 } else { 700.0 };
+    let mut f = Flight::new(aircraft, from, speed);
     let mut lean = 0.0;
     let mut hand = |b: &Body| {
         lean += (b.air().0 - speed) * 0.0002;
@@ -137,7 +138,7 @@ fn the_kite_has_the_numbers_of_its_handbook() {
         74.0,
         0.05,
     );
-    near("best climb, m/s", climb(KITE, 74.0 * KNOT, 1.0), 3.4, 0.15);
+    near("best climb, m/s", climb(KITE, 74.0 * KNOT, 1.0), 3.4, 0.05);
     near(
         "best glide at, kt",
         best(|v| v / -climb(KITE, v, 0.0)),
