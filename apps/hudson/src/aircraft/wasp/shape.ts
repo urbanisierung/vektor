@@ -150,7 +150,12 @@ export const DOORS: readonly Cut[] = [([, y, z]) => frontDoor(z, y), ([, y, z]) 
 /** Where the pilot's eye is at rest: the right seat. */
 export const EYE: V3 = [0.33, 0.35, -0.75];
 /** Eyes of the other three, for seats and passengers. */
-export const SEATS: readonly V3[] = [EYE, [-0.33, 0.35, -0.75], [0.33, 0.35, 0.2], [-0.33, 0.35, 0.2]];
+export const SEATS: readonly V3[] = [
+  EYE,
+  [-0.33, 0.35, -0.75],
+  [0.33, 0.35, 0.2],
+  [-0.33, 0.35, 0.2],
+];
 /**
  * The small panel on its pedestal in the middle: its face, seen from the seats, spans these (y, z); it leans away. The
  * glare shield's top and its two ends in z.

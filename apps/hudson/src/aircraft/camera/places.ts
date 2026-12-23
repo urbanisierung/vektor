@@ -2,6 +2,7 @@
 import { Aircraft } from "@vektor/hudson-wasm";
 import type { V3 } from "@vektor/shell";
 import { EYE } from "../kite/shape";
+import { EYE as WASP_EYE } from "../wasp/shape";
 
 export interface Places {
   /** Behind and above. */
@@ -21,7 +22,7 @@ const KITE: Places = {
   wing: [6.5, 1.8, 2.3],
   wingLook: [0, 0.2, -3.5],
 };
-// Heron and Wasp: seats and wing places are placeholders until their models are in.
+// Heron: seats and wing places are placeholders until its model is in.
 const HERON: Places = {
   back: 13,
   up: 3.2,
@@ -32,9 +33,9 @@ const HERON: Places = {
 const WASP: Places = {
   back: 13,
   up: 3.5,
-  seat: [0.3, 0.35, -0.55],
-  wing: [3.6, 0.5, 1.6],
-  wingLook: [0, 0, -3],
+  seat: WASP_EYE,
+  wing: [3.4, 0.55, 1.7],
+  wingLook: [0, 0.3, -2.6],
 };
 
 export const placesOf = (kind: number): Places =>
