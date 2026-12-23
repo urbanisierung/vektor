@@ -9,7 +9,21 @@ export function applyChanges(cluster: Cluster, changes: readonly Change[]): void
     else if ("patch" in change) cluster.patch(change.patch, change.merge);
     else if ("delete" in change) cluster.delete(change.delete);
     else if ("wait" in change) cluster.advance(change.wait);
-    else {
+    else if ("host" in change) {
+      const host = cluster.host(change.host);
+      const text = host?.file(change.file);
+      if (!host || text === undefined) throw new Error(`no ${change.file} on ${change.host}`);
+      if ("remove" in change) host.remove(change.file);
+      else {
+        const [from, to] = change.replace;
+        if (!text.includes(from))
+          throw new Error(`${change.file} on ${change.host} has no \`${from}\``);
+        host.write(
+          change.file,
+          text.replace(from, () => to),
+        );
+      }
+    } else {
       const pod = onePod(cluster, change.exec);
       const { code, stderr } = cluster.exec(pod, undefined, change.command, "");
       if (code !== 0)
