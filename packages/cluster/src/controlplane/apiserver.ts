@@ -113,7 +113,7 @@ export function apiserverApp(plane: Plane): App {
     };
     c.memory["api"] = api;
     plane.api = api;
-    if (c.now === 0) {
+    if (c.uptime === 0) {
       look(c, api);
       open(c, api);
     }
@@ -183,7 +183,7 @@ export function apiserverApp(plane: Plane): App {
       return;
     }
     c.use(74, 412);
-    if (c.now > 0 && c.age % COMPACT === 0 && api.etcd) {
+    if (c.uptime > 0 && c.age % COMPACT === 0 && api.etcd) {
       api.etcd.database.compactOld();
       sayCompacted(api.etcd, api.revision);
       api.etcd.database.compacted = Math.max(api.etcd.database.compacted, api.revision);

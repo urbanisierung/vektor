@@ -1,7 +1,5 @@
+import { START } from "../../util/time";
 import type { Builtin } from "../types";
-
-/** The night the pager went off. */
-const START = Date.UTC(2026, 11, 23, 3, 0, 0);
 
 export const date = (now: number): string =>
   new Date(START + now * 1000).toUTCString().replace("GMT", "UTC");

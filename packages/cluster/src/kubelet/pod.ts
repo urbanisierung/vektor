@@ -21,7 +21,7 @@ export class Worker {
   private readonly disks: Disks;
   private readonly volumes: Map<string, Volume>;
   private mounted = false;
-  private tryAt = 0;
+  private tryAt = -Infinity;
   /** When changed ConfigMaps and Secrets get into the mounted files. */
   private refreshAt: number | undefined;
   private stopAt: number | undefined;

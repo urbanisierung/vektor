@@ -7,7 +7,7 @@ import { createLook, type GameParts, type Session, type Sim } from "@vektor/shel
 import { createStands, pagesAt, standOf } from "./book/stands";
 import { type Building, createBuilding } from "./building/building";
 import type { Mood } from "./building/mood";
-import { ahead, type Area, type AreaId, PLACE_PLAN, spotOf } from "./building/plan";
+import { ahead, type Area, type AreaId, PLACE_PLAN, spotOf, type V3 } from "./building/plan";
 import { startCluster } from "./cluster/client";
 import { el } from "./dom";
 import { createMachines } from "./machines";
@@ -113,7 +113,8 @@ export async function create(
   const machines = createMachines(engine, cluster);
   (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
-  const props = createPropsWorld(engine, placeProps());
+  const placed = placeProps();
+  const props = createPropsWorld(engine, placed);
   const { camera } = engine;
   const follow = eyes(engine, sim);
   const feel = createFeel(sim.solids, (sim as WalkSim).passable);
@@ -174,6 +175,8 @@ export async function create(
     },
     finished: () => leave(),
     changed(view) {
+      rights.clear();
+      for (const right of view.save.badges) rights.add(right);
       overlay.note(view.phase === "broken" ? (problemOf(content, view)?.alert ?? "") : "");
       const has = new Set(hud.book.pages);
       stands.show(
@@ -243,7 +246,19 @@ export async function create(
 
   // --- things to use -------------------------------------------------------------------------------
   const key = (action: Action): string => keyName(settings.bindings[action][0] ?? "");
+  const { rights, states } = building.doors;
   const things: Thing[] = [
+    ...states.flatMap(({ opening: { at, needs } }): Thing[] =>
+      needs
+        ? [
+            {
+              at: [at[0], at[1] + 1.4, at[2]],
+              prompt: () => (rights.has(needs) ? null : `${key("use")}  ask Bob for the badge`),
+              use: () => hud.knock(needs),
+            },
+          ]
+        : [],
+    ),
     {
       at: ahead(spotOf("noc", "board"), 1.5),
       prompt: () => `${key("use")}  look at the incident board`,
@@ -379,6 +394,21 @@ export async function create(
   };
 
   let wasAlarm = false;
+  // For `scripts/errand.mjs`, which has no time to walk.
+  if (new URLSearchParams(location.search).has("drive"))
+    Object.assign(globalThis, {
+      drive: {
+        stand(at: V3, yaw: number, pitch: number) {
+          (sim as WalkSim).place({ at, yaw });
+          look.yaw = yaw;
+          look.pitch = pitch;
+        },
+        things,
+        placed,
+        states,
+        seen: () => prop?.id,
+      },
+    });
   return {
     controls: (out) => readControls(devices, look, !busy(), out, settings.bindings, pad.read()),
     update({ dt }) {

@@ -76,7 +76,7 @@ export class Slot {
   /** Seconds that this restart waits, and that the next one will. */
   private delay = 0;
   private backoff = 0;
-  private next = 0;
+  private next = -Infinity;
   private pull: { until: number; backoff: number; error?: string } | undefined;
   private pulled = false;
   private readiness: Probe | undefined;
@@ -169,7 +169,7 @@ export class Slot {
     const { cached } = this.around;
     const { image, imagePullPolicy } = this.spec;
     if (this.pulled) return true;
-    if (this.now <= BOOT && isOwn(image)) cached.add(image);
+    if (this.around.store.uptime <= BOOT && isOwn(image)) cached.add(image);
     const here = cached.has(image);
     if (here && imagePullPolicy !== "Always") {
       this.event("normal", "Pulled", `Container image "${image}" already present on machine`);
@@ -432,7 +432,7 @@ export class Slot {
     if (!changed) return;
     this.pulled = false;
     this.pull = undefined;
-    this.next = 0;
+    this.next = -Infinity;
     if (!this.process) return;
     this.event("normal", "Killing", `Container ${spec.name} definition changed, will be restarted`);
     this.backoff = 0;

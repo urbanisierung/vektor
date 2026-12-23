@@ -8,6 +8,7 @@
     "build": "vp build",
     "shot": "node ../../packages/shell/shot.mjs",
     "play": "node scripts/play.mjs",
+    "errand": "node scripts/errand.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",
     "typecheck": "tsc --noEmit",

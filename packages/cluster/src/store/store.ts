@@ -45,8 +45,8 @@ const identity = (o: Manifest): string => `${o.apiVersion}/${o.kind}/${keyOf(o)}
 export class Store {
   readonly kinds = new Kinds();
   revision = 0;
-  /** Seconds since the start; the cluster sets it. */
-  now = 0;
+  /** Seconds since `START`; the cluster sets it. */
+  now: number;
   past = new Past([], 0);
   readonly random: Random;
   private readonly tables = new Map<string, Map<string, Map<string, Manifest>>>();
@@ -59,8 +59,16 @@ export class Store {
 
   private replacing = false;
 
-  constructor(random: Random) {
+  constructor(
+    random: Random,
+    private readonly start = 0,
+  ) {
     this.random = random;
+    this.now = start;
+  }
+  /** Seconds since the cluster was made. */
+  get uptime(): number {
+    return this.now - this.start;
   }
 
   /**

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./example": "./src/example.ts",
-    "./packs": "./src/packs/index.ts"
+    "./packs": "./src/packs/index.ts",
+    "./recorded.json": "./src/recorded.json"
   },
   "scripts": {
     "lint": "vp lint",

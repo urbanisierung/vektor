@@ -102,7 +102,7 @@ export function redisCommand(c: Container, argv: readonly string[]): RedisReply 
     }
     case "SET": {
       if (args.length < 2) return few;
-      const at = args.findIndex((a) => /^ex$/i.test(a));
+      const at = args.findIndex((a, i) => i > 1 && /^ex$/i.test(a));
       data.set(key, { value, ...(at > 1 && { until: c.now + Number(args[at + 1]) }) });
       return OK;
     }

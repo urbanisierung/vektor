@@ -4,7 +4,10 @@
  */
 import type { App, Cluster, Terminal } from "@vektor/cluster";
 import {
+  ahead,
   applyChanges,
+  catchUp,
+  cheap,
   type Check,
   type Errand,
   type ErrandStep,
@@ -14,11 +17,15 @@ import {
   type Incident,
   type Line,
   type Problem,
+  type Recorded,
   type Stage,
-  step,
   type Talk,
+  startOf,
   type TalkOption,
+  timeOfDay,
 } from "@vektor/incidents";
+import type { Right } from "../building/plan";
+import { badgeOf, badgeTalk } from "./badges";
 import { type Content, isOpen, problemsOf, tierOf } from "./content";
 import { harmed, healthy } from "./health";
 import type { Deed, Phase, Said, Save, Score, StoryView, TalkView } from "./view";
@@ -36,7 +43,7 @@ export interface StoryOptions {
   /** The player's name in RBAC. */
   user: string;
   /** A cluster on a good day. */
-  create(apps: readonly App[]): StoryWorld;
+  create(apps: readonly App[], start: number): StoryWorld;
   /** The building now shows this one. Terminals start anew. */
   adopt(world: StoryWorld): void;
   /** kubectl is there: checks that need it can be asked. */
@@ -44,6 +51,8 @@ export interface StoryOptions {
   said(line: Said): void;
   typing(who: string, on: boolean): void;
   failed(message: string): void;
+  /** The authors' solutions, to catch up with. Without them they are typed. */
+  recorded?: Recorded | undefined;
   changed(): void;
 }
 
@@ -54,27 +63,19 @@ const SMALL_GAP = 0.9;
 const NEXT = 4;
 /** The next problem's symptoms come within this time, however long the cluster needs for them. */
 const BREAKING = 6;
+/** Milliseconds of a second for the time that passes between two problems. */
+const BUSY = 500;
 const CHATTER = 40;
 const OFFER = 60;
-/** A solution or a start may take this long in the cluster. */
-const PATIENCE = 180;
 /** Milliseconds for a check with kubectl. One that took longer was cut off and says nothing. */
 const CUT_OFF = 4000;
-/** The shift starts at 3 a.m., of course. */
-const SHIFT = 3 * 3600;
-const DAY = 86_400;
-const clockOf = ({ clock }: Problem): number | undefined => {
-  const [hours, minutes] = clock?.split(":").map(Number) ?? [];
-  return hours === undefined ? undefined : hours * 3600 + minutes! * 60;
-};
 const TYPING = 2.5;
 
 const emptyScore = (par: number): Score => ({ hints: 0, commands: 0, par, seconds: 0, harmed: [] });
-export const emptySave = (): Save => ({ done: {}, current: null, errands: {} });
+export const emptySave = (): Save => ({ done: {}, current: null, errands: {}, badges: [] });
 const breathe = (): Promise<void> => new Promise((done) => setTimeout(done));
 const commandsIn = (problems: readonly Problem[]): number =>
   problems.flatMap((p) => p.solution).filter((s) => typeof s === "string" || "type" in s).length;
-const cheap = (check: Check): boolean => !("run" in check || "log" in check);
 /** Fewer hints and less harm, then fewer commands. */
 const better = (a: Score, b: Score | undefined): boolean =>
   !b ||
@@ -101,9 +102,10 @@ export class Story {
   private hints = 0;
   private score = emptyScore(0);
   private talks = new Map<string, Open>();
+  /** Doors that the player stood before. */
+  private knocked = new Set<Right>();
   private offer: string | null = null;
-  /** The building's clock at second 0 of `now`. */
-  private midnight = SHIFT;
+  /** Seconds played. The time of day is the cluster's. */
   private now = 0;
   /** `talk`: goes on when a problem is solved. */
   private queue: { at: number; run(): void; talk: boolean }[] = [];
@@ -114,12 +116,14 @@ export class Story {
   private lookAt = 0;
   private before: ReadonlySet<string> = new Set();
   private suspects: string[] = [];
+  /** Seconds of the cluster that still pass before the next problem breaks. */
+  private gap = 0;
   /** Seconds of the cluster that still pass while it breaks. */
   private rush = 0;
 
   constructor(private readonly options: StoryOptions) {
     this.save = structuredClone(options.save ?? emptySave());
-    this.world = options.create([]);
+    this.world = options.create([], startOf());
     options.adopt(this.world);
     this.roam();
   }
@@ -158,7 +162,15 @@ export class Story {
     if (this.phase === "loading") return;
     this.now++;
     if (this.incident && this.phase !== "done") this.score.seconds++;
-    if (this.rush > 0) {
+    if (this.gap > 0) {
+      // Hours, perhaps. The terminals answer in between.
+      for (const began = performance.now(); this.gap > 0 && performance.now() - began < BUSY;) {
+        const some = Math.min(this.gap, 10);
+        this.world.cluster.advance(some);
+        this.gap -= some;
+      }
+      if (this.gap === 0) this.breaks();
+    } else if (this.rush > 0) {
       const some = Math.min(this.rush, Math.ceil((this.problem?.settle ?? 60) / BREAKING));
       this.world.cluster.advance(some);
       this.rush -= some;
@@ -196,6 +208,10 @@ export class Story {
         return this.options.changed();
       case "visit":
         return this.errands((s) => "visit" in s && s.visit === deed.place);
+      case "knock":
+        this.knocked.add(deed.right);
+        if (this.phase !== "loading") this.renewTalks();
+        return this.options.changed();
       case "find":
         return this.errands((s) => "find" in s && s.find === deed.prop);
     }
@@ -228,16 +244,24 @@ export class Story {
     this.options.changed();
     await breathe();
     try {
-      const world = this.options.create(incident.apps ?? []);
-      await this.prepare(world, incident, epoch);
+      const world = this.options.create(incident.apps ?? [], startOf(incident, this.index));
+      await catchUp(world.stage, incident, this.problems.slice(0, this.index), {
+        recorded: this.options.recorded,
+        progress: async (part) => {
+          if (epoch !== this.epoch) return false;
+          this.progress = part;
+          this.options.changed();
+          await breathe();
+          return epoch === this.epoch;
+        },
+      });
       const problem = this.problem!;
       if (epoch !== this.epoch) return;
+      world.cluster.advance(ahead(world.cluster, problem));
       applyChanges(world.cluster, problem.fault);
       world.cluster.advance(problem.settle ?? 60);
       this.world = world;
       this.options.adopt(world);
-      const clocks = this.problems.slice(0, this.index + 1).map(clockOf);
-      this.midnight = (clocks.findLast((c) => c !== undefined) ?? SHIFT) - this.now + DAY;
       if (this.index === 0) this.speak(incident.opening, 1);
       this.broken();
     } catch (error) {
@@ -255,43 +279,9 @@ export class Story {
       : undefined;
   }
 
-  private async prepare(world: StoryWorld, incident: Incident, epoch: number): Promise<void> {
-    const { cluster, stage, admin } = world;
-    const unready = (): boolean =>
-      cluster
-        .list("deployment")
-        .some((d) => (d["status"]?.readyReplicas ?? 0) < (d["spec"]?.replicas ?? 1));
-    cluster.advance(10);
-    for (let waited = 0; unready() && waited < PATIENCE; waited += 5) cluster.advance(5);
-    if (incident.setup) {
-      applyChanges(cluster, incident.setup);
-      cluster.advance(30);
-    }
-    const earlier = this.problems.slice(0, this.index);
-    for (const [i, problem] of earlier.entries()) {
-      applyChanges(cluster, problem.fault);
-      cluster.advance(problem.settle ?? 60);
-      for (const [n, what] of problem.solution.entries()) {
-        // What a step says about itself is for the authors' test.
-        await step(stage, problem, what);
-        if (epoch !== this.epoch) return;
-        this.progress = (i + (n + 1) / problem.solution.length) / earlier.length;
-        this.options.changed();
-        await breathe();
-      }
-      for (let waited = 0; waited < PATIENCE; waited += 5) {
-        cluster.advance(5);
-        if (await this.holds(world.cluster, admin, problem.goal)) break;
-      }
-      if (epoch !== this.epoch) return;
-    }
-  }
-
   /** The player's turn begins. */
   private broken(): void {
     const problem = this.problem!;
-    const ahead = (clockOf(problem) ?? 0) - ((this.midnight + this.now) % DAY);
-    if (problem.clock && ahead > 0) this.midnight += ahead;
     this.phase = "broken";
     this.hints = 0;
     this.epoch++;
@@ -374,8 +364,14 @@ export class Story {
     this.count(solved);
     this.index++;
     this.hints = 0;
-    const problem = this.problem!;
     this.phase = "breaking";
+    this.gap = ahead(this.world.cluster, this.problem!);
+    if (this.gap === 0) this.breaks();
+    this.options.changed();
+  }
+
+  private breaks(): void {
+    const problem = this.problem!;
     try {
       applyChanges(this.world.cluster, problem.fault);
       this.rush = problem.settle ?? 60;
@@ -409,7 +405,7 @@ export class Story {
   }
 
   private renew(): void {
-    this.world = this.options.create([]);
+    this.world = this.options.create([], startOf());
     this.options.adopt(this.world);
     this.roam();
   }
@@ -434,7 +430,7 @@ export class Story {
   /** Whatever was going to happen does not. */
   private enter(phase: Phase): number {
     this.phase = phase;
-    this.rush = 0;
+    this.rush = this.gap = 0;
     this.offer = null;
     if (phase === "solved") this.queue = this.queue.filter((q) => q.talk);
     else {
@@ -454,7 +450,7 @@ export class Story {
   }
 
   private emit(line: Omit<Said, "n" | "clock">): void {
-    this.options.said({ ...line, n: ++this.numbers, clock: (this.midnight + this.now) % DAY });
+    this.options.said({ ...line, n: ++this.numbers, clock: timeOfDay(this.world.cluster.now) });
   }
 
   /** Says lines one after the other, `first` seconds from now. Returns when the last one is said. */
@@ -516,9 +512,15 @@ export class Story {
     for (const talk of own) add(talk, true);
     for (const { errand, step: now } of this.running())
       if ("talk" in now) add({ ...now.talk, id: `${errand.id}/${now.talk.id}` }, true);
+    for (const right of this.knocked)
+      if (!this.save.badges.includes(right)) add(badgeTalk(right), true);
     const taken = new Set([...all.values()].map((o) => o.talk.with));
     for (const talk of content.smalltalk) if (!taken.has(talk.with)) add(talk, false);
     this.talks = all;
+  }
+
+  private renewTalks(): void {
+    this.openTalks(this.phase === "broken" ? (this.problem?.talks ?? []) : []);
   }
 
   private say(id: string, option: string): void {
@@ -537,6 +539,11 @@ export class Story {
         open.busy = false;
         open.over = !chosen.then && grants.length > 0;
         open.options = chosen.then ?? open.talk.options;
+        const badge = badgeOf(id);
+        if (badge) {
+          this.save.badges.push(badge);
+          this.renewTalks();
+        }
         this.errands((s) => "say" in s && s.say === option);
         this.options.changed();
       },
@@ -587,7 +594,7 @@ export class Story {
     }
     if (!any) return;
     this.beginErrands();
-    this.openTalks(this.phase === "broken" ? (this.problem?.talks ?? []) : []);
+    this.renewTalks();
     this.options.changed();
   }
 }
