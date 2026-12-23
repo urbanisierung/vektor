@@ -64,43 +64,24 @@ function release(version: number, status: string, description: string, role: Man
 }
 
 const definition = from("CustomResourceDefinition", "loaves.hyperloaf.example");
-const plans = (all: readonly string[]): Change => ({
-  patch: "customresourcedefinition/loaves.hyperloaf.example",
-  merge: {
-    spec: {
-      versions: [
-        {
-          ...definition["spec"].versions[0],
-          schema: {
-            openAPIV3Schema: {
-              type: "object",
-              description: "A toast cluster of one customer. The operator makes everything else.",
-              "x-kubernetes-preserve-unknown-fields": true,
-              properties: {
-                spec: {
-                  type: "object",
-                  "x-kubernetes-preserve-unknown-fields": true,
-                  properties: {
-                    plan: { type: "string", enum: all, description: "What the customer pays for." },
-                    engines: { type: "integer", minimum: 1, description: "Toast engines." },
-                    version: { type: "string", description: "Version of the toast engine." },
-                    browning: {
-                      type: "integer",
-                      minimum: 1,
-                      maximum: 9,
-                      description:
-                        "Default browning. The operator writes it into the ConfigMap engine-config.",
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      ],
-    },
-  },
-});
+/** The definition as it is, with other plans, and with the browning that Gertrud will ask for. */
+const plans = (hidden: readonly string[]): Change => {
+  const { versions } = structuredClone(definition["spec"]);
+  for (const { schema } of versions) {
+    const { properties } = schema.openAPIV3Schema.properties.spec;
+    properties.plan.enum = properties.plan.enum.filter((p: string) => !hidden.includes(p));
+    properties.browning = {
+      type: "integer",
+      minimum: 1,
+      maximum: 9,
+      description: "Default browning. The operator writes it into the ConfigMap engine-config.",
+    };
+  }
+  return {
+    patch: "customresourcedefinition/loaves.hyperloaf.example",
+    merge: { spec: { versions } },
+  };
+};
 
 const claim: Change = {
   apply: {
@@ -169,7 +150,7 @@ const keeper = (name: string, apiGroups: string[], resources: string[]): Change 
 const SETUP: readonly Change[] = [
   keeper("loaf-keeper", ["hyperloaf.example"], ["*"]),
   keeper("blueprint-keeper", ["apiextensions.k8s.io"], ["*"]),
-  plans(["crumb", "baguette", "sourdough"]),
+  plans([]),
   release(7, "deployed", "Upgrade complete", full),
   {
     apply: {
@@ -339,6 +320,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-terminating",
       title: "Neither Here nor Gone",
       place: "customers",
+      clock: "05:12",
       alert: "CRITICAL loaf-grandma: namespace is Terminating since 23:00",
       fault: [
         { patch: operator, merge: { spec: { replicas: 0 } } },
@@ -462,15 +444,21 @@ export const THE_OPERATOR: Incident = {
       id: "operator-no-such-plan",
       title: "There Is No Such Thing as a Crumb",
       place: "operator",
+      clock: "05:23",
       alert: "WARNING loaf-grandma: no Loaf of this name. Nobody has ordered it",
       fault: [
-        plans(["baguette", "sourdough"]),
+        plans(["crumb"]),
         release(7, "superseded", "Upgrade complete", full),
         release(8, "deployed", "Upgrade complete", hardened),
         { apply: hardened },
       ],
-      // Once the cluster checks enums: `${CREATE} | kubectl apply -f - --dry-run=server` prints "Unsupported value".
-      symptoms: [{ gone: loaf }],
+      symptoms: [
+        { gone: loaf },
+        {
+          run: `${CREATE} | kubectl apply -f - --dry-run=server 2>&1`,
+          prints: "Unsupported value",
+        },
+      ],
       goal: [
         { that: loaf, path: "spec.plan", is: "crumb" },
         { that: loaf, path: "spec.engines", is: 1 },
@@ -540,7 +528,7 @@ export const THE_OPERATOR: Incident = {
           kind: "sign",
           place: "operator",
           where: "beside the drawing board",
-          text: "PLANS\nc̶r̶u̶m̶b̶ (nobody has it)\nbaguette\nsourdough",
+          text: "PLANS\nc̶r̶u̶m̶b̶ (nobody has it)\nbaguette\nsourdough\nbaguette royale (ask Chad)",
         },
       ],
     },
@@ -548,6 +536,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-tied-hands",
       title: "Look, but Do Not Touch",
       place: "operator",
+      clock: "05:33",
       alert: "WARNING loaf-operator: Reconciler error, forbidden",
       fault: [],
       symptoms: [{ gone: space }],
@@ -661,8 +650,8 @@ export const THE_OPERATOR: Incident = {
       id: "operator-police",
       title: "Papers, Please",
       place: "controlplane",
+      clock: "05:42",
       alert: "CRITICAL whole cluster: no new pods, failed calling webhook",
-      waitsFor: "admission webhooks (failurePolicy, namespaceSelector)",
       fault: [
         {
           apply: { apiVersion: "v1", kind: "Namespace", metadata: { name: "toast-police" } },
@@ -746,7 +735,10 @@ export const THE_OPERATOR: Incident = {
       ],
       symptoms: [
         { that: engine, path: "status.readyReplicas", atMost: 0 },
-        { run: "kubectl get events -n loaf-grandma", prints: "failed calling webhook" },
+        {
+          run: "kubectl run papers --image=nginx -n loaf-grandma --dry-run=server 2>&1",
+          prints: "failed calling webhook",
+        },
       ],
       goal: [
         { that: engine, path: "status.readyReplicas", atLeast: 1 },
@@ -809,6 +801,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-heirloom",
       title: "Recipes Since 1974",
       place: "storage",
+      clock: "05:46",
       alert: "WARNING loaf-grandma/recipes: claim is Pending, recipe-box does not start",
       fault: [...box],
       symptoms: [
@@ -829,6 +822,11 @@ export const THE_OPERATOR: Incident = {
         "kubectl get pv | grep Released",
         "kubectl get pv grandma-heirloom -o yaml",
         `kubectl patch pv grandma-heirloom --type=merge -p '{"spec":{"claimRef":null}}'`,
+      ],
+      alternatives: [
+        [
+          `kubectl patch pv grandma-heirloom --type=json -p '[{"op":"remove","path":"/spec/claimRef/uid"}]'`,
+        ],
       ],
       teaches: ["patch", "pvc"],
       pages: ["operator-patch", "operator-retain"],
@@ -882,6 +880,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-browning",
       title: "Five, Please",
       place: "customers",
+      clock: "05:50",
       alert: "INFO letter from a customer: browning 5 in place of 4",
       fault: [
         {
@@ -962,6 +961,7 @@ export const THE_OPERATOR: Incident = {
       id: "operator-two-robots",
       title: "One Robot Too Many",
       place: "legacy",
+      clock: "05:56",
       alert: "WARNING loaf-grandma: engines 1, 3, 1, 3, 1, 3",
       fault: [{ patch: classic, merge: { spec: { replicas: 1 } } }],
       symptoms: [

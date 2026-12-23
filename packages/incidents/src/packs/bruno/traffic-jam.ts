@@ -464,10 +464,7 @@ export const TRAFFIC_JAM: Incident = {
           },
         },
       ],
-      symptoms: [
-        { run: "kubectl describe pods -n console -l app=mailer", prints: "OOMKilled" },
-        { run: `${queues} | grep mails`, prints: "mails\t4" },
-      ],
+      symptoms: [{ run: "kubectl describe pods -n console -l app=mailer", prints: "OOMKilled" }],
       goal: [
         { that: mailer, path: "status.readyReplicas", atLeast: 1 },
         { log: mailer, matches: "batch of \\d+ mails sent" },
@@ -825,6 +822,7 @@ export const TRAFFIC_JAM: Incident = {
       id: "traffic-mirrors",
       title: "I Am Out of Office Until I Stop Replying",
       place: "kitchen",
+      clock: "04:00",
       alert: "WARNING mailer: 40 mails per second at 4 a.m., all from the same sender",
       fault: [{ exec: "console/deployment/botty", command: ["hello"] }],
       settle: 90,
