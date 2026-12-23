@@ -1,6 +1,7 @@
 //! Hudson: a light aircraft over the real New York. One player, no server.
 //! Plan and rules: docs/plan/hudson/README.md.
 
+pub mod boxes;
 pub mod city;
 pub mod command;
 pub mod draw;
