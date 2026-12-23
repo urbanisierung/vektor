@@ -217,6 +217,24 @@ fn a_wall_run_holds_the_height_and_then_sinks() {
 }
 
 #[test]
+fn a_wall_that_starts_ahead_is_caught_and_kept() {
+    // Every offset of the first tick beside it.
+    for i in 0..12 {
+        let z = -5.0 - 0.02 * i as f32;
+        let wall = block([0.5, 0.0, -30.0], [1.0, 6.0, z]);
+        let mut lab = Lab::new(&[floor(), wall], [0.0; 3]);
+        lab.run(15, go(N, 0));
+        while lab.r.pos.z > -3.0 {
+            lab.tick(go(N, 0));
+        }
+        lab.tick(go(N, JUMP_));
+        lab.until(Move::WallRight, go(N, 0));
+        lab.run(30, go(N, 0));
+        assert_eq!(lab.r.state, Move::WallRight, "{i}");
+    }
+}
+
+#[test]
 fn a_kick_leads_to_the_opposite_wall() {
     let mut lab = along_a_wall(&[block([-3.9, 0.0, -30.0], [-3.4, 6.0, 30.0])]);
     lab.run(15, go(N, 0));

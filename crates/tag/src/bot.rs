@@ -174,13 +174,11 @@ impl Tag {
             if !nav::arrived(me, PLACES[mind.at]) {
                 if mind.ticks > 120 {
                     // Not to be reached from here: try any other near one.
-                    let other = noise(self.tick, seat as u32) as usize % N;
-                    let near = PLACES[other].distance(me.pos) < 6.0;
-                    mind.lost(if near {
-                        other
-                    } else {
-                        nav::nearest_open(level, me.pos)
-                    });
+                    let from = noise(self.tick, seat as u32) as usize;
+                    let near = (0..N)
+                        .map(|i| (from + i) % N)
+                        .find(|p| *p != mind.at && PLACES[*p].distance(me.pos) < 6.0);
+                    mind.lost(near.unwrap_or(mind.at));
                 }
             } else {
                 let calm = self.threat(ways, mind.at) > CALM;
