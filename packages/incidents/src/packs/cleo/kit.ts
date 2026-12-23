@@ -53,3 +53,20 @@ export function replaceAll(ref: Ref, container: object, pod: object = {}): Chang
 
 /** Botty has found the speakers. */
 export const music = say("botty", "speaker");
+
+/**
+ * A certificate as the game's `openssl` and cert-manager read it: a PEM block around JSON
+ * (packages/cluster/src/shell/programs/pem.ts).
+ */
+export function pem(host: string, issuer: string, notBefore: string, notAfter: string): string {
+  const fields = {
+    subject: `CN=${host}`,
+    issuer: `CN=${issuer}`,
+    serial: "04:13:0B:AD:C0:FF:EE",
+    notBefore,
+    notAfter,
+    dnsNames: [host],
+  };
+  const body = btoa(JSON.stringify(fields)).replace(/.{64}(?=.)/g, "$&\n");
+  return `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`;
+}
