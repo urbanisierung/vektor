@@ -114,6 +114,7 @@ export const TAM: Figure = {
       to: 0.3,
       folds: 0.8,
       tuck: 0.36,
+      from: 0.88,
     });
     mouldBoots(leather, wear("leather", [0.035, 0.024, 0.018]), b, {
       high: 0.37,

@@ -32,9 +32,9 @@ const TRUNK = curve([
   [1.06, 0.132, 0.09, 0.084],
   [1.16, 0.137, 0.097, 0.09],
   [1.26, 0.153, 0.112, 0.103],
-  [1.34, 0.16, 0.1, 0.108],
-  [1.39, 0.152, 0.074, 0.094],
-  [1.425, 0.105, 0.06, 0.072],
+  [1.34, 0.162, 0.1, 0.108],
+  [1.39, 0.163, 0.078, 0.096],
+  [1.425, 0.128, 0.062, 0.076],
   [1.455, 0.062, 0.054, 0.052],
   [1.5, 0.052, 0.05, 0.05],
 ]);
@@ -150,6 +150,8 @@ export function mouldCoat(m: Mould, b: Body, c: Coat): void {
       const w = noise((a / (Math.PI * 2)) * 11, y * 1.1, seed, 11);
       const fine = noise((a / (Math.PI * 2)) * 23, y * 1.6, seed + 1, 23);
       d += p * (0.042 * w + 0.017 * fine);
+      // The deep fold behind that lets her walk.
+      if (c.open) d -= 0.05 * bump(Math.abs(a - Math.PI), 0.1) * ramp(0.92, 0.7, y);
       // Gathers right under the belt.
       if (c.belt) d += 0.006 * c.pleats * bump(y - 0.96, 0.07) * noise((a / 6.2832) * 44, y * 3, seed + 2, 44);
     } else {
@@ -305,7 +307,7 @@ function arm(b: Body, side: number, s: number, a: number, out: P3, off: number, 
   const along = (LIMB(s, 2) * w + off) * sa;
   // Straight down the arm, but over the shoulder the way turns in towards the neck.
   let x = 0.158 * b.build.shoulders;
-  let y = 1.385;
+  let y = 1.372;
   let dx: number = ARM[0];
   let dy: number = ARM[1];
   if (s >= 0.04) {
@@ -389,7 +391,7 @@ export function mouldHands(m: Mould, b: Body, off = 0, part: "all" | "glove" | "
     const wrist = 0.525;
     const place = (s: number, across: number, depth: number, out: P3): void => {
       const x = 0.158 * b.build.shoulders + ARM[0] * s - ARM[1] * depth;
-      const y = 1.385 + ARM[1] * s + ARM[0] * depth;
+      const y = 1.372 + ARM[1] * s + ARM[0] * depth;
       out[0] = side * x * k;
       out[1] = y * k;
       out[2] = (0.01 - across) * k;
@@ -517,7 +519,7 @@ export function mouldTrousers(
   m: Mould,
   b: Body,
   /** `tuck`: height of the boots they are stuffed into. */
-  c: { loose: number; to: number; folds: number; tuck?: number },
+  c: { loose: number; to: number; folds: number; tuck?: number; from?: number },
 ): void {
   for (const side of [-1, 1]) {
     const seed = b.seed + (side < 0 ? 80 : 90);
@@ -527,7 +529,7 @@ export function mouldTrousers(
       closed: true,
       flip: side > 0,
       at(u, v, out) {
-        const y = mix(0.98, c.to, v);
+        const y = mix(c.from ?? 0.98, c.to, v);
         const a = u * Math.PI * 2;
         const back = 0.5 - 0.5 * Math.sin(a);
         const knee = bump(y - 0.47, 0.08);
@@ -538,7 +540,7 @@ export function mouldTrousers(
         const tight = c.tuck ? ramp(c.tuck + 0.07, c.tuck, y) : 0;
         leg(b, side, y, a, mix(c.loose * ramp(0.95, 0.75, y) + d, 0.001, tight), out);
       },
-      pull: (_u, v) => legPull(side, mix(0.98, c.to, v)),
+      pull: (_u, v) => legPull(side, mix(c.from ?? 0.98, c.to, v)),
       thick: 0.003,
       rim: ["v1"],
     });

@@ -111,8 +111,8 @@ export function restPose(b: Build): Float32Array {
     set(`lid${s}`, x * 0.0315 * head, up(0.07), -0.072 * head);
     set(`clav${s}`, x * 0.02, 1.4, -0.01);
     const w = 0.158 * b.shoulders;
-    const arm = (along: number): [number, number] => [w + ARM[0] * along, 1.385 + ARM[1] * along];
-    set(`arm${s}`, x * w, 1.385, 0.01);
+    const arm = (along: number): [number, number] => [w + ARM[0] * along, 1.372 + ARM[1] * along];
+    set(`arm${s}`, x * w, 1.372, 0.01);
     const [ex, ey] = arm(0.28);
     set(`fore${s}`, x * ex, ey, 0.01);
     const [tx, ty] = arm(0.4);
