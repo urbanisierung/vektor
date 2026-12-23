@@ -147,6 +147,31 @@ const table = {
     emissive: [9, 5.6, 2.6],
   },
   lampRed: { baseColor: [0.4, 0.05, 0.04], roughness: 0.4, atNight: true, emissive: [9, 0.4, 0.2] },
+  lineLampBlue: { ...LINE, ...LAMP, emissive: [1.2, 4, 16] },
+  lineLampGreen: { ...LINE, ...LAMP, emissive: [0.8, 14, 3] },
+  decoCream: { ...DECO, baseColor: [0.7, 0.64, 0.5], emissive: ROOMS },
+  terracotta: { ...BRICK, baseColor: [0.64, 0.51, 0.36], emissive: ROOMS },
+  floodWhite: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [4, 4.2, 4.6],
+  },
+  floodCream: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.72, 0.67, 0.54],
+    lit: true,
+    atNight: true,
+    emissive: [2.5, 2.2, 1.7],
+  },
+  /** Dark windows by day that burn white by night. */
+  lampWindow: {
+    baseColor: [0.025, 0.03, 0.038],
+    roughness: 0.15,
+    atNight: true,
+    emissive: [9, 8.4, 6.8],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
