@@ -54,3 +54,12 @@ test("a command with & runs beside the prompt until it is killed", async () => {
   await run("true &");
   expect((await run("echo ok")).out).toContain("Done");
 });
+
+test("port-forward in the background answers curl on localhost", async () => {
+  const run = await on("laptop");
+  const started = await run("kubectl port-forward -n console svc/console-backend 8080:8080 &");
+  expect(started.out).toContain("Forwarding from 127.0.0.1:8080");
+  expect((await run("curl -s -o /dev/null -w %{http_code} localhost:8080/healthz")).out).toBe("200");
+  await run("kill %1");
+  expect((await run("curl -s localhost:8080/healthz")).code).toBe(7);
+});
