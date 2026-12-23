@@ -104,7 +104,8 @@ fn sun_cascade(cascade: u32, at: vec3f, normal: vec3f, uv0: vec2f) -> vec3f {
       let offset = disc(i, day.search, turn) * widest;
       let texel_at = clamp((uv + offset * per_metre) * size, vec2f(0.0), vec2f(size - 1.0));
       let stored = textureLoad(sun_maps, vec2u(texel_at), cascade, 0);
-      if stored > base + dot(offset, slope) + texel * 0.5 * (abs(slope.x) + abs(slope.y)) {
+      // 0: nothing there, also for what lies deeper than the map.
+      if stored > 0.0 && stored > base + dot(offset, slope) + texel * 0.5 * (abs(slope.x) + abs(slope.y)) {
         blockers += 1.0;
         depth += stored;
       }

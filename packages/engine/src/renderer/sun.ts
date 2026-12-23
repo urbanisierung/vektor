@@ -290,7 +290,10 @@ export function createSun(
         y += camera.position[c]! * basis[3 + c]!;
         z += camera.position[c]! * basis[6 + c]!;
       }
-      place(first + i, snap(x, texel), snap(y, texel), half, half, z - half, 2 * half);
+      // Level ground runs deeper into the map the lower the sun stands.
+      const [sx, sy, sz] = environment.sun.direction;
+      const below = half * Math.min(4, 1 + Math.hypot(sx, sz) / Math.max(sy, 0.05));
+      place(first + i, snap(x, texel), snap(y, texel), half, half, z - below, below + half);
       drawCascade(frame, first + i, false);
     }
     const restack = stacked !== scene.boundsVersion;

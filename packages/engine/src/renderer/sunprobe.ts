@@ -7,7 +7,7 @@ const shader = `
 @compute @workgroup_size(16)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if id.x < arrayLength(&points) {
-    results[id.x] = sun_shadow(points[id.x].xyz, vec3f(0.0)).g;
+    results[id.x] = sun_shadow(points[id.x].xyz, vec3f(0.0, 1.0, 0.0)).g;
   }
 }`;
 
