@@ -59,13 +59,13 @@ test("every way in which a pod names a ConfigMap or Secret counts, optional ones
 
 test("healthy: every object stands on the shelf of its namespace with the pods that use it", () => {
   const { items } = live();
-  const console_ = items().get("console")!;
-  expect(console_.map((i) => i.name)).toEqual([
+  const shelf = items().get("console")!;
+  expect(shelf.map((i) => i.name)).toEqual([
     "console-config",
     "accounts-db-admin",
     "console-secrets",
   ]);
-  const config = console_[0]!;
+  const config = shelf[0]!;
   expect(config.missing).toBe(false);
   // Three backends, two billing workers and the mailer.
   expect(config.users).toHaveLength(6);

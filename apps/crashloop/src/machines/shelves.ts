@@ -2,7 +2,7 @@
 import type { Manifest, Ref } from "@vektor/cluster";
 import type { Material } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
-import { AREAS, areaOf, DOORS } from "../building/plan";
+import { areaOf, DOORS } from "../building/plan";
 import { refOf } from "../cluster/view";
 import { Cable } from "./cable";
 import { fit, printable } from "./lettering";
@@ -245,15 +245,15 @@ export function arrange(items: readonly Item[]): Slot[] {
   const used = { ConfigMap: 0, Secret: 0 };
   for (const item of items.toSorted((a, b) => Number(b.missing) - Number(a.missing))) {
     const binder = item.kind === "ConfigMap";
-    const inRow_ = binder ? BINDERS_IN_ROW : BOXES_IN_ROW;
+    const perRow = binder ? BINDERS_IN_ROW : BOXES_IN_ROW;
     const wide = binder && item.missing ? 2 : 1;
     let at = used[item.kind];
-    if ((at % inRow_) + wide > inRow_) at += inRow_ - (at % inRow_);
-    const y = (binder ? BINDER_ROWS : BOX_ROWS)[Math.floor(at / inRow_)];
+    if ((at % perRow) + wide > perRow) at += perRow - (at % perRow);
+    const y = (binder ? BINDER_ROWS : BOX_ROWS)[Math.floor(at / perRow)];
     if (y === undefined) continue;
     used[item.kind] = at + wide;
     const pitch = binder ? PITCH : BOX_PITCH;
-    const x = ((at % inRow_) + wide / 2 - inRow_ / 2) * pitch;
+    const x = ((at % perRow) + wide / 2 - perRow / 2) * pitch;
     out.push({ item, x, y, width: wide * pitch });
   }
   return out;
