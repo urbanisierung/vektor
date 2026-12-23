@@ -23,10 +23,12 @@ export interface Item {
   join: ";" | "&&" | "||";
   /** Ended by `&`. */
   background?: boolean;
+  /** `for name in words; do body; done`; `pipeline` is empty then. */
+  loop?: { name: string; words: Word[]; body: Item[] };
 }
 
 export class SyntaxFault extends Error {}
-/** A here-document whose last line has not come yet. */
+/** A here-document or a loop whose last line has not come yet. */
 export class Unfinished extends SyntaxFault {}
 
 const near = (token: string) => new SyntaxFault(`syntax error near unexpected token \`${token}'`);
@@ -200,17 +202,74 @@ function tokens(line: string): Token[] {
   return out;
 }
 
-export function parse(line: string): Item[] {
+/** The word as typed, when it is plain: keywords are never quoted. */
+const plain = (token: Token | undefined): string | null =>
+  token && "word" in token && token.word.length === 1 && !token.word[0]!.quoted
+    ? token.word[0]!.value
+    : null;
+
+const unclosed = () => new Unfinished("syntax error: unexpected end of file");
+
+/** The rest of a `for` from the word after it; returns the index of its `done`. */
+function forLoop(all: Token[], at: number): [NonNullable<Item["loop"]>, number] {
+  let i = at;
+  const newlines = () => {
+    for (let t = all[i]; t && "op" in t && t.op === "\n"; t = all[++i]);
+  };
+  const expected = (what: string) => {
+    const token = all[i];
+    if (!token) throw unclosed();
+    if (plain(token) !== what) throw near("op" in token ? token.op : (plain(token) ?? "for"));
+    i++;
+  };
+  const name = plain(all[i]);
+  if (name === null || !/^[A-Za-z_]\w*$/.test(name)) {
+    if (!all[i]) throw unclosed();
+    throw near(name ?? "for");
+  }
+  i++;
+  newlines();
+  expected("in");
+  const words: Word[] = [];
+  for (let t = all[i]; t && "word" in t; t = all[++i]) words.push(t.word);
+  const separator = all[i];
+  if (!separator) throw unclosed();
+  if (!("op" in separator) || (separator.op !== ";" && separator.op !== "\n"))
+    throw near("op" in separator ? separator.op : "for");
+  i++;
+  newlines();
+  expected("do");
+  const [body, done] = list(all, i, true);
+  return [{ name, words, body }, done];
+}
+
+/** Commands up to the end, or up to the `done` of a loop, whose index comes back. */
+function list(all: Token[], from: number, inLoop: boolean): [Item[], number] {
   const items: Item[] = [];
   let join: Item["join"] = ";";
   let pipeline: Command[] = [];
   let command: Command = { words: [], redirects: [] };
   const empty = () => command.words.length === 0 && command.redirects.length === 0;
-  const all = tokens(line);
-  for (let i = 0; i < all.length; i++) {
+  let i = from;
+  let closed = false;
+  for (; i < all.length; i++) {
     const token = all[i]!;
     if ("word" in token) {
-      command.words.push(token.word);
+      const first = empty() && pipeline.length === 0;
+      if (first && plain(token) === "for") {
+        const [loop, done] = forLoop(all, i + 1);
+        i = done;
+        const next = all[i + 1];
+        const op = next && "op" in next ? next.op : null;
+        if (next && op !== ";" && op !== "\n" && op !== "&&" && op !== "||")
+          throw near(op ?? plain(next) ?? "done");
+        items.push({ pipeline: [], join, loop });
+        join = op === "&&" || op === "||" ? op : ";";
+        if (next) i++;
+      } else if (first && inLoop && plain(token) === "done") {
+        closed = true;
+        break;
+      } else command.words.push(token.word);
       continue;
     }
     const { op, fd } = token;
@@ -240,11 +299,14 @@ export function parse(line: string): Item[] {
       }
     }
   }
+  if (inLoop && !closed) throw unclosed();
   if (!empty()) pipeline.push(command);
   else if (pipeline.length > 0 || join !== ";")
     throw new SyntaxFault("syntax error: unexpected end of file");
   if (pipeline.length > 0) items.push({ pipeline, join });
-  return items;
+  return [items, i];
 }
+
+export const parse = (line: string): Item[] => list(tokens(line), 0, false)[0];
 
 const text = (value: string): Part => ({ type: "text", value, quoted: false });

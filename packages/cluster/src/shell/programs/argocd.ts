@@ -121,6 +121,15 @@ function get(app: Json): string {
   return out;
 }
 
+function history(app: Json): string {
+  const rows = (app.status?.history ?? []).map((h: Json) => [
+    String(h.id),
+    `${String(h.deployedAt).replace("T", " ").replace("Z", "")} +0000 UTC`,
+    `${sources(app).targetRevision ?? "HEAD"} (${String(h.revision).slice(0, 7)})`,
+  ]);
+  return `SOURCE  ${sources(app).repoURL ?? ""}\n${table([["ID", "DATE", "REVISION"], ...rows])}`;
+}
+
 const SYNC_POLICIES: Record<string, object | null> = {
   auto: {},
   automated: {},
@@ -173,7 +182,7 @@ async function run(args: string[], context: Context): Promise<number> {
     );
     return 0;
   }
-  if (group !== "app" || !["list", "get", "sync", "diff", "set"].includes(verb ?? ""))
+  if (group !== "app" || !["list", "get", "sync", "diff", "set", "history"].includes(verb ?? ""))
     throw new Failure("", `unknown command "${words.slice(0, 2).join(" ")}" for "argocd"`);
   if (verb === "list") {
     print(list((await api(context, "GET", APPS)).items));
@@ -192,6 +201,7 @@ async function run(args: string[], context: Context): Promise<number> {
     app = await until(context, uri, (a) => !a.metadata.annotations?.["argocd.argoproj.io/refresh"]);
   }
   if (verb === "get") print(get(app));
+  else if (verb === "history") print(history(app));
   else if (verb === "diff") {
     const off = (app.status?.resources ?? []).filter((r: Json) => r.status === "OutOfSync");
     for (const r of off) {

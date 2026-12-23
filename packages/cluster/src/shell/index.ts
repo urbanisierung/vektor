@@ -21,9 +21,9 @@ export interface TerminalOptions {
   programs?: readonly Program[];
 }
 
-/** A here-document still lacks its last line. */
+/** A here-document or a `for` still lacks its last line. */
 const unfinished = (text: string): boolean => {
-  if (!text.includes("<<")) return false;
+  if (!text.includes("<<") && !/(^|[;&|\n])\s*for(\s|$)/.test(text)) return false;
   try {
     parse(text);
     return false;

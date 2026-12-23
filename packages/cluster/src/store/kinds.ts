@@ -90,6 +90,15 @@ const TABLE: Record<string, Row[]> = {
     ["CronJob", "cronjobs", "cj", work.CRONJOB, { all: true, sub: "status" }],
     ["Job", "jobs", "", work.JOB, { all: true, sub: "status" }],
   ],
+  "certificates.k8s.io/v1": [
+    [
+      "CertificateSigningRequest",
+      "certificatesigningrequests",
+      "csr",
+      rest.CREATED_AT,
+      { ...C, sub: "approval,status" },
+    ],
+  ],
   "coordination.k8s.io/v1": [["Lease", "leases", "", rest.LEASE]],
   "discovery.k8s.io/v1": [["EndpointSlice", "endpointslices", "", rest.ENDPOINTSLICE]],
   "networking.k8s.io/v1": [

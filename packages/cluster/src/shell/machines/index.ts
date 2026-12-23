@@ -150,7 +150,7 @@ External Secrets cannot sync while Vault is sealed. The apps notice later. That 
     programs: node(),
   }),
   legacy: () => ({
-    motd: "\x1b[32mTOASTMASTER-2000 MAINTENANCE TERMINAL\nUPTIME: 1987 DAYS. DO NOT TOUCH.\nHOME OF KEVIN (LEFT 2021).\x1b[0m\n",
+    motd: "\x1b[32mTOASTMASTER-2000 MAINTENANCE TERMINAL\nUPTIME: 1987 DAYS. DO NOT TOUCH.\nHOME OF KEVIN (LEFT 2021).\x1b[0m\nkubectl here is only you, with your rights. What this machine has of its own: the tapes (ls /srv/tape).\n",
     files: {
       ...shared,
       ...REPO_FILES,

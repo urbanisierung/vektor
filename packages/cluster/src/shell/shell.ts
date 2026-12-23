@@ -3,7 +3,7 @@ import { Files, resolvePath } from "@vektor/kubectl";
 import type { Cluster, TerminalIo } from "../api";
 import { type Forwarded, forwardsOf } from "./attach";
 import { expand, type Scope } from "./expand";
-import { type Command, parse, SyntaxFault, type Word } from "./parse";
+import { type Command, type Item, parse, SyntaxFault, type Word } from "./parse";
 import type { Session } from "./session";
 import type { Builtin, Context } from "./types";
 
@@ -103,19 +103,36 @@ export class Shell {
   async script(line: string, streams: Streams): Promise<number> {
     try {
       this.report(streams);
-      for (const { pipeline, join, background } of parse(line)) {
-        if (join === "&&" && this.status !== 0) continue;
-        if (join === "||" && this.status === 0) continue;
-        if (background) await this.start(pipeline, streams);
-        else this.status = await this.run(pipeline, streams);
-        if (streams.signal?.aborted) return this.status;
-      }
+      await this.items(parse(line), streams);
     } catch (error) {
       if (!(error instanceof SyntaxFault)) throw error;
       streams.err(`bash: ${error.message}\n`);
       this.status = 2;
     }
     return this.status;
+  }
+
+  private async items(items: readonly Item[], streams: Streams): Promise<void> {
+    for (const { pipeline, join, background, loop } of items) {
+      if (join === "&&" && this.status !== 0) continue;
+      if (join === "||" && this.status === 0) continue;
+      if (loop) await this.loop(loop, streams);
+      else if (background) await this.start(pipeline, streams);
+      else this.status = await this.run(pipeline, streams);
+      if (streams.signal?.aborted) return;
+    }
+  }
+
+  private async loop({ name, words, body }: NonNullable<Item["loop"]>, streams: Streams) {
+    const scope = this.scope(streams);
+    const values: string[] = [];
+    for (const word of words) values.push(...(await expand(word, scope)));
+    if (values.length === 0) this.status = 0;
+    for (const value of values) {
+      this.vars.set(name, value);
+      await this.items(body, streams);
+      if (streams.signal?.aborted) return;
+    }
   }
 
   private run(pipeline: readonly Command[], streams: Streams): Promise<number> {

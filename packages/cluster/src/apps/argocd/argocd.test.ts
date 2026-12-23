@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import type { Cluster } from "../../api";
-import { baseline, kubectl } from "../../testing";
+import { createTerminal } from "../../shell";
+import { baseline, kubectl, kubectlProgram } from "../../testing";
 
 test("at second 0 and later all applications are Synced and Healthy", async () => {
   const c = baseline();
@@ -93,4 +94,27 @@ spec:
   await kubectl(c, "delete app toastmaster-2000 -n argocd --wait=false");
   c.advance(10);
   expect(c.get("legacy/deployment/toastmaster-2000")).toBeUndefined();
+});
+
+test("argocd app history lists what was synced", async () => {
+  const c = baseline();
+  c.advance(60);
+  const terminal = createTerminal({
+    cluster: c,
+    kubectl: await kubectlProgram(),
+    user: "admin",
+    host: "bastion",
+  });
+  let out = "";
+  const run = async (line: string) => {
+    out = "";
+    await terminal.run(line, { write: (_, t) => (out += t) });
+    return out;
+  };
+  expect(await run("argocd app history mailer")).toMatch(/^SOURCE +\S+\nID +DATE +REVISION\n/);
+  c.patch("argocd/application/mailer", { operation: { sync: { revision: "HEAD" } } });
+  c.advance(30);
+  expect(await run("argocd app history mailer")).toMatch(
+    /\n0 +2026-\d\d-\d\d \d\d:\d\d:\d\d \+0000 UTC +\S+ \([0-9a-f]{7}\)\n/,
+  );
 });

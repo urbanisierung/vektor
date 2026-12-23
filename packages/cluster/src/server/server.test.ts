@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import type { Cluster } from "../api";
-import { kubectl, small } from "../testing";
+import { baseline, kubectl, small } from "../testing";
 
 const POD = `apiVersion: v1
 kind: Pod
@@ -293,4 +293,10 @@ test("version, health and what is not there", async () => {
   expect(
     plain.body.resources.find((r: { name: string }) => r.name === "deployments"),
   ).toMatchObject({ kind: "Deployment", shortNames: ["deploy"] });
+});
+
+test("certificate signing requests exist, and nobody has asked", async () => {
+  const { code, out } = await kubectl(baseline(), "get csr");
+  expect(out).toContain("No resources found");
+  expect(code).toBe(0);
 });

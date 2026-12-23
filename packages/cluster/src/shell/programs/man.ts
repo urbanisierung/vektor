@@ -70,7 +70,7 @@ const PAGES: Record<string, Page> = {
   argocd: [
     "control an Argo CD server",
     "argocd [command]",
-    ["app list, app get APP, app diff APP", "app sync APP"],
+    ["app list, app get APP, app diff APP", "app sync APP, app history APP"],
     "Your manual hotfix has 3 minutes to live. Argo CD is counting.",
   ],
   openssl: [
