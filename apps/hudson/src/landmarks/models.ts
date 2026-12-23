@@ -1,5 +1,6 @@
 /** All landmarks that have a model. */
 import { brooklynBridge } from "./brooklyn-bridge";
+import { georgeWashingtonBridge } from "./george-washington-bridge";
 import type { Model } from "./kit/model";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
@@ -11,4 +12,5 @@ export const MODELS: readonly Model[] = [
   manhattanArch,
   williamsburgBridge,
   verrazzanoBridge,
+  georgeWashingtonBridge,
 ];
