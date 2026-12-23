@@ -164,3 +164,26 @@ fn a_bot_crosses_the_valley() {
         assert!(there, "{from} to {}: {:?}", goal.name, world.hero);
     }
 }
+
+#[test]
+fn streams_run_down_the_valley() {
+    let land = &VALLEY.land;
+    let (mut seen, mut still) = (0, 0);
+    for pair in land.banks.windows(2) {
+        let at = pair[0].at;
+        // Where two streams meet, the nearest point may belong to the other.
+        if pair[1].first || !pair[0].wet || land.water(at.x, at.y) != Some(pair[0].level) {
+            continue;
+        }
+        let way = land.flow(at.x, at.y);
+        if way.length() < 0.5 {
+            // The tarn and the lake stand still.
+            still += 1;
+            continue;
+        }
+        assert!(way.dot((pair[1].at - at).normalize()) > 0.5, "{at}");
+        seen += 1;
+    }
+    assert!(seen > 100 && still < seen / 10, "{seen} {still}");
+    assert_eq!(land.flow(-900.0, -900.0), Default::default());
+}
