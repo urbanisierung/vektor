@@ -82,12 +82,36 @@ export function turned(
 export function rod(m: Mesher, a: V3, b: V3, r: number, segments = 8): void {
   const l = Math.hypot(...sub(b, a));
   const e = Math.min(r * 0.25, l / 4);
-  turned(m, a, sub(b, a), [[0, 0], [0, r - e], [e, r], [l - e, r], [l, r - e], [l, 0]], segments);
+  turned(
+    m,
+    a,
+    sub(b, a),
+    [
+      [0, 0],
+      [0, r - e],
+      [e, r],
+      [l - e, r],
+      [l, r - e],
+      [l, 0],
+    ],
+    segments,
+  );
 }
 
 /** The head of a bolt or rivet on a surface that faces `out`. */
 export function rivet(m: Mesher, at: V3, out: V3, r = 0.012, segments = 6): void {
-  turned(m, at, out, [[-0.002, r * 1.05], [r * 0.45, r * 0.9], [r * 0.75, r * 0.45], [r * 0.8, 0]], segments);
+  turned(
+    m,
+    at,
+    out,
+    [
+      [-0.002, r * 1.05],
+      [r * 0.45, r * 0.9],
+      [r * 0.75, r * 0.45],
+      [r * 0.8, 0],
+    ],
+    segments,
+  );
 }
 /** `n` of them from `a` to `b`. */
 export function rivets(m: Mesher, a: V3, b: V3, n: number, out: V3, r?: number): void {
@@ -113,7 +137,10 @@ export function ring(
     Array.from({ length: n }, (_, k) => {
       const a = ((k + (teeth ? 0.5 * (k % 2 ? -0.35 : 0.35) : 0)) / n) * Math.PI * 2;
       const q = r - (k % 4 > 1 ? cut : 0);
-      return add(add(at, scale(t, along)), add(scale(e1, Math.cos(a) * q), scale(e2, Math.sin(a) * q)));
+      return add(
+        add(at, scale(t, along)),
+        add(scale(e1, Math.cos(a) * q), scale(e2, Math.sin(a) * q)),
+      );
     });
   const h = thick / 2;
   const [low, high] = [circle(inner, -h, 0), circle(inner, h, 0)];
@@ -132,16 +159,36 @@ export function wheel(
   const { teeth = 0, spokes = 5, rim = r * 0.18, hub = r * 0.22, segments = 24 } = look;
   ring(m, at, axis, r - rim, r, thick, teeth, segments);
   const h = thick * 0.8;
-  turned(m, at, axis, [[-h, 0], [-h, hub * 0.8], [-h * 0.7, hub], [h * 0.7, hub], [h, hub * 0.8], [h, 0]], 10);
+  turned(
+    m,
+    at,
+    axis,
+    [
+      [-h, 0],
+      [-h, hub * 0.8],
+      [-h * 0.7, hub],
+      [h * 0.7, hub],
+      [h, hub * 0.8],
+      [h, 0],
+    ],
+    10,
+  );
   const t = unit(axis);
   const [e1, e2] = across(t);
   for (let i = 0; i < spokes; i++) {
     const a = ((i + 0.25) / spokes) * Math.PI * 2;
     const d = add(scale(e1, Math.cos(a)), scale(e2, Math.sin(a)));
-    beam(m, add(at, scale(d, hub * 0.8)), add(at, scale(d, r - rim * 0.8)), thick * 0.6, hub * 0.55, {
-      up: cross(t, d),
-      taper: 0.75,
-    });
+    beam(
+      m,
+      add(at, scale(d, hub * 0.8)),
+      add(at, scale(d, r - rim * 0.8)),
+      thick * 0.6,
+      hub * 0.55,
+      {
+        up: cross(t, d),
+        taper: 0.75,
+      },
+    );
   }
 }
 
@@ -167,7 +214,13 @@ export function curve(points: readonly V3[], parts = 5): V3[] {
 }
 
 /** A blade along `path`: `edge` points from the back to the sharp side, `wide` its width at 0..1 of the way. */
-export function blade(m: Mesher, path: readonly V3[], edge: V3, wide: (t: number) => number, thick = 0.008): void {
+export function blade(
+  m: Mesher,
+  path: readonly V3[],
+  edge: V3,
+  wide: (t: number) => number,
+  thick = 0.008,
+): void {
   const last = path.length - 1;
   const rows = path.map((p, i) => {
     const t = unit(sub(path[Math.min(i + 1, last)]!, path[Math.max(i - 1, 0)]!));
@@ -190,12 +243,20 @@ export function blade(m: Mesher, path: readonly V3[], edge: V3, wide: (t: number
 }
 
 /** A coil from `a` to `b`. */
-export function spring(m: Mesher, a: V3, b: V3, r: number, coils: number, wire: number, segments = 5): void {
+export function spring(
+  m: Mesher,
+  a: V3,
+  b: V3,
+  r: number,
+  coils: number,
+  wire: number,
+  segments = 4,
+): void {
   const [e1, e2] = across(sub(b, a));
-  const n = coils * 8;
+  const n = coils * 6;
   m.pipe(
     Array.from({ length: n + 1 }, (_, i) => {
-      const w = (i / 8) * Math.PI * 2;
+      const w = (i / 6) * Math.PI * 2;
       return add(mix(a, b, i / n), add(scale(e1, Math.cos(w) * r), scale(e2, Math.sin(w) * r)));
     }),
     wire,
@@ -230,7 +291,10 @@ export function chain(m: Mesher, path: readonly V3[], size = 0.06, wire = size *
         });
       });
       rows.push(rows[0]!);
-      const turns = dot(cross(sub(rows[0]![1]!, rows[0]![0]!), sub(rows[1]![0]!, rows[0]![0]!)), sub(loop[0]!, at));
+      const turns = dot(
+        cross(sub(rows[0]![1]!, rows[0]![0]!), sub(rows[1]![0]!, rows[0]![0]!)),
+        sub(loop[0]!, at),
+      );
       if (turns < 0) for (const row of rows) row.reverse();
       m.grid(rows, true);
     }
@@ -239,7 +303,13 @@ export function chain(m: Mesher, path: readonly V3[], size = 0.06, wire = size *
 }
 
 /** A curved sheet of metal: `at(u, v)` for 0..1 each, `thick` inwards. Outside is d/du x d/dv. */
-export function sheet(m: Mesher, at: (u: number, v: number) => V3, nu: number, nv: number, thick = 0.008): void {
+export function sheet(
+  m: Mesher,
+  at: (u: number, v: number) => V3,
+  nu: number,
+  nv: number,
+  thick = 0.008,
+): void {
   const front = Array.from({ length: nv + 1 }, (_, j) =>
     Array.from({ length: nu + 1 }, (_, i) => at(i / nu, j / nv)),
   );
@@ -256,7 +326,10 @@ export function sheet(m: Mesher, at: (u: number, v: number) => V3, nu: number, n
     ...rows[0]!,
     ...rows.slice(1).map((r) => r[nu]!),
     ...rows[nv]!.slice(0, -1).reverse(),
-    ...rows.slice(1, -1).map((r) => r[0]!).reverse(),
+    ...rows
+      .slice(1, -1)
+      .map((r) => r[0]!)
+      .reverse(),
   ];
   m.grid([around(back), around(front)], true);
 }
@@ -268,7 +341,18 @@ export function weight(m: Mesher, at: V3, r: number, h: number, segments = 14): 
     m,
     [top[0], top[1] - h, top[2]],
     [0, 1, 0],
-    [[0, 0], [0, r * 0.9], [r * 0.1, r], [h * 0.3, r], [h * 0.32, r * 0.93], [h * 0.38, r * 0.93], [h * 0.4, r], [h - r * 0.4, r], [h, r * 0.45], [h, 0]],
+    [
+      [0, 0],
+      [0, r * 0.9],
+      [r * 0.1, r],
+      [h * 0.3, r],
+      [h * 0.32, r * 0.93],
+      [h * 0.38, r * 0.93],
+      [h * 0.4, r],
+      [h - r * 0.4, r],
+      [h, r * 0.45],
+      [h, 0],
+    ],
     segments,
   );
   ring(m, add(top, [0, r * 0.25, 0]), [0, 0, 1], r * 0.22, r * 0.36, r * 0.14, 0, 8);
@@ -286,10 +370,14 @@ export function straw(m: Mesher, at: V3, r: number, stalks: number, seed = 1, fl
     const point = (t: number): V3 => {
       const w = a + arc * (t - 0.5);
       const q = r * reach * (1 + (loose - 1) * t * t);
-      return add(at, [Math.cos(w) * q, r * (high + 0.3 * flat * (reach - 0.5) + (c(5) - 0.5) * 0.4 * t), Math.sin(w) * q]);
+      return add(at, [
+        Math.cos(w) * q,
+        r * (high + 0.3 * flat * (reach - 0.5) + (c(5) - 0.5) * 0.4 * t),
+        Math.sin(w) * q,
+      ]);
     };
     const path = [point(0), point(0.5), point(1)];
-    const wide: V3 = scale(unit([c(6) - 0.5, 1, c(7) - 0.5]), 0.0035 + 0.003 * c(8));
+    const wide: V3 = scale(unit([c(6) - 0.5, 1, c(7) - 0.5]), 0.0016 + 0.0016 * c(8));
     const [one, two] = [path.map((p) => add(p, wide)), path.map((p) => sub(p, wide))];
     m.grid([one, two]);
     m.grid([two, one]);

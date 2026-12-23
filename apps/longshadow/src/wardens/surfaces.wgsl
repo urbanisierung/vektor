@@ -34,10 +34,10 @@ fn wd_ash(uv: vec2f, px: f32) -> Surf {
   let split = (1.0 - smoothstep(0.0, 0.045, lines)) * smoothstep(0.05, 0.4, noise(uv, vec2i(9, 4), 747u));
   let c = worley(uv, vec2i(17), 748u);
   let lichen = (1.0 - smoothstep(0.1, 0.34, c.f1 + 0.25 * fibre)) * step(0.8, c.rand.z);
-  let grey = mix(vec3f(0.2, 0.175, 0.145), vec3f(0.37, 0.345, 0.305), clamp(0.5 + 0.6 * ring + 0.5 * big, 0.0, 1.0));
-  let warm = mix(grey, vec3f(0.33, 0.215, 0.115), 0.6 * smoothstep(0.0, 0.45, -big));
+  let grey = mix(vec3f(0.115, 0.088, 0.062), vec3f(0.245, 0.205, 0.155), clamp(0.5 + 0.6 * ring + 0.5 * big, 0.0, 1.0));
+  let warm = mix(grey, vec3f(0.2, 0.115, 0.055), 0.7 * smoothstep(0.0, 0.45, -big));
   var tint = warm * (0.88 + 0.28 * fibre) * (1.0 - 0.8 * split);
-  tint = mix(tint, vec3f(0.36, 0.38, 0.24), 0.65 * lichen);
+  tint = mix(tint, vec3f(0.26, 0.28, 0.16), 0.65 * lichen);
   return Surf(tint, 0.5, 0.5 * ring + 0.45 * fibre - 2.4 * split + 0.6 * lichen, 0.84 + 0.1 * split, 1.0 - 0.5 * split);
 }
 

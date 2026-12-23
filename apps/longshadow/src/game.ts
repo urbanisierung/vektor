@@ -8,6 +8,7 @@ import { createCamera } from "./play/camera";
 import { createSky } from "./sky";
 import { createStory } from "./story";
 import { createSurfaces } from "./surfaces";
+import { createWardens } from "./wardens";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -42,6 +43,8 @@ export async function create(
     createLand(engine, valley),
     createPlaces(engine, sim, valley),
     createPeople(engine, sim, valley),
+    // After the people: they start the frame's list of lights.
+    createWardens(engine, sim, valley),
   ];
   const canvas = document.getElementById("view")!;
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
