@@ -21,7 +21,8 @@ const LOOKS: readonly [Rgb, number][] = [
   [[0.05, 0.05, 0.055], 0.85],
 ];
 
-export async function createGround(engine: Engine, city: City): Promise<void> {
+/** Returns the map's cover, see `Area`. */
+export async function createGround(engine: Engine, city: City): Promise<Uint8Array> {
   const bytes = await unpack(await fetch(new URL("land.bin", document.baseURI)));
   city.land(bytes);
   const { heights: coarse, cover } = readLand(bytes);
@@ -47,4 +48,5 @@ export async function createGround(engine: Engine, city: City): Promise<void> {
       (look) => engine.addMaterial(look),
     ),
   });
+  return cover;
 }

@@ -101,12 +101,16 @@ fn show(id: u32, at: vec3f, dir: vec2f, moved: f32, size: f32, key: u32) {
       break;
     }
   }
-  // Head lamps towards you, tail lamps away from you.
-  if frame.night > 0.02 && thing.shapes.w != NONE && far <= thing.to.w {
+  // Head lamps towards you, tail lamps away from you. Far off only some are lit, and they fade: else the
+  // lamps of whole boroughs, each at least a pixel, run together into one carpet.
+  if frame.night > 0.02 && thing.shapes.w != NONE && far <= thing.to.w
+    && hash(key, 17u) < mix(1.0, 0.22, smoothstep(900.0, 4500.0, far)) {
     let ahead = dot(dir, away.xz) > 0.0;
     let end = dir * select(-2.3, 2.3, ahead) * size;
     let tone = select(0x0a14ffu, 0xd2ecffu, ahead);
-    emit(thing.shapes.w, Instance(at.x + end.x, at.y + 0.75, at.z + end.y, tone, dir, moved, size));
+    // Tail lamps are the weaker ones.
+    let bright = select(0.45, 1.0, ahead) * (1.0 - 0.85 * smoothstep(2000.0, thing.to.w, far));
+    emit(thing.shapes.w, Instance(at.x + end.x, at.y + 0.75, at.z + end.y, tone, dir, moved, bright));
   }
 }
 

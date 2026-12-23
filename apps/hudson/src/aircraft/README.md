@@ -33,3 +33,11 @@ pnpm shot /tmp/a.png "shot=own&hangar&ticks=4&settle=4&tier=high&cam=-5,1.2,-5&l
 `cam` and `look` are in the aircraft's axes, `fov=` in degrees, `inside=1` makes it the cockpit. `x=` roll and `y=` pitch -1..1, `yaw=` rudder and `pitch=`
 throttle up to 90, `buttons=2` flaps (with `ticks=150`), `hour=`, `sky=rain` and the rest of `weather.ts`, `sun=` degrees up, `from=` its bearing.
 One still at a time per session: they use every core. `tier=low` is quicker, `tier=high` is what counts.
+
+## Cockpits
+
+`cockpit/` is the kit. A cockpit lays out its panel in a `frame`, lists its dials (`DIALS.airspeed([a, b], radius)`, ...),
+cuts holes of `radius + HOLE` into its panel face, and calls `createInstruments({ build, rig, materials }, frame, dials)`;
+`createCompass` and `createMap` (moving map, `World.cover`) stand alone. `createBuild(rig)` collects meshes by material and
+joint; `panel.ts` has knobs, switches, screws, engraved letters. `materials` is an `InstrumentMaterials`, see
+`kite/cabin-materials.ts`. The sheet of faces is full (12 dials and the compass strip): another face takes a second layer.

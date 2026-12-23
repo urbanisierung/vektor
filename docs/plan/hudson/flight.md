@@ -32,3 +32,14 @@ flat ones carry it.
 - An autopilot that flies any route without touching anything: for the tour, for `?bench` and for the test that every task can be done.
 
 Limits: a tick 0.3 ms, taking in a tile 1.5 ms, state under 1 KB. Example `cargo run --release -p hudson --example tour` flies every task and prints the result.
+
+## How it is (F0 to F4 done)
+
+- `wing.rs` Kite and Heron, `floats.rs`, `wasp.rs`: forces. `body.rs`: moves, stands on legs, touches. `assist.rs`: easy flight, and the way
+  around buildings (walks the curve ahead for 8 s). `pilot.rs`: autopilot. `tasks.rs`: tasks as data and marks. `air.rs`, `traffic.rs`, `surface.rs`.
+- Numbers against the handbook: `tests/flight.rs`. Every task with every aircraft, towers, JFK, roofs in the real city: `tests/new_york.rs`.
+  See them: `cargo test --release -p hudson --test new_york every_task -- --nocapture`. It stands in for the example `tour`.
+- Measured natively: a tick 15 to 25 µs, at worst 0.1 ms; the largest tile about 1.2 ms. Not timed in a browser.
+- `landmarks.bin` (format: `boxes.rs`) is not made yet: until then bridges cannot be touched. The tests read it from `packages/newyork/data` once it is there.
+- Runways are the list in `surface.rs`: a tile holds only the roads that begin in it.
+- The land's heights have bumps of ships and cranes at the shore, one of 38 m at the end of LaGuardia's runway 22; the task uses 13.

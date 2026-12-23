@@ -154,6 +154,13 @@ describe("trafficOf", () => {
     const second = lanes.find((r) => r.to[2] - r.from[2] > 50)!;
     expect(second.s).toBeCloseTo(ox + 200, 1);
   });
+  it("drives at the map's height on bridges", () => {
+    const up = tile([east({ kind: 3, width: 6, level: 1, way: 1 })]);
+    up.roads.height.set([400, 420]);
+    const [first] = read(trafficOf(up, 0, 0, land(), true));
+    expect(first!.from[1]).toBeCloseTo(40.1, 2);
+    expect(first!.to[1]).toBeCloseTo(42.1, 2);
+  });
   it("puts trains only on elevated rail, and lifts bridges", () => {
     expect(trafficOf(rail(0), 0, 0, land(), true).data.length).toBe(0);
     const up = read(trafficOf(rail(2), 0, 0, land(), true));
