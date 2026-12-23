@@ -218,3 +218,33 @@ export const whitestone: Model = suspended(
   faired,
   4,
 );
+
+/** The Robert F. Kennedy Bridge's span over the East River, 1936: square-shouldered towers with stepped saddle houses. */
+export const triborough: Model = suspended(
+  "triborough",
+  { x: 14.6, low: 3, gap: 11, sag: 6, radius: 0.3, road: 26 },
+  (deck) => {
+    const y = deck.y(deck.stations[1]!);
+    return {
+      top: 96,
+      x: 14.6,
+      foot: [5.4, 9],
+      head: [4.2, 6.4],
+      // A strut with a flat arch on top, one halfway up, one under the deck.
+      struts: [
+        [77, 81, 87],
+        [y + 19, y + 21.5, y + 24.5],
+        [y - 17, y - 13, y - 8],
+      ],
+      // The saddle's house, stepped.
+      cap: [
+        [6, 8.6, 1.6],
+        [5, 7.2, 1.8],
+        [3.8, 5.8, 1.8],
+        [2.4, 4, 1.6],
+      ],
+    };
+  },
+  stiffened(12.8, 6),
+  7,
+);
