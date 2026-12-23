@@ -240,6 +240,25 @@
 .hud .self .cloak.active b {
   color: var(--accent);
 }
+.hud .self .seen svg {
+  width: 16px;
+  height: 10px;
+  margin-right: 6px;
+  fill: none;
+  stroke: currentcolor;
+}
+.hud .self .seen.full,
+.hud .self .seen.full span {
+  color: var(--alarm);
+}
+.hud .self .seen.full .bar i {
+  background: var(--alarm);
+}
+.hud .team p {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
 
 /* Feed, hint, banner */
 .hud .feed {
@@ -281,8 +300,12 @@
   padding: 8px 16px;
   font-size: 14px;
 }
+.hud:not([data-role="security"]) .hint {
+  max-width: max(240px, calc(100% - 720px));
+}
 .hud[data-role="security"] .hint {
-  bottom: calc(var(--edge) + 70px);
+  bottom: calc(var(--edge) + 50px);
+  max-width: max(300px, calc(100% - 420px));
 }
 .hud .banner {
   position: absolute;
@@ -450,16 +473,22 @@
 }
 .hud .charge {
   translate: -50% 32px;
-  display: grid;
-  justify-items: center;
-  gap: 5px;
   font-size: 10px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   text-shadow: 0 0 4px #000;
 }
-.hud .charge .bar {
-  width: 64px;
+.hud .charge {
+  display: grid;
+  grid-template-columns: 40px 64px 56px;
+  align-items: center;
+  gap: 8px;
+}
+.hud .charge em {
+  font-style: normal;
+}
+.hud .charge.emp {
+  translate: -50% 50px;
 }
 .hud .charge.ready {
   color: var(--guard);
@@ -1197,4 +1226,19 @@
     animation: none;
     opacity: 1;
   }
+}
+
+/* A moment of noise while the picture changes over */
+.hud .static {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgb(10 12 16 / 85%) 0 2px,
+      rgb(150 165 185 / 70%) 2px 3px,
+      rgb(30 36 46 / 80%) 3px 7px
+    ),
+    #11151c;
+  opacity: 0.85;
 }

@@ -82,5 +82,5 @@ export function tally(floats: Float32Array, words: Uint32Array) {
     if (state !== DroneState.absent) drones++;
     if (state === DroneState.escaped) escaped++;
   }
-  return { drones, escaped, needed: Math.ceil(drones / 2) };
+  return { drones, escaped, needed: words[Match.needed] || Math.ceil(drones / 2) };
 }

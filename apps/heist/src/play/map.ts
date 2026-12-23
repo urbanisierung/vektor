@@ -230,7 +230,7 @@ export function createMap(root: HTMLElement, sim: Sim) {
       g.addEventListener("click", () => (ui.node = 1 + TURRETS + i));
       return { g, move: mover(g), state: -1 };
     });
-    const terminals = Array.from({ length: TERMINALS }, (_e, i) => {
+    const stands = Array.from({ length: TERMINALS }, (_e, i) => {
       const { g, turning } = marker("terminal", LETTERS[i]!);
       const size = 2 * unit;
       svg(turning, "rect", {
@@ -260,7 +260,7 @@ export function createMap(root: HTMLElement, sim: Sim) {
     const pings = Array.from({ length: PINGS }, () =>
       svg(drawing, "circle", { class: "ping", r: 4 * unit }),
     );
-    return { figure, turrets, rovers, terminals, drones, pings, shown: true };
+    return { figure, turrets, rovers, terminals: stands, drones, pings, shown: true };
   });
 
   let nextPing = 0;

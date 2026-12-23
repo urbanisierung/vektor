@@ -1,4 +1,5 @@
 import type { Tier } from "@vektor/engine";
+import { Side as Sides } from "@vektor/heist-wasm";
 
 export const ACTIONS = [
   "forward",
@@ -22,13 +23,17 @@ export type Bindings = Record<Action, string[]>;
 
 export type Side = "any" | "drone" | "security";
 
+/** The option for `Sim.solo`. */
+export const sideOption = (side: Side): number =>
+  side === "security" ? Sides.security : side === "drone" ? Sides.drone : Sides.turns;
+
 export interface Settings {
   name: string;
   /** null keeps the engine's own choice. */
   tier: Tier | null;
   /** 0..1 */
   volume: number;
-  /** "any" plays a drone offline. */
+  /** "any" takes turns, flying first. */
   side: Side;
   /** 0 easy, 1 normal, 2 hard. */
   skill: number;

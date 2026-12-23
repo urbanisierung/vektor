@@ -15,9 +15,11 @@ import {
   GUNS_AT,
   Phase,
   Match,
+  turrets,
 } from "@vektor/heist-wasm";
 import { type Controls, createLook, type Session, type Sim } from "@vektor/shell";
 import { type Action, ACTIONS, type Bindings, type Settings } from "./settings";
+import { clampTurretYaw } from "./camera";
 import { createTouch, type TouchState } from "./touch";
 import { ui } from "./ui";
 
@@ -242,6 +244,7 @@ export function createControls(
   let muted = 0;
   let before = 0;
   let shownRole = -1;
+  let phase = -1;
   let mapOpen = false;
   let wheelAt = 0;
   const input: Held = { keys: devices.keys, mouse: 0, pad: null, muted: 0, touch: pad.state };
@@ -290,6 +293,7 @@ export function createControls(
     },
     { signal, passive: true },
   );
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
   ui.touch = matchMedia("(pointer: coarse)").matches;
 
   return {
@@ -322,14 +326,25 @@ export function createControls(
       if (now) ui.touch = false;
 
       const own = role();
-      if (own !== shownRole) {
+      // Sides change between rounds, and every round starts anew.
+      const current = sim.words[Match.phase]!;
+      const newRound = current !== phase && current === Phase.countdown;
+      phase = current;
+      if (own !== shownRole || newRound) {
         shownRole = own;
         ui.node = 0;
         ui.map = false;
         ui.onboard = false;
-        ui.yaw = sim.floats[sim.seat * SEAT_STRIDE + Seat.yaw]!;
-        ui.pitch = own === Role.security ? -0.4 : 0;
+        if (own === Role.security)
+          nodeAim(sim.floats, sim.floats[sim.seat * SEAT_STRIDE + Seat.node]!, ui);
+        else {
+          // In a new round the sim may still hold the last aim: the drones start looking ahead.
+          ui.yaw = newRound ? 0 : sim.floats[sim.seat * SEAT_STRIDE + Seat.yaw]!;
+          ui.pitch = 0;
+        }
       }
+      ui.aimed = true;
+      ui.zoom = own === Role.security && !ui.menuOpen && (look.buttons & 2) !== 0;
       if (!ui.menuOpen) {
         if (pressed & (1 << Pad.y)) act("view");
         if (pressed & (1 << Pad.back)) act("map");
@@ -351,7 +366,7 @@ export function createControls(
       if (ui.menuOpen && look.locked) look.unlock();
 
       const invert = settings.invertY ? -1 : 1;
-      look.sensitivity = MOUSE_LOOK * settings.sensitivity;
+      look.sensitivity = MOUSE_LOOK * settings.sensitivity * (ui.zoom ? 0.45 : 1);
       if (!ui.menuOpen && !session.paused) {
         const finger = TOUCH_LOOK * settings.sensitivity;
         const stick = settings.sensitivity * dt;
@@ -366,7 +381,11 @@ export function createControls(
       look.yaw = look.pitch = 0;
       pad.state.lookX = pad.state.lookY = 0;
       if (own === Role.security) node.update(dt, sim.floats, sim.seat);
-      const [min, max] = pitchLimits(own, sim.floats[sim.seat * SEAT_STRIDE + Seat.node]!);
+      const at = sim.floats[sim.seat * SEAT_STRIDE + Seat.node]!;
+      // A turret turns only so far: the aim must not run on past its stop.
+      if (own === Role.security && at < TURRETS && ui.node === 0)
+        ui.yaw = clampTurretYaw(ui.yaw, turrets[at]!.yaw);
+      const [min, max] = pitchLimits(own, at);
       ui.pitch = Math.max(min, Math.min(max, ui.pitch));
       pad.sync(!ui.menuOpen && ui.touch && sim.words[Match.phase] !== Phase.results);
     },

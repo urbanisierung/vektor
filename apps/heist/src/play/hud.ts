@@ -4,9 +4,6 @@ import {
   Match,
   Phase,
   Role,
-  Rover,
-  ROVER_STRIDE,
-  ROVERS_AT,
   Seat,
   SEAT_STRIDE,
   SEATS,
@@ -16,10 +13,12 @@ import {
   GUN_STRIDE,
   TURRETS,
   GUNS_AT,
+  doors,
+  HATCH,
 } from "@vektor/heist-wasm";
 import { nameOf, type Session, type Sim } from "@vektor/shell";
 import { NODES, nodeOperator } from "./controls";
-import { boundsOf, createMap } from "./map";
+import { createMap } from "./map";
 import { createProjector } from "./project";
 import { keyName, type Settings } from "./settings";
 import {
@@ -56,7 +55,9 @@ const TEMPLATE = `
   <div class="scan"></div>
   <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
   <div class="cross"><i></i><i></i><i></i><i></i></div>
-  <div class="charge"><div class="bar"><i></i></div><span></span></div>
+  <div class="charge"><span>Laser</span><div class="bar"><i></i></div><em></em></div>
+  <div class="charge emp"><span>EMP</span><div class="bar"><i></i></div><em></em></div>
+  <div class="static" hidden></div>
   <div class="tag"><b><s></s>REC</b><strong></strong><span class="code"></span></div>
 </div>
 <div class="fpv" hidden>
@@ -79,11 +80,13 @@ const TEMPLATE = `
 </section>
 <section class="team panel" aria-label="Drones">
   <h2>Drones</h2>
+  <p></p>
   <ul>${many(SEATS, () => `<li hidden><s></s><span></span><em></em></li>`)}</ul>
 </section>
 <section class="self panel" aria-label="Your drone" hidden>
   <div class="health"><span>Health</span><div class="bar"><i></i></div><b></b></div>
   <div class="cloak"><span>Cloak</span><div class="bar"><i></i></div><b></b></div>
+  <div class="seen"><span><svg viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5Q8-2 15 5Q8 12 1 5Z"/><circle cx="8" cy="5" r="2"/></svg>Seen</span><div class="bar"><i></i></div><b></b></div>
 </section>
 <ol class="nodes" aria-label="Turrets and rovers" hidden>
   ${many(NODES, (i) => `<li><button type="button"><b>${i < TURRETS ? i + 1 : `R${i - TURRETS + 1}`}</b></button></li>`)}
@@ -134,7 +137,10 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
     el.dataset["role"] = v === Role.security ? "security" : "drone";
   });
   const clock = text(q(".clock b"), clockText);
-  const alarmText = text(q(".alarm"), (v) => (v ? "Alert: doors locked" : "Normal"));
+  /** -1 calm, 0 alert, else seconds until the doors unlock. */
+  const alarmText = text(q(".alarm"), (v) =>
+    v < 0 ? "Normal" : v === 0 ? "Alert" : `Alert: doors locked ${v} s`,
+  );
   const alarm = flag(el, "alert");
   const notice = q(".notice");
   let shownNotice = "";
@@ -157,6 +163,11 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
     n >= NEEDED ? "Roof vent open" : `${n} of ${NEEDED} decrypted`,
   );
   const open = flag(q(".terminals"), "open");
+  const quota = q(".team p");
+  /** Drones that must escape, times 16, plus drones in the round. */
+  const escape = field((v) => {
+    quota.textContent = v >= 16 ? `${v >> 4} of ${v & 15} must escape` : "";
+  });
 
   const teamRows = all(".team li").map((li) => {
     const name = li.querySelector("span")!;
@@ -181,15 +192,27 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
     v < 0 ? "Active" : v > 100 ? "Ready" : v > 0 ? `${v}%` : "Charging",
   );
   const cloaked = flag(q(".cloak"), "active");
+  const seenBar = fill(q(".seen .bar i"));
+  const seenText = text(q(".seen b"), (v) => (v >= 100 ? "Spotted" : v > 0 ? `${v}%` : "Hidden"));
+  const seenFull = flag(q(".seen"), "full");
 
   const cameraHidden = hide(q(".camera"));
   const cameraName = text(q(".tag strong"), (n) =>
     n < TURRETS ? `CAM ${n + 1}` : `ROVER ${n - TURRETS + 1}`,
   );
   const code = text(q(".tag .code"), timecode);
-  const chargeBar = fill(q(".charge .bar i"));
-  const chargeText = text(q(".charge span"), (v) => (v ? "Ready" : "Charging"));
-  const charged = flag(q(".charge"), "ready");
+  /** Laser, then EMP. */
+  const weapons = all(".charge").map((node) => {
+    const bar = fill(node.querySelector<HTMLElement>(".bar i")!);
+    const state = text(node.querySelector("em")!, (v) => (v ? "Ready" : "Charging"));
+    const ready = flag(node, "ready");
+    return (value: number): void => {
+      bar(Math.round(value * 100));
+      state(+(value >= 1));
+      ready(+(value >= 1));
+    };
+  });
+  const staticHidden = hide(q(".static"));
 
   const fpvHidden = hide(q(".fpv"));
   const horizon = q<HTMLElement>(".horizon");
@@ -266,7 +289,7 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
     const device = v % 3; // 0 keys, 1 gamepad, 2 touch
     hint.textContent = security
       ? [
-          `Click to fire. Keys 1 to 0 or the wheel switch cameras. ${key(plan)} opens the floor plan.`,
+          `Click fires, ${key(special)} sends an EMP, right button zooms. Keys 1 to 0 or the wheel switch cameras, ${key(plan)} opens the floor plan.`,
           "RT fires. Bumpers switch cameras. View opens the floor plan.",
           "Drag to aim. Tap Fire. Map lets you pick a camera.",
         ][device]!
@@ -349,12 +372,12 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       },
     };
   });
-  const bounds = boundsOf(sim.solids, sim.solidCount);
-  /** The roof vent above the atrium. The sim does not export it: the middle of the roof. */
+  /** The roof vent above the atrium: the middle of the hatch. */
+  const hatch = doors[HATCH]!;
   const vent = {
-    x: (bounds.minX + bounds.maxX) / 2,
-    y: bounds.top,
-    z: (bounds.minZ + bounds.maxZ) / 2,
+    x: (hatch.min[0] + hatch.max[0]) / 2,
+    y: hatch.min[1],
+    z: (hatch.min[2] + hatch.max[2]) / 2,
   };
 
   let shown = false;
@@ -401,7 +424,8 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       clock(phase === Phase.countdown || phase === Phase.lobby ? ROUND_SECONDS : seconds);
       const alert = words[Match.alert]!;
       alarm(alert);
-      alarmText(alert);
+      const locked = Math.ceil(words[Match.lock]! / TICKS);
+      alarmText(locked > 0 ? locked : alert ? 0 : -1);
       if (session.notice !== shownNotice) {
         shownNotice = session.notice;
         notice.textContent = shownNotice;
@@ -412,13 +436,16 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       const count = decrypted(words);
       goal(count);
       open(+(count >= NEEDED));
+      let flyers = 0;
       for (let i = 0; i < SEATS; i++) {
         const row = teamRows[i]!;
         const drone = droneState(floats, words, i);
         row.hidden(+(drone === DroneState.absent));
         row.state(drone);
         row.own(+(i === sim.seat));
+        if (drone !== DroneState.absent) flyers++;
       }
+      escape(words[Match.needed]! * 16 + flyers);
 
       self(+(side !== Role.drone));
       if (side === Role.drone) {
@@ -431,6 +458,10 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
         cloakBar(active || ready >= 1 ? 100 : Math.round(ready * 100));
         cloakText(charge);
         cloaked(+active);
+        const seen = flying ? Math.round(floats[own + Seat.seen]! * 100) : 0;
+        seenBar(seen);
+        seenText(seen);
+        seenFull(+(seen >= 100));
       }
 
       const node = Math.min(floats[own + Seat.node]!, NODES - 1);
@@ -439,10 +470,9 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       if (security) {
         cameraName(node);
         code(Math.max(0, ROUND_SECONDS - seconds));
-        const ready = floats[GUNS_AT + node * GUN_STRIDE + Gun.ready]!;
-        chargeBar(Math.round(ready * 100));
-        chargeText(+(ready >= 1));
-        charged(+(ready >= 1));
+        weapons[0]!(floats[GUNS_AT + node * GUN_STRIDE + Gun.ready]!);
+        weapons[1]!(floats[GUNS_AT + node * GUN_STRIDE + Gun.emp]!);
+        staticHidden(+(ui.cut <= 0));
         for (let i = 0; i < NODES; i++) {
           const operator = nodeOperator(floats, i);
           nodeButtons[i]!(i === node ? 1 : operator && operator !== sim.seat + 1 ? 2 : 0);

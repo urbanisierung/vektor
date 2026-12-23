@@ -218,29 +218,31 @@ export function noise(n: number): number {
 
 // The drone. Origin in the middle of the collision sphere, nose towards -Z.
 
-/** Motors sit at (±ARM, ±ARM). */
-const ARM = 0.17;
-const HUB_Y = 0.05;
-const ROTOR = 0.1;
-const GIMBAL: V3 = [0, -0.028, -0.128];
+/** Motors and duct centres, FL FR RL RR. */
 const MOTORS: readonly (readonly [number, number])[] = [
-  [-ARM, -ARM],
-  [ARM, -ARM],
-  [-ARM, ARM],
-  [ARM, ARM],
+  [-0.172, -0.148],
+  [0.172, -0.148],
+  [-0.172, 0.164],
+  [0.172, 0.164],
 ];
+const DUCT = 0.087;
+/** The body's width against its drawing. */
+const WIDE = 1.14;
+const HUB_Y = 0.014;
+const ROTOR = 0.074;
+const GIMBAL: V3 = [0, -0.02, -0.17];
 
 interface Meshes {
-  white: Mesher;
-  grey: Mesher;
-  carbon: Mesher;
-  black: Mesher;
+  shell: Mesher;
+  matte: Mesher;
   metal: Mesher;
-  copper: Mesher;
+  duct: Mesher;
+  glass: Mesher;
   led: Mesher;
+  red: Mesher;
 }
 
-function screw(m: Mesher, x: number, y: number, z: number, r = 0.0032): void {
+function screw(m: Mesher, x: number, y: number, z: number, r: number): void {
   m.lathe(
     [
       [-0.002, r],
@@ -254,456 +256,390 @@ function screw(m: Mesher, x: number, y: number, z: number, r = 0.0032): void {
   );
 }
 
-function motor(p: Meshes, x: number, z: number): void {
-  p.black.lathe(
+/** A round-cornered bar from `a` to `b`, level, with its own width and height at both ends. */
+function spar(
+  m: Mesher,
+  a: V3,
+  b: V3,
+  wa: number,
+  ha: number,
+  wb: number,
+  hb: number,
+  around = 14,
+): void {
+  const d: V3 = [b[0] - a[0], 0, b[2] - a[2]];
+  const l = Math.hypot(d[0], d[2]);
+  const side: V3 = [d[2] / l, 0, -d[0] / l];
+  const rows = [0, 0.12, 0.5, 0.88, 1].map((t) => {
+    // Flared where it meets the body and the pod.
+    const flare = t === 0 || t === 1 ? 1.25 : 1;
+    const w = (wa + (wb - wa) * t) * flare;
+    const h = ha + (hb - ha) * t;
+    const c: V3 = [a[0] + d[0] * t, a[1] + (b[1] - a[1]) * t, a[2] + d[2] * t];
+    return Array.from({ length: around }, (_, k): V3 => {
+      const q = (k / around) * Math.PI * 2;
+      const x = Math.sign(Math.cos(q)) * Math.abs(Math.cos(q)) ** 0.6 * w;
+      const y = Math.sign(Math.sin(q)) * Math.abs(Math.sin(q)) ** 0.8 * h;
+      return [c[0] - side[0] * x, c[1] + y, c[2] - side[2] * x];
+    });
+  });
+  m.grid(rows, true);
+}
+
+/** One duct: a thin wall with a rounded inlet lip, the motor on three thin stators. */
+function duct(p: Meshes, x: number, z: number, front: boolean): void {
+  const R = DUCT;
+  p.duct.lathe(
     [
-      [-0.008, 0.001],
-      [-0.008, 0.018],
-      [0.001, 0.029],
-      [0.011, 0.029],
-      [0.013, 0.025],
-      [0.013, 0.001],
+      [-0.016, R - 0.0035],
+      [-0.011, R - 0.0005],
+      [0.012, R],
+      [0.019, R - 0.0015],
+      [0.0225, R - 0.0045],
+      [0.0215, R - 0.0078],
+      [0.016, R - 0.0098],
+      [0.002, R - 0.0092],
+      [-0.016, R - 0.0072],
+      [-0.018, R - 0.0053],
+      [-0.016, R - 0.0035],
     ],
-    20,
+    32,
     [x, 0, z],
     "y",
   );
-  // Stator: twelve coils that show through the bell's windows.
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    obox(
-      p.copper,
-      [x + c * 0.0165, 0.0215, z + s * 0.0165],
-      [0.0055, 0.0085, 0.0033],
-      0.0022,
-      [c, 0, s],
-      [0, 1, 0],
-      [-s, 0, c],
-    );
-  }
-  p.black.lathe(
+  // A hairline band around the lip.
+  torus(p.metal, [x, 0.0196, z], R - 0.0016, 0.0009, 32, 3);
+  p.matte.lathe(
     [
-      [0.012, 0.012],
-      [0.031, 0.012],
+      [-0.022, 0.001],
+      [-0.02, 0.013],
+      [-0.006, 0.019],
+      [0.005, 0.0185],
+      [0.008, 0.008],
+      [0.009, 0.001],
     ],
-    12,
+    18,
     [x, 0, z],
     "y",
   );
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    obox(
-      p.metal,
-      [x + c * 0.0255, 0.022, z + s * 0.0255],
-      [0.0017, 0.0095, 0.0042],
-      0.001,
-      [c, 0, s],
-      [0, 1, 0],
-      [-s, 0, c],
-    );
-  }
-  p.metal.lathe(
-    [
-      [0.03, 0.0235],
-      [0.03, 0.0275],
-      [0.036, 0.0272],
-      [0.041, 0.019],
-      [0.043, 0.008],
-      [0.043, 0.0045],
-      [0.056, 0.004],
-      [0.058, 0.001],
-    ],
-    24,
-    [x, 0, z],
-    "y",
-  );
-  // Ring guard on three struts.
-  torus(p.carbon, [x, 0.048, z], 0.108, 0.0034, 36, 6);
-  // Short light sleeves break up the ring.
-  for (let i = 0; i < 3; i++) {
-    const a = Math.atan2(z, x) + i * 2.1 - 2.1;
-    torus(p.grey, [x, 0.048, z], 0.108, 0.0043, 6, 8, [0, 0, 1], [1, 0, 0], [0, 1, 0], a, a + 0.3);
-  }
+  torus(p.metal, [x, 0.0045, z], 0.0186, 0.0011, 14, 3);
   const out = Math.atan2(z, x);
-  for (const turn of [-1.25, 0, 1.25]) {
-    const a = out + turn;
+  for (let i = 0; i < 3; i++) {
+    const a = out + Math.PI / 3 + (i * Math.PI * 2) / 3;
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    p.carbon.pipe(
-      [
-        [x + c * 0.022, 0.0, z + s * 0.022],
-        [x + c * 0.085, 0.008, z + s * 0.085],
-        [x + c * 0.107, 0.047, z + s * 0.107],
-      ],
-      0.0033,
-      6,
-    );
-    obox(
-      p.black,
-      [x + c * 0.108, 0.048, z + s * 0.108],
-      [0.006, 0.0065, 0.008],
+    spar(
+      p.matte,
+      [x + c * 0.014, -0.012, z + s * 0.014],
+      [x + c * (R - 0.007), -0.011, z + s * (R - 0.007)],
+      0.0032,
+      0.0022,
+      0.0028,
       0.002,
-      [c, 0, s],
-      [0, 1, 0],
-      [-s, 0, c],
+      7,
     );
   }
+  // Light along the outside of the guard, in the seat's colour.
+  const from = front ? out - 0.55 : out - 0.4;
+  const to = front ? out + 0.55 : out + 0.4;
+  torus(
+    p.led,
+    [x, 0.003, z],
+    R + 0.0006,
+    0.0021,
+    18,
+    5,
+    [1, 0, 0],
+    [0, 0, 1],
+    [0, -1, 0],
+    from,
+    to,
+  );
 }
 
 function arm(p: Meshes, x: number, z: number): void {
   const [sx, sz] = [Math.sign(x), Math.sign(z)];
-  const root: V3 = [sx * 0.035, -0.006, sz * 0.05];
-  const end: V3 = [x, -0.002, z];
-  const d: V3 = [end[0] - root[0], 0, end[2] - root[2]];
-  const length = Math.hypot(d[0], d[2]);
-  const u: V3 = [d[0] / length, 0, d[2] / length];
-  const w: V3 = [-u[2], 0, u[0]];
-  const along = (t: number, y = 0, side = 0): V3 => [
-    root[0] + d[0] * t + w[0] * side,
-    root[1] + (end[1] - root[1]) * t + y,
-    root[2] + d[2] * t + w[2] * side,
-  ];
-  obox(p.carbon, along(0.5), [length / 2, 0.0075, 0.0115], 0.004, u, [0, 1, 0], w);
-  // Clamps with their screws, and the motor's three wires in a sleeve.
-  for (const t of [0.3, 0.8]) {
-    obox(p.black, along(t), [0.008, 0.0105, 0.0145], 0.003, u, [0, 1, 0], w);
-    for (const side of [-0.008, 0.008]) screw(p.metal, ...along(t, 0.0112, side), 0.0028);
-  }
-  p.black.pipe(
-    [along(0.1, 0.004, 0.008), along(0.34, 0.012, 0.006), along(0.55, 0.0095, 0.002)],
-    0.0026,
-    6,
+  const out = Math.atan2(z, x);
+  // The arm runs into the duct's inner side and on to the motor.
+  const root: V3 = [sx * 0.045, -0.01, sz * 0.055];
+  const wall: V3 = [x - Math.cos(out) * DUCT * 0.93, -0.006, z - Math.sin(out) * DUCT * 0.93];
+  spar(p.shell, root, wall, 0.026, 0.017, 0.022, 0.011);
+  spar(
+    p.matte,
+    wall,
+    [x - Math.cos(out) * 0.012, -0.015, z - Math.sin(out) * 0.012],
+    0.01,
+    0.006,
+    0.006,
+    0.004,
   );
-  p.black.pipe(
-    [along(0.55, 0.0095, 0.002), along(0.82, 0.012, 0.004), along(0.9, 0.006)],
-    0.0026,
-    6,
+  // A foot under the outer end.
+  p.matte.lathe(
+    [
+      [-0.052, 0.001],
+      [-0.05, 0.007],
+      [-0.028, 0.0055],
+      [-0.012, 0.008],
+    ],
+    12,
+    [(root[0] + wall[0]) / 2 + sx * 0.012, 0, (root[2] + wall[2]) / 2 + sz * 0.012],
+    "y",
   );
-  // Light bar near the motor, over a dark lens that stays when it is off.
-  obox(p.black, along(0.58, 0.007), [0.021, 0.0025, 0.0085], 0.001, u, [0, 1, 0], w);
-  obox(p.led, along(0.58, 0.0094), [0.019, 0.0018, 0.0065], 0.0012, u, [0, 1, 0], w);
-  motor(p, x, z);
-  obox(p.led, [x + sx * 0.02, -0.0045, z + sz * 0.02], [0.006, 0.0035, 0.006], 0.002);
+}
+
+/** A hull of the body, broadened. */
+function hull(m: Mesher, stations: readonly Station[], power: number, around: number): void {
+  const broad = stations.map(([z, half, low, high]): Station => [z, half * WIDE, low, high]);
+  loft(m, broad, power, around);
 }
 
 function body(): Meshes {
   const p: Meshes = {
-    white: new Mesher(),
-    grey: new Mesher(),
-    carbon: new Mesher(),
-    black: new Mesher(),
+    shell: new Mesher(),
+    matte: new Mesher(),
     metal: new Mesher(),
-    copper: new Mesher(),
+    duct: new Mesher(),
+    glass: new Mesher(),
     led: new Mesher(),
+    red: new Mesher(),
   };
-  // Lower chassis, and a dark core that shows in the gaps between the shell's panels.
-  loft(
-    p.grey,
+  // Belly, a metal waistline and the upper shell: the gaps between them are the panel lines.
+  hull(
+    p.matte,
     [
-      [-0.105, 0.026, -0.018, 0.004],
-      [-0.085, 0.048, -0.026, 0.006],
-      [0.075, 0.05, -0.026, 0.006],
-      [0.108, 0.034, -0.018, 0.004],
+      [-0.13, 0.024, -0.02, -0.002],
+      [-0.108, 0.046, -0.034, 0.0],
+      [-0.05, 0.062, -0.042, 0.0],
+      [0.06, 0.064, -0.042, 0.0],
+      [0.12, 0.052, -0.032, 0.0],
+      [0.136, 0.038, -0.022, -0.002],
     ],
-    4,
+    3.2,
+    32,
   );
-  loft(
-    p.black,
+  hull(
+    p.metal,
     [
-      [-0.107, 0.024, 0.0, 0.018],
-      [-0.08, 0.047, 0.0, 0.035],
-      [0.0, 0.051, 0.0, 0.044],
-      [0.08, 0.047, 0.0, 0.035],
-      [0.108, 0.03, 0.0, 0.02],
+      [-0.133, 0.026, -0.003, 0.002],
+      [-0.108, 0.0495, -0.003, 0.002],
+      [-0.05, 0.0665, -0.003, 0.002],
+      [0.06, 0.0685, -0.003, 0.002],
+      [0.12, 0.0565, -0.003, 0.002],
+      [0.139, 0.042, -0.003, 0.002],
+    ],
+    3.2,
+    32,
+  );
+  hull(
+    p.shell,
+    [
+      [-0.141, 0.018, 0.0, 0.012],
+      [-0.128, 0.036, 0.001, 0.021],
+      [-0.095, 0.058, 0.001, 0.034],
+      [-0.045, 0.072, 0.001, 0.043],
+      [0.02, 0.075, 0.001, 0.045],
+      [0.08, 0.068, 0.001, 0.042],
+      [0.125, 0.056, 0.001, 0.036],
+      [0.14, 0.05, 0.001, 0.032],
     ],
     3,
+    36,
   );
-  // Nose, canopy and tail.
-  loft(p.white, [
-    [-0.114, 0.018, 0.004, 0.016],
-    [-0.108, 0.032, 0.003, 0.026],
-    [-0.088, 0.05, 0.003, 0.039],
-    [-0.062, 0.055, 0.003, 0.046],
-    [-0.046, 0.056, 0.003, 0.048],
-  ]);
-  loft(p.white, [
-    [-0.0432, 0.056, 0.003, 0.049],
-    [-0.015, 0.058, 0.003, 0.0535],
-    [0.02, 0.057, 0.003, 0.053],
-    [0.048, 0.055, 0.003, 0.048],
-  ]);
-  loft(p.white, [
-    [0.0508, 0.0548, 0.003, 0.0475],
-    [0.08, 0.05, 0.003, 0.04],
-    [0.104, 0.037, 0.004, 0.03],
-    [0.113, 0.022, 0.007, 0.022],
-  ]);
-  // Raised hatch over the canopy, in two greys.
-  loft(
-    p.grey,
+  // Sensor visor over the nose and the battery's back as a raised spine.
+  hull(
+    p.glass,
     [
-      [-0.036, 0.022, 0.044, 0.055],
-      [-0.022, 0.032, 0.046, 0.0595],
-      [0.024, 0.032, 0.046, 0.0595],
-      [0.043, 0.022, 0.04, 0.054],
+      [-0.122, 0.01, 0.018, 0.0255],
+      [-0.105, 0.028, 0.022, 0.0325],
+      [-0.072, 0.033, 0.028, 0.0415],
+      [-0.058, 0.02, 0.03, 0.0418],
     ],
-    4,
-    20,
-  );
-  obox(p.black, [0, 0.0594, -0.004], [0.017, 0.0012, 0.019], 0.001);
-  obox(p.grey, [0, 0.0606, -0.004], [0.015, 0.0011, 0.017], 0.001);
-  for (const x of [-0.024, 0.024]) for (const z of [-0.02, 0.024]) screw(p.metal, x, 0.0595, z);
-  // Satellite receiver on the tail and a sensor on the nose.
-  p.grey.lathe(
-    [
-      [0.038, 0.02],
-      [0.052, 0.019],
-      [0.055, 0.014],
-      [0.0565, 0.001],
-    ],
+    2.6,
     24,
-    [0, 0, 0.066],
-    "y",
   );
-  torus(p.metal, [0, 0.05, 0.066], 0.0198, 0.0012, 24, 4);
-  obox(p.black, [0, 0.038, -0.09], [0.017, 0.004, 0.007], 0.002);
-  for (const x of [-0.008, 0.008]) {
-    p.metal.pipe(
+  hull(
+    p.matte,
+    [
+      [-0.038, 0.022, 0.036, 0.0475],
+      [-0.025, 0.033, 0.036, 0.0505],
+      [0.09, 0.034, 0.033, 0.0495],
+      [0.112, 0.026, 0.03, 0.044],
+    ],
+    5,
+    28,
+  );
+  hull(
+    p.shell,
+    [
+      [-0.02, 0.016, 0.047, 0.0525],
+      [-0.01, 0.023, 0.047, 0.0538],
+      [0.078, 0.024, 0.045, 0.0528],
+      [0.09, 0.018, 0.043, 0.05],
+    ],
+    5,
+    24,
+  );
+  // Status chevron on the spine, to be read from above.
+  for (const s of [-1, 1]) {
+    obox(
+      p.led,
+      [s * 0.0085, 0.054, 0.046],
+      [0.0105, 0.0008, 0.0022],
+      0.0005,
+      [0.82, 0, s * 0.57],
+      [0, 1, 0],
+      [-s * 0.57, 0, 0.82],
+    );
+    // Intake slots and latch screws on the shoulders.
+    for (let i = 0; i < 4; i++)
+      obox(
+        p.matte,
+        [s * 0.052 * WIDE, 0.0385 - i * 0.0004, 0.028 + i * 0.011],
+        [0.012, 0.0012, 0.0026],
+        0.0008,
+        [0.93, -s * 0.36, 0],
+        [s * 0.36, 0.93, 0],
+        [0, 0, 1],
+      );
+    obox(p.metal, [s * 0.0745 * WIDE, 0.013, -0.02], [0.0008, 0.0035, 0.026], 0.0006);
+    obox(p.matte, [s * 0.0735 * WIDE, 0.019, 0.045], [0.0012, 0.008, 0.024], 0.001);
+    for (const z of [-0.03, 0.098]) screw(p.metal, s * 0.024, z < 0 ? 0.0475 : 0.047, z, 0.0026);
+    // Short light blades beside the nose.
+    obox(
+      p.led,
+      [s * 0.047 * WIDE, 0.012, -0.112],
+      [0.0016, 0.0022, 0.017],
+      0.001,
+      [0.83, 0, s * 0.56],
+      [0, 1, 0],
+      [-s * 0.56, 0, 0.83],
+    );
+    // Twin stubby antennae swept back.
+    p.matte.pipe(
       [
-        [x, 0.038, -0.094],
-        [x, 0.038, -0.099],
+        [s * 0.036, 0.038, 0.108],
+        [s * 0.05, 0.062, 0.142],
       ],
       0.0036,
-      10,
-    );
-    p.black.pipe(
-      [
-        [x, 0.038, -0.098],
-        [x, 0.038, -0.1005],
-      ],
-      0.0024,
       8,
     );
   }
-  for (const side of [-1, 1]) {
-    // Side cheeks with vent slats.
-    obox(p.grey, [side * 0.055, 0.019, 0.004], [0.0045, 0.0125, 0.043], 0.003);
-    for (let i = 0; i < 6; i++) {
-      obox(p.black, [side * 0.0598, 0.019, -0.022 + i * 0.0095], [0.001, 0.0085, 0.0026], 0.0006);
-    }
-    for (const z of [-0.033, 0.041]) {
-      p.metal.pipe(
-        [
-          [side * 0.058, 0.019, z],
-          [side * 0.0615, 0.019, z],
-        ],
-        0.0026,
-        6,
-      );
-    }
-    // Long light strip low on the nose and tail.
-    obox(p.black, [side * 0.049, 0.01, -0.075], [0.003, 0.0045, 0.022], 0.001, [1, 0, 0]);
-    obox(p.led, [side * 0.0515, 0.01, -0.075], [0.0022, 0.0028, 0.02], 0.001);
-    obox(p.led, [side * 0.0495, 0.012, 0.074], [0.0022, 0.0028, 0.018], 0.001);
-    // Louvres on the tail's shoulders.
-    for (let i = 0; i < 4; i++) {
-      obox(
-        p.black,
-        [side * 0.03, 0.0455 - i * 0.0019, 0.056 + i * 0.008],
-        [0.011, 0.0014, 0.0022],
-        0.0008,
-      );
-    }
-    screw(p.metal, side * 0.028, 0.0455, -0.064);
-    screw(p.metal, side * 0.02, 0.041, 0.09);
-    // Antennae.
-    p.black.pipe(
-      [
-        [side * 0.022, 0.026, 0.098],
-        [side * 0.03, 0.036, 0.118],
-      ],
-      0.0045,
-      8,
+  // The back: a dark glass panel, a segmented light bar in it and the status lamp above.
+  obox(p.glass, [0, 0.016, 0.1405], [0.046, 0.0135, 0.0022], 0.002);
+  obox(p.metal, [0, 0.0315, 0.1415], [0.047, 0.0012, 0.0022], 0.0008);
+  for (let i = -3; i <= 3; i++) {
+    const half = i === 0 ? 0.0072 : 0.0049;
+    obox(
+      p.led,
+      [i * 0.0122 + Math.sign(i) * 0.0012, 0.0145, 0.143],
+      [half, 0.0036 - Math.abs(i) * 0.00028, 0.0012],
+      0.001,
     );
-    p.black.pipe(
-      [
-        [side * 0.03, 0.036, 0.118],
-        [side * 0.055, 0.094, 0.148],
-      ],
-      0.0019,
-      6,
-    );
-    p.white.pipe(
-      [
-        [side * 0.052, 0.087, 0.1444],
-        [side * 0.059, 0.1033, 0.1528],
-      ],
-      0.0032,
-      8,
-    );
-    // Skid: a rail, two struts and rubber sleeves.
-    p.carbon.pipe(
-      [
-        [side * 0.082, -0.07, -0.098],
-        [side * 0.082, -0.079, -0.07],
-        [side * 0.082, -0.079, 0.082],
-        [side * 0.082, -0.07, 0.11],
-      ],
-      0.0055,
-      8,
-    );
-    for (const z of [-0.055, 0.066]) {
-      p.carbon.pipe(
-        [
-          [side * 0.036, -0.016, z],
-          [side * 0.082, -0.079, z],
-        ],
-        0.0048,
-        8,
-      );
-      obox(p.black, [side * 0.082, -0.079, z], [0.0078, 0.0078, 0.012], 0.0035);
-    }
   }
-  obox(p.led, [0, 0.016, 0.1135], [0.016, 0.0032, 0.0022], 0.001);
-  // Battery under the belly: ribbed pack, label stripes, strap and plug.
-  obox(p.black, [0, -0.0395, 0.026], [0.036, 0.0145, 0.06], 0.005);
-  for (const side of [-1, 1]) {
-    obox(p.copper, [side * 0.0366, -0.036, 0.03], [0.0008, 0.0072, 0.044], 0.0004);
-    obox(p.white, [side * 0.0373, -0.036, 0.018], [0.0006, 0.0072, 0.005], 0);
-    obox(p.white, [side * 0.0373, -0.036, 0.04], [0.0006, 0.0028, 0.012], 0);
-    obox(p.metal, [side * 0.0368, -0.048, 0.03], [0.0006, 0.0016, 0.05], 0);
-  }
-  obox(p.grey, [0, -0.039, -0.006], [0.0385, 0.016, 0.006], 0.002);
-  obox(p.copper, [0, -0.039, 0.089], [0.011, 0.008, 0.006], 0.002);
-  p.black.pipe(
-    [
-      [0.006, -0.038, 0.093],
-      [0.008, -0.034, 0.108],
-      [0.008, -0.018, 0.102],
-    ],
-    0.0035,
-    6,
-  );
-  // Gimbal mount: a damper plate and the yaw post.
-  obox(p.black, [0, -0.002, -0.11], [0.028, 0.004, 0.012], 0.0015);
-  for (const x of [-0.018, 0.018]) {
-    p.grey.lathe(
+  obox(p.red, [0, 0.0248, 0.1428], [0.0045, 0.0022, 0.0012], 0.001);
+  obox(p.matte, [0, -0.017, 0.136], [0.022, 0.006, 0.004], 0.002);
+  for (const x of [-0.012, 0, 0.012])
+    obox(p.metal, [x, -0.017, 0.1402], [0.0035, 0.0022, 0.0006], 0.0004);
+  // Downward sensors.
+  for (const z of [-0.03, 0.055]) {
+    p.metal.lathe(
       [
-        [-0.016, 0.004],
-        [-0.011, 0.006],
-        [-0.006, 0.004],
+        [-0.0455, 0.001],
+        [-0.045, 0.009],
+        [-0.04, 0.011],
       ],
-      8,
-      [x, 0, -0.112],
+      14,
+      [0, 0, z],
+      "y",
+    );
+    p.glass.lathe(
+      [
+        [-0.047, 0.001],
+        [-0.046, 0.0062],
+        [-0.044, 0.007],
+      ],
+      12,
+      [0, 0, z],
       "y",
     );
   }
-  p.black.pipe(
-    [
-      [0, -0.004, -0.112],
-      [0, -0.008, GIMBAL[2]],
-    ],
-    0.007,
-    8,
-  );
-  obox(p.black, [0, -0.008, GIMBAL[2]], [0.034, 0.0045, 0.008], 0.002);
+  // Gimbal yoke under the nose.
+  obox(p.matte, [0, -0.0005, -0.146], [0.017, 0.004, 0.02], 0.002);
+  obox(p.matte, [0, 0.001, GIMBAL[2]], [0.031, 0.0035, 0.0075], 0.0025);
   for (const side of [-1, 1]) {
-    obox(p.black, [side * 0.03, -0.022, GIMBAL[2]], [0.0038, 0.017, 0.007], 0.002);
+    obox(p.matte, [side * 0.0285, -0.01, GIMBAL[2]], [0.0032, 0.013, 0.0065], 0.0025);
     p.metal.pipe(
       [
-        [side * 0.032, GIMBAL[1], GIMBAL[2]],
-        [side * 0.037, GIMBAL[1], GIMBAL[2]],
+        [side * 0.03, GIMBAL[1], GIMBAL[2]],
+        [side * 0.034, GIMBAL[1], GIMBAL[2]],
       ],
-      0.0075,
-      10,
+      0.0062,
+      14,
     );
   }
-  for (const [x, z] of MOTORS) arm(p, x, z);
+  for (const [i, [x, z]] of MOTORS.entries()) {
+    arm(p, x, z);
+    duct(p, x, z, i < 2);
+  }
   return p;
 }
 
 /** The camera, around its pitch axis. */
-function camera(): { housing: Mesher; lens: Mesher; lamp: Mesher } {
-  const [housing, lens, lamp] = [new Mesher(), new Mesher(), new Mesher()];
-  obox(housing, [0, 0, 0.002], [0.026, 0.019, 0.019], 0.007);
-  for (const x of [-0.012, -0.004, 0.004, 0.012])
-    obox(housing, [x, 0.0195, 0.006], [0.0022, 0.0015, 0.01], 0.0006);
-  // Barrel with two knurled rings.
+function camera(): { housing: Mesher; lens: Mesher; lamp: Mesher; trim: Mesher } {
+  const [housing, lens, lamp, trim] = [new Mesher(), new Mesher(), new Mesher(), new Mesher()];
+  obox(housing, [0, 0, 0.001], [0.025, 0.0165, 0.0165], 0.0085);
+  const along: [V3, V3, V3] = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
   housing.pipe(
     [
-      [-0.006, -0.001, -0.014],
-      [-0.006, -0.001, -0.03],
+      [-0.005, 0, -0.012],
+      [-0.005, 0, -0.027],
     ],
-    0.0125,
-    20,
+    0.0128,
+    24,
   );
-  for (const z of [-0.0215, -0.029])
-    torus(housing, [-0.006, -0.001, z], 0.0128, 0.0015, 20, 4, [1, 0, 0], [0, 1, 0], [0, 0, 1]);
-  lens.lathe(
-    [
-      [0, 0.0001],
-      [0, 0.0105],
-    ],
-    20,
-    [0, 0, 0],
-    "y",
-  );
-  const glass = new Mesher();
+  torus(trim, [-0.005, 0, -0.027], 0.0112, 0.0018, 24, 6, ...along);
+  torus(trim, [-0.005, 0, -0.019], 0.013, 0.0007, 24, 4, ...along);
+  // Front element: a shallow dome.
   loft(
-    glass,
+    lens,
     [
-      [-0.0335, 0.002, -0.003, 0.001],
-      [-0.0325, 0.007, -0.008, 0.006],
-      [-0.0302, 0.0105, -0.0115, 0.0095],
+      [-0.0312, 0.002, -0.002, 0.002],
+      [-0.0301, 0.007, -0.007, 0.007],
+      [-0.027, 0.0103, -0.0103, 0.0103],
     ],
     2,
-    20,
-    -0.006,
+    24,
+    -0.005,
   );
-  const bulb = new Mesher();
-  bulb.append(glass);
-  obox(housing, [0.017, 0.006, -0.018], [0.0075, 0.0075, 0.004], 0.002);
-  obox(lamp, [0.017, 0.006, -0.0228], [0.0052, 0.0052, 0.0012], 0.0022);
-  housing.pipe(
-    [
-      [0.017, -0.01, -0.014],
-      [0.017, -0.01, -0.02],
-    ],
-    0.004,
-    10,
-  );
-  return { housing, lens: bulb, lamp };
+  obox(lens, [0.015, 0.0055, -0.0162], [0.006, 0.006, 0.0012], 0.0028);
+  obox(lamp, [0.015, -0.0072, -0.0165], [0.0042, 0.0026, 0.001], 0.0012);
+  return { housing, lens, lamp, trim };
 }
 
 function blades(): Mesher {
   const m = new Mesher();
-  for (const side of [1, -1]) {
+  for (let n = 0; n < 3; n++) {
+    const a = (n / 3) * Math.PI * 2;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
     const rows: V3[][] = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      const r = 0.008 + t * (ROTOR - 0.008);
-      const chord =
-        0.007 + 0.017 * Math.sin(Math.PI * Math.min(0.95, 0.12 + t * 0.85)) * (1 - t * 0.35);
-      const pitch = 0.45 - t * 0.28;
-      const [c, s] = [Math.cos(pitch) * chord * 0.5, Math.sin(pitch) * chord * 0.5];
-      const sweep = -0.006 * t * t;
-      const thick = 0.0016 * (1 - t * 0.7);
-      // A thin closed section: leading edge, top, trailing edge, bottom.
-      rows.push([
-        [side * r, s, side * (sweep - c)],
-        [side * r, thick, side * sweep],
-        [side * r, -s, side * (sweep + c)],
-        [side * r, -thick * 0.4, side * sweep],
-      ]);
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const r = 0.009 + t * (ROTOR - 0.009);
+      const chord = 0.008 + 0.014 * Math.sin(Math.PI * Math.min(0.92, 0.15 + t * 0.8));
+      const rise = 0.0045 * (1 - t * 0.6);
+      const at = (w: number, y: number): V3 => [c * r - s * w, y, s * r + c * w];
+      rows.push([at(-chord / 2, rise), at(0, 0.0012), at(chord / 2, -rise), at(0, -0.0005)]);
     }
     m.grid(rows, true);
-    m.face(rows[8]!, [side, 0, 0]);
+    m.face(rows[6]!, [c, 0, s]);
   }
   m.lathe(
     [
-      [-0.004, 0.0095],
-      [0.004, 0.009],
+      [-0.006, 0.0092],
+      [0.004, 0.0088],
       [0.008, 0.005],
       [0.0095, 0.0005],
     ],
@@ -714,29 +650,35 @@ function blades(): Mesher {
   return m;
 }
 
-/** Motion blur of a turning prop: the line of the tips and two smeared blades. */
-function disc(): Mesher {
-  const m = new Mesher();
-  const ring = (inner: number, outer: number, y: number, from: number, to: number, n: number) => {
-    for (let i = 0; i < n; i++) {
-      const at = (r: number, k: number): V3 => {
-        const a = from + ((to - from) * k) / n;
-        return [Math.cos(a) * r, y, Math.sin(a) * r];
-      };
-      const q = [at(inner, i), at(outer, i), at(outer, i + 1), at(inner, i + 1)];
-      m.face(q, [0, 1, 0]);
-      m.face(q, [0, -1, 0]);
-    }
-  };
-  ring(ROTOR - 0.003, ROTOR - 0.001, 0, 0, Math.PI * 2, 32);
-  // Each blade smeared over a fan, densest where it is now.
-  for (const a of [0, Math.PI]) {
-    for (let i = 0; i < 3; i++) {
-      const wide = 0.35 + i * 0.4;
-      ring(0.012, ROTOR - 0.003, 0.0004 + i * 0.0005, a - wide, a + wide * 0.4, 3 + i * 3);
-    }
+function sector(
+  m: Mesher,
+  inner: number,
+  outer: number,
+  y: number,
+  from: number,
+  to: number,
+  n: number,
+): void {
+  for (let i = 0; i < n; i++) {
+    const at = (r: number, k: number): V3 => {
+      const a = from + ((to - from) * k) / n;
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    };
+    m.face([at(inner, i), at(outer, i), at(outer, i + 1), at(inner, i + 1)], [0, 1, 0]);
   }
-  return m;
+}
+
+/** Motion blur of a turning prop: a faint disc with smeared blades, and streaks at the rim. */
+function disc(): { blur: Mesher; streak: Mesher } {
+  const [blur, streak] = [new Mesher(), new Mesher()];
+  sector(blur, 0.012, ROTOR, 0, 0, Math.PI * 2, 36);
+  for (let n = 0; n < 3; n++) {
+    const a = (n / 3) * Math.PI * 2;
+    sector(blur, 0.012, ROTOR - 0.004, 0.0006, a - 0.45, a + 0.2, 5);
+    sector(streak, ROTOR - 0.0032, ROTOR - 0.0006, 0.001, a - 0.9, a + 0.3, 10);
+    sector(streak, ROTOR * 0.62, ROTOR * 0.635, 0.001, a - 0.6, a + 0.1, 6);
+  }
+  return { blur, streak };
 }
 
 export interface Drones extends Part {
@@ -764,10 +706,11 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
   const ghosts = make(SEATS);
   const lamps = make(SEATS);
   const leds = make(SEATS);
+  const reds = make(SEATS);
   const stuns = make(SEATS);
   const props = make(SEATS * 4);
   const discs = make(SEATS * 4);
-  const groups = [bodies, gimbals, ghosts, lamps, leds, stuns, props, discs];
+  const groups = [bodies, gimbals, ghosts, lamps, leds, reds, stuns, props, discs];
   const add = (
     mesh: Mesher,
     material: MaterialId,
@@ -784,33 +727,40 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
       castsShadow,
     });
 
-  add(parts.white, materials.whitePlastic, bodies, all);
-  add(parts.grey, plain([0.13, 0.14, 0.155], 0.45), bodies, all);
-  add(parts.carbon, materials.carbon, bodies, all, true, 50);
-  add(parts.black, materials.black, bodies, all);
-  add(parts.metal, plain([0.55, 0.56, 0.58], 0.28, 1), bodies, all, false);
-  add(parts.copper, plain([0.85, 0.36, 0.13], 0.32, 0.85), bodies, all, false);
-  add(cam.housing, materials.black, gimbals, all);
+  const graphite = plain([0.075, 0.082, 0.095], 0.3, 0.55, 0.6);
+  const matte = plain([0.014, 0.015, 0.017], 0.55);
+  const trim = plain([0.42, 0.43, 0.45], 0.26, 1);
+  add(parts.shell, graphite, bodies, all, true, 50);
+  add(parts.matte, matte, bodies, all, true, 50);
+  add(parts.duct, plain([0.03, 0.033, 0.038], 0.34, 0.3, 0.5), bodies, all, true, 55);
+  add(parts.metal, trim, bodies, all, false);
+  add(parts.glass, materials.lens, bodies, all, false, 55);
+  add(cam.housing, graphite, gimbals, all, true, 50);
+  add(cam.trim, trim, gimbals, all, false);
   add(cam.lens, materials.lens, gimbals, all, false, 60);
   const lampBatch = add(cam.lamp, kit.glow([9, 10, 12]), lamps, all, false);
   add(blades(), materials.carbon, props, rotorsAll, false, 50);
-  const discMaterial = engine.addMaterial({
-    baseColor: [0.2, 0.22, 0.25],
-    roughness: 0.85,
-    opacity: 0.11,
-    emissive: [0.002, 0.0025, 0.003],
-  });
-  add(disc(), discMaterial, discs, rotorsAll, false);
+  const blur = disc();
+  const smear = (opacity: number, glow: number): MaterialId =>
+    engine.addMaterial({
+      baseColor: [0.35, 0.38, 0.42],
+      roughness: 0.5,
+      opacity,
+      emissive: [glow, glow * 1.15, glow * 1.3],
+    });
+  add(blur.blur, smear(0.065, 0.004), discs, rotorsAll, false);
+  add(blur.streak, smear(0.22, 0.03), discs, rotorsAll, false);
   const ledMesh = engine.addMesh(parts.led.build(40));
   const ledBatches = SEAT_COLORS.map(([r, g, b], i) =>
     engine.addBatch({
       mesh: ledMesh,
-      material: kit.glow([r * 5, g * 5, b * 5]),
+      material: kit.glow([r * 3.2, g * 3.2, b * 3.2], [r * 0.1, g * 0.1, b * 0.1]),
       transforms: leds.transforms,
       instances: new Uint32Array([i]),
       castsShadow: false,
     }),
   );
+  const redBatch = add(parts.red, kit.glow([5, 0.12, 0.05]), reds, all, false);
   const stunBatch = engine.addBatch({
     mesh: ledMesh,
     material: kit.glow([7, 12, 24]),
@@ -818,16 +768,16 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
     instances: all,
     castsShadow: false,
   });
-  const shell = new Mesher();
-  for (const m of [parts.white, parts.grey, parts.carbon]) shell.append(m);
-  shell.append(cam.housing, { at: GIMBAL });
+  const outline = new Mesher();
+  for (const m of [parts.shell, parts.duct]) outline.append(m);
+  outline.append(cam.housing, { at: GIMBAL });
   const ghost = engine.addMaterial({
     baseColor: [0.2, 0.45, 0.6],
     roughness: 0.12,
     opacity: 0.05,
     emissive: [0.002, 0.008, 0.012],
   });
-  const ghostBatch = add(shell, ghost, ghosts, all, false);
+  const ghostBatch = add(outline, ghost, ghosts, all, false);
 
   const hidden = { seat: -1 };
   const root = new Float32Array(16);
@@ -844,12 +794,13 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
       let anyStun = false;
       let anyGhost = false;
       let anyLamp = false;
+      let anyRed = false;
       for (let seat = 0; seat < SEATS; seat++) {
         const at = seat * SEAT_STRIDE;
         const o = seat * 16;
         const drone = floats[at + Seat.role] === Role.drone;
         if (!drone) {
-          for (const g of [bodies, gimbals, ghosts, lamps, leds, stuns]) zero(g.data, o);
+          for (const g of [bodies, gimbals, ghosts, lamps, leds, reds, stuns]) zero(g.data, o);
           for (let r = 0; r < 4; r++) {
             zero(props.data, (seat * 4 + r) * 16);
             zero(discs.data, (seat * 4 + r) * 16);
@@ -896,6 +847,12 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
         const led = lit && !own && !stunned;
         if (led) leds.data.set(root, o);
         else zero(leds.data, o);
+        // The status lamp double-blinks.
+        const beat = (time * 0.8 + seat * 0.17) % 1;
+        if (led && (beat < 0.08 || (beat > 0.16 && beat < 0.24))) {
+          reds.data.set(root, o);
+          anyRed = true;
+        } else zero(reds.data, o);
         ledBatches[seat]!.visible = led;
         if (flicker && lit && !own) {
           stuns.data.set(root, o);
@@ -935,7 +892,7 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
           const color = flicker ? SEAT_COLORS[4]! : SEAT_COLORS[seat]!;
           const k = stunned ? (flicker ? 0.9 : 0) : 0.35;
           if (!own && k > 0)
-            kit.point(x, y - 0.11, z, 2.5, color[0] * k, color[1] * k, color[2] * k);
+            kit.point(x, y - 0.11, z, 1.4, color[0] * k, color[1] * k, color[2] * k);
           // Headlight from the camera, following its pitch a little.
           const p = tiltCam * 0.7 - 0.05;
           const c = Math.cos(p);
@@ -945,9 +902,9 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
           const dz = -root[10]! * c + root[6]! * s;
           const dim = stunned && !flicker ? 0.2 : 1;
           kit.spot(
-            x + dx * 0.18,
-            y + dy * 0.18 - 0.02,
-            z + dz * 0.18,
+            x + dx * 0.22,
+            y + dy * 0.22 - 0.02,
+            z + dz * 0.22,
             dx,
             dy,
             dz,
@@ -957,6 +914,7 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
             16 * dim,
             COS_OUTER,
             COS_INNER,
+            seat === sim.seat ? 1 : 0,
           );
         }
 
@@ -978,6 +936,7 @@ export function createDrones(kit: Kit, sim: Sim): Drones {
       ghostBatch.visible = anyGhost;
       stunBatch.visible = anyStun;
       lampBatch.visible = anyLamp;
+      redBatch.visible = anyRed;
       for (const g of groups) g.transforms.write(g.data);
     },
   };

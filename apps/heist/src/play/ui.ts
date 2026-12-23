@@ -9,6 +9,12 @@ export const ui = {
   pitch: 0,
   /** Drone: seen from its own camera instead of from behind. */
   onboard: false,
+  /** The controls turn `yaw` and `pitch`; without them (stills) the camera takes the sim's aim. */
+  aimed: false,
+  /** Security: the right button narrows the view. */
+  zoom: false,
+  /** Security: seconds of static left after switching cameras. */
+  cut: 0,
   /** Security: the floor plan is open; the mouse is free. */
   map: false,
   /** Security: 1 + the turret or rover to take over, sent until the sim has it. 0 for none. */

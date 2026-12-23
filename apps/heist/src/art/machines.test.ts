@@ -2,13 +2,16 @@ import { BEAM_FLOATS, type BatchDesc, type Engine, type MeshData } from "@vektor
 import {
   LAYOUT,
   Match,
+  TERMINALS,
   Role,
   Rover,
   ROVERS_AT,
   Seat,
   SEAT_STRIDE,
   Gun,
+  GUN_STRIDE,
   GUNS_AT,
+  TURRETS,
 } from "@vektor/heist-wasm";
 import type { GameFrame, Sim } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
@@ -77,10 +80,18 @@ function place(floats: Float32Array, seat: number): number {
 test("a drone fits its sphere and every matrix stays finite, alive or wrecked", () => {
   const { engine, sim, kit, meshes, written } = stub();
   const drones = createDrones(kit, sim);
+  // Without the unit disc of the rotors, which sit around their hubs.
   const [x, y, z] = reach(meshes);
   expect(Math.max(x, z)).toBeLessThan(0.3);
   expect(y).toBeLessThan(0.12);
-  budget(meshes, 12000);
+  // What one drone draws at most: the last mesh is the cloaked outline, drawn instead of the rest.
+  const rotors = meshes.slice(9, 12);
+  const triangles = [...meshes.slice(0, -1), ...rotors, ...rotors, ...rotors].reduce(
+    (sum, m) => sum + m.indices.length / 3,
+    0,
+  );
+  expect(triangles).toBeLessThanOrEqual(14_000);
+  budget(meshes, 12_000);
   const at = place(sim.floats, 0);
   run(engine, sim, drones, 0);
   sim.floats[at + Seat.alive] = 0;
@@ -102,20 +113,29 @@ test("a cloaked drone gives no light; a hidden one keeps only its headlight", ()
   expect(engine.lights.count).toBe(0);
 });
 
-test("a rover keeps to its size", () => {
+test("a rover's wheels stand on the floor", () => {
   const { engine, sim, kit, meshes, written } = stub();
   const rovers = createRovers(kit, sim);
-  const [x, y, z] = reach(meshes);
-  expect(x).toBeLessThan(0.3);
-  expect(y).toBeLessThan(0.45);
-  expect(z).toBeLessThan(0.5);
-  budget(meshes, 20000);
+  budget(meshes, 8000);
   sim.floats[ROVERS_AT + Rover.rot + 3] = 1;
-  sim.floats[ROVERS_AT + Rover.operator] = 1;
+  sim.floats[ROVERS_AT + Rover.pos + 1] = 0.34;
+  sim.floats.set([0.25, 0.25, 0.25, 0.25], ROVERS_AT + Rover.wheels);
   run(engine, sim, rovers, 0);
   run(engine, sim, rovers, 0.5);
+  // The second transforms are the wheels': the axle is one radius above the floor.
+  const wheels = written[written.length - 4]!;
+  for (let i = 0; i < 4; i++) expect(wheels[i * 16 + 13]).toBeCloseTo(0.09, 3);
+  expect(engine.lights.count).toBe(1);
   expect(written.every((m) => m.every(Number.isFinite))).toBe(true);
 });
+
+/** Beams thicker than `from` metres this frame. */
+function beams(engine: Engine, from: number): number {
+  let n = 0;
+  for (let i = 0; i < engine.beams.count; i++)
+    if (engine.beams.data[i * BEAM_FLOATS + 3]! > from) n++;
+  return n;
+}
 
 test("a shot shows its beam once, and not for the count found at the start", () => {
   const { engine, sim, kit, meshes, written } = stub();
@@ -125,10 +145,7 @@ test("a shot shows its beam once, and not for the count found at the start", () 
   budget(meshes, 8000);
   const thick = (time: number): number => {
     run(engine, sim, turrets, time);
-    let n = 0;
-    for (let i = 0; i < engine.beams.count; i++)
-      if (engine.beams.data[i * BEAM_FLOATS + 3]! > 0.01) n++;
-    return n;
+    return beams(engine, 0.01);
   };
   expect(thick(0)).toBe(0);
   sim.floats[GUNS_AT + Gun.shots] = 4;
@@ -138,17 +155,34 @@ test("a shot shows its beam once, and not for the count found at the start", () 
   expect(written.every((m) => m.every(Number.isFinite))).toBe(true);
 });
 
-test("a terminal stands below its screen and shows the digits of its percent", () => {
-  const { engine, sim, kit, meshes, batches, written } = stub();
-  const terminals = createTerminals(kit, sim);
+test("an operated rover's head has a sight with a dot", () => {
+  const { engine, sim, kit } = stub();
+  const turrets = createTurrets(kit, sim);
+  const at = GUNS_AT + TURRETS * GUN_STRIDE;
+  sim.floats.set([1, 0.68, 2], at + Gun.pos);
+  run(engine, sim, turrets, 0);
+  expect(engine.beams.count).toBe(1);
+  sim.floats[at + Gun.operator] = 1;
+  run(engine, sim, turrets, 0.1);
+  expect(engine.beams.count).toBe(2);
+  expect(beams(engine, 0.008)).toBe(1);
+});
+
+test("a terminal fills its block down to the floor and shows its percent in segments", () => {
+  const { engine, sim, kit, meshes, written } = stub();
+  const terminal = createTerminals(kit, sim);
   sim.words[Match.terminals] = 45;
-  run(engine, sim, terminals, 0);
-  expect(engine.lights.count).toBe(1);
-  // Three state colours, then the digits 0 to 9.
-  expect(batches.slice(3).map((b) => b.visible)).toEqual(
-    Array.from({ length: 10 }, (_, d) => d === 4 || d === 5),
-  );
+  run(engine, sim, terminal, 0);
+  expect(engine.lights.count).toBe(TERMINALS);
+  const shown = written[0]!.filter((v, i) => i % 16 === 15 && v === 1).length;
+  // Per screen 12 bars, 18 dashes and the segments; "45" has a gauge and 9, "0" has 6.
+  expect(shown).toBe(2 * (12 + 18 + 1 + 9) + 2 + 4 * (2 * (12 + 18 + 6) + 2));
   expect(written.every((m) => m.every(Number.isFinite))).toBe(true);
   kit.flush();
-  budget(meshes, 5000);
+  budget(meshes, 30_000);
+  let low = Infinity;
+  for (const { vertices } of meshes.slice(1))
+    for (let i = 1; i < vertices.length; i += 8) low = Math.min(low, vertices[i]!);
+  // The lowest floor terminals stand on is the ground.
+  expect(low).toBeCloseTo(0, 2);
 });

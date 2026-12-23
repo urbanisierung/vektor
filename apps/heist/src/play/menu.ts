@@ -8,6 +8,7 @@ import {
   defaultSettings,
   keyName,
   saveSettings,
+  sideOption,
   type Settings,
   type Side,
 } from "./settings";
@@ -61,7 +62,7 @@ const TEMPLATE = `
     ${choice("side", "Side", [
       ["drone", "Drone"],
       ["security", "Security"],
-      ["any", "Either"],
+      ["any", "Take turns"],
     ])}
     ${choice("skill", "Bots", [
       ["0", "Easy"],
@@ -102,7 +103,7 @@ const TEMPLATE = `
         <h3>Security</h3>
         <ul>
           <li>Switch between 8 ceiling turrets and 2 rovers: keys 1 to 0, the wheel or the floor plan.</li>
-          <li>Shoot the drones down with the laser. The EMP stuns them.</li>
+          <li>Shoot the drones down with the laser. The EMP stuns them. The right mouse button zooms.</li>
           <li>Terminals ping the floor plan when a drone starts or finishes.</li>
           <li>An alarm locks the doors.</li>
         </ul>
@@ -288,7 +289,8 @@ export function createMenu(
   q(".play").addEventListener("click", () => {
     session.online = false;
     // Ignored while still connected; "Back to title" has dropped the connection by now.
-    sim.solo(4, settings.skill, settings.side === "security" ? 1 : 0);
+    // Six players: four drones and two guards.
+    sim.solo(5, settings.skill, sideOption(settings.side));
     close();
   });
   q(".online").addEventListener("click", () => {

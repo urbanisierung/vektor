@@ -52,7 +52,7 @@ export async function create(
   ];
   kit.flush();
 
-  const camera = createCamera(engine, sim, createRay(sim, true));
+  const camera = createCamera(engine, sim, ray);
   const settings = loadSettings();
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
