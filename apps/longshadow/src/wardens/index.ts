@@ -8,13 +8,25 @@ import {
   ParticleKind,
   type SkinId,
 } from "@vektor/engine";
-import { Foe, FOE_STRIDE, FoeKind, FOES_AT, MAX_FOES, type Valley } from "@vektor/longshadow-wasm";
-import type { Sim } from "@vektor/shell";
+import {
+  Foe,
+  FOE_STRIDE,
+  FoeKind,
+  FOES_AT,
+  MAX_FOES,
+  type Valley,
+  BoltAt,
+  BOLT_STRIDE,
+  BOLTS_AT,
+  MAX_BOLTS,
+} from "@vektor/longshadow-wasm";
+import { Mesher, type Sim } from "@vektor/shell";
 import type { Part } from "../game";
 import { SURFACES } from "../surfaces";
 import { type Entry, machineOf, MACHINES } from "./machines";
 import { type Ground, type Plan, Puppet } from "./puppet";
 import { Kit, SKINS, type SkinName } from "./rig";
+import { turned } from "./shapes";
 
 /** Metres from the camera beyond which no warden is drawn; it is less than a hand high there. */
 const FARTHEST = 420;
@@ -106,6 +118,8 @@ export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
   const order = new Uint8Array(MAX_FOES);
   const away = new Float32Array(MAX_FOES);
   const fine = new Uint8Array(MAX_FOES);
+  const stages = new Uint8Array(MAX_FOES);
+  const throwBolts = createBolts(engine);
   let next = 0;
 
   return {
@@ -121,6 +135,7 @@ export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
       for (const m of models) if (m) for (const c of m.near) c.used = false;
       for (const m of models) if (m) for (const c of m.far) c.used = false;
 
+      throwBolts(f);
       let count = 0;
       for (let i = 0; i < MAX_FOES; i++) {
         const o = FOES_AT + i * FOE_STRIDE;
@@ -149,6 +164,8 @@ export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
         }
         puppets[i]!.update(f, o, dt);
         if (puppets[i]!.breaks) burst(engine, f, o);
+        if (d < 70) dust(engine, puppets[i]!, f, o, stages, i, dt);
+        else stages[i] = 0;
         away[i] = d;
         // Nearest first, for the few fine models.
         let at = count++;
@@ -185,7 +202,11 @@ export function createWardens(engine: Engine, sim: Sim, valley: Valley): Part {
             addLight(engine.lights, LAMP);
           }
       }
-      for (const m of models) if (m) (hide(m.near), hide(m.far));
+      for (const m of models) {
+        if (!m) continue;
+        hide(m.near);
+        hide(m.far);
+      }
     },
   };
 }
@@ -207,6 +228,91 @@ function hide(copies: Copy[]): void {
     if (c.used) continue;
     for (const p of c.plain) p.visible = false;
     for (const p of c.held) p.visible = false;
+  }
+}
+
+/** The clay balls in the air. */
+function createBolts(engine: Engine): (f: Float32Array) => void {
+  const m = new Mesher();
+  const ball = Array.from({ length: 9 }, (_, i): [number, number] => {
+    const a = (i / 8) * Math.PI;
+    return [-Math.cos(a) * 0.075, Math.sin(a) * 0.075 * (i % 8 ? 1 : 0)];
+  });
+  turned(m, [0, 0, 0], [0, 1, 0], ball, 12);
+  const transforms = engine.createTransforms(MAX_BOLTS);
+  const matrices = new Float32Array(MAX_BOLTS * 16);
+  transforms.write(matrices);
+  transforms.write(matrices);
+  engine.addBatch({
+    mesh: engine.addMesh(m.build(60)),
+    material: engine.addMaterial({ baseColor: [0.24, 0.12, 0.07], roughness: 0.9 }),
+    transforms,
+    instances: Uint32Array.from({ length: MAX_BOLTS }, (_, i) => i),
+  });
+  return (f) => {
+    for (let i = 0; i < MAX_BOLTS; i++) {
+      const b = BOLTS_AT + i * BOLT_STRIDE;
+      const o = i * 16;
+      const there = f[b + BoltAt.state]! > 0 ? 1 : 0;
+      matrices[o] = matrices[o + 5] = matrices[o + 10] = there;
+      for (let a = 0; a < 3; a++) matrices[o + 12 + a] = f[b + BoltAt.pos + a]!;
+      matrices[o + 15] = 1;
+    }
+    transforms.write(matrices);
+  };
+}
+
+/** What blows and wheels raise from the ground. */
+function dust(
+  engine: Engine,
+  puppet: Puppet,
+  f: Float32Array,
+  o: number,
+  stages: Uint8Array,
+  i: number,
+  dt: number,
+): void {
+  const s = puppet.state;
+  const [x, y, z] = [f[o + Foe.pos]!, f[o + Foe.pos + 1]!, f[o + Foe.pos + 2]!];
+  if (f[o + Foe.held]! > 0) return;
+  const lands = s.stage === 2 && stages[i] === 1;
+  stages[i] = s.stage;
+  if ((s.move === "charge" || s.move === "roll") && s.stage === 1) {
+    const [bx, bz] = [Math.sin(s.yaw), Math.cos(s.yaw)];
+    const wide = s.move === "roll" ? 1.6 : 0.8;
+    for (let k = -1; k < 2; k++)
+      engine.effects.emit(
+        ParticleKind.smoke,
+        x + bz * k * wide + bx * 0.3,
+        y + 0.15,
+        z - bx * k * wide + bz * 0.3,
+        bx * 1.5,
+        0.9,
+        bz * 1.5,
+        40 * dt * wide,
+      );
+    return;
+  }
+  if (!lands) return;
+  const here = s.move === "stamp" || s.move === "ring";
+  if (!here && s.move !== "drop" && s.move !== "rake" && s.move !== "peck") return;
+  const [cx, cy, cz] = here
+    ? [x, y, z]
+    : [f[o + Foe.aim]!, f[o + Foe.aim + 1]!, f[o + Foe.aim + 2]!];
+  const much = s.move === "peck" ? 1.5 : 5;
+  for (let k = 0; k < 10; k++) {
+    const [c, n] = [Math.cos(k * 0.628), Math.sin(k * 0.628)];
+    const r = here ? 1.5 : 0.4;
+    engine.effects.emit(
+      ParticleKind.smoke,
+      cx + c * r,
+      cy + 0.12,
+      cz + n * r,
+      c * 2.6,
+      0.7,
+      n * 2.6,
+      much,
+    );
   }
 }
 

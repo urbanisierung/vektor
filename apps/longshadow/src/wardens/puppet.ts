@@ -26,6 +26,8 @@ export interface State {
   /** Metres a second, forwards; and radians a second to the left. */
   speed: number;
   turning: number;
+  /** The way it looks, as in the simulation: for a foot that stays where it is while the rest turns. */
+  yaw: number;
   /** Metres gone, for wheels. */
   walked: number;
   alarm: number;
@@ -130,6 +132,7 @@ export class Puppet {
     time: 0,
     speed: 0,
     turning: 0,
+    yaw: 0,
     walked: 0,
     alarm: 0,
     health: 1,
@@ -196,11 +199,11 @@ export class Puppet {
     if (act >= FoeAct.move) {
       s.act = FoeAct.move;
       s.move = MOVE_NAMES[act - FoeAct.move]!;
-      const times = MOVES[s.move];
+      const ticks = MOVES[s.move];
       let left = s.since * 60;
       s.stage = 0;
-      while (s.stage < 2 && left >= times[s.stage]!) left -= times[s.stage++]!;
-      s.done = min(left / times[s.stage]!, 1);
+      while (s.stage < 2 && left >= ticks[s.stage]!) left -= ticks[s.stage++]!;
+      s.done = min(left / ticks[s.stage]!, 1);
     } else {
       s.act = act;
       s.move = "";
@@ -224,6 +227,7 @@ export class Puppet {
         this.down = true;
         this.breaks = f[o + Foe.since]! < 0.3;
         this.shatter(f, o);
+        s.act = FoeAct.broken;
       }
       this.tumble(f[o + Foe.since]!);
       return;
@@ -261,6 +265,7 @@ export class Puppet {
     root[1] = y;
     root[2] = z;
     root[3] = yaw;
+    s.yaw = yaw;
     s.time += dt;
     s.walked = f[o + Foe.walked]!;
     s.jolt = max(0, s.jolt - dt * 2.2);

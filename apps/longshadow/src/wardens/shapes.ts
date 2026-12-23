@@ -235,7 +235,7 @@ export function blade(
       sub(add(p, scale(e, w * 0.2)), n),
       sub(p, scale(n, 2)),
       add(p, scale(e, -thick)),
-    ].reverse();
+    ].toReversed();
   });
   m.grid(rows, true);
   m.face(rows[0]!, sub(path[0]!, path[1]!));
@@ -321,15 +321,15 @@ export function sheet(
     }),
   );
   m.grid(front);
-  m.grid([...back].reverse());
+  m.grid(back.toReversed());
   const around = (rows: V3[][]): V3[] => [
     ...rows[0]!,
     ...rows.slice(1).map((r) => r[nu]!),
-    ...rows[nv]!.slice(0, -1).reverse(),
+    ...rows[nv]!.slice(0, -1).toReversed(),
     ...rows
       .slice(1, -1)
       .map((r) => r[0]!)
-      .reverse(),
+      .toReversed(),
   ];
   m.grid([around(back), around(front)], true);
 }

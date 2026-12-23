@@ -791,7 +791,9 @@ export const escapement: Machine = {
         break;
     }
     const jolt = s.jolt * sin(s.time * 42);
-    p.spin("turn", 0, yaw + 0.02 * jolt, 0);
+    // Its feet are bolted to the floor.
+    p.spin("base", 0, -s.yaw);
+    p.spin("turn", 0, s.yaw + yaw + 0.02 * jolt, 0);
     p.spin("wheel", 0, 0, -ticks * ((PI * 2) / TEETH));
     p.spin("anchor", 0, 0, anchor + 0.08 * jolt);
     p.move("anchor", 0, lift * 0.42, -lift * 0.15);

@@ -100,7 +100,8 @@ test.for(made)("%s: size, feet, every act", ([name, entry, foe, extra]) => {
       const o = end * 3;
       const moved = Math.hypot(p.at[o]! - before[o]!, p.at[o + 2]! - before[o + 2]!);
       const low = p.at[o + 1]! < plan.kit.rest[end]![1] + 0.004;
-      if (low) moved < 0.002 ? still++ : slides++;
+      if (low && moved < 0.002) still++;
+      else if (low) slides++;
     }
     before.set(p.at);
   });

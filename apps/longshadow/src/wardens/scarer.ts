@@ -430,6 +430,9 @@ export const scarer: Machine = {
   },
 
   pose(p: Pose, s: State): void {
+    // The tripod stays; what is on the turntable turns.
+    p.spin("post", 0, -s.yaw);
+    p.spin("table", 0, s.yaw);
     const t = s.time;
     // Turns, stands, turns back.
     const sweep = max(-1, min(1, 1.7 * sin(t * 0.45 + s.own * 6)));
