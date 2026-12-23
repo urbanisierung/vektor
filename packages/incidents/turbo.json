@@ -1,0 +1,6 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": { "dependsOn": ["^build", "@vektor/cluster#test", "@vektor/crashloop#test"] }
+  }
+}
