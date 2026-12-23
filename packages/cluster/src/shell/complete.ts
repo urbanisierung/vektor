@@ -15,6 +15,22 @@ function files(shell: Shell, last: string): string[] {
     );
 }
 
+const SUBCOMMANDS: Record<string, string[]> = {
+  argocd: ["app", "login"],
+  "argocd app": ["diff", "get", "list", "set", "sync"],
+  crictl: ["images", "inspect", "logs", "pods", "ps", "rm"],
+  etcdctl: ["endpoint", "member", "snapshot"],
+  git: ["blame", "log", "show", "status"],
+  helm: ["get", "history", "list", "rollback", "status", "upgrade"],
+  openssl: ["s_client", "x509"],
+  systemctl: ["restart", "start", "status", "stop"],
+  "systemctl restart": ["containerd", "kubelet"],
+  "systemctl status": ["containerd", "kubelet"],
+  vault: ["kv", "login", "operator", "policy", "status", "token"],
+  "vault kv": ["get", "list", "put"],
+  "vault operator": ["unseal"],
+};
+
 export async function complete(shell: Shell, line: string): Promise<string[]> {
   if (shell.sessions.length > 0) return [];
   const segment = line.split(/[|;&]/).at(-1)!.trimStart();
@@ -23,7 +39,15 @@ export async function complete(shell: Shell, line: string): Promise<string[]> {
   const names = [...new Set([...shell.programs.keys(), ...shell.aliases.keys()])];
   if (words.length === 0) return names.filter((n) => n.startsWith(last)).toSorted();
   const first = shell.aliases.get(words[0]!) ?? words[0];
-  if (first !== "kubectl") return files(shell, last);
+  if (first !== "kubectl") {
+    const known = SUBCOMMANDS[words.join(" ")];
+    if (first === "ssh" && words.length === 1)
+      return shell.cluster
+        .list("node")
+        .map((n) => n.metadata.name)
+        .filter((n) => n.startsWith(last));
+    return known ? known.filter((w) => w.startsWith(last)) : files(shell, last);
+  }
   let out = "";
   await shell.invoke(["kubectl", "__complete", ...words.slice(1), last], {
     out: (t) => (out += t),

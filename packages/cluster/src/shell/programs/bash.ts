@@ -65,6 +65,9 @@ export const history: Builtin = (_, context) => {
 };
 
 export const exit: Builtin = (_, context) => {
-  context.write(1, "logout\nThere is no way out of this shift. The terminal stays.\n");
+  context.write(
+    1,
+    "logout\nThe door stays locked: you are on call. Your replacement starts Monday (year not specified).\n",
+  );
   return 0;
 };
