@@ -15,6 +15,7 @@ pub mod land;
 pub mod light;
 pub mod map;
 pub mod maths;
+pub mod now;
 pub mod places;
 pub mod plants;
 
@@ -30,6 +31,7 @@ use netplay::{
     glam::Vec3,
     solid::{self, Field},
 };
+use now::{Near, Now};
 use plants::Plants;
 
 /// Bits of `Input::buttons` (`Button` in packages/longshadow-wasm).
@@ -38,6 +40,7 @@ pub mod button {
     pub const SPRINT: u16 = 2;
     pub const STRIKE: u16 = 4;
     pub const GUARD: u16 = 8;
+    /// Under water: dive.
     pub const DODGE: u16 = 16;
     pub const USE: u16 = 32;
     pub const LAMP: u16 = 64;
@@ -57,6 +60,22 @@ pub mod cue {
     /// Strength: the flag.
     pub const FLAG: u32 = 4;
     pub const SPLASH: u32 = 5;
+    /// Out of breath.
+    pub const TIRED: u32 = 6;
+    /// Strength: embers lost.
+    pub const HURT: u32 = 7;
+    pub const ROLL: u32 = 8;
+    /// Hands on rock: a hold, or an edge.
+    pub const GRIP: u32 = 9;
+    /// The parasol opens (1) or shuts (0).
+    pub const OPEN: u32 = 10;
+    /// Tools, for H2. Strength: how hard; of `LAMP` and `PLANT` 1 set down, 0 taken.
+    pub const STRIKE: u32 = 11;
+    pub const HIT: u32 = 12;
+    pub const LAMP: u32 = 13;
+    pub const PLANT: u32 = 14;
+    /// She is back at the lamp she last rested at.
+    pub const WAKE: u32 = 15;
 }
 
 /// `command` of the browser module: what menus and talks do to the world.
@@ -109,8 +128,9 @@ impl Valley {
 
     /// Distance to land, walls and held things along the unit vector `dir`, at most `max`.
     pub fn ray(&self, world: Option<&World>, from: Vec3, dir: Vec3, max: f32) -> f32 {
-        let _ = world; // held things move: whoever makes them solid passes them in here
-        let wall = self.field.shapes().ray(from, dir, max, |_| false);
+        let near = world.map_or_else(Near::default, |w| Near::new(self, &w.held, from, max));
+        let shapes = self.field.shapes().with(near.solids());
+        let wall = shapes.ray(from, dir, max, |_| false);
         let max = wall.map_or(max, |h| h.t);
         self.land.ray(from, dir, max).unwrap_or(max)
     }
@@ -154,7 +174,7 @@ impl World {
 
 impl Game for World {
     /// Also the version of a save: old ones are refused, so raise it only when `write` changes.
-    const VERSION: u16 = 301;
+    const VERSION: u16 = 302;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = Box<Valley>;
@@ -188,11 +208,22 @@ impl Game for World {
 
     fn step(&mut self, valley: &Self::Level, turn: &Turn<'_, Self>) {
         self.light.step();
-        self.held
-            .step(valley, &self.light, self.hero.lamp(), turn.tick);
-        self.hero.step(valley, turn.inputs[0]);
-        self.foes
-            .step(valley, &self.light, &mut self.hero, turn.tick);
+        let lamp = self.hero.lamp();
+        let lamps = lamp.as_slice();
+        let before = self.held.clone();
+        self.held.step(valley, &self.light, lamps, turn.tick);
+        let now = Now {
+            valley,
+            light: &self.light,
+            lamps,
+            flags: &self.flags,
+            near: &Near::new(valley, &self.held, self.hero.pos, 4.0),
+            held: &self.held,
+            before: &before,
+            tick: turn.tick,
+        };
+        self.hero.step(&now, turn.inputs[0]);
+        self.foes.step(&now, &mut self.hero);
     }
     /// Never online.
     fn predict(&mut self, _: &Self::Level, _: usize, _: Input, _: u32) {}
@@ -221,15 +252,8 @@ impl Game for World {
     fn pos(&self, _: usize) -> Vec3 {
         self.hero.pos
     }
-    fn drive(&self, _: &Self::Level, (): &mut Self::Bots, _: usize, _: u32) -> Input {
-        // For the soak test: ahead in slow turns, with a jump now and then.
-        let near = (self.hero.pos.x * 3.0) as i32;
-        Input {
-            y: 127,
-            yaw: (self.hero.since as u32 * 11 + near.unsigned_abs() * 7) as u16,
-            buttons: if near % 9 == 0 { button::JUMP } else { 0 },
-            ..Input::default()
-        }
+    fn drive(&self, valley: &Self::Level, (): &mut Self::Bots, _: usize, _: u32) -> Input {
+        hero::bot::wander(self, valley)
     }
     fn bot_name(_: usize) -> &'static str {
         ""

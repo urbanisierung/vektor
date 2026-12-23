@@ -6,12 +6,12 @@ import type { Layout, Sim } from "@vektor/shell";
 
 export * from "./flags";
 
-export const HERO_STRIDE = 16;
+export const HERO_STRIDE = 24;
 export const LIGHT_STRIDE = 4;
 export const MAX_FOES = 24;
 export const FOE_STRIDE = 12;
 export const MAX_HELD = 256;
-export const THING_STRIDE = 4;
+export const THING_STRIDE = 8;
 export const FLAGS = 512;
 export const LIGHT_AT = HERO_STRIDE;
 export const FOES_AT = LIGHT_AT + LIGHT_STRIDE;
@@ -19,7 +19,7 @@ export const THINGS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
 const AWAKE_AT = 8;
 const FLAGS_AT = AWAKE_AT + MAX_HELD / 32;
 export const LAYOUT: Layout = {
-  abi: 301,
+  abi: 303,
   floats: THINGS_AT + MAX_HELD * THING_STRIDE,
   words: FLAGS_AT + FLAGS / 32,
 };
@@ -37,29 +37,100 @@ export const Hero = {
   breath: 9,
   embers: 10,
   lamp: 11,
+  /** Unit, away from what she stands on, slides on, holds or lies on. Smooth. */
+  normal: 12,
+  /** Of a glide, radians, positive to the left. */
+  bank: 15,
+  /** Bits, see `HeroBit`. */
+  bits: 16,
+  /** What `use` would do: see `UseKind`, and where it is. */
+  use: 17,
+  usePos: 18,
+  /** Index of the foe she is locked on to, -1 for none. */
+  lock: 21,
+  /** Of a blow, 0..1. */
+  charge: 22,
+} as const;
+/** In `Hero.bits`. `spent`: out of breath until some of it is back. `rests`: her feet found a ledge while climbing. */
+export const HeroBit = {
+  spent: 1,
+  rests: 2,
+  guards: 4,
+  planted: 8,
+  lampSet: 16,
+  safe: 32,
+} as const;
+export const UseKind = {
+  none: 0,
+  lamp: 1,
+  parasol: 2,
+  talk: 3,
+  bell: 4,
+  rest: 5,
+  turn: 6,
 } as const;
 /** From `LIGHT_AT`: unit vector towards the sun, how far it has turned. */
 export const Light = { sun: 0, turned: 3 } as const;
 /** From `FOES_AT + i * FOE_STRIDE`. */
 export const Foe = { kind: 0, pos: 1, yaw: 4, act: 5, since: 6, health: 7, held: 8 } as const;
-/** From `THINGS_AT + i * THING_STRIDE`, in the order of `Valley.held`. */
-export const Thing = { pos: 0, progress: 3 } as const;
+/** `turn` is a quaternion. From `THINGS_AT + i * THING_STRIDE`, in the order of `Valley.held`. */
+export const Thing = { pos: 0, progress: 3, turn: 4 } as const;
 /** Offsets into the words. */
 export const World = { from: 0, to: 1 } as const;
 
-export const Act = { ground: 0, air: 1, climb: 2, glide: 3, swim: 4 } as const;
+/**
+ * What she does. `mantle` pulls her over an edge, `leap` is a jump along a wall, `dive` is under water, `down` is out of
+ * embers. From `strike` on: tools.
+ */
+export const Act = {
+  ground: 0,
+  air: 1,
+  climb: 2,
+  glide: 3,
+  swim: 4,
+  slide: 5,
+  roll: 6,
+  mantle: 7,
+  leap: 8,
+  dive: 9,
+  strike: 10,
+  heavy: 11,
+  dodge: 12,
+  throw: 13,
+  hurt: 14,
+  down: 15,
+  reach: 16,
+} as const;
 export const Button = {
   jump: 1,
   sprint: 2,
   strike: 4,
   guard: 8,
+  /** Under water: dive. */
   dodge: 16,
   use: 32,
   lamp: 64,
   parasol: 128,
 } as const;
 export const Hour = { held: 0, six: 1, nine: 2, noon: 3, dusk: 4, midnight: 5 } as const;
-export const CueKind = { jump: 0, land: 1, turn: 2, held: 3, flag: 4, splash: 5 } as const;
+export const CueKind = {
+  jump: 0,
+  land: 1,
+  turn: 2,
+  held: 3,
+  flag: 4,
+  splash: 5,
+  tired: 6,
+  hurt: 7,
+  roll: 8,
+  grip: 9,
+  open: 10,
+  strike: 11,
+  hit: 12,
+  lamp: 13,
+  plant: 14,
+  wake: 15,
+} as const;
 /** Of the ground. */
 export const Cover = {
   meadow: 0,
@@ -70,11 +141,32 @@ export const Cover = {
   frost: 5,
   path: 6,
   snow: 7,
+  chalk: 8,
+  /** Rounded stones at streams and on beaches. */
+  shingle: 9,
+  /** Loose stones under walls of rock. */
+  scree: 10,
+  redRock: 11,
+  /** Short dry turf high up. */
+  alp: 12,
+  /** Wet ground with reeds. */
+  marsh: 13,
 } as const;
 /** Of a solid. */
 export const SolidKind = { stone: 0, wood: 1, plaster: 2, thatch: 3, bronze: 4 } as const;
 export const PlantKind = { beech: 0, pine: 1, bare: 2, orchard: 3, boulder: 4 } as const;
-export const HeldKind = { rock: 0, fall: 1, wheel: 2, gate: 3 } as const;
+/** See `Kind` in crates/longshadow/src/held.rs. */
+export const HeldKind = {
+  rock: 0,
+  fall: 1,
+  wheel: 2,
+  gate: 3,
+  lift: 4,
+  bridge: 5,
+  leaf: 6,
+  mirror: 7,
+  sail: 8,
+} as const;
 export const FoeKind = {
   none: 0,
   mower: 1,
@@ -100,6 +192,11 @@ export const Place = {
 export const PLANT_STRIDE = 6;
 /** Per held thing: `HeldKind`, place xyz, yaw, size xyz. */
 export const HELD_STRIDE = 8;
+/**
+ * Per point of the river and the brook, 2 m apart: x, z, level of the water, half its width, depth, 1 for the
+ * first of a stream. Where the level drops by more than a metre from one point to the next, it falls.
+ */
+export const STREAM_STRIDE = 6;
 
 export const CommandKind = { setFlag: 0, clearFlag: 1, turnTo: 2, warp: 3, lamp: 4 } as const;
 
@@ -111,6 +208,7 @@ export interface Valley {
   readonly cover: Uint8Array<ArrayBuffer>;
   readonly plants: Float32Array<ArrayBuffer>;
   readonly held: Float32Array<ArrayBuffer>;
+  readonly streams: Float32Array<ArrayBuffer>;
   command(kind: number, value: number): void;
   /** Metres to the first thing in the way, at most `max`. The direction has unit length. */
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): number;
@@ -133,11 +231,9 @@ interface Exports {
 export function openValley(sim: Sim): Valley {
   const x = sim.exports as unknown as Exports;
   const buffer = x.memory.buffer as ArrayBuffer;
-  const [side, millimetres, heights, cover, plants, plantCount, held, heldCount] = new Uint32Array(
-    buffer,
-    x.valley(),
-    8,
-  ) as unknown as [number, number, number, number, number, number, number, number];
+  const table = [...new Uint32Array(buffer, x.valley(), 10)];
+  const [side, millimetres, heights, cover, plants, plantCount, held, heldCount, streams, points] =
+    table as [number, number, number, number, number, number, number, number, number, number];
   return {
     side,
     spacing: millimetres / 1000,
@@ -145,6 +241,7 @@ export function openValley(sim: Sim): Valley {
     cover: new Uint8Array(buffer, cover, side * side),
     plants: new Float32Array(buffer, plants, plantCount * PLANT_STRIDE),
     held: new Float32Array(buffer, held, heldCount * HELD_STRIDE),
+    streams: new Float32Array(buffer, streams, points * STREAM_STRIDE),
     command: x.command,
     ray: x.ray,
     save: () => new Uint8Array(buffer, x.tx(), x.save()).slice(),

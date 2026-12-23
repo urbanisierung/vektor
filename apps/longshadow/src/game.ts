@@ -7,6 +7,7 @@ import { createPlaces } from "./places";
 import { createCamera } from "./play/camera";
 import { createSky } from "./sky";
 import { createStory } from "./story";
+import { createSurfaces } from "./surfaces";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -19,6 +20,8 @@ const KEYS: Readonly<Record<string, number>> = {
   KeyE: Button.use,
   KeyF: Button.lamp,
   KeyR: Button.parasol,
+  ControlLeft: Button.dodge,
+  KeyC: Button.dodge,
 };
 
 /** Puts the parts together. The menu, the display and the sound come with the `play` session. */
@@ -30,6 +33,7 @@ export async function create(
 ): Promise<GameParts> {
   const valley = openValley(sim);
   const story = createStory(sim, valley, undefined, still);
+  createSurfaces(engine);
   const parts: Part[] = [
     createSky(engine, sim),
     createLand(engine, valley),
@@ -40,7 +44,15 @@ export async function create(
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
   const camera = createCamera(engine.camera, valley);
   const down = new Set<string>();
-  if (!still) {
+  const params = new URLSearchParams(location.search);
+  // Until the wheel stands in Haverley: Bram gives lamp, parasol and striker without it.
+  valley.command(CommandKind.setFlag, Flag.MILL_WHEEL);
+  // A speed test flies on its own: nobody steers, and the world goes on.
+  const bench = params.has("bench")
+    ? (await import("./bench")).createBench(engine, valley, params)
+    : undefined;
+  if (bench) session.paused = false;
+  if (!still && !bench) {
     // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
     canvas.addEventListener("click", () => look.lock());
     addEventListener("keydown", (e) => {
@@ -58,6 +70,7 @@ export async function create(
     addEventListener("blur", () => down.clear());
   }
   return {
+    bench: bench?.overlay,
     controls(out) {
       // While something is said or read, Tam stands.
       const free = !story.busy;
@@ -65,13 +78,15 @@ export async function create(
       out.y = free ? Number(down.has("KeyW")) - Number(down.has("KeyS")) : 0;
       out.buttons = 0;
       for (const code in KEYS) if (free && down.has(code)) out.buttons |= KEYS[code]!;
-      out.yaw = look.yaw;
+      // Locked on to somebody, the camera leads.
+      out.yaw = camera.yaw;
       out.pitch = look.pitch;
     },
     update({ dt, time }) {
       camera.update(sim.floats, look.yaw, look.pitch, dt);
+      bench?.fly();
       for (const part of parts) part.update(dt, time);
-      story.update(session.paused ? 0 : dt, time);
+      if (!bench) story.update(session.paused ? 0 : dt, time);
     },
   };
 }
