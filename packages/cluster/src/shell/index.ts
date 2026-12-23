@@ -4,6 +4,7 @@ import type { Cluster, Program, Terminal } from "../api";
 import { complete } from "./complete";
 import { kubeconfig, kubectlProgram } from "./kubectl";
 import { machine } from "./machines";
+import { NodeFiles } from "./machines/disk";
 import { builtins } from "./programs";
 import { Shell, type Streams } from "./shell";
 
@@ -22,6 +23,15 @@ export interface TerminalOptions {
 export function createTerminal(options: TerminalOptions): Terminal {
   const { cluster, kubectl, user, host } = options;
   const shell = new Shell(cluster, user, host, options.env ?? {});
+  // Where `ssh` or the machine itself puts the player, the node's disk is underneath.
+  if (host === "node" || host === "bastion") {
+    shell.files = new NodeFiles(
+      cluster,
+      () => shell.vars.get("NODE") ?? (host === "node" ? "control-1" : undefined),
+    );
+    for (const dir of [shell.home, "/etc/kubernetes/manifests", "/var/lib/etcd"])
+      shell.files.mkdir(dir);
+  }
   shell.files.write(`${shell.home}/.kube/config`, kubeconfig(user));
   const here = machine(host);
   for (const [path, text] of Object.entries({ ...here.files, ...options.files })) {

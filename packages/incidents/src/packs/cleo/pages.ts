@@ -175,7 +175,7 @@ export const MUSICAL_CHAIRS_PAGES: readonly Page[] = [
     "chairs-pdb",
     "The Rule That Nobody May Move",
     "security",
-    ["drain"],
+    ["pdb"],
     "A **PodDisruptionBudget** protects a group of pods from being moved all at once. It says how many must stay up, `minAvailable`, or how many may be missing, `maxUnavailable`.\n\n`kubectl get pdb -A` prints the important column: **ALLOWED DISRUPTIONS**. If it says 0, no drain in the world gets past.\n\nThe classic mistakes:\n\n- `minAvailable: 1` for something with one replica.\n- `minAvailable: 100%`, which means: this house may never be renovated.\n- An empty selector. It selects everybody.\n\nRepair it with `kubectl edit pdb nobody-moves -n platform`, or run one more replica, so that one can go.\n\nA budget protects only against polite people: drain asks. A power cut does not ask, and neither does coffee.",
   ),
   casefile(3)(
@@ -184,5 +184,73 @@ export const MUSICAL_CHAIRS_PAGES: readonly Page[] = [
     "nodes",
     ["cronjobs", "jobs"],
     "It was raining. The same thing had happened every minute, on the minute. My clients are never on time. So it was no person.\n\nThe suspect was a **CronJob**. `kubectl get cronjobs -A` shows all of them: SCHEDULE, SUSPEND, and LAST SCHEDULE, which tells you when they last struck. Every strike leaves a **Job** behind, `kubectl get jobs -A`, and the Job leaves a pod with a log. They always write it down. They want to be caught.\n\n`kubectl logs -n platform -l app=chair-saver` was the confession.\n\n`kubectl describe cronjob chair-saver -n platform` was the motive.\n\nTo stop it without destroying evidence, set `suspend: true` with `kubectl edit cronjob chair-saver -n platform`. The timetable `*/5 * * * *` means every five minutes, `0 3 * * *` means three in the morning. I had suspected the accountant. I billed that separately.",
+  ),
+];
+
+const date = page("Best Before: Certificates and Other Perishables", 4);
+
+export const EXPIRED_PAGES: readonly Page[] = [
+  date(
+    "date-openssl",
+    "Reading the Small Print",
+    "lobby",
+    ["openssl"],
+    "A certificate is a passport for a server: a name, somebody who vouches for it, and a date. When a browser refuses, ask for the papers yourself:\n\n`openssl s_client -connect console.hyperloaf.example:443 -servername console.hyperloaf.example | openssl x509 -noout -subject -issuer -dates`\n\n- **notAfter** in the past: expired. Do not discuss it.\n- **subject** is somebody else: see the page about names.\n\nThe certificate usually lies in a Secret. Read it there and compare the two:\n\n`kubectl get secret console-tls -n console -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -dates`\n\nIf the Secret is new and the server shows the old one, somebody has not looked for a while.\n\n`-checkend 1814400` tells you whether it ends within 21 days. Run it on a Tuesday, by daylight. Everybody else runs it at midnight.",
+  ),
+  date(
+    "date-notary",
+    "The Notary Who Never Sleeps",
+    "platform",
+    ["certificates"],
+    '**cert-manager** makes certificates and renews them before they end. You write down what you want, in a **Certificate**: names, a duration, and the Secret to put it in. It does the rest, as long as it is running.\n\n- `kubectl get certificates -A`: READY should be True for all.\n- `kubectl describe certificate console-tls -n console`: Not After, Renewal Time, and what went wrong last.\n- `kubectl get pods -n cert-manager`: is the notary in the office?\n\nIf the pod is missing, nothing breaks. Not today. Certificates last ninety days, so the damage arrives long after everybody has forgotten the cause. That is why switching it off "to see if anybody needs it" is such a popular experiment, and why the answer always comes at night.\n\nTo bring it back: `kubectl scale deployment cert-manager -n cert-manager --replicas=1`.',
+  ),
+  date(
+    "date-chain",
+    "Follow the Papers",
+    "platform",
+    ["certificates"],
+    "A Certificate that is not Ready has a paper trail. Every office blames the next one, so go through them in order until one gives a real reason:\n\n1. **Certificate**: `kubectl describe certificate sso-tls -n platform`. Says: waiting for a request.\n2. **CertificateRequest**: `kubectl describe certificaterequests -n platform`. Says: waiting for the issuer.\n3. **Order** and **Challenge**, only for public authorities: `kubectl get orders,challenges -A`. Can they reach us, and do they believe us?\n4. **Issuer** or **ClusterIssuer**: `kubectl describe clusterissuer letsencrypt`. Are we known there at all?\n\nThe first three are usually messengers. The truth is at the end, in one sentence, in a Message field, in English.\n\nIf you correct the last office, the others try again by themselves after a while. This is the only bureaucracy in the world of which that can be said.",
+  ),
+  date(
+    "date-issuer",
+    "In Whose Name?",
+    "platform",
+    ["certificates", "secret"],
+    "A public authority wants an account before it signs anything. In cert-manager the account belongs to the issuer:\n\n`kubectl get clusterissuer letsencrypt -o yaml`\n\n- `email`: who is responsible.\n- `privateKeySecretRef`: the Secret with the account's key. The key *is* the account.\n\nIf the account is deactivated, a new e-mail alone does not help, because the old key still knocks. Give the issuer a new name for the key too, with `kubectl edit clusterissuer letsencrypt`. If that Secret does not exist, cert-manager makes a key and registers it.\n\nUse the address of a team, never of a person. People leave. They take their mailbox with them, and the reminders go on knocking at a bricked up door, politely, every day, for years.\n\nBefore somebody leaves, search for their name: `kubectl get clusterissuers -o yaml | grep email`.",
+  ),
+  date(
+    "date-names",
+    "It's a Nice Passport, but Is It Yours?",
+    "customers",
+    ["openssl", "certificates"],
+    "`no alternative certificate subject name matches` means: the certificate may be perfect, but it was made out to somebody else.\n\nBrowsers look only at the list of **Subject Alternative Names**:\n\n`openssl s_client -connect megacorp.hyperloaf.example:443 -servername megacorp.hyperloaf.example | openssl x509 -noout -ext subjectAltName`\n\nThat list comes from `dnsNames` in the Certificate: `kubectl get certificate toasters-tls -n loaf-megacorp -o yaml`. Correct it with `kubectl edit certificate toasters-tls -n loaf-megacorp`, and a new one is made at once.\n\nA star covers one level: `*.hyperloaf.example` fits `megacorp.hyperloaf.example`, but not `a.megacorp.hyperloaf.example`.\n\nA public authority would have noticed the mistake, because it checks that the name is yours. An internal one signs what it is given. Trust it the way you trust a cousin with a stamp.",
+  ),
+  date(
+    "date-old-paper",
+    "New Paper, Old News",
+    "operator",
+    ["webhooks", "rollout-restart"],
+    "An operator often guards its objects with a **webhook**: before the API server saves a change, it calls the operator over https and asks. If that call fails, and `failurePolicy` is `Fail`, nobody can change anything.\n\nThe error names the webhook and the reason: `failed calling webhook … x509: certificate has expired`.\n\n- `kubectl get validatingwebhookconfigurations` lists the guards.\n- `kubectl describe validatingwebhookconfiguration loaf-operator` shows whom they call.\n\nThen look at the Secret with the certificate. If that one is valid, compare its age with the pod's: `kubectl get pods -n loaf-system`. A mounted Secret renews itself on the disk after a minute or so, but many programs read it only once, at the start.\n\n`kubectl rollout restart deployment loaf-operator -n loaf-system`\n\nDeleting the webhook also makes the error go away. So does taking the battery out of a smoke detector.",
+  ),
+  date(
+    "date-registry",
+    "The Warehouse Wants to See Your Badge",
+    "platform",
+    ["registry", "secret"],
+    "**ImagePullBackOff** has two families of reasons. `kubectl describe pods -n console -l app=mailer` tells you which:\n\n- **not found**: we are known, but that tag is not on the shelf.\n- **401 Unauthorized**: the shelf may be full, but we do not get in.\n\nThe badge is a Secret that the pod names under `imagePullSecrets`. Read it:\n\n`kubectl get secret registry-login -n console -o jsonpath='{.data.\\.dockerconfigjson}' | base64 -d`\n\nTo make a new one, delete the old one first, then:\n\n`kubectl create secret docker-registry registry-login -n console --docker-server=registry.hyperloaf.example --docker-username=robot --docker-password=PASSWORD`\n\nThen delete the waiting pod, or wait: it tries again, but more slowly each time, up to five minutes. It is the most patient sulk in computing.\n\nPods that already run do not notice anything. They have their image. That is why this always hits whoever restarts first.",
+  ),
+  date(
+    "date-ghost",
+    "Things That Repair Themselves Back",
+    "operator",
+    ["argocd"],
+    "You correct an object. A minute later it is wrong again, in exactly the old way. You are not alone in the house: **Argo CD** compares the cluster with what is written in Git, and with `selfHeal` it corrects the cluster. It means well.\n\n- `argocd app list` shows its applications and whether they are Synced.\n- `argocd app get mailer` shows source, parameters and what it looks after.\n\nSo change what it believes, not what it does:\n\n`argocd app set mailer -p image.tag=1.19.7`, then `argocd app sync mailer`.\n\nEven better, change it in Git, where others can see it.\n\nIn an emergency you can ask the ghost to look away: `argocd app set mailer --sync-policy none`. Do switch it on again. A cluster in which everybody corrects things by hand is also haunted, only by more people.",
+  ),
+  date(
+    "date-no-shell",
+    "Bring Your Own Shell",
+    "customers",
+    ["debug"],
+    "Good images are small: one program, no shell, no tools. Then `kubectl exec … -- sh` says `executable file not found`, and you stand outside.\n\n`kubectl debug` puts a second container into the running pod, with everything that you miss:\n\n`kubectl debug -it -n loaf-orbit POD --image=busybox --target=link -- sh`\n\nTake the name of the pod from `kubectl get pods -n loaf-orbit`. Both containers share the network, so `localhost` in yours is `localhost` in theirs: `wget -qO- http://localhost:6060/`. With `--target` you also see its processes, and its files under `/proc/1/root`.\n\nThe guest cannot be removed from the pod again. It leaves when the pod does.\n\nIf only a port interests you, `kubectl port-forward` is shorter. And read the annotations with `kubectl describe` first: sometimes the person who built the box has left a note. Sometimes it even helps.",
   ),
 ];
