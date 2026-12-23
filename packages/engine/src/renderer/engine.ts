@@ -23,6 +23,7 @@ import { createScene } from "./scene";
 import { createShadowResources, createShadows } from "./shadows";
 import { createSky } from "./sky";
 import { createSun } from "./sun";
+import { createVolume } from "./volume";
 import { createTargets, type OwnedTargets } from "./targets";
 
 export interface EngineOptions {
@@ -96,8 +97,16 @@ export async function createEngine({
   };
 
   const sky = createSky(context, daylight);
-  const scene = createScene(context, stats, camera, globals.createView, sky);
+  const scene = createScene(
+    context,
+    stats,
+    camera,
+    globals.createView,
+    sky,
+    () => sky.version + volume.version,
+  );
   const sun = createSun(context, daylight, scene, camera, stats);
+  const volume = createVolume(context, daylight, scene, stats);
   const shadows = createShadows(
     context,
     shadowResources,
@@ -113,6 +122,7 @@ export async function createEngine({
     scene.feature,
     sun.feature,
     sky.feature,
+    volume.feature,
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
@@ -149,6 +159,7 @@ export async function createEngine({
     addBatch: scene.addBatch,
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,
+    setLightVolume: volume.set,
     setMirror() {},
     setRooms: (_, portals) => ({ open: new Uint8Array(portals.length).fill(1) }),
     resize(width, height) {
@@ -168,6 +179,7 @@ export async function createEngine({
       stats.drawCalls = 0;
       sun.prepare();
       sky.prepare();
+      volume.prepare(sky.version);
       globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa);
       const encoder = device.createCommandEncoder();
       const output = surface.getCurrentTexture().createView();

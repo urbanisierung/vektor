@@ -42,6 +42,11 @@ fn probe_lookup(p: vec3f, r: vec3f, lod: f32) -> vec4f {
   return vec4f(sum / max(total, 1.0), min(total, 1.0));
 }
 
+// The bounce light of this pixel, kept so that it is looked up once: ask for irradiance first.
+var<private> seen_near: bool;
+var<private> near_light: vec4f;
+var<private> near_normal: vec3f;
+
 // Radiance arriving from direction r at a surface of this roughness.
 fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {
   let found = probe_lookup(p, r, rough * probe_set.rough_lod);
@@ -54,8 +59,12 @@ fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {
   var open = sky_radiance(r, rough);
   if day.volume_on > 0.0 {
     // Under a roof the sky is not what a surface mirrors: scale it to the light that does arrive.
-    let here = dot(indirect_light(p, r), vec3f(0.333));
-    open *= min(here / max(dot(sky_irradiance(r), vec3f(0.333)), 1e-5), 1.0);
+    if !seen_near {
+      near_light = volume_irradiance(p, r);
+      near_normal = r;
+    }
+    let here = dot(near_light.rgb, vec3f(0.333)) / max(dot(sky_irradiance(near_normal), vec3f(0.333)), 1e-5);
+    open *= mix(1.0, min(here, 1.0), near_light.a);
   }
   return found.rgb + open * (1.0 - found.a);
 }
@@ -67,6 +76,9 @@ fn environment_irradiance(p: vec3f, n: vec3f) -> vec3f {
     return g.ambient + probe_lookup(p, n, probe_set.rough_lod + 1.0).rgb;
   }
   let near = volume_irradiance(p, n);
+  near_light = near;
+  near_normal = n;
+  seen_near = true;
   if near.a >= 1.0 {
     return near.rgb;
   }

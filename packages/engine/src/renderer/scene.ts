@@ -46,6 +46,8 @@ export function createScene(
   camera: Camera,
   createView: () => GlobalsView,
   sky: Sky,
+  /** Counts up when light that probes see has changed. */
+  lightVersion: () => number,
 ) {
   const { device } = ctx;
   const geometry = createGeometry(device);
@@ -251,8 +253,9 @@ export function createScene(
   };
   let screenViews: [GPUTextureView, GPUTextureView];
   let screenGroup: GPUBindGroup;
+  let texturesVersion = 0;
   let held = false;
-  let skyVersion = sky.version;
+  let seenLight = 0;
   let boundProbes = -1; // the probes version in screenGroup
 
   const feature: Feature = {
@@ -318,8 +321,8 @@ export function createScene(
       },
       prepass(frame) {
         // After the shadow slot, so that captures see this frame's shadows.
-        if (skyVersion !== sky.version) {
-          skyVersion = sky.version;
+        if (seenLight !== lightVersion()) {
+          seenLight = lightVersion();
           probes.restart();
         }
         if (!held) probes.record(frame, camera.position);
@@ -383,6 +386,7 @@ export function createScene(
   return {
     feature,
     setMaterialTextures(textures: MaterialTextures): void {
+      texturesVersion++;
       materialGroup = materialGroupOf(textures);
       probes.restart();
     },
@@ -404,6 +408,15 @@ export function createScene(
     // For probe and shadow passes: their own lists over the same pieces.
     createDrawList: culler.createDrawList,
     drawLayout: culler.drawLayout,
+    /** Group 3 of pipelines built on surface.wgsl. */
+    materialLayout,
+    get materialGroup(): GPUBindGroup {
+      return materialGroup;
+    },
+    /** Counts up when the static scene looks different. */
+    get pictureVersion(): number {
+      return geometry.staticVersion + texturesVersion;
+    },
     geometry,
   };
 }

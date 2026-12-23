@@ -15,6 +15,7 @@ vi.mock("./globals", () => ({ common: "", createGlobals: () => ({}) }));
 vi.mock("./daylight", () => ({ createDaylight: () => ({}) }));
 vi.mock("./sun", () => ({ createSun: () => ({ feature: { name: "sun", passes: {} } }) }));
 vi.mock("./sky", () => ({ createSky: () => ({ feature: { name: "sky", passes: {} } }) }));
+vi.mock("./volume", () => ({ createVolume: () => ({ feature: { name: "volume", passes: {} } }) }));
 vi.mock("./shadows", () => ({
   createShadowResources: () => ({}),
   createShadows: () => ({ feature: { name: "shadows", passes: {} } }),

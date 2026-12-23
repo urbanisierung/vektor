@@ -165,7 +165,10 @@ export interface Camera {
   roll: number;
 }
 
-/** One distant light over everything, with shadows. */
+/**
+ * One distant light over everything, with shadows. Static batches with `castsShadow` set the reach of its
+ * shadow maps: turn it off for a distant backdrop. Transparent batches tint the light.
+ */
 export interface Sun {
   /** Unit, from the ground towards the sun. */
   direction: [number, number, number];
@@ -177,7 +180,8 @@ export interface Environment {
   sun: Sun;
   /**
    * Brightness of the procedural daylight sky, 0 for none. It is drawn where nothing else is, lights
-   * what `ambient` would, and is reflected. Its colours follow `sun.direction`.
+   * what `ambient` would, and is reflected. Its colours follow `sun.direction`. It is the strength of the
+   * sun above the atmosphere: natural is a little more than `sun.color`, such as 3.2 with [3, 2.8, 2.5].
    */
   sky: number;
   ambient: [number, number, number];
@@ -336,6 +340,12 @@ export interface Engine {
   setMaterialTextures(textures: MaterialTextures): void;
   /** Replaces all probes, at most MAX_PROBES. Without any, paint reflects `environment.ambient`. */
   setReflectionProbes(probes: readonly ReflectionProbe[]): void;
+  /**
+   * The box in which daylight is followed as it bounces off the static scene: shade then has the light
+   * and the colour that its surroundings give it. Without it, `sky` lights every surface as if it stood in the
+   * open. Null for none, the default. One box around what players see from inside is right.
+   */
+  setLightVolume(box: { min: Rgb; max: Rgb } | null): void;
   /** Null for none, the default. */
   setMirror(mirror: Mirror | null): void;
   /**

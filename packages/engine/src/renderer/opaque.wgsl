@@ -69,6 +69,7 @@ fn fs(in: Varying) -> @location(0) vec4f {
 
   // The reflection map was traced for the outermost layer: under a coat only the environment is left.
   let reflected = textureSampleLevel(reflection_map, linear_clamp, in.clip.xy / g.resolution, 0.0);
+  let ambient = environment_irradiance(in.world, n);
   var around = environment_radiance(in.world, r, s.roughness);
   if !coated {
     around = reflected.rgb + around * (1.0 - reflected.a);
@@ -84,7 +85,7 @@ fn fs(in: Varying) -> @location(0) vec4f {
     let above = saturate(1.0 + 1.2 * dot(r, geo));
     horizon = above * above;
   }
-  var color = diffuse * (1.0 - mirrored) * environment_irradiance(in.world, n) * open
+  var color = diffuse * (1.0 - mirrored) * ambient * open
     + mirrored * around * (shut * horizon);
 
   let coat_r = reflect(-v, geo);

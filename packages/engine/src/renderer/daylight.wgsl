@@ -190,7 +190,7 @@ fn volume_irradiance(p: vec3f, n: vec3f) -> vec4f {
   }
   let last = vec3f(day.volume_count - 1u);
   let smallest = min(day.volume_step.x, min(day.volume_step.y, day.volume_step.z));
-  let off = p + n * 0.2 * smallest;
+  let off = p + n * 0.3 * smallest;
   let q = (off - day.volume_min) / day.volume_step;
   let beyond = max(max(-q, q - last), vec3f(0.0));
   let covered = 1.0 - saturate(max(beyond.x, max(beyond.y, beyond.z)));
@@ -212,7 +212,7 @@ fn volume_irradiance(p: vec3f, n: vec3f) -> vec4f {
     let d = max(length(away), 1e-3);
     let seen = textureSampleLevel(volume_map, linear_clamp, volume_uv(vec3u(cell), away / d), 1, 0.0).rg;
     if d > seen.x {
-      let variance = max(abs(seen.x * seen.x - seen.y), 0.003);
+      let variance = max(abs(seen.x * seen.x - seen.y), 0.01 * smallest * smallest);
       let gap = d - seen.x;
       let chance = variance / (variance + gap * gap);
       weight *= max(chance * chance * chance, 0.0005);

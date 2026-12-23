@@ -18,9 +18,10 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let nv = max(dot(n, v), 1e-3);
   let rough = material.roughness;
   let terms = env_terms(rough, nv);
+  let ambient = environment_irradiance(in.world, n);
   var color = (F0 * terms.x + terms.y) * environment_radiance(in.world, r, rough);
   // The tinted body, lit by the surroundings only.
-  color += material.opacity * material.base * environment_irradiance(in.world, n);
+  color += material.opacity * material.base * ambient;
   color += material.emissive;
 
   if day.sun_on > 0.0 {
