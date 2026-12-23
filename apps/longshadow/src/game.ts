@@ -37,17 +37,17 @@ export async function create(
   const valley = openValley(sim);
   const story = createStory(sim, valley, undefined, still);
   createSurfaces(engine);
-  const parts: Part[] = [
-    createSky(engine, sim),
-    createLand(engine, valley),
-    createPlaces(engine, sim, valley),
-    createPeople(engine, sim, valley),
-  ];
+  const params = new URLSearchParams(location.search);
+  // `?skip=land,people`: quick stills of one thing where a processor draws them.
+  const skip = (still && params.get("skip")?.split(",")) || [];
+  const parts: Part[] = [createSky(engine, sim)];
+  if (!skip.includes("land")) parts.push(createLand(engine, valley));
+  if (!skip.includes("places")) parts.push(createPlaces(engine, sim, valley));
+  if (!skip.includes("people")) parts.push(createPeople(engine, sim, valley));
   const canvas = document.getElementById("view")!;
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
   const camera = createCamera(engine.camera, valley);
   const down = new Set<string>();
-  const params = new URLSearchParams(location.search);
   if (still) {
     // `look` turns the camera away from where she goes.
     look.yaw = (Number(params.get("look") ?? params.get("yaw") ?? 0) * Math.PI) / 180;
