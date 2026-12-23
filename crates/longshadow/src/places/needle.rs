@@ -42,8 +42,13 @@ const BANDS: usize = 12;
 
 /// Half the width outside at this height: x, z.
 pub fn outer(h: f32) -> (f32, f32) {
-    let t = h / HALL;
-    (mix(12.4, 8.6, t), mix(17.0, 12.0, t))
+    // Wide at the foot, then nearly upright.
+    let t = 1.0 - (h / HALL).clamp(0.0, 1.0);
+    let foot = t * t * t;
+    (
+        mix(8.6, 10.4, t) + 4.6 * foot,
+        mix(12.0, 14.0, t) + 6.0 * foot,
+    )
 }
 
 /// Corners of the stair, up to the hall: where flight `i` begins. It winds to the left, seen from below.
@@ -69,6 +74,7 @@ pub fn build(land: &Land, out: &mut Built) {
     let ground = land.height(0.0, 0.0) - 0.15;
     let f = Frame::new(Vec3::new(0.0, ground, 0.0), 0.0, PLACE);
     shell(&f, out);
+    foot(&f, out);
     stair(&f, out);
     hall(&f, out);
     ring(land, out);
@@ -124,6 +130,21 @@ fn shell(f: &Frame, out: &mut Built) {
         } else {
             f.span(out, [-ix, deep, iz], [ix, high, oz], SHELL);
         }
+    }
+}
+
+/// Rock that has slid off the foot and leans there. The door stays free.
+fn foot(f: &Frame, out: &mut Built) {
+    for i in 0..9 {
+        let a = 30.0 + 300.0 * (i as f32 + 0.6 * hash(i, 0, 227)) / 9.0;
+        let (sin, cos) = sin_cos((a + 180.0).to_radians());
+        let (ox, oz) = outer(0.0);
+        let at = Vec3::new(sin * (ox + 1.0), 0.0, -cos * (oz + 1.0));
+        let high = 7.0 + 11.0 * hash(i, 1, 227);
+        let wide = 5.0 + 4.0 * hash(i, 2, 227);
+        let lean = f.inner(at, -(a + 180.0).to_radians());
+        let foot = [0.0, -2.0, -3.4 - 0.12 * high];
+        lean.bar(out, foot, [0.0, high, 1.0], wide, 4.4, SHELL);
     }
 }
 
@@ -246,24 +267,20 @@ fn hall(f: &Frame, out: &mut Built) {
             pier,
         );
     }
-    f.span(
-        out,
-        [-ox - 0.4, CEILING, -oz - 0.4],
-        [ox + 0.4, CEILING + 1.8, oz + 0.4],
-        crown,
-    );
-    f.span(
-        out,
-        [-6.6, CEILING + 1.8, -10.6],
-        [6.6, CEILING + 5.4, 9.4],
-        crown,
-    );
-    f.span(
-        out,
-        [-4.2, CEILING + 5.4, -8.6],
-        [4.0, map::NEEDLE_HEIGHT, 5.2],
-        crown,
-    );
+    let slab = [-ox - 0.3, CEILING, -oz - 0.4];
+    f.span(out, slab, [ox + 0.4, CEILING + 1.6, oz + 0.3], crown);
+    // Broken teeth of rock, the highest over the dial.
+    for (x, z, w, d, top, yaw) in [
+        (-3.6, -4.6, 4.6, 5.6, map::NEEDLE_HEIGHT, 0.12),
+        (2.8, -6.0, 3.9, 4.2, 137.6, -0.2),
+        (-1.4, 3.9, 5.6, 4.6, 138.4, -0.08),
+        (3.4, 5.0, 3.6, 4.4, 135.4, 0.24),
+        (-5.4, 8.6, 2.6, 2.6, 136.0, 0.3),
+    ] {
+        let tooth = f.inner(Vec3::new(x, 0.0, z), yaw);
+        let min = [-w, CEILING + 1.2, -d];
+        tooth.span(out, min, [w, top, d], crown);
+    }
     // The frame of the balance that Oda holds, before the open east.
     let works = part(kind::BRONZE, role::WORKS);
     for z in [-2.2, 2.2] {
