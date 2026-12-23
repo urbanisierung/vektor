@@ -1,0 +1,46 @@
+/**
+ * The one array of surface textures. The engine has room for one, so every part of the picture lists its
+ * layers here and asks for them by name: `layer: SURFACES["meadow"]!`.
+ */
+import type { Engine } from "@vektor/engine";
+import { createSurfaceTextures } from "@vektor/shell";
+import { CLOTHES } from "./people/surfaces";
+
+/** Layers that belong together, and the WGSL that paints them. */
+export interface SurfaceSet {
+  /** Names of functions `paint_<name>(uv: vec2f, px: f32) -> Surf`, and the metres that one repeat covers. */
+  layers: Readonly<Record<string, number>>;
+  /** See surface.wgsl in the shell. Prefix helpers, because all sets share one module. */
+  wgsl: string;
+}
+
+const SETS: readonly SurfaceSet[] = [CLOTHES];
+/** Pixels per side. A layer takes 2.8 MB at 512 and 11 MB at 1024. */
+const SIZE = 512;
+
+/** WGSL of all sets with one `paint`. */
+export function joinSurfaces(sets: readonly SurfaceSet[]): { wgsl: string; sizes: number[] } {
+  const names = sets.flatMap(({ layers }) => Object.keys(layers));
+  if (new Set(names).size !== names.length) throw new Error("two surfaces with one name");
+  const cases = names.map((name, i) => `case ${i}u: { return paint_${name}(uv, px); }`);
+  return {
+    wgsl: `${sets.map(({ wgsl }) => wgsl).join("\n")}
+fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
+  switch layer {
+    ${cases.join("\n    ")}
+    default: { return Surf(vec3f(1.0), 0.5, 0.0, 1.0, 1.0); }
+  }
+}`,
+    sizes: sets.flatMap(({ layers }) => Object.values(layers)),
+  };
+}
+
+/** Index of each layer, for `Material.layer`. */
+export const SURFACES: Readonly<Record<string, number>> = Object.fromEntries(
+  SETS.flatMap(({ layers }) => Object.keys(layers)).map((name, i) => [name, i]),
+);
+
+export function createSurfaces(engine: Engine): void {
+  const { wgsl, sizes } = joinSurfaces(SETS);
+  engine.setMaterialTextures(createSurfaceTextures(engine.context.device, wgsl, sizes, SIZE));
+}
