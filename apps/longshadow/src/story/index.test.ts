@@ -271,6 +271,35 @@ test("a gamepad acts on presses only", () => {
   expect(story.busy).toBe(false);
 });
 
+test("while a menu is open the gamepad does nothing, and a held button stays spent", () => {
+  const { on } = keyboard();
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+  vi.stubGlobal("navigator", { getGamepads: () => [{ buttons }] });
+  const { story, walk } = setup();
+  on["gamepadconnected"]!({});
+  walk(1);
+  story.muted = true;
+  buttons[2]!.pressed = true;
+  walk(1);
+  expect(story.busy).toBe(false);
+  story.muted = false;
+  walk(1);
+  expect(story.busy).toBe(false);
+});
+
+test("a reset drops the talk and the voice line of the game before", () => {
+  const { put, story, shown, walk, wait } = setup();
+  put(401);
+  walk(50);
+  expect(shown["voice"]).toEqual(["Oda", "hello"]);
+  put(401, false);
+  put(402, false);
+  story.reset();
+  expect(shown["voice"]).toBeNull();
+  wait(20);
+  expect(shown["voice"]).toBeNull();
+});
+
 test("stills can open the window from the query", () => {
   vi.stubGlobal("location", { search: "?talk=bram&line=2" });
   const talking = setup(true);

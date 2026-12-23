@@ -38,6 +38,10 @@ export interface Story extends Part {
   next(choice?: number): void;
   leave(): void;
   journal(open?: boolean): void;
+  /** A menu is over the story: the pad is the menu's. */
+  muted: boolean;
+  /** Another game follows: nothing said or open carries over. */
+  reset(): void;
 }
 
 const NEAR = 2.6;
@@ -346,6 +350,7 @@ export function createStory(
     }
     const pressed = down & ~held;
     held = down;
+    if (story.muted) return;
     if (pressed & 1) {
       if (busy()) advance();
     } else if (pressed & 2) story.leave();
@@ -390,6 +395,21 @@ export function createStory(
   };
 
   const story: Story = {
+    muted: false,
+    reset() {
+      if (beats) stopEnding();
+      story.leave();
+      story.journal(false);
+      if (voice) view.voice(null);
+      voice = null;
+      found.length = 0;
+      if (noticed > 0) view.notice(null);
+      noticed = 0;
+      minutes = null;
+      fate = null;
+      fresh.clear();
+      dirty = true;
+    },
     get busy() {
       return busy();
     },
