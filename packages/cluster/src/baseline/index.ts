@@ -9,6 +9,9 @@
  */
 import type { Manifest } from "../api";
 import { REGISTRY_PASSWORD, Space } from "./build";
+import { certificatePem } from "../shell/programs/pem";
+import { loafDefinition } from "./loaf";
+import { API_SERVICES } from "./apiservices";
 import { RIGHTS } from "./rights";
 import { EXTERNAL_SECRETS } from "./secrets";
 
@@ -108,6 +111,38 @@ const consoleApp = new Space("console", { team: "console" })
   .ingress("console", `console.${DOMAIN}`, "console-frontend", 8080)
   .pulls();
 
+/** Signed by the company's own authority, or that authority itself. */
+function certificate(subject: string): string {
+  return certificatePem({
+    subject: `CN=${subject}`,
+    issuer: "CN=Hyperloaf Internal CA",
+    serial: "01:70:A5:7E:D0",
+    notBefore: "2026-01-05T09:00:00Z",
+    notAfter: subject.includes(" ") ? "2035-12-13T00:00:00Z" : "2027-01-05T09:00:00Z",
+    dnsNames: [subject],
+  });
+}
+
+const hook = (name: string, path: string, more: object): object => ({
+  name,
+  admissionReviewVersions: ["v1"],
+  clientConfig: {
+    service: { name: "loaf-operator", namespace: "loaf-system", port: 9443, path },
+    caBundle: btoa(certificate("Hyperloaf Internal CA")),
+  },
+  failurePolicy: "Fail",
+  sideEffects: "None",
+  rules: [
+    {
+      apiGroups: [DOMAIN],
+      apiVersions: ["v1"],
+      operations: ["CREATE", "UPDATE"],
+      resources: ["loaves"],
+    },
+  ],
+  ...more,
+});
+
 const operator = new Space("loaf-system", { team: "platform" })
   .account("loaf-operator")
   .config("loaf-operator-config", { DEFAULT_VERSION: "3.4.1", RECONCILE_SECONDS: "10" })
@@ -122,7 +157,11 @@ const operator = new Space("loaf-system", { team: "platform" })
     ready: "/readyz",
     live: "/healthz",
   })
-  .secret("loaf-webhook-tls", { "tls.crt": "-", "tls.key": "-" }, "kubernetes.io/tls")
+  .secret(
+    "loaf-webhook-tls",
+    { "tls.crt": certificate("loaf-operator.loaf-system.svc"), "tls.key": "-" },
+    "kubernetes.io/tls",
+  )
   .pulls();
 
 /** What the operator makes of a Loaf. The baseline contains it, so the cluster is up at second 0. */
@@ -365,34 +404,22 @@ const nodes = NODES.map((name) => {
   } satisfies Manifest;
 });
 
-const CRD = "apiextensions.k8s.io/v1";
+const ADMISSION = "admissionregistration.k8s.io/v1";
 const loafs: Manifest[] = [
-  cluster(CRD, "CustomResourceDefinition", `loaves.${DOMAIN}`, {
-    spec: {
-      group: DOMAIN,
-      scope: "Cluster",
-      names: { plural: "loaves", singular: "loaf", kind: "Loaf", shortNames: ["lf"] },
-      versions: [
-        {
-          name: "v1",
-          served: true,
-          storage: true,
-          schema: {
-            openAPIV3Schema: { type: "object", "x-kubernetes-preserve-unknown-fields": true },
-          },
-          additionalPrinterColumns: [
-            { name: "Plan", type: "string", jsonPath: ".spec.plan" },
-            { name: "Engines", type: "integer", jsonPath: ".spec.engines" },
-            { name: "Version", type: "string", jsonPath: ".spec.version" },
-            { name: "Ready", type: "string", jsonPath: ".status.ready" },
-          ],
-        },
-      ],
-    },
+  cluster(ADMISSION, "MutatingWebhookConfiguration", "loaf-operator", {
+    webhooks: [hook("mutate.loaves.hyperloaf.example", "/mutate-loaf", { timeoutSeconds: 5 })],
   }),
-  ...Object.entries(CUSTOMERS).map(([name, spec]) =>
-    cluster(`${DOMAIN}/v1`, "Loaf", name, { spec: { ...spec } }),
-  ),
+  cluster(ADMISSION, "ValidatingWebhookConfiguration", "loaf-operator", {
+    webhooks: [hook("loaves.hyperloaf.example", "/validate-loaf", { timeoutSeconds: 10 })],
+  }),
+  loafDefinition(DOMAIN, certificate("Hyperloaf Internal CA")),
+  ...Object.entries(CUSTOMERS).map(([name, spec]) => ({
+    apiVersion: `${DOMAIN}/v1`,
+    kind: "Loaf",
+    // The operator holds on to it until the customer's namespace is gone.
+    metadata: { name, finalizers: [`${DOMAIN}/cleanup`] },
+    spec: { ...spec },
+  })),
 ];
 
 const shared: Manifest[] = [
@@ -438,4 +465,5 @@ export const BASELINE: readonly Manifest[] = [
     ([name, c]) => customer(name, c.engines, c.version).manifests,
   ),
   ...RIGHTS,
+  ...API_SERVICES,
 ];

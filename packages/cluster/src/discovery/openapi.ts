@@ -44,7 +44,10 @@ export function openapi(store: Store, path: string): Json | null {
     };
   if (path === "/openapi/v2") return { swagger: "2.0", info, paths: {}, definitions: {} };
   const gv = /^\/openapi\/v3\/apis?\/(.+)$/.exec(path)?.[1];
-  const kinds = store.kinds.all().filter((k) => apiVersion(k) === gv);
+  const kinds = store.kinds
+    .all()
+    .flatMap((k) => k.versions ?? [k])
+    .filter((k) => apiVersion(k) === gv);
   if (!gv || kinds.length === 0) return null;
   const own = kinds.flatMap((k) => schemaOf(store, k) ?? []);
   const named: Schemas = {};

@@ -1,4 +1,6 @@
+import { condition } from "../store/conditions";
 import { remove } from "../store/deletion";
+import { resource } from "../store/kinds";
 import type { Json } from "../util/json";
 import { iso } from "../util/time";
 import type { Controller, Core } from "./loop";
@@ -47,7 +49,7 @@ export function namespaces({ store }: Core): Controller {
       )
         furnish(namespace);
     },
-    sync(name) {
+    sync(name, again) {
       const it = store.get("namespace", "", name);
       if (!it?.metadata["deletionTimestamp"]) return;
       const contents = () =>
@@ -57,7 +59,14 @@ export function namespaces({ store }: Core): Controller {
           .flatMap((k) => store.list(k.singular, name));
       for (const o of contents()) if (!o.metadata["deletionTimestamp"]) remove(store, o);
       const left = contents();
-      if (left.length === 0 && !(it.metadata["finalizers"] as string[] | undefined)?.length) {
+      // A group whose server does not answer may have something in it.
+      const failing = store
+        .list("apiservice")
+        .filter((a) => condition(a, "Available")?.status === "False")
+        .map((a) => `${a["spec"].group}/${a["spec"].version}`);
+      if (failing.length) again(5);
+      const kept = (it.metadata["finalizers"] as string[] | undefined)?.length;
+      if (left.length === 0 && !kept && !failing.length) {
         store.remove(it);
         return;
       }
@@ -79,19 +88,26 @@ export function namespaces({ store }: Core): Controller {
       const kinds = new Map<string, number>();
       for (const o of left) {
         const k = store.kindOf(o);
-        const id = `${k.plural}.${k.group}`;
+        const id = resource(k);
         kinds.set(id, (kinds.get(id) ?? 0) + 1);
       }
       const remaining = [...kinds].map(([k, n]) => `${k} has ${n} resource instances`).join(", ");
       store.status(it, {
         phase: "Terminating",
         conditions: [
-          make(
-            "NamespaceDeletionDiscoveryFailure",
-            false,
-            "ResourcesDiscovered",
-            "All resources successfully discovered",
-          ),
+          failing.length
+            ? make(
+                "NamespaceDeletionDiscoveryFailure",
+                true,
+                "DiscoveryFailed",
+                `Discovery failed for some groups, ${failing.length} failing: unable to retrieve the complete list of server APIs: ${failing.map((g) => `${g}: stale GroupVersion discovery: ${g}`).join(", ")}`,
+              )
+            : make(
+                "NamespaceDeletionDiscoveryFailure",
+                false,
+                "ResourcesDiscovered",
+                "All resources successfully discovered",
+              ),
           make(
             "NamespaceDeletionContentFailure",
             false,

@@ -7,10 +7,12 @@ import type { Json } from "../util/json";
 const STANDARD = new Set(["orphan", "foregroundDeletion", "kubernetes"]);
 
 /** Of every request for the kind, reads too. */
-export const deprecation = ({ group, kind }: Kind): string[] =>
-  group === "" && kind === "Endpoints"
-    ? ["v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice"]
-    : [];
+export const deprecation = ({ group, kind, deprecation: own }: Kind): string[] =>
+  own
+    ? [own]
+    : group === "" && kind === "Endpoints"
+      ? ["v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice"]
+      : [];
 
 /** The pod of an object and where it is in it. */
 export function podOf(object: Manifest): { spec: Json; path: string } | undefined {

@@ -34,7 +34,7 @@ const KEYS: Record<string, string | ((parent: string) => string)> = {
   ownerReferences: "uid",
   ports: (parent) => (parent === "spec" ? "port" : "containerPort"),
 };
-const keyFor = (field: string, parent: string): string | undefined => {
+export const keyFor = (field: string, parent: string): string | undefined => {
   const key = KEYS[field];
   return typeof key === "function" ? key(parent) : key;
 };

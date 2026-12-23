@@ -151,6 +151,8 @@ export interface App {
   serve?(c: Container, port: number, message: Message): Reply | null;
   /** A distroless image: no shell and none of the usual programs. */
   bare?: true;
+  /** The certificate (PEM) that it shows on `port` over https. Without it no client checks one. */
+  certificate?(c: Container, port: number): string | undefined;
   /** Programs in the container besides the usual ones (ls, cat, env, ps, …), for `exec`. */
   programs?: Record<string, (c: Container, args: readonly string[], stdin: string) => Output>;
 }

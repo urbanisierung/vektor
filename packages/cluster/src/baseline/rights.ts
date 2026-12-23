@@ -46,6 +46,8 @@ export const RIGHTS: readonly Manifest[] = [
       ],
       verbs: [...READ, "create", "patch", "update"],
     },
+    // With the Loaf goes what was made of it.
+    { apiGroups: [""], resources: ["namespaces"], verbs: ["delete"] },
   ]),
   bind("loaf-operator", "loaf-operator", {
     kind: "ServiceAccount",
