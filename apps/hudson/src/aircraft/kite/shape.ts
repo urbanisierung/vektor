@@ -12,7 +12,7 @@ export const FIREWALL = -1.12;
 export const TAIL = 5;
 
 /** z: half width, top, bottom, squareness of the top and of the bottom half (2 round, 4 nearly a box), height of the widest line. */
-const STATIONS = curve([
+const LINES = curve([
   [-2.2, 0.37, 0.24, -0.4, 2.3, 2.3, -0.08],
   [-2.1, 0.45, 0.31, -0.5, 2.4, 2.4, -0.09],
   [-1.85, 0.51, 0.37, -0.58, 2.5, 2.6, -0.1],
@@ -29,6 +29,16 @@ const STATIONS = curve([
   [4.6, 0.1, 0.4, 0.09, 2, 2, 0.24],
   [5, 0.045, 0.37, 0.18, 2, 2, 0.28],
 ]);
+/** Nets ask for the same few z again and again. Emptied before it grows large. */
+const known = new Map<number, readonly number[]>();
+const STATIONS = (z: number): readonly number[] => {
+  let out = known.get(z);
+  if (!out) {
+    if (known.size >= 4096) known.clear();
+    known.set(z, (out = LINES(z)));
+  }
+  return out;
+};
 
 const power = (v: number, e: number): number => Math.sign(v) * Math.abs(v) ** e;
 

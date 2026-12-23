@@ -1,6 +1,6 @@
 /** Curved sheet metal: surfaces sampled into meshes and cut along smooth lines. Only while loading. */
 import type { MeshData } from "@vektor/engine";
-import { add, cross, dot, type Mesher, scale, sub, unit, type V3 } from "@vektor/shell";
+import { cross, dot, type Mesher, sub, unit, type V3 } from "@vektor/shell";
 
 /** A point for two parameters. */
 export type Surface = (s: number, t: number) => V3;
@@ -24,18 +24,21 @@ export function curve(rows: readonly (readonly number[])[]): (at: number) => num
     const k = (d[c]! - b[c]!) / (d[0]! - b[0]!);
     return m * k <= 0 ? 0 : (2 * m * k) / (m + k);
   };
+  const slopes = rows.map((row, i) => row.map((_, c) => (c ? slope(i, c) : 0)));
   return (at) => {
     let i = 0;
     while (i < n - 2 && at > rows[i + 1]![0]!) i++;
     const [a, b] = [rows[i]!, rows[i + 1]!];
+    const [m, k] = [slopes[i]!, slopes[i + 1]!];
     const w = b[0]! - a[0]!;
     const x = Math.min(1, Math.max(0, (at - a[0]!) / w));
-    return a.slice(1).map((from, k) => {
-      const c = k + 1;
-      const h = x * x * (3 - 2 * x);
-      const bump = x * (1 - x) * (1 - x) * w * slope(i, c) - x * x * (1 - x) * w * slope(i + 1, c);
-      return from + (b[c]! - from) * h + bump;
-    });
+    const h = x * x * (3 - 2 * x);
+    const out = Array.from<number>({ length: a.length - 1 });
+    for (let c = 1; c < a.length; c++) {
+      const bump = x * (1 - x) * (1 - x) * w * m[c]! - x * x * (1 - x) * w * k[c]!;
+      out[c - 1] = a[c]! + (b[c]! - a[c]!) * h + bump;
+    }
+    return out;
   };
 }
 
@@ -62,19 +65,32 @@ export function polygon(
     const k = round / (1 + na[0] * nb[0] + na[1] * nb[1]);
     return [p[0] + (na[0] + nb[0]) * k, p[1] + (na[1] + nb[1]) * k];
   });
+  // Edges as numbers: from, along, one over the length squared.
+  const edges = new Float64Array(n * 5);
+  inner.forEach((a, i) => {
+    const b = inner[(i + 1) % n]!;
+    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+    edges.set([a[0], a[1], ex, ey, 1 / (ex * ex + ey * ey)], i * 5);
+  });
   return (x, y) => {
     let best = Infinity;
     let inside = false;
-    for (let i = 0; i < n; i++) {
-      const a = inner[i]!;
-      const b = inner[(i + 1) % n]!;
-      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
-      const [px, py] = [x - a[0], y - a[1]];
-      const t = Math.min(1, Math.max(0, (px * ex + py * ey) / (ex * ex + ey * ey)));
-      best = Math.min(best, Math.hypot(px - ex * t, py - ey * t));
-      if (a[1] > y !== b[1] > y && x < (ex * (y - a[1])) / ey + a[0]) inside = !inside;
+    for (let o = 0; o < n * 5; o += 5) {
+      const ay = edges[o + 1]!;
+      const ex = edges[o + 2]!;
+      const ey = edges[o + 3]!;
+      const px = x - edges[o]!;
+      const py = y - ay;
+      let t = (px * ex + py * ey) * edges[o + 4]!;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = px - ex * t;
+      const dy = py - ey * t;
+      const d = dx * dx + dy * dy;
+      if (d < best) best = d;
+      if (ay > y !== ay + ey > y && x < (ex * py) / ey + edges[o]!) inside = !inside;
     }
-    return (inside ? -best : best) - round;
+    const far = Math.sqrt(best);
+    return (inside ? -far : far) - round;
   };
 }
 
@@ -100,11 +116,19 @@ export interface PatchOptions {
   inward?: boolean;
 }
 
+/** A point of a patch. Its normal and UV are only worked out if a triangle uses it. */
 interface Corner {
   p: V3;
-  n: V3;
-  uv: readonly [number, number];
+  n: V3 | null;
+  uv: readonly [number, number] | null;
+  s: number;
+  t: number;
+  /** The cuts' values here, as far as they were asked. */
+  d: number[];
+  /** Its vertex, once it has one. */
+  id: number;
 }
+type Finish = (c: Corner) => void;
 
 /** Collects smooth patches, with normals from the surface itself, and hard-edged things from a Mesher. */
 export class Skin {
@@ -124,29 +148,39 @@ export class Skin {
   ): this {
     const { keep = [], offset = 0, inward = false } = options;
     const uv = options.uv ?? measured(surface, ss, ts);
-    const at = (s: number, t: number): Corner => {
+    const facing = (s: number, t: number): V3 => {
       const n = normal(surface, s, t, ss, ts);
-      const p = surface(s, t);
-      return {
-        p: offset ? add(p, scale(n, offset)) : p,
-        n: inward ? scale(n, -1) : n,
-        uv: uv(s, t, p),
-      };
+      return inward ? [-n[0], -n[1], -n[2]] : n;
     };
-    const net = ss.map((s) => ts.map((t) => at(s, t)));
-    const ids = new Map<Corner, number>();
-    for (let i = 1; i < ss.length; i++)
+    const finish: Finish = (c) => {
+      c.n ??= facing(c.s, c.t);
+      c.uv ??= uv(c.s, c.t, surface(c.s, c.t));
+    };
+    const at = (s: number, t: number): Corner => {
+      let p = surface(s, t);
+      let n: V3 | null = null;
+      if (offset) {
+        n = facing(s, t);
+        const by = inward ? -offset : offset;
+        p = [p[0] + n[0] * by, p[1] + n[1] * by, p[2] + n[2] * by];
+      }
+      return { p, n, uv: null, s, t, d: [], id: -1 };
+    };
+    let before = ts.map((t) => at(ss[0]!, t));
+    for (let i = 1; i < ss.length; i++) {
+      const row = ts.map((t) => at(ss[i]!, t));
       for (let k = 1; k < ts.length; k++) {
-        const [a, b, c, d] = [net[i - 1]![k - 1]!, net[i]![k - 1]!, net[i]![k]!, net[i - 1]![k]!];
-        for (const three of [
-          [a, b, c],
-          [a, c, d],
-        ]) {
-          let poly: Corner[] = inward ? three.toReversed() : three;
-          for (const cut of keep) poly = clip(poly, cut);
-          for (let j = 2; j < poly.length; j++) this.put([poly[0]!, poly[j - 1]!, poly[j]!], ids);
+        const [a, b, c, d] = [before[k - 1]!, row[k - 1]!, row[k]!, before[k]!];
+        for (let half = 0; half < 2; half++) {
+          const [u, v, w] = half ? [a, c, d] : [a, b, c];
+          let poly: Corner[] = inward ? [w, v, u] : [u, v, w];
+          for (let j = 0; j < keep.length && poly.length; j++)
+            poly = clip(poly, keep[j]!, j, finish);
+          for (let j = 2; j < poly.length; j++) this.put(poly[0]!, poly[j - 1]!, poly[j]!, finish);
         }
       }
+      before = row;
+    }
     return this;
   }
 
@@ -154,21 +188,27 @@ export class Skin {
   add(mesher: Mesher, crease = 35): this {
     const { vertices, indices } = mesher.build(crease);
     const first = this.vertices.length / 8;
-    for (const v of vertices) this.vertices.push(v);
-    for (const i of indices) this.indices.push(first + i);
+    const to = this.vertices;
+    for (let i = 0; i < vertices.length; i++) to.push(vertices[i]!);
+    for (let i = 0; i < indices.length; i++) this.indices.push(first + indices[i]!);
     return this;
   }
 
   /** Another skin moved by `move`; `turn` maps directions. Mirrored ones keep their fronts. */
-  append(other: Skin, move: (p: V3) => V3, turn: (n: V3) => V3 = (n) => n): this {
-    const first = this.vertices.length / 8;
+  append(other: Skin, move: (p: V3) => V3, turn?: (n: V3) => V3): this {
+    const to = this.vertices;
+    const first = to.length / 8;
     const { vertices: from } = other;
     for (let o = 0; o < from.length; o += 8) {
       const p = move([from[o]!, from[o + 1]!, from[o + 2]!]);
-      const n = turn([from[o + 3]!, from[o + 4]!, from[o + 5]!]);
-      this.vertices.push(...p, ...n, from[o + 6]!, from[o + 7]!);
+      to.push(p[0], p[1], p[2]);
+      if (turn) {
+        const n = turn([from[o + 3]!, from[o + 4]!, from[o + 5]!]);
+        to.push(n[0], n[1], n[2]);
+      } else to.push(from[o + 3]!, from[o + 4]!, from[o + 5]!);
+      to.push(from[o + 6]!, from[o + 7]!);
     }
-    const flip = dot(cross(turn([1, 0, 0]), turn([0, 1, 0])), turn([0, 0, 1])) < 0;
+    const flip = !!turn && dot(cross(turn([1, 0, 0]), turn([0, 1, 0])), turn([0, 0, 1])) < 0;
     for (let i = 0; i < other.indices.length; i += 3) {
       const [a, b, c] = [other.indices[i]!, other.indices[i + 1]!, other.indices[i + 2]!];
       this.indices.push(first + a, first + (flip ? c : b), first + (flip ? b : c));
@@ -190,55 +230,81 @@ export class Skin {
     return { vertices: new Float32Array(this.vertices), indices: new Uint32Array(this.indices) };
   }
 
-  private put(three: readonly Corner[], ids: Map<Corner, number>): void {
-    const [a, b, c] = three as [Corner, Corner, Corner];
-    const n = cross(sub(b.p, a.p), sub(c.p, a.p));
-    if (dot(n, n) < 1e-16) return;
-    for (const corner of three) {
-      let id = ids.get(corner);
-      if (id === undefined) {
-        id = this.vertices.length / 8;
-        ids.set(corner, id);
-        this.vertices.push(...corner.p, ...corner.n, ...corner.uv);
-      }
-      this.indices.push(id);
+  private put(a: Corner, b: Corner, c: Corner, finish: Finish): void {
+    const ux = b.p[0] - a.p[0];
+    const uy = b.p[1] - a.p[1];
+    const uz = b.p[2] - a.p[2];
+    const vx = c.p[0] - a.p[0];
+    const vy = c.p[1] - a.p[1];
+    const vz = c.p[2] - a.p[2];
+    const x = uy * vz - uz * vy;
+    const y = uz * vx - ux * vz;
+    const z = ux * vy - uy * vx;
+    if (x * x + y * y + z * z < 1e-16) return;
+    this.indices.push(this.vertex(a, finish), this.vertex(b, finish), this.vertex(c, finish));
+  }
+
+  private vertex(c: Corner, finish: Finish): number {
+    if (c.id < 0) {
+      finish(c);
+      const { p, n, uv } = c;
+      c.id = this.vertices.length / 8;
+      this.vertices.push(p[0], p[1], p[2], n![0], n![1], n![2], uv![0], uv![1]);
     }
+    return c.id;
   }
 }
 
-/** The part of a polygon where `cut` is positive. */
-function clip(poly: readonly Corner[], cut: Cut): Corner[] {
-  const d = poly.map(({ p }) => cut(p));
-  if (d.every((v) => v >= 0)) return [...poly];
+/** The part of a polygon where `cut`, the `k`th of them, is positive. */
+function clip(poly: Corner[], cut: Cut, k: number, finish: Finish): Corner[] {
+  let kept = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const c = poly[i]!;
+    if ((c.d[k] ??= cut(c.p)) >= 0) kept++;
+  }
+  if (kept === poly.length) return poly;
+  if (kept === 0) return [];
   const out: Corner[] = [];
-  poly.forEach((a, i) => {
-    const j = (i + 1) % poly.length;
-    const b = poly[j]!;
-    const [da, db] = [d[i]!, d[j]!];
-    if (da >= 0) out.push(a);
-    if (da >= 0 === db >= 0) return;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!;
+    const b = poly[(i + 1) % poly.length]!;
+    const inA = a.d[k]! >= 0;
+    if (inA) out.push(a);
+    if (inA === b.d[k]! >= 0) continue;
     // The line may bend between the two: halve, do not just divide.
+    const [px, py, pz] = a.p;
+    const ex = b.p[0] - px;
+    const ey = b.p[1] - py;
+    const ez = b.p[2] - pz;
     let [low, high] = [0, 1];
-    for (let k = 0; k < 12; k++) {
+    for (let j = 0; j < 12; j++) {
       const m = (low + high) / 2;
-      const at = cut(add(a.p, scale(sub(b.p, a.p), m)));
-      if (at >= 0 === da >= 0) low = m;
+      const at = cut([px + ex * m, py + ey * m, pz + ez * m]);
+      if (at >= 0 === inA) low = m;
       else high = m;
     }
     const m = (low + high) / 2;
     const mix = (x: number, y: number): number => x + (y - x) * m;
+    finish(a);
+    finish(b);
+    const [an, bn, au, bu] = [a.n!, b.n!, a.uv!, b.uv!];
     out.push({
-      p: [mix(a.p[0], b.p[0]), mix(a.p[1], b.p[1]), mix(a.p[2], b.p[2])],
-      n: unit([mix(a.n[0], b.n[0]), mix(a.n[1], b.n[1]), mix(a.n[2], b.n[2])]),
-      uv: [mix(a.uv[0], b.uv[0]), mix(a.uv[1], b.uv[1])],
+      p: [mix(px, b.p[0]), mix(py, b.p[1]), mix(pz, b.p[2])],
+      n: unit([mix(an[0], bn[0]), mix(an[1], bn[1]), mix(an[2], bn[2])]),
+      uv: [mix(au[0], bu[0]), mix(au[1], bu[1])],
+      s: 0,
+      t: 0,
+      d: [],
+      id: -1,
     });
-  });
+  }
   return out;
 }
 
 const kept = (v: number, values: readonly number[]): number => {
-  const [a, b] = [values[0]!, values.at(-1)!];
-  return Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
+  const a = values[0]!;
+  const b = values[values.length - 1]!;
+  return a < b ? Math.min(b, Math.max(a, v)) : Math.min(a, Math.max(b, v));
 };
 const across = (values: readonly number[]): number =>
   Math.abs(values[values.length - 1]! - values[0]!) * 1e-4;
@@ -250,15 +316,32 @@ function normal(
   ss: readonly number[],
   ts: readonly number[],
 ): V3 {
-  const order = Math.sign((ss.at(-1)! - ss[0]!) * (ts.at(-1)! - ts[0]!));
+  const order = Math.sign((ss[ss.length - 1]! - ss[0]!) * (ts[ts.length - 1]! - ts[0]!));
+  const ds = across(ss);
+  const dt = across(ts);
   // At a pole one direction has no length: ask a little beside it. Never beyond the ends, where a section may fold back.
-  for (const aside of [0, 20, -20]) {
-    const [ds, dt] = [across(ss), across(ts)];
-    const [a, b] = [kept(s + aside * ds, ss), kept(t + aside * dt, ts)];
-    const es = sub(surface(kept(a + ds, ss), b), surface(kept(a - ds, ss), b));
-    const et = sub(surface(a, kept(b + dt, ts)), surface(a, kept(b - dt, ts)));
-    const n = cross(es, et);
-    if (dot(n, n) > 1e-22) return unit(scale(n, order));
+  for (let i = 0; i < 3; i++) {
+    const aside = i === 0 ? 0 : i === 1 ? 20 : -20;
+    const a = kept(s + aside * ds, ss);
+    const b = kept(t + aside * dt, ts);
+    const p = surface(kept(a + ds, ss), b);
+    const q = surface(kept(a - ds, ss), b);
+    const r = surface(a, kept(b + dt, ts));
+    const w = surface(a, kept(b - dt, ts));
+    const ux = p[0] - q[0];
+    const uy = p[1] - q[1];
+    const uz = p[2] - q[2];
+    const vx = r[0] - w[0];
+    const vy = r[1] - w[1];
+    const vz = r[2] - w[2];
+    const x = uy * vz - uz * vy;
+    const y = uz * vx - ux * vz;
+    const z = ux * vy - uy * vx;
+    const long = x * x + y * y + z * z;
+    if (long > 1e-22) {
+      const by = order / Math.sqrt(long);
+      return [x * by, y * by, z * by];
+    }
   }
   return [0, 1, 0];
 }
