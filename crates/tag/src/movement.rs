@@ -446,6 +446,10 @@ impl Runner {
                     continue;
                 };
                 let n = hit.normal;
+                // The slanted ray finds a wall before it is beside us, where `wall_run` looks.
+                if self.wall_at(body, -n).is_none() {
+                    continue;
+                }
                 let v = flat(self.vel) - n * flat(self.vel).dot(n);
                 // Not a post.
                 let on = body.ray(self.pos + ahead * 0.6 + Vec3::Y * 1.3, -n, 1.4);
