@@ -193,8 +193,10 @@ fn look(origin: vec3f, ray: vec3f, toward: vec3f, pick: vec2f, mip: f32) -> Look
   return chosen;
 }
 
+// By the longer side of a texel: by the width alone a fir, tall and narrow, would be a smooth bottle.
 fn mip_of(across: vec3f) -> f32 {
-  return clamp(log2(max(length(across) * impostor.cell / (2.0 * impostor.radius), 1e-4)), 0.0, 5.0);
+  let size = 2.0 * max(impostor.radius, impostor.height);
+  return clamp(log2(max(length(across) * impostor.cell / size, 1e-4)), 0.0, 5.0);
 }
 
 // Mips average the coverage away, as for cut-outs (vertex.wgsl).

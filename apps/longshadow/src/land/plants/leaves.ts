@@ -21,14 +21,17 @@ const cell = (layer: 0 | 1, i: number): Cell => {
 };
 
 export const CELLS = {
+  /** A twig with some fifty leaves: a card of about 0.6 m. */
   beech: cell(0, 0),
+  /** A twig of a fir, comb upon comb: about 0.6 m. */
   pine: cell(0, 1),
-  orchard: cell(0, 2),
-  bush: cell(0, 3),
+  /** What cards of 1.5 m and more show: a whole bough of either, leaves as small as they are. */
+  beechBough: cell(0, 2),
+  pineBough: cell(0, 3),
   fern: cell(1, 0),
   bramble: cell(1, 1),
   dryTwig: cell(1, 2),
-  heather: cell(1, 3),
+  bush: cell(1, 3),
 } as const;
 
 /** A place at the end of a twig where foliage sits. */
@@ -43,20 +46,28 @@ export interface Clump {
   shade: number;
 }
 
+/** One card of a tree: a clump that knows which way it faces and which heap of leaves it is part of. */
+export interface Sprig extends Clump {
+  /** About which way it faces. */
+  face: V3;
+  /** Middle of its heap. */
+  heart: V3;
+}
+
 /**
  * Orders clumps so that every first part of the list is spread over the whole crown: lower levels
  * of detail take a first part.
  */
-export function spread(clumps: readonly Clump[]): Clump[] {
+export function spread<C extends Clump>(clumps: readonly C[]): C[] {
   const n = clumps.length;
   const [xs, ys, zs] = [0, 1, 2].map((k) =>
     Float64Array.from(clumps, (c) => c.at[k] as number),
   ) as [Float64Array, Float64Array, Float64Array];
   const far = new Float64Array(n).fill(Infinity);
-  const out: Clump[] = [];
+  const out: C[] = [];
   let next = 0;
   while (out.length < n) {
-    out.push(clumps[next] as Clump);
+    out.push(clumps[next] as C);
     const [x, y, z] = [xs[next]!, ys[next]!, zs[next]!];
     // Taken: never the farthest again.
     far[next] = -1;
@@ -162,4 +173,42 @@ export function foliage(
       !far,
     );
   }
+}
+
+/**
+ * Two triangles for a sprig, bent over the diagonal. Its normals lean out of the heap and out of the crown (`heart`),
+ * so that each heap has a light and a dark side of its own and the crown is still round. `grow` as in `foliage`.
+ */
+export function sprig(out: Soup, c: Sprig, atlas: Cell, heart: V3, grow: number): void {
+  const from = sub(c.at, heart);
+  const d = length(from);
+  const pull = d > 0 ? Math.max(0.5, 1 - ((grow - 1) * c.length * 0.45) / d) : 1;
+  const outward = unit(from);
+  const turned = facing(c.axis, c.face);
+  const lit = blend([unit(sub(c.at, c.heart)), 0.45], [outward, 0.35]);
+  const face = dot(turned, lit) < 0 ? scale(turned, -1) : turned;
+  const side = cross(c.axis, face);
+  const [long, wide] = [c.length * grow, c.width * grow];
+  // From its place, so that each is another.
+  const luck = Math.abs(Math.sin(c.at[0] * 91.7 + c.at[1] * 37.3 + c.at[2] * 53.9));
+  const mirrored = luck * 8 - Math.floor(luck * 8) < 0.5;
+  const ids = [0, 1, 2, 3].map((k) => {
+    const [x, y] = [k & 1, k >> 1];
+    const sink = long * (y === 0 ? 0 : x === 0 ? 0.05 + 0.2 * luck : 0.22 - 0.14 * luck);
+    const [a, s] = [long * (y - 0.5), wide * (x - 0.5)];
+    const at = (i: 0 | 1 | 2): number =>
+      heart[i] + from[i] * pull + c.axis[i] * a + side[i] * s - face[i] * sink;
+    const p: V3 = [at(0), at(1), at(2)];
+    const own = unit(sub(p, c.heart));
+    const normal = unit(blend([own, 0.45], [unit(sub(p, heart)), 0.35], [face, 0.35]));
+    const u = mirrored ? 1 - x : x;
+    return out.vertex(
+      p,
+      normal,
+      atlas.u0 + (atlas.u1 - atlas.u0) * u + c.shade,
+      y === 0 ? atlas.v1 : atlas.v0,
+    );
+  }) as [number, number, number, number];
+  out.tri(ids[0], ids[1], ids[3]);
+  out.tri(ids[0], ids[3], ids[2]);
 }

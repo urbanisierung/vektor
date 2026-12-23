@@ -38,6 +38,18 @@ const leaf = (layer: string, baseColor: Material["baseColor"], sway: number): Ma
   sway,
 });
 
+/** What a kind of tree is made of. */
+export const treeMaterials = (
+  engine: Engine,
+  kind: number,
+): { bark: MaterialId; leaves: MaterialId } => ({
+  bark: engine.addMaterial({ ...BARK[kind]!, sway: SWAY[kind]! }),
+  leaves: engine.addMaterial({
+    ...leaf("twigs", LEAVES[kind]!, SWAY[kind]!),
+    translucency: kind === PlantKind.pine ? 0.5 : 1.1,
+  }),
+});
+
 /** One matrix per plant: turned about the vertical, scaled, standing at its foot. */
 export function plantMatrix(
   out: Float32Array,
@@ -103,8 +115,7 @@ export function createPlants(engine: Engine, valley: Valley): void {
   }
   transforms.write(matrices);
 
-  const bark = BARK.map((m, kind) => engine.addMaterial({ ...m, sway: SWAY[kind]! }));
-  const crowns = LEAVES.map((tint, kind) => engine.addMaterial(leaf("twigs", tint, SWAY[kind]!)));
+  const made = BARK.map((_, kind) => treeMaterials(engine, kind));
   const rime = engine.addMaterial(RIME);
   const stone = engine.addMaterial({
     baseColor: [0.86, 0.86, 0.87],
@@ -128,7 +139,7 @@ export function createPlants(engine: Engine, valley: Valley): void {
         engine,
         tree.levels.map((l) => l.wood),
         TREE,
-        rimed ? rime : bark[kind]!,
+        rimed ? rime : made[kind]!.bark,
         transforms,
         instances,
       ),
@@ -136,7 +147,7 @@ export function createPlants(engine: Engine, valley: Valley): void {
         engine,
         tree.levels.map((l) => l.leaves),
         TREE,
-        crowns[kind]!,
+        made[kind]!.leaves,
         transforms,
         instances,
       ),
@@ -158,7 +169,7 @@ function createUndergrowth(engine: Engine, spots: readonly Spot[], stone: Materi
     else groups.set(key, [i]);
   });
   transforms.write(matrices);
-  const twigs = engine.addMaterial(leaf("twigs", [0.9, 1, 0.9], 3));
+  const twigs = engine.addMaterial(leaf("brush", [0.9, 1, 0.9], 3));
   // Low plants: the bend grows with the square of the height, so a hand's breadth needs a large number.
   const fronds = engine.addMaterial(leaf("brush", [1, 1, 0.9], 8));
   const dry = engine.addMaterial({ ...leaf("brush", [0.8, 0.75, 0.7], 0), translucency: 0 });

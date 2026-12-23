@@ -230,10 +230,10 @@ export function createPilot(host: Host, nav: Nav) {
     );
   };
 
+  /** The last sequence is watched, not skipped. */
+  const ending = (): boolean => host.has(Flag.HOUR_STRUCK) && !host.has(Flag.EVENING);
   /** Says everything there is to say, or only what holds one of `wants`, and goes. */
   const converse = async (person: string, wants?: readonly string[]): Promise<void> => {
-    // The last sequence is watched, not skipped.
-    const ending = (): boolean => host.has(Flag.HOUR_STRUCK) && !host.has(Flag.EVENING);
     for (let t = 0; host.busy() && !ending(); t++) {
       if (t > 400) throw new Error(`${person} never stops talking`);
       const list = host.choices();

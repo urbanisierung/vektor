@@ -5,7 +5,7 @@
 // Time is virtual: a frame runs when the pilot asks for one, a sixtieth of a second after the last. Drawing is off but for
 // the pictures. `PLAY_UNPAINTED=1` does not paint the surfaces: loads much faster, and turns the
 // hour without baking the sky, for runs that need no pictures. `PLAY_TEXELS=64` paints them coarser, `PLAY_ONE_GO=1` never reloads. `PLAY_FROM=4` goes on where an earlier run into the same folder had finished four parts. Exits 1 on any page or console error. Needs Playwright, like shot.mjs.
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -243,9 +243,15 @@ const where = (s) => `${s.pos.map((v) => v.toFixed(1)).join(", ")}, hour ${s.hou
 try {
   const from = Number(process.env.PLAY_FROM ?? 0);
   const saved = (part) => join(out, `part-${part}.json`);
+  /** The port is another one in every run. */
+  const moved = (file) => {
+    const kept = JSON.parse(readFileSync(file, "utf8"));
+    const { origin } = new URL(server.resolvedUrls.local[0]);
+    return { ...kept, origins: kept.origins.map((o) => ({ ...o, origin })) };
+  };
   const context = await browser.newContext({
     viewport: { width: 640, height: 360 },
-    storageState: from > 0 ? saved(from) : undefined,
+    storageState: from > 0 ? moved(saved(from)) : undefined,
   });
   page = await context.newPage();
   page.on("pageerror", (e) => errors.push(String(e)));

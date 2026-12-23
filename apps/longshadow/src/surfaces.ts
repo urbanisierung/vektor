@@ -81,9 +81,10 @@ export function surfaceJobs(
 export async function loadSurfaces(
   engine: Engine,
   size = surfaceSize(engine.context.quality.tier),
+  wanted = SETS,
 ): Promise<void> {
   const { device } = engine.context;
-  engine.setMaterialTextures(await paintSurfaces(device, surfaceJobs(SETS), size));
+  engine.setMaterialTextures(await paintSurfaces(device, surfaceJobs(SETS, wanted), size));
 }
 
 /** At once, for the labs: what is not wanted stays white. They show no plants. */

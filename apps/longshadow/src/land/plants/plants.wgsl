@@ -105,7 +105,7 @@ fn plant_leaf(c: ptr<function, PlantCard>, q: vec2f, s: PlantPrim, n: vec2f) {
   col = mix(col, vec3f(0.17, 0.09, 0.022), 0.8 * brown);
   let relief = s.col.w + 1.4 * (1.0 - x) + fold * x * x * 1.5 + 1.2 * side * x - 0.5 * midrib
     + 0.6 * vein + (uc - 0.5) * fold * 3.0;
-  plant_lay(c, d, PlantInk(col, relief, 0.5 + 0.08 * n.x, 1.0 - 0.16 * midrib - 0.2 * (1.0 - smoothstep(0.0, 0.3, uc))));
+  plant_lay(c, d, PlantInk(col, relief, 0.82 + 0.08 * n.x, 1.0 - 0.16 * midrib - 0.2 * (1.0 - smoothstep(0.0, 0.3, uc))));
 }
 
 /** A round, tapering piece of wood or a needle, or a berry. */
@@ -125,7 +125,7 @@ fn plant_round(c: ptr<function, PlantCard>, q: vec2f, s: PlantPrim, n: vec2f, be
   var relief = s.col.w + z * w * plant_CELL_MM * 0.7;
   if (berry) {
     col += 0.07 * (1.0 - smoothstep(0.1, 0.55, length(p / w - vec2f(-0.35, 0.4))));
-  } else if (s.shape.w < 0.7) {
+  } else if (s.shape.w != 0.78) {
     // A needle or a tiny leaf: dark at its foot, yellower to the tip.
     col *= mix(vec3f(0.7), vec3f(1.45, 1.3, 0.85), smoothstep(0.1, 1.0, h));
   } else {
@@ -137,8 +137,8 @@ fn plant_round(c: ptr<function, PlantCard>, q: vec2f, s: PlantPrim, n: vec2f, be
 
 /** Mean colour of each cell, what shows where nothing is near. */
 const plant_GROUND_COL = array<vec3f, 8>(
-  vec3f(0.07, 0.13, 0.024), vec3f(0.038, 0.08, 0.042), vec3f(0.055, 0.11, 0.027), vec3f(0.062, 0.115, 0.028),
-  vec3f(0.066, 0.135, 0.028), vec3f(0.058, 0.105, 0.027), vec3f(0.14, 0.1, 0.06), vec3f(0.08, 0.085, 0.045),
+  vec3f(0.095, 0.165, 0.03), vec3f(0.067, 0.108, 0.036), vec3f(0.095, 0.165, 0.03), vec3f(0.067, 0.108, 0.036),
+  vec3f(0.066, 0.135, 0.028), vec3f(0.058, 0.105, 0.027), vec3f(0.14, 0.1, 0.06), vec3f(0.062, 0.115, 0.028),
 );
 
 fn plant_atlas(layer: u32, uv: vec2f, px: f32) -> Surf {
@@ -164,7 +164,9 @@ fn plant_atlas(layer: u32, uv: vec2f, px: f32) -> Surf {
   }
   let border = plant_MARGIN - min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y));
   let d = max(c.d, border + 6.0 * c.t);
-  let alpha = clamp(0.5 - d / (12.0 * c.t), 0.0, 1.0);
+  // Steeper for the leaves of trees, or the small mips would close the gaps between them.
+  let soft = select(12.0, 5.0, cell == 0u || cell == 2u);
+  let alpha = clamp(0.5 - d / (soft * c.t), 0.0, 1.0);
   // No cliff where nothing is: it would roughen the small mips.
   let relief = c.ink.relief * (1.0 - smoothstep(0.012, 0.024, d));
   return Surf(c.ink.col, alpha, relief, c.ink.rough, c.ink.occ);

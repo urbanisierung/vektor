@@ -1,6 +1,7 @@
 // Stills of people without the valley, for work on them: seconds instead of half a minute.
 //   node lab.mjs out.png "who=tam&view=face,body" 960x540
 //   node lab.mjs out.png "place=5&hour=3&view=x:y:z:x:y:z,...", see src/places/lab.ts
+//   node lab.mjs out.png "plant=0&view=near,row", see src/land/plants/lab.ts
 // Several views in one load: the second is out-body.png. See src/people/lab.ts for the parameters.
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

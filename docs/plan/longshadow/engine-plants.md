@@ -36,8 +36,7 @@ Trees and boulders, triangles of one plant (wood + leaves):
 | Plant                 | near          | middle        | far       | beyond     |
 | --------------------- | ------------- | ------------- | --------- | ---------- |
 | ends at               | 25 m          | 60 m          | 150 m     |            |
-| beech                 | 3,000 + 5,200 | 1,190 + 2,900 | 130 + 290 | picture, 2 |
-| pine, orchard tree    | 3,000 + 4,000 | 1,190 + 2,900 | 125 + 300 | picture, 2 |
+| beech, pine, orchard  | 2,600 + 5,600 | 1,190 + 2,900 | 130 + 295 | picture, 2 |
 | dead tree             | 8,200         | 4,100         | 420       | picture, 2 |
 | boulder (18, 55, 700) | 1,450         | 430           | 110       | nothing    |
 | bush (14, 35, 110)    | 196 + 560     | 90 + 240      | 0 + 32    | nothing    |
@@ -53,7 +52,7 @@ Grass, a view full of meadow:
 
 - Draws per pass: the meshes share the scene's one draw, cut-out and fading pieces add one more. Pictures: one per kind and shape, at most 15.
   Grass: three in the prepass, three in the opaque pass, none in the shadow maps.
-- Memory: tree meshes 7.4 MB, undergrowth and boulders 0.5 MB. Tree pictures at most 21 MB on low and medium, 84 MB on high and ultra. That is
+- Memory: tree meshes 9.1 MB, undergrowth and boulders 0.5 MB. Tree pictures at most 21 MB on low and medium, 84 MB on high and ultra. That is
   the first place to save: half the cell size of `impostor.ts` makes it a quarter.
 - Texture reads per pixel: cut-out in the prepass and shadow maps 1. A leaf in the opaque pass 2 plus light. A picture 6 in the prepass
   and 6 in the opaque pass (two neighbours, each depth first, then colour and normal). Grass none for its look, one of the sky, five of the sun.
@@ -65,6 +64,10 @@ Contracts, additions only: `BatchDesc.near`/`far`, `Material.cutout`/`sway`/`tra
 
 Checked: Deck 9 and Parkour Tag as before to the pixel (at most 25 pixels off by 1), Drone Heist within its own noise.
 A tree's picture against its mesh, one beech at 155 m: light from the front -9 %, from the side +16 %, from behind -8 %.
+
+Leaves: near and middle level are cards of two bent triangles, 0.56 m (beech, leaves of 7 cm) or 0.3 to 0.85 m (pine, combs along
+whorls of branches); the far level has a texture cell of its own with a whole bough. Crowns are heaps of cards at the ends of limbs, so
+sky shows between them. One tree in all its levels beside its picture: `node lab.mjs out.png "plant=0&view=near,row"`, see `plants/lab.ts`.
 
 Open: time on a real card; the pictures' flicker in motion; painting all surfaces takes about 50 s in software (never measured on a card);
 grass casts no shadows and is missing in mirrors and probes; tree pictures too.
