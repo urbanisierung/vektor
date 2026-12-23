@@ -104,8 +104,11 @@ impl World {
         Body::flying(pos, -heading.to_radians(), Self::cruise(aircraft))
     }
     /// Flies on from another place; the picture cuts.
-    fn place(&mut self, body: Body, heading: f32) {
+    fn place(&mut self, city: &City, body: Body, heading: f32) {
         self.plane = body;
+        self.plane.wind = air::wind(&self.weather, city, body.pos, self.tick as f32 * DT);
+        // Its speed is that through the air.
+        self.plane.vel += self.plane.wind;
         self.past = [(body.pos, heading); PLACES];
         (self.ended, self.since, self.flaps) = (0, 0, 0.0);
         self.places += 1;
@@ -134,6 +137,7 @@ impl World {
             }
         }
         self.place(
+            city,
             Body::flying(pos, best.1, Self::cruise(self.aircraft)),
             best.1,
         );
@@ -154,7 +158,7 @@ impl World {
             Command::Real(real) => self.real = real,
             Command::Put(pos, heading) => {
                 let speed = Self::cruise(self.aircraft);
-                self.place(Body::flying(pos, -heading, speed), -heading);
+                self.place(city, Body::flying(pos, -heading, speed), -heading);
             }
             Command::Machine(aircraft) => {
                 if aircraft != self.aircraft {
@@ -163,6 +167,7 @@ impl World {
                     pos.y = pos.y.max(city.floor(pos, 5.0).0 + 40.0);
                     self.aircraft = aircraft;
                     self.place(
+                        city,
                         Body::flying(pos, -heading, Self::cruise(aircraft)),
                         -heading,
                     );

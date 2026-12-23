@@ -16,8 +16,8 @@ pub const RING: usize = 5;
 /// Cells a side of a tile's map of tops, each `CELL` metres.
 const CELLS: usize = 256;
 const CELL: f32 = TILE / CELLS as f32;
-const MAGIC: u32 = 0x3143_594E;
-const SECTIONS: usize = 19;
+const MAGIC: u32 = 0x3243_594E;
+pub const SECTIONS: usize = 28;
 /// Sections of a tile that are read: the buildings'.
 const READ: usize = 9;
 /// Room of one tile; what does not fit is left out, and the tallest come first.

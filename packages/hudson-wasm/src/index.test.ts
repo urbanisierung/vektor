@@ -82,12 +82,12 @@ test("the page chooses the aircraft and moves it", async () => {
   const sim = await load();
   sim.solo(0, 1, options(2, contract.Aircraft.heli, true));
   const pilot = openPilot(sim);
-  pilot.put(10, 500, 20, 1);
   pilot.wind(5, 0, 0, 0);
+  pilot.put(10, 300, 20, 1);
   sim.view(1);
-  expect(Array.from(sim.floats.subarray(Plane.pos, Plane.pos + 3))).toEqual([10, 500, 20]);
+  expect(Array.from(sim.floats.subarray(Plane.pos, Plane.pos + 3))).toEqual([10, 300, 20]);
   expect(sim.floats[Plane.heading]).toBeCloseTo(1);
-  expect(sim.floats[Plane.wind]).toBe(5);
+  expect(sim.floats[Plane.wind]).toBeCloseTo(5);
   expect(sim.words[World.aircraft]).toBe(contract.Aircraft.heli);
   expect(sim.words[World.flags]! & contract.Flag.real).toBe(1);
   pilot.aircraft(contract.Aircraft.sea);

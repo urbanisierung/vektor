@@ -1,6 +1,6 @@
 //! What covers the ground of a tile, every four metres: the map's areas and runways, cut out as the picture has them.
 
-use crate::city::{RUNWAY, TILE};
+use crate::city::{RUNWAY, SECTIONS, TILE};
 use crate::maths::{floor, sqrt};
 
 /// Cells a side, each `CELL` metres.
@@ -160,7 +160,7 @@ impl<'a> Walk<'a> {
 /// Paints a tile that `Shapes::read` has found good; `corner` is its place. None: broken.
 pub fn paint(bytes: &[u8], corner: Point, brush: &mut Brush, out: &mut [u8]) -> Option<()> {
     out.fill(0);
-    let mut sections = [&bytes[..0]; 19];
+    let mut sections = [&bytes[..0]; SECTIONS];
     let mut at = (1 + sections.len()) * 4;
     for (i, section) in sections.iter_mut().enumerate() {
         let len = u32::from_le_bytes(*bytes.get((1 + i) * 4..)?.first_chunk()?) as usize;

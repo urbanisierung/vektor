@@ -73,7 +73,7 @@ const EAST: &[Point] = &[
     [650.0, 340.0, 900.0, 45.0],
     [620.0, 330.0, -700.0, 40.0],
     [520.0, 250.0, -1800.0, 30.0],
-    [200.0, 160.0, -2000.0, 25.0],
+    [290.0, 160.0, -1880.0, 25.0],
 ];
 /// Helicopters: higher, between Midtown and the George Washington Bridge.
 const BRIDGE: &[Point] = &[

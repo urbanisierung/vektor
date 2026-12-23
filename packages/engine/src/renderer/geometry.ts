@@ -483,7 +483,16 @@ export function createGeometry(device: GPUDevice) {
         m.porosity ?? 0,
         m.tiling ?? 0,
         m.layer ?? -1,
-        m.opacity ?? 1,
+        // Above 1: 2 `lit`, 3 `atNight`, 3.5 both, from 4 on `windows`.
+        m.windows
+          ? 4 + m.windows[0] + m.windows[1] * 64
+          : m.atNight
+            ? m.lit
+              ? 3.5
+              : 3
+            : m.lit
+              ? 2
+              : (m.opacity ?? 1),
         m.sway ?? 0,
         m.translucency ?? 0,
         m.cutout ?? 0,
