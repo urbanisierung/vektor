@@ -13,6 +13,7 @@ import {
   top,
   turned,
   write,
+  TAU,
 } from "./kit";
 import type { Makers } from "./types";
 
@@ -285,10 +286,10 @@ export const KITCHEN: Makers = {
         const [x, gone] = [-0.355 + i * 0.16, random() < 0.14];
         const [name, color] = snacks[(row * 3 + i) % snacks.length]!;
         b.of("steel").pipe(
-          Array.from({ length: 17 }, (_v, k): V3 => [
-            x + Math.sin(k / 0.85) * 0.05,
-            y + 0.055 - Math.cos(k / 0.85) * 0.05,
-            0.287 + k * 0.0013,
+          Array.from({ length: 29 }, (_v, k): V3 => [
+            x + Math.sin((k / 14) * TAU) * 0.05,
+            y + 0.055 - Math.cos((k / 14) * TAU) * 0.05,
+            0.287 + k * 0.0008,
           ]),
           0.0022,
           3,

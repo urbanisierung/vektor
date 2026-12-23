@@ -16,6 +16,7 @@ import {
   write,
   TAU,
 } from "./kit";
+import { dome } from "./props-kit";
 import type { Makers } from "./types";
 
 export const GAMES: Makers = {
@@ -95,22 +96,6 @@ export const GAMES: Makers = {
       ],
       28,
     );
-    // No glass in the engine: an open cage of rings stands for the dome.
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI;
-      b.of("aluminium").pipe(
-        Array.from({ length: 25 }, (_v, k): V3 => {
-          const t = -0.75 + (k / 24) * (Math.PI + 1.5);
-          return [
-            Math.cos(t) * 0.048 * Math.cos(a),
-            0.07 + Math.sin(t) * 0.048,
-            Math.cos(t) * 0.048 * Math.sin(a),
-          ];
-        }),
-        0.0008,
-        4,
-      );
-    }
     soft(b.of("whiteCeramic"), [0, 0.035, 0], 0.062, 0.008, 0.062, 0.03, 0.003);
     soft(b.of("darkSteel"), [0, 0.043, 0], 0.022, 0.04, 0.018, 0.001, 0.001);
     for (let i = 0; i < 8; i++)
@@ -127,6 +112,7 @@ export const GAMES: Makers = {
         0.0012,
         4,
       );
+    dome(b, [0, 0.034, 0], 0.048, 0.098, false);
   }),
   cubepuzzle: thing(["cube puzzle", "puzzle cube", "cube", "puzzle"], (b, { random }) => {
     const s = 0.019;

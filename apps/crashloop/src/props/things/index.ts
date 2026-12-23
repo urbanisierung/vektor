@@ -19,6 +19,7 @@ import { LOUNGE } from "./lounge";
 import { MACHINES } from "./machines";
 import { ODDITIES } from "./oddities";
 import { OFFICE } from "./office";
+import { OUTDOORS } from "./outdoors";
 import { PANTRY } from "./pantry";
 import { PLANTS } from "./plants";
 import { STORES } from "./stores";
@@ -52,6 +53,7 @@ export const MODELS: Makers = {
   ...DISPLAYS,
   ...ODDITIES,
   ...GADGETS,
+  ...OUTDOORS,
   ...HOSTS,
   ...LARDER,
   ...KEEPSAKES,

@@ -34,25 +34,35 @@ function heap(
   high: number,
 ): void {
   const points = Array.from({ length: turns * 4 }, (_v, i): V3 => {
-    const a = i * 1.7 + random();
+    const a = i * 1.25 + random() * 0.6;
     const d = r * (0.35 + random() * 0.65);
     return [
       Math.sin(a) * d,
-      0.006 + random() * high * Math.max(0, 1 - d / r / 1.3),
+      0.008 + random() * high * Math.max(0, 1 - d / r / 1.3),
       Math.cos(a) * d * 0.75,
     ];
   });
-  tint(b, color, (m) => m.pipe(curve(points, 4), 0.0032, 5));
+  tint(b, color, (m) => m.pipe(curve(points, 6), 0.0058, 5));
   for (const end of [points[0]!, points.at(-1)!])
     soft(b.of("greyPlastic"), [end[0], 0, end[2]], 0.012, 0.009, 0.022, 0.002, 0.001);
 }
 
-/** A plug seen from above, with its cable leaving towards `to`. */
-function plug(b: Build, at: V3, to: V3): void {
+/** A plug seen from above; its cable arches over and runs away along the floor through `to`. */
+function plug(b: Build, at: V3, ...to: V3[]): void {
   soft(b.of("blackPlastic"), at, 0.035, 0.03, 0.04, 0.012, 0.003);
+  const [x, y, z] = at;
+  const first = to[0]!;
   b.of("blackPlastic").pipe(
-    curve([[at[0], at[1] + 0.028, at[2]], [at[0], at[1] + 0.055, at[2] - 0.02], to], 6),
-    0.0035,
+    curve(
+      [
+        [x, y + 0.028, z],
+        [x, y + 0.055, z - 0.008],
+        [(x + first[0]) / 2, y + 0.04, (z + first[2]) / 2],
+        ...to,
+      ],
+      7,
+    ),
+    0.0042,
     6,
   );
 }
@@ -96,11 +106,17 @@ export const GEAR: Makers = {
       strip(0, 0);
       strip(0.06, -0.14);
       strip(-0.08, 0.14);
-      plug(b, [0.07, 0.038, 0], [0.02, 0.01, -0.14]);
-      plug(b, [0.14, 0.038, -0.14], [0.1, 0.012, 0.14]);
-      plug(b, [-0.11, 0.038, 0.14], [-0.22, 0.004, 0.08]);
-      plug(b, [-0.03, 0.038, 0], [-0.2, 0.004, -0.08]);
-      plug(b, [0.02, 0.038, 0], [0.22, 0.004, 0.05]);
+      plug(b, [0.07, 0.038, 0], [0.19, 0.005, 0.05], [0.24, 0.005, 0.13], [0.16, 0.005, 0.21]);
+      plug(b, [0.14, 0.038, -0.14], [0.24, 0.005, -0.1], [0.28, 0.005, -0.01]);
+      plug(b, [-0.11, 0.038, 0.14], [-0.22, 0.005, 0.11], [-0.26, 0.005, 0.02]);
+      plug(
+        b,
+        [-0.03, 0.038, 0],
+        [-0.17, 0.005, -0.03],
+        [-0.23, 0.005, -0.11],
+        [-0.14, 0.005, -0.2],
+      );
+      plug(b, [0.02, 0.038, 0], [0.03, 0.005, 0.07], [-0.07, 0.005, 0.06], [-0.19, 0.005, -0.03]);
     },
   ),
   usbstick: thing(["usb stick", "usbstick", "flash drive", "thumb drive"], (b, { text }) => {

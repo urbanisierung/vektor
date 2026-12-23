@@ -8,12 +8,19 @@ import type { Makers } from "./types";
 const flat = -Math.PI / 2;
 
 /** A ring of dough with icing that runs down unevenly. */
-function donut(b: Build, at: V3, icing: string, random: Random, sprinkles: boolean): void {
+function donut(
+  b: Build,
+  at: V3,
+  icing: string,
+  random: Random,
+  sprinkles: boolean,
+  segments = 28,
+): void {
   const [R, r] = [0.029, 0.0165];
   const tube = (m: Mesher, from: number, to: (a: number) => number, grow: number, n: number) => {
     const rows = Array.from({ length: n + 1 }, (_, j) =>
-      Array.from({ length: 24 }, (_k, k): V3 => {
-        const a = (k / 24) * TAU;
+      Array.from({ length: segments }, (_k, k): V3 => {
+        const a = (k / segments) * TAU;
         // Angle around the dough: 0 outwards, a quarter turn is up.
         const t = from + (j / n) * (to(a) - from);
         const w = R + Math.cos(t) * (r + grow);
@@ -26,7 +33,7 @@ function donut(b: Build, at: V3, icing: string, random: Random, sprinkles: boole
     );
     m.grid(rows, true);
   };
-  tube(b.of("dough"), -Math.PI, () => Math.PI, 0, 9);
+  tube(b.of("dough"), -Math.PI, () => Math.PI, 0, 10);
   const phase = random() * TAU;
   const wave = (a: number): number => Math.sin(a * 5 + phase) * 0.22 + Math.sin(a * 3) * 0.12;
   tint(
@@ -35,9 +42,10 @@ function donut(b: Build, at: V3, icing: string, random: Random, sprinkles: boole
     (m) => {
       const n = 6;
       const rows = Array.from({ length: n + 1 }, (_, j) =>
-        Array.from({ length: 24 }, (_k, k): V3 => {
-          const a = (k / 24) * TAU;
-          const [t0, t1] = [0.35 + wave(a), Math.PI - 0.4 - wave(a + 1)];
+        Array.from({ length: segments }, (_k, k): V3 => {
+          const a = (k / segments) * TAU;
+          // Drips on the outside only: a wavy edge inside the hole reads as a broken mesh.
+          const [t0, t1] = [0.35 + wave(a), Math.PI - 0.1 - wave(a + 1) * 0.15];
           const t = t0 + (j / n) * (t1 - t0);
           const w = R + Math.cos(t) * (r + 0.0012);
           return [
@@ -56,14 +64,19 @@ function donut(b: Build, at: V3, icing: string, random: Random, sprinkles: boole
     tint(b, color, (m) => {
       for (let i = 0; i < 7; i++) {
         const [a, t] = [random() * TAU, 0.8 + random() * 1.5];
-        const w = R + Math.cos(t) * (r + 0.002);
-        const p: V3 = [
-          at[0] + Math.sin(a) * w,
-          at[1] + r * 0.8 + Math.sin(t) * (r + 0.002) * 0.8,
-          at[2] + Math.cos(a) * w,
-        ];
-        const d = random() * TAU;
-        m.pipe([p, [p[0] + Math.cos(d) * 0.006, p[1], p[2] + Math.sin(d) * 0.006]], 0.0009, 3);
+        // Both ends on the icing, so that it lies on the slope and does not float.
+        const on = (a2: number, t2: number): V3 => {
+          const w = R + Math.cos(t2) * (r + 0.0017);
+          return [
+            at[0] + Math.sin(a2) * w,
+            at[1] + r * 0.8 + Math.sin(t2) * (r + 0.0017) * 0.8,
+            at[2] + Math.cos(a2) * w,
+          ];
+        };
+        const turn = random() * TAU;
+        const p = on(a, t);
+        const q = on(a + (Math.cos(turn) * 0.006) / R, t + (Math.sin(turn) * 0.006) / r);
+        m.pipe([p, q], 0.0009, 3);
       }
     });
 }
@@ -176,7 +189,7 @@ export const FOOD: Makers = {
     words: ["donut", "doughnut"],
     make: ({ random }) => {
       const b = new Build();
-      donut(b, [0, 0, 0], "#e0517d", random, true);
+      donut(b, [0, 0, 0], "#e0517d", random, true, 40);
       return done(b);
     },
   },

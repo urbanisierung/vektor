@@ -95,6 +95,9 @@ export function penguin(b: Build): void {
   );
   // Painted by angle and height, so that the white front has a clean sewn edge.
   const { vertices, indices } = body.build(60);
+  // Pile: every vertex looks a little its own way, which breaks the moulded shine.
+  for (let o = 0; o < vertices.length; o += 8)
+    for (let k = 3; k < 6; k++) vertices[o + k]! += Math.sin(o * 12.9 + k * 78.2) * 0.16;
   const out = new Float32Array(indices.length * 8);
   for (let i = 0; i < indices.length; i += 3) {
     const corners = [0, 1, 2].map((k) => indices[i + k]! * 8);
@@ -141,7 +144,12 @@ export function penguin(b: Build): void {
         c.beginPath();
         c.ellipse(210, 180, 48, 63, 0, 0, Math.PI * 2);
         c.stroke();
-        c.strokeStyle = "#555b70";
+        c.strokeStyle = "#8a90ad";
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.moveTo(0, 108);
+        c.lineTo(420, 108);
+        c.stroke();
         for (const x of [105, 315, 2, 418]) {
           c.beginPath();
           c.moveTo(x, 0);
@@ -161,7 +169,9 @@ export function penguin(b: Build): void {
   ball(b.of("orangeFelt"), [0, 0.189, 0.063], 0.017, 0.008, 0.02, 14);
   ball(b.of("orangeFelt"), [0, 0.1815, 0.058], 0.012, 0.005, 0.014, 10);
   for (const side of [-1, 1])
-    posed(b.of("orangeFelt"), { at: [side * 0.032, 0.008, 0.055], ry: side * 0.3 }, (m) => {
+    posed(b.of("orangeFelt"), { at: [side * 0.032, 0.008, 0.042], ry: side * 0.3 }, (m) => {
+      // The ankle runs back into the belly, or the foot floats.
+      ball(m, [0, 0.006, -0.02], 0.012, 0.01, 0.022, 10);
       ball(m, [0, 0, 0], 0.022, 0.008, 0.028, 14);
       for (const toe of [-1, 0, 1]) ball(m, [toe * 0.013, 0, 0.022], 0.008, 0.006, 0.011, 8);
     });

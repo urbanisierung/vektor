@@ -95,8 +95,8 @@ export function drape(b: Build, o: Cloth): void {
   );
 }
 
-/** A bell of glass over `at`, on a ring of wood or brass. */
-export function dome(b: Build, at: V3, radius: number, height: number): void {
+/** A bell of glass over `at`, on a ring of brass. A snow globe has no knob. */
+export function dome(b: Build, at: V3, radius: number, height: number, knob = true): void {
   const straight = height - radius;
   const profile: [number, number][] = [
     [0, radius],
@@ -117,6 +117,7 @@ export function dome(b: Build, at: V3, radius: number, height: number): void {
     ],
     32,
   );
+  if (!knob) return;
   turned(
     b.of("glass"),
     [at[0], at[1] + height, at[2]],
