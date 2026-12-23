@@ -33,13 +33,23 @@ A thing may ask for a flag, set a flag, and drive another. Held things are solid
 Third person; never inside a wall, never jumps, leaves room when running and gliding, frames lock-on fights, looks up when she climbs, shakes little. Gamepad and
 touch give it angles as the mouse does.
 
-## What the others can use (after H1)
+## What the others can use
 
-- Every step gets a `Now` (`now.rs`): `lit(p)` with all lamps, `shapes()` walls and near held things for sweeps, `feel(from, dir, max)` the first wall,
-  held thing, boulder or ground with its normal, `flags`, `tick`. `Foes::step(&Now, &mut Hero)`; hurt her with `Hero::hurt(embers)`.
-- `Held::new(kind, at, size, time)` with `.yaw .travel .needs(flag) .sets(flag) .by(index)`: all are solid boxes round `at`; she stands on them, rides and climbs them.
-- The page reads turn and place of held things (`Thing.turn`, a quaternion; `thingMatrix` in `places/index.ts`), and of Tam the smoothed
-  normal, bank and bits. All numbers of `Act`, `CueKind`, `UseKind` and `HeldKind` are fixed now, also those of H2 and H3.
+- Every step gets a `Now` (`now.rs`): `lit(p)` with sun, lamps, beams, parasol and shadows of held things; `shapes()` walls and near held things for sweeps;
+  `feel(from, dir, max)` the first wall, held thing, boulder or ground with its normal; `flags`; `tick`.
+- **Wardens:** `Foes::step(&Now, &mut Hero)`. Hit her with `hero.strike_at(from, embers, force, breaks)`: it says `Hit`, `Guarded` or `Missed` (dodged, or just hit before). Her own
+  blow is `hero.tools.blow`, there for one tick: a ball with `force` 1, or 2 to 3 when drawn back, which stuns; a thrown lamp counts as a light one. Lamps that foes carry: `Foes::light_up`.
+  She locks on to foes with `health > 0`.
+- **Places** list in `Built`: `held`, `lamps` (`needs` a flag), `bells` (give `BELLS` and `HOURS` in the same tick), `spots` for the use key: `Use::Flag`, `Use::Either` (a lever with two flags), `Use::Rest`, `Use::Turn(mirror)`.
+  `Held::new(kind, at, size, time)` with `.yaw .travel .needs(flag) .sets(flag) .by(index)`: solid boxes round `at` that she stands on, rides and climbs.
+  Rock and gate go by `travel`; lift there and back; bridge hangs on its hinge `at` and comes down; water pushes by `travel` m/s; a mirror throws its beam where it looks (-z), `travel.x` radians
+  up, and so does the next mirror that it meets; `sets` of wheel, sail, water, lift and mirror is on while they are awake, of the others for good at their end.
+  A stone without `sets` hangs again when the hour turns and she is 60 m away. Things farther than 140 m sleep. A driver has to come before what it drives.
+  Large held things throw a shadow; the page has to show it too.
+- **Page:** all in `packages/longshadow-wasm/src/index.ts`. Set lamp, planted parasol (its canopy turns to the sun), charge, offer of the use key, lock. A beam: from
+  the thing along its turn, `valley.ray` for its end, while `awake`. The camera's `yaw` goes into the controls, so that a lock steers.
+- Keys until `play` has its own: left mouse strikes, right guards, F lamp (hold: set down, with guard: throw), R parasol, Q lock, C dodge, E use.
 - `cargo run --release -p longshadow --example cross [from] [to]`: a plain bot goes from place to place, all 56 ways in 3 s. `TRACE=1`, `JOLTS=1` print more.
-- She climbs about 20 m with one breath (steep walls), steps up 45 cm, jumps 1.1 m high, vaults 1.35 m, glides 9.5 m/s sinking 1.6. Falls hurt from 7 m.
-  A ledge for the feet needs 10 cm.
+  `tests/yard/mod.rs` is a flat yard to try moves and things in.
+- She climbs about 20 m with one breath on steep walls and more on slopes, steps up 45 cm, jumps 1.1 m high, vaults 1.35 m, glides 9.5 m/s sinking 1.6. Falls hurt
+  from 7 m. A ledge for the feet needs 10 cm. A tick costs 2 us, 16 us with 256 held things over the valley.

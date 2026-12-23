@@ -1,5 +1,5 @@
 import { addLight, type Engine, LightKind } from "@vektor/engine";
-import { Hero } from "@vektor/longshadow-wasm";
+import { Hero, HeroBit } from "@vektor/longshadow-wasm";
 import { Mesher, type Sim } from "@vektor/shell";
 import type { Part } from "../game";
 
@@ -43,9 +43,12 @@ export function createPeople(engine: Engine, sim: Sim): Part {
       transforms.write(m);
       engine.lights.count = 0;
       if (floats[Hero.lamp]) {
-        LAMP.position[0] = m[12]!;
-        LAMP.position[1] = m[13]! + 1;
-        LAMP.position[2] = m[14]!;
+        // On her belt, or where she set it down.
+        const set = (floats[Hero.bits]! & HeroBit.lampSet) !== 0;
+        const at = set ? Hero.lampPos : Hero.pos;
+        LAMP.position[0] = floats[at]!;
+        LAMP.position[1] = floats[at + 1]! + (set ? 0.25 : 1);
+        LAMP.position[2] = floats[at + 2]!;
         addLight(engine.lights, LAMP);
       }
     },

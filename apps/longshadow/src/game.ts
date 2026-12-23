@@ -21,6 +21,9 @@ const KEYS: Readonly<Record<string, number>> = {
   KeyR: Button.parasol,
   ControlLeft: Button.dodge,
   KeyC: Button.dodge,
+  KeyQ: Button.lock,
+  Mouse0: Button.strike,
+  Mouse2: Button.guard,
 };
 
 /** Puts the parts together. The menu, the display and the sound come with the `play` session. */
@@ -61,6 +64,11 @@ export async function create(
         valley.command(CommandKind.turnTo, hour);
       }
     });
+    // The first click only takes the mouse.
+    addEventListener("mousedown", (e) => {
+      if (document.pointerLockElement) down.add(`Mouse${e.button}`);
+    });
+    addEventListener("mouseup", (e) => down.delete(`Mouse${e.button}`));
     addEventListener("keyup", (e) => down.delete(e.code));
     addEventListener("blur", () => down.clear());
   }

@@ -1,168 +1,13 @@
-//! Each of Tam's moves in a yard built for it.
+//! Each of Tam's moves.
+mod yard;
+
 use longshadow::{
-    Command, Solid, Valley, World, button, flags,
-    held::{Held, Kind},
-    hero::{Act, BREATH, EMBERS, Hero},
-    land::{Cover, MIN, SIDE, SPACING},
+    button, flags,
+    hero::{Act, BREATH, EMBERS},
     map,
-    plants::Plants,
 };
-use netplay::{
-    Game, Input, MAX_SEATS, Turn,
-    glam::{Quat, Vec3},
-    solid::Field,
-};
-use std::{f32::consts::PI, sync::LazyLock};
-
-/// The yard's ground.
-const Y: f32 = 50.0;
-const CLIFF: f32 = 30.0;
-
-fn wall(center: [f32; 3], half: [f32; 3]) -> Solid {
-    Solid::new(center.into(), half.into(), 0, 0)
-}
-
-static YARD: LazyLock<Box<Valley>> = LazyLock::new(|| {
-    let mut valley = World::level();
-    for j in 0..SIDE {
-        for i in 0..SIDE {
-            let (x, z) = (MIN + i as f32 * SPACING, MIN + j as f32 * SPACING);
-            let mut h = Y;
-            if (180.0..=260.0).contains(&x) {
-                // 70 degrees, up to the north.
-                h += (2.75 * (-z - 10.0)).clamp(0.0, CLIFF);
-            }
-            if (290.0..=360.0).contains(&x) {
-                // 50 degrees, down to the south.
-                h += (40.0 - 1.19 * z).clamp(0.0, 40.0);
-            }
-            if map::LAKE.distance((x, z).into()) < 60.0 {
-                h = map::LAKE_LEVEL - 8.0;
-            }
-            valley.land.heights[j * SIDE + i] = h;
-        }
-    }
-    valley.land.cover.fill(Cover::Path);
-    let mut solids = vec![
-        // To climb: 12 m high, 6 m wide, south face at z = 0.
-        wall([100.0, Y + 6.0, -2.0], [3.0, 6.0, 2.0]),
-        // Behind it to the right an inner corner.
-        wall([104.0, Y + 6.0, 1.0], [1.0, 6.0, 3.0]),
-        // A house with eaves 40 cm wide.
-        wall([120.0, Y + 2.0, -3.0], [4.0, 2.0, 3.0]),
-        wall([120.0, Y + 4.15, -3.0], [4.4, 0.15, 3.4]),
-        // To vault.
-        wall([140.0, Y + 0.5, 0.0], [4.0, 0.5, 0.4]),
-        // Too high to step on to.
-        wall([160.0, Y + 0.3, -5.0], [4.0, 0.3, 5.0]),
-        // A wall with a ledge for the feet half way up.
-        wall([170.0, Y + 10.0, -1.0], [3.0, 10.0, 1.0]),
-        wall([170.0, Y + 5.0, 0.04], [3.0, 0.1, 0.09]),
-        // A ramp of 30 degrees.
-        wall([20.0, Y, -10.0], [3.0, 0.2, 8.0]).turned(Quat::from_rotation_x(PI / 6.0)),
-    ];
-    // Stairs up to the north.
-    for i in 0..10 {
-        let top = 0.3 * (i + 1) as f32;
-        solids.push(wall(
-            [150.0, Y + top / 2.0, -0.35 * i as f32 - 3.0],
-            [2.0, top / 2.0, 3.0],
-        ));
-    }
-    valley.plants = Plants::new(&valley.land, &solids);
-    assert!(valley.plants.list.is_empty());
-    // No warm air rises over it.
-    valley.land.cover.fill(Cover::Marsh);
-    valley.field = Field::new(solids);
-    let box_ = |kind, x: f32, y: f32, size: [f32; 3]| {
-        Held::new(kind, Vec3::new(x, Y + y, 0.0), size.into(), 4.0)
-    };
-    valley.held = vec![
-        box_(Kind::Lift, -100.0, 0.1, [4.0, 0.2, 4.0]).travel(Vec3::Y * 8.0),
-        box_(Kind::Gate, -120.0, 2.0, [4.0, 4.0, 1.0]).travel(Vec3::X * 10.0),
-        box_(Kind::Wheel, -150.0, 1.0, [6.0, 6.0, 1.0]),
-    ];
-    valley
-});
-
-struct Walk {
-    world: World,
-    tick: u32,
-    /// Largest change of the drawn feet in one tick.
-    jolt: f32,
-}
-
-/// Looks north.
-const NORTH: Input = Input {
-    x: 0,
-    y: 127,
-    buttons: 0,
-    yaw: 0,
-    pitch: 0,
-};
-
-fn held(input: Input, buttons: u16) -> Input {
-    Input { buttons, ..input }
-}
-fn stick(x: i8, y: i8) -> Input {
-    Input { x, y, ..NORTH }
-}
-
-impl Walk {
-    fn new(x: f32, z: f32) -> Self {
-        let mut world = World::new(1, 0);
-        world.join(&YARD, 0);
-        world.hero = Hero::at(&YARD.land, x, z);
-        for tool in 0..3 {
-            world.command(&YARD, Command::SetFlag(flags::TOOLS + tool));
-        }
-        Self {
-            world,
-            tick: 0,
-            jolt: 0.0,
-        }
-    }
-    fn above(x: f32, height: f32, z: f32) -> Self {
-        let mut walk = Self::new(x, z);
-        walk.world.hero.pos.y += height;
-        walk.world.hero.act = Act::Air;
-        walk
-    }
-    fn tick(&mut self, input: Input) -> Hero {
-        self.tick += 1;
-        let mut inputs = [Input::default(); MAX_SEATS];
-        inputs[0] = input;
-        let was = self.world.hero.shown();
-        self.world.step(&YARD, &Turn::new(self.tick, &inputs));
-        let hero = self.world.hero;
-        let moved = hero.shown().distance(was);
-        if moved > 0.24 && std::env::var("JOLTS").is_ok() {
-            eprintln!("{} {moved} {:?} {}", self.tick, hero.act, hero.pos);
-        }
-        assert!(hero.pos.is_finite() && hero.vel.is_finite(), "{hero:?}");
-        self.jolt = self.jolt.max(hero.shown().distance(was));
-        hero
-    }
-    fn go(&mut self, input: Input, ticks: u32) -> Hero {
-        (0..ticks).for_each(|_| {
-            self.tick(input);
-        });
-        self.world.hero
-    }
-    /// Ticks until `done`, or panics.
-    fn until(&mut self, input: Input, most: u32, done: impl Fn(&Hero) -> bool) -> u32 {
-        for i in 0..most {
-            if done(&self.tick(input)) {
-                return i + 1;
-            }
-        }
-        panic!("never: {:?}", self.world.hero);
-    }
-    /// Where she is, seen from the yard's ground.
-    fn height(&self) -> f32 {
-        self.world.hero.pos.y - Y
-    }
-}
+use netplay::{Input, glam::Vec3};
+use yard::*;
 
 #[test]
 fn starts_quickly_and_stops_softly() {
@@ -509,4 +354,44 @@ fn needs_her_tools() {
     walk.world.flags = flags::Flags::default();
     let hero = walk.go(held(NORTH, button::PARASOL | button::LAMP), 1);
     assert!(hero.act == Act::Air && !hero.lamp_on);
+}
+
+#[test]
+fn vaults_a_thin_wall_that_stands_free() {
+    let mut walk = Walk::new(132.0, 3.0);
+    walk.until(NORTH, 200, |h| h.pos.z < -1.0 && h.act == Act::Ground);
+    assert!(walk.height() < 0.05);
+}
+
+#[test]
+fn pulls_herself_on_to_a_lift_that_moves() {
+    let mut walk = Walk::new(-100.0, 2.45);
+    while walk.world.held.pose(&YARD.held[0], 0).0.y < Y + 0.9 {
+        walk.go(Input::default(), 1);
+    }
+    walk.until(NORTH, 60, |h| h.on == Some(0) && h.act == Act::Ground);
+    walk.go(Input::default(), 30);
+    assert_eq!(walk.world.hero.on, Some(0));
+}
+
+#[test]
+fn a_save_in_the_air_continues_on_the_ground() {
+    use netplay::{Game, Reader, Writer};
+    let mut walk = Walk::new(0.0, 0.0);
+    walk.go(NORTH, 30);
+    let stood = walk.world.hero.pos;
+    walk.world.hero.pos.y += 60.0;
+    walk.world.hero.act = Act::Glide;
+    walk.go(NORTH, 5);
+    let save = |world: &longshadow::World| {
+        let mut buf = [0; netplay::wire::MAX_STATE];
+        let mut w = Writer::new(&mut buf);
+        world.write(None, &mut w);
+        let n = w.finish().expect("fits");
+        longshadow::World::read(None, &mut Reader(&buf[..n])).expect("reads")
+    };
+    let mut back = save(&walk.world);
+    assert!(back.hero.pos.distance(stood) < 0.2);
+    back.hero.embers = 0;
+    assert_eq!(save(&back).hero.embers, EMBERS, "she wakes");
 }

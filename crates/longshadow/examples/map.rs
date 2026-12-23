@@ -32,7 +32,11 @@ fn color(valley: &Valley, sun: Vec3, light: &Light, x: f32, z: f32) -> Vec3 {
         (_, Cover::Marsh) => [100.0, 125.0, 60.0],
     };
     let p = Vec3::new(x, y + 1.0, z);
-    let lit = if light.lit(valley, p, &[]) { 1.0 } else { 0.3 };
+    let lit = if light.lit(valley, p, &Default::default()) {
+        1.0
+    } else {
+        0.3
+    };
     let normal = if water.is_some() {
         Vec3::Y
     } else {
