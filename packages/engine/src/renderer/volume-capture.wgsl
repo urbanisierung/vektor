@@ -40,7 +40,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let face = in.view % 6u;
   let count = day.volume_count;
   let cell = vec3u(capture % count.x, (capture / count.x) % count.y, capture / (count.x * count.y));
-  out.away = world_position(m, in.position).xyz - (day.volume_min + vec3f(cell) * day.volume_step);
+  out.away = piece_position(in, m, frame_time()).xyz - (day.volume_min + vec3f(cell) * day.volume_step);
   out.normal = cofactor(m) * in.normal;
   // What discards needs the fade as well.
   out.material = select(in.material, in.word, from_end);

@@ -68,6 +68,7 @@ const FADE_SHIFT = 16u;
 const FADE_IN = 1u << 24u;
 const SCATTERED = 1u << 27u;
 const CUT = 1u << 28u;
+const MOVES = 1u << 30u;
 const VISIBLE = 1u;
 const OPAQUE = 2u;
 // Two levels cross over from their limit to this much beyond it.
@@ -89,13 +90,28 @@ fn vector(at: u32) -> vec4f {
   return bitcast<vec4f>(vec4u(geometry[at], geometry[at + 1u], geometry[at + 2u], geometry[at + 3u]));
 }
 
+// How far the wind can carry any of the piece from where its matrix puts it (bend in vertex.wgsl).
+fn reach(piece: vec4u, m: mat4x4f) -> f32 {
+  if (piece.z & MOVES) == 0u {
+    return 0.0;
+  }
+  let row = geometry[7u] + piece.w * 4u;
+  let sphere = vector(piece.x);
+  let scale = scale_of(m);
+  let top = (m * vec4f(sphere.xyz, 1.0)).y + sphere.w * max(scale.x, max(scale.y, scale.z));
+  let height = max(top - m[3].y, 0.0) / 10.0;
+  let strength = saturate(length(vec2f(number(5u), number(6u))) / 6.0);
+  // A leaf trembles along all three axes at once: less than twice its amplitude.
+  return (number(row + 2u) * height * height + 2.0 * number(row + 3u)) * strength;
+}
+
 // Its record's word offset is piece.x: sphere, then normal cone (see meshlets.ts).
 fn seen(view: u32, piece: vec4u, m: mat4x4f, scale: vec3f) -> bool {
   let cluster = piece.x;
   let sphere = vector(cluster);
   let centre = (m * vec4f(sphere.xyz, 1.0)).xyz;
   let largest = max(scale.x, max(scale.y, scale.z));
-  let radius = sphere.w * largest;
+  let radius = sphere.w * largest + reach(piece, m);
   for (var i = 0u; i < 6u; i++) {
     let plane = views[view].planes[i];
     if dot(plane.xyz, centre) + plane.w < -radius {
@@ -130,11 +146,12 @@ fn wanted(view: u32, piece: vec4u) -> bool {
 
 // True only if every pixel the piece's sphere can cover already holds something closer. hiz.ts
 // mirrors the geometry.
-fn occluded(cluster: u32, m: mat4x4f) -> bool {
+fn occluded(piece: vec4u, m: mat4x4f) -> bool {
+  let cluster = piece.x;
   let scale = scale_of(m);
   let sphere = vector(cluster);
   let centre = (m * vec4f(sphere.xyz, 1.0)).xyz;
-  let radius = sphere.w * max(scale.x, max(scale.y, scale.z));
+  let radius = sphere.w * max(scale.x, max(scale.y, scale.z)) + reach(piece, m);
   var lo = vec2f(1e9);
   var hi = vec2f(-1e9);
   var closest = 0.0;
@@ -236,7 +253,7 @@ fn cs_early(@builtin(global_invocation_id) id: vec3u) {
   if occlusion.history != 0u {
     // Where the piece stood when the pyramid's depth was drawn.
     let before = transforms[piece.y + arrayLength(&transforms) / 2u];
-    if any(scale_of(before) != vec3f(0.0)) && occluded(piece.x, before) {
+    if any(scale_of(before) != vec3f(0.0)) && occluded(piece, before) {
       retest[id.x] = 1u;
       return;
     }
@@ -250,7 +267,7 @@ fn cs_late(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let piece = pieces[id.x];
-  if occluded(piece.x, transforms[piece.y]) {
+  if occluded(piece, transforms[piece.y]) {
     atomicAdd(&arguments.rejected, 1u);
     return;
   }

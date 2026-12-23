@@ -20,6 +20,7 @@ override cut_discard: bool = false;
 const MATERIAL = 0xffffu;
 const FADE_SHIFT = 16u;
 const FADE_IN = 1u << 24u;
+const MOVES = 1u << 30u;
 // The draw list (cull.ts) and the pieces it names (geometry.ts).
 @group(1) @binding(0) var<storage, read> geometry: array<u32>; // vertices, indices, cluster records
 @group(1) @binding(1) var<storage, read> transforms: array<mat4x4f>; // current half, previous half
@@ -38,6 +39,7 @@ struct Pulled {
   word: u32, // the material with its fade and flags
   is_static: bool,
   view: u32,
+  batch: u32,
   valid: bool, // false for the vertices that fill a cluster up to 64 triangles
 }
 
@@ -57,6 +59,7 @@ fn pull(vertex: u32, instance: u32) -> Pulled {
     piece.z,
     (piece.z >> 31u) != 0u,
     entry >> 24u,
+    piece.w,
     valid,
   );
 }
@@ -89,13 +92,61 @@ fn world_position(m: mat4x4f, position: vec3f) -> vec4f {
   return m * vec4f(position, 1.0);
 }
 
+// Seconds of this frame and of the last, in the geometry header (geometry.ts).
+fn frame_time() -> f32 {
+  return bitcast<f32>(geometry[3u]);
+}
+fn last_time() -> f32 {
+  return bitcast<f32>(geometry[4u]);
+}
+
+// How far the wind has pushed the point at `at` of an instance standing at `origin`, at `time`.
+fn bend(at: vec3f, origin: vec3f, batch: u32, time: f32) -> vec3f {
+  let wind = bitcast<vec2f>(vec2u(geometry[5u], geometry[6u]));
+  let speed = length(wind);
+  if speed <= 0.0 {
+    return vec3f(0.0);
+  }
+  let to = wind / speed;
+  // The batch's row of the table: near, far, sway, flutter.
+  let row = geometry[7u] + batch * 4u;
+  let sway = bitcast<f32>(geometry[row + 2u]);
+  let flutter = bitcast<f32>(geometry[row + 3u]);
+  let height = max(at.y - origin.y, 0.0) / 10.0;
+  // Gusts some 25 m long travel with the wind across the land; each instance answers a little apart.
+  let along = dot(origin.xz, to) * 0.25;
+  let own = 6.2832 * fract(dot(origin.xz, vec2f(0.1731, 0.3797)));
+  let gust = 0.5 + 0.3 * sin(along - time * 1.7) + 0.2 * sin(along * 2.3 - time * 3.1 + own);
+  let lean = sway * height * height * (0.55 + 0.45 * gust);
+  // Leaves tremble too. By position, so that shared corners stay together.
+  let tremble = vec3f(
+    sin(time * 7.0 + dot(at, vec3f(0.0, 11.0, 5.0))),
+    sin(time * 9.0 + dot(at, vec3f(13.0, 3.0, 0.0))),
+    sin(time * 5.0 + dot(at, vec3f(7.0, 0.0, 13.0))),
+  );
+  return (vec3f(to.x, 0.0, to.y) * lean + tremble * flutter) * saturate(speed / 6.0);
+}
+
+// Where a piece's vertex is in the world, in every pass: under the matrix, and pushed by the wind.
+fn piece_position(in: Pulled, m: mat4x4f, time: f32) -> vec4f {
+  let world = world_position(m, in.position);
+  if (in.word & MOVES) == 0u {
+    return world;
+  }
+  return vec4f(world.xyz + bend(world.xyz, m[3].xyz, in.batch, time), world.w);
+}
+
+fn moved_position(in: Pulled) -> vec4f {
+  return piece_position(in, transforms[in.transform], frame_time());
+}
+
 fn clip_position(world: vec4f) -> vec4f {
   return g.view_proj * world;
 }
 
 fn vary(in: Pulled) -> Varying {
   let m = transforms[in.transform];
-  let world = world_position(m, in.position);
+  let world = piece_position(in, m, frame_time());
   let scale = max(vec3f(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3f(1e-6));
   let rotation = mat3x3f(m[0].xyz / scale.x, m[1].xyz / scale.y, m[2].xyz / scale.z);
   var out: Varying;

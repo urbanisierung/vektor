@@ -3,7 +3,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let in = pull(vertex, instance);
   var out = vary(in);
   let previous = transforms[in.transform + arrayLength(&transforms) / 2u];
-  out.previous_clip = g.prev_view_proj * world_position(previous, in.position);
+  out.previous_clip = g.prev_view_proj * piece_position(in, previous, last_time());
   return out;
 }
 

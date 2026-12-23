@@ -39,7 +39,7 @@ struct Caster {
 
 fn caster(vertex: u32, instance: u32) -> Caster {
   let in = pull(vertex, instance);
-  let world = world_position(transforms[in.transform], in.position).xyz;
+  let world = moved_position(in).xyz;
   return Caster(view_position(shadow_views[in.view], world), in.view, in.valid);
 }
 
@@ -79,7 +79,7 @@ struct Cut {
 fn vs_cut(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Cut {
   let in = pull(vertex, instance);
   let view = shadow_views[in.view];
-  let world = world_position(transforms[in.transform], in.position).xyz;
+  let world = moved_position(in).xyz;
   let clip = tile_position(view.tile, view_position(view, world));
   return Cut(select(vec4f(0.0), clip, in.valid), view.tile, in.uv, in.word);
 }

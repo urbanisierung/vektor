@@ -15,8 +15,7 @@ fn place(world: vec4f) -> vec4f {
 fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32)
   -> @builtin(position) vec4f {
   let in = pull(vertex, instance);
-  let world = world_position(transforms[in.transform], in.position);
-  return select(vec4f(0.0), place(world), in.valid);
+  return select(vec4f(0.0), place(moved_position(in)), in.valid);
 }
 
 // The cut list: cut-out leaves and fading levels, by the same test as in the other passes.
@@ -30,8 +29,7 @@ struct Cut {
 @vertex
 fn vs_cut(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Cut {
   let in = pull(vertex, instance);
-  let world = world_position(transforms[in.transform], in.position);
-  return Cut(select(vec4f(0.0), place(world), in.valid), in.uv, in.word);
+  return Cut(select(vec4f(0.0), place(moved_position(in)), in.valid), in.uv, in.word);
 }
 @fragment
 fn fs_cut(in: Cut) {
