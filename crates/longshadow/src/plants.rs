@@ -243,16 +243,32 @@ impl Plants {
         })
     }
 
-    /// Whether a crown stands between p and the sun. Only the next 60 m count.
-    pub fn shade(&self, p: Vec3, sun: Vec3) -> bool {
-        self.near(p, 60.0).any(|plant| {
-            let (_, crown, height) = size(plant.kind);
-            let middle = plant.pos + Vec3::Y * height * plant.scale - p;
-            let along = middle.dot(sun);
-            let radius = crown * plant.scale;
-            crown > 0.0
-                && along > radius
-                && (middle - sun * along).length_squared() < radius * radius
-        })
+    /// Whether a crown stands between p and the sun, at most `far` metres away: on a ridge in low light
+    /// that is a long way, as in the picture.
+    pub fn shade(&self, land: &Land, p: Vec3, sun: Vec3, far: f32) -> bool {
+        const STEP: f32 = 12.0;
+        /// No crown reaches higher over the ground.
+        const TALLEST: f32 = 26.0;
+        let flat = Vec2::new(sun.x, sun.z).length().max(0.01);
+        let mut t = 0.0;
+        while t < far {
+            let at = p + sun * t;
+            let over = at.y - land.height(at.x, at.z) - TALLEST;
+            let hidden = over < 0.0
+                && self.near(at, 8.0).any(|plant| {
+                    let (_, crown, height) = size(plant.kind);
+                    let middle = plant.pos + Vec3::Y * height * plant.scale - p;
+                    let along = middle.dot(sun);
+                    let radius = crown * plant.scale;
+                    crown > 0.0
+                        && along > radius
+                        && (middle - sun * along).length_squared() < radius * radius
+                });
+            if hidden {
+                return true;
+            }
+            t += (STEP / flat).max(over * 0.5);
+        }
+        false
     }
 }

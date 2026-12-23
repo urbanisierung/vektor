@@ -579,6 +579,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
   };
 
   const drawer: Drawer = {
+    ground: true,
     get version() {
       return version;
     },
