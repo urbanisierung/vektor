@@ -67,7 +67,8 @@ function option(problem: Problem, id: string): TalkOption | undefined {
   return search((problem.talks ?? []).flatMap((t) => t.options));
 }
 
-function grant(stage: Stage, { role, namespace }: Grant): void {
+/** Also for the game: what a talk gives. */
+export function grant(stage: Pick<Stage, "cluster" | "user">, { role, namespace }: Grant): void {
   const group = "rbac.authorization.k8s.io";
   stage.cluster.apply({
     apiVersion: `${group}/v1`,
@@ -78,8 +79,8 @@ function grant(stage: Stage, { role, namespace }: Grant): void {
   });
 }
 
-/** Does one step; returns what the author must fix about it. */
-async function step(stage: Stage, problem: Problem, what: Step): Promise<string[]> {
+/** Also for the game, which replays problems. Does one step; returns what the author must fix about it. */
+export async function step(stage: Stage, problem: Problem, what: Step): Promise<string[]> {
   const { cluster } = stage;
   if (typeof what !== "string" && "wait" in what) {
     cluster.advance(what.wait);
@@ -167,6 +168,55 @@ export async function playProblem(
   }
 }
 
+type Call = (cluster: Cluster) => unknown;
+
+/** Everything from now on that may change the cluster, to do it again on another one. */
+function record(cluster: Cluster): Call[] {
+  const calls: Call[] = [];
+  const keep = <Name extends "advance" | "apply" | "patch" | "delete" | "exec" | "dial">(
+    name: Name,
+  ): void => {
+    const original = cluster[name].bind(cluster) as (...args: unknown[]) => unknown;
+    const kept = (...args: unknown[]): unknown => {
+      calls.push((c) => (c[name] as (...a: unknown[]) => unknown)(...args));
+      return original(...args);
+    };
+    cluster[name] = kept as Cluster[Name];
+  };
+  (["advance", "apply", "patch", "delete", "exec", "dial"] as const).forEach(keep);
+  const { request, host } = cluster;
+  cluster.request = (method, uri, headers, body) => {
+    if (method !== "GET") calls.push((c) => c.request(method, uri, headers, body));
+    return request.call(cluster, method, uri, headers, body);
+  };
+  cluster.host = (node) => {
+    const found = host.call(cluster, node);
+    return (
+      found && {
+        ...found,
+        file: (path) => found.file(path),
+        files: (directory) => found.files(directory),
+        containers: () => found.containers(),
+        running: (unit) => found.running(unit),
+        journal: (unit) => found.journal(unit),
+        write(path, text) {
+          calls.push((c) => c.host(node)!.write(path, text));
+          found.write(path, text);
+        },
+        remove(path) {
+          calls.push((c) => c.host(node)!.remove(path));
+          return found.remove(path);
+        },
+        setRunning(unit, on) {
+          calls.push((c) => c.host(node)!.setRunning(unit, on));
+          found.setRunning(unit, on);
+        },
+      }
+    );
+  };
+  return calls;
+}
+
 /** A fresh stage, settled, with the incident's setup. */
 async function prepare(incident: Incident, { create }: PlayOptions): Promise<Stage> {
   const stage = await create(incident.apps ?? []);
@@ -187,13 +237,15 @@ async function prepare(incident: Incident, { create }: PlayOptions): Promise<Sta
 export async function playIncident(incident: Incident, options: PlayOptions): Promise<Report> {
   const findings: Finding[] = [];
   const stage = await prepare(incident, options);
-  for (const [i, problem] of incident.problems.entries()) {
+  const calls = record(stage.cluster);
+  for (const problem of incident.problems) {
+    const before = calls.length;
     const main = await playProblem(stage, incident, problem);
     findings.push(...main.findings);
     for (const [n, steps] of (problem.alternatives ?? []).entries()) {
       const fresh = await prepare(incident, options);
-      for (const earlier of incident.problems.slice(0, i))
-        await playProblem(fresh, incident, earlier);
+      // Not typed again: kubectl takes far longer than the cluster. What an earlier problem left in a terminal is gone.
+      for (const call of calls.slice(0, before)) await call(fresh.cluster);
       const other = await playProblem(fresh, incident, problem, steps);
       findings.push(
         ...other.findings.map((f) => ({ ...f, say: `alternative ${n + 1}: ${f.say}` })),

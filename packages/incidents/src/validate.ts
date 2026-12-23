@@ -211,6 +211,7 @@ export function validatePacks(packs: readonly Pack[], { partial = false } = {}):
     const n = words(page.text);
     if (n < 60 || n > 200) add(`page \`${page.id}\` has ${n} words; write 60 to 200.`);
   }
+  packs.flatMap((p) => p.smalltalk ?? []).forEach(talk);
   for (const errand of errands)
     for (const step of errand.steps) {
       if ("talk" in step) talk(step.talk);

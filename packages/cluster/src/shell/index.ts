@@ -3,6 +3,8 @@ import { type Kubectl, resolvePath } from "@vektor/kubectl";
 import type { Cluster, Program, Terminal } from "../api";
 import { complete } from "./complete";
 import { kubeconfig, kubectlProgram } from "./kubectl";
+import { machine } from "./machines";
+import { NodeFiles } from "./machines/disk";
 import { builtins } from "./programs";
 import { Shell, type Streams } from "./shell";
 
@@ -21,21 +23,39 @@ export interface TerminalOptions {
 export function createTerminal(options: TerminalOptions): Terminal {
   const { cluster, kubectl, user, host } = options;
   const shell = new Shell(cluster, user, host, options.env ?? {});
+  // Where `ssh` or the machine itself puts the player, the node's disk is underneath.
+  if (host === "node" || host === "bastion") {
+    shell.files = new NodeFiles(
+      cluster,
+      () => shell.vars.get("NODE") ?? (host === "node" ? "control-1" : undefined),
+    );
+    for (const dir of [shell.home, "/etc/kubernetes/manifests", "/var/lib/etcd"])
+      shell.files.mkdir(dir);
+  }
   shell.files.write(`${shell.home}/.kube/config`, kubeconfig(user));
-  for (const [path, text] of Object.entries(options.files ?? {}))
-    shell.files.write(resolvePath(shell.home, path), text);
+  const here = machine(host);
+  for (const [path, text] of Object.entries({ ...here.files, ...options.files })) {
+    const at = resolvePath(shell.home, path);
+    shell.files.mkdir(resolvePath(at, ".."));
+    shell.files.write(at, text);
+  }
+  const past = shell.files.read(`${shell.home}/.bash_history`);
+  if (past) shell.history.push(...past.split("\n").filter(Boolean));
   for (const [name, program] of Object.entries(builtins)) shell.programs.set(name, program);
+  for (const [name, program] of Object.entries(here.programs)) shell.programs.set(name, program);
   shell.programs.set("kubectl", kubectlProgram(kubectl));
   for (const program of options.programs ?? [])
     shell.programs.set(program.name, (args, context) => program.run(args, context));
 
   return {
+    motd: here.motd,
+    history: () => shell.history,
     get prompt() {
       const session = shell.sessions.at(-1);
       if (session) return session.prompt;
       const { cwd, home } = shell;
       const short = cwd === home || cwd.startsWith(`${home}/`) ? `~${cwd.slice(home.length)}` : cwd;
-      return `${user}@${host}:${short}$ `;
+      return `${user}@${shell.vars.get("NODE") ?? host}:${short}$ `;
     },
     async run(line, io) {
       const streams: Streams = {

@@ -20,6 +20,8 @@ export interface Item {
   pipeline: Command[];
   /** How it is joined to the one before. */
   join: ";" | "&&" | "||";
+  /** Ended by `&`. */
+  background?: boolean;
 }
 
 export class SyntaxFault extends Error {}
@@ -139,7 +141,7 @@ export function parse(line: string): Item[] {
       continue;
     }
     const { op, fd } = token;
-    if (op === "|" || op === "&&" || op === "||" || op === ";" || op === "\n") {
+    if (op === "|" || op === "&&" || op === "||" || op === ";" || op === "&" || op === "\n") {
       if (empty()) {
         if (op === "\n") continue;
         throw near(op);
@@ -147,10 +149,10 @@ export function parse(line: string): Item[] {
       pipeline.push(command);
       command = { words: [], redirects: [] };
       if (op === "|") continue;
-      items.push({ pipeline, join });
+      items.push({ pipeline, join, ...(op === "&" && { background: true }) });
       pipeline = [];
-      join = op === "\n" ? ";" : op;
-    } else if (op === "&" || op === "(" || op === ")") {
+      join = op === "\n" || op === "&" ? ";" : op;
+    } else if (op === "(" || op === ")") {
       throw near(op);
     } else {
       const next = all[++i];
