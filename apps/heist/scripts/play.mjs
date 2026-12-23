@@ -1,6 +1,7 @@
 // End to end: the real server and two headless browsers in one online round with computer players.
 //   cargo build --release -p server && pnpm --filter @vektor/heist build
 //   pnpm --filter @vektor/heist play out/
+// `out/ http://host/heist/play` plays on a running image instead.
 // Drawing is off except for pictures: software rendering is too slow to keep up. Needs Playwright, like
 // shot.mjs.
 import { spawn } from "node:child_process";
@@ -15,11 +16,14 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const names = ["Ada <b>", "Grace"];
 const PORT = 8124;
-const url = `http://127.0.0.1:${PORT}`;
-const server = spawn(at("../../../target/release/server"), {
-  env: { PORT: String(PORT), STATIC_DIR: process.env.OUT ?? at("../dist"), LOG_LEVEL: "warn" },
-  stdio: "inherit",
-});
+const given = process.argv[3];
+const url = given ?? `http://127.0.0.1:${PORT}`;
+const server = given
+  ? undefined
+  : spawn(at("../../../target/release/server"), {
+      env: { PORT: String(PORT), STATIC_DIR: process.env.OUT ?? at("../dist"), LOG_LEVEL: "warn" },
+      stdio: "inherit",
+    });
 const failures = [];
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -84,7 +88,7 @@ const browser = await chromium.launch({
 });
 try {
   for (let i = 0; i < 50; i++) {
-    const healthy = await fetch(`${url}/healthz`).then(
+    const healthy = await fetch(new URL("/healthz", url)).then(
       (r) => r.ok,
       () => false,
     );
@@ -142,7 +146,7 @@ try {
   }
 } finally {
   await browser.close();
-  server.kill();
+  server?.kill();
 }
 if (failures.length > 0) {
   console.error(failures.slice(0, 10).join("\n"));

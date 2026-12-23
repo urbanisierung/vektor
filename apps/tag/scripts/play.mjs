@@ -1,6 +1,7 @@
 // End to end: the real server and two headless browsers in one room of Parkour Tag, then one of them solo.
 //   cargo build --release -p server && pnpm --filter @vektor/tag build
 //   pnpm --filter @vektor/tag play out/
+// `out/ http://host/tag/play` plays on a running image instead.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -12,11 +13,14 @@ const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
 mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)("playwright");
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
-const url = "http://127.0.0.1:8124";
-const server = spawn(at("../../../target/release/server"), {
-  env: { PORT: "8124", STATIC_DIR: at("../dist"), LOG_LEVEL: "warn" },
-  stdio: "inherit",
-});
+const given = process.argv[3];
+const url = given ?? "http://127.0.0.1:8124";
+const server = given
+  ? undefined
+  : spawn(at("../../../target/release/server"), {
+      env: { PORT: "8124", STATIC_DIR: at("../dist"), LOG_LEVEL: "warn" },
+      stdio: "inherit",
+    });
 const errors = [];
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -69,7 +73,7 @@ const open = async (name, query) => {
 const text = (page, selector) => page.locator(selector).innerText();
 try {
   for (let i = 0; ; i++) {
-    const ok = await fetch(`${url}/healthz`).then(
+    const ok = await fetch(new URL("/healthz", url)).then(
       (r) => r.ok,
       () => false,
     );
@@ -126,7 +130,7 @@ try {
   errors.push(String(error));
 } finally {
   await browser.close();
-  server.kill();
+  server?.kill();
 }
 if (errors.length > 0) {
   console.error(errors.slice(0, 10).join("\n"));
