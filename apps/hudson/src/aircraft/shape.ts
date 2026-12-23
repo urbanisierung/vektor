@@ -116,7 +116,12 @@ export class Skin {
   }
 
   /** `surface` over a net of parameters. Its front is where cross(d/ds, d/dt) points. */
-  patch(surface: Surface, ss: readonly number[], ts: readonly number[], options: PatchOptions = {}): this {
+  patch(
+    surface: Surface,
+    ss: readonly number[],
+    ts: readonly number[],
+    options: PatchOptions = {},
+  ): this {
     const { keep = [], offset = 0, inward = false } = options;
     const uv = options.uv ?? measured(surface, ss, ts);
     const at = (s: number, t: number): Corner => {
@@ -231,6 +236,9 @@ function clip(poly: readonly Corner[], cut: Cut): Corner[] {
   return out;
 }
 
+const across = (values: readonly number[]): number =>
+  Math.abs(values[values.length - 1]! - values[0]!) * 1e-4;
+
 function normal(
   surface: Surface,
   s: number,
@@ -238,32 +246,35 @@ function normal(
   ss: readonly number[],
   ts: readonly number[],
 ): V3 {
-  const across = (values: readonly number[]): number =>
-    Math.abs(values[values.length - 1]! - values[0]!) * 1e-4;
-  // At a pole one direction has no length: ask a little beside it.
+  const order = Math.sign((ss.at(-1)! - ss[0]!) * (ts.at(-1)! - ts[0]!));
+  const kept = (v: number, values: readonly number[]): number => {
+    const [a, b] = [values[0]!, values.at(-1)!];
+    return Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
+  };
+  // At a pole one direction has no length: ask a little beside it. Never beyond the ends, where a section may fold back.
   for (const aside of [0, 20, -20]) {
     const [ds, dt] = [across(ss), across(ts)];
-    const [a, b] = [s + aside * ds, t + aside * dt];
-    const es = sub(surface(a + ds, b), surface(a - ds, b));
-    const et = sub(surface(a, b + dt), surface(a, b - dt));
+    const [a, b] = [kept(s + aside * ds, ss), kept(t + aside * dt, ts)];
+    const es = sub(surface(kept(a + ds, ss), b), surface(kept(a - ds, ss), b));
+    const et = sub(surface(a, kept(b + dt, ts)), surface(a, kept(b - dt, ts)));
     const n = cross(es, et);
-    const order = Math.sign((ss.at(-1)! - ss[0]!) * (ts.at(-1)! - ts[0]!));
     if (dot(n, n) > 1e-22) return unit(scale(n, order));
   }
   return [0, 1, 0];
 }
 
+const run = (values: readonly number[], point: (v: number) => V3): Map<number, number> => {
+  const out = new Map<number, number>();
+  let sum = 0;
+  values.forEach((v, i) => {
+    if (i > 0) sum += Math.hypot(...sub(point(v), point(values[i - 1]!)));
+    out.set(v, sum);
+  });
+  return out;
+};
+
 /** Metres along the net's middle row and column. */
 function measured(surface: Surface, ss: readonly number[], ts: readonly number[]) {
-  const run = (values: readonly number[], point: (v: number) => V3): Map<number, number> => {
-    const out = new Map<number, number>();
-    let sum = 0;
-    values.forEach((v, i) => {
-      if (i > 0) sum += Math.hypot(...sub(point(v), point(values[i - 1]!)));
-      out.set(v, sum);
-    });
-    return out;
-  };
   const u = run(ss, (s) => surface(s, ts[ts.length >> 1]!));
   const v = run(ts, (t) => surface(ss[ss.length >> 1]!, t));
   return (s: number, t: number): readonly [number, number] => [u.get(s)!, v.get(t)!];
@@ -277,8 +288,13 @@ export function airfoil(t: number, thickness: number, camber: number): readonly 
   const a = Math.abs(1 - 2 * t);
   const x = (1 - Math.cos(a * Math.PI)) / 2;
   const half =
-    5 * thickness * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+    5 *
+    thickness *
+    (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
   const p = 0.4;
-  const line = x < p ? (camber / p ** 2) * (2 * p * x - x * x) : (camber / (1 - p) ** 2) * (1 - 2 * p + 2 * p * x - x * x);
+  const line =
+    x < p
+      ? (camber / p ** 2) * (2 * p * x - x * x)
+      : (camber / (1 - p) ** 2) * (1 - 2 * p + 2 * p * x - x * x);
   return [x, line + (t < 0.5 ? half : -half)];
 }

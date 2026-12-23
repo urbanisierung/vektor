@@ -23,10 +23,6 @@ export interface Craft {
   heading: number;
   /** Above the ground or the water. */
   height: number;
-  /** Metres per second, smoothed as the instrument shows it. */
-  climb: number;
-  /** Radians per second to the right, smoothed too. */
-  turn: number;
   /** -1..1: right wing down, nose up, nose right. */
   roll: number;
   pull: number;
@@ -39,6 +35,13 @@ export interface Craft {
   angle: number;
   /** Ended, see `Ended` in the wasm package. */
   ended: number;
+  /** Bits, see `Flag` there. */
+  flags: number;
+  /**
+   * Everything else the sim says, at the offsets of `Plane` in the wasm package: legs, floats, instruments, stall, shake, wash,
+   * tail rotor, disc, collective.
+   */
+  readonly floats: Float32Array;
   weather: Readonly<Weather>;
   /** Written by the camera, before the models read it. */
   readonly view: {
@@ -68,8 +71,6 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
     bank: 0,
     heading: 0,
     height: 0,
-    climb: 0,
-    turn: 0,
     roll: 0,
     pull: 0,
     rudder: 0,
@@ -78,13 +79,14 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
     turns: 0,
     angle: 0,
     ended: 0,
+    flags: 0,
+    floats,
     weather,
     view: { inside: false, eye: new Float64Array(3) },
     dt: 0,
     time: 0,
   };
   const { position, axes, velocity, spin } = craft;
-  let begun = false;
   return {
     craft,
     /** Once per frame after `sim.view`, before camera and models. */
@@ -93,6 +95,7 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
       craft.time = time;
       craft.kind = words[World.aircraft]!;
       craft.ended = words[World.ended]!;
+      craft.flags = words[World.flags]!;
       for (let c = 0; c < 3; c++) {
         position[c] = floats[Plane.pos + c]!;
         velocity[c] = floats[Plane.vel + c]!;
@@ -130,10 +133,6 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
       craft.rudder = floats[Plane.stick + 2]!;
       craft.turns = floats[Plane.turns]!;
       craft.angle = (craft.angle + craft.turns * dt * TURN) % TURN;
-      const slow = begun ? 1 - Math.exp(-dt / 0.7) : 1;
-      begun = true;
-      craft.climb += (velocity[1]! - craft.climb) * slow;
-      craft.turn += (-spin[1]! * axes[4]! - craft.turn) * slow;
     },
   };
 }

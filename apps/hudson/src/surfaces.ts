@@ -2,8 +2,9 @@
  * The one array of surface textures. The engine has room for one, so every part of the picture lists its
  * layers here and asks for them by name: `layer: SURFACES["kite-skin"]!`.
  */
-import type { Engine } from "@vektor/engine";
+import type { Engine, MaterialTextures } from "@vektor/engine";
 import { paintSurfaces } from "@vektor/shell";
+import { COCKPIT } from "./aircraft/cockpit/surfaces";
 import { AIRCRAFT } from "./aircraft/surfaces";
 
 /** Layers that belong together, and the WGSL that paints them. */
@@ -12,11 +13,16 @@ export interface SurfaceSet {
   layers: Readonly<Record<string, number>>;
   /** See surface.wgsl in the shell. A set is a module of its own: names of helpers need no prefix. */
   wgsl: string;
+  /**
+   * Drawn on a canvas instead: names of layers and who draws them, top left first, SIZE pixels a side. sRGB colour; alpha is the
+   * roughness (keep it above 0.2: colours fade with it). `finish` in WGSL may still work on it: `finish_<name>(uv, px, picture: vec4f) -> Surf`, the colour then linear.
+   */
+  drawn?: Readonly<Record<string, (context: OffscreenCanvasRenderingContext2D) => void>>;
 }
 
-const SETS: readonly SurfaceSet[] = [AIRCRAFT];
+const SETS: readonly SurfaceSet[] = [AIRCRAFT, COCKPIT];
 /** Pixels per side. A layer takes 11 MB. */
-const SIZE = 1024;
+export const SIZE = 1024;
 /** Layers to one compute module: more compile together, but one after another. */
 const PER_JOB = 2;
 
@@ -25,17 +31,46 @@ export const SURFACES: Readonly<Record<string, number>> = Object.fromEntries(
   SETS.flatMap(({ layers }) => Object.keys(layers)).map((name, i) => [name, i]),
 );
 
+const PICTURE = `
+@group(0) @binding(7) var<storage, read> drawn: array<u32>;
+fn picture_at(uv: vec2f) -> vec4f {
+  let at = vec2u(clamp(vec2f(uv.x, 1.0 - uv.y), vec2f(0.0), vec2f(0.99999)) * ${SIZE}.0);
+  let c = unpack4x8unorm(drawn[at.y * ${SIZE}u + at.x]);
+  return vec4f(linear(c.rgb), c.a);
+}`;
+
+interface Job {
+  wgsl: string;
+  sizes: number[];
+  data?: Float32Array<ArrayBuffer>;
+}
+
 /** Small pieces for `paintSurfaces`: each counts its layers from 0. */
-export function surfaceJobs(sets: readonly SurfaceSet[]): { wgsl: string; sizes: number[] }[] {
-  return sets.flatMap(({ layers, wgsl }) => {
-    const all = Object.entries(layers);
-    return Array.from({ length: Math.ceil(all.length / PER_JOB) }, (_, i) => {
-      const some = all.slice(i * PER_JOB, (i + 1) * PER_JOB);
-      const cases = some.map(
-        ([name], k) => `case ${k}u: { return paint_${name.replaceAll("-", "_")}(uv, px); }`,
-      );
+export function surfaceJobs(
+  sets: readonly SurfaceSet[],
+  draw: (by: (context: OffscreenCanvasRenderingContext2D) => void) => Float32Array<ArrayBuffer>,
+): Job[] {
+  return sets.flatMap(({ layers, wgsl, drawn = {} }) => {
+    const pieces: [string, number][][] = [];
+    for (const layer of Object.entries(layers)) {
+      const last = pieces.at(-1);
+      // Those drawn are alone: a module has one picture.
+      const alone = layer[0] in drawn;
+      if (last && !alone && last.length < PER_JOB && !(last[0]![0] in drawn)) last.push(layer);
+      else pieces.push([layer]);
+    }
+    return pieces.map((some): Job => {
+      const by = drawn[some[0]![0]];
+      const cases = some.map(([name], k) => {
+        const id = name.replaceAll("-", "_");
+        if (!by) return `case ${k}u: { return paint_${id}(uv, px); }`;
+        return wgsl.includes(`fn finish_${id}(`)
+          ? `case ${k}u: { return finish_${id}(uv, px, picture_at(uv)); }`
+          : `case ${k}u: { let c = picture_at(uv); return Surf(c.rgb, 0.5, 0.0, c.a, 1.0); }`;
+      });
       return {
-        wgsl: `${wgsl}
+        wgsl: `${by ? PICTURE : ""}
+${wgsl}
 fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
   switch layer {
     ${cases.join("\n    ")}
@@ -43,11 +78,25 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
   }
 }`,
         sizes: some.map(([, size]) => size),
+        ...(by && { data: draw(by) }),
       };
     });
   });
 }
 
-export async function loadSurfaces(engine: Engine): Promise<void> {
-  engine.setMaterialTextures(await paintSurfaces(engine.context.device, surfaceJobs(SETS), SIZE));
+function drawPicture(
+  by: (context: OffscreenCanvasRenderingContext2D) => void,
+): Float32Array<ArrayBuffer> {
+  const context = new OffscreenCanvas(SIZE, SIZE).getContext("2d", { willReadFrequently: true })!;
+  by(context);
+  const { data } = context.getImageData(0, 0, SIZE, SIZE);
+  return new Float32Array(data.buffer as ArrayBuffer);
+}
+
+/** The textures are the game's: a part may write into its own layers later on (screens). */
+export async function loadSurfaces(engine: Engine): Promise<MaterialTextures> {
+  const jobs = surfaceJobs(SETS, drawPicture);
+  const textures = await paintSurfaces(engine.context.device, jobs, SIZE);
+  engine.setMaterialTextures(textures);
+  return textures;
 }

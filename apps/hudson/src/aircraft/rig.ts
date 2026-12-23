@@ -127,7 +127,11 @@ export function createRig(engine: Engine, craft: Craft) {
     add(
       mesh: MeshData,
       material: MaterialId,
-      { on = root, group = "always" as Group, shadow = true }: { on?: Joint; group?: Group; shadow?: boolean } = {},
+      {
+        on = root,
+        group = "always" as Group,
+        shadow = true,
+      }: { on?: Joint; group?: Group; shadow?: boolean } = {},
     ): void {
       if (mesh.indices.length === 0) return;
       const batch = engine.addBatch({

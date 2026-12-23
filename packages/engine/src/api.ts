@@ -20,6 +20,8 @@ export interface Material {
   clearcoat?: number;
   /** HDR, same unit as light colour. Default black. */
   emissive?: Rgb;
+  /** `emissive` is multiplied by the base colour and its texture: screens, dials lit from behind. Opaque materials only. */
+  lit?: boolean;
   /**
    * Layer in `setMaterialTextures`, -1 for none. Default -1. With a layer: base colour is
    * `baseColor * albedo.rgb`, roughness is `roughness * surface.b` (so use roughness 1 to get the
