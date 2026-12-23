@@ -1,0 +1,176 @@
+.map-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  padding: 1rem;
+  background: rgb(6 9 12 / 88%);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  pointer-events: auto;
+}
+.map-screen[hidden] {
+  display: none !important;
+}
+.map-poster {
+  --plan-ink: #16221b;
+  width: min(84rem, 100%);
+  margin: auto;
+  border: 6px solid #0f7a43;
+  border-radius: 6px;
+  background: #f6f7f2;
+  color: var(--plan-ink);
+  box-shadow: 0 30px 60px rgb(0 0 0 / 55%);
+}
+.map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 1rem 0.6rem;
+  background: #0f7a43;
+  color: #fff;
+}
+.map-head h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.map-close {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  background: transparent;
+}
+#hud .map-close:focus-visible {
+  outline-color: #fff;
+}
+.map-key {
+  margin-left: 0.5rem;
+  font: 0.75rem var(--mono);
+}
+.map-floors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem 1.2rem;
+  padding: 0.8rem 1rem 1rem;
+}
+@media (width < 52rem) {
+  .map-floors {
+    grid-template-columns: 1fr;
+  }
+}
+.map-floor {
+  margin: 0;
+}
+.map-floor figcaption {
+  margin-bottom: 0.3rem;
+  font-weight: 700;
+}
+.map-floor svg {
+  display: block;
+  width: 100%;
+  text-anchor: middle;
+}
+.map-floor-2 svg {
+  width: 62%;
+}
+.map-room rect {
+  fill: #fff;
+  stroke: var(--plan-ink);
+  stroke-width: 0.3;
+}
+.map-hall rect {
+  fill: #dfe5dc;
+}
+.map-room line {
+  stroke: #7d897f;
+  stroke-width: 0.15;
+}
+.map-names text {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 0.35;
+  stroke-linejoin: round;
+}
+.map-name {
+  fill: var(--plan-ink);
+  font-weight: 700;
+}
+.map-is {
+  fill: #4a564e;
+}
+.map-void {
+  fill: none;
+  stroke: #7d897f;
+  stroke-width: 0.15;
+  stroke-dasharray: 0.6 0.4;
+}
+.map-door {
+  fill: #0f7a43;
+}
+.map-terminal {
+  fill: #16221b;
+  stroke: #54e08c;
+  stroke-width: 0.22;
+}
+.map-trouble rect {
+  fill: #ffd9d4;
+  stroke: #b3261e;
+  stroke-width: 0.6;
+  animation: map-pulse 1.2s ease-in-out infinite alternate;
+}
+.map-you circle {
+  fill: rgb(20 90 200 / 20%);
+}
+.map-you path {
+  fill: #0b57c4;
+  stroke: #fff;
+  stroke-width: 0.2;
+}
+.map-legend {
+  align-self: center;
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--plan-ink);
+  list-style: none;
+  font-size: 0.9rem;
+}
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.map-sample {
+  flex: none;
+  width: 1.1rem;
+  height: 0.8rem;
+}
+.map-sample-you {
+  width: 1.1rem;
+  height: 1rem;
+  background: #0b57c4;
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+.map-sample-trouble {
+  border: 2px solid #b3261e;
+  background: #ffd9d4;
+}
+.map-sample-terminal {
+  border: 2px solid #54e08c;
+  border-radius: 2px;
+  background: #16221b;
+}
+.map-sample-door {
+  height: 0.3rem;
+  background: #0f7a43;
+}
+@keyframes map-pulse {
+  to {
+    fill: #ff9d92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-screen * {
+    animation: none !important;
+  }
+}

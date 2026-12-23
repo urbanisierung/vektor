@@ -8,6 +8,7 @@ import { startCluster } from "./cluster/client";
 import { el } from "./dom";
 import { createMenu } from "./menu";
 import { createPods } from "./pods/pods";
+import { loadSettings, saveSettings } from "./settings";
 import { createOverlay } from "./terminal/overlay";
 import { Glide, stationAt } from "./terminal/stations";
 import { readControls } from "./walk/controls";
@@ -81,9 +82,15 @@ export async function create(
   };
   const overlay = createOverlay(root, cluster, leave);
   // Last: it lies over everything.
-  const menu = createMenu(root, () => {
-    pause(false);
-    look.lock();
+  const settings = loadSettings();
+  const menu = createMenu(root, {
+    play() {
+      pause(false);
+      look.lock();
+    },
+    settings,
+    changed: saveSettings,
+    reset() {}, // nothing is saved yet
   });
   cluster.pause(true);
 
