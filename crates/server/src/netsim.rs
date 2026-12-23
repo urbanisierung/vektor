@@ -129,7 +129,7 @@ struct Run {
 
 impl Run {
     fn new(players: usize, net: Network) -> Self {
-        let mut room = Room::new();
+        let mut room = Room::new(sim::mode::Mode::default());
         let peers = (0..players)
             .map(|i| Peer::join(&mut room, 5.0 + 2.0 * i as f64))
             .collect();

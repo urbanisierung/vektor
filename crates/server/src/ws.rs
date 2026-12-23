@@ -1,10 +1,10 @@
-//! `GET /ws`: the origin check, the connection limits and the upgrade.
+//! `GET /ws?mode=king`: the origin check, the connection limits and the upgrade.
 
 use std::sync::Arc;
 
 use axum::Extension;
-use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
+use axum::extract::{RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use base64::Engine;
@@ -92,6 +92,7 @@ pub async fn info(State(net): State<Net>) -> impl IntoResponse {
 pub async fn upgrade(
     State(net): State<Net>,
     Extension(Peer(peer)): Extension<Peer>,
+    RawQuery(query): RawQuery,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
@@ -107,6 +108,7 @@ pub async fn upgrade(
     let Ok(permit) = Arc::clone(&net.limit).try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let mode = session::mode_from(query.as_deref());
     upgrade
         .max_message_size(MAX_PACKET)
         .max_frame_size(MAX_PACKET)
@@ -115,7 +117,7 @@ pub async fn upgrade(
         .max_write_buffer_size(64 * 1024)
         .write_buffer_size(0)
         .on_upgrade(move |socket| async move {
-            session::run(Link::Ws(Box::new(socket)), &net.hub).await;
+            session::run(Link::Ws(Box::new(socket)), &net.hub, mode).await;
             drop((permit, place));
         })
 }

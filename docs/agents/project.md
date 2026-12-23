@@ -21,3 +21,6 @@ deterministic Rust sim (`crates/sim`). Plan, contracts and file ownership: `docs
 - Format with `vp fmt` inside a package, not at the root: at the root it rewrites template files.
 - Computer drivers: `crates/sim/src/bot.rs` (what to do) and `nav.rs` (ways through the garage). After a
   tuning change play whole matches: `cargo run --release -p sim --example bots [skill] [cars] [matches]`.
+- Modes: rules and tuning in `crates/sim/src/mode.rs`, texts in `apps/client/src/game/modes.ts`. A server room
+  plays one mode, `/ws?mode=king`. Balance: `cargo run --release -p sim --example bots 1 6 12 2` (skill, cars,
+  matches, mode). Still: `shot=chase&mode=2&opponents=5&ticks=3060`. Whole match: `play out/ 2 escape`.

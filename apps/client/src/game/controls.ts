@@ -1,6 +1,7 @@
 import type { Devices } from "@vektor/engine";
 import { Button, packInput } from "@vektor/sim-wasm";
 import type { Bindings } from "./settings";
+import { touch } from "./touch";
 import { ui } from "./ui";
 
 /** Standard-layout gamepad button indices. */
@@ -33,7 +34,7 @@ export function held(keys: ReadonlySet<string>, codes: readonly string[]): boole
   return false;
 }
 
-/** Maps keyboard and gamepad to one packed input. */
+/** Maps keyboard, gamepad and touch to one packed input. */
 export function readControls(devices: Devices, bindings: Readonly<Bindings> = ui.bindings): number {
   if (ui.menuOpen) return 0;
   const { keys } = devices;
@@ -44,10 +45,11 @@ export function readControls(devices: Devices, bindings: Readonly<Bindings> = ui
   if (held(keys, bindings.boost) || pad?.buttons[Pad.x]?.pressed) buttons |= Button.boost;
   if (held(keys, bindings.horn) || pad?.buttons[Pad.ls]?.pressed) buttons |= Button.horn;
   if (held(keys, bindings.reset) || pad?.buttons[Pad.y]?.pressed) buttons |= Button.reset;
+  buttons |= touch.buttons;
   return packInput(
-    steer || deadzone(pad?.axes[0] ?? 0),
-    Math.max(+held(keys, bindings.throttle), pad?.buttons[Pad.rt]?.value ?? 0),
-    Math.max(+held(keys, bindings.brake), pad?.buttons[Pad.lt]?.value ?? 0),
+    steer || deadzone(pad?.axes[0] ?? 0) || touch.steer,
+    Math.max(+held(keys, bindings.throttle), pad?.buttons[Pad.rt]?.value ?? 0, touch.throttle),
+    Math.max(+held(keys, bindings.brake), pad?.buttons[Pad.lt]?.value ?? 0, touch.brake),
     buttons,
   );
 }

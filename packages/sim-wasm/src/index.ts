@@ -3,7 +3,7 @@
  * The layout mirrors crates/sim-wasm/src/lib.rs; `loadSim` throws when the two disagree.
  */
 
-export const ABI_VERSION = 3;
+export const ABI_VERSION = 4;
 export const TICK_HZ = 60;
 export const MAX_CARS = 8;
 /** Matrices per car: body, then wheels FL, FR, RL, RR. */
@@ -12,7 +12,7 @@ export const TELEMETRY_STRIDE = 16;
 export const BOX_STRIDE = 12;
 export const EVENT_STRIDE = 9;
 export const EVENT_CAP = 128;
-export const MATCH_LEN = 12;
+export const MATCH_LEN = 24;
 export const MAX_PACKET = 1200;
 /** Bytes per slot in `Sim.names`. */
 export const NAME_BYTES = 16;
@@ -46,7 +46,27 @@ export const Ev = { kind: 0, car: 1, pos: 2, normal: 5, strength: 8 } as const;
 export const EventKind = { scrape: 0, crash: 1, land: 2 } as const;
 
 /** Offsets into the match state. */
-export const Match = { phase: 0, ticksLeft: 1, infected: 2, online: 3, scores: 4 } as const;
+export const Match = {
+  phase: 0,
+  ticksLeft: 1,
+  /** Bit per slot: the infected, the king, or the cops. */
+  marked: 2,
+  online: 3,
+  /** One per slot. */
+  scores: 4,
+  /** See `Mode`. */
+  mode: 12,
+  /** Bit per slot: robbers who got away. */
+  out: 13,
+  /** The open exit in `Sim.exits`, plus one; 0 while all are shut. */
+  exit: 14,
+  /** How many got away, also counting those who have left since. */
+  away: 15,
+  /** Percent per slot: how close each robber is to being caught. */
+  arrest: 16,
+} as const;
+export const Mode = { infected: 0, king: 1, escape: 2 } as const;
+export const EXIT_COUNT = 3;
 export const Phase = { lobby: 0, countdown: 1, playing: 2, results: 3 } as const;
 
 /** Values of `Sim.rejected`. */
@@ -76,6 +96,8 @@ interface Exports {
   events(): number;
   take_events(): number;
   game(): number;
+  set_mode(mode: number): void;
+  exits(): number;
   rx(): number;
   receive(len: number): void;
   set_name(): void;
@@ -107,6 +129,8 @@ export interface Sim {
   /** Rises when `names` changes. */
   readonly namesRevision: number;
   readonly localSlot: number;
+  /** `EXIT_COUNT` points on the ground floor, xyz. Constant. */
+  readonly exits: Float32Array<ArrayBuffer>;
   /** Multiply the frame time with this before counting ticks; 1 when offline. */
   readonly timeScale: number;
   /**
@@ -123,6 +147,8 @@ export interface Sim {
    */
   setOpponents(count: number, skill: number, seed?: number): void;
   setInput(bits: number): void;
+  /** The `Mode` to play offline. A change starts over; the server decides online. */
+  setMode(mode: number): void;
   /** One 60 Hz tick. */
   step(): void;
   /** Refreshes transforms, telemetry and match; `alpha` is the fraction of the next tick. */
@@ -158,6 +184,7 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
     rx: x.rx(),
     tx: x.tx(),
     names: x.names(),
+    exits: x.exits(),
   };
   const buffer = x.memory.buffer as ArrayBuffer;
   const layout = [...new Uint32Array(buffer, x.layout(), 9)];
@@ -190,6 +217,7 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
     },
     events: new Float32Array(buffer, at.events, EVENT_CAP * EVENT_STRIDE),
     match: new Uint32Array(buffer, at.game, MATCH_LEN),
+    exits: new Float32Array(buffer, at.exits, EXIT_COUNT * 3),
     get localSlot() {
       return x.local_slot();
     },
@@ -206,6 +234,7 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
       x.set_opponents(count, skill, seed);
     },
     setInput: x.set_input,
+    setMode: x.set_mode,
     step: x.step,
     view: x.view,
     takeEvents: x.take_events,

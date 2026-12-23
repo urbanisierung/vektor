@@ -106,7 +106,7 @@ export function connect(
     void fetchOffer(info.href, offer.signal).then((found) => {
       if (mine !== generation) return;
       if (!found) return useWebSocket();
-      const address = `https://${info.hostname}:${found.port}/ws`;
+      const address = `https://${info.hostname}:${found.port}/ws${info.search}`;
       start("webtransport", READY_TIMEOUT, (events) =>
         webTransportLink(address, found.hash, events),
       );

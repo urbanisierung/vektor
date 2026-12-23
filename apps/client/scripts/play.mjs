@@ -1,6 +1,6 @@
 // End to end: the real server and headless browsers in one match, from the lobby to a catch.
 //   cargo build --release -p server && pnpm --filter @vektor/client build
-//   pnpm --filter @vektor/client play out/ [players=2] [url of the game, for the image http://host/play]
+//   pnpm --filter @vektor/client play out/ [players=2] [mode=infected|king|escape] [url of the game, for the image http://host/play]
 // Without a url it starts target/release/server. Drawing is off except at the start and for one picture:
 // software rendering is too slow to keep up with the server. Needs Playwright, like shot.mjs.
 import { spawn } from "node:child_process";
@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const [dir = "play", players = "2", given] = process.argv.slice(2);
+const [dir = "play", players = "2", mode = "infected", given] = process.argv.slice(2);
 const out = resolve(process.env.INIT_CWD ?? ".", dir);
 mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -77,8 +77,9 @@ try {
     page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
     await page.addInitScript(muteGpu);
     await page.addInitScript(
-      (n) => localStorage.setItem("deck9.settings", JSON.stringify({ name: n, tier: "low" })),
-      name,
+      ([n, m]) =>
+        localStorage.setItem("deck9.settings", JSON.stringify({ name: n, tier: "low", mode: m })),
+      [name, ["infected", "king", "escape"].indexOf(mode)],
     );
     await page.goto(`${url}/?scale=0.5&off=ao,reflections,volumetrics,taa`);
     // Shadows and probes are drawn once and kept, so let the first frames through.
@@ -92,7 +93,15 @@ try {
   await a.locator(".hud .count").waitFor({ timeout: 60_000 });
   await a.screenshot({ path: join(out, "countdown.png") });
   check(/^[1-5]$/.test(await text(a, ".hud .count")), "countdown shows seconds");
-  await until(a, ".hud .status", /infected|stay clean/i);
+  await until(
+    a,
+    ".hud .status",
+    {
+      infected: /infected|stay clean/i,
+      king: /roof|crown/i,
+      escape: /robbers|cops|exit/i,
+    }[mode],
+  );
   const list = await text(a, ".hud .players");
   check(
     names.slice(0, pages.length).every((n) => list.includes(n)),

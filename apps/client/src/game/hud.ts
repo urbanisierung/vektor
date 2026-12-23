@@ -3,6 +3,7 @@ import type { Camera } from "@vektor/engine";
 import {
   Match,
   MAX_CARS,
+  Mode,
   NAME_BYTES,
   PARTS,
   Phase,
@@ -12,6 +13,7 @@ import {
   TICK_HZ,
 } from "@vektor/sim-wasm";
 import { createMatchLog, type Note } from "./match";
+import { goalText, MODES } from "./modes";
 import { createProjector } from "./project";
 import { ui } from "./ui";
 
@@ -28,6 +30,8 @@ const SWATCHES = [
   "#2b2d33",
 ];
 const NEARBY = 80;
+/** Where the last ramp reaches the roof. */
+const ROOF = [16, 10.2, 12] as const;
 const REDLINE_RPM = 7000;
 const FEED_LINES = 4;
 const FEED_SECONDS = 4;
@@ -36,6 +40,7 @@ const TEMPLATE = `
 <div class="edge" hidden></div>
 <header class="clock panel">
   <b class="time"></b><span class="status"></span>
+  <div class="arrest" role="meter" aria-label="Arrest" hidden><i></i></div>
 </header>
 <div class="drift panel" hidden><b class="points"></b><i class="multi"></i><span class="banked"></span></div>
 <ul class="players panel" hidden></ul>
@@ -69,6 +74,8 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
   const edge = q(".edge");
   const time = q(".time");
   const status = q(".status");
+  const arrest = q(".arrest");
+  const arrestBar = q(".arrest > i");
   const driftBox = q(".drift");
   const points = q(".points");
   const multi = q(".multi");
@@ -88,7 +95,6 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
     make("s", "", li).style.background = SWATCHES[i]!;
     const name = make("span", "name", li);
     const tag = make("em", "", li);
-    tag.textContent = "Infected";
     return { li, name, tag, score: make("b", "", li), seen: -1 };
   });
   const marks = Array.from({ length: MAX_CARS }, (_, i) => {
@@ -99,6 +105,11 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
     const label = make("span", "", node);
     return { node, tip, label, x: -1, y: -1, angle: -999, state: -1 };
   });
+  /** Points at the roof or the open exit. */
+  const goal = make("div", "mark goal", q(".marks"));
+  goal.hidden = true;
+  const goalTip = make("i", "", goal);
+  const goalLabel = make("span", "", goal);
   const feed = Array.from({ length: FEED_LINES }, () => {
     const li = make("li", "panel", q(".feed"));
     li.hidden = true;
@@ -124,10 +135,12 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
     // Who left has lost their name by now.
     const other = names[slot] || (kind === "left" && before[slot]) || NAMES[slot]!;
     line.li.textContent =
-      kind === "infected"
-        ? `${self ? myName().trim() || "You" : other} ${self && !myName().trim() ? "are" : "is"} infected`
-        : `${other} ${kind === "join" ? "joined" : "left"}`;
-    line.li.classList.toggle("sick", kind === "infected");
+      kind === "join" || kind === "left"
+        ? `${other} ${kind === "join" ? "joined" : "left"}`
+        : `${self ? myName().trim() || "You" : other} ${
+            kind === "out" ? "got away" : MODES[shownMode]!.caught[+(self && !myName().trim())]
+          }`;
+    line.li.classList.toggle("sick", kind === "caught");
     line.li.hidden = false;
     line.left = FEED_SECONDS;
     // Newest at the bottom.
@@ -135,7 +148,15 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
   });
 
   const projector = createProjector();
+  const pointer = (w: number, h: number): number =>
+    projector.off
+      ? Math.round((Math.atan2(projector.x - w / 2, h / 2 - projector.y) * 180) / Math.PI / 3) * 3
+      : 180;
   /** Last written values, as numbers. */
+  let shownMode = 0;
+  let shownArrest = -1;
+  let shownGoal = -1;
+  const goalAt = { x: -1, y: -1, angle: -999 };
   let shownPhase = -1;
   let shownClock = -1;
   let shownCount = -1;
@@ -154,14 +175,19 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
     const order = NAMES.map((_, i) => i)
       .filter((i) => present & (1 << i))
       .toSorted((a, b) => match[Match.scores + b]! - match[Match.scores + a]!);
+    const away = match[Match.away]!;
     q(".results h2").textContent =
-      log.winner < 0
-        ? "Match over"
-        : `${nameOf(log.winner, slot)} ${log.winner === slot && !myName().trim() ? "win" : "wins"}`;
+      shownMode === Mode.escape
+        ? away
+          ? `${away} got away`
+          : "The cops win"
+        : log.winner < 0
+          ? "Match over"
+          : `${nameOf(log.winner, slot)} ${log.winner === slot && !myName().trim() ? "win" : "wins"}`;
     q(".results ol").replaceChildren(
       ...order.map((i) => {
         const li = el.ownerDocument.createElement("li");
-        li.classList.toggle("winner", i === log.winner);
+        li.classList.toggle("winner", i === log.winner || (match[Match.out]! & (1 << i)) !== 0);
         make("s", "", li).style.background = SWATCHES[i]!;
         make("span", "", li).textContent = nameOf(i, slot);
         make("b", "", li).textContent = String(match[Match.scores + i]);
@@ -184,7 +210,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       // A match: online, or solo against AI cars.
       const inMatch = online !== 0 || sim.opponents > 0;
       const phase = inMatch ? match[Match.phase]! : Phase.lobby;
-      const sick = inMatch ? match[Match.infected]! : 0;
+      const sick = inMatch ? match[Match.marked]! : 0;
       // Before the names: a match started over has no past to announce.
       if (ui.restarts !== shownRestarts) {
         shownRestarts = ui.restarts;
@@ -194,6 +220,15 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
           line.li.hidden = true;
           line.left = 0;
         }
+      }
+      const mode = match[Match.mode]!;
+      const out = inMatch ? match[Match.out]! : 0;
+      const exit = inMatch ? match[Match.exit]! : 0;
+      if (mode !== shownMode || !el.dataset["mode"]) {
+        shownMode = mode;
+        el.dataset["mode"] = MODES[mode]!.key;
+        for (const row of rows) row.tag.textContent = MODES[mode]!.tag;
+        shownPhase = -1;
       }
       let present = 0;
       for (let i = 0; i < MAX_CARS; i++) {
@@ -213,7 +248,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
         }
         shownResults = -1;
       }
-      if (inMatch) log.update(phase, present, sick, match, own, Match.scores);
+      if (inMatch) log.update(phase, present, sick, match, own, Match.scores, mode, out);
       else {
         log.reset();
         // Names of an old session are never announced.
@@ -223,15 +258,20 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       const seconds = Math.ceil(match[Match.ticksLeft]! / TICK_HZ);
 
       // Header.
-      const head = phase * 4 + (inMatch ? 2 : 0) + (infected ? 1 : 0);
+      const fled = (out & (1 << own)) !== 0;
+      const head =
+        phase * 64 +
+        exit * 16 +
+        (sick ? 8 : 0) +
+        (fled ? 4 : 0) +
+        (inMatch ? 2 : 0) +
+        (infected ? 1 : 0);
       if (head !== shownPhase) {
         shownPhase = head;
         shownClock = -1;
         status.textContent =
           phase === Phase.playing
-            ? infected
-              ? "You are infected"
-              : "Stay clean"
+            ? goalText(mode, 1 << own, sick, out, exit)
             : phase === Phase.countdown
               ? "Get ready"
               : phase === Phase.results
@@ -254,24 +294,32 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
         time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
         if (phase === Phase.results) q(".results p").textContent = `Next match in ${seconds}`;
       }
+      const held = inMatch && phase === Phase.playing ? match[Match.arrest + own]! : 0;
+      if (held !== shownArrest) {
+        arrest.hidden = held === 0;
+        arrestBar.style.transform = `scaleX(${(shownArrest = held) / 100})`;
+      }
       if (phase === Phase.countdown && seconds !== shownCount) {
         count.textContent = String((shownCount = seconds));
       }
 
       // Player list, results.
       if (inMatch) {
-        let sum = present + sick * 256 + (log.winner + 1) * 65536;
+        let sum = present + sick * 256 + (log.winner + 1) * 65536 + out * 2 ** 20;
         for (let i = 0; i < MAX_CARS; i++) {
           const row = rows[i]!;
           const score = match[Match.scores + i]!;
           sum = (sum * 31 + score) % 1e12;
           const state =
-            present & (1 << i) ? score * 4 + (sick & (1 << i) ? 2 : 0) + +(i === own) : -2;
+            present & (1 << i)
+              ? score * 8 + (out & (1 << i) ? 4 : 0) + (sick & (1 << i) ? 2 : 0) + +(i === own)
+              : -2;
           if (state === row.seen) continue;
           row.seen = state;
           row.li.hidden = state === -2;
           row.name.textContent = nameOf(i, own);
-          row.tag.hidden = !(sick & (1 << i));
+          row.tag.hidden = !((sick | out) & (1 << i));
+          row.tag.textContent = out & (1 << i) ? "Away" : MODES[mode]!.tag;
           row.score.textContent = String(score);
         }
         if (phase === Phase.results && sum !== shownResults) {
@@ -323,6 +371,35 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
       const h = window.innerHeight;
       projector.view(camera, w, h);
       const mine = own * PARTS * 16 + 12;
+      // The way to the roof while nobody has the crown, or to the open exit.
+      const up = mode === Mode.king && !sick && transforms[mine + 1]! < ROOF[1];
+      const wanted = phase === Phase.playing && !fled && (up || exit > 0);
+      if (goal.hidden === wanted) goal.hidden = !wanted;
+      if (wanted) {
+        const at = up ? ROOF : sim.exits;
+        const o = up ? 0 : (exit - 1) * 3;
+        projector.point(at[o]!, at[o + 1]! + 2, at[o + 2]!, 48);
+        if (projector.x !== goalAt.x || projector.y !== goalAt.y) {
+          goalAt.x = projector.x;
+          goalAt.y = projector.y;
+          goal.style.transform = `translate(${goalAt.x}px, ${goalAt.y}px)`;
+        }
+        const angle = pointer(w, h);
+        if (angle !== goalAt.angle) {
+          goalTip.style.transform = `rotate(${(goalAt.angle = angle)}deg)`;
+        }
+        const far = Math.hypot(
+          at[o]! - transforms[mine]!,
+          at[o + 1]! - transforms[mine + 1]!,
+          at[o + 2]! - transforms[mine + 2]!,
+        );
+        const metres = Math.round(far / 5) * 5;
+        const state = exit * 1000 + metres;
+        if (state !== shownGoal) {
+          shownGoal = state;
+          goalLabel.textContent = `${up ? "Roof" : `Exit ${exit}`} ${metres} m`;
+        }
+      }
       for (let i = 0; i < MAX_CARS; i++) {
         const mark = marks[i]!;
         const at = i * PARTS * 16 + 12;
@@ -340,9 +417,7 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
           mark.node.style.transform = `translate(${mark.x}px, ${mark.y}px)`;
         }
         // Off screen the arrow points outwards, on screen down at the car.
-        const angle = projector.off
-          ? Math.round((Math.atan2(mark.x - w / 2, h / 2 - mark.y) * 180) / Math.PI / 3) * 3
-          : 180;
+        const angle = pointer(w, h);
         if (angle !== mark.angle) mark.tip.style.transform = `rotate(${(mark.angle = angle)}deg)`;
         const metres = Math.round(far / 5) * 5;
         const state = metres * 2 + (sick & (1 << i) ? 1 : 0);

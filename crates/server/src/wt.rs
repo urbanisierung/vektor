@@ -4,6 +4,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+use sim::mode::Mode;
 use sim::protocol::MAX_PACKET;
 use tokio::time::timeout;
 use wtransport::config::IpBindConfig;
@@ -130,8 +131,10 @@ impl WebTransport {
             };
             let net = net.clone();
             tokio::spawn(async move {
-                if let Ok(Some(connection)) = timeout(HANDSHAKE, handshake(incoming, &net)).await {
-                    session::run(Link::Wt(Box::new(connection)), &net.hub).await;
+                if let Ok(Some((connection, mode))) =
+                    timeout(HANDSHAKE, handshake(incoming, &net)).await
+                {
+                    session::run(Link::Wt(Box::new(connection)), &net.hub, mode).await;
                 }
                 drop((permit, place));
             });
@@ -141,9 +144,14 @@ impl WebTransport {
     }
 }
 
-async fn handshake(incoming: IncomingSession, net: &Net) -> Option<Connection> {
+async fn handshake(incoming: IncomingSession, net: &Net) -> Option<(Connection, Mode)> {
     let request = incoming.await.ok()?;
-    if request.path() != "/ws" {
+    let (path, query) = match request.path().split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (request.path(), None),
+    };
+    let mode = session::mode_from(query);
+    if path != "/ws" {
         request.not_found().await;
         return None;
     }
@@ -152,7 +160,7 @@ async fn handshake(incoming: IncomingSession, net: &Net) -> Option<Connection> {
         request.forbidden().await;
         return None;
     }
-    request.accept().await.ok()
+    Some((request.accept().await.ok()?, mode))
 }
 
 #[cfg(test)]
@@ -233,7 +241,7 @@ mod tests {
     async fn hello_welcome_inputs_snapshot_over_datagrams() {
         let server = server().await;
         let client = server
-            .connect("/ws", Some("http://127.0.0.1:8080"))
+            .connect("/ws?mode=king", Some("http://127.0.0.1:8080"))
             .await
             .unwrap();
         let hello = Packet::Hello {

@@ -30,7 +30,7 @@ const controls: [string, string[], string][] = [
   ["Pause", ["Esc", "P"], "Start"],
 ];
 const description =
-  "A night-time driving game that runs in your browser. Play infection tag in a rain-soaked parking garage, solo against computer drivers or online with up to eight cars.";
+  "A night-time driving game that runs in your browser. Play infection tag, King of the Roof or a getaway from the cops in a rain-soaked parking garage, solo against computer drivers or online with up to eight cars.";
 const pictures = { formats: ["avif" as const], fallbackFormat: "webp" as const };
 const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 60rem) 60vw, 100vw" };
 ---
@@ -91,6 +91,17 @@ const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 
             </div>
             <Picture src={drift} alt="The coupe seen from behind, sliding past a concrete pillar" {...wide} />
           </div>
+          <h3>Two more ways to play</h3>
+          <div class="split">
+            <p>
+              <b>King of the Roof.</b> One crown, and it only scores on the open roof. Every second you wear it is a
+              point. Whoever touches you takes it, after a head start of five seconds.
+            </p>
+            <p>
+              <b>Escape.</b> One car in four is a cop. Robbers dodge them until an exit opens on the ground floor,
+              and every 45 seconds another one opens instead. A robber who stays pinned changes sides.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -139,7 +150,7 @@ const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 
               }
             </tbody>
           </table>
-          <p class="note">You can change every key in the game menu.</p>
+          <p class="note">You can change every key in the game menu. On a phone or tablet the controls appear on screen.</p>
         </div>
       </section>
 

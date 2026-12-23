@@ -1,6 +1,7 @@
 /** Start and pause screen over the live scene, usable with keyboard or gamepad alone. */
 import type { Tier } from "@vektor/engine";
 import { deadzone, Pad } from "./controls";
+import { MODES } from "./modes";
 import { type Action, ACTIONS, defaultSettings, saveSettings, type Settings } from "./settings";
 import { ui } from "./ui";
 
@@ -34,7 +35,7 @@ const TEMPLATE = `
   <section>
     <h1>Deck <b>9</b></h1>
     <p class="lead">Night shift. Level nine.</p>
-    <p class="touch" hidden>Touch controls are not supported. Use a keyboard or a gamepad.</p>
+    <p class="touch" hidden>Drag on the left to steer. Pedals are on the right. Turn the phone sideways for a wider view.</p>
     <button type="button" class="play">Play</button>
     <button type="button" class="quit" hidden>Back to title</button>
     <label>Name <input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Driver"></label>
@@ -43,6 +44,8 @@ const TEMPLATE = `
       <option value="">Auto</option><option value="low">Low</option><option value="medium">Medium</option>
       <option value="high">High</option><option value="ultra">Ultra</option>
     </select></label>
+    <label>Mode <select class="mode"></select></label>
+    <p class="rule"></p>
     <label class="solo" hidden>Opponents <select class="opponents">
       <option value="0">None</option><option value="1">1</option><option value="2">2</option>
       <option value="3">3</option><option value="4">4</option><option value="5">5</option>
@@ -83,6 +86,7 @@ export function createMenu(
   const apply = q<HTMLButtonElement>(".apply");
   const opponents = q<HTMLSelectElement>(".opponents");
   const skill = q<HTMLSelectElement>(".skill");
+  const mode = q<HTMLSelectElement>(".mode");
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -127,6 +131,7 @@ export function createMenu(
     ui.name = settings.name;
     // Closing the title screen is Play: a new match.
     if (!paused) ui.solo.round++;
+    ui.mode = settings.mode;
     ui.solo.opponents = settings.opponents;
     ui.solo.skill = settings.skill;
     ui.menuOpen = false;
@@ -154,6 +159,24 @@ export function createMenu(
   opponents.addEventListener("change", () => {
     settings.opponents = Number(opponents.value);
     saveSettings(settings);
+  });
+  mode.append(
+    ...MODES.map(({ title }, i) => {
+      const option = doc.createElement("option");
+      option.value = String(i);
+      option.textContent = title;
+      return option;
+    }),
+  );
+  const showMode = (): void => {
+    q(".rule").textContent = MODES[settings.mode]!.rule;
+  };
+  mode.value = String(settings.mode);
+  showMode();
+  mode.addEventListener("change", () => {
+    settings.mode = Number(mode.value);
+    saveSettings(settings);
+    showMode();
   });
   skill.value = String(settings.skill);
   skill.addEventListener("change", () => {
@@ -238,9 +261,7 @@ export function createMenu(
     { signal, capture: true },
   );
 
-  const touch =
-    matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
-  q(".touch").hidden = !touch;
+  q(".touch").hidden = !matchMedia("(pointer: coarse)").matches;
   showKeys();
   open(false);
 
@@ -248,6 +269,8 @@ export function createMenu(
   let before = 0;
   let wait = 0;
   return {
+    /** For the on-screen pause button. */
+    pause: (): void => open(true),
     /** Polled once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
       if (!pad) {

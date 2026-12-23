@@ -40,6 +40,8 @@ docker build -f crates/server/Dockerfile -t deck9 . && docker run -p 8080:8080 d
 | Look back     | C                 | Right stick press |
 | Pause         | Esc or P          | Start             |
 
+Phones and tablets get on-screen controls: drag on the left to steer, pedals and buttons on the right.
+
 Add to the game's address: `?stats` for live timings against the budgets, `?tier=low|medium|high|ultra`,
 `?scale=0.7` for a fixed resolution, `?offline`, `?server=wss://host/ws`.
 

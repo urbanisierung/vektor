@@ -69,7 +69,8 @@ async function start(): Promise<void> {
 
   const shot = shotFrom(params);
   if (shot) {
-    // `opponents=n&skill=s` puts AI cars into a still.
+    // `mode=m&opponents=n&skill=s` puts a match against AI cars into a still.
+    sim.setMode(Number(params.get("mode") ?? 0));
     if (params.has("opponents")) {
       sim.setOpponents(Number(params.get("opponents")), Number(params.get("skill") ?? 1), 1);
     }
@@ -100,7 +101,7 @@ async function start(): Promise<void> {
   let last = performance.now();
   let owed = 0;
   /** The solo match that is running, as asked of the sim. */
-  const running = { round: 0, opponents: -1, skill: -1 };
+  const running = { round: 0, opponents: -1, skill: -1, mode: -1 };
   const loop = (now: number): void => {
     const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
@@ -109,11 +110,16 @@ async function start(): Promise<void> {
     if (
       solo &&
       !ui.menuOpen &&
-      (round !== running.round || opponents !== running.opponents || skill !== running.skill)
+      (round !== running.round ||
+        opponents !== running.opponents ||
+        skill !== running.skill ||
+        ui.mode !== running.mode)
     ) {
       running.round = round;
       running.opponents = opponents;
       running.skill = skill;
+      running.mode = ui.mode;
+      sim.setMode(ui.mode);
       sim.setOpponents(opponents, skill);
       ui.restarts++;
     }
