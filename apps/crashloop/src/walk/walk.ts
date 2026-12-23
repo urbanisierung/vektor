@@ -52,11 +52,17 @@ export interface Pose {
 export interface WalkSim extends Sim {
   /** Puts the player somewhere, standing still. The look is the controls' business. */
   place(pose: Pose): void;
+  /** 1 for each solid that lets the player through. May change at any time. */
+  readonly passable: Uint8Array;
 }
 
 /** `solids` as in `Sim.solids`: level boxes, turned about the vertical only. */
-export function createWalk(solids: Float32Array<ArrayBuffer>, spawn: Pose): WalkSim {
-  const collider = createCollider(solids);
+export function createWalk(
+  solids: Float32Array<ArrayBuffer>,
+  spawn: Pose,
+  passable: Uint8Array = new Uint8Array(solids.length / SOLID_STRIDE),
+): WalkSim {
+  const collider = createCollider(solids, passable);
   const at = new Float64Array(3);
   const before = new Float64Array(4);
   const input: Controls = { x: 0, y: 0, buttons: 0, yaw: spawn.yaw, pitch: 0 };
@@ -156,6 +162,7 @@ export function createWalk(solids: Float32Array<ArrayBuffer>, spawn: Pose): Walk
     status: 0,
     timeScale: 1,
     place,
+    passable,
     solo: () => place(spawn),
     setControls(controls) {
       input.x = controls.x;

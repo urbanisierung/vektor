@@ -5,10 +5,11 @@ import { createCollider } from "../walk/collide";
 import { createWalk } from "../walk/walk";
 import { ALL_HOMES, homeOf, slotAt } from "./homes";
 import { AREAS, DOORS, OPENINGS, PLACE_PLAN, spotOf, STATIONS, type V3 } from "./plan";
-import { boxes, buildingBoxes, hole } from "./solids";
+import { boxes, buildingBoxes, hole, passableDoors } from "./solids";
 
 const solids = boxes(buildingBoxes());
-const collider = createCollider(solids);
+const doors = passableDoors(solids);
+const collider = createCollider(solids, doors);
 const HEIGHT = 1.8;
 const CELL = 0.25;
 const start = spotOf("desk", "start");
@@ -137,7 +138,7 @@ test("the real walk goes from the desk down to the vault and up to the roof", ()
       path.unshift(cell.at);
       cell = cell.from === null ? undefined : reached.seen.get(cell.from);
     }
-    const sim = createWalk(solids, start);
+    const sim = createWalk(solids, start, doors);
     sim.view(1);
     for (const [x, , z] of path) {
       let ticks = 0;

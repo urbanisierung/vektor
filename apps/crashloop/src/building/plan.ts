@@ -18,6 +18,9 @@ export interface Spot {
   yaw: number;
   /** There is a machine here. The same id at two spots is the same machine. */
   terminal?: TerminalId;
+  /** What is `REACH` ahead: a wall (the default), or the top of a table at height `up` above the floor. */
+  on?: "wall" | "table";
+  up?: number;
 }
 
 export interface Box {
@@ -28,16 +31,13 @@ export interface Box {
 }
 
 export interface Furniture extends Box {
-  kind: "furniture" | "glass";
+  /** `machine` is solid but not drawn by the shell: whoever puts something there draws it. */
+  kind: "furniture" | "glass" | "machine";
 }
 
 export interface Area<Id extends AreaId = AreaId> extends Box {
   id: Id;
   title: string;
-  /** Linear colour of the walls. */
-  color: V3;
-  /** Brightness of its lamps, default 1. */
-  light?: number;
   /** Under the open sky, with a parapet where there is no door. */
   open?: boolean;
   spots: readonly Spot[];
@@ -59,6 +59,13 @@ const spot = (
   yaw: number,
   terminal?: TerminalId,
 ): Spot => ({ name, at: [x, y, z], yaw, ...(terminal && { terminal }) });
+/** A spot at a table: the thing lies on its top, `up` above the floor. */
+const table = (name: string, x: number, y: number, z: number, yaw: number, up: number): Spot => ({
+  ...spot(name, x, y, z, yaw),
+  on: "table",
+  up,
+});
+const machine = (min: V3, max: V3): Furniture => ({ kind: "machine", min, max });
 const block = (min: V3, max: V3): Furniture => ({ kind: "furniture", min, max });
 const pane = (min: V3, max: V3): Furniture => ({ kind: "glass", min, max });
 
@@ -75,21 +82,20 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Lobby (Ingress)",
     min: [-8, 0, 2.3],
     max: [8, 7.7, 22.2],
-    color: [0.5, 0.52, 0.55],
     spots: [
       spot("entrance", 0, 0, 20, N),
       spot("terminal", 5, 0, 21, S, "bastion"),
       spot("shelf", -6.8, 0, 14, W),
       spot("board", 6.8, 0, 14, E),
     ],
-    furniture: [block([-2.5, 0, 11], [2.5, 1.1, 12])],
+    // The sorting desk of the Ingress.
+    furniture: [machine([-2.5, 0, 11], [2.5, 1.1, 12])],
   },
   {
     id: "console",
     title: "Console Hall",
     min: [8.3, 0, 2.3],
     max: [29.7, 3.7, 22.2],
-    color: [0.16, 0.3, 0.55],
     spots: [
       spot("terminal", 28.5, 0, 12, E, "bastion"),
       spot("database", 12, 0, 21, S, "database"),
@@ -102,7 +108,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Customers' Wing",
     min: [-29.7, 0, 2.3],
     max: [-8.3, 3.7, 22.2],
-    color: [0.5, 0.4, 0.2],
     spots: [
       spot("terminal", -28.5, 0, 6, W, "bastion"),
       spot("grandma", -26.2, 0, 21, S),
@@ -128,8 +133,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Nodes Hall",
     min: [-29.7, 0, -22.2],
     max: [-12.3, 7.7, -2.3],
-    color: [0.1, 0.2, 0.26],
-    light: 0.7,
     spots: [
       spot("terminal", -28.5, 0, -12, W, "node"),
       spot("shelf", -13.5, 0, -14, E),
@@ -137,7 +140,7 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     ],
     // Six racks: control-1, node-1 … node-5, see `RACKS`.
     furniture: [-26, -21, -16].flatMap((x) =>
-      [-18, -9.5].map((z) => block([x - 1, 0, z - 1.6], [x + 1, 2.4, z + 1.6])),
+      [-18, -9.5].map((z) => machine([x - 1, 0, z - 1.6], [x + 1, 2.4, z + 1.6])),
     ),
   },
   {
@@ -145,7 +148,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Platform",
     min: [-7.4, 0, -14],
     max: [9, 3.7, -2.3],
-    color: [0.45, 0.2, 0.1],
     spots: [
       spot("terminal", -6.2, 0, -8, W, "bastion"),
       spot("shelf", -4, 0, -12.8, N),
@@ -157,8 +159,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Storage",
     min: [-12, 0, -22.2],
     max: [9, 3.7, -14.3],
-    color: [0.3, 0.27, 0.22],
-    light: 0.7,
     spots: [
       spot("terminal", 7.8, 0, -18, E, "database"),
       spot("shelf", -4, 0, -21, N),
@@ -170,7 +170,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Operator",
     min: [9.3, 0, -12],
     max: [20, 3.7, -2.3],
-    color: [0.12, 0.36, 0.2],
     spots: [
       spot("terminal", 18.8, 0, -7, E, "bastion"),
       spot("shelf", 12, 0, -10.8, N),
@@ -182,8 +181,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Vault",
     min: [9.3, 0, -22.2],
     max: [20, 3.7, -12.3],
-    color: [0.42, 0.34, 0.1],
-    light: 0.7,
     spots: [
       spot("terminal", 14.6, 0, -21, N, "vault"),
       spot("shelf", 10.5, 0, -18, W),
@@ -195,7 +192,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Control Plane",
     min: [22.6, 0, -14],
     max: [29.7, 3.7, -2.3],
-    color: [0.14, 0.2, 0.6],
     spots: [
       spot("terminal", 28.5, 0, -8, E, "node"),
       spot("shelf", 26, 0, -12.8, N),
@@ -207,8 +203,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Legacy (do not enter)",
     min: [22.6, 0, -22.2],
     max: [29.7, 3.7, -14.3],
-    color: [0.16, 0.15, 0.12],
-    light: 0.12,
     spots: [
       spot("terminal", 28.5, 0, -18, E, "legacy"),
       spot("shelf", 25, 0, -21, N),
@@ -220,8 +214,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Network Operations Center",
     min: [-29.7, UP, 2.3],
     max: [-8.3, UP + 3.7, 14],
-    color: [0.08, 0.14, 0.24],
-    light: 0.6,
     spots: [
       spot("terminal", -20, UP, 9, W, "noc"),
       spot("screens", -28.5, UP, 8, W),
@@ -234,34 +226,29 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "War Room",
     min: [-29.7, UP, 14.3],
     max: [-8.3, UP + 3.7, 22.2],
-    color: [0.45, 0.1, 0.09],
     spots: [
       spot("terminal", -9.5, UP, 18, E, "bastion"),
       spot("shelf", -28.5, UP, 18, W),
       spot("board", -19, UP, 21, S),
     ],
-    furniture: [block([-22.5, UP, 17.4], [-15.5, UP + 0.75, 19])],
   },
   {
     id: "kitchen",
     title: "Kitchen",
     min: [8.3, UP, 2.3],
     max: [18, UP + 3.7, 14],
-    color: [0.5, 0.46, 0.3],
     spots: [
       spot("fridge", 10, UP, 12.8, S),
       spot("coffee", 13, UP, 12.8, S),
       spot("shelf", 16, UP, 12.8, S),
       spot("board", 16, UP, 3.5, N),
     ],
-    furniture: [block([11.5, UP, 7.2], [14.5, UP + 0.75, 8.8])],
   },
   {
     id: "desk",
     title: "Your Desk",
     min: [18.3, UP, 2.3],
     max: [29.7, UP + 3.7, 14],
-    color: [0.36, 0.38, 0.42],
     spots: [
       spot("start", 24, UP, 7, S),
       spot("terminal", 24, UP, 10, S, "laptop"),
@@ -274,7 +261,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Security",
     min: [9.3, UP, -12],
     max: [20, UP + 3.7, -2.3],
-    color: [0.3, 0.12, 0.34],
     spots: [
       spot("terminal", 18.8, UP, -7, E, "bastion"),
       spot("shelf", 10.5, UP, -7, W),
@@ -286,8 +272,6 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     title: "Rooftop",
     min: [-7.4, ROOF, -14],
     max: [20, ROOF + 3.7, -2.3],
-    color: [0.3, 0.3, 0.3],
-    light: 0.5,
     open: true,
     spots: [
       spot("shelf", 0, ROOF, -12.8, N),
@@ -325,7 +309,6 @@ export const HALL_PLAN: readonly Area<Hall>[] = [
     title: "Service Mesh Corridor",
     min: [-29.7, 0, -2],
     max: [29.7, 3.7, 2],
-    color: [0.42, 0.43, 0.45],
     spots: [],
   },
   {
@@ -333,7 +316,6 @@ export const HALL_PLAN: readonly Area<Hall>[] = [
     title: "Upper Corridor",
     min: [-29.7, UP, -2],
     max: [29.7, UP + 3.7, 2],
-    color: [0.42, 0.43, 0.45],
     spots: [],
   },
   {
@@ -341,7 +323,6 @@ export const HALL_PLAN: readonly Area<Hall>[] = [
     title: "Stairs",
     min: [-12, 0, -14],
     max: [-7.7, ROOF + 3.7, -2.3],
-    color: [0.4, 0.4, 0.36],
     spots: [],
     furniture: stairs,
   },
@@ -350,8 +331,6 @@ export const HALL_PLAN: readonly Area<Hall>[] = [
     title: "Corridor to Legacy",
     min: [20.3, 0, -22.2],
     max: [22.3, 3.7, -2.3],
-    color: [0.14, 0.14, 0.13],
-    light: 0.15,
     spots: [],
   },
 ];
@@ -370,40 +349,56 @@ export interface Opening {
   height: number;
   /** A window: nobody gets through. */
   glass?: boolean;
+  /** What closes a door. Default: nothing. All but `glass` and `grille` hide the room behind when shut. */
+  leaf?: Leaf;
+  /** The badge right that opens it. */
+  needs?: Right;
 }
+export type Leaf = "glass" | "steel" | "oak" | "grille";
+export type Right = "security" | "vault" | "controlplane";
 
-const door = (a: AreaId, b: AreaId, at: V3, width = 1.6, height = 2.4): Opening => ({
+const door = (
+  a: AreaId,
+  b: AreaId,
+  at: V3,
+  leaf: Leaf | null,
+  width = 1.6,
+  height = 2.4,
+  needs?: Right,
+): Opening => ({
   between: [a, b],
   at,
   width,
   height,
+  ...(leaf && { leaf }),
+  ...(needs && { needs }),
 });
 
 export const DOORS: readonly Opening[] = [
-  door("lobby", "spine", [0, 0, 2.15], 3, 3),
-  door("lobby", "console", [8.15, 0, 7], 2.4),
-  door("lobby", "customers", [-8.15, 0, 7], 2.4),
-  door("console", "spine", [24, 0, 2.15]),
-  door("customers", "spine", [-24, 0, 2.15]),
-  door("nodes", "spine", [-20, 0, -2.15], 2.4),
-  door("nodes", "storage", [-12.15, 0, -18]),
-  door("stairs", "spine", [-9.85, 0, -2.15], 1.8),
-  door("platform", "spine", [1, 0, -2.15], 2),
-  door("platform", "storage", [4, 0, -14.15], 2),
-  door("platform", "operator", [9.15, 0, -7]),
-  door("operator", "spine", [14, 0, -2.15]),
-  door("operator", "vault", [16, 0, -12.15], 1.4),
-  door("controlplane", "spine", [26, 0, -2.15]),
-  door("deadend", "spine", [21.3, 0, -2.15], 1.4),
-  door("deadend", "legacy", [22.45, 0, -20], 1.2),
-  door("stairs", "upper", [-9.85, UP, -2.15], 1.8),
-  door("noc", "upper", [-14, UP, 2.15]),
-  door("noc", "warroom", [-18, UP, 14.15]),
-  door("kitchen", "upper", [12, UP, 2.15]),
-  door("kitchen", "desk", [18.15, UP, 8]),
-  door("desk", "upper", [24, UP, 2.15]),
-  door("security", "upper", [14, UP, -2.15]),
-  door("stairs", "rooftop", [-7.55, ROOF, -3.8], 1.4),
+  door("lobby", "spine", [0, 0, 2.15], "glass", 3, 3),
+  door("lobby", "console", [8.15, 0, 7], "glass", 2.4),
+  door("lobby", "customers", [-8.15, 0, 7], "glass", 2.4),
+  door("console", "spine", [24, 0, 2.15], "glass"),
+  door("customers", "spine", [-24, 0, 2.15], "glass"),
+  door("nodes", "spine", [-20, 0, -2.15], "glass", 2.4),
+  door("nodes", "storage", [-12.15, 0, -18], "steel"),
+  door("stairs", "spine", [-9.85, 0, -2.15], "steel", 1.8),
+  door("platform", "spine", [1, 0, -2.15], "steel", 2),
+  door("platform", "storage", [4, 0, -14.15], null, 2),
+  door("platform", "operator", [9.15, 0, -7], null),
+  door("operator", "spine", [14, 0, -2.15], "glass"),
+  door("operator", "vault", [16, 0, -12.15], "grille", 1.4, 2.4, "vault"),
+  door("controlplane", "spine", [26, 0, -2.15], "steel", 1.6, 2.4, "controlplane"),
+  door("deadend", "spine", [21.3, 0, -2.15], "steel", 1.4),
+  door("deadend", "legacy", [22.45, 0, -20], null, 1.2),
+  door("stairs", "upper", [-9.85, UP, -2.15], "steel", 1.8),
+  door("noc", "upper", [-14, UP, 2.15], "steel"),
+  door("noc", "warroom", [-18, UP, 14.15], "glass"),
+  door("kitchen", "upper", [12, UP, 2.15], null),
+  door("kitchen", "desk", [18.15, UP, 8], null),
+  door("desk", "upper", [24, UP, 2.15], "oak"),
+  door("security", "upper", [14, UP, -2.15], "steel", 1.6, 2.4, "security"),
+  door("stairs", "rooftop", [-7.55, ROOF, -3.8], "steel", 1.4),
 ];
 
 const windowed = (a: AreaId, b: AreaId, at: V3, width: number): Opening => ({
@@ -419,6 +414,28 @@ export const WINDOWS: readonly Opening[] = [
   windowed("kitchen", "lobby", [8.15, UP + 1, 8], 9),
   windowed("upper", "lobby", [0, UP + 1, 2.15], 13),
   windowed("upper", "nodes", [-21, UP + 1, -2.15], 14),
+];
+/** Holes in the outer wall of one area, glazed. The lobby's go down to the ground. */
+export interface Glazing {
+  area: AreaId;
+  at: V3;
+  width: number;
+  height: number;
+}
+const FRONT = 22.35;
+export const FACADE: readonly Glazing[] = [
+  { area: "lobby", at: [0, 0, FRONT], width: 15, height: 7.2 },
+  { area: "console", at: [19, 0.6, FRONT], width: 19.6, height: 2.7 },
+  ...Object.values(GLASS_ROOMS).map(([from, to]): Glazing => ({
+    area: "customers",
+    at: [(from + to) / 2, 0.9, FRONT],
+    width: to - from - 1.6,
+    height: 2.2,
+  })),
+  { area: "warroom", at: [-19, UP + 0.9, FRONT], width: 18, height: 2.3 },
+  { area: "kitchen", at: [13.15, UP + 1.15, 14.15], width: 8, height: 2 },
+  { area: "desk", at: [24, UP + 0.7, 14.15], width: 10, height: 2.5 },
+  { area: "desk", at: [29.85, UP + 0.7, 9.6], width: 7, height: 2.5 },
 ];
 export const OPENINGS: readonly Opening[] = [...DOORS, ...WINDOWS];
 
