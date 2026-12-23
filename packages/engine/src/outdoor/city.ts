@@ -58,6 +58,11 @@ interface Entry extends CityBlock {
   removed: boolean;
 }
 
+/** Replaces a part of a shader that has to be there. */
+const swap = (code: string, part: string, by: string): string => {
+  if (!code.includes(part)) throw new Error(`no ${part} in the shader`);
+  return code.replace(part, by);
+};
 /** The pieces' records, at places in the buffers. */
 function recordsOf(desc: CityBlockDesc, at: number): Uint32Array<ArrayBuffer> {
   const ints = new Uint32Array(desc.pieces.length * PIECE_WORDS);
@@ -127,12 +132,16 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
       .replace("@fragment\nfn fs_prepass(", "fn prepassed(");
     const prepassModule = device.createShaderModule({
       label: "city prepass",
-      code: main + shared + blendShader,
+      code: `const PAINT = false;\n${main}${shared}${blendShader}`,
     });
-    const lit = opaqueShader.replace(/@vertex\s+fn vs\([\s\S]*?\n}\n/, "");
+    const lit = swap(
+      opaqueShader.replace(/@vertex\s+fn vs\([\s\S]*?\n}\n/, ""),
+      "sun_light_on(p, geo).radiance",
+      "(own_sun * sun_light_on(p, geo).radiance)",
+    );
     const opaqueModule = device.createShaderModule({
       label: "city",
-      code: main + brdfShader + probeLookup + mirrorLookup + lit,
+      code: `const PAINT = true;\n${main}${brdfShader}${probeLookup}${mirrorLookup}${lit}`,
     });
     const sunModule = device.createShaderModule({
       label: "city sun",

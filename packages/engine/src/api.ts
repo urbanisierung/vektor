@@ -205,8 +205,8 @@ export interface CityBlockDesc {
   max: Rgb;
   /**
    * Buildings, walls and roofs one after the other, as `pieces` say.
-   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | shape of the roof << 8 |
-   * seed << 16; colour of the front | of the roof << 16, both RGB565, 0 unknown; height of the roof in decimetres |
+   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | 0x80 when
+   * it stands on the ground, 4 m under which it begins | shape of the roof << 8 | seed << 16; colour of the front | of the roof << 16, both RGB565, 0 unknown; height of the roof in decimetres |
    * material << 16 | floors << 24, all 0 when unknown.
    * Wall, `CITY_WALL` words: from; to; building | half metres along the outline << 16 (11 bits) | `CityWall` << 27.
    * Seen from above with north (-z) up, outlines run clockwise in x and z and courtyards the other way round.

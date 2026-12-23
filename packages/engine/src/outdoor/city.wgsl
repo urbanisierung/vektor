@@ -23,8 +23,12 @@ struct CityVertex {
   position: vec3f,
   normal: vec3f,
   facade: vec2f, // metres along the outline, metres above the ground
+  wide: f32, // length of the wall
   height: f32, // of the building
-  look: u32, // kind | shape of the roof << 8 | CityWall << 12 | seed << 16
+  look: u32, // kind | 0x80 when it stands on the ground | shape of the roof << 8 | CityWall << 12 | seed << 16
+  colours: u32, // front | roof << 16
+  floors: u32,
+  key: u32, // tells walls apart
   range: vec2f,
 }
 
@@ -35,15 +39,15 @@ fn city_vertex(vertex: u32, instance: u32) -> CityVertex {
   let item = vertex / select(6u, 3u, roof);
   if item >= (piece.info & 0xffu) {
     // All of them in one place: nothing to draw.
-    return CityVertex(piece.low, vec3f(0.0, 1.0, 0.0), vec2f(0.0), 0.0, 0u, range);
+    return CityVertex(piece.low, vec3f(0.0, 1.0, 0.0), vec2f(0.0), 1.0, 1.0, 0u, 0u, 0u, 0u, range);
   }
   if roof {
     let at = piece.first + item * 4u;
     let building = piece.buildings + city[at + 3u] * 4u;
     let heights = pair(city[building]) * 0.1;
     let xz = piece.origin + pair(city[at + vertex % 3u]) * 0.125;
-    return CityVertex(vec3f(xz.x, heights.y, xz.y), vec3f(0.0, 1.0, 0.0), xz,
-      heights.y - heights.x, city[building + 1u], range);
+    return CityVertex(vec3f(xz.x, heights.y, xz.y), vec3f(0.0, 1.0, 0.0), xz, 1.0,
+      heights.y - heights.x, city[building + 1u], city[building + 2u], 0u, 0u, range);
   }
   let at = piece.first + item * 3u;
   let owner = city[at + 2u];
@@ -57,9 +61,10 @@ fn city_vertex(vertex: u32, instance: u32) -> CityVertex {
   let up = ((0x34u >> corner) & 1u) != 0u;
   let xz = select(b, a, right);
   let d = b - a;
-  let along = f32((owner >> 16u) & 0x7ffu) * 0.5 + select(length(d), 0.0, right);
+  let wide = length(d);
   let y = select(heights.x, heights.y, up);
-  return CityVertex(vec3f(xz.x, y, xz.y), normalize(vec3f(d.y, 0.0, -d.x)),
-    vec2f(along, y - heights.x), heights.y - heights.x,
-    city[building + 1u] | ((owner >> 27u) << 12u), range);
+  return CityVertex(vec3f(xz.x, y, xz.y), vec3f(d.y, 0.0, -d.x) / wide,
+    vec2f(select(wide, 0.0, right), y - heights.x), wide, heights.y - heights.x,
+    city[building + 1u] | ((owner >> 27u) << 12u), city[building + 2u], city[building + 3u] >> 24u,
+    (owner >> 16u) & 0x7ffu, range);
 }

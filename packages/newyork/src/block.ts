@@ -528,7 +528,7 @@ export function buildBlock(
     const at = b * CITY_BUILDING;
     data[at] = (low[b]! & 0xffff) | (high[b]! << 16);
     data[at + 1] =
-      kind[b]! | (roof[b]! << 8) | (((b * 40503 + column * 7919 + row) & 0xffff) << 16);
+      kind[b]! | (base[b]! > 0 ? 0 : 0x80) | (roof[b]! << 8) | (((b * 40503 + column * 7919 + row) & 0xffff) << 16);
     data[at + 2] = (source.colour?.[b] ?? 0) | ((source.roofColour?.[b] ?? 0) << 16);
     data[at + 3] =
       Math.min(roofHeight[b]!, 0xffff) |
