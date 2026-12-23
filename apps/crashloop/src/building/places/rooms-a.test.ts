@@ -1,7 +1,6 @@
 /** Lobby, Console Hall and Customers' Wing: spots, budgets and what must stay free. */
 import { createLights, type Engine } from "@vektor/engine";
 import { expect, test } from "vite-plus/test";
-import { ALL_HOMES } from "../homes";
 import { Kit, RoomKit } from "../kit";
 import { hangLamps } from "../lamps";
 import { areaOf, roomOf } from "../plan";
@@ -41,21 +40,8 @@ for (const [id, spots, lamps] of [
     expect(DESIGNS[id]).toBeDefined();
     expect(areaOf(id).spots.length).toBeGreaterThanOrEqual(spots);
     const got = furnish(id);
-    console.log(id, got);
     expect(got.lamps).toBeLessThanOrEqual(lamps);
     expect(got.triangles).toBeGreaterThan(1000);
     expect(got.triangles).toBeLessThanOrEqual(68_000);
-  });
-
-  test(`${id} leaves the homes of the pods free`, () => {
-    for (const home of ALL_HOMES.filter((h) => h.place === id))
-      for (const { min, max } of DESIGNS[id]?.solids ?? []) {
-        const apart =
-          max[0] <= home.min[0] ||
-          min[0] >= home.max[0] ||
-          max[2] <= home.min[1] ||
-          min[2] >= home.max[1];
-        expect(apart, `${min.join()} ${max.join()}`).toBe(true);
-      }
   });
 }

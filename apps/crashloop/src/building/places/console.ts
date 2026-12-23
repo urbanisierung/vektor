@@ -17,6 +17,7 @@ import type { RoomKit } from "../kit";
 import { downlight, linear } from "../lamps";
 import { random } from "../outside";
 import { type Design, solid } from "./design";
+import { loaf, loafSign, loafSolids } from "./loaf";
 
 const BANKS = [13.4, 21.8];
 const BOOTHS = [9.9, 11.3];
@@ -28,9 +29,10 @@ const solids = [
   ...BOOTHS.map((x) => solid(x, 0, 2.3, x + 1.2, 2.3, 3.55)),
   solid(18.2, 0, 2.3, 22.4, 0.45, 4.6),
   solid(18.2, 0.45, 2.3, 22.4, 0.9, 3.4),
-  solid(9.55, 0, 13.1, 10.85, 0.92, 14.5),
+  solid(10.25, 0, 15, 11.55, 0.92, 16.4),
   solid(8.3, 0, 16.5, 9.2, 0.85, 18.5),
   solid(25.95, 0, 4.6, 27.85, 1.9, 5.8),
+  ...loafSolids,
 ];
 
 /** Two rows of three desks, back to back, with a felt screen between. */
@@ -226,7 +228,7 @@ function bike(r: RoomKit): void {
 
 /** Table football, still in mint condition: nobody has had time. */
 function foosball(r: RoomKit): void {
-  const f = piece(r, [10.2, 0, 13.8], Math.PI / 2);
+  const f = piece(r, [10.9, 0, 15.7], Math.PI / 2);
   const { walnut, chrome, paintGreen, paintRed, paintBlue, plasticBlack, paintWhite } = r.m;
   for (const s of [-1, 1])
     for (const e of [-1, 1]) f.box(walnut, [s * 0.58, 0.35, e * 0.28], [0.045, 0.35, 0.045], 0.01);
@@ -325,12 +327,15 @@ export const consoleHall: Design = {
     for (const x of BOOTHS) booth(r, x);
     podium(r);
     neon(r);
+    loaf(r);
+    loafSign(r);
+    // A runner in front of the machines.
+    r.slab(r.m.carpetBlue, [12.4, 0.001, 5.9], [26.2, 0.007, 7.5], 0.002, false);
     bike(r);
     foosball(r);
     whiteboard(r);
     sofa(r, [8.75, 0, 17.5], Math.PI / 2, 2, r.m.fabricBlue);
     for (const [x, z, h, seed] of [
-      [8.75, 15.7, 1.5, 1],
       [20.1, 19.3, 1.9, 2],
       [29.1, 3, 1.9, 3],
       [29.1, 21.4, 1.6, 4],
@@ -340,13 +345,13 @@ export const consoleHall: Design = {
     ceiling(r);
     const top = r.max[1];
     for (const x of [13.5, 19, 24.5])
-      for (const z of [9.3, 14.8])
-        linear(r, [x, 2.95, z], 2.4, top, true, { strength: 1.7, range: 9 });
+      for (const z of [6.6, 10.8])
+        linear(r, [x, 2.95, z], 2.4, top, true, { strength: 2.1, range: 9 });
     for (const x of BANKS)
       linear(r, [x + 2.4, 2.75, 19.2], 3.6, top, true, { strength: 0.8, range: 5 });
     for (const z of [7, 15.4])
       linear(r, [28.6, 2.75, z], 2.6, top, false, { strength: 0.7, range: 5 });
-    for (const x of [19.3, 21.3]) downlight(r, [x, top, 3.9], { strength: 0.9 });
-    for (const z of [7, 18]) downlight(r, [10, top, z], { strength: 0.9 });
+    downlight(r, [20.3, top, 3.9], { strength: 1.5 });
+    downlight(r, [10, top, 18], { strength: 0.9 });
   },
 };

@@ -66,6 +66,76 @@ export function table(
   }
 }
 
+/** The points on the edge of a grid, once around. */
+const edge = (rows: V3[][]): V3[] => [
+  ...rows[0]!,
+  ...rows.slice(1, -1).map((row) => row.at(-1)!),
+  ...rows.at(-1)!.toReversed(),
+  ...rows
+    .slice(1, -1)
+    .toReversed()
+    .map((row) => row[0]!),
+];
+
+/** A moulded sheet along a line of half width, height and depth. Its sides curl up around who sits in it. */
+function moulded(
+  m: Mesher,
+  place: (u: number, y: number, out: number) => V3,
+  line: Path,
+  curl: number,
+  thick: number,
+): void {
+  const face: V3[][] = [];
+  const back: V3[][] = [];
+  line.forEach(([half, y, out], i) => {
+    const [a, b] = [line[Math.max(0, i - 1)]!, line[Math.min(line.length - 1, i + 1)]!];
+    const n = Math.hypot(b[1] - a[1], b[2] - a[2]);
+    // Straight up from the sheet.
+    const [ny, nout] = [(a[2] - b[2]) / n, (b[1] - a[1]) / n];
+    const bend = curl * Math.sin((Math.PI * (i + 0.6)) / line.length);
+    const row = (lift: number): V3[] =>
+      Array.from({ length: 11 }, (_, k) => {
+        const u = k / 5 - 1;
+        const d = bend * Math.abs(u) ** 3 + lift * (1 - 0.6 * Math.abs(u) ** 6);
+        return place(u * half, y + ny * d, out + nout * d);
+      });
+    face.push(row(thick / 2));
+    back.push(row(-thick / 2));
+  });
+  m.grid(face);
+  m.grid(back.toReversed());
+  // The rim closes both skins.
+  m.grid([edge(back), edge(face)], true);
+}
+
+/** The shell of a chair from its front lip to the top. */
+const SEAT: Path = [
+  [0.15, 0.425, 0.225],
+  [0.195, 0.44, 0.19],
+  [0.215, 0.443, 0.1],
+  [0.222, 0.436, 0],
+  [0.222, 0.438, -0.09],
+  [0.22, 0.462, -0.155],
+  [0.216, 0.52, -0.195],
+  [0.21, 0.6, -0.22],
+  [0.202, 0.69, -0.243],
+  [0.185, 0.77, -0.263],
+  [0.15, 0.815, -0.274],
+  [0.09, 0.83, -0.278],
+];
+/** The back of an office chair. It leans a little. */
+const BACK: Path = [
+  [0.13, 0.545, -0.262],
+  [0.19, 0.56, -0.258],
+  [0.216, 0.61, -0.25],
+  [0.226, 0.69, -0.246],
+  [0.226, 0.78, -0.254],
+  [0.22, 0.87, -0.268],
+  [0.208, 0.96, -0.288],
+  [0.185, 1.03, -0.305],
+  [0.14, 1.065, -0.314],
+];
+
 /** Swivel chair with five castors, mesh back and arms. Faces +out. */
 export function officeChair(r: RoomKit, at: V3, yaw: number, seat = r.m.fabricGrey): void {
   const f = piece(r, at, yaw);
@@ -106,12 +176,7 @@ export function officeChair(r: RoomKit, at: V3, yaw: number, seat = r.m.fabricGr
     0.022,
     8,
   );
-  // The back leans a little and curves around the spine.
-  for (let i = 0; i < 6; i++) {
-    const y = 0.6 + i * 0.085;
-    const lean = -0.255 - i * 0.012 + Math.sin((i / 5) * Math.PI) * 0.018;
-    f.box(seat, [0, y, lean], [0.225 - (i > 3 ? (i - 3) * 0.014 : 0), 0.048, 0.022], 0.02);
-  }
+  moulded(r.mesh(seat), f.p, BACK, 0.05, 0.042);
   for (const s of [-1, 1]) {
     f.pipe(
       plasticBlack,
@@ -147,15 +212,7 @@ export function chair(
         0.013,
         8,
       );
-  f.box(shell, [0, 0.445, 0.01], [0.215, 0.014, 0.205], 0.012);
-  for (const s of [-1, 1]) f.box(shell, [s * 0.215, 0.475, -0.02], [0.012, 0.035, 0.16], 0.01);
-  for (let i = 0; i < 5; i++)
-    f.box(
-      shell,
-      [0, 0.5 + i * 0.075, -0.2 - i * 0.014],
-      [0.21 - i * i * 0.004, 0.042, 0.012],
-      0.01,
-    );
+  moulded(r.mesh(shell), f.p, SEAT, 0.055, 0.009);
 }
 
 /** Two or more seats with cushions; `w` metres wide, 0.85 deep. */

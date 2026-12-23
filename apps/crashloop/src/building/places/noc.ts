@@ -3,6 +3,7 @@ import type { V3 } from "@vektor/shell";
 import { cableTray, lockers, monitor, officeChair, piece, plant, table, vent } from "../furnish";
 import type { RoomKit } from "../kit";
 import { downlight, shine } from "../lamps";
+import { dashboard } from "./dashboards";
 import { type Design, solid } from "./design";
 
 const Y = 4;
@@ -61,13 +62,15 @@ function screenWall(r: RoomKit): void {
     [0.03, 0.17, 0.22],
     [0.22, 0.13, 0.02],
   ];
+  let shown = 0;
   [5.4, 7.2, 9.0, 10.8].forEach((z, i) =>
     [0.58, 1.57, 2.56].forEach((y, k) => {
       // One has given up.
       const colour = dim[(i * 2 + k * 3) % dim.length]!;
       const glow: V3 | null =
-        i === 3 && k === 0 ? null : [colour[0] * 0.45, colour[1] * 0.45, colour[2] * 0.45];
+        i === 3 && k === 0 ? null : [colour[0] * 0.09, colour[1] * 0.09, colour[2] * 0.09];
       monitor(r, [CX, Y + y, z], Math.PI / 2, 1.72, glow);
+      if (glow) dashboard(r, [CX, Y + y, z], 1.72, shown++);
     }),
   );
   for (const z of [3.98, 12.22]) {

@@ -6,7 +6,7 @@ import { shine } from "../lamps";
 import type { Part } from "./design";
 
 /** An outline (x, y) with convex shape, counter-clockwise, as a plate from `z0` to `z1`. */
-function plate(
+export function plate(
   m: Mesher,
   outline: readonly (readonly [number, number])[],
   z0: number,
@@ -66,6 +66,7 @@ export function neon(
   face: "+x" | "-x" | "+z" | "-z",
   size: number,
   tint: V3,
+  lamp = true,
 ): void {
   const [x, z] = { "+x": [1, 0], "-x": [-1, 0], "+z": [0, 1], "-z": [0, -1] }[face] as [
     number,
@@ -74,7 +75,9 @@ export function neon(
   const turn = ([u, y, w]: V3): V3 => [at[0] + z * u + x * w, at[1] + y, at[2] - x * u + z * w];
   const on = (m: Mesher): Mesher => new Tipped(m, turn, () => false);
   const wide = textWidth(text, size);
-  const tubes = on(r.glow([tint[0] * 7, tint[1] * 7, tint[2] * 7], tint));
+  // Squared, so that the light keeps its colour where it is brightest.
+  const [red, green, blue] = tint;
+  const tubes = on(r.glow([red * red * 5, green * green * 5, blue * blue * 5], tint));
   for (const outline of glyphs(text, size))
     plate(
       tubes,
@@ -82,7 +85,12 @@ export function neon(
       0.045,
       0.06,
     );
-  // The sheet that carries the tubes, its spacers, and the cable to the ceiling.
+  // The black sheet behind the tubes keeps them readable on any wall.
+  on(r.mesh(r.m.plasticBlack, false)).box(
+    [0, size / 2, 0.018],
+    [wide / 2 + size * 0.3, size * 0.82, 0.006],
+    0.004,
+  );
   const steel = on(r.mesh(r.m.darkSteel, false));
   for (const y of [size * 0.25, size * 0.75])
     steel.box([0, y, 0.03], [wide / 2 + 0.06, 0.012, 0.008], 0.003);
@@ -97,10 +105,11 @@ export function neon(
     0.006,
     5,
   );
+  if (!lamp) return;
   shine(
     r,
     turn([0, size / 2, 0.8]),
-    { tint, strength: 1.1, duty: Duty.always, range: 7, outer: 1.5 },
+    { tint, strength: 0.8, duty: Duty.always, range: 7, outer: 1.5 },
     [-x * 0.6, -0.6, -z * 0.6],
   );
 }
