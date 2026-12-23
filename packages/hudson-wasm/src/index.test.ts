@@ -68,7 +68,7 @@ test("the offsets are those of draw.rs", async () => {
 test("the tasks are those of tasks.rs", async () => {
   const source = await readFile(file("../../../crates/hudson/src/tasks.rs"), "utf8");
   const machines = { K: 1, H: 2, W: 4 } as Record<string, number>;
-  const there = [...source.matchAll(/ task\("([\w-]+)", Kind::(\w+), ([KHW| ]+)\)/g)].map(
+  const there = [...source.matchAll(/ task\(\s*"([\w-]+)",\s*Kind::(\w+),\s*([KHW| ]+),/g)].map(
     ([, id, kind, who]) => ({
       id,
       kind: kind!.toLowerCase(),

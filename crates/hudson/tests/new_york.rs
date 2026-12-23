@@ -3,6 +3,7 @@
 use hudson::body::Body;
 use hudson::city::{City, Floor, RUNWAY, WATER};
 use hudson::command::Command;
+use hudson::tasks::{State, TASKS, What};
 use hudson::{KITE, WASP, World, button};
 use netplay::glam::Vec3;
 use netplay::{Game, Input, MAX_SEATS, Turn};
@@ -30,6 +31,12 @@ impl Flight {
         let land = file("land.bin");
         city.inbox[..land.len()].copy_from_slice(&land);
         assert!(city.take_land(land.len()));
+        // The bridges, once `landmarks` has made their boxes.
+        let boxes = file("landmarks.bin");
+        if !boxes.is_empty() {
+            city.inbox[..boxes.len()].copy_from_slice(&boxes);
+            assert!(city.take_landmarks(boxes.len()));
+        }
         let options = u32::from(aircraft) << 8 | u32::from(real) << 10;
         let mut flight = Self {
             city,
@@ -281,4 +288,82 @@ fn runways_and_shores_lie_where_the_map_has_them() {
     let f = Flight::new(KITE, false, Vec3::new(-3900.0, 300.0, -1800.0), 0.0);
     assert_eq!(f.city.cover_at(-4400.0, -1800.0), WATER);
     assert_eq!(f.city.ground(-4400.0, -1800.0), 0.0);
+}
+
+#[test]
+fn nothing_that_a_player_does_breaks_it() {
+    std::thread::scope(|scope| {
+        for aircraft in 0..3 {
+            scope.spawn(move || {
+                let mut f = Flight::new(aircraft, true, EMPIRE + Vec3::new(0.0, 200.0, 900.0), 0.0);
+                f.world
+                    .command(&f.city, Command::Wind(Vec3::new(14.0, 0.0, 9.0), 1.0, 1.0));
+                let mut dice = 7_u32 + u32::from(aircraft);
+                let mut roll = || {
+                    dice = dice.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    (dice >> 16) as f32 / 32768.0 - 1.0
+                };
+                for i in 0..400 {
+                    let buttons = (roll() * 4.0 + 4.0) as u16;
+                    f.fly(1.5, roll(), roll(), roll().abs(), buttons);
+                    let body = &f.world.plane;
+                    assert!(
+                        body.pos.is_finite() && body.vel.length() < 150.0,
+                        "{body:?}"
+                    );
+                    assert!(body.pos.y > -2.0 && body.spin.is_finite());
+                    if i % 40 == 0 {
+                        f.world.command(&f.city, Command::Real(i % 80 == 0));
+                        let task = i / 40;
+                        f.world.command(&f.city, Command::Task(Some(task)));
+                    }
+                }
+                println!("{aircraft}: {} ends in ten minutes of nonsense", f.ends);
+            });
+        }
+    });
+}
+
+/// Every task with every aircraft that may do it, by the autopilot.
+#[test]
+fn every_task_can_be_done() {
+    let list: Vec<(usize, u8)> = (0..TASKS.len())
+        .flat_map(|i| (0..3).map(move |a| (i, a)))
+        .filter(|(i, a)| TASKS[*i].machines & 1 << a != 0)
+        .collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let failed = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while let Some(&(index, aircraft)) =
+                    list.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let task = &TASKS[index];
+                    let mut f = Flight::new(aircraft, false, task.from.0, task.from.1);
+                    f.world.command(&f.city, Command::Task(Some(index as u32)));
+                    f.world.command(&f.city, Command::Autopilot(true));
+                    let mut low = f32::MAX;
+                    while f.world.run.state == State::Running && f.tick < 60 * 1200 {
+                        if task.steps[0].what == What::Look && f.tick.is_multiple_of(60) {
+                            f.world.command(&f.city, Command::Picture);
+                        }
+                        f.fly(0.25, 0.0, 0.0, 0.5, 0);
+                        let p = f.world.plane.pos;
+                        low = low.min(p.with_y(0.0).distance(Vec3::new(-3660.0, 0.0, 1890.0)));
+                    }
+                    let run = &f.world.run;
+                    println!(
+                        "{:16} {aircraft} {:?} medal {} {:4.0} s, step {}, marks {:.2?}, {} ends, {low:.0} m from the memorial, at {:.0}",
+                        task.id, run.state, run.medal, run.time, run.step, f.world.landing.marks, f.ends, f.world.plane.pos
+                    );
+                    if run.state != State::Done || f.ends > 0 || low < 900.0 {
+                        failed.lock().unwrap().push((task.id, aircraft));
+                    }
+                }
+            });
+        }
+    });
+    let failed = failed.into_inner().unwrap();
+    assert!(failed.is_empty(), "{failed:?}");
 }

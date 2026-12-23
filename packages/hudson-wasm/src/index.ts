@@ -109,7 +109,7 @@ export const World = {
   task: 7,
   taskState: 8,
   step: 9,
-  /** 0 none, 1 bronze, 2 silver, 3 gold; of the task that is done. */
+  /** 0 none, 1 bronze, 2 silver, 3 gold; of the task that is done. It shows for six seconds, as a failed one does. */
   medal: 10,
   trafficCount: 11,
   /** One each, see `Other`. */
@@ -171,12 +171,13 @@ export interface Pilot {
   real(on: boolean): void;
   /** Fly on from a place; heading in radians clockwise from north. */
   put(x: number, y: number, z: number, heading: number): void;
-  /** Index in `TASKS`, or -1 to end it. Works from milestone F4 on, as do the last two. */
+  /** Index in `TASKS`, or -1 to end it. Puts the aircraft where the task begins; nothing if this aircraft cannot do it. */
   task(index: number): void;
   /** Change into another machine right here, see `Aircraft`. */
   aircraft(aircraft: number): void;
+  /** Flies the task that runs, or circles. Moving the stick ends it. The tour turns it on by itself. */
   autopilot(on: boolean): void;
-  /** A photograph was taken. */
+  /** A photograph was taken. For the task it counts between 15:30 and 21:30, the nose towards the skyline. */
   picture(): void;
 }
 export function openPilot(sim: Sim): Pilot {
