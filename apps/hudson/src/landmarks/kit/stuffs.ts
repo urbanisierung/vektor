@@ -112,6 +112,13 @@ const table = {
     atNight: true,
     emissive: [2, 1.6, 1.1],
   },
+  /** Dark windows by day that burn white by night. */
+  lampWindow: {
+    baseColor: [0.025, 0.03, 0.038],
+    roughness: 0.15,
+    atNight: true,
+    emissive: [9, 8.4, 6.8],
+  },
   lampWhite: { baseColor: [0.6, 0.6, 0.6], roughness: 0.4, atNight: true, emissive: [9, 8.6, 7.8] },
   lampWarm: {
     baseColor: [0.6, 0.55, 0.45],
