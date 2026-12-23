@@ -72,8 +72,9 @@ export const BACK_ROOMS: Readonly<Record<string, readonly Rule[]>> = {
   "operator-robot-badge": [stuck("loaf-operator", "back", 0.2, 1.7, { give: 0.4 })],
   "operator-suggestion": [drop(13.7, -11.55, 1.1, { turn: -10, give: 0.5 })],
   "operator-blueprint": [
-    wall("north", 17, 1.7, { scale: 0.6 }),
-    wall("west", -3.6, 1.6, { scale: 0.6 }),
+    wall("north", 17.6, 1.85, { scale: 0.5, give: 4 }),
+    wall("east", -7, 2.1, { scale: 0.5, give: 5 }),
+    wall("west", -8.4, 2.5, { scale: 0.5, give: 5 }),
   ],
   "ghost-sheet": [floor(18.4, -9.2, -60, { give: 1.5 })],
   "fix-tally": [wall("east", -10, 1.6, { frame: "aluminium" })],

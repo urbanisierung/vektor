@@ -1,6 +1,17 @@
 /** Furniture and clutter of the back of the ground floor: the platform and what lies beyond it. */
 import type { AreaId } from "../building/plan";
-import { drop, floor, type Furnishing, on, put, type Rule, showing, stuck, wall } from "./rules";
+import {
+  drop,
+  floor,
+  type Furnishing,
+  on,
+  press,
+  put,
+  type Rule,
+  showing,
+  stuck,
+  wall,
+} from "./rules";
 
 /** On the floor there, or the nearest free place. */
 const near = (x: number, z: number, turn: number): Rule => floor(x, z, turn, { give: 1.5 });
@@ -26,8 +37,6 @@ export const BACK: Partial<Record<AreaId, readonly Furnishing[]>> = {
     showing("estimate", put("board", "whiteboardframe", wall("south", 5, 1.55))),
     hang("queue", "bkQueue", wall("south", -6.45, 1.65)),
     hang("pipes", "bkPipes", wall("west", -7.7, 1.65)),
-    hang("arm", "bkArm", wall("east", -4, 1.65, { scale: 0.85 })),
-    hang("corner", "bkGraveyard", wall("south", 7.7, 1.9, { scale: 0.8 })),
     // The certificate press: a desk with a stamp and a queue of one.
     put("press", "desk", near(8.05, -11.05, -90)),
     put("press-kettle", "kettle", on("press", 0.6, 0.1, { turn: 30 })),
@@ -71,7 +80,6 @@ export const BACK: Partial<Record<AreaId, readonly Furnishing[]>> = {
     hang("hoard", "bkHoard", wall("south", 0.4, 1.75)),
     hang("backup", "bkBackup", wall("east", -20.2, 1.65)),
     hang("shelf-life", "bkShelfLife", wall("south", -5.5, 2.45)),
-    hang("lost", "bkLost", wall("south", 4.5, 2.4, { scale: 0.85 })),
     // The furniture that the notes name: chests of drawers, a gauge, a tray for orders.
     put("shelf", "shelf", near(-11.65, -20.1, 90)),
     put("drawers", "sideboard", near(-2.3, -14.65, 180)),
@@ -108,8 +116,8 @@ export const BACK: Partial<Record<AreaId, readonly Furnishing[]>> = {
     hang("plans", "bkBlueprints", wall("north", 10.35, 1.85, { scale: 0.86 })),
     hang("plans-2", "daysWithout", wall("north", 13.75, 2, { scale: 0.6 })),
     hang("loop", "bkRobot", wall("west", -7.2, 1.7)),
+    hang("secrets", "bkSecrets", wall("north", 19.35, 1.75, { give: 0.3 })),
     hang("arm", "bkArm", wall("east", -8.6, 1.75)),
-    hang("lost", "bkLost", wall("south", 12.6, 1.8, { scale: 0.8 })),
     // The chair that must not be moved.
     put("fan", "standingfan", near(19.4, -9.6, -60)),
     put("workbench", "workbench", near(11.9, -9.6, 0)),
@@ -198,7 +206,17 @@ export const BACK: Partial<Record<AreaId, readonly Furnishing[]>> = {
     ]),
   ],
   legacy: [
-    showing("legacy", put("board", "noticeboard", wall("north", 23.68, 1.55))),
+    // On the pinboard on its frame, which was bare.
+    hang("board", "legacy", press([25, 1.45, -16], 180, { scale: 0.82 })),
+    // What is left of the manuals, on the shelf that the room has.
+    ...litter([
+      ["binder", 24.55, -22.02, 0.9, 90],
+      ["bookrow", 25.2, -22.02, 0.9, 0],
+      ["tapereel", 24.6, -22.02, 1.4, 0],
+      ["binder", 25.4, -22.02, 1.4, 90],
+      ["deskphone", 25.0, -22.02, 1.9, 10],
+      ["bookrow", 24.7, -22.02, 0.4, 0],
+    ]).map((f, i) => ({ ...f, name: `manual-${i}` })),
     hang("wisdom", "bkLegacyWall", wall("west", -16.6, 1.65)),
     hang("graveyard", "bkGraveyard", wall("north", 26.3, 2.2, { scale: 0.8 })),
     put("tapes", "sideboard", near(28.2, -21.8, 0)),
@@ -227,7 +245,6 @@ export const BACK: Partial<Record<AreaId, readonly Furnishing[]>> = {
     hang("warn-3", "bkWarn3", wall("east", -15.2, 1.65)),
     hang("warn-4", "bkWarn4", wall("west", -18.2, 1.65)),
     hang("lost", "bkLost", wall("east", -7, 1.6, { scale: 0.85 })),
-    hang("graveyard", "bkGraveyard", wall("west", -8.2, 1.9, { scale: 0.8 })),
     put("table-box", "box", drop(21.85, -6.55, 1.2, { turn: 20, give: 0.15 })),
     put("table-mug", "mug", drop(21.8, -6.1, 1.2, { turn: 60, give: 0.15 })),
     put("web-3", "cobweb", wall("east", -18, 3)),
