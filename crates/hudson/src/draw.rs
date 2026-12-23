@@ -166,7 +166,24 @@ impl Host for World {
                 &[hull.depth, hull.planing, hull.spray],
             );
         }
+        put(at::MARKS, &b.landing.marks);
         put(at::TARGET + 4, &[-1.0]);
+        let run = &b.run;
+        if let (Some(step), Some(next)) = (run.target(), run.next()) {
+            put(at::TARGET, &step.at.to_array());
+            let heading = if step.heading < 0.0 {
+                -1.0
+            } else {
+                step.heading.to_radians()
+            };
+            put(
+                at::TARGET + 3,
+                &[step.radius, heading, f32::from(step.what as u8)],
+            );
+            put(at::NEXT, &next.at.to_array());
+            let away = (step.at - pos).with_y(0.0).length();
+            put(at::TASK_TIME, &[run.time, away, run.share()]);
+        }
 
         // The others, between two ticks.
         let seconds = (a.tick as f32 + alpha * b.tick.wrapping_sub(a.tick) as f32) * DT;
@@ -195,6 +212,7 @@ impl Host for World {
             (feel.on_water, flag::FLOATS),
             (feel.stall >= 1.0, flag::STALLED),
             (b.ahead.easing, flag::EASING),
+            (b.autopilot, flag::AUTOPILOT),
             (stick.brakes, flag::BRAKES),
             (feel.on_roof, flag::ROOF),
         ]
@@ -202,6 +220,10 @@ impl Host for World {
         .filter(|(on, _)| *on)
         .fold(0, |all, (_, bit)| all | bit);
         words[word::SURFACE] = u32::from(city.cover_at(pos.x, pos.z));
+        words[word::TASK] = run.task().map_or(0, |_| 1 + u32::from(run.index));
+        words[word::TASK_STATE] = run.state as u32;
+        words[word::STEP] = u32::from(run.step);
+        words[word::MEDAL] = u32::from(run.medal);
         words[word::TRAFFIC_COUNT] = count as u32;
     }
 }
