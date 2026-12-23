@@ -367,6 +367,9 @@ impl Match {
                 // Nobody is left to chase the last one.
                 self.out |= free;
                 self.away += free.count_ones() as u8;
+                for i in slots(free) {
+                    self.award(i, ESCAPE_POINTS);
+                }
                 return true;
             }
             self.marked = pick(world.tick, free);
@@ -863,6 +866,7 @@ mod tests {
         w.despawn(0);
         run(&mut m, &mut w, 1);
         assert_eq!((m.phase, m.out), (Phase::Results, 0b110));
+        assert!(m.scores[2] as u32 >= ESCAPE_POINTS as u32, "got away, so the points count");
     }
 
     #[test]
