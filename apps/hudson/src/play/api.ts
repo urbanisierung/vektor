@@ -45,6 +45,8 @@ export interface TouchState {
   buttons: number;
   /** The menu button was pressed; whoever reads it clears it. */
   menu: boolean;
+  /** So was the photo button. */
+  photo: boolean;
 }
 
 /** Metres in the city: x east, z south. Heading in radians clockwise from north. */

@@ -11,14 +11,16 @@ export const touch: TouchState = {
   throttle: null,
   buttons: 0,
   menu: false,
+  photo: false,
 };
 /** Where the throttle stands, written by the controls: the left thumb slides on from there. */
-export const lever = { throttle: 0.65 };
+export const lever = { throttle: 0.65, held: false };
 
 export function releaseTouch(): void {
   touch.roll = touch.pitch = touch.rudder = touch.buttons = 0;
   touch.throttle = null;
-  touch.menu = false;
+  touch.menu = touch.photo = false;
+  lever.held = false;
 }
 
 /** Thumb travel in CSS pixels from the middle to full deflection. */
@@ -82,6 +84,7 @@ const TEMPLATE = `
 <div class="thumb power" aria-hidden="true"><i><b></b></i><span>Throttle, rudder</span></div>
 <div class="thumb steer" aria-hidden="true"><i><b></b></i><span>Stick</span></div>
 <button type="button" class="menu">Menu</button>
+<button type="button" class="photo">Photo</button>
 <button type="button" class="hold up" data-bit="${Button.flapsUp}">Flaps up</button>
 <button type="button" class="hold down-flaps" data-bit="${Button.flapsDown}">Flaps down</button>
 <button type="button" class="hold brakes" data-bit="${Button.brakes}">Brakes</button>`;
@@ -151,13 +154,19 @@ export function createTouch(root: HTMLElement, settings: Settings): void {
   let base = 0;
   thumb(
     ".power",
-    () => (base = lever.throttle),
+    () => {
+      base = lever.throttle;
+      lever.held = true;
+    },
     (x, _, dy) => {
       touch.rudder = x;
       // Only once it moves, so a resting thumb leaves the keys their say.
       if (Math.abs(dy) > SLIP) touch.throttle = slide(base, dy);
     },
-    () => (touch.rudder = 0),
+    () => {
+      touch.rudder = 0;
+      lever.held = false;
+    },
   );
   thumb(
     ".steer",
@@ -194,6 +203,7 @@ export function createTouch(root: HTMLElement, settings: Settings): void {
     releases.push(release);
   }
   el.querySelector(".menu")!.addEventListener("click", () => (touch.menu = true));
+  el.querySelector(".photo")!.addEventListener("click", () => (touch.photo = true));
   // A long press must not open the browser's menu.
   el.addEventListener("contextmenu", (e) => e.preventDefault());
 

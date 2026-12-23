@@ -3,7 +3,7 @@ import type { Controls } from "@vektor/shell";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { createControls, rumble } from "./controls";
 import { defaultSettings } from "./settings";
-import { releaseTouch, touch } from "./touch";
+import { lever, releaseTouch, touch } from "./touch";
 
 afterEach(() => {
   releaseTouch();
@@ -26,9 +26,9 @@ function setup() {
   );
   const out: Controls = { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 };
   /** One frame of 0.1 s, as roll, nose up, nose right, throttle. */
-  const read = () => {
+  const read = (spring = false) => {
     now += 100;
-    controls.read(out);
+    controls.read(out, spring);
     return {
       roll: out.x,
       pitch: 0 - out.y,
@@ -130,4 +130,37 @@ test("rumble drives the pad's motor if it has one", () => {
     strongMagnitude: 1,
     weakMagnitude: 1,
   });
+});
+
+test("a sprung throttle goes back to the middle when let go", () => {
+  const h = setup();
+  h.keys.add("ShiftLeft");
+  for (let i = 0; i < 5; i++) h.read(true);
+  expect(h.read(true).throttle).toBeCloseTo(0.95);
+  expect(h.controls.held).toBe(true);
+  h.keys.clear();
+  for (let i = 0; i < 10; i++) h.read(true);
+  expect(h.read(true).throttle).toBeCloseTo(0.5);
+  expect(h.controls.held).toBe(false);
+  // A thumb on the lever holds it.
+  lever.held = true;
+  touch.throttle = 0.8;
+  h.read(true);
+  expect(h.read(true).throttle).toBeCloseTo(0.8);
+  lever.held = false;
+});
+
+test("a photograph is asked for once per press: C, the pad or the finger", () => {
+  const h = setup();
+  expect(h.controls.picturePressed()).toBe(false);
+  h.keys.add("KeyC");
+  expect(h.controls.picturePressed()).toBe(true);
+  expect(h.controls.picturePressed()).toBe(false);
+  h.keys.clear();
+  expect(h.controls.picturePressed()).toBe(false);
+  h.press(3);
+  expect(h.controls.picturePressed()).toBe(true);
+  touch.photo = true;
+  expect(h.controls.picturePressed()).toBe(true);
+  expect(touch.photo).toBe(false);
 });

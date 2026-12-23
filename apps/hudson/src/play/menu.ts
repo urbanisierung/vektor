@@ -3,6 +3,7 @@ import type { Tier } from "@vektor/engine";
 import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
+import { bestText, tasksFor } from "./tasks";
 import "./menu.css";
 import { SIGHTS } from "./sights";
 
@@ -14,6 +15,14 @@ export interface MenuHost {
   /** Starts again at one of `STARTS` in crates/hudson. */
   restart(start: number): void;
   found(id: string): boolean;
+  /** `Aircraft` of @vektor/hudson-wasm. */
+  aircraft(): number;
+  fly(aircraft: number): void;
+  /** Index in `TASKS` of the one that runs, or -1. */
+  running(): number;
+  start(task: number): void;
+  stop(): void;
+  best(id: string): { medal?: number; time?: number; mark?: number };
   openMap(): void;
   resume(): void;
 }
@@ -27,6 +36,8 @@ const PLACES = [
   "Down the Hudson at the George Washington Bridge",
   "East River, towards the Brooklyn Bridge",
 ];
+
+const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
 
 const SKY_NAMES: Readonly<Record<SkyKind, string>> = {
   clear: "Clear",
@@ -146,14 +157,16 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
     });
 
   const content: Record<Tab, () => Child[]> = {
-    Aircraft: () => [
-      pressed(
-        button("Kite, light aircraft", () => host.resume()),
-        true,
+    Aircraft: () =>
+      MACHINES.map((name, i) =>
+        pressed(
+          button(name, () => {
+            host.fly(i);
+            host.resume();
+          }),
+          host.aircraft() === i,
+        ),
       ),
-      button("Heron, seaplane (coming)", () => {}, true),
-      button("Wasp, small helicopter (coming)", () => {}, true),
-    ],
     Place: () =>
       PLACES.map((name, i) =>
         button(name, () => {
@@ -184,6 +197,8 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
         pressed(
           button(SKY_NAMES[sky], () => {
             turnTo(host.weather, sky);
+            // At once, also while the flight rests.
+            settle(host.weather);
             show("Weather", true);
           }),
           host.weather.sky === sky,
@@ -191,7 +206,24 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       ),
     Tasks: () => {
       const found = SIGHTS.filter((sight) => host.found(sight.id));
+      const running = host.running();
       return [
+        ...tasksFor(host.aircraft()).flatMap((task) => {
+          const { medal, time, mark } = host.best(task.id);
+          const best = bestText(medal, time, mark);
+          const go = button(running === task.index ? "Stop" : "Start", () => {
+            if (running === task.index) host.stop();
+            else host.start(task.index);
+            host.resume();
+          });
+          go.setAttribute("aria-label", `${go.textContent} ${task.name}`);
+          return [
+            el("h3", {}, task.name),
+            el("p", {}, task.about),
+            ...(best ? [el("p", {}, `Best: ${best}`)] : []),
+            go,
+          ];
+        }),
         el("p", {}, `Sights found: ${found.length} of ${SIGHTS.length}`),
         ...found.flatMap((sight) => [el("h3", {}, sight.name), el("p", {}, sight.about)]),
       ];

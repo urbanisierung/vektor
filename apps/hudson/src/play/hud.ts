@@ -1,5 +1,5 @@
 /** Next to nothing on screen: numbers that fade, quiet signs, hints, a sight, and the map's credit. */
-import { Plane, World } from "@vektor/hudson-wasm";
+import { Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
 import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
 import type { Settings, Sight } from "./api";
@@ -15,6 +15,7 @@ import {
   warnings,
 } from "./display";
 import "./hud.css";
+import { TASK_TEXTS, taskLine } from "./tasks";
 
 export interface HudState {
   settings: Settings;
@@ -27,6 +28,8 @@ export interface HudState {
 
 /** Seconds a sight's card stays. */
 const CARD = 14;
+/** Seconds the line about an ended task stays. */
+const NOTE = 8;
 
 const div = (className: string, parent: HTMLElement, text = ""): HTMLDivElement => {
   const node = document.createElement("div");
@@ -50,6 +53,12 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   const stall = div("", signs, "Slow. Nose down, more power.");
   const wind = div("", signs, "Strong wind");
   const low = div("", signs, "Low");
+  const job = div("hd-task", hud);
+  const jobName = div("", job);
+  const jobLine = div("", job);
+  const jobPhoto = div("", job);
+  const note = div("hd-note", hud);
+  note.setAttribute("role", "status");
   const hintBox = div("hd-hints", hud);
   const hintLines = HINTS.keys.map(() => div("", hintBox));
   const card = div("hd-card", hud);
@@ -68,6 +77,8 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   for (const sign of [stall, wind, low]) sign.hidden = true;
   goal.hidden = true;
   card.hidden = true;
+  job.hidden = true;
+  note.hidden = true;
 
   const hints = createHints();
   const faders = [createFader(5, 4), createFader(20, 4), createFader(5, 4)] as const;
@@ -82,12 +93,70 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   let shownUnits = "";
   let shownHints = -1;
   let shownTouch = false;
+  let noteLeft = 0;
+  let jobKey = "";
+  let jobTask = 0;
+  let jobFar = NaN;
+  let jobBearing = NaN;
+  let jobTime = NaN;
+  let jobHold = NaN;
+  let jobUnits = "";
+
+  const updateJob = (units: Settings["units"]): void => {
+    const f = sim.floats;
+    const running = sim.words[World.taskState] === TaskState.running;
+    const index = running ? sim.words[World.task]! : 0;
+    const task = TASKS[index - 1];
+    job.hidden = !task;
+    const look = !!task && f[Plane.target + 5] === StepKind.look;
+    root.classList.toggle("picturing", look);
+    if (!task) {
+      jobTask = 0;
+      return;
+    }
+    if (index !== jobTask) {
+      jobTask = index;
+      jobName.textContent = TASK_TEXTS[task.id]!.name;
+      jobKey = "";
+      jobFar = NaN;
+    }
+    const press = !look ? "" : state.touching() ? "Photo button when ready" : "C when ready";
+    if (press !== jobKey) jobPhoto.textContent = jobKey = press;
+    // The tour flies by itself.
+    jobLine.hidden = task.kind === "tour";
+    if (jobLine.hidden) return;
+    toGoal(to, f[Plane.pos]!, f[Plane.pos + 2]!, f[Plane.target]!, f[Plane.target + 2]!);
+    const distance = f[Plane.taskDistance]!;
+    const far = Math.round(distance / 100);
+    const bearing = Math.round(to.bearing) % 360;
+    const time = Math.floor(f[Plane.taskTime]!);
+    const hold = Math.round(f[Plane.taskHold]! * 100);
+    if (
+      far === jobFar &&
+      bearing === jobBearing &&
+      time === jobTime &&
+      hold === jobHold &&
+      units === jobUnits
+    )
+      return;
+    jobFar = far;
+    jobBearing = bearing;
+    jobTime = time;
+    jobHold = hold;
+    jobUnits = units;
+    jobLine.textContent = taskLine(task.kind, units, distance, bearing, time, hold / 100);
+  };
 
   return {
     hints,
     /** H. */
     toggle(): void {
       hud.hidden = !hud.hidden;
+    },
+    note(text: string): void {
+      note.textContent = text;
+      note.hidden = false;
+      noteLeft = NOTE;
     },
     sight(sight: Sight | null, isNew: boolean): void {
       card.hidden = !sight;
@@ -130,6 +199,8 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
         }
       }
       shownUnits = units;
+      updateJob(units);
+      if (!note.hidden && (noteLeft -= dt) <= 0) note.hidden = true;
 
       windAt(state.weather, f[Plane.pos + 1]!, air);
       const bits = warnings(

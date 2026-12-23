@@ -32,6 +32,22 @@
 .hd-signs > div {
   border-bottom: 1px solid #ffd9a0aa;
 }
+.hd-task,
+.hd-note {
+  position: fixed;
+  left: 50%;
+  translate: -50%;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.hd-task {
+  top: calc(max(16px, env(safe-area-inset-top)) + 5em);
+}
+.hd-note {
+  top: 30%;
+  color: #f0cd7a;
+}
 .hd-hints {
   bottom: 18%;
 }

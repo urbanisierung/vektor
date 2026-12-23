@@ -90,3 +90,11 @@
   left: calc(8px + env(safe-area-inset-left));
   top: calc(64px + env(safe-area-inset-top));
 }
+.touchpad .photo {
+  display: none;
+  left: calc(8px + env(safe-area-inset-left));
+  top: calc(120px + env(safe-area-inset-top));
+}
+.picturing .touchpad .photo {
+  display: block;
+}

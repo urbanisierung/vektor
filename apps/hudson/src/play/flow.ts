@@ -1,11 +1,22 @@
 /** Everything around the flight, put together: controls, display, menu, map, sights and sound. */
 import type { Camera } from "@vektor/engine";
 import { createDevices } from "@vektor/engine";
-import { type City, Plane, World } from "@vektor/hudson-wasm";
+import {
+  Aircraft,
+  type City,
+  Flag,
+  openPilot,
+  options,
+  Plane,
+  TASKS,
+  TaskState,
+  World,
+} from "@vektor/hudson-wasm";
 import type { Controls, Session, Sim } from "@vektor/shell";
 import { createSound } from "../sound/sound";
 import type { Weather } from "../weather";
-import type { Hearing, Settings, Sight } from "./api";
+import { createAir } from "./air";
+import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
 import { createHud } from "./hud";
 import { createMap } from "./map";
@@ -13,7 +24,11 @@ import { createMenu } from "./menu";
 import { createProgress } from "./progress";
 import { saveSettings } from "./settings";
 import { nearSight, SIGHTS } from "./sights";
+import { createOutcome } from "./tasks";
 import { createTouch, touch } from "./touch";
+
+/** By `Aircraft`. */
+const HEARD: readonly AircraftId[] = ["kite", "heron", "wasp"];
 
 export interface PlayHost {
   root: HTMLElement;
@@ -35,6 +50,25 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
   let sight: Sight | null = null;
   /** The map was opened from the menu and leads back there. */
   let fromMenu = false;
+  const pilot = openPilot(sim);
+  const air = createAir(pilot, weather, () => settings.assist === "real");
+  const outcome = createOutcome(progress);
+  /** The aircraft chosen; the sim's words follow at the next frame. */
+  let machine: number = sim.words[World.aircraft] ?? Aircraft.light;
+  /** The evening tour flies by itself until the stick is touched. */
+  let touring = false;
+  let real = settings.assist;
+  air.say();
+
+  const stopTour = (): void => {
+    if (!touring) return;
+    touring = false;
+    pilot.autopilot(false);
+  };
+  const stopTask = (): void => {
+    stopTour();
+    pilot.task(-1);
+  };
 
   const hud = createHud(root, sim, {
     settings,
@@ -82,9 +116,40 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     changed: () => {
       saveSettings(settings);
       apply();
+      if (settings.assist !== real) {
+        real = settings.assist;
+        air.say();
+      }
     },
-    restart: (start) => sim.solo(0, 1, start, 1),
+    restart: (start) => {
+      touring = false;
+      sim.solo(0, 1, options(start, machine, settings.assist === "real"), 1);
+      air.say();
+    },
     found: progress.found,
+    aircraft: () => machine,
+    fly: (next) => {
+      if (next === machine) return;
+      const task = TASKS[sim.words[World.task]! - 1];
+      if (task && !(task.machines & (1 << next))) stopTask();
+      machine = next;
+      pilot.aircraft(next);
+    },
+    running: () =>
+      sim.words[World.taskState] === TaskState.running ? sim.words[World.task]! - 1 : -1,
+    start: (index) => {
+      stopTour();
+      pilot.task(index);
+      if (TASKS[index]!.kind !== "tour") return;
+      touring = true;
+      pilot.autopilot(true);
+    },
+    stop: stopTask,
+    best: (id) => ({
+      medal: progress.medalOf(id),
+      time: progress.best(id),
+      mark: progress.mark(id),
+    }),
     openMap,
     resume,
   });
@@ -99,6 +164,12 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     sights: SIGHTS,
     found: progress.found,
     onGoal: (next) => (goal = next),
+    onTravel: (x, z) => {
+      stopTour();
+      pilot.put(x, Math.max(city.top(x, z) + 150, 250), z, sim.floats[Plane.heading]!);
+      // Off one goes: not back to the menu.
+      fromMenu = false;
+    },
     onClose: () => (fromMenu ? openMenu() : resume()),
   });
 
@@ -144,7 +215,8 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
 
   return {
     controls(out: Controls): void {
-      controls.read(out);
+      controls.read(out, machine === Aircraft.heli && settings.assist === "easy");
+      if (controls.held) stopTour();
       // As `toControls` of @vektor/hudson-wasm packs them.
       hud.hints.flown(out.x, out.y, out.pitch / (Math.PI / 2));
     },
@@ -157,6 +229,16 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
         else openMenu();
       }
       const f = sim.floats;
+      const words = sim.words;
+      air.update(dt);
+      const picture = controls.picturePressed();
+      if (picture && !session.paused && root.classList.contains("picturing")) pilot.picture();
+      const state = words[World.taskState]!;
+      const ending = outcome(words[World.task]!, state, words[World.medal]!, f[Plane.taskTime]!, f);
+      if (ending) {
+        hud.note(ending);
+        stopTour();
+      }
       const x = f[Plane.pos]!;
       const y = f[Plane.pos + 1]!;
       const z = f[Plane.pos + 2]!;
@@ -174,6 +256,10 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
       hearing.closing = dt > 0 && frames > 1 ? (distance - hearing.distance) / dt : 0;
       hearing.distance = distance;
       hearing.dt = dt;
+      const flags = words[World.flags]!;
+      hearing.aircraft = HEARD[words[World.aircraft]!] ?? "kite";
+      hearing.onWater = (flags & Flag.floats) !== 0;
+      hearing.onGround = (flags & (Flag.touches | Flag.floats)) === Flag.touches;
       hearing.turns = f[Plane.turns]!;
       hearing.power = f[Plane.power]!;
       hearing.airspeed = f[Plane.airspeed]!;

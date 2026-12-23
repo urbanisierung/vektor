@@ -11,6 +11,8 @@ const DEADZONE = 0.1;
 /** The pad's "A" and Start buttons. */
 const PAD_BRAKES = 0;
 const PAD_START = 9;
+/** "Y". */
+const PAD_PICTURE = 3;
 
 const toward = (now: number, wanted: number, step: number): number =>
   now + Math.max(-step, Math.min(step, wanted - now));
@@ -36,7 +38,7 @@ export function rumble(strength: number, ms: number): void {
 
 /**
  * Arrows or WASD: stick. Q and E: pedals. Shift and Ctrl: throttle. F and R: flaps. Space: brakes.
- * Gamepad and touch too. `settings` is read each frame, so changes count at once.
+ * C: photograph. Gamepad and touch too. `settings` is read each frame, so changes count at once.
  */
 export function createControls(devices: Devices, settings: Settings = defaultSettings()) {
   const { keys } = devices;
@@ -45,11 +47,18 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
   const stick: Stick = { roll: 0, pitch: 0, rudder: 0, throttle: 0.65 };
   let throttle = stick.throttle;
   let startWas = false;
+  let pictureWas = false;
+  let held = false;
   let last = performance.now();
   const down = (code: string, other?: string): number =>
     keys.has(code) || (other !== undefined && keys.has(other)) ? 1 : 0;
   return {
-    read(out: Controls): void {
+    /** A key, stick, trigger or thumb is at work, as of the last `read`. */
+    get held(): boolean {
+      return held;
+    },
+    /** `spring`: a throttle that is let go goes back to the middle, for the Wasp in easy flight. */
+    read(out: Controls, spring = false): void {
       const now = performance.now();
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
@@ -70,6 +79,18 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
       const less = down("ControlLeft", "ControlRight") + (pad?.buttons[6]?.value ?? 0);
       // A thumb sets the lever once; keys and triggers move it on from there.
       throttle = clamp((touch.throttle ?? throttle) + (more - less) * 0.5 * dt, 0);
+      if (spring && more === 0 && less === 0 && !lever.held && touch.throttle === null)
+        throttle = toward(throttle, 0.5, 1.5 * dt);
+      held =
+        roll !== 0 ||
+        pitch !== 0 ||
+        rudder !== 0 ||
+        more + less > 0.1 ||
+        lever.held ||
+        axis(pad, 0) !== 0 ||
+        axis(pad, 1) !== 0 ||
+        axis(pad, 2) !== 0 ||
+        Math.abs(touch.roll) + Math.abs(touch.pitch) > 0.15;
       touch.throttle = null;
       stick.throttle = lever.throttle = throttle;
 
@@ -80,6 +101,15 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
         (brakes ? Button.brakes : 0) |
         (down("KeyF") || pad?.buttons[5]?.pressed ? Button.flapsDown : 0) |
         (down("KeyR") || pad?.buttons[4]?.pressed ? Button.flapsUp : 0);
+    },
+    /** Call once per frame: true once per press of C, the pad's "Y" or the touch photo button. */
+    picturePressed(): boolean {
+      const pressing =
+        keys.has("KeyC") || (devices.gamepad()?.buttons[PAD_PICTURE]?.pressed ?? false);
+      const hit = (pressing && !pictureWas) || touch.photo;
+      pictureWas = pressing;
+      touch.photo = false;
+      return hit;
     },
     /** Call once per frame: true once per press of the pad's Start or the touch menu button. */
     menuPressed(): boolean {
