@@ -94,14 +94,16 @@ test("trees are counted by cell, boulders are not trees", () => {
 });
 
 test("nearest water and nearest fall", () => {
-  // x, z, level, half width, depth, first
+  // x, z, level, half width, depth, first, stretch
   const streams = Float32Array.from([
-    0, 0, 50, 1, 1, 1, 2, 0, 40, 1, 1, 0, 100, 0, 40, 1, 1, 1, 102, 0, 40, 1, 1, 0,
+    0, 0, 50, 1, 1, 1, 0, 2, 0, 40, 1, 1, 0, 1, 100, 0, 40, 1, 1, 1, 2, 102, 0, 40, 1, 1, 0, 2,
   ]);
   const out = { water: 0, fall: 0 };
   nearestWater(streams, 100, 0, out);
   expect(out.water).toBeCloseTo(0);
   expect(out.fall).toBeCloseTo(100);
+  nearestWater(streams, 100, 0, out, (stretch) => stretch > 0);
+  expect(out).toEqual({ water: 100, fall: Infinity });
 });
 
 test("a plucked string starts loud and dies", () => {

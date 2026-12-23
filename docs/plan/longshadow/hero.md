@@ -47,6 +47,10 @@ touch give it angles as the mouse does.
   water, lift and mirror when they first go on (to ask whether something runs now, look at `held.awake`).
   A stone without `sets` hangs again when the hour turns and she is 60 m away. Things farther than 140 m sleep, except mirrors. A driver has to come before what it drives.
   Large held things throw a shadow; the page has to show it too.
+- **Held rivers:** `runs.rs` cuts all streams into stretches of 20 m; a fall is one of its own. A stretch runs while the sun gets over the land to its middle, or a lamp
+  or beam touches it; else it stands: `now.water()` is None, `now.height()` its surface, no current, and falls are solid (`HeldState::runs`). The page shows the same bits
+  (`stands(sim, part)`). Freezing water lifts her on to it. Trees and walls do not count, so that a bridge does not freeze a river. Use `now.height` and `now.water`,
+  not those of `land`, for whoever walks. Lakes and the sea always move.
 - **The Quarter:** where `map::quarter(p)` no sun counts, only lamps and beams, until `HOUR_STRUCK`.
 - **Breath without a gauge:** `Hero.breath` 0..1; with a fifth left her grip slips once (`HeroBit.slips`, `CueKind.slip`), again only after 40 % was back.
 - **Page:** all in `packages/longshadow-wasm/src/index.ts`. Set lamp, planted parasol (its canopy turns to the sun), charge, offer of the use key, lock. A beam: from

@@ -172,7 +172,7 @@ impl Foe {
                 to += away * (room / d - 1.0);
             }
         }
-        let land = &now.valley.land;
+        let land = now;
         let mut ground = land.height(to.x, to.z);
         // A floor that is built: a bridge, a yard.
         let over = to + Vec3::Y * STEP;

@@ -114,7 +114,7 @@ pub(super) fn under(sun: Vec3, post: Vec3) -> Vec3 {
 /// Where the shadow of her head falls.
 fn shadow(now: &Now<'_>, hero: &Hero) -> Vec3 {
     let tip = hero.pos + cast(now.light.sun());
-    tip.with_y(now.valley.land.height(tip.x, tip.z).max(hero.pos.y - 1.0))
+    tip.with_y(now.height(tip.x, tip.z).max(hero.pos.y - 1.0))
 }
 
 pub fn live(foe: &mut Foe, now: &Now<'_>, hero: &mut Hero, bright: bool, asks: &mut Asks) {

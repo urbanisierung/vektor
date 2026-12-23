@@ -13,6 +13,7 @@ import {
   Light,
   flag,
   type Valley,
+  stands,
 } from "@vektor/longshadow-wasm";
 import { Cue, CUE_STRIDE, type Sim } from "@vektor/shell";
 import type { Volumes } from "../play/api";
@@ -436,7 +437,7 @@ export function createSound(valley: Valley, volumes: Volumes) {
       if ((lookIn -= dt) <= 0) {
         lookIn = LOOK_EVERY;
         lit = inLight(sim);
-        nearestWater(valley.streams, x, z, water);
+        nearestWater(valley.streams, x, z, water, (stretch) => stands(sim, stretch));
         g.water.level(0.16 * attenuation(water.water), at);
         g.roar.level(0.5 * attenuation(water.fall / 5), at);
         const height = f[Hero.pos + 1]!;

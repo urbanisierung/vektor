@@ -66,7 +66,7 @@ export async function create(
   // `?skip=land,people`: quick stills of one thing where a processor draws them.
   const skip = (still && params.get("skip")?.split(",")) || [];
   const parts: Part[] = [createSky(engine, sim)];
-  if (!skip.includes("land")) parts.push(createLand(engine, valley));
+  if (!skip.includes("land")) parts.push(createLand(engine, sim, valley));
   if (!skip.includes("places")) parts.push(createPlaces(engine, sim, valley));
   if (!skip.includes("people")) parts.push(createPeople(engine, sim, valley, story, still));
   // After the people: they start the frame's list of lights.

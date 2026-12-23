@@ -162,24 +162,27 @@ export function treeGrid(plants: Float32Array): Uint16Array {
 export const treesAt = (grid: Uint16Array, x: number, z: number): number =>
   clamp(grid[cell(x) + CELLS * cell(z)]! / 12);
 
-/** Writes the metres to the nearest stream, and to the nearest place where one falls. */
+/** Writes the metres to the nearest running stream, and to the nearest place where one falls. Held water is silent. */
 export function nearestWater(
   streams: Float32Array,
   x: number,
   z: number,
   out: { water: number; fall: number },
+  held?: (stretch: number) => boolean,
 ): void {
   out.water = Infinity;
   out.fall = Infinity;
   for (let at = 0; at < streams.length; at += STREAM_STRIDE) {
     const d = Math.hypot(streams[at]! - x, streams[at + 1]! - z);
-    if (d < out.water) out.water = d;
+    if (d < out.water && !held?.(streams[at + 6]!)) out.water = d;
     const next = at + STREAM_STRIDE;
     if (
       d < out.fall &&
       next < streams.length &&
       streams[next + 5] !== 1 &&
-      streams[at + 2]! - streams[next + 2]! > 1
+      streams[at + 2]! - streams[next + 2]! >= 1 &&
+      // The fall is the stretch after that of its lip.
+      !held?.(streams[at + 6]! + 1)
     )
       out.fall = d;
   }

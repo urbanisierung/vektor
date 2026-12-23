@@ -15,6 +15,8 @@ import {
   openValley,
   PartKind,
   Place,
+  STREAM_STRIDE,
+  stands,
   World,
 } from "./index";
 
@@ -68,6 +70,25 @@ test("both sides know the same flags", async () => {
     Number(m[2]),
   ]);
   expect(Object.fromEntries(found)).toEqual(Flag);
+});
+
+test("all streams stand at midnight", async () => {
+  const sim = await load();
+  const valley = openValley(sim);
+  const parts = new Set<number>();
+  for (let i = STREAM_STRIDE - 1; i < valley.streams.length; i += STREAM_STRIDE)
+    parts.add(valley.streams[i]!);
+  const standing = () => [...parts].filter((part) => stands(sim, part)).length;
+  sim.solo(0, 1, Place.needle, 1);
+  sim.step();
+  sim.view(1);
+  expect(standing()).toBeGreaterThan(0);
+  expect(standing()).toBeLessThan(parts.size / 2);
+  valley.command(CommandKind.setFlag, Flag.HOURS + Hour.midnight);
+  valley.command(CommandKind.turnTo, Hour.midnight);
+  for (let i = 0; i < 500; i++) sim.step();
+  sim.view(1);
+  expect(standing()).toBe(parts.size);
 });
 
 test("both sides know the same parts", async () => {
