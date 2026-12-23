@@ -304,18 +304,38 @@ describe("standing cameras", () => {
   });
 
   test("tower stands on a roof nearby, far enough to see level", () => {
-    const roof = { x: 660, z: 0, high: 250 };
+    const roof = { x: 220, z: 0, high: 90 };
     const s = setup(cityWith(roof));
+    s.craft.position[1] = 100;
     s.views.set("tower");
     s.step(0);
     const [rx, ry, rz] = s.camera.position;
-    expect([rx, ry, Math.round(rz!) + 0]).toEqual([660, 254, 0]);
+    expect([rx, Math.round(rz!) + 0]).toEqual([220, 0]);
+    expect(ry).toBe(94);
     const open = setup();
+    open.craft.position[1] = 100;
     open.views.set("tower");
     open.step(0);
     const [x, y, z] = open.offset();
     expect(open.camera.position[1]).toBe(60);
     expect(Math.atan2(-y!, Math.hypot(x!, z!))).toBeLessThan(35 * DEG);
+  });
+
+  test("high up, both look down on it from near by, so that the city lies behind", () => {
+    for (const name of ["flyby", "tower"] as const) {
+      const s = setup();
+      s.views.set(name);
+      for (let i = 0; i < 1200; i++) {
+        s.step();
+        const [x, y, z] = s.offset();
+        const away = Math.hypot(x!, y!, z!);
+        expect(y, name).toBeGreaterThan(0);
+        expect(away, name).toBeLessThan(330);
+        // The horizon is not far above the picture, and the aircraft (11 m) is no dot in it.
+        expect(Math.asin(-s.forward()[1]) - s.camera.fov / 2, name).toBeLessThan(45 * DEG);
+        expect(11 / (2 * away * Math.tan(s.camera.fov / 2) * (16 / 9)), name).toBeGreaterThan(0.09);
+      }
+    }
   });
 });
 
