@@ -82,7 +82,7 @@ const ferry: DrawThing = (stock, [w, h, d]) => {
     job.luck,
   );
   box(job.of("iron"), [2.3, h / 2 + 0.13, 0.4], [0.3, 0.24, 0.22], 0.02);
-  rope(job.of("rope"), [-w / 2, h / 2, 0], [-w / 2 - 0.5, -h / 2, 0.6], 0.15, 5, job.luck);
+  rope(job.of("timber"), [-w / 2, h / 2, 0], [-w / 2 - 0.5, -h / 2, 0.6], 0.15, 5, job.luck);
 };
 
 const wheel: DrawThing = (stock, [w, , deep]) => {
@@ -119,7 +119,7 @@ const wheel: DrawThing = (stock, [w, , deep]) => {
 /** The lift: boards in an iron frame, hung on four short chains from a yoke. */
 const lift: DrawThing = (stock, [w, h, d]) => {
   const job = moved(stock);
-  const [planks, iron, line] = [job.of("planks"), job.of("iron"), job.of("rope")];
+  const [planks, iron, line] = [job.of("planks"), job.of("iron"), job.of("iron")];
   for (let i = 0; i < 6; i++) {
     const x = -w / 2 + ((i + 0.5) * w) / 6;
     bar(planks, [x, h / 2 - 0.035, -d / 2], [x, h / 2 - 0.035, d / 2], w / 6 - 0.012, 0.06);

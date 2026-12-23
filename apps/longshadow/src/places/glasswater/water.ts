@@ -196,19 +196,34 @@ export function createWater(
   // Two places each: the still shape and the running one.
   const transforms = engine.createTransforms(falls.length * 2);
   const matrices = new Float32Array(falls.length * 32);
+  // Falls of one shape and size share their meshes.
+  const shapes = new Map<string, number[]>();
   for (const [n, { i, size }] of falls.entries()) {
+    const key = `${looks[held[i * HELD_STRIDE + 8]!]!} ${size.join()}`;
+    shapes.set(key, [...(shapes.get(key) ?? []), n]);
+  }
+  for (const same of shapes.values()) {
+    const { i, size } = falls[same[0]!]!;
     const kind = looks[held[i * HELD_STRIDE + 8]!]!;
     const shape =
       kind === "splash" ? splash(size) : kind === "stream" ? stream(size) : fall(size, 24);
-    for (const [slot, parts] of [shape.still, shape.runs].entries())
-      for (const [name, stock] of parts)
+    for (const [slot, parts] of [shape.still, shape.runs].entries()) {
+      const stocks = new Map<string, Stock>();
+      // One mesh a material.
+      for (const [name, part] of parts) {
+        const stock = stocks.get(name);
+        if (stock) stock.mesh(part.build());
+        else stocks.set(name, part);
+      }
+      for (const [name, stock] of stocks)
         engine.addBatch({
           mesh: engine.addMesh(stock.build()),
           material: materialOf(engine, name, STUFFS),
           transforms,
-          instances: new Uint32Array([n * 2 + slot]),
+          instances: Uint32Array.from(same, (n) => n * 2 + slot),
           far: 170,
         });
+    }
   }
   return {
     update(dt, time) {
