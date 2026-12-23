@@ -134,6 +134,10 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
       ["mugstack", -21.7, 14.55, 1.2, 10],
       ["pizzabox", -21.15, 14.55, 1.2, 8],
     ]),
+    showing(
+      "rootCauses",
+      put("rolling", "sheet", press([-12.27, 1.35, 19.63], 154.2, { scale: 0.65, turn: 0 })),
+    ),
   ],
   kitchen: [
     // On the worktop, from the fridge to the drying rack.
