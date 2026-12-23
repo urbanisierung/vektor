@@ -2,9 +2,13 @@
 import type { Prop } from "@vektor/incidents";
 import { drawingOf } from "./drawing";
 import type { Finish } from "./finish";
+import { helipad } from "./helipad";
 import type { Flat } from "./placed";
 import { seeded } from "./random";
+import { NOTICE_BOARDS } from "./paper/noticeboards";
 import { AMBIENT } from "./paper/screens";
+import { WORK_BOARDS } from "./paper/workboards";
+import { DESK_SCREENS } from "./paper/workscreens";
 import type { Furnishing, Rule } from "./rules";
 import { Build, panel } from "./shapes";
 import { framed, MODELS } from "./things";
@@ -121,12 +125,31 @@ export function bodyOf(prop: Prop, rule: Rule): Body {
       return body(withSheet("whiteboardframe", "board", drawing), true);
   }
   if (rule.frame) return body(behindGlass(drawing, rule.frame), true);
+  if (id === "rooftop-chad-helipad") {
+    const flat = { drawing, finish: "concrete", mesh: helipad(drawing.width / 1000) } as const;
+    return { ...paper(drawing, flat.finish), flat };
+  }
   return paper(drawing, kind === "whiteboard" ? "whitePlastic" : "paper");
 }
 
+const WORK = { face: "screen", drawings: DESK_SCREENS, glow: SCREEN.glow };
+const WHITE = { face: "board", drawings: WORK_BOARDS, glow: undefined };
+/** The furniture that would be dark or blank without a drawing of its own. */
+const FILLED: Readonly<Record<string, typeof WORK | typeof WHITE>> = {
+  monitor: WORK,
+  laptop: WORK,
+  whiteboardframe: WHITE,
+  rollingboard: WHITE,
+  noticeboard: { face: "board", drawings: NOTICE_BOARDS, glow: undefined },
+};
+
 export function furnishingBody({ model, text, screen, rule }: Furnishing): Body {
   if (screen === undefined) return body(furniture(model, text), isHung(model));
-  const drawing = AMBIENT[screen];
+  const filled = FILLED[model];
+  const drawing = (filled?.drawings ?? AMBIENT)[screen];
   if (!drawing) throw new Error(`no screen ${screen}`);
-  return body(television(resized(drawing, rule.scale ?? 1)), true);
+  if (!filled) return body(television(resized(drawing, rule.scale ?? 1)), true);
+  const made = withSheet(model, filled.face, drawing, filled.glow);
+  // What the maker had painted there, the cork, would only take room below ours.
+  return body({ ...made, sheets: made.sheets.slice(-1) }, isHung(model));
 }

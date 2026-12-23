@@ -1,4 +1,5 @@
 /** What the placement hands to the drawing: every prop and every piece of furniture, in world space. */
+import type { MeshData } from "@vektor/engine";
 import type { Prop } from "@vektor/incidents";
 import type { AreaId, V3 } from "../building/plan";
 import type { Finish } from "./finish";
@@ -9,6 +10,8 @@ export interface Flat {
   drawing: Drawing;
   finish: Finish;
   glow?: number;
+  /** Where the sheet is not the drawing's whole rectangle. */
+  mesh?: MeshData;
 }
 
 export interface Placed {

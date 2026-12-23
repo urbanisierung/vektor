@@ -3,8 +3,11 @@ import type { Prop } from "@vektor/incidents";
 import { PACKS } from "@vektor/incidents/packs";
 import { drawingOf, pageDrawing } from "./drawing";
 import { FIGURE_SAMPLES } from "./paper/figures";
+import { NOTICE_BOARDS } from "./paper/noticeboards";
 import { PAPER_SAMPLES } from "./paper/papers";
 import { SCREEN_SAMPLES } from "./paper/screens";
+import { WORK_BOARDS } from "./paper/workboards";
+import { DESK_SCREENS } from "./paper/workscreens";
 import type { Drawing } from "./types";
 
 export const ALL_PROPS: readonly Prop[] = PACKS.flatMap((pack) => [
@@ -19,6 +22,9 @@ export const SAMPLES: Readonly<Record<string, Drawing>> = {
   ...PAPER_SAMPLES,
   ...FIGURE_SAMPLES,
   ...SCREEN_SAMPLES,
+  ...Object.fromEntries(Object.entries(DESK_SCREENS).map(([n, d]) => [`desk-${n}`, d])),
+  ...Object.fromEntries(Object.entries(WORK_BOARDS).map(([n, d]) => [`board-${n}`, d])),
+  ...Object.fromEntries(Object.entries(NOTICE_BOARDS).map(([n, d]) => [`cork-${n}`, d])),
   ...Object.fromEntries(
     ALL_PROPS.flatMap((p) => {
       const drawing = drawingOf(p);

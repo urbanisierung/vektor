@@ -103,9 +103,13 @@ export interface Furnishing {
   model: string;
   rule: Rule;
   text?: string;
-  /** What a television shows: a key of `AMBIENT`. */
+  /** What its screen or board shows: a key of the drawings that `bodies.ts` has for its model. */
   screen?: string;
 }
+export const showing = (screen: string, furnishing: Furnishing): Furnishing => ({
+  ...furnishing,
+  screen,
+});
 export const put = (name: string, model: string, rule: Rule, text?: string): Furnishing => ({
   name,
   model,

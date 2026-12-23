@@ -113,7 +113,8 @@ export function createPropsWorld(
     const own = [...(item.model?.sheets ?? [])];
     if (item.flat) {
       const { drawing } = item.flat;
-      own.push({ ...item.flat, mesh: panel(drawing.width / 1000, drawing.height / 1000) });
+      const mesh = item.flat.mesh ?? panel(drawing.width / 1000, drawing.height / 1000);
+      own.push({ ...item.flat, mesh });
     }
     for (const { mesh, drawing, finish, glow } of own) {
       const world = moved(mesh, item.matrix);

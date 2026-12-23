@@ -25,6 +25,8 @@ export const FINISHES = {
   darkSteel: plain(0.12, 0.12, 0.13, 0.45, 1),
   brass: plain(0.75, 0.52, 0.2, 0.32, 1),
   aluminium: plain(0.72, 0.73, 0.74, 0.42, 1),
+  /** As the roof's floor, where paint lies on it. */
+  concrete: plain(0.26, 0.256, 0.248, 0.9),
   oak: plain(0.36, 0.21, 0.1, 0.55),
   darkWood: plain(0.1, 0.05, 0.028, 0.5),
   fabric: plain(0.055, 0.06, 0.075, 0.95),

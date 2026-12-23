@@ -1,6 +1,6 @@
 /** Furniture and clutter of the upper floor and the roof. */
 import type { AreaId } from "../building/plan";
-import { floor, type Furnishing, on, put, stuck, wall } from "./rules";
+import { floor, type Furnishing, on, put, showing, stuck, wall } from "./rules";
 
 /** Chairs around the long table of the war room, each pushed back as its owner left it. */
 const WAR_CHAIRS = [
@@ -19,14 +19,14 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("shelf-binder-2", "binder", on("shelf", -0.29, 0, { face: "board-2", turn: -3 })),
     put("shelf-radio", "router", on("shelf", 0.2, 0, { face: "board-1" })),
     put("shelf-drinks", "energydrinks", on("shelf", 0.3, 0, { face: "board-2" })),
-    put("board", "whiteboardframe", wall("south", -25, 1.55)),
+    showing("daysWithout", put("board", "whiteboardframe", wall("south", -25, 1.55))),
     put("desk-1", "desk", floor(-25.4, 6.4, 90)),
-    put("desk-1-screen", "monitor", on("desk-1", -0.35, 0.18, { turn: 5 })),
-    put("desk-1-screen-2", "monitor", on("desk-1", 0.27, 0.18, { turn: -7 })),
+    showing("yaml", put("desk-1-screen", "monitor", on("desk-1", -0.35, 0.18, { turn: 5 }))),
+    showing("manPage", put("desk-1-screen-2", "monitor", on("desk-1", 0.27, 0.18, { turn: -7 }))),
     put("desk-1-keyboard", "keyboard", on("desk-1", -0.1, -0.16)),
     put("desk-1-chair", "officechair", floor(-24.4, 6.4, -80)),
     put("desk-2", "desk", floor(-25.4, 9.6, 90)),
-    put("desk-2-screen", "monitor", on("desk-2", 0, 0.18, { turn: 2 })),
+    showing("browser", put("desk-2-screen", "monitor", on("desk-2", 0, 0.18, { turn: 2 }))),
     put("desk-2-keyboard", "keyboard", on("desk-2", 0, -0.14)),
     put("desk-2-phone", "deskphone", on("desk-2", 0.58, 0.05, { turn: -12 })),
     put("desk-2-chair", "officechair", floor(-24.4, 9.7, -110)),
@@ -64,7 +64,7 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("sofa-2", "beanbag", floor(-26.4, 21.4, 190)),
     put("corner-chair", "brokenchair", floor(-29.05, 15, 45)),
     put("printer", "printer", floor(-9.2, 21.5, 180)),
-    put("table-laptop", "laptop", on("table-4", -0.3, 0, { turn: 14 })),
+    showing("videocall", put("table-laptop", "laptop", on("table-4", -0.3, 0, { turn: 14 }))),
     put("table-mug", "mug", on("table-1", 0.3, 0.1)),
     put("table-mug-2", "mugstack", on("table-6", 0.55, 0.1)),
     put("table-papers", "paperstack", on("table-5", -0.4, 0.05)),
@@ -116,24 +116,24 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("shelf-globe", "snowglobe", on("shelf", 0.3, 0, { face: "board-3" })),
     put("shelf-box", "box", on("shelf", 0.2, 0, { face: "board-0", turn: 0 })),
     put("shelf-plush", "plushtoaster", on("shelf", -0.25, 0, { face: "board-1" })),
-    put("board", "rollingboard", floor(20.4, 13.5, 180, { spot: "board" })),
+    showing("agenda", put("board", "rollingboard", floor(20.4, 13.5, 180, { spot: "board" }))),
     // Beside the laptop: the player's own table.
     put("home", "desk", floor(25.41, 10.95, 180)),
     put("home-chair", "officechair", floor(25.4, 9.9, 20)),
-    put("home-laptop", "laptop", on("home", -0.4, 0.05, { turn: 168 })),
+    showing("chat", put("home-laptop", "laptop", on("home", -0.4, 0.05, { turn: 168 }))),
     put("home-mouse", "mouse", on("home", 0.2, -0.1, { turn: -8 })),
     put("home-keyboard", "keyboard", on("home", 0.52, -0.12, { turn: 3 })),
-    put("home-screen", "monitor", on("home", 0.45, 0.2, { turn: -4 })),
+    showing("inbox", put("home-screen", "monitor", on("home", 0.45, 0.2, { turn: -4 }))),
     // Marvin's.
     put("marvin", "desk", floor(27.6, 10.95, 180)),
-    put("marvin-screen", "monitor", on("marvin", 0.1, 0.18, { turn: 4 })),
+    showing("calendar", put("marvin-screen", "monitor", on("marvin", 0.1, 0.18, { turn: 4 }))),
     put("marvin-keyboard", "keyboard", on("marvin", 0.1, -0.16, { turn: -3 })),
     put("marvin-lamp", "lamp", on("marvin", -0.58, 0.15)),
     put("marvin-army", "duckarmy", on("marvin", 0.56, -0.12, { turn: -10 })),
     put("marvin-chair", "officechair", floor(27.6, 9.8, 25)),
     // Kevin's, since 2021.
     put("third", "desk", floor(22.55, 10.95, 180)),
-    put("third-screen", "monitor", on("third", 0.45, 0.2, { turn: 12 })),
+    showing("updater", put("third-screen", "monitor", on("third", 0.45, 0.2, { turn: 12 }))),
     put("third-plant", "deadplant", on("third", -0.58, 0.18)),
     put("plant", "plant", floor(29.1, 13.4, 0)),
     put("bin", "trashbin", floor(24.0, 11.9, 0)),
@@ -155,7 +155,7 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     // Bob sits with his back to the wall. Of course.
     put("bob", "desk", floor(18, -4.3, 90)),
     put("bob-chair", "officechair", floor(19.1, -4.3, -85)),
-    put("bob-screen", "monitor", on("bob", 0.42, 0.05, { turn: -10 })),
+    showing("lockScreen", put("bob-screen", "monitor", on("bob", 0.42, 0.05, { turn: -10 }))),
     put("bob-keyboard", "keyboard", on("bob", 0.4, -0.24)),
     put("bob-tray", "lettertray", on("bob", -0.58, 0.1, { turn: 180 })),
     put("counter", "sideboard", floor(15.9, -4.4, -90)),
@@ -175,7 +175,7 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("shelf-plant", "bonsai", on("shelf", -0.3, 0, { face: "board-1", turn: 0 })),
     put("shelf-box", "box", on("shelf", 0.2, 0, { face: "board-0", turn: 0 })),
     put("shelf-bottle", "waterbottle", on("shelf", 0.2, 0, { face: "board-1" })),
-    put("board", "rollingboard", floor(19.55, -8, -90, { spot: "board" })),
+    showing("doNotErase", put("board", "rollingboard", floor(19.55, -8, -90, { spot: "board" }))),
     put("antenna", "easel", floor(4.4, -12.6, 10)),
     put("ladder", "ladder", floor(5.8, -13.2, 80)),
     put("crate", "box", floor(-6.6, -13.3, 12)),
@@ -193,7 +193,7 @@ export const UPPER: Partial<Record<AreaId, readonly Furnishing[]>> = {
     put("plant-2", "stagingplant", floor(28.9, -1.4, 0)),
     put("sideboard", "sideboard", floor(5.4, -1.6, 0)),
     put("sideboard-phone", "deskphone", on("sideboard", 0.3, 0)),
-    put("board", "noticeboard", wall("north", 8, 1.55)),
+    showing("menu", put("board", "noticeboard", wall("north", 8, 1.55))),
     put("cooler", "watercooler", floor(18.6, 1.7, 180)),
     put("bin", "trashbin", floor(19.4, 1.7, 180)),
     put("extinguisher", "fireextinguisher", floor(-10.4, 1.8, 180)),
