@@ -98,7 +98,10 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
       server.handle(method, path, headers, body),
   );
   followDefinitions(store);
-  const loop = new Loop(store, controllers({ store, objects, events }));
+  const loop = new Loop(
+    store,
+    controllers({ store, objects, events, usage: (pod) => kubelet.usage(pod) }),
+  );
 
   const cluster: Cluster = {
     get now() {
@@ -149,6 +152,7 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
     changes: (revision) => store.changed(revision),
 
     dial: (from, host, port, message) => network.dial(from, host, port, message),
+    hops: () => network.hops(),
     exec(pod, container, argv, stdin) {
       const { kind, namespace, name } = parseRef(objects, pod);
       const found = store.get(kind.singular, namespace, name);
@@ -165,6 +169,7 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
       const found = objects.read(kind, namespace, name);
       return kubelet.logOf(found, container, previous).lines.map((l) => l.text);
     },
+    host: (node) => (store.get("node", "", node) ? kubelet.host(node) : undefined),
   };
   for (const manifest of [...BOOTSTRAP, ...manifests]) cluster.apply(manifest);
   return cluster;

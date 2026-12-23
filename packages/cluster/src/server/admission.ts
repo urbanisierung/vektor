@@ -4,6 +4,7 @@ import type { Kind } from "../store/kinds";
 import type { Store } from "../store/store";
 import { quantity } from "../util/quantity";
 import { forbidden, notFound, StatusError } from "./errors";
+import { limitRanges } from "./limits";
 import { checkQuota } from "./quota";
 
 type Check = (store: Store, kind: Kind, object: Manifest, old?: Manifest) => void;
@@ -58,12 +59,13 @@ const quota: Check = (store, kind, object, old) => {
   if (kind.namespaced && !old && kind.singular !== "event") checkQuota(store, kind, object);
 };
 
-/** In this order. More of them go here: LimitRange, webhooks, pod security. */
+/** In this order. More of them go here: webhooks, pod security. */
 const CHECKS: readonly Check[] = [
   namespaceExists,
   accountExists,
   priorityExists,
   volumeGrows,
+  limitRanges,
   quota,
 ];
 

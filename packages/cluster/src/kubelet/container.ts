@@ -31,6 +31,8 @@ export interface Surroundings {
   world: World;
   volumes: ReadonlyMap<string, Volume>;
   target(slot: Slot): Target;
+  /** The files of the node below `path`, for a hostPath volume; undefined when there are none. */
+  hostFiles?(path: string): Record<string, string> | undefined;
   /** `command`: that of the pod, in place of the image's own. */
   appOf(image: Image, command: readonly string[] | undefined): App;
   /** Whether the container has this program. */
@@ -41,6 +43,8 @@ export interface Surroundings {
 export class Slot {
   spec: Json;
   readonly init: boolean;
+  /** Added by `kubectl debug`: never restarted, no part of the pod's phase. */
+  readonly ephemeral: boolean;
   process: Process | undefined;
   /** `state` and `lastState` of the status. */
   state: Json = { waiting: { reason: "ContainerCreating" } };
@@ -54,7 +58,8 @@ export class Slot {
   exitCode: number | undefined;
   /** The status needs writing. */
   dirty = true;
-  private id: string | undefined;
+  /** With "containerd://", as in the status. */
+  id: string | undefined;
   /** Seconds that this restart waits, and that the next one will. */
   private delay = 0;
   private backoff = 0;
@@ -67,10 +72,11 @@ export class Slot {
   private limit = Infinity;
   private readonly around: Surroundings;
 
-  constructor(around: Surroundings, spec: Json, init: boolean) {
+  constructor(around: Surroundings, spec: Json, init: boolean, ephemeral = false) {
     this.around = around;
     this.spec = spec;
     this.init = init;
+    this.ephemeral = ephemeral;
     if (init) this.state = { waiting: { reason: "PodInitializing" } };
   }
 
@@ -83,7 +89,12 @@ export class Slot {
 
   private event(type: "normal" | "warning", reason: string, message: string): void {
     const { events, world, node } = this.around;
-    const field = `spec.${this.init ? "initContainers" : "containers"}{${this.spec.name}}`;
+    const list = this.ephemeral
+      ? "ephemeralContainers"
+      : this.init
+        ? "initContainers"
+        : "containers";
+    const field = `spec.${list}{${this.spec.name}}`;
     events[type](world.pod(), reason, message, { component: "kubelet", host: node }, field);
   }
 
@@ -110,6 +121,19 @@ export class Slot {
         `Back-off restarting failed container ${this.spec.name} in pod ${name}_${namespace}(${String(uid)})`,
       );
     }
+  }
+
+  /** The application alone, as when no kubelet looks. */
+  coast(): void {
+    const { process } = this;
+    if (!process) return;
+    process.app.tick?.(process);
+    this.settle(process);
+  }
+
+  /** The process is gone without anybody having seen it end. */
+  lose(): void {
+    if (this.process) this.end(this.process, 255, "Unknown");
   }
 
   /** False while the image is not there. */
@@ -295,7 +319,11 @@ export class Slot {
         containerID: this.id,
       },
     };
-    const policy = this.sidecar ? "Always" : this.around.world.pod()["spec"].restartPolicy;
+    const policy = this.sidecar
+      ? "Always"
+      : this.ephemeral
+        ? "Never"
+        : this.around.world.pod()["spec"].restartPolicy;
     // An init container that is done stays done.
     const again =
       this.init && !this.sidecar
@@ -310,6 +338,20 @@ export class Slot {
     this.delay = this.backoff;
     this.next = this.now + (this.delay || 1);
     this.backoff = Math.min(MOST_BACKOFF, this.backoff * 2 || 10);
+  }
+
+  /** The first process ends by itself: somebody typed `exit` into it. */
+  quit(code: number): void {
+    const { process } = this;
+    if (process) this.end(process, code, code === 0 ? "Completed" : "Error");
+  }
+
+  /** What runs as the first process. */
+  get argv(): string[] {
+    const { process, spec } = this;
+    if (!process) return [];
+    const command = [...(process.command ?? []), ...process.args];
+    return command.length || !spec.stdin ? command : ["sh"];
   }
 
   /** For a deleted pod, or a changed image. */
@@ -331,7 +373,7 @@ export class Slot {
       imageID: this.id ? `${full}@sha256:${digest}` : "",
       lastState: this.last,
       name,
-      ready: this.sidecar || !this.init ? this.ready : this.exitCode === 0,
+      ready: this.ephemeral ? false : this.sidecar || !this.init ? this.ready : this.exitCode === 0,
       restartCount: this.restarts,
       started: this.started,
       state: this.state,

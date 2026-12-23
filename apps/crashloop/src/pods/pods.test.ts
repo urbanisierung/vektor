@@ -1,73 +1,58 @@
 import type { Manifest } from "@vektor/cluster";
 import { expect, test } from "vite-plus/test";
-import { MAX_PODS, PodFloor } from "./floor";
-import { podState, PodState } from "./state";
+import { PodState, podState, restartsOf, severity } from "./state";
+import { shortName } from "./units";
 
-const pod = (name: string, status: object = {}, metadata: object = {}): Manifest => ({
+const pod = (status: object = {}, metadata: object = {}, nodeName = "node-1"): Manifest => ({
   apiVersion: "v1",
   kind: "Pod",
-  metadata: { name, namespace: "console", ...metadata },
-  status,
+  metadata: { name: "a", namespace: "console", ...metadata },
+  spec: { containers: [{ name: "a" }], ...(nodeName && { nodeName }) },
+  status: { phase: "Pending", ...status },
 });
-const container = (state: object, ready = false): object => ({
+const container = (state: object, more: object = {}): object => ({
   phase: "Running",
-  containerStatuses: [{ ready, state }],
+  containerStatuses: [{ name: "a", ready: false, restartCount: 0, state, ...more }],
 });
+const waiting = (reason: string, more?: object): Manifest =>
+  pod(container({ waiting: { reason } }, more));
 
 test("a pod's state is what a person would call it", () => {
-  expect(podState(pod("a"))).toBe(PodState.pending);
-  expect(podState(pod("a", container({ running: {} }, true)))).toBe(PodState.running);
-  expect(podState(pod("a", container({ running: {} })))).toBe(PodState.pending);
-  expect(podState(pod("a", container({ waiting: { reason: "ContainerCreating" } })))).toBe(
-    PodState.pending,
+  expect(podState(pod({}, {}, ""))).toBe(PodState.homeless);
+  expect(podState(waiting("ContainerCreating"))).toBe(PodState.creating);
+  expect(podState(waiting("ContainerCreating"), 60)).toBe(PodState.incomplete);
+  expect(podState(pod(container({ running: {} })))).toBe(PodState.starting);
+  expect(podState(pod(container({ running: {} }, { ready: true })))).toBe(PodState.running);
+  expect(podState(waiting("ErrImagePull"))).toBe(PodState.imageless);
+  expect(podState(waiting("CreateContainerConfigError"))).toBe(PodState.incomplete);
+  expect(podState(waiting("CrashLoopBackOff"))).toBe(PodState.crash);
+  expect(
+    podState(waiting("CrashLoopBackOff", { lastState: { terminated: { reason: "OOMKilled" } } })),
+  ).toBe(PodState.bloated);
+  expect(podState(pod(container({ terminated: { exitCode: 137, reason: "OOMKilled" } })))).toBe(
+    PodState.bloated,
   );
-  for (const reason of ["CrashLoopBackOff", "ImagePullBackOff", "CreateContainerConfigError"])
-    expect(podState(pod("a", container({ waiting: { reason } })))).toBe(PodState.crash);
-  expect(podState(pod("a", container({ terminated: { exitCode: 137 } })))).toBe(PodState.crash);
-  expect(podState(pod("a", { phase: "Succeeded" }))).toBe(PodState.done);
-  expect(podState(pod("a", { phase: "Failed" }))).toBe(PodState.crash);
-  expect(podState(pod("a", { phase: "Running" }, { deletionTimestamp: "now" }))).toBe(
+  expect(podState(pod(container({ terminated: { exitCode: 1, reason: "Error" } })))).toBe(
+    PodState.crash,
+  );
+  expect(podState(pod({ phase: "Succeeded" }))).toBe(PodState.done);
+  expect(podState(pod({ phase: "Failed", reason: "Evicted" }))).toBe(PodState.failed);
+  expect(podState(pod({ phase: "Running" }, { deletionTimestamp: "now" }))).toBe(
     PodState.terminating,
   );
 });
 
-test("pods grow, keep their place, and vanish", () => {
-  const floor = new PodFloor();
-  floor.take([pod("a"), pod("b")], []);
-  floor.update(0.25);
-  const b = floor.get("console/pod/b")!;
-  expect(b.size).toBe(0.5);
-  const at = [...b.at];
-  floor.take([], ["console/pod/a"]);
-  floor.update(1);
-  expect(floor.count).toBe(1);
-  expect(floor.pods.filter(Boolean)).toEqual([b]);
-  floor.take([pod("b", container({ running: {} }, true)), pod("c")], []);
-  expect(b.state).toBe(PodState.running);
-  expect([...b.at]).toEqual(at);
-  // The newcomer takes the free place, not the one of b.
-  expect(floor.get("console/pod/c")!.slot).toBe(0);
+test("only what will not mend itself counts as broken", () => {
+  expect(severity(PodState.running)).toBe(0);
+  expect(severity(PodState.starting)).toBe(1);
+  expect(severity(PodState.imageless)).toBe(2);
+  expect(severity(PodState.homeless)).toBe(2);
 });
 
-test("a pod of the same name gets a place of its own while the old one shrinks", () => {
-  const floor = new PodFloor();
-  floor.take([pod("db-0")], []);
-  floor.update(1);
-  floor.take([pod("db-0")], ["console/pod/db-0"]);
-  expect(floor.get("console/pod/db-0")!.slot).toBe(1);
-  floor.update(1);
-  expect(floor.pods.filter(Boolean).length).toBe(1);
-});
-
-test("too many pods do no harm, and a still floor stays clean", () => {
-  const floor = new PodFloor();
-  floor.take(
-    Array.from({ length: MAX_PODS + 5 }, (_, i) => pod(`p${i}`)),
-    [],
-  );
-  expect(floor.count).toBe(MAX_PODS);
-  floor.update(1);
-  floor.dirty = false;
-  floor.update(1);
-  expect(floor.dirty).toBe(false);
+test("restarts and names", () => {
+  expect(restartsOf(waiting("CrashLoopBackOff", { restartCount: 4 }))).toBe(4);
+  expect(restartsOf(pod())).toBe(0);
+  expect(shortName("console-backend-52npk5vxhr-hzngg")).toBe("hzngg");
+  expect(shortName("toast-engine-2")).toBe("2");
+  expect(shortName("lonely")).toBe("lonely");
 });

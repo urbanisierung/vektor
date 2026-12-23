@@ -33,22 +33,42 @@ try {
     GPUQueue.prototype.submit = function (list) {
       if (window.drawing) submit.call(this, list);
     };
+    // A canvas picture that is never drawn keeps the browser's compositor busy: hand out a spare one.
+    const current = GPUCanvasContext.prototype.getCurrentTexture;
+    const configure = GPUCanvasContext.prototype.configure;
+    let config;
+    let spare;
+    GPUCanvasContext.prototype.configure = function (c) {
+      config = c;
+      configure.call(this, c);
+    };
+    GPUCanvasContext.prototype.getCurrentTexture = function () {
+      if (window.drawing) return current.call(this);
+      const { width, height } = this.canvas;
+      if (spare?.width !== width || spare.height !== height)
+        spare = config.device.createTexture({
+          size: [width, height],
+          format: config.format,
+          usage: config.usage ?? GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+      return spare;
+    };
   });
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&fixed`);
-  await page.click("#hud .menu .play", { timeout: 60_000 });
+  // By key, not by mouse: a late mouse movement would turn the player away from the desk.
+  await page.locator("#hud .menu .play").press("Enter", { timeout: 60_000 });
   const screen = page.locator(".machine .xterm-rows");
   // The desk is in front of the player; walk until the hint shows.
   await page.keyboard.down("KeyW");
+  // Polls by time: the browser gives very few animation frames in the first half minute.
   await page.waitForFunction(
     () => /terminal/.test(document.querySelector(".hint")?.textContent),
     null,
-    {
-      timeout: 20_000,
-    },
+    { timeout: 60_000, polling: 200 },
   );
   await page.keyboard.up("KeyW");
   await page.keyboard.press("KeyE");
-  await screen.waitFor({ timeout: 20_000 });
+  await screen.waitFor({ timeout: 60_000 });
   check(true, "walked to the laptop and opened it");
 
   const type = async (line, wanted) => {
@@ -58,7 +78,7 @@ try {
       .waitForFunction(
         (text) => new RegExp(text).test(document.querySelector(".machine .xterm-rows").textContent),
         wanted,
-        { timeout: 60_000 },
+        { timeout: 60_000, polling: 200 },
       )
       .then(() => true)
       .catch(() => false);

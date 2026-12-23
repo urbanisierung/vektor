@@ -105,6 +105,30 @@ test("changes arrive four times a second, deletions too", async () => {
   expect(heard).toHaveBeenCalledTimes(2);
 });
 
+test("what moves in the cluster is told once a second", async () => {
+  const { page, worker } = ports();
+  const flows = [{ from: "a/pod/b", via: null, to: null, ok: false, count: 1 }];
+  stops.push(
+    serve(worker, () => ({
+      cluster: standInCluster(BASELINE),
+      terminal: (id) => standInTerminal("you", id),
+      watch: (tell) => () => tell({ trips: [], flows }),
+    })),
+  );
+  const client = createClient(page);
+  await client.ready;
+  const heard = vi.fn();
+  const stop = client.onTraffic(heard);
+  vi.advanceTimersByTime(2000);
+  await settle();
+  expect(heard).toHaveBeenCalledTimes(2);
+  expect(heard).toHaveBeenLastCalledWith({ trips: [], flows });
+  stop();
+  vi.advanceTimersByTime(1000);
+  await settle();
+  expect(heard).toHaveBeenCalledTimes(2);
+});
+
 test("an object that is made again between two looks stays", () => {
   const view = createView();
   const pod: Manifest = { apiVersion: "v1", kind: "Pod", metadata: { name: "a", namespace: "b" } };

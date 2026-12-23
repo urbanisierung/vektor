@@ -1,6 +1,7 @@
 import type { Container, Output } from "../../api";
 import { err, goError } from "../lib";
 import type { Data, Result, Table, Value } from "./sql";
+import { databaseSize, sizePretty, totalSize } from "./storage";
 
 /** Runs one statement, or throws with the message for the terminal. */
 type Ask = (sql: string) => Result;
@@ -52,21 +53,24 @@ export const CATALOG = "\\catalog";
 function backslash(line: string, data: Data, database: string): string {
   const [name = "", of] = line.trim().replace(/;$/, "").split(/\s+/);
   const { tables, owner } = data.databases[database]!;
+  const more = name.endsWith("+");
+  const sized = (size: number): string[] => (more ? [sizePretty(size)] : []);
+  const head = more ? ["Size"] : [];
   switch (name.replace(/\+$/, "")) {
     case "\\l":
       return table(
-        ["Name", "Owner", "Encoding", "Collate"],
+        ["Name", "Owner", "Encoding", "Collate", ...head],
         Object.entries(data.databases)
           .toSorted()
-          .map(([n, d]) => [n, d.owner, "UTF8", "en_US.utf8"]),
+          .map(([n, d]) => [n, d.owner, "UTF8", "en_US.utf8", ...sized(databaseSize(data, n))]),
         "List of databases",
       );
     case "\\dt": {
       const names = Object.keys(tables).toSorted();
       if (names.length === 0) return "Did not find any tables.\n";
       return table(
-        ["Schema", "Name", "Type", "Owner"],
-        names.map((n) => ["public", n, "table", owner]),
+        ["Schema", "Name", "Type", "Owner", ...head],
+        names.map((n) => ["public", n, "table", owner, ...sized(totalSize(tables[n]!))]),
         "List of tables",
       );
     }
@@ -103,7 +107,7 @@ function backslash(line: string, data: Data, database: string): string {
 }
 
 const HELP =
-  "The statements of this psql: SELECT, INSERT, UPDATE, DELETE, TRUNCATE, ALTER USER … PASSWORD. Also \\l \\dt \\d \\du \\q\n";
+  "The statements of this psql: SELECT, INSERT, UPDATE, DELETE, TRUNCATE, VACUUM, CHECKPOINT, ALTER USER … PASSWORD. Also \\l \\dt \\d \\du \\q\n";
 
 interface Options {
   host: string | undefined;

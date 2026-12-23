@@ -244,7 +244,11 @@ const monitoring = new Space("monitoring", { team: "sre" })
     mounts: { "/loki": "volume/50Gi" },
     ready: "/ready",
   })
-  .daemon("node-exporter", { image: "quay.io/prometheus/node-exporter:v1.10.2", port: 9100 })
+  .daemon("node-exporter", {
+    image: "quay.io/prometheus/node-exporter:v1.10.2",
+    port: 9100,
+    everywhere: true,
+  })
   .ingress("grafana", `grafana.${DOMAIN}`, "grafana", 3000);
 
 const edge = new Space("ingress-nginx", { team: "platform" }).deployment(
@@ -296,8 +300,13 @@ const system = new Space("kube-system")
   .daemon("kube-proxy", {
     image: "registry.k8s.io/kube-proxy:v1.38.0",
     priority: "system-node-critical",
+    everywhere: true,
   })
-  .daemon("cni", { image: "quay.io/cilium/cilium:v1.19.1", priority: "system-node-critical" })
+  .daemon("cni", {
+    image: "quay.io/cilium/cilium:v1.19.1",
+    priority: "system-node-critical",
+    everywhere: true,
+  })
   .deployment("metrics-server", {
     image: "registry.k8s.io/metrics-server/metrics-server:v0.8.1",
     port: 4443,
@@ -315,7 +324,12 @@ export const NODES = ["control-1", "node-1", "node-2", "node-3", "node-4", "node
 
 const nodes = NODES.map((name) => {
   const control = name.startsWith("control");
-  const size = { cpu: control ? "4" : "8", memory: control ? "8Gi" : "16Gi", pods: "110" };
+  const size = {
+    cpu: control ? "4" : "8",
+    "ephemeral-storage": "100Gi",
+    memory: control ? "8Gi" : "16Gi",
+    pods: "110",
+  };
   return {
     apiVersion: "v1",
     kind: "Node",

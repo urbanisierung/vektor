@@ -1,9 +1,9 @@
 /** For the tests: an incident on a fresh cluster with the original kubectl. */
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { APPS, BASELINE, createCluster, createTerminal, PLAYER } from "@vektor/cluster";
+import { type App, APPS, BASELINE, createCluster, createTerminal, PLAYER } from "@vektor/cluster";
 import { createKubectl, type Kubectl } from "@vektor/kubectl";
-import { playIncident, type Report } from "./check";
+import { playIncident, type Report, type Stage } from "./check";
 import type { Incident } from "./format";
 
 let loading: Promise<Kubectl> | undefined;
@@ -12,22 +12,21 @@ const load = (): Promise<Kubectl> =>
     gunzipSync(readFileSync(new URL("../../kubectl/dist/kubectl.wasm.gz", import.meta.url))),
   ));
 
-export async function play(incident: Incident): Promise<Report> {
+export async function createStage(apps: readonly App[] = []): Promise<Stage> {
   const kubectl = await load();
-  return playIncident(incident, {
-    create: (apps) => {
-      const cluster = createCluster({ apps: [...APPS, ...apps], manifests: BASELINE });
-      return {
+  const cluster = createCluster({ apps: [...APPS, ...apps], manifests: BASELINE });
+  return {
+    cluster,
+    user: PLAYER,
+    terminal: (at) =>
+      createTerminal({
         cluster,
-        user: PLAYER,
-        terminal: (at) =>
-          createTerminal({
-            cluster,
-            kubectl,
-            user: at === "admin" ? "admin" : PLAYER,
-            host: at === "admin" ? "control-1" : at,
-          }),
-      };
-    },
-  });
+        kubectl,
+        user: at === "admin" ? "admin" : PLAYER,
+        host: at === "admin" ? "control-1" : at,
+      }),
+  };
 }
+
+export const play = (incident: Incident): Promise<Report> =>
+  playIncident(incident, { create: createStage });

@@ -141,3 +141,38 @@ test("kubectl describes a Service whose port has no name", async () => {
   expect(out).toMatch(/Endpoints: +10\.244\.\d+\.\d+:6379/);
   expect(code).toBe(0);
 });
+
+test("tells which way a request from outside took, and where it failed", () => {
+  const c = up();
+  const visit = () => {
+    c.hops();
+    c.dial(null, `console.${DOMAIN}`, 443, http("/api/customers"));
+    return c.hops();
+  };
+  const [edge, frontend, backend, ...rest] = visit();
+  expect(edge).toMatchObject({
+    from: null,
+    via: "console/ingress/console",
+    depth: 0,
+    status: 200,
+  });
+  expect(edge!.to).toMatch(/^ingress-nginx\/pod\/ingress-nginx-controller/);
+  expect(frontend).toMatchObject({
+    from: edge!.to,
+    via: "console/service/console-frontend",
+    depth: 1,
+    status: 200,
+  });
+  expect(backend).toMatchObject({ from: frontend!.to, depth: 2, status: 200 });
+  expect(rest.map((h) => h.via)).toContain("platform/service/redis");
+  expect(rest.every((h) => h.depth === 3 && h.from === backend!.to && h.to !== null)).toBe(true);
+  expect(c.hops()).toEqual([]);
+
+  c.patch("console/service/console-backend", { spec: { selector: { app: "nobody" } } });
+  c.advance(1);
+  expect(visit().map((h) => [h.depth, h.via, h.to !== null, h.error ?? h.status])).toEqual([
+    [0, "console/ingress/console", true, 504],
+    [1, "console/service/console-frontend", true, 504],
+    [2, "console/service/console-backend", false, "timeout"],
+  ]);
+});

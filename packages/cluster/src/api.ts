@@ -53,10 +53,46 @@ export interface Cluster {
 
   /** Opens a connection as a pod, or from outside the cluster (null). DNS, Services, NetworkPolicy apply. */
   dial(from: Ref | null, host: string, port: number, message: Message): Reply;
+  /** Connections since the last call, at most the newest `MAX_HOPS`. For the 3D world. */
+  hops(): Hop[];
   /** Runs a program in a container, without a shell. The first container without `container`. */
   exec(pod: Ref, container: string | undefined, argv: readonly string[], stdin: string): Output;
   /** The log of a container; `previous` is the one before the last restart. */
   logs(pod: Ref, container?: string, previous?: boolean): string[];
+  /** The machine behind a Node, as root on it sees it. Works while the API server is down. */
+  host(node: string): NodeHost | undefined;
+}
+
+/** For `crictl`, `systemctl`, `journalctl` and an editor on a node. */
+export interface NodeHost {
+  /** Static pods are the files in /etc/kubernetes/manifests; the kubelet follows them. */
+  file(path: string): string | undefined;
+  write(path: string, text: string): void;
+  /** False when there was none. */
+  remove(path: string): boolean;
+  /** Paths of all files below a directory. */
+  files(directory: string): string[];
+  containers(): HostContainer[];
+  /** "kubelet" and "containerd". Kept in the annotation hyperloaf.example/<unit>=stopped of the Node. */
+  running(unit: string): boolean;
+  setRunning(unit: string, running: boolean): void;
+  /** What journalctl -u shows, the oldest first. */
+  journal(unit: string): string[];
+}
+
+export interface HostContainer {
+  /** 64 hex digits; crictl shows 13. */
+  id: string;
+  name: string;
+  image: string;
+  state: "Running" | "Exited";
+  /** Seconds, as in `Cluster.now`. */
+  startedAt: number;
+  attempt: number;
+  exitCode?: number;
+  pod: Ref;
+  podId: string;
+  log: string[];
 }
 
 export interface Output {
@@ -64,6 +100,25 @@ export interface Output {
   stdout: string;
   stderr: string;
 }
+
+/** A connection that somebody opened, in the order of opening. */
+export interface Hop {
+  /** A pod, or null for somebody outside the cluster. */
+  from: Ref | null;
+  host: string;
+  port: number;
+  protocol: string;
+  /** The Service, or the Ingress for a request from outside, that it went through. */
+  via: Ref | null;
+  /** The pod that it reached; null when it reached none. */
+  to: Ref | null;
+  /** 0: opened by itself. 1: opened while the last one of depth 0 was answered, and so on. */
+  depth: number;
+  /** As in `Reply`, 0 without an answer. */
+  status: number;
+  error?: Extract<Reply, { error: string }>["error"];
+}
+export const MAX_HOPS = 1000;
 
 /** What goes over a connection: HTTP, or the protocol of that system ("sql", "redis", "amqp"). */
 export interface Message {
@@ -115,6 +170,8 @@ export interface Container {
   readonly memory: Record<string, unknown>;
   /** What is on the volume that is mounted at `path`: survives with the volume. Undefined without one. */
   disk(path: string): Record<string, unknown> | undefined;
+  /** How full that volume is. Undefined without one. */
+  space(path: string): DiskSpace | undefined;
   log(line: string): void;
   /** Ends the container; the restart policy decides what follows. */
   exit(code: number): void;
@@ -124,6 +181,17 @@ export interface Container {
   dial(host: string, port: number, message: Message): Reply;
   /** The API with the pod's service account, for operators. RBAC applies. Throws `ApiError`. */
   readonly api: Pick<Cluster, "get" | "list" | "apply" | "patch" | "delete">;
+}
+
+/** In bytes. */
+export interface DiskSpace {
+  readonly size: number;
+  /** Everything on the disk: what the program wrote and files from a shell. */
+  readonly used: number;
+  /** What the program can still write: ext4 keeps 5 % for root, who may go on. */
+  readonly free: number;
+  /** Says how much the program has written, besides its files. */
+  set(used: number): void;
 }
 
 export class ApiError extends Error {
@@ -151,6 +219,10 @@ export interface ClusterOptions {
 export interface Terminal {
   /** "you@bastion:~$ " */
   readonly prompt: string;
+  /** What the machine says when somebody sits down. */
+  readonly motd?: string;
+  /** Lines typed here and before, the oldest first: for a history search. */
+  history?(): readonly string[];
   /** Runs one line, with pipes, quotes, variables, `&&`, `;`, redirections. */
   run(line: string, io?: TerminalIo): Promise<number>;
   /** Completions of the last word. */

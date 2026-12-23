@@ -18,6 +18,8 @@ interface Workload {
   account?: string;
   labels?: Record<string, string>;
   priority?: string;
+  /** Tolerates every taint, so it also runs on the control plane. */
+  everywhere?: boolean;
 }
 
 const from = (value: string): object => {
@@ -37,11 +39,20 @@ export function podTemplate(name: string, w: Workload): Manifest["spec"] {
     return { mountPath, kind, of, name: kind === "volume" ? "data" : of };
   });
   const port = w.port ?? 8080;
+  const volumes = mounts
+    .filter((m) => m.kind !== "volume")
+    .map(({ kind, of, name: volume }) => ({
+      name: volume,
+      ...(kind === "config" && { configMap: { name: of } }),
+      ...(kind === "secret" && { secret: { secretName: of } }),
+      ...(kind === "claim" && { persistentVolumeClaim: { claimName: of } }),
+    }));
   return {
     metadata: { labels: { app: name, ...w.labels } },
     spec: {
       serviceAccountName: w.account ?? "default",
       ...(w.priority && { priorityClassName: w.priority }),
+      ...(w.everywhere && { tolerations: [{ operator: "Exists" }] }),
       containers: [
         {
           name,
@@ -66,14 +77,7 @@ export function podTemplate(name: string, w: Workload): Manifest["spec"] {
           }),
         },
       ],
-      volumes: mounts
-        .filter((m) => m.kind !== "volume")
-        .map(({ kind, of, name: volume }) => ({
-          name: volume,
-          ...(kind === "config" && { configMap: { name: of } }),
-          ...(kind === "secret" && { secret: { secretName: of } }),
-          ...(kind === "claim" && { persistentVolumeClaim: { claimName: of } }),
-        })),
+      ...(volumes.length > 0 && { volumes }),
     },
   };
 }
