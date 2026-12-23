@@ -31,6 +31,8 @@ const table = {
   lineLamp: { ...LINE, ...LAMP, emissive: [16, 15, 13] },
   lineLampWarm: { ...LINE, ...LAMP, emissive: [16, 9.5, 4.2] },
   lineLampRed: { ...LINE, ...LAMP, emissive: [16, 0.5, 0.25] },
+  lineLampBlue: { ...LINE, ...LAMP, emissive: [1.2, 4, 16] },
+  lineLampGreen: { ...LINE, ...LAMP, emissive: [0.8, 14, 3] },
   // Fronts with windows, for `Shape.front`; `repeat` is a whole number of bays and storeys.
   deco: { ...DECO, baseColor: [0.56, 0.51, 0.43], emissive: ROOMS },
   decoWhite: { ...DECO, baseColor: [0.68, 0.67, 0.64], emissive: ROOMS },
