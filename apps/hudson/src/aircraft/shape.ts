@@ -236,6 +236,10 @@ function clip(poly: readonly Corner[], cut: Cut): Corner[] {
   return out;
 }
 
+const kept = (v: number, values: readonly number[]): number => {
+  const [a, b] = [values[0]!, values.at(-1)!];
+  return Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
+};
 const across = (values: readonly number[]): number =>
   Math.abs(values[values.length - 1]! - values[0]!) * 1e-4;
 
@@ -247,10 +251,6 @@ function normal(
   ts: readonly number[],
 ): V3 {
   const order = Math.sign((ss.at(-1)! - ss[0]!) * (ts.at(-1)! - ts[0]!));
-  const kept = (v: number, values: readonly number[]): number => {
-    const [a, b] = [values[0]!, values.at(-1)!];
-    return Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
-  };
   // At a pole one direction has no length: ask a little beside it. Never beyond the ends, where a section may fold back.
   for (const aside of [0, 20, -20]) {
     const [ds, dt] = [across(ss), across(ts)];
