@@ -74,7 +74,7 @@ export function createEffects(): {
           if (on && w >= 2 && wetness > 0 && speed > 1.5) {
             // A faint mist when crawling, a rooster tail at speed: more of it, thrown higher.
             const pace = Math.min(speed, 40);
-            const amount = wetness * pace * (1.2 + pace * 0.08) * dt;
+            const amount = wetness * pace * (2 + pace * 0.14) * dt;
             const up = 0.2 + pace * 0.13;
             effects.emit(ParticleKind.splash, x, y, z, vx * 0.3, up, vz * 0.3, amount);
           }

@@ -143,6 +143,8 @@ mod tests {
             let response = app.oneshot(request).await.unwrap();
             assert_eq!(response.status(), StatusCode::OK);
             assert_eq!(response.headers()["cache-control"], "no-store");
+            // The page can live on another host.
+            assert_eq!(response.headers()["access-control-allow-origin"], "*");
             assert_eq!(response.headers()["content-type"], "application/json");
             let body = to_bytes(response.into_body(), 1024).await.unwrap();
             String::from_utf8(body.to_vec()).unwrap()

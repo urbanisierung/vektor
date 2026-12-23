@@ -18,7 +18,10 @@ const DRAW_SMOKE = 0;
 const DRAW_SPARK = 16;
 const DRAW_SPLASH = 32;
 const DRAW_RAIN = 48;
+const DRAW_RAIN_SPLASH = 64;
 const DROPLETS = 24;
+/** Vertices of one rain splash: its ring, then six crown droplets. */
+const SPLASH_VERTICES = 6 * 7;
 /** `?fx=demo` runs this much ahead of the first frame, so a still shows developed smoke. */
 const PREWARM_SECONDS = 2.5;
 const PREWARM_DT = 1 / 30;
@@ -54,7 +57,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
   const emissions = buffer("emissions", queue.data.byteLength, STORAGE);
   const lists = buffer("particle lists", capacity * 3 * 4, STORAGE);
   const drops = buffer("rain", rainCount * DROP_BYTES, STORAGE);
-  const args = buffer("particle draws", 64, STORAGE | INDIRECT);
+  const args = buffer("particle draws", 80, STORAGE | INDIRECT);
   const uniform = buffer("particle sim", 32, UNIFORM);
   const cloud = buffer("smoke density", CLOUD_BYTES, STORAGE);
   const segments = buffer("skid marks", skids.data.byteLength, STORAGE);
@@ -79,7 +82,10 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
     addressModeV: "repeat",
   });
 
-  const resetArgs = new Uint32Array([6, 0, 0, 0, 6, 0, 0, 0, 6 * DROPLETS, 0, 0, 0, 6, 0, 0, 0]);
+  // Vertex and instance count of each draw; the compute passes count the instances.
+  const resetArgs = new Uint32Array(
+    [6, 6, 6 * DROPLETS, 6, SPLASH_VERTICES].flatMap((vertices) => [vertices, 0, 0, 0]),
+  );
   const simData = new ArrayBuffer(32);
   const simF = new Float32Array(simData);
   const simU = new Uint32Array(simData);
@@ -185,14 +191,14 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
     });
   const smokePipeline = puff(0);
   const splashPipeline = puff(2);
-  const streaks = (entryPoint: string): GPURenderPipeline =>
+  const streaks = (entryPoint: string, shade = "streak_fs"): GPURenderPipeline =>
     device.createRenderPipeline({
       label: entryPoint,
       layout: drawPipelineLayout,
       vertex: { module: drawModule, entryPoint },
       fragment: {
         module: drawModule,
-        entryPoint: "streak_fs",
+        entryPoint: shade,
         targets: [{ format: "rgba16float", blend: { color: add, alpha: keep }, writeMask: rgb }],
       },
       depthStencil: readDepth,
@@ -200,6 +206,7 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
   const sparkPipeline = streaks("spark_vs");
   const sprayPipeline = streaks("spray_vs");
   const rainDrawPipeline = streaks("rain_vs");
+  const rainSplashPipeline = streaks("splash_vs", "splash_fs");
 
   const compositeModule = shader("particle composite", compositeShader);
   const over: GPUBlendComponent = { srcFactor: "one", dstFactor: "one-minus-src-alpha" };
@@ -453,6 +460,8 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
         if (rainOn) {
           pass.setPipeline(rainDrawPipeline);
           pass.drawIndirect(args, DRAW_RAIN);
+          pass.setPipeline(rainSplashPipeline);
+          pass.drawIndirect(args, DRAW_RAIN_SPLASH);
         }
         pass.end();
       },

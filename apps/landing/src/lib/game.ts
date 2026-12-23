@@ -49,18 +49,15 @@ export function gameUrl(
   return `${base.replace(/\/?$/, "/")}${path}play/index.html${query && `?${query}`}`;
 }
 
-/** Whether a game server answers. A static host replies to unknown paths too, so the body counts. */
+/**
+ * Whether online play can be offered. A server on another host sleeps while nobody plays, and a visit
+ * must not wake it, so it is not asked. This host is: a static host replies to unknown paths too, so
+ * the body counts.
+ */
 export async function serverAnswers(server = "", get: typeof fetch = fetch): Promise<boolean> {
+  if (server) return true;
   const signal = AbortSignal.timeout(5000);
   try {
-    if (server) {
-      // The game takes a path here too.
-      const socket = new URL(server, location.href);
-      const url = new URL("/healthz", socket.href.replace(/^ws/, "http"));
-      // The other host sends no CORS headers. An opaque answer is enough.
-      await get(url, { mode: "no-cors", signal });
-      return true;
-    }
     const response = await get("/ws/info", { signal });
     return response.ok && "webTransport" in ((await response.json()) as object);
   } catch {

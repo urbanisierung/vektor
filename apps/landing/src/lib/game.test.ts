@@ -47,14 +47,8 @@ test("only a real game server counts as one", async () => {
   expect(await serverAnswers("", () => Promise.reject(new Error("offline")))).toBe(false);
 });
 
-test("a server on another host is asked for its health", async () => {
-  let asked = "";
-  const get = async (url: string | URL | Request) => {
-    asked = String(url);
-    return new Response();
-  };
-  expect(await serverAnswers("wss://a.test/ws", get as typeof fetch)).toBe(true);
-  expect(asked).toBe("https://a.test/healthz");
-  expect(await serverAnswers("/ws", get as typeof fetch)).toBe(true);
-  expect(asked).toBe(new URL("/healthz", location.href).href);
+test("a server on another host is not woken by a visit", async () => {
+  expect(await serverAnswers("wss://a.test/ws", () => Promise.reject(new Error("asked")))).toBe(
+    true,
+  );
 });

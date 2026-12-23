@@ -5,6 +5,7 @@ import {
   CABIN,
   cabinBase,
   cabinSide,
+  CREASES,
   edge,
   endZ,
   lean,
@@ -12,6 +13,8 @@ import {
   roof,
   side,
   SILL,
+  smooth,
+  STEP,
   TAIL,
   top,
   WHEEL_Y,
@@ -138,8 +141,20 @@ const dense = (path: readonly P2[], step = 0.05): P2[] => {
   return out;
 };
 
-const SIDE_ROWS = 18;
-const CORNER = 5;
+const SIDE_ROWS = 15;
+/** Rows of the flank from 0 to 1, with a pair on each pressed line so that it stays sharp. */
+function sideRows(z: number, low: number, shoulder: number): number[] {
+  const [b, a] = CREASES.map((line, i) => {
+    const exact = (line.y(z) - low) / (shoulder - low);
+    const free = i === 0 ? 0.45 : 0.8;
+    const t = free + (exact - free) * Math.min(1, line.on(z) * 5);
+    return Math.max(0.1 + 0.4 * i, Math.min(0.6 + 0.35 * i, t));
+  }) as [number, number];
+  // Over the wheels little height is left: the pair must not swallow its neighbours.
+  const step = Math.min(0.09, STEP / (shoulder - low));
+  return [...range(0, b - step, 6), ...range(b, a - step, 5), ...range(a, 1, 2)];
+}
+const CORNER = 4;
 const TOP_COLUMNS = 10;
 
 function shell(parts: CarParts): void {
@@ -167,7 +182,7 @@ function shell(parts: CarParts): void {
       const low = edge(z);
       const x0 = side(0.1, z);
       const shoulder = Math.max(low + 0.02, top(x0, z) - 0.075);
-      const points = range(0, 1, SIDE_ROWS).map((t): V3 => {
+      const points = sideRows(z, low, shoulder).map((t): V3 => {
         const y = low + (shoulder - low) * t;
         return [side(y, z), y, z];
       });
@@ -583,6 +598,153 @@ function cover(parts: CarParts, dir: -1 | 1, lift: number, at: (u: number, v: nu
 
 const down = (p: V3): V3 => [p[0], p[1] - 0.014, p[2]];
 
+/** Opening of a bumper: from `x0` to `x1` (each at the bottom and at the top) and in height. */
+interface Opening {
+  x0: P2;
+  x1: P2;
+}
+
+/**
+ * Bumper skin standing proud of the nose or tail, as [height, lift] from bottom to top. The openings
+ * share one band of heights and go down to the skin. `rise` lifts the lines towards the corners.
+ */
+function bumper(
+  parts: CarParts,
+  dir: -1 | 1,
+  profile: readonly P2[],
+  band: P2,
+  openings: readonly Opening[],
+  rise: number,
+): void {
+  const WALL = 0.007;
+  const DEEP = 0.004;
+  const [y0, y1] = band;
+  const liftAt = (y: number): number => {
+    const i = Math.max(
+      1,
+      profile.findIndex(([h]) => h >= y - 1e-9),
+    );
+    const [a, b] = [profile[i - 1], profile[i]] as [P2, P2];
+    return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]);
+  };
+  const ys = [
+    ...profile.map(([y]) => y).filter((y) => y < y0),
+    y0,
+    y0 + WALL,
+    ...range(y0 + WALL, y1 - WALL, 3).slice(1, -1),
+    y1 - WALL,
+    y1,
+    ...profile.map(([y]) => y).filter((y) => y > y1),
+  ];
+  const inBand = (y: number): boolean => y > y0 + 1e-6 && y < y1 - 1e-6;
+  both(parts.paint, (paint) => {
+    const wall = new Mesher();
+    const deep = new Mesher();
+    const rows = ys.map((y) => {
+      const v = Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
+      const row: { at: V3; open: boolean }[] = [];
+      let from = 0;
+      const put = (x: number, open: boolean): void => {
+        const h = y + rise * x * x;
+        const lift = open && inBand(y) ? DEEP : liftAt(y) * smooth(0.8, 0.69, x) + 0.001;
+        row.push({ at: [x, h, endZ(x, h, dir) + dir * lift], open });
+      };
+      openings.forEach(({ x0, x1 }, i) => {
+        const [a, b] = [x0[0] + (x0[1] - x0[0]) * v, x1[0] + (x1[1] - x1[0]) * v];
+        if (a > 0) {
+          for (const x of range(from, a, i === 0 ? 8 : 4))
+            if (x > from || from === 0) put(x, false);
+          put(a + WALL, true);
+        } else put(0, true);
+        for (const x of range(a > 0 ? a + WALL : 0, b - WALL, 6).slice(1)) put(x, true);
+        put(b, false);
+        from = b;
+      });
+      for (const x of range(from, 0.8, 6).slice(1)) put(x, false);
+      return row;
+    });
+    const isOpen = (r: number, c: number): boolean =>
+      inBand(ys[r] ?? 0) && rows[r]?.[c]?.open === true;
+    const corners = (r: number, c: number): number =>
+      [0, 1, 2, 3].filter((k) => isOpen(r + (k & 1), c + (k >> 1))).length;
+    const grid = rows.map((row) => row.map(({ at }) => at));
+    const only =
+      (test: (open: number) => boolean) =>
+      (r: number, c: number): boolean =>
+        test(corners(r, c));
+    skin(
+      paint,
+      grid,
+      [0, 0, dir],
+      only((n) => n === 0),
+    );
+    skin(
+      wall,
+      grid,
+      [0, 0, dir],
+      only((n) => n > 0 && n < 4),
+    );
+    skin(
+      deep,
+      grid,
+      [0, 0, dir],
+      only((n) => n === 4),
+    );
+    for (const [from, to] of [
+      [wall, parts.gloss],
+      [deep, parts.trim],
+    ] as const) {
+      to.append(from);
+      to.append(from, undefined, true);
+    }
+  });
+}
+
+/** Rod across the nose at height y, following it `lift` in front. */
+function rod(m: Mesher, x0: number, x1: number, y: number, lift: number, r: number): void {
+  const n = Math.max(3, Math.ceil(Math.abs(x1 - x0) / 0.1));
+  m.pipe(
+    range(x0, x1, n).map((x): V3 => {
+      const h = y + FRONT_RISE * x * x;
+      return lean([x, h, endZ(x, h, -1) - lift]);
+    }),
+    r,
+    4,
+  );
+}
+const FRONT_RISE = 0.05;
+
+/** Small blade on the corner of the front bumper, rising to the back. */
+function canard(m: Mesher, y: number, reach: number): void {
+  const rows = range(0, 1, 7).map((t): V3[] => {
+    const z = -2.0 + 0.24 * t;
+    const h = y + 0.05 * t * t;
+    const x = side(h, z);
+    const out = x + reach * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.75));
+    return [
+      [x - 0.015, h, z],
+      [out, h + 0.008, z],
+      [out, h + 0.002, z],
+      [x - 0.015, h - 0.006, z],
+    ];
+  });
+  for (let i = 1; i < rows.length; i++) {
+    const [a, b] = [rows[i - 1], rows[i]] as [V3[], V3[]];
+    for (const [k, out] of [
+      [0, [0, 1, 0]],
+      [1, [1, 0, 0]],
+      [2, [0, -1, 0]],
+    ] as const) {
+      m.face(
+        [a[k], a[k + 1], b[k + 1], b[k]].map((p) => lean(p as V3)),
+        out,
+      );
+    }
+  }
+  m.face((rows[0] ?? []).map(lean), [0, 0, -1]);
+  m.face((rows[rows.length - 1] ?? []).map(lean), [0, 0, 1]);
+}
+
 function nose(parts: CarParts): void {
   // Full-width black band holding twin round lamps each side.
   onEnd(parts.gloss, -1, 0.003, 44, 5, (u, v) => {
@@ -614,27 +776,69 @@ function nose(parts: CarParts): void {
       s * (0.695 + 0.035 * u),
       -0.1 + 0.06 * v + 0.01 * u,
     ]);
-    // Brake ducts.
-    onEnd(parts.trim, -1, 0.003, 8, 4, (u, v) => [
-      s * (0.52 + 0.2 * u),
-      -0.37 + (0.1 + 0.03 * u) * v,
-    ]);
+    // Brake duct: a light blade at its outer edge and two vanes.
+    onEnd(parts.headLens, -1, 0.032, 1, 6, (u, v) => {
+      const x = 0.7 - 0.012 * v + 0.007 * u;
+      return [s * x, -0.352 + FRONT_RISE * x * x + 0.1 * v];
+    });
+    for (const y of [-0.325, -0.285]) rod(parts.gloss, s * 0.5, s * 0.69, y, 0.02, 0.005);
   }
-  // Main intake with horizontal slats.
-  onEnd(parts.trim, -1, 0.002, 24, 5, (u, v) => {
-    const y = -0.38 + 0.17 * v;
-    return [(u * 2 - 1) * (0.42 - 0.07 * (1 - v)), y];
-  });
+  // Bumper: chin, wide mouth with a duct on each side, and a ledge under the lamps.
+  bumper(
+    parts,
+    -1,
+    [
+      [-0.398, 0.006],
+      [-0.392, 0.036],
+      [-0.376, 0.046],
+      [-0.212, 0.052],
+      [-0.194, 0.05],
+      [-0.187, 0.042],
+      [-0.179, 0.016],
+      [-0.166, 0.003],
+    ],
+    [-0.368, -0.228],
+    [
+      { x0: [0, 0], x1: [0.42, 0.37] },
+      { x0: [0.49, 0.455], x1: [0.725, 0.705] },
+    ],
+    FRONT_RISE,
+  );
   for (let i = 0; i < 4; i++) {
-    const y = -0.355 + i * 0.038;
-    const w = 0.37 + 0.02 * i;
-    const path = range(-w, w, 14).map((x): V3 => lean([x, y, endZ(x, y, -1) - 0.004]));
-    parts.metal.pipe(path, 0.0045, 5);
+    const w = 0.41 - 0.012 * i;
+    rod(parts.metal, -w, w, -0.345 + i * 0.031, 0.026, 0.0045);
   }
+  for (const x of [-0.27, -0.135, 0, 0.135, 0.27]) {
+    const at = (y: number): V3 => lean([x, y, endZ(x, y, -1) - 0.018]);
+    parts.trim.pipe([at(-0.366), at(-0.23)], 0.005, 3);
+  }
+  // Upper grille between the lamps, with the badge.
+  for (const y of [-0.125, -0.103, -0.081]) {
+    for (const s of [-1, 1]) rod(parts.metal, s * 0.07, s * 0.37, y, 0.007, 0.0032);
+  }
+  const badge = lean([0, -0.103, endZ(0, -0.103, -1) - 0.008]);
+  for (const s of [-1, 1]) {
+    parts.metal.prism(
+      [
+        [0, -0.022],
+        [s * 0.012, -0.022],
+        [s * 0.034, 0.022],
+        [s * 0.021, 0.022],
+      ],
+      badge,
+      [1, 0, 0],
+      [0, 1, 0],
+      0.004,
+    );
+  }
+  both(parts.trim, (m) => {
+    canard(m, -0.31, 0.05);
+    canard(m, -0.235, 0.036);
+  });
   // Splitter.
   const outline: V3[] = range(-1, 1, 30).map((t): V3 => {
     const x = t * 0.8;
-    return [x, bottom(-1.9) - 0.005, Math.max(NOSE - 0.045, -2.245 + 0.36 * Math.abs(t) ** 4)];
+    return [x, bottom(-1.9) - 0.005, Math.max(NOSE - 0.09, -2.29 + 0.38 * Math.abs(t) ** 4)];
   });
   const tail = outline.map(([x, y]): V3 => [x, y, -1.78]);
   for (let i = 1; i < outline.length; i++) {
@@ -643,11 +847,11 @@ function nose(parts: CarParts): void {
     parts.trim.face([a, b, c, d].map(down), [0, -1, 0]);
     parts.trim.face([a, b, down(b), down(a)], [a[0] * 0.3, 0, -1]);
   }
-  plate(parts, -1, -0.2);
+  plate(parts, -1, -0.2, 0.056);
 }
 
-function plate(parts: CarParts, dir: -1 | 1, y: number): void {
-  const z = lean([0, y, dir * 2.2])[2] + dir * 0.012;
+function plate(parts: CarParts, dir: -1 | 1, y: number, lift: number): void {
+  const z = lean([0, y, dir * 2.2])[2] + dir * lift;
   parts.plate.box([0, y, z], [0.23, 0.052, 0.006], 0.004);
   const text = glyphs("VK 9-26", 0.062);
   const xs = text.flat().map((p) => p[0]);
@@ -711,6 +915,25 @@ function rear(parts: CarParts): void {
     );
     parts.flame.append(turnToZ(fire, [x, -0.315, 0]));
   }
+  // Bumper with a recess for the plate, and reflectors at its corners.
+  bumper(
+    parts,
+    1,
+    [
+      [-0.236, 0.004],
+      [-0.23, 0.024],
+      [-0.215, 0.03],
+      [0.012, 0.032],
+      [0.022, 0.027],
+      [0.032, 0.003],
+    ],
+    [-0.128, 0.006],
+    [{ x0: [0, 0], x1: [0.3, 0.275] }],
+    0,
+  );
+  for (const s of [-1, 1]) {
+    onEnd(parts.brakeLens, 1, 0.034, 6, 1, (u, v) => [s * (0.5 + 0.17 * u), -0.196 + 0.016 * v]);
+  }
   // Diffuser with fins.
   onEnd(parts.trim, 1, 0.004, 30, 4, (u, v) => [(u * 2 - 1) * (0.7 - 0.06 * v), -0.375 + 0.14 * v]);
   for (const x of [-0.36, -0.18, 0, 0.18, 0.36]) {
@@ -767,7 +990,7 @@ function rear(parts: CarParts): void {
   const wing = new Mesher();
   wing.grid(ends, true);
   parts.paint.append(wing);
-  plate(parts, 1, -0.06);
+  plate(parts, 1, -0.06, 0.012);
 }
 
 /** Moves a lathe around X onto the Z axis. */
@@ -780,19 +1003,22 @@ function turnToZ(m: Mesher, at: V3): Mesher {
 function details(parts: CarParts): void {
   both(parts.trim, (m) => {
     // Door, sill and bumper shut lines, bonnet and boot gaps.
-    const shut = 0.007;
+    const shut = 0.009;
     onSide(
       m,
-      dense([
-        [-0.52, 0.17],
-        [-0.6, 0.0],
-        [-0.57, -0.28],
-        [-0.52, -0.33],
-        [0.42, -0.33],
-        [0.5, -0.25],
-        [0.56, 0.0],
-        [0.5, 0.18],
-      ]),
+      dense(
+        [
+          [-0.52, 0.17],
+          [-0.6, 0.0],
+          [-0.57, -0.28],
+          [-0.52, -0.33],
+          [0.42, -0.33],
+          [0.5, -0.25],
+          [0.56, 0.0],
+          [0.5, 0.18],
+        ],
+        0.025,
+      ),
       shut,
     );
     onSide(
@@ -857,6 +1083,15 @@ function details(parts: CarParts): void {
         [0.66, 1.98],
       ]),
       shut,
+    );
+    // Fuel flap.
+    onSide(
+      m,
+      range(0, Math.PI * 2, 18).map((a): P2 => [
+        0.93 + 0.062 * Math.cos(a),
+        0.035 + 0.062 * Math.sin(a),
+      ]),
+      0.005,
     );
     // Bonnet louvres.
     for (let i = 0; i < 5; i++) {

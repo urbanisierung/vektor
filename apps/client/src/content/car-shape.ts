@@ -96,6 +96,26 @@ export function top(x: number, z: number): number {
   return line - crown + bulge + fender + lip;
 }
 
+/** Pressed lines along the flank: height, and how strongly they show at z. */
+export const CREASES = [
+  {
+    // Rises from the front of the door to the rear one.
+    y: (z: number): number => -0.135 + 0.07 * z,
+    on: (z: number): number => smooth(-0.68, -0.42, z) * smooth(0.94, 0.72, z),
+    depth: 0.028,
+    fade: 0.19,
+  },
+  {
+    // Under the windows, over the rear wheel.
+    y: (z: number): number => 0.112 + 0.022 * z,
+    on: (z: number): number => smooth(-0.8, -0.45, z) * smooth(1.8, 1.4, z),
+    depth: 0.018,
+    fade: 0.1,
+  },
+] as const;
+/** The skin steps in over this height below a line. */
+export const STEP = 0.014;
+
 /** Half width of the skin at height y. */
 export function side(y: number, z: number): number {
   const e = round(z);
@@ -108,7 +128,16 @@ export function side(y: number, z: number): number {
   const dy = Math.max(y, WHEEL_Y) - WHEEL_Y;
   const d = Math.hypot(Math.abs(z) - AXLE, dy) - ARCH;
   const flare = 0.05 * (1 - smooth(0, 0.27, d)) + 0.026 * (1 - smooth(0.012, 0.06, d));
-  return w * s + flare * e;
+  let inset = 0;
+  for (const line of CREASES) {
+    const below = line.y(z) - y;
+    // Swells out above the line to catch the light from the ceiling, steps in, then recovers.
+    const swell = 0.4 * clamp(1 + below / 0.06) ** 2;
+    const at = below <= 0 ? -swell : lerp(-0.4, 1, below / STEP);
+    const back = clamp(1 - (below - STEP) / line.fade);
+    inset += line.on(z) * line.depth * (below < STEP ? at : back);
+  }
+  return w * s + flare * e - inset;
 }
 
 /** Leans the nose back and the tail forward with height. Applied to everything fixed to the body. */
