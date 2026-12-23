@@ -68,7 +68,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
       const session = shell.sessions.at(-1);
       if (session) {
         try {
-          return (shell.status = session.run(line, streams));
+          return (shell.status = await session.run(line, streams));
         } catch (error) {
           streams.err(`${error instanceof Error ? error.message : String(error)}\n`);
           return (shell.status = 1);

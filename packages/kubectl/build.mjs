@@ -67,6 +67,46 @@ patch(
   '\t"k8s.io/client-go/tools/remotecommand"\n',
   '\t"k8s.io/client-go/tools/remotecommand"\n\tutilexec "k8s.io/client-go/util/exec"\n\t"vektor/kubectl/host"\n',
 );
+const HOST = '\t"vektor/kubectl/host"\n';
+/** Adds our package to the imports, after one that is there. */
+const imports = (file, after) => patch(file, `\t"${after}"\n`, `\t"${after}"\n${HOST}`);
+patch(
+  `${K}/cmd/attach/attach.go`,
+  "\texec, err := createExecutor(url, config)\n",
+  "\tif done := true; done {\n\t\treturn host.Attach(url.RequestURI(), stdin, stdout, stderr, tty)\n\t}\n\texec, err := createExecutor(url, config)\n",
+);
+imports(`${K}/cmd/attach/attach.go`, "k8s.io/client-go/tools/remotecommand");
+// A server in the page would listen to nobody: Go's network in a browser is its own.
+patch(
+  `${K}/cmd/proxy/proxy.go`,
+  "func (o ProxyOptions) RunProxy() error {\n",
+  'func (o ProxyOptions) RunProxy() error {\n\tif true {\n\t\treturn errors.New("kubectl proxy does not work on this terminal: nothing here could connect to it")\n\t}\n',
+);
+patch(
+  `${K}/cmd/portforward/portforward.go`,
+  'return o.PortForwarder.ForwardPorts("POST", req.URL(), o)',
+  "return host.PortForward(req.URL().RequestURI(), o.Address, o.Ports, o.PortForwarder.(*defaultPortForwarder).Out)",
+);
+imports(`${K}/cmd/portforward/portforward.go`, "k8s.io/client-go/tools/portforward");
+patch(
+  `${K}/cmd/diff/diff.go`,
+  "\tdiff, cmd := d.getCommand(from, to)\n",
+  `	if os.Getenv("KUBECTL_EXTERNAL_DIFF") == "" {
+		text, changed := host.Diff(from, to)
+		io.WriteString(d.Out, text)
+		if changed {
+			return utilexec.CodeExitError{Err: fmt.Errorf("exit status 1"), Code: 1}
+		}
+		return nil
+	}
+	diff, cmd := d.getCommand(from, to)
+`,
+);
+patch(
+  `${K}/cmd/diff/diff.go`,
+  '\t"k8s.io/utils/exec"\n',
+  `\t"k8s.io/utils/exec"\n\tutilexec "k8s.io/client-go/util/exec"\n${HOST}`,
+);
 rmSync(join(vendor, K, "cmd/util/editor/launcher_others.go"));
 writeFileSync(
   join(vendor, K, "cmd/util/editor/launcher_others.go"),
@@ -82,6 +122,8 @@ const version = [
 ]
   .map(([name, value]) => `-X ${V}.${name}=${value}`)
   .join(" ");
+// Measured, and left out: wasm-opt -O1 takes 6 minutes for 1 % off the download; -gcflags=all=-l takes
+// 17 % off, and every command is 20 to 40 % slower.
 const wasm = join(dist, "kubectl.wasm");
 execFileSync(
   "go",

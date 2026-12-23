@@ -14,27 +14,30 @@ const shelves = (c: Cluster): void => {
   restart(c, "console-backend", "mailer");
 };
 
-const autoscaler = (name: string, max: number, current: number, desired: number, ok = true) => ({
+const autoscaler = (name: string, min: number, max: number, measured = true) => ({
   apiVersion: "autoscaling/v2",
   kind: "HorizontalPodAutoscaler",
   metadata: { name, namespace: "console" },
   spec: {
     scaleTargetRef: { apiVersion: "apps/v1", kind: "Deployment", name },
-    minReplicas: 1,
+    minReplicas: min,
     maxReplicas: max,
-  },
-  status: {
-    currentReplicas: current,
-    desiredReplicas: desired,
-    conditions: [{ type: "ScalingActive", status: ok ? "True" : "False" }],
+    metrics: measured
+      ? [
+          {
+            type: "Resource",
+            resource: { name: "cpu", target: { type: "Utilization", averageUtilization: 50 } },
+          },
+        ]
+      : [],
   },
 });
 
 /** One at ease, one at its maximum, one without metrics. */
 const dials = (c: Cluster): void => {
-  c.apply(autoscaler("console-backend", 8, 3, 5));
-  c.apply(autoscaler("console-frontend", 2, 2, 2));
-  c.apply(autoscaler("mailer", 4, 1, 1, false));
+  c.apply(autoscaler("console-backend", 1, 8));
+  c.apply(autoscaler("console-frontend", 2, 2));
+  c.apply(autoscaler("mailer", 1, 4, false));
 };
 
 const policy = (name: string, app: string, more: object) => ({

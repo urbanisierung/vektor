@@ -26,6 +26,7 @@ export const REVIEWS: Record<string, Review> = {
       ? [
           { apiGroups: ["*"], resources: ["*"], verbs: ["*"] },
           { nonResourceURLs: ["*"], verbs: ["*"] },
+          ...rules.filter((r: Json) => !r.verbs.includes("*")),
         ]
       : rules;
     return {

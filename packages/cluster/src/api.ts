@@ -170,6 +170,8 @@ export interface Container {
   readonly memory: Record<string, unknown>;
   /** What is on the volume that is mounted at `path`: survives with the volume. Undefined without one. */
   disk(path: string): Record<string, unknown> | undefined;
+  /** How full that volume is. Undefined without one. */
+  space(path: string): DiskSpace | undefined;
   log(line: string): void;
   /** Ends the container; the restart policy decides what follows. */
   exit(code: number): void;
@@ -179,6 +181,17 @@ export interface Container {
   dial(host: string, port: number, message: Message): Reply;
   /** The API with the pod's service account, for operators. RBAC applies. Throws `ApiError`. */
   readonly api: Pick<Cluster, "get" | "list" | "apply" | "patch" | "delete">;
+}
+
+/** In bytes. */
+export interface DiskSpace {
+  readonly size: number;
+  /** Everything on the disk: what the program wrote and files from a shell. */
+  readonly used: number;
+  /** What the program can still write: ext4 keeps 5 % for root, who may go on. */
+  readonly free: number;
+  /** Says how much the program has written, besides its files. */
+  set(used: number): void;
 }
 
 export class ApiError extends Error {

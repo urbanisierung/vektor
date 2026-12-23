@@ -1,6 +1,5 @@
-import { APPS, BASELINE, type Cluster, createCluster, type Manifest } from "@vektor/cluster";
+import { APPS, BASELINE, createCluster, type Manifest } from "@vektor/cluster";
 import { expect, test } from "vite-plus/test";
-import { createView } from "../cluster/view";
 import { angleOf, dialOf, stateOfDial, targetOf } from "./dials";
 
 const hpa = (name: string, status?: object, spec: object = {}): Manifest =>
@@ -17,20 +16,14 @@ const hpa = (name: string, status?: object, spec: object = {}): Manifest =>
     ...(status && { status }),
   }) as Manifest;
 
-function applied(object: Manifest) {
-  const cluster: Cluster = createCluster({ apps: APPS, manifests: BASELINE });
-  cluster.apply(object);
-  cluster.advance(2);
-  const view = createView();
-  view.take({ now: cluster.now, revision: cluster.revision, ...cluster.changes(0) });
-  return view.list("horizontalpodautoscaler")[0]!;
-}
 const active = (status: string) => ({ conditions: [{ type: "ScalingActive", status }] });
 
 test("healthy: the needles show what runs and what is wanted", () => {
-  const made = applied(
-    hpa("console-backend", { currentReplicas: 3, desiredReplicas: 4, ...active("True") }),
-  );
+  const made = hpa("console-backend", {
+    currentReplicas: 3,
+    desiredReplicas: 4,
+    ...active("True"),
+  });
   const dial = dialOf(made);
   expect(dial).toEqual({
     min: 2,
@@ -50,20 +43,33 @@ test("healthy: the needles show what runs and what is wanted", () => {
 
 test("broken: no metrics, and no room to grow", () => {
   const blind = dialOf(
-    applied(hpa("mailer", { currentReplicas: 1, desiredReplicas: 1, ...active("False") })),
+    hpa("mailer", { currentReplicas: 1, desiredReplicas: 1, ...active("False") }),
   );
   expect(blind.metrics).toBe(false);
   expect(stateOfDial(blind)).toBe("1 replica, 2 to 6, no metrics");
   // It hangs at the pin, below the start of the scale.
   expect(angleOf(blind, blind.current)).toBeGreaterThan((140 * Math.PI) / 180);
-  const full = dialOf(
-    applied(hpa("mailer", { currentReplicas: 6, desiredReplicas: 6, ...active("True") })),
-  );
+  const full = dialOf(hpa("mailer", { currentReplicas: 6, desiredReplicas: 6, ...active("True") }));
   expect(full.atMax).toBe(true);
   expect(stateOfDial(full)).toBe("6 replicas, 2 to 6, at its maximum");
 });
 
 test("a new one has no status yet, and one without minimum starts at 1", () => {
-  const dial = dialOf(applied(hpa("mailer", undefined, { minReplicas: undefined })));
+  const dial = dialOf(hpa("mailer", undefined, { minReplicas: undefined }));
   expect(dial).toMatchObject({ min: 1, current: 0, desired: 0, metrics: true, atMax: false });
+});
+
+test("the autoscaler of the cluster turns the dial", () => {
+  const cluster = createCluster({ apps: APPS, manifests: BASELINE });
+  const cpu = {
+    type: "Resource",
+    resource: { name: "cpu", target: { type: "Utilization", averageUtilization: 50 } },
+  };
+  cluster.apply(hpa("console-backend", undefined, { metrics: [cpu] }));
+  cluster.advance(90);
+  const read = () => dialOf(cluster.get("console/horizontalpodautoscaler/console-backend")!);
+  expect(read()).toMatchObject({ current: 3, metrics: true });
+  cluster.patch("kube-system/deployment/metrics-server", { spec: { replicas: 0 } });
+  cluster.advance(60);
+  expect(read()).toMatchObject({ metrics: false });
 });

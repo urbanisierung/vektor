@@ -4,7 +4,7 @@ import type { Streams, Shell } from "./shell";
 
 export interface Session {
   prompt: string;
-  run(line: string, streams: Streams): number;
+  run(line: string, streams: Streams): number | Promise<number>;
 }
 
 /** `namespace/pod/name` and the container. */
@@ -61,6 +61,9 @@ function exec(shell: Shell, target: Target, argv: string[], stdin: string, strea
   return code;
 }
 
+/** What follows when the user leaves; its result is the status. */
+export type Leave = (code: number, streams: Streams) => Promise<number>;
+
 const READERS = new Set(["cat", "df", "du", "grep", "head", "ls", "rm", "tail", "wc"]);
 
 /** At `;`, `&&`, `||` or `|`, not inside quotes: the parts, with the operators between them. */
@@ -81,7 +84,12 @@ function within(line: string, cwd: string, ls: (path: string) => { code: number 
 }
 
 /** Enters the program in the container. False when there is nothing to stay in. */
-export function enter(shell: Shell, target: Target, argv: readonly string[]): boolean {
+export function enter(
+  shell: Shell,
+  target: Target,
+  argv: readonly string[],
+  leave?: Leave,
+): boolean {
   const name = base(argv[0] ?? "");
   const pod = target.ref.slice(target.ref.lastIndexOf("/") + 1);
   if (SHELLS.has(name) && !argv.includes("-c")) {
@@ -91,22 +99,28 @@ export function enter(shell: Shell, target: Target, argv: readonly string[]): bo
       get prompt() {
         return name === "bash" ? `root@${pod}:${cwd}# ` : `${cwd} $ `;
       },
-      run(line, streams): number {
+      run(line, streams): number | Promise<number> {
         // `cd` is the shell's own, so a list with one runs here, one command after the other.
         const parts = operators(line);
         if (parts.some((p) => /^[;&]|^\|\|/.test(p)) && parts.some((p) => /^\s*cd(\s|$)/.test(p))) {
-          let status = 0;
-          for (let i = 0; i < parts.length; i += 2) {
-            const join = parts[i - 1];
-            if ((join === "&&" && status !== 0) || (join === "||" && status === 0)) continue;
-            status = this.run(parts[i]!.trim(), streams);
-          }
-          return status;
+          const each = async (): Promise<number> => {
+            let status = 0;
+            for (let i = 0; i < parts.length; i += 2) {
+              const join = parts[i - 1];
+              if ((join === "&&" && status !== 0) || (join === "||" && status === 0)) continue;
+              // One after the other, as typed.
+              // oxlint-disable-next-line no-await-in-loop
+              status = await this.run(parts[i]!.trim(), streams);
+            }
+            return status;
+          };
+          return each();
         }
         const words = line.trim().split(/\s+/);
         if (words[0] === "exit" || words[0] === "logout") {
           shell.sessions.pop();
-          return Number(words[1] ?? 0);
+          const code = Number(words[1] ?? 0);
+          return leave ? leave(code, streams) : code;
         }
         if (!line.trim()) return 0;
         if (words[0] === "clear") {
@@ -147,7 +161,7 @@ export function enter(shell: Shell, target: Target, argv: readonly string[]): bo
     run(line, streams) {
       if (["\\q", "exit", "quit"].includes(line.trim())) {
         shell.sessions.pop();
-        return 0;
+        return leave ? leave(0, streams) : 0;
       }
       return line.trim() ? exec(shell, target, [...argv], `${line}\n`, streams) : 0;
     },
