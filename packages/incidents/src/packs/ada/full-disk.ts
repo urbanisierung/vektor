@@ -1,5 +1,5 @@
 /** Incident 4. Disks, databases, jobs and backups, and the difficulty of throwing something away. */
-import type { Manifest } from "@vektor/cluster";
+import { BASELINE, type Manifest } from "@vektor/cluster";
 import type { Incident } from "../../format";
 import { archiveReader, crumbCounter, museum, pickyEngine } from "./museum";
 import { deployment, hub } from "./shared";
@@ -43,6 +43,11 @@ spec:
       storage: ${storage}
 `;
 
+/** Grandma's backup as usual, but made when it last ran: its age tells the story. */
+const oldBackup = BASELINE.find(
+  (m) => m.metadata.namespace === "loaf-grandma" && m.metadata.name === "db-backup",
+)!;
+
 const toasts = (sql: string): string =>
   `kubectl exec -n loaf-grandma db-0 -- psql -U postgres -d toast -Atc "${sql}"`;
 
@@ -57,6 +62,13 @@ export const FULL_DISK: Incident = {
   after: ["friday-deploy"],
   apps: [museum, crumbCounter, pickyEngine, archiveReader],
   setup: [
+    { delete: backup },
+    {
+      apply: {
+        ...oldBackup,
+        metadata: { ...oldBackup.metadata, creationTimestamp: "2021-11-26T17:02:00Z" },
+      },
+    },
     {
       apply: {
         apiVersion: "rbac.authorization.k8s.io/v1",
@@ -169,7 +181,7 @@ export const FULL_DISK: Incident = {
           kind: "screen",
           place: "storage",
           where: "on the tank of accounts-db",
-          text: "20 of 20 GiB\nfeeling: sausage",
+          text: "20 of 20 GiB\nwhen the alarm rang\nfeeling: sausage",
         },
       ],
     },

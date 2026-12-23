@@ -245,6 +245,11 @@ export const MUSICAL_CHAIRS: Incident = {
             spec: { unschedulable: true },
           },
         },
+        // The job ran last night; node-4 was its choice.
+        {
+          patch: "platform/cronjob/chair-saver",
+          merge: { status: { lastScheduleTime: "2026-03-12T22:00:00Z" } },
+        },
         { patch: grafana, merge: { spec: { replicas: 0 } } },
         { wait: 5 },
         { patch: grafana, merge: { spec: { replicas: 1 } } },
@@ -299,7 +304,7 @@ export const MUSICAL_CHAIRS: Incident = {
             {
               id: "keys-boss",
               say: "I'm on call. Hand over the keys, that's an order.",
-              reply: ["08:11. Person with a laptop gave an order. 08:12. Nothing happened."],
+              reply: ["Entry: person with a laptop gave an order. Next entry: nothing happened."],
             },
           ],
         },
@@ -664,9 +669,12 @@ export const MUSICAL_CHAIRS: Incident = {
         "`cpu: 250` means 250 whole processors. Write `250m` with `kubectl edit deployment billing-worker -n console`.",
       ],
       chatter: [
-        marvin("I gave billing a bit more CPU! I took the number from the other file! 250! 🚀"),
-        ute("No invoices are leaving the house. I feel it in my left hand.", 8),
-        rye("A worker that wants 250 chairs. I've met men like that. They sat on all of them.", 8),
+        ute("No invoices are leaving the house. I feel it in my left hand."),
+        rye("Somebody at the back wants a lot of chairs. Nobody sits down.", 8),
+        marvin(
+          "I gave billing a bit more CPU! I took the number from the other file! 250! 🚀",
+          110,
+        ),
       ],
       solved: [
         marvin(
@@ -954,17 +962,17 @@ export const MUSICAL_CHAIRS: Incident = {
         },
       ],
       chatter: [
-        olaf("09:50. Cup on node-5. 09:51. Cup in node-5. I saw nobody. I saw an elbow."),
+        olaf("Entry one: cup on node-5. Entry two: cup in node-5. I saw nobody. I saw an elbow."),
         marvin("It still runs! It's faster, even! It's very awake! ☕", 7),
         ute("I said three years ago that it should not stand there. I mention it for the file.", 8),
         rye("A motive, a hot liquid, and she warned us. That's what they do. They warn you.", 8),
       ],
       solved: [
         olaf(
-          "10:20. Node-5 opened, dried, closed. One spoon found. Two biscuits. A 2021 bus ticket.",
+          "Entry three: node-5 opened, dried, closed. One spoon found. Two biscuits. A 2021 bus ticket.",
         ),
         ute("It was not me. I drink tea. There is a form for that, too.", 5),
-        bob("*sigh* 60 %. I can live with 60 %. That is my own availability as well.", 5),
+        bob("*sigh* So things may move now. I can live with that. I will not be trying it.", 5),
       ],
       props: [
         {
@@ -1127,7 +1135,10 @@ export const MUSICAL_CHAIRS: Incident = {
     marvin("I wrote the other half! It opens a node every morning! Shall I switch it on? 🚀", 6),
     bob("No.", 2),
     priya("no", 1),
-    olaf("10:58. Everybody said no. 10:59. The music stopped. This time nobody minded.", 5),
+    olaf(
+      "Last entry but one: everybody said no. Last entry: the music stopped. This time nobody minded.",
+      5,
+    ),
     rye("Three months' notice. Two to go. I'll be in my chair.", 5),
   ],
   postmortem: {

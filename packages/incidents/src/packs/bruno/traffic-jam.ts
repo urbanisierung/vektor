@@ -567,9 +567,13 @@ export const TRAFFIC_JAM: Incident = {
       hints: [
         "There is an autoscaler for the mailer. It would like to help. It cannot calculate.",
         "`<unknown>` percent: percent of what? `kubectl describe hpa mailer -n console` says what is missing.",
-        "`kubectl set resources deployment mailer -n console --requests=cpu=100m`, then wait a minute.",
+        "`kubectl set resources deployment mailer -n console --requests=cpu=100m`, then wait a minute. It only adds pods while the mailer sweats, and one that takes few mails at a time (`PREFETCH`) never does.",
       ],
       chatter: [
+        {
+          who: "priya",
+          text: "it counts cpu, not mails. does a mailer that takes tiny bites ever sweat? brb",
+        },
         {
           who: "ute",
           text: "I have read the word myself. They are called *requests*. One may say no to a request.",
@@ -847,7 +851,7 @@ export const TRAFFIC_JAM: Incident = {
       hints: [
         "It is four in the morning. Nobody is ordering, and still the mailer sweats. Who writes so many mails, and to whom?",
         "Look at sender and receiver in the log of the mailer. Then at the settings of the one whose name is there twice.",
-        "`kubectl set env deployment/botty REPLY_TO_ROBOTS=false -n console`, or send Botty home with `kubectl scale`.",
+        "`kubectl set env deployment/botty REPLY_TO_ROBOTS=false -n console`, or send Botty home with `kubectl scale`. No new pod? Then the quota you set for the console is full: raise it.",
       ],
       talks: [
         {
@@ -937,7 +941,7 @@ export const TRAFFIC_JAM: Incident = {
     actions: [
       "Let Botty answer people only. People have been informed",
       "Set DEAD_LETTER_QUEUE for all workers, not only for the one that died",
-      "Write maxmemory-policy into the StatefulSet, before Redis restarts and forgets it",
+      "Check that maxmemory-policy is in the StatefulSet: Redis forgets a `config set` when it restarts",
       "Keep Chad away from microphones, cameras and the letter F",
     ],
   },
