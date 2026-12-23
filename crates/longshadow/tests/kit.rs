@@ -1,6 +1,7 @@
 //! The building kit: rooms can be entered, roofs walked on, and zones set their flag.
 mod yard;
 
+use longshadow::light::{Light, Lights};
 use longshadow::places::{
     Built, Zone,
     kit::{Site, Stand, style},
@@ -51,7 +52,9 @@ fn a_zone_sets_its_flag() {
     for (needs, sets) in [(false, false), (true, true)] {
         flags.set(499, needs);
         let mut deeds = longshadow::places::Deeds {
-            hero: &walk.world.hero,
+            hero: &mut walk.world.hero,
+            light: &Light::default(),
+            lights: &Lights::default(),
             held: &mut held,
             flags: &mut flags,
         };

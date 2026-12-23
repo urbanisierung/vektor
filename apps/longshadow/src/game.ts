@@ -48,8 +48,6 @@ export async function create(
   const camera = createCamera(engine.camera, valley);
   const down = new Set<string>();
   const params = new URLSearchParams(location.search);
-  // Until the wheel stands in Haverley: Bram gives lamp, parasol and striker without it.
-  valley.command(CommandKind.setFlag, Flag.MILL_WHEEL);
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
     ? (await import("./bench")).createBench(engine, valley, params)

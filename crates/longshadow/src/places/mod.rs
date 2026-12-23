@@ -10,7 +10,7 @@ use crate::{
     held::{Held, HeldState},
     hero::Hero,
     land::Land,
-    light::Hour,
+    light::{Hour, Light, Lights},
 };
 use alloc::vec::Vec;
 use netplay::glam::Vec3;
@@ -65,20 +65,32 @@ pub struct Part {
 
 /// What a place may change in a tick.
 pub struct Deeds<'a> {
-    pub hero: &'a Hero,
+    pub hero: &'a mut Hero,
+    pub light: &'a Light,
+    pub lights: &'a Lights,
     /// Also of a thing that lies in shade.
     pub held: &'a mut HeldState,
     pub flags: &'a mut Flags,
 }
 
+impl Deeds<'_> {
+    /// Whether Tam's feet are within `reach` of p.
+    pub fn near(&self, p: Vec3, reach: f32) -> bool {
+        self.hero.pos.distance_squared(p) < reach * reach
+    }
+    pub fn lit(&self, valley: &crate::Valley, p: Vec3) -> bool {
+        self.light.lit(valley, p, self.lights)
+    }
+}
+
 /// Once per tick, after Tam. The logic of single places that no table can say; each looks first whether she is near.
 pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
     for zone in &valley.zones {
-        let near = zone.at.distance_squared(deeds.hero.pos) < zone.reach * zone.reach;
-        if near && zone.needs.is_none_or(|f| deeds.flags.get(f)) {
+        if deeds.near(zone.at, zone.reach) && zone.needs.is_none_or(|f| deeds.flags.get(f)) {
             deeds.flags.set(zone.sets, true);
         }
     }
+    haverley::step(valley, deeds);
 }
 
 /// A lamp that belongs to a place. It burns always, or while its flag is set.

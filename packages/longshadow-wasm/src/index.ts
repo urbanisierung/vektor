@@ -240,6 +240,8 @@ export const PartKind = {
   pot: 21,
   stool: 22,
   awning: 23,
+  minute: 24,
+  own: 63,
 } as const;
 
 export const CommandKind = { setFlag: 0, clearFlag: 1, turnTo: 2, warp: 3, lamp: 4 } as const;
