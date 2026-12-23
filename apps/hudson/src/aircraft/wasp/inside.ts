@@ -354,7 +354,7 @@ function pilot(kit: Kit): Controls {
         [X, ey - 0.54, ez + 0.035],
       ],
       0.016,
-      6,
+      5,
     );
   on("matt").add(strap, 30);
 
