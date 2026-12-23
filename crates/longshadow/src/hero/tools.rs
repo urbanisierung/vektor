@@ -465,7 +465,7 @@ impl Hero {
                 reach: 0.6,
                 force: 1.0,
             });
-            tools.lamp_vel = tools.lamp_vel * -0.15;
+            tools.lamp_vel *= -0.15;
             tools.lamp_at += tools.lamp_vel * 0.1;
         }
         let step = tools.lamp_vel * DT;
