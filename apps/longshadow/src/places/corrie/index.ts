@@ -61,7 +61,7 @@ function skin(of: Of, profile: Profile, from = 0, to = 360): void {
       [last - 360, first, "bark"],
     ] as const) {
       const [lo, hi] = [Math.max(from, a + turn), Math.min(to, b + turn)];
-      if (hi > lo) revolve(of(name), profile, lo, hi);
+      if (hi > lo) revolve(of(name), profile, lo, hi, 0.055);
     }
 }
 
@@ -184,28 +184,58 @@ function bole(of: Of, { size: [r, h], style }: Piece, bottom: number): void {
   }
 }
 
-/** Bracket fungus all round: flat on top, where one can stand, pale under. */
+/** A ring from rows of height and radius, its rim scalloped into fans. `lip`: how much each row follows the fans. */
+function scalloped(
+  stock: Stock,
+  rows: readonly (readonly [y: number, r: number, lip: number])[],
+  fans: number,
+  turn: number,
+): void {
+  const parts = 72;
+  const points = rows.map(([y, r, lip]) =>
+    Array.from({ length: parts + 1 }, (_, i): V3 => {
+      const a = ((i % parts) / parts) * TAU;
+      const fan = Math.abs(Math.sin((a * fans) / 2 + turn));
+      const uneven = Math.sin(a * 2 + turn * 3);
+      const k = 1 + lip * (0.2 * (fan - 0.7) + 0.06 * uneven);
+      return compass((i / parts) * 360, r * k, y - lip * 0.05 * uneven);
+    }),
+  );
+  stock.grid(points, (row, i) => [(i / parts) * 6, row * 0.3]);
+}
+
+/** Bracket fungus all round: tan and flat on top, where one can stand, pale under. */
 function shelf(of: Of, { size: [r, thick, trunk] }: Piece, luck: Luck): void {
-  revolve(
+  const fans = Math.round(r * 2);
+  const turn = luck() * TAU;
+  scalloped(
+    of("thatch"),
+    [
+      [0, trunk * 0.9, 0],
+      [0.01, r * 0.7, 0.4],
+      [0, r * 0.93, 1],
+    ],
+    fans,
+    turn,
+  );
+  scalloped(
     of("barkPale"),
     [
-      [0, trunk * 0.9],
-      [0, r * 0.9],
-      [-0.07, r * 1.02],
-      [-thick * 0.55, r * 0.97],
-      [-thick, r * 0.7],
-      [-thick - 0.35, trunk],
+      [0, r * 0.93, 1],
+      [-0.07, r * 1.03, 1],
+      [-thick * 0.55, r * 0.95, 1],
+      [-thick, r * 0.68, 0.6],
+      [-thick - 0.35, trunk, 0],
     ],
-    0,
-    360,
-    0.05,
+    fans,
+    turn,
   );
   // Younger shelves under the rim, and moss where the sun does not come.
   for (let i = 0; i < Math.round(r * 4); i++) {
     const az = luck() * 360;
     const out = r * (0.72 + 0.2 * luck());
     blob(
-      of(i % 3 ? "stone" : "barkPale"),
+      of(i % 3 ? "thatch" : "barkPale"),
       compass(az, out, -thick - 0.08 - 0.15 * luck()),
       [0.45, 0.09, 0.45],
       luck,
@@ -242,6 +272,55 @@ function bough(of: Of, { size: [long, thick, wide], style }: Piece, luck: Luck):
   tube(of("thatchMoss"), moss, (t) => (wide / 2) * (0.82 - 0.3 * t), 9, (thick / wide) * 0.85);
   const tip = path.at(-1)!;
   foliage(of("leafDeep"), of("leaf"), [tip[0] + 0.7, tip[1] + 0.2, tip[2]], 1.1, 40, luck);
+}
+
+/** Outer radius of the giant by height, as its storeys are drawn. */
+function girth(y: number): number {
+  if (y < 6.4) return 3.5 * (1 + 0.12 * Math.max(0, 1 - y / 2));
+  if (y < 8) return 4.5;
+  if (y < 10.4) return 3.2;
+  if (y < 16.3) return 3;
+  return y < 19.2 ? 2.4 : 2.2;
+}
+
+/** Ribs, burls and moss on the giant's bark, so that it reads as a tree and not as a tower. */
+function hide(of: Of, luck: Luck): void {
+  const bark = of("bark");
+  // Never across the doorway or the knothole, which look east and north-east.
+  for (const [az, from, to] of [
+    [8, -0.3, 6.2],
+    [138, -0.3, 6.2],
+    [172, -0.3, 14],
+    [215, -0.3, 6.2],
+    [256, 8.2, 25.6],
+    [292, -0.3, 15.5],
+    [330, 8.2, 25.6],
+    [120, 10.5, 25.6],
+    [20, 10.5, 22],
+    [228, 16.5, 25.6],
+  ] as const) {
+    const path = Array.from({ length: 15 }, (_, i): V3 => {
+      const y = from + ((to - from) * i) / 14;
+      return compass(az + 9 * Math.sin(y * 0.33 + az) + 3 * (luck() - 0.5), girth(y) - 0.04, y);
+    });
+    tube(bark, path, (t) => 0.3 - 0.14 * t + 0.06 * Math.sin(t * 21 + az), 7);
+  }
+  for (let i = 0; i < 46; i++) {
+    const y = 0.6 + luck() * 24;
+    const az = 120 + luck() * 250;
+    const size = 0.14 + luck() * 0.26;
+    blob(bark, compass(az, girth(y), y), [size, size * 1.3, size], luck, 7, 4);
+  }
+  // Moss where the morning would come: the afternoon never reaches it.
+  for (let i = 0; i < 150; i++) {
+    const y = i < 50 ? luck() * 2.5 : 2.5 + luck() * 22;
+    const az = 25 + luck() * 130;
+    if (az > 70 && az < 110 && y < 2.8) continue;
+    if (az > 30 && az < 60 && y > 7.6 && y < 10) continue;
+    const size = 0.18 + luck() * 0.3;
+    const at = compass(az, girth(y) - size * 0.62, y);
+    blob(of("thatchMoss"), at, [size, size * 1.9, size], luck, 9, 5);
+  }
 }
 
 /** The great limbs and the heads of leaves on them: what is seen from a kilometre off. */
@@ -282,20 +361,22 @@ function crown(of: Of, { size: [out, high] }: Piece, luck: Luck): void {
     heads.push(end);
   }
   // A dome of heads over them all.
-  for (let i = 0; i < 120; i++) {
-    const t = (i + 0.5) / 120;
+  for (let i = 0; i < 150; i++) {
+    const t = (i + 0.5) / 150;
     const a = i * 2.39996;
-    const lat = Math.asin(1 - t * 1.08);
-    const k = 0.82 + 0.25 * luck();
+    const lat = Math.asin(1 - t * 1.3);
+    const k = 0.8 + 0.3 * luck();
+    // East of the trunk hang the bell and the dead limb: the leaves stay above them.
+    const floor = Math.sin(a) > 0.6 ? 33 : 28.5;
     heads.push([
-      Math.sin(a) * Math.cos(lat) * out * 0.82 * k,
-      Math.max(31, 33 + Math.sin(lat) * (high - 36) * k),
-      -Math.cos(a) * Math.cos(lat) * out * 0.82 * k,
+      Math.sin(a) * Math.cos(lat) * out * 0.9 * k,
+      Math.max(floor + 2 * luck(), 34 + Math.sin(lat) * (high - 37) * k),
+      -Math.cos(a) * Math.cos(lat) * out * 0.9 * k,
     ]);
   }
   for (const [i, at] of heads.entries()) {
-    const r = 2.3 + 1.2 * luck();
-    foliage(of("leafDeep"), of("leaf"), at, r, 62, luck);
+    const r = 2.6 + 1.6 * luck();
+    foliage(of("leafDeep"), of("leaf"), at, r, 90, luck, 0.36, 1.25);
     if (i % 2 === 0) blob(of("leaf", "far"), at, [r * 1.3, r * 0.95, r * 1.3], luck, 7, 4);
     else blob(of("leafDeep", "far"), at, [r * 1.2, r * 0.9, r * 1.2], luck, 7, 4);
   }
@@ -541,7 +622,7 @@ function ashRing(of: Of, { size: [w] }: Piece, luck: Luck): void {
   const r = w / 2;
   ledge(of("iron"), 0.03, 0, r * 0.9);
   revolve(
-    of("floor"),
+    of("iron"),
     [
       [0, r * 0.8],
       [0.14, r * 0.95],
@@ -764,6 +845,7 @@ export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
         );
     } else if (what === Own.crown) {
       crown(of, piece, luck);
+      hide(of, luck);
       undergrowth(of, luck);
     } else {
       const draw = {

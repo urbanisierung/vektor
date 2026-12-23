@@ -11,7 +11,7 @@ export const WHERE = {
   // People
   bram: at(Place.haverley, -413, 411, 2.48),
   nettie: at(Place.haverley, -435, 426, -1.19),
-  corvin: at(Place.corrieWood, -554, -475, 0.88),
+  corvin: at(Place.corrieWood, -541, -471, 0.88),
   halla: at(Place.stair, 52, -686, -1.11),
   emmet: at(Place.stair, 70, -693, 1.86),
   jory: at(Place.glasswater, -409, 153, 1.17),
@@ -80,7 +80,9 @@ export const WHERE = {
   welcome: at(Place.haverley, -400, 436, 0.9),
   curtains: at(Place.haverley, -437, 429, -1.08),
   ferry: at(Place.glasswater, -412, 155, -1.18),
-  wood: at(Place.corrieWood, -566, -466, -0.4),
+  wood: at(Place.corrieWood, -545, -459.5, -0.4),
+  // Up in the bell tree, on the platform.
+  bellPlate: { ...at(Place.corrieWood, -577, -498.2), y: 111.6 },
   report: at(Place.stair, 50, -682, -0.9),
   reports: at(Place.stair, 47, -682, -1.02),
   warning: at(Place.needle, 3, 18, 3.03),

@@ -127,8 +127,10 @@ export function foliage(
   r: number,
   many: number,
   luck: Luck,
+  core = 0.68,
+  blade = 1,
 ): void {
-  blob(heart, at, [r * 0.68, r * 0.46, r * 0.68], luck, 8, 5);
+  blob(heart, at, [r * core, r * core * 0.68, r * core], luck, 8, 5);
   for (let i = 0; i < many; i++) {
     const a = luck() * TAU;
     const y = luck() * 2 - 1;
@@ -136,7 +138,7 @@ export function foliage(
     const out: V3 = [Math.sin(a) * flat, y * 0.7, Math.cos(a) * flat];
     const p = add(at, scale(out, r * (0.7 + 0.35 * luck())));
     const b = luck() * TAU;
-    const long: V3 = [Math.cos(b) * 0.55, (luck() - 0.5) * 0.45, Math.sin(b) * 0.55];
-    card(leaves, p, long, scale(unit(cross(long, [out[0], 1.4, out[2]])), 0.3));
+    const long = scale([Math.cos(b), (luck() - 0.5) * 0.8, Math.sin(b)], 0.55 * blade);
+    card(leaves, p, long, scale(unit(cross(long, [out[0], 1.4, out[2]])), 0.3 * blade));
   }
 }

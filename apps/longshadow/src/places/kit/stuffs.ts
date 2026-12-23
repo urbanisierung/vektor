@@ -29,8 +29,8 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   /** Old panes: they mirror the sky and show the curtain. */
   glass: { baseColor: [0.1, 0.13, 0.13], roughness: 0.06, opacity: 0.35 },
   /** Old beech: smooth and grey, pale where the afternoon has had it for twenty-three years. */
-  bark: { baseColor: [0.19, 0.18, 0.15], roughness: 1, surface: "plaster" },
-  barkPale: { baseColor: [0.42, 0.39, 0.31], roughness: 1, surface: "plaster" },
+  bark: { baseColor: [0.2, 0.205, 0.17], roughness: 1, surface: "timber" },
+  barkPale: { baseColor: [0.36, 0.35, 0.28], roughness: 1, surface: "timber" },
   /** Beech leaves, green going gold, and the dark inside a crown. */
   leaf: {
     baseColor: [0.3, 0.33, 0.055],
@@ -49,9 +49,9 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   ember: { baseColor: [0.1, 0.02, 0.01], emissive: [5, 1.3, 0.18], roughness: 1 },
   /** Held in the air. */
   smoke: {
-    baseColor: [0.55, 0.57, 0.56],
-    emissive: [0.03, 0.033, 0.035],
+    baseColor: [0.3, 0.31, 0.31],
+    emissive: [0.008, 0.009, 0.01],
     roughness: 1,
-    opacity: 0.16,
+    opacity: 0.13,
   },
 };

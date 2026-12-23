@@ -71,6 +71,23 @@ const limb: DrawThing = (stock, [w, h, long]) => {
   const luck = dice(19);
   const path = bend([0, -0.04, long / 2 + 0.2], [0, -0.04, -long / 2 - 0.2], 9, 0, luck, 0.08);
   tube(dead, path, (t) => w * (0.56 - 0.1 * t), 10, h / w);
+  // Bark still hanging on in plates, and the splinters where it tore away.
+  for (let i = 0; i < 14; i++) {
+    const z = long / 2 - long * luck();
+    const side = luck() < 0.5 ? -1 : 1;
+    const from: V3 = [side * w * 0.45, -h * (0.2 + 0.5 * luck()), z];
+    tube(
+      stock("bark"),
+      [from, [from[0], from[1], z - 0.5 - luck()]],
+      () => 0.07 + 0.08 * luck(),
+      5,
+    );
+  }
+  for (let i = 0; i < 6; i++) {
+    const from: V3 = [(luck() - 0.5) * w * 0.8, -h * 0.5 + (luck() - 0.5) * 0.3, -long / 2];
+    const to: V3 = [from[0] * 1.2, from[1], -long / 2 - 0.5 - luck()];
+    tube(dead, [from, to], (t) => 0.13 - 0.12 * t, 4);
+  }
   for (const [at, side, far] of [
     [0.3, -1, 0.9],
     [0.52, 1, 0.7],
@@ -144,7 +161,7 @@ const smoke: DrawThing = (stock) => {
       return [Math.sin(a) * t * 0.55, -6.8 + t * 13.2, Math.cos(a) * t * 0.55];
     });
     const swell = (t: number): number =>
-      wide * (0.22 + 1.15 * t ** 0.8) * (1 + 0.22 * Math.sin(t * 23 + turn)) * (1 - t ** 6 * 0.7);
+      wide * (0.3 + 1.6 * t ** 0.8) * (1 + 0.22 * Math.sin(t * 23 + turn)) * (1 - t ** 6 * 0.7);
     tube(grey, path, swell, 12);
   }
 };
