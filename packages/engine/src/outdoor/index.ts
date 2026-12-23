@@ -1,13 +1,13 @@
 /** Ground, grass, water and characters of open worlds. See README.md. */
-import { type EngineContext, type Feature } from "../api";
+import { type EngineContext, type Feature, type Stats } from "../api";
 import { createGrass } from "./grass";
 import { type Scene } from "./scene";
 import { createSkin } from "./skin";
 import { createTerrain } from "./terrain";
 import { createWater } from "./water";
 
-export function createOutdoor(ctx: EngineContext, scene: Scene) {
-  const terrain = createTerrain(ctx, scene);
+export function createOutdoor(ctx: EngineContext, scene: Scene, stats: Stats) {
+  const terrain = createTerrain(ctx, scene, stats);
   const grass = createGrass(ctx, scene);
   const water = createWater(ctx, scene);
   const skin = createSkin(ctx, scene);
@@ -20,6 +20,7 @@ export function createOutdoor(ctx: EngineContext, scene: Scene) {
         skin.update(frame);
       },
     },
+    destroy: terrain.destroy,
   };
   return {
     feature,
