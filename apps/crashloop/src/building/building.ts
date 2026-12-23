@@ -19,6 +19,8 @@ export interface Building {
   readonly kit: Kit;
   readonly doors: Doors;
   mood: Mood;
+  /** Rings the alarm for so many seconds: strobes, and every second lamp out. */
+  ring(seconds: number): void;
   /** Once per frame; `x, y, z` are the player's feet. Does not allocate. */
   update(dt: number, x: number, y: number, z: number): void;
 }
@@ -115,6 +117,7 @@ export function createBuilding(
     set mood(mood) {
       moods.set(mood);
     },
+    ring: (seconds) => moods.ring(seconds),
     update(dt, x, y, z) {
       time += dt;
       doors.update(dt, x, y, z);

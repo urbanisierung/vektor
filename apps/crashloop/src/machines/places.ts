@@ -119,7 +119,7 @@ const ANY: Home = {
   place: "lobby",
   rows: [
     { x: -6, z: 10.5, length: 6, yaw: EAST },
-    { x: 6.2, z: 4.5, length: 6, yaw: WEST },
+    { x: 4.3, z: 4.6, length: 5, yaw: WEST },
   ],
 };
 

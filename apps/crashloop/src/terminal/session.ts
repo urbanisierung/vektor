@@ -10,7 +10,7 @@ export interface Screen {
 export interface Session {
   /** What xterm's `onData` gives. */
   data(data: string): void;
-  /** Shows the prompt for the first time. */
+  /** Shows the greeting and the prompt: the first time, and when the machine has started anew. */
   start(): void;
   readonly busy: boolean;
 }
@@ -35,7 +35,8 @@ export function createSession(
   let open = false;
 
   const occupied = (): boolean => running !== undefined || completing;
-  const draw = (): void => screen.write(view.draw(terminal.prompt, line, screen.cols));
+  const draw = (): void =>
+    screen.write(view.draw(line.search ?? terminal.prompt, line, screen.cols));
   /** Leaves the line that was typed on the screen and goes below it. */
   const below = (mark = ""): void => {
     line.cursor = line.text.length;
@@ -144,7 +145,15 @@ export function createSession(
     get busy() {
       return running !== undefined;
     },
-    start: draw,
+    start() {
+      line.reset();
+      line.remember(terminal.history?.() ?? []);
+      ahead = [];
+      view.fresh();
+      const { motd } = terminal;
+      if (motd) screen.write(`${motd.trimEnd().replaceAll(/\r?\n/g, "\r\n")}\r\n`);
+      draw();
+    },
     data(data) {
       for (const k of keysOf(data)) key(k);
     },

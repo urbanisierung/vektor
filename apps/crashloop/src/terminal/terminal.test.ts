@@ -192,3 +192,25 @@ test("Tab completes one word, the common start of many, then lists them", async 
     "$ logs console-backend",
   ]);
 });
+
+const past = () => ["kubectl get pods", "ls", "kubectl get nodes"];
+
+test("Ctrl-R finds what was typed before, the newest first", async () => {
+  const run = vi.fn(async () => 0);
+  const screen = screenOf(60);
+  const session = createSession(
+    terminal({ run, history: past, motd: "Hello\n" }),
+    screen,
+    async () => null,
+  );
+  session.start();
+  session.data("\x12get");
+  expect(screen.lines()).toEqual(["Hello", "(reverse-i-search)`get': kubectl get nodes"]);
+  session.data("\x12");
+  expect(screen.lines().at(-1)).toBe("(reverse-i-search)`get': kubectl get pods");
+  session.data("\r");
+  await settle();
+  expect(run.mock.calls[0]).toEqual(["kubectl get pods", expect.anything()]);
+  session.data("\x12nodes\x03");
+  expect(screen.lines().at(-1)).toBe("$");
+});

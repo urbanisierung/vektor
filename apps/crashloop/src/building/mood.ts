@@ -1,10 +1,10 @@
-/** Day, night, power saving and alarm: what the lamps, the sun and the strobes do. */
+/** Day, night and power saving, and the alarm on top: what the lamps, the sun and the strobes do. */
 import { LightKind, type Rgb } from "@vektor/engine";
 import { ALWAYS, CEILING, DARK, type Kit, type Lamp, NIGHT } from "./kit";
 import type { Part } from "./places/design";
 import { AREAS } from "./plan";
 
-export type Mood = "day" | "night" | "saving" | "alarm";
+export type Mood = "day" | "night" | "saving";
 
 interface Air {
   sun: Rgb;
@@ -41,14 +41,6 @@ const AIR: Readonly<Record<Mood, Air>> = {
     every: 4,
     level: 0.5,
   },
-  alarm: {
-    sun: [0, 0, 0],
-    sky: 0,
-    ambient: [0.02, 0.018, 0.026],
-    exposure: 1.05,
-    every: 2,
-    level: 0.55,
-  },
 };
 /** Eleven in the morning, from the front and the right. */
 const SUN: Rgb = [0.46, 0.55, 0.7];
@@ -56,16 +48,18 @@ const SUN: Rgb = [0.46, 0.55, 0.7];
 const TURN = 0.8;
 
 /** How bright the lamps of a group are in a mood, 1 as built. */
-export function levelOf(mood: Mood, group: number): number {
+export function levelOf(mood: Mood, group: number, alarm = false): number {
   if (group === ALWAYS) return 1;
   if (group === NIGHT) return mood === "day" ? 0 : 1;
   const { every, level } = AIR[mood];
-  return group % every === 0 ? level : 0;
+  return group % Math.max(every, alarm ? 2 : 1) === 0 ? level : 0;
 }
 
 export interface Moods extends Part {
   readonly mood: Mood;
   set(mood: Mood): void;
+  /** The alarm: strobes, and every second lamp out. 0 ends it. */
+  ring(seconds: number): void;
   /** Once, after `Kit.flush`. */
   start(): void;
 }
@@ -100,6 +94,8 @@ export function createMoods(kit: Kit): Moods {
   });
   const own = new Set(strobes.map((s) => s.lamp));
   let mood: Mood = "day";
+  /** Seconds that the alarm still rings. */
+  let left = 0;
 
   const apply = (): void => {
     const air = AIR[mood];
@@ -115,13 +111,13 @@ export function createMoods(kit: Kit): Moods {
     environment.fogDensity = mood === "day" ? 0.0015 : 0.004;
     environment.rain = environment.wetness = 0;
     for (const lamp of kit.lamps) {
-      if (own.has(lamp)) kit.dim(lamp, mood === "alarm" ? 1 : 0);
-      else kit.dim(lamp, levelOf(mood, lamp.group));
+      if (own.has(lamp)) kit.dim(lamp, left > 0 ? 1 : 0);
+      else kit.dim(lamp, levelOf(mood, lamp.group, left > 0));
     }
     for (const { batch, group } of kit.switched) {
       if (group === CEILING) batch.visible = mood === "day";
       else if (group === DARK) batch.visible = mood !== "day";
-      else batch.visible = levelOf(mood, group) > 0;
+      else batch.visible = levelOf(mood, group, left > 0) > 0;
     }
   };
 
@@ -135,8 +131,17 @@ export function createMoods(kit: Kit): Moods {
       mood = next;
       apply();
     },
-    update(_dt, time) {
-      if (mood !== "alarm") return;
+    ring(seconds) {
+      left = seconds;
+      apply();
+    },
+    update(dt, time) {
+      if (left <= 0) return;
+      left -= dt;
+      if (left <= 0) {
+        apply();
+        return;
+      }
       const { data } = engine.lights;
       for (let i = 0; i < strobes.length; i++) {
         const { lamp, phase } = strobes[i]!;
