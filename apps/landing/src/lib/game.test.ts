@@ -36,6 +36,7 @@ test("only a real game server counts as one", async () => {
 });
 
 test("a server on another host is not woken by a visit", async () => {
-  const get = () => Promise.reject(new Error("asked"));
-  expect(await serverAnswers("wss://a.test/ws", get)).toBe(true);
+  expect(await serverAnswers("wss://a.test/ws", () => Promise.reject(new Error("asked")))).toBe(
+    true,
+  );
 });
