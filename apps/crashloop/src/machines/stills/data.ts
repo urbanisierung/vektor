@@ -32,6 +32,15 @@ export const DATA: Faults = {
     },
     3,
   ],
+  /** A customer's order that cannot be built, and then nobody to build anything. */
+  operator: [
+    (c) => {
+      c.patch("loaf/loaf-megacorp", { spec: { version: "9.9.9" } });
+      c.advance(40);
+      c.patch("loaf-system/deployment/loaf-operator", { spec: { replicas: 0 } });
+    },
+    30,
+  ],
   /** Nobody takes the invoices, and the mails wait too. */
   queue: [
     (c) => {

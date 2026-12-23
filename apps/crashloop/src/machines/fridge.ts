@@ -29,6 +29,8 @@ export function readyPod(
 /** One machine beside a cabinet. */
 export interface Machine {
   readonly stand: Stand;
+  /** What has changed since the machine was made, before `show`. */
+  changed?(objects: readonly Manifest[]): void;
   /** After anything has changed or has been measured. */
   show(): void;
   update?(dt: number): void;
@@ -58,7 +60,10 @@ export function companions(
   };
   return {
     all,
-    change: sync,
+    change(changed) {
+      for (const machine of list) machine.changed?.(changed);
+      sync();
+    },
     traffic(traffic) {
       for (const machine of list) {
         machine.traffic?.(traffic);
