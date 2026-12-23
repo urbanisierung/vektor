@@ -6,7 +6,8 @@ import { coverBeach, HALF, LAND_SIDE, readLand, unpack } from "@vektor/newyork";
 /** Land lies at least this high over the water, metres. */
 export const QUAY = 1;
 
-export async function createGround(engine: Engine, city: City): Promise<void> {
+/** Returns the map's cover, see `Area`. */
+export async function createGround(engine: Engine, city: City): Promise<Uint8Array> {
   const bytes = await unpack(await fetch(new URL("land.bin", document.baseURI)));
   city.land(bytes);
   const { heights, cover } = readLand(bytes);
@@ -21,4 +22,5 @@ export async function createGround(engine: Engine, city: City): Promise<void> {
     layers: [engine.addMaterial({ baseColor: [0.13, 0.125, 0.12], roughness: 0.9 })],
     streets: { cover },
   });
+  return cover;
 }

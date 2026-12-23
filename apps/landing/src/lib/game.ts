@@ -17,6 +17,14 @@ export const GAMES = {
     solo: true,
     query: "free",
   },
+  hudson: {
+    name: "Hudson",
+    dir: "hudson",
+    path: "hudson/",
+    page: "hudson/",
+    socket: "",
+    solo: true,
+  },
 };
 
 export type Game = keyof typeof GAMES;

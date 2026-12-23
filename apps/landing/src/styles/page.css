@@ -101,6 +101,26 @@
     --cascivo-color-accent-active: #f8e0b0;
   }
 
+  [data-mood="hudson"] {
+    --deck-blue: #1d5578;
+    --deck-yellow: #f3b765;
+    --deck-dark: #0e151d;
+    --deck-pillar: linear-gradient(90deg, #182634, #26394b 35%, #121d28);
+    --deck-pillar-edge: #36506a;
+    --deck-number: #fff;
+    --deck-scrim: rgb(8 14 22 / 82%);
+    --cascivo-color-background: #0b1016;
+    --cascivo-color-surface: #121a24;
+    --cascivo-color-surface-2: #1b2634;
+    --cascivo-color-foreground: #e8eef4;
+    --cascivo-color-foreground-muted: #abb8c6;
+    --cascivo-color-accent: #f3b765;
+    --cascivo-color-accent-foreground: #1c1000;
+    --cascivo-color-text-on-accent: #1c1000;
+    --cascivo-color-accent-hover: #f7c888;
+    --cascivo-color-accent-active: #fad9ab;
+  }
+
   html:has(dialog[open]) {
     overflow: hidden;
   }

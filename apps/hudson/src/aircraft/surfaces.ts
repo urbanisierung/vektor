@@ -11,6 +11,12 @@ export const AIRCRAFT: SurfaceSet = {
     /** Bare or matt metal, brushed and handled. */
     metal: 0.5,
     rubber: 0.25,
+    /** Paint at a leading edge: chips down to the primer, dead insects. u along the edge. */
+    chipped: 1,
+    /** Exhaust steel, blued and browned along u. */
+    heat: 0.5,
+    /** Woven cloth for shirt and seats. */
+    cloth: 0.25,
   },
   wgsl,
 };

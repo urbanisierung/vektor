@@ -8,7 +8,7 @@ import opaqueShader from "../renderer/opaque.wgsl?raw";
 import { probeLookup } from "../renderer/probes";
 import surfaceShader from "../renderer/surface.wgsl?raw";
 import vertexShader from "../renderer/vertex.wgsl?raw";
-import { inside, shades } from "./city";
+import { inside, shades } from "./boxes";
 import deckShader from "./decks.wgsl?raw";
 import shadeShader from "./decks_shade.wgsl?raw";
 import landShader from "./land.wgsl?raw";
