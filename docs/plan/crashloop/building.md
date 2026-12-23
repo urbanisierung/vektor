@@ -26,9 +26,11 @@ Stills of each place from its door, `high`, next to a still of Deck 9.
   `shell.ts` walls, trim and facade, `places/<area>.ts` what is in a place (`DESIGNS`), `looks.ts` its surfaces and step.
 - `RoomKit` builds a place: `box`, `mesh`, `lamp`, `lit`. `Duty` says when a lamp burns, `group` 0..3 which lamps the
   night and the alarm switch off. `furnish.ts` holds furniture that several places use.
-- Lamps: 256 is the engine's limit, `places/budget.test.ts` holds the building at 232 or fewer. The rest is for machines
+- Lamps: 256 is the engine's limit, `places/budget.test.ts` holds the building at 236 or fewer. The rest is for machines
   and props. The alarm's strobes share four lights, always the nearest ones.
 - `building.ring(seconds)`, `building.mood = "day" | "night" | "saving"`. In a URL: `&mood=night`, `&alarm`.
 - `building.doors.rights` is the set of rights the player holds. It starts full: whoever wants a locked door removes one.
 - Stills: `shot=<view>` from `views.ts`; `&only=<area>` builds one place, `&tex=256` makes small textures. Both save
   most of the time on software rendering.
+- Landmarks: `places/signs.ts` (giant toaster, name in lights, `neon` signs), `loaf.ts` (the bread room), `dashboards.ts`
+  (screens and globe of the control room). A picture of all rooms takes about three minutes per room at 1280x720.
