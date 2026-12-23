@@ -1,6 +1,7 @@
 /** A customer's cluster: gateway, engine, archiver. */
 import type { App, Container, Reply } from "../api";
 import { Database, isTrouble, type Trouble } from "./clients";
+import { busy, handled } from "./load";
 import { answer, every, get, go, goError, java, javaError, OPEN, page, parseUrl } from "./lib";
 
 type Tagged = App & { tags: readonly string[] };
@@ -17,7 +18,9 @@ const open = (c: Container): Database =>
 const inJava = (t: Trouble, host: string): string =>
   t.kind === "refused" ? t.message : javaError(t.reply, host, 5432);
 const inGo = (t: Trouble, host: string): string =>
-  t.kind === "refused" ? `pq: ${t.message.replace("FATAL:  ", "")}` : goError(t.reply, host, 5432);
+  t.kind === "refused"
+    ? `pq: ${t.message.split("\n")[0]!.replace(/(FATAL|ERROR):  /, "")}`
+    : goError(t.reply, host, 5432);
 
 export const toastEngine: Tagged = {
   image: ENGINE,
@@ -94,11 +97,13 @@ export const toasterGateway: Tagged = {
       version: c.tag,
       engine: c.env["ENGINE_URL"],
     }),
+  tick: (c) => busy(c, 9, 10),
   serve(c, port, message) {
     if (port !== 8080) return null;
     if (message.protocol === "tcp") return OPEN;
     const { path = "/" } = message;
     if (path === "/healthz") return page("ok\n");
+    if (path !== "/ready") handled(c);
     const { reply, trouble } = askEngine(c, "/ready");
     if (trouble && c.memory["trouble"] !== trouble)
       go(c, "ERROR", "engine unavailable", { err: trouble });
@@ -125,12 +130,16 @@ export const archiver: Tagged = {
       return;
     }
     const db = c.memory["db"] as Database;
-    const reply = db.query("select count(*) from toasts");
+    let reply = db.query(
+      "insert into toasts (toaster_id, browning, result) values (1, 4, 'golden')",
+    );
+    if (!isTrouble(reply)) reply = db.query("select count(*) from toasts");
     if (!isTrouble(reply)) {
       if (every(c, 60)) go(c, "INFO", "archived", { toasts: reply.rows[0]![0] });
       return;
     }
     go(c, "ERROR", "cannot write to the database", { err: inGo(reply, db.login.host) });
-    if (reply.kind === "refused") c.exit(1);
+    // A refused login ends it; a statement that fails does not.
+    if (reply.kind === "refused" && reply.message.startsWith("FATAL")) c.exit(1);
   },
 };

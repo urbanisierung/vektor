@@ -1,4 +1,6 @@
 import type { App, Container, Message, Output, Reply } from "../api";
+import type { Json } from "../util/json";
+import { quantity } from "../util/quantity";
 import { err, OPEN, out, page, stamp } from "./lib";
 
 const PATH = "/var/lib/rabbitmq";
@@ -13,6 +15,70 @@ const brokerOf = (c: Container): Broker => (c.disk(PATH) ?? c.memory)["broker"] 
 /** Who has asked a queue for work lately. */
 const consumersOf = (c: Container): Map<string, Map<string, number>> =>
   (c.memory["consumers"] ??= new Map()) as Map<string, Map<string, number>>;
+
+/** disk_free_limit, and vm_memory_high_watermark of the memory limit. */
+const DISK_LIMIT = 50_000_000;
+const WATERMARK = 0.6;
+/** What a waiting message takes, on disk and in memory. */
+const MESSAGE = 10_240;
+
+interface Alarms {
+  disk: boolean;
+  memory: boolean;
+}
+const alarmsOf = (c: Container): Alarms =>
+  (c.memory["alarms"] ??= { disk: false, memory: false }) as Alarms;
+
+/** In megabytes. */
+function memoryLimit(c: Container): number {
+  const spec = (c.pod["spec"].containers as Json[]).find((x) => x.name === c.name);
+  const limit = spec?.resources?.limits?.memory;
+  return limit ? quantity(limit) / 2 ** 20 : 2048;
+}
+
+const RULE = "**********************************************************";
+
+/** Sets and clears the alarms; says so in the log. */
+function watch(c: Container, used: number): void {
+  const node = `rabbit@${c.env["HOSTNAME"]}`;
+  const now = alarmsOf(c);
+  const free = c.space(PATH)?.free ?? Infinity;
+  const allowed = memoryLimit(c) * WATERMARK;
+  const next = { disk: free < DISK_LIMIT, memory: used > allowed };
+  for (const what of ["disk", "memory"] as const) {
+    if (next[what] === now[what]) continue;
+    now[what] = next[what];
+    if (what === "disk")
+      log(
+        c,
+        "info",
+        `Free disk space is ${next.disk ? "insufficient" : "sufficient"}. Free bytes: ${free}. Limit: ${DISK_LIMIT}`,
+      );
+    else
+      log(
+        c,
+        "info",
+        `vm_memory_high_watermark ${next.memory ? "set" : "clear"}. Memory used:${Math.round(used * 2 ** 20)} allowed:${Math.round(allowed * 2 ** 20)}`,
+      );
+    log(
+      c,
+      "warning",
+      `${what} resource limit alarm ${next[what] ? "set" : "cleared"} on node ${node}.`,
+    );
+    if (next[what])
+      log(
+        c,
+        "warning",
+        `\n${RULE}\n*** Publishers will be blocked until this alarm clears ***\n${RULE}`,
+      );
+  }
+}
+
+/** The reason that a blocked publisher gets; undefined while all is well. */
+function blocked({ disk, memory }: Alarms): string | undefined {
+  if (disk && memory) return "low on memory & disk";
+  return disk ? "low on disk" : memory ? "low on memory" : undefined;
+}
 
 const log = (c: Container, level: string, text: string): void =>
   c.log(
@@ -35,6 +101,8 @@ function serve(
     );
   }
   if (method === "publish") {
+    const reason = blocked(alarmsOf(c));
+    if (reason) return page(`connection blocked: ${reason}`, 503);
     (queues[path] ??= []).push(body);
     return OPEN;
   }
@@ -47,6 +115,27 @@ function serve(
     return next === undefined ? { status: 204, body: "" } : page(next);
   }
   return OPEN;
+}
+
+const alarms = (c: Container): string[] => {
+  const node = `rabbit@${c.env["HOSTNAME"]}`;
+  const { disk, memory } = alarmsOf(c);
+  return [
+    ...(disk ? [`Free disk space alarm on node ${node}`] : []),
+    ...(memory ? [`Memory alarm on node ${node}`] : []),
+  ];
+};
+
+function diagnostics(c: Container, args: readonly string[]): Output {
+  const [command = ""] = args.filter((a) => !a.startsWith("-"));
+  const node = `rabbit@${c.env["HOSTNAME"]}`;
+  if (command === "status") return ctl(c, args);
+  if (command !== "alarms")
+    return err(`\nCommand '${command}' not found. \n\nTry 'rabbitmq-diagnostics help'\n`, 64);
+  const found = alarms(c);
+  return out(
+    `Asking node ${node} to report any known resource alarms ...\n${found.length ? found.join("\n") : `Node ${node} reported no alarms, local or clusterwide`}\n`,
+  );
 }
 
 const TABLE = (columns: string[], rows: (string | number)[][]): string =>
@@ -129,7 +218,7 @@ function ctl(c: Container, args: readonly string[]): Output {
     }
     case "status":
       return out(
-        `Status of node ${node} ...\nRuntime\n\nRabbitMQ version: ${c.tag}\nUptime (seconds): ${c.age}\nIs under maintenance?: false\n\nTotals\n\nQueue count: ${Object.keys(broker.queues).length}\n\nListeners\n\nInterface: [::], port: 5672, protocol: amqp, purpose: AMQP 0-9-1 and AMQP 1.0\n`,
+        `Status of node ${node} ...\nRuntime\n\nRabbitMQ version: ${c.tag}\nUptime (seconds): ${c.age}\nIs under maintenance?: false\n\nAlarms\n\n${alarms(c).join("\n") || "(none)"}\n\nMemory\n\nTotal memory used: ${((c.memory["used"] as number) / 1024).toFixed(4)} gb\nMemory high watermark setting: ${WATERMARK} of available memory, computed to: ${((memoryLimit(c) * WATERMARK) / 1024).toFixed(4)} gb\n\nFree Disk Space\n\nLow free disk space watermark: ${DISK_LIMIT / 1e9} gb\nFree disk space: ${((c.space(PATH)?.free ?? 0) / 1e9).toFixed(4)} gb\n\nTotals\n\nQueue count: ${Object.keys(broker.queues).length}\n\nListeners\n\nInterface: [::], port: 5672, protocol: amqp, purpose: AMQP 0-9-1 and AMQP 1.0\n`,
       );
     default:
       return err(`\nCommand '${command}' not found. \n\nTry 'rabbitmqctl help'\n`, 64);
@@ -158,8 +247,12 @@ export const rabbitmq: App & { tags: readonly string[] } = {
       log(c, "info", "Server startup complete; 4 plugins started.");
     }
     const messages = Object.values(brokerOf(c).queues).reduce((n, q) => n + q.length, 0);
-    c.use(20, 140 + messages / 100);
+    const used = 140 + (messages * MESSAGE) / 2 ** 20;
+    c.memory["used"] = used;
+    c.space(PATH)?.set(messages * MESSAGE);
+    watch(c, used);
+    c.use(20, used);
   },
   serve: (c, port, message) => (port === 5672 && c.age >= START ? serve(c, message) : null),
-  programs: { rabbitmqctl: ctl },
+  programs: { rabbitmqctl: ctl, "rabbitmq-diagnostics": diagnostics },
 };

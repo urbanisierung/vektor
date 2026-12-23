@@ -6,10 +6,17 @@ import type { Json } from "../util/json";
 export const AGGREGATED = "application/json;g=apidiscovery.k8s.io;v=v2;as=APIGroupDiscoveryList";
 const VERBS = ["create", "delete", "deletecollection", "get", "list", "patch", "update", "watch"];
 const SUBVERBS: Record<string, string[]> = {
+  attach: ["create", "get"],
   eviction: ["create"],
   exec: ["create", "get"],
   log: ["get"],
+  portforward: ["create", "get"],
   token: ["create"],
+};
+/** Subresources that are objects of another kind. `kubectl drain` evicts only when it sees this. */
+const OTHER: Record<string, { group: string; version: string; kind: string }> = {
+  eviction: { group: "policy", version: "v1", kind: "Eviction" },
+  scale: { group: "autoscaling", version: "v1", kind: "Scale" },
 };
 /** Kinds that are only questions to the API server. */
 const REVIEWS: [group: string, plural: string, kind: string][] = [
@@ -82,11 +89,7 @@ const aggregated = (all: Groups, core: boolean): Json => ({
             categories: r.categories,
             subresources: r.subresources.map((name) => ({
               subresource: name,
-              responseKind: {
-                group: name === "scale" ? "autoscaling" : group,
-                version: "v1",
-                kind: name === "scale" ? "Scale" : r.kind,
-              },
+              responseKind: OTHER[name] ?? { group, version: "v1", kind: r.kind },
               verbs: SUBVERBS[name] ?? ["get", "patch", "update"],
             })),
           })),
@@ -150,6 +153,7 @@ export function discover(
         singularName: "",
         namespaced: r.namespaced,
         kind: r.kind,
+        ...OTHER[sub],
         verbs: SUBVERBS[sub] ?? ["get", "patch", "update"],
       })),
     ]),

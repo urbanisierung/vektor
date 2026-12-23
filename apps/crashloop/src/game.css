@@ -23,3 +23,36 @@
 .at-screen > :is(.quest-layer, .lesson-line) {
   visibility: hidden;
 }
+
+.label {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 28px);
+  display: grid;
+  gap: 1px;
+  max-width: 340px;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border-left: 3px solid #5be28f;
+  border-radius: 4px;
+  background: rgb(10 14 18 / 82%);
+  color: #e8edf0;
+  font-size: calc(var(--text, 15px) * 0.9);
+  pointer-events: none;
+}
+
+.label[hidden] {
+  display: none;
+}
+
+.label.bad {
+  border-color: #ff7a59;
+}
+
+.label-title {
+  overflow-wrap: anywhere;
+}
+
+.label-kind {
+  opacity: 0.7;
+}

@@ -9,11 +9,12 @@ import { ahead, type Area, PLACE_PLAN, spotOf } from "./building/plan";
 import { createBuilding } from "./building/shell";
 import { startCluster } from "./cluster/client";
 import { el } from "./dom";
+import { createMachines } from "./machines";
 import { createMenu } from "./menu";
 import { createHud } from "./play/hud";
+import { createLabel } from "./play/label";
 import { createPad, turnLook } from "./play/pad";
 import { areaAt, type Thing, thingAt } from "./play/things";
-import { createPods } from "./pods/pods";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
 import { loadContent, problemOf } from "./story/content";
@@ -28,29 +29,11 @@ const MOUSE = 0.0022;
 /** Metres and radians after which somebody has learned to walk, to run and to look around. */
 const LEARNED = { walk: 1, run: 4, look: 1.5 } as const;
 
-export async function create(
-  engine: Engine,
-  sim: Sim,
-  session: Session,
-  still: boolean,
-): Promise<GameParts> {
-  const example = new URLSearchParams(location.search).has("example");
-  const content = loadContent(example);
-  const stored = load();
-  createBuilding(engine, sim.solids);
-  const cluster = startCluster({
-    example,
-    ...(!still && stored.story && { save: stored.story }),
-  });
-  await cluster.ready;
-  const pods = createPods(engine, cluster.view);
-  const stands = createStands(engine);
-  const { camera } = engine;
+/** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
+function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => void {
   camera.fov = 1.2;
   camera.near = 0.05;
-
-  /** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
-  const follow = (yaw: number, pitch: number): void => {
+  return (yaw, pitch) => {
     const { floats } = sim;
     const flat = Math.cos(pitch);
     camera.position[0] = floats[Walk.pos]!;
@@ -61,21 +44,48 @@ export async function create(
     camera.target[2] = camera.position[2]! - Math.cos(yaw) * flat;
     camera.roll = 0;
   };
-  if (still) {
-    createScreens(engine);
-    stands.show(new Set(PLACE_PLAN.map((p) => p.id)));
-    // A cluster that has been up for a while.
-    cluster.advance(60);
-    await new Promise((done) => setTimeout(done, 500));
-    return {
-      controls() {},
-      update(frame) {
-        follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
-        pods.update(frame.dt);
-      },
-    };
-  }
+}
 
+/** For stills: a cluster in this thread, broken as `?fault=` says. */
+async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
+  const { createBrokenCluster } = await import("./machines/faults");
+  const params = new URLSearchParams(location.search);
+  const cluster = await createBrokenCluster(params.get("fault") ?? "none");
+  const machines = createMachines(engine, cluster);
+  createScreens(engine);
+  createStands(engine).show(new Set(PLACE_PLAN.map((p) => p.id)));
+  const follow = eyes(engine, sim);
+  let owed = 0;
+  return {
+    controls() {},
+    update({ dt }) {
+      follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
+      for (owed += dt; owed >= 1; owed--) void cluster.run(1);
+      machines.update(dt);
+    },
+  };
+}
+
+export async function create(
+  engine: Engine,
+  sim: Sim,
+  session: Session,
+  still: boolean,
+): Promise<GameParts> {
+  createBuilding(engine, sim.solids);
+  if (still) return createStill(engine, sim);
+  const example = new URLSearchParams(location.search).has("example");
+  const content = loadContent(example);
+  const stored = load();
+  const cluster = startCluster({
+    example,
+    ...(stored.story && { save: stored.story }),
+  });
+  await cluster.ready;
+  const machines = createMachines(engine, cluster);
+  const stands = createStands(engine);
+  const { camera } = engine;
+  const follow = eyes(engine, sim);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
@@ -84,7 +94,8 @@ export async function create(
   const sound = createSound();
   const settings = loadSettings();
   const dot = el("div", "dot");
-  root.append(dot);
+  const label = createLabel();
+  root.append(dot, label.element);
   let paused = true;
   /** At a terminal, or on the way to it. */
   let atScreen = false;
@@ -218,6 +229,8 @@ export async function create(
     }),
   ];
   let station: ReturnType<typeof stationAt> = null;
+  const gaze = [0, 0, 0];
+  let sinceLabel = 0;
   let thing: Thing | null = null;
 
   const act = (action: Action | "back"): void => {
@@ -365,10 +378,18 @@ export async function create(
       overlay.progress(cluster.progress);
       menu.loading(cluster.progress);
       screens.update(dt);
-      pods.update(dt);
+      machines.update(dt);
 
       const idle = paused || busy();
       dot.hidden = idle;
+      sinceLabel += dt;
+      if (idle || station || thing) label.show(null);
+      else if (sinceLabel > 0.12) {
+        // Reading a label takes a moment anyway, and every one makes some objects.
+        sinceLabel = 0;
+        for (let i = 0; i < 3; i++) gaze[i] = camera.target[i]! - camera.position[i]!;
+        label.show(machines.inspect(camera.position, gaze));
+      }
       if (idle) hud.quest.prompt("");
       else if (station) hud.quest.prompt(`${key("use")}  use the terminal`);
       else if (thing) hud.quest.prompt(thing.prompt() ?? "");

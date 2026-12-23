@@ -1,5 +1,6 @@
 /** Runs the controllers: each has a queue of keys, filled by changes in the store and by timers. */
 import type { Manifest } from "../api";
+import type { Kubelet } from "../kubelet/kubelet";
 import type { Objects } from "../server/objects";
 import { type Change, controllerOf, keyOf, type Store } from "../store/store";
 import type { Recorder } from "./events";
@@ -8,6 +9,8 @@ export interface Core {
   store: Store;
   objects: Objects;
   events: Recorder;
+  /** What metrics.k8s.io is made of. */
+  usage: Kubelet["usage"];
 }
 
 export interface Controller {
