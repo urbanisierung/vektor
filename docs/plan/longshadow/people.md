@@ -25,3 +25,21 @@ outline and gait. They work (mill, loom, nets, digging), turn to you, talk with 
 them. Ines on the road below Sallow, arm raised, is the most important figure of the game after Tam. Birds, goats and a dog if time is left.
 
 `people/index.ts` takes where people stand from `story` (`Talk`: person, place, position, yaw).
+
+## As built
+
+- `mould.ts`, `head.ts`, `clothes.ts` make bodies; `figures.ts` is Tam; `outfit.ts` the wardrobe; `cast.ts` everybody else, one entry each. `work.ts`: what
+  each one does, as a pose for a moment `t`, and the moment at which the hour caught them. A new person is an entry in both, plus a `Talk`.
+- `pose.ts` turns a list of numbers into bones; `gait.ts`, `hold.ts`, `moves.ts` write Tam's; `villager.ts` the others': work, turning to Tam within 7 m, talk, candle at
+  midnight, frost. `cloth.ts`: hems, scarf, plait. `crowd.ts`: who is where, bodies moulded in `cast.worker.ts` when Tam is within 420 m.
+- People stand on the floor under their `WHERE`, up to 1.9 m above the land. Veit sits on Frida's arm, and Edda has three children before her: move them together.
+- Stills in half a minute: `node lab.mjs out.png "view=row&strip=6&act=10&t=0.05&gap=0.09"` for a move of Tam, `"cast=bram,ines&held"` or `&near` for the others; all parameters in `lab.ts`.
+- Dropped for time: birds, goats, a dog; nobody but Tam walks.
+
+| Body                 | Triangles, mean (most) | Parts, a draw each | Vertices |
+| -------------------- | ---------------------- | ------------------ | -------- |
+| Tam                  | 47,800                 | 11                 | 27,600   |
+| a villager, to 22 m  | 19,800 (27,800)        | 9.4                | 11,400   |
+| a villager, to 260 m | 6,300                  | 8.5                | 4,000    |
+
+The same on every tier. Script: 0.08 ms per person and frame near Tam, none for whoever is held. GPU time has not been measured.

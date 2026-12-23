@@ -161,7 +161,7 @@ function shell(b: Body, c: Coat, y: number, a: number, more: number, out: P3): v
     // Drag folds: from the shoulders to the waist, across the small of the back, under the arms.
     const side = Math.sin(a);
     const slant = noise(side * 5 + (y - 1.1) * 7 * Math.sign(side), y * 4, seed + 4);
-    d += 0.009 * slant * ramp(1.4, 1.28, y);
+    d += 0.013 * slant * ramp(1.4, 1.28, y);
     d +=
       0.011 * (folds(noise(a * 1.3 + 9, y * 11 + side * 1.4, seed + 5)) - 0.4) * ramp(1.3, 1.12, y);
   }

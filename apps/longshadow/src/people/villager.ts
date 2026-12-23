@@ -190,12 +190,14 @@ export class Villager {
       this.blinks(a.dt);
     }
     if (a.midnight && !held) {
-      limbs.hand(0, [-0.13, 1.08, -0.31], [-1, -0.7, 0.3], 0.9);
+      limbs.hand(0, [-0.15, 1.2, -0.42], [-1, -0.7, 0.3], 0.9);
     }
     if (!this.carried) this.stand();
     apply(rig, pose, root, this.yaw);
-    if (this.cloth && far < NEAR * 1.6) {
-      if (still) for (let i = 0; i < 40; i++) this.cloth.update(1 / 60, 1.2, 0.4, 0.7);
+    // From afar it stays as it fell at first.
+    const first = still || this.settle === 1;
+    if (this.cloth && (first || far < NEAR * 1.6)) {
+      if (first) for (let i = 0; i < 40; i++) this.cloth.update(1 / 60, 1.2, 0.4, 0.7);
       else this.cloth.update(a.dt, 0.8, 0.3, a.time);
     }
     toMatrices(rig, this.body.matrices);
