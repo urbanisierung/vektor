@@ -32,7 +32,7 @@ fn gate_post(s: &Solid) -> bool {
     is(s, 0.2, 0.8)
 }
 fn fence_post(s: &Solid) -> bool {
-    is(s, 0.06, 0.7)
+    is(s, 0.06, 0.62)
 }
 fn rail(s: &Solid) -> bool {
     is(s, 0.04, 0.04)

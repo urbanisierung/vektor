@@ -168,6 +168,79 @@ pub const TRAILS: [(usize, f32, f32); 6] = [
     (3, -800.0, 0.0),
 ];
 
+/// Trees in rows.
+pub struct Orchard {
+    pub at: Vec2,
+    pub half: Vec2,
+    /// Radians.
+    pub turn: f32,
+    pub dead: bool,
+}
+
+const fn orchard(x: f32, z: f32, half: (f32, f32), turn: f32, dead: bool) -> Orchard {
+    Orchard {
+        at: Vec2::new(x, z),
+        half: Vec2::new(half.0, half.1),
+        turn,
+        dead,
+    }
+}
+
+pub const ORCHARDS: [Orchard; 6] = [
+    orchard(-318.0, 452.0, (30.0, 38.0), 0.25, false),
+    orchard(-432.0, 540.0, (40.0, 28.0), -0.12, false),
+    orchard(-345.0, 338.0, (26.0, 24.0), 0.5, false),
+    orchard(430.0, 500.0, (34.0, 40.0), 0.3, true),
+    orchard(405.0, 330.0, (26.0, 40.0), -0.35, true),
+    orchard(600.0, 408.0, (12.0, 12.0), 0.6, true),
+];
+
+/// x and z of the four heliographs, by `flags::HELIOGRAPHS` + index: each sees the next, and the last one the
+/// lighthouse. Hills by Haverley and over the lake, the edge of the tarn over the slide, the downs of Saltreach.
+pub const HELIOGRAPHS: [(f32, f32); 4] = [
+    (-276.0, 276.0),
+    (-352.0, -132.0),
+    (368.0, -508.0),
+    (244.0, 752.0),
+];
+pub const LIGHTHOUSE: (f32, f32) = (215.0, 815.0);
+
+/// x and z of the lost minutes, by `flags::MINUTES` + index: about level, dry, in sight of a path.
+pub const MINUTES: [(f32, f32); 24] = [
+    // Haverley
+    (-181.0, 412.0),
+    (-268.0, 567.0),
+    (-298.0, 317.0),
+    // The Needle
+    (-189.0, -62.0),
+    (139.0, -135.0),
+    (-143.0, 111.0),
+    // The Glasswater
+    (-505.0, -52.0),
+    (-334.0, 2.0),
+    (-464.0, 281.0),
+    // Corrie Wood
+    (-423.0, -345.0),
+    (-567.0, -379.0),
+    (-584.0, -518.0),
+    // The Stair
+    (-2.0, -540.0),
+    (154.0, -556.0),
+    (-139.0, -597.0),
+    // Sallow
+    (592.0, -38.0),
+    (280.0, -187.0),
+    (469.0, 116.0),
+    // The Burn
+    (604.0, 224.0),
+    (640.0, 406.0),
+    (547.0, 157.0),
+    // Saltreach
+    (110.0, 884.0),
+    (322.0, 859.0),
+    (163.0, 590.0),
+];
+
 /// Well inside the water of the lake or the tarn.
 pub fn in_lake(p: Vec2) -> bool {
     [(LAKE, LAKE_SIZE), (TARN, TARN_SIZE)]

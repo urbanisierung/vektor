@@ -374,23 +374,26 @@ impl Builder<'_> {
             let mut n = 0;
             while n < most && i + n + 1 < posts.len() {
                 let (a, b) = (posts[i + n], posts[i + n + 1]);
-                if !(1.8..3.4).contains(&a.distance(b)) || !self.open(a, b) {
+                // On level ground only: uphill a jump would not clear it.
+                let level = self.land.normal(a.x, a.y).y > 0.97;
+                if !level || !(1.8..3.4).contains(&a.distance(b)) || !self.open(a, b) {
                     break;
                 }
                 n += 1;
             }
-            if n < 10 {
+            if n < 7 {
                 i += n + 1;
                 continue;
             }
             for k in 0..=n {
-                let half = Vec3::new(0.06, 0.7, 0.06);
+                let half = Vec3::new(0.06, 0.62, 0.06);
                 self.out
                     .push(post(self.land, posts[i + k], half, 0.3, kind::WOOD));
             }
             for k in 0..n {
                 let (a, b) = (posts[i + k], posts[i + k + 1]);
-                for up in [0.5, 0.92] {
+                // Low enough to jump, and below her chest: a rail up there would be taken for a wall to climb.
+                for up in [0.42, 0.76] {
                     let (a, b) = (ground(self.land, a), ground(self.land, b));
                     self.out.push(beam(a, b, up, 0.04, 0.04, kind::WOOD));
                 }
