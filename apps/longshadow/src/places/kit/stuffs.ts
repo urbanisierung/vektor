@@ -38,7 +38,6 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   /** Beech leaves, green going gold, and the dark inside a crown. */
   leaf: {
     baseColor: [0.3, 0.33, 0.055],
-    emissive: [0.012, 0.014, 0.001],
     roughness: 0.85,
     translucency: 0.6,
   },
@@ -46,7 +45,6 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   /** A leaf as large as a table: brighter than the rest, so that it reads as a step. */
   leafStep: {
     baseColor: [0.42, 0.44, 0.06],
-    emissive: [0.03, 0.032, 0.002],
     roughness: 0.7,
     translucency: 0.6,
   },
@@ -54,7 +52,6 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   /** Held in the air. */
   smoke: {
     baseColor: [0.3, 0.31, 0.31],
-    emissive: [0.008, 0.009, 0.01],
     roughness: 1,
     opacity: 0.13,
   },
@@ -69,26 +66,37 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   beechPale: { baseColor: [0.3, 0.27, 0.2], roughness: 1, surface: "beech" },
   /** Soft cushions on the side that the sun did not reach, and the turf of the kilns. */
   moss: { baseColor: [0.13, 0.145, 0.045], roughness: 1, surface: "moss" },
+  /** All that is green in a garden. */
+  kale: { baseColor: [0.115, 0.165, 0.06], roughness: 0.75 },
   earth: { baseColor: [0.22, 0.155, 0.1], roughness: 1, surface: "moss" },
   /** Beech leaves: single faces that are lit as if light came through them. */
   beechLeaf: {
     baseColor: [0.22, 0.3, 0.05],
-    emissive: [0.012, 0.018, 0.002],
     roughness: 0.8,
   },
   beechLeafDeep: {
     baseColor: [0.11, 0.17, 0.03],
-    emissive: [0.009, 0.014, 0.001],
     roughness: 0.85,
   },
   /** A leaf as large as a table: a little brighter than the rest. */
   beechStep: { baseColor: [0.34, 0.43, 0.065], emissive: [0.028, 0.036, 0.003], roughness: 0.7 },
+  beechStepNight: {
+    baseColor: [0.34, 0.43, 0.065],
+    emissive: [0.003, 0.004, 0.001],
+    roughness: 0.7,
+  },
   /** Last year's leaves on the ground. */
   litter: { baseColor: [0.17, 0.095, 0.035], roughness: 0.95 },
   /** Charcoal smoke, in many thin layers. */
   smokeThin: {
     baseColor: [0.4, 0.41, 0.43],
     emissive: [0.03, 0.032, 0.037],
+    roughness: 1,
+    opacity: 0.015,
+  },
+  smokeThinNight: {
+    baseColor: [0.4, 0.41, 0.43],
+    emissive: [0.0025, 0.003, 0.004],
     roughness: 1,
     opacity: 0.015,
   },

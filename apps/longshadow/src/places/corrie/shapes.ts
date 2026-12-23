@@ -201,6 +201,9 @@ export function flake(stock: Stock, a: V3, b: V3, c: V3, n: V3, seen: V3): void 
   });
 }
 
+/** How far a spray hangs. */
+const DROOP = 0.45;
+
 export interface Spray {
   /** Where its twig ends, and the way it grows out. */
   at: V3;
@@ -225,10 +228,9 @@ export function spray(
 ): void {
   const ahead = unit([out[0], 0, out[2]]);
   const side: V3 = [-ahead[2], 0, ahead[0]];
-  const droop = 0.25 + 0.45 * luck();
   const spine = (a: number): V3 => [
     at[0] + ahead[0] * a * radius,
-    at[1] - droop * radius * Math.max(0, a) ** 2 * 0.6,
+    at[1] - DROOP * radius * Math.max(0, a) ** 2 * 0.6,
     at[2] + ahead[2] * a * radius,
   ];
   tube(twig, [spine(-1.1), spine(0), spine(0.8)], (t) => 0.06 - 0.05 * t, 3);

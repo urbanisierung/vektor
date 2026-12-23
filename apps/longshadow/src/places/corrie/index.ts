@@ -11,7 +11,7 @@ import {
 } from "@vektor/longshadow-wasm";
 import type { Sim, V3 } from "@vektor/shell";
 import type { Part } from "../../game";
-import { materialOf, type Piece, piecesOf, Site, Stock } from "../kit";
+import { materialOf, addByHour, onlyNear, type Piece, piecesOf, Site, Stock } from "../kit";
 import { drawHouse } from "../kit/house";
 import { createMoving } from "../kit/moving";
 import { drawProp } from "../kit/props";
@@ -21,7 +21,18 @@ import { thingMatrix } from "../matrix";
 import { cordwood, fence, ferns, heightOf, kiln, litter } from "./ground";
 import { bend, blob, compass, type Profile, revolve, spray, TAU, tube } from "./shapes";
 import { leaf, THINGS } from "./things";
-import { crown, DOOR, KNOT, ledge, type Of, ROOM, buttressRoot, trunk as drawTrunk } from "./tree";
+import {
+  crown,
+  DOOR,
+  type Hung,
+  KNOT,
+  ledge,
+  type Of,
+  ROOM,
+  buttressRoot,
+  sprays,
+  trunk as drawTrunk,
+} from "./tree";
 
 /** Mirrors `look` in crates/longshadow/src/places/corrie.rs. */
 const Own = {
@@ -544,9 +555,8 @@ function createLeaves(engine: Engine, sim: Sim, valley: Valley): () => void {
     [veins, "beechLeafDeep"],
     [twig, "beech"],
   ] as const)
-    engine.addBatch({
+    addByHour(engine, name, STUFFS, {
       mesh: engine.addMesh(stock.build()),
-      material: materialOf(engine, name, STUFFS),
       transforms,
       instances,
       far: 160,
@@ -556,6 +566,51 @@ function createLeaves(engine: Engine, sim: Sim, valley: Valley): () => void {
       thingMatrix(matrices, n * 16, sim.floats, THINGS_AT + leaves[n]! * THING_STRIDE);
     transforms.write(matrices);
   };
+}
+
+/** The crown's leaves: four sprays, repeated. `at`: the foot of the tree. */
+function createCrown(engine: Engine, at: V3, yaw: number, hung: readonly Hung[], luck: Luck): void {
+  const transforms = engine.createTransforms(hung.length);
+  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  const turn = ([x, , z]: V3): readonly [number, number] => [c * x + s * z, c * z - s * x];
+  const matrices = hung.flatMap(({ at: p, out, radius }) => {
+    const [x, z] = turn(p);
+    // Its local -z looks along `out`.
+    const [ox, oz] = turn(out);
+    const k = radius / 1.6;
+    return [
+      -oz * k,
+      0,
+      ox * k,
+      0,
+      0,
+      k,
+      0,
+      0,
+      -ox * k,
+      0,
+      -oz * k,
+      0,
+      at[0] + x,
+      at[1] + p[1],
+      at[2] + z,
+      1,
+    ];
+  });
+  transforms.write(new Float32Array(matrices));
+  for (const [which, { stock, dark }] of sprays(luck).entries())
+    onlyNear(
+      engine,
+      engine.addBatch({
+        mesh: engine.addMesh(stock.build()),
+        material: materialOf(engine, dark ? "beechLeafDeep" : "beechLeaf", STUFFS),
+        transforms,
+        instances: Uint32Array.from(hung.flatMap((spot, i) => (spot.which === which ? [i] : []))),
+        far: NEAR,
+      }),
+      at,
+      NEAR,
+    );
 }
 
 export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
@@ -601,7 +656,7 @@ export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
     } else if (what === Own.crown) {
       const [out, high] = piece.size;
       drawTrunk(of);
-      crown(of, out, high, luck);
+      createCrown(engine, piece.at, piece.yaw, crown(of, out, high, luck), luck);
       ferns(of, [0, 0, 0], 60, luck);
     } else if (what === Own.buttress) buttressRoot(of, piece, luck);
     else {

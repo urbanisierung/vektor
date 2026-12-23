@@ -2,16 +2,18 @@ import type { Engine } from "@vektor/engine";
 import { awake, flag, HELD_STRIDE, PartKind, Place, type Valley } from "@vektor/longshadow-wasm";
 import type { Sim, V3 } from "@vektor/shell";
 import type { Part } from "../../game";
+import { heightOf } from "../corrie/ground";
 import { type Piece, piecesOf, Site, Stock } from "../kit";
 import { drawHouse } from "../kit/house";
 import { createMoving, type DrawThing } from "../kit/moving";
 import { drawProp } from "../kit/props";
 import { bar, box, type Job, jobFor, pole, rope } from "../kit/props-wood";
 import { STUFFS } from "../kit/stuffs";
+import { flowers, garden } from "./garden";
 
 /** Mirrors `look` in crates/longshadow/src/places/haverley.rs. */
 const Look = { wheel: 1, water: 2, pallet: 3, kettle: 4, trapdoor: 5, door: 6 } as const;
-const Own = { launder: 1, loft: 2, gantry: 3, mast: 4, cat: 5 } as const;
+const Own = { launder: 1, loft: 2, gantry: 3, mast: 4, cat: 5, garden: 6, flowers: 7 } as const;
 /** `CAT` in haverley.rs: how often she has moved on. */
 const CAT = 134;
 
@@ -341,6 +343,7 @@ export function createHaverley(engine: Engine, sim: Sim, valley: Valley): Part {
   const pieces = piecesOf(valley, Place.haverley);
   const middle = pieces[0]!.at;
   const site = new Site(engine, [-420, middle[1], 422], STUFFS, 150);
+  const high = heightOf(valley);
   const cats: V3[] = [];
   const byOwn = new Map<number, Piece>();
   for (const piece of pieces) {
@@ -349,7 +352,12 @@ export function createHaverley(engine: Engine, sim: Sim, valley: Valley): Part {
       const what = piece.style & 15;
       byOwn.set(what, piece);
       if (what === Own.cat) cats[piece.style >> 4] = piece.at;
-      else {
+      else if (what === Own.garden || what === Own.flowers) {
+        const [sin, cos] = [Math.sin(piece.yaw), Math.cos(piece.yaw)];
+        const at = (x: number, z: number): number =>
+          high(piece.at[0] + cos * x + sin * z, piece.at[2] + cos * z - sin * x) - piece.at[1];
+        (what === Own.garden ? garden : flowers)(site, piece, at);
+      } else {
         const draw = {
           [Own.launder]: launder,
           [Own.loft]: loft,

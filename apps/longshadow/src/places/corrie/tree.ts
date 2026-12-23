@@ -2,7 +2,7 @@
 import { add, scale, sub, unit, type V3 } from "@vektor/shell";
 import type { Luck } from "../kit/props-wood";
 import type { Level } from "../kit";
-import type { Stock } from "../kit/stock";
+import { Stock } from "../kit/stock";
 import { bend, compass, flake, noise, patch, spray, steps, TAU, tube } from "./shapes";
 
 /** Where a piece's triangles go: its own space, by material. */
@@ -275,8 +275,38 @@ const HEART: V3 = [0, 31, 0];
 const SPRAYS = 510;
 const LEAVES = 225;
 
+/** One of the few sprays that the crown repeats: where it hangs, the way it grows, how large, and which one. */
+export interface Hung {
+  at: V3;
+  out: V3;
+  radius: number;
+  which: number;
+}
+/** How steeply each of them is lit, in radians, and whether it is one of the dark ones. */
+const SHAPES = [
+  [0.25, true],
+  [0.7, true],
+  [0.45, false],
+  [1.15, false],
+] as const;
+/** Their leaves, growing towards -z from the origin, `radius` 1.6. */
+export function sprays(luck: Luck): { stock: Stock; dark: boolean }[] {
+  return SHAPES.map(([up, dark]) => {
+    const stock = new Stock();
+    const heart: V3 = [0, -20 * Math.sin(up), 20 * Math.cos(up)];
+    const at: V3 = [0, 0, 0];
+    spray(
+      new Stock(),
+      stock,
+      { at, out: [0, 0, -1], radius: 1.6, leaves: LEAVES, heart, high: true },
+      luck,
+    );
+    return { stock, dark };
+  });
+}
+
 /** The great limbs and the layered sprays of leaves on them: what is seen from a kilometre off. */
-export function crown(of: Of, out: number, high: number, luck: Luck): void {
+export function crown(of: Of, out: number, high: number, luck: Luck): Hung[] {
   const bark = of("beech", "both");
   const stem: V3 = [-1, 32, 0.7];
   tube(bark, bend([-0.6, 24.5, 0.4], stem, 4, 0, luck, 0.2), (t) => 1.7 - 0.5 * t, 12);
@@ -322,23 +352,19 @@ export function crown(of: Of, out: number, high: number, luck: Luck): void {
       -Math.cos(a) * Math.cos(lat) * out * k,
     ]);
   }
+  const hung: Hung[] = [];
   for (const [i, at] of spots.entries()) {
     const rim = Math.min(1, Math.hypot(at[0], at[2]) / out);
     const flat: V3 = [at[0] + luck() - 0.5, 0, at[2] + luck() - 0.5];
     const lower = at[1] < 34 || rim < 0.55;
-    spray(
-      of("beech"),
-      of(lower === i % 7 > 0 ? "beechLeafDeep" : "beechLeaf"),
-      {
-        at,
-        out: unit(flat),
-        radius: 1.35 + 0.65 * luck() - 0.25 * rim,
-        leaves: Math.round(LEAVES * (1.1 - 0.45 * rim * rim)),
-        heart: HEART,
-        high: at[1] > 28,
-      },
-      luck,
-    );
+    const radius = 1.35 + 0.65 * luck() - 0.25 * rim;
+    const grows = unit(flat);
+    const dark = lower === i % 7 > 0;
+    const steep = Math.atan2(at[1] - HEART[1], Math.hypot(at[0], at[2])) > (dark ? 0.45 : 0.8);
+    hung.push({ at, out: grows, radius, which: (dark ? 0 : 2) + Number(steep) });
+    // Only its twig is drawn here.
+    const bare = { at, out: grows, radius, leaves: 0, heart: HEART, high: true };
+    spray(of("beech"), of("beechLeaf"), bare, luck);
     // From afar: a few large ragged flakes where the spray is.
     for (let k = 0; k < 4; k++) {
       const p = add(at, [3 * (luck() - 0.5), 1.4 * (luck() - 0.5), 3 * (luck() - 0.5)]);
@@ -356,4 +382,5 @@ export function crown(of: Of, out: number, high: number, luck: Luck): void {
       );
     }
   }
+  return hung;
 }
