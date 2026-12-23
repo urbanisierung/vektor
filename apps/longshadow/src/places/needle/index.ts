@@ -147,7 +147,7 @@ function skin(stock: Stock, base: V3, step: number): void {
   };
   const wide = outline.length;
   const points = Array.from({ length: rows + 1 }, (_, r) =>
-    Array.from({ length: wide }, (_, i) => point(r, i)),
+    Array.from({ length: wide }, (_p, i) => point(r, i)),
   );
   const normal = (r: number, i: number): V3 => {
     const ring = wide - 1;

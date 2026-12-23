@@ -100,7 +100,7 @@ const MAKES: Readonly<Record<number, Make>> = {
   [EastLook.cloth]: (s, [w, , d]) => {
     // Hangs through between its corners.
     const rows = Array.from({ length: 13 }, (_, j) =>
-      Array.from({ length: 13 }, (_, i): V3 => {
+      Array.from({ length: 13 }, (_p, i): V3 => {
         const [a, b] = [i / 6 - 1, j / 6 - 1];
         const sag = (1 - a * a) * (1 - b * b) * 0.34 + 0.05 * Math.sin(a * 5 + b * 3);
         return [(a * w) / 2, 0.06 - sag, (b * d) / 2];

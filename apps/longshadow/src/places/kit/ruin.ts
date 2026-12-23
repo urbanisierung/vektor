@@ -389,8 +389,8 @@ function stairs(stock: Stock, block: Block, rise: number): void {
   const thick = Math.max(step * 1.5, 2 * half[1] * 0.8);
   for (let i = 0; i < count; i++) {
     // Trodden out in the middle: two halves would show, so each step only sinks and tilts a little.
-    const worn = 0.015 * luck(index, i);
-    const top = start[1] + step * (i + 0.75) - worn;
+    const trodden = 0.015 * luck(index, i);
+    const top = start[1] + step * (i + 0.75) - trodden;
     const middle = add(start, scale(flat, run * (i + 0.5)));
     timber(
       stock,
