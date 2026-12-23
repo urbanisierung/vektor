@@ -27,6 +27,15 @@ const WISDOM = [
   "Nothing is more permanent than `kubectl edit` in production.",
   "Read the log. No, all of it. The first error is the one, the other 4,000 are its fan club.",
   "A CrashLoopBackOff is just a pod that believes in second chances.",
+  "You will meet a tall, dark stack trace.",
+  "The person who wrote this script will return. They always return. At night.",
+  "An alert that everybody ignores is a decoration.",
+  "Two spaces will bring you joy. A tab will bring you a weekend.",
+  "Somebody is about to say “quick question”. Leave the building.",
+  "Your next outage is already in the calendar. It is called “small cleanup”.",
+  "A pod without a limit has dreams. A node without memory has none.",
+  "Whoever scales up at noon forgets to scale down at night. That is everybody.",
+  "Tomorrow is a date. Check whether it exists.",
 ];
 
 const fortune: Builtin = (_, context) => {

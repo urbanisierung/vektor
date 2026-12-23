@@ -42,3 +42,15 @@ test("curl -f and jq's comparisons", async () => {
   expect((await run("curl -sf http://nothing.hyperloaf.example/")).code).toBe(22);
   expect((await run('echo \'{"n":2}\' | jq -c "select(.n > 1)"')).out).toBe('{"n":2}\n');
 });
+
+test("a command with & runs beside the prompt until it is killed", async () => {
+  const run = await on("laptop");
+  const started = await run("kubectl logs -f -n console deploy/console-backend &");
+  expect(started.out).toMatch(/^\[1\] \d+/);
+  expect((await run("jobs")).out).toContain("Running");
+  expect((await run("kill %1")).out).toContain("Terminated");
+  expect((await run("jobs")).out).toBe("");
+  expect((await run("kill %1")).code).toBe(1);
+  await run("true &");
+  expect((await run("echo ok")).out).toContain("Done");
+});

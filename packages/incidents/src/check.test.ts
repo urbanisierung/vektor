@@ -16,6 +16,7 @@ function fake() {
   put("shop/pod/api-1", { metadata: { name: "api-1", namespace: "shop", labels: { app: "api" } } });
   const bindings: Manifest[] = [];
   const execs: string[] = [];
+  const hostFiles = new Map([["/etc/a", "one two"]]);
   const good = () => objects.get("shop/configmap/cfg")!.data.mode === "good";
   const cluster = {
     now: 0,
@@ -37,6 +38,14 @@ function fake() {
       execs.push(`${ref} ${argv.join(" ")}`);
       return { code: 0, stdout: "", stderr: "" };
     },
+    host: (node: string) =>
+      node === "n1"
+        ? {
+            file: (path: string) => hostFiles.get(path),
+            write: (path: string, text: string) => hostFiles.set(path, text),
+            remove: (path: string) => hostFiles.delete(path),
+          }
+        : undefined,
     dial: () => (good() ? { status: 200, body: "toast" } : { error: "refused" }),
     logs: () => [],
   } as unknown as Cluster;
@@ -54,7 +63,7 @@ function fake() {
     },
     complete: async () => [],
   };
-  return { cluster, terminal, bindings, execs };
+  return { cluster, terminal, bindings, execs, hostFiles };
 }
 
 test("changes reach the cluster, a workload means its first pod", () => {
@@ -68,6 +77,18 @@ test("changes reach the cluster, a workload means its first pod", () => {
   expect(execs).toEqual(["shop/pod/api-1 rm x"]);
   expect(cluster.now).toBe(5);
   expect(cluster.get("shop/configmap/cfg")).toBeUndefined();
+});
+
+test("changes reach files on a node", () => {
+  const { cluster, hostFiles } = fake();
+  applyChanges(cluster, [{ host: "n1", file: "/etc/a", replace: ["two", "three"] }]);
+  expect(hostFiles.get("/etc/a")).toBe("one three");
+  expect(() =>
+    applyChanges(cluster, [{ host: "n1", file: "/etc/a", replace: ["two", "x"] }]),
+  ).toThrow("has no");
+  expect(() => applyChanges(cluster, [{ host: "n2", file: "/etc/a", remove: true }])).toThrow("n2");
+  applyChanges(cluster, [{ host: "n1", file: "/etc/a", remove: true }]);
+  expect(hostFiles.size).toBe(0);
 });
 
 test("every check", async () => {
@@ -154,6 +175,33 @@ test("a good solution has no findings, and talks grant access", async () => {
       subjects: [{ name: "you" }],
     },
   ]);
+});
+
+test("an alternative starts where the earlier problems ended, without typing them again", async () => {
+  const typed: string[][] = [];
+  const first = incident(["fix"]).problems[0]!;
+  const second = { ...first, id: "q", alternatives: [["kubectl get pods", "fix"]] };
+  const both = { id: "i", problems: [first, second] } as unknown as Incident;
+  const clocks: Cluster[] = [];
+  const report = await playIncident(both, {
+    create: () => {
+      const { cluster, terminal } = fake();
+      const lines: string[] = [];
+      typed.push(lines);
+      clocks.push(cluster);
+      const run: Terminal["run"] = (line, io) => {
+        lines.push(line);
+        return terminal.run(line, io);
+      };
+      return { cluster, user: "you", terminal: () => ({ ...terminal, run }) };
+    },
+  });
+  expect(report.findings).toEqual([]);
+  expect(typed).toEqual([
+    ["fix", "fix"],
+    ["kubectl get pods", "fix"],
+  ]);
+  expect(clocks[1]!.now).toBe(clocks[0]!.now);
 });
 
 test("tells the author what is wrong", async () => {

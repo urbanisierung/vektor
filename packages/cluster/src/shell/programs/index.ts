@@ -5,9 +5,10 @@ import { argocd } from "./argocd";
 import { fun } from "./fun";
 import { helm } from "./helm";
 import { man } from "./man";
+import { mv } from "../machines/transfer";
 import { openssl } from "./openssl";
 import { vault } from "./vault";
-import { alias, cd, exit, exportProgram, history, pwd, unalias } from "./bash";
+import { alias, cd, exit, exportProgram, history, jobs, kill, pwd, unalias } from "./bash";
 import { cat } from "./cat";
 import { cp } from "./cp";
 import { curl } from "./curl";
@@ -58,10 +59,13 @@ export const builtins: Record<string, Builtin> = {
   help,
   history,
   hostname,
+  jobs,
   jq,
+  kill,
   ls,
   man,
   mkdir,
+  mv,
   nano: vi,
   nslookup,
   openssl,

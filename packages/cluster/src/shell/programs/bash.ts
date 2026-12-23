@@ -78,3 +78,42 @@ export const exit: Builtin = (_, context) => {
   );
   return 0;
 };
+
+export const jobs: Builtin = (_, context) => {
+  for (const job of context.shell.jobs.values())
+    context.write(
+      1,
+      `[${job.id}]+  ${(job.done ? "Done" : "Running").padEnd(24)}${job.line}${job.done ? "" : " &"}\n`,
+    );
+  return 0;
+};
+
+/** `kill %1`, `kill %kubectl`, `kill 4200`, with or without a signal. */
+export const kill: Builtin = (args, context) => {
+  const targets = args.filter((a) => !a.startsWith("-"));
+  if (targets.length === 0) {
+    context.write(2, "kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec\n");
+    return 2;
+  }
+  let code = 0;
+  for (const target of targets) {
+    const name = target.slice(1);
+    const job = [...context.shell.jobs.values()].find((j) =>
+      target.startsWith("%")
+        ? String(j.id) === name || (name !== "" && j.line.startsWith(name))
+        : String(j.pid) === target,
+    );
+    if (!job) {
+      context.write(
+        2,
+        `bash: kill: ${target}: no such ${target.startsWith("%") ? "job" : "process"}\n`,
+      );
+      code = 1;
+      continue;
+    }
+    job.stop.abort();
+    context.shell.jobs.delete(job.id);
+    context.write(1, `[${job.id}]+  Terminated              ${job.line}\n`);
+  }
+  return code;
+};
