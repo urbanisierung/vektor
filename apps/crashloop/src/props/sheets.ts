@@ -273,7 +273,10 @@ export function createSheets(
       time += dt;
       frame++;
       survey(eye, look);
-      if (options.still && Math.hypot(eye[0]! - from[0], eye[1]! - from[1], eye[2]! - from[2]) > 1) {
+      if (
+        options.still &&
+        Math.hypot(eye[0]! - from[0], eye[1]! - from[1], eye[2]! - from[2]) > 1
+      ) {
         for (let i = 0; i < 3; i++) from[i] = eye[i]!;
         allAtOnce = true;
       }

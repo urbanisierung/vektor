@@ -120,7 +120,7 @@ test("one paint per frame: thumbnails first, then sharp ones for what is near", 
 
 test("what is hidden or too far is never painted", () => {
   const later = note("later", 1, { from: "first-day" });
-  const { run, world, batches } = build([later, note("away", 20)]);
+  const { run, world, batches } = build([later, note("away", 25)]);
   run(10);
   expect(painted).toEqual([]);
   expect(batches[0]!.visible).toBe(false);

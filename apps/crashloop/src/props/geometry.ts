@@ -98,6 +98,25 @@ export function between(a: V3, b: V3, box: Obb): boolean {
   return true;
 }
 
+/** Metres along the unit `ray` to where it enters the box, 0 from inside; null when it misses. */
+export function crossing(from: V3, ray: V3, { c, a, h }: Obb): number | null {
+  const o = sub(from, c);
+  let [near, far] = [0, Infinity];
+  for (let i = 0; i < 3; i++) {
+    const s = dot(o, a[i]!);
+    const t = dot(ray, a[i]!);
+    if (Math.abs(t) < 1e-9) {
+      if (Math.abs(s) > h[i]!) return null;
+      continue;
+    }
+    const [p, q] = [(-h[i]! - s) / t, (h[i]! - s) / t];
+    near = Math.max(near, Math.min(p, q));
+    far = Math.min(far, Math.max(p, q));
+    if (near > far) return null;
+  }
+  return near;
+}
+
 const made = new WeakMap<Model, Float32Array>();
 /** All triangles of a model, nine numbers each. */
 function trianglesOf(model: Model): Float32Array {

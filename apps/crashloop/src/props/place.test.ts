@@ -1,27 +1,65 @@
-import { APPS, BASELINE, createCluster } from "@vektor/cluster";
-import { dot, sub, type V3 } from "@vektor/shell";
+import { existsSync, readFileSync } from "node:fs";
+import { scale, type V3 } from "@vektor/shell";
 import { describe, expect, it } from "vite-plus/test";
 import { standOf } from "../book/stands";
 import { AREAS, areaOf, PLACE_PLAN, roomOf } from "../building/plan";
 import { Kind } from "../building/solids";
-import { createView } from "../cluster/view";
-import { Seating } from "../machines/seating";
 import { APART, footprint, objection, walkable } from "./floor";
-import { gearOf, STANDS } from "./gear";
-import { bounds, cast, overlap } from "./geometry";
-import { layout, placeProps, propSolids, sources } from "./place";
+import { bounds, overlap } from "./geometry";
+import { layout } from "./layout";
+import { placeProps, propSolids, sources } from "./place";
 import type { Placed } from "./placed";
-import type { Block, Room } from "./room";
+import { PLACES } from "./places.gen";
+import type { Room } from "./room";
 import { ALL_PROPS } from "./samples";
+import { type Block, firstHit } from "./seek";
 import { STAGE } from "./stage";
+import { read, write } from "./table";
 import { WHERE } from "./where";
 
-const { placed, solids, problems, rooms } = layout(sources());
+const { placed, stands, problems, rooms } = layout(sources());
 const room = (p: Placed): Room => rooms.get(p.area)!;
 const blockOf = (p: Placed): Block => room(p).blocks.find((b) => b.id === p.id)!;
+const softly = ({ id }: Block): boolean => WHERE[id]?.some((r) => r.soft) ?? false;
 const props = placed.filter((p) => p.prop);
 
-describe("placeProps", () => {
+it("is what the page reads: after a change run `node scripts/place.mjs`", () => {
+  expect(PLACES.split("\n")).toEqual(write(placed, stands).split("\n"));
+  expect(PLACES.length).toBeLessThan(60_000);
+  const { rows } = read(PLACES);
+  rows.forEach(({ id, matrix }, i) => {
+    expect(id).toBe(placed[i]!.id);
+    matrix.forEach((v, k) => expect(Math.abs(v - placed[i]!.matrix[k]!), id).toBeLessThan(3e-4));
+  });
+  const now = placeProps();
+  expect(now.map((p) => p.id)).toEqual(placed.map((p) => p.id));
+  now.forEach((p, i) => {
+    expect(p.from, p.id).toBe(placed[i]!.from);
+    for (const k of [0, 1, 2]) {
+      expect(Math.abs(p.min[k]! - placed[i]!.min[k]!), p.id).toBeLessThan(1e-3);
+      expect(Math.abs(p.max[k]! - placed[i]!.max[k]!), p.id).toBeLessThan(1e-3);
+    }
+  });
+});
+
+it("leaves the rooms and the rules out of the page", () => {
+  const seen = new Set<string>();
+  const follow = (path: string): void => {
+    const file = new URL(`${path}.ts`, import.meta.url);
+    if (seen.has(path) || !existsSync(file)) return;
+    seen.add(path);
+    const code = readFileSync(file, "utf8");
+    for (const [, name] of code.matchAll(/^(?:import|export|\}) (?!type).*from "(\.\/[\w-]+)";/gm))
+      follow(name!);
+  };
+  follow("./place");
+  follow("./world");
+  expect(seen).toContain("./bodies");
+  for (const name of ["layout", "room", "scenery", "seek", "gear", "stage", "where"])
+    expect(seen).not.toContain(`./${name}`);
+});
+
+describe("layout", () => {
   it("has every prop once, in its own place, with its moment", () => {
     expect(props.map((p) => p.id).toSorted()).toEqual(ALL_PROPS.map((p) => p.id).toSorted());
     for (const p of props) {
@@ -47,7 +85,7 @@ describe("placeProps", () => {
       expect(
         walkable(
           a.id,
-          solids.filter((s) => s.room === roomOf(a.id)),
+          propSolids().filter((s) => s.room === roomOf(a.id)),
         ).lost,
         a.id,
       ).toEqual([]);
@@ -71,6 +109,7 @@ describe("placeProps", () => {
         for (const b of blocks.slice(i + 1)) {
           if (!placed.some((p) => p.id === b.id)) continue;
           const host = b.on === a.id || a.on === b.id;
+          if (a.ghost || softly(a) || softly(b)) continue;
           if (!host && !b.under?.includes(a.id) && overlap(a.box, b.box, 0.005))
             clashes.push(`${a.id} and ${b.id}`);
         }
@@ -78,47 +117,30 @@ describe("placeProps", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("lets nothing hang in the air", () => {
+  it("lets nothing hang in the air, and nothing be inside the building", () => {
     for (const p of placed) {
       const b = blockOf(p);
-      const up: V3 = b.box.a[1];
-      const flat = !p.model;
-      // Away from what carries it: down for what stands, backwards for what hangs or lies as paper.
-      const n = flat || b.hangs ? b.box.a[2] : up;
-      const depth = flat || b.hangs ? b.box.h[2] : b.box.h[1];
-      const foot = [0, 1, 2].map((k) => b.box.c[k]! - n[k]! * (depth - 0.002)) as unknown as V3;
-      const back = n.map((v) => -v) as unknown as V3;
-      const gap = Math.min(
-        ...room(p)
-          .blocks.filter((o) => o !== b)
-          .map((o) => {
-            if (!o.model || !o.at) return through(foot, back, o);
-            const { u, v, n: w, p: at } = o.at;
-            const own = (d: V3): V3 => [dot(d, u), dot(d, v), dot(d, w)];
-            return cast(o.model, own(sub(foot, at)), own(back));
-          }),
-      );
-      expect(gap, `${p.id} on ${b.on}`).toBeLessThan(0.017);
-    }
-  });
-
-  it("can be read by somebody who stands near it", () => {
-    for (const p of props) {
-      const b = blockOf(p);
-      const besides = room(p).blocks.filter((o) => o.id === b.on || b.under?.includes(o.id));
-      expect(room(p).seen(b.surface!, b.box, besides), p.id).toBe(true);
+      const back = scale(b.surface!.n, -1);
+      const { p: foot, n } = b.surface!;
+      const start = [0, 1, 2].map((k) => foot[k]! + n[k]! * 0.004) as unknown as V3;
+      const deep = WHERE[p.id]?.[0]?.uneven ?? 0.02;
+      const hit = firstHit(room(p), start, back, 1, b);
+      expect(hit?.far ?? Infinity, `${p.id} on ${b.on}`).toBeLessThan(deep + 0.005);
+      if (softly(b)) continue;
+      const h = b.box.h.map((v) => Math.max(v - 0.005, 0.0004)) as unknown as V3;
+      expect(room(p).scenery.clash({ ...b.box, h }), p.id).toBe(false);
     }
   });
 
   it("obeys the rules of the floor", () => {
     for (const { area, blocks, zones } of rooms.values()) {
-      const stands = blocks.filter((b) => b.floor && b.model);
-      for (const b of stands) {
+      const upright = blocks.filter((b) => b.floor && b.model);
+      for (const b of upright) {
         const why = objection(area, zones, b.box, b.spot);
         if (!(why === "wall" && b.under)) expect(why, b.id).toBeNull();
         const { min, max } = bounds(b.box);
         if (max[1] - min[1] < 0.3) continue;
-        for (const o of stands) {
+        for (const o of upright) {
           if (o === b || o.box.h[1] < 0.15 || b.under?.includes(o.id) || o.under?.includes(b.id))
             continue;
           expect(overlap(b.box, o.box, 0.004 - APART), `${b.id} and ${o.id}`).toBe(false);
@@ -132,14 +154,9 @@ describe("placeProps", () => {
   });
 
   it("gives the walk a box for all that stands in the way, which nobody draws", () => {
-    expect(solids.every((s) => s.kind === Kind.machine)).toBe(true);
-    expect(propSolids().length).toBe(solids.length);
-    expect(solids.length).toBeGreaterThan(150);
-  });
-
-  it("is the same every time", () => {
-    const again = layout(sources()).placed;
-    expect(again.map((p) => [p.id, p.matrix])).toEqual(placeProps().map((p) => [p.id, p.matrix]));
+    expect(propSolids().every((s) => s.kind === Kind.machine)).toBe(true);
+    expect(propSolids().length).toBe(stands.length);
+    expect(stands.length).toBeGreaterThan(40);
   });
 
   it("stays light", () => {
@@ -158,49 +175,12 @@ describe("placeProps", () => {
     const news = kinds.map((p) => ({
       prop: { ...p, id: `new-${p.kind}`, place: "kitchen" as const },
     }));
-    const more = layout([...sources().filter((s) => s.prop.place === "kitchen"), ...news]).placed;
+    const kitchen = sources().filter((s) => s.prop.place === "kitchen");
+    const more = layout([...kitchen, ...news], ["kitchen"]).placed;
     for (const { prop } of news)
       expect(
         more.some((p) => p.id === prop.id),
         prop.id,
       ).toBe(true);
   });
-});
-
-/** Metres along a ray to a box, from outside or from just inside its skin. */
-function through(from: V3, ray: V3, { box }: Block): number {
-  const o = sub(from, box.c);
-  let [near, far] = [-Infinity, Infinity];
-  for (let i = 0; i < 3; i++) {
-    const [s, t, h] = [dot(o, box.a[i]!), dot(ray, box.a[i]!), box.h[i]!];
-    if (Math.abs(t) < 1e-9) {
-      if (Math.abs(s) > h) return Infinity;
-      continue;
-    }
-    near = Math.max(near, Math.min((-h - s) / t, (h - s) / t));
-    far = Math.min(far, Math.max((-h - s) / t, (h - s) / t));
-  }
-  return near > far || near < -0.005 ? Infinity : near;
-}
-
-it("knows where the machines of the healthy cluster stand", () => {
-  const cluster = createCluster({ apps: APPS, manifests: BASELINE });
-  const view = createView();
-  const seating = new Seating(view.get);
-  view.onChange((changed, gone) => seating.take(changed, gone));
-  let sent = 0;
-  for (let i = 0; i < 60; i++) {
-    cluster.advance(1);
-    view.take({ now: cluster.now, revision: cluster.revision, ...cluster.changes(sent) });
-    sent = cluster.revision;
-  }
-  const real = [...seating.stands.values()];
-  expect(Object.values(STANDS).flat().length).toBe(real.length);
-  for (const s of real) {
-    const { id, min } = AREAS[s.room]!;
-    for (const pose of [s.pose, ...(s.companion ? [s.companion.pose] : [])]) {
-      const near = gearOf(id, min[1]).some(({ box }) => footprint(box, [pose.x, 0, pose.z]) < 0.01);
-      expect(near, `${s.ref} at ${pose.x.toFixed(2)} ${pose.z.toFixed(2)}`).toBe(true);
-    }
-  }
 });

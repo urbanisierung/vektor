@@ -14,7 +14,7 @@ import {
 import { boxes, buildingBoxes, passableDoors, type SolidBox } from "../building/solids";
 import { ALL_HOMES, DEPTH, inRow } from "../machines/places";
 import { PLACES as TANKS } from "../machines/tanks";
-import { createCollider } from "../walk/collide";
+import { createCollider, STEP } from "../walk/collide";
 import { bounds, type Obb, overlap, upright } from "./geometry";
 
 /** Free floor before the front of a machine. */
@@ -117,57 +117,53 @@ export function footprint({ c, a, h }: Obb, [x, , z]: V3): number {
 
 export const CELL = 0.25;
 const HEIGHT = 1.8;
+/** So near to the middle of a cell is somebody there. */
+const THERE = 0.3;
 const near = ({ min, max }: SolidBox, area: Area): boolean =>
   [0, 1, 2].every((k) => min[k]! < area.max[k]! + 1 && max[k]! > area.min[k]! - 1);
 
 /**
- * Where a person gets to in an area from its first door, `null` being a door that no way leads to.
+ * Where a person gets to in an area from its first door, up and down its steps, and the doors and
+ * spots that no way leads to.
  */
 export function walkable(id: AreaId, more: readonly SolidBox[]): { cells: V3[]; lost: string[] } {
   const area = areaOf(id);
   const solids = boxes([...buildingBoxes(), ...more].filter((b) => near(b, area)));
-  const { free } = createCollider(solids, passableDoors(solids));
-  const y = area.min[1];
-  const nx = Math.floor((area.max[0] - area.min[0]) / CELL);
-  const nz = Math.floor((area.max[2] - area.min[2]) / CELL);
-  const at = (i: number): V3 => [
-    area.min[0] + ((i % nx) + 0.5) * CELL,
-    y,
-    area.min[2] + (Math.floor(i / nx) + 0.5) * CELL,
+  const { free, ground } = createCollider(solids, passableDoors(solids));
+  const [nx, nz] = [0, 2].map((k) => Math.floor((area.max[k]! - area.min[k]!) / CELL)) as [
+    number,
+    number,
   ];
   const doors = DOORS.filter((d) => d.between.includes(id)).map((d) => {
     const inside = [0, 1, 2].map((k) =>
       Math.min(area.max[k]! - 0.4, Math.max(area.min[k]! + 0.4, d.at[k]!)),
-    ) as unknown as V3;
-    return { name: `door ${d.between.join()}`, at: inside };
+    );
+    return { name: `door ${d.between.join()}`, at: [inside[0]!, d.at[1], inside[2]!] as V3 };
   });
   const goals = [...doors, ...area.spots.map((s) => ({ name: `spot ${s.name}`, at: s.at }))];
-  const seen = new Uint8Array(nx * nz);
+  const start = goals[0]!.at;
   const cells: V3[] = [];
-  const start = doors[0]?.at ?? area.spots[0]!.at;
-  const index = (p: V3): number =>
-    Math.min(nx - 1, Math.floor((p[0] - area.min[0]) / CELL)) +
-    nx * Math.min(nz - 1, Math.floor((p[2] - area.min[2]) / CELL));
-  const queue = [index(start)];
-  seen[queue[0]!] = 1;
-  for (let q = 0; q < queue.length; q++) {
-    const i = queue[q]!;
-    const p = at(i);
-    if (!free(p[0], y, p[2], HEIGHT)) continue;
-    cells.push(p);
-    for (const [step, ok] of [
-      [1, i % nx < nx - 1],
-      [-1, i % nx > 0],
-      [nx, i < nx * (nz - 1)],
-      [-nx, i >= nx],
-    ] as const)
-      if (ok && !seen[i + step]) {
-        seen[i + step] = 1;
-        queue.push(i + step);
-      }
+  const seen = new Set<string>();
+  const visit = (i: number, k: number, feet: number): void => {
+    if (i < 0 || k < 0 || i >= nx || k >= nz) return;
+    const [x, z] = [area.min[0] + (i + 0.5) * CELL, area.min[2] + (k + 0.5) * CELL];
+    const y = ground(x, z, feet, HEIGHT);
+    const key = `${i} ${k} ${Math.round(y * 5)}`;
+    if (y < feet - STEP || seen.has(key) || !free(x, y, z, HEIGHT)) return;
+    seen.add(key);
+    cells.push([x, y, z]);
+  };
+  const cellOf = (v: number, k: 0 | 2): number => Math.floor((v - area.min[k]) / CELL);
+  visit(cellOf(start[0], 0), cellOf(start[2], 2), start[1]);
+  for (const [x, y, z] of cells) {
+    const [i, k] = [cellOf(x, 0), cellOf(z, 2)];
+    visit(i + 1, k, y);
+    visit(i - 1, k, y);
+    visit(i, k + 1, y);
+    visit(i, k - 1, y);
   }
   const lost = goals
-    .filter((g) => !cells.some((c) => Math.hypot(c[0] - g.at[0], c[2] - g.at[2]) < 0.3))
+    .filter(({ at }) => !cells.some((c) => Math.hypot(...c.map((v, k) => v - at[k]!)) < THERE))
     .map((g) => g.name);
   return { cells, lost };
 }
