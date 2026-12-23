@@ -30,6 +30,9 @@ vi.mock("./lightgrid", () => ({ createLightGrid: () => ({ name: "grid", passes: 
 vi.mock("../particles", () => ({
   createParticles: () => ({ feature: { name: "particles", passes: {} } }),
 }));
+vi.mock("../outdoor/panes", () => ({
+  createPanes: () => ({ feature: { name: "panes", passes: {} } }),
+}));
 vi.mock("../screen", () => ({ createScreenSpace: () => [] }));
 vi.mock("../post", () => ({ createPost: () => [] }));
 vi.mock("./targets", () => ({
