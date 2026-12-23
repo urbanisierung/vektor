@@ -119,8 +119,8 @@ const COTTAGES: [(f32, f32, f32, [f32; 3], u32); 9] = [
         style::RUBBLE | style::CHIMNEY_RIGHT | style::door(11),
     ),
     (
-        -374.0,
-        398.0,
+        -370.0,
+        395.0,
         0.35,
         [7.8, 2.6, 5.6],
         style::SLATE | style::PLASTER | style::CHIMNEY_RIGHT | style::door(7),
@@ -154,7 +154,7 @@ fn barn(land: &Land) -> Stand {
     round(land, -458.0, 403.0, 0.1)
 }
 fn kettle_house(land: &Land) -> Stand {
-    round(land, -398.0, 398.0, -0.1)
+    round(land, -389.0, 404.0, 0.0)
 }
 fn wash_house(land: &Land) -> Stand {
     let (x, z) = SLABS[0];
@@ -520,13 +520,13 @@ fn green(site: &mut Site<'_>) {
         [0.9, 0.7, 0.9],
         1,
     );
-    let cart = stand(land, -407.0, 405.0, 2.2);
+    let cart = stand(land, -442.0, 410.5, 2.2);
     site.part(part::CART, cart, [1.6, 1.3, 3.6], 0);
     site.solid(cart, [0.0, 0.5, 0.0], [1.5, 0.9, 2.2], kind::WOOD);
     for (x, z, yaw) in [
         (-389.0, 428.0, 1.2),
         (-414.0, 461.0, 0.2),
-        (-378.0, 409.0, 1.9),
+        (-379.0, 411.0, 2.0),
     ] {
         site.plain(
             part::WOOD,
@@ -538,7 +538,7 @@ fn green(site: &mut Site<'_>) {
     }
     for (x, z) in [
         (-387.0, 444.0),
-        (-381.0, 412.5),
+        (-393.5, 411.0),
         (-431.0, 447.5),
         (-414.6, 456.2),
     ] {

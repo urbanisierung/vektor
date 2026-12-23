@@ -25,12 +25,7 @@ fn press(walk: &mut Walk, buttons: u16) {
 
 fn with_foe(at: Vec3) -> Walk {
     let mut walk = Walk::new(0.0, 0.0);
-    walk.world.foes.0[3] = Foe {
-        kind: Kind::Mower,
-        pos: at,
-        health: 1.0,
-        ..Foe::default()
-    };
+    walk.world.foes.list[3] = Foe::new(Kind::Mower, at, 0.0);
     walk
 }
 
@@ -183,7 +178,7 @@ fn keeps_her_eyes_on_a_foe() {
     let to = Vec3::new(3.0, 0.0, -8.0) - hero.pos.with_y(0.0);
     let looks = Vec3::new(-hero.yaw.sin(), 0.0, -hero.yaw.cos());
     assert!(looks.dot(to.normalize()) > 0.97);
-    walk.world.foes.0[3].health = 0.0;
+    walk.world.foes.list[3].act = longshadow::foes::act::BROKEN;
     walk.go(STILL, 1);
     assert_eq!(walk.world.hero.tools.lock, None);
 }

@@ -102,9 +102,14 @@ fn an_hour_needs_its_bell() {
 #[test]
 fn the_needle_holds_what_is_in_its_shadow_until_the_light_turns() {
     let mut world = start(1);
+    // One that hangs behind the Needle.
+    let behind = |h: &longshadow::held::Held| {
+        h.kind == longshadow::held::Kind::Rock && h.at.length() < 200.0
+    };
+    let stone = VALLEY.held.iter().position(behind).expect("a stone") + 2;
     run(&mut world, Input::default(), 60);
-    let hung = world.held.pose(&VALLEY.held[2], 2).0;
-    assert_eq!(hung, VALLEY.held[2].at, "in shade it hangs");
+    let hung = world.held.pose(&VALLEY.held[stone], stone).0;
+    assert_eq!(hung, VALLEY.held[stone].at, "in shade it hangs");
     let sallow = map::PLACES[5];
     let y = VALLEY.land.height(sallow.x, sallow.z) + 1.0;
     let p = Vec3::new(sallow.x, y, sallow.z);
@@ -120,7 +125,7 @@ fn the_needle_holds_what_is_in_its_shadow_until_the_light_turns() {
     world.command(&VALLEY, Command::TurnTo(Hour::Noon));
     run(&mut world, Input::default(), 400);
     assert!(
-        world.held.pose(&VALLEY.held[2], 2).0.y < hung.y - 1.0,
+        world.held.pose(&VALLEY.held[stone], stone).0.y < hung.y - 1.0,
         "in the light it falls"
     );
 }

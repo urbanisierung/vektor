@@ -8,6 +8,10 @@ pub mod wayside;
 use crate::{
     Solid,
     flags::Flags,
+    foes::{
+        Arena,
+        camps::{self, Camp},
+    },
     held::{Held, HeldState},
     hero::Hero,
     land::Land,
@@ -36,6 +40,10 @@ pub struct Built {
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
+    /// More wardens than the open country has.
+    pub camps: Vec<Camp>,
+    /// By `Hour` of the bell, the first for the Escapement: where the large warden stands.
+    pub arenas: [Option<Arena>; 6],
     pub zones: Vec<Zone>,
     pub parts: Vec<Part>,
 }
@@ -140,7 +148,11 @@ pub enum Use {
 }
 
 pub fn build(land: &Land) -> Built {
-    let mut built = Built::default();
+    let mut built = Built {
+        camps: camps::country(land),
+        arenas: camps::arenas(land),
+        ..Built::default()
+    };
     haverley::build(land, &mut built);
     needle::build(land, &mut built);
     wayside::build(land, &mut built);

@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::{
-    foes::Kind as Foe,
     light::{CANOPY, Glow, Lights},
     now::Near,
     places::Use,
@@ -160,6 +159,11 @@ impl Hero {
             lights.add(Glow::lamp(lamp));
         }
         lights.canopy = self.tools.parasol;
+    }
+
+    /// Out of embers, until she wakes.
+    pub fn gone(&self) -> bool {
+        self.act == Act::Down
     }
 
     /// Nothing can hurt her.
@@ -352,10 +356,7 @@ impl Hero {
     fn look_for_foes(&mut self, now: &Now<'_>, want: &Want) {
         let chest = self.pos + Vec3::Y;
         let look = Vec3::Y.cross(want.right);
-        let there = |i: usize| {
-            let foe = &now.foes.0[i];
-            (foe.kind != Foe::None && foe.health > 0.0).then_some(foe.pos + Vec3::Y - chest)
-        };
+        let there = |i: usize| now.foes.list[i].target().map(|(middle, _)| middle - chest);
         if self
             .tools
             .lock
@@ -371,7 +372,7 @@ impl Hero {
         }
         // The one nearest to where the camera looks.
         let mut best = (0.0, None);
-        for i in 0..now.foes.0.len() {
+        for i in 0..now.foes.list.len() {
             let Some(to) = there(i) else { continue };
             let d = to.length();
             let score = to.dot(look) / d.max(0.1) - 0.5 * d / LOCK;
@@ -389,7 +390,7 @@ impl Hero {
 
     /// Along the ground.
     pub(super) fn towards_foe(&self, now: &Now<'_>) -> Option<Vec3> {
-        let foe = &now.foes.0[usize::from(self.tools.lock?)];
+        let foe = &now.foes.list[usize::from(self.tools.lock?)];
         Some(flat(foe.pos - self.pos).normalize_or_zero())
     }
 
@@ -491,12 +492,8 @@ impl Hero {
         let tools = &mut self.tools;
         tools.lamp_vel.y -= 14.0 * DT;
         let at = tools.lamp_at;
-        let mut foes = now.foes.0.iter();
-        if !tools.struck
-            && foes.any(|f| {
-                f.kind != Foe::None && f.health > 0.0 && (f.pos + Vec3::Y).distance(at) < 1.1
-            })
-        {
+        let mut foes = now.foes.list.iter();
+        if !tools.struck && foes.any(|f| f.target().is_some() && f.touched(at, 0.35)) {
             // It strikes like a light blow and drops there.
             tools.struck = true;
             tools.blow = Some(Blow {
