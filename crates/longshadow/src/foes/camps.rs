@@ -65,7 +65,7 @@ const CAMPS: [Camp; 31] = [
     // Down to the sea.
     camp(300.0, 650.0, 16.0, &[Mower, CrowScarer]),
     camp(200.0, 690.0, 12.0, &[Mower, Roller]),
-    camp(290.0, 880.0, 16.0, &[Picker, Picker]),
+    camp(352.0, 878.0, 14.0, &[Picker, Picker]),
     camp(-20.0, 640.0, 16.0, &[Mower, Picker]),
     camp(-180.0, 600.0, 18.0, &[Mower, CrowScarer]),
 ];

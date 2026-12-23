@@ -248,6 +248,10 @@ impl Hero {
             self.become_(Act::Dodge);
         } else if want.holds(button::USE) {
             self.use_it(now, want, deed);
+            if deed.turn.is_some() {
+                // The stick turns the mirror, not her feet.
+                want.dir = Vec3::ZERO;
+            }
         } else if self.has(now, 2) && !self.spent {
             self.draw_back(want);
         }

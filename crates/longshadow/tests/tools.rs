@@ -268,6 +268,20 @@ fn a_mirror_turned_by_hand_throws_the_sun_into_the_shade() {
 }
 
 #[test]
+fn the_stick_turns_a_mirror_and_not_her_feet() {
+    let mut walk = Walk::new(-195.0, 32.0);
+    walk.go(STILL, 30);
+    let (stood, was) = (walk.world.hero.pos, walk.world.held.progress[8]);
+    let mut stick = held(STILL, button::USE);
+    stick.x = 127;
+    walk.go(stick, 400);
+    assert!(walk.world.hero.pos.distance(stood) < 0.05);
+    // 400 ticks of a turn of 14 seconds.
+    let turned = was.wrapping_sub(walk.world.held.progress[8]);
+    assert!(turned.abs_diff(31200) < 400, "{turned}");
+}
+
+#[test]
 fn held_water_can_be_climbed_until_it_runs() {
     let mut walk = Walk::new(-198.0, 3.0);
     walk.until(NORTH, 120, |h| h.act == Act::Climb);

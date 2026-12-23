@@ -115,6 +115,9 @@ const RISER_WIDE: f32 = 2.0;
 /// The mirror in the hold, and the windlass it has to find, from the wreck's middle.
 pub const MIRROR: Vec3 = Vec3::new(4.0, 0.9, 0.4);
 pub const WINDLASS: Vec3 = Vec3::new(-7.0, 7.2, -1.4);
+/// The mirror's turn that meets it, of 65536, and how near counts: 8 degrees.
+const AIM: u16 = 48_100;
+const OFF: u16 = 1_460;
 /// Deck of the fore part; top of the foremast's platform and of the broken mainmast's.
 pub const FORE_DECK: f32 = 5.5;
 pub const NEST: Vec3 = Vec3::new(-11.0, 14.0, -4.0);
@@ -588,7 +591,7 @@ fn aft(site: &mut Site<'_>) {
         let middle = [(x0 + x1) / 2.0, (a.1 + b.1) / 2.0, (z0 + z1) / 2.0];
         site.tilted(s, middle, [x1 - x0, 0.2, long], kind::WOOD, turn);
     };
-    plank(-0.2, west, LOW.0, HIGH.0);
+    plank(0.15, west, LOW.0, HIGH.0);
     plank(east, 14.0, LOW.0, HIGH.0);
     plank(west, east, LOW.0, north);
     plank(west, east, south, HIGH.0);
@@ -818,6 +821,13 @@ pub fn step(valley: &Valley, deeds: &mut Deeds<'_>) {
     }
     if !deeds.flags.get(SHIPSHAPE) && deeds.flags.count(PLACED, 4) == 4 {
         deeds.flags.set(SHIPSHAPE, true);
+    }
+    // Once its light has found the windlass it stands so for good: the good angle is passed in half a second.
+    if deeds.flags.get(CAPSTAN)
+        && let Some(i) = valley.held.iter().position(|h| h.look == look::MIRROR)
+        && deeds.held.progress[i].abs_diff(AIM) < OFF
+    {
+        deeds.held.progress[i] = AIM;
     }
     risen(valley, deeds);
 }

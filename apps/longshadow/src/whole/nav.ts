@@ -98,7 +98,7 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
 
   const open = (k: number): boolean => shut[k] === 0;
   /** Cheapest way on foot, or null. The ends may lie in a wall by a little. */
-  const find = (x: number, z: number, toX: number, toZ: number, most = 900_000): Way | null => {
+  const find = (x: number, z: number, toX: number, toZ: number, most = 4_000_000): Way | null => {
     const goal = cell(toZ) * SIDE + cell(toX);
     const start = cell(z) * SIDE + cell(x);
     const cost = new Map<number, number>([[start, 0]]);
@@ -171,6 +171,12 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
     /** As in `Valley`. */
     held: valley.held,
     find,
+    /** Rather a detour than through there: wardens. */
+    shun(x: number, z: number, reach: number) {
+      for (let j = cell(z - reach); j <= cell(z + reach); j++)
+        for (let i = cell(x - reach); i <= cell(x + reach); i++)
+          if (Math.hypot(middle(i) - x, middle(j) - z) < reach) wet[j * SIDE + i] = 1;
+    },
     /** Somebody got stuck there: go another way. */
     avoid: (x: number, z: number) => void (shut[cell(z) * SIDE + cell(x)] = 1),
   };

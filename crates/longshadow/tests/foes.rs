@@ -270,6 +270,17 @@ fn a_bell_warden_is_whole_again_when_she_leaves_and_sets_its_flag_when_broken() 
 }
 
 #[test]
+fn a_bell_warden_comes_after_her_when_no_move_reaches_so_far() {
+    for bell in [1, 2, 5] {
+        let mut walk = arena(bell);
+        walk.world.hero.pos.z = ARENA.z + 13.5;
+        walk.go(STILL, 260);
+        let gone = foe(&walk).pos.distance(ARENA);
+        assert!(gone > 1.5, "{bell}: {gone}");
+    }
+}
+
+#[test]
 fn a_bell_warden_broken_in_the_light_counts_at_once() {
     for bell in 0..6 {
         let mut walk = arena(bell);

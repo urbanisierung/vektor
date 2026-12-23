@@ -292,7 +292,9 @@ fn fight(foe: &mut Foe, now: &Now<'_>, hero: &Hero, bright: bool, asks: &mut Ask
                 foe.face(hero.pos, spec.turn);
             }
         }
-        None => close_in(foe, now, foe.aim, d),
+        // It looks where it saw her last, but only while it does not see her.
+        None if foe.bell() == Hour::Dusk && !bright => close_in(foe, now, foe.aim, d),
+        None => close_in(foe, now, hero.pos, d),
     }
 }
 

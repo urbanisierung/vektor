@@ -13,7 +13,7 @@ import { WHERE } from "../story/where";
 import { at, duel, glide, progress, type Route, thing, visit } from "./moves";
 import { seconds } from "./pilot";
 
-const opening: Route = async (p) => {
+export const opening: Route = async (p) => {
   await visit(p, WHERE.bram, "Bram");
   p.need("Bram gives the lamp", Flag.TOOLS);
   const [x, , z] = at(p, thing(p, HeldKind.wheel, WHERE.bram.at[0], 44, WHERE.bram.at[1]));
