@@ -99,9 +99,9 @@ export function top(x: number, z: number): number {
 /** Pressed lines along the flank: height, and how strongly they show at z. */
 export const CREASES = [
   {
-    // Rises from behind the front wheel to the rear one.
+    // Rises from the front of the door to the rear one.
     y: (z: number): number => -0.135 + 0.07 * z,
-    on: (z: number): number => smooth(-0.94, -0.72, z) * smooth(0.94, 0.72, z),
+    on: (z: number): number => smooth(-0.68, -0.42, z) * smooth(0.94, 0.72, z),
     depth: 0.028,
     fade: 0.19,
   },
@@ -114,7 +114,7 @@ export const CREASES = [
   },
 ] as const;
 /** The skin steps in over this height below a line. */
-export const STEP = 0.008;
+export const STEP = 0.014;
 
 /** Half width of the skin at height y. */
 export function side(y: number, z: number): number {
