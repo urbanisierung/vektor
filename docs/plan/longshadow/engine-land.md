@@ -35,7 +35,7 @@ Counted, not timed: no graphics card in the cloud. Time it with `?bench`. Triang
 
 | Tier   | Ground triangles | Pattern until | Water: steps on screen + over the heights |
 | ------ | ---------------- | ------------- | ----------------------------------------- |
-| low    | 63,000           | 260 m         | 0 + 6                                     |
+| low    | 63,000           | 170 m         | 0 + 6                                     |
 | medium | 105,000          | 700 m         | 8 + 7                                     |
 | high   | 150,000          | 1,800 m       | 14 + 9                                    |
 | ultra  | 236,000          | 2,600 m       | 24 + 12                                   |
