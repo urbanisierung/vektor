@@ -162,13 +162,14 @@ export function deployment(core: Core): Controller {
     const before: Json = d["status"] ?? {};
     const updated = now?.["status"]?.replicas ?? 0;
     const have = sum(all, available);
+    const missing = sum(all, (rs) => rs["spec"].replicas) - have;
     const next: Json = {
       observedGeneration: d.metadata["generation"],
       ...(count("replicas") > 0 && { replicas: count("replicas") }),
       ...(updated > 0 && { updatedReplicas: updated }),
       ...(count("readyReplicas") > 0 && { readyReplicas: count("readyReplicas") }),
       ...(have > 0 && { availableReplicas: have }),
-      ...(replicas > have && { unavailableReplicas: Math.max(count("replicas"), replicas) - have }),
+      ...(missing > 0 && { unavailableReplicas: missing }),
     };
     const enough = have >= replicas - limits(d).unavailable;
     let conditions = withCondition(

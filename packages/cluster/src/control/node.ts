@@ -1,5 +1,6 @@
 /** A node that is not ready gets taints, and in time loses its pods. */
 import type { Manifest } from "../api";
+import { LOST, nodeEvent, posting } from "../kubelet/health";
 import { condition, isTrue, withCondition } from "../store/conditions";
 import { remove } from "../store/deletion";
 import { untolerated } from "../store/nodes";
@@ -17,6 +18,9 @@ const PRESSURE: Record<string, string> = {
 };
 const OWN =
   /^node\.kubernetes\.io\/(not-ready|unreachable|unschedulable|memory-pressure|disk-pressure|pid-pressure|network-unavailable)$/;
+
+/** A kubelet that has not renewed its lease for this long is taken for gone. */
+const GRACE = 40;
 
 function taintsOf(node: Manifest): Json[] {
   const taints: Json[] = [];
@@ -38,6 +42,30 @@ function taintsOf(node: Manifest): Json[] {
 }
 
 export function nodes({ store, events }: Core): Controller {
+  /** Sets the conditions to Unknown when the kubelet has been quiet for too long. */
+  function listen(node: Manifest, again: (seconds: number) => void): Manifest {
+    const { name } = node.metadata;
+    const conditions: Json[] | undefined = node["status"]?.conditions;
+    if (!conditions || posting(node) || condition(node, "Ready")?.reason === LOST) return node;
+    const lease = store.get("lease", "kube-node-lease", name);
+    const left = lease ? seconds(lease["spec"].renewTime) + GRACE - store.now : 0;
+    if (left > 0) {
+      again(left);
+      return node;
+    }
+    const message = "Kubelet stopped posting node status.";
+    const lost = store.status(node, {
+      ...node["status"],
+      conditions: conditions.reduce(
+        (all, c) =>
+          withCondition(all, { type: c.type, status: "Unknown", reason: LOST, message }, store.now),
+        conditions,
+      ),
+    });
+    nodeEvent(events, lost, "normal", "NodeNotReady", SOURCE.component);
+    return lost;
+  }
+
   return {
     name: SOURCE.component,
     watch({ kind, object, old }, add) {
@@ -45,6 +73,7 @@ export function nodes({ store, events }: Core): Controller {
         kind.singular === "node" &&
         (!old ||
           object["spec"] !== old["spec"] ||
+          object.metadata.annotations !== old.metadata.annotations ||
           object["status"]?.conditions !== old["status"]?.conditions)
       )
         add(object.metadata.name);
@@ -60,9 +89,11 @@ export function nodes({ store, events }: Core): Controller {
         t.effect === "NoExecute" && !t.timeAdded ? { ...t, timeAdded: iso(store.now) } : t,
       );
       const { taints: before = [], ...spec } = found["spec"];
-      const node = equal(before, wanted)
+      const tainted = equal(before, wanted)
         ? found
         : store.update({ ...found, spec: { ...spec, ...(wanted.length && { taints: wanted }) } });
+      // A change of the conditions brings it here again, and then the taints follow.
+      const node = listen(tainted, again);
       const down =
         condition(node, "Ready")?.status !== "True" && condition(node, "Ready") !== undefined;
       const cruel = wanted.filter((t) => t.effect === "NoExecute");

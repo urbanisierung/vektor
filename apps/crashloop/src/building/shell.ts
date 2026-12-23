@@ -26,7 +26,7 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
 ];
 
 /** What a surface of an area looks like. */
-const looks: Readonly<Record<KindId, (area: Area) => Material>> = {
+const looks: Readonly<Record<Exclude<KindId, typeof Kind.machine>, (area: Area) => Material>> = {
   [Kind.floor]: (a) => ({ baseColor: mix([0.12, 0.12, 0.13], a.color, 0.25), roughness: 0.5 }),
   [Kind.wall]: (a) => ({ baseColor: a.color, roughness: 0.9 }),
   [Kind.ceiling]: () => ({ baseColor: [0.4, 0.4, 0.4], roughness: 0.95 }),
@@ -63,7 +63,7 @@ export function createBuilding(engine: Engine, solids: Float32Array): Rooms {
     if (id === undefined) materials.set(key, (id = engine.addMaterial(look)));
     return id;
   };
-  const kinds = Object.values(Kind);
+  const kinds = Object.values(Kind).filter((k) => k !== Kind.machine);
 
   AREAS.forEach((area, room) => {
     for (const kind of kinds) {

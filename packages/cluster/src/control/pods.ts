@@ -58,7 +58,9 @@ export function createPod(
         ...metadata,
         namespace: owner.metadata.namespace,
         labels: { ...template.metadata?.labels, ...metadata.labels },
-        ...(template.metadata?.annotations && { annotations: template.metadata.annotations }),
+        ...((template.metadata?.annotations || metadata.annotations) && {
+          annotations: { ...template.metadata?.annotations, ...metadata.annotations },
+        }),
         ownerReferences: [ownerReference(owner)],
       },
       spec: template.spec,

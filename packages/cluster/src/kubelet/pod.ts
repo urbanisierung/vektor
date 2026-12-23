@@ -6,6 +6,7 @@ import { equal, type Json } from "../util/json";
 import { hash } from "../util/random";
 import { iso } from "../util/time";
 import { Slot, type Surroundings } from "./container";
+import { filled } from "./disk";
 import { type Disks, mount, MountError, type Volume } from "./volumes";
 
 const RETRY = 5;
@@ -50,11 +51,55 @@ export class Worker {
     return this.slots.filter((s) => s.process);
   }
 
+  /** Why the kubelet gave the pod up. */
+  private evicted: string | undefined;
+  private disrupted = false;
+
+  volumeBytes(name: string): number {
+    return filled(this.volumes.get(name)?.disk ?? {});
+  }
+
+  /** The containers stop, what they wrote goes, the pod stays behind as Failed. */
+  evict(message: string, pressure = false): void {
+    if (this.evicted) return;
+    const { events, node } = this.around;
+    const source = { component: "kubelet", host: node };
+    events.warning(this.pod, "Evicted", message, source);
+    for (const { spec } of this.running)
+      events.normal(
+        this.pod,
+        "Killing",
+        `Stopping container ${spec.name}`,
+        source,
+        `spec.containers{${spec.name}}`,
+      );
+    this.evicted = message;
+    this.disrupted = pressure;
+    this.close();
+    this.volumes.clear();
+    this.publish();
+  }
+
+  /** Bytes on the node's disk: emptyDirs and what the containers wrote. */
+  ephemeral(): number {
+    let sum = 0;
+    for (const v of this.pod["spec"].volumes ?? [])
+      if (v.emptyDir && v.emptyDir.medium !== "Memory")
+        sum += filled(this.volumes.get(v.name)?.disk ?? {});
+    for (const s of this.slots) sum += s.process ? filled(s.process.root) : 0;
+    return sum;
+  }
+
   /** The store has a new version of the pod. */
   see(pod: Manifest): void {
     const old = this.pod;
     this.pod = pod;
     if (old["spec"] === pod["spec"] || equal(old["spec"], pod["spec"])) return;
+    for (const spec of pod["spec"].ephemeralContainers ?? [])
+      if (!this.slots.some((s) => s.spec.name === spec.name)) {
+        this.slots.push(new Slot(this.around, spec, false, true));
+        this.dirty = true;
+      }
     for (const spec of [...(pod["spec"].initContainers ?? []), ...pod["spec"].containers])
       this.slots.find((s) => s.spec.name === spec.name)?.respec(spec);
   }
@@ -69,6 +114,15 @@ export class Worker {
     this.refreshAt ??= this.around.store.now + 5 + (hash(uidOf(this.pod)) % 10);
   }
 
+  /** Without a kubelet: what runs goes on, nothing is started, stopped or reported. */
+  coast(): void {
+    for (const slot of this.slots) slot.coast();
+  }
+  /** The machine was off. */
+  reboot(): void {
+    for (const slot of this.slots) slot.lose();
+  }
+
   step(): void {
     const { store } = this.around;
     const { now } = store;
@@ -76,7 +130,10 @@ export class Worker {
       this.leave();
       return;
     }
-    if (/Succeeded|Failed/.test(this.pod["status"]?.phase)) return;
+    if (/Succeeded|Failed/.test(this.pod["status"]?.phase)) {
+      if (this.dirty) this.publish();
+      return;
+    }
     if (!this.mounted && now >= this.tryAt) this.mount();
     if (this.refreshAt !== undefined && now >= this.refreshAt) this.refresh();
     if (this.mounted) this.work();
@@ -86,6 +143,10 @@ export class Worker {
   private work(): void {
     let ready = true;
     for (const slot of this.slots) {
+      if (slot.ephemeral) {
+        slot.step();
+        continue;
+      }
       if (!slot.init && !ready) return;
       // One init container after the other; a sidecar only has to be up.
       if (slot.init && !ready) continue;
@@ -99,7 +160,8 @@ export class Worker {
     for (const v of this.pod["spec"].volumes ?? []) {
       if (this.volumes.has(v.name)) continue;
       try {
-        this.volumes.set(v.name, mount(store, this.disks, this.pod, v));
+        const onHost = v.hostPath && this.around.hostFiles?.(v.hostPath.path);
+        this.volumes.set(v.name, onHost ? { disk: onHost } : mount(store, this.disks, this.pod, v));
         const claim =
           v.persistentVolumeClaim &&
           store.get(
@@ -181,6 +243,7 @@ export class Worker {
   }
 
   private phase(main: readonly Slot[], inits: readonly Slot[]): string {
+    if (this.evicted) return "Failed";
     if (inits.some((s) => !s.sidecar && s.done && s.exitCode !== 0)) return "Failed";
     if (inits.some((s) => (s.sidecar ? !s.started : !s.done))) return "Pending";
     if (main.every((s) => s.done))
@@ -194,7 +257,8 @@ export class Worker {
     this.dirty = false;
     for (const s of this.slots) s.dirty = false;
     const inits = this.slots.filter((s) => s.init);
-    const main = this.slots.filter((s) => !s.init);
+    const main = this.slots.filter((s) => !s.init && !s.ephemeral);
+    const debug = this.slots.filter((s) => s.ephemeral);
     const phase = this.phase(main, inits);
     const over = phase === "Succeeded" || phase === "Failed";
     const initialized = inits.every((s) => (s.sidecar ? s.started : s.done && s.exitCode === 0));
@@ -225,6 +289,17 @@ export class Worker {
     });
     set("Ready", ready, why);
     set("ContainersReady", ready, why);
+    if (this.disrupted)
+      conditions = withCondition(
+        conditions,
+        {
+          type: "DisruptionTarget",
+          status: "True",
+          reason: "TerminationByKubelet",
+          message: this.evicted!,
+        },
+        store.now,
+      );
     const host = store.get("node", "", node)?.["status"]?.addresses?.[0]?.address;
     this.pod = store.status(this.pod, {
       ...this.pod["status"],
@@ -234,8 +309,16 @@ export class Worker {
       hostIPs: [{ ip: host }],
       ...(this.mounted && { podIP: this.ip, podIPs: [{ ip: this.ip }] }),
       startTime: this.startTime,
-      ...(inits.length > 0 && { initContainerStatuses: inits.map((s) => s.status()) }),
-      containerStatuses: main.map((s) => s.status()),
+      // Without container states `kubectl get pods` says "Evicted".
+      ...(this.evicted
+        ? { reason: "Evicted", message: this.evicted, containerStatuses: undefined }
+        : {
+            ...(inits.length > 0 && { initContainerStatuses: inits.map((s) => s.status()) }),
+            containerStatuses: main.map((s) => s.status()),
+            ...(debug.length > 0 && {
+              ephemeralContainerStatuses: debug.map((s) => s.status()),
+            }),
+          }),
     });
   }
 }

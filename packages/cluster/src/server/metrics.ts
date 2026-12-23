@@ -46,21 +46,31 @@ export function metrics(
     ...(o.metadata.labels && { labels: o.metadata.labels }),
   });
   let items: Json[];
+  // A node that does not report has no numbers, and neither have its pods.
+  const silent = new Set(
+    store
+      .list("node")
+      .filter((n) => !isTrue(n, "Ready"))
+      .map((n) => n.metadata.name),
+  );
   if (plural === "nodes")
-    items = store.list("node").map((node) => {
-      let [cpu, memory] = [120, 900];
-      for (const pod of store.list("pod"))
-        if (pod["spec"].nodeName === node.metadata.name)
-          for (const u of kubelet.usage(pod)) {
-            cpu += u.cpu;
-            memory += u.memory;
-          }
-      return { metadata: meta(node), ...head, usage: amounts(cpu, memory) };
-    });
+    items = store
+      .list("node")
+      .filter((n) => !silent.has(n.metadata.name))
+      .map((node) => {
+        let [cpu, memory] = [120, 900];
+        for (const pod of store.list("pod"))
+          if (pod["spec"].nodeName === node.metadata.name)
+            for (const u of kubelet.usage(pod)) {
+              cpu += u.cpu;
+              memory += u.memory;
+            }
+        return { metadata: meta(node), ...head, usage: amounts(cpu, memory) };
+      });
   else
     items = store
       .list("pod", namespace)
-      .filter((p) => p["status"]?.phase === "Running")
+      .filter((p) => p["status"]?.phase === "Running" && !silent.has(p["spec"].nodeName))
       .map((pod) => ({
         metadata: meta(pod),
         ...head,

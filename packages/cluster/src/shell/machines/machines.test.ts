@@ -24,7 +24,7 @@ function on(host: string) {
     const add = (t: string) => (out += t);
     const streams = { out: add, err: add, stdin: null, signal };
     const session = shell.sessions.at(-1);
-    const code = session ? session.run(line, streams) : await shell.script(line, streams);
+    const code = await (session ? session.run(line, streams) : shell.script(line, streams));
     return { code, out };
   };
   return { shell, run };
