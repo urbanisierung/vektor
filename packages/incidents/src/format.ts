@@ -326,7 +326,7 @@ export const SKILLS: Readonly<Record<string, Tier>> = {
   certificates: 4,
   openssl: 4,
   registry: 4,
-  pdb: 4,
+  pdb: 3,
   debug: 4,
   patch: 4,
   etcd: 5,
