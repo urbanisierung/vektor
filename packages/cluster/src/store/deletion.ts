@@ -18,6 +18,12 @@ export function remove(store: Store, object: Manifest, options: DeleteOptions = 
   const finalizers = [...((object.metadata["finalizers"] as string[] | undefined) ?? [])];
   if (options.propagation === "Foreground" && store.owned(uidOf(object)).length > 0)
     finalizers.push("foregroundDeletion");
+  // Instances with finalizers have their say first; the others go with it at once.
+  if (
+    kind === "customresourcedefinition" &&
+    instances(store, object).some((o) => (o.metadata["finalizers"] as string[] | undefined)?.length)
+  )
+    finalizers.push(CLEANUP);
   let grace = 0;
   if (kind === "pod" && object["spec"].nodeName && !over(object))
     grace = options.grace ?? object["spec"].terminationGracePeriodSeconds ?? 30;
@@ -38,6 +44,13 @@ export function remove(store: Store, object: Manifest, options: DeleteOptions = 
     ...(kind === "namespace" && { status: { ...object["status"], phase: "Terminating" } }),
   });
 }
+
+export const CLEANUP = "customresourcecleanup.apiextensions.k8s.io";
+
+export const instances = (store: Store, definition: Manifest): Manifest[] => {
+  const { names } = definition["spec"];
+  return store.list(names.singular ?? names.kind.toLowerCase());
+};
 
 function orphan(store: Store, uid: string): void {
   for (const dependent of store.owned(uid)) release(store, dependent, uid);

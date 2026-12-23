@@ -11,6 +11,7 @@ import { StatusError } from "./errors";
 const PREFIX = "/apis/metrics.k8s.io/v1beta1/";
 
 export const hasMetrics = (store: Store): boolean =>
+  registered(store) !== undefined &&
   store
     .list("pod", "kube-system")
     .some((p) => p.metadata.labels?.["app"] === "metrics-server" && isTrue(p, "Ready"));
@@ -19,6 +20,13 @@ const amounts = (cpu: number, memory: number): Json => ({
   cpu: `${Math.round(cpu)}m`,
   memory: `${Math.round(memory * 1024)}Ki`,
 });
+
+export const registered = (store: Store): Manifest | undefined =>
+  store.get("apiservice", "", "v1beta1.metrics.k8s.io");
+
+/** For discovery: undefined without the APIService, "Stale" when nobody answers it. */
+export const freshness = (store: Store): "Current" | "Stale" | undefined =>
+  registered(store) && (hasMetrics(store) ? "Current" : "Stale");
 
 /** Null for a path that is not here. */
 export function metrics(

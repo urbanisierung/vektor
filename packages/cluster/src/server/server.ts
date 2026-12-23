@@ -15,7 +15,7 @@ import { iso } from "../util/time";
 import { applied, record, type Writer } from "./apply";
 import { convert, stored } from "./convert";
 import { badRequest, notFound, patchOptions, statusOf, StatusError } from "./errors";
-import { hasMetrics, metrics } from "./metrics";
+import { freshness, metrics } from "./metrics";
 import { type Convert, getOne, list, watch } from "./read";
 import { json, type Request, type Response, text } from "./request";
 import { REVIEWS } from "./reviews";
@@ -132,7 +132,17 @@ export class Server {
     if (path.startsWith("/openapi")) return this.known(openapi(store, path));
     if (/^\/(api(\/v1)?|apis(\/[^/]+){0,2})$/.test(path)) {
       const accept = r.headers["accept"] ?? "";
-      const found = discover(store, path, accept, hasMetrics(store));
+      const found = discover(store, path, accept, freshness(store));
+      if (
+        path.startsWith("/apis/metrics.k8s.io") &&
+        freshness(store) === "Stale" &&
+        !found?.kind.startsWith("APIGroup")
+      )
+        throw new StatusError(
+          503,
+          "ServiceUnavailable",
+          "the server is currently unable to handle the request",
+        );
       return json(
         this.known(found).body,
         200,
@@ -404,9 +414,12 @@ export class Server {
     const { store, objects } = this.services;
     if (subresource === "finalize" && kind.singular === "namespace") {
       this.allow(r.user, "update", target);
-      return json(
-        store.update({ ...JSON.parse(r.body), metadata: objects.read(kind, "", name).metadata }),
-      );
+      const old = objects.read(kind, "", name);
+      const next = store.update({ ...JSON.parse(r.body), metadata: old.metadata });
+      // Without a finalizer it goes at once, whatever is left in it stays behind.
+      if (old.metadata["deletionTimestamp"] && !next["spec"]?.finalizers?.length)
+        store.remove(next);
+      return json(next);
     }
     const handler = SUBRESOURCES[subresource];
     if (!handler || !kind.subresources.includes(subresource)) return this.known(null);

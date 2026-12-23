@@ -15,8 +15,30 @@ const refOf = ({ kind, metadata: { name, namespace } }: Manifest): string =>
 /** Secrets are made once: a password that somebody has changed stays. */
 const ONCE = new Set(["Secret"]);
 
+const FINALIZER = "hyperloaf.example/cleanup";
+
+/** The namespace of the customer first, then the Loaf may go. */
+function cleanUp(c: Container, loaf: Manifest): void {
+  const { name } = loaf.metadata;
+  const finalizers = (loaf.metadata["finalizers"] ?? []) as string[];
+  if (!finalizers.includes(FINALIZER)) return;
+  const space = c.api.get(`namespace/${name}`);
+  if (!space) {
+    c.api.patch(`loaf/${name}`, {
+      metadata: { finalizers: finalizers.filter((f) => f !== FINALIZER) },
+    });
+    go(c, "INFO", "cleaned up", { controller: "loaf", loaf: name });
+  } else if (!space.metadata["deletionTimestamp"]) {
+    c.api.delete(`namespace/${name}`);
+    go(c, "INFO", "deleting", { controller: "loaf", loaf: name, object: `namespace/${name}` });
+  }
+}
+
 function reconcile(c: Container, loaf: Manifest): void {
   const { name } = loaf.metadata;
+  const finalizers = (loaf.metadata["finalizers"] ?? []) as string[];
+  if (!finalizers.includes(FINALIZER))
+    c.api.patch(`loaf/${name}`, { metadata: { finalizers: [...finalizers, FINALIZER] } });
   const { engines = 1, version = c.file(`${CONFIG}/DEFAULT_VERSION`) ?? "3.4.1" } = loaf["spec"];
   for (const wanted of customer(name, engines, version).manifests) {
     const ref = refOf(wanted);
@@ -67,7 +89,8 @@ export const loafOperator: App & { tags: readonly string[] } = {
     if (c.age < 2 || c.age % seconds !== 0) return;
     try {
       for (const loaf of c.api.list("loaf"))
-        if (!loaf.metadata["deletionTimestamp"]) reconcile(c, loaf);
+        if (loaf.metadata["deletionTimestamp"]) cleanUp(c, loaf);
+        else reconcile(c, loaf);
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       go(c, "ERROR", "Reconciler error", { controller: "loaf", err: error.message });

@@ -11,6 +11,7 @@ import type { Manifest } from "../api";
 import { certificatePem } from "../shell/programs/pem";
 import { Space } from "./build";
 import { loafDefinition } from "./loaf";
+import { API_SERVICES } from "./apiservices";
 import { RIGHTS } from "./rights";
 
 export { PLAYER } from "./rights";
@@ -396,9 +397,13 @@ const loafs: Manifest[] = [
     webhooks: [hook("loaves.hyperloaf.example", "/validate-loaf", { timeoutSeconds: 10 })],
   }),
   loafDefinition(DOMAIN, certificate("Hyperloaf Internal CA")),
-  ...Object.entries(CUSTOMERS).map(([name, spec]) =>
-    cluster(`${DOMAIN}/v1`, "Loaf", name, { spec: { ...spec } }),
-  ),
+  ...Object.entries(CUSTOMERS).map(([name, spec]) => ({
+    apiVersion: `${DOMAIN}/v1`,
+    kind: "Loaf",
+    // The operator holds on to it until the customer's namespace is gone.
+    metadata: { name, finalizers: [`${DOMAIN}/cleanup`] },
+    spec: { ...spec },
+  })),
 ];
 
 const shared: Manifest[] = [
@@ -443,4 +448,5 @@ export const BASELINE: readonly Manifest[] = [
     ([name, c]) => customer(name, c.engines, c.version).manifests,
   ),
   ...RIGHTS,
+  ...API_SERVICES,
 ];

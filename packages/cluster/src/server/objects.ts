@@ -108,6 +108,8 @@ export class Objects {
       );
       return dryRun ? next : store.status(old, next["status"]);
     }
+    // Only /finalize changes what a namespace waits for.
+    if (kind.singular === "namespace") object = { ...object, spec: old["spec"] };
     const kept: Json = {};
     for (const field of ["deletionTimestamp", "deletionGracePeriodSeconds"])
       if (old.metadata[field] !== undefined) kept[field] = old.metadata[field];

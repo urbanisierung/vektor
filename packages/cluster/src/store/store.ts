@@ -117,7 +117,8 @@ export class Store {
     const ends =
       metadata["deletionTimestamp"] &&
       !finalizers?.length &&
-      kind.singular !== "pod" &&
+      // A pod on a node is taken away by its kubelet.
+      (kind.singular !== "pod" || !next["spec"]?.nodeName) &&
       kind.singular !== "namespace";
     if (ends) return this.remove(object);
     return this.commit("MODIFIED", kind, object, old);

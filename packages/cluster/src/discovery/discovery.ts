@@ -35,13 +35,15 @@ interface Resource {
   verbs: string[];
   subresources: readonly string[];
 }
+type Freshness = "Current" | "Stale" | undefined;
+
 /** Group to version to resources; the preferred version first. */
 type Groups = Map<string, Map<string, Resource[]>>;
 
 const resourceOf = (k: Kind): Resource => ({ ...k, verbs: VERBS });
 
 /** The core group is "". */
-function groups(store: Store, metrics: boolean): Groups {
+function groups(store: Store, metrics: Freshness): Groups {
   const all: Groups = new Map([["", new Map([["v1", []]])]]);
   const into = (group: string, version: string, resource: Resource): void => {
     let versions = all.get(group);
@@ -55,7 +57,9 @@ function groups(store: Store, metrics: boolean): Groups {
     for (const v of kind.versions ?? [kind]) into(v.group, v.version, resourceOf(v));
   for (const [group, plural, kind] of REVIEWS)
     into(group, "v1", { ...plain, plural, kind, singular: kind.toLowerCase(), verbs: ["create"] });
-  if (metrics)
+  // An APIService that nobody answers is listed, without resources.
+  if (metrics === "Stale") all.set("metrics.k8s.io", new Map([["v1beta1", []]]));
+  if (metrics === "Current")
     for (const [plural, kind] of [
       ["nodes", "NodeMetrics"],
       ["pods", "PodMetrics"],
@@ -74,7 +78,7 @@ function groups(store: Store, metrics: boolean): Groups {
 const ordered = (versions: Map<string, Resource[]>): [string, Resource[]][] =>
   [...versions].toSorted(([a], [b]) => preference(a, b));
 
-const aggregated = (all: Groups, core: boolean): Json => ({
+const aggregated = (all: Groups, core: boolean, metrics: Freshness): Json => ({
   kind: "APIGroupDiscoveryList",
   apiVersion: "apidiscovery.k8s.io/v2",
   metadata: {},
@@ -84,7 +88,7 @@ const aggregated = (all: Groups, core: boolean): Json => ({
       metadata: { name: group, creationTimestamp: null },
       versions: ordered(versions).map(([version, resources]) => ({
         version,
-        freshness: "Current",
+        freshness: group === "metrics.k8s.io" && metrics === "Stale" ? "Stale" : "Current",
         resources: resources.map((r) => ({
           resource: r.plural,
           responseKind: { group, version, kind: r.kind },
@@ -116,12 +120,12 @@ export function discover(
   store: Store,
   path: string,
   accept: string,
-  metrics: boolean,
+  metrics: Freshness,
 ): Json | null {
   const all = groups(store, metrics);
   const whole = accept.includes("as=APIGroupDiscoveryList");
   if (path === "/api") {
-    if (whole) return aggregated(all, true);
+    if (whole) return aggregated(all, true, metrics);
     return {
       kind: "APIVersions",
       versions: ["v1"],
@@ -129,7 +133,7 @@ export function discover(
     };
   }
   if (path === "/apis") {
-    if (whole) return aggregated(all, false);
+    if (whole) return aggregated(all, false, metrics);
     all.delete("");
     return {
       kind: "APIGroupList",

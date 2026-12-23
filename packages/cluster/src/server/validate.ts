@@ -32,6 +32,16 @@ export function validate(object: Manifest, old?: Manifest): Cause[] {
   for (const [key, value] of Object.entries(object.metadata.annotations ?? {}))
     annotated += key.length + String(value).length;
   if (annotated > MOST_ANNOTATIONS) errors.push(long("metadata.annotations", MOST_ANNOTATIONS));
+  const held = (old?.metadata["finalizers"] ?? []) as string[];
+  const added = ((object.metadata["finalizers"] ?? []) as string[]).filter(
+    (f) => !held.includes(f),
+  );
+  if (old?.metadata["deletionTimestamp"] && added.length)
+    errors.push({
+      field: "metadata.finalizers",
+      message: `Forbidden: no new finalizers can be added if the object is being deleted, found new finalizers []string{${added.map(show).join(", ")}}`,
+      reason: "FieldValueForbidden",
+    });
   errors.push(...(KINDS[object.kind]?.(object["spec"], old?.["spec"], object, old) ?? []));
   return errors;
 }
