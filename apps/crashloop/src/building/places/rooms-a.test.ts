@@ -42,6 +42,6 @@ for (const [id, spots, lamps] of [
     const got = furnish(id);
     expect(got.lamps).toBeLessThanOrEqual(lamps);
     expect(got.triangles).toBeGreaterThan(1000);
-    expect(got.triangles).toBeLessThanOrEqual(68_000);
+    expect(got.triangles).toBeLessThanOrEqual(75_000);
   });
 }

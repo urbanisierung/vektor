@@ -33,6 +33,8 @@ const solids = [
   solid(8.3, 0, 16.5, 9.2, 0.85, 18.5),
   solid(25.95, 0, 4.6, 27.85, 1.9, 5.8),
   ...loafSolids,
+  solid(13.1, 0, 9.18, 15.1, 0.6, 9.62),
+  solid(13.1, 0, 13.38, 15.1, 0.6, 13.82),
 ];
 
 /** Two rows of three desks, back to back, with a felt screen between. */
@@ -330,7 +332,17 @@ export const consoleHall: Design = {
     loaf(r);
     loafSign(r);
     // A runner in front of the machines.
-    r.slab(r.m.carpetBlue, [12.4, 0.001, 5.9], [26.2, 0.007, 7.5], 0.002, false);
+    r.slab(r.m.carpetBlue, [13.2, 0.001, 6], [23.2, 0.007, 7.4], 0.002, false);
+    // Where people wait for a build: between the loaf and the machines.
+    for (const [x, z] of [
+      [14.1, 9.4],
+      [14.1, 13.6],
+    ] as const) {
+      r.slab(r.m.walnut, [x - 1, 0.03, z - 0.22], [x + 1, 0.6, z + 0.22], 0.012);
+      r.slab(r.m.soil, [x - 0.97, 0.6, z - 0.19], [x + 0.97, 0.612, z + 0.19], 0.002, false);
+      for (const u of [-0.6, 0.6])
+        plant(r, [x + u, 0.34, z], 1.05 + 0.1 * u, 60 + Math.round(z + u), r.m.soil);
+    }
     bike(r);
     foosball(r);
     whiteboard(r);
