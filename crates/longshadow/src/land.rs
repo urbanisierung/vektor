@@ -387,7 +387,7 @@ impl Land {
     pub fn ray(&self, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
         let mut t = 0.0;
         let mut before = 0.0;
-        while t < max {
+        loop {
             let p = from + dir * t;
             let gap = p.y - self.height(p.x, p.z);
             if gap < 0.0 {
@@ -404,10 +404,12 @@ impl Land {
                 }
                 return Some(hi);
             }
+            if t >= max {
+                return None;
+            }
             before = t;
-            t += (gap * 0.5).clamp(0.25, 12.0);
+            t = (t + (gap * 0.5).clamp(0.25, 12.0)).min(max);
         }
-        None
     }
 }
 

@@ -303,8 +303,9 @@ export function createCamera(
       // Floors and ceilings met at a shallow angle: keep room straight above or below as well.
       const cx = px + dx * far;
       const cz = pz + dz * far;
-      const high = dy * far;
-      const cy = py + Math.sign(high) * free(cx, py, cz, 0, high, 0, Math.abs(high));
+      let cy = py + dy * far;
+      cy += TUNE.room - valley.ray(cx, cy, cz, 0, -1, 0, TUNE.room);
+      cy -= TUNE.room - valley.ray(cx, cy, cz, 0, 1, 0, TUNE.room);
 
       time += dt;
       amount *= Math.exp(-TUNE.shakeK * dt);
