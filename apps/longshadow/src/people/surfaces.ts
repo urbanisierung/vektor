@@ -15,6 +15,11 @@ export const CLOTHES: SurfaceSet = {
     brass: 0.2,
     handle: 0.2,
     rime: 0.25,
+    // Unrolled heads, see head.ts.
+    face: 0.3,
+    faceman: 0.3,
+    faceold: 0.3,
+    eye: 0.1,
   },
   wgsl,
 };

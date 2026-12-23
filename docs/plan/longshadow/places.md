@@ -22,3 +22,12 @@ plays the solution in the sim.
   make people whisper.
 - The end (east): the works in the Needle, the Escapement's hall, and the last sequence: the slope comes down for real, seen from the top, and what the
   readings changed.
+
+## Shared by both places sessions
+
+- **Parts.** A place lists what is drawn in detail in Rust, through `places::kit::Site` (`house`, `wall`, `fence`, `steps`, `deck`, `part`, ...): solids for the simulation and a
+  `Part` for the page, so that no coordinate is written twice. The page reads them with `piecesOf(valley, place)`. Kinds 0-63 west (`kit::part`), 64-127 east.
+- **Puzzles.** `Built.zones` (her feet set a flag), `spots`, `bells`, `lamps` (hero), and `places::step(valley, &mut Deeds)` for what no table can say; it may
+  also move held things that lie in shade. `Held::look(n)`: 0 a plain box, otherwise the place draws it itself, same number ranges.
+- **Look.** `apps/longshadow/src/places/kit`: `Stock` (triangles with UVs, beams, turned pieces), `Site` (one batch per material and level of detail). Materials come by name with a
+  `surface` from `surfaces.ts`. Layers `h_` are the west's, `r_` the east's. A finished place goes into `FINISHED` in `places/index.ts`.

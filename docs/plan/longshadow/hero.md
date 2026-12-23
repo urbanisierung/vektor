@@ -43,11 +43,16 @@ touch give it angles as the mouse does.
 - **Places** list in `Built`: `held`, `lamps` (`needs` a flag), `bells` (give `BELLS` and `HOURS` in the same tick), `spots` for the use key: `Use::Flag`, `Use::Either` (a lever with two flags), `Use::Rest`, `Use::Turn(mirror)`.
   `Held::new(kind, at, size, time)` with `.yaw .travel .needs(flag) .sets(flag) .by(index)`: solid boxes round `at` that she stands on, rides and climbs.
   Rock and gate go by `travel`; lift there and back; bridge hangs on its hinge `at` and comes down; water pushes by `travel` m/s; a mirror throws its beam where it looks (-z), `travel.x` radians
-  up, and so does the next mirror that it meets; `sets` of wheel, sail, water, lift and mirror is on while they are awake, of the others for good at their end.
-  A stone without `sets` hangs again when the hour turns and she is 60 m away. Things farther than 140 m sleep. A driver has to come before what it drives.
+  up, and so does the next mirror that it meets; `sets` is for good: at the end of its way, or for wheel, sail,
+  water, lift and mirror when they first go on (to ask whether something runs now, look at `held.awake`).
+  A stone without `sets` hangs again when the hour turns and she is 60 m away. Things farther than 140 m sleep, except mirrors. A driver has to come before what it drives.
   Large held things throw a shadow; the page has to show it too.
+- **The Quarter:** where `map::quarter(p)` no sun counts, only lamps and beams, until `HOUR_STRUCK`.
+- **Breath without a gauge:** `Hero.breath` 0..1; with a fifth left her grip slips once (`HeroBit.slips`, `CueKind.slip`), again only after 40 % was back.
 - **Page:** all in `packages/longshadow-wasm/src/index.ts`. Set lamp, planted parasol (its canopy turns to the sun), charge, offer of the use key, lock. A beam: from
   the thing along its turn, `valley.ray` for its end, while `awake`. The camera's `yaw` goes into the controls, so that a lock steers.
+- Stills in motion: `shot=own&place=4&moves=420,1,330,2;360,1,330;1,0,330,1;20,0,150;1,1,150,128;400,1,150&yaw=150&y=1&ticks=60&settle=4` climbs a cliff and glides away;
+  each move is ticks, forward, yaw, buttons. `look=` turns the camera alone, `lamp` lights the lamp. `camera.valley.test.ts` takes the camera through the real valley.
 - Keys until `play` has its own: left mouse strikes, right guards, F lamp (hold: set down, with guard: throw), R parasol, Q lock, C dodge, E use.
 - `cargo run --release -p longshadow --example cross [from] [to]`: a plain bot goes from place to place, all 56 ways in 3 s. `TRACE=1`, `JOLTS=1` print more.
   `tests/yard/mod.rs` is a flat yard to try moves and things in.

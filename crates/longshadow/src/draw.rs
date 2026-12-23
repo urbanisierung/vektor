@@ -1,7 +1,12 @@
 //! What the browser gets. The offsets are repeated in packages/longshadow-wasm/src/index.ts; raise `ABI` with every
 //! change.
 
-use crate::{Valley, World, flags::COUNT, foes::MAX_FOES, held::MAX_HELD};
+use crate::{
+    Valley, World,
+    flags::COUNT,
+    foes::{MAX_BOLTS, MAX_FOES},
+    held::MAX_HELD,
+};
 use alloc::boxed::Box;
 use netplay::{Host, Input, View, glam::Vec3, solid::Solid};
 
@@ -11,8 +16,10 @@ use netplay::{Host, Input, View, glam::Vec3, solid::Solid};
 pub const HERO: usize = 32;
 /// Towards the sun xyz, how far it has turned 0..1.
 pub const LIGHT: usize = 4;
-/// `Kind`, feet xyz, yaw, act, seconds in it, health 0..1, held, 3 spare.
-pub const FOE: usize = 12;
+/// `Kind`, feet xyz, yaw, act, seconds in it, health 0..1, held, alarm 0..1, metres walked, `Foe::extra`, aim xyz, 1 spare.
+pub const FOE: usize = 16;
+/// Position xyz, 0 none, 1 in flight, 2 hanging in shade, 3 knocked back.
+pub const BOLT: usize = 4;
 /// Position xyz, progress 0..1, turn as a quaternion xyzw.
 pub const THING: usize = 8;
 
@@ -28,8 +35,8 @@ fn turn(from: f32, to: f32, t: f32) -> f32 {
 }
 
 impl Host for World {
-    const ABI: u32 = 304;
-    const FLOATS: usize = HERO + LIGHT + MAX_FOES * FOE + MAX_HELD * THING;
+    const ABI: u32 = 306;
+    const FLOATS: usize = HERO + LIGHT + MAX_FOES * FOE + MAX_BOLTS * BOLT + MAX_HELD * THING;
     /// Hour it leaves, hour it goes to, 6 spare, a bit per held thing that is awake, the flags.
     const WORDS: usize = 8 + MAX_HELD / 32 + COUNT / 32;
 
@@ -82,13 +89,14 @@ impl Host for World {
         light[..3].copy_from_slice(&sun.to_array());
         light[3] = 1.0 - f32::from(b.light.left) / f32::from(crate::light::TURN);
 
-        let (foes, things) = rest.split_at_mut(MAX_FOES * FOE);
+        let (foes, rest) = rest.split_at_mut(MAX_FOES * FOE);
+        let (bolts, things) = rest.split_at_mut(MAX_BOLTS * BOLT);
         for ((out, a), b) in foes
             .as_chunks_mut::<FOE>()
             .0
             .iter_mut()
-            .zip(&a.foes.0)
-            .zip(&b.foes.0)
+            .zip(&a.foes.list)
+            .zip(&b.foes.list)
         {
             let pos = if a.kind == b.kind {
                 a.pos.lerp(b.pos, t)
@@ -99,9 +107,36 @@ impl Host for World {
             out[1..4].copy_from_slice(&pos.to_array());
             out[4] = turn(a.yaw, b.yaw, t);
             out[5] = f32::from(b.act);
-            out[6] = f32::from(b.since) / 60.0;
+            let since = f32::from(b.since);
+            let goes_on = a.act == b.act && a.since < b.since;
+            out[6] = if goes_on { since - 1.0 + t } else { since } / 60.0;
             out[7] = b.health;
             out[8] = f32::from(u8::from(b.held));
+            out[9] = b.alarm;
+            out[10] = a.walked + (b.walked - a.walked) * t;
+            out[11] = b.extra;
+            out[12..15].copy_from_slice(&a.aim.lerp(b.aim, t).to_array());
+            out[15] = 0.0;
+        }
+        for ((out, a), b) in bolts
+            .as_chunks_mut::<BOLT>()
+            .0
+            .iter_mut()
+            .zip(&a.foes.bolts)
+            .zip(&b.foes.bolts)
+        {
+            let pos = if a.left > 0 {
+                a.pos.lerp(b.pos, t)
+            } else {
+                b.pos
+            };
+            out[..3].copy_from_slice(&pos.to_array());
+            out[3] = match b {
+                _ if b.left == 0 => 0.0,
+                _ if b.held => 2.0,
+                _ if b.ours => 3.0,
+                _ => 1.0,
+            };
         }
         words.fill(0);
         words[0] = a.light.from as u32;
