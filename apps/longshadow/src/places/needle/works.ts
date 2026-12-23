@@ -124,7 +124,8 @@ export function createWorks(
   hand((40 / 60) * TURN, 5.2, 0.24);
   site.finish();
 
-  // Glass behind the ribs, only seen from close.
+  // Milk glass behind the ribs. It glows with the light behind it, inside by day and over the valley by night, and lets no
+  // sun through: the end of the Needle's shadow lies on Sallow.
   const pane = new Stock(add(floor, [0, DIAL, 0]));
   pane.stand(add(floor, [0, DIAL, 0]), 0);
   for (const s of [-1, 1]) {
@@ -140,13 +141,11 @@ export function createWorks(
     mesh: engine.addMesh(pane.build()),
     material: material(engine, "milk glass", {
       baseColor: [0.75, 0.66, 0.46],
+      emissive: [0.34, 0.24, 0.11],
       roughness: 0.35,
-      opacity: 0.55,
     }),
     transforms: still,
     instances: new Uint32Array([0]),
-    castsShadow: false,
-    far: 200,
   });
 
   // The wheels, one mesh for each.

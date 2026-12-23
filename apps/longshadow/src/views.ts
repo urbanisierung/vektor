@@ -27,5 +27,5 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   street: { eye: [398, 71, -105], at: [428, 72, -119] },
   green: { eye: [429, 70, -110], at: [428, 78, -135] },
   sallow: { eye: [350, 100, -20], at: [450, 95, -160] },
-  needle: { eye: [-60, 95, 90], at: [0, 125, 0] },
+  needle: { eye: [-75, 112, 120], at: [0, 158, 0] },
 };

@@ -59,6 +59,8 @@ export interface GameSetup {
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
   stage?(sim: Sim, params: URLSearchParams): void;
+  /** For stills: the camera stands at a view now, for levels of detail chosen by the game. */
+  arrived?(engine: Engine): void;
   /** For stills: what a view's name says after an @, such as the hour in `shot=valley@1,valley@4`. */
   mark?(sim: Sim, mark: string): void;
 }
@@ -230,6 +232,7 @@ async function shoot(
       engine.camera.target.set(pose.at);
       engine.camera.roll = 0;
     }
+    setup.arrived?.(engine);
   };
   controls.x = n("x", 0);
   controls.y = n("y", 0);
