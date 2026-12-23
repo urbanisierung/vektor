@@ -1,10 +1,7 @@
-/** The Heron: the seaplane. */
+/** The Heron: the seaplane. Its cockpit is still to come. */
 import type { Making } from "../index";
-import { createKite } from "../kite";
-import { createCabin } from "../kite/cabin";
+import { createOutside } from "./outside";
 
-// Until its own model is in, it looks like the Kite.
 export const createHeron = (making: Making): readonly { update(): void }[] => [
-  createKite(making),
-  createCabin(making),
+  createOutside(making),
 ];
