@@ -197,16 +197,21 @@ export function createGrass(
     const { side } = ground.terrain;
     if (grass.density.length !== side * side)
       throw new RangeError("grass density has one byte per sample of the terrain");
+    const { density: thick, height: tall } = grass;
+    if (tall && tall.length !== thick.length)
+      throw new RangeError("grass height has one byte per sample of the terrain");
+    const both = new Uint8Array(thick.length * 2);
+    for (let i = 0; i < thick.length; i++) {
+      both[i * 2] = thick[i]!;
+      both[i * 2 + 1] = tall?.[i] ?? 255;
+    }
     const density = device.createTexture({
       label: "grass density",
-      format: "r8unorm",
+      format: "rg8unorm",
       size: [side, side],
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
-    device.queue.writeTexture({ texture: density }, grass.density, { bytesPerRow: side }, [
-      side,
-      side,
-    ]);
+    device.queue.writeTexture({ texture: density }, both, { bytesPerRow: side * 2 }, [side, side]);
     device.queue.writeBuffer(s.kinds, 0, packKinds(grass.kinds));
     const group = (
       label: string,

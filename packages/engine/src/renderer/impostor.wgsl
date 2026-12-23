@@ -220,6 +220,19 @@ fn kept_uncut(in: Varying) -> bool {
   return true; // the prepass has cut them
 }
 
+// The maps shade the picture as one sheet. How far the light has come through the crown, taken as an
+// ellipsoid, in radii: from `p` towards the sun.
+const DENSE = 0.3;
+fn inside(p: vec3f, sun: vec3f) -> f32 {
+  let size = vec3f(impostor.radius, impostor.height, impostor.radius);
+  let o = (p - impostor.centre) / size;
+  let d = sun / size;
+  let a = dot(d, d);
+  let b = dot(o, d);
+  let root = b * b - a * (dot(o, o) - 1.0);
+  return max(sqrt(max(root, 0.0)) - b, 0.0) / a / impostor.radius;
+}
+
 // opaque.wgsl's one hook before `surface`: here the quad's pixel becomes the point of the tree that it
 // shows, which lighting and shadows are looked up for.
 fn two_sided(in: Varying, front: bool, translucency: f32) -> Varying {
@@ -228,6 +241,10 @@ fn two_sided(in: Varying, front: bool, translucency: f32) -> Varying {
   var out = in;
   out.world = (m * vec4f(seen.point, 1.0)).xyz;
   out.normal = normalize(cofactor(m) * seen.normal);
+  // Where light grazes the crown, one tuft shades the next: the picture's normals know nothing of that.
+  let grazing = 1.0 - smoothstep(0.0, 0.7, abs(dot(out.normal, day.sun_direction)));
+  crown_light = exp(-DENSE * inside(seen.point, normalize(inward(m, day.sun_direction))))
+    * (1.0 - 0.5 * grazing);
   return out;
 }
 
