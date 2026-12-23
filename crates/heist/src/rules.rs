@@ -1,8 +1,11 @@
 //! The course of a match: lobby, countdown, round, results, and who plays which side.
 
 use crate::{
-    Backstage, Gun, Heist, Phase, ROUND_TICKS, Role, SEATS, TICK_HZ, TURRETS, drone::Drone, level,
-    rover::Rover, world::World,
+    Backstage, Gun, Heist, Phase, ROUND_TICKS, Role, SEATS, TICK_HZ, TURRETS,
+    drone::{Drone, RECHARGE},
+    level,
+    rover::Rover,
+    world::World,
 };
 
 pub const COUNTDOWN_TICKS: u32 = 5 * TICK_HZ;
@@ -26,9 +29,28 @@ impl Heist {
         SEATS - self.count(Role::None)
     }
 
-    /// How many drones must escape to win.
-    pub fn needed(&self) -> u32 {
-        self.count(Role::Drone).div_ceil(2) as u32
+    /// At least half of the drones. Nobody makes it easier by leaving.
+    fn count_needed(&mut self) {
+        let half = self.count(Role::Drone).div_ceil(2) as u8;
+        self.needed = self.needed.max(half);
+    }
+
+    /// The part of `referee` that a client can foresee.
+    pub(crate) fn foresee_clock(&mut self) {
+        self.ticks_left = self.ticks_left.saturating_sub(1);
+        if self.phase == Phase::Countdown && self.ticks_left == 0 {
+            self.play();
+        }
+        self.lock = self.lock.saturating_sub(1);
+        if self.lock == 0 {
+            self.world.unlock();
+        }
+    }
+
+    fn play(&mut self) {
+        self.phase = Phase::Playing;
+        self.ticks_left = ROUND_TICKS;
+        self.winner = Role::None;
     }
 
     /// The side a newcomer takes until the next round.
@@ -47,6 +69,12 @@ impl Heist {
             backstage.reborn |= bit;
         }
         self.place(seat);
+        self.count_needed();
+        let health = core::mem::take(&mut self.backstage.health[seat]);
+        if self.phase == Phase::Playing && self.roles[seat] == Role::Drone && health > 0 {
+            self.drones[seat].health = health;
+            self.drones[seat].recharge = RECHARGE;
+        }
         if self.phase == Phase::Playing && (dead || self.escaped & bit != 0) {
             self.drones[seat].alive = false;
         }
@@ -60,7 +88,13 @@ impl Heist {
             Role::Drone => self.drones[seat] = Drone::at(level::spawn(before(Role::Drone))),
             Role::Security => {
                 self.drones[seat] = Drone::default();
-                let node = (0..TURRETS).find(|n| self.guard_at(*n).is_none_or(|s| s == seat));
+                let node = (0..TURRETS).find(|n| {
+                    !(0..SEATS).any(|s| {
+                        s != seat
+                            && self.roles[s] == Role::Security
+                            && usize::from(self.operators[s].node) == *n
+                    })
+                });
                 self.operators[seat].node = node.unwrap_or(0) as u8;
             }
         }
@@ -94,8 +128,11 @@ impl Heist {
         self.backstage = Backstage {
             lost: 0,
             reborn: 0,
+            health: [0; SEATS],
             ..self.backstage
         };
+        self.needed = 0;
+        self.count_needed();
         self.phase = Phase::Countdown;
         self.ticks_left = COUNTDOWN_TICKS;
         self.world = World::closed();
@@ -131,11 +168,7 @@ impl Heist {
         }
         match self.phase {
             Phase::Lobby => self.start(),
-            Phase::Countdown if self.ticks_left == 0 => {
-                self.phase = Phase::Playing;
-                self.ticks_left = ROUND_TICKS;
-                self.winner = Role::None;
-            }
+            Phase::Countdown if self.ticks_left == 0 => self.play(),
             Phase::Playing => {
                 for seat in 0..SEATS {
                     if self.roles[seat] == Role::Drone && !self.drones[seat].alive {
@@ -144,9 +177,9 @@ impl Heist {
                 }
                 let alive = (0..SEATS).filter(|s| self.flies(*s)).count() as u32;
                 let out = self.escaped.count_ones();
-                if out >= self.needed() {
+                if out >= self.needed.into() {
                     self.finish(Role::Drone);
-                } else if out + alive < self.needed() || self.ticks_left == 0 {
+                } else if out + alive < self.needed.into() || self.ticks_left == 0 {
                     self.finish(Role::Security);
                 }
             }

@@ -88,6 +88,14 @@ impl World {
         self.doors = self.doors & !(3 << (2 * i)) | state << (2 * i);
     }
 
+    pub(crate) fn unlock(&mut self) {
+        for i in 0..level::HATCH {
+            if self.door(i) == door::LOCKED {
+                self.set_door(i, door::CLOSED);
+            }
+        }
+    }
+
     /// Breaks the solid if it is a pane.
     pub(crate) fn shatter(&mut self, solid: usize) -> bool {
         let Part::Pane(i) = level::part(solid) else {
@@ -144,7 +152,9 @@ impl Heist {
                 let node = usize::from(self.operators[seat].node);
                 let gun = &mut self.guns[node];
                 gun.cooldown = gun.cooldown.saturating_sub(1);
-                gun.emp = gun.emp.saturating_sub(1);
+                let emp = self.operators[seat].emp.saturating_sub(1);
+                self.operators[seat].emp = emp;
+                gun.emp = emp;
                 if node >= TURRETS {
                     let (x, y) = if self.phase == Phase::Countdown {
                         (0.0, 0.0)
@@ -154,7 +164,7 @@ impl Heist {
                     self.world.approach(self.rovers[node - TURRETS].pos, true);
                     self.drive_rover(level, node - TURRETS, x, y);
                 }
-                self.operate(level, node, input, &mut act);
+                self.operate(level, seat, input, &mut act);
             }
         }
         act
@@ -171,7 +181,9 @@ impl Heist {
 
     /// Switches to another node. One that a guard has stays theirs.
     fn choose(&mut self, seat: usize, input: Input) {
-        let Operator { node, held, .. } = self.operators[seat];
+        let Operator {
+            node, held, emp, ..
+        } = self.operators[seat];
         let node = usize::from(node);
         let free = |n: usize| self.guard_at(n).is_none_or(|s| s == seat);
         let wanted = usize::from(input.buttons >> button::NODE_SHIFT);
@@ -196,6 +208,7 @@ impl Heist {
             yaw: input.yaw,
             pitch: input.pitch,
             held: input.buttons as u8,
+            emp,
         };
     }
 

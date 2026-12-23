@@ -136,6 +136,9 @@ impl Host for Heist {
         for (i, out) in bolts.chunks_exact_mut(BOLT).enumerate() {
             let (a, b) = (&from.bolts[i], &to.bolts[i]);
             out.fill(0.0);
+            if b.from == 0 || b.burst > 0 {
+                continue;
+            }
             out[0] = b.from.into();
             let pos = if a.from == b.from {
                 blend(a.pos, b.pos, alpha)
@@ -164,7 +167,7 @@ impl Host for Heist {
             game.winner as u32,
             game.alarm.into(),
             game.lock.into(),
-            game.needed(),
+            game.needed.into(),
         ]);
     }
 }

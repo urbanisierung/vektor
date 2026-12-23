@@ -348,3 +348,69 @@ fn snapshots_are_small() {
     let world = full - size(Some(&m.game), &mut buf);
     assert!(full < 700 && world < 24, "{full} bytes, the world {world}");
 }
+
+#[test]
+fn a_player_hears_what_the_server_did_to_them() {
+    let mut m = Match::new(2, 1);
+    let old = m.game;
+    m.game.hurt(1, 34);
+    m.game.drones[1].stunned = 90;
+    let mut cues = Cues::default();
+    Heist::cues(&old, &m.game, Who::Own(1), &mut cues);
+    assert!(cues.as_slice().is_empty());
+    Heist::cues(&old, &m.game, Who::Others(1), &mut cues);
+    let kinds = [0, 1].map(|i| cues.as_slice()[i].kind);
+    assert_eq!(kinds, [cue::HIT, cue::STUN]);
+}
+
+#[test]
+fn a_new_guard_never_shares_a_node() {
+    let mut m = Match::new(6, 0);
+    let mut guards = (0..SEATS).filter(|s| m.game.roles[*s] == Role::Security);
+    let (low, high) = (guards.next().unwrap(), guards.next().unwrap());
+    m.game.leave(low);
+    m.game.operators[high].node = 0;
+    m.game.join(&m.level, low);
+    assert_eq!(m.game.roles[low], Role::Security);
+    assert_ne!(m.game.operators[low].node, 0);
+}
+
+#[test]
+fn leaving_neither_repairs_nor_helps_to_win() {
+    let mut m = Match::new(6, 1);
+    let drone = (0..SEATS).find(|s| m.game.flies(*s)).unwrap();
+    m.game.hurt(drone, 34);
+    m.game.leave(drone);
+    m.game.join(&m.level, drone);
+    assert_eq!(m.game.drones[drone].health, 66);
+    assert_eq!(m.game.needed, 2);
+    m.game.hurt(drone, 100);
+    m.game.leave(drone);
+    m.run(1);
+    assert_eq!(m.game.needed, 2);
+}
+
+#[test]
+fn an_emp_recharges_for_all_nodes_and_is_told_even_at_arms_length() {
+    let mut m = Match::new(2, 1);
+    m.put(1, level::TURRETS[0].pos - Vec3::Z);
+    m.look(0, 0, m.game.drones[1].pos);
+    m.inputs[0].buttons |= button::SPECIAL;
+    for tick in 0..8 {
+        m.inputs[0].buttons = button::SPECIAL | (tick + 1) << button::NODE_SHIFT;
+        m.run(1);
+    }
+    assert_eq!(m.cues(cue::EMP).count(), 1);
+    assert_eq!(m.cues(cue::EMP_BURST).count(), 1);
+}
+
+#[test]
+fn a_snapshot_with_glass_that_does_not_exist_is_refused() {
+    let mut m = Match::new(2, 1);
+    m.game.world.panes = 1 << level::PANE_COUNT;
+    let mut buf = [0; 1200];
+    let mut w = Writer::new(&mut buf);
+    m.game.write(None, &mut w);
+    let n = w.finish().unwrap();
+    assert!(Heist::read(None, &mut Reader(&buf[..n])).is_none());
+}
