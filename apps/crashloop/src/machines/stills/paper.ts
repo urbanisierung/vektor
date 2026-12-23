@@ -37,7 +37,25 @@ const dials = (c: Cluster): void => {
   c.apply(autoscaler("mailer", 4, 1, 1, false));
 };
 
+const policy = (name: string, app: string, more: object) => ({
+  apiVersion: "networking.k8s.io/v1",
+  kind: "NetworkPolicy",
+  metadata: { name, namespace: "console" },
+  spec: { podSelector: { matchLabels: { app } }, policyTypes: ["Ingress"], ...more },
+});
+
+/** Nobody gets to the backend; the database has an orderly rule. */
+const gates = (c: Cluster): void => {
+  c.apply(policy("deny-backend", "console-backend", {}));
+  c.apply(
+    policy("db-clients", "accounts-db", {
+      ingress: [{ from: [{ podSelector: { matchLabels: { app: "console-backend" } } }] }],
+    }),
+  );
+};
+
 export const PAPER: Faults = {
   shelves: [shelves, 30],
   dials: [dials, 3],
+  gates: [gates, 20],
 };
