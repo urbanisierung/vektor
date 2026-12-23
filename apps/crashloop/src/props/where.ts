@@ -2,6 +2,7 @@
 import type { Prop } from "@vektor/incidents";
 import { SIDES, type Room } from "./room";
 import { at, floor, on, type Rule, wall } from "./rules";
+import { BACK_ROOMS } from "./where-back";
 import { MACHINE_ROOMS } from "./where-ground";
 import { FRONT_OF_HOUSE } from "./where-lobby";
 import { UPSTAIRS } from "./where-upper";
@@ -9,6 +10,7 @@ import { UPSTAIRS } from "./where-upper";
 export const WHERE: Readonly<Record<string, readonly Rule[]>> = {
   ...FRONT_OF_HOUSE,
   ...MACHINE_ROOMS,
+  ...BACK_ROOMS,
   ...UPSTAIRS,
 };
 
