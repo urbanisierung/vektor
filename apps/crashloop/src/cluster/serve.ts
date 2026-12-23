@@ -1,6 +1,6 @@
 /** The worker's side: the clock of the cluster, its change feed, and the terminals. */
 import type { Terminal } from "@vektor/cluster";
-import type { TerminalId } from "@vektor/incidents";
+import type { Recorded, TerminalId } from "@vektor/incidents";
 import type { MakeWorld, World } from "./make";
 import { type Content, loadContent } from "../story/content";
 import { Story, type StoryWorld } from "../story/story";
@@ -17,6 +17,7 @@ export function serve(
   port: Port<FromWorker, ToWorker>,
   make: MakeWorld,
   load: (example: boolean) => Content = loadContent,
+  recorded?: Recorded,
 ): () => void {
   const send = (message: FromWorker): void => port.postMessage(message);
   const terminals = new Map<TerminalId, Terminal>();
@@ -159,6 +160,7 @@ export function serve(
     story = new Story({
       content: load(example),
       save,
+      recorded,
       create(apps, start) {
         const next = create(apps, start);
         ({ user } = next);

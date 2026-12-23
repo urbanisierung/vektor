@@ -1,7 +1,8 @@
 /** Plays the content against a cluster, as a player would, and says what does not work. */
-import { startOf, waitFor } from "./clock";
+import { ahead, startOf } from "./clock";
 import type { App, Cluster, Terminal } from "@vektor/cluster";
 import { applyChanges, evaluate, runLine } from "./evaluate";
+import { record, repeat } from "./recorded";
 import type { Check, Grant, Incident, Problem, Step, TalkOption, TerminalId } from "./format";
 import type { Finding } from "./validate";
 
@@ -32,7 +33,7 @@ const PATIENCE = 180;
 const terminals = new WeakMap<Stage, Map<string, Terminal>>();
 
 /** One terminal per place and stage, so a shell in a container stays open between steps. */
-function terminal(stage: Stage, at: TerminalId | "admin"): Terminal {
+export function terminal(stage: Stage, at: TerminalId | "admin"): Terminal {
   const all = terminals.get(stage) ?? new Map<string, Terminal>();
   terminals.set(stage, all);
   const found = all.get(at) ?? stage.terminal(at);
@@ -137,7 +138,7 @@ export async function playProblem(
   const report = (solved: boolean) => ({ findings, solved });
   const settle = problem.settle ?? 60;
   try {
-    waitFor(cluster, problem);
+    cluster.advance(ahead(cluster, problem));
     applyChanges(cluster, problem.fault);
     cluster.advance(settle);
     for (const failed of await failing(stage, problem.symptoms))
@@ -170,78 +171,6 @@ export async function playProblem(
   }
 }
 
-type Call = (cluster: Cluster, stage: Stage) => unknown;
-
-/** Everything from now on that may change the cluster, to do it again on another one. */
-function record(cluster: Cluster): Call[] {
-  const calls: Call[] = [];
-  const keep = <Name extends "advance" | "apply" | "patch" | "delete" | "exec" | "dial">(
-    name: Name,
-  ): void => {
-    const original = cluster[name].bind(cluster) as (...args: unknown[]) => unknown;
-    const kept = (...args: unknown[]): unknown => {
-      calls.push((c) => (c[name] as (...a: unknown[]) => unknown)(...args));
-      return original(...args);
-    };
-    cluster[name] = kept as Cluster[Name];
-  };
-  (["advance", "apply", "patch", "delete", "exec", "dial"] as const).forEach(keep);
-  const { request, host } = cluster;
-  cluster.request = (method, uri, headers, body) => {
-    if (method !== "GET") calls.push((c) => c.request(method, uri, headers, body));
-    return request.call(cluster, method, uri, headers, body);
-  };
-  cluster.host = (node) => {
-    const found = host.call(cluster, node);
-    return (
-      found && {
-        ...found,
-        file: (path) => found.file(path),
-        files: (directory) => found.files(directory),
-        containers: () => found.containers(),
-        running: (unit) => found.running(unit),
-        journal: (unit) => found.journal(unit),
-        stop(id) {
-          calls.push((c) => c.host(node)!.stop?.(id));
-          return found.stop?.(id) ?? false;
-        },
-        write(path, text) {
-          calls.push((c) => c.host(node)!.write(path, text));
-          found.write(path, text);
-        },
-        remove(path) {
-          calls.push((c) => c.host(node)!.remove(path));
-          return found.remove(path);
-        },
-        setRunning(unit, on) {
-          calls.push((c) => c.host(node)!.setRunning(unit, on));
-          found.setRunning(unit, on);
-        },
-      }
-    );
-  };
-  return calls;
-}
-
-/** What etcd's own tools do goes past the cluster's interface: such a line is typed again. */
-function recordEtcd(stage: Stage, calls: Call[]): void {
-  const create = stage.terminal.bind(stage);
-  stage.terminal = (at) => {
-    const made = create(at);
-    if (at !== "node") return made;
-    const run = made.run.bind(made);
-    made.run = async (line, io) => {
-      if (!/\betcd(ctl|utl)\b/.test(line)) return run(line, io);
-      const before = calls.length;
-      const code = await run(line, io);
-      calls.length = before;
-      calls.push((_, fresh) => runLine(fresh.cluster, terminal(fresh, "node"), line));
-      return code;
-    };
-    return made;
-  };
-}
-
 /** A fresh stage, settled, with the incident's setup. */
 async function prepare(incident: Incident, { create }: PlayOptions): Promise<Stage> {
   const stage = await create(incident.apps ?? [], startOf(incident));
@@ -262,8 +191,7 @@ async function prepare(incident: Incident, { create }: PlayOptions): Promise<Sta
 export async function playIncident(incident: Incident, options: PlayOptions): Promise<Report> {
   const findings: Finding[] = [];
   const stage = await prepare(incident, options);
-  const calls = record(stage.cluster);
-  recordEtcd(stage, calls);
+  const calls = record(stage);
   for (const problem of incident.problems) {
     const before = calls.length;
     const main = await playProblem(stage, incident, problem);
@@ -271,7 +199,7 @@ export async function playIncident(incident: Incident, options: PlayOptions): Pr
     for (const [n, steps] of (problem.alternatives ?? []).entries()) {
       const fresh = await prepare(incident, options);
       // Not typed again: kubectl takes far longer than the cluster. What an earlier problem left in a terminal is gone.
-      for (const call of calls.slice(0, before)) await call(fresh.cluster, fresh);
+      for (const call of calls.slice(0, before)) await repeat(fresh, call);
       const other = await playProblem(fresh, incident, problem, steps);
       findings.push(
         ...other.findings.map((f) => ({ ...f, say: `alternative ${n + 1}: ${f.say}` })),

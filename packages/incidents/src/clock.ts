@@ -16,17 +16,19 @@ const clockOf = ({ clock }: Problem): number | undefined => {
 /** Seconds since midnight, for `Cluster.now`. */
 export const timeOfDay = (now: number): number => now % DAY;
 
-/** `Cluster.now` when the cluster of an incident is made. Without an incident: when the shift starts. */
-export function startOf(incident?: Incident): number {
-  const [first] = incident?.problems ?? [];
-  const clock = first && clockOf(first);
-  return clock === undefined ? SHIFT : clock - LEAD;
+/**
+ * `Cluster.now` when the cluster of an incident is made; without an incident when the shift starts.
+ * With `index` the problems before that one are only made up for: it starts late enough for no waiting.
+ */
+export function startOf(incident?: Incident, index = 0): number {
+  const clocks = incident?.problems.slice(0, index + 1).map(clockOf) ?? [];
+  const last = clocks.findLastIndex((c) => c !== undefined);
+  return last < 0 ? SHIFT : Math.max(0, clocks[last]! - LEAD * (last + 1));
 }
 
-/** Lets the time pass until `problem` has to break, so that its symptoms are there at its `clock`. */
-export function waitFor(cluster: Cluster, problem: Problem): void {
+/** Seconds that have to pass until `problem` breaks, so that its symptoms are there at its `clock`. */
+export function ahead(cluster: Cluster, problem: Problem): number {
   const clock = clockOf(problem);
-  if (clock === undefined) return;
-  const ahead = clock - (problem.settle ?? 60) - timeOfDay(cluster.now);
-  if (ahead > 0) cluster.advance(ahead);
+  if (clock === undefined) return 0;
+  return Math.max(0, clock - (problem.settle ?? 60) - timeOfDay(cluster.now));
 }

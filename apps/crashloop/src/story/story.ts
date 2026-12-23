@@ -4,7 +4,10 @@
  */
 import type { App, Cluster, Terminal } from "@vektor/cluster";
 import {
+  ahead,
   applyChanges,
+  catchUp,
+  cheap,
   type Check,
   type Errand,
   type ErrandStep,
@@ -14,13 +17,12 @@ import {
   type Incident,
   type Line,
   type Problem,
+  type Recorded,
   type Stage,
-  step,
   type Talk,
   startOf,
   type TalkOption,
   timeOfDay,
-  waitFor,
 } from "@vektor/incidents";
 import { type Content, isOpen, problemsOf, tierOf } from "./content";
 import { harmed, healthy } from "./health";
@@ -47,6 +49,8 @@ export interface StoryOptions {
   said(line: Said): void;
   typing(who: string, on: boolean): void;
   failed(message: string): void;
+  /** The authors' solutions, to catch up with. Without them they are typed. */
+  recorded?: Recorded | undefined;
   changed(): void;
 }
 
@@ -57,10 +61,10 @@ const SMALL_GAP = 0.9;
 const NEXT = 4;
 /** The next problem's symptoms come within this time, however long the cluster needs for them. */
 const BREAKING = 6;
+/** Milliseconds of a second for the time that passes between two problems. */
+const BUSY = 500;
 const CHATTER = 40;
 const OFFER = 60;
-/** A solution or a start may take this long in the cluster. */
-const PATIENCE = 180;
 /** Milliseconds for a check with kubectl. One that took longer was cut off and says nothing. */
 const CUT_OFF = 4000;
 const TYPING = 2.5;
@@ -70,7 +74,6 @@ export const emptySave = (): Save => ({ done: {}, current: null, errands: {} });
 const breathe = (): Promise<void> => new Promise((done) => setTimeout(done));
 const commandsIn = (problems: readonly Problem[]): number =>
   problems.flatMap((p) => p.solution).filter((s) => typeof s === "string" || "type" in s).length;
-const cheap = (check: Check): boolean => !("run" in check || "log" in check);
 /** Fewer hints and less harm, then fewer commands. */
 const better = (a: Score, b: Score | undefined): boolean =>
   !b ||
@@ -109,6 +112,8 @@ export class Story {
   private lookAt = 0;
   private before: ReadonlySet<string> = new Set();
   private suspects: string[] = [];
+  /** Seconds of the cluster that still pass before the next problem breaks. */
+  private gap = 0;
   /** Seconds of the cluster that still pass while it breaks. */
   private rush = 0;
 
@@ -153,7 +158,15 @@ export class Story {
     if (this.phase === "loading") return;
     this.now++;
     if (this.incident && this.phase !== "done") this.score.seconds++;
-    if (this.rush > 0) {
+    if (this.gap > 0) {
+      // Hours, perhaps. The terminals answer in between.
+      for (const began = performance.now(); this.gap > 0 && performance.now() - began < BUSY;) {
+        const some = Math.min(this.gap, 10);
+        this.world.cluster.advance(some);
+        this.gap -= some;
+      }
+      if (this.gap === 0) this.breaks();
+    } else if (this.rush > 0) {
       const some = Math.min(this.rush, Math.ceil((this.problem?.settle ?? 60) / BREAKING));
       this.world.cluster.advance(some);
       this.rush -= some;
@@ -223,11 +236,20 @@ export class Story {
     this.options.changed();
     await breathe();
     try {
-      const world = this.options.create(incident.apps ?? [], startOf(incident));
-      await this.prepare(world, incident, epoch);
+      const world = this.options.create(incident.apps ?? [], startOf(incident, this.index));
+      await catchUp(world.stage, incident, this.problems.slice(0, this.index), {
+        recorded: this.options.recorded,
+        progress: async (part) => {
+          if (epoch !== this.epoch) return false;
+          this.progress = part;
+          this.options.changed();
+          await breathe();
+          return epoch === this.epoch;
+        },
+      });
       const problem = this.problem!;
       if (epoch !== this.epoch) return;
-      waitFor(world.cluster, problem);
+      world.cluster.advance(ahead(world.cluster, problem));
       applyChanges(world.cluster, problem.fault);
       world.cluster.advance(problem.settle ?? 60);
       this.world = world;
@@ -247,39 +269,6 @@ export class Story {
     return index > 0 && current?.incident === incident.id && current.problem === index
       ? { ...current.score, harmed: [...current.score.harmed] }
       : undefined;
-  }
-
-  private async prepare(world: StoryWorld, incident: Incident, epoch: number): Promise<void> {
-    const { cluster, stage, admin } = world;
-    const unready = (): boolean =>
-      cluster
-        .list("deployment")
-        .some((d) => (d["status"]?.readyReplicas ?? 0) < (d["spec"]?.replicas ?? 1));
-    cluster.advance(10);
-    for (let waited = 0; unready() && waited < PATIENCE; waited += 5) cluster.advance(5);
-    if (incident.setup) {
-      applyChanges(cluster, incident.setup);
-      cluster.advance(30);
-    }
-    const earlier = this.problems.slice(0, this.index);
-    for (const [i, problem] of earlier.entries()) {
-      waitFor(cluster, problem);
-      applyChanges(cluster, problem.fault);
-      cluster.advance(problem.settle ?? 60);
-      for (const [n, what] of problem.solution.entries()) {
-        // What a step says about itself is for the authors' test.
-        await step(stage, problem, what);
-        if (epoch !== this.epoch) return;
-        this.progress = (i + (n + 1) / problem.solution.length) / earlier.length;
-        this.options.changed();
-        await breathe();
-      }
-      for (let waited = 0; waited < PATIENCE; waited += 5) {
-        cluster.advance(5);
-        if (await this.holds(world.cluster, admin, problem.goal)) break;
-      }
-      if (epoch !== this.epoch) return;
-    }
   }
 
   /** The player's turn begins. */
@@ -367,10 +356,15 @@ export class Story {
     this.count(solved);
     this.index++;
     this.hints = 0;
-    const problem = this.problem!;
     this.phase = "breaking";
+    this.gap = ahead(this.world.cluster, this.problem!);
+    if (this.gap === 0) this.breaks();
+    this.options.changed();
+  }
+
+  private breaks(): void {
+    const problem = this.problem!;
     try {
-      waitFor(this.world.cluster, problem);
       applyChanges(this.world.cluster, problem.fault);
       this.rush = problem.settle ?? 60;
       if (this.rush === 0) this.broken();
@@ -428,7 +422,7 @@ export class Story {
   /** Whatever was going to happen does not. */
   private enter(phase: Phase): number {
     this.phase = phase;
-    this.rush = 0;
+    this.rush = this.gap = 0;
     this.offer = null;
     if (phase === "solved") this.queue = this.queue.filter((q) => q.talk);
     else {
