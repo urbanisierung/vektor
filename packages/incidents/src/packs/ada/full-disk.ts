@@ -103,7 +103,7 @@ export const FULL_DISK: Incident = {
           command: [
             "fallocate",
             "-l",
-            "20G",
+            "19G",
             "/var/lib/postgresql/data/legal-hold-please-keep.bin",
           ],
         },
@@ -171,7 +171,6 @@ export const FULL_DISK: Incident = {
           text: "20 of 20 GiB\nfeeling: sausage",
         },
       ],
-      waitsFor: "full disks: fallocate in postgres, and writes that fail until the claim grows",
     },
     {
       id: "fastest-storage",
