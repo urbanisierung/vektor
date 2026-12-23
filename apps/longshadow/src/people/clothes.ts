@@ -320,9 +320,9 @@ export interface Sleeve {
 }
 /** Along the arm from the shoulder: half breadth and half depth of the arm itself. */
 const LIMB = curve([
-  [-0.05, 0.05, 0.056],
-  [0.0, 0.056, 0.06],
-  [0.06, 0.05, 0.055],
+  [-0.05, 0.036, 0.042],
+  [0.0, 0.047, 0.053],
+  [0.06, 0.046, 0.052],
   [0.16, 0.041, 0.045],
   [0.27, 0.036, 0.039],
   [0.33, 0.037, 0.039],
@@ -396,7 +396,7 @@ export function mouldSleeves(m: Mould, b: Body, c: Sleeve): void {
         let d =
           c.folds *
           (0.017 * (ring - 0.35) * (0.25 + elbow * (0.5 - 0.5 * Math.sin(a)) + wrist * 0.8));
-        d += c.folds * 0.012 * spiral * ramp(-0.02, 0.06, s);
+        d += c.folds * 0.012 * spiral * ramp(0.03, 0.13, s);
         // Round over the shoulder, tucked in at the armpit.
         const cap = ramp(0.03, -0.06, s);
         let off = c.loose * (1 - 0.5 * cap) + d * (1 - cap) - 0.02 * cap * cap;
@@ -948,6 +948,54 @@ export function mouldShawl(m: Mould, b: Body, c: { low: number; off: number }): 
 }
 
 /** An apron: a panel in front, from the chest or the belt. */
+/**
+ * A cloth over the head: a headscarf, a hood, or the curtain that hangs from a hat against the light. `low`: how far
+ * it comes down, metres from the crown; `off` from the skull; `face` half the gap in front, radians.
+ */
+export function mouldVeil(
+  m: Mould,
+  b: Body,
+  c: { low: number; off: number; face: number; top?: number },
+): void {
+  const size = b.build.head * scaleOf(b);
+  const head = B.head;
+  const y0 = b.rest[head * 3 + 1]! + 0.19 * size;
+  const z0 = b.rest[head * 3 + 2]!;
+  const top = c.top ?? 0;
+  m.sheet({
+    nu: cells(b, 60, 12),
+    nv: cells(b, 40, 8),
+    at(u, v, out) {
+      const down = mix(top, c.low, v);
+      // Closed over the brow, open for the face.
+      const gap =
+        c.face * ramp(0.035, 0.1, down) * ramp(0.36, 0.24, down * (c.low > 0.3 ? 1 : 0.6));
+      const a = mix(gap, Math.PI * 2 - gap, u);
+      const dome = Math.sqrt(1 - (1 - Math.min(1, down / 0.11)) ** 2);
+      const wide = ramp(0.2, 0.36, down);
+      const fold =
+        0.011 * wide * noise(a * 4, down * 3, b.seed + 70) +
+        0.004 * noise(a * 2, down * 16, b.seed);
+      const x = Math.sin(a) * ((0.079 + c.off) * dome + wide * 0.045 + fold);
+      const back = Math.cos(a);
+      const z = -back * ((0.1 + c.off) * dome + (back > 0 ? 0 : wide * 0.02) + fold);
+      out[0] = x * size;
+      out[1] = y0 - down * size + c.off * (1 - dome) * size;
+      out[2] = z0 + (z + 0.004) * size;
+    },
+    pull(_u, v) {
+      const w = ramp(0.2, 0.4, mix(top, c.low, v));
+      return [
+        [B.head, 1 - w],
+        [B.neck, w * 0.4],
+        [B.chest, w * 0.6],
+      ];
+    },
+    thick: 0.003,
+    rim: ["u0", "u1", "v1"],
+  });
+}
+
 export function mouldApron(m: Mould, b: Body, c: { top: number; hem: number; off: number }): void {
   const k = scaleOf(b);
   const wide = (y: number): number => (y > 1.04 ? 0.62 : mix(1.25, 0.95, ramp(1.0, c.hem, y)));

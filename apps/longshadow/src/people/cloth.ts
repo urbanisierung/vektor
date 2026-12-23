@@ -181,7 +181,7 @@ export class Cloth {
                 want[p + 1]! - want[q + 1]!,
                 want[p + 2]! - want[q + 2]!,
               );
-              this.keep(c.at + i, other.at + i, far, 0.5, 0.35);
+              this.keep(c.at + i, other.at + i, far, 0.5, 0.7);
             }
           }
         }
@@ -243,8 +243,8 @@ export class Cloth {
         const o = (c.at + i) * 3;
         if (c.hem >= 0) {
           for (const [a, b, e] of LEGS) {
-            this.push(o, a * 3, b * 3, 0.115 * k, 0.085 * k);
-            this.push(o, b * 3, e * 3, 0.085 * k, 0.07 * k);
+            this.push(o, a * 3, b * 3, 0.1 * k, 0.08 * k);
+            this.push(o, b * 3, e * 3, 0.08 * k, 0.07 * k);
           }
           continue;
         }

@@ -1,8 +1,8 @@
 /** A figure in the scene: its bones, its parts as characters of the engine, and the things it carries. */
-import type { Character, Engine, MaterialId } from "@vektor/engine";
+import type { Character, Engine, MaterialId, MeshId } from "@vektor/engine";
 import { SURFACES } from "../surfaces";
 import { type Figure, mouldFigure, type Part } from "./figures";
-import { foldParasol, mouldParasol, type PropName, PROPS } from "./props";
+import { foldParasol, mouldParasol, type PropName, type PropPart, PROPS } from "./props";
 import { BONES, createRig, type Rig, toMatrices } from "./skeleton";
 
 /** One material per look, whoever wears it. */
@@ -35,7 +35,6 @@ export type Materials = ReturnType<typeof createMaterials>;
 
 export interface Actor {
   rig: Rig;
-  show(visible: boolean): void;
   /** Sends the bones to the engine. */
   commit(): void;
 }
@@ -46,45 +45,102 @@ export function createActor(
   figure: Figure,
   fine: number,
 ): Actor {
-  const { rest, parts } = mouldFigure(figure, fine);
-  const rig = createRig(rest);
-  const all: Character[] = [];
-  for (const { mesh, joints, weights, ...look } of parts)
-    all.push(
-      engine.addCharacter(
-        engine.addSkin({ mesh, joints, weights, bones: BONES }),
-        materials(look),
-        all[0],
-      ),
-    );
+  const built = mouldFigure(figure, fine);
+  const rig = createRig(built.rest);
+  const body = createBody(engine, materials, [built.parts]);
+  body.show(0, false, 1);
+  return { rig, commit: () => toMatrices(rig, body.matrices) };
+}
+
+/** A body in several levels of detail, plain or, with `rimes`, under frost. All follow the same bones. */
+export interface Body {
+  matrices: Float32Array;
+  /** `level` -1: nothing. Bent every `rate`-th frame. */
+  show(level: number, rimed: boolean, rate: number): void;
+}
+const FROST: Part["color"] = [0.5, 0.56, 0.62];
+export function createBody(
+  engine: Engine,
+  materials: Materials,
+  levels: readonly (readonly Part[])[],
+  rimes = false,
+): Body {
+  const all: { c: Character; level: number; rimed: boolean }[] = [];
+  levels.forEach((parts, level) => {
+    for (const { mesh, joints, weights, ...look } of parts) {
+      const skin = engine.addSkin({ mesh, joints, weights, bones: BONES });
+      for (const rimed of rimes ? [false, true] : [false]) {
+        const c = engine.addCharacter(skin, materials(rimed ? frosted(look) : look), all[0]?.c);
+        c.visible = false;
+        all.push({ c, level, rimed });
+      }
+    }
+  });
   return {
-    rig,
-    show(visible) {
-      for (const c of all) c.visible = visible;
+    matrices: all[0]!.c.matrices,
+    show(level, rimed, rate) {
+      for (const one of all) {
+        one.c.visible = one.level === level && one.rimed === rimed;
+        one.c.rate = rate;
+      }
     },
-    commit: () => toMatrices(rig, all[0]!.matrices),
   };
+}
+/** Faces stay readable under it, cloth carries crystals. */
+function frosted(look: Pick<Part, "layer" | "color" | "metallic">): typeof look {
+  const own = look.layer.startsWith("face") || look.layer === "eye" || look.layer === "skin";
+  const w = own ? 0.5 : 0.62;
+  const [r, g, b] = look.color.map((c, i) => c + (FROST[i]! - c) * w) as [number, number, number];
+  return { layer: own ? look.layer : "rime", color: [r, g, b], metallic: 0 };
 }
 
 export interface Held {
-  /** Column-major, from the prop to the world. Zeros: not there. */
+  /** Column-major, from the prop to the world. */
   matrix: Float32Array<ArrayBuffer>;
+  show(visible: boolean, rimed?: boolean): void;
   commit(): void;
 }
-export function createProp(engine: Engine, materials: Materials, name: PropName): Held {
+/** Shapes are shared by all who carry the same thing. */
+const shapes = new WeakMap<
+  Engine,
+  Map<PropName, { mesh: MeshId; look: Omit<PropPart, "mesh"> }[]>
+>();
+export function createProp(
+  engine: Engine,
+  materials: Materials,
+  name: PropName,
+  rimes = false,
+): Held {
+  const known =
+    shapes.get(engine) ?? new Map<PropName, { mesh: MeshId; look: Omit<PropPart, "mesh"> }[]>();
+  shapes.set(engine, known);
+  const parts =
+    known.get(name) ??
+    PROPS[name]().parts.map(({ mesh, ...look }) => ({ mesh: engine.addMesh(mesh), look }));
+  known.set(name, parts);
   const transforms = engine.createTransforms(1);
   const matrix = new Float32Array(16);
-  transforms.write(matrix);
-  transforms.write(matrix);
-  for (const { mesh, ...look } of PROPS[name]().parts)
-    engine.addBatch({
-      mesh: engine.addMesh(mesh),
-      material: materials(look),
-      transforms,
-      instances: new Uint32Array([0]),
-      castsShadow: look.opacity === undefined && !look.emissive,
-    });
-  return { matrix, commit: () => transforms.write(matrix) };
+  const batches = (rimes ? [false, true] : [false]).flatMap((rimed) =>
+    parts.map(({ mesh, look }) => ({
+      rimed,
+      batch: engine.addBatch({
+        mesh,
+        material: materials(
+          rimed && look.layer ? { ...look, ...frosted({ metallic: 0, ...look }) } : look,
+        ),
+        transforms,
+        instances: new Uint32Array([0]),
+        castsShadow: look.opacity === undefined && !look.emissive,
+      }),
+    })),
+  );
+  return {
+    matrix,
+    show(visible, rimed = false) {
+      for (const one of batches) one.batch.visible = visible && one.rimed === (rimes && rimed);
+    },
+    commit: () => transforms.write(matrix),
+  };
 }
 
 /** The parasol that opens. */
