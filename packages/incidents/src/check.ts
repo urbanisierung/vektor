@@ -168,7 +168,7 @@ export async function playProblem(
   }
 }
 
-type Call = (cluster: Cluster) => unknown;
+type Call = (cluster: Cluster, stage: Stage) => unknown;
 
 /** Everything from now on that may change the cluster, to do it again on another one. */
 function record(cluster: Cluster): Call[] {
@@ -221,6 +221,25 @@ function record(cluster: Cluster): Call[] {
   return calls;
 }
 
+/** What etcd's own tools do goes past the cluster's interface: such a line is typed again. */
+function recordEtcd(stage: Stage, calls: Call[]): void {
+  const create = stage.terminal.bind(stage);
+  stage.terminal = (at) => {
+    const made = create(at);
+    if (at !== "node") return made;
+    const run = made.run.bind(made);
+    made.run = async (line, io) => {
+      if (!/\betcd(ctl|utl)\b/.test(line)) return run(line, io);
+      const before = calls.length;
+      const code = await run(line, io);
+      calls.length = before;
+      calls.push((_, fresh) => runLine(fresh.cluster, terminal(fresh, "node"), line));
+      return code;
+    };
+    return made;
+  };
+}
+
 /** A fresh stage, settled, with the incident's setup. */
 async function prepare(incident: Incident, { create }: PlayOptions): Promise<Stage> {
   const stage = await create(incident.apps ?? []);
@@ -242,6 +261,7 @@ export async function playIncident(incident: Incident, options: PlayOptions): Pr
   const findings: Finding[] = [];
   const stage = await prepare(incident, options);
   const calls = record(stage.cluster);
+  recordEtcd(stage, calls);
   for (const problem of incident.problems) {
     const before = calls.length;
     const main = await playProblem(stage, incident, problem);
@@ -249,7 +269,7 @@ export async function playIncident(incident: Incident, options: PlayOptions): Pr
     for (const [n, steps] of (problem.alternatives ?? []).entries()) {
       const fresh = await prepare(incident, options);
       // Not typed again: kubectl takes far longer than the cluster. What an earlier problem left in a terminal is gone.
-      for (const call of calls.slice(0, before)) await call(fresh.cluster);
+      for (const call of calls.slice(0, before)) await call(fresh.cluster, fresh);
       const other = await playProblem(fresh, incident, problem, steps);
       findings.push(
         ...other.findings.map((f) => ({ ...f, say: `alternative ${n + 1}: ${f.say}` })),
