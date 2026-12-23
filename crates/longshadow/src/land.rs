@@ -102,6 +102,7 @@ impl Land {
         let rain = shape::eroded(&land.banks);
         land.refine(&rain);
         land.level_places();
+        land.open_the_burn();
         land.dig_lakes();
         land.dig_streams();
         land.ways = ways::find(&land.heights, &|p| {
@@ -111,6 +112,7 @@ impl Land {
         let wet = land.stream.clone();
         land.calm();
         let path = ways::cut(&mut land.heights, &land.ways, &|k| wet[k] != line::NONE);
+        land.dig_pits();
         land.damp = rain
             .area
             .iter()
@@ -192,6 +194,41 @@ impl Land {
                 let k = j * SIDE + i;
                 visit(&mut self.heights[k], position(k));
             }
+        }
+    }
+
+    /// The held hour's sun has shone into the hollow for 23 years: its western wall came down in terraces.
+    fn open_the_burn(&mut self) {
+        let p = map::PLACES[6];
+        let at = Vec2::new(p.x, p.z);
+        // Towards the sun, and across.
+        let (sin, cos) = crate::maths::sin_cos(255f32.to_radians());
+        let way = Vec2::new(sin, -cos);
+        self.around(at, 190.0, |h, q| {
+            let (far, side) = ((q - at).dot(way), (q - at).perp_dot(way).abs());
+            if far < 20.0 {
+                return;
+            }
+            let wild = fbm(q.x / 26.0, q.y / 26.0, 3, 163);
+            let slope = p.y + 0.24 * (far - 20.0) + 5.0 * wild;
+            let step = beds(slope, 4.2);
+            let open = 1.0 - ramp(26.0, 48.0, side + 10.0 * wild);
+            let open = open * (1.0 - ramp(150.0, 190.0, far));
+            *h = mix(*h, h.min(step), open);
+        });
+    }
+
+    fn dig_pits(&mut self) {
+        for pit in &map::PITS {
+            let at = Vec2::new(pit.x, pit.z);
+            self.around(at, pit.reach + 8.0, |h, q| {
+                let d = q.distance(at);
+                if d < pit.reach {
+                    *h = pit.y;
+                } else {
+                    *h = mix(pit.top, *h, ramp(pit.reach + 3.0, pit.reach + 8.0, d));
+                }
+            });
         }
     }
 

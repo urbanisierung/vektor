@@ -47,16 +47,16 @@ Cost: 2.6 ms for all of it on `high`. End with a cost table.
 - Left out: a fine volume that follows Tam. Openness from the coarse map (3.5 m) and screen-space occlusion give floor and walls their shade.
 - Sun and moon trade places below the horizon, when neither gives light. Clouds move only while the sun does.
 
-| Per tier                                   | low        | medium      | high           | ultra          |
-| ------------------------------------------ | ---------- | ----------- | -------------- | -------------- |
-| Maps fitted to the view (every frame)      | 1          | 1           | 2              | 2              |
-| Maps around the camera, metres             | 90         | 50, 190     | 110, 350       | 120, 400       |
-| each drawn anew after frames               | 4          | 2, 8        | 4, 12          | 4, 12          |
-| Maps drawn per frame, mean                 | 1.25       | 1.63        | 2.33           | 2.33           |
-| Texels a side; written per frame, mean     | 1024; 1.3M | 1536; 3.8M  | 2048; 9.8M     | 3072; 22M      |
-| Bytes of the maps                          | 4 MB       | 14 MB       | 34 MB          | 75 MB          |
-| Land shade, a side; bytes of its two layers | 1024; 17 MB | 1024; 17 MB | 1536; 38 MB    | 2048; 67 MB    |
-| Shadow taps per pixel, search and filter   | 4          | 11          | 18             | 28             |
+| Per tier                                    | low         | medium      | high        | ultra       |
+| ------------------------------------------- | ----------- | ----------- | ----------- | ----------- |
+| Maps fitted to the view (every frame)       | 1           | 1           | 2           | 2           |
+| Maps around the camera, metres              | 90          | 50, 190     | 110, 350    | 120, 400    |
+| each drawn anew after frames                | 4           | 2, 8        | 4, 12       | 4, 12       |
+| Maps drawn per frame, mean                  | 1.25        | 1.63        | 2.33        | 2.33        |
+| Texels a side; written per frame, mean      | 1024; 1.3M  | 1536; 3.8M  | 2048; 9.8M  | 3072; 22M   |
+| Bytes of the maps                           | 4 MB        | 14 MB       | 34 MB       | 75 MB       |
+| Land shade, a side; bytes of its two layers | 1024; 17 MB | 1024; 17 MB | 1536; 38 MB | 2048; 67 MB |
+| Shadow taps per pixel, search and filter    | 4           | 11          | 18          | 28          |
 
 More reads per pixel in a wide world: 4 loads (land shade), 2 filtered (cloud shade, openness); the air is arithmetic. While the
 sun turns, also: the sweep over the land shade, 2 of 6 sky faces per frame, 256 x 256 cloud shade. Milliseconds: not measured, no graphics card here;

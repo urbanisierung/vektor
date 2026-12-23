@@ -114,6 +114,22 @@ export interface Terrain {
   cover: Uint8Array<ArrayBuffer>;
   /** At most 16. With `layer` and `tiling`, as triplanar textures. */
   layers: readonly MaterialId[];
+  /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
+  beyond?: Beyond;
+}
+
+export interface Beyond {
+  /** Metres from the terrain's centre to the horizon. */
+  reach: number;
+  /**
+   * Typical height of the summits, metres above the sea, by compass bearing: evenly spaced clockwise from
+   * north (-z), with east +x. At least one; interpolated around the circle.
+   */
+  peaks: readonly number[];
+  /** Indices into `Terrain.layers`: gentle ground, steep rock, snow, forest. */
+  layers: { low: number; steep: number; high: number; wood: number };
+  /** Height of the snow line. */
+  snow: number;
 }
 
 /** One surface of water. It is clipped by whatever stands in it. */
