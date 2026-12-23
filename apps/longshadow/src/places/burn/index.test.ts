@@ -30,6 +30,16 @@ test("the Burn draws itself within its budget", async () => {
     expect(mesh.vertices.every(Number.isFinite)).toBe(true);
     if (batch.near === undefined) near += mesh.indices.length / 3;
   }
+  console.log(
+    "NEAR",
+    near,
+    "BATCHES",
+    batches.length,
+    batches.map(
+      (b) =>
+        `${meshes[b.mesh]!.indices.length / 3}:${b.material}:${b.near ? "far" : b.far ? "near" : "both"}`,
+    ),
+  );
   expect(batches.length).toBeGreaterThan(0);
   expect(batches.length).toBeLessThanOrEqual(10);
   expect(near).toBeGreaterThan(50_000);

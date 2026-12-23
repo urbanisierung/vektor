@@ -30,6 +30,15 @@ export function slates(
   along: V3,
   wide: number,
   seed: number,
+  {
+    sag,
+    gone,
+  }: {
+    /** How far the roof hangs down at the ridge, `a` across it. */
+    sag?: (a: number) => number;
+    /** Where slates are missing; `t` from the eave (0) to the ridge (1). */
+    gone?: (a: number, t: number) => boolean;
+  } = {},
 ): void {
   const long = Math.hypot(...up);
   const u = scale(up, 1 / long);
@@ -44,12 +53,29 @@ export function slates(
     for (let i = 0; x < wide / 2 - 0.02; i++) {
       let w = 0.3 + 0.3 * luck(seed, c, i);
       if (wide / 2 - x - w < 0.2) w = wide / 2 - x;
+      const at = (a: number, s: number, h: number): V3 => {
+        const p = add(eave, add(scale(side, a), add(scale(u, s), scale(n, h))));
+        return [p[0], p[1] - (sag?.(a) ?? 0) * (s / long), p[2]];
+      };
+      if (gone?.(x + w / 2, (c + 0.5) / courses)) {
+        x += w;
+        continue;
+      }
+      // The underside, for who looks up from inside.
+      const [low, high] = [c * step, (c + 1) * step];
+      stock.face(
+        [at(x, high, -0.03), at(x + w, high, -0.03), at(x + w, low, -0.03), at(x, low, -0.03)],
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ],
+      );
       // Big slates at the eave, smaller ones toward the ridge; ragged lower edges.
       const from = c * step - 0.07 * luck(seed, i, c) - (c === 0 ? 0.08 : 0);
       const to = Math.min(long, (c + 1.35) * step);
       const lift = 0.055 + 0.04 * luck(c, i, seed);
-      const at = (a: number, s: number, h: number): V3 =>
-        add(eave, add(scale(side, a), add(scale(u, s), scale(n, h))));
       const lean = 0.012 * (luck(seed, c, i + 40) - 0.5);
       slab(
         stock,
@@ -95,41 +121,6 @@ export function proud(
   const mid = on(at, face, a, y, deep / 2 - 0.02);
   const flat = Math.abs(face.along[0]) > 0.5;
   stock.box(mid, [flat ? wide : deep + 0.04, high, flat ? deep + 0.04 : wide], 3, bevel);
-}
-
-/**
- * A window: a surround of single stones with an arch of three, a dark pane just off the wall, an iron cross. The wall
- * itself is whole; the depth of the surround reads as a recess.
- */
-export function window(
-  stone: Stock,
-  iron: Stock,
-  at: V3,
-  face: Face,
-  wide: number,
-  high: number,
-): void {
-  const [w, h] = [wide / 2, high / 2];
-  proud(iron, at, face, 0, 0, wide, high, 0.03, 0);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++)
-      proud(
-        stone,
-        at,
-        face,
-        s * (w + 0.08),
-        -h + ((i + 0.5) * high) / 3,
-        0.16,
-        high / 3 - 0.02,
-        0.13,
-      );
-    // Two stones lean together over the pane.
-    const foot = on(at, face, s * (w + 0.14), h - 0.02, 0.05);
-    stone.beam(foot, on(at, face, s * 0.02, h + 0.2, 0.05), 0.17, 0.15, 3, 0.02, face.out);
-  }
-  proud(stone, at, face, 0, -h - 0.08, wide + 0.5, 0.14, 0.2);
-  proud(iron, at, face, 0, 0, 0.035, high, 0.07, 0);
-  proud(iron, at, face, 0, h * 0.2, wide, 0.035, 0.07, 0);
 }
 
 /** A door leaf of boards with two iron straps, standing flat before a wall. `at` is the middle of its foot. */

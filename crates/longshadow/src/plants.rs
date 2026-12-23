@@ -184,6 +184,10 @@ impl Plants {
             let kept = map::PLACES
                 .iter()
                 .any(|place| Vec2::new(place.x, place.z).distance(p) < place.flat)
+                // Felled, so that the light can come and go.
+                || map::HELIOGRAPHS
+                    .iter()
+                    .any(|(x, z)| Vec2::new(*x, *z).distance(p) < 30.0)
                 || wild
                     && map::ORCHARDS.iter().any(|o| {
                         let away = Vec2::from_angle(o.turn).rotate(p - o.at).abs();

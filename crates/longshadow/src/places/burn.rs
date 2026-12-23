@@ -6,7 +6,7 @@ use super::{
     ruin::{Frame, look, part},
 };
 use crate::{
-    Valley,
+    Solid, Valley,
     flags::{self, Flags},
     held::{Held, Kind},
     land::Land,
@@ -15,7 +15,7 @@ use crate::{
     maths::{hash, sin_cos},
 };
 use core::f32::consts::TAU;
-use netplay::glam::Vec3;
+use netplay::glam::{Quat, Vec3};
 
 const PLACE: u8 = 6;
 
@@ -33,6 +33,7 @@ pub mod role {
     pub const FURNITURE: u8 = 9;
     pub const STONE: u8 = 10;
     pub const BELFRY: u8 = 11;
+    pub const CRAG: u8 = 12;
 }
 
 pub fn build(land: &Land, out: &mut Built) {
@@ -223,6 +224,23 @@ fn camp(land: &Land, f: &Frame, out: &mut Built) {
         [x + 9.0, y + 0.1, z + 2.0],
         stone,
     );
+    // The hill it was dug into: masses that lean against each other, so that nothing of it is a box.
+    let crag = part(kind::STONE, role::CRAG);
+    for (dx, dz, half, top, yaw, lean) in [
+        (3.6, -8.6, [5.0, 6.0, 3.6], 7.4, 0.35, 0.12),
+        (9.4, -8.4, [5.4, 9.0, 5.0], 11.8, -0.2, -0.08),
+        (4.4, 8.8, [5.2, 5.6, 3.8], 6.2, -0.3, -0.14),
+        (10.0, 8.0, [5.0, 8.0, 4.8], 9.6, 0.25, 0.1),
+        (12.4, 0.0, [5.0, 9.6, 7.4], 13.2, 0.1, 0.05),
+        (-0.6, -10.4, [2.4, 2.6, 2.2], 2.4, 0.8, 0.2),
+        (-0.2, 11.6, [2.6, 2.4, 2.0], 1.9, -0.6, -0.2),
+    ] {
+        let half = Vec3::from(half);
+        let middle = Vec3::new(x + dx, y + top - half.y, z + dz);
+        let turn = Quat::from_rotation_y(yaw) * Quat::from_rotation_z(lean);
+        out.solids
+            .push(Solid::new(f.out(middle), half, crag, PLACE).turned(turn));
+    }
     for i in 0..3 {
         let a = x - 0.4 + i as f32 * 2.6;
         for s in [-1.75, 1.75] {
