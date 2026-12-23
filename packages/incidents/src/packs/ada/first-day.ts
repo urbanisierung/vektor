@@ -96,6 +96,7 @@ export const FIRST_DAY: Incident = {
       id: "no-mail",
       title: "You Have No Mail",
       place: "console",
+      clock: "08:05",
       alert: "WARNING mailer: 0 replicas. Queue `mails` has no consumer",
       fault: [{ patch: mailer, merge: { spec: { replicas: 0 } } }],
       settle: 60,
@@ -172,6 +173,7 @@ export const FIRST_DAY: Incident = {
       id: "typo-memory",
       title: "One of Us Is Not Like the Others",
       place: "console",
+      clock: "08:25",
       alert: "WARNING console-backend: 3 of 4 pods ready, rollout does not finish",
       fault: [
         consoleConfig({ REDIS_HOST: "redis.platfrom" }),
@@ -261,6 +263,7 @@ export const FIRST_DAY: Incident = {
       id: "green-and-wrong",
       title: "Everything Is Green and Nothing Works",
       place: "platform",
+      clock: "09:00",
       alert: "WARNING billing: no invoice written since 07:40. All pods: Running",
       fault: [
         consoleConfig({ QUEUE_HOST: "rabbitmq-old.platform" }),
@@ -346,6 +349,7 @@ export const FIRST_DAY: Incident = {
       id: "second-mailer",
       title: "Every Second Mail",
       place: "platform",
+      clock: "09:40",
       alert: "WARNING mails: 100 % taken from the queue, 50 % arrive",
       fault: [
         {
@@ -491,6 +495,7 @@ export const FIRST_DAY: Incident = {
       id: "kevins-pod",
       title: "The Fourth Musketeer",
       place: "console",
+      clock: "10:20",
       alert: "WARNING console-frontend: 25 % of requests to the backend are refused",
       fault: [
         {
@@ -584,6 +589,7 @@ export const FIRST_DAY: Incident = {
       id: "toast-gpt",
       title: "The CEO Has Read an Article",
       place: "nodes",
+      clock: "10:55",
       alert: "WARNING console-backend: 3 of 6 replicas ready. Lunch rush in 40 minutes",
       fault: [
         { apply: gpt("toast-gpt", 5, "5800m") },
@@ -687,6 +693,7 @@ export const FIRST_DAY: Incident = {
       id: "badge-printer",
       title: "It Was Alive a Moment Ago",
       place: "security",
+      clock: "11:25",
       alert: "WARNING badge-printer: CrashLoopBackOff. 1 visitor cannot become a colleague",
       fault: [
         {
@@ -793,6 +800,7 @@ export const FIRST_DAY: Incident = {
       id: "grandma-calls",
       title: "Grandma Is on Line One",
       place: "customers",
+      clock: "11:50",
       alert:
         "CRITICAL loaf-grandma: gateway answers 503. The customer has been informed. By the customer",
       fault: [
@@ -943,6 +951,7 @@ export const FIRST_DAY: Incident = {
       id: "eighty-cents",
       title: "Everything, Everywhere, 80 Cents",
       place: "controlplane",
+      clock: "13:10",
       alert:
         "CRITICAL console, billing, mailer, loaf-grandma, loaf-megacorp, loaf-orbit, and 14 more. (Page 1 of 6)",
       fault: [{ patch: "kube-system/deployment/coredns", merge: { spec: { replicas: 0 } } }],
