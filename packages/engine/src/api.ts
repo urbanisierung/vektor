@@ -80,7 +80,13 @@ export const MAX_PROBES = 8;
 export type MeshId = number & { readonly __id: "mesh" };
 export type MaterialId = number & { readonly __id: "material" };
 
-/** A GPU array of column-major matrices, rewritten as a whole. All-zero matrices draw nothing. */
+/**
+ * A GPU array of column-major matrices, rewritten as a whole. All-zero matrices draw nothing.
+ *
+ * For things within a few metres of the camera and kilometres from the origin, such as a cockpit: elements 3, 7 and
+ * 11 may hold the same place as 12 to 14, but measured from `Camera.position`, worked out in doubles. The main view then uses
+ * those, and nothing trembles. Write them anew every frame, or leave them 0.
+ */
 export interface Transforms {
   readonly buffer: GPUBuffer;
   write(matrices: Float32Array<ArrayBuffer>): void;
@@ -217,6 +223,50 @@ export interface CityBlock {
   visible: boolean;
   remove(): void;
 }
+
+/**
+ * Glass near the camera with rain on it, or the blur of turning blades. For what `opacity` cannot show; a handful.
+ * Drawn after all other glass, in the order they were added.
+ */
+export interface PaneDesc {
+  /**
+   * `glass`: uv in metres on the pane, v the way the airstream drives the drops; normals point outside.
+   * `blades`: a disc or a flat cone; u from 0 at the hub to 1 at the tip, v once around, growing the way they turn.
+   */
+  kind: "glass" | "blades";
+  mesh: MeshData;
+}
+export interface Pane {
+  visible: boolean;
+  /** As one of `Transforms`, places from the camera included. */
+  readonly matrix: Float32Array<ArrayBuffer>;
+  /** See `PaneLook`. */
+  readonly look: Float32Array<ArrayBuffer>;
+  remove(): void;
+}
+export const MAX_PANES = 16;
+/** Offsets into `Pane.look`. Written like the matrix whenever one likes; starts all 0. */
+export const PaneLook = {
+  /** Linear colour of the glass, or of the blades. */
+  color: 0,
+  /** Glass: how much it swallows, 0..1. Blades: how dark at most, 0..1, default 0 draws nothing. */
+  opacity: 3,
+  /** Glass: water on it, 0..1. */
+  wet: 4,
+  /** Glass: speed of the air along it, metres per second. Blades: turns per second. */
+  speed: 5,
+  /** Glass: scratches and dust, 0..1. Blades: width of a blade at the tip, in radians of the circle. */
+  worn: 6,
+  /** Glass: 1 when seen from within. Blades: how many. */
+  inside: 7,
+  /**
+   * Glass from within: what the pane mirrors: a level panel top in the mesh's own space, its height and the two ends of it
+   * along z, and the light that instruments throw up at night. Blades: angle in radians, twist at the root, twist at the tip in radians, 0.
+   */
+  mirrored: 8,
+  /** Glass: how far the drops have crept, metres: the sum of speed and time as one likes it. Blades: colour of the tips' band and its share of the radius. */
+  crept: 12,
+} as const;
 
 /** A mesh that bends with bones. */
 export interface SkinDesc {
@@ -555,6 +605,8 @@ export interface Engine {
   addWater(water: WaterDesc): Water;
   /** Buildings by the hundred thousand, see outdoor/city.ts. */
   addCityBlock(block: CityBlockDesc): CityBlock;
+  /** At most MAX_PANES. */
+  addPane(pane: PaneDesc): Pane;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
