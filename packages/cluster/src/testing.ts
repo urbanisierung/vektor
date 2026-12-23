@@ -18,12 +18,19 @@ export const kubectlProgram = (): Promise<Kubectl> =>
 
 export const baseline = (): Cluster => createCluster({ apps: APPS, manifests: BASELINE });
 
-/** Two nodes and nothing on them. */
+/** As new as the cluster. */
+export const newborn = (m: Manifest): Manifest => {
+  const metadata = { ...m.metadata };
+  delete metadata["creationTimestamp"];
+  return { ...m, metadata };
+};
+
+/** Two nodes and nothing on them, from today. */
 export const small = (...manifests: Manifest[]): Cluster =>
   createCluster({
     apps: APPS,
     manifests: [
-      ...BASELINE.filter((m) => /^(node-1|node-2|fast|nginx)$/.test(m.metadata.name)),
+      ...BASELINE.filter((m) => /^(node-1|node-2|fast|nginx)$/.test(m.metadata.name)).map(newborn),
       ...manifests,
     ],
   });

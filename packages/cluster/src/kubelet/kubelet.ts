@@ -19,7 +19,7 @@ import { Host } from "./host";
 import { type Image, Images } from "./images";
 import { Journal } from "./journal";
 import type { Log } from "./logs";
-import { join, register, RENEW, renew } from "./node";
+import { beat, BEAT, join, register, RENEW, renew } from "./node";
 import { type Telemetry, telemetry } from "./observe";
 import { EVERY, Pressure } from "./pressure";
 import { pull } from "./pull";
@@ -356,6 +356,7 @@ export class Kubelet {
       }
       if (!node.known) continue;
       if (now % RENEW === 1 && node.posting) renew(this.store, name);
+      if (now % BEAT === 1 + node.index * 7 && node.posting) beat(this.store, name);
       if (!node.changed) continue;
       node.changed = false;
       report(this.store, this.events, name);

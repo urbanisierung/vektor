@@ -5,8 +5,8 @@
 import type { Manifest, Ref } from "../api";
 import { clone, equal, type Json } from "../util/json";
 import type { Random } from "../util/random";
-import { iso } from "../util/time";
 import { type Kind, Kinds } from "./kinds";
+import { Past } from "./past";
 
 export interface Change {
   revision: number;
@@ -47,6 +47,7 @@ export class Store {
   revision = 0;
   /** Seconds since the start; the cluster sets it. */
   now = 0;
+  past = new Past([], 0);
   readonly random: Random;
   private readonly tables = new Map<string, Map<string, Map<string, Manifest>>>();
   /** By the uid of the owner. */
@@ -131,10 +132,19 @@ export class Store {
     const metadata = {
       ...object.metadata,
       uid: object.metadata["uid"] ?? this.random.uid(),
-      creationTimestamp: object.metadata["creationTimestamp"] ?? iso(this.now),
+      creationTimestamp: object.metadata["creationTimestamp"] ?? this.born(object),
       ...("spec" in object && { generation: 1 }),
     };
     return this.commit("ADDED", kind, { ...object, metadata });
+  }
+
+  private born(object: Manifest): string {
+    const { namespace } = object.metadata;
+    const owner = controllerOf(object);
+    const parent = owner
+      ? this.get(owner.kind.toLowerCase(), namespace, owner.name)
+      : namespace && this.get("namespace", "", namespace);
+    return this.past.date(object, parent || undefined, this.now);
   }
 
   /** Puts `next` in place of the object of the same name. Nothing happens when nothing changed. */

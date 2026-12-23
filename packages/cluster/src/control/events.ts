@@ -1,7 +1,7 @@
 /** `kubectl get events`: the same thing again only raises the count. */
 import type { Manifest } from "../api";
 import { keyOf, type Store, uidOf } from "../store/store";
-import { iso, seconds } from "../util/time";
+import { iso, seconds, START } from "../util/time";
 
 const TTL = 3600;
 
@@ -14,6 +14,7 @@ export class Recorder {
   private readonly store: Store;
   private readonly known = new Map<string, string>();
   private swept = 0;
+  private last = 0n;
   constructor(store: Store) {
     this.store = store;
   }
@@ -34,6 +35,8 @@ export class Recorder {
     field?: string,
   ): void {
     const { store } = this;
+    // Long forgotten.
+    if (store.past.old(about, store.now)) return;
     const time = iso(store.now);
     const id = [uidOf(about), type, reason, message, source.host, field].join("|");
     const old = this.known.get(id);
@@ -48,7 +51,7 @@ export class Recorder {
     const made = store.create({
       apiVersion: "v1",
       kind: "Event",
-      metadata: { name: `${about.metadata.name}.${store.random.hex(16)}`, namespace },
+      metadata: { name: `${about.metadata.name}.${this.stamp()}`, namespace },
       involvedObject: {
         kind: about.kind,
         ...(about.metadata.namespace && { namespace }),
@@ -70,6 +73,15 @@ export class Recorder {
       reportingInstance: source.host ?? "",
     });
     this.known.set(id, keyOf(made));
+  }
+
+  /** The nanosecond, as the names of events end: in a list they stand in their order. */
+  private stamp(): string {
+    const { now, random } = this.store;
+    const jitter = BigInt(Number.parseInt(random.hex(16).slice(0, 5), 16) + 1);
+    const second = BigInt(START + now * 1000) * 1_000_000n;
+    this.last = (second > this.last ? second : this.last) + jitter;
+    return this.last.toString(16);
   }
 
   /** Forgets events after an hour, as Kubernetes does. */
