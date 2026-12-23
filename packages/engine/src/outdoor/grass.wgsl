@@ -440,5 +440,6 @@ fn fs(in: Varying) -> @location(0) vec4f {
       light += lit * in.color.a / PI * lamp.radiance * shadow_of(index, in.world, vec3f(0.0), l);
     }
   }
-  return vec4f(light, 1.0);
+  let air = air_to(in.world);
+  return vec4f(light * air.through + air.light, 1.0);
 }

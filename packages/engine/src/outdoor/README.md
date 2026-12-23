@@ -7,7 +7,7 @@ the workstreams of `docs/plan/longshadow` run. All of it is off until its `Engin
 | ------------ | ------------------------- | ----------------------------------------------------------------------- |
 | `terrain.ts` | `setTerrain`              | quadtree with morphing, culled on the GPU, two blended layers per pixel |
 | `beyond.ts`  | `setTerrain` (`beyond`)   | mountains and sea bed to the horizon, one baked polar map               |
-| `grass.ts`   | `setGrass`                | nothing                                                                 |
+| `grass.ts`   | `setGrass`                | blades sown on the GPU to 90 m, wind, `Engine.bend`, mown by `height`   |
 | `water.ts`   | `addWater`                | level water, the sea, falls, `held` frost, the camera under water       |
 | `skin.ts`    | `addSkin`, `addCharacter` | bent in compute, four bones per vertex, `rate` for far ones             |
 
