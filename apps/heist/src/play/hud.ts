@@ -521,7 +521,7 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       const margin = narrow ? 26 : 44;
       // Upright phones have the team and the plan up there too.
       const top = narrow ? 340 : height < 500 ? 90 : 170;
-      const bottom = ui.touch ? 260 : 150;
+      const bottom = ui.touch ? 260 : 175;
       for (let i = 0; i <= TERMINALS; i++) {
         const mark = marks[i]!;
         const isVent = i === TERMINALS;

@@ -45,3 +45,20 @@ with a `.menu .play` button, as the landing page waits for it. Title `Drone Heis
 
 Tests for the pure parts. Stills: `atrium`, `server`, `gallery`, `vent`, `turret` (operator's view), `drone`
 (close-up), `alert`.
+
+## State (2026-12-23): G1 to G3 done
+
+- `src/art/`: the building and the machines, built by code. `rooms.ts` lays 1 m marble slabs, `lamps.ts` has all 111
+  or fewer fixed lamps (a test guards the count), `kit.ts` collects meshes per material and room. Moving things
+  use `createMovers`, which uploads only what changed.
+- `src/play/`: cameras, controls, display, floor plan, menu, sound. `ray.ts` is the picture's own ray through open doors
+  and broken panes, for cameras and turret sights.
+- Stills: `pnpm --filter @vektor/heist shot out.png "shot=atrium&side=1&ticks=1480&settle=16"`; views in `main.ts`,
+  any other name is the player's own camera, `side=1` guard, `side=2` drone, `ticks=1480` is in an alarm with
+  seed 1. Below about 14 `settle` frames the light in the air is still blotchy.
+- Online round with the real server and two browsers: `cargo build --release -p server`, then
+  `pnpm --filter @vektor/heist play out/`.
+- SwiftShader draws outside its clip distances: shadow atlases filled up and lamps went dark in this
+  game's stills, perhaps in the others' too. The engine no longer uses that feature there. A real graphics card
+  should not have the fault; not tried.
+- Open: GPU time never measured; nobody has listened to the sound or tried a gamepad, a phone or two human guards.
