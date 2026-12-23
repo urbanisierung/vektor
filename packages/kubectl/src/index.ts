@@ -1,4 +1,5 @@
 /** The original kubectl, compiled for the browser, against any API server written in JavaScript. */
+import { diffDirectories } from "./diff";
 import { Files, goFs, resolvePath } from "./files";
 
 export { Files, resolvePath } from "./files";
@@ -9,6 +10,8 @@ export interface HttpReply {
   type: string;
   /** The body in pieces, null at its end. A watch or a followed log goes on until `cancel`. */
   body: { next(): Promise<string | null>; cancel(): void };
+  /** More headers, lower case: `warning`. */
+  headers?: Record<string, string>;
 }
 
 export interface ExecReply {
@@ -33,6 +36,27 @@ export interface Host {
   exec(uri: string, stdin: string, tty: boolean): Promise<ExecReply>;
   /** `kubectl edit`: let the user change this file, then return. */
   edit(path: string): Promise<void>;
+  /**
+   * `kubectl attach` and `run -i`: `uri` is …/pods/…/attach?container=…&stdin=…. Resolves when the
+   * session is over, which for a shell is when the user leaves it.
+   */
+  attach?(uri: string, stdin: string, tty: boolean): Promise<ExecReply>;
+  /**
+   * `kubectl port-forward`: `uri` is …/pods/…/portforward. A `local` of 0 asks for any free port.
+   * Call `on.listening` with the ports in use, then `on.connection` for each connection. Resolves or
+   * rejects when the forwarding ends by itself; Ctrl-C ends kubectl without it.
+   */
+  portForward?(uri: string, ports: ForwardedPort[], on: Forwarding): Promise<void>;
+}
+
+export interface ForwardedPort {
+  local: number;
+  remote: number;
+}
+
+export interface Forwarding {
+  listening(ports: readonly ForwardedPort[]): void;
+  connection(local: number): void;
 }
 
 export interface Run {
@@ -63,6 +87,18 @@ interface Go {
   mem: DataView;
   _resume(): void;
   _scheduledTimeouts: Map<number, ReturnType<typeof setTimeout>>;
+}
+
+/** The host as the Go side calls it. Kept as methods: a host may be an object of a class. */
+function outside(host: Host, diff: (from: string, to: string) => string): object {
+  return {
+    request: host.request.bind(host),
+    exec: host.exec.bind(host),
+    edit: host.edit.bind(host),
+    attach: host.attach?.bind(host),
+    portForward: host.portForward?.bind(host),
+    diff,
+  };
 }
 
 /** The program's wall clock: seconds as int64, then nanoseconds, at the stack pointer. */
@@ -110,7 +146,9 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
       if (now) setClock(go, now);
       const instance = await WebAssembly.instantiate(module, go.importObject);
       const own: Record<string, unknown> = {
-        kubectlHost: host,
+        kubectlHost: outside(host, (from, to) =>
+          diffDirectories(files, from, to, (p) => resolvePath(cwd, p), (now ?? Date.now)()),
+        ),
         fs: goFs(files, cwd, stdin, (fd, text) => {
           if (!over) write(fd as 1 | 2, text);
         }),

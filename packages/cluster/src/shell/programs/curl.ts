@@ -59,13 +59,18 @@ export const curl: Builtin = (args, context) => {
   const data = values.get("d");
   if (data !== undefined) h.found["content-type"] ??= "application/x-www-form-urlencoded";
   const head = flags.has("I");
-  const reply = context.cluster.dial(null, host, port, {
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host);
+  const forwarded = local ? context.shell.forwards.get(port) : undefined;
+  const message = {
     protocol: "http",
     method: values.get("X") ?? (head ? "HEAD" : data === undefined ? "GET" : "POST"),
     path: url.pathname + url.search,
     headers: { host: url.host, "user-agent": "curl/8.17.0", ...h.found },
     ...(data !== undefined && { body: data }),
-  });
+  };
+  const reply =
+    forwarded?.(message) ??
+    (local ? { error: "refused" as const } : context.cluster.dial(null, host, port, message));
   if (reply.error !== undefined) {
     const where = `${host} port ${port}`;
     switch (reply.error) {

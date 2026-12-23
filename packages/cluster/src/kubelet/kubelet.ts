@@ -146,10 +146,19 @@ export class Kubelet {
         api: outside.account(namespace!, worker.pod["spec"].serviceAccountName),
       },
       target: (slot) => this.target(worker, slot),
+      hostFiles: (path) => this.hostFiles(node, path),
       appOf: (image, command) => this.appOf(image, command),
       finds: (process, program) => this.finds(process, program),
       run: (process, argv, stdin) => this.run(process, argv, stdin),
     };
+  }
+
+  private hostFiles(node: string, path: string): Record<string, string> | undefined {
+    const host = this.host(node);
+    const start = path.replace(/\/$/, "");
+    const files = host.files(path);
+    if (files.length === 0) return undefined;
+    return Object.fromEntries(files.map((f) => [f.slice(start.length + 1), host.file(f)!]));
   }
 
   private appOf(image: Image, command: readonly string[] | undefined): App {
@@ -209,7 +218,11 @@ export class Kubelet {
   /** Throws what `kubectl logs` prints when there is no log. */
   logOf(pod: Manifest, container: string | undefined, previous: boolean): Log {
     const { name } = pod.metadata;
-    const all: Json[] = [...pod["spec"].containers, ...(pod["spec"].initContainers ?? [])];
+    const all: Json[] = [
+      ...pod["spec"].containers,
+      ...(pod["spec"].initContainers ?? []),
+      ...(pod["spec"].ephemeralContainers ?? []),
+    ];
     if (!container && pod["spec"].containers.length > 1)
       throw badRequest(
         `a container name must be specified for pod ${name}, choose one of: [${all.map((c) => c.name).join(" ")}]`,
@@ -228,6 +241,16 @@ export class Kubelet {
     throw badRequest(
       `container "${wanted}" in pod "${name}" is waiting to start: ${pulling ? "trying and failing to pull image" : reason}`,
     );
+  }
+
+  /** The first process of a container, undefined when it does not run. */
+  mainOf(pod: Manifest, container: string): string[] | undefined {
+    const slot = this.slotOf(pod, container);
+    return slot?.process ? slot.argv : undefined;
+  }
+
+  end(pod: Manifest, container: string, code: number): void {
+    this.slotOf(pod, container)?.quit(code);
   }
 
   exec(
@@ -264,6 +287,8 @@ export class Kubelet {
   private run(process: Process, argv: readonly string[], stdin: string): Output {
     const [program = "", ...args] = argv;
     const name = base(program);
+    const shared = name === "ps" && this.targetOf(process);
+    if (shared) return this.run(shared, argv, stdin);
     const own = process.app.programs?.[name];
     if (own) return own(process, args, stdin);
     const usual = USUAL[name];
@@ -276,6 +301,14 @@ export class Kubelet {
       stdout: "",
       stderr: `OCI runtime exec failed: exec failed: unable to start container process: exec: "${program}": ${why}: unknown\n`,
     };
+  }
+
+  /** Of `kubectl debug --target`: the two share their processes. */
+  private targetOf(process: Process): Process | undefined {
+    const worker = this.of(process.pod);
+    const mine = worker?.slots.find((s) => s.process === process);
+    const wanted = mine?.ephemeral && mine.spec.targetContainerName;
+    return wanted ? worker!.slots.find((s) => s.spec.name === wanted)?.process : undefined;
   }
 
   usage(pod: Manifest): { name: string; cpu: number; memory: number }[] {

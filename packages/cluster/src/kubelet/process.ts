@@ -3,7 +3,8 @@ import type { App, Container, Manifest, Message, Output, Reply } from "../api";
 import type { Resolved } from "../network/network";
 import type { Json } from "../util/json";
 import { Log } from "./logs";
-import { type Disk, Mounts, type Volume } from "./volumes";
+import { Rootfs } from "./rootfs";
+import type { Disk, Volume } from "./volumes";
 
 /** What a process needs from the world around it. */
 export interface World {
@@ -24,7 +25,7 @@ export class Process implements Container {
   readonly env: Readonly<Record<string, string>>;
   readonly memory: Record<string, unknown> = {};
   readonly output = new Log();
-  readonly mounts: Mounts;
+  readonly mounts: Rootfs;
   readonly startedAt: number;
   readonly api: Container["api"];
   exitCode: number | undefined;
@@ -52,7 +53,7 @@ export class Process implements Container {
     this.command = start.command;
     this.args = start.args;
     this.env = start.env;
-    this.mounts = new Mounts(spec, volumes);
+    this.mounts = new Rootfs(spec, volumes);
     this.startedAt = world.now();
     this.api = world.api;
     this.usage = usage;

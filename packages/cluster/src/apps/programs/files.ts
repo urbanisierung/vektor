@@ -45,7 +45,7 @@ export const cat: Usual = (c, args, stdin) => {
 };
 
 /** Names in a directory; undefined when there is none. */
-function entries(c: Process, dir: string): string[] | undefined {
+export function entries(c: Process, dir: string): string[] | undefined {
   const start = dir === "/" ? "/" : `${dir}/`;
   const names = new Set<string>(
     dir === "/" ? DIRS : dir === "/etc" ? ["hostname", "hosts", "os-release", "resolv.conf"] : [],

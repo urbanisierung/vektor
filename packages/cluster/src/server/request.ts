@@ -17,6 +17,8 @@ export interface Response {
   type: string;
   /** JSON unless it is a text. */
   body: Json | Pipe;
+  /** For the `Warning` headers. */
+  warnings?: string[];
 }
 
 export const json = (body: Json, code = 200, type = "application/json"): Response => ({

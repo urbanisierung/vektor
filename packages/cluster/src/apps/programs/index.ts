@@ -5,6 +5,7 @@ import { iso } from "../../util/time";
 import { err, out } from "../lib";
 import { cat, df, grep, head, ls, ps, tail } from "./files";
 import { curl, nc, nslookup, wget } from "./net";
+import { tar, test } from "./tar";
 import { split, words } from "./words";
 
 const env: Usual = (c) =>
@@ -93,6 +94,8 @@ export const USUAL: Record<string, Usual> = {
   // The game does not wait; a container that only sleeps does: see `toolbox.ts`.
   sleep: () => out(""),
   tail,
+  tar,
+  test,
   true: () => out(""),
   uname: (_c, args) => out(args.length ? "Linux 6.18.4-talos x86_64 GNU/Linux\n" : "Linux\n"),
   wget,

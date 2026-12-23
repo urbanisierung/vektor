@@ -16,6 +16,7 @@ import { json, type Request, type Response, text } from "./request";
 import { REVIEWS } from "./reviews";
 import { Pipe } from "./stream";
 import { type Services, SUBRESOURCES } from "./subresources";
+import { deprecation, warnings } from "./warnings";
 
 const VERSION = {
   major: "1",
@@ -52,12 +53,15 @@ export class Server {
     headers: Record<string, string>,
     body: string,
   ): Promise<HttpReply> {
-    const { code, type, body: reply } = this.handle(method, uri, headers, body);
-    if (reply instanceof Pipe) return { status: code, type, body: reply.body };
+    const { code, type, body: reply, warnings } = this.handle(method, uri, headers, body);
+    const more = warnings?.length
+      ? { headers: { warning: warnings.map((w) => `299 - ${JSON.stringify(w)}`).join(", ") } }
+      : {};
+    if (reply instanceof Pipe) return { status: code, type, body: reply.body, ...more };
     const pipe = new Pipe();
     pipe.write(typeof reply === "string" ? reply : JSON.stringify(reply));
     pipe.end();
-    return { status: code, type, body: pipe.body };
+    return { status: code, type, body: pipe.body, ...more };
   }
 
   handle(method: string, uri: string, headers: Record<string, string>, body: string): Response {
@@ -142,7 +146,16 @@ export class Server {
       });
       return this.known(metrics(store, kubelet, path, r.query));
     }
-    return this.resource(this.target(path), r);
+    const target = this.target(path);
+    const reply = this.resource(target, r);
+    if (reply.code < 300) reply.warnings = [...deprecation(target.kind), ...this.grumbles(reply, r)];
+    return reply;
+  }
+
+  /** About the object that was written, which is the reply. */
+  private grumbles({ body }: Response, r: Request): string[] {
+    if (!/^(POST|PUT|PATCH)$/.test(r.method) || body instanceof Pipe || !("metadata" in body)) return [];
+    return warnings(this.services.store, body as Manifest);
   }
 
   private known(found: Json | null): Response {

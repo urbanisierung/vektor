@@ -3,7 +3,7 @@ import type { Streams, Shell } from "./shell";
 
 export interface Session {
   prompt: string;
-  run(line: string, streams: Streams): number;
+  run(line: string, streams: Streams): number | Promise<number>;
 }
 
 /** `namespace/pod/name` and the container. */
@@ -60,8 +60,16 @@ function exec(shell: Shell, target: Target, argv: string[], stdin: string, strea
   return code;
 }
 
+/** What follows when the user leaves; its result is the status. */
+export type Leave = (code: number, streams: Streams) => Promise<number>;
+
 /** Enters the program in the container. False when there is nothing to stay in. */
-export function enter(shell: Shell, target: Target, argv: readonly string[]): boolean {
+export function enter(
+  shell: Shell,
+  target: Target,
+  argv: readonly string[],
+  leave?: Leave,
+): boolean {
   const name = base(argv[0] ?? "");
   const pod = target.ref.slice(target.ref.lastIndexOf("/") + 1);
   if (SHELLS.has(name) && !argv.includes("-c")) {
@@ -71,7 +79,8 @@ export function enter(shell: Shell, target: Target, argv: readonly string[]): bo
         const words = line.trim().split(/\s+/);
         if (words[0] === "exit" || words[0] === "logout") {
           shell.sessions.pop();
-          return Number(words[1] ?? 0);
+          const code = Number(words[1] ?? 0);
+          return leave ? leave(code, streams) : code;
         }
         if (!line.trim()) return 0;
         if (words[0] === "clear") {
@@ -91,7 +100,7 @@ export function enter(shell: Shell, target: Target, argv: readonly string[]): bo
     run(line, streams) {
       if (["\\q", "exit", "quit"].includes(line.trim())) {
         shell.sessions.pop();
-        return 0;
+        return leave ? leave(0, streams) : 0;
       }
       return line.trim() ? exec(shell, target, [...argv], `${line}\n`, streams) : 0;
     },
