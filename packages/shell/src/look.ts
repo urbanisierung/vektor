@@ -6,6 +6,8 @@ export interface Look {
   pitch: number;
   /** Radians per pixel of movement. */
   sensitivity: number;
+  /** Mouse up looks down. */
+  invert: boolean;
   readonly locked: boolean;
   /** Mouse buttons that are down while locked, as in `MouseEvent.buttons`. */
   readonly buttons: number;
@@ -25,6 +27,7 @@ export function createLook(
     yaw: 0,
     pitch: 0,
     sensitivity: 0.0022,
+    invert: false,
     get locked() {
       return locked();
     },
@@ -43,7 +46,8 @@ export function createLook(
   document.addEventListener("mousemove", (e) => {
     if (!locked()) return;
     look.yaw -= e.movementX * look.sensitivity;
-    look.pitch = Math.max(-limit, Math.min(limit, look.pitch - e.movementY * look.sensitivity));
+    const up = e.movementY * (look.invert ? look.sensitivity : -look.sensitivity);
+    look.pitch = Math.max(-limit, Math.min(limit, look.pitch + up));
   });
   const press = (e: MouseEvent): void => {
     buttons = locked() ? e.buttons : 0;
