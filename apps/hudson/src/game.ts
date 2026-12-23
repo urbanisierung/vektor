@@ -28,10 +28,10 @@ export async function create(
   const weather = createWeather(params);
   const settings = loadSettings();
   const city = openCity(sim);
-  const [textures] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
+  const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar") ? null : createStream(engine, city);
-  const aircraft = createAircraft({ engine, sim, city, weather, textures, params, session });
+  const aircraft = createAircraft({ engine, sim, city, weather, textures, params, session, cover });
   const life = params.has("hangar") ? null : createLife(engine, weather, still);
   const parts: Part[] = [createSky(engine, weather, params)];
   if (life) parts.push(life, createAir(engine, sim));

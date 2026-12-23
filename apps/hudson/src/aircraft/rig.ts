@@ -19,7 +19,7 @@ interface Held extends Joint {
   m: Float64Array;
 }
 
-const ROOM = 64;
+const ROOM = 128;
 
 export function createRig(engine: Engine, craft: Craft) {
   const transforms = engine.createTransforms(ROOM);
@@ -126,7 +126,7 @@ export function createRig(engine: Engine, craft: Craft) {
     joint,
     /**
      * `material`: one, or several to choose between (liveries), which share the mesh. The returned `choose` shows the one
-     * at that index.
+     * at that index, `show(false)` none.
      */
     add(
       mesh: MeshData,
@@ -136,7 +136,7 @@ export function createRig(engine: Engine, craft: Craft) {
         group = "always" as Group,
         shadow = true,
       }: { on?: Joint; group?: Group; shadow?: boolean } = {},
-    ): { choose(index: number): void } {
+    ): { choose(index: number): void; show(wanted: boolean): void } {
       const made: (typeof batches)[number][] = [];
       if (mesh.indices.length > 0) {
         const id = engine.addMesh(mesh);
@@ -153,11 +153,10 @@ export function createRig(engine: Engine, craft: Craft) {
         }
         batches.push(...made);
       }
-      return {
-        choose(index: number): void {
-          for (let i = 0; i < made.length; i++) made[i]!.chosen = i === index;
-        },
+      const choose = (index: number): void => {
+        for (let i = 0; i < made.length; i++) made[i]!.chosen = i === index;
       };
+      return { choose, show: (wanted) => choose(wanted ? 0 : -1) };
     },
     /** Its `visible` is the rig's to write; use `show` below. */
     pane(desc: PaneDesc, on: Joint = root) {
