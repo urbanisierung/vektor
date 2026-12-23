@@ -38,6 +38,7 @@ const table = {
   curtainDark: { ...CURTAIN, baseColor: [0.55, 0.5, 0.45], emissive: ROOMS },
   curtainBlue: { ...CURTAIN, baseColor: [0.75, 1, 1.25], emissive: ROOMS },
   brickRed: { ...BRICK, baseColor: [0.33, 0.13, 0.08], emissive: ROOMS },
+  terracotta: { ...BRICK, baseColor: [0.64, 0.51, 0.36], emissive: ROOMS },
   brickPale: { ...BRICK, baseColor: [0.6, 0.55, 0.47], emissive: ROOMS },
   brickWhite: { ...BRICK, baseColor: [0.72, 0.7, 0.66], emissive: ROOMS },
   // Walls without windows.
