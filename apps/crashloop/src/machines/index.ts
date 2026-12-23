@@ -46,6 +46,7 @@ export function createMachines(
     things: new Things(),
     gauges: { nodes: {}, pods: {}, queues: {}, disks: {} },
     time: 0,
+    eye: position,
     near(pose) {
       const x = pose.x - position[0]!;
       const y = pose.y - position[1]!;
