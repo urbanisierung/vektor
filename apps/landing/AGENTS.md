@@ -20,6 +20,6 @@ needs to `dist/`, the game included.
 - Stills: `src/stills/*.webp`, taken with the client's `shot` script at 16:9 and saved as WebP; the
   build makes the sizes. Hero: `shot=x&eye=-16.6,1.15,-1.6&at=-18.3,0.8,3.8&throttle=0&steer=0&ticks=30`.
   Hide `#hud` first.
-- No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one, and the
-  hosting is not chosen yet.
+- No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in
+  `packages/cloudflare`.
 - oxlint and oxfmt skip `.astro` files; review them by hand.
