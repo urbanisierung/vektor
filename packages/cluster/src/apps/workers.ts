@@ -78,7 +78,14 @@ export const billingWorker = worker(
     const reply = db?.query(
       `insert into invoices (customer_id, amount, status) values (${Number(message) || 1}, 4.99, 'open')`,
     );
-    if (reply && isTrouble(reply)) return reply;
+    if (reply && isTrouble(reply)) {
+      // A statement that fails is not a lost connection: the message goes back.
+      if (reply.kind === "network" || reply.message.startsWith("FATAL")) return reply;
+      const [first = ""] = reply.message.split("\n");
+      node(c, "error", `invoice for customer ${message}: ${first.replace("ERROR:  ", "error: ")}`);
+      (c.memory["queue"] as Queue).publish("invoices", message);
+      return undefined;
+    }
     node(c, "info", `invoice for customer ${message}: written`);
     return undefined;
   },

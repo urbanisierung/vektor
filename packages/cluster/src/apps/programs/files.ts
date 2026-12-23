@@ -39,9 +39,7 @@ export const ls: Usual = (c, args) => {
       const mode = size === undefined ? "drwxr-xr-x" : "-rw-r--r--";
       const bytes = size ?? 4096;
       const shown = flags.includes("h") ? human(bytes).padStart(4) : String(bytes).padStart(6);
-      stdout += long
-        ? `${mode} 1 root root ${shown} ${dateAt(c, full)} ${name}\n`
-        : `${name}\n`;
+      stdout += long ? `${mode} 1 root root ${shown} ${dateAt(c, full)} ${name}\n` : `${name}\n`;
     }
   }
   return { code: stderr ? 2 : 0, stdout, stderr };

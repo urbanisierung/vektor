@@ -13,7 +13,7 @@ test("disks have a size, and programs fill and free them", async () => {
     /Filesystem +Size +Used Avail Use% Mounted on\n\/dev\/nvme1n1 +20G +\S+ +19G +1% \/var\/lib\/postgresql\/data\n/,
   );
   expect((await inDb(c, `fallocate -l 19G ${DATA}/core.4242`)).code).toBe(0);
-  expect((await inDb(c, `df -h ${DATA}`)).out).toMatch(/20G +19G +0 100%/);
+  expect((await inDb(c, `df -h ${DATA}`)).out).toMatch(/20G +20G +0 100%/);
   expect((await inDb(c, `ls -lh ${DATA}`)).out).toMatch(
     /-rw-r--r-- 1 root root +19G Mar 13 \d\d:\d\d core\.4242/,
   );

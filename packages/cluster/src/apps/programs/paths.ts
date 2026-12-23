@@ -77,7 +77,11 @@ export function dateAt(c: Process, at: string): string {
 }
 
 /** Where to write, or why not. `parent`: the directory has to be there. */
-export function spot(c: Process, path: string, parent = true): { disk: Disk; name: string } | string {
+export function spot(
+  c: Process,
+  path: string,
+  parent = true,
+): { disk: Disk; name: string } | string {
   const at = absolute(path);
   const point = c.mounts.holds(at);
   if (point && (point.readOnly || !point.volume.disk)) return "Read-only file system";

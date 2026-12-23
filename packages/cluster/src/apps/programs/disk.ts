@@ -45,8 +45,11 @@ export const fallocate: Usual = (c, args) => {
 
 export const truncate: Usual = (c, args) => {
   const at = args.indexOf("-s");
-  const length = bytes(at < 0 ? (args.find((a) => a.startsWith("--size="))?.slice(7) ?? "") : args[at + 1]);
-  if (Number.isNaN(length)) return err("truncate: you must specify either '--size' or '--reference'\n");
+  const length = bytes(
+    at < 0 ? (args.find((a) => a.startsWith("--size="))?.slice(7) ?? "") : args[at + 1],
+  );
+  if (Number.isNaN(length))
+    return err("truncate: you must specify either '--size' or '--reference'\n");
   for (const path of args.filter((a, i) => !a.startsWith("-") && (at < 0 || i !== at + 1))) {
     const found = spot(c, path);
     if (typeof found === "string")
@@ -150,19 +153,10 @@ export const rm: Usual = (c, args) => {
   return { code: stderr ? 1 : 0, stdout: "", stderr };
 };
 
-/** All files at and below a path, by their full path. */
-function walk(c: Process, at: string): [string, number][] {
-  const names = entries(c, at);
-  if (!names) {
-    const size = sizeAt(c, at);
-    return size === undefined ? [] : [[at, size]];
-  }
-  return names.flatMap((n) => walk(c, `${at === "/" ? "" : at}/${n}`));
-}
-
 export const du: Usual = (c, args) => {
   const flags = args.filter((a) => /^-[^-]/.test(a)).join("");
-  const depthArg = args.find((a) => a.startsWith("--max-depth=")) ?? /-d ?(\d+)/.exec(args.join(" "))?.[0];
+  const depthArg =
+    args.find((a) => a.startsWith("--max-depth=")) ?? /-d ?(\d+)/.exec(args.join(" "))?.[0];
   const depth = flags.includes("s") ? 0 : depthArg ? Number(/\d+/.exec(depthArg)![0]) : Infinity;
   const all = flags.includes("a");
   const paths = args.filter((a, i) => !a.startsWith("-") && args[i - 1] !== "-d");
@@ -216,19 +210,28 @@ export const df: Usual = (c, args) => {
     : all;
   const show = (n: number): string => (nice ? human(n) : String(Math.ceil(n / 1024)));
   const table = [
-    ["Filesystem", nice ? "Size" : "1K-blocks", "Used", nice ? "Avail" : "Available", "Use%", "Mounted on"],
+    [
+      "Filesystem",
+      nice ? "Size" : "1K-blocks",
+      "Used",
+      nice ? "Avail" : "Available",
+      "Use%",
+      "Mounted on",
+    ],
     ...rows.map(({ name, at, space }) => {
       const { size, used, free } = space;
       const percent = used + free ? Math.ceil((used * 100) / (used + free)) : 0;
       return [name, show(size), show(used), show(free), `${percent}%`, at];
     }),
   ];
-  const width = (i: number): number => Math.max(i === 0 ? 14 : i < 4 ? 5 : 4, ...table.map((r) => r[i]!.length));
+  const width = (i: number): number =>
+    Math.max(i === 0 ? 14 : i < 4 ? 5 : 4, ...table.map((r) => r[i]!.length));
   const stdout = table
     .map((r) =>
-      r.map((t, i) => (i === 0 ? t.padEnd(width(i)) : i === 5 ? t : t.padStart(width(i)))).join(" "),
+      r
+        .map((t, i) => (i === 0 ? t.padEnd(width(i)) : i === 5 ? t : t.padStart(width(i))))
+        .join(" "),
     )
     .join("\n");
   return { code: stderr ? 1 : 0, stdout: rows.length ? `${stdout}\n` : "", stderr };
 };
-
