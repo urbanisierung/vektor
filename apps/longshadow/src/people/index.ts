@@ -82,4 +82,4 @@ const LAMP: Lamp = {
   color: [9, 5.2, 2.2],
   range: 14,
 };
-const CANDLE: Lamp = { ...LAMP, position: at(), color: [1.6, 0.85, 0.32], range: 6 };
+const CANDLE: Lamp = { ...LAMP, position: at(), color: [0.4, 0.21, 0.08], range: 6 };
