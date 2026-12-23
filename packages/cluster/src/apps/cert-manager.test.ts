@@ -27,7 +27,7 @@ test("on a good day every certificate is Ready, and stays so without any noise",
 
 test("a changed name is issued anew, through Order and Challenge", async () => {
   const c = baseline();
-  c.advance(20);
+  c.advance(40);
   c.patch("console/certificate/console-tls", {
     spec: { dnsNames: ["console.hyperloaf.example", "www.hyperloaf.example"] },
   });

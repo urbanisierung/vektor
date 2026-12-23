@@ -392,6 +392,9 @@ const nodes = NODES.map((name) => {
     kind: "Node",
     metadata: {
       name,
+      // The day of the founding; node-5 came with the third customer.
+      creationTimestamp:
+        name === "node-5" ? "2025-06-02T09:41:17Z" : `2024-10-31T16:5${NODES.indexOf(name)}:08Z`,
       labels: {
         "kubernetes.io/hostname": name,
         "topology.kubernetes.io/zone": `eu-${"abc"[NODES.indexOf(name) % 3]}`,

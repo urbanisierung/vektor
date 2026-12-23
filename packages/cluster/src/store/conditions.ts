@@ -20,7 +20,13 @@ export function withCondition(list: Json[] | undefined, next: Condition, now: nu
   const made = { ...next, lastTransitionTime };
   return old
     ? list!.map((c) =>
-        c === old ? { ...("lastProbeTime" in c && { lastProbeTime: null }), ...made } : c,
+        c === old
+          ? {
+              ...("lastProbeTime" in c && { lastProbeTime: null }),
+              ...("lastHeartbeatTime" in c && { lastHeartbeatTime: c.lastHeartbeatTime }),
+              ...made,
+            }
+          : c,
       )
     : [...(list ?? []), made];
 }
