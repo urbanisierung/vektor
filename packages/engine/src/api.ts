@@ -499,6 +499,31 @@ export interface Environment {
   mist: { density: number; height: number; depth: number };
   /** Where the wind blows to, x and z, metres per second. */
   wind: [number, number];
+  /**
+   * The air of a flight over a city, with a terrain only: shade over kilometres, clouds in space, haze that reaches
+   * high. Set it before the first frame and keep the object. Default null: everything above holds as it stands.
+   */
+  air: Air | null;
+}
+
+/** See `Environment.air`. In shaders: `day.lamps`, `day.lying`, and `day.air_on` > 0 where there is one. */
+export interface Air {
+  /** Metres over which `fogDensity` thins to a third, upwards. */
+  hazeDepth: number;
+  /**
+   * Low clouds between two heights in metres, and how much of the sky they cover, 0..1. They take the place of
+   * `Environment.clouds`, which then stands for thin ones far above. `Environment.drift` moves them too.
+   */
+  cover: number;
+  base: number;
+  top: number;
+  /** 0..1, falling snow; and snow that lies on level ground and roofs. */
+  snow: number;
+  lying: number;
+  /** 0..1: how many of the city's lamps burn. A lamp with the threshold t burns while `lamps` > t. */
+  lamps: number;
+  /** 0..1: light of the city on the haze, the clouds and the night sky. */
+  glow: number;
 }
 
 export type Tier = "low" | "medium" | "high" | "ultra";

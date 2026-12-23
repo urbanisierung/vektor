@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vite-plus/test";
 import { growBox } from "./geometry";
-import { createTurns, extent, sliceSphere, snap, sunBasis } from "./sunplan";
+import { createStrips, createTurns, extent, sliceSphere, snap, STRIPS, sunBasis } from "./sunplan";
 
 test("the slice sphere holds the slice's corners", () => {
   for (const [near, far, k2] of [
@@ -90,5 +90,28 @@ describe("turns of the maps around the camera", () => {
     const { turns } = run(1, true);
     turns.next([500, 0, 0], false, reach);
     expect([...turns.due]).toEqual([1, 1]);
+  });
+});
+
+describe("strips", () => {
+  it("draws all at once at first and after a jump, else a strip per frame", () => {
+    const strips = createStrips(100, 0);
+    strips.next(0, 0, 1);
+    expect([strips.count, strips.finished, strips.after]).toEqual([STRIPS, true, STRIPS]);
+    strips.next(50, 0, 1);
+    expect([strips.count, strips.after]).toEqual([0, -1]);
+    for (let i = 0; i < STRIPS; i++) {
+      strips.next(120 + i, 0, 1);
+      expect([strips.from, strips.count, strips.x]).toEqual([i, 1, 120]);
+      expect(strips.finished).toBe(i === STRIPS - 1);
+    }
+    for (let i = 1; i < STRIPS; i++) {
+      strips.next(120, 0, 2);
+      expect([strips.count, strips.after]).toEqual([0, i]);
+    }
+    strips.next(120, 0, 2);
+    expect([strips.from, strips.count, strips.after]).toEqual([0, 1, -1]);
+    strips.next(900, 0, 2);
+    expect([strips.count, strips.x]).toEqual([STRIPS, 900]);
   });
 });
