@@ -2,6 +2,7 @@
  * The recordings with which the game catches up on earlier problems without kubectl. When a solution or
  * the cluster has changed so that one does not work any more, make them again:
  *   RECORD=1 pnpm --filter @vektor/incidents exec vp test run src/recorded.test.ts
+ * and then `vp fmt src/recorded.json`.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
