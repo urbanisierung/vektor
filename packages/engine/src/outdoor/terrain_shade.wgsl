@@ -129,7 +129,7 @@ fn weathered(p: vec3f, up: f32) -> vec3f {
 
 // Light that waves gather on the bed: bright lines where slow, bent waves cross.
 fn caustics(xz: vec2f, t: f32) -> f32 {
-  var q = xz * 1.9;
+  var q = xz * 4.3;
   var bright = 1.0;
   for (var i = 0; i < 3; i++) {
     let s = t * (0.55 + 0.17 * f32(i));

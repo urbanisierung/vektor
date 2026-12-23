@@ -256,7 +256,14 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
           layout: device.createPipelineLayout({ bindGroupLayouts: [noneLayout, depthLayout] }),
           vertex: { module: sunModule },
           primitive: { cullMode: "none" },
-          depthStencil: { format, depthWriteEnabled: true, depthCompare: "greater" },
+          // Away from the sun: the smooth normals that the shading goes by are not those of the triangles.
+          depthStencil: {
+            format,
+            depthWriteEnabled: true,
+            depthCompare: "greater",
+            depthBias: -1,
+            depthBiasSlopeScale: -1.5,
+          },
         }),
       destroy(): void {
         indices.destroy();
