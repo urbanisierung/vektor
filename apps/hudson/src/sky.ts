@@ -1,4 +1,4 @@
-import type { Engine } from "@vektor/engine";
+import type { Air, Engine } from "@vektor/engine";
 import type { Part } from "./game";
 import { type Weather, windAt } from "./weather";
 
@@ -11,6 +11,18 @@ const smooth = (low: number, high: number, v: number): number => {
 export function createSky(engine: Engine, weather: Weather, params: URLSearchParams): Part {
   const { environment } = engine;
   const { sun, mist, wind } = environment;
+  // Before the first frame: it decides what the engine makes.
+  const air: Air = {
+    hazeDepth: 1200,
+    cover: 0,
+    base: 1000,
+    top: 2000,
+    snow: 0,
+    lying: 0,
+    lamps: 0,
+    glow: 0,
+  };
+  environment.air = air;
   environment.fogColor.fill(0);
   if (params.has("sun") || params.has("from")) {
     const height = (Number(params.get("sun") ?? 24) * Math.PI) / 180;
@@ -48,6 +60,13 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       mist.density = weather.fog * 0.02;
       mist.height = weather.fogTop * 0.6;
       mist.depth = weather.fogTop * 0.25;
+      air.cover = weather.cover;
+      air.base = weather.base;
+      air.top = weather.top;
+      air.snow = weather.snow;
+      air.lying = weather.lying;
+      air.lamps = weather.lamps;
+      air.glow = weather.lamps;
       windAt(weather, 10, wind);
     },
   };
