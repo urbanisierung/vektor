@@ -51,6 +51,10 @@ pub fn part(solid: usize) -> Part {
     }
 }
 
+pub fn is_glass(kind: u8) -> bool {
+    matches!(kind, kind::GLASS | kind::PANE | kind::CASE)
+}
+
 /// `room` of a solid that is seen from more than one room.
 pub const ANY: u8 = 255;
 
@@ -337,7 +341,28 @@ const CASES: [(Vec3, f32); 22] = [
 const PLINTH: f32 = 0.9;
 const HOOD: f32 = 1.0;
 
-pub const PANE_COUNT: usize = 22 + CASES.len();
+/// Flat panes, in the FRONTS. After them come the CASES.
+const FLAT: usize = 22;
+pub const PANE_COUNT: usize = FLAT + CASES.len();
+
+/// The n-th thing that breaks.
+pub fn pane(n: usize) -> Bounds {
+    let mut i = n;
+    for ([x, y0, y1, z0, z1], count) in FRONTS {
+        if i < count {
+            let wide = (z1 - z0) / count as f32;
+            let z = z0 + wide * i as f32;
+            return span([x - 0.02, x + 0.02], [y0, y1], [z, z + wide]);
+        }
+        i -= count;
+    }
+    let (at, size) = CASES[i];
+    let half = (size - 0.1) * 0.5;
+    Bounds {
+        min: at + Vec3::new(-half, PLINTH, -half),
+        max: at + Vec3::new(half, PLINTH + HOOD, half),
+    }
+}
 const _: () = assert!(DOORS.len() <= crate::DOORS && PANE_COUNT <= crate::PANES);
 
 /// Light barriers across an aisle, as thin boxes; bit n of `World::lasers`. There is always a way
@@ -603,18 +628,15 @@ pub fn museum() -> Solids {
     for door in DOORS {
         b.span(door, kind::DOOR, ANY.into());
     }
-    for ([x, y0, y1, z0, z1], count) in FRONTS {
-        let wide = (z1 - z0) / count as f32;
-        for i in 0..count {
-            let z = z0 + wide * i as f32;
-            let pane = span([x - 0.02, x + 0.02], [y0, y1], [z, z + wide]);
-            b.span(pane, kind::PANE, ANY.into());
-        }
-    }
-    for (at, size) in CASES {
-        let room = room_at(at + Vec3::Y * 0.1).unwrap_or(ATRIUM);
-        let hood = Vec3::new(size - 0.1, HOOD, size - 0.1);
-        b.block(at + Vec3::Y * PLINTH, hood, kind::CASE, room);
+    for i in 0..PANE_COUNT {
+        let (kind, room) = match i.checked_sub(FLAT) {
+            None => (kind::PANE, ANY.into()),
+            Some(case) => (
+                kind::CASE,
+                room_at(CASES[case].0 + Vec3::Y * 0.1).unwrap_or(ATRIUM),
+            ),
+        };
+        b.span(pane(i), kind, room);
     }
     debug_assert!(b.len == DOORS.len() + PANE_COUNT);
     (0..ROOMS.len()).for_each(|room| b.shell(room));
