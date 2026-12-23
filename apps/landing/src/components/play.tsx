@@ -52,6 +52,7 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
     online: "Computer players fill the room up to five. Press Play online in the game menu.",
   },
   longshadow: { loading: "Raising the valley" },
+  hudson: { loading: "Over the harbour" },
 };
 
 interface Props {
@@ -111,7 +112,9 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
     if (!url.value || ready.value) return;
     const timer = setInterval(() => {
       const doc = frame.current?.contentDocument;
-      if (!doc?.querySelector(".menu .play, .ls-menu button, #fatal:not([hidden])")) return;
+      // Hudson has no menu at the start: one is in the air once its loading picture has gone.
+      const up = ".menu .play, .ls-menu button, body:not(:has(#loading)) .hd-credit";
+      if (!doc?.querySelector(`${up}, #fatal:not([hidden])`)) return;
       setReady(true);
       frame.current?.contentWindow?.focus();
       doc.querySelector<HTMLElement>(".menu .play, .ls-menu button")?.focus();

@@ -1,8 +1,9 @@
 //! What the page sees. packages/hudson-wasm/src/index.ts has the same offsets: change both, raise ABI. Its test compares them.
 
-use crate::{TRAFFIC, World, city::City};
+use crate::maths::sqrt;
+use crate::{TRAFFIC, World, city::City, traffic, wasp};
 use netplay::solid::Solid;
-use netplay::{Host, Input, View};
+use netplay::{DT, Host, Input, View};
 
 /// Offsets into the floats. What they mean stands in index.ts.
 pub mod at {
@@ -92,13 +93,7 @@ impl Host for World {
         &[]
     }
 
-    fn draw(
-        view: &View<'_, Self>,
-        city: &City,
-        input: Input,
-        floats: &mut [f32],
-        words: &mut [u32],
-    ) {
+    fn draw(view: &View<'_, Self>, city: &City, _: Input, floats: &mut [f32], words: &mut [u32]) {
         let (a, b, alpha) = view.of(0);
         // Put back somewhere else: cut.
         let a = if a.ended != b.ended || a.places != b.places {
@@ -129,25 +124,106 @@ impl Host for World {
                 pos.y - city.ground(pos.x, pos.z),
             ],
         );
-        let stick = Self::stick(input, b.flaps);
+        let stick = b.stick;
         put(
             at::POWER,
             &[q.power, q.flaps, stick.roll, stick.pitch, stick.rudder],
         );
-        // Turns per second of the propeller: 700 to 2600 a minute.
-        put(at::TURNS, &[11.7 + 31.6 * q.power, 0.0, 0.0, vel.y]);
-        put(at::TURN_RATE, &[-(q.rot * q.spin).y, 0.0, 1.0, speed]);
-        put(at::OIL_TEMPERATURE, &[80.0, 4.0, 1.0, 0.0, 0.0]);
-        put(at::WIND, &b.weather.wind.to_array());
-        put(at::AHEAD, &[f32::MAX]);
+        let wasp = b.aircraft == crate::WASP;
+        let feel = &q.feel;
+        let turns = if wasp {
+            wasp::TURNS
+        } else {
+            [11.7 + 26.6 * sqrt(q.power.max(0.0)) + 0.106 * speed, 0.0]
+        };
+        put(at::TURNS, &[turns[0], turns[1], q.collective, vel.y]);
+        put(
+            at::TURN_RATE,
+            &[
+                -(q.rot * q.spin).y,
+                (-feel.seat[0] * 5.0).clamp(-1.0, 1.0),
+                feel.seat[1],
+                speed * sqrt(q.density() / 1.225),
+                // The oil warms with the work it does.
+                72.0 + 22.0 * q.power.clamp(0.0, 1.0),
+                (0.05 * turns[0].min(45.0) + 2.0).min(4.4),
+                // Full tanks last four hours.
+                (1.0 - b.tick as f32 / 864_000.0).max(0.1),
+                feel.stall,
+                feel.shake,
+            ],
+        );
+        put(at::WIND, &q.wind.to_array());
+        put(at::WASH, &[feel.wash]);
+        put(at::DISC, &q.disc);
+        put(at::AHEAD, &[b.ahead.seconds, stick.rudder * 0.4]);
+        for (i, leg) in feel.legs.iter().enumerate() {
+            put(at::LEGS + i * LEG, &[leg.pressed, leg.load, leg.turns]);
+        }
+        for (i, hull) in feel.hulls.iter().enumerate() {
+            put(
+                at::FLOATS + i * FLOAT,
+                &[hull.depth, hull.planing, hull.spray],
+            );
+        }
+        put(at::MARKS, &b.landing.marks);
+        put(at::TARGET + 4, &[-1.0]);
+        let run = &b.run;
+        if let (Some(step), Some(next)) = (run.target(), run.next()) {
+            put(at::TARGET, &step.at.to_array());
+            let heading = if step.heading < 0.0 {
+                -1.0
+            } else {
+                step.heading.to_radians()
+            };
+            put(
+                at::TARGET + 3,
+                &[step.radius, heading, f32::from(step.what as u8)],
+            );
+            put(at::NEXT, &next.at.to_array());
+            let away = (step.at - pos).with_y(0.0).length();
+            put(at::TASK_TIME, &[run.time, away, run.share()]);
+        }
+
+        // The others, between two ticks.
+        let seconds = (a.tick as f32 + alpha * b.tick.wrapping_sub(a.tick) as f32) * DT;
+        let mut count = 0;
+        for index in 0..traffic::COUNT {
+            let Some(other) = traffic::at(index, seconds, &b.others) else {
+                continue;
+            };
+            let slot = at::TRAFFIC + count * OTHER;
+            put(slot, &other.pos.to_array());
+            put(slot + 3, &other.rot.to_array());
+            put(slot + 7, &[other.turns]);
+            // Which one it is stays with it when others come and go.
+            words[word::TRAFFIC + count] = u32::from(other.kind) | (index as u32) << 8;
+            count += 1;
+        }
 
         words[word::ENDED] = u32::from(b.ended);
         words[word::SINCE] = b.since;
         words[word::START] = b.start;
         words[word::TICK] = b.tick;
         words[word::AIRCRAFT] = u32::from(b.aircraft);
-        words[word::FLAGS] =
-            (u32::from(b.real) * flag::REAL) | (u32::from(stick.brakes) * flag::BRAKES);
+        words[word::FLAGS] = [
+            (b.real, flag::REAL),
+            (feel.carried, flag::TOUCHES),
+            (feel.on_water, flag::FLOATS),
+            (feel.stall >= 1.0, flag::STALLED),
+            (b.ahead.easing, flag::EASING),
+            (b.autopilot, flag::AUTOPILOT),
+            (stick.brakes, flag::BRAKES),
+            (feel.on_roof, flag::ROOF),
+        ]
+        .into_iter()
+        .filter(|(on, _)| *on)
+        .fold(0, |all, (_, bit)| all | bit);
         words[word::SURFACE] = u32::from(city.cover_at(pos.x, pos.z));
+        words[word::TASK] = run.task().map_or(0, |_| 1 + u32::from(run.index));
+        words[word::TASK_STATE] = run.state as u32;
+        words[word::STEP] = u32::from(run.step);
+        words[word::MEDAL] = u32::from(run.medal);
+        words[word::TRAFFIC_COUNT] = count as u32;
     }
 }

@@ -85,6 +85,7 @@ export async function createEngine({
     drift: [0, 0],
     mist: { density: 0, height: 0, depth: 10 },
     wind: [2, 1],
+    air: null,
   };
   const daylight = createDaylight(device);
   const shadowResources = createShadowResources(device, quality);

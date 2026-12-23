@@ -57,6 +57,10 @@
 .hd-hints > .done {
   opacity: 0;
 }
+/* A sight's card and the hints would lie on each other. */
+.hd-hud:has(.hd-card:not([hidden])) .hd-hints {
+  visibility: hidden;
+}
 .hd-card {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));

@@ -21,9 +21,12 @@ const LOOKS: readonly [Rgb, number][] = [
   [[0.05, 0.05, 0.055], 0.85],
 ];
 
+const file = async (name: string) => unpack(await fetch(new URL(name, document.baseURI)));
+
 export async function createGround(engine: Engine, city: City): Promise<void> {
-  const bytes = await unpack(await fetch(new URL("land.bin", document.baseURI)));
+  const [bytes, boxes] = await Promise.all([file("land.bin"), file("landmarks.bin")]);
   city.land(bytes);
+  city.landmarks(boxes);
   const { heights: coarse, cover } = readLand(bytes);
   const heights = new Float32Array(COVER_SIDE * COVER_SIDE);
   for (let j = 0; j < COVER_SIDE; j++) {

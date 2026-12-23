@@ -10,11 +10,7 @@ fn place(at: vec3f) -> vec4f {
   return vec4f(dot(sun_view.x, p), dot(sun_view.y, p), min(dot(sun_view.depth, p), 1.0), 1.0);
 }
 @vertex
-fn vs_wall(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32)
+fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32)
   -> @builtin(position) vec4f {
-  return place(wall_vertex(vertex, instance).position);
-}
-@vertex
-fn vs_roof(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f {
-  return place(roof_vertex(vertex).position);
+  return place(city_vertex(vertex, instance).position);
 }

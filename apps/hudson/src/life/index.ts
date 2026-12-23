@@ -4,7 +4,9 @@ import { COLUMNS, HALF, TILE } from "@vektor/newyork";
 import type { Part } from "../game";
 import type { Weather } from "../weather";
 import { boatRecords, wakes } from "./boats";
+import { windAt } from "../weather";
 import { flocks } from "./birds";
+import { cranes, createSteam } from "./places";
 import type { Records } from "./records";
 import { buildShapes } from "./shapes";
 import { leavesOn } from "./seasons";
@@ -34,6 +36,9 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
   add(boatRecords());
   add(wakes());
   add(flocks());
+  add(cranes());
+  const blown: [number, number] = [0, 0];
+  const steam = createSteam(engine, () => windAt(weather, 15, blown));
 
   const held = Object.fromEntries(
     LAYERS.map((layer) => [
@@ -103,7 +108,8 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
   };
 
   const part: Part = {
-    update() {
+    update(dt, time) {
+      steam.update(dt, time);
       crowd.night = weather.lamps;
       // Looking through all tiles costs a little: not in every frame.
       if (!still && frame++ % 6 === 0) fill();

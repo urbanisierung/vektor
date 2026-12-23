@@ -27,7 +27,7 @@ test("the city stands in the sim, and its memory stays where it is", async () =>
 
 test("it flies, turns and ends in the water", async () => {
   const sim = await load();
-  sim.solo(0, 1, 0, 1);
+  sim.solo(0, 1, options(0, contract.Aircraft.light, true), 1);
   const controls = { x: 0, y: 0, yaw: 0, pitch: 0, buttons: 0 };
   toControls({ roll: 0.3, pitch: 0, rudder: 0, throttle: 0.65 }, controls);
   sim.setControls(controls);
@@ -68,7 +68,7 @@ test("the offsets are those of draw.rs", async () => {
 test("the tasks are those of tasks.rs", async () => {
   const source = await readFile(file("../../../crates/hudson/src/tasks.rs"), "utf8");
   const machines = { K: 1, H: 2, W: 4 } as Record<string, number>;
-  const there = [...source.matchAll(/ task\("([\w-]+)", Kind::(\w+), ([KHW| ]+)\)/g)].map(
+  const there = [...source.matchAll(/ task\(\s*"([\w-]+)",\s*Kind::(\w+),\s*([KHW| ]+),/g)].map(
     ([, id, kind, who]) => ({
       id,
       kind: kind!.toLowerCase(),
@@ -82,12 +82,12 @@ test("the page chooses the aircraft and moves it", async () => {
   const sim = await load();
   sim.solo(0, 1, options(2, contract.Aircraft.heli, true));
   const pilot = openPilot(sim);
-  pilot.put(10, 500, 20, 1);
   pilot.wind(5, 0, 0, 0);
+  pilot.put(10, 300, 20, 1);
   sim.view(1);
-  expect(Array.from(sim.floats.subarray(Plane.pos, Plane.pos + 3))).toEqual([10, 500, 20]);
+  expect(Array.from(sim.floats.subarray(Plane.pos, Plane.pos + 3))).toEqual([10, 300, 20]);
   expect(sim.floats[Plane.heading]).toBeCloseTo(1);
-  expect(sim.floats[Plane.wind]).toBe(5);
+  expect(sim.floats[Plane.wind]).toBeCloseTo(5);
   expect(sim.words[World.aircraft]).toBe(contract.Aircraft.heli);
   expect(sim.words[World.flags]! & contract.Flag.real).toBe(1);
   pilot.aircraft(contract.Aircraft.sea);

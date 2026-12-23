@@ -814,6 +814,39 @@ function bird(): CrowdShape {
     .shape(1500, false);
 }
 
+/** A container crane on its quay, the arm out over +x: 75 m high. */
+function crane(): CrowdShape {
+  return new Model()
+    .part(body, (m) => {
+      for (const x of [-9, 9]) {
+        for (const z of [-11, 11]) m.box([x, 22, z], [0.9, 22, 0.9]);
+        m.box([x, 44, 0], [1.1, 1.1, 12]);
+      }
+      m.box([12, 47, 0], [38, 1.3, 2.2]);
+      m.box([-4, 62, 0], [1, 15, 1]);
+    })
+    .part(body, (m) => {
+      m.pipe(
+        [
+          [-4, 76, 0],
+          [46, 48, 0],
+        ],
+        0.45,
+        5,
+      );
+      m.pipe(
+        [
+          [-4, 76, 0],
+          [-25, 48, 0],
+        ],
+        0.45,
+        5,
+      );
+    })
+    .part(white, (m) => m.box([-14, 50.5, 0], [6, 2.6, 3], 0.5))
+    .shape(64);
+}
+
 function wake(): CrowdShape {
   const y = 0.15;
   /** A strip along -x between two edges given as z at the share of the length. */
@@ -871,6 +904,7 @@ const MAKERS: Record<keyof typeof Shape, () => CrowdShape> = {
   ship,
   bird,
   wake,
+  crane,
 };
 
 export function buildShapes(): CrowdShape[] {

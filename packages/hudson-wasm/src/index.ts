@@ -109,7 +109,7 @@ export const World = {
   task: 7,
   taskState: 8,
   step: 9,
-  /** 0 none, 1 bronze, 2 silver, 3 gold; of the task that is done. */
+  /** 0 none, 1 bronze, 2 silver, 3 gold; of the task that is done. It shows for six seconds, as a failed one does. */
   medal: 10,
   trafficCount: 11,
   /** One each, see `Other`. */
@@ -132,7 +132,7 @@ export const Flag = {
 } as const;
 export const Ended = { ground: 1, water: 2, building: 3 } as const;
 
-/** Kite, Heron, Wasp. The last two still fly like the first: docs/plan/hudson/flight.md, F2. */
+/** Kite, Heron, Wasp. */
 export const Aircraft = { light: 0, sea: 1, heli: 2 } as const;
 /** Kinds in `World.traffic`. */
 export const Other = { heli: 0, light: 1, airliner: 2, blimp: 3, sea: 4 } as const;
@@ -171,12 +171,13 @@ export interface Pilot {
   real(on: boolean): void;
   /** Fly on from a place; heading in radians clockwise from north. */
   put(x: number, y: number, z: number, heading: number): void;
-  /** Index in `TASKS`, or -1 to end it. Works from milestone F4 on, as do the last two. */
+  /** Index in `TASKS`, or -1 to end it. Puts the aircraft where the task begins; nothing if this aircraft cannot do it. */
   task(index: number): void;
   /** Change into another machine right here, see `Aircraft`. */
   aircraft(aircraft: number): void;
+  /** Flies the task that runs, or circles. Moving the stick ends it. The tour turns it on by itself. */
   autopilot(on: boolean): void;
-  /** A photograph was taken. */
+  /** A photograph was taken. For the task it counts between 15:30 and 21:30, the nose towards the skyline. */
   picture(): void;
 }
 export function openPilot(sim: Sim): Pilot {
@@ -223,6 +224,7 @@ interface Exports {
   inbox(): number;
   inbox_size(): number;
   take_land(len: number): number;
+  take_landmarks(len: number): number;
   take_tile(column: number, row: number, len: number): number;
   ground(x: number, z: number): number;
   top(x: number, z: number): number;
@@ -231,6 +233,8 @@ interface Exports {
 export interface City {
   /** An unpacked `land.bin`. */
   land(bytes: Uint8Array): void;
+  /** An unpacked `landmarks.bin`: boxes to touch, and buildings to leave out. Once, before the tiles. */
+  landmarks(bytes: Uint8Array): void;
   /** An unpacked tile. Those within two tiles of the aircraft count; they push out older ones. */
   tile(column: number, row: number, bytes: Uint8Array): void;
   /** Metres above the sea. */
@@ -245,6 +249,10 @@ export function openCity(sim: Sim): City {
     land(bytes) {
       inbox.set(bytes);
       if (!x.take_land(bytes.length)) throw new Error("the land does not fit the sim");
+    },
+    landmarks(bytes) {
+      inbox.set(bytes);
+      if (!x.take_landmarks(bytes.length)) console.warn("the landmarks do not fit the sim");
     },
     tile(column, row, bytes) {
       inbox.set(bytes);
