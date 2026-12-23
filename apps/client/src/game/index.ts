@@ -41,9 +41,10 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
     () => settings.name,
   );
   // Stills have no menu.
-  const menu = new URLSearchParams(location.search).has("shot")
+  const params = new URLSearchParams(location.search);
+  const menu = params.has("shot")
     ? null
-    : createMenu(hud, settings, (volume) => audio.setVolume(volume));
+    : createMenu(hud, settings, (volume) => audio.setVolume(volume), params.has("offline"));
   const fingers = menu && createTouchControls(hud, menu.pause);
   const drift = createDrift();
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -70,8 +71,9 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
 
       const own = sim.localSlot;
       const offline = !sim.match[Match.online];
+      const inMatch = !offline || sim.opponents > 0;
       // A held sim leaves the car mid-slide: nothing may score then.
-      if (offline ? driving : sim.match[Match.phase] === Phase.lobby) {
+      if ((!offline || driving) && (!inMatch || sim.match[Match.phase] === Phase.lobby)) {
         const t = own * TELEMETRY_STRIDE;
         const angle = sim.telemetry[t + Tel.drift]!;
         const x = sim.transforms[own * PARTS * 16 + 12]!;
@@ -90,7 +92,7 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
         const speed = Math.abs(sim.telemetry[t + Tel.speed]!) / Math.max(0.1, Math.cos(angle));
         const grounded = sim.telemetry[t + Tel.grounded]!;
         drift.update(dt, grounded ? angle : 0, speed, crashed);
-      } else if (!offline) drift.reset();
+      } else if (inMatch && sim.match[Match.phase] !== Phase.lobby) drift.reset();
 
       effects.update(engine.effects, sim, dt, events, engine.environment.wetness);
       audio.horn(

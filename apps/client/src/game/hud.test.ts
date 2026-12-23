@@ -53,6 +53,7 @@ function setup() {
     names: new Uint8Array(MAX_CARS * 16),
     namesRevision: 0,
     localSlot: 0,
+    opponents: 0,
   };
   const camera = { position: [0, 5, 10], target: [0, 0, 0], fov: 1 };
   const car = (slot: number, here: boolean) => {
@@ -153,4 +154,34 @@ test("the notice of the online connection is shown as it changes", () => {
   ui.notice = "";
   h.update();
   expect(h.at(".notice").textContent).toBe("");
+});
+
+test("a solo match against AI cars is shown like an online one", () => {
+  const h = setup();
+  h.sim.match[Match.online] = 0;
+  h.sim.opponents = 1;
+  h.sim.match[Match.infected] = 1 << 1;
+  h.update();
+  expect(h.at(".players").hidden).toBe(false);
+  expect(h.at(".time").hidden).toBe(false);
+  expect(h.at(".status").textContent).toBe("Stay clean");
+  h.sim.match[Match.infected] = 0b11;
+  h.update();
+  expect(h.feed()).toContain("You are infected");
+});
+
+test("a solo match started over puts nothing in the feed", () => {
+  const h = setup();
+  h.sim.match[Match.online] = 0;
+  h.sim.opponents = 2;
+  h.car(2, true);
+  h.update();
+  // Other cars, another one infected, and no step in between that would show the lobby.
+  ui.restarts++;
+  h.car(2, false);
+  h.car(3, true);
+  h.sim.match[Match.infected] = 1 << 3;
+  h.sim.match[Match.phase] = Phase.countdown;
+  h.update();
+  expect(h.feed()).toEqual([]);
 });

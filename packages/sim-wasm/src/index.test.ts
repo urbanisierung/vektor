@@ -8,8 +8,10 @@ import {
   loadSim,
   MAX_CARS,
   packInput,
+  Match,
   MAX_PACKET,
   PARTS,
+  Phase,
   Rejected,
   Tel,
 } from "./index";
@@ -86,4 +88,22 @@ test("names arrive through the memory view and are counted", async () => {
   sim.disconnect();
   expect(sim.namesRevision).toBe(2);
   expect(sim.names.every((b) => b === 0)).toBe(true);
+});
+
+test("a solo match against computer drivers", async () => {
+  const sim = await load();
+  const { buffer } = sim.match;
+  sim.setOpponents(7, 1, 1);
+  expect(sim.opponents).toBe(7);
+  const start = performance.now();
+  for (let i = 0; i < 60 * 20; i++) sim.step();
+  // Far from the 16 ms of a frame, even on a slow test machine.
+  expect((performance.now() - start) / 1200).toBeLessThan(4);
+  sim.view(1);
+  expect(sim.match.buffer).toBe(buffer);
+  expect(sim.match.byteLength).toBeGreaterThan(0);
+  expect(sim.match[Match.online]).toBe(0);
+  expect(sim.match[Match.phase]).toBeGreaterThanOrEqual(Phase.playing);
+  expect(sim.match[Match.infected]).not.toBe(0);
+  expect(new TextDecoder().decode(sim.names.subarray(16, 20))).toBe("Juno");
 });

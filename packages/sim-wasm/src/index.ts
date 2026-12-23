@@ -86,6 +86,8 @@ interface Exports {
   time_scale(): number;
   disconnect(): void;
   rejected(): number;
+  set_opponents(count: number, skill: number, seed: number): void;
+  opponents(): number;
 }
 
 export interface Sim {
@@ -112,6 +114,14 @@ export interface Sim {
    * `version` no more joins are tried: close the transport and ask for a reload.
    */
   readonly rejected: number;
+  /** AI cars in the world; 0 when online. They are named in `names`, and `match` runs as online. */
+  readonly opponents: number;
+  /**
+   * Starts a fresh solo match against `count` AI cars (0..7, 0 is free drive) of `skill` 0 easy,
+   * 1 normal or 2 hard: cars respawn, and the next step goes from lobby to countdown. `seed`
+   * (default random) decides who starts infected. Does nothing while online.
+   */
+  setOpponents(count: number, skill: number, seed?: number): void;
   setInput(bits: number): void;
   /** One 60 Hz tick. */
   step(): void;
@@ -188,6 +198,12 @@ export async function loadSim(source: Response | Promise<Response> | BufferSourc
     },
     get rejected() {
       return x.rejected();
+    },
+    get opponents() {
+      return x.opponents();
+    },
+    setOpponents(count, skill, seed = Math.random() * 2 ** 32) {
+      x.set_opponents(count, skill, seed);
     },
     setInput: x.set_input,
     step: x.step,

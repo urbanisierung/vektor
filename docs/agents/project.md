@@ -19,3 +19,5 @@ deterministic Rust sim (`crates/sim`). Plan, contracts and file ownership: `docs
 - `sim-wasm` is a plain `cargo build` with C exports: no wasm-bindgen, no wasm-pack.
 - The template's sample package `packages/shared` was removed on purpose; `splice check` reports it.
 - Format with `vp fmt` inside a package, not at the root: at the root it rewrites template files.
+- Computer drivers: `crates/sim/src/bot.rs` (what to do) and `nav.rs` (ways through the garage). After a
+  tuning change play whole matches: `cargo run --release -p sim --example bots [skill] [cars] [matches]`.

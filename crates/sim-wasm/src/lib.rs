@@ -5,6 +5,7 @@
 use core::cell::RefCell;
 use sim::{
     MAX_CARS, WHEELS,
+    bot::Skill,
     input::{BTN_HANDBRAKE, Input},
     level::MAX_BOXES,
     predict::Client,
@@ -254,6 +255,19 @@ pub extern "C" fn time_scale() -> f32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn disconnect() {
     with(|s| s.client.disconnect());
+}
+/// See `Client::set_opponents`; `skill` is `sim::bot::Skill`.
+#[unsafe(no_mangle)]
+pub extern "C" fn set_opponents(count: usize, skill: u32, seed: u32) {
+    with(|s| {
+        s.client
+            .set_opponents(count, Skill::from_u8(skill.min(2) as u8), seed);
+    });
+}
+/// Computer drivers in the match.
+#[unsafe(no_mangle)]
+pub extern "C" fn opponents() -> usize {
+    with(|s| s.client.opponents())
 }
 /// 0 when the server did not reject us, else `sim::protocol::Reject` + 1.
 #[unsafe(no_mangle)]
