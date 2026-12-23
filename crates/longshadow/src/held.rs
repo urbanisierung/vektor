@@ -64,7 +64,7 @@ pub struct Held {
     pub travel: Vec3,
     /// Goes on only while this flag is set.
     pub needs: Option<u16>,
-    /// Set when it has come to its end; of wheels and sails: while it turns.
+    /// Set for good when it has come to its end; of what has no end: when it first goes on.
     pub sets: Option<u16>,
     /// Driven: goes on while that one (its index) does, in the light or not.
     pub by: Option<u16>,
@@ -164,7 +164,10 @@ impl HeldState {
             if turns && thing.kind == Kind::Rock && thing.sets.is_none() && far > AGAIN * AGAIN {
                 self.progress[i] = 0;
             }
-            let asleep = far > (NEAR + thing.reach()) * (NEAR + thing.reach());
+            // Beams go from hill to hill.
+            let every = if far > NEAR * NEAR { 8 * TURNS } else { TURNS };
+            let asleep =
+                thing.kind != Kind::Mirror && far > (NEAR + thing.reach()) * (NEAR + thing.reach());
             let allowed = thing.needs.is_none_or(|f| flags.get(f));
             if thing.always && allowed && asleep {
                 self.progress[i] = u16::MAX;
@@ -175,9 +178,10 @@ impl HeldState {
                 self.awake[i] = self.progress[i] < u16::MAX;
             } else if let Some(by) = thing.by {
                 self.awake[i] = self.awake.get(usize::from(by)).is_some_and(|on| *on);
-            } else if i % TURNS == tick as usize % TURNS {
+            } else if i % every == tick as usize % every {
                 let at = self.pose(thing, i).0;
-                self.awake[i] = light.lit_thing(valley, at, lights, Some(i as u16));
+                self.awake[i] =
+                    light.lit_thing(valley, at, lights, i as u16, thing.size.max_element() * 0.5);
             }
             if self.awake[i] {
                 self.go_on(thing, i, light);
@@ -185,8 +189,8 @@ impl HeldState {
             if let Some(flag) = thing.sets {
                 match thing.kind {
                     Kind::Wheel | Kind::Sail | Kind::Fall | Kind::Lift | Kind::Mirror => {
-                        if !asleep {
-                            flags.set(flag, self.awake[i]);
+                        if self.awake[i] {
+                            flags.set(flag, true);
                         }
                     }
                     _ if self.progress[i] == u16::MAX => flags.set(flag, true),
@@ -228,19 +232,19 @@ impl HeldState {
     /// Adds the beams of the mirrors near `eye`, and what throws a shadow there.
     pub fn light_up(&self, valley: &Valley, eye: Vec3, out: &mut Lights) {
         for (i, thing) in valley.held.iter().enumerate().take(MAX_HELD) {
-            if thing.at.distance_squared(eye) > NEAR * NEAR {
+            let gap = thing.at.distance(eye);
+            if gap > NEAR {
                 continue;
             }
             if thing.size.max_element() > SHADES
                 && thing.kind != Kind::Mirror
                 && let Some(solid) = self.solid(thing, i)
             {
-                out.blind(i as u16, solid);
+                out.blind(i as u16, solid, gap);
             }
         }
         for (i, thing) in valley.held.iter().enumerate().take(MAX_HELD) {
-            let near = thing.at.distance_squared(eye) < NEAR * NEAR;
-            if near && thing.kind == Kind::Mirror && self.awake[i] && !out.full() {
+            if thing.kind == Kind::Mirror && self.awake[i] && !out.full() {
                 let (from, turn) = self.pose(thing, i);
                 let (up, flat) = sin_cos(thing.travel.x);
                 let dir = turn * Vec3::new(0.0, up, -flat);
@@ -248,6 +252,7 @@ impl HeldState {
                     from,
                     to: from + dir * self.throw(valley, from, dir, i),
                     reach: BEAM,
+                    of: Some(i as u16),
                 });
             }
         }
@@ -309,13 +314,12 @@ impl HeldState {
     }
 
     pub fn write(&self, w: &mut Writer<'_>) {
-        // Coarse is enough for a save, and it has to fit into one packet.
-        self.progress.iter().for_each(|p| w.u8((p >> 8) as u8));
+        self.progress.iter().for_each(|p| w.u16(*p));
     }
     pub fn read(r: &mut Reader<'_>) -> Option<Self> {
         let mut state = Self::default();
         for p in &mut state.progress {
-            *p = u16::from(r.u8()?) * 257;
+            *p = r.u16()?;
         }
         Some(state)
     }

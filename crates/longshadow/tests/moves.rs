@@ -171,10 +171,31 @@ fn falls_off_when_her_breath_is_gone() {
     let mut walk = Walk::new(170.0, 2.0);
     walk.until(NORTH, 90, |h| h.act == Act::Climb);
     walk.world.hero.breath = 1.0;
-    walk.until(NORTH, 100, |h| h.act == Act::Air);
+    walk.until(NORTH, 130, |h| h.act == Act::Air);
     assert!(walk.world.hero.spent);
     let down = walk.go(NORTH, 80);
     assert_eq!(down.act, Act::Ground, "spent, she does not grip again");
+}
+
+#[test]
+fn her_grip_slips_once_before_it_fails() {
+    let mut walk = Walk::new(170.0, 2.0);
+    walk.until(NORTH, 90, |h| h.act == Act::Climb);
+    walk.world.hero.breath = BREATH * 0.2 + 0.5;
+    let (mut slips, mut was, mut sank) = (0, false, 0.0);
+    for _ in 0..600 {
+        let y = walk.world.hero.pos.y;
+        let hero = walk.tick(NORTH);
+        if hero.act != Act::Climb {
+            break;
+        }
+        let slip = hero.bits() & 64 != 0;
+        slips += u32::from(slip && !was);
+        sank += if slip { y - hero.pos.y } else { 0.0 };
+        was = slip;
+    }
+    assert!(walk.world.hero.spent && slips == 1);
+    assert!((0.2..0.4).contains(&sank), "{sank}");
 }
 
 #[test]

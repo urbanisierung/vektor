@@ -87,6 +87,11 @@ const BACK: f32 = 3.6;
 const BACK_LEDGE: f32 = 1.5;
 /// Out of breath she needs this much again before the next effort.
 const SPENT_UNTIL: f32 = 5.0;
+/// With so much of her breath left her grip slips, once until this much is back: it tells what a gauge would.
+const SLIPS: f32 = 0.2;
+const SLIPS_AGAIN: f32 = 0.4;
+const SLIP_TICKS: u8 = 18;
+const SLIP: f32 = 1.0;
 
 /// `Act` in packages/longshadow-wasm.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -163,6 +168,9 @@ pub struct Hero {
     /// The most she can have, see `most`.
     most_embers: u8,
     most_breath: f32,
+    /// Ticks left of a slip, and whether she has slipped.
+    slip: u8,
+    slipped: bool,
     pub tools: Tools,
 }
 
@@ -295,6 +303,7 @@ impl Hero {
             | u8::from(tools.parasol.is_some()) << 3
             | u8::from(tools.lamp != LampIs::OnBelt) << 4
             | u8::from(self.safe()) << 5
+            | u8::from(self.slip > 0) << 6
     }
 
     /// 0..1
@@ -302,11 +311,10 @@ impl Hero {
         self.breath / self.most_breath
     }
 
-    /// Every fourth lost minute gives an ember or two seconds of breath, in turns.
+    /// Every sixth lost minute gives an ember, every bell two seconds of breath.
     fn grow(&mut self, now: &Now<'_>) {
-        let gifts = now.flags.count(flags::MINUTES, 24) / 4;
-        self.most_embers = EMBERS + gifts.div_ceil(2) as u8;
-        self.most_breath = BREATH + (gifts / 2) as f32 * 2.0;
+        self.most_embers = EMBERS + (now.flags.count(flags::MINUTES, 24) / 6) as u8;
+        self.most_breath = BREATH + 2.0 * now.flags.count(flags::BELLS + 1, 5) as f32;
         self.embers = self.embers.min(self.most_embers);
         self.breath = self.breath.min(self.most_breath);
     }
@@ -315,12 +323,13 @@ impl Hero {
         if self.act != act {
             self.act = act;
             self.since = 0;
+            self.slip = 0;
         }
     }
 
     /// Returns what she did to the world.
     pub fn step(&mut self, now: &Now<'_>, input: Input) -> Deed {
-        let want = Want::new(input, self.before);
+        let mut want = Want::new(input, self.before);
         self.before = input.buttons;
         self.since = self.since.saturating_add(1);
         self.tick(&want);
@@ -330,7 +339,7 @@ impl Hero {
         self.enter_water(now, water);
         self.crush(now);
         let mut deed = Deed::default();
-        self.handle(now, &want, &mut deed);
+        self.handle(now, &mut want, &mut deed);
         self.grow(now);
         match self.act {
             Act::Ground => self.ground(now, &want, water),
@@ -434,6 +443,7 @@ impl Hero {
         } else if self.breath >= SPENT_UNTIL {
             self.spent = false;
         }
+        self.slipped &= self.breath_left() < SLIPS_AGAIN;
     }
 
     pub fn hurt(&mut self, embers: u8) {
@@ -839,7 +849,7 @@ impl Hero {
         w.vec3(self.rest);
         w.f32(self.yaw);
         w.u8(self.embers);
-        let (lamp, parasol) = (self.tools.lamp != LampIs::OnBelt, self.tools.parasol);
+        let (lamp, parasol) = (self.tools.lamp == LampIs::Set, self.tools.parasol);
         w.u8(u8::from(self.lamp_on) | u8::from(lamp) << 1 | u8::from(parasol.is_some()) << 2);
         w.vec3(self.tools.lamp_at);
         w.vec3(parasol.unwrap_or_default());
@@ -865,6 +875,7 @@ impl Hero {
             hero.tools.lamp_at = lamp_at;
         }
         hero.tools.parasol = (bits & 4 != 0).then_some(parasol);
+        hero.tools.fresh = true;
         Some(hero)
     }
 }
@@ -907,6 +918,9 @@ pub fn cues(old: &Hero, new: &Hero, push: &mut impl FnMut(u32, u32, Vec3, f32)) 
     }
     if new.spent && !old.spent {
         say(cue::TIRED, 0.0);
+    }
+    if new.slip > 0 && old.slip == 0 {
+        say(cue::SLIP, 0.0);
     }
     if new.embers < old.embers {
         say(cue::HURT, f32::from(old.embers - new.embers));
