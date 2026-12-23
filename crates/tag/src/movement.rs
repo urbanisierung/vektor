@@ -45,10 +45,10 @@ const WALL_REACH: f32 = 0.6;
 /// Along the wall.
 const WALL_FROM: f32 = 3.5;
 const WALL_SPEED: f32 = 8.0;
-const WALL_TICKS: u8 = 100;
+const WALL_TICKS: u8 = 110;
 /// So long nothing pulls down; then gravity comes back until `WALL_TICKS`.
-const WALL_FREE_TICKS: u8 = 36;
-const WALL_RISE: f32 = 2.0;
+const WALL_FREE_TICKS: u8 = 45;
+const WALL_RISE: f32 = 3.0;
 /// Pulls to the wall.
 const WALL_PULL: f32 = 2.5;
 const KICK_OUT: f32 = 6.0;
@@ -236,6 +236,11 @@ impl Runner {
 
     pub fn height(&self) -> f32 {
         if self.low { LOW } else { HEIGHT }
+    }
+
+    /// The jump button was down in the last tick.
+    pub fn holds_jump(&self) -> bool {
+        self.held & button::JUMP as u8 != 0
     }
 
     /// A tag reaches further now.
@@ -442,11 +447,15 @@ impl Runner {
                 };
                 let n = hit.normal;
                 let v = flat(self.vel) - n * flat(self.vel).dot(n);
+                // Not a post.
+                let on = body.ray(self.pos + ahead * 0.6 + Vec3::Y * 1.3, -n, 1.4);
+                let post = on.is_none_or(|h| h.normal.dot(n) < 0.99);
                 let near = body.ray(self.pos, Vec3::NEG_Y, WALL_CLEAR).is_some();
                 if hit.solid + 1 == usize::from(self.wall)
                     || v.dot(ahead) < WALL_FROM
                     || flat(self.vel).dot(n) > 1.0
                     || near
+                    || post
                 {
                     continue;
                 }
@@ -511,11 +520,12 @@ impl Runner {
             self.vel.y - GRAVITY * pull * DT
         };
         let run = tangent * v.length().max(WALL_SPEED);
-        let (pos, vel, steep) = body.slide(self.pos, run - n * WALL_PULL + Vec3::Y * rise);
+        let (pos, vel, _) = body.slide(self.pos, run - n * WALL_PULL + Vec3::Y * rise);
+        let way = flat(pos - self.pos).length();
         self.pos = pos;
         self.vel = flat(vel) - n * flat(vel).dot(n) + Vec3::Y * vel.y;
         // Something across the way, or the ground.
-        let blocked = steep.is_some_and(|s| s.dot(n) < 0.9) && flat(self.vel).length() < WALL_FROM;
+        let blocked = way < WALL_FROM * DT;
         if blocked || (vel.y <= 0.0 && body.floor(pos, 0.05).is_some()) {
             self.settle(level);
         }

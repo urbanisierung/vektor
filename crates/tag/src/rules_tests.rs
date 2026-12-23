@@ -492,9 +492,10 @@ fn nonsense_is_not_read() {
 #[test]
 fn matches_go_on_and_on() {
     let mut lab = Lab::new(8, 0);
+    let mut bots = crate::bot::Bots::default();
     for tick in 0..30_000_u32 {
         for (seat, input) in lab.inputs.iter_mut().enumerate() {
-            *input = lab.game.drive(&lab.level, &mut (), seat, 1);
+            *input = lab.game.drive(&lab.level, &mut bots, seat, 1);
         }
         lab.tick();
         if tick % 600 == 0 {

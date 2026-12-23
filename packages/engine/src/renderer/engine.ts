@@ -1,10 +1,8 @@
 import {
-  BEAM_FLOATS,
   type Engine,
   type Environment,
   type Feature,
   type Frame,
-  MAX_BEAMS,
   type Quality,
   SLOTS,
   type Stats,
@@ -16,14 +14,17 @@ import { createParticles } from "../particles";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
+import { createBeams } from "./beams";
 import { common, createGlobals } from "./globals";
 import { createLightGrid } from "./lightgrid";
+import { MIRROR_SCALE } from "./mirror";
 import { qualityFor } from "./quality";
 import { createScene } from "./scene";
 import { createShadowResources, createShadows } from "./shadows";
 import { createSky } from "./sky";
 import { createSun } from "./sun";
 import { createVolume } from "./volume";
+import { createSight } from "./sight";
 import { createTargets, type OwnedTargets } from "./targets";
 
 export interface EngineOptions {
@@ -86,7 +87,7 @@ export async function createEngine({
     globalsLayout: globals.layout,
     common,
   };
-  const stats: Stats = { drawCalls: 0, culled: 0, gpu: new Map() };
+  const stats: Stats = { drawCalls: 0, culled: 0, rooms: 0, lamps: 0, gpu: new Map() };
   const lights = createLights();
   const camera = {
     position: new Float32Array([0, 2, 6]),
@@ -96,12 +97,16 @@ export async function createEngine({
     roll: 0,
   };
 
+  const sight = createSight(camera, lights, stats, MIRROR_SCALE[quality.tier] > 0);
+  const beams = createBeams(context);
   const sky = createSky(context, daylight);
   const scene = createScene(
     context,
     stats,
     camera,
-    globals.createView,
+    globals,
+    sight,
+    beams.drawMirrored,
     sky,
     () => sky.version + volume.version,
   );
@@ -115,6 +120,7 @@ export async function createEngine({
     camera,
     globals.box,
     stats,
+    sight,
   );
   const particles = createParticles(context);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
@@ -126,6 +132,7 @@ export async function createEngine({
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
+    beams.feature, // over the glass, under the particles
     particles.feature,
     ...createPost(context),
   ];
@@ -150,8 +157,7 @@ export async function createEngine({
     lights,
     environment,
     effects: particles.effects,
-    // Not drawn yet: see docs/plan/arcade, engine-night. The same goes for the mirror and the rooms.
-    beams: { data: new Float32Array(MAX_BEAMS * BEAM_FLOATS), count: 0 },
+    beams: beams.beams,
     stats,
     addMesh: scene.addMesh,
     addMaterial: scene.addMaterial,
@@ -160,8 +166,11 @@ export async function createEngine({
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,
     setLightVolume: volume.set,
-    setMirror() {},
-    setRooms: (_, portals) => ({ open: new Uint8Array(portals.length).fill(1) }),
+    setMirror: scene.setMirror,
+    setRooms(rooms, portals) {
+      sight.reset();
+      return sight.rooms.set(rooms, portals);
+    },
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));
@@ -180,7 +189,8 @@ export async function createEngine({
       sun.prepare();
       sky.prepare();
       volume.prepare(sky.version);
-      globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa);
+      sight.update(targets.width, targets.height, scene.upcomingProbe());
+      globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa, sight);
       const encoder = device.createCommandEncoder();
       const output = surface.getCurrentTexture().createView();
       frame ??= {

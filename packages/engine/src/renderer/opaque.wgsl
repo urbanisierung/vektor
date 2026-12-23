@@ -68,7 +68,12 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let energy = compensation(s.f0, terms);
 
   // The reflection map was traced for the outermost layer: under a coat only the environment is left.
-  let reflected = textureSampleLevel(reflection_map, linear_clamp, in.clip.xy / g.resolution, 0.0);
+  var reflected = textureSampleLevel(reflection_map, linear_clamp, in.clip.xy / g.resolution, 0.0);
+  if !capture && on_mirror(in.world, geo) {
+    let gloss = select(s.roughness, s.coat_roughness, coated);
+    let tilted = select(n, geo, coated);
+    reflected = vec4f(mirror_radiance(in.clip.xy, in.world, tilted, v, gloss), 1.0);
+  }
   let ambient = environment_irradiance(in.world, n);
   var around = environment_radiance(in.world, r, s.roughness);
   if !coated {

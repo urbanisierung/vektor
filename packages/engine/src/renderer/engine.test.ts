@@ -23,6 +23,9 @@ vi.mock("./shadows", () => ({
 vi.mock("./scene", () => ({
   createScene: () => ({ feature: { name: "scene", passes: {}, resize: () => made.resized++ } }),
 }));
+vi.mock("./beams", () => ({
+  createBeams: () => ({ feature: { name: "beams", passes: {} } }),
+}));
 vi.mock("./lightgrid", () => ({ createLightGrid: () => ({ name: "grid", passes: {} }) }));
 vi.mock("../particles", () => ({
   createParticles: () => ({ feature: { name: "particles", passes: {} } }),

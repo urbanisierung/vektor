@@ -42,6 +42,10 @@ fn density(p: vec3f, distance: f32) -> f32 {
     // Open air by day: an even haze that thins with height, no garage storeys.
     return g.fog_density * (0.6 + 0.8 * noise) * exp(-max(p.y, 0.0) / 30.0);
   }
+  if g.fog_far > 0.0 {
+    // Rooms: still air, without the garage's layer over each deck.
+    return g.fog_density * (0.4 + 0.6 * noise);
+  }
   let height = p.y - floor(p.y / DECK_HEIGHT) * DECK_HEIGHT;
   return g.fog_density * (0.2 + 0.8 * noise) * (1.0 + 0.7 * exp(-height * 1.6))
     * (1.0 - 0.9 * smoothstep(CLEARING.x, CLEARING.y, distance));
@@ -54,7 +58,7 @@ fn henyey_greenstein(cos_angle: f32, k: f32) -> f32 {
 
 // View distance at s in [0, 1] through the volume, the mapping of fog_at.
 fn slice_distance(s: f32) -> f32 {
-  return FOG_NEAR * pow(FOG_FAR / FOG_NEAR, s);
+  return FOG_NEAR * pow(fog_far() / FOG_NEAR, s);
 }
 
 fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
@@ -113,7 +117,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let clip = g.prev_view_proj * vec4f(centre, 1.0);
   if clip.w > FOG_NEAR {
     let last_uv = vec2f(clip.x, -clip.y) / clip.w * 0.5 + 0.5;
-    let at = vec3f(last_uv, log(clip.w / FOG_NEAR) / log(FOG_FAR / FOG_NEAR));
+    let at = vec3f(last_uv, log(clip.w / FOG_NEAR) / log(fog_far() / FOG_NEAR));
     if all(at >= vec3f(0.0)) && all(at <= vec3f(1.0)) {
       let last = textureSampleLevel(last_volume, linear_clamp, at, 0.0);
       // Extinction 0 marks a volume that was never written.

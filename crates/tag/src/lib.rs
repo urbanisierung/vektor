@@ -5,10 +5,13 @@
 #[cfg(test)]
 extern crate std;
 
+pub mod bot;
 mod cues;
 pub mod draw;
 pub mod level;
 pub mod movement;
+pub mod nav;
+mod nav_links;
 pub mod rules;
 
 pub use cues::cue;
@@ -80,11 +83,11 @@ pub struct Tag {
 }
 
 impl Game for Tag {
-    const VERSION: u16 = 3;
+    const VERSION: u16 = 4;
     const SEATS: usize = MAX_SEATS;
     const FILL: usize = 4;
     type Level = Solids;
-    type Bots = ();
+    type Bots = bot::Bots;
 
     fn level() -> Solids {
         level::courtyard()
@@ -204,15 +207,8 @@ impl Game for Tag {
         self.runners[seat].pos
     }
 
-    /// Runs in circles until the workstream gives the bots a head.
-    fn drive(&self, _level: &Solids, _bots: &mut (), seat: usize, _skill: u32) -> Input {
-        Input {
-            y: 127,
-            yaw: (self.ticks_left as u16)
-                .wrapping_mul(200)
-                .wrapping_add(seat as u16 * 8000),
-            ..Input::default()
-        }
+    fn drive(&self, level: &Solids, bots: &mut bot::Bots, seat: usize, skill: u32) -> Input {
+        self.think(level, bots, seat, skill)
     }
 
     fn bot_name(seat: usize) -> &'static str {

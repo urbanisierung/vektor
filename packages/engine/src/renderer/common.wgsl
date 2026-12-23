@@ -24,6 +24,10 @@ struct Globals {
   dt: f32,
   grid_min: vec3f, // world-space light grid, see lights_near
   grid_cell: vec3f,
+  mirror: vec4f, // bounds of the mirror floor: min xz, max xz
+  mirror_height: f32,
+  mirror_on: f32, // 0: no mirror image this frame
+  fog_far: f32, // where the fog volume ends indoors, 0 for FOG_FAR
 }
 
 struct Light {
@@ -35,7 +39,8 @@ struct Light {
   shape: f32, // spot: cos(outer), tube: half length
   cos_inner: f32,
   shadow: f32,
-  pad: vec2f,
+  unseen: f32, // nonzero: reaches nothing that is drawn, and stays out of the grid
+  pad: f32,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -418,14 +423,23 @@ fn rain_at(p: vec3f) -> f32 {
   return open / 9.0;
 }
 
-// The fog volume (`targets.fog`) covers view distances FOG_NEAR to FOG_FAR, finer up close.
+// Whether p lies on the mirror floor, whose reflection mirror.ts has drawn this frame.
+fn on_mirror(p: vec3f, normal: vec3f) -> bool {
+  return g.mirror_on != 0.0 && abs(p.y - g.mirror_height) < 0.02 && normal.y > 0.8
+    && all(p.xz >= g.mirror.xy) && all(p.xz <= g.mirror.zw);
+}
+
+// The fog volume (`targets.fog`) covers view distances FOG_NEAR to fog_far(), finer up close.
 const FOG_NEAR = 0.5;
 const FOG_FAR = 120.0;
+fn fog_far() -> f32 {
+  return select(FOG_FAR, g.fog_far, g.fog_far > 0.0);
+}
 // Fog between the camera and a point `distance` metres along -Z: scattered light, swallowed part.
 // Over a surface: color * (1 - fog.a) + fog.rgb. Premultiplied: color.rgb * (1 - fog.a) + fog.rgb * color.a.
 fn fog_at(volume: texture_3d<f32>, uv: vec2f, distance: f32) -> vec4f {
   let slices = f32(textureDimensions(volume).z);
-  let s = log(max(distance, FOG_NEAR) / FOG_NEAR) / log(FOG_FAR / FOG_NEAR);
+  let s = log(max(distance, FOG_NEAR) / FOG_NEAR) / log(fog_far() / FOG_NEAR);
   let fog = textureSampleLevel(volume, linear_clamp, vec3f(uv, s - 0.5 / slices), 0.0);
   return fog * saturate(distance / FOG_NEAR);
 }

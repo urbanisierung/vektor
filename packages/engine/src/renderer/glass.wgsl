@@ -36,12 +36,20 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let list = lights_near(in.world);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
-    let light = sample_light_on(index, in.world, n);
+    if lamp_behind(index, in.world, n) {
+      continue;
+    }
+    let light = unshadowed_light(index, in.world);
     let source = lamp(index, in.world, light, r);
     let h = normalize(v + source.to_light);
     let facing = max(dot(n, light.to_light), dot(n, source.to_light));
-    color += light.radiance * fresnel(F0, dot(v, h))
+    let added = light.radiance * fresnel(F0, dot(v, h))
       * ggx(n, v, source.to_light, rough, source) * saturate(8.0 * facing);
+    // Panes stand in rows, and a smooth one shows few lamps: shadows only for those.
+    if unseen(added) {
+      continue;
+    }
+    color += added * shadow_of(index, in.world, n, light.to_light);
   }
 
   let alpha = 1.0 - (1.0 - material.opacity) * (1.0 - fresnel(F0, nv).x);

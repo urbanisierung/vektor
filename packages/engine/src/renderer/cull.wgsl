@@ -7,7 +7,8 @@ struct View {
   cone: f32, // nonzero: reject clusters facing away from `camera`
   required: u32, // batch flags that must all be set
   forbidden: u32,
-  pad: vec2u,
+  rooms: u32, // a bit per room it can see into
+  pad: u32,
 }
 struct Arguments {
   vertex_count: u32,
@@ -73,7 +74,9 @@ fn scale_of(m: mat4x4f) -> vec3f {
 // Whether the view wants the piece at all: its batch's flags, and a matrix that draws something.
 fn wanted(view: u32, piece: vec4u) -> bool {
   let flags = batch_flags[piece.w];
-  return (flags & views[view].required) == views[view].required
+  let room = flags >> 8u; // plus one
+  return (room == 0u || ((views[view].rooms >> (room - 1u)) & 1u) != 0u)
+    && (flags & views[view].required) == views[view].required
     && (flags & views[view].forbidden) == 0u
     && any(scale_of(transforms[piece.y]) != vec3f(0.0));
 }

@@ -1,5 +1,5 @@
 /** Reflection probes: captures the static scene from points, a few faces a frame, and blurs it. */
-import { type EngineContext, type Frame, MAX_PROBES, type ReflectionProbe } from "../api";
+import { type EngineContext, type Frame, MAX_PROBES, type ReflectionProbe, type Rgb } from "../api";
 import { type Mat4, mat4 } from "../math";
 import { type DrawList } from "./cull";
 import { BatchFlag } from "./geometry";
@@ -229,6 +229,12 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
   let version = 0;
   let dirty = false; // a probe became valid since the last upload
   const schedule = createSchedule();
+  let step: ReturnType<typeof schedule.next> | undefined; // the next capture, once chosen
+  const restart = (): void => {
+    schedule.restart();
+    step = undefined;
+  };
+  const plan = (camera: ArrayLike<number>) => (step ??= schedule.next(probes, camera));
   const viewProj = mat4();
   const filterPass: GPUComputePassDescriptor = { label: "probe filter" };
 
@@ -270,14 +276,17 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
     version++;
     // After `entries`: the capture's bind group holds them.
     capture = count ? createCapture(count, maps) : undefined;
-    schedule.restart();
+    restart();
   }
   set([]);
 
   return {
     set,
     /** The scene changed: capture everything again. What is there stays in use meanwhile. */
-    restart: schedule.restart,
+    restart,
+    /** Where the frame's `record` will capture, so that the light there can be made ready. */
+    upcoming: (camera: ArrayLike<number>): Rgb | undefined =>
+      capture && probes[plan(camera).probe]!.position,
     /** Bindings 2 to 4 of group 2; rebuild bind groups when `version` changes. */
     get entries(): GPUBindGroupEntry[] {
       return entries;
@@ -293,10 +302,11 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
         device.queue.writeBuffer(uniforms, 0, data);
       }
       if (!capture) return;
-      const step = schedule.next(probes, camera);
-      const { position } = probes[step.probe]!;
+      const now = plan(camera);
+      step = undefined;
+      const { position } = probes[now.probe]!;
       const required = BatchFlag.visible | BatchFlag.opaque | BatchFlag.static;
-      for (let face = step.face; face < step.face + step.faces; face++) {
+      for (let face = now.face; face < now.face + now.faces; face++) {
         const list = capture.lists[face]!;
         const view = capture.views[face]!;
         faceViewProj(viewProj, face, position, NEAR);
@@ -311,15 +321,15 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
         host.draw(pass, list);
         pass.end();
       }
-      if (!step.filter) return;
+      if (!now.filter) return;
 
       Object.assign(filterPass, frame.timestamps("probe filter"));
       const pass = frame.encoder.beginComputePass(filterPass);
       prefilter.downsample(pass, capture.chain, size);
-      prefilter.filter(pass, capture.filters[step.probe]!);
+      prefilter.filter(pass, capture.filters[now.probe]!);
       pass.end();
 
-      const valid = HEADER_FLOATS + step.probe * PROBE_FLOATS + 3;
+      const valid = HEADER_FLOATS + now.probe * PROBE_FLOATS + 3;
       if (floats[valid] === 0) {
         floats[valid] = 1;
         dirty = true;
