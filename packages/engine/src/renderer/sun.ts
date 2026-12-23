@@ -500,6 +500,10 @@ export function createSun(
 
   return {
     feature,
+    /** In a flight, once there are maps. */
+    get city(): SunCity | undefined {
+      return wide?.city;
+    },
     /** Before the frame's bind groups are taken. */
     prepare(): void {
       const { sun } = environment;

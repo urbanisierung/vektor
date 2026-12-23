@@ -247,8 +247,11 @@ fn low_cloud_shadow(p: vec3f) -> f32 {
   }
   let sun = day.sun_direction;
   let at = p.xz - sun.xz / max(sun.y, 0.05) * p.y;
-  let uv = (at - day.cloud_centre) / day.cloud_size + 0.5;
-  let inside = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
+  let off = abs(at - day.cloud_centre) / day.cloud_size;
+  let inside = 0.5 - max(off.x, off.y);
+  // Texels stand still in the world and wrap around.
+  let texel = 1.0 / f32(textureDimensions(sun_sheets).x);
+  let uv = clamp(fract(at / day.cloud_size), vec2f(texel), vec2f(1.0 - texel));
   var through = day.cloud_mean;
   if inside > 0.004 {
     // The right half of the upper half of layer 1.
@@ -320,6 +323,13 @@ fn city_open(p: vec3f, n: vec3f) -> f32 {
   let up = saturate((p.y - here.g) / max(here.r - here.g, 1.0));
   return mix(here.a, 1.0, up * up);
 }
+const STREET_LIGHT = vec3f(0.085, 0.05, 0.024);
+fn land_ground(p: vec3f) -> f32 {
+  if day.near_size == 0.0 {
+    return 0.0;
+  }
+  return textureSampleLevel(sun_sheets, linear_clamp, fract(p.xz / day.near_size), 3, 0.0).g;
+}
 // Of the light of the whole sky, what walls and streets send into the shade.
 const CITY_BOUNCE = vec3f(0.2, 0.18, 0.155);
 // What leaves and slopes send into the shade, as part of the light of the whole sky.
@@ -331,6 +341,12 @@ fn open_light(p: vec3f, n: vec3f) -> vec3f {
   }
   let open = land_open(p, n);
   let bounce = select(LAND_BOUNCE, CITY_BOUNCE, day.air_on > 0.0);
+  if day.lamps > 0.0 {
+    // Lamps and shop windows light a street up to a few storeys, the deeper the street the more.
+    let street = exp(-max(p.y - land_ground(p), 0.0) / 28.0) * (1.0 - open);
+    return sky_irradiance(n) * open + sky_irradiance(vec3f(0.0, 1.0, 0.0)) * bounce * (1.0 - open)
+      + STREET_LIGHT * (day.lamps * street) + CITY_GLOW * (day.glow * 0.5);
+  }
   return sky_irradiance(n) * open + sky_irradiance(vec3f(0.0, 1.0, 0.0)) * bounce * (1.0 - open);
 }
 
@@ -354,6 +370,8 @@ fn mist_below(y: f32) -> f32 {
   let depth = max(day.mist.z, 0.1);
   return select(over, depth * (1.0 - exp(-over / depth)), over > 0.0);
 }
+// Light of a city by night on the air above it, for `day.glow` 1.
+const CITY_GLOW = vec3f(0.0135, 0.0074, 0.0036);
 struct Air {
   light: vec3f,
   through: vec3f,
@@ -381,7 +399,8 @@ fn air_to(world: vec3f) -> Air {
   let through = exp(-depth);
   // The sky just over the horizon that way has the colour of endless haze.
   let towards = normalize(vec3f(ray.x, max(ray.y, 0.0) + 0.04, ray.z));
-  return Air(sky_radiance(towards, 0.3) * (1.0 - through), through);
+  let endless = sky_radiance(towards, 0.3) + CITY_GLOW * day.glow;
+  return Air(endless * (1.0 - through), through);
 }
 
 // ---- bounce light: a grid of small captures of irradiance and distance (volume.ts) ----

@@ -38,3 +38,10 @@ pub extern "C" fn top(x: f32, z: f32) -> f32 {
         city.roof(x, z).unwrap_or(f32::MIN).max(city.ground(x, z))
     })
 }
+/// See `Command::from_raw`. Unknown ones do nothing.
+#[unsafe(no_mangle)]
+pub extern "C" fn command(kind: u32, a: f32, b: f32, c: f32, d: f32) {
+    if let Some(command) = hudson::command::Command::from_raw(kind, [a, b, c, d]) {
+        with(|s| s.client.game.command(&s.client.level, command));
+    }
+}

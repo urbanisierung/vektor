@@ -12,4 +12,9 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   brooklyn: { eye: [-1500, 260, 6400], at: [800, 20, 9000] },
   bridges: { eye: [-2700, 220, 4300], at: [-1900, 60, 2300] },
   above: { eye: [-6500, 5200, 11000], at: [-1000, 0, -1500] },
+  /** Over the clouds, and under a low layer. */
+  clouds: { eye: [-7000, 2350, 5200], at: [-2500, 1500, -500] },
+  /** Down an avenue, against the evening sun. */
+  canyon: { eye: [-560, 230, -2900], at: [-1900, 120, -1500] },
+  low: { eye: [-4300, 420, 2400], at: [-1500, 330, -1800] },
 };

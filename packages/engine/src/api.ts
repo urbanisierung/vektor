@@ -389,6 +389,9 @@ export interface Air {
   cover: number;
   base: number;
   top: number;
+  /** Fog on the water and the low ground, 0..1, and the height in metres it lies up to. */
+  fog: number;
+  fogTop: number;
   /** 0..1, falling snow; and snow that lies on level ground and roofs. */
   snow: number;
   lying: number;
