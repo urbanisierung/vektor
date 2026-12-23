@@ -3,6 +3,7 @@ import { answer, OPEN, page, stamp } from "../lib";
 import { CATALOG, psql } from "./psql";
 import { seed } from "./seed";
 import { type Data, execute, type Result, SqlError } from "./sql";
+import { lay, storage } from "./storage";
 
 const PATH = "/var/lib/postgresql/data";
 /** Seconds from the start to "ready to accept connections". */
@@ -26,13 +27,39 @@ function run(c: Container, user: string, database: string, sql: string): Result 
     );
     return { columns: ["catalog"], rows: [[JSON.stringify({ ...data, roles })]], tag: "" };
   }
+  const disk = c.disk(PATH) ?? c.memory;
+  const writes = storage(disk, c.space(PATH), data, c.now);
   try {
-    return execute({ data, database, user, time: stamp(c) }, sql);
+    return execute({ data, database, user, time: stamp(c), disk: writes }, sql);
   } catch (error) {
-    if (error instanceof SqlError)
-      log(c, "ERROR", error.message.split("\n")[0]!.replace("ERROR:  ", ""));
+    if (error instanceof SqlError) {
+      const [first = "", ...more] = error.message.split("\n");
+      log(c, "ERROR", first.replace("ERROR:  ", ""));
+      for (const line of more) if (line.startsWith("HINT")) log(c, "HINT", line.slice(7));
+      if (more.some((l) => l.startsWith("HINT"))) log(c, "STATEMENT", sql);
+    }
     throw error;
   }
+}
+
+/** Not even root has a block left: no lock file at the start, no new WAL later. */
+function nothingLeft(c: Container): boolean {
+  const space = c.space(PATH);
+  if (!space || space.size - space.used >= 8192) return false;
+  if (c.age === 0)
+    log(c, "FATAL", 'could not write lock file "postmaster.pid": No space left on device');
+  else {
+    log(
+      c,
+      "PANIC",
+      `could not write to file "pg_wal/xlogtemp.${20 + (c.age % 60)}": No space left on device`,
+    );
+    log(c, "LOG", "WAL writer process (PID 31) was terminated by signal 6: Aborted");
+    log(c, "LOG", "terminating any other active server processes");
+    log(c, "LOG", "shutting down due to startup process failure");
+  }
+  c.exit(1);
+  return true;
 }
 
 const refuse = (c: Container, text: string): string => {
@@ -68,6 +95,7 @@ export const postgres: App & { tags: readonly string[] } = {
   tags: ["18.1", "18.0", "17.7", "16.11", "18.1-alpine"],
   start(c) {
     const disk = c.disk(PATH) ?? c.memory;
+    if (nothingLeft(c)) return;
     if (disk["data"])
       c.log(
         "\nPostgreSQL Database directory appears to contain a database; Skipping initialization\n",
@@ -85,6 +113,7 @@ export const postgres: App & { tags: readonly string[] } = {
       disk["PG_VERSION"] = "18\n";
       c.log("PostgreSQL init process complete; ready for start up.\n");
     }
+    lay(disk, disk["data"] as Data, c.now);
     log(
       c,
       "LOG",
@@ -94,6 +123,7 @@ export const postgres: App & { tags: readonly string[] } = {
   },
   tick(c) {
     if (c.age === START) log(c, "LOG", "database system is ready to accept connections");
+    if (nothingLeft(c)) return;
     c.use(9, 96);
   },
   serve: (c, port, message) => (port === 5432 ? serve(c, message) : null),

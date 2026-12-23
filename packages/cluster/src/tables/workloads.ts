@@ -150,15 +150,26 @@ export const CRONJOB: Column[] = [
   wide("Selector", () => "<none>"),
 ];
 
+const metricText = (metric: Json, current: Json | undefined): string => {
+  const { name, target } = metric.resource ?? {};
+  const percent = target?.averageUtilization;
+  const now = percent === undefined ? current?.averageValue : current?.averageUtilization;
+  const unit = percent === undefined ? "" : "%";
+  return `${name}: ${now === undefined ? "<unknown>" : `${now}${unit}`}/${percent === undefined ? target?.averageValue : `${percent}%`}`;
+};
+
 export const HPA: Column[] = [
   NAME,
   col("Reference", (o) => `${o["spec"].scaleTargetRef.kind}/${o["spec"].scaleTargetRef.name}`),
   col("Targets", (o) =>
     (o["spec"].metrics ?? [])
-      .map((m: Json, i: number) => {
-        const now = o["status"]?.currentMetrics?.[i]?.resource?.current?.averageUtilization;
-        return `${m.resource?.name}: ${now === undefined ? "<unknown>" : `${now}%`}/${m.resource?.target?.averageUtilization}%`;
-      })
+      .map((m: Json) =>
+        metricText(
+          m,
+          o["status"]?.currentMetrics?.find((c: Json) => c.resource?.name === m.resource?.name)
+            ?.resource.current,
+        ),
+      )
       .join(", "),
   ),
   col("MinPods", (o) => String(o["spec"].minReplicas ?? 1)),

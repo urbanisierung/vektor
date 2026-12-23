@@ -1,5 +1,5 @@
 /** Connections: a name to an address, an address to a pod, and everything that can be in the way. */
-import type { Manifest, Message, Ref, Reply } from "../api";
+import { type Hop, type Manifest, MAX_HOPS, type Message, type Ref, type Reply } from "../api";
 import { targetPort } from "../control/endpoints";
 import type { Kubelet } from "../kubelet/kubelet";
 import type { Response } from "../server/request";
@@ -9,7 +9,7 @@ import type { Json } from "../util/json";
 import { iso } from "../util/time";
 import { PUBLIC_IP } from "./addresses";
 import { candidates, lookup, readyAddresses } from "./dns";
-import { throughNginx } from "./ingress";
+import { route, throughNginx } from "./ingress";
 import { type End, permits } from "./policy";
 
 const IP = /^\d+\.\d+\.\d+\.\d+$/;
@@ -25,7 +25,9 @@ export class Network {
   private readonly kubelet: Kubelet;
   private readonly api: (message: Message) => Response;
   private turn = 0;
-  private depth = 0;
+  /** Those that wait for an answer, the outermost first. */
+  private readonly open: Hop[] = [];
+  private past: Hop[] = [];
 
   constructor(store: Store, kubelet: Kubelet, api: (message: Message) => Response) {
     this.store = store;
@@ -39,25 +41,47 @@ export class Network {
     return this.store.get("pod", namespace, name) ?? null;
   }
 
+  /** Everything since the last call. */
+  hops(): Hop[] {
+    const { past } = this;
+    this.past = [];
+    return past.slice(-MAX_HOPS);
+  }
+
   dial(from: Ref | null, host: string, port: number, message: Message): Reply {
-    if (this.depth >= DEPTH) return { error: "timeout" };
-    this.depth++;
+    const depth = this.open.length;
+    if (depth >= DEPTH) return { error: "timeout" };
+    const { protocol } = message;
+    const hop: Hop = { from, host, port, protocol, via: null, to: null, depth, status: 0 };
+    this.open.push(hop);
+    this.past.push(hop);
+    if (this.past.length > 2 * MAX_HOPS) this.past = this.past.slice(-MAX_HOPS);
     try {
-      const pod = this.podOf(from);
-      const found = this.resolve(pod, host);
-      if ("error" in found) return { error: found.error, detail: found.detail };
-      const { addresses } = found;
-      const headers = {
-        host: port === 80 || port === 443 ? host : `${host}:${port}`,
-        ...message.headers,
-      };
-      return this.connect(pod, addresses[this.turn++ % addresses.length]!, port, {
-        ...message,
-        headers,
-      });
+      const reply = this.answer(from, host, port, message);
+      if (reply.error === undefined) hop.status = reply.status;
+      else hop.error = reply.error;
+      return reply;
     } finally {
-      this.depth--;
+      this.open.pop();
     }
+  }
+
+  private answer(from: Ref | null, host: string, port: number, message: Message): Reply {
+    const pod = this.podOf(from);
+    const found = this.resolve(pod, host);
+    if ("error" in found) return { error: found.error, detail: found.detail };
+    const { addresses, name = "" } = found;
+    // A headless Service hands out the addresses of its pods and is not seen again.
+    const [service, namespace] = name.split(".").slice(-5, -3);
+    if (service && namespace) this.open.at(-1)!.via = `${namespace}/service/${service}`;
+    const headers = {
+      host: port === 80 || port === 443 ? host : `${host}:${port}`,
+      ...message.headers,
+    };
+    return this.connect(pod, addresses[this.turn++ % addresses.length]!, port, {
+      ...message,
+      headers,
+    });
   }
 
   /** `nslookup` and everybody else. From outside there is only the public name server. */
@@ -103,6 +127,7 @@ export class Network {
     const service = this.serviceAt(ip);
     if (!service) return this.reach(from, ip, port, message);
     const { name, namespace } = service.metadata;
+    this.open.at(-1)!.via = `${namespace}/service/${name}`;
     if (namespace === "default" && name === "kubernetes") {
       const { code, body } = this.api(message);
       return { status: code, body: typeof body === "string" ? body : JSON.stringify(body) };
@@ -132,6 +157,8 @@ export class Network {
       self ||
       (permits(store, "Egress", from, { pod: worker.pod, ip }, port) &&
         permits(store, "Ingress", worker.pod, endOf(from), port));
+    if (open)
+      this.open.at(-1)!.to = `${worker.pod.metadata.namespace}/pod/${worker.pod.metadata.name}`;
     return open ? this.kubelet.serve(worker, port, message) : { error: "timeout" };
   }
 
@@ -156,7 +183,13 @@ export class Network {
     };
     if (message.protocol !== "http") return { error: "reset" };
     const self = `ingress-nginx/pod/${pod.metadata.name}`;
-    return throughNginx(store, message, (host, port, m) => this.dial(self, host, port, m), log);
+    const hop = this.open.at(-1)!;
+    hop.to = self;
+    const { host = "" } = message.headers ?? {};
+    const found = route(store, host.replace(/:\d+$/, ""), (message.path ?? "/").split("?")[0]!);
+    if (found)
+      hop.via = `${found.ingress.metadata.namespace}/ingress/${found.ingress.metadata.name}`;
+    return throughNginx(store, message, (to, port, m) => this.dial(self, to, port, m), log);
   }
 }
 

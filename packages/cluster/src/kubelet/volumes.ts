@@ -2,12 +2,16 @@
 import type { Manifest } from "../api";
 import { decode } from "../store/defaults";
 import { isActive } from "../control/pods";
+import { isTrue } from "../store/conditions";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
+import { quantity } from "../util/quantity";
+import { attach, type Disk, File, type Medium } from "./disk";
 import { fieldRef } from "./env";
+import { issue } from "../rbac/token";
 
 type Files = Record<string, string>;
-export type Disk = Record<string, unknown>;
+export type { Disk };
 
 export interface Volume {
   files?: Files;
@@ -25,7 +29,10 @@ export class MountError extends Error {
 /** All disks of the cluster. They outlive pods; a deleted PersistentVolume takes its data along. */
 export class Disks {
   private readonly disks = new Map<string, Disk>();
-  constructor(store: Store) {
+  /** The file system of a node, for what lies on it. */
+  readonly node: (name: string) => Medium;
+  constructor(store: Store, node: (name: string) => Medium) {
+    this.node = node;
     store.listen(({ type, kind, object }) => {
       if (type === "DELETED" && kind.singular === "persistentvolume")
         this.disks.delete(object.metadata.name);
@@ -52,7 +59,9 @@ function pickKeys(source: Json, all: Files, what: string): Files {
 function fromConfigMap(store: Store, pod: Manifest, source: Json): Files {
   const map = store.get("configmap", pod.metadata.namespace, source.name);
   if (!map && !source.optional) throw new Error(`configmap "${source.name}" not found`);
-  return map ? pickKeys(source, map["data"] ?? {}, "config") : {};
+  if (!map) return {};
+  const binary = Object.entries((map["binaryData"] ?? {}) as Files).map(([k, v]) => [k, decode(v)]);
+  return pickKeys(source, { ...map["data"], ...Object.fromEntries(binary) }, "config");
 }
 
 function fromSecret(store: Store, pod: Manifest, source: Json, name: string): Files {
@@ -77,8 +86,14 @@ function fromProjected(store: Store, pod: Manifest, sources: Json[]): Files {
     if (s.secret) Object.assign(files, fromSecret(store, pod, s.secret, s.secret.name));
     if (s.downwardAPI) Object.assign(files, downward(pod, s.downwardAPI));
     if (s.serviceAccountToken)
-      files[s.serviceAccountToken.path] =
-        `system:serviceaccount:${pod.metadata.namespace}:${pod["spec"].serviceAccountName}`;
+      // For a year, as the API server does for the tokens that it projects.
+      files[s.serviceAccountToken.path] = issue(store, {
+        namespace: pod.metadata.namespace!,
+        account: pod["spec"].serviceAccountName,
+        audiences: s.serviceAccountToken.audience && [s.serviceAccountToken.audience],
+        seconds: 31_536_000,
+        pod,
+      });
   }
   return files;
 }
@@ -87,23 +102,57 @@ function fromClaim(store: Store, disks: Disks, pod: Manifest, name: string): Dis
   const claim = store.get("persistentvolumeclaim", pod.metadata.namespace, name);
   const volume = store.get("persistentvolume", "", claim?.["spec"].volumeName ?? "");
   if (!claim || !volume) throw new MountError(`persistentvolumeclaim "${name}" not found`);
-  if (!volume["spec"].accessModes.some((m: string) => m.endsWith("Many"))) {
-    const others = store
+  if (volume["spec"].accessModes.includes("ReadWriteOncePod")) {
+    const taken = store
       .list("pod", pod.metadata.namespace)
-      .filter(
+      .some(
         (p) =>
+          p.metadata.name !== pod.metadata.name &&
           p["spec"].nodeName &&
-          p["spec"].nodeName !== pod["spec"].nodeName &&
-          (isActive(p) || p.metadata["deletionTimestamp"]) &&
+          isActive(p) &&
+          p["status"]?.containerStatuses?.some((s: Json) => s.state.running) &&
           p["spec"].volumes?.some((v: Json) => v.persistentVolumeClaim?.claimName === name),
       );
+    if (taken)
+      throw new MountError(
+        `MountVolume.SetUp failed for volume "${volume.metadata.name}" : rpc error: code = FailedPrecondition desc = volume uses the ReadWriteOncePod access mode and is already in use by another pod`,
+      );
+  }
+  if (!volume["spec"].accessModes.some((m: string) => m.endsWith("Many"))) {
+    const others = store.list("pod", pod.metadata.namespace).filter(
+      (p) =>
+        p["spec"].nodeName &&
+        p["spec"].nodeName !== pod["spec"].nodeName &&
+        (isActive(p) || p.metadata["deletionTimestamp"]) &&
+        // Who came first has it; others that wait for it do not count.
+        isTrue(p, "PodReadyToStartContainers") &&
+        p["spec"].volumes?.some((v: Json) => v.persistentVolumeClaim?.claimName === name),
+    );
     if (others.length)
       throw new MountError(
         `Multi-Attach error for volume "${volume.metadata.name}" Volume is already used by pod(s) ${others.map((p) => p.metadata.name).join(", ")}`,
         "FailedAttachVolume",
       );
   }
-  return disks.of(volume.metadata.name);
+  // The file system grows when the claim says so, not when the volume does.
+  const id = volume.metadata.name;
+  return attach(disks.of(id), {
+    reserved: 0.05,
+    size() {
+      const now = store.get("persistentvolume", "", id);
+      const ref = now?.["spec"].claimRef;
+      const own = ref && store.get("persistentvolumeclaim", ref.namespace, ref.name);
+      return quantity(own?.["status"]?.capacity?.storage ?? now?.["spec"].capacity.storage);
+    },
+  });
+}
+
+/** An emptyDir lies on the node, or in its memory. */
+function scratch(disks: Disks, pod: Manifest, source: Json): Disk {
+  const node = disks.node(pod["spec"].nodeName);
+  if (source.medium !== "Memory") return attach({}, node);
+  const size = (): number => quantity(source.sizeLimit) || 8 * 2 ** 30;
+  return attach({}, { size });
 }
 
 /** Throws a `MountError` while something is missing. */
@@ -115,8 +164,12 @@ export function mount(store: Store, disks: Disks, pod: Manifest, v: Json): Volum
     if (v.downwardAPI) return { files: downward(pod, v.downwardAPI) };
     if (v.persistentVolumeClaim)
       return { disk: fromClaim(store, disks, pod, v.persistentVolumeClaim.claimName) };
-    if (v.hostPath) return { disk: disks.of(`${pod["spec"].nodeName}:${v.hostPath.path}`) };
-    return { disk: {} };
+    const { nodeName } = pod["spec"];
+    if (v.hostPath)
+      return {
+        disk: attach(disks.of(`${nodeName}:${v.hostPath.path}`), disks.node(nodeName)),
+      };
+    return { disk: scratch(disks, pod, v.emptyDir ?? {}) };
   } catch (error) {
     if (error instanceof MountError) throw error;
     throw new MountError(
@@ -125,7 +178,7 @@ export function mount(store: Store, disks: Disks, pod: Manifest, v: Json): Volum
   }
 }
 
-interface Point {
+export interface Point {
   path: string;
   volume: Volume;
   /** One file of the volume, as it was when the container started. */
@@ -157,7 +210,7 @@ export class Mounts {
       if (!path.startsWith(`${at}/`)) continue;
       const name = path.slice(at.length + 1);
       const found = volume.files ? volume.files[name] : volume.disk?.[name];
-      if (found !== undefined) return typeof found === "string" ? found : JSON.stringify(found);
+      if (found !== undefined) return text(found);
     }
     return undefined;
   }
@@ -167,15 +220,26 @@ export class Mounts {
     return this.points.find((p) => p.path === at)?.volume.disk;
   }
 
+  /** The mount that holds `path`: the deepest one. */
+  holds(path: string): Point | undefined {
+    return this.points
+      .filter((p) => path === p.path || path.startsWith(`${p.path}/`))
+      .toSorted((a, b) => b.path.length - a.path.length)[0];
+  }
+
   /** All paths, for `ls`. */
   paths(): string[] {
     return this.points.flatMap(({ path, volume, single }) =>
       single === undefined
-        ? [
-            `${path}/`,
-            ...Object.keys(volume.files ?? volume.disk ?? {}).map((name) => `${path}/${name}`),
-          ]
+        ? [`${path}/`, ...names(volume.files ?? volume.disk ?? {}).map((n) => `${path}/${n}`)]
         : [path],
     );
   }
 }
+
+const text = (found: unknown): string =>
+  typeof found === "string" ? found : found instanceof File ? found.text : JSON.stringify(found);
+
+/** What programs keep in objects is not a file of its own. */
+export const names = (disk: Disk): string[] =>
+  Object.keys(disk).filter((n) => typeof disk[n] !== "object" || disk[n] instanceof File);

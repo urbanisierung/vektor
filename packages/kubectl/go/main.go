@@ -36,4 +36,5 @@ func main() {
 	if err := cli.RunNoErrOutput(command); err != nil {
 		util.CheckErr(err)
 	}
+	host.Settle()
 }

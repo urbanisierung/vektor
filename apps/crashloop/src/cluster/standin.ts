@@ -69,6 +69,7 @@ export function standInCluster(manifests: readonly Manifest[]): Cluster {
     request: missing,
     patch: missing,
     dial: missing,
+    hops: () => [],
     exec: missing,
     logs: missing,
     host: () => undefined,
