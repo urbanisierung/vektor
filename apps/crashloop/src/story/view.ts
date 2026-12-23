@@ -1,5 +1,6 @@
 /** What the page knows of the story. Plain data that crosses the worker's border. */
 import type { CharacterId, Line, PageId, Place } from "@vektor/incidents";
+import type { Right } from "../building/plan";
 
 export type Phase =
   /** No incident: walk, read, talk. */
@@ -67,6 +68,8 @@ export interface Save {
   current: { incident: string; problem: number; score: Score } | null;
   /** Steps done of each errand that has begun. */
   errands: Record<string, number>;
+  /** The doors that Bob has opened. */
+  badges: Right[];
 }
 
 /** A line of somebody, at the moment it is said. */
@@ -93,6 +96,8 @@ export type Deed =
   /** Gives the incident up, or leaves after the postmortem. */
   | { type: "leave" }
   | { type: "visit"; place: Place }
+  /** Stands before a closed door: Bob can be asked for its badge from now on. */
+  | { type: "knock"; right: Right }
   /** Looked at a prop. */
   | { type: "find"; prop: string };
 

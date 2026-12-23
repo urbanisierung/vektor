@@ -10,6 +10,9 @@ import { createClient } from "../cluster/client";
 import type { MakeWorld } from "../cluster/make";
 import { ports } from "../cluster/ports";
 import { serve } from "../cluster/serve";
+import { DOORS } from "../building/plan";
+import { badgeTalk, RIGHTS } from "./badges";
+import { parse } from "./store";
 import { contentOf } from "./content";
 import { type Said, type Save, type StoryView, starsOf } from "./view";
 
@@ -145,6 +148,7 @@ test("goes on at the second problem after a reload, with what the first one gave
     done: {},
     current: { incident: incident.id, problem: 1, score },
     errands: {},
+    badges: [],
   });
   s.client.deed({ type: "choose", incident: incident.id, problem: 1 });
   await s.until((v) => v.phase === "broken");
@@ -217,3 +221,29 @@ test("the pager offers an incident, errands and small talk go on without one", a
   await s.pass(60);
   expect(s.view().offer).toBe(incident.id);
 }, 60_000);
+
+test("Bob opens each door once he is asked, and it stays open", async () => {
+  const s = await shift();
+  for (const right of RIGHTS) {
+    s.client.deed({ type: "knock", right });
+    await s.pass(1);
+    const [talk] = s.view().talks.filter((t) => t.id === badgeTalk(right).id);
+    s.client.deed({ type: "say", talk: talk!.id, option: talk!.options[0]!.id });
+    await s.until((v) => v.save.badges.includes(right));
+    expect(s.view().talks.map((t) => t.id)).not.toContain(talk!.id);
+  }
+  expect(parse(JSON.stringify({ story: s.view().save })).story?.badges).toEqual(RIGHTS);
+
+  // An answer that a new incident cuts off is not lost: one can ask again.
+  const late = await shift();
+  late.client.deed({ type: "knock", right: "vault" });
+  await late.pass(1);
+  late.client.deed({ type: "say", talk: "badge-vault", option: "badge-vault" });
+  late.client.deed({ type: "choose", incident: incident.id });
+  await late.until((v) => v.phase === "broken");
+  expect(late.view().talks.find((t) => t.id === "badge-vault")?.options).toHaveLength(1);
+}, 60_000);
+
+test("only the doors that Bob knows of can be closed", () => {
+  expect(new Set(DOORS.flatMap((d) => d.needs ?? []))).toEqual(new Set(RIGHTS));
+});

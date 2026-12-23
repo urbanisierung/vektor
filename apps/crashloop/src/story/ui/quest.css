@@ -157,6 +157,19 @@
   transform: rotate(-0.7deg);
   animation: quest-drop 0.3s ease-out;
 }
+/* The newest one in full; the others gave less away. */
+.quest-note:not(:last-child) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  padding-bottom: 0;
+  border-bottom: 0.55rem solid var(--paper);
+}
+.quest-notes:not([hidden]) ~ .errand-list {
+  display: none;
+}
 .quest-note:nth-child(even) {
   transform: rotate(0.8deg);
 }

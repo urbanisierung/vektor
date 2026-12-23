@@ -24,6 +24,8 @@ import {
   type TalkOption,
   timeOfDay,
 } from "@vektor/incidents";
+import type { Right } from "../building/plan";
+import { badgeOf, badgeTalk } from "./badges";
 import { type Content, isOpen, problemsOf, tierOf } from "./content";
 import { harmed, healthy } from "./health";
 import type { Deed, Phase, Said, Save, Score, StoryView, TalkView } from "./view";
@@ -70,7 +72,7 @@ const CUT_OFF = 4000;
 const TYPING = 2.5;
 
 const emptyScore = (par: number): Score => ({ hints: 0, commands: 0, par, seconds: 0, harmed: [] });
-export const emptySave = (): Save => ({ done: {}, current: null, errands: {} });
+export const emptySave = (): Save => ({ done: {}, current: null, errands: {}, badges: [] });
 const breathe = (): Promise<void> => new Promise((done) => setTimeout(done));
 const commandsIn = (problems: readonly Problem[]): number =>
   problems.flatMap((p) => p.solution).filter((s) => typeof s === "string" || "type" in s).length;
@@ -100,6 +102,8 @@ export class Story {
   private hints = 0;
   private score = emptyScore(0);
   private talks = new Map<string, Open>();
+  /** Doors that the player stood before. */
+  private knocked = new Set<Right>();
   private offer: string | null = null;
   /** Seconds played. The time of day is the cluster's. */
   private now = 0;
@@ -204,6 +208,10 @@ export class Story {
         return this.options.changed();
       case "visit":
         return this.errands((s) => "visit" in s && s.visit === deed.place);
+      case "knock":
+        this.knocked.add(deed.right);
+        if (this.phase !== "loading") this.renewTalks();
+        return this.options.changed();
       case "find":
         return this.errands((s) => "find" in s && s.find === deed.prop);
     }
@@ -504,9 +512,15 @@ export class Story {
     for (const talk of own) add(talk, true);
     for (const { errand, step: now } of this.running())
       if ("talk" in now) add({ ...now.talk, id: `${errand.id}/${now.talk.id}` }, true);
+    for (const right of this.knocked)
+      if (!this.save.badges.includes(right)) add(badgeTalk(right), true);
     const taken = new Set([...all.values()].map((o) => o.talk.with));
     for (const talk of content.smalltalk) if (!taken.has(talk.with)) add(talk, false);
     this.talks = all;
+  }
+
+  private renewTalks(): void {
+    this.openTalks(this.phase === "broken" ? (this.problem?.talks ?? []) : []);
   }
 
   private say(id: string, option: string): void {
@@ -525,6 +539,11 @@ export class Story {
         open.busy = false;
         open.over = !chosen.then && grants.length > 0;
         open.options = chosen.then ?? open.talk.options;
+        const badge = badgeOf(id);
+        if (badge) {
+          this.save.badges.push(badge);
+          this.renewTalks();
+        }
         this.errands((s) => "say" in s && s.say === option);
         this.options.changed();
       },
@@ -575,7 +594,7 @@ export class Story {
     }
     if (!any) return;
     this.beginErrands();
-    this.openTalks(this.phase === "broken" ? (this.problem?.talks ?? []) : []);
+    this.renewTalks();
     this.options.changed();
   }
 }

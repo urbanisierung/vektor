@@ -7,7 +7,7 @@ const incident = (id: string): Incident =>
 const playable = (i: Incident) => i.problems.filter((p) => p.waitsFor === undefined);
 
 test("props come with their problem and stay after the incident", () => {
-  const save = { done: { old: {} }, current: null, errands: {} } as never;
+  const save = { done: { old: {} }, current: null, errands: {}, badges: [] } as never;
   const now = presentIn(
     { incident: "now", problem: 0, save },
     [incident("old"), incident("now"), incident("later")],

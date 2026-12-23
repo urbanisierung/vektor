@@ -150,6 +150,7 @@ export function createQuest(
   let bannerTimer: ReturnType<typeof setTimeout> | undefined;
   let thoughtTimer: ReturnType<typeof setTimeout> | undefined;
   let promptShown = "";
+  let hinted = 0;
 
   function announce(model: QuestModel, now: number): void {
     bannerUntil = now + BANNER;
@@ -195,7 +196,11 @@ export function createQuest(
           note.replaceChildren(...rich(text));
         (notes.children[i] as HTMLElement).dataset["text"] = text;
       });
+      const more = model.hints.length > hinted;
+      hinted = model.hints.length;
       notes.hidden = model.hints.length === 0;
+      // Nobody can scroll while the mouse looks around.
+      if (more) notes.scrollTop = notes.scrollHeight;
       hint.hidden = model.hintsLeft === null;
       hint.disabled = model.hintsLeft === 0;
       hintText.textContent = model.hintsLeft

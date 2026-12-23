@@ -1,4 +1,5 @@
 /** Progress in the browser. What is read back is not trusted. */
+import { RIGHTS } from "./badges";
 import type { Save, Score } from "./view";
 
 export interface Stored {
@@ -34,13 +35,15 @@ export function parse(raw: string | null): Stored {
   out.lessons = texts(value["lessons"]);
   const story = value["story"];
   if (!record(story)) return out;
-  const save: Save = { done: {}, current: null, errands: {} };
+  const save: Save = { done: {}, current: null, errands: {}, badges: [] };
   for (const [id, s] of Object.entries(record(story["done"]) ? story["done"] : {})) {
     const good = score(s);
     if (good) save.done[id] = good;
   }
   for (const [id, n] of Object.entries(record(story["errands"]) ? story["errands"] : {}))
     if (Number.isInteger(n) && (n as number) >= 0) save.errands[id] = n as number;
+  const badges = texts(story["badges"]);
+  save.badges = RIGHTS.filter((right) => badges.includes(right));
   const current = story["current"];
   if (record(current) && typeof current["incident"] === "string") {
     const good = score(current["score"]);

@@ -174,6 +174,8 @@ export async function create(
     },
     finished: () => leave(),
     changed(view) {
+      rights.clear();
+      for (const right of view.save.badges) rights.add(right);
       overlay.note(view.phase === "broken" ? (problemOf(content, view)?.alert ?? "") : "");
       const has = new Set(hud.book.pages);
       stands.show(
@@ -243,7 +245,19 @@ export async function create(
 
   // --- things to use -------------------------------------------------------------------------------
   const key = (action: Action): string => keyName(settings.bindings[action][0] ?? "");
+  const { rights, states } = building.doors;
   const things: Thing[] = [
+    ...states.flatMap(({ opening: { at, needs } }): Thing[] =>
+      needs
+        ? [
+            {
+              at: [at[0], at[1] + 1.4, at[2]],
+              prompt: () => (rights.has(needs) ? null : `${key("use")}  ask Bob for the badge`),
+              use: () => hud.knock(needs),
+            },
+          ]
+        : [],
+    ),
     {
       at: ahead(spotOf("noc", "board"), 1.5),
       prompt: () => `${key("use")}  look at the incident board`,

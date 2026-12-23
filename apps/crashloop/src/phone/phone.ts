@@ -37,6 +37,8 @@ export interface Phone {
   typing(who: CharacterId, on: boolean): void;
   update(view: StoryView): void;
   shown(visible: boolean): void;
+  /** The chat with this person. */
+  turnTo(who: CharacterId): void;
 }
 
 const CHANNELS = ["incidents", "general", "random"];
@@ -525,6 +527,11 @@ export function createPhone(
       clock = now;
       const text = clockText(clock);
       if (time.textContent !== text) time.textContent = text;
+    },
+    turnTo(who) {
+      tab = "crumbs";
+      chat = `@${who}`;
+      renderAll();
     },
     take(said) {
       typists.delete(said.who);
