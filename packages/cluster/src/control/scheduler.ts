@@ -7,6 +7,7 @@ import { quantity } from "../util/quantity";
 import { iso } from "../util/time";
 import type { Controller, Core } from "./loop";
 import { between, penalty, type Room } from "./placement";
+import { preempt } from "./preemption";
 
 const SOURCE = { component: "default-scheduler" };
 /** One key for all: any change may make room for any pod. */
@@ -73,7 +74,12 @@ function refusals(pod: Manifest, room: Room, all: Room[]): string[] {
   return why ? [why] : [];
 }
 
-export function scheduler({ store, events }: Core): Controller {
+/** Reasons that removing pods from the node would not change. */
+const UNRESOLVABLE =
+  /unschedulable|untolerated taint|affinity\/selector|pod affinity rules|required label/;
+
+export function scheduler(core: Core): Controller {
+  const { store, events } = core;
   const pending = new Set<string>();
 
   function rooms(): Room[] {
@@ -102,14 +108,18 @@ export function scheduler({ store, events }: Core): Controller {
     return undefined;
   }
 
-  function fail(pod: Manifest, message: string): void {
+  function fail(pod: Manifest, message: string, nominatedNodeName?: string): void {
     events.warning(pod, "FailedScheduling", message, SOURCE);
     const conditions = withCondition(
       pod["status"]?.conditions,
       { type: "PodScheduled", status: "False", reason: "Unschedulable", message },
       store.now,
     );
-    store.status(pod, { ...pod["status"], conditions });
+    store.status(pod, {
+      ...pod["status"],
+      conditions,
+      ...(nominatedNodeName && { nominatedNodeName }),
+    });
   }
 
   function place(pod: Manifest, all: Room[]): void {
@@ -125,12 +135,14 @@ export function scheduler({ store, events }: Core): Controller {
       return;
     }
     const free: Room[] = [];
+    const open: Room[] = [];
     const why = new Map<string, number>();
     let hopeless = 0;
     for (const room of all) {
       const reasons = refusals(pod, room, all);
       if (reasons.length === 0) free.push(room);
-      if (reasons.some((r) => r.startsWith("node(s)"))) hopeless++;
+      if (reasons.some((r) => UNRESOLVABLE.test(r))) hopeless++;
+      else open.push(room);
       for (const r of reasons) why.set(r, (why.get(r) ?? 0) + 1);
     }
     if (free.length === 0) {
@@ -138,16 +150,32 @@ export function scheduler({ store, events }: Core): Controller {
         .map(([r, n]) => `${n} ${r}`)
         .toSorted()
         .join(", ");
+      const found = `0/${count} nodes are available: ${list}.`;
+      let nominated: string | undefined = pod["status"]?.nominatedNodeName;
+      const room = all.find((r) => r.node.metadata.name === nominated);
+      const clearing = room?.pods.some((p) => p.metadata["deletionTimestamp"]);
+      if (pod["spec"].preemptionPolicy === "Never") {
+        fail(pod, `${found} preemption: not eligible due to preemptionPolicy=Never.`);
+        return;
+      }
+      if (!clearing)
+        nominated = preempt(core, pod, open, requests, (rest, rooms) =>
+          refusals(pod, rest, rooms).every((r) => !r),
+        );
+      if (nominated) {
+        // Held for it, so that nobody less important takes the place.
+        const held = all.find((r) => r.node.metadata.name === nominated);
+        if (held) take(held, pod);
+        fail(pod, found, nominated);
+        return;
+      }
       const victims = [
         ...(hopeless ? [`${hopeless} Preemption is not helpful for scheduling`] : []),
         ...(count > hopeless
           ? [`${count - hopeless} No preemption victims found for incoming pod`]
           : []),
       ];
-      fail(
-        pod,
-        `0/${count} nodes are available: ${list}. preemption: 0/${count} nodes are available: ${victims.join(", ")}.`,
-      );
+      fail(pod, `${found} preemption: 0/${count} nodes are available: ${victims.join(", ")}.`);
       return;
     }
     const room = best(pod, free, all);

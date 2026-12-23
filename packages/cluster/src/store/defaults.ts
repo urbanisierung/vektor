@@ -161,6 +161,13 @@ const BY_KIND: Record<string, (o: Json) => void> = {
     ];
     if (spec.behavior) scaling(spec.behavior);
   },
+  LimitRange({ spec }) {
+    for (const item of spec?.limits ?? []) {
+      if (item.type !== "Container") continue;
+      fill((item.default ??= {}), item.max ?? {});
+      fill((item.defaultRequest ??= {}), { ...item.min, ...item.default });
+    }
+  },
   PersistentVolumeClaim({ spec }) {
     spec.volumeMode ??= "Filesystem";
   },
