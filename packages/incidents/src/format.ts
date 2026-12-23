@@ -340,4 +340,6 @@ export interface Pack {
   pages?: readonly Page[];
   props?: readonly Prop[];
   errands?: readonly Errand[];
+  /** What people talk about when nothing else is to be said; each can be started again and again. For `botty` too. */
+  smalltalk?: readonly Talk[];
 }
