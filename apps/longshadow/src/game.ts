@@ -37,7 +37,9 @@ export async function create(
 ): Promise<GameParts> {
   const valley = openValley(sim);
   const story = createStory(sim, valley, undefined, still);
-  createSurfaces(engine);
+  // Stills without a graphics card: `texels=128` paints the surfaces in seconds.
+  const texels = still ? Number(new URLSearchParams(location.search).get("texels")) : 0;
+  createSurfaces(engine, texels || undefined);
   const params = new URLSearchParams(location.search);
   // `?skip=land,people`: quick stills of one thing where a processor draws them.
   const skip = (still && params.get("skip")?.split(",")) || [];

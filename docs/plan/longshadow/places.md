@@ -31,3 +31,15 @@ plays the solution in the sim.
   also move held things that lie in shade. `Held::look(n)`: 0 a plain box, otherwise the place draws it itself, same number ranges.
 - **Look.** `apps/longshadow/src/places/kit`: `Stock` (triangles with UVs, beams, turned pieces), `Site` (one batch per material and level of detail). Materials come by name with a
   `surface` from `surfaces.ts`. Layers `h_` are the west's, `r_` the east's. A finished place goes into `FINISHED` in `places/index.ts`.
+
+## The eastern places, as built
+
+- **Shapes** (`crates/longshadow/src/places/`): `needle.rs`, `sallow.rs`, `stair.rs`, `burn.rs`, helpers in `ruin.rs`. A solid's `kind` is what it is made of (three bits) and its
+  role in the place (`ruin::part`). `tests/east.rs` plays every puzzle with real keys.
+- **Look** (`apps/longshadow/src/places/`): `kit/ruin.ts` dresses solids by role (worn masonry, broken rock, boards, stairs), `kit/east.ts` draws held things by `EastLook`,
+  one folder for each place. Sallow's houses are the west's, under rime (`STUFF` in `sallow/index.ts`).
+- **See one place:** `node lab.mjs out.png "place=5&view=x:y:z:x:y:z,..." 640x360` (`src/places/lab.ts`), about a minute, on plain ground. `hour=`, `lamp`, `flags=238`, `ticks=`.
+  The whole page: `shot=street`, `green`, `sallow`, `needle`, with `texels=128` where there is no graphics card.
+- **The slope** hangs until `SLOPE_FALLS` (238). `needle/ending.ts` sets it in the beat `slope`, turns the light to dusk in `sun` and holds the camera while `story.beat` is
+  set; `EVENING` lets it fall for whoever skipped the sequence.
+- **Changed in other people's files:** a stream through Sallow and the pit of the Burn in `map.rs` and `land.rs`; a bell warden wakes only for somebody on its own height.
