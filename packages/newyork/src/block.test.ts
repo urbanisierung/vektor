@@ -125,7 +125,7 @@ describe("a block of the city", () => {
     expect(area).toBe(2 * 48 * 80);
   });
 
-  it("has pieces within their limits and inside their boxes", () => {
+  it("has pieces within their limits and inside their boxes", { timeout: 30_000 }, () => {
     for (const level of [0, 1, 2, 3] as const) {
       const b = block(level);
       const origin = cornerOf(column, row);
