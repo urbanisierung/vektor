@@ -357,13 +357,13 @@ export function crown(of: Of, out: number, high: number, luck: Luck): Hung[] {
     const rim = Math.min(1, Math.hypot(at[0], at[2]) / out);
     const flat: V3 = [at[0] + luck() - 0.5, 0, at[2] + luck() - 0.5];
     const lower = at[1] < 34 || rim < 0.55;
-    const radius = 1.35 + 0.65 * luck() - 0.25 * rim;
+    const wide = 1.35 + 0.65 * luck() - 0.25 * rim;
     const grows = unit(flat);
     const dark = lower === i % 7 > 0;
     const steep = Math.atan2(at[1] - HEART[1], Math.hypot(at[0], at[2])) > (dark ? 0.45 : 0.8);
-    hung.push({ at, out: grows, radius, which: (dark ? 0 : 2) + Number(steep) });
+    hung.push({ at, out: grows, radius: wide, which: (dark ? 0 : 2) + Number(steep) });
     // Only its twig is drawn here.
-    const bare = { at, out: grows, radius, leaves: 0, heart: HEART, high: true };
+    const bare = { at, out: grows, radius: wide, leaves: 0, heart: HEART, high: true };
     spray(of("beech"), of("beechLeaf"), bare, luck);
     // From afar: a few large ragged flakes where the spray is.
     for (let k = 0; k < 4; k++) {
