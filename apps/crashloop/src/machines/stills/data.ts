@@ -22,6 +22,16 @@ const publish = (c: Cluster, queue: string, count: number): void => {
 };
 
 export const DATA: Faults = {
+  /** The console has the wrong password for its database. */
+  "db-password": [
+    (c) => {
+      c.patch("console/secret/console-secrets", { data: { DB_PASSWORD: "SHVudGVyMg==" } });
+      for (const pod of c.list("pod", "console"))
+        if (!pod.metadata.name.startsWith("accounts-db"))
+          c.delete(`console/pod/${pod.metadata.name}`);
+    },
+    3,
+  ],
   /** Nobody takes the invoices, and the mails wait too. */
   queue: [
     (c) => {
