@@ -166,6 +166,7 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
       const found = objects.read(kind, namespace, name);
       return kubelet.logOf(found, container, previous).lines.map((l) => l.text);
     },
+    host: (node) => (store.get("node", "", node) ? kubelet.host(node) : undefined),
   };
   for (const manifest of [...BOOTSTRAP, ...manifests]) cluster.apply(manifest);
   return cluster;
