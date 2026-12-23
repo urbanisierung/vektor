@@ -68,7 +68,7 @@ impl Host for Tag {
             game.ticks_left,
             game.mode as u32,
             game.hunters.into(),
-            0,
+            game.winners.into(),
         ]);
         for (out, score) in words[8..].iter_mut().zip(game.scores) {
             *out = score.into();
