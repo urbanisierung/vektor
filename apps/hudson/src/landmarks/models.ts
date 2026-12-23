@@ -2,12 +2,15 @@
 import type { Model } from "./kit/model";
 import { bayonne } from "./bayonne-bridge";
 import { brooklynBridge } from "./brooklyn-bridge";
+import { goethals, kosciuszko } from "./cable-stayed";
 import { chrysler } from "./chrysler";
 import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { hellGate } from "./hell-gate";
+import { henryHudson } from "./henry-hudson";
+import { triboroughLift } from "./lift-bridges";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { queensboro } from "./queensboro";
@@ -35,4 +38,8 @@ export const MODELS: readonly Model[] = [
   queensboro,
   hellGate,
   bayonne,
+  triboroughLift(),
+  goethals(),
+  kosciuszko(),
+  henryHudson,
 ];

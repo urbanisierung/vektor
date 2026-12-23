@@ -185,6 +185,14 @@ const table = {
     atNight: true,
     emissive: [0.25, 0.23, 0.19],
   },
+  /** White cables that glow violet by night. */
+  lineViolet: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.6, 0.22, 2.2],
+  },
   linePale: { ...LINE, baseColor: [0.56, 0.59, 0.6] },
   lineFloodSteel: {
     ...LINE,
