@@ -91,6 +91,13 @@ const table = {
     atNight: true,
     emissive: [2.6, 2.1, 1.5],
   },
+  floodWhite: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [4, 4.2, 4.6],
+  },
   floodCopper: {
     ...plain("lm-copper", 5),
     baseColor: [0.27, 0.46, 0.38],
