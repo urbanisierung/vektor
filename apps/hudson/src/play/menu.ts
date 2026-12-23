@@ -1,0 +1,334 @@
+/** The menu: plain DOM, driven by mouse, touch and keys alone. It pauses the flight, see `flow.ts`. */
+import type { Tier } from "@vektor/engine";
+import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
+import type { Settings, Volumes } from "./api";
+import { wrap } from "./display";
+import { bestText, tasksFor } from "./tasks";
+import "./menu.css";
+import { QUIET_SIGHTS, SIGHTS } from "./sights";
+
+export interface MenuHost {
+  /** Changed in place, then `changed` is called. */
+  settings: Settings;
+  changed(): void;
+  weather: Weather;
+  /** Starts again at one of `STARTS` in crates/hudson. */
+  restart(start: number): void;
+  found(id: string): boolean;
+  /** `Aircraft` of @vektor/hudson-wasm. */
+  aircraft(): number;
+  fly(aircraft: number): void;
+  /** Index in `TASKS` of the one that runs, or -1. */
+  running(): number;
+  start(task: number): void;
+  stop(): void;
+  best(id: string): { medal?: number; time?: number; mark?: number };
+  openMap(): void;
+  resume(): void;
+}
+
+const TABS = ["Aircraft", "Place", "Hour", "Weather", "Tasks", "Settings"] as const;
+type Tab = (typeof TABS)[number];
+
+/** As `STARTS` in crates/hudson/src/lib.rs. */
+const PLACES = [
+  "Upper Bay, towards Lower Manhattan",
+  "Down the Hudson at the George Washington Bridge",
+  "East River, towards the Brooklyn Bridge",
+];
+
+const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
+
+const SKY_NAMES: Readonly<Record<SkyKind, string>> = {
+  clear: "Clear",
+  scattered: "Scattered clouds",
+  overcast: "Overcast",
+  fog: "Fog over the harbour",
+  rain: "Rain",
+  snow: "Snow",
+};
+
+const FOCUSABLE = "button:not(:disabled), input, select, a[href]";
+
+type Child = Node | string;
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+const button = (label: string, press: () => void, disabled = false): HTMLButtonElement => {
+  const b = el("button", { type: "button", textContent: label, disabled });
+  b.addEventListener("click", press);
+  return b;
+};
+const pressed = (b: HTMLButtonElement, on: boolean): HTMLButtonElement => {
+  b.setAttribute("aria-pressed", String(on));
+  return b;
+};
+
+const clock = (hour: number): string => {
+  const minutes = Math.round(hour * 60) % 1440;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+const slider = (
+  label: string,
+  value: number,
+  min: number,
+  max: number,
+  step: number,
+  say: (v: number) => string,
+  set: (v: number) => void,
+): HTMLLabelElement => {
+  const input = el("input", { type: "range" });
+  Object.assign(input, { min: String(min), max: String(max), step: String(step) });
+  input.value = String(value);
+  const out = el("output", { textContent: say(value) });
+  input.addEventListener("input", () => {
+    set(Number(input.value));
+    out.textContent = say(Number(input.value));
+  });
+  return el("label", {}, el("span", {}, label), input, out);
+};
+
+const select = <T extends string>(
+  label: string,
+  value: T,
+  options: readonly (readonly [T, string])[],
+  set: (v: T) => void,
+): HTMLLabelElement => {
+  const box = el("select");
+  for (const [v, text] of options) box.append(el("option", { value: v, textContent: text }));
+  box.value = value;
+  box.addEventListener("change", () => set(box.value as T));
+  return el("label", {}, el("span", {}, label), box);
+};
+
+const check = (label: string, value: boolean, set: (v: boolean) => void): HTMLLabelElement => {
+  const input = el("input", { type: "checkbox", checked: value });
+  input.addEventListener("change", () => set(input.checked));
+  return el("label", {}, el("span", {}, label), input);
+};
+
+const percent = (v: number): string => `${Math.round(v * 100)} %`;
+
+export function createMenu(root: HTMLElement, host: MenuHost) {
+  const box = el("div", { className: "hd-menu", hidden: true });
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", "Menu");
+  const tabs = el("nav");
+  tabs.setAttribute("role", "tablist");
+  const panel = el("section");
+  panel.setAttribute("role", "tabpanel");
+  const map = button("Map (M)", () => host.openMap());
+  const resume = button("Fly on", () => host.resume());
+  const credit = el("a", {
+    href: "https://www.openstreetmap.org/copyright",
+    target: "_blank",
+    rel: "noopener",
+    textContent: "© OpenStreetMap contributors, Overture Maps Foundation",
+  });
+  box.append(
+    el("div", { className: "hd-panel" }, tabs, panel, el("footer", {}, map, resume), credit),
+  );
+  root.append(box);
+
+  let tab: Tab = "Aircraft";
+  const s = host.settings;
+  const tabButtons = TABS.map((name) => {
+    const b = button(name, () => show(name));
+    b.setAttribute("role", "tab");
+    tabs.append(b);
+    return b;
+  });
+
+  const save = <K extends keyof Settings>(key: K, value: Settings[K]): void => {
+    s[key] = value;
+    host.changed();
+  };
+  const volume = (label: string, key: keyof Volumes) =>
+    slider(label, s.volume[key], 0, 1, 0.1, percent, (v) => {
+      s.volume[key] = v;
+      host.changed();
+    });
+
+  const content: Record<Tab, () => Child[]> = {
+    Aircraft: () =>
+      MACHINES.map((name, i) =>
+        pressed(
+          button(name, () => {
+            host.fly(i);
+            host.resume();
+          }),
+          host.aircraft() === i,
+        ),
+      ),
+    Place: () =>
+      PLACES.map((name, i) =>
+        button(name, () => {
+          host.restart(i);
+          host.resume();
+        }),
+      ),
+    Hour: () => {
+      const w = host.weather;
+      return [
+        slider("Time in New York", w.hour, 0, 23.75, 0.25, clock, (v) => {
+          w.hour = v;
+          settle(w);
+        }),
+        select(
+          "Clock",
+          w.pace > 0 ? "60" : "0",
+          [
+            ["0", "Stands"],
+            ["60", "A minute each second"],
+          ],
+          (v) => (w.pace = Number(v)),
+        ),
+      ];
+    },
+    Weather: () =>
+      (Object.keys(SKIES) as SkyKind[]).map((sky) =>
+        pressed(
+          button(SKY_NAMES[sky], () => {
+            turnTo(host.weather, sky);
+            // At once, also while the flight rests.
+            settle(host.weather);
+            show("Weather", true);
+          }),
+          host.weather.sky === sky,
+        ),
+      ),
+    Tasks: () => {
+      const found = SIGHTS.filter((sight) => host.found(sight.id));
+      const running = host.running();
+      return [
+        ...tasksFor(host.aircraft()).flatMap((task) => {
+          const { medal, time, mark } = host.best(task.id);
+          const best = bestText(medal, time, mark);
+          const go = button(running === task.index ? "Stop" : "Start", () => {
+            if (running === task.index) host.stop();
+            else host.start(task.index);
+            host.resume();
+          });
+          go.setAttribute("aria-label", `${go.textContent} ${task.name}`);
+          return [
+            el("h3", {}, task.name),
+            el("p", {}, task.about),
+            ...(best ? [el("p", {}, `Best: ${best}`)] : []),
+            go,
+          ];
+        }),
+        el("p", {}, `Sights found: ${found.length} of ${SIGHTS.length}`),
+        ...[...found, ...QUIET_SIGHTS].flatMap((sight) => [
+          el("h3", {}, sight.name),
+          el("p", {}, sight.text),
+        ]),
+      ];
+    },
+    Settings: () => {
+      const reload = button("Reload now", () => location.reload());
+      reload.hidden = true;
+      return [
+        select<Tier | "auto">(
+          "Picture quality (after reload)",
+          s.tier ?? "auto",
+          [
+            ["auto", "Automatic"],
+            ["low", "Low"],
+            ["medium", "Medium"],
+            ["high", "High"],
+            ["ultra", "Ultra"],
+          ],
+          (v) => {
+            save("tier", v === "auto" ? null : v);
+            reload.hidden = false;
+          },
+        ),
+        reload,
+        select(
+          "Units",
+          s.units,
+          [
+            ["aviation", "Knots and feet"],
+            ["metric", "km/h and metres"],
+          ],
+          (v) => save("units", v),
+        ),
+        select(
+          "Controls",
+          s.assist,
+          [
+            ["easy", "Easy"],
+            ["real", "Real"],
+          ],
+          (v) => save("assist", v),
+        ),
+        check("Tilt the phone to steer", s.tilt, (v) => save("tilt", v)),
+        check("Invert up and down", s.invertY, (v) => save("invertY", v)),
+        slider("Sensitivity", s.sensitivity, 0.2, 3, 0.1, percent, (v) => save("sensitivity", v)),
+        check("Reduced motion", s.reducedMotion, (v) => save("reducedMotion", v)),
+        slider("Text size", s.textScale, 0.85, 1.6, 0.05, percent, (v) => save("textScale", v)),
+        volume("Volume", "master"),
+        volume("Engine", "engine"),
+        volume("Wind and city", "world"),
+        volume("Music volume", "music"),
+        check("Music", s.music, (v) => save("music", v)),
+      ];
+    },
+  };
+
+  /** `keep`: the focus stays on the same place in the panel. */
+  const show = (next: Tab, keep = false): void => {
+    const at = [...panel.children].indexOf(document.activeElement!);
+    tab = next;
+    tabButtons.forEach((b, i) => {
+      b.setAttribute("aria-selected", String(TABS[i] === next));
+      b.tabIndex = TABS[i] === next ? 0 : -1;
+    });
+    panel.setAttribute("aria-label", next);
+    panel.replaceChildren(...content[next]());
+    if (keep) (panel.children[at] as HTMLElement | undefined)?.focus();
+    else panel.scrollTop = 0;
+  };
+
+  const focusables = (): HTMLElement[] =>
+    [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (n) => n.offsetParent !== null && n.tabIndex >= 0,
+    );
+  box.addEventListener("keydown", (e) => {
+    const target = e.target as HTMLElement;
+    const across = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const down = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (across && target.getAttribute("role") === "tab") {
+      const next = wrap(TABS.indexOf(tab), across, TABS.length);
+      show(TABS[next]!);
+      tabButtons[next]!.focus();
+    } else if (e.key === "Tab" || (down && !(target instanceof HTMLSelectElement))) {
+      // The focus stays inside.
+      const all = focusables();
+      const by = e.key === "Tab" ? (e.shiftKey ? -1 : 1) : (down as 1 | -1);
+      all[wrap(all.indexOf(target), by, all.length)]?.focus();
+    } else return;
+    e.preventDefault();
+  });
+
+  return {
+    open(): void {
+      box.hidden = false;
+      show(tab);
+      tabButtons[TABS.indexOf(tab)]!.focus();
+    },
+    close(): void {
+      box.hidden = true;
+    },
+    get isOpen(): boolean {
+      return !box.hidden;
+    },
+  };
+}

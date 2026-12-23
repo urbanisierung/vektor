@@ -1,0 +1,100 @@
+.touchpad {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+}
+.touchpad[hidden] {
+  display: none;
+}
+.touchpad > * {
+  position: absolute;
+  touch-action: none;
+  pointer-events: auto;
+}
+.touchpad .thumb {
+  top: 0;
+  bottom: 0;
+  width: 50%;
+}
+.touchpad .power {
+  left: 0;
+}
+.touchpad .steer {
+  right: 0;
+}
+.touchpad .thumb > span {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  color: #fff8;
+}
+.touchpad .thumb i {
+  position: absolute;
+  top: 70%;
+  width: 104px;
+  height: 104px;
+  margin: -52px;
+  border: 1px solid #fff8;
+  border-radius: 50%;
+}
+.touchpad .power i {
+  left: 35%;
+}
+.touchpad .steer i {
+  left: 65%;
+}
+.touchpad .thumb:not(.down) i {
+  opacity: 0.4;
+}
+.touchpad .thumb b {
+  position: absolute;
+  inset: 30px;
+  border-radius: 50%;
+  background: #fff8;
+}
+.touchpad .thumb:not(.down) b {
+  translate: none !important;
+}
+.touchpad button {
+  width: 64px;
+  height: 48px;
+  border: 1px solid #fff8;
+  border-radius: 12px;
+  background: #0006;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+.touchpad button.down {
+  background: #fff5;
+}
+.touchpad .menu {
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+}
+.touchpad .up {
+  right: calc(8px + env(safe-area-inset-right));
+  top: calc(64px + env(safe-area-inset-top));
+}
+.touchpad .down-flaps {
+  right: calc(8px + env(safe-area-inset-right));
+  top: calc(120px + env(safe-area-inset-top));
+}
+.touchpad .brakes {
+  left: calc(8px + env(safe-area-inset-left));
+  top: calc(64px + env(safe-area-inset-top));
+}
+.touchpad .photo {
+  display: none;
+  left: calc(8px + env(safe-area-inset-left));
+  top: calc(120px + env(safe-area-inset-top));
+}
+.picturing .touchpad .photo {
+  display: block;
+}
