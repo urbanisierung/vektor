@@ -24,7 +24,7 @@ export const CUSTOMERS = {
   "loaf-orbit": { plan: "sourdough", engines: 3, version: "3.3.9" },
 } as const;
 
-const console_ = new Space("console", { team: "console" })
+const consoleApp = new Space("console", { team: "console" })
   .config("console-config", {
     REDIS_HOST: "redis.platform",
     QUEUE_HOST: "rabbitmq.platform",
@@ -393,7 +393,7 @@ export const BASELINE: readonly Manifest[] = [
     edge,
     certificates,
     platform,
-    console_,
+    consoleApp,
     operator,
     monitoring,
     delivery,
