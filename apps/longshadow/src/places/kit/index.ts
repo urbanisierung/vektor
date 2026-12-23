@@ -1,0 +1,117 @@
+/** What the places are drawn with: one mesh per material and level of detail, near the place's own origin. */
+import type { Batch, Engine, Material, MaterialId, MeshData } from "@vektor/engine";
+import { PART_STRIDE, type Valley } from "@vektor/longshadow-wasm";
+import type { V3 } from "@vektor/shell";
+import { SURFACES } from "../../surfaces";
+import { Stock } from "./stock";
+
+export { Stock, type Uv } from "./stock";
+
+/** See `Part` in crates/longshadow/src/places/mod.rs. */
+export interface Piece {
+  kind: number;
+  at: V3;
+  yaw: number;
+  /** Width, height, depth. */
+  size: V3;
+  style: number;
+}
+
+/** The pieces of one place, in the order in which the simulation lists them. */
+export function piecesOf({ parts }: Pick<Valley, "parts">, place: number): Piece[] {
+  const found: Piece[] = [];
+  for (let i = 0; i < parts.length; i += PART_STRIDE) {
+    const [kind, room, x, y, z, yaw, w, h, d, style] = parts.subarray(
+      i,
+      i + PART_STRIDE,
+    ) as unknown as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    if (room === place) found.push({ kind, at: [x, y, z], yaw, size: [w, h, d], style });
+  }
+  return found;
+}
+
+/** `Material` with its layer by name. Without `tiling` the mesh's UVs count, in repeats. */
+export type Stuff = Omit<Material, "layer"> & { surface?: string };
+
+/** Materials by name, made once for all places that use them. */
+const made = new WeakMap<Engine, Map<string, MaterialId>>();
+function material(engine: Engine, name: string, stuff: Stuff): MaterialId {
+  let all = made.get(engine);
+  if (!all) made.set(engine, (all = new Map()));
+  let id = all.get(name);
+  if (id === undefined) {
+    const { surface, ...rest } = stuff;
+    const layer = surface === undefined ? -1 : SURFACES[surface];
+    if (layer === undefined) throw new Error(`no surface ${surface}`);
+    all.set(name, (id = engine.addMaterial({ ...rest, layer })));
+  }
+  return id;
+}
+
+/** `near`: only within `Site.far` metres. `far`: only beyond it. `both`: always, for what is simple anyway. */
+export type Level = "near" | "far" | "both";
+
+/** One place. Fill the stocks, then `finish` makes a batch of each. */
+export class Site {
+  private readonly stocks = new Map<string, { stock: Stock; name: string; level: Level }>();
+
+  /**
+   * `origin` is the middle of what it holds, and the point from which the distance counts. A large place may be made of
+   * several sites. `stuffs`: every material by name.
+   */
+  constructor(
+    private readonly engine: Engine,
+    readonly origin: V3,
+    private readonly stuffs: Readonly<Record<string, Stuff>>,
+    private readonly far = 130,
+  ) {}
+
+  /** Where triangles of this material go. */
+  stock(name: string, level: Level = "near"): Stock {
+    const key = `${name} ${level}`;
+    let found = this.stocks.get(key);
+    if (!found) this.stocks.set(key, (found = { stock: new Stock(this.origin), name, level }));
+    return found.stock;
+  }
+
+  get triangles(): number {
+    let sum = 0;
+    for (const { stock, level } of this.stocks.values())
+      if (level !== "far") sum += stock.triangles;
+    return sum;
+  }
+
+  finish(): Batch[] {
+    const transforms = this.engine.createTransforms(1);
+    const [x, y, z] = this.origin;
+    transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]));
+    const batches: Batch[] = [];
+    for (const { stock, name, level } of this.stocks.values()) {
+      if (stock.triangles === 0) continue;
+      const stuff = this.stuffs[name];
+      if (!stuff) throw new Error(`no material ${name}`);
+      batches.push(
+        this.engine.addBatch({
+          mesh: this.engine.addMesh(stock.build() as MeshData),
+          material: material(this.engine, name, stuff),
+          transforms,
+          instances: new Uint32Array([0]),
+          ...(level === "near" ? { far: this.far } : {}),
+          ...(level === "far" ? { near: this.far } : {}),
+        }),
+      );
+    }
+    return batches;
+  }
+}

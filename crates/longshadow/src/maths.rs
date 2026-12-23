@@ -17,6 +17,11 @@ pub fn floor(v: f32) -> f32 {
     if whole > v { whole - 1.0 } else { whole }
 }
 
+/// Straight lines between the powers of two.
+pub fn rough_log2(v: f32) -> f32 {
+    v.to_bits() as f32 / 8_388_608.0 - 127.0
+}
+
 /// Within a tenth of a percent, and several times as fast as `sqrt`.
 pub fn rough_sqrt(v: f32) -> f32 {
     let y = f32::from_bits(0x1fbd_1df5 + (v.to_bits() >> 1));

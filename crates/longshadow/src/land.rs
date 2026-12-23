@@ -7,7 +7,7 @@ pub mod ways;
 
 use crate::{
     map,
-    maths::{fbm, floor, mix, ramp, rough_sqrt},
+    maths::{fbm, floor, mix, ramp, rough_log2, rough_sqrt},
 };
 use alloc::{vec, vec::Vec};
 use erode::Grid;
@@ -54,6 +54,8 @@ pub struct Land {
     pub banks: Vec<Bank>,
     /// Per sample the nearest of `banks` when it is wet there, else `line::NONE`.
     pub stream: Vec<u16>,
+    /// How much water comes together, 0..1 for a dry crest to a river, on every other sample.
+    pub damp: Vec<f32>,
     /// The paths, as points `ways::STEP` apart.
     pub ways: Vec<Vec<Vec2>>,
 }
@@ -94,6 +96,7 @@ impl Land {
             cover: vec![Cover::Meadow; SIDE * SIDE],
             stream: Vec::new(),
             banks,
+            damp: Vec::new(),
             ways: Vec::new(),
         };
         let rain = shape::eroded(&land.banks);
@@ -108,7 +111,12 @@ impl Land {
         let wet = land.stream.clone();
         land.calm();
         let path = ways::cut(&mut land.heights, &land.ways, &|k| wet[k] != line::NONE);
-        land.choose_cover(&rain, &path);
+        land.damp = rain
+            .area
+            .iter()
+            .map(|a| (rough_log2(*a) - 4.0) / 16.0)
+            .collect();
+        land.choose_cover(&path);
         land
     }
 
@@ -239,7 +247,7 @@ impl Land {
         }
     }
 
-    fn choose_cover(&mut self, rain: &Grid, path: &[f32]) {
+    fn choose_cover(&mut self, path: &[f32]) {
         for (k, &way) in path.iter().enumerate() {
             let Vec2 { x, y: z } = position(k);
             let h = self.heights[k];
@@ -250,10 +258,8 @@ impl Land {
             let up = 2.0 * SPACING / rough_sqrt(4.0 * SPACING * SPACING + dx * dx + dz * dz);
             let wild = fbm(x / 45.0, z / 45.0, 3, 107);
             let p = Vec2::new(x, z);
-            let (u, v) = ((k % SIDE) as f32 * 0.5, (k / SIDE) as f32 * 0.5);
-            let wet = Grid::linear(&rain.area, rain.n, u, v);
-            // The Needle's shadow at the held hour, wider with distance: the cold has spread.
-            let (off, _) = map::along(p, Vec2::ZERO, Vec2::new(620.0, -166.0));
+            let damp = self.damp(x, z);
+            let (off, _) = map::along(p, Vec2::ZERO, map::SHADOW_END);
             let wood = p.distance(Vec2::new(-560.0, -480.0)) + 130.0 * wild;
             let red = shape::burn(x, z);
             let shore = z > 700.0 && z > shape::coast(x) - 90.0;
@@ -279,7 +285,7 @@ impl Land {
                 Cover::Marsh
             } else if tarn < 1.08 {
                 Cover::Shingle
-            } else if x > 5.0 && off + 14.0 * wild < (30.0 + 0.05 * x) * ramp(5.0, 100.0, x) {
+            } else if x > 5.0 && off + 14.0 * wild < map::shadow_width(x) {
                 if up < 0.7 { Cover::Rock } else { Cover::Frost }
             } else if shape::slide(x, z) > 0.4 + 0.5 * wild {
                 if up < 0.62 { Cover::Rock } else { Cover::Scree }
@@ -289,7 +295,8 @@ impl Land {
                 } else {
                     Cover::Burnt
                 }
-            } else if up < 0.7 && !(high > 285.0 && up > 0.6) {
+            } else if up < 0.7 && !(high > 285.0 && up > mix(0.62, 0.42, ramp(285.0, 350.0, high)))
+            {
                 Cover::Rock
             } else if high > 285.0 {
                 Cover::Snow
@@ -297,11 +304,11 @@ impl Land {
                 Cover::Scree
             } else if wood < 300.0
                 || (high < 190.0
-                    && wild + ramp(9.0, 12.0, libm::log2f(wet)) * 0.2 - 0.5 * ramp(150.0, 500.0, z)
-                        > 0.14)
+                    && wild + 0.2 * ramp(0.31, 0.5, damp) - 0.5 * ramp(150.0, 500.0, z) > 0.14)
             {
                 Cover::Forest
-            } else if high > 135.0 {
+            } else if high > 135.0 || p.distance(Vec2::new(670.0, 390.0)) + 110.0 * wild < 385.0 {
+                // High up, and where the heat of the Burn reaches.
                 Cover::Alp
             } else {
                 Cover::Meadow
@@ -355,6 +362,12 @@ impl Land {
         (self.height(x, z) < level).then_some(level)
     }
 
+    /// How much water comes together here, 0..1.
+    pub fn damp(&self, x: f32, z: f32) -> f32 {
+        let (u, v) = ((x - MIN) / SPACING * 0.5, (z - MIN) / SPACING * 0.5);
+        Grid::linear(&self.damp, SIDE / 2 + 1, u, v)
+    }
+
     /// The way a stream runs here, as a unit vector, or zero away from streams.
     pub fn flow(&self, x: f32, z: f32) -> Vec2 {
         let (k, u, v) = Self::cell(x, z);
@@ -388,7 +401,7 @@ impl Land {
     pub fn ray(&self, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
         let mut t = 0.0;
         let mut before = 0.0;
-        while t < max {
+        loop {
             let p = from + dir * t;
             let gap = p.y - self.height(p.x, p.z);
             if gap < 0.0 {
@@ -405,10 +418,12 @@ impl Land {
                 }
                 return Some(hi);
             }
+            if t >= max {
+                return None;
+            }
             before = t;
-            t += (gap * 0.5).clamp(0.25, 12.0);
+            t = (t + (gap * 0.5).clamp(0.25, 12.0)).min(max);
         }
-        None
     }
 }
 

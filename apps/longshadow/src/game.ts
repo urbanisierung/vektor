@@ -1,6 +1,6 @@
 import type { Engine } from "@vektor/engine";
 import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
-import { Button, CommandKind, Flag, flag, Hour, openValley } from "@vektor/longshadow-wasm";
+import { Button, CommandKind, Flag, flag, Hero, Hour, openValley } from "@vektor/longshadow-wasm";
 import { createLand } from "./land";
 import { createPeople } from "./people";
 import { createPlaces } from "./places";
@@ -48,6 +48,11 @@ export async function create(
   const camera = createCamera(engine.camera, valley);
   const down = new Set<string>();
   const params = new URLSearchParams(location.search);
+  if (still) {
+    // `look` turns the camera away from where she goes.
+    look.yaw = (Number(params.get("look") ?? params.get("yaw") ?? 0) * Math.PI) / 180;
+    look.pitch = (Number(params.get("pitch") ?? 0) * Math.PI) / 180;
+  }
   // Until the wheel stands in Haverley: Bram gives lamp, parasol and striker without it.
   valley.command(CommandKind.setFlag, Flag.MILL_WHEEL);
   // A speed test flies on its own: nobody steers, and the world goes on.
@@ -55,6 +60,8 @@ export async function create(
     ? (await import("./bench")).createBench(engine, valley, params)
     : undefined;
   if (bench) session.paused = false;
+  // A still shows the land without anybody's words, unless it asks for them.
+  const tells = !bench && (!still || ["talk", "note", "journal"].some((name) => params.has(name)));
   if (!still && !bench) {
     // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
     canvas.addEventListener("click", () => look.lock());
@@ -92,9 +99,11 @@ export async function create(
     },
     update({ dt, time }) {
       camera.update(sim.floats, look.yaw, look.pitch, dt);
+      // After a lock the view stays where it was.
+      if (sim.floats[Hero.lock]! >= 0) look.yaw = camera.yaw;
       bench?.fly();
       for (const part of parts) part.update(dt, time);
-      if (!bench) story.update(session.paused ? 0 : dt, time);
+      if (tells) story.update(session.paused ? 0 : dt, time);
     },
   };
 }

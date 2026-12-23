@@ -21,7 +21,7 @@ pub mod plants;
 
 use alloc::{boxed::Box, vec::Vec};
 use flags::Flags;
-use foes::Foes;
+use foes::{Arena, Foes, camps::Camp};
 use held::{Held, HeldState};
 use hero::Hero;
 use land::Land;
@@ -32,7 +32,7 @@ use netplay::{
     solid::{self, Field},
 };
 use now::{Near, Now};
-use places::{Bell, PlaceLamp, Spot};
+use places::{Bell, Part, PlaceLamp, Spot, Zone};
 use plants::Plants;
 
 /// Bits of `Input::buttons` (`Button` in packages/longshadow-wasm).
@@ -83,6 +83,22 @@ pub mod cue {
     pub const WAKE: u32 = 15;
     /// A bell. Strength: its index in `Valley::bells`.
     pub const BELL: u32 = 16;
+    /// Her grip slips: little breath is left.
+    pub const SLIP: u32 = 17;
+    /// Wardens. It was held (0), or woke (0.5).
+    pub const FOE_HELD: u32 = 32;
+    /// Health it lost.
+    pub const FOE_HIT: u32 = 33;
+    /// It is sure that somebody is there.
+    pub const FOE_NOTICE: u32 = 34;
+    /// It begins a move, and strikes. Strength: which, see `foes::kinds::moves`.
+    pub const FOE_WIND: u32 = 35;
+    pub const FOE_BLOW: u32 = 36;
+    /// Its works lie open.
+    pub const FOE_OPEN: u32 = 37;
+    pub const FOE_BREAK: u32 = 38;
+    /// A clay ball burst.
+    pub const BOLT: u32 = 39;
 }
 
 /// `command` of the browser module: what menus and talks do to the world.
@@ -96,6 +112,9 @@ pub enum Command {
     Warp(usize),
     /// Light Tam's lamp or cover it.
     Lamp(bool),
+    /// For stills and tests: puts a warden 5 m in front of Tam that looks at her. Bits: 4 of its `Kind`, 4 of `extra`
+    /// (the hour of a bell warden), 8 of its `act`, the rest ticks in it.
+    Put(u32),
 }
 
 impl Command {
@@ -107,6 +126,7 @@ impl Command {
             2 => Self::TurnTo(Hour::from_u8(value.try_into().ok()?)?),
             3 => Self::Warp(value as usize),
             4 => Self::Lamp(value != 0),
+            5 => Self::Put(value),
             _ => return None,
         })
     }
@@ -121,6 +141,10 @@ pub struct Valley {
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
+    pub zones: Vec<Zone>,
+    pub parts: Vec<Part>,
+    pub camps: Vec<Camp>,
+    pub arenas: [Option<Arena>; 6],
 }
 
 impl Valley {
@@ -134,6 +158,10 @@ impl Valley {
             lamps: built.lamps,
             bells: built.bells,
             spots: built.spots,
+            zones: built.zones,
+            parts: built.parts,
+            camps: built.camps,
+            arenas: built.arenas,
             land,
             plants,
         }
@@ -170,8 +198,10 @@ pub struct World {
 impl World {
     /// Lamps, beams and what throws a shadow near Tam.
     pub fn lights(&self, valley: &Valley) -> Lights {
-        const NEAR: f32 = 60.0;
+        // As far as held things go on.
+        const NEAR: f32 = 146.0;
         let mut lights = Lights::default();
+        lights.struck = self.flags.get(flags::HOUR_STRUCK);
         self.hero.light_up(&mut lights);
         self.foes.light_up(&mut lights);
         for lamp in &valley.lamps {
@@ -217,6 +247,12 @@ impl World {
                 }
             }
             Command::Lamp(on) => self.hero.lamp_on = on,
+            Command::Put(bits) => {
+                let (sin, cos) = maths::sin_cos(self.hero.yaw);
+                let at = self.hero.pos - Vec3::new(sin, 0.0, cos) * 5.0;
+                let at = at.with_y(valley.land.height(at.x, at.z));
+                self.foes.stage(bits, at, self.hero.yaw);
+            }
             Command::Warp(place) => {
                 if let Some(p) = map::PLACES.get(place) {
                     let burns = self.hero.lamp_on;
@@ -230,7 +266,7 @@ impl World {
 
 impl Game for World {
     /// Also the version of a save: old ones are refused, so raise it only when `write` changes.
-    const VERSION: u16 = 303;
+    const VERSION: u16 = 304;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = Box<Valley>;
@@ -283,7 +319,13 @@ impl Game for World {
             tick: turn.tick,
         };
         let deed = self.hero.step(&now, turn.inputs[0]);
-        self.foes.step(&now, &mut self.hero);
+        let asks = self.foes.step(&now, &mut self.hero);
+        if let Some(flag) = asks.flag {
+            self.flags.set(flag, true);
+        }
+        if let Some(hour) = asks.turn {
+            self.light.turn(hour);
+        }
         if let Some((mirror, way)) = deed.turn {
             self.held.turn(mirror.into(), way);
         }
@@ -294,6 +336,12 @@ impl Game for World {
             self.flags.set(flag, true);
         }
         self.ring(valley);
+        let deeds = &mut places::Deeds {
+            hero: &self.hero,
+            held: &mut self.held,
+            flags: &mut self.flags,
+        };
+        places::step(valley, deeds);
     }
     /// Never online.
     fn predict(&mut self, _: &Self::Level, _: usize, _: Input, _: u32) {}
@@ -341,6 +389,7 @@ impl Game for World {
             });
         };
         hero::cues(&old.hero, &new.hero, &mut push);
+        foes::cues(&old.foes, &new.foes, &mut push);
         if new.light.turning() && !old.light.turning() {
             push(cue::TURN, 255, new.hero.pos, f32::from(new.light.to as u8));
         }
