@@ -5,10 +5,11 @@ import { generic } from "../apps/generic";
 import { USUAL } from "../apps/programs";
 import { isToolbox, toolbox } from "../apps/toolbox";
 import type { Recorder } from "../control/events";
-import { podAddress } from "../network/addresses";
+import { isMirror, MIRROR, StaticPods } from "../controlplane/static";
+import { nodeAddress, podAddress } from "../network/addresses";
 import type { Resolved } from "../network/network";
 import { badRequest } from "../server/errors";
-import { type Store, uidOf } from "../store/store";
+import { type Change, keyOf, type Store, uidOf } from "../store/store";
 import type { Json } from "../util/json";
 import { quantity } from "../util/quantity";
 import type { Slot, Surroundings } from "./container";
@@ -16,8 +17,9 @@ import { attach, type Medium } from "./disk";
 import { type Mode, modeOf, posting, powerOff, report } from "./health";
 import { Host } from "./host";
 import { type Image, Images } from "./images";
+import { Journal } from "./journal";
 import type { Log } from "./logs";
-import { register, RENEW, renew } from "./node";
+import { join, register, RENEW, renew } from "./node";
 import { EVERY, Pressure } from "./pressure";
 import { pull } from "./pull";
 import { Worker } from "./pod";
@@ -32,6 +34,33 @@ export interface Outside {
   resolve(from: Manifest, host: string): Resolved;
   /** The API as this service account. */
   account(namespace: string, name: string): Api;
+  /** Why the API server does not take what a kubelet writes; undefined while it does. */
+  trouble(): string | undefined;
+  /** What is on the disk of a machine that has just been set up. */
+  furnish(host: Host, address: string, node: Manifest): void;
+}
+
+/** A machine with a kubelet. It stays when somebody deletes its Node. */
+interface Machine {
+  index: number;
+  /** How many addresses it gave away. */
+  used: number;
+  /** Its images. */
+  cached: Set<string>;
+  mode: Mode;
+  posting: boolean;
+  off: boolean;
+  /** The kubelet has something to report. */
+  changed: boolean;
+  /** There is a Node object. */
+  known: boolean;
+  /** When its kubelet registers it again, after the cluster has lost its data. */
+  joins?: number | undefined;
+  /** Whether the kubelet and containerd ran a second ago. */
+  ran: boolean;
+  contained: boolean;
+  statics: StaticPods;
+  journal: Journal;
 }
 
 /** What the images and the system take of a node's disk. */
@@ -54,20 +83,7 @@ export class Kubelet {
   private readonly disks: Disks;
   private readonly workers = new Map<string, Worker>();
   private readonly byAddress = new Map<string, Worker>();
-  /** Per node: its number, how many addresses it gave away, its images. */
-  private readonly nodes = new Map<
-    string,
-    {
-      index: number;
-      used: number;
-      cached: Set<string>;
-      mode: Mode;
-      posting: boolean;
-      off: boolean;
-      /** The kubelet has something to report. */
-      changed: boolean;
-    }
-  >();
+  private readonly nodes = new Map<string, Machine>();
 
   private readonly pressure: Pressure;
   private readonly hosts = new Map<string, Host>();
@@ -85,9 +101,10 @@ export class Kubelet {
       () => this.workers.values(),
       (node) => this.fileSystem(node).used!(),
     );
-    store.listen(({ type, kind, object }) => {
-      if (kind.singular === "pod") this.seePod(type, object);
-      else if (kind.singular === "node") this.seeNode(type, object);
+    store.listen((change) => {
+      const { kind, object } = change;
+      if (kind.singular === "pod") this.seePod(change);
+      else if (kind.singular === "node") this.seeNode(change);
       else if (kind.singular === "configmap" || kind.singular === "secret") {
         const what = kind.singular === "secret" ? "secret" : "configMap";
         for (const w of this.workers.values())
@@ -114,6 +131,10 @@ export class Kubelet {
     return { size, used };
   }
 
+  /** Whether there is, or was, such a machine. */
+  knows(node: string): boolean {
+    return this.nodes.has(node);
+  }
   /** The machine; it outlives the Node object. */
   host(name: string): Host {
     let host = this.hosts.get(name);
@@ -122,22 +143,58 @@ export class Kubelet {
     return host;
   }
 
-  private seeNode(type: string, node: Manifest): void {
+  private online = (): boolean => this.outside.trouble() === undefined;
+
+  private machine(node: Manifest): Machine {
     const { name } = node.metadata;
-    if (type === "DELETED") {
-      this.nodes.delete(name);
-      return;
-    }
-    const known = this.nodes.get(name) ?? {
+    const { store, events, outside } = this;
+    const host = this.host(name);
+    const journal = new Journal(
+      host,
+      () => store.now,
+      events,
+      () => outside.trouble(),
+    );
+    const made: Machine = {
       index: this.nodes.size,
       used: 0,
       cached: new Set(),
-      mode: "fine" as Mode,
+      mode: "fine",
       posting: true,
       off: false,
       changed: false,
+      known: true,
+      ran: true,
+      contained: true,
+      journal,
+      statics: new StaticPods(host, {
+        store,
+        journal,
+        online: () => made.known && this.online(),
+        start: (pod) => this.employ(pod, made, nodeAddress(made.index)),
+      }),
     };
+    outside.furnish(host, nodeAddress(made.index), node);
+    for (const unit of ["containerd", "kubelet"] as const) journal.unit(unit, true);
+    return made;
+  }
+
+  private seeNode({ type, object: node, lost }: Change): void {
+    const { name } = node.metadata;
+    const old = this.nodes.get(name);
+    if (type === "DELETED") {
+      if (!old) return;
+      old.known = false;
+      if (lost) old.joins = this.store.now + 2 + old.index;
+      return;
+    }
+    const known = old ?? this.machine(node);
+    known.known = true;
+    known.joins = undefined;
     this.nodes.set(name, known);
+    const host = this.host(name);
+    host.follow(node.metadata.annotations);
+    host.capacity = node["status"]?.capacity ?? host.capacity;
     register(this.store, node, known.index);
     const before = { ...known };
     Object.assign(known, { mode: modeOf(node), posting: posting(node), off: powerOff(node) });
@@ -150,29 +207,41 @@ export class Kubelet {
     }
   }
 
-  private seePod(type: string, pod: Manifest): void {
+  private employ(pod: Manifest, machine: Machine, ip: string): Worker {
+    const made = new Worker(pod, ip, this.disks, (w, volumes) => this.around(w, volumes, machine));
+    this.workers.set(uidOf(pod), made);
+    return made;
+  }
+
+  private seePod({ type, object: pod }: Change): void {
+    const node = this.nodes.get(pod["spec"].nodeName);
+    if (isMirror(pod)) {
+      if (type === "ADDED") node?.statics.mirrors.add(keyOf(pod));
+      return;
+    }
     const uid = uidOf(pod);
     const worker = this.workers.get(uid);
     if (type === "DELETED") {
-      worker?.close();
+      if (!worker) return;
+      worker.close();
       this.workers.delete(uid);
-      if (worker) this.byAddress.delete(worker.ip);
+      this.byAddress.delete(worker.ip);
+      node?.journal.loop("REMOVE", "api", pod);
       return;
     }
-    if (worker) worker.see(pod);
-    else {
-      const node = this.nodes.get(pod["spec"].nodeName);
-      if (!node) return;
-      const made = new Worker(pod, podAddress(node.index, node.used++), this.disks, (w, volumes) =>
-        this.around(w, volumes, node.cached),
-      );
-      this.workers.set(uid, made);
+    if (worker) {
+      if (pod.metadata["deletionTimestamp"] && !worker.pod.metadata["deletionTimestamp"])
+        node?.journal.loop("DELETE", "api", pod);
+      worker.see(pod);
+    } else if (node?.known) {
+      node.journal.loop("ADD", "api", pod);
+      const made = this.employ(pod, node, podAddress(node.index, node.used++));
       this.byAddress.set(made.ip, made);
     }
   }
 
-  private around(worker: Worker, volumes: Map<string, Volume>, cached: Set<string>): Surroundings {
-    const { store, events, images, outside } = this;
+  private around(worker: Worker, volumes: Map<string, Volume>, machine: Machine): Surroundings {
+    const { store, images, outside } = this;
     const registry = {
       store,
       images,
@@ -185,9 +254,9 @@ export class Kubelet {
     const node = worker.pod["spec"].nodeName;
     return {
       store,
-      events,
+      events: machine.journal,
       pull: (image) => pull(registry, worker.pod, node, image),
-      cached,
+      cached: machine.cached,
       node,
       volumes,
       world: {
@@ -201,19 +270,21 @@ export class Kubelet {
         catalog: () => images.catalog(),
       },
       target: (slot) => this.target(worker, slot),
-      hostFiles: (path) => this.hostFiles(node, path),
+      host: this.host(node),
+      online: this.online,
+      report: (pod, status) => (worker.fixed ? { ...pod, status } : store.status(pod, status)),
+      gone: (pod) => {
+        if (!worker.fixed) {
+          store.remove(pod);
+          return;
+        }
+        this.workers.delete(uidOf(pod));
+        machine.statics.gone(uidOf(pod));
+      },
       appOf: (image, command) => this.appOf(image, command),
       finds: (process, program) => this.finds(process, program),
       run: (process, argv, stdin) => this.run(process, argv, stdin),
     };
-  }
-
-  private hostFiles(node: string, path: string): Record<string, string> | undefined {
-    const host = this.host(node);
-    const start = path.replace(/\/$/, "");
-    const files = host.files(path);
-    if (files.length === 0) return undefined;
-    return Object.fromEntries(files.map((f) => [f.slice(start.length + 1), host.file(f)!]));
   }
 
   private appOf(image: Image, command: readonly string[] | undefined): App {
@@ -238,24 +309,79 @@ export class Kubelet {
     };
   }
 
+  /** Everything is up already when the game begins. */
+  warm(): void {
+    for (const machine of this.nodes.values()) {
+      machine.statics.boot();
+      machine.statics.step();
+      for (const worker of this.workers.values())
+        if (worker.fixed) {
+          for (const c of worker.pod["spec"].containers) machine.cached.add(c.image);
+          worker.step();
+          for (const slot of worker.slots) slot.warm();
+          worker.step();
+        }
+      if (machine.known) machine.statics.step();
+    }
+  }
+
   step(): void {
+    const { now } = this.store;
+    const online = this.online();
     for (const [name, node] of this.nodes) {
-      const due = this.store.now % RENEW === 1 && node.posting && node.mode !== "dead";
-      if (due) renew(this.store, name);
+      this.units(name, node);
+      if (node.mode === "dead") continue;
+      if (!online) {
+        if (node.posting && now % RENEW === node.index % RENEW) node.journal.offline();
+        continue;
+      }
+      if (node.joins !== undefined && now >= node.joins && node.posting) {
+        node.joins = undefined;
+        node.journal.register();
+        this.store.create(join(this.host(name)));
+      }
+      if (!node.known) continue;
+      if (now % RENEW === 1 && node.posting) renew(this.store, name);
       if (!node.changed) continue;
       node.changed = false;
       report(this.store, this.events, name);
     }
     // Pods come and go while they work.
     for (const worker of this.workers.values()) {
-      const mode = this.modeOf(worker.pod);
-      if (mode === "fine") worker.step();
-      else if (mode === "unmanaged") worker.coast();
+      const node = this.nodes.get(worker.pod["spec"].nodeName);
+      if (!node || (!node.known && !worker.fixed)) continue;
+      if (node.mode === "fine") worker.step();
+      else if (node.mode === "unmanaged") worker.coast();
     }
-    if (this.store.now % EVERY === 0)
+    for (const node of this.nodes.values()) if (node.mode === "fine") node.statics.step();
+    if (online && now % EVERY === 0)
       this.pressure.check(
-        [...this.nodes].filter(([, n]) => n.mode === "fine").map(([name]) => name),
+        [...this.nodes].filter(([, n]) => n.known && n.mode === "fine").map(([name]) => name),
       );
+  }
+
+  /** What systemd says, and what a kubelet does first. */
+  private units(name: string, node: Machine): void {
+    const host = this.host(name);
+    if (!node.known) {
+      node.posting = host.running("kubelet");
+      if (node.mode !== "dead")
+        node.mode = node.posting && host.running("containerd") ? "fine" : "unmanaged";
+    }
+    const contains = host.running("containerd");
+    const { ran, contained } = node;
+    node.ran = node.posting;
+    node.contained = contains;
+    if (node.off) return;
+    const { journal } = node;
+    if (contains !== contained) journal.unit("containerd", contains);
+    else if (host.restarted("containerd")) journal.restarted("containerd");
+    if (node.posting === ran) {
+      if (host.restarted("kubelet")) journal.restarted("kubelet");
+      return;
+    }
+    journal.unit("kubelet", node.posting);
+    if (node.posting) node.statics.boot();
   }
 
   private modeOf(pod: Manifest): Mode | undefined {
@@ -275,7 +401,26 @@ export class Kubelet {
     return this.byAddress.get(ip);
   }
   of(pod: Manifest): Worker | undefined {
-    return this.workers.get(uidOf(pod));
+    return this.workers.get(pod.metadata.annotations?.[MIRROR] ?? uidOf(pod));
+  }
+  /** A program on a machine itself, in a pod with `hostNetwork`; undefined for another address. */
+  onHost(ip: string, port: number, message: Message): Reply | undefined {
+    const [name, node] = [...this.nodes].find(([, n]) => nodeAddress(n.index) === ip) ?? [];
+    if (!node) return undefined;
+    if (node.mode === "dead") return { error: "timeout" };
+    for (const worker of this.workers.values()) {
+      if (!worker.fixed || worker.pod["spec"].nodeName !== name) continue;
+      const reply = this.serve(worker, port, message);
+      if (reply.error !== "refused") return reply;
+    }
+    return { error: "refused" };
+  }
+  address(node: string): string {
+    return nodeAddress(this.nodes.get(node)?.index ?? 0);
+  }
+  /** The power is off. */
+  dead(node: string): boolean {
+    return this.nodes.get(node)?.mode === "dead";
   }
 
   /** A connection that has arrived at the pod. */

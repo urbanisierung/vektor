@@ -12,7 +12,9 @@ export const deprecation = ({ group, kind, deprecation: own }: Kind): string[] =
     ? [own]
     : group === "" && kind === "Endpoints"
       ? ["v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice"]
-      : [];
+      : kind === "ComponentStatus"
+        ? ["v1 ComponentStatus is deprecated in v1.19+"]
+        : [];
 
 /** The pod of an object and where it is in it. */
 export function podOf(object: Manifest): { spec: Json; path: string } | undefined {

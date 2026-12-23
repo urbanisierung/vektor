@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 
 function on(host: string) {
-  const shell = new Shell(cluster, "admin", host, {});
+  const shell = new Shell(cluster, "admin", host, machine(host).env ?? {});
   const { files, programs } = machine(host);
   for (const [path, text] of Object.entries(files))
     shell.files.write(resolvePath(shell.home, path), text);

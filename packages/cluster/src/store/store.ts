@@ -14,6 +14,8 @@ export interface Change {
   kind: Kind;
   object: Manifest;
   old?: Manifest;
+  /** Nobody deleted it: the data of the cluster was replaced. */
+  lost?: boolean;
 }
 
 /** Changes that a watch can ask for again. */
@@ -33,6 +35,13 @@ export const controllerOf = (object: Manifest): Json | undefined =>
 const refOf = ({ singular, namespaced }: Kind, { metadata: { namespace, name } }: Manifest): Ref =>
   namespaced ? `${namespace}/${singular}/${name}` : `${singular}/${name}`;
 
+/** What others need comes first. */
+const rank = (o: Manifest): number => {
+  const at = ["CustomResourceDefinition", "Namespace", "Node"].indexOf(o.kind);
+  return at < 0 ? 3 : at;
+};
+const identity = (o: Manifest): string => `${o.apiVersion}/${o.kind}/${keyOf(o)}/${uidOf(o)}`;
+
 export class Store {
   readonly kinds = new Kinds();
   revision = 0;
@@ -47,8 +56,40 @@ export class Store {
   private readonly listeners = new Set<(change: Change) => void>();
   private pending: Change[] | null = null;
 
+  private replacing = false;
+
   constructor(random: Random) {
     this.random = random;
+  }
+
+  /**
+   * Another database: afterwards there is what `objects` says, and nothing else. The revisions go on
+   * from where they are, `bump` higher.
+   */
+  replace(objects: readonly Manifest[], bump = 0): void {
+    if (bump > 0) {
+      this.revision += bump;
+      this.changes = [];
+    }
+    const wanted = new Set(objects.map(identity));
+    const mine = this.kinds.all().flatMap((k) => this.list(k.singular));
+    this.replacing = true;
+    try {
+      for (const o of mine.toSorted((a, b) => rank(b) - rank(a)))
+        if (!wanted.has(identity(o))) this.remove(o);
+      for (const o of objects.toSorted((a, b) => rank(a) - rank(b))) {
+        const next = { ...o, metadata: { ...o.metadata } };
+        const kind = this.kindOf(next);
+        const old = this.get(kind.singular, next.metadata.namespace, next.metadata.name);
+        if (!old) this.commit("ADDED", kind, next);
+        else {
+          next.metadata["resourceVersion"] = old.metadata["resourceVersion"];
+          if (!equal(next, old)) this.commit("MODIFIED", kind, next, old);
+        }
+      }
+    } finally {
+      this.replacing = false;
+    }
   }
 
   get(kind: string, namespace: string | undefined, name: string): Manifest | undefined {
@@ -170,7 +211,14 @@ export class Store {
         mine.set(ref, object);
       }
     }
-    const change: Change = { revision, type, kind, object, ...(old && { old }) };
+    const change: Change = {
+      revision,
+      type,
+      kind,
+      object,
+      ...(old && { old }),
+      ...(this.replacing && { lost: true }),
+    };
     this.changes.push(change);
     if (this.changes.length > 2 * KEPT) this.changes = this.changes.slice(-KEPT);
     this.tell(change);

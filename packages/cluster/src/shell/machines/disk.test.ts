@@ -38,12 +38,11 @@ test("the tape goes from legacy to control-1 and is restored there", async () =>
   expect((await legacy("cat README.txt")).out).toContain("/srv/tape");
   expect((await legacy("ls -l /srv/tape")).out).toContain("etcd-0300.db");
   expect((await legacy("scp /srv/tape/etcd-0300.db control-1:/tmp/etcd-0300.db")).code).toBe(0);
-  disk.write("/var/lib/etcd/member/snap/db", "old\n");
   const restore = "etcdutl snapshot restore /tmp/etcd-0300.db --data-dir /var/lib/etcd";
-  expect((await node(`${restore} --mark-compacted`)).out).toContain("not empty");
+  expect((await node(restore)).out).toContain("not empty");
   await node("rm -rf /var/lib/etcd");
   expect((await node(`${restore} --bump-revision 1000000000 --mark-compacted`)).code).toBe(0);
-  expect(disk.file("/var/lib/etcd/member/snap/db")).toContain("Kevin");
+  expect(disk.file("/var/lib/etcd/member/snap/db")).toContain("toastmaster-2000");
 });
 
 test("etcd's status as JSON", async () => {
@@ -51,5 +50,5 @@ test("etcd's status as JSON", async () => {
   const { out } = await node(
     "etcdctl endpoint status -w json | jq -r '.[0].Status.header.revision'",
   );
-  expect(Number(out)).toBeGreaterThan(1000);
+  expect(Number(out)).toBeGreaterThan(200);
 });

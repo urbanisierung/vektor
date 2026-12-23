@@ -43,8 +43,9 @@ export function list(
   namespace: string | undefined,
   r: Request,
   convert: Convert = (o) => [...o],
+  objects = store.list(kind.singular, namespace),
 ): Response {
-  const all = store.list(kind.singular, namespace).filter(filter(r.query)).toSorted(byKey);
+  const all = objects.filter(filter(r.query)).toSorted(byKey);
   const from = Number(r.query.get("continue") ?? 0);
   const limit = Number(r.query.get("limit") ?? 0) || Infinity;
   const items = convert(all.slice(from, from + limit));

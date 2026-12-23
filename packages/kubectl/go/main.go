@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"os"
 
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -22,6 +23,14 @@ func main() {
 		WithDiscoveryQPS(50).
 		WithWarningPrinter(streams).
 		WithWrapConfigFn(func(c *rest.Config) *rest.Config {
+			if len(c.CertData) == 0 && c.CertFile != "" {
+				c.CertData, _ = os.ReadFile(c.CertFile)
+			}
+			// There is no TLS on the way: the certificate goes along as a token instead.
+			if len(c.CertData) > 0 && c.BearerToken == "" {
+				c.BearerToken = "certificate." + base64.StdEncoding.EncodeToString(c.CertData)
+			}
+			c.TLSClientConfig = rest.TLSClientConfig{}
 			c.Wrap(host.Transport)
 			c.QPS = -1
 			// Not protobuf: bodies cross to JavaScript as text.

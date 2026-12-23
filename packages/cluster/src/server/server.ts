@@ -1,6 +1,7 @@
 /** The API server: from an HTTP request to what kubectl reads. */
 import type { HttpReply } from "@vektor/kubectl";
 import type { Manifest } from "../api";
+import { CERTIFICATE, userOfCertificate } from "../controlplane/pki";
 import { AGGREGATED, discover } from "../discovery/discovery";
 import { openapi } from "../discovery/openapi";
 import { loadSchemas } from "../discovery/schemas";
@@ -40,6 +41,18 @@ const VERSION = {
   platform: "linux/amd64",
 };
 
+/** What stands before the API server and behind it: its own process, and its etcd. */
+export interface Gate {
+  /** Why nobody answers; undefined when somebody does. */
+  offline(): string | undefined;
+  /** Why a request for objects fails. */
+  failure(writes: boolean): StatusError | undefined;
+  /** etcd did not take a write. */
+  refused(why: string): void;
+  health(path: string): { code: number; text: string };
+  statuses(): Manifest[];
+}
+
 interface Target {
   kind: Kind;
   namespace: string | undefined;
@@ -49,8 +62,18 @@ interface Target {
 
 export class Server {
   private readonly services: Services;
-  constructor(services: Services) {
+  private readonly gate: Gate;
+  /** What somebody still reads. */
+  private pipes: Pipe[] = [];
+
+  constructor(services: Services, gate: Gate) {
     this.services = services;
+    this.gate = gate;
+  }
+
+  /** The process is gone: no watch goes on. */
+  hangUp(): void {
+    for (const pipe of this.pipes.splice(0)) pipe.end();
   }
 
   async request(
@@ -59,13 +82,18 @@ export class Server {
     headers: Record<string, string>,
     body: string,
   ): Promise<HttpReply> {
+    const offline = this.gate.offline();
+    if (offline) throw new Error(offline);
     // The schemas come when first needed; `handle` stays synchronous.
     if (uri.startsWith("/openapi/v3/") || /^(POST|PUT|PATCH)$/.test(method)) await loadSchemas();
     const { code, type, body: reply, warnings: said } = this.handle(method, uri, headers, body);
     const more = said?.length
       ? { headers: { warning: said.map((w) => `299 - ${JSON.stringify(w)}`).join(", ") } }
       : {};
-    if (reply instanceof Pipe) return { status: code, type, body: reply.body, ...more };
+    if (reply instanceof Pipe) {
+      this.pipes = [...this.pipes.filter((p) => !p.ended), reply];
+      return { status: code, type, body: reply.body, ...more };
+    }
     const pipe = new Pipe();
     pipe.write(typeof reply === "string" ? reply : JSON.stringify(reply));
     pipe.end();
@@ -97,6 +125,11 @@ export class Server {
   /** `--as` and `--as-group`: for those who may. */
   private userOf(headers: Record<string, string>): User {
     const bearer = headers["authorization"]?.replace(/^Bearer /i, "").trim() ?? "";
+    if (bearer.startsWith(CERTIFICATE)) {
+      const known = userOfCertificate(atob(bearer.slice(CERTIFICATE.length)));
+      if (!known) throw new StatusError(401, "Unauthorized", "Unauthorized");
+      return { name: known.name, groups: [...known.groups, "system:authenticated"] };
+    }
     const user = userOf(isJwt(bearer) ? verify(this.services.store, bearer) : bearer);
     const name = headers["impersonate-user"];
     if (!name) return user;
@@ -122,7 +155,11 @@ export class Server {
         "the body of the request was in an unknown format - accepted media types include: application/json",
       );
     if (path === "/version") return json(VERSION);
-    if (/^\/(healthz|livez|readyz)(\/|$)/.test(path)) return text("ok");
+    if (/^\/(healthz|livez|readyz)(\/|$)/.test(path)) {
+      const { code, text: body } = this.gate.health(`${path}?${r.query.toString()}`);
+      if (code === 404) throw new StatusError(404, "NotFound", "404 page not found");
+      return text(body, code);
+    }
     if (r.user.name === "system:anonymous")
       throw new StatusError(
         403,
@@ -166,6 +203,13 @@ export class Server {
       return this.known(metrics(store, kubelet, path, r.query));
     }
     const target = this.target(path);
+    if (target.kind.singular === "componentstatus") return this.statuses(target, r);
+    const trouble = this.gate.failure(this.writes(target, r));
+    if (trouble) {
+      this.allow(r.user, r.method === "GET" ? "get" : "update", target);
+      this.gate.refused(trouble.message);
+      throw trouble;
+    }
     const { objects } = this.services;
     objects.user = r.user.name;
     objects.warnings = [];
@@ -179,6 +223,31 @@ export class Server {
         ...this.grumbles(reply, r),
       ];
     return reply;
+  }
+
+  /** Whether etcd has to take something in. A delete frees room, unless it only marks the object. */
+  private writes({ kind, namespace, name }: Target, r: Request): boolean {
+    if (r.method === "GET" || r.query.get("dryRun") === "All") return false;
+    if (r.method !== "DELETE") return true;
+    if (kind.singular === "namespace") return true;
+    if (kind.singular === "pod") return !/gracePeriodSeconds"?[:=]0/.test(r.body);
+    const { store } = this.services;
+    const found = name
+      ? [store.get(kind.singular, namespace, name)]
+      : store.list(kind.singular, namespace);
+    return found.some((o) => (o?.metadata["finalizers"] as string[] | undefined)?.length);
+  }
+
+  private statuses(target: Target, r: Request): Response {
+    const { store } = this.services;
+    const all = this.gate.statuses();
+    this.allow(r.user, target.name ? "get" : "list", target);
+    const one = all.find((o) => o.metadata.name === target.name);
+    if (target.name && !one) throw notFound(target.kind, target.name);
+    const reply = one
+      ? getOne(store, target.kind, one, r)
+      : list(store, target.kind, undefined, r, undefined, all);
+    return { ...reply, warnings: deprecation(target.kind) };
   }
 
   /** About the object that was written, which is the reply. */
