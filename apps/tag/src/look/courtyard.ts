@@ -429,11 +429,11 @@ export function createCourtyard(engine: Engine, solids: Float32Array, look: Mate
   const l = Math.hypot(...sun);
   environment.sun.direction = [sun[0] / l, sun[1] / l, sun[2] / l];
   environment.sun.color = [3.2, 2.65, 1.95];
-  environment.exposure = 3; // until the engine meters daylight
+  environment.exposure = 1;
   environment.sky = 3.2;
   environment.rain = 0;
   environment.wetness = 0.7; // it rained in the morning
-  environment.fogColor = [0.16, 0.18, 0.21];
+  environment.fogColor = [0, 0, 0]; // the haze takes its light from the sun and the sky
   environment.fogDensity = 0.0015;
   lampSpots().forEach(([x, y, z], i) =>
     setLight(lights, i, {
@@ -446,6 +446,7 @@ export function createCourtyard(engine: Engine, solids: Float32Array, look: Mate
       outer: 1.35,
     }),
   );
+  engine.setLightVolume({ min: [-HALF, 0, -HALF], max: [HALF, 14, HALF] });
   engine.setReflectionProbes([
     { position: [0, 4.5, 1], min: [-24, 0, -17], max: [24, 14, 24] },
     { position: [-4, 1.4, -20.5], min: [-24, 0, -24], max: [24, 2.5, -17] },
