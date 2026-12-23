@@ -376,7 +376,7 @@ impl Match {
         }
         if (1..=EXIT_TICKS).contains(&self.ticks_left) && self.ticks_left.is_multiple_of(EXIT_EVERY)
         {
-            let shut = (1u8 << EXITS.len()) - 1 & !((1u8 << self.exit) >> 1);
+            let shut = ((1u8 << EXITS.len()) - 1) & !((1u8 << self.exit) >> 1);
             self.exit = pick(world.tick, shut).trailing_zeros() as u8 + 1;
         }
 

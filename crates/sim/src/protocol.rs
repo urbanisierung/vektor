@@ -129,11 +129,11 @@ impl Reader<'_> {
     fn u32(&mut self) -> Option<u32> {
         self.take().map(u32::from_le_bytes)
     }
-    /// Rejects NaN and infinity: they would poison the sim.
+    /// Rejects NaN, infinity and numbers no car reaches: they would poison the sim.
     fn f32(&mut self) -> Option<f32> {
         self.take()
             .map(f32::from_le_bytes)
-            .filter(|f| f.is_finite())
+            .filter(|f| f.abs() < 1e5)
     }
     fn vec3(&mut self) -> Option<Vec3> {
         Some(Vec3::new(self.f32()?, self.f32()?, self.f32()?))
@@ -283,7 +283,8 @@ pub fn decode(bytes: &[u8]) -> Option<Packet> {
                 let car = &mut s.cars[i];
                 car.active = true;
                 car.pos = r.vec3()?;
-                car.rot = Quat::from_xyzw(r.f32()?, r.f32()?, r.f32()?, r.f32()?);
+                car.rot = Some(Quat::from_xyzw(r.f32()?, r.f32()?, r.f32()?, r.f32()?))
+                    .filter(|q| (0.5..2.0).contains(&q.length_squared()))?;
                 car.vel = r.vec3()?;
                 car.ang_vel = r.vec3()?;
                 car.steer = r.f32()?;
@@ -405,6 +406,9 @@ mod tests {
         let mut buf = [0; MAX_PACKET];
         let n = encode(&full_snapshot(), &mut buf);
         buf[44..48].copy_from_slice(&f32::NAN.to_le_bytes());
+        assert_eq!(decode(&buf[..n]), None);
+        // Finite, but squaring it is not.
+        buf[44..48].copy_from_slice(&1e30f32.to_le_bytes());
         assert_eq!(decode(&buf[..n]), None);
         assert_eq!(decode(&[0x02, 0, 0, 0, 0, 0, 0, 0, 0, 9]), None);
         assert_eq!(decode(&[0x81, 1, 0, 8, 0, 0, 0, 0]), None);
