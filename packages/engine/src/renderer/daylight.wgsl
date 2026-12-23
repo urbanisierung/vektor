@@ -24,6 +24,11 @@ struct Daylight {
   land_centre: vec2f,
   land_axis: vec2f,
   land_size: f32,
+  night: f32, // `environment.night`
+  // Wide worlds: air that thins with height, and mist near the ground. See `aerial`.
+  haze_from: f32,
+  haze: f32, // per metre at height 0
+  mist: vec3f, // per metre up to a height, that height, metres over which it thins above
 }
 @group(0) @binding(10) var<uniform> day: Daylight;
 @group(0) @binding(11) var sun_maps: texture_depth_2d_array; // reversed
@@ -122,32 +127,44 @@ fn sun_cascade(cascade: u32, at: vec3f, normal: vec3f, uv0: vec2f) -> vec3f {
 }
 
 // Beyond the maps: the land and what stands on it as one height field, see sunland.wgsl.
-fn land_shadow(p: vec3f) -> f32 {
+// x: with everything on it, y: the bare ground, which is not in the maps.
+fn land_shadow(p: vec3f) -> vec2f {
   if day.land_size == 0.0 {
-    return 1.0;
+    return vec2f(1.0);
   }
   let away = p.xz - day.land_centre;
   let across = vec2f(-day.land_axis.y, day.land_axis.x);
   let side = f32(textureDimensions(sun_sheets).x);
   let at = (vec2f(dot(away, day.land_axis), dot(away, across)) / day.land_size + 0.5) * side - 0.5;
   if any(at < vec2f(0.0)) || any(at > vec2f(side - 2.0)) {
-    return 1.0;
+    return vec2f(1.0);
   }
   let base = vec2u(at);
   let f = fract(at);
   // Compared first and filtered then, or the edges would lie where heights are mixed.
-  var lit = 0.0;
+  var lit = vec2f(0.0);
   for (var i = 0u; i < 4u; i++) {
     let corner = vec2u(i & 1u, i >> 1u);
-    let edge = textureLoad(sun_sheets, base + corner, 0, 0).rg;
+    let edge = textureLoad(sun_sheets, base + corner, 0, 0);
     let w = mix(1.0 - f, f, vec2f(corner));
-    lit += w.x * w.y * saturate((p.y - edge.x) / max(edge.y - edge.x, 0.3));
+    lit += w.x * w.y * saturate((p.y - edge.xz) / max(edge.yw - edge.xz, vec2f(0.3)));
   }
   return lit;
 }
 
 // How much of the sun reaches p, per colour. A zero normal means no surface: one tap.
 fn sun_shadow(p: vec3f, normal: vec3f) -> vec3f {
+  if day.land_size > 0.0 {
+    let land = land_shadow(p);
+    if land.y == 0.0 {
+      return vec3f(0.0);
+    }
+    return land.y * sun_shadow_maps(p, normal, land.x / land.y);
+  }
+  return sun_shadow_maps(p, normal, 1.0);
+}
+// `beyond`: what holds outside the maps.
+fn sun_shadow_maps(p: vec3f, normal: vec3f, beyond: f32) -> vec3f {
   for (var i = 0u; i < day.cascades; i++) {
     let uv = sun_uv(i, p);
     let inside = sun_inside(uv);
@@ -162,7 +179,7 @@ fn sun_shadow(p: vec3f, normal: vec3f) -> vec3f {
       if day.land_size == 0.0 {
         return near;
       }
-      return mix(vec3f(land_shadow(p)), near, (inside - 0.01) / 0.04);
+      return mix(vec3f(beyond), near, (inside - 0.01) / 0.04);
     }
     let next = sun_uv(i + 1u, p);
     if sun_inside(next) < 0.01 {
@@ -170,7 +187,7 @@ fn sun_shadow(p: vec3f, normal: vec3f) -> vec3f {
     }
     return mix(sun_cascade(i + 1u, p, normal, next), near, (inside - 0.01) / 0.04);
   }
-  return vec3f(land_shadow(p));
+  return vec3f(beyond);
 }
 
 // For points in the air (fog, smoke).

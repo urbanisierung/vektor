@@ -79,6 +79,8 @@ export async function createEngine({
     rain: 1,
     night: 0,
     clouds: 0.35,
+    drift: [0, 0],
+    mist: { density: 0, height: 0, depth: 10 },
     wind: [2, 1],
   };
   const daylight = createDaylight(device);

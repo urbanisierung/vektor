@@ -23,9 +23,15 @@ export const Day = {
   landCentre: 88,
   landAxis: 90,
   landSize: 92,
+  night: 93,
+  /** Where the haze begins, metres from the camera. */
+  hazeFrom: 94,
+  haze: 95,
+  /** Density, height, depth. */
+  mist: 96,
 } as const;
 export const MAX_CASCADES = 4;
-const WORDS = 96;
+const WORDS = 100;
 
 export type Daylight = ReturnType<typeof createDaylight>;
 

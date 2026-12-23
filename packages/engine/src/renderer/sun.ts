@@ -223,11 +223,11 @@ export function createSun(
     data[Day.scales + i * 4 + 1] = range;
   };
 
-  /** Everything opaque that casts over the rectangle in `values`; what has pipelines of its own if `drawers`. */
+  const casts = (d: Drawer, at: number): boolean => at >= 0 && !(wide && d.ground);
+  /** Everything opaque that casts over the rectangle in `values`; drawers only for a cascade `at`. */
   const drawView = (
     frame: Frame,
     { desc, buffer, group, list, values }: ReturnType<typeof createView>,
-    drawers: readonly Drawer[],
     at: number,
   ): void => {
     device.queue.writeBuffer(buffer, 0, values);
@@ -242,7 +242,8 @@ export function createSun(
     viewProj[15] = 1;
     list.setView(0, viewProj, camera.position, CASTS | BatchFlag.opaque, 0, false);
     list.record(frame.encoder, 1);
-    for (const d of drawers) d.sun?.cull(frame.encoder, at, values, camera.position);
+    for (const d of scene.drawers)
+      if (casts(d, at)) d.sun?.cull(frame.encoder, at, values, camera.position);
     Object.assign(desc, frame.timestamps(desc.label!));
     const pass = frame.encoder.beginRenderPass(desc);
     pass.setPipeline(maps!.pipeline);
@@ -250,12 +251,12 @@ export function createSun(
     pass.setBindGroup(2, group);
     list.draw(pass);
     stats.drawCalls++;
-    for (const d of drawers) d.sun?.draw(pass, at);
+    for (const d of scene.drawers) if (casts(d, at)) d.sun?.draw(pass, at);
     pass.end();
   };
   /** What touches the cascade, however far towards the sun. */
   const drawCascade = (frame: Frame, i: number, glazed: boolean): void => {
-    drawView(frame, maps!.cascades[i]!, scene.drawers, i);
+    drawView(frame, maps!.cascades[i]!, i);
     if (!glazed) return;
     const { group } = maps!.cascades[i]!;
     const panes = glass!.cascades[i]!;
@@ -294,7 +295,7 @@ export function createSun(
       stacked = scene.boundsVersion;
       above ??= createView(shade.top, "sun above", "land above");
       shade.rows(above.values, box[1]!, box[4]!);
-      drawView(frame, above, [], 0);
+      drawView(frame, above, -1);
     }
     if (restack || turns.sweep)
       shade.record(

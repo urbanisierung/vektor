@@ -406,7 +406,7 @@ impl Land {
                 return Some(hi);
             }
             before = t;
-            t += (gap * 0.5).clamp(0.25, 12.0);
+            t += (gap * 0.5).clamp(0.25, 40.0);
         }
         None
     }

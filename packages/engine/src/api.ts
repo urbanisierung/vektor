@@ -276,11 +276,18 @@ export interface Environment {
   rain: number;
   /**
    * 0 day, 1 night: stars and a moon. `sun` is then the moon, and `sky` is the brightness of its sky.
-   * Default 0. Not done yet.
+   * Default 0.
    */
   night: number;
-  /** Part of the sky that clouds cover, 0..1; they drift and darken the land. Default 0.35. Not done yet. */
+  /** How much of the sky clouds cover, 0..1. With a terrain they darken the land. Default 0.35. */
   clouds: number;
+  /** How far the clouds have moved, x and z in metres. Every change bakes the sky anew: let them stand. */
+  drift: [number, number];
+  /**
+   * With a terrain: mist of `density` per metre up to `height`, thinning over `depth` metres above it. It adds to
+   * `fogDensity`, which is then the haze of the whole land and thins over 300 m. Default none.
+   */
+  mist: { density: number; height: number; depth: number };
   /** Where the wind blows to, x and z, metres per second. */
   wind: [number, number];
 }

@@ -11,7 +11,7 @@ pub const TURN: u8 = 180;
 /// How far a lamp wakes held things, metres.
 pub const LAMP: f32 = 6.0;
 /// Shade from farther away than this is not looked for.
-const FAR: f32 = 700.0;
+const FAR: f32 = 1600.0;
 
 /// `Hour` in packages/longshadow-wasm.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -95,7 +95,7 @@ impl Light {
         sun.y > 0.02
             && valley.field.shapes().ray(p, sun, FAR, |_| false).is_none()
             && valley.land.ray(p + Vec3::Y * 0.3, sun, FAR).is_none()
-            && !valley.plants.shade(p, sun)
+            && !valley.plants.shade(&valley.land, p, sun, FAR)
     }
 
     pub fn write(&self, w: &mut Writer<'_>) {

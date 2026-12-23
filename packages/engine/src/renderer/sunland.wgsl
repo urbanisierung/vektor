@@ -1,7 +1,7 @@
 // Shade over a whole land, for what lies beyond the shadow maps. In a wide world this rgba16float array
 // takes the place of the glass in `sun_sheets`:
 // layer 0: columns run towards the sun, see `land_shadow` in daylight.wgsl. Per texel the height below which
-//   nothing of the sun is seen, and the height above which all of it is.
+//   nothing of the sun is seen, and the height above which all of it is; then both for the bare ground.
 // layer 1: x and z over the terrain, its first sample at 0 and its last at 1: height of the ground with
 //   what stands on it, height of the ground.
 struct Params {
@@ -57,20 +57,17 @@ fn sweep(@builtin(global_invocation_id) id: vec3u) {
   let across = vec2f(-params.axis.y, params.axis.x);
   let extent = f32(textureDimensions(ground).x - 1u) * params.spacing;
   let row = params.centre + across * ((f32(id.x) + 0.5) * texel - 0.5 * params.size);
-  var dark = NOTHING;
-  var lit = NOTHING;
+  let rise = vec4f(params.rise_dark, params.rise_lit, params.rise_dark, params.rise_lit);
+  var line = vec4f(NOTHING);
   for (var i = side; i > 0u; i--) {
     let column = i - 1u;
     let xz = row + params.axis * ((f32(column) + 0.5) * texel - 0.5 * params.size);
-    dark -= texel * params.rise_dark;
-    lit -= texel * params.rise_lit;
+    line -= texel * rise;
     // Before the texel's own height: nothing shades itself.
-    textureStore(out, vec2u(column, id.x), vec4f(dark, max(lit, dark), 0.0, 0.0));
+    textureStore(out, vec2u(column, id.x), line);
     let uv = (xz - params.origin) / extent;
     if all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0)) {
-      let height = textureSampleLevel(both, smooth_clamp, uv, 0.0).r;
-      dark = max(dark, height);
-      lit = max(lit, height);
+      line = max(line, textureSampleLevel(both, smooth_clamp, uv, 0.0).rrgg);
     }
   }
 }

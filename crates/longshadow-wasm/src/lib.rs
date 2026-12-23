@@ -114,7 +114,7 @@ pub extern "C" fn ray(x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, max: f3
 pub extern "C" fn sunlit(x: f32, y: f32, z: f32) -> u32 {
     with(|s| {
         let (valley, light) = (&s.client.level, s.client.game.light);
-        u32::from(light.lit(valley, Vec3::new(x, y, z), None))
+        u32::from(light.lit(valley, Vec3::new(x, y, z), &[]))
     })
 }
 
