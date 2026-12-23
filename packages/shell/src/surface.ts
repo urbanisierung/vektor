@@ -5,7 +5,8 @@ const mip = (texture: GPUTexture, level: number): GPUTextureView =>
   texture.createView({ dimension: "2d-array", baseMipLevel: level, mipLevelCount: 1 });
 
 /**
- * Fills the surface arrays in compute from the game's `paint` function. GPU work only, one submit.
+ * Fills the surface arrays in compute from the game's `paint` function. GPU work only, a submit per layer: a system stops
+ * a graphics card that is busy with one for seconds.
  * `paint` is WGSL, see surface.wgsl; `sizes` are the metres one repeat of each layer covers.
  * Tangent normals: x along +u, y along +v; walls are meant to be sampled with v = world +Y.
  */
@@ -56,8 +57,44 @@ const SIZE = array<f32, ${LAYERS}>(${sizes.map((s) => s.toFixed(4)).join()});
   const pipeline = (entryPoint: string): GPUComputePipeline =>
     device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
 
+  const generate = pipeline("generate");
+  const across = Math.ceil(size / 8);
+  const numbers = Array.from({ length: LAYERS }, (_, layer) => {
+    const number = device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(number, 0, new Uint32Array([layer]));
+    const target = (texture: GPUTexture): GPUTextureView =>
+      texture.createView({
+        dimension: "2d-array",
+        baseMipLevel: 0,
+        mipLevelCount: 1,
+        baseArrayLayer: layer,
+        arrayLayerCount: 1,
+      });
+    const painting = device.createCommandEncoder({ label: "surface textures" });
+    const pass = painting.beginComputePass({ label: "surface textures" });
+    pass.setPipeline(generate);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: generate.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: target(encoded) },
+          { binding: 1, resource: target(props) },
+          { binding: 6, resource: { buffer: number } },
+        ],
+      }),
+    );
+    pass.dispatchWorkgroups(across, across);
+    pass.end();
+    device.queue.submit([painting.finish()]);
+    return number;
+  });
+
   const encoder = device.createCommandEncoder({ label: "surface textures" });
-  const pass = encoder.beginComputePass();
+  const pass = encoder.beginComputePass({ label: "surface textures" });
   const run = (p: GPUComputePipeline, views: [number, GPUTextureView][], width: number): void => {
     pass.setPipeline(p);
     pass.setBindGroup(
@@ -71,14 +108,6 @@ const SIZE = array<f32, ${LAYERS}>(${sizes.map((s) => s.toFixed(4)).join()});
     pass.dispatchWorkgroups(groups, groups, LAYERS);
   };
 
-  run(
-    pipeline("generate"),
-    [
-      [0, mip(encoded, 0)],
-      [1, mip(props, 0)],
-    ],
-    size,
-  );
   run(
     pipeline("derive"),
     [
@@ -113,5 +142,6 @@ const SIZE = array<f32, ${LAYERS}>(${sizes.map((s) => s.toFixed(4)).join()});
   device.queue.submit([encoder.finish()]);
   encoded.destroy();
   props.destroy();
+  for (const number of numbers) number.destroy();
   return { albedo, surface };
 }

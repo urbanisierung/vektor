@@ -36,7 +36,8 @@ export async function create(
 ): Promise<GameParts> {
   const valley = openValley(sim);
   const story = createStory(sim, valley, undefined, still);
-  createSurfaces(engine);
+  const texels = new URLSearchParams(location.search).get("texels");
+  createSurfaces(engine, texels ? Number(texels) : undefined); // `?texels=64`: a quick still
   const parts: Part[] = [
     createSky(engine, sim),
     createLand(engine, valley),
