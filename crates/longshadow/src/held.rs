@@ -68,6 +68,8 @@ pub struct Held {
     pub sets: Option<u16>,
     /// Driven: goes on while that one (its index) does, in the light or not.
     pub by: Option<u16>,
+    /// How the page draws it, `Look` in packages/longshadow-wasm: 0 plain, below 64 the western places, below 128 the eastern.
+    pub look: u8,
 }
 
 impl Held {
@@ -82,6 +84,7 @@ impl Held {
             needs: None,
             sets: None,
             by: None,
+            look: 0,
         }
     }
     pub const fn yaw(self, yaw: f32) -> Self {
@@ -107,6 +110,9 @@ impl Held {
             by: Some(index),
             ..self
         }
+    }
+    pub const fn look(self, look: u8) -> Self {
+        Self { look, ..self }
     }
     /// Whether p is inside the box round `at`.
     pub fn holds(&self, p: Vec3) -> bool {

@@ -12,6 +12,7 @@ import {
   LAYOUT,
   LIGHT_AT,
   openValley,
+  PartKind,
   Place,
   World,
 } from "./index";
@@ -66,6 +67,15 @@ test("both sides know the same flags", async () => {
     Number(m[2]),
   ]);
   expect(Object.fromEntries(found)).toEqual(Flag);
+});
+
+test("both sides know the same parts", async () => {
+  const rust = await readFile(file("../../../crates/longshadow/src/places/kit.rs"), "utf8");
+  const found = [...rust.matchAll(/pub const (\w+): u8 = (\d+);/g)].map((m) => [
+    m[1]!.toLowerCase(),
+    Number(m[2]),
+  ]);
+  expect(PartKind).toMatchObject(Object.fromEntries(found));
 });
 
 test("the browser computes the same bits as native code", async () => {
