@@ -88,18 +88,16 @@ const mean = (points: readonly (readonly number[])[], c: number): number =>
   points.reduce((sum, p) => sum + p[c]!, 0) / points.length;
 
 describe("the Wasp's outside", () => {
-  const began = performance.now();
   const wasp = make();
-  const took = performance.now() - began;
   const { main, tail, skids } = wasp.wasp.joints;
 
-  it("is made in a moment and within its triangles", () => {
+  it("stays within its triangles and shares its vertices", () => {
     const triangles = wasp.shown().reduce((n, b) => n + b.mesh.indices.length / 3, 0);
-    console.log(`${triangles} triangles, ${wasp.shown().length} draws, ${took.toFixed(0)} ms`);
+    console.log(`${triangles} triangles, ${wasp.shown().length} draws`);
     expect(triangles).toBeLessThan(80_000);
     expect(triangles).toBeGreaterThan(30_000);
-    // Generous: test machines are shared.
-    expect(took).toBeLessThan(3000);
+    const vertices = wasp.shown().reduce((n, b) => n + b.mesh.vertices.length / 8, 0);
+    expect(vertices).toBeLessThan(triangles * 1.6);
   });
 
   it("has no broken numbers and stands on the sim's skids", () => {

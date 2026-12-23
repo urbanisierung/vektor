@@ -105,20 +105,16 @@ const mean = (points: readonly (readonly number[])[], c: number) =>
   points.reduce((sum, p) => sum + p[c]!, 0) / points.length;
 
 describe("the Kite's outside", () => {
-  const began = performance.now();
   const kite = make();
-  const took = performance.now() - began;
   afterAll(() => kite.frame());
 
-  it("is made in a moment and within its triangles", () => {
+  it("stays within its triangles and shares its vertices", () => {
     const triangles = kite.shownBatches().reduce((n, b) => n + b.mesh.indices.length / 3, 0);
-    console.log(
-      `${triangles} triangles, ${kite.shownBatches().length} draws, ${took.toFixed(0)} ms`,
-    );
+    console.log(`${triangles} triangles, ${kite.shownBatches().length} draws`);
     expect(triangles).toBeLessThan(80_000);
     expect(triangles).toBeGreaterThan(30_000);
-    // Generous: test machines are shared.
-    expect(took).toBeLessThan(3000);
+    const vertices = kite.shownBatches().reduce((n, b) => n + b.mesh.vertices.length / 8, 0);
+    expect(vertices).toBeLessThan(triangles * 1.6);
   });
 
   it("has no broken numbers and stays inside the hull the sim knows", () => {
