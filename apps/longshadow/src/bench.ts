@@ -449,6 +449,12 @@ export function createBench(
       recorder.data(),
     );
     console.log(text);
+    try {
+      // The settings menu shows the last one.
+      localStorage.setItem("longshadow.bench", text);
+    } catch {
+      // Without storage it is only shown here.
+    }
     showReport(text);
     document.documentElement.dataset["bench"] = "done";
   };

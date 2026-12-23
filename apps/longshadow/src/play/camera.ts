@@ -25,6 +25,7 @@ const TUNE = {
   bankRoll: 0.25,
   /** Kept clear of what the rays hit, and how far the outer rays end from the middle one. */
   room: 0.3,
+  beside: 0.2,
   corner: 0.25,
   swimsAt: 1.25,
   overWater: 0.3,
@@ -300,10 +301,13 @@ export function createCamera(
       away = snap ? room : Math.min(room, away + Math.max(0, reach - away) * k(TUNE.outK));
       const far = Math.max(0.05, away);
 
-      // Floors and ceilings met at a shallow angle: keep room straight above or below as well.
-      const cx = px + dx * far;
-      const cz = pz + dz * far;
+      // Walls, floors and ceilings met at a shallow angle: keep room straight beside, above and below as well.
+      let cx = px + dx * far;
+      let cz = pz + dz * far;
       let cy = py + dy * far;
+      const side = TUNE.beside;
+      cx += valley.ray(cx, cy, cz, 1, 0, 0, side) - valley.ray(cx, cy, cz, -1, 0, 0, side);
+      cz += valley.ray(cx, cy, cz, 0, 0, 1, side) - valley.ray(cx, cy, cz, 0, 0, -1, side);
       cy += TUNE.room - valley.ray(cx, cy, cz, 0, -1, 0, TUNE.room);
       cy -= TUNE.room - valley.ray(cx, cy, cz, 0, 1, 0, TUNE.room);
 
