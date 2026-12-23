@@ -54,6 +54,15 @@ const table = {
   // Steel, painted.
   steelGrey: { ...plain("lm-steel", 2), baseColor: [0.4, 0.42, 0.43] },
   steelBlue: { ...plain("lm-steel", 2), baseColor: [0.16, 0.27, 0.38] },
+  steelPale: { ...plain("lm-steel", 2), baseColor: [0.56, 0.59, 0.6] },
+  /** Bare steel towers lit from inside at night. */
+  floodSteel: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.4, 0.42, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [2.4, 2.3, 2.1],
+  },
   steelTan: { ...plain("lm-steel", 2), baseColor: [0.47, 0.4, 0.29] },
   steelRed: { ...plain("lm-steel", 2), baseColor: [0.32, 0.07, 0.05] },
   steelGreen: { ...plain("lm-steel", 2), baseColor: [0.2, 0.31, 0.25] },
@@ -62,6 +71,14 @@ const table = {
   // Thin things, only for `Shape.line`: cables, railings, lattices.
   line: { ...LINE, baseColor: [0.17, 0.165, 0.155] },
   lineGrey: { ...LINE, baseColor: [0.4, 0.42, 0.43] },
+  linePale: { ...LINE, baseColor: [0.56, 0.59, 0.6] },
+  lineFloodSteel: {
+    ...LINE,
+    baseColor: [0.4, 0.42, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [1.8, 1.7, 1.6],
+  },
   lineBlue: { ...LINE, baseColor: [0.16, 0.27, 0.38] },
   lineTan: { ...LINE, baseColor: [0.47, 0.4, 0.29] },
   lineRed: { ...LINE, baseColor: [0.32, 0.07, 0.05] },

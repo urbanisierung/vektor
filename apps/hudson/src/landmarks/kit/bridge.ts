@@ -107,6 +107,8 @@ export interface Cables {
   lamps?: number;
   /** How far side spans sag under the straight line, metres. Default 5. */
   sag?: number;
+  /** Whether an aircraft can touch each cable by itself. Default true. */
+  touch?: boolean;
 }
 
 /** Height of a main cable at local z. */
@@ -146,7 +148,7 @@ export function cables(kit: Kit, deck: Deck, c: Cables): void {
   for (const x of c.x) {
     kit.near(stuff).line(points(12, x), c.radius, 0, 6);
     kit.far(stuff).line(points(75, x), c.radius);
-    const solid = points(60, x);
+    const solid = c.touch === false ? [] : points(60, x);
     for (let i = 1; i < solid.length; i++) kit.solid(solid[i - 1]!, solid[i]!, 1);
     const hang = (from: number, to: number, gap: number): void => {
       const n = gap > 0 ? Math.round((to - from) / gap) : 0;
@@ -214,7 +216,8 @@ export function solidDeck(
   wide: number,
   low: number,
   high: number,
+  step = 40,
 ): void {
-  const path = deck.path(from, to, 40, 0, (high - low) / 2);
+  const path = deck.path(from, to, step, 0, (high - low) / 2);
   for (let i = 1; i < path.length; i++) kit.solid(path[i - 1]!, path[i]!, wide, high + low, STAND);
 }
