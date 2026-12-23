@@ -680,6 +680,14 @@ impl Hero {
         let d = away.length();
         if d < reach && d > 1e-4 {
             self.pos += away * (reach / d - 1.0);
+            // Slides round it, also when she runs straight at the middle.
+            let out = away / d;
+            let into = self.vel.dot(out);
+            if into < -0.5 {
+                let round = Vec3::new(out.z, 0.0, -out.x);
+                let side = if self.vel.dot(round) < 0.0 { -1.0 } else { 1.0 };
+                self.pos += round * (side * 0.3 * -into * DT);
+            }
         }
     }
 

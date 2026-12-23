@@ -93,9 +93,9 @@ export const WHERE = {
   made: at(Place.needle, -3, 26, -2.99),
   cradle: at(Place.needle, 4, 24, 2.96),
   stone: at(Place.needle, 20, 56, 1.11),
-  // On the four hilltops, in the order of `Flag.HELIOGRAPHS`; guesses until `valley` has chosen them
-  plate0: at(Place.haverley, -540, 360, -2.03),
-  plate1: at(Place.corrieWood, -370, -350, 0.97),
-  plate2: at(Place.sallow, 310, -265, -2.47),
-  plate3: at(Place.saltreach, 370, 610, 2.2),
+  // On the four hilltops, in the order of `Flag.HELIOGRAPHS`, at `HELIOGRAPHS` in crates/longshadow/src/map.rs
+  plate0: at(Place.haverley, -278, 278, -2.03),
+  plate1: at(Place.corrieWood, -354, -130, 0.97),
+  plate2: at(Place.sallow, 366, -506, -2.47),
+  plate3: at(Place.saltreach, 242, 754, 2.2),
 } as const satisfies Readonly<Record<string, Spot>>;
