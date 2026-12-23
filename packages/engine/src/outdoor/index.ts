@@ -5,10 +5,13 @@ import {
   type EngineContext,
   type Feature,
   type Stats,
+  type StreetTile,
+  type StreetTileDesc,
   type Terrain,
 } from "../api";
 import { createBeyond } from "./beyond";
 import { createCity } from "./city";
+import { createDecks } from "./decks";
 import { createGrass } from "./grass";
 import { type Scene } from "./scene";
 import { createSkin } from "./skin";
@@ -33,6 +36,7 @@ export function createOutdoor(
   const water = createWater(ctx, terrain, camera, effects, stats);
   const skin = createSkin(ctx, scene);
   const city = createCity(ctx, scene, stats);
+  const decks = createDecks(ctx, scene, stats, () => terrain.ground ?? town.ground);
   const feature: Feature = {
     name: "outdoor",
     passes: {
@@ -46,6 +50,7 @@ export function createOutdoor(
     destroy() {
       water.destroy();
       city.destroy();
+      decks.destroy();
       beyond.destroy();
       grass.destroy();
       skin.destroy();
@@ -70,7 +75,17 @@ export function createOutdoor(
     setGrass: grass.set,
     addWater: water.add,
     addCityBlock: city.add,
-    addStreetTile: streets.add,
+    addStreetTile(desc: StreetTileDesc): StreetTile {
+      const painted = streets.add(desc);
+      if (desc.decks.length === 0) return painted;
+      const raised = decks.add(desc);
+      return {
+        remove() {
+          painted.remove();
+          raised.remove();
+        },
+      };
+    },
     addSkin: skin.addSkin,
     addCharacter: skin.addCharacter,
   };
