@@ -20,8 +20,8 @@ export interface Collider {
   push(at: Float64Array, height: number): void;
 }
 
-/** `solids` as in `Sim.solids`. */
-export function createCollider(solids: Float32Array): Collider {
+/** `solids` as in `Sim.solids`. Those with a 1 in `passable` are not there. */
+export function createCollider(solids: Float32Array, passable?: Uint8Array): Collider {
   const count = Math.floor(solids.length / SOLID_STRIDE);
   const flat = new Float64Array(count * FLAT);
   const bottom = new Float64Array(count);
@@ -48,6 +48,7 @@ export function createCollider(solids: Float32Array): Collider {
   /** The way out of box `i`, written by `overlaps`. */
   const out = { x: 0, z: 0 };
   const overlaps = (i: number, x: number, z: number): boolean => {
+    if (passable?.[i]) return false;
     const f = i * FLAT;
     const dx = x - flat[f]!;
     const dz = z - flat[f + 1]!;

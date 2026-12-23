@@ -1,11 +1,13 @@
 /** Turns the plan into boxes: what the player bumps into, and what `shell.ts` draws. No engine here. */
 import type { Portal } from "@vektor/engine";
-import { SOLID_STRIDE } from "@vektor/shell";
+import { SOLID_STRIDE, Solid } from "@vektor/shell";
 import {
   type Area,
   AREAS,
   type Box,
+  FACADE,
   GAP,
+  type Glazing,
   OPENINGS,
   type Opening,
   roomOf,
@@ -13,6 +15,7 @@ import {
   STATIONS,
   type V3,
 } from "./plan";
+import { DESIGNS } from "./places";
 
 export const Kind = {
   floor: 0,
@@ -21,7 +24,10 @@ export const Kind = {
   furniture: 3,
   glass: 4,
   screen: 5,
+  /** Solid, drawn by whoever put it there. */
   machine: 6,
+  /** In the order of `DOORS` with a leaf. Lets people through unless it is locked. */
+  door: 7,
 } as const;
 export type KindId = (typeof Kind)[keyof typeof Kind];
 
@@ -79,8 +85,16 @@ export const portals = (): Portal[] =>
     ...hole(o),
   }));
 
+/** The hole of a window to the outside; `axis` runs along the wall. */
+export function facadeHole({ area, at, width, height }: Glazing): Box & { axis: 0 | 2 } {
+  const { max } = AREAS[roomOf(area)]!;
+  const axis = Math.abs(at[0] - max[0] - HALF) < 1e-6 ? 2 : 0;
+  const [x, z] = axis === 0 ? [width / 2, HALF] : [HALF, width / 2];
+  return { axis, min: [at[0] - x, at[1], at[2] - z], max: [at[0] + x, at[1] + height, at[2] + z] };
+}
+
 /** Cuts holes out of a wall, given as u0, y0, u1, y1 along it. */
-function cut(wall: readonly number[], holes: readonly (readonly number[])[]): number[][] {
+export function cut(wall: readonly number[], holes: readonly (readonly number[])[]): number[][] {
   let pieces: number[][] = [[...wall]];
   for (const [hu0, hy0, hu1, hy1] of holes as readonly [number, number, number, number][]) {
     pieces = pieces.flatMap((piece) => {
@@ -100,7 +114,7 @@ function cut(wall: readonly number[], holes: readonly (readonly number[])[]): nu
 }
 
 /** A corner of a wall: `u` along it, `v` across. */
-const put = (axis: 0 | 2, u: number, y: number, v: number): V3 =>
+export const put = (axis: 0 | 2, u: number, y: number, v: number): V3 =>
   axis === 0 ? [u, y, v] : [v, y, u];
 
 /** Four walls outside the room's own box, with the holes of its doors and windows. */
@@ -122,6 +136,12 @@ function walls(area: Area, room: number): SolidBox[] {
       const { min, max } = hole(o);
       return [min[axis], min[1], max[axis], max[1]];
     });
+    for (const g of FACADE) {
+      if (g.area !== area.id) continue;
+      const { axis: runs, min, max } = facadeHole(g);
+      if (runs !== axis || !outward) continue;
+      holes.push([min[axis], min[1], max[axis], max[1]]);
+    }
     return cut([area.min[axis] - more, area.min[1], area.max[axis] + more, top], holes).map(
       ([u0, y0, u1, y1]): SolidBox => {
         const [from, to] = outward ? [face, face + HALF] : [face - HALF, face];
@@ -176,13 +196,20 @@ function machines(): SolidBox[] {
   });
 }
 
+/** The openings that have a door leaf. */
+export const LEAVES: readonly Opening[] = OPENINGS.filter((o) => o.leaf);
+
 /** Everything solid in the building. */
 export function buildingBoxes(): SolidBox[] {
   return [
     ...AREAS.flatMap((area, room) => [
       ...slabs(area, room),
       ...walls(area, room),
-      ...(area.furniture ?? []).map((f) => ({ ...f, kind: Kind[f.kind], room })),
+      ...[...(area.furniture ?? []), ...(DESIGNS[area.id]?.solids ?? [])].map((f) => ({
+        ...f,
+        kind: Kind[f.kind],
+        room,
+      })),
     ]),
     ...OPENINGS.filter((o) => o.glass).map((o): SolidBox => {
       const { min, max } = hole(o);
@@ -195,6 +222,24 @@ export function buildingBoxes(): SolidBox[] {
         room: roomOf(o.between[0]),
       };
     }),
+    ...FACADE.map((g): SolidBox => {
+      const { axis, min, max } = facadeHole(g);
+      const v = (min[2 - axis]! + max[2 - axis]!) / 2;
+      return {
+        min: put(axis, min[axis], min[1], v - 0.02),
+        max: put(axis, max[axis], max[1], v + 0.02),
+        kind: Kind.glass,
+        room: roomOf(g.area),
+      };
+    }),
     ...machines(),
+    ...LEAVES.map((o): SolidBox => ({ ...hole(o), kind: Kind.door, room: roomOf(o.between[0]) })),
   ];
 }
+
+/** For the walk: doors let people through. */
+export const passableDoors = (solids: Float32Array): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(
+    { length: solids.length / SOLID_STRIDE },
+    (_, i) => +(solids[i * SOLID_STRIDE + Solid.kind] === Kind.door),
+  );

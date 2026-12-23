@@ -5,8 +5,9 @@ import { createDevices, type Engine } from "@vektor/engine";
 import type { Place, TerminalId } from "@vektor/incidents";
 import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
 import { createStands, pagesAt, standOf } from "./book/stands";
-import { ahead, type Area, PLACE_PLAN, spotOf } from "./building/plan";
-import { createBuilding } from "./building/shell";
+import { type Building, createBuilding } from "./building/building";
+import type { Mood } from "./building/mood";
+import { ahead, type Area, type AreaId, PLACE_PLAN, spotOf } from "./building/plan";
 import { startCluster } from "./cluster/client";
 import { el } from "./dom";
 import { createMachines } from "./machines";
@@ -23,7 +24,8 @@ import { createOverlay } from "./terminal/overlay";
 import { createScreens } from "./terminal/screens";
 import { Glide, stationAt } from "./terminal/stations";
 import { readControls } from "./walk/controls";
-import { Walk } from "./walk/walk";
+import { createFeel } from "./walk/feel";
+import { Walk, type WalkSim } from "./walk/walk";
 
 const MOUSE = 0.0022;
 /** Metres and radians after which somebody has learned to walk, to run and to look around. */
@@ -46,10 +48,22 @@ function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => voi
   };
 }
 
+/** Doors, lamps and screens for where the player stands: call the result once per frame. */
+function liven(building: Building, { floats }: Sim): (dt: number) => void {
+  return (dt) => building.update(dt, floats[0]!, floats[1]!, floats[2]!);
+}
+
 /** For stills: a cluster in this thread, broken as `?fault=` says. */
 async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
   const { createBrokenCluster } = await import("./machines/faults");
   const params = new URLSearchParams(location.search);
+  const building = createBuilding(engine, sim.solids, (sim as WalkSim).passable, {
+    only: params.get("only") as AreaId | null,
+    ...(params.has("tex") && { texels: Number(params.get("tex")) }),
+  });
+  if (params.has("alarm")) building.ring(1e9);
+  building.mood = (params.get("mood") as Mood | null) ?? "day";
+  const live = liven(building, sim);
   const cluster = await createBrokenCluster(params.get("fault") ?? "none");
   const machines = createMachines(engine, cluster);
   createScreens(engine);
@@ -61,6 +75,7 @@ async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
     update({ dt }) {
       follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
       for (owed += dt; owed >= 1; owed--) void cluster.run(1);
+      live(dt);
       machines.update(dt);
     },
   };
@@ -72,8 +87,9 @@ export async function create(
   session: Session,
   still: boolean,
 ): Promise<GameParts> {
-  createBuilding(engine, sim.solids);
   if (still) return createStill(engine, sim);
+  const building = createBuilding(engine, sim.solids, (sim as WalkSim).passable);
+  const live = liven(building, sim);
   const example = new URLSearchParams(location.search).has("example");
   const content = loadContent(example);
   const stored = load();
@@ -83,9 +99,11 @@ export async function create(
   });
   await cluster.ready;
   const machines = createMachines(engine, cluster);
+  (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
   const { camera } = engine;
   const follow = eyes(engine, sim);
+  const feel = createFeel(sim.solids, (sim as WalkSim).passable);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
@@ -340,6 +358,7 @@ export async function create(
     if (learned.look > LEARNED.look) hud.did("look");
   };
 
+  let wasAlarm = false;
   return {
     controls: (out) => readControls(devices, look, !busy(), out, settings.bindings, pad.read()),
     update({ dt }) {
@@ -354,6 +373,8 @@ export async function create(
       }
       follow(look.yaw, look.pitch);
       const { floats } = sim;
+      const { position, target } = camera;
+      camera.roll = feel.apply(dt, floats, look.yaw, look.pitch, position, target, settings.calm);
       if (!atScreen) {
         station = stationAt(camera.position, look.yaw, look.pitch);
         thing = station ? null : thingAt(camera.position, look.yaw, look.pitch, things);
@@ -380,6 +401,9 @@ export async function create(
       overlay.progress(cluster.progress);
       menu.loading(cluster.progress);
       screens.update(dt);
+      live(dt);
+      if (heard.alarm && !wasAlarm) building.ring(20);
+      wasAlarm = heard.alarm;
       machines.update(dt);
 
       const idle = paused || busy();

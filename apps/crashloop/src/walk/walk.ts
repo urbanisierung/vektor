@@ -9,7 +9,7 @@ import {
   SOLID_STRIDE,
   TICK_HZ,
 } from "@vektor/shell";
-import { createCollider, STEP } from "./collide";
+import { createCollider, RADIUS, STEP } from "./collide";
 
 export const Button = { jump: 1, run: 2, crouch: 4 } as const;
 /** Offsets into `Sim.floats`. `pos` are the feet; `bob` counts metres walked, for the sound of steps. */
@@ -52,11 +52,19 @@ export interface Pose {
 export interface WalkSim extends Sim {
   /** Puts the player somewhere, standing still. The look is the controls' business. */
   place(pose: Pose): void;
+  /** 1 for each solid that lets the player through. May change at any time. */
+  readonly passable: Uint8Array;
+  /** Things that come and go, such as the cluster's machines. Moves `at` (x, feet, z) out of them. */
+  obstacles: { push(at: Float64Array, height: number, radius: number): void } | null;
 }
 
 /** `solids` as in `Sim.solids`: level boxes, turned about the vertical only. */
-export function createWalk(solids: Float32Array<ArrayBuffer>, spawn: Pose): WalkSim {
-  const collider = createCollider(solids);
+export function createWalk(
+  solids: Float32Array<ArrayBuffer>,
+  spawn: Pose,
+  passable: Uint8Array = new Uint8Array(solids.length / SOLID_STRIDE),
+): WalkSim {
+  const collider = createCollider(solids, passable);
   const at = new Float64Array(3);
   const before = new Float64Array(4);
   const input: Controls = { x: 0, y: 0, buttons: 0, yaw: spawn.yaw, pitch: 0 };
@@ -110,6 +118,10 @@ export function createWalk(solids: Float32Array<ArrayBuffer>, spawn: Pose): Walk
     at[0]! += vx * DT;
     at[2]! += vz * DT;
     collider.push(at, height);
+    if (sim.obstacles) {
+      sim.obstacles.push(at, height, RADIUS);
+      collider.push(at, height); // or it might end up in a wall
+    }
     // Standing against a wall must not store up speed.
     vx = (at[0]! - x) / DT;
     vz = (at[2]! - z) / DT;
@@ -143,7 +155,7 @@ export function createWalk(solids: Float32Array<ArrayBuffer>, spawn: Pose): Walk
     else eye = wanted;
   };
 
-  return {
+  const sim: WalkSim = {
     seats: 1,
     floats,
     words: new Uint32Array(1),
@@ -156,6 +168,8 @@ export function createWalk(solids: Float32Array<ArrayBuffer>, spawn: Pose): Walk
     status: 0,
     timeScale: 1,
     place,
+    passable,
+    obstacles: null,
     solo: () => place(spawn),
     setControls(controls) {
       input.x = controls.x;
@@ -182,4 +196,5 @@ export function createWalk(solids: Float32Array<ArrayBuffer>, spawn: Pose): Walk
     disconnect() {},
     soakHash: () => 0,
   };
+  return sim;
 }
