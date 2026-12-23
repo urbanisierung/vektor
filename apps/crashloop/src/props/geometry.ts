@@ -104,10 +104,8 @@ function trianglesOf(model: Model): Float32Array {
   const known = made.get(model);
   if (known) return known;
   const out: number[] = [];
-  for (const { vertices, indices } of [
-    ...[...model.parts.values()].map((m) => m.build()),
-    ...model.sheets.map((s) => s.mesh),
-  ])
+  for (const m of model.parts.values()) for (const v of m.corners) out.push(v);
+  for (const { vertices, indices } of model.sheets.map((s) => s.mesh))
     for (const i of indices) out.push(vertices[i * 8]!, vertices[i * 8 + 1]!, vertices[i * 8 + 2]!);
   const flat = Float32Array.from(out);
   made.set(model, flat);

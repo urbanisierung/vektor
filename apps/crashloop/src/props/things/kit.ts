@@ -365,13 +365,15 @@ export function speckle(
 export function done(b: Build, hangs = false): Model {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
-  const meshes = [...b.parts].map(([finish, m]) => [finish, m.build(0)] as const);
-  for (const { vertices } of [...meshes.map((m) => m[1]), ...b.sheets.map((s) => s.mesh)])
-    for (let i = 0; i < vertices.length; i += 8)
+  const measure = (points: ArrayLike<number>, stride: number): void => {
+    for (let i = 0; i < points.length; i += stride)
       for (let k = 0; k < 3; k++) {
-        min[k] = Math.min(min[k]!, vertices[i + k]!);
-        max[k] = Math.max(max[k]!, vertices[i + k]!);
+        min[k] = Math.min(min[k]!, points[i + k]!);
+        max[k] = Math.max(max[k]!, points[i + k]!);
       }
+  };
+  for (const m of b.parts.values()) measure(m.corners, 3);
+  for (const { mesh } of b.sheets) measure(mesh.vertices, 8);
   const off: V3 = [-(min[0]! + max[0]!) / 2, -min[1]!, hangs ? -min[2]! : -(min[2]! + max[2]!) / 2];
   const parts = new Map<Finish, Mesher>();
   for (const [finish, mesher] of b.parts) {

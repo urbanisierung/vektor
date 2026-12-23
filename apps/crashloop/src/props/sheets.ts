@@ -38,7 +38,7 @@ export interface Sheets {
 
 /** Metres. */
 const SHARP_WITHIN = 1.8;
-const THUMBNAIL_WITHIN = 14;
+const THUMBNAIL_WITHIN = 22;
 const LIVE_WITHIN = 6;
 const STILL_WITHIN = 25;
 const SLOTS = 8;
@@ -126,6 +126,8 @@ export function createSheets(
   let frame = 0;
   let restUntil = 0;
   let allAtOnce = options.still === true;
+  /** For stills: where everything was painted for. */
+  const from: [number, number, number] = [0, 0, 0];
 
   function paint(sheet: Sheet, picture: Picture): void {
     const { drawing } = sheet;
@@ -271,6 +273,10 @@ export function createSheets(
       time += dt;
       frame++;
       survey(eye, look);
+      if (options.still && Math.hypot(eye[0]! - from[0], eye[1]! - from[1], eye[2]! - from[2]) > 1) {
+        for (let i = 0; i < 3; i++) from[i] = eye[i]!;
+        allAtOnce = true;
+      }
       if (allAtOnce) {
         allAtOnce = false;
         paintAll();
