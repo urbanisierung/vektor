@@ -4,7 +4,7 @@ import type { Output } from "../../api";
 import { iso } from "../../util/time";
 import { err, out } from "../lib";
 import { dd, df, du, fallocate, rm, touch, truncate } from "./disk";
-import { cat, grep, head, ls, ps, tail } from "./files";
+import { cat, grep, head, ls, od, ps, tail, wc } from "./files";
 import { curl, nc, nslookup, wget } from "./net";
 import { glob } from "./paths";
 import { tar, test } from "./tar";
@@ -89,6 +89,7 @@ export const USUAL: Record<string, Usual> = {
   ls,
   nc,
   nslookup,
+  od,
   printenv: (c, args, stdin) => {
     if (!args[0]) return env(c, args, stdin);
     const value = c.env[args[0]];
@@ -106,6 +107,7 @@ export const USUAL: Record<string, Usual> = {
   touch,
   true: () => out(""),
   truncate,
+  wc,
   uname: (_c, args) => out(args.length ? "Linux 6.18.4-talos x86_64 GNU/Linux\n" : "Linux\n"),
   wget,
   which: (c, args) => {

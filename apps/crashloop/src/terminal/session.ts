@@ -124,12 +124,18 @@ export function createSession(
       case "interrupt":
         below("^C");
         line.reset();
+        terminal.interrupt?.();
         return draw();
       case "clear":
         screen.write("\x1b[2J\x1b[3J\x1b[H");
         view.fresh();
         return draw();
       case "end":
+        if (terminal.prompt === "> ") {
+          below("^C");
+          terminal.interrupt?.();
+          return draw();
+        }
         // As in bash: leaves the container, or the program in it.
         line.insert("exit");
         below();

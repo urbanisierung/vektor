@@ -219,6 +219,10 @@ export class Shell {
 
     let { stdin, out, err } = streams;
     for (const { fd, op, target } of command.redirects) {
+      if (op === "<<") {
+        [stdin = ""] = await expand(target, scope, false);
+        continue;
+      }
       const [name = ""] = await expand(target, scope);
       const path = resolvePath(this.cwd, name);
       if (op === ">&") {

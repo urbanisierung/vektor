@@ -1,5 +1,6 @@
 import type { Process, Usual } from "../../kubelet/process";
 import { human } from "../../kubelet/disk";
+import { count as counted, dump } from "../../util/text";
 import { err, out } from "../lib";
 import { absolute, command, dateAt, entries, known, sizeAt } from "./paths";
 
@@ -79,4 +80,26 @@ export const grep: Usual = (c, args, stdin) => {
   const test = new RegExp(pattern, flags.includes("i") ? "i" : "");
   const found = text.split("\n").filter((l) => l !== "" && test.test(l) !== flags.includes("v"));
   return { code: found.length ? 0 : 1, stdout: found.map((l) => `${l}\n`).join(""), stderr: "" };
+};
+
+export const wc: Usual = (c, args, stdin) => {
+  const flags = new Set(
+    args
+      .filter((a) => a.startsWith("-"))
+      .join("")
+      .replaceAll("-", ""),
+  );
+  const path = args.find((a) => !a.startsWith("-"));
+  const text = input(c, path, stdin);
+  if (text === undefined) return err(missing("wc", path!));
+  return out(`${counted(text, flags, path)}\n`);
+};
+
+export const od: Usual = (c, args, stdin) => {
+  if (!args.some((a) => /^-\w*c/.test(a)))
+    return err("od: this od only speaks characters: od -c\n");
+  const path = args.find((a) => !a.startsWith("-") && a !== "n");
+  const text = input(c, path, stdin);
+  if (text === undefined) return err(missing("od", path!));
+  return out(dump(text, !args.some((a) => /^-\w*An/.test(a))));
 };

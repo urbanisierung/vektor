@@ -9,7 +9,8 @@ export interface Part {
 export type Word = Part[];
 export interface Redirect {
   fd: number;
-  op: ">" | ">>" | "<" | ">&";
+  /** `<<`: the target is the text itself. */
+  op: ">" | ">>" | "<" | ">&" | "<<";
   target: Word;
 }
 export interface Command {
@@ -25,12 +26,30 @@ export interface Item {
 }
 
 export class SyntaxFault extends Error {}
+/** A here-document whose last line has not come yet. */
+export class Unfinished extends SyntaxFault {}
 
 const near = (token: string) => new SyntaxFault(`syntax error near unexpected token \`${token}'`);
 const open = (what: string) =>
   new SyntaxFault(`unexpected EOF while looking for matching \`${what}'`);
 
-const OPERATORS = ["&&", "||", ">>", ">&", "&>", "|", ";", "\n", ">", "<", "&", "(", ")"];
+const OPERATORS = [
+  "&&",
+  "||",
+  "<<-",
+  "<<",
+  ">>",
+  ">&",
+  "&>",
+  "|",
+  ";",
+  "\n",
+  ">",
+  "<",
+  "&",
+  "(",
+  ")",
+];
 
 /** The index of the `)` that closes a `$(` whose content starts at `from`. */
 function closing(line: string, from: number): number {
@@ -63,6 +82,48 @@ function dollar(line: string, i: number, quoted: boolean, word: Word): number {
   return i + found[0].length;
 }
 
+/** Makes the text of a here-document: with a quoted delimiter as it is, else `$` expands. */
+function document(body: string, quoted: boolean): Word {
+  if (quoted) return [{ type: "text", value: body, quoted: true }];
+  const word: Word = [];
+  let plain = "";
+  const flush = () => {
+    if (plain) word.push({ type: "text", value: plain, quoted: true });
+    plain = "";
+  };
+  for (let i = 0; i < body.length;) {
+    if (body[i] === "$") {
+      flush();
+      i = dollar(body, i, true, word);
+    } else if (body[i] === "\\" && "$\\`\n".includes(body[i + 1] ?? " ")) {
+      if (body[i + 1] !== "\n") plain += body[i + 1];
+      i += 2;
+    } else plain += body[i++];
+  }
+  flush();
+  return word;
+}
+
+/** Reads the lines from `from` up to the delimiter; returns the index after it. */
+function heredoc(line: string, from: number, delimiter: Word, tabs: boolean): number {
+  const end = delimiter.map((p) => p.value).join("");
+  let body = "";
+  for (let at = from; at < line.length;) {
+    const next = line.indexOf("\n", at);
+    const stop = next < 0 ? line.length : next;
+    const row = tabs ? line.slice(at, stop).replace(/^\t+/, "") : line.slice(at, stop);
+    at = stop + 1;
+    if (row !== end) {
+      body += `${row}\n`;
+      continue;
+    }
+    const quoted = delimiter.some((p) => p.quoted);
+    delimiter.splice(0, delimiter.length, ...document(body, quoted));
+    return at;
+  }
+  throw new Unfinished(`here-document delimited by end-of-file (wanted \`${end}')`);
+}
+
 type Token = { word: Word } | { op: string; fd?: number };
 
 function tokens(line: string): Token[] {
@@ -74,8 +135,15 @@ function tokens(line: string): Token[] {
     if (last?.type === "text" && last.quoted === quoted) last.value += value;
     else word.push({ type: "text", value, quoted });
   };
+  /** `<<` or `<<-` has been read and its delimiter not yet. */
+  let marked = "";
+  const pending: { delimiter: Word; tabs: boolean }[] = [];
   const end = () => {
-    if (word) out.push({ word });
+    if (word) {
+      out.push({ word });
+      if (marked) pending.push({ delimiter: word, tabs: marked === "<<-" });
+      marked = "";
+    }
     word = null;
   };
   let i = 0;
@@ -95,8 +163,12 @@ function tokens(line: string): Token[] {
           : undefined;
       if (digit) word = null;
       else end();
-      out.push({ op, ...(digit && { fd: Number(digit) }) });
+      out.push({ op: op === "<<-" ? "<<" : op, ...(digit && { fd: Number(digit) }) });
       i += op.length;
+      if (op.startsWith("<<")) marked = op;
+      if (op === "\n" && pending.length > 0) {
+        for (const { delimiter, tabs } of pending.splice(0)) i = heredoc(line, i, delimiter, tabs);
+      }
     } else if (c === "\\") {
       if (line[i + 1] !== "\n") add(line[i + 1] ?? "", true);
       i += 2;
@@ -124,6 +196,7 @@ function tokens(line: string): Token[] {
     }
   }
   end();
+  if (pending.length > 0) heredoc("", 0, pending[0]!.delimiter, false);
   return out;
 }
 
@@ -163,7 +236,7 @@ export function parse(line: string): Item[] {
         command.redirects.push({ fd: 2, op: ">&", target: [text("1")] });
       } else {
         const kind = op as Redirect["op"];
-        command.redirects.push({ fd: fd ?? (kind === "<" ? 0 : 1), op: kind, target });
+        command.redirects.push({ fd: fd ?? (kind.startsWith("<") ? 0 : 1), op: kind, target });
       }
     }
   }

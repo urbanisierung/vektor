@@ -249,6 +249,8 @@ export interface Terminal {
   history?(): readonly string[];
   /** Runs one line, with pipes, quotes, variables, `&&`, `;`, redirections. */
   run(line: string, io?: TerminalIo): Promise<number>;
+  /** Ctrl-C at the `> ` prompt: forgets the command that is not finished. */
+  interrupt?(): void;
   /** Completions of the last word. */
   complete(line: string): Promise<string[]>;
 }

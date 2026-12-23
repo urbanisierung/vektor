@@ -214,3 +214,30 @@ test("Ctrl-R finds what was typed before, the newest first", async () => {
   session.data("\x12nodes\x03");
   expect(screen.lines().at(-1)).toBe("$");
 });
+
+test("a pasted here-document is run line by line, and Ctrl-C at its prompt forgets it", async () => {
+  const got: string[] = [];
+  let waiting = false;
+  const asks: Terminal = {
+    get prompt() {
+      return waiting ? "> " : "$ ";
+    },
+    run: async (line) => {
+      got.push(line);
+      waiting = line !== "EOF";
+      return 0;
+    },
+    interrupt: () => void (waiting = false),
+    complete: async () => [],
+  };
+  const screen = screenOf(80);
+  const session = createSession(asks, screen, async () => null);
+  session.start();
+  session.data("cat <<EOF\ra: 1\rEOF\r");
+  await vi.waitFor(() => expect(got).toEqual(["cat <<EOF", "a: 1", "EOF"]));
+  expect(screen.lines()).toEqual(["$ cat <<EOF", "> a: 1", "> EOF", "$"]);
+  session.data("cat <<EOF\r");
+  await vi.waitFor(() => expect(session.busy).toBe(false));
+  session.data("\x03");
+  expect(screen.lines().at(-1)).toBe("$");
+});

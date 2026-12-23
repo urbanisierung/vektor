@@ -32,7 +32,7 @@ import { tr } from "./tr";
 import { uniq } from "./uniq";
 import { vi } from "./vi";
 import { watch } from "./watch";
-import { wc } from "./wc";
+import { od, wc } from "./wc";
 import { xargs } from "./xargs";
 
 export const builtins: Record<string, Builtin> = {
@@ -68,6 +68,7 @@ export const builtins: Record<string, Builtin> = {
   mv,
   nano: vi,
   nslookup,
+  od,
   openssl,
   pwd,
   rm,

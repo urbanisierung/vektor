@@ -41,9 +41,9 @@ const usedBytes = ({ data }: Keys): number => {
 const maxBytes = (text = "0"): number =>
   quantity(text.replace(/b$/i, "").replace(/m$/i, "Mi").replace(/g$/i, "Gi").replace(/k$/i, "Ki"));
 
-function info(c: Container, keys: Keys): string {
+function info(c: Container, keys: Keys, section = ""): string {
   const used = usedBytes(keys);
-  return [
+  const all = [
     "# Server",
     `redis_version:${c.tag}`,
     `uptime_in_seconds:${c.age}`,
@@ -65,6 +65,10 @@ function info(c: Container, keys: Keys): string {
       : []),
     "",
   ].join("\r\n");
+  const wanted = section.toLowerCase();
+  if (/^(|all|default|everything)$/.test(wanted)) return all;
+  const found = all.split("\r\n\r\n").find((s) => s.toLowerCase().startsWith(`# ${wanted}\r`));
+  return found ? `${found.trimEnd()}\r\n` : "";
 }
 
 /** One command, its name in any case. */
@@ -163,7 +167,7 @@ export function redisCommand(c: Container, argv: readonly string[]): RedisReply 
       data.clear();
       return OK;
     case "INFO":
-      return { ok: info(c, keys) };
+      return { ok: info(c, keys, key) };
     case "CONFIG": {
       const option = value.toLowerCase();
       if (/^get$/i.test(key))
@@ -202,11 +206,20 @@ function cli(c: Container, args: readonly string[], stdin: string): Output {
   let port = 6379;
   let at = 0;
   for (; args[at]?.startsWith("-"); at++) {
+    if (args[at] === "--pattern") at++;
     if (args[at] === "-h") host = args[++at] ?? host;
     else if (args[at] === "-p") port = Number(args[++at]);
     else if (/^-(a|n|u)$/.test(args[at]!)) at++;
   }
-  const command = args.slice(at);
+  const scan = args.indexOf("--scan");
+  const pattern = args.indexOf("--pattern");
+  const command =
+    scan < 0 ? args.slice(at) : ["KEYS", pattern < 0 ? "*" : (args[pattern + 1] ?? "*")];
+  /** `--scan` prints the bare names, one a line. */
+  const shown = (reply: RedisReply): string =>
+    scan >= 0 && Array.isArray(reply)
+      ? reply.map((key) => `${key}\n`).join("")
+      : `${print(reply)}\n`;
   const lines = command.length
     ? [command]
     : stdin
@@ -218,7 +231,7 @@ function cli(c: Container, args: readonly string[], stdin: string): Output {
     if (host === "127.0.0.1" || host === "localhost") {
       if (!c.memory["keys"])
         return err(`Could not connect to Redis at ${host}:${port}: Connection refused\n`);
-      stdout += `${print(redisCommand(c, line))}\n`;
+      stdout += shown(redisCommand(c, line));
       continue;
     }
     const reply = c.dial(host, port, {
@@ -235,7 +248,7 @@ function cli(c: Container, args: readonly string[], stdin: string): Output {
       }[reply.error];
       return err(`Could not connect to Redis at ${host}:${port}: ${why}\n`);
     }
-    stdout += `${print(JSON.parse(reply.body))}\n`;
+    stdout += shown(JSON.parse(reply.body));
   }
   return out(stdout);
 }

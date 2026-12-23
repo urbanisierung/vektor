@@ -6,6 +6,7 @@ import { kubeconfig, kubectlProgram } from "./kubectl";
 import { machine } from "./machines";
 import { LazyFiles, NodeFiles } from "./machines/disk";
 import { builtins } from "./programs";
+import { parse, Unfinished } from "./parse";
 import { Shell, type Streams } from "./shell";
 
 export interface TerminalOptions {
@@ -19,6 +20,17 @@ export interface TerminalOptions {
   env?: Record<string, string>;
   programs?: readonly Program[];
 }
+
+/** A here-document still lacks its last line. */
+const unfinished = (text: string): boolean => {
+  if (!text.includes("<<")) return false;
+  try {
+    parse(text);
+    return false;
+  } catch (error) {
+    return error instanceof Unfinished;
+  }
+};
 
 export function createTerminal(options: TerminalOptions): Terminal {
   const { cluster, kubectl, user, host } = options;
@@ -53,10 +65,16 @@ export function createTerminal(options: TerminalOptions): Terminal {
   for (const program of options.programs ?? [])
     shell.programs.set(program.name, (args, context) => program.run(args, context));
 
+  /** The lines of a command that waits for the end of its here-document. */
+  let waiting: string[] = [];
   return {
     motd: here.motd,
     history: () => shell.history,
+    interrupt() {
+      waiting = [];
+    },
     get prompt() {
+      if (waiting.length > 0) return "> ";
       const session = shell.sessions.at(-1);
       if (session) return session.prompt;
       const { cwd, home } = shell;
@@ -80,11 +98,17 @@ export function createTerminal(options: TerminalOptions): Terminal {
           return (shell.status = 1);
         }
       }
-      let typed = line;
+      let typed = [...waiting, line].join("\n");
+      if (unfinished(typed)) {
+        waiting.push(line);
+        return 0;
+      }
+      waiting = [];
       const previous = shell.history.at(-1);
       // Not inside single quotes.
+      const before = typed;
       typed = typed.replace(/'[^']*'|!!/g, (m) => (m === "!!" && previous ? previous : m));
-      if (typed !== line) streams.out(`${typed}\n`);
+      if (typed !== before) streams.out(`${typed}\n`);
       if (typed.trim()) shell.history.push(typed);
       return shell.script(typed, streams);
     },

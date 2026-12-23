@@ -52,6 +52,19 @@ test("SQL", () => {
   expect(ask("delete from customers where active = false").tag).toBe("DELETE 4");
   expect(ask("alter user console with password 'new'").tag).toBe("ALTER ROLE");
   expect(session.data.roles["console"]!.password).toBe("new");
+  expect(
+    ask(
+      "select schemaname, relname, pg_size_pretty(pg_total_relation_size(relid)), n_live_tup from pg_stat_user_tables order by pg_total_relation_size(relid) desc",
+    ),
+  ).toMatchObject({
+    columns: ["schemaname", "relname", "pg_size_pretty", "n_live_tup"],
+    rows: expect.arrayContaining([
+      ["public", "users", expect.stringContaining("kB"), expect.any(Number)],
+    ]),
+  });
+  expect(ask("select relname as t from pg_stat_user_tables order by t limit 1").columns).toEqual([
+    "t",
+  ]);
   expect(() => ask("select * from toast")).toThrow('ERROR:  relation "toast" does not exist');
   expect(() => ask("select * from users group by id")).toThrow(SqlError);
 });
@@ -90,6 +103,9 @@ test("redis-cli", () => {
   expect(cli("LLEN list")).toBe("(integer) 2");
   expect(cli("GET list")).toMatch(/^\(error\) WRONGTYPE/);
   expect(cli("KEYS t*")).toBe('1) "toast"');
+  expect(cli("--scan --pattern t*")).toBe("toast");
+  expect(cli("info memory")).toMatch(/^# Memory\r\nused_memory:[\s\S]*maxmemory_policy:\S+$/);
+  expect(cli("info keyspace")).toMatch(/^# Keyspace\r\ndb0:keys=\d+,expires=\d+$/);
   c.advance(31);
   expect(cli("GET toast")).toBe("(nil)");
   expect(cli("CONFIG SET maxmemory-policy noeviction")).toBe("OK");

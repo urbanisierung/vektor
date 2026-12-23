@@ -144,7 +144,9 @@ class Statement {
     const token = this.next;
     let name = this.name();
     if (this.is(".")) name = this.name();
-    const table = this.s.data.databases[this.s.database]!.tables[name];
+    const tables = this.s.data.databases[this.s.database]!.tables;
+    if (name === "pg_stat_user_tables") return { name, table: statistics(tables) };
+    const table = tables[name];
     if (!table)
       throw new SqlError(
         `ERROR:  relation "${name}" does not exist\nLINE 1: ${this.sql}\n${" ".repeat(8 + token.at)}^`,
@@ -157,13 +159,16 @@ class Statement {
     return database;
   }
   private relation(name: string): Table {
-    const table = this.s.data.databases[this.s.database]!.tables[name.replace(/^public\./, "")];
+    const tables = this.s.data.databases[this.s.database]!.tables;
+    const table = /^\d+$/.test(name)
+      ? tables[Object.keys(tables)[(Number(name) - OID) / 8]!]
+      : tables[name.replace(/^public\./, "")];
     if (!table) throw new SqlError(`ERROR:  relation "${name}" does not exist`);
     return table;
   }
 
   /** A function of the server, or undefined when the next words are none. */
-  private call(): Value | undefined {
+  private call(row?: Row): Value | undefined {
     const { text } = this.next;
     if (this.next.kind !== "word" || this.list[this.at + 1]?.text !== "(") return undefined;
     const functions: Record<string, (arg: Value) => Value> = {
@@ -180,11 +185,43 @@ class Statement {
     this.at += 2;
     let arg: Value = null;
     if (!this.is(")")) {
-      arg = this.call() ?? this.value();
+      arg = this.call(row) ?? (row && this.next.text in row ? row[this.name()]! : this.value());
       if (this.is("::")) this.name();
       this.need(")");
     }
     return found(arg);
+  }
+
+  /** Over a function call and its brackets. */
+  private skip(): void {
+    this.name();
+    let depth = 0;
+    do {
+      if (this.is("(")) depth++;
+      else if (this.is(")")) depth--;
+      else if (this.next.kind === "end") throw this.wrong();
+      else this.at++;
+    } while (depth > 0);
+  }
+
+  /** A column or a function over one: its title, and what it is in a row. */
+  private expression(table: Table): { title: string; of: (row: Row) => Value } {
+    if (this.list[this.at + 1]?.text !== "(") {
+      const column = this.column(table);
+      return { title: column, of: (r) => r[column] ?? null };
+    }
+    const at = this.at;
+    const title = this.next.text;
+    const of = (row: Row): Value => {
+      const back = this.at;
+      this.at = at;
+      const value = this.call(row);
+      if (value === undefined) throw this.wrong();
+      this.at = back;
+      return value;
+    };
+    this.skip();
+    return { title, of };
   }
 
   private write(name: string, table: Table): void {
@@ -314,7 +351,7 @@ class Statement {
   private select(): Result {
     // Without a table: `select 1`, `select version()`.
     const fixed: { name: string; value: Value }[] = [];
-    const picked: string[] = [];
+    const picked: { name: string; value: (row: Row) => Value }[] = [];
     let [all, count] = [false, false];
     const later: number[] = [];
     do {
@@ -326,11 +363,10 @@ class Statement {
         this.need(")");
         count = true;
       } else if (this.list[this.at + 1]?.text === "(") {
-        const name = this.next.text;
-        const value = this.call();
-        if (value === undefined) throw this.wrong();
-        if (this.is("as")) fixed.push({ name: this.name(), value });
-        else fixed.push({ name, value });
+        // Read over now; with a table it is worked out for every row.
+        later.push(this.at);
+        this.skip();
+        if (this.is("as")) this.name();
       } else if (this.next.text === "current_user")
         fixed.push({ name: this.name(), value: this.s.user });
       else if (this.next.kind === "number" || this.next.kind === "text")
@@ -339,11 +375,21 @@ class Statement {
         later.push(this.at);
         this.name();
         if (this.is(".")) this.name();
+        if (this.is("as")) this.name();
       }
     } while (this.is(","));
     if (!this.is("from")) {
-      if (later.length)
-        throw new SqlError(`ERROR:  column "${this.list[later[0]!]!.text}" does not exist`);
+      const back = this.at;
+      for (const at of later) {
+        this.at = at;
+        if (this.list[at + 1]?.text !== "(")
+          throw new SqlError(`ERROR:  column "${this.next.text}" does not exist`);
+        const name = this.next.text;
+        const value = this.call();
+        if (value === undefined) throw this.wrong();
+        fixed.push({ name: this.is("as") ? this.name() : name, value });
+      }
+      this.at = back;
       this.end();
       return {
         columns: fixed.map((f) => f.name),
@@ -355,21 +401,26 @@ class Statement {
     const back = this.at;
     for (const at of later) {
       this.at = at;
-      picked.push(this.column(table));
+      const value = this.expression(table);
+      picked.push({ name: this.is("as") ? this.name() : value.title, value: value.of });
     }
     this.at = back;
     let rows = table.rows.filter(this.where(table));
     if (this.is("order")) {
       this.need("by");
       const keys = this.commas(() => {
-        const column = this.column(table);
+        const alias = picked.find((p) => p.name === this.next.text);
+        const of =
+          alias && !table.columns.some((c) => c.name === alias.name)
+            ? (this.at++, alias.value)
+            : this.expression(table).of;
         const down = this.is("desc");
         if (!down) this.is("asc");
-        return { column, down };
+        return { of, down };
       });
       rows = rows.toSorted((a, b) => {
-        for (const { column, down } of keys) {
-          const [x, y] = [a[column]!, b[column]!];
+        for (const { of, down } of keys) {
+          const [x, y] = [of(a), of(b)];
           if (same(x, y)) continue;
           return (x === null || (y !== null && less(y, x)) ? 1 : -1) * (down ? -1 : 1);
         }
@@ -386,10 +437,12 @@ class Statement {
     this.end();
     if (count) return { columns: ["count"], rows: [[rows.length]], tag: "SELECT 1" };
     rows = rows.slice(offset, offset + limit);
-    const columns = all ? table.columns.map((c) => c.name) : picked;
+    const items = all
+      ? table.columns.map(({ name }) => ({ name, value: (r: Row) => r[name] ?? null }))
+      : picked;
     return {
-      columns,
-      rows: rows.map((r) => columns.map((c) => r[c] ?? null)),
+      columns: items.map((i) => i.name),
+      rows: rows.map((r) => items.map((i) => i.value(r))),
       tag: `SELECT ${rows.length}`,
     };
   }
@@ -507,6 +560,27 @@ class Statement {
     roles[name] = { password: password ?? old?.password ?? "", superuser: old?.superuser ?? false };
     return done(`${verb.toUpperCase()} ROLE`);
   }
+}
+
+const OID = 16_384;
+/** What the statistics collector knows of each table. */
+function statistics(tables: Record<string, Table>): Table {
+  return {
+    columns: [
+      { name: "relid", type: "integer" },
+      { name: "schemaname", type: "text" },
+      { name: "relname", type: "text" },
+      { name: "n_live_tup", type: "integer" },
+      { name: "n_dead_tup", type: "integer" },
+    ],
+    rows: Object.entries(tables).map(([relname, t], i) => ({
+      relid: OID + 8 * i,
+      schemaname: "public",
+      relname,
+      n_live_tup: t.rows.length,
+      n_dead_tup: t.dead ?? 0,
+    })),
+  };
 }
 
 const done = (tag: string): Result => ({ columns: [], rows: [], tag });
