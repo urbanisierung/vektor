@@ -29,9 +29,22 @@ export const Day = {
   haze: 95,
   /** Density, height, depth. */
   mist: 96,
+  hazeDepth: 99,
+  /** Words from here on: `Environment.air` only, see suncity.ts and clouds.ts. */
+  nearCentre: 100,
+  nearSize: 102,
+  airOn: 103,
+  cloudCentre: 104,
+  cloudSize: 106,
+  cloudMean: 107,
+  cloudBase: 108,
+  cloudTop: 109,
+  lamps: 110,
+  lying: 111,
+  glow: 112,
 } as const;
 export const MAX_CASCADES = 4;
-const WORDS = 100;
+const WORDS = 116;
 
 export type Daylight = ReturnType<typeof createDaylight>;
 

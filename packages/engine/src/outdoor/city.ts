@@ -62,6 +62,7 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
   const blocks: Entry[] = [];
   let made: ReturnType<typeof create> | undefined;
   let version = 0;
+  let triangles = 0;
 
   function create() {
     const { VERTEX } = GPUShaderStage;
@@ -152,7 +153,8 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
     pass: GPURenderPassEncoder,
     pipelines: readonly [GPURenderPipeline, GPURenderPipeline],
     wanted: (entry: Entry) => boolean,
-  ): void => {
+  ): number => {
+    let drawn = 0;
     for (let kind = 0; kind < 2; kind++) {
       pass.setPipeline(pipelines[kind]!);
       for (const entry of blocks) {
@@ -162,8 +164,10 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
         if (kind === 0) pass.draw(6, count);
         else pass.draw(count);
         stats.drawCalls++;
+        drawn += kind === 0 ? count * 2 : count / 3;
       }
     }
+    return drawn;
   };
   const seen = (entry: Entry): boolean => inside(planes, entry.box);
   let rows: Float32Array<ArrayBuffer>;
@@ -173,11 +177,14 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
     get version() {
       return version;
     },
+    get triangles() {
+      return triangles;
+    },
     cull(_frame, view) {
       frustumPlanes(planes, 0, view.viewProj);
     },
     prepass(pass) {
-      if (made) draw(pass, made.prepass, seen);
+      if (made) triangles = draw(pass, made.prepass, seen);
     },
     opaque(pass) {
       if (made) draw(pass, made.opaque, seen);

@@ -8,6 +8,7 @@
     "build": "vp build",
     "shot": "node ../../packages/shell/shot.mjs",
     "play": "node scripts/play.mjs",
+    "bench": "node bench.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",
     "typecheck": "tsc --noEmit",
@@ -20,6 +21,7 @@
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "@webgpu/types": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
