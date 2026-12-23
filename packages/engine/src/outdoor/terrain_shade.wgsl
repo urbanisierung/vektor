@@ -118,8 +118,8 @@ fn weathered(p: vec3f, up: f32) -> vec3f {
   let steep = 1.0 - smoothstep(0.55, 0.85, up);
   if steep > 0.0 {
     let along = dot(p.xz, vec2f(0.021, 0.017));
-    let bed = p.y * 0.42 + 2.5 * wide + 5.0 * along;
-    let bands = 0.6 * noise(vec2f(along * 3.0, bed)) + 0.4 * noise(vec2f(along * 9.0 + 5.0, bed * 3.3));
+    let bed = p.y * 0.17 + 2.5 * wide + 5.0 * along;
+    let bands = 0.6 * noise(vec2f(along * 3.0, bed)) + 0.4 * noise(vec2f(along * 9.0 + 5.0, bed * 2.7));
     // Water runs down in dark stripes.
     let run = noise(vec2f((p.x - p.z) * 0.33, p.y * 0.035 + 7.0));
     tint *= mix(1.0, (0.68 + 0.6 * bands) * (0.8 + 0.35 * run), steep);
@@ -242,9 +242,10 @@ fn surface(in: Varying) -> Surface {
     soak(&base, &rough, height, shape.b);
     if shape.b > 0.0 && d < 90.0 {
       // Sharpest about a metre down.
-      let sharp = smoothstep(0.02, 0.5, shape.b) * exp(-0.28 * shape.b) * (1.0 - smoothstep(50.0, 90.0, d));
+      let sharp = smoothstep(0.02, 0.5, shape.b) * exp(-0.28 * shape.b)
+        * (1.0 - smoothstep(50.0, 90.0, d)) * smoothstep(0.55, 0.85, geo.y);
       let falls = in.world.xz + day.sun_direction.xz / max(day.sun_direction.y, 0.35) * shape.b;
-      base *= 1.0 + sharp * (caustics(falls, land.tide) - 0.45);
+      base *= 1.0 + sharp * (min(caustics(falls, land.tide), 2.4) - 0.45);
     }
   }
   let rain = g.wetness * smoothstep(0.4, 0.9, geo.y);

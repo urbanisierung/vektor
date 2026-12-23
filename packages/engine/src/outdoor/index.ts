@@ -1,5 +1,12 @@
 /** Ground, grass, water and characters of open worlds. See README.md. */
-import { type EngineContext, type Feature, type Stats, type Terrain } from "../api";
+import {
+  type Camera,
+  type Effects,
+  type EngineContext,
+  type Feature,
+  type Stats,
+  type Terrain,
+} from "../api";
 import { createBeyond } from "./beyond";
 import { createGrass } from "./grass";
 import { type Scene } from "./scene";
@@ -7,21 +14,30 @@ import { createSkin } from "./skin";
 import { createTerrain } from "./terrain";
 import { createWater } from "./water";
 
-export function createOutdoor(ctx: EngineContext, scene: Scene, stats: Stats) {
+export function createOutdoor(
+  ctx: EngineContext,
+  scene: Scene,
+  camera: Camera,
+  effects: Effects,
+  stats: Stats,
+) {
   const terrain = createTerrain(ctx, scene, stats);
   const beyond = createBeyond(ctx, scene, stats, () => terrain.ground);
   const grass = createGrass(ctx, scene);
-  const water = createWater(ctx, scene);
+  const water = createWater(ctx, terrain, camera, effects, stats);
   const skin = createSkin(ctx, scene);
   const feature: Feature = {
     name: "outdoor",
     passes: {
       simulate(frame) {
-        water.update();
+        water.update(frame);
         skin.update(frame);
       },
+      transparent: water.draw, // under the scene's glass
     },
+    resize: water.resize,
     destroy() {
+      water.destroy();
       beyond.destroy();
       skin.destroy();
       terrain.destroy();
