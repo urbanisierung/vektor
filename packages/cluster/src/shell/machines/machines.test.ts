@@ -34,7 +34,9 @@ test("machines: what each has", () => {
   expect(machine("laptop").files["notes.txt"]).toMatch(/handbook/);
   expect(Object.keys(machine("toilet").programs)).toEqual([]);
   expect(Object.keys(machine("bastion").programs).toSorted()).toEqual(
-    "crictl etcdctl etcdutl git journalctl k9s psql rabbitmqctl redis-cli scp ssh systemctl".split(" "),
+    "crictl etcdctl etcdutl git journalctl k9s psql rabbitmqctl redis-cli scp ssh systemctl".split(
+      " ",
+    ),
   );
   expect(machine("legacy").motd).toContain("\x1b[32m");
   for (const host of ["laptop", "noc", "bastion", "database", "vault", "node", "legacy"])
