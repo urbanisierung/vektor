@@ -31,25 +31,37 @@ export async function create(
   const aircraft = createAircraft({ engine, sim, city, weather, textures, params });
   const parts: Part[] = [createSky(engine, params)];
   let play: ReturnType<typeof createPlay> | undefined;
+  const bench = params.has("bench") ? (await import("./bench")).createBench(engine) : undefined;
+  if (bench) {
+    // The flight begins with everything there that its first picture shows.
+    bench.fly();
+    await stream?.settle(params);
+    bench.begin();
+  }
   if (still) {
     document.getElementById("loading")?.remove();
     // A still waits for everything that it can see.
     sim.view(1);
     aircraft.update(0, 0);
     await stream?.settle(params);
+  } else if (bench) {
+    document.getElementById("loading")?.remove();
+    session.paused = false;
   } else {
     const root = document.getElementById("hud")!;
     play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
     session.paused = false;
   }
   return {
-    // A still has its controls from the query and never asks.
+    // A still has its controls from the query and never asks; the speed test flies by itself.
     controls: (out) => play?.controls(out),
+    bench: bench?.overlay,
     update({ dt, time }) {
       advance(weather, session.paused ? 0 : dt);
       // Lamps that move or burn by the hour are put there anew by every part.
       engine.lights.count = 0;
       aircraft.update(dt, time);
+      bench?.fly();
       if (play && settings.reducedMotion) engine.camera.roll = 0;
       stream?.update();
       for (const part of parts) part.update(dt, time);

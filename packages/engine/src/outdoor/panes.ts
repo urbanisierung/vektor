@@ -24,6 +24,12 @@ interface Held {
   count: number;
 }
 
+const textureEntry = (binding: number, viewDimension: GPUTextureViewDimension = "2d") => ({
+  binding,
+  visibility: GPUShaderStage.FRAGMENT,
+  texture: { viewDimension },
+});
+
 export function createPanes(ctx: EngineContext, stats: Stats) {
   const { device } = ctx;
   const data = new Float32Array(MAX_PANES * FLOATS);
@@ -35,11 +41,6 @@ export function createPanes(ctx: EngineContext, stats: Stats) {
   let group: GPUBindGroup | undefined;
 
   function create() {
-    const texture = (binding: number, viewDimension: GPUTextureViewDimension = "2d") => ({
-      binding,
-      visibility: GPUShaderStage.FRAGMENT,
-      texture: { viewDimension },
-    });
     const layout = device.createBindGroupLayout({
       label: "panes",
       entries: [
@@ -48,8 +49,8 @@ export function createPanes(ctx: EngineContext, stats: Stats) {
           visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
           buffer: { type: "read-only-storage" },
         },
-        texture(1),
-        texture(2, "3d"),
+        textureEntry(1),
+        textureEntry(2, "3d"),
       ],
     });
     const module = device.createShaderModule({
@@ -152,7 +153,7 @@ export function createPanes(ctx: EngineContext, stats: Stats) {
     },
     destroy() {
       gpu?.buffer.destroy();
-      for (const { pane } of [...held]) pane.remove();
+      while (held.length > 0) held.at(-1)!.pane.remove();
     },
   };
 
