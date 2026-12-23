@@ -304,7 +304,8 @@ impl Land {
             let tarn = shape::lake(p, map::TARN, map::TARN_SIZE);
             let stream = self.stream[k] != line::NONE;
             let high = h + 40.0 * wild;
-            self.cover[k] = if stream {
+            // The walls beside a fall are bare.
+            self.cover[k] = if stream && up > 0.62 {
                 Cover::Shingle
             } else if way < 1.5 && h > map::SEA_LEVEL + 0.4 {
                 Cover::Path
