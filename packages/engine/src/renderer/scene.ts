@@ -23,6 +23,7 @@ import { createMirror } from "./mirror";
 import mirrorShader from "./mirror.wgsl?raw";
 import mirrorLookup from "./mirror_lookup.wgsl?raw";
 import { createPyramid, isCameraCut } from "./hiz";
+import afterDark from "./after_dark.wgsl?raw";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
 import { createProbes, probeLayoutEntries, probeLookup } from "./probes";
@@ -201,7 +202,8 @@ export function createScene(
       cut,
     );
   const prepass = prepassOf(false);
-  const lit = brdfShader + probeLookup + mirrorLookup + shader;
+  const own = shader.replace("// after_dark.wgsl", "after_dark(&s, in, dpdx(in.uv), dpdy(in.uv));");
+  const lit = brdfShader + probeLookup + mirrorLookup + own + afterDark;
   const litGroups = [ctx.globalsLayout, culler.drawLayout, screenLayout, materialLayout];
   const opaqueOf = (cut: boolean): GPURenderPipeline =>
     createPipeline(

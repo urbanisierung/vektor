@@ -14,7 +14,18 @@ it("holds the same tall buildings as the tile", async () => {
   expect(n).toBeGreaterThan(50);
   expect(tall.top.at(-1)).toBeGreaterThanOrEqual(TALL);
   expect(all.top[n]).toBeLessThan(TALL);
-  for (const name of ["rings", "top", "base", "ground", "kind", "roof", "roofHeight"] as const)
+  for (const name of [
+    "rings",
+    "top",
+    "base",
+    "ground",
+    "kind",
+    "roof",
+    "roofHeight",
+    "mark",
+    "colour",
+    "floors",
+  ] as const)
     expect([...tall[name]]).toEqual([...all[name].subarray(0, n)]);
   expect([...tall.points]).toEqual([...all.points.subarray(0, tall.points.length)]);
   expect(tall.sizes.reduce((a, b) => a + b, 0) * 2).toBe(tall.points.length);

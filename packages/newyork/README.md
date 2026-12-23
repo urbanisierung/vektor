@@ -27,7 +27,11 @@ Metres; x east, z south, y above the sea. The origin is at 40.73 N, 73.97 W. Eve
 - `index.json`: `tile` metres a side, `columns` a side, `sizes` in bytes, `tall`: named buildings over 150 m.
 - `land.bin`: 1025 x 1025 `i16` decimetres every 40 m, each row as differences, all low bytes first; then 2049 x 2049 `u8`:
   what covers the land every 20 m, `AREA` in `build.py`, 0 for town.
-- `tiles/<column>_<row>.bin`: `NYC1`, 19 lengths in bytes (`u32`), then the sections in the order of `SECTIONS` in `build.py`.
+- `tiles/<column>_<row>.bin`: `NYC2`, 28 lengths in bytes (`u32`), then the sections in the order of `SECTIONS` in `build.py`.
   16-bit sections have all low bytes first. Points are `i16` eighths of a metre from the tile's corner, all x and then all z, as
   differences from the point before; a ring's (or road's) first point is the difference from the last ring's first.
   Outlines are open. Tallest buildings come first, so that a far tile can stop early.
+- `../landmarks.json`: what has, or gets, a model of its own: `id`, the `buildings` it takes the place of (x, z, reach) and for bridges
+  the measured `deck` (x, z, metres above the sea) and its `width`. Tiles carry the ids (`buildingMark`, `roadBridge`), so a
+  change there needs the map made again; which of them the picture leaves out is `MODELLED` in `src/modelled.ts` and does not.
+- What stands is as of December 2026: `NOT_BUILT` and `HEIGHTS` in `build.py`.

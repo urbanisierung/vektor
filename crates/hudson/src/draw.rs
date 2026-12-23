@@ -1,14 +1,90 @@
-//! What the page sees. packages/hudson-wasm/src/index.ts has the same offsets: change both, raise ABI.
+//! What the page sees. packages/hudson-wasm/src/index.ts has the same offsets: change both, raise ABI. Its test compares them.
 
-use crate::{World, city::City};
+use crate::{TRAFFIC, World, city::City};
 use netplay::solid::Solid;
 use netplay::{Host, Input, View};
 
-pub const FLOATS: usize = 32;
-pub const WORDS: usize = 8;
+/// Offsets into the floats. What they mean stands in index.ts.
+pub mod at {
+    pub const POS: usize = 0;
+    pub const ROT: usize = 3;
+    pub const VEL: usize = 7;
+    pub const SPIN: usize = 10;
+    pub const AIRSPEED: usize = 13;
+    pub const ATTACK: usize = 14;
+    pub const SLIP: usize = 15;
+    pub const PITCH: usize = 16;
+    pub const BANK: usize = 17;
+    pub const HEADING: usize = 18;
+    pub const HEIGHT: usize = 19;
+    pub const POWER: usize = 20;
+    pub const FLAPS: usize = 21;
+    pub const STICK: usize = 22;
+    pub const TURNS: usize = 25;
+    pub const TAIL_TURNS: usize = 26;
+    pub const COLLECTIVE: usize = 27;
+    pub const CLIMB: usize = 28;
+    pub const TURN_RATE: usize = 29;
+    pub const BALL: usize = 30;
+    pub const LOAD: usize = 31;
+    pub const INDICATED: usize = 32;
+    pub const OIL_TEMPERATURE: usize = 33;
+    pub const OIL_PRESSURE: usize = 34;
+    pub const FUEL: usize = 35;
+    pub const STALL: usize = 36;
+    pub const SHAKE: usize = 37;
+    pub const WIND: usize = 38;
+    pub const WASH: usize = 41;
+    pub const DISC: usize = 42;
+    pub const AHEAD: usize = 44;
+    pub const STEER: usize = 45;
+    pub const LEGS: usize = 46;
+    pub const FLOATS: usize = 58;
+    pub const TARGET: usize = 64;
+    pub const NEXT: usize = 70;
+    pub const TASK_TIME: usize = 73;
+    pub const TASK_DISTANCE: usize = 74;
+    pub const TASK_HOLD: usize = 75;
+    pub const MARKS: usize = 76;
+    pub const TRAFFIC: usize = 80;
+}
+/// Offsets into the words.
+pub mod word {
+    pub const ENDED: usize = 0;
+    pub const SINCE: usize = 1;
+    pub const START: usize = 2;
+    pub const TICK: usize = 3;
+    pub const AIRCRAFT: usize = 4;
+    pub const FLAGS: usize = 5;
+    pub const SURFACE: usize = 6;
+    pub const TASK: usize = 7;
+    pub const TASK_STATE: usize = 8;
+    pub const STEP: usize = 9;
+    pub const MEDAL: usize = 10;
+    pub const TRAFFIC_COUNT: usize = 11;
+    pub const TRAFFIC: usize = 16;
+}
+/// Bits of `word::FLAGS`.
+pub mod flag {
+    pub const REAL: u32 = 1;
+    pub const TOUCHES: u32 = 2;
+    pub const FLOATS: u32 = 4;
+    pub const STALLED: u32 = 8;
+    pub const AUTOPILOT: u32 = 16;
+    pub const EASING: u32 = 32;
+    pub const BRAKES: u32 = 64;
+    pub const ROOF: u32 = 128;
+}
+/// Floats of one leg, one float, one of the others in the air.
+pub const LEG: usize = 3;
+pub const FLOAT: usize = 3;
+pub const OTHER: usize = 8;
+
+pub const FLOATS: usize = at::TRAFFIC + TRAFFIC * OTHER;
+pub const WORDS: usize = word::TRAFFIC + TRAFFIC;
 
 impl Host for World {
-    const ABI: u32 = 501;
+    const ABI: u32 = 502;
     const FLOATS: usize = FLOATS;
     const WORDS: usize = WORDS;
 
@@ -25,32 +101,53 @@ impl Host for World {
     ) {
         let (a, b, alpha) = view.of(0);
         // Put back somewhere else: cut.
-        let a = if a.ended != b.ended || a.start != b.start {
+        let a = if a.ended != b.ended || a.places != b.places {
             b
         } else {
             a
         };
         let (p, q) = (&a.plane, &b.plane);
+        let mut put =
+            |at: usize, values: &[f32]| floats[at..at + values.len()].copy_from_slice(values);
         let pos = p.pos.lerp(q.pos, alpha);
-        floats[..3].copy_from_slice(&pos.to_array());
-        floats[3..7].copy_from_slice(&p.rot.slerp(q.rot, alpha.min(1.0)).to_array());
-        floats[7..10].copy_from_slice(&p.vel.lerp(q.vel, alpha).to_array());
-        floats[10..13].copy_from_slice(&p.spin.lerp(q.spin, alpha).to_array());
+        let vel = p.vel.lerp(q.vel, alpha);
+        put(at::POS, &pos.to_array());
+        put(at::ROT, &p.rot.slerp(q.rot, alpha.min(1.0)).to_array());
+        put(at::VEL, &vel.to_array());
+        put(at::SPIN, &p.spin.lerp(q.spin, alpha).to_array());
         let (speed, attack, slip) = q.air();
         let (pitch, bank, heading) = q.attitude();
-        floats[13..19].copy_from_slice(&[speed, attack, slip, pitch, bank, heading]);
-        floats[19] = pos.y - city.ground(pos.x, pos.z);
-        floats[20] = q.power;
-        floats[21] = q.flaps;
+        put(
+            at::AIRSPEED,
+            &[
+                speed,
+                attack,
+                slip,
+                pitch,
+                bank,
+                heading,
+                pos.y - city.ground(pos.x, pos.z),
+            ],
+        );
         let stick = Self::stick(input, b.flaps);
-        floats[22..25].copy_from_slice(&[stick.roll, stick.pitch, stick.rudder]);
+        put(
+            at::POWER,
+            &[q.power, q.flaps, stick.roll, stick.pitch, stick.rudder],
+        );
         // Turns per second of the propeller: 700 to 2600 a minute.
-        floats[25] = 11.7 + 31.6 * q.power;
-        words[0] = u32::from(b.ended);
-        words[1] = b.since;
-        words[2] = b.start;
-        words[3] = b.tick;
-        // The only aircraft so far: the light one.
-        words[4] = 0;
+        put(at::TURNS, &[11.7 + 31.6 * q.power, 0.0, 0.0, vel.y]);
+        put(at::TURN_RATE, &[-(q.rot * q.spin).y, 0.0, 1.0, speed]);
+        put(at::OIL_TEMPERATURE, &[80.0, 4.0, 1.0, 0.0, 0.0]);
+        put(at::WIND, &b.weather.wind.to_array());
+        put(at::AHEAD, &[f32::MAX]);
+
+        words[word::ENDED] = u32::from(b.ended);
+        words[word::SINCE] = b.since;
+        words[word::START] = b.start;
+        words[word::TICK] = b.tick;
+        words[word::AIRCRAFT] = u32::from(b.aircraft);
+        words[word::FLAGS] =
+            (u32::from(b.real) * flag::REAL) | (u32::from(stick.brakes) * flag::BRAKES);
+        words[word::SURFACE] = u32::from(city.cover_at(pos.x, pos.z));
     }
 }

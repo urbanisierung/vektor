@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { loadSim } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
-import { Ended, LAYOUT, openCity, Plane, toControls, World } from "./index";
+import * as contract from "./index";
+import { Ended, LAYOUT, openCity, openPilot, options, Plane, toControls, World } from "./index";
 
 const file = (path: string) => new URL(path, import.meta.url);
 const load = async () => loadSim(await readFile(file("../dist/sim.wasm")), LAYOUT);
@@ -49,4 +50,47 @@ test("browser and server compute the same bits", async () => {
   const sim = await load();
   const soak = fileURLToPath(file("../../../target/release/examples/hudson_soak"));
   expect(sim.soakHash(3600)).toBe(Number(execFileSync(soak, ["3600"], { encoding: "utf8" })));
+});
+
+test("the offsets are those of draw.rs", async () => {
+  const source = await readFile(file("../../../crates/hudson/src/draw.rs"), "utf8");
+  const modules = { at: contract.Plane, word: contract.World, flag: contract.Flag };
+  for (const [name, here] of Object.entries(modules)) {
+    const body = source.match(new RegExp(`pub mod ${name} \\{([^}]*)\\}`))![1]!;
+    const there = [...body.matchAll(/const (\w+): \w+ = (\d+);/g)].map(([, key, value]) => [
+      key!.toLowerCase().replace(/_(.)/g, (_, c: string) => c.toUpperCase()),
+      Number(value),
+    ]);
+    expect(Object.fromEntries(there)).toEqual(here);
+  }
+});
+
+test("the tasks are those of tasks.rs", async () => {
+  const source = await readFile(file("../../../crates/hudson/src/tasks.rs"), "utf8");
+  const machines = { K: 1, H: 2, W: 4 } as Record<string, number>;
+  const there = [...source.matchAll(/ task\("([\w-]+)", Kind::(\w+), ([KHW| ]+)\)/g)].map(
+    ([, id, kind, who]) => ({
+      id,
+      kind: kind!.toLowerCase(),
+      machines: who!.split(" | ").reduce((sum, w) => sum + machines[w]!, 0),
+    }),
+  );
+  expect(there).toEqual(contract.TASKS);
+});
+
+test("the page chooses the aircraft and moves it", async () => {
+  const sim = await load();
+  sim.solo(0, 1, options(2, contract.Aircraft.heli, true));
+  const pilot = openPilot(sim);
+  pilot.put(10, 500, 20, 1);
+  pilot.wind(5, 0, 0, 0);
+  sim.view(1);
+  expect(Array.from(sim.floats.subarray(Plane.pos, Plane.pos + 3))).toEqual([10, 500, 20]);
+  expect(sim.floats[Plane.heading]).toBeCloseTo(1);
+  expect(sim.floats[Plane.wind]).toBe(5);
+  expect(sim.words[World.aircraft]).toBe(contract.Aircraft.heli);
+  expect(sim.words[World.flags]! & contract.Flag.real).toBe(1);
+  pilot.aircraft(contract.Aircraft.sea);
+  sim.view(1);
+  expect(sim.words[World.aircraft]).toBe(contract.Aircraft.sea);
 });

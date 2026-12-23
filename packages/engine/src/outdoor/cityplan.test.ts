@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createRanges, fadeOf } from "./cityplan";
+import { lookAt, mat4, multiply, perspective } from "../math";
+import { frustumPlanes } from "../renderer/cull";
+import { createRanges, fadeOf, inside } from "./cityplan";
 
 describe("ranges of a buffer", () => {
   it("are handed out without overlap and used again", () => {
@@ -47,4 +49,16 @@ it("two shapes of a building share every pixel where one takes over from the oth
       expect(+whole + +simple).toBe(1);
     }
   expect(fadeOf(6300, 2200, 6200, 0.999)).toBe(false);
+});
+
+describe("boxes", () => {
+  it("are left out where the camera does not look", () => {
+    const view = lookAt(mat4(), [0, 100, 0], [0, 100, -10], 0);
+    const matrix = multiply(mat4(), perspective(mat4(), 1, 1.6, 0.1), view);
+    const planes = new Float32Array(24);
+    frustumPlanes(planes, 0, matrix);
+    expect(inside(planes, [-50, 0, -900, 50, 80, -800])).toBe(true);
+    expect(inside(planes, [-50, 0, 800, 50, 80, 900])).toBe(false);
+    expect(inside(planes, [5000, 0, -900, 5100, 80, -800])).toBe(false);
+  });
 });

@@ -155,11 +155,6 @@ fn covered(x: f32, w: f32, share: f32) -> f32 {
 fn band(y: f32, low: f32, high: f32, w: f32) -> f32 {
   return saturate((y - low) / w + 0.5) * saturate((high - y) / w + 0.5);
 }
-// Lamps go on when the sun is about to set.
-fn g_night() -> f32 {
-  return 1.0 - smoothstep(-0.02, 0.12, day.sun_direction.y * day.sun_on);
-}
-
 struct RoomLamp {
   colour: vec3f,
   on: f32,
@@ -177,14 +172,14 @@ fn lamp_in(kind: u32, seed: u32, key: u32, cell: vec2i) -> RoomLamp {
     return RoomLamp(cool * (0.65 + 0.35 * own), min(on, 1.0));
   }
   let warm = mix(vec3f(1.0, 0.52, 0.22), vec3f(1.0, 0.76, 0.48), city_hash(x, y, seed + 3u));
-  return RoomLamp(warm * (0.35 + 0.65 * city_hash(x, y, seed + 9u)), step(0.60, own));
+  return RoomLamp(warm * (0.35 + 0.65 * city_hash(x, y, seed + 9u)), step(1.0 - 0.42, own));
 }
 // The same for a front whose windows are finer than a pixel.
 fn lamps_mean(kind: u32, seed: u32) -> vec3f {
   if kind == TOWER || kind == GLASS || kind == STONE || kind == CIVIC {
     return vec3f(0.93, 0.87, 0.78) * (0.15 + 0.36 * city_hash(seed, 11u, 7u));
   }
-  return vec3f(1.0, 0.64, 0.35) * 0.27;
+  return vec3f(1.0, 0.64, 0.35) * 0.28;
 }
 
 // A room behind a window, by the ray through the pane. `at`: metres from the room's middle and above its floor.
@@ -283,7 +278,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let base_top = in.grid.z;
   let crown_from = height - in.grid.w;
   let pane = in.pane;
-  let night = g_night();
+  let night = g.lamps;
 
   // The ray and the sun in the wall's space: along it, up, into it (the sun: out of it).
   let d = normalize(in.world - g.camera);

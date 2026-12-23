@@ -9,6 +9,7 @@ import {
   CityWall,
 } from "@vektor/engine";
 import earcut from "earcut";
+import { MODELLED } from "./modelled";
 import { cornerOf, type Tile, UNIT } from "./tile";
 
 /** Metres: up to here buildings are drawn as the map has them. */
@@ -32,15 +33,6 @@ const REACH = [160 * UNIT, 400 * UNIT] as const;
 const isShopRoad = (kind: number) => kind >= 3 && kind <= 5;
 /** Row, masonry, tower, glass, stone, civic. */
 const HAS_SHOPS = [false, true, true, true, true, true, false, true, false];
-
-/** Fields that newer tiles have. */
-type Buildings = Tile["buildings"] & {
-  mark?: ArrayLike<number>;
-  colour?: ArrayLike<number>;
-  roofColour?: ArrayLike<number>;
-  material?: ArrayLike<number>;
-  floors?: ArrayLike<number>;
-};
 
 /** Outlines: where each ring starts in `points` and how many it has, 0 when it is dropped. */
 interface Outlines {
@@ -335,8 +327,10 @@ export function buildBlock(
   column: number,
   row: number,
   level: 0 | 1 | 2 | 3,
+  /** Marks of buildings that something else draws. */
+  skip: ReadonlySet<number> = MODELLED,
 ): CityBlockDesc | null {
-  const source = tile.buildings as Buildings;
+  const source = tile.buildings;
   const { rings, sizes, points, top, base, ground, kind, roof, roofHeight, mark } = source;
   const all = rings.length;
   let count = 0;
@@ -490,7 +484,7 @@ export function buildBlock(
   const order = new Float64Array(count);
   let drawn = 0;
   for (let b = 0; b < count; b++) {
-    if (mark?.[b]) continue;
+    if (skip.has(mark[b]!)) continue;
     const x = (box[b * 4]! + box[b * 4 + 2]!) >> 1;
     const z = (box[b * 4 + 1]! + box[b * 4 + 3]!) >> 1;
     order[drawn++] = morton(x + 32768, z + 32768) * MOST + b;
@@ -528,12 +522,16 @@ export function buildBlock(
     const at = b * CITY_BUILDING;
     data[at] = (low[b]! & 0xffff) | (high[b]! << 16);
     data[at + 1] =
-      kind[b]! | (base[b]! > 0 ? 0 : 0x80) | (roof[b]! << 8) | (((b * 40503 + column * 7919 + row) & 0xffff) << 16);
-    data[at + 2] = (source.colour?.[b] ?? 0) | ((source.roofColour?.[b] ?? 0) << 16);
+      kind[b]! |
+      (base[b]! > 0 ? 0 : 0x80) |
+      (roof[b]! << 8) |
+      (((b * 40503 + column * 7919 + row) & 0xffff) << 16);
+    data[at + 2] = source.colour[b]! | (source.roofColour[b]! << 16);
     data[at + 3] =
-      Math.min(roofHeight[b]!, 0xffff) |
-      ((source.material?.[b] ?? 0) << 16) |
-      ((source.floors?.[b] ?? 0) << 24);
+      Math.min(roofHeight[b]!, 1023) |
+      (source.roofTurn[b]! << 10) |
+      ((source.material[b]! & 15) << 18) |
+      (source.floors[b]! << 24);
   }
 
   const origin = cornerOf(column, row);

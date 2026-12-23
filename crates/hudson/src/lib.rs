@@ -2,11 +2,14 @@
 //! Plan and rules: docs/plan/hudson/README.md.
 
 pub mod city;
+pub mod command;
 pub mod draw;
 pub mod maths;
 pub mod plane;
+pub mod tasks;
 
 use city::City;
+use command::{Command, Weather};
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, Game, Input, MAX_SEATS, Reader, Turn, Who, Writer};
 use plane::{Plane, Stick, Touch};
@@ -22,16 +25,39 @@ pub mod button {
 /// Seconds that the picture rests after a flight has ended, before the aircraft is put back.
 const REST: u32 = 150;
 
-/// Kinds of `Cue`.
+/// Most others in the air at a time.
+pub const TRAFFIC: usize = 24;
+
+/// Kinds of `Cue`. What `strength` means stands in packages/hudson-wasm.
 pub mod cue {
     pub const ENDED: u32 = 1;
     pub const BACK: u32 = 2;
+    /// Wheels, floats or skids meet the ground or the water.
+    pub const TOUCHDOWN: u32 = 3;
+    pub const SPLASH: u32 = 4;
+    pub const SCRAPE: u32 = 5;
+    pub const STEP: u32 = 6;
+    pub const TASK_DONE: u32 = 7;
+    pub const TASK_FAILED: u32 = 8;
+    pub const LANDED: u32 = 9;
 }
+
+/// Machines, `World::aircraft`.
+pub const KITE: u8 = 0;
+pub const HERON: u8 = 1;
+pub const WASP: u8 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct World {
     pub tick: u32,
     pub start: u32,
+    /// Counts how often the aircraft was put somewhere else.
+    pub places: u32,
+    /// `KITE`, `HERON` or `WASP`.
+    pub aircraft: u8,
+    /// The controls are the rudders; else they are wishes.
+    pub real: bool,
+    pub weather: Weather,
     pub plane: Plane,
     pub flaps: f32,
     /// 0 flying, else 1 + `Touch`.
@@ -56,6 +82,30 @@ impl World {
         Plane::flying(pos, -heading.to_radians(), speed)
     }
 
+    /// What menus, weather and saves do to the flight.
+    pub fn command(&mut self, _: &City, command: Command) {
+        match command {
+            Command::Wind(wind, gusts, thermals) => {
+                self.weather = Weather {
+                    wind,
+                    gusts,
+                    thermals,
+                    ..self.weather
+                };
+            }
+            Command::Hour(hour) => self.weather.hour = hour,
+            Command::Real(real) => self.real = real,
+            Command::Put(pos, heading) => {
+                self.plane = Plane::flying(pos, -heading, 55.0);
+                (self.ended, self.since, self.flaps) = (0, 0, 0.0);
+                self.places += 1;
+            }
+            Command::Machine(aircraft) => self.aircraft = aircraft,
+            // With milestone F4.
+            Command::Task(_) | Command::Autopilot(_) | Command::Picture => {}
+        }
+    }
+
     fn fly(&mut self, city: &City, input: Input) {
         if self.ended != 0 {
             self.since += 1;
@@ -64,6 +114,7 @@ impl World {
                 self.since = 0;
                 self.flaps = 0.0;
                 self.plane = Self::put(self.start);
+                self.places += 1;
             }
             return;
         }
@@ -93,7 +144,7 @@ impl World {
 }
 
 impl Game for World {
-    const VERSION: u16 = 501;
+    const VERSION: u16 = 502;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = City;
@@ -103,10 +154,18 @@ impl Game for World {
         City::new()
     }
     fn new(_seed: u32, options: u32) -> Self {
-        let start = options % STARTS.len() as u32;
+        // Bits: 8 start, 2 aircraft, 1 real; `options` in packages/hudson-wasm.
+        let start = (options & 255) % STARTS.len() as u32;
         Self {
             tick: 0,
             start,
+            places: 0,
+            aircraft: ((options >> 8 & 3) as u8).min(WASP),
+            real: options >> 10 & 1 != 0,
+            weather: Weather {
+                hour: 17.0,
+                ..Weather::default()
+            },
             plane: Self::put(start),
             flaps: 0.0,
             ended: 0,
@@ -127,6 +186,13 @@ impl Game for World {
     fn write(&self, _: Option<&Self>, w: &mut Writer<'_>) {
         w.u32(self.tick);
         w.u32(self.start);
+        w.u32(self.places);
+        w.u8(self.aircraft);
+        w.u8(u8::from(self.real));
+        w.vec3(self.weather.wind);
+        w.f32(self.weather.gusts);
+        w.f32(self.weather.thermals);
+        w.f32(self.weather.hour);
         w.vec3(self.plane.pos);
         w.quat(self.plane.rot);
         w.vec3(self.plane.vel);
@@ -141,6 +207,15 @@ impl Game for World {
         let world = Self {
             tick: r.u32()?,
             start: r.u32()?,
+            places: r.u32()?,
+            aircraft: r.u8()?,
+            real: r.u8()? != 0,
+            weather: Weather {
+                wind: r.vec3()?,
+                gusts: r.f32()?,
+                thermals: r.f32()?,
+                hour: r.f32()?,
+            },
             plane: Plane {
                 pos: r.vec3()?,
                 rot: r.quat()?,
@@ -153,7 +228,9 @@ impl Game for World {
             ended: r.u8()?,
             since: r.u32()?,
         };
-        let known = world.start < STARTS.len() as u32 && world.ended <= 1 + Touch::Building as u8;
+        let known = world.start < STARTS.len() as u32
+            && world.aircraft <= WASP
+            && world.ended <= 1 + Touch::Building as u8;
         known.then_some(world)
     }
 
@@ -217,6 +294,25 @@ mod tests {
         world.write(None, &mut w);
         let n = w.finish().unwrap();
         assert_eq!(World::read(None, &mut Reader(&bytes[..n])), Some(world));
+    }
+
+    #[test]
+    fn options_and_commands_arrive() {
+        let city = City::new();
+        let mut world = World::new(1, 1 | 2 << 8 | 1 << 10);
+        assert_eq!((world.start, world.aircraft, world.real), (1, WASP, true));
+        let mut tell =
+            |kind, v| world.command(&city, Command::from_raw(kind, v).expect("a command"));
+        tell(0, [3.0, 4.0, 0.5, 2.0]);
+        tell(2, [0.0; 4]);
+        tell(3, [100.0, 200.0, 300.0, 0.0]);
+        tell(5, [1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(world.weather.wind, Vec3::new(3.0, 0.0, 4.0));
+        assert_eq!((world.weather.gusts, world.weather.thermals), (0.5, 1.0));
+        assert_eq!((world.real, world.aircraft), (false, HERON));
+        assert_eq!(world.plane.pos, Vec3::new(100.0, 200.0, 300.0));
+        assert_eq!(Command::from_raw(0, [f32::NAN; 4]), None);
+        assert_eq!(Command::from_raw(99, [0.0; 4]), None);
     }
 
     #[test]

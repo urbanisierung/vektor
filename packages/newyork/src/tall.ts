@@ -2,9 +2,9 @@
 
 /** Decimetres. */
 export const TALL = 320;
-/** Bytes per item of a tile's first nine sections (`SECTIONS` in build.py), and what they count. */
-const WIDTH = [2, 2, 4, 2, 2, 2, 1, 1, 2];
-const HEAD = 80;
+/** Bytes per item of the sections about buildings (`SECTIONS` in build.py); 0: the others, which stay empty. */
+const WIDTH = [2, 2, 4, 2, 2, 2, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 1, 1, 0, 0, 0];
+const HEAD = 4 + 4 * WIDTH.length;
 
 /** A tile's file with nothing in it but its buildings from `least` decimetres on. Null when there is none. */
 export function cutTile(
@@ -14,7 +14,7 @@ export function cutTile(
   const head = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const size = (s: number): number => head.getUint32(4 + s * 4, true);
   const start: number[] = [];
-  for (let s = 0, at = HEAD; s < 9; s++) {
+  for (let s = 0, at = HEAD; s < WIDTH.length; s++) {
     start.push(at);
     at += size(s);
   }
@@ -27,8 +27,9 @@ export function cutTile(
     for (let n = word(0, buildings); n > 0; n--) points += word(1, rings++);
   if (buildings === 0) return null;
   const parts: Uint8Array[] = [];
-  const sizes = new Uint32Array(19);
-  for (let s = 0; s < 9; s++) {
+  const sizes = new Uint32Array(WIDTH.length);
+  for (let s = 0; s < WIDTH.length; s++) {
+    if (WIDTH[s] === 0) continue;
     const count = s === 1 ? rings : s === 2 ? points : buildings;
     // Low bytes first, then high ones; points are all x, then all z.
     const planes = WIDTH[s]!;

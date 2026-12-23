@@ -52,6 +52,19 @@ export function createRanges(capacity: number) {
   };
 }
 
+/** Whether a box reaches into the half spaces of `frustumPlanes`. */
+export function inside(planes: Float32Array, box: readonly number[]): boolean {
+  for (let p = 0; p < 24; p += 4) {
+    let far = planes[p + 3]!;
+    for (let c = 0; c < 3; c++) {
+      const n = planes[p + c]!;
+      far += n * (n > 0 ? box[c + 3]! : box[c]!);
+    }
+    if (far < 0) return false;
+  }
+  return true;
+}
+
 /** The share of a range's end over which it blends, also in city.wgsl. */
 export const BLEND = 0.1;
 

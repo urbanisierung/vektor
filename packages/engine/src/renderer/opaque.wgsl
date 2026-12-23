@@ -78,6 +78,7 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   if capture {
     s.roughness = max(s.roughness, CAPTURE_ROUGHNESS);
   }
+  // after_dark.wgsl
   let n = s.normal;
   let geo = normalize(in.normal);
   let v = normalize(g.camera - in.world);
@@ -137,6 +138,8 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   }
   if capture {
     color += limit(material.emissive, CAPTURE_GLOW);
+  } else if material.opacity > 1.0 {
+    color += material.emissive * s.base; // `Material.lit`
   } else {
     color += material.emissive;
   }

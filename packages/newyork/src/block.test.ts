@@ -45,6 +45,12 @@ function made(houses: number[][], extra: object = {}): Tile {
       kind: new Uint8Array(n).fill(1),
       roof: new Uint8Array(n),
       roofHeight: new Uint16Array(n),
+      mark: new Uint8Array(n),
+      colour: new Uint16Array(n),
+      roofColour: new Uint16Array(n),
+      material: new Uint8Array(n),
+      roofTurn: new Uint8Array(n),
+      floors: new Uint8Array(n),
       ...extra,
     },
     roads: {
@@ -53,6 +59,9 @@ function made(houses: number[][], extra: object = {}): Tile {
       kind: new Uint8Array([4]),
       level: new Uint8Array(1),
       width: new Uint8Array(1),
+      way: new Uint8Array(1),
+      height: new Int16Array(2),
+      bridge: new Uint8Array(1),
     },
     areas: {
       rings: new Uint16Array(0),
@@ -63,6 +72,7 @@ function made(houses: number[][], extra: object = {}): Tile {
     trees: new Int16Array(0),
   };
 }
+const MARKED = new Set([1]);
 const HOUSES = [
   [0, 0, 6, 10, 9],
   [6, 0, 12, 10, 9],
@@ -159,11 +169,13 @@ describe("a block of the city", () => {
       mark: new Uint8Array([0, 1, 0]),
       floors: new Uint8Array([3, 3, 3]),
     });
-    const b = buildBlock(tile, 0, 0, 1)!;
+    const b = buildBlock(tile, 0, 0, 1, MARKED)!;
     expect(new Set(walls(b).map((w) => w.building))).toEqual(new Set([0, 2]));
     expect(walls(b)).toHaveLength(6);
     expect(b.data[3]! >>> 24).toBe(3);
-    expect(buildBlock(made(HOUSES, { mark: new Uint8Array([1, 1, 1]) }), 0, 0, 0)).toBeNull();
+    expect(
+      buildBlock(made(HOUSES, { mark: new Uint8Array([1, 1, 1]) }), 0, 0, 0, MARKED),
+    ).toBeNull();
   });
 
   it("holds only tall buildings far away", () => {
