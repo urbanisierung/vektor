@@ -830,11 +830,6 @@ export const THE_OPERATOR: Incident = {
         "kubectl get pv grandma-heirloom -o yaml",
         `kubectl patch pv grandma-heirloom --type=merge -p '{"spec":{"claimRef":null}}'`,
       ],
-      alternatives: [
-        [
-          `kubectl patch pv grandma-heirloom --type=json -p '[{"op":"remove","path":"/spec/claimRef/uid"}]'`,
-        ],
-      ],
       teaches: ["patch", "pvc"],
       pages: ["operator-patch", "operator-retain"],
       hints: [
