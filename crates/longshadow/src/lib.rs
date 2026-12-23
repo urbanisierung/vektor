@@ -94,6 +94,8 @@ pub enum Command {
     TurnTo(Hour),
     /// To a place of `map::PLACES`: for stills, tests and the rest at a lamp.
     Warp(usize),
+    /// Light Tam's lamp or cover it.
+    Lamp(bool),
 }
 
 impl Command {
@@ -104,6 +106,7 @@ impl Command {
             1 => Self::ClearFlag(value.try_into().ok()?),
             2 => Self::TurnTo(Hour::from_u8(value.try_into().ok()?)?),
             3 => Self::Warp(value as usize),
+            4 => Self::Lamp(value != 0),
             _ => return None,
         })
     }
@@ -214,6 +217,7 @@ impl World {
                     self.light.turn(hour);
                 }
             }
+            Command::Lamp(on) => self.hero.lamp_on = on,
             Command::Warp(place) => {
                 if let Some(p) = map::PLACES.get(place) {
                     let burns = self.hero.lamp_on;

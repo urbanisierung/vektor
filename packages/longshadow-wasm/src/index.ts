@@ -207,7 +207,7 @@ export const HELD_STRIDE = 8;
  */
 export const STREAM_STRIDE = 6;
 
-export const CommandKind = { setFlag: 0, clearFlag: 1, turnTo: 2, warp: 3 } as const;
+export const CommandKind = { setFlag: 0, clearFlag: 1, turnTo: 2, warp: 3, lamp: 4 } as const;
 
 export interface Valley {
   /** The ground, see `Terrain` of the engine. Constant, like all arrays here. */
