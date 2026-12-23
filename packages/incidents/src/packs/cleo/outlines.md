@@ -56,21 +56,22 @@ Asking matters: Olaf gives the keys for a donut or for honesty; Ute raises the b
 
 ## 9 `expired`: "Expired"
 
-**Premise.** Midnight. Everything that had a date has reached it, at the same second. An obituary hangs in the lobby:
-"Certificate, 90 days. It was not unexpected." **Joke:** everything in the building is past its date: milk, Rye's licence,
-Bob's own password, the fire extinguisher ("moral support only").
+**Premise.** Friday the 13th, midnight. Everything that had a date has reached it, at the same second. An obituary hangs
+in the lobby: "Certificate, 90 days. It was not unexpected. Survived by its private key." **Joke:** everything in the
+building is past its date: the milk, Rye's licence, Bob's own badge, the fire extinguisher ("moral support only").
 
-**Twist.** There were reminders, from an internal job. 412 of them, on time, all to kevin@, whose mailbox was closed in 2021. Only one thing
-in the house has not expired: the last donut, 13 months, still soft. Bob puts it in quarantine.
+**Twist.** There were reminders, from an internal job. 412 of them, on time, all to kevin@, whose mailbox was closed in
+2021 (early evidence: ConfigMap `reminders` in `legacy`, and Olaf's pile of returned mail). One thing in the whole house has
+not expired: the certificate of toastmaster-2000, by Kevin, valid until 2099, "so that this one never wakes anybody".
 
-| #   | id                 | Cause                                                                                 | Symptom                                  | Room      | Skill                    |
-| --- | ------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------- | --------- | ------------------------ |
-| 1   | `obituary`         | console-tls expired, cert-manager scaled to 0 "for a week"                            | browser refuses                          | lobby     | openssl, certificates    |
-| 2   | `dear-kevin`       | the ACME account belongs to Kevin, an audit has deactivated it: orders fail           | Certificate not Ready; read the chain    | platform  | certificates             |
-| 3   | `megacrop`         | dnsNames say `megacrop.…` (issued by the company's own CA, which believes everything) | valid, but for somebody else; 11 lawyers | customers | openssl, certificates    |
-| 4   | `yesterdays-paper` | certificate renewed, the process holds the old one                                    | file new, answer old                     | operator  | rollout-restart, openssl |
-| 5   | `no-entry`         | login for the registry expired                                                        | ImagePullBackOff, 401                    | platform  | registry                 |
-| 6   | `the-ghost`        | argocd puts the old value back after every repair                                     | "I fixed that a minute ago"              | operator  | argocd                   |
-| 7   | `no-shell`         | gateway of orbit trusts an old CA; the image has no shell                             | exec fails                               | customers | debug                    |
+| #   | id                 | Cause                                                                              | Symptom                               | Who                                                   | Room      | Skill                 |
+| --- | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- | --------- | --------------------- |
+| 1   | `obituary`         | console-tls expired; cert-manager has been scaled to 0 since January               | browsers refuse                       | Marvin: "I turned it off to see if anybody needs it!" | lobby     | openssl, certificates |
+| 2   | `dear-kevin`       | Bob sees a renewal in Kevin's name and deactivates the ACME account                | Certificate not Ready, read the chain | Bob                                                   | platform  | certificates          |
+| 3   | `megacrop`         | dnsNames say `megacrop.…`, the company's own CA believes everything                | valid, but for somebody else          | Dana, dictated over the phone                         | customers | openssl               |
+| 4   | `yesterdays-paper` | certificate renewed, the operator holds the old one                                | file new, answer old                  | nobody                                                | operator  | openssl, webhooks     |
+| 5   | `no-entry`         | the login for the registry has expired                                             | ImagePullBackOff, 401                 | Bob's calendar                                        | platform  | registry              |
+| 6   | `the-ghost`        | the registry throws away old tags; argocd puts the old tag back after every repair | "I fixed that a minute ago"           | argocd                                                | operator  | argocd                |
+| 7   | `no-shell`         | Orbit's link trusts last year's CA; the image has no shell and logs only "E42"     | exec fails                            | Kevin's thrift                                        | customers | debug                 |
 
-Rye is right once, for the wrong reason.
+Rye is right once: "It's a ghost."

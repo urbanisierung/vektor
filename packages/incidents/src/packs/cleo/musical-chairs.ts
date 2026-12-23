@@ -920,7 +920,7 @@ export const MUSICAL_CHAIRS: Incident = {
           "kubectl drain node-5 --ignore-daemonsets --delete-emptydir-data",
         ],
       ],
-      teaches: ["drain", "nodes"],
+      teaches: ["drain", "pdb"],
       pages: ["chairs-drain", "chairs-pdb"],
       hints: [
         "Olaf has a cloth and a screwdriver, but nobody may sit in node-5 while it is open. Ask them to leave, politely.",
