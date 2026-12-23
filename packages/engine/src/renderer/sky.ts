@@ -353,6 +353,7 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
         daylight.data[Day.skyLod] = filteredMips(sizes.filtered) - 2;
       }
       daylight.data[Day.sky] = wanted;
+      daylight.data[Day.night] = ctx.environment.night;
       if (wanted !== brightness) {
         brightness = wanted;
         version++;

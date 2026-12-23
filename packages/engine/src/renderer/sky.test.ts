@@ -1,8 +1,22 @@
 import { describe, expect, test } from "vite-plus/test";
+import type { EngineContext } from "../api";
+import { Day, type Daylight } from "./daylight";
 import { filteredMips } from "./prefilter";
-import { BAKE_FRAMES, bakedFaces, skySizes } from "./sky";
+import { BAKE_FRAMES, bakedFaces, createSky, skySizes } from "./sky";
 
 describe("sky", () => {
+  test("the shaders are told how much it is night", () => {
+    const environment = { sky: 0, night: 1 };
+    const ctx = { quality: { tier: "high" }, environment } as unknown as EngineContext;
+    const data = new Float32Array(100);
+    const sky = createSky(ctx, { data } as unknown as Daylight);
+    sky.prepare();
+    expect(data[Day.night]).toBe(1);
+    environment.night = 0;
+    sky.prepare();
+    expect(data[Day.night]).toBe(0);
+  });
+
   test("a later bake covers every face once", () => {
     for (const steps of [1, BAKE_FRAMES]) {
       const faces: number[] = [];

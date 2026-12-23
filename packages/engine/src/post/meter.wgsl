@@ -37,7 +37,7 @@ fn main() {
   var goal = clamp(pow(KEY / max(average, 1e-5), STRENGTH), RANGE.x, RANGE.y);
   var snap = adapted == 0.0;
   if day.sun_on > 0.0 || day.sky > 0.0 {
-    goal = clamp(pow(DAY_KEY / max(average, 1e-5), DAY_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
+    goal = select(clamp(pow(DAY_KEY / max(average, 1e-5), DAY_STRENGTH), DAY_RANGE.x, DAY_RANGE.y), goal, day.night > 0.0);
     let moved = g.prev_view_proj * vec4f(g.camera, 1.0);
     snap = snap || length(vec3f(moved.x / g.proj[0].x, moved.y / g.proj[1].y, moved.w)) > DAY_JUMP;
   }

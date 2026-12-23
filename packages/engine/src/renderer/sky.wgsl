@@ -574,6 +574,172 @@ fn sun_disk(dir: vec3f) -> vec3f {
   return radiance * limb * cover;
 }
 
+// ---- night ----
+
+// Hemi-octahedral: the upper hemisphere on the square -1..1, without seams.
+fn star_uv(d: vec3f) -> vec2f {
+  let p = d.xz / (abs(d.x) + abs(d.y) + abs(d.z));
+  return vec2f(p.x + p.y, p.y - p.x);
+}
+fn star_direction(uv: vec2f) -> vec3f {
+  let p = vec2f(uv.x - uv.y, uv.x + uv.y) * 0.5;
+  return vec3f(p.x, 1.0 - abs(p.x) - abs(p.y), p.y);
+}
+
+// Black bodies from orange to blue-white, more of the hot ones among those seen.
+fn star_colour(t: f32) -> vec3f {
+  let warm = mix(vec3f(1.45, 0.88, 0.5), vec3f(1.05, 1.0, 0.92), smoothstep(0.0, 0.45, t));
+  return mix(warm, vec3f(0.72, 0.87, 1.4), smoothstep(0.5, 1.0, t));
+}
+
+// A power law, as of real stars: ten times brighter is thirty times rarer. Its mean is 2.7.
+const STAR_CAP = 40.0;
+const STAR_MEAN = 2.7;
+
+// One magnitude class: a star at most in each cell of 1 / `cells` of the square, `flux` (radiance
+// times solid angle) the faintest, drawn as a Gaussian of `sigma` radians: the pixel's footprint, so
+// that the energy stays whatever the resolution. Cells too small for that show their mean.
+fn stars(dir: vec3f, cells: f32, flux: f32, sigma: f32, halo: f32, seed: u32) -> vec3f {
+  let resolved = 1.0 - smoothstep(0.22, 0.45, sigma * cells);
+  let mean = vec3f(0.385 * cells * cells * flux * STAR_MEAN);
+  if resolved <= 0.0 {
+    return mean;
+  }
+  let at = star_uv(dir) * cells;
+  let first = floor(at - 0.5);
+  var sum = vec3f(0.0);
+  for (var i = 0u; i < 4u; i++) {
+    let cell = first + vec2f(f32(i & 1u), f32(i >> 1u));
+    let key = vec3u(vec2u(vec2i(cell) + 4096), seed);
+    let h = hash3(key, seed);
+    let p = star_direction((cell + h.xy) / cells);
+    let r = length(p);
+    // Fewer where the cells cover less sky: evenly many per solid angle.
+    if h.z * r * r * r > 0.19245 || any(abs(cell + 0.5) > vec2f(cells)) {
+      continue;
+    }
+    let offset = dir - p / r;
+    let d2 = dot(offset, offset) / (sigma * sigma);
+    let kind = hash3(key, seed + 101u);
+    let power = flux * min(pow(max(kind.x, 1e-6), -0.6667), STAR_CAP);
+    var shine = exp(-0.5 * d2);
+    // A little light scattered around the brightest.
+    shine += halo * smoothstep(6.0, 30.0, power / flux) * exp(-d2 / 18.0) / 9.0;
+    sum += star_colour(kind.y) * (power * shine / (2.0 * PI * sigma * sigma));
+  }
+  return mix(mean, sum, resolved);
+}
+
+fn sky_noise(p: vec3f) -> f32 {
+  return textureSampleLevel(detail_noise, tiled, p, 0.0).g;
+}
+// About 0..1 around 0.5.
+fn sky_fbm(p: vec3f) -> f32 {
+  return sky_noise(p) * 0.5 + sky_noise(p * 2.13 + 0.37) * 0.27
+    + sky_noise(p * 4.71 + 0.71) * 0.15 + sky_noise(p * 10.3 + 0.13) * 0.08;
+}
+
+// The galaxy's middle, low in the north, and the pole of its plane.
+const GALAXY_CORE = vec3f(0.1961, 0.4118, -0.8899);
+const GALAXY_POLE = vec3f(0.8137, 0.4347, 0.3805);
+
+struct Galaxy {
+  light: vec3f,
+  crowd: f32, // how many times more stars than elsewhere
+}
+
+fn milky_way(dir: vec3f, pixel: f32) -> Galaxy {
+  let along = cross(GALAXY_POLE, GALAXY_CORE);
+  let x = dot(dir, GALAXY_CORE);
+  let y = dot(dir, along);
+  let z = dot(dir, GALAXY_POLE);
+  let lon = atan2(y, x);
+  let q = vec3f(x, y, z * 2.2);
+  // The band wanders and frays.
+  let lat = z + (sky_fbm(q * 0.45) - 0.5) * 0.2;
+  let bulge = exp(-lon * lon / 0.3) * exp(-lat * lat / 0.035);
+  let width = 0.13 + 0.07 * exp(-lon * lon / 0.6);
+  let disk = exp(-lat * lat / (width * width)) * (0.3 + 0.7 * exp(-lon * lon / 2.0));
+  if disk + bulge < 0.004 {
+    return Galaxy(vec3f(0.0), 1.0);
+  }
+  let clumps = smoothstep(0.3, 0.72, sky_fbm(q * 1.1 + 3.7));
+  // Dust: a torn rift along the middle and smaller dark clouds beside it.
+  let rift = lat - 0.012 + (sky_fbm(q * 1.7 + 9.1) - 0.5) * 0.17;
+  let torn = sky_fbm(q * 3.1 + 5.3);
+  let dust = max(
+    exp(-rift * rift / 0.0016) * smoothstep(0.32, 0.56, torn),
+    exp(-lat * lat / 0.012) * smoothstep(0.52, 0.7, torn),
+  );
+  let glow = (disk * (0.25 + 1.5 * clumps) + 1.3 * bulge * (0.6 + 0.8 * clumps));
+  // Unresolved stars: grain, fading where it is finer than pixels.
+  let grain = 1.0 + (sky_noise(dir * 37.0) - 0.5) * 1.1 * (1.0 - smoothstep(0.0012, 0.004, pixel));
+  let tint = mix(vec3f(0.78, 0.9, 1.2), vec3f(1.2, 0.98, 0.72), saturate(bulge * 1.3));
+  // Dust reddens what it lets through.
+  let passed = exp(-dust * vec3f(1.6, 2.0, 2.5));
+  return Galaxy(tint * passed * (glow * grain * 0.02), 1.0 + 2.5 * glow * passed.g);
+}
+
+const MOON_RADIUS = 0.0141; // three times the sun's: larger than life
+const MOON_RADIANCE = 0.85;
+
+fn moon_crater(n: vec3f, at: vec3f, size: f32, rays: f32) -> f32 {
+  let offset = n - at;
+  let d = length(offset);
+  let around = atan2(offset.y, offset.x);
+  let ray = sky_noise(vec3f(around * 0.6, 0.3, at.x));
+  return 0.5 * exp(-d * d / (size * size))
+    + rays * smoothstep(0.45, 0.75, ray) * exp(-d * 2.5);
+}
+
+// Radiance and cover of the moon's disk. Lunar dust scatters back: no limb darkening.
+fn moon_disk(dir: vec3f, soft: f32) -> vec4f {
+  let toward = day.sun_direction;
+  let angle = length(dir - toward);
+  let cover = saturate((MOON_RADIUS - angle) / soft + 0.5);
+  if cover <= 0.0 {
+    return vec4f(0.0);
+  }
+  let right = normalize(cross(toward, vec3f(0.0, 1.0, 0.0)));
+  var p = vec2f(dot(dir, right), dot(dir, cross(right, toward))) / MOON_RADIUS;
+  p /= max(length(p), 1.0);
+  let n = vec3f(p, sqrt(max(1.0 - dot(p, p), 0.0)));
+  let seas = smoothstep(0.47, 0.6, sky_fbm(n * 0.17 + 0.62) + 0.06 * (n.y - n.x));
+  var albedo = mix(1.0, 0.26, seas) * (0.72 + 0.56 * sky_fbm(n * 0.8 + 0.2));
+  albedo += moon_crater(n, vec3f(-0.15, -0.69, 0.71), 0.07, 0.45)
+    + moon_crater(n, vec3f(-0.47, 0.17, 0.87), 0.05, 0.2);
+  // Nearly full: a narrow dusk along the left.
+  let lit = smoothstep(-0.04, 0.3, dot(n, vec3f(0.4698, 0.171, 0.866)));
+  let colour = vec3f(1.04, 1.0, 0.93);
+  return vec4f(colour * (albedo * mix(0.015, 1.0, lit) * MOON_RADIANCE), cover);
+}
+
+// Added to the sky where it is night; `through` is what the clouds let through.
+fn night_sky(dir: vec3f, through: f32) -> vec3f {
+  // Before any branch on the direction: derivatives want uniform control flow.
+  let pixel = max(length(fwidth(dir)) * 0.7, 1e-5);
+  if dir.y <= 0.0 {
+    return vec3f(0.0);
+  }
+  let moon = moon_disk(dir, pixel);
+  let angle = length(dir - day.sun_direction);
+  let aureole = vec3f(0.8, 0.9, 1.1) * (0.055 * exp(-angle / 0.025) + 0.007 * exp(-angle / 0.16));
+  let galaxy = milky_way(dir, pixel);
+  // Airglow: the sky of a long exposure is deep blue, not black.
+  let low = 1.0 - dir.y;
+  let glow = vec3f(0.005, 0.0085, 0.016) * (0.8 + 1.4 * low * low * low);
+  let sigma = max(pixel * 0.55, 0.0004);
+  var light = stars(dir, 18.0, 1.6e-6, sigma, 0.8, 1u)
+    + stars(dir, 60.0, 2.4e-7, sigma, 0.0, 2u) * mix(1.0, galaxy.crowd, 0.5)
+    + stars(dir, 170.0, 5.0e-8, sigma, 0.0, 3u) * galaxy.crowd;
+  light = mix(light + galaxy.light + glow, moon.rgb, moon.a) + aureole;
+  // Moonlit cloud, a shade darker than the clear sky and silvered near the moon.
+  let cloud = vec3f(0.0042, 0.0062, 0.0105) + aureole * 0.6;
+  // Thick air near the horizon takes it away.
+  let clear = exp(-0.09 / max(dir.y, 0.01)) * smoothstep(0.0, 0.03, dir.y);
+  return mix(cloud, light, through) * (clear * day.night);
+}
+
 @fragment
 fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let ndc = position.xy / g.resolution * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
@@ -589,7 +755,10 @@ fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let bent = normalize(dir + (wide * 5.0 + small * 2.2) / size * smoothstep(0.02, 0.2, dir.y));
   let sample = sharp_sample(bent);
   var color = sample.rgb * day.sky;
-  if day.sun_on != 0.0 {
+  if day.night > 0.0 {
+    // The sun is the moon then: `night_sky` draws it.
+    color += night_sky(dir, sample.a);
+  } else if day.sun_on != 0.0 {
     color += sun_disk(dir) * sample.a;
   }
   return vec4f(color, 1.0);
