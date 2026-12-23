@@ -32,6 +32,7 @@ import { createStory, type Story } from "./story";
 import { PAGES } from "./story/journal";
 import { createSurfaces } from "./surfaces";
 import { VIEWS } from "./views";
+import { createWardens } from "./wardens";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
@@ -68,6 +69,8 @@ export async function create(
   if (!skip.includes("land")) parts.push(createLand(engine, valley));
   if (!skip.includes("places")) parts.push(createPlaces(engine, sim, valley));
   if (!skip.includes("people")) parts.push(createPeople(engine, sim, valley, story, still));
+  // After the people: they start the frame's list of lights.
+  parts.push(createWardens(engine, sim, valley));
   const ending = createEnding(engine, sim, valley, story);
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")

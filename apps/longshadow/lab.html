@@ -19,8 +19,10 @@
   <body>
     <canvas id="view"></canvas>
     <script type="module">
-      // `?place=1`: one place on its ground; else people.
-      if (new URLSearchParams(location.search).has("place")) await import("/src/places/lab.ts");
+      // `?place=1`: one place on its ground; `?foe=1`: wardens; else people.
+      const asked = new URLSearchParams(location.search);
+      if (asked.has("place")) await import("/src/places/lab.ts");
+      else if (asked.has("foe")) await import("/src/wardens/lab.ts");
       else await import("/src/people/lab.ts");
     </script>
   </body>
