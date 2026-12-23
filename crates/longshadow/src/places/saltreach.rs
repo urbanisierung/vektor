@@ -7,12 +7,12 @@ use super::{
 };
 use crate::{
     Valley,
-    flags::{BELL_WARDENS, LENS, LIGHTHOUSE},
+    flags::{BELL_WARDENS, HELIOGRAPHS, LENS, LIGHTHOUSE},
     foes::Arena,
     held::{Held, Kind},
     hero::Act,
     land::Land,
-    light::{Glow, Hour},
+    light::Hour,
     map,
 };
 use core::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
@@ -806,32 +806,15 @@ fn arena(site: &mut Site<'_>) {
     });
 }
 
-/// Whether a mirror's beam meets the ball round p.
-fn struck(glow: &Glow, p: Vec3, wide: f32) -> bool {
-    let (way, off) = (glow.to - glow.from, p - glow.from);
-    let t = (off.dot(way) / way.length_squared().max(1e-6)).clamp(0.0, 1.0);
-    (off - way * t).length() < glow.reach + wide
-}
-
 pub fn step(valley: &Valley, deeds: &mut Deeds<'_>) {
+    // Without its lens: the fourth heliograph throws its beam at the old mirror, and another one has woken it.
+    if deeds.flags.get(HELIOGRAPHS + 3) && deeds.flags.count(HELIOGRAPHS, 4) >= 2 {
+        deeds.flags.set(LIGHTHOUSE, true);
+    }
     // Between the hamlet and the wreck.
     let middle = Vec3::new(215.0, deeds.hero.pos.y, 850.0);
     if !deeds.near(middle, 200.0) {
         return;
-    }
-    if !deeds.flags.get(LIGHTHOUSE) {
-        let old = valley.held.iter().position(|h| h.look == look::OLD_MIRROR);
-        if let Some(i) = old {
-            let at = valley.held[i].at;
-            let beam = deeds
-                .lights
-                .glows()
-                .iter()
-                .any(|g| g.of.is_some_and(|m| usize::from(m) != i) && struck(g, at, 0.3));
-            if beam {
-                deeds.flags.set(LIGHTHOUSE, true);
-            }
-        }
     }
     if !deeds.flags.get(SHIPSHAPE) && deeds.flags.count(PLACED, 4) == 4 {
         deeds.flags.set(SHIPSHAPE, true);

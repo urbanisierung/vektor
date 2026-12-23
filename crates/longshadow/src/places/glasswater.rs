@@ -39,6 +39,19 @@ pub mod look {
     pub const STREAM: u8 = 28;
 
     pub const MASONRY: u32 = 1;
+    /// Of `MASONRY`, times 16, what the stones are built into: a plain wall, the churchyard, the tower, a pier, a
+    /// pointed arch, a parapet, the tower's dressing, half an arch, a window with tracery, the corbelled course.
+    pub const WALL: u32 = 0;
+    pub const TERRACE: u32 = 1;
+    pub const TOWER: u32 = 2;
+    pub const PIER: u32 = 3;
+    pub const ARCH: u32 = 4;
+    pub const PARAPET: u32 = 5;
+    pub const DRESS: u32 = 6;
+    pub const HALF: u32 = 7;
+    pub const WINDOW: u32 = 8;
+    pub const COURSE: u32 = 9;
+    pub const STAIR: u32 = 10;
     pub const ROOF: u32 = 2;
     pub const STILT: u32 = 3;
     pub const GEAR: u32 = 4;
@@ -125,10 +138,21 @@ fn shown(site: &mut Site<'_>, what: u32, at: [f32; 3], yaw: f32, size: [f32; 3])
     site.part(part::OWN, Stand::new(at.into(), yaw), size, what);
 }
 /// Masonry from corner to corner: x, y and z from and to.
-fn mass(site: &mut Site<'_>, x: (f32, f32), y: (f32, f32), z: (f32, f32)) {
+fn mass(site: &mut Site<'_>, what: u32, x: (f32, f32), y: (f32, f32), z: (f32, f32)) {
     let at = [(x.0 + x.1) / 2.0, y.0, (z.0 + z.1) / 2.0];
     let size = [x.1 - x.0, y.1 - y.0, z.1 - z.0];
-    own(site, look::MASONRY, at, 0.0, size, kind::STONE);
+    own(site, look::MASONRY | what << 4, at, 0.0, size, kind::STONE);
+}
+/// Stone that the picture of something else already shows.
+fn unseen(site: &mut Site<'_>, x: (f32, f32), y: (f32, f32), z: (f32, f32)) {
+    let at = Vec3::new((x.0 + x.1) / 2.0, y.0, (z.0 + z.1) / 2.0);
+    let (w, h, d) = (x.1 - x.0, y.1 - y.0, z.1 - z.0);
+    site.solid(
+        Stand::new(at, 0.0),
+        [0.0, h / 2.0, 0.0],
+        [w, h, d],
+        kind::STONE,
+    );
 }
 
 /// A stilt under `top`, from the ground or the lake bed.
@@ -305,6 +329,7 @@ fn ferry(site: &mut Site<'_>) {
     debug_assert!(usize::from(stream) < crate::held::MAX_HELD);
     mass(
         site,
+        look::WALL,
         (-395.9, -395.5),
         (bed - 0.5, bed + 1.6),
         (LANE - 1.6, LANE + 1.6),
@@ -313,6 +338,7 @@ fn ferry(site: &mut Site<'_>) {
         let z = LANE + side * 1.0;
         mass(
             site,
+            look::WALL,
             (-395.5, -392.2),
             (bed - 0.5, bed + 0.35),
             (z - 0.2, z + 0.2),
@@ -407,8 +433,30 @@ fn church(site: &mut Site<'_>) {
     let land = site.land;
     let (west, east, north, south) = YARD;
     let bed = land.height(-505.0, TOWER.1) - 1.0;
-    mass(site, (west, east), (bed, YARD_TOP), (north, south));
+    let under = (bed, YARD_TOP);
+    // The south-east corner has slumped into the lake.
+    mass(site, look::TERRACE, (west, east), under, (north, 137.0));
+    mass(site, look::TERRACE, (west, -497.5), under, (137.0, south));
+    mass(
+        site,
+        look::TERRACE,
+        (-497.5, east),
+        (bed, LAKE - 0.35),
+        (137.0, south),
+    );
     let top = YARD_TOP;
+    // The water steps on the south side, down into the lake.
+    for i in 0..5 {
+        let from = south + 0.55 * i as f32;
+        let high = top - 0.3 * (i + 1) as f32;
+        mass(
+            site,
+            look::STAIR,
+            (-515.0, -511.6),
+            (high - 1.2, high),
+            (from, from + 0.55),
+        );
+    }
 
     // A broken parapet, with room to climb out of the water on every side.
     for (x, z, high) in [
@@ -418,52 +466,89 @@ fn church(site: &mut Site<'_>) {
         ((-519.0, -518.5), (114.5, 119.0), 0.8),
         ((-519.0, -518.5), (132.0, 141.5), 0.7),
         ((-493.5, -493.0), (114.5, 122.0), 0.7),
-        ((-493.5, -493.0), (137.0, 141.5), 0.8),
     ] {
-        mass(site, x, (top, top + high), z);
+        mass(site, look::PARAPET, x, (top, top + high), z);
     }
 
-    // The nave's two walls: piers, and the arches that have held.
+    // The nave's two walls: piers, the pointed arches that have held, and one window.
     for (z, heights, arches) in [
+        (119.0, [5.0, 5.0, 4.2, 2.1, 1.2], [look::ARCH, 0, 0, 0]),
         (
-            119.0,
-            [4.2, 3.6, 4.2, 2.1, 1.2],
-            [true, false, false, false],
+            137.0,
+            [5.0, 5.0, 5.0, 5.0, 2.6],
+            [look::WINDOW, look::ARCH, look::ARCH, 0],
         ),
-        (137.0, [3.0, 4.2, 4.2, 4.2, 2.6], [false, true, true, false]),
     ] {
         for (i, high) in heights.into_iter().enumerate() {
             let x = -515.0 + 4.6 * i as f32;
             mass(
                 site,
+                look::PIER,
                 (x - 0.55, x + 0.55),
                 (top, top + high),
                 (z - 0.45, z + 0.45),
             );
-            if arches.get(i) == Some(&true) {
-                let y = top + high.min(heights[i + 1]);
-                mass(site, (x + 0.55, x + 4.05), (y - 0.4, y), (z - 0.4, z + 0.4));
+            let Some(&what) = arches.get(i) else { continue };
+            if what == 0 {
+                continue;
+            }
+            let y = top + high.min(heights[i + 1]);
+            let span = (x + 0.55, x + 4.05);
+            mass(site, what, span, (y - 0.4, y), (z - 0.4, z + 0.4));
+            if what == look::WINDOW {
+                unseen(site, span, (top, top + 1.2), (z - 0.3, z + 0.3));
             }
         }
     }
     // What is left of the west front and of the chancel's arch.
     for z in [120.0, 136.0] {
-        mass(site, (-517.2, -516.2), (top, top + 2.4), (z - 1.2, z + 1.2));
+        mass(
+            site,
+            look::WALL,
+            (-517.2, -516.2),
+            (top, top + 2.4),
+            (z - 1.2, z + 1.2),
+        );
     }
     for (z, high) in [(121.4, 6.4), (134.6, 5.2)] {
         mass(
             site,
+            look::PIER,
             (-496.6, -495.4),
             (top, top + high),
             (z - 0.7, z + 0.7),
         );
     }
-    mass(
+    let springs = [-496.0, top + 2.6, 122.1];
+    shown(
+        site,
+        look::MASONRY | look::HALF << 4,
+        springs,
+        0.0,
+        [1.0, 3.0, 1.6],
+    );
+    unseen(
         site,
         (-496.5, -495.5),
         (top + 4.6, top + 5.4),
         (122.1, 123.6),
     );
+    // Reed and weed against the stones.
+    for (i, (x, z)) in [
+        (-520.2, 137.0),
+        (-517.0, 143.1),
+        (-507.5, 143.0),
+        (-497.0, 140.2),
+        (-491.9, 119.5),
+        (-503.0, 112.8),
+        (-531.2, 131.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let at = [x, LAKE - 0.6, z];
+        shown(site, look::REEDS, at, i as f32 * 1.3, [2.2, 1.5, 1.0]);
+    }
 
     // Two piers that fell, in their drums.
     for (x, z, yaw) in [(-510.0, 139.6, 0.12), (-500.5, 116.6, -0.2)] {
@@ -525,22 +610,61 @@ fn belfry(site: &mut Site<'_>) {
     let x = |a: f32, b: f32| (cx + a, cx + b);
     let z = |a: f32, b: f32| (cz + a, cz + b);
     let bed = land.height(cx, cz) - 1.0;
-    mass(site, x(-4.0, 4.0), (bed, ground), z(-4.0, 4.0));
+    mass(site, look::TOWER, x(-4.0, 4.0), (bed, ground), z(-4.0, 4.0));
     // The sill that leads over from the churchyard.
-    mass(site, x(4.0, 7.0), (bed, ground), z(-1.1, 1.1));
+    mass(
+        site,
+        look::TERRACE,
+        x(4.0, 7.0),
+        (bed, ground),
+        z(-1.1, 1.1),
+    );
 
     let high = (ground, BELFRY);
-    mass(site, x(-4.0, 4.0), high, z(-4.0, -3.2));
-    mass(site, x(-4.0, 4.0), high, z(3.2, 4.0));
+    let t = look::TOWER;
+    mass(site, t, x(-4.0, 4.0), high, z(-4.0, -3.2));
+    mass(site, t, x(-4.0, 4.0), high, z(3.2, 4.0));
     // East: the door.
-    mass(site, x(3.2, 4.0), high, z(-3.2, -0.85));
-    mass(site, x(3.2, 4.0), high, z(0.85, 3.2));
-    mass(site, x(3.2, 4.0), (31.2, BELFRY), z(-0.85, 0.85));
+    mass(site, t, x(3.2, 4.0), high, z(-3.2, -0.85));
+    mass(site, t, x(3.2, 4.0), high, z(0.85, 3.2));
+    mass(site, t, x(3.2, 4.0), (31.2, BELFRY), z(-0.85, 0.85));
     // West: one slit beside the spout, too narrow to pass.
-    mass(site, x(-4.0, -3.2), high, z(-3.2, -3.0));
-    mass(site, x(-4.0, -3.2), high, z(-2.5, 3.2));
-    mass(site, x(-4.0, -3.2), (ground, 36.45), z(-3.0, -2.5));
-    mass(site, x(-4.0, -3.2), (37.3, BELFRY), z(-3.0, -2.5));
+    mass(site, t, x(-4.0, -3.2), high, z(-3.2, -3.0));
+    mass(site, t, x(-4.0, -3.2), high, z(-2.5, 3.2));
+    mass(site, t, x(-4.0, -3.2), (ground, 36.45), z(-3.0, -2.5));
+    mass(site, t, x(-4.0, -3.2), (37.3, BELFRY), z(-3.0, -2.5));
+    // Buttresses at the corners, two to each, that step back as they rise.
+    for side in [-1.0, 1.0] {
+        for end in [-1.0, 1.0] {
+            for (top, out) in [(33.0, 0.6), (35.6, 0.35)] {
+                let across = (end * 3.55 - 0.45, end * 3.55 + 0.45);
+                let proud = (side * (4.0 + out / 2.0), out / 2.0);
+                let deep = (proud.0 - proud.1, proud.0 + proud.1);
+                // On the door's side only as high as a shoulder: the noon sun has to reach the water.
+                let face = if side > 0.0 { 31.0 } else { top };
+                unseen(
+                    site,
+                    x(deep.0, deep.1),
+                    (ground, face),
+                    z(across.0, across.1),
+                );
+                unseen(
+                    site,
+                    x(across.0, across.1),
+                    (ground, top),
+                    z(deep.0, deep.1),
+                );
+            }
+        }
+    }
+    let dress = [cx, ground, cz];
+    shown(
+        site,
+        look::MASONRY | look::DRESS << 4,
+        dress,
+        0.0,
+        [8.0, 15.0, 8.0],
+    );
     // The first floor, open where the column rises and where the stair was.
     let loft = (LOFT - 0.4, LOFT);
     floor(site, loft, (-0.5, 1.75), (-1.1, 1.1));
@@ -549,22 +673,30 @@ fn belfry(site: &mut Site<'_>) {
     floor(site, belfry, (-2.0, -0.3), (-2.0, -0.3));
     // The string course: nobody climbs past it from outside.
     let course = (37.4, 38.0);
-    mass(site, x(-5.4, 5.4), course, z(-5.4, -4.0));
-    mass(site, x(-5.4, 5.4), course, z(4.0, 5.4));
-    mass(site, x(4.0, 5.4), course, z(-4.0, 4.0));
-    mass(site, x(-5.4, -4.0), course, z(-4.0, 4.0));
+    let c = look::COURSE;
+    mass(site, c, x(-5.4, 5.4), course, z(-5.4, -4.0));
+    mass(site, c, x(-5.4, 5.4), course, z(4.0, 5.4));
+    mass(site, c, x(4.0, 5.4), course, z(-4.0, 4.0));
+    mass(site, c, x(-5.4, -4.0), course, z(-4.0, 4.0));
     // Four piers, a low sill on three sides, and the slate spire, which has settled a little.
     for (px, pz) in [(-3.4, -3.4), (-3.4, 3.4), (3.4, -3.4), (3.4, 3.4)] {
         mass(
             site,
+            look::TOWER,
             x(px - 0.6, px + 0.6),
             (BELFRY, 43.6),
             z(pz - 0.6, pz + 0.6),
         );
     }
-    mass(site, x(-4.0, -3.6), (BELFRY, BELFRY + 0.5), z(-2.8, 2.8));
-    mass(site, x(-2.8, 2.8), (BELFRY, BELFRY + 0.5), z(-4.0, -3.6));
-    mass(site, x(-2.8, 2.8), (BELFRY, BELFRY + 0.5), z(3.6, 4.0));
+    let sill = (BELFRY, BELFRY + 0.5);
+    mass(site, look::WALL, x(-4.0, -3.6), sill, z(-2.8, 2.8));
+    mass(site, look::WALL, x(-2.8, 2.8), sill, z(-4.0, -3.6));
+    mass(site, look::WALL, x(-2.8, 2.8), sill, z(3.6, 4.0));
+    // The shafts that part each window in two; the eastern one is gone.
+    let shaft = (BELFRY, 42.0);
+    unseen(site, x(-3.95, -3.65), shaft, z(-0.15, 0.15));
+    unseen(site, x(-0.15, 0.15), shaft, z(-3.95, -3.65));
+    unseen(site, x(-0.15, 0.15), shaft, z(3.65, 3.95));
     shown(site, look::ROOF, [cx, 43.6, cz], 0.0, [8.8, 5.4, 8.8]);
     let spire = Stand::new(Vec3::new(cx, 43.6, cz), 0.0);
     for (i, side) in [8.6, 5.8, 3.0].into_iter().enumerate() {
@@ -640,10 +772,11 @@ fn floor(site: &mut Site<'_>, y: (f32, f32), hx: (f32, f32), hz: (f32, f32)) {
     let (cx, cz) = TOWER;
     let x = |a: f32, b: f32| (cx + a, cx + b);
     let z = |a: f32, b: f32| (cz + a, cz + b);
-    mass(site, x(-3.2, hx.0), y, z(-3.2, 3.2));
-    mass(site, x(hx.1, 3.2), y, z(-3.2, 3.2));
-    mass(site, x(hx.0, hx.1), y, z(-3.2, hz.0));
-    mass(site, x(hx.0, hx.1), y, z(hz.1, 3.2));
+    let w = look::WALL;
+    mass(site, w, x(-3.2, hx.0), y, z(-3.2, 3.2));
+    mass(site, w, x(hx.1, 3.2), y, z(-3.2, 3.2));
+    mass(site, w, x(hx.0, hx.1), y, z(-3.2, hz.0));
+    mass(site, w, x(hx.0, hx.1), y, z(hz.1, 3.2));
 }
 
 /// A held fall that pushes downwards, m/s.
@@ -672,7 +805,8 @@ fn drowned_bell(site: &mut Site<'_>) {
     );
 
     // The broken arch: a pier on the churchyard's edge and what still reaches out from it.
-    mass(site, (-518.6, -517.6), (YARD_TOP, 34.9), (120.9, 121.9));
+    let high = (YARD_TOP, 34.9);
+    mass(site, look::PIER, (-518.6, -517.6), high, (120.9, 121.9));
     let (from, to) = (
         Vec3::new(-518.1, 34.55, 121.4),
         Vec3::new(x - 0.2, 34.55, z + 0.1),

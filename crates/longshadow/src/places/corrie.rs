@@ -48,6 +48,7 @@ pub mod look {
     pub const HOLLOW: u32 = 11;
     pub const PLATFORM: u32 = 12;
     pub const PROP: u32 = 13;
+    pub const FENCE: u32 = 15;
 
     /// Of a `PROP`, from bit 4 up.
     pub const BUNK: u32 = 0;
@@ -471,6 +472,13 @@ fn clearing(site: &mut Site<'_>) {
         // Two tiers that she can get up.
         drum(site, s.at, 2.4, -0.5, 1.4, 2);
         drum(site, s.at, 1.4, 1.4, 2.6, 2);
+        // Hurdles against the north wind.
+        for (az, high) in [(322.0f32, 1.5), (355.0, 1.7)] {
+            let at = s.at + bearing(az) * 3.7;
+            let panel = Stand::on(site.land, at.x, at.z, looks(az));
+            own(site, panel, [1.9, high, 0.14], look::FENCE, 0);
+            site.solid(panel, [0.0, high / 2.0, 0.0], [1.9, high, 0.14], kind::WOOD);
+        }
     }
 }
 

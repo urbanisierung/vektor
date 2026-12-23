@@ -1,69 +1,25 @@
 /** What stands still at the Glasswater and the kit has no shape for. Points are local to the piece: y up, -z ahead. */
-import type { V3 } from "@vektor/shell";
+import { add, cross, scale, sub, unit, type V3 } from "@vektor/shell";
 import type { Piece } from "../kit";
 import { bar, box, type Job, jitter, type Name, pole, rope } from "../kit/props-wood";
+import { drawMasonry, HIGH_WATER, own } from "./church";
 
-/** `OLD_LEVEL`: where the lake stood when the posts were driven. */
-const OLD_LEVEL = 31;
 const LAKE = 28;
+const FLAT = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+] as const;
 
-/** Materials of this place only, which `Job.of` does not know by name. */
-const own = (job: Job, name: string, size: number, level?: "near" | "far") => {
-  const tool = job.of(name as Name, level);
-  return { stock: tool.stock, size };
-};
+const mix = (a: V3, b: V3, t: number): V3 => add(a, scale(sub(b, a), t));
 
-/** Small stones that stand out of a face, so that no wall is a flat box. `out` is the face's normal axis and sign. */
-function proud(job: Job, [w, h, d]: V3, axis: 0 | 2, sign: number, bottom: number): void {
-  const across = axis === 0 ? d : w;
-  const deep = axis === 0 ? w : d;
-  const high = h - bottom;
-  if (high < 0.3 || across < 0.3) return;
-  const at = (u: number, y: number, out: number): V3 =>
-    axis === 0 ? [sign * (deep / 2 + out), y, u] : [u, y, sign * (deep / 2 + out)];
-  const dims = (u: number, y: number, out: number): V3 => (axis === 0 ? [out, y, u] : [u, y, out]);
-  const { luck } = job;
-  const count = Math.round(across * high * 0.75);
-  // The west side has been in the sun for twenty-three years, and is pale.
-  const stone = axis === 0 && sign < 0 ? own(job, "stone", 0.9) : job.of("rubble");
-  for (let i = 0; i < count; i++) {
-    const wide = Math.min(across, 0.22 + luck() * 0.4);
-    const tall = Math.min(high, 0.14 + luck() * 0.16);
-    const u = jitter(luck) * (across / 2 - wide / 2);
-    const y = bottom + tall / 2 + luck() * (high - tall);
-    box(stone, at(u, y, 0), dims(wide, tall, 0.06 + luck() * 0.05), 0.02);
-  }
-  // Moss where the afternoon never comes: on the faces that look east, along the top and in the joints.
-  if (axis !== 0 || sign < 0) return;
-  const moss = job.of("thatchMoss");
-  // Cushions that have crept into each other, thickest under the coping.
-  for (let i = 0; i < Math.round(across * 1.3); i++) {
-    const u = jitter(luck) * (across / 2 - 0.2);
-    const y = luck() < 0.6 ? h - 0.08 : bottom + luck() * (high - 0.2);
-    for (let k = 0; k < 7; k++) {
-      const [wide, tall] = [0.05 + luck() * 0.13, 0.03 + luck() * 0.08];
-      const to = Math.max(-across / 2 + wide, Math.min(across / 2 - wide, u + jitter(luck) * 0.28));
-      const low = Math.max(bottom, Math.min(h - tall / 2, y - luck() * 0.16));
-      box(moss, at(to, low, 0), dims(wide, tall, 0.035 + luck() * 0.05), 0.03);
-    }
-  }
-}
-
-/** Rubble masonry of any size; `size.y` up from its foot, which may lie in the lake. */
-function masonry(job: Job, piece: Piece): void {
-  const [w, h, d] = piece.size;
-  box(job.of("rubble"), [0, h / 2, 0], [w, h, d], 0.04);
-  box(job.of("rubble", "far"), [0, h / 2, 0], [w, h, d], 0);
-  // Nothing under water is looked at closely.
-  const bottom = Math.max(0, LAKE - 0.3 - piece.at[1]);
-  for (const sign of [-1, 1]) {
-    proud(job, piece.size, 0, sign, bottom);
-    proud(job, piece.size, 2, sign, bottom);
-  }
-}
-
-/** A pyramid of slate that has settled towards the east, with a rod on top. */
+/**
+ * The spire: slates in courses on a frame that has settled, many of them gone, and a cock that the last wind left
+ * bent.
+ */
 function roof(job: Job, { size: [w, h] }: Piece): void {
+  const { luck } = job;
   const half = w / 2;
   const top: V3 = [0.45, h, 0.25];
   const corners: V3[] = [
@@ -72,53 +28,137 @@ function roof(job: Job, { size: [w, h] }: Piece): void {
     [half, 0, -half],
     [-half, 0, -half],
   ];
-  for (const level of ["near", "far"] as const) {
-    const slate = job.of("slate", level);
-    for (let i = 0; i < 4; i++) {
-      const [a, b] = [corners[i]!, corners[(i + 1) % 4]!];
-      const long = Math.hypot(half, h) / slate.size;
-      slate.stock.face(
-        [a, b, top],
-        [
-          [0, long],
-          [w / slate.size, long],
-          [w / 2 / slate.size, 0],
-        ],
-      );
-    }
-    slate.stock.face(corners.toReversed(), [
-      [0, 0],
-      [4, 0],
-      [4, 4],
-      [0, 4],
-    ]);
-  }
-  const wood = job.of("timber");
+  const [rows, cols] = [15, 17];
+  const slate = job.of("slate");
+  const under = job.of("wetTimber" as Name);
   for (let i = 0; i < 4; i++) {
     const [a, b] = [corners[i]!, corners[(i + 1) % 4]!];
-    bar(wood, a, b, 0.16, 0.22, 0.02);
-    bar(job.of("iron"), a, top, 0.1, 0.07, 0);
+    const out = unit(cross(sub(b, a), sub(top, a)));
+    // A point of this side, sagged in its middle; `lift` metres off it.
+    const at = (u: number, v: number, lift = 0): V3 => {
+      const p = mix(mix(a, b, u), top, v);
+      const sag = Math.sin(u * Math.PI) * Math.sin(Math.min(1, v * 1.3) * Math.PI) * 0.22;
+      return add(p, add(scale(out, lift), [0, -sag, 0]));
+    };
+    // Two holes where the laths show, each side its own.
+    const holes = [0, 1].map(() => [
+      0.15 + luck() * 0.7,
+      0.1 + luck() * 0.55,
+      0.06 + luck() * 0.09,
+    ]);
+    for (let r = 0; r < rows; r++) {
+      const [v0, v1] = [r / rows, (r + 1) / rows];
+      const n = Math.max(1, Math.round(cols * (1 - v0)));
+      const shift = (r % 2) * 0.5;
+      for (let c = 0; c <= n; c++) {
+        const [u0, u1] = [Math.max(0, (c - shift) / n), Math.min(1, (c + 1 - shift) / n)];
+        if (u1 - u0 < 0.01) continue;
+        const gone = holes.some(([u, v, size]) => Math.hypot((u0 + u1) / 2 - u!, v0 - v!) < size!);
+        if (gone || luck() < 0.025) continue;
+        const loose = luck() < 0.05 ? 0.09 + luck() * 0.14 : 0;
+        const edge = v0 - loose / h - 0.012;
+        const lift = 0.05 + luck() * 0.025;
+        const [left, right] = [u0 + 0.004, u1 - 0.004];
+        const face = [
+          at(left, edge, lift),
+          at(right, edge, lift),
+          at(right, v1, 0.01),
+          at(left, v1, 0.01),
+        ];
+        const shade = luck() * 3;
+        const uv = [
+          [shade, 0.5],
+          [shade + 0.22, 0.5],
+          [shade + 0.22, 0.6],
+          [shade, 0.6],
+        ] as const;
+        slate.stock.face(face, uv);
+      }
+    }
+    // Boards under the slates, and the dark behind them.
+    for (let r = 0; r < 10; r++) {
+      const [v0, v1] = [r / 10, (r + 0.93) / 10];
+      under.stock.face(
+        [at(0, v0, -0.02), at(0.5, v0, -0.02), at(0.5, v1, -0.02), at(0, v1, -0.02)],
+        FLAT,
+      );
+      under.stock.face(
+        [at(0.5, v0, -0.02), at(1, v0, -0.02), at(1, v1, -0.02), at(0.5, v1, -0.02)],
+        FLAT,
+      );
+    }
+    const long = Math.hypot(half, h) / slate.size;
+    job.of("slate", "far").stock.face(
+      [a, b, top],
+      [
+        [0, long],
+        [w / slate.size, long],
+        [w / 2 / slate.size, 0],
+      ],
+    );
   }
-  for (const level of ["near", "far"] as const)
-    bar(job.of("iron", level), top, [0.56, h + 1.5, 0.32], 0.07, 0.07, 0);
-  bar(job.of("brass"), [0.55, h + 1.2, -0.1], [0.55, h + 1.3, 0.75], 0.04, 0.16, 0);
+  under.stock.face(corners.toReversed(), FLAT);
+  const wood = job.of("timber");
+  const iron = job.of("iron");
+  for (let i = 0; i < 4; i++) {
+    const [a, b] = [corners[i]!, corners[(i + 1) % 4]!];
+    bar(wood, a, b, 0.18, 0.24, 0.02);
+    bar(iron, a, top, 0.14, 0.1, 0.02);
+  }
+  // The rod stands, bends, and the cock on it looks at the ground.
+  const bend: V3 = [0.5, h + 0.95, 0.3];
+  const end: V3 = [1.15, h + 1.45, 0.42];
+  for (const level of ["near", "far"] as const) {
+    bar(job.of("iron", level), top, bend, 0.09, 0.09, 0);
+    bar(job.of("iron", level), bend, end, 0.07, 0.07, 0);
+  }
+  box(iron, [0.47, h + 0.35, 0.27], [0.24, 0.24, 0.24], 0.1);
+  bar(iron, [0.5, h + 0.75, -0.25], [0.5, h + 0.75, 0.85], 0.035, 0.035, 0);
+  const cock: V3[] = [
+    [-0.42, 0.06, 0],
+    [-0.1, -0.02, 0],
+    [0.3, 0.12, 0],
+    [0.36, 0.34, 0],
+    [0.5, 0.36, 0],
+    [0.28, 0.46, 0],
+    [0.14, 0.24, 0],
+    [-0.18, 0.2, 0],
+    [-0.5, 0.48, 0],
+  ];
+  // Turned as the rod is bent.
+  const shape = cock.map(([x, y]): V3 => add(end, [x * 0.86 + y * 0.5, y * 0.86 - x * 0.5, 0]));
+  for (let i = 2; i < shape.length; i++) {
+    iron.stock.face([shape[0]!, shape[i - 1]!, shape[i]!], FLAT.slice(0, 3));
+    iron.stock.face([shape[0]!, shape[i]!, shape[i - 1]!], FLAT.slice(0, 3));
+  }
 }
 
-/** A stake: dark and weedy where the lake once stood, pale above. */
+/** A stake: dark where the lake left it, with a pale crust and a dark line where the lake once stood. */
 function stilt(job: Job, { at, size: [w, h] }: Piece): void {
   const { luck } = job;
-  const old = Math.min(h, Math.max(0, OLD_LEVEL - at[1]));
   const r = w / 2;
-  if (old > 0) pole(own(job, "wetTimber", 1.2), [0, 0, 0], [0, old, 0], r * 1.08, r, 8, luck);
-  if (old < h) pole(job.of("timber"), [0, old, 0], [0, h, 0], r, r * 0.92, 8, luck);
+  const bands = [
+    ["wetTimber", HIGH_WATER - 0.42, 1.08],
+    ["crust", HIGH_WATER - 0.12, 1.1],
+    ["wetTimber", HIGH_WATER + 0.06, 1.14],
+    ["timber", 1e9, 1],
+  ] as const;
+  let from = 0;
+  for (const [name, end, fat] of bands) {
+    const to = Math.min(h, end - at[1]);
+    if (to - from < 0.01) continue;
+    pole(own(job, name, 1.2), [0, from, 0], [0, to, 0], r * fat, r * fat * 0.98, 8, luck);
+    from = to;
+  }
   pole(own(job, "wetTimber", 1.2, "far"), [0, 0, 0], [0, h, 0], r, r, 4, luck, false);
-  if (old <= 0 || old >= h) return;
+  // Weed at the water.
+  const low = LAKE - at[1];
+  if (low < 0.1 || low > h - 0.2) return;
   const weed = job.of("thatchMoss");
-  pole(weed, [0, old - 0.09, 0], [0, old + 0.02, 0], r * 1.3, r * 1.2, 8, luck, false);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 9; i++) {
     const a = luck() * 6.3;
-    const out: V3 = [Math.sin(a) * r * 1.2, old - 0.05, Math.cos(a) * r * 1.2];
-    bar(weed, out, [out[0] * 1.15, old - 0.3 - luck() * 0.5, out[2] * 1.15], 0.05, 0.012, 0);
+    const out: V3 = [Math.sin(a) * r * 1.2, low + 0.1 + luck() * 0.3, Math.cos(a) * r * 1.2];
+    bar(weed, out, [out[0] * 1.2, low - 0.15, out[2] * 1.2], 0.05, 0.014, 0);
   }
 }
 
@@ -284,10 +324,11 @@ function slab(job: Job, { size: [w, h, d], style }: Piece): void {
   const { luck } = job;
   const stone = own(job, "stone", 0.8);
   if (((style >> 4) & 3) === 1) {
+    const drum = own(job, "ashlar");
     for (let i = 0; i < 5; i++) {
       const x = -w / 2 + ((i + 0.5) * w) / 5;
       const [y, z] = [h / 2 + jitter(luck) * 0.04, jitter(luck) * 0.09];
-      pole(stone, [x - w / 10 + 0.03, y, z], [x + w / 10 - 0.03, y, z], h / 2, h / 2, 12, luck);
+      pole(drum, [x - w / 10 + 0.03, y, z], [x + w / 10 - 0.03, y, z], h / 2, h / 2, 12, luck);
     }
     return;
   }
@@ -414,12 +455,12 @@ function headstock(job: Job, { size: [w, h, d] }: Piece): void {
 }
 
 /** By `look` in glasswater.rs: the style's first four bits, and for gear the next four. */
-export function drawOwn(job: Job, piece: Piece): void {
+export function drawOwn(job: Job, piece: Piece, masonry: readonly Piece[]): void {
   const what = piece.style & 15;
   const gear = [net, bundle, eels];
   const draws = [
     reeds,
-    masonry,
+    () => drawMasonry(job, piece, masonry),
     roof,
     stilt,
     gear[(piece.style >> 4) & 15],
