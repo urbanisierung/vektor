@@ -65,30 +65,6 @@ fn sunlight(
   return shaded * saturate(8.0 * facing) * sun_light_on(p, geo).radiance;
 }
 
-// `Material.atNight` and `windows`: the glow depends on `Environment.lamps`. Every window is a room of its own, which burns or not
-// and has its blinds; where windows are smaller than a pixel all have their mean.
-const LIT_ROOMS = 0.42;
-fn after_dark(s: ptr<function, Surface>, in: Varying) {
-  if material.opacity < 4.0 {
-    material.emissive *= g.lamps;
-    return;
-  }
-  let code = u32(material.opacity) - 4u;
-  let q = in.uv * vec2f(f32(code % 64u), f32(code / 64u));
-  let wide = max(length(dpdx(q)), length(dpdy(q)));
-  // Only panes are smooth.
-  let pane = saturate((0.62 - (*s).roughness) / 0.4);
-  let room = vec2i(floor(q));
-  let own = hash2(room + vec2i(i32(in.material & MATERIAL) * 131, 17));
-  let far = smoothstep(0.35, 1.1, wide);
-  let burns = mix(step(1.0 - LIT_ROOMS, own) * (0.55 + 0.9 * hash2(room * 3 + 5)), LIT_ROOMS, far);
-  // Whole floors work late under white tubes.
-  let white = step(0.7, hash2(vec2i(room.y, 71)));
-  let hue = mix(vec3f(1.0, 0.66, 0.36), vec3f(0.92, 0.97, 1.0), white * 0.8);
-  material.emissive = material.emissive * hue * (burns * pane * g.lamps);
-  (*s).base = mix((*s).base, (*s).base * mix(0.5 + 2.2 * own * own * own, 1.05, far), pane);
-}
-
 @fragment
 fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // Probe faces have no prepass to cut for them.
@@ -102,9 +78,7 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   if capture {
     s.roughness = max(s.roughness, CAPTURE_ROUGHNESS);
   }
-  if material.opacity > 2.0 {
-    after_dark(&s, in);
-  }
+  // after_dark.wgsl
   let n = s.normal;
   let geo = normalize(in.normal);
   let v = normalize(g.camera - in.world);

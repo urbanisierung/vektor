@@ -22,11 +22,11 @@ export interface Material {
   emissive?: Rgb;
   /** `emissive` is multiplied by the base colour and its texture: screens, dials lit from behind. Opaque materials only. */
   lit?: boolean;
-  /** `emissive` burns only as far as `Environment.lamps` says: floodlights, signs. Opaque materials only. */
+  /** `emissive` burns only as far as `Environment.lamps` says: signs, and with `lit` walls under floodlights. Opaque materials only. */
   atNight?: boolean;
   /**
-   * Windows across and up in one repeat of the texture, both below 64: as `atNight`, and only where the texture is smooth (roughness
-   * below about 0.4), with some rooms dark and some bright. At the mesh's UVs, so for materials with `tiling` 0.
+   * Windows across and up in one repeat of the texture, both below 64: as `atNight`, and only where the texture's height (`albedo.a`)
+   * says so: 1 pane, 0 wall. Some rooms are dark and some bright. At the mesh's UVs, so for materials with `tiling` 0.
    */
   windows?: readonly [number, number];
   /**
