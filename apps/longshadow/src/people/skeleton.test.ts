@@ -11,7 +11,7 @@ test("the rest pose gives identity matrices", () => {
   const out = new Float32Array(BONES * 16);
   solve(rig);
   toMatrices(rig, out);
-  for (let i = 0; i < out.length; i++) expect(out[i]).toBeCloseTo(i % 16 % 5 === 0 ? 1 : 0, 5);
+  for (let i = 0; i < out.length; i++) expect(out[i]).toBeCloseTo((i % 16) % 5 === 0 ? 1 : 0, 5);
 });
 
 test("a bent elbow moves the hand and nothing above it", () => {

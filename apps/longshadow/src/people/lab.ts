@@ -3,10 +3,11 @@
  * below or `x:y:z:x:y:z`, eye then target. `sun` is compass and height in degrees; people look along -Z, to the north.
  */
 import { createEngine, type Tier } from "@vektor/engine";
+import { Act, Hero } from "@vektor/longshadow-wasm";
 import { Mesher } from "@vektor/shell";
-import { createSurfaces, SURFACES } from "../surfaces";
-import { mouldFigure, TAM } from "./figures";
-import { BONES, createRig, solve, toMatrices } from "./skeleton";
+import { createSurfaces } from "../surfaces";
+import { createMaterials } from "./actor";
+import { createTam } from "./tam";
 
 const VIEWS: Record<string, readonly number[]> = {
   face: [0.22, 1.64, -0.72, 0, 1.58, 0],
@@ -14,6 +15,8 @@ const VIEWS: Record<string, readonly number[]> = {
   side: [0.75, 1.6, -0.05, 0, 1.58, 0],
   body: [0.9, 1.35, -2.6, 0, 0.9, 0],
   back: [-1.1, 1.5, 2.6, 0, 0.9, 0],
+  row: [-2.6, 1.5, -6.2, 0, 0.95, 0],
+  flank: [-6, 1.3, -1, 0, 0.95, 0],
   play: [0.5, 2.1, 4.6, 0, 1.45, 0],
 };
 
@@ -27,7 +30,9 @@ const engine = await createEngine({
 engine.resize(canvas.clientWidth, canvas.clientHeight);
 createSurfaces(engine);
 
-const [compass, up] = (params.get("sun") ?? "300,28").split(",").map((d) => (Number(d) * Math.PI) / 180);
+const [compass, up] = (params.get("sun") ?? "300,28")
+  .split(",")
+  .map((d) => (Number(d) * Math.PI) / 180);
 const { environment, camera } = engine;
 environment.sun.direction = [
   Math.sin(compass!) * Math.cos(up!),
@@ -52,23 +57,59 @@ engine.addBatch({
   instances: new Uint32Array([0]),
 });
 
+/*
+ * `strip` Tams in a row do `act` (a number of `Act`) at `v` metres per second, each `gap` seconds further on, after
+ * `t` seconds. `turn` radians per second, `bits` as in `HeroBit`, `slope` in degrees, `up` metres per second.
+ */
 const start = performance.now();
-const { rest, parts } = mouldFigure(TAM, n("fine", 1));
-const triangles = parts.reduce((sum, p) => sum + p.mesh.indices.length / 3, 0);
-console.log(`moulded in ${(performance.now() - start).toFixed(0)} ms, ${triangles} triangles`);
-const rig = createRig(rest);
-let like;
-for (const { layer, color, metallic, ...skin } of parts) {
-  const material = engine.addMaterial({
-    baseColor: color,
-    roughness: 1,
-    metallic,
-    layer: SURFACES[layer]!,
-  });
-  like = engine.addCharacter(engine.addSkin({ ...skin, bones: BONES }), material, like);
+const act = n("act", Act.ground);
+const strip = n("strip", 1);
+const materials = createMaterials(engine);
+const wall = act === Act.climb || act === Act.mantle || act === Act.leap;
+const slope = Math.tan((n("slope", 0) * Math.PI) / 180);
+const heading = n("yaw", 0);
+for (let i = 0; i < strip; i++) {
+  const x = (i - (strip - 1) / 2) * n("apart", 1.1);
+  // All arrive at the same place, whatever way they come.
+  const ground = (_x: number, _y: number, z: number): number => -z * slope;
+  const ray = (
+    _x: number,
+    _y: number,
+    z: number,
+    _dx: number,
+    _dy: number,
+    dz: number,
+    max: number,
+  ) => (dz < 0 ? Math.min(max, z + 0.36) : max);
+  const tam = createTam(engine, materials, { ground, ray }, n("fine", strip > 1 ? 0.4 : 0.6));
+  if (i === 0) console.log(`Tam in ${(performance.now() - start).toFixed(0)} ms`);
+  const floats = new Float32Array(24);
+  const step = 1 / 60;
+  const lead = 1;
+  const frames = Math.round((lead + n("t", 1) + i * n("gap", 0.12)) / step);
+  const v = n("v", 0);
+  const up = n("up", 0);
+  for (let f = 0; f <= frames; f++) {
+    const left = (frames - f) * step;
+    const own = f * step - lead;
+    floats[Hero.yaw] = heading - n("turn", 0) * left;
+    const [s, c] = [Math.sin(floats[Hero.yaw]!), Math.cos(floats[Hero.yaw]!)];
+    floats[Hero.vel] = -s * v;
+    floats[Hero.vel + 1] = up;
+    floats[Hero.vel + 2] = -c * v;
+    floats[Hero.pos] = x + s * v * left;
+    floats[Hero.pos + 2] = wall ? 0 : c * v * left;
+    floats[Hero.pos + 1] = (act ? n("lift", 0) : 0) - up * left - floats[Hero.pos + 2]! * slope;
+    const l = Math.hypot(1, slope);
+    floats[Hero.normal + 1] = wall ? 0 : 1 / l;
+    floats[Hero.normal + 2] = wall ? 1 : slope / l;
+    floats[Hero.act] = own < 0 ? Act.ground : act;
+    floats[Hero.since] = own < 0 ? f * step : own;
+    floats[Hero.bits] = own < 0 ? 0 : n("bits", 0);
+    floats[Hero.bank] = n("bank", 0);
+    tam.update(floats, step, f * step);
+  }
 }
-solve(rig);
-toMatrices(rig, like!.matrices);
 
 const views = (params.get("view") ?? "body").split(",");
 const state = globalThis as unknown as { drawn: number; next(): void };

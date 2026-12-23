@@ -32,7 +32,7 @@ for (const s of SIDES) {
     [`toe${s}`, `foot${s}`],
   );
 }
-/** Hem of coats and skirts: columns around the hips from the front to the left, each a chain. */
+/** Hem of coats and skirts: columns around the hips from the front to the left, none right in front. */
 export const COLUMNS = 10;
 export const ROWS = 3;
 for (let c = 0; c < COLUMNS; c++)
@@ -135,7 +135,7 @@ export function restPose(b: Build): Float32Array {
     set(`toe${s}`, x * h * 1.12, 0.035, -0.118);
   }
   for (let c = 0; c < COLUMNS; c++) {
-    const a = (c / COLUMNS) * Math.PI * 2;
+    const a = ((c + 0.5) / COLUMNS) * Math.PI * 2;
     for (let r = 0; r < ROWS; r++) {
       const out = 1 + r * 0.12;
       set(

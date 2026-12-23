@@ -40,14 +40,7 @@ const join = (a: number, b: number, k: number): number => {
   return Math.min(a, b) - h * h * k * 0.25;
 };
 const cut = (a: number, b: number, k: number): number => -join(-a, b, k);
-const egg = (
-  x: number,
-  y: number,
-  z: number,
-  rx: number,
-  ry: number,
-  rz: number,
-): number => {
+const egg = (x: number, y: number, z: number, rx: number, ry: number, rz: number): number => {
   const a = Math.hypot(x / rx, y / ry, z / rz);
   const b = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
   return b < 1e-9 ? -Math.min(rx, ry, rz) : (a * (a - 1)) / b;
@@ -73,7 +66,11 @@ function skin(f: Face, px: number, y: number, z: number): number {
   const low = -0.0685 + 0.01 * young - 0.004 * man;
   const broad = 0.0435 + 0.006 * man + 0.007 * f.jaw + 0.003 * young;
   // Corners of the jaw, then the chin.
-  d = join(d, stick(p, [broad, low + 0.02, 0.006], [0.016, low - 0.022, -0.062], 0.017, 0.015), 0.024);
+  d = join(
+    d,
+    stick(p, [broad, low + 0.02, 0.006], [0.016, low - 0.022, -0.062], 0.017, 0.015),
+    0.024,
+  );
   d = join(d, egg(x, y - low + 0.03, z + 0.068, 0.02 + 0.004 * man, 0.013, 0.014), 0.018);
   // Cheekbones and the flesh below them.
   d = join(d, egg(x - 0.045, y + 0.02, z + 0.06, 0.019, 0.013, 0.016), 0.026);
@@ -81,14 +78,22 @@ function skin(f: Face, px: number, y: number, z: number): number {
   d = join(d, egg(x - 0.034, y + 0.045, z + 0.062, flesh, flesh * 1.3, 0.017), 0.022);
   // Brow and the hollow under it.
   const brow = 0.0075 + 0.0022 * man;
-  d = join(d, stick(p, [0.008, 0.017, -0.085 - 0.002 * man], [0.046, 0.0215, -0.066], brow, brow * 0.8), 0.018);
+  d = join(
+    d,
+    stick(p, [0.008, 0.017, -0.085 - 0.002 * man], [0.046, 0.0215, -0.066], brow, brow * 0.8),
+    0.018,
+  );
   d = cut(d, egg(x - 0.0305, y - 0.001, z + 0.1, 0.0205, 0.0125, 0.0165), 0.014);
   d = cut(d, egg(x - 0.014, y - 0.001, z + 0.098, 0.006, 0.011, 0.01), 0.01);
   // The nose: bridge, tip, wings, holes.
   const long = 0.003 * f.nose + 0.003 * old + 0.002 * man - 0.007 * young;
   const tipY = -0.0375 - long * 0.8;
   const tipZ = -0.1095 - long;
-  d = join(d, stick(p, [0, 0.01, -0.0855], [0, tipY + 0.004, tipZ + 0.0075], 0.0058, 0.0072 + 0.001 * f.wide), 0.011);
+  d = join(
+    d,
+    stick(p, [0, 0.01, -0.0855], [0, tipY + 0.004, tipZ + 0.0075], 0.0058, 0.0072 + 0.001 * f.wide),
+    0.011,
+  );
   d = join(d, egg(x, y - tipY, z - tipZ - 0.0085, 0.0088, 0.0078, 0.0085), 0.006);
   const wing = 0.0105 + 0.0014 * f.wide + 0.0012 * man;
   d = join(d, egg(x - wing, y - tipY + 0.0035, z - tipZ - 0.0175, 0.0056, 0.0062, 0.0088), 0.005);
@@ -96,16 +101,42 @@ function skin(f: Face, px: number, y: number, z: number): number {
   // Around the mouth, then the lips.
   const mouth = -0.0642 + 0.006 * young;
   d = join(d, egg(x, y - mouth - 0.001, z + 0.075, 0.03, 0.023, 0.0185), 0.02);
-  d = cut(d, stick(p, [0, tipY - 0.013, -0.0985], [0, mouth + 0.0075, -0.0985], 0.0018, 0.003), 0.005);
+  d = cut(
+    d,
+    stick(p, [0, tipY - 0.013, -0.0985], [0, mouth + 0.0075, -0.0985], 0.0018, 0.003),
+    0.005,
+  );
   const full = 1 + 0.2 * f.lips - 0.25 * old - 0.12 * man;
   const bow = 0.0044 * full;
-  d = join(d, stick(p, [0.0035, mouth + 0.0042, -0.0905], [0.0215, mouth + 0.0002, -0.0815], bow, 0.0021), 0.0045);
-  d = join(d, stick(p, [0, mouth - 0.0055, -0.0898], [0.0195, mouth - 0.0012, -0.0818], bow * 1.22, 0.0022), 0.0045);
-  d = cut(d, stick(p, [0, mouth, -0.0975], [0.0245, mouth - 0.0004, -0.0865], 0.001, 0.0011), 0.0032);
+  d = join(
+    d,
+    stick(p, [0.0035, mouth + 0.0042, -0.0905], [0.0215, mouth + 0.0002, -0.0815], bow, 0.0021),
+    0.0045,
+  );
+  d = join(
+    d,
+    stick(p, [0, mouth - 0.0055, -0.0898], [0.0195, mouth - 0.0012, -0.0818], bow * 1.22, 0.0022),
+    0.0045,
+  );
+  d = cut(
+    d,
+    stick(p, [0, mouth, -0.0975], [0.0245, mouth - 0.0004, -0.0865], 0.001, 0.0011),
+    0.0032,
+  );
   d = cut(d, egg(x, y - mouth + 0.016, z + 0.0965, 0.014, 0.0042, 0.0075), 0.008);
   // Folds that come with the years, from the nose past the mouth.
   if (old > 0)
-    d = cut(d, stick(p, [0.0165, tipY - 0.001, -0.0925], [0.0285, mouth - 0.006, -0.0855], 0.0016 * old, 0.0012 * old), 0.007);
+    d = cut(
+      d,
+      stick(
+        p,
+        [0.0165, tipY - 0.001, -0.0925],
+        [0.0285, mouth - 0.006, -0.0855],
+        0.0016 * old,
+        0.0012 * old,
+      ),
+      0.007,
+    );
   return d;
 }
 
@@ -169,7 +200,8 @@ export function mouldHead(m: Mould, f: Face, { at, size }: HeadPlace, fine: numb
     ];
   };
   const eye = (x: number, y: number, k: number): boolean =>
-    lids && ((Math.abs(x) - EYE[0]) / (OUTER[0] * k)) ** 2 + ((y - EYE[1]) / (OUTER[1] * k)) ** 2 < 1;
+    lids &&
+    ((Math.abs(x) - EYE[0]) / (OUTER[0] * k)) ** 2 + ((y - EYE[1]) / (OUTER[1] * k)) ** 2 < 1;
   const point = (u: number, v: number, out: P3): void => {
     const az = azimuth(u);
     const el = elevation(v);
@@ -191,8 +223,7 @@ export function mouldHead(m: Mould, f: Face, { at, size }: HeadPlace, fine: numb
       for (let c = 0; c < 3; c++) out[c] = at[c]! + out[c]! * size;
     },
     uv: (u, v) => paint(azimuth(u), elevation(v)),
-    pull: (_u, _v, p) =>
-      pull((p[0] - at[0]) / size, (p[1] - at[1]) / size, (p[2] - at[2]) / size),
+    pull: (_u, _v, p) => pull((p[0] - at[0]) / size, (p[1] - at[1]) / size, (p[2] - at[2]) / size),
     hole(u, v) {
       if (!lids || Math.abs(azimuth(u)) > 0.8) return false;
       point(u, v, probe);
@@ -374,7 +405,13 @@ export function mouldHair(m: Mould, f: Face, place: HeadPlace, hair: Hair, fine:
   if (hair.plait) mouldPlait(m, place, fine);
 }
 
-function mouldBeard(m: Mould, f: Face, { at, size }: HeadPlace, length: number, fine: number): void {
+function mouldBeard(
+  m: Mould,
+  f: Face,
+  { at, size }: HeadPlace,
+  length: number,
+  fine: number,
+): void {
   const [head, jaw] = [bone("head"), bone("jaw")];
   m.sheet({
     nu: Math.round(60 * fine),
@@ -383,7 +420,8 @@ function mouldBeard(m: Mould, f: Face, { at, size }: HeadPlace, length: number, 
       const az = (2 * u - 1) * 1.5;
       const a = Math.abs(az);
       // The upper edge runs from the ear under the cheek, dips at the mouth's corner and passes above the lip.
-      const upper = -0.52 - 0.12 * bump(a - 0.55, 0.3) + 0.5 * ramp(0.75, 1.5, a) + 0.03 * noise(u * 40, 0, 5);
+      const upper =
+        -0.52 - 0.12 * bump(a - 0.55, 0.3) + 0.5 * ramp(0.75, 1.5, a) + 0.03 * noise(u * 40, 0, 5);
       const el = upper + (-1.25 - upper) * v;
       const c = Math.cos(el);
       const [x, y, z] = [Math.sin(az) * c, Math.sin(el), -Math.cos(az) * c];

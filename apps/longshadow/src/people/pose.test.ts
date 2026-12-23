@@ -15,7 +15,11 @@ test("hands and feet come to where the pose wants them, whichever way it faces",
   for (const yaw of [0, 1, -2.5]) {
     apply(rig, pose, [100, 20, -300], yaw);
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    const world = (x: number, y: number, z: number) => [100 + c * x + s * z, 20 + y, -300 - s * x + c * z];
+    const world = (x: number, y: number, z: number) => [
+      100 + c * x + s * z,
+      20 + y,
+      -300 - s * x + c * z,
+    ];
     world(0.25, 1.2, -0.35).forEach((x, i) => expect(at(rig, "handR")[i]).toBeCloseTo(x, 3));
     world(-0.1, 0.3, -0.25).forEach((x, i) => expect(at(rig, "footL")[i]).toBeCloseTo(x, 3));
   }

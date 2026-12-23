@@ -27,7 +27,17 @@ export const P = {
 export const HAND = 13;
 export const FOOT = 8;
 /** Within a hand: wrist xyz; where the elbow points xyz; bend to the palm, twist, bend to the thumb; curl of fingers, thumb. */
-export const Hand = { at: 0, elbow: 3, flex: 6, twist: 7, side: 8, curl: 9, thumb: 10, spread: 11, grip: 12 } as const;
+export const Hand = {
+  at: 0,
+  elbow: 3,
+  flex: 6,
+  twist: 7,
+  side: 8,
+  curl: 9,
+  thumb: 10,
+  spread: 11,
+  grip: 12,
+} as const;
 /** Within a foot: ankle xyz, pitch, yaw, roll, bend of the toes, how far the knee points outwards. */
 export const Foot = { at: 0, pitch: 3, yaw: 4, roll: 5, toe: 6, knee: 7 } as const;
 export const POSE = P.foot + 2 * FOOT;
@@ -82,7 +92,13 @@ export function standing(rig: Rig): Pose {
 }
 
 /** Rotation from pitch, yaw, roll into `out`. */
-export function euler(out: Float32Array, o: number, pitch: number, yaw: number, roll: number): void {
+export function euler(
+  out: Float32Array,
+  o: number,
+  pitch: number,
+  yaw: number,
+  roll: number,
+): void {
   const [sx, cx] = [Math.sin(pitch / 2), Math.cos(pitch / 2)];
   const [sy, cy] = [Math.sin(yaw / 2), Math.cos(yaw / 2)];
   const [sz, cz] = [Math.sin(roll / 2), Math.cos(roll / 2)];
@@ -164,7 +180,10 @@ export function turnTo(rig: Rig, i: number, parent: number, want: Float32Array, 
 
 /** Undoes the rest direction of a bone: rotates it to hang along -Y, bending towards -Z (or +Z for elbows). */
 const RESTS = new WeakMap<Float32Array, Float32Array>();
-const PAIRS = [...THIGH.map((t, s) => [t, SHIN[s]!, FEET[s]!, -1]), ...ARMS.map((a, s) => [a, FORE[s]!, HANDS[s]!, 1])];
+const PAIRS = [
+  ...THIGH.map((t, s) => [t, SHIN[s]!, FEET[s]!, -1]),
+  ...ARMS.map((a, s) => [a, FORE[s]!, HANDS[s]!, 1]),
+];
 function rests(rest: Float32Array): Float32Array {
   let known = RESTS.get(rest);
   if (known) return known;
@@ -174,7 +193,11 @@ function rests(rest: Float32Array): Float32Array {
       [0, a!, b!],
       [1, b!, c!],
     ] as const) {
-      const d = [0, 1, 2].map((o) => rest[end * 3 + o]! - rest[from * 3 + o]!) as [number, number, number];
+      const d = [0, 1, 2].map((o) => rest[end * 3 + o]! - rest[from * 3 + o]!) as [
+        number,
+        number,
+        number,
+      ];
       const o = i * 8 + k * 4;
       frame(known!, o, ...d, 0, 0, to!);
       for (let n = 0; n < 3; n++) known![o + n]! *= -1;
@@ -236,7 +259,16 @@ function reachFor(
   turnTo(rig, a, parent, q);
   solve(rig, a, a + 1);
   const [ex, ey, ez] = [at[a * 3]! + ux * l1, at[a * 3 + 1]! + uy * l1, at[a * 3 + 2]! + uz * l1];
-  frame(q, 0, at[a * 3]! + dx * d - ex, at[a * 3 + 1]! + dy * d - ey, at[a * 3 + 2]! + dz * d - ez, ox, oy, oz);
+  frame(
+    q,
+    0,
+    at[a * 3]! + dx * d - ex,
+    at[a * 3 + 1]! + dy * d - ey,
+    at[a * 3 + 2]! + dz * d - ez,
+    ox,
+    oy,
+    oz,
+  );
   multiply(q, 0, q, 0, known, pair * 8 + 4);
   turnTo(rig, b, a, q);
   solve(rig, b, b + 1);

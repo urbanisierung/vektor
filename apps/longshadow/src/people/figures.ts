@@ -125,7 +125,13 @@ export const TAM: Figure = {
     mouldSleeves(coat, b, { loose: 0.0125, to: 0.505, folds: 1, cuff: 0.05 });
     mouldCollar(coat, b, { high: 0.05, off: 0.008 });
     for (const s of [-1, 1])
-      mouldPatch(coat, b, { y0: 0.79, y1: 0.86, a0: s * 0.95 - 0.42, a1: s * 0.95 + 0.42, off: 0.056 });
+      mouldPatch(coat, b, {
+        y0: 0.79,
+        y1: 0.86,
+        a0: s * 0.95 - 0.42,
+        a1: s * 0.95 + 0.42,
+        off: 0.056,
+      });
     mouldBelt(leather, b, { y: 1.045, high: 0.042, off: 0.016 });
     mouldStrap(leather, b, { from: -1, wide: 0.034, off: 0.031 });
     for (let i = 0; i < 5; i++)

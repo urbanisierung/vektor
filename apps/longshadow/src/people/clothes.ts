@@ -2,7 +2,19 @@
  * What people wear, shaped around the bones of the rest pose. Lengths are for a body of 1.70 m and scale with it.
  * Folds are part of the shape; the weave is in the texture.
  */
-import { bump, chain, clamp, curve, folds, mix, type Mould, noise, type P3, type Pull, ramp } from "./mould";
+import {
+  bump,
+  chain,
+  clamp,
+  curve,
+  folds,
+  mix,
+  type Mould,
+  noise,
+  type P3,
+  type Pull,
+  ramp,
+} from "./mould";
 import { ARM, bone, type Build, COLUMNS, FINGERS, ROWS, TAIL } from "./skeleton";
 
 /** The body to dress. */
@@ -65,7 +77,12 @@ const spine = (y: number): number =>
 /** What moves a point of the trunk; shoulders follow the arms a little. */
 function trunkPull(b: Body, y: number, x: number): Pull {
   const k = scaleOf(b);
-  const w = chain(y, [B.hips, B.spine, B.chest, B.neck], [0, 1.02, 1.15, 1.44], [0, 0.07, 0.07, 0.03]);
+  const w = chain(
+    y,
+    [B.hips, B.spine, B.chest, B.neck],
+    [0, 1.02, 1.15, 1.44],
+    [0, 0.07, 0.07, 0.03],
+  );
   const side = Math.abs(x) / k;
   const cap = ramp(0.06, 0.15, side) * ramp(1.24, 1.38, y);
   const s = x < 0 ? "L" : "R";
@@ -77,7 +94,7 @@ function trunkPull(b: Body, y: number, x: number): Pull {
 /** Cloth below the belt follows the hem's columns. */
 function hemPull(y: number, a: number, top = 0.95): Pull {
   // Columns run from the front to the left; `a` runs to the right.
-  const c = ((((-a / (Math.PI * 2)) * COLUMNS) % COLUMNS) + COLUMNS) % COLUMNS;
+  const c = ((((-a / (Math.PI * 2)) * COLUMNS - 0.5) % COLUMNS) + COLUMNS) % COLUMNS;
   const i = Math.floor(c);
   const f = c - i;
   const free = ramp(top + 0.02, top - 0.08, y);
@@ -136,7 +153,8 @@ export function mouldCoat(m: Mould, b: Body, c: Coat): void {
     let off = c.loose * (0.55 + 0.45 * ramp(1.44, 1.3, y));
     if (c.belt) off -= (c.loose - 0.006) * bump(y - waist, 0.05);
     // The side that lies on top.
-    if (overlap) off += 0.007 * ramp(0.35, 0, u) + 0.004 * bump(u - 0.004, 0.006) * ramp(1.5, 1.4, y);
+    if (overlap)
+      off += 0.007 * ramp(0.35, 0, u) + 0.004 * bump(u - 0.004, 0.006) * ramp(1.5, 1.4, y);
     const low = ramp(0.97, c.hem, y);
     const yy = Math.max(y, 0.86);
     trunk(b, yy, a, off + c.flare * low, out);
@@ -153,7 +171,9 @@ export function mouldCoat(m: Mould, b: Body, c: Coat): void {
       // The deep fold behind that lets her walk.
       if (c.open) d -= 0.05 * bump(Math.abs(a - Math.PI), 0.1) * ramp(0.92, 0.7, y);
       // Gathers right under the belt.
-      if (c.belt) d += 0.006 * c.pleats * bump(y - 0.96, 0.07) * noise((a / 6.2832) * 44, y * 3, seed + 2, 44);
+      if (c.belt)
+        d +=
+          0.006 * c.pleats * bump(y - 0.96, 0.07) * noise((a / 6.2832) * 44, y * 3, seed + 2, 44);
     } else {
       if (c.belt)
         d += 0.0065 * bump(y - 1.1, 0.055) * noise((a / 6.2832) * 30, y * 5, seed + 3, 30);
@@ -161,7 +181,10 @@ export function mouldCoat(m: Mould, b: Body, c: Coat): void {
       const side = Math.sin(a);
       const slant = noise(side * 5 + (y - 1.1) * 7 * Math.sign(side), y * 4, seed + 4);
       d += 0.009 * slant * ramp(1.4, 1.28, y);
-      d += 0.011 * (folds(noise(a * 1.3 + 9, y * 11 + side * 1.4, seed + 5)) - 0.4) * ramp(1.3, 1.12, y);
+      d +=
+        0.011 *
+        (folds(noise(a * 1.3 + 9, y * 11 + side * 1.4, seed + 5)) - 0.4) *
+        ramp(1.3, 1.12, y);
     }
     out[0] += dx * d * k;
     out[2] += dz * d * k;
@@ -195,7 +218,13 @@ export function mouldPatch(
     nv: cells(b, 10, 2),
     at(u, v, out) {
       const y = mix(p.y1, p.y0, v);
-      trunk(b, Math.max(y, 0.86), mix(p.a0, p.a1, u), p.off + 0.0016 * noise(u * 3, v * 3, b.seed + 9), out);
+      trunk(
+        b,
+        Math.max(y, 0.86),
+        mix(p.a0, p.a1, u),
+        p.off + 0.0016 * noise(u * 3, v * 3, b.seed + 9),
+        out,
+      );
       out[1] = (y - 0.004 * Math.sin(u * Math.PI) * v) * scaleOf(b);
     },
     pull: (u, v, at) => {
@@ -232,7 +261,9 @@ export function mouldBelt(
 
 /** Half breadth and depths of the trunk with everything on it. */
 const HALF = (b: Body, y: number): number =>
-  TRUNK(y, 1) * mix(b.build.hips, b.build.shoulders, ramp(0.95, 1.25, y)) * Math.sqrt(b.build.weight);
+  TRUNK(y, 1) *
+  mix(b.build.hips, b.build.shoulders, ramp(0.95, 1.25, y)) *
+  Math.sqrt(b.build.weight);
 
 /** A strap from one shoulder (-1 left, 1 right) to the other hip. */
 export function mouldStrap(
@@ -262,7 +293,8 @@ export function mouldStrap(
     at(u, v, out) {
       const shift = (v - 0.5) * p.wide;
       if (u < 0.46) line(Math.sin((u / 0.46) * Math.PI * 0.5) ** 1.1, false, shift, out);
-      else if (u < 0.92) line(Math.sin(((0.92 - u) / 0.46) * Math.PI * 0.5) ** 1.1, true, shift, out);
+      else if (u < 0.92)
+        line(Math.sin(((0.92 - u) / 0.46) * Math.PI * 0.5) ** 1.1, true, shift, out);
       else {
         // Over the shoulder, from behind to the front.
         const t = (u - 0.92) / 0.08;
@@ -332,9 +364,16 @@ function arm(b: Body, side: number, s: number, a: number, out: P3, off: number, 
 }
 function armPull(side: number, s: number, twist = true): Pull {
   const e = side < 0 ? "L" : "R";
-  const [clav, up, fore, tw, hand] = ["clav", "arm", "fore", "twist", "hand"].map((n) => bone(n + e));
+  const [clav, up, fore, tw, hand] = ["clav", "arm", "fore", "twist", "hand"].map((n) =>
+    bone(n + e),
+  );
   return twist
-    ? chain(s, [clav!, up!, fore!, tw!, hand!], [0, 0.015, 0.28, 0.4, 0.53], [0, 0.055, 0.045, 0.06, 0.02])
+    ? chain(
+        s,
+        [clav!, up!, fore!, tw!, hand!],
+        [0, 0.015, 0.28, 0.4, 0.53],
+        [0, 0.055, 0.045, 0.06, 0.02],
+      )
     : chain(s, [clav!, up!, fore!, tw!], [0, 0.015, 0.28, 0.4], [0, 0.055, 0.045, 0.06]);
 }
 
@@ -354,7 +393,9 @@ export function mouldSleeves(m: Mould, b: Body, c: Sleeve): void {
         // Rings of cloth pushed together above the wrist and in the elbow, spirals along the upper arm.
         const ring = folds(noise(a * 0.6 + s * 6, s * 34 + 1.6 * Math.cos(a), seed));
         const spiral = noise(Math.cos(a) * 1.3 + 3, Math.sin(a) * 1.3 + s * 13, seed + 1);
-        let d = c.folds * (0.017 * (ring - 0.35) * (0.25 + elbow * (0.5 - 0.5 * Math.sin(a)) + wrist * 0.8));
+        let d =
+          c.folds *
+          (0.017 * (ring - 0.35) * (0.25 + elbow * (0.5 - 0.5 * Math.sin(a)) + wrist * 0.8));
         d += c.folds * 0.012 * spiral * ramp(-0.02, 0.06, s);
         // Round over the shoulder, tucked in at the armpit.
         const cap = ramp(0.03, -0.06, s);
@@ -383,7 +424,12 @@ export function mouldArms(m: Mould, b: Body, from: number): void {
 }
 
 /** Hands: a palm and five fingers. `off` thickens them for a glove, `tips` leaves the fingertips bare. */
-export function mouldHands(m: Mould, b: Body, off = 0, part: "all" | "glove" | "tips" = "all"): void {
+export function mouldHands(
+  m: Mould,
+  b: Body,
+  off = 0,
+  part: "all" | "glove" | "tips" = "all",
+): void {
   const k = scaleOf(b);
   for (const side of [-1, 1]) {
     const e = side < 0 ? "L" : "R";
@@ -413,8 +459,12 @@ export function mouldHands(m: Mould, b: Body, off = 0, part: "all" | "glove" | "
           const q = Math.sin(a);
           const ball = 0.009 * bump(t - 0.32, 0.28) * Math.max(0, q) * (c < 0 ? 1 : 0.3);
           // Knuckles on the back, cloth pushed together at the wrist of a glove.
-          const knuckle = c > 0 ? 0.0026 * bump(t - 0.94, 0.08) * (0.5 + 0.5 * Math.cos(q * 11)) : 0;
-          const cuff = part === "glove" ? 0.004 * ramp(-0.05, -0.4, t) + 0.0015 * Math.sin(t * 40) * ramp(0.1, -0.1, t) : 0;
+          const knuckle =
+            c > 0 ? 0.0026 * bump(t - 0.94, 0.08) * (0.5 + 0.5 * Math.cos(q * 11)) : 0;
+          const cuff =
+            part === "glove"
+              ? 0.004 * ramp(-0.05, -0.4, t) + 0.0015 * Math.sin(t * 40) * ramp(0.1, -0.1, t)
+              : 0;
           place(
             wrist + s,
             q * (wide * end + cuff) + 0.004 * t,
@@ -456,7 +506,8 @@ export function mouldHands(m: Mould, b: Body, off = 0, part: "all" | "glove" | "
           const a = u * Math.PI * 2;
           const t = mix(from, to, v);
           const s = t * half * 2;
-          const tip = part !== "glove" ? Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.88) / 0.12) ** 2)) : 1;
+          const tip =
+            part !== "glove" ? Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.88) / 0.12) ** 2)) : 1;
           const joint = 1 + 0.09 * bump(t - 0.5, 0.07) + 0.07 * bump(t - 0.78, 0.05);
           const r = fat * mix(1.06, 0.8, clamp(t)) * joint * Math.max(tip, 0.02);
           const [c, q] = [Math.cos(a), Math.sin(a)];
@@ -536,7 +587,8 @@ export function mouldTrousers(
         const ring = folds(noise(a * 0.6, y * 26 + 1.8 * Math.cos(a), seed)) - 0.35;
         const pull = noise(Math.cos(a) * 1.4, y * 6 + Math.sin(a) * 1.4, seed + 1);
         const d =
-          c.folds * (0.013 * ring * (0.15 + knee * back + ramp(c.to + 0.14, c.to, y)) + 0.008 * pull);
+          c.folds *
+          (0.013 * ring * (0.15 + knee * back + ramp(c.to + 0.14, c.to, y)) + 0.008 * pull);
         const tight = c.tuck ? ramp(c.tuck + 0.07, c.tuck, y) : 0;
         leg(b, side, y, a, mix(c.loose * ramp(0.95, 0.75, y) + d, 0.001, tight), out);
       },
@@ -596,7 +648,10 @@ export function mouldBoots(m: Mould, soles: Mould, b: Body, c: Boot): void {
         const top = FOOT(t, 2) + c.sole * 0.6;
         // Flat below, round above, a crease where the toes bend.
         const up = sa > 0 ? sa ** 0.85 : 0;
-        const crease = 0.0032 * bump(t - 0.63, 0.018) + 0.0024 * bump(t - 0.69, 0.016) + 0.002 * bump(t - 0.57, 0.02);
+        const crease =
+          0.0032 * bump(t - 0.63, 0.018) +
+          0.0024 * bump(t - 0.69, 0.016) +
+          0.002 * bump(t - 0.57, 0.02);
         const seam = 0.0016 * ramp(0.79, 0.81, t) + 0.0014 * ramp(0.24, 0.22, t);
         const wide = half * (sa > 0 ? 1 - 0.28 * sa ** 3 : 1) + seam;
         out[0] = side * (x0 + FOOT(t, 3) + ca * wide) * k;
@@ -644,7 +699,8 @@ export function mouldBoots(m: Mould, soles: Mould, b: Body, c: Boot): void {
         const a = u * Math.PI * 2;
         const t = 0.5 - 0.5 * Math.cos(a);
         const s = Math.sin(a) >= 0 ? 1 : -1;
-        const half = (FOOT(clamp(t, 0.012, 0.988), 1) + 0.0065) * Math.min(1, Math.abs(Math.sin(a)) * 9);
+        const half =
+          (FOOT(clamp(t, 0.012, 0.988), 1) + 0.0065) * Math.min(1, Math.abs(Math.sin(a)) * 9);
         const lift = 0.012 * ramp(0.8, 1, t);
         // Rows: middle of the upper side, edge, edge, middle of the lower side.
         const middle = v < 0.1 || v > 0.9;
@@ -698,7 +754,8 @@ export function mouldHat(m: Mould, band: Mould, b: Body, c: Hat): void {
       const a = u * Math.PI * 2;
       // Up the side, over the edge, in to the middle.
       const t = v < 0.55 ? v / 0.55 : 1;
-      const r = v < 0.55 ? 1 - 0.1 * t ** 1.5 : 0.9 * Math.cos(((v - 0.55) / 0.45) * (Math.PI / 2)) ** 0.8;
+      const r =
+        v < 0.55 ? 1 - 0.1 * t ** 1.5 : 0.9 * Math.cos(((v - 0.55) / 0.45) * (Math.PI / 2)) ** 0.8;
       const top = v < 0.55 ? 0 : 0.016 * Math.sin(((v - 0.55) / 0.45) * (Math.PI / 2));
       const x = Math.sin(a) * r;
       const z = -Math.cos(a) * r;
@@ -720,7 +777,9 @@ export function mouldHat(m: Mould, band: Mould, b: Body, c: Hat): void {
       const wide = c.brim * (1 + 0.1 * Math.cos(a) + 0.05 * Math.cos(2 * a));
       const r = v * wide;
       const side = Math.sin(a) ** 2;
-      const wave = 0.011 * noise(Math.cos(a) * 1.6 + 7, Math.sin(a) * 1.6, seed + 1) + 0.004 * noise(Math.cos(a) * 4, Math.sin(a) * 4, seed + 2);
+      const wave =
+        0.011 * noise(Math.cos(a) * 1.6 + 7, Math.sin(a) * 1.6, seed + 1) +
+        0.004 * noise(Math.cos(a) * 4, Math.sin(a) * 4, seed + 2);
       const y =
         0.004 * (1 - v) ** 2 +
         v * v * (c.curl * side - c.droop * (1 - side) * (Math.cos(a) > 0 ? 1 : 0.8)) +
@@ -737,7 +796,12 @@ export function mouldHat(m: Mould, band: Mould, b: Body, c: Hat): void {
     closed: true,
     flip: true,
     at(u, v, out) {
-      shape(u * Math.PI * 2, 1.022 - 0.01 * v, 0.004 + v * 0.026 + 0.0015 * noise(u * 14, 0, seed, 14), out);
+      shape(
+        u * Math.PI * 2,
+        1.022 - 0.01 * v,
+        0.004 + v * 0.026 + 0.0015 * noise(u * 14, 0, seed, 14),
+        out,
+      );
     },
     pull: () => [[head, 1]],
   });
@@ -756,12 +820,16 @@ export function mouldScarf(m: Mould, b: Body, c: { fat: number; ends: boolean })
         const a = u * Math.PI * 2;
         const w = v * Math.PI * 2;
         const tilt = turn === 0 ? 0.013 : -0.016;
-        const r = c.fat * (0.62 + 0.14 * Math.cos(w + turn * 2.4) + 0.05 * noise(w * 1.4, turn, seed));
-        const along = 0.0052 * noise(a * 1.75, w * 0.9 + turn * 9, seed + 1) + 0.0036 * noise(a * 3.4, w * 1.7, seed + 2);
+        const r =
+          c.fat * (0.62 + 0.14 * Math.cos(w + turn * 2.4) + 0.05 * noise(w * 1.4, turn, seed));
+        const along =
+          0.0052 * noise(a * 1.75, w * 0.9 + turn * 9, seed + 1) +
+          0.0036 * noise(a * 3.4, w * 1.7, seed + 2);
         const across = 0.0035 * noise(a * 0.8, w * 5, seed + 3);
         const q = r + along + across;
         const out_ = Math.cos(a) * q * 0.86;
-        const y = 1.443 + turn * 0.034 + Math.sin(a) * q * 1.08 + tilt * Math.cos(w) - 0.016 * Math.cos(w);
+        const y =
+          1.443 + turn * 0.034 + Math.sin(a) * q * 1.08 + tilt * Math.cos(w) - 0.016 * Math.cos(w);
         const rx = 0.071 + 0.006 * turn * -1 + out_;
         const rz = 0.074 - 0.005 * turn + out_;
         out[0] = Math.sin(w) * rx * k;
@@ -790,14 +858,18 @@ export function mouldScarf(m: Mould, b: Body, c: { fat: number; ends: boolean })
       at(u, v, out) {
         const wide = mix(0.024, 0.046, ramp(0, 0.6, v));
         const x = (u - 0.5) * 2;
-        const fold = 0.013 * Math.cos(x * 4.4 + 2 * noise(v * 3, 0, seed + 5)) * (1 - 0.35 * v) + 0.005 * noise(x * 2, v * 5, seed + 6);
+        const fold =
+          0.013 * Math.cos(x * 4.4 + 2 * noise(v * 3, 0, seed + 5)) * (1 - 0.35 * v) +
+          0.005 * noise(x * 2, v * 5, seed + 6);
         out[0] = x0 + x * wide * k;
         out[1] = y0 + (0.055 - v * length) * k;
         out[2] = z0 + sign * (0.004 + fold) * k - sign * 0.014 * ramp(0.12, 0, v);
       },
       pull(_u, v) {
         const s = (v * length - 0.055) / 0.08;
-        const w = bones.map((q, i) => [q, Math.max(0, 1 - Math.abs(s - i - 0.4))] as [number, number]);
+        const w = bones.map(
+          (q, i) => [q, Math.max(0, 1 - Math.abs(s - i - 0.4))] as [number, number],
+        );
         w.push([B.chest, ramp(0.1, -0.6, s)]);
         return w;
       },
@@ -820,8 +892,13 @@ export function mouldCollar(m: Mould, b: Body, c: { high: number; off: number })
       const t = v * 2;
       const tip = ramp(0, 0.07, u) * ramp(1, 0.93, u);
       const up = Math.sin(Math.min(1, v * 1.7) * Math.PI * 0.78) * c.high;
-      const away = 0.008 + (0.022 * ramp(0.35, 0.8, v) + 0.014 * ramp(0.7, 1, v)) * (0.45 + 0.55 * tip);
-      const y = 1.445 - 0.03 * front + up * (1 - 0.3 * front) * (0.5 + 0.5 * tip) - 0.022 * ramp(0.75, 1, v) * (1 + 0.6 * front);
+      const away =
+        0.008 + (0.022 * ramp(0.35, 0.8, v) + 0.014 * ramp(0.7, 1, v)) * (0.45 + 0.55 * tip);
+      const y =
+        1.445 -
+        0.03 * front +
+        up * (1 - 0.3 * front) * (0.5 + 0.5 * tip) -
+        0.022 * ramp(0.75, 1, v) * (1 + 0.6 * front);
       const r = 0.062 + c.off + away + 0.006 * noise(a * 2, t, b.seed + 12);
       out[0] = Math.sin(a) * r * 1.05 * k;
       out[1] = y * k;
@@ -850,7 +927,8 @@ export function mouldShawl(m: Mould, b: Body, c: { low: number; off: number }): 
       // Arms carry it: as wide as the shoulders and hanging from there.
       trunk(b, Math.max(y, 1.12), a, c.off, out);
       const drape = ramp(1.42, 1.32, y) * 0.062 * Math.abs(s) ** 1.6;
-      const pleat = 0.011 * noise(a * 3.2, v * 1.3, seed + 20) + 0.006 * noise(a * 7, v * 2, seed + 21);
+      const pleat =
+        0.011 * noise(a * 3.2, v * 1.3, seed + 20) + 0.006 * noise(a * 7, v * 2, seed + 21);
       const n = Math.hypot(out[0], out[2]) || 1;
       const d = (drape + pleat * ramp(0.05, 0.5, v)) * k;
       out[0] += (out[0] / n) * d;
@@ -880,8 +958,16 @@ export function mouldApron(m: Mould, b: Body, c: { top: number; hem: number; off
       const y = mix(c.top, c.hem, v);
       const a = (u - 0.5) * 2 * wide(y);
       const low = ramp(0.97, c.hem, y);
-      const pleat = low * (0.013 * noise(a * 3, y * 1.2, b.seed + 30) + 0.006 * noise(a * 8, y * 2, b.seed + 31));
-      trunk(b, Math.max(y, 0.86), a, c.off + pleat + 0.03 * low - 0.006 * bump(y - 1.045, 0.03), out);
+      const pleat =
+        low *
+        (0.013 * noise(a * 3, y * 1.2, b.seed + 30) + 0.006 * noise(a * 8, y * 2, b.seed + 31));
+      trunk(
+        b,
+        Math.max(y, 0.86),
+        a,
+        c.off + pleat + 0.03 * low - 0.006 * bump(y - 1.045, 0.03),
+        out,
+      );
       out[1] = y * k;
     },
     pull(u, v, p) {

@@ -153,19 +153,20 @@ export class Mould {
         const [ux, uy, uz] = [at[c]! - at[a]!, at[c + 1]! - at[a + 1]!, at[c + 2]! - at[a + 2]!];
         const [vx, vy, vz] = [at[d]! - at[b]!, at[d + 1]! - at[b + 1]!, at[d + 2]! - at[b + 2]!];
         const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-        for (const k of [a, b, c, d])
-          for (let o = 0; o < 3; o++) normals[k + o]! += n[o]! * sign;
+        for (const k of [a, b, c, d]) for (let o = 0; o < 3; o++) normals[k + o]! += n[o]! * sign;
       }
     if (closed)
       for (let j = 0; j < rows; j++) {
         const a = j * cols * 3;
         const b = a + nu * 3;
-        for (let o = 0; o < 3; o++) normals[a + o] = normals[b + o] = normals[a + o]! + normals[b + o]!;
+        for (let o = 0; o < 3; o++)
+          normals[a + o] = normals[b + o] = normals[a + o]! + normals[b + o]!;
       }
     for (const j of [0, nv]) {
       const a = j * cols * 3;
       const q = a + Math.floor(nu / 2) * 3;
-      if (Math.hypot(at[a]! - at[q]!, at[a + 1]! - at[q + 1]!, at[a + 2]! - at[q + 2]!) > 1e-6) continue;
+      if (Math.hypot(at[a]! - at[q]!, at[a + 1]! - at[q + 1]!, at[a + 2]! - at[q + 2]!) > 1e-6)
+        continue;
       const sum = [0, 0, 0];
       for (let i = 0; i < cols; i++) for (let o = 0; o < 3; o++) sum[o]! += normals[a + i * 3 + o]!;
       for (let i = 0; i < cols; i++) normals.set(sum, a + i * 3);

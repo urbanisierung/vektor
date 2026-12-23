@@ -1,0 +1,162 @@
+/** A figure in the scene: its bones, its parts as characters of the engine, and the things it carries. */
+import type { Character, Engine, MaterialId } from "@vektor/engine";
+import { SURFACES } from "../surfaces";
+import { type Figure, mouldFigure, type Part } from "./figures";
+import { foldParasol, mouldParasol, type PropName, PROPS } from "./props";
+import { BONES, createRig, type Rig, toMatrices } from "./skeleton";
+
+/** One material per look, whoever wears it. */
+export function createMaterials(engine: Engine) {
+  const made = new Map<string, MaterialId>();
+  return (
+    p: Pick<Part, "layer" | "color"> & {
+      metallic?: number;
+      emissive?: Part["color"];
+      opacity?: number;
+    },
+  ): MaterialId => {
+    const key = JSON.stringify([p.layer, p.color, p.metallic, p.emissive, p.opacity]);
+    let id = made.get(key);
+    if (id === undefined) {
+      id = engine.addMaterial({
+        baseColor: p.color,
+        roughness: p.layer ? 1 : p.opacity ? 0.08 : 0.5,
+        metallic: p.metallic ?? 0,
+        ...(p.layer && { layer: SURFACES[p.layer]! }),
+        ...(p.emissive && { emissive: p.emissive }),
+        ...(p.opacity && { opacity: p.opacity }),
+      });
+      made.set(key, id);
+    }
+    return id;
+  };
+}
+export type Materials = ReturnType<typeof createMaterials>;
+
+export interface Actor {
+  rig: Rig;
+  show(visible: boolean): void;
+  /** Sends the bones to the engine. */
+  commit(): void;
+}
+
+export function createActor(
+  engine: Engine,
+  materials: Materials,
+  figure: Figure,
+  fine: number,
+): Actor {
+  const { rest, parts } = mouldFigure(figure, fine);
+  const rig = createRig(rest);
+  const all: Character[] = [];
+  for (const { mesh, joints, weights, ...look } of parts)
+    all.push(
+      engine.addCharacter(
+        engine.addSkin({ mesh, joints, weights, bones: BONES }),
+        materials(look),
+        all[0],
+      ),
+    );
+  return {
+    rig,
+    show(visible) {
+      for (const c of all) c.visible = visible;
+    },
+    commit: () => toMatrices(rig, all[0]!.matrices),
+  };
+}
+
+export interface Held {
+  /** Column-major, from the prop to the world. Zeros: not there. */
+  matrix: Float32Array<ArrayBuffer>;
+  commit(): void;
+}
+export function createProp(engine: Engine, materials: Materials, name: PropName): Held {
+  const transforms = engine.createTransforms(1);
+  const matrix = new Float32Array(16);
+  transforms.write(matrix);
+  transforms.write(matrix);
+  for (const { mesh, ...look } of PROPS[name]().parts)
+    engine.addBatch({
+      mesh: engine.addMesh(mesh),
+      material: materials(look),
+      transforms,
+      instances: new Uint32Array([0]),
+      castsShadow: look.opacity === undefined && !look.emissive,
+    });
+  return { matrix, commit: () => transforms.write(matrix) };
+}
+
+/** The parasol that opens. */
+export function createParasol(engine: Engine, materials: Materials) {
+  const { bones, parts } = mouldParasol();
+  const all: Character[] = [];
+  for (const { mesh, joints, weights, ...look } of parts)
+    all.push(
+      engine.addCharacter(
+        engine.addSkin({ mesh, joints, weights, bones }),
+        materials(look),
+        all[0],
+      ),
+    );
+  const matrix = new Float32Array(16);
+  return {
+    matrix,
+    update(open: number): void {
+      for (const c of all) c.visible = open > 0.01;
+      if (open > 0.01) foldParasol(open, all[0]!.matrices, matrix);
+    },
+  };
+}
+
+/** out = where a bone carries something: `at` in the rest pose, turned there by pitch, yaw, roll (see `local`). */
+export function carry(out: Float32Array, rig: Rig, bone: number, local: Float32Array): void {
+  const { rest, world, at } = rig;
+  const [x, y, z, w] = [
+    world[bone * 4]!,
+    world[bone * 4 + 1]!,
+    world[bone * 4 + 2]!,
+    world[bone * 4 + 3]!,
+  ];
+  const m = [
+    1 - 2 * (y * y + z * z),
+    2 * (x * y + z * w),
+    2 * (x * z - y * w),
+    2 * (x * y - z * w),
+    1 - 2 * (x * x + z * z),
+    2 * (y * z + x * w),
+    2 * (x * z + y * w),
+    2 * (y * z - x * w),
+    1 - 2 * (x * x + y * y),
+  ] as const;
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 3; r++) {
+      let v = 0;
+      for (let k = 0; k < 3; k++) {
+        const l = local[c * 4 + k]! - (c === 3 ? rest[bone * 3 + k]! : 0);
+        v += m[k * 3 + r]! * l;
+      }
+      out[c * 4 + r] = v + (c === 3 ? at[bone * 3 + r]! : 0);
+    }
+  out[3] = out[7] = out[11] = 0;
+  out[15] = 1;
+}
+/** A place in the rest pose: position, then the directions of the prop's +Y and -Z there. */
+export function local(
+  at: readonly [number, number, number],
+  up: readonly [number, number, number],
+  front: readonly [number, number, number],
+): Float32Array<ArrayBuffer> {
+  const l = Math.hypot(...up);
+  const [ux, uy, uz] = up.map((v) => v / l) as [number, number, number];
+  // x = up cross back
+  let x = [
+    uy * -front[2] + uz * front[1],
+    uz * -front[0] + ux * front[2],
+    ux * -front[1] + uy * front[0],
+  ];
+  const n = Math.hypot(...x);
+  x = x.map((v) => v / n);
+  const z = [x[1]! * uz - x[2]! * uy, x[2]! * ux - x[0]! * uz, x[0]! * uy - x[1]! * ux];
+  return new Float32Array([...x, 0, ux, uy, uz, 0, ...z, 0, ...at, 1]) as Float32Array<ArrayBuffer>;
+}
