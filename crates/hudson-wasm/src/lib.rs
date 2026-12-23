@@ -9,7 +9,7 @@ pub extern "C" fn prepare() {
     drop(std::hint::black_box(vec![1_u8; 1 << 20]));
 }
 
-/// Where the page writes an unpacked file before it calls `take_land` or `take_tile`.
+/// Where the page writes an unpacked file before it calls `take_land`, `take_tile` or `take_landmarks`.
 #[unsafe(no_mangle)]
 pub extern "C" fn inbox() -> *mut u8 {
     with(|s| s.client.level.inbox.as_mut_ptr())
@@ -25,6 +25,11 @@ pub extern "C" fn take_land(len: usize) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn take_tile(column: i32, row: i32, len: usize) -> u32 {
     with(|s| u32::from(s.client.level.take_tile(column, row, len)))
+}
+/// `landmarks.bin` from the inbox.
+#[unsafe(no_mangle)]
+pub extern "C" fn take_landmarks(len: usize) -> u32 {
+    with(|s| u32::from(s.client.level.take_landmarks(len)))
 }
 /// Height of the ground, and of the roof over it where its tile is here, metres above the sea.
 #[unsafe(no_mangle)]
