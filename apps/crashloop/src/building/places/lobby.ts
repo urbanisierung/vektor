@@ -6,6 +6,7 @@ import type { RoomKit } from "../kit";
 import { downlight, shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, type Part, solid } from "./design";
+import { toaster, wordmark } from "./toaster";
 
 const WARM: V3 = [1, 0.76, 0.5];
 const DRUM = { x: 0, z: 21.3, radius: 0.9, height: 2.45 };
@@ -413,6 +414,10 @@ export const lobby: Design = {
     lounge(r);
     glassFront(r);
     for (const x of [-4.5, 4.5]) sprinklers(r, [x, 7.6, 2.4], [x, 7.6, 22.1]);
-    return [revolvingDoor(r)];
+    return [
+      revolvingDoor(r),
+      wordmark(r, "HYPERLOAF", [0, 3.62, 2.36], 0.8),
+      toaster(r, [0.2, 5.75, 6.6], 0.5, 0.3),
+    ];
   },
 };

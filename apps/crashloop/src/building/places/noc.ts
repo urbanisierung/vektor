@@ -296,7 +296,7 @@ function build(r: RoomKit): void {
     [-16.2, 12.4],
     [-10.2, 9],
   ] as const)
-    downlight(r, [at[0], Y + 3.7, at[1]], { tint: [0.82, 0.92, 1], strength: 0.9, range: 6 });
+    downlight(r, [at[0], Y + 3.7, at[1]], { tint: [0.82, 0.92, 1], strength: 2.6, range: 8 });
   cableTray(r, [-29.4, Y + 3.1, 2.6], [-16, Y + 3.1, 2.6], Y + 3.7, 6);
   vent(r, [-19.2, Y + 3.7, 12.6]);
 }
