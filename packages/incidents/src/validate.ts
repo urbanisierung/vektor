@@ -1,6 +1,7 @@
 /** Checks on the content that need no cluster. */
 import {
   type Incident,
+  INCIDENTS,
   type Line,
   type Pack,
   PLACES,
@@ -99,7 +100,7 @@ function ancestors(incident: Incident, all: ReadonlyMap<string, Incident>): Inci
   return [...found];
 }
 
-/** Problems of the order: cycles, and moments with only one thing left to do. */
+/** Problems of the order: cycles, and moments in the first third with only one thing to do. */
 function order(incidents: readonly Incident[]): string[] {
   const known = new Set(incidents.map((i) => i.id));
   const open = (solved: ReadonlySet<string>) =>
@@ -116,7 +117,7 @@ function order(incidents: readonly Incident[]): string[] {
   const queue: Set<string>[] = [new Set()];
   for (const solved of queue) {
     const next = open(solved);
-    if (solved.size > 0 && known.size - solved.size >= 2 && next.length < 2)
+    if (solved.size > 0 && solved.size <= known.size / 3 && next.length < 2)
       return [
         `after solving ${[...solved].join(", ")} only one incident is open; loosen \`after\` so two are.`,
       ];
@@ -130,7 +131,11 @@ function order(incidents: readonly Incident[]): string[] {
   return [];
 }
 
-export function validatePacks(packs: readonly Pack[]): Finding[] {
+/**
+ * `partial`: some authors' packs are not here yet. Then what only all packs together can fulfil is not
+ * asked: pages by others, and skills taught in others' incidents.
+ */
+export function validatePacks(packs: readonly Pack[], { partial = false } = {}): Finding[] {
   const findings: Finding[] = [];
   let incidentId = "";
   let problemId = "";
@@ -213,7 +218,7 @@ export function validatePacks(packs: readonly Pack[]): Finding[] {
     }
 
   const needsPage = (name: string, problem: Problem, tier: number) => {
-    if (name in SKILLS && !pages.some((p) => p.tier <= tier && p.skills.includes(name)))
+    if (!partial && name in SKILLS && !pages.some((p) => p.tier <= tier && p.skills.includes(name)))
       add(
         `no handbook page of tier ${tier} or below explains \`${name}\`; write one for ${problem.id}.`,
       );
@@ -223,6 +228,9 @@ export function validatePacks(packs: readonly Pack[]): Finding[] {
     incidentId = incident.id;
     problemId = "";
     const { number, tier, problems } = incident;
+    const fixed = INCIDENTS[incident.id];
+    if (fixed && JSON.stringify(fixed) !== JSON.stringify({ number, tier, after: incident.after }))
+      add(`number, tier and \`after\` are fixed in INCIDENTS: ${JSON.stringify(fixed)}.`);
     if (!Number.isInteger(number) || number < 1 || number > 10)
       add(`number ${number} is not one of 1 to 10.`);
     if (problems.length < 1 || problems.length > 10)
@@ -230,7 +238,8 @@ export function validatePacks(packs: readonly Pack[]): Finding[] {
     const n = words(incident.briefing);
     if (n < 40 || n > 120) add(`the briefing has ${n} words; write 40 to 120.`);
     for (const id of incident.after)
-      if (!byId.has(id)) add(`\`after\` names \`${id}\`, which is no incident.`);
+      if (!byId.has(id) && !(partial && id in INCIDENTS))
+        add(`\`after\` names \`${id}\`, which is no incident.`);
     said(incident.opening);
     said(incident.ending);
 
@@ -262,13 +271,13 @@ export function validatePacks(packs: readonly Pack[]): Finding[] {
       for (const verb of new Set(problem.solution.flatMap((s) => verbs(typed(s))))) {
         const by = VERBS[verb];
         if (!by) add(`the solution uses \`kubectl ${verb}\`, which the check does not know.`);
-        else if (by.length > 0 && !by.some((s) => taught.has(s)))
+        else if (!partial && by.length > 0 && !by.some((s) => taught.has(s)))
           add(`the solution uses \`kubectl ${verb}\`; teach one of ${by.join(", ")} first.`);
       }
     }
   }
   incidentId = "";
   problemId = "";
-  order(incidents).forEach(add);
+  if (!partial) order(incidents).forEach(add);
   return findings;
 }

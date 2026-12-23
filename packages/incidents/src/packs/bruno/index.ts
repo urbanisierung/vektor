@@ -1,0 +1,4 @@
+/** Incidents 2, 5 and 8. One file per incident next to this one. Brief: docs/plan/crashloop/directors.md. */
+import type { Pack } from "../../format";
+
+export const BRUNO: Pack = { author: "bruno", incidents: [] };

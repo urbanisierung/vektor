@@ -93,6 +93,8 @@ export interface Problem {
   chatter?: readonly Line[];
   solved: readonly Line[];
   props?: readonly Prop[];
+  /** What the cluster or a program cannot do yet. The test skips the problem. None may be left at the end. */
+  waitsFor?: string;
 }
 
 /** One step of breaking (or of preparing) the cluster. */
@@ -246,6 +248,22 @@ export type ErrandStep = { text: string } & (
   | { type: string }
   | { visit: Place }
 );
+
+/** Fixed, so that authors can work alone. An incident with one of these ids must have the same values. */
+export const INCIDENTS: Readonly<
+  Record<string, { number: number; tier: Tier; after: readonly string[] }>
+> = {
+  "first-day": { number: 1, tier: 1, after: [] },
+  "friday-deploy": { number: 2, tier: 2, after: ["first-day"] },
+  "nobody-answers": { number: 3, tier: 2, after: ["first-day"] },
+  "full-disk": { number: 4, tier: 3, after: ["friday-deploy"] },
+  "traffic-jam": { number: 5, tier: 3, after: ["friday-deploy"] },
+  "musical-chairs": { number: 6, tier: 3, after: ["nobody-answers"] },
+  "keys-to-the-kingdom": { number: 7, tier: 3, after: ["nobody-answers"] },
+  "the-operator": { number: 8, tier: 4, after: ["full-disk"] },
+  expired: { number: 9, tier: 4, after: ["keys-to-the-kingdom"] },
+  "toast-day": { number: 10, tier: 5, after: ["traffic-jam", "musical-chairs"] },
+};
 
 /** What the learning curve is made of. An incident may ask for skills of its tier or below. */
 export const SKILLS: Readonly<Record<string, Tier>> = {
