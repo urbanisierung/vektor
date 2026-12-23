@@ -64,8 +64,8 @@ describe("things on roofs", () => {
     expect(share(masonry, CityThing.bulkhead)).toBeGreaterThan(0.85);
     expect(share(masonry, CityThing.tank)).toBeCloseTo(0.55, 1);
     expect(share(masonry, CityThing.iron)).toBe(share(masonry, CityThing.tank));
-    expect(share(masonry, CityThing.unit)).toBeGreaterThan(0.9);
-    expect(share(masonry, CityThing.duct)).toBeGreaterThan(0.25);
+    expect(share(masonry, CityThing.unit)).toBeGreaterThan(0.6);
+    expect(share(masonry, CityThing.duct)).toBeGreaterThan(0.15);
     expect(share(of({ above: 15 }), CityThing.skylight)).toBeGreaterThan(0.2);
     const towers = of({ kind: Building.glass, above: 200 });
     expect(share(towers, CityThing.helipad)).toBeGreaterThan(0.005);

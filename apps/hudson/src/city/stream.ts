@@ -177,7 +177,7 @@ export function createStream(engine: Engine, city: City) {
     /** Loads all that the camera sees, for stills from where the query puts it. */
     async settle(params?: URLSearchParams): Promise<void> {
       const { VIEWS } = await import("../views");
-      const pose = VIEWS[(params?.get("shot") ?? "").split(",")[0]!];
+      const pose = VIEWS[(params?.get("shot") ?? "").split(/[,@]/)[0]!];
       const eye = params?.get("eye")?.split(",").map(Number) ?? pose?.eye;
       if (eye) engine.camera.position.set(eye);
       frame = 0;

@@ -60,6 +60,8 @@ const PANES = array<vec4f, 9>(
 );
 // How bright a lit room is, next to a sun of 3.
 const LAMP_LIGHT = 1.2;
+// What the whole lit city throws back at walls and roofs, next to a lamp.
+const GLOW = 0.02;
 // Linear. Bricks, then stone and concrete, then what houses are clad with, then tints of glass.
 const COLOURS = array<vec3f, 24>(
   vec3f(0.235, 0.083, 0.055), vec3f(0.165, 0.082, 0.056), vec3f(0.310, 0.130, 0.078), vec3f(0.385, 0.262, 0.160),
@@ -201,8 +203,8 @@ fn lamps_far(kind: u32, seed: u32, key: u32, q: vec2f, wide: vec2f) -> vec3f {
   let block = vec2u(vec2i(floor(q / exp2(step_out))) + 4096);
   let own = city_hash(block.x + key * 131u, block.y, seed + 41u);
   // Few bright points with dark between them, evening out with the distance; the mean stays.
-  let k = max(6.0 - 0.6 * (step_out.x + step_out.y), 2.0);
-  return colour * min(share * (k + 1.0) * pow(own, k), 1.6) * 0.8;
+  let k = max(5.0 - 0.7 * (step_out.x + step_out.y), 1.5);
+  return colour * min(share * (k + 1.0) * pow(own, k), 1.6) * 0.5;
 }
 
 // A room behind a window, by the ray through the pane. `at`: metres from the room's middle and above its floor.
@@ -545,7 +547,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
 
   // Street lamps light the lowest floors, and some towers their crown.
   if night > 0.0 {
-    var bounced = vec3f(1.0, 0.56, 0.25) * 0.10 * exp(-max(y, 0.0) / 11.0) * select(1.0, 0.3, bald);
+    var bounced = vec3f(1.0, 0.56, 0.25) * (0.10 * exp(-max(y, 0.0) / 11.0) + GLOW) * select(1.0, 0.3, bald);
     if height > 110.0 && crown && city_hash(seed, 18u, 7u) > 0.5 {
       bounced += mix(vec3f(1.0, 0.72, 0.42), vec3f(0.75, 0.88, 1.0), step(0.75, city_hash(seed, 19u, 7u))) * 0.9 * exp((y - height) * 0.35);
     }
@@ -612,7 +614,9 @@ fn surface(in: Varying) -> Surface {
     return Surface(base * (0.8 + 0.25 * noise(in.world.xz + in.world.y)), 0.0, in.normal, 0.86, vec3f(0.04), 1.0, 0.05, 0.0);
   }
   if part != WALL || (in.look & 0x7fu) > GARAGE {
-    return above(in, in.look & 0x7fu, seed, part, w);
+    let made = above(in, in.look & 0x7fu, seed, part, w);
+    material.emissive += made.base * vec3f(1.0, 0.62, 0.35) * (GLOW * g.lamps * LAMP_LIGHT);
+    return made;
   }
   let f = front_of(in, kind, seed, w);
   return Surface(f.base, 0.0, f.normal, f.rough, f.f0, 1.0, 0.05, 0.0);
