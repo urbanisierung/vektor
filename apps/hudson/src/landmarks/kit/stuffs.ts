@@ -238,14 +238,6 @@ const table = {
     lit: true,
     emissive: [1.1, 1.1, 1.1],
   },
-  /** Paving that the screens colour at night. */
-  plaza: {
-    ...plain("lm-limestone", 6),
-    baseColor: [0.3, 0.29, 0.28],
-    lit: true,
-    atNight: true,
-    emissive: [0.55, 0.35, 0.5],
-  },
   /** White marble under floodlights. */
   floodMarble: {
     ...plain("lm-limestone", 4),
