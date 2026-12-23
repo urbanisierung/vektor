@@ -10,6 +10,7 @@ const R = 7.9;
 const HALF = R * Math.tan(Math.PI / 12);
 const FLOOR = PIT.deep + 0.1;
 const TOP = PIT.top + 0.35;
+const WATER = FLOOR + 12;
 
 /** Along, up, and out of the block's face towards the middle of the well. */
 const axes = (b: Block): [V3, V3, V3] => [b.turn([1, 0, 0]), UP, b.turn([0, 0, 1])];
@@ -26,12 +27,20 @@ export function lining(ctx: Ctx, walls: readonly Block[]): void {
     quad(stones, back(-HALF, 0), back(HALF, 0), back(HALF, high), back(-HALF, high));
     // Mud has stood here: the lowest courses are red from it.
     const mud = ctx.stock("burnRed");
+    // The line where water stood for years: dark, with a paler crust under it.
+    const wet = ctx.stock("burnMetal", "both");
+    const crust = ctx.stock("burnWood");
     courses(stones, [face[0], FLOOR + high / 2, face[2]], axes(block), 2 * HALF, high, {
       course: 0.46,
       long: 0.85,
       out: 0.13,
       seed: i * 101,
-      other: (at) => (at[1] < FLOOR + 0.6 + 0.9 * noise(scale(at, 0.45)) ? mud : stones),
+      other: (at) => {
+        const under = WATER + 0.12 * noise(scale(at, 0.8)) - at[1];
+        if (under > 0 && under < 0.6) return wet;
+        if (under >= 0.6 && under < 1.5) return crust;
+        return at[1] < FLOOR + 0.6 + 0.9 * noise(scale(at, 0.45)) ? mud : stones;
+      },
     });
     paving(ctx, block, i);
   });
@@ -46,36 +55,52 @@ function paving(ctx: Ctx, block: Block, side: number): void {
   const to = R + 4.9;
   const t = Math.tan(Math.PI / 12);
   const at = (d: number, a: number, y = 0): V3 => along(middle, out, d, u, a, UP, y);
-  const earth = ctx.stock("burnWood");
+  const slabs = ctx.stock("burnSlab");
+  // Dust in the joints.
   quad(
-    earth,
-    at(from, -from * t, -0.05),
-    at(from, from * t, -0.05),
-    at(to, to * t, -0.05),
-    at(to, -to * t, -0.05),
+    ctx.stock("burnRed"),
+    at(from, -from * t, -0.04),
+    at(from, from * t, -0.04),
+    at(to, to * t, -0.04),
+    at(to, -to * t, -0.04),
   );
-  const stones = ctx.stock("burnStone");
-  const redder = ctx.stock("burnRed");
-  const rows = Math.round((to - from) / 0.85);
+  const rows = Math.round((to - from) / 1.6);
   const deep = (to - from) / rows;
   for (let r = 0; r < rows; r++) {
-    const d = from + (r + 0.5) * deep;
-    const wide = 2 * (d - deep * 0.3) * t;
-    const count = Math.max(1, Math.round(wide / 1.1));
+    const near = from + r * deep + 0.012;
+    const far = from + (r + 1) * deep - 0.012;
+    const count = Math.max(1, Math.round((2 * near * t) / 1.9));
+    // Cuts across the row, as parts of its width, the same for both edges of a joint.
+    const cut = (k: number): number =>
+      (2 * k) / count - 1 + (k % count ? (0.7 * (luck(side, r, k) - 0.5)) / count : 0);
     for (let k = 0; k < count; k++) {
-      const each = wide / count;
-      const c = at(d, -wide / 2 + (k + 0.5) * each, -0.035 + 0.03 * luck(side, r, k));
-      stone(
-        luck(side, k, r + 20) < 0.18 ? redder : stones,
-        c,
-        [u, out, UP],
-        [each / 2 - 0.045, deep / 2 - 0.045],
-        0.035,
-        side * 53 + r * 7 + k,
-      );
+      const high = 0.008 * luck(side, k, r);
+      const corners = (pull: number, y: number): [V3, V3, V3, V3] => {
+        const [a, b] = [cut(k), cut(k + 1)];
+        return [
+          at(near + pull, a * near * t + 0.012 + pull, y),
+          at(near + pull, b * near * t - 0.012 - pull, y),
+          at(far - pull, b * far * t - 0.012 - pull, y),
+          at(far - pull, a * far * t + 0.012 + pull, y),
+        ];
+      };
+      const [foot, head] = [corners(0, -0.04), corners(0.025, high)];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        quad(slabs, foot[i]!, foot[j]!, head[j]!, head[i]!);
+      }
+      quad(slabs, head[0], head[1], head[2], head[3]);
     }
   }
+  // Red dust blown against the rim, and a little lying further out.
+  for (let i = 0; i < 4; i++) {
+    const d = i < 3 ? from + 0.08 : from + 1 + (to - from - 1.6) * luck(side, i, 33);
+    const a = (luck(side, i, 34) * 2 - 1) * d * t * 0.8;
+    const size = 0.35 + 0.5 * luck(side, i, 35);
+    drift(ctx, at(d, a, 0), u, out, [size * 1.5, size * (i < 3 ? 0.3 : 0.5)], side * 7 + i);
+  }
   // The outer edge, down to the ground.
+  const stones = ctx.stock("burnStone");
   const edge = at(to, 0, -0.45);
   courses(stones, edge, [scale(u, -1), UP, out], 2 * to * t, 0.85, {
     course: 0.42,
@@ -83,10 +108,32 @@ function paving(ctx: Ctx, block: Block, side: number): void {
     out: 0.06,
     seed: side * 17 + 3,
   });
-  for (const level of ["far"] as const) {
-    const far = ctx.stock("burnStone", level);
-    quad(far, at(from, -from * t), at(from, from * t), at(to, to * t), at(to, -to * t));
-  }
+  const far = ctx.stock("burnStone", "far");
+  quad(far, at(from, -from * t), at(from, from * t), at(to, to * t), at(to, -to * t));
+}
+
+/** A thin ragged heap of sand, its edge lying just under what it covers. */
+function drift(
+  ctx: Ctx,
+  at: V3,
+  u: V3,
+  v: V3,
+  [a, b]: readonly [number, number],
+  seed: number,
+): void {
+  const sand = ctx.stock("burnRed");
+  const ring = Array.from({ length: 16 }, (_, i): V3 => {
+    const turn = (i / 16) * Math.PI * 2;
+    const r = 0.6 + 0.5 * luck(seed, i);
+    const p = along(at, u, Math.cos(turn) * a * r, v, Math.sin(turn) * b * r, UP, 0);
+    return [p[0], at[1] - 0.004, p[2]];
+  });
+  const middle: V3 = [at[0], at[1] + 0.035 + 0.03 * luck(seed, 17), at[2]];
+  const flip = u[2] * v[0] - u[0] * v[2] < 0;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length]!;
+    tri(sand, middle, flip ? q : p, flip ? p : q);
+  });
 }
 
 /** The lip around the shaft: two courses of wedge-shaped stones, mitred where the sides meet. */
@@ -132,10 +179,10 @@ export function rim(ctx: Ctx, blocks: readonly Block[]): void {
         ];
         for (let k = 0; k < 4; k++) {
           const j = (k + 1) % 4;
-          quad(stones, foot[j]!, foot[k]!, edge[k]!, edge[j]!);
-          quad(stones, edge[j]!, edge[k]!, top[k]!, top[j]!);
+          quad(stones, foot[k]!, foot[j]!, edge[j]!, edge[k]!);
+          quad(stones, edge[k]!, edge[j]!, top[j]!, top[k]!);
         }
-        quad(stones, top[3]!, top[2]!, top[1]!, top[0]!);
+        quad(stones, top[0]!, top[1]!, top[2]!, top[3]!);
         a = next;
       }
     }
@@ -346,6 +393,12 @@ export function driedMud(ctx: Ctx): void {
       const heart: V3 = [mid[0], FLOOR + lift, mid[1]];
       points.forEach((p, k) => tri(plates, heart, p, points[(k + 1) % 4]!));
     }
+  for (let i = 0; i < 12; i++) {
+    const a = luck(i, 66) * Math.PI * 2;
+    const r = (R - 1.2) * (i < 8 ? 1 : luck(i, 67));
+    const c: V3 = [PIT.x + Math.sin(a) * r, FLOOR + 0.07, PIT.z + Math.cos(a) * r];
+    drift(ctx, c, [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a), 0, Math.cos(a)], [1.5, 0.8], i);
+  }
   limb(
     dark,
     [

@@ -4,6 +4,7 @@ pub mod burn;
 mod corrie;
 mod glasswater;
 mod haverley;
+pub mod heliographs;
 pub mod kit;
 pub mod needle;
 pub mod ruin;
@@ -38,6 +39,8 @@ pub mod kind {
 
 /// `Solid::room` of what belongs to no place.
 pub const WILD: u8 = 8;
+/// Of the four heliographs, which stand apart from every place.
+pub const HILLTOPS: u8 = 9;
 
 /// `Solid::room` holds the index of the place in `map::PLACES`, so that each place's look finds its own.
 #[derive(Default)]
@@ -116,6 +119,7 @@ pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
             deeds.flags.set(zone.sets, true);
         }
     }
+    heliographs::step(valley, deeds);
     haverley::step(valley, deeds);
     glasswater::step(valley, deeds);
     corrie::step(valley, deeds);
@@ -188,6 +192,7 @@ pub fn build(land: &Land) -> Built {
     stair::build(land, &mut built);
     burn::build(land, &mut built);
     ruin::hands(&mut built);
+    heliographs::build(land, &mut built);
     wayside::build(land, &mut built);
     built
 }

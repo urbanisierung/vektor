@@ -7,11 +7,12 @@ import { Place, type Valley } from "@vektor/longshadow-wasm";
 import type { Sim } from "@vektor/shell";
 import type { Part } from "../../game";
 import { Site, type Stuff } from "../kit";
-import { type Block, blocksOf } from "../kit/ruin";
-import { awnings, mine, pithead, school, scree, shaded, stand, terraces } from "./camp";
+import { type Block, blocksOf, dress, underground } from "../kit/ruin";
+import { awnings, mine, pithead, school, scree, shaded, stand } from "./camp";
 import { belfry, driedMud, lining, rim, stairs } from "./cistern";
 import { orchard } from "./orchard";
 import { context, type Name } from "./shapes";
+import { terraces } from "./terraces";
 
 /** Roles in crates/longshadow/src/places/burn.rs. */
 const Role = {
@@ -27,6 +28,7 @@ const Role = {
   furniture: 9,
   stone: 10,
   belfry: 11,
+  crag: 12,
 } as const;
 
 /** `SolidKind` of the mirror's stand and of rock, as the blocks say what they are made of. */
@@ -35,13 +37,15 @@ const STONE = 0;
 
 /** Names of their own: materials are shared by name among all places. */
 const STUFF: Readonly<Record<Name, Stuff>> = {
-  burnRed: { surface: "r_red", baseColor: [0.86, 0.74, 0.7], roughness: 1, tiling: 1 / 5 },
-  burnStone: { surface: "r_crag", baseColor: [0.66, 0.5, 0.37], roughness: 1, tiling: 1 / 6 },
+  burnRed: { surface: "r_red", baseColor: [0.8, 0.7, 0.68], roughness: 1, tiling: 1 / 11 },
+  burnStone: { surface: "r_crag", baseColor: [0.66, 0.5, 0.37], roughness: 1, tiling: 1 / 13 },
+  // Paving: calmer than the walls.
+  burnSlab: { surface: "plaster", baseColor: [0.5, 0.39, 0.3], roughness: 1, tiling: 1 / 5 },
   burnWood: { surface: "r_oldwood", baseColor: [0.62, 0.5, 0.4], roughness: 1 },
   burnMetal: { baseColor: [0.17, 0.1, 0.055], roughness: 0.48, metallic: 0.7 },
   burnLinen: { baseColor: [0.56, 0.47, 0.33], roughness: 0.95 },
   burnLeaf: { baseColor: [0.085, 0.14, 0.022], roughness: 0.65 },
-  burnFruit: { baseColor: [0.42, 0.035, 0.012], roughness: 0.35 },
+  burnFruit: { baseColor: [0.36, 0.075, 0.045], roughness: 0.55 },
 };
 
 export function createBurn(engine: Engine, sim: Sim, valley: Valley): Part {
@@ -62,6 +66,15 @@ export function createBurn(engine: Engine, sim: Sim, valley: Valley): Part {
     ctx,
     mineBlocks.filter((b) => b.made !== STONE),
   );
+  // Leaning into each other and into the hill: no edge of a box is left. One by one, because a broken rock does not fill
+  // its box, so what a neighbour covers must stay.
+  for (const crag of of(Role.crag))
+    dress(
+      site,
+      [crag],
+      { [Role.crag]: { as: "rock", stuff: "burnRed", cell: 0.85, rough: 0.12 } },
+      underground(valley),
+    );
   const posts = of(Role.post);
   stand(
     ctx,

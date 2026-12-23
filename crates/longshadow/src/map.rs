@@ -234,7 +234,7 @@ pub const ORCHARDS: [Orchard; 6] = [
 pub const HELIOGRAPHS: [(f32, f32); 4] = [
     (-276.0, 276.0),
     (-352.0, -132.0),
-    (368.0, -508.0),
+    (348.0, -528.0),
     (244.0, 752.0),
 ];
 pub const LIGHTHOUSE: (f32, f32) = (215.0, 815.0);

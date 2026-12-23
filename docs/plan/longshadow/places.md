@@ -43,3 +43,14 @@ plays the solution in the sim.
 - **The slope** hangs until `SLOPE_FALLS` (238). `needle/ending.ts` sets it in the beat `slope`, turns the light to dusk in `sun` and holds the camera while `story.beat` is
   set; `EVENING` lets it fall for whoever skipped the sequence.
 - **Changed in other people's files:** a stream through Sallow and the pit of the Burn in `map.rs` and `land.rs`; a bell warden wakes only for somebody on its own height.
+
+Added later:
+
+- **Heliographs** (`crates/longshadow/src/places/heliographs.rs`, `places/heliographs/index.ts`): `use` turns the mirror. It stays, and sets
+  `HELIOGRAPHS`+i, once it looks at the next within 3 degrees while the sun itself is on it and not behind it. Which hours are right differs: 0 at
+  the held hour and dusk, 1 from six to noon, 2 at every hour but six and midnight, 3 at every hour but midnight. No tree stands within 30 m. The third
+  hill moved to (348, -528): the old spot lay in the Quarter, where no sun counts. Whether two of them wake the lighthouse is decided at Saltreach.
+- The Needle's dial is milk glass and casts a shadow: before, the sun shone through it onto Sallow's street at the held hour.
+- The small stones of the slope fall to the ground with it; the display hides during the last sequence.
+- Open: a few small patches of sun still reach Sallow's street at the held hour, through the openings in the Needle's hall. The rules are not
+  affected, nothing goes on there. A caster that is not drawn would close them; the engine has none.

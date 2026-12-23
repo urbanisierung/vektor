@@ -12,6 +12,7 @@ import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
 import { createBurn } from "./burn";
 import { createHaverley } from "./haverley";
+import { createHeliographs, HILLTOPS } from "./heliographs";
 import { chooseLevels } from "./kit";
 import { createMinutes } from "./kit/minutes";
 import { createHeld } from "./kit/east";
@@ -43,12 +44,13 @@ export const FINISHED: Readonly<
   [Place.sallow]: createSallow,
 };
 
-const plain = (place: number): boolean => !(place in FINISHED);
+const plain = (place: number): boolean => place !== HILLTOPS && !(place in FINISHED);
 
 /** What is built, and the held things. */
 export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   const parts = Object.values(FINISHED).map((create) => create(engine, sim, valley));
   parts.push(createMinutes(engine, sim, valley));
+  parts.push(createHeliographs(engine, sim, valley));
   parts.push(createHeld(engine, sim, valley));
   const still = engine.createTransforms(1);
   still.write(IDENTITY);

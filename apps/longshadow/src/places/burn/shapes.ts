@@ -8,6 +8,7 @@ import type { Stock } from "../kit/stock";
 export type Name =
   | "burnRed"
   | "burnStone"
+  | "burnSlab"
   | "burnWood"
   | "burnMetal"
   | "burnLinen"
@@ -41,7 +42,9 @@ function heightAt(
 
 export function context(site: Site, { side, spacing, heights }: Valley): Ctx {
   return {
-    stock: (name, level = "near") => site.stock(name, level).stand([0, 0, 0], 0),
+    // Far off everything is red rock: one batch for all of it.
+    stock: (name, level = "near") =>
+      site.stock(level === "far" ? "burnRed" : name, level).stand([0, 0, 0], 0),
     ground: (x, z) => heightAt(side, spacing, heights, x, z),
   };
 }
