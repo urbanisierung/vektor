@@ -1,6 +1,8 @@
 /**
  * The museums on Central Park. The Met: a long front of limestone with paired columns and three great arches, glass roofs behind.
  * The Guggenheim, 1959: a white spiral drum that widens upwards, the small drum beside it and the slab behind.
+ * Natural History: red-brown granite with round turrets and green roofs, the memorial's great arch to the park, and on the north
+ * side the sphere in its cube of glass.
  */
 import type { Kit, Model } from "./kit/model";
 import { arch, circle, type P2, rect, type V3 } from "./kit/shape";
@@ -273,4 +275,157 @@ export const guggenheimMuseum: Model = {
   at: [938, 33.3, -5886],
   bearing: 299,
   build: guggenheim,
+};
+
+/** A range with windows under a hipped roof of copper, its ridge along the longer side. */
+function range(kit: Kit, x: number, z: number, w: number, d: number, eave: number): void {
+  kit.both("brickGranite").walls(rect(x, z, w, d), { from: -3, to: eave, top: false });
+  const ridge = w > d ? rect(x, z, w - d, 0.4) : rect(x, z, 0.4, d - w);
+  const high = eave + Math.min(w, d) * 0.36;
+  kit.both("copper").walls(rect(x, z, w + 1.2, d + 1.2), { from: eave, to: high, into: ridge });
+  kit.near("brownstone").walls(rect(x, z, w + 1.6, d + 1.6), {
+    from: eave - 1.2,
+    to: eave,
+    top: false,
+    bottom: true,
+  });
+}
+
+/** A round tower with a pointed cap. */
+function turret(kit: Kit, x: number, z: number, r: number, eave: number): void {
+  for (const level of ["near", "far"] as const) {
+    const n = level === "near" ? 14 : 6;
+    kit[level]("brickGranite").walls(circle(x, z, r, n), { from: -3, to: eave, top: false });
+    kit[level]("copper").lathe(
+      [x, 0, z],
+      [
+        [eave, r + 0.8],
+        [eave + r * 1.9, 0.05],
+      ],
+      n,
+    );
+  }
+  kit.near("brownstone").walls(circle(x, z, r + 0.5, 14), {
+    from: eave - 1,
+    to: eave + 0.1,
+    bottom: true,
+  });
+}
+
+/** The profile of the sphere, in `n` steps. */
+const globe = (n: number): P2[] =>
+  Array.from({ length: n + 1 }, (_, i): P2 => {
+    const a = (i / n) * Math.PI - Math.PI / 2;
+    return [17 + Math.sin(a) * 12.5, Math.max(Math.cos(a) * 12.5, 0.05)];
+  });
+
+/** East and north of Natural History's middle to its axes. */
+const westward = (u: number, v: number): P2 => [-v, -u];
+
+/** The cube of glass and the sphere in it, to the north. */
+function roseCentre(kit: Kit): void {
+  const [x, z, half, top] = [-93, -1, 15, 30];
+  kit.both("limestone").walls(rect(x, z, half * 2 + 1, half * 2 + 1), { from: -3, to: 4 });
+  const glass = rect(x, z, half * 2, half * 2);
+  kit.both("clearGlass").walls(glass, { from: 4, to: top });
+  for (const [a, b] of glass)
+    kit.both("lineWhite").line(
+      [
+        [a, 4, b],
+        [a, top, b],
+      ],
+      0.25,
+    );
+  for (const y of [10.5, 17, 23.5, top])
+    kit.near("lineWhite").line(
+      [...glass, glass[0]!].map(([a, b]): V3 => [a, y, b]),
+      0.09,
+    );
+  kit.near("floodMarble").lathe([x, 0, z], globe(14), 28);
+  kit.far("floodMarble").lathe([x, 0, z], globe(6), 10);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3;
+    kit.near("lineWhite").line(
+      [
+        [x + Math.cos(a) * 10, 4, z + Math.sin(a) * 10],
+        [x + Math.cos(a) * 6, 7.5, z + Math.sin(a) * 6],
+      ],
+      0.5,
+    );
+  }
+}
+
+function naturalHistory(kit: Kit): void {
+  // x is downtown, z west: the memorial looks east to the park.
+  const put = (u: number, v: number, w: number, d: number, eave: number): void =>
+    range(kit, ...westward(u, v), d, w, eave);
+  // What lies between the ranges, but for the cube's court.
+  const core: readonly P2[] = [
+    westward(-103, -64),
+    westward(98, -64),
+    westward(98, 62),
+    westward(92, 105),
+    westward(16, 105),
+    westward(16, 76),
+    westward(-18, 76),
+    westward(-18, 105),
+    westward(-44, 105),
+    westward(-55, 92),
+    westward(-78, 90),
+    westward(-78, 45),
+    westward(-97, 10),
+    westward(-103, -40),
+  ];
+  kit.both("brickGranite").walls(core, { from: -3, to: 14, top: false });
+  kit.both("roof").flat(core, 14);
+  // To 77th Street, the oldest front in pink granite.
+  put(-58, -56, 82, 20, 22);
+  put(52, -56, 82, 20, 22);
+  put(-90, -10, 18, 70, 21);
+  put(-69, 62, 17, 56, 20);
+  put(86, -14, 19, 62, 23);
+  put(82, 80, 19, 56, 23);
+  put(54, 98, 60, 18, 21);
+  put(-32, 96, 24, 17, 19);
+  put(-2, 6, 28, 100, 25);
+  put(-42, -18, 50, 18, 20);
+  put(40, -18, 54, 18, 20);
+  put(42, 48, 58, 18, 19);
+  // Turrets at the corners and beside the door.
+  for (const [u, v, r, eave] of [
+    [98.5, -72, 7.3, 27],
+    [-104, -72, 7.3, 27],
+    [18.5, -71.5, 6, 31],
+    [-24.5, -71.5, 6, 31],
+  ] as const)
+    turret(kit, ...westward(u, v), r, eave);
+  // The door between the middle turrets, under a steep gable.
+  const [sx, sz] = westward(-3, -62);
+  kit.both("brickGranite").walls(rect(sx, sz, 10, 36), { from: -3, to: 29, top: false });
+  kit.both("copper").walls(rect(sx, sz, 11, 37), { from: 29, to: 40, into: rect(sx, sz, 0.4, 37) });
+  kit.near("warmWindow").facing(
+    arch(-sz, 1, 11, 9, 14.5, 6).map(([a, y]): V3 => [sx + 5.15, y, -a]),
+    [1, 0, 0],
+  );
+  // Theodore Roosevelt's memorial: a triumphal arch of pale stone to the park.
+  const [mx, mz] = westward(100, 31);
+  kit.both("floodStoneMid").walls(rect(mx, mz, 38, 16), { from: -3, to: 31 });
+  kit.both("floodStoneMid").walls(rect(mx, mz + 1, 30, 12), { from: 31, to: 36 });
+  kit.near("limestone").walls(rect(mx, mz, 40, 18), { from: 27, to: 28.5, bottom: true });
+  const front = mz - 8;
+  kit.near("warmWindow").facing(onFront(arch(mx, 7, 13, 18, 24.5, 8), front - 0.15), [0, 0, -1]);
+  kit.far("warmWindow").facing(onFront(rect(mx, 14, 12, 16), front - 0.15), [0, 0, -1]);
+  for (const s of [-1, 1])
+    for (const d of [9, 16]) column(kit, mx + s * d, front - 1.6, 6, 26, 1.2);
+  for (let i = 0; i < 8; i++)
+    kit.near("granite").walls(rect(mx, front - 3.4 - i, 34 + i, 1), { from: -3, to: 6 - i * 0.7 });
+  roseCentre(kit);
+}
+
+export const naturalHistoryMuseum: Model = {
+  id: "natural-history",
+  marks: [31],
+  at: [-355, 26.8, -5674],
+  bearing: 119,
+  build: naturalHistory,
 };

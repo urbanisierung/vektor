@@ -47,6 +47,8 @@ const table = {
   curtainGreen: { ...CURTAIN, baseColor: [0.5, 0.95, 0.82], emissive: ROOMS },
   curtainDark: { ...CURTAIN, baseColor: [0.55, 0.5, 0.45], emissive: ROOMS },
   curtainBlue: { ...CURTAIN, baseColor: [0.75, 1, 1.25], emissive: ROOMS },
+  /** Windows in walls of red-brown granite. */
+  brickGranite: { ...BRICK, baseColor: [0.45, 0.24, 0.18], emissive: ROOMS },
   brickRed: { ...BRICK, baseColor: [0.33, 0.13, 0.08], emissive: ROOMS },
   brickPale: { ...BRICK, baseColor: [0.6, 0.55, 0.47], emissive: ROOMS },
   brickWhite: { ...BRICK, baseColor: [0.72, 0.7, 0.66], emissive: ROOMS },
@@ -81,6 +83,8 @@ const table = {
   chrome: { baseColor: [0.62, 0.63, 0.64], roughness: 0.24, metallic: 1 },
   bronze: { baseColor: [0.45, 0.24, 0.12], roughness: 0.32, metallic: 1 },
   gold: { baseColor: [0.9, 0.6, 0.2], roughness: 0.22, metallic: 1 },
+  /** A wall of glass that shows what is in it. */
+  clearGlass: { baseColor: [0.2, 0.28, 0.32], roughness: 0.05, opacity: 0.22 },
   glass: { baseColor: [0.03, 0.04, 0.045], roughness: 0.06 },
   /** Four lanes across one repeat, see `Shape.road`. */
   road: { surface: "lm-road", repeat: [14.4, 14.4], roughness: 1, baseColor: [1, 1, 1] },
