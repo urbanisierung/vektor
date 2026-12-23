@@ -26,6 +26,11 @@ test("a node's heights are those of its samples", () => {
   expect(nodes.bounds[2]).toBe(low);
 });
 
+const onBorder = (edge: string): boolean => {
+  const [a, b] = edge.split("|").map((q) => q.split(",").map(Number)) as [number[], number[]];
+  return [0, 2].some((c) => a[c] === b[c] && Math.abs(a[c]!) === 256);
+};
+
 test("the drawn patches cover the ground once and close every edge, whatever the slope", () => {
   const ranges = rangesFor(50, nodes.levels);
   const indices = patchIndices();
@@ -61,10 +66,6 @@ test("the drawn patches cover the ground once and close every edge, whatever the
       }
     }
     expect(area).toBeCloseTo(512 * 512, 1);
-    const onBorder = (edge: string): boolean => {
-      const [a, b] = edge.split("|").map((q) => q.split(",").map(Number)) as [number[], number[]];
-      return [0, 2].some((c) => a[c] === b[c] && Math.abs(a[c]!) === 256);
-    };
     const open = [...edges].filter(([edge, n]) => n !== 2 && !(n === 1 && onBorder(edge)));
     expect(open).toEqual([]);
   }

@@ -61,10 +61,13 @@ export interface Ground {
   readonly terrain: Terrain;
 }
 
+const setEye = (data: Float32Array, eye: ArrayLike<number>): void => {
+  for (let c = 0; c < 3; c++) data[24 + c] = eye[c]!;
+};
+
 export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
   const { device } = ctx;
   const tier = TIERS[ctx.quality.tier];
-  const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const storage: GPUBufferBindingLayout = { type: "read-only-storage" };
   const unfiltered: GPUTextureBindingLayout = { sampleType: "unfilterable-float" };
 
@@ -74,6 +77,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
 
   /** What does not depend on the terrain. */
   function createShared() {
+    const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
     const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
     const none = device.createBindGroup({ label: "none", layout: noneLayout, entries: [] });
     const landLayout = device.createBindGroupLayout({
@@ -526,9 +530,6 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     builtFor = scene.geometry.version;
     painted = { early: made.group(made.early), late: made.group(made.late) };
   };
-  const setEye = (data: Float32Array, eye: ArrayLike<number>): void => {
-    for (let c = 0; c < 3; c++) data[24 + c] = eye[c]!;
-  };
   const bindPainted = (pass: GPURenderPassEncoder, pipeline: GPURenderPipeline): void => {
     pass.setPipeline(pipeline);
     pass.setBindGroup(3, scene.materialGroup);
@@ -654,10 +655,10 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
       }
     },
   };
-  scene.drawers.push(drawer);
 
   return {
     set(terrain: Terrain | null): void {
+      if (terrain && !scene.drawers.includes(drawer)) scene.drawers.push(drawer);
       made?.destroy();
       made = terrain ? create(terrain) : undefined;
       builtFor = -1;

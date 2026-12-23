@@ -93,6 +93,9 @@ export function patchIndices(): Uint16Array<ArrayBuffer> {
   return out;
 }
 
+/** How far v lies outside low..high. */
+const beyond = (low: number, high: number, v: number): number => Math.max(low - v, v - high, 0);
+
 /** The nodes that cover the ground around `eye`, before culling. */
 export function drawn(
   nodes: Nodes,
@@ -104,7 +107,6 @@ export function drawn(
     if (level === 0) return false;
     const size = PATCH * spacing * 2 ** level;
     const at = (nodes.first[level]! + j * across(side, level) + i) * 2;
-    const beyond = (low: number, high: number, v: number): number => Math.max(low - v, v - high, 0);
     const d = Math.hypot(
       beyond(min[0] + i * size, min[0] + (i + 1) * size, eye[0]!),
       beyond(nodes.bounds[at]!, nodes.bounds[at + 1]!, eye[1]!),
@@ -150,8 +152,8 @@ export function groundVertex(
     if (sink < 1) {
       // Onto the coarser edge that it lies on, halfway between two of its ends.
       const [a, b] = [i & mask, j & mask];
-      const [u, v] = [a + 2 * (i - a), b + 2 * (j - b)];
-      const coarse = 0.5 * (load(a, b)[1] + load(u, v)[1]);
+      const [c, e] = [a + 2 * (i - a), b + 2 * (j - b)];
+      const coarse = 0.5 * (load(a, b)[1] + load(c, e)[1]);
       return [p[0], p[1] + (coarse - p[1]) * sink, p[2]];
     }
     i &= mask;
