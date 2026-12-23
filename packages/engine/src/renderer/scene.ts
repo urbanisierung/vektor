@@ -505,6 +505,8 @@ export function createScene(
     // For probe and shadow passes: their own lists over the same pieces.
     createDrawList: culler.createDrawList,
     drawLayout: culler.drawLayout,
+    /** Group 2 of pipelines built on opaque.wgsl. */
+    screenLayout,
     /** Group 3 of pipelines built on surface.wgsl. */
     materialLayout,
     get materialGroup(): GPUBindGroup {
