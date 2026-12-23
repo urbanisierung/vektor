@@ -64,4 +64,32 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   sea: { baseColor: [0.018, 0.075, 0.068], roughness: 0.12, opacity: 0.86 },
   mirror: { baseColor: [0.8, 0.68, 0.46], roughness: 0.12, metallic: 1 },
   beam: { baseColor: [0, 0, 0], emissive: [1.6, 1.05, 0.45], roughness: 1, opacity: 0.35 },
+  /** Corrie Wood: smooth grey beech bark, and what the afternoon has bleached of it. */
+  beech: { baseColor: [0.2, 0.195, 0.16], roughness: 1, surface: "beech" },
+  beechPale: { baseColor: [0.3, 0.27, 0.2], roughness: 1, surface: "beech" },
+  /** Soft cushions on the side that the sun did not reach, and the turf of the kilns. */
+  moss: { baseColor: [0.13, 0.145, 0.045], roughness: 1, surface: "moss" },
+  earth: { baseColor: [0.22, 0.155, 0.1], roughness: 1, surface: "moss" },
+  /** Beech leaves: single faces that are lit as if light came through them. */
+  beechLeaf: {
+    baseColor: [0.22, 0.3, 0.05],
+    emissive: [0.012, 0.018, 0.002],
+    roughness: 0.8,
+  },
+  beechLeafDeep: {
+    baseColor: [0.11, 0.17, 0.03],
+    emissive: [0.009, 0.014, 0.001],
+    roughness: 0.85,
+  },
+  /** A leaf as large as a table: a little brighter than the rest. */
+  beechStep: { baseColor: [0.34, 0.43, 0.065], emissive: [0.028, 0.036, 0.003], roughness: 0.7 },
+  /** Last year's leaves on the ground. */
+  litter: { baseColor: [0.17, 0.095, 0.035], roughness: 0.95 },
+  /** Charcoal smoke, in many thin layers. */
+  smokeThin: {
+    baseColor: [0.4, 0.41, 0.43],
+    emissive: [0.03, 0.032, 0.037],
+    roughness: 1,
+    opacity: 0.015,
+  },
 };

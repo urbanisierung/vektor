@@ -1,5 +1,5 @@
 /** Round things of the wood: trunks, boughs, discs and leaves, all into one `Stock` at a time. */
-import { add, cross, scale, sub, unit, type V3 } from "@vektor/shell";
+import { add, cross, dot, scale, sub, unit, type V3 } from "@vektor/shell";
 import type { Luck } from "../kit/props-wood";
 import type { Stock } from "../kit/stock";
 
@@ -119,26 +119,153 @@ export function blob(stock: Stock, at: V3, r: V3, luck: Luck, around = 9, up = 6
   stock.grid(rows, (j, i) => [i / around, j / up]);
 }
 
-/** A head of foliage: a dark heart and leaves standing out of it. */
-export function foliage(
-  heart: Stock,
-  leaves: Stock,
-  at: V3,
-  r: number,
-  many: number,
-  luck: Luck,
-  core = 0.68,
-  blade = 1,
+/** Smooth waves over bearing (degrees, whole turns) and height, about -1..1: the edge of moss, of bleached bark. */
+export function noise(az: number, y: number): number {
+  const a = (az * Math.PI) / 180;
+  return (
+    0.45 * Math.sin(3 * a + 1.3 * y + 2 * Math.sin(0.7 * y + 5 * a)) +
+    0.35 * Math.sin(11 * a - 2.3 * y + 1.5 * Math.sin(1.9 * y + 7 * a)) +
+    0.2 * Math.sin(29 * a + 6.1 * y + Math.sin(4.3 * y - 17 * a))
+  );
+}
+
+/** `from` to `to` in `parts` steps. */
+export const steps = (from: number, to: number, parts: number): number[] =>
+  Array.from({ length: parts + 1 }, (_, i) => from + ((to - from) * i) / parts);
+
+type Uv = readonly [number, number];
+interface Corner {
+  u: number;
+  v: number;
+  keep: number;
+}
+
+/**
+ * A surface `at(u, v)` over a grid, facing cross(dp/dv, dp/du); a list that runs backwards turns it round. Only where `keep` is above 0 is there anything:
+ * the edge runs smoothly through the cells, so that moss and bark meet in ragged lines and not in squares.
+ */
+export function patch(
+  stock: Stock,
+  at: (u: number, v: number) => V3,
+  us: readonly number[],
+  vs: readonly number[],
+  uv: (u: number, v: number) => Uv,
+  keep: (u: number, v: number) => number = () => 1,
 ): void {
-  blob(heart, at, [r * core, r * core * 0.68, r * core], luck, 8, 5);
-  for (let i = 0; i < many; i++) {
-    const a = luck() * TAU;
-    const y = luck() * 2 - 1;
-    const flat = Math.sqrt(1 - y * y);
-    const out: V3 = [Math.sin(a) * flat, y * 0.7, Math.cos(a) * flat];
-    const p = add(at, scale(out, r * (0.7 + 0.35 * luck())));
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  const facing = Math.sign((us.at(-1)! - us[0]!) * (vs.at(-1)! - vs[0]!));
+  const put = ({ u, v }: Corner): void => {
+    const e = 0.05;
+    const up = sub(at(u, v + e), at(u, v - e));
+    const n = scale(unit(cross(up, sub(at(u + e, v), at(u - e, v)))), facing);
+    indices.push(vertices.length / 8);
+    vertices.push(...at(u, v), ...n, ...uv(u, v));
+  };
+  const corner = (u: number, v: number): Corner => ({ u, v, keep: keep(u, v) });
+  for (let j = 1; j < vs.length; j++)
+    for (let i = 1; i < us.length; i++) {
+      const a = corner(us[i - 1]!, vs[j - 1]!);
+      const b = corner(us[i]!, vs[j - 1]!);
+      const c = corner(us[i]!, vs[j]!);
+      const d = corner(us[i - 1]!, vs[j]!);
+      for (const triangle of [
+        [a, b, c],
+        [a, c, d],
+      ]) {
+        const inside: Corner[] = [];
+        for (const [k, p] of triangle.entries()) {
+          const q = triangle[(k + 1) % 3]!;
+          if (p.keep > 0) inside.push(p);
+          if (p.keep > 0 !== q.keep > 0) {
+            const t = p.keep / (p.keep - q.keep);
+            inside.push({ u: p.u + (q.u - p.u) * t, v: p.v + (q.v - p.v) * t, keep: 0 });
+          }
+        }
+        for (let k = 2; k < inside.length; k++) {
+          put(inside[0]!);
+          put(inside[k]!);
+          put(inside[k - 1]!);
+        }
+      }
+    }
+  stock.mesh({ vertices: new Float32Array(vertices), indices: new Uint32Array(indices) });
+}
+
+/** One triangle that is lit as if it looked along `n`, seen from the side that `seen` points to. */
+export function flake(stock: Stock, a: V3, b: V3, c: V3, n: V3, seen: V3): void {
+  const turned = dot(cross(sub(b, a), sub(c, a)), seen) < 0;
+  stock.mesh({
+    vertices: new Float32Array([...a, ...n, 0, 0, ...b, ...n, 1, 0, ...c, ...n, 0.5, 1]),
+    indices: new Uint32Array(turned ? [0, 2, 1] : [0, 1, 2]),
+  });
+}
+
+export interface Spray {
+  /** Where its twig ends, and the way it grows out. */
+  at: V3;
+  out: V3;
+  radius: number;
+  leaves: number;
+  /** Middle of the crown: the light on a leaf comes from away from it. */
+  heart: V3;
+  /** A spray above the watcher shows its leaves downwards; one that is looked at from above, either way. */
+  high: boolean;
+}
+
+/**
+ * A flat layer of beech: a twig with side twigs, and leaves of a hand's length along them, each one a triangle.
+ * Between them is sky.
+ */
+export function spray(
+  twig: Stock,
+  leaf: Stock,
+  { at, out, radius, leaves, heart, high }: Spray,
+  luck: Luck,
+): void {
+  const ahead = unit([out[0], 0, out[2]]);
+  const side: V3 = [-ahead[2], 0, ahead[0]];
+  const droop = 0.25 + 0.45 * luck();
+  const spine = (a: number): V3 => [
+    at[0] + ahead[0] * a * radius,
+    at[1] - droop * radius * Math.max(0, a) ** 2 * 0.6,
+    at[2] + ahead[2] * a * radius,
+  ];
+  tube(twig, [spine(-1.1), spine(0), spine(0.8)], (t) => 0.06 - 0.05 * t, 3);
+  // Side twigs; the leaves sit along them, so that the spray has a ragged, fingered edge.
+  const forks = steps(-0.7, 0.75, 6).map((a, i): [V3, V3] => {
+    const reach = radius * (0.95 - 0.55 * Math.abs(a)) * (0.7 + 0.5 * luck());
+    const turn = (i % 2 === 0 ? 1 : -1) * reach;
+    const from = spine(a);
+    const to: V3 = add(spine(a + 0.35), [side[0] * turn, (luck() - 0.6) * 0.5, side[2] * turn]);
+    return [from, to];
+  });
+  const away = unit(sub(at, heart));
+  for (let i = 0; i < leaves; i++) {
+    const [from, to] = forks[i % forks.length]!;
+    const t = Math.sqrt(luck());
+    const p: V3 = [
+      from[0] + (to[0] - from[0]) * t + (luck() - 0.5) * 0.42,
+      from[1] + (to[1] - from[1]) * t + (luck() - 0.5) * 0.24,
+      from[2] + (to[2] - from[2]) * t + (luck() - 0.5) * 0.42,
+    ];
+    // Tilted every way, so that the spray does not vanish when it is seen edge on.
+    const tilt = unit([
+      (luck() - 0.5) * 1.6 + away[0] * 0.5,
+      -1,
+      (luck() - 0.5) * 1.6 + away[2] * 0.5,
+    ]);
     const b = luck() * TAU;
-    const long = scale([Math.cos(b), (luck() - 0.5) * 0.8, Math.sin(b)], 0.55 * blade);
-    card(leaves, p, long, scale(unit(cross(long, [out[0], 1.4, out[2]])), 0.3 * blade));
+    const size = 0.8 + 0.4 * luck();
+    const flat = unit(cross(tilt, [Math.cos(b), 0, Math.sin(b)]));
+    const long = scale(flat, 0.15 * size);
+    const wide = scale(unit(cross(tilt, flat)), 0.12 * size);
+    const n = unit([
+      away[0] + (luck() - 0.5) * 0.7,
+      away[1] + 0.8 + (luck() - 0.5) * 0.7,
+      away[2] + (luck() - 0.5) * 0.7,
+    ]);
+    const seen: V3 = high || luck() < 0.5 ? tilt : scale(tilt, -1);
+    flake(leaf, sub(p, add(long, wide)), add(p, sub(wide, long)), add(p, long), n, seen);
   }
 }
