@@ -1,0 +1,26 @@
+{
+  "name": "@vektor/tag",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "shot": "node ../../packages/shell/shot.mjs",
+    "play": "node scripts/play.mjs",
+    "lint": "vp lint",
+    "format:check": "vp fmt --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@vektor/tag-wasm": "workspace:*",
+    "@vektor/engine": "workspace:*",
+    "@vektor/shell": "workspace:*"
+  },
+  "devDependencies": {
+    "@webgpu/types": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

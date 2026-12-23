@@ -1,0 +1,48 @@
+---
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow-condensed/600.css";
+import "@fontsource/barlow-condensed/700.css";
+import "../styles/page.css";
+import { type Game, GAMES, pageUrl, root } from "../lib/game";
+
+/** The shell of every page: head, the links between the games, and the footer slot. */
+interface Props {
+  title: string;
+  description: string;
+  mood: Game | "vektor";
+  /** cascivo theme of the mood. */
+  theme?: "dark" | "light";
+  /** Colour of the browser's own bars. */
+  color: string;
+}
+
+const { title, description, mood, theme = "dark", color } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+
+<!doctype html>
+<html lang="en" data-theme={theme} data-mood={mood}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={color} />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <link rel="icon" href={`${root(base)}icon.svg`} type="image/svg+xml" />
+  </head>
+  <body>
+    <nav class="games" aria-label="Games">
+      <a class="site" href={root(base)} aria-current={mood === "vektor" ? "page" : undefined}>Vektor</a>
+      {
+        (Object.keys(GAMES) as Game[]).map((game) => (
+          <a href={pageUrl(base, game)} aria-current={mood === game ? "page" : undefined}>
+            {GAMES[game].name}
+          </a>
+        ))
+      }
+    </nav>
+    <slot />
+    <footer><slot name="footer" /></footer>
+  </body>
+</html>

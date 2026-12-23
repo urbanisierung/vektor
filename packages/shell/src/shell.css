@@ -1,0 +1,34 @@
+/* The page around a game: a full-window canvas, the display over it, the error message. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #07090d;
+  color: #eef3f8;
+  font:
+    500 15px/1.5 system-ui,
+    sans-serif;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#fatal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 2rem;
+  text-align: center;
+}
+#hud [hidden],
+#fatal[hidden] {
+  display: none !important;
+}

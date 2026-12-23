@@ -1,0 +1,264 @@
+/** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
+import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
+import { createResolution, displayInterval } from "./resolution";
+import { type Controls, type Layout, loadSim, type Sim, Status, TICK_HZ } from "./sim";
+import type { Overlay } from "./stats";
+
+const TICK = 1 / TICK_HZ;
+/** Longer gaps (a hidden tab) are dropped instead of simulated. */
+const MAX_FRAME = 0.1;
+
+/** What a game sees each frame, after `sim.view()`. Reused: do not keep it. */
+export interface GameFrame {
+  readonly engine: Engine;
+  readonly sim: Sim;
+  /** Seconds, already clamped. */
+  dt: number;
+  time: number;
+  /** Valid entries in `sim.cues`. */
+  cues: number;
+}
+
+/** What the game's menu tells the shell. The game writes, the shell reads it each frame. */
+export interface Session {
+  /** Offline, the world stands still. The controls are neutral either way. */
+  paused: boolean;
+  /** Stay connected to the server. Set it when the player picks online play. */
+  online: boolean;
+  /** The local player's name. */
+  name: string;
+  /** Written by the shell for the HUD: what is wrong with the connection, "" for nothing. */
+  notice: string;
+}
+
+export interface Pose {
+  eye: readonly [number, number, number];
+  at: readonly [number, number, number];
+}
+
+export interface GameParts {
+  /** Once per rendered frame. Must not allocate. */
+  update(frame: GameFrame): void;
+  /** Fills in the player's controls. Not called while paused. */
+  controls(out: Controls): void;
+}
+
+export interface GameSetup {
+  /** URL of the sim module. */
+  wasm: string;
+  layout: Layout;
+  /** The game's socket on this host, such as "/ws/tag". */
+  socket: string;
+  /** Named cameras for stills. */
+  views: Readonly<Record<string, Pose>>;
+  /** The player's choice of quality, null for the default. */
+  tier(): Tier | null;
+  /** `still`: no menu, no sound. */
+  create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
+  /** For stills: the match to show, from the page's query. Default: no bots. */
+  stage?(sim: Sim, params: URLSearchParams): void;
+}
+
+/** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
+function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Quality> {
+  const quality: Partial<Quality> = {};
+  const tier = (params.get("tier") as Tier | null) ?? chosen;
+  if (tier) quality.tier = tier;
+  const scale = Number(params.get("scale"));
+  if (scale > 0) quality.renderScale = scale;
+  for (const name of params.get("off")?.split(",") ?? []) {
+    if (name === "ao" || name === "reflections" || name === "volumetrics" || name === "taa")
+      quality[name] = false;
+  }
+  return quality;
+}
+
+/** Moves packets between the sim and the server. Exported for tests. */
+export function createOnline(
+  sim: Pick<Sim, "status" | "setName" | "receive" | "transmit" | "disconnect">,
+  session: Session,
+  url: string,
+  open: typeof connect = connect,
+) {
+  let net: ReturnType<typeof connect> | undefined;
+  let name: string | undefined;
+  let wasOnline = false;
+  let outdated = false;
+  return {
+    /** A server is waiting for us: tick even while paused, the ticks time the retries. */
+    get joining(): boolean {
+      return net?.state === "open" && sim.status === 0;
+    },
+    /** Call once per frame, after its ticks. */
+    pump(): void {
+      if (outdated) return;
+      if (!session.online) {
+        net?.close();
+        net = undefined;
+        wasOnline = false;
+        session.notice = "";
+        return;
+      }
+      net ??= open(url, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+      if (sim.status & Status.outdated) {
+        outdated = true;
+        session.notice = "New version available. Reload the page.";
+        net.close();
+        return;
+      }
+      if (session.name !== name) sim.setName((name = session.name));
+      if (net.state === "open") for (let p; (p = sim.transmit());) net.send(p);
+      const online = (sim.status & Status.online) !== 0;
+      wasOnline ||= online;
+      session.notice =
+        sim.status & Status.full
+          ? "Server full. Playing offline until a place is free."
+          : online
+            ? ""
+            : wasOnline
+              ? "Connection lost. Reconnecting."
+              : "Connecting.";
+    },
+  };
+}
+
+async function start(setup: GameSetup): Promise<void> {
+  const canvas = document.getElementById("view");
+  if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
+  const params = new URLSearchParams(location.search);
+  const still = params.has("shot");
+  const [engine, sim] = await Promise.all([
+    createEngine({ canvas, quality: qualityFrom(params, setup.tier()) }),
+    loadSim(fetch(setup.wasm), setup.layout),
+  ]);
+  const session: Session = { paused: !still, online: false, name: "", notice: "" };
+  const parts = await setup.create(engine, sim, session, still);
+  const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0 };
+  const fit = (): void => {
+    const scale = Math.min(devicePixelRatio, 2);
+    engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
+  };
+  fit();
+
+  let overlay: Overlay | undefined;
+  const advance = (dt: number, ticks: number, alpha: number): void => {
+    const before = overlay ? performance.now() : 0;
+    for (let i = 0; i < ticks; i++) sim.step();
+    overlay?.ticks(performance.now() - before);
+    sim.view(alpha);
+    frame.cues = sim.takeCues();
+    frame.dt = dt;
+    frame.time += dt;
+    parts.update(frame);
+  };
+  const controls: Controls = { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 };
+  if (still) {
+    setup.stage?.(sim, params);
+    return shoot(setup, engine, sim, params, controls, advance);
+  }
+
+  addEventListener("resize", fit);
+  const online = params.has("offline")
+    ? null
+    : createOnline(sim, session, params.get("server") || setup.socket);
+  const scaling =
+    params.has("scale") || params.has("fixed")
+      ? undefined
+      : createResolution(
+          engine.context.quality.renderScale,
+          engine.setRenderScale,
+          await displayInterval(),
+        );
+  if (params.has("stats")) overlay = (await import("./stats")).showStats();
+  let last = performance.now();
+  let owed = 0;
+  const loop = (now: number): void => {
+    const begin = overlay ? performance.now() : 0;
+    const dt = Math.min((now - last) / 1000, MAX_FRAME);
+    last = now;
+    if (sim.status & Status.online || !session.paused || online?.joining)
+      owed += dt * sim.timeScale;
+    const ticks = Math.floor(owed / TICK);
+    owed -= ticks * TICK;
+    if (session.paused) controls.x = controls.y = controls.buttons = 0;
+    else parts.controls(controls);
+    sim.setControls(controls);
+    advance(dt, ticks, owed / TICK);
+    online?.pump();
+    engine.render(dt);
+    scaling?.update(dt, engine.stats.gpu);
+    const { renderScale } = engine.context.quality;
+    overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+/**
+ * Deterministic stills for shot.mjs: `?shot=<view>[,<view>]&ticks=<n>&x=&y=&yaw=&pitch=&buttons=&settle=`,
+ * angles in degrees. `eye=x,y,z&at=x,y,z` looks from anywhere; an unknown view keeps the game's own
+ * camera. Runs `ticks` ticks with constant controls, one frame each, and draws the last `settle`.
+ */
+async function shoot(
+  setup: GameSetup,
+  engine: Engine,
+  sim: Sim,
+  params: URLSearchParams,
+  controls: Controls,
+  advance: (dt: number, ticks: number, alpha: number) => void,
+): Promise<void> {
+  const n = (key: string, fallback: number): number => Number(params.get(key) ?? fallback);
+  const views = (params.get("shot") ?? "").split(",");
+  const free = `${params.get("eye")},${params.get("at")}`.split(",").map(Number);
+  const place = (view: string): void => {
+    const pose = setup.views[view];
+    advance(0, 0, 1); // back to the game's own camera
+    if (free.length === 6 && free.every(Number.isFinite)) {
+      engine.camera.position.set(free.slice(0, 3));
+      engine.camera.target.set(free.slice(3));
+    } else if (pose) {
+      engine.camera.position.set(pose.eye);
+      engine.camera.target.set(pose.at);
+      engine.camera.roll = 0;
+    }
+  };
+  controls.x = n("x", 0);
+  controls.y = n("y", 0);
+  controls.buttons = n("buttons", 0);
+  controls.yaw = (n("yaw", 0) * Math.PI) / 180;
+  controls.pitch = (n("pitch", 0) * Math.PI) / 180;
+  const settle = n("settle", 8);
+  const ticks = Math.max(n("ticks", 30), settle);
+  sim.setControls(controls);
+  // Software rendering is slow: draw only the frames that can still influence the last one.
+  for (let i = 0; i < ticks; i++) {
+    advance(TICK, 1, 1);
+    if (i >= ticks - settle) place(views[0]!);
+    if (i < ticks - settle) continue;
+    engine.render(TICK);
+    await engine.context.device.queue.onSubmittedWorkDone();
+  }
+  const { dataset } = document.documentElement;
+  dataset["shot"] = "ready";
+  for (const view of views.slice(1)) {
+    // The script asks for the next view by clearing the mark.
+    while (dataset["shot"]) await new Promise((done) => setTimeout(done, 50));
+    place(view);
+    for (let i = 0; i < settle; i++) {
+      engine.render(0);
+      await engine.context.device.queue.onSubmittedWorkDone();
+    }
+    dataset["shot"] = "ready";
+  }
+}
+
+/** Needs `<canvas id="view">` and `<div id="fatal" hidden>` in the page. */
+export function runGame(setup: GameSetup): void {
+  start(setup).catch((error: unknown) => {
+    console.error(error);
+    const fatal = document.getElementById("fatal");
+    if (!fatal) return;
+    fatal.textContent = error instanceof Error ? error.message : String(error);
+    fatal.hidden = false;
+  });
+}

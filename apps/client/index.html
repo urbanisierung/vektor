@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07090d" />
+    <title>Deck 9</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #07090d;
+        color: #dfe7ef;
+        font:
+          500 15px/1.5 system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      #hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      #fatal {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        padding: 2rem;
+        text-align: center;
+      }
+      #fatal[hidden] {
+        display: none;
+      }
+      /* HUD and menu (src/game). Dark backing keeps AA contrast over any scene. */
+      #hud {
+        --ink: #eef3f8;
+        --dim: #aab6c4;
+        --cold: #bfe3ff;
+        --sodium: #ffb347;
+        --acid: #b6ff3a;
+        --brake: #ff3b30;
+        --back: rgb(5 8 12 / 78%);
+        font-family:
+          "Roboto Condensed", "Archivo Narrow", "Arial Narrow", "Liberation Sans Narrow",
+          "Helvetica Neue", system-ui, sans-serif;
+        font-stretch: condensed;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        text-shadow: 0 1px 3px rgb(0 0 0 / 90%);
+      }
+      #hud.in-menu .touchpad {
+        display: none;
+      }
+      #hud [hidden] {
+        display: none !important;
+      }
+      #hud ul,
+      #hud ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #hud .players {
+        padding: 0.35rem 0.85rem;
+      }
+      #hud.in-menu .hud > :not(.notice) {
+        display: none;
+      }
+      .hud .panel {
+        background: var(--back);
+        border-top: 1px solid rgb(191 227 255 / 28%);
+        padding: 0.35rem 0.85rem;
+      }
+      .hud .edge {
+        position: absolute;
+        inset: 0;
+        box-shadow: inset 0 0 7rem var(--glow);
+      }
+      .hud .clock {
+        position: absolute;
+        top: 1rem;
+        left: 50%;
+        translate: -50%;
+        display: grid;
+        justify-items: center;
+        min-width: 9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+      }
+      .hud .time {
+        font-size: 2rem;
+        line-height: 1.1;
+      }
+      .hud .status {
+        font-size: 0.78rem;
+        color: var(--cold);
+        white-space: nowrap;
+      }
+      /* The colour of the marked cars: the infected, the king, the cops. */
+      .hud {
+        --mark: var(--acid);
+        --glow: rgb(182 255 58 / 28%);
+      }
+      .hud[data-mode="king"] {
+        --mark: #ffd75e;
+        --glow: rgb(255 200 70 / 24%);
+      }
+      .hud[data-mode="escape"] {
+        --mark: #8db8ff;
+        --glow: rgb(80 130 255 / 24%);
+      }
+      .hud .arrest {
+        width: 100%;
+        height: 6px;
+        margin: 0.25rem 0;
+        background: rgb(255 59 48 / 25%);
+      }
+      .hud .arrest i {
+        display: block;
+        height: 100%;
+        background: var(--brake);
+        transform-origin: left;
+      }
+      .hud .mark.goal i {
+        border-bottom-color: #4dff9a;
+      }
+      .hud .mark.goal span {
+        color: #4dff9a;
+        font-weight: 700;
+      }
+      .hud .sick {
+        color: var(--mark);
+      }
+      .hud .drift {
+        position: absolute;
+        top: 5.5rem;
+        left: 50%;
+        translate: -50%;
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-content: center;
+        align-items: baseline;
+        column-gap: 0.5rem;
+        min-width: 8rem;
+      }
+      .hud .points {
+        font-size: 1.8rem;
+        color: var(--sodium);
+        line-height: 1.1;
+      }
+      .hud .multi {
+        font-weight: 700;
+      }
+      .hud .banked {
+        grid-column: 1 / -1;
+        text-align: center;
+        font-size: 0.78rem;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+      }
+      .hud .players {
+        position: absolute;
+        top: 1rem;
+        left: 1rem;
+        min-width: 13rem;
+      }
+      .hud .players li,
+      .hud .results li {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      .hud s {
+        width: 0.3rem;
+        height: 1em;
+        outline: 1px solid rgb(255 255 255 / 45%);
+      }
+      .hud .players .name,
+      .hud .results li span {
+        flex: 1;
+      }
+      .hud em {
+        font-style: normal;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #071003;
+        background: var(--mark);
+        padding: 0 0.3rem;
+        text-shadow: none;
+      }
+      .hud .players b {
+        min-width: 2.5rem;
+        text-align: right;
+      }
+      .hud .feed {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        display: grid;
+        justify-items: end;
+        gap: 0.25rem;
+      }
+      .hud .feed li {
+        animation: in 0.2s ease-out;
+      }
+      .hud .count {
+        position: absolute;
+        top: 30%;
+        left: 50%;
+        translate: -50%;
+        font-size: 9rem;
+        font-weight: 700;
+        line-height: 1;
+        text-shadow: 0 0 1.5rem #000;
+      }
+      .hud .results {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        translate: -50% -50%;
+        width: min(22rem, 80vw);
+      }
+      .hud .results h2 {
+        margin: 0.2rem 0 0.6rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+      .hud .results .winner {
+        color: var(--sodium);
+        font-weight: 700;
+      }
+      .hud .results p {
+        margin: 0.6rem 0 0;
+        color: var(--dim);
+      }
+      .hud .mark {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+      .hud .mark i {
+        position: absolute;
+        left: -8px;
+        top: -8px;
+        border: 8px solid transparent;
+        border-top: 0;
+        border-bottom-width: 15px;
+        filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #fff);
+      }
+      .hud .mark span {
+        position: absolute;
+        bottom: 12px;
+        translate: -50%;
+        white-space: nowrap;
+        font-size: 0.75rem;
+        padding: 0 0.35rem;
+        background: var(--back);
+      }
+      .hud .mark.sick span {
+        color: var(--mark);
+        border-bottom: 2px solid var(--mark);
+      }
+      .hud .gauge {
+        position: absolute;
+        right: 1.5rem;
+        bottom: 1.25rem;
+        width: 11rem;
+        height: 11rem;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, var(--back) 68%, rgb(5 8 12 / 0%));
+      }
+      .hud .gauge svg {
+        position: absolute;
+        inset: 0;
+        rotate: 135deg;
+      }
+      .hud circle {
+        fill: none;
+        stroke-width: 5;
+        stroke-dasharray: 75 100;
+      }
+      .hud circle.track {
+        stroke: rgb(191 227 255 / 16%);
+      }
+      .hud circle.red {
+        stroke: var(--brake);
+        stroke-dasharray: 10 100;
+        stroke-dashoffset: -65;
+        opacity: 0.55;
+      }
+      .hud circle.rpm {
+        stroke: var(--cold);
+        stroke-dasharray: 0 100;
+      }
+      .hud .speed,
+      .hud .unit,
+      .hud .gear,
+      .hud .boost,
+      .hud .boostlabel {
+        position: absolute;
+        left: 50%;
+        translate: -50%;
+      }
+      .hud .speed {
+        top: 2.6rem;
+        font-size: 3.6rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .hud .unit {
+        top: 6.2rem;
+        font-size: 0.75rem;
+        color: var(--dim);
+      }
+      .hud .gear {
+        top: 7.5rem;
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--sodium);
+      }
+      .hud .boost {
+        bottom: 0.9rem;
+        width: 6rem;
+        height: 5px;
+        background: rgb(191 227 255 / 18%);
+      }
+      .hud .boost i {
+        display: block;
+        height: 100%;
+        background: var(--sodium);
+        transform-origin: left;
+      }
+      .hud .boostlabel {
+        bottom: -0.35rem;
+        font-size: 0.65rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .hud .notice {
+        position: absolute;
+        left: 1rem;
+        bottom: 1.25rem;
+        max-width: min(20rem, 100% - 15rem);
+        margin: 0;
+        color: var(--sodium);
+      }
+      /* Stays in the page while empty, so that screen readers hear it change. */
+      .hud .notice:empty {
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+      #hud.in-menu .notice {
+        inset: 1rem 1rem auto auto;
+        z-index: 1;
+      }
+      .menu {
+        position: absolute;
+        inset: 0;
+        overflow: auto;
+        display: flex;
+        pointer-events: auto;
+        background: linear-gradient(
+          90deg,
+          rgb(4 6 10 / 92%),
+          rgb(4 6 10 / 70%) 40rem,
+          transparent 60rem
+        );
+      }
+      .menu.paused {
+        background-color: rgb(4 6 10 / 12%);
+      }
+      .menu .card {
+        margin: auto auto auto 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 3rem;
+        padding: 1.25rem clamp(1rem, 5vw, 4rem);
+      }
+      .menu section {
+        width: 18rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        justify-content: center;
+      }
+      .menu h1 {
+        margin: 0;
+        font-size: 4rem;
+        line-height: 1;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .menu h1 b {
+        color: var(--sodium);
+      }
+      .menu h2 {
+        margin: 0;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        color: var(--cold);
+      }
+      .menu p {
+        margin: 0;
+        color: var(--dim);
+      }
+      .menu .lead {
+        text-transform: uppercase;
+        letter-spacing: 0.22em;
+        font-size: 0.8rem;
+        margin-bottom: 0.6rem;
+      }
+      .menu .touch {
+        color: var(--sodium);
+      }
+      .menu .hint {
+        font-size: 0.8rem;
+      }
+      .menu button,
+      .menu input,
+      .menu select {
+        font: inherit;
+        color: var(--ink);
+        background: rgb(20 28 38 / 85%);
+        border: 1px solid #64748b;
+        border-radius: 2px;
+        padding: 0.3rem 0.7rem;
+        cursor: pointer;
+      }
+      .menu :focus-visible {
+        outline: 2px solid var(--sodium);
+        outline-offset: 2px;
+      }
+      .menu button:hover {
+        border-color: var(--cold);
+      }
+      .menu .play {
+        font-size: 1.5rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        background: var(--sodium);
+        border-color: var(--sodium);
+        color: #140b00;
+        text-shadow: none;
+      }
+      .menu .play:focus-visible {
+        outline-color: var(--ink);
+      }
+      .menu label {
+        display: grid;
+        grid-template-columns: 6rem 1fr;
+        align-items: center;
+      }
+      .menu input,
+      .menu select {
+        min-width: 0;
+      }
+      .menu input[type="range"] {
+        accent-color: var(--sodium);
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+      .menu ul {
+        display: grid;
+        gap: 2px;
+      }
+      .menu li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .menu li span {
+        white-space: nowrap;
+      }
+      .menu li button {
+        width: 10.5rem;
+        white-space: nowrap;
+        padding: 0.05rem 0.4rem;
+        font-size: 0.85rem;
+      }
+      .touchpad {
+        position: absolute;
+        inset: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .touchpad .steer,
+      .touchpad button {
+        pointer-events: auto;
+        touch-action: none;
+      }
+      .touchpad .steer {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 45%;
+        height: 65%;
+      }
+      .touchpad .steer span {
+        position: absolute;
+        left: max(1.5rem, env(safe-area-inset-left));
+        bottom: max(2rem, env(safe-area-inset-bottom));
+        padding: 1.1rem 1.6rem;
+        border: 1px solid rgb(191 227 255 / 35%);
+        border-radius: 3rem;
+        background: var(--back);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        font-size: 0.8rem;
+      }
+      .touchpad .steer.down span,
+      .touchpad .steer:not(.down) i {
+        display: none;
+      }
+      .touchpad .steer i {
+        position: absolute;
+        width: 112px;
+        height: 12px;
+        translate: -50% -50%;
+        border-radius: 6px;
+        background: var(--back);
+      }
+      .touchpad .steer b {
+        position: absolute;
+        left: 32px;
+        top: -18px;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--cold);
+        opacity: 0.8;
+      }
+      .touchpad button {
+        font: inherit;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ink);
+        background: var(--back);
+        border: 1px solid rgb(191 227 255 / 40%);
+        border-radius: 50%;
+        padding: 0;
+      }
+      .touchpad button.down {
+        background: var(--sodium);
+        color: #140b00;
+        text-shadow: none;
+      }
+      .touchpad .pedals {
+        position: absolute;
+        right: max(1rem, env(safe-area-inset-right));
+        bottom: max(1rem, env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-items: center;
+        align-items: end;
+        gap: 0.6rem;
+      }
+      .touchpad .pedals button {
+        width: 4rem;
+        height: 4rem;
+        font-size: 0.8rem;
+      }
+      .touchpad .pedals [data-hold="brake"] {
+        width: 4.75rem;
+        height: 4.75rem;
+      }
+      .touchpad .pedals [data-hold="gas"] {
+        width: 6rem;
+        height: 6rem;
+        font-size: 1.1rem;
+      }
+      .touchpad .extras {
+        position: absolute;
+        top: max(0.5rem, env(safe-area-inset-top));
+        right: max(0.5rem, env(safe-area-inset-right));
+        display: flex;
+        gap: 0.4rem;
+      }
+      .touchpad .extras button {
+        border-radius: 2px;
+        min-height: 2.5rem;
+        padding: 0 0.6rem;
+        font-size: 0.7rem;
+      }
+      /* The rest of the HUD keeps clear of the thumbs. */
+      #hud.touching .players {
+        top: max(0.5rem, env(safe-area-inset-top));
+        left: max(0.5rem, env(safe-area-inset-left));
+        min-width: 9rem;
+        font-size: 0.8rem;
+      }
+      #hud.touching .clock {
+        top: 3.5rem;
+      }
+      #hud.touching .drift {
+        top: 7.5rem;
+      }
+      #hud.touching .feed {
+        top: 3.5rem;
+        right: 0.5rem;
+        font-size: 0.8rem;
+      }
+      #hud.touching .gauge {
+        right: auto;
+        left: 50%;
+        bottom: 0;
+        translate: -50%;
+        scale: 0.65;
+        transform-origin: bottom;
+      }
+      #hud.touching:not(.in-menu) .notice {
+        bottom: auto;
+        top: 40%;
+        max-width: 14rem;
+      }
+      /* Upright, the pedals need the bottom: the gauge moves above them. */
+      @media (orientation: portrait) {
+        .touchpad .extras {
+          display: grid;
+          grid-template-columns: auto auto;
+        }
+        #hud.touching .clock {
+          left: auto;
+          right: 0.5rem;
+          translate: none;
+          top: 6.5rem;
+        }
+        #hud.touching .feed {
+          top: 11rem;
+        }
+        #hud.touching .drift {
+          top: 14rem;
+        }
+        #hud.touching .gauge {
+          left: auto;
+          right: 0.5rem;
+          translate: none;
+          transform-origin: bottom right;
+          bottom: 13rem;
+        }
+      }
+      @media (pointer: coarse) {
+        /* Key bindings are no use to a thumb, and a short screen has no room for them. */
+        .menu section + section {
+          display: none;
+        }
+        .menu {
+          touch-action: pan-y;
+        }
+      }
+      @media (pointer: coarse) and (max-height: 30rem) {
+        .menu h1 {
+          font-size: 2.2rem;
+        }
+        .menu section {
+          gap: 0.4rem;
+        }
+        .menu .lead {
+          display: none;
+        }
+      }
+      @keyframes in {
+        from {
+          opacity: 0;
+          transform: translateX(1rem);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #hud * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud"></div>
+    <p id="fatal" role="alert" hidden></p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

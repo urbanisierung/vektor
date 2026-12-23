@@ -1,0 +1,19 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,tag,tag-wasm}/**"]
+    },
+    "lint": {
+      "dependsOn": ["build", "@vektor/sim-wasm#target"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,tag,tag-wasm}/**"]
+    },
+    "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/tag-wasm/**"] },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,tag,tag-wasm}/**"]
+    }
+  }
+}

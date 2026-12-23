@@ -1,0 +1,36 @@
+# Project notes
+
+Vektor: a raw-WebGPU engine (`packages/engine`) and the game Deck 9 (`apps/client`) over a
+deterministic Rust sim (`crates/sim`). Plan, contracts and file ownership: `docs/plan/README.md`.
+Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{solid,netplay}` and
+`packages/shell`: `docs/plan/arcade/README.md`. After a change to a game's crate build its `-wasm` package.
+
+- Setup in a new session: `bash scripts/setup.sh` (nextest compiles for minutes; run it in the
+  background, `cargo test -p sim` works meanwhile).
+- See your work: `pnpm --filter @vektor/client build`, then `... shot out.png "shot=hall"`. Views are
+  in `apps/client/src/shot.ts`. Software rendering takes seconds per frame: keep the size at
+  960x540 or below, and never judge speed by it. The Chromium flags in `shot.mjs` matter.
+- Play a whole online match in headless browsers: `cargo build --release -p server`, then
+  `pnpm --filter @vektor/client play out/`. A page that really draws runs at about 1 fps in software, so
+  the script skips drawing except for its pictures.
+- The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
+  `common.wgsl` prepended.
+- No allocation per frame in TypeScript; none per tick in Rust.
+- TS packages export source, so Vite hot-reloads across packages. Only `sim-wasm` has a build.
+- `glam` runs with `libm` and `scalar-math` so server and browser compute the same bits.
+- `sim-wasm` is a plain `cargo build` with C exports: no wasm-bindgen, no wasm-pack.
+- The template's sample package `packages/shared` was removed on purpose; `splice check` reports it.
+- Format with `vp fmt` inside a package, not at the root: at the root it rewrites template files.
+- Computer drivers: `crates/sim/src/bot.rs` (what to do) and `nav.rs` (ways through the garage). After a
+  tuning change play whole matches: `cargo run --release -p sim --example bots [skill] [cars] [matches]`.
+- Modes: rules and tuning in `crates/sim/src/mode.rs`, texts in `apps/client/src/game/modes.ts`. A server room
+  plays one mode, `/ws?mode=king`. Balance: `cargo run --release -p sim --example bots 1 6 12 2` (skill, cars,
+  matches, mode). Still: `shot=chase&mode=2&opponents=5&ticks=3060`. Whole match: `play out/ 2 escape`.
+- Parkour Tag (`crates/tag`): `level.rs`, `movement.rs` (all tuning at the top), `rules.rs`, `bot.rs`, `nav.rs`. After a
+  change to the level or the movement run `cargo run --release -p tag --example nav`: it runs every way between the
+  places in `nav.rs` and writes `nav_links.rs`. Balance: `... --example bots [mode] [runners] [matches] [skill, 9 mixed]`.
+- Parkour Tag on screen (`apps/tag`): `look/sheets.ts` lays panels of concrete over the level's boxes, `look/paint.wgsl` paints them,
+  `look/courtyard.ts` adds glass, beams, windows, ivy, lamps; `runners/` animates by code; `feel/`, `game/`. Views in `views.ts`;
+  `shot=runner&wall&y=1&yaw=90&ticks=5&settle=5` or `shot=own&wall&...` put the player on a wall. Match: `pnpm --filter @vektor/tag play out/`.
+- Drone Heist on screen (`apps/heist`): `art/` builds museum and machines, `play/` cameras, controls, display, menu, sound. How to take
+  stills and play online rounds: end of `docs/plan/arcade/heist-game.md`.

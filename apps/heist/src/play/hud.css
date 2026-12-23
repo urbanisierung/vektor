@@ -1,0 +1,1244 @@
+/* The display in a match, the floor plan and the touch pad. A control room after midnight. */
+.hud,
+.touchpad {
+  --ink: #eef3f8;
+  --dim: #a7b4c4;
+  --line: rgb(176 200 224 / 18%);
+  --panel: rgb(7 10 15 / 78%);
+  --drone: #6fd3ff;
+  --guard: #ffb547;
+  --alarm: #ff5b52;
+  --accent: var(--drone);
+  --edge: max(20px, env(safe-area-inset-left));
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.touchpad:is([data-kind="turret"], [data-kind="rover"]) {
+  --accent: var(--guard);
+}
+.hud[data-role="security"] {
+  --accent: var(--guard);
+  --edge: max(36px, env(safe-area-inset-left));
+}
+.hud h2,
+.hud h3,
+.hud p,
+.hud ul,
+.hud ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hud .panel {
+  position: absolute;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 12px 16px;
+}
+.hud .bar {
+  height: 3px;
+  background: rgb(176 200 224 / 20%);
+  overflow: hidden;
+}
+.hud .bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  scale: 0 1;
+}
+
+/* Clock and alarm */
+.hud .top {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+.hud .clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 22px 8px;
+}
+.hud .clock b {
+  font-size: 34px;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+.hud .alarm {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.hud.alert .clock {
+  border-color: var(--alarm);
+  background: rgb(38 6 8 / 86%);
+}
+.hud.alert .alarm {
+  color: #ff8a83;
+  font-weight: 700;
+}
+.hud.alert::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--alarm);
+  animation: heist-alarm 1.6s ease-in-out infinite;
+}
+@keyframes heist-alarm {
+  50% {
+    opacity: 0.25;
+  }
+}
+.hud .notice {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 14px;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Terminals */
+.hud .terminals {
+  top: var(--edge);
+  left: var(--edge);
+  width: 290px;
+}
+.hud .terminals ul {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+.hud .terminals li {
+  display: grid;
+  gap: 4px;
+  color: var(--dim);
+}
+.hud .terminals li b {
+  font-size: 18px;
+  font-weight: 500;
+}
+.hud .terminals li span {
+  font-size: 11px;
+}
+.hud .terminals li.busy {
+  color: var(--ink);
+}
+.hud .terminals li.done {
+  color: var(--accent);
+}
+.hud .terminals p {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--dim);
+}
+.hud .terminals.open {
+  border-color: var(--accent);
+}
+.hud .terminals.open p {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Team */
+.hud .team {
+  top: var(--edge);
+  right: var(--edge);
+  width: 210px;
+}
+.hud .team h2,
+.hud .self span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.hud .team li {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.hud .team li span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hud .team li.own span {
+  color: var(--accent);
+}
+.hud .team li s {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.hud .team li em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--dim);
+}
+.hud .team li[data-state="2"] s {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--dim);
+}
+.hud .team li[data-state="2"] span {
+  text-decoration: line-through;
+  color: var(--dim);
+}
+.hud .team li[data-state="3"] s {
+  background: var(--accent);
+  border-radius: 1px;
+}
+.hud .team li[data-state="3"] em {
+  color: var(--accent);
+}
+
+/* Own drone */
+.hud .self {
+  left: var(--edge);
+  bottom: var(--edge);
+  width: 290px;
+  display: grid;
+  gap: 10px;
+}
+.hud .self > div {
+  display: grid;
+  grid-template-columns: 64px 1fr 68px;
+  align-items: center;
+  gap: 12px;
+}
+.hud .self b {
+  font-weight: 500;
+  font-size: 14px;
+  text-align: right;
+}
+.hud .self .cloak.active b {
+  color: var(--accent);
+}
+.hud .self .seen svg {
+  width: 16px;
+  height: 10px;
+  margin-right: 6px;
+  fill: none;
+  stroke: currentcolor;
+}
+.hud .self .seen.full,
+.hud .self .seen.full span {
+  color: var(--alarm);
+}
+.hud .self .seen.full .bar i {
+  background: var(--alarm);
+}
+.hud .team p {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+/* Feed, hint, banner */
+.hud .feed {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--edge) + 150px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.hud .feed li {
+  background: var(--panel);
+  border-left: 2px solid var(--accent);
+  padding: 5px 12px;
+  font-size: 13px;
+  animation: heist-in 0.25s ease-out;
+}
+.hud .feed li.alert {
+  border-color: var(--alarm);
+  color: #ff8a83;
+}
+@keyframes heist-in {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+.hud .hint {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: 110px;
+  width: max-content;
+  max-width: min(620px, calc(100% - 32px));
+  text-align: center;
+  background: var(--panel);
+  border-radius: 4px;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+.hud:not([data-role="security"]) .hint {
+  max-width: max(240px, calc(100% - 720px));
+}
+.hud[data-role="security"] .hint {
+  bottom: calc(var(--edge) + 50px);
+  max-width: max(300px, calc(100% - 420px));
+}
+.hud .banner {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  text-align: center;
+  background: var(--panel);
+  border-block: 1px solid var(--accent);
+  padding: 14px 40px;
+}
+.hud .banner b {
+  display: block;
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hud .banner span {
+  color: var(--dim);
+  font-size: 14px;
+}
+.hud .banner.count b {
+  font-size: 96px;
+  line-height: 1.1;
+}
+
+/* Markers in the picture */
+.hud .marks {
+  position: absolute;
+  inset: 0;
+}
+.hud .mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.hud .mark i {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hud .mark span {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  translate: -50% 0;
+  font-size: 12px;
+  white-space: nowrap;
+  text-shadow:
+    0 0 4px #000,
+    0 1px 2px #000;
+}
+.hud .mark.busy i {
+  background: var(--accent);
+  color: #06090d;
+}
+.hud .mark.dim {
+  opacity: 0.6;
+}
+.hud .mark.done i {
+  border-style: dashed;
+}
+.hud .mark.off i {
+  border-radius: 50%;
+}
+.hud .mark.vent i {
+  background: none;
+  border: 0;
+}
+.hud .mark.vent em {
+  width: 0;
+  height: 0;
+  border: 11px solid transparent;
+  border-bottom: 18px solid var(--accent);
+  border-top: 0;
+}
+.hud .mark.vent span::before {
+  content: "Vent ";
+}
+
+/* Security camera */
+.hud .camera {
+  position: absolute;
+  inset: 0;
+}
+.hud .scan {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    transparent 0 3px,
+    rgb(0 0 0 / 16%) 3px 4px
+  ); /* scan lines, not decoration */
+}
+.hud .corner {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border: 0 solid var(--guard);
+  opacity: 0.8;
+}
+.hud .tl {
+  top: 14px;
+  left: 14px;
+  border-width: 1px 0 0 1px;
+}
+.hud .tr {
+  top: 14px;
+  right: 14px;
+  border-width: 1px 1px 0 0;
+}
+.hud .bl {
+  bottom: 14px;
+  left: 14px;
+  border-width: 0 0 1px 1px;
+}
+.hud .br {
+  bottom: 14px;
+  right: 14px;
+  border-width: 0 1px 1px 0;
+}
+.hud .cross,
+.hud .charge,
+.hud .reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.hud .cross i {
+  position: absolute;
+  background: var(--ink);
+  box-shadow: 0 0 2px #000;
+  width: 14px;
+  height: 1px;
+}
+.hud .cross i:nth-child(1) {
+  left: -20px;
+}
+.hud .cross i:nth-child(2) {
+  left: 6px;
+}
+.hud .cross i:nth-child(n + 3) {
+  width: 1px;
+  height: 14px;
+}
+.hud .cross i:nth-child(3) {
+  top: -20px;
+}
+.hud .cross i:nth-child(4) {
+  top: 6px;
+}
+.hud .charge {
+  translate: -50% 32px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow: 0 0 4px #000;
+}
+.hud .charge {
+  display: grid;
+  grid-template-columns: 40px 64px 56px;
+  align-items: center;
+  gap: 8px;
+}
+.hud .charge em {
+  font-style: normal;
+}
+.hud .charge.emp {
+  translate: -50% 50px;
+}
+.hud .charge.ready {
+  color: var(--guard);
+}
+.hud .tag {
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--edge);
+  display: grid;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 10px 16px;
+  min-width: 120px;
+}
+.hud .tag b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+}
+.hud .tag s {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--guard);
+  animation: heist-alarm 1.4s steps(2, jump-none) infinite;
+}
+.hud .tag strong {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--guard);
+}
+.hud .tag .code {
+  font-size: 12px;
+  color: var(--dim);
+}
+.hud .nodes {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: var(--edge);
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+.hud .nodes li:nth-child(9) {
+  margin-left: 10px;
+}
+.hud .nodes button {
+  width: 42px;
+  height: 40px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.hud .nodes b {
+  font-weight: 500;
+}
+.hud .nodes button.own {
+  background: var(--guard);
+  border-color: var(--guard);
+  color: #0b0802;
+}
+.hud .nodes button.taken {
+  color: var(--dim);
+  border-style: dashed;
+  text-decoration: line-through;
+}
+
+/* Onboard drone view */
+.hud .fpv {
+  position: absolute;
+  inset: 0;
+}
+.hud .horizon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.hud .horizon i {
+  position: absolute;
+  height: 1px;
+  width: min(16vw, 180px);
+  left: 48px;
+  background: var(--drone);
+  box-shadow: 0 0 3px #000;
+}
+.hud .horizon i:first-child {
+  left: auto;
+  right: 48px;
+}
+.hud .reticle {
+  width: 18px;
+  height: 18px;
+  translate: -50% -50%;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 0 3px #000;
+}
+.hud .gauge {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  min-width: 56px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border-block: 1px solid var(--drone);
+  text-align: center;
+}
+.hud .gauge span {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--dim);
+}
+.hud .gauge b {
+  font-size: 20px;
+  font-weight: 400;
+}
+.hud .gauge.alt {
+  right: calc(50% - min(32vw, 300px));
+}
+.hud .gauge.speed {
+  left: calc(50% - min(32vw, 300px));
+}
+
+/* Results */
+.hud .results {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 28px 32px;
+  background: rgb(7 10 15 / 94%);
+  border-top: 2px solid var(--drone);
+  text-align: center;
+}
+.hud .results[data-winner="security"] {
+  border-top-color: var(--guard);
+}
+.hud .results .kicker,
+.hud .results th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.hud .results h2 {
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1.2;
+  margin: 4px 0 8px;
+  color: var(--drone);
+}
+.hud .results[data-winner="security"] h2 {
+  color: var(--guard);
+}
+.hud .results table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0 16px;
+  text-align: left;
+}
+.hud .results th,
+.hud .results td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.hud .results tr.own td:first-child {
+  font-weight: 700;
+}
+.hud .results td:last-child,
+.hud .results th:last-child {
+  text-align: right;
+}
+.hud .results .next {
+  font-size: 13px;
+  color: var(--dim);
+}
+.hud.over
+  :is(.marks, .camera, .fpv, .nodes, .self, .feed, .banner, .hint, .team, .terminals, .top) {
+  visibility: hidden;
+}
+.hud.over .plan {
+  display: none;
+}
+.hud .pausebutton {
+  display: none;
+}
+
+/* Floor plan */
+.hud .plan {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: 20px;
+  width: 250px;
+}
+.hud .plan figure {
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px;
+}
+.hud .plan figcaption {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.hud .plan svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hud .plan .head {
+  display: none;
+}
+.hud .plan.full {
+  inset: 0;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: rgb(4 6 10 / 92%);
+  pointer-events: auto;
+}
+.hud .plan.full .head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 1800px);
+}
+.hud .plan .head b {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.hud .plan .head span {
+  flex: 1;
+  color: var(--dim);
+  font-size: 13px;
+}
+.hud .plan .head button {
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 8px 18px;
+  cursor: pointer;
+}
+.hud .plan.full .floors {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  width: min(100%, 1800px);
+  min-height: 0;
+}
+.hud .plan.full figure {
+  flex: 1;
+  min-width: 0;
+  padding: 14px;
+}
+.hud .plan.full svg {
+  max-height: 72vh;
+}
+.hud .plan .k1,
+.hud .plan .k2,
+.hud .plan .k0 {
+  fill: #8d9bad;
+}
+.hud .plan .k3,
+.hud .plan .k4 {
+  fill: #4f9fc4;
+}
+.hud .plan .k5 {
+  fill: var(--ink);
+}
+.hud .plan .k5.locked {
+  fill: var(--alarm);
+}
+.hud .plan .k5.open,
+.hud .plan .k4.open {
+  opacity: 0.2;
+}
+.hud .plan .k6 {
+  fill: #475569;
+}
+.hud .plan .k7 {
+  fill: none;
+  stroke: #56657a;
+  stroke-width: 0.08;
+  stroke-dasharray: 0.3 0.2;
+}
+.hud .plan .plate {
+  fill: rgb(141 155 173 / 14%);
+}
+.hud .plan text {
+  fill: var(--ink);
+  text-anchor: middle;
+  font-weight: 600;
+  pointer-events: none;
+}
+.hud .plan .hit {
+  fill: transparent;
+}
+.hud .plan.full[data-role] .hit,
+.hud[data-role="security"] .plan :is(.turret, .rover) {
+  cursor: pointer;
+}
+.hud .plan .turret .body,
+.hud .plan .rover .body {
+  fill: #0d131c;
+  stroke: var(--guard);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.hud .plan .cone,
+.hud .plan .nose {
+  fill: rgb(255 181 71 / 13%);
+}
+.hud .plan .nose {
+  fill: var(--guard);
+}
+.hud .plan .own .body {
+  fill: var(--guard);
+}
+.hud .plan .own .cone {
+  fill: rgb(255 181 71 / 35%);
+}
+.hud .plan .own text {
+  fill: #0b0802;
+}
+.hud .plan .taken .body {
+  stroke-dasharray: 3 3;
+}
+.hud .plan .terminal .body {
+  fill: #0d131c;
+  stroke: var(--drone);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.hud .plan .terminal .progress {
+  fill: var(--drone);
+}
+.hud .plan .terminal.done .body {
+  fill: var(--drone);
+}
+.hud .plan .terminal.done text {
+  fill: #06090d;
+}
+.hud .plan .drone path {
+  fill: #c5ecff;
+}
+.hud .plan .drone.own path {
+  fill: var(--drone);
+  stroke: #fff;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.hud .plan .ping {
+  fill: none;
+  stroke: var(--drone);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.hud .plan .ping.go {
+  animation: heist-ping 1.2s ease-out 3;
+}
+@keyframes heist-ping {
+  from {
+    opacity: 1;
+    scale: 0.15;
+  }
+  to {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+/* Touch pad */
+.touchpad {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 16px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom));
+  user-select: none;
+  touch-action: none;
+}
+.touchpad .stick {
+  width: 156px;
+  height: 156px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touchpad .stick i {
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(238 243 248 / 45%);
+  border-radius: 50%;
+  background: rgb(7 10 15 / 40%);
+}
+.touchpad .stick b {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgb(238 243 248 / 75%);
+}
+.touchpad .keys {
+  display: grid;
+  grid-template-columns: repeat(3, 62px);
+  grid-auto-rows: 52px;
+  gap: 8px;
+  grid-template-areas:
+    "view . map"
+    ". special up"
+    ". . down";
+  margin-left: auto;
+}
+.touchpad button {
+  font: 600 13px system-ui;
+  color: #eef3f8;
+  background: rgb(7 10 15 / 72%);
+  border: 1px solid rgb(176 200 224 / 30%);
+  border-radius: 8px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touchpad button.on {
+  background: var(--accent);
+  color: #06090d;
+}
+.touchpad button[data-hold] {
+  border-color: var(--accent);
+}
+.touchpad :is(.previous, .next, .fire) {
+  display: none;
+}
+.touchpad .view {
+  grid-area: view;
+}
+.touchpad .map {
+  grid-area: map;
+}
+.touchpad .up {
+  grid-area: up;
+}
+.touchpad .down {
+  grid-area: down;
+}
+.touchpad .special {
+  grid-area: special;
+}
+.touchpad:is([data-kind="turret"], [data-kind="rover"]) .keys {
+  grid-template-areas:
+    "previous map next"
+    ". special fire";
+  grid-auto-rows: 58px;
+}
+.touchpad:is([data-kind="turret"], [data-kind="rover"]) :is(.previous, .next, .fire) {
+  display: block;
+}
+.touchpad:is([data-kind="turret"], [data-kind="rover"]) :is(.view, .up, .down) {
+  display: none;
+}
+.touchpad .previous {
+  grid-area: previous;
+}
+.touchpad .next {
+  grid-area: next;
+}
+.touchpad .fire {
+  grid-area: fire;
+}
+.touchpad[data-kind="turret"] .stick {
+  visibility: hidden;
+}
+
+/* With fingers on the glass, the bottom belongs to the pad. */
+.touching .hud .pausebutton {
+  display: block;
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  pointer-events: auto;
+  font: 700 13px system-ui;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.touching .hud .team {
+  top: 64px;
+}
+.touching .hud .self {
+  bottom: 204px;
+}
+.touching .hud .tag,
+.touching .hud .nodes {
+  bottom: 168px;
+}
+.touching .hud .plan:not(.full) {
+  bottom: 212px;
+}
+.touching .hud .hint,
+.touching .hud[data-role="security"] .hint {
+  bottom: 256px;
+}
+
+/* Phones held upright, and other narrow windows */
+@media (max-width: 700px) {
+  .hud {
+    --edge: 10px;
+  }
+  .hud[data-role="security"] {
+    --edge: 22px;
+  }
+  .hud .top {
+    top: max(10px, env(safe-area-inset-top));
+  }
+  .hud .clock b {
+    font-size: 24px;
+  }
+  .hud .alarm {
+    font-size: 10px;
+  }
+  .hud .terminals {
+    top: 80px;
+    left: var(--edge);
+    right: var(--edge);
+    width: auto;
+    padding: 8px 12px;
+  }
+  .hud .terminals ul {
+    text-align: center;
+  }
+  .hud .terminals p {
+    display: none;
+  }
+  .hud .terminals.open p {
+    display: block;
+    text-align: center;
+  }
+  .hud .team,
+  .touching .hud .team {
+    top: 196px;
+    right: auto;
+    left: var(--edge);
+    width: 150px;
+    padding: 6px 10px;
+  }
+  .hud .team h2 {
+    display: none;
+  }
+  .hud .team li {
+    margin-top: 2px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .hud .team li em {
+    font-size: 11px;
+  }
+  .hud .feed {
+    top: 330px;
+  }
+  .hud .self {
+    width: auto;
+    right: var(--edge);
+    bottom: var(--edge);
+  }
+  .hud .plan:not(.full) {
+    top: 196px;
+    bottom: auto;
+    right: var(--edge);
+    width: 160px;
+  }
+  .touching .hud .plan:not(.full) {
+    bottom: auto;
+  }
+  .hud .plan.full {
+    padding: 14px;
+    justify-content: flex-start;
+    overflow: auto;
+  }
+  .hud .plan.full .head span {
+    font-size: 12px;
+  }
+  .hud .plan.full .floors {
+    flex-direction: column;
+  }
+  .hud .plan.full figure {
+    flex: none;
+  }
+  .hud .plan.full svg {
+    max-height: 38vh;
+  }
+  .hud:not([data-role="security"]) .hint {
+    bottom: 110px;
+  }
+  .touching .hud:not([data-role="security"]) .hint {
+    bottom: 298px;
+  }
+  .touching .hud .self {
+    bottom: 204px;
+  }
+  .hud[data-role="security"] .tag {
+    bottom: 76px;
+    padding: 6px 12px;
+  }
+  .hud[data-role="security"] .hint {
+    bottom: 176px;
+  }
+  .touching .hud[data-role="security"] .tag {
+    bottom: 212px;
+  }
+  .touching .hud[data-role="security"] .hint {
+    bottom: 306px;
+  }
+  .hud .nodes {
+    gap: 2px;
+  }
+  .hud .nodes li:nth-child(9) {
+    margin-left: 4px;
+  }
+  .hud .nodes button {
+    width: 33px;
+    font-size: 13px;
+  }
+  .hud .gauge.alt {
+    right: 10px;
+  }
+  .hud .gauge.speed {
+    left: 10px;
+  }
+  .hud .results {
+    padding: 22px 16px;
+  }
+}
+
+/* Phones held sideways */
+@media (max-height: 500px) {
+  .hud .terminals {
+    width: 230px;
+    padding: 6px 10px;
+  }
+  .hud .terminals p {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  .hud .clock b {
+    font-size: 24px;
+  }
+  .hud .feed {
+    top: 130px;
+  }
+  .hud .plan:not(.full) {
+    width: 150px;
+  }
+  .touching .hud .plan:not(.full) {
+    top: 8px;
+    bottom: auto;
+    right: 62px;
+    width: 132px;
+  }
+  .touching .hud .hint,
+  .touching .hud[data-role="security"] .hint {
+    top: 124px;
+    bottom: auto;
+    max-width: 360px;
+  }
+  .touching .hud .self {
+    bottom: 12px;
+    left: 180px;
+    width: 230px;
+  }
+  .touching .hud .team {
+    display: none;
+  }
+  .touching .hud .nodes,
+  .touching .hud .tag {
+    bottom: 12px;
+  }
+  .touching .hud .tag {
+    display: none;
+  }
+}
+
+/* Large screens: the same layout, a size up. */
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .hud :is(.panel, .clock, .notice, .nodes, .feed, .hint, .tag, .banner, .gauge, .plan:not(.full)),
+  .hud .mark > * {
+    zoom: 1.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud *,
+  .hud::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .hud .plan .ping.go {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* A moment of noise while the picture changes over */
+.hud .static {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgb(10 12 16 / 85%) 0 2px,
+      rgb(150 165 185 / 70%) 2px 3px,
+      rgb(30 36 46 / 80%) 3px 7px
+    ),
+    #11151c;
+  opacity: 0.85;
+}

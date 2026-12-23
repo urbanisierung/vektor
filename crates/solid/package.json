@@ -1,0 +1,12 @@
+{
+  "name": "@vektor/solid",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p solid",
+    "lint": "cargo clippy -p solid --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p solid --check",
+    "typecheck": "cargo check -p solid --all-targets",
+    "test": "cargo nextest run -p solid"
+  }
+}

@@ -1,1 +1,61 @@
-# vektor
+# Vektor
+
+A small WebGPU engine and three games made for it:
+
+- **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
+- **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
+- **Drone Heist**: up to four drones against one or two guards in a museum after midnight.
+
+- `crates/sim`: deterministic 60 Hz physics, rules, wire protocol and prediction (Rust, `no_std`)
+- `crates/sim-wasm` + `packages/sim-wasm`: the same sim in the browser, read through shared memory
+- `crates/server`: authoritative server
+- `packages/engine`: the renderer, raw WebGPU, no dependencies
+- `apps/client`: Deck 9
+- `crates/{tag,heist}`, `apps/{tag,heist}`: rules and screen of the other two games
+- `crates/{solid,netplay}`, `packages/shell`: what these two share: collision, netcode, page frame
+- `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`
+- `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
+
+![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
+
+```bash
+bash scripts/setup.sh                      # once
+pnpm build                                 # builds sim.wasm, the client and the landing page
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist
+cargo run --release -p server              # next to it: online play, port 8080
+pnpm --filter @vektor/landing dev          # the landing page, with the last built game
+pnpm check                                 # lint, format, types, tests
+```
+
+**Play online on one machine:** run the server and the client's `dev`, then open the game in two
+windows side by side (a hidden tab stands still). The countdown starts with the second player.
+The landing page's own `dev` has no server behind it. To get everything on one port, as in production:
+
+```bash
+docker build -f crates/server/Dockerfile -t deck9 . && docker run -p 8080:8080 deck9
+```
+
+Keys of Deck 9; the pages of the other games list theirs.
+
+| Action        | Keyboard          | Gamepad           |
+| ------------- | ----------------- | ----------------- |
+| Drive         | WASD or arrows    | Triggers, stick   |
+| Handbrake     | Space             | A                 |
+| Boost         | Shift             | X                 |
+| Horn          | H                 | Left stick press  |
+| Reset the car | R, standing still | Y                 |
+| Look back     | C                 | Right stick press |
+| Pause         | Esc or P          | Start             |
+
+Phones and tablets get on-screen controls: drag on the left to steer, pedals and buttons on the right.
+
+Add to the game's address: `?stats` for live timings against the budgets, `?tier=low|medium|high|ultra`,
+`?scale=0.7` for a fixed resolution, `?offline`, `?server=wss://host/ws`.
+
+With `?offline` you play solo against up to seven computer drivers, set in the game menu under
+Opponents and Skill. Stills take them from the address: `?shot=hall&opponents=3&skill=2`.
+
+Stills and an end-to-end match in headless browsers: [docs/agents/project.md](docs/agents/project.md).
+
+Needs Node 22.18 or later, pnpm, stable Rust, and a browser with WebGPU.
+The plan is in [docs/plan](docs/plan/README.md).

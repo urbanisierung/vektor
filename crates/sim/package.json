@@ -1,0 +1,12 @@
+{
+  "name": "@vektor/sim",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p sim",
+    "lint": "cargo clippy -p sim --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p sim --check",
+    "typecheck": "cargo check -p sim --all-targets",
+    "test": "cargo nextest run -p sim"
+  }
+}

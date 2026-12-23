@@ -1,0 +1,28 @@
+{
+  "name": "@vektor/heist-wasm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sim.wasm": "./dist/sim.wasm"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "vp lint && cargo clippy -p heist-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
+    "format:check": "vp fmt --check && cargo fmt -p heist-wasm --check",
+    "typecheck": "tsc --noEmit",
+    "test": "cargo build --release --locked -p heist --example heist_soak --example museum && vp test run"
+  },
+  "dependencies": {
+    "@vektor/heist-crate": "workspace:*",
+    "@vektor/heist-wasm-crate": "workspace:*",
+    "@vektor/shell": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@webgpu/types": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

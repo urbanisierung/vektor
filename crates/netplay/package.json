@@ -1,0 +1,15 @@
+{
+  "name": "@vektor/netplay",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p netplay",
+    "lint": "cargo clippy -p netplay --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p netplay --check",
+    "typecheck": "cargo check -p netplay --all-targets",
+    "test": "cargo nextest run -p netplay"
+  },
+  "dependencies": {
+    "@vektor/solid": "workspace:*"
+  }
+}

@@ -1,0 +1,42 @@
+# The game server on Fly.io. Deploy, cost, checks: packages/hosting/README.md.
+# The page takes the server's address from `app`, so a new name goes only here.
+app = "deck9"
+primary_region = "fra"
+
+[build]
+dockerfile = "crates/server/Dockerfile"
+ignorefile = "crates/server/Dockerfile.dockerignore"
+
+[env]
+# Set by Fly's proxy. Without it all players would share the 8 places of one address.
+CLIENT_IP_HEADER = "fly-client-ip"
+# Where the page is. Comma list, exact.
+ALLOWED_ORIGINS = "https://vektor-deck9.pages.dev"
+# The page is not served from here.
+STATIC_DIR = ""
+
+[http_service]
+internal_port = 8080
+force_https = true
+# Asleep while nobody is connected; the first player wakes it.
+auto_stop_machines = "stop"
+auto_start_machines = true
+# Rooms live in the memory of one process, so there must never be a second machine (--ha=false).
+min_machines_running = 0
+
+[http_service.concurrency]
+type = "connections"
+soft_limit = 200
+# 16 rooms of 8, and spare ones so that a full server can say so.
+hard_limit = 250
+
+[[http_service.checks]]
+method = "GET"
+path = "/healthz"
+interval = "15s"
+timeout = "3s"
+grace_period = "5s"
+
+[[vm]]
+size = "shared-cpu-1x"
+memory = "256mb"

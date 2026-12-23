@@ -1,0 +1,131 @@
+---
+import { Picture } from "astro:assets";
+import { Stat } from "@cascivo/react";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import drone from "../../stills/heist-drone.webp";
+import gallery from "../../stills/heist-gallery.webp";
+import hero from "../../stills/heist-hero.webp";
+import turret from "../../stills/heist-turret.webp";
+
+const drones: [string, string[], string][] = [
+  ["Fly", ["W", "A", "S", "D", "Arrows"], "Left stick"],
+  ["Aim", ["Mouse"], "Right stick"],
+  ["Climb", ["Space"], "Right trigger"],
+  ["Sink", ["Left Ctrl", "C"], "Left trigger"],
+  ["Cloak", ["E"], "A"],
+  ["Onboard view", ["V"], "Y"],
+  ["Pause", ["Esc", "P"], "Start"],
+];
+const security: [string, string[], string][] = [
+  ["Aim", ["Mouse"], "Right stick"],
+  ["Fire the laser", ["Left mouse", "F"], "Right trigger"],
+  ["EMP", ["E"], "A"],
+  ["Zoom", ["Right mouse"], "None"],
+  ["Choose a turret or rover", ["1 to 0", "Wheel", "Z", "X"], "Bumpers"],
+  ["Drive a rover", ["W", "A", "S", "D", "Arrows"], "Left stick"],
+  ["Floor plan", ["M"], "View"],
+  ["Pause", ["Esc", "P"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Which browsers can run it?",
+    "Any with WebGPU: Chrome and Edge on a computer, Safari 26 or later, and Firefox 141 or later on Windows. The game has a quality setting if your graphics chip struggles.",
+  ],
+  [
+    "Can I play on a phone?",
+    "Yes, if the phone's browser has WebGPU. A stick moves you, dragging on the picture aims, and buttons for your side appear on screen.",
+  ],
+  [
+    "Can I choose my side?",
+    "Solo, yes: drone, security, or taking turns, against computer players at three skill levels. Online, the sides are handed out each round and players take turns as guards.",
+  ],
+  [
+    "What if nobody else is online?",
+    "Play solo: you and five computer players, four drones against two guards. No server is needed. Online, computer players fill the room up to five.",
+  ],
+];
+---
+
+<GamePage
+  game="heist"
+  title="Drone Heist: drones against security in your browser"
+  description="Up to four drones break into a dark museum and one or two guards shoot them down with turrets and rovers. Play solo against computer players or online, in your browser."
+  color="#06080e"
+  hero={{ src: hero, alt: "A museum atrium at night under a glass roof, with a marble floor, exhibit cases and a thin red laser" }}
+  name={["Drone", "Heist"]}
+  lead="A museum after midnight. Drones slip in to decrypt its terminals and fly out through the roof. Security runs the turrets and rovers and shoots them down. Play either side."
+  level={5}
+  controls={[
+    { title: "Drones", rows: drones },
+    { title: "Security", rows: security },
+  ]}
+  controlsNote="You can change the keys in the game menu; the number keys, the wheel and the mouse buttons stay as they are. On a phone or tablet the controls appear on screen."
+  questionsTitle="Before you break in"
+  questions={questions}
+>
+  <Deck level={8} id="round" title="Four minutes to get out">
+    <div class="split">
+      <div class="copy">
+        <p>
+          Up to four drones against one or two guards, six players at most. Drones win when at least
+          half of them escape. Security wins when that is no longer possible, or when the time is up.
+        </p>
+        <div class="score">
+          <Stat label="Terminals to decrypt" value="3 of 5" />
+          <Stat label="Length of a round" value="4:00" />
+        </div>
+      </div>
+      <Picture src={drone} alt="A drone with magenta lights hovering in front of a bronze ring sculpture" {...wide} />
+    </div>
+    <div class="modes">
+      <div>
+        <h3>Drones</h3>
+        <p>
+          Hover within 2 m of a terminal for eight seconds in total to decrypt it. Progress stays if
+          you leave. After three, the roof vent opens. Cloak hides you for three seconds, then needs
+          twelve to recharge. Air vents are too small for rovers.
+        </p>
+      </div>
+      <div>
+        <h3>Security</h3>
+        <p>
+          Switch between eight ceiling turrets and two rovers. The laser shoots drones down and the
+          EMP stuns them. Glass breaks on the first hit and stops the shot. Your floor plan shows when
+          a terminal is being worked on.
+        </p>
+      </div>
+      <div>
+        <h3>The alarm</h3>
+        <p>
+          A laser grid or a drone seen from a manned turret or rover sets it off. Red strobes turn,
+          doors lock for ten seconds and the laser grids come on. After 20 seconds without contact it
+          is quiet again.
+        </p>
+      </div>
+    </div>
+  </Deck>
+
+  <Deck level={7} id="museum" title="The museum">
+    <div class="views">
+      <figure>
+        <Picture src={turret} alt="The atrium seen from high up, the view of a ceiling turret, with red laser lines across a balcony" {...wide} />
+        <figcaption>What a turret sees: the atrium from above.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={gallery} alt="A dim gallery with a white figure and a green bowl in a glass case" {...wide} />
+        <figcaption>Galleries with glass cases, lit by small spots.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={hero} alt="The atrium from the floor, with a gold ring sculpture and stairs to the upper floor" {...wide} />
+        <figcaption>Two storeys around the atrium.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Drone Heist runs on Vektor, a WebGPU engine. Every surface, machine and sound in the game is
+    generated by code when it loads.
+  </Fragment>
+</GamePage>

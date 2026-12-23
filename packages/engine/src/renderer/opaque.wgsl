@@ -1,0 +1,171 @@
+// Shades with the lights of the grid, the probes and the screen-space maps.
+// Set for probe faces: nothing there may sparkle, and lamps are dimmed.
+override capture: bool = false;
+// Analytic highlights already draw the lamps, so in probes their glow is only a hint.
+const CAPTURE_GLOW = 1.5;
+const CAPTURE_LIMIT = 8.0;
+const CAPTURE_ROUGHNESS = 0.3;
+
+@group(2) @binding(0) var occlusion_map: texture_2d<f32>;
+@group(2) @binding(1) var reflection_map: texture_2d<f32>;
+
+@vertex
+fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Varying {
+  return vary(pull(vertex, instance));
+}
+
+// How much of the environment a lobe still sees where `open` of the hemisphere is free (Lagarde).
+fn specular_open(open: f32, nv: f32, rough: f32) -> f32 {
+  return saturate(pow(nv + open, exp2(-16.0 * rough - 1.0)) - 1.0 + open);
+}
+
+fn limit(color: vec3f, top: f32) -> vec3f {
+  return color * min(1.0, top / max(max(color.r, max(color.g, color.b)), 1e-4));
+}
+
+// The sun as the lamps below, without flakes.
+fn sunlight(
+  s: Surface, geo: vec3f, v: vec3f, r: vec3f, coat_r: vec3f, p: vec3f, diffuse: vec3f, energy: vec3f,
+) -> vec3f {
+  let l = day.sun_direction;
+  let nl = dot(s.normal, l);
+  let facing = dot(geo, l);
+  if facing <= 0.0 {
+    return vec3f(0.0);
+  }
+  let source = sun_disk(r);
+  let f = fresnel(s.f0, dot(v, normalize(v + source.to_light)));
+  var shaded = diffuse * (1.0 - f) * max(nl, 0.0) / PI
+    + f * energy * ggx(s.normal, v, source.to_light, s.roughness, source);
+  let coat = material.clearcoat;
+  if coat > 0.0 {
+    let top = sun_disk(coat_r);
+    let top_f = coat * fresnel(vec3f(0.04), dot(v, normalize(v + top.to_light))).x;
+    shaded *= 1.0 - top_f;
+    shaded += top_f * ggx(geo, v, top.to_light, s.coat_roughness, top);
+  }
+  return shaded * saturate(8.0 * facing) * sun_light_on(p, geo).radiance;
+}
+
+@fragment
+fn fs(in: Varying) -> @location(0) vec4f {
+  material = materials[in.material];
+  let footprint = length(fwidth(in.object));
+  var s = surface(in);
+  if capture {
+    s.roughness = max(s.roughness, CAPTURE_ROUGHNESS);
+  }
+  let n = s.normal;
+  let geo = normalize(in.normal);
+  let v = normalize(g.camera - in.world);
+  let r = reflect(-v, n);
+  let nv = max(dot(n, v), 1e-3);
+  let coat = material.clearcoat;
+  let coated = coat > 0.0;
+  let open = (1.0 - textureLoad(occlusion_map, vec2u(in.clip.xy), 0).r) * s.occlusion;
+  let diffuse = s.base * (1.0 - s.metallic);
+  let terms = env_terms(s.roughness, nv);
+  let energy = compensation(s.f0, terms);
+
+  // The reflection map was traced for the outermost layer: under a coat only the environment is left.
+  var reflected = textureSampleLevel(reflection_map, linear_clamp, in.clip.xy / g.resolution, 0.0);
+  if !capture && on_mirror(in.world, geo) {
+    let gloss = select(s.roughness, s.coat_roughness, coated);
+    let tilted = select(n, geo, coated);
+    reflected = vec4f(mirror_radiance(in.clip.xy, in.world, tilted, v, gloss), 1.0);
+  }
+  let ambient = environment_irradiance(in.world, n);
+  var around = environment_radiance(in.world, r, s.roughness);
+  if !coated {
+    around = reflected.rgb + around * (1.0 - reflected.a);
+  }
+  let mirrored = (s.f0 * terms.x + terms.y) * energy;
+  // Without probes the environment is flat, and none of the directional dimming applies.
+  let probed = probe_set.count > 0u;
+  var shut = open;
+  var horizon = 1.0;
+  if probed {
+    shut = specular_open(open, nv, s.roughness);
+    // A detail normal can mirror the ray into the surface itself.
+    let above = saturate(1.0 + 1.2 * dot(r, geo));
+    horizon = above * above;
+  }
+  var color = diffuse * (1.0 - mirrored) * ambient * open
+    + mirrored * around * (shut * horizon);
+
+  let coat_r = reflect(-v, geo);
+  let coat_nv = max(dot(geo, v), 1e-3);
+  if coated {
+    let coat_around = reflected.rgb
+      + environment_radiance(in.world, coat_r, s.coat_roughness) * (1.0 - reflected.a);
+    let coat_terms = env_terms(s.coat_roughness, coat_nv);
+    color *= 1.0 - coat * fresnel(vec3f(0.04), coat_nv).x;
+    var coat_shut = open;
+    if probed {
+      coat_shut = specular_open(open, coat_nv, s.coat_roughness);
+    }
+    color += coat * (0.04 * coat_terms.x + coat_terms.y) * coat_around * coat_shut;
+  }
+  if capture {
+    color += limit(material.emissive, CAPTURE_GLOW);
+  } else {
+    color += material.emissive;
+  }
+
+  let sparkle = coated && s.metallic > 0.0;
+  var flake: Flakes;
+  if sparkle {
+    flake = flakes(n, in.object, footprint);
+  }
+
+  if day.sun_on > 0.0 {
+    color += sunlight(s, geo, v, r, coat_r, in.world, diffuse, energy);
+  }
+
+  let list = lights_near(in.world);
+  for (var i = 0u; i < list.count; i++) {
+    let index = light_index(list, i);
+    // The shadow comes last, so that it is looked up only for light that would be seen.
+    if lamp_behind(index, in.world, geo) {
+      continue;
+    }
+    let light = unshadowed_light(index, in.world);
+    if unseen(light.radiance) {
+      continue;
+    }
+    let source = lamp(index, in.world, light, r);
+    let l = source.to_light;
+    let h = normalize(v + l);
+    let f = fresnel(s.f0, dot(v, h));
+    var lobe = ggx(n, v, l, s.roughness, source);
+    if sparkle && flake.strength > 0.0 {
+      let glints = mix(
+        ggx(flake.a, v, l, FLAKE_ROUGHNESS, source),
+        ggx(flake.b, v, l, FLAKE_ROUGHNESS, source),
+        flake.mix,
+      );
+      lobe = mix(lobe, glints, 0.38 * flake.strength);
+    }
+    let lambert = diffuse * (1.0 - f) * max(dot(n, light.to_light), 0.0) / PI;
+    var shaded = lambert + f * energy * lobe;
+    if coated {
+      let through = coat * fresnel(vec3f(0.04), dot(v, h)).x;
+      let top = lamp(index, in.world, light, coat_r);
+      let top_h = normalize(v + top.to_light);
+      shaded *= 1.0 - through;
+      shaded += coat * fresnel(vec3f(0.04), dot(v, top_h))
+        * ggx(geo, v, top.to_light, s.coat_roughness, top);
+    }
+    // A tilted detail normal must not catch a lamp that is behind the surface itself.
+    let facing = max(dot(geo, light.to_light), dot(geo, source.to_light));
+    let added = light.radiance * shaded * saturate(8.0 * facing);
+    if unseen(added) {
+      continue;
+    }
+    color += added * shadow_of(index, in.world, geo, light.to_light);
+  }
+  if capture {
+    color = limit(color, CAPTURE_LIMIT);
+  }
+  return vec4f(color, 1.0);
+}

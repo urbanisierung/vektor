@@ -1,0 +1,15 @@
+{
+  "name": "@vektor/heist-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p heist",
+    "lint": "cargo clippy -p heist --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p heist --check",
+    "typecheck": "cargo check -p heist --all-targets",
+    "test": "cargo nextest run -p heist"
+  },
+  "dependencies": {
+    "@vektor/netplay": "workspace:*"
+  }
+}
