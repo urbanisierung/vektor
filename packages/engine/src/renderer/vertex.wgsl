@@ -9,10 +9,17 @@ struct MaterialData {
   tiling: f32,
   layer: f32,
   opacity: f32,
-  pad0: f32,
-  pad1: f32,
-  pad2: f32,
+  sway: f32,
+  translucency: f32,
+  cutout: f32,
 }
+// Pipelines that draw the cut list, which fills `visible` from its end, and those that discard.
+override from_end: bool = false;
+override cut_discard: bool = false;
+// The material word (geometry.ts).
+const MATERIAL = 0xffffu;
+const FADE_SHIFT = 16u;
+const FADE_IN = 1u << 24u;
 // The draw list (cull.ts) and the pieces it names (geometry.ts).
 @group(1) @binding(0) var<storage, read> geometry: array<u32>; // vertices, indices, cluster records
 @group(1) @binding(1) var<storage, read> transforms: array<mat4x4f>; // current half, previous half
@@ -28,13 +35,14 @@ struct Pulled {
   uv: vec2f,
   transform: u32,
   material: u32,
+  word: u32, // the material with its fade and flags
   is_static: bool,
   view: u32,
   valid: bool, // false for the vertices that fill a cluster up to 64 triangles
 }
 
 fn pull(vertex: u32, instance: u32) -> Pulled {
-  let entry = visible[instance];
+  let entry = visible[select(instance, arrayLength(&visible) - 1u - instance, from_end)];
   let piece = pieces[entry & 0xffffffu];
   let cluster = piece.x;
   // Record words 8 to 10: first index, triangle count, first vertex.
@@ -45,7 +53,8 @@ fn pull(vertex: u32, instance: u32) -> Pulled {
     bitcast<vec3f>(vec3u(geometry[at + 3u], geometry[at + 4u], geometry[at + 5u])),
     bitcast<vec2f>(vec2u(geometry[at + 6u], geometry[at + 7u])),
     piece.y,
-    piece.z & 0x7fffffffu,
+    piece.z & MATERIAL,
+    piece.z,
     (piece.z >> 31u) != 0u,
     entry >> 24u,
     valid,
@@ -103,6 +112,23 @@ fn vary(in: Pulled) -> Varying {
   out.axis_x = rotation[0];
   out.axis_y = rotation[1];
   out.axis_z = rotation[2];
-  out.material = in.material;
+  // What discards needs the fade as well: its fragments mask the material.
+  out.material = select(in.material, in.word, from_end);
   return out;
+}
+
+// Interleaved gradient noise, 0..1.
+fn gradient_noise(p: vec2f) -> f32 {
+  return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
+}
+
+// Whether a cut piece covers this pixel: two levels that cross over take complementary shares of the
+// noise. `turn` moves the noise from frame to frame, for the temporal filter; 0 where there is none.
+fn cut_kept(word: u32, pixel: vec2f, turn: f32) -> bool {
+  let fade = (word >> FADE_SHIFT) & 0xffu;
+  if fade == 0u {
+    return true;
+  }
+  let below = gradient_noise(pixel + 5.588238 * turn) < f32(fade) / 256.0;
+  return below == ((word & FADE_IN) != 0u);
 }

@@ -212,8 +212,8 @@ export function createVolume(
   function capture(frame: Frame): void {
     const { min, step, count, total } = grid!;
     capturing ??= createCapture(made!);
-    const { pieceCount } = scene.geometry;
-    const wanted = Math.max(1, Math.floor(PIECE_VIEWS / Math.max(pieceCount, 1) / 6 / COLUMNS));
+    const { pieceBound } = scene.geometry;
+    const wanted = Math.max(1, Math.floor(PIECE_VIEWS / Math.max(pieceBound, 1) / 6 / COLUMNS));
     const lists = Math.min(wanted, Math.ceil((total - next) / COLUMNS));
     const required = BatchFlag.visible | BatchFlag.opaque | BatchFlag.static;
     const start = next;

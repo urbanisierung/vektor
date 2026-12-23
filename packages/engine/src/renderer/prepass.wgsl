@@ -14,7 +14,10 @@ struct Prepass {
 
 @fragment
 fn fs(in: Varying) -> Prepass {
-  material = materials[in.material];
+  if cut_discard && !cut_kept(in.material, in.clip.xy, f32(g.frame % 64u)) {
+    discard;
+  }
+  material = materials[in.material & MATERIAL];
   let s = surface(in);
   var velocity = vec2f(0.0);
   // Not in front of last frame's camera (or not drawn then, an all-zero matrix): no motion known.

@@ -154,6 +154,9 @@ export function createScene(
     targets: GPUTextureFormat[],
     depth: { write: boolean; compare: GPUCompareFunction },
     capture = false,
+    cut = false,
+    // The opaque pass only draws where the prepass did: nothing left to discard.
+    discards = cut,
   ): GPURenderPipeline => {
     const module = device.createShaderModule({
       label,
@@ -162,14 +165,14 @@ export function createScene(
     return device.createRenderPipeline({
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: groups }),
-      vertex: { module },
+      vertex: { module, ...(cut && { constants: { from_end: 1 } }) },
       fragment: {
         module,
         targets: targets.map((format) => ({ format })),
-        ...(capture && { constants: { capture: 1 } }),
+        constants: { ...(capture && { capture: 1 }), ...(discards && { cut_discard: 1 }) },
       },
       // Cube faces are mirror images, see faceViewProj.
-      primitive: { cullMode: "back", frontFace: capture ? "cw" : "ccw" },
+      primitive: { cullMode: cut ? "none" : "back", frontFace: capture ? "cw" : "ccw" },
       depthStencil: {
         format: "depth32float",
         depthWriteEnabled: depth.write,
@@ -177,28 +180,52 @@ export function createScene(
       },
     });
   };
-  const prepass = createPipeline(
-    "prepass",
-    prepassShader,
-    [ctx.globalsLayout, culler.drawLayout, noneLayout, materialLayout],
-    ["rgba16float", "rg16float"],
-    { write: true, compare: "greater" },
-  );
+  const prepassGroups = [ctx.globalsLayout, culler.drawLayout, noneLayout, materialLayout];
+  const prepassOf = (cut: boolean): GPURenderPipeline =>
+    createPipeline(
+      cut ? "prepass cut" : "prepass",
+      prepassShader,
+      prepassGroups,
+      ["rgba16float", "rg16float"],
+      { write: true, compare: "greater" },
+      false,
+      cut,
+    );
+  const prepass = prepassOf(false);
   const lit = brdfShader + probeLookup + mirrorLookup + shader;
   const litGroups = [ctx.globalsLayout, culler.drawLayout, screenLayout, materialLayout];
-  const opaque = createPipeline("opaque", lit, litGroups, ["rgba16float"], {
-    write: false,
-    compare: "equal",
-  });
+  const opaqueOf = (cut: boolean): GPURenderPipeline =>
+    createPipeline(
+      cut ? "opaque cut" : "opaque",
+      lit,
+      litGroups,
+      ["rgba16float"],
+      { write: false, compare: "equal" },
+      false,
+      cut,
+      false,
+    );
+  const opaque = opaqueOf(false);
   // The same shading for probe faces, which have their own depth and no prepass.
-  const captured = createPipeline(
-    "probe capture",
-    lit,
-    litGroups,
-    ["rgba16float"],
-    { write: true, compare: "greater" },
-    true,
-  );
+  const capturedOf = (cut: boolean): GPURenderPipeline =>
+    createPipeline(
+      cut ? "probe capture cut" : "probe capture",
+      lit,
+      litGroups,
+      ["rgba16float"],
+      { write: true, compare: "greater" },
+      true,
+      cut,
+    );
+  const captured = capturedOf(false);
+  // Made with the first cut-out or scattered batch: a scene without them never creates or runs these.
+  let cutPipelines: Record<"prepass" | "opaque" | "captured", GPURenderPipeline> | undefined;
+  const cut = () =>
+    (cutPipelines ??= {
+      prepass: prepassOf(true),
+      opaque: opaqueOf(true),
+      captured: capturedOf(true),
+    });
 
   const glassLayout = device.createBindGroupLayout({
     label: "glass inputs",
@@ -258,6 +285,11 @@ export function createScene(
       pass.setBindGroup(3, materialGroup);
       faceList.draw(pass);
       stats.drawCalls++;
+      if (geometry.cuts) {
+        pass.setPipeline(cut().captured);
+        faceList.drawCut(pass);
+        stats.drawCalls++;
+      }
       sky.drawFace(pass);
     },
   });
@@ -302,6 +334,7 @@ export function createScene(
     desc: GPURenderPassDescriptor,
     label: string,
     phase: (pass: GPURenderPassEncoder) => void,
+    cutPhase: (pass: GPURenderPassEncoder) => void,
     others: (pass: GPURenderPassEncoder) => void,
   ): void => {
     Object.assign(desc, frame.timestamps(label));
@@ -312,6 +345,11 @@ export function createScene(
     pass.setBindGroup(3, materialGroup);
     phase(pass);
     stats.drawCalls++;
+    if (geometry.cuts) {
+      pass.setPipeline(cut().prepass);
+      cutPhase(pass);
+      stats.drawCalls++;
+    }
     others(pass);
     pass.end();
   };
@@ -383,6 +421,12 @@ export function createScene(
           history,
           sight.seen,
         );
+        if (geometry.plants) {
+          const pixels = height / 2 / Math.tan(camera.fov / 2);
+          const last = frame.time - frame.dt;
+          geometry.writeFrame(camera.position, frame.time, last, ctx.environment.wind, pixels);
+        }
+        culler.scatter(frame.encoder);
         list.recordEarly(frame.encoder, frame.timestamps("cull"));
         mainView.width = width;
         mainView.height = height;
@@ -406,14 +450,14 @@ export function createScene(
           probes.restart();
         }
         if (!held) probes.record(frame, camera.position);
-        drawPrepass(frame, prepassDesc, "prepass", list.drawEarly, (pass) => {
+        drawPrepass(frame, prepassDesc, "prepass", list.drawEarly, list.drawEarlyCut, (pass) => {
           for (const d of drawers) d.prepass?.(pass);
         });
         pyramid.record(frame.encoder, frame.timestamps("pyramid"));
         list.recordLate(frame.encoder, frame.timestamps("cull late"));
         for (const d of drawers) d.cullLate?.(frame, pyramid);
         rejected.record(frame.encoder, list);
-        drawPrepass(frame, lateDesc, "prepass late", list.drawLate, (pass) => {
+        drawPrepass(frame, lateDesc, "prepass late", list.drawLate, list.drawLateCut, (pass) => {
           for (const d of drawers) d.prepassLate?.(pass);
         });
         // Again with everything in it, for the next frame.
@@ -437,6 +481,12 @@ export function createScene(
         list.drawEarly(pass);
         list.drawLate(pass);
         stats.drawCalls += 2;
+        if (geometry.cuts) {
+          pass.setPipeline(cut().opaque);
+          list.drawEarlyCut(pass);
+          list.drawLateCut(pass);
+          stats.drawCalls += 2;
+        }
         for (const d of drawers) d.opaque?.(pass);
         pass.end();
       },

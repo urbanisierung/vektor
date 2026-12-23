@@ -10,6 +10,8 @@ struct View {
   rooms: u32, // a bit per room it can see into
   pad: u32,
 }
+// The draw arguments of the list filled from the start of `visible`, then of the cut list, which is
+// filled from its end: cut-out and fading pieces, whose shaders discard.
 struct Arguments {
   vertex_count: u32,
   instance_count: atomic<u32>,
@@ -17,6 +19,10 @@ struct Arguments {
   first_instance: u32,
   survivors: atomic<u32>, // may exceed the list, instance_count may not
   rejected: atomic<u32>, // first view only: by frustum, cone or (cs_late) occlusion
+  cut_vertex_count: u32,
+  cut_count: atomic<u32>,
+  cut_first_vertex: u32,
+  cut_first_instance: u32,
 }
 struct Occlusion {
   view_proj: mat4x4f, // cs_early: last frame's, cs_late: this frame's
@@ -37,15 +43,55 @@ struct Occlusion {
 @group(1) @binding(9) var pyramid: texture_2d<f32>; // farthest depth, see hiz.wgsl
 @group(1) @binding(10) var<uniform> occlusion: Occlusion;
 
+// An instance of a scattered batch (geometry.ts).
+struct Instance {
+  batch: u32,
+  matrix: u32,
+  cluster: u32, // records of the mesh, one after another
+  count: u32,
+  material: u32, // the material word, without fade bits
+}
+struct Scatter {
+  count: atomic<u32>, // pieces: the fixed ones, then those appended; may exceed the limit
+  limit: u32,
+  instances: u32,
+  groups: u32, // out: workgroups a view's cull takes
+  total: u32, // out: pieces there are
+}
+@group(1) @binding(11) var<storage, read> instances: array<Instance>;
+@group(1) @binding(12) var<storage, read_write> scattered: array<vec4u>; // `pieces`, to append to
+@group(1) @binding(13) var<storage, read_write> scatter: Scatter;
+
+// The material word and the batch flags (geometry.ts).
+const FADE = 0xff0000u;
+const FADE_SHIFT = 16u;
+const FADE_IN = 1u << 24u;
+const SCATTERED = 1u << 27u;
+const CUT = 1u << 28u;
+const VISIBLE = 1u;
+const OPAQUE = 2u;
+// Two levels cross over from their limit to this much beyond it.
+const BAND = 0.08;
+
 // Pixels added around a piece: more than the sub-pixel jitter between the matrices and the depth.
 const MARGIN = 1.5;
+
+fn number(at: u32) -> f32 {
+  return bitcast<f32>(geometry[at]);
+}
+
+// The main camera, which every view measures levels of detail from.
+fn eye() -> vec3f {
+  return vec3f(number(0u), number(1u), number(2u));
+}
 
 fn vector(at: u32) -> vec4f {
   return bitcast<vec4f>(vec4u(geometry[at], geometry[at + 1u], geometry[at + 2u], geometry[at + 3u]));
 }
 
-// `cluster` is its record's word offset: sphere, then normal cone (see meshlets.ts).
-fn seen(view: u32, cluster: u32, m: mat4x4f, scale: vec3f) -> bool {
+// Its record's word offset is piece.x: sphere, then normal cone (see meshlets.ts).
+fn seen(view: u32, piece: vec4u, m: mat4x4f, scale: vec3f) -> bool {
+  let cluster = piece.x;
   let sphere = vector(cluster);
   let centre = (m * vec4f(sphere.xyz, 1.0)).xyz;
   let largest = max(scale.x, max(scale.y, scale.z));
@@ -58,7 +104,8 @@ fn seen(view: u32, cluster: u32, m: mat4x4f, scale: vec3f) -> bool {
   }
   // The cone holds only under rotation and uniform scale.
   let uniform_scale = largest - min(scale.x, min(scale.y, scale.z)) <= 1e-3 * largest;
-  if views[view].cone == 0.0 || !uniform_scale || dot(m[0].xyz, cross(m[1].xyz, m[2].xyz)) <= 0.0 {
+  // Cut pieces have two sides.
+  if (piece.z & CUT) != 0u || views[view].cone == 0.0 || !uniform_scale || dot(m[0].xyz, cross(m[1].xyz, m[2].xyz)) <= 0.0 {
     return true;
   }
   let cone = vector(cluster + 4u);
@@ -124,7 +171,23 @@ fn occluded(cluster: u32, m: mat4x4f) -> bool {
   return closest < farthest;
 }
 
-fn append(entry: u32) {
+// Whether a scattered piece would cover less than about a pixel of the main view.
+fn tiny(cluster: u32, m: mat4x4f) -> bool {
+  let scale = scale_of(m);
+  let sphere = vector(cluster);
+  let centre = (m * vec4f(sphere.xyz, 1.0)).xyz;
+  let radius = sphere.w * max(scale.x, max(scale.y, scale.z));
+  return radius * number(8u) < 0.5 * distance(centre, eye());
+}
+
+fn append(entry: u32, piece: vec4u) {
+  if (piece.z & (CUT | FADE)) != 0u && (batch_flags[piece.w] & OPAQUE) != 0u {
+    let end = atomicAdd(&arguments.cut_count, 1u);
+    if end < arrayLength(&visible) {
+      visible[arrayLength(&visible) - 1u - end] = entry;
+    }
+    return;
+  }
   let slot = atomicAdd(&arguments.survivors, 1u);
   if slot < arrayLength(&visible) {
     visible[slot] = entry;
@@ -143,13 +206,13 @@ fn cs(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let m = transforms[piece.y];
-  if !seen(view, piece.x, m, scale_of(m)) {
+  if !seen(view, piece, m, scale_of(m)) {
     if view == 0u {
       atomicAdd(&arguments.rejected, 1u);
     }
     return;
   }
-  append(id.x | (view << 24u));
+  append(id.x | (view << 24u), piece);
 }
 
 @compute @workgroup_size(64)
@@ -163,8 +226,11 @@ fn cs_early(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let m = transforms[piece.y];
-  if !seen(0u, piece.x, m, scale_of(m)) {
+  if !seen(0u, piece, m, scale_of(m)) {
     atomicAdd(&arguments.rejected, 1u);
+    return;
+  }
+  if (piece.z & SCATTERED) != 0u && tiny(piece.x, m) {
     return;
   }
   if occlusion.history != 0u {
@@ -175,7 +241,7 @@ fn cs_early(@builtin(global_invocation_id) id: vec3u) {
       return;
     }
   }
-  append(id.x);
+  append(id.x, piece);
 }
 
 @compute @workgroup_size(64)
@@ -188,5 +254,67 @@ fn cs_late(@builtin(global_invocation_id) id: vec3u) {
     atomicAdd(&arguments.rejected, 1u);
     return;
   }
-  append(id.x);
+  append(id.x, piece);
+}
+
+// How far into the band above `limit`, in 256ths. geometry.ts mirrors this and what follows.
+fn into(far_off: f32, limit: f32) -> u32 {
+  return u32(saturate((far_off - limit) / (BAND * limit)) * 256.0);
+}
+
+// Appends the clusters of every instance that is within its batch's limits, before the views cull.
+@compute @workgroup_size(64)
+fn cs_scatter(@builtin(global_invocation_id) id: vec3u) {
+  if id.x >= scatter.instances {
+    return;
+  }
+  let it = instances[id.x];
+  let m = transforms[it.matrix];
+  if (batch_flags[it.batch] & VISIBLE) == 0u || m[3].w == 0.0 {
+    return;
+  }
+  let table = geometry[7] + it.batch * 4u;
+  let near = number(table);
+  let far = number(table + 1u);
+  let d = distance(m[3].xyz, eye());
+  var fade = 0u;
+  if near > 0.0 {
+    let q = into(d, near);
+    if q == 0u {
+      return;
+    }
+    if q < 256u {
+      fade = FADE_IN | (q << FADE_SHIFT);
+    }
+  }
+  if far > 0.0 {
+    let q = into(d, far);
+    if q >= 256u {
+      return;
+    }
+    if q > 0u && fade == 0u {
+      fade = q << FADE_SHIFT;
+    }
+  }
+  // Glass is not dithered: it changes level at once.
+  if (batch_flags[it.batch] & OPAQUE) == 0u {
+    if fade != 0u && ((fade & FADE_IN) != 0u) != ((fade & FADE) >= (128u << FADE_SHIFT)) {
+      return;
+    }
+    fade = 0u;
+  }
+  for (var c = 0u; c < it.count; c++) {
+    let slot = atomicAdd(&scatter.count, 1u);
+    if slot >= scatter.limit {
+      return;
+    }
+    scattered[slot] = vec4u(it.cluster + c * CLUSTER_WORDS, it.matrix, it.material | fade, it.batch);
+  }
+}
+
+@compute @workgroup_size(1)
+fn cs_scatter_end() {
+  let total = min(atomicLoad(&scatter.count), scatter.limit);
+  scatter.total = total;
+  scatter.groups = (total + 63u) / 64u;
 }

@@ -49,7 +49,11 @@ fn sunlight(
 
 @fragment
 fn fs(in: Varying) -> @location(0) vec4f {
-  material = materials[in.material];
+  // Probe faces have no prepass to cut for them.
+  if cut_discard && !cut_kept(in.material, in.clip.xy, 0.0) {
+    discard;
+  }
+  material = materials[in.material & MATERIAL];
   let footprint = length(fwidth(in.object));
   var s = surface(in);
   if capture {
