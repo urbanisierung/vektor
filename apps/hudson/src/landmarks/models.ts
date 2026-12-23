@@ -6,6 +6,7 @@ import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
+import { hudsonYardsEdge, vessel } from "./hudson-yards";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { memorial } from "./memorial";
@@ -33,4 +34,6 @@ export const MODELS: readonly Model[] = [
   triborough,
   oneWorldTrade,
   memorial,
+  hudsonYardsEdge,
+  vessel,
 ];
