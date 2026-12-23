@@ -292,18 +292,39 @@ export const journalctl: Builtin = (args, context) => {
 
 const MEMBER = "8e9e05c52164694d";
 
+/** The etcd that the control plane runs as a static pod, when the cluster has one. */
+const ETCD = "kube-system/pod/etcd-control-1";
+
+/** `etcdctl` here talks to the etcd in the pod, which keeps the state; snapshot files stay here. */
+function inPod(context: Context, argv: string[]): number {
+  const save = argv[0] === "snapshot" && argv[1] === "save" ? argv[2] : undefined;
+  const { code, stdout, stderr } = context.cluster.exec(
+    ETCD,
+    undefined,
+    ["etcdctl", ...(save === undefined ? argv : ["snapshot", "save", "/dev/stdout"])],
+    context.stdin,
+  );
+  if (stderr) context.write(2, stderr);
+  if (save !== undefined && code === 0) {
+    context.writeFile(save, stdout);
+    context.write(1, `Snapshot saved at ${save}\n`);
+  } else if (stdout) context.write(1, stdout);
+  return code;
+}
+
 export const etcdctl: Builtin = (args, context) => {
   if (nodeOf(context) !== "control-1") {
     context.write(2, "bash: etcdctl: command not found\n");
     return 127;
   }
-  let table = false;
+  if (context.cluster.get(ETCD)) return inPod(context, args);
+  let format = "simple";
   const words: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     const [, flag, inline] = /^(--?[\w-]+)(?:=(.*))?$/.exec(arg) ?? [];
     if (!flag) words.push(arg);
-    else if (flag === "-w" || flag === "--write-out") table = (inline ?? args[++i]) === "table";
+    else if (flag === "-w" || flag === "--write-out") format = inline ?? args[++i] ?? "";
     else if (/^--(endpoints|cacert|cert|key)$/.test(flag)) {
       if (inline === undefined) i++;
     } else {
@@ -316,7 +337,7 @@ export const etcdctl: Builtin = (args, context) => {
     node?.["status"]?.addresses?.find((a: { type: string }) => a.type === "InternalIP")?.address ??
     "127.0.0.1";
   const show = (head: string[], row: string[]) => {
-    if (!table) return context.write(1, `${row.join(", ")}\n`);
+    if (format !== "table") return context.write(1, `${row.join(", ")}\n`);
     const widths = head.map((h, i) => Math.max(h.length, row[i]!.length));
     const rule = `+${widths.map((w) => "-".repeat(w + 2)).join("+")}+\n`;
     const line = (cells: string[]) =>
@@ -332,6 +353,12 @@ export const etcdctl: Builtin = (args, context) => {
     );
   else if (command === "endpoint status") {
     const index = String(1000 + context.cluster.revision);
+    if (format === "json") {
+      const header = { member_id: MEMBER, revision: Number(index), raft_term: 4 };
+      const Status = { header, version: "3.6.4", dbSize: 25_000_000, raftIndex: Number(index) };
+      context.write(1, `${JSON.stringify([{ Endpoint: "127.0.0.1:2379", Status }])}\n`);
+      return 0;
+    }
     show(
       [
         "ENDPOINT",
@@ -345,7 +372,7 @@ export const etcdctl: Builtin = (args, context) => {
         "RAFT APPLIED INDEX",
         "ERRORS",
       ],
-      ["127.0.0.1:2379", MEMBER, "3.5.21", "25 MB", "true", "false", "4", index, index, ""],
+      ["127.0.0.1:2379", MEMBER, "3.6.4", "25 MB", "true", "false", "4", index, index, ""],
     );
   } else if (command === "member list")
     show(
@@ -373,6 +400,45 @@ export const etcdctl: Builtin = (args, context) => {
     context.write(2, `Error: unknown command "${words.join(" ")}" for "etcdctl"\n`);
     return 1;
   }
+  return 0;
+};
+
+/** Works on files only, so it also works while etcd is down: which is when it is needed. */
+export const etcdutl: Builtin = (args, context) => {
+  const words: string[] = [];
+  let dir = "default.etcd";
+  for (let i = 0; i < args.length; i++) {
+    const [, flag, inline] = /^(--[\w-]+)(?:=(.*))?$/.exec(args[i]!) ?? [];
+    if (!flag) words.push(args[i]!);
+    else if (flag === "--data-dir") dir = inline ?? args[++i] ?? "";
+    else if (flag === "--bump-revision") {
+      if (inline === undefined) i++;
+    } else if (flag !== "--mark-compacted") {
+      context.write(2, `Error: unknown flag: ${flag}\n`);
+      return 1;
+    }
+  }
+  const [group, verb, file] = words;
+  if (group !== "snapshot" || verb !== "restore" || !file) {
+    context.write(2, `Error: this etcdutl knows: snapshot restore <file> --data-dir <dir>\n`);
+    return 1;
+  }
+  const snapshot = context.file(file);
+  if (snapshot === null) {
+    context.write(2, `Error: open ${file}: no such file or directory\n`);
+    return 1;
+  }
+  const target = context.path(dir);
+  const data = `${target}/member/snap/db`;
+  if (context.files.read(data) !== null) {
+    context.write(2, `Error: data-dir "${dir}" not empty or could not be read\n`);
+    return 1;
+  }
+  context.files.write(data, snapshot);
+  context.write(
+    1,
+    `info\tsnapshot/v3_snapshot.go\trestored snapshot\t{"path": "${file}", "data-dir": "${target}"}\n`,
+  );
   return 0;
 };
 
