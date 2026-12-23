@@ -15,6 +15,7 @@ pub mod land;
 pub mod light;
 pub mod map;
 pub mod maths;
+pub mod now;
 pub mod places;
 pub mod plants;
 
@@ -24,12 +25,14 @@ use foes::Foes;
 use held::{Held, HeldState};
 use hero::Hero;
 use land::Land;
-use light::{Hour, Light};
+use light::{Glow, Hour, Light, Lights};
 use netplay::{
     Cue, Cues, Game, Input, Reader, Turn, Who, Writer,
     glam::Vec3,
     solid::{self, Field},
 };
+use now::{Near, Now};
+use places::{Bell, PlaceLamp, Spot};
 use plants::Plants;
 
 /// Bits of `Input::buttons` (`Button` in packages/longshadow-wasm).
@@ -38,10 +41,15 @@ pub mod button {
     pub const SPRINT: u16 = 2;
     pub const STRIKE: u16 = 4;
     pub const GUARD: u16 = 8;
+    /// Under water: dive.
     pub const DODGE: u16 = 16;
     pub const USE: u16 = 32;
+    /// Short: on and off, with `GUARD` thrown. Long: set down.
     pub const LAMP: u16 = 64;
+    /// In the air: opens. On the ground: plants it, or takes it back.
     pub const PARASOL: u16 = 128;
+    /// Keeps her eyes on a foe, or lets go.
+    pub const LOCK: u16 = 256;
 }
 
 /// What `Cue::kind` says (`CueKind`). `strength` and `dir` as noted; `seat` is 0 for Tam, 1 + index for a foe,
@@ -57,6 +65,24 @@ pub mod cue {
     /// Strength: the flag.
     pub const FLAG: u32 = 4;
     pub const SPLASH: u32 = 5;
+    /// Out of breath.
+    pub const TIRED: u32 = 6;
+    /// Strength: embers lost.
+    pub const HURT: u32 = 7;
+    pub const ROLL: u32 = 8;
+    /// Hands on rock: a hold, or an edge.
+    pub const GRIP: u32 = 9;
+    /// The parasol opens (1) or shuts (0).
+    pub const OPEN: u32 = 10;
+    /// Tools. Strength: how hard; of `LAMP` and `PLANT` 1 set down, 0 taken.
+    pub const STRIKE: u32 = 11;
+    pub const HIT: u32 = 12;
+    pub const LAMP: u32 = 13;
+    pub const PLANT: u32 = 14;
+    /// She is back at the lamp she last rested at.
+    pub const WAKE: u32 = 15;
+    /// A bell. Strength: its index in `Valley::bells`.
+    pub const BELL: u32 = 16;
 }
 
 /// `command` of the browser module: what menus and talks do to the world.
@@ -68,6 +94,8 @@ pub enum Command {
     TurnTo(Hour),
     /// To a place of `map::PLACES`: for stills, tests and the rest at a lamp.
     Warp(usize),
+    /// Light Tam's lamp or cover it.
+    Lamp(bool),
 }
 
 impl Command {
@@ -78,6 +106,7 @@ impl Command {
             1 => Self::ClearFlag(value.try_into().ok()?),
             2 => Self::TurnTo(Hour::from_u8(value.try_into().ok()?)?),
             3 => Self::Warp(value as usize),
+            4 => Self::Lamp(value != 0),
             _ => return None,
         })
     }
@@ -89,6 +118,9 @@ pub struct Valley {
     pub field: Field,
     pub plants: Plants,
     pub held: Vec<Held>,
+    pub lamps: Vec<PlaceLamp>,
+    pub bells: Vec<Bell>,
+    pub spots: Vec<Spot>,
 }
 
 impl Valley {
@@ -99,6 +131,9 @@ impl Valley {
         Self {
             field: Field::new(built.solids),
             held: built.held,
+            lamps: built.lamps,
+            bells: built.bells,
+            spots: built.spots,
             land,
             plants,
         }
@@ -106,8 +141,9 @@ impl Valley {
 
     /// Distance to land, walls and held things along the unit vector `dir`, at most `max`.
     pub fn ray(&self, world: Option<&World>, from: Vec3, dir: Vec3, max: f32) -> f32 {
-        let _ = world; // held things move: whoever makes them solid passes them in here
-        let wall = self.field.shapes().ray(from, dir, max, |_| false);
+        let near = world.map_or_else(Near::default, |w| Near::new(self, &w.held, from, max, None));
+        let shapes = self.field.shapes().with(near.solids());
+        let wall = shapes.ray(from, dir, max, |_| false);
         let max = wall.map_or(max, |h| h.t);
         self.land.ray(from, dir, max).unwrap_or(max)
     }
@@ -127,9 +163,50 @@ pub struct World {
     pub flags: Flags,
     pub held: HeldState,
     pub foes: Foes,
+    /// The bell that was struck in this tick, an index of `Valley::bells`.
+    pub rung: Option<u8>,
 }
 
 impl World {
+    /// Lamps, beams and what throws a shadow near Tam.
+    pub fn lights(&self, valley: &Valley) -> Lights {
+        const NEAR: f32 = 60.0;
+        let mut lights = Lights::default();
+        self.hero.light_up(&mut lights);
+        self.foes.light_up(&mut lights);
+        for lamp in &valley.lamps {
+            let burns = lamp.needs.is_none_or(|f| self.flags.get(f));
+            if burns && lamp.at.distance_squared(self.hero.pos) < NEAR * NEAR {
+                lights.add(Glow::lamp(lamp.at));
+            }
+        }
+        self.held.light_up(valley, self.hero.pos, &mut lights);
+        lights
+    }
+
+    /// A bell that the striker meets gives its hour.
+    fn ring(&mut self, valley: &Valley) {
+        self.rung = None;
+        let Some(blow) = self.hero.tools.blow else {
+            return;
+        };
+        for (i, bell) in valley.bells.iter().enumerate() {
+            if bell.at.distance(blow.at) > bell.reach + blow.reach
+                || !bell.needs.is_none_or(|f| self.flags.get(f))
+            {
+                continue;
+            }
+            self.rung = Some(i as u8);
+            if let Some(hour) = bell.hour {
+                self.flags.set(flags::BELLS + hour as u16, true);
+                self.flags.set(hour.flag(), true);
+            }
+            if let Some(flag) = bell.sets {
+                self.flags.set(flag, true);
+            }
+        }
+    }
+
     pub fn command(&mut self, valley: &Valley, command: Command) {
         match command {
             Command::SetFlag(flag) => self.flags.set(flag, true),
@@ -139,9 +216,12 @@ impl World {
                     self.light.turn(hour);
                 }
             }
+            Command::Lamp(on) => self.hero.lamp_on = on,
             Command::Warp(place) => {
                 if let Some(p) = map::PLACES.get(place) {
+                    let burns = self.hero.lamp_on;
                     self.hero = Hero::at(&valley.land, p.x, p.z);
+                    self.hero.lamp_on = burns;
                 }
             }
         }
@@ -150,7 +230,7 @@ impl World {
 
 impl Game for World {
     /// Also the version of a save: old ones are refused, so raise it only when `write` changes.
-    const VERSION: u16 = 301;
+    const VERSION: u16 = 303;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = Box<Valley>;
@@ -171,6 +251,7 @@ impl Game for World {
             flags,
             held: HeldState::default(),
             foes: Foes::default(),
+            rung: None,
         }
     }
 
@@ -184,11 +265,35 @@ impl Game for World {
 
     fn step(&mut self, valley: &Self::Level, turn: &Turn<'_, Self>) {
         self.light.step();
+        let before = self.held.clone();
+        let foes = self.foes;
+        let lights = self.lights(valley);
+        let World { hero, flags, .. } = self;
         self.held
-            .step(valley, &self.light, self.hero.lamp(), turn.tick);
-        self.hero.step(valley, turn.inputs[0]);
-        self.foes
-            .step(valley, &self.light, &mut self.hero, turn.tick);
+            .step(valley, &self.light, &lights, flags, hero.pos, turn.tick);
+        let now = Now {
+            valley,
+            light: &self.light,
+            lights: &lights,
+            foes: &foes,
+            flags: &self.flags,
+            near: &Near::new(valley, &self.held, self.hero.pos, 4.0, self.hero.on),
+            held: &self.held,
+            before: &before,
+            tick: turn.tick,
+        };
+        let deed = self.hero.step(&now, turn.inputs[0]);
+        self.foes.step(&now, &mut self.hero);
+        if let Some((mirror, way)) = deed.turn {
+            self.held.turn(mirror.into(), way);
+        }
+        if let Some(flag) = deed.clears {
+            self.flags.set(flag, false);
+        }
+        if let Some(flag) = deed.flag {
+            self.flags.set(flag, true);
+        }
+        self.ring(valley);
     }
     /// Never online.
     fn predict(&mut self, _: &Self::Level, _: usize, _: Input, _: u32) {}
@@ -211,21 +316,15 @@ impl Game for World {
             flags: Flags::read(r)?,
             held: HeldState::read(r)?,
             foes: Foes::default(),
+            rung: None,
         })
     }
 
     fn pos(&self, _: usize) -> Vec3 {
         self.hero.pos
     }
-    fn drive(&self, _: &Self::Level, (): &mut Self::Bots, _: usize, _: u32) -> Input {
-        // For the soak test: ahead in slow turns, with a jump now and then.
-        let near = (self.hero.pos.x * 3.0) as i32;
-        Input {
-            y: 127,
-            yaw: (self.hero.since as u32 * 11 + near.unsigned_abs() * 7) as u16,
-            buttons: if near % 9 == 0 { button::JUMP } else { 0 },
-            ..Input::default()
-        }
+    fn drive(&self, valley: &Self::Level, (): &mut Self::Bots, _: usize, _: u32) -> Input {
+        hero::bot::wander(self, valley)
     }
     fn bot_name(_: usize) -> &'static str {
         ""
@@ -244,6 +343,10 @@ impl Game for World {
         hero::cues(&old.hero, &new.hero, &mut push);
         if new.light.turning() && !old.light.turning() {
             push(cue::TURN, 255, new.hero.pos, f32::from(new.light.to as u8));
+        }
+        if let Some(bell) = new.rung {
+            let hero = new.hero.pos;
+            push(cue::BELL, 255, hero, f32::from(bell));
         }
         for flag in new.flags.new_since(&old.flags) {
             push(cue::FLAG, 255, new.hero.pos, f32::from(flag));

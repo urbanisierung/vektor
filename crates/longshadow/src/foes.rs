@@ -1,6 +1,6 @@
 //! The wardens. None yet: this is the shape of their state, which the picture already reads.
 
-use crate::{Valley, hero::Hero, light::Light};
+use crate::{hero::Hero, now::Now};
 use netplay::glam::Vec3;
 
 pub const MAX_FOES: usize = 24;
@@ -37,5 +37,9 @@ pub struct Foe {
 pub struct Foes(pub [Foe; MAX_FOES]);
 
 impl Foes {
-    pub fn step(&mut self, _: &Valley, _: &Light, _: &mut Hero, _: u32) {}
+    /// Lamps that they carry: call `lights.add(Glow::lamp(p))` for each near one.
+    pub fn light_up(&self, _: &mut crate::light::Lights) {}
+
+    /// `Now::lit` tells what is held, `Now::shapes` and `Now::feel` what is in the way.
+    pub fn step(&mut self, _: &Now<'_>, _: &mut Hero) {}
 }

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { loadSim } from "@vektor/shell";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import {
   CommandKind,
   Flag,
@@ -15,6 +15,9 @@ import {
   Place,
   World,
 } from "./index";
+
+// Every test shapes the whole valley, beside the Rust tests in CI.
+vi.setConfig({ testTimeout: 30_000 });
 
 const file = (path: string) => new URL(path, import.meta.url);
 const load = async () => loadSim(await readFile(file("../dist/sim.wasm")), LAYOUT);
@@ -69,4 +72,4 @@ test("the browser computes the same bits as native code", async () => {
   const soak = file("../../../target/release/examples/longshadow_soak");
   const native = execFileSync(fileURLToPath(soak), ["1800"], { encoding: "utf8" });
   expect((await load()).soakHash(1800)).toBe(Number(native));
-}, 30_000);
+});

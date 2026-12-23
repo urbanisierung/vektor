@@ -2,6 +2,7 @@ import type { Engine, MaterialId, MeshData } from "@vektor/engine";
 import { Mesher } from "@vektor/shell";
 import { PLANT_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import type { Part } from "../game";
+import { streamMeshes } from "./water";
 
 /** By `Cover`, linear. */
 const COLORS = [
@@ -13,6 +14,12 @@ const COLORS = [
   [0.42, 0.48, 0.55],
   [0.3, 0.24, 0.16],
   [0.75, 0.78, 0.82],
+  [0.66, 0.64, 0.57],
+  [0.3, 0.29, 0.26],
+  [0.31, 0.28, 0.24],
+  [0.27, 0.11, 0.06],
+  [0.2, 0.18, 0.07],
+  [0.08, 0.11, 0.035],
 ] as const;
 
 const turn = (m: Mesher, profile: [number, number][], n: number) =>
@@ -140,8 +147,12 @@ export function createLand(engine: Engine, valley: Valley): Part {
     engine.addBatch({ mesh: engine.addMesh(crown), material, transforms, instances });
   });
 
-  // `LAKE` and `SEA_LEVEL` in crates/longshadow/src/map.rs.
+  // `LAKE`, `TARN` and `SEA_LEVEL` in crates/longshadow/src/map.rs.
   engine.addWater({ mesh: sheet(-840, -65, -362, 285, 28), kind: "still" });
+  engine.addWater({ mesh: sheet(332, -616, 488, -504, 214), kind: "still" });
+  const { rivers, falls } = streamMeshes(valley.streams);
+  for (const mesh of rivers) engine.addWater({ mesh, kind: "river" });
+  for (const mesh of falls) engine.addWater({ mesh, kind: "fall" });
   engine.addWater({ mesh: sheet(-6000, 600, 6000, 9000, 0), kind: "sea" });
   return { update() {} };
 }

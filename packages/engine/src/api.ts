@@ -171,6 +171,8 @@ export interface Character {
    * the last ones for motion.
    */
   readonly matrices: Float32Array<ArrayBuffer>;
+  /** Bend only every `rate`-th frame, for those far away. Default 1. */
+  rate?: number;
 }
 
 /**
@@ -428,8 +430,16 @@ export interface Stats {
   rooms: number;
   /** Lights that can reach what is drawn. The others cost nothing. */
   lamps: number;
+  /** Triangles sent to the main view after culling, a few frames old. */
+  triangles: number;
   /** GPU milliseconds per label, empty without timestamp-query. */
   gpu: Map<string, number>;
+  /** GPU milliseconds per label of the newest frame read back, not smoothed, without passes that did not run. */
+  gpuFrame: Map<string, number>;
+  /** Counts up with every frame read back. */
+  gpuFrames: number;
+  /** From its first pass to its last, ms. */
+  gpuSpan: number;
 }
 
 export interface Engine {
@@ -467,7 +477,11 @@ export interface Engine {
   setGrass(grass: GrassDesc | null): void;
   addWater(water: WaterDesc): Water;
   addSkin(skin: SkinDesc): SkinId;
-  addCharacter(skin: SkinId, material: MaterialId): Character;
+  /**
+   * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
+   * same `skin` it also shares the bent vertices: another material over the same shape.
+   */
+  addCharacter(skin: SkinId, material: MaterialId, like?: Character): Character;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */

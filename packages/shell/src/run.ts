@@ -41,6 +41,8 @@ export interface GameParts {
   update(frame: GameFrame): void;
   /** Fills in the player's controls. Not called while paused. */
   controls(out: Controls): void;
+  /** Takes the place of `?stats`, for a speed test: the resolution then stays as it is. */
+  bench?: Overlay;
 }
 
 export interface GameSetup {
@@ -162,14 +164,15 @@ async function start(setup: GameSetup): Promise<void> {
     ? null
     : createOnline(sim, session, params.get("server") || setup.socket);
   const scaling =
-    params.has("scale") || params.has("fixed")
+    parts.bench || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
           engine.context.quality.renderScale,
           engine.setRenderScale,
           await displayInterval(),
         );
-  if (params.has("stats")) overlay = (await import("./stats")).showStats();
+  overlay = parts.bench;
+  if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
   const loop = (now: number): void => {

@@ -14,6 +14,7 @@ import {
 import { lookAt, mat4, multiply, perspective } from "../math";
 import brdfShader from "./brdf.wgsl?raw";
 import { createCuller, createRejectedReadback } from "./cull";
+import { CLUSTER_TRIANGLES } from "./meshlets";
 import { BatchFlag, createGeometry } from "./geometry";
 import glassShader from "./glass.wgsl?raw";
 import { type GlobalsView } from "./globals";
@@ -65,7 +66,11 @@ export function createScene(
   const pyramid = createPyramid(ctx);
   const list = culler.createOccludedList("main view", pyramid);
   const glassList = culler.createDrawList("glass", { maxViews: 1 });
-  const rejected = createRejectedReadback(device, (count) => (stats.culled = count));
+  const rejected = createRejectedReadback(device, (count, clusters) => {
+    stats.culled = count;
+    // An upper limit: the last cluster of a mesh is padded with degenerate triangles.
+    stats.triangles = clusters * CLUSTER_TRIANGLES;
+  });
   const view = mat4();
   const proj = mat4();
   const viewProj = mat4();

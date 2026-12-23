@@ -1,4 +1,6 @@
 // Pass timings through timestamp-query. Without the feature every call is a no-op.
+import { type Stats } from "../api";
+
 const PAIRS = 48;
 const RING = 3;
 const SMOOTHING = 0.1;
@@ -14,7 +16,11 @@ export interface Timestamps {
   destroy(): void;
 }
 
-export function createTimestamps(device: GPUDevice, ms: Map<string, number>): Timestamps {
+export function createTimestamps(
+  device: GPUDevice,
+  stats: Pick<Stats, "gpu" | "gpuFrame" | "gpuFrames" | "gpuSpan">,
+): Timestamps {
+  const { gpu: ms, gpuFrame } = stats;
   if (!device.features.has("timestamp-query")) {
     return { pass: () => NONE, resolve() {}, read() {}, destroy() {} };
   }
@@ -45,16 +51,27 @@ export function createTimestamps(device: GPUDevice, ms: Map<string, number>): Ti
       done(): void {
         if (destroyed) return;
         const times = new BigUint64Array(buffer.getMappedRange());
+        let first = 0n;
+        let last = 0n;
+        let spanned = false;
         labels.forEach((label, i) => {
           const begin = times[i * 2] ?? 0n;
           const end = times[i * 2 + 1] ?? 0n;
           // A pass that did not run took no time; without this its old value would stay for ever.
           const ran = entry.used[i] === 1;
+          if (ran && end >= begin) {
+            gpuFrame.set(label, Number(end - begin) / 1e6);
+            if (!spanned || begin < first) first = begin;
+            if (!spanned || end > last) last = end;
+            spanned = true;
+          } else gpuFrame.delete(label);
           if (ran ? end < begin : !ms.has(label)) return;
           const now = ran ? Number(end - begin) / 1e6 : 0;
-          const last = ms.get(label) ?? now;
-          ms.set(label, last + (now - last) * SMOOTHING);
+          const before = ms.get(label) ?? now;
+          ms.set(label, before + (now - before) * SMOOTHING);
         });
+        stats.gpuSpan = Number(last - first) / 1e6;
+        stats.gpuFrames++;
         buffer.unmap();
         entry.busy = false;
       },
