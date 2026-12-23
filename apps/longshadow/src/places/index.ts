@@ -10,9 +10,11 @@ import {
 } from "@vektor/longshadow-wasm";
 import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
+import { createBurn } from "./burn";
 import { createHeld } from "./kit/east";
 import { thingMatrix } from "./matrix";
 import { createNeedle } from "./needle";
+import { createStair } from "./stair";
 
 const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
   [SolidKind.stone]: [0.3, 0.28, 0.25],
@@ -29,6 +31,8 @@ const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
  */
 const FINISHED: Readonly<Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>> = {
   [Place.needle]: createNeedle,
+  [Place.burn]: createBurn,
+  [Place.stair]: createStair,
 };
 
 const plain = (place: number): boolean => !(place in FINISHED);
