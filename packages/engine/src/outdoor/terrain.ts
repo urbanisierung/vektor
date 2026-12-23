@@ -525,6 +525,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     late: undefined as GPUBindGroup | undefined,
   };
   let pyramidVersion = -1;
+  let pyramidSeen: Pyramid | undefined;
   let earlyCull: GPUBindGroup | undefined;
   let lateCull: GPUBindGroup | undefined;
   let bakedWith: GPUBindGroup | undefined; // the material textures in the map
@@ -593,6 +594,8 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     cull(frame, view) {
       if (!made) return;
       refresh();
+      // A resize has destroyed the pyramid these groups hold: without them until `cullLate` has the new one.
+      if (pyramidSeen && pyramidSeen.version !== pyramidVersion) earlyCull = lateCull = undefined;
       if (
         !baked ||
         bakedWith !== scene.materialGroup ||
@@ -627,6 +630,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     },
     cullLate(frame, pyramid: Pyramid) {
       if (!made) return;
+      pyramidSeen = pyramid;
       if (pyramidVersion !== pyramid.version || !earlyCull) {
         pyramidVersion = pyramid.version;
         earlyCull = made.early.cullGroup(made.retest, pyramid.view);
