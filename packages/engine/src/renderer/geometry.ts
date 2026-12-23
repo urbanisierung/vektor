@@ -97,6 +97,29 @@ export function writePieces(
   return { data, count };
 }
 
+/** Grows `out` (min, max) by the box `min`..`max` under the matrix at `m[o]`; all zeros is nothing. */
+export function growBox(
+  out: Float32Array,
+  m: ArrayLike<number>,
+  o: number,
+  min: ArrayLike<number>,
+  max: ArrayLike<number>,
+): void {
+  if (m[o + 15] === 0) return;
+  for (let axis = 0; axis < 3; axis++) {
+    let low = m[o + 12 + axis]!;
+    let high = low;
+    for (let c = 0; c < 3; c++) {
+      const a = m[o + c * 4 + axis]! * min[c]!;
+      const b = m[o + c * 4 + axis]! * max[c]!;
+      low += Math.min(a, b);
+      high += Math.max(a, b);
+    }
+    out[axis] = Math.min(out[axis]!, low);
+    out[axis + 3] = Math.max(out[axis + 3]!, high);
+  }
+}
+
 export type Geometry = ReturnType<typeof createGeometry>;
 
 export function createGeometry(device: GPUDevice) {
@@ -140,11 +163,22 @@ export function createGeometry(device: GPUDevice) {
     return at;
   };
 
-  const meshes: { clusterAt: number; clusterCount: number }[] = [];
+  interface Mesh {
+    clusterAt: number;
+    clusterCount: number;
+    min: readonly number[];
+    max: readonly number[];
+  }
+  const meshes: Mesh[] = [];
   const opacities: number[] = [];
   const histories: (() => void)[] = [];
-  const spans = new WeakMap<Transforms, { at: number; size: number; isStatic: () => boolean }>();
+  const spans = new WeakMap<
+    Transforms,
+    { at: number; size: number; isStatic: () => boolean; matrices: Readonly<Float32Array> }
+  >();
   interface Drawn extends PieceSource {
+    mesh: Mesh;
+    matrices: Readonly<Float32Array>;
     handle: Batch;
     opacity: number;
     castsShadow: boolean;
@@ -192,7 +226,7 @@ export function createGeometry(device: GPUDevice) {
     },
 
     addMesh(data: MeshData): MeshId {
-      const { indices, clusters, count } = buildMeshlets(data);
+      const { indices, clusters, count, min, max } = buildMeshlets(data);
       const vertexAt = allocWords(data.vertices.length);
       const indexAt = allocWords(indices.length);
       const clusterAt = allocWords(count * CLUSTER_FLOATS);
@@ -204,7 +238,7 @@ export function createGeometry(device: GPUDevice) {
       device.queue.writeBuffer(geometry, vertexAt * 4, data.vertices);
       device.queue.writeBuffer(geometry, indexAt * 4, indices);
       device.queue.writeBuffer(geometry, clusterAt * 4, records);
-      meshes.push({ clusterAt, clusterCount: count });
+      meshes.push({ clusterAt, clusterCount: count, min, max });
       return (meshes.length - 1) as MeshId;
     },
 
@@ -256,7 +290,12 @@ export function createGeometry(device: GPUDevice) {
           if (was && !history.isStatic()) stale = true;
         },
       };
-      spans.set(made, { at, size, isStatic: history.isStatic });
+      spans.set(made, {
+        at,
+        size,
+        isStatic: history.isStatic,
+        matrices: history.current,
+      });
       return made;
     },
 
@@ -271,7 +310,10 @@ export function createGeometry(device: GPUDevice) {
       }
       const handle: Batch = { visible: true };
       batches.push({
-        ...mesh,
+        clusterAt: mesh.clusterAt,
+        clusterCount: mesh.clusterCount,
+        mesh,
+        matrices: span.matrices,
         handle,
         transformAt: span.at,
         instances: desc.instances.slice(),
@@ -283,6 +325,16 @@ export function createGeometry(device: GPUDevice) {
       });
       stale = true;
       return handle;
+    },
+
+    /** The box around the opaque static shadow casters, min then max. Empty: min above max. */
+    staticBounds(out: Float32Array): void {
+      out.fill(Infinity, 0, 3);
+      out.fill(-Infinity, 3, 6);
+      for (const b of batches) {
+        if (!b.handle.visible || !b.castsShadow || b.opacity < 1 || !b.moved()) continue;
+        for (const i of b.instances) growBox(out, b.matrices, i * 16, b.mesh.min, b.mesh.max);
+      }
     },
 
     /** Once per frame, before culling: uploads whatever changed. */

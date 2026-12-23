@@ -45,10 +45,31 @@ fn probe_lookup(p: vec3f, r: vec3f, lod: f32) -> vec4f {
 // Radiance arriving from direction r at a surface of this roughness.
 fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {
   let found = probe_lookup(p, r, rough * probe_set.rough_lod);
-  return found.rgb + g.ambient * (1.0 - found.a);
+  if day.sky == 0.0 {
+    return found.rgb + g.ambient * (1.0 - found.a);
+  }
+  if found.a >= 1.0 {
+    return found.rgb;
+  }
+  var open = sky_radiance(r, rough);
+  if day.volume_on > 0.0 {
+    // Under a roof the sky is not what a surface mirrors: scale it to the light that does arrive.
+    let here = dot(indirect_light(p, r), vec3f(0.333));
+    open *= min(here / max(dot(sky_irradiance(r), vec3f(0.333)), 1e-5), 1.0);
+  }
+  return found.rgb + open * (1.0 - found.a);
 }
 
-// Indirect diffuse light (irradiance / PI) on a surface facing n. The ambient colour is its floor.
+// Indirect diffuse light (irradiance / PI) on a surface facing n. Without a sky the ambient colour is
+// its floor.
 fn environment_irradiance(p: vec3f, n: vec3f) -> vec3f {
-  return g.ambient + probe_lookup(p, n, probe_set.rough_lod + 1.0).rgb;
+  if day.sky == 0.0 {
+    return g.ambient + probe_lookup(p, n, probe_set.rough_lod + 1.0).rgb;
+  }
+  let near = volume_irradiance(p, n);
+  if near.a >= 1.0 {
+    return near.rgb;
+  }
+  let found = probe_lookup(p, n, probe_set.rough_lod + 1.0);
+  return mix(found.rgb + ambient_light(n) * (1.0 - found.a), near.rgb, near.a);
 }

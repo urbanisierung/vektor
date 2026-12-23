@@ -1,0 +1,24 @@
+import { describe, expect, test } from "vite-plus/test";
+import { filteredMips } from "./prefilter";
+import { BAKE_FRAMES, bakedFaces, skySizes } from "./sky";
+
+describe("sky", () => {
+  test("a later bake covers every face once", () => {
+    for (const steps of [1, BAKE_FRAMES]) {
+      const faces: number[] = [];
+      for (let step = 0; step < steps; step++) {
+        const [from, to] = bakedFaces(step, steps);
+        for (let face = from; face < to; face++) faces.push(face);
+      }
+      expect(faces).toEqual([0, 1, 2, 3, 4, 5]);
+    }
+  });
+
+  test("the filtered cube is a mip of the visible one, down to 4 texels", () => {
+    for (const tier of ["low", "medium", "high", "ultra"] as const) {
+      const { face, filtered } = skySizes(tier);
+      expect(Number.isInteger(Math.log2(face / filtered))).toBe(true);
+      expect(filtered >> (filteredMips(filtered) - 1)).toBe(4);
+    }
+  });
+});
