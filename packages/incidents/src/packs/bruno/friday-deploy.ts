@@ -843,7 +843,7 @@ export const FRIDAY_DEPLOY: Incident = {
   postmortem: {
     cause:
       "A release with eight tiny changes on a Friday, reviewed in 0.3 seconds by an employee who left in 2021. The pipeline read every repair as permission to continue.",
-    impact: "Console down four times. One lawyer moved to tears, by shade 3,012.",
+    impact: "Console down three times. One lawyer moved to tears, by shade 3,012.",
     luck: "The old pods stayed up whenever nobody had made it “cleaner”. Bob's policy has a section 7b.",
     actions: [
       "Connect the emergency brake",
