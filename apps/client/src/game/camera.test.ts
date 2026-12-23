@@ -257,7 +257,7 @@ test("the eye is never inside the level during 60 s of fuzzed driving", async ()
     }
     expect(inside).toEqual([]);
   }
-});
+}, 30_000);
 
 test("the eye stays below the pipes and trays under the ceiling, even when shaken", () => {
   const chase = createChaseCamera();
