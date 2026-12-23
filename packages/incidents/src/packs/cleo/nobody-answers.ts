@@ -831,7 +831,7 @@ export const NOBODY_ANSWERS: Incident = {
       ],
       solved: [
         gertrud(
-          "Dear young person, the toast is golden. It is 9:40. Breakfast was at seven. Regards, Gertrud",
+          "Dear young person, the toast is golden. Breakfast was at seven. I have noted the time. Regards, Gertrud",
         ),
         dana("The apology page was mine. It was going to say sorry. I forgot the page. Sorry.", 5),
         rye(
@@ -1019,8 +1019,7 @@ export const NOBODY_ANSWERS: Incident = {
   postmortem: {
     cause:
       "Nine harmless changes in one evening, each made by somebody who then went home, all approved in 41 seconds by the same person. By you.",
-    impact:
-      "No console from 7:00 to 11:20. One apology without a page. One Grandma without breakfast.",
+    impact: "No console since 7:00. One apology without a page. One Grandma without breakfast.",
     luck: "The night porter writes everything down.",
     actions: [
       "Read a change before approving it. Aloud, if it is short",

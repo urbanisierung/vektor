@@ -30,6 +30,21 @@ const SETUP: readonly Change[] = [
   }),
   right("release-train", "argocd", "argocd"),
   right("release-train", "argocd", "console"),
+  // By hand since Kevin: nothing puts it back, so what is edited stays.
+  {
+    patch: "console/secret/console-secrets",
+    merge: {
+      metadata: {
+        ownerReferences: null,
+        labels: { "reconcile.external-secrets.io/managed": null },
+        annotations: {
+          "reconcile.external-secrets.io/data-hash": null,
+          note: "ExternalSecret deleted. it kept putting my passwords back. edit by hand. - w.",
+        },
+      },
+    },
+  },
+  { delete: "console/externalsecret/console-secrets" },
 ];
 
 const BOOK = "The Friday Deployer's Prayer Book";
@@ -69,7 +84,7 @@ export const FRIDAY_PAGES: readonly Page[] = [
     tier: 2,
     place: "vault",
     skills: ["secret", "output-jsonpath"],
-    text: "Read one value of a Secret in plain text:\n\n`kubectl get secret console-secrets -n console -o jsonpath='{.data.DB_PASSWORD}' | base64 -d`\n\n`echo` ends its line with an invisible line break. `echo secret | base64` therefore encodes a password of seven characters, the last of which nobody can see, type or forgive. Count them by adding `| wc -c` to the command above, then count on your fingers.\n\nEncode without the line break: `echo -n secret | base64`. Put the result into the Secret with `kubectl edit secret console-secrets -n console`. Pods read their environment only when they start, so follow up with `kubectl rollout restart deployment/console-backend -n console`.",
+    text: "Read one value of a Secret in plain text:\n\n`kubectl get secret console-secrets -n console -o jsonpath='{.data.DB_PASSWORD}' | base64 -d`\n\n`echo` ends its line with an invisible line break. `echo secret | base64` therefore encodes a password of seven characters, the last of which nobody can see, type or forgive. Count them by adding `| wc -c` to the command above, then count on your fingers.\n\n`console-secrets` in `console` has no ExternalSecret: Kevin deleted it because it “kept putting his passwords back”. An edit by hand stays. `kubectl get externalsecret -n console` shows who is left.\n\nEncode without the line break: `echo -n secret | base64`. Put the result into the Secret with `kubectl edit secret console-secrets -n console`. Pods read their environment only when they start, so follow up with `kubectl rollout restart deployment/console-backend -n console`.",
   },
   {
     id: "friday-probes",
@@ -347,7 +362,7 @@ export const FRIDAY_DEPLOY: Incident = {
       teaches: ["secret", "output-jsonpath"],
       pages: ["friday-base64"],
       hints: [
-        "The database refuses the password. The post-it on the fridge says that it never changed. Both are right.",
+        "The database refuses the password. The post-it on the vault door has the right one. The Secret has something that looks exactly like it.",
         "Decode the password from the Secret and count its characters with `wc -c`. `butter-side-up` has 14.",
         "`echo -n butter-side-up | base64`, put that into `console-secrets` with `kubectl edit secret`, then `kubectl rollout restart deployment/console-backend -n console`.",
       ],
@@ -379,7 +394,7 @@ export const FRIDAY_DEPLOY: Incident = {
           kind: "postit",
           place: "vault",
           where: "on the vault door, below a cleaner rectangle where another post-it was",
-          text: "DB password: butter-side-up\n(14 letters. NOT 15. ask me how I know)",
+          text: "DB password: butter-side-up\n(14 characters. NOT 15. ask me how I know)",
         },
         {
           id: "friday-rotation",

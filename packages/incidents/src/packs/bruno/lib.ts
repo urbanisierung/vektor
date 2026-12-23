@@ -1,5 +1,5 @@
 /** Small helpers for the images that only Bruno's incidents have. */
-import { type App, APPS, type Container, type Output, type Ref, START } from "@vektor/cluster";
+import { type App, APPS, type Container, type Output, type Ref, stamp } from "@vektor/cluster";
 import type { Change } from "../../format";
 
 export type Tagged = App & { tags?: readonly string[] };
@@ -10,8 +10,6 @@ export function usual(image: string): Tagged {
   if (!found) throw new Error(`no app for ${image}`);
   return found;
 }
-
-const stamp = (c: Container): string => new Date(START + c.now * 1000).toISOString();
 
 export type Level = "INFO" | "WARN" | "ERROR";
 /** slog's JSON, as the other Go programs of the company write it. */

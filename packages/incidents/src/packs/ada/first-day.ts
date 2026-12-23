@@ -163,9 +163,9 @@ export const FIRST_DAY: Incident = {
           kind: "letter",
           place: "console",
           where: "taped to the empty mailer pod",
-          text: "SWITCHED OFF (idle at 3 a.m.)\nmailer ................. €3.10\nthe robot .............. €11.00\n“coredns” .............. €0.80\nStatus: in progress. - U. Pfennig",
+          text: "SWITCHED OFF (idle at 3 a.m.)\nmailer ................. €3.10\nthe robot .............. €11.00\nStatus: in progress. - U. Pfennig",
           inspect:
-            "Three rows. The first one has a tick next to it. The other two have a date: today.",
+            "Two rows. The first one has a tick next to it. The other one has a date: today.",
         },
       ],
     },
@@ -505,6 +505,7 @@ export const FIRST_DAY: Incident = {
             metadata: {
               name: "kevin-debug",
               namespace: "console",
+              creationTimestamp: "2021-11-26T14:07:00Z",
               labels: { app: "console-backend", owner: "kevin", "delete-after": "2021-11-26" },
               annotations: { note: "only for this afternoon. - w." },
             },
