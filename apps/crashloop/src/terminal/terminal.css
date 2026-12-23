@@ -8,6 +8,19 @@
   overflow: hidden;
   background: #0a0e12;
   pointer-events: auto;
+  z-index: 5;
+}
+/* The handbook or the phone lies next to it. */
+#hud.with-side .machine {
+  right: calc(400px + 2.5rem);
+  left: 1.2rem;
+}
+.machine[data-machine="legacy"] {
+  border-color: #1f5a2c;
+  border-radius: 26px;
+}
+.machine[data-machine="legacy"] .bodies {
+  background: radial-gradient(ellipse at center, #06170a 40%, #020602);
 }
 .machine header {
   display: flex;
@@ -18,8 +31,15 @@
   font-size: 13px;
 }
 .machine header span:first-child {
-  flex: 1;
   font-weight: 650;
+}
+.machine header .note {
+  flex: 1;
+  overflow: hidden;
+  color: #ffb4ac;
+  font-family: var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .machine .loading {
   color: #f0c869;
@@ -40,6 +60,9 @@
   flex: 1;
   min-height: 0;
   padding: 0.4rem;
+}
+.machine .editor header span {
+  flex: 1;
 }
 .machine .editor {
   position: absolute;

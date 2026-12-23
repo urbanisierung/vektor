@@ -162,6 +162,16 @@ export const TOAST_DAY: Incident = {
       channel: "toast-day",
       after: 5,
     },
+    {
+      who: "helga",
+      text: "Good morning, dear! You have ticked nine of ten points. Nobody has ever found out what number ten is. Perhaps it is today! 🌷",
+      after: 5,
+    },
+    {
+      who: "olaf",
+      text: "23:58. Mr Kern out. Whistling. 23:59. I made a note of the whistling.",
+      after: 5,
+    },
   ],
   problems: [
     {
@@ -313,6 +323,16 @@ export const TOAST_DAY: Incident = {
           text: "It fixed all my improvements in ten seconds. I learned: the robot was right. 🤝",
         },
         { who: "priya", text: "the operator does not undo your work. it does its own" },
+        {
+          who: "marvin",
+          text: "And it really WAS me this time! I checked before I confessed!",
+          after: 4,
+        },
+        {
+          who: "rye",
+          text: "The kid did it. I said so in every case since Thursday. Statistically I am a genius.",
+          after: 5,
+        },
       ],
       props: [
         {
@@ -354,7 +374,8 @@ export const TOAST_DAY: Incident = {
               name: "ute-says-seven",
               namespace: "loaf-megacorp",
               annotations: {
-                reason: "Seven pods. I have counted them. Each costs EUR 41.20. - U. Pfennig",
+                reason:
+                  "Form 27a. Seven pods. I have counted them. Each costs EUR 41.20. - U. Pfennig",
               },
             },
             spec: { hard: { pods: "7" } },
@@ -455,7 +476,7 @@ export const TOAST_DAY: Incident = {
           kind: "letter",
           place: "customers",
           where: "taped to the glass door of the MegaCorp suite",
-          text: "To whom it may concern:\nThis suite may contain SEVEN (7) pods.\nI have counted them.\nU. Pfennig, Finance",
+          text: "To whom it may concern:\nThis suite may contain SEVEN (7) pods.\nForm 27a, stamped. (For nodes: 27b.)\nU. Pfennig, Finance",
         },
         {
           id: "td-stopwatch",
@@ -570,6 +591,11 @@ export const TOAST_DAY: Incident = {
         },
         { who: "priya", text: "requests are a reservation, not an appetite. brb", after: 9 },
         { who: "botty", text: "As a fellow AI I stand with the agents. It is DNS. 👍", after: 8 },
+        {
+          who: "priya",
+          text: "we have had two of these already. this one has middle management",
+          after: 7,
+        },
       ],
       solved: [
         { who: "chad", text: "Team, AI phase one is COMPLETE. Learnings: many." },
@@ -702,9 +728,17 @@ export const TOAST_DAY: Incident = {
           text: "You have 4,117 new messages! All of them are from us. 👍",
           after: 7,
         },
+        {
+          who: "priya",
+          text: "did we not have exactly this with the reminders? same yaml, new balloons",
+          after: 7,
+        },
       ],
       solved: [
-        { who: "marvin", text: "I learned: `* * * * *` does not mean five stars. ⭐" },
+        {
+          who: "marvin",
+          text: "I learned: a minute is much shorter than it feels when you are writing the greeting!",
+        },
         {
           who: "gertrud",
           text: "Dear young person, it is quiet now. I will keep the nicest one. Regards, Gertrud",
@@ -725,7 +759,7 @@ export const TOAST_DAY: Incident = {
           kind: "postit",
           place: "platform",
           where: "on the conveyor's control panel",
-          text: "schedule: * * * * *\n(five stars!!! best quality)\n- M. Kern",
+          text: "every minute, so that nobody\nfeels forgotten!! 💛\n- Marvin",
         },
       ],
     },
@@ -799,6 +833,16 @@ export const TOAST_DAY: Incident = {
         {
           who: "botty",
           text: "No events were found. That is good news! No events means no problems. 👍",
+          after: 8,
+        },
+        {
+          who: "olaf",
+          text: "07:51. A pod asked me for a seat. I am the porter. I offered it mine.",
+          after: 8,
+        },
+        {
+          who: "rye",
+          text: "No event. No witness. No reason given. I have been married like that.",
           after: 8,
         },
       ],
@@ -979,16 +1023,20 @@ export const TOAST_DAY: Incident = {
       chatter: [
         {
           who: "marvin",
-          text: "Bob said security is everybody's job so I moved etcd to a SECRET port! Nobody will guess it!",
+          text: "Bob did it with 8081, so I moved etcd to a SECRET port, too! Nobody will guess it!",
         },
-        { who: "bob", text: "The API server did not guess it.", after: 6 },
+        {
+          who: "bob",
+          text: "*sigh* I did do it with 8081. It took the console down. That was the part to learn from.",
+          after: 6,
+        },
         { who: "botty", text: "I cannot reach the cluster. I feel lighter. 👍", after: 8 },
         { who: "ute", text: "Is this the moment at which it costs nothing?", after: 8 },
       ],
       solved: [
         {
           who: "bob",
-          text: "Marvin. A secret that breaks everything when it is kept is not a secret. It is a trap.",
+          text: "A secret that breaks everything when it is kept is not a secret. It is a trap. I had to learn it, too. On a Thursday.",
           after: 4,
         },
         {
@@ -1080,6 +1128,16 @@ export const TOAST_DAY: Incident = {
           after: 8,
         },
         { who: "chad", text: "Is the silence on purpose? Very bold. Very minimal.", after: 8 },
+        {
+          who: "rye",
+          text: "The victim: everything. The suspects: gone as well. The perfect crime. I cannot even send an invoice.",
+          after: 8,
+        },
+        {
+          who: "olaf",
+          text: "08:24. The visitors' book is on paper. Everybody is still in it.",
+          after: 8,
+        },
       ],
       solved: [
         {
@@ -1095,6 +1153,11 @@ export const TOAST_DAY: Incident = {
         {
           who: "ute",
           text: "What does the toastmaster cost per month? No. Do not tell me. Leave it on.",
+          after: 5,
+        },
+        {
+          who: "olaf",
+          text: "Every night, 02:55. A person with a thermos. I always wrote it down. Nobody ever asked me.",
           after: 5,
         },
       ],
@@ -1216,6 +1279,11 @@ export const TOAST_DAY: Incident = {
         },
         { who: "chad", text: "Landed! How was it? Did everything toast?", after: 8 },
         { who: "dana", text: "yes. everything toasted.", after: 5 },
+        {
+          who: "rye",
+          text: "I solved this case at 07:15. I forgot to say so. It will be on the bill, twice.",
+          after: 5,
+        },
       ],
       props: [
         {
@@ -1313,6 +1381,11 @@ export const TOAST_DAY: Incident = {
           after: 5,
         },
         { who: "ute", text: "€18.40. I will not be asking any questions.", after: 5 },
+        {
+          who: "olaf",
+          text: "09:04. Donuts, twelve. In. 09:05. Donuts, eleven. I do not say what I think.",
+          after: 5,
+        },
       ],
       props: [
         {
@@ -1356,8 +1429,23 @@ export const TOAST_DAY: Incident = {
       after: 6,
     },
     {
+      who: "rye",
+      text: "My final report. Page one: “It was the new one.” Page two: “Who fixed it.” I always read the pages separately.",
+      after: 5,
+    },
+    {
+      who: "helga",
+      text: "The badge printer has just started by itself, dear. It no longer says VISITOR. It says ENGINEER / BAKER. I think it means both. 🌷",
+      after: 6,
+    },
+    {
+      who: "helga",
+      text: "And somebody has slipped a sheet under my door. It is Kevin's onboarding checklist. Version 2.",
+      after: 6,
+    },
+    {
       who: "kevin",
-      text: "commit 1987: “fix schedule. thank you. sorry about february. – w.”",
+      text: "commit 1987: “fix schedule. sorry about february. add point 10: stay. – w.”",
       after: 8,
     },
   ],
@@ -1376,6 +1464,32 @@ export const TOAST_DAY: Incident = {
     ],
   },
   props: [
+    {
+      id: "td-sticker",
+      kind: "sticker",
+      place: "legacy",
+      where: "on the side of the toastmaster-2000, freshly stuck on, a little crooked",
+      text: "INSPECTED ✓",
+      inspect:
+        "Somebody has picked it up from the floor and put it on after all. The machine hums a little lower.",
+    },
+    {
+      id: "td-chairs",
+      kind: "thing",
+      place: "warroom",
+      where: "in a row along the wall",
+      inspect:
+        "Eleven folding chairs, reserved. On a twelfth, further back, lies a cushion: “Gertrud, in case I come.”",
+    },
+    {
+      id: "td-checklist",
+      kind: "letter",
+      place: "desk",
+      where: "pinned over the desk",
+      text: "ONBOARDING\n1. ✓  2. ✓  3. ✓\n4. ✓  5. ✓  6. ✓\n7. ✓  8. ✓  9. ✓\n10.",
+      inspect: "Nobody knows what comes after ten. There is only a full stop, and a lot of room.",
+    },
+
     {
       id: "td-banner",
       kind: "sign",

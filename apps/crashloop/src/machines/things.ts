@@ -72,6 +72,39 @@ export class Things {
   delete(key: string): void {
     this.all.delete(key);
   }
+  /** Moves a body (x, feet, z; a circle from above) out of all that stands on its floor. */
+  push(at: Float64Array, height: number, radius: number): void {
+    for (const { pose, min, max } of this.all.values()) {
+      const feet = at[1]! - pose.y;
+      if (min[1] > 0.3 || max[1] <= feet || min[1] >= feet + height) continue;
+      const { cos, sin } = pose;
+      const dx = at[0]! - pose.x;
+      const dz = at[2]! - pose.z;
+      const u = cos * dx - sin * dz;
+      const v = sin * dx + cos * dz;
+      const gu = u - Math.max(min[0], Math.min(max[0], u));
+      const gv = v - Math.max(min[2], Math.min(max[2], v));
+      const gap = Math.sqrt(gu * gu + gv * gv);
+      if (gap >= radius) continue;
+      let pu = 0;
+      let pv = 0;
+      if (gap > 1e-9) {
+        pu = (gu * (radius - gap)) / gap;
+        pv = (gv * (radius - gap)) / gap;
+      } else {
+        // Inside: the short way out.
+        const left = u - min[0];
+        const right = max[0] - u;
+        const back = v - min[2];
+        const front = max[2] - v;
+        if (Math.min(left, right) < Math.min(back, front))
+          pu = left < right ? -left - radius : right + radius;
+        else pv = back < front ? -back - radius : front + radius;
+      }
+      at[0]! += cos * pu + sin * pv;
+      at[2]! += cos * pv - sin * pu;
+    }
+  }
   /** The nearest in reach. `direction` has unit length. */
   inspect(from: ArrayLike<number>, direction: ArrayLike<number>): Info | null {
     let best = REACH;

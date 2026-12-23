@@ -2,10 +2,14 @@
 import type { Manifest, Ref } from "@vektor/cluster";
 import type { TerminalId } from "@vektor/incidents";
 import type { Traffic } from "../machines/traffic";
+import type { Deed, Said, Save, StoryView } from "../story/view";
 
 /** `run` and `ask` are numbers the sender makes up; the answer repeats them. */
 export type ToWorker =
-  | { type: "start"; seed?: number }
+  /** `example`: the authors' pattern instead of the real content. */
+  | { type: "start"; seed?: number; save?: Save; example?: boolean }
+  /** Something the player did in the story. */
+  | { type: "deed"; deed: Deed }
   | { type: "pause"; paused: boolean }
   /** Skips time, on top of the worker's own clock. */
   | { type: "advance"; seconds: number }
@@ -22,10 +26,23 @@ export type FromWorker =
   | { type: "failed"; message: string }
   /** Bytes of kubectl. `total` is 0 while unknown; `loaded` is `total` when it can be used. */
   | { type: "progress"; loaded: number; total: number }
-  | { type: "changes"; now: number; revision: number; changed: Manifest[]; gone: Ref[] }
+  /** `fresh`: another cluster, and `changed` is all there is in it. */
+  | {
+      type: "changes";
+      now: number;
+      revision: number;
+      changed: Manifest[];
+      gone: Ref[];
+      fresh?: true;
+    }
+  /** After `fresh` changes: all machines started anew, their commands have ended. Open them again. */
+  | { type: "rebooted" }
+  | { type: "story"; view: StoryView }
+  | { type: "said"; line: Said }
+  | { type: "typing"; who: string; on: boolean }
   /** Once a second: what moved in the cluster, see machines/traffic.ts. */
   | { type: "traffic"; traffic: Traffic }
-  | { type: "prompt"; terminal: TerminalId; prompt: string }
+  | { type: "prompt"; terminal: TerminalId; prompt: string; motd: string; history: string[] }
   | { type: "output"; run: number; fd: 1 | 2; text: string }
   | { type: "ended"; run: number; terminal: TerminalId; code: number; prompt: string }
   | { type: "completions"; ask: number; words: string[] }

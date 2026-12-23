@@ -6,9 +6,11 @@ import { createCabinets } from "./cabinets";
 import { createCards } from "./cards";
 import { createClocks } from "./clocks";
 import { createConveyor } from "./conveyor";
+import { createDesk } from "./desk";
 import { createDials } from "./dials";
 import { createDiplomas } from "./diplomas";
 import { createFridge } from "./fridge";
+import { createParcels } from "./parcels";
 import { createRacks } from "./racks";
 import { createRobot } from "./robot";
 import { createShelves } from "./shelves";
@@ -30,6 +32,8 @@ export interface Machines {
   update(dt: number): void;
   /** What the player looks at, or null. `direction` has unit length. */
   inspect(from: ArrayLike<number>, direction: ArrayLike<number>): Info | null;
+  /** Moves the player (x, feet, z) out of the machines. Call it in every step of the walk; does not allocate. */
+  push(at: Float64Array, height: number, radius: number): void;
 }
 
 export function createMachines(
@@ -46,6 +50,7 @@ export function createMachines(
     things: new Things(),
     gauges: { nodes: {}, pods: {}, queues: {}, disks: {} },
     time: 0,
+    eye: position,
     near(pose) {
       const x = pose.x - position[0]!;
       const y = pose.y - position[1]!;
@@ -54,9 +59,12 @@ export function createMachines(
     },
   };
   const { seating, stage, things } = world;
+  const boards = createSwitchboards(world);
+  const desk = createDesk(world);
   const sections: Section[] = [
     createCabinets,
-    createSwitchboards,
+    () => boards,
+    () => desk,
     createUnits,
     createCards,
     createClocks,
@@ -69,6 +77,7 @@ export function createMachines(
     createShelves,
     createTanks,
     createTurnstiles,
+    () => createParcels(world, boards, desk),
   ].map((create) => create(world));
   view.onChange((changed, gone) => {
     seating.take(changed, gone, view.list("node").length);
@@ -85,6 +94,7 @@ export function createMachines(
       for (let i = 0; i < sections.length; i++) sections[i]!.update?.(dt);
       stage.flush();
     },
+    push: (at, height, radius) => things.push(at, height, radius),
     inspect: (from, direction) => things.inspect(from, direction),
   };
 }

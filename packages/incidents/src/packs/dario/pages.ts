@@ -170,7 +170,7 @@ Then do it a second time, on a quiet Tuesday, without the fire. That is called a
   ),
   page(
     "w-cron",
-    "Five Stars Are Not a Rating",
+    "Check Whether the Day Exists",
     3,
     "legacy",
     ["cronjobs", "jobs"],

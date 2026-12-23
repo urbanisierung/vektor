@@ -74,7 +74,10 @@ const HOMES: Readonly<Record<string, Home>> = {
   },
   argocd: {
     place: "operator",
-    rows: [{ x: 14.8, z: -8.4, length: 2.8, yaw: SOUTH, names: ["argocd-server"] }],
+    rows: [
+      { x: 14.8, z: -8.4, length: 2.8, yaw: SOUTH, names: ["argocd-server"] },
+      { x: 14.8, z: -5.2, length: 2.8, yaw: SOUTH },
+    ],
   },
   "cert-manager": {
     place: "security",

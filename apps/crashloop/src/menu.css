@@ -1,0 +1,485 @@
+/* The start and pause menu: a night shift over the live picture. Variables come from `ui.css`. */
+#hud .menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: clamp(1.2rem, 4vh, 3rem) clamp(1.2rem, 5vw, 4rem) 1.2rem;
+  background: rgb(8 11 15 / 88%);
+  line-height: 1.5;
+  pointer-events: auto;
+}
+#hud .menu[hidden],
+#hud .menu [hidden] {
+  display: none;
+}
+.menu *,
+.menu *::before,
+.menu *::after {
+  box-sizing: border-box;
+}
+.menu h1,
+.menu h2,
+.menu p,
+.menu ul,
+.menu dl,
+.menu dd {
+  margin: 0;
+  padding: 0;
+}
+
+.menu-page {
+  display: grid;
+  grid-template-columns: minmax(0, 27em) minmax(0, 34em);
+  gap: clamp(2rem, 6vw, 6rem);
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: auto 0;
+}
+.menu-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.3em;
+}
+
+/* Title */
+.menu-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.menu-word {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.menu-glyph {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.menu-second .menu-glyph {
+  stroke: var(--warn);
+}
+/* The last F keeps falling over and getting up again, later each time. */
+.menu-second > g:last-child .menu-glyph {
+  transform-origin: 0 6px;
+  animation: menu-droop 16s ease-in infinite;
+}
+@keyframes menu-droop {
+  0%,
+  5%,
+  12%,
+  19%,
+  27%,
+  45%,
+  54%,
+  100% {
+    transform: rotate(0);
+  }
+  8%,
+  23%,
+  50% {
+    transform: rotate(24deg);
+  }
+}
+#hud .menu-tagline {
+  max-width: 24em;
+  font-size: 1.12em;
+  text-wrap: balance;
+}
+
+/* Buttons */
+.menu-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45em;
+  max-width: 19em;
+}
+#hud .menu button {
+  min-height: 2.75em;
+  padding: 0.45em 1em;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 4%);
+  text-align: left;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    translate 0.12s;
+}
+#hud .menu button:hover {
+  border-color: rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 9%);
+}
+#hud .menu button:active {
+  translate: 0 1px;
+}
+#hud .menu .play {
+  min-height: 3.2em;
+  border: 0;
+  border-bottom: 4px solid #1f9a55;
+  background: var(--good);
+  color: #04140a;
+  font-size: 1.2em;
+  font-weight: 750;
+  text-align: center;
+}
+#hud .menu .play:hover {
+  background: #7bebaa;
+}
+#hud .menu .menu-item::after {
+  content: "›" / "";
+  float: right;
+  color: var(--dim);
+  transition: translate 0.12s;
+}
+#hud .menu .menu-item:hover::after {
+  translate: 3px 0;
+}
+#hud .menu .menu-item[aria-expanded="true"] {
+  border-color: var(--warn);
+  background: rgb(255 194 75 / 12%);
+}
+#hud .menu .menu-quiet {
+  min-height: 2.4em;
+  border-color: transparent;
+  background: none;
+  color: var(--dim);
+  font-size: 0.9em;
+}
+#hud .menu .menu-erase.menu-sure {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* Loading */
+.menu-load {
+  display: grid;
+  gap: 0.25em;
+  color: var(--dim);
+  font: 0.8em var(--mono);
+}
+.menu-bar {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  appearance: none;
+  background: rgb(255 255 255 / 12%);
+}
+.menu-bar::-webkit-progress-bar {
+  background: transparent;
+}
+.menu-bar::-webkit-progress-value {
+  background: var(--good);
+}
+.menu-bar::-moz-progress-bar {
+  background: var(--good);
+}
+
+/* The toaster */
+.menu-side {
+  min-width: 0;
+}
+.menu-scene {
+  display: grid;
+  justify-items: center;
+  gap: 0.9em;
+}
+.menu-toaster {
+  width: min(100%, 20em);
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.menu-body {
+  fill: #b9c6cd;
+  stroke: #55656f;
+  stroke-width: 3;
+}
+.menu-slot {
+  stroke: #27323a;
+  stroke-width: 7;
+}
+.menu-shine {
+  stroke: #e9f1f4;
+  stroke-width: 5;
+}
+.menu-lever,
+.menu-knob {
+  fill: #313d45;
+}
+.menu-toaster > path.menu-face {
+  stroke: #e9f1f4;
+}
+.menu-crumb {
+  fill: #c98a3d;
+  stroke: #6b3f17;
+  stroke-width: 5;
+}
+.menu-face {
+  stroke: #2a1707;
+  stroke-width: 3;
+}
+.menu-slice {
+  translate: 0 34px;
+  transition: translate 0.45s ease-in;
+}
+.menu-up .menu-slice {
+  translate: 0 -12px;
+  transition: translate 0.3s cubic-bezier(0.2, 2.2, 0.5, 1);
+}
+.menu-lever {
+  translate: 0 26px;
+  transition: translate 0.2s;
+}
+.menu-up .menu-lever {
+  translate: 0 -8px;
+}
+.menu-smoke {
+  stroke: var(--dim);
+  stroke-width: 3;
+  opacity: 0;
+}
+.menu-up .menu-smoke {
+  animation: menu-smoke 1.8s ease-out;
+}
+@keyframes menu-smoke {
+  0% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+.menu-pods {
+  border-collapse: collapse;
+  font: 0.78em var(--mono);
+  white-space: nowrap;
+}
+.menu-pods th {
+  color: var(--dim);
+  font-weight: 400;
+  text-align: left;
+}
+.menu-pods :is(th, td) {
+  padding: 0.1em 0.8em;
+}
+.menu-status {
+  color: var(--bad);
+}
+#hud .menu-backoff {
+  color: var(--dim);
+  font: 0.78em var(--mono);
+  text-align: center;
+}
+
+/* Panels */
+.menu-panel {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 0.65em;
+  max-height: min(42em, 80vh);
+  overflow: auto;
+  padding: 1.3em 1.5em;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.menu-panel > * {
+  flex-shrink: 0;
+}
+.menu-panel h2 {
+  font-size: 1.35em;
+}
+#hud .menu .menu-close {
+  position: absolute;
+  top: 0.9em;
+  right: 0.9em;
+  min-height: 2.2em;
+  font-size: 0.9em;
+}
+.menu-field {
+  display: grid;
+  grid-template-columns: 10em 1fr 5.5em;
+  align-items: center;
+  gap: 0.8em;
+  min-height: 2.2em;
+}
+.menu-field input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--warn);
+}
+.menu-value {
+  color: var(--dim);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#hud .menu select {
+  grid-column: 2 / -1;
+  min-width: 0;
+  padding: 0.4em 0.6em;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 6px;
+  background: #1a2229;
+  color: var(--ink);
+  font: inherit;
+}
+.menu-switch {
+  appearance: none;
+  position: relative;
+  width: 2.8em;
+  height: 1.5em;
+  margin: 0;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: 1em;
+  cursor: pointer;
+}
+.menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.2em;
+  width: 1em;
+  height: 1em;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: var(--dim);
+  transition: left 0.12s;
+}
+.menu-switch:checked {
+  border-color: var(--warn);
+  background: var(--warn);
+}
+.menu-switch:checked::after {
+  left: 1.5em;
+  background: #241a04;
+}
+.menu-keys {
+  list-style: none;
+  columns: 2 14em;
+  column-gap: 1.8em;
+}
+.menu-keys li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.18em 0;
+  break-inside: avoid;
+}
+#hud .menu .menu-key {
+  min-width: 5em;
+  min-height: 2.1em;
+  padding: 0.2em 0.6em;
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  font: 0.82em var(--mono);
+  text-align: center;
+}
+#hud .menu-refused {
+  color: var(--warn);
+}
+#hud .menu-refused:empty {
+  display: none;
+}
+#hud .menu-note {
+  color: var(--dim);
+  font-size: 0.86em;
+}
+.menu dt {
+  color: var(--warn);
+  font-weight: 700;
+}
+.menu dd {
+  margin-bottom: 0.7em;
+}
+.menu code {
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 9%);
+  font: 0.9em var(--mono);
+}
+
+/* Footer and the phone note */
+.menu footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.6em 2em;
+  padding-top: 1.2em;
+}
+.menu-tip {
+  display: flex;
+  gap: 0.7em;
+  align-items: baseline;
+  max-width: 40em;
+  min-height: 3em;
+}
+.menu-tip strong {
+  padding: 0 0.5em;
+  border-radius: 4px;
+  background: var(--warn);
+  color: #241a04;
+  font-size: 0.85em;
+}
+#hud .menu-print {
+  color: var(--dim);
+  font-size: 0.78em;
+}
+.menu-gate {
+  display: grid;
+  justify-items: center;
+  gap: 1.2em;
+  max-width: 22em;
+  margin: auto;
+  font-size: 1.2em;
+  text-align: center;
+}
+
+/* Calm: nothing moves. `#hud.calm` does the same for the whole page. */
+.menu.menu-calm * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (max-width: 52em) {
+  .menu-page {
+    grid-template-columns: minmax(0, 30em);
+    gap: 1.5rem;
+  }
+  .menu-nav {
+    max-width: none;
+  }
+  .menu-reading .menu-side {
+    order: -1;
+  }
+  .menu-reading .menu-column > :not(.menu-nav) {
+    display: none;
+  }
+}
+@media (max-height: 36em) {
+  .menu-toaster {
+    width: 13em;
+  }
+}

@@ -1,44 +1,3 @@
-.menu {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.8rem;
-  background: rgb(5 8 10 / 72%);
-  text-align: center;
-  pointer-events: auto;
-}
-.menu h1 {
-  margin: 0;
-  font-size: clamp(2rem, 6vw, 4.5rem);
-}
-.menu p {
-  margin: 0;
-}
-.menu .keys {
-  opacity: 0.65;
-}
-.menu .play {
-  padding: 0.7rem 2rem;
-  border: 0;
-  border-radius: 8px;
-  background: #54e08c;
-  color: #04140a;
-  font: inherit;
-  font-size: 1.15rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.hint {
-  position: absolute;
-  left: 50%;
-  bottom: 22%;
-  transform: translateX(-50%);
-  padding: 0.35rem 0.9rem;
-  border-radius: 6px;
-  background: rgb(5 8 10 / 72%);
-}
 .dot {
   position: absolute;
   left: 50%;
@@ -48,4 +7,57 @@
   margin: -2px;
   border-radius: 50%;
   background: rgb(255 255 255 / 70%);
+}
+.dialogs > * {
+  pointer-events: auto;
+}
+.dialogs {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+#hud .menu {
+  z-index: 30;
+}
+/* What lies under a terminal. */
+.at-screen > :is(.quest-layer, .lesson-line) {
+  visibility: hidden;
+}
+
+.label {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 28px);
+  display: grid;
+  gap: 1px;
+  max-width: 340px;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border-left: 3px solid #5be28f;
+  border-radius: 4px;
+  background: rgb(10 14 18 / 82%);
+  color: #e8edf0;
+  font-size: calc(var(--text, 15px) * 0.9);
+  pointer-events: none;
+}
+
+.label[hidden] {
+  display: none;
+}
+
+.label.bad {
+  border-color: #ff7a59;
+}
+
+.label-title {
+  overflow-wrap: anywhere;
+}
+
+.label-kind {
+  opacity: 0.7;
+}
+
+/* The menu has the screen for itself. */
+.in-menu > :not(.menu) {
+  visibility: hidden;
 }

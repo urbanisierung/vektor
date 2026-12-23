@@ -22,11 +22,19 @@ export const LOOKS = {
   rubber: { baseColor: [0.018, 0.018, 0.02], roughness: 0.85 },
   black: { baseColor: [0.006, 0.006, 0.008], roughness: 0.6 },
   glass: { baseColor: [0.75, 0.86, 0.88], roughness: 0.04, opacity: 0.1 },
+  /** Pneumatic post: seen from far away, too. */
+  tube: {
+    baseColor: [0.7, 0.9, 0.92],
+    roughness: 0.05,
+    opacity: 0.1,
+    emissive: [0.006, 0.017, 0.02],
+  },
   smoked: { baseColor: [0.12, 0.14, 0.16], roughness: 0.05, opacity: 0.35 },
   cardboard: { baseColor: [0.42, 0.27, 0.14], roughness: 0.9 },
   tape: { baseColor: [0.62, 0.5, 0.3], roughness: 0.35 },
   paper: { baseColor: [0.78, 0.76, 0.7], roughness: 0.9 },
   oak: { baseColor: [0.36, 0.21, 0.1], roughness: 0.55 },
+  water: { baseColor: [0.12, 0.3, 0.45], roughness: 0.02, opacity: 0.55 },
   red: { baseColor: [0.5, 0.03, 0.02], roughness: 0.35 },
   yellow: { baseColor: [0.75, 0.45, 0.02], roughness: 0.45 },
   blue: { baseColor: [0.03, 0.1, 0.36], roughness: 0.4 },
@@ -52,5 +60,15 @@ export const LOOKS = {
   alarm: glow([1.5, 0.03, 0.015]),
   ghost: { baseColor: [0.1, 0.3, 0.5], roughness: 0.2, opacity: 0.18, emissive: [0.05, 0.25, 0.5] },
   ghostEdge: glow([0.25, 1.1, 2.2]),
+  /** Windows of the blades in a rack: large, so dimmer than a lamp. */
+  windowToast: glow([1.7, 0.5, 0.05]),
+  windowAmber: glow([1.3, 1, 0.02]),
+  windowRed: glow([1.6, 0.04, 0.02]),
+  /** Around a request that has failed. */
+  halo: { baseColor: [0.3, 0, 0], roughness: 0.6, opacity: 0.28, emissive: [1.4, 0.03, 0.02] },
+  /** What a disk holds. */
+  liquid: glow([0.02, 0.75, 0.7]),
+  liquidAmber: glow([1.4, 0.65, 0.01]),
+  liquidRed: glow([1.8, 0.05, 0.03]),
 } as const satisfies Record<string, Material>;
 export type LookId = keyof typeof LOOKS;

@@ -104,7 +104,7 @@ test("redis-cli", () => {
 test("rabbitmqctl, and a worker that lost its password", () => {
   const rabbit = pod("platform", "rabbitmq");
   expect(run(rabbit, "rabbitmqctl list_users").stdout).toContain("console\t[]");
-  expect(run(rabbit, "rabbitmqctl list_queues name consumers").stdout).toContain("invoices\t1");
+  expect(run(rabbit, "rabbitmqctl list_queues name consumers").stdout).toContain("invoices\t2");
   expect(run(rabbit, "rabbitmqctl change_password console other").code).toBe(0);
   c.advance(10);
   const mailer = pod("console", "mailer");

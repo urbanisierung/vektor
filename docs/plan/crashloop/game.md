@@ -19,3 +19,15 @@ Owns `apps/crashloop/src/{story,phone,book,terminal,cluster,sound}`, `game.ts`, 
 - Terminals: the screen in the world shows the last lines of its session; `noc` and others have different looks.
 
 Pure parts tested. `play out/` grows into a run through the first incident in the real page.
+
+## State and how it fits together
+
+- `src/story/story.ts` runs in the worker next to the cluster; `story/view.ts` is the contract with the page (`StoryView`, `Said`, `Deed`).
+  Going on in the middle of an incident and "start this problem again" make a new cluster and replay the authors' solutions
+  of the problems before, at the same terminals. `serve.ts` puts the new cluster into the building; the page gets `fresh` changes and `rebooted`.
+- `src/play/hud.ts` joins the panels, `src/game.ts` decides who has the mouse and the keys. `?example` plays the authors' pattern.
+- **For props and machines:** something to use is a `Thing` (`play/things.ts`: place, prompt, use) in the list `things` of `game.ts`.
+  Looking at a prop must send `cluster.deed({ type: "find", prop: id })`, or errands stop there. For text use `hud.quest.say(...)`.
+- Pages lie on stands beside each `shelf` spot (`book/stands.ts`), screens glow from `terminal/screens.ts` (seven pictures of 512 x 316).
+- Stars: solved, no hint, at most twice the authors' commands plus five, nothing healthy broken (`story/health.ts`).
+- Machines show a label when one looks at them (`play/label.ts`, from `machines.inspect`). Not done: `inspect` of props, a printer in the world, dialogs by gamepad.
