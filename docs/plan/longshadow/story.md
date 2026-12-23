@@ -127,7 +127,8 @@ is not. What the player sees as shade **is** shade: picture and rules ask the sa
 - **The striker.** The hammer for the bells. In a fight it is slow and heavy; the ring of a full hit stuns bronze.
 - **Climbing** on any rock, wall or held water while her breath lasts. Running, gliding against wind and swimming use the same breath.
 
-Health is **warmth** (five embers at first). Breath is a ring round Tam that only shows while it is used.
+Health is **warmth** (five embers at first). Breath has no gauge: one sees and hears it. Her scarf hangs lower, she
+breathes harder and leans, the picture's edge darkens a little at the last fifth, and her grip slips once before it fails.
 
 ## The valley
 
@@ -158,8 +159,8 @@ is the thing the player sees first and understands last.
   3. _The road_: clear the way out of Sallow and mend its bridge (the Burn's miners).
   4. _The lamps_: light a line of lamps through the Quarter, so that Sallow wakes and walks out by itself.
   5. _The warning_: get the lighthouse of Saltreach to signal the moment to the whole valley.
-- **Four heliographs** on hilltops: turn the mirror at the right hour and the beam reaches the next. They draw the map and
-  throw sunlight into places that have none.
+- **Four heliographs** on hilltops: turn the mirror at the right hour and the beam reaches the next. They
+  throw sunlight into places that have none. The map does not depend on them: it is her mother's, whole from the start, and 23 years old.
 - **24 lost minutes.** The clock is missing twenty-four of them; each is a small puzzle in the open, one to three
   minutes long, never a menu, never far from a path. Every sixth gives an ember; breath grows with each bell.
 - **Wardens** on their rounds: _mower_ (scythe arms, wide swing), _picker_ (fast, long arms), _roller_ (armoured, charges),
