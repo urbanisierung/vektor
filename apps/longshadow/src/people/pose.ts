@@ -64,6 +64,7 @@ const THIGH = ids("thigh");
 const SHIN = ids("shin");
 const FEET = ids("foot");
 const TOE = ids("toe");
+const CLOTH = bone("hem0_0");
 const FINGER = FINGERS.map((f) => [ids(`${f}1`), ids(`${f}2`)] as const);
 
 /** Standing still, arms hanging. */
@@ -362,6 +363,8 @@ export function apply(rig: Rig, pose: Pose, root: ArrayLike<number>, yaw: number
     euler(turn, TOE[i]! * 4, pose[f + Foot.toe]!, 0, 0);
     solve(rig, FEET[i]!, TOE[i]! + 1);
   }
+  // Cloth hangs as it hung last; whoever has it near moves it after this.
+  solve(rig, CLOTH);
 }
 const w4 = new Float32Array(4);
 

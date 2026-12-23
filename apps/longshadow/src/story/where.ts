@@ -20,12 +20,13 @@ export const WHERE = {
   pim: at(Place.burn, 611, 382, -1.35),
   aune: at(Place.saltreach, 154, 782, 3.14),
   oda: at(Place.needle, 0, 16, 3.14),
-  // Held people of Sallow, and Ines on the road below
+  // Held people of Sallow, and Ines on the road below. Veit sits on Frida's arm, Edda has the three children before
+  // her: whoever moves one moves the others with them.
   ines: at(Place.sallow, 346, -84, 1.93),
   henrik: at(Place.sallow, 386, -101, 1.93),
   osric: at(Place.sallow, 389, -97, 1.92),
   frida: at(Place.sallow, 382, -96, -0.67),
-  veit: at(Place.sallow, 383, -94, -1.11),
+  veit: at(Place.sallow, 382.11, -96.3, 2.5),
   lotte: at(Place.sallow, 406, -81, -2.82),
   hanne: at(Place.sallow, 411, -78, -3.0),
   piet: at(Place.sallow, 413, -79, 2.03),
@@ -35,9 +36,9 @@ export const WHERE = {
   agnes: at(Place.sallow, 438, -101, -1.57),
   tobias: at(Place.sallow, 445, -113, 0.0),
   edda: at(Place.sallow, 450, -135, 3.14),
-  lukas: at(Place.sallow, 448, -129, -1.57),
-  sanne: at(Place.sallow, 450, -129, 0.0),
-  benno: at(Place.sallow, 452, -129, 0.32),
+  lukas: at(Place.sallow, 450.75, -134.7, 3.14),
+  sanne: at(Place.sallow, 450.3, -134.45, 3.14),
+  benno: at(Place.sallow, 450.3, -134.1, 3.14),
   anselm: at(Place.sallow, 460, -155, 2.36),
   wilma: at(Place.sallow, 468, -151, -0.39),
   joost: at(Place.sallow, 464, -158, -1.57),

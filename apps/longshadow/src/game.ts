@@ -43,7 +43,7 @@ export async function create(
   const parts: Part[] = [createSky(engine, sim)];
   if (!skip.includes("land")) parts.push(createLand(engine, valley));
   if (!skip.includes("places")) parts.push(createPlaces(engine, sim, valley));
-  if (!skip.includes("people")) parts.push(createPeople(engine, sim, valley));
+  if (!skip.includes("people")) parts.push(createPeople(engine, sim, valley, story, still));
   const canvas = document.getElementById("view")!;
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
   const camera = createCamera(engine.camera, valley);
