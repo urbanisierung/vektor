@@ -250,6 +250,8 @@ export function validatePacks(packs: readonly Pack[], { partial = false } = {}):
     for (const problem of problems) {
       problemId = problem.id;
       place(problem.place, "the problem");
+      if (problem.clock && !/^([01]\d|2[0-3]):[0-5]\d$/.test(problem.clock))
+        add(`the clock cannot show \`${problem.clock}\`; write it like "05:12".`);
       said(problem.chatter);
       said(problem.solved);
       (problem.talks ?? []).forEach(talk);

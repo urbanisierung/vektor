@@ -155,6 +155,22 @@ test("goes on at the second problem after a reload, with what the first one gave
   );
 }, 120_000);
 
+test("the building's clock shows what the problem says", async () => {
+  const problems = incident.problems.map((p, i) => ({ ...p, clock: ["16:47", "17:30"][i]! }));
+  const pack = { ...EXAMPLE, incidents: [{ ...incident, problems }] };
+  const s = await shift(undefined, contentOf([pack]));
+  for (const [problem, minutes] of [
+    [0, 16 * 60 + 47],
+    [1, 17 * 60 + 30],
+  ] as const) {
+    s.client.deed({ type: "choose", incident: incident.id, problem });
+    await s.until((v) => v.phase === "broken" && v.problem === problem);
+    await s.pass(20);
+    const page = s.lines.findLast((l) => l.text === problems[problem]!.alert)!;
+    expect(Math.floor(page.clock / 60)).toBe(minutes);
+  }
+}, 120_000);
+
 test("what the player broke is in the score", async () => {
   const s = await shift();
   s.client.deed({ type: "choose", incident: incident.id, problem: 1 });
