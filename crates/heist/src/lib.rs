@@ -2,10 +2,12 @@
 //! building; netcode is `netplay`. Plan: docs/plan/arcade/heist-sim.md.
 #![no_std]
 
+mod bot;
 mod cues;
 pub mod draw;
 pub mod drone;
 pub mod level;
+pub mod nav;
 pub mod rover;
 pub mod rules;
 #[cfg(test)]
@@ -202,6 +204,8 @@ pub struct Backstage {
     /// Bits by seat: drones shot down in this round, and seats that got a second one.
     pub lost: u8,
     pub reborn: u8,
+    /// What the match was made with; the bots draw their luck from it.
+    pub seed: u32,
 }
 
 impl Game for Heist {
@@ -209,7 +213,7 @@ impl Game for Heist {
     const SEATS: usize = SEATS;
     const FILL: usize = 5;
     type Level = Solids;
-    type Bots = ();
+    type Bots = bot::Bots;
 
     fn level() -> Solids {
         level::museum()
@@ -217,7 +221,7 @@ impl Game for Heist {
 
     /// `options`: seat 0 takes turns like everybody (0, online), or is always security (1) or a
     /// drone (2).
-    fn new(_seed: u32, options: u32) -> Self {
+    fn new(seed: u32, options: u32) -> Self {
         Self {
             backstage: Backstage {
                 wish: match options {
@@ -227,6 +231,7 @@ impl Game for Heist {
                 },
                 // a newcomer flies first
                 turn: 1,
+                seed,
                 ..Backstage::default()
             },
             rovers: level::ROVERS.map(Rover::at),
@@ -404,15 +409,8 @@ impl Game for Heist {
         }
     }
 
-    /// Flies in circles until the workstream gives the bots a head.
-    fn drive(&self, _level: &Solids, _bots: &mut (), seat: usize, _skill: u32) -> Input {
-        Input {
-            y: 80,
-            yaw: (self.ticks_left as u16)
-                .wrapping_mul(150)
-                .wrapping_add(seat as u16 * 9000),
-            ..Input::default()
-        }
+    fn drive(&self, level: &Solids, bots: &mut bot::Bots, seat: usize, skill: u32) -> Input {
+        bots.drive(self, level, seat, skill)
     }
 
     fn bot_name(seat: usize) -> &'static str {
