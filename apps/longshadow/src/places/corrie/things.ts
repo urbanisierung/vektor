@@ -3,57 +3,82 @@ import type { V3 } from "@vektor/shell";
 import type { Luck } from "../kit/props-wood";
 import type { DrawThing } from "../kit/moving";
 import { Stock } from "../kit/stock";
-import { bend, foliage, TAU, tube } from "./shapes";
+import { plume } from "./ground";
+import { bend, flake, spray, steps, TAU, tube } from "./shapes";
 
 function dice(seed: number): Luck {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-/** A beech leaf as large as a table: flat on top, where she walks, with its stalk at +z. */
-export function leaf(): { blade: Stock; veins: Stock } {
-  const [blade, veins] = [new Stock(), new Stock()];
+/**
+ * A beech leaf as large as a table: flat on top, where she walks, its rim curled up a little, with the stalk at +z and
+ * the twig that carries it below.
+ */
+export function leaf(): { blade: Stock; veins: Stock; twig: Stock } {
+  const [blade, veins, twig] = [new Stock(), new Stock(), new Stock()];
   const luck = dice(31);
-  const n = 34;
-  const edge = Array.from({ length: n }, (_, i): V3 => {
-    const a = (i / n) * TAU;
-    // Pointed at the tip (-z), round at the sides, a little toothed.
-    const point = 1 + 0.16 * Math.max(0, Math.cos(a)) ** 12;
-    const tooth = i % 2 === 0 ? 1.03 : 0.95;
-    return [Math.sin(a) * 1.02 * point * tooth, 0.02 + 0.03 * luck(), -Math.cos(a) * point * tooth];
-  });
-  const top: V3 = [0, 0.065, 0];
-  const bottom: V3 = [0, -0.07, 0];
-  for (let i = 0; i < n; i++) {
-    // Going round with the compass, seen from above.
-    const [a, b] = [edge[i]!, edge[(i + 1) % n]!];
-    blade.sheet([top, b, a], [1, 0, 0], [0, 0, 1], 2);
-    blade.sheet([bottom, a, b], [1, 0, 0], [0, 0, 1], 2);
-  }
+  const n = 40;
+  // Egg-shaped, pointed at the tip (-z), its edge wavy where the side veins end.
+  const rings = steps(0, 1, 4).map((out) =>
+    Array.from({ length: n + 1 }, (_, i): V3 => {
+      const a = ((i % n) / n) * TAU;
+      const point = 1 + 0.22 * Math.max(0, Math.cos(a)) ** 14;
+      const wave = 1 + 0.035 * Math.cos(a * 14) * out;
+      const x = Math.sin(a) * 0.96 * point * wave * out;
+      const z = -Math.cos(a) * 1.04 * point * wave * out;
+      const curl = 0.11 * out ** 3 * (x * x + 0.25 * z * z);
+      return [x, 0.05 + curl + 0.012 * Math.sin(a * 5) * out, z];
+    }),
+  );
+  blade.grid(
+    rings.map((row) => row.toReversed()),
+    (row, i) => [(i / n) * 2, row / 4],
+  );
+  const under = rings.map((row) => row.map(([x, y, z]): V3 => [x, y - 0.035, z]));
+  blade.grid(under, (row, i) => [(i / n) * 2, row / 4]);
   tube(
     veins,
-    bend([0, 0.035, 1.12], [0, 0.04, -0.95], 5, -0.03, luck),
-    (t) => 0.045 - 0.035 * t,
-    5,
+    bend([0, 0.035, 1.1], [0, 0.055, -0.98], 6, -0.012, luck),
+    (t) => 0.04 - 0.032 * t,
+    4,
   );
-  for (const z of [0.45, 0, -0.42])
+  for (const z of [0.62, 0.3, -0.04, -0.38, -0.66])
     for (const side of [-1, 1])
       tube(
         veins,
         [
           [0, 0.05, z],
-          [side * 0.42, 0.06, z - 0.22],
-          [side * 0.8, 0.035, z - 0.5],
+          [side * 0.4, 0.052, z - 0.16],
+          [side * (0.8 - 0.3 * Math.max(0, -z - 0.3)), 0.085, z - 0.38],
         ],
-        (t) => 0.022 - 0.016 * t,
-        4,
+        (t) => 0.016 - 0.012 * t,
+        3,
       );
-  tube(veins, bend([0, 0, 1], [0, -0.45, 1.5], 4, -0.1, luck), () => 0.04, 5);
-  return { blade, veins };
+  // The twig comes from under the stalk's end, with two small leaves on it.
+  tube(twig, bend([0, 0, 1.04], [0.05, -0.42, 1.55], 4, -0.08, luck), () => 0.045, 6);
+  const on = bend([0.05, -0.42, 1.55], [-0.15, -1.25, 1.95], 4, -0.1, luck, 0.1);
+  tube(twig, on, (t) => 0.075 + 0.03 * t, 6);
+  for (const [at, side] of [
+    [1, 1],
+    [3, -1],
+  ] as const) {
+    const from = on[at]!;
+    const to: V3 = [from[0] + side * 0.42, from[1] + 0.2, from[2] - 0.12];
+    tube(twig, [from, to], (t) => 0.03 - 0.02 * t, 4);
+    const tip: V3 = [to[0] + side * 0.4, to[1] + 0.05, to[2] - 0.2];
+    const mid: V3 = [(to[0] + tip[0]) / 2, to[1] + 0.03, (to[2] + tip[2]) / 2];
+    for (const turn of [1, -1]) {
+      const edge: V3 = [mid[0], mid[1], mid[2] + 0.16 * turn];
+      flake(veins, to, edge, tip, [0, 1, 0], [0, 1, 0]);
+      flake(veins, to, edge, tip, [0, 1, 0], [0, -1, 0]);
+    }
+  }
+  return { blade, veins, twig };
 }
 
 /** A torn root across the doorway. */
 const root: DrawThing = (stock, [w, h]) => {
-  const bark = stock("bark");
+  const bark = stock("beech");
   const luck = dice(7);
   for (const [a, b, r] of [
     [[-w / 2, h / 2, 0], [w / 2 - 0.2, -h / 2, 0], 0.26],
@@ -67,17 +92,27 @@ const root: DrawThing = (stock, [w, h]) => {
 
 /** A dead limb, its broken end at -z. Level, she walks on its top. */
 const limb: DrawThing = (stock, [w, h, long]) => {
-  const dead = stock("barkPale");
+  const dead = stock("beechPale");
   const luck = dice(19);
   const path = bend([0, -0.04, long / 2 + 0.2], [0, -0.04, -long / 2 - 0.2], 9, 0, luck, 0.08);
-  tube(dead, path, (t) => w * (0.56 - 0.1 * t), 10, h / w);
+  // Gnarled: swellings where boughs left it, and ridges of the bark that is gone.
+  const gnarl = (t: number): number =>
+    w * (0.56 - 0.1 * t) * (1 + 0.09 * Math.sin(t * 31) * Math.sin(t * 13 + 1));
+  tube(dead, path, gnarl, 10, h / w);
+  for (const turn of [0.4, 2.1, 3.9, 5.2]) {
+    const ridge = path.map(([x, y, z], i): V3 => {
+      const a = turn + i * 0.13;
+      return [x + Math.cos(a) * w * 0.49, y + Math.sin(a) * h * 0.4, z];
+    });
+    tube(stock("beech"), ridge, (t) => 0.1 - 0.06 * t, 4);
+  }
   // Bark still hanging on in plates, and the splinters where it tore away.
   for (let i = 0; i < 14; i++) {
     const z = long / 2 - long * luck();
     const side = luck() < 0.5 ? -1 : 1;
     const from: V3 = [side * w * 0.45, -h * (0.2 + 0.5 * luck()), z];
     tube(
-      stock("bark"),
+      stock("beech"),
       [from, [from[0], from[1], z - 0.5 - luck()]],
       () => 0.07 + 0.08 * luck(),
       5,
@@ -103,7 +138,7 @@ const limb: DrawThing = (stock, [w, h, long]) => {
 
 /** A young beech torn out of the bank: the root plate at +z, the crown at -z. */
 const beech: DrawThing = (stock, [w, h, long]) => {
-  const [bark, earth] = [stock("bark"), stock("floor")];
+  const [bark, earth] = [stock("beech"), stock("earth")];
   const luck = dice(43);
   const path = bend([0, -0.05, long / 2 + 0.3], [0, -0.05, -long / 2], 10, 0, luck, 0.06);
   tube(bark, path, (t) => w * (0.55 - 0.2 * t), 11, h / w);
@@ -118,7 +153,11 @@ const beech: DrawThing = (stock, [w, h, long]) => {
     const side = i % 2 === 0 ? 1 : -1;
     const to: V3 = [side * (1 + luck()), -0.3 + luck(), z - 1.2];
     tube(bark, bend([0, 0, z], to, 3, 0, luck, 0.15), (t) => 0.14 - 0.1 * t, 5);
-    foliage(stock("leafDeep"), stock("leaf"), to, 0.8, 30, luck);
+    const out: V3 = [to[0], 0, -0.6];
+    const heart: V3 = [0, to[1] - 2, z];
+    const green = stock(i % 2 ? "beechLeaf" : "beechLeafDeep");
+    const tip = { at: to, out, radius: 0.95, leaves: 90, heart, high: false };
+    spray(stock("beech"), green, tip, luck);
   }
 };
 
@@ -146,25 +185,8 @@ const logs: DrawThing = (stock, [w, h, d]) => {
   }
 };
 
-/**
- * Smoke that was rising when the light stopped. The thing's middle is 9.3 m above the ground, the kiln's crown 2.6 m.
- */
-const smoke: DrawThing = (stock) => {
-  const grey = stock("smoke");
-  for (const [wide, turn] of [
-    [1, 0],
-    [0.55, 2],
-  ] as const) {
-    const path = Array.from({ length: 19 }, (_, i): V3 => {
-      const t = i / 18;
-      const a = turn + t * 7;
-      return [Math.sin(a) * t * 0.55, -6.8 + t * 13.2, Math.cos(a) * t * 0.55];
-    });
-    const swell = (t: number): number =>
-      wide * (0.3 + 1.6 * t ** 0.8) * (1 + 0.22 * Math.sin(t * 23 + turn)) * (1 - t ** 6 * 0.7);
-    tube(grey, path, swell, 12);
-  }
-};
+/** Smoke over a kiln. */
+const smoke: DrawThing = (stock) => plume(stock("smokeThin"), dice(53));
 
 /** By `look` in crates/longshadow/src/places/corrie.rs. */
 export const THINGS: Readonly<Record<number, DrawThing>> = {

@@ -12,6 +12,8 @@ test("each building surface has its size and its paint function", () => {
     floor: 2.5,
     iron: 0.5,
     wicker: 0.4,
+    beech: 2,
+    moss: 1,
   });
   for (const name of Object.keys(HOUSE.layers))
     expect(HOUSE.wgsl).toContain(`fn paint_${name}(uv: vec2f, px: f32) -> Surf`);
