@@ -10,6 +10,7 @@
 import type { Manifest } from "../api";
 import { certificatePem } from "../shell/programs/pem";
 import { Space } from "./build";
+import { loafDefinition } from "./loaf";
 import { RIGHTS } from "./rights";
 
 export { PLAYER } from "./rights";
@@ -386,7 +387,6 @@ const nodes = NODES.map((name) => {
   } satisfies Manifest;
 });
 
-const CRD = "apiextensions.k8s.io/v1";
 const ADMISSION = "admissionregistration.k8s.io/v1";
 const loafs: Manifest[] = [
   cluster(ADMISSION, "MutatingWebhookConfiguration", "loaf-operator", {
@@ -395,29 +395,7 @@ const loafs: Manifest[] = [
   cluster(ADMISSION, "ValidatingWebhookConfiguration", "loaf-operator", {
     webhooks: [hook("loaves.hyperloaf.example", "/validate-loaf", { timeoutSeconds: 10 })],
   }),
-  cluster(CRD, "CustomResourceDefinition", `loaves.${DOMAIN}`, {
-    spec: {
-      group: DOMAIN,
-      scope: "Cluster",
-      names: { plural: "loaves", singular: "loaf", kind: "Loaf", shortNames: ["lf"] },
-      versions: [
-        {
-          name: "v1",
-          served: true,
-          storage: true,
-          schema: {
-            openAPIV3Schema: { type: "object", "x-kubernetes-preserve-unknown-fields": true },
-          },
-          additionalPrinterColumns: [
-            { name: "Plan", type: "string", jsonPath: ".spec.plan" },
-            { name: "Engines", type: "integer", jsonPath: ".spec.engines" },
-            { name: "Version", type: "string", jsonPath: ".spec.version" },
-            { name: "Ready", type: "string", jsonPath: ".status.ready" },
-          ],
-        },
-      ],
-    },
-  }),
+  loafDefinition(DOMAIN, certificate("Hyperloaf Internal CA")),
   ...Object.entries(CUSTOMERS).map(([name, spec]) =>
     cluster(`${DOMAIN}/v1`, "Loaf", name, { spec: { ...spec } }),
   ),

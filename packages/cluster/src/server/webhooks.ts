@@ -1,16 +1,12 @@
 /** Admission webhooks: the API server asks a Service before it writes. */
-import type { Manifest, Message, Reply } from "../api";
+import type { Manifest } from "../api";
 import { jsonPatch } from "../patch/json";
-import { certificateProblem } from "./tls";
-import { readyAddresses } from "../network/dns";
+import { callout, type Dial } from "./callout";
 import type { Kind } from "../store/kinds";
 import { matches } from "../store/selectors";
 import type { Store } from "../store/store";
 import { clone, type Json } from "../util/json";
 import { StatusError } from "./errors";
-
-/** A connection from the API server. */
-export type Dial = (host: string, port: number, message: Message) => Reply;
 
 export interface Admission {
   kind: Kind;
@@ -46,9 +42,10 @@ function ruleFits(rule: Json, { kind, operation, subresource }: Admission): bool
     : [kind.plural, "*", "*/*"].some((r) => resources.includes(r));
 }
 
+const wants = (selector: Json, labels: Json): boolean => !selector || matches(selector, labels);
+
 function selected(store: Store, hook: Json, admission: Admission): boolean {
   const { object, old, kind } = admission;
-  const wants = (selector: Json, labels: Json): boolean => !selector || matches(selector, labels);
   const one = (object ?? old)!;
   const { namespace } = one.metadata;
   const space = kind.singular === "namespace" ? one : store.get("namespace", "", namespace ?? "");
@@ -64,39 +61,16 @@ interface Verdict {
 }
 
 /** Calls one webhook. Throws what stops it, as text. */
-function call({ store, dial }: Caller, hook: Json, admission: Admission): Verdict {
-  const { service, url, caBundle } = hook.clientConfig;
-  const seconds: number = hook.timeoutSeconds ?? 10;
-  const port: number = service?.port ?? 443;
-  const target = service
-    ? `https://${service.name}.${service.namespace}.svc:${port}${service.path ?? ""}`
-    : String(url);
-  const fail = (why: string): never => {
-    throw new Error(`failed to call webhook: Post "${target}?timeout=${seconds}s": ${why}`);
-  };
-  const [, host = "", at = "443", path = "/"] =
-    /^https:\/\/([^/:]+)(?::(\d+))?(.*)$/.exec(url ?? "") ?? [];
-  let address = host;
-  if (service) {
-    const found = store.get("service", service.namespace, service.name);
-    if (!found) return fail(`service "${service.name}" not found`);
-    if (!found["spec"].ports?.some((p: Json) => p.port === port))
-      return fail(`no service port ${port} found for service "${service.name}"`);
-    const ready = readyAddresses(store, found);
-    if (ready.length === 0) return fail(`no endpoints available for service "${service.name}"`);
-    const { clusterIP } = found["spec"];
-    address = clusterIP === "None" ? ready[0]!.ip : clusterIP;
-  }
+function call(caller: Caller, hook: Json, admission: Admission): Verdict {
   const { kind, operation, object, old, subresource, dryRun } = admission;
   const one = (object ?? old)!;
-  const uid = store.random.uid();
   const of = { group: kind.group, version: kind.version, kind: kind.kind };
   const resource = { group: kind.group, version: kind.version, resource: kind.plural };
-  const review = {
+  const reply = callout(caller, hook.clientConfig, hook.timeoutSeconds ?? 10, {
     kind: "AdmissionReview",
     apiVersion: "admission.k8s.io/v1",
     request: {
-      uid,
+      uid: caller.store.random.uid(),
       kind: of,
       resource,
       ...(subresource && { subResource: subresource }),
@@ -110,44 +84,10 @@ function call({ store, dial }: Caller, hook: Json, admission: Admission): Verdic
       oldObject: old ?? null,
       dryRun,
     },
-  };
-  const reply = dial(address, service ? port : Number(at), {
-    protocol: "https",
-    method: "POST",
-    path: service ? (service.path ?? "/") : path,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(review),
   });
-  if (reply.error !== undefined)
-    return fail(
-      reply.error === "timeout"
-        ? "context deadline exceeded"
-        : reply.error === "refused"
-          ? `dial tcp ${address}:${port}: connect: connection refused`
-          : "EOF",
-    );
-  const name = service ? `${service.name}.${service.namespace}.svc` : host;
-  const problem = certificateProblem(
-    reply.headers?.["x-tls-certificate"],
-    caBundle,
-    name,
-    store.now,
-  );
-  if (problem) return fail(`tls: failed to verify certificate: x509: ${problem}`);
-  if (reply.status !== 200)
-    return fail(
-      reply.status === 404
-        ? "the server could not find the requested resource"
-        : `an error on the server (${JSON.stringify(reply.body)}) has prevented the request from succeeding`,
-    );
-  let verdict: Verdict | undefined;
-  try {
-    verdict = JSON.parse(reply.body).response;
-  } catch {
-    verdict = undefined;
-  }
-  if (!verdict) throw new Error("received invalid webhook response: webhook response was absent");
-  return verdict;
+  if (!reply?.response)
+    throw new Error("received invalid webhook response: webhook response was absent");
+  return reply.response;
 }
 
 /** All webhooks of one phase, by the name of their configuration. The result is what may be written. */

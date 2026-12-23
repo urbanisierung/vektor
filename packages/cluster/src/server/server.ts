@@ -11,9 +11,10 @@ import type { DeleteOptions } from "../store/deletion";
 import { apiVersion, type Kind } from "../store/kinds";
 import { uidOf } from "../store/store";
 import type { Json } from "../util/json";
+import { convert, stored } from "./convert";
 import { badRequest, notFound, statusOf, StatusError } from "./errors";
 import { hasMetrics, metrics } from "./metrics";
-import { getOne, list, watch } from "./read";
+import { type Convert, getOne, list, watch } from "./read";
 import { json, type Request, type Response, text } from "./request";
 import { REVIEWS } from "./reviews";
 import { Pipe } from "./stream";
@@ -225,16 +226,17 @@ export class Server {
       case "GET": {
         const watching = /^(true|1)$/.test(r.query.get("watch") ?? "");
         this.allow(r.user, watching ? "watch" : name ? "get" : "list", target);
-        if (watching) return watch(store, kind, namespace, name, r);
-        if (!name) return list(store, kind, namespace, r);
-        return getOne(store, kind, objects.read(kind, namespace, name), r);
+        const show: Convert = (all) => this.convert(kind, all, apiVersion(kind));
+        if (watching) return watch(store, kind, namespace, name, r, show);
+        if (!name) return list(store, kind, namespace, r, show);
+        return getOne(store, kind, show([objects.read(kind, namespace, name)])[0]!, r);
       }
       case "POST":
         this.allow(r.user, "create", target);
-        return json(objects.create(this.checked(target, r), { dryRun }), 201);
+        return this.written(kind, objects.create(this.incoming(target, r), { dryRun }), 201);
       case "PUT": {
         this.allow(r.user, "update", target);
-        return json(objects.replace(this.checked(target, r), { dryRun }));
+        return this.written(kind, objects.replace(this.incoming(target, r), { dryRun }));
       }
       case "PATCH":
         return this.patch(target, r, dryRun);
@@ -270,6 +272,19 @@ export class Server {
     return object;
   }
 
+  private convert(kind: Kind, all: readonly Manifest[], to: string): Manifest[] {
+    return convert(this.services.objects, kind, all, to);
+  }
+
+  /** The body of POST and PUT, as it is stored. */
+  private incoming(target: Target, r: Request): Manifest {
+    return this.convert(target.kind, [this.checked(target, r)], stored(target.kind))[0]!;
+  }
+
+  private written(kind: Kind, object: Manifest, code = 200): Response {
+    return json(this.convert(kind, [object], apiVersion(kind))[0]!, code);
+  }
+
   /** Field validation, as the query asks for it: the fields that make the request fail. */
   private fields({ kind }: Target, r: Request, object: Manifest): string[] {
     const found = unknownFields(this.services.store, kind, object);
@@ -294,14 +309,15 @@ export class Server {
     const old = store.get(kind.singular, namespace, name);
     if (!old && type.startsWith(APPLY)) {
       this.allow(r.user, "create", target);
-      return json(objects.create(this.checked(target, r), { dryRun }), 201);
+      return this.written(kind, objects.create(this.incoming(target, r), { dryRun }), 201);
     }
     if (!old) throw notFound(kind, name);
     const patch = JSON.parse(r.body);
-    const next = patched(old, type, patch, kind.custom);
+    const next = patched(this.convert(kind, [old], apiVersion(kind))[0]!, type, patch, kind.custom);
     const found = this.fields(target, r, next);
     if (found.length) throw notPatchable(kind, next, type, patch, found);
-    return json(objects.replace(next, { dryRun }));
+    const kept = this.convert(kind, [next], stored(kind))[0]!;
+    return this.written(kind, objects.replace(kept, { dryRun }));
   }
 
   private delete(target: Target, r: Request, dryRun: boolean): Response {
@@ -330,7 +346,7 @@ export class Server {
       );
     objects.delete(kind, object, { ...options, dryRun: dryRun || !!asked.dryRun?.length });
     const left = store.get(kind.singular, namespace, name);
-    if (left && uidOf(left) === uidOf(object)) return json(left);
+    if (left && uidOf(left) === uidOf(object)) return this.written(kind, left);
     return json({
       ...success,
       details: {

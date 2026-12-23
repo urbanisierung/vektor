@@ -1,5 +1,7 @@
 /** Writes as the API server does them: defaults, admission, validation. Without RBAC. */
 import type { Manifest } from "../api";
+import { schemaOf } from "../discovery/schemas";
+import { schemaCauses } from "./schema";
 import { type DeleteOptions, remove } from "../store/deletion";
 import type { Kind } from "../store/kinds";
 import { type Store, uidOf } from "../store/store";
@@ -9,7 +11,8 @@ import { admit, admitDelete, admitQuota } from "./admission";
 import { complete } from "./complete";
 import { alreadyExists, badRequest, conflict, invalid, notFound, StatusError } from "./errors";
 import { validate } from "./validate";
-import { type Admission, type Dial, webhooks } from "./webhooks";
+import type { Dial } from "./callout";
+import { type Admission, webhooks } from "./webhooks";
 
 export interface WriteOptions {
   dryRun?: boolean;
@@ -62,9 +65,10 @@ export class Objects {
     if (!kind.namespaced) delete metadata.namespace;
     else metadata.namespace ??= "default";
     if (store.get(kind.singular, metadata.namespace, name)) throw alreadyExists(kind, name);
-    const made = this.admission(kind, "CREATE", complete(store, { ...object, metadata }), {
-      dryRun,
-    });
+    const fresh = complete(store, { ...object, metadata });
+    // What the status subresource is for does not come in by the front door.
+    if (kind.custom && kind.subresources.includes("status")) delete fresh["status"];
+    const made = this.admission(kind, "CREATE", fresh, { dryRun });
     if (dryRun)
       return {
         ...made,
@@ -114,6 +118,8 @@ export class Objects {
       },
       old,
     );
+    if (kind.custom && kind.subresources.includes("status") && old["status"] === undefined)
+      delete made["status"];
     const next = this.admission(kind, "UPDATE", made, { old, dryRun, subresource });
     return dryRun ? next : store.update(next);
   }
@@ -171,6 +177,11 @@ export class Objects {
     let causes;
     try {
       causes = validate(object, old);
+      if (kind.custom) {
+        const version = { ...kind, version: object.apiVersion.split("/")[1]! };
+        const schema = schemaOf(this.store, version)?.[1];
+        causes.push(...schemaCauses({ ...object, metadata: {} }, schema, "", old));
+      }
     } catch {
       // A wrong shape deep inside: the real server fails while it decodes.
       throw badRequest(

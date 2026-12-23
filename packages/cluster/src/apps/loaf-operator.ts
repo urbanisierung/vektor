@@ -1,7 +1,8 @@
 /** Makes of every Loaf a namespace with a toast engine in it, and keeps it that way. */
 import { ApiError, type App, type Container, type Manifest } from "../api";
 import { customer } from "../baseline";
-import { includes } from "../util/json";
+import { includes, type Json } from "../util/json";
+import { iso } from "../util/time";
 import { go, OPEN, page } from "./lib";
 import { admission } from "./loaf-webhooks";
 
@@ -26,7 +27,18 @@ function reconcile(c: Container, loaf: Manifest): void {
     go(c, "INFO", found ? "corrected" : "created", { controller: "loaf", loaf: name, object: ref });
   }
   const ready = `${c.api.get(`${name}/statefulset/toast-engine`)?.["status"]?.readyReplicas ?? 0}/${engines}`;
-  if (loaf["status"]?.ready !== ready) c.api.patch(`loaf/${name}`, { status: { ready } });
+  const all = c.api.get(`${name}/statefulset/toast-engine`)?.["status"]?.readyReplicas === engines;
+  const before = loaf["status"]?.conditions?.find((x: Json) => x.type === "Ready");
+  const status = all ? "True" : "False";
+  if (loaf["status"]?.ready === ready && before?.status === status) return;
+  const condition = {
+    type: "Ready",
+    status,
+    reason: all ? "AllEnginesReady" : "EnginesNotReady",
+    message: `${ready} toast engines are ready`,
+    lastTransitionTime: before?.status === status ? before.lastTransitionTime : iso(c.now),
+  };
+  c.api.patch(`loaf/${name}`, { status: { ready, conditions: [condition] } });
 }
 
 export const loafOperator: App & { tags: readonly string[] } = {

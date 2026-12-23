@@ -30,8 +30,32 @@ function mutation(c: Container, { operation, object }: Json): object[] {
   return [{ op: "add", path: "/spec/version", value: version }];
 }
 
+/** Between v1, with `engines`, and v1beta1, where they are `slices`. */
+function converted({ spec, ...loaf }: Json, to: string): Json {
+  const { engines, slices, ...rest } = spec ?? {};
+  const count = engines ?? slices;
+  const name = to.endsWith("/v1") ? "engines" : "slices";
+  return {
+    ...loaf,
+    apiVersion: to,
+    ...(spec && { spec: { ...rest, ...(count !== undefined && { [name]: count }) } }),
+  };
+}
+
 /** Null for a path that is none of the webhooks. */
 export function admission(c: Container, path: string, body: string): Reply | null {
+  if (path.startsWith("/convert")) {
+    const { uid, desiredAPIVersion, objects } = JSON.parse(body).request;
+    return answer({
+      kind: "ConversionReview",
+      apiVersion: "apiextensions.k8s.io/v1",
+      response: {
+        uid,
+        result: { status: "Success" },
+        convertedObjects: objects.map((o: Json) => converted(o, desiredAPIVersion)),
+      },
+    });
+  }
   const validating = path.startsWith("/validate");
   if (!validating && !path.startsWith("/mutate")) return null;
   const { request } = JSON.parse(body);

@@ -7,7 +7,7 @@ import { disruption } from "../control/disruption";
 import { isTrue, withCondition } from "../store/conditions";
 import type { Store } from "../store/store";
 import { selector } from "../tables/column";
-import type { Json } from "../util/json";
+import { clone, type Json, jsonPath } from "../util/json";
 import { iso } from "../util/time";
 import { invalid, StatusError } from "./errors";
 import type { Objects } from "./objects";
@@ -30,7 +30,7 @@ export const SUBRESOURCES: Record<string, Handler> = {
   },
 
   scale(s, kind, object, r) {
-    const scale = scaleOf(object);
+    const scale = scaleOf(object, kind);
     if (r.method === "GET") return json(scale);
     const next = changed(scale, kind, r);
     const { resourceVersion } = next.metadata;
@@ -38,11 +38,11 @@ export const SUBRESOURCES: Record<string, Handler> = {
       {
         ...object,
         metadata: { ...object.metadata, resourceVersion },
-        spec: { ...object["spec"], replicas: next["spec"].replicas ?? 0 },
+        ...withReplicas(object, kind, next["spec"].replicas ?? 0),
       },
       { dryRun: r.query.get("dryRun") === "All" },
     );
-    return json(scaleOf(written));
+    return json(scaleOf(written, kind));
   },
 
   log({ store, kubelet }, _kind, pod, { query }) {
@@ -203,14 +203,30 @@ const changed = (object: Manifest, kind: Kind, r: Request): Manifest =>
     ? patched(object, r.headers["content-type"] ?? "", JSON.parse(r.body), kind.custom)
     : JSON.parse(r.body);
 
-function scaleOf(object: Manifest): Manifest {
+/** The spec with another number of replicas, where the kind keeps it. */
+function withReplicas(object: Manifest, { scale }: Kind, replicas: number): Json {
+  const spec = clone(object["spec"] ?? {});
+  const path = (scale?.specReplicasPath ?? ".spec.replicas").split(".").slice(2);
+  let at: Json = spec;
+  for (const step of path.slice(0, -1)) at = at[step] ??= {};
+  at[path.at(-1)!] = replicas;
+  return { spec };
+}
+
+function scaleOf(object: Manifest, { custom, scale }: Kind): Manifest {
   const { name, namespace, uid, resourceVersion, creationTimestamp } = object.metadata;
   const status: Json = object["status"];
+  const read = (path: string, without: Json): Json => jsonPath(object, path)[0] ?? without;
   return {
     kind: "Scale",
     apiVersion: "autoscaling/v1",
     metadata: { name, namespace: namespace!, uid, resourceVersion, creationTimestamp },
-    spec: { replicas: object["spec"].replicas },
-    status: { replicas: status?.replicas ?? 0, selector: selector(object["spec"].selector) },
+    spec: { replicas: custom ? read(scale!.specReplicasPath, 0) : object["spec"].replicas },
+    status: custom
+      ? {
+          replicas: read(scale!.statusReplicasPath, 0),
+          ...(scale!.labelSelectorPath && { selector: read(scale!.labelSelectorPath, "") }),
+        }
+      : { replicas: status?.replicas ?? 0, selector: selector(object["spec"].selector) },
   };
 }

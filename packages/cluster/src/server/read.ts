@@ -23,6 +23,9 @@ const byKey = (a: Manifest, b: Manifest): number => {
   return x.name < y.name ? -1 : 1;
 };
 
+/** Into the version of the request. */
+export type Convert = (objects: readonly Manifest[]) => Manifest[];
+
 export function getOne(store: Store, kind: Kind, object: Manifest, r: Request): Response {
   const accept = r.headers["accept"] ?? "";
   const metadata = { resourceVersion: object.metadata["resourceVersion"] };
@@ -39,11 +42,12 @@ export function list(
   kind: Kind,
   namespace: string | undefined,
   r: Request,
+  convert: Convert = (o) => [...o],
 ): Response {
   const all = store.list(kind.singular, namespace).filter(filter(r.query)).toSorted(byKey);
   const from = Number(r.query.get("continue") ?? 0);
   const limit = Number(r.query.get("limit") ?? 0) || Infinity;
-  const items = all.slice(from, from + limit);
+  const items = convert(all.slice(from, from + limit));
   const rest = all.length - from - items.length;
   const metadata = {
     resourceVersion: String(store.revision),
@@ -62,6 +66,7 @@ export function watch(
   namespace: string | undefined,
   name: string | undefined,
   r: Request,
+  convert: Convert = (o) => [...o],
 ): Response {
   const wanted = filter(r.query, name);
   const accept = r.headers["accept"] ?? "";
@@ -69,6 +74,7 @@ export function watch(
   const pipe = new Pipe();
   let first = true;
   const send = (type: string, object: Manifest): void => {
+    object = convert([object])[0]!;
     let shown: Json = object;
     if (asTable) {
       const metadata = { resourceVersion: object.metadata["resourceVersion"] };

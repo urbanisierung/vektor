@@ -9,6 +9,17 @@ export interface Cause {
   reason?: string;
 }
 
+export const show = (value: unknown): string => JSON.stringify(value);
+export const wrong = (field: string, value: unknown, why: string): Cause => ({
+  field,
+  message: `Invalid value: ${show(value)}: ${why}`,
+});
+export const required = (field: string, why = ""): Cause => ({
+  field,
+  message: `Required value${why && `: ${why}`}`,
+  reason: "FieldValueRequired",
+});
+
 export class StatusError extends ApiError {
   readonly details: Json;
   constructor(code: number, reason: string, message: string, details?: Json) {

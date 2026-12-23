@@ -4,7 +4,8 @@ import { matches } from "../store/selectors";
 import { cronError, knownZone } from "../control/schedule";
 import { equal, type Json } from "../util/json";
 import { quantity } from "../util/quantity";
-import type { Cause } from "./errors";
+import { type Cause, required, show, wrong } from "./errors";
+import { definition, hooks } from "./validate-api";
 
 const SUBDOMAIN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/;
 const LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
@@ -13,17 +14,6 @@ const SUBDOMAIN_TEXT =
 const LABEL_TEXT =
   "a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')";
 const FREE_NAMES = /^(ClusterRole|ClusterRoleBinding|Role|RoleBinding)$/;
-
-const show = (value: unknown): string => JSON.stringify(value);
-const wrong = (field: string, value: unknown, why: string): Cause => ({
-  field,
-  message: `Invalid value: ${show(value)}: ${why}`,
-});
-const required = (field: string, why = ""): Cause => ({
-  field,
-  message: `Required value${why && `: ${why}`}`,
-  reason: "FieldValueRequired",
-});
 
 const POD_UPDATE =
   "pod updates may not change fields other than `spec.containers[*].image`,`spec.initContainers[*].image`,`spec.activeDeadlineSeconds`,`spec.tolerations` (only additions to existing tolerations),`spec.terminationGracePeriodSeconds` (allow it to be set to 1 if it was previously negative)";
@@ -196,56 +186,12 @@ const KINDS: Record<string, (spec: Json, old: Json, o: Manifest, before?: Manife
   },
   Secret: (_spec, _old, o, before) => fixedData(o, before),
   ConfigMap: (_spec, _old, o, before) => fixedData(o, before),
+  CustomResourceDefinition: (spec, _old, o) => definition(spec, o),
   ValidatingWebhookConfiguration: (_spec, _old, o) => hooks(o),
   MutatingWebhookConfiguration: (_spec, _old, o) => hooks(o),
   RoleBinding: fixedRole,
   ClusterRoleBinding: fixedRole,
 };
-
-function unsupported(field: string, value: unknown, supported: readonly string[]): Cause {
-  return {
-    field,
-    message: `Unsupported value: ${show(value)}: supported values: ${supported.map(show).join(", ")}`,
-    reason: "FieldValueNotSupported",
-  };
-}
-
-function hooks(o: Manifest): Cause[] {
-  const errors: Cause[] = [];
-  for (const [i, hook] of ((o["webhooks"] ?? []) as Json[]).entries()) {
-    const at = `webhooks[${i}]`;
-    if (!/^[^.]+\.[^.]+\..+/.test(hook.name ?? ""))
-      errors.push(
-        wrong(
-          `${at}.name`,
-          hook.name ?? "",
-          "should be a domain with at least three segments separated by dots",
-        ),
-      );
-    if (!hook.clientConfig?.service === !hook.clientConfig?.url)
-      errors.push(required(`${at}.clientConfig`, "exactly one of url or service is required"));
-    if (!["None", "NoneOnDryRun"].includes(hook.sideEffects))
-      errors.push(
-        hook.sideEffects === undefined
-          ? required(`${at}.sideEffects`, "must specify one of None, NoneOnDryRun")
-          : unsupported(`${at}.sideEffects`, hook.sideEffects, ["None", "NoneOnDryRun"]),
-      );
-    if (!hook.admissionReviewVersions?.includes("v1"))
-      errors.push(required(`${at}.admissionReviewVersions`, "must specify one of v1, v1beta1"));
-    if (!["Fail", "Ignore"].includes(hook.failurePolicy ?? "Fail"))
-      errors.push(unsupported(`${at}.failurePolicy`, hook.failurePolicy, ["Fail", "Ignore"]));
-    const seconds = hook.timeoutSeconds ?? 10;
-    if (!(seconds >= 1 && seconds <= 30))
-      errors.push(
-        wrong(
-          `${at}.timeoutSeconds`,
-          seconds,
-          "the timeout value must be between 1 and 30 seconds",
-        ),
-      );
-  }
-  return errors;
-}
 
 function fixedRole(_spec: Json, _old: Json, o: Manifest, before?: Manifest): Cause[] {
   return before && !equal(o["roleRef"], before["roleRef"])

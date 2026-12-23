@@ -1,5 +1,5 @@
 /** Which kinds there are, in the old form (/api, /apis, /apis/…) and in the aggregated one. */
-import { apiVersion, type Kind } from "../store/kinds";
+import { apiVersion, type Kind, preference } from "../store/kinds";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
 
@@ -35,20 +35,24 @@ interface Resource {
   verbs: string[];
   subresources: readonly string[];
 }
-type Groups = Map<string, { version: string; resources: Resource[] }>;
+/** Group to version to resources; the preferred version first. */
+type Groups = Map<string, Map<string, Resource[]>>;
 
 const resourceOf = (k: Kind): Resource => ({ ...k, verbs: VERBS });
 
 /** The core group is "". */
 function groups(store: Store, metrics: boolean): Groups {
-  const all: Groups = new Map([["", { version: "v1", resources: [] }]]);
+  const all: Groups = new Map([["", new Map([["v1", []]])]]);
   const into = (group: string, version: string, resource: Resource): void => {
-    const found = all.get(group);
-    if (found) found.resources.push(resource);
-    else all.set(group, { version, resources: [resource] });
+    let versions = all.get(group);
+    if (!versions) all.set(group, (versions = new Map()));
+    const found = versions.get(version);
+    if (found) found.push(resource);
+    else versions.set(version, [resource]);
   };
   const plain = { short: [], categories: [], subresources: [], namespaced: false };
-  for (const kind of store.kinds.all()) into(kind.group, kind.version, resourceOf(kind));
+  for (const kind of store.kinds.all())
+    for (const v of kind.versions ?? [kind]) into(v.group, v.version, resourceOf(v));
   for (const [group, plural, kind] of REVIEWS)
     into(group, "v1", { ...plain, plural, kind, singular: kind.toLowerCase(), verbs: ["create"] });
   if (metrics)
@@ -67,40 +71,44 @@ function groups(store: Store, metrics: boolean): Groups {
   return all;
 }
 
+const ordered = (versions: Map<string, Resource[]>): [string, Resource[]][] =>
+  [...versions].toSorted(([a], [b]) => preference(a, b));
+
 const aggregated = (all: Groups, core: boolean): Json => ({
   kind: "APIGroupDiscoveryList",
   apiVersion: "apidiscovery.k8s.io/v2",
   metadata: {},
   items: [...all]
     .filter(([group]) => (group === "") === core)
-    .map(([group, { version, resources }]) => ({
+    .map(([group, versions]) => ({
       metadata: { name: group, creationTimestamp: null },
-      versions: [
-        {
-          version,
-          freshness: "Current",
-          resources: resources.map((r) => ({
-            resource: r.plural,
-            responseKind: { group, version, kind: r.kind },
-            scope: r.namespaced ? "Namespaced" : "Cluster",
-            singularResource: r.singular,
-            verbs: r.verbs,
-            shortNames: r.short,
-            categories: r.categories,
-            subresources: r.subresources.map((name) => ({
-              subresource: name,
-              responseKind: OTHER[name] ?? { group, version: "v1", kind: r.kind },
-              verbs: SUBVERBS[name] ?? ["get", "patch", "update"],
-            })),
+      versions: ordered(versions).map(([version, resources]) => ({
+        version,
+        freshness: "Current",
+        resources: resources.map((r) => ({
+          resource: r.plural,
+          responseKind: { group, version, kind: r.kind },
+          scope: r.namespaced ? "Namespaced" : "Cluster",
+          singularResource: r.singular,
+          verbs: r.verbs,
+          shortNames: r.short,
+          categories: r.categories,
+          subresources: r.subresources.map((name) => ({
+            subresource: name,
+            responseKind: OTHER[name] ?? { group, version: "v1", kind: r.kind },
+            verbs: SUBVERBS[name] ?? ["get", "patch", "update"],
           })),
-        },
-      ],
+        })),
+      })),
     })),
 });
 
-const group = (name: string, version: string): Json => {
-  const v = { groupVersion: `${name}/${version}`, version };
-  return { name, versions: [v], preferredVersion: v };
+const group = (name: string, versions: Map<string, Resource[]>): Json => {
+  const all = ordered(versions).map(([version]) => ({
+    groupVersion: `${name}/${version}`,
+    version,
+  }));
+  return { name, versions: all, preferredVersion: all[0] };
 };
 
 /** Null for a path that is none of these. */
@@ -126,19 +134,20 @@ export function discover(
     return {
       kind: "APIGroupList",
       apiVersion: "v1",
-      groups: [...all].map(([name, g]) => group(name, g.version)),
+      groups: [...all].map(([name, versions]) => group(name, versions)),
     };
   }
   const [, name = "", version] = /^\/api(?:s\/([^/]+))?(?:\/([^/]+))?$/.exec(path) ?? [];
   const found = all.get(name);
   if (!found) return null;
-  if (!version) return { kind: "APIGroup", apiVersion: "v1", ...group(name, found.version) };
-  if (version !== found.version) return null;
+  if (!version) return { kind: "APIGroup", apiVersion: "v1", ...group(name, found) };
+  const resources = found.get(version);
+  if (!resources) return null;
   return {
     kind: "APIResourceList",
     apiVersion: "v1",
     groupVersion: name ? `${name}/${version}` : version,
-    resources: found.resources.flatMap((r) => [
+    resources: resources.flatMap((r) => [
       {
         name: r.plural,
         singularName: r.singular,
@@ -161,5 +170,5 @@ export function discover(
 }
 
 export const groupVersions = (store: Store): string[] => [
-  ...new Set(store.kinds.all().map(apiVersion)),
+  ...new Set(store.kinds.all().flatMap((k) => (k.versions ?? [k]).map(apiVersion))),
 ];

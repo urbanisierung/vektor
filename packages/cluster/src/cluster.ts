@@ -71,7 +71,7 @@ function followDefinitions(store: Store): void {
     });
     store.status(object, {
       acceptedNames: object["spec"].names,
-      storedVersions: [custom.version],
+      storedVersions: [custom.storage],
       conditions: [
         met("NamesAccepted", "NoConflicts", "no conflicts found"),
         met("Established", "InitialNamesAccepted", "the initial names have been accepted"),
