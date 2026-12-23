@@ -324,7 +324,12 @@ export const NODES = ["control-1", "node-1", "node-2", "node-3", "node-4", "node
 
 const nodes = NODES.map((name) => {
   const control = name.startsWith("control");
-  const size = { cpu: control ? "4" : "8", memory: control ? "8Gi" : "16Gi", pods: "110" };
+  const size = {
+    cpu: control ? "4" : "8",
+    "ephemeral-storage": "100Gi",
+    memory: control ? "8Gi" : "16Gi",
+    pods: "110",
+  };
   return {
     apiVersion: "v1",
     kind: "Node",

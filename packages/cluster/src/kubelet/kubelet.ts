@@ -10,11 +10,14 @@ import { badRequest } from "../server/errors";
 import { isTrue } from "../store/conditions";
 import { type Store, uidOf } from "../store/store";
 import type { Json } from "../util/json";
+import { quantity } from "../util/quantity";
 import type { Slot, Surroundings } from "./container";
+import { attach, type Medium } from "./disk";
 import { Host } from "./host";
 import { type Image, Images } from "./images";
 import type { Log } from "./logs";
 import { register, RENEW, renew } from "./node";
+import { EVERY, Pressure } from "./pressure";
 import { Worker } from "./pod";
 import type { Target } from "./probe";
 import type { Process } from "./process";
@@ -28,6 +31,9 @@ export interface Outside {
   /** The API as this service account. */
   account(namespace: string, name: string): Api;
 }
+
+/** What the images and the system take of a node's disk. */
+const SYSTEM = 18 * 2 ** 30;
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
@@ -52,6 +58,7 @@ export class Kubelet {
     { index: number; used: number; cached: Set<string>; up: boolean }
   >();
 
+  private readonly pressure: Pressure;
   private readonly hosts = new Map<string, Host>();
 
   constructor(store: Store, events: Recorder, apps: readonly App[], outside: Outside) {
@@ -60,7 +67,13 @@ export class Kubelet {
     this.outside = outside;
     this.apps = new Map(apps.map((a) => [a.image, a]));
     this.images = new Images(apps);
-    this.disks = new Disks(store);
+    this.disks = new Disks(store, (node) => this.fileSystem(node));
+    this.pressure = new Pressure(
+      store,
+      events,
+      () => this.workers.values(),
+      (node) => this.fileSystem(node).used!(),
+    );
     store.listen(({ type, kind, object }) => {
       if (kind.singular === "pod") this.seePod(type, object);
       else if (kind.singular === "node") this.seeNode(type, object);
@@ -74,6 +87,20 @@ export class Kubelet {
             w.refreshSoon();
       }
     });
+  }
+
+  /** The disk of a node, which all containers and emptyDirs on it share. */
+  private fileSystem(node: string): Medium {
+    const size = (): number =>
+      quantity(this.store.get("node", "", node)?.["status"]?.capacity?.["ephemeral-storage"]) ||
+      100 * 2 ** 30;
+    const used = (): number => {
+      let sum = SYSTEM;
+      for (const w of this.workers.values())
+        if (w.pod["spec"].nodeName === node) sum += w.ephemeral();
+      return sum;
+    };
+    return { size, used };
   }
 
   /** The machine; it outlives the Node object. */
@@ -144,6 +171,7 @@ export class Kubelet {
           outside.dial(`${namespace}/pod/${name}`, host, port, message),
         resolve: (host) => outside.resolve(worker.pod, host),
         api: outside.account(namespace!, worker.pod["spec"].serviceAccountName),
+        root: () => attach({}, this.fileSystem(node)),
       },
       target: (slot) => this.target(worker, slot),
       appOf: (image, command) => this.appOf(image, command),
@@ -180,6 +208,8 @@ export class Kubelet {
     // Pods come and go while they work.
     for (const worker of this.workers.values())
       if (this.nodes.get(worker.pod["spec"].nodeName)?.up) worker.step();
+    if (this.store.now % EVERY === 0)
+      this.pressure.check([...this.nodes].filter(([, n]) => n.up).map(([name]) => name));
   }
 
   /** The pod with this address, running or not. */

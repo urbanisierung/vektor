@@ -210,7 +210,19 @@ export const consoleBackend: App & { tags: readonly string[] } = {
       return;
     }
     // Customers do things: an invoice now, a mail then.
-    if (every(c, 40) && !state.queue.publish("mails", "toast-ready"))
+    const send = (queue: string, body: string): boolean => {
+      const trouble = state.queue.publish(queue, body);
+      if (trouble?.kind === "refused" && trouble.message.startsWith("connection blocked"))
+        java(
+          c,
+          "WARN",
+          "AMQP Connection",
+          "o.s.a.r.c.CachingConnectionFactory",
+          `Connection blocked: ${trouble.message.slice("connection blocked: ".length)}; publish to '${queue}' is waiting`,
+        );
+      return !trouble;
+    };
+    if (every(c, 40) && send("mails", "toast-ready"))
       java(
         c,
         "INFO",
@@ -218,7 +230,7 @@ export const consoleBackend: App & { tags: readonly string[] } = {
         "e.hyperloaf.console.mail.MailOutbox",
         "Queued 1 mail 'Your toast is ready'",
       );
-    if (every(c, 90) && !state.queue.publish("invoices", "1"))
+    if (every(c, 90) && send("invoices", "1"))
       java(
         c,
         "INFO",
