@@ -132,7 +132,7 @@ try {
       return spare;
     };
   });
-  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&fixed&example`);
+  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&tex=64&fixed&example`);
   await page.locator("#hud .menu .play").waitFor({ timeout: 60_000 });
   // Shadows of lamps are drawn once, in the first frames. Without them the world stays black.
   await picture("menu");

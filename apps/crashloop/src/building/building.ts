@@ -4,7 +4,6 @@ import { createSurfaceTextures, SOLID_STRIDE, Solid } from "@vektor/shell";
 import { createDoors, type Doors } from "./doors";
 import { Kit, RoomKit } from "./kit";
 import { exitSign, hangLamps } from "./lamps";
-import { LOOKS, type Step } from "./looks";
 import { SIZES } from "./materials";
 import { createMoods, type Mood } from "./mood";
 import { buildOutside } from "./outside";
@@ -23,16 +22,6 @@ export interface Building {
   ring(seconds: number): void;
   /** Once per frame; `x, y, z` are the player's feet. Does not allocate. */
   update(dt: number, x: number, y: number, z: number): void;
-}
-
-/** What the player walks on. */
-export function stepAt(x: number, y: number, z: number): Step {
-  for (let i = 0; i < AREAS.length; i++) {
-    const { id, min, max } = AREAS[i]!;
-    if (x < min[0] || x > max[0] || z < min[2] || z > max[2]) continue;
-    if (y > min[1] - 0.3 && y < max[1] - 0.3) return LOOKS[id].step;
-  }
-  return "stone";
 }
 
 const probe = (id: AreaId, at: Rgb): ReflectionProbe => {
