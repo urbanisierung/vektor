@@ -6,10 +6,36 @@
     <meta name="theme-color" content="#0b1016" />
     <link rel="icon" href="data:," />
     <title>Hudson</title>
+    <style>
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #0b1016;
+      }
+      #loading svg {
+        width: min(32rem, 90vw);
+        fill: none;
+        stroke: #c9d3df;
+        stroke-width: 1.2;
+        stroke-linejoin: round;
+      }
+      body:has(#fatal:not([hidden])) #loading {
+        display: none;
+      }
+    </style>
   </head>
   <body>
     <canvas id="view"></canvas>
     <div id="hud"></div>
+    <div id="loading">
+      <svg viewBox="0 0 520 180" role="img" aria-label="Loading New York">
+        <path
+          d="M0 150H40V120H62V132H80V96H104V150H118V108H128V92H140V150H156V118H178V100H184V74H190V58H193V30H195V58H198V74H204V100H210V150H224V112H248V126H262V84H270V70H273V48H275V70H278V84H286V150H300V104H322V138H340V150M356 150V70H372V150M460 150V70H476V150M330 128Q350 100 364 74Q416 160 468 74Q482 100 502 128M330 128H502M20 164H150M190 170H330M370 162H520"
+        />
+      </svg>
+    </div>
     <div id="fatal" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

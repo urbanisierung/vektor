@@ -31,7 +31,8 @@ export interface MapOptions {
   sights: readonly Sight[];
   found(id: string): boolean;
   onGoal(goal: { x: number; z: number } | null): void;
-  onTravel(x: number, z: number): void;
+  /** Without it there is no "Fly there". */
+  onTravel?(x: number, z: number): void;
   /** The map was closed, by button, key or journey. */
   onClose?(): void;
 }
@@ -398,9 +399,10 @@ export function createMap(root: HTMLElement, options: MapOptions) {
   button("Where am I", centre);
   const fly = button("Fly there", () => {
     if (!goal) return;
-    options.onTravel(goal.x, goal.z);
+    options.onTravel?.(goal.x, goal.z);
     close();
   });
+  fly.hidden = !options.onTravel;
   const clear = button("Clear goal", () => setGoal(null));
   button("Close", close);
   fly.disabled = clear.disabled = true;

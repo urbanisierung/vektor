@@ -1,0 +1,93 @@
+/* Quiet: white with a soft shadow, nothing blinks, nothing is red. */
+.hd-hud {
+  color: #fff;
+  font:
+    calc(16px * var(--text, 1)) / 1.4 system-ui,
+    sans-serif;
+  text-shadow: 0 1px 3px #000c;
+}
+.hd-numbers {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  font-variant-numeric: tabular-nums;
+}
+.hd-value {
+  transition: opacity 1.2s;
+}
+.hd-value.faded {
+  opacity: 0.2;
+}
+.hd-signs,
+.hd-hints {
+  position: fixed;
+  left: 50%;
+  translate: -50%;
+  text-align: center;
+  white-space: nowrap;
+}
+.hd-signs {
+  top: max(16px, env(safe-area-inset-top));
+}
+.hd-signs > div {
+  border-bottom: 1px solid #ffd9a0aa;
+}
+.hd-hints {
+  bottom: 18%;
+}
+.hd-hints > div {
+  transition: opacity 1s;
+}
+.hd-hints > .done {
+  opacity: 0;
+}
+.hd-card {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  max-width: min(24em, 60vw);
+  padding: 10px 14px;
+  background: rgb(14 18 26 / 60%);
+  border-radius: 4px;
+}
+.hd-card h2 {
+  margin: 0;
+  font:
+    italic 1.2em Georgia,
+    serif;
+}
+.hd-card p {
+  margin: 0.3em 0 0;
+}
+.hd-card small {
+  color: #f0cd7a;
+}
+.hd-credit {
+  position: fixed;
+  right: 8px;
+  bottom: 4px;
+  color: #fffc;
+  font: 11px system-ui;
+  pointer-events: auto;
+  text-shadow: 0 1px 2px #000;
+}
+.hd-over {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: #0b1016;
+  color: #eef3f8;
+  font:
+    italic calc(22px * var(--text, 1)) Georgia,
+    serif;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.hd-over.on {
+  opacity: 1;
+}
+.calm .hd-value,
+.calm .hd-hints > div {
+  transition: none;
+}

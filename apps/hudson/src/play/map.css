@@ -43,6 +43,9 @@
   font: inherit;
   cursor: pointer;
 }
+.hd-map button[hidden] {
+  display: none;
+}
 .hd-map button:disabled {
   opacity: 0.4;
   cursor: default;

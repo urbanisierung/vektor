@@ -1,0 +1,191 @@
+/** Everything around the flight, put together: controls, display, menu, map, sights and sound. */
+import type { Camera } from "@vektor/engine";
+import { createDevices } from "@vektor/engine";
+import { type City, Plane, World } from "@vektor/hudson-wasm";
+import type { Controls, Session, Sim } from "@vektor/shell";
+import { createSound } from "../sound/sound";
+import type { Weather } from "../weather";
+import type { Hearing, Settings, Sight } from "./api";
+import { createControls, rumble } from "./controls";
+import { createHud } from "./hud";
+import { createMap } from "./map";
+import { createMenu } from "./menu";
+import { createProgress } from "./progress";
+import { saveSettings } from "./settings";
+import { nearSight, SIGHTS } from "./sights";
+import { createTouch, touch } from "./touch";
+
+export interface PlayHost {
+  root: HTMLElement;
+  sim: Sim;
+  session: Session;
+  weather: Weather;
+  settings: Settings;
+  city: City;
+  camera: Camera;
+}
+
+export function createPlay({ root, sim, session, weather, settings, city, camera }: PlayHost) {
+  const controls = createControls(createDevices(), settings);
+  createTouch(root, settings);
+  const sound = createSound();
+  const progress = createProgress();
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  let goal: { x: number; z: number } | null = null;
+  let sight: Sight | null = null;
+  /** The map was opened from the menu and leads back there. */
+  let fromMenu = false;
+
+  const hud = createHud(root, sim, {
+    settings,
+    weather,
+    clearance: () => {
+      const f = sim.floats;
+      return f[Plane.pos + 1]! - city.top(f[Plane.pos]!, f[Plane.pos + 2]!);
+    },
+    goal: () => goal,
+    touching: () => touch.active || coarse,
+  });
+
+  const apply = (): void => {
+    root.style.setProperty("--text", String(settings.textScale));
+    root.classList.toggle("calm", settings.reducedMotion);
+    sound.setVolumes(settings.volume);
+    sound.music(settings.music);
+  };
+  apply();
+
+  const pause = (on: boolean): void => {
+    session.paused = on;
+    root.classList.toggle("in-menu", on);
+  };
+  const openMenu = (): void => {
+    pause(true);
+    hud.hints.menu();
+    menu.open();
+  };
+  const resume = (): void => {
+    menu.close();
+    pause(false);
+  };
+  const openMap = (): void => {
+    fromMenu = menu.isOpen;
+    menu.close();
+    pause(true);
+    hud.hints.menu();
+    map.open();
+  };
+
+  const menu = createMenu(root, {
+    settings,
+    weather,
+    changed: () => {
+      saveSettings(settings);
+      apply();
+    },
+    restart: (start) => sim.solo(0, 1, start, 1),
+    found: progress.found,
+    openMap,
+    resume,
+  });
+  const own = { x: 0, z: 0, heading: 0 };
+  const map = createMap(root, {
+    state: () => {
+      own.x = sim.floats[Plane.pos]!;
+      own.z = sim.floats[Plane.pos + 2]!;
+      own.heading = sim.floats[Plane.heading]!;
+      return own;
+    },
+    sights: SIGHTS,
+    found: progress.found,
+    onGoal: (next) => (goal = next),
+    onClose: () => (fromMenu ? openMenu() : resume()),
+  });
+
+  addEventListener("keydown", (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    // The map keeps its own keys; this is for when it has lost the focus.
+    if (map.isOpen) {
+      if (e.key === "Escape") map.close();
+      return;
+    }
+    const typing = e.target instanceof HTMLSelectElement;
+    if (e.key === "Escape" || (e.code === "KeyP" && !typing)) (menu.isOpen ? resume : openMenu)();
+    else if (e.code === "KeyM" && !typing) openMap();
+    else if (e.code === "KeyH" && !typing) hud.toggle();
+    else return;
+    e.preventDefault();
+  });
+  // Sound may only begin after a gesture.
+  const unlock = (): void => sound.unlock();
+  addEventListener("pointerdown", unlock);
+  addEventListener("keydown", unlock);
+
+  const hearing: Hearing = {
+    aircraft: "kite",
+    dt: 0,
+    turns: 0,
+    power: 0,
+    airspeed: 0,
+    height: 0,
+    attack: 0,
+    flaps: 0,
+    onWater: false,
+    onGround: false,
+    inside: false,
+    distance: 0,
+    closing: 0,
+    rain: 0,
+    thud: false,
+    paused: false,
+  };
+  let ended = false;
+  let frames = 0;
+
+  return {
+    controls(out: Controls): void {
+      controls.read(out);
+      // As `toControls` of @vektor/hudson-wasm packs them.
+      hud.hints.flown(out.x, out.y, out.pitch / (Math.PI / 2));
+    },
+    update(dt: number): void {
+      // The first call comes before the first picture is drawn, the second after it.
+      if (frames < 2 && ++frames === 2) document.getElementById("loading")?.remove();
+      if (controls.menuPressed()) {
+        if (map.isOpen) map.close();
+        else if (menu.isOpen) resume();
+        else openMenu();
+      }
+      const f = sim.floats;
+      const x = f[Plane.pos]!;
+      const y = f[Plane.pos + 1]!;
+      const z = f[Plane.pos + 2]!;
+
+      const now = nearSight(x, z, y, sight);
+      if (now !== sight) {
+        sight = now;
+        hud.sight(now, now !== null && progress.find(now.id));
+      }
+      hud.update(dt);
+
+      const over = sim.words[World.ended] !== 0;
+      const eye = camera.position;
+      const distance = Math.hypot(eye[0]! - x, eye[1]! - y, eye[2]! - z);
+      hearing.closing = dt > 0 && frames > 1 ? (distance - hearing.distance) / dt : 0;
+      hearing.distance = distance;
+      hearing.dt = dt;
+      hearing.turns = f[Plane.turns]!;
+      hearing.power = f[Plane.power]!;
+      hearing.airspeed = f[Plane.airspeed]!;
+      hearing.height = f[Plane.height]!;
+      hearing.attack = f[Plane.attack]!;
+      hearing.flaps = f[Plane.flaps]!;
+      hearing.rain = weather.rain;
+      hearing.thud = over && !ended;
+      hearing.paused = session.paused;
+      ended = over;
+      if (hearing.thud) rumble(0.6, 160);
+      sound.update(hearing);
+    },
+  };
+}
