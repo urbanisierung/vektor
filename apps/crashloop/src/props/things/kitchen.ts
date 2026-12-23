@@ -125,7 +125,7 @@ export const KITCHEN: Makers = {
         write(c, "(which Friday: TBD)", w / 2, 55, 13, "#444", "center", "italic serif");
         write(c, "- facilities", w - 15, 95, 12, "#444", "right", "italic serif");
       },
-      { at: [0.12, 1.02, 0.3445] },
+      { at: [0.12, 1.15, 0.3445] },
     );
     b.faces.push(
       front("door", [0.03, 0.62, 0.3445], 0.46, 0.9),

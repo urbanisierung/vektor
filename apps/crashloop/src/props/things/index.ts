@@ -10,6 +10,7 @@ import { GADGETS } from "./gadgets";
 import { GAMES } from "./games";
 import { GEAR } from "./gear";
 import { HARDWARE } from "./hardware";
+import { HOSTS } from "./hosts";
 import { KITCHEN } from "./kitchen";
 import { GARMENTS } from "./garments";
 import { KEEPSAKES } from "./keepsakes";
@@ -27,6 +28,7 @@ import type { Makers } from "./types";
 
 export type { Maker } from "./types";
 export { mugSheet } from "./drinks";
+export { framed } from "./hosts";
 export { laptopScreen, monitorScreen } from "./computers";
 export const MODELS: Makers = {
   ...TOYS,
@@ -50,6 +52,7 @@ export const MODELS: Makers = {
   ...DISPLAYS,
   ...ODDITIES,
   ...GADGETS,
+  ...HOSTS,
   ...LARDER,
   ...KEEPSAKES,
   ...GARMENTS,
