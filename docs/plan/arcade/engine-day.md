@@ -31,3 +31,39 @@ for each tier; estimate against 8.3 ms.
 engine-night works in the same package at the same time: you own `shadows*.ts` additions for the sun, a new
 `sun.ts`, `sky.ts`, `meter.wgsl`, and fields added to `Globals` for them; keep edits to `scene.ts`,
 `opaque.wgsl` and `common.wgsl` small, merge often. Test scene: `apps/tag`, stills `plaza` and `above`.
+
+## Result
+
+D1 to D3 are done: `sun.ts` (cascades, tinted glass), `sky.ts` (sky, clouds, filtered cube), `volume.ts` (bounce light),
+`daylight.wgsl` (what every shader may ask), day values in `meter.wgsl` and `grade.wgsl`.
+
+For the game:
+
+- `environment.exposure = 1` and `fogColor` black: the meter knows daylight, and the haze takes its light from the sun,
+  the sky and the bounce light. `fogDensity` 0.0015 is a clear day; sunlight under a roof is lifted into shafts.
+- `setLightVolume({ min, max })` once, after the static batches are added. It captures them on the first frame and is
+  only lit again when the sun or the sky changes. Moving things receive its light but give none back.
+- The eye adapts over a second or so. A camera that moves more than 3 m in one frame adapts at once.
+- Judge pictures on `high`: `low` has neither occlusion nor haze.
+
+Extra cost over the engine as it was, for the courtyard (48 x 14 x 48 m) at an output of 1440p:
+
+|                               | low       | medium    | high      | ultra     |
+| ----------------------------- | --------- | --------- | --------- | --------- |
+| shadow maps                   | 2 x 1024² | 3 x 1536² | 3 x 2048² | 3 x 4096² |
+| texels redrawn, frame average | 1.6 M     | 5.9 M     | 10.5 M    | 42 M      |
+| shadow and glass maps, MB     | 8         | 28        | 50        | 201       |
+| sun reads, lit or shaded      | 5         | 6         | 9         | 13        |
+| sun reads, penumbra           | 5         | 12        | 19        | 29        |
+| bounce light reads            | 16        | 16        | 16        | 16        |
+| sky pixel reads               | 7         | 7         | 7         | 7         |
+| sky, MB                       | 6         | 19        | 19        | 70        |
+| bounce light, MB              | 15        | 42        | 42        | 55        |
+
+Reads are per pixel; surfaces facing away from the sun skip its reads. Haze (`high` and `ultra`) adds about 34 reads per
+froxel. Baking the sky and the light volume is work for the first frame only.
+
+On `high` this is estimated at 1.5 to 2.5 ms of the 8.3 ms. It was never measured on a real GPU. If it is too much, the
+bounce light reads are the first to cut: at half resolution they cost a quarter.
+
+Not done: the floor mirror (`mirror.wgsl`) shows no sunlight, because no game uses both.

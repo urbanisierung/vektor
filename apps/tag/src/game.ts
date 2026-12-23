@@ -1,104 +1,123 @@
-import { type Camera, createDevices, type Engine, type MaterialId } from "@vektor/engine";
-import { createLook, type GameParts, type Session, type Sim, solidsMesh } from "@vektor/shell";
-import { Button, Kind, Runner, RUNNER_STRIDE, SEATS } from "@vektor/tag-wasm";
+import type { Engine } from "@vektor/engine";
+import {
+  createLook,
+  Cue,
+  CUE_STRIDE,
+  type GameParts,
+  type Session,
+  type Sim,
+  Status,
+} from "@vektor/shell";
+import { CueKind, Match, Phase, Runner, RUNNER_STRIDE } from "@vektor/tag-wasm";
+import { createAudio } from "./feel/audio";
+import { createView } from "./feel/camera";
+import { createEffects } from "./feel/effects";
+import { createControls } from "./game/controls";
+import { createHud } from "./game/hud";
+import { createMenu } from "./game/menu";
+import { loadSettings } from "./game/settings";
+import { createCourtyard } from "./look/courtyard";
+import { createMaterials } from "./look/materials";
+import { createRunners } from "./runners";
+import { ui } from "./ui";
+import { VIEWS } from "./views";
 
-const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+/** Metres to a victim: how far a hand gets, and how far with a lunge. `TAG` in crates/tag. */
+const REACH = 2.1;
+const LUNGE_REACH = 2.9;
+/** Radians a phone held upright still sees from left to right. */
+const MIN_ACROSS = 1.05;
 
-/** The first-person camera of the runner at `own` in `floats`. */
-export function eye(
-  camera: Pick<Camera, "position" | "target">,
-  floats: Float32Array,
-  own: number,
-  yaw: number,
-  pitch: number,
-): void {
-  const { position, target } = camera;
-  for (let k = 0; k < 3; k++) position[k] = floats[own + Runner.pos + k]!;
-  position[1]! += floats[own + Runner.height]! - 0.15;
-  target[0] = position[0]! - Math.sin(yaw) * Math.cos(pitch);
-  target[1] = position[1]! + Math.sin(pitch);
-  target[2] = position[2]! - Math.cos(yaw) * Math.cos(pitch);
-}
-
-/** A bare courtyard, boxes for runners and the first-person camera. The workstream replaces it. */
 export async function create(
   engine: Engine,
   sim: Sim,
   session: Session,
   still: boolean,
 ): Promise<GameParts> {
-  const material = (r: number, g: number, b: number, opacity = 1): MaterialId =>
-    engine.addMaterial({ baseColor: [r, g, b], roughness: 0.85, opacity });
-  const look: Record<number, MaterialId> = {
-    [Kind.plaza]: material(0.3, 0.29, 0.27),
-    [Kind.concrete]: material(0.42, 0.41, 0.39),
-    [Kind.steel]: material(0.12, 0.13, 0.14),
-    [Kind.glass]: material(0.6, 0.75, 0.75, 0.3),
-  };
-  const fixed = engine.createTransforms(1);
-  fixed.write(IDENTITY);
-  for (const kind of Object.values(Kind)) {
-    const data = solidsMesh(sim.solids, (k) => k === kind);
-    if (!data) continue;
-    engine.addBatch({
-      mesh: engine.addMesh(data),
-      material: look[kind]!,
-      transforms: fixed,
-      instances: new Uint32Array([0]),
-    });
-  }
-  const unit = solidsMesh(
-    new Float32Array([0, 0.9, 0, 0.3, 0.9, 0.2, 0, 0, 0, 1, 0, 0]),
-    () => true,
-  );
-  const matrices = new Float32Array(SEATS * 16);
-  const bodies = engine.createTransforms(SEATS);
-  engine.addBatch({
-    mesh: engine.addMesh(unit!),
-    material: material(0.8, 0.35, 0.1),
-    transforms: bodies,
-    instances: Uint32Array.from({ length: SEATS }, (_, i) => i),
-  });
-  const { environment, camera } = engine;
-  environment.ambient = [0.5, 0.55, 0.65];
-  environment.rain = environment.wetness = 0;
-  environment.fogDensity = 0.001;
-
-  const devices = createDevices();
+  createCourtyard(engine, sim.solids, createMaterials(engine));
+  const { camera } = engine;
+  const runners = createRunners(engine);
+  const view = createView();
+  const effects = createEffects();
+  const settings = loadSettings();
+  const params = new URLSearchParams(location.search);
   const canvas = document.getElementById("view")!;
-  const view = createLook(canvas, (locked) => (session.paused = !locked));
-  if (!still) canvas.addEventListener("click", () => view.lock());
-  session.online = true;
+  const root = document.getElementById("hud")!;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const options = { fov: 1, bob: true };
+  /** Stills from outside show the local runner too. */
+  const outside =
+    still && (params.has("eye") || VIEWS[params.get("shot")!.split(",")[0]!] !== undefined);
+
+  const audio = still ? null : createAudio(settings.volume);
+  const look = createLook(canvas);
+  const solo = (): void => {
+    sim.solo(settings.bots, settings.skill, settings.mode, (Math.random() * 2 ** 32) >>> 0);
+    seat = -1;
+  };
+  let seat = -1;
+  let phase = -1;
+  const controls = createControls(settings, look);
+  const menu = still
+    ? null
+    : createMenu(
+        root,
+        settings,
+        session,
+        look,
+        { volume: (v) => audio!.setVolume(v), solo },
+        params.has("offline"),
+      );
+  const hud = params.get("hud") === "0" ? null : createHud(root, sim, session);
+  if (!still) solo();
 
   return {
-    controls(out) {
-      const { keys } = devices;
-      out.x = +keys.has("KeyD") - +keys.has("KeyA");
-      out.y = +keys.has("KeyW") - +keys.has("KeyS");
-      out.buttons =
-        (keys.has("Space") ? Button.jump : 0) | (keys.has("ControlLeft") ? Button.crouch : 0);
-      out.yaw = view.yaw;
-      out.pitch = view.pitch;
-    },
-    update() {
-      const { floats, seat } = sim;
-      for (let i = 0; i < SEATS; i++) {
-        const at = i * RUNNER_STRIDE;
-        const out = matrices.subarray(i * 16, i * 16 + 16);
-        out.fill(0);
-        if (!floats[at + Runner.active] || i === seat) continue;
-        const yaw = floats[at + Runner.yaw]!;
-        out[0] = out[10] = Math.cos(yaw);
-        out[8] = Math.sin(yaw);
-        out[2] = -out[8]!;
-        out[5] = out[15] = 1;
-        for (let k = 0; k < 3; k++) out[12 + k] = floats[at + Runner.pos + k]!;
+    controls: (out) => controls.read(out, 0),
+    update({ dt, time, cues }) {
+      menu?.poll(controls.poll(dt), dt);
+      const { floats, words } = sim;
+      const own = sim.seat * RUNNER_STRIDE;
+      const lobby = words[Match.phase]! < Phase.playing;
+      if (seat !== sim.seat || (phase !== words[Match.phase] && lobby)) {
+        // A new place: look at the middle. The runner's own yaw is still on its way there.
+        look.yaw = Math.atan2(floats[own + Runner.pos]!, floats[own + Runner.pos + 2]!);
+        look.pitch = 0;
+        view.reset();
       }
-      bodies.write(matrices);
-      const own = seat * RUNNER_STRIDE;
-      const yaw = still ? floats[own + Runner.yaw]! : view.yaw;
-      const pitch = still ? floats[own + Runner.pitch]! : view.pitch;
-      eye(camera, floats, own, yaw, pitch);
+      seat = sim.seat;
+      phase = words[Match.phase]!;
+      const title = !still && !ui.playing;
+      const tall = canvas.clientHeight / Math.max(1, canvas.clientWidth);
+      const least = 2 * Math.atan(Math.tan(MIN_ACROSS / 2) * tall);
+      options.fov = Math.min(1.9, Math.max((settings.fov * Math.PI) / 180, least));
+      options.bob = settings.headBob && !motion.matches;
+      for (let i = 0; i < cues; i++) {
+        const at = i * CUE_STRIDE;
+        if (sim.cues[at + Cue.kind] === CueKind.land && sim.cues[at + Cue.seat] === seat)
+          view.land(sim.cues[at + Cue.strength]!);
+      }
+      if (title) {
+        // Behind the menu the camera drifts along the sunny side.
+        const a = motion.matches ? 0 : Math.sin(time * 0.05);
+        camera.position[0] = -13 + 3 * a;
+        camera.position[1] = 5.2;
+        camera.position[2] = 14.5;
+        camera.target[0] = -4 + 2 * a;
+        camera.target[1] = 4.6;
+        camera.target[2] = -4;
+        camera.roll = 0;
+        camera.fov = 1;
+      } else {
+        const yaw = still ? floats[own + Runner.yaw]! : look.yaw;
+        const pitch = still ? floats[own + Runner.pitch]! : look.pitch;
+        view.update(camera, floats, own, yaw, pitch, dt, options);
+      }
+      runners.update(floats, words[Match.hunters]!, seat, camera, dt, time, title || outside);
+      const held = session.paused && !(sim.status & Status.online);
+      effects.update(engine.effects, sim, cues, held ? 0 : dt);
+      const quiet = title || held;
+      audio?.update(sim, camera, cues, runners.strikes, dt, quiet);
+      hud?.update(camera, cues, dt, floats[own + Runner.lunge] === 1 ? LUNGE_REACH : REACH);
     },
   };
 }
