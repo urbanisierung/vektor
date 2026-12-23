@@ -15,6 +15,8 @@ const FORGET = 6.3;
 // Air beyond the building is clearer, or the skyline would drown.
 const CLEARING = vec2f(35.0, 100.0);
 const DECK_HEIGHT = 3.4;
+// The same lift for sunlight that falls in under a roof; in the open it would only be haze.
+const SHAFT_GAIN = 8.0;
 
 fn hash(p: vec3u) -> f32 {
   var h = (p.x * 0x8da6b343u) ^ (p.y * 0xd8163841u) ^ (p.z * 0xcb1ab31fu);
@@ -63,15 +65,21 @@ fn slice_distance(s: f32) -> f32 {
 
 fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
   var sum = vec3f(0.0);
-  if day.sun_on > 0.0 {
-    let sun = sun_light(p);
-    let c = dot(sun.to_light, ray);
-    sum += sun.radiance * mix(henyey_greenstein(c, 0.0), henyey_greenstein(c, 0.7), 0.5);
-  }
+  // How much of the open sky is missing here.
+  var closed = 0.0;
   if day.sky > 0.0 {
     // What reaches this place, so that air under a roof does not glow.
     let up = vec3f(0.0, 1.0, 0.0);
-    sum += 0.5 * (indirect_light(p, up) + indirect_light(p, -up));
+    let above = indirect_light(p, up);
+    sum += 0.5 * (above + indirect_light(p, -up));
+    let grey = vec3f(1.0 / 3.0);
+    closed = saturate(1.0 - dot(above, grey) / max(dot(sky_irradiance(up), grey), 1e-5));
+  }
+  if day.sun_on > 0.0 {
+    let sun = sun_light(p);
+    let c = dot(sun.to_light, ray);
+    sum += (1.0 + SHAFT_GAIN * closed) * sun.radiance
+      * mix(henyey_greenstein(c, 0.0), henyey_greenstein(c, 0.7), 0.5);
   }
   let list = lights_near(p);
   for (var i = 0u; i < list.count; i++) {
