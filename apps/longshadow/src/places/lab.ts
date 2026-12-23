@@ -1,5 +1,6 @@
 /**
- * One place on a piece of its ground, for `node lab.mjs`: `?place=1&hour=3&view=x:y:z:x:y:z`, eye then target. With
+ * One place on a piece of its ground, for `node lab.mjs`: `?place=1&hour=3&view=x:y:z:x:y:z`, eye then target, and an hour if
+ * wanted. With
  * `local` both are measured from the middle of the place, y from its level. `lamp`: a lamp at the eye. `flags=1,2`
  * sets flags first; `ticks` lets the world go on; `texels` a side of the surfaces, few because painting them is slow.
  */
@@ -104,10 +105,18 @@ const lamp = params.has("lamp");
 const draw = async (i: number): Promise<void> => {
   const named = VIEWS[views[i]!];
   const pose = named ? [...named.eye, ...named.at] : views[i]!.split(":").map(Number);
-  const o = !named && params.has("local") ? [...middle, ...middle] : [0, 0, 0, 0, 0, 0];
+  const o = !named && params.has("local") ? [...middle, ...middle] : [0, 0, 0, 0, 0, 0, 0];
   const p = pose.map((v, k) => v + o[k]!);
   camera.position.set(p.slice(0, 3));
-  camera.target.set(p.slice(3));
+  camera.target.set(p.slice(3, 6));
+  if (!named && pose[6] !== undefined) {
+    valley.command(CommandKind.setFlag, Flag.HOURS + pose[6]);
+    valley.command(CommandKind.turnTo, pose[6]);
+    for (let t = 0; t < 1200; t++) sim.step();
+    sim.view(1);
+    sky.update(0, 0);
+  }
+  places.update(0, 0);
   if (lamp)
     setLight(engine.lights, 0, {
       kind: LightKind.point,

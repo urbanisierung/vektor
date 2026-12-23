@@ -73,6 +73,14 @@ export function materialOf(
 const LIKE: Readonly<Record<string, string>> = { rope: "linen", clay: "stone", brass: "bronze" };
 export const nameOf = (wanted: string): string => LIKE[wanted] ?? wanted;
 
+/** Until the engine looks at `near` and `far` itself: shows the level that fits the distance. */
+const levels = new WeakMap<Engine, { batch: Batch; at: V3; far: number; level: Level }[]>();
+export function chooseLevels(engine: Engine): void {
+  const [x, y, z] = engine.camera.position as unknown as V3;
+  for (const { batch, at, far, level } of levels.get(engine) ?? [])
+    batch.visible = Math.hypot(x - at[0], y - at[1], z - at[2]) < far === (level === "near");
+}
+
 /** `near`: only within `Site.far` metres. `far`: only beyond it. `both`: always, for what is simple anyway. */
 export type Level = "near" | "far" | "both";
 
@@ -112,18 +120,20 @@ export class Site {
     const [x, y, z] = this.origin;
     transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]));
     const batches: Batch[] = [];
+    if (!levels.has(this.engine)) levels.set(this.engine, []);
     for (const { stock, name, level } of this.stocks.values()) {
       if (stock.triangles === 0) continue;
-      batches.push(
-        this.engine.addBatch({
-          mesh: this.engine.addMesh(stock.build() as MeshData),
-          material: materialOf(this.engine, name, this.stuffs),
-          transforms,
-          instances: new Uint32Array([0]),
-          ...(level === "near" ? { far: this.far } : {}),
-          ...(level === "far" ? { near: this.far } : {}),
-        }),
-      );
+      const batch = this.engine.addBatch({
+        mesh: this.engine.addMesh(stock.build() as MeshData),
+        material: materialOf(this.engine, name, this.stuffs),
+        transforms,
+        instances: new Uint32Array([0]),
+        ...(level === "near" ? { far: this.far } : {}),
+        ...(level === "far" ? { near: this.far } : {}),
+      });
+      batches.push(batch);
+      if (level !== "both")
+        levels.get(this.engine)!.push({ batch, at: this.origin, far: this.far, level });
     }
     return batches;
   }

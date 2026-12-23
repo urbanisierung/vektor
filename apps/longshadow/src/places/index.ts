@@ -11,6 +11,7 @@ import {
 import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
 import { createHaverley } from "./haverley";
+import { chooseLevels } from "./kit";
 import { createMinutes } from "./kit/minutes";
 import { createHeld } from "./kit/east";
 import { thingMatrix } from "./matrix";
@@ -65,6 +66,7 @@ export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   engine.addBatch({ mesh, material, transforms: moving, instances });
   return {
     update(dt, time) {
+      chooseLevels(engine);
       for (const part of parts) part.update(dt, time);
       for (let i = 0; i < count; i++) {
         // Those with a look of their own are drawn by their place; all zeros draw nothing.

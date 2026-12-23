@@ -1,11 +1,14 @@
 //! What stands in the valley: one file per place, each adding its solids and held things.
 
 pub mod burn;
+mod corrie;
+mod glasswater;
 mod haverley;
 pub mod kit;
 pub mod needle;
 pub mod ruin;
 pub mod sallow;
+mod saltreach;
 pub mod stair;
 pub mod wayside;
 
@@ -114,6 +117,9 @@ pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
         }
     }
     haverley::step(valley, deeds);
+    glasswater::step(valley, deeds);
+    corrie::step(valley, deeds);
+    saltreach::step(valley, deeds);
     needle::step(deeds.flags);
     sallow::step(valley, deeds.held, deeds.foes, deeds.flags);
     burn::step(
@@ -174,6 +180,9 @@ pub fn build(land: &Land) -> Built {
         ..Built::default()
     };
     haverley::build(land, &mut built);
+    glasswater::build(land, &mut built);
+    corrie::build(land, &mut built);
+    saltreach::build(land, &mut built);
     needle::build(land, &mut built);
     sallow::build(land, &mut built);
     stair::build(land, &mut built);

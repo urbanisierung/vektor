@@ -144,7 +144,7 @@ function windowIn(job: Job, plane: Plane, o: Opening, stone: boolean, shut: bool
     ],
   );
   // The curtain hangs in folds, a hand behind the panes.
-  const cloth = job.of("cloth");
+  const cloth = job.of(job.luck() < 0.6 ? "curtain" : "cloth");
   const [folds, phase] = [Math.round(w * 7), job.luck() * 6];
   const rows = [0, 0.5, 1].map((t) =>
     Array.from({ length: folds * 4 + 1 }, (_, i) =>
