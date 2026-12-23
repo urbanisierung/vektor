@@ -172,6 +172,7 @@ export const ZERO_TRUST: Incident = {
       id: "locked-out",
       title: "Forbidden",
       place: "security",
+      clock: "09:02",
       alert: "INFO on-call person: access removed (policy: trust nobody, start with colleagues)",
       fault: [
         { delete: "console/rolebinding/oncall-edit" },
@@ -292,6 +293,7 @@ export const ZERO_TRUST: Incident = {
       id: "robot-without-papers",
       title: "A Robot Without Papers",
       place: "operator",
+      clock: "09:20",
       alert: "WARNING loaf-operator: reconciler error, forbidden. Customers are no longer repaired",
       fault: [
         {
@@ -373,6 +375,7 @@ export const ZERO_TRUST: Incident = {
       id: "unused-account",
       title: "Tidied Away",
       place: "console",
+      clock: "09:45",
       alert: "CRITICAL console-backend: 0 of 3 replicas ready. No pods. No errors. No nothing",
       fault: [
         { delete: "console/serviceaccount/console-backend" },
@@ -433,6 +436,7 @@ export const ZERO_TRUST: Incident = {
       id: "deny-all",
       title: "The Quiet Neighbour",
       place: "platform",
+      clock: "10:10",
       alert:
         "CRITICAL redis, rabbitmq, sso: connection timed out. All three report: never felt better",
       fault: [
@@ -540,6 +544,7 @@ export const ZERO_TRUST: Incident = {
       id: "forgot-dns",
       title: "I Know Who I Want to Call, but Not the Number",
       place: "console",
+      clock: "10:40",
       alert:
         "CRITICAL console: getaddrinfo EAI_AGAIN for everything. Outbound rules: complete, says the comment",
       fault: [
@@ -642,7 +647,8 @@ export const ZERO_TRUST: Incident = {
       id: "sealed",
       title: "Three of Five",
       place: "vault",
-      alert: "CRITICAL vault: sealed. Restarted at 09:12 by: a person looking for the power switch",
+      clock: "11:13",
+      alert: "CRITICAL vault: sealed. Restarted at 11:12 by: a person looking for the power switch",
       fault: [{ delete: "platform/pod/vault-0" }],
       settle: 60,
       symptoms: [{ run: sealed, prints: "true" }],
@@ -767,6 +773,7 @@ export const ZERO_TRUST: Incident = {
       id: "kevins-ghost",
       title: "Somebody Still Has a Key",
       place: "security",
+      clock: "13:00",
       alert: "FINDING 14: a person who left in 2021 can delete the entire company",
       fault: [{ wait: 1 }],
       settle: 5,
@@ -830,6 +837,7 @@ export const ZERO_TRUST: Incident = {
       id: "ghost-was-working",
       title: "The Ghost Was Doing the Night Shift",
       place: "vault",
+      clock: "13:30",
       alert:
         "WARNING key-rotator: cannot rotate the signing key, forbidden. First failure in 1,564 nights",
       fault: [{ delete: "clusterrolebinding/temporary" }],
@@ -902,6 +910,7 @@ export const ZERO_TRUST: Incident = {
       id: "everybody",
       title: "Dear Young Person, I Can Delete Everything",
       place: "security",
+      clock: "14:15",
       alert: "FINDING 15: the number of administrators is: all",
       fault: [
         {
@@ -995,6 +1004,7 @@ export const ZERO_TRUST: Incident = {
       id: "last-key",
       title: "The Last Finding",
       place: "security",
+      clock: "15:30",
       alert: "FINDING 16: one person has every key in the building. Name: you",
       fault: [
         {
