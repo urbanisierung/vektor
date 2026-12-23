@@ -34,7 +34,10 @@ const MAX_PIECES = 1 << 24;
 const MATRIX_BYTES = 64;
 const MATERIAL_BYTES = 64;
 
-/** Append-only allocator over a capacity that doubles. */
+/** A large arena grows by this much: doubled, it would soon be more than a buffer may have. */
+const MOST_GROWTH = 1 << 22;
+
+/** Append-only allocator over a capacity that doubles, later in steps of `MOST_GROWTH`. */
 export function createArena(capacity: number) {
   return {
     used: 0,
@@ -42,7 +45,7 @@ export function createArena(capacity: number) {
     alloc(size: number): number {
       const at = this.used;
       this.used += size;
-      while (this.used > this.capacity) this.capacity *= 2;
+      while (this.used > this.capacity) this.capacity += Math.min(this.capacity, MOST_GROWTH);
       return at;
     },
   };
