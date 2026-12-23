@@ -18,6 +18,8 @@ export interface World {
   gauges: Gauges;
   /** Seconds, stands still with the game. */
   time: number;
+  /** Where the player looks from. */
+  eye?: Readonly<ArrayLike<number>>;
   /** Close enough for small movements to be seen. */
   near(pose: Pose): boolean;
 }
