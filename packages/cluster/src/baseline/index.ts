@@ -8,7 +8,7 @@
  *   vault > external-secrets > Secrets of all of them
  */
 import type { Manifest } from "../api";
-import { Space } from "./build";
+import { REGISTRY_PASSWORD, Space } from "./build";
 import { RIGHTS } from "./rights";
 
 export { PLAYER } from "./rights";
@@ -104,7 +104,8 @@ const consoleApp = new Space("console", { team: "console" })
     image: own("invoice-run", "2.8.3"),
     env: { DB_HOST: "accounts-db", QUEUE_HOST: "config/QUEUE_HOST@console-config" },
   })
-  .ingress("console", `console.${DOMAIN}`, "console-frontend", 8080);
+  .ingress("console", `console.${DOMAIN}`, "console-frontend", 8080)
+  .pulls();
 
 const operator = new Space("loaf-system", { team: "platform" })
   .account("loaf-operator")
@@ -120,7 +121,8 @@ const operator = new Space("loaf-system", { team: "platform" })
     ready: "/readyz",
     live: "/healthz",
   })
-  .secret("loaf-webhook-tls", { "tls.crt": "-", "tls.key": "-" }, "kubernetes.io/tls");
+  .secret("loaf-webhook-tls", { "tls.crt": "-", "tls.key": "-" }, "kubernetes.io/tls")
+  .pulls();
 
 /** What the operator makes of a Loaf. The baseline contains it, so the cluster is up at second 0. */
 export function customer(name: string, engines: number, version: string): Space {
@@ -179,7 +181,8 @@ export function customer(name: string, engines: number, version: string): Space 
         resources: { requests: { storage: "100Gi" } },
       },
     })
-    .ingress("toasters", `${name.slice("loaf-".length)}.${DOMAIN}`, "toaster-gateway", 8080);
+    .ingress("toasters", `${name.slice("loaf-".length)}.${DOMAIN}`, "toaster-gateway", 8080)
+    .pulls();
 }
 
 const platform = new Space("platform", { team: "platform" })
@@ -215,11 +218,12 @@ const platform = new Space("platform", { team: "platform" })
     memory: "512Mi",
     ready: "/health/ready",
   })
+  .secret("registry-users", { robot: REGISTRY_PASSWORD })
   .stateful("registry", {
     image: "docker.io/library/registry:3.0.0",
     port: 5000,
-    mounts: { "/var/lib/registry": "volume/200Gi" },
-    ready: "/v2/",
+    mounts: { "/var/lib/registry": "volume/200Gi", "/auth": "secret/registry-users" },
+    ready: "/",
   })
   .ingress("sso", `login.${DOMAIN}`, "sso", 8080);
 // A sealed vault is not ready, and one still has to reach it to open it.
@@ -288,7 +292,8 @@ const legacy = new Space("legacy", { team: "unknown", "do-not": "touch" })
     port: 80,
     labels: { owner: "kevin" },
   })
-  .config("readme", { "README.txt": "Ask Kevin.\n\n(Kevin left in 2021.)\n" });
+  .config("readme", { "README.txt": "Ask Kevin.\n\n(Kevin left in 2021.)\n" })
+  .pulls();
 
 const system = new Space("kube-system")
   .deployment("coredns", {

@@ -7,10 +7,11 @@ import { quantity } from "../util/quantity";
 import { hash } from "../util/random";
 import { iso } from "../util/time";
 import { environment, expandAll } from "./env";
-import { type Image, type Images, parseImage } from "./images";
+import { type Image, isOwn, parseImage } from "./images";
 import type { Log } from "./logs";
 import { Probe, type Target } from "./probe";
 import { Process, type World } from "./process";
+import type { Pull } from "./pull";
 import type { Volume } from "./volumes";
 
 /** Shorter than in Kubernetes, where it goes up to five minutes. */
@@ -18,13 +19,16 @@ export const MOST_BACKOFF = 60;
 /** After so many good seconds the next crash is a first one again. */
 const FORGIVEN = 120;
 const RETRY = 5;
+/** Until then the cluster has been running for long: our own images are on the nodes. */
+const BOOT = 30;
 const MIB = 2 ** 20;
 
 /** What a container shares with the others of its pod. */
 export interface Surroundings {
   store: Store;
   events: Recorder;
-  images: Images;
+  /** Why the image cannot be pulled for this pod. */
+  pull(image: string): Pull;
   /** Of the node: pulled before. */
   cached: Set<string>;
   node: string;
@@ -138,9 +142,10 @@ export class Slot {
 
   /** False while the image is not there. */
   private hasImage(): boolean {
-    const { images, cached } = this.around;
+    const { cached } = this.around;
     const { image, imagePullPolicy } = this.spec;
     if (this.pulled) return true;
+    if (this.now <= BOOT && isOwn(image)) cached.add(image);
     const here = cached.has(image);
     if (here && imagePullPolicy !== "Always") {
       this.event("normal", "Pulled", `Container image "${image}" already present on machine`);
@@ -155,7 +160,13 @@ export class Slot {
     }
     if (!this.pull || (this.pull.error && this.now >= this.pull.until)) {
       this.event("normal", "Pulling", `Pulling image "${image}"`);
-      const error = images.trouble(image);
+      const { error, missing } = this.around.pull(image);
+      if (missing.length)
+        this.event(
+          "warning",
+          "FailedToRetrieveImagePullSecret",
+          `Unable to retrieve some image pull secrets (${missing.join(", ")}); attempting to pull the image may not succeed.`,
+        );
       this.pull = {
         until: this.now + (here || error ? 1 : 1 + (hash(image) % 3)),
         backoff: this.pull?.backoff ?? 0,

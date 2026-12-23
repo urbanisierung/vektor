@@ -2,12 +2,13 @@
 import type { App } from "../api";
 import { consoleBackend, consoleFrontend } from "./console";
 import { coredns } from "./coredns";
-import { nginx } from "./generic";
+import { certManager, metricsServer, nginx } from "./generic";
 import { dbBackup, invoiceRun } from "./jobs";
 import { loafOperator } from "./loaf-operator";
 import { postgres } from "./postgres";
 import { rabbitmq } from "./rabbitmq";
 import { redis } from "./redis";
+import { registry } from "./registry";
 import { archiver, toasterGateway, toastEngine } from "./toast";
 import { vaultServer } from "./vault";
 import { billingWorker, mailer } from "./workers";
@@ -15,6 +16,7 @@ import { billingWorker, mailer } from "./workers";
 export const APPS: readonly App[] = [
   archiver,
   billingWorker,
+  certManager,
   consoleBackend,
   consoleFrontend,
   coredns,
@@ -22,10 +24,12 @@ export const APPS: readonly App[] = [
   invoiceRun,
   loafOperator,
   mailer,
+  metricsServer,
   nginx,
   postgres,
   rabbitmq,
   redis,
+  registry,
   toastEngine,
   toasterGateway,
   vaultServer,

@@ -13,6 +13,8 @@ export interface World {
   dial(host: string, port: number, message: Message): Reply;
   resolve(host: string): Resolved;
   api: Container["api"];
+  /** What our own registry has, for its app. */
+  catalog(): Map<string, string[]>;
   /** The writable layer of a container, on the node's disk. */
   root(): Disk;
 }
@@ -98,6 +100,10 @@ export class Process implements Container {
   }
   dial(host: string, port: number, message: Message): Reply {
     return this.world.dial(host, port, message);
+  }
+  /** For the registry. */
+  catalog(): Map<string, string[]> {
+    return this.world.catalog();
   }
   /** For `nslookup`. */
   resolve(host: string): Resolved {

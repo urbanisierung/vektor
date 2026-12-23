@@ -30,6 +30,7 @@ function reconcile(c: Container, loaf: Manifest): void {
 
 export const loafOperator: App & { tags: readonly string[] } = {
   image: "hyperloaf/loaf-operator",
+  bare: true,
   tags: ["0.31.0", "0.30.2", "0.30.1"],
   start(c) {
     go(c, "INFO", "starting manager", { version: c.tag });

@@ -19,6 +19,7 @@ import { type Image, Images } from "./images";
 import type { Log } from "./logs";
 import { register, RENEW, renew } from "./node";
 import { EVERY, Pressure } from "./pressure";
+import { pull } from "./pull";
 import { Worker } from "./pod";
 import type { Target } from "./probe";
 import type { Process } from "./process";
@@ -172,12 +173,20 @@ export class Kubelet {
 
   private around(worker: Worker, volumes: Map<string, Volume>, cached: Set<string>): Surroundings {
     const { store, events, images, outside } = this;
+    const registry = {
+      store,
+      images,
+      dial: (pod: Manifest, message: Message): Reply => {
+        const server = this.of(pod);
+        return server ? this.serve(server, 5000, message) : { error: "refused" };
+      },
+    };
     const { namespace, name } = worker.pod.metadata;
     const node = worker.pod["spec"].nodeName;
     return {
       store,
       events,
-      images,
+      pull: (image) => pull(registry, worker.pod, node, image),
       cached,
       node,
       volumes,
@@ -189,6 +198,7 @@ export class Kubelet {
         resolve: (host) => outside.resolve(worker.pod, host),
         api: outside.account(namespace!, worker.pod["spec"].serviceAccountName),
         root: () => attach({}, this.fileSystem(node)),
+        catalog: () => images.catalog(),
       },
       target: (slot) => this.target(worker, slot),
       hostFiles: (path) => this.hostFiles(node, path),
@@ -355,7 +365,8 @@ export class Kubelet {
 
   private finds(process: Process, program: string): boolean {
     const name = base(program);
-    return name in USUAL || Boolean(process.app.programs?.[name]) || runs(process.app, name);
+    const usual = !process.app.bare && name in USUAL;
+    return usual || Boolean(process.app.programs?.[name]) || runs(process.app, name);
   }
 
   private run(process: Process, argv: readonly string[], stdin: string): Output {
@@ -365,7 +376,7 @@ export class Kubelet {
     if (shared) return this.run(shared, argv, stdin);
     const own = process.app.programs?.[name];
     if (own) return own(process, args, stdin);
-    const usual = USUAL[name];
+    const usual = process.app.bare ? undefined : USUAL[name];
     if (usual) return usual(process, args, stdin);
     const why = program.includes("/")
       ? `stat ${program}: no such file or directory`

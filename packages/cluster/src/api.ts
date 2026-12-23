@@ -149,6 +149,8 @@ export interface App {
   tick?(c: Container): void;
   /** A connection to `port`. Without this method, or for a null, the connection is refused. */
   serve?(c: Container, port: number, message: Message): Reply | null;
+  /** A distroless image: no shell and none of the usual programs. */
+  bare?: true;
   /** Programs in the container besides the usual ones (ls, cat, env, ps, …), for `exec`. */
   programs?: Record<string, (c: Container, args: readonly string[], stdin: string) => Output>;
 }

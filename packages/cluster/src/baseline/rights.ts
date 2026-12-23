@@ -36,6 +36,7 @@ export const RIGHTS: readonly Manifest[] = [
         "namespaces",
         "configmaps",
         "secrets",
+        "serviceaccounts",
         "services",
         "persistentvolumeclaims",
         "deployments",
