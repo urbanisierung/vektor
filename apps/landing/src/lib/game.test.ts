@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { findBlocker, gameUrl, pageUrl, serverAnswers } from "./game";
+import { findBlocker, gameUrl, isSolo, pageUrl, serverAnswers } from "./game";
 
 const adapter = (found: unknown) => ({ requestAdapter: async () => found as GPUAdapter | null });
 
@@ -64,4 +64,13 @@ test("a server on another host is not woken by a visit", async () => {
   expect(await serverAnswers("wss://a.test/ws", () => Promise.reject(new Error("asked")))).toBe(
     true,
   );
+});
+
+test("Longshadow is played alone, from its own folder", () => {
+  expect(pageUrl("/", "longshadow")).toBe("/longshadow/");
+  expect(gameUrl("/", "solo", "", "", "longshadow")).toBe(
+    "/longshadow/play/index.html?free=&offline=",
+  );
+  expect(isSolo("longshadow")).toBe(true);
+  expect(isSolo("tag")).toBe(false);
 });

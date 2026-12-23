@@ -6,8 +6,89 @@
     <meta name="theme-color" content="#07090d" />
     <link rel="icon" href="data:," />
     <title>Longshadow</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #1c1a26;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        background: linear-gradient(#232136, #6b4a55 55%, #d69363 78%, #2a2430 78%);
+        color: #f1e6cf;
+        font:
+          18px/1.4 Georgia,
+          serif;
+      }
+      #loading svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #loading h1 {
+        position: absolute;
+        top: 16%;
+        margin: 0;
+        font-weight: normal;
+        font-size: min(9vw, 64px);
+        letter-spacing: 0.2em;
+        text-indent: 0.2em;
+      }
+      #loading .bar {
+        position: relative;
+        width: min(60vw, 260px);
+        height: 2px;
+        margin-bottom: 7vh;
+        overflow: hidden;
+        background: rgb(241 230 207 / 18%);
+      }
+      #loading .bar i {
+        position: absolute;
+        inset: 0;
+        width: 35%;
+        background: #f1e6cf;
+        animation: wait 1.8s ease-in-out infinite alternate;
+      }
+      @keyframes wait {
+        to {
+          transform: translateX(186%);
+        }
+      }
+      #fatal {
+        z-index: 50;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loading .bar i {
+          animation: breathe 2s ease-in-out infinite alternate;
+          width: 100%;
+        }
+        @keyframes breathe {
+          from {
+            opacity: 0.2;
+          }
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="loading" role="status" aria-label="Loading">
+      <svg viewBox="0 0 960 540" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path fill="#4b3a4e" d="M0 380Q110 300 230 345T440 330Q540 285 650 335T960 300V540H0Z" />
+        <path fill="#342b3b" d="M0 420Q170 360 340 405T700 390Q830 355 960 395V540H0Z" />
+        <path fill="#241f2c" d="M0 462Q240 420 480 452T960 440V540H0Z" />
+        <path fill="#15121b" d="M596 455L606 205L610 185L614 205L624 455Z" />
+        <path fill="#15121b" opacity="0.75" d="M598 452L60 540H230L622 453Z" />
+      </svg>
+      <h1>LONGSHADOW</h1>
+      <div class="bar"><i></i></div>
+    </div>
     <canvas id="view"></canvas>
     <div id="hud"></div>
     <div id="fatal" role="alert" hidden></div>

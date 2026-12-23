@@ -3,6 +3,7 @@ import { runGame } from "@vektor/shell";
 import { CommandKind, Flag, LAYOUT, openValley, Place } from "@vektor/longshadow-wasm";
 import wasm from "@vektor/longshadow-wasm/sim.wasm?url";
 import { create } from "./game";
+import { loadSettings } from "./play/settings";
 import { VIEWS } from "./views";
 
 runGame({
@@ -11,7 +12,7 @@ runGame({
   // Nobody plays this online: `session.online` stays false.
   socket: "",
   views: VIEWS,
-  tier: () => null,
+  tier: () => loadSettings().tier,
   create,
   // `?shot=...&place=5&hour=3&lamp`
   stage: (sim, params) => {

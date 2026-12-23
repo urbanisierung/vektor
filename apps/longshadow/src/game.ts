@@ -1,29 +1,50 @@
-import type { Engine } from "@vektor/engine";
-import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
-import { Button, CommandKind, Flag, flag, Hour, openValley } from "@vektor/longshadow-wasm";
+import { createDevices, type Engine } from "@vektor/engine";
+import { createLook, Cue, CUE_STRIDE, type GameParts, type Session, type Sim } from "@vektor/shell";
+import {
+  CommandKind,
+  CueKind,
+  Flag,
+  flag,
+  Hero,
+  Hour,
+  openValley,
+  Place,
+  type Valley,
+  World,
+} from "@vektor/longshadow-wasm";
 import { createLand } from "./land";
 import { createPeople } from "./people";
 import { createPlaces } from "./places";
 import { createCamera } from "./play/camera";
+import { createControls } from "./play/controls";
+import { createHud } from "./play/hud";
+import { keyLabel, nearestPlace, padLabel, titleEye, yawToNeedle } from "./play/loop";
+import { createMap } from "./play/map";
+import { createMenu } from "./play/menu";
+import { createSaves } from "./play/saves";
+import { loadSettings, saveSettings } from "./play/settings";
+import { createTouchControls } from "./play/touch";
 import { createSky } from "./sky";
+import { createSound } from "./sound/sound";
+import type { Page } from "./story/types";
 import { createSurfaces } from "./surfaces";
+import { VIEWS } from "./views";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
   update(dt: number, time: number): void;
 }
 
-const KEYS: Readonly<Record<string, number>> = {
-  Space: Button.jump,
-  ShiftLeft: Button.sprint,
-  KeyE: Button.use,
-  KeyF: Button.lamp,
-  KeyR: Button.parasol,
-  ControlLeft: Button.dodge,
-  KeyC: Button.dodge,
-};
+/** The journal. The story session writes it. */
+const PAGES: readonly Page[] = [];
 
-/** Puts the parts together. The menu, the display and the sound come with the `play` session. */
+const loaded = (): void => document.getElementById("loading")?.remove();
+
+/** Until the story hands them out. */
+function giveTools(valley: Valley): void {
+  for (let tool = 0; tool < 3; tool++) valley.command(CommandKind.setFlag, Flag.TOOLS + tool);
+}
+
 export async function create(
   engine: Engine,
   sim: Sim,
@@ -38,47 +59,366 @@ export async function create(
     createPlaces(engine, sim, valley),
     createPeople(engine, sim),
   ];
-  const canvas = document.getElementById("view")!;
-  const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
-  const camera = createCamera(engine.camera, valley);
-  const down = new Set<string>();
-  // Until the story hands them out.
-  for (let tool = 0; tool < 3; tool++) valley.command(CommandKind.setFlag, Flag.TOOLS + tool);
+  giveTools(valley);
   const params = new URLSearchParams(location.search);
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
     ? (await import("./bench")).createBench(engine, valley, params)
     : undefined;
   if (bench) session.paused = false;
-  if (!still && !bench) {
-    // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
-    canvas.addEventListener("click", () => look.lock());
-    addEventListener("keydown", (e) => {
-      down.add(e.code);
-      const hour = Number(e.key) - 1;
-      if (hour >= Hour.held && hour <= Hour.midnight) {
-        if (!flag(sim, Flag.HOURS + hour)) valley.command(CommandKind.setFlag, Flag.HOURS + hour);
-        valley.command(CommandKind.turnTo, hour);
-      }
-    });
-    addEventListener("keyup", (e) => down.delete(e.code));
-    addEventListener("blur", () => down.clear());
-  }
+  if (!still && !bench) return play(engine, sim, session, valley, parts, params.has("free"));
+
+  // Stills and the speed test: no menu, no display, no sound.
+  if (still) loaded();
+  const camera = createCamera(engine.camera, valley);
+  let first = !still;
   return {
     bench: bench?.overlay,
     controls(out) {
-      out.x = Number(down.has("KeyD")) - Number(down.has("KeyA"));
-      out.y = Number(down.has("KeyW")) - Number(down.has("KeyS"));
-      out.buttons = 0;
-      for (const code in KEYS) if (down.has(code)) out.buttons |= KEYS[code]!;
-      // Locked on to somebody, the camera leads.
+      out.x = out.y = out.buttons = 0;
       out.yaw = camera.yaw;
-      out.pitch = look.pitch;
+      out.pitch = 0;
     },
     update({ dt, time }) {
-      camera.update(sim.floats, look.yaw, look.pitch, dt);
+      camera.update(sim.floats, 0, 0, dt);
       bench?.fly();
       for (const part of parts) part.update(dt, time);
+      if (first) reveal(engine);
+      first = false;
+    },
+  };
+}
+
+/** Takes the loading picture away once the first frame is on screen. */
+function reveal(engine: Engine): void {
+  requestAnimationFrame(() => void engine.context.device.queue.onSubmittedWorkDone().then(loaded));
+}
+
+/** The game as played: title, menus, map, display, sound and saves around the world. */
+function play(
+  engine: Engine,
+  sim: Sim,
+  session: Session,
+  valley: Valley,
+  parts: Part[],
+  free: boolean,
+): GameParts {
+  const root = document.getElementById("hud")!;
+  const canvas = document.getElementById("view")!;
+  const settings = loadSettings();
+  const saves = createSaves();
+  const devices = createDevices();
+  const view = VIEWS["valley"]!;
+  const flags = (i: number): boolean => flag(sim, i);
+
+  /** A save slot is being played; false on the title. */
+  let playing = false;
+  let slot = 0;
+  let played = 0;
+  let wasRing = false;
+  let polled = false;
+  let frameDt = 0;
+  let first = true;
+  let wasCapturing = false;
+  /** What the player touched last, for the use prompt. */
+  let usedPad = false;
+  let promptPad = false;
+  let promptCode: string | number | undefined = "";
+  let prompt = "";
+  const ring = { open: false, aim: { x: 0, y: 0 } };
+
+  const hud = createHud(root);
+  const look = createLook(
+    canvas,
+    (locked) => {
+      if (!locked) pause();
+    },
+    1.2,
+  );
+  const controls = createControls(settings, look, devices);
+  const touchControls = createTouchControls(
+    root,
+    () => pause(),
+    () => openMap(),
+  );
+  const map = createMap(root, valley);
+  const mapBox = root.querySelector<HTMLElement>(".ls-map")!;
+  const camera = createCamera(engine.camera, valley);
+  const sound = createSound(valley, settings.volume);
+
+  const apply = (): void => {
+    camera.options.fov = (settings.fov * Math.PI) / 180;
+    camera.options.reduced = settings.reducedMotion;
+    sound.setVolumes(settings.volume);
+    root.style.setProperty("--text", String(settings.textScale));
+  };
+
+  const autosave = (): void => {
+    if (!playing) return;
+    const f = sim.floats;
+    let bells = 0;
+    for (let h = Hour.six as number; h <= Hour.midnight; h++)
+      bells += Number(flags(Flag.BELLS + h));
+    const meta = {
+      at: Date.now(),
+      place: nearestPlace(f[Hero.pos]!, f[Hero.pos + 2]!),
+      hour: sim.words[World.to]!,
+      bells,
+      played: Math.round(played),
+    };
+    if (!saves.write(slot, valley.save(), meta)) hud.notice("Could not save");
+  };
+
+  /** Stops or starts the world and the controls, after a menu or the map came or went. */
+  const sync = (): void => {
+    const open = !playing || menu.isOpen || map.isOpen;
+    session.paused = open;
+    controls.setMenu(open);
+    root.classList.toggle("in-menu", open);
+    wasRing = false;
+    ring.open = false;
+    if (open && look.locked) look.unlock();
+  };
+  const busy = (): boolean => !playing || menu.isOpen || map.isOpen;
+
+  function pause(): void {
+    if (busy()) return;
+    autosave();
+    menu.pause();
+    sync();
+  }
+  const resume = (): void => {
+    menu.close();
+    map.close();
+    sync();
+    // Refused without a click or key press: then the next click on the picture locks.
+    if (!usedPad && !touchControls.shown) look.lock();
+  };
+  function openMap(): void {
+    if (!playing || map.isOpen) return;
+    autosave();
+    menu.close();
+    const f = sim.floats;
+    map.open({
+      x: f[Hero.pos]!,
+      z: f[Hero.pos + 2]!,
+      yaw: camera.yaw,
+      hour: sim.words[World.to]!,
+      flags,
+    });
+    sync();
+  }
+  // Its own Close button.
+  mapBox.addEventListener("click", () => {
+    if (!map.isOpen && !menu.isOpen) resume();
+  });
+
+  const title = (): void => {
+    playing = false;
+    map.close();
+    hud.show(false);
+    menu.title();
+    sync();
+  };
+
+  /** The world was changed from outside: take it in without telling of it. */
+  const settle = (): void => {
+    if (free) {
+      for (let h = Hour.six as number; h <= Hour.midnight; h++)
+        valley.command(CommandKind.setFlag, Flag.HOURS + h);
+    }
+    sim.step();
+    sim.takeCues();
+    sim.view(1);
+  };
+
+  const enter = (next: number, seconds: number): void => {
+    playing = true;
+    slot = next;
+    played = seconds;
+    map.setSlot(slot);
+    sound.reset();
+    hud.reset();
+    hud.show(true);
+    look.yaw = yawToNeedle(sim.floats[Hero.pos]!, sim.floats[Hero.pos + 2]!);
+    look.pitch = 0;
+    resume();
+  };
+
+  const menu = createMenu(root, {
+    settings,
+    changed() {
+      apply();
+      saveSettings(settings);
+    },
+    reload() {
+      saveSettings(settings);
+      autosave();
+      location.reload();
+    },
+    list: saves.list,
+    latest: saves.latest,
+    newGame(next) {
+      saves.erase(next);
+      try {
+        localStorage.removeItem(`longshadow.pins.${next}`);
+      } catch {
+        // Without storage there are no pins to remove.
+      }
+      sim.solo(0, 1, Place.haverley);
+      giveTools(valley);
+      settle();
+      enter(next, 0);
+      autosave();
+    },
+    load(next) {
+      const save = saves.read(next);
+      if (!save) return false;
+      sim.solo(0, 1, save.meta.place);
+      if (!valley.restore(save.bytes)) return false;
+      settle();
+      enter(next, save.meta.played);
+      return true;
+    },
+    resume,
+    openMap,
+    quit() {
+      autosave();
+      sim.solo(0, 1, Place.haverley);
+      title();
+    },
+    pages: PAGES,
+    flags,
+    hour: () => sim.words[World.to]!,
+    lamp: () => sim.floats[Hero.lamp]! > 0,
+  });
+
+  /** Back out of whatever is open. */
+  const cancel = (): void => {
+    if (map.isOpen) resume();
+    else menu.back();
+  };
+
+  canvas.addEventListener("click", () => {
+    if (!busy()) look.lock();
+  });
+  const gesture = (): void => sound.resume();
+  addEventListener(
+    "pointerdown",
+    () => {
+      usedPad = false;
+      gesture();
+    },
+    { capture: true },
+  );
+  addEventListener("keydown", () => {
+    usedPad = false;
+    gesture();
+  });
+  addEventListener("pagehide", autosave);
+  apply();
+  title();
+
+  const poll = (dt: number): void => {
+    controls.poll(dt);
+    polled = true;
+  };
+
+  /** Keys and buttons that open and close things. */
+  const actions = (): void => {
+    const paused = controls.taken("pause");
+    const onMap = controls.taken("map");
+    const journal = controls.taken("journal");
+    // The key that was just bound, or that cancelled, does nothing else.
+    const captured = wasCapturing || menu.capturing;
+    wasCapturing = menu.capturing;
+    if (captured) return;
+    if (!playing) {
+      if (paused) menu.back();
+    } else if (!busy()) {
+      if (paused) pause();
+      else if (onMap) openMap();
+      else if (journal) {
+        autosave();
+        menu.journal(true);
+        sync();
+      }
+    } else if (paused || (map.isOpen && onMap) || (menu.isOpen && journal)) cancel();
+  };
+
+  const turnLight = (): void => {
+    const digit = controls.takeHourKey();
+    if (digit >= 0 && flags(Flag.HOURS + digit)) valley.command(CommandKind.turnTo, digit);
+    const held = controls.hourHeld;
+    // Read before the display closes the ring and forgets.
+    if (wasRing && !held && digit < 0) {
+      const picked = hud.picked();
+      if (picked >= 0) valley.command(CommandKind.turnTo, picked);
+    }
+    wasRing = held;
+    ring.open = held;
+    ring.aim.x = controls.hourAim.x;
+    // The controls count up, the display down.
+    ring.aim.y = -controls.hourAim.y;
+  };
+
+  const promptText = (): string => {
+    if (touchControls.shown) return "Use";
+    const code = usedPad ? settings.pad.use[0] : settings.bindings.use[0];
+    if (code !== promptCode || usedPad !== promptPad) {
+      promptCode = code;
+      promptPad = usedPad;
+      prompt = usedPad ? padLabel(code as number) : keyLabel(code as string);
+    }
+    return prompt;
+  };
+
+  return {
+    controls(out) {
+      poll(frameDt);
+      controls.read(out);
+      // Locked on to somebody, the camera leads.
+      out.yaw = camera.yaw;
+    },
+    update({ dt, time, cues }) {
+      frameDt = dt;
+      if (!polled) poll(dt);
+      polled = false;
+      const pad = devices.gamepad();
+      if (pad) {
+        for (let i = 0; i < pad.buttons.length; i++) if (pad.buttons[i]!.pressed) usedPad = true;
+      }
+      actions();
+      if (!busy()) {
+        played += dt;
+        turnLight();
+      }
+      if (playing) {
+        for (let i = 0; i < cues; i++) {
+          const kind = sim.cues[i * CUE_STRIDE + Cue.kind];
+          if (kind === CueKind.flag || kind === CueKind.turn || kind === CueKind.wake) {
+            autosave();
+            break;
+          }
+        }
+        camera.update(sim.floats, look.yaw, look.pitch, dt);
+        hud.useKey(promptText());
+        hud.update(sim, engine.camera, dt, cues, ring, settings.reducedMotion);
+      } else {
+        const { position, target } = engine.camera;
+        titleEye(position, view.eye, view.at, time, settings.reducedMotion);
+        target.set(view.at);
+        engine.camera.roll = 0;
+        engine.camera.fov = camera.options.fov;
+      }
+      sound.update(sim, engine.camera, cues, dt, playing && session.paused);
+      for (const part of parts) part.update(dt, time);
+      touchControls.sync(pad);
+      // Last: a press here may change the world.
+      if (menu.isOpen) menu.tick(pad, root.querySelector(".ls-menu"), cancel);
+      else menu.tick(pad, map.isOpen ? mapBox : null, cancel);
+      if (first) reveal(engine);
+      first = false;
     },
   };
 }

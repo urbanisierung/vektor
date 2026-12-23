@@ -8,9 +8,21 @@ export const GAMES = {
   deck9: { name: "Deck 9", dir: "client", path: "", page: "deck9/", socket: "" },
   tag: { name: "Parkour Tag", dir: "tag", path: "tag/", page: "tag/", socket: "/tag" },
   heist: { name: "Drone Heist", dir: "heist", path: "heist/", page: "heist/", socket: "/heist" },
+  longshadow: {
+    name: "Longshadow",
+    dir: "longshadow",
+    path: "longshadow/",
+    page: "longshadow/",
+    socket: "",
+    solo: true,
+    query: "free",
+  },
 };
 
 export type Game = keyof typeof GAMES;
+
+/** A game for one player: there is no online button. */
+export const isSolo = (game: Game): boolean => "solo" in GAMES[game];
 
 /** `base` with one slash at its end. */
 export const root = (base: string): string => base.replace(/\/?$/, "/");
@@ -43,8 +55,11 @@ export function gameUrl(
   server = "",
   game: Game = "deck9",
 ): string {
-  const { path, socket } = GAMES[game];
+  const entry = GAMES[game];
+  const { path, socket } = entry;
   const params = new URLSearchParams(search);
+  // What a game always needs: Longshadow is unfinished, so every hour is open.
+  if ("query" in entry) params.set(entry.query, "");
   if (mode === "solo") params.set("offline", "");
   else {
     params.delete("offline");

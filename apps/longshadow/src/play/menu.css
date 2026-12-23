@@ -1,0 +1,129 @@
+/* Over the living valley: a dusk shadow from the left, linen letters. */
+.ls-menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 max(16px, 6vw);
+  background: linear-gradient(90deg, rgb(16 14 20 / 82%), rgb(16 14 20 / 45%) 55%, transparent);
+  color: #e9e1cd;
+  font:
+    calc(16px * var(--text, 1)) / 1.45 Georgia,
+    serif;
+  pointer-events: auto;
+}
+.ls-menu[hidden] {
+  display: none !important;
+}
+.ls-menu:not([data-screen="title"]) {
+  background: rgb(16 14 20 / 68%);
+}
+.ls-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35em;
+  box-sizing: border-box;
+  width: min(34em, 100%);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 4px 8px;
+}
+.ls-panel > * {
+  flex-shrink: 0;
+}
+.ls-panel h1 {
+  margin: 0 0 0.6em;
+  font-weight: normal;
+  font-size: 2.8em;
+  letter-spacing: 0.14em;
+}
+.ls-panel h2,
+.ls-panel h3 {
+  margin: 0.4em 0 0.2em;
+  font-weight: normal;
+  font-style: italic;
+}
+.ls-panel h3 {
+  border-bottom: 1px solid rgb(233 225 205 / 30%);
+}
+.ls-menu button,
+.ls-menu select {
+  padding: 0.3em 0.8em;
+  border: 1px solid rgb(233 225 205 / 35%);
+  border-radius: 3px;
+  background: rgb(16 14 20 / 55%);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ls-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ls-menu button:hover:not(:disabled) {
+  border-color: #e9e1cd;
+}
+.ls-menu :focus-visible {
+  border-color: #e9e1cd;
+  outline: 2px solid #c9885a;
+  outline-offset: 1px;
+}
+.ls-menu[data-screen="title"] button,
+.ls-menu[data-screen="pause"] button {
+  align-self: flex-start;
+  min-width: 12em;
+}
+.ls-menu label {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  min-height: 2em;
+}
+.ls-menu label > span {
+  flex: 1;
+}
+.ls-menu input[type="range"] {
+  width: 40%;
+  accent-color: #c9885a;
+}
+.ls-menu input[type="checkbox"] {
+  width: 1.2em;
+  height: 1.2em;
+  accent-color: #c9885a;
+}
+.ls-menu output {
+  min-width: 3.6em;
+  text-align: right;
+}
+.ls-bind {
+  display: grid;
+  grid-template-columns: 1fr 10em 8em;
+  align-items: center;
+  gap: 0.4em;
+}
+.ls-menu a {
+  color: #e8b58c;
+}
+.ls-menu pre {
+  overflow: auto;
+  font-size: 0.7em;
+}
+.ls-menu .quiet {
+  opacity: 0.65;
+  font-style: italic;
+}
+.ls-menu section.done {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.ls-status {
+  min-height: 1.45em;
+  margin: 0;
+  font-style: italic;
+}
+/* The thumbs' controls are not there while a menu or the map is. */
+.in-menu .touchpad {
+  visibility: hidden;
+}
