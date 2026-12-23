@@ -195,9 +195,6 @@ catalogs:
     '@cascivo/themes':
       specifier: 1.1.1
       version: 1.1.1
-    '@cloudflare/workers-types':
-      specifier: 5.20261214.1
-      version: 5.20261214.1
     '@fontsource/barlow':
       specifier: 5.3.1
       version: 5.3.1
@@ -342,21 +339,6 @@ importers:
 
   crates/sim-wasm: {}
 
-  packages/cloudflare:
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 'catalog:'
-        version: 5.20261214.1
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
-      wrangler:
-        specifier: 'catalog:'
-        version: 4.173.1(@types/node@24.19.5)(vitest@5.1.2)
-
   packages/engine:
     devDependencies:
       '@webgpu/types':
@@ -368,6 +350,15 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/hosting:
+    devDependencies:
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+      wrangler:
+        specifier: 'catalog:'
+        version: 4.173.1(@types/node@24.19.5)(vitest@5.1.2)
 
   packages/sim-wasm:
     dependencies:
@@ -687,9 +678,6 @@ packages:
 
   '@cloudflare/workers-types@5.20261208.1':
     resolution: {integrity: sha512-ydbxtJZ76JPAYAOsziih9KRqm3V+e7/qdKwPu7hl3yaEbINqwM+QzdzT9Y1o5hhEgUEZANtF2BjCYrFJCZt38w==}
-
-  '@cloudflare/workers-types@5.20261214.1':
-    resolution: {integrity: sha512-31ZwUWHenjsDI5VVOqv3BGbgHbxw6GKOLrE9udoIhUAIOFbC9dbnt+zFc+nqtDGWd7hDV8xGu0ZJTCc05GEpSA==}
 
   '@cloudflare/workers-utils@0.64.0':
     resolution: {integrity: sha512-zTdNDrMpMIjDNU1dAT82/oiPbzdZEQLCQ4cW2FahzfPu0TeyjDRvbfk633MCqcu4W+LOAMYixLQv6fzbEzQJAg==}
@@ -3553,8 +3541,6 @@ snapshots:
     optional: true
 
   '@cloudflare/workers-types@5.20261208.1': {}
-
-  '@cloudflare/workers-types@5.20261214.1': {}
 
   '@cloudflare/workers-utils@0.64.0(vitest@5.1.2)':
     dependencies:
