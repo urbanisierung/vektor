@@ -131,6 +131,8 @@ const hook = (name: string, path: string, more: object): object => ({
     caBundle: btoa(certificate("Hyperloaf Internal CA")),
   },
   failurePolicy: "Fail",
+  // Who lets go of a Loaf must not need the operator for it.
+  matchConditions: [{ name: "alive", expression: "!has(object.metadata.deletionTimestamp)" }],
   sideEffects: "None",
   rules: [
     {

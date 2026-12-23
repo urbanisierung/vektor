@@ -6,6 +6,7 @@ import type { Kind } from "../store/kinds";
 import { matches } from "../store/selectors";
 import type { Store } from "../store/store";
 import { clone, type Json } from "../util/json";
+import { compile, type Rule } from "./cel";
 import { StatusError } from "./errors";
 
 export interface Admission {
@@ -43,6 +44,18 @@ function ruleFits(rule: Json, { kind, operation, subresource }: Admission): bool
 }
 
 const wants = (selector: Json, labels: Json): boolean => !selector || matches(selector, labels);
+
+const conditions = new Map<string, Rule>();
+/** `matchConditions`: all must hold. */
+const meets = (hook: Json, { object, old }: Admission): boolean =>
+  ((hook.matchConditions ?? []) as { expression: string }[]).every(({ expression }) => {
+    let rule = conditions.get(expression);
+    if (!rule) {
+      rule = compile(expression, undefined, ["object", "oldObject"]);
+      conditions.set(expression, rule);
+    }
+    return rule.test(object ?? null, old ?? null);
+  });
 
 function selected(store: Store, hook: Json, admission: Admission): boolean {
   const { object, old, kind } = admission;
@@ -105,7 +118,7 @@ export function webhooks(
     for (const hook of (config["webhooks"] ?? []) as Json[]) {
       const asked = { ...admission, object };
       if (!hook.rules?.some((r: Json) => ruleFits(r, asked))) continue;
-      if (!selected(store, hook, asked)) continue;
+      if (!selected(store, hook, asked) || !meets(hook, asked)) continue;
       let verdict: Verdict;
       try {
         verdict = call(caller, hook, asked);

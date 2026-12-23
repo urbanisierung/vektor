@@ -64,6 +64,7 @@ test("healthy: every object stands on the shelf of its namespace with the pods t
     "console-config",
     "accounts-db-admin",
     "console-secrets",
+    "registry-pull",
   ]);
   const config = shelf[0]!;
   expect(config.missing).toBe(false);
@@ -81,6 +82,8 @@ test("healthy: every object stands on the shelf of its namespace with the pods t
 test("broken: what pods want and is not there is a gap", () => {
   const { cluster, run, items } = live();
   cluster.delete("console/configmap/console-config");
+  // Its operator would bring the secret back at once.
+  cluster.delete("console/externalsecret/console-secrets");
   cluster.delete("console/secret/console-secrets");
   restart(cluster, "console-backend");
   run(40);

@@ -11,9 +11,7 @@ test("a Loaf waits for its operator, and so does the definition of all Loafs", a
   c.advance(60);
   expect(c.get("loaf/loaf-grandma")!.metadata["deletionTimestamp"]).toBeDefined();
   expect(c.get("namespace/loaf-grandma")!["status"].phase).toBe("Active");
-  // Without the webhooks, which have no server either.
-  await kubectl(c, "delete validatingwebhookconfiguration loaf-operator");
-  await kubectl(c, "delete mutatingwebhookconfiguration loaf-operator");
+  // The webhooks have no server either, but do not ask about what is being deleted.
   r = await kubectl(c, [
     "patch",
     "loaf",

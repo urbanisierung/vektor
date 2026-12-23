@@ -33,8 +33,12 @@ const LEVELS = [
   ["+", "-"],
 ];
 
-/** `schema` is that of self. Throws the compile error, "ERROR: <input>:1:5: …". */
-export function compile(text: string, schema: Json): Rule {
+/** `schema` is that of self; `names`: what self and oldSelf are called. Throws the compile error, "ERROR: <input>:1:5: …". */
+export function compile(
+  text: string,
+  schema: Json,
+  [own, before] = ["self", "oldSelf"] as [string, string],
+): Rule {
   const tokens: { word: string; column: number }[] = [];
   TOKEN.lastIndex = 0;
   let end = 0;
@@ -59,9 +63,9 @@ export function compile(text: string, schema: Json): Rule {
   /** `self.a.b`; with `test` the answer is whether the last one is there. */
   const path = (test = false): Node => {
     const root = next();
-    if (root !== "self" && root !== "oldSelf")
+    if (root !== own && root !== before)
       fail(`undeclared reference to '${root}' (in container '')`, tokens[at - 1]?.column);
-    if (root === "oldSelf") transition = true;
+    if (root === before) transition = true;
     const steps: string[] = [];
     let known = schema;
     while (peek() === "." && tokens[at + 2]?.word !== "(") {
@@ -73,7 +77,7 @@ export function compile(text: string, schema: Json): Rule {
       steps.push(step);
     }
     return (self, old) => {
-      let value = root === "self" ? self : old;
+      let value = root === own ? self : old;
       for (const [i, step] of steps.entries()) {
         const there = value?.[step] !== undefined && value[step] !== null;
         if (test && i === steps.length - 1) return there;

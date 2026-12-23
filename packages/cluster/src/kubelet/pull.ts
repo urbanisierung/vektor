@@ -50,6 +50,12 @@ function logins(store: Store, pod: Manifest, host: string): { found: Login[]; mi
   return { found, missing };
 }
 
+/** Written into the configuration of every node on the day they were set up. */
+const nodeLogin = (store: Store): Login => ({
+  user: "robot",
+  password: decode(store.get("secret", "platform", "registry-users")?.["data"]?.robot ?? ""),
+});
+
 const failed = (code: string, reference: string, why: string): string =>
   `rpc error: code = ${code} desc = failed to pull and unpack image "${reference}": ${why}`;
 
@@ -64,6 +70,9 @@ function ask(around: Registry, pod: Manifest, image: Image, host: string): Pull 
   const no = (why: string, code = "Unknown"): string =>
     failed(code, reference, `failed to resolve reference "${reference}": ${why}`);
   const { found, missing } = logins(store, pod, host);
+  // A pod that names no pull secret uses the login of the node, as with a credential provider.
+  const named = pod["spec"].imagePullSecrets?.length > 0;
+  if (!named) found.push(nodeLogin(store));
   const server = store.get("pod", "platform", "registry-0");
   let status = 0;
   let login: Login | undefined;

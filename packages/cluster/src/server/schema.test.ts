@@ -147,3 +147,11 @@ test("a definition of one's own: rules, subresources, columns", async () => {
   out = (await kubectl(c, "get toasters -o wide")).out;
   expect(out).toContain("NAME TAG");
 });
+
+test("the owners of fields are no unknown fields", async () => {
+  const c = baseline();
+  c.advance(60);
+  await apply(c, loaf("tiny", "{plan: baguette}"), "apply --server-side");
+  const { out } = await kubectl(c, `patch loaf tiny --type merge -p {"spec":{"engines":2}}`);
+  expect(out).toBe("loaf.hyperloaf.example/tiny patched\n");
+});

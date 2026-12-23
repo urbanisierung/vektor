@@ -14,9 +14,9 @@ function unknown(value: Json, schema: Json, path: string, custom: boolean): stri
   if (Array.isArray(value))
     return s.items ? value.flatMap((v, i) => unknown(v, s.items, `${path}[${i}]`, custom)) : [];
   const { properties, additionalProperties } = s;
-  // A custom object without properties keeps none, unless it says so.
+  // A custom object without properties keeps none, unless it says so. `metadata` is the server's own.
   const open = additionalProperties === true || s["x-kubernetes-preserve-unknown-fields"];
-  const empty = custom && s.type === "object" && !open && path !== "metadata";
+  const empty = custom && s.type === "object" && !open && !path.startsWith("metadata");
   if (!properties && typeof additionalProperties !== "object" && !empty) return [];
   return Object.entries(value).flatMap(([key, v]) => {
     const at = path ? `${path}.${key}` : key;
