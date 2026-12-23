@@ -22,6 +22,13 @@ export const LOOKS = {
   rubber: { baseColor: [0.018, 0.018, 0.02], roughness: 0.85 },
   black: { baseColor: [0.006, 0.006, 0.008], roughness: 0.6 },
   glass: { baseColor: [0.75, 0.86, 0.88], roughness: 0.04, opacity: 0.1 },
+  /** Pneumatic post: seen from far away, too. */
+  tube: {
+    baseColor: [0.7, 0.9, 0.92],
+    roughness: 0.05,
+    opacity: 0.17,
+    emissive: [0.012, 0.035, 0.04],
+  },
   smoked: { baseColor: [0.12, 0.14, 0.16], roughness: 0.05, opacity: 0.35 },
   cardboard: { baseColor: [0.42, 0.27, 0.14], roughness: 0.9 },
   tape: { baseColor: [0.62, 0.5, 0.3], roughness: 0.35 },
@@ -57,6 +64,8 @@ export const LOOKS = {
   windowToast: glow([1.7, 0.5, 0.05]),
   windowAmber: glow([1.3, 1, 0.02]),
   windowRed: glow([1.6, 0.04, 0.02]),
+  /** Around a request that has failed. */
+  halo: { baseColor: [0.3, 0, 0], roughness: 0.6, opacity: 0.28, emissive: [1.4, 0.03, 0.02] },
   /** What a disk holds. */
   liquid: glow([0.02, 0.75, 0.7]),
   liquidAmber: glow([1.4, 0.65, 0.01]),
