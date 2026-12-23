@@ -7,6 +7,7 @@ pub mod draw;
 pub mod maths;
 pub mod plane;
 pub mod tasks;
+pub mod traffic;
 
 use city::City;
 use command::{Command, Weather};
