@@ -52,5 +52,13 @@ export const LOOKS = {
   alarm: glow([1.5, 0.03, 0.015]),
   ghost: { baseColor: [0.1, 0.3, 0.5], roughness: 0.2, opacity: 0.18, emissive: [0.05, 0.25, 0.5] },
   ghostEdge: glow([0.25, 1.1, 2.2]),
+  /** Windows of the blades in a rack: large, so dimmer than a lamp. */
+  windowToast: glow([1.7, 0.5, 0.05]),
+  windowAmber: glow([1.3, 1, 0.02]),
+  windowRed: glow([1.6, 0.04, 0.02]),
+  /** What a disk holds. */
+  liquid: glow([0.02, 0.75, 0.7]),
+  liquidAmber: glow([1.4, 0.65, 0.01]),
+  liquidRed: glow([1.8, 0.05, 0.03]),
 } as const satisfies Record<string, Material>;
 export type LookId = keyof typeof LOOKS;
