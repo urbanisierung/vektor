@@ -162,7 +162,7 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
       card.hidden = !sight;
       if (!sight) return;
       cardName.textContent = sight.name;
-      cardAbout.textContent = sight.about;
+      cardAbout.textContent = sight.text;
       cardMark.textContent = isNew ? "Found" : "";
       cardLeft = CARD;
     },

@@ -5,7 +5,7 @@ import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
 import { bestText, tasksFor } from "./tasks";
 import "./menu.css";
-import { SIGHTS } from "./sights";
+import { QUIET_SIGHTS, SIGHTS } from "./sights";
 
 export interface MenuHost {
   /** Changed in place, then `changed` is called. */
@@ -225,7 +225,10 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           ];
         }),
         el("p", {}, `Sights found: ${found.length} of ${SIGHTS.length}`),
-        ...found.flatMap((sight) => [el("h3", {}, sight.name), el("p", {}, sight.about)]),
+        ...[...found, ...QUIET_SIGHTS].flatMap((sight) => [
+          el("h3", {}, sight.name),
+          el("p", {}, sight.text),
+        ]),
       ];
     },
     Settings: () => {

@@ -85,13 +85,4 @@ export interface Hearing {
   paused: boolean;
 }
 
-export interface Sight {
-  id: string;
-  name: string;
-  x: number;
-  z: number;
-  /** Metres. */
-  height: number;
-  /** Two sentences worth knowing. */
-  about: string;
-}
+export type { Sight } from "../landmarks/list";

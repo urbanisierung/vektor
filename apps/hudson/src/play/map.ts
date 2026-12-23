@@ -12,6 +12,7 @@ import {
   unpack,
 } from "@vektor/newyork";
 import type { Sight } from "./api";
+import { QUIET_SIGHTS } from "./sights";
 import "./map.css";
 import {
   clampView,
@@ -291,6 +292,14 @@ export function createMap(root: HTMLElement, options: MapOptions) {
       if (view.scale < 0.1 * ratio) continue;
       ctx.font = `600 ${size * 0.9}px system-ui, sans-serif`;
       label(s.name, x, y - 12 * ratio, found ? "#6b4a05" : "#35322c");
+    }
+
+    // Named and nothing more: no marker, not one to find.
+    for (const s of QUIET_SIGHTS) {
+      if (view.scale < 0.1 * ratio) break;
+      const [x, y] = toCanvas(view, s.x, s.z);
+      ctx.font = `${size * 0.9}px system-ui, sans-serif`;
+      label(s.name, x, y, "#35322c");
     }
 
     const own = options.state();
