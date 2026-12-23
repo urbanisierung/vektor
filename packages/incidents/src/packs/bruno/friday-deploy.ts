@@ -1,6 +1,7 @@
 /** Incident 2. A release pipeline that takes every repair as permission to go on. */
 import type { Change, Incident, Page } from "../../format";
 import { FRIDAY_APPS } from "./friday-apps";
+import { configMap, deploy, right } from "./lib";
 
 const backend = "console/deployment/console-backend";
 const frontend = "console/deployment/console-frontend";
@@ -14,69 +15,21 @@ const departs = (step: number): Change[] => [
   { exec: train, command: ["train", "step", String(step)] },
 ];
 
-const RBAC = "rbac.authorization.k8s.io";
-const rights = (namespace: string): Change => ({
-  apply: {
-    apiVersion: `${RBAC}/v1`,
-    kind: "RoleBinding",
-    metadata: { name: "release-train", namespace },
-    roleRef: { apiGroup: RBAC, kind: "ClusterRole", name: "edit" },
-    subjects: [{ kind: "ServiceAccount", name: "release-train", namespace: "argocd" }],
-  },
-});
-
 const SETUP: readonly Change[] = [
-  {
-    apply: {
-      apiVersion: "v1",
-      kind: "ServiceAccount",
-      metadata: { name: "release-train", namespace: "argocd" },
-    },
-  },
-  {
-    apply: {
-      apiVersion: "v1",
-      kind: "ConfigMap",
-      metadata: {
-        name: "release-train",
-        namespace: "argocd",
-        annotations: { note: "goes on by itself when everything is green. sorry. - w." },
-      },
-      data: { repeat: "false" },
-    },
-  },
-  rights("argocd"),
-  rights("console"),
-  {
-    apply: {
-      apiVersion: "apps/v1",
-      kind: "Deployment",
-      metadata: {
-        name: "release-train",
-        namespace: "argocd",
-        labels: { app: "release-train", owner: "kevin", brakes: "none" },
-      },
-      spec: {
-        replicas: 1,
-        selector: { matchLabels: { app: "release-train" } },
-        template: {
-          metadata: { labels: { app: "release-train" } },
-          spec: {
-            serviceAccountName: "release-train",
-            containers: [
-              {
-                name: "train",
-                image: "docker.io/hyperloaf/release-train:2.1.0",
-                resources: { requests: { cpu: "10m", memory: "32Mi" }, limits: { memory: "64Mi" } },
-                volumeMounts: [{ name: "train", mountPath: "/etc/train" }],
-              },
-            ],
-            volumes: [{ name: "train", configMap: { name: "release-train" } }],
-          },
-        },
-      },
-    },
-  },
+  configMap(
+    "argocd",
+    "release-train",
+    { repeat: "false" },
+    { note: "goes on by itself when everything is green. sorry. - w." },
+  ),
+  ...deploy("argocd", "release-train", {
+    image: "docker.io/hyperloaf/release-train:2.1.0",
+    account: "release-train",
+    labels: { owner: "kevin", brakes: "none" },
+    files: { "/etc/train": "release-train" },
+  }),
+  right("release-train", "argocd", "argocd"),
+  right("release-train", "argocd", "console"),
 ];
 
 const BOOK = "The Friday Deployer's Prayer Book";
@@ -787,6 +740,7 @@ export const FRIDAY_DEPLOY: Incident = {
               id: "friday-ask-brakes",
               say: "Bob, I need edit rights in argocd. The release train will not stop.",
               reply: ["*sigh*", "It is Friday. Section 7. No changes on Fridays."],
+              // oxlint-disable-next-line unicorn/no-thenable
               then: [
                 {
                   id: "friday-quote-7b",

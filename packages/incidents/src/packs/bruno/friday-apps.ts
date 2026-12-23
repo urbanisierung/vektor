@@ -2,8 +2,8 @@
  * Console 5.13, "Dark Toast", and the pipeline that brings it. The pipeline breaks things itself, with the
  * rights of its service account, so its log and the objects tell the truth.
  */
-import type { App, Container, Manifest, Ref } from "@vektor/cluster";
-import { failed, go, java, said, type Tagged, usual } from "./lib";
+import type { App, Container } from "@vektor/cluster";
+import { change, failed, go, java, said, type Tagged, usual } from "./lib";
 
 const REGISTRY = "registry.hyperloaf.example/hyperloaf";
 const [oldBackend, oldFrontend] = [
@@ -76,29 +76,9 @@ const darkFrontend: Tagged = {
 
 const BACKEND = "console/deployment/console-backend";
 const FRONTEND = "console/deployment/console-frontend";
+const NOTE = "release-train/departed";
 /** With the letter. */
 const TYPO = `${REGISTRY}/console-frontend:5.13.O`;
-
-interface Box {
-  image: string;
-  env?: { name: string }[];
-  resources?: object;
-}
-
-/** Changes the first container of a Deployment and leaves everything else as people have made it. */
-function change(c: Container, ref: Ref, to: (box: Box) => object, spec: object = {}): void {
-  const found = c.api.get(ref) as Manifest;
-  const [first, ...others] = found["spec"].template.spec.containers as Box[];
-  c.api.patch(ref, {
-    spec: {
-      ...spec,
-      template: {
-        metadata: { annotations: { "release-train/departed": `${c.now}` } },
-        spec: { containers: [{ ...first!, ...to(first!) }, ...others] },
-      },
-    },
-  });
-}
 
 const fromConfig = (key: string): object => ({
   name: key,
@@ -108,13 +88,13 @@ const fromConfig = (key: string): object => ({
 const STEPS: readonly { title: string; run(c: Container): void }[] = [
   {
     title: "frontend: one tiny change",
-    run: (c) => change(c, FRONTEND, () => ({ image: TYPO })),
+    run: (c) => change(c, FRONTEND, NOTE, () => ({ image: TYPO })),
   },
   {
     title: "backend: dark toast. new settings: TOAST_SHADES (added), TOAST_THEME (todo)",
     run(c) {
       c.api.patch("console/configmap/console-config", { data: { TOAST_SHADES: "16" } });
-      change(c, BACKEND, (box) => ({
+      change(c, BACKEND, NOTE, (box) => ({
         image: `${REGISTRY}/console-backend:5.13.0`,
         env: [...(box.env ?? []), fromConfig("TOAST_THEME"), fromConfig("TOAST_SHADES")],
       }));
@@ -126,20 +106,20 @@ const STEPS: readonly { title: string; run(c: Container): void }[] = [
       c.api.patch("console/secret/console-secrets", {
         data: { DB_PASSWORD: btoa("butter-side-up\n") },
       });
-      change(c, BACKEND, () => ({}), { strategy: { type: "Recreate", rollingUpdate: null } });
+      change(c, BACKEND, NOTE, () => ({}), { strategy: { type: "Recreate", rollingUpdate: null } });
     },
   },
   {
     title: "quality: TOAST_SHADES 16 -> 4096, as promised to the customer",
     run(c) {
       c.api.patch("console/configmap/console-config", { data: { TOAST_SHADES: "4096" } });
-      change(c, BACKEND, () => ({}));
+      change(c, BACKEND, NOTE, () => ({}));
     },
   },
   {
     title: "finance: rightsizing, memory of the backend to 128Mi. saves 3.80 EUR per month",
     run: (c) =>
-      change(c, BACKEND, () => ({
+      change(c, BACKEND, NOTE, () => ({
         resources: { requests: { cpu: "100m", memory: "128Mi" }, limits: { memory: "128Mi" } },
       })),
   },
@@ -147,14 +127,14 @@ const STEPS: readonly { title: string; run(c: Container): void }[] = [
     title: "frontend: 5.13.1, dark at last. paused first, to be safe",
     run(c) {
       c.api.patch(FRONTEND, { spec: { paused: true } });
-      change(c, FRONTEND, () => ({ image: `${REGISTRY}/console-frontend:5.13.1` }));
+      change(c, FRONTEND, NOTE, () => ({ image: `${REGISTRY}/console-frontend:5.13.1` }));
     },
   },
   {
     title: "workers: for d in billing-worker mailer; do set image $d *=console-backend:5.13.0",
     run(c) {
       for (const name of ["billing-worker", "mailer"])
-        change(c, `console/deployment/${name}`, () => ({
+        change(c, `console/deployment/${name}`, NOTE, () => ({
           image: `${REGISTRY}/console-backend:5.13.0`,
         }));
     },
