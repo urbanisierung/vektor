@@ -99,7 +99,7 @@ fn fs_height(@builtin(position) position: vec4f) -> @location(0) f32 {
   // The coast wanders off the line that the border gives it.
   let drift = vec2f(fbm(p / 1100.0 + 3.0), fbm(p / 420.0 + 31.0));
   let broad = border_at(k + (drift.x + 0.3 * drift.y) * min(d * 0.5, 600.0) / beyond.spacing).w;
-  let shore = broad + fbm(p / 650.0 + 17.0) * 30.0 * smoothstep(50.0, 1200.0, d);
+  let shore = broad + fbm(p / 650.0 + 17.0) * 19.0 * smoothstep(50.0, 1200.0, d);
   let dry = smoothstep(-2.0, 12.0, shore);
 
   let spacing = max(ring_radius(0.0, f32(texel.y) + 1.0) - ring_radius(0.0, f32(texel.y)), 4.0);
@@ -107,8 +107,9 @@ fn fs_height(@builtin(position) position: vec4f) -> @location(0) f32 {
   let range = ridges(p / 3400.0 + warp * 0.55, spacing * 5.0 / 3400.0);
   let massif = 0.72 + 0.55 * fbm(p / 4700.0 + 23.0);
   let peak = peak_at(q);
-  let low = 16.0 + 30.0 * fbm(p / 900.0 + 71.0) + 10.0 * fbm(p / 260.0);
-  let rise = pow(saturate(range * 1.45 - 0.08), 1.7) * massif * 1.2;
+  let low = 16.0 + 30.0 * fbm(p / 900.0 + 71.0) + 10.0 * fbm(p / 260.0)
+    + 40.0 * range * smoothstep(400.0, 2000.0, d);
+  let rise = pow(max(range * 1.2 - 0.06, 0.0), 1.6) * massif * 1.15;
   var land = low + max(peak - low, 0.0) * smoothstep(100.0, 2200.0, d) * rise;
   // Summits lean against a ceiling a little over the bearing's height.
   let top = max(peak, 45.0);
