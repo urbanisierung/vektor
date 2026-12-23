@@ -10,6 +10,9 @@ const OPTIONAL: GPUFeatureName[] = [
   "clip-distances",
 ];
 
+/** All meshes lie in one buffer. The guaranteed 128 MB are too little for an open world, and most cards have more. */
+const BUFFER = 2 ** 30;
+
 export async function requestDevice(): Promise<GPUDevice> {
   if (!navigator.gpu) throw new WebGpuUnavailable("This browser has no WebGPU.");
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
@@ -20,5 +23,9 @@ export async function requestDevice(): Promise<GPUDevice> {
     requiredFeatures: OPTIONAL.filter(
       (f) => adapter.features.has(f) && !(software && f === "clip-distances"),
     ),
+    requiredLimits: {
+      maxStorageBufferBindingSize: Math.min(BUFFER, adapter.limits.maxStorageBufferBindingSize),
+      maxBufferSize: Math.min(BUFFER, adapter.limits.maxBufferSize),
+    },
   });
 }

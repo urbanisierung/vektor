@@ -1,11 +1,11 @@
 /** The camp: the mine under its rock, terraces, Pim's school, awnings, and what the people left lying. */
 import { add, scale, unit, type V3 } from "@vektor/shell";
 import { type Block, luck, noise, timber } from "../kit/ruin";
-import type { Stock } from "../kit/stock";
+import { cliff } from "./cliff";
+import { laundry } from "./laundry";
 import {
   along,
   type Ctx,
-  courses,
   leaf,
   limb,
   patch,
@@ -14,7 +14,6 @@ import {
   rod,
   rope,
   sheet,
-  stone,
   tri,
   turned,
   UP,
@@ -23,48 +22,6 @@ import {
 /** Middle of the place, as in map.rs. */
 const X = 620;
 const Z = 380;
-
-const clamp = (v: number): number => Math.min(1, Math.max(0, v));
-
-/**
- * The skin of a box of rock: points pushed by where they are, so that faces meet, and broken into flat facets.
- * `skip` leaves out a hole.
- */
-function crag(
-  ctx: Ctx,
-  level: "near" | "far",
-  min: V3,
-  max: V3,
-  cell: number,
-  warp: (p: V3) => V3,
-  skip: (p: V3) => boolean,
-): void {
-  const stock = ctx.stock("burnRed", level);
-  for (let axis = 0; axis < 3; axis++)
-    for (const end of [0, 1]) {
-      // Nobody sees it from below.
-      if (axis === 1 && end === 0) continue;
-      const [a, b] = [(axis + 1) % 3, (axis + 2) % 3];
-      const n = Math.ceil((max[a]! - min[a]!) / cell);
-      const m = Math.ceil((max[b]! - min[b]!) / cell);
-      const flat = (i: number, j: number): V3 => {
-        const p = [0, 0, 0];
-        p[axis] = end ? max[axis]! : min[axis]!;
-        p[a] = min[a]! + ((max[a]! - min[a]!) * i) / n;
-        p[b] = min[b]! + ((max[b]! - min[b]!) * j) / m;
-        return p as unknown as V3;
-      };
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < m; j++) {
-          if (skip(flat(i + 0.5, j + 0.5))) continue;
-          const c = [flat(i, j), flat(i + 1, j), flat(i + 1, j + 1), flat(i, j + 1)].map(warp);
-          if (!end) c.reverse();
-          const [p, q, r, s] = c as [V3, V3, V3, V3];
-          tri(stock, p, q, r);
-          tri(stock, p, r, s);
-        }
-    }
-}
 
 /** A point of the tunnel, pushed into its rock. */
 const rough = (p: V3, n: V3): V3 => add(p, scale(n, -0.2 * Math.abs(noise(scale(p, 1.4)))));
@@ -76,36 +33,7 @@ export function mouthOf(ctx: Ctx): { x: number; y: number; z: number } {
 
 export function mine(ctx: Ctx, props: readonly Block[]): void {
   const { x, y, z } = mouthOf(ctx);
-  const min: V3 = [x, y - 1, z - 6];
-  const max: V3 = [x + 9, y + 9, z + 6];
-  const warp = (p: V3): V3 => {
-    const inward: V3 = [0, 1, 2].map((k) =>
-      k === 1 ? 0 : p[k]! - min[k]! < 0.01 ? 1 : max[k]! - p[k]! < 0.01 ? -1 : 0,
-    ) as unknown as V3;
-    // Nothing moves next to the mouth, where the timbers stand.
-    const beside = Math.hypot(Math.max(0, Math.abs(p[2] - z) - 2), Math.max(0, p[1] - y - 3.6));
-    const free = p[0] - x < 0.6 ? clamp(beside / 1.2) : 1;
-    const high = clamp((p[1] - y - 2.4) / 6);
-    const bed = noise([p[0] * 0.12, p[1] * 1.15 + 0.4 * noise(scale(p, 0.2)), p[2] * 0.12]);
-    const rib = Math.abs(noise([p[0] * 0.55, p[1] * 0.14, p[2] * 0.55]));
-    const fine = noise(scale(p, 1.6));
-    const broke = 0.5 * Math.max(0, bed) + 0.9 * (1 - rib) ** 3 + 0.42 * fine;
-    // Never far out in front of the solid, where she walks.
-    const push = free * (Math.max(-0.2, broke + 0.3 * noise(scale(p, 0.75))) + 3.4 * high ** 1.7);
-    const lift =
-      max[1] - p[1] < 0.01
-        ? clamp((p[0] - x) / 4) * (1.6 + 2.2 * noise([p[0] * 0.28, 0, p[2] * 0.28])) - 0.3
-        : 0.14 * fine * free;
-    const l = Math.hypot(inward[0], inward[2]) || 1;
-    return [
-      p[0] + (inward[0] / l) * push + 0.12 * noise(scale(p, 2.3)) * free,
-      p[1] + lift,
-      p[2] + (inward[2] / l) * push + 0.12 * noise(scale(p, 2.1)) * free,
-    ];
-  };
-  const gap = (p: V3): boolean => p[0] < x + 0.01 && Math.abs(p[2] - z) < 2 && p[1] < y + 3.6;
-  crag(ctx, "near", min, max, 0.34, warp, gap);
-  crag(ctx, "far", min, max, 1.6, warp, gap);
+  cliff(ctx, x, y, z);
 
   // The tunnel: walls, roof, floor and the end, all a little uneven.
   const red = ctx.stock("burnRed");
@@ -130,24 +58,6 @@ export function mine(ctx: Ctx, props: readonly Block[]): void {
     [x + 8, y + 0.1, z - 2],
     [x - 0.5, y + 0.1, z - 2],
   );
-
-  // Broken blocks on top and at the foot, so that no edge is a ruler's.
-  for (let i = 0; i < 22; i++) {
-    const s = 0.5 + 1.1 * luck(i, 71);
-    const at: V3 = [
-      x + 2.5 + 6 * luck(i, 72),
-      y + 8.6 + 1.2 * luck(i, 73),
-      z - 5.5 + 11 * luck(i, 74),
-    ];
-    rock(red, at, [s, s * 0.8, s], i + 3, 6, luck(i, 75) * 6);
-  }
-  for (let i = 0; i < 16; i++) {
-    const side = i % 2 ? 1 : -1;
-    const s = 0.35 + 0.8 * luck(i, 81);
-    const px = x + s + (8.5 - s) * luck(i, 82);
-    const pz = z + side * (6.2 - s * 0.75);
-    rock(red, [px, y + s * 0.3, pz], [s, s * 0.8, s * 0.7], i + 40, 6, luck(i, 84) * 6);
-  }
 
   // Rough timbers: a post is its solid, a little crooked; wedges, lagging under the roof.
   const wood = ctx.stock("burnWood");
@@ -185,7 +95,7 @@ export function mine(ctx: Ctx, props: readonly Block[]): void {
       0.01,
     );
   }
-  headframe(ctx, [x + 4.6, y + 9, z - 0.5]);
+  headframe(ctx, [x + 4.6, y + 10.5, z - 0.5]);
   rails(ctx);
   tools(ctx);
 }
@@ -510,120 +420,6 @@ export function pithead(ctx: Ctx, things: readonly Block[]): void {
   }
 }
 
-/** Dry stone walls of red sandstone, earth behind them, and the stakes of dead vines. */
-export function terraces(ctx: Ctx, blocks: readonly Block[]): void {
-  const red = ctx.stock("burnRed");
-  const wood = ctx.stock("burnWood");
-  for (const b of blocks) {
-    const [w, h, d] = b.half;
-    const [cx, cy, cz] = b.at;
-    const top = cy + h;
-    const low =
-      Math.min(ctx.ground(cx + w, cz - d), ctx.ground(cx + w, cz), ctx.ground(cx + w, cz + d)) -
-      0.25;
-    const bottom = Math.max(cy - h, low);
-    const high = top - 0.1 - bottom;
-    const pale = ctx.stock("burnStone");
-    // Stones of two quarries, so that each one can be told from its neighbour.
-    const lay = {
-      course: 0.3,
-      long: 0.5,
-      out: 0.11,
-      seed: b.index * 13,
-      other: (at: V3): Stock => (luck(at[0] * 3, at[1] * 7, at[2] * 3) < 0.35 ? pale : red),
-    };
-    const faces: readonly [V3, V3, number, number][] = [
-      [[1, 0, 0], [0, 0, -1], w, d],
-      [[-1, 0, 0], [0, 0, 1], w, d],
-      [[0, 0, 1], [1, 0, 0], d, w],
-      [[0, 0, -1], [-1, 0, 0], d, w],
-    ];
-    for (const [n, u, deep, wide] of faces) {
-      const mid: V3 = [cx + n[0] * (deep - 0.03), bottom + high / 2, cz + n[2] * (deep - 0.03)];
-      courses(red, mid, [u, UP, n], 2 * wide - 0.04, high, lay);
-      // Shade in the joints.
-      const at = (a: number, y: number): V3 => along(mid, u, a * wide, UP, y, n, -0.09);
-      quad(wood, at(-1, -high / 2), at(1, -high / 2), at(1, high / 2), at(-1, high / 2));
-      // Flat cap stones along the edge.
-      let t = -wide;
-      for (let i = 0; t < wide - 0.05; i++) {
-        let long = 0.4 + 0.5 * luck(b.index, i, n[0] + 3 * n[2]);
-        if (wide - t - long < 0.3) long = wide - t;
-        const c = along([cx, top - 0.04, cz], n, deep - 0.2, u, t + long / 2, UP, 0);
-        stone(
-          i % 3 === 1 ? pale : red,
-          c,
-          [u, scale(n, -1), UP],
-          [long / 2 - 0.01, 0.23],
-          0.08,
-          i + b.index,
-          0.09,
-        );
-        t += long;
-      }
-    }
-    // Cracked earth in flat clods, strewn with chips and the tangle of what grew there.
-    const [n, m] = [Math.ceil((2 * d) / 0.8), Math.ceil((2 * w) / 0.19)];
-    const soil = patch(n, m, (a, c) => {
-      const [px, pz] = [cx - w + 0.3 + a * (2 * w - 0.6), cz - d + 0.3 + c * (2 * d - 0.6)];
-      // Furrows along the wall.
-      const furrow = 0.13 * Math.abs(Math.sin((px * Math.PI) / 0.75));
-      return [px, top - 0.14 + furrow + 0.04 * noise([px * 2.3, 0, pz * 2.3]), pz];
-    });
-    for (let r = 0; r < n; r++)
-      for (let i = 0; i < m; i++) {
-        const [p, q] = [soil[r]![i]!, soil[r]![i + 1]!];
-        const [s, t] = [soil[r + 1]![i]!, soil[r + 1]![i + 1]!];
-        tri(red, p, q, t);
-        tri(red, p, t, s);
-      }
-    for (let i = 0; i < 16; i++) {
-      const px = cx - w + 0.4 + (2 * w - 0.8) * luck(b.index, i, 124);
-      const pz = cz - d + 0.4 + (2 * d - 0.8) * luck(b.index, i, 125);
-      const s = 0.06 + 0.1 * luck(b.index, i, 126);
-      stone(
-        ctx.stock("burnStone"),
-        [px, top - 0.05, pz],
-        [[1, 0, 0], [0, 0, -1], UP],
-        [s, s * 0.7],
-        s * 0.6,
-        i,
-      );
-      if (i % 3) continue;
-      for (let k = 0; k < 4; k++) {
-        const a = k * 1.7 + i;
-        const end: V3 = [
-          px + Math.cos(a) * 0.3,
-          top + 0.08 + 0.15 * luck(i, k),
-          pz + Math.sin(a) * 0.3,
-        ];
-        limb(wood, [[px, top - 0.08, pz], end], [0.012, 0.002], 3);
-      }
-    }
-    timber(ctx.stock("burnRed", "far"), b, b.half, [0, 0, 0], 1, 0);
-    // Stakes in a row near the edge, a dead vine winding along them.
-    let last: V3 | undefined;
-    for (let i = 0, z = cz - d + 0.6; z < cz + d - 0.3; i++, z += 1.15) {
-      const x = cx + w - 0.65;
-      const lean = 0.14 * (luck(b.index, i, 121) - 0.5);
-      const tall = 0.75 + 0.35 * luck(b.index, i, 122);
-      const head: V3 = [x + lean, top + tall, z - lean];
-      limb(wood, [[x, top - 0.1, z], head], [0.04, 0.028], 5);
-      const knot: V3 = [x + lean * 0.7, top + tall * 0.7, z];
-      if (last && luck(b.index, i, 123) > 0.25) {
-        const sag: V3 = [
-          (last[0] + knot[0]) / 2 + 0.1,
-          (last[1] + knot[1]) / 2 - 0.2,
-          (last[2] + knot[2]) / 2,
-        ];
-        limb(wood, [last, sag, knot], [0.022, 0.015, 0.02], 4, 0.6, i);
-        limb(wood, [sag, [sag[0] + 0.15, sag[1] - 0.22, sag[2] + 0.1]], [0.012, 0.004], 3);
-      }
-      last = knot;
-    }
-  }
-}
-
 /** A pole with a little wobble, from the ground up. */
 function pole(ctx: Ctx, x: number, z: number, from: number, to: number, seed: number): void {
   const wood = ctx.stock("burnWood");
@@ -913,27 +709,8 @@ export function school(
       true,
     );
   }
-  // Washing on a line along the east side: small shirts, a cloth.
-  const [la, lb] = [s(4.05, 2.25, -3), s(4.05, 2.25, 3)];
-  rope(linen, la, lb, 0.015, 0.16, 10);
-  [0.13, 0.3, 0.47, 0.66, 0.83].forEach((t, i) => {
-    const wide = i === 2 ? 0.95 : 0.55;
-    const long = i === 2 ? 0.95 : 0.6 + 0.15 * luck(i, 161);
-    const sag = 0.16 * 4 * t * (1 - t);
-    const zz = -3 + 6 * t;
-    sheet(
-      linen,
-      patch(5, 6, (a, b) => {
-        const waist = i === 2 ? 1 : b < 0.3 ? 1.35 : 0.85;
-        const z = zz + (a - 0.5) * wide * waist;
-        return s(
-          4.05 + 0.09 * Math.sin(a * 9 + i) * b + 0.12 * b * luck(i, 162),
-          2.25 - sag - b * long,
-          z,
-        );
-      }).toReversed(),
-    );
-  });
+  // Washing on a line along the east side.
+  laundry(ctx, s(4.05, 2.35, -3), s(4.05, 2.35, 3));
   // Hats on pegs on the two front poles.
   for (const x of [-4, 0]) hat(ctx, s(x, 1.75, 3.16), 0.17);
   // Water for the class: a row of jars, one of them broken.

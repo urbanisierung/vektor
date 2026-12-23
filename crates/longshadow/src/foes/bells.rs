@@ -243,7 +243,8 @@ fn fight(foe: &mut Foe, now: &Now<'_>, hero: &Hero, bright: bool, asks: &mut Ask
             }
             Some([moves::SWEEP, moves::DROP, moves::RING][usize::from(foe.count) % 3])
         }
-        Hour::Six if every(3) => {
+        // Two blows, or only one, before it reaches for the lamp again.
+        Hour::Six if matches!(foe.count % 8, 2 | 5 | 7) => {
             // Puts out the light nearest to it: hers, on her belt or where she has set it down.
             let lamp = now.lights.glows().iter().map(|g| g.from).min_by(|a, b| {
                 a.distance_squared(foe.pos)

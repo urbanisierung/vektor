@@ -258,10 +258,7 @@ function play(
   });
 
   /** Nothing said or open carries over into another game. */
-  const hush = (): void => {
-    story.leave();
-    story.journal(false);
-  };
+  const hush = (): void => story.reset();
 
   const title = (): void => {
     hush();
@@ -481,7 +478,8 @@ function play(
         camera.update(sim.floats, look.yaw, look.pitch, dt);
         // After a lock the view stays where it was.
         if (sim.floats[Hero.lock]! >= 0) look.yaw = camera.yaw;
-        if (!session.paused) ending.update(engine.camera, dt);
+        // The last sequence keeps its picture behind the menu too, and nothing lies over it but what is said.
+        hud.show(!ending.update(engine.camera, session.paused ? 0 : dt));
         hud.useKey(promptText());
         const quiet = story.busy || story.near !== "";
         hud.update(sim, engine.camera, dt, cues, ring, settings.reducedMotion, quiet);
@@ -494,6 +492,7 @@ function play(
       }
       sound.update(sim, engine.camera, cues, dt, playing && session.paused);
       for (const part of parts) part.update(dt, time);
+      story.muted = menu.isOpen || map.isOpen;
       if (playing) story.update(session.paused ? 0 : dt, time);
       steady();
       touchControls.sync(pad);

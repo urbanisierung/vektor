@@ -104,6 +104,6 @@ export const WHERE = {
   // On the four hilltops, in the order of `Flag.HELIOGRAPHS`, at `HELIOGRAPHS` in crates/longshadow/src/map.rs
   plate0: at(Place.haverley, -278, 278, -2.03),
   plate1: at(Place.corrieWood, -354, -130, 0.97),
-  plate2: at(Place.sallow, 366, -506, -2.47),
+  plate2: at(Place.sallow, 346, -526, -2.47),
   plate3: at(Place.saltreach, 242, 754, 2.2),
 } as const satisfies Readonly<Record<string, Spot>>;
