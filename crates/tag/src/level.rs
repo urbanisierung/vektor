@@ -196,7 +196,7 @@ impl Plan {
         self.add(CONCRETE, [6.5, 8.5], [0.0, T1], [-9.5, -7.5]);
         self.add(CONCRETE, [11.5, 13.5], [0.0, 3.6], [-9.5, -7.5]);
         // a free-standing wall to the west terrace
-        self.add(CONCRETE, [-14.5, -6.0], [2.4, 6.0], [6.6, 7.1]);
+        self.add(CONCRETE, [-15.2, -5.4], [2.4, 6.0], [6.6, 7.1]);
         for x in [-13.5, -8.2] {
             self.add(CONCRETE, [x, x + 1.2], [0.0, 2.4], [6.6, 7.1]);
         }
