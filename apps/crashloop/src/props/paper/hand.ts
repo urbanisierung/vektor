@@ -78,7 +78,7 @@ const STYLES: Record<Hand, Style> = {
   },
   grandma: {
     color: "#27315e",
-    weight: 0.6,
+    weight: 0.72,
     wide: 0.86,
     gap: 1.3,
     slant: 0.38,
@@ -345,7 +345,7 @@ export function write(c: Ctx, text: string, o: WriteOptions): Written {
       const ends = strokes
         .map((p) => p.at(-1)!)
         .filter((p) => base + fall(p[0]) - p[1] < 2.5 * unit);
-      tail = letter ? ends.sort((a, b) => b[0] - a[0])[0] : undefined;
+      tail = letter ? ends.toSorted((a, b) => b[0] - a[0])[0] : undefined;
       pen += (g.width * s.wide + s.gap) * unit;
       if (!word)
         words.push((word = { text: "", x: start, baseline: base + fall(start), width: 0 }));

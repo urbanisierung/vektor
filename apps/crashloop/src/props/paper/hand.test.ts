@@ -19,6 +19,13 @@ const recorder = () => {
   };
   return { c: c as unknown as Ctx, log };
 };
+const run = (text: string, seed: string) => {
+  const { c, log } = recorder();
+  write(c, text, { hand: "marker", random: seeded(seed), x: 0, y: 0, size: 8 });
+  return log;
+};
+/** A path as it looks, wherever it starts. */
+const shape = (p: number[]) => p.map((v, i) => Math.round((v - p[i % 2]!) * 100));
 const TEXT = "Please do NOT restart the toaster.\nIt is load-bearing since 2019, ask Günther. - M.";
 
 describe("strokes", () => {
@@ -55,16 +62,10 @@ describe("handwriting", () => {
     for (const line of lines) expect(measure(line, "neat", 8)).toBeLessThanOrEqual(30);
   });
   it("is the same for the same seed and never the same twice in a word", () => {
-    const run = (text: string, seed: string) => {
-      const { c, log } = recorder();
-      write(c, text, { hand: "marker", random: seeded(seed), x: 0, y: 0, size: 8 });
-      return log;
-    };
     expect(run(TEXT, "x")).toEqual(run(TEXT, "x"));
     expect(run(TEXT, "x")).not.toEqual(run(TEXT, "y"));
     const two = run("ee", "x");
     const half = two.length / 2;
-    const shape = (p: number[]) => p.map((v, i) => Math.round((v - p[i % 2]!) * 100));
     expect(shape(two.slice(0, half))).not.toEqual(shape(two.slice(half)));
   });
 });
