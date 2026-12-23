@@ -1318,7 +1318,8 @@ export const TOAST_DAY: Incident = {
           place: "kitchen",
           where: "on the empty donut box, upside down",
           text: "Ate the last donut, sorry.\nWill bring new ones tomorrow!\n- W.",
-          inspect: "The same note, stuck back so that the signature stands on its feet. It was never an M.",
+          inspect:
+            "The same note, stuck back so that the signature stands on its feet. It was never an M.",
         },
       ],
     },

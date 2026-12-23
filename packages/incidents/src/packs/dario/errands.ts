@@ -7,7 +7,10 @@ export const ERRANDS: readonly Errand[] = [
     title: "The Donut Affair, 1: The Scene of the Crime",
     from: 1,
     steps: [
-      { text: "There is a note on the donut box in the kitchen. Read it. Then look at the date.", find: "kitchen-donut-note" },
+      {
+        text: "There is a note on the donut box in the kitchen. Read it. Then look at the date.",
+        find: "kitchen-donut-note",
+      },
       { text: "Secure the evidence.", find: "kitchen-donut-box" },
       {
         text: "Dana was the first one at the scene. Hear the witness.",
@@ -58,7 +61,10 @@ export const ERRANDS: readonly Errand[] = [
         text: "The mailer also begins with an M, and it works at night. Check its alibi.",
         type: "kubectl get pods -n console -l app=mailer",
       },
-      { text: "It has no hands. Look for older traces on the trophy in the NOC.", find: "noc-moon" },
+      {
+        text: "It has no hands. Look for older traces on the trophy in the NOC.",
+        find: "noc-moon",
+      },
     ],
     reward: "A sticker: “NOT GUILTY (this time)”.",
   },
@@ -96,7 +102,31 @@ export const ERRANDS: readonly Errand[] = [
     title: "The Donut Affair, 4: Somebody Comes at Night",
     from: 4,
     steps: [
-      { text: "Bob has a tray for things to look at later. Look at them now.", find: "security-badge-log" },
+      {
+        text: "Bob has a tray for things to look at later. Look at them now.",
+        find: "security-badge-log",
+      },
+      {
+        text: "Badge 0007, every night at 02:55. Somebody must have seen something.",
+        say: "donut-porter",
+        talk: {
+          id: "errand-donut-olaf",
+          with: "olaf",
+          options: [
+            {
+              id: "donut-porter",
+              say: "Olaf, who comes at 02:55?",
+              reply: [
+                "02:55. A person with a thermos. Badge good. Shoes clean.",
+                "03:10. The same person. Thermos lighter.",
+                "One night, 13 months ago: a donut in the hand. Looked guilty. Wrote something. Turned the paper round. Wrote one letter more.",
+                "I do not say what I think.",
+              ],
+              delay: 7,
+            },
+          ],
+        },
+      },
       {
         text: "Badge 0007. Ask Bob whose it is.",
         say: "donut-badge",
@@ -118,7 +148,10 @@ export const ERRANDS: readonly Errand[] = [
           ],
         },
       },
-      { text: "Read what is written in the cluster's own cellar.", type: "kubectl get configmap readme -n legacy -o yaml" },
+      {
+        text: "Read what is written in the cluster's own cellar.",
+        type: "kubectl get configmap readme -n legacy -o yaml",
+      },
       { text: "There is a hook in the dark, behind the machine.", find: "legacy-cardigan" },
     ],
     reward: "A new page in the binder: “M?” It is the only word on it. You may turn it round.",
@@ -128,7 +161,10 @@ export const ERRANDS: readonly Errand[] = [
     title: "The Key to Everything",
     from: 1,
     steps: [
-      { text: "The Enter key of the war room's keyboard is gone. For two years nothing has been approved there. Look on the table first.", find: "warroom-phone" },
+      {
+        text: "The Enter key of the war room's keyboard is gone. For two years nothing has been approved there. Look on the table first.",
+        find: "warroom-phone",
+      },
       {
         text: "Priya remembers every meeting. Ask.",
         say: "key-ask",
@@ -139,7 +175,11 @@ export const ERRANDS: readonly Errand[] = [
             {
               id: "key-ask",
               say: "Priya, where is the Enter key of the war room?",
-              reply: ["I took it off in 2022", "best two years of my career", "it is in the desk drawer of whoever is on call. so, yours"],
+              reply: [
+                "I took it off in 2022",
+                "best two years of my career",
+                "it is in the desk drawer of whoever is on call. so, yours",
+              ],
             },
           ],
         },
@@ -153,7 +193,10 @@ export const ERRANDS: readonly Errand[] = [
     title: "A Letter for Gertrud",
     from: 1,
     steps: [
-      { text: "Gertrud has written, on paper. It is in the wire basket under the conveyor.", find: "platform-mail-returned" },
+      {
+        text: "Gertrud has written, on paper. It is in the wire basket under the conveyor.",
+        find: "platform-mail-returned",
+      },
       {
         text: "Answer. Take your time. She did.",
         say: "letter-honest",
@@ -185,8 +228,14 @@ export const ERRANDS: readonly Errand[] = [
     title: "Water the Namespaces",
     from: 2,
     steps: [
-      { text: "Somebody has to water the plants. Each one is named after a namespace that was deleted. Begin in the lobby.", find: "lobby-plant-staging" },
-      { text: "Make sure that it is really gone, before you get attached.", type: "kubectl get namespaces" },
+      {
+        text: "Somebody has to water the plants. Each one is named after a namespace that was deleted. Begin in the lobby.",
+        find: "lobby-plant-staging",
+      },
+      {
+        text: "Make sure that it is really gone, before you get attached.",
+        type: "kubectl get namespaces",
+      },
       {
         text: "Tell Marvin, who deleted the last one.",
         say: "plants-marvin",
@@ -210,8 +259,14 @@ export const ERRANDS: readonly Errand[] = [
     title: "Who Ordered node-5?",
     from: 3,
     steps: [
-      { text: "Ute has asked the same question for two years: who ordered node-5? Look at the machine first.", type: "kubectl describe node node-5" },
-      { text: "No label, no owner. Look at the real one, from the back.", find: "nodes-node-5-receipt" },
+      {
+        text: "Ute has asked the same question for two years: who ordered node-5? Look at the machine first.",
+        type: "kubectl describe node node-5",
+      },
+      {
+        text: "No label, no owner. Look at the real one, from the back.",
+        find: "nodes-node-5-receipt",
+      },
       {
         text: "Bring Ute the answer. Gently.",
         say: "node5-gift",
@@ -255,8 +310,14 @@ export const ERRANDS: readonly Errand[] = [
           ],
         },
       },
-      { text: "You need something that sounds terrible and is not. Read a warning aloud.", type: "kubectl get events -A" },
-      { text: "Now go to the war room and light the candle. The meeting next door will smell it and ask no questions.", find: "warroom-candle" },
+      {
+        text: "You need something that sounds terrible and is not. Read a warning aloud.",
+        type: "kubectl get events -A",
+      },
+      {
+        text: "Now go to the war room and light the candle. The meeting next door will smell it and ask no questions.",
+        find: "warroom-candle",
+      },
     ],
     reward: "Priya's calendar shows one free hour, on the 19th. It has your name on it.",
   },
@@ -265,7 +326,10 @@ export const ERRANDS: readonly Errand[] = [
     title: "Being Fixed Since Q3",
     from: 2,
     steps: [
-      { text: "The lift is being fixed since Q3. Nobody says of which year. Start with the plan.", find: "warroom-strategy" },
+      {
+        text: "The lift is being fixed since Q3. Nobody says of which year. Start with the plan.",
+        find: "warroom-strategy",
+      },
       {
         text: "Bob has the ticket.",
         say: "lift-bob",
@@ -286,8 +350,12 @@ export const ERRANDS: readonly Errand[] = [
           ],
         },
       },
-      { text: "Carry the badge down yourself. The mechanic is waiting in the lobby, since Q3.", visit: "lobby" },
+      {
+        text: "Carry the badge down yourself. The mechanic is waiting in the lobby, since Q3.",
+        visit: "lobby",
+      },
     ],
-    reward: "The lift now stops on every floor except the one you want. That is a great improvement.",
+    reward:
+      "The lift now stops on every floor except the one you want. That is a great improvement.",
   },
 ];
