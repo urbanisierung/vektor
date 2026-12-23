@@ -20,6 +20,8 @@ export function cronJob(core: Core): Controller {
   const { store, events, objects } = core;
   /** By uid: the schedule and the next time that it is due. */
   const next = new Map<string, { key: string; at: number | undefined }>();
+  /** By uid: since when it is known here. Runs before that are not missed, however old it claims to be. */
+  const known = new Map<string, number>();
 
   /** The last time that was due since `from`, if there is one. */
   function latest(it: Manifest, from: number): number | undefined {
@@ -117,7 +119,10 @@ export function cronJob(core: Core): Controller {
       if (plan.at !== undefined) again(plan.at - store.now);
 
       // Runs that were missed while suspended or blocked are made up for, once.
-      const since = seconds(status.lastScheduleTime ?? it.metadata["creationTimestamp"]);
+      const seen = known.get(uidOf(it)) ?? store.now;
+      known.set(uidOf(it), seen);
+      const { lastScheduleTime } = status;
+      const since = lastScheduleTime === undefined ? seen : seconds(lastScheduleTime);
       const from = deadline === undefined ? since : Math.max(since, store.now - deadline - 1);
       const at = suspend ? undefined : latest(it, from);
       const tooLate =

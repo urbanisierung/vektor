@@ -246,7 +246,8 @@ export function volumes(core: Core): Controller {
       if (!claim) store.update(without(volume, VOLUME));
       return;
     }
-    if (!claimRef) {
+    // With a name but no uid it is reserved for a claim that is still to come.
+    if (!claimRef?.uid) {
       if (volume["status"]?.phase !== "Available") store.status(volume, { phase: "Available" });
       return;
     }

@@ -2,6 +2,7 @@
 import type { Manifest } from "../api";
 import { decode } from "../store/defaults";
 import { isActive } from "../control/pods";
+import { isTrue } from "../store/conditions";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
 import { quantity } from "../util/quantity";
@@ -118,15 +119,15 @@ function fromClaim(store: Store, disks: Disks, pod: Manifest, name: string): Dis
       );
   }
   if (!volume["spec"].accessModes.some((m: string) => m.endsWith("Many"))) {
-    const others = store
-      .list("pod", pod.metadata.namespace)
-      .filter(
-        (p) =>
-          p["spec"].nodeName &&
-          p["spec"].nodeName !== pod["spec"].nodeName &&
-          (isActive(p) || p.metadata["deletionTimestamp"]) &&
-          p["spec"].volumes?.some((v: Json) => v.persistentVolumeClaim?.claimName === name),
-      );
+    const others = store.list("pod", pod.metadata.namespace).filter(
+      (p) =>
+        p["spec"].nodeName &&
+        p["spec"].nodeName !== pod["spec"].nodeName &&
+        (isActive(p) || p.metadata["deletionTimestamp"]) &&
+        // Who came first has it; others that wait for it do not count.
+        isTrue(p, "PodReadyToStartContainers") &&
+        p["spec"].volumes?.some((v: Json) => v.persistentVolumeClaim?.claimName === name),
+    );
     if (others.length)
       throw new MountError(
         `Multi-Attach error for volume "${volume.metadata.name}" Volume is already used by pod(s) ${others.map((p) => p.metadata.name).join(", ")}`,

@@ -77,6 +77,7 @@ export class Process implements Container {
   file(path: string): string | undefined {
     const own = this.root[path.slice(1)];
     if (own instanceof File) return own.text;
+    if (typeof own === "string") return own;
     return this.mounts.read(path);
   }
   space(path: string): DiskSpace | undefined {

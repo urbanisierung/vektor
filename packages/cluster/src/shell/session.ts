@@ -99,17 +99,22 @@ export function enter(
       get prompt() {
         return name === "bash" ? `root@${pod}:${cwd}# ` : `${cwd} $ `;
       },
-      run(line, streams): number {
+      run(line, streams): number | Promise<number> {
         // `cd` is the shell's own, so a list with one runs here, one command after the other.
         const parts = operators(line);
         if (parts.some((p) => /^[;&]|^\|\|/.test(p)) && parts.some((p) => /^\s*cd(\s|$)/.test(p))) {
-          let status = 0;
-          for (let i = 0; i < parts.length; i += 2) {
-            const join = parts[i - 1];
-            if ((join === "&&" && status !== 0) || (join === "||" && status === 0)) continue;
-            status = this.run(parts[i]!.trim(), streams);
-          }
-          return status;
+          const each = async (): Promise<number> => {
+            let status = 0;
+            for (let i = 0; i < parts.length; i += 2) {
+              const join = parts[i - 1];
+              if ((join === "&&" && status !== 0) || (join === "||" && status === 0)) continue;
+              // One after the other, as typed.
+              // oxlint-disable-next-line no-await-in-loop
+              status = await this.run(parts[i]!.trim(), streams);
+            }
+            return status;
+          };
+          return each();
         }
         const words = line.trim().split(/\s+/);
         if (words[0] === "exit" || words[0] === "logout") {

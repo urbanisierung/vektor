@@ -117,4 +117,15 @@ test("classes, a retained volume and its second life, one pod only", async () =>
   c.apply(user("third", "again"));
   c.advance(20);
   expect((await kubectl(c, "exec third -- ls -lh /data")).out).toContain("100M");
+  // Reserved by name for a claim that comes back.
+  c.delete("default/pod/third");
+  c.advance(5);
+  c.delete("default/persistentvolumeclaim/again");
+  c.advance(10);
+  await patch(c, ["pv", volume], { spec: { claimRef: { uid: null } } });
+  c.advance(5);
+  expect(c.get(`persistentvolume/${volume}`)!["status"].phase).toBe("Available");
+  c.apply(claim("again", { storageClassName: "fast", volumeName: volume }));
+  c.advance(10);
+  expect(c.get("default/persistentvolumeclaim/again")!["status"].phase).toBe("Bound");
 }, 30_000);

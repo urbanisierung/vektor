@@ -142,6 +142,8 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
       go.env = env;
       go.exit = (c) => {
         code = c;
+        // At once: a promise that is already settled would still call into the ended program.
+        silence(go);
         // At once: an answer may still come in before `run` below goes on.
         silence(go);
       };

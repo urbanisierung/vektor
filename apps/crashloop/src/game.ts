@@ -7,28 +7,17 @@ import { spotOf } from "./building/plan";
 import { startCluster } from "./cluster/client";
 import { el } from "./dom";
 import { createMenu } from "./menu";
-import { createPods } from "./pods/pods";
+import { createMachines } from "./machines";
 import { createOverlay } from "./terminal/overlay";
 import { Glide, stationAt } from "./terminal/stations";
 import { readControls } from "./walk/controls";
 import { Walk } from "./walk/walk";
 
-export async function create(
-  engine: Engine,
-  sim: Sim,
-  session: Session,
-  still: boolean,
-): Promise<GameParts> {
-  createBuilding(engine, sim.solids);
-  const cluster = startCluster();
-  await cluster.ready;
-  const pods = createPods(engine, cluster.view);
-  const { camera } = engine;
+/** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
+function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => void {
   camera.fov = 1.2;
   camera.near = 0.05;
-
-  /** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
-  const follow = (yaw: number, pitch: number): void => {
+  return (yaw, pitch) => {
     const { floats } = sim;
     const flat = Math.cos(pitch);
     camera.position[0] = floats[Walk.pos]!;
@@ -39,19 +28,39 @@ export async function create(
     camera.target[2] = camera.position[2]! - Math.cos(yaw) * flat;
     camera.roll = 0;
   };
-  if (still) {
-    // A cluster that has been up for a while.
-    cluster.advance(60);
-    await new Promise((done) => setTimeout(done, 500));
-    return {
-      controls() {},
-      update(frame) {
-        follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
-        pods.update(frame.dt);
-      },
-    };
-  }
+}
 
+/** For stills: a cluster in this thread, broken as `?fault=` says. */
+async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
+  const { createBrokenCluster } = await import("./machines/faults");
+  const params = new URLSearchParams(location.search);
+  const cluster = await createBrokenCluster(params.get("fault") ?? "none");
+  const machines = createMachines(engine, cluster);
+  const follow = eyes(engine, sim);
+  let owed = 0;
+  return {
+    controls() {},
+    update({ dt }) {
+      follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
+      for (owed += dt; owed >= 1; owed--) void cluster.run(1);
+      machines.update(dt);
+    },
+  };
+}
+
+export async function create(
+  engine: Engine,
+  sim: Sim,
+  session: Session,
+  still: boolean,
+): Promise<GameParts> {
+  createBuilding(engine, sim.solids);
+  if (still) return createStill(engine, sim);
+  const cluster = startCluster();
+  await cluster.ready;
+  const machines = createMachines(engine, cluster);
+  const { camera } = engine;
+  const follow = eyes(engine, sim);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
@@ -122,7 +131,7 @@ export async function create(
       glide.update(frame.dt, camera.position, camera.target);
       if (atScreen && glide.there && !overlay.open && station) overlay.show(station.id);
       overlay.progress(cluster.progress);
-      pods.update(frame.dt);
+      machines.update(frame.dt);
       if (paused || atScreen) say("");
       else if (station) say("E  use the terminal");
       else say(look.locked ? "" : "Click to look around");

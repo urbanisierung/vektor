@@ -28,7 +28,8 @@ export interface Box {
 }
 
 export interface Furniture extends Box {
-  kind: "furniture" | "glass";
+  /** "machine": solid, but drawn by src/machines. */
+  kind: "furniture" | "glass" | "machine";
 }
 
 export interface Area<Id extends AreaId = AreaId> extends Box {
@@ -60,6 +61,7 @@ const spot = (
   terminal?: TerminalId,
 ): Spot => ({ name, at: [x, y, z], yaw, ...(terminal && { terminal }) });
 const block = (min: V3, max: V3): Furniture => ({ kind: "furniture", min, max });
+const machine = (min: V3, max: V3): Furniture => ({ kind: "machine", min, max });
 const pane = (min: V3, max: V3): Furniture => ({ kind: "glass", min, max });
 
 /** The glass rooms of the customers' wing: x from, x to. All go from z 11 to the front wall. */
@@ -82,7 +84,7 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
       spot("shelf", -6.8, 0, 14, W),
       spot("board", 6.8, 0, 14, E),
     ],
-    furniture: [block([-2.5, 0, 11], [2.5, 1.1, 12])],
+    furniture: [machine([-2.5, 0, 11], [2.5, 1.1, 12])],
   },
   {
     id: "console",
@@ -137,7 +139,7 @@ export const PLACE_PLAN: readonly Area<Place>[] = [
     ],
     // Six racks: control-1, node-1 … node-5, see `RACKS`.
     furniture: [-26, -21, -16].flatMap((x) =>
-      [-18, -9.5].map((z) => block([x - 1, 0, z - 1.6], [x + 1, 2.4, z + 1.6])),
+      [-18, -9.5].map((z) => machine([x - 1, 0, z - 1.6], [x + 1, 2.4, z + 1.6])),
     ),
   },
   {

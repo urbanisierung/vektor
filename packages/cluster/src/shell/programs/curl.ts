@@ -116,7 +116,9 @@ export const curl: Builtin = (args, context) => {
   };
   const reply =
     forwarded?.(message) ??
-    (local ? { error: "refused" as const } : context.cluster.dial(null, pinned ?? host, port, message));
+    (local
+      ? { error: "refused" as const }
+      : context.cluster.dial(null, pinned ?? host, port, message));
   const verbose = (text: string) => {
     if (flags.has("v")) context.write(2, text);
   };
