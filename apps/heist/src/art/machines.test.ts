@@ -7,7 +7,6 @@ import {
   ROVERS_AT,
   Seat,
   SEAT_STRIDE,
-  TERMINALS_AT,
   Gun,
   GUNS_AT,
 } from "@vektor/heist-wasm";
@@ -141,7 +140,6 @@ test("a shot shows its beam once, and not for the count found at the start", () 
 
 test("a terminal stands below its screen and shows the digits of its percent", () => {
   const { engine, sim, kit, meshes, batches, written } = stub();
-  sim.floats.set([0.001, 1.2, 0], TERMINALS_AT);
   const terminals = createTerminals(kit, sim);
   sim.words[Match.terminals] = 45;
   run(engine, sim, terminals, 0);

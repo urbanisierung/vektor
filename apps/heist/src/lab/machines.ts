@@ -8,7 +8,6 @@ import {
   Seat,
   SEAT_STRIDE,
   TERMINALS,
-  TERMINALS_AT,
   Gun,
   GUN_STRIDE,
   GUNS_AT,
@@ -94,7 +93,6 @@ export function build(kit: Kit, sim: Sim): Part {
     [6, 1.2, -6],
   ]
     .slice(0, TERMINALS)
-    .forEach((at, i) => floats.set(at, TERMINALS_AT + i * 3));
   words.set([45, 0, 100, 7, 80], Match.terminals);
 
   kit.lamp({

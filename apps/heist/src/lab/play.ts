@@ -1,5 +1,5 @@
 /** Temporary: the menu and the display over the dark hall with a made-up match. `?ui=` picks one. */
-import { LAYOUT, Kind, Match, Role, Seat, SEAT_STRIDE, TERMINALS_AT } from "@vektor/heist-wasm";
+import { LAYOUT, Kind, Match, Role, Seat, SEAT_STRIDE } from "@vektor/heist-wasm";
 import { GUN_STRIDE, GUNS_AT, Gun, ROVERS_AT, ROVER_STRIDE, Rover } from "@vektor/heist-wasm";
 import { NAME_BYTES, type Session, type Sim, SOLID_STRIDE } from "@vektor/shell";
 import "@vektor/shell/shell.css";
@@ -88,7 +88,6 @@ function fake(): Sim {
     const at = ROVERS_AT + i * ROVER_STRIDE;
     floats.set([...p, 0, 0, 0, 1], at + Rover.pos);
   });
-  floats.set([0, 1.2, 0, 15, 1.2, -10, -15, 1.2, -11, 14, 5.2, 10, -8, 1.2, 6], TERMINALS_AT);
   words[Match.phase] = 2;
   words[Match.ticksLeft] = 228 * 60;
   words.set([100, 100, 45, 0, 0], Match.terminals);
