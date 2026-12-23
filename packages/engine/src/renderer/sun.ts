@@ -9,6 +9,7 @@ import { type Camera, type EngineContext, type Feature, type Frame, type Stats }
 import { mat4 } from "../math";
 import { type Ground } from "../outdoor/terrain";
 import { Day, type Daylight } from "./daylight";
+import { type DrawList } from "./cull";
 import { type Drawer } from "./drawer";
 import { BatchFlag } from "./geometry";
 import { type createScene } from "./scene";
@@ -226,6 +227,25 @@ export function createSun(
     data[Day.scales + i * 4 + 1] = range;
   };
 
+  // For the cut list, made with the first cut-out or scattered batch.
+  let cutPipeline: GPURenderPipeline | undefined;
+  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
+    cutPipeline ??= device.createRenderPipeline({
+      label: "sun shadows cut",
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: [noneLayout, scene.drawLayout, viewLayout, scene.materialLayout],
+      }),
+      vertex: { module: maps!.module, entryPoint: "vs_cut", constants: { from_end: 1 } },
+      fragment: { module: maps!.module, entryPoint: "fs_cut", targets: [] },
+      primitive: { cullMode: "none" },
+      depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: "greater" },
+    });
+    pass.setPipeline(cutPipeline);
+    pass.setBindGroup(3, scene.materialGroup);
+    list.drawCut(pass);
+    stats.drawCalls++;
+  };
+
   const casts = (d: Drawer, at: number): boolean => at >= 0 && !(wide && d.ground);
   /** Everything opaque that casts over the rectangle in `values`; drawers only for a cascade `at`. */
   const drawView = (
@@ -254,6 +274,7 @@ export function createSun(
     pass.setBindGroup(2, group);
     list.draw(pass);
     stats.drawCalls++;
+    if (scene.geometry.cuts) drawCut(pass, list);
     for (const d of scene.drawers) if (casts(d, at)) d.sun?.draw(pass, at);
     pass.end();
   };

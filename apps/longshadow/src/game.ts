@@ -30,7 +30,7 @@ import { createSky } from "./sky";
 import { createSound } from "./sound/sound";
 import { createStory, type Story } from "./story";
 import { PAGES } from "./story/journal";
-import { createSurfaces } from "./surfaces";
+import { loadSurfaces } from "./surfaces";
 import { VIEWS } from "./views";
 import { createWardens } from "./wardens";
 
@@ -59,9 +59,9 @@ export async function create(
     if (STORY_KEYS.test(e.code) && gate?.(e.code)) e.stopImmediatePropagation();
   });
   const story = createStory(sim, valley, undefined, still);
-  // Without a graphics card: `texels=128` paints the surfaces in seconds.
   const params = new URLSearchParams(location.search);
-  createSurfaces(engine, Number(params.get("texels")) || undefined);
+  // Without a graphics card: `texels=128` paints the surfaces in seconds. Painted while the world is built.
+  const painted = loadSurfaces(engine, Number(params.get("texels")) || undefined);
   // `?skip=land,people`: quick looks at one thing where a processor draws them.
   const skip = params.get("skip")?.split(",") ?? [];
   const parts: Part[] = [createSky(engine, sim)];
@@ -78,6 +78,7 @@ export async function create(
       ? (await import("./shade")).createShadeCheck(engine, sim, valley)
       : undefined;
   if (bench) session.paused = false;
+  await painted;
   if (!still && !bench) {
     const free = params.has("free");
     const wired = play(engine, sim, session, valley, story, devices, parts, ending, free);

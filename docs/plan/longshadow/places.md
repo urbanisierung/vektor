@@ -54,3 +54,7 @@ Added later:
 - The small stones of the slope fall to the ground with it; the display hides during the last sequence.
 - Open: a few small patches of sun still reach Sallow's street at the held hour, through the openings in the Needle's hall. The rules are not
   affected, nothing goes on there. A caster that is not drawn would close them; the engine has none.
+- **Day and night.** A stuff with a little light of its own (smoke, leaf steps) would glow at midnight: give the table a second one with `Night` at the end of its name, and add
+  the batch with `addByHour`. `onlyNear` hides a batch beyond a distance.
+- **Size.** `src/places/budget.test.ts` prints draws, near triangles and megabytes per place. What repeats (the beech's sprays) is one mesh with many instances.
+- **Stills.** `node lab.mjs out.png "place=3&local&view=x:y:z:x:y:z:hour"`; `texels` must be a power of two.

@@ -129,22 +129,38 @@ export class Stock {
     const put = (from: V3, [x, y]: Uv): V3 => add(from, add(scale(side, x), scale(top, y)));
     // Differs from beam to beam, but not from load to load.
     const luck = Math.abs(Math.sin(a[0] * 12.9 + a[1] * 78.2 + b[2] * 37.7 + b[0] * 4.1)) * 43.7;
+    const u = [luck * 3.1, luck * 3.1 + long / size] as const;
+    // The corners take the normals of the sides next to them: rounder, and no vertices of their own.
+    const shared = ring.length === 8;
     let v = luck;
+    let before = -1;
     ring.forEach((p, i) => {
       const q = ring[(i + 1) % ring.length]!;
       const next = v + Math.hypot(q[0] - p[0], q[1] - p[1]) / size;
-      const u = luck * 3.1;
-      this.face(
-        [put(a, p), put(a, q), put(b, q), put(b, p)],
-        [
-          [u, v],
-          [u, next],
-          [u + long / size, next],
-          [u + long / size, v],
-        ],
-      );
+      if (!shared || i % 2) {
+        const n = unit(cross(sub(put(a, q), put(a, p)), t));
+        const first = this.vertex(put(a, p), n, [u[0], v]);
+        this.vertex(put(a, q), n, [u[0], next]);
+        this.vertex(put(b, q), n, [u[1], next]);
+        this.vertex(put(b, p), n, [u[1], v]);
+        this.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+        if (before >= 0 && shared)
+          this.indices.push(before + 1, first, first + 3, before + 1, first + 3, before + 2);
+        before = first;
+      }
       v = next;
     });
+    if (shared) {
+      // From the last side to the first, where the texture starts again.
+      const [p, q] = [ring[0]!, ring[1]!];
+      const [from, to] = [unit(side), unit(top)];
+      const near = Math.hypot(q[0] - p[0], q[1] - p[1]) / size;
+      const first = this.vertex(put(a, p), from, [u[0], luck]);
+      this.vertex(put(a, q), to, [u[0], luck + near]);
+      this.vertex(put(b, q), to, [u[1], luck + near]);
+      this.vertex(put(b, p), from, [u[1], luck]);
+      this.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    }
     const end = (p: Uv): Uv => [luck + (p[0] / size) * 0.3, luck + p[1] / size];
     this.face(
       ring.map((p) => put(b, p)),

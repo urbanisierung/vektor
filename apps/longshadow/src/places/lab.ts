@@ -96,6 +96,28 @@ engine.environment.fogDensity = 0.0006;
   });
 }
 
+// Lake and sea, flat.
+for (const [x, y, z, w, d] of [
+  [-600, 28, 110, 190, 140],
+  [150, -0.15, 1050, 600, 190],
+] as const) {
+  const sheet = engine.createTransforms(1);
+  sheet.write(new Float32Array([w, 0, 0, 0, 0, 1, 0, 0, 0, 0, d, 0, x, y, z, 1]));
+  engine.addBatch({
+    mesh: engine.addMesh({
+      vertices: new Float32Array(
+        [-1, 1, 1, 1, 1, -1, -1, -1].flatMap((v, i, a) =>
+          i % 2 ? [] : [v, 0, a[i + 1]!, 0, 1, 0, 0, 0],
+        ),
+      ),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    }),
+    material: engine.addMaterial({ baseColor: [0.03, 0.06, 0.055], roughness: 0.08 }),
+    transforms: sheet,
+    instances: new Uint32Array([0]),
+  });
+}
+
 const views = (params.get("view") ?? "").split(",");
 const state = globalThis as unknown as { drawn: number; next(): void };
 state.drawn = -1;

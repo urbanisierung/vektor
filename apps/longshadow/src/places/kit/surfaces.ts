@@ -13,6 +13,8 @@ export const HOUSE: SurfaceSet = {
     floor: 2.5,
     iron: 0.5,
     wicker: 0.4,
+    beech: 2,
+    moss: 1,
   },
   wgsl,
 };

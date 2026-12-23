@@ -39,12 +39,19 @@ export interface Material {
   opacity?: number;
   /**
    * How far wind moves it, metres at 10 m above its origin; grows with the square of the height. Default 0.
-   * Not done yet: outdoor/README.md.
+   * Opaque materials only; with `translucency` the leaves tremble too.
    */
   sway?: number;
-  /** Light that comes through from behind, 0..1: leaves, linen. Default 0. Not done yet. */
+  /**
+   * Light that comes through from behind, 0..1: leaves, linen. Default 0. Above 0 the mesh's normals are
+   * not turned on back faces (crowns have normals that point out of them), and `floor(uv.x)`, 0..7, is how
+   * much crown shade a card has.
+   */
   translucency?: number;
-  /** Where the texture's height (`albedo.a`) is below this nothing is drawn. Default 0. Not done yet. */
+  /**
+   * Where the texture's height (`albedo.a`) is not above this nothing is drawn, and both sides of what is
+   * show. At the mesh's UVs, so for materials with `tiling` 0. Default 0. Opaque materials only.
+   */
   cutout?: number;
 }
 
@@ -91,10 +98,25 @@ export interface BatchDesc {
   room?: number;
   /**
    * An instance is drawn while its origin is this far from the camera, metres. For levels of detail: the
-   * `far` of one is the `near` of the next, and they fade into each other. Default: 0 and no end. Not done yet.
+   * `far` of one is the `near` of the next, and they fade into each other. Default: 0 and no end. Measured from the main camera for every view; what
+   * covers less than a pixel there is left out of it.
    */
   near?: number;
   far?: number;
+}
+
+/** Far copies of a mesh as pictures that take light, for trees. */
+export interface ImpostorDesc {
+  /** Photographed together, from around and from up to 75 degrees above. */
+  parts: readonly { mesh: MeshId; material: MaterialId }[];
+  transforms: Transforms;
+  instances: Uint32Array<ArrayBuffer>;
+  /** Metres from the camera where they fade in: the `far` of the last level of the meshes. */
+  near: number;
+  /** Default true. */
+  castsShadow?: boolean;
+  /** As `Material.translucency`, for the whole picture. Default: that of the parts' leaves. */
+  translucency?: number;
 }
 
 /** The ground of an open world: a square grid of heights. At most one. */
@@ -151,8 +173,22 @@ export interface Water {
 export interface GrassDesc {
   /** Per sample of the terrain: how dense, 0..255. */
   density: Uint8Array<ArrayBuffer>;
-  /** Per index of `Terrain.layers`: height in metres and colour of the tips; null: nothing grows there. */
-  kinds: readonly ({ height: number; color: Rgb; flowers?: Rgb } | null)[];
+  /** Per index of `Terrain.layers`; null: nothing grows there. */
+  kinds: readonly (GrassKind | null)[];
+}
+export interface GrassKind {
+  /** Metres. */
+  height: number;
+  /** Linear colour of the tips. */
+  color: Rgb;
+  /** Coloured heads on some stalks, in patches. */
+  flowers?: Rgb;
+  /** 0..1: share of straw-coloured stalks, with seed heads. */
+  dry?: number;
+  /** Frosted: it never moves, and its edges are white-blue. */
+  still?: boolean;
+  /** Metres: tall stiff reeds of this height in water up to 0.8 m and right beside it. */
+  reeds?: number;
 }
 
 /** A mesh that bends with bones. */
@@ -464,6 +500,8 @@ export interface Engine {
   addMaterial(material: Material): MaterialId;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
+  /** Needs about 6 MB of GPU memory per call on high and ultra, 1.4 MB below. */
+  addImpostor(desc: ImpostorDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;
   /** Replaces all probes, at most MAX_PROBES. Without any, paint reflects `environment.ambient`. */
   setReflectionProbes(probes: readonly ReflectionProbe[]): void;
@@ -485,6 +523,8 @@ export interface Engine {
   setTerrain(terrain: Terrain | null): void;
   /** After `setTerrain`. Null for none, the default. */
   setGrass(grass: GrassDesc | null): void;
+  /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */
+  readonly bend: Float32Array<ArrayBuffer>;
   addWater(water: WaterDesc): Water;
   addSkin(skin: SkinDesc): SkinId;
   /**

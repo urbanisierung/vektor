@@ -3,7 +3,7 @@
 
 use super::{
     Bell, Built, Deeds, Spot, Use, kind,
-    kit::{Site, Stand, facing, part, style},
+    kit::{Site, Stand, door_x, facing, part, style},
 };
 use crate::{
     Valley,
@@ -45,6 +45,8 @@ pub mod look {
     pub const GANTRY: u32 = 3;
     pub const MAST: u32 = 4;
     pub const CAT: u32 = 5;
+    pub const GARDEN: u32 = 6;
+    pub const FLOWERS: u32 = 7;
 }
 
 const MILL: Vec3 = Vec3::new(-434.0, 0.0, 394.0);
@@ -169,7 +171,21 @@ pub fn build(land: &Land, out: &mut Built) {
     };
     for (i, (x, z, more, size, bits)) in COTTAGES.into_iter().enumerate() {
         let bits = bits | style::seed(i as u32 * 7) | style::color(i as u32);
-        site.house(round(land, x, z, more), size, bits);
+        let home = round(land, x, z, more);
+        site.house(home, size, bits);
+        let [w, _, d] = size;
+        // Flowers under the windows on the side of the door that has more wall, vegetables behind.
+        let door = door_x(w, bits);
+        let side = if door > 0.0 { -1.0 } else { 1.0 };
+        let long = w / 2.0 - side * door - 1.3;
+        let bed = home.then(side * (w - long) / 2.0, 0.0, -d / 2.0 - 0.45, 0.0);
+        let bed = Stand::on(land, bed.at.x, bed.at.z, bed.yaw);
+        site.part(part::OWN, bed, [long, 0.0, 0.7], look::FLOWERS);
+        if i != 0 {
+            let bed = home.then(side * 0.6, 0.0, d / 2.0 + 3.4, 0.0);
+            let bed = Stand::on(land, bed.at.x, bed.at.z, bed.yaw);
+            site.part(part::OWN, bed, [w - 1.5, 0.0, 4.2], look::GARDEN);
+        }
     }
     mill(&mut site);
     kettle(&mut site);

@@ -679,3 +679,38 @@ fn paint_wicker(uv: vec2f, px: f32) -> Surf {
   let occ = clamp(0.35 + best / 7.0, 0.3, 1.0);
   return Surf(tint, clamp(best / 7.0, 0.0, 1.0), max(best, 0.0) * 1.5, 0.55 - 0.1 * dirt, occ);
 }
+
+/** Beech bark: smooth and grey, with fine cracks that run up it and pale crusts of lichen. */
+fn paint_beech(uv: vec2f, px: f32) -> Surf {
+  let big = fbm(uv, vec2i(3, 2), 4u, 1300u);
+  let mid = fbm(uv, vec2i(12, 5), 4u, 1304u);
+  let grain = noise(uv, vec2i(300, 200), 1308u);
+  // Cracks: long upwards, narrow across, and only here and there.
+  let w = uv + vec2f(0.012 * noise(uv, vec2i(9, 7), 1309u) + 0.004 * noise(uv, vec2i(31, 23), 1310u), 0.0);
+  let line = 1.0 - smoothstep(0.0, 0.09, abs(noise(w, vec2i(46, 5), 1311u)));
+  let crack = line * smoothstep(0.02, 0.35, noise(uv, vec2i(11, 4), 1312u));
+  // Faint folds across.
+  let fold = noise(w + vec2f(0.0, 0.01 * mid), vec2i(5, 70), 1313u) * smoothstep(0.0, 0.4, noise(uv, vec2i(7, 9), 1314u));
+  var tint = vec3f(0.92) * (1.0 + 0.3 * big + 0.18 * mid + 0.07 * grain + 0.06 * fold);
+  tint *= mix(vec3f(1.05, 1.0, 0.92), vec3f(0.92, 0.98, 1.0), clamp(0.5 + 2.0 * mid, 0.0, 1.0));
+  let crust = smoothstep(0.08, 0.2, fbm(uv, vec2i(7, 6), 4u, 1315u) + 0.08 * grain);
+  tint = mix(tint, vec3f(1.22, 1.25, 1.12) * (1.0 + 0.12 * grain), 0.6 * crust);
+  let green = smoothstep(0.1, 0.35, fbm(uv, vec2i(4, 3), 4u, 1319u));
+  tint = mix(tint, vec3f(0.62, 0.72, 0.42), 0.45 * green);
+  tint *= 1.0 - 0.5 * crack;
+  let relief = 7.0 * big + 2.0 * mid + 0.3 * grain + 0.9 * fold - 3.5 * crack;
+  return Surf(tint, 0.5, relief, 0.82 + 0.1 * crust, 1.0 - 0.3 * crack);
+}
+
+/** Cushions of moss; in brown, crumbs of earth. */
+fn paint_moss(uv: vec2f, px: f32) -> Surf {
+  let c = worley(uv + 0.02 * vec2f(noise(uv, vec2i(9), 1400u), noise(uv, vec2i(9), 1401u)), vec2i(14), 1402u);
+  let fine = worley(uv, vec2i(90), 1403u);
+  let big = fbm(uv, vec2i(3), 4u, 1404u);
+  let grain = noise(uv, vec2i(260), 1408u);
+  let dome = 1.0 - clamp(c.f1 * c.f1 * 1.4, 0.0, 1.0);
+  var tint = vec3f(0.95) * (0.86 + 0.18 * dome + 0.3 * big + 0.14 * grain + 0.1 * (0.5 - fine.f1));
+  tint *= mix(vec3f(1.25, 1.1, 0.7), vec3f(0.85, 1.0, 0.95), clamp(0.5 + 2.0 * big + c.rand.x - 0.5, 0.0, 1.0));
+  let relief = 6.0 * dome + 2.5 * (1.0 - fine.f1) + 1.2 * grain + 9.0 * big;
+  return Surf(tint, clamp(0.3 + 0.5 * dome, 0.0, 1.0), relief, 0.95, 0.85 + 0.15 * dome);
+}
