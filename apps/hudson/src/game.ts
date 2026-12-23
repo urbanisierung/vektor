@@ -4,6 +4,7 @@ import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createAircraft } from "./aircraft";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
+import { createLife } from "./life";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
 import { createSky } from "./sky";
@@ -29,7 +30,9 @@ export async function create(
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar") ? null : createStream(engine, city);
   const aircraft = createAircraft({ engine, sim, city, weather, textures, params });
+  const life = params.has("hangar") ? null : createLife(engine, weather, still);
   const parts: Part[] = [createSky(engine, params)];
+  if (life) parts.push(life);
   let play: ReturnType<typeof createPlay> | undefined;
   const bench = params.has("bench") ? (await import("./bench")).createBench(engine) : undefined;
   if (bench) {
@@ -44,6 +47,7 @@ export async function create(
     sim.view(1);
     aircraft.update(0, 0);
     await stream?.settle(params);
+    await life?.settle();
   } else if (bench) {
     document.getElementById("loading")?.remove();
     session.paused = false;

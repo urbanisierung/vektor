@@ -204,6 +204,7 @@ export async function createEngine({
     addWater: outdoor.addWater,
     addCityBlock: outdoor.addCityBlock,
     addPane: panes.add,
+    addCrowd: outdoor.addCrowd,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {
