@@ -45,7 +45,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
       if (session) return session.prompt;
       const { cwd, home } = shell;
       const short = cwd === home || cwd.startsWith(`${home}/`) ? `~${cwd.slice(home.length)}` : cwd;
-      return `${user}@${host}:${short}$ `;
+      return `${user}@${shell.vars.get("NODE") ?? host}:${short}$ `;
     },
     async run(line, io) {
       const streams: Streams = {
