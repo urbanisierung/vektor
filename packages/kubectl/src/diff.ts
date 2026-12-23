@@ -8,6 +8,8 @@ interface Edit {
   line: string;
 }
 
+const same = (line: string): Edit => ({ sign: " ", line });
+
 /** The shortest edit script, by the longest common subsequence. */
 function edits(a: readonly string[], b: readonly string[]): Edit[] {
   let start = 0;
@@ -21,8 +23,9 @@ function edits(a: readonly string[], b: readonly string[]): Edit[] {
   for (let i = x.length - 1; i >= 0; i--)
     for (let j = y.length - 1; j >= 0; j--)
       common[i]![j] =
-        x[i] === y[j] ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
-  const same = (line: string): Edit => ({ sign: " ", line });
+        x[i] === y[j]
+          ? common[i + 1]![j + 1]! + 1
+          : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
   const found: Edit[] = a.slice(0, start).map(same);
   let [i, j] = [0, 0];
   while (i < x.length || j < y.length) {

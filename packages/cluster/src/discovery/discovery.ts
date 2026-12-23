@@ -20,6 +20,14 @@ const REVIEWS: [group: string, plural: string, kind: string][] = [
   ["authorization.k8s.io", "selfsubjectrulesreviews", "SelfSubjectRulesReview"],
 ];
 
+/** What a subresource takes, where that is not the object itself. */
+const responseKind = (group: string, kind: string, sub: string): Json => {
+  if (sub === "scale") return { group: "autoscaling", version: "v1", kind: "Scale" };
+  // `kubectl drain` looks for exactly this before it evicts.
+  if (sub === "eviction") return { group: "policy", version: "v1", kind: "Eviction" };
+  return { group, version: "v1", kind };
+};
+
 interface Resource {
   plural: string;
   singular: string;
@@ -84,11 +92,7 @@ const aggregated = (all: Groups, core: boolean): Json => ({
             categories: r.categories,
             subresources: r.subresources.map((name) => ({
               subresource: name,
-              responseKind: {
-                group: name === "scale" ? "autoscaling" : group,
-                version: "v1",
-                kind: name === "scale" ? "Scale" : r.kind,
-              },
+              responseKind: responseKind(group, r.kind, name),
               verbs: SUBVERBS[name] ?? ["get", "patch", "update"],
             })),
           })),
@@ -151,7 +155,7 @@ export function discover(
         name: `${r.plural}/${sub}`,
         singularName: "",
         namespaced: r.namespaced,
-        kind: r.kind,
+        ...(sub === "eviction" ? responseKind("", r.kind, sub) : { kind: r.kind }),
         verbs: SUBVERBS[sub] ?? ["get", "patch", "update"],
       })),
     ]),

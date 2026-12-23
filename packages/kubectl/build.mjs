@@ -76,6 +76,12 @@ patch(
   "\tif done := true; done {\n\t\treturn host.Attach(url.RequestURI(), stdin, stdout, stderr, tty)\n\t}\n\texec, err := createExecutor(url, config)\n",
 );
 imports(`${K}/cmd/attach/attach.go`, "k8s.io/client-go/tools/remotecommand");
+// A server in the page would listen to nobody: Go's network in a browser is its own.
+patch(
+  `${K}/cmd/proxy/proxy.go`,
+  "func (o ProxyOptions) RunProxy() error {\n",
+  'func (o ProxyOptions) RunProxy() error {\n\tif true {\n\t\treturn errors.New("kubectl proxy does not work on this terminal: nothing here could connect to it")\n\t}\n',
+);
 patch(
   `${K}/cmd/portforward/portforward.go`,
   'return o.PortForwarder.ForwardPorts("POST", req.URL(), o)',

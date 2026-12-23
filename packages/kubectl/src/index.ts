@@ -142,6 +142,8 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
       go.env = env;
       go.exit = (c) => {
         code = c;
+        // At once: an answer may still come in before `run` below goes on.
+        silence(go);
       };
       if (now) setClock(go, now);
       const instance = await WebAssembly.instantiate(module, go.importObject);
