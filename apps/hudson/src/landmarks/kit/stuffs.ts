@@ -181,6 +181,21 @@ const table = {
     atNight: true,
     emissive: [0.25, 0.23, 0.19],
   },
+  /** Falling water, softly lit from below at night. */
+  floodFall: {
+    baseColor: [0.36, 0.43, 0.46],
+    roughness: 0.6,
+    lit: true,
+    atNight: true,
+    emissive: [0.55, 0.65, 0.72],
+  },
+  floodFallDim: {
+    baseColor: [0.07, 0.1, 0.12],
+    roughness: 0.3,
+    lit: true,
+    atNight: true,
+    emissive: [0.1, 0.15, 0.19],
+  },
   linePale: { ...LINE, baseColor: [0.56, 0.59, 0.6] },
   lineFloodSteel: {
     ...LINE,

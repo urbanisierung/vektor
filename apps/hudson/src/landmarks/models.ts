@@ -8,6 +8,7 @@ import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
+import { oneWorldTrade } from "./one-world-trade";
 import { rockefeller } from "./rockefeller";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
@@ -29,4 +30,5 @@ export const MODELS: readonly Model[] = [
   throgsNeck,
   whitestone,
   triborough,
+  oneWorldTrade,
 ];
