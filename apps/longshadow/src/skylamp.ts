@@ -7,7 +7,7 @@ const FLAME = [20, 11, 4.4] as const;
 const GLOW = [15, 6.6, 2.1] as const;
 const GLOW_ABOVE = 1.9;
 /** By day a flame would drown; the eye must still find its reach in the shade. */
-const BY_DAY = 5;
+const BY_DAY = 2.5;
 
 const flame = {
   kind: LightKind.point,

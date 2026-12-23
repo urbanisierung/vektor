@@ -15,5 +15,7 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   stair: { eye: [0, 140, -330], at: [60, 190, -640] },
   burn: { eye: [470, 110, 300], at: [660, 70, 400] },
   coast: { eye: [60, 52, 800], at: [300, 20, 880] },
+  /** The yards of Haverley from the north: walls without sun. */
+  north: { eye: [-430, 50, 385], at: [-425, 47, 415] },
   above: { eye: [-700, 520, 900], at: [0, 40, 0] },
 };
