@@ -1,12 +1,28 @@
 /* The page's own layer sits above cascivo's components and below cascivo.override. */
-@layer cascivo.deck9 {
-  /* Colours of the garage: sodium lamps for what you act on, pillar blue and lane yellow for signs. */
-  [data-theme="dark"] {
-    --deck-blue: #1f5fae;
-    --deck-yellow: #f2b11c;
+@layer cascivo.vektor {
+  /* What all pages share. Each mood below only sets colours. */
+  html {
     --deck-sign: "Barlow Condensed", "Arial Narrow", sans-serif;
     --cascivo-font-sans: "Barlow", system-ui, sans-serif;
     --cascivo-font-display: var(--deck-sign);
+    --cascivo-button-primary-bg: var(--cascivo-color-accent);
+    --cascivo-button-primary-bg-hover: var(--cascivo-color-accent-hover);
+    --cascivo-button-primary-bg-active: var(--cascivo-color-accent-active);
+    --cascivo-radius-button: 3px;
+    --cascivo-radius-md: 3px;
+    --cascivo-radius-sm: 2px;
+  }
+
+  /* Colours of the garage: sodium lamps for what you act on, pillar blue and lane yellow for signs. */
+  [data-mood="deck9"],
+  [data-mood="vektor"] {
+    --deck-blue: #1f5fae;
+    --deck-yellow: #f2b11c;
+    --deck-dark: #14161a;
+    --deck-pillar: linear-gradient(90deg, #20252c, #2c323a 35%, #171b21);
+    --deck-pillar-edge: #39414b;
+    --deck-number: #fff;
+    --deck-scrim: rgb(10 12 16 / 80%);
     --cascivo-color-background: #0a0c10;
     --cascivo-color-surface: #11151b;
     --cascivo-color-surface-2: #1a2028;
@@ -17,12 +33,51 @@
     --cascivo-color-text-on-accent: #160d00;
     --cascivo-color-accent-hover: #ffc674;
     --cascivo-color-accent-active: #ffd79c;
-    --cascivo-button-primary-bg: var(--cascivo-color-accent);
-    --cascivo-button-primary-bg-hover: var(--cascivo-color-accent-hover);
-    --cascivo-button-primary-bg-active: var(--cascivo-color-accent-active);
-    --cascivo-radius-button: 3px;
-    --cascivo-radius-md: 3px;
-    --cascivo-radius-sm: 2px;
+  }
+
+  /* The courtyard in the afternoon: pale concrete, dark paint, rust orange. */
+  [data-mood="tag"] {
+    --deck-blue: #a8430a;
+    --deck-yellow: #f4d9a6;
+    --deck-dark: #2a2620;
+    --deck-pillar: linear-gradient(90deg, #cbc4b6, #ded8cc 35%, #bfb8a9);
+    --deck-pillar-edge: #a9a192;
+    --deck-number: #fff;
+    --cascivo-color-background: #efeae1;
+    --cascivo-color-surface: #f8f5ef;
+    --cascivo-color-surface-2: #e5dfd3;
+    --cascivo-color-foreground: #1c1a16;
+    --cascivo-color-text: #1c1a16;
+    --cascivo-color-foreground-muted: #49443b;
+    --cascivo-color-text-subtle: #55504a;
+    --cascivo-color-border: #c9c1b1;
+    --cascivo-color-accent: #9c3d08;
+    --cascivo-color-accent-foreground: #fff;
+    --cascivo-color-text-on-accent: #fff;
+    --cascivo-color-accent-hover: #853305;
+    --cascivo-color-accent-active: #6e2a03;
+  }
+
+  /* The museum at night: cold stone and the red of the alarm. */
+  [data-mood="heist"] {
+    --deck-blue: #8f1822;
+    --deck-yellow: #ff5c62;
+    --deck-dark: #0b0d14;
+    --deck-pillar: linear-gradient(90deg, #161c2b, #232b3f 35%, #10141f);
+    --deck-pillar-edge: #323d57;
+    --deck-number: #fff;
+    --deck-scrim: rgb(5 8 16 / 84%);
+    --cascivo-color-background: #06080e;
+    --cascivo-color-surface: #0e1320;
+    --cascivo-color-surface-2: #171e30;
+    --cascivo-color-foreground: #e4eaf6;
+    --cascivo-color-foreground-muted: #a5b1c9;
+    --cascivo-color-border: #27304a;
+    --cascivo-color-accent: #ff6b70;
+    --cascivo-color-accent-foreground: #1c0305;
+    --cascivo-color-text-on-accent: #1c0305;
+    --cascivo-color-accent-hover: #ff8a8e;
+    --cascivo-color-accent-active: #ffa9ac;
   }
 
   html:has(dialog[open]) {
@@ -36,6 +91,37 @@
     font-family: var(--cascivo-font-sans);
     font-size: 1.125rem;
     line-height: 1.6;
+  }
+
+  /* Between the games */
+  .games {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: clamp(1rem, 3vw, 2rem);
+    padding: 0.35rem clamp(1.25rem, 5vw, 5rem);
+    border-block-end: 1px solid var(--cascivo-color-border);
+    font-size: 1rem;
+  }
+
+  .games a {
+    color: inherit;
+    padding-block: 0.4rem;
+    border-block-end: 2px solid transparent;
+    text-decoration: none;
+  }
+
+  .games a:hover,
+  .games a[aria-current] {
+    border-color: var(--cascivo-color-accent);
+  }
+
+  .games .site {
+    margin-inline-end: auto;
+    font-family: var(--deck-sign);
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-transform: uppercase;
   }
 
   h1,
@@ -70,7 +156,7 @@
     position: relative;
     display: grid;
     align-items: end;
-    min-block-size: 100svh;
+    min-block-size: calc(100svh - 3.5rem);
     overflow: hidden;
     isolation: isolate;
   }
@@ -87,13 +173,13 @@
     inset: 0;
     background:
       linear-gradient(0deg, var(--cascivo-color-background), transparent 38%),
-      linear-gradient(75deg, rgb(10 12 16 / 80%), transparent 48%);
+      linear-gradient(75deg, var(--deck-scrim), transparent 48%);
   }
 
   .hero-still {
     block-size: 100%;
     object-fit: cover;
-    object-position: 76% 50%;
+    object-position: var(--still-position, 76%) 50%;
   }
 
   .hero-text {
@@ -113,6 +199,45 @@
 
   h1 b {
     color: var(--cascivo-color-accent);
+  }
+
+  /* Two words stand on two lines. */
+  :is([data-mood="tag"], [data-mood="heist"]) h1 {
+    font-size: clamp(4.5rem, 10vw, 9rem);
+    line-height: 0.85;
+    white-space: normal;
+  }
+
+  h1 span,
+  h1 b {
+    display: inline;
+  }
+
+  :is([data-mood="tag"], [data-mood="heist"]) h1 b {
+    display: block;
+  }
+
+  [data-mood="heist"] .hero picture::after {
+    background:
+      linear-gradient(0deg, var(--cascivo-color-background), transparent 40%),
+      linear-gradient(75deg, var(--deck-scrim) 25%, transparent 62%);
+  }
+
+  /* Daylight: the text stands on its own pale slab, so the still stays bright. */
+  [data-mood="tag"] .hero {
+    justify-items: start;
+    padding: clamp(0.75rem, 3vw, 3rem);
+    padding-block-start: clamp(0.75rem, 3vw, 3rem);
+  }
+
+  [data-mood="tag"] .hero picture::after {
+    content: none;
+  }
+
+  [data-mood="tag"] .hero-text {
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    background: rgb(244 240 232 / 94%);
+    border-block-start: 6px solid var(--cascivo-color-accent);
   }
 
   .lead {
@@ -169,14 +294,14 @@
   .pillar {
     display: grid;
     align-content: start;
-    background: linear-gradient(90deg, #20252c, #2c323a 35%, #171b21);
-    border-block-start: 1px solid #39414b;
+    background: var(--deck-pillar);
+    border-block-start: 1px solid var(--deck-pillar-edge);
     font-family: var(--deck-sign);
     font-size: clamp(3rem, 7vw, 6rem);
     font-weight: 700;
     line-height: 1;
     text-align: center;
-    color: #fff;
+    color: var(--deck-number);
   }
 
   /* The painted band with its yellow and black kick strip. */
@@ -187,7 +312,7 @@
     border-image: repeating-linear-gradient(
         -45deg,
         var(--deck-yellow) 0 0.12em,
-        #14161a 0.12em 0.24em
+        var(--deck-dark) 0.12em 0.24em
       )
       1;
     border-image-width: 0 0 0.14em;
@@ -273,6 +398,26 @@
     font-size: 1rem;
   }
 
+  .deck-body h3 {
+    margin-block: 0 -0.5rem;
+    font-size: 1.25rem;
+  }
+
+  .deck-body .split > p h3,
+  .modes h3 {
+    margin: 0 0 0.35rem;
+  }
+
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+    gap: clamp(1.5rem, 3vw, 3rem);
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
   .note,
   footer {
     color: var(--cascivo-color-text-subtle);
@@ -298,6 +443,77 @@
     font-size: 1rem;
   }
 
+  /* The chooser */
+  .intro {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.25rem, 5vw, 5rem) 1.75rem;
+  }
+
+  .intro h1 {
+    font-size: clamp(4rem, 8vw, 7rem);
+  }
+
+  .intro .play:not(:has([role="alert"])) {
+    display: contents;
+  }
+
+  .game {
+    position: relative;
+    display: grid;
+    align-content: end;
+    min-block-size: clamp(28rem, 100svh - 20rem, 44rem);
+    overflow: hidden;
+    isolation: isolate;
+    border-block-start: 4px solid var(--stripe);
+  }
+
+  .game picture {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .game picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(0deg, rgb(6 8 12 / 94%), rgb(6 8 12 / 70%) 30%, transparent 65%),
+      linear-gradient(75deg, rgb(6 8 12 / 60%), transparent 45%);
+  }
+
+  .game img {
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .game-text {
+    display: grid;
+    gap: 1rem;
+    max-inline-size: 36rem;
+    padding: 12rem clamp(1.25rem, 5vw, 5rem) clamp(1.5rem, 4vw, 3.5rem);
+  }
+
+  .game-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .game-actions > a:last-child {
+    color: inherit;
+  }
+
+  .game-actions > a:first-child {
+    min-block-size: 3.25rem;
+    padding-inline: 1.75rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
   /* The game */
   .stage {
     inline-size: 100%;
@@ -308,7 +524,7 @@
     padding: 0;
     border: 0;
     background: #07090d;
-    color: inherit;
+    color: var(--cascivo-color-text);
   }
 
   .stage[open] {
@@ -380,6 +596,16 @@
 
     .deck-body {
       padding: 2rem 1.25rem 4rem;
+    }
+
+    [data-mood="tag"] .hero {
+      padding: 0.75rem;
+      padding-block-start: 30vh;
+    }
+
+    .controls :is(th, td) {
+      padding-inline-end: 0.5rem;
+      font-size: 1rem;
     }
 
     .stage-full {

@@ -1,7 +1,7 @@
 //! What players change in the building: doors, glass, light barriers, terminals, the alarm.
 
 use crate::{
-    HACKED, Heist, NEEDED, NODES, Operator, Phase, Role, SEATS, Solids, TERMINALS, TICK_HZ,
+    HACKED, Heist, NEEDED, NODES, Operator, Phase, ROVERS, Role, SEATS, Solids, TERMINALS, TICK_HZ,
     TURRETS, button,
     drone::{self, Bump, SEEN},
     level::{self, Bounds, Part},
@@ -170,9 +170,25 @@ impl Heist {
         act
     }
 
+    /// What `predict` does for the rovers of other guards, before or after the own seat like
+    /// `step` moves them: on as they went. A client's picture of them is a few ticks old, and this
+    /// is nearer to the server than leaving them standing there.
+    pub(crate) fn coast_rovers(&mut self, seats: core::ops::Range<usize>) {
+        for i in 0..ROVERS {
+            if self
+                .guard_at(TURRETS + i)
+                .is_some_and(|s| seats.contains(&s))
+            {
+                let rover = &mut self.rovers[i];
+                rover.pos += rover.vel * DT;
+            }
+        }
+    }
+
     fn drive_rover(&mut self, level: &Solids, i: usize, x: f32, y: f32) {
         let before = self.rovers[i].vel;
-        if let Some((solid, _)) = self.rovers[i].step(level, &self.world, x, y, DT)
+        let other = self.rovers[ROVERS - 1 - i];
+        if let Some((solid, _)) = self.rovers[i].step(level, &self.world, Some(&other), x, y, DT)
             && self.world.shatter(solid)
         {
             self.rovers[i].vel = before * THROUGH_GLASS;

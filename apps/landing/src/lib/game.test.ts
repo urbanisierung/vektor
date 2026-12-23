@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { findBlocker, gameUrl, serverAnswers } from "./game";
+import { findBlocker, gameUrl, pageUrl, serverAnswers } from "./game";
 
 const adapter = (found: unknown) => ({ requestAdapter: async () => found as GPUAdapter | null });
 
@@ -24,7 +24,13 @@ test("solo never dials a server, online keeps the page's query", () => {
   expect(gameUrl("/", "online", "?server=wss://b.test/ws", "wss://a.test/ws")).toContain("b.test");
 });
 
-test("each game has its own page and socket", () => {
+test("each game has a page, also under a base path", () => {
+  expect(pageUrl("/", "deck9")).toBe("/deck9/");
+  expect(pageUrl("/x", "tag")).toBe("/x/tag/");
+  expect(pageUrl("/x/", "heist")).toBe("/x/heist/");
+});
+
+test("each game has its own play folder and socket", () => {
   expect(gameUrl("/", "solo", "", "", "tag")).toBe("/tag/play/index.html?offline=");
   expect(gameUrl("/x", "online", "", "", "heist")).toBe("/x/heist/play/index.html");
   const server = "wss://a.test/ws";

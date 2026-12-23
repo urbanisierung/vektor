@@ -1,0 +1,123 @@
+---
+import "@cascivo/themes/light.css";
+import { Picture } from "astro:assets";
+import { Stat } from "@cascivo/react";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import above from "../../stills/tag-above.webp";
+import glass from "../../stills/tag-glass.webp";
+import hero from "../../stills/tag-hero.webp";
+import runner from "../../stills/tag-runner.webp";
+
+const controls: [string, string[], string][] = [
+  ["Move", ["W", "A", "S", "D", "Arrows"], "Left stick"],
+  ["Look", ["Mouse"], "Right stick"],
+  ["Jump, wall-kick", ["Space"], "A"],
+  ["Crouch, slide", ["Left Ctrl", "C", "Left Shift"], "B or left stick press"],
+  ["Lunge", ["Left mouse", "F"], "X or right trigger"],
+  ["Pause", ["Esc", "P"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Which browsers can run it?",
+    "Any with WebGPU: Chrome and Edge on a computer, Safari 26 or later, and Firefox 141 or later on Windows. The game has a quality setting if your graphics chip struggles.",
+  ],
+  [
+    "Can I play on a phone?",
+    "Yes, if the phone's browser has WebGPU. A stick on the left moves you, dragging on the right turns the view, and there are buttons to jump, crouch, lunge and pause.",
+  ],
+  [
+    "The view moves too much. Can I change that?",
+    "The settings in the game menu switch the head bob off and set the field of view and the look sensitivity. You can also invert looking up and down.",
+  ],
+  [
+    "What if nobody else is online?",
+    "Play solo against one to seven computer runners at three skill levels. No server is needed. Online, computer runners fill the room up to four players, so a match starts without waiting.",
+  ],
+];
+---
+
+<GamePage
+  game="tag"
+  title="Parkour Tag: first-person tag in your browser"
+  description="A game of tag in first person, in a sunlit concrete courtyard. Wall-run, slide and lunge in Hot Potato or Floor is Lava, solo against computer runners or online with up to eight players."
+  color="#efeae1"
+  theme="light"
+  hero={{ src: hero, alt: "A concrete courtyard in low sun, with a painted 4 on a wall and steel beams overhead" }}
+  name={["Parkour", "Tag"]}
+  lead="Tag in first person, in a raw concrete courtyard under a low afternoon sun. Play solo against computer runners, or online with up to eight players."
+  level={5}
+  controls={[{ rows: controls }]}
+  controlsNote="You can change the keys in the game menu. On a phone or tablet the controls appear on screen."
+  questionsTitle="Before you run"
+  questions={questions}
+>
+  <Deck level={8} id="round" title="Three minutes, two ways">
+    <div class="split">
+      <div class="copy">
+        <p>
+          A countdown of five seconds, then three minutes. To tag somebody, get close while facing
+          them: it happens by itself, and a lunge reaches farther. Walls block it.
+        </p>
+        <p>
+          After the results the next match starts in the other mode. Solo, you choose the mode to
+          start with. Online, the server's room decides.
+        </p>
+        <div class="score">
+          <Stat label="Length of a round" value="3:00" />
+          <Stat label="Players at most" value="8" />
+        </div>
+      </div>
+      <Picture src={runner} alt="A robot runner on a concrete wall, mid stride, with blue sky behind" {...wide} />
+    </div>
+    <div class="modes">
+      <div>
+        <h3>Hot Potato</h3>
+        <p>
+          One runner is It and is a little faster than the rest. A tag passes it on, and for a second
+          and a half nobody can tag back. Whoever was It for the shortest time wins.
+        </p>
+      </div>
+      <div>
+        <h3>Floor is Lava</h3>
+        <p>
+          The plaza on the ground burns: two seconds on it and you are caught. Caught and tagged
+          runners join the hunters, who may use the plaza. The last one free wins, or everybody still
+          free when time runs out.
+        </p>
+      </div>
+    </div>
+  </Deck>
+
+  <Deck level={7} id="moves" title="How you move">
+    <div class="modes">
+      <p><b>Wall-run.</b> Jump at a wall while running along it. Jump again to kick off.</p>
+      <p><b>Mantle.</b> Jump at a ledge and hold forward to pull yourself up.</p>
+      <p><b>Slide.</b> Crouch while running. It is faster down a slope.</p>
+      <p><b>Lunge.</b> A short dash forward, also in the air. It is ready again after four seconds.</p>
+    </div>
+  </Deck>
+
+  <Deck level={6} id="courtyard" title="The courtyard">
+    <div class="views">
+      <figure>
+        <Picture src={above} alt="The whole courtyard from above: terraces, glass walkways and tall concrete blocks" {...wide} />
+        <figcaption>Terraces, stairs and walkways stack above the plaza.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={glass} alt="A green glass walkway on steel beams, running toward a flight of stairs" {...wide} />
+        <figcaption>Glass walkways cross the gaps.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={hero} alt="Concrete pillars and overhanging walls, crossed by hard shadows" {...wide} />
+        <figcaption>Long flat walls are there to run along.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Parkour Tag runs on Vektor, a WebGPU engine. Every surface, runner and sound in the game is
+    generated by code when it loads.
+  </Fragment>
+</GamePage>

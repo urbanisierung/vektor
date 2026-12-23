@@ -1,0 +1,17 @@
+---
+/** One floor of a game page: the painted pillar with its number, a heading and the content. */
+interface Props {
+  level: number;
+  id: string;
+  title: string;
+}
+const { level, id, title } = Astro.props;
+---
+
+<section class="deck" aria-labelledby={id}>
+  <p class="pillar" aria-hidden="true"><span>{level}</span></p>
+  <div class="deck-body">
+    <h2 id={id}>{title}</h2>
+    <slot />
+  </div>
+</section>

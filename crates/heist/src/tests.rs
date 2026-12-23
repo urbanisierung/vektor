@@ -10,6 +10,9 @@ use crate::{
 };
 use netplay::{Cue, MAX_SEATS};
 
+extern crate std;
+use std::vec::Vec;
+
 struct Match {
     level: Solids,
     game: Heist,
@@ -413,4 +416,106 @@ fn a_snapshot_with_glass_that_does_not_exist_is_refused() {
     m.game.write(None, &mut w);
     let n = w.finish().unwrap();
     assert!(Heist::read(None, &mut Reader(&buf[..n])).is_none());
+}
+
+/// Guard in seat 0 drives rover 0 east along the corridor at rover 1, which nobody drives and
+/// which stands at `at`, turned `yaw` degrees. Returns both, after every tick it was checked that
+/// rover 1 stayed where it stood.
+fn ram(at: Vec3, yaw: f32) -> Match {
+    let mut m = Match::new(2, 1);
+    let place = |pos: Vec3, yaw: f32| {
+        let mut r = rover::Rover::at(level::ROVERS[0]);
+        (r.pos, r.rot) = (pos, netplay::glam::Quat::from_rotation_y(yaw.to_radians()));
+        r
+    };
+    m.game.rovers[0] = place(Vec3::new(at.x - 4.0, 0.34, at.z), 270.0);
+    m.game.rovers[1] = place(at, yaw);
+    m.inputs[0].buttons = (TURRETS as u16 + 1) << button::NODE_SHIFT;
+    m.run(60);
+    let parked = m.game.rovers[1].pos;
+    m.inputs[0].y = 127;
+    let mut last = m.game.rovers[0].pos;
+    for tick in 0..180 {
+        let mut foreseen = m.game;
+        foreseen.predict(&m.level, 0, m.inputs[0], 0);
+        m.run(1);
+        let [a, b] = m.game.rovers;
+        // the client of its driver gets the same, bit for bit
+        assert_eq!(foreseen.rovers[0], a, "tick {tick}");
+        assert!(
+            b.pos.distance(parked) < 0.005,
+            "tick {tick}: pushed {}",
+            b.pos - parked
+        );
+        // no jitter once they touch
+        if tick > 120 {
+            assert!(
+                a.pos.distance(last) < 0.003,
+                "tick {tick}: {}",
+                a.pos - last
+            );
+        }
+        last = a.pos;
+    }
+    m
+}
+
+#[test]
+fn a_rover_stops_at_one_that_stands_head_on_and_side_on() {
+    // nose to nose, and the nose against a flank
+    for (yaw, far) in [(90.0, 0.87), (0.0, 0.785)] {
+        let m = ram(Vec3::new(-8.0, 0.34, -13.3), yaw);
+        let [a, b] = m.game.rovers;
+        let gap = a.pos.distance(b.pos) - far;
+        assert!((-0.02..0.04).contains(&gap), "{yaw}: gap {gap}");
+    }
+}
+
+#[test]
+fn two_rovers_driven_into_each_other_stop_without_overlap() {
+    let mut m = Match::new(6, 0);
+    let guards: Vec<usize> = (0..SEATS)
+        .filter(|s| m.game.roles[*s] == Role::Security)
+        .collect();
+    for (i, &seat) in guards.iter().enumerate() {
+        m.inputs[seat].buttons = ((TURRETS + i) as u16 + 1) << button::NODE_SHIFT;
+        let mut r = rover::Rover::at(level::ROVERS[0]);
+        let east = if i == 0 { 1.0 } else { -1.0 };
+        r.pos = Vec3::new(-8.0 - 4.0 * east, 0.34, -13.3);
+        r.rot = netplay::glam::Quat::from_rotation_y(-east * core::f32::consts::FRAC_PI_2);
+        m.game.rovers[i] = r;
+    }
+    m.run(30);
+    guards.iter().for_each(|&s| m.inputs[s].y = 127);
+    let mut last = m.game.rovers;
+    for tick in 0..180 {
+        m.run(1);
+        let [a, b] = m.game.rovers;
+        assert!(
+            a.pos.distance(b.pos) > 0.85,
+            "tick {tick}: {}",
+            a.pos - b.pos
+        );
+        assert!(a.pos.x < b.pos.x, "tick {tick}: through each other");
+        if tick > 120 {
+            let moved = a.pos.distance(last[0].pos).max(b.pos.distance(last[1].pos));
+            assert!(moved < 0.003, "tick {tick}: {moved}");
+        }
+        last = m.game.rovers;
+    }
+}
+
+#[test]
+fn a_rover_at_a_wall_is_not_pushed_into_it() {
+    // the corridor's north wall, found by driving into it
+    let level = Heist::level();
+    let mut r = rover::Rover::at(level::ROVERS[0]);
+    (r.pos, r.rot) = (Vec3::new(-8.0, 0.34, -13.3), netplay::glam::Quat::IDENTITY);
+    for _ in 0..120 {
+        r.step(&level, &World::default(), None, 0.0, 1.0, netplay::DT);
+    }
+    // standing across the way, its flank 0.1 m clear of nothing but the wall
+    let m = ram(r.pos, 90.0);
+    let [a, b] = m.game.rovers;
+    assert!(a.pos.x < b.pos.x);
 }

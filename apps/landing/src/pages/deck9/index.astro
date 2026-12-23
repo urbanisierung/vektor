@@ -1,0 +1,114 @@
+---
+import { Picture } from "astro:assets";
+import { Stat } from "@cascivo/react";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import hero from "../../stills/hero.webp";
+import drift from "../../stills/drift.webp";
+import hall from "../../stills/hall.webp";
+import ramp from "../../stills/ramp.webp";
+import roof from "../../stills/roof.webp";
+
+const controls: [string, string[], string][] = [
+  ["Accelerate", ["W", "↑"], "Right trigger"],
+  ["Brake, reverse", ["S", "↓"], "Left trigger"],
+  ["Steer", ["A", "D", "←", "→"], "Left stick"],
+  ["Handbrake", ["Space"], "A"],
+  ["Boost", ["Shift"], "X"],
+  ["Look back", ["C"], "Right stick press"],
+  ["Horn", ["H"], "Left stick press"],
+  ["Reset the car", ["R"], "Y"],
+  ["Pause", ["Esc", "P"], "Start"],
+];
+const description =
+  "A night-time driving game that runs in your browser. Play infection tag, King of the Roof or a getaway from the cops in a rain-soaked parking garage, solo against computer drivers or online with up to eight cars.";
+const questions: Question[] = [
+  [
+    "Which browsers can run it?",
+    "Any with WebGPU: Chrome and Edge on a computer, Safari 26 or later, and Firefox 141 or later on Windows. A dedicated or recent built-in graphics chip helps. The game has a quality setting if yours struggles.",
+  ],
+  [
+    "Can I play on a phone?",
+    "Yes, if the phone's browser has WebGPU. Drag on the left to steer and use the pedals on the right. Turn the phone sideways for a wider view.",
+  ],
+  [
+    "Do I need an account?",
+    "No. Pick a name in the game menu if you want one. It is stored in your browser with your key settings, and other drivers see it when you play online.",
+  ],
+  [
+    "What if nobody else is online?",
+    "Play solo against up to seven computer drivers. You pick how many and how good in the game menu, and no server is needed. Online, you drive freely until a second car arrives. Then the countdown starts by itself.",
+  ],
+];
+---
+
+<GamePage
+  game="deck9"
+  title="Deck 9: drift and pursuit in your browser"
+  description={description}
+  color="#0a0c10"
+  hero={{ src: hero, alt: "The red coupe parked under a fluorescent tube in the garage, headlights on" }}
+  name={["Deck", "9"]}
+  lead="A parking garage at 2 am with wet floors. One car is infected, and a touch passes it on. Play solo against computer drivers, or online against people."
+  level={6}
+  controls={[{ rows: controls }]}
+  controlsNote="You can change every key in the game menu. On a phone or tablet the controls appear on screen."
+  questionsTitle="Before you drive"
+  questions={questions}
+>
+  <Deck level={8} id="round" title="Stay clean for three minutes">
+    <div class="split">
+      <div class="copy">
+        <p>
+          Play solo against up to seven computer drivers, or online, where a round starts as soon as two
+          drivers are in. When the countdown ends, one car carries the infection. It spreads by contact, so
+          every car it catches joins the hunt. The round ends when nobody is left to catch, or
+          when the clock runs out.
+        </p>
+        <p>
+          Put a pillar between you and them, take the ramp sideways, and save the boost for the
+          moment somebody is on your bumper.
+        </p>
+        <div class="score">
+          <Stat label="Every second you stay clean" value="+1" />
+          <Stat label="Every car you infect" value="+10" />
+        </div>
+      </div>
+      <Picture src={drift} alt="The coupe seen from behind, sliding past a concrete pillar" {...wide} />
+    </div>
+    <h3>Two more ways to play</h3>
+    <div class="split">
+      <p>
+        <b>King of the Roof.</b> One crown, and it only scores on the open roof. Every second you wear it is a
+        point. Whoever touches you takes it, after a head start of five seconds.
+      </p>
+      <p>
+        <b>Escape.</b> One car in four is a cop. Robbers dodge them until an exit opens on the ground floor,
+        and every 45 seconds another one opens instead. A robber who stays pinned changes sides.
+      </p>
+    </div>
+  </Deck>
+
+  <Deck level={7} id="garage" title="The garage">
+    <div class="views">
+      <figure>
+        <Picture src={hall} alt="A long parking hall with lane arrows and wet patches on the floor" {...wide} />
+        <figcaption>The hall is long enough to build up a slide.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={ramp} alt="A concrete ramp up to the next level" {...wide} />
+        <figcaption>Ramps connect the levels, and they are easy to block.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={roof} alt="The open roof at night in the rain, with a lit skyline" {...wide} />
+        <figcaption>The roof is open to the rain and the city around it.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Deck 9 runs on Vektor, a WebGPU engine written for it. Every surface, car and sound in the game is
+    generated by code when it loads.
+  </Fragment>
+</GamePage>

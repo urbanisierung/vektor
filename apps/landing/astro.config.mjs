@@ -9,9 +9,10 @@ export default defineConfig({
     react(),
     cascivo({
       theme: "@cascivo/themes/dark.css",
-      themeScript: { defaultTheme: "dark" },
+      // Each page sets its own data-theme; there is no switch and nothing stored.
+      themeScript: false,
       layers:
-        "@layer vendor, cascivo.reset, cascivo.base, cascivo.tokens, cascivo.component, cascivo.platform, cascivo.theme, cascivo.blocks, cascivo.deck9, cascivo.override;",
+        "@layer vendor, cascivo.reset, cascivo.base, cascivo.tokens, cascivo.component, cascivo.platform, cascivo.theme, cascivo.blocks, cascivo.vektor, cascivo.override;",
     }),
   ],
 });

@@ -1,173 +1,74 @@
 ---
-import "@fontsource/barlow/400.css";
-import "@fontsource/barlow/600.css";
-import "@fontsource/barlow-condensed/600.css";
-import "@fontsource/barlow-condensed/700.css";
-import "../styles/page.css";
 import { Picture } from "astro:assets";
-import { Kbd, Stat } from "@cascivo/react";
+import { Button } from "@cascivo/react";
 import { Play } from "../components/play";
 import { PlayLink } from "../components/play-link";
-import { Questions } from "../components/questions";
-import { gameUrl } from "../lib/game";
-import hero from "../stills/hero.webp";
-import drift from "../stills/drift.webp";
-import hall from "../stills/hall.webp";
-import ramp from "../stills/ramp.webp";
-import roof from "../stills/roof.webp";
+import Page from "../layouts/Page.astro";
+import { type Game, GAMES, gameUrl, pageUrl } from "../lib/game";
+import { full } from "../lib/pictures";
+import deck9 from "../stills/hero.webp";
+import heist from "../stills/heist-hero.webp";
+import tag from "../stills/tag-hero.webp";
 
 const base = import.meta.env.BASE_URL;
 const server = import.meta.env.PUBLIC_GAME_SERVER ?? "";
-const controls: [string, string[], string][] = [
-  ["Accelerate", ["W", "↑"], "Right trigger"],
-  ["Brake, reverse", ["S", "↓"], "Left trigger"],
-  ["Steer", ["A", "D", "←", "→"], "Left stick"],
-  ["Handbrake", ["Space"], "A"],
-  ["Boost", ["Shift"], "X"],
-  ["Look back", ["C"], "Right stick press"],
-  ["Horn", ["H"], "Left stick press"],
-  ["Reset the car", ["R"], "Y"],
-  ["Pause", ["Esc", "P"], "Start"],
+const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; text: string }[] = [
+  {
+    game: "deck9",
+    still: deck9,
+    alt: "A red coupe parked under a fluorescent tube in a parking garage, headlights on",
+    stripe: "#f2b11c",
+    text: "Drive through a wet parking garage at 2 am. One car is infected, and a touch passes it on.",
+  },
+  {
+    game: "tag",
+    still: tag,
+    alt: "A concrete courtyard in low sun, with pillars, steel beams and the shadows they cast",
+    stripe: "#d4661c",
+    text: "Tag in first person in a sunlit concrete courtyard. Run along walls, slide and lunge.",
+  },
+  {
+    game: "heist",
+    still: heist,
+    alt: "A museum atrium at night, with a glass roof, a marble floor and exhibits in glass cases",
+    stripe: "#ff5c62",
+    text: "Fly a drone through a museum after midnight and steal its data, or guard it with turrets and rovers.",
+  },
 ];
-const description =
-  "A night-time driving game that runs in your browser. Play infection tag, King of the Roof or a getaway from the cops in a rain-soaked parking garage, solo against computer drivers or online with up to eight cars.";
-const pictures = { formats: ["avif" as const], fallbackFormat: "webp" as const };
-const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 60rem) 60vw, 100vw" };
 ---
 
-<!doctype html>
-<html lang="en" data-theme="dark">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a0c10" />
-    <meta name="description" content={description} />
-    <title>Deck 9: drift and pursuit in your browser</title>
-    <link rel="icon" href={`${base.replace(/\/?$/, "/")}icon.svg`} type="image/svg+xml" />
-  </head>
-  <body>
-    <main>
-      <header class="hero">
-        <Picture
-          src={hero}
-          alt="The red coupe parked under a fluorescent tube in the garage, headlights on"
-          {...pictures}
-          widths={[640, 960, 1280, 1600]}
-          sizes="(max-aspect-ratio: 16/9) 178vh, 100vw"
-          loading="eager"
-          fetchpriority="high"
-          class="hero-still"
-        />
-        <div class="hero-text">
-          <h1>Deck <b>9</b></h1>
-          <p class="lead">
-            A parking garage at 2 am with wet floors. One car is infected, and a touch passes it on.
-            Play solo against computer drivers, or online against people.
-          </p>
-          <Play client:load base={base} server={server} />
-        </div>
-      </header>
-
-      <section class="deck" aria-labelledby="round">
-        <p class="pillar" aria-hidden="true"><span>8</span></p>
-        <div class="deck-body">
-          <h2 id="round">Stay clean for three minutes</h2>
-          <div class="split">
-            <div class="copy">
-              <p>
-                Play solo against up to seven computer drivers, or online, where a round starts as soon as two
-                drivers are in. When the countdown ends, one car carries the infection. It spreads by contact, so
-                every car it catches joins the hunt. The round ends when nobody is left to catch, or
-                when the clock runs out.
-              </p>
-              <p>
-                Put a pillar between you and them, take the ramp sideways, and save the boost for the
-                moment somebody is on your bumper.
-              </p>
-              <div class="score">
-                <Stat label="Every second you stay clean" value="+1" />
-                <Stat label="Every car you infect" value="+10" />
-              </div>
+<Page
+  title="Vektor: three games in your browser"
+  description="Vektor is a WebGPU engine with three browser games: Deck 9, Parkour Tag and Drone Heist. Play each solo against computer players, with nothing to install."
+  color="#0a0c10"
+  mood="vektor"
+>
+  <main>
+    <header class="intro">
+      <h1>Vektor</h1>
+      <p class="lead">
+        A WebGPU engine and three games made for it. They run in the browser with nothing to install,
+        and you can play each one alone against computer players.
+      </p>
+      <Play client:load base={base} server={server} hub />
+    </header>
+    {
+      games.map(({ game, still, alt, stripe, text }, i) => (
+        <section class="game" aria-labelledby={game} style={`--stripe: ${stripe}`}>
+          <Picture src={still} alt={alt} {...full} loading={i === 0 ? "eager" : "lazy"} />
+          <div class="game-text">
+            <h2 id={game}>{GAMES[game].name}</h2>
+            <p>{text}</p>
+            <div class="game-actions">
+              <PlayLink href={gameUrl(base, "solo", "", "", game)} game={game} />
+              <a href={pageUrl(base, game)}>Rules and controls of {GAMES[game].name}</a>
             </div>
-            <Picture src={drift} alt="The coupe seen from behind, sliding past a concrete pillar" {...wide} />
           </div>
-          <h3>Two more ways to play</h3>
-          <div class="split">
-            <p>
-              <b>King of the Roof.</b> One crown, and it only scores on the open roof. Every second you wear it is a
-              point. Whoever touches you takes it, after a head start of five seconds.
-            </p>
-            <p>
-              <b>Escape.</b> One car in four is a cop. Robbers dodge them until an exit opens on the ground floor,
-              and every 45 seconds another one opens instead. A robber who stays pinned changes sides.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section class="deck" aria-labelledby="garage">
-        <p class="pillar" aria-hidden="true"><span>7</span></p>
-        <div class="deck-body">
-          <h2 id="garage">The garage</h2>
-          <div class="views">
-            <figure>
-              <Picture src={hall} alt="A long parking hall with lane arrows and wet patches on the floor" {...wide} />
-              <figcaption>The hall is long enough to build up a slide.</figcaption>
-            </figure>
-            <figure>
-              <Picture src={ramp} alt="A concrete ramp up to the next level" {...wide} />
-              <figcaption>Ramps connect the levels, and they are easy to block.</figcaption>
-            </figure>
-            <figure>
-              <Picture src={roof} alt="The open roof at night in the rain, with a lit skyline" {...wide} />
-              <figcaption>The roof is open to the rain and the city around it.</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-      <section class="deck" aria-labelledby="controls">
-        <p class="pillar" aria-hidden="true"><span>6</span></p>
-        <div class="deck-body">
-          <h2 id="controls">Controls</h2>
-          <table class="controls">
-            <thead>
-              <tr><th scope="col">Action</th><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr>
-            </thead>
-            <tbody>
-              {
-                controls.map(([action, keys, pad]) => (
-                  <tr>
-                    <th scope="row">{action}</th>
-                    <td>
-                      {keys.map((key) => (
-                        <Kbd>{key}</Kbd>
-                      ))}
-                    </td>
-                    <td>{pad}</td>
-                  </tr>
-                ))
-              }
-            </tbody>
-          </table>
-          <p class="note">You can change every key in the game menu. On a phone or tablet the controls appear on screen.</p>
-        </div>
-      </section>
-
-      <section class="deck" aria-labelledby="questions">
-        <p class="pillar" aria-hidden="true"><span>5</span></p>
-        <div class="deck-body">
-          <h2 id="questions">Before you drive</h2>
-          <Questions />
-          <div class="exit">
-            <PlayLink href={gameUrl(base, "solo")} />
-          </div>
-        </div>
-      </section>
-    </main>
-    <footer>
-      Deck 9 runs on Vektor, a WebGPU engine written for it. Every surface, car and sound in the
-      game is generated by code when it loads.
-    </footer>
-  </body>
-</html>
+        </section>
+      ))
+    }
+  </main>
+  <Fragment slot="footer">
+    Every surface, model and sound in the three games is generated by code when a game loads.
+  </Fragment>
+</Page>

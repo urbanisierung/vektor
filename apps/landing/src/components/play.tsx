@@ -36,17 +36,36 @@ const BLOCKED: Record<Exclude<Blocker, null>, { title: string; text: string }> =
   },
 };
 
+/** What differs between the games while one is starting. */
+const TEXT: Record<Game, { loading: string; online: string }> = {
+  deck9: {
+    loading: "Switching on the lights",
+    online: "An online match starts with two drivers.",
+  },
+  tag: {
+    loading: "Pouring the concrete",
+    online: "Computer runners fill the room up to four. Pick Online in the game menu.",
+  },
+  heist: {
+    loading: "Opening the museum",
+    online: "Computer players fill the room up to five. Press Play online in the game menu.",
+  },
+};
+
 interface Props {
   base: string;
   /** WebSocket address of a game server on another host, or "". */
   server: string;
   game?: Game;
+  /** For a page with links to several games: no buttons of its own, only what they need. */
+  hub?: boolean;
 }
 
 /** The play buttons, what they depend on, and the game itself in a full-window dialog. */
-export function Play({ base, server, game = "deck9" }: Props) {
+export function Play({ base, server, game = "deck9", hub = false }: Props) {
   useSignals();
-  const { name } = GAMES[game];
+  const [active, setActive] = useSignalState<Game>(game);
+  const { name } = GAMES[active.value];
   const [blocker, setBlocker] = useSignalState<Blocker>(null);
   const [online, setOnline] = useSignalState<boolean | null>(null);
   const [url, setUrl] = useSignalState("");
@@ -55,10 +74,11 @@ export function Play({ base, server, game = "deck9" }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
-  const start = (mode: Mode): void => {
+  const start = (mode: Mode, wanted: Game): void => {
+    setActive(wanted);
     setReady(false);
     setStuck(false);
-    setUrl(gameUrl(base, mode, location.search, server, game));
+    setUrl(gameUrl(base, mode, location.search, server, wanted));
     dialog.current?.showModal();
   };
 
@@ -69,7 +89,8 @@ export function Play({ base, server, game = "deck9" }: Props) {
     void serverAnswers(asked).then(setOnline);
   });
 
-  // Links marked data-play anywhere on the page open the game here. Without script they still work.
+  // Links marked data-play anywhere on the page open the game here, the one named by data-game or
+  // else this page's. Without script they still work.
   useSignalEffect(() => {
     const blocked = blocker.value !== null;
     const onClick = (event: MouseEvent): void => {
@@ -77,7 +98,7 @@ export function Play({ base, server, game = "deck9" }: Props) {
       if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       if (blocked) document.getElementById("play")?.focus();
-      else start(link.dataset["play"] as Mode);
+      else start(link.dataset["play"] as Mode, (link.dataset["game"] as Game | undefined) ?? game);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -106,11 +127,15 @@ export function Play({ base, server, game = "deck9" }: Props) {
       {problem ? (
         <Alert
           variant="warning"
-          title={blocker.value === "browser" ? `${problem.title} ${name}` : problem.title}
+          title={
+            blocker.value === "browser"
+              ? `${problem.title} ${hub ? "these games" : GAMES[game].name}`
+              : problem.title
+          }
         >
           {problem.text}
         </Alert>
-      ) : (
+      ) : hub ? null : (
         <>
           <div className="play-actions">
             <Button asChild size="lg">
@@ -134,9 +159,7 @@ export function Play({ base, server, game = "deck9" }: Props) {
             {online.value === null ? (
               <Status status="neutral">Looking for a game server</Status>
             ) : online.value ? (
-              <Status status="success">
-                Online play is open. An online match starts with two drivers.
-              </Status>
+              <Status status="success">Online play is open. {TEXT[game].online}</Status>
             ) : (
               <Status status="neutral">
                 No game server here right now. Solo play works without one.
@@ -147,6 +170,7 @@ export function Play({ base, server, game = "deck9" }: Props) {
       )}
       <dialog
         ref={dialog}
+        data-theme="dark"
         className="stage"
         aria-label={`${name}, the game`}
         onCancel={(event) => {
@@ -194,7 +218,7 @@ export function Play({ base, server, game = "deck9" }: Props) {
                 "The game is not loading. Leave it and try again, or reload the page."
               ) : (
                 <>
-                  <Spinner /> Switching on the lights
+                  <Spinner /> {TEXT[active.value].loading}
                 </>
               )}
             </p>

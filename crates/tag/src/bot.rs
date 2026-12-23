@@ -4,6 +4,7 @@ use crate::{
     Mode, Phase, Solids, Tag, button,
     movement::{Move, RADIUS, Runner, SPEED},
     nav::{self, Link, N, PLACES, Ways, by},
+    nav_links::LINKS,
 };
 use netplay::{Input, MAX_SEATS, glam::Vec3};
 
@@ -18,6 +19,8 @@ struct Skill {
     lunge: f32,
     /// Where it expects somebody in so many seconds.
     lead: f32,
+    /// From the lava it plans the whole way ahead, not only up to the next crossing.
+    plans: bool,
 }
 
 const SKILLS: [Skill; 3] = [
@@ -27,6 +30,7 @@ const SKILLS: [Skill; 3] = [
         pause: 40,
         lunge: 0.0,
         lead: 0.0,
+        plans: false,
     },
     Skill {
         turn: nav::TURN,
@@ -34,6 +38,7 @@ const SKILLS: [Skill; 3] = [
         pause: 8,
         lunge: 2.6,
         lead: 0.15,
+        plans: true,
     },
     Skill {
         turn: 2200,
@@ -41,11 +46,16 @@ const SKILLS: [Skill; 3] = [
         pause: 0,
         lunge: 3.4,
         lead: 0.3,
+        plans: true,
     },
 ];
 
 /// Ticks. Hunters further away do not worry anybody.
 const CALM: i32 = 330;
+/// Ticks that somebody who plans its flight wants to be somewhere before a hunter can be.
+const MARGIN: i32 = 5;
+/// A longer lead than this is no better: then room and distance count.
+const ENOUGH: i32 = 60;
 
 #[derive(Clone, Copy, Default)]
 struct Mind {
@@ -76,6 +86,8 @@ pub struct Bots {
     minds: [Mind; MAX_SEATS],
     ways: Ways,
     dry: Ways,
+    /// Where in `LINKS` those of each place begin.
+    starts: [u16; N + 1],
 }
 
 impl Default for Bots {
@@ -84,6 +96,9 @@ impl Default for Bots {
             minds: Default::default(),
             ways: Ways::new(false),
             dry: Ways::new(true),
+            starts: core::array::from_fn(|i| {
+                LINKS.partition_point(|l| usize::from(l.from) < i) as u16
+            }),
         }
     }
 }
@@ -114,7 +129,12 @@ impl Tag {
     pub(crate) fn think(&self, level: &Solids, bots: &mut Bots, seat: usize, skill: u32) -> Input {
         let me = &self.runners[seat];
         let skill = &SKILLS[skill.min(2) as usize];
-        let Bots { minds, ways, dry } = bots;
+        let Bots {
+            minds,
+            ways,
+            dry,
+            starts,
+        } = bots;
         let mind = &mut minds[seat];
         if self.phase == Phase::Countdown {
             // The runners were put on their spawns.
@@ -189,6 +209,10 @@ impl Tag {
                         ..Input::default()
                     };
                 }
+                // Runners from the lava do not wait until a hunter is near.
+                let flight = (lava && skill.plans)
+                    .then(|| self.escape(ways, table, starts, mind))
+                    .flatten();
                 let goal = match mind.prey {
                     Some(prey) => {
                         let r = &self.runners[prey];
@@ -208,6 +232,9 @@ impl Tag {
                 let first = table.first(mind.at, goal);
                 mind.link =
                     first.or_else(|| table.first(mind.at, self.stroll(seat, mind.at, lava)));
+                if let Some((goal, first)) = flight {
+                    (mind.goal, mind.link) = (goal, Some(first));
+                }
                 mind.ticks = 0;
             }
         }
@@ -335,6 +362,76 @@ impl Tag {
             .filter(|p| *p != at && !(lava && PLACES[*p].y < 1.0))
             .max_by_key(|p| score(*p))
             .unwrap_or(at)
+    }
+
+    /// The way to the place that stays furthest ahead of every hunter all along: where to, and
+    /// its first link. None if every way out of here leads into one.
+    fn escape(
+        &self,
+        ways: &Ways,
+        table: &Ways,
+        starts: &[u16; N + 1],
+        mind: &Mind,
+    ) -> Option<(usize, &'static Link)> {
+        let at = mind.at;
+        // Ticks until a hunter can be at each place.
+        let mut threat = [i32::MAX; N];
+        for s in (0..MAX_SEATS).filter(|s| self.hunters & (1 << s) != 0) {
+            let h = &self.runners[s];
+            let from = nav::nearest(h.pos);
+            for (place, threat) in threat.iter_mut().enumerate() {
+                let mut ticks = i32::from(ways.ticks(from, place));
+                // Straight there, which the places are too coarse to tell.
+                let d = PLACES[place] - h.pos;
+                if d.y.abs() < 1.5 {
+                    ticks = ticks.min((flat(d).length() * (60.0 / SPEED)) as i32);
+                }
+                *threat = (*threat).min(ticks);
+            }
+        }
+
+        // The quickest safe way to every place, the least lead on it, and its first link.
+        let mut time = [i32::MAX; N];
+        let mut lead = [i32::MAX; N];
+        let mut first = [u16::MAX; N];
+        let mut done = [false; N];
+        time[at] = 0;
+        let mut best: Option<(i32, usize)> = None;
+        while let Some(place) = (0..N)
+            .filter(|p| !done[*p] && time[*p] < i32::MAX)
+            .min_by_key(|p| time[*p])
+        {
+            done[place] = true;
+            let (from, to) = (usize::from(starts[place]), usize::from(starts[place + 1]));
+            let mut exits = 0;
+            for (i, l) in LINKS.iter().enumerate().take(to).skip(from) {
+                let next = usize::from(l.to);
+                let t = time[place] + i32::from(table.ticks(place, next).min(u16::from(l.ticks)));
+                let ahead = threat[next].saturating_sub(t);
+                // Over the lava only where there is no other way.
+                if ahead <= MARGIN || (l.wet && table.ticks(place, next) > u16::from(l.ticks)) {
+                    continue;
+                }
+                exits += 1;
+                if !done[next] && t < time[next] {
+                    time[next] = t;
+                    lead[next] = lead[place].min(ahead);
+                    first[next] = if place == at { i as u16 } else { first[place] };
+                }
+            }
+            if place == at || PLACES[place].y < 1.0 {
+                continue;
+            }
+            // Room to go on counts, so that it does not run into a corner.
+            let score = lead[place].min(ENOUGH) + threat[place].min(600) / 2 + exits.min(6) * 25
+                - time[place] / 6
+                + if place == mind.goal { 50 } else { 0 };
+            if best.is_none_or(|(most, _)| score > most) {
+                best = Some((score, place));
+            }
+        }
+        let (_, goal) = best?;
+        Some((goal, LINKS.get(usize::from(first[goal]))?))
     }
 
     /// Somewhere, for a few seconds the same place.

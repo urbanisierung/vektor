@@ -2,15 +2,20 @@ export type Mode = "solo" | "online";
 
 /**
  * The games on this site. `scripts/game.mjs` reads this too. `dir` is the folder in apps/, `path`
- * leads to the game's `play/`, `socket` is appended to the Deck 9 socket address.
+ * leads to the game's `play/`, `page` to its page, `socket` is appended to the Deck 9 socket address.
  */
 export const GAMES = {
-  deck9: { name: "Deck 9", dir: "client", path: "", socket: "" },
-  tag: { name: "Parkour Tag", dir: "tag", path: "tag/", socket: "/tag" },
-  heist: { name: "Drone Heist", dir: "heist", path: "heist/", socket: "/heist" },
+  deck9: { name: "Deck 9", dir: "client", path: "", page: "deck9/", socket: "" },
+  tag: { name: "Parkour Tag", dir: "tag", path: "tag/", page: "tag/", socket: "/tag" },
+  heist: { name: "Drone Heist", dir: "heist", path: "heist/", page: "heist/", socket: "/heist" },
 };
 
 export type Game = keyof typeof GAMES;
+
+/** `base` with one slash at its end. */
+export const root = (base: string): string => base.replace(/\/?$/, "/");
+
+export const pageUrl = (base: string, game: Game): string => root(base) + GAMES[game].page;
 
 /** Why the game cannot run here, or null when it can. */
 export type Blocker = "insecure" | "browser" | "adapter" | null;
@@ -46,7 +51,7 @@ export function gameUrl(
     if (server && !params.has("server")) params.set("server", server + socket);
   }
   const query = params.toString();
-  return `${base.replace(/\/?$/, "/")}${path}play/index.html${query && `?${query}`}`;
+  return `${root(base)}${path}play/index.html${query && `?${query}`}`;
 }
 
 /**

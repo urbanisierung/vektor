@@ -36,6 +36,15 @@ const BALLS: [f32; 3] = [-0.13, 0.0, 0.13];
 const RADIUS: f32 = 0.29;
 /// Contacts are noticed this early, so that leaning on a wall is seen on every step.
 const MARGIN: f32 = 0.01;
+/// Against each other two rovers are rounder and shorter than against walls, to the outline of what
+/// is drawn: 0.7 m wide over the wheels, 0.87 m long. A capsule lying along each.
+const BUMPER: f32 = 0.35;
+const SPINE: f32 = 0.085;
+/// Further apart in height than this, one is upstairs.
+const TALL: f32 = 0.6;
+/// Most a rover gives way in one substep, should a late picture of the other put them deep into
+/// each other.
+const GIVE: f32 = 0.1;
 /// Running into something faster than this is reported.
 const IMPACT: f32 = 3.0;
 
@@ -74,12 +83,52 @@ impl Rover {
         self.pos + self.rot * Vec3::Y * DOME
     }
 
-    /// One tick: `x` steers right, `y` drives forward, both -1..1. Returns the solid and the
+    /// Which way is away from `other`, level with the floor, and how deep the two are in each
+    /// other (negative: apart).
+    fn against(&self, other: &Rover) -> Option<(Vec3, f32)> {
+        let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+        let between = self.pos - other.pos;
+        if between.y.abs() > TALL || flat(between).length_squared() > 1.0 {
+            return None;
+        }
+        let spine = |r: &Rover| flat(r.rot * Vec3::Z).normalize_or_zero() * SPINE;
+        let (u, v, w) = (spine(self), spine(other), flat(between));
+        // closest points of the two spines, each from -1 to 1
+        let (a, b, c) = (u.length_squared(), u.dot(v), v.length_squared());
+        let (d, e) = (u.dot(w), v.dot(w));
+        let det = a * c - b * b;
+        let share = |top: f32, bottom: f32| {
+            if bottom > 1e-9 {
+                (top / bottom).clamp(-1.0, 1.0)
+            } else {
+                0.0
+            }
+        };
+        let s = share(b * e - c * d, det);
+        let t = share(e + b * s, c);
+        let s = share(b * t - d, a);
+        let way = w + u * s - v * t;
+        let far = way.length();
+        // right on top of each other: any way will do
+        let normal = way.try_normalize().unwrap_or(Vec3::X);
+        Some((normal, 2.0 * BUMPER - far))
+    }
+
+    /// Gives up the speed towards `other`. One that drives away can be followed; nobody is
+    /// pushed.
+    fn yield_to(&mut self, other: &Rover, normal: Vec3) {
+        let floor = other.vel.dot(normal).min(0.0);
+        self.vel -= normal * (self.vel.dot(normal) - floor).min(0.0);
+    }
+
+    /// One tick: `x` steers right, `y` drives forward, both -1..1. `other` is in the way: only this
+    /// rover gives way, so the one that stands is never pushed into anything. Returns the solid and the
     /// direction of travel when the rover runs into something hard enough to break glass.
     pub fn step(
         &mut self,
         level: &Solids,
         world: &World,
+        other: Option<&Rover>,
         x: f32,
         y: f32,
         dt: f32,
@@ -117,14 +166,38 @@ impl Rover {
                     *wall = c.normal;
                 }
             }
-            self.forces(level, world, x, y, h, &walls);
+            let touch = other.and_then(|o| {
+                let (normal, depth) = self.against(o)?;
+                (depth > -MARGIN).then_some((o, normal))
+            });
+            let mut blocks = [Vec3::ZERO; BALLS.len() + 1];
+            blocks[..BALLS.len()].copy_from_slice(&walls);
+            if let Some((o, normal)) = touch {
+                self.yield_to(o, normal);
+                // the wheels drive along one that stands, like along a wall
+                if o.vel.dot(normal) > -0.5 {
+                    blocks[BALLS.len()] = normal;
+                }
+            }
+            self.forces(level, world, x, y, h, &blocks);
             for n in walls {
                 self.vel -= n * self.vel.dot(n).min(0.0);
+            }
+            if let Some((o, normal)) = touch {
+                self.yield_to(o, normal);
             }
             self.vel = self.vel.clamp_length_max(20.0);
             self.ang_vel = self.ang_vel.clamp_length_max(12.0);
             self.pos += self.vel * h;
             self.rot = (Quat::from_scaled_axis(self.ang_vel * h) * self.rot).normalize();
+            // after moving, so that no overlap is left for the other one to find
+            if let Some(o) = other
+                && let Some((normal, depth)) = self.against(o)
+                && depth > 0.0
+            {
+                self.pos += normal * depth.min(GIVE);
+                self.yield_to(o, normal);
+            }
         }
         impact
     }
@@ -233,7 +306,7 @@ mod tests {
 
     fn run(rover: &mut Rover, level: &Solids, x: f32, y: f32, ticks: u32) {
         for _ in 0..ticks {
-            rover.step(level, &World::default(), x, y, DT);
+            rover.step(level, &World::default(), None, x, y, DT);
         }
     }
 
@@ -348,7 +421,9 @@ mod tests {
             let mut r = placed(&level, Vec3::new(0.0, 0.34, -13.3), yaw);
             let mut hit = false;
             for _ in 0..90 {
-                hit |= r.step(&level, &World::default(), 0.0, 1.0, DT).is_some();
+                hit |= r
+                    .step(&level, &World::default(), None, 0.0, 1.0, DT)
+                    .is_some();
                 assert!(r.pos.z > -15.0 + 0.27, "through at {yaw}: {}", r.pos);
             }
             println!(
@@ -373,7 +448,7 @@ mod tests {
         r.vel = Vec3::new(0.0, 0.0, -7.0);
         let mut found = None;
         for _ in 0..30 {
-            found = found.or(r.step(&level, &World::default(), 0.0, 1.0, DT));
+            found = found.or(r.step(&level, &World::default(), None, 0.0, 1.0, DT));
         }
         let (solid, dir) = found.unwrap();
         assert!(solid < level.solids().len() && dir.z < -0.9);
@@ -429,7 +504,7 @@ mod tests {
                     // mostly forward, so that they get around
                     *input = (random(), random() + 0.5);
                 }
-                r.step(level, &World::default(), input.0, input.1, DT);
+                r.step(level, &World::default(), None, input.0, input.1, DT);
                 let p = r.pos;
                 assert!(p.is_finite() && r.rot.is_finite() && r.vel.is_finite());
                 assert!(p.x.abs() < 20.0 && p.z.abs() < 15.0, "{p} at {tick}");

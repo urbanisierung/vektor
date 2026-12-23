@@ -218,7 +218,7 @@ pub struct Backstage {
 }
 
 impl Game for Heist {
-    const VERSION: u16 = 3;
+    const VERSION: u16 = 4;
     const SEATS: usize = SEATS;
     const FILL: usize = 5;
     type Level = Solids;
@@ -286,7 +286,9 @@ impl Game for Heist {
     }
 
     fn predict(&mut self, level: &Solids, seat: usize, input: Input, _tick: u32) {
+        self.coast_rovers(0..seat);
         self.act(level, seat, input);
+        self.coast_rovers(seat + 1..SEATS);
         self.foresee_clock();
     }
 

@@ -48,10 +48,9 @@ struct Manner {
     lead: f32,
     /// Chance a second to fire an EMP at a good target.
     emp: f32,
-    /// Two guards lean on each other: each is this many times slower to react and sloppier than
-    /// one alone.
-    pair_react: u16,
-    pair_error: f32,
+    /// Two guards lean on each other, so each is slower and sloppier than one alone: `react` and
+    /// `error` against three drones, and against four, which need less going easy on.
+    pair: [(u16, f32); 2],
 }
 
 const MANNERS: [Manner; 3] = [
@@ -66,8 +65,7 @@ const MANNERS: [Manner; 3] = [
         turn: 90.0 * DEG,
         lead: 0.0,
         emp: 0.15,
-        pair_react: 2,
-        pair_error: 1.6,
+        pair: [(84, 8.0 * DEG), (64, 7.0 * DEG)],
     },
     Manner {
         speed: 6.0,
@@ -80,8 +78,7 @@ const MANNERS: [Manner; 3] = [
         turn: 140.0 * DEG,
         lead: 0.6,
         emp: 0.35,
-        pair_react: 3,
-        pair_error: 3.4,
+        pair: [(84, 8.0 * DEG), (52, 6.0 * DEG)],
     },
     Manner {
         speed: 6.7,
@@ -94,8 +91,7 @@ const MANNERS: [Manner; 3] = [
         turn: 200.0 * DEG,
         lead: 1.0,
         emp: 0.6,
-        pair_react: 3,
-        pair_error: 6.0,
+        pair: [(45, 7.2 * DEG), (36, 4.8 * DEG)],
     },
 ];
 
@@ -1187,9 +1183,12 @@ impl Mind<'_> {
             return input;
         }
         let playing = game.phase == Phase::Playing;
-        let pair = self.guards() > 1;
-        let react = manner.react * if pair { manner.pair_react } else { 1 };
-        let error = manner.error * if pair { manner.pair_error } else { 1.0 };
+        let (react, error) = if self.guards() > 1 {
+            let drones = self.game.roles.iter().filter(|r| **r == Role::Drone);
+            manner.pair[usize::from(drones.count() > 3)]
+        } else {
+            (manner.react, manner.error)
+        };
         self.listen(b, node);
 
         // the nearest drone that has been looked at long enough
@@ -1389,6 +1388,16 @@ mod tests {
             self.tick += 1;
             self.game.step(&self.level, &Turn::new(self.tick, &inputs));
             inputs
+        }
+    }
+
+    #[test]
+    fn a_better_skill_is_never_worse_at_anything_a_guard_does() {
+        let of = |m: &Manner| [(m.react, m.error), m.pair[0], m.pair[1]];
+        for pair in MANNERS.windows(2) {
+            for (easier, harder) in of(&pair[0]).into_iter().zip(of(&pair[1])) {
+                assert!(easier.0 >= harder.0 && easier.1 >= harder.1);
+            }
         }
     }
 
