@@ -11,7 +11,7 @@ ignorefile = "crates/server/Dockerfile.dockerignore"
 # Set by Fly's proxy. Without it all players would share the 8 places of one address.
 CLIENT_IP_HEADER = "fly-client-ip"
 # Where the page is. Comma list, exact.
-ALLOWED_ORIGINS = "https://deck9.urbanisierung.workers.dev"
+ALLOWED_ORIGINS = "https://vektor-deck9.pages.dev"
 # The page is not served from here.
 STATIC_DIR = ""
 

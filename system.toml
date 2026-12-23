@@ -81,7 +81,7 @@ id = "cloudflare-preview"
 provider = "cloudflare"
 kind = "api_token"
 role = "deploy-preview"
-purpose = "Upload PR preview versions of apps/*/wrangler.jsonc Workers (preview-deploy.yml, environment preview) and deploy the page (deploy-page.yml, repository secret)"
+purpose = "Upload PR preview versions of apps/*/wrangler.jsonc Workers (preview-deploy.yml, environment preview)"
 owner = "urbanisierung"
 scopes = ["Workers Scripts Write"]
 # provider_ref = "<Cloudflare token id>"   (or "hoist:<name>" for a token hoist minted)
@@ -93,12 +93,8 @@ rotation = { strategy = "auto", command = "hoist secrets rotate cloudflare-previ
 ] }
 storage = [
   { kind = "gh-env-secret", repo = "urbanisierung/vektor", env = "preview", key = "CLOUDFLARE_API_TOKEN" },
-  { kind = "gh-secret", repo = "urbanisierung/vektor", key = "CLOUDFLARE_API_TOKEN" },
 ]
-consumers = [
-  { workflow = "preview-deploy.yml", job = "deploy", environment = "preview" },
-  { workflow = "deploy-page.yml", job = "deploy" },
-]
+consumers = [{ workflow = "preview-deploy.yml", job = "deploy", environment = "preview" }]
 
 [[credential]]
 id = "cloudflare-account"
@@ -109,16 +105,42 @@ purpose = "Cloudflare account id for wrangler (not a credential, kept beside the
 owner = "urbanisierung"
 expires_at = "never"
 rotation = { strategy = "manual", command = "hoist secrets rotate cloudflare-account", steps = [
-  "Only when the account changes: gh secret set CLOUDFLARE_ACCOUNT_ID, and again with --env preview",
+  "Only when the account changes: gh secret set CLOUDFLARE_ACCOUNT_ID --env preview",
 ] }
 storage = [
   { kind = "gh-env-secret", repo = "urbanisierung/vektor", env = "preview", key = "CLOUDFLARE_ACCOUNT_ID" },
-  { kind = "gh-secret", repo = "urbanisierung/vektor", key = "CLOUDFLARE_ACCOUNT_ID" },
 ]
-consumers = [
-  { workflow = "preview-deploy.yml", job = "deploy", environment = "preview" },
-  { workflow = "deploy-page.yml", job = "deploy" },
-]
+consumers = [{ workflow = "preview-deploy.yml", job = "deploy", environment = "preview" }]
+
+[[credential]]
+id = "cloudflare-page"
+provider = "cloudflare"
+kind = "api_token"
+role = "deploy"
+purpose = "Upload the page to the Cloudflare Pages project vektor-deck9 (deploy-page.yml)"
+owner = "urbanisierung"
+scopes = ["Pages Write"]
+max_ttl = "1y"
+rotate_every = "1y"
+rotation = { strategy = "manual", command = "hoist secrets rotate cloudflare-page", steps = [
+  "Create a token with Account, Cloudflare Pages, Edit; gh secret set CLOUDFLARE_API_TOKEN; revoke the old one",
+] }
+storage = [{ kind = "gh-secret", repo = "urbanisierung/vektor", key = "CLOUDFLARE_API_TOKEN" }]
+consumers = [{ workflow = "deploy-page.yml", job = "deploy" }]
+
+[[credential]]
+id = "cloudflare-page-account"
+provider = "cloudflare"
+kind = "other"
+role = "config"
+purpose = "Cloudflare account id for deploy-page.yml (not a credential, kept beside the token)"
+owner = "urbanisierung"
+expires_at = "never"
+rotation = { strategy = "manual", command = "hoist secrets rotate cloudflare-page-account", steps = [
+  "Only when the account changes: gh secret set CLOUDFLARE_ACCOUNT_ID",
+] }
+storage = [{ kind = "gh-secret", repo = "urbanisierung/vektor", key = "CLOUDFLARE_ACCOUNT_ID" }]
+consumers = [{ workflow = "deploy-page.yml", job = "deploy" }]
 
 [[trust]]
 provider = "github"
