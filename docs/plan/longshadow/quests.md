@@ -37,7 +37,7 @@ When the striker hits the bell, set `BELLS`+hour **and** `HOURS`+hour in the sam
 | **warning** | lens of the lighthouse, in the wreck                                                              | on foot over the flats at an hour that holds the tide, or swim                                             | `LENS`                          |
 |             | lamp room, blind on the land side. Needs `LENS`, or two heliographs lit                           | put the lens in, or turn the beam of a heliograph onto the old mirror                                      | `LIGHTHOUSE`                    |
 
-`warning` also needs four people who know what the signal means: that happens in talks.
+`tarn` needs sluice, channel and one of the two weir flags. `warning` also needs four people who know what the signal means: that happens in talks.
 
 ## Heliographs (valley picks four hilltops, places build them)
 
@@ -47,6 +47,9 @@ talk turns on them. Please make the figures readable without the text.
 
 ## Sallow (east, people)
 
+- **`hero`, `Light::lit`:** inside the strip of the Quarter the sun never counts as light, at any hour; a lamp does. Otherwise the slope falls at noon.
+- When `READINGS`+3 (lamps) is set, Greta, Ilse, Agnes and Tobias are awake without Tam's lamp and wait. Nobody goes before everybody goes.
+- `people`: at midnight whoever is awake has a candle in the hand. Who gave Tam a lamp has none on the belt any more.
 - **Ines** on the road below the bridge, right arm straight up, face towards the Needle. She must be the first person seen from the road, against the sky.
 - The other twenty where `where.ts` puts them; what each is doing is in `story/sallow.ts` (`doing`). In the school: a teacher's desk with a letter on it.
 - They wake in lamplight, say a line, and are held again when it goes. `people`: they do not walk while awake, they turn to the lamp.

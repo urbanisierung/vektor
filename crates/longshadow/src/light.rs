@@ -4,12 +4,17 @@ use crate::{
     Valley, flags,
     maths::{mix, ramp, sin_cos},
 };
-use netplay::{Reader, Writer, glam::Vec3};
+use netplay::{Reader, Writer, glam::Vec3, solid::Solid};
 
 /// Ticks in which the sun moves to another hour.
 pub const TURN: u8 = 180;
 /// How far a lamp wakes held things, metres.
 pub const LAMP: f32 = 6.0;
+/// Of the beam of a mirror, how far from its middle.
+pub const BEAM: f32 = 0.9;
+/// The parasol's canopy: half its width, and its middle above the ground it is planted in.
+pub const CANOPY: f32 = 1.1;
+pub const POLE: f32 = 1.5;
 /// Shade from farther away than this is not looked for.
 const FAR: f32 = 700.0;
 
@@ -85,15 +90,24 @@ impl Light {
         Vec3::new(sin * flat, up, -cos * flat)
     }
 
-    /// Whether held matter at `p` goes on: the sun sees it, or one of the lamps is near.
-    pub fn lit(&self, valley: &Valley, p: Vec3, lamps: &[Vec3]) -> bool {
-        lamps.iter().any(|l| l.distance_squared(p) < LAMP * LAMP) || self.sees(valley, p)
+    /// Whether held matter at `p` goes on: the sun sees it, or a lamp or beam reaches it.
+    pub fn lit(&self, valley: &Valley, p: Vec3, lights: &Lights) -> bool {
+        self.lit_thing(valley, p, lights, None)
     }
 
-    fn sees(&self, valley: &Valley, p: Vec3) -> bool {
+    /// The same for held thing `own`, which does not stand in its own light.
+    pub fn lit_thing(&self, valley: &Valley, p: Vec3, lights: &Lights, own: Option<u16>) -> bool {
+        lights.glows().iter().any(|g| g.reaches(p)) || self.sees(valley, p, lights, own)
+    }
+
+    fn sees(&self, valley: &Valley, p: Vec3, lights: &Lights, own: Option<u16>) -> bool {
         let sun = self.sun();
+        let walls = valley.field.shapes().with(&lights.blinds[..lights.blind]);
+        let first = walls.solids.len();
+        let itself = |i: usize| i >= first && Some(lights.ids[i - first]) == own;
         sun.y > 0.02
-            && valley.field.shapes().ray(p, sun, FAR, |_| false).is_none()
+            && !lights.under_canopy(p, sun)
+            && walls.ray(p, sun, FAR, itself).is_none()
             && valley.land.ray(p + Vec3::Y * 0.3, sun, FAR).is_none()
             && !valley.plants.shade(p, sun)
     }
@@ -108,5 +122,83 @@ impl Light {
             to,
             left: 0,
         })
+    }
+}
+
+/// A lamp, or the beam of a mirror: everything within `reach` of the line between its ends.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Glow {
+    pub from: Vec3,
+    pub to: Vec3,
+    pub reach: f32,
+}
+
+impl Glow {
+    pub fn lamp(at: Vec3) -> Self {
+        Self {
+            from: at,
+            to: at,
+            reach: LAMP,
+        }
+    }
+    fn reaches(&self, p: Vec3) -> bool {
+        let (way, off) = (self.to - self.from, p - self.from);
+        let t = (off.dot(way) / way.length_squared().max(1e-6)).clamp(0.0, 1.0);
+        (off - way * t).length_squared() < self.reach * self.reach
+    }
+}
+
+const GLOWS: usize = 12;
+const BLINDS: usize = 24;
+
+/// What makes light and shade near Tam besides the sun and what stands still. Gathered anew in every tick.
+#[derive(Clone, Debug, Default)]
+pub struct Lights {
+    glows: [Glow; GLOWS],
+    glow: usize,
+    /// Held things large enough to throw a shadow, and which they are.
+    blinds: [Solid; BLINDS],
+    ids: [u16; BLINDS],
+    blind: usize,
+    /// Foot of the planted parasol.
+    pub canopy: Option<Vec3>,
+}
+
+impl Lights {
+    /// Drops what does not fit, as does `blind`.
+    pub fn add(&mut self, glow: Glow) {
+        if let Some(slot) = self.glows.get_mut(self.glow) {
+            *slot = glow;
+            self.glow += 1;
+        }
+    }
+    pub fn blind(&mut self, id: u16, solid: Solid) {
+        if self.blind < BLINDS {
+            self.blinds[self.blind] = solid;
+            self.ids[self.blind] = id;
+            self.blind += 1;
+        }
+    }
+    pub fn full(&self) -> bool {
+        self.glow == GLOWS
+    }
+    pub fn glows(&self) -> &[Glow] {
+        &self.glows[..self.glow]
+    }
+    /// The canopy always turns to the sun.
+    fn under_canopy(&self, p: Vec3, sun: Vec3) -> bool {
+        self.canopy.is_some_and(|foot| {
+            let to = foot + Vec3::Y * POLE - p;
+            let along = to.dot(sun);
+            along > 0.0 && (to - sun * along).length_squared() < CANOPY * CANOPY
+        })
+    }
+}
+
+impl From<Glow> for Lights {
+    fn from(glow: Glow) -> Self {
+        let mut lights = Self::default();
+        lights.add(glow);
+        lights
     }
 }

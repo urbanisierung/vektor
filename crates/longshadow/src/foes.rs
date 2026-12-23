@@ -37,6 +37,9 @@ pub struct Foe {
 pub struct Foes(pub [Foe; MAX_FOES]);
 
 impl Foes {
+    /// Lamps that they carry: call `lights.add(Glow::lamp(p))` for each near one.
+    pub fn light_up(&self, _: &mut crate::light::Lights) {}
+
     /// `Now::lit` tells what is held, `Now::shapes` and `Now::feel` what is in the way.
     pub fn step(&mut self, _: &Now<'_>, _: &mut Hero) {}
 }

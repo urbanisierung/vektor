@@ -1,10 +1,13 @@
 //! Tam: how she moves on the ground, and what all her moves share. Climbing is in `climb`, gliding and water in `air`.
 //!
-//! All numbers of how it feels are here. Metres, seconds, radians.
+//! All numbers of moving on the ground, falling and breath are here, the others at the top of their files. Metres, seconds, radians.
 
 mod air;
 pub mod bot;
 mod climb;
+mod tools;
+
+pub use tools::{Blow, Deed, LampIs, Offer, Struck, Tools};
 
 use crate::{
     button, cue, flags,
@@ -155,6 +158,12 @@ pub struct Hero {
     loose: u8,
     /// Where she wakes: the last lamp she rested at.
     pub rest: Vec3,
+    /// Where she last stood on firm ground: a save made in the air or on a wall continues there.
+    stood: Vec3,
+    /// The most she can have, see `most`.
+    most_embers: u8,
+    most_breath: f32,
+    pub tools: Tools,
 }
 
 /// What the player wants in this tick.
@@ -256,6 +265,9 @@ impl Hero {
         Self {
             pos,
             rest: pos,
+            stood: pos,
+            most_embers: EMBERS,
+            most_breath: BREATH,
             breath: BREATH,
             embers: EMBERS,
             normal: Vec3::Y,
@@ -269,11 +281,6 @@ impl Hero {
         Self::new(Vec3::new(x, land.height(x, z), z))
     }
 
-    /// Where her light is, when it burns.
-    pub fn lamp(&self) -> Option<Vec3> {
-        self.lamp_on.then_some(self.pos + Vec3::Y)
-    }
-
     /// Where the picture shows her feet.
     pub fn shown(&self) -> Vec3 {
         self.pos + self.lag
@@ -281,12 +288,27 @@ impl Hero {
 
     /// `HeroBit` in packages/longshadow-wasm.
     pub fn bits(&self) -> u8 {
-        u8::from(self.spent) | u8::from(self.rests) << 1
+        let tools = &self.tools;
+        u8::from(self.spent)
+            | u8::from(self.rests) << 1
+            | u8::from(tools.guards) << 2
+            | u8::from(tools.parasol.is_some()) << 3
+            | u8::from(tools.lamp != LampIs::OnBelt) << 4
+            | u8::from(self.safe()) << 5
     }
 
-    /// Nothing can hurt her.
-    pub fn safe(&self) -> bool {
-        self.act == Act::Down
+    /// 0..1
+    pub fn breath_left(&self) -> f32 {
+        self.breath / self.most_breath
+    }
+
+    /// Every fourth lost minute gives an ember or two seconds of breath, in turns.
+    fn grow(&mut self, now: &Now<'_>) {
+        let gifts = now.flags.count(flags::MINUTES, 24) / 4;
+        self.most_embers = EMBERS + gifts.div_ceil(2) as u8;
+        self.most_breath = BREATH + (gifts / 2) as f32 * 2.0;
+        self.embers = self.embers.min(self.most_embers);
+        self.breath = self.breath.min(self.most_breath);
     }
 
     fn become_(&mut self, act: Act) {
@@ -296,18 +318,20 @@ impl Hero {
         }
     }
 
-    pub fn step(&mut self, now: &Now<'_>, input: Input) {
+    /// Returns what she did to the world.
+    pub fn step(&mut self, now: &Now<'_>, input: Input) -> Deed {
         let want = Want::new(input, self.before);
         self.before = input.buttons;
         self.since = self.since.saturating_add(1);
         self.tick(&want);
-        if want.presses(button::LAMP) && now.flags.get(flags::TOOLS) {
-            self.lamp_on = !self.lamp_on;
-        }
         self.go_along(now);
 
         let water = now.valley.land.water(self.pos.x, self.pos.z);
         self.enter_water(now, water);
+        self.crush(now);
+        let mut deed = Deed::default();
+        self.handle(now, &want, &mut deed);
+        self.grow(now);
         match self.act {
             Act::Ground => self.ground(now, &want, water),
             Act::Air => self.air(now, &want),
@@ -318,7 +342,14 @@ impl Hero {
             Act::Glide => self.glide(now, &want),
             Act::Swim | Act::Dive => self.swim(now, &want, water),
             Act::Down => self.down(now),
-            _ => self.become_(Act::Ground),
+            Act::Strike | Act::Heavy => self.blow(now, &want),
+            Act::Dodge => self.dodge(now),
+            Act::Hurt => self.stagger_on(now),
+            Act::Throw => self.throws(now),
+            Act::Reach => self.reach(now),
+        }
+        if self.act == Act::Ground && self.on.is_none() {
+            self.stood = self.pos;
         }
 
         // The edge of the world.
@@ -335,6 +366,30 @@ impl Hero {
         let upright = matches!(self.act, Act::Air | Act::Glide | Act::Swim | Act::Dive);
         let normal = if upright { Vec3::Y } else { self.normal };
         self.leans = (self.leans + (normal - self.leans) * 0.22).normalize_or(normal);
+        deed
+    }
+
+    /// Running water pushes her, and a falling stone or a gate that catches her hurts.
+    fn crush(&mut self, now: &Now<'_>) {
+        if now.near.flow != Vec3::ZERO && self.act != Act::Mantle {
+            self.vel += (now.near.flow - self.vel) * 0.12;
+            if self.act == Act::Ground && now.near.flow.y < -2.0 {
+                self.become_(Act::Air);
+            }
+        }
+        let thin = Capsule {
+            radius: RADIUS - 0.08,
+            ..body(self.pos + Vec3::Y * 0.1)
+        };
+        let Some(hit) = now.shapes().overlap(&thin, |_| false) else {
+            return;
+        };
+        if let Some(held) = now.held_at(hit.solid) {
+            let speed = now.speed(held, self.pos + Vec3::Y);
+            if speed.dot(hit.normal) > 3.0 || speed.y < -4.0 {
+                self.strike_at(self.pos - speed, 1, 1.0, true);
+            }
+        }
     }
 
     fn tick(&mut self, want: &Want) {
@@ -358,6 +413,7 @@ impl Hero {
         let Some(on) = self.on else { return };
         let (to, turn) = now.ride(on, self.pos);
         let ahead = turn * Vec3::NEG_Z;
+        self.aim = now.ride(on, self.aim).0;
         self.yaw = turn_to(self.yaw, self.yaw + facing(ahead), PI);
         self.normal = turn * self.normal;
         self.pos = to;
@@ -365,15 +421,14 @@ impl Hero {
 
     /// How fast what she stands on moves.
     fn carried(&self, now: &Now<'_>) -> Vec3 {
-        // `pos` has gone along already, so look where this point goes next at the same speed.
         self.on
-            .map_or(Vec3::ZERO, |on| (now.ride(on, self.pos).0 - self.pos) / DT)
+            .map_or(Vec3::ZERO, |on| now.speed(on, self.pos))
             .clamp_length_max(12.0)
     }
 
     /// Takes breath, or gives it back when negative.
     fn breathe(&mut self, cost: f32) {
-        self.breath = (self.breath - cost * DT).clamp(0.0, BREATH);
+        self.breath = (self.breath - cost * DT).clamp(0.0, self.most_breath);
         if self.breath <= 0.0 {
             self.spent = true;
         } else if self.breath >= SPENT_UNTIL {
@@ -382,9 +437,10 @@ impl Hero {
     }
 
     pub fn hurt(&mut self, embers: u8) {
-        if self.safe() {
+        if self.safe() || embers == 0 {
             return;
         }
+        self.spare();
         self.embers = self.embers.saturating_sub(embers);
         if self.embers == 0 {
             self.become_(Act::Down);
@@ -402,6 +458,7 @@ impl Hero {
             lamp_on: self.lamp_on,
             before: self.before,
             yaw: self.yaw,
+            embers: self.most_embers,
             ..Self::new(self.rest)
         };
     }
@@ -409,7 +466,10 @@ impl Hero {
     // ---- Ground
 
     fn ground(&mut self, now: &Now<'_>, want: &Want, water: Option<f32>) {
-        let sprints = want.holds(button::SPRINT) && !self.spent && want.dir != Vec3::ZERO;
+        let sprints = want.holds(button::SPRINT)
+            && !self.spent
+            && !self.tools.guards
+            && want.dir != Vec3::ZERO;
         self.breathe(if sprints { COST_SPRINT } else { -BACK });
 
         let wide = now.valley.land.normal(self.pos.x, self.pos.z);
@@ -426,7 +486,12 @@ impl Hero {
         };
         let depth = water.map_or(0.0, |w| (w - self.pos.y).max(0.0));
         let wade = mix(1.0, WADE, (depth / DEEP).min(1.0));
-        let speed = if sprints { SPRINT } else { WALK } * slope * wade;
+        let slow = if self.tools.guards || self.tools.charge() > 0.0 {
+            tools::GUARD_WALK
+        } else {
+            1.0
+        };
+        let speed = if sprints { SPRINT } else { WALK } * slope * wade * slow;
 
         let quick = if want.dir == Vec3::ZERO {
             STOP
@@ -436,7 +501,12 @@ impl Hero {
             START
         };
         self.vel = toward(flat(self.vel), want.dir * speed, quick * DT);
-        self.look_along(want.dir, TURN);
+        let look = match self.towards_foe(now) {
+            Some(foe) if !sprints => foe,
+            _ if self.tools.guards => want.right.cross(Vec3::NEG_Y),
+            _ => want.dir,
+        };
+        self.look_along(look, TURN);
 
         if self.jump < EARLY {
             self.leave(now, JUMP);
@@ -594,7 +664,8 @@ impl Hero {
         }
     }
 
-    fn keep_off(&mut self, middle: Vec3, reach: f32) {
+    /// Pushes her out of a round thing this wide, seen from above.
+    pub(crate) fn keep_off(&mut self, middle: Vec3, reach: f32) {
         let away = flat(self.pos - middle);
         let d = away.length();
         if d < reach && d > 1e-4 {
@@ -624,7 +695,8 @@ impl Hero {
         if self.jump < EARLY && self.grace > 0 {
             self.leave(now, JUMP);
         }
-        if want.presses(button::PARASOL) && now.flags.get(flags::TOOLS + 1) && !self.spent {
+        let folded = self.tools.parasol.is_none() && now.flags.get(flags::TOOLS + 1);
+        if want.presses(button::PARASOL) && folded {
             self.become_(Act::Glide);
             return;
         }
@@ -644,6 +716,7 @@ impl Hero {
     /// One tick through the air, and the landing.
     fn fall_on(&mut self, now: &Now<'_>) {
         let falls = -self.vel.y;
+        self.on = None;
         self.travel(now, false);
         if falls <= 0.0 {
             self.pos.y = self
@@ -665,9 +738,11 @@ impl Hero {
         }
         if floor.land && now.slope(self.pos.x, self.pos.z).y < WALKABLE {
             // Down on a steep slope: what goes along it stays.
-            self.vel -= floor.normal * self.vel.dot(floor.normal);
+            let into = -self.vel.dot(floor.normal);
+            self.vel += floor.normal * into;
             self.skid = SCREE_AFTER;
             self.become_(Act::Slide);
+            self.fall_hurts(into);
             return;
         }
         self.vel.y = 0.0;
@@ -681,6 +756,10 @@ impl Hero {
         if falls > ROLLS && moves {
             self.become_(Act::Roll);
         }
+        self.fall_hurts(falls);
+    }
+
+    fn fall_hurts(&mut self, falls: f32) {
         if falls > HURTS {
             let embers = 1 + ((falls - HURTS) / HURTS_MORE) as u8;
             self.hurt(embers - u8::from(self.tuck < ROLL_EARLY));
@@ -729,6 +808,7 @@ impl Hero {
         self.travel(now, true);
         let land = now.valley.land.height(self.pos.x, self.pos.z);
         if self.pos.y > land + 0.6 {
+            self.on = None;
             self.become_(Act::Air);
             return;
         }
@@ -755,21 +835,37 @@ fn step_up(now: &Now<'_>, to: Vec3, wall: Vec3) -> Option<Vec3> {
 
 impl Hero {
     pub fn write(&self, w: &mut Writer<'_>) {
-        w.vec3(self.pos);
+        w.vec3(self.stood);
         w.vec3(self.rest);
         w.f32(self.yaw);
         w.u8(self.embers);
-        w.u8(self.lamp_on.into());
+        let (lamp, parasol) = (self.tools.lamp != LampIs::OnBelt, self.tools.parasol);
+        w.u8(u8::from(self.lamp_on) | u8::from(lamp) << 1 | u8::from(parasol.is_some()) << 2);
+        w.vec3(self.tools.lamp_at);
+        w.vec3(parasol.unwrap_or_default());
     }
     pub fn read(r: &mut Reader<'_>) -> Option<Self> {
-        let pos = r.vec3()?;
-        Some(Self {
-            rest: r.vec3()?,
-            yaw: r.f32()?,
-            embers: r.u8()?,
-            lamp_on: r.u8()? != 0,
-            ..Self::new(pos)
-        })
+        let (stood, rest, yaw) = (r.vec3()?, r.vec3()?, r.f32()?);
+        let (embers, bits) = (r.u8()?, r.u8()?);
+        let (lamp_at, parasol) = (r.vec3()?, r.vec3()?);
+        let good = [stood, rest, lamp_at, parasol]
+            .iter()
+            .all(|p| p.is_finite());
+        if !good || !yaw.is_finite() {
+            return None;
+        }
+        // Saved while she was out of embers: she wakes.
+        let mut hero = Self::new(if embers == 0 { rest } else { stood });
+        hero.rest = rest;
+        hero.yaw = yaw;
+        hero.embers = if embers == 0 { EMBERS } else { embers };
+        hero.lamp_on = bits & 1 != 0;
+        if bits & 2 != 0 {
+            hero.tools.lamp = LampIs::Set;
+            hero.tools.lamp_at = lamp_at;
+        }
+        hero.tools.parasol = (bits & 4 != 0).then_some(parasol);
+        Some(hero)
     }
 }
 
@@ -795,6 +891,19 @@ pub fn cues(old: &Hero, new: &Hero, push: &mut impl FnMut(u32, u32, Vec3, f32)) 
         if (old.act == Act::Glide) != (new.act == Act::Glide) {
             say(cue::OPEN, f32::from(u8::from(new.act == Act::Glide)));
         }
+    }
+    let (was, is) = (&old.tools, &new.tools);
+    if is.blow.is_some() {
+        say(cue::STRIKE, is.blow.map_or(0.0, |b| b.force));
+    }
+    if is.clangs != was.clangs {
+        say(cue::HIT, 0.0);
+    }
+    if is.lamp != was.lamp {
+        say(cue::LAMP, f32::from(u8::from(is.lamp == LampIs::Set)));
+    }
+    if is.parasol.is_some() != was.parasol.is_some() {
+        say(cue::PLANT, f32::from(u8::from(is.parasol.is_some())));
     }
     if new.spent && !old.spent {
         say(cue::TIRED, 0.0);
