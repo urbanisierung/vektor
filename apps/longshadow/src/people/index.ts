@@ -2,6 +2,7 @@ import { addLight, type Engine, LightKind } from "@vektor/engine";
 import { flag, Hero, HeroBit, type Valley, World as Words } from "@vektor/longshadow-wasm";
 import type { Sim } from "@vektor/shell";
 import type { Part } from "../game";
+import { lightLamp } from "../skylamp";
 import type { Story } from "../story";
 import type { World } from "../story/runner";
 import { TALKS } from "../story/texts";
@@ -52,7 +53,9 @@ export function createPeople(
       around.time = time;
       around.lamp = floats[Hero.lamp]! > 0;
       around.busy = story.busy;
-      if (around.lamp || floats[Hero.bits]! & HeroBit.lampSet) shine(engine, LAMP, tam.light, 0);
+      if (around.lamp || floats[Hero.bits]! & HeroBit.lampSet) {
+        lightLamp(engine, tam.light[0]!, tam.light[1]!, tam.light[2]!, time);
+      }
       crowd.update(around);
       if (!around.midnight) return;
       let lit = 0;
@@ -74,12 +77,11 @@ function shine(engine: Engine, lamp: Lamp, at: Float32Array, up: number): void {
   lamp.position[2] = at[2]!;
   addLight(engine.lights, lamp);
 }
-const at = (): [number, number, number] => [0, 0, 0];
-const LAMP: Lamp = {
+/** Seen beside moonlight. */
+const CANDLE: Lamp = {
   kind: LightKind.point,
-  position: at(),
+  position: [0, 0, 0],
   direction: [0, -1, 0],
-  color: [9, 5.2, 2.2],
-  range: 14,
+  color: [2, 1.05, 0.4],
+  range: 6,
 };
-const CANDLE: Lamp = { ...LAMP, position: at(), color: [0.4, 0.21, 0.08], range: 6 };

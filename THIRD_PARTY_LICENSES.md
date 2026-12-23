@@ -95,7 +95,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | js-sys | 0.3.107 | MIT OR Apache-2.0 | no | no | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys |
 | cargo | lazy_static | 1.5.1 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang-nursery/lazy-static.rs |
 | cargo | libc | 0.2.192 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/libc |
-| cargo | libm | 0.2.16 | MIT | no | no | https://github.com/rust-lang/compiler-builtins |
+| cargo | libm | 0.2.16 | MIT | yes | no | https://github.com/rust-lang/compiler-builtins |
 | cargo | litemap | 0.8.3 | Unicode-3.0 | no | no | https://github.com/unicode-org/icu4x |
 | cargo | log | 0.4.35 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/log |
 | cargo | lru-slab | 0.1.3 | MIT OR Apache-2.0 OR Zlib | no | no | https://github.com/Ralith/lru-slab |

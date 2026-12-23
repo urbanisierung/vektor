@@ -141,6 +141,22 @@ test("locked on, both are framed from behind her", () => {
   expect(view.yaw).toBeCloseTo(0, 2);
 });
 
+test("locked on to a bell warden, its top and her feet are in the picture", () => {
+  const { camera, floats, run } = make();
+  floats[FOES_AT + Foe.kind] = FoeKind.bell;
+  floats[Hero.lock] = 0;
+  for (const apart of [3, 5, 9]) {
+    floats[FOES_AT + Foe.pos] = apart;
+    run(2);
+    const [cx, cy] = camera.position as unknown as [number, number];
+    const [tx, ty] = camera.target as unknown as [number, number];
+    const middle = Math.atan2(ty - cy, tx - cx);
+    // The Rake is the tallest, 7.5 m.
+    expect(Math.atan2(7.5 - cy, apart - cx) - middle).toBeLessThan(camera.fov / 2);
+    expect(middle - Math.atan2(-cy, -cx)).toBeLessThan(camera.fov / 2);
+  }
+});
+
 test("swimming it stays over the water, diving it may go under", () => {
   const { camera, floats, run } = make();
   floats[Hero.pos + 1] = -1.25;

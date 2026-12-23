@@ -74,7 +74,7 @@ impl Hero {
 
     fn wall_ahead(&self, now: &Now<'_>, dir: Vec3) -> Option<Touch> {
         // Steep ground begins at her feet, or right before them.
-        let land = &now.valley.land;
+        let land = now;
         for reach in [0.0, RADIUS + 0.15] {
             let foot = self.pos + dir * reach;
             let foot = foot.with_y(land.height(foot.x, foot.z));
@@ -189,7 +189,7 @@ impl Hero {
         self.vel = vel + self.carried(now);
         self.on = None;
         self.loose = ticks;
-        let land = now.valley.land.height(self.pos.x, self.pos.z);
+        let land = now.height(self.pos.x, self.pos.z);
         self.pos.y = self.pos.y.max(land);
         self.become_(Act::Air);
     }
@@ -332,14 +332,14 @@ impl Hero {
 
         let to = chest + step;
         // A bank beside the wall: no way through the ground.
-        if to.y < now.valley.land.height(to.x, to.z) + 0.05 {
+        if to.y < now.height(to.x, to.z) + 0.05 {
             self.vel = Vec3::ZERO;
             return;
         }
         if let Some(wall) = now.feel(to + normal * 0.3, -normal, GAP + 0.85) {
             if wall.normal.y > WALKABLE {
                 // The wall has become a slope.
-                let land = now.valley.land.height(to.x, to.z);
+                let land = now.height(to.x, to.z);
                 self.put(wall.point.with_y(wall.point.y.max(land)));
                 self.vel = flat(self.vel);
                 self.normal = wall.normal;

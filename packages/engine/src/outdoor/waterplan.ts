@@ -74,6 +74,29 @@ export function surfaceAt(
   return depth[at]! > 0 ? heights[at]! + depth[at]! : null;
 }
 
+/** Per mesh and vertex the index of another mesh with a vertex at the same place, or its own index. */
+export function neighbours(meshes: readonly MeshData[]): Float32Array[] {
+  const places = new Map<string, number>();
+  const all = meshes.map(({ vertices }, i) =>
+    new Float32Array(vertices.length / VERTEX_FLOATS).fill(i),
+  );
+  meshes.forEach(({ vertices: v }, i) => {
+    for (let o = 0, n = 0; o < v.length; o += VERTEX_FLOATS, n++) {
+      const key = `${v[o]},${v[o + 1]},${v[o + 2]}`;
+      const met = places.get(key);
+      if (met === undefined) {
+        places.set(key, i * 2 ** 24 + n);
+        continue;
+      }
+      const other = Math.floor(met / 2 ** 24);
+      if (other === i) continue;
+      all[i]![n] = other;
+      all[other]![met % 2 ** 24] = i;
+    }
+  });
+  return all;
+}
+
 /** Per vertex of a fall: 0 on its sides, 1 elsewhere. */
 export function rims({ vertices: v, indices }: MeshData): Float32Array {
   const edges = new Map<number, [number, number, number]>();

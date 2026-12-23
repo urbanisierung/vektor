@@ -33,8 +33,13 @@ test("in the valley the camera stays out of rock, sees Tam and does not jump", a
   const f = sim.floats;
   let [frames, inside, hidden, jumps] = [0, 0, 0, 0];
   const acts = new Set<number>();
-  for (const from of PLACES.keys()) {
-    const [toX, toZ] = PLACES[(from + 3) % PLACES.length]!;
+  const ways = PLACES.map((_, from): [number, number, number] => {
+    const [x, z] = PLACES[(from + 3) % PLACES.length]!;
+    return [from, x, z];
+  });
+  // And from the Glasswater into the lake.
+  ways.push([2, -600, 110]);
+  for (const [from, toX, toZ] of ways) {
     sim.solo(0, 1, from, 1);
     valley.command(CommandKind.setFlag, Flag.TOOLS + 1);
     sim.step();

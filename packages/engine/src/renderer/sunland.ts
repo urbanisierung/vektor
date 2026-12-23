@@ -2,11 +2,13 @@
 import { type EngineContext } from "../api";
 import { type Ground } from "../outdoor/terrain";
 import { Day, type Daylight } from "./daylight";
+import { type Sky } from "./sky";
 import shader from "./sunland.wgsl?raw";
 
 /** Texels a side of the map. */
 const SIDE = { low: 1024, medium: 1024, high: 1536, ultra: 2048 } as const;
 const TOP_SIDE = 2048;
+const CALM_SIDE = 512;
 export const TOP_FORMAT = "depth16unorm";
 /** Half the angle the sun covers, radians, as in daylight.wgsl. */
 const RADIUS = 0.0055;
@@ -22,7 +24,12 @@ export function limbs(up: number): [dark: number, lit: number] {
 
 export type SunLand = ReturnType<typeof createSunLand>;
 
-export function createSunLand(ctx: EngineContext, daylight: Daylight, ground: Ground) {
+export function createSunLand(
+  ctx: EngineContext,
+  daylight: Daylight,
+  ground: Ground,
+  sky: Pick<Sky, "coverLand">,
+) {
   const { device } = ctx;
   const { data } = daylight;
   const side = SIDE[ctx.quality.tier];
@@ -35,6 +42,15 @@ export function createSunLand(ctx: EngineContext, daylight: Daylight, ground: Gr
     size: [side, side, 2],
     usage: TEXTURE_BINDING | STORAGE_BINDING,
   });
+  const inner = (label: string, size: number): GPUTexture =>
+    device.createTexture({
+      label,
+      format: "rgba16float",
+      size: [size, size],
+      usage: TEXTURE_BINDING | STORAGE_BINDING,
+    });
+  const stacked = inner("land heights", side);
+  const calm = inner("land openness", CALM_SIDE);
   const layer = (baseArrayLayer: number): GPUTextureView =>
     map.createView({ dimension: "2d", baseArrayLayer, arrayLayerCount: 1 });
   const top = device.createTexture({
@@ -79,13 +95,26 @@ export function createSunLand(ctx: EngineContext, daylight: Daylight, ground: Gr
     [0, { buffer: params }],
     [1, ground.heights],
     [2, top.createView()],
-    [5, layer(1)],
+    [5, stacked.createView()],
   ]);
   const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+  const settle = job("settle", [
+    [0, { buffer: params }],
+    [1, ground.heights],
+    [3, stacked.createView()],
+    [4, sampler],
+    [5, calm.createView()],
+  ]);
+  const finish = job("finish", [
+    [4, sampler],
+    [5, layer(1)],
+    [6, calm.createView()],
+    [7, sky.coverLand(min, extent)],
+  ]);
   const sweep = job("sweep", [
     [0, { buffer: params }],
     [1, ground.heights],
-    [3, layer(1)],
+    [3, stacked.createView()],
     [4, sampler],
     [5, layer(0)],
   ]);
@@ -105,30 +134,41 @@ export function createSunLand(ctx: EngineContext, daylight: Daylight, ground: Gr
       values[10] = low;
       values[11] = range;
     },
-    /** After the picture from above has been drawn, if `restack`; `basis` from `sunBasis`. */
+    /** `restack`: after a new picture from above; `clouds`: they look different. */
     record(
       encoder: GPUCommandEncoder,
       sun: ArrayLike<number>,
       restack: boolean,
+      again: boolean,
+      clouds: boolean,
       timestamps: { timestampWrites?: GPUComputePassTimestampWrites },
     ): void {
-      const flat = Math.hypot(sun[0]!, sun[2]!);
-      const length = Math.hypot(flat, sun[1]!) || 1;
-      values[2] = flat > 1e-4 ? sun[0]! / flat : 1;
-      values[3] = flat > 1e-4 ? sun[2]! / flat : 0;
-      [values[5], values[6]] = limbs(sun[1]! / length);
+      if (restack || again) {
+        const flat = Math.hypot(sun[0]!, sun[2]!);
+        const length = Math.hypot(flat, sun[1]!) || 1;
+        values[2] = flat > 1e-4 ? sun[0]! / flat : 1;
+        values[3] = flat > 1e-4 ? sun[2]! / flat : 0;
+        [values[5], values[6]] = limbs(sun[1]! / length);
+      }
       device.queue.writeBuffer(params, 0, values);
       data.set(values.subarray(0, 4), Day.landCentre);
       data[Day.landSize] = values[4]!;
       desc.timestampWrites = timestamps.timestampWrites;
       const pass = encoder.beginComputePass(desc);
-      if (restack) stack(pass, Math.ceil(side / 8), Math.ceil(side / 8));
-      sweep(pass, Math.ceil(side / 64), 1);
+      const groups = Math.ceil(side / 8);
+      if (restack) {
+        stack(pass, groups, groups);
+        settle(pass, CALM_SIDE / 8, CALM_SIDE / 8);
+      }
+      if (restack || clouds) finish(pass, groups, groups);
+      if (restack || again) sweep(pass, Math.ceil(side / 64), 1);
       pass.end();
     },
     destroy(): void {
       map.destroy();
       top.destroy();
+      stacked.destroy();
+      calm.destroy();
       params.destroy();
     },
   };

@@ -12,7 +12,7 @@ const plant_LEAF = 0;
 const plant_ROD = 1;
 
 /** The shapes of all cells: see cardData in cards.ts. */
-@group(0) @binding(6) var<storage, read> plant_data: array<vec4f>;
+@group(0) @binding(7) var<storage, read> plant_data: array<vec4f>;
 
 struct PlantInk {
   col: vec3f,

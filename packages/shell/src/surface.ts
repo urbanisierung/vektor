@@ -62,7 +62,7 @@ interface Generate {
   pipeline: GPUComputePipeline;
   first: number;
   count: number;
-  /** At binding 6, for a `paint` that reads it. */
+  /** At binding 7, for a `paint` that reads it. */
   data?: GPUBuffer;
 }
 
@@ -77,14 +77,38 @@ function fill(
   shared: Shared,
 ): MaterialTextures {
   const LAYERS = albedo.depthOrArrayLayers;
+  const across = Math.ceil(size / 8);
+  // A submit per layer: a system stops a graphics card that is busy with one for seconds.
+  const numbers = generate.flatMap(({ pipeline, first, count, data }) =>
+    Array.from({ length: count }, (_, layer) => {
+      const number = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      device.queue.writeBuffer(number, 0, new Uint32Array([layer]));
+      const painting = device.createCommandEncoder({ label: "surface textures" });
+      const pass = painting.beginComputePass({ label: "surface textures" });
+      pass.setPipeline(pipeline);
+      const entries: GPUBindGroupEntry[] = [
+        { binding: 0, resource: mip(encoded, 0, first + layer, 1) },
+        { binding: 1, resource: mip(props, 0, first + layer, 1) },
+        { binding: 6, resource: { buffer: number } },
+      ];
+      if (data) entries.push({ binding: 7, resource: { buffer: data } });
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries }),
+      );
+      pass.dispatchWorkgroups(across, across);
+      pass.end();
+      device.queue.submit([painting.finish()]);
+      return number;
+    }),
+  );
+
   const encoder = device.createCommandEncoder({ label: "surface textures" });
-  const pass = encoder.beginComputePass();
-  const run = (
-    p: GPUComputePipeline,
-    views: [number, GPUBindingResource][],
-    width: number,
-    layers = LAYERS,
-  ): void => {
+  const pass = encoder.beginComputePass({ label: "surface textures" });
+  const run = (p: GPUComputePipeline, views: [number, GPUTextureView][], width: number): void => {
     pass.setPipeline(p);
     pass.setBindGroup(
       0,
@@ -94,21 +118,9 @@ function fill(
       }),
     );
     const groups = Math.ceil(width / 8);
-    pass.dispatchWorkgroups(groups, groups, layers);
+    pass.dispatchWorkgroups(groups, groups, LAYERS);
   };
 
-  for (const { pipeline, first, count, data } of generate) {
-    run(
-      pipeline,
-      [
-        [0, mip(encoded, 0, first, count)],
-        [1, mip(props, 0, first, count)],
-        ...(data ? [[6, { buffer: data }] as [number, GPUBindingResource]] : []),
-      ],
-      size,
-      count,
-    );
-  }
   run(
     shared.derive,
     [
@@ -143,11 +155,12 @@ function fill(
   device.queue.submit([encoder.finish()]);
   encoded.destroy();
   props.destroy();
+  for (const number of numbers) number.destroy();
   return { albedo, surface };
 }
 
 /**
- * Fills the surface arrays in compute from the game's `paint` function. GPU work only, one submit.
+ * Fills the surface arrays in compute from the game's `paint` function. GPU work only, a submit per layer.
  * `paint` is WGSL, see surface.wgsl; `sizes` are the metres one repeat of each layer covers.
  * Tangent normals: x along +u, y along +v; walls are meant to be sampled with v = world +Y.
  */
@@ -180,7 +193,7 @@ const NO_PAINT = `fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
 /**
  * The same picture as `createSurfaceTextures`, much sooner: each set is a module of its own and all
  * pipelines compile at once, off the main thread. A set has its own `paint` and counts its layers from
- * 0; in the arrays the sets follow one another. `data` is a set's `var<storage, read>` at binding 6.
+ * 0; in the arrays the sets follow one another. `data` is a set's `var<storage, read>` at binding 7.
  */
 export async function paintSurfaces(
   device: GPUDevice,

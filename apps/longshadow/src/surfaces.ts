@@ -7,6 +7,8 @@ import { createSurfaceTextures, paintSurfaces } from "@vektor/shell";
 import { GROUND } from "./land/ground";
 import { PLANTS } from "./land/plants/surfaces";
 import { CLOTHES } from "./people/surfaces";
+import { HOUSE } from "./places/kit/surfaces";
+import { MACHINES } from "./wardens/surfaces";
 import { RUIN } from "./places/kit/ruin-surfaces";
 
 /** Layers that belong together, and the WGSL that paints them. */
@@ -15,11 +17,11 @@ export interface SurfaceSet {
   layers: Readonly<Record<string, number>>;
   /** See surface.wgsl in the shell. Prefix helpers, because sets may share a module. */
   wgsl: string;
-  /** A storage buffer at binding 6 for the layers that read it; only `paintSurfaces` can bind it. */
+  /** A storage buffer at binding 7 for the layers that read it; only `paintSurfaces` can bind it. */
   data?: { layers: readonly string[]; make: () => Float32Array<ArrayBuffer> };
 }
 
-const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, RUIN, PLANTS];
+const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, HOUSE, RUIN, MACHINES, PLANTS];
 /** Layers to one compute module: more compile together, but one after another. */
 const PER_JOB = 2;
 /** Pixels per side. A layer takes 2.8 MB at 512 and 11 MB at 1024. */

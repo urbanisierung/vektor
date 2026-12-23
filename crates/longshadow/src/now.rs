@@ -5,6 +5,7 @@ use crate::{
     flags::Flags,
     foes::Foes,
     held::{HeldState, Kind as Held, MAX_HELD},
+    land::march,
     light::{Light, Lights},
     plants::{self, Kind},
 };
@@ -14,6 +15,8 @@ use netplay::{
 };
 
 const NEAR: usize = 16;
+/// Among the ids of `Near`: a waterfall that stands, no held thing.
+const ICE: u16 = u16::MAX;
 
 /// The held things around one point, as they stand in this tick.
 #[derive(Clone, Debug, Default)]
@@ -36,7 +39,7 @@ impl Near {
                 continue;
             }
             let Some(solid) = held.solid(thing, i) else {
-                if thing.kind == Held::Fall && thing.holds(p + Vec3::Y) {
+                if thing.kind == Held::Fall && held.awake[i] && thing.holds(p + Vec3::Y) {
                     near.flow += thing.travel;
                 }
                 continue;
@@ -60,6 +63,19 @@ impl Near {
             near.solids[slot] = solid;
             near.ids[slot] = i as u16;
             gaps[slot] = gap;
+        }
+        for (i, stretch) in valley.streams.list.iter().enumerate() {
+            let Some(ice) = stretch.ice.filter(|_| held.runs.stands(i)) else {
+                continue;
+            };
+            for solid in ice {
+                let far = reach + solid.half.length();
+                if solid.center.distance_squared(p) < far * far && near.len < NEAR {
+                    near.solids[near.len] = solid;
+                    near.ids[near.len] = ICE;
+                    near.len += 1;
+                }
+            }
         }
         near
     }
@@ -98,6 +114,31 @@ impl<'a> Now<'a> {
         self.light.lit(self.valley, p, self.lights)
     }
 
+    /// The surface of a stream that stands here, when it covers the ground.
+    pub fn ice(&self, x: f32, z: f32) -> Option<f32> {
+        self.valley.ice(self.held, x, z)
+    }
+
+    /// Ground, or the stream that stands on it.
+    pub fn height(&self, x: f32, z: f32) -> f32 {
+        self.valley.floor(self.held, x, z)
+    }
+
+    /// Like `Land::normal`, of `height`.
+    pub fn normal(&self, x: f32, z: f32) -> Vec3 {
+        if self.ice(x, z).is_some() {
+            self.slope(x, z)
+        } else {
+            self.valley.land.normal(x, z)
+        }
+    }
+
+    /// The surface of water that moves, when it covers the ground here.
+    pub fn water(&self, x: f32, z: f32) -> Option<f32> {
+        let stands = self.ice(x, z).is_some();
+        self.valley.land.water(x, z).filter(|_| !stands)
+    }
+
     /// Walls and near held things.
     pub fn shapes(&self) -> Shapes<'a> {
         self.valley.field.shapes().with(self.near.solids())
@@ -115,7 +156,9 @@ impl<'a> Now<'a> {
     /// The held thing that solid `i` of `shapes` is.
     pub fn held_at(&self, i: usize) -> Option<u16> {
         let first = self.valley.field.shapes().solids.len();
-        i.checked_sub(first).map(|k| self.near.ids[k])
+        i.checked_sub(first)
+            .map(|k| self.near.ids[k])
+            .filter(|id| *id != ICE)
     }
 
     /// The first wall, held thing, boulder or ground along the unit vector `dir`.
@@ -157,11 +200,11 @@ impl<'a> Now<'a> {
     /// Like `Land::ray`, in steps short enough for hands and feet on a steep cliff.
     fn ground(&self, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
         if max > 3.0 {
-            return self.valley.land.ray(from, dir, max);
+            return march(from, dir, max, |x, z| self.height(x, z));
         }
         let under = |t: f32| {
             let p = from + dir * t;
-            p.y < self.valley.land.height(p.x, p.z)
+            p.y < self.height(p.x, p.z)
         };
         if under(0.0) {
             return Some(0.0);
@@ -193,9 +236,8 @@ impl<'a> Now<'a> {
     /// The ground's normal, sharper than `Land::normal`: a cliff begins where it is drawn.
     pub fn slope(&self, x: f32, z: f32) -> Vec3 {
         const E: f32 = 0.6;
-        let land = &self.valley.land;
-        let dx = land.height(x + E, z) - land.height(x - E, z);
-        let dz = land.height(x, z + E) - land.height(x, z - E);
+        let dx = self.height(x + E, z) - self.height(x - E, z);
+        let dz = self.height(x, z + E) - self.height(x, z - E);
         Vec3::new(-dx, 2.0 * E, -dz).normalize()
     }
 

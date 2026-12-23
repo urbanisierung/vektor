@@ -504,7 +504,7 @@ const REACH = 0.028;
  * The cards for the shader, one array of vec4: first (start, count) for each bin of each cell, then the
  * lists of shapes (four to a vec4; `start` counts floats), then three vec4 per shape.
  */
-export function cardData(all: readonly Card[] = cards()): Float32Array {
+export function cardData(all: readonly Card[] = cards()): Float32Array<ArrayBuffer> {
   const bins: Prim[][] = Array.from({ length: all.length * BINS * BINS }, () => []);
   const order: Prim[] = all.flat();
   for (const [cell, card] of all.entries()) {

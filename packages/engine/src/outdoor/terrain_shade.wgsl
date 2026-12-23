@@ -248,7 +248,10 @@ fn surface(in: Varying) -> Surface {
   material.emissive = vec3f(0.0);
 
   if shape.b > -1.0 {
-    soak(&base, &rough, height, shape.b);
+    // On a wall the samples lie metres apart in height: there it is wet in streaks, without an edge.
+    let wall = 1.0 - smoothstep(0.45, 0.8, geo.y);
+    let streak = noise(vec2f((in.world.x - in.world.z) * 0.9, in.world.y * 0.09));
+    soak(&base, &rough, height, mix(shape.b, min(shape.b, 0.1) - 0.75 * streak, wall));
     if shape.b > 0.0 && d < 90.0 {
       // Sharpest about a metre down.
       let sharp = smoothstep(0.02, 0.5, shape.b) * exp(-0.28 * shape.b)

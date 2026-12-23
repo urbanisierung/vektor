@@ -10,9 +10,19 @@ import {
 } from "@vektor/longshadow-wasm";
 import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
+import { createBurn } from "./burn";
+import { createGlasswater } from "./glasswater";
+import { createCorrie } from "./corrie";
+import { createHaverley } from "./haverley";
+import { createHeliographs, HILLTOPS } from "./heliographs";
+import { chooseLevels } from "./kit";
+import { createMinutes } from "./kit/minutes";
 import { createHeld } from "./kit/east";
 import { thingMatrix } from "./matrix";
 import { createNeedle } from "./needle";
+import { createSallow } from "./sallow";
+import { createStair } from "./stair";
+import { createSaltreach } from "./saltreach";
 
 const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
   [SolidKind.stone]: [0.3, 0.28, 0.25],
@@ -27,15 +37,26 @@ const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
  * Places that draw themselves, by their index in `Place`. Each gets what the simulation built, and may leave out what it
  * draws only in `update`. The others are shown as plain boxes.
  */
-const FINISHED: Readonly<Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>> = {
+export const FINISHED: Readonly<
+  Record<number, (engine: Engine, sim: Sim, valley: Valley) => Part>
+> = {
+  [Place.haverley]: createHaverley,
+  [Place.glasswater]: createGlasswater,
   [Place.needle]: createNeedle,
+  [Place.burn]: createBurn,
+  [Place.stair]: createStair,
+  [Place.sallow]: createSallow,
+  [Place.corrieWood]: createCorrie,
+  [Place.saltreach]: createSaltreach,
 };
 
-const plain = (place: number): boolean => !(place in FINISHED);
+const plain = (place: number): boolean => place !== HILLTOPS && !(place in FINISHED);
 
 /** What is built, and the held things. */
 export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   const parts = Object.values(FINISHED).map((create) => create(engine, sim, valley));
+  parts.push(createMinutes(engine, sim, valley));
+  parts.push(createHeliographs(engine, sim, valley));
   parts.push(createHeld(engine, sim, valley));
   const still = engine.createTransforms(1);
   still.write(IDENTITY);
@@ -59,6 +80,7 @@ export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   engine.addBatch({ mesh, material, transforms: moving, instances });
   return {
     update(dt, time) {
+      chooseLevels(engine);
       for (const part of parts) part.update(dt, time);
       for (let i = 0; i < count; i++) {
         // Those with a look of their own are drawn by their place; all zeros draw nothing.

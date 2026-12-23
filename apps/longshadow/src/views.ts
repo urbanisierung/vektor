@@ -20,9 +20,12 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   ice: { eye: [-104.5, 89.4, -270.5], at: [-105.6, 88.5, -271.6] },
   under: { eye: [-460, 26, 150], at: [-440, 24.5, 146] },
   beach: { eye: [-110, 5, 890], at: [-60, 0, 960] },
+  /** The yards of Haverley from the north: walls without sun. */
+  north: { eye: [-430, 50, 385], at: [-425, 47, 415] },
   above: { eye: [-700, 520, 900], at: [0, 40, 0] },
   /** The street of Sallow in its one second, and the slope over it. */
-  street: { eye: [383, 64, -102], at: [460, 72, -124] },
+  street: { eye: [398, 71, -105], at: [428, 72, -119] },
+  green: { eye: [429, 70, -110], at: [428, 78, -135] },
   sallow: { eye: [350, 100, -20], at: [450, 95, -160] },
-  needle: { eye: [-60, 95, 90], at: [0, 125, 0] },
+  needle: { eye: [-75, 112, 120], at: [0, 158, 0] },
 };

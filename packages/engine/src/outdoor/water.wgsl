@@ -41,7 +41,7 @@ struct Wet {
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
   @location(2) flow: vec2f,
-  @location(3) rim: f32, // falls: 0 at the sides
+  @location(3) rim: f32, // falls: 0 at the sides; level water: how far it is held
   @location(4) @interpolate(flat) id: u32,
 }
 
@@ -53,9 +53,14 @@ fn vs(
   @location(3) rim: f32,
   @location(4) id: u32,
 ) -> Wet {
-  let shown = waters.list[id].kind >= 0.0;
+  let kind = waters.list[id].kind;
+  let shown = kind >= 0.0;
+  // Where one stretch goes on in another, half of each: no hard line between ice and river.
+  let level = kind < 2.0;
+  let beside = waters.list[select(id, u32(rim), level)].held;
+  let edge = select(rim, 0.5 * (waters.list[id].held + beside), level);
   let clip = select(vec4f(0.0), g.view_proj * vec4f(position, 1.0), shown);
-  return Wet(clip, position, normal, flow, rim, id);
+  return Wet(clip, position, normal, flow, edge, id);
 }
 
 // ---- the land below ----
@@ -346,7 +351,7 @@ fn fs(in: Wet, @builtin(front_facing) front: bool) -> Pixel {
   let v = to_eye / away;
   let own = view_distance(in.clip.z);
   let t = water.tide;
-  let held = smoothstep(0.0, 1.0, water.held);
+  let held = smoothstep(0.0, 1.0, select(in.rim, water.held, sea));
 
   // What lies below, straight through.
   let floor_depth = depth_at(uv);
@@ -464,8 +469,10 @@ fn fs(in: Wet, @builtin(front_facing) front: bool) -> Pixel {
     above = mix(above, frosted(p, UP, v, frost, sun), frost.cover);
     share *= 1.0 - frost.cover;
   }
-  let fog = fog_at(fog_volume, uv, own);
   let covers = 1.0 - share;
+  let air = air_to(p); // what lies below has its own already
+  above = above * air.through + air.light * covers;
+  let fog = fog_at(fog_volume, uv, own);
   // At its very edge water is thinner than a film.
   let film = smoothstep(0.0, 0.035, distance(floor_at, p));
   let color = above * (1.0 - fog.a) + fog.rgb * covers + behind(at) * share;
@@ -556,6 +563,8 @@ fn fs_fall(in: Wet, @builtin(front_facing) front: bool) -> Pixel {
     above = mix(above, frosted(p, n, v, frost, sun), frost.cover * 0.9);
     share *= 1.0 - 0.9 * frost.cover;
   }
+  let air = air_to(p);
+  above = above * air.through + air.light * (1.0 - share);
   let fog = fog_at(fog_volume, uv, own);
   let color = above * (1.0 - fog.a) + fog.rgb * (1.0 - share) + behind(at) * tinted * share;
   // Its foot dissolves in the spray.

@@ -68,13 +68,21 @@ fn fill() {
         STREAMS.with_borrow_mut(|out| {
             // The lake has its own water.
             let mut first = true;
-            for b in valley.land.banks.iter().filter(|b| b.wet) {
-                if longshadow::land::shape::in_lake(b.at) {
+            for (b, part) in valley.land.banks.iter().zip(&valley.streams.of) {
+                if *part == longshadow::land::line::NONE {
                     first = true;
                     continue;
                 }
                 let begins = u8::from(first || b.first).into();
-                out.extend([b.at.x, b.at.y, b.level, b.half, b.depth, begins]);
+                out.extend([
+                    b.at.x,
+                    b.at.y,
+                    b.level,
+                    b.half,
+                    b.depth,
+                    begins,
+                    f32::from(*part),
+                ]);
                 first = false;
             }
         });
@@ -109,7 +117,7 @@ fn fill() {
             t[6] = HELD.with_borrow(|h| h.as_ptr() as u32);
             t[7] = valley.held.len() as u32;
             t[8] = STREAMS.with_borrow(|s| s.as_ptr() as u32);
-            t[9] = STREAMS.with_borrow(|s| s.len() as u32 / 6);
+            t[9] = STREAMS.with_borrow(|s| s.len() as u32 / 7);
             t[10] = PARTS.with_borrow(|p| p.as_ptr() as u32);
             t[11] = valley.parts.len() as u32;
         })
@@ -134,16 +142,15 @@ pub extern "C" fn ray(x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, max: f3
     })
 }
 
-/// Whether the sun reaches a point now, by the rule of the game. For tests of the picture.
+/// Whether the sun reaches a point now, by the rule of the game, also where it does not count (`map::quarter`).
+/// For tests of the picture.
 #[unsafe(no_mangle)]
 pub extern "C" fn sunlit(x: f32, y: f32, z: f32) -> u32 {
     with(|s| {
         let (valley, light) = (&s.client.level, s.client.game.light);
-        u32::from(light.lit(
-            valley,
-            Vec3::new(x, y, z),
-            &longshadow::light::Lights::default(),
-        ))
+        let mut sun = longshadow::light::Lights::default();
+        sun.struck = true;
+        u32::from(light.lit(valley, Vec3::new(x, y, z), &sun))
     })
 }
 

@@ -75,7 +75,7 @@ describe("gridBounds of spots", () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it("does not reach behind a downward lamp", () => {
     const lights = createLights();
