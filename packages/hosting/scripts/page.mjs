@@ -11,6 +11,11 @@ const dist = join(here, "dist");
 const given = process.env.GAME_SERVER || gameServer();
 const env = { ...process.env, PUBLIC_GAME_SERVER: given === "none" ? "" : given };
 console.log(`game server: ${given}`);
+// Each game's build adds it if it is missing. They run side by side and would get in each other's way.
+execFileSync("rustup", ["target", "add", "wasm32-unknown-unknown"], {
+  cwd: root,
+  stdio: "inherit",
+});
 execFileSync("pnpm", ["--filter", "@vektor/landing...", "run", "build"], {
   cwd: root,
   env,
