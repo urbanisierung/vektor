@@ -178,24 +178,24 @@ fn falls(land: &Land, f: &Frame, out: &mut Built) {
         2.0,
     );
     f.hold(out, upper.travel(Vec3::new(0.0, -7.0, 2.0)));
-    // The shutter: boards on a rail, two metres before the fall.
+    // The shutter: boards on a rail, to the west of the fall, where the held sun is.
     let shutter = Held::new(
         Kind::Gate,
-        Vec3::new(0.6, 16.6, -29.2),
-        Vec3::new(8.0, 11.6, 0.3),
+        Vec3::new(5.4, 17.2, -24.0),
+        Vec3::new(0.3, 13.0, 6.0),
         3.5,
     );
-    let shutter = shutter.travel(Vec3::X * 7.2).needs(SHUTTER).always();
+    let shutter = shutter.travel(Vec3::NEG_Z * 7.0).needs(SHUTTER).always();
     f.hold(out, shutter);
     out.spots.push(Spot {
-        at: f.out(Vec3::new(13.8, 11.4, -29.4)),
+        at: f.out(Vec3::new(13.8, 11.4, -31.0)),
         reach: 2.0,
         what: Use::Flag(SHUTTER),
         needs: None,
     });
     let works = part(kind::WOOD, role::WORKS);
-    for y in [10.62, 22.6] {
-        f.span(out, [-3.4, y, -29.36], [12.4, y + 0.16, -29.04], works);
+    for y in [10.52, 23.8] {
+        f.span(out, [5.24, y, -34.0], [5.56, y + 0.16, -20.6], works);
     }
     // The gallery with the bell.
     let bell = part(kind::STONE, role::BELFRY);
@@ -331,11 +331,11 @@ fn sluice(land: &Land, out: &mut Built) {
 }
 
 /// A stone as wide as the stream, stuck in the air between two walls.
-pub const CHANNEL: (f32, f32) = (262.0, -522.0);
+pub const CHANNEL: (f32, f32) = (275.0, -529.8);
 fn channel(land: &Land, out: &mut Built) {
     let (x, z) = CHANNEL;
     let y = land.water(x, z).unwrap_or(land.height(x, z));
-    let f = Frame::new(Vec3::new(x, y, z), 0.45, PLACE);
+    let f = Frame::new(Vec3::new(x, y, z), 0.5, PLACE);
     f.span(out, [-4.0, -4.0, -8.4], [4.0, 6.5, -5.4], LEDGE);
     f.span(out, [-4.0, -4.0, 5.4], [4.0, 6.5, 8.4], LEDGE);
     // Bridge over it; whoever comes down into the channel finds the stone in its shade.

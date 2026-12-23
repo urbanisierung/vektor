@@ -37,8 +37,8 @@ const SHELL: u8 = part(kind::STONE, role::SHELL);
 /// Half of the room inside, x and z.
 pub const INNER: (f32, f32) = (6.6, 8.0);
 /// Height of the hall's floor above the ground, and of its ceiling.
-pub const HALL: f32 = 118.0;
-pub const CEILING: f32 = 131.0;
+pub const HALL: f32 = 119.55;
+pub const CEILING: f32 = 132.0;
 const STAIR: f32 = 2.0;
 const BANDS: usize = 12;
 
@@ -98,23 +98,23 @@ fn shell(f: &Frame, out: &mut Built) {
         let (low, high) = (b as f32 * tall, (b + 1) as f32 * tall);
         let (ox, oz) = outer(low);
         let deep = if b == 0 { -5.0 } else { low };
-        // East, whole but for the two breaches.
-        let breach = [corner(16), corner(17)]
-            .into_iter()
-            .find(|c| c.y >= low && c.y < high);
-        if let Some(c) = breach {
+        // East, whole but for the two breaches, which are 3 m high and may reach into the next band.
+        let mut from = -oz;
+        for c in [corner(17), corner(16)] {
+            if c.y >= high || c.y + 3.0 <= low {
+                continue;
+            }
             let (z0, z1) = (c.z - 1.3, c.z + 1.3);
-            f.span(out, [ix, deep, -oz], [ox, high, z0], SHELL);
-            f.span(out, [ix, deep, z1], [ox, high, oz], SHELL);
-            if c.y - low > 0.2 {
+            f.span(out, [ix, deep, from], [ox, high, z0], SHELL);
+            if c.y > low {
                 f.span(out, [ix, deep, z0], [ox, c.y, z1], SHELL);
             }
-            if high - c.y > 3.2 {
+            if high > c.y + 3.0 {
                 f.span(out, [ix, c.y + 3.0, z0], [ox, high, z1], SHELL);
             }
-        } else {
-            f.span(out, [ix, deep, -oz], [ox, high, oz], SHELL);
+            from = z1;
         }
+        f.span(out, [ix, deep, from], [ox, high, oz], SHELL);
         // West, with the crack. Behind it stands the east wall, so the shadow stays whole.
         if let Some(c) = crack(b) {
             f.span(out, [-ox, deep, -oz], [-ix, high, c - 0.9], SHELL);
@@ -163,6 +163,15 @@ fn stair(f: &Frame, out: &mut Built) {
                 [c.x + half, c.y, c.z + half],
             );
             f.span(out, min, max, kind);
+        }
+        // What is left of the lost flights: a place to wait for the weight.
+        let left = part(kind::STONE, role::STAIR);
+        if i == 8 {
+            let (min, max) = ([4.6, c.y - 0.4, 2.7], [6.6, c.y, 6.0]);
+            f.span(out, min, max, left);
+        } else if i == 10 {
+            let (min, max) = ([-4.6, c.y - 0.4, -8.0], [-1.3, c.y, -6.0]);
+            f.span(out, min, max, left);
         }
         if i == FLIGHTS || GONE.contains(&i) {
             continue;
@@ -373,14 +382,11 @@ fn held(f: &Frame, out: &mut Built) {
     let (from, to) = (corner(8), corner(10));
     let lift = Held::new(
         Kind::Lift,
-        Vec3::new(2.9, from.y - 0.2, from.z - 0.2),
+        Vec3::new(3.0, from.y - 0.2, 4.3),
         Vec3::new(3.2, 0.4, 3.2),
         9.0,
     );
-    f.hold(
-        out,
-        lift.travel(Vec3::new(-5.8, to.y - from.y, to.z - from.z + 0.4)),
-    );
+    f.hold(out, lift.travel(Vec3::new(-5.9, to.y - from.y, -8.7)));
     // The pendulum of the works, over the shaft at the first landing.
     let c = corner(LANDINGS[0]);
     let bob = Held::new(

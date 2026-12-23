@@ -1,7 +1,7 @@
 //! Plays the puzzles of the eastern places in the real valley, with real keys.
 use longshadow::{
     Command, Valley, World, button, flags,
-    hero::{Act, Hero, facing},
+    hero::{Hero, facing},
     light::Hour,
     places::{burn, needle, sallow, stair},
 };
@@ -127,7 +127,9 @@ fn the_needle_opens_with_the_first_bell_and_is_climbed_to_the_top() {
     let lift = VALLEY
         .held
         .iter()
-        .position(|h| h.travel.length() > 10.0 && h.at.x.abs() < 5.0 && h.at.z.abs() < 9.0)
+        .position(|h| {
+            h.travel.length() > 10.0 && h.at.x.abs() < 5.0 && h.travel.y > 5.0 && h.at.z.abs() < 9.0
+        })
         .expect("the weight in the shaft");
     let on = p.world.held.pose(&VALLEY.held[lift], lift).0;
     p.go(on).lamp(true);
@@ -191,17 +193,10 @@ fn a_lamp_drops_the_rock_and_clears_the_road() {
     let rock = VALLEY.held[i];
     let mut p = Play::new(f.out(Vec3::new(sallow::HEAP.0 - 12.0, 0.0, 0.0)));
     assert!(!p.has(flags::ROAD_CLEAR));
-    // Up the hanging steps.
-    let steps: Vec<Vec3> = VALLEY.held[i + 1..i + 6]
-        .iter()
-        .map(|h| h.at + Vec3::Y * h.size.y * 0.5)
-        .collect();
-    let foot = steps[0] + (steps[0] - steps[1]).with_y(0.0) * 1.6;
-    p.put(foot.with_y(VALLEY.land.height(foot.x, foot.z)));
-    for s in &steps[..4] {
-        jump_to(&mut p, *s);
-    }
-    assert!(!p.has(flags::ROAD_CLEAR) && rock.at.y > 0.0);
+    // From the crag beside it.
+    p.put(rock.at - f.turn() * Vec3::new(0.0, 3.0, 3.6))
+        .wait(60);
+    assert!(!p.has(flags::ROAD_CLEAR));
     p.lamp(true).wait(200);
     assert!(p.has(flags::ROAD_CLEAR));
     p.wait(200);
@@ -209,22 +204,6 @@ fn a_lamp_drops_the_rock_and_clears_the_road() {
     p.lamp(false)
         .put(f.out(Vec3::new(sallow::HEAP.0 - 9.0, 1.0, 5.0)))
         .go(beyond.with_y(VALLEY.land.height(beyond.x, beyond.z)));
-}
-
-/// Runs, and jumps when the next step is higher than a knee.
-fn jump_to(p: &mut Play, to: Vec3) {
-    for t in 0..60 * 12 {
-        let d = to - p.world.hero.pos;
-        if d.with_y(0.0).length() < 0.7 && d.y.abs() < 0.4 && p.world.hero.act == Act::Ground {
-            return;
-        }
-        let mut input = p.towards(to);
-        if d.y > 0.4 && t % 40 < 14 {
-            input.buttons = button::JUMP;
-        }
-        p.step(input);
-    }
-    panic!("wanted {to}, stands at {:?}", p.world.hero);
 }
 
 #[test]
@@ -272,10 +251,11 @@ fn the_wall_is_closed_with_a_capstone_held_in_its_swing() {
     p.world.flags.set(flags::WALL_STONES, true);
     p.wait(2).press(button::USE);
     assert!(p.has(flags::WALL_LAID));
-    let cap = p.index(flags::CAPSTONE_SWINGS);
+    let capstone = |h: &longshadow::held::Held| h.look == sallow::look::CAPSTONE;
+    let cap = VALLEY.held.iter().position(capstone).expect("on its hoist");
     // It swings in the lamplight; the lamp goes out as it comes down.
     p.hour(Hour::Midnight).lamp(true);
-    assert!(p.has(flags::CAPSTONE_SWINGS), "it swings");
+    assert!(p.world.held.awake[cap], "it swings");
     for _ in 0..400 {
         p.step(Input::default());
         let done = f32::from(p.world.held.progress[cap]) / 65535.0;
@@ -292,7 +272,7 @@ fn the_wall_is_closed_with_a_capstone_held_in_its_swing() {
     p.press(button::USE);
     assert!(p.has(flags::WALL_GAP));
     p.lamp(true).wait(60);
-    assert!(!p.has(flags::CAPSTONE_SWINGS), "it stays");
+    assert!(!p.world.held.awake[cap], "it stays");
 }
 
 #[test]
@@ -396,6 +376,13 @@ fn midnight_is_reached_by_two_mirrors() {
                 ..Input::default()
             });
             if p.world.held.awake[lit] {
+                // On to its middle.
+                (0..5).for_each(|_| {
+                    p.step(Input {
+                        buttons: button::USE,
+                        ..Input::default()
+                    });
+                });
                 return;
             }
         }
@@ -406,7 +393,7 @@ fn midnight_is_reached_by_two_mirrors() {
     p.put(VALLEY.held[two].at + Vec3::new(0.6, -1.2, 0.5));
     turn(&mut p, two, weight.1);
     p.wait(400);
-    assert!(p.world.held.progress[weight.0] > 60000, "the grate is up");
+    assert!(p.world.held.progress[weight.0] > 60000, "the grate is down");
     p.put((bell + (Vec3::new(632.0, bell.y, 401.0) - bell) * 0.35).with_y(bell.y - 1.9));
     p.go(bell.with_y(bell.y - 1.9) + (Vec3::new(632.0, bell.y, 401.0) - bell).normalize() * 0.8);
     p.strike();

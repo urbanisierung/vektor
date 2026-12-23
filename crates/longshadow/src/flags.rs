@@ -43,8 +43,6 @@ pub const TARN_TO_BURN: u16 = 227;
 pub const WALL_GAP: u16 = 232;
 /// Sallow: what fills the gap lies there; the capstone is still missing.
 pub const WALL_LAID: u16 = 233;
-/// Sallow: on while the capstone swings on its hoist.
-pub const CAPSTONE_SWINGS: u16 = 234;
 /// Sallow, all three from moment to moment: she has a lamp to hang, there is something to fill the gap with, and the
 /// capstone hangs still where it belongs.
 pub const LAMP_AT_HAND: u16 = 235;

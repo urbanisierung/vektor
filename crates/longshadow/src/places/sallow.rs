@@ -34,6 +34,18 @@ pub mod role {
     pub const RAIL: u8 = 10;
     pub const ROPE: u8 = 11;
     pub const WASH: u8 = 12;
+    pub const CRAG: u8 = 13;
+}
+
+/// `Held::look` of what this place draws itself: `EastLook` in packages/longshadow-wasm.
+pub mod look {
+    pub const PLANKS: u8 = 72;
+    pub const HEAP: u8 = 73;
+    pub const HANGING: u8 = 74;
+    pub const MILK: u8 = 75;
+    pub const SLIDE: u8 = 76;
+    pub const FILL: u8 = 77;
+    pub const CAPSTONE: u8 = 78;
 }
 
 /// The direction of the shadow: x runs along the street away from the Needle, z across it to the south.
@@ -316,18 +328,16 @@ fn heap(land: &Land, f: &Frame, out: &mut Built) {
     let y = ground(x, z);
     let rock = Held::new(
         Kind::Rock,
-        Vec3::new(x, y + 12.0, z - 1.0),
+        Vec3::new(x, y + 7.6, z - 2.0),
         Vec3::new(5.4, 4.6, 5.0),
         1.4,
     );
-    f.hold(out, rock.travel(Vec3::NEG_Y * 10.2).sets(flags::ROAD_CLEAR));
-    // Smaller ones hang beside it: a way up, for whoever comes without a lamp.
-    for i in 0..5 {
-        let t = i as f32;
-        let at = Vec3::new(x + 5.0 - 0.3 * t, y + 1.6 + 2.0 * t, z - 8.0 + 1.3 * t);
-        let step = Held::new(Kind::Rock, at, Vec3::new(2.0, 1.2, 1.9), 1.0);
-        f.hold(out, step.yaw(t).travel(Vec3::NEG_Y * (at.y - y)));
-    }
+    f.hold(out, rock.travel(Vec3::NEG_Y * 6.0).sets(flags::ROAD_CLEAR));
+    // A crag beside the road, for whoever wants to hold a lamp up to it.
+    let crag = part(kind::STONE, role::CRAG);
+    let g = f.inner(Vec3::new(x + 1.0, y, z - 7.4), 0.4);
+    g.span(out, [-3.6, -3.0, -3.4], [3.4, 3.2, 3.0], crag);
+    g.span(out, [-2.6, 3.2, -3.0], [2.8, 4.4, 2.2], crag);
 }
 
 /// The front of the slope, which hangs in the air. Each goes to where it will lie when the hour has gone on.
@@ -422,15 +432,15 @@ fn wall_gap(land: &Land, f: &Frame, out: &mut Built) {
     f.hold(out, fill);
     let cap = Held::new(
         Kind::Lift,
-        Vec3::new(x, y + 6.6, z),
+        Vec3::new(x, y + 6.0, z),
         Vec3::new(2.4, 0.9, 1.7),
         2.4,
     );
     f.hold(
         out,
-        cap.travel(Vec3::NEG_Y * 3.45)
+        cap.travel(Vec3::NEG_Y * 2.85)
             .needs(flags::WALL_LAID)
-            .sets(flags::CAPSTONE_SWINGS),
+            .look(look::CAPSTONE),
     );
     for (what, needs) in [
         (flags::WALL_LAID, flags::WALL_READY),
@@ -457,10 +467,7 @@ pub fn step(valley: &Valley, held: &HeldState, foes: &Foes, flags: &mut Flags) {
         flags.set(flags::WALL_LAID, false);
     }
     // The capstone hangs where it belongs, and still.
-    let cap = valley
-        .held
-        .iter()
-        .position(|h| h.sets == Some(flags::CAPSTONE_SWINGS));
+    let cap = valley.held.iter().position(|h| h.look == look::CAPSTONE);
     let sits = cap.is_some_and(|i| {
         flags.get(flags::WALL_LAID)
             && !held.awake[i]

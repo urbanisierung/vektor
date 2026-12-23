@@ -164,7 +164,7 @@ fn cistern(out: &mut Built) {
         4.0,
     );
     let weight = g.hold(out, weight);
-    g.hold(out, grate.travel(Vec3::Y * 5.0).by(weight));
+    g.hold(out, grate.travel(Vec3::NEG_Y * 5.3).by(weight));
     out.bells.push(Bell {
         at: g.out(Vec3::new(0.0, y + 2.0, -r + 1.6)),
         reach: 1.1,
