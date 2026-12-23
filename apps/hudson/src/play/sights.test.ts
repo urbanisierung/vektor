@@ -8,7 +8,7 @@ test("the places agree with the map's own tall buildings", () => {
 });
 
 test("the World Trade Center is named, never a sight to find", () => {
-  expect(QUIET_SIGHTS.map((s) => s.id).sort()).toEqual(["memorial", "one-world-trade"]);
+  expect(QUIET_SIGHTS.map((s) => s.id).toSorted()).toEqual(["memorial", "one-world-trade"]);
   expect(SIGHTS.filter((s) => QUIET_SIGHTS.includes(s))).toEqual([]);
 });
 
