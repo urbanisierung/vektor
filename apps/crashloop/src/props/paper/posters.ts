@@ -1,6 +1,7 @@
 /** Posters, stickers and mug prints: a picture from the composer and words set around it. */
 import { pick } from "../random";
 import type { Ctx, Drawing, Random } from "../types";
+import { age, type Art, sheetOf } from "./art/kit";
 import { compose } from "./figures/compose";
 import { ellipse, HUE, INK, PAPER_WHITE, Pen, type Pt, rrect } from "./figures/ink";
 import { block, type TextStyle } from "./figures/type";
@@ -278,47 +279,39 @@ const LAYOUTS: Record<PosterLayout, (s: Sheet) => void> = {
   },
 };
 
-/** Paper that has hung on a wall for a while. */
-function age(c: Ctx, random: Random): void {
-  c.fillStyle = "rgba(236,214,160,0.1)";
-  c.fillRect(0, 0, W, H);
-  const sun = c.createLinearGradient(0, 0, W, H);
-  sun.addColorStop(0, "rgba(255,252,235,0.14)");
-  sun.addColorStop(0.55, "rgba(255,252,235,0)");
-  sun.addColorStop(1, "rgba(60,40,20,0.1)");
-  c.fillStyle = sun;
-  c.fillRect(0, 0, W, H);
-  // Folded twice: each crease has a lit and a shaded side.
-  for (const [x, y, w, h] of [
-    [0, H / 2, W, 1.4],
-    [W / 2, 0, 1.4, H],
-  ] as const) {
-    c.fillStyle = "rgba(255,255,255,0.28)";
-    c.fillRect(x, y, w, h);
-    c.fillStyle = "rgba(40,25,10,0.14)";
-    c.fillRect(x + (w < h ? 1.4 : 0), y + (w < h ? 0 : 1.4), w, h);
-  }
-  for (let i = 0; i < 700; i++) {
-    c.fillStyle = random() < 0.5 ? "rgba(90,60,30,0.14)" : "rgba(255,255,255,0.2)";
-    c.fillRect(random() * W, random() * H, 1, 1);
-  }
+/** The drawing of a piece of bespoke art, with the words of its prop. */
+export function artwork(art: Art, text: string): Drawing {
+  const { width, height, density, paint } = art;
+  return {
+    width,
+    height,
+    density: density ?? 1.2,
+    paint(c, r) {
+      c.save();
+      paint?.(sheetOf(c, r, text, width, height));
+      if (art.aged ?? width === W) age(c, r, width, height);
+      c.restore();
+    },
+  };
 }
 
-/** A poster for the wall; `picture` is a description for the composer. */
+/** A poster for the wall: its own art, or a layout with a composed `picture`. */
 export function poster(
   text: string,
-  picture: string,
+  picture: string | undefined,
   random: Random,
+  art?: Art,
   layout: PosterLayout = layoutOf(text, random),
 ): Drawing {
+  if (art?.paint) return artwork(art, text);
   return {
     width: W,
     height: H,
     density: 1.2,
     paint(c, r) {
       c.save();
-      LAYOUTS[layout]({ c, random: r, pen: new Pen(c, r, 3), text, picture });
-      age(c, r);
+      LAYOUTS[layout]({ c, random: r, pen: new Pen(c, r, 3), text, picture: picture ?? "" });
+      age(c, r, W, H);
       c.restore();
     },
   };
@@ -336,7 +329,13 @@ const SHAPES: Record<string, (inset: number) => Pt[]> = {
 const GROUNDS = ["#ffd45c", "#9fd4e0", "#f6a6bb", "#b9dd92", "#c6b4e6", "#ffb27a"];
 
 /** A die-cut sticker; outside its shape it is transparent. */
-export function sticker(text: string, picture: string, random: Random): Drawing {
+export function sticker(
+  text: string,
+  picture: string | undefined,
+  random: Random,
+  art?: Art,
+): Drawing {
+  if (art?.paint) return artwork(art, text);
   const shape = pick(random, Object.keys(SHAPES));
   const ground = pick(random, GROUNDS);
   return {
@@ -352,7 +351,12 @@ export function sticker(text: string, picture: string, random: Random): Drawing 
       // Round and hexagon are narrow at the bottom: their words stand higher.
       const low = shape === "square";
       const h = text ? (low ? 52 : 47) : 62;
-      compose(c, picture, { x: 35 - h / 2, y: text ? (low ? 2 : 3) : 5, width: h, height: h }, r);
+      compose(
+        c,
+        picture ?? "",
+        { x: 35 - h / 2, y: text ? (low ? 2 : 3) : 5, width: h, height: h },
+        r,
+      );
       if (text)
         block(c, text.toUpperCase(), low ? 9 : 12, low ? 46 : 42, low ? 52 : 46, low ? 17 : 14, {
           weight: 900,
@@ -369,14 +373,20 @@ export function sticker(text: string, picture: string, random: Random): Drawing 
 }
 
 /** The wrap-around print of a mug: the motif faces front at x = 120, the rest is left clear. */
-export function mugPrint(text: string, picture: string, _random: Random): Drawing {
+export function mugPrint(
+  text: string,
+  picture: string | undefined,
+  _random: Random,
+  art?: Art,
+): Drawing {
+  if (art?.paint) return artwork(art, text);
   return {
     width: 240,
     height: 85,
     density: 1.6,
     paint(c, r) {
       const h = text ? 70 : 80;
-      compose(c, picture, { x: 120 - h / 2, y: text ? 0 : 2, width: h, height: h }, r);
+      compose(c, picture ?? "", { x: 120 - h / 2, y: text ? 0 : 2, width: h, height: h }, r);
       if (text)
         block(c, text, 81, 61, 78, 23, {
           weight: 900,
@@ -394,11 +404,7 @@ const POSTERS: readonly [PosterLayout, string, string][] = [
     "PATIENCE: The DNS change will propagate. So will your retirement.",
     "a skeleton waiting at a desk",
   ],
-  [
-    "meme",
-    "one does simply edit prod|with kubectl edit, at 5 pm, on a Friday",
-    "a smug cat on a keyboard",
-  ],
+  ["meme", "kubectl edit in prod|at 5 pm, on a Friday", "a smug cat on a keyboard"],
   ["propaganda", "COMRADE! | Label your resources before they label you", "a toaster saluting"],
   ["minimal", "It's not DNS. There is no way it's DNS. It was DNS.", "a crying duck"],
   [
@@ -434,7 +440,7 @@ const STICKERS: readonly [string, string][] = [
 ];
 const MUGS: readonly [string, string][] = [
   ["DON'T DEPLOY BEFORE COFFEE", "a sleeping toaster"],
-  ["this is fine-grained access control", "a calm dog"],
+  ["fine-grained access control, coarse coffee", "a calm toaster"],
   ["World's Okayest SRE", "a sweating person"],
   ["MEETING SURVIVOR", "a skeleton"],
 ];
@@ -449,7 +455,7 @@ const fixed =
 export const POSTER_SAMPLES: Readonly<Record<string, Drawing>> = Object.fromEntries([
   ...POSTERS.map(([layout, text, pic], i) => [
     `poster-${layout}`,
-    poster(text, pic, fixed(i), layout),
+    poster(text, pic, fixed(i), undefined, layout),
   ]),
   ...STICKERS.map(([text, pic], i) => [named("sticker", i), sticker(text, pic, fixed(i))]),
   ...MUGS.map(([text, pic], i) => [named("mugprint", i), mugPrint(text, pic, fixed(i))]),

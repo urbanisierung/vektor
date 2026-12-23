@@ -42,9 +42,8 @@ export interface Scene {
   place?: Place;
   /** The place is on fire. */
   burning?: boolean;
-  /** Quoted words that somebody says, or that stand below. */
+  /** Quoted words that somebody says. */
   said?: string;
-  caption?: string;
   /** Words that a set-up writes into itself: slices, options, stages. */
   labels: string[];
   panels: Scene[];
@@ -69,12 +68,6 @@ const RELATIONS: readonly (readonly [RegExp, Kind])[] = [
   ],
   [/\b(next to|beside|and|with|near)\b/, "beside"],
 ];
-
-const STOP = new Set(
-  "a an the of in on at to and or is are be it its this that with while for by as from into very some his her their our your my about who which".split(
-    " ",
-  ),
-);
 
 const words = (text: string): string[] => text.match(/[a-z0-9'-]+|[,.;:]/g) ?? [];
 const singular = (w: string): string[] => [
@@ -264,15 +257,6 @@ function cast(tokens: readonly string[]): Pick<Scene, "actors" | "relations"> {
   };
 }
 
-/** The words worth keeping when nothing else is understood. */
-export function keywords(text: string): string {
-  const kept = text.split(/\s+/).filter((w) => !STOP.has(w.toLowerCase().replace(/\W/g, "")));
-  return kept
-    .slice(0, 8)
-    .join(" ")
-    .replace(/[.,;:]+$/, "");
-}
-
 export function understand(description: string, deeper = true): Scene {
   const text = String(description ?? "")
     .slice(0, 600)
@@ -336,8 +320,6 @@ export function understand(description: string, deeper = true): Scene {
       .map((w) => POSE_OF.get(w))
       .find(Boolean);
     actors.push({ name: "toaster", count: 1, mood: mood ?? "surprised", ...(pose && { pose }) });
-    const rest = keywords(plain);
-    if (rest) scene.caption = rest;
   }
   return scene;
 }

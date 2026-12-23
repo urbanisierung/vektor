@@ -5,7 +5,6 @@ import { figure } from "./library";
 import { type Box, scenery } from "./scenery";
 import { card, part, SETUPS, type Stage } from "./setups";
 import { flame } from "./tech";
-import { block } from "./type";
 import { type Actor, type Scene, understand } from "./understand";
 
 export { understand } from "./understand";
@@ -128,13 +127,7 @@ function arrange(s: Stage, scene: Scene, floor: number): Placed[] {
 function tableau(s: Stage, scene: Scene): void {
   const { box, pen, u } = s;
   const speech = scene.said;
-  const under = scene.caption;
-  const floor = scenery(
-    pen,
-    part(box, 0, 0, 1, under ? 0.84 : 1),
-    scene.place,
-    scene.burning ?? false,
-  );
+  const floor = scenery(pen, box, scene.place, scene.burning ?? false);
   const stageTop = speech ? box.height * 0.27 : 0;
   const inner: Box = {
     x: box.x,
@@ -190,10 +183,6 @@ function tableau(s: Stage, scene: Scene): void {
       pen.w * 0.7,
       INK,
     );
-  }
-  if (under) {
-    const b = part(box, 0.02, 0.85, 0.96, 0.14);
-    block(pen.c, under, b.x, b.y, b.width, b.height, { max: 9 * u, weight: 800 });
   }
 }
 

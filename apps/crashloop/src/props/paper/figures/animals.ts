@@ -166,20 +166,7 @@ export const dog: Figure = (pen, { mood, pose, color }) => {
   pen.form(ellipse(50, 37, 5, 3.6), "#2b2430", { flat: true });
   pen.form(rrect(34, 53, 32, 5, 2), HUE.red);
   pen.form(ellipse(50, 61, 4, 4), HUE.yellow);
-  // The dog of the famous calm: hat and mug come with the mood.
-  if (mood === "calm") {
-    pen.form(
-      smooth([
-        [36, 14],
-        [38, 3],
-        [62, 3],
-        [64, 14],
-      ]),
-      "#6c5a48",
-    );
-    pen.form(ellipse(50, 14, 23, 4), "#6c5a48");
-  }
-  if (pose === "hold" || mood === "calm") pen.form(rrect(70, 66, 12, 14, 2), HUE.blue);
+  if (pose === "hold") pen.form(rrect(70, 66, 12, 14, 2), HUE.blue);
 };
 
 export const duck: Figure = (pen, { mood, color }) => {

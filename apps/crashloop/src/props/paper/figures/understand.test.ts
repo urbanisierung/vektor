@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { setting } from "./type";
-import { keywords, understand } from "./understand";
+import { understand } from "./understand";
 
 const names = (d: string) => understand(d).actors.map((a) => a.name);
 const kinds = (d: string) => understand(d).relations.map((r) => r.kind);
@@ -93,12 +93,10 @@ describe("understand", () => {
   it("keeps the apostrophe inside a quote", () => {
     expect(understand("a duck saying 'it's always DNS'").said).toBe("it's always DNS");
   });
-  it("falls back to the mascot and the words", () => {
+  it("falls back to the mascot alone", () => {
     const s = understand("quarterly synergy alignment");
     expect(s.actors[0]!.name).toBe("toaster");
-    expect(s.caption).toBe("quarterly synergy alignment");
     expect(understand("").actors).toHaveLength(1);
-    expect(keywords("the joy of a YAML indent")).toBe("joy YAML indent");
   });
 });
 

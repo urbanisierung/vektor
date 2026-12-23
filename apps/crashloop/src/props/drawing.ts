@@ -1,5 +1,6 @@
 /** Which drawing a prop of the packs gets. */
 import type { Page, Prop } from "@vektor/incidents";
+import { artFor } from "./paper/art";
 import { letter, type LetterKind, postit, sign, whiteboard } from "./paper/papers";
 import { mugPrint, poster, sticker } from "./paper/posters";
 import { screen } from "./paper/screens";
@@ -28,11 +29,11 @@ export function drawingOf({ id, kind, text = "", picture }: Prop): Drawing | nul
     case "whiteboard":
       return whiteboard(text, picture, random);
     case "poster":
-      return poster(text, picture, random);
+      return poster(text, picture, random, artFor(id));
     case "sticker":
-      return sticker(text, picture, random);
+      return sticker(text, picture, random, artFor(id));
     case "mug":
-      return mugPrint(text, picture, random);
+      return mugPrint(text, picture, random, artFor(id));
     case "screen":
       return screen(text, picture, random);
     default:

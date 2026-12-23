@@ -34,7 +34,7 @@ const SCENES = [
   "three crying pods next to a burning database",
   "pie chart of: meetings, meetings about meetings, YAML, actual work",
   "toaster rejects reading the docs, likes restarting the pod",
-  "before: a calm dog in the office. after: a panicking dog in a burning office",
+  "before: a calm toaster in the office. after: a panicking toaster in a burning office",
   "expanding brain: kubectl get, kubectl describe, kubectl logs, asking Grandma",
   "a tower that rests on one tiny block: all of production, a bash script by Kevin",
   "sweating over two buttons: 'deploy on Friday' and 'explain why not'",
