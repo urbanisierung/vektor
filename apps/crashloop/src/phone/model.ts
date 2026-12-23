@@ -59,6 +59,10 @@ export function peopleOrder(
     .map((person) => person.id);
 }
 
+/** Where the phone opens: the messenger, unless the pager has an incident to offer. */
+export const restingTab = (offering: boolean): "crumbs" | "pager" =>
+  offering ? "pager" : "crumbs";
+
 const two = (value: number): string => String(value).padStart(2, "0");
 
 export function clockText(seconds: number): string {

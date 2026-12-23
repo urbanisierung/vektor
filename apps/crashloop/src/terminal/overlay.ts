@@ -44,6 +44,8 @@ export interface OverlayEvents {
   /** Something was written on a screen. */
   written(id: TerminalId): void;
   ran(id: TerminalId, line: string): void;
+  /** A command was not allowed. */
+  forbidden(): void;
 }
 
 interface Machine {
@@ -133,7 +135,16 @@ export function createOverlay(
       run: {
         value(line: string, io?: TerminalIo) {
           if (line.trim()) on.ran(id, line);
-          return terminal.run(line, io);
+          return terminal.run(
+            line,
+            io && {
+              ...io,
+              write(fd, text) {
+                if (text.includes("Forbidden")) on.forbidden();
+                io.write(fd, text);
+              },
+            },
+          );
         },
       },
     });

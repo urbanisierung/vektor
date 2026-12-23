@@ -105,6 +105,8 @@ describe("results", () => {
     const lines = starLines({ hints: 2, commands: 99, par: 4, seconds: 1, harmed: ["a/b"] });
     expect(lines.map((l) => l.won)).toEqual([true, false, false, false]);
     expect(lines[1]!.reason).toContain("2 hints");
+    const none = starLines({ hints: 0, commands: 1, par: 4, seconds: 1, harmed: [] })[1]!;
+    expect(none.reason).toContain("hint");
   });
   it("has twelve ranks, the best for four stars at tier five", () => {
     expect(RANKS).toHaveLength(12);

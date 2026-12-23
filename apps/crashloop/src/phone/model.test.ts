@@ -11,6 +11,7 @@ import {
   peopleOrder,
   readingTime,
   replies,
+  restingTab,
   unreadIn,
 } from "./model";
 
@@ -129,4 +130,8 @@ describe("alarm", () => {
     alarm.start();
     expect(vi.getTimerCount()).toBe(1);
   });
+});
+
+test("the phone rests on the messenger unless the pager offers something", () => {
+  expect([restingTab(false), restingTab(true)]).toEqual(["crumbs", "pager"]);
 });

@@ -21,6 +21,7 @@ import { closer, presentIn } from "./props/present";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
 import { loadContent, problemOf, problemsOf } from "./story/content";
+import { whoGrants } from "./story/forbidden";
 import { load, store } from "./story/store";
 import { createOverlay } from "./terminal/overlay";
 import { createScreens } from "./terminal/screens";
@@ -188,6 +189,18 @@ export async function create(
   });
 
   // --- terminals -----------------------------------------------------------------------------------
+  /** Problems in which the player was told whom to ask. */
+  const told = new Set<string>();
+  const forbidden = (): void => {
+    const { view } = hud;
+    if (view?.phase !== "broken") return;
+    const problem = problemOf(content, view);
+    const who = whoGrants(problem, view.talks);
+    if (!problem || !who || told.has(problem.id)) return;
+    told.add(problem.id);
+    const name = content.characters.get(who)?.name.split(" ")[0] ?? who;
+    hud.quest.say(`Forbidden. ${name} can change that. On the phone (F2).`);
+  };
   const leave = (): void => {
     if (!atScreen) return;
     atScreen = false;
@@ -207,6 +220,7 @@ export async function create(
       heard.kubectl++;
       if (/\b(kubectl|k)\b.*\bpods?\b/.test(line)) hud.did("pods");
     },
+    forbidden,
   });
   const screens = createScreens(engine, overlay.rows);
 

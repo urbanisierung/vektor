@@ -17,6 +17,7 @@ import {
   peopleOrder,
   readingTime,
   replies,
+  restingTab,
   unreadIn,
 } from "./model";
 import "./phone.css";
@@ -542,7 +543,7 @@ export function createPhone(
         renderPager();
         alarm.start();
         if (!visible) {
-          toPager();
+          tab = restingTab(offered() !== undefined);
           toast("page", pagerIcon(), `PAGE · ${nameOf(said.who)}`, said.text, toPager);
         }
       } else if (said.via === "call" || said.via === "speaker") {
@@ -589,11 +590,14 @@ export function createPhone(
       }
       if (view.offer === offer) return;
       offer = view.offer;
-      if (offer === null) dismissed = null;
+      if (offer === null) {
+        dismissed = null;
+        tab = restingTab(false);
+      }
       toasts.querySelector(".phone-toast-offer")?.remove();
       renderOffer();
       const incident = offered();
-      if (!incident) return;
+      if (!incident) return renderAll();
       if (!pages) out.sound("pager");
       // Unless somebody is in the middle of a talk.
       if (!visible || !chat) toPager();

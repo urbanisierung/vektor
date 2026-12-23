@@ -35,7 +35,7 @@ export function starLines(score: Score): StarLine[] {
     starLine(
       "No hints",
       score.hints === 0,
-      "You asked nobody. They noticed.",
+      "Not one hint. The hint button feels ignored.",
       `${count(score.hints, "hint")} asked for. No shame. A little paper.`,
     ),
     starLine(

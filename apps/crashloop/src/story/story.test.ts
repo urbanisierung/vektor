@@ -50,11 +50,12 @@ async function shift(save?: Save, content = contentOf([EXAMPLE])) {
   const client = createClient(page, save ? { save } : {});
   client.pause(true); // time passes only in `pass`
   const lines: Said[] = [];
+  const typists = new Set<string>();
   let view!: StoryView;
   client.onStory({
     view: (v) => (view = v),
     said: (line) => lines.push(line),
-    typing() {},
+    typing: (who, on) => void (on ? typists.add(who) : typists.delete(who)),
   });
   await client.ready;
   const pass = async (seconds: number): Promise<void> => {
@@ -89,7 +90,7 @@ async function shift(save?: Save, content = contentOf([EXAMPLE])) {
       await type(what.type, (text) => what.replace.reduce((t, [a, b]) => t.replace(a, b), text));
     else await type(what.type);
   };
-  return { client, lines, pass, until, type, act, view: () => view };
+  return { client, lines, typists, pass, until, type, act, view: () => view };
 }
 
 test("the example can be played from the pager to the postmortem", async () => {
@@ -118,6 +119,15 @@ test("the example can be played from the pager to the postmortem", async () => {
   expect(starsOf(score)).toBe(4);
   expect(s.view().save.current).toBeNull();
 }, 120_000);
+
+test("whoever starts to type says it or stops", async () => {
+  const s = await shift();
+  s.client.deed({ type: "choose", incident: incident.id });
+  await s.until((v) => v.phase === "broken");
+  // Long enough for all the chatter.
+  await s.pass(150);
+  expect([...s.typists]).toEqual([]);
+});
 
 test("hints count, a reset breaks it again, leaving makes it whole", async () => {
   const s = await shift();

@@ -23,6 +23,11 @@
 .at-screen > :is(.quest-layer, .lesson-line) {
   visibility: hidden;
 }
+/* But a thought is had there, too. */
+.at-screen .quest-thought {
+  visibility: visible;
+  z-index: 25;
+}
 
 .label {
   position: fixed;

@@ -107,8 +107,8 @@ export class Story {
   private offer: string | null = null;
   /** Seconds played. The time of day is the cluster's. */
   private now = 0;
-  /** `talk`: goes on when a problem is solved. */
-  private queue: { at: number; run(): void; talk: boolean }[] = [];
+  /** `talk`: goes on when a problem is solved. `typist`: whose dots this line takes away. */
+  private queue: { at: number; run(): void; talk: boolean; typist?: string }[] = [];
   private numbers = 0;
   /** Rises when the world or the problem changes, so that late answers are dropped. */
   private epoch = 0;
@@ -432,7 +432,10 @@ export class Story {
     this.phase = phase;
     this.rush = this.gap = 0;
     this.offer = null;
-    if (phase === "solved") this.queue = this.queue.filter((q) => q.talk);
+    const kept = phase === "solved" ? this.queue.filter((q) => q.talk) : [];
+    for (const q of this.queue)
+      if (q.typist && !kept.includes(q)) this.options.typing(q.typist, false);
+    if (phase === "solved") this.queue = kept;
     else {
       this.queue = [];
       for (const { busy, talk } of this.talks.values())
@@ -444,9 +447,10 @@ export class Story {
 
   // --- people ----------------------------------------------------------------------------------
 
-  private at(at: number, run: () => void, talk = false): void {
+  private at(at: number, run: () => void, talk = false, typist?: string): void {
     const place = this.queue.findIndex((q) => q.at > at);
-    this.queue.splice(place < 0 ? this.queue.length : place, 0, { at, run, talk });
+    const next = { at, run, talk, ...(typist && { typist }) };
+    this.queue.splice(place < 0 ? this.queue.length : place, 0, next);
   }
 
   private emit(line: Omit<Said, "n" | "clock">): void {
@@ -460,13 +464,15 @@ export class Story {
       const { who, text, via = "chat", channel = "incidents" } = line;
       if (i > 0) at += line.after ?? GAP;
       const chat = via === "chat";
-      if (chat) this.at(Math.max(this.now, at - TYPING), () => this.options.typing(who, true));
+      // A line that is said at once has no time for dots: they would come after it, and stay.
+      if (chat && at > this.now)
+        this.at(Math.max(this.now, at - TYPING), () => this.options.typing(who, true));
       const say = (): void => {
         if (chat) this.options.typing(who, false);
         this.emit({ who, text, via, ...(chat && { channel }) });
       };
       if (at <= this.now) say();
-      else this.at(at, say);
+      else this.at(at, say, false, chat ? who : undefined);
     }
     return at;
   }
