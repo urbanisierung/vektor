@@ -176,3 +176,18 @@ pub extern "C" fn restore(len: usize) -> u32 {
         1
     })
 }
+
+/// What a plain fighter would press now against warden `i`, as the two words of `set_input`, the first one low. For the
+/// script that plays the whole game; the page never asks.
+#[unsafe(no_mangle)]
+pub extern "C" fn fight(i: u32, tick: u32) -> u64 {
+    with(|s| {
+        let (valley, world) = (&s.client.level, &s.client.game);
+        let i = (i as usize).min(longshadow::foes::MAX_FOES - 1);
+        let input = longshadow::foes::bot::fight(world, valley, i, 1.0, tick);
+        let low = u32::from(input.x as u8)
+            | u32::from(input.y as u8) << 8
+            | u32::from(input.buttons) << 16;
+        u64::from(low) | u64::from(input.yaw) << 32
+    })
+}
