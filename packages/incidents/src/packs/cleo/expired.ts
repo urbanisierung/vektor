@@ -635,7 +635,7 @@ export const EXPIRED: Incident = {
       pages: ["date-old-paper"],
       hints: [
         "The new certificate exists. You can hold it in your hand. So who is still showing people the old one?",
-        "Compare the dates in the Secret `loaf-webhook-tls` with the AGE of the operator's pod. Which was there first?",
+        "Ask Priya to let you into `loaf-system`. Then compare the dates in the Secret `loaf-webhook-tls` with the AGE of the operator's pod. Which was there first?",
         "The process read the file at its start and never again. `kubectl rollout restart deployment loaf-operator -n loaf-system`.",
       ],
       access: [{ role: "edit", namespace: "loaf-system" }],
@@ -646,9 +646,9 @@ export const EXPIRED: Incident = {
           options: [
             {
               id: "old-paper",
-              say: "Priya, the secret is new, the operator is older than the secret. It still holds the old certificate. Can I restart it?",
+              say: "Priya, the robot shows a certificate that died at midnight. May I look in its secret? If the one in there is newer than the robot, I'd like to restart it.",
               reply: [
-                "you worked that out from two timestamps?",
+                "you want to compare two timestamps? before you delete anything?",
                 "edit in loaf-system. also do you want my job. brb",
               ],
               delay: 5,
