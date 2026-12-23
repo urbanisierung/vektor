@@ -4,10 +4,12 @@ import { decode } from "../store/defaults";
 import { isActive } from "../control/pods";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
+import { quantity } from "../util/quantity";
+import { attach, type Disk, File, type Medium } from "./disk";
 import { fieldRef } from "./env";
 
 type Files = Record<string, string>;
-export type Disk = Record<string, unknown>;
+export type { Disk };
 
 export interface Volume {
   files?: Files;
@@ -25,7 +27,10 @@ export class MountError extends Error {
 /** All disks of the cluster. They outlive pods; a deleted PersistentVolume takes its data along. */
 export class Disks {
   private readonly disks = new Map<string, Disk>();
-  constructor(store: Store) {
+  /** The file system of a node, for what lies on it. */
+  readonly node: (name: string) => Medium;
+  constructor(store: Store, node: (name: string) => Medium) {
+    this.node = node;
     store.listen(({ type, kind, object }) => {
       if (type === "DELETED" && kind.singular === "persistentvolume")
         this.disks.delete(object.metadata.name);
@@ -103,7 +108,25 @@ function fromClaim(store: Store, disks: Disks, pod: Manifest, name: string): Dis
         "FailedAttachVolume",
       );
   }
-  return disks.of(volume.metadata.name);
+  // The file system grows when the claim says so, not when the volume does.
+  const id = volume.metadata.name;
+  return attach(disks.of(id), {
+    reserved: 0.05,
+    size() {
+      const now = store.get("persistentvolume", "", id);
+      const ref = now?.["spec"].claimRef;
+      const own = ref && store.get("persistentvolumeclaim", ref.namespace, ref.name);
+      return quantity(own?.["status"]?.capacity?.storage ?? now?.["spec"].capacity.storage);
+    },
+  });
+}
+
+/** An emptyDir lies on the node, or in its memory. */
+function scratch(disks: Disks, pod: Manifest, source: Json): Disk {
+  const node = disks.node(pod["spec"].nodeName);
+  if (source.medium !== "Memory") return attach({}, node);
+  const size = (): number => quantity(source.sizeLimit) || 8 * 2 ** 30;
+  return attach({}, { size });
 }
 
 /** Throws a `MountError` while something is missing. */
@@ -115,8 +138,12 @@ export function mount(store: Store, disks: Disks, pod: Manifest, v: Json): Volum
     if (v.downwardAPI) return { files: downward(pod, v.downwardAPI) };
     if (v.persistentVolumeClaim)
       return { disk: fromClaim(store, disks, pod, v.persistentVolumeClaim.claimName) };
-    if (v.hostPath) return { disk: disks.of(`${pod["spec"].nodeName}:${v.hostPath.path}`) };
-    return { disk: {} };
+    const { nodeName } = pod["spec"];
+    if (v.hostPath)
+      return {
+        disk: attach(disks.of(`${nodeName}:${v.hostPath.path}`), disks.node(nodeName)),
+      };
+    return { disk: scratch(disks, pod, v.emptyDir ?? {}) };
   } catch (error) {
     if (error instanceof MountError) throw error;
     throw new MountError(
@@ -125,7 +152,7 @@ export function mount(store: Store, disks: Disks, pod: Manifest, v: Json): Volum
   }
 }
 
-interface Point {
+export interface Point {
   path: string;
   volume: Volume;
   /** One file of the volume, as it was when the container started. */
@@ -157,7 +184,7 @@ export class Mounts {
       if (!path.startsWith(`${at}/`)) continue;
       const name = path.slice(at.length + 1);
       const found = volume.files ? volume.files[name] : volume.disk?.[name];
-      if (found !== undefined) return typeof found === "string" ? found : JSON.stringify(found);
+      if (found !== undefined) return text(found);
     }
     return undefined;
   }
@@ -167,15 +194,26 @@ export class Mounts {
     return this.points.find((p) => p.path === at)?.volume.disk;
   }
 
+  /** The mount that holds `path`: the deepest one. */
+  holds(path: string): Point | undefined {
+    return this.points
+      .filter((p) => path === p.path || path.startsWith(`${p.path}/`))
+      .toSorted((a, b) => b.path.length - a.path.length)[0];
+  }
+
   /** All paths, for `ls`. */
   paths(): string[] {
     return this.points.flatMap(({ path, volume, single }) =>
       single === undefined
-        ? [
-            `${path}/`,
-            ...Object.keys(volume.files ?? volume.disk ?? {}).map((name) => `${path}/${name}`),
-          ]
+        ? [`${path}/`, ...names(volume.files ?? volume.disk ?? {}).map((n) => `${path}/${n}`)]
         : [path],
     );
   }
 }
+
+const text = (found: unknown): string =>
+  typeof found === "string" ? found : found instanceof File ? found.text : JSON.stringify(found);
+
+/** What programs keep in objects is not a file of its own. */
+export const names = (disk: Disk): string[] =>
+  Object.keys(disk).filter((n) => typeof disk[n] !== "object" || disk[n] instanceof File);

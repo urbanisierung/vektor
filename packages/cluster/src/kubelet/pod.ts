@@ -6,6 +6,7 @@ import { equal, type Json } from "../util/json";
 import { hash } from "../util/random";
 import { iso } from "../util/time";
 import { Slot, type Surroundings } from "./container";
+import { filled } from "./disk";
 import { type Disks, mount, MountError, type Volume } from "./volumes";
 
 const RETRY = 5;
@@ -48,6 +49,16 @@ export class Worker {
 
   get running(): Slot[] {
     return this.slots.filter((s) => s.process);
+  }
+
+  /** Bytes on the node's disk: emptyDirs and what the containers wrote. */
+  ephemeral(): number {
+    let sum = 0;
+    for (const v of this.pod["spec"].volumes ?? [])
+      if (v.emptyDir && v.emptyDir.medium !== "Memory")
+        sum += filled(this.volumes.get(v.name)?.disk ?? {});
+    for (const s of this.slots) sum += s.process ? filled(s.process.root) : 0;
+    return sum;
   }
 
   /** The store has a new version of the pod. */

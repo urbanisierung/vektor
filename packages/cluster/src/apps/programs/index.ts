@@ -3,8 +3,10 @@ import type { Process, Usual } from "../../kubelet/process";
 import type { Output } from "../../api";
 import { iso } from "../../util/time";
 import { err, out } from "../lib";
-import { cat, df, grep, head, ls, ps, tail } from "./files";
+import { dd, df, du, fallocate, rm, touch, truncate } from "./disk";
+import { cat, grep, head, ls, ps, tail } from "./files";
 import { curl, nc, nslookup, wget } from "./net";
+import { glob } from "./paths";
 import { split, words } from "./words";
 
 const env: Usual = (c) =>
@@ -40,7 +42,8 @@ function pipeline(c: Process, line: string, stdin: string): Output {
   let result = out(stdin);
   let stderr = "";
   for (const part of split(line, /^\|/)) {
-    const argv = words(part.replaceAll(/\s*2>\s*(&1|\/dev\/null)/g, ""), c.env);
+    const typed = words(part.replaceAll(/\s*2>\s*(&1|\/dev\/null)/g, ""), c.env);
+    const argv = typed.flatMap((w) => glob(c, w));
     result = runIn(c, argv, result.stdout);
     stderr += result.stderr;
   }
@@ -70,9 +73,12 @@ export const USUAL: Record<string, Usual> = {
   curl,
   date: (c) =>
     out(`${new Date(iso(c.now)).toUTCString().replace(/,/, "").replace("GMT", "UTC")}\n`),
+  dd,
   df,
+  du,
   echo: (_c, args) => out(args[0] === "-n" ? args.slice(1).join(" ") : `${args.join(" ")}\n`),
   env,
+  fallocate,
   false: () => out("", 1),
   grep,
   head,
@@ -89,11 +95,14 @@ export const USUAL: Record<string, Usual> = {
   },
   ps,
   pwd: () => out("/\n"),
+  rm,
   sh,
   // The game does not wait; a container that only sleeps does: see `toolbox.ts`.
   sleep: () => out(""),
   tail,
+  touch,
   true: () => out(""),
+  truncate,
   uname: (_c, args) => out(args.length ? "Linux 6.18.4-talos x86_64 GNU/Linux\n" : "Linux\n"),
   wget,
   which: (c, args) => {

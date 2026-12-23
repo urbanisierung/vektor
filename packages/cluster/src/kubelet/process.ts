@@ -1,9 +1,10 @@
 /** One run of a container: what an `App` gets as its `Container`. */
-import type { App, Container, Manifest, Message, Output, Reply } from "../api";
+import type { App, Container, DiskSpace, Manifest, Message, Output, Reply } from "../api";
 import type { Resolved } from "../network/network";
 import type { Json } from "../util/json";
+import { attach, type Disk, File, spaceOf } from "./disk";
 import { Log } from "./logs";
-import { type Disk, Mounts, type Volume } from "./volumes";
+import { Mounts, type Volume } from "./volumes";
 
 /** What a process needs from the world around it. */
 export interface World {
@@ -12,6 +13,8 @@ export interface World {
   dial(host: string, port: number, message: Message): Reply;
   resolve(host: string): Resolved;
   api: Container["api"];
+  /** The writable layer of a container, on the node's disk. */
+  root(): Disk;
 }
 
 export class Process implements Container {
@@ -25,6 +28,8 @@ export class Process implements Container {
   readonly memory: Record<string, unknown> = {};
   readonly output = new Log();
   readonly mounts: Mounts;
+  /** Files outside of all volumes, by their path without the first slash. Lost at a restart. */
+  readonly root: Disk;
   readonly startedAt: number;
   readonly api: Container["api"];
   exitCode: number | undefined;
@@ -53,6 +58,7 @@ export class Process implements Container {
     this.args = start.args;
     this.env = start.env;
     this.mounts = new Mounts(spec, volumes);
+    this.root = world.root();
     this.startedAt = world.now();
     this.api = world.api;
     this.usage = usage;
@@ -69,7 +75,13 @@ export class Process implements Container {
   }
 
   file(path: string): string | undefined {
+    const own = this.root[path.slice(1)];
+    if (own instanceof File) return own.text;
     return this.mounts.read(path);
+  }
+  space(path: string): DiskSpace | undefined {
+    const disk = this.mounts.disk(path);
+    return disk && spaceOf(disk);
   }
   disk(path: string): Disk | undefined {
     return this.mounts.disk(path);
