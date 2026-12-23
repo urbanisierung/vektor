@@ -13,7 +13,7 @@ runGame({
   views: VIEWS,
   tier: () => null,
   create,
-  // `?shot=...&place=5&hour=3&lamp`
+  // `?shot=...&place=5&hour=3&lamp&moves=300,1;20,1,-90,1`: before the still, ticks, forward, yaw in degrees and buttons.
   stage: (sim, params) => {
     const valley = openValley(sim);
     const n = (key: string, or: number) => Number(params.get(key) ?? or);
@@ -28,5 +28,11 @@ runGame({
       valley.command(CommandKind.putFoe, bits);
     }
     if (hour > 0) for (let i = 0; i < 200; i++) sim.step();
+    if (params.has("lamp")) valley.command(CommandKind.lamp, 1);
+    for (const move of params.get("moves")?.split(";") ?? []) {
+      const [ticks = 0, y = 0, yaw = 0, buttons = 0] = move.split(",").map(Number);
+      sim.setControls({ x: 0, y, yaw: (yaw * Math.PI) / 180, pitch: 0, buttons });
+      for (let i = 0; i < ticks; i++) sim.step();
+    }
   },
 });

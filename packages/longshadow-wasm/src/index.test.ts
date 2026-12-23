@@ -70,6 +70,15 @@ test("both sides know the same flags", async () => {
   expect(Object.fromEntries(found)).toEqual(Flag);
 });
 
+test("both sides know the same parts", async () => {
+  const rust = await readFile(file("../../../crates/longshadow/src/places/kit.rs"), "utf8");
+  const found = [...rust.matchAll(/pub const (\w+): u8 = (\d+);/g)].map((m) => [
+    m[1]!.toLowerCase(),
+    Number(m[2]),
+  ]);
+  expect(PartKind).toMatchObject(Object.fromEntries(found));
+});
+
 test("both sides know the same moves", async () => {
   const rust = await readFile(file("../../../crates/longshadow/src/foes/kinds.rs"), "utf8");
   const table = rust.slice(rust.indexOf("pub const MOVES"));
@@ -78,15 +87,6 @@ test("both sides know the same moves", async () => {
   );
   const names = [...rust.matchAll(/pub const (\w+): u8 = \d+;/g)].map((m) => m[1]!.toLowerCase());
   expect(Object.fromEntries(names.map((name, i) => [name, found[i]]))).toEqual(MOVES);
-});
-
-test("both sides know the same parts", async () => {
-  const rust = await readFile(file("../../../crates/longshadow/src/places/kit.rs"), "utf8");
-  const found = [...rust.matchAll(/pub const (\w+): u8 = (\d+);/g)].map((m) => [
-    m[1]!.toLowerCase(),
-    Number(m[2]),
-  ]);
-  expect(PartKind).toMatchObject(Object.fromEntries(found));
 });
 
 test("the browser computes the same bits as native code", async () => {

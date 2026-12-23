@@ -141,10 +141,10 @@ pub struct Valley {
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
-    pub camps: Vec<Camp>,
-    pub arenas: [Option<Arena>; 6],
     pub zones: Vec<Zone>,
     pub parts: Vec<Part>,
+    pub camps: Vec<Camp>,
+    pub arenas: [Option<Arena>; 6],
 }
 
 impl Valley {
@@ -158,10 +158,10 @@ impl Valley {
             lamps: built.lamps,
             bells: built.bells,
             spots: built.spots,
-            camps: built.camps,
-            arenas: built.arenas,
             zones: built.zones,
             parts: built.parts,
+            camps: built.camps,
+            arenas: built.arenas,
             land,
             plants,
         }

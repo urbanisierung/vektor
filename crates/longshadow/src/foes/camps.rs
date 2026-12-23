@@ -77,7 +77,7 @@ pub fn country(land: &Land) -> Vec<Camp> {
         near.iter().all(|(x, z)| stands(land, c.x + x, c.z + z))
     };
     let moved = |c: &Camp| {
-        let round = (0..200).map(|i| {
+        let round = (0..700).map(|i| {
             let i = i as f32;
             let (sin, cos) = sin_cos(i * 2.4);
             let far = 3.2 * crate::maths::sqrt(i);

@@ -51,6 +51,8 @@ touch give it angles as the mouse does.
 - **Breath without a gauge:** `Hero.breath` 0..1; with a fifth left her grip slips once (`HeroBit.slips`, `CueKind.slip`), again only after 40 % was back.
 - **Page:** all in `packages/longshadow-wasm/src/index.ts`. Set lamp, planted parasol (its canopy turns to the sun), charge, offer of the use key, lock. A beam: from
   the thing along its turn, `valley.ray` for its end, while `awake`. The camera's `yaw` goes into the controls, so that a lock steers.
+- Stills in motion: `shot=own&place=4&moves=420,1,330,2;360,1,330;1,0,330,1;20,0,150;1,1,150,128;400,1,150&yaw=150&y=1&ticks=60&settle=4` climbs a cliff and glides away;
+  each move is ticks, forward, yaw, buttons. `look=` turns the camera alone, `lamp` lights the lamp. `camera.valley.test.ts` takes the camera through the real valley.
 - Keys until `play` has its own: left mouse strikes, right guards, F lamp (hold: set down, with guard: throw), R parasol, Q lock, C dodge, E use.
 - `cargo run --release -p longshadow --example cross [from] [to]`: a plain bot goes from place to place, all 56 ways in 3 s. `TRACE=1`, `JOLTS=1` print more.
   `tests/yard/mod.rs` is a flat yard to try moves and things in.
