@@ -73,7 +73,7 @@ answers 503 and Grandma phones. Customers: `loaf-grandma` (one toaster, everybod
 in another meeting; `marvin` junior, enthusiastic, deployed on Friday; `ute` finance, asks what a node costs;
 `gertrud` Grandma, customer; `chad` CEO, read about AI on a plane; `botty` the chat bot, useless and proud.
 
-**Running gags:** the last donut (promised replacement 13 months ago), node-5 next to the coffee machine,
+**Running gags:** the last donut (replacement promised 13 months ago by "M.": never say who that is, Dario tells it), node-5 next to the coffee machine,
 the toastmaster-2000 in `legacy` that nobody may touch, Kevin, the password post-its, "it is always DNS",
 days since the last incident: 0.
 
