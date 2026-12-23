@@ -35,12 +35,15 @@ import {
   isCube,
   spotBasis,
 } from "./shadowplan";
+import { type Sight } from "./sight";
 import vertexShader from "./vertex.wgsl?raw";
 
 /** Soft shadow taps per tier: filter, blocker search. */
 const TAPS = { low: [1, 0], medium: [4, 4], high: [6, 5], ultra: [10, 8] } as const;
 /** Views of static maps drawn in one frame. */
 const STATIC_VIEWS = 240;
+/** The same once every light in sight has its map: the others get theirs ahead of time. */
+const SPARE_VIEWS = 24;
 const DYNAMIC_LIGHTS = 24;
 /** The dynamic atlas is this many cells wide: a cube face is one. */
 const DYNAMIC_CELLS = 16;
@@ -125,6 +128,7 @@ export function createShadows(
   camera: Camera,
   box: Float32Array,
   stats: Stats,
+  sight: Sight,
 ) {
   const { device } = ctx;
   const { staticSide, dynamicSide } = resources;
@@ -356,18 +360,22 @@ export function createShadows(
     if (faceSize === 0 || (waiting && !allocateAll())) layOut();
   };
 
-  /** Nearest to the camera first, until the frame's views are used up. */
+  /** Those in sight and then the nearest to the camera first, until the frame's views are used up. */
   const drawStatic = (): void => {
     let n = 0;
+    let urgent = 0;
     for (let l = 0; l < lights.count; l++) {
       if (!dirty[l]) continue;
       const o = l * LIGHT_FLOATS;
       const d = lights.data;
-      const far = Math.hypot(
-        d[o]! - camera.position[0]!,
-        d[o + 1]! - camera.position[1]!,
-        d[o + 2]! - camera.position[2]!,
-      );
+      if (sight.lit[l]) urgent++;
+      const far =
+        (sight.lit[l] ? 0 : 1e6) +
+        Math.hypot(
+          d[o]! - camera.position[0]!,
+          d[o + 1]! - camera.position[1]!,
+          d[o + 2]! - camera.position[2]!,
+        );
       let at = n++;
       while (at > 0 && distance[queue[at - 1]!]! > far) {
         queue[at] = queue[at - 1]!;
@@ -382,7 +390,8 @@ export function createShadows(
     for (; done < n; done++) {
       const l = queue[done]!;
       const map = held[l]!;
-      if (fixed.count + (map === Map.cube ? 6 : 1) > STATIC_VIEWS) break;
+      const most = done < urgent ? STATIC_VIEWS : SPARE_VIEWS;
+      if (fixed.count + (map === Map.cube ? 6 : 1) > most) break;
       const slot = HEADER_WORDS + l * SLOT_WORDS;
       const size = map === Map.cube ? faceSize : 2 * faceSize;
       const shape = lights.data[l * LIGHT_FLOATS + 11]!;
@@ -401,7 +410,7 @@ export function createShadows(
     // Each batch, or cells would keep the bits of maps since redrawn while the queue drains.
     if (done > 0) api.visibilityDirty = true;
     // A probe captured before every map is there would keep the light that leaks through floors.
-    scene.holdProbes(done < n);
+    scene.holdProbes(done < urgent);
   };
 
   // --- dynamic maps -----------------------------------------------------------------------------
@@ -415,7 +424,7 @@ export function createShadows(
     for (let l = 0; l < MAX_LIGHTS; l++) header[HEADER_WORDS + l * SLOT_WORDS + 1] = 0;
     cells.reset();
     dynamic.count = 0;
-    selection.update(lights, camera.position, camera.target);
+    selection.update(lights, camera.position, camera.target, sight.shown);
     for (let i = 0; i < selection.count; i++) {
       const l = selection.chosen[i]!;
       const o = l * LIGHT_FLOATS;

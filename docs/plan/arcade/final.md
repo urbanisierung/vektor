@@ -12,7 +12,9 @@ Starts when the other six are merged into `integration/arcade`.
    repeated. Then budgets, memory (Deck 9 uses 471 MB of textures on `high`), download size.
 5. Docker image, the hosting on Cloudflare and Fly.io (one process for all games: check CPU with 16 mixed rooms), README,
    `docs/agents/project.md`, AGENTS files, changelog.
-6. All checks. Then the pull request as Adam decided: into PR 1, or one PR of its own into `main`.
+6. All checks. Then the pull request as Adam decided: by default into PR 1 (merge
+   `claude/project-thread-zp86mw` in, push, tell the thread "Finish Deck 9 and open the PR", which merges
+   it), otherwise one PR of its own into `main`.
 
 If time is left: Deck 9's own prediction and room (`crates/sim/src/predict.rs`, `protocol.rs`,
 `crates/server/src/room.rs`) could move onto `crates/netplay`, whose envelope and clock logic came from

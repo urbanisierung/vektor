@@ -162,6 +162,13 @@ fn gather(p: vec3f) -> Lamps {
   var out: Lamps;
   out.key_index = 0xffffffffu;
   out.tint_index = 0xfffffffeu;
+  if day.sun_on > 0.0 {
+    let s = sun_light(p);
+    out.total = s.radiance;
+    out.key = s.radiance;
+    out.key_dir = s.to_light;
+    out.key_score = dot(s.radiance, vec3f(0.2126, 0.7152, 0.0722));
+  }
   let list = lights_near(p);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);

@@ -62,5 +62,7 @@ describe("batch flags", () => {
     expect(batchFlags(true, 1, true, false)).toBe(visible | opaque | castsShadow);
     expect(batchFlags(true, 0.5, false, false)).toBe(visible | transparent);
     expect(batchFlags(false, 1, false, true)).toBe(opaque | BatchFlag.static);
+    // The room sits above the flags, plus one: 0 is no room.
+    expect(batchFlags(true, 1, false, false, 31)).toBe((32 << 8) | visible | opaque);
   });
 });

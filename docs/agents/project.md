@@ -26,3 +26,9 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Modes: rules and tuning in `crates/sim/src/mode.rs`, texts in `apps/client/src/game/modes.ts`. A server room
   plays one mode, `/ws?mode=king`. Balance: `cargo run --release -p sim --example bots 1 6 12 2` (skill, cars,
   matches, mode). Still: `shot=chase&mode=2&opponents=5&ticks=3060`. Whole match: `play out/ 2 escape`.
+- Parkour Tag (`crates/tag`): `level.rs`, `movement.rs` (all tuning at the top), `rules.rs`, `bot.rs`, `nav.rs`. After a
+  change to the level or the movement run `cargo run --release -p tag --example nav`: it runs every way between the
+  places in `nav.rs` and writes `nav_links.rs`. Balance: `... --example bots [mode] [runners] [matches] [skill, 9 mixed]`.
+- Parkour Tag on screen (`apps/tag`): `look/sheets.ts` lays panels of concrete over the level's boxes, `look/paint.wgsl` paints them,
+  `look/courtyard.ts` adds glass, beams, windows, ivy, lamps; `runners/` animates by code; `feel/`, `game/`. Views in `views.ts`;
+  `shot=runner&wall&y=1&yaw=90&ticks=5&settle=5` or `shot=own&wall&...` put the player on a wall. Match: `pnpm --filter @vektor/tag play out/`.

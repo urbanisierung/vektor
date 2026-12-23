@@ -8,6 +8,12 @@ const KEY = 0.034;
 // Only part of the difference is made up, so dark places stay dark.
 const STRENGTH = 0.6;
 const RANGE = vec2f(0.6, 1.8);
+// By day: sunlit concrete lands in the upper middle, and the eye follows further into the shade.
+const DAY_KEY = 0.75;
+const DAY_STRENGTH = 0.6;
+const DAY_RANGE = vec2f(0.3, 4.5);
+// A camera that moved further than this in one frame, in metres, was placed anew: no slow change.
+const DAY_JUMP = 3.0;
 // Samples over the picture; that level is blurred far wider than their spacing.
 const SAMPLES = vec2u(16u, 9u);
 // Per second: the eye takes longer to open than to close.
@@ -28,8 +34,14 @@ fn main() {
     total += weight;
   }
   let average = exp2(sum / total) * g.exposure;
-  let goal = clamp(pow(KEY / max(average, 1e-5), STRENGTH), RANGE.x, RANGE.y);
-  if adapted == 0.0 {
+  var goal = clamp(pow(KEY / max(average, 1e-5), STRENGTH), RANGE.x, RANGE.y);
+  var snap = adapted == 0.0;
+  if day.sun_on > 0.0 || day.sky > 0.0 {
+    goal = clamp(pow(DAY_KEY / max(average, 1e-5), DAY_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
+    let moved = g.prev_view_proj * vec4f(g.camera, 1.0);
+    snap = snap || length(vec3f(moved.x / g.proj[0].x, moved.y / g.proj[1].y, moved.w)) > DAY_JUMP;
+  }
+  if snap {
     adapted = goal;
   } else {
     let speed = select(DARKEN, BRIGHTEN, goal > adapted);

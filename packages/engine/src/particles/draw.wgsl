@@ -150,7 +150,7 @@ fn puff_fs(in: Puff) -> Blended {
   let tdir = in.tdir / max(length(in.tdir), 1e-4);
   let key = in.key.rgb * scatter(n, l, view_ray, thin) * (0.08 + 0.92 * in.key.a) * shade * (0.3 + 0.7 * shade);
   let tint = in.tint * scatter(n, tdir, view_ray, thin) * (0.5 + 0.5 * in.key.a) * 1.8;
-  let around = (in.fill.rgb * 0.16 + g.ambient * (1.0 + 0.8 * n.y)) * mix(0.2, 1.0, in.fill.a * in.fill.a);
+  let around = (in.fill.rgb * 0.16 + ambient_light(n) * (1.0 + 0.8 * n.y)) * mix(0.2, 1.0, in.fill.a * in.fill.a);
   var color = (key * 0.9 + tint * 0.65 + around * 0.8) * cavity;
   color *= select(vec3f(0.97, 0.98, 1.0), vec3f(1.8, 2.0, 2.3), KIND == 2u);
   let haze = fog_here(in.clip, in.distance);
@@ -216,7 +216,7 @@ fn spray_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> S
   let t = p.age / p.life;
   let forward = pow(saturate(dot(normalize(pos - g.camera), p.ldir)), 6.0);
   let lamps = p.light * (0.3 + 2.5 * forward) + p.tint * 0.7 + p.fill * 0.15;
-  let color = (lamps + g.ambient + vec3f(0.07, 0.09, 0.12)) * (0.12 + 0.8 * h.x * h.x) * (1.0 - t * t) * flying;
+  let color = (lamps + ambient_light(vec3f(0.0, 1.0, 0.0)) + vec3f(0.07, 0.09, 0.12)) * (0.12 + 0.8 * h.x * h.x) * (1.0 - t * t) * flying;
   return streak(v % 6u, pos, pos - vel * min(0.035, p.age), 0.001 + 0.0018 * h.y, color, 0.12);
 }
 

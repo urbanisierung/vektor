@@ -2,14 +2,25 @@
 //! Plan: docs/plan/arcade/tag-sim.md.
 #![no_std]
 
+#[cfg(test)]
+extern crate std;
+
+pub mod bot;
+mod cues;
 pub mod draw;
 pub mod level;
 pub mod movement;
+pub mod nav;
+mod nav_links;
+pub mod rules;
+
+pub use cues::cue;
 
 use movement::Runner;
 use netplay::{
-    Cues, DT, Game, Input, MAX_SEATS, Reader, TICK_HZ, Turn, Who, Writer, glam::Vec3, solid,
+    Cues, Game, Input, MAX_SEATS, Reader, TICK_HZ, Turn, Who, Writer, glam::Vec3, solid,
 };
+use rules::{COUNTDOWN_TICKS, NOBODY, RESULTS_TICKS, SAFE_TICKS};
 
 /// The level holds at most this many solids.
 pub const MAX_SOLIDS: usize = 512;
@@ -56,42 +67,53 @@ pub struct Tag {
     pub hunters: u8,
     /// Ticks as It, or ticks survived.
     pub scores: [u16; MAX_SEATS],
+    /// Decides spawns and hunters.
+    pub seed: u32,
+    /// The number of the match.
+    pub round: u16,
+    /// Of the last `step`.
+    pub tick: u32,
+    /// Bit per seat, in the results.
+    pub winners: u8,
+    /// Who may not be tagged back, for `safe_ticks` more; `NOBODY`.
+    pub safe: u8,
+    pub safe_ticks: u8,
+    /// Per seat, who last tagged it in this match; `NOBODY`, also for the burnt.
+    pub tagged_by: [u8; MAX_SEATS],
 }
 
 impl Game for Tag {
-    const VERSION: u16 = 1;
+    const VERSION: u16 = 4;
     const SEATS: usize = MAX_SEATS;
     const FILL: usize = 4;
     type Level = Solids;
-    type Bots = ();
+    type Bots = bot::Bots;
 
     fn level() -> Solids {
         level::courtyard()
     }
 
-    /// `options`: the `Mode` to play.
-    fn new(_seed: u32, options: u32) -> Self {
+    /// `options`: the `Mode` of the first match.
+    fn new(seed: u32, options: u32) -> Self {
         Self {
-            phase: Phase::Playing,
-            mode: if options == 1 {
+            mode: if options & 1 == 1 {
                 Mode::Lava
             } else {
                 Mode::HotPotato
             },
-            ticks_left: ROUND_TICKS,
-            hunters: 1,
+            seed,
+            safe: NOBODY,
+            tagged_by: [NOBODY; MAX_SEATS],
             ..Self::default()
         }
     }
 
     fn join(&mut self, _level: &Solids, seat: usize) {
-        self.runners[seat] = Runner::at(level::spawn(seat));
-        self.scores[seat] = 0;
+        self.enter(seat);
     }
 
     fn leave(&mut self, seat: usize) {
-        self.runners[seat] = Runner::default();
-        self.hunters &= !(1 << seat);
+        self.quit(seat);
     }
 
     fn seated(&self, seat: usize) -> bool {
@@ -101,22 +123,29 @@ impl Game for Tag {
     fn step(&mut self, level: &Solids, turn: &Turn<'_, Self>) {
         for (seat, input) in turn.inputs.iter().enumerate() {
             if self.seated(seat) {
-                self.predict(level, seat, *input, turn.tick);
+                self.run_seat(level, seat, *input, turn.tick);
             }
         }
-        self.ticks_left = self.ticks_left.saturating_sub(1);
+        self.tick = turn.tick;
+        self.rules(level, turn);
     }
 
-    fn predict(&mut self, level: &Solids, seat: usize, input: Input, _tick: u32) {
-        self.runners[seat].step(level, input, DT);
+    fn predict(&mut self, level: &Solids, seat: usize, input: Input, tick: u32) {
+        self.run_seat(level, seat, input, tick);
     }
 
     fn write(&self, _base: Option<&Self>, w: &mut Writer<'_>) {
         w.u8(self.phase as u8);
         w.u8(self.mode as u8);
         w.u32(self.ticks_left);
-        w.u8(self.hunters);
-        let mask = (0..MAX_SEATS).fold(0, |m, i| m | (u8::from(self.seated(i)) << i));
+        w.u32(self.seed);
+        w.u16(self.round);
+        w.u32(self.tick);
+        for v in [self.hunters, self.winners, self.safe, self.safe_ticks] {
+            w.u8(v);
+        }
+        w.bytes(&self.tagged_by);
+        let mask = self.taken();
         w.u8(mask);
         for seat in (0..MAX_SEATS).filter(|i| mask & (1 << i) != 0) {
             w.u16(self.scores[seat]);
@@ -139,30 +168,47 @@ impl Game for Tag {
                 _ => return None,
             },
             ticks_left: r.u32()?,
+            seed: r.u32()?,
+            round: r.u16()?,
+            tick: r.u32()?,
             hunters: r.u8()?,
+            winners: r.u8()?,
+            safe: r.u8()?,
+            safe_ticks: r.u8()?,
+            tagged_by: r.take()?,
             ..Self::default()
         };
         let mask = r.u8()?;
         for seat in (0..MAX_SEATS).filter(|i| mask & (1 << i) != 0) {
             game.scores[seat] = r.u16()?;
             game.runners[seat] = Runner::read(r)?;
+            if game.runners[seat].grace > movement::GRACE_TICKS {
+                return None;
+            }
         }
-        Some(game)
+        let ticks = match game.phase {
+            Phase::Lobby => 0..=0,
+            Phase::Countdown => 1..=COUNTDOWN_TICKS,
+            Phase::Playing => 1..=ROUND_TICKS,
+            Phase::Results => 1..=RESULTS_TICKS,
+        };
+        let seat = |s: u8| s == NOBODY || usize::from(s) < MAX_SEATS;
+        let fine = ticks.contains(&game.ticks_left)
+            && game.hunters & !mask == 0
+            && game.winners & !mask == 0
+            && (game.winners == 0 || game.phase == Phase::Results)
+            && seat(game.safe)
+            && game.safe_ticks <= SAFE_TICKS
+            && game.tagged_by.iter().all(|s| seat(*s));
+        fine.then_some(game)
     }
 
     fn pos(&self, seat: usize) -> Vec3 {
         self.runners[seat].pos
     }
 
-    /// Runs in circles until the workstream gives the bots a head.
-    fn drive(&self, _level: &Solids, _bots: &mut (), seat: usize, _skill: u32) -> Input {
-        Input {
-            y: 127,
-            yaw: (self.ticks_left as u16)
-                .wrapping_mul(200)
-                .wrapping_add(seat as u16 * 8000),
-            ..Input::default()
-        }
+    fn drive(&self, level: &Solids, bots: &mut bot::Bots, seat: usize, skill: u32) -> Input {
+        self.think(level, bots, seat, skill)
     }
 
     fn bot_name(seat: usize) -> &'static str {
@@ -171,7 +217,9 @@ impl Game for Tag {
         ][seat % 8]
     }
 
-    fn cues(_old: &Self, _new: &Self, _who: Who, _out: &mut Cues) {}
+    fn cues(old: &Self, new: &Self, who: Who, out: &mut Cues) {
+        cues::cues(old, new, who, out);
+    }
 }
 
 #[cfg(test)]

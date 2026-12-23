@@ -113,7 +113,7 @@ fn main(
   let block_half = 2.0 * g.grid_cell + 0.001;
   let block_centre = g.grid_min + (vec3f(block) * 4.0 + 2.0) * g.grid_cell;
   for (var i = thread; i < g.light_count; i += 64u) {
-    if any(lights[i].color > vec3f(0.0)) && reaches(lights[i], block_centre, block_half) {
+    if any(lights[i].color > vec3f(0.0)) && lights[i].unseen == 0.0 && reaches(lights[i], block_centre, block_half) {
       atomicOr(&near_block[i >> 5u], 1u << (i & 31u));
     }
   }
