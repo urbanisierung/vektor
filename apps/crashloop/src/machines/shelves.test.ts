@@ -64,6 +64,7 @@ test("healthy: every object stands on the shelf of its namespace with the pods t
     "console-config",
     "accounts-db-admin",
     "console-secrets",
+    "console-tls",
     "registry-pull",
   ]);
   const config = shelf[0]!;

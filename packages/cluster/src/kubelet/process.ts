@@ -4,6 +4,7 @@ import type { Resolved } from "../network/network";
 import type { Json } from "../util/json";
 import { type Disk, File, spaceOf } from "./disk";
 import { Log } from "./logs";
+import type { Telemetry } from "./observe";
 import { Mounts, type Volume } from "./volumes";
 
 /** What a process needs from the world around it. */
@@ -17,6 +18,8 @@ export interface World {
   catalog(): Map<string, string[]>;
   /** The writable layer of a container, on the node's disk. */
   root(): Disk;
+  /** For the programs of the monitoring. */
+  observe(): Telemetry;
 }
 
 export class Process implements Container {
@@ -104,6 +107,10 @@ export class Process implements Container {
   /** For the registry. */
   catalog(): Map<string, string[]> {
     return this.world.catalog();
+  }
+  /** For Prometheus and Loki. */
+  observe(): Telemetry {
+    return this.world.observe();
   }
   /** For `nslookup`. */
   resolve(host: string): Resolved {

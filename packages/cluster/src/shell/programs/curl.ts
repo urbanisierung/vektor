@@ -1,6 +1,9 @@
 import type { Builtin } from "../types";
 import { options } from "./args";
 import { address } from "./dns";
+import { stamp } from "./openssl";
+import { readCertificate } from "./pem";
+import { peerProblem, trustedBy } from "../../network/tls";
 
 const REASONS: Record<number, string> = {
   200: "OK",
@@ -28,21 +31,30 @@ const LONG: Record<string, string> = {
   "--write-out": "-w",
 };
 
+const MORE = `More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the webpage mentioned above.
+`;
+
 /** `-H` and `--resolve` may come several times, so they are taken out before the other options. */
 function repeated(args: readonly string[]) {
   const headers: Record<string, string> = {};
   const resolve: string[] = [];
+  let cacert: string | undefined;
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = LONG[args[i]!] ?? args[i]!;
     if (arg === "--resolve") resolve.push(args[++i] ?? "");
+    else if (arg === "--cacert") cacert = args[++i] ?? "";
     else if (arg === "-H") {
       const header = args[++i] ?? "";
       const colon = header.indexOf(":");
       if (colon > 0) headers[header.slice(0, colon).toLowerCase()] = header.slice(colon + 1).trim();
     } else rest.push(arg);
   }
-  return { headers, resolve, rest };
+  return { headers, resolve, cacert, rest };
 }
 
 const statusLine = (status: number) => `HTTP/1.1 ${status} ${REASONS[status] ?? ""}`;
@@ -107,7 +119,14 @@ export const curl: Builtin = (args, context) => {
   };
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host);
   const forwarded = local ? context.shell.forwards.get(port) : undefined;
+  let ca: string | undefined;
+  if (given.cacert !== undefined) {
+    ca = context.file(given.cacert) ?? undefined;
+    if (ca === undefined) return fail(77, `error setting certificate file: ${given.cacert}`);
+  }
   const message = {
+    ...(tls && { tls: true, insecure: flags.has("k") }),
+    ...(ca !== undefined && { ca }),
     protocol: "http",
     method,
     path,
@@ -141,16 +160,39 @@ export const curl: Builtin = (args, context) => {
         );
       case "reset":
         return fail(56, "Recv failure: Connection reset by peer");
-      case "tls":
-        return fail(60, `SSL certificate problem: ${reply.detail ?? "certificate has expired"}`);
+      case "tls": {
+        fail(60, reply.detail ?? "SSL certificate problem: certificate has expired");
+        if (!silent) context.write(2, MORE);
+        return 60;
+      }
     }
   }
   const received = Object.entries(reply.headers ?? {}).map(([k, v]) => `${k}: ${v}`);
-  if (tls)
-    verbose(
-      `* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384\n* Server certificate:\n*  subject: CN=${host}\n` +
-        (flags.has("k") ? "" : "*  SSL certificate verify ok.\n"),
+  const shown = reply.certificate === undefined ? null : readCertificate(reply.certificate);
+  if (tls && shown) {
+    const problem = peerProblem(
+      reply.certificate!,
+      host,
+      context.cluster.now,
+      trustedBy(!!context.pod),
     );
+    const name = shown.dnsNames.find((n) => n === host) ?? shown.dnsNames[0];
+    verbose(
+      [
+        "* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384",
+        "* Server certificate:",
+        `*  subject: ${shown.subject}`,
+        `*  start date: ${stamp(shown.notBefore)}`,
+        `*  expire date: ${stamp(shown.notAfter)}`,
+        ...(flags.has("k") ? [] : [`*  subjectAltName: host "${host}" matched cert's "${name}"`]),
+        `*  issuer: ${shown.issuer}`,
+        flags.has("k") && problem
+          ? `*  SSL certificate verify result: ${problem.reason} (${problem.code}), continuing anyway.`
+          : "*  SSL certificate verify ok.",
+        "",
+      ].join("\n"),
+    );
+  }
   verbose(
     [
       `* Connected to ${host} (${ip ?? host}) port ${port}`,
