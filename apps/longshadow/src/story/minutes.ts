@@ -4,7 +4,7 @@ export const MINUTES: readonly (readonly [name: string, line: string])[] = [
   ["The minute the cat was let out", "The cat has not commented."],
   ["The minute somebody hummed", "It was Bram. He denies it."],
   ["The minute between two ticks", "It is longer than you would think."],
-  ["The minute the shadow was measured", "A hundred and forty metres, and one boot."],
+  ["The minute the shadow was measured", "Two hundred and twenty-four metres, and one boot."],
   ["The minute for looking up", "Most people never used theirs."],
   ["The minute the fish jumped", "It has now landed. It is furious."],
   ["The minute of oars", "Four strokes, and one for the ferryman."],

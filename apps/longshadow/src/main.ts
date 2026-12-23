@@ -18,6 +18,7 @@ runGame({
     const valley = openValley(sim);
     const n = (key: string, or: number) => Number(params.get(key) ?? or);
     sim.solo(0, 1, n("place", Place.haverley), 1);
+    for (let tool = 0; tool < 3; tool++) valley.command(CommandKind.setFlag, Flag.TOOLS + tool);
     const hour = n("hour", 0);
     valley.command(CommandKind.setFlag, Flag.HOURS + hour);
     valley.command(CommandKind.turnTo, hour);
