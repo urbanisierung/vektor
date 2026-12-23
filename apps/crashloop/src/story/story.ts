@@ -114,6 +114,10 @@ export class Story {
   private epoch = 0;
   private looking = false;
   private lookAt = 0;
+  /** Nothing has looked at this problem yet. */
+  private unseen = false;
+  /** Its goal held when it broke. */
+  private already = false;
   private before: ReadonlySet<string> = new Set();
   private suspects: string[] = [];
   /** Seconds of the cluster that still pass before the next problem breaks. */
@@ -154,6 +158,7 @@ export class Story {
         })),
       offer,
       save,
+      ...(this.already && { already: true }),
     };
   }
 
@@ -297,7 +302,9 @@ export class Story {
       this.at(next, () => this.speak([line], 0));
       next += CHATTER + (line.after ?? 0);
     }
-    this.lookAt = this.now + LOOK;
+    // At once: what was repaired beforehand must not be paged.
+    this.lookAt = this.now;
+    this.unseen = true;
     this.save.current = {
       incident: this.incident!.id,
       problem: this.index,
@@ -309,7 +316,8 @@ export class Story {
   private async look(): Promise<void> {
     const problem = this.problem;
     if (this.looking || !problem) return;
-    const { epoch } = this;
+    const { epoch, unseen } = this;
+    this.unseen = false;
     this.looking = true;
     let solved = false;
     try {
@@ -322,7 +330,7 @@ export class Story {
       this.looking = false;
     }
     this.lookAt = this.now + LOOK;
-    if (solved && epoch === this.epoch && this.phase === "broken") this.solved(problem);
+    if (solved && epoch === this.epoch && this.phase === "broken") this.solved(problem, unseen);
   }
 
   private async holds(cluster: Cluster, admin: Terminal, checks: readonly Check[]) {
@@ -339,12 +347,23 @@ export class Story {
     return true;
   }
 
-  private solved(problem: Problem): void {
+  private solved(problem: Problem, already: boolean): void {
     this.enter("solved");
+    this.already = already;
     this.suspects = harmed(this.before, this.world.cluster, problem);
     this.openTalks([]);
     const last = this.index === this.problems.length - 1;
-    const end = this.speak(problem.solved, 1);
+    // The authors' lines are about a repair that nobody saw happen.
+    const lines: readonly Line[] = already
+      ? [
+          {
+            who: "pager",
+            via: "page",
+            text: `${problem.title}: you had fixed this before it broke.`,
+          },
+        ]
+      : problem.solved;
+    const end = this.speak(lines, 1);
     if (!last) this.at(end + NEXT, () => this.next(problem));
     else
       this.at(this.speak(this.incident!.ending, end - this.now + GAP) + NEXT, () =>
@@ -362,6 +381,7 @@ export class Story {
 
   private next(solved: Problem): void {
     this.count(solved);
+    this.already = false;
     this.index++;
     this.hints = 0;
     this.phase = "breaking";
@@ -430,6 +450,7 @@ export class Story {
   /** Whatever was going to happen does not. */
   private enter(phase: Phase): number {
     this.phase = phase;
+    this.already = false;
     this.rush = this.gap = 0;
     this.offer = null;
     const kept = phase === "solved" ? this.queue.filter((q) => q.talk) : [];

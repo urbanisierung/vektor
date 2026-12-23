@@ -257,3 +257,20 @@ test("Bob opens each door once he is asked, and it stays open", async () => {
 test("only the doors that Bob knows of can be closed", () => {
   expect(new Set(DOORS.flatMap((d) => d.needs ?? []))).toEqual(new Set(RIGHTS));
 });
+
+test("what was fixed before it broke is shown as that, and nobody praises a repair", async () => {
+  const [first, second] = incident.problems;
+  const again = { ...second!, fault: [{ wait: 1 }], symptoms: first!.symptoms, goal: first!.goal };
+  const pack = { ...EXAMPLE, incidents: [{ ...incident, problems: [first!, again] }] };
+  const s = await shift(undefined, contentOf([pack]));
+  s.client.deed({ type: "choose", incident: incident.id });
+  await s.until((v) => v.phase === "broken");
+  for (const what of first!.solution) await s.act(first!, what);
+  await s.until((v) => v.problem === 1 && v.phase === "solved");
+  expect(s.view().already).toBe(true);
+  await s.until((v) => v.phase === "done");
+  const texts = s.lines.map((l) => l.text);
+  expect(texts).toContain(`${again.title}: you had fixed this before it broke.`);
+  expect(texts).not.toContain(again.alert);
+  for (const line of again.solved) expect(texts).not.toContain(line.text);
+}, 120_000);

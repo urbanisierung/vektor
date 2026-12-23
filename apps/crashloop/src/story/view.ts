@@ -58,6 +58,8 @@ export interface StoryView {
   /** The pager asks for somebody to take this incident. */
   offer: string | null;
   save: Save;
+  /** The problem's goal held when it broke: the player had repaired it before. */
+  already?: boolean;
 }
 
 /** What is worth keeping. The page stores it and gives it back at the next start. */

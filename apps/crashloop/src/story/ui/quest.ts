@@ -46,7 +46,8 @@ export function questOf(content: Content, view: StoryView): QuestModel {
     phase,
     title: incident?.title ?? null,
     problem: told ? (problem?.title ?? null) : null,
-    alert: told ? (problem?.alert ?? null) : null,
+    // A page that was never sent is not shown.
+    alert: told && !view.already ? (problem?.alert ?? null) : null,
     room: told && problem ? areaOf(problem.place).title : null,
     lamps: incident
       ? Array.from({ length: view.problems }, (_, i) =>
@@ -57,7 +58,7 @@ export function questOf(content: Content, view: StoryView): QuestModel {
               : "waiting",
         )
       : [],
-    line: LINES[phase] ?? null,
+    line: view.already ? "You had fixed this before it broke." : (LINES[phase] ?? null),
     progress: phase === "loading" ? Math.round(view.progress * 100) / 100 : null,
     hints: told ? view.hints : [],
     hintsLeft: phase === "broken" ? view.hintsLeft : null,
