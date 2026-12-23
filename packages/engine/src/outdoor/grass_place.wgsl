@@ -174,7 +174,8 @@ fn cs_sow(
   }
   // Ragged edges: where the density is read wanders by less than a sample.
   let ragged = vec2f(noise(xz * 1.3 + 3.0), noise(xz * 1.3 + 41.0)) * 1.6 - 0.8;
-  var thick = textureSampleLevel(density_map, smoothly, ground_uv(xz + ragged), 0.0).r;
+  let sown = textureSampleLevel(density_map, smoothly, ground_uv(xz + ragged), 0.0).rg;
+  var thick = sown.r;
   if reed {
     thick = 0.18;
   } else {
@@ -186,6 +187,7 @@ fn cs_sow(
   }
   // Where it thins out, towards a path or a bare cover, it also stays short.
   let grow = saturate((keep - r.z) / (0.2 * keep)) * mix(0.35, 1.0, saturate(thick * 4.0))
+    * select(sown.g, 1.0, reed)
     * (1.0 - smoothstep(field.rings[2].fade_out.x, field.rings[2].fade_out.y, d));
   let wider = 1.0 / thinned(ring, d);
   let normal = vec2u(saturate(shape.xy / 1.5 + 0.5) * 63.0 + 0.5);

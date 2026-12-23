@@ -443,3 +443,6 @@ fn fog_at(volume: texture_3d<f32>, uv: vec2f, distance: f32) -> vec4f {
   let fog = textureSampleLevel(volume, linear_clamp, vec3f(uv, s - 0.5 / slices), 0.0);
   return fog * saturate(distance / FOG_NEAR);
 }
+
+// How much of the sun gets through the crown to what an impostor shows; 1 for everything else.
+var<private> crown_light: f32 = 1.0;

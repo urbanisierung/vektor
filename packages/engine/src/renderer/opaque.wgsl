@@ -60,7 +60,7 @@ fn sunlight(
     }
     // The shadow is looked up on the side the light is on.
     let side = select(-geo, geo, facing > 0.0);
-    return (front + through_leaf(s.base, s.normal, v, l)) * sun_light_on(p, side).radiance;
+    return (front + through_leaf(s.base, s.normal, v, l)) * crown_light * sun_light_on(p, side).radiance;
   }
   return shaded * saturate(8.0 * facing) * sun_light_on(p, geo).radiance;
 }

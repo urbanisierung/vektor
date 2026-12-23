@@ -173,6 +173,7 @@ export function createImpostors(
   const { device } = ctx;
   const all: Impostor[] = [];
   let shared: ReturnType<typeof createShared> | undefined;
+  let bakes = 0;
   let bakedWith: GPUBindGroup | undefined; // the material textures in the pictures
 
   function createShared() {
@@ -448,6 +449,7 @@ export function createImpostors(
     device.queue.submit([encoder.finish()]);
     for (const t of trash) t.destroy();
     imp.baked = true;
+    bakes++;
   }
 
   function create(desc: ImpostorDesc): Impostor {
@@ -664,7 +666,7 @@ export function createImpostors(
     get version() {
       let visible = 0;
       for (const imp of all) if (imp.handle.visible) visible++;
-      return all.length + visible;
+      return all.length + visible + bakes;
     },
     cull(frame, main) {
       mainEye.set(main.eye);

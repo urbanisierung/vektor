@@ -42,6 +42,8 @@ const GLASS_FORMAT = "rgba16float";
 const MARGIN = 3;
 /** The last cascade's half side is at most this; larger scenes get it centred on the camera. */
 const FARTHEST = 90;
+/** The land's shade is drawn once for every place: all trees are the far ones. */
+const FAR_AWAY = [0, 1e6, 0] as const;
 const VIEW_FLOATS = 12;
 const CASTS = BatchFlag.visible | BatchFlag.castsShadow;
 
@@ -246,12 +248,16 @@ export function createSun(
     stats.drawCalls++;
   };
 
-  const casts = (d: Drawer, at: number): boolean => at >= 0 && !(wide && d.ground);
-  /** Everything opaque that casts over the rectangle in `values`; drawers only for a cascade `at`. */
+  const casts = (d: Drawer): boolean => !(wide && d.ground);
+  /**
+   * Everything opaque that casts over the rectangle in `values`. `at`: the drawers' view, one per cascade and
+   * one for the picture from above; `eye`: where their levels of detail are measured from.
+   */
   const drawView = (
     frame: Frame,
     { desc, buffer, group, list, values }: ReturnType<typeof createView>,
     at: number,
+    eye: ArrayLike<number> = camera.position,
   ): void => {
     device.queue.writeBuffer(buffer, 0, values);
     for (let c = 0; c < 4; c++) {
@@ -265,8 +271,7 @@ export function createSun(
     viewProj[15] = 1;
     list.setView(0, viewProj, camera.position, CASTS | BatchFlag.opaque, 0, false);
     list.record(frame.encoder, 1);
-    for (const d of scene.drawers)
-      if (casts(d, at)) d.sun?.cull(frame.encoder, at, values, camera.position);
+    for (const d of scene.drawers) if (casts(d)) d.sun?.cull(frame.encoder, at, values, eye);
     Object.assign(desc, frame.timestamps(desc.label!));
     const pass = frame.encoder.beginRenderPass(desc);
     pass.setPipeline(maps!.pipeline);
@@ -275,7 +280,7 @@ export function createSun(
     list.draw(pass);
     stats.drawCalls++;
     if (scene.geometry.cuts) drawCut(pass, list);
-    for (const d of scene.drawers) if (casts(d, at)) d.sun?.draw(pass, at);
+    for (const d of scene.drawers) if (casts(d)) d.sun?.draw(pass, at);
     pass.end();
   };
   /** What touches the cascade, however far towards the sun. */
@@ -322,7 +327,7 @@ export function createSun(
       stacked = scene.boundsVersion;
       above ??= createView(shade.top, "sun above", "land above");
       shade.rows(above.values, box[1]!, box[4]!);
-      drawView(frame, above, -1);
+      drawView(frame, above, reaches.length + first, FAR_AWAY);
     }
     const clouds = clouded !== sky.cloudVersion;
     clouded = sky.cloudVersion;

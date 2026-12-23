@@ -173,6 +173,8 @@ export interface Water {
 export interface GrassDesc {
   /** Per sample of the terrain: how dense, 0..255. */
   density: Uint8Array<ArrayBuffer>;
+  /** Per sample too: how tall, 255 for the kind's own height, which is the default. */
+  height?: Uint8Array<ArrayBuffer>;
   /** Per index of `Terrain.layers`; null: nothing grows there. */
   kinds: readonly (GrassKind | null)[];
 }

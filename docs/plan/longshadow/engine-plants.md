@@ -26,3 +26,45 @@ the sim, because their shade counts. Undergrowth: ferns, bushes, fallen branches
 - In the Quarter everything stands still, with frost on it.
 
 Cost: trees 1.2 ms, grass 1.0 ms in all passes. End with a cost table.
+
+## What it came to
+
+Counted, not timed: no graphics card in the cloud. Time it with `?bench`.
+
+Trees and boulders, triangles of one plant (wood + leaves):
+
+| Plant                 | near          | middle        | far       | beyond     |
+| --------------------- | ------------- | ------------- | --------- | ---------- |
+| ends at               | 25 m          | 60 m          | 150 m     |            |
+| beech                 | 3,000 + 5,200 | 1,190 + 2,900 | 130 + 290 | picture, 2 |
+| pine, orchard tree    | 3,000 + 4,000 | 1,190 + 2,900 | 125 + 300 | picture, 2 |
+| dead tree             | 8,200         | 4,100         | 420       | picture, 2 |
+| boulder (18, 55, 700) | 1,450         | 430           | 110       | nothing    |
+| bush (14, 35, 110)    | 196 + 560     | 90 + 240      | 0 + 32    | nothing    |
+| fern (9, 22, 50)      | 312           | 54            | 24        | nothing    |
+
+Grass, a view full of meadow:
+
+| Tier        | Blades (room for) | Triangles | Reach | Blade buffer | Pictures of trees |
+| ----------- | ----------------- | --------- | ----- | ------------ | ----------------- |
+| low, medium | 31,000 (60,000)   | 108,000   | 70 m  | 1.0 MB       | 1.4 MB each       |
+| high        | 98,000 (150,000)  | 343,000   | 90 m  | 2.4 MB       | 5.6 MB each       |
+| ultra       | 153,000 (250,000) | 533,000   | 90 m  | 4.0 MB       | 5.6 MB each       |
+
+- Draws per pass: the meshes share the scene's one draw, cut-out and fading pieces add one more. Pictures: one per kind and shape, at most 15.
+  Grass: three in the prepass, three in the opaque pass, none in the shadow maps.
+- Memory: tree meshes 7.4 MB, undergrowth and boulders 0.5 MB. Tree pictures at most 21 MB on low and medium, 84 MB on high and ultra. That is
+  the first place to save: half the cell size of `impostor.ts` makes it a quarter.
+- Texture reads per pixel: cut-out in the prepass and shadow maps 1. A leaf in the opaque pass 2 plus light. A picture 6 in the prepass
+  and 6 in the opaque pass (two neighbours, each depth first, then colour and normal). Grass none for its look, one of the sky, five of the sun.
+- Land's shade beyond the shadow maps: the pictures of all trees are drawn once from above, when something static changes.
+
+Contracts, additions only: `BatchDesc.near`/`far`, `Material.cutout`/`sway`/`translucency`, `Engine.addImpostor`, `Engine.setGrass` (`height`: mown),
+`Engine.bend`. A shader that takes `opaque.wgsl` without `surface.wgsl` defines `kept_uncut`, `two_sided` and `MATERIAL`.
+`paintSurfaces` is async and paints in small steps; set data is at binding 7.
+
+Checked: Deck 9 and Parkour Tag as before to the pixel (at most 25 pixels off by 1), Drone Heist within its own noise.
+A tree's picture against its mesh, one beech at 155 m: light from the front -9 %, from the side +16 %, from behind -8 %.
+
+Open: time on a real card; the pictures' flicker in motion; painting all surfaces takes about 50 s in software (never measured on a card);
+grass casts no shadows and is missing in mirrors and probes; tree pictures too.
