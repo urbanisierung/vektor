@@ -100,6 +100,8 @@ export const RIGHTS: readonly Manifest[] = [
         "metrics.k8s.io",
         "networking.k8s.io",
         "external-secrets.io",
+        "cert-manager.io",
+        "acme.cert-manager.io",
       ],
       resources: ["*"],
       verbs: READ,

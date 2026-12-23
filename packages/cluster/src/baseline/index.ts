@@ -12,6 +12,7 @@ import { REGISTRY_PASSWORD, Space } from "./build";
 import { certificatePem } from "../shell/programs/pem";
 import { loafDefinition } from "./loaf";
 import { API_SERVICES } from "./apiservices";
+import { certificateObjects } from "./certificates";
 import { RIGHTS } from "./rights";
 import { EXTERNAL_SECRETS } from "./secrets";
 
@@ -159,11 +160,6 @@ const operator = new Space("loaf-system", { team: "platform" })
     ready: "/readyz",
     live: "/healthz",
   })
-  .secret(
-    "loaf-webhook-tls",
-    { "tls.crt": certificate("loaf-operator.loaf-system.svc"), "tls.key": "-" },
-    "kubernetes.io/tls",
-  )
   .pulls();
 
 /** What the operator makes of a Loaf. The baseline contains it, so the cluster is up at second 0. */
@@ -318,9 +314,12 @@ const edge = new Space("ingress-nginx", { team: "platform" }).deployment(
   },
 );
 
-const certificates = new Space("cert-manager", { team: "platform" }).deployment("cert-manager", {
-  image: "quay.io/jetstack/cert-manager-controller:v1.20.0",
-});
+const certificates = new Space("cert-manager", { team: "platform" })
+  .account("cert-manager")
+  .deployment("cert-manager", {
+    image: "quay.io/jetstack/cert-manager-controller:v1.20.0",
+    account: "cert-manager",
+  });
 
 const delivery = new Space("argocd", { team: "platform" })
   .deployment("argocd-server", {
@@ -446,7 +445,7 @@ const shared: Manifest[] = [
   }),
 ];
 
-export const BASELINE: readonly Manifest[] = [
+const MANIFESTS: readonly Manifest[] = [
   ...nodes,
   ...shared,
   ...new Space("default").manifests,
@@ -469,3 +468,5 @@ export const BASELINE: readonly Manifest[] = [
   ...RIGHTS,
   ...API_SERVICES,
 ];
+
+export const BASELINE: readonly Manifest[] = [...MANIFESTS, ...certificateObjects(MANIFESTS)];

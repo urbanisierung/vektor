@@ -2,7 +2,8 @@
 import type { App } from "../api";
 import { consoleBackend, consoleFrontend } from "./console";
 import { coredns } from "./coredns";
-import { certManager, metricsServer, nginx } from "./generic";
+import { certManager } from "./cert-manager";
+import { metricsServer, nginx } from "./generic";
 import { dbBackup, invoiceRun } from "./jobs";
 import { externalSecrets } from "./external-secrets";
 import { loafOperator } from "./loaf-operator";

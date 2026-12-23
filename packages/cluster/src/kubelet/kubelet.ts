@@ -431,7 +431,9 @@ export class Kubelet {
       const reply = process.app.serve?.(process, port, message);
       if (!reply) continue;
       const pem =
-        message.protocol === "https" ? process.app.certificate?.(process, port) : undefined;
+        message.protocol === "https" || message.tls
+          ? process.app.certificate?.(process, port)
+          : undefined;
       return pem === undefined || reply.error !== undefined
         ? reply
         : { ...reply, headers: { ...reply.headers, "x-tls-certificate": pem } };

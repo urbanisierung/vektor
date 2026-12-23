@@ -211,8 +211,6 @@ export const EXPIRED: Incident = {
       title: "The Obituary",
       place: "lobby",
       alert: "CRITICAL probe console.hyperloaf.example: certificate has expired",
-      waitsFor:
-        "cert-manager: Certificate, ClusterIssuer, renewal; https with an expired certificate",
       fault: [
         { apply: acmeIssuer },
         {
@@ -344,8 +342,6 @@ export const EXPIRED: Incident = {
       title: "In the Name of Kevin",
       place: "platform",
       alert: "CRITICAL login.hyperloaf.example: certificate has expired, renewal fails",
-      waitsFor:
-        "cert-manager: ACME account that is deactivated, CertificateRequest and Order with reasons",
       fault: [
         {
           apply: {
@@ -449,7 +445,6 @@ export const EXPIRED: Incident = {
       title: "A Valid Certificate for Somebody Else",
       place: "customers",
       alert: "CRITICAL megacorp.hyperloaf.example: no alternative certificate subject name matches",
-      waitsFor: "cert-manager: CA issuer; https with a certificate for another name",
       fault: [
         {
           apply: {
@@ -547,8 +542,10 @@ export const EXPIRED: Incident = {
       title: "Yesterday's Paper",
       place: "operator",
       alert: "CRITICAL loaf-operator: webhook refuses all changes, certificate has expired",
-      waitsFor: "webhooks, and an operator that reads its certificate only at the start",
       fault: [
+        // Or cert-manager renews it before the operator has read it.
+        { patch: "cert-manager/deployment/cert-manager", merge: { spec: { replicas: 0 } } },
+        { wait: 5 },
         {
           apply: tlsSecret(
             "loaf-system",
@@ -600,6 +597,7 @@ export const EXPIRED: Incident = {
             pem("loaf-operator.loaf-system.svc", OWN_CA, MIDNIGHT, SPRING),
           ),
         },
+        { patch: "cert-manager/deployment/cert-manager", merge: { spec: { replicas: 1 } } },
       ],
       settle: 90,
       symptoms: [
@@ -620,9 +618,9 @@ export const EXPIRED: Incident = {
       solution: [
         "kubectl get loaves",
         "kubectl get validatingwebhookconfigurations",
-        "kubectl get secret loaf-webhook-tls -n loaf-system -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -dates",
         "kubectl get pods -n loaf-system",
         { say: "old-paper" },
+        "kubectl get secret loaf-webhook-tls -n loaf-system -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -dates",
         "kubectl rollout restart deployment loaf-operator -n loaf-system",
         { wait: 30 },
       ],
