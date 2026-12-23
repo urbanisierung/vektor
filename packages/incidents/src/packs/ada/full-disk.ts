@@ -655,7 +655,7 @@ export const FULL_DISK: Incident = {
           type: "psql -h db.loaf-grandma -c \"ALTER USER engine PASSWORD 'strawberry-2026'\"",
         },
         "kubectl create job second-try --from=cronjob/db-backup -n loaf-grandma",
-        "kubectl wait --for=condition=complete job/second-try -n loaf-grandma --timeout=60s",
+        { wait: 15 },
         "kubectl logs -n loaf-grandma job/second-try",
       ],
       alternatives: [

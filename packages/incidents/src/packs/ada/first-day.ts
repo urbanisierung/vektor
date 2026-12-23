@@ -939,7 +939,7 @@ export const FIRST_DAY: Incident = {
       ],
     },
     {
-      id: "always-dns",
+      id: "eighty-cents",
       title: "Everything, Everywhere, 80 Cents",
       place: "controlplane",
       alert:
