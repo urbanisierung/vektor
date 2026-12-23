@@ -207,7 +207,7 @@ fn falls(land: &Land, f: &Frame, out: &mut Built) {
         at: f.out(Vec3::new(9.0, 24.2, -39.0)),
         reach: 1.3,
         hour: Some(Hour::Noon),
-        needs: None,
+        needs: Some(flags::BELL_WARDENS + Hour::Noon as u16),
         sets: None,
     });
 }

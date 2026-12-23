@@ -35,3 +35,23 @@ export const Flag = {
   TIMBER: 322,
   LAMPS: 328,
 } as const;
+
+/** `Held::look` in the eastern places: places/ruin.rs and places/sallow.rs. */
+export const EastLook = {
+  boulder: 64,
+  slab: 65,
+  door: 66,
+  weight: 67,
+  ice: 68,
+  wheel: 69,
+  mirror: 70,
+  grate: 71,
+  planks: 72,
+  heap: 73,
+  hanging: 74,
+  milk: 75,
+  slide: 76,
+  fill: 77,
+  capstone: 78,
+  cloth: 79,
+} as const;

@@ -237,7 +237,7 @@ fn paint_r_oldwood(uv: vec2f, px: f32) -> Surf {
   // Knots push the grain aside.
   var knot = 0.0;
   var rings = 0.0;
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < 2; i++) {
     let k = rand4(vec2i(i, 5), 1520u);
     let d = torus(uv - k.xy) * vec2f(0.55, 1.0);
     let l = length(d);
@@ -259,14 +259,14 @@ fn paint_r_oldwood(uv: vec2f, px: f32) -> Surf {
 
   var c = vec3f(0.3, 0.27, 0.23);
   c = mix(c, vec3f(0.36, 0.35, 0.33), smoothstep(-0.2, 0.3, big));
-  c = mix(c, vec3f(0.26, 0.17, 0.095), 0.7 * smoothstep(0.05, 0.35, fbm(q, vec2i(3, 8), 4u, 1550u)));
+  c = mix(c, vec3f(0.26, 0.17, 0.095), 0.3 * smoothstep(0.05, 0.35, fbm(q, vec2i(3, 8), 4u, 1550u)));
   c *= 1.12 - 0.42 * late + 0.34 * fibre + 0.25 * big;
   c = mix(c, vec3f(0.1, 0.066, 0.042) * (1.0 + 0.8 * rings), knot);
 
   // Iron nails, long gone to rust that has run down.
   var rust = 0.0;
   var head = 0.0;
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < 1; i++) {
     let r = rand4(vec2i(i, 3), 1560u);
     let d = torus(uv - r.xy) * 1000.0 + 3.0 * vec2f(noise(uv, vec2i(60), 1561u), noise(uv, vec2i(60), 1562u));
     head = max(head, cover(length(d) - 7.0, px));
@@ -274,7 +274,7 @@ fn paint_r_oldwood(uv: vec2f, px: f32) -> Surf {
     let tail = length(vec2f(d.x * (1.0 + below / 90.0), d.y / select(1.0, 4.5, d.y < 0.0)));
     rust = max(rust, 1.0 - smoothstep(6.0, 34.0, tail));
   }
-  c = mix(c, vec3f(0.12, 0.052, 0.022), 0.8 * rust);
+  c = mix(c, vec3f(0.12, 0.052, 0.022), 0.5 * rust);
   c = mix(c, vec3f(0.035, 0.025, 0.02), head);
   c *= 1.0 - 0.78 * check - 0.4 * hairs;
 

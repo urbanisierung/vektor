@@ -4,10 +4,11 @@
 
 use super::{
     Built, Zone, kind,
-    ruin::{Frame, part},
+    ruin::{Frame, look, part},
 };
 use crate::{
     flags::{self, Flags},
+    foes::Arena,
     held::{Held, Kind},
     land::Land,
     light::{Hour, Light},
@@ -31,6 +32,7 @@ pub mod role {
     pub const RING: u8 = 8;
     pub const FURNITURE: u8 = 9;
     pub const WORKS: u8 = 10;
+    pub const FOOT: u8 = 11;
 }
 const SHELL: u8 = part(kind::STONE, role::SHELL);
 
@@ -77,11 +79,19 @@ pub fn build(land: &Land, out: &mut Built) {
     let f = Frame::new(Vec3::new(0.0, ground, 0.0), 0.0, PLACE);
     shell(&f, out);
     foot(&f, out);
+    fins(&f, out);
     stair(&f, out);
     hall(&f, out);
     ring(land, out);
     held(&f, out);
     zones(land, &f, out);
+    // It stands before the works and turns on the spot.
+    out.arenas[0] = Some(Arena {
+        at: f.out(Vec3::new(0.0, HALL, 0.0)),
+        yaw: 0.0,
+        radius: 9.0,
+        posts: [None; 4],
+    });
 }
 
 /// Middle of the crack in the west wall at band `b`; it wanders.
@@ -147,7 +157,49 @@ fn foot(f: &Frame, out: &mut Built) {
         let wide = 5.0 + 4.0 * hash(i, 2, 227);
         let lean = f.inner(at, -(a + 180.0).to_radians());
         let foot = [0.0, -2.0, -3.4 - 0.12 * high];
-        lean.bar(out, foot, [0.0, high, 1.0], wide, 4.4, SHELL);
+        lean.bar(
+            out,
+            foot,
+            [0.0, high, 1.0],
+            wide,
+            4.4,
+            part(kind::STONE, role::FOOT),
+        );
+    }
+}
+
+/// Fins of rock that lean on the walls, so that nobody takes the outline for a tower. Which way they look (0 south, then
+/// counter-clockwise seen from above), how far along the wall, foot and top above the ground, width, how far the foot stands out.
+const FINS: [(u8, f32, f32, f32, f32, f32); 15] = [
+    (0, -6.6, -3.0, 58.0, 5.4, 5.6),
+    (0, 6.9, -3.0, 34.0, 6.2, 5.0),
+    (0, 3.4, 38.0, 92.0, 4.4, 2.6),
+    (0, -5.8, 66.0, 121.0, 4.6, 2.4),
+    (1, 9.6, -3.0, 52.0, 6.0, 6.4),
+    (1, -9.0, -3.0, 71.0, 5.0, 5.4),
+    (1, 0.4, 20.0, 66.0, 5.0, 3.0),
+    (2, 5.8, -3.0, 76.0, 6.4, 6.2),
+    (2, -4.6, -3.0, 44.0, 5.6, 6.8),
+    (2, -5.2, 52.0, 108.0, 5.2, 2.8),
+    (2, 4.4, 80.0, 124.0, 4.6, 2.2),
+    (3, -10.4, -3.0, 84.0, 5.4, 5.8),
+    (3, 10.6, -3.0, 60.0, 5.6, 6.6),
+    (3, 9.6, 70.0, 117.0, 4.4, 2.4),
+    (3, -9.4, 92.0, 127.0, 4.2, 1.8),
+];
+
+fn fins(f: &Frame, out: &mut Built) {
+    for (side, along, foot, top, wide, far) in FINS {
+        // Local z points away from the wall.
+        let g = f.inner(Vec3::ZERO, f32::from(side) * core::f32::consts::FRAC_PI_2);
+        let wall = |h: f32| {
+            let (x, z) = outer(h.min(HALL));
+            if side % 2 == 0 { z } else { x }
+        };
+        let thick = 3.6;
+        let a = [along, foot, wall(foot) + far - 1.0];
+        let b = [along * 0.86, top, wall(top) + 0.5];
+        g.bar(out, a, b, wide, thick, part(kind::STONE, role::FOOT));
     }
 }
 
@@ -275,17 +327,21 @@ fn hall(f: &Frame, out: &mut Built) {
     }
     let slab = [-ox - 0.3, CEILING, -oz - 0.4];
     f.span(out, slab, [ox + 0.4, CEILING + 1.6, oz + 0.3], crown);
-    // Broken teeth of rock, the highest over the dial.
-    for (x, z, w, d, top, yaw) in [
-        (-3.6, -4.6, 4.6, 5.6, map::NEEDLE_HEIGHT, 0.12),
-        (2.8, -6.0, 3.9, 4.2, 137.6, -0.2),
-        (-1.4, 3.9, 5.6, 4.6, 138.4, -0.08),
-        (3.4, 5.0, 3.6, 4.4, 135.4, 0.24),
-        (-5.4, 8.6, 2.6, 2.6, 136.0, 0.3),
+    // Broken teeth of rock, the highest over the dial: foot, tip, width, thickness.
+    let tip = map::NEEDLE_HEIGHT;
+    for (a, b, wide, thick) in [
+        ([-4.6, 131.0, -5.4], [-3.6, tip, -4.6], 4.2, 3.6),
+        ([-6.6, 131.0, -0.6], [-5.4, 138.2, -1.2], 5.0, 3.0),
+        ([-5.8, 131.0, 5.6], [-4.2, 136.8, 4.4], 4.4, 3.2),
+        ([-6.8, 131.0, 10.0], [-5.8, 134.9, 9.2], 3.6, 3.0),
+        ([0.4, 131.0, -9.8], [-0.6, 137.4, -8.4], 4.6, 3.2),
+        ([6.4, 131.0, -8.6], [5.2, 135.2, -7.8], 4.0, 3.4),
+        ([7.4, 131.0, -1.2], [6.2, 136.2, -0.6], 4.8, 2.8),
+        ([6.8, 131.0, 6.6], [5.4, 137.0, 5.8], 4.4, 3.2),
+        ([0.8, 131.0, 10.4], [0.2, 135.8, 9.2], 5.0, 3.0),
+        ([-0.4, 131.0, 0.6], [-1.4, 135.6, 0.0], 8.0, 7.0),
     ] {
-        let tooth = f.inner(Vec3::new(x, 0.0, z), yaw);
-        let min = [-w, CEILING + 1.2, -d];
-        tooth.span(out, min, [w, top, d], crown);
+        f.bar(out, a, b, wide, thick, crown);
     }
     // The frame of the balance that Oda holds, before the open east.
     let works = part(kind::BRONZE, role::WORKS);
@@ -377,7 +433,10 @@ fn held(f: &Frame, out: &mut Built) {
         4.0,
     );
     let door = door.travel(Vec3::Y * 4.2);
-    f.hold(out, door.needs(flags::NEEDLE_OPEN).always());
+    f.hold(
+        out,
+        door.needs(flags::NEEDLE_OPEN).always().look(look::DOOR),
+    );
     // The weight in the shaft: carries her over the lost flights.
     let (from, to) = (corner(8), corner(10));
     let lift = Held::new(

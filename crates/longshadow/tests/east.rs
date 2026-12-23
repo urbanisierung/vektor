@@ -317,6 +317,9 @@ fn noon_is_rung_over_two_falls() {
     p.go(f.out(Vec3::new(9.0, 22.0, -37.0)));
     p.go(f.out(Vec3::new(9.0, 22.0, -37.9)));
     p.strike();
+    assert!(!p.has(Hour::Noon.flag()), "its warden keeps it silent");
+    p.world.flags.set(flags::BELL_WARDENS + 3, true);
+    p.wait(40).strike();
     assert!(p.has(Hour::Noon.flag()) && p.has(flags::BELLS + 3));
 }
 
@@ -396,6 +399,7 @@ fn midnight_is_reached_by_two_mirrors() {
     assert!(p.world.held.progress[weight.0] > 60000, "the grate is down");
     p.put((bell + (Vec3::new(632.0, bell.y, 401.0) - bell) * 0.35).with_y(bell.y - 1.9));
     p.go(bell.with_y(bell.y - 1.9) + (Vec3::new(632.0, bell.y, 401.0) - bell).normalize() * 0.8);
+    p.world.flags.set(flags::BELL_WARDENS + 5, true);
     p.strike();
     assert!(p.has(Hour::Midnight.flag()));
 }

@@ -9,17 +9,20 @@ export * from "./flags";
 export const HERO_STRIDE = 32;
 export const LIGHT_STRIDE = 4;
 export const MAX_FOES = 24;
-export const FOE_STRIDE = 12;
+export const FOE_STRIDE = 16;
+export const MAX_BOLTS = 8;
+export const BOLT_STRIDE = 4;
 export const MAX_HELD = 256;
 export const THING_STRIDE = 8;
 export const FLAGS = 512;
 export const LIGHT_AT = HERO_STRIDE;
 export const FOES_AT = LIGHT_AT + LIGHT_STRIDE;
-export const THINGS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
+export const BOLTS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
+export const THINGS_AT = BOLTS_AT + MAX_BOLTS * BOLT_STRIDE;
 const AWAKE_AT = 8;
 const FLAGS_AT = AWAKE_AT + MAX_HELD / 32;
 export const LAYOUT: Layout = {
-  abi: 305,
+  abi: 306,
   floats: THINGS_AT + MAX_HELD * THING_STRIDE,
   words: FLAGS_AT + FLAGS / 32,
 };
@@ -80,8 +83,24 @@ export const UseKind = {
 } as const;
 /** From `LIGHT_AT`: unit vector towards the sun, how far it has turned. */
 export const Light = { sun: 0, turned: 3 } as const;
-/** From `FOES_AT + i * FOE_STRIDE`. */
-export const Foe = { kind: 0, pos: 1, yaw: 4, act: 5, since: 6, health: 7, held: 8 } as const;
+/**
+ * From `FOES_AT + i * FOE_STRIDE`. `since` stands still while it is held. `alarm`: how sure it is that somebody is there, 0..1.
+ * `walked`: metres, for the legs. `extra`: of a lampbearer what its lamp still stands, 0..1; of a bell warden the `Hour` of its
+ * bell, 0 is the Escapement. `aim`: where it strikes.
+ */
+export const Foe = {
+  kind: 0,
+  pos: 1,
+  yaw: 4,
+  act: 5,
+  since: 6,
+  health: 7,
+  held: 8,
+  alarm: 9,
+  walked: 10,
+  extra: 11,
+  aim: 12,
+} as const;
 /** `turn` is a quaternion. From `THINGS_AT + i * THING_STRIDE`, in the order of `Valley.held`. */
 export const Thing = { pos: 0, progress: 3, turn: 4 } as const;
 /** Offsets into the words. */
@@ -142,6 +161,16 @@ export const CueKind = {
   wake: 15,
   bell: 16,
   slip: 17,
+  /** Wardens. It was held (0), or woke (0.5). */
+  foeHeld: 32,
+  foeHit: 33,
+  foeNotice: 34,
+  /** It begins a move, and strikes. Strength: which, see `MOVES`. */
+  foeWind: 35,
+  foeBlow: 36,
+  foeOpen: 37,
+  foeBreak: 38,
+  bolt: 39,
 } as const;
 /** Of the ground. */
 export const Cover = {
@@ -188,6 +217,53 @@ export const FoeKind = {
   lampbearer: 5,
   bell: 6,
 } as const;
+/** What a warden does. `move + i` is move `i` of `MOVES`. */
+export const FoeAct = {
+  /** Stands at its work, goes its round. */
+  rest: 0,
+  walk: 1,
+  /** Stops and straightens up: it is sure now. */
+  notice: 2,
+  chase: 3,
+  /** Has lost her and looks where she was. */
+  search: 4,
+  stagger: 5,
+  /** Toppled or jammed, its works lie open. */
+  open: 6,
+  broken: 7,
+  /** The Dipper takes in light. */
+  drink: 8,
+  /** A bell warden before anybody comes. */
+  sleep: 9,
+  move: 16,
+} as const;
+/** Ticks (60 a second) of the sign, the blow and the rest of each move; crates/longshadow/src/foes/kinds.rs. */
+export const MOVES = {
+  swing: [40, 10, 48],
+  mow: [48, 70, 66],
+  reach: [28, 8, 56],
+  peck: [34, 6, 52],
+  charge: [55, 170, 95],
+  bump: [26, 10, 40],
+  throw: [50, 2, 70],
+  flail: [26, 12, 46],
+  swat: [38, 9, 46],
+  thrust: [30, 8, 50],
+  sweep: [44, 16, 34],
+  drop: [44, 6, 34],
+  ring: [50, 45, 40],
+  grab: [38, 10, 44],
+  snuff: [54, 12, 90],
+  flash: [42, 10, 64],
+  stamp: [34, 8, 44],
+  roll: [62, 150, 60],
+  rake: [50, 8, 54],
+  haul: [42, 14, 74],
+} as const;
+/** The names in the order of their numbers. */
+export const MOVE_NAMES = Object.keys(MOVES) as (keyof typeof MOVES)[];
+/** Offsets from `BOLTS_AT + i * BOLT_STRIDE`: a thrown clay ball. State: 0 none, 1 flies, 2 hangs in shade, 3 knocked back. */
+export const BoltAt = { pos: 0, state: 3 } as const;
 /** `Solid.room` and the starts of `sim.solo(0, 1, place)`. */
 export const Place = {
   haverley: 0,
@@ -242,7 +318,15 @@ export const PartKind = {
   awning: 23,
 } as const;
 
-export const CommandKind = { setFlag: 0, clearFlag: 1, turnTo: 2, warp: 3, lamp: 4 } as const;
+/** `putFoe`: for stills; see `Command::Put` in crates/longshadow/src/lib.rs. */
+export const CommandKind = {
+  setFlag: 0,
+  clearFlag: 1,
+  turnTo: 2,
+  warp: 3,
+  lamp: 4,
+  putFoe: 5,
+} as const;
 
 export interface Valley {
   /** The ground, see `Terrain` of the engine. Constant, like all arrays here. */

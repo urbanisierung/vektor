@@ -1,12 +1,29 @@
 //! Helpers for places: boxes in a turned frame, ramps, and what a solid is for.
 
 use super::Built;
-use crate::{Solid, held::Held};
+use crate::{
+    Solid,
+    held::{Held, Kind},
+};
 use netplay::glam::{EulerRot, Quat, Vec3};
 
 /// `Solid::kind` is what it is made of (three bits) and what the picture makes of it: the place's own number.
 pub const fn part(made_of: u8, role: u8) -> u8 {
     made_of | role << 3
+}
+
+/// `Held::look` of what the eastern places share: `EastLook` in packages/longshadow-wasm. Sallow has its own from 72 on.
+pub mod look {
+    pub const BOULDER: u8 = 64;
+    /// Old boards: shutters, sluices.
+    pub const SLAB: u8 = 65;
+    pub const DOOR: u8 = 66;
+    pub const WEIGHT: u8 = 67;
+    pub const ICE: u8 = 68;
+    pub const WHEEL: u8 = 69;
+    pub const MIRROR: u8 = 70;
+    pub const GRATE: u8 = 71;
+    pub const CLOTH: u8 = 79;
 }
 
 /// A corner of the world with its own directions.
@@ -57,7 +74,17 @@ impl Frame {
     }
     /// Puts a held thing, given in this frame, into the world.
     pub fn hold(&self, out: &mut Built, thing: Held) -> u16 {
+        let look = match (thing.look, thing.kind) {
+            (0, Kind::Rock) => look::BOULDER,
+            (0, Kind::Fall) => look::ICE,
+            (0, Kind::Lift) => look::WEIGHT,
+            (0, Kind::Wheel) => look::WHEEL,
+            (0, Kind::Mirror) => look::MIRROR,
+            (0, _) => look::SLAB,
+            (own, _) => own,
+        };
         out.held.push(Held {
+            look,
             at: self.out(thing.at),
             yaw: self.yaw + thing.yaw,
             travel: self.turn() * thing.travel,

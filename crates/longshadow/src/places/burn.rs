@@ -3,7 +3,7 @@
 
 use super::{
     Bell, Built, PlaceLamp, Spot, Use, Zone, kind,
-    ruin::{Frame, part},
+    ruin::{Frame, look, part},
 };
 use crate::{
     Valley,
@@ -164,12 +164,13 @@ fn cistern(out: &mut Built) {
         4.0,
     );
     let weight = g.hold(out, weight);
+    let grate = grate.look(look::GRATE);
     g.hold(out, grate.travel(Vec3::NEG_Y * 5.3).by(weight));
     out.bells.push(Bell {
         at: g.out(Vec3::new(0.0, y + 2.0, -r + 1.6)),
         reach: 1.1,
         hour: Some(Hour::Midnight),
-        needs: None,
+        needs: Some(flags::BELL_WARDENS + Hour::Midnight as u16),
         sets: None,
     });
     // The minute the well answered: a stone stuck in the shaft, for whoever holds a lamp up to it from below.
@@ -320,7 +321,11 @@ fn awnings(land: &Land, f: &Frame, out: &mut Built) {
             Vec3::new(3.4, 0.12, 3.4),
             2.0,
         );
-        let cloth = cloth.travel(Vec3::X * -from).needs(flag).always();
+        let cloth = cloth
+            .travel(Vec3::X * -from)
+            .needs(flag)
+            .always()
+            .look(look::CLOTH);
         f.hold(out, cloth);
         for s in [-1.85, 1.85] {
             let a = x + dx + from;

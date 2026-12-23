@@ -9,7 +9,7 @@ use super::{
 use crate::{
     Valley,
     flags::{self, Flags},
-    foes::{Foes, Kind::Roller},
+    foes::Foes,
     held::{Held, HeldState, Kind},
     land::Land,
     maths::{hash, mix, sin_cos},
@@ -272,7 +272,11 @@ fn street(land: &Land, f: &Frame, out: &mut Built) {
         3.0,
     );
     let to = Vec3::new((x0 + x1) / 2.0 - (x0 - 4.0), 0.84, 0.0);
-    let deck = deck.travel(to).needs(flags::BRIDGE).always();
+    let deck = deck
+        .travel(to)
+        .needs(flags::BRIDGE)
+        .always()
+        .look(look::PLANKS);
     f.hold(out, deck);
     out.spots.push(Spot {
         at: f.out(Vec3::new(x0 - 1.2, ya + 0.5, 0.0)),
@@ -322,7 +326,11 @@ fn heap(land: &Land, f: &Frame, out: &mut Built) {
         let lump = Held::new(Kind::Gate, at, Vec3::new(4.4, high, 2.6), 1.6);
         // Aside and into the ground.
         let away = Vec3::new(0.0, -high - 0.6, 5.0 * across.signum());
-        let lump = lump.travel(away).needs(flags::ROAD_CLEAR).always();
+        let lump = lump
+            .travel(away)
+            .needs(flags::ROAD_CLEAR)
+            .always()
+            .look(look::HEAP);
         f.hold(out, lump.yaw(hash(i, 1, 233) - 0.5));
     }
     let y = ground(x, z);
@@ -332,7 +340,12 @@ fn heap(land: &Land, f: &Frame, out: &mut Built) {
         Vec3::new(5.4, 4.6, 5.0),
         1.4,
     );
-    f.hold(out, rock.travel(Vec3::NEG_Y * 6.0).sets(flags::ROAD_CLEAR));
+    f.hold(
+        out,
+        rock.travel(Vec3::NEG_Y * 6.0)
+            .sets(flags::ROAD_CLEAR)
+            .look(look::HANGING),
+    );
     // A crag beside the road, for whoever wants to hold a lamp up to it.
     let crag = part(kind::STONE, role::CRAG);
     let g = f.inner(Vec3::new(x + 1.0, y, z - 7.4), 0.4);
@@ -364,7 +377,8 @@ fn slope(land: &Land, f: &Frame, out: &mut Built) {
             .yaw(6.3 * hash(i, 7, 239))
             .travel(end - at)
             .needs(flags::HOUR_STRUCK)
-            .always();
+            .always()
+            .look(look::SLIDE);
         f.hold(out, rock);
     }
 }
@@ -378,7 +392,7 @@ fn minutes(f: &Frame, out: &mut Built) {
     for i in 0..6 {
         let t = i as f32 / 5.0;
         let at = Vec3::new(mix(-13.6, -14.4, t), 1.7 + 2.9 * t, mix(5.6, 9.4, t));
-        let milk = Held::new(Kind::Fall, at, Vec3::new(1.3, 0.35, 0.9), 2.0);
+        let milk = Held::new(Kind::Fall, at, Vec3::new(1.3, 0.35, 0.9), 2.0).look(look::MILK);
         f.hold(out, milk);
     }
     for (at, reach, minute) in [
@@ -428,7 +442,11 @@ fn wall_gap(land: &Land, f: &Frame, out: &mut Built) {
         Vec3::new(9.4, 3.0, 1.7),
         4.0,
     );
-    let fill = fill.travel(Vec3::Y * 4.4).needs(flags::WALL_LAID).always();
+    let fill = fill
+        .travel(Vec3::Y * 4.4)
+        .needs(flags::WALL_LAID)
+        .always()
+        .look(look::FILL);
     f.hold(out, fill);
     let cap = Held::new(
         Kind::Lift,
@@ -478,10 +496,7 @@ pub fn step(valley: &Valley, held: &HeldState, foes: &Foes, flags: &mut Flags) {
     // A roller that comes through takes the heap along.
     if !flags.get(flags::ROAD_CLEAR) {
         let heap = frame(&valley.land).out(Vec3::new(HEAP.0, 0.0, HEAP.1));
-        let through = foes.0.iter().any(|foe| {
-            foe.kind == Roller && !foe.held && (foe.pos - heap).with_y(0.0).length() < 4.6
-        });
-        if through {
+        if foes.rams(heap, 4.6) {
             flags.set(flags::ROAD_CLEAR, true);
         }
     }
