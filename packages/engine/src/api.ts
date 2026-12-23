@@ -22,6 +22,13 @@ export interface Material {
   emissive?: Rgb;
   /** `emissive` is multiplied by the base colour and its texture: screens, dials lit from behind. Opaque materials only. */
   lit?: boolean;
+  /** `emissive` burns only as far as `Environment.lamps` says: floodlights, signs. Opaque materials only. */
+  atNight?: boolean;
+  /**
+   * Windows across and up in one repeat of the texture, both below 64: as `atNight`, and only where the texture is smooth (roughness
+   * below about 0.4), with some rooms dark and some bright. At the mesh's UVs, so for materials with `tiling` 0.
+   */
+  windows?: readonly [number, number];
   /**
    * Layer in `setMaterialTextures`, -1 for none. Default -1. With a layer: base colour is
    * `baseColor * albedo.rgb`, roughness is `roughness * surface.b` (so use roughness 1 to get the
@@ -412,6 +419,8 @@ export interface Environment {
    * Default 0.
    */
   night: number;
+  /** 0 by day, 1 when lamps burn: for `Material.atNight` and `windows`. Default 0. */
+  lamps: number;
   /** How much of the sky clouds cover, 0..1. With a terrain they darken the land. Default 0.35. */
   clouds: number;
   /** How far the clouds have moved, x and z in metres. Every change bakes the sky anew: let them stand. */

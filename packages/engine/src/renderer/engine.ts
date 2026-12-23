@@ -80,6 +80,7 @@ export async function createEngine({
     wetness: 1,
     rain: 1,
     night: 0,
+    lamps: 0,
     clouds: 0.35,
     drift: [0, 0],
     mist: { density: 0, height: 0, depth: 10 },

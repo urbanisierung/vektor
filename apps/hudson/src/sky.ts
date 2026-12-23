@@ -20,5 +20,6 @@ export function createSky(engine: Engine, params: URLSearchParams): Part {
   environment.wetness = 0;
   environment.rain = 0;
   environment.clouds = 0.35;
+  environment.lamps = 1 - Math.min(1, Math.max(0, (Math.sin(height) + 0.02) / 0.14));
   return { update() {} };
 }
