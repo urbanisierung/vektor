@@ -5,6 +5,7 @@ import { CommandKind, Flag, LAYOUT, openValley, Place } from "@vektor/longshadow
 import wasm from "@vektor/longshadow-wasm/sim.wasm?url";
 import { create } from "./game";
 import { chooseLevels } from "./places/kit";
+import { loadSettings } from "./play/settings";
 import { VIEWS } from "./views";
 
 /** Turns the light at once. */
@@ -21,7 +22,7 @@ runGame({
   // Nobody plays this online: `session.online` stays false.
   socket: "",
   views: VIEWS,
-  tier: () => null,
+  tier: () => loadSettings().tier,
   create,
   arrived: chooseLevels,
   // An hour per view: `?shot=valley@1,valley@4&settle=5`.

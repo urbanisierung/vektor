@@ -1,59 +1,23 @@
-import type { MeshData, Water } from "@vektor/engine";
+import type { Water } from "@vektor/engine";
 
-/** Seconds in which water comes to a stand, or runs again. */
-const TURN = 3.5;
-/** Shade from farther away than this is not looked for, metres; how far the search goes at a time. */
-const FAR = 900;
-const STEP = 5;
-
-interface Heights {
-  side: number;
-  spacing: number;
-  heights: Float32Array;
-}
-interface Stretch {
-  water: Water;
-  mesh: MeshData;
-}
+/** Seconds in which water comes to a stand, or runs again: short, because the game turns at once. */
+const TURN = 1.5;
 
 /**
- * Lets water run while the sun reaches it. One stretch is looked at per frame. The first call finds every stretch
- * as it has long been.
+ * Lets stretches of water run or stand as the simulation says (crates/longshadow/src/runs.rs). The first call shows
+ * every stretch as it has long been.
  */
 export function createRuns(
-  { side, spacing, heights }: Heights,
-  stretches: readonly Stretch[],
-  sun: { direction: ArrayLike<number> },
-  night: () => boolean = () => false,
+  stretches: readonly { water: Water; part: number }[],
+  stands: (part: number) => boolean,
 ): (dt: number) => void {
-  const half = ((side - 1) * spacing) / 2;
-  const places = stretches.map(({ mesh: { vertices } }) => {
-    const middle = Math.floor(vertices.length / 16) * 8;
-    return [vertices[middle]!, vertices[middle + 1]! + 1, vertices[middle + 2]!] as const;
-  });
-  const shaded = new Uint8Array(stretches.length);
-  const look = (i: number): void => {
-    const [x, y, z] = places[i]!;
-    const [dx, dy, dz] = sun.direction as unknown as readonly [number, number, number];
-    shaded[i] = Number(night() || dy <= 0);
-    for (let t = STEP; t < FAR && !shaded[i]; t += STEP) {
-      const column = Math.round((x + dx * t + half) / spacing);
-      const row = Math.round((z + dz * t + half) / spacing);
-      if (column < 0 || row < 0 || column >= side || row >= side) return;
-      if (heights[row * side + column]! > y + dy * t) shaded[i] = 1;
-    }
-  };
-  let next = -1;
+  let first = true;
   return (dt) => {
-    if (stretches.length === 0) return;
-    const first = next < 0;
-    if (first) stretches.forEach((_, i) => look(i));
-    else look(next);
-    next = (next + 1) % stretches.length;
     const step = first ? 1 : dt / TURN;
+    first = false;
     for (let i = 0; i < stretches.length; i++) {
-      const { water } = stretches[i]!;
-      water.held = Math.min(Math.max(water.held + (shaded[i] ? step : -step), 0), 1);
+      const { water, part } = stretches[i]!;
+      water.held = Math.min(Math.max(water.held + (stands(part) ? step : -step), 0), 1);
     }
   };
 }

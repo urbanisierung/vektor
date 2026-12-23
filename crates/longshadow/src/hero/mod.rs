@@ -335,7 +335,7 @@ impl Hero {
         self.tick(&want);
         self.go_along(now);
 
-        let water = now.valley.land.water(self.pos.x, self.pos.z);
+        let water = now.water(self.pos.x, self.pos.z);
         self.enter_water(now, water);
         self.crush(now);
         let mut deed = Deed::default();
@@ -482,7 +482,7 @@ impl Hero {
             && want.dir != Vec3::ZERO;
         self.breathe(if sprints { COST_SPRINT } else { -BACK });
 
-        let wide = now.valley.land.normal(self.pos.x, self.pos.z);
+        let wide = now.normal(self.pos.x, self.pos.z);
         let hill = if self.skid_ground(now) {
             wide
         } else {
@@ -535,7 +535,7 @@ impl Hero {
 
     /// Counts how long she has been on ground too steep to stand on.
     fn skid_ground(&mut self, now: &Now<'_>) -> bool {
-        let on_land = self.pos.y <= now.valley.land.height(self.pos.x, self.pos.z) + 0.05;
+        let on_land = self.pos.y <= now.height(self.pos.x, self.pos.z) + 0.05;
         let steep = on_land && now.slope(self.pos.x, self.pos.z).y < WALKABLE;
         self.skid = if steep {
             self.skid.saturating_add(1)
@@ -586,7 +586,7 @@ impl Hero {
     /// The highest thing under her feet that can be stood on, from a quarter metre above them down to a step below.
     fn floor(&self, now: &Now<'_>) -> Option<Floor> {
         const LIFT: f32 = 0.25;
-        let land = &now.valley.land;
+        let land = now;
         let mut best = Floor {
             y: land.height(self.pos.x, self.pos.z),
             normal: land.normal(self.pos.x, self.pos.z),
@@ -666,7 +666,7 @@ impl Hero {
             }
         }
         // Nobody walks up a cliff, whatever pushed her into it.
-        let land = &now.valley.land;
+        let land = now;
         let rise = land.height(self.pos.x, self.pos.z) - self.pos.y;
         if rise > STEP + flat(self.pos - from).length() * 1.5 {
             self.pos = from.with_y(self.pos.y.min(from.y));
@@ -700,7 +700,7 @@ impl Hero {
         }
         let ahead = self.pos + way * (DT + RADIUS * 0.8 / speed);
         let normal = now.slope(ahead.x, ahead.z);
-        let rise = now.valley.land.height(ahead.x, ahead.z) - self.pos.y;
+        let rise = now.height(ahead.x, ahead.z) - self.pos.y;
         if normal.y < WALKABLE && rise > 0.15 {
             let uphill = -flat(normal).normalize_or_zero();
             self.vel -= uphill * self.vel.dot(uphill).max(0.0);
@@ -737,10 +737,7 @@ impl Hero {
         self.on = None;
         self.travel(now, false);
         if falls <= 0.0 {
-            self.pos.y = self
-                .pos
-                .y
-                .max(now.valley.land.height(self.pos.x, self.pos.z));
+            self.pos.y = self.pos.y.max(now.height(self.pos.x, self.pos.z));
             return;
         }
         let Some(floor) = self.floor(now).filter(|f| f.y >= self.pos.y - 0.005) else {
@@ -824,7 +821,7 @@ impl Hero {
         self.look_along(flat(self.vel), TURN * 0.5);
         let falls = -self.vel.y;
         self.travel(now, true);
-        let land = now.valley.land.height(self.pos.x, self.pos.z);
+        let land = now.height(self.pos.x, self.pos.z);
         if self.pos.y > land + 0.6 {
             self.on = None;
             self.become_(Act::Air);

@@ -1,0 +1,153 @@
+/* Linen and pencil: thin, quiet, no glow. `--text` is the player's text size. */
+.ls-hud,
+.ls-map {
+  --linen: #e9e1cd;
+  --pencil: #3b3833;
+  color: var(--linen);
+  font:
+    calc(15px * var(--text, 1)) / 1.4 Georgia,
+    serif;
+  user-select: none;
+}
+.ls-hud {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgb(20 18 14 / 80%);
+}
+.ls-hud [hidden],
+.ls-map[hidden] {
+  display: none !important;
+}
+.ls-hud svg {
+  overflow: visible;
+  fill: none;
+  stroke: var(--linen);
+  filter: drop-shadow(0 1px 1px rgb(20 18 14 / 70%));
+}
+.ls-tired {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s;
+  background: radial-gradient(farthest-corner, transparent 55%, rgb(10 9 7 / 55%));
+}
+/* The story's own parts wait while a menu or the title is up. */
+#hud.in-menu .story {
+  display: none;
+}
+.ls-at {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.ls-embers {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  display: flex;
+  gap: 8px;
+}
+.ls-embers i {
+  width: 0.7em;
+  height: 0.7em;
+  border: 1px solid var(--linen);
+  border-radius: 50%;
+}
+.ls-embers i.full {
+  background: #c9885a;
+}
+.ls-use {
+  white-space: nowrap;
+  translate: -50% -100%;
+}
+.ls-use kbd {
+  margin-right: 0.5em;
+  padding: 0 0.4em;
+  border: 1px solid var(--linen);
+  border-radius: 3px;
+  font: inherit;
+}
+.ls-notice {
+  position: absolute;
+  top: 12%;
+  width: 100%;
+  text-align: center;
+  font-style: italic;
+}
+.ls-hours {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(20 18 14 / 35%),
+    rgb(20 18 14 / 20%) 70%,
+    transparent
+  );
+  top: 50%;
+  left: 50%;
+  width: 16em;
+  height: 16em;
+  translate: -50% -50%;
+}
+.ls-hours span {
+  position: absolute;
+  background: rgb(20 18 14 / 45%);
+  translate: -50% -50%;
+  padding: 0.1em 0.6em;
+  border: 1px solid transparent;
+  border-radius: 2em;
+  white-space: nowrap;
+  opacity: 0.4;
+}
+.ls-hours span.free {
+  opacity: 0.9;
+}
+.ls-hours span.current {
+  text-decoration: underline;
+}
+.ls-hours span.picked {
+  border-color: var(--linen);
+  opacity: 1;
+}
+.ls-hours svg {
+  position: absolute;
+  inset: 30%;
+  width: 40%;
+  height: 40%;
+}
+.ls-map {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgb(24 21 16 / 70%);
+  touch-action: none;
+}
+.ls-map canvas {
+  box-shadow: 0 4px 24px rgb(0 0 0 / 50%);
+}
+.ls-map nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.ls-map button {
+  padding: 0.2em 0.9em;
+  border: 1px solid var(--linen);
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ls-map button[aria-pressed="true"] {
+  background: var(--linen);
+  color: var(--pencil);
+}

@@ -15,6 +15,12 @@ interface Point {
   half: number;
   depth: number;
   first: boolean;
+  /** Its stretch, see `STREAM_STRIDE`. */
+  part: number;
+}
+export interface Stretch {
+  mesh: MeshData;
+  part: number;
 }
 
 /** Rows of three vertices: left bank, middle, right bank. */
@@ -46,29 +52,24 @@ class Ribbon {
 
 const points = (streams: Float32Array): Point[] =>
   Array.from({ length: streams.length / STREAM_STRIDE }, (_, i) => {
-    const [x, z, level, half, depth, first] = streams.subarray(i * STREAM_STRIDE) as unknown as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    return { x, z, level, half, depth, first: first === 1 };
+    const [x, z, level, half, depth, first, part] = streams.subarray(
+      i * STREAM_STRIDE,
+    ) as unknown as [number, number, number, number, number, number, number];
+    return { x, z, level, half, depth, first: first === 1, part };
   });
 
-/** The surfaces of the river and the brook, cut at the waterfalls between them. */
-export function streamMeshes(streams: Float32Array): { rivers: MeshData[]; falls: MeshData[] } {
+/** The surfaces of the river and the brook, cut into stretches and at the waterfalls between them. */
+export function streamMeshes(streams: Float32Array): { rivers: Stretch[]; falls: Stretch[] } {
   const all = points(streams);
-  const rivers: MeshData[] = [];
-  const falls: MeshData[] = [];
+  const rivers: Stretch[] = [];
+  const falls: Stretch[] = [];
   let ribbon = new Ribbon();
-  const end = () => {
-    if (ribbon.rows > 1) rivers.push(ribbon.build());
+  const end = (part: number) => {
+    if (ribbon.rows > 1) rivers.push({ mesh: ribbon.build(), part });
     ribbon = new Ribbon();
   };
   all.forEach((p, i) => {
-    if (p.first) end();
+    if (p.first && i > 0) end(all[i - 1]!.part);
     const before = p.first ? p : all[i - 1]!;
     const next = all[i + 1] && !all[i + 1]!.first ? all[i + 1]! : p;
     const length = Math.hypot(next.x - before.x, next.z - before.z) || 1;
@@ -76,10 +77,16 @@ export function streamMeshes(streams: Float32Array): { rivers: MeshData[]; falls
     const grade = Math.min(Math.max((before.level - next.level) / length, 0), 0.4);
     // Shallow and steep water is quick.
     const speed = Math.min(0.5 + 9 * Math.sqrt(grade) * Math.sqrt(p.depth), 4);
-    ribbon.row(p, p.level, dir, [0, 1, 0], speed);
+    const row = () => ribbon.row(p, p.level, dir, [0, 1, 0], speed);
+    if (before.part !== p.part && before.level - p.level < DROP) {
+      // A stretch ends with the row the next one begins with.
+      row();
+      end(before.part);
+    }
+    row();
     const drop = p.level - next.level;
     if (drop < DROP) return;
-    end();
+    end(p.part);
     const fall = new Ribbon();
     for (let r = 0; r <= ROWS; r++) {
       // Thrown out level at the lip, then free fall into the pool.
@@ -90,8 +97,8 @@ export function streamMeshes(streams: Float32Array): { rivers: MeshData[]; falls
       const normal = [dir[0] * Math.sin(steep), Math.cos(steep), dir[1] * Math.sin(steep)];
       fall.row(at, p.level - drop * t * t, dir, normal, 1.5 + 4 * t, 0.3);
     }
-    falls.push(fall.build());
+    falls.push({ mesh: fall.build(), part: p.part + 1 });
   });
-  end();
+  end(all.at(-1)?.part ?? 0);
   return { rivers, falls };
 }

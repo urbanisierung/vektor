@@ -23,9 +23,9 @@ import landShader from "./land.wgsl?raw";
 import { type createTerrain } from "./terrain";
 import shader from "./water.wgsl?raw";
 import paintShader from "./water_paint.wgsl?raw";
-import { type FallFoot, footOf, rims } from "./waterplan";
+import { type FallFoot, footOf, neighbours, rims } from "./waterplan";
 
-const MAX_WATERS = 128;
+const MAX_WATERS = 256;
 const HEADER_FLOATS = 32;
 const INFO_FLOATS = 12;
 const FEET = 6;
@@ -52,6 +52,8 @@ interface Entry {
   box: number[];
   foot: FallFoot | null;
   tide: number;
+  /** Held in the last frame. */
+  stood: boolean;
   /** Whether the ground was told of it. */
   wet: boolean;
   /** Of a fall's foot from the camera. */
@@ -258,16 +260,22 @@ export function createWater(
     const vertexData = new Float32Array(vertexCount * VERTEX_WORDS);
     const ids = new Uint32Array(vertexData.buffer);
     const indexData = new Uint32Array(indexCount);
+    const level = order.filter((e) => e.kind !== "fall");
+    const beside = neighbours(level.map((e) => e.mesh));
     let v = 0;
     let i = 0;
-    for (const entry of order) {
+    for (const [k, entry] of order.entries()) {
       const { vertices, indices } = entry.mesh;
-      const rim = entry.kind === "fall" ? rims(entry.mesh) : null;
+      // Falls: how near to the side. Level water: which water goes on from here.
+      const rim =
+        entry.kind === "fall"
+          ? rims(entry.mesh)
+          : beside[k]!.map((other) => all.indexOf(level[other]!));
       const id = all.indexOf(entry);
       for (const index of indices) indexData[i++] = index + v;
       for (let o = 0, n = 0; o < vertices.length; o += VERTEX_FLOATS, n++, v++) {
         vertexData.set(vertices.subarray(o, o + VERTEX_FLOATS), v * VERTEX_WORDS);
-        vertexData[v * VERTEX_WORDS + 8] = rim ? rim[n]! : 1;
+        vertexData[v * VERTEX_WORDS + 8] = rim[n]!;
         ids[v * VERTEX_WORDS + 9] = id;
       }
     }
@@ -281,6 +289,8 @@ export function createWater(
     };
   }
 
+  /** Seconds of water that has never stood. */
+  let clock = 0;
   const inView = (box: number[], margin: number): boolean => {
     for (let p = 0; p < 24; p += 4) {
       let d = planes[p + 3]! + margin;
@@ -462,6 +472,7 @@ export function createWater(
         box: boxOf(mesh),
         foot: kind === "fall" ? footOf(mesh) : null,
         tide: 0,
+        stood: false,
         wet: false,
         away: 0,
       });
@@ -473,6 +484,7 @@ export function createWater(
       copy = undefined;
     },
     update({ dt }: Frame): void {
+      clock += dt;
       if (all.length === 0 || !targets || !ground.ground) return;
       made ??= create();
       if (built !== all.length) {
@@ -500,7 +512,13 @@ export function createWater(
         const entry = all[i]!;
         const { water, kind, box, absorb } = entry;
         const held = Math.min(Math.max(water.held, 0), 1);
-        entry.tide += dt * (1 - held);
+        if (kind === "still" || kind === "sea") entry.tide += dt * (1 - held);
+        else {
+          // Stretches of one river share their waves, so that no seam shows: one that stood joins the others.
+          if (entry.stood && held < 1) entry.tide = clock;
+          entry.stood = held === 1;
+          entry.tide = Math.min(entry.tide + 1.5 * dt * (1 - held), clock);
+        }
         const o = HEADER_FLOATS + i * INFO_FLOATS;
         const shown = water.visible && inView(box, kind === "sea" ? 2 : 0.5);
         data[o] = held;
