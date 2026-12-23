@@ -11,6 +11,7 @@ import { isTrue } from "../store/conditions";
 import { type Store, uidOf } from "../store/store";
 import type { Json } from "../util/json";
 import type { Slot, Surroundings } from "./container";
+import { Host } from "./host";
 import { type Image, Images } from "./images";
 import type { Log } from "./logs";
 import { register, RENEW, renew } from "./node";
@@ -51,6 +52,8 @@ export class Kubelet {
     { index: number; used: number; cached: Set<string>; up: boolean }
   >();
 
+  private readonly hosts = new Map<string, Host>();
+
   constructor(store: Store, events: Recorder, apps: readonly App[], outside: Outside) {
     this.store = store;
     this.events = events;
@@ -71,6 +74,14 @@ export class Kubelet {
             w.refreshSoon();
       }
     });
+  }
+
+  /** The machine; it outlives the Node object. */
+  host(name: string): Host {
+    let host = this.hosts.get(name);
+    if (!host)
+      this.hosts.set(name, (host = new Host(name, this.store, () => this.workers.values())));
+    return host;
   }
 
   private seeNode(type: string, node: Manifest): void {
