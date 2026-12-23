@@ -28,6 +28,8 @@ export interface Choice {
   when?: When;
   /** Id of the next node; none ends the talk. */
   to?: string;
+  /** Tam puts out her lamp. */
+  covers?: true;
 }
 
 export interface Node {
@@ -39,6 +41,8 @@ export interface Node {
   sets?: readonly FlagId[];
   choices?: readonly Choice[];
   to?: string;
+  /** Tam puts out her lamp when it has been read. */
+  covers?: true;
 }
 
 /** Metres in the world, and which way they look (radians, 0 along -z, growing to the left). `place`: index of `Place`. */
@@ -46,14 +50,16 @@ export interface Spot {
   place: number;
   at: readonly [x: number, z: number];
   yaw: number;
+  /** Metres above the sea, for floors and towers: only heard and read from within 3 m of it. */
+  y?: number;
 }
 
 export interface Talk {
   person: string;
   /** Where the person stands: the first spot whose `when` holds. None: not in the valley now. */
   spots: readonly (Spot & { when?: When })[];
-  /** Held in shade until a light reaches them. */
-  held?: boolean;
+  /** Held, while this holds, until a lamp reaches them. */
+  held?: When;
   /** The first entry whose `when` holds. */
   start: readonly { when?: When; node: string }[];
   nodes: Readonly<Record<string, Node>>;
