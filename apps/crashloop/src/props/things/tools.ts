@@ -108,7 +108,7 @@ export const TOOLS: Makers = {
       { at: [0, 0.075, 0.1006] },
     );
   }),
-  fireextinguisher: thing(["fire extinguisher", "extinguisher"], (b) => {
+  fireextinguisher: thing(["fire extinguisher", "extinguisher"], (b, { text }) => {
     turned(
       b.of("redCeramic"),
       [0, 0, 0],
@@ -180,6 +180,41 @@ export const TOOLS: Makers = {
       },
       { at: [0, 0.215, 0.0795] },
     );
+    // The inspection tag of this one, and what somebody thinks of it.
+    if (text)
+      text.split("\n").forEach((line, i) =>
+        label(
+          b,
+          0.11,
+          0.026,
+          (c, _r, w, h) => {
+            fill(c, "#f7f2dc", 0, 0, w, h);
+            write(c, line, w / 2, h / 2, 9, "#8c1c14", "center", "bold sans-serif", w - 6);
+          },
+          { at: [0, 0.34 - i * 0.03, 0.081 + i * 0.0002] },
+        ),
+      );
+    if (text)
+      label(
+        b,
+        0.1,
+        0.035,
+        (c, _r, w, h) => {
+          fill(c, "#ffe45c", 0, 0, w, h);
+          write(
+            c,
+            "Moral support only.",
+            w / 2,
+            h / 2,
+            11,
+            "#222",
+            "center",
+            "italic serif",
+            w - 6,
+          );
+        },
+        { at: [0, 0.105, 0.081], rz: -0.1, finish: "yellowPaper" },
+      );
   }),
   candle: thing(["candle", "extinguished candle", "burnt candle"], (b, { random }) => {
     turned(

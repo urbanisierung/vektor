@@ -476,7 +476,7 @@ export const GEAR: Makers = {
       );
     b.faces.push(top("top", [0, 0.047, 0], 0.2, 0.11));
   }),
-  dymo: thing(["label maker", "labelmaker", "dymo"], (b) => {
+  dymo: thing(["label maker", "labelmaker", "dymo"], (b, { text }) => {
     soft(b.of("blueCeramic"), [0, 0, 0], 0.12, 0.05, 0.19, 0.04, 0.008);
     for (let i = 0; i < 20; i++)
       b.of("whitePlastic").box(
@@ -500,12 +500,22 @@ export const GEAR: Makers = {
       0.052,
       0.014,
       (c, _r, w, h) =>
-        write(c, "LABELMAKER", w / 2, h / 2, 9, "#111", "center", "bold monospace", w - 2),
+        write(c, text ?? "LABELMAKER", w / 2, h / 2, 9, "#111", "center", "bold monospace", w - 2),
       {
         at: [0, 0.0364, -0.124],
         rx: flat,
         ry: flat,
       },
+    );
+    // The label has a label.
+    soft(b.of("whitePlastic"), [0.042, 0.05, 0.075], 0.03, 0.0008, 0.012, 0.001, 0.0002);
+    label(
+      b,
+      0.028,
+      0.01,
+      (c, _r, w, h) =>
+        write(c, "label", w / 2, h / 2, 7, "#111", "center", "bold monospace", w - 2),
+      { at: [0.042, 0.0512, 0.075], rx: flat },
     );
   }),
 };

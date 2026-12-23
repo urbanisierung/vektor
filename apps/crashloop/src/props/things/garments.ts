@@ -58,16 +58,17 @@ function overChair(t: number, behind: number): [number, number, number] {
       [0, 1.09],
       [0.55, 0.6],
       [0.68, 0.53],
-      [0.8, 0.524],
+      [0.8, 0.528],
+      [0.86, 0.524],
       [1, 0.4],
     ]),
     along(down, [
       [0, -0.242],
       [0.45, -0.2],
       [0.62, -0.13],
-      [0.8, 0.22],
-      [0.9, 0.268],
-      [1, 0.27],
+      [0.8, 0.245],
+      [0.86, 0.272],
+      [1, 0.278],
     ]),
     down,
   ];
@@ -83,7 +84,7 @@ const apronAt = (s: number, t: number): V3 => {
     [1, 0.24],
   ]);
   const fold = Math.sin(s * TAU * 3) * 0.008 * smooth(Math.min(1, down * 2));
-  return [(s - 0.5) * 2 * half, y + (down > 0.7 ? fold * 0.4 : 0), z + fold * 0.6];
+  return [(s - 0.5) * 2 * half, y + (down > 0.7 ? Math.abs(fold) * 0.4 : 0), z + fold * 0.6];
 };
 
 function apron(b: Build): void {

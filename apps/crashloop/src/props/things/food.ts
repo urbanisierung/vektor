@@ -82,6 +82,14 @@ const inside: Paint = (c, random, w, h) => {
     if (i === 3) dot(c, "rgba(92,48,20,.6)", x - 8, y + 26, 12, 3, -0.4);
     speckle(c, random, w, h, 12, "#a87a38", 1.3);
   }
+  // Around the crumb, as the police do it. The crumb lies right of the middle, towards the front.
+  c.strokeStyle = "#5c6fb0";
+  c.lineWidth = 2.4;
+  c.setLineDash([9, 3]);
+  c.beginPath();
+  c.ellipse(w / 2 + 42, h / 2 + 31, 17, 13, 0.3, 0, TAU);
+  c.stroke();
+  c.setLineDash([]);
 };
 
 const lidPrint: Paint = (c, _r, w, h) => {

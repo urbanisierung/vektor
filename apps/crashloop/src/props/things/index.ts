@@ -2,9 +2,11 @@
 import { CLOTH } from "./cloth";
 import { COMPUTERS } from "./computers";
 import { CURIOS } from "./curios";
+import { DISPLAYS } from "./displays";
 import { DRINKS } from "./drinks";
 import { FOOD } from "./food";
 import { FURNITURE } from "./furniture";
+import { GADGETS } from "./gadgets";
 import { GAMES } from "./games";
 import { GEAR } from "./gear";
 import { HARDWARE } from "./hardware";
@@ -14,6 +16,7 @@ import { KEEPSAKES } from "./keepsakes";
 import { LARDER } from "./larder";
 import { LOUNGE } from "./lounge";
 import { MACHINES } from "./machines";
+import { ODDITIES } from "./oddities";
 import { OFFICE } from "./office";
 import { PANTRY } from "./pantry";
 import { PLANTS } from "./plants";
@@ -44,6 +47,9 @@ export const MODELS: Makers = {
   ...CLOTH,
   ...CURIOS,
   ...STORES,
+  ...DISPLAYS,
+  ...ODDITIES,
+  ...GADGETS,
   ...LARDER,
   ...KEEPSAKES,
   ...GARMENTS,

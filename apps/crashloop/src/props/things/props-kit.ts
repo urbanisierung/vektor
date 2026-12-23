@@ -3,7 +3,7 @@ import type { V3 } from "@vektor/shell";
 import type { Finish } from "../finish";
 import { headline, paper } from "../paper/stock";
 import { flipped, patch, type Build } from "../shapes";
-import { drawing, fill, label, soft, turned, type LabelOptions, type Paint } from "./kit";
+import { ball, drawing, fill, label, soft, turned, type LabelOptions, type Paint } from "./kit";
 
 export const flat = -Math.PI / 2;
 
@@ -148,17 +148,7 @@ export function cushion(b: Build, at: V3, width: number, depth: number, height =
   );
   for (const sx of [-1, 1])
     for (const sz of [-1, 1])
-      turned(
-        b.of("brass"),
-        [x + sx * hx, y, z + sz * hz],
-        [
-          [0, 0],
-          [0.004, 0.008],
-          [height * 0.75, 0.003],
-          [height * 0.8, 0],
-        ],
-        10,
-      );
+      ball(b.of("brass"), [x + sx * hx, m, z + sz * hz], 0.011, 0.011, 0.011, 8);
 }
 
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

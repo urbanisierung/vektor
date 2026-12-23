@@ -71,7 +71,7 @@ function duck(b: Build, k: number, at: V3, yaw: number, budget: number): void {
 }
 
 /** A plush bird: sewn black coat, white front, scarf, button eyes, felt feet. */
-function penguin(b: Build): void {
+export function penguin(b: Build): void {
   const body = new Mesher();
   sculpt(
     body,
