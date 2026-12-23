@@ -20,6 +20,7 @@ import { createPyramid, isCameraCut } from "./hiz";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
 import { createProbes, probeLayoutEntries, probeLookup } from "./probes";
+import { type Sky } from "./sky";
 import surfaceShader from "./surface.wgsl?raw";
 import vertexShader from "./vertex.wgsl?raw";
 
@@ -44,6 +45,7 @@ export function createScene(
   stats: Stats,
   camera: Camera,
   createView: () => GlobalsView,
+  sky: Sky,
 ) {
   const { device } = ctx;
   const geometry = createGeometry(device);
@@ -219,6 +221,7 @@ export function createScene(
       pass.setBindGroup(3, materialGroup);
       faceList.draw(pass);
       stats.drawCalls++;
+      sky.drawFace(pass);
     },
   });
 
@@ -249,6 +252,7 @@ export function createScene(
   let screenViews: [GPUTextureView, GPUTextureView];
   let screenGroup: GPUBindGroup;
   let held = false;
+  let skyVersion = sky.version;
   let boundProbes = -1; // the probes version in screenGroup
 
   const feature: Feature = {
@@ -314,6 +318,10 @@ export function createScene(
       },
       prepass(frame) {
         // After the shadow slot, so that captures see this frame's shadows.
+        if (skyVersion !== sky.version) {
+          skyVersion = sky.version;
+          probes.restart();
+        }
         if (!held) probes.record(frame, camera.position);
         drawPrepass(frame, prepassDesc, "prepass", list.drawEarly);
         pyramid.record(frame.encoder, frame.timestamps("pyramid"));

@@ -23,6 +23,15 @@ fn fs(in: Varying) -> @location(0) vec4f {
   color += material.opacity * material.base * environment_irradiance(in.world, n);
   color += material.emissive;
 
+  if day.sun_on > 0.0 {
+    let light = sun_light_on(in.world, n);
+    let source = sun_disk(r);
+    let h = normalize(v + source.to_light);
+    // Dust and scratches catch a little of it, the rest is mirrored.
+    color += light.radiance * (fresnel(F0, dot(v, h)) * ggx(n, v, source.to_light, max(rough, 0.03), source)
+      + material.opacity * material.base * 0.25 * max(dot(n, light.to_light), 0.0) / PI);
+  }
+
   let list = lights_near(in.world);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);

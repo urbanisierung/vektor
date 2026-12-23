@@ -1,0 +1,596 @@
+// The daylight sky (sky.ts): tables of a physically based atmosphere (Hillaire 2020), cumulus clouds
+// marched through noise, both baked into a cube, and the pass that draws the cube and the sun's disk.
+// Radiance is for a white sun of irradiance 1 above the atmosphere; `day.sky` scales it.
+
+struct SkyParams {
+  sun: vec3f, // towards the sun, unit
+}
+@group(1) @binding(0) var<uniform> params: SkyParams;
+@group(1) @binding(1) var<uniform> face_index: u32;
+@group(1) @binding(2) var transmittance_table: texture_2d<f32>;
+@group(1) @binding(3) var scatter_table: texture_2d<f32>; // light scattered more than once
+@group(1) @binding(4) var view_table: texture_2d<f32>; // by azimuth from the sun and elevation
+@group(1) @binding(5) var shape_noise: texture_3d<f32>; // Perlin-Worley, three octaves of Worley
+@group(1) @binding(6) var detail_noise: texture_3d<f32>; // Worley, three of value noise
+@group(1) @binding(7) var clamped: sampler;
+@group(1) @binding(8) var tiled: sampler;
+@group(1) @binding(9) var table_out: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(10) var noise_out: texture_storage_3d<rgba8unorm, write>;
+@group(1) @binding(11) var around_table: texture_2d<f32>; // see `around`
+@group(1) @binding(12) var visible: texture_cube<f32>; // radiance, what the clouds let through
+
+// ---- atmosphere, lengths in km ----
+
+const BOTTOM = 6360.0;
+const TOP = 6460.0;
+const EYE = 0.2;
+const RAYLEIGH = vec3f(5.802e-3, 13.558e-3, 33.1e-3);
+// Twice Hillaire's clear air: a little summer haze, which whitens the horizon.
+const MIE_SCATTERING = 8.0e-3;
+const MIE_EXTINCTION = 8.9e-3;
+const MIE_G = 0.8;
+const OZONE = vec3f(0.650e-3, 1.881e-3, 0.085e-3);
+const ALBEDO = vec3f(0.27, 0.25, 0.22);
+
+struct Medium {
+  rayleigh: vec3f,
+  mie: f32,
+  extinction: vec3f,
+}
+fn medium(r: f32) -> Medium {
+  let h = max(r - BOTTOM, 0.0);
+  let rayleigh = RAYLEIGH * exp(-h / 8.0);
+  let dust = exp(-h / 1.2);
+  let ozone = OZONE * max(0.0, 1.0 - abs(h - 25.0) / 15.0);
+  return Medium(rayleigh, MIE_SCATTERING * dust, rayleigh + MIE_EXTINCTION * dust + ozone);
+}
+
+// Distance from radius r along a ray of zenith cosine mu to the sphere; negative if it is missed.
+fn sphere_exit(r: f32, mu: f32, radius: f32) -> f32 {
+  let d = r * r * (mu * mu - 1.0) + radius * radius;
+  if d < 0.0 {
+    return -1.0;
+  }
+  return -r * mu + sqrt(d);
+}
+fn ground_hit(r: f32, mu: f32) -> f32 {
+  let d = r * r * (mu * mu - 1.0) + BOTTOM * BOTTOM;
+  if d < 0.0 || mu >= 0.0 {
+    return -1.0;
+  }
+  return -r * mu - sqrt(d);
+}
+
+// Bruneton's parameterisation: fine near the horizon.
+fn transmittance_uv(r: f32, mu: f32) -> vec2f {
+  let h = sqrt(TOP * TOP - BOTTOM * BOTTOM);
+  let rho = sqrt(max(r * r - BOTTOM * BOTTOM, 0.0));
+  let d = sphere_exit(r, mu, TOP);
+  return vec2f((d - (TOP - r)) / max(rho + h - (TOP - r), 1e-4), rho / h);
+}
+// Towards the sun from radius r, zero in the planet's shadow.
+fn sun_through(r: f32, mu: f32) -> vec3f {
+  let horizon = -sqrt(max(1.0 - (BOTTOM * BOTTOM) / (r * r), 0.0));
+  let open = smoothstep(horizon - 0.005, horizon + 0.005, mu);
+  let uv = transmittance_uv(r, max(mu, horizon));
+  return open * textureSampleLevel(transmittance_table, clamped, uv, 0.0).rgb;
+}
+
+@compute @workgroup_size(8, 8)
+fn transmittance(@builtin(global_invocation_id) id: vec3u) {
+  let size = vec2f(textureDimensions(table_out));
+  let uv = vec2f(id.xy) / (size - 1.0);
+  let h = sqrt(TOP * TOP - BOTTOM * BOTTOM);
+  let rho = h * uv.y;
+  let r = sqrt(rho * rho + BOTTOM * BOTTOM);
+  let d = mix(TOP - r, rho + h, uv.x);
+  let mu = select(clamp((h * h - rho * rho - d * d) / (2.0 * r * d), -1.0, 1.0), 1.0, d == 0.0);
+  var depth = vec3f(0.0);
+  let step = d / 40.0;
+  for (var i = 0; i < 40; i++) {
+    let t = (f32(i) + 0.5) * step;
+    depth += medium(sqrt(r * r + t * t + 2.0 * r * mu * t)).extinction * step;
+  }
+  textureStore(table_out, id.xy, vec4f(exp(-depth), 1.0));
+}
+
+fn scattered_more(r: f32, sun_mu: f32) -> vec3f {
+  let uv = vec2f(sun_mu * 0.5 + 0.5, (r - BOTTOM) / (TOP - BOTTOM));
+  let size = vec2f(textureDimensions(scatter_table));
+  return textureSampleLevel(scatter_table, clamped, (uv * (size - 1.0) + 0.5) / size, 0.0).rgb;
+}
+
+// Light scattered twice and, by a geometric series, any number of times (Hillaire 2020, 5.5).
+@compute @workgroup_size(8, 8)
+fn multiscatter(@builtin(global_invocation_id) id: vec3u) {
+  let size = vec2f(textureDimensions(table_out));
+  let uv = vec2f(id.xy) / (size - 1.0);
+  let sun_mu = uv.x * 2.0 - 1.0;
+  let r = BOTTOM + max(uv.y * (TOP - BOTTOM), 0.01);
+  let sun = vec3f(sqrt(1.0 - sun_mu * sun_mu), sun_mu, 0.0);
+  let origin = vec3f(0.0, r, 0.0);
+  var second = vec3f(0.0);
+  var returned = vec3f(0.0);
+  for (var k = 0u; k < 64u; k++) {
+    // Evenly over the sphere.
+    let y = 1.0 - 2.0 * (f32(k) + 0.5) / 64.0;
+    let phi = 2.39996323 * f32(k);
+    let dir = vec3f(sqrt(1.0 - y * y) * cos(phi), y, sqrt(1.0 - y * y) * sin(phi));
+    let ground = ground_hit(r, dir.y);
+    let far = select(sphere_exit(r, dir.y, TOP), ground, ground > 0.0);
+    let step = far / 24.0;
+    var through = vec3f(1.0);
+    for (var i = 0; i < 24; i++) {
+      let p = origin + dir * ((f32(i) + 0.5) * step);
+      let at = length(p);
+      let m = medium(at);
+      let passed = exp(-m.extinction * step);
+      let part = through * (1.0 - passed) / max(m.extinction, vec3f(1e-7));
+      let scattering = m.rayleigh + m.mie;
+      second += part * scattering * sun_through(at, dot(p, sun) / at) / (4.0 * PI);
+      returned += part * scattering;
+      through *= passed;
+    }
+    if ground > 0.0 {
+      let p = origin + dir * ground;
+      let mu = dot(normalize(p), sun);
+      second += through * sun_through(BOTTOM, mu) * max(mu, 0.0) * ALBEDO / PI;
+    }
+  }
+  let mean = second / 64.0;
+  textureStore(table_out, id.xy, vec4f(mean / (1.0 - returned / 64.0), 1.0));
+}
+
+fn rayleigh_phase(mu: f32) -> f32 {
+  return 3.0 / (16.0 * PI) * (1.0 + mu * mu);
+}
+fn hg(mu: f32, k: f32) -> f32 {
+  return (1.0 - k * k) / (4.0 * PI * pow(1.0 + k * k - 2.0 * k * mu, 1.5));
+}
+// Cornette-Shanks.
+fn mie_phase(mu: f32) -> f32 {
+  let k = MIE_G * MIE_G;
+  return 3.0 / (8.0 * PI) * (1.0 - k) * (1.0 + mu * mu)
+    / ((2.0 + k) * pow(1.0 + k - 2.0 * MIE_G * mu, 1.5));
+}
+
+// Elevation of the horizon seen from the eye, negative.
+fn horizon_angle() -> f32 {
+  return -acos(BOTTOM / (BOTTOM + EYE));
+}
+
+// The atmosphere's radiance towards directions above the horizon; rows crowd towards the horizon.
+@compute @workgroup_size(8, 8)
+fn view_radiance(@builtin(global_invocation_id) id: vec3u) {
+  let size = vec2f(textureDimensions(table_out));
+  let uv = vec2f(id.xy) / (size - 1.0);
+  let azimuth = uv.x * PI;
+  let horizon = horizon_angle();
+  let elevation = horizon + uv.y * uv.y * (PI / 2.0 - horizon);
+  let sun_flat = length(params.sun.xz);
+  let sun = vec3f(sun_flat, params.sun.y, 0.0);
+  let dir = vec3f(cos(elevation) * cos(azimuth), sin(elevation), cos(elevation) * sin(azimuth));
+  let r = BOTTOM + EYE;
+  let far = sphere_exit(r, dir.y, TOP);
+  let mu = dot(dir, sun);
+  let phase_r = rayleigh_phase(mu);
+  let phase_m = mie_phase(mu);
+  var light = vec3f(0.0);
+  var through = vec3f(1.0);
+  var before = 0.0;
+  for (var i = 1; i <= 48; i++) {
+    let x = f32(i) / 48.0;
+    let after = far * x * x;
+    let step = after - before;
+    let p = vec3f(0.0, r, 0.0) + dir * (before + 0.5 * step);
+    before = after;
+    let at = length(p);
+    let sun_mu = dot(p, sun) / at;
+    let m = medium(at);
+    let direct = sun_through(at, sun_mu) * (m.rayleigh * phase_r + m.mie * phase_m);
+    let source = direct + scattered_more(at, sun_mu) * (m.rayleigh + m.mie);
+    let passed = exp(-m.extinction * step);
+    light += through * source * (1.0 - passed) / max(m.extinction, vec3f(1e-7));
+    through *= passed;
+  }
+  textureStore(table_out, id.xy, vec4f(light, 1.0));
+}
+
+// The atmosphere towards `dir`, which is taken to the horizon if it points below it.
+fn atmosphere(dir: vec3f) -> vec3f {
+  let flat_dir = dir.xz / max(length(dir.xz), 1e-5);
+  let flat_sun = params.sun.xz / max(length(params.sun.xz), 1e-5);
+  let azimuth = acos(clamp(dot(flat_dir, flat_sun), -1.0, 1.0));
+  let horizon = horizon_angle();
+  let elevation = max(asin(clamp(dir.y, -1.0, 1.0)), horizon);
+  let uv = vec2f(azimuth / PI, sqrt((elevation - horizon) / (PI / 2.0 - horizon)));
+  let size = vec2f(textureDimensions(view_table));
+  return textureSampleLevel(view_table, clamped, (uv * (size - 1.0) + 0.5) / size, 0.0).rgb;
+}
+
+// Two texels: irradiance / PI of the sky on level ground, and the mean radiance of the sky.
+@compute @workgroup_size(1)
+fn around() {
+  var level = vec3f(0.0);
+  var mean = vec3f(0.0);
+  for (var i = 0u; i < 128u; i++) {
+    let y = (f32(i) + 0.5) / 128.0; // even in solid angle
+    let phi = 2.39996323 * f32(i);
+    let dir = vec3f(sqrt(1.0 - y * y) * cos(phi), y, sqrt(1.0 - y * y) * sin(phi));
+    let light = atmosphere(dir);
+    level += light * y;
+    mean += light;
+  }
+  textureStore(table_out, vec2u(0u, 0u), vec4f(level / 64.0, 1.0));
+  textureStore(table_out, vec2u(1u, 0u), vec4f(mean / 128.0, 1.0));
+}
+
+// ---- noise, tileable ----
+
+fn hash3(cell: vec3u, seed: u32) -> vec3f {
+  var v = cell * 1664525u + vec3u(1013904223u + seed);
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v ^= v >> vec3u(16u);
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return vec3f(v >> vec3u(8u)) / 16777216.0;
+}
+
+// 1 at a feature point, falling to 0 one cell away.
+fn worley(uvw: vec3f, cells: u32, seed: u32) -> f32 {
+  let p = uvw * f32(cells);
+  let base = floor(p);
+  var nearest = 1.0;
+  for (var z = -1; z <= 1; z++) {
+    for (var y = -1; y <= 1; y++) {
+      for (var x = -1; x <= 1; x++) {
+        let cell = base + vec3f(f32(x), f32(y), f32(z));
+        let wrapped = vec3u((vec3i(cell) + vec3i(i32(cells))) % vec3i(i32(cells)));
+        let d = cell + hash3(wrapped, seed) - p;
+        nearest = min(nearest, dot(d, d));
+      }
+    }
+  }
+  return 1.0 - sqrt(nearest);
+}
+
+fn gradient_noise(uvw: vec3f, cells: u32) -> f32 {
+  let p = uvw * f32(cells);
+  let base = vec3u(floor(p));
+  let f = fract(p);
+  let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  var sum = 0.0;
+  for (var i = 0u; i < 8u; i++) {
+    let corner = vec3u(i & 1u, (i >> 1u) & 1u, i >> 2u);
+    let g3 = hash3((base + corner) % cells, 7u) * 2.0 - 1.0;
+    let w = mix(1.0 - u, u, vec3f(corner));
+    sum += dot(g3, f - vec3f(corner)) * w.x * w.y * w.z;
+  }
+  return sum;
+}
+
+fn value_noise(uvw: vec3f, cells: u32, seed: u32) -> f32 {
+  let p = uvw * f32(cells);
+  let base = vec3u(floor(p));
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  var sum = 0.0;
+  for (var i = 0u; i < 8u; i++) {
+    let corner = vec3u(i & 1u, (i >> 1u) & 1u, i >> 2u);
+    let w = mix(1.0 - u, u, vec3f(corner));
+    sum += hash3((base + corner) % cells, seed).x * w.x * w.y * w.z;
+  }
+  return sum;
+}
+
+@compute @workgroup_size(4, 4, 4)
+fn shape(@builtin(global_invocation_id) id: vec3u) {
+  let uvw = (vec3f(id) + 0.5) / vec3f(textureDimensions(noise_out));
+  let perlin = gradient_noise(uvw, 4u) + 0.5 * gradient_noise(uvw, 8u)
+    + 0.25 * gradient_noise(uvw, 16u);
+  let w4 = worley(uvw, 4u, 1u);
+  let w8 = worley(uvw, 8u, 2u);
+  let w16 = worley(uvw, 16u, 3u);
+  let billow = w4 * 0.625 + w8 * 0.25 + w16 * 0.125;
+  let base = saturate(0.5 + 0.8 * perlin);
+  // Perlin-Worley: connected like Perlin noise, billowing like Worley's.
+  let mixed = saturate(billow + base * (1.0 - billow));
+  textureStore(noise_out, id, vec4f(mixed, billow, w8 * 0.625 + w16 * 0.375, w16));
+}
+
+@compute @workgroup_size(4, 4, 4)
+fn detail(@builtin(global_invocation_id) id: vec3u) {
+  let uvw = (vec3f(id) + 0.5) / vec3f(textureDimensions(noise_out));
+  let billow = worley(uvw, 4u, 4u) * 0.625 + worley(uvw, 8u, 5u) * 0.375;
+  textureStore(noise_out, id, vec4f(billow, value_noise(uvw, 8u, 11u), value_noise(uvw, 8u, 12u),
+    value_noise(uvw, 8u, 13u)));
+}
+
+// ---- clouds ----
+
+const CLOUD_BOTTOM = 1.5;
+const CLOUD_TOP = 2.8;
+const COVERAGE = 0.14;
+const SHAPE_SIZE = 4.3; // km per tile of the noise
+const WEATHER_SIZE = 19.0;
+const DETAIL_SIZE = 0.9;
+const EXTINCTION = 45.0; // per km
+// Distance over which clouds sink into the haze.
+const HAZE = 38.0;
+
+fn altitude(p: vec3f) -> f32 {
+  return length(p) - BOTTOM;
+}
+
+// 0..1 at p, a point relative to the planet's centre; `fine` erodes the edges, by less far away
+// where its grain would only alias.
+fn cloud_density(p: vec3f, fine: f32) -> f32 {
+  let height = altitude(p);
+  let h = (height - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM);
+  if h <= 0.0 || h >= 1.0 {
+    return 0.0;
+  }
+  let at = vec3f(p.x, height, p.z);
+  // Where clouds are and how tall they grow.
+  let weather = textureSampleLevel(shape_noise, tiled, vec3f(at.x, 3.1, at.z) / WEATHER_SIZE, 0.0);
+  let cover = saturate(COVERAGE + (weather.r - 0.68) * 1.3);
+  let top = 0.45 + 0.55 * saturate((weather.g - 0.25) * 2.2);
+  // A flat soft base and a rounded top.
+  let profile = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.25 * top, top, h));
+  if profile <= 0.0 {
+    return 0.0;
+  }
+  let noise = textureSampleLevel(shape_noise, tiled, at / SHAPE_SIZE, 0.0);
+  let billow = dot(noise.gba, vec3f(0.625, 0.25, 0.125));
+  let base = saturate((noise.r - (billow - 1.0)) / (2.0 - billow));
+  var d = saturate((base * mix(0.72, 1.0, profile) - (1.0 - cover * profile)) / max(cover, 0.05));
+  if fine > 0.0 && d > 0.0 {
+    let small = textureSampleLevel(detail_noise, tiled, at / DETAIL_SIZE, 0.0).r;
+    let finer = textureSampleLevel(detail_noise, tiled, at / (DETAIL_SIZE * 0.31), 0.0).r;
+    // Wisps below, billows above.
+    let erosion = mix(1.0 - small, small, saturate(h * 4.0));
+    let wear = ((1.0 - erosion) * 0.42 + (1.0 - finer) * 0.18) * fine
+      + 0.25 * (1.0 - fine);
+    d = saturate((d - wear) / (1.0 - wear));
+  }
+  return d;
+}
+
+// Optical depth from p towards the sun.
+fn sun_depth(p: vec3f) -> f32 {
+  var depth = 0.0;
+  var t = 0.0;
+  var step = 0.04;
+  for (var i = 0; i < 7; i++) {
+    depth += cloud_density(p + params.sun * (t + 0.5 * step), select(0.0, 1.0, i < 3)) * step;
+    t += step;
+    step *= 1.7;
+  }
+  return depth * EXTINCTION;
+}
+
+struct Clouds {
+  light: vec3f,
+  through: f32,
+  distance: f32, // km, to where the light comes from
+}
+
+fn march_clouds(dir: vec3f, pixel: vec2f) -> Clouds {
+  let origin = vec3f(0.0, BOTTOM + EYE, 0.0);
+  let near = sphere_exit(origin.y, dir.y, BOTTOM + CLOUD_BOTTOM);
+  let far = sphere_exit(origin.y, dir.y, BOTTOM + CLOUD_TOP);
+  var result = Clouds(vec3f(0.0), 1.0, near);
+  if near > 140.0 {
+    return result;
+  }
+  let span = min(far - near, 18.0);
+  let steps = i32(mix(150.0, 64.0, saturate(dir.y * 1.5)));
+  let step = span / f32(steps);
+  // A fixed pattern, so that steps do not show as rings.
+  let offset = fract(52.9829189 * fract(dot(pixel, vec2f(0.06711056, 0.00583715))));
+  let mu = dot(dir, params.sun);
+  // Octaves of ever weaker, ever more even scattering stand in for the many bounces (Wrenninge).
+  let phase = vec3f(
+    mix(hg(mu, 0.8), hg(mu, -0.25), 0.3),
+    mix(hg(mu, 0.4), hg(mu, -0.12), 0.3),
+    mix(hg(mu, 0.2), hg(mu, -0.06), 0.3),
+  );
+  let mean = textureLoad(around_table, vec2u(1u, 0u), 0).rgb;
+  let level = textureLoad(around_table, vec2u(0u, 0u), 0).rgb;
+  let middle = origin + dir * near;
+  let sun_mu = dot(normalize(middle), params.sun);
+  let sunlight = sun_through(BOTTOM + 2.0, sun_mu);
+  // From below: the lit ground. From above: the sky.
+  let below = ALBEDO * (level + sun_through(BOTTOM, sun_mu) * max(sun_mu, 0.0) / PI);
+  var weight = 0.0;
+  var distance = 0.0;
+  for (var i = 0; i < steps; i++) {
+    let t = near + (f32(i) + offset) * step;
+    let p = origin + dir * t;
+    let d = cloud_density(p, 1.0 - 0.8 * smoothstep(8.0, 30.0, t));
+    if d <= 0.0 {
+      continue;
+    }
+    let h = saturate((altitude(p) - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM));
+    let depth = sun_depth(p);
+    let direct = phase.x * exp(-depth) + 0.55 * phase.y * exp(-0.35 * depth)
+      + 0.3 * phase.z * exp(-0.12 * depth);
+    // Thin edges seen away from the sun are darker: little light has gathered there yet.
+    let powder = 1.0 - 0.5 * exp(-d * 6.0) * saturate(0.5 - 0.5 * mu);
+    let ambient = mix(below * 0.7 + mean * 0.45, mean * 1.5 + level * 0.3, smoothstep(0.0, 0.7, h));
+    let source = sunlight * direct * powder * 3.6 + ambient;
+    let passed = exp(-d * EXTINCTION * step);
+    let part = result.through * (1.0 - passed);
+    result.light += source * part;
+    result.through *= passed;
+    distance += t * part;
+    weight += part;
+    if result.through < 0.004 {
+      result.through = 0.0;
+      break;
+    }
+  }
+  if weight > 0.0 {
+    result.distance = distance / weight;
+  }
+  return result;
+}
+
+// ---- the cube ----
+
+// The direction through a point of a face, uv from its top left (as in prefilter.wgsl).
+fn cube_direction(face: u32, uv: vec2f) -> vec3f {
+  let s = uv.x * 2.0 - 1.0;
+  let t = uv.y * 2.0 - 1.0;
+  switch face {
+    case 0u: { return vec3f(1.0, -t, -s); }
+    case 1u: { return vec3f(-1.0, -t, s); }
+    case 2u: { return vec3f(s, 1.0, t); }
+    case 3u: { return vec3f(s, -1.0, -t); }
+    case 4u: { return vec3f(s, -t, 1.0); }
+    default: { return vec3f(-s, -t, -1.0); }
+  }
+}
+
+const RADIANCE_LIMIT = 8.0;
+
+@compute @workgroup_size(8, 8)
+fn bake(@builtin(global_invocation_id) id: vec3u) {
+  let size = textureDimensions(table_out);
+  if any(id.xy >= size) {
+    return;
+  }
+  let dir = normalize(cube_direction(face_index, (vec2f(id.xy) + 0.5) / vec2f(size)));
+  var color = atmosphere(dir);
+  var through = 1.0;
+  let edge = sin(horizon_angle());
+  if dir.y > edge {
+    // Near the horizon clouds are thinner than a texel: two rows of rays per texel there.
+    let rays = select(1u, 3u, dir.y < 0.14);
+    var light = vec3f(0.0);
+    var passed = 0.0;
+    for (var i = 0u; i < rays; i++) {
+      let down = (f32(i) + 0.5) / f32(rays) - 0.5;
+      let uv = (vec2f(id.xy) + vec2f(0.5, 0.5 + down)) / vec2f(size);
+      let ray = normalize(cube_direction(face_index, uv));
+      let pixel = vec2f(id.xy) + f32(face_index) * 37.0 + f32(i) * 17.0;
+      let clouds = march_clouds(ray, pixel);
+      // The air in front of the clouds: what is far takes the sky's colour.
+      let clear = exp(-clouds.distance / HAZE) * smoothstep(0.0, 0.03, ray.y);
+      light += mix(color, color * clouds.through + clouds.light, clear);
+      passed += mix(1.0, clouds.through, clear);
+    }
+    color = light / f32(rays);
+    through = passed / f32(rays);
+  } else {
+    // Hazy ground: a plain lit by this sun and sky, sinking into the horizon's haze.
+    let sun_up = max(params.sun.y, 0.0);
+    let level = textureLoad(around_table, vec2u(0u, 0u), 0).rgb;
+    let ground = ALBEDO * (sun_through(BOTTOM, params.sun.y) * sun_up / PI + level);
+    let near = exp(-0.02 / max(edge - dir.y, 1e-4));
+    color = mix(color, ground, near);
+    through = 0.0;
+  }
+  textureStore(table_out, id.xy, vec4f(min(color, vec3f(RADIANCE_LIMIT)), through));
+}
+
+// ---- drawing ----
+
+// Set for probe faces: no disk, and nothing brighter than the capture allows.
+override probe: bool = false;
+
+const DISK_RADIUS = 0.0047;
+const DISK_LIMIT = 2000.0;
+const PROBE_LIMIT = 8.0;
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return fullscreen(i).position;
+}
+
+// The face a direction lands on, and where on it.
+fn cube_uv(d: vec3f) -> vec3f {
+  let a = abs(d);
+  if a.x >= a.y && a.x >= a.z {
+    let face = select(1.0, 0.0, d.x > 0.0);
+    return vec3f(vec2f(select(d.z, -d.z, d.x > 0.0), -d.y) / a.x * 0.5 + 0.5, face);
+  }
+  if a.y >= a.z {
+    let face = select(3.0, 2.0, d.y > 0.0);
+    return vec3f(vec2f(d.x, select(-d.z, d.z, d.y > 0.0)) / a.y * 0.5 + 0.5, face);
+  }
+  let face = select(5.0, 4.0, d.z > 0.0);
+  return vec3f(vec2f(select(-d.x, d.x, d.z > 0.0), -d.y) / a.z * 0.5 + 0.5, face);
+}
+
+fn tap(face: u32, uv: vec2f) -> vec4f {
+  return textureSampleLevel(visible, linear_clamp, cube_direction(face, uv), 0.0);
+}
+
+// Catmull-Rom in five bilinear taps on the face; taps past its edge land on the neighbour. Weighted
+// as x / (1 + x): a bright edge then cannot ring black into the pixels beside it.
+fn sharp_sample(d: vec3f) -> vec4f {
+  let at = cube_uv(d);
+  let face = u32(at.z);
+  let size = f32(textureDimensions(visible).x);
+  let centre = floor(at.xy * size - 0.5) + 0.5;
+  let f = at.xy * size - centre;
+  let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  let w3 = f * f * (-0.5 + 0.5 * f);
+  let w12 = w1 + w2;
+  let a = (centre - 1.0) / size;
+  let b = (centre + w2 / w12) / size;
+  let c = (centre + 2.0) / size;
+  let weights = array<f32, 5>(w12.x * w12.y, w12.x * w0.y, w0.x * w12.y, w3.x * w12.y, w12.x * w3.y);
+  let taps = array<vec2f, 5>(b, vec2f(b.x, a.y), vec2f(a.x, b.y), vec2f(c.x, b.y), vec2f(b.x, c.y));
+  var sum = vec4f(0.0);
+  var total = 0.0;
+  for (var i = 0; i < 5; i++) {
+    let t = tap(face, taps[i]);
+    sum += vec4f(t.rgb / (1.0 + max(t.r, max(t.g, t.b))), t.a) * weights[i];
+    total += weights[i];
+  }
+  let mean = max(sum / total, vec4f(0.0));
+  return vec4f(mean.rgb / max(1.0 - max(mean.r, max(mean.g, mean.b)), 0.1), min(mean.a, 1.0));
+}
+
+fn sun_disk(dir: vec3f) -> vec3f {
+  // For small angles the chord is the angle.
+  let angle = length(dir - day.sun_direction);
+  let soft = max(fwidth(angle), 1e-5);
+  let cover = saturate((DISK_RADIUS - angle) / soft + 0.5);
+  if cover <= 0.0 {
+    return vec3f(0.0);
+  }
+  let q = min(angle / DISK_RADIUS, 1.0);
+  let limb = 1.0 - 0.6 * (1.0 - sqrt(1.0 - q * q));
+  var radiance = day.sun_color / (PI * DISK_RADIUS * DISK_RADIUS);
+  radiance *= min(1.0, DISK_LIMIT / max(max(radiance.r, radiance.g), max(radiance.b, 1e-4)));
+  return radiance * limb * cover;
+}
+
+@fragment
+fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+  let ndc = position.xy / g.resolution * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+  let dir = normalize((g.inv_view_proj * vec4f(ndc, 0.0, 1.0)).xyz);
+  if probe {
+    let light = textureSampleLevel(visible, linear_clamp, dir, 0.0).rgb * day.sky;
+    return vec4f(min(light, vec3f(PROBE_LIMIT)), 1.0);
+  }
+  // Fine noise bends the lookup by a texel or so: cloud edges stay ragged when the cube is magnified.
+  let size = f32(textureDimensions(visible).x);
+  let wide = textureSampleLevel(detail_noise, tiled, dir * 11.0, 0.0).gba - 0.5;
+  let small = textureSampleLevel(detail_noise, tiled, dir * 29.0, 0.0).gba - 0.5;
+  let bent = normalize(dir + (wide * 5.0 + small * 2.2) / size * smoothstep(0.02, 0.2, dir.y));
+  let sample = sharp_sample(bent);
+  var color = sample.rgb * day.sky;
+  if day.sun_on != 0.0 {
+    color += sun_disk(dir) * sample.a;
+  }
+  return vec4f(color, 1.0);
+}

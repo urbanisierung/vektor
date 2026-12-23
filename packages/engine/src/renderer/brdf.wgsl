@@ -61,6 +61,14 @@ fn lamp(index: u32, p: vec3f, seen: LightSample, r: vec3f) -> Lamp {
   return Lamp(direction, 0.5 * LAMP_RADIUS / d, stretch, 1.0 / (d * d * seen.falloff));
 }
 
+// The sun as the specular lobe sees it: the point of its disk nearest to the mirrored ray.
+fn sun_disk(r: vec3f) -> Lamp {
+  let l = day.sun_direction;
+  let off = r - l * dot(r, l);
+  let to = normalize(l + off * min(SUN_RADIUS / max(length(off), 1e-4), 1.0));
+  return Lamp(to, 0.5 * SUN_RADIUS, 0.0, 1.0);
+}
+
 // GGX with height-correlated Smith visibility, times the cosine. Without Fresnel.
 fn ggx(n: vec3f, v: vec3f, l: vec3f, roughness: f32, source: Lamp) -> f32 {
   let nl = dot(n, l);

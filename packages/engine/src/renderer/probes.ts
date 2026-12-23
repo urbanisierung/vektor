@@ -4,7 +4,7 @@ import { type Mat4, mat4 } from "../math";
 import { type DrawList } from "./cull";
 import { BatchFlag } from "./geometry";
 import { type GlobalsView } from "./globals";
-import prefilterShader from "./prefilter.wgsl?raw";
+import { createPrefilter, FILTER_FORMAT, filteredMips } from "./prefilter";
 import lookupShader from "./probes.wgsl?raw";
 
 /** WGSL for every pass that looks into the probes (needs `probeLayoutEntries` in group 2). */
@@ -16,12 +16,10 @@ export const probeLayoutEntries = (visibility: number): GPUBindGroupLayoutEntry[
   { binding: 4, visibility, sampler: {} },
 ];
 
-const FORMAT: GPUTextureFormat = "rgba16float";
+const FORMAT = FILTER_FORMAT;
 const NEAR = 0.05;
 const PROBE_FLOATS = 12;
 const HEADER_FLOATS = 4;
-/** Face size of the mip that irradiance is summed from. */
-const IRRADIANCE_SOURCE = 8;
 /** Right and down of each cube face's image, in WebGPU's face order; forward is the face's axis. */
 const FACES = [
   { forward: [1, 0, 0], right: [0, 0, -1], down: [0, -1, 0] },
@@ -135,88 +133,24 @@ export interface CaptureHost {
   draw(pass: GPURenderPassEncoder, list: DrawList): void;
 }
 
-/** Six layers of one mip level. */
-const mipFaces = (of: GPUTexture, level: number, layer = 0): GPUTextureView =>
-  of.createView({
-    dimension: "2d-array",
-    baseMipLevel: level,
-    mipLevelCount: 1,
-    baseArrayLayer: layer,
-    arrayLayerCount: 6,
-  });
-
-/** A filter step over six square faces. */
-function dispatch(pass: GPUComputePassEncoder, group: GPUBindGroup, texels: number): void {
-  pass.setBindGroup(1, group);
-  pass.dispatchWorkgroups(Math.ceil(texels / 8), Math.ceil(texels / 8), 6);
-}
-
 export function createProbes(ctx: EngineContext, host: CaptureHost) {
   const { device } = ctx;
   const size = ctx.quality.tier === "low" ? 64 : ctx.quality.tier === "ultra" ? 256 : 128;
   const captureMips = Math.log2(size) + 1;
   // Down to 4 texels: roughness 0 to 1, then irradiance.
-  const probeMips = Math.log2(size) - 1;
+  const probeMips = filteredMips(size);
   const texture = GPUTextureUsage.TEXTURE_BINDING;
   const storage = GPUTextureUsage.STORAGE_BINDING;
   const attachment = GPUTextureUsage.RENDER_ATTACHMENT;
 
-  const sampler = device.createSampler({
-    magFilter: "linear",
-    minFilter: "linear",
-    mipmapFilter: "linear",
-  });
+  const prefilter = createPrefilter(ctx, size);
+  const { sampler } = prefilter;
   const data = new ArrayBuffer((HEADER_FLOATS + MAX_PROBES * PROBE_FLOATS) * 4);
   const floats = new Float32Array(data);
   const uniforms = device.createBuffer({
     label: "probes",
     size: data.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
-
-  const compute = GPUShaderStage.COMPUTE;
-  const stored: GPUStorageTextureBindingLayout = { format: FORMAT, viewDimension: "2d-array" };
-  const faceLayout = device.createBindGroupLayout({
-    label: "probe faces",
-    entries: [
-      { binding: 0, visibility: compute, texture: { viewDimension: "2d-array" } },
-      { binding: 1, visibility: compute, storageTexture: stored },
-    ],
-  });
-  const specularLayout = device.createBindGroupLayout({
-    label: "probe specular",
-    entries: [
-      { binding: 1, visibility: compute, storageTexture: stored },
-      { binding: 2, visibility: compute, texture: { viewDimension: "cube" } },
-      { binding: 3, visibility: compute, sampler: {} },
-      { binding: 4, visibility: compute, buffer: { type: "uniform" } },
-    ],
-  });
-  const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
-  const none = device.createBindGroup({ label: "none", layout: noneLayout, entries: [] });
-  const module = device.createShaderModule({
-    label: "prefilter",
-    code: ctx.common + prefilterShader,
-  });
-  const pipelineFor = (entryPoint: string, layout: GPUBindGroupLayout): GPUComputePipeline =>
-    device.createComputePipeline({
-      label: `probe ${entryPoint}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [noneLayout, layout] }),
-      compute: { module, entryPoint },
-    });
-  const downsample = pipelineFor("downsample", faceLayout);
-  const irradiance = pipelineFor("irradiance", faceLayout);
-  const specular = pipelineFor("specular", specularLayout);
-
-  // One per roughness mip, written once.
-  const roughness = Array.from({ length: probeMips - 1 }, (_, mip) => {
-    const buffer = device.createBuffer({
-      label: "probe roughness",
-      size: 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(buffer, 0, new Float32Array([mip / (probeMips - 2)]));
-    return buffer;
   });
 
   /** Everything that exists only while there are probes. */
@@ -240,39 +174,11 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
       size: [1, 1],
       usage: texture,
     });
-    const group = (
-      layout: GPUBindGroupLayout,
-      entries: [number, GPUBindingResource][],
-    ): GPUBindGroup =>
-      device.createBindGroup({
-        label: "probe filter",
-        layout,
-        entries: entries.map(([binding, resource]) => ({ binding, resource })),
-      });
-    const faces = (from: number, to: GPUTextureView): GPUBindGroup =>
-      group(faceLayout, [
-        [0, mipFaces(cube, from)],
-        [1, to],
-      ]);
-    const source = cube.createView({ dimension: "cube" });
     const depthView = depth.createView();
-    const chain = Array.from({ length: captureMips - 1 }, (_, i) =>
-      faces(i, mipFaces(cube, i + 1)),
+    const chain = prefilter.chain(cube);
+    const filters = Array.from({ length: count }, (_, probe) =>
+      prefilter.steps(cube, maps, probe * 6),
     );
-    const filters = Array.from({ length: count }, (_, probe) => ({
-      specular: roughness.map((buffer, level) =>
-        group(specularLayout, [
-          [1, mipFaces(maps, level, probe * 6)],
-          [2, source],
-          [3, sampler],
-          [4, { buffer }],
-        ]),
-      ),
-      irradiance: faces(
-        Math.log2(size / IRRADIANCE_SOURCE),
-        mipFaces(maps, probeMips - 1, probe * 6),
-      ),
-    }));
     const passes = Array.from({ length: 6 }, (_, face): GPURenderPassDescriptor => ({
       label: `probe face ${face}`,
       colorAttachments: [
@@ -409,18 +315,8 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
 
       Object.assign(filterPass, frame.timestamps("probe filter"));
       const pass = frame.encoder.beginComputePass(filterPass);
-      pass.setBindGroup(0, none);
-      pass.setPipeline(downsample);
-      for (let i = 0; i < capture.chain.length; i++) {
-        dispatch(pass, capture.chain[i]!, size >> (i + 1));
-      }
-      const filter = capture.filters[step.probe]!;
-      pass.setPipeline(specular);
-      for (let level = 0; level < filter.specular.length; level++) {
-        dispatch(pass, filter.specular[level]!, size >> level);
-      }
-      pass.setPipeline(irradiance);
-      dispatch(pass, filter.irradiance, size >> (probeMips - 1));
+      prefilter.downsample(pass, capture.chain, size);
+      prefilter.filter(pass, capture.filters[step.probe]!);
       pass.end();
 
       const valid = HEADER_FLOATS + step.probe * PROBE_FLOATS + 3;
@@ -433,7 +329,7 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
       capture?.destroy();
       maps.destroy();
       uniforms.destroy();
-      for (const b of roughness) b.destroy();
+      prefilter.destroy();
     },
   };
 }

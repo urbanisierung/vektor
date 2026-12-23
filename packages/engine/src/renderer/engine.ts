@@ -15,11 +15,14 @@ import { createLights } from "../lights";
 import { createParticles } from "../particles";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
+import { createDaylight } from "./daylight";
 import { common, createGlobals } from "./globals";
 import { createLightGrid } from "./lightgrid";
 import { qualityFor } from "./quality";
 import { createScene } from "./scene";
 import { createShadowResources, createShadows } from "./shadows";
+import { createSky } from "./sky";
+import { createSun } from "./sun";
 import { createTargets, type OwnedTargets } from "./targets";
 
 export interface EngineOptions {
@@ -71,8 +74,9 @@ export async function createEngine({
     wetness: 1,
     rain: 1,
   };
+  const daylight = createDaylight(device);
   const shadowResources = createShadowResources(device, quality);
-  const globals = createGlobals(device, shadowResources);
+  const globals = createGlobals(device, shadowResources, daylight);
   const context = {
     device,
     outputFormat,
@@ -91,7 +95,9 @@ export async function createEngine({
     roll: 0,
   };
 
-  const scene = createScene(context, stats, camera, globals.createView);
+  const sky = createSky(context, daylight);
+  const scene = createScene(context, stats, camera, globals.createView, sky);
+  const sun = createSun(context, daylight, scene, camera, stats);
   const shadows = createShadows(
     context,
     shadowResources,
@@ -105,6 +111,8 @@ export async function createEngine({
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     scene.feature,
+    sun.feature,
+    sky.feature,
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
@@ -158,6 +166,8 @@ export async function createEngine({
       if (!targets || lost) return;
       time += dt;
       stats.drawCalls = 0;
+      sun.prepare();
+      sky.prepare();
       globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa);
       const encoder = device.createCommandEncoder();
       const output = surface.getCurrentTexture().createView();
@@ -172,12 +182,14 @@ export async function createEngine({
         timestamps: timestamps.pass,
       };
       frame.encoder = encoder;
+      frame.globals = globals.group;
       frame.targets = targets;
       frame.output = output;
       frame.index = index;
       frame.dt = dt;
       frame.time = time;
       for (const slot of SLOTS) for (const f of features) f.passes[slot]?.(frame);
+      daylight.upload();
       timestamps.resolve(encoder);
       device.queue.submit([encoder.finish()]);
       timestamps.read();
@@ -188,6 +200,7 @@ export async function createEngine({
       timestamps.destroy();
       targets?.destroy();
       globals.destroy();
+      daylight.destroy();
       shadowResources.destroy();
       device.destroy();
     },

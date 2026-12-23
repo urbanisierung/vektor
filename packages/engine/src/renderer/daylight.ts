@@ -1,0 +1,91 @@
+/** What group 0 binds for the sun, the sky and the bounce light (daylight.wgsl), bindings 10 to 14. */
+
+// Words of `Daylight` in daylight.wgsl.
+export const Day = {
+  sunDirection: 0,
+  sunOn: 3,
+  sunColor: 4,
+  sky: 7,
+  depthRow: 8,
+  rows: 12,
+  texel: 36,
+  depthRange: 39,
+  cascades: 40,
+  taps: 41,
+  search: 42,
+  glass: 43,
+  volumeMin: 44,
+  volumeOn: 47,
+  volumeStep: 48,
+  skyLod: 51,
+  volumeCount: 52,
+  volumeColumns: 55,
+} as const;
+const WORDS = 56;
+
+export type Daylight = ReturnType<typeof createDaylight>;
+
+/** Stand-ins until a feature brings its texture, so that a scene without daylight pays no memory. */
+export function createDaylight(device: GPUDevice) {
+  const buffer = device.createBuffer({
+    label: "daylight",
+    size: WORDS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const blank = (format: GPUTextureFormat, layers: number): GPUTexture =>
+    device.createTexture({
+      label: "no daylight",
+      format,
+      size: [1, 1, layers],
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    });
+  const blanks = {
+    maps: blank("depth16unorm", 1),
+    glass: blank("rgba16float", 1),
+    sky: blank("rgba16float", 6),
+    volume: blank("rgba16float", 1),
+  };
+  const views: Record<keyof typeof blanks, GPUTextureView> = {
+    maps: blanks.maps.createView({ dimension: "2d-array" }),
+    glass: blanks.glass.createView({ dimension: "2d-array" }),
+    sky: blanks.sky.createView({ dimension: "cube" }),
+    volume: blanks.volume.createView({ dimension: "2d-array" }),
+  };
+  const data = new Float32Array(WORDS);
+  let version = 0;
+  return {
+    data,
+    words: new Uint32Array(data.buffer),
+    /** Counts up when a texture is replaced: group 0 is then bound again. */
+    get version(): number {
+      return version;
+    },
+    set(which: keyof typeof blanks, view: GPUTextureView): void {
+      views[which] = view;
+      version++;
+    },
+    get entries(): GPUBindGroupEntry[] {
+      return [
+        { binding: 10, resource: { buffer } },
+        { binding: 11, resource: views.maps },
+        { binding: 12, resource: views.glass },
+        { binding: 13, resource: views.sky },
+        { binding: 14, resource: views.volume },
+      ];
+    },
+    /** Once per frame, before the submit that uses it. */
+    upload: (): void => device.queue.writeBuffer(buffer, 0, data),
+    destroy(): void {
+      buffer.destroy();
+      for (const t of Object.values(blanks)) t.destroy();
+    },
+  };
+}
+
+export const daylightLayoutEntries = (visibility: number): GPUBindGroupLayoutEntry[] => [
+  { binding: 10, visibility, buffer: { type: "uniform" } },
+  { binding: 11, visibility, texture: { sampleType: "depth", viewDimension: "2d-array" } },
+  { binding: 12, visibility, texture: { viewDimension: "2d-array" } },
+  { binding: 13, visibility, texture: { viewDimension: "cube" } },
+  { binding: 14, visibility, texture: { viewDimension: "2d-array" } },
+];
