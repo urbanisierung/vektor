@@ -121,6 +121,7 @@ pub struct Valley {
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
+    pub zones: Vec<places::Zone>,
 }
 
 impl Valley {
@@ -134,6 +135,7 @@ impl Valley {
             lamps: built.lamps,
             bells: built.bells,
             spots: built.spots,
+            zones: built.zones,
             land,
             plants,
         }
@@ -294,6 +296,9 @@ impl Game for World {
             self.flags.set(flag, true);
         }
         self.ring(valley);
+        let mut flags = self.flags;
+        places::step(self, &lights, valley, &mut flags);
+        self.flags = flags;
     }
     /// Never online.
     fn predict(&mut self, _: &Self::Level, _: usize, _: Input, _: u32) {}

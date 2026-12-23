@@ -108,6 +108,7 @@ impl Land {
         let wet = land.stream.clone();
         land.calm();
         let path = ways::cut(&mut land.heights, &land.ways, &|k| wet[k] != line::NONE);
+        land.dig_pits();
         land.choose_cover(&rain, &path);
         land
     }
@@ -184,6 +185,20 @@ impl Land {
                 let k = j * SIDE + i;
                 visit(&mut self.heights[k], position(k));
             }
+        }
+    }
+
+    fn dig_pits(&mut self) {
+        for pit in &map::PITS {
+            let at = Vec2::new(pit.x, pit.z);
+            self.around(at, pit.reach + 8.0, |h, q| {
+                let d = q.distance(at);
+                if d < pit.reach {
+                    *h = pit.y;
+                } else {
+                    *h = mix(pit.top, *h, ramp(pit.reach + 3.0, pit.reach + 8.0, d));
+                }
+            });
         }
     }
 

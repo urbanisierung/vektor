@@ -1,14 +1,15 @@
 //! Sallow: a village in one second of its life. The street lies along the shadow of the Needle; the slope hangs over
-//! the northern roofs, and the dust that came before it stands over everything, so that no other hour reaches the
-//! street either (`Built::veil`). `docs/plan/longshadow/quests.md` says what happens here.
+//! the northern roofs. No sun counts here until the hour has struck, only a lamp. `docs/plan/longshadow/quests.md` says what happens here.
 
 use super::{
-    Built, Spot, Use, kind,
+    Built, Spot, Use, Zone, kind,
     ruin::{Frame, part},
 };
 use crate::{
-    Solid, flags,
-    held::{Held, Kind},
+    Valley,
+    flags::{self, Flags},
+    foes::{Foes, Kind::Roller},
+    held::{Held, HeldState, Kind},
     land::Land,
     maths::{hash, mix, sin_cos},
 };
@@ -81,7 +82,14 @@ pub const PITCH: f32 = 1.02;
 
 fn put(f: &Frame, out: &mut Built, h: &House) {
     let ((x, z), (l, d)) = (h.at, h.half);
-    let g = f.inner(Vec3::new(x, 0.0, z), if h.door > 0.0 { 0.0 } else { core::f32::consts::PI });
+    let g = f.inner(
+        Vec3::new(x, 0.0, z),
+        if h.door > 0.0 {
+            0.0
+        } else {
+            core::f32::consts::PI
+        },
+    );
     // In here the door is towards +z.
     let way = h.way * h.door;
     let wall = part(kind::STONE, role::WALL);
@@ -90,7 +98,12 @@ fn put(f: &Frame, out: &mut Built, h: &House) {
     g.span(out, [-l, y0, -d], [l, y1, THICK - d], wall);
     for side in [-1.0, 1.0] {
         let (a, b) = (side * inside, side * l);
-        g.span(out, [a.min(b), y0, THICK - d], [a.max(b), y1, d - THICK], wall);
+        g.span(
+            out,
+            [a.min(b), y0, THICK - d],
+            [a.max(b), y1, d - THICK],
+            wall,
+        );
         // The gable, as two steps under the roof.
         let gable = part(kind::STONE, role::GABLE);
         let rise = d * PITCH;
@@ -121,7 +134,12 @@ fn put(f: &Frame, out: &mut Built, h: &House) {
     if h.loft {
         // Boards over the room, open at one end: a ladder leads up.
         let boards = part(kind::WOOD, role::FLOOR);
-        g.span(out, [1.4 - inside, 2.5, THICK - d], [inside, 2.68, d - THICK], boards);
+        g.span(
+            out,
+            [1.4 - inside, 2.5, THICK - d],
+            [inside, 2.68, d - THICK],
+            boards,
+        );
     }
 }
 
@@ -142,12 +160,24 @@ fn things(f: &Frame, out: &mut Built) {
         ([-21.6, 0.1, 11.6], [-19.8, 0.86, 12.6], wood),
         ([-8.8, 0.1, 12.6], [-6.4, 0.9, 13.4], wood),
         // The well on the green.
-        ([-1.1, -1.0, -1.1], [1.1, 0.85, 1.1], part(kind::STONE, role::WELL)),
+        (
+            [-1.1, -1.0, -1.1],
+            [1.1, 0.85, 1.1],
+            part(kind::STONE, role::WELL),
+        ),
         // A cart that was being unloaded.
         ([-14.6, 0.5, 4.2], [-11.8, 1.15, 5.8], wood),
         // At the washing place: a long trough, the washing stone.
-        ([-37.6, -0.4, 7.4], [-34.2, 0.55, 8.4], part(kind::STONE, role::WASH)),
-        ([-37.4, -0.4, 10.6], [-35.6, 0.3, 12.0], part(kind::STONE, role::WASH)),
+        (
+            [-37.6, -0.4, 7.4],
+            [-34.2, 0.55, 8.4],
+            part(kind::STONE, role::WASH),
+        ),
+        (
+            [-37.4, -0.4, 10.6],
+            [-35.6, 0.3, 12.0],
+            part(kind::STONE, role::WASH),
+        ),
     ];
     for (min, max, kind) in boxes {
         f.span(out, *min, *max, *kind);
@@ -162,7 +192,12 @@ fn barn(land: &Land, f: &Frame, out: &mut Built) {
     let post = part(kind::WOOD, role::POST);
     for x in [-l, 0.0, l] {
         for z in [-d, d] {
-            b.span(out, [x - 0.15, -1.0, z - 0.15], [x + 0.15, h, z + 0.15], post);
+            b.span(
+                out,
+                [x - 0.15, -1.0, z - 0.15],
+                [x + 0.15, h, z + 0.15],
+                post,
+            );
         }
     }
     let boards = part(kind::WOOD, role::WALL);
@@ -265,8 +300,8 @@ fn street(land: &Land, f: &Frame, out: &mut Built) {
         3.0,
     );
     let to = Vec3::new((x0 + x1) / 2.0 - (x0 - 4.0), 0.84, 0.0);
-    let deck = deck.travel(to).needs(flags::BRIDGE);
-    out.drives.push(f.hold(out, deck));
+    let deck = deck.travel(to).needs(flags::BRIDGE).always();
+    f.hold(out, deck);
     out.spots.push(Spot {
         at: f.out(Vec3::new(x0 - 1.2, ya + 0.5, 0.0)),
         reach: 2.4,
@@ -285,6 +320,12 @@ fn street(land: &Land, f: &Frame, out: &mut Built) {
             part(kind::WOOD, role::POST),
         );
         let flag = flags::LAMP_POSTS + i as u16;
+        out.spots.push(Spot {
+            at: f.out(Vec3::new(x, y + 1.2, z)),
+            reach: 1.8,
+            what: Use::Flag(flag),
+            needs: Some(flags::LAMP_AT_HAND),
+        });
         out.lamps.push(super::PlaceLamp {
             at: f.out(Vec3::new(x, y + 2.7, z)),
             needs: Some(flag),
@@ -294,7 +335,7 @@ fn street(land: &Land, f: &Frame, out: &mut Built) {
 }
 
 /// What the miners tipped across the road, and the rock over it that would do the work.
-pub const HEAP: (f32, f32) = (-70.0, 0.0);
+pub const HEAP: (f32, f32) = (-112.0, 0.0);
 fn heap(land: &Land, f: &Frame, out: &mut Built) {
     let (x, z) = HEAP;
     let ground = |x: f32, z: f32| {
@@ -309,9 +350,8 @@ fn heap(land: &Land, f: &Frame, out: &mut Built) {
         let lump = Held::new(Kind::Gate, at, Vec3::new(4.4, high, 2.6), 1.6);
         // Aside and into the ground.
         let away = Vec3::new(0.0, -high - 0.6, 5.0 * across.signum());
-        let lump = lump.travel(away).needs(flags::ROAD_CLEAR);
-        out.drives
-            .push(f.hold(out, lump.yaw(hash(i, 1, 233) - 0.5)));
+        let lump = lump.travel(away).needs(flags::ROAD_CLEAR).always();
+        f.hold(out, lump.yaw(hash(i, 1, 233) - 0.5));
     }
     let y = ground(x, z);
     let rock = Held::new(
@@ -335,14 +375,15 @@ pub const SLIDE: usize = 34;
 fn slope(land: &Land, f: &Frame, out: &mut Built) {
     for i in 0..SLIDE as i32 {
         let t = (i as f32 + hash(i, 0, 239)) / SLIDE as f32;
-        let x = mix(-44.0, 46.0, hash(i, 1, 239));
-        // Higher and thicker towards the back.
+        let x = mix(-46.0, 52.0, hash(i, 1, 239));
+        // A wave: its crest leans out over the northern roofs, its back rests on the slope.
         let back = hash(i, 2, 239);
-        let z = -50.0 - 44.0 * back - 6.0 * sin_cos(x * 0.05).0;
-        let size = 3.0 + 6.5 * t * t + 2.0 * hash(i, 3, 239);
+        let z = mix(-24.0, -96.0, back) - 0.004 * x * x;
+        let size = 3.4 + 8.0 * t * t + 2.4 * hash(i, 3, 239);
         let p = f.out(Vec3::new(x, 0.0, z));
         let ground = land.height(p.x, p.z) - f.at.y;
-        let hangs = 9.0 + 20.0 * hash(i, 4, 239) + 8.0 * (1.0 - back);
+        let crest = sin_cos(back * core::f32::consts::PI).0;
+        let hangs = 13.0 + 11.0 * hash(i, 4, 239) + 9.0 * (1.0 - back) + 7.0 * crest;
         let at = Vec3::new(x, ground + hangs, z);
         let dims = Vec3::new(1.0, 0.72 + 0.2 * hash(i, 5, 239), 0.86) * size;
         // The wall sends most of it past the village.
@@ -352,42 +393,37 @@ fn slope(land: &Land, f: &Frame, out: &mut Built) {
         let rock = Held::new(Kind::Gate, at, dims, 5.0 + 3.0 * back)
             .yaw(6.3 * hash(i, 7, 239))
             .travel(end - at)
-            .needs(flags::HOUR_STRUCK);
-        out.slide.push(f.hold(out, rock));
-    }
-}
-
-/// The dust before the slope: it stops light, not hands. At the hour that was held the sun comes in under it.
-fn dust(f: &Frame, out: &mut Built) {
-    for (x, y, z, l, h, d) in [
-        (24.0, 52.0, 30.0, 64.0, 12.0, 34.0),
-        (-6.0, 50.0, 26.0, 52.0, 11.0, 26.0),
-        (66.0, 47.0, 40.0, 36.0, 14.0, 40.0),
-        (30.0, 58.0, -26.0, 62.0, 12.0, 30.0),
-    ] {
-        let middle = f.out(Vec3::new(x, y, z));
-        let cloud = Solid::new(middle, Vec3::new(l, h, d), kind::STONE, PLACE);
-        out.veil.push(cloud.turned(f.turn()));
+            .needs(flags::HOUR_STRUCK)
+            .always();
+        f.hold(out, rock);
     }
 }
 
 fn minutes(f: &Frame, out: &mut Built) {
     // The skipping rope, taut from the school's gable to the Weirs' side of the green: a hand wide, and one gap.
     let rope = part(kind::WOOD, role::ROPE);
-    let (a, b) = ([14.4, 4.7, -11.4], [13.0, 3.6, 8.6]);
-    let _ = (a, b);
     f.bar(out, [14.6, 3.7, -9.6], [14.2, 3.5, -3.4], 0.24, 0.12, rope);
     f.bar(out, [14.0, 3.4, -1.0], [13.0, 3.3, 10.4], 0.24, 0.12, rope);
     // Milk that was thrown out of a bucket: steps from the cart to the Weirs' loft.
     for i in 0..6 {
         let t = i as f32 / 5.0;
-        let at = Vec3::new(
-            mix(-13.6, -14.4, t),
-            1.7 + 2.9 * t,
-            mix(5.6, 9.4, t),
-        );
+        let at = Vec3::new(mix(-13.6, -14.4, t), 1.7 + 2.9 * t, mix(5.6, 9.4, t));
         let milk = Held::new(Kind::Fall, at, Vec3::new(1.3, 0.35, 0.9), 2.0);
         f.hold(out, milk);
+    }
+    for (at, reach, minute) in [
+        // Where the rope ends, on the shed's roof; in the Weirs' loft; behind the window the apple points at.
+        (Vec3::new(13.0, 4.0, 10.9), 1.5, 15),
+        (Vec3::new(-16.8, 3.2, 10.8), 1.6, 16),
+        (Vec3::new(-9.6, 3.2, -9.0), 1.4, 17),
+    ] {
+        out.zones.push(Zone {
+            at: f.out(at),
+            reach,
+            hour: None,
+            needs: None,
+            sets: flags::MINUTES + minute,
+        });
     }
 }
 
@@ -402,7 +438,6 @@ pub fn build(land: &Land, out: &mut Built) {
     street(land, &f, out);
     minutes(&f, out);
     slope(land, &f, out);
-    dust(&f, out);
     wall_gap(land, &f, out);
 }
 
@@ -419,13 +454,64 @@ fn wall_gap(land: &Land, f: &Frame, out: &mut Built) {
         Vec3::new(9.4, 3.0, 1.7),
         4.0,
     );
-    let fill = fill.travel(Vec3::Y * 4.4).needs(flags::WALL_LAID);
-    out.drives.push(f.hold(out, fill));
+    let fill = fill.travel(Vec3::Y * 4.4).needs(flags::WALL_LAID).always();
+    f.hold(out, fill);
     let cap = Held::new(
         Kind::Lift,
         Vec3::new(x, y + 6.6, z),
         Vec3::new(2.4, 0.9, 1.7),
         2.4,
     );
-    out.capstone = Some(f.hold(out, cap.travel(Vec3::NEG_Y * 3.45).needs(flags::WALL_LAID)));
+    f.hold(
+        out,
+        cap.travel(Vec3::NEG_Y * 3.45)
+            .needs(flags::WALL_LAID)
+            .sets(flags::CAPSTONE_SWINGS),
+    );
+    for (what, needs) in [
+        (flags::WALL_LAID, flags::WALL_READY),
+        (flags::WALL_GAP, flags::CAPSTONE_SITS),
+    ] {
+        out.spots.push(Spot {
+            at: f.out(Vec3::new(x, y + 1.0, z + 1.6)),
+            reach: 3.4,
+            what: Use::Flag(what),
+            needs: Some(needs),
+        });
+    }
+}
+
+pub fn step(valley: &Valley, held: &HeldState, foes: &Foes, flags: &mut Flags) {
+    let given = flags.count(flags::LAMPS, 10);
+    let hung = flags.count(flags::LAMP_POSTS, 6);
+    flags.set(flags::LAMP_AT_HAND, given > hung);
+
+    let done = flags.get(flags::WALL_GAP);
+    let brought = flags.get(flags::WALL_STONES) || flags.get(flags::WALL_TIMBER);
+    flags.set(flags::WALL_READY, brought && !done);
+    if done {
+        flags.set(flags::WALL_LAID, false);
+    }
+    // The capstone hangs where it belongs, and still.
+    let cap = valley
+        .held
+        .iter()
+        .position(|h| h.sets == Some(flags::CAPSTONE_SWINGS));
+    let sits = cap.is_some_and(|i| {
+        flags.get(flags::WALL_LAID)
+            && !held.awake[i]
+            && (0.4..0.6).contains(&(f32::from(held.progress[i]) / 65535.0))
+    });
+    flags.set(flags::CAPSTONE_SITS, sits);
+
+    // A roller that comes through takes the heap along.
+    if !flags.get(flags::ROAD_CLEAR) {
+        let heap = frame(&valley.land).out(Vec3::new(HEAP.0, 0.0, HEAP.1));
+        let through = foes.0.iter().any(|foe| {
+            foe.kind == Roller && !foe.held && (foe.pos - heap).with_y(0.0).length() < 4.6
+        });
+        if through {
+            flags.set(flags::ROAD_CLEAR, true);
+        }
+    }
 }

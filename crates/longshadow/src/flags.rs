@@ -43,6 +43,13 @@ pub const TARN_TO_BURN: u16 = 227;
 pub const WALL_GAP: u16 = 232;
 /// Sallow: what fills the gap lies there; the capstone is still missing.
 pub const WALL_LAID: u16 = 233;
+/// Sallow: on while the capstone swings on its hoist.
+pub const CAPSTONE_SWINGS: u16 = 234;
+/// Sallow, all three from moment to moment: she has a lamp to hang, there is something to fill the gap with, and the
+/// capstone hangs still where it belongs.
+pub const LAMP_AT_HAND: u16 = 235;
+pub const WALL_READY: u16 = 236;
+pub const CAPSTONE_SITS: u16 = 237;
 /// Sallow: the heap is off the road.
 pub const ROAD_CLEAR: u16 = 240;
 /// Sallow: the bridge has its planks.
@@ -53,6 +60,10 @@ pub const LAMP_POSTS: u16 = 248;
 pub const LANDINGS: u16 = 256;
 /// The Needle: a bell has rung, and the door is open.
 pub const NEEDLE_OPEN: u16 = 259;
+/// The Stair: its own, 8 of them.
+pub const STAIR_OWN: u16 = 264;
+/// The Burn: its own, 8 of them.
+pub const BURN_OWN: u16 = 272;
 /// Story: Tam has planks for the bridge.
 pub const PLANKS: u16 = 320;
 /// Story: Bram lets the old stones go.

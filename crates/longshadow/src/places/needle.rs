@@ -3,12 +3,14 @@
 //! Escapement on top, whose west side is the dial. Its shadow is the Quarter, so nothing here may let the sun through.
 
 use super::{
-    Built, kind,
+    Built, Zone, kind,
     ruin::{Frame, part},
 };
 use crate::{
+    flags::{self, Flags},
     held::{Held, Kind},
     land::Land,
+    light::{Hour, Light},
     map,
     maths::{hash, mix, sin_cos},
 };
@@ -66,7 +68,7 @@ pub fn corner(i: usize) -> Vec3 {
 /// Flights of the whole stair.
 pub const FLIGHTS: usize = 21;
 /// Where flights have fallen out: here a weight carries her, there the way leads outside.
-const GONE: [usize; 4] = [8, 9, 15, 16];
+const GONE: [usize; 3] = [8, 9, 16];
 /// Corners with a room on them.
 pub const LANDINGS: [usize; 3] = [6, 11, 18];
 
@@ -79,6 +81,7 @@ pub fn build(land: &Land, out: &mut Built) {
     hall(&f, out);
     ring(land, out);
     held(&f, out);
+    zones(land, &f, out);
 }
 
 /// Middle of the crack in the west wall at band `b`; it wanders.
@@ -96,7 +99,7 @@ fn shell(f: &Frame, out: &mut Built) {
         let (ox, oz) = outer(low);
         let deep = if b == 0 { -5.0 } else { low };
         // East, whole but for the two breaches.
-        let breach = [corner(15), corner(17)]
+        let breach = [corner(16), corner(17)]
             .into_iter()
             .find(|c| c.y >= low && c.y < high);
         if let Some(c) = breach {
@@ -175,6 +178,10 @@ fn stair(f: &Frame, out: &mut Built) {
             flight,
         );
     }
+    // Over the shaft from the first landing: a shelf that no stair reaches.
+    let shelf = corner(LANDINGS[0]).y;
+    let works = part(kind::BRONZE, role::WORKS);
+    f.span(out, [1.8, shelf - 0.3, 4.6], [4.6, shelf, 5.9], works);
     // Rooms without walls: boards over the shaft, and what she needs on them.
     let boards = part(kind::WOOD, role::HOME);
     let things = part(kind::WOOD, role::FURNITURE);
@@ -251,21 +258,11 @@ fn hall(f: &Frame, out: &mut Built) {
     for z in [-1.0, 1.0] {
         for x in [-ox + 1.0, 0.0, ox - 1.0] {
             let (a, b) = (z * (oz - 1.2), 1.2);
-            f.span(
-                out,
-                [x - 1.0, HALL, a - b],
-                [x + 1.0, CEILING, a + b],
-                pier,
-            );
+            f.span(out, [x - 1.0, HALL, a - b], [x + 1.0, CEILING, a + b], pier);
         }
     }
     for z in [-4.0, 4.0] {
-        f.span(
-            out,
-            [ox - 1.9, HALL, z - 0.9],
-            [ox, CEILING, z + 0.9],
-            pier,
-        );
+        f.span(out, [ox - 1.9, HALL, z - 0.9], [ox, CEILING, z + 0.9], pier);
     }
     let slab = [-ox - 0.3, CEILING, -oz - 0.4];
     f.span(out, slab, [ox + 0.4, CEILING + 1.6, oz + 0.3], crown);
@@ -284,19 +281,9 @@ fn hall(f: &Frame, out: &mut Built) {
     // The frame of the balance that Oda holds, before the open east.
     let works = part(kind::BRONZE, role::WORKS);
     for z in [-2.2, 2.2] {
-        f.span(
-            out,
-            [4.6, HALL, z - 0.2],
-            [5.2, HALL + 5.0, z + 0.2],
-            works,
-        );
+        f.span(out, [4.6, HALL, z - 0.2], [5.2, HALL + 5.0, z + 0.2], works);
     }
-    f.span(
-        out,
-        [4.6, HALL + 5.0, -2.8],
-        [5.2, HALL + 5.6, 2.8],
-        works,
-    );
+    f.span(out, [4.6, HALL + 5.0, -2.8], [5.2, HALL + 5.6, 2.8], works);
 }
 
 /// The old ring that told the hours. Two stones stand; between them the shadow falls at nine.
@@ -316,10 +303,7 @@ fn ring(land: &Land, out: &mut Built) {
         let long = 5.2 + 2.2 * hash(i, 3, 211);
         let y = land.height(x, z);
         let f = Frame::new(Vec3::new(x, y, z), -a.to_radians(), PLACE);
-        let (w, t) = (
-            1.1 + 0.5 * hash(i, 4, 211),
-            0.7 + 0.3 * hash(i, 5, 211),
-        );
+        let (w, t) = (1.1 + 0.5 * hash(i, 4, 211), 0.7 + 0.3 * hash(i, 5, 211));
         if stands {
             f.span(out, [-w, -1.0, -t], [w, long, t], stone);
         } else {
@@ -337,6 +321,44 @@ fn ring(land: &Land, out: &mut Built) {
     }
 }
 
+fn zones(land: &Land, f: &Frame, out: &mut Built) {
+    let mut zone = |at, reach, hour, sets| {
+        out.zones.push(Zone {
+            at,
+            reach,
+            hour,
+            needs: None,
+            sets,
+        });
+    };
+    for (n, i) in LANDINGS.into_iter().enumerate() {
+        let at = f.out(corner(i));
+        zone(at, 2.6, None, flags::LANDINGS + n as u16);
+    }
+    // Between two ticks: the niche on the far side of the shaft.
+    let c = corner(LANDINGS[0]);
+    let niche = Vec3::new(3.0, c.y, 5.0);
+    zone(f.out(niche), 1.3, None, flags::MINUTES + 3);
+    // Where the tip of the shadow falls at nine.
+    let tip = tip(land);
+    zone(tip, 5.0, Some(Hour::Nine), flags::MINUTES + 4);
+    // For looking up: over the hanging rubble.
+    let b = corner(17);
+    let high = Vec3::new(outer(b.y).0 + 0.9, b.y + 6.6, b.z - 5.0);
+    zone(f.out(high), 1.8, None, flags::MINUTES + 5);
+}
+
+/// The end of the Needle's shadow at nine.
+pub fn tip(land: &Land) -> Vec3 {
+    let light = Light {
+        to: Hour::Nine,
+        ..Light::default()
+    };
+    let top = Vec3::new(-3.6, land.height(0.0, 0.0) + map::NEEDLE_HEIGHT, -4.6);
+    let way = -light.sun();
+    top + way * land.ray(top, way, 700.0).unwrap_or(0.0)
+}
+
 fn held(f: &Frame, out: &mut Built) {
     // The door: up into the wall, as soon as any bell has rung.
     let door = Held::new(
@@ -345,7 +367,8 @@ fn held(f: &Frame, out: &mut Built) {
         Vec3::new(3.2, 4.3, 0.5),
         4.0,
     );
-    f.hold(out, door.travel(Vec3::Y * 4.2));
+    let door = door.travel(Vec3::Y * 4.2);
+    f.hold(out, door.needs(flags::NEEDLE_OPEN).always());
     // The weight in the shaft: carries her over the lost flights.
     let (from, to) = (corner(8), corner(10));
     let lift = Held::new(
@@ -367,8 +390,19 @@ fn held(f: &Frame, out: &mut Built) {
         2.6,
     );
     f.hold(out, bob.travel(Vec3::new(0.0, 0.0, 8.4)));
+    // A stone higher up, to be reached over two more that nobody needs for the way in.
+    for (i, (dy, dz)) in [(1.6, -1.4), (3.2, -2.9), (5.0, -5.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let b = corner(17);
+        let at = Vec3::new(outer(b.y).0 + 1.2, b.y + dy, b.z + dz);
+        let rock = Held::new(Kind::Rock, at, Vec3::new(2.0, 1.2, 1.9), 3.4);
+        let down = Vec3::NEG_Y * (at.y - 0.6);
+        f.hold(out, rock.yaw(i as f32).travel(down));
+    }
     // Before the breach: what fell off the east wall and hangs in the Needle's own shade, from the lower opening to the upper.
-    let (a, b) = (corner(15), corner(17));
+    let (a, b) = (corner(16), corner(17));
     for i in 0..9 {
         let t = i as f32 / 8.0;
         let wide = outer(a.y).0 + 1.3 + 1.6 * sin_cos(t * core::f32::consts::PI).0;
@@ -385,12 +419,13 @@ fn held(f: &Frame, out: &mut Built) {
     for i in 0..5 {
         let (x, z) = (32.0 + i as f32 * 3.4, -8.5 - i as f32 * 0.9);
         let hangs = 1.0 + i as f32 * 1.1;
-        let rock = Held::new(
-            Kind::Rock,
-            Vec3::new(x, hangs, z),
-            Vec3::splat(2.6),
-            0.8,
-        );
+        let rock = Held::new(Kind::Rock, Vec3::new(x, hangs, z), Vec3::splat(2.6), 0.8);
         f.hold(out, rock.yaw(i as f32).travel(Vec3::NEG_Y * hangs));
+    }
+}
+
+pub fn step(flags: &mut Flags) {
+    if flags.count(flags::BELLS, 6) > 0 {
+        flags.set(flags::NEEDLE_OPEN, true);
     }
 }

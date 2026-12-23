@@ -61,7 +61,7 @@ pub struct Stream {
     pub wet: bool,
 }
 
-pub const STREAMS: [Stream; 4] = [
+pub const STREAMS: [Stream; 5] = [
     // The river: from the tarn past the Stair and the Needle into the lake, round Haverley, to the sea.
     Stream {
         knots: &[
@@ -110,6 +110,22 @@ pub const STREAMS: [Stream; 4] = [
         bends: 62.0,
         wet: true,
     },
+    // The Runnel: from the hanging slope through Sallow, under its bridge, into the brook. It stands still.
+    Stream {
+        knots: &[
+            (384.0, -205.0, 70.0),
+            (383.0, -160.0, 65.2),
+            (388.5, -103.8, 63.6),
+            (402.0, -78.0, 63.0),
+            (440.0, -58.0, 61.0),
+            (480.0, -52.0, 57.0),
+            (527.0, -10.0, 52.2),
+        ],
+        half: 1.5,
+        depth: 0.5,
+        bends: 9.0,
+        wet: true,
+    },
     // The dry canyon of the Burn.
     Stream {
         knots: &[
@@ -140,6 +156,24 @@ pub const STREAMS: [Stream; 4] = [
         wet: false,
     },
 ];
+
+/// A shaft that goes straight down.
+pub struct Pit {
+    pub x: f32,
+    pub z: f32,
+    pub reach: f32,
+    /// Of its floor, and of the ground round it.
+    pub y: f32,
+    pub top: f32,
+}
+/// The cistern of the Burn. Its walls are solids that hide the steps of the ground.
+pub const PITS: [Pit; 1] = [Pit {
+    x: 632.0,
+    z: 401.0,
+    reach: 10.5,
+    y: 72.0,
+    top: 90.0,
+}];
 
 /// Shallow places: x, z, reach. The river can be crossed on foot only here; the brook anywhere.
 pub const FORDS: [(f32, f32, f32); 2] = [(20.0, -380.0, 14.0), (-468.0, 600.0, 14.0)];

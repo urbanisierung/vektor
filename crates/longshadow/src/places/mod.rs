@@ -1,10 +1,19 @@
 //! What stands in the valley: one file per place, each adding its solids and held things.
 
+pub mod burn;
 mod haverley;
 pub mod needle;
 pub mod ruin;
+pub mod sallow;
+pub mod stair;
 
-use crate::{Solid, held::Held, land::Land, light::Hour};
+use crate::{
+    Solid, Valley, World,
+    flags::Flags,
+    held::Held,
+    land::Land,
+    light::{Hour, Lights},
+};
 use alloc::vec::Vec;
 use netplay::glam::Vec3;
 
@@ -25,6 +34,7 @@ pub struct Built {
     pub lamps: Vec<PlaceLamp>,
     pub bells: Vec<Bell>,
     pub spots: Vec<Spot>,
+    pub zones: Vec<Zone>,
 }
 
 /// A lamp that belongs to a place. It burns always, or while its flag is set.
@@ -44,6 +54,17 @@ pub struct Bell {
     pub needs: Option<u16>,
     /// Another flag that a stroke sets.
     pub sets: Option<u16>,
+}
+
+/// Sets a flag when Tam stands there: for minutes and landings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Zone {
+    pub at: Vec3,
+    pub reach: f32,
+    /// Only while the light stands at this hour.
+    pub hour: Option<Hour>,
+    pub needs: Option<u16>,
+    pub sets: u16,
 }
 
 /// Where the use key does something.
@@ -73,5 +94,23 @@ pub fn build(land: &Land) -> Built {
     let mut built = Built::default();
     haverley::build(land, &mut built);
     needle::build(land, &mut built);
+    sallow::build(land, &mut built);
+    stair::build(land, &mut built);
+    burn::build(land, &mut built);
     built
+}
+
+/// What happens in the places once per tick, after everything else.
+pub fn step(world: &World, lights: &Lights, valley: &Valley, flags: &mut Flags) {
+    let (light, tam) = (&world.light, world.hero.pos);
+    for zone in &valley.zones {
+        let on_time = zone.hour.is_none_or(|h| light.to == h && !light.turning());
+        let allowed = zone.needs.is_none_or(|f| flags.get(f));
+        if on_time && allowed && zone.at.distance_squared(tam) < zone.reach * zone.reach {
+            flags.set(zone.sets, true);
+        }
+    }
+    needle::step(flags);
+    sallow::step(valley, &world.held, &world.foes, flags);
+    burn::step(valley, light, tam, lights, flags);
 }
