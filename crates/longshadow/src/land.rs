@@ -296,7 +296,8 @@ impl Land {
                 } else {
                     Cover::Burnt
                 }
-            } else if up < 0.7 && !(high > 285.0 && up > 0.6) {
+            } else if up < 0.7 && !(high > 285.0 && up > mix(0.62, 0.42, ramp(285.0, 350.0, high)))
+            {
                 Cover::Rock
             } else if high > 285.0 {
                 Cover::Snow

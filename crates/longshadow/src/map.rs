@@ -209,14 +209,14 @@ pub const LIGHTHOUSE: (f32, f32) = (215.0, 815.0);
 pub const MINUTES: [(f32, f32); 24] = [
     // Haverley
     (-181.0, 412.0),
-    (-268.0, 567.0),
+    (-303.0, 591.0),
     (-298.0, 317.0),
     // The Needle
     (-189.0, -62.0),
-    (139.0, -135.0),
+    (156.0, -119.0),
     (-143.0, 111.0),
     // The Glasswater
-    (-505.0, -52.0),
+    (-415.0, 51.0),
     (-334.0, 2.0),
     (-464.0, 281.0),
     // Corrie Wood
@@ -240,13 +240,6 @@ pub const MINUTES: [(f32, f32); 24] = [
     (322.0, 859.0),
     (163.0, 590.0),
 ];
-
-/// Well inside the water of the lake or the tarn.
-pub fn in_lake(p: Vec2) -> bool {
-    [(LAKE, LAKE_SIZE), (TARN, TARN_SIZE)]
-        .iter()
-        .any(|(middle, size)| ((p - *middle) / *size).length() < 0.86)
-}
 
 /// Distance from p to the segment, and how far along it that is (0..1).
 pub fn along(p: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {

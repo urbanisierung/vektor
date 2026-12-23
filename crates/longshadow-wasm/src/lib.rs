@@ -67,7 +67,7 @@ fn fill() {
             // The lake has its own water.
             let mut first = true;
             for b in valley.land.banks.iter().filter(|b| b.wet) {
-                if longshadow::map::in_lake(b.at) {
+                if longshadow::land::shape::in_lake(b.at) {
                     first = true;
                     continue;
                 }

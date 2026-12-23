@@ -66,8 +66,9 @@ fn grove(x: f32, z: f32) -> f32 {
 }
 
 fn sow(land: &Land, i: i32, j: i32) -> Option<Plant> {
-    let x = MIN + (i as f32 + hash(i, j, 1)) * SOW;
-    let z = MIN + (j as f32 + hash(i, j, 2)) * SOW;
+    // Never so close to each other that Tam gets stuck between two trunks.
+    let x = MIN + (i as f32 + 0.7 * hash(i, j, 1)) * SOW;
+    let z = MIN + (j as f32 + 0.7 * hash(i, j, 2)) * SOW;
     let cover = land.cover(x, z);
     // Nothing roots in these.
     if matches!(cover, Cover::Path | Cover::Shingle) {

@@ -7,7 +7,7 @@ import { GROUND } from "./ground";
 const COVERS: Readonly<Record<keyof typeof Cover, readonly [string, Rgb, number?]>> = {
   meadow: ["turf", [1, 1, 1]],
   forest: ["leaves", [1, 1, 1]],
-  rock: ["limestone", [1, 1, 1], 1.5],
+  rock: ["limestone", [0.86, 0.86, 0.87], 1.5],
   sand: ["beach", [1, 1, 1]],
   burnt: ["redearth", [1, 1, 1]],
   frost: ["rimegrass", [1, 1, 1]],
@@ -16,7 +16,7 @@ const COVERS: Readonly<Record<keyof typeof Cover, readonly [string, Rgb, number?
   chalk: ["chalk", [1, 1, 1], 1.5],
   shingle: ["gravel", [1.05, 1.02, 0.98]],
   scree: ["gravel", [1, 0.96, 0.88], 3],
-  redRock: ["limestone", [1.05, 0.4, 0.2], 1.5],
+  redRock: ["limestone", [0.92, 0.42, 0.25], 1.5],
   alp: ["turf", [1.5, 1.12, 1.15]],
   marsh: ["turf", [0.6, 0.72, 0.6]],
 };
