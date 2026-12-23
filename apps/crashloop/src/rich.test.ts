@@ -23,3 +23,10 @@ describe("tokenize", () => {
     expect(tokenize("")).toEqual([]);
   });
 });
+
+test("sighs, but leaves globs and products alone", () => {
+  expect(tokenize("*sigh* 2 * 3 * 4 *.yaml")).toEqual([
+    { kind: "italic", text: "sigh" },
+    { kind: "text", text: " 2 * 3 * 4 *.yaml" },
+  ]);
+});

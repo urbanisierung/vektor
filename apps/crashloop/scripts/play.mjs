@@ -142,7 +142,7 @@ try {
   await page.keyboard.press("KeyE");
   await page.locator(ROWS).waitFor({ timeout: 20_000 });
   await type("kubectl get pods -n console", "console-backend-\\S+\\s+0/1");
-  await type("kubectl logs -n console deploy/console-backend --tail=5", "authentication failed");
+  await type("kubectl logs -n console deploy/console-backend | grep FATAL", "authentication failed");
   await edit(
     "kubectl edit secret console-secrets -n console",
     "SHVudGVyMg==",

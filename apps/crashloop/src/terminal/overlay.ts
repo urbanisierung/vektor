@@ -22,6 +22,8 @@ export interface Overlay {
   readonly open: TerminalId | null;
   show(id: TerminalId): void;
   hide(): void;
+  /** What is wrong, for the header. */
+  note(text: string): void;
   /** 0..1 of kubectl. Cheap: call it every frame. */
   progress(value: number): void;
   /** The room for it has changed. */
@@ -55,6 +57,7 @@ export function createOverlay(
   on: OverlayEvents,
 ): Overlay {
   const title = el("span", "title");
+  const note = el("span", "note");
   const loading = el("span", "loading");
   const close = el("button", "", "✕");
   close.setAttribute("aria-label", "Leave the terminal");
@@ -64,7 +67,17 @@ export function createOverlay(
   const box = el(
     "div",
     "machine", // not "terminal": that is xterm's own class
-    el("header", "", title, loading, book, phone, el("span", "keys", "Esc Esc leaves"), close),
+    el(
+      "header",
+      "",
+      title,
+      note,
+      loading,
+      book,
+      phone,
+      el("span", "keys", "Esc Esc leaves"),
+      close,
+    ),
     bodies,
   );
   box.hidden = true;
@@ -183,6 +196,9 @@ export function createOverlay(
       if (open) machines.get(open)?.xterm.blur();
       open = null;
       box.hidden = true;
+    },
+    note(text) {
+      if (note.textContent !== text) note.textContent = text;
     },
     progress(value) {
       const percent = Math.floor(value * 100);

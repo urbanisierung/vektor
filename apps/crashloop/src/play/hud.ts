@@ -5,7 +5,7 @@ import type { ClusterClient } from "../cluster/client";
 import { el } from "../dom";
 import { createPhone, type Phone } from "../phone/phone";
 import type { Sound } from "../sound/sound";
-import { type Content, problemsOf } from "../story/content";
+import { type Content, problemOf } from "../story/content";
 import { store, type Stored } from "../story/store";
 import { createBoard } from "../story/ui/board";
 import { createErrands } from "../story/ui/errands";
@@ -42,6 +42,8 @@ export interface HudEvents {
   free(mouse: boolean): void;
   /** The pages that can still be found, or the phase, have changed. */
   changed(view: StoryView): void;
+  /** The postmortem comes now. */
+  finished(): void;
 }
 
 /** Seconds on hold before the music starts. */
@@ -149,11 +151,10 @@ export function createHud(
       phone.update(now);
       if (dialog === "board") board.update(now);
       listen(now);
-      const incident = content.incidents.find((i) => i.id === now.incident);
       const id = `${now.incident}/${now.problem}/${now.phase === "broken"}`;
       if (id !== problem) {
         problem = id;
-        book.suggest((incident && problemsOf(incident)[now.problem]?.pages) ?? []);
+        book.suggest(problemOf(content, now)?.pages ?? []);
       }
       if (now.phase !== phase) {
         if (now.phase === "breaking" || (now.phase === "broken" && phase === "loading"))
@@ -161,6 +162,7 @@ export function createHud(
         if (now.phase === "solved") play("solved");
         if (now.phase === "done" && phase) {
           play("victory");
+          on.finished();
           open("results");
         }
         phase = now.phase;

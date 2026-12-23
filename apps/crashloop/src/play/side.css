@@ -8,6 +8,7 @@
   display: flex;
   flex-direction: column;
   pointer-events: auto;
+  z-index: 10;
 }
 .side-tabs {
   display: flex;
@@ -42,6 +43,7 @@
 .over-toasts,
 .over-calls {
   position: absolute;
+  z-index: 12;
 }
 .over-toasts {
   top: 1.2rem;

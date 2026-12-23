@@ -16,7 +16,7 @@ import { areaAt, type Thing, thingAt } from "./play/things";
 import { createPods } from "./pods/pods";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
-import { loadContent } from "./story/content";
+import { loadContent, problemOf } from "./story/content";
 import { load, store } from "./story/store";
 import { createOverlay } from "./terminal/overlay";
 import { createScreens } from "./terminal/screens";
@@ -128,7 +128,9 @@ export async function create(
       else if (atScreen) overlay.focus();
       else grab();
     },
+    finished: () => leave(),
     changed(view) {
+      overlay.note(view.phase === "broken" ? (problemOf(content, view)?.alert ?? "") : "");
       const has = new Set(hud.book.pages);
       stands.show(
         new Set(
@@ -144,6 +146,7 @@ export async function create(
     if (!atScreen) return;
     atScreen = false;
     overlay.hide();
+    root.classList.remove("at-screen");
     glide.back();
     sound.play("terminal-off");
     hud.did("leave");
@@ -355,7 +358,10 @@ export async function create(
       if (!paused) learn();
 
       glide.update(dt, camera.position, camera.target);
-      if (atScreen && glide.there && !overlay.open && station) overlay.show(station.id);
+      if (atScreen && glide.there && !overlay.open && station) {
+        overlay.show(station.id);
+        root.classList.add("at-screen");
+      }
       overlay.progress(cluster.progress);
       menu.loading(cluster.progress);
       screens.update(dt);

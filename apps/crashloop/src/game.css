@@ -11,3 +11,15 @@
 .dialogs > * {
   pointer-events: auto;
 }
+.dialogs {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+#hud .menu {
+  z-index: 30;
+}
+/* What lies under a terminal. */
+.at-screen > :is(.quest-layer, .lesson-line) {
+  visibility: hidden;
+}

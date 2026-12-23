@@ -13,7 +13,7 @@ import {
 import { EXAMPLE } from "@vektor/incidents/example";
 import { PACKS } from "@vektor/incidents/packs";
 import { SMALLTALK } from "./smalltalk";
-import type { Save } from "./view";
+import type { Save, StoryView } from "./view";
 
 export interface Content {
   incidents: readonly Incident[];
@@ -26,6 +26,14 @@ export interface Content {
 /** The problems that the cluster can show already. */
 export const problemsOf = (incident: Incident): Problem[] =>
   incident.problems.filter((p) => p.waitsFor === undefined);
+
+export function problemOf(
+  content: Content,
+  view: Pick<StoryView, "incident" | "problem">,
+): Problem | undefined {
+  const incident = content.incidents.find((i) => i.id === view.incident);
+  return incident && problemsOf(incident)[view.problem];
+}
 
 export function contentOf(packs: readonly Pack[]): Content {
   const smalltalk = packs.flatMap((p) => p.smalltalk ?? []);
