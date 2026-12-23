@@ -1,7 +1,7 @@
 import { type Batch, type MaterialId, ParticleKind, type Rgb } from "@vektor/engine";
 import { Role, Seat, SEAT_STRIDE, SEATS } from "@vektor/heist-wasm";
 import { type GameFrame, Mesher, type Sim, type V3 } from "@vektor/shell";
-import { pose } from "../game";
+import { pose } from "./pose";
 import { type Kit, type Part } from "./kit";
 
 /** LED colour by seat, linear: cyan, amber, magenta, lime, white, violet. */

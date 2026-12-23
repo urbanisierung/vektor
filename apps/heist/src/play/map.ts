@@ -12,11 +12,11 @@ import {
   SEAT_STRIDE,
   SEATS,
   TERMINALS,
-  TERMINALS_AT,
-  Turret,
-  TURRET_STRIDE,
+  terminals,
+  Gun,
+  GUN_STRIDE,
   TURRETS,
-  TURRETS_AT,
+  GUNS_AT,
 } from "@vektor/heist-wasm";
 import { type Sim, Solid, SOLID_STRIDE } from "@vektor/shell";
 import { DroneState, droneState, LETTERS } from "./state";
@@ -309,11 +309,11 @@ export function createMap(root: HTMLElement, sim: Sim) {
         }
         if (!shown) continue;
         for (let i = 0; i < TURRETS; i++) {
-          const at = TURRETS_AT + i * TURRET_STRIDE;
+          const at = GUNS_AT + i * GUN_STRIDE;
           const t = d.turrets[i]!;
-          const here = storeyOf(floats[at + Turret.pos + 1]!) === s;
-          t.move(here, floats[at]!, floats[at + 2]!, floats[at + Turret.yaw]!);
-          const operator = floats[at + Turret.operator]!;
+          const here = storeyOf(floats[at + Gun.pos + 1]!) === s;
+          t.move(here, floats[at]!, floats[at + 2]!, floats[at + Gun.yaw]!);
+          const operator = floats[at + Gun.operator]!;
           const state = role !== Role.security || !operator ? 0 : operator === sim.seat + 1 ? 1 : 2;
           if (state !== t.state) {
             t.state = state;
@@ -331,7 +331,7 @@ export function createMap(root: HTMLElement, sim: Sim) {
           const yaw = Math.atan2(2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
           const here = storeyOf(floats[at + Rover.pos + 1]!) === s;
           r.move(here, floats[at]!, floats[at + 2]!, yaw);
-          const operator = floats[at + Rover.operator]!;
+          const operator = floats[GUNS_AT + (TURRETS + i) * GUN_STRIDE + Gun.operator]!;
           const state = role !== Role.security || !operator ? 0 : operator === sim.seat + 1 ? 1 : 2;
           if (state !== r.state) {
             r.state = state;
@@ -340,9 +340,9 @@ export function createMap(root: HTMLElement, sim: Sim) {
           }
         }
         for (let i = 0; i < TERMINALS; i++) {
-          const at = TERMINALS_AT + i * 3;
+          const at = terminals[i]!;
           const t = d.terminals[i]!;
-          t.move(storeyOf(floats[at + 1]!) === s, floats[at]!, floats[at + 2]!);
+          t.move(storeyOf(at[1]) === s, at[0], at[2]);
           const percent = words[Match.terminals + i]!;
           if (percent !== t.percent) {
             t.percent = percent;

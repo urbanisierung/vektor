@@ -11,6 +11,7 @@ import {
   type Rgb,
   type Transforms,
 } from "@vektor/engine";
+import { ANY_ROOM } from "@vektor/heist-wasm";
 import { type GameFrame, Mesher } from "@vektor/shell";
 import { createMaterials, type Materials } from "./materials";
 
@@ -20,7 +21,7 @@ export interface Part {
 }
 
 export const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-export const NO_ROOM = -1;
+export const NO_ROOM = ANY_ROOM;
 
 /** Collects the building per material and room, hands out glow materials, and takes moving lights. */
 export class Kit {

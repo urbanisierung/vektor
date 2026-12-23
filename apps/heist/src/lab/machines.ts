@@ -9,9 +9,9 @@ import {
   SEAT_STRIDE,
   TERMINALS,
   TERMINALS_AT,
-  Turret,
-  TURRET_STRIDE,
-  TURRETS_AT,
+  Gun,
+  GUN_STRIDE,
+  GUNS_AT,
 } from "@vektor/heist-wasm";
 import type { Sim } from "@vektor/shell";
 import { createDrones } from "../art/drones";
@@ -75,12 +75,12 @@ export function build(kit: Kit, sim: Sim): Part {
   rover(1, -1.45, -0.5, Math.PI + 0.9, 0, 0);
 
   const turret = (i: number, pos: number[], yaw: number, pitch: number, operator: number) => {
-    const at = TURRETS_AT + i * TURRET_STRIDE;
-    floats.set(pos, at + Turret.pos);
-    floats[at + Turret.yaw] = yaw;
-    floats[at + Turret.pitch] = pitch;
-    floats[at + Turret.operator] = operator;
-    floats.set([0.4, 0.02, 0.9], at + Turret.end);
+    const at = GUNS_AT + i * GUN_STRIDE;
+    floats.set(pos, at + Gun.pos);
+    floats[at + Gun.yaw] = yaw;
+    floats[at + Gun.pitch] = pitch;
+    floats[at + Gun.operator] = operator;
+    floats.set([0.4, 0.02, 0.9], at + Gun.end);
   };
   turret(0, [-1.1, 2.3, -0.8], Math.PI + 0.75, -0.5, 1);
   turret(1, [1.3, 2.3, -0.9], Math.PI - 0.9, -0.45, 0);
@@ -118,7 +118,7 @@ export function build(kit: Kit, sim: Sim): Part {
     update(frame) {
       // A shot near the end of a 20 tick still, and data flowing into the first terminal.
       frames++;
-      floats[TURRETS_AT + Turret.shots] = fire && frames >= 19 ? 1 : 0;
+      floats[GUNS_AT + Gun.shots] = fire && frames >= 19 ? 1 : 0;
       words[Match.terminals] = frames > 4 ? 45 : 44;
       for (const part of parts) part.update(frame);
     },

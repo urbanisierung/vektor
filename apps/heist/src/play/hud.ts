@@ -11,11 +11,11 @@ import {
   SEAT_STRIDE,
   SEATS,
   TERMINALS,
-  TERMINALS_AT,
-  Turret,
-  TURRET_STRIDE,
+  terminals,
+  Gun,
+  GUN_STRIDE,
   TURRETS,
-  TURRETS_AT,
+  GUNS_AT,
 } from "@vektor/heist-wasm";
 import { nameOf, type Session, type Sim } from "@vektor/shell";
 import { NODES, nodeOperator } from "./controls";
@@ -224,8 +224,7 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
     line.li.parentElement!.append(line.li); // newest at the bottom
   };
   const pingTerminal = (i: number): void => {
-    const at = TERMINALS_AT + i * 3;
-    map.ping(sim.floats[at]!, sim.floats[at + 1]!, sim.floats[at + 2]!);
+    map.ping(...terminals[i]!);
   };
   const watch = createWatcher((kind: EventKind, i: number) => {
     if (kind === "started") return pingTerminal(i);
@@ -440,10 +439,7 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       if (security) {
         cameraName(node);
         code(Math.max(0, ROUND_SECONDS - seconds));
-        const ready =
-          node < TURRETS
-            ? floats[TURRETS_AT + node * TURRET_STRIDE + Turret.ready]!
-            : floats[ROVERS_AT + (node - TURRETS) * ROVER_STRIDE + Rover.ready]!;
+        const ready = floats[GUNS_AT + node * GUN_STRIDE + Gun.ready]!;
         chargeBar(Math.round(ready * 100));
         chargeText(+(ready >= 1));
         charged(+(ready >= 1));
@@ -499,10 +495,10 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
         const show = !ui.map && playing && (!isVent || count >= NEEDED);
         mark.shown(+!show);
         if (!show) continue;
-        const at = TERMINALS_AT + i * 3;
-        const x = isVent ? vent.x : floats[at]!;
-        const y = isVent ? vent.y : floats[at + 1]! + 0.5;
-        const z = isVent ? vent.z : floats[at + 2]!;
+        const at = terminals[i];
+        const x = at ? at[0] : vent.x;
+        const y = at ? at[1] + 0.5 : vent.y;
+        const z = at ? at[2] : vent.z;
         projector.point(x, y, z, margin, top, bottom);
         const percent = isVent ? 0 : words[Match.terminals + i]!;
         // Done terminals off the picture only clutter the edges.

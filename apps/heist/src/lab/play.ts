@@ -1,13 +1,6 @@
 /** Temporary: the menu and the display over the dark hall with a made-up match. `?ui=` picks one. */
 import { LAYOUT, Kind, Match, Role, Seat, SEAT_STRIDE, TERMINALS_AT } from "@vektor/heist-wasm";
-import {
-  TURRET_STRIDE,
-  TURRETS_AT,
-  Turret,
-  ROVERS_AT,
-  ROVER_STRIDE,
-  Rover,
-} from "@vektor/heist-wasm";
+import { GUN_STRIDE, GUNS_AT, Gun, ROVERS_AT, ROVER_STRIDE, Rover } from "@vektor/heist-wasm";
 import { NAME_BYTES, type Session, type Sim, SOLID_STRIDE } from "@vektor/shell";
 import "@vektor/shell/shell.css";
 import type { Kit, Part } from "../art/kit";
@@ -84,9 +77,9 @@ function fake(): Sim {
     [0, 3.7, 12, 0],
   ];
   turrets.forEach(([x, y, z, yaw], i) => {
-    const at = TURRETS_AT + i * TURRET_STRIDE;
-    floats.set([x!, y!, z!, yaw!, -0.4, 1], at + Turret.pos);
-    floats[at + Turret.operator] = i === 2 ? 5 : i === 6 ? 6 : 0;
+    const at = GUNS_AT + i * GUN_STRIDE;
+    floats.set([x!, y!, z!, yaw!, -0.4, 1], at + Gun.pos);
+    floats[at + Gun.operator] = i === 2 ? 5 : i === 6 ? 6 : 0;
   });
   [
     [-2, 0.5, 9],

@@ -1,5 +1,5 @@
 import { type MaterialId, type Rgb } from "@vektor/engine";
-import { Match, TERMINALS, TERMINALS_AT } from "@vektor/heist-wasm";
+import { Match, TERMINALS, terminals } from "@vektor/heist-wasm";
 import { type GameFrame, glyphs, Mesher, type Sim, type V3 } from "@vektor/shell";
 import { attach, obox, torus } from "./drones";
 import { type Kit, NO_ROOM, type Part } from "./kit";
@@ -227,8 +227,7 @@ export function createTerminals(kit: Kit, sim: Sim): Part {
   const faces = new Float32Array(TERMINALS * 2 * 16);
   const placed: boolean[] = [];
   for (let t = 0; t < TERMINALS; t++) {
-    const o = TERMINALS_AT + t * 3;
-    const at: V3 = [sim.floats[o]!, sim.floats[o + 1]!, sim.floats[o + 2]!];
+    const at: V3 = terminals[t]!;
     placed[t] = at.some((v) => v !== 0);
     if (!placed[t]) continue;
     stand(kit, at);
@@ -363,17 +362,9 @@ export function createTerminals(kit: Kit, sim: Sim): Part {
           }
         }
 
-        const o = TERMINALS_AT + t * 3;
+        const at = terminals[t]!;
         const glow = state === 1 ? 0.6 + beat * 1.2 : 0.7;
-        kit.point(
-          sim.floats[o]!,
-          sim.floats[o + 1]! + 0.42,
-          sim.floats[o + 2]!,
-          4,
-          color[0] * glow,
-          color[1] * glow,
-          color[2] * glow,
-        );
+        kit.point(at[0], at[1] + 0.42, at[2], 4, color[0] * glow, color[1] * glow, color[2] * glow);
       }
       for (const g of states) {
         g.batch.visible = g.used > 0;

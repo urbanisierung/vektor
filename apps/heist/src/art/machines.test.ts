@@ -8,8 +8,8 @@ import {
   Seat,
   SEAT_STRIDE,
   TERMINALS_AT,
-  Turret,
-  TURRETS_AT,
+  Gun,
+  GUNS_AT,
 } from "@vektor/heist-wasm";
 import type { GameFrame, Sim } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
@@ -120,8 +120,8 @@ test("a rover keeps to its size", () => {
 
 test("a shot shows its beam once, and not for the count found at the start", () => {
   const { engine, sim, kit, meshes, written } = stub();
-  sim.floats.set([1, 5.7, 2], TURRETS_AT + Turret.pos);
-  sim.floats[TURRETS_AT + Turret.shots] = 3;
+  sim.floats.set([1, 5.7, 2], GUNS_AT + Gun.pos);
+  sim.floats[GUNS_AT + Gun.shots] = 3;
   const turrets = createTurrets(kit, sim);
   budget(meshes, 8000);
   const thick = (time: number): number => {
@@ -132,7 +132,7 @@ test("a shot shows its beam once, and not for the count found at the start", () 
     return n;
   };
   expect(thick(0)).toBe(0);
-  sim.floats[TURRETS_AT + Turret.shots] = 4;
+  sim.floats[GUNS_AT + Gun.shots] = 4;
   expect(thick(1)).toBe(1);
   expect(thick(1.05)).toBe(1);
   expect(thick(1.1)).toBe(0);

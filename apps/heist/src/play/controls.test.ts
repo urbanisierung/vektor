@@ -4,9 +4,9 @@ import {
   Role,
   Seat,
   SEAT_STRIDE,
-  Turret,
-  TURRET_STRIDE,
-  TURRETS_AT,
+  Gun,
+  GUN_STRIDE,
+  GUNS_AT,
 } from "@vektor/heist-wasm";
 import { beforeEach, expect, test } from "vite-plus/test";
 import {
@@ -76,7 +76,7 @@ test("keys map to actions and nodes", () => {
 
 test("cycling skips nodes that others have", () => {
   const floats = new Float32Array(LAYOUT.floats);
-  floats[TURRETS_AT + TURRET_STRIDE + Turret.operator] = 2;
+  floats[GUNS_AT + GUN_STRIDE + Gun.operator] = 2;
   expect(cycleNode(floats, 0, 0, 1)).toBe(2);
   expect(cycleNode(floats, 1, 0, 1)).toBe(1);
   expect(cycleNode(floats, 0, 0, -1)).toBe(9);
@@ -92,8 +92,8 @@ beforeEach(() => Object.assign(ui, { node: 0, yaw: 0, pitch: 0 }));
 
 const floatsWithTurrets = () => {
   const floats = new Float32Array(LAYOUT.floats);
-  floats.set([1, -0.5], TURRETS_AT + Turret.yaw);
-  floats.set([2, -1], TURRETS_AT + 3 * TURRET_STRIDE + Turret.yaw);
+  floats.set([1, -0.5], GUNS_AT + Gun.yaw);
+  floats.set([2, -1], GUNS_AT + 3 * GUN_STRIDE + Gun.yaw);
   return floats;
 };
 

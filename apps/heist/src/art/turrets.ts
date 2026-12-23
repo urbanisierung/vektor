@@ -1,5 +1,5 @@
 import { type MaterialId, ParticleKind } from "@vektor/engine";
-import { Turret, TURRET_STRIDE, TURRETS, TURRETS_AT } from "@vektor/heist-wasm";
+import { Gun, GUN_STRIDE, TURRETS, GUNS_AT } from "@vektor/heist-wasm";
 import { type GameFrame, Mesher, type Sim, type V3 } from "@vektor/shell";
 import { attach, loft, obox, torus, zero } from "./drones";
 import { IDENTITY, type Kit, NO_ROOM, type Part } from "./kit";
@@ -295,7 +295,7 @@ export function createTurrets(kit: Kit, sim: Sim, ray?: Ray): Part {
   // The positions are the level's: fill them in before the first frame.
   sim.view(1);
   for (let i = 0; i < TURRETS; i++) {
-    const at = TURRETS_AT + i * TURRET_STRIDE + Turret.pos;
+    const at = GUNS_AT + i * GUN_STRIDE + Gun.pos;
     const [x, y, z] = [sim.floats[at]!, sim.floats[at + 1]!, sim.floats[at + 2]!];
     if (x || y || z) mount(kit, x, y, z);
   }
@@ -348,18 +348,18 @@ export function createTurrets(kit: Kit, sim: Sim, ray?: Ray): Part {
       let anyBusy = false;
       let anyIdle = false;
       for (let i = 0; i < TURRETS; i++) {
-        const at = TURRETS_AT + i * TURRET_STRIDE;
+        const at = GUNS_AT + i * GUN_STRIDE;
         const o = i * 16;
-        const x = floats[at + Turret.pos]!;
-        const y = floats[at + Turret.pos + 1]!;
-        const z = floats[at + Turret.pos + 2]!;
+        const x = floats[at + Gun.pos]!;
+        const y = floats[at + Gun.pos + 1]!;
+        const z = floats[at + Gun.pos + 2]!;
         if (!x && !y && !z) {
           for (const g of groups) zero(g.data, o);
           continue;
         }
-        const yaw = floats[at + Turret.yaw]!;
-        const pitch = floats[at + Turret.pitch]!;
-        const operated = floats[at + Turret.operator]! > 0;
+        const yaw = floats[at + Gun.yaw]!;
+        const pitch = floats[at + Gun.pitch]!;
+        const operated = floats[at + Gun.operator]! > 0;
         attach(forks.data, o, world, 0, x, y, z, yaw);
         attach(heads.data, o, world, 0, x, y, z, yaw, pitch);
         (operated ? busy : idle).data.set(heads.data.subarray(o, o + 16), o);
@@ -375,12 +375,12 @@ export function createTurrets(kit: Kit, sim: Sim, ray?: Ray): Part {
         const my = y + dy * MUZZLE - Math.cos(pitch) * 0.012;
         const mz = z + dz * MUZZLE - Math.cos(yaw) * Math.sin(pitch) * 0.012;
 
-        const count = floats[at + Turret.shots]!;
+        const count = floats[at + Gun.shots]!;
         const fired = shots[i]! >= 0 && count !== shots[i];
         shots[i] = count;
-        const ex = floats[at + Turret.end]!;
-        const ey = floats[at + Turret.end + 1]!;
-        const ez = floats[at + Turret.end + 2]!;
+        const ex = floats[at + Gun.end]!;
+        const ey = floats[at + Gun.end + 1]!;
+        const ez = floats[at + Gun.end + 2]!;
         if (fired) {
           firedAt[i] = time;
           engine.effects.emit(ParticleKind.spark, ex, ey, ez, -dx, 1 - dy, -dz, 40);

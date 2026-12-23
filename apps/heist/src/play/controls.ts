@@ -9,10 +9,10 @@ import {
   ROVERS_AT,
   Seat,
   SEAT_STRIDE,
-  Turret,
-  TURRET_STRIDE,
+  Gun,
+  GUN_STRIDE,
   TURRETS,
-  TURRETS_AT,
+  GUNS_AT,
   Phase,
   Match,
 } from "@vektor/heist-wasm";
@@ -76,9 +76,7 @@ export function nodeOfKey(code: string): number {
 
 /** 1 + the seat that operates a node, 0 for nobody. */
 export function nodeOperator(floats: Float32Array, node: number): number {
-  return node < TURRETS
-    ? floats[TURRETS_AT + node * TURRET_STRIDE + Turret.operator]!
-    : floats[ROVERS_AT + (node - TURRETS) * ROVER_STRIDE + Rover.operator]!;
+  return floats[GUNS_AT + node * GUN_STRIDE + Gun.operator]!;
 }
 
 /** The next node in direction `step` that nobody else has; `from` when there is none. */
@@ -102,9 +100,9 @@ const ROVER_PITCH = [-0.7, 0.7] as const;
 /** Where a node looks now: a turret's gimbal, a rover's nose. */
 export function nodeAim(floats: Float32Array, node: number, out: { yaw: number; pitch: number }) {
   if (node < TURRETS) {
-    const at = TURRETS_AT + node * TURRET_STRIDE;
-    out.yaw = floats[at + Turret.yaw]!;
-    out.pitch = floats[at + Turret.pitch]!;
+    const at = GUNS_AT + node * GUN_STRIDE;
+    out.yaw = floats[at + Gun.yaw]!;
+    out.pitch = floats[at + Gun.pitch]!;
   } else {
     const at = ROVERS_AT + (node - TURRETS) * ROVER_STRIDE + Rover.rot;
     const x = floats[at]!;

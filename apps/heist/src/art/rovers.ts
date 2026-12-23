@@ -1,7 +1,16 @@
 import { type MaterialId, type Rgb } from "@vektor/engine";
-import { Rover, ROVER_STRIDE, ROVERS, ROVERS_AT } from "@vektor/heist-wasm";
+import {
+  Gun,
+  GUN_STRIDE,
+  GUNS_AT,
+  TURRETS,
+  Rover,
+  ROVER_STRIDE,
+  ROVERS,
+  ROVERS_AT,
+} from "@vektor/heist-wasm";
 import { type GameFrame, glyphs, Mesher, type Sim, type V3 } from "@vektor/shell";
-import { pose } from "../game";
+import { pose } from "./pose";
 import { attach, loft, obox, torus, zero } from "./drones";
 import { type Kit, type Part } from "./kit";
 
@@ -555,8 +564,9 @@ export function createRovers(kit: Kit, sim: Sim): Part {
         }
         pose(root, floats, at + Rover.rot, at + Rover.pos);
         bodies.data.set(root, r * 16);
-        const operated = floats[at + Rover.operator]! > 0;
-        const ready = floats[at + Rover.ready]! > 0;
+        const gun = GUNS_AT + (TURRETS + r) * GUN_STRIDE;
+        const operated = floats[gun + Gun.operator]! > 0;
+        const ready = floats[gun + Gun.emp]! >= 1;
 
         // Forward speed and turn rate drive the wheels.
         const fx = -root[8]!;

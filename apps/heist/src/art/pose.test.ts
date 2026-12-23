@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { pose } from "./game";
+import { pose } from "./pose";
 
 test("a quarter turn about y takes z to x, and the position ends up last", () => {
   const out = new Float32Array(16);
