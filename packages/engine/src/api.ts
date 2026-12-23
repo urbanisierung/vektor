@@ -30,6 +30,12 @@ export interface Material {
    */
   windows?: readonly [number, number];
   /**
+   * Cables, railings, lattices: drawn at least a pixel wide, or they would sparkle far away. Normals of the mesh point away from the line's
+   * axis, uv is its radius in metres and, so that a row of lines gets no wall, how far apart those are that are as important (0: always
+   * drawn). No texture.
+   */
+  lines?: boolean;
+  /**
    * Layer in `setMaterialTextures`, -1 for none. Default -1. With a layer: base colour is
    * `baseColor * albedo.rgb`, roughness is `roughness * surface.b` (so use roughness 1 to get the
    * texture's own), `surface.a` darkens ambient light and environment reflections only, and
@@ -151,6 +157,11 @@ export interface Terrain {
   cover: Uint8Array<ArrayBuffer>;
   /** At most 16. With `layer` and `tiling`, as triplanar textures. */
   layers: readonly MaterialId[];
+  /**
+   * A city: the ground is painted from `addStreetTile`, `layers` are not seen, and water shows where the tiles have it.
+   * `cover`: `Area` of packages/newyork every 20 m, 2049 a side, for where no tile is.
+   */
+  streets?: { cover: Uint8Array<ArrayBuffer> };
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
 }
@@ -220,17 +231,20 @@ export interface CityBlockDesc {
   max: Rgb;
   /**
    * Buildings, walls and roofs one after the other, as `pieces` say.
-   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | 0x80 when
-   * it stands on the ground, 4 m under which it begins | shape of the roof << 8 | seed << 16; colour of the front | of the roof << 16, both RGB565, 0 unknown; height of the roof in decimetres (10 bits) |
-   * way down its slope, of a flat one the way its
-   * longest side faces << 10 (8 bits, 0 or 1 + degrees * 254 / 360) | material << 18 | floors << 24, 0 when unknown.
+   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | 0x80 when it stands on the
+   * ground, 4 m under which it begins | shape of the roof << 8, 0 flat | seed << 16; colour of the front | of the
+   * roof << 16, both RGB565, 0 unknown; height of the roof in decimetres, 0 when flat (10 bits) | way down its slope,
+   * of a flat one the way its longest side faces << 10 (8 bits, 0 unknown or 1 + degrees * 254 / 360) |
+   * material << 18 | floors << 24, 0 when unknown.
+   * What stands on roofs are buildings too, of the kinds `CityThing`. Their colour word holds the middle, a pair as
+   * the corners are.
    * Wall, `CITY_WALL` words: from; to; building | half metres along the outline << 16 (11 bits) | `CityWall` << 27.
-   * Seen from above with north (-z) up, outlines run clockwise in x and z and courtyards the other way round.
-   * They end where the roof begins: at the building's top less the height of its roof.
-   * Roof triangle, `CITY_ROOF` words: three corners; building | how high each corner lies in the roof << 16, 21 and 26,
-   * 5 bits each from 0 at its foot to 31 at the building's top. Clockwise in x and z as seen from above. A gable is
-   * such a triangle too.
-   * What stands on roofs are buildings of the kinds `CityThing`.
+   * Seen from above with north (-z) up, outlines run clockwise in x and z and courtyards the other way round. Walls
+   * end where the roof begins: at the building's top less the height of its roof.
+   * Roof triangle, `CITY_ROOF` words: three corners; building | how high each corner lies in the roof << 16, 21 and
+   * 26, 5 bits each from 0 at its foot to 31 at the building's top (any for a flat one). The normal is
+   * cross(second - first, third - first), so it points out. What a wall lacks up to a sloping roof is such a triangle
+   * too, standing upright.
    */
   data: Uint32Array<ArrayBuffer>;
   pieces: readonly CityPiece[];
@@ -248,6 +262,8 @@ export const CityWall = {
   party: 1,
   /** Faces a street with shops. */
   shops: 2,
+  /** Ends half way up its roof, where a shape far away has a flat lid instead of a small pitched roof. */
+  half: 4,
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
@@ -270,6 +286,8 @@ export const CityThing = {
   /** Legs under tanks and units. */
   iron: 15,
   planter: 16,
+  /** A slab with the mark of a landing place on top. */
+  helipad: 17,
 } as const;
 /** Up to 64 walls or 128 triangles of a roof that lie together and are seen from the same distances. */
 export interface CityPiece {
@@ -294,6 +312,58 @@ export interface CityBlock {
   visible: boolean;
   /** Whether it is on the GPU: large ones take a few frames. Until then an older one can stand in for it. */
   readonly ready: boolean;
+  remove(): void;
+}
+
+/** Cells a side of a street tile's `roadCells` and `wallCells`. */
+export const STREET_CELLS = 8;
+/** Samples a side of its `tops`. */
+export const STREET_TOPS = 64;
+/** Samples a side of its `roofs`. */
+export const STREET_ROOFS = 128;
+/**
+ * What lies on the ground of one square of a city. It is painted into maps around the camera (outdoor/streets.ts).
+ * Places are eighths of a metre from `origin` as i16 pairs, x | z << 16. Pieces sorted into cells: cell (i, j) holds
+ * those from `cells[j * STREET_CELLS + i]` up to the next number; a piece lies in the cell of its middle and is at most
+ * 64 m long.
+ */
+export interface StreetTileDesc {
+  /** x and z. */
+  origin: readonly [number, number];
+  /** Metres a side. */
+  size: number;
+  /** Triangles in the order they are painted, 4 words: three corners, `Area` | seed << 8. */
+  areas: Uint32Array<ArrayBuffer>;
+  /** The triangles of water in `areas`: the first, and the first after them. */
+  water: readonly [number, number];
+  /**
+   * Straight pieces, 6 words: from, to; metres / 8 from the start of its stretch to `from` | length of the stretch << 16;
+   * width in quarter metres | kind << 8 | setback at the start << 16 | at the end << 24 (quarter metres, half the
+   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0. A stretch runs from junction to junction.
+   * First the paths (footways, pedestrian streets, tracks of railways), then everything for cars and aircraft.
+   */
+  roads: Uint32Array<ArrayBuffer>;
+  /** Number of pieces in `roads` that are paths. */
+  paths: number;
+  /** STREET_CELLS squared + 1 numbers for the paths, then as many for the rest, both counted from the start of `roads`. */
+  roadCells: Uint32Array<ArrayBuffer>;
+  /** Sports fields and car parks, 5 words: middle; half length | half width << 16 (1/8 m); direction of the length x | z << 16 (i16 / 32767); `Field` | seed << 16; 0. */
+  fields: Uint32Array<ArrayBuffer>;
+  /** Feet of the buildings, 3 words: from, to, height in decimetres | kind of building << 16. */
+  walls: Uint32Array<ArrayBuffer>;
+  wallCells: Uint32Array<ArrayBuffer>;
+  /** Edges between land and water, 3 words: from, to, `Area` of the land beside it. Water is on the right on the way. */
+  shores: Uint32Array<ArrayBuffer>;
+  /** Roads and railways on bridges, 6 words as `roads`; the last one is the height over the sea in decimetres, i16 from | to << 16, 0: on the ground. */
+  decks: Uint32Array<ArrayBuffer>;
+  /** Mean height of the roofs over the sea, 2 metres a step, STREET_TOPS squared, rows along x. */
+  tops: Uint8Array<ArrayBuffer>;
+  /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
+  roofs: Uint32Array<ArrayBuffer>;
+}
+export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4 } as const;
+export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
+export interface StreetTile {
   remove(): void;
 }
 
@@ -386,6 +456,8 @@ export interface CrowdLane {
   stop: number;
   /** `share`s add up to 1; at most 4. */
   things: readonly { thing: number; share: number }[];
+  /** As many in a row are coupled, like a train: `density` is then the share of rows taken. Default 0. */
+  row?: number;
 }
 /**
  * Floats per record: from xyz, s, to xyz, meta. `meta` (u32 bits) is place | id << 16 | motion << 24.
@@ -570,7 +642,7 @@ export interface Environment {
   air: Air | null;
 }
 
-/** See `Environment.air`. In shaders: `day.lamps`, `day.lying`, and `day.air_on` > 0 where there is one. */
+/** See `Environment.air`. In shaders: `day.lying`, and `day.air_on` > 0 where there is one. */
 export interface Air {
   /** Metres over which `fogDensity` thins to a third, upwards. */
   hazeDepth: number;
@@ -581,11 +653,12 @@ export interface Air {
   cover: number;
   base: number;
   top: number;
+  /** Fog on the water and the low ground, 0..1, and the height in metres it lies up to. */
+  fog: number;
+  fogTop: number;
   /** 0..1, falling snow; and snow that lies on level ground and roofs. */
   snow: number;
   lying: number;
-  /** 0..1: how many of the city's lamps burn. A lamp with the threshold t burns while `lamps` > t. */
-  lamps: number;
   /** 0..1: light of the city on the haze, the clouds and the night sky. */
   glow: number;
 }
@@ -772,6 +845,8 @@ export interface Engine {
   addWater(water: WaterDesc): Water;
   /** Buildings by the hundred thousand, see outdoor/city.ts. */
   addCityBlock(block: CityBlockDesc): CityBlock;
+  /** What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts. */
+  addStreetTile(tile: StreetTileDesc): StreetTile;
   /** At most MAX_PANES. */
   addPane(pane: PaneDesc): Pane;
   /** Once per world, see outdoor/crowd.ts. */

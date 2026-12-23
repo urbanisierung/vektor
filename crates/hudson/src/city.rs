@@ -547,7 +547,7 @@ impl Shapes {
     /// Draws one building into the map of tops: the cells whose middle lies in the outline.
     fn draw(&self, building: &Building, tops: &mut [i16], turns: &mut [Turns]) {
         // The first row or column whose middle line is at or beyond a place.
-        let line_at = |v: f32| (floor(v / CELL + 0.5).max(0.0) as usize).min(CELLS);
+        let line_at = |v: f32| ((v / CELL + 0.5).max(0.0) as usize).min(CELLS);
         let [west, north, east, south] = building.bounds.map(|v| f32::from(v) * 0.125);
         self.sides(building, |a, b| {
             let (a, b) = if a.1 <= b.1 { (a, b) } else { (b, a) };

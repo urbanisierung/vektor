@@ -63,7 +63,7 @@ export function packCrowd({ shapes, things, lanes }: CrowdDesc) {
     });
   });
   const laneData = new ArrayBuffer(lanes.length * LANE_WORDS * 4);
-  lanes.forEach(({ speed, gap, density, stop, things: shares }, i) => {
+  lanes.forEach(({ speed, gap, density, stop, things: shares, row }, i) => {
     const floats = new Float32Array(laneData, i * LANE_WORDS * 4, LANE_WORDS);
     const words = new Uint32Array(laneData, i * LANE_WORDS * 4, LANE_WORDS);
     floats.set([speed, gap, density, stop]);
@@ -72,9 +72,9 @@ export function packCrowd({ shapes, things, lanes }: CrowdDesc) {
       const share = shares[n];
       sum += share?.share ?? 0;
       words[4 + n] = (share ?? shares[0]!).thing;
-      // Rounding must not let a draw fall past the end.
-      floats[8 + n] = n === 3 ? 2 : sum;
+      if (n < 3) floats[8 + n] = sum;
     }
+    floats[11] = row ?? 0;
   });
   return { shapes: ranges, instances, things: thingData, lanes: laneData };
 }

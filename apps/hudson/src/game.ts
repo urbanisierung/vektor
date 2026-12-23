@@ -5,17 +5,24 @@ import { createAircraft } from "./aircraft";
 import { bindCamera } from "./aircraft/camera";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
+import { createLandmarks } from "./landmarks";
 import { createAir } from "./life/air";
 import { createLife } from "./life";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
 import { createSky } from "./sky";
 import { loadSurfaces } from "./surfaces";
-import { advance, createWeather } from "./weather";
+import { advance, createWeather, type Weather } from "./weather";
 
 /** Every part of the picture: `update` runs once per frame, after `sim.view`, and must not allocate. */
 export interface Part {
   update(dt: number, time: number): void;
+}
+
+let weather: Weather;
+/** For stills, several in one load: `shot=harbour@hour=8;sky=fog,midtown@hour=20`. */
+export function retune(says: string): void {
+  Object.assign(weather, createWeather(new URLSearchParams(says.replaceAll(";", "&"))));
 }
 
 export async function create(
@@ -25,15 +32,16 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
-  const weather = createWeather(params);
+  weather = createWeather(params);
   const settings = loadSettings();
   const city = openCity(sim);
   const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar") ? null : createStream(engine, city);
   const aircraft = createAircraft({ engine, sim, city, weather, textures, params, session, cover });
+  const landmarks = createLandmarks(engine, params);
   const life = params.has("hangar") ? null : createLife(engine, weather, still);
-  const parts: Part[] = [createSky(engine, weather, params)];
+  const parts: Part[] = [createSky(engine, weather, params), landmarks];
   if (life) parts.push(life, createAir(engine, sim));
   let cameraKeys: ((dt: number) => void) | null = null;
   let play: ReturnType<typeof createPlay> | undefined;
@@ -41,7 +49,7 @@ export async function create(
   if (bench) {
     // The flight begins with everything there that its first picture shows.
     bench.fly();
-    await stream?.settle();
+    await Promise.all([stream?.settle(), landmarks.ready]);
     bench.begin();
   }
   if (still) {
@@ -49,7 +57,7 @@ export async function create(
     // A still waits for everything that it can see.
     sim.view(1);
     aircraft.update(0, 0);
-    await stream?.settle(params);
+    await Promise.all([stream?.settle(params), landmarks.ready]);
     await life?.settle();
   } else if (bench) {
     document.getElementById("loading")?.remove();
@@ -73,7 +81,7 @@ export async function create(
       engine.lights.count = 0;
       aircraft.update(dt, time);
       bench?.fly();
-      stream?.update();
+      if (!still) stream?.update(); // `settle` has loaded all that a still shows
       for (const part of parts) part.update(dt, time);
       play?.update(dt);
     },

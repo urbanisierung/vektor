@@ -1,6 +1,7 @@
 /** Loads tiles off the main thread: `new Worker(new URL("@vektor/newyork/worker"...))`. */
-import type { CityBlockDesc } from "@vektor/engine";
+import type { CityBlockDesc, StreetTileDesc } from "@vektor/engine";
 import { buildBlock } from "./block";
+import { buildGround } from "./ground";
 import { unpackTall } from "./tall";
 import { COLUMNS, readTile, unpack } from "./tile";
 
@@ -26,6 +27,7 @@ export interface Skyline {
 export interface Delivery {
   id: number;
   block: CityBlockDesc | null;
+  ground: StreetTileDesc | null;
   raw?: Uint8Array<ArrayBuffer>;
   error?: string;
 }
@@ -52,12 +54,31 @@ const deliverTall = async ({ tall }: TallOrder): Promise<void> => {
 const deliver = async ({ id, url, column, row, level, raw }: Order): Promise<void> => {
   try {
     const bytes = await unpack(await fetch(url));
-    const block = buildBlock(readTile(bytes), column, row, level);
+    const tile = readTile(bytes);
+    const block = buildBlock(tile, column, row, level);
+    const ground = level < 3 ? buildGround(tile, column, row, level === 0) : null;
     const transfer: Transferable[] = block ? [block.data.buffer] : [];
+    if (ground) {
+      const { areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops, roofs } =
+        ground;
+      for (const a of [
+        areas,
+        roads,
+        roadCells,
+        fields,
+        walls,
+        wallCells,
+        shores,
+        decks,
+        tops,
+        roofs,
+      ])
+        transfer.push(a.buffer);
+    }
     if (raw) transfer.push(bytes.buffer);
-    scope.postMessage({ id, block, ...(raw && { raw: bytes }) }, transfer);
+    scope.postMessage({ id, block, ground, ...(raw && { raw: bytes }) }, transfer);
   } catch (error) {
-    scope.postMessage({ id, block: null, error: String(error) }, []);
+    scope.postMessage({ id, block: null, ground: null, error: String(error) }, []);
   }
 };
 scope.addEventListener(

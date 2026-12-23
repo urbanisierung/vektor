@@ -351,7 +351,8 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
     if (!sized) return;
     queue.flush(time);
     puffsLive = queue.highWater > 0;
-    rainOn = rain && ctx.environment.rain > 0;
+    // A flight has its own rain (outdoor/fall.ts).
+    rainOn = rain && ctx.environment.rain > 0 && !ctx.environment.air;
     if (!puffsLive && !rainOn) return;
 
     if (queue.count > 0) {

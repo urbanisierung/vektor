@@ -319,6 +319,9 @@ importers:
       '@vektor/shell':
         specifier: workspace:*
         version: link:../../packages/shell
+      earcut:
+        specifier: 'catalog:'
+        version: 3.2.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

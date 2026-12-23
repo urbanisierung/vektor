@@ -23,7 +23,8 @@ struct Lane {
   density: f32,
   stop: f32,
   things: vec4u,
-  upto: vec4f,
+  upto: vec3f,
+  row: f32,
 }
 struct Thing {
   shapes: vec4u, // three levels and the lamp
@@ -142,7 +143,16 @@ fn cs_place(@builtin(global_invocation_id) global: vec3u) {
       return;
     }
     let key = bitcast<u32>(k) * 31u + id;
-    if hash(key, 3u) >= lane.density {
+    var taken = key;
+    if lane.row > 0.0 {
+      // Coupled: a whole row comes or none of it, with two places between rows.
+      let row = floor(f32(k) / (lane.row + 2.0));
+      if f32(k) - row * (lane.row + 2.0) >= lane.row {
+        return;
+      }
+      taken = bitcast<u32>(i32(row)) * 31u + id;
+    }
+    if hash(taken, 3u) >= lane.density {
       return;
     }
     let pick = hash(key, 7u);
