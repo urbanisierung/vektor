@@ -16,6 +16,12 @@ const brokerOf = (c: Container): Broker => (c.disk(PATH) ?? c.memory)["broker"] 
 const consumersOf = (c: Container): Map<string, Map<string, number>> =>
   (c.memory["consumers"] ??= new Map()) as Map<string, Map<string, number>>;
 
+/** Longer without a question, and a consumer counts as gone when the work is shared out. */
+const PATIENCE = 12;
+/** Who got the last message of each queue. */
+const servedOf = (c: Container): Map<string, string> =>
+  (c.memory["served"] ??= new Map()) as Map<string, string>;
+
 /** disk_free_limit, and vm_memory_high_watermark of the memory limit. */
 const DISK_LIMIT = 50_000_000;
 const WATERMARK = 0.6;
@@ -110,8 +116,14 @@ function serve(
     const queue = (queues[path] ??= []);
     let consumers = consumersOf(c).get(path);
     if (!consumers) consumersOf(c).set(path, (consumers = new Map()));
-    consumers.set(headers["consumer"] ?? user, c.now);
+    const who = headers["consumer"] ?? user;
+    consumers.set(who, c.now);
+    // Consumers take turns. They ask instead of being sent to, so whoever was served last leaves one for the others.
+    const others = [...consumers].some(([name, at]) => name !== who && c.now - at < PATIENCE);
+    if (queue.length === 1 && others && servedOf(c).get(path) === who)
+      return { status: 204, body: "" };
     const next = queue.shift();
+    if (next !== undefined) servedOf(c).set(path, who);
     return next === undefined ? { status: 204, body: "" } : page(next);
   }
   return OPEN;
