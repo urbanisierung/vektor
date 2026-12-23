@@ -866,7 +866,10 @@ mod tests {
         w.despawn(0);
         run(&mut m, &mut w, 1);
         assert_eq!((m.phase, m.out), (Phase::Results, 0b110));
-        assert!(m.scores[2] as u32 >= ESCAPE_POINTS as u32, "got away, so the points count");
+        assert!(
+            m.scores[2] >= ESCAPE_POINTS,
+            "got away, so the points count"
+        );
     }
 
     #[test]
