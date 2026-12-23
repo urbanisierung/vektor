@@ -1,24 +1,16 @@
 // End to end in a headless browser: the authors' example from the pager to the postmortem, by mouse and keyboard.
 //   pnpm --filter @vektor/crashloop build && pnpm --filter @vektor/crashloop play out/
 // `PICTURES=0` leaves them out: each one takes minutes without a graphics card.
-// Drawing is off except for the pictures: software rendering is too slow. Needs Playwright, like shot.mjs.
+// Drawing is off except for the pictures: software rendering is too slow.
 import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { preview } from "vite-plus";
+import { launch, mute } from "./browser.mjs";
 
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
 mkdirSync(out, { recursive: true });
-const { chromium } = createRequire(import.meta.url)("playwright");
 const server = await preview({ root: process.cwd(), preview: { port: 0 } });
-const browser = await chromium.launch({
-  args: [
-    "--enable-unsafe-webgpu",
-    "--enable-features=Vulkan",
-    "--use-vulkan=swiftshader",
-    "--use-angle=swiftshader",
-  ],
-});
+const browser = await launch();
 const failures = [];
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -84,70 +76,22 @@ try {
   page.setDefaultTimeout(15_000);
   page.on("pageerror", (e) => failures.push(String(e)));
   page.on("console", (m) => m.type() === "error" && failures.push(m.text()));
-  await page.addInitScript(() => {
-    window.drawing = false;
-    // What is dispatched before the first draw paints the surfaces, and is let through.
-    let loading = true;
-    for (const [pass, methods] of [
-      [GPURenderPassEncoder, ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"]],
-      [GPUComputePassEncoder, ["dispatchWorkgroups", "dispatchWorkgroupsIndirect"]],
-    ]) {
-      for (const name of methods) {
-        const real = pass.prototype[name];
-        pass.prototype[name] = function (...args) {
-          if (name.startsWith("draw")) loading = false;
-          if (window.drawing || loading) real.apply(this, args);
-        };
-      }
-    }
-    const request = GPUAdapter.prototype.requestDevice;
-    GPUAdapter.prototype.requestDevice = async function (...args) {
-      return (window.device = await request.apply(this, args));
-    };
-    const next = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (call) => {
-      const { budget } = window;
-      if (!budget || budget.left-- > 0) return next(call);
-      // The terminal asks for frames, too: every call is kept.
-      budget.held.push(call);
-      budget.done();
-      return 0;
-    };
-    // A canvas picture that is never drawn keeps the browser's compositor busy: hand out a spare one.
-    const current = GPUCanvasContext.prototype.getCurrentTexture;
-    const configure = GPUCanvasContext.prototype.configure;
-    let config;
-    let spare;
-    GPUCanvasContext.prototype.configure = function (c) {
-      config = c;
-      configure.call(this, c);
-    };
-    GPUCanvasContext.prototype.getCurrentTexture = function () {
-      if (window.drawing) return current.call(this);
-      const { width, height } = this.canvas;
-      if (spare?.width !== width || spare.height !== height)
-        spare = config.device.createTexture({
-          size: [width, height],
-          format: config.format,
-          usage: config.usage ?? GPUTextureUsage.RENDER_ATTACHMENT,
-        });
-      return spare;
-    };
-  });
+  await page.addInitScript(mute);
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&tex=64&fixed&example`);
   await page.locator("#hud .menu .play").waitFor({ timeout: 60_000 });
   // Shadows of lamps are drawn once, in the first frames. Without them the world stays black.
   await picture("menu");
   check(!(await page.locator(".quest-layer").isVisible()), "the menu hides the display");
-  await page.click("#hud .menu .play");
+  // By key, not by mouse: a late mouse movement would turn the player away from the desk.
+  await page.locator("#hud .menu .play").press("Enter");
 
   // The desk is in front of the player; walk until the terminal can be used.
   await page.keyboard.down("KeyW");
-  await see("use the terminal", ".quest-prompt", 20_000);
+  await see("use the terminal", ".quest-prompt", 90_000);
   await page.keyboard.up("KeyW");
   await picture("desk");
   await page.keyboard.press("KeyE");
-  await page.locator(ROWS).waitFor({ timeout: 20_000 });
+  await page.locator(ROWS).waitFor({ timeout: 60_000 });
   await type("kubectl get nodes", "node-5\\s+Ready");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
@@ -174,7 +118,14 @@ try {
   check(await page.locator(".side").isHidden(), "Esc closes the phone");
 
   await page.keyboard.press("KeyE");
-  await page.locator(ROWS).waitFor({ timeout: 20_000 });
+  await page.locator(ROWS).waitFor({ timeout: 60_000 });
+  // One clock for the phone and the machines; a minute may end in between.
+  const [hours, minutes] = (await page.locator(".phone-time").textContent()).split(":").map(Number);
+  const near = [0, 1].map((more) => {
+    const at = hours * 60 + minutes + more;
+    return `${String(Math.floor(at / 60) % 24).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`;
+  });
+  await type("date", `13 Mar 2026 (${near.join("|")}):`);
   await type("kubectl get pods -n console", "console-backend-\\S+\\s+0/1");
   await type(
     "kubectl logs -n console deploy/console-backend | grep FATAL",

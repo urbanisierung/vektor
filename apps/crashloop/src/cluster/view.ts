@@ -11,7 +11,7 @@ const kindOf = (ref: Ref): string => ref.split("/").at(-2) ?? "";
 export type ChangeListener = (changed: readonly Manifest[], gone: readonly Ref[]) => void;
 
 export interface ClusterView {
-  /** Seconds since the cluster started. */
+  /** The time, as in `Cluster.now`. */
   readonly now: number;
   readonly revision: number;
   /** `kind` in lower case and singular. Allocates: call it on changes, not every frame. */

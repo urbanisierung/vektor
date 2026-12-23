@@ -32,9 +32,9 @@ const job = (c: Cluster, name: string, command: string[]): Manifest => ({
 
 test("the hands show the time of the cluster, eight in the morning at second 0", () => {
   const turn = Math.PI * 2;
-  expect(handsAt(0)).toEqual({ hour: (8 / 12) * turn, minute: 0 });
-  expect(handsAt(30 * 60)).toEqual({ hour: (8.5 / 12) * turn, minute: turn / 2 });
-  expect(handsAt(4 * 3600).hour).toBe(0);
+  expect(handsAt(8 * 3600)).toEqual({ hour: (8 / 12) * turn, minute: 0 });
+  expect(handsAt(8.5 * 3600)).toEqual({ hour: (8.5 / 12) * turn, minute: turn / 2 });
+  expect(handsAt(12 * 3600).hour).toBe(0);
 });
 
 test("a worker for every job: busy, done or on its back", () => {

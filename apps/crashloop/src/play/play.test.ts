@@ -24,7 +24,7 @@ test("every place has a stand that can be reached from its shelf", () => {
 
 test("pages wait for the player to be ready, or for the problem that needs them", () => {
   const content = contentOf([EXAMPLE]);
-  const save = { done: {}, current: null, errands: {} };
+  const save = { done: {}, current: null, errands: {}, badges: [] };
   const view = (incident: string | null) => ({ incident, save }) as unknown as StoryView;
   expect(pagesAt(content, "desk", view(null), new Set(["look-first"]))).toEqual(["off-and-on"]);
   expect(pagesAt(content, "vault", view(null), new Set())).toEqual([]);
@@ -40,11 +40,12 @@ test("a broken save loses only what is broken", () => {
       done: { one: good, two: { hints: "x" } },
       current: { incident: "one", problem: -1 },
       errands: { e: 1, f: "2" },
+      badges: ["vault", "roof"],
     },
   };
   expect(parse(JSON.stringify(raw))).toEqual({
     pages: ["a"],
     lessons: [],
-    story: { done: { one: good }, current: null, errands: { e: 1 } },
+    story: { done: { one: good }, current: null, errands: { e: 1 }, badges: ["vault"] },
   });
 });

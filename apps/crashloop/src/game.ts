@@ -7,7 +7,7 @@ import { createLook, type GameParts, type Session, type Sim } from "@vektor/shel
 import { createStands, pagesAt, standOf } from "./book/stands";
 import { type Building, createBuilding } from "./building/building";
 import type { Mood } from "./building/mood";
-import { ahead, type Area, type AreaId, PLACE_PLAN, spotOf } from "./building/plan";
+import { ahead, type Area, type AreaId, PLACE_PLAN, spotOf, type V3 } from "./building/plan";
 import { startCluster } from "./cluster/client";
 import { el } from "./dom";
 import { createMachines } from "./machines";
@@ -16,9 +16,8 @@ import { createHud } from "./play/hud";
 import { createLabel } from "./play/label";
 import { createPad, turnLook } from "./play/pad";
 import { areaAt, type Thing, thingAt } from "./play/things";
-import { placeProps } from "./props/place";
-import { presentIn } from "./props/present";
-import { createPropsWorld } from "./props/world";
+import { startProps } from "./props/client";
+import { closer, presentIn } from "./props/present";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
 import { loadContent, problemOf, problemsOf } from "./story/content";
@@ -71,10 +70,9 @@ async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
   const machines = createMachines(engine, cluster);
   createScreens(engine);
   createStands(engine).show(new Set(PLACE_PLAN.map((p) => p.id)));
-  const only = params.get("only");
-  const placed = placeProps().filter((p) => !only || p.area === only);
-  const props = createPropsWorld(engine, params.has("bare") ? [] : placed, { still: true });
-  props.show(new Set(placed.flatMap((p) => p.from ?? [])));
+  const props = params.has("bare")
+    ? null
+    : (await import("./props/still")).createStillProps(engine, params.get("only"));
   const gaze = [0, 0, 0];
   const follow = eyes(engine, sim);
   let owed = 0;
@@ -84,7 +82,7 @@ async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
       // The camera of the still, from the frame before; the player's own comes next.
       const { position, target } = engine.camera;
       for (let i = 0; i < 3; i++) gaze[i] = target[i]! - position[i]!;
-      props.update(dt, position, gaze);
+      props?.update(dt, position, gaze);
       follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
       live(dt);
       for (owed += dt; owed >= 1; owed--) void cluster.run(1);
@@ -100,6 +98,8 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   if (still) return createStill(engine, sim);
+  // Its worker makes them while the building and the cluster start.
+  const props = startProps(engine);
   const building = createBuilding(engine, sim.solids, (sim as WalkSim).passable);
   const live = liven(building, sim);
   const example = new URLSearchParams(location.search).has("example");
@@ -113,7 +113,6 @@ export async function create(
   const machines = createMachines(engine, cluster);
   (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
-  const props = createPropsWorld(engine, placeProps());
   const { camera } = engine;
   const follow = eyes(engine, sim);
   const feel = createFeel(sim.solids, (sim as WalkSim).passable);
@@ -174,6 +173,8 @@ export async function create(
     },
     finished: () => leave(),
     changed(view) {
+      rights.clear();
+      for (const right of view.save.badges) rights.add(right);
       overlay.note(view.phase === "broken" ? (problemOf(content, view)?.alert ?? "") : "");
       const has = new Set(hud.book.pages);
       stands.show(
@@ -243,7 +244,19 @@ export async function create(
 
   // --- things to use -------------------------------------------------------------------------------
   const key = (action: Action): string => keyName(settings.bindings[action][0] ?? "");
+  const { rights, states } = building.doors;
   const things: Thing[] = [
+    ...states.flatMap(({ opening: { at, needs } }): Thing[] =>
+      needs
+        ? [
+            {
+              at: [at[0], at[1] + 1.4, at[2]],
+              prompt: () => (rights.has(needs) ? null : `${key("use")}  ask Bob for the badge`),
+              use: () => hud.knock(needs),
+            },
+          ]
+        : [],
+    ),
     {
       at: ahead(spotOf("noc", "board"), 1.5),
       prompt: () => `${key("use")}  look at the incident board`,
@@ -281,7 +294,7 @@ export async function create(
           if (station.id === "laptop") hud.did("laptop");
         } else if (thing) thing.use();
         else if (prop) {
-          hud.quest.say(prop.inspect ?? prop.text ?? "");
+          hud.quest.say(closer(prop));
           cluster.deed({ type: "find", prop: prop.id });
         }
         return;
@@ -379,6 +392,23 @@ export async function create(
   };
 
   let wasAlarm = false;
+  // For `scripts/errand.mjs`, which has no time to walk.
+  if (new URLSearchParams(location.search).has("drive")) {
+    const { placeProps } = await import("./props/make");
+    Object.assign(globalThis, {
+      drive: {
+        stand(at: V3, yaw: number, pitch: number) {
+          (sim as WalkSim).place({ at, yaw });
+          look.yaw = yaw;
+          look.pitch = pitch;
+        },
+        things,
+        placed: placeProps(),
+        states,
+        seen: () => prop?.id,
+      },
+    });
+  }
   return {
     controls: (out) => readControls(devices, look, !busy(), out, settings.bindings, pad.read()),
     update({ dt }) {

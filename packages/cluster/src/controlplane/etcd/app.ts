@@ -238,7 +238,7 @@ export function etcdApp(plane: Plane): App {
       "local-server-version": ETCD_VERSION,
       "cluster-version": found === undefined ? "to_be_decided" : "3.7",
     });
-    if (c.now === 0) open(c, etcd);
+    if (c.uptime === 0) open(c, etcd);
   }
 
   /** What the directory holds. At second 0 that is what the cluster is. */
@@ -249,7 +249,7 @@ export function etcdApp(plane: Plane): App {
       if (!kept || kept === "torn") return undefined;
       return new Database(kept.objects, kept.revision, kept.bump);
     }
-    return plane.store.now === 0 ? plane.database : new Database([]);
+    return plane.store.uptime === 0 ? plane.database : new Database([]);
   }
 
   return {

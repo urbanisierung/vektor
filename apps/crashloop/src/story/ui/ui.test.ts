@@ -15,7 +15,7 @@ import { duration, rankOf, RANKS, starLines } from "./results";
 
 const content = contentOf([EXAMPLE]);
 const score = { hints: 0, commands: 3, par: 4, seconds: 75, harmed: [] };
-const save: Save = { done: {}, current: null, errands: {} };
+const save: Save = { done: {}, current: null, errands: {}, badges: [] };
 const view: StoryView = {
   phase: "broken",
   progress: 1,

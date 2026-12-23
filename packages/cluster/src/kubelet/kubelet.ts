@@ -162,12 +162,7 @@ export class Kubelet {
     const { name } = node.metadata;
     const { store, events, outside } = this;
     const host = this.host(name);
-    const journal = new Journal(
-      host,
-      () => store.now,
-      events,
-      () => outside.trouble(),
-    );
+    const journal = new Journal(host, store, events, () => outside.trouble());
     const made: Machine = {
       index: this.nodes.size,
       used: 0,
@@ -274,6 +269,7 @@ export class Kubelet {
       volumes,
       world: {
         now: () => store.now,
+        uptime: () => store.uptime,
         pod: () => worker.pod,
         dial: (host, port, message) =>
           outside.dial(`${namespace}/pod/${name}`, host, port, message),

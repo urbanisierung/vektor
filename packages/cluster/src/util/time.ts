@@ -1,11 +1,11 @@
-/** Second 0 of every cluster: a Friday, naturally. */
-export const START = Date.UTC(2026, 2, 13, 8, 0, 0);
+/** Midnight before every cluster, where `Cluster.now` is 0. A Friday, naturally. */
+export const START = Date.UTC(2026, 2, 13);
 
 /** The second `now` as Kubernetes writes it. */
 export const iso = (now: number): string =>
   new Date(START + Math.floor(now) * 1000).toISOString().replace(".000Z", "Z");
 
-/** Seconds since the start for a timestamp. */
+/** `Cluster.now` for a timestamp. */
 export const seconds = (timestamp: string): number => (Date.parse(timestamp) - START) / 1000;
 
 /** `duration.HumanDuration` of Kubernetes: the AGE column. */

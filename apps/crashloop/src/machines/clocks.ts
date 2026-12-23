@@ -12,7 +12,7 @@ import type { Section, World } from "./world";
 const QUIET = { castsShadow: false } as const;
 const TURN = Math.PI * 2;
 
-/** Minutes since midnight, UTC, `now` seconds after the cluster started. */
+/** Minutes since midnight, UTC, at `Cluster.now`. */
 const minuteOfDay = (now: number): number => Math.floor((START / 1000 + now) / 60) % 1440;
 const hourAngle = (minutes: number): number => ((minutes % 720) / 720) * TURN;
 const minuteAngle = (minutes: number): number => ((minutes % 60) / 60) * TURN;

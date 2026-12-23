@@ -1,6 +1,7 @@
 /** Everything that lies over the world except the menu and the terminals, and what of it is kept. */
-import type { PageId } from "@vektor/incidents";
+import { type PageId, timeOfDay } from "@vektor/incidents";
 import { type Book, createBook } from "../book/book";
+import type { Right } from "../building/plan";
 import type { ClusterClient } from "../cluster/client";
 import { el } from "../dom";
 import { createPhone, type Phone } from "../phone/phone";
@@ -33,6 +34,8 @@ export interface Hud {
   did(step: LessonStep): void;
   skipLesson(): void;
   hint(): void;
+  /** Asks Bob for the badge of a door. */
+  knock(right: Right): void;
   /** Pages from the building into the binder. */
   take(pages: readonly PageId[]): void;
 }
@@ -141,6 +144,7 @@ export function createHud(
     }
   };
 
+  cluster.view.onChange(() => phone.time(timeOfDay(cluster.view.now)));
   cluster.onStory({
     said: (line) => phone.take(line),
     typing: (who, is) => phone.typing(who, is),
@@ -199,6 +203,12 @@ export function createHud(
     hint() {
       if (view?.phase === "broken" && view.hintsLeft > 0) deed({ type: "hint" });
       else play("denied");
+    },
+    knock(right) {
+      play("denied");
+      deed({ type: "knock", right });
+      phone.turnTo("bob");
+      side.show("phone");
     },
     take(pages) {
       const fresh = book.add(pages, true);

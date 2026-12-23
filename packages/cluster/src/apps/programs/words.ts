@@ -1,9 +1,19 @@
+/** What means nothing special in any state: taken at once, because a line can carry a file. */
+const PLAIN = /[^\s$\\'"]+/y;
+
 /** Splits a line as a shell does: quotes, backslashes, `$NAME` and `${NAME}`. */
 export function words(line: string, env: Readonly<Record<string, string>> = {}): string[] {
   const out: string[] = [];
   let word: string | null = null;
   let quote = "";
   for (let i = 0; i < line.length; i++) {
+    PLAIN.lastIndex = i;
+    const plainly = PLAIN.exec(line)?.[0];
+    if (plainly) {
+      word = (word ?? "") + plainly;
+      i += plainly.length - 1;
+      continue;
+    }
     const ch = line[i]!;
     if (ch === "$" && quote !== "'") {
       const [all, braced, plain] = /^\$(?:\{(\w+)\}|(\w+))/.exec(line.slice(i)) ?? [];

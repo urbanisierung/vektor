@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import { type App, APPS, BASELINE, createCluster, createTerminal, PLAYER } from "@vektor/cluster";
 import { createKubectl, type Kubectl } from "@vektor/kubectl";
 import { playIncident, type Report, type Stage } from "./check";
+import { startOf } from "./clock";
 import type { Incident } from "./format";
 
 let loading: Promise<Kubectl> | undefined;
@@ -12,9 +13,9 @@ const load = (): Promise<Kubectl> =>
     gunzipSync(readFileSync(new URL("../../kubectl/dist/kubectl.wasm.gz", import.meta.url))),
   ));
 
-export async function createStage(apps: readonly App[] = []): Promise<Stage> {
+export async function createStage(apps: readonly App[] = [], start = startOf()): Promise<Stage> {
   const kubectl = await load();
-  const cluster = createCluster({ apps: [...APPS, ...apps], manifests: BASELINE });
+  const cluster = createCluster({ apps: [...APPS, ...apps], manifests: BASELINE, start });
   return {
     cluster,
     user: PLAYER,

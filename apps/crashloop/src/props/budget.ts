@@ -3,7 +3,7 @@
  * page lives; what is left goes to the few sharp ones near the eye.
  */
 import type { Tier } from "@vektor/engine";
-import type { Drawing } from "./types";
+import type { Paper } from "./plan";
 
 const PAGE = 2048;
 /** As the engine's pictures have it: pages per tier, cells, and a gutter around each picture. */
@@ -34,13 +34,13 @@ export const cellsOf = ({ width, height }: Size): number =>
 const side = (pixels: number, round: (n: number) => number): number =>
   Math.max(1, round((pixels + 2 * GUTTER) / CELL)) * CELL - 2 * GUTTER;
 
-export const thumbnailSize = ({ width, height }: Drawing, density: number): Size => ({
+export const thumbnailSize = ({ width, height }: Paper, density: number): Size => ({
   width: side(width * density, Math.round),
   height: side(height * density, Math.round),
 });
 
 /** As sharp as the drawing asks for, within a picture that takes at most `texels`. */
-export function sharpSize(drawing: Drawing, texels = LARGEST): Size {
+export function sharpSize(drawing: Paper, texels = LARGEST): Size {
   const { width, height } = drawing;
   let density = Math.min(drawing.density ?? DENSITY, SHARP_SIDE / Math.max(width, height));
   for (;;) {
@@ -55,7 +55,7 @@ export function sharpSize(drawing: Drawing, texels = LARGEST): Size {
 }
 
 /** Small things are read from as far as big ones, so their thumbnails are finer. */
-function best({ width, height, density = DENSITY }: Drawing): number {
+function best({ width, height, density = DENSITY }: Paper): number {
   const longer = Math.max(width, height);
   const t = Math.min(1, Math.max(0, (longer - 100) / 200));
   return Math.min(1.6 - 0.95 * t, density, THUMBNAIL_SIDE / longer);
@@ -70,7 +70,7 @@ export interface Budget {
   largest: number;
 }
 
-export function budgetFor(tier: Tier, drawings: readonly Drawing[]): Budget {
+export function budgetFor(tier: Tier, drawings: readonly Paper[]): Budget {
   const total = PAGES[tier] * PAGE * PAGE;
   const wanted = drawings.map(best);
   const cost = (k: number): number =>
