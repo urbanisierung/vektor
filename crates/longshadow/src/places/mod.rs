@@ -1,7 +1,8 @@
 //! What stands in the valley: one file per place, each adding its solids and held things.
 
 mod haverley;
-mod needle;
+pub mod needle;
+pub mod ruin;
 
 use crate::{Solid, held::Held, land::Land};
 use alloc::vec::Vec;

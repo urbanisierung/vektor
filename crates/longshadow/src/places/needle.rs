@@ -1,39 +1,379 @@
-//! The Needle: the stone whose shadow is the Quarter, and rocks that fell from it when the hour stopped.
+//! The Needle: 140 m of stone round the works. A door to the south, a stair along the inner walls, three landings where
+//! Oda has lived, the crack in the west, a breach in the east with rubble hanging before it, and the hall of the
+//! Escapement on top, whose west side is the dial. Its shadow is the Quarter, so nothing here may let the sun through.
 
-use super::{Built, kind};
+use super::{
+    Built, kind,
+    ruin::{Frame, part},
+};
 use crate::{
-    Solid,
     held::{Held, Kind},
     land::Land,
     map,
+    maths::{hash, mix, sin_cos},
 };
-use netplay::glam::{Quat, Vec3};
+use netplay::glam::Vec3;
 
 const PLACE: u8 = 1;
 
-pub fn build(land: &Land, out: &mut Built) {
-    let ground = land.height(0.0, 0.0);
-    // Tapering, each drum turned against the last.
-    let mut y = ground - 4.0;
-    for i in 0..7 {
-        let half = Vec3::new(
-            9.5 - i as f32 * 0.95,
-            map::NEEDLE_HEIGHT / 14.0 + 0.4,
-            8.0 - i as f32 * 0.8,
-        );
-        let turn = Quat::from_rotation_y(i as f32 * 0.13);
-        let drum = Solid::new(Vec3::new(0.0, y + half.y, 0.0), half, kind::STONE, PLACE);
-        out.solids.push(drum.turned(turn));
-        y += 2.0 * half.y - 0.4;
+/// Roles for the picture: `NEEDLE` in apps/longshadow/src/places/needle.
+pub mod role {
+    pub const SHELL: u8 = 0;
+    pub const STAIR: u8 = 1;
+    pub const LANDING: u8 = 2;
+    pub const HOME: u8 = 3;
+    pub const HALL: u8 = 4;
+    pub const PIER: u8 = 5;
+    pub const DIAL: u8 = 6;
+    pub const CROWN: u8 = 7;
+    pub const RING: u8 = 8;
+    pub const FURNITURE: u8 = 9;
+    pub const WORKS: u8 = 10;
+}
+const SHELL: u8 = part(kind::STONE, role::SHELL);
+
+/// Half of the room inside, x and z.
+pub const INNER: (f32, f32) = (6.6, 8.0);
+/// Height of the hall's floor above the ground, and of its ceiling.
+pub const HALL: f32 = 118.0;
+pub const CEILING: f32 = 131.0;
+const STAIR: f32 = 2.0;
+const BANDS: usize = 12;
+
+/// Half the width outside at this height: x, z.
+pub fn outer(h: f32) -> (f32, f32) {
+    let t = h / HALL;
+    (mix(12.4, 8.6, t), mix(17.0, 12.0, t))
+}
+
+/// Corners of the stair, up to the hall: where flight `i` begins. It winds to the left, seen from below.
+pub fn corner(i: usize) -> Vec3 {
+    let (x, z) = (INNER.0 - STAIR / 2.0, INNER.1 - STAIR / 2.0);
+    let (long, short) = (6.55, 4.75);
+    let y = (i / 2) as f32 * (long + short) + if i % 2 == 1 { long } else { 0.0 };
+    match i % 4 {
+        0 => Vec3::new(x, y, z),
+        1 => Vec3::new(x, y, -z),
+        2 => Vec3::new(-x, y, -z),
+        _ => Vec3::new(-x, y, z),
     }
-    // Hanging in its shadow: steps into the air.
+}
+/// Flights of the whole stair.
+pub const FLIGHTS: usize = 21;
+/// Where flights have fallen out: here a weight carries her, there the way leads outside.
+const GONE: [usize; 4] = [8, 9, 15, 16];
+/// Corners with a room on them.
+pub const LANDINGS: [usize; 3] = [6, 11, 18];
+
+pub fn build(land: &Land, out: &mut Built) {
+    let ground = land.height(0.0, 0.0) - 0.15;
+    let f = Frame::new(Vec3::new(0.0, ground, 0.0), 0.0, PLACE);
+    shell(&f, out);
+    stair(&f, out);
+    hall(&f, out);
+    ring(land, out);
+    held(&f, out);
+}
+
+/// Middle of the crack in the west wall at band `b`; it wanders.
+fn crack(b: usize) -> Option<f32> {
+    (3..11)
+        .contains(&b)
+        .then(|| 2.6 * sin_cos(b as f32 * 1.35).0 - 0.6)
+}
+
+fn shell(f: &Frame, out: &mut Built) {
+    let (ix, iz) = INNER;
+    let tall = HALL / BANDS as f32;
+    for b in 0..BANDS {
+        let (low, high) = (b as f32 * tall, (b + 1) as f32 * tall);
+        let (ox, oz) = outer(low);
+        let deep = if b == 0 { -5.0 } else { low };
+        // East, whole but for the two breaches.
+        let breach = [corner(15), corner(17)]
+            .into_iter()
+            .find(|c| c.y >= low && c.y < high);
+        if let Some(c) = breach {
+            let (z0, z1) = (c.z - 1.3, c.z + 1.3);
+            f.span(out, [ix, deep, -oz], [ox, high, z0], SHELL);
+            f.span(out, [ix, deep, z1], [ox, high, oz], SHELL);
+            if c.y - low > 0.2 {
+                f.span(out, [ix, deep, z0], [ox, c.y, z1], SHELL);
+            }
+            if high - c.y > 3.2 {
+                f.span(out, [ix, c.y + 3.0, z0], [ox, high, z1], SHELL);
+            }
+        } else {
+            f.span(out, [ix, deep, -oz], [ox, high, oz], SHELL);
+        }
+        // West, with the crack. Behind it stands the east wall, so the shadow stays whole.
+        if let Some(c) = crack(b) {
+            f.span(out, [-ox, deep, -oz], [-ix, high, c - 0.9], SHELL);
+            f.span(out, [-ox, deep, c + 0.9], [-ix, high, oz], SHELL);
+        } else {
+            f.span(out, [-ox, deep, -oz], [-ix, high, oz], SHELL);
+        }
+        f.span(out, [-ix, deep, -oz], [ix, high, -iz], SHELL);
+        if b == 0 {
+            f.span(out, [-ix, deep, iz], [-1.6, high, oz], SHELL);
+            f.span(out, [1.6, deep, iz], [ix, high, oz], SHELL);
+            f.span(out, [-1.6, 4.4, iz], [1.6, high, oz], SHELL);
+            // The threshold and the floor inside.
+            let floor = part(kind::STONE, role::LANDING);
+            f.span(out, [-ix, -2.0, -iz], [ix, 0.15, oz + 3.0], floor);
+        } else {
+            f.span(out, [-ix, deep, iz], [ix, high, oz], SHELL);
+        }
+    }
+}
+
+fn stair(f: &Frame, out: &mut Built) {
+    let flight = part(kind::STONE, role::STAIR);
+    let half = STAIR / 2.0;
+    for i in 0..=FLIGHTS {
+        let c = corner(i);
+        if i > 0 && !(GONE.contains(&i) && GONE.contains(&(i - 1))) {
+            let kind = part(kind::STONE, role::LANDING);
+            let (min, max) = (
+                [c.x - half, c.y - 0.4, c.z - half],
+                [c.x + half, c.y, c.z + half],
+            );
+            f.span(out, min, max, kind);
+        }
+        if i == FLIGHTS || GONE.contains(&i) {
+            continue;
+        }
+        let (a, b) = (c, corner(i + 1));
+        let way = Vec3::new(b.x - a.x, 0.0, b.z - a.z).normalize() * half;
+        f.bar(
+            out,
+            (a + way).to_array(),
+            (b - way).to_array(),
+            STAIR,
+            0.4,
+            flight,
+        );
+    }
+    // Rooms without walls: boards over the shaft, and what she needs on them.
+    let boards = part(kind::WOOD, role::HOME);
+    let things = part(kind::WOOD, role::FURNITURE);
+    for (n, i) in LANDINGS.into_iter().enumerate() {
+        let c = corner(i);
+        // The middle of the shaft is x -4.6..4.6 and z -6..6.
+        let toward = -c.z.signum();
+        let (z0, z1) = (
+            c.z + toward * half,
+            c.z + toward * (half + if n == 1 { 5.2 } else { 4.4 }),
+        );
+        let (lo, hi) = (z0.min(z1), z0.max(z1));
+        // Along the wall, where no flight passes.
+        let side = c.x.signum();
+        let x = |a: f32, b: f32| if side > 0.0 { (a, b) } else { (-b, -a) };
+        let (x0, x1) = x(-1.8, 4.6);
+        f.span(out, [x0, c.y - 0.3, lo], [x1, c.y, hi], boards);
+        // Joined to the corner.
+        let (j0, j1) = x(2.6, 4.6);
+        let (k0, k1) = (c.z - half, c.z + half);
+        f.span(out, [j0, c.y - 0.3, k0], [j1, c.y, k1], boards);
+        let m = Vec3::new((x0 + x1) / 2.0, c.y, (lo + hi) / 2.0);
+        let size: &[[f32; 6]] = match n {
+            // A bed, made; a chest.
+            0 => &[
+                [-1.6, 0.0, -0.4, 0.5, 0.55, 0.8],
+                [1.2, 0.0, -0.3, 1.9, 0.5, 0.3],
+            ],
+            // A table for two, two chairs.
+            1 => &[
+                [-0.8, 0.0, -0.5, 0.8, 0.76, 0.5],
+                [-1.7, 0.0, -0.25, -1.2, 0.45, 0.25],
+                [1.2, 0.0, -0.25, 1.7, 0.45, 0.25],
+            ],
+            // A cradle; a chair beside it.
+            _ => &[
+                [-0.5, 0.0, -0.3, 0.5, 0.7, 0.3],
+                [0.9, 0.0, -0.25, 1.4, 0.45, 0.25],
+            ],
+        };
+        for s in size {
+            let (min, max) = (
+                m + Vec3::new(s[0], s[1], s[2]),
+                m + Vec3::new(s[3], s[4], s[5]),
+            );
+            f.span(out, min.to_array(), max.to_array(), things);
+        }
+    }
+}
+
+/// 24 m by 17 m. The dial closes the west; the other sides stand open.
+fn hall(f: &Frame, out: &mut Built) {
+    let (ox, oz) = outer(HALL);
+    let floor = part(kind::STONE, role::HALL);
+    let pier = part(kind::STONE, role::PIER);
+    let crown = part(kind::STONE, role::CROWN);
+    // The stair comes up through a hole in the corner it ends in.
+    let end = corner(FLIGHTS);
+    let (hx0, hx1) = (end.x - 1.0, end.x + 1.0);
+    let from = corner(FLIGHTS - 1);
+    let (hz0, hz1) = (end.z.min(from.z) - 1.0, end.z.max(from.z) - 6.0);
+    let (y0, y1) = (HALL - 0.6, HALL);
+    f.span(out, [-ox, y0, -oz], [hx0, y1, oz], floor);
+    f.span(out, [hx1, y0, -oz], [ox, y1, oz], floor);
+    f.span(out, [hx0, y0, -oz], [hx1, y1, hz0], floor);
+    f.span(out, [hx0, y0, hz1], [hx1, y1, oz], floor);
+    let dial = part(kind::BRONZE, role::DIAL);
+    f.span(
+        out,
+        [-ox, HALL, 1.2 - oz],
+        [1.4 - ox, CEILING, oz - 1.2],
+        dial,
+    );
+    for z in [-1.0, 1.0] {
+        for x in [-ox + 1.0, 0.0, ox - 1.0] {
+            let (a, b) = (z * (oz - 1.2), 1.2);
+            f.span(
+                out,
+                [x - 1.0, HALL, a - b],
+                [x + 1.0, CEILING, a + b],
+                pier,
+            );
+        }
+    }
+    for z in [-4.0, 4.0] {
+        f.span(
+            out,
+            [ox - 1.9, HALL, z - 0.9],
+            [ox, CEILING, z + 0.9],
+            pier,
+        );
+    }
+    f.span(
+        out,
+        [-ox - 0.4, CEILING, -oz - 0.4],
+        [ox + 0.4, CEILING + 1.8, oz + 0.4],
+        crown,
+    );
+    f.span(
+        out,
+        [-6.6, CEILING + 1.8, -10.6],
+        [6.6, CEILING + 5.4, 9.4],
+        crown,
+    );
+    f.span(
+        out,
+        [-4.2, CEILING + 5.4, -8.6],
+        [4.0, map::NEEDLE_HEIGHT, 5.2],
+        crown,
+    );
+    // The frame of the balance that Oda holds, before the open east.
+    let works = part(kind::BRONZE, role::WORKS);
+    for z in [-2.2, 2.2] {
+        f.span(
+            out,
+            [4.6, HALL, z - 0.2],
+            [5.2, HALL + 5.0, z + 0.2],
+            works,
+        );
+    }
+    f.span(
+        out,
+        [4.6, HALL + 5.0, -2.8],
+        [5.2, HALL + 5.6, 2.8],
+        works,
+    );
+}
+
+/// The old ring that told the hours. Two stones stand; between them the shadow falls at nine.
+fn ring(land: &Land, out: &mut Built) {
+    let stone = part(kind::STONE, role::RING);
+    for i in 0..18 {
+        let a = i as f32 * 20.0 + 6.0 * (hash(i, 0, 211) - 0.5);
+        // The way in from the south stays free.
+        if (165.0..205.0).contains(&a) {
+            continue;
+        }
+        let (sin, cos) = sin_cos(a.to_radians());
+        let r = 40.0 + 3.0 * hash(i, 1, 211);
+        let (x, z) = (sin * r, -cos * r);
+        // 315 degrees, where the shadow points at nine.
+        let stands = i == 15 || i == 16 || hash(i, 2, 211) > 0.72;
+        let long = 5.2 + 2.2 * hash(i, 3, 211);
+        let y = land.height(x, z);
+        let f = Frame::new(Vec3::new(x, y, z), -a.to_radians(), PLACE);
+        let (w, t) = (
+            1.1 + 0.5 * hash(i, 4, 211),
+            0.7 + 0.3 * hash(i, 5, 211),
+        );
+        if stands {
+            f.span(out, [-w, -1.0, -t], [w, long, t], stone);
+        } else {
+            let lies = f.inner(Vec3::ZERO, 2.4 * hash(i, 6, 211));
+            let rise = 0.8 * hash(i, 7, 211);
+            lies.bar(
+                out,
+                [0.0, 1.0, -long / 2.0],
+                [0.0, 1.1 + rise, long / 2.0],
+                2.0 * w,
+                2.0 * t,
+                stone,
+            );
+        }
+    }
+}
+
+fn held(f: &Frame, out: &mut Built) {
+    // The door: up into the wall, as soon as any bell has rung.
+    let door = Held::new(
+        Kind::Gate,
+        Vec3::new(0.0, 2.25, INNER.1 + 1.6),
+        Vec3::new(3.2, 4.3, 0.5),
+        4.0,
+    );
+    f.hold(out, door.travel(Vec3::Y * 4.2));
+    // The weight in the shaft: carries her over the lost flights.
+    let (from, to) = (corner(8), corner(10));
+    let lift = Held::new(
+        Kind::Lift,
+        Vec3::new(2.9, from.y - 0.2, from.z - 0.2),
+        Vec3::new(3.2, 0.4, 3.2),
+        9.0,
+    );
+    f.hold(
+        out,
+        lift.travel(Vec3::new(-5.8, to.y - from.y, to.z - from.z + 0.4)),
+    );
+    // The pendulum of the works, over the shaft at the first landing.
+    let c = corner(LANDINGS[0]);
+    let bob = Held::new(
+        Kind::Lift,
+        Vec3::new(3.0, c.y + 0.1, -4.2),
+        Vec3::new(1.8, 0.4, 1.8),
+        2.6,
+    );
+    f.hold(out, bob.travel(Vec3::new(0.0, 0.0, 8.4)));
+    // Before the breach: what fell off the east wall and hangs in the Needle's own shade, from the lower opening to the upper.
+    let (a, b) = (corner(15), corner(17));
+    for i in 0..9 {
+        let t = i as f32 / 8.0;
+        let wide = outer(a.y).0 + 1.3 + 1.6 * sin_cos(t * core::f32::consts::PI).0;
+        let p = a.lerp(b, t);
+        let at = Vec3::new(wide + 0.4 * hash(i, 0, 223), p.y - 0.75, p.z);
+        let size = Vec3::new(2.1, 1.3, 1.9) * (0.9 + 0.3 * hash(i, 1, 223));
+        let rock = Held::new(Kind::Rock, at, size, 3.4);
+        f.hold(
+            out,
+            rock.yaw(i as f32 * 0.8).travel(Vec3::NEG_Y * (at.y - 0.6)),
+        );
+    }
+    // And on the ground in its shadow: the first steps into the air that anybody sees.
     for i in 0..5 {
         let (x, z) = (32.0 + i as f32 * 3.4, -8.5 - i as f32 * 0.9);
-        let below = land.height(x, z);
         let hangs = 1.0 + i as f32 * 1.1;
-        let at = Vec3::new(x, below + hangs, z);
-        let rock = Held::new(Kind::Rock, at, Vec3::splat(2.6), 0.8);
-        out.held
-            .push(rock.yaw(i as f32).travel(Vec3::NEG_Y * hangs));
+        let rock = Held::new(
+            Kind::Rock,
+            Vec3::new(x, hangs, z),
+            Vec3::splat(2.6),
+            0.8,
+        );
+        f.hold(out, rock.yaw(i as f32).travel(Vec3::NEG_Y * hangs));
     }
 }
