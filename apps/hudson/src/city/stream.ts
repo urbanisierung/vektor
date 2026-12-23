@@ -1,5 +1,5 @@
 /** Which tiles of the city are here, and how much of each: near ones whole, far ones only what stands out. */
-import type { CityBlock, Engine } from "@vektor/engine";
+import type { CityBlock, Engine, StreetTile } from "@vektor/engine";
 import type { City } from "@vektor/hudson-wasm";
 import { COLUMNS, type Delivery, HALF, type Order, TILE } from "@vektor/newyork";
 
@@ -19,6 +19,7 @@ const SOLID = 2;
 interface Held {
   ring: number;
   block: CityBlock | null;
+  ground: StreetTile | null;
   ordered: boolean;
   solid: boolean;
 }
@@ -35,6 +36,7 @@ export function createStream(engine: Engine, city: City) {
   const held = Array.from({ length: COLUMNS * COLUMNS }, (): Held => ({
     ring: -1,
     block: null,
+    ground: null,
     ordered: false,
     solid: false,
   }));
@@ -46,6 +48,10 @@ export function createStream(engine: Engine, city: City) {
   const failed = new Set<number>();
   let busy = 0;
   let frame = 0;
+  // For stills in a hurry: `?reach=1500` loads no more than that, `?bare` leaves the buildings out.
+  const wishes = new URLSearchParams(location.search);
+  const reach = Number(wishes.get("reach") ?? Infinity);
+  const bare = wishes.has("bare");
 
   const receive = ({ data }: MessageEvent<Delivery>): void => {
     busy--;
@@ -59,7 +65,9 @@ export function createStream(engine: Engine, city: City) {
       return;
     }
     tile.block?.remove();
-    tile.block = data.block && engine.addCityBlock(data.block);
+    tile.block = data.block && !bare ? engine.addCityBlock(data.block) : null;
+    tile.ground?.remove();
+    tile.ground = data.ground && engine.addStreetTile(data.ground);
     tile.ring = ring;
     if (data.raw) {
       city.tile(data.id % COLUMNS, Math.floor(data.id / COLUMNS), data.raw);
@@ -81,12 +89,14 @@ export function createStream(engine: Engine, city: City) {
       const dx = (column + 0.5) * TILE - HALF - x;
       const dz = (row + 0.5) * TILE - HALF - z;
       const distance = Math.hypot(dx, dz);
-      const ring = ringOf(distance, tile.ring);
+      const ring = distance > reach ? -1 : ringOf(distance, tile.ring);
       const solid = Math.max(Math.abs(dx), Math.abs(dz)) < (SOLID + 0.5) * TILE;
       if (!solid) tile.solid = false;
       if (ring < 0 && !tile.ordered) {
         tile.block?.remove();
         tile.block = null;
+        tile.ground?.remove();
+        tile.ground = null;
         tile.ring = -1;
       }
       if (ring < 0 || tile.ordered || failed.has(id)) continue;

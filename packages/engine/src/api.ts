@@ -136,6 +136,11 @@ export interface Terrain {
   cover: Uint8Array<ArrayBuffer>;
   /** At most 16. With `layer` and `tiling`, as triplanar textures. */
   layers: readonly MaterialId[];
+  /**
+   * A city: the ground is painted from `addStreetTile`, `layers` are not seen, and water shows where the tiles have it.
+   * `cover`: `Area` of packages/newyork every 20 m, 2049 a side, for where no tile is.
+   */
+  streets?: { cover: Uint8Array<ArrayBuffer> };
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
 }
@@ -408,6 +413,8 @@ export interface Environment {
    * Default 0.
    */
   night: number;
+  /** 0..1, snow lying on the ground of a city (`Terrain.streets`) and whatever else asks for `g.snow`. Default 0. */
+  snow: number;
   /** How much of the sky clouds cover, 0..1. With a terrain they darken the land. Default 0.35. */
   clouds: number;
   /** How far the clouds have moved, x and z in metres. Every change bakes the sky anew: let them stand. */
@@ -603,6 +610,8 @@ export interface Engine {
   addWater(water: WaterDesc): Water;
   /** Buildings by the hundred thousand, see outdoor/city.ts. */
   addCityBlock(block: CityBlockDesc): CityBlock;
+  /** What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts. */
+  addStreetTile(tile: StreetTileDesc): StreetTile;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the

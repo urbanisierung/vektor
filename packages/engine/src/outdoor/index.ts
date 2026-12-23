@@ -12,6 +12,7 @@ import { createCity } from "./city";
 import { createGrass } from "./grass";
 import { type Scene } from "./scene";
 import { createSkin } from "./skin";
+import { createStreets } from "./streets";
 import { createTerrain } from "./terrain";
 import { createWater } from "./water";
 
@@ -24,6 +25,9 @@ export function createOutdoor(
   bend: Float32Array<ArrayBuffer>,
 ) {
   const terrain = createTerrain(ctx, scene, stats);
+  const streets = createStreets(ctx, scene, camera);
+  /** The same ground with another paint, for a terrain with `streets`. */
+  const town = createTerrain(ctx, scene, stats, streets.paint);
   const beyond = createBeyond(ctx, scene, stats, () => terrain.ground);
   const grass = createGrass(ctx, scene, stats, bend, () => terrain.ground);
   const water = createWater(ctx, terrain, camera, effects, stats);
@@ -46,21 +50,27 @@ export function createOutdoor(
       grass.destroy();
       skin.destroy();
       terrain.destroy();
+      town.destroy();
+      streets.destroy();
     },
   };
   return {
     feature,
     setTerrain(desc: Terrain | null): void {
-      terrain.set(desc);
-      beyond.set(desc);
+      const paved = desc?.streets ? desc : null;
+      terrain.set(paved ? null : desc);
+      beyond.set(paved ? null : desc);
+      town.set(paved);
+      streets.set(town.ground);
     },
     /** Null without a terrain. */
     get ground() {
-      return terrain.ground;
+      return terrain.ground ?? town.ground;
     },
     setGrass: grass.set,
     addWater: water.add,
     addCityBlock: city.add,
+    addStreetTile: streets.add,
     addSkin: skin.addSkin,
     addCharacter: skin.addCharacter,
   };

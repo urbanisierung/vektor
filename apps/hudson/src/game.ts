@@ -41,7 +41,7 @@ export async function create(
     controls: controls.read,
     update({ dt, time }) {
       camera.update(dt);
-      stream.update();
+      if (!still) stream.update(); // `settle` has loaded all that a still shows
       for (const part of parts) part.update(dt, time);
     },
   };

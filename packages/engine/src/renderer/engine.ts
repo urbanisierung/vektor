@@ -78,6 +78,7 @@ export async function createEngine({
     exposure: 1,
     wetness: 1,
     rain: 1,
+    snow: 0,
     night: 0,
     clouds: 0.35,
     drift: [0, 0],
@@ -199,6 +200,7 @@ export async function createEngine({
     bend,
     addWater: outdoor.addWater,
     addCityBlock: outdoor.addCityBlock,
+    addStreetTile: outdoor.addStreetTile,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {
