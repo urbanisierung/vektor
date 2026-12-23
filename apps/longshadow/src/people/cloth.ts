@@ -26,6 +26,7 @@ const LEGS = ["L", "R"].map(
   (s) => [bone(`thigh${s}`), bone(`shin${s}`), bone(`foot${s}`)] as const,
 );
 const CHEST = bone("chest");
+const HIPS = bone("hips");
 const GRAVITY = 9.8;
 const TURNS = 4;
 
@@ -242,10 +243,12 @@ export class Cloth {
       for (let i = 1; i <= c.bones.length; i++) {
         const o = (c.at + i) * 3;
         if (c.hem >= 0) {
-          for (const [a, b, e] of LEGS) {
-            this.push(o, a * 3, b * 3, 0.1 * k, 0.08 * k);
-            this.push(o, b * 3, e * 3, 0.08 * k, 0.07 * k);
-          }
+          if (this.open)
+            for (const [thigh, shin, foot] of LEGS) {
+              this.push(o, thigh * 3, shin * 3, 0.105 * k, 0.085 * k);
+              this.push(o, shin * 3, foot * 3, 0.085 * k, 0.07 * k);
+            }
+          else this.drape(o, c.outward, k);
           continue;
         }
         // In front of the chest or behind it, seen from the chest.
@@ -263,6 +266,31 @@ export class Cloth {
         }
       }
     }
+  }
+  /** A closed skirt lies around both legs together: as far out as the leg that reaches farthest. */
+  private drape(o: number, outward: readonly [number, number, number], k: number): void {
+    const { now } = this;
+    const { at, world } = this.rig;
+    rotate(tmp, 3, world, HIPS * 4, ...outward);
+    const n = Math.hypot(tmp[3]!, tmp[5]!) || 1;
+    const [dx, dz] = [tmp[3]! / n, tmp[5]! / n];
+    let least = -Infinity;
+    for (const leg of LEGS)
+      for (let j = 0; j < 2; j++) {
+        const [a, b] = [leg[j]! * 3, leg[j + 1]! * 3];
+        // Where this bone is at the height of the point.
+        const t = Math.min(
+          1,
+          Math.max(0, (at[a + 1]! - now[o + 1]!) / (at[a + 1]! - at[b + 1]! || 1e-6)),
+        );
+        const x = at[a]! + (at[b]! - at[a]!) * t;
+        const z = at[a + 2]! + (at[b + 2]! - at[a + 2]!) * t;
+        least = Math.max(least, x * dx + z * dz + (j === 0 ? 0.1 - 0.02 * t : 0.08 - 0.01 * t) * k);
+      }
+    const short = least + 0.012 * k - now[o]! * dx - now[o + 2]! * dz;
+    if (short <= 0) return;
+    now[o]! += dx * short;
+    now[o + 2]! += dz * short;
   }
   private push(o: number, a: number, b: number, ra: number, rb: number): void {
     const { now } = this;

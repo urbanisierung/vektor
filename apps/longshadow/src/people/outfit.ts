@@ -2,6 +2,7 @@
 import type { Rgb } from "@vektor/engine";
 import {
   type Body,
+  type Coat,
   mouldApron,
   mouldArms,
   mouldBelt,
@@ -90,25 +91,25 @@ export function dress(o: Outfit, wear: Wear, b: Body): void {
       belt: true,
       pleats: 0.2,
     });
-  if (skirt)
-    mouldCoat(wear(...skirt.of), b, {
-      top: 1.06,
-      hem: skirt.hem,
-      loose: 0.014,
-      flare: skirt.flare ?? 0.13,
-      open: 0,
-      belt: true,
-      pleats: 1.3,
-    });
-  if (coat)
-    mouldCoat(wear(...coat.of), b, {
-      hem: coat.hem,
-      loose: coat.loose ?? 0.02,
-      flare: coat.flare ?? 0.08,
-      open: coat.open ?? 0,
-      belt: o.belt !== undefined,
-      pleats: coat.pleats ?? 1,
-    });
+  const under: Coat | undefined = coat
+    ? {
+        hem: coat.hem,
+        loose: coat.loose ?? 0.02,
+        flare: coat.flare ?? 0.08,
+        open: coat.open ?? 0,
+        belt: o.belt !== undefined || apron !== undefined,
+        pleats: coat.pleats ?? 1,
+      }
+    : skirt && {
+        top: 1.06,
+        hem: skirt.hem,
+        loose: 0.02,
+        flare: skirt.flare ?? 0.13,
+        open: 0,
+        belt: false,
+        pleats: 1.3,
+      };
+  if (under) mouldCoat(wear(...(coat ?? skirt)!.of), b, under);
   const outer = coat?.of ?? shirt;
   const to = o.sleeves ?? 0.505;
   if (outer) {
@@ -128,7 +129,12 @@ export function dress(o: Outfit, wear: Wear, b: Body): void {
   } else mouldHands(skin, b);
   const thick = coat ? 0.02 : 0.012;
   if (apron)
-    mouldApron(wear(...apron.of), b, { top: apron.top, hem: apron.hem, off: thick + 0.01 });
+    mouldApron(wear(...apron.of), b, {
+      top: apron.top,
+      hem: apron.hem,
+      off: thick + 0.01,
+      ...(under && { over: under }),
+    });
   if (o.belt) mouldBelt(wear("leather", o.belt), b, { y: 1.045, high: 0.04, off: thick });
   if (o.shawl) mouldShawl(wear(...o.shawl.of), b, { low: o.shawl.low, off: thick + 0.008 });
   if (o.scarf) mouldScarf(wear(...o.scarf), b, { fat: 0.029, ends: false });

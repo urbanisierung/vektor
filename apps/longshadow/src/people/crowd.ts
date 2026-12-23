@@ -89,12 +89,12 @@ export function createCrowd(
   const worker = atOnce
     ? null
     : new Worker(new URL("cast.worker.ts", import.meta.url), { type: "module" });
-  if (worker)
-    worker.onmessage = ({ data }: MessageEvent<{ name: Name; built: Built }>) =>
-      add(byName.get(data.name)!, data.built);
+  worker?.addEventListener("message", ({ data }: MessageEvent<{ name: Name; built: Built }>) =>
+    add(byName.get(data.name)!, data.built),
+  );
   const ask = (p: Place): void => {
     p.asked = true;
-    if (worker) worker.postMessage({ name: p.name, levels: LEVELS });
+    if (worker) worker.postMessage({ name: p.name, levels: LEVELS }, []);
     else
       add(
         p,
@@ -126,7 +126,7 @@ export function createCrowd(
       for (const p of places) {
         const { spot, who } = p;
         if (!spot) continue;
-        const far = Math.hypot(spot.at[0] - position[0], spot.at[1] - position[2]);
+        const far = Math.hypot(spot.at[0] - position[0]!, spot.at[1] - position[2]!);
         if (!who) {
           if (!p.asked && far < NEEDED) ask(p);
         } else if (far < SHOWS) who.update(a, p.held, far);

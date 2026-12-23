@@ -113,8 +113,8 @@ const PEOPLE = {
       gloves: [0.06, 0.04, 0.028],
       hat: {
         of: ["felt", [0.03, 0.026, 0.024]],
-        brim: 0.075,
-        crown: 0.16,
+        brim: 0.08,
+        crown: 0.13,
         droop: 0.03,
         dent: 0.35,
       },
@@ -279,7 +279,7 @@ const PEOPLE = {
       skirt: { of: wool(0.3, 0.075, 0.035), hem: 0.2, flare: 0.17 },
       belt: [0.13, 0.065, 0.03],
       boots: { color: [0.12, 0.06, 0.03], high: 0.3 },
-      shawl: { of: ["knit", [0.055, 0.1, 0.085]], low: 1.2 },
+      scarf: ["knit", [0.055, 0.1, 0.085]],
       hat: {
         of: ["felt", [0.115, 0.085, 0.06]],
         brim: 0.085,
@@ -360,7 +360,7 @@ const PEOPLE = {
       sleeves: 0.2,
       skirt: { of: linen(0.1, 0.17, 0.27), hem: 0.34 },
       apron: { of: linen(0.55, 0.53, 0.48), top: 1.07, hem: 0.42 },
-      veil: { of: linen(0.55, 0.14, 0.08), low: 0.2, off: 0.012, face: 1.0 },
+      veil: { of: linen(0.5, 0.55, 0.6), low: 0.17, off: 0.014, face: 0.95 },
     },
   },
   hanne: {

@@ -160,11 +160,11 @@ export class Villager {
     const to = Math.atan2(-dx, -dz);
     let off = to - this.home;
     off = Math.atan2(Math.sin(off), Math.cos(off));
-    const aim = stance.anchored
+    const goal = stance.anchored
       ? 0
       : clamp(off, -1.9, 1.9) * ramp(0.35, 0.9, near) * ramp(0.35, 0.8, Math.abs(off));
     const rate = 1 - Math.exp(-2.6 * a.dt);
-    const change = (aim - this.turned) * rate;
+    const change = (goal - this.turned) * rate;
     this.turned += change;
     this.yaw = this.home + this.turned;
     limbs.reset();

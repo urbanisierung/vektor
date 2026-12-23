@@ -3,10 +3,13 @@ import { figure, type Name } from "./cast";
 import { mouldFigure } from "./figures";
 
 const scope = self as unknown as {
-  onmessage: ((e: MessageEvent<{ name: Name; levels: readonly number[] }>) => void) | null;
+  addEventListener(
+    kind: "message",
+    listener: (e: MessageEvent<{ name: Name; levels: readonly number[] }>) => void,
+  ): void;
   postMessage(message: unknown, transfer: Transferable[]): void;
 };
-scope.onmessage = ({ data: { name, levels } }) => {
+scope.addEventListener("message", ({ data: { name, levels } }) => {
   const built = levels.map((fine) => mouldFigure(figure(name), fine));
   const buffers = built.flatMap(({ rest, parts }) => [
     rest.buffer,
@@ -18,4 +21,4 @@ scope.onmessage = ({ data: { name, levels } }) => {
     ]),
   ]);
   scope.postMessage({ name, built }, [...new Set(buffers)] as ArrayBuffer[]);
-};
+});

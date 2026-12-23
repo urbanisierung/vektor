@@ -110,8 +110,6 @@ const TAU = Math.PI * 2;
 const during = (t: number, from: number, to: number, soft = 0.35): number =>
   ramp(from, from + soft, t) * ramp(to, to - soft, t);
 const OUT: V3 = [1, -0.2, 0.4];
-const IN: V3 = [0.7, -0.8, 0.3];
-const FINGER = 0.55;
 
 /** A tool with both hands that swings from up behind to the ground: `s` 0 in the ground, 1 up. */
 function swing(b: Limbs, s: number, high: number, low: number): void {
@@ -202,7 +200,7 @@ export const STANCES: Record<Name, Stance> = {
       b.tilt(-0.03, 0.1, 0.06);
       b.spine(-0.1 + 0.08 * joke, 0, -0.08);
       b.head(0.05 * joke - 0.12 * during(c, 8.6, 11, 0.6), -0.2 * joke);
-      b.pose[P.jaw] = 0.22 * during(c, 6.2, 7.6, 0.2);
+      b.pose[P.jaw] = 0.13 * during(c, 6.2, 7.6, 0.2);
       b.hand(0, [-0.23, 1.06, -0.27], [-1, -0.1, 0.4], 1.3, 0.5);
       b.hand(
         1,
@@ -409,7 +407,7 @@ export const STANCES: Record<Name, Stance> = {
       b.tilt(-0.07, 0.16);
       b.spine(0.03, -0.2, -0.07);
       b.head(0.24, 0.05);
-      b.pose[P.jaw] = 0.12;
+      b.pose[P.jaw] = 0.07;
       b.hand(1, [0.27, 1.855, -0.07], [1, 0.1, 0.35], 0.02, -0.25, 0.2);
       b.hand(0, [-0.33, 0.95, 0.12], [-0.6, 0.1, 1], 0.45);
     },
@@ -426,7 +424,7 @@ export const STANCES: Record<Name, Stance> = {
       b.tilt(0.2);
       b.spine(0.05, 0.1);
       b.head(-0.5);
-      b.pose[P.jaw] = 0.2;
+      b.pose[P.jaw] = 0.12;
       b.hand(1, [0.52, 1.28, -0.2], [0.6, -1, 0.3], 0.15, -0.4);
       b.hand(0, [-0.56, 1.18, -0.05], [-0.6, -1, 0.3], 0.15, -0.4);
     },
@@ -445,7 +443,7 @@ export const STANCES: Record<Name, Stance> = {
       b.tilt(-0.16);
       b.spine(-0.05, 0.12);
       b.head(0.35);
-      b.pose[P.jaw] = 0.25;
+      b.pose[P.jaw] = 0.15;
       b.hands([0.24, 1.06, -0.31], [1, -0.5, 0.4], 1.3, 0.3);
     },
   },
@@ -488,7 +486,7 @@ export const STANCES: Record<Name, Stance> = {
       b.hips(0, -0.04, 0);
       b.spine(-0.12, 0, 0.06);
       b.head(0.22, 0.4, -0.12);
-      b.pose[P.jaw] = 0.22;
+      b.pose[P.jaw] = 0.13;
       b.hand(1, [0.3, 1.12 + 0.03 * s, -0.34], [1, 0.2, 0.2], 1.5, 0.3, 0.8 * s);
       b.hand(0, [-0.3, 1.12 - 0.03 * s, -0.34], [-1, 0.2, 0.2], 1.5, 0.3, 0.8 * s);
     },
@@ -535,7 +533,7 @@ export const STANCES: Record<Name, Stance> = {
       b.tilt(0.18 + pull);
       b.spine(0.08);
       b.head(-0.1);
-      b.pose[P.jaw] = 0.18;
+      b.pose[P.jaw] = 0.11;
       b.hand(0, [0.02, 0.98, -0.24], [-1, -0.3, 0.3], 1.5);
       b.hand(1, [0.1, 1.2 + pull, -0.42], [1, -0.6, 0.2], 1.5);
     },
@@ -554,7 +552,7 @@ export const STANCES: Record<Name, Stance> = {
       b.spine(-0.22 - 0.1 * pain);
       b.head(-0.15 - 0.15 * pain);
       b.pose[P.lids] = 0.9 * pain;
-      b.pose[P.jaw] = 0.12 * pain;
+      b.pose[P.jaw] = 0.07 * pain;
       b.hand(1, [0.06, 1.14, -0.46], [1, -0.5, 0.3], 1.5);
       b.hand(0, [-0.04, 1.02, -0.46], [-1, -0.5, 0.3], 1.5);
     },
@@ -597,7 +595,7 @@ export const STANCES: Record<Name, Stance> = {
     pose(b, t) {
       b.spine(-0.06, 0.12);
       b.head(0.02 + 0.03 * Math.sin(t * 1.3), 0.1, 0.05 * Math.sin(t * 1.3));
-      b.pose[P.jaw] = 0.05;
+      b.pose[P.jaw] = 0.03;
       b.hand(0, [-0.12, 1.2, -0.42], [-1, -0.7, 0.2], 0.9);
       b.hand(1, [0.08, 1.42, -0.42], [1, -0.4, 0.2], 1.1);
     },
@@ -648,7 +646,7 @@ export const STANCES: Record<Name, Stance> = {
       b.spine(-0.1);
       b.head(-0.12);
       b.pose[P.lids] = 1;
-      b.pose[P.jaw] = 0.1;
+      b.pose[P.jaw] = 0.06;
       b.hands([0.17, 1.08, -0.22], [1, -0.6, 0.3], 1.4);
     },
   },
@@ -671,7 +669,7 @@ export const STANCES: Record<Name, Stance> = {
       b.tilt(0.05);
       b.spine(0.1, 0.15);
       b.head(0.12, 0.2, 0.1);
-      b.pose[P.jaw] = 0.32;
+      b.pose[P.jaw] = 0.19;
       b.hand(1, [0.38, 1.3, -0.33], [1, -0.8, 0.1], 0.2, -0.3, 1.2);
       b.hand(0, [-0.42, 1.18, -0.3], [-1, -0.8, 0.1], 0.2, -0.3, 1.2);
     },
@@ -721,7 +719,7 @@ export const STANCES: Record<Name, Stance> = {
     pose(b, t) {
       swing(b, clamp(0.5 + 0.55 * Math.sin(t * 2)), 1.5, 0.8);
       b.head(0.1, -0.35);
-      b.pose[P.jaw] = 0.12;
+      b.pose[P.jaw] = 0.07;
     },
   },
 };

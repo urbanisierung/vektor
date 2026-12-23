@@ -132,6 +132,42 @@ export interface Coat {
 }
 
 /** Coat, dress, smock or skirt: one cloth around the trunk from the neck to the hem. */
+/** A point of a coat or skirt at a height and an angle, `out` metres outside of it. */
+function shell(b: Body, c: Coat, y: number, a: number, more: number, out: P3): void {
+  const k = scaleOf(b);
+  const { seed } = b;
+  let off = more + c.loose * (0.55 + 0.45 * ramp(1.44, 1.3, y));
+  if (c.belt) off -= (c.loose - 0.006) * bump(y - 1.045, 0.05);
+  const low = ramp(0.97, c.hem, y);
+  const yy = Math.max(y, 0.86);
+  trunk(b, yy, a, off + c.flare * low, out);
+  out[1] = y * k;
+  // Hip and thigh carry the cloth; below it falls.
+  const n = Math.hypot(out[0], out[2]) || 1;
+  const [dx, dz] = [out[0] / n, out[2] / n];
+  let d = 0;
+  if (y < 1.0) {
+    const p = c.pleats * ramp(1.0, 0.72, y);
+    const w = noise((a / (Math.PI * 2)) * 11, y * 1.1, seed, 11);
+    const fine = noise((a / (Math.PI * 2)) * 23, y * 1.6, seed + 1, 23);
+    d += p * (0.042 * w + 0.017 * fine);
+    // The deep fold behind that lets her walk.
+    if (c.open) d -= 0.05 * bump(Math.abs(a - Math.PI), 0.1) * ramp(0.92, 0.7, y);
+    // Gathers right under the belt.
+    if (c.belt)
+      d += 0.006 * c.pleats * bump(y - 0.96, 0.07) * noise((a / 6.2832) * 44, y * 3, seed + 2, 44);
+  } else {
+    if (c.belt) d += 0.0065 * bump(y - 1.1, 0.055) * noise((a / 6.2832) * 30, y * 5, seed + 3, 30);
+    // Drag folds: from the shoulders to the waist, across the small of the back, under the arms.
+    const side = Math.sin(a);
+    const slant = noise(side * 5 + (y - 1.1) * 7 * Math.sign(side), y * 4, seed + 4);
+    d += 0.009 * slant * ramp(1.4, 1.28, y);
+    d +=
+      0.011 * (folds(noise(a * 1.3 + 9, y * 11 + side * 1.4, seed + 5)) - 0.4) * ramp(1.3, 1.12, y);
+  }
+  out[0] += dx * d * k;
+  out[2] += dz * d * k;
+}
 export function mouldCoat(m: Mould, b: Body, c: Coat): void {
   const k = scaleOf(b);
   const top = c.top ?? 1.465;
@@ -149,47 +185,13 @@ export function mouldCoat(m: Mould, b: Body, c: Coat): void {
   const at = (u: number, v: number, out: P3): void => {
     const y = rowAt(v);
     const a = c.open > 0 ? angle(u, y) : u * Math.PI * 2;
-    const waist = 1.045;
-    let off = c.loose * (0.55 + 0.45 * ramp(1.44, 1.3, y));
-    if (c.belt) off -= (c.loose - 0.006) * bump(y - waist, 0.05);
+    let off = 0;
     // The side that lies on top.
     if (overlap)
       off += 0.007 * ramp(0.35, 0, u) + 0.004 * bump(u - 0.004, 0.006) * ramp(1.5, 1.4, y);
-    const low = ramp(0.97, c.hem, y);
-    const yy = Math.max(y, 0.86);
-    trunk(b, yy, a, off + c.flare * low, out);
-    out[1] = y * k;
-    // Hip and thigh carry the cloth; below it falls.
-    const n = Math.hypot(out[0], out[2]) || 1;
-    const [dx, dz] = [out[0] / n, out[2] / n];
-    let d = 0;
-    if (y < 1.0) {
-      const p = c.pleats * ramp(1.0, 0.72, y);
-      const w = noise((a / (Math.PI * 2)) * 11, y * 1.1, seed, 11);
-      const fine = noise((a / (Math.PI * 2)) * 23, y * 1.6, seed + 1, 23);
-      d += p * (0.042 * w + 0.017 * fine);
-      // The deep fold behind that lets her walk.
-      if (c.open) d -= 0.05 * bump(Math.abs(a - Math.PI), 0.1) * ramp(0.92, 0.7, y);
-      // Gathers right under the belt.
-      if (c.belt)
-        d +=
-          0.006 * c.pleats * bump(y - 0.96, 0.07) * noise((a / 6.2832) * 44, y * 3, seed + 2, 44);
-    } else {
-      if (c.belt)
-        d += 0.0065 * bump(y - 1.1, 0.055) * noise((a / 6.2832) * 30, y * 5, seed + 3, 30);
-      // Drag folds: from the shoulders to the waist, across the small of the back, under the arms.
-      const side = Math.sin(a);
-      const slant = noise(side * 5 + (y - 1.1) * 7 * Math.sign(side), y * 4, seed + 4);
-      d += 0.009 * slant * ramp(1.4, 1.28, y);
-      d +=
-        0.011 *
-        (folds(noise(a * 1.3 + 9, y * 11 + side * 1.4, seed + 5)) - 0.4) *
-        ramp(1.3, 1.12, y);
-    }
-    out[0] += dx * d * k;
-    out[2] += dz * d * k;
+    shell(b, c, y, a, off, out);
     // An uneven hem.
-    out[1] += 0.007 * noise(a * 2.2, 3, seed + 6) * low * k;
+    out[1] += 0.007 * noise(a * 2.2, 3, seed + 6) * ramp(0.97, c.hem, y) * k;
   };
   m.sheet({
     nu: cells(b, 132, 16),
@@ -996,7 +998,12 @@ export function mouldVeil(
   });
 }
 
-export function mouldApron(m: Mould, b: Body, c: { top: number; hem: number; off: number }): void {
+export function mouldApron(
+  m: Mould,
+  b: Body,
+  /** `over`: what it is tied over. */
+  c: { top: number; hem: number; off: number; over?: Coat },
+): void {
   const k = scaleOf(b);
   const wide = (y: number): number => (y > 1.04 ? 0.62 : mix(1.25, 0.95, ramp(1.0, c.hem, y)));
   m.sheet({
@@ -1009,6 +1016,7 @@ export function mouldApron(m: Mould, b: Body, c: { top: number; hem: number; off
       const pleat =
         low *
         (0.013 * noise(a * 3, y * 1.2, b.seed + 30) + 0.006 * noise(a * 8, y * 2, b.seed + 31));
+      if (c.over && y < (c.over.top ?? 2)) return shell(b, c.over, y, a, 0.018, out);
       trunk(
         b,
         Math.max(y, 0.86),
