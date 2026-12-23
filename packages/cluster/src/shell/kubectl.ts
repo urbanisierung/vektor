@@ -3,7 +3,7 @@ import type { ExecReply, Host, Kubectl } from "@vektor/kubectl";
 import { START } from "../util/time";
 import { attach, portForward, type Running } from "./attach";
 import { enter } from "./session";
-import type { Builtin, Context } from "./types";
+import type { Builtin } from "./types";
 
 export const kubeconfig = (user: string): string => `apiVersion: v1
 kind: Config

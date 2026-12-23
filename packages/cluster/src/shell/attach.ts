@@ -110,6 +110,13 @@ export function forwardsOf(shell: Shell): Map<number, Forwarded> {
   return ports;
 }
 
+/** For `:80`. */
+function freePort(taken: ReadonlyMap<number, unknown>): number {
+  let port = 40_001;
+  while (taken.has(port)) port++;
+  return port;
+}
+
 export const portForward =
   (running: Running): NonNullable<Host["portForward"]> =>
   async (uri, wanted, on) => {
@@ -129,8 +136,7 @@ export const portForward =
         reject(new Error("lost connection to pod"));
       };
       for (const { local, remote } of wanted) {
-        let port = local || 40_001;
-        while (!local && forwards.has(port)) port++;
+        const port = local || freePort(forwards);
         if (forwards.has(port)) {
           running.write(2, inUse(port));
           continue;

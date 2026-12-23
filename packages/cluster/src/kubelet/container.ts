@@ -360,11 +360,7 @@ export class Slot {
       imageID: this.id ? `${full}@sha256:${digest}` : "",
       lastState: this.last,
       name,
-      ready: this.ephemeral
-        ? false
-        : this.sidecar || !this.init
-          ? this.ready
-          : this.exitCode === 0,
+      ready: this.ephemeral ? false : this.sidecar || !this.init ? this.ready : this.exitCode === 0,
       restartCount: this.restarts,
       started: this.started,
       state: this.state,

@@ -39,13 +39,13 @@ function open(cluster: Cluster, files?: Record<string, string>) {
   return { terminal, type };
 }
 
-const console_ = "-n console";
+const inConsole = "-n console";
 
 test("run -it --rm: a shell in a new pod, gone when it is left", async () => {
   const cluster = baseline();
   cluster.advance(30);
   const { terminal, type } = open(cluster);
-  const run = await type(`kubectl run -it --rm look ${console_} --image=busybox -- sh`);
+  const run = await type(`kubectl run -it --rm look ${inConsole} --image=busybox -- sh`);
   expect(run).toMatchObject({ code: 0 });
   expect(run.out).toContain("If you don't see a command prompt, try pressing enter.");
   expect(terminal.prompt).toBe("/ $ ");
@@ -58,7 +58,7 @@ test("run -it --rm: a shell in a new pod, gone when it is left", async () => {
   expect(terminal.prompt).toContain("admin@bastion");
 
   const once = await type(
-    `kubectl run x ${console_} --image=busybox --restart=Never --rm -i -- nslookup console-backend`,
+    `kubectl run x ${inConsole} --image=busybox --restart=Never --rm -i -- nslookup console-backend`,
   );
   expect(once.out).toContain("Name:\tconsole-backend.console.svc.cluster.local");
   expect(once.out).toContain('pod "x" deleted');
@@ -73,13 +73,13 @@ test("debug: an ephemeral container in a running pod, and a shell on a node", as
   const port = pod["spec"].containers[0].ports[0].containerPort;
   const { terminal, type } = open(cluster);
   const debug = await type(
-    `kubectl debug -it ${name} ${console_} --image=nicolaka/netshoot --target=${pod["spec"].containers[0].name}`,
+    `kubectl debug -it ${name} ${inConsole} --image=nicolaka/netshoot --target=${pod["spec"].containers[0].name}`,
   );
   expect(debug.out).toMatch(/Targeting container|Defaulting debug container name to debugger-/);
   expect(terminal.prompt).toBe("/ $ ");
   expect((await type(`nc -v localhost ${port}`)).out).toContain("open");
   await type("exit");
-  const described = await type(`kubectl describe pod ${name} ${console_}`);
+  const described = await type(`kubectl describe pod ${name} ${inConsole}`);
   expect(described.out).toContain("Ephemeral Containers:\n  debugger-");
 
   cluster.host("node-3")!.write("/etc/kubernetes/kubelet.conf", "apiVersion: v1\n");
@@ -97,7 +97,7 @@ test("port-forward serves curl until Ctrl-C", async () => {
   const stop = new AbortController();
   let out = "";
   const running = forward.terminal.run(
-    `kubectl port-forward svc/console-frontend ${console_} 8080:8080`,
+    `kubectl port-forward svc/console-frontend ${inConsole} 8080:8080`,
     { write: (_, t) => (out += t), signal: stop.signal },
   );
   await expect.poll(() => out, { timeout: 10_000 }).toContain("Forwarding from [::1]:8080 -> ");
@@ -124,7 +124,7 @@ data:
   const { type } = open(cluster, { "note.txt": "remember\n", "cm.yaml": manifest });
   const { name } = cluster.list("pod", "console")[0]!.metadata;
   expect((await type(`kubectl cp note.txt console/${name}:/tmp/note.txt`)).out).toBe("");
-  expect((await type(`kubectl exec ${console_} ${name} -- cat /tmp/note.txt`)).out).toBe(
+  expect((await type(`kubectl exec ${inConsole} ${name} -- cat /tmp/note.txt`)).out).toBe(
     "remember\n",
   );
   const back = await type(`kubectl cp console/${name}:/tmp/note.txt back.txt`);

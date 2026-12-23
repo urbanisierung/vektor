@@ -74,7 +74,7 @@ function extract(c: Process, directory: string, stdin: string) {
     decoder.decode(bytes.subarray(from, from + length)).replace(/\0.*$/s, "");
   let stderr = "";
   let longName: string | undefined;
-  for (let at = 0; at + BLOCK <= bytes.length && bytes[at]; ) {
+  for (let at = 0; at + BLOCK <= bytes.length && bytes[at];) {
     const size = Number.parseInt(text(at + 124, 12) || "0", 8);
     const type = String.fromCharCode(bytes[at + 156]!);
     const prefix = text(at + 345, 155);
@@ -97,7 +97,10 @@ export const tar: Usual = (c, args, stdin) => {
   if (flags.includes("x")) return extract(c, directory, stdin);
   const path = args.findLast((a, i) => !a.startsWith("-") && a !== flags && i !== at + 1);
   if (!flags.includes("c") || !path)
-    return err("tar: You must specify one of the '-Acdtrux', '--delete' or '--test-label' options\n", 2);
+    return err(
+      "tar: You must specify one of the '-Acdtrux', '--delete' or '--test-label' options\n",
+      2,
+    );
   return create(c, path);
 };
 

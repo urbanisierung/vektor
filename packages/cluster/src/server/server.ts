@@ -3,6 +3,7 @@ import type { HttpReply } from "@vektor/kubectl";
 import type { Manifest } from "../api";
 import { AGGREGATED, discover } from "../discovery/discovery";
 import { openapi } from "../discovery/openapi";
+import { loadSchemas } from "../discovery/schemas";
 import { APPLY, patched } from "../patch";
 import { authorize, type User, userOf } from "../rbac/authorize";
 import type { DeleteOptions } from "../store/deletion";
@@ -15,6 +16,7 @@ import { getOne, list, watch } from "./read";
 import { json, type Request, type Response, text } from "./request";
 import { REVIEWS } from "./reviews";
 import { Pipe } from "./stream";
+import { notDecodable, notPatchable, unknownFields } from "./strict";
 import { type Services, SUBRESOURCES } from "./subresources";
 import { deprecation, warnings } from "./warnings";
 
@@ -53,9 +55,11 @@ export class Server {
     headers: Record<string, string>,
     body: string,
   ): Promise<HttpReply> {
-    const { code, type, body: reply, warnings } = this.handle(method, uri, headers, body);
-    const more = warnings?.length
-      ? { headers: { warning: warnings.map((w) => `299 - ${JSON.stringify(w)}`).join(", ") } }
+    // The schemas come when first needed; `handle` stays synchronous.
+    if (uri.startsWith("/openapi/v3/") || /^(POST|PUT|PATCH)$/.test(method)) await loadSchemas();
+    const { code, type, body: reply, warnings: said } = this.handle(method, uri, headers, body);
+    const more = said?.length
+      ? { headers: { warning: said.map((w) => `299 - ${JSON.stringify(w)}`).join(", ") } }
       : {};
     if (reply instanceof Pipe) return { status: code, type, body: reply.body, ...more };
     const pipe = new Pipe();
@@ -148,13 +152,19 @@ export class Server {
     }
     const target = this.target(path);
     const reply = this.resource(target, r);
-    if (reply.code < 300) reply.warnings = [...deprecation(target.kind), ...this.grumbles(reply, r)];
+    if (reply.code < 300)
+      reply.warnings = [
+        ...deprecation(target.kind),
+        ...(r.notes ?? []),
+        ...this.grumbles(reply, r),
+      ];
     return reply;
   }
 
   /** About the object that was written, which is the reply. */
   private grumbles({ body }: Response, r: Request): string[] {
-    if (!/^(POST|PUT|PATCH)$/.test(r.method) || body instanceof Pipe || !("metadata" in body)) return [];
+    if (!/^(POST|PUT|PATCH)$/.test(r.method) || body instanceof Pipe || !("metadata" in body))
+      return [];
     return warnings(this.services.store, body as Manifest);
   }
 
@@ -214,10 +224,10 @@ export class Server {
       }
       case "POST":
         this.allow(r.user, "create", target);
-        return json(objects.create(this.read(target, r), { dryRun }), 201);
+        return json(objects.create(this.checked(target, r), { dryRun }), 201);
       case "PUT": {
         this.allow(r.user, "update", target);
-        return json(objects.replace(this.read(target, r), { dryRun }));
+        return json(objects.replace(this.checked(target, r), { dryRun }));
       }
       case "PATCH":
         return this.patch(target, r, dryRun);
@@ -253,6 +263,22 @@ export class Server {
     return object;
   }
 
+  /** Field validation, as the query asks for it: the fields that make the request fail. */
+  private fields({ kind }: Target, r: Request, object: Manifest): string[] {
+    const found = unknownFields(this.services.store, kind, object);
+    const wanted = r.query.get("fieldValidation");
+    if (wanted === "Strict") return found;
+    if (wanted !== "Ignore") (r.notes ??= []).push(...found.map((f) => `unknown field "${f}"`));
+    return [];
+  }
+
+  private checked(target: Target, r: Request): Manifest {
+    const object = this.read(target, r);
+    const found = this.fields(target, r, object);
+    if (found.length) throw notDecodable(target.kind, found);
+    return object;
+  }
+
   private patch(target: Target, r: Request, dryRun: boolean): Response {
     const { store, objects } = this.services;
     const { kind, namespace, name = "" } = target;
@@ -261,10 +287,13 @@ export class Server {
     const old = store.get(kind.singular, namespace, name);
     if (!old && type.startsWith(APPLY)) {
       this.allow(r.user, "create", target);
-      return json(objects.create(this.read(target, r), { dryRun }), 201);
+      return json(objects.create(this.checked(target, r), { dryRun }), 201);
     }
     if (!old) throw notFound(kind, name);
-    const next = patched(old, type, JSON.parse(r.body), kind.custom);
+    const patch = JSON.parse(r.body);
+    const next = patched(old, type, patch, kind.custom);
+    const found = this.fields(target, r, next);
+    if (found.length) throw notPatchable(kind, next, type, patch, found);
     return json(objects.replace(next, { dryRun }));
   }
 

@@ -10,6 +10,8 @@ export interface Request {
   headers: Record<string, string>;
   body: string;
   user: User;
+  /** Collected on the way, for the `Warning` headers. */
+  notes?: string[];
 }
 
 export interface Response {

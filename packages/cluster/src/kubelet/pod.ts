@@ -112,10 +112,7 @@ export class Worker {
       if (this.volumes.has(v.name)) continue;
       try {
         const onHost = v.hostPath && this.around.hostFiles?.(v.hostPath.path);
-        this.volumes.set(
-          v.name,
-          onHost ? { disk: onHost } : mount(store, this.disks, this.pod, v),
-        );
+        this.volumes.set(v.name, onHost ? { disk: onHost } : mount(store, this.disks, this.pod, v));
         const claim =
           v.persistentVolumeClaim &&
           store.get(
