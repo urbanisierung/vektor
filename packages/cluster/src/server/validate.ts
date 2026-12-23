@@ -196,9 +196,56 @@ const KINDS: Record<string, (spec: Json, old: Json, o: Manifest, before?: Manife
   },
   Secret: (_spec, _old, o, before) => fixedData(o, before),
   ConfigMap: (_spec, _old, o, before) => fixedData(o, before),
+  ValidatingWebhookConfiguration: (_spec, _old, o) => hooks(o),
+  MutatingWebhookConfiguration: (_spec, _old, o) => hooks(o),
   RoleBinding: fixedRole,
   ClusterRoleBinding: fixedRole,
 };
+
+function unsupported(field: string, value: unknown, supported: readonly string[]): Cause {
+  return {
+    field,
+    message: `Unsupported value: ${show(value)}: supported values: ${supported.map(show).join(", ")}`,
+    reason: "FieldValueNotSupported",
+  };
+}
+
+function hooks(o: Manifest): Cause[] {
+  const errors: Cause[] = [];
+  for (const [i, hook] of ((o["webhooks"] ?? []) as Json[]).entries()) {
+    const at = `webhooks[${i}]`;
+    if (!/^[^.]+\.[^.]+\..+/.test(hook.name ?? ""))
+      errors.push(
+        wrong(
+          `${at}.name`,
+          hook.name ?? "",
+          "should be a domain with at least three segments separated by dots",
+        ),
+      );
+    if (!hook.clientConfig?.service === !hook.clientConfig?.url)
+      errors.push(required(`${at}.clientConfig`, "exactly one of url or service is required"));
+    if (!["None", "NoneOnDryRun"].includes(hook.sideEffects))
+      errors.push(
+        hook.sideEffects === undefined
+          ? required(`${at}.sideEffects`, "must specify one of None, NoneOnDryRun")
+          : unsupported(`${at}.sideEffects`, hook.sideEffects, ["None", "NoneOnDryRun"]),
+      );
+    if (!hook.admissionReviewVersions?.includes("v1"))
+      errors.push(required(`${at}.admissionReviewVersions`, "must specify one of v1, v1beta1"));
+    if (!["Fail", "Ignore"].includes(hook.failurePolicy ?? "Fail"))
+      errors.push(unsupported(`${at}.failurePolicy`, hook.failurePolicy, ["Fail", "Ignore"]));
+    const seconds = hook.timeoutSeconds ?? 10;
+    if (!(seconds >= 1 && seconds <= 30))
+      errors.push(
+        wrong(
+          `${at}.timeoutSeconds`,
+          seconds,
+          "the timeout value must be between 1 and 30 seconds",
+        ),
+      );
+  }
+  return errors;
+}
 
 function fixedRole(_spec: Json, _old: Json, o: Manifest, before?: Manifest): Cause[] {
   return before && !equal(o["roleRef"], before["roleRef"])

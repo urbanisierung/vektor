@@ -5,10 +5,11 @@ import type { Kind } from "../store/kinds";
 import { type Store, uidOf } from "../store/store";
 import type { Json } from "../util/json";
 import { iso } from "../util/time";
-import { admit, admitDelete } from "./admission";
+import { admit, admitDelete, admitQuota } from "./admission";
 import { complete } from "./complete";
 import { alreadyExists, badRequest, conflict, invalid, notFound, StatusError } from "./errors";
 import { validate } from "./validate";
+import { type Admission, type Dial, webhooks } from "./webhooks";
 
 export interface WriteOptions {
   dryRun?: boolean;
@@ -18,6 +19,11 @@ export interface WriteOptions {
 
 export class Objects {
   readonly store: Store;
+  /** To the webhooks; without it none is called. */
+  dial: Dial | undefined;
+  /** Who is asking, for the webhooks, and what they said in passing. */
+  user = "system:apiserver";
+  warnings: string[] = [];
   constructor(store: Store) {
     this.store = store;
   }
@@ -56,9 +62,9 @@ export class Objects {
     if (!kind.namespaced) delete metadata.namespace;
     else metadata.namespace ??= "default";
     if (store.get(kind.singular, metadata.namespace, name)) throw alreadyExists(kind, name);
-    const made = complete(store, { ...object, metadata });
-    admit(store, kind, made);
-    this.check(kind, made);
+    const made = this.admission(kind, "CREATE", complete(store, { ...object, metadata }), {
+      dryRun,
+    });
     if (dryRun)
       return {
         ...made,
@@ -82,8 +88,19 @@ export class Objects {
         "Conflict",
         `Operation cannot be fulfilled on ${kind.plural} "${name}": Precondition failed: UID in precondition: ${String(uid)}, UID in object meta: ${uidOf(old)}`,
       );
-    if (subresource === "status")
-      return dryRun ? { ...old, status: object["status"] } : store.status(old, object["status"]);
+    if (subresource === "status") {
+      const next = this.hooked(
+        kind,
+        "UPDATE",
+        { ...old, status: object["status"] },
+        {
+          old,
+          dryRun,
+          subresource,
+        },
+      );
+      return dryRun ? next : store.status(old, next["status"]);
+    }
     const kept: Json = {};
     for (const field of ["deletionTimestamp", "deletionGracePeriodSeconds"])
       if (old.metadata[field] !== undefined) kept[field] = old.metadata[field];
@@ -97,14 +114,50 @@ export class Objects {
       },
       old,
     );
-    admit(store, kind, made, old);
-    this.check(kind, made, old);
-    return dryRun ? made : store.update(made);
+    const next = this.admission(kind, "UPDATE", made, { old, dryRun, subresource });
+    return dryRun ? next : store.update(next);
   }
 
-  delete(kind: Kind, object: Manifest, options: DeleteOptions = {}): void {
+  delete(kind: Kind, object: Manifest, options: DeleteOptions & WriteOptions = {}): void {
+    const { dryRun = false } = options;
     admitDelete(kind, object);
-    remove(this.store, object, options);
+    for (const phase of ["Mutating", "Validating"] as const)
+      this.call(phase, { kind, operation: "DELETE", old: object, dryRun, user: this.user });
+    if (!dryRun) remove(this.store, object, options);
+  }
+
+  /** Admission and validation in the order of the real API server. */
+  private admission(
+    kind: Kind,
+    operation: Admission["operation"],
+    made: Manifest,
+    { old, dryRun, subresource }: WriteOptions & { old?: Manifest },
+  ): Manifest {
+    const { store } = this;
+    admit(store, kind, made, old);
+    const asked = { kind, operation, old, subresource, dryRun: !!dryRun, user: this.user };
+    const next = this.call("Mutating", { ...asked, object: made }) ?? made;
+    this.check(kind, next, old);
+    this.call("Validating", { ...asked, object: next });
+    admitQuota(store, kind, next, old);
+    return next;
+  }
+
+  private hooked(
+    kind: Kind,
+    operation: Admission["operation"],
+    object: Manifest,
+    { old, dryRun, subresource }: WriteOptions & { old: Manifest },
+  ): Manifest {
+    const asked = { kind, operation, old, subresource, dryRun: !!dryRun, user: this.user };
+    const next = this.call("Mutating", { ...asked, object }) ?? object;
+    this.call("Validating", { ...asked, object: next });
+    return next;
+  }
+
+  private call(phase: "Mutating" | "Validating", admission: Admission): Manifest | undefined {
+    const { store, dial, warnings } = this;
+    return dial ? webhooks({ store, dial, warnings }, phase, admission) : admission.object;
   }
 
   private kindOf(object: Manifest): Kind {

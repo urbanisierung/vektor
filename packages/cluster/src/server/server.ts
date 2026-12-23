@@ -153,11 +153,16 @@ export class Server {
       return this.known(metrics(store, kubelet, path, r.query));
     }
     const target = this.target(path);
+    const { objects } = this.services;
+    objects.user = r.user.name;
+    objects.warnings = [];
     const reply = this.resource(target, r);
+    objects.user = "system:apiserver";
     if (reply.code < 300)
       reply.warnings = [
         ...deprecation(target.kind),
         ...(r.notes ?? []),
+        ...objects.warnings.splice(0),
         ...this.grumbles(reply, r),
       ];
     return reply;
@@ -323,7 +328,7 @@ export class Server {
         "Conflict",
         `Precondition failed: UID in precondition: ${uid}, UID in object meta: ${uidOf(object)}`,
       );
-    if (!dryRun && !asked.dryRun?.length) objects.delete(kind, object, options);
+    objects.delete(kind, object, { ...options, dryRun: dryRun || !!asked.dryRun?.length });
     const left = store.get(kind.singular, namespace, name);
     if (left && uidOf(left) === uidOf(object)) return json(left);
     return json({

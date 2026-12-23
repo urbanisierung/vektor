@@ -8,6 +8,7 @@
  *   vault > external-secrets > Secrets of all of them
  */
 import type { Manifest } from "../api";
+import { certificatePem } from "../shell/programs/pem";
 import { Space } from "./build";
 import { RIGHTS } from "./rights";
 
@@ -106,6 +107,38 @@ const consoleApp = new Space("console", { team: "console" })
   })
   .ingress("console", `console.${DOMAIN}`, "console-frontend", 8080);
 
+/** Signed by the company's own authority, or that authority itself. */
+function certificate(subject: string): string {
+  return certificatePem({
+    subject: `CN=${subject}`,
+    issuer: "CN=Hyperloaf Internal CA",
+    serial: "01:70:A5:7E:D0",
+    notBefore: "2026-01-05T09:00:00Z",
+    notAfter: subject.includes(" ") ? "2035-12-13T00:00:00Z" : "2027-01-05T09:00:00Z",
+    dnsNames: [subject],
+  });
+}
+
+const hook = (name: string, path: string, more: object): object => ({
+  name,
+  admissionReviewVersions: ["v1"],
+  clientConfig: {
+    service: { name: "loaf-operator", namespace: "loaf-system", port: 9443, path },
+    caBundle: btoa(certificate("Hyperloaf Internal CA")),
+  },
+  failurePolicy: "Fail",
+  sideEffects: "None",
+  rules: [
+    {
+      apiGroups: [DOMAIN],
+      apiVersions: ["v1"],
+      operations: ["CREATE", "UPDATE"],
+      resources: ["loaves"],
+    },
+  ],
+  ...more,
+});
+
 const operator = new Space("loaf-system", { team: "platform" })
   .account("loaf-operator")
   .config("loaf-operator-config", { DEFAULT_VERSION: "3.4.1", RECONCILE_SECONDS: "10" })
@@ -120,7 +153,11 @@ const operator = new Space("loaf-system", { team: "platform" })
     ready: "/readyz",
     live: "/healthz",
   })
-  .secret("loaf-webhook-tls", { "tls.crt": "-", "tls.key": "-" }, "kubernetes.io/tls");
+  .secret(
+    "loaf-webhook-tls",
+    { "tls.crt": certificate("loaf-operator.loaf-system.svc"), "tls.key": "-" },
+    "kubernetes.io/tls",
+  );
 
 /** What the operator makes of a Loaf. The baseline contains it, so the cluster is up at second 0. */
 export function customer(name: string, engines: number, version: string): Space {
@@ -350,7 +387,14 @@ const nodes = NODES.map((name) => {
 });
 
 const CRD = "apiextensions.k8s.io/v1";
+const ADMISSION = "admissionregistration.k8s.io/v1";
 const loafs: Manifest[] = [
+  cluster(ADMISSION, "MutatingWebhookConfiguration", "loaf-operator", {
+    webhooks: [hook("mutate.loaves.hyperloaf.example", "/mutate-loaf", { timeoutSeconds: 5 })],
+  }),
+  cluster(ADMISSION, "ValidatingWebhookConfiguration", "loaf-operator", {
+    webhooks: [hook("loaves.hyperloaf.example", "/validate-loaf", { timeoutSeconds: 10 })],
+  }),
   cluster(CRD, "CustomResourceDefinition", `loaves.${DOMAIN}`, {
     spec: {
       group: DOMAIN,

@@ -185,6 +185,8 @@ const BY_KIND: Record<string, (o: Json) => void> = {
   Node(o) {
     o.spec ??= {};
   },
+  ValidatingWebhookConfiguration: hooks,
+  MutatingWebhookConfiguration: hooks,
   NetworkPolicy({ spec }) {
     spec.policyTypes ??= ["Ingress", ...(spec.egress ? ["Egress"] : [])];
   },
@@ -202,6 +204,21 @@ function scaling(behavior: Json): void {
     policies: [rule("Pods", 4), rule("Percent", 100)],
   });
   fill((behavior.scaleDown ??= {}), { selectPolicy: "Max", policies: [rule("Percent", 100)] });
+}
+
+function hooks(o: Json): void {
+  for (const hook of o.webhooks ?? []) {
+    fill(hook, {
+      failurePolicy: "Fail",
+      matchPolicy: "Equivalent",
+      namespaceSelector: {},
+      objectSelector: {},
+      timeoutSeconds: 10,
+      ...(o.kind === "MutatingWebhookConfiguration" && { reinvocationPolicy: "Never" }),
+    });
+    if (hook.clientConfig?.service) hook.clientConfig.service.port ??= 443;
+    for (const r of hook.rules ?? []) r.scope ??= "*";
+  }
 }
 
 function subjects(o: Json): void {

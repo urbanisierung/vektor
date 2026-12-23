@@ -274,7 +274,12 @@ export class Kubelet {
     for (const { process } of worker.slots) {
       if (!process || process.exitCode !== undefined) continue;
       const reply = process.app.serve?.(process, port, message);
-      if (reply) return reply;
+      if (!reply) continue;
+      const pem =
+        message.protocol === "https" ? process.app.certificate?.(process, port) : undefined;
+      return pem === undefined || reply.error !== undefined
+        ? reply
+        : { ...reply, headers: { ...reply.headers, "x-tls-certificate": pem } };
     }
     return { error: "refused" };
   }

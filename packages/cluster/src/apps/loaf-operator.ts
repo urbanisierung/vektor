@@ -3,6 +3,7 @@ import { ApiError, type App, type Container, type Manifest } from "../api";
 import { customer } from "../baseline";
 import { includes } from "../util/json";
 import { go, OPEN, page } from "./lib";
+import { admission } from "./loaf-webhooks";
 
 const CONFIG = "/etc/loaf";
 const CERT = "/etc/webhook/certs/tls.crt";
@@ -33,7 +34,10 @@ export const loafOperator: App & { tags: readonly string[] } = {
   tags: ["0.31.0", "0.30.2", "0.30.1"],
   start(c) {
     go(c, "INFO", "starting manager", { version: c.tag });
-    if (c.file(CERT) === undefined) {
+    // Read once: a renewed file is seen after a restart.
+    const cert = c.file(CERT);
+    c.memory["certificate"] = cert;
+    if (cert === undefined) {
       go(c, "ERROR", "unable to start manager", { err: `open ${CERT}: no such file or directory` });
       c.exit(1);
     }
@@ -60,6 +64,11 @@ export const loafOperator: App & { tags: readonly string[] } = {
   serve(c, port, message) {
     if (port !== 9443 || c.age < 1) return null;
     if (message.protocol === "tcp") return OPEN;
+    if (message.protocol === "https")
+      return (
+        admission(c, message.path ?? "/", message.body ?? "") ?? page("404 page not found", 404)
+      );
     return page("ok");
   },
+  certificate: (c) => c.memory["certificate"] as string | undefined,
 };
