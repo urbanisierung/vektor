@@ -61,7 +61,7 @@ fn puff_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pu
   } else {
     // Haze that swells behind the car and thins out.
     radius = p.size * (2.2 + 9.0 * sqrt(t)) * (0.7 + 0.5 * p.clump);
-    opacity = 0.55 * (0.2 + p.clump) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 1.0, t));
+    opacity = 0.45 * (0.2 + p.clump) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 1.0, t));
     spin = (p.seed - 0.5) * 1.5;
   }
   let c = corner(v);
@@ -131,9 +131,9 @@ fn puff_fs(in: Puff) -> Blended {
   } else {
     // Torn haze around the droplets; the noise bends the outline so none reads as a disc.
     let bent = in.uv + (coarse.gb - 0.5) * 0.5 + (fine.gb - 0.5) * 0.3;
-    let body = (1.0 - dot(bent, bent)) + (coarse.r * 0.5 + fine.r * 0.5 - 0.55) * 2.6;
+    let body = (1.0 - dot(bent, bent)) + (coarse.r * 0.5 + fine.r * 0.5 - 0.55) * 1.5;
     density = smoothstep(0.0, 1.3, body) * (1.0 - smoothstep(0.35, 1.0, r2))
-      * mix(0.5, 1.3, smoothstep(0.3, 0.7, thread)) * saturate(behind / 0.15);
+      * mix(0.7, 1.2, smoothstep(0.3, 0.7, thread)) * saturate(behind / (in.radius * 0.7));
   }
   let alpha = saturate(density * in.opacity) * near_fade;
   if alpha < 0.003 {
@@ -221,7 +221,7 @@ fn spray_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> S
   let h = fract(sin(vec3f(k * 12.9898, k * 78.233, k * 37.719)) * 43758.5453);
   let spread = (h - 0.5) * vec3f(1.3, 0.9, 1.3) * (0.35 + p.clump);
   let vel = p.vel * (0.6 + 0.8 * h.z) + spread;
-  var pos = p.pos + spread * (0.05 + p.age * 0.7) + p.vel * p.age * (h.z - 0.5) * 0.9;
+  var pos = p.pos + spread * (0.22 + p.age * 0.9) + p.vel * p.age * (h.z - 0.5) * 0.9;
   // What has landed is gone.
   let flying = saturate((pos.y - p.floor - 0.1) / 0.08);
   let t = p.age / p.life;
@@ -230,9 +230,9 @@ fn spray_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> S
   // Most are fine; a few fat ones carry the look.
   let big = select(0.0, 1.0, h.y > 0.9);
   let color = (lamps + g.ambient + vec3f(0.09, 0.11, 0.15))
-    * (0.3 + 1.1 * h.x * h.x + 0.8 * big) * (1.0 - t * t) * flying;
-  let radius = 0.0014 + 0.0018 * h.y + 0.0025 * big;
-  return streak(v % 6u, pos, pos - vel * min(0.055, p.age), radius, color, 0.3);
+    * (0.14 + 0.5 * h.x * h.x + 0.4 * big) * (1.0 - t * t) * flying;
+  let radius = 0.001 + 0.0014 * h.y + 0.002 * big;
+  return streak(v % 6u, pos, pos - vel * min(0.04, p.age), radius, color, 0.3);
 }
 
 @vertex
@@ -275,14 +275,14 @@ fn splash_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> 
   let k = f32(v / 6u) + d.len * 917.0; // one random set per splash
   let h = fract(sin(vec3f(k * 12.9898, k * 78.233, k * 37.719)) * 43758.5453);
   // Water flashes the sky and lamps back, so it never goes quite dark.
-  let glow = (min(d.color, vec3f(0.6)) + vec3f(0.045, 0.055, 0.075)) * fade;
+  let glow = (min(d.color, vec3f(0.6)) + vec3f(0.02, 0.025, 0.034)) * fade;
   if v < 6u {
     let c = corner(v);
     let reach = 0.08 + 0.035 * h.x;
     let at = d.pos + vec3f(c.x, 0.0, c.y) * reach + vec3f(0.0, 0.008, 0.0);
     let clip = g.view_proj * vec4f(at, 1.0);
     let radius = 0.3 + 0.65 * sqrt(t);
-    return Splash(clip, c, glow * 1.1 * (1.0 - t), clip.w, radius);
+    return Splash(clip, c, glow * 0.8 * (1.0 - t) * (1.0 - t), clip.w, radius);
   }
   // The crown: thrown out and up, back down within the first part of the splash.
   let age = t * SPLASH;

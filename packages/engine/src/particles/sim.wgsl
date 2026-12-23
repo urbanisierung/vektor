@@ -130,8 +130,8 @@ fn spawn(@builtin(global_invocation_id) id: vec3u) {
     let side = rand3(&state);
     p.pos = e.pos - back - vec3f(behind.x, 0.0, behind.y) + side * vec3f(0.08, 0.03, 0.08) + vec3f(0.0, 0.09, 0.0);
     let kick = rand(&state);
-    p.vel = vec3f(e.vel.x * 0.4, e.vel.y * (0.3 + 1.2 * kick * kick), e.vel.z * 0.4)
-      + rand3(&state) * vec3f(0.55, 0.3, 0.55) + vec3f(0.0, 0.3, 0.0);
+    p.vel = vec3f(e.vel.x * 0.9, e.vel.y * (0.35 + 1.1 * kick * kick), e.vel.z * 0.9)
+      + rand3(&state) * vec3f(0.8, 0.35, 0.8) + vec3f(0.0, 0.3, 0.0);
     // Some leave sideways and low: the sheet a tyre pushes out. The rest make the tail.
     if rand(&state) < 0.3 {
       let out = select(-1.0, 1.0, rand(&state) > 0.5) * (0.8 + 0.25 * min(flat_speed, 12.0) * rand(&state));
@@ -244,7 +244,7 @@ fn simulate(@builtin(global_invocation_id) id: vec3u) {
   } else {
     // Spray is mostly mist: it hangs, where sparks fall.
     let drag = select(0.7, 2.6, p.kind == 2u);
-    let fall = select(9.81, 4.5, p.kind == 2u);
+    let fall = select(9.81, 2.6, p.kind == 2u);
     p.vel = p.vel * exp(-drag * dt) - vec3f(0.0, fall, 0.0) * dt;
     let before = p.pos;
     p.pos += p.vel * dt;
