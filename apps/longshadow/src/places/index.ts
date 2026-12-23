@@ -17,6 +17,7 @@ import { createMinutes } from "./kit/minutes";
 import { createHeld } from "./kit/east";
 import { thingMatrix } from "./matrix";
 import { createNeedle } from "./needle";
+import { createSallow } from "./sallow";
 import { createStair } from "./stair";
 
 const COLORS: Readonly<Record<number, readonly [number, number, number]>> = {
@@ -39,6 +40,7 @@ export const FINISHED: Readonly<
   [Place.needle]: createNeedle,
   [Place.burn]: createBurn,
   [Place.stair]: createStair,
+  [Place.sallow]: createSallow,
 };
 
 const plain = (place: number): boolean => !(place in FINISHED);

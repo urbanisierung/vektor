@@ -22,7 +22,8 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   beach: { eye: [-110, 5, 890], at: [-60, 0, 960] },
   above: { eye: [-700, 520, 900], at: [0, 40, 0] },
   /** The street of Sallow in its one second, and the slope over it. */
-  street: { eye: [383, 64, -102], at: [460, 72, -124] },
+  street: { eye: [398, 71, -105], at: [428, 72, -119] },
+  green: { eye: [429, 70, -110], at: [428, 78, -135] },
   sallow: { eye: [350, 100, -20], at: [450, 95, -160] },
   needle: { eye: [-60, 95, 90], at: [0, 125, 0] },
 };

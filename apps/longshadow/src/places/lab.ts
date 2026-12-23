@@ -117,6 +117,7 @@ const draw = async (i: number): Promise<void> => {
     sky.update(0, 0);
   }
   places.update(0, 0);
+  places.update(0, 0);
   if (lamp)
     setLight(engine.lights, 0, {
       kind: LightKind.point,
