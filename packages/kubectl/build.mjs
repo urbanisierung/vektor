@@ -113,6 +113,13 @@ writeFileSync(
   'package editor\n\nimport "vektor/kubectl/host"\n\nfunc (e Editor) Launch(path string) error { return host.Edit(path) }\n',
 );
 
+/** The files with licences and notices of one module. */
+const licenceOf = (title, dir) => {
+  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice|patents)/i.test(f));
+  if (!files.some((f) => !/^(notice|patents)/i.test(f))) throw new Error(`${title}: no licence`);
+  const texts = files.toSorted().map((f) => readFileSync(join(dir, f), "utf8").trim());
+  return [`${"=".repeat(80)}\n${title}`, ...texts].join("\n\n");
+};
 /** The licences and notices of Go and of every module that ends up in the file, as their terms ask for. */
 function licenses() {
   const list = "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}";
@@ -120,18 +127,12 @@ function licenses() {
     GOOS: "js",
     GOARCH: "wasm",
   });
-  const text = (title, dir) => {
-    const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice|patents)/i.test(f));
-    if (!files.some((f) => !/^(notice|patents)/i.test(f))) throw new Error(`${title}: no licence`);
-    const texts = files.sort().map((f) => readFileSync(join(dir, f), "utf8").trim());
-    return [`${"=".repeat(80)}\n${title}`, ...texts].join("\n\n");
-  };
   return `${[
     "CrashLoopBackOff contains kubectl 1.38.0, compiled to WebAssembly and changed: its ways to a terminal,\nto files and to other programs lead into the game (packages/kubectl/build.mjs).\nkubectl is Apache-2.0. Below: its licence, and those of Go and of the modules in it.",
-    text(`Go ${go(["env", "GOVERSION"])}`, go(["env", "GOROOT"])),
+    licenceOf(`Go ${go(["env", "GOVERSION"])}`, go(["env", "GOROOT"])),
     ...[...new Set(modules.split("\n").filter(Boolean))]
-      .sort()
-      .map((m) => text(m, join(vendor, m.split(" ")[0]))),
+      .toSorted()
+      .map((m) => licenceOf(m, join(vendor, m.split(" ")[0]))),
   ].join("\n\n")}\n`;
 }
 

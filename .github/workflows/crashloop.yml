@@ -1,7 +1,7 @@
-name: incidents
+name: crashloop
 
-# Plays the ten incidents of CrashLoopBackOff with the original kubectl, as the game's players do.
-# Its own workflow, because that takes longer than everything in ci.yml.
+# The simulated cluster of CrashLoopBackOff, and its ten incidents, played with the original kubectl.
+# A workflow of its own, because that takes longer than everything in ci.yml.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -9,11 +9,11 @@ on:
       - packages/incidents/**
       - packages/cluster/**
       - packages/kubectl/**
-      - .github/workflows/incidents.yml
+      - .github/workflows/crashloop.yml
   workflow_dispatch:
 
 concurrency:
-  group: incidents-${{ github.event.pull_request.number || github.ref }}
+  group: crashloop-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -27,7 +27,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        include:
+          - { package: cluster, shard: 1/2 }
+          - { package: cluster, shard: 2/2 }
+          - { package: incidents, shard: 1/4 }
+          - { package: incidents, shard: 2/4 }
+          - { package: incidents, shard: 3/4 }
+          - { package: incidents, shard: 4/4 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,4 +50,4 @@ jobs:
       - name: Play
         env:
           INCIDENTS: all
-        run: pnpm --filter @vektor/incidents exec vp test run --shard=${{ matrix.shard }}/4
+        run: pnpm --filter @vektor/${{ matrix.package }} exec vp test run --shard=${{ matrix.shard }}
