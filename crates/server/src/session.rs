@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket};
 use bytes::Bytes;
+use sim::mode::Mode;
 use sim::protocol::{MAX_PACKET, Packet, Reject, VERSION, decode, encode};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until, timeout};
@@ -145,8 +146,21 @@ async fn reject(mut link: Link, reason: Reject) {
     link.close().await;
 }
 
+/// The mode in the query of a connection's URL, `mode=king`. Infected for anything else.
+pub fn mode_from(query: Option<&str>) -> Mode {
+    let named = query
+        .into_iter()
+        .flat_map(|q| q.split('&'))
+        .find_map(|pair| pair.strip_prefix("mode="));
+    match named {
+        Some("king") => Mode::King,
+        Some("escape") => Mode::Escape,
+        _ => Mode::Infected,
+    }
+}
+
 /// Serves one connection until it closes, falls silent or misbehaves.
-pub async fn run(mut link: Link, hub: &Arc<Hub>) {
+pub async fn run(mut link: Link, hub: &Arc<Hub>, mode: Mode) {
     let Some(first) = hello(&mut link).await else {
         return link.close().await;
     };
@@ -160,7 +174,7 @@ pub async fn run(mut link: Link, hub: &Arc<Hub>) {
         return reject(link, Reject::Version).await;
     }
     let (out, mut queue) = mpsc::channel(QUEUE);
-    let Some(seat) = hub.join(out) else {
+    let Some(seat) = hub.join(mode, out) else {
         return reject(link, Reject::Full).await;
     };
     lock(&seat.room).packet(seat.slot, &first);
@@ -215,12 +229,13 @@ mod tests {
     use std::time::Duration;
 
     use bytes::Bytes;
+    use sim::mode::Mode;
     use sim::protocol::{MAX_PACKET, Packet, Reject, VERSION, decode, encode};
     use tokio::sync::mpsc;
     use tokio::task::JoinHandle;
     use tokio::time::{Instant, sleep};
 
-    use super::{Bucket, Frame, Link, run};
+    use super::{Bucket, Frame, Link, mode_from, run};
     use crate::hub::Hub;
 
     struct Peer {
@@ -233,7 +248,8 @@ mod tests {
         let (to, rx) = mpsc::channel(64);
         let (tx, from) = mpsc::unbounded_channel();
         let hub = Arc::clone(hub);
-        let task = tokio::spawn(async move { run(Link::Test { rx, tx }, &hub).await });
+        let task =
+            tokio::spawn(async move { run(Link::Test { rx, tx }, &hub, Mode::default()).await });
         Peer { to, from, task }
     }
 
@@ -262,6 +278,18 @@ mod tests {
         version: VERSION,
         name: [0; 16],
     };
+
+    #[test]
+    fn the_mode_comes_from_the_query() {
+        for (query, mode) in [
+            (None, Mode::Infected),
+            (Some("mode=king"), Mode::King),
+            (Some("a=1&mode=escape"), Mode::Escape),
+            (Some("mode=chess&mode=king"), Mode::Infected),
+        ] {
+            assert_eq!(mode_from(query), mode, "{query:?}");
+        }
+    }
 
     #[tokio::test(start_paused = true)]
     async fn silence_drops_before_and_after_hello_and_frees_the_seat() {
@@ -309,7 +337,7 @@ mod tests {
         let _seats: Vec<_> = (0..8)
             .map(|_| {
                 let (tx, rx) = mpsc::channel(8);
-                (hub.join(tx), rx)
+                (hub.join(Mode::default(), tx), rx)
             })
             .collect();
         let mut peer = connect(&hub);

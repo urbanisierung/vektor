@@ -23,6 +23,12 @@ export interface Settings {
   tier: Tier | null;
   /** 0..=1 */
   volume: number;
+  /** `Mode` in sim-wasm. */
+  mode: number;
+  /** AI cars in a solo match, 0..=7; 0 is free drive. */
+  opponents: number;
+  /** 0 easy, 1 normal, 2 hard. */
+  skill: number;
   bindings: Bindings;
 }
 
@@ -45,8 +51,11 @@ const TIERS: readonly string[] = ["low", "medium", "high", "ultra"];
 export function defaultSettings(): Settings {
   const bindings = {} as Bindings;
   for (const a of ACTIONS) bindings[a] = [...DEFAULT_BINDINGS[a]];
-  return { name: "", tier: null, volume: 0.8, bindings };
+  return { name: "", tier: null, volume: 0.8, mode: 0, opponents: 5, skill: 1, bindings };
 }
+
+const whole = (v: unknown, max: number): v is number =>
+  Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 
 /** Stored values are untrusted: anything of the wrong shape falls back to the default. */
 export function loadSettings(storage: Pick<Storage, "getItem"> | null = safeStorage()): Settings {
@@ -63,6 +72,9 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | null = safeStor
   if (typeof r["tier"] === "string" && TIERS.includes(r["tier"])) out.tier = r["tier"] as Tier;
   const volume = r["volume"];
   if (typeof volume === "number" && volume >= 0 && volume <= 1) out.volume = volume;
+  if (whole(r["opponents"], 7)) out.opponents = r["opponents"];
+  if (whole(r["skill"], 2)) out.skill = r["skill"];
+  if (whole(r["mode"], 2)) out.mode = r["mode"];
   const b = r["bindings"] as Record<string, unknown> | undefined;
   for (const a of ACTIONS) {
     const codes = b?.[a];

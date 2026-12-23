@@ -1,6 +1,7 @@
 /** Start and pause screen over the live scene, usable with keyboard or gamepad alone. */
 import type { Tier } from "@vektor/engine";
 import { deadzone, Pad } from "./controls";
+import { MODES } from "./modes";
 import { type Action, ACTIONS, defaultSettings, saveSettings, type Settings } from "./settings";
 import { ui } from "./ui";
 
@@ -43,6 +44,16 @@ const TEMPLATE = `
       <option value="">Auto</option><option value="low">Low</option><option value="medium">Medium</option>
       <option value="high">High</option><option value="ultra">Ultra</option>
     </select></label>
+    <label>Mode <select class="mode"></select></label>
+    <p class="rule"></p>
+    <label class="solo" hidden>Opponents <select class="opponents">
+      <option value="0">None</option><option value="1">1</option><option value="2">2</option>
+      <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+      <option value="6">6</option><option value="7">7</option>
+    </select></label>
+    <label class="solo" hidden>Skill <select class="skill">
+      <option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option>
+    </select></label>
     <button type="button" class="apply" hidden>Apply and reload</button>
   </section>
   <section>
@@ -57,6 +68,7 @@ export function createMenu(
   root: HTMLElement,
   settings: Settings,
   onVolume: (volume: number) => void,
+  solo: boolean,
 ) {
   const doc = root.ownerDocument;
   const el = doc.createElement("div");
@@ -72,6 +84,9 @@ export function createMenu(
   const volume = q<HTMLInputElement>(".volume");
   const tier = q<HTMLSelectElement>(".tier");
   const apply = q<HTMLButtonElement>(".apply");
+  const opponents = q<HTMLSelectElement>(".opponents");
+  const skill = q<HTMLSelectElement>(".skill");
+  const mode = q<HTMLSelectElement>(".mode");
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -114,6 +129,11 @@ export function createMenu(
     capturing = null;
     showKeys();
     ui.name = settings.name;
+    // Closing the title screen is Play: a new match.
+    if (!paused) ui.solo.round++;
+    ui.mode = settings.mode;
+    ui.solo.opponents = settings.opponents;
+    ui.solo.skill = settings.skill;
     ui.menuOpen = false;
     ui.playing = true;
     el.hidden = true;
@@ -133,6 +153,35 @@ export function createMenu(
     settings.volume = Number(volume.value) / 100;
     saveSettings(settings);
     onVolume(settings.volume);
+  });
+  for (const label of el.querySelectorAll<HTMLElement>(".solo")) label.hidden = !solo;
+  opponents.value = String(settings.opponents);
+  opponents.addEventListener("change", () => {
+    settings.opponents = Number(opponents.value);
+    saveSettings(settings);
+  });
+  mode.append(
+    ...MODES.map(({ title }, i) => {
+      const option = doc.createElement("option");
+      option.value = String(i);
+      option.textContent = title;
+      return option;
+    }),
+  );
+  const showMode = (): void => {
+    q(".rule").textContent = MODES[settings.mode]!.rule;
+  };
+  mode.value = String(settings.mode);
+  showMode();
+  mode.addEventListener("change", () => {
+    settings.mode = Number(mode.value);
+    saveSettings(settings);
+    showMode();
+  });
+  skill.value = String(settings.skill);
+  skill.addEventListener("change", () => {
+    settings.skill = Number(skill.value);
+    saveSettings(settings);
   });
   tier.value = applied;
   tier.addEventListener("change", () => {
@@ -172,15 +221,16 @@ export function createMenu(
     const at = all.indexOf(doc.activeElement as HTMLElement);
     all[at < 0 ? 0 : (at + step + all.length) % all.length]?.focus();
   };
-  /** Left and right on the slider or the quality list. */
+  /** Left and right on the slider or a list. */
   const adjust = (step: number): boolean => {
     const at = doc.activeElement;
     if (at === volume) {
       volume.value = String(Number(volume.value) + step * 5);
       volume.dispatchEvent(new Event("input"));
-    } else if (at === tier) {
-      tier.selectedIndex = Math.max(0, Math.min(tier.length - 1, tier.selectedIndex + step));
-      tier.dispatchEvent(new Event("change"));
+    } else if (at?.tagName === "SELECT") {
+      const list = at as HTMLSelectElement;
+      list.selectedIndex = Math.max(0, Math.min(list.length - 1, list.selectedIndex + step));
+      list.dispatchEvent(new Event("change"));
     } else return false;
     return true;
   };

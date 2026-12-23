@@ -3,7 +3,7 @@
 use bytes::Bytes;
 use sim::input::Input;
 use sim::level::Level;
-use sim::mode::Match;
+use sim::mode::{Match, Mode};
 use sim::protocol::{MAX_PACKET, Packet, Snapshot, VERSION, encode};
 use sim::world::World;
 use sim::{MAX_CARS, TICK_HZ};
@@ -71,10 +71,10 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new() -> Self {
+    pub fn new(mode: Mode) -> Self {
         Self {
             world: World::new(Level::deck9()),
-            game: Match::default(),
+            game: Match::new(mode),
             players: Default::default(),
             renamed: false,
             named_at: 0,
@@ -259,6 +259,7 @@ impl Room {
 mod tests {
     use bytes::Bytes;
     use sim::input::Input;
+    use sim::mode::Mode;
     use sim::protocol::{MAX_INPUTS, MAX_PACKET, Packet, Snapshot, VERSION, decode};
     use tokio::sync::mpsc;
 
@@ -308,7 +309,7 @@ mod tests {
 
     #[test]
     fn hello_and_ping_are_answered_at_once() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (slot, mut rx) = join(&mut room);
         let hello = Packet::Hello {
             version: VERSION,
@@ -330,7 +331,7 @@ mod tests {
 
     #[test]
     fn inputs_apply_at_their_tick_and_snapshots_carry_each_players_input_tick() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (a, mut rx_a) = join(&mut room);
         let (_, mut rx_b) = join(&mut room);
         room.packet(a, &inputs(2, &[throttle(20), throttle(10)]));
@@ -350,7 +351,7 @@ mod tests {
 
     #[test]
     fn a_missing_input_repeats_the_last_one_for_a_second() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (a, mut rx) = join(&mut room);
         room.packet(a, &inputs(1, &[throttle(200)]));
         for _ in 0..61 {
@@ -364,7 +365,7 @@ mod tests {
 
     #[test]
     fn late_and_far_future_inputs_are_ignored() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (a, mut rx) = join(&mut room);
         for _ in 0..100 {
             room.tick();
@@ -387,7 +388,7 @@ mod tests {
 
     #[test]
     fn floods_and_random_packets_change_nothing_they_should_not() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (a, _rx) = join(&mut room);
         let mut seed = 1u32;
         let mut bytes = [0u8; MAX_PACKET];
@@ -409,7 +410,7 @@ mod tests {
 
     #[test]
     fn a_full_room_refuses_and_leaving_or_closing_frees_the_seat() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let mut seats: Vec<_> = (0..8).map(|_| join(&mut room)).collect();
         assert_eq!(room.join(mpsc::channel(1).0), None);
         room.leave(3);
@@ -425,7 +426,7 @@ mod tests {
 
     #[test]
     fn a_slow_reader_loses_packets_not_the_seat() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (tx, _rx) = mpsc::channel(1);
         room.join(tx).unwrap();
         for _ in 0..10 {
@@ -459,7 +460,7 @@ mod tests {
 
     #[test]
     fn names_go_to_everyone_on_a_change_a_leave_and_every_second() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (a, mut rx_a) = join(&mut room);
         let (b, mut rx_b) = join(&mut room);
         room.packet(a, &hello(b"Ada"));
@@ -492,7 +493,7 @@ mod tests {
 
     #[test]
     fn a_first_hello_is_answered_with_names_even_without_one() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let (a, mut rx_a) = join(&mut room);
         room.packet(a, &hello(b"Ada"));
         let (b, mut rx_b) = join(&mut room);
@@ -505,7 +506,7 @@ mod tests {
 
     #[test]
     fn alternating_names_do_not_flood_the_room() {
-        let mut room = Room::new();
+        let mut room = Room::new(Mode::default());
         let mut seats: Vec<_> = (0..8).map(|_| join(&mut room)).collect();
         for _ in 0..60 {
             for name in [b"a", b"b", b"a", b"b"] {
@@ -533,7 +534,7 @@ mod tests {
             (" Zo\u{eb} \u{200f}".as_bytes(), "Zo\u{eb}"),
         ];
         for (raw, clean) in cases {
-            let mut room = Room::new();
+            let mut room = Room::new(Mode::default());
             let (a, mut rx) = join(&mut room);
             room.packet(a, &hello(raw));
             assert_eq!(names(&mut rx)[0].1[a], clean, "{raw:?}");

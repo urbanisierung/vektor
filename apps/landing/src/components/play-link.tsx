@@ -5,7 +5,7 @@ export function PlayLink({ href }: { href: string }) {
   return (
     <Button asChild size="lg">
       <a href={href} data-play="solo">
-        Drive solo
+        Play solo
       </a>
     </Button>
   );

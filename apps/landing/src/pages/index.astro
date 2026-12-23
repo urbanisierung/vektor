@@ -30,7 +30,7 @@ const controls: [string, string[], string][] = [
   ["Pause", ["Esc", "P"], "Start"],
 ];
 const description =
-  "A night-time driving game that runs in your browser. Drift through a rain-soaked parking garage alone, or play infection tag online with up to eight cars.";
+  "A night-time driving game that runs in your browser. Play infection tag, King of the Roof or a getaway from the cops in a rain-soaked parking garage, solo against computer drivers or online with up to eight cars.";
 const pictures = { formats: ["avif" as const], fallbackFormat: "webp" as const };
 const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 60rem) 60vw, 100vw" };
 ---
@@ -61,8 +61,8 @@ const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 
         <div class="hero-text">
           <h1>Deck <b>9</b></h1>
           <p class="lead">
-            A parking garage at 2 am with wet floors. Slide through it alone, or go online, where one
-            car is infected and a touch passes it on.
+            A parking garage at 2 am with wet floors. One car is infected, and a touch passes it on.
+            Play solo against computer drivers, or online against people.
           </p>
           <Play client:load base={base} server={server} />
         </div>
@@ -75,7 +75,8 @@ const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 
           <div class="split">
             <div class="copy">
               <p>
-                Online rounds start as soon as two drivers are in. When the countdown ends, one car carries the infection. It spreads by contact, so
+                Play solo against up to seven computer drivers, or online, where a round starts as soon as two
+                drivers are in. When the countdown ends, one car carries the infection. It spreads by contact, so
                 every car it catches joins the hunt. The round ends when nobody is left to catch, or
                 when the clock runs out.
               </p>
@@ -89,6 +90,17 @@ const wide = { ...pictures, widths: [640, 960, 1280, 1600], sizes: "(min-width: 
               </div>
             </div>
             <Picture src={drift} alt="The coupe seen from behind, sliding past a concrete pillar" {...wide} />
+          </div>
+          <h3>Two more ways to play</h3>
+          <div class="split">
+            <p>
+              <b>King of the Roof.</b> One crown, and it only scores on the open roof. Every second you wear it is a
+              point. Whoever touches you takes it, after a head start of five seconds.
+            </p>
+            <p>
+              <b>Escape.</b> One car in four is a cop. Robbers dodge them until an exit opens on the ground floor,
+              and every 45 seconds another one opens instead. A robber who stays pinned changes sides.
+            </p>
           </div>
         </div>
       </section>

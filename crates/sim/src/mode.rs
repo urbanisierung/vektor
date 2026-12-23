@@ -3,6 +3,7 @@
 
 use crate::{
     MAX_CARS, TICK_HZ,
+    bot::Goal,
     car::{Car, HALF},
     level::{DECKS, STOREY},
     world::World,
@@ -14,13 +15,15 @@ pub const MATCH_TICKS: u32 = 3 * 60 * TICK_HZ;
 pub const RESULTS_TICKS: u32 = 10 * TICK_HZ;
 pub const IMMUNITY_TICKS: u32 = TICK_HZ;
 /// A new king cannot lose the crown for this long.
-pub const CROWN_TICKS: u32 = 2 * TICK_HZ;
+pub const CROWN_TICKS: u32 = 5 * TICK_HZ;
 /// Escape: nobody is arrested this early.
 pub const HEAD_START_TICKS: u32 = 10 * TICK_HZ;
-/// Escape: one exit is open for this long at the end.
-pub const EXIT_TICKS: u32 = 60 * TICK_HZ;
+/// Escape: the time left when the first exit opens.
+pub const EXIT_TICKS: u32 = 3 * EXIT_EVERY;
+/// Escape: then another one takes over this often, so that nobody can just wait at the gate.
+pub const EXIT_EVERY: u32 = 45 * TICK_HZ;
 /// `Match::arrest` at which a robber is caught.
-pub const ARREST_TICKS: u8 = 90;
+pub const ARREST_TICKS: u8 = 240;
 /// The ground floor exits: the middle of each zone, on the floor. Zones lie between pillars.
 pub const EXITS: [Vec3; 3] = [
     Vec3::new(-29.5, 0.0, -12.0),
@@ -38,7 +41,7 @@ pub enum Mode {
     Infected = 0,
     /// Whoever wears the crown scores while on the roof. A touch takes it.
     King = 1,
-    /// Robbers dodge the cops until an exit opens in the last minute.
+    /// Robbers dodge the cops until an exit opens, then race for it.
     Escape = 2,
 }
 
@@ -48,21 +51,6 @@ impl Mode {
     pub fn from_u8(v: u8) -> Option<Self> {
         Self::ALL.into_iter().find(|m| *m as u8 == v)
     }
-}
-
-/// What a computer driver should do now.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Aim {
-    /// Nothing at stake: cruise.
-    Idle,
-    /// Hit the car in this slot.
-    Chase(usize),
-    /// Keep away from the others.
-    Flee,
-    /// Keep away from the others without leaving this deck.
-    Hold,
-    /// Drive to this point on a floor.
-    Reach(Vec3),
 }
 
 /// The discriminants are ABI and wire format.
@@ -90,7 +78,7 @@ pub struct Rules {
     /// Active slots at the last tick, to see joins.
     present: u8,
     /// Infected: ticks until the slot may infect. King: ticks until it may lose the crown.
-    immune: [u8; MAX_CARS],
+    immune: [u16; MAX_CARS],
     /// Ticks towards the next point.
     held: [u8; MAX_CARS],
 }
@@ -119,9 +107,11 @@ const INFECTION_POINTS: u16 = 10;
 const ARREST_POINTS: u16 = 20;
 const ESCAPE_POINTS: u16 = 50;
 const ROOF_Y: f32 = (DECKS - 1) as f32 * STOREY;
+/// Where a driver without a king to chase goes: the open middle of the roof.
+const ROOF: Vec3 = Vec3::new(0.0, ROOF_Y, 0.0);
 /// A cop this near stops a robber slower than `ARREST_SPEED`.
-const ARREST_REACH: f32 = 6.0;
-const ARREST_SPEED: f32 = 4.0;
+const ARREST_REACH: f32 = 5.0;
+const ARREST_SPEED: f32 = 2.0;
 
 const fn bit(slot: usize) -> u8 {
     1 << slot
@@ -164,9 +154,9 @@ fn on_roof(car: &Car) -> bool {
     car.pos.y > ROOF_Y
 }
 
-/// Escape: one cop for about every three players.
+/// Escape: one cop for every four players.
 fn cops(players: u8) -> u32 {
-    ((players.count_ones() + 1) / 3).max(1)
+    (players.count_ones() / 4).max(1)
 }
 
 impl Match {
@@ -183,31 +173,21 @@ impl Match {
     }
 
     /// The goal of a computer driver in `slot`.
-    pub fn aim(&self, world: &World, slot: usize) -> Aim {
-        if self.phase != Phase::Playing || (self.out & bit(slot)) != 0 {
-            return Aim::Idle;
+    pub fn goal(&self, world: &World, slot: usize) -> Goal {
+        match self.phase {
+            // Spread out before it starts.
+            Phase::Countdown => return Goal::Avoid(0xff),
+            Phase::Playing if self.out & bit(slot) == 0 => {}
+            _ => return Goal::Wander,
         }
         let marked = self.marked & bit(slot) != 0;
         match self.mode {
-            Mode::King if marked => Aim::Hold,
-            Mode::King => match slots(self.marked).next() {
-                Some(king) => Aim::Chase(king),
-                None if on_roof(&world.cars[slot]) => Aim::Hold,
-                None => Aim::Reach(Vec3::new(0.0, ROOF_Y, 0.0)),
-            },
-            _ if marked => {
-                let here = world.cars[slot].pos;
-                // Another deck is a long drive away.
-                let far = |i: &usize| {
-                    let d = world.cars[*i].pos - here;
-                    Vec3::new(d.x, d.y * 8.0, d.z).length_squared()
-                };
-                slots(!self.marked & !self.out)
-                    .filter(|&i| i != slot && world.cars[i].active)
-                    .min_by(|a, b| far(a).total_cmp(&far(b)))
-                    .map_or(Aim::Idle, Aim::Chase)
-            }
-            _ => self.exit_at().map_or(Aim::Flee, Aim::Reach),
+            Mode::King if marked => Goal::Hold(0xff),
+            Mode::King if self.marked != 0 => Goal::Catch(self.marked),
+            Mode::King if on_roof(&world.cars[slot]) => Goal::Hold(0xff),
+            Mode::King => Goal::Go(ROOF),
+            _ if marked => Goal::Catch(!self.marked & !self.out),
+            _ => self.exit_at().map_or(Goal::Avoid(self.marked), Goal::Go),
         }
     }
 
@@ -327,7 +307,7 @@ impl Match {
     fn infect(&mut self, world: &World, present: u8, joined: u8) -> bool {
         for i in slots(joined) {
             self.marked |= bit(i);
-            self.rules.immune[i] = IMMUNITY_TICKS as u8;
+            self.rules.immune[i] = IMMUNITY_TICKS as u16;
         }
         if self.marked == 0 {
             self.marked = pick(world.tick, present);
@@ -341,7 +321,7 @@ impl Match {
             });
             if let Some(i) = toucher {
                 self.marked |= bit(victim);
-                self.rules.immune[victim] = IMMUNITY_TICKS as u8;
+                self.rules.immune[victim] = IMMUNITY_TICKS as u16;
                 self.award(i, INFECTION_POINTS);
             }
         }
@@ -368,7 +348,7 @@ impl Match {
         if heir != 0 {
             self.marked = pick(world.tick, heir);
             for i in slots(self.marked) {
-                self.rules.immune[i] = CROWN_TICKS as u8;
+                self.rules.immune[i] = CROWN_TICKS as u16;
             }
         }
         self.tick_points(self.marked);
@@ -387,9 +367,10 @@ impl Match {
             }
             self.marked = pick(world.tick, free);
         }
-        if self.exit == 0 && self.ticks_left <= EXIT_TICKS {
-            let drawn = pick(world.tick, (1 << EXITS.len()) - 1);
-            self.exit = drawn.trailing_zeros() as u8 + 1;
+        if (1..=EXIT_TICKS).contains(&self.ticks_left) && self.ticks_left.is_multiple_of(EXIT_EVERY)
+        {
+            let shut = (1u8 << EXITS.len()) - 1 & !((1u8 << self.exit) >> 1);
+            self.exit = pick(world.tick, shut).trailing_zeros() as u8 + 1;
         }
 
         // Only those who are cops at tick start arrest: no chains within a tick.
@@ -720,11 +701,14 @@ mod tests {
         let (mut m, mut w) = start(Mode::King, &[0, 1]);
         run(&mut m, &mut w, TICK_HZ);
         assert_eq!((m.marked, m.scores), (0, [0; MAX_CARS]));
-        assert_eq!(m.aim(&w, 1), Aim::Reach(Vec3::new(0.0, ROOF_Y, 0.0)));
+        assert_eq!(m.goal(&w, 1), Goal::Go(ROOF));
         lift(&mut w, 1);
         run(&mut m, &mut w, TICK_HZ);
         assert_eq!((m.marked, m.scores[1]), (0b10, 1));
-        assert_eq!((m.aim(&w, 0), m.aim(&w, 1)), (Aim::Chase(1), Aim::Hold));
+        assert_eq!(
+            (m.goal(&w, 0), m.goal(&w, 1)),
+            (Goal::Catch(0b10), Goal::Hold(0xff))
+        );
         lift(&mut w, 0);
         run(&mut m, &mut w, 1);
         assert_eq!(m.marked, 0b10, "being there is not enough");
@@ -769,8 +753,8 @@ mod tests {
     }
 
     #[test]
-    fn cops_are_about_a_third_and_at_least_one() {
-        for (n, cops) in [(2, 1), (4, 1), (5, 2), (8, 3)] {
+    fn one_in_four_is_a_cop_and_at_least_one() {
+        for (n, cops) in [(2, 1), (4, 1), (7, 1), (8, 2)] {
             let all: std::vec::Vec<usize> = (0..n).collect();
             let (m, _) = start(Mode::Escape, &all);
             assert_eq!(m.marked.count_ones(), cops, "{n} players");
@@ -801,7 +785,7 @@ mod tests {
         assert_eq!((m.marked, m.arrest[1]), (0b011, 0));
         assert_eq!(m.scores[0], before + 20);
         assert_eq!(m.phase, Phase::Playing);
-        assert_eq!(m.aim(&w, 1), Aim::Chase(2));
+        assert_eq!(m.goal(&w, 1), Goal::Catch(!0b011));
     }
 
     #[test]
@@ -822,11 +806,11 @@ mod tests {
         w.cars[1].pos = EXITS[1] + Vec3::Y * 0.5;
         let shut = m.ticks_left - EXIT_TICKS - 1;
         run(&mut m, &mut w, shut);
-        assert_eq!((m.exit, m.out, m.aim(&w, 1)), (0, 0, Aim::Flee));
+        assert_eq!((m.exit, m.out, m.goal(&w, 1)), (0, 0, Goal::Avoid(1)));
         w.cars[1].pos.z = -5.0;
         run(&mut m, &mut w, 1);
         let exit = m.exit_at().expect("open");
-        assert_eq!(m.aim(&w, 1), Aim::Reach(exit));
+        assert_eq!(m.goal(&w, 1), Goal::Go(exit));
         // A cop in the zone does not count, nor does a robber on the deck above.
         w.cars[0].pos = exit + Vec3::Y * 0.5;
         w.cars[1].pos = exit + Vec3::Y * (STOREY + 0.5);

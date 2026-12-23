@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use bytes::Bytes;
+use sim::mode::Mode;
 use sim::{MAX_CARS, TICK_HZ};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
@@ -43,26 +44,26 @@ impl Hub {
         })
     }
 
-    /// Seats a player in the fullest room with space, else in a new room. `None`: server full.
+    /// Seats a player in the fullest room of this mode with space, else in a new room. `None`: server full.
     /// Must run inside a tokio runtime.
-    pub fn join(self: &Arc<Self>, out: mpsc::Sender<Bytes>) -> Option<Seat> {
+    pub fn join(self: &Arc<Self>, mode: Mode, out: mpsc::Sender<Bytes>) -> Option<Seat> {
         let mut rooms = lock(&self.rooms);
         let open = rooms
             .iter()
             .map(|(id, room)| {
                 let mut seats = lock(room);
                 seats.purge();
-                (seats.len(), *id, room)
+                (seats.len(), seats.game.mode, *id, room)
             })
-            .filter(|(len, ..)| *len < MAX_CARS)
+            .filter(|(len, plays, ..)| *len < MAX_CARS && *plays == mode)
             .max_by_key(|(len, ..)| *len)
-            .map(|(_, id, room)| (id, Arc::clone(room)));
+            .map(|(.., id, room)| (id, Arc::clone(room)));
         let (room_id, room, is_new) = match open {
             Some((id, room)) => (id, room, false),
             None if rooms.len() < self.max_rooms => {
                 let mut next = lock(&self.next_id);
                 *next += 1;
-                (*next, Arc::new(Mutex::new(Room::new())), true)
+                (*next, Arc::new(Mutex::new(Room::new(mode))), true)
             }
             None => return None,
         };
@@ -144,11 +145,31 @@ mod tests {
     use tokio::sync::mpsc;
     use tokio::time::sleep;
 
+    use sim::mode::Mode;
+
     use super::{Hub, Seat, lock};
 
-    fn join(hub: &Arc<Hub>) -> Option<(Seat, mpsc::Receiver<bytes::Bytes>)> {
+    type Joined = Option<(Seat, mpsc::Receiver<bytes::Bytes>)>;
+
+    fn join(hub: &Arc<Hub>) -> Joined {
+        join_mode(hub, Mode::Infected)
+    }
+
+    fn join_mode(hub: &Arc<Hub>, mode: Mode) -> Joined {
         let (tx, rx) = mpsc::channel(8);
-        Some((hub.join(tx)?, rx))
+        Some((hub.join(mode, tx)?, rx))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn each_mode_has_its_own_rooms() {
+        let hub = Hub::new(2);
+        let (infected, _a) = join(&hub).unwrap();
+        let (king, _b) = join_mode(&hub, Mode::King).unwrap();
+        assert_ne!(infected.room_id, king.room_id);
+        assert_eq!(lock(&king.room).game.mode, Mode::King);
+        let (second, _c) = join_mode(&hub, Mode::King).unwrap();
+        assert_eq!(second.room_id, king.room_id);
+        assert!(join_mode(&hub, Mode::Escape).is_none(), "no room is left");
     }
 
     #[tokio::test(start_paused = true)]

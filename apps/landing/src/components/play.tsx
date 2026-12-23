@@ -104,7 +104,7 @@ export function Play({ base, server }: Props) {
           <div className="play-actions">
             <Button asChild size="lg">
               <a href={gameUrl(base, "solo")} data-play="solo">
-                Drive solo
+                Play solo
               </a>
             </Button>
             {online.value ? (
@@ -123,10 +123,12 @@ export function Play({ base, server }: Props) {
             {online.value === null ? (
               <Status status="neutral">Looking for a game server</Status>
             ) : online.value ? (
-              <Status status="success">Game server is up. A match starts with two drivers.</Status>
+              <Status status="success">
+                Game server is up. An online match starts with two drivers.
+              </Status>
             ) : (
               <Status status="neutral">
-                No game server here right now. Solo works without one.
+                No game server here right now. Solo play works without one.
               </Status>
             )}
             {touchOnly.value && (

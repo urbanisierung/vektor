@@ -1,4 +1,14 @@
-import { type Sim, Match, MAX_CARS, PARTS, Phase, Tel, TELEMETRY_STRIDE } from "@vektor/sim-wasm";
+import {
+  type Sim,
+  Match,
+  MATCH_LEN,
+  MAX_CARS,
+  Mode,
+  PARTS,
+  Phase,
+  Tel,
+  TELEMETRY_STRIDE,
+} from "@vektor/sim-wasm";
 import { expect, test } from "vite-plus/test";
 import { createHud } from "./hud";
 import { ui } from "./ui";
@@ -12,6 +22,7 @@ class Node {
   className = "";
   innerHTML = "";
   hidden = false;
+  dataset: Record<string, string> = {};
   style: Record<string, string> = {};
   classList = { toggle: () => false };
   ownerDocument = { createElement: () => new Node() };
@@ -47,12 +58,14 @@ function setup() {
   );
   const el = root.children[0]!;
   const sim = {
-    match: new Uint32Array(12),
+    match: new Uint32Array(MATCH_LEN),
     telemetry: new Float32Array(MAX_CARS * TELEMETRY_STRIDE),
     transforms: new Float32Array(MAX_CARS * PARTS * 16),
     names: new Uint8Array(MAX_CARS * 16),
     namesRevision: 0,
     localSlot: 0,
+    exits: new Float32Array([-29.5, 0, -12, 29.5, 0, 12, 0, 0, -19.5]),
+    opponents: 0,
   };
   const camera = { position: [0, 5, 10], target: [0, 0, 0], fov: 1 };
   const car = (slot: number, here: boolean) => {
@@ -153,4 +166,78 @@ test("the notice of the online connection is shown as it changes", () => {
   ui.notice = "";
   h.update();
   expect(h.at(".notice").textContent).toBe("");
+});
+
+test("a solo match against AI cars is shown like an online one", () => {
+  const h = setup();
+  h.sim.match[Match.online] = 0;
+  h.sim.opponents = 1;
+  h.sim.match[Match.marked] = 1 << 1;
+  h.update();
+  expect(h.at(".players").hidden).toBe(false);
+  expect(h.at(".time").hidden).toBe(false);
+  expect(h.at(".status").textContent).toBe("Stay clean");
+  h.sim.match[Match.marked] = 0b11;
+  h.update();
+  expect(h.feed()).toContain("You are infected");
+});
+
+test("a solo match started over puts nothing in the feed", () => {
+  const h = setup();
+  h.sim.match[Match.online] = 0;
+  h.sim.opponents = 2;
+  h.car(2, true);
+  h.update();
+  // Other cars, another one infected, and no step in between that would show the lobby.
+  ui.restarts++;
+  h.car(2, false);
+  h.car(3, true);
+  h.sim.match[Match.marked] = 1 << 3;
+  h.sim.match[Match.phase] = Phase.countdown;
+  h.update();
+  expect(h.feed()).toEqual([]);
+});
+
+test("King of the Roof: the goal, the tag and the crown in the feed", () => {
+  const h = setup();
+  h.sim.match[Match.mode] = Mode.king;
+  h.update();
+  expect(h.at(".status").textContent).toBe("Get to the roof");
+  const goal = h.at(".marks").children[MAX_CARS]!;
+  expect(goal.hidden).toBe(false);
+  expect(goal.texts()).toEqual(["Roof 20 m"]);
+  h.sim.match[Match.marked] = 0b10;
+  h.update();
+  expect(h.at(".status").textContent).toBe("Take the crown");
+  expect(goal.hidden).toBe(true);
+  expect(h.feed()).toContain("Blue takes the crown");
+  expect(h.at(".players").children[1]!.children[2]!.textContent).toBe("King");
+  h.sim.match[Match.marked] = 0b01;
+  h.update();
+  expect(h.at(".status").textContent).toBe("Hold the roof");
+  expect(h.feed()).toContain("You take the crown");
+});
+
+test("Escape: the open exit, the arrest meter and who got away", () => {
+  const h = setup();
+  h.sim.match[Match.mode] = Mode.escape;
+  h.sim.match[Match.marked] = 0b10;
+  h.sim.match[Match.arrest] = 40;
+  h.update();
+  expect(h.at(".status").textContent).toBe("Dodge the cops until an exit opens");
+  expect(h.at(".arrest").hidden).toBe(false);
+  expect(h.at(".arrest > i").style["transform"]).toBe("scaleX(0.4)");
+  h.sim.match[Match.exit] = 2;
+  h.sim.match[Match.arrest] = 0;
+  h.update();
+  expect(h.at(".arrest").hidden).toBe(true);
+  expect(h.at(".status").textContent).toBe("Get to exit 2");
+  expect(h.at(".marks").children[MAX_CARS]!.texts()).toEqual(["Exit 2 30 m"]);
+  h.sim.match[Match.out] = 1;
+  h.update();
+  expect(h.at(".status").textContent).toBe("You got away");
+  expect(h.feed()).toContain("You got away");
+  h.sim.match[Match.phase] = Phase.results;
+  h.update();
+  expect(h.at(".results h2").textContent).toBe("1 got away");
 });

@@ -4,6 +4,7 @@
 
 use crate::{
     MAX_CARS,
+    bot::{self, Bots, Skill},
     car::Car,
     input::Input,
     level::Level,
@@ -138,6 +139,9 @@ pub struct Client {
     pub names: [[u8; 16]; MAX_CARS],
     /// Rises when `names` changes.
     pub names_revision: u32,
+    /// Computer drivers of the offline match, 0 for free drive.
+    opponents: usize,
+    bots: Bots,
     prev: [Car; MAX_CARS],
     off: [Offset; MAX_CARS],
     prev_off: [Offset; MAX_CARS],
@@ -157,6 +161,8 @@ impl Client {
         let mut world = World::new(Level::deck9());
         world.spawn(0);
         Self {
+            opponents: 0,
+            bots: Bots::new(&world, Skill::default()),
             prev: world.cars,
             world,
             game: Match::default(),
@@ -213,7 +219,51 @@ impl Client {
     fn tick(&mut self) {
         self.prev = self.world.cars;
         self.inputs[self.slot] = self.ring[self.world.tick.wrapping_add(1) as usize % RING];
+        if self.opponents > 0 {
+            for slot in (0..MAX_CARS).filter(|s| *s != self.slot) {
+                if self.world.cars[slot].active {
+                    let goal = self.game.goal(&self.world, slot);
+                    self.inputs[slot] = self.bots.drive(&self.world, slot, goal);
+                }
+            }
+        }
         self.world.step(&self.inputs);
+        if self.opponents > 0 {
+            self.game.step(&self.world);
+        }
+    }
+
+    /// Starts a new offline match against `count` computer drivers, or free drive with 0. `seed`
+    /// decides who is infected first and how they drive. Ignored while online.
+    pub fn set_opponents(&mut self, count: usize, skill: Skill, seed: u32) {
+        if self.online {
+            return;
+        }
+        self.opponents = count.min(MAX_CARS - 1);
+        self.bots.restart(skill);
+        self.game = Match::new(self.mode);
+        self.world.tick = seed;
+        let mut names = [[0; 16]; MAX_CARS];
+        (0..MAX_CARS).for_each(|slot| self.world.despawn(slot));
+        self.world.spawn(self.slot);
+        for slot in (0..MAX_CARS)
+            .filter(|s| *s != self.slot)
+            .take(self.opponents)
+        {
+            self.world.spawn(slot);
+            names[slot] = bot::NAMES[slot];
+        }
+        self.set_names(names);
+        self.inputs = [Input::default(); MAX_CARS];
+        self.ring = [Input::default(); RING];
+        self.off = [Offset::ZERO; MAX_CARS];
+        self.prev_off = self.off;
+        self.prev = self.world.cars;
+    }
+
+    /// Computer drivers in the match; none online.
+    pub fn opponents(&self) -> usize {
+        self.opponents
     }
 
     /// Multiply the frame time with this: it keeps the inputs arriving just in time.
@@ -229,6 +279,7 @@ impl Client {
     /// lost; a new session starts with the next `transmit`.
     pub fn disconnect(&mut self) {
         self.online = false;
+        self.opponents = 0;
         self.game = Match::new(self.mode);
         self.session = Session::new(self.now);
         self.set_names([[0; 16]; MAX_CARS]);
@@ -336,6 +387,7 @@ impl Client {
             // Without a pong we do not know where to jump to.
             if s.pongs > 0 && snap.cars[slot].active {
                 self.online = true;
+                self.opponents = 0;
                 self.slot = slot;
                 let lead = lead.saturating_add(round(self.session.err));
                 self.jump(snap, lead);
@@ -500,7 +552,7 @@ mod tests {
     extern crate std;
 
     use super::*;
-    use crate::protocol::MAX_PACKET;
+    use crate::{mode::Phase, protocol::MAX_PACKET};
     use std::{collections::BTreeMap, vec, vec::Vec};
 
     const ME: usize = 2;
@@ -1149,5 +1201,27 @@ mod tests {
             tick: 0,
         }));
         assert!(hello(c, b'b'));
+    }
+
+    #[test]
+    fn a_solo_match_runs_until_a_server_takes_over() {
+        let mut c = Client::new();
+        c.set_opponents(3, Skill::Normal, 7);
+        assert_eq!(c.opponents(), 3);
+        assert_eq!(c.world.cars.iter().filter(|c| c.active).count(), 4);
+        assert!(c.names[0] == [0; 16] && c.names[1] != [0; 16]);
+        for _ in 0..crate::mode::COUNTDOWN_TICKS + 60 {
+            c.step(Input::default());
+        }
+        assert_eq!(c.game.phase, Phase::Playing);
+        assert_ne!(c.game.marked, 0);
+        assert!(c.world.cars[1..4].iter().any(|c| c.vel.length() > 3.0));
+        c.set_opponents(0, Skill::Normal, 7);
+        c.step(Input::default());
+        assert_eq!((c.game, c.names), (Match::default(), [[0; 16]; MAX_CARS]));
+        assert_eq!(c.world.cars.iter().filter(|c| c.active).count(), 1);
+        c.set_opponents(7, Skill::Hard, 7);
+        c.disconnect();
+        assert_eq!(c.opponents(), 0);
     }
 }
