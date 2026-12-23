@@ -20,12 +20,13 @@ import { WHERE } from "./where";
 const { placed, stands, problems, rooms } = layout(sources());
 const room = (p: Placed): Room => rooms.get(p.area)!;
 const blockOf = (p: Placed): Block => room(p).blocks.find((b) => b.id === p.id)!;
+const furnished = (p: Placed) => STAGE[p.area]?.find((f) => `${p.area}/${f.name}` === p.id)?.rule;
 const softly = ({ id }: Block): boolean => WHERE[id]?.some((r) => r.soft) ?? false;
 const props = placed.filter((p) => p.prop);
 
 it("is what the page reads: after a change run `node scripts/place.mjs`", () => {
   expect(PLACES.split("\n")).toEqual(write(placed, stands).split("\n"));
-  expect(PLACES.length).toBeLessThan(60_000);
+  expect(PLACES.length).toBeLessThan(100_000);
   const { rows } = read(PLACES);
   rows.forEach(({ id, matrix }, i) => {
     expect(id).toBe(placed[i]!.id);
@@ -123,7 +124,7 @@ describe("layout", () => {
       const back = scale(b.surface!.n, -1);
       const { p: foot, n } = b.surface!;
       const start = [0, 1, 2].map((k) => foot[k]! + n[k]! * 0.004) as unknown as V3;
-      const deep = WHERE[p.id]?.[0]?.uneven ?? 0.02;
+      const deep = (WHERE[p.id]?.[0] ?? furnished(p))?.uneven ?? 0.02;
       const hit = firstHit(room(p), start, back, 1, b);
       expect(hit?.far ?? Infinity, `${p.id} on ${b.on}`).toBeLessThan(deep + 0.005);
       if (softly(b)) continue;

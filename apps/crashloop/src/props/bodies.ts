@@ -9,6 +9,8 @@ import type { Flat } from "./placed";
 import { seeded } from "./random";
 import { BACK_WALLS } from "./paper/backwalls";
 import { HANGINGS } from "./paper/hangings";
+import { GROUND_ART } from "./paper/ground";
+import { GROUND_BOARDS } from "./paper/ground-boards";
 import { NOTICE_BOARDS } from "./paper/noticeboards";
 import { AMBIENT } from "./paper/screens";
 import { WORK_BOARDS } from "./paper/workboards";
@@ -193,7 +195,7 @@ export function bodyOf(prop: Prop, look: Look): Body {
 }
 
 const WORK = { face: "screen", drawings: DESK_SCREENS, glow: SCREEN.glow };
-const WHITE = { face: "board", drawings: WORK_BOARDS, glow: undefined };
+const WHITE = { face: "board", drawings: { ...WORK_BOARDS, ...GROUND_BOARDS }, glow: undefined };
 /** The furniture that would be dark or blank without a drawing of its own. */
 const FILLED: Readonly<Record<string, typeof WORK | typeof WHITE>> = {
   monitor: WORK,
@@ -204,7 +206,15 @@ const FILLED: Readonly<Record<string, typeof WORK | typeof WHITE>> = {
 };
 
 /** For the "television", for a "pane" on a monitor and a "sheet" on a board that the room has. */
-const ANY = { ...AMBIENT, ...DESK_SCREENS, ...WORK_BOARDS, ...NOTICE_BOARDS, ...HANGINGS, ...BACK_WALLS };
+const ANY = {
+  ...AMBIENT,
+  ...DESK_SCREENS,
+  ...WORK_BOARDS,
+  ...NOTICE_BOARDS,
+  ...HANGINGS,
+  ...GROUND_ART,
+  ...BACK_WALLS,
+};
 
 export function furnishingBody({
   model,
