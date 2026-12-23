@@ -1,6 +1,7 @@
 /** The page's side: starts the worker, keeps the view, and hands out its terminals. */
 import type { Terminal, TerminalIo } from "@vektor/cluster";
 import type { TerminalId } from "@vektor/incidents";
+import type { Traffic } from "../machines/traffic";
 import type { FromWorker, Port, ToWorker } from "./protocol";
 import { type ClusterView, createView } from "./view";
 
@@ -10,6 +11,8 @@ export interface ClusterClient {
   readonly ready: Promise<void>;
   /** 0..1, how much of kubectl is here. Commands wait for it by themselves. */
   readonly progress: number;
+  /** Calls back about once a second, while the cluster runs. Returns the way to stop it. */
+  onTraffic(listener: (traffic: Traffic) => void): () => void;
   pause(paused: boolean): void;
   /** Skips time. */
   advance(seconds: number): void;
@@ -30,6 +33,7 @@ export function createClient(port: Port<ToWorker, FromWorker>, seed?: number): C
   const runs = new Map<number, { io: TerminalIo | undefined; done(code: number): void }>();
   const asks = new Map<number, (words: string[]) => void>();
   const ready = Promise.withResolvers<void>();
+  const watchers = new Set<(traffic: Traffic) => void>();
   let progress = 0;
   let numbers = 0;
 
@@ -45,6 +49,9 @@ export function createClient(port: Port<ToWorker, FromWorker>, seed?: number): C
         return;
       case "changes":
         return view.take(message);
+      case "traffic":
+        for (const watcher of watchers) watcher(message.traffic);
+        return;
       case "prompt": {
         const remote = remotes.get(message.terminal);
         if (remote) remote.prompt = message.prompt;
@@ -112,6 +119,10 @@ export function createClient(port: Port<ToWorker, FromWorker>, seed?: number): C
     ready: ready.promise,
     get progress() {
       return progress;
+    },
+    onTraffic(listener) {
+      watchers.add(listener);
+      return () => watchers.delete(listener);
     },
     pause: (paused) => send({ type: "pause", paused }),
     advance: (seconds) => send({ type: "advance", seconds }),

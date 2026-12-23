@@ -149,6 +149,7 @@ export function createCluster({ seed = 1, apps, manifests }: ClusterOptions): Cl
     changes: (revision) => store.changed(revision),
 
     dial: (from, host, port, message) => network.dial(from, host, port, message),
+    hops: () => network.hops(),
     exec(pod, container, argv, stdin) {
       const { kind, namespace, name } = parseRef(objects, pod);
       const found = store.get(kind.singular, namespace, name);

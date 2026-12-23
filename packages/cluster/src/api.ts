@@ -53,6 +53,8 @@ export interface Cluster {
 
   /** Opens a connection as a pod, or from outside the cluster (null). DNS, Services, NetworkPolicy apply. */
   dial(from: Ref | null, host: string, port: number, message: Message): Reply;
+  /** Connections since the last call, at most the newest `MAX_HOPS`. For the 3D world. */
+  hops(): Hop[];
   /** Runs a program in a container, without a shell. The first container without `container`. */
   exec(pod: Ref, container: string | undefined, argv: readonly string[], stdin: string): Output;
   /** The log of a container; `previous` is the one before the last restart. */
@@ -64,6 +66,25 @@ export interface Output {
   stdout: string;
   stderr: string;
 }
+
+/** A connection that somebody opened, in the order of opening. */
+export interface Hop {
+  /** A pod, or null for somebody outside the cluster. */
+  from: Ref | null;
+  host: string;
+  port: number;
+  protocol: string;
+  /** The Service, or the Ingress for a request from outside, that it went through. */
+  via: Ref | null;
+  /** The pod that it reached; null when it reached none. */
+  to: Ref | null;
+  /** 0: opened by itself. 1: opened while the last one of depth 0 was answered, and so on. */
+  depth: number;
+  /** As in `Reply`, 0 without an answer. */
+  status: number;
+  error?: Extract<Reply, { error: string }>["error"];
+}
+export const MAX_HOPS = 1000;
 
 /** What goes over a connection: HTTP, or the protocol of that system ("sql", "redis", "amqp"). */
 export interface Message {
