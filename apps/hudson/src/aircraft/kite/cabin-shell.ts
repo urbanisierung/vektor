@@ -70,6 +70,9 @@ function surrounds(trim: Mesher): void {
     );
     return [x, k === 1 || k === -1 ? last[1] : y, last[2] + 0.006];
   });
+  // Its feet go down behind the glare shield.
+  const [x0, y0, z0] = pillar[0]!;
+  pillar.unshift(wall(1, y0 - 0.1, z0 - 0.02, 0.06), [x0, y0 - 0.03, z0 - 0.008]);
   trim.pipe(
     [...pillar, ...header.slice(1, -1), ...pillar.map(([x, y, z]): V3 => [-x, y, z]).toReversed()],
     0.024,
@@ -104,13 +107,16 @@ const section =
     return [s * Math.max(0.02, sideAt(z, y) - 0.02), y, z];
   };
 
+/** Ahead of the pillars' feet and above the glare shield the lining would end in points. */
+const overShield: Cut = ([, y, z]) => Math.max(z + 0.94, PANEL.shield.y - 0.03 - y);
+
 export function buildShell(build: Build, m: Materials): void {
   const keep = noWindows.map((w) => beyond(w, 0.02));
   const lining = (material: Materials["cloth"], low: number, high: number): void => {
     build.skin(material).patch(headliner, steps(FRONT, AFT, 62), steps(0, 1, 52), {
       offset: -LINING,
       inward: true,
-      keep: [...keep, (p) => p[1] - low, (p) => high - p[1]],
+      keep: [...keep, (p) => p[1] - low, (p) => high - p[1], overShield],
     });
   };
   lining(m.cloth, 0.12, 2);
@@ -194,7 +200,31 @@ function glareShield(build: Build, m: Materials): void {
     y - 0.012 - 0.03 * s ** 10,
     lip(s),
   ];
-  roll.pipe(steps(-1, 1, 30).map(edgeAt), 0.0135, 8);
+  // At the ends the leather rolls down and closes.
+  const turnedDown = (side: number): V3[] => {
+    const [x, h, z] = edgeAt(side);
+    return [
+      [x + side * 0.008, h - 0.008, z - 0.006],
+      [x + side * 0.011, h - 0.026, z - 0.018],
+      [x + side * 0.008, h - 0.07, z - 0.04],
+    ];
+  };
+  roll.pipe(
+    [...turnedDown(-1).toReversed(), ...steps(-1, 1, 30).map(edgeAt), ...turnedDown(1)],
+    0.0135,
+    10,
+  );
+  for (const side of [-1, 1])
+    build.skin(m.hide).patch(
+      (t, u) => {
+        const [x, h, z] = at(side, t);
+        const a = (u * Math.PI) / 2;
+        return [x + side * 0.016 * Math.sin(a), h - 0.05 * (1 - Math.cos(a)), z];
+      },
+      steps(0, 1, 12),
+      steps(0, 1, 6),
+      { inward: side > 0 },
+    );
   // Its stitches, two rows of them.
   const thread = build.mesh(m.stitch);
   for (let i = 0; i < 74; i++) {
