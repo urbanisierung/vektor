@@ -49,7 +49,7 @@ export function buildBody(kit: Kit): void {
   const ss = steps(NOSE, TAIL, 64);
   // Finer in the middle of the sides, where the square section runs fastest.
   const flank = [0.235, 0.243, 0.25, 0.257, 0.265];
-  const ts = [...steps(0, 1, 34), ...flank, ...flank.map((t) => 1 - t)].toSorted((a, b) => a - b);
+  const ts = [...steps(0, 1, 32), ...flank, ...flank.map((t) => 1 - t)].toSorted((a, b) => a - b);
   const open = cached((p) => Math.min(...noWindows.map((w) => w(p))) - 0.02);
   const oil = cached(OILY);
   const once = held(hull);
