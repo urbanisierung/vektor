@@ -1,6 +1,6 @@
 /** Day, night and power saving, and the alarm on top: what the lamps, the sun and the strobes do. */
-import { LightKind, type Rgb } from "@vektor/engine";
-import { ALWAYS, CEILING, DARK, type Kit, type Lamp, NIGHT } from "./kit";
+import { LIGHT_FLOATS, LightKind, type Rgb } from "@vektor/engine";
+import { ALWAYS, CEILING, DARK, type Kit, NIGHT } from "./kit";
 import type { Part } from "./places/design";
 import { AREAS } from "./plan";
 
@@ -44,6 +44,8 @@ const AIR: Readonly<Record<Mood, Air>> = {
 };
 /** Eleven in the morning, from the front and the right. */
 const SUN: Rgb = [0.46, 0.55, 0.7];
+/** Strobes that shine at the same time. */
+const STROBES = 4;
 /** Turns of a strobe per second. */
 const TURN = 0.8;
 
@@ -67,21 +69,23 @@ export interface Moods extends Part {
 export function createMoods(kit: Kit): Moods {
   const { engine } = kit;
   const { environment } = engine;
-  // A strobe for each place, high on a wall.
-  const strobes: { lamp: Lamp; phase: number }[] = [];
-  const spots = AREAS.filter((a) => !a.open && a.id !== "stairs");
-  const red = kit.materials.paintRed;
-  spots.forEach((a, i) => {
-    const room = AREAS.indexOf(a);
+  // A strobe for each place, high on a wall. The nearest few share the lights.
+  const strobes: Rgb[] = [];
+  AREAS.forEach((a, room) => {
+    if (a.open || a.id === "stairs") return;
     const at: Rgb = [a.max[0] - 0.09, a.max[1] - 0.42, a.max[2] - 0.7];
+    const { plasticGrey, paintRed } = kit.materials;
     kit
-      .mesh(kit.materials.plasticGrey, room, false)
+      .mesh(plasticGrey, room, false)
       .box([at[0] + 0.055, at[1], at[2]], [0.035, 0.07, 0.07], 0.01);
-    kit.mesh(red, room, false).box(at, [0.045, 0.05, 0.05], 0.03);
-    const lamp = kit.lamp(
+    kit.mesh(paintRed, room, false).box(at, [0.045, 0.05, 0.05], 0.03);
+    strobes.push([at[0] - 0.08, at[1], at[2]]);
+  });
+  const pool = Array.from({ length: STROBES }, () =>
+    kit.lamp(
       {
         kind: LightKind.spot,
-        position: [at[0] - 0.08, at[1], at[2]],
+        position: strobes[0]!,
         direction: [-1, 0, 0],
         color: [70, 2.2, 1.1],
         range: 13,
@@ -89,10 +93,30 @@ export function createMoods(kit: Kit): Moods {
         inner: 0.3,
       },
       ALWAYS,
-    );
-    strobes.push({ lamp, phase: i * 1.7 });
-  });
-  const own = new Set(strobes.map((s) => s.lamp));
+    ),
+  );
+  const own = new Set(pool);
+  const nearest = new Int32Array(STROBES);
+  /** The strobes next to the camera, nearest first. */
+  const choose = (): void => {
+    const { position } = engine.camera;
+    nearest.fill(-1);
+    const far = (i: number): number => {
+      const s = strobes[i]!;
+      // Another floor is far away.
+      return Math.hypot(s[0] - position[0]!, 3 * (s[1] - position[1]!), s[2] - position[2]!);
+    };
+    for (let i = 0; i < strobes.length; i++) {
+      let candidate = i;
+      for (let k = 0; k < STROBES; k++) {
+        const held = nearest[k]!;
+        if (held >= 0 && far(held) <= far(candidate)) continue;
+        nearest[k] = candidate;
+        if (held < 0) break;
+        candidate = held;
+      }
+    }
+  };
   let mood: Mood = "day";
   /** Seconds that the alarm still rings. */
   let left = 0;
@@ -142,14 +166,16 @@ export function createMoods(kit: Kit): Moods {
         apply();
         return;
       }
+      choose();
       const { data } = engine.lights;
-      for (let i = 0; i < strobes.length; i++) {
-        const { lamp, phase } = strobes[i]!;
-        const a = time * TURN * 2 * Math.PI + phase;
-        const o = lamp.index * 16 + 8;
-        data[o] = Math.cos(a) * 0.94;
-        data[o + 1] = -0.342;
-        data[o + 2] = Math.sin(a) * 0.94;
+      for (let i = 0; i < STROBES; i++) {
+        const o = pool[i]!.index * LIGHT_FLOATS;
+        const which = nearest[i]!;
+        const a = time * TURN * 2 * Math.PI + which * 1.7;
+        for (let k = 0; k < 3; k++) data[o + k] = strobes[which]![k]!;
+        data[o + 8] = Math.cos(a) * 0.94;
+        data[o + 9] = -0.342;
+        data[o + 10] = Math.sin(a) * 0.94;
       }
     },
   };

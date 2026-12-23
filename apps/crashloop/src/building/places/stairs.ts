@@ -193,7 +193,7 @@ function wallLamp(r: RoomKit, at: V3, yaw: number, tint = COOL, duty = Duty.alwa
     yaw,
   );
   for (const u of [-0.162, 0.162]) f.box(r.m.steel, [u, 0, 0.055], [0.012, 0.065, 0.038], 0.006);
-  shine(r, f.p(0, -0.05, 0.22), { tint, strength: 1, range: 7, outer: 1.45, group }, [
+  shine(r, f.p(0, -0.05, 0.22), { tint, strength: 1.9, range: 8, outer: 1.45, group }, [
     Math.sin(yaw) * 0.45,
     -0.89,
     Math.cos(yaw) * 0.45,

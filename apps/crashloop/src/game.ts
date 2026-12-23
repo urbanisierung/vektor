@@ -24,6 +24,7 @@ import { createOverlay } from "./terminal/overlay";
 import { createScreens } from "./terminal/screens";
 import { Glide, stationAt } from "./terminal/stations";
 import { readControls } from "./walk/controls";
+import { createFeel } from "./walk/feel";
 import { Walk, type WalkSim } from "./walk/walk";
 
 const MOUSE = 0.0022;
@@ -102,6 +103,7 @@ export async function create(
   const stands = createStands(engine);
   const { camera } = engine;
   const follow = eyes(engine, sim);
+  const feel = createFeel(sim.solids, (sim as WalkSim).passable);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
@@ -371,6 +373,8 @@ export async function create(
       }
       follow(look.yaw, look.pitch);
       const { floats } = sim;
+      const { position, target } = camera;
+      camera.roll = feel.apply(dt, floats, look.yaw, look.pitch, position, target, settings.calm);
       if (!atScreen) {
         station = stationAt(camera.position, look.yaw, look.pitch);
         thing = station ? null : thingAt(camera.position, look.yaw, look.pitch, things);

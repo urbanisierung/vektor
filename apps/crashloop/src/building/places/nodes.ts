@@ -630,12 +630,12 @@ export const nodes: Design = {
     // Cold light in the aisles, from the roof frames.
     for (const x of AISLES)
       for (const z of [-17.6, -13.7, -9.9])
-        shine(r, [x, 2.48, z], { tint: BLUE, strength: 0.55, duty: Duty.always, range: 4.5 });
+        shine(r, [x, 2.48, z], { tint: BLUE, strength: 0.95, duty: Duty.always, range: 5.5 });
     // And a blue wash in front of the cooling and at the front.
     for (const x of [-25.4, -17])
       shine(r, [x, 3, -20.6], { tint: BLUE, strength: 0.7, range: 6, outer: 1.2 });
-    shine(r, [-27.9, 4.6, -5.5], { tint: BLUE, strength: 0.9, range: 8 });
-    shine(r, [-14.2, 4.6, -5.5], { tint: BLUE, strength: 0.7, range: 8 });
+    shine(r, [-27.9, 4.6, -5.5], { tint: BLUE, strength: 1.6, range: 10 });
+    shine(r, [-14.2, 4.6, -5.5], { tint: BLUE, strength: 1.4, range: 10 });
     for (const x of [-24, -17.4])
       for (const z of [-17.5, -11.5, -5.5])
         batten(r, [x, 7.7, z], 1.5, false, {

@@ -592,7 +592,7 @@ export const security: Design = {
       [14.1, -5.7, 0.35],
       [17.1, -8.7, 0.2],
     ] as const)
-      panel(r, [x, Y + 3.7, z], { tint: cool, strength: k, range: 7 });
+      panel(r, [x, Y + 3.7, z], { tint: cool, strength: k * 1.3, range: 7 });
     shine(
       r,
       [19.3, Y + 1.9, -4.35],
