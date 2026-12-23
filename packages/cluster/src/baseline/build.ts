@@ -18,6 +18,8 @@ interface Workload {
   account?: string;
   labels?: Record<string, string>;
   priority?: string;
+  /** Tolerates every taint, so it also runs on the control plane. */
+  everywhere?: boolean;
 }
 
 const from = (value: string): object => {
@@ -42,6 +44,7 @@ export function podTemplate(name: string, w: Workload): Manifest["spec"] {
     spec: {
       serviceAccountName: w.account ?? "default",
       ...(w.priority && { priorityClassName: w.priority }),
+      ...(w.everywhere && { tolerations: [{ operator: "Exists" }] }),
       containers: [
         {
           name,
