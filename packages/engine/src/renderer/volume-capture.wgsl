@@ -77,6 +77,7 @@ fn fs(
     discard;
   }
   let seen = materials[which & MATERIAL];
+  let sheet = (which & CUT) != 0u; // not a solid that only fades
   var albedo = seen.base;
   if seen.layer >= 0.0 {
     // The texture's mean colour: a texel here is far wider than any pattern.
@@ -85,12 +86,12 @@ fn fs(
   }
   var n = normalize(normal);
   // A cut card has no inside: either side of it counts as its front.
-  if cut_discard && seen.translucency == 0.0 && dot(away, n) > 0.0 {
+  if sheet && seen.translucency == 0.0 && dot(away, n) > 0.0 {
     n = -n;
   }
   let glow = dot(seen.emissive, vec3f(0.2126, 0.7152, 0.0722));
   return Stored(
-    vec4f(min(albedo, vec3f(0.9)), select(0.0, 1.0, cut_discard || dot(away, n) < 0.0)),
+    vec4f(min(albedo, vec3f(0.9)), select(0.0, 1.0, sheet || dot(away, n) < 0.0)),
     vec4f(oct_encode(n), length(away), glow),
   );
 }

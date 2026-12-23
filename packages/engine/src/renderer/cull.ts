@@ -386,7 +386,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
       copyRejected(encoder, to, at = 0) {
         encoder.copyBufferToBuffer(args, REJECTED_WORD * 4, to, at, 4);
         encoder.copyBufferToBuffer(args, INSTANCE_WORD * 4, to, at + 8, 4);
-          encoder.copyBufferToBuffer(args, (CUT_WORD + INSTANCE_WORD) * 4, to, at + 16, 4);
+        encoder.copyBufferToBuffer(args, (CUT_WORD + INSTANCE_WORD) * 4, to, at + 16, 4);
       },
       destroy() {
         for (const b of [viewBuffer, args, count, visible]) b.destroy();

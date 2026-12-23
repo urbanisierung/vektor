@@ -20,6 +20,7 @@ override cut_discard: bool = false;
 const MATERIAL = 0xffffu;
 const FADE_SHIFT = 16u;
 const FADE_IN = 1u << 24u;
+const CUT = 1u << 28u;
 const MOVES = 1u << 30u;
 // The draw list (cull.ts) and the pieces it names (geometry.ts).
 @group(1) @binding(0) var<storage, read> geometry: array<u32>; // vertices, indices, cluster records

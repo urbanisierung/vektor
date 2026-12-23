@@ -68,9 +68,7 @@ fn sunlight(
 @fragment
 fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // Probe faces have no prepass to cut for them.
-  if cut_discard && !cut_kept(
-    albedo_map, material_sampler, input.uv, input.material, input.clip.xy, 0.0,
-  ) {
+  if !kept_uncut(input) {
     discard;
   }
   material = materials[input.material & MATERIAL];

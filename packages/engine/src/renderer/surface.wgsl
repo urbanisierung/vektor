@@ -246,3 +246,9 @@ fn surface(in: Varying) -> Surface {
   }
   return Surface(base, metallic, n, rough, f0, occlusion, coat_roughness, puddle);
 }
+
+// For passes without a prepass that has cut the pieces already.
+fn kept_uncut(in: Varying) -> bool {
+  return !cut_discard
+    || cut_kept(albedo_map, material_sampler, in.uv, in.material, in.clip.xy, 0.0);
+}

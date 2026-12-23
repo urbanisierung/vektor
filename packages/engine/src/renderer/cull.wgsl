@@ -121,7 +121,9 @@ fn seen(view: u32, piece: vec4u, m: mat4x4f, scale: vec3f) -> bool {
   // The cone holds only under rotation and uniform scale.
   let uniform_scale = largest - min(scale.x, min(scale.y, scale.z)) <= 1e-3 * largest;
   // Cut pieces have two sides.
-  if (piece.z & CUT) != 0u || views[view].cone == 0.0 || !uniform_scale || dot(m[0].xyz, cross(m[1].xyz, m[2].xyz)) <= 0.0 {
+  // What is cut or fades is drawn from both sides.
+  if (piece.z & (CUT | FADE)) != 0u || views[view].cone == 0.0 || !uniform_scale
+    || dot(m[0].xyz, cross(m[1].xyz, m[2].xyz)) <= 0.0 {
     return true;
   }
   let cone = vector(cluster + 4u);
