@@ -291,6 +291,8 @@ export function createGeometry(device: GPUDevice) {
     word: number;
   }
   const meshes: Mesh[] = [];
+  const sources: MeshData[] = []; // by mesh, for impostors
+  const materialDescs: Material[] = [];
   const kinds: Kind[] = [];
   const histories: (() => void)[] = [];
   const spans = new WeakMap<
@@ -424,6 +426,7 @@ export function createGeometry(device: GPUDevice) {
       device.queue.writeBuffer(geometry, clusterAt * 4, records);
       const vertexCount = data.vertices.length / VERTEX_FLOATS;
       meshes.push({ vertexAt, vertexCount, records, clusterAt, clusterCount: count, min, max });
+      sources[meshes.length - 1] = data;
       return (meshes.length - 1) as MeshId;
     },
 
@@ -487,6 +490,7 @@ export function createGeometry(device: GPUDevice) {
       const sway = m.sway ?? 0;
       // Glass is drawn by passes that know none of this.
       const solid = opacity >= 1;
+      materialDescs.push(m);
       kinds.push({
         opacity,
         sway: solid ? sway : 0,
@@ -527,6 +531,26 @@ export function createGeometry(device: GPUDevice) {
         matrices: history.current,
       });
       return made;
+    },
+
+    /** What `addMesh` was given. */
+    meshOf(mesh: MeshId): MeshData {
+      const data = sources[mesh];
+      if (!data) throw new RangeError("unknown mesh");
+      return data;
+    },
+
+    materialOf(material: MaterialId): Material {
+      const desc = materialDescs[material];
+      if (!desc) throw new RangeError("unknown material");
+      return desc;
+    },
+
+    /** Where the matrices of `transforms` lie, and what was last written. */
+    span(of: Transforms) {
+      const span = spans.get(of);
+      if (!span) throw new RangeError("transforms from another engine");
+      return span;
     },
 
     addBatch(desc: BatchDesc): Batch {
