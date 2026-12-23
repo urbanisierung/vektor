@@ -250,6 +250,7 @@ const hold: Route = async (p) => {
   await step(p, ship(8.7, 0, -0.6), 0.3);
   await push(p, ship(6.7, 0, -0.9), "through the hatch", () => p.f[1]! < 0.6, 300);
   await p.wait(40);
+  if (p.has(Flag.LENS)) return;
   // Past the crates that lead out again.
   await push(p, ship(8.7, 0, -1.4), "past the crates", () => off(p, ship(8.7, 0, -1.4)) < 0.3);
   await push(p, ship(10.4, 0, -0.4), "to the crate", () => off(p, ship(10.4, 0, -0.4)) < 0.3);

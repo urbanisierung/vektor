@@ -56,7 +56,7 @@ const CAMPS: [Camp; 31] = [
     camp(465.0, -85.0, 16.0, &[Lampbearer]),
     camp(505.0, -40.0, 12.0, &[Roller]),
     // The meadows, the canyon and the Burn.
-    camp(200.0, 330.0, 22.0, &[Mower, Mower, Mower]),
+    camp(200.0, 330.0, 22.0, &[Mower, Mower]),
     camp(320.0, 120.0, 18.0, &[Roller, Mower]),
     camp(534.0, 150.0, 8.0, &[CrowScarer, Picker]),
     camp(660.0, 310.0, 16.0, &[Mower, Mower, CrowScarer]),

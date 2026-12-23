@@ -4,7 +4,7 @@
 // Routes are `ROUTES` of src/whole/routes.ts. A route that is a list of parts has the page saved and reloaded between them.
 // Time is virtual: a frame runs when the pilot asks for one, a sixtieth of a second after the last. Drawing is off but for
 // the pictures. `PLAY_UNPAINTED=1` does not paint the surfaces: loads much faster, and turns the
-// hour without baking the sky, for runs that need no pictures. Exits 1 on any page or console error. Needs Playwright, like shot.mjs.
+// hour without baking the sky, for runs that need no pictures. `PLAY_TEXELS=64` paints them coarser, `PLAY_ONE_GO=1` never reloads. Exits 1 on any page or console error. Needs Playwright, like shot.mjs.
 import { existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -100,6 +100,7 @@ function prepare(paint) {
     steps: 0,
     frames: 0,
     take() {
+      if (taken) return;
       now = realNow();
       taken = true;
     },
@@ -205,7 +206,11 @@ const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1);
 async function open(reload) {
   const since = Date.now();
   if (reload) await page.reload({ timeout: 300_000 });
-  else await page.goto(`${server.resolvedUrls.local[0]}?offline&scale=1`, { timeout: 300_000 });
+  else
+    await page.goto(
+      `${server.resolvedUrls.local[0]}?offline&scale=1${process.env.PLAY_TEXELS ? `&texels=${process.env.PLAY_TEXELS}` : ""}`,
+      { timeout: 300_000 },
+    );
   await page
     .locator(".ls-menu button, #fatal:not([hidden])")
     .first()
@@ -254,7 +259,7 @@ try {
   let memory = { said: [], heard: [] };
   let name = wanted;
   for (let part = 0, parts = 1; part < parts; part++) {
-    if (part > 0) {
+    if (part > 0 && !process.env.PLAY_ONE_GO) {
       const before = await state();
       await open(true);
       await page.getByRole("button", { name: "Continue" }).click({ timeout: 120_000 });
@@ -263,7 +268,7 @@ try {
       console.log(`reload: at ${where(before)} before, at ${where(after)} after`);
       if (before.flags !== after.flags) errors.push(`reload: the flags differ after part ${part}`);
     }
-    await page.addScriptTag({ content: code });
+    if (part === 0 || !process.env.PLAY_ONE_GO) await page.addScriptTag({ content: code });
     name ??= existsSync(at("src/whole/routes.ts")) ? "" : "smoke";
     const since = Date.now();
     try {

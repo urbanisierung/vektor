@@ -153,6 +153,9 @@ impl Foe {
     pub(super) fn go_hard(&mut self, now: &Now<'_>, vel: Vec3) -> bool {
         self.vel = vel;
         let want = vel.length() * DT;
+        if self.kind == Kind::Bell && self.leaves_light(now) {
+            self.vel = Vec3::ZERO;
+        }
         self.travel(now) < want * 0.35
     }
 

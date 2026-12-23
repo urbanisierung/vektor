@@ -161,6 +161,14 @@ export function createPilot(host: Host, nav: Nav) {
   const walk = async (x: number, z: number, near = 0.5): Promise<void> => {
     for (let tries = 0; tries < 30; tries++) {
       const way = nav.find(f[0]!, f[2]!, x, z);
+      if (!way) {
+        if (nav.forget()) continue;
+        // On the way down a face: not there yet.
+        if (tries < 25) {
+          await wait(40);
+          continue;
+        }
+      }
       if (!way) throw new Error(`no way from ${pos().map((v) => v.toFixed(1))} to ${x}, ${z}`);
       let i = 0;
       let best = Infinity;

@@ -693,11 +693,11 @@ fn belfry(site: &mut Site<'_>) {
     mass(site, look::WALL, x(-4.0, -3.6), sill, z(-2.8, 2.8));
     mass(site, look::WALL, x(-2.8, 2.8), sill, z(-4.0, -3.6));
     mass(site, look::WALL, x(-2.8, 2.8), sill, z(3.6, 4.0));
-    // The shafts that part each window in two; the eastern one is gone.
-    let shaft = (BELFRY, 42.0);
-    unseen(site, x(-3.95, -3.65), shaft, z(-0.15, 0.15));
-    unseen(site, x(-0.15, 0.15), shaft, z(-3.95, -3.65));
-    unseen(site, x(-0.15, 0.15), shaft, z(3.65, 3.95));
+    // Shafts and what is left of the louvres: nobody, and no camera, gets through. The eastern window has lost both.
+    let boards = (BELFRY, 42.0);
+    unseen(site, x(-3.95, -3.65), boards, z(-2.8, 2.8));
+    unseen(site, x(-2.8, 2.8), boards, z(-3.95, -3.65));
+    unseen(site, x(-2.8, 2.8), boards, z(3.65, 3.95));
     shown(site, look::ROOF, [cx, 43.6, cz], 0.0, [8.8, 5.4, 8.8]);
     let spire = Stand::new(Vec3::new(cx, 43.6, cz), 0.0);
     for (i, side) in [8.6, 5.8, 3.0].into_iter().enumerate() {

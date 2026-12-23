@@ -7,8 +7,12 @@ import { type Pilot, seconds, wrap } from "./pilot";
 
 /** The use key where the story does not take it: near somebody it talks instead. */
 const use = async (p: Pilot, what: string, rest = 40): Promise<void> => {
+  await p.wait(25);
   if (p.host.near()) throw new Error(`${what}: the key goes to "${p.host.near()}"`);
-  if (p.f[Hero.use] === 0) throw new Error(`${what}: nothing to use at ${p.pos()}`);
+  if (p.f[Hero.use] === 0)
+    throw new Error(
+      `${what}: nothing to use at ${p.pos()}, act ${p.act()}, foe ${p.danger()}, lamps ${lampsGiven(p)}`,
+    );
   await p.press(Button.use, rest);
 };
 /** Three mowers in the open meadows: whoever has seen them once goes round. */
@@ -19,6 +23,8 @@ const COURT = [60, -700] as const;
 export const noon: Route = async (p) => {
   const [cx, cz] = COURT;
   const y = p.nav.height(cx, cz);
+  await p.walk(cx - 14.6, cz + 2.6);
+  await p.rest("with the weather watchers");
   await p.walk(cx + 22, cz + 13, 1);
   await duel(p, Hour.noon, "the Leveller");
   await p.walk(cx + 1, cz - 20);
@@ -66,6 +72,8 @@ const leap = async (p: Pilot, x: number, z: number): Promise<void> => {
 export const midnight: Route = async (p) => {
   meadows(p);
   const [cx, cz] = PIT;
+  await p.walk(656, 376);
+  await p.rest("in the mine of the Burn");
   await p.walk(cx + 13, cz - 22, 1);
   await duel(p, Hour.midnight, "the Sinker");
   await p.walk(cx, cz + 10.6);
@@ -97,6 +105,8 @@ export const midnight: Route = async (p) => {
   await p.wait(200);
   await p.must(...shaft(0.2, 11), { y: TOP, most: seconds(40) });
   await p.must(...shaft(0.2, 14));
+  await p.walk(656, 376);
+  await p.rest("in the mine of the Burn");
   p.host.say(`${(p.ticks / 3600).toFixed(1)} min  out of the cistern, ${p.f[Hero.embers]} embers`);
 };
 
@@ -130,7 +140,7 @@ export const tarn: Route = async (p) => {
   await p.lamp(false);
   const weir = frame(176, -462, 0.65);
   await p.walk(...weir(0, 9), 1);
-  await p.must(...weir(0, 5.6), { near: 0.6 });
+  await p.must(...weir(0, 5), { near: 0.35 });
   await use(p, "the lever of the weir");
   p.need("the water goes to the lake", Flag.TARN_TO_LAKE, Flag.READINGS);
 };
@@ -162,11 +172,11 @@ export const road: Route = async (p) => {
 
 const lampsGiven = (p: Pilot): number =>
   Array.from({ length: 10 }, (_, i) => p.has(Flag.LAMPS + i)).filter(Boolean).length;
-/** Lamp posts by `sallow::POSTS`, and a side of each on which nobody stands. */
+/** Lamp posts by `sallow::POSTS`, from the middle of the street. */
 const POSTS = [
   [-62, 1.6],
   [-49.4, -1.6],
-  [-34.3, 4],
+  [-25, 2],
   [-15, -2.6],
   [2.6, 2.4],
   [15.5, -3.6],

@@ -10,8 +10,10 @@ import {
   THINGS_AT,
 } from "@vektor/longshadow-wasm";
 import { WHERE } from "../story/where";
+import * as east from "./east";
 import { at, duel, glide, progress, type Route, thing, visit } from "./moves";
 import { seconds } from "./pilot";
+import * as west from "./west";
 
 export const opening: Route = async (p) => {
   await visit(p, WHERE.bram, "Bram");
@@ -148,11 +150,103 @@ const finish =
     await p.go(WHERE.oda.at[0] - 1.6, WHERE.oda.at[1] + 0.3, { near: 0.6 });
     await p.meet("Oda", says);
     await p.until("the hour strikes", 60, () => p.has(Flag.HOUR_STRUCK));
-    await p.until("the evening", seconds(400), () => p.has(Flag.EVENING));
+    for (let i = 0; i < 40 && !p.has(Flag.EVENING); i++) {
+      for (let t = 0; t < seconds(10) && !p.has(Flag.EVENING); t++) await p.step();
+      await p.host.shot?.(`end-${i}`);
+    }
     p.need("the evening", Flag.EVENING);
   };
 
-export const ROUTES: Readonly<Record<string, Route | readonly Route[]>> = {
+/** The evening world: somebody to talk to at the table, and the light still turns. */
+const evening =
+  (labels: readonly (keyof typeof EVENING)[]): Route =>
+  async (p) => {
+    // Off the open east side of the hall, over the Quarter.
+    await p.steer(9, 0, 120);
+    await glide(p, 60, 10);
+    for (const who of labels) await visit(p, WHERE[who], EVENING[who]);
+    const hour = [Hour.six, Hour.nine, Hour.noon, Hour.dusk, Hour.midnight].find((h) =>
+      p.has(Flag.HOURS + h),
+    );
+    await p.turn(hour!);
+    p.host.say(`${(p.ticks / 3600).toFixed(1)} min  evening, ${p.falls} falls, ${p.bells()} bells`);
+  };
+const EVENING = {
+  odaHome: "Oda Marrel",
+  inesHome: "Ines Marrel",
+  osricHome: "Osric Bunn",
+} as const;
+
+const held: Route = async (p) => {
+  await p.turn(Hour.held);
+  await p.lamp(false);
+};
+const readings =
+  (...done: number[]): Route =>
+  async (p) => {
+    for (let i = 0; i < 5; i++)
+      if (p.has(Flag.READINGS + i) !== done.includes(i))
+        throw new Error(`reading ${i} is ${p.has(Flag.READINGS + i)}`);
+  };
+
+export const ROUTES: Readonly<Record<string, readonly Route[]>> = {
   /** One bell, no preparation. */
-  short: [opening, nine, nineOut, climb, finish("It is time", "put it down")],
+  short: [
+    opening,
+    nine,
+    nineOut,
+    climb,
+    finish("It is time", "put it down"),
+    evening(["odaHome", "osricHome"]),
+  ],
+  /** Everything, west first. She tells Oda what one raised arm means, and answers with two. */
+  whole: [
+    opening,
+    ...west.wall,
+    west.lampsWest,
+    ...west.warning,
+    nine,
+    nineOut,
+    ...west.dusk,
+    ...west.six,
+    east.noon,
+    east.tarn,
+    east.road,
+    east.lamps,
+    east.sallow,
+    east.midnight,
+    readings(0, 1, 2, 3, 4),
+    held,
+    climb,
+    finish("It is time", "not a wave", "Raise both arms"),
+    evening(["odaHome", "inesHome", "osricHome"]),
+  ],
+  /** From the far end, half done: the road and the wall. */
+  half: [
+    opening,
+    east.midnight,
+    east.road,
+    ...west.wallByTimber,
+    readings(1, 2),
+    held,
+    climb,
+    finish("It is time", "put it down"),
+    evening(["odaHome", "osricHome"]),
+  ],
+  /** Four of five; the lens never needed; the last bell after the last reading. */
+  four: [
+    opening,
+    east.sallow,
+    ...west.warningByMirrors,
+    east.tarn,
+    ...west.wall,
+    west.lampsWest,
+    east.lamps,
+    ...west.six,
+    readings(0, 1, 3, 4),
+    held,
+    climb,
+    finish("It is time", "not a wave", "the rest of it"),
+    evening(["odaHome", "osricHome"]),
+  ],
 };

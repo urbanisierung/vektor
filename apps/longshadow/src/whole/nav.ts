@@ -166,6 +166,7 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
     }
     return null;
   };
+  const avoided: number[] = [];
   return {
     height,
     /** As in `Valley`. */
@@ -178,7 +179,17 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
           if (Math.hypot(middle(i) - x, middle(j) - z) < reach) wet[j * SIDE + i] = 1;
     },
     /** Somebody got stuck there: go another way. */
-    avoid: (x: number, z: number) => void (shut[cell(z) * SIDE + cell(x)] = 1),
+    avoid(x: number, z: number) {
+      const k = cell(z) * SIDE + cell(x);
+      if (shut[k] === 1) return;
+      shut[k] = 1;
+      avoided.push(k);
+    },
+    /** Forgets what was avoided. False when there was nothing. */
+    forget(): boolean {
+      for (const k of avoided) shut[k] = 0;
+      return avoided.splice(0).length > 0;
+    },
   };
 }
 export type Nav = ReturnType<typeof createNav>;
