@@ -172,6 +172,23 @@ const table = {
     atNight: true,
     emissive: [9, 8.4, 6.8],
   },
+  steelPale: { ...plain("lm-steel", 2), baseColor: [0.56, 0.59, 0.6] },
+  /** Bare steel towers lit from inside at night. */
+  floodSteel: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.4, 0.42, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [0.25, 0.23, 0.19],
+  },
+  linePale: { ...LINE, baseColor: [0.56, 0.59, 0.6] },
+  lineFloodSteel: {
+    ...LINE,
+    baseColor: [0.27, 0.29, 0.3],
+    lit: true,
+    atNight: true,
+    emissive: [0.8, 0.74, 0.62],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;

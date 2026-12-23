@@ -2,10 +2,15 @@
 import type { Model } from "./kit/model";
 import { brooklynBridge } from "./brooklyn-bridge";
 import { chrysler } from "./chrysler";
+import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
+import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { liberty } from "./liberty";
+import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { rockefeller } from "./rockefeller";
+import { verrazzanoBridge } from "./verrazzano-bridge";
+import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
 
 export const MODELS: readonly Model[] = [
@@ -16,4 +21,12 @@ export const MODELS: readonly Model[] = [
   flatiron,
   rockefeller,
   woolworth,
+  manhattanBridge,
+  manhattanArch,
+  williamsburgBridge,
+  verrazzanoBridge,
+  georgeWashingtonBridge,
+  throgsNeck,
+  whitestone,
+  triborough,
 ];
