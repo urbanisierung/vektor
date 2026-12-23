@@ -159,8 +159,8 @@ export function scheduler(core: Core): Controller {
         return;
       }
       if (!clearing)
-        nominated = preempt(core, pod, open, requests, (rest, rooms) =>
-          refusals(pod, rest, rooms).every((r) => !r),
+        nominated = preempt(core, pod, open, requests, (rest, others) =>
+          refusals(pod, rest, others).every((r) => !r),
         );
       if (nominated) {
         // Held for it, so that nobody less important takes the place.

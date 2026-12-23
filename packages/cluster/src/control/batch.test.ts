@@ -15,6 +15,17 @@ const job = (name: string, spec: object, args = ["sleep 5"]): Manifest => ({
   spec: { template: box(args), ...spec },
 });
 
+const cron = (name: string, spec: object): Manifest => ({
+  apiVersion: "batch/v1",
+  kind: "CronJob",
+  metadata: { name, namespace: "default" },
+  spec: {
+    schedule: "* * * * *",
+    jobTemplate: { spec: { template: box(["sleep 90"]) } },
+    ...spec,
+  },
+});
+
 test("jobs count by index, wait when suspended and go after their time", async () => {
   const c = baseline();
   c.advance(30);
@@ -39,16 +50,6 @@ test("jobs count by index, wait when suspended and go after their time", async (
 
 test("cronjobs follow their policy, make up for a suspension once, and know time zones", async () => {
   const c = baseline();
-  const cron = (name: string, spec: object): Manifest => ({
-    apiVersion: "batch/v1",
-    kind: "CronJob",
-    metadata: { name, namespace: "default" },
-    spec: {
-      schedule: "* * * * *",
-      jobTemplate: { spec: { template: box(["sleep 90"]) } },
-      ...spec,
-    },
-  });
   c.apply(cron("swap", { concurrencyPolicy: "Replace" }));
   c.apply(cron("wait", { concurrencyPolicy: "Forbid" }));
   c.apply(cron("nap", { suspend: true }));

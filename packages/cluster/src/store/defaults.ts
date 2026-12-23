@@ -192,9 +192,10 @@ const BY_KIND: Record<string, (o: Json) => void> = {
   ClusterRoleBinding: subjects,
 };
 
+const rule = (type: string, value: number): Json => ({ type, value, periodSeconds: 15 });
+
 /** What a `behavior` of an autoscaler leaves open. */
 function scaling(behavior: Json): void {
-  const rule = (type: string, value: number): Json => ({ type, value, periodSeconds: 15 });
   fill((behavior.scaleUp ??= {}), {
     stabilizationWindowSeconds: 0,
     selectPolicy: "Max",

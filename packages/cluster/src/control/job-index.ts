@@ -6,8 +6,8 @@ export const INDEX = "batch.kubernetes.io/job-completion-index";
 
 export const indexOf = (pod: Manifest): number => Number(pod.metadata.annotations?.[INDEX]);
 
-/** The template of the pod with this index: it knows its number and has it as host name. */
-export function indexEnv(template: Json, index: number): Json {
+/** The template of an indexed pod: it learns its number from its own label. */
+export function indexEnv(template: Json): Json {
   const value = { fieldRef: { apiVersion: "v1", fieldPath: `metadata.labels['${INDEX}']` } };
   const add = (c: Json): Json => ({
     ...c,

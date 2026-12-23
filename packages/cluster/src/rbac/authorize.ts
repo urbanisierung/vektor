@@ -24,7 +24,10 @@ export const ACCOUNT = "system:serviceaccount:";
 export const accountUser = (namespace: string, name: string): User =>
   userOf(`${ACCOUNT}${namespace}:${name}`);
 
-/** `Bearer <username>`. Without a token nobody in particular. */
+/**
+ * `Bearer <username>`. Without a token nobody in particular. A signed token is turned into its user
+ * name before it comes here: see `token.ts`.
+ */
 export function userOf(token: string | undefined): User {
   const name = token?.replace(/^Bearer /i, "").trim();
   if (!name) return { name: "system:anonymous", groups: ["system:unauthenticated"] };

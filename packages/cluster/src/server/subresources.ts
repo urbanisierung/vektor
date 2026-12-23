@@ -1,6 +1,6 @@
 import type { Manifest } from "../api";
 import type { Kubelet } from "../kubelet/kubelet";
-import { ACCOUNT } from "../rbac/authorize";
+import { issue } from "../rbac/token";
 import type { Kind } from "../store/kinds";
 import { patched } from "../patch";
 import { disruption } from "../control/disruption";
@@ -9,7 +9,7 @@ import type { Store } from "../store/store";
 import { selector } from "../tables/column";
 import type { Json } from "../util/json";
 import { iso } from "../util/time";
-import { StatusError } from "./errors";
+import { invalid, StatusError } from "./errors";
 import type { Objects } from "./objects";
 import { json, type Request, type Response, text } from "./request";
 import { Pipe } from "./stream";
@@ -122,15 +122,32 @@ export const SUBRESOURCES: Record<string, Handler> = {
     return json(kubelet.exec(pod, query.get("container") ?? undefined, argv, body));
   },
 
-  token({ store }, _kind, account, { body }) {
-    const seconds = JSON.parse(body || "{}").spec?.expirationSeconds ?? 3600;
+  token({ store }, kind, account, { body }) {
+    const asked = JSON.parse(body || "{}").spec ?? {};
+    const seconds: number = asked.expirationSeconds ?? 3600;
+    if (seconds < 600)
+      throw invalid(
+        { ...kind, kind: "TokenRequest", group: "authentication.k8s.io" },
+        account.metadata.name,
+        [
+          {
+            field: "spec.expirationSeconds",
+            message: `Invalid value: ${seconds}: may not specify a duration less than 10 minutes`,
+          },
+        ],
+      );
     return json(
       {
         kind: "TokenRequest",
         apiVersion: "authentication.k8s.io/v1",
         metadata: { name: account.metadata.name, namespace: account.metadata.namespace },
         status: {
-          token: `${ACCOUNT}${account.metadata.namespace}:${account.metadata.name}`,
+          token: issue(store, {
+            namespace: account.metadata.namespace!,
+            account: account.metadata.name,
+            seconds,
+            audiences: asked.audiences,
+          }),
           expirationTimestamp: iso(store.now + seconds),
         },
       },

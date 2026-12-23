@@ -203,7 +203,7 @@ export function job(core: Core): Controller {
             const pod = createPod(
               core,
               it,
-              index === undefined ? template : indexEnv(template, index),
+              index === undefined ? template : indexEnv(template),
               {
                 generateName: name,
                 ...(index !== undefined && {

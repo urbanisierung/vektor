@@ -53,7 +53,9 @@ const COMPLETE: Record<string, (store: Store, o: Manifest, old?: Manifest) => vo
       )
         tolerations.push({ key, operator: "Exists", effect: "NoExecute", tolerationSeconds: 300 });
     }
-    if (spec.automountServiceAccountToken !== false) addToken(store, spec);
+    const account = store.get("serviceaccount", o.metadata.namespace, spec.serviceAccountName);
+    const mount = spec.automountServiceAccountToken ?? account?.["automountServiceAccountToken"];
+    if (mount !== false) addToken(store, spec);
     o["status"] = { phase: "Pending", qosClass: quality(spec), ...o["status"] };
   },
 };

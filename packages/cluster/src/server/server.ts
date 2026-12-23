@@ -5,6 +5,7 @@ import { AGGREGATED, discover } from "../discovery/discovery";
 import { openapi } from "../discovery/openapi";
 import { APPLY, patched } from "../patch";
 import { authorize, type User, userOf } from "../rbac/authorize";
+import { isJwt, verify } from "../rbac/token";
 import type { DeleteOptions } from "../store/deletion";
 import { apiVersion, type Kind } from "../store/kinds";
 import { uidOf } from "../store/store";
@@ -84,7 +85,8 @@ export class Server {
 
   /** `--as` and `--as-group`: for those who may. */
   private userOf(headers: Record<string, string>): User {
-    const user = userOf(headers["authorization"]);
+    const bearer = headers["authorization"]?.replace(/^Bearer /i, "").trim() ?? "";
+    const user = userOf(isJwt(bearer) ? verify(this.services.store, bearer) : bearer);
     const name = headers["impersonate-user"];
     if (!name) return user;
     authorize(this.services.store, user, {

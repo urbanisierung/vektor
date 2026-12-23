@@ -27,6 +27,8 @@ function outage({ store }: Core): string | undefined {
 
 const sum = (values: Iterable<number>): number => [...values].reduce((a, b) => a + b, 0);
 
+const close = (ratio: number): boolean => Math.abs(ratio - 1) <= TOLERANCE;
+
 /** Millicores or bytes. */
 function usageOf(core: Core, pod: Manifest, resource: string): number | undefined {
   if (pod["status"]?.phase !== "Running") return undefined;
@@ -111,7 +113,6 @@ export function propose(
         : `${name} resource utilization (percentage of request)`,
     status: { type: "Resource", resource: { name, current: now } },
   });
-  const close = (r: number): boolean => Math.abs(r - 1) <= TOLERANCE;
   const scaleUpWithUnready = unready.length > 0 && ratio > 1;
   if (!scaleUpWithUnready && missing.length === 0)
     return result(close(ratio) ? current : Math.ceil(ratio * measured.size));

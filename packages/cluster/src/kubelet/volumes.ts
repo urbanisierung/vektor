@@ -5,6 +5,7 @@ import { isActive } from "../control/pods";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
 import { fieldRef } from "./env";
+import { issue } from "../rbac/token";
 
 type Files = Record<string, string>;
 export type Disk = Record<string, unknown>;
@@ -77,8 +78,14 @@ function fromProjected(store: Store, pod: Manifest, sources: Json[]): Files {
     if (s.secret) Object.assign(files, fromSecret(store, pod, s.secret, s.secret.name));
     if (s.downwardAPI) Object.assign(files, downward(pod, s.downwardAPI));
     if (s.serviceAccountToken)
-      files[s.serviceAccountToken.path] =
-        `system:serviceaccount:${pod.metadata.namespace}:${pod["spec"].serviceAccountName}`;
+      // For a year, as the API server does for the tokens that it projects.
+      files[s.serviceAccountToken.path] = issue(store, {
+        namespace: pod.metadata.namespace!,
+        account: pod["spec"].serviceAccountName,
+        audiences: s.serviceAccountToken.audience && [s.serviceAccountToken.audience],
+        seconds: 31_536_000,
+        pod,
+      });
   }
   return files;
 }
