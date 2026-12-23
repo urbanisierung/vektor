@@ -10,10 +10,12 @@ import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { hellGate } from "./hell-gate";
 import { henryHudson } from "./henry-hudson";
-import { triboroughLift } from "./lift-bridges";
+import { triboroughLift, wittpenn } from "./lift-bridges";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { queensboro } from "./queensboro";
+import { newarkBay } from "./newark-bay-bridge";
+import { pulaskiSkyway } from "./pulaski-skyway";
 import { rockefeller } from "./rockefeller";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
@@ -42,4 +44,7 @@ export const MODELS: readonly Model[] = [
   goethals(),
   kosciuszko(),
   henryHudson,
+  newarkBay,
+  pulaskiSkyway,
+  wittpenn(),
 ];

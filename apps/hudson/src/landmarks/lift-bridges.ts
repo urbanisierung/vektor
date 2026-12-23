@@ -1,11 +1,11 @@
 /**
  * The vertical lift bridges: a span that two towers pull straight up, counterweights hung in them. Triborough's over the Harlem River, 1936:
- * a span of 94 m, towers of 64 m over the water.
+ * a span of 94 m, towers of 64 m over the water. Wittpenn over the Hackensack, 2021: a span of 99 m, its roadway 25 m up.
  */
 import { type Deck, deckOf, solidDeck } from "./kit/bridge";
 import type { Kit, Model } from "./kit/model";
 import { type P2, rect, type V3 } from "./kit/shape";
-import { lampRow, panels, slab, web } from "./span-parts";
+import { columns, lampRow, panels, slab, web } from "./span-parts";
 import { braces, roadway } from "./steel-bridge";
 
 interface Lift {
@@ -119,6 +119,27 @@ export function triboroughLift(): Model {
       lift(kit, deck, { towers: [north + 6, south - 6], x: 17.4, top: 64, long: 11 });
       floor(kit, deck, [north, south], 29);
       solidDeck(kit, deck, [north, south], 30, 2, 1.5);
+    },
+  };
+}
+
+export function wittpenn(): Model {
+  const deck = deckOf("wittpenn");
+  const [north, , south] = deck.stations as [number, number, number];
+  return {
+    id: "wittpenn",
+    marks: [deck.mark],
+    at: deck.at,
+    bearing: deck.bearing,
+    build(kit) {
+      lift(kit, deck, { towers: [-56, 56], x: 19, top: 72, long: 12 });
+      floor(kit, deck, [north, south], 32);
+      // Approaches on girders and concrete piers.
+      for (const x of [-11, 11]) slab(kit, "steelPale", deck, [north, south], 1, 3, 1.3, x);
+      for (let d = 105; d < south; d += 54)
+        for (const z of [-d, d])
+          columns(kit, "concrete", [0, z], deck.y(z) - 4.2, [10, 3, 3], d % 108 !== 51);
+      solidDeck(kit, deck, [north, south], 33, 4.5, 1.5, 90);
     },
   };
 }
