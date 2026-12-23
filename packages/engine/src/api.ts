@@ -37,16 +37,25 @@ export interface Material {
   porosity?: number;
   /** Below 1 the batch draws in the transparent slot. Default 1. */
   opacity?: number;
-  /** Albedo from this picture by mesh UV; with `emissive` it glows as a screen does. */
+  /**
+   * Shown by mesh UV, v down, on an opaque batch of at most 4096 triangles. Lit: its colour takes the place
+   * of `baseColor`, which shows where the picture is transparent, and in reflections. With `emissive`: the
+   * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
+   */
   picture?: Picture;
 }
 
-/** An image on a surface: a note, a screen, a page. Does nothing visible yet. */
+/**
+ * An image on a surface: a note, a screen, a page. All pictures share 64 MiB on tier `high` (21 on `low`), 12.6
+ * million texels. When they are used up, a new one is stored at half its size or less, with a warning.
+ */
 export interface Picture {
   readonly width: number;
   readonly height: number;
   /** Copies `source`, which has the size of the picture. Call it only when the image changed. */
   update(source: OffscreenCanvas | ImageBitmap): void;
+  /** Gives the texels back. Its materials show no picture until `setPicture`. */
+  destroy(): void;
 }
 
 /**
@@ -352,8 +361,10 @@ export interface Engine {
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
   addMaterial(material: Material): MaterialId;
-  /** For `Material.picture`. Black until the first `update`. */
+  /** For `Material.picture`. Empty until the first `update`. */
   createPicture(width: number, height: number): Picture;
+  /** Another picture for a material that was made with one, such as a sharper one from close by. */
+  setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;
