@@ -1,4 +1,4 @@
-import type { Cluster } from "@vektor/cluster";
+import { type Cluster, START } from "@vektor/cluster";
 import type { Faults } from "./workloads";
 
 const restart = (c: Cluster, ...names: string[]): void => {
@@ -54,8 +54,53 @@ const gates = (c: Cluster): void => {
   );
 };
 
+const DEFINITION = {
+  apiVersion: "apiextensions.k8s.io/v1",
+  kind: "CustomResourceDefinition",
+  metadata: { name: "certificates.cert-manager.io" },
+  spec: {
+    group: "cert-manager.io",
+    scope: "Namespaced",
+    names: { plural: "certificates", singular: "certificate", kind: "Certificate" },
+    versions: [
+      {
+        name: "v1",
+        served: true,
+        storage: true,
+        schema: {
+          openAPIV3Schema: { type: "object", "x-kubernetes-preserve-unknown-fields": true },
+        },
+      },
+    ],
+  },
+};
+
+/** Good ones, one that runs out, one that has, one that never came. */
+const certificates = (c: Cluster): void => {
+  c.apply(DEFINITION);
+  const add = (name: string, namespace: string, host: string, days: number | null): void =>
+    c.apply({
+      apiVersion: "cert-manager.io/v1",
+      kind: "Certificate",
+      metadata: { name, namespace },
+      spec: { secretName: `${name}-tls`, dnsNames: [`${host}.hyperloaf.example`] },
+      status: {
+        ...(days !== null && {
+          notAfter: new Date(START + (c.now + days * 86_400) * 1000).toISOString(),
+        }),
+        conditions: [{ type: "Ready", status: days === null ? "False" : "True" }],
+      },
+    });
+  add("console", "console", "console", 74);
+  add("sso", "platform", "login", 3);
+  add("megacorp", "loaf-megacorp", "megacorp", -2);
+  add("orbit", "loaf-orbit", "orbit", null);
+  add("grafana", "monitoring", "grafana", 40);
+};
+
 export const PAPER: Faults = {
   shelves: [shelves, 30],
   dials: [dials, 3],
   gates: [gates, 20],
+  certificates: [certificates, 3],
 };
