@@ -193,11 +193,11 @@ function cloud(r: RoomKit): void {
     const big = i % 9 === 4;
     const y = big ? 3.6 + rand() * 0.3 : 3.5 + ((i * 7) % n) * 0.105 + rand() * 0.15;
     const R = big ? 0.46 : i % 5 === 0 ? 0.28 : 0.09 + rand() * 0.11;
-    const sphere = Array.from({ length: 11 }, (_, k): [number, number] => {
-      const t = (k / 10) * Math.PI;
+    const sphere = Array.from({ length: big ? 17 : 11 }, (_, k): [number, number] => {
+      const t = (k / (big ? 16 : 10)) * Math.PI;
       return [-Math.cos(t) * R, Math.max(0.001, Math.sin(t) * R)];
     });
-    opal.lathe(sphere, 18, [x, y, z], "y");
+    opal.lathe(sphere, big ? 32 : 18, [x, y, z], "y");
     brass.lathe(
       [
         [R * 0.82, R * 0.6],

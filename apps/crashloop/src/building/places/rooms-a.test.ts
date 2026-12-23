@@ -44,7 +44,7 @@ for (const [id, spots, lamps] of [
     console.log(id, got);
     expect(got.lamps).toBeLessThanOrEqual(lamps);
     expect(got.triangles).toBeGreaterThan(1000);
-    expect(got.triangles).toBeLessThanOrEqual(66_000);
+    expect(got.triangles).toBeLessThanOrEqual(68_000);
   });
 
   test(`${id} leaves the homes of the pods free`, () => {
