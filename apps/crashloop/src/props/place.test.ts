@@ -7,7 +7,8 @@ import { Kind } from "../building/solids";
 import { APART, footprint, objection, walkable } from "./floor";
 import { bounds, overlap } from "./geometry";
 import { layout } from "./layout";
-import { placeProps, propSolids, sources } from "./place";
+import { placeProps } from "./make";
+import { propSolids, sources } from "./place";
 import type { Placed } from "./placed";
 import { PLACES } from "./places.gen";
 import type { Room } from "./room";
@@ -43,7 +44,8 @@ it("is what the page reads: after a change run `node scripts/place.mjs`", () => 
   });
 });
 
-it("leaves the rooms and the rules out of the page", () => {
+/** The files of this folder that one of them brings along. */
+function brought(...paths: string[]): Set<string> {
   const seen = new Set<string>();
   const follow = (path: string): void => {
     const file = new URL(`${path}.ts`, import.meta.url);
@@ -53,11 +55,19 @@ it("leaves the rooms and the rules out of the page", () => {
     for (const [, name] of code.matchAll(/^(?:import|export|\}) (?!type).*from "(\.\/[\w-]+)";/gm))
       follow(name!);
   };
-  follow("./place");
-  follow("./world");
-  expect(seen).toContain("./bodies");
+  paths.forEach(follow);
+  return seen;
+}
+
+it("leaves the drawings and the bodies to the worker, and the rules to the script", () => {
+  const worker = brought("./worker");
+  expect(worker).toContain("./bodies");
   for (const name of ["layout", "room", "scenery", "seek", "gear", "stage", "where"])
-    expect(seen).not.toContain(`./${name}`);
+    expect(worker).not.toContain(`./${name}`);
+  const page = brought("./place", "./client", "./present");
+  expect(page).toContain("./sheets");
+  for (const name of ["make", "bodies", "drawing", "plan", "painter", "shapes"])
+    expect(page).not.toContain(`./${name}`);
 });
 
 describe("layout", () => {

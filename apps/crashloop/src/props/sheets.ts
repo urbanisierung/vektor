@@ -1,30 +1,16 @@
 /**
  * The drawings on props, streamed: each has a thumbnail for good and gets a sharp picture while it is
- * close enough to read. At most one canvas is painted per frame.
+ * close enough to read. At most one is being painted at a time.
  */
-import type { Engine, Material, MaterialId, Picture } from "@vektor/engine";
-import { AREAS, type V3 } from "../building/plan";
+import type { Engine, MaterialId, Picture } from "@vektor/engine";
+import { AREAS } from "../building/plan";
 import { budgetFor, cellsOf, sharpSize, type Size, thumbnailSize } from "./budget";
-import { seeded } from "./random";
-import type { Drawing } from "./types";
-
-export interface SheetSpec {
-  drawing: Drawing;
-  seed: string;
-  /** What lies below the picture. */
-  below: Material;
-  /** In the world: middle and radius of its mesh. */
-  middle: V3;
-  radius: number;
-  /** Its mean normal; zero for one that wraps around and shows from all sides. */
-  normal: V3;
-  room: number;
-}
+import type { Painted, Painter } from "./painter";
+import type { SheetSpec } from "./plan";
 
 export interface SheetOptions {
   /** For pictures: paint everything around at once. */
   still?: boolean;
-  canvas?: (width: number, height: number) => OffscreenCanvas;
   /** Milliseconds. */
   now?: () => number;
 }
@@ -42,12 +28,12 @@ const THUMBNAIL_WITHIN = 22;
 const LIVE_WITHIN = 6;
 const STILL_WITHIN = 25;
 export const SLOTS = 16;
-const CANVASES = 4;
 /** A paint that took longer than this many milliseconds is followed by a rest of a few times as long. */
 const CHEAP = 2;
 const REST = 4;
 
 interface Sheet extends SheetSpec {
+  index: number;
   material: MaterialId;
   thumbnail: Picture;
   sharp: Picture | null;
@@ -67,43 +53,27 @@ interface Sheet extends SheetSpec {
   facing: boolean;
 }
 
-/** Canvases by size, so that screens that repaint do not make new ones. */
-function createCanvases(make: (width: number, height: number) => OffscreenCanvas) {
-  const kept: OffscreenCanvas[] = [];
-  return (width: number, height: number): OffscreenCanvas => {
-    let index = kept.findIndex((c) => c.width === width && c.height === height);
-    let canvas = kept[index];
-    if (!canvas) {
-      index = kept.length < CANVASES ? -1 : 0;
-      canvas = index < 0 ? make(width, height) : kept[index]!;
-      [canvas.width, canvas.height] = [width, height];
-    }
-    if (index >= 0) kept.splice(index, 1);
-    kept.push(canvas);
-    return canvas;
-  };
-}
-
 export function createSheets(
   engine: Engine,
   specs: readonly SheetSpec[],
+  painter: Painter,
   options: SheetOptions = {},
 ): Sheets {
   const now = options.now ?? (() => performance.now());
-  const canvasOf = createCanvases(options.canvas ?? ((w, h) => new OffscreenCanvas(w, h)));
   const budget = budgetFor(
     engine.context.quality.tier,
-    specs.map((s) => s.drawing),
+    specs.map((s) => s.paper),
   );
   const sheets: Sheet[] = specs.map((spec, i) => {
-    const small = thumbnailSize(spec.drawing, budget.thumbnails[i]!);
-    const size = sharpSize(spec.drawing, budget.largest);
+    const small = thumbnailSize(spec.paper, budget.thumbnails[i]!);
+    const size = sharpSize(spec.paper, budget.largest);
     const thumbnail = engine.createPicture(small.width, small.height);
-    const longer = Math.max(spec.drawing.width, spec.drawing.height);
+    const longer = Math.max(spec.paper.width, spec.paper.height);
     // Big things are read from further away.
     const reach = Math.min(5, SHARP_WITHIN * Math.max(1, Math.sqrt(longer / 500)));
     return {
       ...spec,
+      index: i,
       material: engine.addMaterial({ ...spec.below, picture: thumbnail }),
       thumbnail,
       sharp: null,
@@ -129,16 +99,28 @@ export function createSheets(
   /** For stills: where everything was painted for. */
   const from: [number, number, number] = [0, 0, 0];
 
-  function paint(sheet: Sheet, picture: Picture): void {
-    const { drawing } = sheet;
-    const canvas = canvasOf(picture.width, picture.height);
-    const c = canvas.getContext("2d")!;
-    c.reset();
-    c.scale(picture.width / drawing.width, picture.height / drawing.height);
-    drawing.paint(c, seeded(sheet.seed), drawing.live ? time : 0);
-    picture.update(canvas);
-    sheet.painted = true;
+  /** The painter may answer at once or some frames later. */
+  let waiting = false;
+  function paint(sheet: Sheet, size: Size, done: (source: Painted) => void): void {
+    waiting = true;
+    const began = now();
     sheet.paintedAt = time;
+    painter(sheet.index, size.width, size.height, sheet.paper.live ? time : 0, (source) => {
+      waiting = false;
+      done(source);
+      const end = now();
+      // An answer at once took its time from this frame.
+      if (painter.here && end - began > CHEAP) restUntil = end + REST * (end - began);
+    });
+  }
+
+  function repaint(sheet: Sheet): void {
+    const picture = sheet.sharp ?? sheet.thumbnail;
+    paint(sheet, picture, (source) => {
+      // It may have lost its sharp picture meanwhile.
+      if (picture === (sheet.sharp ?? sheet.thumbnail)) picture.update(source);
+      if (picture === sheet.thumbnail) sheet.painted = true;
+    });
   }
 
   function drop(sheet: Sheet): void {
@@ -165,8 +147,14 @@ export function createSheets(
     return count < limit && taken + sheet.cells <= budget.sharp;
   }
 
-  /** Makes room by dropping the least recently useful ones, then paints. */
   function sharpen(sheet: Sheet, limit: number): void {
+    paint(sheet, sheet.size, (source) => {
+      if (sheet.visible) keep(sheet, limit, source);
+    });
+  }
+
+  /** Makes room by dropping the least recently useful ones. */
+  function keep(sheet: Sheet, limit: number, source: Painted): void {
     while (slots.length >= limit || used + sheet.cells > budget.sharp) {
       let oldest: Sheet | undefined;
       for (const other of slots) {
@@ -180,7 +168,7 @@ export function createSheets(
       drop(oldest);
     }
     const picture = engine.createPicture(sheet.size.width, sheet.size.height);
-    paint(sheet, picture);
+    picture.update(source);
     engine.setPicture(sheet.material, picture);
     sheet.sharp = picture;
     used += sheet.cells;
@@ -222,7 +210,7 @@ export function createSheets(
   function paintAll(): void {
     const near = sheets.filter((s) => s.visible && s.far < STILL_WITHIN);
     near.sort((a, b) => a.score - b.score);
-    for (const sheet of near) paint(sheet, sheet.sharp ?? sheet.thumbnail);
+    for (const sheet of near) repaint(sheet);
     for (const sheet of near) {
       if (sheet.wanted === frame && !sheet.sharp && fits(sheet, Infinity)) sharpen(sheet, Infinity);
     }
@@ -243,21 +231,18 @@ export function createSheets(
         score = sheet.score + 0.5;
         wantsSharp = true;
       } else if (
-        sheet.drawing.live &&
+        sheet.paper.live &&
         sheet.facing &&
         sheet.far < LIVE_WITHIN &&
-        time - sheet.paintedAt >= sheet.drawing.live
+        time - sheet.paintedAt >= sheet.paper.live
       ) {
         score = sheet.score + 1;
       }
       if (score < least) [least, next, sharp] = [score, sheet, wantsSharp];
     }
     if (!next) return;
-    const start = now();
     if (sharp) sharpen(next, SLOTS);
-    else paint(next, next.sharp ?? next.thumbnail);
-    const end = now();
-    restUntil = end - start > CHEAP ? end + REST * (end - start) : end;
+    else repaint(next);
   }
 
   return {
@@ -283,7 +268,7 @@ export function createSheets(
       if (allAtOnce) {
         allAtOnce = false;
         paintAll();
-      } else if (now() >= restUntil) paintNext();
+      } else if (!waiting && now() >= restUntil) paintNext();
     },
   };
 }

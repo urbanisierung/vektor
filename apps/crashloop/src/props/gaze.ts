@@ -1,6 +1,8 @@
 /** Which prop is looked at. */
 import type { Placed } from "./placed";
 
+type Seen = Pick<Placed, "prop" | "min" | "max">;
+
 /** A small thing is hard to hit: its box is grown by this much. */
 const GROWN = 0.03;
 /** Boxes this close behind the first one hit compete with it: a note on a board wins. */
@@ -8,13 +10,7 @@ const BEHIND = 0.05;
 const NEARLY = Math.cos((4 * Math.PI) / 180);
 
 /** Distance along the unit ray to the grown box, or Infinity. */
-function hit(
-  { min, max }: Placed,
-  eye: ArrayLike<number>,
-  x: number,
-  y: number,
-  z: number,
-): number {
+function hit({ min, max }: Seen, eye: ArrayLike<number>, x: number, y: number, z: number): number {
   let near = 0;
   let far = Infinity;
   for (let k = 0; k < 3; k++) {
@@ -34,18 +30,18 @@ function hit(
   return near <= far ? near : Infinity;
 }
 
-const size = ({ min, max }: Placed): number =>
+const size = ({ min, max }: Seen): number =>
   (max[0] - min[0] + 2 * GROWN) * (max[1] - min[1] + 2 * GROWN) * (max[2] - min[2] + 2 * GROWN);
 
 const clamp = (v: number, low: number, high: number): number => Math.min(high, Math.max(low, v));
 
 /** The nearest prop whose box the ray hits; else the one that it passes closest, within 4 degrees. */
-export function gazeAt(
-  items: readonly Placed[],
+export function gazeAt<T extends Seen>(
+  items: readonly T[],
   eye: ArrayLike<number>,
   look: ArrayLike<number>,
   reach = 2.6,
-): Placed | null {
+): T | null {
   const length = Math.hypot(look[0]!, look[1]!, look[2]!) || 1;
   const x = look[0]! / length;
   const y = look[1]! / length;
@@ -53,7 +49,7 @@ export function gazeAt(
 
   let first = Infinity;
   for (const item of items) if (item.prop) first = Math.min(first, hit(item, eye, x, y, z));
-  let found: Placed | null = null;
+  let found: T | null = null;
   if (first <= reach) {
     let smallest = Infinity;
     for (const item of items) {
