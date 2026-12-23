@@ -859,7 +859,7 @@ export const NOBODY_ANSWERS: Incident = {
           kind: "letter",
           place: "customers",
           where: "a school notebook beside the toaster",
-          text: "Thu 22:20. Dana C. called to say that nothing is wrong. I asked what is wrong.\nTue 07:00. No toast.\nTue 07:01. No toast.\nTue 07:02. No toast.",
+          text: "Thu 22:20. Dana C. called to say that nothing is wrong. I asked what is wrong.\nFri 07:00. No toast.\nFri 07:01. No toast.\nFri 07:02. No toast.",
           inspect: "Her monitoring has a resolution of one minute. Yours has five.",
         },
       ],
