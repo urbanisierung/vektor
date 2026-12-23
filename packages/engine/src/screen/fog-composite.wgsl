@@ -10,9 +10,9 @@ fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
 @fragment
 fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let depth = textureLoad(depth_map, vec2u(position.xy), 0);
-  var distance = FOG_FAR;
+  var distance = fog_far();
   if depth > 0.0 {
-    distance = min(view_distance(depth), FOG_FAR);
+    distance = min(view_distance(depth), distance);
   }
   // Interleaved gradient noise moves the lookup within a froxel, which hides the grid under TAA.
   var shift = vec2f(0.0);

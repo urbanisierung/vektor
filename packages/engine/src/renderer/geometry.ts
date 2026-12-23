@@ -4,6 +4,7 @@ import {
   type BatchDesc,
   type Material,
   type MaterialId,
+  MAX_ROOMS,
   type MeshData,
   type MeshId,
   type Transforms,
@@ -20,6 +21,8 @@ export const BatchFlag = {
   /** Its transforms were written once. */
   static: 16,
 } as const;
+/** The flags end here; above them 1 + the batch's room, or 0 for none. */
+const ROOM_SHIFT = 8;
 
 /** A piece is one instance of one cluster: cluster word offset, matrix, material, batch. */
 const PIECE_WORDS = 4;
@@ -49,8 +52,10 @@ export function batchFlags(
   opacity: number,
   castsShadow: boolean,
   isStatic: boolean,
+  room = -1,
 ): number {
   return (
+    ((room + 1) << ROOM_SHIFT) |
     (visible ? BatchFlag.visible : 0) |
     (opacity < 1 ? BatchFlag.transparent : BatchFlag.opaque) |
     (castsShadow ? BatchFlag.castsShadow : 0) |
@@ -148,6 +153,7 @@ export function createGeometry(device: GPUDevice) {
     handle: Batch;
     opacity: number;
     castsShadow: boolean;
+    room: number;
     moved: () => boolean;
   }
   const batches: Drawn[] = [];
@@ -269,6 +275,9 @@ export function createGeometry(device: GPUDevice) {
       if (desc.instances.some((i) => i >= span.size)) {
         throw new RangeError("instance beyond the transforms");
       }
+      if (desc.room !== undefined && !(desc.room >= 0 && desc.room < MAX_ROOMS)) {
+        throw new RangeError(`no room ${desc.room}`);
+      }
       const handle: Batch = { visible: true };
       batches.push({
         ...mesh,
@@ -278,6 +287,7 @@ export function createGeometry(device: GPUDevice) {
         material: desc.material,
         opacity,
         castsShadow: desc.castsShadow ?? true,
+        room: desc.room ?? -1,
         isStatic: span.isStatic(),
         moved: span.isStatic,
       });
@@ -310,7 +320,7 @@ export function createGeometry(device: GPUDevice) {
       for (let i = 0; i < batches.length; i++) {
         const b = batches[i]!;
         if (b.handle.visible && b.opacity < 1) glazed = true;
-        const now = batchFlags(b.handle.visible, b.opacity, b.castsShadow, b.moved());
+        const now = batchFlags(b.handle.visible, b.opacity, b.castsShadow, b.moved(), b.room);
         const was = flags[i]!;
         if (was === now) continue;
         if ((was & fixedCaster) === fixedCaster || (now & fixedCaster) === fixedCaster) {

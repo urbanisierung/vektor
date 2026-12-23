@@ -4,8 +4,9 @@ import shader from "./cull.wgsl?raw";
 import { type Geometry } from "./geometry";
 import { type Pyramid } from "./hiz";
 import { CLUSTER_TRIANGLES } from "./meshlets";
+import { ALL_ROOMS } from "./rooms";
 
-/** Per view in `DrawList.views`: view_proj, camera position, cone on, two flag masks (u32), pad. */
+/** Per view in `DrawList.views`: view_proj, camera position, cone on, two flag masks and the rooms (u32), pad. */
 const VIEW_FLOATS = 24;
 const GPU_VIEW_FLOATS = 32;
 const ARGUMENT_WORDS = 6;
@@ -48,7 +49,10 @@ export function frustumPlanes(
 export interface DrawList {
   /** `VIEW_FLOATS` per view; `setView` fills one. */
   readonly views: Float32Array<ArrayBuffer>;
-  /** `cone` drops clusters facing away from `eye`: leave it off for orthographic views. */
+  /**
+   * `cone` drops clusters facing away from `eye`: leave it off for orthographic views. `rooms` has a
+   * bit per room to draw, default all.
+   */
   setView(
     view: number,
     viewProj: ArrayLike<number>,
@@ -56,6 +60,7 @@ export interface DrawList {
     required: number,
     forbidden: number,
     cone: boolean,
+    rooms?: number,
   ): void;
   /** Group 1 of a pipeline built on vertex.wgsl. Valid after `record`. */
   readonly group: GPUBindGroup;
@@ -85,6 +90,7 @@ export interface OccludedList {
     width: number,
     height: number,
     history: boolean,
+    rooms: number,
   ): void;
   recordEarly(
     encoder: GPUCommandEncoder,
@@ -209,13 +215,14 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
 
     return {
       views,
-      setView(view, viewProj, eye, required, forbidden, cone) {
+      setView(view, viewProj, eye, required, forbidden, cone, rooms = ALL_ROOMS) {
         const o = view * VIEW_FLOATS;
         views.set(viewProj, o);
         for (let i = 0; i < 3; i++) views[o + 16 + i] = eye[i]!;
         views[o + 19] = cone ? 1 : 0;
         masks[o + 20] = required;
         masks[o + 21] = forbidden;
+        masks[o + 22] = rooms;
       },
       get group() {
         return group;
@@ -265,6 +272,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
           for (let i = 0; i < 4; i++) packed[to + 24 + i] = views[from + 16 + i]!;
           packedMasks[to + 28] = masks[from + 20]!;
           packedMasks[to + 29] = masks[from + 21]!;
+          packedMasks[to + 30] = masks[from + 22]!;
         }
         device.queue.writeBuffer(viewBuffer, 0, packed, 0, viewCount * GPU_VIEW_FLOATS);
         device.queue.writeBuffer(args, 0, reset);
@@ -335,9 +343,9 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     };
 
     return {
-      setView(viewProj, previousViewProj, eye, required, width, height, history) {
-        first.list.setView(0, viewProj, eye, required, 0, true);
-        second.list.setView(0, viewProj, eye, required, 0, true);
+      setView(viewProj, previousViewProj, eye, required, width, height, history, rooms) {
+        first.list.setView(0, viewProj, eye, required, 0, true, rooms);
+        second.list.setView(0, viewProj, eye, required, 0, true, rooms);
         data[16] = width;
         data[17] = height;
         words[18] = history ? 1 : 0;

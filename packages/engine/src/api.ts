@@ -84,7 +84,7 @@ export interface BatchDesc {
 
 /**
  * A polished horizontal floor that shows a mirror image of the scene, blurred by its roughness.
- * It takes the place of screen-space reflections within its bounds.
+ * It takes the place of screen-space reflections within its bounds. Tier `low` leaves it to the probes.
  */
 export interface Mirror {
   height: number;
@@ -107,7 +107,10 @@ export interface Portal {
 }
 
 export interface Rooms {
-  /** One entry per portal: 1 lets the view through, 0 is a closed door. Starts all 1. */
+  /**
+   * One entry per portal: 1 lets the view and the light through, 0 is a closed door. Write 0 only once
+   * the door is wholly shut. Starts all 1.
+   */
   readonly open: Uint8Array;
 }
 
@@ -317,6 +320,10 @@ export interface Stats {
   drawCalls: number;
   /** Mesh pieces rejected on the GPU before drawing, a few frames old. */
   culled: number;
+  /** Rooms of `setRooms` drawn, in the mirror too. All of them while the camera is outside. */
+  rooms: number;
+  /** Lights that can reach what is drawn. The others cost nothing. */
+  lamps: number;
   /** GPU milliseconds per label, empty without timestamp-query. */
   gpu: Map<string, number>;
 }
@@ -340,7 +347,8 @@ export interface Engine {
   setMirror(mirror: Mirror | null): void;
   /**
    * Splits the scene for occlusion: a room is drawn when the camera is in it or sees it through open
-   * portals. Outside all rooms everything is drawn. At most MAX_ROOMS.
+   * portals. Outside all rooms everything is drawn. At most MAX_ROOMS. A light belongs to the room it
+   * hangs in and shines on through open portals. With rooms the fog keeps its detail for indoors.
    */
   setRooms(rooms: readonly Room[], portals: readonly Portal[]): Rooms;
   /** Output size in physical pixels. */

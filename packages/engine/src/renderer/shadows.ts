@@ -35,6 +35,7 @@ import {
   isCube,
   spotBasis,
 } from "./shadowplan";
+import { type Sight } from "./sight";
 import vertexShader from "./vertex.wgsl?raw";
 
 /** Soft shadow taps per tier: filter, blocker search. */
@@ -125,6 +126,7 @@ export function createShadows(
   camera: Camera,
   box: Float32Array,
   stats: Stats,
+  sight: Sight,
 ) {
   const { device } = ctx;
   const { staticSide, dynamicSide } = resources;
@@ -360,7 +362,8 @@ export function createShadows(
   const drawStatic = (): void => {
     let n = 0;
     for (let l = 0; l < lights.count; l++) {
-      if (!dirty[l]) continue;
+      // Those out of sight wait until they are needed; there is time for it in that frame.
+      if (!dirty[l] || !sight.lit[l]) continue;
       const o = l * LIGHT_FLOATS;
       const d = lights.data;
       const far = Math.hypot(
@@ -415,7 +418,7 @@ export function createShadows(
     for (let l = 0; l < MAX_LIGHTS; l++) header[HEADER_WORDS + l * SLOT_WORDS + 1] = 0;
     cells.reset();
     dynamic.count = 0;
-    selection.update(lights, camera.position, camera.target);
+    selection.update(lights, camera.position, camera.target, sight.shown);
     for (let i = 0; i < selection.count; i++) {
       const l = selection.chosen[i]!;
       const o = l * LIGHT_FLOATS;
