@@ -8,6 +8,7 @@ import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { liberty } from "./liberty";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
+import { memorial } from "./memorial";
 import { oneWorldTrade } from "./one-world-trade";
 import { rockefeller } from "./rockefeller";
 import { verrazzanoBridge } from "./verrazzano-bridge";
@@ -31,4 +32,5 @@ export const MODELS: readonly Model[] = [
   whitestone,
   triborough,
   oneWorldTrade,
+  memorial,
 ];
