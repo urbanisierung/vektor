@@ -1,0 +1,181 @@
+/** The words the composer knows: what each one draws or changes. */
+import type { Mood } from "./face";
+import type { Name } from "./library";
+
+/** Figure name, then the words and phrases that mean it. Plurals are found without being listed. */
+const NOUNS: readonly (readonly [Name, string])[] = [
+  ["toaster", "toaster|mascot|toasty"],
+  ["burnt-toast", "burnt toast|burned toast|charred toast"],
+  ["toast", "toast|slice of bread|bread|slice"],
+  ["donut", "donut|doughnut|cake"],
+  ["cat", "cat|kitten"],
+  ["dog", "dog|puppy"],
+  ["duck", "duck|rubber duck|duckling"],
+  ["penguin", "penguin|bird|parrot|chicken"],
+  ["fish", "fish|goldfish|shark|whale"],
+  ["snail", "snail|turtle|tortoise"],
+  ["sloth", "sloth"],
+  ["unicorn", "unicorn|horse|pony"],
+  ["dinosaur", "dinosaur|dino|t-rex|dragon"],
+  ["elephant", "elephant in the room|elephant in a room|elephant"],
+  ["dev", "developer|dev|engineer|programmer|sre|intern|someone|somebody|person|user|admin"],
+  ["manager", "manager|boss|consultant|product owner|scrum master|architect"],
+  ["colleague", "colleague|woman|designer|marketing|team lead"],
+  ["coworker", "coworker|man|guy|ops|tester|customer|team|people|everyone|employee"],
+  ["grandma", "grandma|grandmother|granny"],
+  ["ceo-on-plane", "ceo on a plane|ceo on plane|ceo in a plane|plane|airplane|aeroplane"],
+  ["ceo", "ceo|founder"],
+  ["robot", "robot|bot|ai|chatbot|operator|controller"],
+  ["ghost", "ghost of kevin|ghost|kevin|spirit"],
+  ["skeleton", "skeleton|skull"],
+  ["server-rack", "server rack|server|rack|datacenter|mainframe|node|cluster"],
+  ["container", "container|box|crate|package|docker"],
+  ["pod", "pod|capsule|replica"],
+  ["database", "database|db|postgres|volume|disk|storage|redis"],
+  ["cloud", "cloud"],
+  ["pipe", "pipeline|pipe|leak|memory leak|queue|plumbing"],
+  ["fire", "fire|flames|flame|inferno|blaze|dumpster fire"],
+  ["smoke", "smoke|steam|fog"],
+  ["explosion", "explosion|blast|boom|bang|outage"],
+  ["rocket", "rocket|launch|spaceship"],
+  ["wheel", "ship's wheel|steering wheel|wheel|helm"],
+  ["ship", "ship|boat|titanic|release train"],
+  ["iceberg", "iceberg"],
+  ["tree-swing", "tree swing|swing|tree"],
+  ["bridge", "bridge|half built bridge|half-built bridge"],
+  ["domino", "domino row|dominoes|domino|chain reaction"],
+  ["pyramid", "pyramid|hierarchy"],
+  ["house-of-cards", "house of cards|card house|cards"],
+  ["ladder", "ladder|stairs|career"],
+  ["crane", "crane|deployment|deploy"],
+  ["balloon", "balloon"],
+  ["trophy", "trophy|cup of victory|award|prize"],
+  ["tombstone", "tombstone|grave|gravestone|cemetery"],
+  ["crown", "crown|king|queen"],
+  ["magnet", "magnet"],
+  ["key", "key|password|secret"],
+  ["lock", "lock|padlock|firewall|security"],
+  ["bug", "bug|beetle|defect"],
+  ["calendar", "calendar|friday|monday|deadline|meeting|sprint"],
+  ["clock", "clock|alarm clock|3 am|3am|timer|time"],
+  ["mug", "coffee mug|mug|coffee|cup|tea"],
+  ["laptop", "laptop|computer|terminal|keyboard|screen|yaml|config|code|kubectl"],
+  ["phone", "phone|smartphone|notification|slack message|messenger|email"],
+  ["pager", "pager|alert|on-call|oncall|beeper"],
+  ["graph-down", "line that goes down|line going down|graph down|downtime|crash"],
+  ["graph-up", "line that goes up|line going up|graph|chart|metrics|dashboard|uptime"],
+  ["pie-chart", "pie chart|pie"],
+  ["venn", "venn diagram|venn"],
+  ["button", "red button|button"],
+  ["sweating-face", "sweating person|sweating face"],
+  ["brain", "brain|mind|idea"],
+  ["path", "path that forks|fork in the road|forked path|path|road|crossroads|choice"],
+  ["sun", "sun|sunrise|sunset"],
+  ["moon", "moon|night sky"],
+  ["warning", "warning triangle|warning sign|warning|danger"],
+  ["speech-bubble", "speech bubble"],
+  ["thought-bubble", "thought bubble|question|thought"],
+  ["medal", "medal"],
+  ["umbrella", "umbrella"],
+  ["bucket", "bucket|logs|log bucket"],
+  ["volcano", "volcano"],
+  ["rug", "rug|carpet|tech debt|technical debt"],
+  ["map", "map|roadmap|treasure map"],
+];
+
+/** Phrase to figure. */
+export const NOUN_OF: ReadonlyMap<string, Name> = new Map(
+  NOUNS.flatMap(([name, words]) => words.split("|").map((w) => [w, name] as const)),
+);
+
+const groups = <T extends string>(table: Record<T, string>): ReadonlyMap<string, T> =>
+  new Map(
+    (Object.entries(table) as [T, string][]).flatMap(([key, words]) =>
+      words.split("|").map((w) => [w, key] as const),
+    ),
+  );
+
+export const MOOD_OF = groups<Mood>({
+  happy: "happy|smiling|smile|smiles|grinning|cheerful|delighted|laughing",
+  calm: "calm|calmly|relaxed|zen|serene|unbothered|fine|peaceful",
+  panicking: "panicking|panic|panicked|terrified|screaming|scared|frantic|stressed",
+  smug: "smug|proud|confident|smirking|pleased",
+  sleeping: "sleeping|asleep|sleeps|sleepy|napping|snoring|tired",
+  crying: "crying|cries|weeping|tears|sobbing",
+  angry: "angry|furious|upset|mad|annoyed|raging|grumpy",
+  sunglasses: "sunglasses|cool|shades",
+  sad: "sad|unhappy|disappointed|lonely|depressed",
+  surprised: "surprised|shocked|amazed|astonished",
+  worried: "worried|nervous|anxious|sweating|concerned|confused",
+  neutral: "neutral|bored|staring|stares|blank",
+  dead: "dead|deceased|died|killed",
+});
+
+export const POSE_OF = groups({
+  sit: "sitting|sits|sit|seated",
+  run: "running|runs|fleeing|flees|escaping|racing|sprinting",
+  point: "pointing|points|presenting|explaining",
+  shrug: "shrugging|shrugs|shrug",
+  salute: "saluting|salutes|salute",
+  cheer: "cheering|cheers|celebrating|dancing|jumping|victory",
+  facepalm: "facepalm|facepalming|facepalms",
+  carry: "carrying|carries|hauling|moving boxes",
+  sign: "sign|placard|protesting",
+  walk: "walking|walks|strolling",
+  keyboard: "on keyboard|on a keyboard|on the keyboard",
+  stare: "staring|stares",
+});
+
+export const COLOR_OF = groups({
+  "#e2543f": "red",
+  "#4a7fc4": "blue",
+  "#6cab5a": "green",
+  "#f7c53d": "yellow|golden|gold",
+  "#8a67b0": "purple|violet",
+  "#ee8aa6": "pink",
+  "#f08a35": "orange",
+  "#484654": "black|dark",
+  "#f7f5ef": "white",
+});
+
+export const COUNT_OF: ReadonlyMap<string, number> = new Map([
+  ["two", 2],
+  ["three", 3],
+  ["four", 4],
+  ["five", 5],
+  ["six", 6],
+  ["several", 3],
+  ["many", 5],
+  ["some", 3],
+  ["few", 3],
+  ["hundred", 6],
+  ["hundreds", 6],
+  ["pair", 2],
+]);
+
+export const PLACES = [
+  "kitchen",
+  "servers",
+  "desk",
+  "meeting",
+  "office",
+  "mountain",
+  "sea",
+  "space",
+  "night",
+  "park",
+] as const;
+export type Place = (typeof PLACES)[number];
+/** Phrases that set the scene; they draw no figure of their own. */
+export const PLACE_OF: readonly (readonly [RegExp, Place])[] = [
+  [/\bkitchen\b/, "kitchen"],
+  [/\b(server ?room|data ?cent(?:er|re)|machine room)\b/, "servers"],
+  [/\b(at|behind) (a|the|his|her|their) desk\b/, "desk"],
+  [/\bmeeting room\b|\bin (a|the) meeting\b|\bstandup\b/, "meeting"],
+  [/\boffice\b/, "office"],
+  [/\b(mountain|summit|peak|everest)s?\b/, "mountain"],
+  [/\b(at sea|on the sea|ocean|at the beach)\b/, "sea"],
+  [/\b(in space|outer space|among the stars|galaxy|on the moon)\b/, "space"],
+  [/\b(at night|midnight|3 ?a\.?m\.?)(?![a-z])/, "night"],
+  [/\b(in (a|the) (park|garden|forest|field|meadow)|outside|outdoors)\b/, "park"],
+];
