@@ -14,7 +14,6 @@ function setup() {
   solids.set([0, -0.5, 0, 20, 0.5, 20, 0, 0, 0, 1], Solid.center);
   solids[Solid.kind] = Kind.concrete;
   const cues = new Float32Array(MAX_CUES * CUE_STRIDE);
-  const strikes = new Uint8Array(SEATS);
   const sim = { seat: 0, floats, solids, solidCount: 1, cues } as unknown as Sim;
   const emitted: number[][] = [];
   const sink: Effects = {
@@ -24,7 +23,7 @@ function setup() {
   const effects = createEffects();
   const run = (count = 0) => {
     emitted.length = 0;
-    effects.update(sink, sim, count, strikes, DT);
+    effects.update(sink, sim, count, DT);
     return emitted;
   };
   const cue = (kind: number, strength = 0, dir = [0, 0, 0]) => {
@@ -35,7 +34,7 @@ function setup() {
     return run(1);
   };
   const amount = () => emitted.reduce((sum, e) => sum + e[7]!, 0);
-  return { floats, solids, strikes, emitted, run, cue, amount };
+  return { floats, solids, emitted, run, cue, amount };
 }
 
 test("nothing when idle", () => {
@@ -45,29 +44,24 @@ test("nothing when idle", () => {
 
 test("cues emit, harder landings more", () => {
   const s = setup();
-  for (const kind of [CueKind.land, CueKind.wallRun, CueKind.kick, CueKind.lunge, CueKind.tag]) {
-    expect(s.cue(kind, 6, [1, 0, 0]).length).toBeGreaterThan(0);
+  for (const kind of [CueKind.land, CueKind.tag]) {
+    expect(s.cue(kind, 9, [1, 0, 0]).length).toBeGreaterThan(0);
   }
   s.cue(CueKind.land, 4);
   const soft = s.amount();
   s.cue(CueKind.land, 15);
   expect(s.amount()).toBeGreaterThan(soft);
   expect(s.cue(CueKind.tag, 1).every((e) => e[0] === ParticleKind.spark)).toBe(true);
-  for (const e of s.cue(CueKind.kick, 0, [1, 0, 0])) expect(e[4]).toBeGreaterThan(0);
+  // Feet on a clean wall raise no dust.
+  expect(s.cue(CueKind.kick, 0, [1, 0, 0])).toEqual([]);
   expect(s.cue(CueKind.countdown, 3)).toEqual([]);
 });
 
-test("slide trail, wall scuffs away from the wall, lunge streak", () => {
+test("slide trail, lunge streak", () => {
   const s = setup();
   s.floats[Runner.vel + 2] = -9;
   s.floats[Runner.move] = Move.slide;
   expect(s.run().length).toBeGreaterThan(0);
-  s.floats[Runner.move] = Move.wallLeft;
-  s.strikes[0] = 2;
-  expect(s.run()[0]![4]).toBeGreaterThan(0);
-  s.floats[Runner.move] = Move.wallRight;
-  expect(s.run()[0]![4]).toBeLessThan(0);
-  s.strikes[0] = 0;
   s.floats[Runner.move] = Move.air;
   s.floats[Runner.lunge] = 0.02;
   expect(s.run().length).toBeGreaterThan(2);

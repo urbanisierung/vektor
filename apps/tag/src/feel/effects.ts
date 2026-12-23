@@ -1,4 +1,4 @@
-/** Dust, scuffs and sparks. Thin: the courtyard is in full sun. */
+/** Dust and sparks. Rare: in full sun a lone puff on a clean wall looks like cotton wool. */
 import { type Effects, ParticleKind } from "@vektor/engine";
 import { Cue, CUE_STRIDE, type Sim } from "@vektor/shell";
 import { CueKind, Move, Runner, RUNNER_STRIDE, SEATS } from "@vektor/tag-wasm";
@@ -20,15 +20,8 @@ function burst(effects: Effects, sim: Sim, at: number): void {
   const x = c[at + Cue.pos]!;
   const y = c[at + Cue.pos + 1]!;
   const z = c[at + Cue.pos + 2]!;
-  const nx = c[at + Cue.dir]!;
-  const nz = c[at + Cue.dir + 2]!;
   if (kind === CueKind.land) {
-    ring(effects, x, y, z, Math.min(1.5, Math.max(0, strength - 5) / 8));
-  } else if (kind === CueKind.wallRun || kind === CueKind.kick) {
-    const n = kind === CueKind.kick ? 3 : 1;
-    effects.emit(smoke, x + nx * 0.05, y + 0.3, z + nz * 0.05, nx * 1.5, 0.3, nz * 1.5, n);
-  } else if (kind === CueKind.lunge || kind === CueKind.slide) {
-    effects.emit(smoke, x, y + 0.05, z, 0, 0.6, 0, 1);
+    ring(effects, x, y, z, Math.min(1, Math.max(0, strength - 6) / 10));
   } else if (kind === CueKind.tag) {
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * 2 * Math.PI;
@@ -40,7 +33,7 @@ function burst(effects: Effects, sim: Sim, at: number): void {
 
 export function createEffects() {
   return {
-    update(effects: Effects, sim: Sim, cues: number, strikes: Uint8Array, dt: number): void {
+    update(effects: Effects, sim: Sim, cues: number, dt: number): void {
       const f = sim.floats;
       for (let seat = 0; seat < SEATS; seat++) {
         const o = seat * RUNNER_STRIDE;
@@ -69,14 +62,6 @@ export function createEffects() {
             const pz = z - vz * back;
             effects.emit(kind, px, py, pz, vx * 0.1, 0, vz * 0.1, 20 * dt);
           }
-        }
-        if (!strikes[seat]) continue;
-        if (move === Move.wallLeft || move === Move.wallRight) {
-          // The wall's normal points to the other side of the runner.
-          const side = move === Move.wallLeft ? 1 : -1;
-          const nx = Math.cos(f[o + Runner.yaw]!) * side;
-          const nz = -Math.sin(f[o + Runner.yaw]!) * side;
-          effects.emit(smoke, x - nx * 0.35, y + 0.2, z - nz * 0.35, nx, 0.2, nz, 0.3);
         }
       }
       for (let i = 0; i < cues; i++) burst(effects, sim, i * CUE_STRIDE);

@@ -58,7 +58,7 @@ test("the courtyard has a mesh for every material and stays small", async () => 
   const names = [...meshes.keys()].map((n) => n.replace(/^far |\d$/g, ""));
   expect(new Set(names)).toEqual(
     new Set(
-      "smooth board paving deck tread steel glass glassEdge clamp window lit frame door lamp leaves".split(
+      "smooth board paving deck tread steel glass glassEdge clamp window lit frame door lamp leaves white yellow black plate grate zinc litter".split(
         " ",
       ),
     ),

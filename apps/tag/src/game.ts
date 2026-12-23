@@ -114,7 +114,7 @@ export async function create(
       }
       runners.update(floats, words[Match.hunters]!, seat, camera, dt, time, title || outside);
       const held = session.paused && !(sim.status & Status.online);
-      effects.update(engine.effects, sim, cues, runners.strikes, held ? 0 : dt);
+      effects.update(engine.effects, sim, cues, held ? 0 : dt);
       const quiet = title || held;
       audio?.update(sim, camera, cues, runners.strikes, dt, quiet);
       hud?.update(camera, cues, dt, floats[own + Runner.lunge] === 1 ? LUNGE_REACH : REACH);

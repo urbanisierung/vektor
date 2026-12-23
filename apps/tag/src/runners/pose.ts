@@ -395,7 +395,7 @@ export function createPoses(): Poses {
     } else if (wall !== 0) {
       target[P.pelvis]! += wall * -0.03;
       target[P.chestRoll] = wall * -0.06;
-      reach(wall, wall * 0.42, -0.08, -0.22, wall * 0.15, 0.55, -0.8, wall, 0, -0.1);
+      reach(wall, wall * 0.4, -0.2, -0.12, wall * 0.15, 0.55, -0.8, wall, 0, -0.1);
       swingArm(-wall, 0.25 - wall * cycle * 0.6, 1.3, 0.55);
     } else if (state === Move.mantle) {
       const press = ease((since - 0.06) / 0.14);

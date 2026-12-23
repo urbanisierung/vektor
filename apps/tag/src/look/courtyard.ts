@@ -2,6 +2,7 @@
 import { type Engine, LightKind, type MeshData, type Rgb, setLight } from "@vektor/engine";
 import { Mesher, type V3 } from "@vektor/shell";
 import { Kind } from "@vektor/tag-wasm";
+import { layDetails } from "./details";
 import type { Materials } from "./materials";
 import { type Block, blocksOf, Bucket, type Buckets, hash, type Hole, layConcrete } from "./sheets";
 
@@ -334,7 +335,10 @@ export function courtyardMeshes(solids: Float32Array): Map<string, MeshData> {
   const holes = slots.map(holeOf);
   layConcrete(blocks, buckets, holes);
   layConcrete(TOWERS, (name) => buckets(`far ${name}`), holes);
-  for (const o of slots) windowIn(o, buckets, Math.abs(o.plane) > HALF ? bars : frame);
+  for (const o of slots) {
+    if (Math.abs(o.plane) > HALF) windowIn(o, (name) => buckets(`far ${name}`), bars);
+    else windowIn(o, buckets, frame);
+  }
   for (const b of blocks) {
     if (b.kind === Kind.steel) beam(steel, b);
     else if (b.kind === Kind.glass) walkway(b, buckets, steel, clamp);
@@ -394,6 +398,7 @@ export function courtyardMeshes(solids: Float32Array): Map<string, MeshData> {
   clump([4, 14, 24], [16, 14, 24], [0, 0, -1], 4.5, 60);
   clump([19, 14, 19.4], [19, 14, 22], [-1, 0, 0], 5, 22);
 
+  layDetails(buckets);
   buckets("steel").add(steel.build(35));
   buckets("far frame").add(bars.build(35));
   buckets("frame").add(frame.build(35));
@@ -414,7 +419,7 @@ export function createCourtyard(engine: Engine, solids: Float32Array, look: Mate
     const [, far, base, digit] = /^(far )?(\D+)(\d?)$/.exec(name)!;
     const found = look[base as keyof Materials];
     const material = typeof found === "object" ? found[Number(digit)]! : found;
-    const castsShadow = !far && !["lamp", "clamp"].includes(name);
+    const castsShadow = !far && !/^(lamp|clamp|white|yellow|black|plate|grate|litter)/.test(name);
     engine.addBatch({ mesh: engine.addMesh(data), material, transforms, instances, castsShadow });
   }
 
@@ -426,7 +431,8 @@ export function createCourtyard(engine: Engine, solids: Float32Array, look: Mate
   environment.sun.color = [3.2, 2.65, 1.95];
   environment.exposure = 3; // until the engine meters daylight
   environment.sky = 3.2;
-  environment.rain = environment.wetness = 0;
+  environment.rain = 0;
+  environment.wetness = 0.7; // it rained in the morning
   environment.fogColor = [0.16, 0.18, 0.21];
   environment.fogDensity = 0.0015;
   lampSpots().forEach(([x, y, z], i) =>
