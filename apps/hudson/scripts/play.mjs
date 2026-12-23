@@ -142,16 +142,12 @@ try {
   await tab("Tasks").click();
   await press("Start Landing at JFK");
   await menu.waitFor({ state: "hidden" });
-  // crates/hudson does not run tasks yet (`Command::Task` does nothing), so this is told and not failed.
-  // Make it a `check` once it does.
   const task = page.locator(".hd-task");
-  const runs = await task.waitFor({ timeout: 5000 }).then(
+  const runs = await task.waitFor({ timeout: 30_000 }).then(
     () => true,
     () => false,
   );
-  console.log(
-    runs ? "ok   task: Landing at JFK runs" : "skip task: picked, the sim did not start it",
-  );
+  check(runs, "task: Landing at JFK runs");
   await picture("landing");
 } catch (error) {
   errors.push(String(error));
