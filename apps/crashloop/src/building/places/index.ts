@@ -11,6 +11,15 @@ import { desk } from "./desk";
 import { kitchen } from "./kitchen";
 import { noc } from "./noc";
 import { warroom } from "./warroom";
+import { rooftop } from "./rooftop";
+import { spine } from "./spine";
+import { upper } from "./upper";
+import { stairs } from "./stairs";
+import { vault } from "./vault";
+import { controlplane } from "./controlplane";
+import { security } from "./security";
+import { legacy } from "./legacy";
+import { deadend } from "./deadend";
 
 export const DESIGNS: Partial<Record<AreaId, Design>> = {
   operator,
@@ -24,4 +33,13 @@ export const DESIGNS: Partial<Record<AreaId, Design>> = {
   kitchen,
   noc,
   warroom,
+  rooftop,
+  spine,
+  upper,
+  stairs,
+  vault,
+  controlplane,
+  security,
+  legacy,
+  deadend,
 };

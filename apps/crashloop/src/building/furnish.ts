@@ -556,3 +556,47 @@ export function tipped(
     new Tipped(r.mesh(material, shadow, group), turn, (p) => drop(material, p));
   return Object.assign(Object.create(r) as RoomKit, { mesh });
 }
+
+/**
+ * The lift that is being fixed: a steel portal on a south wall, `at` on the floor at the wall face.
+ * The leaves stand `gap` metres apart before a dark shaft.
+ */
+export function liftPortal(r: RoomKit, at: V3, gap: number): void {
+  const f = piece(r, at, Math.PI);
+  const { steel, darkSteel, screen, plasticBlack, chrome, brass } = r.m;
+  for (const s of [-1, 1]) {
+    f.box(steel, [s * 0.67, 1.13, 0.075], [0.07, 1.13, 0.075], 0.012);
+    f.box(darkSteel, [s * 0.603, 1.1, 0.06], [0.006, 1.1, 0.055], 0.001);
+    const half = (1.2 - gap) / 4;
+    f.box(steel, [s * (gap / 2 + half), 1.1, 0.09], [half - 0.001, 1.096, 0.012], 0.003);
+    f.box(darkSteel, [s * (gap / 2 + 0.014), 1.1, 0.104], [0.008, 1.09, 0.003], 0, 0, false);
+  }
+  f.box(steel, [0, 2.33, 0.075], [0.74, 0.125, 0.075], 0.012);
+  f.box(darkSteel, [0, 0.006, 0.085], [0.6, 0.006, 0.085], 0.001);
+  if (gap > 0) f.box(screen, [0, 1.1, 0.012], [0.59, 1.1, 0.006], 0);
+  // The indicator: two digits that stick between floors.
+  f.box(plasticBlack, [0, 2.34, 0.156], [0.17, 0.075, 0.006], 0.003);
+  const dim = r.glow([0.55, 0.16, 0.01]);
+  const off = r.mesh(r.kit.shared({ baseColor: [0.06, 0.02, 0.01], roughness: 0.4 }), false);
+  for (const [n, u] of [-0.065, 0.065].entries())
+    for (const [i, [du, dy, flat]] of (
+      [
+        [0, 0.044, 1],
+        [0, 0, 1],
+        [0, -0.044, 1],
+        [-0.024, 0.022, 0],
+        [0.024, 0.022, 0],
+        [-0.024, -0.022, 0],
+        [0.024, -0.022, 0],
+      ] as const
+    ).entries())
+      ((i * 3 + n) % 4 < 2 ? dim : off).box(
+        f.p(u + du, 2.34 + dy, 0.1635),
+        flat ? [0.018, 0.0035, 0.001] : [0.0035, 0.018, 0.001],
+        0,
+        Math.PI,
+      );
+  // Call buttons on the right jamb.
+  f.box(chrome, [0.67, 1.12, 0.153], [0.04, 0.09, 0.004], 0.002);
+  for (const y of [1.15, 1.09]) f.box(brass, [0.67, y, 0.16], [0.017, 0.017, 0.004], 0.004);
+}

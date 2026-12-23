@@ -104,7 +104,7 @@ const HOMES: Readonly<Record<string, Home>> = {
   },
   legacy: {
     place: "legacy",
-    rows: [{ x: 26, z: -19.4, length: 3, yaw: WEST }],
+    rows: [{ x: 26.5, z: -21.75, length: 2.4, yaw: WEST }],
   },
 };
 /** Namespaces that players and incidents make. A customer without a suite waits outside the others'. */
