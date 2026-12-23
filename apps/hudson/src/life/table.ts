@@ -175,7 +175,8 @@ export const LANES: readonly CrowdLane[] = [
   ),
   lane(8, 19, 0.45, 0.8, [Thing.car, 0.72], [Thing.cab, 0.22], [Thing.lorry, 0.06]),
   lane(6, 40, 0.35, 0, [Thing.car, 0.95], [Thing.lorry, 0.05]),
-  lane(14, 19, 1, 0, [Thing.train, 1]),
+  // Eight cars a train, about one every kilometre.
+  { ...lane(14, 19, 0.2, 0, [Thing.train, 1]), row: 8 },
   lane(1.2, 3.2, 0.55, 0, [Thing.person, 1]),
   lane(8, 2600, 1, 0, [Thing.ferry, 1]),
   lane(7, 2200, 1, 0, [Thing.smallFerry, 1]),

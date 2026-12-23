@@ -9,7 +9,9 @@ const shape = (capacity: number) => ({
 const tables = packCrowd({
   shapes: [shape(10), shape(5)],
   things: [{ levels: [{ shape: 0, to: 100 }], lamp: { shape: 1, to: 900 }, tints: [[1, 0.5, 0]] }],
-  lanes: [{ speed: 8, gap: 20, density: 0.5, stop: 0.75, things: [{ thing: 0, share: 1 }] }],
+  lanes: [
+    { speed: 8, gap: 20, density: 0.5, stop: 0.75, things: [{ thing: 0, share: 1 }], row: 8 },
+  ],
 });
 
 test("shapes take their places in the instance buffer one after another", () => {
@@ -33,6 +35,7 @@ test("a lane's shares are running totals, ending at one", () => {
   expect(floats.length).toBe(LANE_WORDS);
   expect([...floats.subarray(0, 4)]).toEqual([8, 20, 0.5, 0.75]);
   expect(floats[8]).toBeGreaterThanOrEqual(1);
+  expect(floats[11]).toBe(8);
 });
 
 test("a patch is as far seen as its farthest thing, and its lamps at night", () => {

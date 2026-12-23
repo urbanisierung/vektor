@@ -456,6 +456,8 @@ export interface CrowdLane {
   stop: number;
   /** `share`s add up to 1; at most 4. */
   things: readonly { thing: number; share: number }[];
+  /** As many in a row are coupled, like a train: `density` is then the share of rows taken. Default 0. */
+  row?: number;
 }
 /**
  * Floats per record: from xyz, s, to xyz, meta. `meta` (u32 bits) is place | id << 16 | motion << 24.
