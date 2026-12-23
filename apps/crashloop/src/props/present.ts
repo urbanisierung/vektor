@@ -1,5 +1,5 @@
 /** From when on a prop is in the building: with its incident or problem, and for good afterwards. */
-import type { Incident } from "@vektor/incidents";
+import type { Incident, Prop } from "@vektor/incidents";
 import type { StoryView } from "../story/view";
 
 /** The `from`s of `Placed` that hold now. `problemsOf` gives the problems in the order of `view.problem`. */
@@ -17,4 +17,10 @@ export function presentIn(
     for (const p of problems) out.add(`${incident.id}/${p.id}`);
   }
   return out;
+}
+
+/** What a closer look tells. Handwriting on small paper is read out first. */
+export function closer({ kind, text, inspect }: Prop): string {
+  const note = kind === "postit" && text ? `“${text.replaceAll("\n", " ")}”` : "";
+  return [note, inspect ?? (note ? "" : (text ?? ""))].filter(Boolean).join(" ");
 }

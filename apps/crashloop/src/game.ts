@@ -17,7 +17,7 @@ import { createLabel } from "./play/label";
 import { createPad, turnLook } from "./play/pad";
 import { areaAt, type Thing, thingAt } from "./play/things";
 import { placeProps } from "./props/place";
-import { presentIn } from "./props/present";
+import { closer, presentIn } from "./props/present";
 import { createPropsWorld } from "./props/world";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
@@ -281,7 +281,7 @@ export async function create(
           if (station.id === "laptop") hud.did("laptop");
         } else if (thing) thing.use();
         else if (prop) {
-          hud.quest.say(prop.inspect ?? prop.text ?? "");
+          hud.quest.say(closer(prop));
           cluster.deed({ type: "find", prop: prop.id });
         }
         return;
