@@ -225,6 +225,50 @@ const table = {
     atNight: true,
     emissive: [0.6, 0.22, 2.2],
   },
+  curtainGreen: { ...CURTAIN, baseColor: [0.5, 0.95, 0.82], emissive: ROOMS },
+  /** Windows in walls of red-brown granite. */
+  brickGranite: { ...BRICK, baseColor: [0.45, 0.24, 0.18], emissive: ROOMS },
+  /** A wall of glass that shows what is in it. */
+  clearGlass: { baseColor: [0.2, 0.28, 0.32], roughness: 0.05, opacity: 0.22 },
+  /** Big screens that show themselves, by day too: `uv`s pick a picture, see screens.ts. */
+  screen: {
+    surface: "lm-screens",
+    baseColor: [1, 1, 1],
+    roughness: 1,
+    lit: true,
+    emissive: [1.1, 1.1, 1.1],
+  },
+  /** Paving that the screens colour at night. */
+  plaza: {
+    ...plain("lm-limestone", 6),
+    baseColor: [0.3, 0.29, 0.28],
+    lit: true,
+    atNight: true,
+    emissive: [0.55, 0.35, 0.5],
+  },
+  /** White marble under floodlights. */
+  floodMarble: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.74, 0.73, 0.7],
+    lit: true,
+    atNight: true,
+    emissive: [0.55, 0.5, 0.42],
+  },
+  /** Great windows with a hall behind them: warm at night. */
+  warmWindow: {
+    baseColor: [0.03, 0.035, 0.04],
+    roughness: 0.15,
+    atNight: true,
+    emissive: [3.2, 2.2, 1.1],
+  },
+  /** Red glass steps, lit from below at night. */
+  floodRed: {
+    baseColor: [0.55, 0.03, 0.03],
+    roughness: 0.25,
+    lit: true,
+    atNight: true,
+    emissive: [5, 3, 3],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;

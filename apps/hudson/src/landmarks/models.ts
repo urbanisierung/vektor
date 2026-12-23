@@ -8,20 +8,26 @@ import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
+import { grandCentral } from "./grand-central";
 import { hellGate } from "./hell-gate";
 import { henryHudson } from "./henry-hudson";
 import { hudsonYardsEdge, vessel } from "./hudson-yards";
 import { liberty } from "./liberty";
 import { triboroughLift, wittpenn } from "./lift-bridges";
+import { madisonSquareGarden } from "./madison-square-garden";
 import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { memorial } from "./memorial";
+import { guggenheimMuseum, metMuseum, naturalHistoryMuseum } from "./museums";
 import { newarkBay } from "./newark-bay-bridge";
 import { oneWorldTrade } from "./one-world-trade";
 import { pulaskiSkyway } from "./pulaski-skyway";
 import { queensboro } from "./queensboro";
 import { rockefeller } from "./rockefeller";
 import { rooseveltTram } from "./roosevelt-tram";
+import { stPatricks } from "./st-patricks";
 import { supertalls } from "./supertalls";
+import { timesSquare } from "./times-square";
+import { unitedNations } from "./united-nations";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
@@ -58,4 +64,12 @@ export const MODELS: readonly Model[] = [
   pulaskiSkyway,
   wittpenn(),
   rooseveltTram,
+  timesSquare,
+  grandCentral,
+  unitedNations,
+  stPatricks,
+  metMuseum,
+  guggenheimMuseum,
+  naturalHistoryMuseum,
+  madisonSquareGarden,
 ];
