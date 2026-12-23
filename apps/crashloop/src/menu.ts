@@ -14,6 +14,8 @@ export interface Menu {
   hide(): void;
   /** 0..1 of what is still being fetched. */
   loading(progress: number): void;
+  /** There is a problem that can be started again. */
+  stuck(value: boolean): void;
 }
 
 export interface MenuOptions {
@@ -21,6 +23,8 @@ export interface MenuOptions {
   /** Changed in place, then handed to `changed`. */
   settings: Settings;
   changed(settings: Settings): void;
+  /** Makes the cluster new and breaks the present problem again. */
+  again(): void;
   /** Delete the saved progress. */
   reset(): void;
 }
@@ -388,6 +392,11 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
   const load = el("p", "menu-load", barText, bar);
   load.hidden = true;
 
+  const again = button("menu-item", "I made it worse. Start this problem again", () =>
+    options.again(),
+  );
+  again.hidden = true;
+
   let confirm = 0;
   const calmDown = (): void => {
     window.clearTimeout(confirm);
@@ -424,6 +433,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     "menu-nav",
     play,
     load,
+    again,
     openers.settings,
     openers.controls,
     openers.help,
@@ -509,7 +519,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     // Up and down walk through the left column.
     if (!nav.contains(e.target as Node) || (e.code !== "ArrowUp" && e.code !== "ArrowDown")) return;
     e.preventDefault();
-    const items = [...nav.querySelectorAll("button")];
+    const items = [...nav.querySelectorAll<HTMLButtonElement>("button:not([hidden])")];
     const at = items.indexOf(e.target as HTMLButtonElement);
     items[(at + (e.code === "ArrowUp" ? -1 : 1) + items.length) % items.length]?.focus();
   });
@@ -550,6 +560,9 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
       calmDown();
       window.clearInterval(tipTimer);
       toaster.stop();
+    },
+    stuck(value) {
+      if (again.hidden === value) again.hidden = !value;
     },
     loading(progress) {
       const now = Math.floor(Math.max(0, Math.min(1, progress)) * 100);

@@ -26,6 +26,8 @@ export interface Changes {
   revision: number;
   changed: readonly Manifest[];
   gone: readonly Ref[];
+  /** `changed` is everything: what is not in it is gone. */
+  fresh?: true;
 }
 
 export function createView(): ClusterView & { take(changes: Changes): void } {
@@ -53,7 +55,12 @@ export function createView(): ClusterView & { take(changes: Changes): void } {
     },
     take(changes) {
       ({ now, revision } = changes);
-      const { changed, gone } = changes;
+      const { changed } = changes;
+      let { gone } = changes;
+      if (changes.fresh) {
+        const stays = new Set(changed.map(refOf));
+        gone = [...kinds.values()].flatMap((of) => [...of.keys()].filter((ref) => !stays.has(ref)));
+      }
       // Gone first: an object may be deleted and made again between two looks.
       for (const ref of gone) kinds.get(kindOf(ref))?.delete(ref);
       for (const manifest of changed) {

@@ -6,6 +6,8 @@ import type { App, Cluster, Terminal } from "@vektor/cluster";
 import {
   applyChanges,
   type Check,
+  type Errand,
+  type ErrandStep,
   evaluate,
   type Grant,
   grant,
@@ -17,9 +19,8 @@ import {
   type Talk,
   type TalkOption,
 } from "@vektor/incidents";
-import { type Content, isOpen, problemsOf } from "./content";
+import { type Content, isOpen, problemsOf, tierOf } from "./content";
 import { harmed, healthy } from "./health";
-import { ANSWERS } from "./smalltalk";
 import type { Deed, Phase, Said, Save, Score, StoryView, TalkView } from "./view";
 
 export interface StoryWorld {
@@ -69,7 +70,7 @@ const breathe = (): Promise<void> => new Promise((done) => setTimeout(done));
 const commandsIn = (problems: readonly Problem[]): number =>
   problems.flatMap((p) => p.solution).filter((s) => typeof s === "string" || "type" in s).length;
 const cheap = (check: Check): boolean => !("run" in check || "log" in check);
-/** The order of results: more stars first is the page's business; fewer commands and hints win here. */
+/** Fewer hints and less harm, then fewer commands. */
 const better = (a: Score, b: Score | undefined): boolean =>
   !b ||
   a.hints + a.harmed.length < b.hints + b.harmed.length ||
@@ -97,7 +98,8 @@ export class Story {
   private talks = new Map<string, Open>();
   private offer: string | null = null;
   private now = 0;
-  private queue: { at: number; run(): void }[] = [];
+  /** `talk`: goes on when a problem is solved. */
+  private queue: { at: number; run(): void; talk: boolean }[] = [];
   private numbers = 0;
   /** Rises when the world or the problem changes, so that late answers are dropped. */
   private epoch = 0;
@@ -133,14 +135,12 @@ export class Story {
       score,
       talks: small
         .filter((t) => !t.over)
-        .map(
-          ({ talk, options, matters, busy }): TalkView => ({
-            id: talk.id,
-            with: talk.with,
-            matters,
-            options: busy ? [] : options.map(({ id, say }) => ({ id, say })),
-          }),
-        ),
+        .map(({ talk, options, matters, busy }): TalkView => ({
+          id: talk.id,
+          with: talk.with,
+          matters,
+          options: busy ? [] : options.map(({ id, say }) => ({ id, say })),
+        })),
       offer,
       save,
     };
@@ -175,7 +175,8 @@ export class Story {
         return;
       }
       case "reset":
-        if (this.incident) await this.start(this.incident, this.index);
+        if (this.incident && this.phase !== "loading")
+          await this.start(this.incident, this.index, this.score);
         return;
       case "leave":
         return this.leave();
@@ -185,7 +186,7 @@ export class Story {
         if (this.phase !== "broken" || this.hints >= (this.problem?.hints.length ?? 0)) return;
         this.hints++;
         this.score.hints++;
-        return this.keep();
+        return this.options.changed();
       case "visit":
         return this.errands((s) => "visit" in s && s.visit === deed.place);
       case "find":
@@ -207,13 +208,13 @@ export class Story {
   // --- incidents -------------------------------------------------------------------------------
 
   /** Makes a cluster, solves what comes before `index` as the authors do, and breaks that problem. */
-  private async start(incident: Incident, index: number): Promise<void> {
+  private async start(incident: Incident, index: number, kept?: Score): Promise<void> {
     const epoch = this.enter("loading");
-    const again = this.incident === incident ? this.score : this.saved(incident, index);
+    const score = kept ?? this.saved(incident, index);
     this.incident = incident;
     this.problems = problemsOf(incident);
     this.index = Math.max(0, Math.min(index, this.problems.length - 1));
-    this.score = again && index > 0 ? again : emptyScore(commandsIn(this.problems));
+    this.score = score ?? emptyScore(commandsIn(this.problems));
     this.progress = 0;
     this.hints = 0;
     this.offer = null;
@@ -240,7 +241,7 @@ export class Story {
 
   private saved(incident: Incident, index: number): Score | undefined {
     const { current } = this.save;
-    return current?.incident === incident.id && current.problem === index
+    return index > 0 && current?.incident === incident.id && current.problem === index
       ? { ...current.score, harmed: [...current.score.harmed] }
       : undefined;
   }
@@ -299,9 +300,9 @@ export class Story {
     this.save.current = {
       incident: this.incident!.id,
       problem: this.index,
-      score: structuredClone(this.score),
+      score: this.score,
     };
-    this.keep();
+    this.options.changed();
   }
 
   private async look(): Promise<void> {
@@ -344,7 +345,10 @@ export class Story {
     const last = this.index === this.problems.length - 1;
     const end = this.speak(problem.solved, 1);
     if (!last) this.at(end + NEXT, () => this.next(problem));
-    else this.at(this.speak(this.incident!.ending, end - this.now + GAP) + NEXT, () => this.end(problem));
+    else
+      this.at(this.speak(this.incident!.ending, end - this.now + GAP) + NEXT, () =>
+        this.end(problem),
+      );
     this.options.changed();
   }
 
@@ -367,7 +371,7 @@ export class Story {
       if (this.rush === 0) this.broken();
     } catch {
       // The player changed what should break now. A new cluster has it.
-      void this.start(this.incident!, this.index);
+      void this.start(this.incident!, this.index, this.score);
     }
     this.options.changed();
   }
@@ -379,7 +383,7 @@ export class Story {
     if (better(this.score, this.save.done[id])) this.save.done[id] = structuredClone(this.score);
     this.save.current = null;
     this.at(this.now + OFFER, () => this.makeOffer());
-    this.keep();
+    this.options.changed();
   }
 
   private leave(): void {
@@ -401,14 +405,17 @@ export class Story {
 
   private roam(): void {
     this.enter("roam");
+    this.beginErrands();
     this.openTalks([]);
     this.at(this.now + OFFER, () => this.makeOffer());
-    this.keep();
+    this.options.changed();
   }
 
   private makeOffer(): void {
     const { content } = this.options;
-    const next = content.incidents.find((i) => !(i.id in this.save.done) && isOpen(content, i, this.save));
+    const next = content.incidents.find(
+      (i) => !(i.id in this.save.done) && isOpen(content, i, this.save),
+    );
     this.offer = next?.id ?? null;
     this.options.changed();
   }
@@ -416,18 +423,23 @@ export class Story {
   /** Whatever was going to happen does not. */
   private enter(phase: Phase): number {
     this.phase = phase;
-    this.queue = [];
     this.rush = 0;
     this.offer = null;
-    for (const open of this.talks.values()) if (open.busy) this.options.typing(open.talk.with, false);
+    if (phase === "solved") this.queue = this.queue.filter((q) => q.talk);
+    else {
+      this.queue = [];
+      for (const { busy, talk } of this.talks.values())
+        if (busy) this.options.typing(talk.with, false);
+      this.talks.clear();
+    }
     return ++this.epoch;
   }
 
   // --- people ----------------------------------------------------------------------------------
 
-  private at(at: number, run: () => void): void {
+  private at(at: number, run: () => void, talk = false): void {
     const place = this.queue.findIndex((q) => q.at > at);
-    this.queue.splice(place < 0 ? this.queue.length : place, 0, { at, run });
+    this.queue.splice(place < 0 ? this.queue.length : place, 0, { at, run, talk });
   }
 
   private emit(line: Omit<Said, "n" | "clock">): void {
@@ -457,13 +469,21 @@ export class Story {
     let at = this.now + delay;
     if (lines.length === 0) return at;
     // Nobody types all the time that they let you wait.
-    this.at(Math.max(this.now, at - Math.max(TYPING, delay / 2)), () => this.options.typing(who, true));
+    this.at(
+      Math.max(this.now, at - Math.max(TYPING, delay / 2)),
+      () => this.options.typing(who, true),
+      true,
+    );
     for (const [i, text] of lines.entries()) {
       if (i > 0) at += Math.min(4, SMALL_GAP + text.length / 40);
-      this.at(at, () => {
-        this.options.typing(who, i < lines.length - 1);
-        this.emit({ who, text, via: "chat", dm: who });
-      });
+      this.at(
+        at,
+        () => {
+          this.options.typing(who, i < lines.length - 1);
+          this.emit({ who, text, via: "chat", dm: who });
+        },
+        true,
+      );
     }
     return at;
   }
@@ -472,7 +492,16 @@ export class Story {
     const { content } = this.options;
     const all = new Map<string, Open>();
     const add = (talk: Talk, matters: boolean): void =>
-      void all.set(talk.id, { talk, options: talk.options, matters, busy: false, over: false });
+      void all.set(
+        talk.id,
+        this.talks.get(talk.id) ?? {
+          talk,
+          options: talk.options,
+          matters,
+          busy: false,
+          over: false,
+        },
+      );
     for (const talk of own) add(talk, true);
     for (const { errand, step: now } of this.running())
       if ("talk" in now) add({ ...now.talk, id: `${errand.id}/${now.talk.id}` }, true);
@@ -489,16 +518,19 @@ export class Story {
     this.emit({ who: "you", text: chosen.say, via: "chat", dm: who, mine: true });
     open.busy = true;
     const grants = chosen.grants ?? [];
-    const reply = chosen.reply.length > 0 ? chosen.reply : ANSWERS;
-    const end = this.direct(who, reply, chosen.delay ?? 4);
-    this.at(end, () => {
-      for (const right of grants) this.give(right);
-      open.busy = false;
-      open.over = !chosen.then && grants.length > 0;
-      open.options = chosen.then ?? open.talk.options;
-      this.errands((s) => "say" in s && s.say === option);
-      this.options.changed();
-    });
+    const end = this.direct(who, chosen.reply, chosen.delay ?? 4);
+    this.at(
+      end,
+      () => {
+        for (const right of grants) this.give(right);
+        open.busy = false;
+        open.over = !chosen.then && grants.length > 0;
+        open.options = chosen.then ?? open.talk.options;
+        this.errands((s) => "say" in s && s.say === option);
+        this.options.changed();
+      },
+      true,
+    );
     this.options.changed();
   }
 
@@ -508,7 +540,17 @@ export class Story {
 
   // --- errands ---------------------------------------------------------------------------------
 
-  private *running() {
+  /** Two at a time, the easy ones first. */
+  private beginErrands(): void {
+    const { errands } = this.options.content;
+    const tier = tierOf(this.save);
+    const free = 2 - [...this.running()].length;
+    const fresh = errands.filter((e) => e.from <= tier && !(e.id in this.save.errands));
+    for (const { id } of fresh.toSorted((a, b) => a.from - b.from).slice(0, Math.max(0, free)))
+      this.save.errands[id] = 0;
+  }
+
+  private *running(): Generator<{ errand: Errand; step: ErrandStep }> {
     const { errands } = this.options.content;
     for (const errand of errands) {
       const done = this.save.errands[errand.id];
@@ -517,7 +559,7 @@ export class Story {
     }
   }
 
-  private errands(matches: (step: import("@vektor/incidents").ErrandStep) => boolean): void {
+  private errands(matches: (step: ErrandStep) => boolean): void {
     let any = false;
     for (const { errand, step: now } of this.running()) {
       if (!matches(now)) continue;
@@ -525,12 +567,8 @@ export class Story {
       any = true;
     }
     if (!any) return;
+    this.beginErrands();
     this.openTalks(this.phase === "broken" ? (this.problem?.talks ?? []) : []);
-    this.keep();
-  }
-
-  /** Something worth keeping has changed. */
-  private keep(): void {
     this.options.changed();
   }
 }

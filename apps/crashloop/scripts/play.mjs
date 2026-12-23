@@ -1,6 +1,6 @@
-// End to end in a headless browser: start, walk from the desk to the laptop, type commands.
+// End to end in a headless browser: the authors' example from the pager to the postmortem, by mouse and keyboard.
 //   pnpm --filter @vektor/crashloop build && pnpm --filter @vektor/crashloop play out/
-// Drawing is off except for the picture: software rendering is too slow. Needs Playwright, like shot.mjs.
+// Drawing is off except for the pictures: software rendering is too slow. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -22,9 +22,62 @@ const failures = [];
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) failures.push(what);
+  return ok;
+};
+let page;
+/** Draws a few frames, and stops the clock of the page while the picture is taken. */
+const picture = async (name) => {
+  await page.evaluate(async () => {
+    window.drawing = true;
+    await new Promise((done) => (window.frames = { left: 5, done }));
+    await window.device?.queue.onSubmittedWorkDone();
+  });
+  await page.screenshot({ path: join(out, `${name}.png`), timeout: 60_000 });
+  await page.evaluate(() => {
+    window.drawing = false;
+    window.release();
+  });
+};
+/** Waits for words anywhere in a part of the page. */
+const see = (words, where = "#hud", timeout = 60_000) =>
+  page
+    .waitForFunction(
+      ([text, part]) =>
+        [...document.querySelectorAll(part)].some((n) => new RegExp(text).test(n.textContent)),
+      [words, where],
+      { timeout },
+    )
+    .then(() => check(true, `sees "${words}"`))
+    .catch(() => check(false, `sees "${words}" in ${where}`));
+const ROWS = ".machine .xterm-rows";
+const type = async (line, wanted) => {
+  const began = Date.now();
+  await page.keyboard.type(`clear; ${line}\n`);
+  const ok = await page
+    .waitForFunction(
+      ([text, rows]) => new RegExp(text).test(document.querySelector(rows).textContent),
+      [wanted, ROWS],
+      { timeout: 60_000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check(ok, `${line} (${Date.now() - began} ms)`);
+  if (!ok) console.log(await page.locator(ROWS).innerText());
+};
+/** In the editor of `kubectl edit`. */
+const edit = async (line, from, to) => {
+  await page.keyboard.type(`clear; ${line}\n`);
+  const area = page.locator(".machine .editor textarea");
+  await area.waitFor({ timeout: 60_000 });
+  const text = await area.inputValue();
+  check(text.includes(from), `the editor shows ${from}`);
+  await area.fill(text.replace(from, to));
+  await page.keyboard.press("Control+s");
+  await area.waitFor({ state: "detached" });
 };
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.setDefaultTimeout(15_000);
   page.on("pageerror", (e) => failures.push(String(e)));
   page.on("console", (m) => m.type() === "error" && failures.push(m.text()));
   await page.addInitScript(() => {
@@ -33,48 +86,86 @@ try {
     GPUQueue.prototype.submit = function (list) {
       if (window.drawing) submit.call(this, list);
     };
+    const request = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = async function (...args) {
+      return (window.device = await request.apply(this, args));
+    };
+    const next = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (call) => {
+      const { frames } = window;
+      if (frames && frames.left-- <= 0) {
+        window.release = () => {
+          window.frames = undefined;
+          next(call);
+        };
+        frames.done();
+        return 0;
+      }
+      return next(call);
+    };
   });
-  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&fixed`);
+  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&fixed&example`);
   await page.click("#hud .menu .play", { timeout: 60_000 });
-  const screen = page.locator(".machine .xterm-rows");
-  // The desk is in front of the player; walk until the hint shows.
-  await page.keyboard.down("KeyW");
-  await page.waitForFunction(
-    () => /terminal/.test(document.querySelector(".hint")?.textContent),
-    null,
-    {
-      timeout: 20_000,
-    },
-  );
-  await page.keyboard.up("KeyW");
-  await page.keyboard.press("KeyE");
-  await screen.waitFor({ timeout: 20_000 });
-  check(true, "walked to the laptop and opened it");
 
-  const type = async (line, wanted) => {
-    await page.keyboard.type(`${line}\n`);
-    const began = Date.now();
-    const ok = await page
-      .waitForFunction(
-        (text) => new RegExp(text).test(document.querySelector(".machine .xterm-rows").textContent),
-        wanted,
-        { timeout: 60_000 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    check(ok, `${line} (${Date.now() - began} ms)`);
-    if (!ok) console.log(await screen.innerText());
-  };
+  // The desk is in front of the player; walk until the terminal can be used.
+  await page.keyboard.down("KeyW");
+  await see("use the terminal", ".quest-prompt", 20_000);
+  await page.keyboard.up("KeyW");
+  await picture("desk");
+  await page.keyboard.press("KeyE");
+  await page.locator(ROWS).waitFor({ timeout: 20_000 });
   await type("kubectl get nodes", "node-5\\s+Ready");
-  await type("clear; k get pods -n console", "console-backend-\\S+\\s+1/1\\s+Running");
-  await type(
-    "clear; k -n console set image deploy/console-backend console-backend=oops:1",
-    "image updated",
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  check(await page.locator(".machine").isHidden(), "Esc Esc leaves the terminal");
+
+  // Nobody else takes the pager.
+  await page.keyboard.press("KeyF");
+  await page
+    .getByRole("button", { name: /take it/i })
+    .first()
+    .click({ timeout: 90_000 });
+  await see("0 of 3 replicas ready", ".quest-layer");
+  await picture("phone");
+  await page.keyboard.press("KeyH");
+  await see("Hint|not ready", ".quest-notes");
+
+  // Bob gives the right.
+  await page.locator(".phone-tab").first().click();
+  await page.locator(".phone").getByText("Bob Latch").first().click();
+  await page.getByRole("button", { name: /I need edit rights in console/ }).click();
+  await see("I always know", ".phone", 30_000);
+  await picture("bob");
+  await page.keyboard.press("Escape");
+  check(await page.locator(".side").isHidden(), "Esc closes the phone");
+
+  await page.keyboard.press("KeyE");
+  await page.locator(ROWS).waitFor({ timeout: 20_000 });
+  await type("kubectl get pods -n console", "console-backend-\\S+\\s+0/1");
+  await type("kubectl logs -n console deploy/console-backend --tail=5", "authentication failed");
+  await edit(
+    "kubectl edit secret console-secrets -n console",
+    "SHVudGVyMg==",
+    "YnV0dGVyLXNpZGUtdXA=",
   );
-  await type("clear; sleep 15; k get pods -n console", "ImagePullBackOff|ErrImagePull");
-  await page.evaluate(() => (window.drawing = true));
-  await page.waitForTimeout(8000);
-  await page.screenshot({ path: join(out, "terminal.png") });
+  await type("kubectl rollout restart deployment console-backend -n console", "restarted");
+  await see("Ready, Willing, Unreachable", ".quest-layer", 90_000);
+  await page.keyboard.press("F1");
+  await page.waitForTimeout(500);
+  await picture("terminal");
+  await page.keyboard.press("F1");
+  await type("kubectl get endpoints console-backend -n console", "<none>");
+  await edit(
+    "kubectl edit service console-backend -n console",
+    "console-backand",
+    "console-backend",
+  );
+  await see("Set the Password", ".result-screen", 90_000);
+  await page.waitForTimeout(9000);
+  await picture("postmortem");
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("crashloop.save")));
+  check(saved.story.done["monday-hunter"]?.hints === 1, "the result is saved");
 } finally {
   await browser.close();
   await server.close();

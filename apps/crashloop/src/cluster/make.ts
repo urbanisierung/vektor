@@ -1,5 +1,6 @@
 /** The one place that decides what the worker runs: the cluster and the machines in the building. */
 import {
+  type App,
   APPS,
   BASELINE,
   type Cluster,
@@ -15,27 +16,39 @@ import { lazily, loadKubectl, type Progress } from "./kubectl";
 
 export interface World {
   cluster: Cluster;
+  /** The player's name in RBAC. */
+  user: string;
+  /** May do anything: for the game's own checks. */
+  admin(): Terminal;
   /** Called once per machine. */
   terminal(id: TerminalId): Terminal;
   /** Returns what to call after every second. */
   watch?(tell: (traffic: Traffic) => void): () => void;
 }
-export type MakeWorld = (seed: number | undefined, progress: Progress) => World;
+/** What outlives a cluster: kubectl. */
+export type MakeWorld = (
+  seed: number | undefined,
+  progress: Progress,
+) => (apps: readonly App[]) => World;
 
 /** Seconds until the baseline stands: the player finds it running. */
 const WARM_UP = 60;
 
 export const makeWorld: MakeWorld = (seed, progress) => {
   const kubectl = lazily(() => loadKubectl(wasm, progress));
-  const cluster = createCluster({
-    apps: APPS,
-    manifests: BASELINE,
-    ...(seed !== undefined && { seed }),
-  });
-  cluster.advance(WARM_UP);
-  return {
-    cluster,
-    watch: (tell) => createTraffic(cluster, tell),
-    terminal: (host) => createTerminal({ cluster, kubectl, user: PLAYER, host }),
+  return (apps) => {
+    const cluster = createCluster({
+      apps: [...APPS, ...apps],
+      manifests: BASELINE,
+      ...(seed !== undefined && { seed }),
+    });
+    cluster.advance(WARM_UP);
+    return {
+      cluster,
+      user: PLAYER,
+      watch: (tell) => createTraffic(cluster, tell),
+      terminal: (host) => createTerminal({ cluster, kubectl, user: PLAYER, host }),
+      admin: () => createTerminal({ cluster, kubectl, user: "admin", host: "control-1" }),
+    };
   };
 };

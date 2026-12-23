@@ -9,6 +9,18 @@
   background: #0a0e12;
   pointer-events: auto;
 }
+/* The handbook or the phone lies next to it. */
+#hud.with-side .machine {
+  right: calc(400px + 2.5rem);
+  left: 1.2rem;
+}
+.machine[data-machine="legacy"] {
+  border-color: #1f5a2c;
+  border-radius: 26px;
+}
+.machine[data-machine="legacy"] .bodies {
+  background: radial-gradient(ellipse at center, #06170a 40%, #020602);
+}
 .machine header {
   display: flex;
   gap: 1rem;

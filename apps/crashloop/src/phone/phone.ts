@@ -583,11 +583,12 @@ export function createPhone(
       const incident = offered();
       if (!incident) return;
       if (!pages) out.sound("pager");
+      // Unless somebody is in the middle of a talk.
+      if (!visible || !chat) toPager();
       if (!visible) {
-        toPager();
         toast("offer", pagerIcon(), incident.title, incident.tagline, toPager);
-        renderAll();
       }
+      renderAll();
     },
     shown(now) {
       visible = now;
