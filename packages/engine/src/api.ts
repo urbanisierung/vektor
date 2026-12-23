@@ -225,17 +225,20 @@ export interface CityBlockDesc {
   max: Rgb;
   /**
    * Buildings, walls and roofs one after the other, as `pieces` say.
-   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | 0x80 when
-   * it stands on the ground, 4 m under which it begins | shape of the roof << 8 | seed << 16; colour of the front | of the roof << 16, both RGB565, 0 unknown; height of the roof in decimetres (10 bits) |
-   * way down its slope, of a flat one the way its
-   * longest side faces << 10 (8 bits, 0 or 1 + degrees * 254 / 360) | material << 18 | floors << 24, 0 when unknown.
+   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | 0x80 when it stands on the
+   * ground, 4 m under which it begins | shape of the roof << 8, 0 flat | seed << 16; colour of the front | of the
+   * roof << 16, both RGB565, 0 unknown; height of the roof in decimetres, 0 when flat (10 bits) | way down its slope,
+   * of a flat one the way its longest side faces << 10 (8 bits, 0 unknown or 1 + degrees * 254 / 360) |
+   * material << 18 | floors << 24, 0 when unknown.
+   * What stands on roofs are buildings too, of the kinds `CityThing`. Their colour word holds the middle, a pair as
+   * the corners are.
    * Wall, `CITY_WALL` words: from; to; building | half metres along the outline << 16 (11 bits) | `CityWall` << 27.
-   * Seen from above with north (-z) up, outlines run clockwise in x and z and courtyards the other way round.
-   * They end where the roof begins: at the building's top less the height of its roof.
-   * Roof triangle, `CITY_ROOF` words: three corners; building | how high each corner lies in the roof << 16, 21 and 26,
-   * 5 bits each from 0 at its foot to 31 at the building's top. Clockwise in x and z as seen from above. A gable is
-   * such a triangle too.
-   * What stands on roofs are buildings of the kinds `CityThing`.
+   * Seen from above with north (-z) up, outlines run clockwise in x and z and courtyards the other way round. Walls
+   * end where the roof begins: at the building's top less the height of its roof.
+   * Roof triangle, `CITY_ROOF` words: three corners; building | how high each corner lies in the roof << 16, 21 and
+   * 26, 5 bits each from 0 at its foot to 31 at the building's top (any for a flat one). The normal is
+   * cross(second - first, third - first), so it points out. What a wall lacks up to a sloping roof is such a triangle
+   * too, standing upright.
    */
   data: Uint32Array<ArrayBuffer>;
   pieces: readonly CityPiece[];
@@ -253,6 +256,8 @@ export const CityWall = {
   party: 1,
   /** Faces a street with shops. */
   shops: 2,
+  /** Ends half way up its roof, where a shape far away has a flat lid instead of a small pitched roof. */
+  half: 4,
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
@@ -275,6 +280,8 @@ export const CityThing = {
   /** Legs under tanks and units. */
   iron: 15,
   planter: 16,
+  /** A slab with the mark of a landing place on top. */
+  helipad: 17,
 } as const;
 /** Up to 64 walls or 128 triangles of a roof that lie together and are seen from the same distances. */
 export interface CityPiece {

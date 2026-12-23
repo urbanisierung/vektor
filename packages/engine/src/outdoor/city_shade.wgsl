@@ -8,6 +8,8 @@ var<private> materials: array<MaterialData, 1> = array<MaterialData, 1>(
 );
 // How much of the sun ledges, reveals and fire escapes of the front itself let through.
 var<private> own_sun: f32 = 1.0;
+// How far a pixel goes in the world.
+var<private> footprint: vec3f;
 
 struct Varying {
   @invariant @builtin(position) clip: vec4f,
@@ -58,6 +60,8 @@ const PANES = array<vec4f, 9>(
 );
 // How bright a lit room is, next to a sun of 3.
 const LAMP_LIGHT = 1.2;
+// What the whole lit city throws back at walls and roofs, next to a lamp.
+const GLOW = 0.02;
 // Linear. Bricks, then stone and concrete, then what houses are clad with, then tints of glass.
 const COLOURS = array<vec3f, 24>(
   vec3f(0.235, 0.083, 0.055), vec3f(0.165, 0.082, 0.056), vec3f(0.310, 0.130, 0.078), vec3f(0.385, 0.262, 0.160),
@@ -113,11 +117,15 @@ fn vary(in: CityVertex) -> Varying {
   out.key = in.key;
   let kind = min(in.look & 0x7fu, 8u);
   let seed = in.look >> 16u;
-  out.wall = vec4f(colour_of(kind, seed, select(in.colours & 0xffffu, in.colours >> 16u, in.normal.y > 0.5)), in.wide);
+  let part = (in.key >> 12u) & 7u;
+  out.wall = vec4f(colour_of(kind, seed, select(in.colours & 0xffffu, in.colours >> 16u, part == ROOF)), in.wide);
   // Walls start under the ground, which slopes.
   let sunk = select(0.0, 4.0, (in.look & GROUNDED) != 0u);
   let height = in.height - sunk;
-  out.object = vec3f(in.facade.x, in.facade.y - select(0.0, sunk, in.normal.y < 0.5), height);
+  out.object = vec3f(in.facade.x, in.facade.y - select(0.0, sunk, part == WALL), height + in.over);
+  if part != WALL || (in.look & 0x7fu) > GARAGE {
+    return out;
+  }
   var grid = GRIDS[kind];
   var pane = PANES[kind];
   let vary_x = city_hash(seed, 4u, 7u);
@@ -144,6 +152,7 @@ fn vary(in: CityVertex) -> Varying {
   if (in.look & PARTY) != 0u && height < 48.0 && kind != GLASS {
     pane.x = 0.0;
   }
+  grid.w += in.over;
   out.grid = grid;
   out.pane = pane;
   return out;
@@ -190,12 +199,12 @@ fn lamps_far(kind: u32, seed: u32, key: u32, q: vec2f, wide: vec2f) -> vec3f {
   let office = kind == TOWER || kind == GLASS || kind == STONE || kind == CIVIC;
   let share = select(0.42, busy(seed), office);
   let colour = select(vec3f(1.0, 0.50, 0.21) * 0.75, mix(vec3f(1.0, 0.70, 0.40), vec3f(0.95, 0.92, 0.85), city_hash(seed, 16u, 7u)) * 0.9, office);
-  let step_out = max(ceil(log2(max(wide, vec2f(1.0)) * 1.6)), vec2f(0.0));
+  let step_out = max(ceil(log2(max(wide, vec2f(1.0)))), vec2f(0.0));
   let block = vec2u(vec2i(floor(q / exp2(step_out))) + 4096);
   let own = city_hash(block.x + key * 131u, block.y, seed + 41u);
-  // Two by two windows are still mostly dark or lit; a hundred of them come out nearly even.
-  let soft = 0.16 * (1.0 + max(step_out.x, step_out.y));
-  return colour * smoothstep(1.0 - share - soft, 1.0 - share + soft, own);
+  // Few bright points with dark between them, evening out with the distance; the mean stays.
+  let k = max(5.0 - 0.7 * (step_out.x + step_out.y), 1.5);
+  return colour * min(share * (k + 1.0) * pow(own, k), 1.6) * 0.5;
 }
 
 // A room behind a window, by the ray through the pane. `at`: metres from the room's middle and above its floor.
@@ -295,6 +304,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let crown_from = height - in.grid.w;
   let pane = in.pane;
   let night = g.lamps;
+  let key = in.key & 0x7ffu;
 
   // The ray and the sun in the wall's space: along it, up, into it (the sun: out of it).
   let d = normalize(in.world - g.camera);
@@ -333,7 +343,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let above_floor = fract(q.y) * cell_size.y;
   let crown = y > crown_from;
   let windowed = select(1.0, 0.0, crown || bald || y < 0.0);
-  let own = city_hash(u32(cell.x + 4096) + in.key * 131u, u32(cell.y + 64), seed + 1u);
+  let own = city_hash(u32(cell.x + 4096) + key * 131u, u32(cell.y + 64), seed + 1u);
 
   // The share of the pixel that is window, right at any distance.
   let across = covered(q.x, w.x / cell_size.x, open.x / cell_size.x);
@@ -375,7 +385,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     wall *= 0.86 + 0.14 * covered(u / 0.3, w.x / 0.3, 0.5) / 0.5;
   }
   // Rain and soot: streaks from ledges and sills, darker towards the ground.
-  let stain = noise(vec2f(u * 0.9 + f32(in.key & 255u), y * 0.11)) * 0.6 + noise(vec2f(u, y) * 0.23 + f32(seed & 63u)) * 0.4;
+  let stain = noise(vec2f(u * 0.9 + f32(key & 255u), y * 0.11)) * 0.6 + noise(vec2f(u, y) * 0.23 + f32(seed & 63u)) * 0.4;
   let dirt = city_hash(seed, 12u, 7u);
   if kind != GLASS {
     wall *= 1.0 - (0.10 + 0.32 * dirt) * smoothstep(0.25, 0.95, stain);
@@ -451,15 +461,15 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     out.rough = 0.6;
     glazed = 0.0;
   }
-  let lamp = lamp_in(kind, seed, in.key, cell);
+  let lamp = lamp_in(kind, seed, key, cell);
   let always = select(0.0, 1.0, lobby || (shops && on_ground));
   let per_pixel = w / cell_size;
-  var glow = mix(lamps_far(kind, seed, in.key, q, per_pixel), lamp.colour * lamp.on, 1.0 - smoothstep(0.5, 1.1, max(per_pixel.x, per_pixel.y)));
+  var glow = mix(lamps_far(kind, seed, key, q, per_pixel), lamp.colour * lamp.on, 1.0 - smoothstep(0.5, 1.1, max(per_pixel.x, per_pixel.y)));
   if always > 0.0 {
     glow = mix(vec3f(1.0, 0.78, 0.5), vec3f(1.0, 0.93, 0.82), own) * 1.35;
   }
   // What stands behind the panes, as a mean: dark, a blind in some.
-  let blind = 0.5 * city_hash(u32(cell.x + 4096), u32(cell.y + 64) + in.key * 57u, seed + 5u);
+  let blind = 0.5 * city_hash(u32(cell.x + 4096), u32(cell.y + 64) + key * 57u, seed + 5u);
   var inside = vec3f(0.030, 0.032, 0.034) + vec3f(0.10, 0.095, 0.085) * blind * select(1.0, 0.35, kind == GLASS);
   let daylight = day.sky * 0.055 * vec3f(0.95, 1.0, 1.06) + day.sun_color * (0.018 * day.sun_on * max(sun.z, 0.15));
   var light = glow * night * 0.85 * LAMP_LIGHT;
@@ -510,7 +520,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
         } else {
           let size = vec2f(max(cell_size.x, 2.6), cell_size.y);
           let lamp_here = RoomLamp(select(lamp.colour * 0.8, glow, always > 0.0), select(lamp.on * night, max(night, 0.25), always > 0.0));
-          inside = room(kind, seed, in.key, cell, vec2f(behind.x, behind.y + half.y + sill), ray, size, lamp_here, daylight * 1.7);
+          inside = room(kind, seed, key, cell, vec2f(behind.x, behind.y + half.y + sill), ray, size, lamp_here, daylight * 1.7);
         }
         light = mix(light, inside, near);
         inside = mix(vec3f(0.03), vec3f(0.0), near);
@@ -522,7 +532,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     own_sun = shade * mix(1.0, 0.8, glazed * step(0.05, reveal));
   }
   // No pane hangs quite straight, so the sky breaks up in a front of glass.
-  let lean = vec2f(own, city_hash(u32(cell.x + 4096), u32(cell.y + 64), in.key + 77u)) - 0.5;
+  let lean = vec2f(own, city_hash(u32(cell.x + 4096), u32(cell.y + 64), key + 77u)) - 0.5;
   let wave = select(0.018, 0.010, kind == GLASS);
   let settled = 1.0 - smoothstep(0.3, 0.9, max(w.x / cell_size.x, w.y / cell_size.y));
   pane_normal = normalize(n + (t * lean.x + up * lean.y) * wave * settled);
@@ -537,7 +547,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
 
   // Street lamps light the lowest floors, and some towers their crown.
   if night > 0.0 {
-    var bounced = vec3f(1.0, 0.56, 0.25) * 0.10 * exp(-max(y, 0.0) / 11.0) * select(1.0, 0.3, bald);
+    var bounced = vec3f(1.0, 0.56, 0.25) * (0.10 * exp(-max(y, 0.0) / 11.0) + GLOW) * select(1.0, 0.3, bald);
     if height > 110.0 && crown && city_hash(seed, 18u, 7u) > 0.5 {
       bounced += mix(vec3f(1.0, 0.72, 0.42), vec3f(0.75, 0.88, 1.0), step(0.75, city_hash(seed, 19u, 7u))) * 0.9 * exp((y - height) * 0.35);
     }
@@ -566,7 +576,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   }
   // Fire escapes on old walk-ups: a layer of iron out in front, and its shade.
   if (kind == ROW || kind == MASONRY) && !bald && levels > 1.5 && levels < 7.6 && length > 5.0
-    && city_hash(seed, 14u, in.key) > select(0.72, 0.45, kind == MASONRY) {
+    && city_hash(seed, 14u, key) > select(0.72, 0.45, kind == MASONRY) {
     let place = floor(length / bay * (0.25 + 0.5 * city_hash(seed, 15u, 7u))) * bay;
     let half_wide = min(bay * 1.0, 2.4);
     let spot_at = vec2f(u - place, y - base_top);
@@ -590,14 +600,23 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
 
 fn surface(in: Varying) -> Surface {
   let w = max(fwidth(in.object.xy), vec2f(1e-4));
+  footprint = max(fwidth(in.world), vec3f(1e-4));
   let kind = min(in.look & 0x7fu, 8u);
   let seed = in.look >> 16u;
   material = materials[0];
-  if in.normal.y > 0.5 {
-    let shade = city_hash(seed, 1u, 7u);
-    var base = mix(vec3f(0.11, 0.11, 0.115), vec3f(0.42, 0.41, 0.39), shade * shade)
-      * (0.8 + 0.35 * noise(in.world.xz * 0.35));
-    return Surface(base, 0.0, in.normal, 0.92, vec3f(0.04), 1.0, 0.05, 0.0);
+  let part = (in.key >> 12u) & 7u;
+  if part == GABLE {
+    // More of the wall under it.
+    var base = in.wall.rgb;
+    if kind == HOUSE {
+      base *= 1.0 - 0.35 * (1.0 - covered(in.world.y / 0.19, w.y / 0.19, 0.86)) * step(0.35, city_hash(seed, 6u, 7u));
+    }
+    return Surface(base * (0.8 + 0.25 * noise(in.world.xz + in.world.y)), 0.0, in.normal, 0.86, vec3f(0.04), 1.0, 0.05, 0.0);
+  }
+  if part != WALL || (in.look & 0x7fu) > GARAGE {
+    let made = above(in, in.look & 0x7fu, seed, part, w);
+    material.emissive += made.base * vec3f(1.0, 0.62, 0.35) * (GLOW * g.lamps * LAMP_LIGHT);
+    return made;
   }
   let f = front_of(in, kind, seed, w);
   return Surface(f.base, 0.0, f.normal, f.rough, f.f0, 1.0, 0.05, 0.0);

@@ -94,7 +94,8 @@ fn append(index: u32, piece: Piece, list: u32) {
   let at = atomicAdd(&arguments.draws[list].instance_count, 1u);
   lists[list * (arrayLength(&lists) / 4u) + at] = index;
   let items = (piece.info & 0xffu);
-  atomicAdd(&arguments.triangles[list], select(items * 2u, items, (piece.info & 0x100u) != 0u));
+  let sort = (piece.info >> 8u) & 3u;
+  atomicAdd(&arguments.triangles[list], items * select(select(2u, 1u, sort == 1u), 4u, sort == 2u));
 }
 
 // Everything in the frustum into the first list.
