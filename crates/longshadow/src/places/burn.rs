@@ -59,7 +59,8 @@ fn cistern(out: &mut Built) {
     let lining = part(kind::STONE, role::LINING);
     let rim = part(kind::STONE, role::RIM);
     let step = part(kind::STONE, role::STEP);
-    let wide = r * 0.5359;
+    // Half of a side.
+    let wide = r * 0.268;
     let side = |i: usize| f.inner(Vec3::ZERO, i as f32 * TAU / SIDES as f32);
     for i in 0..SIDES {
         let g = side(i);
@@ -87,8 +88,8 @@ fn cistern(out: &mut Built) {
             }
             g.bar(
                 out,
-                [wide * 0.98, top + 1.05, -r + 1.0],
-                [-wide * 0.98, top, -r + 1.0],
+                [wide * 0.92, top + 1.05, -r + 1.0],
+                [-wide * 0.92, top, -r + 1.0],
                 2.0,
                 0.45,
                 step,

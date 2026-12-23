@@ -337,11 +337,11 @@ impl Game for World {
         }
         self.ring(valley);
         let deeds = &mut places::Deeds {
-            hero: &self.hero,
-            held: &mut self.held,
-            flags: &mut self.flags,
+            hero: &mut self.hero,
             light: &self.light,
             lights: &lights,
+            held: &mut self.held,
+            flags: &mut self.flags,
             foes: &self.foes,
         };
         places::step(valley, deeds);

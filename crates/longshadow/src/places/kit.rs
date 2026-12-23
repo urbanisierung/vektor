@@ -44,6 +44,10 @@ pub mod part {
     pub const STOOL: u8 = 22;
     /// Linen stretched over four poles.
     pub const AWNING: u8 = 23;
+    /// A lost minute: style is its number. Gone once its flag is set.
+    pub const MINUTE: u8 = 24;
+    /// The place draws it: style says what.
+    pub const OWN: u8 = 63;
 }
 
 /// Of a house's `style`.
@@ -63,6 +67,8 @@ pub mod style {
     /// Two rows of windows.
     pub const UPPER: u32 = 1 << 7;
     pub const BLIND: u32 = 1 << 9;
+    /// With `OPEN`: no leaf in the doorway, because a held thing is the door.
+    pub const GATE: u32 = 1 << 8;
     /// The door along the front, 0 left to 15 right as seen from outside.
     pub const fn door(at: u32) -> u32 {
         (at & 15) << 10
@@ -94,6 +100,11 @@ const FOOT: f32 = 1.6;
 pub struct Stand {
     pub at: Vec3,
     pub yaw: f32,
+}
+
+/// Yaw of something at `from` that looks towards `to`, both x, z.
+pub fn facing(from: (f32, f32), to: (f32, f32)) -> f32 {
+    libm::atan2f(from.0 - to.0, from.1 - to.1)
 }
 
 impl Stand {
@@ -295,6 +306,23 @@ impl Site<'_> {
     pub fn deck(&mut self, s: Stand, size: [f32; 3]) {
         self.part(part::DECK, s, size, 0);
         self.solid(s, [0.0, -0.1, 0.0], [size[0], 0.2, size[2]], kind::WOOD);
+    }
+
+    /// A lost minute, `i` as in `flags::MINUTES`: found when her feet come within 1.3 m.
+    pub fn minute(&mut self, i: u16, s: Stand) {
+        self.part(part::MINUTE, s, [0.3; 3], i.into());
+        self.out.zones.push(super::Zone {
+            at: s.at,
+            reach: 1.3,
+            sets: crate::flags::MINUTES + i,
+            needs: None,
+            hour: None,
+        });
+    }
+    /// Adds a held thing; what it returns goes into `Held::by` and `Use::Turn`.
+    pub fn held(&mut self, thing: crate::held::Held) -> u16 {
+        self.out.held.push(thing);
+        self.out.held.len() as u16 - 1
     }
 
     /// Beside each other: what people sit on, eat at and trip over.

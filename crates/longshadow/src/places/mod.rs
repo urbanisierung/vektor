@@ -1,11 +1,14 @@
 //! What stands in the valley: one file per place, each adding its solids and held things.
 
 pub mod burn;
+mod corrie;
+mod glasswater;
 mod haverley;
 pub mod kit;
 pub mod needle;
 pub mod ruin;
 pub mod sallow;
+mod saltreach;
 pub mod stair;
 pub mod wayside;
 
@@ -83,19 +86,29 @@ pub struct Part {
 
 /// What a place may change in a tick.
 pub struct Deeds<'a> {
-    pub hero: &'a Hero,
+    pub hero: &'a mut Hero,
+    pub light: &'a Light,
+    pub lights: &'a Lights,
     /// Also of a thing that lies in shade.
     pub held: &'a mut HeldState,
     pub flags: &'a mut Flags,
-    pub light: &'a Light,
-    pub lights: &'a Lights,
     pub foes: &'a Foes,
+}
+
+impl Deeds<'_> {
+    /// Whether Tam's feet are within `reach` of p.
+    pub fn near(&self, p: Vec3, reach: f32) -> bool {
+        self.hero.pos.distance_squared(p) < reach * reach
+    }
+    pub fn lit(&self, valley: &crate::Valley, p: Vec3) -> bool {
+        self.light.lit(valley, p, self.lights)
+    }
 }
 
 /// Once per tick, after Tam. The logic of single places that no table can say; each looks first whether she is near.
 pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
     for zone in &valley.zones {
-        let near = zone.at.distance_squared(deeds.hero.pos) < zone.reach * zone.reach;
+        let near = deeds.near(zone.at, zone.reach);
         let on_time = zone
             .hour
             .is_none_or(|h| deeds.light.to == h && !deeds.light.turning());
@@ -103,6 +116,10 @@ pub fn step(valley: &crate::Valley, deeds: &mut Deeds<'_>) {
             deeds.flags.set(zone.sets, true);
         }
     }
+    haverley::step(valley, deeds);
+    glasswater::step(valley, deeds);
+    corrie::step(valley, deeds);
+    saltreach::step(valley, deeds);
     needle::step(deeds.flags);
     sallow::step(valley, deeds.held, deeds.foes, deeds.flags);
     burn::step(
@@ -163,10 +180,14 @@ pub fn build(land: &Land) -> Built {
         ..Built::default()
     };
     haverley::build(land, &mut built);
+    glasswater::build(land, &mut built);
+    corrie::build(land, &mut built);
+    saltreach::build(land, &mut built);
     needle::build(land, &mut built);
     sallow::build(land, &mut built);
     stair::build(land, &mut built);
     burn::build(land, &mut built);
+    ruin::hands(&mut built);
     wayside::build(land, &mut built);
     built
 }

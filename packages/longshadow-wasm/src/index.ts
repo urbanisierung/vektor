@@ -316,6 +316,8 @@ export const PartKind = {
   pot: 21,
   stool: 22,
   awning: 23,
+  minute: 24,
+  own: 63,
 } as const;
 
 /** `putFoe`: for stills; see `Command::Put` in crates/longshadow/src/lib.rs. */
