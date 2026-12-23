@@ -104,6 +104,6 @@ test("a solo match against computer drivers", async () => {
   expect(sim.match.byteLength).toBeGreaterThan(0);
   expect(sim.match[Match.online]).toBe(0);
   expect(sim.match[Match.phase]).toBeGreaterThanOrEqual(Phase.playing);
-  expect(sim.match[Match.infected]).not.toBe(0);
+  expect(sim.match[Match.marked]).not.toBe(0);
   expect(new TextDecoder().decode(sim.names.subarray(16, 20))).toBe("Juno");
 });

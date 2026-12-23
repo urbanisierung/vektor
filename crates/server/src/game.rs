@@ -4,26 +4,28 @@ use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
 use netplay::Game;
+use sim::mode::Mode;
 use sim::protocol::{self, Packet, VERSION};
 use tokio::sync::mpsc;
 
 use crate::hub::SharedRoom;
 use crate::netroom::NetRoom;
 use crate::room::Room;
+use crate::session::mode_from;
 
 /// What a connection wants to play. Only equal kinds share a room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    Deck9,
+    Deck9(Mode),
     Tag,
     Heist,
 }
 
 impl Kind {
-    /// The game behind a request path.
-    pub fn at(path: &str) -> Option<Self> {
+    /// The game behind a request.
+    pub fn at(path: &str, query: Option<&str>) -> Option<Self> {
         match path {
-            "/ws" => Some(Self::Deck9),
+            "/ws" => Some(Self::Deck9(mode_from(query))),
             "/ws/tag" => Some(Self::Tag),
             "/ws/heist" => Some(Self::Heist),
             _ => None,
@@ -32,7 +34,7 @@ impl Kind {
 
     pub fn seats(self) -> usize {
         match self {
-            Self::Deck9 => sim::MAX_CARS,
+            Self::Deck9(_) => sim::MAX_CARS,
             Self::Tag => tag::Tag::SEATS,
             Self::Heist => heist::Heist::SEATS,
         }
@@ -40,7 +42,7 @@ impl Kind {
 
     pub fn version(self) -> u16 {
         match self {
-            Self::Deck9 => VERSION,
+            Self::Deck9(_) => VERSION,
             Self::Tag => tag::Tag::VERSION,
             Self::Heist => heist::Heist::VERSION,
         }
@@ -48,7 +50,7 @@ impl Kind {
 
     pub fn open(self) -> SharedRoom {
         match self {
-            Self::Deck9 => Arc::new(Mutex::new(Room::new())),
+            Self::Deck9(mode) => Arc::new(Mutex::new(Room::new(mode))),
             Self::Tag => Arc::new(Mutex::new(NetRoom::<tag::Tag>::new())),
             Self::Heist => Arc::new(Mutex::new(NetRoom::<heist::Heist>::new())),
         }
@@ -57,7 +59,7 @@ impl Kind {
     /// The version in a Hello; None for any other packet.
     pub fn hello(self, bytes: &[u8]) -> Option<u16> {
         match self {
-            Self::Deck9 => match protocol::decode(bytes)? {
+            Self::Deck9(_) => match protocol::decode(bytes)? {
                 Packet::Hello { version, .. } => Some(version),
                 _ => None,
             },
@@ -133,5 +135,21 @@ impl AnyRoom for Room {
     #[cfg(test)]
     fn break_it(&mut self) {
         self.broken = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sim::mode::Mode;
+
+    use super::Kind;
+
+    #[test]
+    fn the_path_picks_the_game_and_the_query_the_mode() {
+        let king = Kind::at("/ws", Some("a=1&mode=king"));
+        assert_eq!(king, Some(Kind::Deck9(Mode::King)));
+        assert_eq!(Kind::at("/ws/tag", Some("mode=king")), Some(Kind::Tag));
+        assert_eq!(Kind::at("/ws/heist", None), Some(Kind::Heist));
+        assert_eq!(Kind::at("/ws/", None), None);
     }
 }

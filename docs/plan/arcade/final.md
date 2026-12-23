@@ -2,9 +2,8 @@
 
 Starts when the other six are merged into `integration/arcade`.
 
-1. Merge the head of Deck 9 (`claude/project-thread-zp86mw`, or `main` after its PR). The game modes there
-   chose `Hub::join(mode, ...)` with a mode per room; here rooms have a `Kind`: make it
-   `Kind::Deck9(Mode)`, read from the query, and keep one `join(kind, out)`. Keep both sides' tests.
+1. Merge the head of Deck 9 (`claude/project-thread-zp86mw`, or `main` after its PR). Its modes are in
+   already: `Kind::Deck9(Mode)` in `crates/server/src/game.rs`.
 2. **Landing page:** a chooser for three games at `/`, a page each at `/tag/` and `/heist/` like Deck 9's
    (cascivo first), using `<Play game="tag" ...>`. Deck 9 keeps `/play/`. Name of the site: the engine,
    Vektor. New stills. The page's text for loading and touch per game.

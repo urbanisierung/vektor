@@ -16,7 +16,7 @@ import { createLook, type GameParts, type Session, type Sim, solidsMesh } from "
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 /** Writes a rotation xyzw and a position from `floats` as a matrix. */
-function pose(out: Float32Array, floats: Float32Array, rot: number, pos: number): void {
+export function pose(out: Float32Array, floats: Float32Array, rot: number, pos: number): void {
   const x = floats[rot]!;
   const y = floats[rot + 1]!;
   const z = floats[rot + 2]!;

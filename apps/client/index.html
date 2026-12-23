@@ -82,7 +82,7 @@
       .hud .edge {
         position: absolute;
         inset: 0;
-        box-shadow: inset 0 0 7rem rgb(182 255 58 / 28%);
+        box-shadow: inset 0 0 7rem var(--glow);
       }
       .hud .clock {
         position: absolute;
@@ -104,8 +104,40 @@
         color: var(--cold);
         white-space: nowrap;
       }
+      /* The colour of the marked cars: the infected, the king, the cops. */
+      .hud {
+        --mark: var(--acid);
+        --glow: rgb(182 255 58 / 28%);
+      }
+      .hud[data-mode="king"] {
+        --mark: #ffd75e;
+        --glow: rgb(255 200 70 / 24%);
+      }
+      .hud[data-mode="escape"] {
+        --mark: #8db8ff;
+        --glow: rgb(80 130 255 / 24%);
+      }
+      .hud .arrest {
+        width: 100%;
+        height: 6px;
+        margin: 0.25rem 0;
+        background: rgb(255 59 48 / 25%);
+      }
+      .hud .arrest i {
+        display: block;
+        height: 100%;
+        background: var(--brake);
+        transform-origin: left;
+      }
+      .hud .mark.goal i {
+        border-bottom-color: #4dff9a;
+      }
+      .hud .mark.goal span {
+        color: #4dff9a;
+        font-weight: 700;
+      }
       .hud .sick {
-        color: var(--acid);
+        color: var(--mark);
       }
       .hud .drift {
         position: absolute;
@@ -163,7 +195,7 @@
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: #071003;
-        background: var(--acid);
+        background: var(--mark);
         padding: 0 0.3rem;
         text-shadow: none;
       }
@@ -236,8 +268,8 @@
         background: var(--back);
       }
       .hud .mark.sick span {
-        color: var(--acid);
-        border-bottom: 2px solid var(--acid);
+        color: var(--mark);
+        border-bottom: 2px solid var(--mark);
       }
       .hud .gauge {
         position: absolute;

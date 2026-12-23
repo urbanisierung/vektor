@@ -1,6 +1,7 @@
 /** Online play: moves packets between the sim and the server, as in docs/plan/net.md. */
 import { connect } from "@vektor/engine";
 import { Match, Rejected, type Sim } from "@vektor/sim-wasm";
+import { MODES } from "./game/modes";
 import { ui } from "./game/ui";
 
 const OUTDATED = "New version available. Reload the page.";
@@ -11,6 +12,8 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
   let net: ReturnType<typeof connect> | undefined;
   /** What the sim was last told. */
   let name: string | undefined;
+  /** The mode of the rooms we joined. */
+  let mode = -1;
   let wasOnline = false;
   let outdated = false;
   let notice = "";
@@ -36,7 +39,20 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
         notice = "";
         return;
       }
-      net ??= open(url, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+      if (net && mode !== ui.mode) {
+        // Another mode is played in other rooms.
+        net.close();
+        net = undefined;
+        wasOnline = false;
+        notice = "";
+        // The sim still shows the old match until its next view.
+        return;
+      }
+      if (!net) {
+        mode = ui.mode;
+        const where = `${url}${url.includes("?") ? "&" : "?"}mode=${MODES[mode]!.key}`;
+        net = open(where, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+      }
       const { rejected } = sim;
       if (rejected === Rejected.version) {
         outdated = true;

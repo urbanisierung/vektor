@@ -68,7 +68,7 @@ const sent = (log: string[]) => log.filter((l) => l.startsWith("send")).length;
 
 test("packets leave only while the connection is open, and arrive in the sim", () => {
   const h = setup();
-  expect(h.url()).toBe("/ws");
+  expect(h.url()).toBe("/ws?mode=infected");
   h.queue(2);
   h.pump();
   expect(sent(h.log)).toBe(0);
@@ -183,4 +183,19 @@ test("the title screen is not in a match: it connects on Play and leaves on quit
   ui.playing = true;
   online.pump();
   expect(connections).toBe(2);
+});
+
+test("another mode means other rooms: it reconnects without calling that a loss", () => {
+  const h = setup();
+  h.up();
+  h.sim.match[Match.online] = 1;
+  h.pump();
+  ui.mode = 1;
+  // The view still shows the old match in this frame.
+  expect(h.pump()).toBe("");
+  h.sim.match[Match.online] = 0;
+  expect(h.pump()).toBe("");
+  expect(h.log).toEqual(["close", "disconnect"]);
+  expect(h.url()).toBe("/ws?mode=king");
+  ui.mode = 0;
 });

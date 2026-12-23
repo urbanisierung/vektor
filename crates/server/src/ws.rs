@@ -1,4 +1,4 @@
-//! `GET /ws` and the other games' paths under it: the origin check, the connection limits and the upgrade.
+//! `GET /ws?mode=king` and the other games' paths under it: the origin check, the connection limits and the upgrade.
 
 use std::sync::Arc;
 
@@ -97,7 +97,7 @@ pub async fn upgrade(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
-    let Some(kind) = Kind::at(uri.path()) else {
+    let Some(kind) = Kind::at(uri.path(), uri.query()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     // A header that is not text matches nothing.

@@ -1,8 +1,24 @@
-import { createDevices, type Engine, type MaterialId } from "@vektor/engine";
+import { type Camera, createDevices, type Engine, type MaterialId } from "@vektor/engine";
 import { createLook, type GameParts, type Session, type Sim, solidsMesh } from "@vektor/shell";
 import { Button, Kind, Runner, RUNNER_STRIDE, SEATS } from "@vektor/tag-wasm";
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+/** The first-person camera of the runner at `own` in `floats`. */
+export function eye(
+  camera: Pick<Camera, "position" | "target">,
+  floats: Float32Array,
+  own: number,
+  yaw: number,
+  pitch: number,
+): void {
+  const { position, target } = camera;
+  for (let k = 0; k < 3; k++) position[k] = floats[own + Runner.pos + k]!;
+  position[1]! += floats[own + Runner.height]! - 0.15;
+  target[0] = position[0]! - Math.sin(yaw) * Math.cos(pitch);
+  target[1] = position[1]! + Math.sin(pitch);
+  target[2] = position[2]! - Math.cos(yaw) * Math.cos(pitch);
+}
 
 /** A bare courtyard, boxes for runners and the first-person camera. The workstream replaces it. */
 export async function create(
@@ -82,11 +98,7 @@ export async function create(
       const own = seat * RUNNER_STRIDE;
       const yaw = still ? floats[own + Runner.yaw]! : view.yaw;
       const pitch = still ? floats[own + Runner.pitch]! : view.pitch;
-      for (let k = 0; k < 3; k++) camera.position[k] = floats[own + Runner.pos + k]!;
-      camera.position[1]! += floats[own + Runner.height]! - 0.15;
-      camera.target[0] = camera.position[0]! - Math.sin(yaw) * Math.cos(pitch);
-      camera.target[1] = camera.position[1]! + Math.sin(pitch);
-      camera.target[2] = camera.position[2]! - Math.cos(yaw) * Math.cos(pitch);
+      eye(camera, floats, own, yaw, pitch);
     },
   };
 }

@@ -5,7 +5,6 @@ use crate::{
     MAX_CARS, TICK_HZ,
     car::Car,
     input::{BTN_BOOST, BTN_HANDBRAKE, BTN_RESET, Input},
-    mode::{Match, Phase},
     nav::{Fields, NODES, Nav, Place, Spot, node},
     world::World,
 };
@@ -87,17 +86,8 @@ pub enum Goal {
     Catch(u8),
     /// Keep away from these cars.
     Avoid(u8),
-}
-
-/// What a driver wants in a match of Infected.
-pub fn infected_goal(game: &Match, slot: usize) -> Goal {
-    match game.phase {
-        Phase::Playing if game.infected & (1 << slot) != 0 => Goal::Catch(!game.infected),
-        Phase::Playing => Goal::Avoid(game.infected),
-        // Spread out before it starts.
-        Phase::Countdown => Goal::Avoid(0xff),
-        _ => Goal::Wander,
-    }
+    /// The same without leaving this deck.
+    Hold(u8),
 }
 
 /// How far ahead a driver looks, m.
@@ -267,7 +257,12 @@ impl Bots {
                     }
                 }
             }
-            Goal::Avoid(mask) => {
+            Goal::Avoid(mask) | Goal::Hold(mask) => {
+                let hold = matches!(driver.goal, Goal::Hold(_));
+                let deck = match me.place {
+                    Place::Deck(d) => d,
+                    Place::Ramp(r) => r + 1,
+                };
                 let mut fields: Fields = [None; MAX_CARS];
                 gap = f32::INFINITY;
                 let mine = nav.field(me);
@@ -279,7 +274,7 @@ impl Bots {
                 let mut best = f32::NEG_INFINITY;
                 let kept = target;
                 for n in 0..NODES {
-                    if mine[n] < 12.0 {
+                    if mine[n] < 12.0 || (hold && node(n).place != Place::Deck(deck)) {
                         continue;
                     }
                     let theirs = fields
@@ -381,7 +376,7 @@ impl Bots {
         };
         let prey = matches!(driver.goal, Goal::Catch(_)).then_some(driver.target);
         let feared = match driver.goal {
-            Goal::Avoid(mask) => mask,
+            Goal::Avoid(mask) | Goal::Hold(mask) => mask,
             _ => 0,
         };
         // Beyond the aim the road does not matter much; the wall behind it does for the speed.
@@ -513,7 +508,7 @@ impl Bots {
         let hunting = matches!(driver.goal, Goal::Catch(_)) && driver.last_leg;
         let pressed = match driver.goal {
             Goal::Catch(_) => driver.gap < 30.0,
-            Goal::Avoid(_) => driver.gap < 20.0,
+            Goal::Avoid(_) | Goal::Hold(_) => driver.gap < 20.0,
             _ => {
                 wanted *= 0.75;
                 false

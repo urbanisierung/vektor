@@ -8,12 +8,13 @@ use sim::{
     bot::Skill,
     input::{BTN_HANDBRAKE, Input},
     level::MAX_BOXES,
+    mode::{ARREST_TICKS, EXITS, Match, Mode},
     predict::Client,
     protocol::MAX_PACKET,
     world::MAX_EVENTS,
 };
 
-const ABI_VERSION: u32 = 3;
+const ABI_VERSION: u32 = 4;
 /// Matrices per car: body, then FL, FR, RL, RR.
 const PARTS: usize = 1 + WHEELS;
 const TELEMETRY: usize = 16;
@@ -21,7 +22,7 @@ const BOX: usize = 12;
 const EVENT: usize = 9;
 /// Frames can span several ticks; keep a few ticks of events.
 const EVENT_CAP: usize = MAX_EVENTS * 4;
-const MATCH: usize = 4 + MAX_CARS;
+const MATCH: usize = 4 + MAX_CARS + 4 + MAX_CARS;
 
 static LAYOUT: [u32; 9] = [
     ABI_VERSION,
@@ -144,11 +145,21 @@ impl State {
         self.game[..4].copy_from_slice(&[
             g.phase as u32,
             g.ticks_left,
-            u32::from(g.infected),
+            u32::from(g.marked),
             u32::from(self.client.online),
         ]);
         for (out, s) in self.game[4..].iter_mut().zip(g.scores) {
             *out = u32::from(s);
+        }
+        let rest = &mut self.game[4 + MAX_CARS..];
+        rest[..4].copy_from_slice(&[
+            g.mode as u32,
+            u32::from(g.out),
+            u32::from(g.exit),
+            u32::from(g.away),
+        ]);
+        for (out, a) in rest[4..].iter_mut().zip(g.arrest) {
+            *out = u32::from(a) * 100 / u32::from(ARREST_TICKS);
         }
     }
 }
@@ -203,6 +214,28 @@ pub extern "C" fn take_events() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn game() -> *const u32 {
     with(|s| s.game.as_ptr())
+}
+/// The mode to play offline, `sim::mode::Mode`; unknown values change nothing. Starts over when it
+/// changes; online it applies after the disconnect.
+#[unsafe(no_mangle)]
+pub extern "C" fn set_mode(mode: u32) {
+    let Some(mode) = u8::try_from(mode).ok().and_then(Mode::from_u8) else {
+        return;
+    };
+    with(|s| {
+        let c = &mut s.client;
+        if mode != c.mode {
+            c.mode = mode;
+            if !c.online {
+                c.game = Match::new(mode);
+            }
+        }
+    });
+}
+/// Three exits: x, y, z of the middle of each zone, on the floor.
+#[unsafe(no_mangle)]
+pub extern "C" fn exits() -> *const f32 {
+    EXITS.as_ptr().cast()
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn rx() -> *mut u8 {
@@ -286,7 +319,6 @@ mod tests {
     use sim::{
         car::Car,
         glam::Vec3,
-        mode::Match,
         protocol::{Packet, Snapshot, VERSION, encode},
     };
 

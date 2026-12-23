@@ -146,7 +146,11 @@ impl WebTransport {
 
 async fn handshake(incoming: IncomingSession, net: &Net) -> Option<(Connection, Kind)> {
     let request = incoming.await.ok()?;
-    let Some(kind) = Kind::at(request.path()) else {
+    let (path, query) = match request.path().split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (request.path(), None),
+    };
+    let Some(kind) = Kind::at(path, query) else {
         request.not_found().await;
         return None;
     };
@@ -236,7 +240,7 @@ mod tests {
     async fn hello_welcome_inputs_snapshot_over_datagrams() {
         let server = server().await;
         let client = server
-            .connect("/ws", Some("http://127.0.0.1:8080"))
+            .connect("/ws?mode=king", Some("http://127.0.0.1:8080"))
             .await
             .unwrap();
         let hello = Packet::Hello {

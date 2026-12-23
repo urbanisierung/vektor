@@ -145,12 +145,31 @@ mod tests {
     use tokio::sync::mpsc;
     use tokio::time::sleep;
 
+    use sim::mode::Mode;
+
     use super::{Hub, Seat, lock};
     use crate::game::Kind;
 
-    fn join(hub: &Arc<Hub>) -> Option<(Seat, mpsc::Receiver<bytes::Bytes>)> {
+    type Joined = Option<(Seat, mpsc::Receiver<bytes::Bytes>)>;
+
+    fn join(hub: &Arc<Hub>) -> Joined {
+        join_mode(hub, Mode::Infected)
+    }
+
+    fn join_mode(hub: &Arc<Hub>, mode: Mode) -> Joined {
         let (tx, rx) = mpsc::channel(8);
-        Some((hub.join(Kind::Deck9, tx)?, rx))
+        Some((hub.join(Kind::Deck9(mode), tx)?, rx))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn each_mode_has_its_own_rooms() {
+        let hub = Hub::new(2);
+        let (infected, _a) = join(&hub).unwrap();
+        let (king, _b) = join_mode(&hub, Mode::King).unwrap();
+        assert_ne!(infected.room_id, king.room_id);
+        let (second, _c) = join_mode(&hub, Mode::King).unwrap();
+        assert_eq!(second.room_id, king.room_id);
+        assert!(join_mode(&hub, Mode::Escape).is_none(), "no room is left");
     }
 
     #[tokio::test(start_paused = true)]
@@ -167,7 +186,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn games_never_share_a_room() {
         let hub = Hub::new(3);
-        let mut ids: Vec<_> = [Kind::Deck9, Kind::Tag, Kind::Heist, Kind::Tag]
+        let mut ids: Vec<_> = [Kind::Deck9(Mode::King), Kind::Tag, Kind::Heist, Kind::Tag]
             .map(|kind| hub.join(kind, mpsc::channel(8).0).unwrap().room_id)
             .into();
         // The receivers are gone, so each room was empty again: only the first three differ.
