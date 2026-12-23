@@ -61,6 +61,8 @@ export class Slot {
   state: Json = { waiting: { reason: "ContainerCreating" } };
   last: Json = {};
   restarts = 0;
+  /** Of a pod from before the game: when its first process began. */
+  since: string | undefined;
   ready = false;
   started = false;
   previous: Log | undefined;
@@ -271,7 +273,7 @@ export class Slot {
     }
     this.event("normal", "Started", `Started container ${this.spec.name}`);
     this.process = process;
-    this.state = { running: { startedAt: iso(this.now) } };
+    this.state = { running: { startedAt: (this.restarts === 0 && this.since) || iso(this.now) } };
     const probe = (spec: Json): Probe | undefined => (spec ? new Probe(spec, this.now) : undefined);
     this.readiness = probe(this.spec.readinessProbe);
     this.liveness = probe(this.spec.livenessProbe);
@@ -349,7 +351,10 @@ export class Slot {
         exitCode: code,
         reason,
         ...(message && { message }),
-        startedAt: reason === "StartError" ? "1970-01-01T00:00:00Z" : iso(process.startedAt),
+        startedAt:
+          reason === "StartError"
+            ? "1970-01-01T00:00:00Z"
+            : (this.state.running?.startedAt ?? iso(process.startedAt)),
         finishedAt: iso(this.now),
         containerID: this.id,
       },

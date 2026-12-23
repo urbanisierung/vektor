@@ -10,6 +10,7 @@ import { nodeAddress, PUBLIC_IP } from "./addresses";
 import { candidates, lookup, readyAddresses } from "./dns";
 import { route, throughNginx } from "./ingress";
 import { type End, permits } from "./policy";
+import { curlProblem, peerProblem, presented, subjectsOf, trustedBy } from "./tls";
 
 const API_HOST = "api.hyperloaf.example";
 const IP = /^\d+\.\d+\.\d+\.\d+$/;
@@ -124,7 +125,7 @@ export class Network {
   }
 
   private connect(from: Manifest | null, ip: string, port: number, message: Message): Reply {
-    if (ip === PUBLIC_IP) return this.fromEdge(message);
+    if (ip === PUBLIC_IP) return this.fromEdge(from, port, message);
     const service = this.serviceAt(ip);
     if (!service) return this.reach(from, ip, port, message);
     const { name, namespace } = service.metadata;
@@ -159,11 +160,25 @@ export class Network {
         permits(store, "Ingress", worker.pod, endOf(from), port));
     if (open)
       this.open.at(-1)!.to = `${worker.pod.metadata.namespace}/pod/${worker.pod.metadata.name}`;
-    return open ? this.kubelet.serve(worker, port, message) : { error: "timeout" };
+    if (!open) return { error: "timeout" };
+    const reply = this.kubelet.serve(worker, port, message);
+    if (!message.tls || reply.error !== undefined) return reply;
+    const { "x-tls-certificate": pem, ...headers } = reply.headers ?? {};
+    if (pem === undefined) return reply;
+    return this.handshake(from, pem, message) ?? { ...reply, headers, certificate: pem };
+  }
+
+  /** What makes the client give up, if anything. */
+  private handshake(from: Manifest | null, pem: string, message: Message): Reply | undefined {
+    if (message.insecure) return undefined;
+    const host = (message.headers?.["host"] ?? "").replace(/:\d+$/, "");
+    const trusted = message.ca ? subjectsOf(message.ca) : trustedBy(!!message.tls && !!from);
+    const problem = peerProblem(pem, host, this.store.now, trusted);
+    return problem && { error: "tls", detail: curlProblem(problem, host) };
   }
 
   /** From the internet: the load balancer, a pod of ingress-nginx, the Ingress, a Service. */
-  private fromEdge(message: Message): Reply {
+  private fromEdge(from: Manifest | null, port: number, message: Message): Reply {
     const { store } = this;
     const pods = store
       .list("pod", "ingress-nginx")
@@ -181,15 +196,31 @@ export class Network {
           : `198.51.100.7 - - [${stamp}] ${line}`,
       );
     };
-    if (message.protocol !== "http") return { error: "reset" };
+    const secure = port === 443 || !!message.tls;
+    if (message.protocol !== "http" && !secure) return { error: "reset" };
     const self = `ingress-nginx/pod/${pod.metadata.name}`;
     const hop = this.open.at(-1)!;
     hop.to = self;
     const { host = "" } = message.headers ?? {};
-    const found = route(store, host.replace(/:\d+$/, ""), (message.path ?? "/").split("?")[0]!);
+    const name = host.replace(/:\d+$/, "");
+    const served = secure ? presented(store, name) : undefined;
+    // Without a Secret only a client that looks at certificates notices anything.
+    if (served && (!served.fake || message.tls)) {
+      const refused = this.handshake(from, served.pem, message);
+      if (refused) return refused;
+    }
+    const certificate = served && { certificate: served.pem };
+    if (message.protocol === "tcp") return { status: 200, body: "", ...certificate };
+    const found = route(store, name, (message.path ?? "/").split("?")[0]!);
     if (found)
       hop.via = `${found.ingress.metadata.namespace}/ingress/${found.ingress.metadata.name}`;
-    return throughNginx(store, message, (to, port, m) => this.dial(self, to, port, m), log);
+    const forward = (to: string, at: number, m: Message): Reply => {
+      // Behind nginx it is plain http again.
+      const { tls: _, insecure: __, ca: ___, ...plain } = m;
+      return this.dial(self, to, at, plain);
+    };
+    const reply = throughNginx(store, message, forward, log);
+    return reply.error === undefined ? { ...reply, ...certificate } : reply;
   }
 }
 

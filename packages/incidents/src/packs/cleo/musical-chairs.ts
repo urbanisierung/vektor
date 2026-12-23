@@ -236,6 +236,7 @@ export const MUSICAL_CHAIRS: Incident = {
       place: "noc",
       alert:
         "CRITICAL grafana: 0 of 1 ready. (This alert was written by hand. The screens are dark.)",
+      clock: "08:47",
       fault: [
         {
           patch: "node/node-4",
@@ -783,7 +784,7 @@ export const MUSICAL_CHAIRS: Incident = {
       pages: ["chairs-preemption"],
       hints: [
         "Nobody is ill. They were asked to get up. Who is so important that others must stand?",
-        "`kubectl get priorityclass`: the dreams come first, everybody else has 0. Chad must keep all thirty. But must they come first?",
+        "`kubectl get priorityclass`: the dreams come first, and nearly everybody else has none, which is 0. Chad must keep all thirty. But must they come first?",
         "Create a class with `--value=-100`, scale the dreams to 0, give them that class, scale back to 30. They take what is left.",
       ],
       access: [{ role: "edit", namespace: "dreams" }, { role: "doorman" }],

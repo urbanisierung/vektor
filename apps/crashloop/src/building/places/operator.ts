@@ -8,6 +8,7 @@ import { pendant, shine } from "../lamps";
 import { Quick } from "../mesher";
 import { random } from "../outside";
 import { type Design, type Part, solid } from "./design";
+import { neon } from "./signs";
 
 /** Middle of the assembly table, and the height the rail hangs at. */
 const [TX, TZ, TOP] = [17.9, -10.1, 0.85];
@@ -600,6 +601,7 @@ export const operator: Design = {
     solid(9.3, 0, -11, 9.85, 0.9, -9.3),
   ],
   build(r) {
+    neon(r, "DO NOT FEED THE ROBOT", [14.6, 2.9, -11.97], "+z", 0.33, [1, 0.12, 0.08]);
     assembly(r);
     supplies(r);
     const robot = arm(r);

@@ -6,6 +6,7 @@ import type { RoomKit } from "../kit";
 import { panel, pendant, shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, solid } from "./design";
+import { neon } from "./signs";
 
 const Y = 4;
 const TOP = 7.7;
@@ -306,6 +307,7 @@ export const upper: Design = {
     ...PLANTERS.map(([x, z]) => solid(x - 0.22, Y, z - 0.22, x + 0.22, Y + 0.45, z + 0.22)),
   ],
   build(r) {
+    neon(r, "UPTIME IS A FEELING", [1.5, Y + 2.3, -1.97], "+z", 0.36, [0.2, 0.8, 1]);
     lounge(r);
     cooler(r);
     longShelf(r);

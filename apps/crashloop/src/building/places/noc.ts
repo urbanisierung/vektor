@@ -3,6 +3,7 @@ import type { V3 } from "@vektor/shell";
 import { cableTray, lockers, monitor, officeChair, piece, plant, table, vent } from "../furnish";
 import type { RoomKit } from "../kit";
 import { downlight, shine } from "../lamps";
+import { dashboard, globe } from "./dashboards";
 import { type Design, solid } from "./design";
 
 const Y = 4;
@@ -44,6 +45,7 @@ const CHAIRS: readonly (readonly [number, number, number, number])[] = [
   [7.5, -0.2, 0.8, Y + STEP],
   [7.45, 0.36, 0, Y + STEP],
 ];
+const GLOBE: V3 = [-18.3, Y, 5.8];
 const CAPTAIN = { radius: 7.6, angle: 0.02 };
 const BOXES = Array.from({ length: 8 }, (_, i) => -HALF + ((i + 0.5) * HALF) / 4);
 
@@ -59,15 +61,17 @@ function screenWall(r: RoomKit): void {
     [0.02, 0.2, 0.14],
     [0.05, 0.09, 0.26],
     [0.03, 0.17, 0.22],
-    [0.22, 0.13, 0.02],
+    [0.1, 0.06, 0.02],
   ];
+  let shown = 0;
   [5.4, 7.2, 9.0, 10.8].forEach((z, i) =>
     [0.58, 1.57, 2.56].forEach((y, k) => {
       // One has given up.
       const colour = dim[(i * 2 + k * 3) % dim.length]!;
       const glow: V3 | null =
-        i === 3 && k === 0 ? null : [colour[0] * 0.45, colour[1] * 0.45, colour[2] * 0.45];
+        i === 3 && k === 0 ? null : [colour[0] * 0.09, colour[1] * 0.09, colour[2] * 0.09];
       monitor(r, [CX, Y + y, z], Math.PI / 2, 1.72, glow);
+      if (glow) dashboard(r, [CX, Y + y, z], Math.PI / 2, 1.72, shown++);
     }),
   );
   for (const z of [3.98, 12.22]) {
@@ -154,8 +158,14 @@ function consoleDesk(r: RoomKit, { radius, angle, width, floor }: Desk, i: numbe
     [0.035, 0.05, 0.15],
   ];
   const at = (u: number): V3 => f.p(u, 0.98, -0.24);
-  monitor(r, at(-0.25), yaw + 0.16, 0.46, glows[i % 3]!);
-  monitor(r, at(0.25), yaw - 0.16, 0.46, i === 5 ? null : glows[(i + 1) % 3]!);
+  for (const [k, s] of [-1, 1].entries()) {
+    const [mid, turned] = [at(s * 0.25), yaw - s * 0.16];
+    // One of them is off, and has been since the move.
+    const on = i !== 5 || k === 0;
+    const [red, green, blue] = glows[(i + k) % 3]!;
+    monitor(r, mid, turned, 0.46, on ? [red * 0.3, green * 0.3, blue * 0.3] : null);
+    if (on) dashboard(r, mid, turned, 0.46, i * 2 + k * 5);
+  }
 }
 
 function deskLamp(r: RoomKit, { radius, angle, floor }: Desk, u: number): void {
@@ -294,9 +304,8 @@ function build(r: RoomKit): void {
     [-19.8, 4],
     [-13.8, 4],
     [-16.2, 12.4],
-    [-10.2, 9],
   ] as const)
-    downlight(r, [at[0], Y + 3.7, at[1]], { tint: [0.82, 0.92, 1], strength: 0.9, range: 6 });
+    downlight(r, [at[0], Y + 3.7, at[1]], { tint: [0.82, 0.92, 1], strength: 2.6, range: 8 });
   cableTray(r, [-29.4, Y + 3.1, 2.6], [-16, Y + 3.1, 2.6], Y + 3.7, 6);
   vent(r, [-19.2, Y + 3.7, 12.6]);
 }
@@ -320,10 +329,14 @@ export const noc: Design = {
         return solid(x - 0.22, floor, z - 0.22, x + 0.22, floor + 0.9, z + 0.22);
       },
     ),
+    solid(GLOBE[0] - 0.75, Y, GLOBE[2] - 0.75, GLOBE[0] + 0.75, Y + 2.4, GLOBE[2] + 0.75),
     solid(-26.8, Y, 13.7, -23.2, Y + 2.45, 14),
     solid(-20.5, Y, 2.3, -17.5, Y + 1.9, 2.75),
     solid(-13.1, Y, 12.2, -11.9, Y + 0.75, 12.9),
     solid(-9.2, Y, 2.75, -8.8, Y + 1.0, 3.15),
   ],
-  build,
+  build(r) {
+    build(r);
+    return [globe(r, GLOBE)];
+  },
 };
