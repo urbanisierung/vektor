@@ -153,8 +153,10 @@ fn widened(in: Pulled, m: mat4x4f, world: vec4f) -> vec4f {
   let uv = in.uv;
   let at = world.xyz;
   let half_pixel = distance(at, g.camera) / (g.proj[1][1] * g.resolution.y);
+  // Lamps two pixels: they are all that is seen by night.
+  let least = half_pixel * select(1.0, 2.0, materials[in.material].emissive.r > 0.0);
   let room = select(saturate(uv.y / (half_pixel * 14.0) - 0.5), 1.0, uv.y == 0.0);
-  let push = max(uv.x, half_pixel) * room - uv.x;
+  let push = max(uv.x, least) * room - uv.x;
   return vec4f(at + (m * vec4f(in.normal, 0.0)).xyz * push, world.w);
 }
 
