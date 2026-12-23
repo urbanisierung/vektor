@@ -43,9 +43,10 @@ export const TIP: Cut = ([x, , z]) => Math.abs(x) - 4.78 + z * 0.22;
 
 /** The registration on both sides of the rear fuselage, 1.5 mm off it. */
 export function sideLetters(mesher: Mesher): void {
-  const size = 0.25;
+  // Clear of the rear window in front and the fin's root behind.
+  const size = 0.22;
   const width = textWidth(REGISTRATION, size);
-  const z0 = 2.05;
+  const z0 = 1.87;
   for (const side of [-1, 1]) {
     for (const polygon of glyphs(REGISTRATION, size)) {
       const height = (u: number, v: number): [number, number] => {
