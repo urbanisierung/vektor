@@ -13,7 +13,7 @@ describe("sky", () => {
     const sky = createSky(ctx, { data } as unknown as Daylight);
     sky.prepare();
     expect(data[Day.night]).toBe(1);
-    expect([...data.slice(Day.mist, Day.mist + 3)]).toEqual([Math.fround(0.01), 30, 12]);
+    expect(data.slice(Day.mist, Day.mist + 3)).toEqual(new Float32Array([0.01, 30, 12]));
     environment.night = 0;
     sky.prepare();
     expect(data[Day.night]).toBe(0);

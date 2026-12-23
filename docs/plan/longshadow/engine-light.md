@@ -34,3 +34,30 @@ only warm light: its shadows, its reach of 6 m (`light::LAMP`) readable on the g
 The six hours are six different pictures of the same valley: tune each in `sky.ts`.
 
 Cost: 2.6 ms for all of it on `high`. End with a cost table.
+
+## As built
+
+- `sun.ts` two kinds of maps: fitted to the view every frame, around the camera in turns. `sunland.*` everything beyond: heights of land and tall things swept along the
+  sun once per hour; its second layer holds crowns, ground, cloud shade, openness. The ground is in no shadow map (`DrawList.ground`), the sweep has it.
+- Check after a change to land, plants or walls: `pnpm --filter @vektor/longshadow bench shade.png "check=shade&hours=1,4&tier=high&off=ao,reflections,volumetrics&scale=0.3" 160x90`.
+  At least 93 % must agree (crowns are balls in the rule). Now: Six 175 of 183, Dusk 162 of 169.
+- Stills of several hours in one load: `shot=valley@1,valley@4,valley@5&settle=5`. The hours: `AIRS` in `apps/longshadow/src/sky.ts`.
+- A burning lamp: `lightLamp` in `skylamp.ts`: a flame with shadows and a weak glow above it, stronger by day, since the eye must find six metres in shade too.
+- All of it hangs on a terrain being set (`day.land_size`): the other games draw what they drew.
+- Left out: a fine volume that follows Tam. Openness from the coarse map (3.5 m) and screen-space occlusion give floor and walls their shade.
+- Sun and moon trade places below the horizon, when neither gives light. Clouds move only while the sun does.
+
+| Per tier                                   | low        | medium      | high           | ultra          |
+| ------------------------------------------ | ---------- | ----------- | -------------- | -------------- |
+| Maps fitted to the view (every frame)      | 1          | 1           | 2              | 2              |
+| Maps around the camera, metres             | 90         | 50, 190     | 110, 350       | 120, 400       |
+| each drawn anew after frames               | 4          | 2, 8        | 4, 12          | 4, 12          |
+| Maps drawn per frame, mean                 | 1.25       | 1.63        | 2.33           | 2.33           |
+| Texels a side; written per frame, mean     | 1024; 1.3M | 1536; 3.8M  | 2048; 9.8M     | 3072; 22M      |
+| Bytes of the maps                          | 4 MB       | 14 MB       | 34 MB          | 75 MB          |
+| Land shade, a side; bytes of its two layers | 1024; 17 MB | 1024; 17 MB | 1536; 38 MB    | 2048; 67 MB    |
+| Shadow taps per pixel, search and filter   | 4          | 11          | 18             | 28             |
+
+More reads per pixel in a wide world: 4 loads (land shade), 3 filtered (cloud shade, openness here and above); the air is arithmetic. While the
+sun turns, also: the sweep over the land shade, 2 of 6 sky faces per frame, 256 x 256 cloud shade. Milliseconds: not measured, no graphics card here;
+`?bench` on a real one lists them as `sun`, `sky` and `opaque`.
