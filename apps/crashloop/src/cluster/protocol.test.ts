@@ -3,7 +3,7 @@ import type { Kubectl } from "@vektor/kubectl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { createClient } from "./client";
 import { counted, lazily, type Progress, unpacked } from "./kubectl";
-import type { FromWorker, Port, ToWorker } from "./protocol";
+import { ports } from "./ports";
 import { serve } from "./serve";
 import { standInCluster, standInTerminal } from "./standin";
 import { createView, refOf } from "./view";
@@ -15,29 +15,7 @@ afterEach(() => {
 });
 const stops: (() => void)[] = [];
 
-/** One direction. Messages are copied, as between threads. */
-function wire<T>() {
-  const listeners: ((event: MessageEvent<T>) => void)[] = [];
-  return {
-    send: (m: T): void => {
-      const data = structuredClone(m);
-      queueMicrotask(() => {
-        for (const listen of listeners) listen({ data } as MessageEvent<T>);
-      });
-    },
-    listen: (_type: "message", listener: (event: MessageEvent<T>) => void): void =>
-      void listeners.push(listener),
-  };
-}
-
-/** Both ends in one thread. */
-function ports(): { page: Port<ToWorker, FromWorker>; worker: Port<FromWorker, ToWorker> } {
-  const [there, back] = [wire<ToWorker>(), wire<FromWorker>()];
-  return {
-    page: { postMessage: there.send, addEventListener: back.listen },
-    worker: { postMessage: back.send, addEventListener: there.listen },
-  };
-}
+const standIn = (id: string) => standInTerminal("you", id);
 
 function pair() {
   const { page, worker } = ports();
@@ -46,7 +24,7 @@ function pair() {
   stops.push(
     serve(worker, (_seed, tell) => {
       progress = tell;
-      return { cluster, terminal: (id) => standInTerminal("you", id) };
+      return () => ({ cluster, user: "you", terminal: standIn, admin: () => standIn("control-1") });
     }),
   );
   const client = createClient(page);
@@ -109,8 +87,10 @@ test("what moves in the cluster is told once a second", async () => {
   const { page, worker } = ports();
   const flows = [{ from: "a/pod/b", via: null, to: null, ok: false, count: 1 }];
   stops.push(
-    serve(worker, () => ({
+    serve(worker, () => () => ({
       cluster: standInCluster(BASELINE),
+      user: "you",
+      admin: () => standInTerminal("admin", "control-1"),
       terminal: (id) => standInTerminal("you", id),
       watch: (tell) => () => tell({ trips: [], flows }),
     })),
