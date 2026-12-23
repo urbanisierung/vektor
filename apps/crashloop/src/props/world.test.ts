@@ -166,9 +166,9 @@ test("screens repaint in their time while they are seen", () => {
   run(90);
   expect(painted.length - first).toBeGreaterThanOrEqual(2);
   expect(painted.length - first).toBeLessThanOrEqual(3);
-  const behind = painted.length;
+  const unseen = painted.length;
   run(90, [0, 0, 1]);
-  expect(painted).toHaveLength(behind);
+  expect(painted).toHaveLength(unseen);
 });
 
 test("a still paints everything around at once", () => {
