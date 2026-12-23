@@ -79,6 +79,7 @@ const table = {
   lineDark: { ...LINE, baseColor: [0.09, 0.09, 0.095] },
   chrome: { baseColor: [0.62, 0.63, 0.64], roughness: 0.24, metallic: 1 },
   bronze: { baseColor: [0.45, 0.24, 0.12], roughness: 0.32, metallic: 1 },
+  bronzeDark: { baseColor: [0.16, 0.11, 0.075], roughness: 0.35, metallic: 1 },
   gold: { baseColor: [0.9, 0.6, 0.2], roughness: 0.22, metallic: 1 },
   glass: { baseColor: [0.03, 0.04, 0.045], roughness: 0.06 },
   /** Four lanes across one repeat, see `Shape.road`. */

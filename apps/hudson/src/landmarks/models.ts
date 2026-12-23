@@ -12,6 +12,7 @@ import { manhattanArch, manhattanBridge } from "./manhattan-bridge";
 import { memorial } from "./memorial";
 import { oneWorldTrade } from "./one-world-trade";
 import { rockefeller } from "./rockefeller";
+import { supertalls } from "./supertalls";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
@@ -36,4 +37,5 @@ export const MODELS: readonly Model[] = [
   memorial,
   hudsonYardsEdge,
   vessel,
+  ...supertalls,
 ];
