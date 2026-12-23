@@ -21,7 +21,8 @@ const ODA: Choice[] = [
     when: { count: [[Flag.READINGS, READINGS.length, 5]] },
     to: "ready",
   },
-  { text: "It is time.", to: "wave" },
+  { text: "It is time.", when: { not: [Told.truth] }, to: "wave" },
+  { text: "It is time.", when: { has: [Told.truth] }, to: "minute" },
   NOT_YET,
 ];
 
@@ -47,7 +48,7 @@ export const oda: Talk = {
     },
     years: {
       say: [
-        "Eight thousand four hundred sleeps. I took none of them.",
+        "Eight thousand three hundred sleeps. I took none of them.",
         "You get used to it. No. That is a thing one says.",
       ],
       choices: ODA,
@@ -63,9 +64,8 @@ export const oda: Talk = {
     everybody: {
       who: "Tam",
       say: [
-        "The wall went into a mill. The wood went into stoves. The planks went into a den.",
-        "Somebody slept. Somebody looked at a goat. Somebody did her hair.",
-        "Each of them has told me that it was them. They were all quite sure.",
+        "Every one of them did one small thing that week, or left one undone. Nobody ever told the others.",
+        "They have told me now. Each of them says that it was them. They were all quite sure.",
       ],
       to: "dare",
     },
@@ -149,6 +149,14 @@ export const oda: Talk = {
         { text: "Then give her the rest of it.", to: "rest" },
       ],
     },
+    minute: {
+      say: ["She asked me for a minute. I know. I've been thinking of nothing else."],
+      choices: [
+        { text: "[Raise both arms.]", when: { has: [Told.signs + 1] }, to: "letgo" },
+        { text: "Then give her the rest of it.", to: "rest" },
+        NOT_YET,
+      ],
+    },
     letgo: {
       who: "",
       say: [
@@ -186,7 +194,7 @@ export const oda: Talk = {
 
 export const ines: Talk = {
   person: "Ines Marrel",
-  held: true,
+  held: { not: [Flag.EVENING] },
   spots: [
     { ...WHERE.inesHome, when: { has: [Told.inesHome] } },
     { ...WHERE.ines, when: { not: [Flag.HOUR_STRUCK] } },

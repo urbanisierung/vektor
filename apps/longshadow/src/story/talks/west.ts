@@ -19,8 +19,8 @@ const CORVIN: Choice[] = [
     to: "stumps",
   },
   {
-    text: "Could timber hold a wall?",
-    when: { has: [Told.owned + 1], not: [Flag.TIMBER] },
+    text: "Could timber hold that slope?",
+    when: { has: [Told.owned + 1], not: [Flag.TIMBER, Flag.WALL_GAP] },
     to: "timber",
   },
   {
@@ -120,7 +120,7 @@ export const corvin: Talk = {
       say: [
         "For a while. A while might do.",
         "There are props stacked by the slide. I cut them years ago and couldn't say what for.",
-        "Get the slide going and they'll run all the way to Sallow. Wedge them in that gap above the school.",
+        "Get the slide going. There's an old wall above the school, with a gap in it. Wedge them in there.",
       ],
       sets: [Flag.TIMBER, asked("wall")],
     },
@@ -274,7 +274,7 @@ export const jory: Talk = {
     lamp: giveLamp(
       "jory",
       "Have it. I only carry it so that nobody asks.",
-      "Hang it by her door, would you? The third post.",
+      "Hang it by Greta's door, would you? The third post.",
     ),
     signal: knowSignal(
       "jory",
@@ -289,14 +289,14 @@ export const jory: Talk = {
     },
     named: {
       say: [
-        "It's a girl. Somebody carried Greta out on a door and went back in. Young, Greta says. In a hurry.",
+        "It's a girl. Somebody kicked the door in, got Greta out, and went back. Young, Greta says. In a hurry.",
         "We asked around who it was. So we'd know what to call her.",
         "She's called Ines. I hope that's all right.",
       ],
     },
     empty: {
       say: [
-        "I was there. I want you to know that. I sat with her, and this time I was awake.",
+        "I was with her. She sent me out for help, and I ran. I want you to know that this time I was awake.",
         "I've a hat full of money. Would you find somebody small who needs shoes?",
       ],
     },
@@ -305,7 +305,16 @@ export const jory: Talk = {
 
 const AUNE: Choice[] = [
   { text: "When do you expect the tide?", to: "tide" },
-  { text: "The lighthouse is dark on the land side.", when: { not: [Told.owned + 5] }, to: "horn" },
+  {
+    text: "The lighthouse is dark on the land side.",
+    when: { not: [Told.owned + 5, Flag.LIGHTHOUSE] },
+    to: "horn",
+  },
+  {
+    text: "Your lighthouse shines inland again.",
+    when: { has: [Flag.LIGHTHOUSE], not: [Told.owned + 5] },
+    to: "shines",
+  },
   { text: "Who is the table for?", when: { not: [Told.tableAsked] }, to: "table" },
   {
     text: "Lotte Weir says half past.",
@@ -366,13 +375,22 @@ export const aune: Talk = {
         "It should not be. If the Stair sends word of the hill, the light tells the whole valley. One long flash.",
         "I had the watch. I left at twenty past four. I had a dinner at six and I wanted to do my hair.",
         "I looked back once. I thought: nothing ever happens on a Thursday.",
-        "Tell me what it needs. No, I know what it needs. A lens. It is in my own cabin, for polishing. In the wreck.",
+        "It only wants its lens. That was in my own cabin, for polishing. In the wreck.",
       ],
       sets: [Told.owned + 5, asked("warning")],
       choices: [
         { text: "And if the lens is lost?", to: "mirror" },
         { text: "Would anybody still know the signal?", to: "teach" },
       ],
+    },
+    shines: {
+      say: [
+        "I saw. It should have shone that afternoon. If the hill moves, it tells the whole valley: one long flash.",
+        "I had the watch. I left at twenty past four. I had a dinner at six and I wanted to do my hair.",
+        "I looked back once. I thought: nothing ever happens on a Thursday.",
+      ],
+      sets: [Told.owned + 5, asked("warning")],
+      to: "teach",
     },
     mirror: {
       say: [

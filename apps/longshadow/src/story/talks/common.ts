@@ -1,5 +1,5 @@
 import { Flag } from "@vektor/longshadow-wasm";
-import { type Reading, READINGS } from "../rules";
+import { type Reading, READINGS, reading } from "../rules";
 import { Told } from "../told";
 import type { Choice, FlagId, Node, Spot, When } from "../types";
 
@@ -30,7 +30,7 @@ export const KNOWS = { bram: 0, nettie: 1, jory: 2, corvin: 3, halla: 4, dov: 5 
 
 export const askLamp = (who: keyof typeof LAMP): Choice => ({
   text: "I need a lamp, for the road through Sallow.",
-  when: { has: [asked("lamps")], not: [Flag.LAMPS + LAMP[who]] },
+  when: { has: [asked("lamps")], not: [Flag.LAMPS + LAMP[who], reading("lamps")] },
   to: "lamp",
 });
 export const giveLamp = (who: keyof typeof LAMP, ...say: string[]): Node => ({

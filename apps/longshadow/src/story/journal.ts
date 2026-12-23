@@ -13,7 +13,7 @@ export const PAGES: readonly Page[] = [
     lines: [
       {
         when: has(Flag.TOOLS + 1),
-        text: "Five bells hold the clock. If all five ring, it goes on, and the hill comes down on Sallow.",
+        text: "Bells loosen the clock. When Grandmother lets go, it goes on, and the hill comes down on Sallow.",
       },
       {
         when: has(Flag.TOOLS + 1),
@@ -25,7 +25,7 @@ export const PAGES: readonly Page[] = [
       },
       {
         when: has(Told.met + 10),
-        text: "I woke her. She ran for the children. There are twenty in there, and I promised to count.",
+        text: "I woke her. She ran for the children. There are twenty in there. I'm going to count them.",
       },
       {
         when: { count: [[Told.owned, 7, 3]] },
@@ -35,7 +35,10 @@ export const PAGES: readonly Page[] = [
         when: has(Told.warningRead),
         text: "Halla warned her. Grandmother had the letter and didn't open it.",
       },
-      { when: has(Told.signs), text: "One arm raised means hold. My mother isn't waving." },
+      {
+        when: has(Told.signs),
+        text: "One arm raised means hold. Keep it there until you are answered.",
+      },
       { when: has(Told.signs + 1), text: "Both arms raised means let go." },
       {
         when: { count: [[Flag.READINGS, 5, 5]] },
@@ -88,7 +91,7 @@ export const PAGES: readonly Page[] = [
     lines: [
       {
         when: has(asked("wall")),
-        text: "There was a wall above the school to turn the hill aside. There's a gap in it now, the size of a mill.",
+        text: "There was a wall above the school to turn the hill aside. There's a gap in it now.",
       },
       {
         when: has(Flag.MASONS),
@@ -142,7 +145,7 @@ export const PAGES: readonly Page[] = [
       },
       {
         when: has(reading("lamps")),
-        text: "Sallow is awake, all of it at once. They're looking for their coats.",
+        text: "The houses along the road are awake, all at once. They're looking for their coats.",
       },
     ],
     done: has(reading("lamps")),
@@ -160,7 +163,7 @@ export const PAGES: readonly Page[] = [
         text: "And four sensible people must know what it means. If I can find four.",
       },
       { when: has(Flag.LENS), text: "I have the lens. I haven't breathed on it." },
-      { when: { count: [[Told.signal, 6, 4]] }, text: "I found more than four." },
+      { when: { count: [[Told.signal, 6, 4]] }, text: "I found four. It wasn't even hard." },
       { when: has(Flag.LIGHTHOUSE), text: "It shines inland." },
     ],
     done: has(reading("warning")),
@@ -252,6 +255,6 @@ export const PAGES: readonly Page[] = [
         text: "Halla thinks that Emmet is being poetic. Somebody should tell her about the four metres.",
       },
     ],
-    done: has(Told.slightlyTold),
+    done: { any: [Told.slightlyTold, reading("tarn")] },
   },
 ];

@@ -25,7 +25,8 @@ It cannot last. The lake sinks, the fields burn on one side, the Needle has crac
 the crack the slope over Sallow is not quite still: it creeps, a hand's breadth a day. Someone has to let the hour go on. Oda will not. She
 has set the **wardens**, the valley's old bronze field machines, to keep everybody away from the bells.
 
-Five bells must ring to free the Needle. Then the clock strikes a quarter to five and the slope comes down. So
+The first bell opens the Needle, and every further one makes it harder for Oda to hold the clock. When she lets go it strikes a quarter
+to five and the slope comes down. So
 the question of the game is not whether you can end it, but **who is ready when you do**. You may climb the Needle as soon as
 the first bell has rung. What you did before decides who lives.
 
@@ -98,6 +99,10 @@ blue-grey frost and slow drifting motes while it is held):
 
 Whoever carries a light is not held, and whoever was asleep when the hour stopped, or was born since, never is. Everyone in the valley carries a lamp in the shade and calls it manners.
 
+**Two exceptions, both simple.** The Quarter is held by the works themselves, not by shade: turned sunlight does not get through its frost at any
+hour, only a lamp does (or the slope would fall at noon). And at midnight everybody who is awake sits with a candle: it keeps one person, and
+wakes nothing else.
+
 Light is: the sun with a clear line to the point, a lamp within its reach, a beam from a mirror. Moonlight
 is not. What the player sees as shade **is** shade: picture and rules ask the same land, trees and walls.
 
@@ -156,7 +161,7 @@ is the thing the player sees first and understands last.
 - **Four heliographs** on hilltops: turn the mirror at the right hour and the beam reaches the next. They draw the map and
   throw sunlight into places that have none.
 - **24 lost minutes.** The clock is missing twenty-four of them; each is a small puzzle in the open, one to three
-  minutes long, never a menu, never far from a path. Every fourth gives an ember or more breath.
+  minutes long, never a menu, never far from a path. Every sixth gives an ember; breath grows with each bell.
 - **Wardens** on their rounds: _mower_ (scythe arms, wide swing), _picker_ (fast, long arms), _roller_ (armoured, charges),
   _crow-scarer_ (throws bolts, stands on roofs), _lampbearer_ (carries its own light, so shade does nothing until the lamp breaks).
 - **People:** about a dozen with names, wants and something to laugh about.

@@ -4,7 +4,7 @@ import { type Reading, reading } from "../rules";
 import { Told } from "../told";
 import type { Choice, Node, Talk } from "../types";
 import { WHERE } from "../where";
-import { out } from "./common";
+import { BYE, out } from "./common";
 
 interface Held {
   /** Name in `WHERE`; the place in the evening is the same with `Home`. */
@@ -14,6 +14,10 @@ interface Held {
   doing: string[];
   wakes: string[];
   home: string[];
+  /** With six lamps lit: awake, and waiting for the others. */
+  awake?: string[];
+  /** Instead of `home` when Bram never told her that he has read it. */
+  shy?: string[];
   /** Instead of `home` when Ines had to fetch them. */
   fetched?: string[];
   choices?: Choice[];
@@ -45,7 +49,7 @@ const PEOPLE: readonly Held[] = [
       },
     },
     home: [
-      "My little boy has grey hair. He lifted the cart by himself. With his back, of course.",
+      "My little boy has grey hair. He carried me up the bank by himself. With his back, of course.",
       "I have missed everything, and they are both so nice.",
     ],
   },
@@ -168,10 +172,11 @@ const PEOPLE: readonly Held[] = [
     ],
     wakes: ["Jory? Is that... aah. Where is he? He said that he'd only shut his eyes!"],
     choices: [
-      { text: "He's here. He is always here.", to: "here" },
+      { text: "He's here. He is always here.", when: { has: [Told.owned + 4] }, to: "here" },
       { text: "[Cover the lamp, quickly.]", covers: true },
     ],
     nodes: { here: { say: ["Then tell him to... aaah... TELL HIM TO COME IN!"] } },
+    awake: ["I can walk. I can't walk far. We go when everybody goes."],
     home: [
       "He was sitting right there when the light came. Wide awake. He has gone grey, the silly man.",
       "Shh. She's asleep. She does it beautifully.",
@@ -203,6 +208,9 @@ const PEOPLE: readonly Held[] = [
         sets: [Told.gretaWord],
       },
     },
+    awake: [
+      "Coats on, all of you. Nobody goes before everybody goes. And nobody carries a cupboard.",
+    ],
     home: [
       "Three and a half kilos. Loud. Four hundred births, and the first that was late because of a mountain.",
     ],
@@ -217,6 +225,7 @@ const PEOPLE: readonly Held[] = [
     wakes: [
       "Who is it? Close the curtain, there's a draught! Is that Nettie's cloth on your sleeve? She overcharges.",
     ],
+    awake: ["I'm ready. I have been ready for ten minutes. It's the others."],
     home: [
       "My daughter is older than my sister. She works too much. I've told her.",
       "And I am sleeping with the curtains open tonight, and I don't want to hear a word about it.",
@@ -234,6 +243,7 @@ const PEOPLE: readonly Held[] = [
       "Tobias Finch, sexton, lighting the candles for the evening. He's deaf. He is humming.",
     ],
     wakes: ["Good evening! A bit early, aren't you? Sit anywhere!"],
+    awake: ["What a lot of lamps! Is it a wedding?"],
     home: [
       "It got dark just when I had finished with the candles. I thought: well, that worked out nicely.",
       "What? Speak up. What hill?",
@@ -259,6 +269,9 @@ const PEOPLE: readonly Held[] = [
         ],
       },
     },
+    shy: [
+      "That's Bram Osk over there, with flour in his ears. He has been about to come over for an hour.",
+    ],
     home: [
       "He's fifty-six. I said that I liked older men. I didn't mean that he should overdo it.",
       "He has brought me a new letter. There's not one comma in it. He says he doesn't dare.",
@@ -275,7 +288,7 @@ const PEOPLE: readonly Held[] = [
     doing: ["Lukas, seven. He is holding the class hamster inside his shirt."],
     wakes: ["Is it a drill? It's a drill, isn't it?"],
     home: [
-      "The hamster is called Thursday. He slept through it. He was asleep the whole time, so he's really old now.",
+      "The hamster is called Thursday. He was awake the whole time, so he isn't a day older. I checked.",
     ],
   },
   {
@@ -370,6 +383,9 @@ const PEOPLE: readonly Held[] = [
       "Karl Haas, with a forkful of hay over his head. It will land on Joost. It isn't an accident.",
     ],
     wakes: ["Mind out below!"],
+    fetched: [
+      "I got him. Right on the head. Then she came up the hill, shouting, and we ran. But I got him first.",
+    ],
     home: ["I got him. Right on the head. Then the light flashed and we ran, but I got him first."],
   },
 ];
@@ -377,17 +393,19 @@ const PEOPLE: readonly Held[] = [
 const spot = (id: string) => WHERE[id as keyof typeof WHERE];
 
 export const sallow: readonly Talk[] = PEOPLE.map((p): Talk => {
-  const { id, person, group, doing, wakes, home, fetched, choices } = p;
+  const { id, person, group, doing, wakes, home, fetched, choices, awake, shy } = p;
   const here = out(group);
   const start: Talk["start"] = [
     ...(fetched ? [{ when: { has: [here], not: [reading(group)] }, node: "fetched" }] : []),
+    ...(shy ? [{ when: { has: [here], not: [Told.proposalTold] }, node: "shy" }] : []),
     { when: { has: [here] }, node: "home" },
+    ...(awake ? [{ when: { has: [reading(group)] }, node: "awake" }] : []),
     { when: { lamp: true }, node: "wakes" },
     { node: "doing" },
   ];
   return {
     person,
-    held: true,
+    held: { not: [Flag.EVENING, ...(awake ? [reading(group)] : [])] },
     spots: [
       { ...spot(`${id}Home`), when: { has: [here] } },
       { ...spot(id), when: { not: [Flag.HOUR_STRUCK] } },
@@ -397,6 +415,13 @@ export const sallow: readonly Talk[] = PEOPLE.map((p): Talk => {
       doing: { say: doing, who: "" },
       wakes: { say: wakes, ...(choices && { choices }) },
       home: { say: home },
+      ...(shy && { shy: { say: shy } }),
+      ...(awake && {
+        awake: {
+          say: awake,
+          ...(choices && { choices: [...choices.filter((c) => !c.covers), BYE] }),
+        },
+      }),
       ...(fetched && { fetched: { say: fetched } }),
       ...p.nodes,
     },

@@ -1,4 +1,5 @@
 /** The last sequence: what the hour does once it goes on, from what was made ready. */
+import { Flag, Hour } from "@vektor/longshadow-wasm";
 import { type Reading, READINGS, reading } from "./rules";
 import type { World } from "./runner";
 import { Told } from "./told";
@@ -62,7 +63,7 @@ const PARTS: Readonly<Record<Reading, Readonly<Partial<Record<Fate, readonly str
   },
   lamps: {
     safe: [
-      "Sallow has been awake for a while. Nobody ran. They looked at each other by lamplight, and then they walked.",
+      "The houses have been awake for a while. Nobody ran. They looked at each other by lamplight, and then they walked.",
       "Agnes Pell complains the whole way. Greta Tull is carried out on a door, and gives the orders.",
     ],
     ines: [
@@ -94,7 +95,7 @@ const PARTS: Readonly<Record<Reading, Readonly<Partial<Record<Fate, readonly str
     safe: [
       "From Saltreach comes one long flash. The whole valley turns its head.",
       "In the hay four people see it, and drop their rakes, and run sideways, the way they learned it at school.",
-      "On the road half of Haverley is already standing, with ropes and blankets.",
+      "On the road people are already standing, with ropes, and more are coming.",
     ],
     ines: [
       "No light comes from the coast. In the hay they are laughing at something.",
@@ -210,8 +211,7 @@ export function ending(world: World): Beat[] {
       "She isn't one of them.",
     );
     road("ines", who, ...say);
-    if (ready === 4)
-      road("ines", "", "Twenty. All twenty. You promised that you would count, and you did.");
+    if (ready === 4) road("ines", "", "Twenty. All twenty. You count them once more, for her.");
   }
 
   const at = ready === 0 ? top : road;
@@ -234,11 +234,13 @@ export function ending(world: World): Beat[] {
     "",
     "It gets dark. It goes on getting dark. Then, above the Needle, there is a small light.",
   );
-  at("dusk", "Tam", "Is that supposed to be there?");
+  // Whoever has rung midnight has seen it before.
+  const knows = world.has(Flag.HOURS + Hour.midnight);
+  at("dusk", "Tam", knows ? "There. I know that one." : "Is that supposed to be there?");
   at(
     "dusk",
     all ? "Ines Marrel" : ready === 0 ? "Oda Marrel" : FETCHED[fetched!][0],
-    "Yes.",
+    knows ? "You will know all of them." : "Yes.",
     "Every night.",
   );
   if (ready === 0)

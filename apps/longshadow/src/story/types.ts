@@ -58,8 +58,8 @@ export interface Talk {
   person: string;
   /** Where the person stands: the first spot whose `when` holds. None: not in the valley now. */
   spots: readonly (Spot & { when?: When })[];
-  /** Held in shade until a light reaches them. */
-  held?: boolean;
+  /** Held, while this holds, until a lamp reaches them. */
+  held?: When;
   /** The first entry whose `when` holds. */
   start: readonly { when?: When; node: string }[];
   nodes: Readonly<Record<string, Node>>;

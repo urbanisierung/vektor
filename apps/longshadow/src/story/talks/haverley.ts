@@ -1,5 +1,4 @@
 import { Flag, Hour } from "@vektor/longshadow-wasm";
-import { reading } from "../rules";
 import { Told } from "../told";
 import type { Choice, Talk } from "../types";
 import { WHERE } from "../where";
@@ -12,14 +11,10 @@ const BRAM: Choice[] = [
     to: "first",
   },
   { text: "Tell me about my mother.", to: "ines" },
-  {
-    text: "There was a wall above Sallow once.",
-    when: { any: [Told.met + 10, asked("wall")], not: [Told.owned] },
-    to: "wall",
-  },
+  { text: "Your mill has old stones in it. Where from?", when: { not: [Told.owned] }, to: "wall" },
   {
     text: "Bram. I need your north wall.",
-    when: { has: [Told.owned], not: [Flag.MASONS] },
+    when: { has: [Told.owned], not: [Flag.MASONS, Flag.WALL_GAP] },
     to: "masons",
   },
   {
@@ -47,7 +42,7 @@ export const bram: Talk = {
     { when: { not: [Flag.TOOLS] }, node: "birthday" },
     { when: { not: [Flag.MILL_WHEEL] }, node: "wheel" },
     { when: { not: [Flag.TOOLS + 1] }, node: "turns" },
-    { when: { has: [reading("wall")] }, node: "draught" },
+    { when: { has: [Flag.WALL_STONES] }, node: "draught" },
     { when: { hours: [Hour.midnight] }, node: "midnight" },
     { when: { hours: [Hour.six, Hour.nine, Hour.noon] }, node: "morning" },
     { node: "hub" },
@@ -108,15 +103,16 @@ export const bram: Talk = {
     },
     bells: {
       say: [
-        "She jammed the works with five hours. Each one hangs in its bell. Ring all five and the clock is free.",
-        "Then it is a quarter to five, and the hill comes down on Sallow, with everybody in it.",
-        "So the bells are the easy part. The hard part is to have those people ready.",
+        "One bell opens the Needle. The more of them ring, the harder it is for her to hold the clock.",
+        "When she lets go it is a quarter to five, and the hill comes down on Sallow, with everybody in it.",
+        "And don't think you can shine it awake. Turned light stops at the frost there. Only a lamp gets in.",
       ],
       to: "first",
     },
     first: {
       say: [
-        "Go anywhere. It is a valley. Sooner or later it leads back to me.",
+        "The bells are the easy part. The hard part is to have those people ready before she lets go.",
+        "Ask around. Everybody here knows one thing that is wrong with that hill, and nobody says it aloud.",
         "The lake is nearest. Jory Tull will tell you he's a ferryman. Be kind about it.",
         "And look at Sallow, once, before you decide anything. Don't wake anybody. Not one alone.",
       ],
@@ -152,7 +148,7 @@ export const bram: Talk = {
     wall: {
       say: [
         "...",
-        "Yes. A long one, slantwise. It was there to turn the hill aside, if the hill ever came.",
+        "There was a wall above Sallow. A long one, slantwise, to turn the hill aside, if the hill ever came.",
         "It hadn't come in two hundred years. And I was building a mill.",
         "Good stones. Already square. I had the cart. I took them in one summer, and people waved.",
         "Edda was teaching just under it. I waved back.",
@@ -172,7 +168,10 @@ export const bram: Talk = {
         "You are leaning on them. The whole north side of the mill.",
         "Say the word and I take it down.",
       ],
-      choices: [{ text: "Take it down.", to: "masons" }, { text: "Not yet." }],
+      choices: [
+        { text: "Take it down.", when: { not: [Flag.WALL_GAP] }, to: "masons" },
+        { text: "Not now." },
+      ],
     },
     masons: {
       say: [

@@ -10,7 +10,7 @@ const HALLA: Choice[] = [
   { text: "What did you write on the last day?", when: { not: [Told.warningRead] }, to: "last" },
   {
     text: "Emmet's slightlies add up to four metres.",
-    when: { has: [asked("tarn")], not: [Told.slightlyTold] },
+    when: { has: [asked("tarn")], not: [Told.slightlyTold, reading("tarn")] },
     to: "four",
   },
   { text: "Where is the bell?", when: { not: [Flag.BELLS + Hour.noon] }, to: "bell" },
@@ -35,7 +35,7 @@ export const halla: Talk = {
       say: [
         "One moment. I am observing.",
         "...",
-        "Same. There. Eight thousand four hundred and one. What can I do for you?",
+        "Same. There. Eight thousand three hundred and twelve. What can I do for you?",
       ],
       sets: [Told.met + 3],
       choices: HALLA,
@@ -80,7 +80,7 @@ export const halla: Talk = {
         "Four metres. In that tarn. Above that hill.",
         "I thought that he was being poetic!",
         "Eight thousand times he told me, and I corrected his spelling.",
-        "Open the sluice. I'd do it myself, but I'm sixty-eight and there is a machine on the path.",
+        "It has to come out. I'd do it myself, but I'm sixty-eight and there is a machine on the path.",
       ],
       sets: [Told.slightlyTold],
     },
@@ -107,9 +107,9 @@ export const halla: Talk = {
 };
 
 const EMMET: Choice[] = [
-  { text: "But slightly what?", when: { not: [asked("tarn")] }, to: "slightly" },
+  { text: "But slightly what?", when: { not: [asked("tarn"), reading("tarn")] }, to: "slightly" },
   {
-    text: "Were you the quickest boy?",
+    text: "Who carried the last report to the Needle?",
     when: { any: [Told.warningRead, Told.met + 3], not: [Told.owned + 3] },
     to: "goat",
   },
@@ -173,7 +173,7 @@ export const emmet: Talk = {
     },
     goat: {
       say: [
-        "I was thirteen. I had the note inside my hat. I ran all the way to the hill of the Needle.",
+        "I did. I was thirteen. I had the note inside my hat. I ran all the way.",
         "And there was a goat, on a roof. I don't know how it got up there. I stopped to see how it would get down.",
         "Ten minutes. She only had the note for five before it happened. If she had had fifteen.",
         "It never came down. It's still up there. I go and look at it. We don't speak.",
@@ -188,7 +188,7 @@ export const emmet: Talk = {
       say: [
         "She what?",
         "It would have made no... it made no difference? The goat made no difference?",
-        "I need to sit down. But, no, not slightly. Properly.",
+        "I need to sit down. Not slightly. Properly.",
       ],
     },
     thirteen: { say: ["Yes. And then I was thirteen for a very long time."] },
@@ -304,7 +304,7 @@ export const marit: Talk = {
     },
     lamp: giveLamp(
       "marit",
-      "Here. Down in the hole we'll go by feel. We did it when we were small. It was called a den.",
+      "Here. We'll stay up in the sun till you bring it back. Pim can tell us if the hole is still there.",
     ),
     father: {
       say: [
@@ -361,7 +361,7 @@ export const dov: Talk = {
       ],
       sets: [Told.olderTold],
     },
-    lamp: giveLamp("dov", "Here. It's bright. Hang it near him."),
+    lamp: giveLamp("dov", "Here. It's bright. Hang it near Father."),
     signal: knowSignal(
       "dov",
       "One, long.",
@@ -369,7 +369,7 @@ export const dov: Talk = {
     ),
     both: {
       say: [
-        "He watched me lift the cart out of the ditch. He said it again.",
+        "He watched me carry him up the bank. He said it again.",
         "I'm forty-one. I've never been told off so nicely.",
       ],
     },

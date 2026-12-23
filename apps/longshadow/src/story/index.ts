@@ -196,7 +196,7 @@ export function createStory(
     for (const of of texts.TALKS) {
       const spot = spotOf(of, world);
       if (!spot || !of.start.some((s) => holds(s.when, world))) continue;
-      const frozen = of.held && !world.lamp && !world.has(Flag.EVENING);
+      const frozen = of.held && !world.lamp && holds(of.held, world);
       const label = `${frozen ? "Look at" : "Talk to"} ${of.person}`;
       targets.push({ x: spot.at[0], z: spot.at[1], y: spot.y, label, talk: of });
     }
@@ -434,7 +434,7 @@ export function createStory(
       }
       if (pads > 0) poll();
       if (talk?.at) {
-        const lamp = talk.of.held && !world.has(Flag.EVENING) && talk.lamp !== world.lamp;
+        const lamp = talk.of.held && holds(talk.of.held, world) && talk.lamp !== world.lamp;
         if (lamp || distance(talk.at.x, talk.at.z, talk.at.y) > AWAY) story.leave();
       }
       target = undefined;

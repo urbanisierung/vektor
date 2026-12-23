@@ -96,7 +96,7 @@ export const NOTES: readonly Note[] = [
     title: "On a fallen stone",
     spot: WHERE.stone,
     say: [
-      "HAVERLEY AT ONE. SALTREACH AT NOON. SALLOW AT TWENTY TO FIVE.",
+      "CORRIE WOOD AT NINE. THE STAIR AT NOON. SALLOW AT TWENTY TO FIVE.",
       "EACH ITS OWN AND NONE FOR LONG",
     ],
   },

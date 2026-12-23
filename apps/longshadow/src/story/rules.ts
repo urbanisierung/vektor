@@ -15,7 +15,10 @@ export const KNOWING = 4;
 
 const RULES: readonly { when: When; sets: FlagId }[] = [
   {
-    when: { has: [Flag.TARN_CHANNEL], any: [Flag.TARN_TO_LAKE, Flag.TARN_TO_BURN] },
+    when: {
+      has: [Flag.TARN_SLUICE, Flag.TARN_CHANNEL],
+      any: [Flag.TARN_TO_LAKE, Flag.TARN_TO_BURN],
+    },
     sets: reading("tarn"),
   },
   { when: { has: [Flag.WALL_GAP] }, sets: reading("wall") },

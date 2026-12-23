@@ -20,7 +20,7 @@ const TEXTS: Texts = {
     },
     {
       person: "Lotte Weir",
-      held: true,
+      held: {},
       spots: [spot(100, 0)],
       start: [{ node: "a" }],
       nodes: { a: { say: ["still"] } },

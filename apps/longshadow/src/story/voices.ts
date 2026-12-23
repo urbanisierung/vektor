@@ -1,6 +1,7 @@
 /** Said from afar, or thought on the way. Each is heard once. */
 import { Flag, Hour } from "@vektor/longshadow-wasm";
 import { reading } from "./rules";
+import { out } from "./talks/common";
 import { Told } from "./told";
 import type { FlagId, Spot, Voice, When } from "./types";
 import { WHERE } from "./where";
@@ -68,40 +69,44 @@ export const VOICES: readonly Voice[] = [
   ),
   oda(
     7,
-    { has: [Told.met + 10] },
+    { has: [Told.met + 10], ...bells(1) },
     "There was a light on the Sallow road. Just now. By her.",
     "...",
     "How did she sound?",
   ),
   oda(
     8,
-    { has: [reading("tarn")] },
+    { has: [reading("tarn")], ...bells(1) },
     "The tarn is down. I can see its floor. I'd forgotten that it has one.",
   ),
   oda(
     9,
-    { has: [reading("wall")] },
-    "There's a line above the school that was not there. It is slantwise. Bram always cut a good stone.",
+    { has: [reading("wall")], ...bells(1) },
+    "There's a line above the school that was not there. It is slantwise. Somebody has closed the gap.",
   ),
   oda(
     10,
-    { has: [reading("road")] },
+    { has: [reading("road")], ...bells(1) },
     "Somebody has mended the bridge. All eleven. I used to count them, on the days when I was angry.",
   ),
   oda(
     11,
-    { has: [reading("lamps")] },
-    "There are lamps in Sallow. They're moving about. They're looking for their coats.",
+    { has: [reading("lamps")], ...bells(1) },
+    "There are lamps in the houses. They're moving about. They're looking for their coats.",
     "I had forgotten how loud people are, even from up here.",
   ),
   oda(
     12,
-    { has: [reading("warning")] },
+    { has: [reading("warning")], ...bells(1) },
     "The light at Saltreach just went over my wall. Twice now. Three times. Aune, you vain creature. At last.",
   ),
   tam(
     13,
-    { not: [Flag.BELLS + Hour.six, Flag.BELLS + Hour.nine], has: [Flag.TOOLS + 1] },
+    {
+      hours: [Hour.held],
+      not: [Flag.BELLS + Hour.six, Flag.BELLS + Hour.nine],
+      has: [Flag.TOOLS + 1],
+    },
     [
       "From here it looks like a stripe. As if somebody had drawn a line and written Sallow on it.",
       "The hill above it leans. You can see that it leans.",
@@ -147,7 +152,9 @@ export const VOICES: readonly Voice[] = [
   tam(20, rung(Hour.six), [
     "So that is morning. Everything's the wrong way round. It is like the back of a carpet.",
   ]),
-  tam(21, rung(Hour.nine), ["Nine. The shadows point home. I never knew that the lake was blue."]),
+  tam(21, rung(Hour.nine), [
+    "Nine. The shadows point at the wood. I never knew that the lake was blue.",
+  ]),
   tam(22, rung(Hour.noon), ["Where did it all go? I'm standing on my own shadow. Sorry."]),
   tam(23, rung(Hour.dusk), [
     "Oh, it's red. Nobody said that it was red.",
@@ -170,7 +177,7 @@ export const VOICES: readonly Voice[] = [
   ]),
   {
     who: "Bram",
-    when: { has: [Flag.EVENING] },
+    when: { has: [Flag.EVENING, out("wall")] },
     say: [
       "Tam! Down here! There's soup! Mind the step, you can't see the step!",
       "Nobody can see the step! Isn't it grand?",
@@ -178,8 +185,14 @@ export const VOICES: readonly Voice[] = [
     sets: [Told.voice + 28],
   },
   {
+    who: "Bram",
+    when: { has: [Flag.EVENING], not: [out("wall")] },
+    say: ["Tam. Over here. There's soup. Mind the step, you can't see it."],
+    sets: [Told.voice + 30],
+  },
+  {
     who: "Tam",
-    when: { has: [Flag.EVENING, Told.voice + 28] },
+    when: { has: [Flag.EVENING], any: [Told.voice + 28, Told.voice + 30] },
     say: [
       "I can still turn it, if I want to. Any hour. But it goes on by itself now.",
       "I think I'll let it. For a bit.",
