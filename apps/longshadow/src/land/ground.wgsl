@@ -129,7 +129,9 @@ fn paint_limestone(uv: vec2f, px: f32) -> Surf {
   c = mix(c, vec3f(0.33, 0.235, 0.14), 0.45 * smoothstep(0.1, 0.45, stain));
   // Lichen: pale rings and dark crusts.
   let l = worley(uv + 0.02 * fbm(uv, vec2i(9), 3u, 421u), vec2i(13), 430u);
-  let crust = step(0.55, l.rand.w) * smoothstep(0.34, 0.26, l.f1 + 0.1 * noise(uv, vec2i(70), 431u));
+  // Few and ragged: laid large on a far wall, round ones would look like a pattern of dots.
+  let crust = step(0.8, l.rand.w)
+    * smoothstep(0.34, 0.2, l.f1 + 0.22 * noise(uv, vec2i(37), 432u) + 0.1 * noise(uv, vec2i(70), 431u));
   c = mix(c, select(vec3f(0.09, 0.09, 0.08), vec3f(0.42, 0.43, 0.32), l.rand.z > 0.45), crust * 0.6);
   c *= mix(0.62, 1.0, smoothstep(0.15, 0.4, s.height));
   s.tint = c;
