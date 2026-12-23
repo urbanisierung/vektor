@@ -28,6 +28,11 @@ const controller = new Space("argocd")
     account: "argocd-application-controller",
   });
 
+/** Nobody calls the controller: it has no Service. */
+const running = controller.manifests.filter(
+  (m) => m.kind !== "Service" || m.metadata.name !== "argocd-application-controller",
+);
+
 export const DELIVERY = server.manifests;
 
 const RBAC = "rbac.authorization.k8s.io";
@@ -163,7 +168,7 @@ export function applications(written: readonly Manifest[]): Manifest[] {
     );
   return [
     // Without the Namespace, which is there already.
-    ...controller.manifests.slice(1),
+    ...running.slice(1),
     ...rights,
     ...definitions,
     project,

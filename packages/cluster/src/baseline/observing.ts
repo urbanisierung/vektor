@@ -129,9 +129,12 @@ const monitoring = new Space("monitoring")
     port: 8080,
   });
 
-// As upstream ships it: without requests, so it takes no room away from anybody.
+// It takes hardly any room away from anybody.
 const ksm = monitoring.manifests.find((m) => m.kind === "Deployment")!;
-delete ksm["spec"].template.spec.containers[0].resources;
+ksm["spec"].template.spec.containers[0].resources = {
+  requests: { cpu: "10m", memory: "32Mi" },
+  limits: { memory: "256Mi" },
+};
 
 const platform = new Space("platform").secret("sso-clients", { console: "toast-me-tender" });
 

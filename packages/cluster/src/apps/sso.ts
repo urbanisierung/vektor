@@ -90,6 +90,13 @@ function handle(c: Container, message: Message): Reply {
     path === `${REALM}/.well-known/openid-configuration`
   )
     return discovery(message);
+  if (path === REALM)
+    return answer({
+      realm: "hyperloaf",
+      "token-service": `${issuer(message)}/protocol/openid-connect`,
+      "account-service": `${issuer(message)}/account`,
+      "tokens-not-before": 0,
+    });
   if (path === "/token" || path === `${REALM}/protocol/openid-connect/token`)
     return token(c, message);
   return answer({ error: "HTTP 404 Not Found" }, 404);
