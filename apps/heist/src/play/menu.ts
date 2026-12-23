@@ -1,0 +1,427 @@
+/** Title, pause, how to play and settings. Works with the mouse, the keyboard or a gamepad alone. */
+import type { Tier } from "@vektor/engine";
+import { type Session, type Sim, Status } from "@vektor/shell";
+import { deadzone, Pad } from "./controls";
+import {
+  type Action,
+  ACTIONS,
+  defaultSettings,
+  keyName,
+  saveSettings,
+  type Settings,
+  type Side,
+} from "./settings";
+import { ui } from "./ui";
+import "./menu.css";
+
+const LABELS: Record<Action, string> = {
+  forward: "Forward",
+  back: "Back",
+  left: "Left",
+  right: "Right",
+  up: "Climb",
+  down: "Sink",
+  special: "Cloak / EMP",
+  fire: "Fire (also left mouse)",
+  view: "Onboard view",
+  map: "Floor plan",
+  next: "Next camera",
+  previous: "Previous camera",
+  pause: "Pause",
+};
+
+/** Delay before a held direction repeats, then the interval. */
+const REPEAT = 0.4;
+const REPEAT_NEXT = 0.11;
+
+export interface MenuCallbacks {
+  /** The menu closed into the game: from a click or key press, so the mouse may be taken. */
+  resume(): void;
+  volume?(volume: number): void;
+}
+
+export type Screen = "title" | "pause" | "how" | "settings";
+
+const firstKey = (bindings: Settings["bindings"], a: Action): string =>
+  keyName(bindings[a][0] ?? "") || "unset";
+
+const choice = (name: string, label: string, options: readonly (readonly [string, string])[]) =>
+  `<div class="field"><span id="m-${name}">${label}</span>
+  <div class="choice" role="group" aria-labelledby="m-${name}" data-choice="${name}">${options
+    .map(([value, text]) => `<button type="button" value="${value}">${text}</button>`)
+    .join("")}</div></div>`;
+
+const TEMPLATE = `
+<div class="card">
+  <section data-screen="title">
+    <p class="kicker">The museum, after midnight</p>
+    <h1>Drone Heist</h1>
+    <p class="lead">Four drones steal the data. Security shoots them down.</p>
+    <button type="button" class="play primary">Play solo</button>
+    ${choice("side", "Side", [
+      ["drone", "Drone"],
+      ["security", "Security"],
+      ["any", "Either"],
+    ])}
+    ${choice("skill", "Bots", [
+      ["0", "Easy"],
+      ["1", "Normal"],
+      ["2", "Hard"],
+    ])}
+    <button type="button" class="online">Play online</button>
+    <div class="pair">
+      <button type="button" data-go="how">How to play</button>
+      <button type="button" data-go="settings">Settings</button>
+    </div>
+    <p class="notice" aria-live="polite"></p>
+  </section>
+  <section data-screen="pause">
+    <h2>Paused</h2>
+    <p class="lead live">The round goes on without you.</p>
+    <button type="button" class="resume primary">Resume</button>
+    <button type="button" data-go="how">How to play</button>
+    <button type="button" data-go="settings">Settings</button>
+    <button type="button" class="quit">Back to title</button>
+    <p class="notice" aria-live="polite"></p>
+  </section>
+  <section data-screen="how">
+    <h2>How to play</h2>
+    <p>A round lasts 4 minutes. Drones win when at least half of them escape, otherwise security wins.</p>
+    <div class="sides">
+      <div class="drones">
+        <h3>Drones</h3>
+        <ul>
+          <li>Hover within 2 m of a terminal for 8 seconds to decrypt it.</li>
+          <li>Decrypt 3 of 5 and the roof vent opens. Fly out through it.</li>
+          <li>Cloak hides you for 3 seconds, then recharges for 12.</li>
+          <li>Air vents are too small for rovers.</li>
+        </ul>
+        <p class="keys" data-keys="drone"></p>
+      </div>
+      <div class="guards">
+        <h3>Security</h3>
+        <ul>
+          <li>Switch between 8 ceiling turrets and 2 rovers: keys 1 to 0, the wheel or the floor plan.</li>
+          <li>Shoot the drones down with the laser. The EMP stuns them.</li>
+          <li>Terminals ping the floor plan when a drone starts or finishes.</li>
+          <li>An alarm locks the doors.</li>
+        </ul>
+        <p class="keys" data-keys="security"></p>
+      </div>
+    </div>
+    <button type="button" class="leave primary">Back</button>
+  </section>
+  <section data-screen="settings">
+    <h2>Settings</h2>
+    <label class="field"><span>Name</span><input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+    <label class="field"><span>Volume</span><input class="volume" type="range" min="0" max="100" step="5"></label>
+    <label class="field"><span>Look speed</span><input class="sensitivity" type="range" min="20" max="300" step="10"></label>
+    ${choice("invert", "Invert Y", [
+      ["0", "Off"],
+      ["1", "On"],
+    ])}
+    ${choice("tier", "Quality", [
+      ["", "Auto"],
+      ["low", "Low"],
+      ["medium", "Medium"],
+      ["high", "High"],
+      ["ultra", "Ultra"],
+    ])}
+    <button type="button" class="apply" hidden>Apply quality and reload</button>
+    <h3>Keys</h3>
+    <ul class="bindings"></ul>
+    <button type="button" class="defaults">Restore default keys</button>
+    <p class="hint">Gamepad: left stick moves, right stick looks, RT and LT climb and sink (RT fires for security), A cloak or EMP, bumpers switch cameras, Y onboard view, View floor plan, Start pause.</p>
+    <button type="button" class="leave primary">Back</button>
+  </section>
+</div>`;
+
+export function createMenu(
+  root: HTMLElement,
+  settings: Settings,
+  session: Session,
+  sim: Pick<Sim, "solo" | "status">,
+  callbacks: MenuCallbacks,
+) {
+  const doc = root.ownerDocument;
+  const el = doc.createElement("div");
+  el.className = "menu";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Drone Heist menu");
+  el.innerHTML = TEMPLATE;
+  root.append(el);
+  const q = <T extends HTMLElement = HTMLElement>(s: string): T => el.querySelector<T>(s)!;
+  const all = <T extends HTMLElement = HTMLElement>(s: string): T[] => [
+    ...el.querySelectorAll<T>(s),
+  ];
+  const name = q<HTMLInputElement>(".name");
+  const volume = q<HTMLInputElement>(".volume");
+  const sensitivity = q<HTMLInputElement>(".sensitivity");
+  const apply = q<HTMLButtonElement>(".apply");
+  const abort = new AbortController();
+  const { signal } = abort;
+
+  let screen: Screen = "title";
+  /** Where "Back" leads from the sub screens. */
+  let home: Screen = "title";
+  let capturing: Action | null = null;
+  let openedAt = 0;
+  let chosenTier: string = settings.tier ?? "";
+  let shownNotice = "";
+
+  const keys = new Map<Action, HTMLButtonElement>();
+  for (const action of ACTIONS) {
+    const li = q(".bindings").appendChild(doc.createElement("li"));
+    li.appendChild(doc.createElement("span")).textContent = LABELS[action];
+    const button = li.appendChild(doc.createElement("button"));
+    button.type = "button";
+    button.addEventListener("click", () => {
+      showKeys();
+      capturing = action;
+      button.textContent = "Press a key…";
+    });
+    keys.set(action, button);
+  }
+  function showKeys(): void {
+    for (const [action, button] of keys) {
+      button.textContent = settings.bindings[action].map(keyName).join(", ") || "Not set";
+      button.setAttribute("aria-label", `${LABELS[action]}: ${button.textContent}`);
+    }
+    const keyed = settings.bindings;
+    const move = `${firstKey(keyed, "forward")} ${firstKey(keyed, "left")} ${firstKey(keyed, "back")} ${firstKey(keyed, "right")}`;
+    q('[data-keys="drone"]').textContent =
+      `${move} fly, mouse aims, ${firstKey(keyed, "up")} climbs, ${firstKey(keyed, "down")} sinks, ${firstKey(keyed, "special")} cloaks, ${firstKey(keyed, "view")} onboard view.`;
+    q('[data-keys="security"]').textContent =
+      `Mouse aims, click fires, ${firstKey(keyed, "special")} EMP, ${firstKey(keyed, "map")} floor plan, ${move} drive a rover.`;
+  }
+
+  const show = (next: Screen): void => {
+    screen = next;
+    capturing = null;
+    showKeys();
+    for (const s of all("section")) s.hidden = s.dataset["screen"] !== next;
+    el.dataset["screen"] = next;
+    q(".card").scrollTop = 0;
+    q(`[data-screen="${next}"] .primary`).focus({ preventScroll: true });
+  };
+  const open = (pause: boolean): void => {
+    ui.menuOpen = true;
+    ui.title = !pause;
+    ui.map = false;
+    ui.wantMenu = false;
+    session.paused = true;
+    openedAt = performance.now();
+    home = pause ? "pause" : "title";
+    q(".live").hidden = !(sim.status & Status.online);
+    el.hidden = false;
+    show(home);
+  };
+  const close = (): void => {
+    ui.menuOpen = ui.title = false;
+    session.paused = false;
+    el.hidden = true;
+    (doc.activeElement as HTMLElement | null)?.blur();
+    callbacks.resume();
+  };
+  const back = (): void => {
+    if (screen !== home) show(home);
+    else if (home === "pause") close();
+  };
+
+  /** A row of buttons of which one is pressed. */
+  const bindChoice = (key: string, value: string, set: (value: string) => void): void => {
+    const buttons = all<HTMLButtonElement>(`[data-choice="${key}"] button`);
+    const mark = (v: string): void => {
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b.value === v));
+    };
+    for (const b of buttons)
+      b.addEventListener("click", () => {
+        mark(b.value);
+        set(b.value);
+      });
+    mark(value);
+  };
+  const save = (): void => saveSettings(settings);
+  bindChoice("side", settings.side, (v) => {
+    settings.side = v as Side;
+    save();
+  });
+  bindChoice("skill", String(settings.skill), (v) => {
+    settings.skill = Number(v);
+    save();
+  });
+  bindChoice("invert", String(+settings.invertY), (v) => {
+    settings.invertY = v === "1";
+    save();
+  });
+  bindChoice("tier", chosenTier, (v) => {
+    chosenTier = v;
+    apply.hidden = v === (settings.tier ?? "");
+  });
+  apply.addEventListener("click", () => {
+    settings.tier = (chosenTier || null) as Tier | null;
+    save();
+    location.reload();
+  });
+  name.value = session.name = settings.name;
+  name.addEventListener("input", () => {
+    settings.name = session.name = name.value;
+    save();
+  });
+  volume.value = String(Math.round(settings.volume * 100));
+  volume.addEventListener("input", () => {
+    settings.volume = ui.volume = Number(volume.value) / 100;
+    save();
+    callbacks.volume?.(settings.volume);
+  });
+  ui.volume = settings.volume;
+  sensitivity.value = String(Math.round(settings.sensitivity * 100));
+  sensitivity.addEventListener("input", () => {
+    settings.sensitivity = Number(sensitivity.value) / 100;
+    save();
+  });
+  q(".defaults").addEventListener("click", () => {
+    settings.bindings = defaultSettings().bindings;
+    save();
+    showKeys();
+  });
+  q(".play").addEventListener("click", () => {
+    session.online = false;
+    // Ignored while still connected; "Back to title" has dropped the connection by now.
+    sim.solo(4, settings.skill, settings.side === "security" ? 1 : 0);
+    close();
+  });
+  q(".online").addEventListener("click", () => {
+    session.online = true;
+    close();
+  });
+  q(".resume").addEventListener("click", close);
+  q(".quit").addEventListener("click", () => {
+    session.online = false;
+    open(false);
+  });
+  for (const b of all("[data-go]"))
+    b.addEventListener("click", () => show(b.dataset["go"] as Screen));
+  for (const b of all(".leave")) b.addEventListener("click", () => show(home));
+
+  const bind = (code: string): void => {
+    const action = capturing!;
+    capturing = null;
+    if (code !== "Escape") {
+      // One key, one action.
+      for (const other of ACTIONS)
+        settings.bindings[other] = settings.bindings[other].filter((c) => c !== code);
+      settings.bindings[action] = [code];
+      save();
+    }
+    showKeys();
+  };
+
+  /** Moves the focus by `step` through what can be operated. */
+  const move = (step: number): void => {
+    const list = all("button, input").filter((e) => e.offsetParent !== null);
+    const at = list.indexOf(doc.activeElement as HTMLElement);
+    list[at < 0 ? 0 : (at + step + list.length) % list.length]?.focus();
+  };
+  /** Left and right: the slider under the focus, or the neighbour. */
+  const sideways = (step: number): void => {
+    const at = doc.activeElement;
+    if (at instanceof HTMLInputElement && at.type === "range") {
+      at.stepUp(step);
+      at.dispatchEvent(new Event("input"));
+    } else move(step);
+  };
+  const toggle = (): void => {
+    if (performance.now() - openedAt < 250) return;
+    if (!ui.menuOpen) open(true);
+    else back();
+  };
+
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (capturing) {
+        e.preventDefault();
+        if (!e.repeat) bind(e.code);
+        return;
+      }
+      const typing = doc.activeElement === name;
+      if (e.code === "Escape" || (!typing && settings.bindings.pause.includes(e.code))) {
+        e.preventDefault();
+        if (!e.repeat) toggle();
+      } else if (!ui.menuOpen) return;
+      else if (e.code === "ArrowUp" || e.code === "ArrowDown") {
+        e.preventDefault();
+        move(e.code === "ArrowUp" ? -1 : 1);
+      } else if (!typing && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
+        e.preventDefault();
+        sideways(e.code === "ArrowLeft" ? -1 : 1);
+      }
+    },
+    { signal, capture: true },
+  );
+  // The pause button for fingers lives in the HUD and only sets `ui.wantMenu`.
+  open(false);
+
+  /** Gamepad buttons and stick directions that were down last frame. */
+  let before = 0;
+  let wait = 0;
+  const poll = (pad: Gamepad, dt: number): void => {
+    let now = 0;
+    for (let i = 0; i < pad.buttons.length && i < 16; i++)
+      if (pad.buttons[i]!.pressed) now |= 1 << i;
+    const x = deadzone(pad.axes[0] ?? 0);
+    const y = deadzone(pad.axes[1] ?? 0);
+    if (ui.menuOpen) {
+      if (y < -0.5) now |= 1 << Pad.up;
+      if (y > 0.5) now |= 1 << Pad.down;
+      if (x < -0.5) now |= 1 << Pad.left;
+      if (x > 0.5) now |= 1 << Pad.right;
+    }
+    let pressed = now & ~before;
+    const directions = now & (0b1111 << Pad.up);
+    if (directions && !(pressed & directions)) {
+      if ((wait -= dt) <= 0) {
+        pressed |= directions;
+        wait = REPEAT_NEXT;
+      }
+    } else wait = REPEAT;
+    before = now;
+    if (!pressed) return;
+    const hit = (button: number): boolean => (pressed & (1 << button)) !== 0;
+
+    if (!ui.menuOpen) {
+      if (hit(Pad.start)) open(true);
+    } else if (capturing) {
+      if (hit(Pad.b) || hit(Pad.start)) bind("Escape");
+    } else if (hit(Pad.start) || hit(Pad.b)) back();
+    else if (hit(Pad.a)) (doc.activeElement as HTMLElement | null)?.click();
+    else if (hit(Pad.up)) move(-1);
+    else if (hit(Pad.down)) move(1);
+    else if (hit(Pad.left)) sideways(-1);
+    else if (hit(Pad.right)) sideways(1);
+  };
+
+  return {
+    open,
+    show,
+    /** Once per frame: gamepad, pause requests and connection notices. */
+    update(dt: number): void {
+      if (ui.wantMenu) {
+        ui.wantMenu = false;
+        if (!ui.menuOpen) open(true);
+      }
+      const pad = navigator.getGamepads().find((p) => p !== null);
+      if (pad) poll(pad, dt);
+      else before = 0;
+      if (session.notice !== shownNotice) {
+        shownNotice = session.notice;
+        for (const p of all(".notice")) p.textContent = shownNotice;
+      }
+    },
+    destroy(): void {
+      abort.abort();
+      el.remove();
+    },
+  };
+}

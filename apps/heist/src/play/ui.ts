@@ -15,4 +15,10 @@ export const ui = {
   node: 0,
   /** Follow the player's reduced-motion setting: no shake, no field-of-view kick. */
   calm: false,
+  /** The title screen, as opposed to the pause menu or the game. */
+  title: true,
+  /** Set to open the pause menu; the menu clears it. */
+  wantMenu: false,
+  /** The last input was a finger. */
+  touch: false,
 };

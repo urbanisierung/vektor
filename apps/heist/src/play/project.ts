@@ -1,0 +1,61 @@
+/** World points to screen pixels, clamped to the edges. Allocates nothing after creation. */
+import type { Camera } from "@vektor/engine";
+
+export function createProjector() {
+  /** Eye, then the right, up and forward axes. */
+  const b = new Float64Array(12);
+  let width = 1;
+  let height = 1;
+  let focal = 1;
+  const out = {
+    x: 0,
+    y: 0,
+    /** Outside the picture: `x`, `y` sit on the edge on that side. */
+    off: false,
+    view(camera: Pick<Camera, "position" | "target" | "fov">, w: number, h: number): void {
+      const { position: p, target: t } = camera;
+      width = w;
+      height = h;
+      focal = h / 2 / Math.tan(camera.fov / 2);
+      const fx = t[0]! - p[0]!;
+      const fy = t[1]! - p[1]!;
+      const fz = t[2]! - p[2]!;
+      const f = Math.hypot(fx, fy, fz) || 1;
+      const r = Math.hypot(fx, fz) || 1;
+      b[0] = p[0]!;
+      b[1] = p[1]!;
+      b[2] = p[2]!;
+      // right = forward x world up, up = right x forward
+      b[3] = -fz / r;
+      b[4] = 0;
+      b[5] = fx / r;
+      b[9] = fx / f;
+      b[10] = fy / f;
+      b[11] = fz / f;
+      b[6] = b[4]! * b[11]! - b[5]! * b[10]!;
+      b[7] = b[5]! * b[9]! - b[3]! * b[11]!;
+      b[8] = b[3]! * b[10]! - b[4]! * b[9]!;
+    },
+    /** Sets `x`, `y` and `off`; the margins keep clear of the edges. */
+    point(x: number, y: number, z: number, side: number, top: number, bottom: number): void {
+      const dx = x - b[0]!;
+      const dy = y - b[1]!;
+      const dz = z - b[2]!;
+      const right = dx * b[3]! + dy * b[4]! + dz * b[5]!;
+      const up = dx * b[6]! + dy * b[7]! + dz * b[8]!;
+      const depth = dx * b[9]! + dy * b[10]! + dz * b[11]!;
+      let sx = width / 2 + (right / Math.max(depth, 0.1)) * focal;
+      let sy = height / 2 - (up / Math.max(depth, 0.1)) * focal;
+      out.off = depth <= 0.1 || sx < side || sx > width - side || sy < top || sy > height - bottom;
+      if (depth <= 0.1) {
+        // Behind: keep the side, and point down when dead astern.
+        const k = width + height;
+        sx = width / 2 + (Math.sign(right) || 0) * k;
+        sy = height / 2 + (Math.abs(right) < 0.5 ? k : -up);
+      }
+      out.x = Math.round(Math.max(side, Math.min(width - side, sx)));
+      out.y = Math.round(Math.max(top, Math.min(height - bottom, sy)));
+    },
+  };
+  return out;
+}
