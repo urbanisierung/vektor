@@ -275,6 +275,12 @@ impl<'a> Shapes<'a> {
     }
 }
 
+/// Metres along the unit vector `dir` to one solid, at most `max`.
+pub fn ray(solid: &Solid, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
+    let hit = shape::ray(solid, 0, from, dir)?;
+    (hit.t <= max).then_some(hit.t)
+}
+
 fn extent(shape: &Capsule) -> Vec3 {
     Vec3::new(shape.radius, shape.half + shape.radius, shape.radius) + Vec3::splat(bvh::MARGIN)
 }
