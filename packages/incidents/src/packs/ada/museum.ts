@@ -70,6 +70,12 @@ const count = (disk: Disk): number =>
   );
 const full = (c: Container): boolean => count(c.disk(MUSEUM) ?? {}) >= INODES;
 
+/** One line of `df`. */
+const row = (cells: (string | number)[]): string =>
+  cells
+    .map((x, i) => (i === 0 ? String(x).padEnd(16) : String(x).padStart(i === 5 ? 0 : 9)))
+    .join(" ");
+
 export const museum: TaggedApp = {
   image: "hyperloaf/toast-museum",
   tags: ["1.0.0"],
@@ -111,10 +117,6 @@ export const museum: TaggedApp = {
       const disk = c.disk(MUSEUM) ?? {};
       const used = Math.min(INODES, count(disk));
       const inodes = args.some((a) => /^-\w*i/.test(a));
-      const row = (cells: (string | number)[]): string =>
-        cells
-          .map((x, i) => (i === 0 ? String(x).padEnd(16) : String(x).padStart(i === 5 ? 0 : 9)))
-          .join(" ");
       return text(
         `${(inodes
           ? [

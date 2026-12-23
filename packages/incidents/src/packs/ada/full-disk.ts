@@ -466,6 +466,7 @@ export const FULL_DISK: Incident = {
                 "You would like to delete something. At the customer with the legal hold. While the lawyers sit in the lobby.",
                 "Say it differently.",
               ],
+              // oxlint-disable-next-line unicorn/no-thenable
               then: [
                 {
                   id: "engine-move",

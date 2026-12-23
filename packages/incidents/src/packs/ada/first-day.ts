@@ -3,7 +3,6 @@ import type { Incident } from "../../format";
 import { deployment, hub, own, type TaggedApp, time } from "./shared";
 
 const backend = "console/deployment/console-backend";
-const frontend = "console/deployment/console-frontend";
 const mailer = "console/deployment/mailer";
 const billing = "console/deployment/billing-worker";
 const members = "console/endpoints/console-backend";
@@ -410,6 +409,7 @@ export const FIRST_DAY: Incident = {
                 "*sigh*",
                 "Admin. On what. For how long. Why. Start again, please. I have time. I did not go to the escape room. I do not enter rooms that I cannot leave.",
               ],
+              // oxlint-disable-next-line unicorn/no-thenable
               then: [
                 {
                   id: "mail-then-precise",
@@ -435,6 +435,7 @@ export const FIRST_DAY: Incident = {
               id: "mail-donut",
               say: "I could bring you a donut.",
               reply: ["Attempted bribery. I am noting it.", "With sprinkles?"],
+              // oxlint-disable-next-line unicorn/no-thenable
               then: [
                 {
                   id: "mail-donut-form",
@@ -996,6 +997,7 @@ export const FIRST_DAY: Incident = {
               id: "dns-rules",
               say: "Bob, everything is on fire. I need something. Anything.",
               reply: ["“Anything” is not a role. Breathe in. Which namespace."],
+              // oxlint-disable-next-line unicorn/no-thenable
               then: [
                 {
                   id: "dns-why",

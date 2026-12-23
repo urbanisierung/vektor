@@ -233,6 +233,7 @@ export const ZERO_TRUST: Incident = {
               reply: [
                 "The hotel door opens with a card. All cards look the same. I have written a report. In the evening they put a towel shaped like a swan in my room. Nobody had asked for access.",
               ],
+              // oxlint-disable-next-line unicorn/no-thenable
               then: [
                 {
                   id: "clerk-anyway",
