@@ -67,7 +67,8 @@ function option(problem: Problem, id: string): TalkOption | undefined {
   return search((problem.talks ?? []).flatMap((t) => t.options));
 }
 
-function grant(stage: Stage, { role, namespace }: Grant): void {
+/** Also for the game: what a talk gives. */
+export function grant(stage: Pick<Stage, "cluster" | "user">, { role, namespace }: Grant): void {
   const group = "rbac.authorization.k8s.io";
   stage.cluster.apply({
     apiVersion: `${group}/v1`,
@@ -78,8 +79,8 @@ function grant(stage: Stage, { role, namespace }: Grant): void {
   });
 }
 
-/** Does one step; returns what the author must fix about it. */
-async function step(stage: Stage, problem: Problem, what: Step): Promise<string[]> {
+/** Also for the game, which replays problems. Does one step; returns what the author must fix about it. */
+export async function step(stage: Stage, problem: Problem, what: Step): Promise<string[]> {
   const { cluster } = stage;
   if (typeof what !== "string" && "wait" in what) {
     cluster.advance(what.wait);

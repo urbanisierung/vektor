@@ -1,29 +1,31 @@
+import { DOMAIN } from "../../baseline";
+import { PUBLIC_IP } from "../../network/addresses";
 import type { Builtin, Context } from "../types";
 
-/** Whether the name exists is the cluster's to say; the address is made up from the name. */
-function resolve(context: Context, host: string): string | null {
-  const reply = context.cluster.dial(null, host, 80, {
-    protocol: "http",
-    method: "HEAD",
-    path: "/",
-  });
-  if (reply.error === "nxdomain") return null;
-  const hash = [...host].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 254, 0);
-  return `203.0.113.${hash + 1}`;
+/** As `Network.resolve` answers outside the cluster. */
+export function address(context: Context, host: string): string | null {
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return host;
+  if (host === "localhost") return "127.0.0.1";
+  const name = host.replace(/\.$/, "");
+  // As the public name server has it: one entry for all names of the company.
+  return name === DOMAIN || name.endsWith(`.${DOMAIN}`) ? PUBLIC_IP : null;
 }
 
 export const dig: Builtin = (args, context) => {
   const host = args.find((a) => !/^[+@-]/.test(a) && !/^(A|AAAA|ANY)$/.test(a)) ?? ".";
-  const address = resolve(context, host);
+  const found = address(context, host);
   if (args.includes("+short")) {
-    if (address) context.write(1, `${address}\n`);
+    if (found) context.write(1, `${found}\n`);
     return 0;
   }
-  const status = address ? "NOERROR" : "NXDOMAIN";
-  const answer = address ? `;; ANSWER SECTION:\n${host}.\t\t30\tIN\tA\t${address}\n\n` : "";
+  const status = found ? "NOERROR" : "NXDOMAIN";
+  const internal = /\.(svc|cluster\.local)\.?$/.test(host)
+    ? ";; cluster.local is known only inside the cluster; ask from a pod.\n"
+    : "";
+  const answer = found ? `;; ANSWER SECTION:\n${host}.\t\t30\tIN\tA\t${found}\n\n` : "";
   context.write(
     1,
-    `; <<>> DiG 9.20 <<>> ${args.join(" ")}\n;; ->>HEADER<<- opcode: QUERY, status: ${status}\n\n` +
+    `; <<>> DiG 9.20 <<>> ${args.join(" ")}\n;; ->>HEADER<<- opcode: QUERY, status: ${status}\n${internal}\n` +
       `;; QUESTION SECTION:\n;${host}.\t\tIN\tA\n\n${answer};; SERVER: 192.0.2.53#53\n`,
   );
   return 0;
@@ -31,11 +33,11 @@ export const dig: Builtin = (args, context) => {
 
 export const nslookup: Builtin = (args, context) => {
   const host = args.find((a) => !a.startsWith("-")) ?? "";
-  const address = resolve(context, host);
+  const found = address(context, host);
   context.write(1, "Server:\t\t192.0.2.53\nAddress:\t192.0.2.53#53\n\n");
   context.write(
     1,
-    address ? `Name:\t${host}\nAddress: ${address}\n` : `** server can't find ${host}: NXDOMAIN\n`,
+    found ? `Name:\t${host}\nAddress: ${found}\n` : `** server can't find ${host}: NXDOMAIN\n`,
   );
-  return address ? 0 : 1;
+  return found ? 0 : 1;
 };
