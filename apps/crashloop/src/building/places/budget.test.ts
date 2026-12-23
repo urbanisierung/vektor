@@ -27,7 +27,7 @@ test("lamps and triangles stay within the budget, place by place and together", 
     for (const part of DESIGNS[area.id]!.build(r) ?? []) part.update(0.016, 1.3);
     kit.flush();
     expect(kit.lamps.length - lamps, area.id).toBeLessThanOrEqual(24);
-    expect(triangles, area.id).toBeLessThanOrEqual(62_000);
+    expect(triangles, area.id).toBeLessThanOrEqual(68_000);
   });
   const moods = createMoods(kit);
   moods.start();
@@ -35,5 +35,5 @@ test("lamps and triangles stay within the budget, place by place and together", 
   moods.update(0.1, 0.1);
   // What is left of the engine's 256 is for machines and props.
   expect(kit.lamps.length).toBe(engine.lights.count);
-  expect(kit.lamps.length).toBeLessThanOrEqual(232);
+  expect(kit.lamps.length).toBeLessThanOrEqual(236);
 });

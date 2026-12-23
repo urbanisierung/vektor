@@ -7,6 +7,7 @@ import { Duty } from "../kit";
 import { panel, shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, type Part, solid } from "./design";
+import { neon } from "./signs";
 
 const Y = 4;
 const [X0, X1, Z0, Z1] = [9.3, 20, -12, -2.3];
@@ -554,6 +555,7 @@ export const security: Design = {
     solid(X0, Y, -6.15, 9.92, Y + 0.87, -5.55),
   ],
   build(r) {
+    neon(r, "TRUST NOBODY", [14.6, Y + 2.6, -11.97], "+z", 0.6, [1, 0.1, 0.55]);
     desk(r);
     interrogation(r);
     officeChair(r, [16.8, Y, -6.05], 0.25, r.m.leather);
@@ -584,7 +586,7 @@ export const security: Design = {
     );
     cactus(r, [10.3, Y + 0.55, -11.6]);
     plant(r, [19.5, Y, -11.5], 1.1, 61, r.m.concreteDark);
-    const cool: Rgb = [0.82, 0.92, 1];
+    const warm: Rgb = [1, 0.9, 0.76];
     for (const [x, z, k] of [
       [11.7, -10.5, 0.2],
       [17.1, -10.5, 0.3],
@@ -592,7 +594,7 @@ export const security: Design = {
       [14.1, -5.7, 0.35],
       [17.1, -8.7, 0.2],
     ] as const)
-      panel(r, [x, Y + 3.7, z], { tint: cool, strength: k * 1.3, range: 7 });
+      panel(r, [x, Y + 3.7, z], { tint: warm, strength: k * 1.5, range: 7 });
     shine(
       r,
       [19.3, Y + 1.9, -4.35],

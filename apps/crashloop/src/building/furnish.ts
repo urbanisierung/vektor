@@ -507,7 +507,7 @@ export function mover(r: RoomKit, material: MaterialId, build: (m: Mesher) => vo
 }
 
 /** Passes everything on to another mesher, turned about an axis; `drop` leaves faces out. */
-class Tipped extends Mesher {
+export class Tipped extends Mesher {
   constructor(
     private readonly to: Mesher,
     private readonly turn: (p: V3) => V3,

@@ -6,6 +6,7 @@ import type { RoomKit } from "../kit";
 import { downlight, shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, type Part, solid } from "./design";
+import { toaster, wordmark } from "./signs";
 
 const WARM: V3 = [1, 0.76, 0.5];
 const DRUM = { x: 0, z: 21.3, radius: 0.9, height: 2.45 };
@@ -187,15 +188,16 @@ function cloud(r: RoomKit): void {
     const d = 0.5 + 2.9 * Math.sqrt((i + 0.5) / n);
     let x = Math.cos(a) * d * 1.15;
     const z = 12.6 + Math.sin(a) * d;
-    if (Math.abs(x) < 0.45) x = x < 0 ? -0.45 : 0.45;
+    // Free sight of the toaster.
+    if (Math.abs(x) < 1.6) x += x < 0 ? -1.6 : 1.6;
     const big = i % 9 === 4;
     const y = big ? 3.6 + rand() * 0.3 : 3.5 + ((i * 7) % n) * 0.105 + rand() * 0.15;
     const R = big ? 0.46 : i % 5 === 0 ? 0.28 : 0.09 + rand() * 0.11;
-    const sphere = Array.from({ length: 11 }, (_, k): [number, number] => {
-      const t = (k / 10) * Math.PI;
+    const sphere = Array.from({ length: big ? 17 : 11 }, (_, k): [number, number] => {
+      const t = (k / (big ? 16 : 10)) * Math.PI;
       return [-Math.cos(t) * R, Math.max(0.001, Math.sin(t) * R)];
     });
-    opal.lathe(sphere, 18, [x, y, z], "y");
+    opal.lathe(sphere, big ? 32 : 18, [x, y, z], "y");
     brass.lathe(
       [
         [R * 0.82, R * 0.6],
@@ -413,6 +415,10 @@ export const lobby: Design = {
     lounge(r);
     glassFront(r);
     for (const x of [-4.5, 4.5]) sprinklers(r, [x, 7.6, 2.4], [x, 7.6, 22.1]);
-    return [revolvingDoor(r)];
+    return [
+      revolvingDoor(r),
+      wordmark(r, "HYPERLOAF", [0, 3.62, 2.36], 0.8),
+      toaster(r, [0.2, 5.75, 6.6], 0.5, 0.3),
+    ];
   },
 };

@@ -6,6 +6,7 @@ import type { RoomKit } from "../kit";
 import { shine } from "../lamps";
 import { random } from "../outside";
 import { type Design, solid } from "./design";
+import { neon } from "./signs";
 
 const [N, W, E] = [-22.2, -12, 9];
 const BOARDS = [0.14, 0.86, 1.58, 2.3];
@@ -399,6 +400,7 @@ export const storage: Design = {
     solid(7.1, 0, -14.85, 9, HEIGHT, -14.3),
   ],
   build(r) {
+    neon(r, "NO SPACE LEFT ON DEVICE", [-3.4, 2.6, -14.33], "-z", 0.44, [1, 0.5, 0.08]);
     RUNS.forEach(([a, b], i) => rack(r, [(a + b) / 2, 0, N], 0, b - a, 0.76, 3 + i));
     rack(r, [W, 0, (WEST[0] + WEST[1]) / 2], Math.PI / 2, WEST[1] - WEST[0], 0.52, 19);
     ladder(r);
