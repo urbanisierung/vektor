@@ -822,6 +822,7 @@ export const TRAFFIC_JAM: Incident = {
       id: "traffic-mirrors",
       title: "I Am Out of Office Until I Stop Replying",
       place: "kitchen",
+      clock: "04:00",
       alert: "WARNING mailer: 40 mails per second at 4 a.m., all from the same sender",
       fault: [{ exec: "console/deployment/botty", command: ["hello"] }],
       settle: 90,

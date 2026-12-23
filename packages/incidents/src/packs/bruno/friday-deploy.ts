@@ -152,6 +152,7 @@ export const FRIDAY_DEPLOY: Incident = {
       id: "friday-tiny-change",
       title: '"One tiny change"',
       place: "console",
+      clock: "16:47",
       alert: "WARNING console-frontend: rollout does not finish, 1 pod cannot pull its image",
       fault: departs(1),
       symptoms: [{ that: frontend, path: "status.updatedReplicas", atMost: 1 }],
