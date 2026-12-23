@@ -21,8 +21,6 @@ const PLACE: u8 = 5;
 
 /// Roles for the picture: `SALLOW` in apps/longshadow/src/places/sallow.
 pub mod role {
-    pub const WALL: u8 = 0;
-    pub const GABLE: u8 = 1;
     pub const ROOF: u8 = 2;
     pub const FLOOR: u8 = 3;
     pub const FURNITURE: u8 = 4;
@@ -35,6 +33,9 @@ pub mod role {
     pub const ROPE: u8 = 11;
     pub const WASH: u8 = 12;
     pub const CRAG: u8 = 13;
+    /// Role 0 is the houses' own.
+    pub const BARN: u8 = 14;
+    pub const LAMP: u8 = 15;
 }
 
 /// `Held::look` of what this place draws itself: `EastLook` in packages/longshadow-wasm.
@@ -172,7 +173,7 @@ fn barn(land: &Land, f: &Frame, out: &mut Built) {
             );
         }
     }
-    let boards = part(kind::WOOD, role::WALL);
+    let boards = part(kind::WOOD, role::BARN);
     b.span(out, [-l, -0.5, -d - 0.1], [l, h, -d + 0.05], boards);
     b.span(out, [-l - 0.1, -0.5, -d], [-l + 0.05, h, d], boards);
     for side in [-1.0, 1.0] {
@@ -293,7 +294,7 @@ fn street(land: &Land, f: &Frame, out: &mut Built) {
             out,
             [x - 0.09, y - 0.6, z - 0.09],
             [x + 0.09, y + 2.9, z + 0.09],
-            part(kind::WOOD, role::POST),
+            part(kind::WOOD, role::LAMP),
         );
         let flag = flags::LAMP_POSTS + i as u16;
         out.spots.push(Spot {
@@ -354,7 +355,7 @@ fn heap(land: &Land, f: &Frame, out: &mut Built) {
 }
 
 /// The front of the slope, which hangs in the air. Each goes to where it will lie when the hour has gone on.
-pub const SLIDE: usize = 34;
+pub const SLIDE: usize = 44;
 fn slope(land: &Land, f: &Frame, out: &mut Built) {
     for i in 0..SLIDE as i32 {
         let t = (i as f32 + hash(i, 0, 239)) / SLIDE as f32;
@@ -362,7 +363,7 @@ fn slope(land: &Land, f: &Frame, out: &mut Built) {
         // A wave: its crest leans out over the northern roofs, its back rests on the slope.
         let back = hash(i, 2, 239);
         let z = mix(-24.0, -96.0, back) - 0.004 * x * x;
-        let size = 3.4 + 8.0 * t * t + 2.4 * hash(i, 3, 239);
+        let size = 4.2 + 10.0 * t * t + 2.6 * hash(i, 3, 239);
         let p = f.out(Vec3::new(x, 0.0, z));
         let ground = land.height(p.x, p.z) - f.at.y;
         let crest = sin_cos(back * core::f32::consts::PI).0;
@@ -376,7 +377,7 @@ fn slope(land: &Land, f: &Frame, out: &mut Built) {
         let rock = Held::new(Kind::Gate, at, dims, 5.0 + 3.0 * back)
             .yaw(6.3 * hash(i, 7, 239))
             .travel(end - at)
-            .needs(flags::HOUR_STRUCK)
+            .needs(flags::SLOPE_FALLS)
             .always()
             .look(look::SLIDE);
         f.hold(out, rock);
@@ -474,6 +475,10 @@ fn wall_gap(land: &Land, f: &Frame, out: &mut Built) {
 }
 
 pub fn step(valley: &Valley, held: &HeldState, foes: &Foes, flags: &mut Flags) {
+    // Nobody comes back to a slope that still hangs.
+    if flags.get(flags::EVENING) {
+        flags.set(flags::SLOPE_FALLS, true);
+    }
     let given = flags.count(flags::LAMPS, 10);
     let hung = flags.count(flags::LAMP_POSTS, 6);
     flags.set(flags::LAMP_AT_HAND, given > hung);

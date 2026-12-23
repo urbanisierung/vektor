@@ -20,9 +20,12 @@ export const FOES_AT = LIGHT_AT + LIGHT_STRIDE;
 export const BOLTS_AT = FOES_AT + MAX_FOES * FOE_STRIDE;
 export const THINGS_AT = BOLTS_AT + MAX_BOLTS * BOLT_STRIDE;
 const AWAKE_AT = 8;
-const FLAGS_AT = AWAKE_AT + MAX_HELD / 32;
+/** Stretches of river, brook and fall. */
+const MAX_STRETCHES = 256;
+const STANDS_AT = AWAKE_AT + MAX_HELD / 32;
+const FLAGS_AT = STANDS_AT + MAX_STRETCHES / 32;
 export const LAYOUT: Layout = {
-  abi: 306,
+  abi: 307,
   floats: THINGS_AT + MAX_HELD * THING_STRIDE,
   words: FLAGS_AT + FLAGS / 32,
 };
@@ -282,9 +285,10 @@ export const PLANT_STRIDE = 6;
 export const HELD_STRIDE = 9;
 /**
  * Per point of the river and the brook, 2 m apart: x, z, level of the water, half its width, depth, 1 for the
- * first of a stream. Where the level drops by more than a metre from one point to the next, it falls.
+ * first of a stream, and its stretch. Where the level drops by a metre or more from one point to the next, it falls,
+ * and the fall is the stretch after that of its lip.
  */
-export const STREAM_STRIDE = 6;
+export const STREAM_STRIDE = 7;
 /**
  * Per thing that a place draws in detail (`Part` in crates/longshadow/src/places/mod.rs): `PartKind`, `Place`, foot xyz,
  * yaw, width, height, depth, style.
@@ -316,6 +320,8 @@ export const PartKind = {
   pot: 21,
   stool: 22,
   awning: 23,
+  minute: 24,
+  own: 63,
 } as const;
 
 /** `putFoe`: for stills; see `Command::Put` in crates/longshadow/src/lib.rs. */
@@ -416,3 +422,6 @@ export const flag = (sim: Pick<Sim, "words">, i: number): boolean =>
   ((sim.words[FLAGS_AT + (i >> 5)]! >>> (i & 31)) & 1) === 1;
 export const awake = (sim: Pick<Sim, "words">, i: number): boolean =>
   ((sim.words[AWAKE_AT + (i >> 5)]! >>> (i & 31)) & 1) === 1;
+/** Whether a stretch of water stands like glass, because no light reaches it. */
+export const stands = (sim: Pick<Sim, "words">, stretch: number): boolean =>
+  ((sim.words[STANDS_AT + (stretch >> 5)]! >>> (stretch & 31)) & 1) === 1;

@@ -1,5 +1,5 @@
 import type { Camera } from "@vektor/engine";
-import { Act, Foe, FOE_STRIDE, FOES_AT, Hero, type Valley } from "@vektor/longshadow-wasm";
+import { Act, Foe, FOE_STRIDE, FoeKind, FOES_AT, Hero, type Valley } from "@vektor/longshadow-wasm";
 
 /** Metres, radians, seconds. `*K` is how fast something blends: larger is faster. */
 const TUNE = {
@@ -25,6 +25,7 @@ const TUNE = {
   bankRoll: 0.25,
   /** Kept clear of what the rays hit, and how far the outer rays end from the middle one. */
   room: 0.3,
+  beside: 0.2,
   corner: 0.25,
   swimsAt: 1.25,
   overWater: 0.3,
@@ -39,6 +40,8 @@ const TUNE = {
   lockPitch: -0.15,
   lockGrow: 0.6,
   lockMost: 8,
+  /** Looks this much higher at the bell wardens, which are as tall as houses. */
+  lockTall: 1.6,
   shake: 0.03 / Math.sqrt(3),
   shakeRoll: (0.4 * Math.PI) / 180,
   shakeK: 6,
@@ -214,6 +217,7 @@ export function createCamera(
         }
         toX = ax / 2;
         toY = (floats[at + Foe.pos + 1]! - y) / 2;
+        if (floats[at + Foe.kind] === FoeKind.bell) toY += TUNE.lockTall;
         toZ = az / 2;
       }
       const turn = k(TUNE.lockK);
@@ -300,10 +304,13 @@ export function createCamera(
       away = snap ? room : Math.min(room, away + Math.max(0, reach - away) * k(TUNE.outK));
       const far = Math.max(0.05, away);
 
-      // Floors and ceilings met at a shallow angle: keep room straight above or below as well.
-      const cx = px + dx * far;
-      const cz = pz + dz * far;
+      // Walls, floors and ceilings met at a shallow angle: keep room straight beside, above and below as well.
+      let cx = px + dx * far;
+      let cz = pz + dz * far;
       let cy = py + dy * far;
+      const side = TUNE.beside;
+      cx += valley.ray(cx, cy, cz, 1, 0, 0, side) - valley.ray(cx, cy, cz, -1, 0, 0, side);
+      cz += valley.ray(cx, cy, cz, 0, 0, 1, side) - valley.ray(cx, cy, cz, 0, 0, -1, side);
       cy += TUNE.room - valley.ray(cx, cy, cz, 0, -1, 0, TUNE.room);
       cy -= TUNE.room - valley.ray(cx, cy, cz, 0, 1, 0, TUNE.room);
 

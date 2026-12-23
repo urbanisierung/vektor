@@ -15,6 +15,12 @@ describe("arena", () => {
     expect(arena.capacity).toBe(64);
   });
 
+  it("a large one grows in steps instead of doubling", () => {
+    const arena = createArena(1 << 24);
+    arena.alloc((1 << 24) + 1);
+    expect(arena.capacity).toBe((1 << 24) + (1 << 22));
+  });
+
   it("allows empty ranges", () => {
     const arena = createArena(4);
     expect([arena.alloc(0), arena.used, arena.capacity]).toEqual([0, 0, 4]);

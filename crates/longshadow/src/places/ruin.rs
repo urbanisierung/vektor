@@ -1,8 +1,8 @@
 //! Helpers for places: boxes in a turned frame, ramps, and what a solid is for.
 
-use super::Built;
+use super::{Built, Part, kit};
 use crate::{
-    Solid,
+    Solid, flags,
     held::{Held, Kind},
 };
 use netplay::glam::{EulerRot, Quat, Vec3};
@@ -91,5 +91,24 @@ impl Frame {
             ..thing
         });
         out.held.len() as u16 - 1
+    }
+}
+
+/// Shows the lost minutes that a zone holds. Those that a deed sets have no hand.
+pub fn hands(out: &mut Built) {
+    for zone in &out.zones {
+        let minute = zone.sets.wrapping_sub(flags::MINUTES);
+        let shown = |p: &Part| p.kind == kit::part::MINUTE && p.style == u32::from(minute);
+        if minute >= 24 || out.parts.iter().any(shown) {
+            continue;
+        }
+        out.parts.push(Part {
+            kind: kit::part::MINUTE,
+            place: (minute / 3) as u8,
+            at: zone.at,
+            yaw: 0.0,
+            size: Vec3::splat(0.3),
+            style: minute.into(),
+        });
     }
 }

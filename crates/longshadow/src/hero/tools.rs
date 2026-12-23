@@ -17,6 +17,8 @@ const LOST: f32 = 60.0;
 
 // Guard.
 pub(super) const GUARD_WALK: f32 = 0.5;
+/// A lamp still burns in water no deeper than this.
+const FORD: f32 = 0.45;
 /// Seconds of breath for a blow of force 1.
 const GUARD_COST: f32 = 2.5;
 /// Cosine of how far to the side the canopy still covers her.
@@ -220,6 +222,7 @@ impl Hero {
         if core::mem::take(&mut self.tools.fresh) {
             self.settle(now);
         }
+        self.thaw(now);
         self.look_for_foes(now, want);
         self.carry_lamp(now, want);
         self.carry_parasol(now, want);
@@ -434,6 +437,30 @@ impl Hero {
         }
     }
 
+    /// What stood on held water goes down with it when it runs: into a ford, or lost and back on her belt.
+    fn thaw(&mut self, now: &Now<'_>) {
+        let sinks = |p: Vec3| {
+            let bed = now.height(p.x, p.z);
+            let wet = now.water(p.x, p.z).is_some_and(|w| p.y < w + 0.1);
+            (wet && p.y > bed + 0.05).then_some((p.with_y(bed), p.y - bed))
+        };
+        let tools = &mut self.tools;
+        if tools.lamp == LampIs::Set
+            && tools.lamp_on.is_none()
+            && let Some((at, deep)) = sinks(tools.lamp_at)
+        {
+            tools.lamp_at = at;
+            if deep > FORD {
+                tools.lamp = LampIs::OnBelt;
+            }
+        }
+        if tools.parasol_on.is_none()
+            && let Some((at, deep)) = tools.parasol.and_then(sinks)
+        {
+            tools.parasol = (deep <= FORD).then_some(at);
+        }
+    }
+
     /// Finds what lamp and parasol stand on after a load.
     fn settle(&mut self, now: &Now<'_>) {
         let below = |p: Vec3| {
@@ -523,7 +550,7 @@ impl Hero {
             tools.lamp_at += step;
         }
         let at = tools.lamp_at;
-        let wet = now.valley.land.water(at.x, at.z).is_some_and(|w| at.y < w);
+        let wet = now.water(at.x, at.z).is_some_and(|w| at.y < w);
         if wet || at.distance(self.pos) > LOST {
             tools.lamp = LampIs::OnBelt;
         }

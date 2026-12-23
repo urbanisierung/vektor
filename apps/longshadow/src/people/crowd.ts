@@ -74,7 +74,7 @@ export function createCrowd(
   const settle = (p: Place): void => {
     const { who, spot } = p;
     if (!who || !spot) return;
-    let y = floor(...spot.at);
+    let y = spot.y ?? floor(...spot.at);
     // Veit sits on his mother's arm until he is home.
     const frida = byName.get("frida");
     who.carried = p.name === "veit" && p.held && frida?.held === true;

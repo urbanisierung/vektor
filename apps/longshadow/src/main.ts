@@ -4,6 +4,8 @@ import type { Sim } from "@vektor/shell";
 import { CommandKind, Flag, LAYOUT, openValley, Place } from "@vektor/longshadow-wasm";
 import wasm from "@vektor/longshadow-wasm/sim.wasm?url";
 import { create } from "./game";
+import { chooseLevels } from "./places/kit";
+import { loadSettings } from "./play/settings";
 import { VIEWS } from "./views";
 
 /** Turns the light at once. */
@@ -20,8 +22,9 @@ runGame({
   // Nobody plays this online: `session.online` stays false.
   socket: "",
   views: VIEWS,
-  tier: () => null,
+  tier: () => loadSettings().tier,
   create,
+  arrived: chooseLevels,
   // An hour per view: `?shot=valley@1,valley@4&settle=5`.
   mark: (sim, hour) => turn(sim, Number(hour)),
   // `?shot=...&place=5&hour=3&lamp&moves=300,1;20,1,-90,1`: before the still, ticks, forward, yaw in degrees and buttons.

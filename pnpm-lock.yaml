@@ -347,6 +347,9 @@ importers:
       '@vektor/heist':
         specifier: workspace:*
         version: link:../heist
+      '@vektor/longshadow':
+        specifier: workspace:*
+        version: link:../longshadow
       '@vektor/tag':
         specifier: workspace:*
         version: link:../tag

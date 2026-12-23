@@ -44,19 +44,41 @@ export function piecesOf({ parts }: Pick<Valley, "parts">, place: number): Piece
 /** `Material` with its layer by name. Without `tiling` the mesh's UVs count, in repeats. */
 export type Stuff = Omit<Material, "layer"> & { surface?: string };
 
-/** Materials by name, made once for all places that use them. */
-const made = new WeakMap<Engine, Map<string, MaterialId>>();
-export function material(engine: Engine, name: string, stuff: Stuff): MaterialId {
+/** Made once for all places that use them. */
+const made = new WeakMap<Engine, Map<string | Stuff, MaterialId>>();
+/** Kept by `key`: a name, or the stuff itself where two tables may use one name for different things. */
+export function material(engine: Engine, key: string | Stuff, stuff: Stuff): MaterialId {
   let all = made.get(engine);
   if (!all) made.set(engine, (all = new Map()));
-  let id = all.get(name);
+  let id = all.get(key);
   if (id === undefined) {
     const { surface, ...rest } = stuff;
     const layer = surface === undefined ? -1 : SURFACES[surface];
     if (layer === undefined) throw new Error(`no surface ${surface}`);
-    all.set(name, (id = engine.addMaterial({ ...rest, layer })));
+    all.set(key, (id = engine.addMaterial({ ...rest, layer })));
   }
   return id;
+}
+export function materialOf(
+  engine: Engine,
+  name: string,
+  stuffs: Readonly<Record<string, Stuff>>,
+): MaterialId {
+  const stuff = stuffs[name];
+  if (!stuff) throw new Error(`no material ${name}`);
+  return material(engine, stuff, stuff);
+}
+
+/** Small things borrow a material, so that they cost no draw of their own. */
+const LIKE: Readonly<Record<string, string>> = { rope: "linen", clay: "stone", brass: "bronze" };
+export const nameOf = (wanted: string): string => LIKE[wanted] ?? wanted;
+
+/** Until the engine looks at `near` and `far` itself: shows the level that fits the distance. */
+const levels = new WeakMap<Engine, { batch: Batch; at: V3; far: number; level: Level }[]>();
+export function chooseLevels(engine: Engine): void {
+  const [x, y, z] = engine.camera.position as unknown as V3;
+  for (const { batch, at, far, level } of levels.get(engine) ?? [])
+    batch.visible = Math.hypot(x - at[0], y - at[1], z - at[2]) < far === (level === "near");
 }
 
 /** `near`: only within `Site.far` metres. `far`: only beyond it. `both`: always, for what is simple anyway. */
@@ -78,7 +100,8 @@ export class Site {
   ) {}
 
   /** Where triangles of this material go. */
-  stock(name: string, level: Level = "near"): Stock {
+  stock(wanted: string, level: Level = "near"): Stock {
+    const name = wanted in this.stuffs ? wanted : nameOf(wanted);
     const key = `${name} ${level}`;
     let found = this.stocks.get(key);
     if (!found) this.stocks.set(key, (found = { stock: new Stock(this.origin), name, level }));
@@ -97,20 +120,20 @@ export class Site {
     const [x, y, z] = this.origin;
     transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]));
     const batches: Batch[] = [];
+    if (!levels.has(this.engine)) levels.set(this.engine, []);
     for (const { stock, name, level } of this.stocks.values()) {
       if (stock.triangles === 0) continue;
-      const stuff = this.stuffs[name];
-      if (!stuff) throw new Error(`no material ${name}`);
-      batches.push(
-        this.engine.addBatch({
-          mesh: this.engine.addMesh(stock.build() as MeshData),
-          material: material(this.engine, name, stuff),
-          transforms,
-          instances: new Uint32Array([0]),
-          ...(level === "near" ? { far: this.far } : {}),
-          ...(level === "far" ? { near: this.far } : {}),
-        }),
-      );
+      const batch = this.engine.addBatch({
+        mesh: this.engine.addMesh(stock.build() as MeshData),
+        material: materialOf(this.engine, name, this.stuffs),
+        transforms,
+        instances: new Uint32Array([0]),
+        ...(level === "near" ? { far: this.far } : {}),
+        ...(level === "far" ? { near: this.far } : {}),
+      });
+      batches.push(batch);
+      if (level !== "both")
+        levels.get(this.engine)!.push({ batch, at: this.origin, far: this.far, level });
     }
     return batches;
   }

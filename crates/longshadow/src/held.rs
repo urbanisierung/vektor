@@ -6,6 +6,7 @@ use crate::{
     light::{BEAM, Glow, Light, Lights, TURN},
     maths::{ramp, sin_cos},
     places::kind as matter,
+    runs::Runs,
 };
 use core::f32::consts::{FRAC_PI_2, TAU};
 use netplay::{
@@ -34,7 +35,8 @@ const SHADES: f32 = 1.4;
 pub enum Kind {
     /// Falls by `travel` over `time`, then lies there.
     Rock,
-    /// Water that runs in the light and pushes by `travel`, m/s; solid glass to climb in shade.
+    /// Water that runs in the light and pushes by `travel`, m/s; solid glass to climb in shade. When `travel` goes
+    /// up it is smoke: never solid, and only rising carries.
     Fall,
     /// Turns once per `time` round its own z axis.
     Wheel,
@@ -141,6 +143,8 @@ pub struct HeldState {
     /// How far each has come, 0..=65535 of its `time`.
     pub progress: [u16; MAX_HELD],
     pub awake: [bool; MAX_HELD],
+    /// Rivers and brooks.
+    pub runs: Runs,
 }
 
 impl Default for HeldState {
@@ -148,6 +152,7 @@ impl Default for HeldState {
         Self {
             progress: [0; MAX_HELD],
             awake: [false; MAX_HELD],
+            runs: Runs::default(),
         }
     }
 }
@@ -163,6 +168,7 @@ impl HeldState {
         eye: Vec3,
         tick: u32,
     ) {
+        self.runs.step(valley, light, lights, eye, tick);
         // The first tick of a new hour.
         let turns = light.left == TURN - 1;
         for (i, thing) in valley.held.iter().enumerate().take(MAX_HELD) {
@@ -310,7 +316,7 @@ impl HeldState {
     /// None: nothing to stand on or bump into now.
     pub fn solid(&self, thing: &Held, i: usize) -> Option<Solid> {
         let made_of = match thing.kind {
-            Kind::Fall if self.awake[i] => return None,
+            Kind::Fall if self.awake[i] || thing.travel.y > 0.0 => return None,
             Kind::Rock | Kind::Fall => matter::STONE,
             Kind::Mirror => matter::BRONZE,
             _ => matter::WOOD,

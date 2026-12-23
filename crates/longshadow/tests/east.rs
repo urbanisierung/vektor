@@ -281,11 +281,17 @@ fn the_slope_comes_down_when_the_hour_strikes() {
     let first = VALLEY
         .held
         .iter()
-        .position(|h| h.needs == Some(flags::HOUR_STRUCK))
+        .position(|h| h.needs == Some(flags::SLOPE_FALLS))
         .expect("the slope");
     p.wait(60);
     assert_eq!(p.world.held.progress[first], 0);
     p.world.flags.set(flags::HOUR_STRUCK, true);
+    p.wait(60);
+    assert_eq!(
+        p.world.held.progress[first], 0,
+        "first the clock, then the hill"
+    );
+    p.world.flags.set(flags::EVENING, true);
     p.wait(600);
     let down = |i: usize| p.world.held.progress[i] == u16::MAX;
     assert!((first..first + sallow::SLIDE).all(down));
@@ -424,4 +430,48 @@ fn the_stone_lies_in_shade_at_nine_and_at_noon() {
     p.put(stone + Vec3::new(-2.0, 0.0, 3.0)).wait(200);
     p.hour(Hour::Nine).hour(Hour::Noon);
     assert!(p.has(flags::MINUTES + 18));
+}
+
+#[test]
+fn each_heliograph_reaches_the_next_when_the_light_is_right() {
+    for (i, (x, z)) in longshadow::map::HELIOGRAPHS.into_iter().enumerate() {
+        let flag = flags::HELIOGRAPHS + i as u16;
+        let spot = VALLEY
+            .spots
+            .iter()
+            .find(|s| s.at.distance(Vec3::new(x, s.at.y, z)) < 1.5)
+            .expect("where she turns it");
+        let mut p = Play::new(spot.at);
+        // A full turn of the mirror.
+        let turn = |p: &mut Play| {
+            for _ in 0..60 * 16 {
+                p.step(Input {
+                    buttons: button::USE,
+                    ..Input::default()
+                });
+                if p.has(flag) {
+                    return true;
+                }
+            }
+            false
+        };
+        let good: Vec<bool> = [
+            Hour::Held,
+            Hour::Six,
+            Hour::Nine,
+            Hour::Noon,
+            Hour::Dusk,
+            Hour::Midnight,
+        ]
+        .map(|hour| {
+            p.hour(hour);
+            p.put(spot.at);
+            p.world.flags.set(flag, false);
+            turn(&mut p)
+        })
+        .into();
+        println!("{i}: {good:?}");
+        assert!(good.contains(&true), "{i} never reaches the next");
+        assert!(good.contains(&false), "{i} is no puzzle");
+    }
 }
