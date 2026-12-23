@@ -33,6 +33,8 @@ export interface Drawer {
   prepassLate?(pass: GPURenderPassEncoder): void;
   /** Early and late together. */
   opaque?(pass: GPURenderPassEncoder): void;
+  /** The ground: in a wide world its shade is swept from its heights (sunland.ts), and `sun` is not asked. */
+  readonly ground?: boolean;
   /** Per cascade, nearest first. The matrix: `SunView` in sun.wgsl, rows x, y and depth. Depth only. */
   sun?: DrawerView<Float32Array<ArrayBuffer>>;
   /** Per face of a reflection probe: view_proj; triangles wind clockwise there. */

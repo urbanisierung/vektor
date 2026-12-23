@@ -1,5 +1,6 @@
 // Stills of people without the valley, for work on them: seconds instead of half a minute.
 //   node lab.mjs out.png "who=tam&view=face,body" 960x540
+//   node lab.mjs out.png "place=5&hour=3&view=x:y:z:x:y:z,...", see src/places/lab.ts
 // Several views in one load: the second is out-body.png. See src/people/lab.ts for the parameters.
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -36,7 +37,9 @@ try {
   const views = (new URLSearchParams(query).get("view") ?? "body").split(",");
   for (const [i, view] of views.entries()) {
     await page.waitForFunction((n) => globalThis.drawn === n, i, { timeout: 300_000 });
-    await page.screenshot({ path: i === 0 ? out : out.replace(/(\.\w+)$/, `-${view}$1`) });
+    await page.screenshot({
+      path: i === 0 ? out : out.replace(/(\.\w+)$/, `-${view.replaceAll(":", "_")}$1`),
+    });
     await page.evaluate(() => globalThis.next());
   }
 } finally {

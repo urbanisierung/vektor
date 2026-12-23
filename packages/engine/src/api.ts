@@ -122,6 +122,22 @@ export interface Terrain {
   cover: Uint8Array<ArrayBuffer>;
   /** At most 16. With `layer` and `tiling`, as triplanar textures. */
   layers: readonly MaterialId[];
+  /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
+  beyond?: Beyond;
+}
+
+export interface Beyond {
+  /** Metres from the terrain's centre to the horizon. */
+  reach: number;
+  /**
+   * Typical height of the summits, metres above the sea, by compass bearing: evenly spaced clockwise from
+   * north (-z), with east +x. At least one; interpolated around the circle.
+   */
+  peaks: readonly number[];
+  /** Indices into `Terrain.layers`: gentle ground, steep rock, snow, forest. */
+  layers: { low: number; steep: number; high: number; wood: number };
+  /** Height of the snow line. */
+  snow: number;
 }
 
 /** One surface of water. It is clipped by whatever stands in it. */
@@ -255,7 +271,8 @@ export interface Camera {
 
 /**
  * One distant light over everything, with shadows. Static batches with `castsShadow` set the reach of its
- * shadow maps: turn it off for a distant backdrop. Transparent batches tint the light.
+ * shadow maps: turn it off for a distant backdrop. Transparent batches tint the light. With a terrain the maps
+ * lie around the camera, everything beyond them is shaded by the land's heights, and nothing is tinted.
  */
 export interface Sun {
   /** Unit, from the ground towards the sun. */
@@ -283,11 +300,18 @@ export interface Environment {
   rain: number;
   /**
    * 0 day, 1 night: stars and a moon. `sun` is then the moon, and `sky` is the brightness of its sky.
-   * Default 0. Not done yet.
+   * Default 0.
    */
   night: number;
-  /** Part of the sky that clouds cover, 0..1; they drift and darken the land. Default 0.35. Not done yet. */
+  /** How much of the sky clouds cover, 0..1. With a terrain they darken the land. Default 0.35. */
   clouds: number;
+  /** How far the clouds have moved, x and z in metres. Every change bakes the sky anew: let them stand. */
+  drift: [number, number];
+  /**
+   * With a terrain: mist of `density` per metre up to `height`, thinning over `depth` metres above it. It adds to
+   * `fogDensity`, which is then the haze of the whole land and thins over 300 m. Default none.
+   */
+  mist: { density: number; height: number; depth: number };
   /** Where the wind blows to, x and z, metres per second. */
   wind: [number, number];
 }
@@ -479,5 +503,10 @@ export interface Engine {
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */
   setRenderScale(scale: number): void;
   render(dt: number): void;
+  /**
+   * For tests: how much of the sun reaches points (x, y, z and an unused fourth each) in the picture, 0..1,
+   * as of the last frame.
+   */
+  measureSun(points: Float32Array<ArrayBuffer>): Promise<Float32Array>;
   destroy(): void;
 }

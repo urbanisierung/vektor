@@ -46,7 +46,7 @@ export type Stuff = Omit<Material, "layer"> & { surface?: string };
 
 /** Materials by name, made once for all places that use them. */
 const made = new WeakMap<Engine, Map<string, MaterialId>>();
-function material(engine: Engine, name: string, stuff: Stuff): MaterialId {
+export function material(engine: Engine, name: string, stuff: Stuff): MaterialId {
   let all = made.get(engine);
   if (!all) made.set(engine, (all = new Map()));
   let id = all.get(name);
