@@ -58,7 +58,7 @@ const PAGES: Record<string, Page> = {
   vault: [
     "manage secrets",
     "vault <command> [args]",
-    ["status, login, kv get PATH, kv put PATH k=v, kv metadata get PATH", "operator unseal"],
+    ["status, login, kv get PATH, kv put PATH k=v", "operator unseal"],
     "The unseal key is not on a sticky note. Officially.",
   ],
   helm: [
@@ -70,7 +70,7 @@ const PAGES: Record<string, Page> = {
   argocd: [
     "control an Argo CD server",
     "argocd [command]",
-    ["app list, app get APP, app diff APP", "app sync APP, app history APP, app rollback APP ID"],
+    ["app list, app get APP, app diff APP", "app sync APP"],
     "Your manual hotfix has 3 minutes to live. Argo CD is counting.",
   ],
   openssl: [
@@ -112,13 +112,13 @@ const PAGES: Record<string, Page> = {
   "redis-cli": [
     "Redis command line interface",
     "redis-cli [-h host] [-p port] [-a password] [cmd [arg...]]",
-    ["PING, INFO memory, DBSIZE, --scan, GET key, TTL key"],
+    ["PING, INFO memory, DBSIZE, GET key, TTL key"],
     "KEYS * in production is a resignation letter.",
   ],
   rabbitmqctl: [
     "tool for managing RabbitMQ nodes",
     "rabbitmqctl [-n node] command [command_options]",
-    ["status, list_queues name messages consumers, list_users, list_permissions"],
+    ["status, list_queues name messages consumers, list_users"],
     "The queue is not stuck. It is building suspense.",
   ],
   sudo: [

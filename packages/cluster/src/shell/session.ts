@@ -63,6 +63,10 @@ function exec(shell: Shell, target: Target, argv: string[], stdin: string, strea
 
 const READERS = new Set(["cat", "df", "du", "grep", "head", "ls", "rm", "tail", "wc"]);
 
+/** At `;`, `&&`, `||` or `|`, not inside quotes: the parts, with the operators between them. */
+const operators = (line: string): string[] =>
+  line.match(/&&|\|\||[;|]|(?:"[^"]*"|'[^']*'|[^;|&"']|&(?!&))+/g) ?? [];
+
 /** The container's programs know no working directory: relative paths get it in front. */
 function within(line: string, cwd: string, ls: (path: string) => { code: number }): string {
   const words = line.trim().split(/\s+/);
@@ -73,7 +77,7 @@ function within(line: string, cwd: string, ls: (path: string) => { code: number 
   });
   const bare = words[0] === "ls" && words.slice(1).every((w) => w.startsWith("-"));
   if (bare) full.push(cwd);
-  return READERS.has(words[0]!) ? full.join(" ") : line;
+  return READERS.has(words[0]!) ? full.join(" ") : line.trim();
 }
 
 /** Enters the program in the container. False when there is nothing to stay in. */
@@ -87,7 +91,18 @@ export function enter(shell: Shell, target: Target, argv: readonly string[]): bo
       get prompt() {
         return name === "bash" ? `root@${pod}:${cwd}# ` : `${cwd} $ `;
       },
-      run(line, streams) {
+      run(line, streams): number {
+        // `cd` is the shell's own, so a list with one runs here, one command after the other.
+        const parts = operators(line);
+        if (parts.some((p) => /^[;&]|^\|\|/.test(p)) && parts.some((p) => /^\s*cd(\s|$)/.test(p))) {
+          let status = 0;
+          for (let i = 0; i < parts.length; i += 2) {
+            const join = parts[i - 1];
+            if ((join === "&&" && status !== 0) || (join === "||" && status === 0)) continue;
+            status = this.run(parts[i]!.trim(), streams);
+          }
+          return status;
+        }
         const words = line.trim().split(/\s+/);
         if (words[0] === "exit" || words[0] === "logout") {
           shell.sessions.pop();
@@ -114,7 +129,12 @@ export function enter(shell: Shell, target: Target, argv: readonly string[]): bo
           return 0;
         }
         if (!/[|;&<>]/.test(line) && enter(shell, target, words)) return 0;
-        const script = cwd === "/" ? line : within(line, cwd, ls);
+        const script =
+          cwd === "/"
+            ? line
+            : operators(line)
+                .map((part) => (/^(&&|\|\||[;|])$/.test(part) ? part : within(part, cwd, ls)))
+                .join(" ");
         return exec(shell, target, ["sh", "-c", script], streams.stdin ?? "", streams);
       },
     });

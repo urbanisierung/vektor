@@ -388,17 +388,23 @@ export const ssh: Builtin = async (args, context) => {
     return 255;
   }
   const { shell } = context;
-  if (command.length)
-    return shell.invoke(
-      command,
-      {
+  if (command.length) {
+    // As over the wire: the words are one line for the shell on the other side.
+    const before = shell.vars.get("NODE");
+    shell.vars.set("NODE", node);
+    shell.exported.add("NODE");
+    try {
+      return await shell.script(command.join(" "), {
         out: (t) => context.write(1, t),
         err: (t) => context.write(2, t),
         stdin: context.piped ? context.stdin : null,
         signal: context.signal,
-      },
-      { ...context.env, NODE: node },
-    );
+      });
+    } finally {
+      if (before === undefined) shell.vars.delete("NODE");
+      else shell.vars.set("NODE", before);
+    }
+  }
   shell.vars.set("NODE", node);
   shell.exported.add("NODE");
   context.write(

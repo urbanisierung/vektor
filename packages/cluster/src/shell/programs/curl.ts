@@ -165,6 +165,10 @@ export const curl: Builtin = (args, context) => {
   const file = values.get("o");
   if (file === undefined) context.write(1, out);
   else if (file !== "/dev/null") context.writeFile(file, out);
+  if (flags.has("f") && reply.status >= 400) {
+    writeOut(reply.status);
+    return fail(22, `The requested URL returned error: ${reply.status}`);
+  }
   writeOut(reply.status);
   return 0;
 };

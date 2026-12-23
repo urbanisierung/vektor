@@ -9,7 +9,7 @@ const say =
   };
 
 export const whoami = say((c) => `${c.user}\n`);
-export const hostname = say((c) => `${c.shell.host}\n`);
+export const hostname = say((c) => `${c.env["NODE"] ?? c.shell.host}\n`);
 export const clear = say(() => "\x1b[2J\x1b[H");
 
 const REFUSALS: Record<string, string> = {
