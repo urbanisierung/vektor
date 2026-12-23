@@ -213,6 +213,18 @@ const table = {
     atNight: true,
     emissive: [0.8, 0.74, 0.62],
   },
+  steelBrown: { ...plain("lm-steel", 2), baseColor: [0.25, 0.175, 0.11] },
+  steelSlate: { ...plain("lm-steel", 2), baseColor: [0.17, 0.25, 0.31] },
+  lineBrown: { ...LINE, baseColor: [0.25, 0.175, 0.11] },
+  lineSlate: { ...LINE, baseColor: [0.17, 0.25, 0.31] },
+  /** White cables that glow violet by night. */
+  lineViolet: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.6, 0.22, 2.2],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
