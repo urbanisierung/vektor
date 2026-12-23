@@ -11,14 +11,28 @@ const say =
 export const whoami = say((c) => `${c.user}\n`);
 export const hostname = say((c) => `${c.shell.host}\n`);
 export const clear = say(() => "\x1b[2J\x1b[H");
-export const man = say(
-  () => "No manual pages on this machine. Read the handbook: the pages lie around the building.\n",
-);
-export const sudo = say(
-  (c) =>
-    `[sudo] password for ${c.user}: \n${c.user} is not in the sudoers file. This incident will be reported to Kevin. Kevin left in 2021.\n`,
-  1,
-);
+
+const REFUSALS: Record<string, string> = {
+  kubectl: "Your rights are in RBAC, not in sudo. RBAC also says no, but with more YAML.",
+  rm: "Especially not for rm. There is a laminated sign about it.",
+  su: "root is a shared account. Shared with nobody, since the audit.",
+  make: "If it is a sandwich you want, the fridge is on the second floor. Label it.",
+  reboot: "The last reboot took the coffee machine with it.",
+  vim: "An editor with root is how /etc/hosts got a poem.",
+};
+
+export const sudo: Builtin = (args, context) => {
+  const { history } = context.shell;
+  const again = args[0] === "!!" || history.at(-1) === `sudo ${history.at(-2)}`;
+  const why = again
+    ? "You asked twice, so here it is kindly: still no. It is not you, it is the policy. Please file a ticket, and take a biscuit."
+    : (REFUSALS[args[0] ?? ""] ?? "This incident will be reported to Kevin. Kevin left in 2021.");
+  context.write(
+    2,
+    `[sudo] password for ${context.user}: \n${context.user} is not in the sudoers file. ${why}\n`,
+  );
+  return 1;
+};
 export const truth: Builtin = () => 0;
 export const falsity: Builtin = () => 1;
 export const help: Builtin = (_, context) => {
