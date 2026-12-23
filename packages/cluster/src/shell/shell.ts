@@ -29,7 +29,7 @@ const follows = ([source, ...filters]: readonly Command[]): boolean =>
   filters.every((f) => LINEWISE.has(f.words[0]?.[0]?.value ?? ""));
 
 export class Shell {
-  readonly files = new Files();
+  files = new Files();
   readonly aliases = new Map<string, string>([["k", "kubectl"]]);
   readonly history: string[] = [];
   readonly vars = new Map<string, string>();
