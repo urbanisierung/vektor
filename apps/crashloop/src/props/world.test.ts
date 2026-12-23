@@ -142,9 +142,11 @@ test("only a few stay sharp, and reading them does not swap them", () => {
   world.show(new Set());
 });
 
+/** Like `note`, behind the eye and turned to face it. */
+const behind = (id: string, away: number) =>
+  note(id, away, { matrix: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, mx, my, mz + away, 1] });
+
 test("turning round, those behind the back make way", () => {
-  const behind = (id: string, away: number) =>
-    note(id, away, { matrix: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, mx, my, mz + away, 1] });
   const names = Array.from({ length: 8 }, (_, i) => i);
   const { run, width, pictures } = build([
     ...names.map((i) => note(`a${i}`, 1 + i * 0.01)),
