@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import type { App, Cluster, Manifest } from "../api";
 import { createCluster } from "../cluster";
-import { kubectl, small } from "../testing";
+import { kubectl, newborn, small } from "../testing";
 import { BASELINE } from "../baseline";
 import { podStatus } from "../tables/workloads";
 import { parseImage } from "./images";
@@ -132,7 +132,7 @@ test("probes, out of memory, exit in place: with an app", async () => {
   const c = createCluster({
     apps: [Object.assign(toaster, { tags: ["1"] })],
     manifests: [
-      ...BASELINE.filter((m) => m.metadata.name === "node-1"),
+      ...BASELINE.filter((m) => m.metadata.name === "node-1").map(newborn),
       pod({
         image: "test/toaster:1",
         readinessProbe: probe,

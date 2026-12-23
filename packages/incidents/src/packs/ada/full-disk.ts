@@ -96,6 +96,7 @@ export const FULL_DISK: Incident = {
       id: "no-space",
       title: "The Last Free Block",
       place: "storage",
+      clock: "07:10",
       alert: "CRITICAL accounts-db: could not extend file: No space left on device",
       fault: [
         {
@@ -176,6 +177,7 @@ export const FULL_DISK: Incident = {
       id: "fastest-storage",
       title: "Only the Fastest",
       place: "storage",
+      clock: "07:40",
       alert: "WARNING toast-museum: 0 of 1 ready, claim `museum` is Pending",
       fault: [
         { apply: claim("console", "museum", "fastest", "50Gi") },
@@ -291,6 +293,7 @@ export const FULL_DISK: Incident = {
       id: "crumb-counter",
       title: "The Meeting That Calls Itself",
       place: "platform",
+      clock: "08:07",
       alert: "WARNING console: jobs of `crumb-counter` pile up, one more each minute",
       fault: [
         {
@@ -403,6 +406,7 @@ export const FULL_DISK: Incident = {
       id: "half-an-engine",
       title: "Half a Memory",
       place: "customers",
+      clock: "09:00",
       alert:
         "CRITICAL loaf-megacorp: toast-engine 0 of 3 ready. 40,000 toasters offline. 11 lawyers online",
       fault: [
@@ -529,6 +533,7 @@ export const FULL_DISK: Incident = {
       id: "weekend-off",
       title: "Just for the Weekend",
       place: "customers",
+      clock: "10:15",
       alert:
         "WARNING loaf-grandma: last backup was 1,565 days ago, and none is running. (Snoozed 1,564 times)",
       fault: [
@@ -635,6 +640,7 @@ export const FULL_DISK: Incident = {
       id: "backup-says-no",
       title: "Strawberry, the Database Said, Is Not a Flavour I Know",
       place: "customers",
+      clock: "10:40",
       alert:
         "CRITICAL loaf-grandma: job of `db-backup` has failed. It was the first one since 2021",
       fault: [
@@ -713,6 +719,7 @@ export const FULL_DISK: Incident = {
       id: "where-clause",
       title: "DELETE FROM toasts",
       place: "customers",
+      clock: "11:20",
       alert: "CRITICAL loaf-grandma: table `toasts` has 0 rows. Yesterday it had 4",
       fault: [{ wait: 1 }],
       settle: 10,
@@ -813,6 +820,7 @@ export const FULL_DISK: Incident = {
       id: "released",
       title: "Released, but Not Free",
       place: "storage",
+      clock: "13:30",
       alert: "WARNING loaf-megacorp: archive-reader is Pending. The lawyers would like to see 2021",
       fault: [
         { delete: "loaf-megacorp/persistentvolumeclaim/backup" },
@@ -940,6 +948,7 @@ export const FULL_DISK: Incident = {
       id: "legal-hold",
       title: "Three Million Small Things",
       place: "storage",
+      clock: "15:00",
       alert: "CRITICAL toast-museum: No space left on device. Disk usage: 12 %",
       fault: [{ exec: museumApp, command: ["make-thumbnails"] }],
       settle: 60,

@@ -15,8 +15,19 @@ export function certificatePem(fields: CertificateFields): string {
   return `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`;
 }
 
-/** The first certificate in `pem`, null when there is none that can be read. */
-export function readCertificate(pem: string): CertificateFields | null {
+const known = new Map<string, CertificateFields | null>();
+
+/** The first certificate in `pem`, null when there is none that can be read. Programs ask every second. */
+export function readCertificate(pem: string): Readonly<CertificateFields> | null {
+  let read = known.get(pem);
+  if (read === undefined) {
+    if (known.size > 200) known.clear();
+    known.set(pem, (read = parse(pem)));
+  }
+  return read;
+}
+
+function parse(pem: string): CertificateFields | null {
   const body = /-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/.exec(pem)?.[1];
   if (body === undefined) return null;
   try {

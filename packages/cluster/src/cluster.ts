@@ -19,6 +19,7 @@ import { Objects } from "./server/objects";
 import { Server } from "./server/server";
 import { customKind } from "./store/kinds";
 import { remove } from "./store/deletion";
+import { Past } from "./store/past";
 import { Store } from "./store/store";
 import { clone } from "./util/json";
 import { Random } from "./util/random";
@@ -140,6 +141,7 @@ export function createCluster({
   manifests,
 }: ClusterOptions): Cluster {
   const store = new Store(new Random(seed), start);
+  store.past = new Past(manifests, store.now);
   const events = new Recorder(store);
   const objects = new Objects(store);
   const plane: Plane = new Plane({

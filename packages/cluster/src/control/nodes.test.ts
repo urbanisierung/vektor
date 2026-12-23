@@ -100,6 +100,7 @@ test("cordon, taints and drain, with a budget that makes kubectl wait", async ()
 
 test("the scheduler says why a pod fits nowhere", async () => {
   const c = baseline();
+  c.advance(40);
   const run = async (line: string): Promise<string> => (await kubectl(c, line)).out;
   c.apply(
     deployment("apart", 6, {
