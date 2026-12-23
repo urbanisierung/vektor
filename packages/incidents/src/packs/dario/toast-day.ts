@@ -205,6 +205,7 @@ export const TOAST_DAY: Incident = {
   problems: [
     {
       id: "helping-hands",
+      clock: "07:00",
       title: "Helping Hands",
       place: "customers",
       alert: "CRITICAL toaster-gateway: 3 of 3 customers have no toast",
@@ -391,6 +392,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "sold-more-bread",
+      clock: "07:15",
       title: "Sold More Bread Than We Can Bake",
       place: "customers",
       alert: "WARNING loaf-megacorp: 3 of 6 engines, press conference in 45 minutes",
@@ -518,6 +520,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "intelligence",
+      clock: "07:25",
       title: "Artificial Occupancy",
       place: "nodes",
       alert: "CRITICAL scheduler: engines of loaf-megacorp Pending, all nodes full, all nodes idle",
@@ -656,6 +659,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "happy-toast-day",
+      clock: "07:35",
       title: "Happy Happy Happy Toast Day",
       place: "platform",
       alert: "CRITICAL rabbitmq: queue `mails` is growing, customer mails are late",
@@ -794,6 +798,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "no-seat",
+      clock: "07:49",
       title: "Nobody Says No",
       place: "controlplane",
       alert: "CRITICAL: pods Pending for 5 minutes. No events. No reason. No manners.",
@@ -890,6 +895,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "one-toast-one-object",
+      clock: "08:00",
       title: "One Toast, One Object",
       place: "controlplane",
       alert: "CRITICAL etcd: NOSPACE. The cluster can still read. It has stopped writing.",
@@ -1048,6 +1054,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "secret-port",
+      clock: "08:10",
       title: "The Secret Port",
       place: "controlplane",
       alert: "kubectl: The connection to the server api.hyperloaf.example:6443 was refused",
@@ -1127,6 +1134,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "the-toastmaster",
+      clock: "08:18",
       title: "The Toastmaster",
       place: "legacy",
       alert: "INFO: no problems found. INFO: nothing found. INFO: nothing.",
@@ -1256,6 +1264,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "deja-toast",
+      clock: "08:40",
       title: "Déjà Toast",
       place: "customers",
       alert: "WARNING loaf-megacorp: 3 engines. Again. Or still. What time is it?",
@@ -1369,6 +1378,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       id: "the-last-donut",
+      clock: "09:02",
       title: "The Last Donut",
       place: "legacy",
       alert: "INFO kitchen: donuts 0 of 12 ready, for 13 months",
@@ -1517,7 +1527,7 @@ export const TOAST_DAY: Incident = {
     },
     {
       who: "kevin",
-      text: "commit 1987: “fix schedule. sorry about february. add point 10: stay. – w.”",
+      text: "commit 1987: “you fixed the schedule. thanks. sorry about february. add point 10: stay. – w.”",
       after: 8,
     },
   ],

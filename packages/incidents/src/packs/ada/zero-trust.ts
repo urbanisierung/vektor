@@ -1005,7 +1005,8 @@ export const ZERO_TRUST: Incident = {
       title: "The Last Finding",
       place: "security",
       clock: "15:30",
-      alert: "FINDING 16: one person has every key in the building. Name: you",
+      alert:
+        "FINDING 16: Bob gave you every key at lunch. One person now has all of them. Name: you",
       fault: [
         {
           apply: {

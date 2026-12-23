@@ -116,6 +116,8 @@ First find out who writes so much, and stop them. Delete what they wrote. Then, 
 
 \`rev=$(etcdctl endpoint status -w json | jq -r '.[0].Status.header.revision')\`
 
+Should \`kubectl\` on the laptop not be enough, control-1 has a key of its own: \`kubectl --kubeconfig /etc/kubernetes/admin.conf get pods -A\`.
+
 \`etcdctl compact $rev\` forgets old versions. \`etcdctl defrag\` gives the space back. \`etcdctl alarm disarm\` tells etcd that it may write again. Without the last one it stays offended for ever.
 
 Never make room by deleting files in \`/var/lib/etcd\`. That works, in the way in which a fire makes room. Take a snapshot first: \`etcdctl snapshot save /tmp/before.db\`.`,

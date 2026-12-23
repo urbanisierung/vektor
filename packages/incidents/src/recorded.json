@@ -8,22 +8,21 @@
           "POST",
           "/apis/authentication.k8s.io/v1/selfsubjectreviews",
           {
-            "accept": "application/json",
-            "content-type": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
+            "authorization": "Bearer you",
+            "accept": "application/json",
+            "content-type": "application/json"
           },
           "{\"kind\":\"SelfSubjectReview\",\"apiVersion\":\"authentication.k8s.io/v1\",\"metadata\":{},\"status\":{\"userInfo\":{}}}\n"
         ],
-        ["advance", 1],
         [
           "request",
           "POST",
           "/apis/authorization.k8s.io/v1/selfsubjectrulesreviews",
           {
+            "accept": "application/json",
             "content-type": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
             "authorization": "Bearer you"
           },
           "{\"kind\":\"SelfSubjectRulesReview\",\"apiVersion\":\"authorization.k8s.io/v1\",\"metadata\":{},\"spec\":{\"namespace\":\"console\"},\"status\":{\"resourceRules\":null,\"nonResourceRules\":null,\"incomplete\":false}}\n"
@@ -60,8 +59,8 @@
           "POST",
           "/apis/rbac.authorization.k8s.io/v1/namespaces/console/rolebindings?fieldManager=kubectl-create&fieldValidation=Strict",
           {
-            "accept": "application/json",
             "content-type": "application/json",
+            "accept": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you"
           },
@@ -72,10 +71,10 @@
           "POST",
           "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
           {
-            "authorization": "Bearer you",
-            "content-type": "application/json",
             "accept": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"kind\":\"SelfSubjectAccessReview\",\"apiVersion\":\"authorization.k8s.io/v1\",\"metadata\":{},\"spec\":{\"resourceAttributes\":{\"namespace\":\"console\",\"verb\":\"delete\",\"resource\":\"pods\"}},\"status\":{\"allowed\":false}}\n"
         ],
@@ -90,9 +89,9 @@
           "PATCH",
           "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings/loaf-operator?fieldManager=kubectl-edit&fieldValidation=Strict",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
             "content-type": "application/strategic-merge-patch+json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you"
           },
           "{\"subjects\":[{\"kind\":\"ServiceAccount\",\"name\":\"loaf-operator\",\"namespace\":\"loaf-system\"}]}"
@@ -102,11 +101,11 @@
           "POST",
           "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
           {
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
-            "content-type": "application/json",
             "authorization": "Bearer you",
-            "impersonate-user": "system:serviceaccount:loaf-system:loaf-operator",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "content-type": "application/json",
+            "impersonate-user": "system:serviceaccount:loaf-system:loaf-operator"
           },
           "{\"kind\":\"SelfSubjectAccessReview\",\"apiVersion\":\"authorization.k8s.io/v1\",\"metadata\":{},\"spec\":{\"resourceAttributes\":{\"namespace\":\"default\",\"verb\":\"list\",\"group\":\"hyperloaf.example\",\"resource\":\"loaves\"}},\"status\":{\"allowed\":false}}\n"
         ],
@@ -121,14 +120,14 @@
           "POST",
           "/api/v1/namespaces/console/serviceaccounts?fieldManager=kubectl-create&fieldValidation=Strict",
           {
-            "accept": "application/json",
             "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "accept": "application/json"
           },
           "{\"kind\":\"ServiceAccount\",\"apiVersion\":\"v1\",\"metadata\":{\"name\":\"console-backend\",\"namespace\":\"console\"}}\n"
         ],
-        ["advance", 10]
+        ["advance", 35]
       ]
     },
     "deny-all": {
@@ -139,10 +138,10 @@
           "POST",
           "/apis/rbac.authorization.k8s.io/v1/namespaces/platform/rolebindings?fieldManager=kubectl-create&fieldValidation=Strict",
           {
-            "authorization": "Bearer you",
-            "accept": "application/json",
             "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "authorization": "Bearer you",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json"
           },
           "{\"kind\":\"RoleBinding\",\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"metadata\":{\"name\":\"you-edit\",\"namespace\":\"platform\"},\"subjects\":[{\"kind\":\"User\",\"apiGroup\":\"rbac.authorization.k8s.io\",\"name\":\"you\"}],\"roleRef\":{\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"ClusterRole\",\"name\":\"edit\"}}\n"
         ],
@@ -158,7 +157,7 @@
           },
           "{\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"NetworkPolicy\",\"metadata\":{\"annotations\":{\"kubectl.kubernetes.io/last-applied-configuration\":\"{\\\"apiVersion\\\":\\\"networking.k8s.io/v1\\\",\\\"kind\\\":\\\"NetworkPolicy\\\",\\\"metadata\\\":{\\\"annotations\\\":{},\\\"name\\\":\\\"allow-console\\\",\\\"namespace\\\":\\\"platform\\\"},\\\"spec\\\":{\\\"ingress\\\":[{\\\"from\\\":[{\\\"podSelector\\\":{}},{\\\"namespaceSelector\\\":{\\\"matchLabels\\\":{\\\"kubernetes.io/metadata.name\\\":\\\"console\\\"}}}]}],\\\"podSelector\\\":{},\\\"policyTypes\\\":[\\\"Ingress\\\"]}}\\n\"},\"name\":\"allow-console\",\"namespace\":\"platform\"},\"spec\":{\"ingress\":[{\"from\":[{\"podSelector\":{}},{\"namespaceSelector\":{\"matchLabels\":{\"kubernetes.io/metadata.name\":\"console\"}}}]}],\"podSelector\":{},\"policyTypes\":[\"Ingress\"]}}\n"
         ],
-        ["advance", 60]
+        ["advance", 55]
       ]
     },
     "forgot-dns": {
@@ -169,10 +168,10 @@
           "POST",
           "/apis/networking.k8s.io/v1/namespaces/console/networkpolicies?fieldManager=kubectl-client-side-apply&fieldValidation=Strict",
           {
+            "accept": "application/json",
             "content-type": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json"
+            "authorization": "Bearer you"
           },
           "{\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"NetworkPolicy\",\"metadata\":{\"annotations\":{\"kubectl.kubernetes.io/last-applied-configuration\":\"{\\\"apiVersion\\\":\\\"networking.k8s.io/v1\\\",\\\"kind\\\":\\\"NetworkPolicy\\\",\\\"metadata\\\":{\\\"annotations\\\":{},\\\"name\\\":\\\"allow-dns\\\",\\\"namespace\\\":\\\"console\\\"},\\\"spec\\\":{\\\"egress\\\":[{\\\"ports\\\":[{\\\"port\\\":53,\\\"protocol\\\":\\\"UDP\\\"},{\\\"port\\\":53,\\\"protocol\\\":\\\"TCP\\\"}]}],\\\"podSelector\\\":{},\\\"policyTypes\\\":[\\\"Egress\\\"]}}\\n\"},\"name\":\"allow-dns\",\"namespace\":\"console\"},\"spec\":{\"egress\":[{\"ports\":[{\"port\":53,\"protocol\":\"UDP\"},{\"port\":53,\"protocol\":\"TCP\"}]}],\"podSelector\":{},\"policyTypes\":[\"Egress\"]}}\n"
         ],
@@ -247,11 +246,11 @@
           "POST",
           "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
           {
-            "accept": "application/json",
             "impersonate-user": "kevin",
-            "authorization": "Bearer you",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "content-type": "application/json"
+            "accept": "application/json",
+            "content-type": "application/json",
+            "authorization": "Bearer you"
           },
           "{\"kind\":\"SelfSubjectAccessReview\",\"apiVersion\":\"authorization.k8s.io/v1\",\"metadata\":{},\"spec\":{\"resourceAttributes\":{\"namespace\":\"default\",\"verb\":\"delete\",\"resource\":\"namespaces\"}},\"status\":{\"allowed\":false}}\n"
         ],
@@ -260,10 +259,10 @@
           "DELETE",
           "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings/temporary",
           {
-            "authorization": "Bearer you",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
             "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "authorization": "Bearer you"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
@@ -278,10 +277,10 @@
           "POST",
           "/apis/rbac.authorization.k8s.io/v1/namespaces/platform/roles?fieldManager=kubectl-create&fieldValidation=Strict",
           {
-            "authorization": "Bearer you",
-            "content-type": "application/json",
             "accept": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"kind\":\"Role\",\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"metadata\":{\"name\":\"key-rotator\",\"namespace\":\"platform\"},\"rules\":[{\"verbs\":[\"get\",\"patch\"],\"apiGroups\":[\"\"],\"resources\":[\"secrets\"],\"resourceNames\":[\"signing-key\"]}]}\n"
         ],
@@ -290,14 +289,14 @@
           "POST",
           "/apis/rbac.authorization.k8s.io/v1/namespaces/platform/rolebindings?fieldManager=kubectl-create&fieldValidation=Strict",
           {
-            "accept": "application/json",
             "content-type": "application/json",
+            "accept": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you"
           },
           "{\"kind\":\"RoleBinding\",\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"metadata\":{\"name\":\"key-rotator\",\"namespace\":\"platform\"},\"subjects\":[{\"kind\":\"ServiceAccount\",\"name\":\"key-rotator\",\"namespace\":\"platform\"}],\"roleRef\":{\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"Role\",\"name\":\"key-rotator\"}}\n"
         ],
-        ["advance", 50]
+        ["advance", 55]
       ]
     },
     "everybody": {
@@ -308,11 +307,11 @@
           "POST",
           "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
           {
-            "accept": "application/json",
-            "content-type": "application/json",
             "impersonate-user": "gertrud",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
             "authorization": "Bearer you",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "content-type": "application/json"
           },
           "{\"kind\":\"SelfSubjectAccessReview\",\"apiVersion\":\"authorization.k8s.io/v1\",\"metadata\":{},\"spec\":{\"resourceAttributes\":{\"namespace\":\"default\",\"verb\":\"delete\",\"resource\":\"namespaces\"}},\"status\":{\"allowed\":false}}\n"
         ],
@@ -322,9 +321,9 @@
           "DELETE",
           "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings/dark-mode",
           {
-            "content-type": "application/json",
-            "accept": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "content-type": "application/json",
             "authorization": "Bearer you"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
@@ -385,10 +384,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/loaf-system/deployments/loaf-operator/scale",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
             "accept": "application/json",
-            "content-type": "application/merge-patch+json"
+            "content-type": "application/merge-patch+json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"replicas\":1}}"
         ],
@@ -430,9 +429,9 @@
           "POST",
           "/apis/hyperloaf.example/v1/loaves?fieldManager=kubectl-client-side-apply&fieldValidation=Strict",
           {
-            "accept": "application/json",
             "content-type": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
             "authorization": "Bearer you"
           },
           "{\"apiVersion\":\"hyperloaf.example/v1\",\"kind\":\"Loaf\",\"metadata\":{\"annotations\":{\"kubectl.kubernetes.io/last-applied-configuration\":\"{\\\"apiVersion\\\":\\\"hyperloaf.example/v1\\\",\\\"kind\\\":\\\"Loaf\\\",\\\"metadata\\\":{\\\"annotations\\\":{},\\\"name\\\":\\\"loaf-grandma\\\"},\\\"spec\\\":{\\\"engines\\\":1,\\\"plan\\\":\\\"crumb\\\",\\\"version\\\":\\\"3.4.1\\\"}}\\n\"},\"name\":\"loaf-grandma\"},\"spec\":{\"engines\":1,\"plan\":\"crumb\",\"version\":\"3.4.1\"}}\n"
@@ -505,8 +504,8 @@
           "PATCH",
           "/apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations/toast-police?fieldManager=kubectl-patch",
           {
-            "content-type": "application/json-patch+json",
             "accept": "application/json",
+            "content-type": "application/json-patch+json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you"
           },
@@ -523,9 +522,9 @@
           "PATCH",
           "/api/v1/persistentvolumes/grandma-heirloom?fieldManager=kubectl-patch",
           {
+            "accept": "application/json",
             "content-type": "application/merge-patch+json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
             "authorization": "Bearer you"
           },
           "{\"spec\":{\"claimRef\":null}}"
@@ -1778,10 +1777,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/loaf-system/deployments/loaf-operator/scale",
           {
-            "authorization": "Bearer you",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "content-type": "application/merge-patch+json",
-            "accept": "application/json"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"replicas\":1}}"
         ],
@@ -1791,10 +1790,10 @@
           "DELETE",
           "/api/v1/namespaces/loaf-grandma/pods/toast-engine-0",
           {
+            "authorization": "Bearer you",
             "accept": "application/json",
             "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
@@ -1826,10 +1825,10 @@
           "PATCH",
           "/api/v1/namespaces/loaf-megacorp/resourcequotas/ute-says-seven?fieldManager=kubectl-patch",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
+            "accept": "application/json",
             "content-type": "application/merge-patch+json",
-            "accept": "application/json"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"hard\":{\"pods\":\"12\"}}}"
         ],
@@ -1861,8 +1860,8 @@
           {
             "content-type": "application/merge-patch+json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json"
+            "accept": "application/json",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"replicas\":0}}"
         ],
@@ -1871,9 +1870,9 @@
           "PATCH",
           "/apis/apps/v1/namespaces/chad-labs/deployments/manager-agent/scale",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
             "content-type": "application/merge-patch+json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you"
           },
           "{\"spec\":{\"replicas\":0}}"
@@ -1883,10 +1882,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/chad-labs/deployments/senior-agent/scale",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
+            "authorization": "Bearer you",
             "content-type": "application/merge-patch+json",
-            "authorization": "Bearer you"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json"
           },
           "{\"spec\":{\"replicas\":0}}"
         ],
@@ -1923,29 +1922,17 @@
           "PATCH",
           "/apis/batch/v1/namespaces/console/cronjobs/toast-day-greetings?fieldManager=kubectl-patch",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
             "accept": "application/json",
-            "content-type": "application/strategic-merge-patch+json"
+            "content-type": "application/strategic-merge-patch+json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"suspend\":true}}"
         ],
         [
           "request",
           "DELETE",
-          "/apis/batch/v1/namespaces/console/jobs/toast-day-greetings-29556189",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "authorization": "Bearer you",
-            "content-type": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/batch/v1/namespaces/console/jobs/toast-day-greetings-29556190",
+          "/apis/batch/v1/namespaces/console/jobs/toast-day-greetings-29556501",
           {
             "accept": "application/json",
             "content-type": "application/json",
@@ -1957,12 +1944,24 @@
         [
           "request",
           "DELETE",
-          "/apis/batch/v1/namespaces/console/jobs/toast-day-greetings-29556191",
+          "/apis/batch/v1/namespaces/console/jobs/toast-day-greetings-29556502",
+          {
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/batch/v1/namespaces/console/jobs/toast-day-greetings-29556503",
           {
             "accept": "application/json",
-            "authorization": "Bearer you",
             "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
@@ -1971,10 +1970,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/console/deployments/mailer/scale",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
+            "authorization": "Bearer you",
             "content-type": "application/merge-patch+json",
-            "authorization": "Bearer you"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json"
           },
           "{\"spec\":{\"replicas\":5}}"
         ],
@@ -1992,10 +1991,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/console/deployments/mailer/scale",
           {
-            "content-type": "application/merge-patch+json",
             "accept": "application/json",
+            "authorization": "Bearer you",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
+            "content-type": "application/merge-patch+json"
           },
           "{\"spec\":{\"replicas\":1}}"
         ],
@@ -2039,8 +2038,8 @@
           {
             "accept": "application/json",
             "content-type": "application/merge-patch+json",
-            "authorization": "Bearer you",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"replicas\":2}}"
         ],
@@ -2051,20 +2050,44 @@
           "DELETE",
           "/apis/apps/v1/namespaces/console/deployments/toast-tracker",
           {
-            "authorization": "Bearer you",
-            "accept": "application/json",
             "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "accept": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015901",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034621",
           {
             "content-type": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034622",
+          {
+            "content-type": "application/json",
+            "accept": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034623",
+          {
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "content-type": "application/json",
             "authorization": "Bearer you",
             "accept": "application/json"
           },
@@ -2073,7 +2096,7 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015902",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034624",
           {
             "accept": "application/json",
             "content-type": "application/json",
@@ -2085,55 +2108,7 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015903",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json",
-            "content-type": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015904",
-          {
-            "accept": "application/json",
-            "authorization": "Bearer you",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015905",
-          {
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015906",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "content-type": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015907",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034625",
           {
             "accept": "application/json",
             "content-type": "application/json",
@@ -2145,247 +2120,7 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015908",
-          {
-            "authorization": "Bearer you",
-            "accept": "application/json",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015909",
-          {
-            "authorization": "Bearer you",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "content-type": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015910",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "content-type": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015911",
-          {
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015912",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json",
-            "content-type": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015913",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "content-type": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015914",
-          {
-            "accept": "application/json",
-            "authorization": "Bearer you",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015915",
-          {
-            "authorization": "Bearer you",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015916",
-          {
-            "authorization": "Bearer you",
-            "accept": "application/json",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015917",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json",
-            "content-type": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015918",
-          {
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015919",
-          {
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015920",
-          {
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015921",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "content-type": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015922",
-          {
-            "accept": "application/json",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015923",
-          {
-            "authorization": "Bearer you",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "content-type": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015924",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "content-type": "application/json",
-            "accept": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015925",
-          {
-            "accept": "application/json",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015926",
-          {
-            "accept": "application/json",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015927",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
-            "content-type": "application/json",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015928",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034626",
           {
             "authorization": "Bearer you",
             "content-type": "application/json",
@@ -2397,31 +2132,19 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015929",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034627",
           {
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you",
-            "accept": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015930",
-          {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
             "content-type": "application/json",
-            "authorization": "Bearer you"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015931",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034628",
           {
             "accept": "application/json",
             "content-type": "application/json",
@@ -2433,11 +2156,23 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015932",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034629",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034630",
           {
             "content-type": "application/json",
-            "authorization": "Bearer you",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you",
             "accept": "application/json"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
@@ -2445,7 +2180,211 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015933",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034631",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034632",
+          {
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034633",
+          {
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034634",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034635",
+          {
+            "accept": "application/json",
+            "authorization": "Bearer you",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034636",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034637",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034638",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034639",
+          {
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034640",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034641",
+          {
+            "authorization": "Bearer you",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034642",
+          {
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034643",
+          {
+            "authorization": "Bearer you",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034644",
+          {
+            "content-type": "application/json",
+            "authorization": "Bearer you",
+            "accept": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034645",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034646",
+          {
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034647",
+          {
+            "authorization": "Bearer you",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034648",
           {
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you",
@@ -2457,34 +2396,118 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015934",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034649",
           {
-            "accept": "application/json",
+            "authorization": "Bearer you",
             "content-type": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
+            "accept": "application/json"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015935",
-          {
-            "accept": "application/json",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015936",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034650",
           {
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you",
+            "content-type": "application/json",
+            "accept": "application/json"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034651",
+          {
+            "authorization": "Bearer you",
+            "accept": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "content-type": "application/json"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034652",
+          {
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034653",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034654",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034655",
+          {
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you",
+            "accept": "application/json"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034656",
+          {
+            "content-type": "application/json",
+            "accept": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034657",
+          {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
+          },
+          "{\"propagationPolicy\":\"Background\"}\n"
+        ],
+        [
+          "request",
+          "DELETE",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034658",
+          {
+            "authorization": "Bearer you",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
             "content-type": "application/json"
           },
@@ -2493,36 +2516,12 @@
         [
           "request",
           "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015937",
+          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0034659",
           {
-            "content-type": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you",
-            "accept": "application/json"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015938",
-          {
             "accept": "application/json",
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you"
-          },
-          "{\"propagationPolicy\":\"Background\"}\n"
-        ],
-        [
-          "request",
-          "DELETE",
-          "/apis/marvin.example/v1/namespaces/console/toasts/toast-0015939",
-          {
-            "content-type": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json"
+            "content-type": "application/json"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
@@ -2584,10 +2583,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/loaf-system/deployments/loaf-operator/scale",
           {
+            "accept": "application/json",
             "content-type": "application/merge-patch+json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
-            "accept": "application/json"
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"replicas\":1}}"
         ],
@@ -2597,10 +2596,10 @@
           "PATCH",
           "/apis/hyperloaf.example/v1/loaves/loaf-megacorp?fieldManager=kubectl-patch",
           {
-            "content-type": "application/merge-patch+json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you",
             "accept": "application/json",
-            "authorization": "Bearer you"
+            "content-type": "application/merge-patch+json"
           },
           "{\"spec\":{\"engines\":6,\"plan\":\"baguette-royale\"}}"
         ],
@@ -2610,7 +2609,7 @@
   },
   "expired": {
     "obituary": {
-      "of": "vw8g2l",
+      "of": "1thkbs9",
       "calls": [
         [
           "dial",
@@ -2676,10 +2675,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/cert-manager/deployments/cert-manager/scale",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
             "accept": "application/json",
-            "content-type": "application/merge-patch+json"
+            "content-type": "application/merge-patch+json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"replicas\":1}}"
         ],
@@ -2695,10 +2694,10 @@
           "PATCH",
           "/apis/cert-manager.io/v1/clusterissuers/letsencrypt?fieldManager=kubectl-edit&fieldValidation=Strict",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json",
+            "authorization": "Bearer you",
             "content-type": "application/merge-patch+json",
-            "authorization": "Bearer you"
+            "accept": "application/json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
           },
           "{\"spec\":{\"acme\":{\"email\":\"platform@hyperloaf.example\",\"privateKeySecretRef\":{\"name\":\"platform-account-key\"}}}}"
         ],
@@ -2744,9 +2743,9 @@
           "PATCH",
           "/apis/cert-manager.io/v1/namespaces/loaf-megacorp/certificates/toasters-tls?fieldManager=kubectl-edit&fieldValidation=Strict",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
             "content-type": "application/merge-patch+json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you"
           },
           "{\"spec\":{\"dnsNames\":[\"megacorp.hyperloaf.example\"]}}"
@@ -2756,7 +2755,7 @@
       ]
     },
     "yesterdays-paper": {
-      "of": "p93sp",
+      "of": "33xhe8",
       "calls": [
         ["advance", 5],
         [
@@ -2778,8 +2777,8 @@
           "PATCH",
           "/apis/apps/v1/namespaces/loaf-system/deployments/loaf-operator?fieldManager=kubectl-rollout",
           {
-            "accept": "application/json",
             "content-type": "application/strategic-merge-patch+json",
+            "accept": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "authorization": "Bearer you"
           },
@@ -2798,10 +2797,10 @@
           "DELETE",
           "/api/v1/namespaces/console/secrets/registry-login",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "authorization": "Bearer you",
+            "accept": "application/json",
             "content-type": "application/json",
-            "accept": "application/json"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
@@ -2811,21 +2810,21 @@
           "/api/v1/namespaces/console/secrets?fieldManager=kubectl-create&fieldValidation=Strict",
           {
             "content-type": "application/json",
-            "authorization": "Bearer you",
+            "accept": "application/json",
             "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
-            "accept": "application/json"
+            "authorization": "Bearer you"
           },
           "{\"kind\":\"Secret\",\"apiVersion\":\"v1\",\"metadata\":{\"name\":\"registry-login\",\"namespace\":\"console\"},\"data\":{\".dockerconfigjson\":\"eyJhdXRocyI6eyJyZWdpc3RyeS5oeXBlcmxvYWYuZXhhbXBsZSI6eyJ1c2VybmFtZSI6InJvYm90IiwicGFzc3dvcmQiOiJzcHJpbmctY3J1c3QtMjYiLCJhdXRoIjoiY205aWIzUTZjM0J5YVc1bkxXTnlkWE4wTFRJMiJ9fX0=\"},\"type\":\"kubernetes.io/dockerconfigjson\"}\n"
         ],
         [
           "request",
           "DELETE",
-          "/api/v1/namespaces/console/pods/mailer-89zbrwx9m6-6pb9g",
+          "/api/v1/namespaces/console/pods/mailer-89zbrwx9m6-fgctk",
           {
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
             "accept": "application/json",
-            "content-type": "application/json",
-            "authorization": "Bearer you"
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you",
+            "content-type": "application/json"
           },
           "{\"propagationPolicy\":\"Background\"}\n"
         ],
@@ -2842,10 +2841,10 @@
           "PATCH",
           "/apis/apps/v1/namespaces/console/deployments/mailer?fieldManager=kubectl-set",
           {
-            "authorization": "Bearer you",
-            "content-type": "application/strategic-merge-patch+json",
             "accept": "application/json",
-            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format"
+            "content-type": "application/strategic-merge-patch+json",
+            "user-agent": "kubectl/v0.0.0 (js/wasm) kubernetes/$Format",
+            "authorization": "Bearer you"
           },
           "{\"spec\":{\"template\":{\"spec\":{\"$setElementOrder/containers\":[{\"name\":\"mailer\"}],\"containers\":[{\"image\":\"registry.hyperloaf.example/hyperloaf/mailer:1.19.7\",\"name\":\"mailer\"}]}}}}"
         ],
@@ -2879,6 +2878,29 @@
           { "authorization": "Bearer you", "content-type": "application/merge-patch+json" },
           "{\"operation\":{\"initiatedBy\":{\"username\":\"you\"},\"sync\":{\"revision\":\"main\"}}}"
         ],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
+        ["advance", 1],
         ["advance", 1],
         ["advance", 60],
         ["advance", 5]

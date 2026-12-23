@@ -855,6 +855,10 @@ export const THE_OPERATOR: Incident = {
           who: "dana",
           text: "They are all there. Even “for the grandchildren: 2, cut into soldiers”.",
         },
+        {
+          who: "priya",
+          text: "the old `backup` volume is still Released. gertrud's data is on it and nobody asked. leave it on Retain",
+        },
       ],
       props: [
         {

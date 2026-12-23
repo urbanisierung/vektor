@@ -239,6 +239,17 @@ export const EXPIRED: Incident = {
             pem("console.hyperloaf.example", ACME, LAST_WINTER, MIDNIGHT),
           ),
         },
+        // What the notary wrote down before it was sent home: the same dates as in the Secret.
+        {
+          patch: "console/certificate/console-tls",
+          merge: {
+            status: {
+              notBefore: LAST_WINTER,
+              notAfter: MIDNIGHT,
+              renewalTime: "2026-02-26T00:00:00Z",
+            },
+          },
+        },
       ],
       symptoms: [
         { reach: HOUSE, status: 0 },
@@ -590,14 +601,7 @@ export const EXPIRED: Incident = {
             ],
           },
         },
-        // Renewed in time, on the disk. The process has read it at the start.
-        {
-          apply: tlsSecret(
-            "loaf-system",
-            "loaf-webhook-tls",
-            pem("loaf-operator.loaf-system.svc", OWN_CA, MIDNIGHT, SPRING),
-          ),
-        },
+        // Back at work, the notary renews it on the disk. The process has read it at the start.
         { patch: "cert-manager/deployment/cert-manager", merge: { spec: { replicas: 1 } } },
       ],
       settle: 90,
