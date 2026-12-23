@@ -136,7 +136,7 @@ describe("look", () => {
     open[30] = 0;
     expect(look([0, 1.5, -1], [0, 1.5, -5])).toBe(0x7fffffff);
     expect(rooms.reach(0, 1.5, -63, 0.5)).toBe(0x80000000);
-    expect(rooms.around([0, 1.5, -63])).toBe(0x80000000);
+    expect(rooms.around([0, 1.5, -63])).toBe(0xe0000000);
   });
 });
 
@@ -173,6 +173,17 @@ describe("set", () => {
   });
 });
 
+describe("home of a light", () => {
+  it("is both sides of a doorway, not the vent above it", () => {
+    const { rooms } = plan(
+      [room(-10, 10, 1, 10), room(-10, 10, -10, -1), room(-10, 10, -1, 1, 3.2, 4)],
+      [door(0, 1, -1, 1, -1, 1)],
+    );
+    expect(rooms.reach(0, 2.95, 0, 0.5)).toBe(0b011);
+    expect(rooms.reach(0, 3.5, 0, 0.1)).toBe(0b100);
+  });
+});
+
 describe("reflect", () => {
   const mirror = { height: 0, min: [-5, -5], max: [5, 5] } as const;
   const eye: Vec = [0, 2, 4];
@@ -192,6 +203,22 @@ describe("reflect", () => {
     expect(rooms.reflect(mirrored, eye, seen, mirror)).toBe(0b11);
     open[0] = 0;
     expect(rooms.reflect(mirrored, eye, seen, mirror)).toBe(0b01);
+  });
+
+  it("counts the floor of a deep doorway to both rooms", () => {
+    // The gap between the rooms is 2 m deep, and all of the floor in view lies in it.
+    const { rooms, open } = plan(
+      [room(-10, 10, 1, 10), room(-10, 10, -10, -1)],
+      [door(0, 1, -1, 1, -1, 1)],
+    );
+    const at: Vec = [0, 1.5, 1.1];
+    const down = view(at, [0, 0, 0.1], 0.3);
+    const whole = { height: 0, min: [-20, -20], max: [20, 20] } as const;
+    const seen = rooms.look(down, at);
+    const mirrorView = multiply(mat4(), down, flip);
+    expect(rooms.reflect(mirrorView, at, seen, whole)).toBe(0b11);
+    open[0] = 0;
+    expect(rooms.reflect(mirrorView, at, 0b01, whole)).toBe(0b01);
   });
 
   it("answers 0 for a mirror in no seen room", () => {
@@ -248,12 +275,12 @@ describe("lights", () => {
     expect([...out]).toEqual([1, 1, 1, 1, 0, 0, 1]);
   });
 
-  it("finds the rooms one open portal around a point", () => {
+  it("finds the rooms up to two portals around a point, shut or not", () => {
     const { rooms, open } = row();
-    expect(rooms.around([0, 1.5, 5])).toBe(0b011);
+    expect(rooms.around([0, 1.5, 5])).toBe(0b111);
     expect(rooms.around([0, 1.5, -5])).toBe(0b111);
     expect(rooms.around([0, 1.5, 50])).toBe(ALL_ROOMS);
     open[0] = 0;
-    expect(rooms.around([0, 1.5, 5])).toBe(0b001);
+    expect(rooms.around([0, 1.5, 5])).toBe(0b111);
   });
 });

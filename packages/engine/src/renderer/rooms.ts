@@ -64,9 +64,15 @@ export function createRooms() {
     return mask;
   };
 
-  /** The rooms of a thing that may be let into a wall or a ceiling. */
-  const home = (x: number, y: number, z: number): number =>
-    holding(x, y, z, 0) || holding(x, y, z, SLACK);
+  /** The rooms of a thing that may be let into a wall or a ceiling, or be in a doorway. */
+  const home = (x: number, y: number, z: number): number => {
+    let mask = holding(x, y, z, 0);
+    if (mask) return mask;
+    for (let p = 0; p < open.length; p++) {
+      if (holds(gaps, p * 6, x, y, z, 0)) mask |= (1 << sides[p * 2]!) | (1 << sides[p * 2 + 1]!);
+    }
+    return mask || holding(x, y, z, SLACK);
+  };
 
   const corners = new Float64Array(8 * 3); // clip x, y, w
   const widen = (x: number, y: number, w: number): void => {
@@ -173,6 +179,17 @@ export function createRooms() {
       }
     }
     return found >>> 0;
+  };
+
+  /** The mirror's part of a box's floor into `patch`. */
+  const footprint = (box: Float64Array, o: number, { height, min, max }: Mirror): boolean => {
+    if (height < box[o + 1]! - SLACK || height > box[o + 4]!) return false;
+    patch[0] = Math.max(box[o]!, min[0]);
+    patch[2] = Math.max(box[o + 2]!, min[1]);
+    patch[3] = Math.min(box[o + 3]!, max[0]);
+    patch[5] = Math.min(box[o + 5]!, max[1]);
+    patch[1] = patch[4] = height;
+    return patch[0] <= patch[3] && patch[2] <= patch[5];
   };
 
   const reach = (x: number, y: number, z: number, range: number): number => {
@@ -282,19 +299,19 @@ export function createRooms() {
     ): number {
       if (!count || seen === ALL_ROOMS) return ALL_ROOMS;
       found = 0;
-      const { height, min, max } = mirror;
       from.set(eye);
-      from[1] = 2 * height - eye[1]!;
-      for (let r = 0, o = 0; r < count; r++, o += 6) {
-        if (!(seen & (1 << r))) continue;
-        if (height < boxes[o + 1]! - SLACK || height > boxes[o + 4]!) continue;
-        patch[0] = Math.max(boxes[o]!, min[0]);
-        patch[2] = Math.max(boxes[o + 2]!, min[1]);
-        patch[3] = Math.min(boxes[o + 3]!, max[0]);
-        patch[5] = Math.min(boxes[o + 5]!, max[1]);
-        if (patch[0] > patch[3] || patch[2] > patch[5]) continue;
-        patch[1] = patch[4] = height;
-        pass(mirrored, patch, 0, r, -1, -1, 1, 1);
+      from[1] = 2 * mirror.height - eye[1]!;
+      for (let r = 0; r < count; r++) {
+        if (seen & (1 << r) && footprint(boxes, r * 6, mirror))
+          pass(mirrored, patch, 0, r, -1, -1, 1, 1);
+      }
+      // The floor within a deep doorway lies in neither room and mirrors both.
+      for (let p = 0; p < open.length; p++) {
+        const a = sides[p * 2]!;
+        const b = sides[p * 2 + 1]!;
+        if (!(seen & ((1 << a) | (1 << b))) || !footprint(gaps, p * 6, mirror)) continue;
+        if (open[p] || seen & (1 << a)) pass(mirrored, patch, 0, a, -1, -1, 1, 1);
+        if (open[p] || seen & (1 << b)) pass(mirrored, patch, 0, b, -1, -1, 1, 1);
       }
       return walk(mirrored);
     },
@@ -322,15 +339,19 @@ export function createRooms() {
       return lit;
     },
 
-    /** The rooms holding a point and those one open portal away. ALL_ROOMS outside. */
+    /**
+     * What a probe captured at a point may show: its rooms and those up to two portals away, shut or
+     * not, as a door that moves is not in the capture. ALL_ROOMS outside.
+     */
     around(point: ArrayLike<number>): number {
-      const here = home(point[0]!, point[1]!, point[2]!);
-      if (!here) return ALL_ROOMS;
-      let mask = here;
-      for (let p = 0; p < open.length; p++) {
-        const a = 1 << sides[p * 2]!;
-        const b = 1 << sides[p * 2 + 1]!;
-        if (open[p] && here & (a | b)) mask |= a | b;
+      let mask = home(point[0]!, point[1]!, point[2]!);
+      if (!mask) return ALL_ROOMS;
+      for (let step = 0; step < 2; step++) {
+        const here = mask;
+        for (let p = 0; p < open.length; p++) {
+          const both = (1 << sides[p * 2]!) | (1 << sides[p * 2 + 1]!);
+          if (here & both) mask |= both;
+        }
       }
       return mask >>> 0;
     },

@@ -145,7 +145,7 @@ fn glow(in: Ray) -> vec3f {
     // Faint and wide, down to nothing at the quad's edge.
     skirt = 0.12 * exp(-0.3 * x * x) * saturate(1.0 - x * x / (SPREAD * SPREAD));
     // A line widened to the minimum is dimmed as much, so far is never brighter than near.
-    strength = in.across.y / width * dust(in.world, view_distance(in.clip.z));
+    strength = in.across.y / width * dust(in.world, distance(g.camera, in.world));
   }
   // Where the core is bright it burns towards white; the skirt keeps the colour.
   let peak = max(color.r, max(color.g, color.b));

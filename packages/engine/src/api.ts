@@ -84,7 +84,7 @@ export interface BatchDesc {
 
 /**
  * A polished horizontal floor that shows a mirror image of the scene, blurred by its roughness.
- * It takes the place of screen-space reflections within its bounds. Tier `low` leaves it to the probes.
+ * Glass and particles are not in the image. It takes the place of screen-space reflections within its bounds. Tier `low` leaves it to the probes.
  */
 export interface Mirror {
   height: number;

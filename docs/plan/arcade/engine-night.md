@@ -36,3 +36,34 @@ Cost table: draws, texels, reads per pixel for each tier; estimate against 8.3 m
 engine-day works in the same package at the same time: you own new files `mirror.ts`, `rooms.ts`, `beams.ts`
 and changes in `cull.ts` and `lightgrid.ts`; keep edits to `scene.ts`, `opaque.wgsl` and `common.wgsl`
 small, merge often. Test scene: `apps/heist`, stills `atrium` and `turret`.
+
+## Result
+
+N1 to N3 are done: `rooms.ts` (portal walk), `sight.ts` (what a frame needs), `mirror.ts`, `beams.ts`.
+
+For the game:
+
+- `setRooms(rooms, portals)` takes the museum's lists as they are. Give every fixed batch its `room`, leave it out for
+  `ANY_ROOM` and for whatever moves. Write 0 into `open` only once a door is wholly shut; glass always stays 1.
+- `setMirror({ height: 0, min, max })` over the whole ground floor. Polished marble needs a roughness of 0.1 to 0.2;
+  the image blurs with roughness and distance. Glass and particles are not in it.
+- Beams: radius 0.004 to 0.006, colour about [14, 0.5, 0.3]. Start a sight in front of its lens, not in the camera.
+- Mark strobes and headlights `castsShadow`: a moving light without a shadow shines through walls. Up to 24 lights
+  get one. Keep small LEDs without shadows at a range below 1.5 m.
+- `stats.rooms` and `stats.lamps` count what is drawn. From the middle of the atrium most rooms are in view, from the
+  corridor with its doors shut one room and 9 of 54 lamps.
+
+Extra cost over the engine as it was, at an output of 1440p:
+
+|                     | low      | medium                  | high                    |
+| ------------------- | -------- | ----------------------- | ----------------------- |
+| mirror image        | none     | 640 x 360, 3 MB         | 1280 x 720, 14 MB       |
+| its draws           | 0        | 2, one more with beams  | 2, one more with beams  |
+| texels shaded, blur | 0        | 0.23 M + 0.08 M x 5     | 0.92 M + 0.31 M x 5     |
+| reads on the floor  | 0        | 2 smooth, 5 blurred     | 2 smooth, 5 blurred     |
+| saved there         | nothing  | the reflection ray      | the reflection ray      |
+| beams               | one draw | one draw                | one draw                |
+| rooms, CPU          | 0.05 ms  | 0.05 to 0.1 ms with 256 lights | 0.05 to 0.1 ms   |
+
+The mirror shades a quarter of the picture's pixels once, with one shadow tap per lamp: estimated at 0.5 ms of the
+8.3 ms on `high`, never measured on a real GPU. Off screen, the floor costs nothing.
