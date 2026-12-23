@@ -103,21 +103,21 @@ fn an_hour_needs_its_bell() {
 fn the_needle_holds_what_is_in_its_shadow_until_the_light_turns() {
     let mut world = start(1);
     run(&mut world, Input::default(), 60);
-    let hung = world.held.place(&VALLEY.held[2], 2);
+    let hung = world.held.pose(&VALLEY.held[2], 2).0;
     assert_eq!(hung, VALLEY.held[2].at, "in shade it hangs");
     let sallow = map::PLACES[5];
     let y = VALLEY.land.height(sallow.x, sallow.z) + 1.0;
     let p = Vec3::new(sallow.x, y, sallow.z);
     assert!(
-        !world.light.lit(&VALLEY, p, None),
+        !world.light.lit(&VALLEY, p, &[]),
         "the Quarter lies in the shadow"
     );
-    assert!(world.light.lit(&VALLEY, p, Some(p)), "a lamp wakes it");
+    assert!(world.light.lit(&VALLEY, p, &[p]), "a lamp wakes it");
     world.flags.set(Hour::Noon.flag(), true);
     world.command(&VALLEY, Command::TurnTo(Hour::Noon));
     run(&mut world, Input::default(), 400);
     assert!(
-        world.held.place(&VALLEY.held[2], 2).y < hung.y - 1.0,
+        world.held.pose(&VALLEY.held[2], 2).0.y < hung.y - 1.0,
         "in the light it falls"
     );
 }
@@ -130,7 +130,6 @@ fn a_save_brings_everything_back() {
         &mut world,
         Input {
             y: 127,
-            buttons: button::LAMP,
             ..Input::default()
         },
         200,
@@ -142,4 +141,26 @@ fn a_save_brings_everything_back() {
     let back = World::read(None, &mut Reader(&buf[..n])).expect("reads");
     assert_eq!((back.hero.pos, back.flags), (world.hero.pos, world.flags));
     assert!(World::read(None, &mut Reader(&[1, 2, 3])).is_none());
+}
+
+#[test]
+fn a_bot_crosses_the_valley() {
+    use longshadow::hero::bot::head_for;
+    // Up to the Needle, down into the Quarter, from the coast home, and through the lake.
+    for (from, to) in [(0, 1), (1, 5), (7, 0), (0, 3)] {
+        let mut world = start(from);
+        for tool in 0..3 {
+            world.command(&VALLEY, Command::SetFlag(longshadow::flags::TOOLS + tool));
+        }
+        let goal = map::PLACES[to];
+        let there = (1..60 * 420).any(|tick| {
+            let mut inputs = [Input::default(); MAX_SEATS];
+            inputs[0] = head_for(&world.hero, &VALLEY, goal.x, goal.z, tick);
+            world.step(&VALLEY, &Turn::new(tick, &inputs));
+            let p = world.hero.pos;
+            assert!(p.is_finite());
+            (p.x - goal.x).hypot(p.z - goal.z) < goal.flat
+        });
+        assert!(there, "{from} to {}: {:?}", goal.name, world.hero);
+    }
 }

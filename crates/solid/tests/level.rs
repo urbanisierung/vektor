@@ -438,3 +438,29 @@ fn a_field_answers_like_a_level() {
             .is_none()
     );
 }
+
+#[test]
+fn moving_solids_count_like_the_others() {
+    let mut rng = Lcg(77);
+    let all = boxes(&mut rng, 40, 8.0);
+    let whole = Level::<40>::new(&all);
+    let part = Level::<40>::new(&all[..30]);
+    let mixed = part.shapes().with(&all[30..]);
+    for _ in 0..2000 {
+        let (from, dir) = (rng.vec(12.0), rng.dir());
+        assert_eq!(
+            whole.ray(from, dir, 20.0, shut),
+            mixed.ray(from, dir, 20.0, shut)
+        );
+        let body = capsule(from, 0.5, 0.3);
+        assert_eq!(
+            whole.sweep(&body, dir * 5.0, shut),
+            mixed.sweep(&body, dir * 5.0, shut)
+        );
+        assert_eq!(whole.overlap(&body, shut), mixed.overlap(&body, shut));
+        assert_eq!(
+            whole.slide(&body, dir * 5.0, DT, shut),
+            mixed.slide(&body, dir * 5.0, DT, shut)
+        );
+    }
+}

@@ -32,3 +32,14 @@ A thing may ask for a flag, set a flag, and drive another. Held things are solid
 
 Third person; never inside a wall, never jumps, leaves room when running and gliding, frames lock-on fights, looks up when she climbs, shakes little. Gamepad and
 touch give it angles as the mouse does.
+
+## What the others can use (after H1)
+
+- Every step gets a `Now` (`now.rs`): `lit(p)` with all lamps, `shapes()` walls and near held things for sweeps, `feel(from, dir, max)` the first wall,
+  held thing, boulder or ground with its normal, `flags`, `tick`. `Foes::step(&Now, &mut Hero)`; hurt her with `Hero::hurt(embers)`.
+- `Held::new(kind, at, size, time)` with `.yaw .travel .needs(flag) .sets(flag) .by(index)`: all are solid boxes round `at`; she stands on them, rides and climbs them.
+- The page reads turn and place of held things (`Thing.turn`, a quaternion; `thingMatrix` in `places/index.ts`), and of Tam the smoothed
+  normal, bank and bits. All numbers of `Act`, `CueKind`, `UseKind` and `HeldKind` are fixed now, also those of H2 and H3.
+- `cargo run --release -p longshadow --example cross [from] [to]`: a plain bot goes from place to place, all 56 ways in 3 s. `TRACE=1`, `JOLTS=1` print more.
+- She climbs about 20 m with one breath (steep walls), steps up 45 cm, jumps 1.1 m high, vaults 1.35 m, glides 9.5 m/s sinking 1.6. Falls hurt from 7 m.
+  A ledge for the feet needs 10 cm.

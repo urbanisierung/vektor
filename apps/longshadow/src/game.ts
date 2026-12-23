@@ -18,6 +18,8 @@ const KEYS: Readonly<Record<string, number>> = {
   KeyE: Button.use,
   KeyF: Button.lamp,
   KeyR: Button.parasol,
+  ControlLeft: Button.dodge,
+  KeyC: Button.dodge,
 };
 
 /** Puts the parts together. The menu, the display and the sound come with the `play` session. */
@@ -38,6 +40,8 @@ export async function create(
   const look = createLook(canvas, (locked) => (session.paused = !locked && !still), 1.2);
   const camera = createCamera(engine.camera, valley);
   const down = new Set<string>();
+  // Until the story hands them out.
+  for (let tool = 0; tool < 3; tool++) valley.command(CommandKind.setFlag, Flag.TOOLS + tool);
   if (!still) {
     // Until there is a menu: every hour is free, keys 1 to 6 turn the light.
     canvas.addEventListener("click", () => look.lock());
@@ -58,7 +62,8 @@ export async function create(
       out.y = Number(down.has("KeyW")) - Number(down.has("KeyS"));
       out.buttons = 0;
       for (const code in KEYS) if (down.has(code)) out.buttons |= KEYS[code]!;
-      out.yaw = look.yaw;
+      // Locked on to somebody, the camera leads.
+      out.yaw = camera.yaw;
       out.pitch = look.pitch;
     },
     update({ dt, time }) {

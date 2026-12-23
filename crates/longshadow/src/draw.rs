@@ -3,16 +3,17 @@
 
 use crate::{Valley, World, flags::COUNT, foes::MAX_FOES, held::MAX_HELD, hero::BREATH};
 use alloc::boxed::Box;
-use netplay::{Host, Input, View, solid::Solid};
+use netplay::{Host, Input, View, glam::Vec3, solid::Solid};
 
-/// Feet xyz, yaw, velocity xyz, `Act`, seconds in it, breath 0..1, embers, lamp, 4 spare.
-pub const HERO: usize = 16;
+/// Feet xyz, yaw, velocity xyz, `Act`, seconds in it, breath 0..1, embers, lamp, normal xyz, bank, bits (see `bits`),
+/// what `use` does and where xyz, the foe she is locked on to, charge, 1 spare.
+pub const HERO: usize = 24;
 /// Towards the sun xyz, how far it has turned 0..1.
 pub const LIGHT: usize = 4;
 /// `Kind`, feet xyz, yaw, act, seconds in it, health 0..1, held, 3 spare.
 pub const FOE: usize = 12;
-/// Position xyz, progress 0..1.
-pub const THING: usize = 4;
+/// Position xyz, progress 0..1, turn as a quaternion xyzw.
+pub const THING: usize = 8;
 
 fn turn(from: f32, to: f32, t: f32) -> f32 {
     use core::f32::consts::{PI, TAU};
@@ -26,7 +27,7 @@ fn turn(from: f32, to: f32, t: f32) -> f32 {
 }
 
 impl Host for World {
-    const ABI: u32 = 301;
+    const ABI: u32 = 302;
     const FLOATS: usize = HERO + LIGHT + MAX_FOES * FOE + MAX_HELD * THING;
     /// Hour it leaves, hour it goes to, 6 spare, a bit per held thing that is awake, the flags.
     const WORDS: usize = 8 + MAX_HELD / 32 + COUNT / 32;
@@ -46,9 +47,9 @@ impl Host for World {
         let (hero, rest) = floats.split_at_mut(HERO);
         let near = a.hero.pos.distance(b.hero.pos) < 3.0;
         let pos = if near {
-            a.hero.pos.lerp(b.hero.pos, t)
+            a.hero.shown().lerp(b.hero.shown(), t)
         } else {
-            b.hero.pos
+            b.hero.shown()
         };
         hero[..3].copy_from_slice(&pos.to_array());
         hero[3] = turn(a.hero.yaw, b.hero.yaw, t);
@@ -58,6 +59,11 @@ impl Host for World {
         hero[9] = b.hero.breath / BREATH;
         hero[10] = f32::from(b.hero.embers);
         hero[11] = f32::from(u8::from(b.hero.lamp_on));
+        let leans = a.hero.leans.lerp(b.hero.leans, t).normalize_or(Vec3::Y);
+        hero[12..15].copy_from_slice(&leans.to_array());
+        hero[15] = a.hero.bank + (b.hero.bank - a.hero.bank) * t;
+        hero[16] = f32::from(b.hero.bits());
+        hero[17..].copy_from_slice(&[0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0]);
 
         let (light, rest) = rest.split_at_mut(LIGHT);
         let sun = a.light.sun().lerp(b.light.sun(), t).normalize();
@@ -96,8 +102,9 @@ impl Host for World {
             .zip(&valley.held)
             .enumerate()
         {
-            let pos = a.held.place(thing, i).lerp(b.held.place(thing, i), t);
-            out[..3].copy_from_slice(&pos.to_array());
+            let ((from, turned), (to, turns)) = (a.held.pose(thing, i), b.held.pose(thing, i));
+            out[..3].copy_from_slice(&from.lerp(to, t).to_array());
+            out[4..].copy_from_slice(&turned.slerp(turns, t).to_array());
             out[3] = f32::from(b.held.progress[i]) / 65535.0;
             awake[i / 32] |= u32::from(b.held.awake[i]) << (i % 32);
         }

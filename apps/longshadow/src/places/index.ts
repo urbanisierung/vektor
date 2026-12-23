@@ -3,6 +3,7 @@ import {
   HELD_STRIDE,
   MAX_HELD,
   SolidKind,
+  Thing,
   THING_STRIDE,
   THINGS_AT,
   type Valley,
@@ -21,6 +22,25 @@ const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
 
 /** Whether a place (`Solid.room`, the index in `Place`) still has the plain look. */
 const plain = (_place: number): boolean => true;
+
+/** Writes place and turn of a held thing as a matrix. */
+export function thingMatrix(out: Float32Array, o: number, floats: Float32Array, at: number): void {
+  const x = floats[at + Thing.turn]!;
+  const y = floats[at + Thing.turn + 1]!;
+  const z = floats[at + Thing.turn + 2]!;
+  const w = floats[at + Thing.turn + 3]!;
+  out[o] = 1 - 2 * (y * y + z * z);
+  out[o + 1] = 2 * (x * y + z * w);
+  out[o + 2] = 2 * (x * z - y * w);
+  out[o + 4] = 2 * (x * y - z * w);
+  out[o + 5] = 1 - 2 * (x * x + z * z);
+  out[o + 6] = 2 * (y * z + x * w);
+  out[o + 8] = 2 * (x * z + y * w);
+  out[o + 9] = 2 * (y * z - x * w);
+  out[o + 10] = 1 - 2 * (x * x + y * y);
+  for (let c = 0; c < 3; c++) out[o + 12 + c] = floats[at + c]!;
+  out[o + 15] = 1;
+}
 
 /** What is built, and the held things. */
 export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
@@ -43,19 +63,13 @@ export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
   const material = engine.addMaterial({ baseColor: [0.36, 0.4, 0.45], roughness: 0.6 });
   const mesh = engine.addMesh(box.build(30));
   const instances = Uint32Array.from({ length: count }, (_, i) => i);
-  for (let i = 0; i < count; i++) {
-    const at = i * HELD_STRIDE;
-    const yaw = valley.held[at + 4]!;
-    const size = 2 * valley.held[at + 5]!;
-    const [s, c] = [Math.sin(yaw) * size, Math.cos(yaw) * size];
-    matrices.set([c, 0, -s, 0, 0, size, 0, 0, s, 0, c, 0, 0, 0, 0, 1], i * 16);
-  }
   engine.addBatch({ mesh, material, transforms: moving, instances });
   return {
     update() {
       for (let i = 0; i < count; i++) {
-        const at = THINGS_AT + i * THING_STRIDE;
-        for (let c = 0; c < 3; c++) matrices[i * 16 + 12 + c] = sim.floats[at + c]!;
+        thingMatrix(matrices, i * 16, sim.floats, THINGS_AT + i * THING_STRIDE);
+        for (let c = 0; c < 12; c++)
+          matrices[i * 16 + c]! *= valley.held[i * HELD_STRIDE + 5 + (c >> 2)]!;
       }
       moving.write(matrices);
     },
