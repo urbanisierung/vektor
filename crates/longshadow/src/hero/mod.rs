@@ -743,7 +743,8 @@ impl Hero {
                 .max(now.valley.land.height(self.pos.x, self.pos.z));
             return;
         }
-        let Some(floor) = self.floor(now).filter(|f| f.y >= self.pos.y - 0.005) else {
+        // Slack: coming down gently she rests a little over what carries her, and would hang there.
+        let Some(floor) = self.floor(now).filter(|f| f.y >= self.pos.y - 0.02) else {
             return;
         };
         self.lag.y = (self.lag.y + self.pos.y - floor.y).clamp(-0.6, 0.6);
