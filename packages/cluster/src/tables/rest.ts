@@ -192,7 +192,10 @@ export const STORAGECLASS: Column[] = [
 const source = (o: Manifest): string =>
   [o["source"]?.component, o["source"]?.host].filter(Boolean).join(", ");
 export const EVENT: Column[] = [
-  col("Last Seen", (o, now) => age(o["lastTimestamp"] ?? o["eventTime"], now)),
+  col("Last Seen", (o, now) => {
+    const last = age(o["lastTimestamp"] ?? o["eventTime"], now);
+    return o["count"] > 1 ? `${last} (x${o["count"]} over ${age(o["firstTimestamp"], now)})` : last;
+  }),
   col("Type", (o) => o["type"]),
   col("Reason", (o) => o["reason"]),
   col("Object", (o) => `${o["involvedObject"].kind.toLowerCase()}/${o["involvedObject"].name}`),

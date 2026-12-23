@@ -38,11 +38,15 @@ export class Recorder {
     // Long forgotten.
     if (store.past.old(about, store.now)) return;
     const time = iso(store.now);
-    const id = [uidOf(about), type, reason, message, source.host, field].join("|");
+    // Each refused try has a pod name of its own; it is still the same complaint.
+    const same = message
+      .replace(/\b(pods? )"[^"]*"/, "$1")
+      .replace(/, used: .*?(?=, limited:)/, "");
+    const id = [uidOf(about), type, reason, same, source.host, field].join("|");
     const old = this.known.get(id);
     const before = old && store.at("event", old);
     if (before) {
-      store.update({ ...before, count: before["count"] + 1, lastTimestamp: time });
+      store.update({ ...before, message, count: before["count"] + 1, lastTimestamp: time });
       return;
     }
     const namespace = about.metadata.namespace ?? "default";

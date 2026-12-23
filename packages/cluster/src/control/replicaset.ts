@@ -67,15 +67,16 @@ export function replicaSet(core: Core): Controller {
         (c: Json) => c.type === "ReplicaFailure",
       );
       // Until the next pod that the API server takes.
+      // The first refusal stays written: a new pod name on each try would wake this controller again.
       const failure =
         why !== undefined
-          ? {
+          ? (before ?? {
               type: "ReplicaFailure",
               status: "True",
-              lastTransitionTime: before?.lastTransitionTime ?? iso(store.now),
+              lastTransitionTime: iso(store.now),
               reason: "FailedCreate",
               message: why,
-            }
+            })
           : pods.length < replicas
             ? before
             : undefined;

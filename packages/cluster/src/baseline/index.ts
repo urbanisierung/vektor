@@ -368,6 +368,7 @@ const system = new Space("kube-system")
   .deployment("metrics-server", {
     image: "registry.k8s.io/metrics-server/metrics-server:v0.8.1",
     port: 4443,
+    labels: { "k8s-app": "metrics-server" },
   });
 
 const cluster = (apiVersion: string, kind: string, name: string, rest: object): Manifest => ({
