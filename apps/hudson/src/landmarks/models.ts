@@ -33,6 +33,7 @@ import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
 import { ellisIsland } from "./ellis-island";
 import { governorsIsland } from "./governors-island";
+import { intrepid } from "./intrepid";
 
 export const MODELS: readonly Model[] = [
   brooklynBridge,
@@ -76,4 +77,5 @@ export const MODELS: readonly Model[] = [
   madisonSquareGarden,
   ellisIsland,
   governorsIsland,
+  intrepid,
 ];
