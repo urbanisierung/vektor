@@ -155,22 +155,23 @@ export function buildShell(build: Build, m: Materials): void {
   cheeks(build, m);
 }
 
+/** `s` 0..1 front to back, `t` as the headliner's. */
+const sparCover: Surface = (s, t) => {
+  const z = 0.06 + s * 0.24;
+  const [x, y] = headliner(z, t);
+  const side = Math.min(1, (0.13 - Math.abs(t - 0.5)) * 25);
+  const drop = LINING + 0.004 + 0.036 * Math.sin(Math.PI * s) ** 0.3 * Math.max(0, side);
+  return [x * (1 - drop * 0.3), y - drop, z];
+};
+
 /** The wing's root spar across the roof, in a padded cover that runs out into the headliner: welts, stitches, screws. */
 function spar(build: Build, m: Materials): void {
-  /** `s` 0..1 front to back, `t` as the headliner's. */
-  const cover: Surface = (s, t) => {
-    const z = 0.06 + s * 0.24;
-    const [x, y] = headliner(z, t);
-    const side = Math.min(1, (0.13 - Math.abs(t - 0.5)) * 25);
-    const drop = LINING + 0.004 + 0.036 * Math.sin(Math.PI * s) ** 0.3 * Math.max(0, side);
-    return [x * (1 - drop * 0.3), y - drop, z];
-  };
   const under = (s: number, t: number, by: number): V3 => {
-    const [x, y, z] = cover(s, t);
+    const [x, y, z] = sparCover(s, t);
     return [x * (1 - by * 0.3), y - by, z];
   };
   const across = steps(0.375, 0.625, 40);
-  build.skin(m.cloth).patch(cover, steps(0, 1, 12), steps(0.37, 0.63, 30), { inward: true });
+  build.skin(m.cloth).patch(sparCover, steps(0, 1, 12), steps(0.37, 0.63, 30), { inward: true });
   for (const s of [0.07, 0.93]) {
     build.mesh(m.vinyl).pipe(
       across.map((t) => under(s, t, 0.001)),

@@ -50,15 +50,17 @@ const hole =
   (p) =>
     (Math.hypot((p[0] - x) / ax, (p[1] - y) / ay) - 1) * Math.min(ax, ay);
 
+/** Outside every window's edge. */
+const open: Cut = (p) => {
+  let least = Infinity;
+  for (let i = 0; i < noWindows.length; i++) least = Math.min(least, noWindows[i]!(p));
+  return least - 0.02;
+};
+const outside: Cut = (p) => -BAND(p);
+
 export function buildBody(kit: Kit): void {
   const ss = steps(NOSE, TAIL, 88);
   const ts = steps(0, 1, 56);
-  const open: Cut = (p) => {
-    let least = Infinity;
-    for (let i = 0; i < noWindows.length; i++) least = Math.min(least, noWindows[i]!(p));
-    return least - 0.02;
-  };
-  const outside: Cut = (p) => -BAND(p);
   const once = held(hull);
   const shell = (paint: Parameters<Kit["skin"]>[0], ...keep: Cut[]): void => {
     patchKept(kit.skin(paint), once, ss, ts, [open, ...keep], { uv });
