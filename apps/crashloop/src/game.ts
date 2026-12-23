@@ -118,6 +118,7 @@ export async function create(
   const dot = el("div", "dot");
   const label = createLabel();
   root.append(dot, label.element);
+  root.classList.add("in-menu");
   let paused = true;
   /** At a terminal, or on the way to it. */
   let atScreen = false;
@@ -145,6 +146,7 @@ export async function create(
   };
   const pause = (value: boolean): void => {
     paused = session.paused = value;
+    root.classList.toggle("in-menu", value);
     cluster.pause(value);
     sound.pause(value);
     if (value) menu.show();

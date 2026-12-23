@@ -9,6 +9,17 @@ export interface Cause {
   reason?: string;
 }
 
+export const show = (value: unknown): string => JSON.stringify(value);
+export const wrong = (field: string, value: unknown, why: string): Cause => ({
+  field,
+  message: `Invalid value: ${show(value)}: ${why}`,
+});
+export const required = (field: string, why = ""): Cause => ({
+  field,
+  message: `Required value${why && `: ${why}`}`,
+  reason: "FieldValueRequired",
+});
+
 export class StatusError extends ApiError {
   readonly details: Json;
   constructor(code: number, reason: string, message: string, details?: Json) {
@@ -48,6 +59,9 @@ export const forbidden = (kind: Kind, name: string, why: string): StatusError =>
   );
 export const badRequest = (message: string): StatusError =>
   new StatusError(400, "BadRequest", message);
+
+export const patchOptions = (field: string, why: string): StatusError =>
+  new StatusError(422, "Invalid", `PatchOptions.meta.k8s.io "" is invalid: ${field}: ${why}`);
 
 export function invalid(kind: Kind, name: string, causes: readonly Cause[]): StatusError {
   const texts = causes.map((c) => `${c.field}: ${c.message}`);

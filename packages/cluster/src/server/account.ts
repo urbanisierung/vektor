@@ -64,7 +64,9 @@ export function accountApi(objects: Objects, namespace: string, account: string)
       const old = store.get(kind.singular, at, name);
       if (!old) throw notFound(kind, name);
       const next: Manifest = mergePatch(clone(old), merge);
-      objects.replace(next);
+      // Only the status: that goes to /status, which webhooks of the object do not see.
+      const only = Object.keys(merge).join() === "status" && kind.subresources.includes("status");
+      objects.replace(next, only ? { subresource: "status" } : {});
       // Operators write what they have seen, in the same breath.
       const status = next["status"];
       const now = store.get(kind.singular, at, name);

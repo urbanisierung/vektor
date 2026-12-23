@@ -4,7 +4,8 @@ import { matches } from "../store/selectors";
 import { cronError, knownZone } from "../control/schedule";
 import { equal, type Json } from "../util/json";
 import { quantity } from "../util/quantity";
-import type { Cause } from "./errors";
+import { type Cause, required, show, wrong } from "./errors";
+import { definition, hooks } from "./validate-api";
 
 const SUBDOMAIN = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/;
 const LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
@@ -13,17 +14,6 @@ const SUBDOMAIN_TEXT =
 const LABEL_TEXT =
   "a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')";
 const FREE_NAMES = /^(ClusterRole|ClusterRoleBinding|Role|RoleBinding)$/;
-
-const show = (value: unknown): string => JSON.stringify(value);
-const wrong = (field: string, value: unknown, why: string): Cause => ({
-  field,
-  message: `Invalid value: ${show(value)}: ${why}`,
-});
-const required = (field: string, why = ""): Cause => ({
-  field,
-  message: `Required value${why && `: ${why}`}`,
-  reason: "FieldValueRequired",
-});
 
 const POD_UPDATE =
   "pod updates may not change fields other than `spec.containers[*].image`,`spec.initContainers[*].image`,`spec.activeDeadlineSeconds`,`spec.tolerations` (only additions to existing tolerations),`spec.terminationGracePeriodSeconds` (allow it to be set to 1 if it was previously negative)";
@@ -42,6 +32,16 @@ export function validate(object: Manifest, old?: Manifest): Cause[] {
   for (const [key, value] of Object.entries(object.metadata.annotations ?? {}))
     annotated += key.length + String(value).length;
   if (annotated > MOST_ANNOTATIONS) errors.push(long("metadata.annotations", MOST_ANNOTATIONS));
+  const held = (old?.metadata["finalizers"] ?? []) as string[];
+  const added = ((object.metadata["finalizers"] ?? []) as string[]).filter(
+    (f) => !held.includes(f),
+  );
+  if (old?.metadata["deletionTimestamp"] && added.length)
+    errors.push({
+      field: "metadata.finalizers",
+      message: `Forbidden: no new finalizers can be added if the object is being deleted, found new finalizers []string{${added.map(show).join(", ")}}`,
+      reason: "FieldValueForbidden",
+    });
   errors.push(...(KINDS[object.kind]?.(object["spec"], old?.["spec"], object, old) ?? []));
   return errors;
 }
@@ -196,6 +196,9 @@ const KINDS: Record<string, (spec: Json, old: Json, o: Manifest, before?: Manife
   },
   Secret: (_spec, _old, o, before) => fixedData(o, before),
   ConfigMap: (_spec, _old, o, before) => fixedData(o, before),
+  CustomResourceDefinition: (spec, _old, o) => definition(spec, o),
+  ValidatingWebhookConfiguration: (_spec, _old, o) => hooks(o),
+  MutatingWebhookConfiguration: (_spec, _old, o) => hooks(o),
   RoleBinding: fixedRole,
   ClusterRoleBinding: fixedRole,
 };

@@ -53,8 +53,16 @@ export class Loop {
     due: Map<string, number>;
   }[];
 
-  constructor(store: Store, controllers: readonly Controller[]) {
+  private readonly works: (controller: string) => boolean;
+
+  /** `works`: whether the program that runs this controller does. Until it does, the keys wait. */
+  constructor(
+    store: Store,
+    controllers: readonly Controller[],
+    works: (controller: string) => boolean = () => true,
+  ) {
     this.store = store;
+    this.works = works;
     this.entries = controllers.map((controller) => ({
       controller,
       queue: new Set(),
@@ -69,7 +77,9 @@ export class Loop {
   /** Until all are content. */
   run(): void {
     const { now } = this.store;
-    for (const { queue, due } of this.entries)
+    const entries = this.entries.filter(({ controller }) => this.works(controller.name));
+    if (entries.length === 0) return;
+    for (const { queue, due } of entries)
       for (const [key, at] of due)
         if (at <= now) {
           due.delete(key);
@@ -77,7 +87,7 @@ export class Loop {
         }
     for (let round = 0; round < ROUNDS; round++) {
       let idle = true;
-      for (const { controller, queue, due } of this.entries) {
+      for (const { controller, queue, due } of entries) {
         if (queue.size === 0) continue;
         idle = false;
         const keys = [...queue];

@@ -1,16 +1,18 @@
 /** One container of a pod over all its restarts: pull, configure, start, probe, crash, wait, again. */
-import type { App, Output } from "../api";
-import type { Recorder } from "../control/events";
+import type { App, Manifest, Output } from "../api";
 import type { Store } from "../store/store";
 import type { Json } from "../util/json";
 import { quantity } from "../util/quantity";
 import { hash } from "../util/random";
 import { iso } from "../util/time";
 import { environment, expandAll } from "./env";
-import { type Image, type Images, parseImage } from "./images";
+import type { Host } from "./host";
+import { type Image, isOwn, parseImage } from "./images";
 import type { Log } from "./logs";
 import { Probe, type Target } from "./probe";
+import type { Notes } from "./journal";
 import { Process, type World } from "./process";
+import type { Pull } from "./pull";
 import type { Volume } from "./volumes";
 
 /** Shorter than in Kubernetes, where it goes up to five minutes. */
@@ -18,21 +20,30 @@ export const MOST_BACKOFF = 60;
 /** After so many good seconds the next crash is a first one again. */
 const FORGIVEN = 120;
 const RETRY = 5;
+/** Until then the cluster has been running for long: our own images are on the nodes. */
+const BOOT = 30;
 const MIB = 2 ** 20;
 
 /** What a container shares with the others of its pod. */
 export interface Surroundings {
   store: Store;
-  events: Recorder;
-  images: Images;
+  events: Notes;
+  /** Why the image cannot be pulled for this pod. */
+  pull(image: string): Pull;
   /** Of the node: pulled before. */
   cached: Set<string>;
   node: string;
   world: World;
   volumes: ReadonlyMap<string, Volume>;
   target(slot: Slot): Target;
-  /** The files of the node below `path`, for a hostPath volume; undefined when there are none. */
-  hostFiles?(path: string): Record<string, string> | undefined;
+  /** The machine, for hostPath volumes. */
+  host: Host;
+  /** Whether the API server takes what the kubelet writes. */
+  online(): boolean;
+  /** Writes the status of the pod. */
+  report(pod: Manifest, status: Json): Manifest;
+  /** The pod has ended, and nobody waits for it any more. */
+  gone(pod: Manifest): void;
   /** `command`: that of the pod, in place of the image's own. */
   appOf(image: Image, command: readonly string[] | undefined): App;
   /** Whether the container has this program. */
@@ -87,7 +98,12 @@ export class Slot {
     return this.init && this.spec.restartPolicy === "Always";
   }
 
-  private event(type: "normal" | "warning", reason: string, message: string): void {
+  private event(
+    type: "normal" | "warning",
+    reason: string,
+    message: string,
+    detail = this.id,
+  ): void {
     const { events, world, node } = this.around;
     const list = this.ephemeral
       ? "ephemeralContainers"
@@ -95,7 +111,7 @@ export class Slot {
         ? "initContainers"
         : "containers";
     const field = `spec.${list}{${this.spec.name}}`;
-    events[type](world.pod(), reason, message, { component: "kubelet", host: node }, field);
+    events[type](world.pod(), reason, message, { component: "kubelet", host: node }, field, detail);
   }
 
   private wait(reason: string, message?: string): void {
@@ -114,15 +130,25 @@ export class Slot {
     else if (this.state.terminated && this.delay > 0) {
       const { name, namespace, uid } = this.around.world.pod().metadata;
       const id = `${this.spec.name} pod=${name}_${namespace}(${String(uid)})`;
-      this.wait("CrashLoopBackOff", `back-off ${this.delay}s restarting failed container=${id}`);
+      const text = `back-off ${this.delay}s restarting failed container=${id}`;
+      this.wait("CrashLoopBackOff", text);
       this.event(
         "warning",
         "BackOff",
         `Back-off restarting failed container ${this.spec.name} in pod ${name}_${namespace}(${String(uid)})`,
+        text,
       );
     }
   }
 
+  /** It has been up for long when the game begins. */
+  warm(): void {
+    if (!this.process) return;
+    this.started = true;
+    this.ready = true;
+    this.dirty = true;
+    if (this.readiness) this.readiness.result = true;
+  }
   /** The application alone, as when no kubelet looks. */
   coast(): void {
     const { process } = this;
@@ -138,9 +164,10 @@ export class Slot {
 
   /** False while the image is not there. */
   private hasImage(): boolean {
-    const { images, cached } = this.around;
+    const { cached } = this.around;
     const { image, imagePullPolicy } = this.spec;
     if (this.pulled) return true;
+    if (this.now <= BOOT && isOwn(image)) cached.add(image);
     const here = cached.has(image);
     if (here && imagePullPolicy !== "Always") {
       this.event("normal", "Pulled", `Container image "${image}" already present on machine`);
@@ -155,7 +182,13 @@ export class Slot {
     }
     if (!this.pull || (this.pull.error && this.now >= this.pull.until)) {
       this.event("normal", "Pulling", `Pulling image "${image}"`);
-      const error = images.trouble(image);
+      const { error, missing } = this.around.pull(image);
+      if (missing.length)
+        this.event(
+          "warning",
+          "FailedToRetrieveImagePullSecret",
+          `Unable to retrieve some image pull secrets (${missing.join(", ")}); attempting to pull the image may not succeed.`,
+        );
       this.pull = {
         until: this.now + (here || error ? 1 : 1 + (hash(image) % 3)),
         backoff: this.pull?.backoff ?? 0,
@@ -164,7 +197,8 @@ export class Slot {
       return false;
     }
     if (this.pull.error) {
-      this.event("normal", "BackOff", `Back-off pulling image "${image}"`);
+      const text = `Back-off pulling image "${image}"`;
+      this.event("normal", "BackOff", text, text);
       this.event("warning", "Failed", "Error: ImagePullBackOff");
       this.wait(
         "ImagePullBackOff",
@@ -208,7 +242,7 @@ export class Slot {
       env = environment(store, pod, this.spec);
     } catch (error) {
       const { message } = error as Error;
-      this.event("warning", "Failed", `Error: ${message}`);
+      this.event("warning", "Failed", `Error: ${message}`, "CreateContainerConfigError");
       this.wait("CreateContainerConfigError", message);
       this.next = this.now + RETRY;
       return;
@@ -231,7 +265,7 @@ export class Slot {
     const program = command?.[0];
     if (program && !this.around.finds(process, program)) {
       const text = `failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${program}": ${program.includes("/") ? "stat " + program + ": no such file or directory" : "executable file not found in $PATH"}`;
-      this.event("warning", "Failed", `Error: ${text}: unknown`);
+      this.event("warning", "Failed", `Error: ${text}: unknown`, "RunContainerError");
       this.end(process, 128, "StartError", `${text}: unknown`);
       return;
     }
@@ -303,6 +337,7 @@ export class Slot {
   private end(process: Process, code: number, reason: string, message?: string): void {
     process.exitCode ??= code;
     process.output.close();
+    this.around.events.died(this.around.world.pod(), this.id ?? "", process.exitCode);
     this.previous = process.output;
     this.process = undefined;
     this.exitCode = code;

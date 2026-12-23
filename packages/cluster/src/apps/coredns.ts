@@ -28,6 +28,7 @@ const corefile = (c: Container): string => c.memory["file"] as string;
 
 export const coredns: App & { tags: readonly string[] } = {
   image: "coredns/coredns",
+  bare: true,
   tags: ["v1.14.0", "v1.13.1", "v1.12.4"],
   start(c) {
     const text = c.file(FILE) ?? ".:53 {\n    whoami\n    log\n}\n";

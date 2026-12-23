@@ -27,6 +27,11 @@ export function parseImage(image: string): Image {
   return { full: `${host}/${name}`, name, tag };
 }
 
+/** The hosts under which our own registry is known. */
+export const OWN_HOSTS = ["registry.hyperloaf.example", "registry.platform:5000"];
+export const isOwn = (image: string): boolean =>
+  OWN_HOSTS.some((host) => image.startsWith(`${host}/`));
+
 function imagesOf(manifests: readonly Manifest[]): string[] {
   return manifests.flatMap((m) => {
     const spec: Json = m["spec"];
@@ -61,6 +66,14 @@ export class Images {
     for (const app of apps)
       if (app.tags && ![...this.tags.keys()].some((full) => parseImage(full).name === app.image))
         for (const tag of app.tags) this.add(`docker.io/${app.image}:${tag}`);
+  }
+
+  /** Repository and tags, as our own registry lists them. */
+  catalog(): Map<string, string[]> {
+    const found = new Map<string, string[]>();
+    for (const [full, tags] of this.tags)
+      if (isOwn(full)) found.set(parseImage(full).name, [...tags]);
+    return found;
   }
 
   add(image: string): void {

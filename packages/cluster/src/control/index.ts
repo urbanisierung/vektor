@@ -1,6 +1,8 @@
 /** All controllers, in the order in which they get their turn. A new one goes into this list. */
+import { apiServices } from "./apiservice";
 import { cronJob } from "./cronjob";
 import { daemonSet } from "./daemonset";
+import { definitions } from "./definitions";
 import { deployment } from "./deployment";
 import { budgets } from "./disruption";
 import { edge } from "./edge";
@@ -21,6 +23,7 @@ const ALL: readonly ((core: Core) => Controller)[] = [
   namespaces,
   nodes,
   garbage,
+  definitions,
   volumes,
   cronJob,
   job,
@@ -31,6 +34,7 @@ const ALL: readonly ((core: Core) => Controller)[] = [
   autoscaler,
   scheduler,
   endpoints,
+  apiServices,
   edge,
   budgets,
   quotas,

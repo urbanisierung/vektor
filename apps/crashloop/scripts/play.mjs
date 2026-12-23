@@ -136,6 +136,7 @@ try {
   await page.locator("#hud .menu .play").waitFor({ timeout: 60_000 });
   // Shadows of lamps are drawn once, in the first frames. Without them the world stays black.
   await picture("menu");
+  check(!(await page.locator(".quest-layer").isVisible()), "the menu hides the display");
   await page.click("#hud .menu .play");
 
   // The desk is in front of the player; walk until the terminal can be used.

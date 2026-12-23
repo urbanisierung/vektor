@@ -31,7 +31,7 @@ export const small = (...manifests: Manifest[]): Cluster =>
 const config = (user: string, namespace: string): string => `apiVersion: v1
 kind: Config
 current-context: prod
-clusters: [{ name: prod, cluster: { server: "https://cluster" } }]
+clusters: [{ name: prod, cluster: { server: "https://api.hyperloaf.example:6443" } }]
 users: [{ name: you, user: { token: "${user}" } }]
 contexts: [{ name: prod, context: { cluster: prod, user: you, namespace: ${namespace} } }]
 `;

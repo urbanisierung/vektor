@@ -130,9 +130,8 @@ export const archiver: Tagged = {
       return;
     }
     const db = c.memory["db"] as Database;
-    let reply = db.query(
-      "insert into toasts (toaster_id, browning, result) values (1, 4, 'golden')",
-    );
+    // Confirms what is there; new rows come only from people.
+    let reply = db.query("update toasts set result = 'golden' where browning = 4");
     if (!isTrouble(reply)) reply = db.query("select count(*) from toasts");
     if (!isTrouble(reply)) {
       if (every(c, 60)) go(c, "INFO", "archived", { toasts: reply.rows[0]![0] });

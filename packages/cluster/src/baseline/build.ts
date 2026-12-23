@@ -1,6 +1,9 @@
 /** Short forms for the manifests of the baseline. */
 import type { Manifest } from "../api";
 
+/** Of the user "robot"; the truth about it is in the vault. */
+export const REGISTRY_PASSWORD = "winter-crumb-26";
+
 interface Workload {
   image: string;
   replicas?: number;
@@ -213,6 +216,23 @@ export class Space {
         },
       },
     });
+  }
+
+  /** A login for our own registry, taken over by all pods that run as one of these accounts. */
+  pulls(): this {
+    const auth = btoa(`robot:${REGISTRY_PASSWORD}`);
+    const login = { username: "robot", password: REGISTRY_PASSWORD, auth };
+    const config = JSON.stringify({ auths: { "registry.hyperloaf.example": login } });
+    this.secret("registry-pull", { ".dockerconfigjson": config }, "kubernetes.io/dockerconfigjson");
+    if (!this.manifests.some((m) => m.kind === "ServiceAccount" && m.metadata.name === "default"))
+      this.manifests.push({
+        apiVersion: "v1",
+        kind: "ServiceAccount",
+        metadata: { name: "default", namespace: this.name },
+      });
+    for (const m of this.manifests)
+      if (m.kind === "ServiceAccount") m["imagePullSecrets"] = [{ name: "registry-pull" }];
+    return this;
   }
 
   account(name: string): this {

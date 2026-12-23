@@ -15,6 +15,8 @@ export class Worker {
   pod: Manifest;
   readonly slots: Slot[];
   readonly ip: string;
+  /** From a file of the node: it runs without the API server. */
+  readonly fixed: boolean;
   private readonly around: Surroundings;
   private readonly disks: Disks;
   private readonly volumes: Map<string, Volume>;
@@ -35,6 +37,7 @@ export class Worker {
   ) {
     this.pod = pod;
     this.ip = ip;
+    this.fixed = pod.metadata.annotations?.["kubernetes.io/config.source"] === "file";
     this.disks = disks;
     this.volumes = new Map();
     this.around = around(this, this.volumes);
@@ -65,13 +68,14 @@ export class Worker {
     const { events, node } = this.around;
     const source = { component: "kubelet", host: node };
     events.warning(this.pod, "Evicted", message, source);
-    for (const { spec } of this.running)
+    for (const { spec, id } of this.running)
       events.normal(
         this.pod,
         "Killing",
         `Stopping container ${spec.name}`,
         source,
         `spec.containers{${spec.name}}`,
+        id,
       );
     this.evicted = message;
     this.disrupted = pressure;
@@ -124,7 +128,7 @@ export class Worker {
   }
 
   step(): void {
-    const { store } = this.around;
+    const { store, online } = this.around;
     const { now } = store;
     if (this.pod.metadata["deletionTimestamp"]) {
       this.leave();
@@ -135,7 +139,7 @@ export class Worker {
       return;
     }
     if (!this.mounted && now >= this.tryAt) this.mount();
-    if (this.refreshAt !== undefined && now >= this.refreshAt) this.refresh();
+    if (this.refreshAt !== undefined && now >= this.refreshAt && online()) this.refresh();
     if (this.mounted) this.work();
     if (this.dirty || this.slots.some((s) => s.dirty)) this.publish();
   }
@@ -160,8 +164,12 @@ export class Worker {
     for (const v of this.pod["spec"].volumes ?? []) {
       if (this.volumes.has(v.name)) continue;
       try {
-        const onHost = v.hostPath && this.around.hostFiles?.(v.hostPath.path);
-        this.volumes.set(v.name, onHost ? { disk: onHost } : mount(store, this.disks, this.pod, v));
+        this.volumes.set(
+          v.name,
+          v.hostPath
+            ? this.around.host.volume(v, this.disks.node(node))
+            : mount(store, this.disks, this.pod, v),
+        );
         const claim =
           v.persistentVolumeClaim &&
           store.get(
@@ -217,22 +225,24 @@ export class Worker {
     if (this.stopAt === undefined) {
       const grace = (this.pod.metadata["deletionGracePeriodSeconds"] as number | undefined) ?? 30;
       this.stopAt = store.now + Math.min(grace, 1 + (hash(uidOf(this.pod)) % 2));
-      for (const { spec } of this.running)
+      for (const { spec, id } of this.running)
         events.normal(
           this.pod,
           "Killing",
           `Stopping container ${spec.name}`,
           { component: "kubelet", host: node },
           `spec.containers{${spec.name}}`,
+          id,
         );
     }
     if (store.now < this.stopAt) return;
     this.close();
+    if (!this.fixed && !this.around.online()) return;
     if ((this.pod.metadata["finalizers"] as string[] | undefined)?.length) {
       if (this.slots.some((s) => s.dirty)) this.publish();
       return;
     }
-    store.remove(this.pod);
+    this.around.gone(this.pod);
   }
 
   close(): void {
@@ -254,7 +264,9 @@ export class Worker {
 
   private publish(): void {
     const { store, node } = this.around;
-    this.dirty = false;
+    // What it could not report it reports when somebody listens again.
+    this.dirty = !this.fixed && !this.around.online();
+    if (this.dirty) return;
     for (const s of this.slots) s.dirty = false;
     const inits = this.slots.filter((s) => s.init);
     const main = this.slots.filter((s) => !s.init && !s.ephemeral);
@@ -301,7 +313,7 @@ export class Worker {
         store.now,
       );
     const host = store.get("node", "", node)?.["status"]?.addresses?.[0]?.address;
-    this.pod = store.status(this.pod, {
+    this.pod = this.around.report(this.pod, {
       ...this.pod["status"],
       phase,
       conditions: conditions.map((c) => ({ lastProbeTime: null, ...c })),

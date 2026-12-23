@@ -1,5 +1,8 @@
 /** What the API server decides itself about a new object: addresses, priorities, the pod's token. */
+import { clone } from "../util/json";
 import type { Manifest } from "../api";
+import { schemaOf } from "../discovery/schemas";
+import { applyDefaults } from "./schema";
 import { withDefaults } from "../store/defaults";
 import type { Store } from "../store/store";
 import { DEFAULT_CLASS } from "../tables/rest";
@@ -9,6 +12,8 @@ const TOKEN_PATH = "/var/run/secrets/kubernetes.io/serviceaccount";
 
 export function complete(store: Store, object: Manifest, old?: Manifest): Manifest {
   const made = withDefaults(object, old);
+  const kind = store.kinds.of(made);
+  if (kind?.custom) applyDefaults(made, schemaOf(store, kind)?.[1]);
   const add = COMPLETE[made.kind];
   add?.(store, made, old);
   return made;
@@ -56,6 +61,9 @@ const COMPLETE: Record<string, (store: Store, o: Manifest, old?: Manifest) => vo
     const account = store.get("serviceaccount", o.metadata.namespace, spec.serviceAccountName);
     const mount = spec.automountServiceAccountToken ?? account?.["automountServiceAccountToken"];
     if (mount !== false) addToken(store, spec);
+    // As the ServiceAccount admission plugin does: only a pod without its own takes them over.
+    const pulls = account?.["imagePullSecrets"];
+    if (pulls?.length && !spec.imagePullSecrets?.length) spec.imagePullSecrets = clone(pulls);
     o["status"] = { phase: "Pending", qosClass: quality(spec), ...o["status"] };
   },
 };

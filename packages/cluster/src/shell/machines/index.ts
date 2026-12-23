@@ -1,10 +1,14 @@
 /** What each terminal in the building is: its greeting, its files, its programs. */
+import type { Cluster } from "../../api";
+import { planeOf } from "../../cluster";
 import type { Builtin } from "../types";
 import { psql, rabbitmqctl, redisCli } from "./data";
 import { git, REPO_FILES } from "./git";
 import { mv, scp } from "./transfer";
 import { k9s } from "./k9s";
-import { crictl, etcdctl, etcdutl, journalctl, ssh, systemctl } from "./node";
+import { crictl } from "./crictl";
+import { ETCD_ENV, etcdctl, etcdutl } from "./etcd";
+import { journalctl, ssh, systemctl } from "./node";
 
 export { git, k9s, psql, rabbitmqctl, redisCli };
 export { mv, scp };
@@ -16,6 +20,9 @@ export interface Machine {
   motd: string;
   /** Relative to the home directory, or absolute. */
   files: Record<string, string>;
+  /** Absolute; made when somebody reads them. */
+  promised?: Record<string, (cluster: Cluster) => string>;
+  env?: Record<string, string>;
   programs: Record<string, Builtin>;
   promptColor?: never;
 }
@@ -94,6 +101,7 @@ const MACHINES: Record<TerminalId, () => Machine> = {
         "dig console-backend.console.svc.cluster.local  # it is always DNS",
       ),
     },
+    env: ETCD_ENV,
     programs: { k9s, git, ...data(), ...node() },
   }),
   database: () => ({
@@ -138,6 +146,7 @@ External Secrets cannot sync while Vault is sealed. The apps notice later. That 
         "etcdctl snapshot save before-i-try-something.db",
       ),
     },
+    env: ETCD_ENV,
     programs: node(),
   }),
   legacy: () => ({
@@ -147,7 +156,6 @@ External Secrets cannot sync while Vault is sealed. The apps notice later. That 
       ...REPO_FILES,
       "README.txt":
         "If you are reading this, I am gone. The history is in git. -- Kevin\ncd toastmaster && git log\nWhat I save every night is in /srv/tape.\n",
-      "/srv/tape/etcd-0300.db": "etcd snapshot, Kevin's cron, 03:00, night 1987\n",
       ".bash_history": history(
         "cd toastmaster",
         "git log --oneline",
@@ -156,6 +164,7 @@ External Secrets cannot sync while Vault is sealed. The apps notice later. That 
         "exit  # forever",
       ),
     },
+    promised: { "/srv/tape/etcd-0300.db": (cluster) => planeOf(cluster).nightly() },
     programs: { git, scp },
   }),
 };

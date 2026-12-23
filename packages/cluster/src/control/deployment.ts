@@ -210,6 +210,11 @@ export function deployment(core: Core): Controller {
     conditions = known
       ? conditions.map((c) => (c === known ? progress : c))
       : [...conditions, progress];
+    const failure = all
+      .flatMap((rs) => rs["status"]?.conditions ?? [])
+      .find((c: Json) => c.type === "ReplicaFailure");
+    conditions = conditions.filter((c: Json) => c.type !== "ReplicaFailure");
+    if (failure) conditions.push({ ...failure, lastUpdateTime: failure.lastTransitionTime });
     store.status(d, { ...next, conditions });
   }
 

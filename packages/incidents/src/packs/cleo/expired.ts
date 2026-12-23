@@ -703,7 +703,6 @@ export const EXPIRED: Incident = {
       title: "No Entry, Not Even for Mail",
       place: "platform",
       alert: "WARNING mailer: 0 of 1 ready, ImagePullBackOff",
-      waitsFor: "registry login with imagePullSecrets, 401 for an expired password",
       fault: [
         {
           apply: {
