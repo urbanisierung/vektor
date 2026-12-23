@@ -155,6 +155,8 @@ export interface Character {
    * the last ones for motion.
    */
   readonly matrices: Float32Array<ArrayBuffer>;
+  /** Bend only every `rate`-th frame, for those far away. Default 1. */
+  rate?: number;
 }
 
 /**
@@ -459,7 +461,11 @@ export interface Engine {
   setGrass(grass: GrassDesc | null): void;
   addWater(water: WaterDesc): Water;
   addSkin(skin: SkinDesc): SkinId;
-  addCharacter(skin: SkinId, material: MaterialId): Character;
+  /**
+   * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
+   * same `skin` it also shares the bent vertices: another material over the same shape.
+   */
+  addCharacter(skin: SkinId, material: MaterialId, like?: Character): Character;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */

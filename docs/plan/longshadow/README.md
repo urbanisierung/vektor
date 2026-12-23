@@ -59,6 +59,7 @@ Stills: views in `views.ts`; `place=` (see `Place`), `hour=` (see `Hour`), `eye=
 | save              | `World::write` / `read`, at most 1190 bytes                                                                                                              | raise `Game::VERSION`            |
 | engine ↔ game     | `packages/engine/src/api.ts`: `Terrain`, `GrassDesc`, `WaterDesc`, `SkinDesc`, `near`/`far`, `sway`, `cutout`, `translucency`, `night`, `clouds`, `wind` | additions only                   |
 | ground            | `Land::height` = the drawn triangles near the camera                                                                                                     | together                         |
+| story ↔ places    | [quests.md](quests.md), `apps/longshadow/src/story/where.ts`                                                                                             | additions only                   |
 | parts of the page | `Part` in `game.ts`                                                                                                                                      | additions only                   |
 
 Commit a contract change alone as `contract: ...`, merge it at once, tell the threads it affects.
