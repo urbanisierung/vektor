@@ -3,7 +3,8 @@ import type { MeshData } from "@vektor/engine";
 import { Mesher, type V3 } from "@vektor/shell";
 import type { Finish } from "../finish";
 import { Build, patch } from "../shapes";
-import type { Ctx, Drawing, Face, Model, Random, Sheet } from "../types";
+import type { Ctx, Drawing, Face, MakeOptions, Model, Random, Sheet } from "../types";
+import type { Maker } from "./types";
 
 export const TAU = Math.PI * 2;
 
@@ -218,6 +219,8 @@ export function tint(
 export type Paint = (c: Ctx, random: Random, w: number, h: number) => void;
 
 export interface LabelOptions extends Pose {
+  /** A disc, for drawings that are round: what a drawing leaves empty shows the finish. */
+  round?: boolean;
   finish?: Finish;
   glow?: number;
   density?: number;
@@ -241,15 +244,28 @@ export function label(
   width: number,
   height: number,
   paint: Paint,
-  { finish = "paper", glow, density, ...pose }: LabelOptions = {},
+  { finish = "paper", glow, density, round, ...pose }: LabelOptions = {},
 ): void {
-  const flat = patch(1, 1, (s, t) => [(s - 0.5) * width, (0.5 - t) * height, 0]);
+  const flat = round
+    ? disc(width / 2, height / 2)
+    : patch(1, 1, (s, t) => [(s - 0.5) * width, (0.5 - t) * height, 0]);
   b.sheets.push({
     mesh: posedMesh(flat, pose),
     drawing: drawing(width, height, paint, density),
     finish,
     ...(glow && { glow }),
   });
+}
+
+function disc(rx: number, ry: number, n = 32): MeshData {
+  const vertices = [0, 0, 0, 0, 0, 1, 0.5, 0.5];
+  const indices: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const [c, s] = [Math.cos((i / n) * TAU), Math.sin((i / n) * TAU)];
+    vertices.push(c * rx, s * ry, 0, 0, 0, 1, 0.5 + c / 2, 0.5 - s / 2);
+    indices.push(0, i + 1, ((i + 1) % n) + 1);
+  }
+  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }
 
 /** A band around an upright cylinder, its middle at the front. */
@@ -373,3 +389,38 @@ export function done(b: Build, hangs = false): Model {
     })),
   };
 }
+
+/** A maker from its words and a function that builds into an empty model. */
+export const thing = (
+  words: readonly string[],
+  build: (b: Build, options: MakeOptions) => void,
+  { sample, hangs }: Pick<Maker, "sample" | "hangs"> = {},
+): Maker => ({
+  words,
+  ...(sample && { sample }),
+  ...(hangs && { hangs }),
+  make: (options) => {
+    const b = new Build();
+    build(b, options);
+    return done(b, hangs);
+  },
+});
+
+/** An upright face of the given size looking to +Z. */
+export const front = (name: string, at: V3, width: number, height: number): Face => ({
+  name,
+  at,
+  u: [1, 0, 0],
+  v: [0, 1, 0],
+  width,
+  height,
+});
+/** A face to put things down on. */
+export const top = (name: string, at: V3, width: number, depth: number): Face => ({
+  name,
+  at,
+  u: [1, 0, 0],
+  v: [0, 0, -1],
+  width,
+  height: depth,
+});
