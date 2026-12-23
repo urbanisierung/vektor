@@ -28,6 +28,13 @@ export async function create(
   const camera = createCamera(engine.camera, sim);
   const parts: Part[] = [createSky(engine, params), createAircraft(engine, sim)];
   const controls = createControls(createDevices());
+  const bench = params.has("bench") ? (await import("./bench")).createBench(engine) : undefined;
+  if (bench) {
+    // The flight begins with everything there that its first picture shows.
+    bench.fly();
+    await stream.settle(params);
+    bench.begin();
+  }
   if (still) {
     // A still waits for everything that it can see.
     sim.view(1);
@@ -39,8 +46,10 @@ export async function create(
   }
   return {
     controls: controls.read,
+    bench: bench?.overlay,
     update({ dt, time }) {
       camera.update(dt);
+      bench?.fly();
       stream.update();
       for (const part of parts) part.update(dt, time);
     },
