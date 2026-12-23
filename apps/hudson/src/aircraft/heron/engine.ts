@@ -100,7 +100,7 @@ function cylinder(kit: Kit, a: number): void {
       [0, 0, -1],
       6,
     );
-    rods.pipe([at(0.17, s * 0.035, -0.125), at(0.49, s * 0.052, -0.095)], 0.0105, 7);
+    rods.pipe([at(0.17, s * 0.035, -0.125), at(0.49, s * 0.052, -0.095)], 0.0105, 6);
   }
   kit.skin("alloy").add(rods, 40);
   // Spark plug and its lead, back to the case.
@@ -172,7 +172,7 @@ export function buildEngine(kit: Kit): void {
   // Collector ring, the pipe out under the right side, with its dark mouth.
   const ring = new Mesher();
   ring.pipe(
-    steps(0, Math.PI * 2, 36).map((a) => round(a, 0.43, PLANE + 0.2)),
+    steps(0, Math.PI * 2, 30).map((a) => round(a, 0.43, PLANE + 0.2)),
     0.042,
     10,
   );

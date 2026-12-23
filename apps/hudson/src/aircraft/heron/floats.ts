@@ -305,7 +305,7 @@ function mooring(kit: Kit): void {
   ] as const)
     path.push(add(onDeck(x, z), [0, 0.022, 0]));
   const rope = new Mesher();
-  rope.pipe(path, 0.0135, 6);
+  rope.pipe(path, 0.0135, 5);
   // It lies on the left float.
   kit.skin("rope").append(new Skin().add(rope, 60), ([x, y, z]) => [-x, y, z], mirrorX);
 }
@@ -409,7 +409,7 @@ function rudders(kit: Kit): WaterRudders {
     post.pipe([add(pivot, [-0.09, 0.04, 0]), add(pivot, [0.09, 0.04, 0])], 0.009, 6);
     kit.skin("alloy", steer).add(post, 45);
     loft(
-      kit.skin("steel", lift),
+      kit.skin("trim", lift),
       (u) => ({
         at: [s * APART, -1.23 - 0.37 * u, STERN + 0.135 + 0.04 * u],
         u: [1, 0, 0],

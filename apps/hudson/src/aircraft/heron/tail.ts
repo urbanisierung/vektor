@@ -190,10 +190,10 @@ function finLetters(kit: Kit): void {
         (u, v) => {
           const z = side < 0 ? z0 + u : z0 + width - u;
           const y = 0.22 + (z - z0) * 0.02 + v;
-          return [side * (sideAt(z, y) + 0.003), y, z];
+          return [side * (sideAt(z, y) + 0.007), y, z];
         },
         () => [side, 0.3, 0],
-        0.08,
+        0.05,
       );
   kit.skin("letter").add(mesher, 0);
 }

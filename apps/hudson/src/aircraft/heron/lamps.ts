@@ -90,8 +90,8 @@ export function buildLamps(kit: Kit, wings: Wings) {
   sources.push({
     joint: kit.root,
     at: [0, 1.7, 4.45],
-    color: [14, 0.3, 0.15],
-    range: 2.2,
+    color: [7, 0.15, 0.08],
+    range: 1.8,
     when: 2,
   });
   const nose = skinned(3.98, 0.5);

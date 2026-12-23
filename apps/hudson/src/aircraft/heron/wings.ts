@@ -371,9 +371,9 @@ function underLetters(kit: Kit, flex: Joint): void {
       const x = 1.2 + (width - u) * 0.98;
       const share = (0.16 + 0.55 - v) / wingAt(x).chord;
       const p = skinned(x, 1 - at(Math.min(0.72, Math.max(0.04, share))));
-      return [-x, p[1] - 0.004, p[2]];
+      return [-x, p[1] - 0.006, p[2]];
     };
-    drape(mesher, polygon, spot, () => [0, -1, 0], 0.2);
+    drape(mesher, polygon, spot, () => [0, -1, 0], 0.14);
   }
   kit.skin("wingLetter", flex).add(mesher, 0);
 }

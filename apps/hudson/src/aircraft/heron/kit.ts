@@ -28,7 +28,11 @@ const split = curve([
 export const splitAt = (z: number): number => split(z)[0]!;
 /** Positive in the upper colour; the stripe lies under it; then the lower colour. */
 export const UPPER: Cut = ([, y, z]) => y - splitAt(z);
-export const STRIPE: Cut = ([, y, z]) => Math.min(splitAt(z) - y, y - splitAt(z) + 0.075);
+/** Two cuts, not one: a band thinner than the net's cells is only found edge by edge. */
+export const STRIPE: readonly Cut[] = [
+  ([, y, z]) => splitAt(z) - y,
+  ([, y, z]) => y - splitAt(z) + 0.075,
+];
 export const LOWER: Cut = ([, y, z]) => splitAt(z) - 0.075 - y;
 export const PIN: Cut = ([, y, z]) => y - splitAt(z) + 0.11;
 /** The fin's cap. */
