@@ -6,22 +6,26 @@ export const Day = {
   sunOn: 3,
   sunColor: 4,
   sky: 7,
-  depthRow: 8,
-  rows: 12,
-  texel: 36,
-  depthRange: 39,
-  cascades: 40,
-  taps: 41,
-  search: 42,
-  glass: 43,
-  volumeMin: 44,
-  volumeOn: 47,
-  volumeStep: 48,
-  skyLod: 51,
-  volumeCount: 52,
-  volumeColumns: 55,
+  /** Three rows of four per cascade: x, y, depth. */
+  rows: 8,
+  /** Four words per cascade: texel and depth range in metres. */
+  scales: 56,
+  cascades: 72,
+  taps: 73,
+  search: 74,
+  glass: 75,
+  volumeMin: 76,
+  volumeOn: 79,
+  volumeStep: 80,
+  skyLod: 83,
+  volumeCount: 84,
+  volumeColumns: 87,
+  landCentre: 88,
+  landAxis: 90,
+  landSize: 92,
 } as const;
-const WORDS = 56;
+export const MAX_CASCADES = 4;
+const WORDS = 96;
 
 export type Daylight = ReturnType<typeof createDaylight>;
 
@@ -45,12 +49,13 @@ export function createDaylight(device: GPUDevice) {
     sky: blank("rgba16float", 6),
     volume: blank("rgba16float", 1),
   };
-  const views: Record<keyof typeof blanks, GPUTextureView> = {
+  const empty: Record<keyof typeof blanks, GPUTextureView> = {
     maps: blanks.maps.createView({ dimension: "2d-array" }),
     glass: blanks.glass.createView({ dimension: "2d-array" }),
     sky: blanks.sky.createView({ dimension: "cube" }),
     volume: blanks.volume.createView({ dimension: "2d-array" }),
   };
+  const views = { ...empty };
   const data = new Float32Array(WORDS);
   let version = 0;
   return {
@@ -60,8 +65,8 @@ export function createDaylight(device: GPUDevice) {
     get version(): number {
       return version;
     },
-    set(which: keyof typeof blanks, view: GPUTextureView): void {
-      views[which] = view;
+    set(which: keyof typeof blanks, view: GPUTextureView | null): void {
+      views[which] = view ?? empty[which];
       version++;
     },
     get entries(): GPUBindGroupEntry[] {

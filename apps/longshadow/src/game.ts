@@ -44,7 +44,9 @@ export async function create(
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
     ? (await import("./bench")).createBench(engine, valley, params)
-    : undefined;
+    : params.get("check") === "shade"
+      ? (await import("./shade")).createShadeCheck(engine, sim, valley)
+      : undefined;
   if (bench) session.paused = false;
   if (!still && !bench) {
     // Until there is a menu: every hour is free, keys 1 to 6 turn the light.

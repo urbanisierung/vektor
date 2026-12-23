@@ -24,6 +24,7 @@ import { createScene } from "./scene";
 import { createShadowResources, createShadows } from "./shadows";
 import { createSky } from "./sky";
 import { createSun } from "./sun";
+import { measureSun } from "./sunprobe";
 import { createVolume } from "./volume";
 import { createSight } from "./sight";
 import { createTargets, type OwnedTargets } from "./targets";
@@ -124,7 +125,7 @@ export async function createEngine({
     sky,
     () => sky.version + volume.version,
   );
-  const sun = createSun(context, daylight, scene, camera, stats);
+  const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground);
   const volume = createVolume(context, daylight, scene, stats);
   const shadows = createShadows(
     context,
@@ -238,6 +239,7 @@ export async function createEngine({
       timestamps.read();
       index++;
     },
+    measureSun: (points) => measureSun(context, globals.group, points),
     destroy() {
       for (const f of features) f.destroy?.();
       timestamps.destroy();

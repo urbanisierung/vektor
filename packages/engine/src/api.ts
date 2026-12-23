@@ -247,7 +247,8 @@ export interface Camera {
 
 /**
  * One distant light over everything, with shadows. Static batches with `castsShadow` set the reach of its
- * shadow maps: turn it off for a distant backdrop. Transparent batches tint the light.
+ * shadow maps: turn it off for a distant backdrop. Transparent batches tint the light. With a terrain the maps
+ * lie around the camera, everything beyond them is shaded by the land's heights, and nothing is tinted.
  */
 export interface Sun {
   /** Unit, from the ground towards the sun. */
@@ -471,5 +472,10 @@ export interface Engine {
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */
   setRenderScale(scale: number): void;
   render(dt: number): void;
+  /**
+   * For tests: how much of the sun reaches points (x, y, z and an unused fourth each) in the picture, 0..1,
+   * as of the last frame.
+   */
+  measureSun(points: Float32Array<ArrayBuffer>): Promise<Float32Array>;
   destroy(): void;
 }

@@ -13,17 +13,23 @@ export function createOutdoor(ctx: EngineContext, scene: Scene, stats: Stats) {
   const skin = createSkin(ctx, scene);
   const feature: Feature = {
     name: "outdoor",
-    destroy: skin.destroy,
     passes: {
       simulate(frame) {
         water.update();
         skin.update(frame);
       },
     },
-    destroy: terrain.destroy,
+    destroy() {
+      skin.destroy();
+      terrain.destroy();
+    },
   };
   return {
     feature,
+    /** Null without a terrain. */
+    get ground() {
+      return terrain.ground;
+    },
     setTerrain: terrain.set,
     setGrass: grass.set,
     addWater: water.add,
