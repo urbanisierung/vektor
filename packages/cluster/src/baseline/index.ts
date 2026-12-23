@@ -10,6 +10,7 @@
 import type { Manifest } from "../api";
 import { REGISTRY_PASSWORD, Space } from "./build";
 import { certificatePem } from "../shell/programs/pem";
+import { applications, DELIVERY } from "./delivery";
 import { loafDefinition } from "./loaf";
 import { API_SERVICES } from "./apiservices";
 import { certificateObjects } from "./certificates";
@@ -321,14 +322,6 @@ const certificates = new Space("cert-manager", { team: "platform" })
     account: "cert-manager",
   });
 
-const delivery = new Space("argocd", { team: "platform" })
-  .deployment("argocd-server", {
-    image: "quay.io/argoproj/argocd:v3.3.0",
-    port: 8080,
-    ready: "/healthz",
-  })
-  .deployment("argocd-repo-server", { image: "quay.io/argoproj/argocd:v3.3.0", port: 8081 });
-
 /** Nobody knows what it does. It has been running for 1,987 days. Do not touch. */
 const legacy = new Space("legacy", { team: "unknown", "do-not": "touch" })
   .deployment("toastmaster-2000", {
@@ -457,7 +450,7 @@ const MANIFESTS: readonly Manifest[] = [
     consoleApp,
     operator,
     monitoring,
-    delivery,
+    { manifests: DELIVERY },
     legacy,
   ].flatMap((s) => s.manifests),
   ...loafs,
@@ -467,6 +460,7 @@ const MANIFESTS: readonly Manifest[] = [
   ),
   ...RIGHTS,
   ...API_SERVICES,
+  ...applications([...consoleApp.manifests, ...monitoring.manifests]),
 ];
 
 export const BASELINE: readonly Manifest[] = [...MANIFESTS, ...certificateObjects(MANIFESTS)];

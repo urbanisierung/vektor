@@ -1,5 +1,6 @@
 /** All apps with a mind of their own. A new one goes into this list; other images get `generic`. */
 import type { App } from "../api";
+import { argocd } from "./argocd";
 import { consoleBackend, consoleFrontend } from "./console";
 import { coredns } from "./coredns";
 import { certManager } from "./cert-manager";
@@ -17,6 +18,7 @@ import { billingWorker, mailer } from "./workers";
 
 export const APPS: readonly App[] = [
   archiver,
+  argocd,
   billingWorker,
   certManager,
   consoleBackend,

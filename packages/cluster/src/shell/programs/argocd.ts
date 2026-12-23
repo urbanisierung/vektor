@@ -1,6 +1,7 @@
 /** The `argocd` CLI, on the Application objects themselves. */
 import type { Builtin, Context } from "../types";
 import { api, ApiFailure } from "./helm";
+import { pause } from "./sleep";
 
 // Applications are custom objects.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -128,12 +129,31 @@ const SYNC_POLICIES: Record<string, object | null> = {
   manual: null,
 };
 
+/** Looks every half second until the controller has done it. For ever without one, or Ctrl-C. */
+async function until(context: Context, uri: string, done: (app: Json) => boolean): Promise<Json> {
+  for (;;) {
+    const app = await api(context, "GET", uri);
+    if (done(app)) return app;
+    if (!(await pause(0.5, context.signal))) throw new Failure("Canceled", "context canceled");
+  }
+}
+
 async function run(args: string[], context: Context): Promise<number> {
   const flags = new Set<string>();
   const values: [string, string][] = [];
   const words: string[] = [];
   const valued = ["--sync-policy", "-p", "--parameter", "--revision", "--username", "--password"];
-  const bare = ["--insecure", "--core", "--sso", "--grpc-web", "--prune", "--auto-prune"];
+  const bare = [
+    "--insecure",
+    "--core",
+    "--sso",
+    "--grpc-web",
+    "--prune",
+    "--auto-prune",
+    "--async",
+    "--refresh",
+    "--hard-refresh",
+  ];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     const [, name = arg, inline] = /^(--[\w-]+)=(.*)$/s.exec(arg) ?? [];
@@ -161,8 +181,16 @@ async function run(args: string[], context: Context): Promise<number> {
   }
   if (!given) throw new Failure("", `argocd app ${verb} APPNAME: which application?`);
   const uri = `${APPS}/${given.replace(/^argocd\//, "")}`;
-  const app = await api(context, "GET", uri);
+  let app = await api(context, "GET", uri);
 
+  if (verb === "get" && (flags.has("--refresh") || flags.has("--hard-refresh"))) {
+    const how = flags.has("--hard-refresh") ? "hard" : "normal";
+    await api(context, "PATCH", uri, {
+      metadata: { annotations: { "argocd.argoproj.io/refresh": how } },
+    });
+    // The controller takes the annotation away when it has looked.
+    app = await until(context, uri, (a) => !a.metadata.annotations?.["argocd.argoproj.io/refresh"]);
+  }
   if (verb === "get") print(get(app));
   else if (verb === "diff") {
     const off = (app.status?.resources ?? []).filter((r: Json) => r.status === "OutOfSync");
@@ -182,9 +210,12 @@ async function run(args: string[], context: Context): Promise<number> {
     await api(context, "PATCH", uri, {
       operation: { initiatedBy: { username: context.user }, sync },
     });
-    print(
-      `Operation:          Sync\nSync Revision:      ${revision}\nPhase:              Running\nMessage:            waiting for the application controller\n`,
-    );
+    if (flags.has("--async")) return 0;
+    const done = await until(context, uri, (a) => !a.operation);
+    print(get(done));
+    const phase = done.status?.operationState?.phase;
+    if (phase !== "Succeeded")
+      throw new Failure("", `Operation has completed with phase: ${phase}`);
   } else {
     const spec: Json = {};
     const wanted = value("--sync-policy");

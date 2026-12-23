@@ -701,7 +701,6 @@ export const EXPIRED: Incident = {
       title: "No Entry, Not Even for Mail",
       place: "platform",
       alert: "WARNING mailer: 0 of 1 ready, ImagePullBackOff",
-      waitsFor: "registry login with imagePullSecrets, 401 for an expired password",
       fault: [
         {
           apply: {
@@ -809,7 +808,6 @@ export const EXPIRED: Incident = {
       title: "The Ghost in the Repository",
       place: "operator",
       alert: "WARNING mailer: ImagePullBackOff. Somebody repaired it. It broke again. Twice",
-      waitsFor: "argocd: Application with automated sync and selfHeal, helm parameter image.tag",
       fault: [
         {
           apply: {
