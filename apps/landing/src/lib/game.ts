@@ -1,5 +1,17 @@
 export type Mode = "solo" | "online";
 
+/**
+ * The games on this site. `scripts/game.mjs` reads this too. `dir` is the folder in apps/, `path`
+ * leads to the game's `play/`, `socket` is appended to the Deck 9 socket address.
+ */
+export const GAMES = {
+  deck9: { name: "Deck 9", dir: "client", path: "", socket: "" },
+  tag: { name: "Parkour Tag", dir: "tag", path: "tag/", socket: "/tag" },
+  heist: { name: "Drone Heist", dir: "heist", path: "heist/", socket: "/heist" },
+};
+
+export type Game = keyof typeof GAMES;
+
 /** Why the game cannot run here, or null when it can. */
 export type Blocker = "insecure" | "browser" | "adapter" | null;
 
@@ -17,17 +29,24 @@ export async function findBlocker(
 
 /**
  * The game's address. The page's own query goes along, so `?tier=low` or `?server=` work here too.
- * `server` is the WebSocket address of a game server on another host; "" means this host.
+ * `server` is the Deck 9 WebSocket address of a game server on another host; "" means this host.
  */
-export function gameUrl(base: string, mode: Mode, search = "", server = ""): string {
+export function gameUrl(
+  base: string,
+  mode: Mode,
+  search = "",
+  server = "",
+  game: Game = "deck9",
+): string {
+  const { path, socket } = GAMES[game];
   const params = new URLSearchParams(search);
   if (mode === "solo") params.set("offline", "");
   else {
     params.delete("offline");
-    if (server && !params.has("server")) params.set("server", server);
+    if (server && !params.has("server")) params.set("server", server + socket);
   }
   const query = params.toString();
-  return `${base.replace(/\/?$/, "/")}play/index.html${query && `?${query}`}`;
+  return `${base.replace(/\/?$/, "/")}${path}play/index.html${query && `?${query}`}`;
 }
 
 /** Whether a game server answers. A static host replies to unknown paths too, so the body counts. */

@@ -26,10 +26,13 @@ export class GameServer extends DurableObject<Env> {
   }
 }
 
+/** One per game, all served by the same container. */
+const SOCKETS = new Set(["/ws", "/ws/tag", "/ws/heist"]);
+
 export default {
   fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname === "/ws") {
+    if (SOCKETS.has(pathname)) {
       // Anything but a player must not start the container, which costs money while it runs.
       if (request.headers.get("upgrade")?.toLowerCase() !== "websocket")
         return new Response("expected a WebSocket", { status: 426 });

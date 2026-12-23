@@ -8,14 +8,22 @@ import {
   useSignalState,
 } from "@cascivo/react";
 import { useRef } from "react";
-import { type Blocker, findBlocker, gameUrl, type Mode, serverAnswers } from "../lib/game";
+import {
+  type Blocker,
+  findBlocker,
+  type Game,
+  GAMES,
+  gameUrl,
+  type Mode,
+  serverAnswers,
+} from "../lib/game";
 
 /** After this long without a menu, say so instead of only turning the spinner. */
 const SLOW = 30_000;
 
 const BLOCKED: Record<Exclude<Blocker, null>, { title: string; text: string }> = {
   browser: {
-    title: "This browser can't run Deck 9",
+    title: "This browser can't run",
     text: "The game needs WebGPU. Open this page in a current Chrome or Edge, or in Safari 26 or later.",
   },
   adapter: {
@@ -32,11 +40,13 @@ interface Props {
   base: string;
   /** WebSocket address of a game server on another host, or "". */
   server: string;
+  game?: Game;
 }
 
 /** The play buttons, what they depend on, and the game itself in a full-window dialog. */
-export function Play({ base, server }: Props) {
+export function Play({ base, server, game = "deck9" }: Props) {
   useSignals();
+  const { name } = GAMES[game];
   const [blocker, setBlocker] = useSignalState<Blocker>(null);
   const [online, setOnline] = useSignalState<boolean | null>(null);
   const [touchOnly, setTouchOnly] = useSignalState(false);
@@ -49,7 +59,7 @@ export function Play({ base, server }: Props) {
   const start = (mode: Mode): void => {
     setReady(false);
     setStuck(false);
-    setUrl(gameUrl(base, mode, location.search, server));
+    setUrl(gameUrl(base, mode, location.search, server, game));
     dialog.current?.showModal();
   };
 
@@ -79,11 +89,11 @@ export function Play({ base, server }: Props) {
   useSignalEffect(() => {
     if (!url.value || ready.value) return;
     const timer = setInterval(() => {
-      const game = frame.current?.contentDocument;
-      if (!game?.querySelector(".menu .play, #fatal:not([hidden])")) return;
+      const doc = frame.current?.contentDocument;
+      if (!doc?.querySelector(".menu .play, #fatal:not([hidden])")) return;
       setReady(true);
       frame.current?.contentWindow?.focus();
-      game.querySelector<HTMLElement>(".menu .play")?.focus();
+      doc.querySelector<HTMLElement>(".menu .play")?.focus();
     }, 100);
     const slow = setTimeout(() => setStuck(true), SLOW);
     return () => {
@@ -96,20 +106,23 @@ export function Play({ base, server }: Props) {
   return (
     <div className="play" id="play" tabIndex={-1}>
       {problem ? (
-        <Alert variant="warning" title={problem.title}>
+        <Alert
+          variant="warning"
+          title={blocker.value === "browser" ? `${problem.title} ${name}` : problem.title}
+        >
           {problem.text}
         </Alert>
       ) : (
         <>
           <div className="play-actions">
             <Button asChild size="lg">
-              <a href={gameUrl(base, "solo")} data-play="solo">
+              <a href={gameUrl(base, "solo", "", "", game)} data-play="solo">
                 Play solo
               </a>
             </Button>
             {online.value ? (
               <Button asChild size="lg" variant="secondary">
-                <a href={gameUrl(base, "online", "", server)} data-play="online">
+                <a href={gameUrl(base, "online", "", server, game)} data-play="online">
                   Play online
                 </a>
               </Button>
@@ -142,7 +155,7 @@ export function Play({ base, server }: Props) {
       <dialog
         ref={dialog}
         className="stage"
-        aria-label="Deck 9, the game"
+        aria-label={`${name}, the game`}
         onCancel={(event) => {
           // Escape pauses the game. It must not end it when the focus happens to be on the bar.
           if (!ready.value) return;
@@ -152,7 +165,7 @@ export function Play({ base, server }: Props) {
         onClose={() => setUrl("")}
       >
         <div className="stage-bar">
-          <span className="stage-name">Deck 9</span>
+          <span className="stage-name">{name}</span>
           <Button
             size="sm"
             variant="ghost"
@@ -174,7 +187,7 @@ export function Play({ base, server }: Props) {
             <iframe
               ref={frame}
               src={url.value}
-              title="Deck 9"
+              title={name}
               allow="fullscreen; autoplay; gamepad"
               data-ready={ready.value}
               onLoad={() => {

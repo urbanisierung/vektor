@@ -1,6 +1,8 @@
 mod app;
 mod config;
+mod game;
 mod hub;
+mod netroom;
 #[cfg(test)]
 mod netsim;
 mod peers;

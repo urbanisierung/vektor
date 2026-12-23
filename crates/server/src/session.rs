@@ -5,12 +5,13 @@ use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket};
 use bytes::Bytes;
-use sim::protocol::{MAX_PACKET, Packet, Reject, VERSION, decode, encode};
+use sim::protocol::{MAX_PACKET, Packet, Reject, encode};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until, timeout};
 use wtransport::error::SendDatagramError;
 use wtransport::{Connection, VarInt};
 
+use crate::game::Kind;
 use crate::hub::{Hub, lock};
 
 /// For the first Hello, between valid packets, and for one send.
@@ -123,14 +124,15 @@ impl Bucket {
     }
 }
 
-/// Waits for the Hello. Other packets may be left over from the client's last connection.
-async fn hello(link: &mut Link) -> Option<Packet> {
+/// Waits for the Hello and says whether its version is ours. Other packets may be left over from
+/// the client's last connection.
+async fn hello(link: &mut Link, kind: Kind) -> Option<(Bytes, bool)> {
     let first = async {
         for _ in 0..MAX_BEFORE_HELLO {
             if let Frame::Data(bytes) = link.recv().await?
-                && let Some(hello @ Packet::Hello { .. }) = decode(&bytes)
+                && let Some(version) = kind.hello(&bytes)
             {
-                return Some(hello);
+                return Some((bytes, version == kind.version()));
             }
         }
         None
@@ -138,6 +140,7 @@ async fn hello(link: &mut Link) -> Option<Packet> {
     timeout(TIMEOUT, first).await.ok()?
 }
 
+/// Every game rejects in the same bytes.
 async fn reject(mut link: Link, reason: Reject) {
     let mut buf = [0; MAX_PACKET];
     let n = encode(&Packet::Reject(reason), &mut buf);
@@ -146,24 +149,18 @@ async fn reject(mut link: Link, reason: Reject) {
 }
 
 /// Serves one connection until it closes, falls silent or misbehaves.
-pub async fn run(mut link: Link, hub: &Arc<Hub>) {
-    let Some(first) = hello(&mut link).await else {
+pub async fn run(mut link: Link, hub: &Arc<Hub>, kind: Kind) {
+    let Some((first, current)) = hello(&mut link, kind).await else {
         return link.close().await;
     };
-    if !matches!(
-        first,
-        Packet::Hello {
-            version: VERSION,
-            ..
-        }
-    ) {
+    if !current {
         return reject(link, Reject::Version).await;
     }
     let (out, mut queue) = mpsc::channel(QUEUE);
-    let Some(seat) = hub.join(out) else {
+    let Some(seat) = hub.join(kind, out) else {
         return reject(link, Reject::Full).await;
     };
-    lock(&seat.room).packet(seat.slot, &first);
+    lock(&seat.room).receive(seat.slot, &first);
     tracing::info!(room = seat.room_id, slot = seat.slot, "joined");
 
     let mut bucket = Bucket::full();
@@ -180,25 +177,19 @@ pub async fn run(mut link: Link, hub: &Arc<Hub>) {
                 }
             }
             frame = link.recv() => {
-                let packet = match frame {
-                    Some(Frame::Data(bytes)) => decode(&bytes).filter(|p| {
-                        matches!(
-                            p,
-                            Packet::Hello { version: VERSION, .. }
-                                | Packet::Inputs { .. }
-                                | Packet::Ping { .. }
-                        )
-                    }),
+                let bytes = match frame {
+                    Some(Frame::Data(bytes)) => Some(bytes),
                     Some(Frame::Control) => None,
                     None => break,
                 };
                 let allowed = bucket.take();
-                match packet.filter(|_| allowed) {
-                    Some(packet) => {
-                        lock(&seat.room).packet(seat.slot, &packet);
-                        deadline = Instant::now() + TIMEOUT;
-                    }
-                    None => ignored += 1,
+                let taken = bytes
+                    .filter(|_| allowed)
+                    .is_some_and(|bytes| lock(&seat.room).receive(seat.slot, &bytes));
+                if taken {
+                    deadline = Instant::now() + TIMEOUT;
+                } else {
+                    ignored += 1;
                 }
             }
         }
@@ -221,6 +212,7 @@ mod tests {
     use tokio::time::{Instant, sleep};
 
     use super::{Bucket, Frame, Link, run};
+    use crate::game::Kind;
     use crate::hub::Hub;
 
     struct Peer {
@@ -233,7 +225,7 @@ mod tests {
         let (to, rx) = mpsc::channel(64);
         let (tx, from) = mpsc::unbounded_channel();
         let hub = Arc::clone(hub);
-        let task = tokio::spawn(async move { run(Link::Test { rx, tx }, &hub).await });
+        let task = tokio::spawn(async move { run(Link::Test { rx, tx }, &hub, Kind::Deck9).await });
         Peer { to, from, task }
     }
 
@@ -309,7 +301,7 @@ mod tests {
         let _seats: Vec<_> = (0..8)
             .map(|_| {
                 let (tx, rx) = mpsc::channel(8);
-                (hub.join(tx), rx)
+                (hub.join(Kind::Deck9, tx), rx)
             })
             .collect();
         let mut peer = connect(&hub);

@@ -78,7 +78,47 @@ export interface BatchDesc {
   instances: Uint32Array<ArrayBuffer>;
   /** Default true. */
   castsShadow?: boolean;
+  /** Index in `setRooms`: drawn only while that room can be seen. Default: always drawn. */
+  room?: number;
 }
+
+/**
+ * A polished horizontal floor that shows a mirror image of the scene, blurred by its roughness.
+ * It takes the place of screen-space reflections within its bounds.
+ */
+export interface Mirror {
+  height: number;
+  /** x and z. */
+  min: readonly [number, number];
+  max: readonly [number, number];
+}
+
+export interface Room {
+  min: Rgb;
+  max: Rgb;
+}
+export const MAX_ROOMS = 32;
+
+/** An opening between two rooms, as a box around it. */
+export interface Portal {
+  rooms: readonly [number, number];
+  min: Rgb;
+  max: Rgb;
+}
+
+export interface Rooms {
+  /** One entry per portal: 1 lets the view through, 0 is a closed door. Starts all 1. */
+  readonly open: Uint8Array;
+}
+
+/** Glowing lines through the air: laser sights, laser grids. Written every frame like `Lights`. */
+export interface Beams {
+  /** Per beam: from xyz, radius, to xyz, 0, colour rgb (HDR), 0. */
+  readonly data: Float32Array<ArrayBuffer>;
+  count: number;
+}
+export const MAX_BEAMS = 128;
+export const BEAM_FLOATS = 12;
 
 export interface Batch {
   visible: boolean;
@@ -125,7 +165,21 @@ export interface Camera {
   roll: number;
 }
 
+/** One distant light over everything, with shadows. */
+export interface Sun {
+  /** Unit, from the ground towards the sun. */
+  direction: [number, number, number];
+  /** Linear colour times intensity, same unit as `Light.color` at one metre. Black: no sun, no cost. */
+  color: [number, number, number];
+}
+
 export interface Environment {
+  sun: Sun;
+  /**
+   * Brightness of the procedural daylight sky, 0 for none. It is drawn where nothing else is, lights
+   * what `ambient` would, and is reflected. Its colours follow `sun.direction`.
+   */
+  sky: number;
   ambient: [number, number, number];
   fogColor: [number, number, number];
   /** Per metre. */
@@ -273,6 +327,7 @@ export interface Engine {
   readonly lights: Lights;
   readonly environment: Environment;
   readonly effects: Effects;
+  readonly beams: Beams;
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
   addMaterial(material: Material): MaterialId;
@@ -281,6 +336,13 @@ export interface Engine {
   setMaterialTextures(textures: MaterialTextures): void;
   /** Replaces all probes, at most MAX_PROBES. Without any, paint reflects `environment.ambient`. */
   setReflectionProbes(probes: readonly ReflectionProbe[]): void;
+  /** Null for none, the default. */
+  setMirror(mirror: Mirror | null): void;
+  /**
+   * Splits the scene for occlusion: a room is drawn when the camera is in it or sees it through open
+   * portals. Outside all rooms everything is drawn. At most MAX_ROOMS.
+   */
+  setRooms(rooms: readonly Room[], portals: readonly Portal[]): Rooms;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */

@@ -24,6 +24,18 @@ test("solo never dials a server, online keeps the page's query", () => {
   expect(gameUrl("/", "online", "?server=wss://b.test/ws", "wss://a.test/ws")).toContain("b.test");
 });
 
+test("each game has its own page and socket", () => {
+  expect(gameUrl("/", "solo", "", "", "tag")).toBe("/tag/play/index.html?offline=");
+  expect(gameUrl("/x", "online", "", "", "heist")).toBe("/x/heist/play/index.html");
+  const server = "wss://a.test/ws";
+  expect(gameUrl("/", "online", "", server, "tag")).toBe(
+    "/tag/play/index.html?server=wss%3A%2F%2Fa.test%2Fws%2Ftag",
+  );
+  expect(gameUrl("/", "online", "", server, "heist")).toBe(
+    "/heist/play/index.html?server=wss%3A%2F%2Fa.test%2Fws%2Fheist",
+  );
+});
+
 const says = (body: string, status = 200) =>
   serverAnswers("", async () => new Response(body, { status }));
 

@@ -1,7 +1,7 @@
 # Deck 9 on Cloudflare
 
-One Worker, `deck9`: the landing page and the game are static files, the game server runs in one
-Container behind `/ws`. The page and the server come out of the same image build
+One Worker, `deck9`: the landing page and the games are static files, the game server runs in one
+Container behind `/ws` (Deck 9), `/ws/tag` and `/ws/heist`. The page and the server come out of the same image build
 (`crates/server/Dockerfile`), so they always speak the same protocol version.
 
 ## Go live

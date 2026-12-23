@@ -418,6 +418,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "heist"
+version = "0.0.0"
+dependencies = [
+ "netplay",
+]
+
+[[package]]
+name = "heist-wasm"
+version = "0.0.0"
+dependencies = [
+ "heist",
+ "netplay",
+]
+
+[[package]]
 name = "httlib-huffman"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -717,6 +732,13 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "netplay"
+version = "0.0.0"
+dependencies = [
+ "solid",
 ]
 
 [[package]]
@@ -1152,9 +1174,12 @@ dependencies = [
  "base64",
  "bytes",
  "futures-util",
+ "heist",
  "hyper",
  "hyper-util",
+ "netplay",
  "sim",
+ "tag",
  "tokio",
  "tokio-tungstenite",
  "tower",
@@ -1314,6 +1339,21 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "tag"
+version = "0.0.0"
+dependencies = [
+ "netplay",
+]
+
+[[package]]
+name = "tag-wasm"
+version = "0.0.0"
+dependencies = [
+ "netplay",
+ "tag",
 ]
 
 [[package]]

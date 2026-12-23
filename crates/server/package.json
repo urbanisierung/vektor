@@ -10,6 +10,9 @@
     "test": "cargo nextest run -p server --locked"
   },
   "dependencies": {
-    "@vektor/sim": "workspace:*"
+    "@vektor/heist-crate": "workspace:*",
+    "@vektor/netplay": "workspace:*",
+    "@vektor/sim": "workspace:*",
+    "@vektor/tag-crate": "workspace:*"
   }
 }

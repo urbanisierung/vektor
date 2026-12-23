@@ -28,11 +28,14 @@ pub struct OriginLock {
 ///
 /// With `origin_lock`, every request but `/healthz` (platform health checks) needs the header.
 ///
-/// `GET /ws` is the game connection; `GET /ws/info` says where WebTransport is.
+/// `GET /ws` is the connection of Deck 9, `/ws/tag` and `/ws/heist` those of the other games;
+/// `GET /ws/info` says where WebTransport is, for all of them.
 pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: Net) -> Router {
     let router = Router::new()
         .route("/healthz", get(healthz))
         .route("/ws", get(ws::upgrade).with_state(net.clone()))
+        .route("/ws/tag", get(ws::upgrade).with_state(net.clone()))
+        .route("/ws/heist", get(ws::upgrade).with_state(net.clone()))
         .route("/ws/info", get(ws::info).with_state(net));
     let router = match static_dir {
         Some(dir) => {
@@ -49,7 +52,12 @@ pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: N
 }
 
 /// Where Astro and Vite put files with a content hash in the name.
-const HASHED: [&str; 2] = ["/_astro/", "/play/assets/"];
+const HASHED: [&str; 4] = [
+    "/_astro/",
+    "/play/assets/",
+    "/tag/play/assets/",
+    "/heist/play/assets/",
+];
 
 /// Files with a hash in the name never change; everything else is asked for again each time.
 async fn cache_headers(req: Request, next: Next) -> Response {

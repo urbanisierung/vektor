@@ -1,11 +1,11 @@
-//! `GET /ws`: the origin check, the connection limits and the upgrade.
+//! `GET /ws` and the other games' paths under it: the origin check, the connection limits and the upgrade.
 
 use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -14,6 +14,7 @@ use sim::protocol::MAX_PACKET;
 use tokio::sync::Semaphore;
 
 use crate::config::DEFAULT_MAX_PER_ADDRESS;
+use crate::game::Kind;
 use crate::hub::Hub;
 use crate::peers::{Peer, Peers};
 use crate::session::{self, Link};
@@ -92,9 +93,13 @@ pub async fn info(State(net): State<Net>) -> impl IntoResponse {
 pub async fn upgrade(
     State(net): State<Net>,
     Extension(Peer(peer)): Extension<Peer>,
+    uri: Uri,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
+    let Some(kind) = Kind::at(uri.path()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
     // A header that is not text matches nothing.
     let text = |name| headers.get(name).map(|v| v.to_str().unwrap_or(""));
     let (origin, host) = (text(header::ORIGIN), text(header::HOST));
@@ -115,7 +120,7 @@ pub async fn upgrade(
         .max_write_buffer_size(64 * 1024)
         .write_buffer_size(0)
         .on_upgrade(move |socket| async move {
-            session::run(Link::Ws(Box::new(socket)), &net.hub).await;
+            session::run(Link::Ws(Box::new(socket)), &net.hub, kind).await;
             drop((permit, place));
         })
 }

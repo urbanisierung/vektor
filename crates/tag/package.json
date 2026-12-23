@@ -1,0 +1,12 @@
+{
+  "name": "@vektor/tag-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p tag",
+    "lint": "cargo clippy -p tag --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p tag --check",
+    "typecheck": "cargo check -p tag --all-targets",
+    "test": "cargo nextest run -p tag"
+  }
+}

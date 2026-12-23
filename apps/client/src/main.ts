@@ -1,4 +1,5 @@
 import { createDevices, createEngine, type Quality, type Tier } from "@vektor/engine";
+import { createResolution, displayInterval, type Overlay } from "@vektor/shell";
 import { loadSim, Match, TICK_HZ } from "@vektor/sim-wasm";
 import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
 import { createContent } from "./content";
@@ -8,8 +9,6 @@ import { readControls } from "./game/controls";
 import { loadSettings } from "./game/settings";
 import { ui } from "./game/ui";
 import { createOnline } from "./online";
-import { createResolution, displayInterval } from "./resolution";
-import type { Overlay } from "./stats";
 import { shoot, shotFrom } from "./shot";
 
 const TICK = 1 / TICK_HZ;
@@ -89,7 +88,7 @@ async function start(): Promise<void> {
           await displayInterval(),
         );
   if (params.has("stats")) {
-    const shown = (overlay = (await import("./stats")).showStats());
+    const shown = (overlay = (await import("@vektor/shell/stats")).showStats());
     const receive = sim.receive.bind(sim);
     sim.receive = (packet) => {
       const before = performance.now();

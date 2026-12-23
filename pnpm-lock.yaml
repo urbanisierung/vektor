@@ -266,9 +266,34 @@ importers:
       '@vektor/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
       '@vektor/sim-wasm':
         specifier: workspace:*
         version: link:../../packages/sim-wasm
+    devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  apps/heist:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/heist-wasm':
+        specifier: workspace:*
+        version: link:../../packages/heist-wasm
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
     devDependencies:
       '@webgpu/types':
         specifier: 'catalog:'
@@ -322,6 +347,12 @@ importers:
       '@vektor/client':
         specifier: workspace:*
         version: link:../client
+      '@vektor/heist':
+        specifier: workspace:*
+        version: link:../heist
+      '@vektor/tag':
+        specifier: workspace:*
+        version: link:../tag
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
@@ -332,15 +363,58 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/tag:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+      '@vektor/tag-wasm':
+        specifier: workspace:*
+        version: link:../../packages/tag-wasm
+    devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  crates/heist: {}
+
+  crates/heist-wasm: {}
+
+  crates/netplay: {}
+
   crates/server:
     dependencies:
+      '@vektor/heist-crate':
+        specifier: workspace:*
+        version: link:../heist
+      '@vektor/netplay':
+        specifier: workspace:*
+        version: link:../netplay
       '@vektor/sim':
         specifier: workspace:*
         version: link:../sim
+      '@vektor/tag-crate':
+        specifier: workspace:*
+        version: link:../tag
 
   crates/sim: {}
 
   crates/sim-wasm: {}
+
+  crates/solid: {}
+
+  crates/tag: {}
+
+  crates/tag-wasm: {}
 
   packages/cloudflare:
     devDependencies:
@@ -369,6 +443,50 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  packages/heist-wasm:
+    dependencies:
+      '@vektor/heist-crate':
+        specifier: workspace:*
+        version: link:../../crates/heist
+      '@vektor/heist-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/heist-wasm
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/shell:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../engine
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
   packages/sim-wasm:
     dependencies:
       '@vektor/sim':
@@ -381,6 +499,31 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/tag-wasm:
+    dependencies:
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+      '@vektor/tag-crate':
+        specifier: workspace:*
+        version: link:../../crates/tag
+      '@vektor/tag-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/tag-wasm
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -4259,7 +4402,7 @@ snapshots:
 
   '@types/node-fetch@2.6.13':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 24.19.5
       form-data: 4.0.7
 
   '@types/node@18.19.130':

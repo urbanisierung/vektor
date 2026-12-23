@@ -14,7 +14,7 @@ const RING: u32 = 64;
 /// Ticks in a row a missing input repeats the last one before the car goes neutral.
 const NEUTRAL_AFTER: u32 = TICK_HZ;
 /// Ticks between two Names packets caused by renames.
-const RENAME_EVERY: u32 = TICK_HZ / 2;
+pub(crate) const RENAME_EVERY: u32 = TICK_HZ / 2;
 /// `input_tick` inside an encoded snapshot: after the type byte and the tick.
 const INPUT_TICK_AT: std::ops::Range<usize> = 5..9;
 
@@ -33,7 +33,7 @@ struct Player {
 
 /// What others get to see of a name from a Hello: the valid UTF-8 at its start without control,
 /// invisible and direction-changing characters.
-fn clean(raw: &[u8; 16]) -> [u8; 16] {
+pub(crate) fn clean(raw: &[u8; 16]) -> [u8; 16] {
     let valid = raw.utf8_chunks().next().map_or("", |c| c.valid());
     let visible: String = valid
         .chars()
@@ -85,10 +85,6 @@ impl Room {
 
     pub fn len(&self) -> usize {
         self.players.iter().flatten().count()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
     }
 
     /// Takes the lowest free seat; `None` when the room is full. Dropping the receiver of `out`
@@ -420,7 +416,7 @@ mod tests {
         assert!(!room.world.cars[5].active);
         seats.clear();
         room.tick();
-        assert!(room.is_empty());
+        assert_eq!(room.len(), 0);
     }
 
     #[test]

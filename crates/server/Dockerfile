@@ -29,7 +29,7 @@ ENV RUSTUP_TOOLCHAIN=1.100.1
 RUN apk add --no-cache musl-dev && rustup target add wasm32-unknown-unknown
 WORKDIR /src
 COPY . .
-RUN cargo build --release --locked --target wasm32-unknown-unknown -p sim-wasm
+RUN cargo build --release --locked --target wasm32-unknown-unknown -p sim-wasm -p tag-wasm -p heist-wasm
 
 FROM node:24-alpine AS web
 WORKDIR /src
@@ -38,7 +38,10 @@ COPY . .
 RUN npm install --global "$(node -p 'require("./package.json").packageManager.split("+")[0]')" \
  && pnpm install --frozen-lockfile --filter "@vektor/landing..."
 COPY --from=wasm /src/target/wasm32-unknown-unknown/release/sim_wasm.wasm packages/sim-wasm/dist/sim.wasm
-RUN pnpm --filter @vektor/client build && pnpm --filter @vektor/landing build
+COPY --from=wasm /src/target/wasm32-unknown-unknown/release/tag_wasm.wasm packages/tag-wasm/dist/sim.wasm
+COPY --from=wasm /src/target/wasm32-unknown-unknown/release/heist_wasm.wasm packages/heist-wasm/dist/sim.wasm
+RUN pnpm --filter @vektor/client --filter @vektor/tag --filter @vektor/heist build \
+ && pnpm --filter @vektor/landing build
 # The server sends `<file>.gz` to clients that take gzip.
 RUN find apps/landing/dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.wasm' \) \
   -exec gzip -9 -k {} +

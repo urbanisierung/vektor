@@ -1,8 +1,10 @@
 import {
+  BEAM_FLOATS,
   type Engine,
   type Environment,
   type Feature,
   type Frame,
+  MAX_BEAMS,
   type Quality,
   SLOTS,
   type Stats,
@@ -60,6 +62,8 @@ export async function createEngine({
 
   const quality = { ...qualityFor(wanted?.tier ?? "high"), ...wanted };
   const environment: Environment = {
+    sun: { direction: [0, 1, 0], color: [0, 0, 0] },
+    sky: 0,
     ambient: [0.02, 0.024, 0.03],
     fogColor: [0.02, 0.025, 0.035],
     fogDensity: 0.01,
@@ -128,6 +132,8 @@ export async function createEngine({
     lights,
     environment,
     effects: particles.effects,
+    // Not drawn yet: see docs/plan/arcade, engine-night. The same goes for the mirror and the rooms.
+    beams: { data: new Float32Array(MAX_BEAMS * BEAM_FLOATS), count: 0 },
     stats,
     addMesh: scene.addMesh,
     addMaterial: scene.addMaterial,
@@ -135,6 +141,8 @@ export async function createEngine({
     addBatch: scene.addBatch,
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,
+    setMirror() {},
+    setRooms: (_, portals) => ({ open: new Uint8Array(portals.length).fill(1) }),
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));

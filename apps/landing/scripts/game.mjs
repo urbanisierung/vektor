@@ -1,12 +1,15 @@
-// Puts the built game under /play/, where the page loads it when somebody presses a play button.
+// Puts each built game under its play/ path, where the page loads it when somebody presses play.
 import { cpSync, existsSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { GAMES } from "../src/lib/game.ts";
 
-const from = fileURLToPath(new URL("../../client/dist", import.meta.url));
-const to = fileURLToPath(new URL("../public/play", import.meta.url));
-if (!existsSync(from)) {
-  console.error("The game is not built: pnpm --filter '@vektor/client...' build");
-  process.exit(1);
+for (const { dir, path } of Object.values(GAMES)) {
+  const from = fileURLToPath(new URL(`../../${dir}/dist`, import.meta.url));
+  const to = fileURLToPath(new URL(`../public/${path}play`, import.meta.url));
+  if (!existsSync(from)) {
+    console.error(`The game is not built: pnpm --filter '@vektor/${dir}...' build`);
+    process.exit(1);
+  }
+  rmSync(to, { recursive: true, force: true });
+  cpSync(from, to, { recursive: true });
 }
-rmSync(to, { recursive: true, force: true });
-cpSync(from, to, { recursive: true });

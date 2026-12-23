@@ -14,6 +14,7 @@ use wtransport::quinn::rustls;
 use wtransport::{Connection, Endpoint, Identity, ServerConfig, VarInt};
 
 use crate::config::WtConfig;
+use crate::game::Kind;
 use crate::session::{self, Link};
 use crate::ws::{Net, origin_allowed};
 
@@ -130,8 +131,10 @@ impl WebTransport {
             };
             let net = net.clone();
             tokio::spawn(async move {
-                if let Ok(Some(connection)) = timeout(HANDSHAKE, handshake(incoming, &net)).await {
-                    session::run(Link::Wt(Box::new(connection)), &net.hub).await;
+                if let Ok(Some((connection, kind))) =
+                    timeout(HANDSHAKE, handshake(incoming, &net)).await
+                {
+                    session::run(Link::Wt(Box::new(connection)), &net.hub, kind).await;
                 }
                 drop((permit, place));
             });
@@ -141,18 +144,18 @@ impl WebTransport {
     }
 }
 
-async fn handshake(incoming: IncomingSession, net: &Net) -> Option<Connection> {
+async fn handshake(incoming: IncomingSession, net: &Net) -> Option<(Connection, Kind)> {
     let request = incoming.await.ok()?;
-    if request.path() != "/ws" {
+    let Some(kind) = Kind::at(request.path()) else {
         request.not_found().await;
         return None;
-    }
+    };
     let (origin, host) = (request.origin(), Some(request.authority()));
     if !origin_allowed(net.origins.as_deref(), origin, host, true) {
         request.forbidden().await;
         return None;
     }
-    request.accept().await.ok()
+    Some((request.accept().await.ok()?, kind))
 }
 
 #[cfg(test)]

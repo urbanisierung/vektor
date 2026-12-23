@@ -12,7 +12,10 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+heist = { path = "../heist" }
+netplay = { path = "../netplay" }
 sim = { path = "../sim" }
+tag = { path = "../tag" }
 bytes = "=1.12.2"
 base64 = "=0.22.1"
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
