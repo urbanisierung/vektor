@@ -26,8 +26,8 @@ export const LOOKS = {
   tube: {
     baseColor: [0.7, 0.9, 0.92],
     roughness: 0.05,
-    opacity: 0.17,
-    emissive: [0.012, 0.035, 0.04],
+    opacity: 0.1,
+    emissive: [0.006, 0.017, 0.02],
   },
   smoked: { baseColor: [0.12, 0.14, 0.16], roughness: 0.05, opacity: 0.35 },
   cardboard: { baseColor: [0.42, 0.27, 0.14], roughness: 0.9 },

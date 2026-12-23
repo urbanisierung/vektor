@@ -37,6 +37,10 @@ Stills: each element healthy and broken. Test: state of the cluster to state of 
   copy. Keep a thing below about 1,500 triangles, share meshes, `castsShadow: false` for small parts, call `Piece.set` per frame only
   while something moves and only when `world.near(pose)`. `Label` writes names (capitals).
 - **Looking:** `world.things.set(key, {pose, min, max, describe})`. `state` says what is, never what to do.
+- **Requests:** `traffic.ts` gives a `Trip` per visitor; `journey.ts` turns it into steps (pure), `ways.ts` knows where the tubes run
+  (`TRUNKS`, 3.25 m above each floor, through the walls above the doors), `tubes.ts` builds them as Services and callers appear,
+  `parcels.ts` moves the parcels and the lights in the cables, `desk.ts` is the Ingress desk with a pigeonhole per host. The
+  parcel turns red at the machine of the last leg and returns with its status. When a door or a row moves, `ways.test.ts` tells.
 - **Stills:** `pnpm build`, then
   `pnpm shot /tmp/a.png "shot=console&fault=pods&ticks=150&settle=4&tier=medium&eye=22.6,1.6,5.6&at=21.6,1.2,8.4" 1280x720`.
   Faults are in `stills/`; `ticks` are 1/60 s.
