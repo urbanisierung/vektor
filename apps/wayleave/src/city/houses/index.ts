@@ -1,5 +1,6 @@
 /** Which maker builds what on a lot. */
-import { ITEMS, Zone } from "@vektor/wayleave-wasm";
+import { Zone } from "@vektor/wayleave-wasm";
+import { civicYard } from "../../civic/yard";
 import { flats } from "./flats";
 import { homes } from "./homes";
 import { industry } from "./industry";
@@ -11,17 +12,8 @@ import { shops } from "./shops";
 export function build(y: Yard): void {
   const { lot, wide, deep } = y;
   const all = boxOf(0, deep / 2, wide, deep);
+  if (lot.item > 0) return civicYard(y);
   if (lot.built < 1) return site(y);
-  if (lot.item > 0) {
-    // Until `civic` draws them.
-    if (ITEMS[lot.item - 1] === "small-park") return y.area(Ground.grass, all);
-    y.area(Ground.paved, all);
-    return y.mass(boxOf(0, deep / 2, wide * 0.72, deep * 0.6), {
-      kind: Kind.block,
-      top: 8,
-      colour: 0xd8d5cc,
-    });
-  }
   if (lot.zone === Zone.houses) return homes(y);
   if (lot.zone === Zone.offices) return offices(y);
   if (lot.zone === Zone.industry) return industry(y);

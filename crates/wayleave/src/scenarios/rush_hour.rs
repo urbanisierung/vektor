@@ -1,10 +1,20 @@
 //! 2, Rush Hour: Ferrydown sleeps west of the river and works east of it, over one bridge.
 use super::parts::*;
 
-/// The road at the bridge gets another kind.
-fn bridge(city: &mut City, kind: u8) {
+const STREET: u8 = 0;
+const AVENUE: u8 = 1;
+/// Half of the bridge closes, and opens again as what it was: tally 0. Whoever builds something better meanwhile keeps it.
+fn bridge(city: &mut City, open: bool) {
     let place = city.state.story.scenario().places[0];
-    city.resurface(place.at, place.radius, kind);
+    let now = city.state.roads.pick(place.at, place.radius);
+    let now = now.map_or(AVENUE, |r| city.state.roads.get(r.0).kind);
+    if !open {
+        city.state.story.tally[0] = f32::from(now);
+        city.resurface(place.at, place.radius, STREET);
+    } else if now == STREET {
+        let before = city.state.story.tally[0] as u8;
+        city.resurface(place.at, place.radius, before);
+    }
 }
 fn town(city: &mut City) {
     let (west, east) = (v2(-600.0, -380.0), v2(980.0, -60.0));
@@ -21,7 +31,7 @@ fn town(city: &mut City) {
     build::zone(city, Zone::Industry, east, 700.0);
     build::zone(city, Zone::Offices, east, 260.0);
     build::zone(city, Zone::Shops, east, 80.0);
-    build::grow(city, 25_000, 0.9);
+    build::grow(city, 25_000, 0.9, 0.42);
 }
 pub const SCENARIO: Scenario = Scenario {
     name: "rush-hour",
@@ -32,23 +42,24 @@ pub const SCENARIO: Scenario = Scenario {
     setup: town,
     places: &[spot(300.0, -420.0, 130.0), spot(170.0, -430.0, 110.0)],
     goals: &[
-        at_most(Commute, [32.0, 25.0, 18.0]),
-        at_least(People, [22_000.0, 25_000.0, 28_000.0]),
+        at_most(Load(0), [110.0, 95.0, 82.0]),
+        at_most(Commute, [9.7, 9.2, 8.4]),
+        at_least(People, [13_000.0, 13_600.0, 14_200.0]),
     ],
     events: &[
         there(0, From(4), &[]),
         // The wedding.
-        there(0, All(&[From(60), Least(Commute, 28.0)]), &[]),
+        there(0, All(&[From(60), Least(Load(0), 100.0)]), &[]),
         // Half the bridge closes, and opens again.
-        there(0, From(150), &[Do(|city| bridge(city, 0))]),
-        there(0, From(240), &[Do(|city| bridge(city, 1))]),
+        there(0, From(150), &[Do(|city| bridge(city, false))]),
+        there(0, From(240), &[Do(|city| bridge(city, true))]),
         there(1, From(280), &[Ask(0)]),
         on(Least(Things(thing::BUS_DEPOT), 1.0), &[Ask(1)]),
         on(
             All(&[Chose(1, 0), After(5, 45)]),
             &[Shift(Rule::Shops, 0.35)],
         ),
-        on(All(&[From(30), Most(Commute, 24.0)]), &[]),
+        on(All(&[From(30), Most(Load(0), 90.0)]), &[]),
         on(From(2 * YEAR), &[Shift(Rule::Houses, 0.15)]),
     ],
     questions: &[
@@ -76,7 +87,7 @@ pub const SCENARIO: Scenario = Scenario {
     ],
     lost: &[
         (Most(Money, -40_000.0), 4),
-        (All(&[From(YEAR), Least(Commute, 60.0)]), 5),
+        (All(&[From(YEAR), Least(Load(0), 400.0)]), 5),
     ],
     ..FREE
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Hearing } from "../play/api";
-import { BARS, createMix, mix } from "./mix";
+import { BARS, createMix, masterLevel, mix } from "./mix";
 
 const base: Hearing = {
   aircraft: "kite",
@@ -89,4 +89,10 @@ it("never passes on a number that is not finite", () => {
 
 it("has a tune whose melody fits its bar", () => {
   for (const bar of BARS) expect(bar.melody.length).toBe(8);
+});
+
+it("a paused phone is silent; a desktop keeps its menu music", () => {
+  expect(masterLevel(0.8, true, true)).toBe(0);
+  expect(masterLevel(0.8, false, true)).toBe(0.8);
+  expect(masterLevel(0.8, true, false)).toBe(0.8);
 });

@@ -74,8 +74,19 @@ export const Thing = {
   stroller: 18,
 } as const;
 
-export function things(leaves: readonly Rgb[] = GREEN): readonly CrowdThing[] {
-  return [
+const FAR_SEEN: ReadonlySet<number> = new Set([
+  Thing.ferry,
+  Thing.smallFerry,
+  Thing.tug,
+  Thing.sail,
+  Thing.ship,
+  Thing.wake,
+  Thing.crane,
+]);
+
+/** `near`: what is small in the picture is given up this much earlier; boats and cranes stay. */
+export function things(leaves: readonly Rgb[] = GREEN, near = 1): readonly CrowdThing[] {
+  const all: readonly CrowdThing[] = [
     car(PAINT),
     car([[0.95, 0.68, 0.02]]),
     { ...car([[0.75, 0.77, 0.8]], Shape.bus), levels: [{ shape: Shape.bus, to: 2200 }] },
@@ -140,6 +151,16 @@ export function things(leaves: readonly Rgb[] = GREEN): readonly CrowdThing[] {
       [0.75, 0.72, 0.65],
     ]),
   ];
+  if (near === 1) return all;
+  return all.map((thing, i) =>
+    FAR_SEEN.has(i)
+      ? thing
+      : {
+          ...thing,
+          levels: thing.levels.map((level) => ({ ...level, to: level.to * near })),
+          ...(thing.lamp && { lamp: { ...thing.lamp, to: thing.lamp.to * near } }),
+        },
+  );
 }
 
 export const Lane = {

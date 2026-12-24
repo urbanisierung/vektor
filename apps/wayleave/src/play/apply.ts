@@ -1,9 +1,13 @@
 import type { Settings } from "./saves/settings";
 import type { Palette } from "./views";
 
-/** The setting's names are by the sight, the ramps' by the colours they avoid. */
-export const paletteOf = (sight: Settings["palette"]): Palette =>
-  sight === "usual" ? "standard" : sight === "tritan" ? "blueyellow" : "redgreen";
+const PALETTE: Readonly<Record<Settings["palette"], Palette>> = {
+  usual: "standard",
+  deutan: "redgreen",
+  protan: "redgreen",
+  tritan: "blueyellow",
+};
+export const paletteOf = (s: Settings): Palette => PALETTE[s.palette];
 
 /** The settings, each to the part that obeys it. */
 export function apply(
@@ -12,9 +16,11 @@ export function apply(
   voices: { quiet: boolean },
   root: { dataset: DOMStringMap },
   hands: { palette: Palette },
+  camera: { calm: boolean },
 ): void {
-  hands.palette = paletteOf(settings.palette);
   sound.volume(settings.master, settings.music, settings.effects);
   voices.quiet = settings.quietVoices;
+  hands.palette = paletteOf(settings);
+  camera.calm = settings.reducedMotion;
   root.dataset["motion"] = settings.reducedMotion ? "reduced" : "full";
 }

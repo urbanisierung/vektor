@@ -285,8 +285,9 @@ function lay(top: number[], points: number[], q: (i: number) => number, holes?: 
   }
 }
 
-/** The upright triangles between the walls' end and the roof along every edge. */
-function close(ring: readonly number[], { faces, height }: Faces): number[] {
+/** The upright triangles between the walls' end and the roof along every edge. `under`: they stay a little below it. */
+function close(ring: readonly number[], { faces, height }: Faces, under: boolean): number[] {
+  const end = under ? (h: number) => Math.max(0, Math.min(31, Math.floor(31 * h - 0.6))) : level;
   const gaps: number[] = [];
   for (let i = 0; i < ring.length; i += 2) {
     const j = (i + 2) % ring.length;
@@ -302,7 +303,7 @@ function close(ring: readonly number[], { faces, height }: Faces): number[] {
     const line = cuts.map((t) => {
       const x = Math.round(ax + (bx - ax) * t);
       const z = Math.round(az + (bz - az) * t);
-      return { t, x, z, q: level(height(ax + (bx - ax) * t, az + (bz - az) * t)) };
+      return { t, x, z, q: end(height(ax + (bx - ax) * t, az + (bz - az) * t)) };
     });
     // Cuts where the line does not bend are not needed.
     for (let k = line.length - 2; k > 0; k--) {
@@ -421,7 +422,8 @@ export function makeRoof(
       const points = part.map(Math.round);
       lay(top, points, (n) => level(faces.height(part[n * 2]!, part[n * 2 + 1]!)));
     }
-    gaps = close(outline, faces);
+    // Rounding must not let a wall come through a roof that reaches out over it.
+    gaps = close(outline, faces, eaves !== outline);
     slope = faces.down;
   }
   let covered = 0;

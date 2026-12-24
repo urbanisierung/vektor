@@ -2,13 +2,12 @@
  * The display over the picture: reads the sim and the hands five times a second into signals. The components come with
  * the first picture already standing, in a chunk of their own.
  */
-import { Stat, Tale, type City } from "@vektor/wayleave-wasm";
+import { type City, Stat, Tale } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
 import { apply } from "./apply";
 import { council, pastSeries } from "./council";
-import { lineCards } from "./lines";
 import { newsFrom, numbers, type Numbers, simNews } from "./data";
 import { escape } from "./escape";
 import { createGameState, type GameState } from "./game-state";
@@ -68,7 +67,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const sound = createSound();
   show.settings.value = loadSettings();
-  apply(show.settings.value, sound, voices, root, hands);
+  show.prices.value = facts.items;
+  apply(show.settings.value, sound, voices, root, hands, camera);
   heard(city, sound.play);
   let picture: string | undefined;
   let month = -1;
@@ -80,6 +80,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       then?.();
     });
   const fresh = (): void => {
+    hands.tool = { do: "look" };
+    hands.selection = null;
     before = numbers(city);
     last = city.stats[Stat.news]!;
     [lines, month] = [[], -1];
@@ -146,7 +148,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       if (show.opening.value || show.ending.value) return;
       const next = escape(
         hands.tool.do !== "look",
-        show.card.value !== null || show.panel.value !== "none",
+        show.card.value !== null || show.panel.value !== "none" || hands.selection !== null,
       );
       if (next === "tool") return;
       e.preventDefault();
@@ -162,7 +164,6 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   const readCity = (): void => {
     show.council.value = council(city, facts);
     show.past.value = pastSeries(city.past().floats);
-    show.lineList.value = lineCards(city);
   };
   const command = (what: Parameters<City["act"]>[0]): void => {
     const fault = city.act(what);
@@ -170,28 +171,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     // Shown at once, though the game may be paused.
     readCity();
   };
-  const readHands = (): void => {
-    show.tool.value = hands.tool;
-    show.view.value = hands.shown;
-    show.asked.value = hands.view;
-    [show.roadWay.value, show.zoneWay.value] = [hands.roadWay, hands.zoneWay];
-    show.brush.value = hands.brush;
-  };
-  show.prices.value = facts.items;
   const act: show.Actions = {
-    roadWay(way) {
-      hands.roadWay = way;
-      readHands();
-    },
-    zoneWay(way) {
-      hands.zoneWay = way;
-      readHands();
-    },
-    brush(metres) {
-      hands.brush = metres;
-      readHands();
-    },
-    undo: () => hands.undo(),
     panel(next) {
       if (next === "city") {
         readCity();
@@ -204,15 +184,13 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     borrow: (size) => command({ do: "borrow", size }),
     repay: (loan) => command({ do: "repay", loan }),
     budget: (of, percent) => command({ do: "budget", of, percent }),
-    line: ({ id, kind }, vehicles, fare) =>
-      command({ do: "line", line: id, kind, vehicles, fare, stops: [] }),
     disasters(on) {
       command({ do: "trouble", on });
       show.disasters.value = on;
     },
     view(next) {
       hands.view = next;
-      show.asked.value = next;
+      show.view.value = next;
     },
     openMenu,
     closeMenu: toPlay,
@@ -264,7 +242,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     settings(next) {
       show.settings.value = next;
       saveSettings(next);
-      apply(next, sound, voices, root, hands);
+      apply(next, sound, voices, root, hands, camera);
     },
     pick(tool) {
       const locks = show.tale.value?.locks;
@@ -274,6 +252,11 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       hands.tool = tool;
       show.tool.value = tool;
     },
+    ways(next) {
+      Object.assign(hands, next);
+      show.ways.value = { ...show.ways.value, ...next };
+    },
+    undo: () => hands.undo(),
     speed: (speed) => void city.act({ do: "speed", speed }),
     close: deselect,
     city(tab) {
@@ -363,9 +346,17 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       if (show.panel.value === "city") {
         readCity();
       }
-      // Put down with a key or a right click: what was open for it closes.
-      if (hands.tool.do === "look" && show.tool.value.do !== "look") show.tray.value = "";
-      readHands();
+      show.tool.value = hands.tool;
+      const { roadWay, zoneWay, level } = hands;
+      const [ways, brush] = [show.ways.value, Math.round(hands.brush)];
+      if (
+        ways.roadWay !== roadWay ||
+        ways.zoneWay !== zoneWay ||
+        ways.level !== level ||
+        ways.brush !== brush
+      )
+        show.ways.value = { roadWay, zoneWay, brush, level };
+      show.view.value = hands.view ?? -1;
       show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);
       if (lines.length && lines[0]!.until < time) {
         lines = lines.filter((l) => l.until >= time);

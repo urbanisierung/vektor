@@ -1,10 +1,10 @@
 /** The city's budget and curves, and the data views. Neither stops the game. */
 import { useSignals } from "@cascivo/react";
-import { VIEWS } from "../views";
+import { paletteOf } from "../apply";
+import { legend, VIEWS } from "../views";
 import { CityPanel } from "./City";
-import { Legend } from "./Tools";
 import { Goals } from "./Tale";
-import { type Actions, asked, panel, view } from "./store";
+import { type Actions, panel, settings, view } from "./store";
 
 export function Head({ title, act }: { title: string; act: Actions }) {
   return (
@@ -19,17 +19,23 @@ export function Head({ title, act }: { title: string; act: Actions }) {
 
 function ViewsPanel({ act }: { act: Actions }) {
   useSignals();
-  const on = asked.value;
-  const shown = view.value;
+  const on = view.value;
   return (
     <aside className="panel sheet side" aria-label="Data views">
       <Head title="Data views" act={act} />
-      {shown >= 0 && (
-        <p>
-          <b>{VIEWS[shown]!.name}</b>: {VIEWS[shown]!.about}
-          <br />
-          <Legend which={shown} />
-        </p>
+      {on >= 0 && (
+        <div className="legend">
+          <b>{VIEWS[on]!.name}</b>
+          <ol>
+            {legend(on, paletteOf(settings.value)).map(({ color, label }) => (
+              <li key={color}>
+                <i style={{ background: color }} />
+                {label}
+              </li>
+            ))}
+          </ol>
+          <p>{VIEWS[on]!.about}</p>
+        </div>
       )}
       <div className="views" role="group" aria-label="View">
         <button type="button" aria-pressed={on < 0} onClick={() => act.view(-1)}>

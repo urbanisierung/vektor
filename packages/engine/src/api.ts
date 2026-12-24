@@ -1,6 +1,9 @@
 /** The contract between the engine, its features and the game. Change it only on the integration branch. */
 
-/** Interleaved vertices: position xyz, normal xyz, uv. Counter-clockwise front faces. */
+/**
+ * Interleaved vertices: position xyz, normal xyz, uv. Counter-clockwise front faces. The arrays are the engine's from
+ * `addMesh` on: do not change them.
+ */
 export interface MeshData {
   vertices: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
@@ -145,7 +148,7 @@ export interface BatchDesc {
   far?: number;
 }
 
-/** Far copies of a mesh as pictures that take light, for trees. */
+/** Far copies of a mesh as pictures that take light, for trees. On tier `phone` add them before the first frame. */
 export interface ImpostorDesc {
   /** Photographed together, from around and from up to 75 degrees above. */
   parts: readonly { mesh: MeshId; material: MaterialId }[];
@@ -303,7 +306,7 @@ export const CityWall = {
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
-  phone: 0.6,
+  phone: 0.5,
   low: 0.6,
   medium: 0.8,
   high: 1,
@@ -417,7 +420,8 @@ export interface StreetTileDesc {
   /**
    * Straight pieces, 6 words: from, to; metres / 8 from the start of its stretch to `from` | length of the stretch << 16;
    * width in quarter metres | kind << 8 | setback at the start << 16 | at the end << 24 (quarter metres, half the
-   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0. A stretch runs from junction to junction.
+   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0, or with `StreetFlag.europe` the game's kind of road + 1 and what waits at the ends
+   * (`Extra` of packages/newyork). A stretch runs from junction to junction.
    * First the paths (footways, pedestrian streets, tracks of railways), then everything for cars and aircraft.
    */
   roads: Uint32Array<ArrayBuffer>;
@@ -439,7 +443,7 @@ export interface StreetTileDesc {
   /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
   roofs: Uint32Array<ArrayBuffer>;
 }
-export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4 } as const;
+export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4, europe: 8 } as const;
 export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
 export interface StreetTile {
   remove(): void;
@@ -498,12 +502,16 @@ export interface CrowdDesc {
   things: readonly CrowdThing[];
   /** What moves along lines. At most 256 things and lanes. */
   lanes: readonly CrowdLane[];
+  /** Whoever slows down in a lane shows red lamps, by day too. Default false. */
+  brakes?: boolean;
 }
 export interface CrowdShape {
   /**
    * `CROWD_VERTEX_FLOATS` per vertex: position xyz (x forward, y up, z right), normal xyz, then as u32 bits the
    * colour (r | g << 8 | b << 16 | share of the thing's tint << 24, sRGB) and the look (roughness | metallic << 8 |
-   * glow at night << 16).
+   * glow at night << 16 | limb << 24 | height << 27). Limbs, 1 and 2 legs, 3 and 4 arms, swing while the thing moves;
+   * `height` is how tall the walker is in units of 1/16 of 1.78 m. Metallic 1, 2 and 3 stand for skin, hair and
+   * trousers: each thing gets tones of its own for them.
    */
   vertices: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
@@ -541,22 +549,33 @@ export interface CrowdLane {
  * Floats per record: from xyz, s, to xyz, meta. `meta` (u32 bits) is place | id << 16 | motion << 24.
  * Motion 0, a lane (`id`) from `from` to `to`: `s` is the distance along its road at `from`, and there is one record
  * per `place`, 0 up to `ceil((length + stop * CROWD_BLOCK / PI) / gap)`. Motion 1, a thing (`id`) that stands at
- * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, unused. Motion 2, a thing that
+ * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, metres
+ * moved since the last frame, for things whose records are written anew each frame. Motion 2, a thing that
  * circles `from`: `s` is where on the circle, 0..1, `to` is radius, metres a second, height of its swoops.
  */
 export const CROWD_RECORD_FLOATS = 8;
 export const CROWD_VERTEX_FLOATS = 8;
 export const CROWD_BLOCK = 90;
+export const CROWD_KEEP = 48;
 export interface Crowd {
   /** Records of one part of the world; `min` and `max` hold all that they can reach. */
   add(records: Float32Array<ArrayBuffer>, min: Rgb, max: Rgb): CrowdPatch;
   /** 0 day, 1 night: lamps and windows. Set as you like. */
   night: number;
+  /** Seconds that lanes and circles go by, set each frame; null, as at first: the engine's own time. */
+  clock: number | null;
+  /**
+   * Circles that lanes leave free, for things with a place of their own: x, z, radius, unused for each, at most
+   * `CROWD_KEEP`. Read each frame up to `count`.
+   */
+  keep(places: Float32Array<ArrayBuffer>, count: number): void;
   /** New tints for a thing, at most 8: leaves through the year. Not per frame. */
   tint(thing: number, tints: readonly Rgb[]): void;
 }
 export interface CrowdPatch {
   visible: boolean;
+  /** Other records in place of these, at most as many as there were first; `count` of them count. May be called each frame. */
+  write(records: Float32Array<ArrayBuffer>, count: number): void;
   remove(): void;
 }
 
@@ -641,7 +660,7 @@ export interface OverlayLayer {
 }
 /** A square of values laid over land and buildings, as colours of `ramp`, while the rest pales. One; `visible` starts false. */
 export interface OverlayField {
-  /** Row by row along x, from the least x and z. */
+  /** Row by row along x, from the least x and z. 0: nothing there, no colour. */
   readonly values: Uint8Array<ArrayBuffer>;
   /** For each value sRGB and how strongly it covers. */
   readonly ramp: Uint8Array<ArrayBuffer>;
@@ -850,6 +869,8 @@ export interface Targets {
   readonly outputHeight: number;
   /** depth32float, reversed: 1 near, 0 infinitely far. */
   readonly depth: GPUTexture;
+  /** For passes after the opaque one that sample the depth they test. Tier `phone`: a copy of it, else `depth` itself. */
+  readonly sampledDepth: GPUTexture;
   /** rgba16float: world normal xyz, roughness. */
   readonly normal: GPUTexture;
   /** rg16float: current minus previous position in UV units, without jitter. */
@@ -939,6 +960,10 @@ export interface Engine {
   setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
+  /** Gone for good, not only hidden. Not for a material with a picture. */
+  removeBatch(batch: Batch): void;
+  /** Gives the room of a mesh to those added later. Remove its batches first; an impostor or a skin must not use it. */
+  removeMesh(mesh: MeshId): void;
   /** Needs about 6 MB of GPU memory per call on high and ultra, 1.4 MB below. */
   addImpostor(desc: ImpostorDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;

@@ -47,7 +47,7 @@ struct Light {
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var<storage, read> lights: array<Light>;
 @group(0) @binding(2) var linear_clamp: sampler;
-// The light grid: GRID cells from grid_min, each a count followed by CELL_LIGHTS light indices.
+// The light grid: GRID cells from grid_min, each a count followed by CELL_LIGHTS light indices, four to a word.
 @group(0) @binding(3) var<storage, read> light_cells: array<u32>;
 // Shadows (shadows.ts). A tile is x | y << 16 in texels; size 0 means no map.
 struct ShadowSlot {
@@ -80,6 +80,7 @@ fn shadow_tile(index: u32, i: u32) -> u32 {
 
 const GRID = vec3u(32u, 16u, 32u);
 const CELL_LIGHTS = 128u;
+const CELL_WORDS = 1u + CELL_LIGHTS / 4u;
 
 const PI = 3.14159265359;
 
@@ -116,12 +117,12 @@ fn lights_near(p: vec3f) -> LightList {
     return LightList(0u, 0u);
   }
   let c = vec3u(q);
-  let at = (c.x + GRID.x * (c.y + GRID.y * c.z)) * (CELL_LIGHTS + 1u);
+  let at = (c.x + GRID.x * (c.y + GRID.y * c.z)) * CELL_WORDS;
   return LightList(at + 1u, light_cells[at]);
 }
 // Index into `lights` of the i-th entry of a list.
 fn light_index(list: LightList, i: u32) -> u32 {
-  return light_cells[list.offset + i];
+  return extractBits(light_cells[list.offset + (i >> 2u)], (i & 3u) * 8u, 8u);
 }
 
 // Closest a point can come to a tube's axis as far as its brightness goes.

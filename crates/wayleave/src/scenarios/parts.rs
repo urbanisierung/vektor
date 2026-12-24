@@ -16,6 +16,9 @@ pub mod thing {
     pub const PRIMARY: u8 = 3;
     pub const GAS: u8 = 4;
     pub const COAL: u8 = 5;
+    pub const SOLAR: u8 = 6;
+    pub const BATTERY: u8 = 7;
+    pub const LANDFILL: u8 = 11;
     pub const HIGH_SCHOOL: u8 = 19;
     pub const STADIUM: u8 = 27;
     pub const TOWN_HALL: u8 = 28;

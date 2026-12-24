@@ -6,12 +6,12 @@ fn town(city: &mut City) {
     build::quarter(city, homes, 0.15, (4, 4), (110.0, 88.0));
     build::link(city, 1, build::entry(city), homes);
     build::link(city, 1, homes, mill);
-    build::quarter(city, mill, 0.15, (2, 2), (130.0, 92.0));
+    build::quarter(city, mill, 0.15, (3, 3), (130.0, 92.0));
     build::zone(city, Zone::Houses, homes, 900.0);
     build::zone(city, Zone::Flats, homes, 260.0);
-    build::zone(city, Zone::Shops, homes, 100.0);
-    build::zone(city, Zone::Industry, mill, 330.0);
-    build::grow(city, 9000, 0.9);
+    build::zone(city, Zone::Shops, homes, 140.0);
+    build::zone(city, Zone::Industry, mill, 460.0);
+    build::grow(city, 6500, 0.9, 0.48);
 }
 pub const SCENARIO: Scenario = Scenario {
     name: "the-mill-closes",
@@ -23,8 +23,8 @@ pub const SCENARIO: Scenario = Scenario {
     places: &[spot(-230.0, 40.0, 340.0), spot(-450.0, 700.0, 160.0)],
     goals: &[
         at_most(Idle, [25.0, 15.0, 7.0]),
-        at_least(People, [6500.0, 8500.0, 10_000.0]),
-        at_least(Surplus, [-1000.0, 0.0, 1500.0]),
+        at_least(People, [6500.0, 8000.0, 8800.0]),
+        at_least(Schooled, [52.0, 57.0, 66.0]),
     ],
     events: &[
         there(0, From(10), &[]),

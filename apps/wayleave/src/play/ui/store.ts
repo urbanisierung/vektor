@@ -3,8 +3,7 @@ import { signal } from "@preact/signals-react";
 import type { About } from "@vektor/wayleave-wasm";
 import type { Numbers } from "../data";
 import type { Council } from "../council";
-import type { RoadWay, Tool, ZoneWay } from "../hands";
-import type { LineCard } from "../lines";
+import type { Hands, Tool } from "../hands";
 import type { Line } from "../ports";
 import type { TaleState } from "../scenario/read";
 import { defaultSettings, type Settings } from "../saves/settings";
@@ -12,13 +11,13 @@ import type { Slot, SlotId } from "../saves/store";
 
 export const numbers = signal<Numbers | null>(null);
 export const tool = signal<Tool>({ do: "look" });
-export const roadWay = signal<RoadWay>("straight");
-export const zoneWay = signal<ZoneWay>("brush");
-export const brush = signal(40);
-/** The group of tools that stands open, "" none. */
-export const tray = signal("");
-/** Of the things, by `ITEMS`. */
+/** How the tool works. */
+export type Ways = Pick<Hands, "roadWay" | "zoneWay" | "brush" | "level">;
+export const ways = signal<Ways>({ roadWay: "straight", zoneWay: "brush", brush: 40, level: 0 });
+/** By item: coins to build and a month. */
 export const prices = signal<readonly { cost: number; upkeep: number }[]>([]);
+/** Cost or reason of what lies under the pointer. */
+export const says = signal("");
 export const card = signal<About | null>(null);
 export const lines = signal<readonly (Line & { key: number })[]>([]);
 
@@ -39,11 +38,9 @@ export const past = signal<readonly { title: string; values: number[] }[]>([]);
 /** Fires, storms and floods of free play. Null: not known, the sim does not say. */
 export const disasters = signal<boolean | null>(null);
 /** Which page of the City panel. */
-export const tab = signal<"money" | "services" | "policies" | "lines" | "past">("money");
-export const lineList = signal<readonly LineCard[]>([]);
-/** Data view on screen, or -1; and the one somebody asked for, which a tool may overrule. */
+export const tab = signal<"money" | "services" | "policies" | "past">("money");
+/** Data view shown over the city, or -1. */
 export const view = signal(-1);
-export const asked = signal(-1);
 
 /** How the scenario stands; null in free play. */
 export const tale = signal<TaleState | null>(null);
@@ -67,8 +64,6 @@ export interface Actions {
   repay(loan: number): void;
   budget(of: number, percent: number): void;
   disasters(on: boolean): void;
-  /** No vehicles: the line goes. */
-  line(line: LineCard, vehicles: number, fare: number): void;
   view(next: number): void;
   openMenu(): void;
   closeMenu(): void;
@@ -89,11 +84,9 @@ export interface Actions {
   screenshot(): void;
   settings(next: Settings): void;
   pick(tool: Tool): void;
-  speed(speed: number): void;
-  roadWay(way: RoadWay): void;
-  zoneWay(way: ZoneWay): void;
-  brush(metres: number): void;
+  ways(next: Partial<Ways>): void;
   undo(): void;
+  speed(speed: number): void;
   close(): void;
   /** Opens the City panel at a page. */
   city(tab: "money" | "policies"): void;

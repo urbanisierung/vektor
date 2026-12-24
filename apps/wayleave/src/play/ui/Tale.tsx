@@ -5,7 +5,6 @@
 import { useSignals } from "@cascivo/react";
 import { useState } from "react";
 import { TALES, type Line, type Tale } from "../../story";
-import { dateOf } from "../format";
 import { MEDALS, medalOf } from "../scenario/medals";
 import { count, goalText, type GoalState } from "../scenario/read";
 import { Dialog } from "./Dialog";
@@ -52,7 +51,7 @@ function Question({ act }: { act: Actions }) {
         </button>
       ))}
       <p className="minor">
-        Unanswered on {dateOf(q.until)}, the last answer is taken.{" "}
+        Unanswered for {count(Math.max(1, q.until - t.day))} more days, the last answer is taken.{" "}
         <button type="button" onClick={() => setLater(q.n)}>
           Later
         </button>
@@ -150,7 +149,7 @@ function Goal({ goal, title, why: reason }: { goal: GoalState; title: string; wh
           </li>
         ))}
       </ul>
-      {goal.by > 0 && <p className="minor">Next medal by {dateOf(goal.by)}.</p>}
+      {goal.by > 0 && <p className="minor">Next medal by day {count(goal.by)}.</p>}
       {goal.lasting && <p className="minor">Only the last day counts.</p>}
     </li>
   );

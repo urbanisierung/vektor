@@ -117,7 +117,7 @@ fn what_is_locked_or_too_dear_for_the_council_says_so() {
 #[test]
 fn doing_nothing_ends_without_a_medal_and_the_city_goes_on() {
     let mut city = City::begin(1, 0);
-    days(&mut city, 721);
+    days(&mut city, SCENARIOS[1].days + 1);
     assert_eq!(city.state.story.ended, 1);
     let day = city.state.tick;
     days(&mut city, 5);

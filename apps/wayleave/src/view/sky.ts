@@ -18,6 +18,7 @@ import {
   spellAt,
   type Spell,
   sunAt,
+  YEAR,
 } from "./weather";
 
 /** What the other parts of the picture read, and what the game may set. */
@@ -88,7 +89,8 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
     ((number(params, "from") ?? 215) * Math.PI) / 180,
   ] as const;
 
-  const day = (): number => fixedDay ?? Math.floor(city.stats[Stat.day] ?? 0);
+  // The sim counts from the first of January, the seasons from the first of April.
+  const day = (): number => fixedDay ?? Math.floor(city.stats[Stat.day] ?? 0) - YEAR / 4;
   let now = calendar(day());
   let shown = day();
   let kind = forced ?? spellAt(seed, shown);
@@ -125,9 +127,9 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
       sun.direction[2] = towards[2];
       const up = smooth(-0.015, 0.1, height) * veil;
       const low = Math.min(1, Math.max(0, height / 0.6));
-      sun.color[0] = 3.9 * up;
-      sun.color[1] = (1.75 + 1.95 * low ** 0.7) * up;
-      sun.color[2] = (0.65 + 2.65 * low ** 0.75) * up;
+      sun.color[0] = 3.5 * up;
+      sun.color[1] = (1.55 + 1.6 * low ** 0.7) * up;
+      sun.color[2] = (0.6 + 2.05 * low ** 0.75) * up;
     }
     environment.night = night;
     // Shade never goes black: a little light from all sides at dusk, at night and under rain.
@@ -138,9 +140,10 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
     const evening = smooth(0.18, 0.02, height) * smooth(-0.03, 0.03, height) * (1 - night);
     environment.exposure = (1 + 1.3 * grey * (1 - night)) * (1 + 2.2 * evening);
     const { ambient } = environment;
-    ambient[0] = 0.1 * low + 0.22 * grey * (1 - low);
-    ambient[1] = 0.11 * low + 0.23 * grey * (1 - low);
-    ambient[2] = 0.15 * low + 0.25 * grey * (1 - low);
+    // By day a cool fill from the sky, against the warm sun: no black shade.
+    ambient[0] = 0.1 * low + (0.05 + 0.17 * grey) * (1 - low);
+    ambient[1] = 0.11 * low + (0.07 + 0.16 * grey) * (1 - low);
+    ambient[2] = 0.15 * low + (0.11 + 0.14 * grey) * (1 - low);
     // The eye follows into the dusk: blue hour is brighter to it than it is.
     const dusk = Math.exp(Math.min(0.9, Math.max(0, (0.05 - height) / 0.045)));
     environment.sky = Math.max(
@@ -205,7 +208,7 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
       environment.clouds = 0.45;
       environment.wetness = wetness;
       environment.rain = spell.rain;
-      environment.fogDensity = spell.haze * morning;
+      environment.fogDensity = spell.haze * 1.7 * morning;
       // A closed sheet would shade the whole land: gaps are left even in rain.
       air.cover = Math.min(0.68, spell.cover);
       air.base = spell.base;

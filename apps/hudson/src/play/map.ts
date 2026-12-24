@@ -11,20 +11,26 @@ import {
   UNIT,
   unpack,
 } from "@vektor/newyork";
+import { isPhone } from "@vektor/engine";
 import type { Sight } from "./api";
 import { QUIET_SIGHTS } from "./sights";
 import "./map.css";
 import {
   clampView,
   clearOfTowers,
+  doubleTap,
+  nearest,
   panBy,
+  pinch,
   PLACES,
+  type Tap,
   toCanvas,
   toCity,
   type View,
   visibleTiles,
   zoomAt,
 } from "./map-data";
+import { touch } from "./touch";
 
 export interface MapOptions {
   /** Where one is; read while the map is open. Heading in radians clockwise from north. */
@@ -67,10 +73,15 @@ const ROADS: readonly { kinds: number[]; width: number; colour: string; from: nu
 /** Tiles are fetched from this many pixels per metre on, and at most this many are drawn and kept. */
 const DETAIL = 0.06;
 const KEPT = 220;
+const KEPT_PHONE = 120;
 /** Rows of the land painted per frame. */
 const ROWS = 128;
 /** Pointer travel, in pixels of the page, that is still a click. */
 const CLICK = 6;
+const CLICK_FINGER = 12;
+/** CSS pixels around a sight that still mean it. */
+const REACH = 10;
+const REACH_FINGER = 24;
 
 interface Shapes {
   areas: { kind: number; path: Path2D }[];
@@ -131,6 +142,12 @@ export function createMap(root: HTMLElement, options: MapOptions) {
   box.append(canvas, bar, credit);
   root.append(box);
   const ctx = canvas.getContext("2d")!;
+  box.tabIndex = -1;
+  const phone = isPhone();
+  const keptTiles = phone ? KEPT_PHONE : KEPT;
+  /** A phone paints the coarse land at half the size: 4 MB, not 17. */
+  const every = phone ? 2 : 1;
+  const side = Math.ceil(COVER_SIDE / every);
 
   const view: View = { x: 0, z: 0, scale: 0.05, width: 1, height: 1 };
   let ratio = 1;
@@ -151,7 +168,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     asked = true;
     file("land.bin").then(
       (bytes) => {
-        ground.width = ground.height = COVER_SIDE;
+        ground.width = ground.height = side;
         cover = bytes.subarray(LAND_SIDE * LAND_SIDE * 2);
       },
       (error: unknown) => {
@@ -161,11 +178,12 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     );
   };
   const paintLand = () => {
-    if (!cover || painted >= COVER_SIDE) return;
-    const rows = Math.min(ROWS, COVER_SIDE - painted);
-    const image = new ImageData(COVER_SIDE, rows);
+    if (!cover || painted >= side) return;
+    const rows = Math.min(ROWS, side - painted);
+    const image = new ImageData(side, rows);
     const colours = COLOURS.map((c) => Number.parseInt(c.slice(1), 16));
-    for (let i = 0, at = painted * COVER_SIDE; i < COVER_SIDE * rows; i++, at++) {
+    for (let i = 0; i < side * rows; i++) {
+      const at = (painted + Math.floor(i / side)) * every * COVER_SIDE + (i % side) * every;
       const c = colours[cover[at]!] ?? colours[Area.town]!;
       image.data[i * 4] = c >> 16;
       image.data[i * 4 + 1] = (c >> 8) & 255;
@@ -174,6 +192,8 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     }
     ground.getContext("2d")!.putImageData(image, 0, painted);
     painted += rows;
+    // The file's bytes are not needed once painted.
+    if (painted >= side) cover = undefined;
     dirty = true;
   };
 
@@ -197,7 +217,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
 
   const drawTiles = () => {
     if (view.scale < DETAIL * ratio) return;
-    const seen = visibleTiles(view).slice(0, KEPT);
+    const seen = visibleTiles(view).slice(0, keptTiles);
     const shown: [number, number, Shapes][] = [];
     for (const { column, row } of seen) {
       const id = row * 1000 + column;
@@ -213,7 +233,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
       }
     }
     for (const id of tiles.keys()) {
-      if (tiles.size <= KEPT) break;
+      if (tiles.size <= keptTiles) break;
       tiles.delete(id);
     }
     const place = (x: number, z: number) => {
@@ -272,6 +292,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
 
     const text = Number(getComputedStyle(box).getPropertyValue("--text")) || 1;
     const size = 13 * ratio * text;
+    const small = touch.active ? Math.max(12 * ratio, size * 0.9) : size * 0.9;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     /** Boxes taken by names, so that none lies on another. */
@@ -290,7 +311,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
       const found = options.found(s.id);
       dot(x, y, 5, found ? "#d9a32b" : "#fff");
       if (view.scale < 0.1 * ratio) continue;
-      ctx.font = `600 ${size * 0.9}px system-ui, sans-serif`;
+      ctx.font = `600 ${small}px system-ui, sans-serif`;
       label(s.name, x, y - 12 * ratio, found ? "#6b4a05" : "#35322c");
     }
 
@@ -298,7 +319,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     for (const s of QUIET_SIGHTS) {
       if (view.scale < 0.1 * ratio) break;
       const [x, y] = toCanvas(view, s.x, s.z);
-      ctx.font = `${size * 0.9}px system-ui, sans-serif`;
+      ctx.font = `${small}px system-ui, sans-serif`;
       label(s.name, x, y, "#35322c");
     }
 
@@ -366,11 +387,8 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     options.onGoal(goal);
   };
   /** A goal at a canvas pixel; a sight close by is meant by it. */
-  const pick = (px: number, py: number) => {
-    const sight = options.sights.find((s) => {
-      const [x, y] = toCanvas(view, s.x, s.z);
-      return Math.hypot(x - px, y - py) < 10 * ratio;
-    });
+  const pick = (px: number, py: number, reach = REACH) => {
+    const sight = nearest(view, options.sights, px, py, reach * ratio);
     let [x, z] = sight ? [sight.x, sight.z] : toCity(view, px, py);
     [x, z] = clearOfTowers(x, z);
     setGoal({ x, z });
@@ -391,6 +409,11 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     cancelAnimationFrame(frame);
     box.hidden = true;
     removeEventListener("resize", layout);
+    held.clear();
+    if (phone) {
+      canvas.width = canvas.height = 1;
+      tiles.clear();
+    }
     options.onClose?.();
   };
 
@@ -405,7 +428,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
   };
   button("+", () => zoom(1.6), "Zoom in");
   button("−", () => zoom(1 / 1.6), "Zoom out");
-  button("Where am I", centre);
+  const me = button("Where am I", centre, "Where am I");
   const fly = button("Fly there", () => {
     if (!goal) return;
     options.onTravel?.(goal.x, goal.z);
@@ -419,6 +442,23 @@ export function createMap(root: HTMLElement, options: MapOptions) {
   /** Fingers or mouse held down, in canvas pixels. */
   const held = new Map<number, [number, number]>();
   let travel = 0;
+  let lastTap: Tap | null = null;
+  /** The goal before the last tap, which a second tap takes back. */
+  let before: { x: number; z: number } | null = null;
+  const tap = (e: PointerEvent) => {
+    const [px, py] = here(e);
+    if (e.pointerType !== "touch") return pick(px, py);
+    const next = { x: e.offsetX, y: e.offsetY, time: e.timeStamp };
+    if (doubleTap(lastTap, next)) {
+      lastTap = null;
+      setGoal(before);
+      zoom(2, px, py);
+    } else {
+      lastTap = next;
+      before = goal;
+      pick(px, py, REACH_FINGER);
+    }
+  };
   const here = (e: PointerEvent): [number, number] => [e.offsetX * ratio, e.offsetY * ratio];
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
@@ -433,18 +473,14 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     const to = here(e);
     travel += Math.hypot(to[0] - from[0], to[1] - from[1]);
     const other = [...held].find(([id]) => id !== e.pointerId)?.[1];
-    if (other) {
-      // Two fingers: their distance zooms, their middle drags.
-      const before = Math.hypot(from[0] - other[0], from[1] - other[1]);
-      const after = Math.hypot(to[0] - other[0], to[1] - other[1]);
-      panBy(view, (from[0] - to[0]) / 2, (from[1] - to[1]) / 2);
-      if (before > 0) zoom(after / before, (to[0] + other[0]) / 2, (to[1] + other[1]) / 2);
-    } else panBy(view, from[0] - to[0], from[1] - to[1]);
+    if (other) pinch(view, from, to, other);
+    else panBy(view, from[0] - to[0], from[1] - to[1]);
     held.set(e.pointerId, to);
     dirty = true;
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (held.delete(e.pointerId) && travel < CLICK * ratio) pick(...here(e));
+    const click = e.pointerType === "touch" ? CLICK_FINGER : CLICK;
+    if (held.delete(e.pointerId) && travel < click * ratio) tap(e);
   });
   canvas.addEventListener("pointercancel", (e) => held.delete(e.pointerId));
   canvas.addEventListener(
@@ -461,7 +497,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     if (e.key === "Escape") close();
     else if (e.key === "+" || e.key === "=") zoom(1.6);
     else if (e.key === "-") zoom(1 / 1.6);
-    else if (e.target !== canvas) return;
+    else if (e.target !== canvas && e.target !== box) return;
     else if (e.key === "Enter") pick(view.width / 2, view.height / 2);
     else if (e.key.startsWith("Arrow")) {
       const step = 60 * ratio;
@@ -488,7 +524,9 @@ export function createMap(root: HTMLElement, options: MapOptions) {
       if (!opened) view.scale = view.width / 12_000;
       opened = true;
       centre();
-      canvas.focus();
+      me.textContent = touch.active ? "Me" : "Where am I";
+      // By touch no ring around the picture.
+      (touch.active ? box : canvas).focus();
       tick();
     },
     close,

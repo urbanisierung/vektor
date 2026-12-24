@@ -72,7 +72,9 @@ fn power_reaches_as_far_as_it_lasts_and_the_farthest_go_without() {
         e.people,
         e.dark
     );
-    let happy = e.happy;
+    // The same city, but nothing happens to it.
+    let mut twin = City::load(&city.save()).unwrap();
+    days(&mut twin, 12);
     // Three of the four turbines go.
     let turbines: Vec<V2> = city
         .state
@@ -88,7 +90,8 @@ fn power_reaches_as_far_as_it_lasts_and_the_farthest_go_without() {
     days(&mut city, 12);
     let s = &city.state;
     assert!(s.economy.dark > 0 && s.economy.dark < s.economy.people);
-    assert!(s.economy.happy < happy);
+    // Whoever sat in the dark has moved away.
+    assert!(s.economy.people < twin.state.economy.people);
     assert!(s.news.items.iter().any(|n| n.code == Code::Dark as u8));
     let near = s.roads.pick(START + v2(30.0, 100.0), 30.0).unwrap().0;
     let far = s.roads.pick(START + v2(950.0, 0.0), 30.0).unwrap().0;

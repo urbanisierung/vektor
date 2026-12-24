@@ -11,9 +11,9 @@ const QUALITIES = [
 ] as const;
 const PALETTES = [
   ["usual", "Usual"],
-  ["deutan", "For deuteranopia"],
-  ["protan", "For protanopia"],
-  ["tritan", "For tritanopia"],
+  ["deutan", "For weak green"],
+  ["protan", "For weak red"],
+  ["tritan", "For weak blue"],
 ] as const;
 const VOLUMES = [
   ["master", "Everything"],

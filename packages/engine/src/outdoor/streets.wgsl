@@ -89,6 +89,10 @@ fn surface(in: Varying) -> Surface {
       tilt += rocky * ((1.0 - smoothstep(0.4, 1.6, foot)) * 0.5 * bumps(xz, 2.3)
         + (1.0 - smoothstep(1.5, 5.0, foot)) * 0.55 * bumps(xz, 8.0));
     }
+    // Tufts of grass throw the light about.
+    if soft > 0.89 && soft < 0.95 && foot < 1.6 {
+      tilt += (1.0 - smoothstep(0.15, 0.6, foot)) * 0.17 * bumps(xz, 0.8) + (1.0 - smoothstep(0.5, 1.6, foot)) * 0.1 * bumps(xz, 2.9);
+    }
     // Crowns are painted by streets_natural.wgsl; they only have to look round.
     let crowns = smoothstep(0.96, 0.99, soft) * (1.0 - smoothstep(1.2, 4.0, foot)) * smoothstep(0.12, 0.5, foot);
     tilt += crowns * 0.6 * bumps(xz, 8.5);

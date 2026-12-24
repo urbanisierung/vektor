@@ -41,9 +41,10 @@ export const Day = {
   cloudTop: 109,
   lying: 110,
   glow: 111,
+  hills: 112,
 } as const;
 export const MAX_CASCADES = 4;
-const WORDS = 112;
+const WORDS = 116;
 
 export type Daylight = ReturnType<typeof createDaylight>;
 

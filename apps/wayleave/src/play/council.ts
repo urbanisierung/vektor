@@ -104,6 +104,8 @@ export interface Council {
   services: ServiceRow[];
   /** Months that the ministry stays. */
   ministry: number;
+  /** Coins a month for the town hall's desks. */
+  desks: number;
 }
 
 export function council(city: City, facts: Facts): Council {
@@ -149,6 +151,7 @@ export function council(city: City, facts: Facts): Council {
     loans: books.loans,
     services,
     ministry: books.ministry,
+    desks: books.now.expenses.at(-1)!,
   };
 }
 

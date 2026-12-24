@@ -1,28 +1,19 @@
-import { ITEMS, RoadKind, Shape, Zone } from "@vektor/wayleave-wasm";
-import { describe, expect, test } from "vite-plus/test";
-import { GROUPS, kindOf } from "./catalog";
+import { ITEMS } from "@vektor/wayleave-wasm";
+import { expect, test } from "vite-plus/test";
+import { GROUPS, kindOf, SHELVES, shelfOf } from "./catalog";
 
-const tools = GROUPS.flatMap((g) => g.offers.map((o) => o.tool));
-const of = (kind: string, pick: (t: (typeof tools)[number]) => number | undefined) =>
-  tools.filter((t) => t.do === kind).map((t) => pick(t)!);
-
-const sorted = (v: number[]) => v.toSorted((a, b) => a - b);
-
-describe("catalogue", () => {
-  test("has every road, zone, thing and land tool of the sim, once", () => {
-    expect(sorted(of("road", (t) => (t.do === "road" ? t.kind : 0)))).toEqual(
-      Object.values(RoadKind),
-    );
-    expect(sorted(of("zone", (t) => (t.do === "zone" ? t.zone : 0)))).toEqual([1, 2, 3, 4, 5]);
-    expect(Zone.industry).toBe(5);
-    expect(sorted(of("place", (t) => (t.do === "place" ? t.item : 0)))).toEqual(
-      ITEMS.map((_, i) => i),
-    );
-    expect(of("shape", (t) => (t.do === "shape" ? t.how : 0))).toEqual(Object.values(Shape));
-  });
-  test("names what stands there", () => {
-    expect(kindOf(0, 1 + ITEMS.indexOf("high-school"))).toBe("High school");
-    expect(kindOf(Zone.shops, 0)).toBe("Shops");
-    expect(kindOf(0, 0)).toBe("Building");
-  });
+test("everything of the catalogue stands on one shelf, and every shelf has its button", () => {
+  const items = SHELVES.flatMap((s) => s.things).flatMap(({ tool }) =>
+    tool.do === "place" ? [tool.item] : [],
+  );
+  expect(items.toSorted((a, b) => a - b)).toEqual(ITEMS.map((_, i) => i));
+  const buttons = GROUPS.flatMap((g) => g.offers).flatMap((o) => (o.items ? [o.name] : []));
+  expect(buttons).toEqual(SHELVES.map((s) => s.name));
+});
+test("names", () => {
+  expect(kindOf(1, 0)).toBe("Houses");
+  expect(kindOf(0, ITEMS.indexOf("railway-station") + 1)).toBe("Railway station");
+  expect(kindOf(0, 200)).toBe("Building");
+  expect(shelfOf({ do: "place", item: 0 })?.name).toBe("Power");
+  expect(shelfOf({ do: "look" })).toBeUndefined();
 });
