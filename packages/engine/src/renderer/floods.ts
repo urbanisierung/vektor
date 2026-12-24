@@ -59,7 +59,7 @@ const W = {
   haze: HEAD + 12,
   staticOn: HEAD + 13,
   mapped: HEAD + 14,
-  top: HEAD + 15,
+  glare: HEAD + 15,
   casters: HEAD + 16,
   rows: HEAD + 16 + MAX_CASTERS * 4,
   cells: HEAD + 16 + MAX_CASTERS * 4 + 1920,
@@ -337,18 +337,15 @@ export function createFloods(
 
   const writeStatic = (): void => {
     const desc = light.desc!;
-    let top = 0;
     desc.lamps.forEach((lamp, i) => {
       const o = i * LAMP;
       data.set(lamp.position, o);
       data[o + 3] = lamp.halfLength;
       data.set(lamp.axis, o + 4);
       data[o + 7] = lamp.halfHeight;
-      top = Math.max(top, lamp.position[1]);
     });
     data.set(desc.pitch, W.pitch);
     data.set(desc.ground, W.ground);
-    data[W.top] = top;
     words[W.on] = 1;
     words[W.count] = desc.lamps.length;
     words[W.layer] = maps!.layer;
@@ -385,6 +382,7 @@ export function createFloods(
         words[W.staticOn] = lamps.length > 0 ? 1 : 0;
         writeStatic();
         data[W.haze] = light.floods.haze;
+        data[W.glare] = light.floods.glare;
         const count = plan();
         if (drawn !== scene.geometry.staticVersion && lamps.length > 0) {
           drawn = scene.geometry.staticVersion;

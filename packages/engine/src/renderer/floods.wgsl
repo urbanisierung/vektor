@@ -33,7 +33,7 @@ struct Floods {
   haze: f32,
   static_on: u32,
   mapped: u32, // maps per caster
-  top: f32, // height of the highest lamp
+  glare: f32,
   casters: array<vec4f, CASTERS>,
   // Per caster, times `mapped`: x and y in the tile, -1..1, then towards the light in radii.
   rows: array<vec4f, 480>,
@@ -155,11 +155,14 @@ fn caster_shadow(source: u32, p: vec3f, l: vec3f, spread: vec2f) -> f32 {
 
 // Stands, roofs and goals in the light's way.
 fn flood_static(i: u32, p: vec3f, normal: vec3f) -> f32 {
-  if floods.static_on == 0u {
+  // Every lamp sees the whole pitch: that is where they hang.
+  if floods.static_on == 0u || (p.y < CASTER_TOP && all(abs(p.xz) < floods.pitch + 3.0)) {
     return 1.0;
   }
   let lamp = floods.lamps[i];
-  let at = vec4f(p + normal * 0.25, 1.0);
+  // Off itself by about a texel: far from the lamp those are wide.
+  let texel = 8.0 * distance(p, lamp.position) / f32(textureDimensions(sun_maps).x);
+  let at = vec4f(p + normal * texel, 1.0);
   let z = dot(lamp.rows[2], at);
   if z <= STATIC_NEAR {
     return 1.0;
@@ -170,7 +173,7 @@ fn flood_static(i: u32, p: vec3f, normal: vec3f) -> f32 {
   }
   let side = f32(textureDimensions(sun_maps).x);
   let uv = (vec2f(f32(i & 1u), f32(i >> 1u)) + 0.5 + 0.5 * q * vec2f(1.0, -1.0)) * 0.5;
-  let reference = STATIC_NEAR / max(z - 0.25 - 0.002 * z, STATIC_NEAR);
+  let reference = STATIC_NEAR / max(z - 0.5 * texel - 0.002 * z, STATIC_NEAR);
   let o = 0.75 / side;
   var lit = 0.0;
   for (var k = 0u; k < 4u; k++) {
@@ -201,7 +204,8 @@ fn flood_light(i: u32, p: vec3f) -> LightSample {
 fn flood_spread(i: u32, p: vec3f, l: vec3f) -> vec2f {
   let lamp = floods.lamps[i];
   let d = max(distance(lamp.position, p), 1.0);
-  return vec2f(lamp.half_length * length(cross(lamp.axis, l)), lamp.half_height + 0.3) / d;
+  // Half of what a long bank would really do: the shadows should still be seen to cross.
+  return vec2f(0.5 * lamp.half_length * length(cross(lamp.axis, l)), lamp.half_height + 0.3) / d;
 }
 // The share of it that arrives.
 fn flood_shadow(i: u32, p: vec3f, normal: vec3f, l: vec3f) -> f32 {

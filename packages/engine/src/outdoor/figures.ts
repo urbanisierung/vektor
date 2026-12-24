@@ -26,6 +26,10 @@ const SWAPS: readonly (readonly [string, string])[] = [
     "light.radiance * shaded * saturate(8.0 * facing)",
     "light.radiance * shaded * terminator(facing)",
   ],
+  // The same for the floodlights.
+  ["max(dot(s.normal, l), 0.0) / PI", "lit_from(dot(s.normal, l)) / PI"],
+  ["if (facing <= 0.0 && !leaf) ||", "if facing <= -0.25 * flesh ||"],
+  ["shaded *= saturate(8.0 * facing)", "shaded *= terminator(facing)"],
   ["if !leaf && lamp_behind(", "if flesh == 0.0 && lamp_behind("],
 ];
 export function fleshly(opaque: string): string {

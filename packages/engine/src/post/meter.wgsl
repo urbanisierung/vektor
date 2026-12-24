@@ -33,7 +33,7 @@ const SAMPLES = vec2u(16u, 9u);
 const BRIGHTEN = 0.8;
 const DARKEN = 2.5;
 // A stadium: one rule for day and night, as a broadcast camera is set.
-const STADIUM_KEY = 0.42;
+const STADIUM_KEY = 0.55;
 const STADIUM_STRENGTH = 0.55;
 const STADIUM_RANGE = vec2f(0.35, 5.0);
 const STADIUM_BRIGHTEN = 1.6;
