@@ -500,6 +500,95 @@ export interface CrowdPatch {
   remove(): void;
 }
 
+/**
+ * The crowd of a stadium: up to some 65,000 people, each on a place of its own. The GPU decides from few numbers about the
+ * whole crowd what each of them does (outdoor/fans_act.wgsl), the page does nothing per person.
+ */
+export interface FansDesc {
+  /**
+   * `FAN_SEAT_WORDS` per place: where the feet are, x, y, z as float bits, then
+   * yaw in 1/1024 turns | stand << 10 (4 bits) | camp << 14 (0 home, 1 away, 2 mixed) | flags << 16 (`FanSeat`, 8 bits) | extra << 24.
+   * Yaw 0 looks along -Z, positive turns left. `extra`: which colour of `cards` a fan holds up, 0 none; of somebody beside the pitch
+   * the pose, see `FanSeat.staff`.
+   */
+  seats: Uint32Array<ArrayBuffer>;
+  /** `FAN_TYPES` people from close by, then the same ones with few triangles. */
+  bodies: readonly FanMesh[];
+  /** `FAN_POSE_FLOATS` each, the first `FAN_PICTURED` are photographed for far away. See `Pose` in outdoor/fans_body.wgsl. */
+  poses: Float32Array<ArrayBuffer>;
+}
+export const FAN_SEAT_WORDS = 4;
+export const FAN_TYPES = 4;
+export const FAN_POSE_FLOATS = 20;
+export const FAN_PICTURED = 12;
+/** Position f32x3; normal i8x3, how open to the light i8; two bones, share of the second, `FanPart`, u8 each. */
+export const FAN_VERTEX_BYTES = 20;
+export interface FanMesh {
+  vertices: Uint8Array<ArrayBuffer>;
+  indices: Uint32Array<ArrayBuffer>;
+}
+/** What a vertex belongs to. */
+export const FanPart = {
+  skin: 0,
+  hair: 1,
+  top: 2,
+  legs: 3,
+  /** Skin under short sleeves, else as `top`. */
+  fore: 4,
+  shoes: 5,
+  hat: 6,
+  /** Only on those who wear one. */
+  scarf: 7,
+  /** Between the hands: x along it, y up it, 0..1. */
+  held: 8,
+  phone: 9,
+  camera: 10,
+} as const;
+/** Bits of a place's flags. */
+export const FanSeat = {
+  /** Everybody stands. */
+  terrace: 1,
+  front: 2,
+  open: 4,
+  empty: 8,
+  /** Works beside the pitch: is always there in the pose `extra & 31`; `extra >> 5` is the outfit: 0 yellow vest, 1 club's jacket, 2 dark coat, 3 orange bib, 4 grey vest. */
+  staff: 16,
+  /** Waves a flag. */
+  flag: 32,
+} as const;
+export interface Fans {
+  /** Offsets in `FanState`. Write it every frame. */
+  readonly state: Float32Array<ArrayBuffer>;
+  visible: boolean;
+}
+export const FanState = {
+  /** Per camp (home, away). */
+  tension: 0,
+  joy: 2,
+  /** Per camp of 8: what they do (0 nothing, 1 clap, 2 jump, 3 scarves, 4 arms), beat, share, claps (16 bits, one per half beat), stand, beats a second, -, -. */
+  chants: 4,
+  /** Kind (0 none, 1 goal, 2 near miss, 3 save, 4 foul, 5 start, 6 end), glad camp (2 both), seconds ago, strength; x, z of it. */
+  stir: 20,
+  /** x and z of what they look at. */
+  ball: 26,
+  /** Crest in turns from +x towards +z, strength. */
+  wave: 28,
+  /** 0..1: cards of the choreography held up. */
+  show: 30,
+  /** 0..1: how cold, how wet, phones held up as lights, places taken. */
+  cold: 31,
+  wet: 32,
+  lights: 33,
+  taken: 34,
+  /** Per camp, the share that has gone. */
+  gone: 35,
+  /** sRGB, 3 each: shirt and second colour of home, then of away; then 4 colours of the cards. */
+  colours: 37,
+  /** Pattern of the shirts per camp: 0 plain, 1 stripes, 2 hoops, 3 halves, 4 sash, 5 sleeves, 6 pinstripes. */
+  patterns: 61,
+} as const;
+export const FAN_STATE_FLOATS = 64;
+
 /** A mesh that bends with bones. */
 export interface SkinDesc {
   mesh: MeshData;
@@ -879,6 +968,8 @@ export interface Engine {
   addPane(pane: PaneDesc): Pane;
   /** Once per world, see outdoor/crowd.ts. */
   addCrowd(desc: CrowdDesc): Crowd;
+  /** Once per world, see outdoor/fans.ts. */
+  addFans(desc: FansDesc): Fans;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
