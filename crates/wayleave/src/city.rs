@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 6;
+const SAVE: u32 = 7;
 /// Coins for a cubic metre of earth that is moved.
 const EARTH: f32 = 0.05;
 /// Coins for a plot of a house that is torn down.

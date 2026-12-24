@@ -496,7 +496,8 @@ impl Economy {
         books.income[7] = (-cost).max(0.0);
         // The larger the city, the more desks for each of its people.
         let people = self.people as f32;
-        books.expenses[BUDGETS + 2] = people * (0.15 + 0.6 * smooth(2000.0, 70_000.0, people));
+        books.expenses[BUDGETS + 2] = people
+            * (0.15 * smooth(200.0, 1500.0, people) + 0.6 * smooth(2000.0, 70_000.0, people));
         books
     }
 

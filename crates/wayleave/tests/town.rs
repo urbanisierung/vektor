@@ -57,7 +57,10 @@ fn a_town_grows_and_earns() {
     let e = &city.state.economy;
     assert!(e.people > 150, "{} people", e.people);
     assert!(e.jobs > 60, "{} jobs", e.jobs);
-    assert!(e.income > e.expenses, "{} in, {} out", e.income, e.expenses);
+    // Half a year, because a month has its moods: 1 income, 2 expenses.
+    let half = &e.past[e.past.len() - 6..];
+    let sum = |k: usize| half.iter().map(|m| m[k]).sum::<f32>();
+    assert!(sum(1) > sum(2), "{} in, {} out", sum(1), sum(2));
 }
 
 #[test]

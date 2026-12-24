@@ -13,7 +13,7 @@ use crate::services::expected;
 use crate::ways::{Piece, Plan};
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 707;
+pub const ABI: u32 = 708;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land,
 /// mood of the city, percent without work, coins owed, people without power, how much news there has been.
 pub const STATS: usize = 24;

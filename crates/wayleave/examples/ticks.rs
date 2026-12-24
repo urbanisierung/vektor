@@ -1,4 +1,5 @@
-//! What each tick of a day costs in a city of 100,000: `cargo run --release -p wayleave --example ticks [people]`.
+//! What each tick of a day costs in a city of 100,000: `cargo run --release -p wayleave --example ticks [people] [file]`. The city goes
+//! into the file, for `node packages/wayleave-wasm/speed.mjs <file>`, which measures the same in Wasm.
 use wayleave::lots::Zone;
 use wayleave::maths::v2;
 use wayleave::scenarios::build;
@@ -28,6 +29,10 @@ fn main() {
         city.state.buildings.each().count(),
         city.state.roads.each().count()
     );
+    city.state.speed = 1;
+    if let Some(file) = std::env::args().nth(2) {
+        std::fs::write(file, city.save()).unwrap();
+    }
     let mut cost = vec![(0.0_f64, 0.0_f64); DAY as usize];
     const DAYS: u32 = 20;
     for _ in 0..DAYS * DAY {

@@ -173,7 +173,7 @@ impl Mayor {
         for (wish, zone) in order.into_iter().take(2) {
             let spare = 40 + self.city.state.economy.people as usize / 100;
             // Corners where nothing fits count as free, too: whoever has the money goes on.
-            let rich = wish > 0.45 && money > reserve + 9000.0;
+            let rich = wish > 0.45 && money > reserve + 4000.0;
             if wish > 0.15 && self.free(zone) < spare || rich {
                 for _ in 0..3 {
                     if let Some(at) = self.street(zone) {
