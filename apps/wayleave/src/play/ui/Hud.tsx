@@ -1,9 +1,8 @@
 import { useSignals } from "@cascivo/react";
-import { useState } from "react";
 import { GROUPS, kindOf } from "../catalog";
 import { dateOf, short, signed } from "../format";
-import { Settings } from "./Settings";
-import { type Actions, card, lines, numbers, says, tool } from "./store";
+import { Menu } from "./Menu";
+import { type Actions, card, lines, numbers, says, screen, tool } from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const SPEEDS = ["Pause", "1×", "3×", "8×"];
@@ -44,6 +43,9 @@ function Top({ act }: { act: Actions }) {
         <b>{short(n.people)}</b>
         <span>people</span>
       </div>
+      <button type="button" className="menu-button" onClick={() => act.openMenu()}>
+        Menu
+      </button>
       <ul className="wishes" aria-label="Wishes">
         {n.wish.map((w, i) => (
           <li
@@ -126,27 +128,20 @@ function Says() {
   return says.value ? <p className="panel says">{says.value}</p> : null;
 }
 
-function SettingsToggle({ act }: { act: Actions }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <aside className="panel gear">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Settings
-      </button>
-      {open && <Settings act={act} />}
-    </aside>
-  );
-}
-
 export function Hud({ act }: { act: Actions }) {
+  useSignals();
   return (
     <>
-      <Top act={act} />
-      <News act={act} />
-      <Card act={act} />
-      <Says />
-      <SettingsToggle act={act} />
-      <Tools act={act} />
+      {screen.value !== "title" && (
+        <>
+          <Top act={act} />
+          <News act={act} />
+          <Card act={act} />
+          <Says />
+          <Tools act={act} />
+        </>
+      )}
+      <Menu act={act} />
     </>
   );
 }

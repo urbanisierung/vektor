@@ -8,11 +8,13 @@ import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
 import { apply } from "./apply";
 import { buildingAt, newsFrom, numbers, type Numbers } from "./data";
+import { escape } from "./escape";
+import { createGameState, type GameState } from "./game-state";
 import { afterRender, thumbnail } from "./picture";
 import type { Line, PanelHands } from "./ports";
-import { createAutosave } from "./saves/autosave";
+import { downloadPicture, downloadSave } from "./saves/file";
 import { loadSettings, saveSettings } from "./saves/settings";
-import { openStore } from "./saves/store";
+import { later, openStore, type SlotId } from "./saves/store";
 import { heard, sceneOf } from "./scene";
 import * as show from "./ui/store";
 import { createVoices } from "./voices";
@@ -65,13 +67,102 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   apply(show.settings.value, sound, voices, root);
   heard(city, sound.play);
   let picture: string | undefined;
-  let autosave: ReturnType<typeof createAutosave> | undefined;
-  void openStore().then((store) => {
-    autosave = createAutosave(city, store, { name: "My city", picture: () => picture });
-  });
   let month = -1;
+  /** To do right after the next render, while the canvas still holds it. */
+  let shots: (() => void)[] = [];
+  const shoot = (then?: () => void): void =>
+    void shots.push(() => {
+      picture = thumbnail(canvas);
+      then?.();
+    });
+  const fresh = (): void => {
+    before = numbers(city);
+    [lines, month] = [[], -1];
+    show.lines.value = lines;
+    show.card.value = null;
+  };
+  const toPlay = (): void => {
+    game.close();
+    show.screen.value = "play";
+    show.page.value = "main";
+    show.note.value = "";
+  };
+  const listSlots = (): void => void game.slots().then((all) => (show.slots.value = all));
+  const openMenu = (): void => {
+    if (show.screen.value !== "play") return;
+    shoot();
+    game.open();
+    show.page.value = "main";
+    show.note.value = "";
+    show.screen.value = "menu";
+    listSlots();
+  };
+  const titled = !setup.params.has("play");
+  if (titled) show.screen.value = "title";
+  const opening = openStore();
+  const game: GameState = createGameState({
+    city,
+    session: setup.session,
+    store: later(opening),
+    fresh,
+    titled,
+    picture: () => picture,
+  });
+  void opening.then((store) => {
+    if (!store.lasting) show.note.value = "This browser keeps no saves: use Save to file.";
+    listSlots();
+  });
+  const done = (why: string): void => {
+    if (why) show.note.value = why;
+    else toPlay();
+  };
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code !== "Escape" || e.repeat || show.screen.value !== "play") return;
+      const next = escape(hands.tool.do !== "look", show.card.value !== null);
+      if (next === "tool") return;
+      e.preventDefault();
+      if (next === "menu") openMenu();
+      else show.card.value = null;
+    },
+    // Before the hands put the tool down.
+    { capture: true },
+  );
   let [hearing, scene] = [0, sceneOf(city, 0, 0, camera.distance, 0)];
   const act: show.Actions = {
+    openMenu,
+    closeMenu: toPlay,
+    page(next) {
+      show.page.value = next;
+      show.note.value = "";
+    },
+    resume() {
+      void game.latest().then(async (save) => save && done(await game.load(save.slot)));
+    },
+    found() {
+      game.found();
+      toPlay();
+    },
+    save(slot) {
+      void game.save(slot, picture).then(() => {
+        show.note.value = `Saved to slot ${slot + 1}.`;
+        listSlots();
+      });
+    },
+    load(slot: SlotId) {
+      void game.load(slot).then(done);
+    },
+    toFile() {
+      downloadSave(game.data(picture));
+    },
+    fromFile(file) {
+      void file.arrayBuffer().then((data) => done(game.loadFile(new Uint8Array(data))));
+    },
+    screenshot() {
+      shoot(() => void downloadPicture(canvas, game.name));
+      toPlay();
+    },
     settings(next) {
       show.settings.value = next;
       saveSettings(next);
@@ -107,9 +198,14 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       }
       scene.height = camera.distance;
       sound.update(dt, scene);
+      if (shots.length > 0) {
+        const due = shots;
+        shots = [];
+        afterRender(() => due.forEach((shot) => shot()));
+      }
       if ((wait -= dt) > 0) return;
       wait = 0.2;
-      if (!welcomed) {
+      if (!welcomed && show.screen.value !== "title") {
         welcomed = true;
         hear({ code: "welcome", n: 0 });
       }
@@ -119,12 +215,9 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       show.numbers.value = now;
       // A new month: the picture first, so that the autosave has it.
       const at = Math.floor(now.day / 30);
-      if (autosave && at !== month) {
+      if (!game.titled && at !== month) {
         month = at;
-        afterRender(() => {
-          picture = thumbnail(canvas);
-          autosave!.update();
-        });
+        shoot(() => game.month());
       }
       show.tool.value = hands.tool;
       show.says.value =
