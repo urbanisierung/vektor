@@ -5,7 +5,7 @@ const DT = 1 / 60; // budget 0.9 * 16.67 = 15 ms
 
 function setup(start = 1, interval = DT) {
   const scales: number[] = [];
-  const resolution = createResolution(start, (s) => scales.push(s), interval);
+  const resolution = createResolution(start, (s) => scales.push(s), interval, true);
   const gpu = new Map<string, number>();
   let clock = 0;
   const changed: number[] = []; // when, in seconds
@@ -122,7 +122,7 @@ test("a phone that gets warm goes down in small steps", () => {
 
 test("passes that overlap count once", () => {
   const scales: number[] = [];
-  const resolution = createResolution(1, (s) => scales.push(s), DT);
+  const resolution = createResolution(1, (s) => scales.push(s), DT, true);
   for (let i = 0; i < 600; i++)
     resolution.update(
       DT,

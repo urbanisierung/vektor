@@ -143,6 +143,27 @@
     --cascivo-color-accent-active: #fad9ab;
   }
 
+  /* A museum with the lights down: walnut, limestone and gold leaf. */
+  [data-mood="gallery"] {
+    --deck-blue: #5a1f1c;
+    --deck-yellow: #d9b36a;
+    --deck-dark: #14110e;
+    --deck-pillar: linear-gradient(90deg, #2a231c, #3b3128 35%, #1f1a15);
+    --deck-pillar-edge: #57483a;
+    --deck-number: #fff;
+    --deck-scrim: rgb(15 13 11 / 84%);
+    --cascivo-color-background: #0f0d0b;
+    --cascivo-color-surface: #191512;
+    --cascivo-color-surface-2: #26201a;
+    --cascivo-color-foreground: #f0eae0;
+    --cascivo-color-foreground-muted: #bdb2a3;
+    --cascivo-color-accent: #d9b36a;
+    --cascivo-color-accent-foreground: #1b1303;
+    --cascivo-color-text-on-accent: #1b1303;
+    --cascivo-color-accent-hover: #e6c688;
+    --cascivo-color-accent-active: #efd6a6;
+  }
+
   html:has(dialog[open]) {
     overflow: hidden;
   }
@@ -385,6 +406,10 @@
   }
 
   .play-status [data-status] {
+    font-size: 1rem;
+  }
+
+  .play-hint {
     font-size: 1rem;
   }
 
@@ -678,6 +703,16 @@
     align-items: center;
     justify-content: center;
     gap: 0.75rem;
+  }
+
+  /* A finger needs 44 px. */
+  @media (pointer: coarse) {
+    .games a,
+    .game-actions > a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.75rem;
+    }
   }
 
   @media (min-width: 60rem) {

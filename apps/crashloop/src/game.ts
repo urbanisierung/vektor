@@ -3,7 +3,7 @@ import "./ui.css";
 import "./game.css";
 import { createDevices, type Engine, isPhone } from "@vektor/engine";
 import type { Place, Prop, TerminalId } from "@vektor/incidents";
-import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
+import { coarsen, createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
 import { createStands, pagesAt, standOf } from "./book/stands";
 import { type Building, createBuilding } from "./building/building";
 import type { Mood } from "./building/mood";
@@ -105,6 +105,8 @@ export async function create(
   session: Session,
   still: boolean,
 ): Promise<GameParts> {
+  const phone = engine.context.quality.tier === "phone";
+  coarsen(phone);
   if (still) return createStill(engine, sim);
   // Its worker makes them while the building and the cluster start.
   const props = startProps(engine);
@@ -122,6 +124,9 @@ export async function create(
   const machines = createMachines(engine, cluster);
   (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
+  // Before the first frame, all meshes get one buffer of the right size. Later it would grow, and a phone
+  // had to hold two.
+  if (phone) await props.made;
   const { camera } = engine;
   const follow = eyes(engine, sim);
   const feel = createFeel(sim.solids, (sim as WalkSim).passable);
@@ -507,6 +512,7 @@ export async function create(
     });
   }
   return {
+    save: () => hud.save(),
     controls: (out) =>
       readControls(devices, look, !busy(), out, settings.bindings, pad.read(), touch.pad),
     update({ dt }) {

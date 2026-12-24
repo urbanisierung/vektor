@@ -1,5 +1,12 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
-import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
+import {
+  connect,
+  createEngine,
+  type Engine,
+  type EngineOptions,
+  type Quality,
+  type Tier,
+} from "@vektor/engine";
 import { loadsLess, onGpuLost, sayLess } from "./comeback";
 import { isPhone, readyPhone } from "./phone";
 import { createResolution, displayInterval } from "./resolution";
@@ -83,6 +90,9 @@ export interface GameOptions {
   views: Readonly<Record<string, Pose>>;
   /** The player's choice of quality, null for the default. */
   tier(): Tier | null;
+  /** What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. */
+  phone?: Partial<Quality>;
+  picturePages?: EngineOptions["picturePages"];
   /** `still`: no menu, no sound. */
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
@@ -94,9 +104,10 @@ export interface GameOptions {
 }
 
 /** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
-function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Quality> {
-  const quality: Partial<Quality> = {};
-  const tier = (params.get("tier") as Tier | null) ?? chosen;
+function qualityFrom(params: URLSearchParams, setup: GameOptions): Partial<Quality> {
+  const tier = (params.get("tier") as Tier | null) ?? setup.tier();
+  const quality: Partial<Quality> =
+    isPhone() && (tier ?? "phone") === "phone" ? { ...setup.phone } : {};
   if (tier) quality.tier = tier;
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
@@ -105,7 +116,7 @@ function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Qual
       quality[name] = false;
   }
   // Shadow maps are the largest that the engine makes by itself.
-  if (loadsLess()) quality.shadowSize = 1024;
+  if (loadsLess()) quality.shadowSize = Math.min(quality.shadowSize ?? 1024, 1024);
   return quality;
 }
 
@@ -181,12 +192,14 @@ async function start(setup: GameSetup): Promise<void> {
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
-  if (params.has("bench")) (await import("./memory")).countMemory();
+  if (params.has("bench") && typeof GPUDevice !== "undefined")
+    (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,
-      quality: qualityFrom(params, setup.tier()),
+      quality: qualityFrom(params, setup),
       onLost: onGpuLost(() => parts?.save?.()),
+      ...(setup.picturePages && { picturePages: setup.picturePages }),
     }),
     simOf(setup),
   ]);

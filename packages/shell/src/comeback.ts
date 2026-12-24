@@ -62,12 +62,9 @@ export function loadsLess(): boolean {
   const beat = (): void => {
     if (document.visibilityState === "visible") keep(store, ALIVE, String(Date.now()));
   };
-  const timer = setInterval(beat, BEAT);
+  setInterval(beat, BEAT);
   const goodbye = (): void => store.removeItem(ALIVE);
-  addEventListener("pagehide", () => {
-    clearInterval(timer);
-    goodbye();
-  });
+  addEventListener("pagehide", goodbye);
   // A hidden page may be ended at any time, which is nothing to learn from.
   document.addEventListener("visibilitychange", () => (document.hidden ? goodbye() : beat()));
   beat();

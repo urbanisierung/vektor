@@ -32,6 +32,14 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  gallery: {
+    name: "After Hours",
+    dir: "gallery",
+    path: "gallery/",
+    page: "gallery/",
+    socket: "",
+    soloOnly: true,
+  },
 };
 
 export type Game = keyof typeof GAMES;

@@ -49,7 +49,8 @@ fn specular(@builtin(global_invocation_id) id: vec3u) {
   }
   let n = texel_direction(id, size);
   if roughness == 0.0 {
-    textureStore(target_faces, id.xy, id.z, textureSampleLevel(cube, trilinear, n, 0.0));
+    // The cube's own texels. Sampled at their centres SwiftShader sometimes returns numbers that are none.
+    textureStore(target_faces, id.xy, id.z, vec4f(textureLoad(faces, id.xy, id.z, 0).rgb, 1.0));
     return;
   }
   let up = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(n.z) < 0.9);
@@ -74,10 +75,15 @@ fn specular(@builtin(global_invocation_id) id: vec3u) {
     let q = cos2 * (a2 - 1.0) + 1.0;
     let pdf = a2 / (4.0 * PI * q * q);
     let lod = max(0.5 * log2(1.0 / (f32(SAMPLES) * pdf * texel)) + 1.0, 0.0);
-    sum += textureSampleLevel(cube, trilinear, l, lod).rgb * nl;
+    let light = textureSampleLevel(cube, trilinear, l, lod).rgb;
+    // As above.
+    if any((bitcast<vec3u>(light) & vec3u(0x7f800000u)) == vec3u(0x7f800000u)) {
+      continue;
+    }
+    sum += light * nl;
     total += nl;
   }
-  textureStore(target_faces, id.xy, id.z, vec4f(sum / total, 1.0));
+  textureStore(target_faces, id.xy, id.z, vec4f(sum / max(total, 1e-6), 1.0));
 }
 
 // Every texel of a small mip, weighted by cosine and solid angle: exact enough and free of noise.

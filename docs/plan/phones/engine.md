@@ -12,3 +12,40 @@
 5. **Lost device and coming back:** iOS drops the GPU of hidden pages. Rebuild if simple, else save and offer one tap to load again, without losing the game. No endless loop of reloads: after two in
    a minute start with less (half textures) and say so.
 6. **Speed test on the phone:** `?bench` runs on a phone and shows one short report with a "Copy" button for Adam, with frame times, tier, size, memory asked for, features and limits. Every game has it.
+
+## State
+
+Emulated only (`phone.mjs`, software GPU): nothing here ran on a real iPhone.
+
+**Memory**, tier `phone`, iPhone 18 Pro, `DRY=1 DPR=2 TOP=30`, MB on the GPU now/peak. "Before" is 72284c1; "after" the engine's part alone, without the cuts of the game threads.
+
+| Game             | Before                | After   | Largest now                                                                                                    |
+| ---------------- | --------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| Deck 9           | 161                   | 134     | surface textures 22, antialiasing 20, shadow maps 17, lists of what is in the shadows 17, geometry 10          |
+| Parkour Tag      | 210                   | 179     | surface textures 35, antialiasing 20, sun shadows 19, shadow maps 17, bounce light 22                          |
+| Drone Heist      | 203                   | 138     | geometry 25, antialiasing 20, surface textures 18, shadow maps 17                                              |
+| CrashLoopBackOff | 613/615               | 274/292 | geometry 70, surface textures 32, pictures 22, antialiasing 20                                                 |
+| Longshadow       | 409/537, drew nothing | 334/340 | geometry 90, ground map 22, surface textures 23, impostors 21, land shade 17                                   |
+| Hudson           | 475/479               | 426/430 | street pages 48, surface textures 40, geometry 37, city shade, street tiles, city words 34 each, ground map 22 |
+
+After Hours (the gallery, merged later): 540 MB before its own cuts, 260 after, 282 at the peak: pictures 67, geometry 32, normals of surfaces 8, colours 8. Half of its
+surfaces and leaves, three pages of pictures: near the largest canvases one tile may stay at half size.
+
+The sharper picture of this tier (scale 0.75, softer shadows) is 12 to 22 MB of "after". What is left over 250 is content: `outdoor/city*`, `streets`, `suncity` and landmarks to Hudson's thread, `terrain`, `sunland`,
+`impostor` and geometry to Longshadow's. Both can set `phone: { shadowSize: 512 }`.
+
+What the engine did on tier `phone`: meshes in 16 byte vertices and 16 bit indices (`packmesh.ts`), colours of surfaces in ETC2, packed on the GPU (`packages/shell/src/etc2.ts`), one texel for targets
+that nothing writes, light cells in a quarter, buffers of the right size, fewer views and pieces per frame while shadows and bounce light are made. The JS heap no longer keeps every mesh.
+
+Rules for games:
+
+- Impostors come before the first frame: later their meshes are gone from the heap.
+- No indirect draw with vertex buffers: WebKit hangs on Apple's newest GPUs (bug 321876). Read them from storage, as `outdoor/crowd.ts` does.
+- No pass that tests against a depth texture and samples it: bind `sampledDepth` (bug 315092), and take `KEEP_DEPTH` and `testedDepth` from `gpu/depth.ts`.
+- `GameSetup.phone` sets what a phone gets instead of its tier's, such as `{ shadowSize: 512 }` for a world without lamps: 16 MB less.
+- `save()` in what `create` returns keeps the game when the GPU is lost; `loadsLess()` says that this is the third try.
+- A texture array from `paintSurfaces` may be ETC2: check `format` before writing into its colours, pack with `packPicture`.
+
+Pipelines are still made all at once behind the loading screen, not asynchronously; `phone.mjs` lists those made after the first frame (`latePipelines`).
+
+**To see on a real phone:** `?bench` in each game, its report copied; whether Safari takes every shader; how warm it gets in ten minutes; coming back after a minute in another app.

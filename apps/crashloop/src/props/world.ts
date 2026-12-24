@@ -8,6 +8,8 @@ import { createSheets, type SheetOptions } from "./sheets";
 
 export interface PropsWorld {
   update(dt: number, eye: ArrayLike<number>, look: ArrayLike<number>): void;
+  /** Hands over everything that is left, at once. */
+  finish(): void;
   /** Items with a `from` show only if it is in the set; the others always. */
   show(from: ReadonlySet<string>): void;
   /** The prop looked at. */
@@ -89,6 +91,9 @@ export function createPropsWorld(
   show(here);
 
   return {
+    finish() {
+      while (addNext());
+    },
     update(dt, eye, look) {
       const end = options.still ? Infinity : now() + HANDING;
       while (addNext() && now() < end);

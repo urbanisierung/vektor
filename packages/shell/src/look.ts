@@ -35,7 +35,7 @@ export function createLook(
       return buttons;
     },
     lock() {
-      // iPhones have no pointer lock.
+      // iPhones have no pointer to lock.
       if (!canvas.requestPointerLock) return;
       // Without acceleration where the browser can; older ones reject the option.
       const plain = (): Promise<void> => Promise.resolve(canvas.requestPointerLock());

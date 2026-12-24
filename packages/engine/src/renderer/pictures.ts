@@ -62,6 +62,8 @@ export interface PictureOptions {
   materialLayout: GPUBindGroupLayoutEntry[];
   materialEntries: (textures: MaterialTextures) => GPUBindGroupEntry[];
   createPipeline(drawLayout: GPUBindGroupLayout, pageLayout: GPUBindGroupLayout): GPURenderPipeline;
+  /** The same for the mirror's pass, made with the first picture that one is drawn with. */
+  createMirrored(drawLayout: GPUBindGroupLayout, pageLayout: GPUBindGroupLayout): GPURenderPipeline;
 }
 
 interface Owned extends Picture {
@@ -78,10 +80,15 @@ interface Tracked {
   start(own: Transforms): void;
 }
 
-export function createPictures(ctx: EngineContext, options: PictureOptions) {
+/** Triangles of a mesh that is still taken for a panel. */
+const PANEL = 200;
+
+export function createPictures(ctx: EngineContext, options: PictureOptions, pages?: number) {
   const { device } = ctx;
-  const limit = Math.min(PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
-  const meshes = new Map<MeshId, { data: MeshData; own?: MeshId }>();
+  const limit = Math.min(pages ?? PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
+  /** `data` until it is in the buffer here. */
+  const meshes = new Map<MeshId, { data: MeshData | null; own?: MeshId }>();
+  const phone = ctx.quality.tier === "phone";
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */
   const materials = new Map<MaterialId, { own: MaterialId; picture: Owned | null }>();
@@ -89,7 +96,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
   let gpu: ReturnType<typeof createResources> | undefined;
 
   function createResources() {
-    const geometry = createGeometry(device, ctx.quality.tier === "phone");
+    const geometry = createGeometry(device, phone);
     const culler = createCuller(ctx, geometry);
     const list: DrawList = culler.createDrawList("pictures", { maxViews: 1 });
     const { FRAGMENT } = GPUShaderStage;
@@ -149,6 +156,11 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
         minFilter: "linear",
         mipmapFilter: "linear",
         maxAnisotropy: 8,
+      }),
+      mirrored: undefined as { list: DrawList; pipeline: GPURenderPipeline } | undefined,
+      createMirrored: () => ({
+        list: culler.createDrawList("mirrored pictures", { maxViews: 1 }),
+        pipeline: options.createMirrored(culler.drawLayout, pageLayout),
       }),
       group: undefined as GPUBindGroup | undefined,
       batches: 0,
@@ -262,6 +274,18 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     if (texels > MOST_WAITING) flush();
   };
 
+  const groupOf = (g: NonNullable<typeof gpu>): GPUBindGroup =>
+    (g.group ??= device.createBindGroup({
+      label: "pictures",
+      layout: g.pageLayout,
+      entries: [
+        ...options.materialEntries(textures),
+        { binding: 3, resource: g.pages.createView({ dimension: "2d-array" }) },
+        { binding: 4, resource: g.sampler },
+        { binding: 5, resource: { buffer: g.rects } },
+      ],
+    }));
+
   return {
     /** What the scene draws below the picture, and what reflections see of it. */
     plain: (m: Material): Material =>
@@ -324,6 +348,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     addMesh(id: MeshId, data: MeshData): void {
       if (data.indices.length <= MAX_TRIANGLES * 3) meshes.set(id, { data });
     },
+    removeMesh: (id: MeshId): void => void meshes.delete(id),
 
     addMaterial(id: MaterialId, m: Material): void {
       if (!m.picture) return;
@@ -368,12 +393,18 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     /** Adds the picture's half of a batch, if its material has one. `batch` is the scene's. */
     addBatch(desc: BatchDesc, batch: Batch): Batch {
       const material = materials.get(desc.material);
-      if (!material) return batch;
+      if (!material) {
+        // Phones have no room for copies of what is no panel: such a mesh shows no picture later.
+        const plain = phone && meshes.get(desc.mesh);
+        if (plain && plain.data && plain.data.indices.length > PANEL * 3) meshes.delete(desc.mesh);
+        return batch;
+      }
       const mesh = meshes.get(desc.mesh);
       const matrices = tracked.get(desc.transforms);
       if (!mesh || !matrices) throw new RangeError("this mesh is too large for a picture");
       const g = resources();
-      mesh.own ??= g.geometry.addMesh(mesh.data);
+      mesh.own ??= g.geometry.addMesh(mesh.data!);
+      mesh.data = null;
       if (!matrices.own) {
         matrices.own = g.geometry.createTransforms(matrices.size);
         matrices.start(matrices.own);
@@ -417,20 +448,31 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     /** In the opaque pass, after everything else. Returns the number of draws. */
     draw(pass: GPURenderPassEncoder): number {
       if (!gpu || gpu.batches === 0) return 0;
-      gpu.group ??= device.createBindGroup({
-        label: "pictures",
-        layout: gpu.pageLayout,
-        entries: [
-          ...options.materialEntries(textures),
-          { binding: 3, resource: gpu.pages.createView({ dimension: "2d-array" }) },
-          { binding: 4, resource: gpu.sampler },
-          { binding: 5, resource: { buffer: gpu.rects } },
-        ],
-      });
       pass.setPipeline(gpu.pipeline);
-      pass.setBindGroup(3, gpu.group);
+      pass.setBindGroup(3, groupOf(gpu));
       gpu.list.draw(pass);
       return 1;
+    },
+
+    /** The mirror's view of them, after `prepare`. */
+    prepareMirrored(
+      frame: Frame,
+      viewProj: ArrayLike<number>,
+      eye: ArrayLike<number>,
+      rooms: number,
+    ): void {
+      if (!gpu || gpu.batches === 0) return;
+      const { list } = (gpu.mirrored ??= gpu.createMirrored());
+      list.setView(0, viewProj, eye, BatchFlag.visible, 0, true, rooms);
+      list.record(frame.encoder, 1);
+    },
+
+    /** In the mirror's pass, after the scene there. */
+    drawMirrored(pass: GPURenderPassEncoder): void {
+      if (!gpu?.mirrored || gpu.batches === 0) return;
+      pass.setPipeline(gpu.mirrored.pipeline);
+      pass.setBindGroup(3, groupOf(gpu));
+      gpu.mirrored.list.draw(pass);
     },
 
     destroy(): void {
@@ -438,6 +480,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
       if (!gpu) return;
       gpu.geometry.destroy();
       gpu.list.destroy();
+      gpu.mirrored?.list.destroy();
       gpu.pages.destroy();
       gpu.rects.destroy();
     },

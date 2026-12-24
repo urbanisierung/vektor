@@ -89,6 +89,10 @@ const LIMITS = {
 // Its helpers have to stand inside it, and `__phone` is what others read.
 /* oxlint-disable unicorn/consistent-function-scoping, eslint/no-underscore-dangle */
 function inPage({ lacking, limits, apple, dry }) {
+  // Nothing is drawn, so what the software GPU draws wrong may be on, as on a phone.
+  if (dry)
+    Object.defineProperty(GPUAdapterInfo.prototype, "architecture", { get: () => "common-3" });
+
   if (apple) {
     delete Element.prototype.requestFullscreen;
     delete Element.prototype.webkitRequestFullscreen;
@@ -124,6 +128,8 @@ function inPage({ lacking, limits, apple, dry }) {
     frames: 0,
     /** Submits to the queue. */
     submits: 0,
+    pipelines: 0,
+    late: [],
     byLabel: () =>
       [...labels]
         .filter(([, bytes]) => bytes > 0)
@@ -193,7 +199,7 @@ function inPage({ lacking, limits, apple, dry }) {
     const f = d.format;
     const texel = /^bc[14]|^etc2-rgb8/.test(f)
       ? 0.5
-      : /^bc|^astc|^r8/.test(f)
+      : /^bc|^astc|^etc2|^eac|^r8/.test(f)
         ? 1
         : /^rg8|^r16|depth16/.test(f)
           ? 2
@@ -227,6 +233,15 @@ function inPage({ lacking, limits, apple, dry }) {
         destroy();
       };
       return made;
+    };
+  }
+  // A pipeline made while the page draws can stop it for a moment; the async ones do not.
+  for (const name of ["createRenderPipeline", "createComputePipeline"]) {
+    const create = GPUDevice.prototype[name];
+    GPUDevice.prototype[name] = function (d) {
+      phone.pipelines++;
+      if (phone.frames > 0) phone.late.push(d.label || d.compute?.entryPoint || "(unlabelled)");
+      return create.call(this, d);
     };
   }
 }
@@ -364,6 +379,8 @@ async function main([out = "phone.png", query = "", name = "iphone-18-pro", upri
           peakMB: mb(p.peak),
           frames: p.frames,
           submits: p.submits,
+          pipelines: p.pipelines,
+          latePipelines: p.late,
           wasmMB: mb(p.wasm),
           jsHeapMB: mb(p.jsHeap),
           top: p

@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { Mesher, type V3 } from "./mesh";
+import { coarsen, Mesher, type V3 } from "./mesh";
 import { meshProblem } from "./mesh.check";
 
 /** Signed volume: positive when a closed surface faces outward. */
@@ -114,4 +114,25 @@ test("crease keeps hard edges and smooths soft ones", () => {
     "x",
   );
   expect(round.build(40).vertices.length / 8).toBeLessThan(24 * 2 + 12);
+});
+
+test("coarse meshes have fewer sides and no tiny bevels, squares stay square", () => {
+  const count = (draw: (m: Mesher) => void): number => {
+    const m = new Mesher();
+    draw(m);
+    return m.triangles;
+  };
+  const tube = (n: number) => count((m) => m.pipe([[0, 0, 0], [0, 1, 0]], 0.1, n)); // prettier-ignore
+  const box = (bevel: number) => count((m) => m.box([0, 0, 0], [1, 1, 1], bevel));
+  const [round, square, fine, thick] = [tube(20), tube(4), box(0.002), box(0.02)];
+  coarsen(true);
+  try {
+    expect(tube(20)).toBeLessThan(round * 0.7);
+    expect(tube(4)).toBe(square);
+    expect(box(0.002)).toBe(12);
+    expect(box(0.02)).toBe(thick);
+  } finally {
+    coarsen(false);
+  }
+  expect(box(0.002)).toBe(fine);
 });
