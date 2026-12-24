@@ -7,6 +7,7 @@ pub mod city;
 pub mod command;
 pub mod draw;
 pub mod economy;
+pub mod fleet;
 pub mod growth;
 pub mod index;
 pub mod land;

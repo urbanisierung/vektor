@@ -757,6 +757,24 @@ impl Traffic {
     pub fn start(&self, arc: u32) -> u32 {
         self.arcs[arc as usize].from
     }
+    /// Metres a second on the free road, and how many times longer it takes between morning and evening.
+    pub fn flowing(&self, arc: usize) -> (f32, f32) {
+        let free = KINDS[self.arcs[arc].kind as usize].speed;
+        let slower: f32 = (0..3).map(|k| Self::slower(self.share(arc, k))).sum();
+        (free, slower / 3.0)
+    }
+    /// Whether others cross where an arc ends.
+    pub fn busy(&self, arc: u32) -> bool {
+        self.crossing(self.arcs[arc as usize].to) != Crossing::Free
+    }
+    /// 1 straight on, 0 a right angle, -1 back, from one arc into the next: measured between their ends.
+    pub fn turn(&self, arc: u32, next: u32) -> f32 {
+        let way = |id: u32| {
+            let a = &self.arcs[id as usize];
+            (self.spots[a.to as usize] - self.spots[a.from as usize]).unit()
+        };
+        way(arc).dot(way(next))
+    }
     /// Whether one arc leads into another.
     pub fn meet(&self, arc: u32, next: u32) -> bool {
         let of = |id: u32| self.arcs.get(id as usize).filter(|a| a.length > 0.0);

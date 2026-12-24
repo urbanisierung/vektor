@@ -2,6 +2,7 @@
 use crate::buildings::{Building, Buildings, CATALOG};
 use crate::command::{Command, Fault, How};
 use crate::economy::Economy;
+use crate::fleet::Fleet;
 use crate::growth;
 use crate::land::{Change, Land};
 use crate::lots::{self, DEEP, PLOT, Strip, Zone, Zones};
@@ -17,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 4;
+const SAVE: u32 = 5;
 /// Coins for a cubic metre of earth that is moved.
 const EARTH: f32 = 0.05;
 
@@ -34,6 +35,7 @@ pub struct State {
     pub story: Story,
     pub traffic: Traffic,
     pub transit: Transit,
+    pub fleet: Fleet,
 }
 pub struct City {
     pub land: Land,
@@ -95,6 +97,7 @@ impl City {
                 story: Story::default(),
                 traffic: Traffic::default(),
                 transit: Transit::default(),
+                fleet: Fleet::default(),
             },
             zones: Zones::default(),
             strips: Vec::new(),
@@ -513,6 +516,8 @@ impl City {
             roads,
             traffic,
             transit,
+            fleet,
+            buildings,
             ..
         } = &mut self.state;
         traffic.sync(roads, fresh);
@@ -521,6 +526,9 @@ impl City {
         }
         transit.sync(roads, traffic, fresh);
         traffic.weigh();
+        if !fresh {
+            fleet.sync(roads, buildings, traffic);
+        }
     }
 
     /// One step of the page.
@@ -536,10 +544,16 @@ impl City {
             buildings,
             traffic,
             transit,
+            fleet,
+            tick,
             ..
         } = &mut self.state;
         traffic.step(roads, buildings, transit);
-        let tick = self.state.tick;
+        fleet.step(roads, buildings, traffic, transit);
+        if tick.is_multiple_of(DAY) {
+            fleet.day(roads, buildings, traffic);
+        }
+        let tick = *tick;
         if tick.is_multiple_of(MONTH) {
             scenario::month(self);
         }

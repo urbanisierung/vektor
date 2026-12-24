@@ -80,6 +80,8 @@ pub struct Line {
     boarding: u32,
     /// How full the fullest part of the way is in the busiest hour: above 1 people are left standing.
     pub full: f32,
+    /// Where its vehicles are.
+    pub runs: Vec<crate::fleet::Mover>,
 }
 impl Line {
     pub fn headway(&self) -> f32 {
@@ -630,6 +632,7 @@ fn on(roads: &Roads, arc: u32, p: V2) -> bool {
 fn lay(line: &mut Line, roads: &Roads, traffic: &Traffic) -> bool {
     line.path.clear();
     line.calls.clear();
+    line.runs.clear();
     let mut order: Vec<usize> = (0..line.stops.len()).collect();
     if !line.ring {
         order.extend((1..line.stops.len() - 1).rev());
