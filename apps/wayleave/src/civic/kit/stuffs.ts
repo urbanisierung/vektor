@@ -74,10 +74,10 @@ const table = {
   /** Flat roofs: gravel. */
   gravel: { ...plain("cv-gravel", 3), baseColor: [0.36, 0.345, 0.32] },
   coal: { ...plain("cv-gravel", 5), baseColor: [0.022, 0.022, 0.024] },
-  earth: { ...plain("cv-gravel", 4), baseColor: [0.19, 0.125, 0.075] },
+  earth: { ...plain("cv-gravel", 4), baseColor: [0.33, 0.225, 0.14] },
   sand: { ...plain("cv-gravel", 3), baseColor: [0.56, 0.46, 0.3] },
   /** Planted roofs and slopes; level lawns are painted on the ground, see `Model.yard`. */
-  grass: { ...plain("cv-gravel", 2), baseColor: [0.11, 0.2, 0.045] },
+  grass: { ...plain("cv-gravel", 2), baseColor: [0.15, 0.24, 0.062] },
   hedge: { ...plain("cv-gravel", 1), baseColor: [0.04, 0.085, 0.025] },
   wood: { ...plain("cv-wood", 2.4), baseColor: [0.5, 0.31, 0.16] },
   woodGrey: { ...plain("cv-wood", 2.4), baseColor: [0.36, 0.33, 0.29] },
@@ -105,14 +105,16 @@ const table = {
   glassWarm: {
     baseColor: [0.03, 0.035, 0.04],
     roughness: 0.12,
+    porosity: 0.01,
     atNight: true,
-    emissive: [2.6, 1.8, 0.95],
+    emissive: [5.5, 2.9, 1.05],
   },
   glassWhite: {
     baseColor: [0.03, 0.035, 0.04],
     roughness: 0.12,
+    porosity: 0.01,
     atNight: true,
-    emissive: [2.2, 2.3, 2.3],
+    emissive: [3.4, 3.5, 3.3],
   },
   /** Glass one sees through: roofs of sheds and stations, railings. */
   clear: { baseColor: [0.2, 0.28, 0.3], roughness: 0.05, opacity: 0.25 },
