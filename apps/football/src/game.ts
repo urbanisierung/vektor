@@ -71,8 +71,9 @@ export async function create(
   if (!still) kickOff(sim, params);
   await loadSurfaces(engine);
   const play = createPlay(stage);
-  const show = createShow(stage);
+  // Before the show: it says where cameras have room.
   const stadium = createStadium(stage);
+  const show = createShow(stage);
   // The camera last: it may follow what the others have moved.
   const parts: Part[] = [
     mood,
