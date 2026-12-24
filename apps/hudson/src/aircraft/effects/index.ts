@@ -2,7 +2,7 @@
  * What the flown machine does to what is around it: wakes and spray under the Heron's floats, the Wasp's downwash on
  * water and land, the Kite's wheels. Everything lies or flies in the world; nothing of it moves with the aircraft.
  */
-import { type Engine, ParticleKind } from "@vektor/engine";
+import { isLean, type Engine, ParticleKind } from "@vektor/engine";
 import { Aircraft, FLOAT_STRIDE, LEG_STRIDE, Plane } from "@vektor/hudson-wasm";
 import { Area } from "@vektor/newyork";
 import { type Craft, toWorld } from "../craft";
@@ -59,7 +59,7 @@ const wet = (surface: number): boolean => surface === Area.water || surface === 
 
 export function createEffects(engine: Engine, craft: Craft) {
   const tier = engine.context.quality.tier;
-  const many = tier === "low" ? 0.35 : tier === "medium" ? 0.65 : 1;
+  const many = isLean(tier) ? 0.35 : tier === "medium" ? 0.65 : 1;
   const random = seeded(3);
   const materials = Array.from({ length: STAGES }, (_, s) => engine.addMaterial(foamMaterial(s)));
   const wake = createFoam(engine, materials, {

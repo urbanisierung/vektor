@@ -1,4 +1,4 @@
-import type { Engine, ReflectionProbe } from "@vektor/engine";
+import { isLean, type Engine, type ReflectionProbe } from "@vektor/engine";
 import type { Sim } from "@vektor/sim-wasm";
 import type { Part } from "../frame";
 import { createCars } from "./cars";
@@ -18,7 +18,7 @@ const STOREY = 3.4;
 export async function createContent(engine: Engine, sim: Sim): Promise<Part> {
   const materials = createMaterials(engine);
   const { device, quality } = engine.context;
-  engine.setMaterialTextures(createSurfaceTextures(device, quality.tier === "low" ? 512 : 1024));
+  engine.setMaterialTextures(createSurfaceTextures(device, isLean(quality.tier) ? 512 : 1024));
   buildGarage(engine, sim, materials);
   buildStreet(engine, materials);
   applyEnvironment(engine.environment);

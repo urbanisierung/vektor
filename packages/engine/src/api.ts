@@ -286,6 +286,7 @@ export const CityWall = {
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
+  phone: 0.6,
   low: 0.6,
   medium: 0.8,
   high: 1,
@@ -682,7 +683,11 @@ export interface Air {
   glow: number;
 }
 
-export type Tier = "low" | "medium" | "high" | "ultra";
+/** `phone` is for phones and tablets: little memory first, then as good a picture as fits. */
+export type Tier = "phone" | "low" | "medium" | "high" | "ultra";
+
+/** Tiers that must save memory: small textures, no copies for looks alone. */
+export const isLean = (tier: Tier): tier is "phone" | "low" => tier === "phone" || tier === "low";
 
 export interface Quality {
   tier: Tier;

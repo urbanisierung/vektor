@@ -6,7 +6,7 @@ import { type EngineContext, type Feature } from "../api";
 import shader from "./fall.wgsl?raw";
 
 /** Drops at full strength, of rain or of snow. */
-const COUNTS = { low: 3000, medium: 8000, high: 15_000, ultra: 24_000 } as const;
+const COUNTS = { phone: 3000, low: 3000, medium: 8000, high: 15_000, ultra: 24_000 } as const;
 /** Metres a side of the three cubes, a third of the drops in each: fall.wgsl has a copy. */
 export const BOXES = [12, 40, 130] as const;
 /** Metres per second downwards, and seconds the shutter is open: rain, snow. */

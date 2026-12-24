@@ -4,6 +4,8 @@ export * from "./flat";
 export * from "./glyphs";
 export * from "./look";
 export * from "./mesh";
+export * from "./pad";
+export * from "./phone";
 export * from "./resolution";
 export * from "./run";
 export * from "./sim";

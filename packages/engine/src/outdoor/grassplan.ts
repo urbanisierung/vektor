@@ -64,6 +64,7 @@ function field(sides: number[], caps: number[], reach: number): Field {
 const HIGH = field([72, 32, 11], [50_000, 64_000, 36_000], 90);
 const LOW = field([48, 22, 8], [20_000, 26_000, 14_000], 70);
 const FIELDS: Readonly<Record<Tier, Field>> = {
+  phone: LOW,
   low: LOW,
   medium: LOW,
   high: HIGH,

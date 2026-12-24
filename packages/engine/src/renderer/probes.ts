@@ -1,5 +1,12 @@
 /** Reflection probes: captures the static scene from points, a few faces a frame, and blurs it. */
-import { type EngineContext, type Frame, MAX_PROBES, type ReflectionProbe, type Rgb } from "../api";
+import {
+  type EngineContext,
+  type Frame,
+  MAX_PROBES,
+  type ReflectionProbe,
+  type Rgb,
+  isLean,
+} from "../api";
 import { type Mat4, mat4 } from "../math";
 import { type DrawList } from "./cull";
 import { BatchFlag } from "./geometry";
@@ -142,7 +149,7 @@ export interface CaptureHost {
 
 export function createProbes(ctx: EngineContext, host: CaptureHost) {
   const { device } = ctx;
-  const size = ctx.quality.tier === "low" ? 64 : ctx.quality.tier === "ultra" ? 256 : 128;
+  const size = isLean(ctx.quality.tier) ? 64 : ctx.quality.tier === "ultra" ? 256 : 128;
   const captureMips = Math.log2(size) + 1;
   // Down to 4 texels: roughness 0 to 1, then irradiance.
   const probeMips = filteredMips(size);

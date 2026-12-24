@@ -2,7 +2,7 @@
  * Clouds in space and fog on the water, for a flight (`Environment.air`): marched through at a quarter of the
  * resolution, gathered over frames at half of it, laid over the picture. They also throw their shade on the city.
  */
-import { type EngineContext, type Feature, type Frame } from "../api";
+import { type EngineContext, type Feature, type Frame, isLean } from "../api";
 import { meanThrough, sheetOf } from "../renderer/cloudplan";
 import { Day, type Daylight } from "../renderer/daylight";
 import { type Sky } from "../renderer/sky";
@@ -48,7 +48,7 @@ export function createClouds(
   const shaded = new Float32Array(6).fill(Infinity);
 
   function create(noise: NonNullable<Sky["noise"]>) {
-    const { steps, sun, fog } = TIERS[tier === "low" ? "medium" : tier];
+    const { steps, sun, fog } = TIERS[isLean(tier) ? "medium" : tier];
     const counts = `const STEPS = ${steps};\nconst SUN_STEPS = ${sun};\nconst FOG_STEPS = ${fog};\n`;
     const shadeModule = device.createShaderModule({ label: "cloud shade", code: cloudShader });
     const module = device.createShaderModule({
@@ -200,7 +200,7 @@ export function createClouds(
 
   /** Whether there is anything to do, with everything made for it. */
   const ready = (): boolean => {
-    if (!environment.air || tier === "low" || !sky.noise) return false;
+    if (!environment.air || isLean(tier) || !sky.noise) return false;
     made ??= create(sky.noise);
     return true;
   };

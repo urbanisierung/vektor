@@ -24,7 +24,7 @@ import uploadShader from "./picture_upload.wgsl?raw";
 
 const PAGE = 2048;
 /** With mips a page takes 21.3 MiB. */
-const PAGES: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3, ultra: 4 };
+const PAGES: Readonly<Record<Tier, number>> = { phone: 1, low: 1, medium: 2, high: 3, ultra: 4 };
 const CELL = 16;
 /** Texels around a picture that repeat its edge. */
 const GUTTER = 4;
