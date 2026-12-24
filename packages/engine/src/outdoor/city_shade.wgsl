@@ -59,7 +59,7 @@ const PANES = array<vec4f, 9>(
   vec4f(0.0, 0.0, 0.0, 0.0), vec4f(0.42, 0.70, 0.85, 0.34), vec4f(0.93, 0.44, 1.15, 0.9),
 );
 // How bright a lit room is, next to a sun of 3.
-const LAMP_LIGHT = 1.2;
+const LAMP_LIGHT = 0.95;
 // What the whole lit city throws back at walls and roofs, next to a lamp.
 const GLOW = 0.0;
 // Linear. Bricks, then stone and concrete, then what houses are clad with, then tints of glass.

@@ -11,9 +11,10 @@ const RANGE = vec2f(0.6, 1.8);
 // By day: sunlit concrete lands in the upper middle, and the eye follows further into the shade.
 const DAY_KEY = 0.75;
 const DAY_STRENGTH = 0.6;
+const FLIGHT_KEY = 0.88;
 const FLIGHT_STRENGTH = 0.45;
-const NIGHT_KEY = 0.13;
-const NIGHT_RANGE = vec2f(0.8, 3.2);
+const NIGHT_KEY = 0.5;
+const NIGHT_RANGE = vec2f(0.8, 10.0);
 const DAY_RANGE = vec2f(0.3, 4.5);
 // A camera that moved further than this in one frame, in metres, was placed anew: no slow change.
 const DAY_JUMP = 3.0;
@@ -44,7 +45,7 @@ fn main() {
     goal = select(clamp(pow(DAY_KEY / max(average, 1e-5), DAY_STRENGTH), DAY_RANGE.x, DAY_RANGE.y), goal, day.night > 0.0);
     if day.air_on > 0.0 {
       // Looking from a dark street up into the sky must not pump, and night falls slowly.
-      let by_day = clamp(pow(DAY_KEY / max(average, 1e-5), FLIGHT_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
+      let by_day = clamp(pow(FLIGHT_KEY / max(average, 1e-5), FLIGHT_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
       let by_night = clamp(pow(NIGHT_KEY / max(average, 1e-5), FLIGHT_STRENGTH), NIGHT_RANGE.x, NIGHT_RANGE.y);
       goal = mix(by_day, by_night, day.night);
     }

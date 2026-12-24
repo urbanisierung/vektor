@@ -51,10 +51,15 @@ fn sun_depth(p: vec3f, to_sun: vec3f, own: f32) -> f32 {
   return depth * EXTINCTION;
 }
 
+// Without what the city's lamps send onto its own roofs.
+fn open_sky() -> vec3f {
+  return day.sky * textureSampleLevel(sky_map, linear_clamp, vec3f(0.0, 1.0, 0.0), day.sky_lod + 1.0).rgb;
+}
+
 // What a million lamps send up, strongest over the middle of the city.
 fn city_light(p: vec3f) -> vec3f {
   let away = length(p.xz - vec2f(-1200.0, -1500.0)) / 9000.0;
-  return CITY_GLOW * (day.glow * (0.15 + 0.9 / (1.0 + away * away)));
+  return CITY_GLOW * (day.glow * (0.2 + 1.3 / (1.0 + away * away)));
 }
 
 fn march_clouds(ray: Ray, noise: f32) -> Marched {
@@ -77,7 +82,7 @@ fn march_clouds(ray: Ray, noise: f32) -> Marched {
     mix(hg(mu, 0.4), hg(mu, -0.12), 0.3),
     mix(hg(mu, 0.2), hg(mu, -0.06), 0.3),
   );
-  let sky_above = sky_irradiance(vec3f(0.0, 1.0, 0.0));
+  let sky_above = open_sky();
   let from_below = sky_above * 0.2 + day.sun_color * max(to_sun.y, 0.0) * 0.045 * (1.0 - 0.8 * clouds.cover)
     + city_light(g.camera + ray.dir * way.x);
   var weight = 0.0;
@@ -143,7 +148,7 @@ fn march_fog(ray: Ray, noise: f32) -> Marched {
   let to_sun = day.sun_direction;
   let mu = dot(ray.dir, to_sun);
   let phase = 0.55 * hg(mu, 0.7) + 0.45 * hg(mu, 0.15);
-  let sky_above = sky_irradiance(vec3f(0.0, 1.0, 0.0));
+  let sky_above = open_sky();
   var weight = 0.0;
   var distance = 0.0;
   var before = 0.0;
@@ -255,6 +260,8 @@ fn gather(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   var value = sum / total;
+  // Fresh rays that this texel has had itself: the first ones count most, or edges stay as coarse as a quarter.
+  var seen = 0.0;
   if mine {
     value = textureLoad(fresh_light, own, 0);
   }
@@ -266,16 +273,19 @@ fn gather(@builtin(global_invocation_id) id: vec3u) {
   let clip = g.prev_view_proj * vec4f(world, 1.0);
   let uv = vec2f(clip.x, -clip.y) / max(clip.w, 1e-3) * 0.5 + 0.5;
   if clip.w > 0.0 && all(uv > vec2f(0.0)) && all(uv < vec2f(1.0)) {
-    let was = textureLoad(last_place, vec2u(uv * vec2f(size)), 0).y;
+    let kept = textureLoad(last_place, vec2u(uv * vec2f(size)), 0);
+    let was = kept.y;
     // 0: never written.
     if was > 0.0 && abs(was - ray.far) < 0.15 * ray.far + 30.0 {
       let room = 0.25 * (high - low) + 0.02 * high;
       let last = clamp(textureSampleLevel(last_light, linear_clamp, uv, 0.0), low - room, high + room);
-      value = mix(value, last, select(0.95, 0.82, mine));
+      seen = kept.z;
+      let own_share = max(0.18, 1.0 / (seen + 1.3));
+      value = mix(value, last, select(select(0.6, 0.97, seen > 0.0), 1.0 - own_share, mine));
     }
   }
   textureStore(light_out, id.xy, max(value, vec4f(0.0)));
-  textureStore(place_out, id.xy, vec4f(distance, ray.far, 0.0, 0.0));
+  textureStore(place_out, id.xy, vec4f(distance, ray.far, min(seen + select(0.0, 1.0, mine), 8.0), 0.0));
 }
 
 // ---- over the picture: the blend does color * a + rgb ----
