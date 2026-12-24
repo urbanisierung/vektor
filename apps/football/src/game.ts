@@ -70,7 +70,7 @@ export async function create(
   const mood = createMood(base);
   const stage: Stage = { ...base, mood };
   if (!still) kickOff(sim, params);
-  await loadSurfaces(engine);
+  await loadSurfaces(engine, Number(params.get("texels")));
   const play = createPlay(stage);
   const stadium = createStadium(stage);
   // After the stadium, which says where cameras may stand.

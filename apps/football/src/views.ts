@@ -12,4 +12,16 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   above: { eye: [-85, 60, 85], at: [0, 0, 0] },
   /** Up in the main stand. */
   seat: { eye: [-20, 16, -66], at: [10, 0, 0] },
+  /** From the air: roof, walls, the city around. */
+  air: { eye: [-190, 105, 215], at: [0, 5, 0] },
+  /** Between the rows, as close as a camera gets. */
+  rows: { eye: [-22, 5.4, -47], at: [-8, 5, -60] },
+  /** Under the roof of the stand opposite the cameras. */
+  under: { eye: [10, 21, -70], at: [-60, 12, 10] },
+  /** In front of the gates. */
+  gate: { eye: [-70, 2, -118], at: [-20, 10, -80] },
+  /** Low beside the boards. */
+  boards: { eye: [-14, 0.8, -31], at: [12, 0.8, -43] },
+  /** Everything from the place of the cameras, with a wide lens' distance. */
+  round: { eye: [-58, 24, 46], at: [30, 3, -25] },
 };

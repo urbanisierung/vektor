@@ -102,7 +102,10 @@ export function rail(
 }
 
 const CAST = concrete([0.46, 0.45, 0.43]);
-const DARK = concrete([0.2, 0.2, 0.2]);
+/** Where no daylight comes. */
+const DARK = concrete([0.075, 0.073, 0.07]);
+/** Metres of the passage behind a mouth that one sees. */
+const DEEP = 3.2;
 
 const above = ([x, y, z]: V3): V3 => [x, y + 0.95, z];
 
@@ -234,26 +237,27 @@ function mouth(
   const [l, r] = [middle - half, middle + half];
   const at = (s: number, dd: number, yy: number): V3 => point(front, s, dd, yy);
   const list = [l, r];
-  strip(cast, front, list, [first, floor], [end + 2.5, floor]);
+  strip(cast, front, list, [first, floor], [end, floor]);
+  strip(kit.of(DARK), front, list, [end, floor], [end + DEEP, floor]);
   // The back wall over the door, and what one sees through it.
   const door = Math.min(floor + 2.35, top - 0.35);
   strip(cast, front, list, [end, door], [end, top]);
   strip(cast, front, list, [end, top], [end + 0.14, top]);
   strip(cast, front, list, [end + 0.14, top], [end + 0.14, y[last]!]);
   strip(
-    kit.of(glow([0.4, 0.38, 0.34], [0.5, 0.42, 0.3])),
+    kit.of(glow([0.035, 0.035, 0.034], [0.5, 0.42, 0.3])),
     front,
     list,
-    [end + 2.5, floor],
-    [end + 2.5, door],
+    [end + DEEP, floor],
+    [end + DEEP, door],
   );
-  strip(kit.of(DARK), front, list, [end + 2.5, door], [end, door]);
+  strip(kit.of(DARK), front, list, [end + DEEP, door], [end, door]);
   const by = along(front, middle, end, 0.14);
   for (const side of [-1, 1]) {
     const [inner, outer] = side < 0 ? [l, l - by] : [r, r + by];
-    const face = (points: V3[], out: number): void => {
+    const face = (points: V3[], out: number, on = cast): void => {
       const [a, b] = [at(middle, first, 0), at(middle + out, first, 0)];
-      cast.facing(points, [b[0] - a[0], 0, b[2] - a[2]]);
+      on.facing(points, [b[0] - a[0], 0, b[2] - a[2]]);
     };
     // Its sides rise with the rows; the top of the wall is a metre over them.
     const rim = (s: number): V3[] => [at(s, first, floor + 0.95), at(s, end + 0.14, top)];
@@ -288,11 +292,12 @@ function mouth(
     face(
       [
         at(inner, end, floor),
-        at(inner, end + 2.5, floor),
-        at(inner, end + 2.5, door),
+        at(inner, end + DEEP, floor),
+        at(inner, end + DEEP, door),
         at(inner, end, door),
       ],
       -side,
+      kit.of(DARK),
     );
   }
   if (!kit.lean) {

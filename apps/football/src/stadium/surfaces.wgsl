@@ -135,11 +135,11 @@ fn paint_steel(uv: vec2f, px: f32) -> Surf {
 
 // Rows seen from more than a few metres: shells side by side, dark between them, bleached, some replaced lately.
 fn paint_seat(uv: vec2f, px: f32) -> Surf {
-  let q = vec2f(uv.x * 4.0, uv.y * 2.0);
+  let q = vec2f(uv.x * 8.0, uv.y * 4.0);
   let id = vec2i(floor(q));
   let f = fract(q);
-  let r = rand4(vec2i(id.x, 0), 5u);
-  let back = f32(id.y); // 1 the back, 0 the pan
+  let r = rand4(vec2i(id.x, id.y / 2), 5u);
+  let back = f32(id.y % 2); // 1 the back, 0 the pan
   let p = vec2f((f.x - 0.5) * 500.0, (f.y - 0.5) * 420.0);
   let box = abs(p) - vec2f(222.0, 196.0) + 60.0;
   let d = length(max(box, vec2f(0.0))) + min(max(box.x, box.y), 0.0) - 60.0;
@@ -148,13 +148,19 @@ fn paint_seat(uv: vec2f, px: f32) -> Surf {
   // The slot in the back, and the number's plate.
   let slot = cover(max(abs(p.x) - 62.0, abs(p.y - 110.0) - 13.0), px) * back;
   let plate = cover(max(abs(p.x) - 28.0, abs(p.y - 60.0) - 16.0), px) * back;
-  let wear = fbm(uv, vec2i(16, 8), 4u, 7u);
-  let grime = smoothstep(0.1, 0.8, fbm(uv, vec2i(30, 6), 4u, 9u) + 0.45 * (1.0 - f.y));
+  let wear = fbm(uv, vec2i(32, 16), 4u, 7u);
+  let grime = smoothstep(0.1, 0.8, fbm(uv, vec2i(60, 12), 4u, 9u) + 0.45 * (1.0 - f.y));
   let hollow = exp(-dot(p, p) / 21000.0);
   let scratch = scratches(uv, 14, 0.6, px, 2.0, 17u);
   var s: Surf;
-  s.tint = vec3f(0.86) * (0.92 + 0.16 * r.x) * (1.0 + 0.1 * wear) * (1.0 - 0.22 * grime);
-  s.tint = mix(s.tint, vec3f(0.95), 0.1 * r.y + scratch * 0.25);
+  s.tint = vec3f(0.86) * (0.8 + 0.3 * r.x) * (1.0 + 0.12 * wear) * (1.0 - 0.3 * grime);
+  // Bleached by the sun, some far more than others; gulls and spilt drinks.
+  let pale = 0.05 + 0.3 * r.y * r.y * smoothstep(-0.3, 0.5, wear + 0.4 * f.y);
+  let blot = worley(uv, vec2i(18), 27u);
+  let stain = cover(blot.f1 * 222.0 - 34.0 * blot.rand.w, px) * step(0.72, blot.rand.z);
+  s.tint = mix(s.tint, vec3f(0.95), pale + scratch * 0.25);
+  s.tint *= 1.0 - 0.35 * stain * step(0.4, blot.rand.x);
+  s.tint = mix(s.tint, vec3f(0.85), 0.5 * stain * (1.0 - step(0.4, blot.rand.x)));
   s.tint = mix(s.tint, vec3f(0.9), plate * 0.75);
   s.tint = mix(vec3f(0.05), s.tint, shell * (1.0 - slot));
   s.height = 0.5;

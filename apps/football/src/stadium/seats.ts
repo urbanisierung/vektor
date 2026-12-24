@@ -9,7 +9,7 @@ import { Shape } from "@vektor/shell/shape";
 const plastic = (baseColor: Stuff["baseColor"]): Stuff => ({ baseColor, roughness: 0.46 });
 const rows = (baseColor: Stuff["baseColor"]): Stuff => ({
   surface: "seat",
-  repeat: [2, 1],
+  repeat: [4, 2],
   roughness: 1,
   baseColor,
 });
@@ -135,7 +135,9 @@ export function buildSeats(kit: Kit, ground: Ground, home: Home): Piece[] {
               const shape = strips[c]!;
               const [p, q] = [run.from + k * step, run.from + end * step];
               const list = cuts(front, p, q);
-              const lay = (s: number): number => (from + (s - run.from) / step) / 4;
+              // Rows begin anywhere in the picture, so that no two neighbours look alike.
+              const [begin, low] = [Math.floor(chance(blocks, row) * 8), (row & 1) / 2];
+              const lay = (s: number): number => (begin + from + (s - run.from) / step) / 8;
               for (let i = 1; i < list.length; i++) {
                 if (kit.lean && list.length > 2 && i % 2 && i < list.length - 1) list.splice(i, 1);
                 const [l, r] = [list[i - 1]!, list[i]!];
@@ -155,10 +157,10 @@ export function buildSeats(kit: Kit, ground: Ground, home: Home): Piece[] {
                       at(stand, l, d + d1, y + y1),
                     ],
                     [
-                      [lay(l), v0],
-                      [lay(r), v0],
-                      [lay(r), v1],
-                      [lay(l), v1],
+                      [lay(l), low + v0 / 2],
+                      [lay(r), low + v0 / 2],
+                      [lay(r), low + v1 / 2],
+                      [lay(l), low + v1 / 2],
                     ],
                   );
                 strip(0.29, 0.43, 0.64, 0.41, 1, 0.5);
