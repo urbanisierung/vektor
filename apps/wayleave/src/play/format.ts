@@ -1,6 +1,6 @@
-/** The calendar: 30 days a month, 12 months a year, and a city is founded on the first of March. */
+/** The calendar: 30 days a month, 12 months a year, and day 0 is the first of January, as in the sim. */
 const MONTHS =
-  "March April May June July August September October November December January February".split(
+  "January February March April May June July August September October November December".split(
     " ",
   );
 

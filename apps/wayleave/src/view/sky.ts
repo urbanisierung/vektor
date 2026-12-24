@@ -18,6 +18,7 @@ import {
   spellAt,
   type Spell,
   sunAt,
+  YEAR,
 } from "./weather";
 
 /** What the other parts of the picture read, and what the game may set. */
@@ -88,7 +89,8 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
     ((number(params, "from") ?? 215) * Math.PI) / 180,
   ] as const;
 
-  const day = (): number => fixedDay ?? Math.floor(city.stats[Stat.day] ?? 0);
+  // The sim counts from the first of January, the seasons from the first of April.
+  const day = (): number => fixedDay ?? Math.floor(city.stats[Stat.day] ?? 0) - YEAR / 4;
   let now = calendar(day());
   let shown = day();
   let kind = forced ?? spellAt(seed, shown);

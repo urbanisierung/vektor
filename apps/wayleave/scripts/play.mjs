@@ -1,7 +1,7 @@
-// Plays the built game in headless Chromium: a town by mouse and keys, then one by fingers on an emulated phone. Fails on any
-// console error.
+// Plays the built game in headless Chromium: a town by mouse and keys, then one by fingers on an emulated phone, then a scenario
+// from its opening over a question to its end. Fails on any console error.
 //   pnpm --filter @vektor/wayleave-wasm build && pnpm --filter @vektor/wayleave build
-//   pnpm --filter @vektor/wayleave play out/ [mouse|phone]
+//   pnpm --filter @vektor/wayleave play out/ [mouse|phone|story]
 // Nothing is drawn, as software rendering cannot keep up; PICTURES=1 takes pictures and minutes more. How marks look on the
 // ground: stills with `hold=`, see src/play/stage.ts. Needs Playwright, like packages/shell/shot.mjs.
 import { mkdirSync } from "node:fs";
@@ -67,14 +67,14 @@ const check = (ok, what) => {
   if (!ok) errors.push(what);
 };
 
-async function open(page) {
+async function open(page, muted = !pictures, at = url) {
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.addInitScript(muteGpu, !pictures);
-  await page.goto(url);
+  await page.addInitScript(muteGpu, muted);
+  await page.goto(at);
   await page.waitForFunction(() => window.probe || document.querySelector("#fatal:not([hidden])"));
-  await page.locator("#hud > *").first().waitFor();
+  await page.locator("#hud button").first().waitFor();
   await page.evaluate(() => (window.drawing = false));
   /** Lets some frames pass. */
   const rest = (frames = 3) =>
@@ -390,9 +390,54 @@ async function byFingers() {
   await page.context().close();
 }
 
+/** Rush Hour, by somebody who only watches: the opening, news, a question, the end. */
+async function byWatching() {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const game = await open(page, true, url.replace("&play", ""));
+  await page.getByRole("button", { name: "Scenarios" }).click();
+  await page.getByText("Rush Hour").first().click();
+  // Another map: the page loads anew.
+  await page.waitForFunction(() => window.probe?.city.stats[3] > 5000);
+  await page.waitForTimeout(3000);
+  await game.picture("story-opening");
+  // The clock runs only while `pass` says so.
+  const pass = async (days) => {
+    await page.evaluate(() => window.probe.city.act({ do: "speed", speed: 1 }));
+    await game.grow(days);
+    await page.evaluate(() => window.probe.city.act({ do: "speed", speed: 0 }));
+  };
+  await page.locator(".sheet .go").click();
+  await pass(5);
+  await game.rest(30);
+  await game.picture("story-news");
+  await pass(277);
+  await game.rest(30);
+  const question = page.getByRole("dialog", { name: "Question" });
+  while (!(await question.isVisible())) {
+    await page.locator('section[aria-label="What happened"] button').last().click();
+    await game.rest();
+  }
+  await game.picture("story-question");
+  const money = (await game.seen()).money;
+  await question.locator(".answer").first().click();
+  await game.rest(10);
+  check(!(await question.isVisible()), "an answer closes the question");
+  check(money - (await game.seen()).money === 6000, "and is paid");
+  await pass(800);
+  await game.rest(30);
+  const end = page.getByRole("dialog", { name: "Chapter one" });
+  check(await end.isVisible(), "the last day brings the end");
+  await game.picture("story-end");
+  await end.getByRole("button", { name: "Play on" }).click();
+  await game.rest(10);
+  check(!(await end.isVisible()), "after which the city can be played on");
+  await page.close();
+}
+
 try {
-  if (only !== "phone") await byMouse();
-  if (only !== "mouse") await byFingers();
+  if (!only || only === "mouse") await byMouse();
+  if (!only || only === "phone") await byFingers();
+  if (!only || only === "story") await byWatching();
 } catch (error) {
   errors.push(String(error));
 } finally {
