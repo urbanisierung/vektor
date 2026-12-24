@@ -15,7 +15,7 @@ const mips = (texture: GPUTexture): GPUTextureView[] =>
   );
 
 /** `result()` is the blurred picture at half output resolution, `smallest()` the last level. */
-export function createBloom(ctx: EngineContext, colors: () => [GPUTextureView, GPUTextureView]) {
+export function createBloom(ctx: EngineContext, input: (index: number) => GPUTextureView) {
   const { device } = ctx;
   // Two entry points with different bindings: the pipeline helpers only know `main`.
   const module = device.createShaderModule({ label: "bloom", code: ctx.common + shader });
@@ -43,7 +43,9 @@ export function createBloom(ctx: EngineContext, colors: () => [GPUTextureView, G
   const up = stage("bloom up", "up", 3);
 
   let textures: GPUTexture[] = [];
-  let steps: [Step[], Step[]];
+  // Per picture that was read: the lens brings its own now and then.
+  let steps = new WeakMap<GPUTextureView, Step[]>();
+  let start: (color: GPUTextureView) => Step[];
   let result: GPUTextureView;
   let smallest: GPUTextureView;
   const destroyTextures = (): void => textures.forEach((t) => t.destroy());
@@ -89,14 +91,18 @@ export function createBloom(ctx: EngineContext, colors: () => [GPUTextureView, G
         const below = i === BLOOM_LEVELS - 2 ? d[i + 1] : u[i + 1];
         rest.push(step(up, i, [below, u[i], d[i]]));
       }
-      steps = colors().map((color) => [step(firstDown, 0, [color, d[0]]), ...rest]) as typeof steps;
+      steps = new WeakMap();
+      start = (color) => [step(firstDown, 0, [color, d[0]]), ...rest];
     },
     passes: {
       post(frame) {
+        const color = input(frame.index);
+        let chain = steps.get(color);
+        if (!chain) steps.set(color, (chain = start(color)));
         Object.assign(desc, frame.timestamps("bloom"));
         const pass = frame.encoder.beginComputePass(desc);
         pass.setBindGroup(0, frame.globals);
-        for (const s of steps[frame.index & 1] as Step[]) {
+        for (const s of chain) {
           pass.setPipeline(s.pipeline);
           pass.setBindGroup(1, s.group);
           pass.dispatchWorkgroups(s.x, s.y);
