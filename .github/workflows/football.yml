@@ -1,6 +1,6 @@
 name: football
 
-# Floodlight's tests: whole football matches in Rust, and the same match in Wasm.
+# Floodlight's tests: whole football matches in Rust, the same match in Wasm, and the feet on the ball in it.
 # A workflow of its own, because they take longer than ci.yml may.
 on:
   pull_request:
@@ -9,6 +9,8 @@ on:
       - crates/football/**
       - crates/football-wasm/**
       - packages/football-wasm/**
+      - packages/people/**
+      - apps/football/src/squad/**
       - packages/shell/**
       - crates/solid/**
       - crates/netplay/**
@@ -45,9 +47,9 @@ jobs:
           cache: pnpm
       - name: Test the match
         run: cargo test --release --locked -p football
-      - name: Test the match in Wasm
+      - name: Test the match in Wasm, and how everybody moves in it
         env:
           FOOTBALL: all
         run: |
           pnpm install --frozen-lockfile --prefer-offline
-          pnpm turbo run test --filter=@vektor/football-wasm
+          pnpm turbo run test --filter=@vektor/football-wasm --filter=@vektor/football
