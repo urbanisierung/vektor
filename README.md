@@ -25,6 +25,7 @@ A small WebGPU engine and six games and a museum made for it:
 - `crates/{solid,netplay}`, `packages/shell`: what the games share: collision, netcode, page frame
 - `apps/crashloop`: CrashLoopBackOff; `packages/cluster` simulates its Kubernetes, `packages/kubectl` is the original
   kubectl as WebAssembly (the build needs Go), `packages/incidents` has its ten incidents with all texts
+- `packages/arena`: the same incidents as a benchmark for AI agents, over MCP; [how to play](packages/arena/README.md)
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/longshadow/play/`, `/crashloop/play/`,
   `/hudson/play/`, `/gallery/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)

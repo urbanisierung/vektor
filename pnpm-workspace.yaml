@@ -12,6 +12,7 @@ catalog:
   "@fontsource/barlow": 5.3.1
   "@fontsource/barlow-condensed": 5.3.1
   "@cloudflare/workers-types": 5.20261214.1
+  "@modelcontextprotocol/server": 2.6.0
   "@preact/preset-vite": 2.10.6
   "@preact/signals-react": 3.13.0
   "@sentry/cloudflare": 11.27.0
@@ -38,6 +39,7 @@ catalog:
   typescript: 7.0.2
   vite-plus: 1.10.0
   wrangler: 4.173.1
+  zod: 4.6.7
 
 # Expo SDK 58 set (expo@58.1.4 bundledNativeModules.json, checked 2026-12-18). The mobile app needs
 # react 19.3.0 exactly (react-native 0.88 bundles that renderer), so it has its own catalog.
