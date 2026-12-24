@@ -21,7 +21,14 @@ function order(
     floats[at + Building.builtF] = 1;
   });
   const heights = new Float32Array(GRID * GRID).fill(3);
-  return { id: ID, roads: new Uint32Array(0), buildings, own: list.length, heights };
+  return {
+    id: ID,
+    roads: new Uint32Array(0),
+    nodes: new Uint32Array(0),
+    buildings,
+    own: list.length,
+    heights,
+  };
 }
 const size = (wide: number, deep: number, zone: number) => wide | (deep << 8) | (zone << 24);
 const look = (level: number, floors: number, seed: number) => level | (floors << 8) | (seed << 16);

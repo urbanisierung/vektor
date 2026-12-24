@@ -52,7 +52,14 @@ fn grain(p: vec2f, size: f32) -> f32 {
   return mix(0.5, noise(turned + size * 17.0), seen);
 }
 fn grains(p: vec2f, size: f32) -> f32 {
-  return 0.5 * grain(p, size) + 0.3 * grain(p, size * 0.41) + 0.2 * grain(p, size * 0.17);
+  // A loop, so that a compiler gets one copy of `grain`, not three, at every call.
+  var parts = vec3f(1.0, 0.41, 0.17);
+  var shares = vec3f(0.5, 0.3, 0.2);
+  var sum = 0.0;
+  for (var k = 0; k < 3; k++) {
+    sum += shares[k] * grain(p, size * parts[k]);
+  }
+  return sum;
 }
 // Share of a texel around x (metres) inside from..to.
 fn within(x: f32, a: f32, b: f32) -> f32 {
@@ -313,7 +320,7 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
       let cell = vec2i(floor(q / size));
       let own = mix(0.5, hash2(cell), 1.0 - smoothstep(0.3, 1.0, spot.texel / size));
       let joint = max(lines(q.x, size, 0.014), lines(q.y, size, 0.014));
-      let tint = mix(vec3f(0.185, 0.178, 0.17), vec3f(0.225, 0.135, 0.10), step(0.5, f32((seed >> 1u) & 7u) / 7.0));
+      let tint = mix(vec3f(0.185, 0.178, 0.17), vec3f(0.195, 0.150, 0.125), step(0.7, f32((seed >> 1u) & 7u) / 7.0) * smoothstep(0.35, 0.6, grains(p, 7.0)));
       return paint(tint * (0.72 + 0.4 * own + 0.25 * grains(p, 4.0)) * (1.0 - 0.45 * joint), 0.88, 0.5, 1.0);
     }
     case 25u: {
@@ -423,11 +430,12 @@ fn road_at(at: u32, along: f32) -> Road {
 const ONE_WAY = 1u;
 const PAVEMENT = 2u;
 const MANHATTAN = 4u;
+const EUROPE = 8u; // see streets_europe.wgsl
 fn chance(road: Road, n: u32) -> f32 {
   return hash2(vec2i(i32(road.seed), i32(n)));
 }
 fn pavement_of(road: Road) -> f32 {
-  if (road.flags & PAVEMENT) == 0u {
+  if (road.flags & (PAVEMENT | EUROPE)) != PAVEMENT {
     return 0.0;
   }
   return select(select(3.0, 4.2, road.kind == 6u), 6.0, (road.flags & MANHATTAN) != 0u && road.kind < 5u);
@@ -437,12 +445,20 @@ fn pavement_of(road: Road) -> f32 {
 fn vs_walk(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
   let at = spot.roads + i * 6u;
   let road = road_at(at, 0.0);
-  let reach = select(-1e6, road.half + pavement_of(road) + spot.texel, pavement_of(road) > 0.0);
+  var reach = select(-1e6, road.half + pavement_of(road) + spot.texel, pavement_of(road) > 0.0);
+  if (road.flags & EUROPE) != 0u {
+    let way = way_at(at);
+    let wide = select(walk_of(way.kind), 14.0, way.ring);
+    reach = select(-1e6, road.half + wide + spot.texel, wide > 0.0);
+  }
   return line(v, at, reach, reach, reach);
 }
 @fragment
 fn fs_walk(in: Line) -> Paint {
   let road = road_at(in.piece, in.q.x);
+  if (road.flags & EUROPE) != 0u {
+    return europe_walk(in, road);
+  }
   let wide = pavement_of(road);
   let d = off(in) - road.half;
   if d > wide + spot.texel || d < -0.5 - spot.texel {
@@ -471,12 +487,19 @@ fn drives(kind: u32) -> bool {
 @vertex
 fn vs_road(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
   let at = spot.roads + i * 6u;
-  let reach = road_at(at, 0.0).half + spot.texel + 0.5;
+  let road = road_at(at, 0.0);
+  var reach = road.half + spot.texel + 0.5;
+  if (road.flags & EUROPE) != 0u && (road.start > 0.0 || road.end > 0.0) {
+    reach += 4.0; // rounded corners
+  }
   return line(v, at, reach, reach, reach);
 }
 @fragment
 fn fs_road(in: Line) -> Paint {
   let road = road_at(in.piece, in.q.x);
+  if (road.flags & EUROPE) != 0u {
+    return europe_road(in, road);
+  }
   let cover = band(in, road.half);
   if cover <= 0.0 {
     return Paint(vec4f(0.0), vec4f(0.0));
@@ -524,6 +547,9 @@ const YELLOW = vec3f(0.6, 0.37, 0.05);
 @fragment
 fn fs_marks(in: Line) -> Paint {
   let road = road_at(in.piece, in.q.x);
+  if (road.flags & EUROPE) != 0u {
+    return europe_marks(in, road);
+  }
   let u = road.from_start;
   let left = road.to_end;
   let v = in.q.y;

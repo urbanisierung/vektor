@@ -1,6 +1,7 @@
 //! Traffic, buses and trams, on towns made for one question each.
 use std::time::Instant;
 use wayleave::buildings::Building;
+use wayleave::fleet::{Call, Job};
 use wayleave::lots::Zone;
 use wayleave::maths::{V2, v2};
 use wayleave::traffic::{FLOWS, SLICES};
@@ -266,6 +267,121 @@ fn a_clicked_road_tells_who_drives_there() {
     );
 }
 
+/// Places and headings of all vehicles by number.
+fn vehicles(city: &City) -> std::collections::BTreeMap<u32, [f32; 4]> {
+    let mut out = Vec::new();
+    let s = &city.state;
+    s.fleet.words(&s.roads, &city.land, &s.transit, &mut out);
+    let f = |w: &[u32], i: usize| f32::from_bits(w[i]);
+    out.chunks(8)
+        .map(|w| (w[0], [f(w, 2), f(w, 4), f(w, 5), f(w, 6)]))
+        .collect()
+}
+#[test]
+fn trams_and_buses_glide_round_corners_and_stand_at_stops() {
+    let mut city = two_quarters(4000, &[]);
+    let avenues = city.state.roads.segments.iter_mut().flatten();
+    avenues.for_each(|s| s.kind = wayleave::roads::BOULEVARD);
+    build(
+        &mut city,
+        0,
+        v2(-300.0, 0.0) + CENTRE,
+        v2(300.0, 0.0) + CENTRE,
+    );
+    for (kind, z) in [(0, 0.0), (1, 100.0)] {
+        let stops = [(-690.0, z), (-500.0, z), (-310.0, z), (-300.0, -150.0)];
+        let line = Command::Line(Wanted {
+            line: None,
+            kind,
+            vehicles: 4,
+            fare: 1.0,
+            stops: stops.iter().map(|&(x, z)| v2(x, z) + CENTRE).collect(),
+        });
+        city.act(&line).unwrap();
+    }
+    city.step();
+    let mut before = vehicles(&city);
+    assert_eq!(before.len(), 4 + 4 * 4);
+    let mut stood = 0;
+    for tick in 0..60 * 120 {
+        city.step();
+        let now = vehicles(&city);
+        for (id, a) in &now {
+            let b = &before[id];
+            let moved = v2(a[0] - b[0], a[1] - b[1]).length();
+            assert!(moved < 0.6, "{id:x} jumps {moved} m at {tick}");
+            let turned = (v2(a[2].cos(), a[2].sin()) - v2(b[2].cos(), b[2].sin())).length();
+            assert!(turned < 0.35, "{id:x} spins {turned} at {tick}");
+            stood += u32::from(a[3] < 0.01);
+        }
+        before = now;
+    }
+    assert!(stood > 1000);
+}
+
+#[test]
+fn a_fire_engine_comes_and_goes_home_and_needs_longer_through_a_jam() {
+    let arrive = |people: u16| {
+        let mut city = two_quarters(people, &[0.0]);
+        run(&mut city, 3);
+        let s = &mut city.state;
+        let ids: Vec<u32> = s.buildings.each().map(|b| b.0).collect();
+        // From one end to the other.
+        let call = Call {
+            job: Job::Fire,
+            from: ids[0],
+            to: ids[1],
+            work: 2.0,
+            tour: 0,
+        };
+        let there = s.fleet.call(&s.roads, &s.buildings, &s.traffic, call);
+        assert!(there);
+        let ticks = (0..60 * 600)
+            .find(|_| {
+                city.step();
+                let done = city.state.fleet.take();
+                done.iter().any(|d| d.job == Job::Fire && d.to == ids[1])
+            })
+            .expect("it arrives");
+        assert!((0..60 * 600).any(|_| {
+            city.step();
+            city.state.fleet.out(ids[0]) == 0
+        }));
+        ticks as f32 / 60.0
+    };
+    let (quiet, jam) = (arrive(500), arrive(14000));
+    println!("{quiet} s, {jam} s in the jam");
+    assert!(
+        (25.0..150.0).contains(&quiet) && jam > 1.05 * quiet,
+        "{quiet} s, {jam} s"
+    );
+}
+
+#[test]
+fn a_road_torn_up_under_vehicles_leaves_nobody_in_the_air() {
+    let mut city = two_quarters(4000, &[0.0, 100.0]);
+    let stops = [-650.0, -310.0, 310.0, 650.0].map(|x| v2(x, 0.0) + CENTRE);
+    let line = Wanted {
+        line: None,
+        kind: 0,
+        vehicles: 8,
+        fare: 1.0,
+        stops: stops.to_vec(),
+    };
+    city.act(&Command::Line(line)).unwrap();
+    run(&mut city, 1);
+    city.act(&Command::Remove { at: CENTRE }).unwrap();
+    run(&mut city, 1);
+    // The other road is long way round, but it is one.
+    assert_eq!(vehicles(&city).len(), 8);
+    city.act(&Command::Remove {
+        at: v2(0.0, 100.0) + CENTRE,
+    })
+    .unwrap();
+    run(&mut city, 1);
+    assert_eq!(vehicles(&city).len(), 0);
+}
+
 /// `cargo test --release -p wayleave --test traffic -- --ignored --nocapture`
 #[test]
 #[ignore = "measures"]
@@ -335,6 +451,8 @@ fn a_city_of_a_hundred_thousand_stays_fast() {
         let one = Instant::now();
         let s = &mut city.state;
         s.traffic.step(&mut s.roads, &s.buildings, &mut s.transit);
+        s.fleet
+            .step(&s.roads, &s.buildings, &s.traffic, &mut s.transit);
         let ms = one.elapsed().as_secs_f64() * 1e3;
         worst = worst.max(ms);
         slow += u32::from(ms > 1.5);
@@ -350,4 +468,111 @@ fn a_city_of_a_hundred_thousand_stays_fast() {
         city.state.traffic.habits(),
         city.save().len() / 1024
     );
+}
+
+fn item(name: &str) -> u8 {
+    use wayleave::buildings::CATALOG;
+    CATALOG.iter().position(|i| i.name == name).unwrap() as u8 + 1
+}
+
+#[test]
+fn nobody_drives_the_wrong_way_down_a_one_way_street() {
+    for turn in 0..2 {
+        one_way(turn);
+    }
+}
+fn one_way(turn: usize) {
+    let mut city = City::new(10);
+    let at = |x: f32, z: f32| v2(x, z) + CENTRE;
+    // A ring, one side of it one-way: east to west.
+    build(&mut city, 6, at(200.0, 0.0), at(-200.0, 0.0));
+    build(&mut city, 0, at(-200.0, 0.0), at(-200.0, 200.0));
+    build(&mut city, 0, at(-200.0, 200.0), at(200.0, 200.0));
+    build(&mut city, 0, at(200.0, 200.0), at(200.0, 0.0));
+    settle(&mut city, Zone::Shops, at(-100.0, 15.0), 0, 5);
+    settle(&mut city, Zone::Shops, at(100.0, 15.0), 0, 5);
+    let ids: Vec<u32> = city.state.buildings.each().map(|b| b.0).collect();
+    let s = &mut city.state;
+    let call = Call {
+        job: Job::Police,
+        from: ids[turn],
+        to: ids[1 - turn],
+        work: 1.0,
+        tour: 0,
+    };
+    assert!(s.fleet.call(&s.roads, &s.buildings, &s.traffic, call));
+    let first = |city: &City| vehicles(city).values().next().map(|a| v2(a[0], a[1]));
+    let mut before = first(&city).unwrap().x;
+    for _ in 0..12_000 {
+        city.step();
+        let Some(p) = first(&city) else {
+            return;
+        };
+        if (p.z - CENTRE.z).abs() < 6.0 && (p.x - CENTRE.x).abs() < 180.0 {
+            assert!(p.x <= before + 0.01, "{} after {before}", p.x);
+        }
+        before = p.x;
+    }
+    panic!("it never came home");
+}
+
+#[test]
+fn a_fire_calls_an_engine_from_the_nearest_house() {
+    let mut city = two_quarters(500, &[0.0]);
+    settle(&mut city, Zone::None, v2(-310.0, 15.0) + CENTRE, 0, 16);
+    settle(&mut city, Zone::None, v2(610.0, 15.0) + CENTRE, 0, 16);
+    let mut near = None;
+    for (id, slot) in city.state.buildings.list.iter_mut().enumerate() {
+        let Some(b) = slot.as_mut().filter(|b| b.zone() == Zone::None) else {
+            continue;
+        };
+        b.item = item("fire-house");
+        near = near.or(Some(id as u32));
+    }
+    let burns = city.state.buildings.list.iter_mut().flatten();
+    burns
+        .filter(|b| b.item == 0)
+        .take(1)
+        .for_each(|b| b.fire = 1);
+    let s = &mut city.state;
+    s.fleet.day(&s.roads, &s.buildings, &s.traffic);
+    s.fleet.day(&s.roads, &s.buildings, &s.traffic);
+    let engines = |s: &wayleave::city::State| {
+        let all = s.buildings.each();
+        all.map(|(id, _)| s.fleet.out(id)).sum::<usize>()
+    };
+    // One engine, though two days have passed.
+    assert_eq!((s.fleet.out(near.unwrap()), engines(s)), (1, 1));
+}
+
+#[test]
+fn a_bus_on_a_bridge_drives_on_its_deck_and_a_tram_needs_rails() {
+    let mut city = two_quarters(500, &[0.0]);
+    let stops = [-650.0, -450.0, 450.0, 650.0].map(|x| v2(x, 0.0) + CENTRE);
+    let line = |kind| {
+        Command::Line(Wanted {
+            line: None,
+            kind,
+            vehicles: 12,
+            fare: 1.0,
+            stops: stops.to_vec(),
+        })
+    };
+    assert!(city.act(&line(1)).is_err());
+    city.act(&line(0)).unwrap();
+    let (id, _, _) = city.state.roads.pick(CENTRE, 5.0).unwrap();
+    let road = city.state.roads.segments[id as usize].as_mut().unwrap();
+    road.form = wayleave::roads::form::BRIDGE;
+    road.y = [road.y[0], road.y[1] + 30.0, road.y[2]];
+    let mut high = 0.0_f32;
+    let mut out = Vec::new();
+    for _ in 0..60 {
+        run(&mut city, 1);
+        wayleave::draw::query(&city, 7, 0, &mut out);
+        for v in out.chunks(8) {
+            let [x, y, z] = [2, 3, 4].map(|i| f32::from_bits(v[i]));
+            high = high.max(y - city.land.height(x, z));
+        }
+    }
+    assert!((8.0..20.0).contains(&high), "{high}");
 }

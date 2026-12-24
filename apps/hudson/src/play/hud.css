@@ -111,3 +111,76 @@
 .calm .hd-hints > div {
   transition: none;
 }
+.hd-climb {
+  display: none;
+}
+/* By touch: one column between the lever and the buttons, so nothing lies on anything. */
+.touching .hd-hud:not([hidden]) {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: calc(72px + env(safe-area-inset-left));
+  right: calc(80px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.touching:is(.picturing, .tilting, .more) .hd-hud {
+  right: calc(152px + env(safe-area-inset-right));
+}
+.touching.offering .hd-hud:not([hidden]) {
+  bottom: calc(96px + env(safe-area-inset-bottom));
+}
+.touching.framing .hd-hud {
+  visibility: hidden;
+}
+.touching .hd-hud > * {
+  position: static;
+  translate: none;
+  max-width: 100%;
+  white-space: normal;
+}
+.touching .hd-numbers,
+.touching .hd-signs:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 14px;
+  flex-shrink: 0;
+}
+.touching .hd-climb {
+  display: block;
+}
+.touching .hd-task,
+.touching .hd-note {
+  flex-shrink: 0;
+}
+/* The hints and the sight's card sit low and give way first. */
+.touching .hd-hints {
+  margin-top: auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.touching .hd-card {
+  margin-top: auto;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 0.8em;
+}
+.touching .hd-card small {
+  font-size: 12px;
+}
+.touching:is(.offering) .hd-card,
+.touching.offering .hd-hints,
+.touching .hd-hud:has(.hd-card:not([hidden])) .hd-hints {
+  display: none;
+}
+.touching .hd-credit {
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: max(4px, env(safe-area-inset-bottom));
+  font-size: 12px;
+}

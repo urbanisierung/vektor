@@ -7,6 +7,14 @@ export const speedIn = (ms: number, units: Units): number =>
 export const heightIn = (metres: number, units: Units): number =>
   Math.round(metres * (units === "aviation" ? 3.28084 : 1));
 
+/** `ms` up is above 0. */
+export function climbText(ms: number, units: Units): string {
+  const v = units === "aviation" ? Math.round((ms * 196.85) / 100) * 100 : Math.round(ms * 10) / 10;
+  if (v === 0) return "level";
+  const size = units === "aviation" ? `${Math.abs(v)} ft/min` : `${Math.abs(v).toFixed(1)} m/s`;
+  return `${v > 0 ? "▲" : "▼"} ${size}`;
+}
+
 export const distanceText = (metres: number, units: Units): string =>
   units === "aviation" ? `${(metres / 1852).toFixed(1)} NM` : `${(metres / 1000).toFixed(1)} km`;
 
@@ -51,7 +59,7 @@ export const HINTS = {
   keys: ["Arrows or WASD steer", "Shift and Ctrl: more and less power", "Escape: menu. M: map"],
   touch: [
     "Right thumb steers",
-    "Left thumb up and down: power",
+    "Left thumb: throttle and rudder",
     "Menu button: aircraft, hour, map",
   ],
 } as const;

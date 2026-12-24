@@ -169,11 +169,18 @@ export function openYard(
     const b = v - deep / 2;
     return [lot.x - bz * u + bx * b, lot.z + bx * u + bz * b];
   };
-  const step = (u: number, v: number): [number, number] => {
-    const [x, z] = place(u, v);
-    return [Math.round((x - x0) * UNIT), Math.round((z - z0) * UNIT)];
+  const [ox, oz] = [lot.x - x0, lot.z - z0];
+  const stepX = (u: number, v: number) => Math.round((ox - bz * u + bx * (v - deep / 2)) * UNIT);
+  const stepZ = (u: number, v: number) => Math.round((oz + bx * u + bz * (v - deep / 2)) * UNIT);
+  // Hundreds of things a chunk go through here: no small arrays on the way.
+  const ringOf = (points: readonly Point[]): number[] => {
+    const ring: number[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i]!;
+      ring.push(stepX(p[0], p[1]), stepZ(p[0], p[1]));
+    }
+    return ring;
   };
-  const ringOf = (points: readonly Point[]): number[] => points.flatMap(([u, v]) => step(u, v));
   /** Metres the land lies over or under the lot's own height. */
   const land = (u: number, v: number): number => groundAt(...place(u, v)) - lot.y;
   /** Decimetres over the sea. */
@@ -232,19 +239,26 @@ export function openYard(
     more: Partial<Pick<Thing, "shape" | "open" | "far">> & { rise?: number } = {},
   ): void => {
     const rings = (typeof points[0]![0] === "number" ? [points] : points) as Point[][];
-    const { rise = 0, ...rest } = more;
-    let [u, v, n] = [0, 0, 0];
-    for (const p of rings.flat()) [u, v, n] = [u + p[0], v + p[1], n + 1];
+    let u = 0;
+    let v = 0;
+    let n = 0;
+    for (const ring of rings)
+      for (let i = 0; i < ring.length; i++) {
+        u += ring[i]![0];
+        v += ring[i]![1];
+        n++;
+      }
     plan.things.push({
       kind,
       rings: rings.map(ringOf),
       low: high(from),
       high: Math.max(high(to), high(from) + 1),
-      shape: Shape.flat,
-      roofHeight: Math.round(rise * 10),
-      mid: step(u / n, v / n),
+      shape: more.shape ?? Shape.flat,
+      roofHeight: Math.round((more.rise ?? 0) * 10),
+      mid: [stepX(u / n, v / n), stepZ(u / n, v / n)],
       colour: rgb(hex),
-      ...rest,
+      open: more.open ?? false,
+      far: more.far ?? false,
     });
   };
   return {
@@ -324,8 +338,8 @@ export const PLASTERS = [
   0xe9dfca, 0xe3cfa4, 0xd9b98a, 0xdcc7b4, 0xc9d0c4, 0xd8d5cc, 0xe6c2a6, 0xb9c6cf, 0xefe9dc,
   0xcfa98a, 0xe5d9a8, 0xc8b8a6,
 ] as const;
-export const BRICKS = [0x9a4a35, 0x8a3f30, 0xa85c40, 0x7a4034, 0xb07a52, 0x94604a] as const;
-export const TILES = [0xa2492f, 0x8f3f2b, 0xb05a3a, 0x7a3a2c, 0x94503a, 0x6a3a30] as const;
+export const BRICKS = [0x8e5644, 0x7d4a3e, 0x9a6650, 0x6e463c, 0xa8835f, 0x8a6552] as const;
+export const TILES = [0x92543f, 0x7f4837, 0x9c6249, 0x6d4236, 0x85543f, 0x5d3d35] as const;
 export const SLATES = [0x4a4e55, 0x3f4248, 0x565a5e, 0x4b4a50] as const;
 export const HEDGES = [0x3b5a26, 0x34501f, 0x4a6a2e, 0x2e4a26] as const;
 export const WOODS = [0x7a5a3c, 0x8c7458, 0x5e4a38, 0x9a8a74] as const;

@@ -5,6 +5,7 @@ use crate::buildings::{
 use crate::command::{Command, Fault, How};
 use crate::economy::{BUDGETS, Economy, LOANS, Loan, MOST_LOANS};
 use crate::fields::{Air, Fields};
+use crate::fleet::Fleet;
 use crate::growth;
 use crate::junctions::{Circle, Rule as Priority};
 use crate::land::{Change, Land};
@@ -48,6 +49,7 @@ pub struct State {
     pub undo: Undo,
     pub traffic: Traffic,
     pub transit: Transit,
+    pub fleet: Fleet,
     pub services: Services,
     pub fields: Fields,
     pub policies: Policies,
@@ -144,6 +146,7 @@ impl City {
                 undo: Undo::default(),
                 traffic: Traffic::default(),
                 transit: Transit::default(),
+                fleet: Fleet::default(),
                 services: Services::default(),
                 fields: Fields::default(),
                 policies: Policies::default(),
@@ -381,12 +384,22 @@ impl City {
                 radius,
                 places,
             } => {
+                // In order from west to east: only those near a plot are looked at, however many a stroke has.
+                let mut places = places.clone();
+                places.sort_by(|a, b| a.x.total_cmp(&b.x));
+                let near = |p: V2| {
+                    let first = places.partition_point(|c| c.x < p.x - radius);
+                    places[first..]
+                        .iter()
+                        .take_while(|c| c.x <= p.x + radius)
+                        .any(|c| (*c - p).length() <= *radius)
+                };
                 let plots: Vec<V2> = self
                     .strips
                     .iter()
                     .flat_map(|s| &s.plots)
                     .filter(|p| p.fit && self.zones.get(p.at) != *zone)
-                    .filter(|p| places.iter().any(|c| (*c - p.at).length() <= *radius))
+                    .filter(|p| near(p.at))
                     .map(|p| p.at)
                     .collect();
                 if plots.is_empty() {
@@ -663,7 +676,8 @@ impl City {
             Deed::Speed(speed) => self.state.speed = speed,
             Deed::Answer(answer, _) => scenario::answer(self, answer),
             Deed::Begin(number, map, rich) => {
-                *self = Self::begin(number, map);
+                let new = Self::begin(number, map);
+                self.become_other(new);
                 self.state.story.rich = rich;
                 *record = undo::Deed::default();
             }
@@ -713,6 +727,11 @@ impl City {
         city.settle();
         city.state.undo.forget();
         city
+    }
+    /// Everything there was is gone: whoever compares versions has to look at every chunk again.
+    pub fn become_other(&mut self, mut new: Self) {
+        new.versions = self.versions.map(|v| v + 1);
+        *self = new;
     }
     /// What a deed costs here and now.
     pub fn price(&self, deed: &Deed) -> f32 {
@@ -940,6 +959,8 @@ impl City {
             roads,
             traffic,
             transit,
+            fleet,
+            buildings,
             ..
         } = &mut self.state;
         traffic.sync(roads, fresh);
@@ -948,6 +969,9 @@ impl City {
         }
         transit.sync(roads, traffic, fresh);
         traffic.weigh();
+        if !fresh {
+            fleet.sync(roads, buildings, traffic);
+        }
     }
 
     /// One step of the page.
@@ -970,6 +994,7 @@ impl City {
         if tick.is_multiple_of(DAY) {
             self.tally();
             scenario::day(self);
+            self.state.fleet.snow = self.today().snow > 0.0;
         }
         self.visit(tick);
         self.sprout();
@@ -978,9 +1003,15 @@ impl City {
             buildings,
             traffic,
             transit,
+            fleet,
+            tick,
             ..
         } = &mut self.state;
         traffic.step(roads, buildings, transit);
+        fleet.step(roads, buildings, traffic, transit);
+        if tick.is_multiple_of(DAY) {
+            fleet.day(roads, buildings, traffic);
+        }
     }
 
     /// What this day is like.

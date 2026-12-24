@@ -54,7 +54,7 @@ export function makeTile(order: Order): { tile: Tile; places: Places } {
         eaves: houses.map((h) => h.eaves),
       },
       things,
-      roads: streetsOf(order.roads, x0, z0),
+      roads: streetsOf(order.roads, order.nodes, x0, z0),
       areas: {
         rings: new Uint16Array(areas.length).fill(1),
         sizes: Uint16Array.from(areas, (a) => a.ring.length / 2),

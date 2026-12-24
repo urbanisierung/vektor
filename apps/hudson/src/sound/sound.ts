@@ -2,9 +2,10 @@
  * All sound of Hudson, synthesised with Web Audio. Silent and unbuilt until `unlock`.
  * Every node is made once; a frame and every event only move or schedule parameters.
  */
+import { isPhone, resumeSound } from "@vektor/shell";
 import type { Hearing, Volumes } from "../play/api";
 import { dial, filter, gain, loop, oscillator, rainDrops, whiteNoise } from "./kit";
-import { createMix, mix } from "./mix";
+import { createMix, masterLevel, mix } from "./mix";
 import { createMusic } from "./music";
 
 const ignore = (): void => {};
@@ -154,6 +155,8 @@ const later = ([low, high]: readonly [number, number]): number =>
 
 export function createSound(make: () => AudioContext = () => new AudioContext()) {
   let graph: Graph | undefined;
+  let stopResume = ignore;
+  const phone = isPhone();
   let volume: Volumes = { master: 0.8, engine: 0.8, world: 0.8, music: 0.6 };
   let playing = false;
   let flaps: number | undefined;
@@ -170,6 +173,8 @@ export function createSound(make: () => AudioContext = () => new AudioContext())
     unlock(): void {
       if (!graph) {
         graph = build(make());
+        // iOS: a `pointerdown` does not start sound, and calls interrupt it.
+        stopResume = resumeSound(graph.ctx);
         document.addEventListener("visibilitychange", onHide);
       }
       if (graph.ctx.state === "suspended") void graph.ctx.resume().catch(ignore);
@@ -185,7 +190,7 @@ export function createSound(make: () => AudioContext = () => new AudioContext())
       const g = graph;
       if (!g || g.ctx.state !== "running") return;
       const at = g.ctx.currentTime;
-      g.master(volume.master, at);
+      g.master(masterLevel(volume.master, h.paused, phone), at);
       g.engineBus(volume.engine, at);
       g.worldBus(volume.world, at);
       g.musicBus(playing ? volume.music : 0, at);
@@ -244,6 +249,7 @@ export function createSound(make: () => AudioContext = () => new AudioContext())
     },
     dispose(): void {
       if (!graph) return;
+      stopResume();
       document.removeEventListener("visibilitychange", onHide);
       void graph.ctx.close().catch(ignore);
       graph = undefined;

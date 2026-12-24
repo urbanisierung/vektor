@@ -487,6 +487,29 @@ export const SLICE_HOURS = [3, 7, 4, 10] as const;
 export const Trip = { words: 5, dailyF: 0, fromF: 1, toF: 3 } as const;
 export const Habit = { minutesF: 0, ridersF: 1, carsF: 2 } as const;
 export const Service = { bus: 0, tram: 1 } as const;
+/** `Fleet::words`: a tram has an entry for each section, from its nose on. */
+export const Vehicle = {
+  words: 8,
+  /** line << 16 | vehicle << 8 | section, or 1 << 31 | number: the same as long as it is there. */
+  id: 0,
+  /** `VehicleKind` | urgent << 8 | stands << 9 | sections << 16 | section << 24 */
+  look: 1,
+  placeF: 2,
+  /** Radians from +x towards +z. */
+  headingF: 5,
+  speedF: 6,
+  /** Of buses and trams, see `Line.fullF`. */
+  fullF: 7,
+} as const;
+export const VehicleKind = {
+  bus: 0,
+  tram: 1,
+  fire: 2,
+  ambulance: 3,
+  police: 4,
+  refuse: 5,
+  plough: 6,
+} as const;
 /** `Transit::words`: the head, then count of stops and each (place, riders a day after it), then count of points of its way and each. */
 export const Line = {
   id: 0,
@@ -904,12 +927,6 @@ function open(x: Exports) {
       if (command.do === "begin") refresh();
       return fault;
     },
-    /** Takes back the last build. */
-    undo(): FaultCode {
-      const at = x.inbox(1);
-      new Uint32Array(x.memory.buffer, at, 1)[0] = 7;
-      return x.act() as FaultCode;
-    },
     /** What `act` would do, for the picture under the pointer: see `draw::preview`. */
     preview(command: Command): Preview {
       send(command);
@@ -931,14 +948,14 @@ function open(x: Exports) {
     buildings: (chunk: number) => ask(1, chunk),
     /** All plots that can be built on, see `Plot`. */
     plots: () => ask(2),
-    /** A data view (README): 256 x 256 bytes over the part to build on, row by row from the north west. Empty: not known yet. */
-    field: (view: number) => ask(3, view),
     /** Traffic of all roads, see `Traffic`. */
     traffic: () => ask(6),
     /** Who drives on a road, from where to where, see `Trip`. */
     trips: (road: number) => ask(6, 1 + road),
     /** Of the whole city, see `Habit`. */
     habits: () => ask(6, 0xffffffff),
+    /** Buses, trams and single vehicles where they are now, see `Vehicle`. */
+    vehicles: () => ask(7),
     /** Buses and trams, see `Line`. */
     lines: () => ask(8),
     /** A data view (`View`): `VIEW_SIDE` squares a side, rows from the north west. Valid until the next call. */

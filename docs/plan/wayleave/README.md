@@ -80,7 +80,7 @@ Stills: `views.ts`, or `eye=x,y,z&at=x,y,z`, or `look=x,z,distance,yaw` for the 
 
 Commit a contract change alone as `contract: ...`, tell the planning thread and the threads it affects. These numbers are fixed now, so that all can start at once:
 
-**Queries** (0 to 2 exist). `3` data view `a`: 256 x 256 bytes over the building area, 16 m each, 0 bad or none to 255. `4` everything about building `a`. `5` news since the last question. `6` traffic of all
+**Queries** (0 to 2 exist). `3` data view `a`: 256 x 256 bytes over the building area, 16 m each, 0 nothing there, 1 bad or none to 255. `4` everything about building `a`. `5` news since the last question. `6` traffic of all
 roads. `7` vehicles with a place of their own. `8` lines of buses and trams. `9` history of the numbers. `10` goals of the scenario. `11` roads as they lie: bridges, tunnels, junctions. `12` the map: wind, finds, highway, railway, horizon, snow.
 `13` where the land changed since version `a`. `14` how rivers flow. `15` where a flood gets to, now or at `a` centimetres.
 Whoever owns the module defines the words, in `draw.rs` and `index.ts`.
