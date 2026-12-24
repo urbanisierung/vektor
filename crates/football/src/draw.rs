@@ -114,7 +114,7 @@ impl Host for World {
             put(slot + body::VEL, &p.vel.lerp(q.vel, alpha).to_array());
             put(slot + body::PUSH, &q.push.to_array());
             let since = (f32::from(q.since) - 1.0 + alpha).max(0.0) * DT;
-            let to_meet = if q.act == Act::Move {
+            let to_meet = if q.meet.part == crate::body::Part::None {
                 99.0
             } else {
                 f32::from(q.meet.tick) * DT - since

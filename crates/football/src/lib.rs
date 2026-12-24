@@ -6,6 +6,7 @@ pub mod body;
 pub mod brain;
 pub mod command;
 pub mod draw;
+pub mod keeper;
 pub mod maths;
 pub mod pad;
 pub mod pitch;
@@ -170,8 +171,8 @@ impl World {
                     wants[leads] = want;
                 }
             }
-            brain::save(self, 0);
-            brain::save(self, 11);
+            keeper::save(self, 0);
+            keeper::save(self, 11);
         }
         for (i, want) in wants.iter().enumerate() {
             let skills = &setup.teams[i / 11].squad[usize::from(self.players[i].shirt)];

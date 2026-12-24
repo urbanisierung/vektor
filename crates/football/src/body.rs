@@ -147,6 +147,8 @@ pub const fn timing(act: Act) -> (u16, u16) {
         Act::Throw | Act::ThrowIn => (22, 40),
         Act::Fall => (0, 110),
         Act::Stumble => (0, 30),
+        Act::React => (0, 80),
+        Act::Signal => (0, 90),
         _ => (0, 0),
     }
 }
@@ -156,7 +158,7 @@ impl Player {
         (self.act, self.since, self.meet, self.variant) = (act, 0, meet, 0);
     }
     pub fn free(&self) -> bool {
-        matches!(self.act, Act::Move | Act::Hold)
+        matches!(self.act, Act::Move | Act::Hold | Act::React)
     }
     /// Metres per second flat out, and at a run.
     pub fn top_speed(&self, skills: &[f32; SKILLS]) -> (f32, f32) {
@@ -180,7 +182,7 @@ impl Player {
         }
         let mut goal = want.go.clamp_length_max(1.0) * speed;
         let grip = match self.act {
-            Act::Move => 1.0,
+            Act::Move | Act::React | Act::Signal => 1.0,
             Act::Slide | Act::Fall | Act::Dive => {
                 goal = Vec3::ZERO;
                 0.35
