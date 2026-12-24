@@ -68,7 +68,7 @@ const TOUCH: Partial<Record<Action, string>> = {
   pass: "Pass",
   through: "Through",
   shoot: "Shoot",
-  loft: "Shoot",
+  loft: "Lob",
 };
 
 export function buttonName(action: Action, device: Device, settings: Settings): string {
@@ -81,7 +81,7 @@ export function buttonName(action: Action, device: Device, settings: Settings): 
 export function restartHint(phase: number, device: Device, settings: Settings): string | null {
   const b = (action: Action): string => buttonName(action, device, settings);
   const aim = `aim with the ${device === "keys" ? "arrows" : "stick"}`;
-  const long = device === "touch" ? b("shoot") : `${b("shoot")} or ${b("loft")}`;
+  const long = device === "touch" ? b("loft") : `${b("shoot")} or ${b("loft")}`;
   switch (phase) {
     case Phase.kickOff:
       return `Kick-off: ${b("pass")} to begin`;
