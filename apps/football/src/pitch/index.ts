@@ -56,7 +56,7 @@ export function createPitch({ engine, fixture, seen, params }: Stage): Part {
   // Dew falls when the sun is gone.
   const dew = Math.min(1, Math.max(0, (fixture.hour - 18.5) / 2)) * 0.35;
   turf.wet = { clear: dew, clouds: dew * 0.6, fog: 0.4, rain: 0.9, snow: 0.15 }[fixture.sky];
-  turf.snow = fixture.sky === "snow" ? 0.72 : 0;
+  turf.snow = fixture.sky === "snow" ? 0.6 : 0;
 
   const traces = createTraces(turf, engine.effects, seen);
   let begun = false;

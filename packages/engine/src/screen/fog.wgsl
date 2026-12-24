@@ -45,7 +45,7 @@ fn density(p: vec3f, distance: f32) -> f32 {
     let air = air_density(p.y);
     return air.x + air.y * (0.4 + 1.2 * noise);
   }
-  if day.sun_on > 0.0 || floods.on != 0u {
+  if day.sun_on > 0.0 {
     // Open air by day: an even haze that thins with height, no garage storeys.
     return g.fog_density * (0.6 + 0.8 * noise) * exp(-max(p.y, 0.0) / 30.0);
   }
@@ -85,15 +85,6 @@ fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
     let c = dot(sun.to_light, ray);
     sum += (1.0 + SHAFT_GAIN * closed) * sun.radiance
       * mix(henyey_greenstein(c, 0.0), henyey_greenstein(c, 0.7), 0.5);
-  }
-  if floods.on != 0u {
-    // Thin air shows the lamps' cones only a little: `Floods.haze` says how much. Never where the lamps do not shine.
-    for (var i = 0u; i < floods.count; i++) {
-      let light = flood_light(i, p);
-      let c = dot(light.to_light, ray);
-      let phase = mix(henyey_greenstein(c, 0.0), henyey_greenstein(c, 0.7), 0.5);
-      sum += light.radiance * (phase * flood_static(i, p, vec3f(0.0)));
-    }
   }
   let list = lights_near(p);
   for (var i = 0u; i < list.count; i++) {

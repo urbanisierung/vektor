@@ -36,8 +36,8 @@ fn fs(in: Drawn) -> @location(0) vec4f {
   if in.mark.z == 1.0 && in.mark.x > 0.1 {
     // Studs draw furrows along the slide.
     let across = dot(off, normalize(vec2f(-way.y, way.x) + vec2f(1e-6, 0.0)));
-    let furrow = hash(vec2f(floor(across / max(0.035, grass.z)), floor(dot(in.ends.xy, vec2f(0.5)))));
-    s *= 0.35 + 1.1 * furrow;
+    let furrow = hash(vec2f(floor(across / max(0.045, 1.6 * grass.z)), floor(4.0 * atan2(way.y, way.x))));
+    s *= 0.1 + 1.25 * furrow;
   }
   let k = vec3f(vec3u(u32(in.mark.z)) == vec3u(1u, 0u, 2u));
   return vec4f(saturate(s) * k, 0.0);
