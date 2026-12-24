@@ -12,7 +12,6 @@
     "./shot": "./shot.mjs",
     "./phone": "./phone.mjs",
     "./nature": "./src/nature.ts",
-    "./shape": "./src/shape.ts",
     "./surfaces": "./src/surfaces.ts",
     "./bench": "./src/bench.ts",
     "./memory": "./src/memory.ts",

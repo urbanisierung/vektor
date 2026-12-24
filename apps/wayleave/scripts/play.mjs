@@ -835,6 +835,18 @@ async function books(page) {
     (await page.evaluate(() => window.probe.city.lines().words.length)) === 0,
     "the line is gone",
   );
+  await page.keyboard.press("Escape");
+  await press("Menu");
+  await press("Photo mode");
+  check(await page.locator("#photo").isVisible(), "photo mode opens from the menu");
+  await page.getByLabel("Miniature").fill("0.5");
+  check(
+    (await page.evaluate(() => window.probe.engine.lens.aperture)) > 0,
+    "and tilts the lens over the town",
+  );
+  await page.screenshot({ path: join(out, "photo.png") });
+  await press("Done");
+  check(await page.locator("#hud").isVisible(), "the display comes back");
 }
 
 try {

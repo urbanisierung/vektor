@@ -228,9 +228,9 @@ fn fs_prepass(in: Varying) -> Prepass {
     if fine < 0.34 && width * 3.7 < 0.7 {
       discard;
     }
-    // Close by, smaller gaps too: the flat faces of a clump fray into leaves.
-    let fray = select(0.4, 0.5, ((in.look >> 16u) & 0xffu) > 0u);
-    if noise3(in.object * 11.0 + 5.0) < fray && width * 11.0 < 0.7 {
+    // Soft crowns get smaller gaps close by, too: the flat faces of a clump fray into leaves.
+    let soft = ((in.look >> 16u) & 0xffu) > 0u;
+    if soft && width * 11.0 < 0.7 && noise3(in.object * 11.0 + 5.0) < 0.5 {
       discard;
     }
   } else if form == LAMP {
