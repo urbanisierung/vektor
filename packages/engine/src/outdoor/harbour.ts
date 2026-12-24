@@ -291,13 +291,13 @@ export function createHarbour(
       for (let mip = 0; mip < MIPS; mip++) {
         const side = STREET_TOPS >> mip;
         if (mip > 0) halve(mips[mip - 1]!, side * 2, mips[mip]!);
-        const level = mip - fine;
-        if (level < skip) continue;
-        const scale = SAMPLE << level;
+        const step = mip - fine;
+        if (step < skip) continue;
+        const scale = SAMPLE << step;
         device.queue.writeTexture(
           {
             texture: made.roofs,
-            mipLevel: level - skip,
+            mipLevel: step - skip,
             origin: [(origin[0] + made.half) / scale, (origin[1] + made.half) / scale],
           },
           mips[mip]!,

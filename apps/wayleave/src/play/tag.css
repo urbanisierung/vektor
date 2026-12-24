@@ -61,3 +61,7 @@
   outline: 3px solid #ffd45e;
   outline-offset: 2px;
 }
+/* Photo mode: nothing but the picture. */
+[data-photo] :is(#hud, #tag) {
+  display: none;
+}

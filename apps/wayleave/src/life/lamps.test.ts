@@ -1,6 +1,6 @@
 import { Road, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
 import { describe, expect, it } from "vite-plus/test";
-import { glowMesh, placeLamps, postMesh } from "./lamps_place";
+import { glowMesh, LAMP_STYLE, placeLamps, postMesh } from "./lamps_place";
 
 /** Straight roads as `city.roads()` gives them. */
 function table(roads: readonly { kind: number; from: [number, number]; to: [number, number] }[]) {
@@ -48,4 +48,7 @@ describe("street lamps", () => {
     for (const { vertices, indices } of [postMesh(), glowMesh()])
       expect(Math.max(...indices)).toBe(vertices.length / 8 - 1);
   });
+});
+it("every kind of road has a style", () => {
+  expect(LAMP_STYLE).toHaveLength(ROAD_WIDTHS.length);
 });

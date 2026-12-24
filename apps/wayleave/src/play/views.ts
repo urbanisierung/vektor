@@ -1,5 +1,5 @@
-/** The sixteen data views: their words and their colours. The sim gives bytes, 0 bad or none to 255 good or much. */
-import { ITEMS } from "@vektor/wayleave-wasm";
+/** The data views: their words and their colours. The sim gives bytes, 0 bad or none to 255 good or much. */
+import { ITEMS, LAND_SIDE, PLAY, VIEW_SIDE, WORLD } from "@vektor/wayleave-wasm";
 
 /** The README's numbers. */
 export const View = {
@@ -19,6 +19,8 @@ export const View = {
   traffic: 13,
   density: 14,
   level: 15,
+  /** The page makes it from `City.flood`. */
+  flood: 16,
 } as const;
 
 export interface ViewInfo {
@@ -145,7 +147,34 @@ export const VIEWS: readonly ViewInfo[] = [
     "Grand",
     "The darker the colour, the higher the level of the building.",
   ),
+  info(
+    "scale",
+    "Floods",
+    "Often wet",
+    "Dry",
+    "Dark colours go under in a small flood and light ones stay dry in a great one.",
+  ),
 ];
+
+/** Floods that the view tells apart, metres, and what land is worth that each still reaches. */
+const FLOODS: readonly [number, number][] = [
+  [3, 170],
+  [2, 85],
+  [1, 0],
+];
+/** What a flood leaves dry, in the grid of the views: `flood` gives heights of the land, half as far apart, over the whole world. */
+export function floods(flood: (level: number) => ArrayLike<number> | null, out: Uint8Array): void {
+  out.fill(255);
+  const first = (WORLD - PLAY) / 8;
+  for (const [level, worth] of FLOODS) {
+    const wet = flood(level);
+    if (!wet) continue;
+    for (let j = 0; j < VIEW_SIDE; j++)
+      for (let i = 0; i < VIEW_SIDE; i++)
+        if (wet[(first + 2 * j + 1) * LAND_SIDE + first + 2 * i + 1])
+          out[j * VIEW_SIDE + i] = worth;
+  }
+}
 
 /** redgreen: safe for deuteranopia and protanopia. blueyellow: safe for tritanopia. */
 export type Palette = "standard" | "redgreen" | "blueyellow";

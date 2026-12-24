@@ -220,10 +220,11 @@ export function createOverlay(ctx: EngineContext) {
     },
     passes: {
       post(frame) {
-        fieldShown = fade(fieldShown, field.visible, frame.dt);
+        const dt = Math.max(0, frame.dt); // the first may lie before zero
+        fieldShown = fade(fieldShown, field.visible, dt);
         let any = fieldShown > 0;
         for (const entry of entries) {
-          entry.shown = fade(entry.shown, entry.layer.visible, frame.dt);
+          entry.shown = fade(entry.shown, entry.layer.visible, dt);
           if (entry.shown > 0 && entry.layer.count > 0) any = true;
         }
         if (!any) return;

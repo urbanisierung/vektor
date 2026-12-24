@@ -4,33 +4,46 @@
  */
 import {
   type Command,
+  Draft,
+  DraftGuide,
+  DraftPiece,
+  DraftPlot,
   Fault,
   type FaultCode,
+  Form,
+  Hint,
   PLOT,
-  Plot,
   type Point,
+  type Preview,
   ROAD_WIDTHS,
-  Stat,
+  RoadKind,
+  through,
+  Wish,
 } from "@vektor/wayleave-wasm";
 import type { Setup } from "../game";
-import { BAD, type Ghost, GOOD, type Ink, REACH, WAITING, zoneInk } from "./ghost";
 import {
-  along,
-  apart,
-  bendThrough,
-  between,
-  type Curve,
-  curvesOf,
-  gridOf,
-  inBox,
-  nearestOn,
-  straight,
-} from "./strokes";
+  BAD,
+  BRIDGE,
+  type Ghost,
+  GOOD,
+  GUIDE,
+  type Ink,
+  OPENED,
+  REACH,
+  TUNNEL,
+  WAITING,
+  zoneInk,
+} from "./ghost";
+import { along, apart, between, inBox, nearestOn, straight, within } from "./strokes";
 import type { House, Things, Way } from "./things";
 
 export type Tool =
   | { do: "look" }
   | { do: "road"; kind: number }
+  /** The road under the pointer becomes this kind; dragged, every road on the way. */
+  | { do: "upgrade"; kind: number }
+  /** A roundabout where roads meet. */
+  | { do: "circle" }
   | { do: "zone"; zone: number }
   | { do: "place"; item: number }
   | { do: "remove" }
@@ -42,17 +55,32 @@ export type Tool =
 export type RoadWay = "straight" | "curve" | "free" | "grid";
 export type ZoneWay = "brush" | "road" | "box";
 
+/** Shows the model of an item where it would stand; without a site it goes away. */
+export type ShowModel = (
+  item: number,
+  site: { at: Point; back: Point; fits: boolean } | null,
+) => void;
+
 /** A road whose ends lie nearer than this is a tap. */
 const TAP = 8;
 /** What costs more to build is only taken away after a second word. */
 const COSTLY = 10_000;
 const STROKE = 64;
-/** Of an item, metres, until the sim says so in its preview. */
 const UP: Ink = { color: [0.95, 0.62, 0.2], fill: 0.55, line: 0 };
 const DOWN: Ink = { color: [0.2, 0.62, 0.9], fill: 0.55, line: 0 };
 
 /** Where the sim's preview of a place puts things, after the cost. */
-const Site = { xF: 1, backF: 3, wide: 5, deep: 6, reachF: 7 } as const;
+const Site = { xF: 1, backF: 3, wide: 5, deep: 6 } as const;
+/** Between two streets of a grid, metres: ten plots. */
+const BLOCK = 10 * PLOT;
+/** Places a hand may go through, as many as the sim takes. */
+const HAND = 256;
+const RING = { least: 14, most: 60 } as const;
+
+const thin = (places: readonly Point[], most: number): Point[] => {
+  const every = Math.max(1, Math.ceil(places.length / most));
+  return places.filter((_, i) => i % every === 0);
+};
 
 export function createTools({ city }: Setup, ghost: Ghost, things: Things, heading: () => number) {
   const { plan } = ghost;
@@ -67,7 +95,12 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
   let agreed = false;
   let at: Point = [0, 0];
   let doomed: House | Way | null = null;
+  let modelled = false;
   let stops: Point[] = [];
+  /** Metres along streets by item, 0: as far as roads go. */
+  let reaches: number[] | null = null;
+  const reachOf = (item: number): number =>
+    (reaches ??= city.facts().items.map((i) => i.reach))[item] ?? 0;
 
   const state = {
     tool: { do: "look" } as Tool,
@@ -81,6 +114,14 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
     cost: 0,
     /** Beside cost and reason: length, size. */
     note: "",
+    /** Set by whoever has the models; null: a plate must do. */
+    model: null as ShowModel | null,
+    /** Deeds of the sim that the last gesture made. */
+    deeds: 0,
+    /** Roads snap to nothing. */
+    free: false,
+    /** Roads go over (1) or under (-1) whatever is in the way. */
+    level: 0,
     get start() {
       return start;
     },
@@ -100,31 +141,42 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
 
   const gridYaw = (from: Point): number => things.roadAt(from, 30)?.yaw ?? -heading();
 
-  const roads = (): Curve[] => {
-    if (!start) return [];
-    switch (state.roadWay) {
-      case "free":
-        return curvesOf([...trail, at]);
-      case "grid":
-        return gridOf(start, at, gridYaw(start));
-      default:
-        return [bend ? [start, bendThrough(start, bend, at), at] : straight(start, at)];
+  const laying = (kind: number, from: Point): Command => {
+    const wish =
+      (state.free ? Wish.free : 0) |
+      (state.level > 0 ? Wish.over : 0) |
+      (state.level < 0 ? Wish.under : 0);
+    if (state.roadWay === "grid") {
+      const size = BLOCK + ROAD_WIDTHS[kind]!;
+      return { do: "grid", kind, wish, from, to: at, turn: gridYaw(from), size: [size, size] };
     }
+    if (state.roadWay === "free")
+      return {
+        do: "path",
+        kind,
+        wish: wish | Wish.hand,
+        places: [...thin(trail, HAND - 1), at],
+      };
+    return {
+      do: "path",
+      kind,
+      wish,
+      places: bend ? [from, through(from, bend, at), at] : [from, at],
+    };
   };
   /** Middles of the plots that the tool would paint. */
   const plots = (): Point[] => {
-    const { words, floats } = city.plots();
     const road = state.zoneWay === "road" ? things.roadAt(at, 6 * PLOT)?.way : null;
     if (state.zoneWay === "road" && !road) return [];
     const yaw = start ? gridYaw(start) : 0;
     const reach = road ? ROAD_WIDTHS[road.kind]! / 2 + 5.6 * PLOT : 0;
-    const found: Point[] = [];
-    for (let o = 0; o < words.length; o += Plot.words) {
-      const p: Point = [floats[o + Plot.xF]!, floats[o + Plot.zF]!];
-      if (road ? nearestOn(road.curve, p).away < reach : start !== null && inBox(p, start, at, yaw))
-        found.push(p);
-    }
-    return found;
+    return things
+      .lots()
+      .filter((p) =>
+        road
+          ? within(road.curve, p, reach) && nearestOn(road.curve, p).away < reach
+          : start !== null && inBox(p, start, at, yaw),
+      );
   };
   const zoning = (places: readonly Point[], zone: number): Command => ({
     do: "zone",
@@ -132,63 +184,131 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
     radius: state.zoneWay === "brush" ? state.brush : 1,
     places,
   });
-  const commands = (): Command[] => {
+  const command = (): Command | null => {
     const { tool } = state;
     switch (tool.do) {
       case "road":
-        return roads().map((curve) => ({ do: "road", kind: tool.kind, curve }));
+        return start ? laying(tool.kind, start) : null;
+      case "upgrade":
+        return { do: "upgrade", kind: tool.kind, at };
+      case "circle": {
+        const radius = Math.min(RING.most, Math.max(RING.least, state.brush / 2));
+        return { do: "circle", at, radius };
+      }
       case "zone": {
-        const places = state.zoneWay === "brush" ? [at] : plots();
-        return places.length > 0 ? [zoning(places, tool.zone)] : [];
+        const places = state.zoneWay === "brush" ? [...trail, at] : plots();
+        return places.length > 0 ? zoning(places, tool.zone) : null;
       }
       case "place":
-        return [{ do: "place", item: tool.item, at }];
+        return { do: "place", item: tool.item, at };
       case "remove":
-        return [{ do: "remove", at }];
+        return { do: "remove", at };
       case "shape": {
-        const every = Math.max(1, Math.ceil((trail.length + 1) / STROKE));
-        const stroke = [...trail.filter((_, i) => i % every === 0).slice(0, STROKE - 1), at];
-        return [{ do: "shape", how: tool.how, radius: state.brush, metres: state.lift, stroke }];
+        const stroke = [...thin(trail, STROKE - 1), at];
+        return { do: "shape", how: tool.how, radius: state.brush, metres: state.lift, stroke };
       }
       case "line":
         return stops.length > 0
-          ? [{ do: "line", kind: tool.kind, vehicles: 3, fare: 2, stops: [...stops, at] }]
-          : [];
+          ? { do: "line", kind: tool.kind, vehicles: 3, fare: 2, stops: [...stops, at] }
+          : null;
       default:
-        return [];
+        return null;
     }
   };
 
+  /** The pointer has gone: so does the model. */
+  const leave = (): void => {
+    if (modelled) state.model?.(0, null);
+    modelled = false;
+  };
   const clear = (): void => {
     state.fault = Fault.none;
     state.cost = 0;
     state.note = "";
     doomed = null;
+    leave();
     plan.begin();
   };
-  /** Draws what one command would do, and adds up what it says. */
+  /** What a command that makes roads would do: also shown when it can't be done. */
+  const draft = (
+    kind: number,
+    { fault, words: w, floats: f }: Pick<Preview, "fault" | "words" | "floats">,
+  ): void => {
+    if (w.length < Draft.words) return;
+    state.cost = f[Draft.costF]!;
+    const width = ROAD_WIDTHS[kind]!;
+    let [o, long, high, low] = [Draft.words as number, 0, 0, 0];
+    for (let i = w[Draft.pieces]!; i > 0; i--, o += DraftPiece.words) {
+      const c = o + DraftPiece.curveF;
+      const form = (w[o + DraftPiece.look]! >> 8) & 0xff;
+      const metres = f[o + DraftPiece.lengthF]!;
+      long += metres;
+      if (form === Form.bridge) high += metres;
+      else if (form === Form.tunnel) low += metres;
+      const ink = form === Form.bridge ? BRIDGE : form === Form.tunnel ? TUNNEL : GOOD;
+      plan.road(
+        [
+          [f[c]!, f[c + 1]!],
+          [f[c + 2]!, f[c + 3]!],
+          [f[c + 4]!, f[c + 5]!],
+        ],
+        width,
+        fault ? BAD : ink,
+      );
+    }
+    const note = [`${Math.round(long)} m`];
+    for (let i = w[Draft.guides]!; i > 0; i--, o += DraftGuide.words) {
+      const [a, b] = [o + DraftGuide.fromF, o + DraftGuide.toF];
+      const line = straight([f[a]!, f[a + 1]!], [f[b]!, f[b + 1]!]);
+      if (apart(line[0], line[2]) > 1) plan.thread(line, 1, 2, GUIDE);
+      if (w[o + DraftGuide.hint] === Hint.angle)
+        note.push(`${Math.round(f[o + DraftGuide.valueF]!)}°`);
+    }
+    if (high > 0) note.push(`bridge ${Math.round(high)} m`);
+    if (low > 0) note.push(`tunnel ${Math.round(low)} m`);
+    const torn = w[Draft.houses]!;
+    if (torn > 0) note.push(torn === 1 ? "one building goes" : `${torn} buildings go`);
+    const ids = new Set(w.subarray(o, o + torn));
+    o += torn;
+    const open = w[Draft.opened]!;
+    if (open > 0) note.push(`${open} new plots`);
+    for (let i = w[Draft.plots]!; i > 0; i--, o += DraftPlot.words) {
+      const yaw = f[o + DraftPlot.bearingF]!;
+      plan.plate(
+        [f[o + DraftPlot.xF]!, f[o + DraftPlot.zF]!],
+        [Math.cos(yaw), Math.sin(yaw)],
+        [PLOT / 2, PLOT / 2],
+        OPENED,
+        0.2,
+      );
+    }
+    const trouble: Point = [f[Draft.troubleF]!, f[Draft.troubleF + 1]!];
+    if (fault && (trouble[0] !== 0 || trouble[1] !== 0)) plan.disc(trouble, width * 0.8, BAD);
+    // Last: this reads buildings from the sim, and the answer above is gone.
+    if (ids.size > 0) for (const house of things.houses(ids, at)) plan.house(house, BAD);
+    state.note = note.join(" · ");
+  };
+  /** Draws what the command would do, and says what it costs. */
   const draw = (wish: Command): void => {
     const { fault, floats: f, words: w } = city.preview(wish);
-    const ink = fault ? BAD : GOOD;
-    if (fault && !state.fault) state.fault = fault;
-    if (!fault) state.cost += f[0] ?? 0;
+    state.fault = fault;
+    state.cost = fault ? 0 : (f[0] ?? 0);
     switch (wish.do) {
-      case "road": {
-        const curve: Curve =
-          f.length >= 7
-            ? [
-                [f[1]!, f[2]!],
-                [f[3]!, f[4]!],
-                [f[5]!, f[6]!],
-              ]
-            : wish.curve;
-        plan.road(curve, ROAD_WIDTHS[wish.kind]!, ink);
+      case "path":
+      case "grid":
+      case "upgrade":
+        draft(wish.kind, { fault, floats: f, words: w });
         break;
-      }
-      case "zone":
-        for (let o = 1; o + 1 < (fault ? 0 : f.length); o += 2) {
-          const [x, z] = [f[o]!, f[o + 1]!];
-          const yaw = things.roadAt([x, z], 6 * PLOT)?.yaw ?? 0;
+      case "circle":
+        if (fault) plan.disc(wish.at, wish.radius, BAD);
+        else draft(RoadKind.oneWay, { fault, floats: f, words: w });
+        break;
+      case "zone": {
+        // Its own copy: asking for a bearing may ask the sim.
+        const found = fault ? [] : f.slice();
+        for (let o = 1; o + 1 < found.length; o += 2) {
+          const [x, z] = [found[o]!, found[o + 1]!];
+          const yaw = things.bearing([x, z]);
           plan.plate(
             [x, z],
             [Math.cos(yaw), Math.sin(yaw)],
@@ -198,14 +318,23 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
           );
         }
         break;
+      }
       case "place":
-        if (fault) plan.disc(wish.at, 10, BAD);
-        else {
+        modelled = state.model !== null;
+        if (fault) {
+          plan.disc(wish.at, 10, BAD);
+          state.model?.(wish.item, { at: wish.at, back: [0, 1], fits: false });
+        } else {
           const [x, z] = [f[Site.xF]!, f[Site.xF + 1]!];
           const [bx, bz] = [f[Site.backF]!, f[Site.backF + 1]!];
           const halves: Point = [(w[Site.wide]! * PLOT) / 2, (w[Site.deep]! * PLOT) / 2];
-          if (f[Site.reachF]! > 0) plan.disc([x, z], f[Site.reachF]!, REACH);
           plan.plate([x, z], [-bz, bx], halves, GOOD);
+          state.model?.(wish.item, { at: [x, z], back: [bx, bz], fits: true });
+          const reach = reachOf(wish.item);
+          // To the street that it stands at, then along streets.
+          const door: Point = [x - bx * halves[1], z - bz * halves[1]];
+          if (reach > 0)
+            for (const [curve, width] of things.reach(door, reach)) plan.road(curve, width, REACH);
         }
         break;
       case "remove": {
@@ -264,19 +393,13 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
       plan.end();
       return;
     }
-    const wishes = commands();
-    for (const wish of wishes) draw(wish);
+    const wish = command();
+    if (wish) draw(wish);
     // Nothing to paint where all is painted, or where no road is yet: no fault, the brush says enough.
     if (tool.do === "zone" && state.fault === Fault.nothing) {
       state.fault = things.roadAt(at, state.brush + 6 * PLOT) ? Fault.none : Fault.noRoad;
     }
-    if (state.cost > city.stats[Stat.money]! && !state.fault) state.fault = Fault.money;
     if (tool.do === "road" && start) {
-      const long = wishes.reduce(
-        (sum, c) => sum + (c.do === "road" ? apart(c.curve[0], c.curve[2]) : 0),
-        0,
-      );
-      state.note = `${Math.round(long)} m`;
       if (waiting) {
         plan.disc(start, 9, WAITING);
         plan.disc(at, 9, WAITING);
@@ -304,36 +427,34 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
   /** Does it. True: at least one thing was done. */
   const act = (): boolean => {
     const { tool } = state;
-    const wishes = commands();
-    if (wishes.length === 0) return false;
+    const wish = command();
+    if (!wish) return false;
     if (tool.do === "remove" && !agreed) {
-      const { fault, floats } = city.preview(wishes[0]!);
+      const { fault, floats } = city.preview(wish);
       const costly = !fault && (floats[0]! > COSTLY || (doomed && "item" in doomed && doomed.item));
       if (costly) {
         waiting = true;
         return false;
       }
     }
-    // The curve as it was snapped, for the road that goes on from it.
+    // Where the road ends once it has snapped, for the one that goes on from it.
     let end: Point | null = null;
-    if (tool.do === "road") {
-      const { floats: f } = city.preview(wishes.at(-1)!);
-      if (f.length >= 7) end = [f[5]!, f[6]!];
+    if (tool.do === "road" && state.roadWay !== "grid") {
+      const { floats: f, words: w } = city.preview(wish);
+      if (w.length >= Draft.words && w[Draft.pieces]! > 0) {
+        const last = Draft.words + (w[Draft.pieces]! - 1) * DraftPiece.words + DraftPiece.curveF;
+        end = [f[last + 4]!, f[last + 5]!];
+      }
     }
-    let done = 0;
-    let fault: FaultCode = Fault.none;
-    for (const wish of wishes) {
-      const said = city.act(wish);
-      if (said) fault = said;
-      else done++;
-    }
-    if (done === 0) {
+    const fault = city.act(wish);
+    if (fault) {
       state.fault = fault;
       return false;
     }
     // A brush paints on until it is lifted.
-    if (tool.do === "zone") return true;
-    const goOn = tool.do === "road" && !waiting && state.roadWay !== "grid" ? end : null;
+    state.deeds = 1;
+    if (tool.do === "zone" || tool.do === "upgrade") return true;
+    const goOn = waiting ? null : end;
     reset();
     if (goOn) {
       start = goOn;
@@ -345,6 +466,7 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
 
   return Object.assign(state, {
     show,
+    leave,
     act,
     reset,
     pick(tool: Tool): void {
@@ -364,8 +486,11 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
           trail = [p];
         } else if (state.roadWay === "curve" && !bend && !waiting) bend = p;
       } else if (tool.do === "zone") {
-        if (state.zoneWay === "brush") act();
+        if (state.zoneWay === "brush") trail = [p];
         else start = p;
+      } else if (tool.do === "upgrade") {
+        state.deeds = 0;
+        if (!city.act({ do: "upgrade", kind: tool.kind, at: p })) state.deeds++;
       } else if (tool.do === "shape") trail = [p];
       else if (tool.do === "remove" && waiting) reset();
     },
@@ -376,9 +501,14 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
       const { tool } = state;
       if (!down) return;
       if (tool.do === "zone" && state.zoneWay === "brush") {
-        // No gaps, however fast the hand.
-        const way = along(from, p, Math.max(8, state.brush * 0.7));
-        city.act(zoning(way, tool.zone));
+        // No gaps, however fast the hand; painted when it lifts, so that one undo takes back one stroke.
+        const step = Math.max(8, state.brush * 0.7);
+        const last = trail.at(-1) ?? p;
+        if (apart(last, p) >= step) trail.push(...along(last, p, step));
+      } else if (tool.do === "upgrade") {
+        // Every road once; what can't be is passed over.
+        for (const q of along(from, p, 8))
+          if (!city.act({ do: "upgrade", kind: tool.kind, at: q })) state.deeds++;
       } else if (
         (tool.do === "shape" || (tool.do === "road" && state.roadWay === "free")) &&
         apart(trail.at(-1) ?? p, p) > 6
@@ -406,8 +536,9 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
           return;
         }
         case "zone":
-          if (state.zoneWay !== "brush") act();
+          act();
           start = null;
+          trail = [];
           return;
         case "line":
           if (stops.length > 0 && apart(stops.at(-1)!, p) < TAP * 2) {
@@ -420,8 +551,9 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
           waiting = finger && stops.length > 1;
           return;
         case "place":
+        case "circle":
         case "remove":
-          if (finger && tool.do === "place") waiting = true;
+          if (finger && tool.do !== "remove") waiting = true;
           else act();
           return;
         case "shape":
@@ -444,7 +576,7 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
     },
     /** Moves a handle of the road that waits: 0 start, 1 bend, 2 end. */
     grip(handle: number, p: Point): void {
-      if (handle === 0) start = p;
+      if (handle === 0) start = trail[0] = p;
       else if (handle === 1) bend = p;
       else at = p;
     },
