@@ -9,6 +9,7 @@ pub mod draw;
 pub mod maths;
 pub mod pad;
 pub mod pitch;
+pub mod referee;
 pub mod rules;
 pub mod team;
 pub mod touch;
@@ -18,11 +19,15 @@ use body::{Act, Player, Want};
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, Game, Input, Reader, Turn, Who, Writer};
 use pad::Pad;
-use rules::Phase;
+use referee::Referee;
+use rules::{Ends, Phase};
 use team::Setup;
 use touch::{Dice, Touch};
 
 pub const PLAYERS: usize = 22;
+/// The referee and two assistants, drawn after the players.
+pub const OFFICIALS: usize = 3;
+pub const PEOPLE: usize = PLAYERS + OFFICIALS;
 
 /// Kinds of `Cue`: `CueKind` in packages/football-wasm, where `seat` and `strength` are explained.
 pub mod cue {
@@ -34,9 +39,15 @@ pub mod cue {
     pub const SAVE: u32 = 6;
     pub const TACKLE: u32 = 7;
     pub const PHASE: u32 = 8;
+    pub const WHISTLE: u32 = 9;
+    pub const FOUL: u32 = 10;
+    pub const CARD: u32 = 11;
+    pub const OFFSIDE: u32 = 12;
+    pub const ADVANTAGE: u32 = 13;
+    pub const SUBSTITUTE: u32 = 14;
 }
 /// Cues of the last tick; more at once are dropped.
-pub const HEARD: usize = 6;
+pub const HEARD: usize = 8;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct World {
@@ -45,6 +56,9 @@ pub struct World {
     pub ball: Ball,
     /// 0..11 the home team, its keeper first; then the away team.
     pub players: [Player; PLAYERS],
+    /// The referee, then the assistants on the touch lines at -z and +z.
+    pub officials: [Player; OFFICIALS],
+    pub referee: Referee,
     pub pads: [Pad; 2],
     /// Has the ball, and who touched it last.
     pub owner: Option<u8>,
@@ -55,16 +69,19 @@ pub struct World {
     /// Team that takes the restart, and where.
     pub taking: u8,
     pub spot: Vec3,
-    /// 0 and 1.
+    /// 0 and 1; 2 and 3 in extra time.
     pub half: u8,
     /// Ticks played in this half, and how many it has.
     pub clock: u32,
     pub half_ticks: u32,
     pub score: [u8; 2],
     pub scorer: u8,
+    /// What happens when the scores are level at the end.
+    pub ends: Ends,
+    pub drill: u8,
     pub level: u32,
     /// Counters per team for the display, see `Count`.
-    pub counts: [[u16; 8]; 2],
+    pub counts: [[u16; count::ALL]; 2],
     pub heard: [Cue; HEARD],
     pub hears: u8,
 }
@@ -79,12 +96,17 @@ pub mod count {
     pub const TACKLES: usize = 5;
     pub const CORNERS: usize = 6;
     pub const FOULS: usize = 7;
+    pub const OFFSIDES: usize = 8;
+    pub const YELLOWS: usize = 9;
+    pub const REDS: usize = 10;
+    pub const SAVES: usize = 11;
+    pub const ALL: usize = 12;
 }
 
 impl World {
     /// The end in x that a team attacks now, -1 or 1. Teams change ends at half time.
     pub fn attacks(&self, team: usize) -> f32 {
-        if (team as u8) ^ self.half == 0 {
+        if (team as u8 ^ self.half) & 1 == 0 {
             1.0
         } else {
             -1.0
@@ -97,6 +119,22 @@ impl World {
             .filter(|i| !self.players[*i].gone)
             .min_by(|a, b| far(a).total_cmp(&far(b)))
             .unwrap_or(team * 11 + 1)
+    }
+    /// Who keeps the goal: somebody else once the first one was sent off.
+    pub fn keeper(&self, team: usize) -> usize {
+        let first = team * 11;
+        (first..first + 11)
+            .find(|i| !self.players[*i].gone)
+            .unwrap_or(first)
+    }
+    /// Once the match is over; none after a draw.
+    pub fn winner(&self) -> Option<usize> {
+        let goals = |t: usize| {
+            let kicks = self.referee.scored[t].count_ones();
+            (u32::from(self.score[t]), kicks)
+        };
+        let (home, away) = (goals(0), goals(1));
+        (self.phase == Phase::FullTime && home != away).then_some(usize::from(away > home))
     }
     /// Everybody of the team of `me` who is on the pitch.
     pub fn mates(&self, me: usize) -> impl Iterator<Item = (usize, &Player)> {
@@ -240,7 +278,7 @@ impl World {
 }
 
 impl Game for World {
-    const VERSION: u16 = 601;
+    const VERSION: u16 = 602;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = Setup;
@@ -260,6 +298,8 @@ impl Game for World {
                 shirt: (i % 11) as u8,
                 ..Player::default()
             }),
+            officials: referee::officials(),
+            referee: Referee::default(),
             pads: Default::default(),
             owner: None,
             last: 0,
@@ -273,8 +313,10 @@ impl Game for World {
             half_ticks: (options & 63).clamp(1, 45) * 3600,
             score: [0; 2],
             scorer: 0,
+            ends: Ends::of(options >> 12 & 3),
+            drill: (options >> 14 & 7) as u8,
             level: options >> 6 & 3,
-            counts: [[0; 8]; 2],
+            counts: [[0; count::ALL]; 2],
             heard: [Cue::default(); HEARD],
             hears: 0,
         };
