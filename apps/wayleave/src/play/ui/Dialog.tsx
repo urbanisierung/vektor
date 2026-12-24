@@ -11,8 +11,20 @@ export function Dialog(props: {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = box.current!;
-    dialog.showModal();
-    return () => dialog.close();
+    // The shell asks an upright phone to be turned. Its button must stay in reach of a finger,
+    // which it is not behind a modal dialog.
+    const stand = (): void => {
+      const asking = document.querySelector("body > .turn") !== null;
+      if (asking && dialog.open) dialog.close();
+      else if (!asking && !dialog.open) dialog.showModal();
+    };
+    const watch = new MutationObserver(stand);
+    watch.observe(document.body, { childList: true });
+    stand();
+    return () => {
+      watch.disconnect();
+      dialog.close();
+    };
   }, []);
   return (
     <dialog
