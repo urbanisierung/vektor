@@ -42,16 +42,16 @@ pub mod cue {
     pub const SAVE: u32 = 6;
     pub const TACKLE: u32 = 7;
     pub const PHASE: u32 = 8;
-    pub const BLOCK: u32 = 16;
-    pub const BUMP: u32 = 17;
-    pub const TRICK: u32 = 18;
-    pub const SLIDE: u32 = 19;
     pub const WHISTLE: u32 = 9;
     pub const FOUL: u32 = 10;
     pub const CARD: u32 = 11;
     pub const OFFSIDE: u32 = 12;
     pub const ADVANTAGE: u32 = 13;
     pub const SUBSTITUTE: u32 = 14;
+    pub const BLOCK: u32 = 15;
+    pub const BUMP: u32 = 16;
+    pub const TRICK: u32 = 17;
+    pub const SLIDE: u32 = 18;
 }
 /// Cues of the last tick; more at once are dropped.
 pub const HEARD: usize = 8;
@@ -481,9 +481,9 @@ impl Game for World {
         };
         world.command(1, 0, options >> 8 & 3);
         world.command(1, 1, options >> 10 & 3);
-        world.command(17, options >> 19 & 3, 0);
+        world.command(17, options >> 17 & 3, 0);
         for pad in 0..2 {
-            world.command(16, pad, options >> 17 & 3);
+            world.command(16, pad, options >> 19 & 3);
         }
         world
     }
