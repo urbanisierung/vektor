@@ -6,12 +6,16 @@ pub mod body;
 pub mod brain;
 pub mod command;
 pub mod draw;
+pub mod drill;
 pub mod keeper;
 pub mod maths;
 pub mod pad;
 pub mod pitch;
 pub mod referee;
 pub mod rules;
+pub mod setpiece;
+pub mod shootout;
+pub mod subs;
 pub mod team;
 pub mod touch;
 
@@ -96,6 +100,12 @@ pub struct World {
     pub kicked: u16,
     /// The hardest meeting of two bodies in this tick.
     pub clash: Option<Clash>,
+    /// Both teams' `Plan`, which may change during the match.
+    pub plans: [[f32; 8]; 2],
+    pub set: setpiece::Set,
+    pub subs: subs::Subs,
+    /// Command 4: whatever is waited for, not any more.
+    pub go_on: bool,
 }
 /// Offsets into `World::counts`.
 pub mod count {
@@ -175,7 +185,14 @@ impl World {
         pad::choose(self);
         let mut wants = [Want::default(); PLAYERS];
         for (i, want) in wants.iter_mut().enumerate() {
-            *want = brain::want(self, setup, i, self.level);
+            let p = &self.players[i];
+            if p.leaves {
+                *want = setpiece::want(self, i);
+            } else if !p.gone && self.drill != 0 && self.phase == Phase::Play {
+                *want = drill::want(self, i);
+            } else if !p.gone {
+                *want = brain::want(self, setup, i, self.level);
+            }
         }
         if self.phase == Phase::Play {
             for i in 0..2 {
@@ -184,8 +201,8 @@ impl World {
                     wants[leads] = want;
                 }
             }
-            keeper::save(self, 0);
-            keeper::save(self, 11);
+            keeper::save(self, self.keeper(0));
+            keeper::save(self, self.keeper(1));
         }
         self.play_wants(setup, &wants);
         let before = self.phase;
@@ -226,8 +243,12 @@ impl World {
             p.step(&want, skills, has, self.grass);
         }
         self.crowded(setup);
-        if matches!(self.phase, Phase::Play | Phase::Goal) {
-            self.touches(setup, wants);
+        let live = matches!(self.phase, Phase::Play | Phase::Goal | Phase::Shootout);
+        // A ball that has just gone dead runs on for a moment.
+        if live || self.since < setpiece::LOOSE {
+            if live {
+                self.touches(setup, wants);
+            }
             match self.ball.step() {
                 Some(Hit::Ground(v)) if v > 1.0 => {
                     self.hear(cue::BOUNCE, 0, self.ball.pos, Vec3::Y, v);
@@ -294,21 +315,15 @@ impl World {
                 self.trick(setup, i);
                 continue;
             };
-            let (team, act) = (i / 11, self.players[i].act);
-            let shot = matches!(act, Act::Shoot | Act::Volley);
+            let act = self.players[i].act;
+
             let (kind, strength) = match touch {
                 Touch::Missed => continue,
                 Touch::Carried => (cue::TOUCH, 1.0),
                 Touch::Kicked(v) if act == Act::Dive || act == Act::Catch => (cue::SAVE, v),
-                Touch::Kicked(v) => {
-                    self.counts[team][if shot { count::SHOTS } else { count::PASSES }] += 1;
-                    (cue::KICK, v)
-                }
+                Touch::Kicked(v) => (cue::KICK, v),
                 Touch::Caught => (cue::SAVE, 0.0),
-                Touch::Won | Touch::Poked => {
-                    self.counts[team][count::TACKLES] += 1;
-                    (cue::TACKLE, 1.0)
-                }
+                Touch::Won | Touch::Poked => (cue::TACKLE, 1.0),
                 Touch::Blocked(v) => (cue::BLOCK, v),
             };
             self.hear(kind, i, self.ball.pos, self.ball.vel, strength);
@@ -321,6 +336,7 @@ impl World {
                 }
                 _ => Some(i as u8),
             };
+            referee::touched(self, i, touch);
         }
         if let Some(owner) = self.owner.map(usize::from) {
             self.counts[owner / 11][count::POSSESSION] += 1;
@@ -478,6 +494,10 @@ impl Game for World {
             grass: Grass::Dry,
             kicked: 0,
             clash: None,
+            plans: [[0.0; 8]; 2],
+            set: setpiece::Set::default(),
+            go_on: false,
+            subs: subs::Subs::default(),
         };
         world.command(1, 0, options >> 8 & 3);
         world.command(1, 1, options >> 10 & 3);
@@ -488,7 +508,13 @@ impl Game for World {
         world
     }
     fn join(&mut self, setup: &Setup, _: usize) {
+        self.plans = [setup.teams[0].plan, setup.teams[1].plan];
         self.kick_off(setup, 0);
+        if self.drill != 0 {
+            drill::begin(self, setup);
+        } else if self.ends == Ends::OnlyShootout {
+            shootout::begin(self, setup);
+        }
     }
     fn leave(&mut self, _: usize) {}
     fn seated(&self, seat: usize) -> bool {

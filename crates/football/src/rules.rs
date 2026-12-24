@@ -1,12 +1,12 @@
-//! The course of a match: clock, restarts, goals, halves. Owner: `brains`. Still missing: offside, fouls and cards, added time,
-//! extra time, penalties, substitutions, walls and real run-ups at free kicks.
+//! The course of a match: clock, added time, goals, dead balls, halves and what follows them.
 
-use crate::World;
 use crate::ball::{Ball, RADIUS};
-use crate::body::{Act, Make, Meet, Part, Player, timing};
+use crate::body::{Act, Meet, Player};
+use crate::maths::yaw_of;
 use crate::pitch::{GOAL_HALF, GOAL_HEIGHT, HALF_LENGTH, HALF_WIDTH, SMALL_DEPTH};
+use crate::referee::{self, react, sign};
 use crate::team::Setup;
-use crate::touch;
+use crate::{World, count, drill, keeper, setpiece, shootout, subs};
 use netplay::glam::Vec3;
 
 /// `Phase` in packages/football-wasm.
@@ -48,16 +48,13 @@ impl Ends {
     }
 }
 
-/// Ticks that a phase lasts before the ball is played.
-const fn pause(phase: Phase) -> u16 {
-    match phase {
-        Phase::KickOff => 150,
-        Phase::Goal => 420,
-        Phase::HalfTime => 300,
-        Phase::Play | Phase::FullTime => 0,
-        _ => 130,
-    }
-}
+/// Ticks of a celebration and of a break between halves.
+const CELEBRATION: u16 = 360;
+const BREAK: u16 = 300;
+/// Added time, display minutes; stoppages are counted in quarters of one.
+const ADDED_MOST: u16 = 6;
+/// The half does not end while somebody has the ball this near the goal.
+const DANGER: f32 = 25.0;
 
 impl World {
     pub fn enter(&mut self, phase: Phase) {
@@ -66,107 +63,74 @@ impl World {
         self.owner = None;
     }
 
-    /// A restart by `team` from `at`.
-    fn restart(&mut self, phase: Phase, team: usize, at: Vec3) {
+    /// A dead ball: `team` plays it from `at`.
+    pub fn restart(&mut self, setup: &Setup, phase: Phase, team: usize, at: Vec3) {
         self.enter(phase);
         self.taking = team as u8;
         self.spot = at;
+        for p in &mut self.players {
+            if matches!(p.act, Act::Hold | Act::Celebrate) {
+                p.begin(Act::Move, Meet::default());
+            }
+        }
+        referee::dead_ball(self);
+        subs::dead_ball(self);
+        setpiece::arrange(self, setup);
     }
 
     pub fn rules(&mut self, setup: &Setup) {
         self.since = self.since.saturating_add(1);
+        subs::run(self);
+        referee::move_officials(self);
+        if self.phase == Phase::Play && self.set.penalty && self.since < 30 {
+            let theirs = self.keeper(1 - usize::from(self.taking));
+            keeper::penalty(self, setup, theirs);
+        }
+        if self.drill != 0 {
+            return drill::run(self, setup);
+        }
         match self.phase {
-            Phase::Play => self.play(),
-            Phase::FullTime => {}
+            Phase::Play => {
+                self.go_on = false;
+                self.play(setup);
+            }
+            Phase::FullTime => self.go_on = false,
             Phase::Goal => {
-                if self.since >= pause(self.phase) {
+                self.celebrate();
+                if self.since >= CELEBRATION || self.go_on {
+                    self.go_on = false;
                     // Who let it in kicks off.
-                    self.kick_off(setup, usize::from(self.taking));
+                    self.restart(setup, Phase::KickOff, usize::from(self.taking), Vec3::ZERO);
                 }
             }
             Phase::HalfTime => {
-                if self.since >= pause(self.phase) {
-                    self.half = 1;
-                    self.clock = 0;
-                    self.kick_off(setup, 1);
-                }
-            }
-            _ => {
-                if self.since > 40 {
-                    self.ball = Ball::at(self.spot.with_y(RADIUS));
-                    let taker = self.taker();
-                    let p = &mut self.players[taker];
-                    let to = self.spot - p.pos;
-                    // Nobody waits for the taker.
-                    if self.since == pause(self.phase) - 30 && to.length() > 4.0 {
-                        p.pos = self.spot - to.normalize_or_zero() * 2.0;
+                if self.since >= BREAK || self.go_on {
+                    self.go_on = false;
+                    self.half += 1;
+                    if self.half == 2 {
+                        self.half_ticks /= 3;
                     }
-                }
-                if self.since >= pause(self.phase) {
-                    self.release(setup);
+                    self.clock = 0;
+                    (self.referee.added, self.referee.lost) = (0, 0);
+                    self.kick_off(setup, usize::from(self.half & 1));
                 }
             }
+            Phase::Shootout => shootout::run(self, setup),
+            _ => setpiece::run(self, setup),
         }
     }
 
-    /// The taker plays the ball to a mate who stands well. Now without the pad.
-    fn release(&mut self, setup: &Setup) {
-        let taker = self.taker();
-        let team = taker / 11;
-        let (phase, side) = (self.phase, self.attacks(team));
-        let toward = match phase {
-            Phase::Corner => Vec3::new((HALF_LENGTH - 9.0) * side, 0.0, 0.0),
-            Phase::GoalKick => Vec3::new(-10.0 * side, 0.0, self.spot.z * 3.0),
-            _ => self.spot * 0.8 + Vec3::X * (6.0 * side),
-        };
-        let mate = self
-            .mates(taker)
-            .filter(|(i, _)| *i != taker && !i.is_multiple_of(11))
-            .map(|(_, p)| p.pos)
-            .min_by(|a, b| (*a - toward).length().total_cmp(&(*b - toward).length()))
-            .unwrap_or(toward);
-        let to = (mate - self.spot).with_y(0.0).normalize_or_zero();
-        let lofted = matches!(phase, Phase::Corner | Phase::GoalKick);
-        let p = &mut self.players[taker];
-        p.begin(Act::Move, Meet::default());
-        p.pos = self.spot - to * 0.45;
-        p.vel = Vec3::ZERO;
-        p.yaw = crate::maths::yaw_of(to);
-        let skills = &setup.teams[team].squad[usize::from(p.shirt)];
-        touch::begin(
-            p,
-            Make::Pass { to: mate, lofted },
-            &self.ball,
-            skills,
-            &mut self.dice,
-        );
-        if phase == Phase::ThrowIn {
-            p.act = Act::ThrowIn;
-            p.meet.part = Part::BothHands;
-            p.meet.tick = timing(Act::ThrowIn).0;
-            p.meet.at = p.pos + Vec3::Y * 2.1;
-            p.meet.vel = to * (mate - self.spot).length().clamp(5.0, 13.0) + Vec3::Y * 2.0;
-        }
-        (self.phase, self.owner, self.last) = (Phase::Play, None, taker as u8);
-    }
-
-    pub fn taker(&self) -> usize {
-        let team = usize::from(self.taking);
-        match self.phase {
-            Phase::GoalKick => team * 11,
-            _ => self.nearest(team, self.spot),
-        }
-    }
-
+    /// Both teams stand in their halves already.
     pub fn kick_off(&mut self, setup: &Setup, team: usize) {
-        self.restart(Phase::KickOff, team, Vec3::ZERO);
+        subs::at_the_break(self);
+        self.restart(setup, Phase::KickOff, team, Vec3::ZERO);
         self.ball = Ball::at(Vec3::Y * RADIUS);
         for i in 0..22 {
-            let at = crate::brain::home(self, setup, i);
+            let at = self.set.post[i];
             let p = &mut self.players[i];
             *p = Player {
-                pos: at,
-                yaw: crate::maths::yaw_of(-at),
+                pos: if p.gone { p.pos } else { at },
+                yaw: yaw_of(-at),
                 breath: p.breath,
                 shirt: p.shirt,
                 booked: p.booked,
@@ -176,44 +140,123 @@ impl World {
         }
     }
 
-    fn play(&mut self) {
+    /// Ticks of one minute on the display.
+    pub fn minute(&self) -> u32 {
+        (self.half_ticks / if self.half < 2 { 45 } else { 15 }).max(1)
+    }
+
+    fn time_up(&mut self) -> bool {
+        if self.clock < self.half_ticks {
+            return false;
+        }
+        if self.referee.added == 0 {
+            self.referee.added = (1 + self.referee.lost / 4).min(ADDED_MOST) as u8;
+        }
+        let limit = self.half_ticks + u32::from(self.referee.added) * self.minute();
+        let team = usize::from(self.owner.unwrap_or(self.last)) / 11;
+        let attack = self.ball.pos.x * self.attacks(team) > HALF_LENGTH - DANGER;
+        self.clock >= limit + self.minute() || (self.clock >= limit && !attack)
+    }
+
+    fn end_half(&mut self, setup: &Setup) {
+        self.whistle(0, 3.0);
+        let level = self.score[0] == self.score[1];
+        match self.half {
+            0 | 2 => self.enter(Phase::HalfTime),
+            1 if level && self.ends == Ends::Extra => self.enter(Phase::HalfTime),
+            _ if level && self.ends != Ends::Draw => shootout::begin(self, setup),
+            _ => self.enter(Phase::FullTime),
+        }
+    }
+
+    fn play(&mut self, setup: &Setup) {
         self.clock += 1;
         if self.players[usize::from(self.last)].act == Act::ThrowIn {
             return; // still in the hands, behind the line
         }
+        if referee::judge(self, setup) {
+            return;
+        }
         let ball = self.ball.pos;
         let side = if ball.x < 0.0 { -1.0 } else { 1.0 };
         let deep = ball.x * side - HALF_LENGTH;
-        if deep > RADIUS {
-            let attackers = usize::from(self.attacks(0) != side);
-            if ball.z.abs() < GOAL_HALF && ball.y < GOAL_HEIGHT {
-                self.score[attackers] += 1;
-                self.scorer = self.last;
-                self.enter(Phase::Goal);
-                self.taking = 1 - attackers as u8;
-                let hero = usize::from(self.last);
-                if hero / 11 == attackers {
-                    self.players[hero].begin(Act::Celebrate, Meet::default());
-                }
-                return;
-            }
+        let over = deep > RADIUS;
+        let attackers = usize::from(self.attacks(0) != side);
+        if over && ball.z.abs() < GOAL_HALF && ball.y < GOAL_HEIGHT {
+            self.goal(attackers);
+        } else if self.time_up() {
+            self.end_half(setup);
+        } else if over {
             let z = if ball.z < 0.0 { -1.0 } else { 1.0 };
             if usize::from(self.last) / 11 == attackers {
                 let at = Vec3::new((HALF_LENGTH - SMALL_DEPTH) * side, 0.0, 5.0 * z);
-                self.restart(Phase::GoalKick, 1 - attackers, at);
+                self.restart(setup, Phase::GoalKick, 1 - attackers, at);
+                referee::signal(self, 0, sign::POINT, at);
             } else {
                 let at = Vec3::new((HALF_LENGTH - 0.3) * side, 0.0, (HALF_WIDTH - 0.3) * z);
-                self.restart(Phase::Corner, attackers, at);
+                self.counts[attackers][count::CORNERS] += 1;
+                self.restart(setup, Phase::Corner, attackers, at);
+                referee::signal(self, 0, sign::POINT, at);
             }
         } else if ball.z.abs() > HALF_WIDTH + RADIUS {
             let at = Vec3::new(ball.x, 0.0, ball.z.clamp(-HALF_WIDTH, HALF_WIDTH));
-            self.restart(Phase::ThrowIn, 1 - usize::from(self.last) / 11, at);
-        } else if self.clock >= self.half_ticks {
-            self.enter(if self.half == 0 {
-                Phase::HalfTime
+            let team = 1 - usize::from(self.last) / 11;
+            self.restart(setup, Phase::ThrowIn, team, at);
+            let assistant = if at.x > 0.0 { 1 } else { 2 };
+            let toward =
+                at.with_z(self.officials[assistant].pos.z) + Vec3::X * self.attacks(team) * 9.0;
+            referee::signal(self, assistant, sign::FLAG_ALONG, toward);
+        }
+    }
+
+    fn goal(&mut self, team: usize) {
+        referee::scored(self, team);
+        self.score[team] += 1;
+        self.scorer = self.last;
+        self.referee.lost += 4;
+        self.whistle(1 - team, 2.0);
+        self.enter(Phase::Goal);
+        self.taking = 1 - team as u8;
+        self.set = setpiece::Set::default();
+        let hero = usize::from(self.last);
+        // Nobody celebrates an own goal of their own.
+        if hero / 11 == team {
+            self.set.hero = Some(self.last);
+            self.players[hero].begin(Act::Celebrate, Meet::default());
+            self.players[hero].variant = ((self.dice.roll() + 1.0) * 2.99) as u8;
+        }
+    }
+
+    fn celebrate(&mut self) {
+        if let Some(hero) = self.set.hero.map(usize::from) {
+            let p = &mut self.players[hero];
+            if p.vel.length() > 0.5 {
+                p.yaw = yaw_of(p.vel);
+            }
+        }
+        if self.since != 30 {
+            return;
+        }
+        let beaten = usize::from(self.taking);
+        for i in 0..22 {
+            let roll = self.dice.roll();
+            let own_goal = self.set.hero.is_none();
+            let variant = if i / 11 == beaten {
+                if roll > 0.0 {
+                    react::HEAD_IN_HANDS
+                } else {
+                    react::HANDS_ON_HIPS
+                }
+            } else if own_goal {
+                react::APPLAUSE
             } else {
-                Phase::FullTime
-            });
+                continue;
+            };
+            let p = &mut self.players[i];
+            if p.free() && !p.gone && roll.abs() > 0.3 {
+                p.begin(Act::React, Meet::default());
+                p.variant = variant;
+            }
         }
     }
 }
