@@ -46,3 +46,7 @@ test("keys are named as printed", () => {
     "Esc",
   ]);
 });
+
+test("the phone tier is a saved value", () => {
+  expect(loadSettings({ getItem: () => '{"tier":"phone"}' }).tier).toBe("phone");
+});

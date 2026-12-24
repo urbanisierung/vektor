@@ -1,6 +1,7 @@
 // End to end: the real server and headless browsers in one match, from the lobby to a catch.
 //   cargo build --release -p server && pnpm --filter @vektor/client build
 //   pnpm --filter @vektor/client play out/ [players=2] [mode=infected|king|escape] [url of the game, for the image http://host/play]
+// An emulated phone with fingers: play phone out/ (phone.mjs).
 // Without a url it starts target/release/server. Drawing is off except at the start and for one picture:
 // software rendering is too slow to keep up with the server. Needs Playwright, like shot.mjs.
 import { spawn } from "node:child_process";
@@ -9,6 +10,10 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+if (process.argv[2] === "phone") {
+  await import("./phone.mjs");
+  process.exit();
+}
 const [dir = "play", players = "2", mode = "infected", given] = process.argv.slice(2);
 const out = resolve(process.env.INIT_CWD ?? ".", dir);
 mkdirSync(out, { recursive: true });

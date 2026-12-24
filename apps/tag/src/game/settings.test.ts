@@ -53,3 +53,8 @@ test("what is saved is loaded again", () => {
   expect(loadSettings({ getItem: (k) => map.get(k) ?? null }).bindings.jump).toEqual(["Mouse2"]);
   expect([...map.keys()]).toEqual(["tag.settings"]);
 });
+
+test("the phone tier is accepted as a saved value", () => {
+  const saved = JSON.stringify({ tier: "phone" });
+  expect(loadSettings({ getItem: () => saved }).tier).toBe("phone");
+});

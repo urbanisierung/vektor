@@ -225,7 +225,7 @@
 }
 
 /* Play */
-#hud.in-menu :is(.hud > :not(.notice), .touchpad, .lockhint) {
+#hud.in-menu :is(.hud > :not(.notice), .pad, .lockhint) {
   display: none;
 }
 .hud {
@@ -615,112 +615,64 @@
   translate: none;
 }
 
-/* Touch */
-.touchpad {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  touch-action: none;
-  -webkit-touch-callout: none;
+/* Touch: the kit's pad in the courtyard's colours. */
+#hud .pad {
+  --pad-ink: var(--ink);
+  --pad-plate: var(--plate);
 }
-.touchpad > * {
-  position: absolute;
-  pointer-events: auto;
-  touch-action: none;
-}
-.touchpad .move,
-.touchpad .look {
-  top: 30%;
-  bottom: 0;
-  width: 50%;
-}
-.touchpad .move {
-  left: 0;
-}
-.touchpad .look {
-  right: 0;
-}
-.touchpad :is(.move, .look) > span {
-  position: absolute;
-  bottom: var(--bottom);
-  left: 50%;
-  translate: -50%;
-  display: none;
-}
-.touchpad .move i {
-  position: absolute;
-  left: max(92px, 26%);
-  top: calc(100% - 120px - env(safe-area-inset-bottom));
-  width: 104px;
-  height: 104px;
-  margin: -52px;
-  border: 2px solid rgb(243 239 230 / 80%);
-  border-radius: 50%;
-  background: rgb(25 24 22 / 30%);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
-}
-/* A floating stick: back to its resting place when the thumb lifts. */
-.touchpad .move:not(.down) i {
-  left: calc(var(--left) + 70px) !important;
-  top: calc(100% - 120px - env(safe-area-inset-bottom)) !important;
-}
-.touchpad .move:not(.down) b {
-  translate: none !important;
-}
-.touchpad .move b {
-  position: absolute;
-  left: 28px;
-  top: 28px;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow: 0 1px 6px rgb(0 0 0 / 50%);
-}
-.touchpad button {
-  width: 66px;
-  height: 66px;
-  border: 1px solid rgb(243 239 230 / 55%);
-  border-radius: 50%;
-  background: var(--plate);
-  color: var(--ink);
-  font:
-    700 12px system-ui,
-    sans-serif;
+.pad-hold {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.touchpad button.down {
-  background: var(--ink);
-  color: var(--on-signal);
-}
-.touchpad .jump {
-  width: 88px;
-  height: 88px;
-  right: var(--right);
-  bottom: calc(var(--bottom) + 36px);
-}
-.touchpad .lunge {
-  width: 76px;
-  height: 76px;
-  right: calc(var(--right) + 20px);
-  bottom: calc(var(--bottom) + 136px);
+.pad-hold.lunge {
   border: 2px solid var(--signal);
 }
-.touchpad .crouch {
-  right: calc(var(--right) + 100px);
-  bottom: calc(var(--bottom) + 18px);
-}
-.touchpad .pause {
-  right: var(--right);
-  top: var(--top);
-  width: auto;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 2px;
-}
+/* Beside the pause button, above the thumb's buttons. */
 #hud.touching .standings {
-  top: calc(var(--top) + 48px);
+  right: calc(var(--right) + 72px);
+}
+@media (orientation: portrait) {
+  #hud.touching .standings {
+    top: calc(var(--top) + 56px);
+    right: var(--right);
+  }
+}
+.menu .padrow,
+.menu .by-touch,
+#hud.touching .menu .by-key,
+#hud.touching .menu [data-tab="keys"] {
+  display: none;
+}
+.menu.phone .padrow,
+#hud.touching .menu .padrow {
+  display: flex;
+}
+#hud.touching .menu .by-touch {
+  display: inline;
+}
+@media (pointer: coarse) {
+  .menu button,
+  .menu select,
+  .menu input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+  /* Less, and Safari zooms into the field. */
+  .menu select,
+  .menu input.name {
+    font-size: 16px;
+  }
+  .menu .row {
+    min-height: 44px;
+  }
+  .menu .seg,
+  .menu .go {
+    gap: 8px;
+  }
+  .hud .standings,
+  .hud .who em,
+  .hud th {
+    font-size: 12px !important;
+  }
 }
 
 @media (max-width: 700px) {
@@ -805,9 +757,6 @@
   }
   .hud .count b {
     font-size: 80px;
-  }
-  .touchpad .lunge {
-    bottom: calc(var(--bottom) + 128px);
   }
 }
 @media (min-width: 2000px) and (min-height: 1100px) {

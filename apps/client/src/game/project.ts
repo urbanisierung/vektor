@@ -1,3 +1,10 @@
+/** Height the pedals take from the bottom corners of a touch screen. */
+const THUMBS = 194;
+
+/** Where a mark at (x, y) may stand without a thumb over it: its `y`. */
+export const clearOfThumbs = (x: number, y: number, width: number, height: number): number =>
+  x > width * 0.3 && x < width * 0.7 ? y : Math.min(y, height - THUMBS);
+
 /** World points to screen pixels, clamped to the edges. Allocates nothing after creation. */
 import type { Camera } from "@vektor/engine";
 

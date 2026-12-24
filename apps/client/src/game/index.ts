@@ -1,4 +1,5 @@
 import { createDevices, type Engine } from "@vektor/engine";
+import { buzz } from "@vektor/shell";
 import {
   Button,
   Ev,
@@ -17,6 +18,7 @@ import { createChaseCamera } from "./camera";
 import { held, Pad } from "./controls";
 import { createDrift } from "./drift";
 import { createEffects } from "./effects";
+import { createHaptics } from "./haptics";
 import { createHud } from "./hud";
 import { createMenu } from "./menu";
 import { loadSettings } from "./settings";
@@ -47,6 +49,7 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
     : createMenu(hud, settings, (volume) => audio.setVolume(volume), params.has("offline"));
   const fingers = menu && createTouchControls(hud, menu.pause);
   const drift = createDrift();
+  const haptics = createHaptics(buzz);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const options = { lookBack: false, reducedMotion: motion.matches, events: 0 };
   motion.addEventListener("change", () => (options.reducedMotion = motion.matches));
@@ -94,6 +97,14 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
         drift.update(dt, grounded ? angle : 0, speed, crashed);
       } else if (inMatch && sim.match[Match.phase] !== Phase.lobby) drift.reset();
 
+      haptics.update(
+        dt,
+        sim.events,
+        events,
+        own,
+        inMatch ? sim.match[Match.phase]! : Phase.lobby,
+        inMatch ? sim.match[Match.marked]! : 0,
+      );
       effects.update(engine.effects, sim, dt, events, engine.environment.wetness);
       audio.horn(
         driving &&

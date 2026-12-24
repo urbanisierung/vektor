@@ -1,12 +1,19 @@
 /** Title and pause menu over the live scene, usable with mouse, touch, keyboard or gamepad. */
 import type { Tier } from "@vektor/engine";
-import type { Look, Session } from "@vektor/shell";
+import {
+  isPhone,
+  type Look,
+  type Pad as TouchPad,
+  padPrefs,
+  type PadPrefs,
+  type Session,
+  setPadPrefs,
+} from "@vektor/shell";
 import { ui } from "../ui";
 import { deadzone, Pad } from "./controls";
 import "./game.css";
 import { MODES } from "./hud-text";
 import { type Action, ACTIONS, defaultSettings, saveSettings, type Settings } from "./settings";
-import { createTouchControls } from "./touch";
 
 const LABELS: Record<Action, string> = {
   forward: "Forward",
@@ -87,6 +94,12 @@ const TEMPLATE = `
     ${range("fov", "Field of view", 55, 95, 1)}
     <label class="row"><span>Invert look up and down</span><input class="invert" type="checkbox"></label>
     <label class="row"><span>Head bob</span><input class="bob" type="checkbox"></label>
+    <label class="row padrow"><span>Controls size</span><select class="padsize">
+      <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
+    </select></label>
+    <label class="row padrow"><span>Buttons on</span><select class="padhand">
+      <option value="right">Right</option><option value="left">Left</option>
+    </select></label>
     <label class="row"><span>Quality</span><select class="tier">
       <option value="">Auto</option><option value="low">Low</option><option value="medium">Medium</option>
       <option value="high">High</option><option value="ultra">Ultra</option>
@@ -100,7 +113,7 @@ const TEMPLATE = `
   </section>
   <section role="tabpanel" data-panel="help" hidden>
     <dl>
-      <dt>Move</dt><dd>WASD or the arrows, mouse to look. Keep running to keep your speed.</dd>
+      <dt>Move</dt><dd><span class="by-key">WASD or the arrows, mouse to look.</span><span class="by-touch">Stick to run. Drag the other side, or a button, to look.</span> Keep running to keep your speed.</dd>
       <dt>Wall-run</dt><dd>Jump at a wall while running along it.</dd>
       <dt>Wall-kick</dt><dd>Jump again while on the wall.</dd>
       <dt>Mantle</dt><dd>Jump at a ledge and hold forward to pull yourself up.</dd>
@@ -116,6 +129,7 @@ export function createMenu(
   settings: Settings,
   session: Session,
   look: Look,
+  touch: TouchPad,
   on: { volume(v: number): void; solo(): void },
   offline: boolean,
 ) {
@@ -125,6 +139,10 @@ export function createMenu(
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Parkour Tag menu");
   el.innerHTML = TEMPLATE;
+  if (isPhone()) {
+    el.classList.add("phone");
+    el.querySelector('.tier [value="low"]')!.before(new Option("Phone", "phone"));
+  }
   root.append(el);
   const q = <T extends HTMLElement = HTMLElement>(s: string): T => el.querySelector<T>(s)!;
   const all = <T extends HTMLElement = HTMLElement>(s: string): T[] => [
@@ -247,6 +265,16 @@ export function createMenu(
       save();
     });
   }
+  for (const [selector, key] of [
+    [".padsize", "size"],
+    [".padhand", "hand"],
+  ] as const) {
+    const select = q<HTMLSelectElement>(selector);
+    select.value = padPrefs()[key];
+    select.addEventListener("change", () =>
+      setPadPrefs({ [key]: select.value } as Partial<PadPrefs>),
+    );
+  }
   const tier = q<HTMLSelectElement>(".tier");
   const applied = settings.tier ?? "";
   tier.value = applied;
@@ -340,7 +368,10 @@ export function createMenu(
   const pause = (): void => {
     if (!open) openMenu(true);
   };
-  const touch = createTouchControls(root, pause);
+  // iOS may drop a hidden page without another word, and the round must not run on.
+  doc.addEventListener("visibilitychange", () => {
+    if (doc.visibilityState === "hidden" && ui.playing) pause();
+  });
 
   doc.addEventListener("pointerlockchange", () => {
     if (look.locked) {
@@ -466,7 +497,7 @@ export function createMenu(
     },
     /** Once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
-      touch.sync(pad);
+      touch.sync(open, pad);
       const hint = !open && fine && !look.locked && !touch.shown && !steered;
       if (lockhint.hidden === hint) lockhint.hidden = !hint;
       if (!pad) {

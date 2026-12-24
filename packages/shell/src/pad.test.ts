@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { createPad, RANGE, stick, type PadSpec } from "./pad";
+import { createPad, padPrefs, RANGE, setPadPrefs, stick, type PadSpec } from "./pad";
 
 /** Just enough of the DOM: the package has no DOM environment. */
 class El extends EventTarget {
@@ -169,4 +169,24 @@ test("destroy takes everything away", () => {
   expect([root.children.length, root.classList.contains("touching")]).toEqual([0, false]);
   fire(win, "pointerdown", { pointerType: "touch" });
   expect(root.classList.contains("touching")).toBe(false);
+});
+
+test("size and hand are kept and reach a pad that is already there", () => {
+  const stored = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => stored.get(k) ?? null,
+    setItem: (k: string, v: string) => void stored.set(k, v),
+  });
+  try {
+    expect(padPrefs()).toEqual({ size: "medium", hand: "right" });
+    const { q } = setup(spec);
+    setPadPrefs({ hand: "left" });
+    setPadPrefs({ size: "large" });
+    expect(padPrefs()).toEqual({ size: "large", hand: "left" });
+    expect(q("pad").dataset).toMatchObject({ size: "large", hand: "left" });
+    stored.set("vektor.pad", "nonsense");
+    expect(padPrefs()).toEqual({ size: "medium", hand: "right" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

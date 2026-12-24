@@ -1,4 +1,5 @@
 /** On-screen controls for phones and tablets. Owner: ws/game. */
+import { padPrefs } from "@vektor/shell";
 import { Button } from "@vektor/sim-wasm";
 import { ui } from "./ui";
 
@@ -24,8 +25,15 @@ export function drag(
   return { anchor: next, steer: (x - next) / (x < next ? leftRange : range) };
 }
 
-/** Shortest travel to the left, for a thumb that came down next to the screen edge. */
+/** Shortest travel to a side, for a thumb that came down next to that edge of the screen. */
 const MIN_RANGE = 24;
+
+const reach = (room: number): number => Math.min(RANGE, Math.max(MIN_RANGE, room));
+
+/** Size and hand as chosen for all games: the styles read them off the element. */
+export function dressPad(el: HTMLElement): void {
+  Object.assign(el.dataset, padPrefs());
+}
 
 const TEMPLATE = `
 <div class="steer" data-hold="steer" aria-label="Steer: drag left or right"><i><b></b></i><span>◀ steer ▶</span></div>
@@ -64,6 +72,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
   const el = root.ownerDocument.createElement("div");
   el.className = "touchpad";
   el.innerHTML = TEMPLATE;
+  dressPad(el);
   root.append(el);
   const abort = new AbortController();
   const { signal } = abort;
@@ -81,6 +90,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
   let thumb: number | null = null;
   let anchor = 0;
   let leftRange = RANGE;
+  let rightRange = RANGE;
 
   const release = (): void => {
     for (const [control, down] of fingers) {
@@ -93,7 +103,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
   };
 
   const steer = (x: number): void => {
-    const next = drag(anchor, x, RANGE, leftRange);
+    const next = drag(anchor, x, rightRange, leftRange);
     anchor = next.anchor;
     touch.steer = next.steer;
     ring.style.left = `${anchor - zone.getBoundingClientRect().left}px`;
@@ -103,7 +113,8 @@ export function createTouchControls(root: HTMLElement, pause: () => void) {
     if (thumb !== null) return;
     thumb = e.pointerId;
     anchor = e.clientX;
-    leftRange = Math.min(RANGE, Math.max(MIN_RANGE, e.clientX));
+    leftRange = reach(e.clientX);
+    rightRange = reach(innerWidth - e.clientX);
     zone.setPointerCapture(e.pointerId);
     zone.classList.add("down");
     ring.style.top = `${e.clientY - zone.getBoundingClientRect().top}px`;
