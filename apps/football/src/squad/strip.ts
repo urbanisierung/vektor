@@ -4,25 +4,12 @@
  * real match. See `SCENES` for the first and `strip` for the numbers that all take.
  */
 import { deflateSync } from "node:zlib";
-import {
-  About,
-  Act,
-  Body,
-  Flag,
-  LAYOUT,
-  Match,
-  Now,
-  openBoard,
-  options,
-  Part,
-  PLAYER_FLOATS,
-  PLAYER_WORDS,
-} from "@vektor/football-wasm";
-import { bone, createRig, restPose, AVERAGE, toMatrices } from "@vektor/people";
+import { Match, Now, openBoard, options, PLAYER_FLOATS, PLAYER_WORDS } from "@vektor/football-wasm";
+import { bone, createRig, toMatrices } from "@vektor/people";
 import type { Sim } from "@vektor/shell";
 import { CLUBS } from "../clubs/list";
 import { sheetOf } from "../clubs/squads";
-import { type Seen, StageAct } from "../part";
+import { type Seen } from "../part";
 import { mouldDummy } from "./dummy";
 import { Mover } from "./moves/mover";
 import { blank, type Numbers, play, REST, SCENES } from "./scenes";

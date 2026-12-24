@@ -15,15 +15,17 @@ Needs from the sim (foot plants, body contact, look targets): ask `match` and `b
 
 A `Mover` (`moves/mover.ts`) per person reads `seen` and writes the pose; the order of a frame stands in its head. `gait.ts` steps: feet are planted in the world, the body goes over them. `kick.ts` leads feet to the ball: `Kick` for swings, `Touch` for dribbles, traps, tricks. Every other act is a function in `moves.ts` (`air.ts`, `ground.ts`, `keeper.ts`, `emotions.ts`), `idle.ts` runs beneath, `cloth.ts` last.
 
-- Look: `node strip.mjs out.png "shoot&t=-0.05&gap=0.04&from=90,0"` paints 12 frames in a second, without a browser. Scenes and their numbers: `SCENES` in `src/squad/strip.ts`. A person in a real match: `"match&seed=3&who=9&ticks=700"`.
+- Look: `node strip.mjs out.png "shoot&t=-0.05&gap=0.04&from=90,0"` paints 12 frames in a second, without a browser. Scenes and their numbers: `SCENES` in `src/squad/scenes.ts`. A person in a real match: `"match&seed=3&who=9&ticks=700"`.
+- On the real bodies, in under a minute: `node lab.mjs out.png "do=run&v=1.5&gap=0.12&people=3,9,14&along&view=9:1.2:0:0:0.9:0"`; each person plays the scene `gap` seconds further on, `along` puts them one behind the other.
 - Measure: `measure()` in `moves/match.ts` gives gaps at the ball, slides, jumps, joints under the grass, cost, each with tick and person to look at. `moves.test.ts` holds the limits.
-- Rules that cost time to find: `standOn` moves the hips at most 22 cm, the leg takes the rest, else bodies are dragged by their feet. Speed, yaw and `meetAt` of the sim may jump: `run`, `sprint`, `lead`, `slip`, `turn`, `hurry` take it out of the picture. After the contact a foot goes along with the body, not with the ball. A ball farther off than a leg takes the body along (`settleShift`, up to 60 cm).
+- Rules that cost time to find: `standOn` moves the hips at most 22 cm, the leg takes the rest, else bodies are dragged by their feet. Speed, yaw and `meetAt` of the sim may jump: `run`, `sprint`, `lead`, `slip`, `turn`, `hurry` take it out of the picture. After the contact a foot goes along with the body, not with the ball. A ball farther off than a leg takes the body along (`settleShift`, up to 70 cm; to chest and head as well). A throw leaves the hand where `throw()` in `crates/football/src/touch.rs` says: 0.5 m ahead, 0.3 m right, 1.95 m up; the picture's hand is there
+- Standing and walking: `idle.ts` puts the weight on one leg for long, habits (`habit[]`) make everybody hang, lean and bend a little differently; small gestures are rare and never near the ball. Hips ride high in a walk (`bob` in `gait.ts`), legs may get 0.812 long of 0.827: lower, and people creep.
 - For others: `mover.mood` (effort, joy, anger, pain), `mover.holds` (0 nothing, 1 yellow, 2 red, 3 flag, 4 whistle, right hand), `mover.carry` (ball in hands), `mover.gait.feet` (where feet stand), `mover.pause` (every other frame for whom nobody sees). Bones `hem*_0`, `hem*_1` and the hair belong to the cloth.
 
 | Two matches of 90 s, 25 people                          | measured               | wanted  |
 | ------------------------------------------------------- | ---------------------- | ------- |
-| Gap at the ball: passes 90 %, first touches 90 %, shots | 0.2 cm, 1.0 cm, 3.0 cm | 4 cm    |
-| Standing foot slides per frame, 50 % and 99 %           | 0.1 cm, 1.8 cm         | 0       |
+| Gap at the ball: passes 90 %, first touches 90 %, shots | 0.2 cm, 2.3 cm, 3.0 cm | 4 cm    |
+| Standing foot slides per frame, 50 % and 99 %           | 0.1 cm, 2.4 cm         | 0       |
 | Per person and frame, cloud core, in the test runner    | 0.041 to 0.050 ms      | 0.05 ms |
 
-Open: a touch announced 0.02 to 0.03 s ahead still makes a foot fly half a metre in two frames (about one first touch in four); after a shot the leg stays high a little long; tricks other than step-over, feint, drag-back and roulette look like plain touches; never judged on a real graphics card in motion.
+Open: throws of the keeper miss the hand by 4 to 8 cm; a touch announced 0.02 to 0.03 s ahead still makes a foot fly half a metre in two frames (about one first touch in four); after a shot the leg stays high a little long; tricks other than step-over, feint, drag-back and roulette look like plain touches; never judged on a real graphics card in motion.

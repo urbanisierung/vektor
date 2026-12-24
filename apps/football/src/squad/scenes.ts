@@ -1,25 +1,7 @@
 /** Moves made up for stills and tests: somebody alone does one thing. See `SCENES`; `strip.ts` and `lab.ts` draw them. */
-import {
-  About,
-  Act,
-  Body,
-  Flag,
-  LAYOUT,
-  Match,
-  Now,
-  openBoard,
-  options,
-  Part,
-  PLAYER_FLOATS,
-  PLAYER_WORDS,
-} from "@vektor/football-wasm";
-import { bone, createRig, restPose, AVERAGE, toMatrices } from "@vektor/people";
-import type { Sim } from "@vektor/shell";
-import { CLUBS } from "../clubs/list";
-import { sheetOf } from "../clubs/squads";
+import { About, Act, Body, Flag, LAYOUT, Match, Now, Part } from "@vektor/football-wasm";
+import { restPose, AVERAGE } from "@vektor/people";
 import { type Seen, StageAct } from "../part";
-import { mouldDummy } from "./dummy";
-import { Mover } from "./moves/mover";
 
 const F = Match.players;
 const W = Now.players;

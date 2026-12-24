@@ -163,7 +163,7 @@ export class Mover {
       (_, i) => 0.5 + 0.5 * noise(seed * 7.31 + i * 3.7, i, 77),
     );
     const [a, b, c] = this.habit as unknown as [number, number, number];
-    this.gait = new Gait(this.k, 0.085 + 0.055 * a, 0.09 * (b - 0.3), 0.94 + 0.12 * c);
+    this.gait = new Gait(this.k, 0.085 + 0.055 * a, 0.11 * (b - 0.5), 0.94 + 0.12 * c);
     this.kick = new Kick(this);
     this.cloth = new Cloth(rig, seed);
     this.mood = new Float32Array(4);
@@ -447,8 +447,16 @@ export class Mover {
       const s = gait.arm(i) * clamp(gait.ahead / 2, -0.7, 1);
       const hang = 0.05 + 0.03 * noise(time * 0.23, 11 + i, 4) * still;
       const reach = mix(0.62, 0.95, sprint);
-      const a = mix(hang + s * 0.4 * walk, -0.3 + s * reach, run);
-      const bend = mix(0.22 + 0.14 * walk * (1 + s), 1.5 + mix(0.22, 0.42, sprint) * s, run);
+      const a = mix(
+        hang - 0.15 * walk + s * (0.42 + 0.16 * habit[6]!) * walk,
+        -0.3 + s * reach,
+        run,
+      );
+      const bend = mix(
+        0.22 + (0.16 * (1 + s) - 0.05) * walk,
+        1.5 + mix(0.22, 0.42, sprint) * s,
+        run,
+      );
       const out =
         0.12 -
         0.07 * still +
@@ -508,7 +516,7 @@ export class Mover {
     if (g < 0.5) care *= 1 - clamp(this.glance);
     if (Math.abs(yaw) > 2.3) care *= 0.25;
     yaw = clamp(yaw, -1.5, 1.5) * care;
-    up = clamp(up, -0.85, 0.75) * Math.max(care, 0.2);
+    up = clamp(up, -0.62, 0.75) * Math.max(care, 0.2);
     const quick = 1 - Math.exp(-9 * dt);
     const chase = this.fresh ? 1 : quick;
     this.look += (yaw - this.look) * chase;
@@ -679,7 +687,7 @@ export class Mover {
   /** Lowers and moves the hips until every foot that must be somewhere can be there. */
   private standOn(): void {
     const { pose, rig, k, gait } = this;
-    const leg = 0.779 * k;
+    const leg = 0.812 * k;
     euler(q, 0, pose[P.tilt]!, pose[P.tilt + 1]!, pose[P.tilt + 2]!);
     for (let n = 0; n < 3; n++)
       for (let i = 0; i < 2; i++) {
