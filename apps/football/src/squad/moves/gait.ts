@@ -75,6 +75,8 @@ export class Gait {
   readonly feet = [step(), step()] as const;
   /** Where in the stride, 0..1: the left foot comes down at 0, the right one at 0.5. */
   phase = 0;
+  /** What the phase has jumped by: hips and arms make up for it slowly. */
+  private slip = 0;
   speed = 0;
   /** 0 walks .. 1 runs; 0 .. 1 sprints. */
   run = 0;
@@ -115,6 +117,12 @@ export class Gait {
     private readonly own = 1,
   ) {}
 
+  /** The stride goes on from another moment. */
+  jump(phase: number): void {
+    const by = phase - this.phase;
+    this.slip = wrapTurn(this.slip - by);
+    this.phase = phase - Math.floor(phase);
+  }
   land(speed: number): void {
     this.dropSpeed -= speed * 0.3;
   }
@@ -133,7 +141,7 @@ export class Gait {
     const half = moving
       ? (0.5 * standsAt(this.speed) * this.stride()) / Math.max(this.speed, 0.3)
       : 0;
-    const lean = moving ? 0.026 : 0.012;
+    const lean = moving ? 0.021 : 0.012;
     home[0] = c * x + s * z + this.vx * half * 0.92 - this.pushX * lean;
     home[1] = -s * x + c * z + this.vz * half * 0.92 - this.pushZ * lean;
     home[2] = this.yaw + this.hips - side * mix(0.17, 0.05, run) * (1 - 0.4 * guard);
@@ -149,6 +157,7 @@ export class Gait {
   reset(x: number, z: number, yaw: number, vx: number, vz: number, phase: number): void {
     Object.assign(this, { x, z, yaw, vx, vz, pushX: 0, pushZ: 0, drop: 0, dropSpeed: 0 });
     this.phase = phase;
+    this.slip = 0;
     this.frozen = false;
     this.speed = Math.hypot(vx, vz);
     this.moving = this.speed > 0.35;
@@ -261,6 +270,7 @@ export class Gait {
     }
 
     const stands = standsAt(v);
+    this.slip *= Math.exp(-9 * dt);
     const beat = (v / this.stride()) * this.haste;
     const was = this.moving;
     this.moving = v > (was ? 0.22 : 0.38);
@@ -269,7 +279,7 @@ export class Gait {
       const [a, b] = this.feet;
       const behind = (f: Step): number => (f.x - x) * vx + (f.z - z) * vz;
       const first = a.is !== Is.stands ? 0 : b.is !== Is.stands ? 1 : behind(a) < behind(b) ? 0 : 1;
-      this.phase = stands - (first === 0 ? 0 : 0.5);
+      this.jump(stands - (first === 0 ? 0 : 0.5));
     }
     if (this.moving && !this.frozen) this.phase += beat * dt;
     this.phase -= Math.floor(this.phase);
@@ -283,13 +293,19 @@ export class Gait {
         f.pin -= dt;
         const away = Math.hypot(f.px - x, f.pz - z);
         let go = false;
-        if (this.moving) go = (p >= stands && !this.frozen) || away > 0.82 * this.k;
+        if (this.moving) go = (p >= stands && !this.frozen) || away > 0.82 * this.k || Math.abs(wrap(f.pyaw - yaw - this.hips)) > 1.15;
         else if (!this.frozen && other.is === Is.stands) {
           this.aim(i);
           const off =
             Math.hypot(f.px - x - home[0]!, f.pz - z - home[1]!) +
             Math.abs(wrap(f.pyaw - home[2]!)) * 0.16;
           go = off > 0.1 * this.k;
+        }
+        const split = other.is === Is.stands ? Math.hypot(f.px - other.px, f.pz - other.pz) : 0;
+        if (away > 1.0 * this.k || split > 1.25 * this.k) {
+          f.pin = 0;
+          // The one that is farther behind.
+          if (split > 1.25 * this.k) go = go || (f.px - other.px) * vx + (f.pz - other.pz) * vz < 0;
         }
         if (go && f.pin <= 0) this.lift(f, i, this.moving && p < stands ? stands * 0.999 : p);
       }
@@ -311,7 +327,7 @@ export class Gait {
         f.plan = 0;
         f.is = Is.stands;
         // Its own stride begins now, should it have come at another moment.
-        if (this.moving && !this.frozen && other.is !== Is.stands) this.phase = (1 - i * 0.5) % 1;
+        if (this.moving && !this.frozen && other.is !== Is.stands) this.jump((1 - i * 0.5) % 1);
       }
       this.settle(f, i);
     }
@@ -397,17 +413,18 @@ export class Gait {
       pose[o + Foot.toe] = f.toe;
       pose[o + Foot.knee] = mix(0.14, 0.02, run) + 0.25 * this.guard;
     }
+    const phase = this.phase + this.slip;
     const walk = ramp(0.2, 1.3, speed) * (1 - run);
     const stands = standsAt(speed);
     // Over the standing leg highest in a walk, lowest in a run.
-    const middle = Math.cos(4 * Math.PI * (this.phase - stands / 2));
-    const sway = Math.cos(2 * Math.PI * (this.phase - stands / 2));
+    const middle = Math.cos(4 * Math.PI * (phase - stands / 2));
+    const sway = Math.cos(2 * Math.PI * (phase - stands / 2));
     const push = Math.hypot(this.leanAhead, this.leanAside);
     const bob = (0.016 * walk - mix(0.036, 0.026, sprint) * run) * middle - 0.012 * walk;
     const low = mix(0.04, 0.03, sprint) * run + 0.0085 * push * ramp(0.3, 2, speed) + 0.13 * this.guard;
     pose[P.hips]! += -sway * 0.02 * walk * k;
     pose[P.hips + 1] = (0.918 + bob - low) * k + this.drop;
-    const turn = Math.sin(2 * Math.PI * (this.phase - stands / 2));
+    const turn = Math.sin(2 * Math.PI * (phase - stands / 2));
     const swing = (0.12 * walk + mix(0.16, 0.24, sprint) * run) * clamp(this.ahead / 3, -1, 1);
     // The side whose foot is behind lags; the chest turns against it and stays with what they look at.
     pose[P.tilt + 1]! += this.hips - turn * swing;
@@ -417,7 +434,7 @@ export class Gait {
 
     // The body leans into what it does: half by the hips' way, half by the feet's (see `aim`).
     const cruise = 0.03 * walk + (0.09 + 0.03 * sprint) * run * clamp(this.ahead / 3, -0.6, 1);
-    const fore = clamp(this.leanAhead * 0.046, -0.34, 0.5) * ramp(0, 1.2, speed + Math.abs(this.leanAhead) * 0.2) + cruise;
+    const fore = clamp(this.leanAhead * 0.046, -0.26, 0.5) * ramp(0, 1.2, speed + Math.abs(this.leanAhead) * 0.2) + cruise;
     const side = clamp(this.leanAside * 0.045, -0.42, 0.42) * ramp(0.4, 2.5, speed);
     pose[P.tilt]! -= fore * 0.62 - this.drop * 0.6 + 0.16 * this.guard;
     pose[P.spine]! -= fore * 0.38 - this.drop * 1.2 + 0.24 * this.guard;
@@ -429,9 +446,11 @@ export class Gait {
 
   /** Swing of the arm on side i, -1 behind .. 1 in front: against the leg of that side. */
   arm(i: number): number {
-    return -Math.cos(2 * Math.PI * (this.phase + i * 0.5 - 0.02));
+    return -Math.cos(2 * Math.PI * (this.phase + this.slip + i * 0.5 - 0.02));
   }
 }
+/** Into -0.5..0.5. */
+const wrapTurn = (a: number): number => a - Math.round(a);
 const home = new Float32Array(3);
 
 /** Puts the ankle of a standing foot: around the ball of the foot when the heel is up, around the heel when the toes are. */

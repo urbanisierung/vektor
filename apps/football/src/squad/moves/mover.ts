@@ -4,7 +4,7 @@
  *   `tip`: who lies is laid down → fade from the act before → `reach`: hands, feet and head that must be at a place get there.
  * Model space: the body stands at the origin, looks along -Z, +X is its right. Moves live beside this file, see `MOVES`.
  */
-import { About, Act, Body, Flag, Match, Now, PLAYER_FLOATS } from "@vektor/football-wasm";
+import { About, Act, Body, Flag, Match, Now, Trick } from "@vektor/football-wasm";
 import {
   apply,
   bone,
@@ -38,6 +38,7 @@ const [HIPS, SPINE, CHEST] = ["hips", "spine", "chest"].map(bone) as [number, nu
 const THIGHS = [bone("thighL"), bone("thighR")] as const;
 /** From the pivot of the head to the middle of the forehead, in metres of an average head. */
 const BROW = [0, 0.115, -0.085] as const;
+const BREAST = [0, 0.06, -0.12] as const;
 
 export class Mover {
   // --- What a move reads.
@@ -68,6 +69,8 @@ export class Mover {
   tired = 0;
   owner = false;
   keeper = false;
+  /** Jockeys or shields the ball. */
+  crouches = false;
   phase = 0;
   /** Of somebody the sim puts off the ground, metres. */
   lift = 0;
@@ -94,6 +97,8 @@ export class Mover {
   readonly hands = new Float32Array(8);
   /** The forehead must be there: xyz and how surely. The body comes with it. */
   readonly brow = new Float32Array(4);
+  /** The breastbone must be there: xyz and how surely. */
+  readonly chest = new Float32Array(4);
   /** 0 looks where the move turns the head, 1 at the ball. */
   attention = 1;
   /** Look there instead of at the ball, in model space; `gazes` how surely. */
@@ -137,6 +142,7 @@ export class Mover {
   private readonly bendSpeed = new Float32Array(6);
   private readonly root = new Float32Array(3);
   private fresh = true;
+  private twirled = 1;
 
   constructor(
     readonly rig: Rig,
@@ -180,6 +186,7 @@ export class Mover {
     this.part = words[w + About.part]!;
     const flags = words[w + About.flags]!;
     this.keeper = (flags & Flag.keeper) !== 0;
+    this.crouches = (flags & (Flag.jockeys | Flag.shields)) !== 0;
     this.owner = words[Now.owner] === i;
     this.phase = words[Now.phase]!;
     this.tired = 1 - floats[f + Body.breath]!;
@@ -199,10 +206,10 @@ export class Mover {
 
     // The swing at the ball decides where the body has to be for it.
     if (begins || this.fresh) this.kick.begin(px, pz, floats[f + Body.yaw]!, last);
-    if (!this.kick.lead(px, pz, floats[f + Body.yaw]!)) this.settleShift(dt);
+    if (!this.kick.lead(px, pz)) this.settleShift(dt);
     this.x = px + this.shift[0]!;
     this.z = pz + this.shift[1]!;
-    this.yaw = floats[f + Body.yaw]! + this.turn;
+    this.yaw = floats[f + Body.yaw]! + this.turn + this.twirl(begins);
     this.toModel(this.meetAt, this.meet);
     this.toModel(this.ballAt, this.ball);
     this.far = Math.hypot(this.ball[0]!, this.ball[2]!);
@@ -221,6 +228,7 @@ export class Mover {
     this.carryHand = 0;
     this.hands.fill(0);
     this.brow.fill(0);
+    this.chest.fill(0);
     Object.assign(this.tip, NO_TIP);
     this.mood[0] = clamp(gait.sprint * 0.7 + this.tired * 0.4);
     this.mood[1] = this.mood[2] = this.mood[3] = 0;
@@ -272,36 +280,48 @@ export class Mover {
       for (let c = 0; c < 3; c++) pose[o + c] = mix(pose[o + c]!, this.hands[h * 4 + c]!, e);
     }
     this.standOn();
-    const { root, rig, brow } = this;
+    const { root, brow } = this;
     root[0] = this.x;
     root[1] = lift;
     root[2] = this.z;
-    apply(rig, pose, root, this.yaw);
-    if (brow[3]! > 0) {
-      // Where the forehead is and where it should be: the body follows.
-      rotate(v, 0, rig.world, HEAD * 4, BROW[0], BROW[1] * this.k, BROW[2] * this.k);
-      for (let c = 0; c < 3; c++) v[c]! += rig.at[HEAD * 3 + c]!;
-      this.toModel(v, u);
-      const by = brow[3]!;
-      for (const o of [P.hips, P.hand, P.hand + HAND] as const)
-        for (let c = 0; c < 3; c++) pose[o + c]! += (brow[c]! - u[c]! + (c === 1 ? lift : 0)) * by;
-      apply(rig, pose, root, this.yaw);
-    }
+    apply(this.rig, pose, root, this.yaw);
+    if (brow[3]! > 0) this.bringTo(brow, HEAD, BROW);
+    if (this.chest[3]! > 0) this.bringTo(this.chest, CHEST, BREAST);
     if (this.ownFeet) this.leaveFeet(lift);
     if (this.carry[3]! > 0) {
       const one = this.carryHand - 1;
       for (let c = 0; c < 3; c++) {
-        const [a, b] = [rig.at[PALMS[0]! * 3 + c]!, rig.at[PALMS[1]! * 3 + c]!];
+        const [a, b] = [this.rig.at[PALMS[0]! * 3 + c]!, this.rig.at[PALMS[1]! * 3 + c]!];
         if (one < 0) this.carry[c] = (a + b) / 2;
         else {
           // In one hand it lies beyond the knuckles, on the fingers.
           const k1 = one ? b : a;
-          this.carry[c] = k1 + 0.6 * (k1 - rig.at[WRISTS[one]! * 3 + c]!) + (c === 1 ? 0.05 : 0);
+          this.carry[c] = k1 + 0.6 * (k1 - this.rig.at[WRISTS[one]! * 3 + c]!) + (c === 1 ? 0.05 : 0);
         }
       }
     }
     this.cloth.update(dt, this.fresh, this.vx, this.vz);
     this.fresh = false;
+  }
+
+  /** Where a point of a bone is and where it should be: the body follows, the feet stay. */
+  private bringTo(to: Float32Array, b: number, point: readonly [number, number, number]): void {
+    const { rig, pose, k } = this;
+    rotate(v, 0, rig.world, b * 4, point[0], point[1] * k, point[2] * k);
+    for (let c = 0; c < 3; c++) v[c]! += rig.at[b * 3 + c]!;
+    this.toModel(v, u);
+    for (let c = 0; c < 3; c++) {
+      const by = clamp(to[c]! - u[c]!, -0.7, 0.7) * to[3]!;
+      pose[P.hips + c]! += by;
+      pose[P.hand + c]! += by;
+      pose[P.hand + HAND + c]! += by;
+      // In the air all of the body comes along.
+      if (this.ownFeet) {
+        pose[P.foot + c]! += by;
+        pose[P.foot + FOOT + c]! += by;
+      }
+    }
+    apply(rig, pose, this.root, this.yaw);
   }
 
   toModel(from: ArrayLike<number>, out: Float32Array): void {
@@ -322,10 +342,19 @@ export class Mover {
     this.turn *= Math.exp(-6 * dt);
   }
 
+  /** The full turn of a roulette, which the sim leaves to the picture. */
+  private twirl(begins: boolean): number {
+    if (begins && this.act === Act.trick && this.variant === Trick.roulette) this.twirled = 0;
+    if (this.twirled >= 1) return 0;
+    this.twirled += this.dt / 0.52;
+    return (this.seed & 1 ? 1 : -1) * 2 * Math.PI * ramp(0, 1, this.twirled);
+  }
+
   /** How low and wide they stand: keepers before a shot, defenders against somebody with the ball. */
   private stance(): number {
     if (this.act !== Act.move || this.phase !== 1) return 0;
     const near = ramp(26, 12, this.far);
+    if (this.crouches) return 0.75 * ramp(5, 3, this.speed);
     if (this.keeper) return 0.95 * near * ramp(4, 2, this.speed);
     return this.owner ? 0 : 0.55 * ramp(5.5, 2.5, this.far) * ramp(4.5, 2.5, this.speed);
   }
@@ -431,7 +460,7 @@ export class Mover {
 
   /** Arms written for an upright body go where the bent trunk takes the shoulders. */
   private ride(): void {
-    const { pose, rig, k } = this;
+    const { pose, rig } = this;
     const { rest } = rig;
     euler(q, 0, pose[P.tilt]!, pose[P.tilt + 1]!, pose[P.tilt + 2]!);
     const s = P.spine;
@@ -455,8 +484,6 @@ export class Mover {
       for (let c = 0; c < 3; c++) pose[o + c] = v[c]! + u[c]!;
       rotate(pose, o + Hand.elbow, q, 0, pose[o + 3]!, pose[o + 4]!, pose[o + 5]!);
     }
-    // Nobody's hands go through the thighs.
-    void k;
   }
 
   /** Lowers and moves the hips until every foot that must be somewhere can be there. */
@@ -523,4 +550,3 @@ const ANGLES = [P.tilt, P.head, P.foot + 3, P.foot + FOOT + 3].flatMap((o) => [o
 const q = new Float32Array(8);
 const v = new Float32Array(3);
 const u = new Float32Array(3);
-void PLAYER_FLOATS;
