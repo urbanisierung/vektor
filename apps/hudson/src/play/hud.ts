@@ -1,5 +1,5 @@
 /** Next to nothing on screen: numbers that fade, quiet signs, hints, a sight, and the map's credit. */
-import { Flag, Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
+import { Aircraft, Flag, Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
 import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
 import type { Settings, Sight } from "./api";
@@ -39,6 +39,10 @@ const div = (className: string, parent: HTMLElement, text = ""): HTMLDivElement 
   parent.append(node);
   return node;
 };
+
+/** A helicopter has no wing to stall. */
+export const signsFor = (bits: number, aircraft: number): number =>
+  aircraft === Aircraft.heli ? bits & ~Warning.stall : bits;
 
 export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   const over = div("hd-over", root);
@@ -215,11 +219,14 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
       if (!note.hidden && (noteLeft -= dt) <= 0) note.hidden = true;
 
       windAt(state.weather, f[Plane.pos + 1]!, air);
-      const bits = warnings(
-        f[Plane.attack]!,
-        Math.hypot(air[0], air[1]),
-        state.clearance(),
-        f[Plane.vel + 1]!,
+      const bits = signsFor(
+        warnings(
+          f[Plane.attack]!,
+          Math.hypot(air[0], air[1]),
+          state.clearance(),
+          f[Plane.vel + 1]!,
+        ),
+        sim.words[World.aircraft]!,
       );
       stall.hidden = !(bits & Warning.stall);
       wind.hidden = !(bits & Warning.wind);
