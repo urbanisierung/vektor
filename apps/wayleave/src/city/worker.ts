@@ -1,24 +1,41 @@
-/** Makes tiles off the main thread. */
-import type { CityBlockDesc, StreetTileDesc } from "@vektor/engine";
-import { buildBlock, buildGround, cornerOf } from "@vektor/newyork";
-import { FIRST, makeTile, type Order } from "./tile";
+/** Makes chunks of the town off the main thread. */
+import { buildBlock, buildGround } from "@vektor/newyork";
+import { CHUNK, CHUNKS } from "@vektor/wayleave-wasm";
+import { cornerOf, type Delivery, type Order } from "./order";
+import { makeTile } from "./tile";
 
-export interface Delivery {
-  id: number;
-  block: CityBlockDesc | null;
-  ground: StreetTileDesc | null;
-}
 const scope = self as unknown as {
   addEventListener(kind: "message", listen: (event: MessageEvent<Order>) => void): void;
-  postMessage(message: Delivery): void;
+  postMessage(message: Delivery, transfer: Transferable[]): void;
+};
+/** No building is left out of the picture. */
+const NONE: ReadonlySet<number> = new Set();
+
+const make = (order: Order): Delivery => {
+  const { tile, places } = makeTile(order);
+  const place = { origin: cornerOf(order.id, CHUNKS), size: CHUNK };
+  const block = buildBlock(tile, 0, 0, 0, NONE, place);
+  const empty = tile.buildings.top.length + tile.roads.kind.length + tile.areas.kind.length === 0;
+  const ground = empty ? null : { ...buildGround(tile, 0, 0, true, place), bare: true };
+  return { id: order.id, block, ground, places };
 };
 scope.addEventListener("message", ({ data }) => {
-  const tile = makeTile(data);
-  const [column, row] = [data.column + FIRST, data.row + FIRST];
-  const block = buildBlock(tile, column, row, 0, new Set());
-  const bare = tile.buildings.top.length + tile.roads.kind.length + tile.areas.kind.length === 0;
-  const ground = bare ? null : { ...buildGround(tile, column, row, true), bare: true };
-  if (ground && String(ground.origin) !== String(cornerOf(column, row))) throw new Error("tile");
-  // oxlint-disable-next-line unicorn/require-post-message-target-origin
-  scope.postMessage({ id: data.id, block, ground });
+  let delivery: Delivery;
+  try {
+    delivery = make(data);
+  } catch (error) {
+    console.error(error);
+    const places = { trees: new Float32Array(0), cars: new Float32Array(0) };
+    delivery = { id: data.id, block: null, ground: null, places };
+  }
+  const { block, ground, places } = delivery;
+  const transfer: Transferable[] = [places.trees.buffer, places.cars.buffer];
+  if (block) transfer.push(block.data.buffer);
+  if (ground) {
+    const { areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops, roofs } =
+      ground;
+    for (const a of [areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops, roofs])
+      transfer.push(a.buffer);
+  }
+  scope.postMessage(delivery, transfer);
 });

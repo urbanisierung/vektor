@@ -29,7 +29,7 @@ struct CityVertex {
   look: u32, // kind | 0x80 when it stands on the ground | shape of the roof << 8 | CityWall << 12 | seed << 16
   colours: u32, // front | roof << 16
   floors: u32,
-  key: u32, // tells walls apart: 11 bits | part << 12 | TOLD | building << 16
+  key: u32, // tells walls apart: 11 bits | part << 12 | TOLD | building << 16, of a town's walls its material
   range: vec2f,
 }
 // Parts of a building.
@@ -40,7 +40,14 @@ const INNER = 3u; // the inner side of a parapet
 const COPING = 4u;
 // Its colour is known.
 const TOLD = 0x8000u;
+// From here on kinds are those of made up towns, see city_town.wgsl; between them and the map's 9 kinds lie the things.
+const TOWN = 64u;
+fn is_thing(look: u32) -> bool {
+  let kind = look & 0x7fu;
+  return kind > 8u && kind < TOWN;
+}
 const THICK = 0.32; // metres, a parapet
+const TOWN_PARAPETS = array<f32, 16>(0.2, 0.3, 0.3, 0.7, 0.5, 0.5, 0.7, 1.2, 0.9, 1.4, 0.6, 0.35, 0.1, 0.2, 0.3, 0.3);
 // How far the walls of the map's kinds go up over a flat roof.
 const PARAPETS = array<f32, 9>(0.3, 0.75, 1.0, 1.2, 1.4, 1.2, 0.5, 1.1, 1.1);
 
@@ -60,7 +67,15 @@ fn building_of(at: u32) -> Building {
   let more = city[at + 3u];
   let flat = (look & 0xf00u) == 0u;
   return Building(heights.x, heights.y - f32(more & 0x3ffu) * 0.1, heights.y, look, city[at + 2u], more >> 24u,
-    (f32((more >> 10u) & 0xffu) - 1.0) * 0.024736965, select(0.0, PARAPETS[min(look & 0x7fu, 8u)], flat));
+    (f32((more >> 10u) & 0xffu) - 1.0) * 0.024736965, select(0.0,
+      select(PARAPETS[min(look & 0x7fu, 8u)], TOWN_PARAPETS[look & 15u], (look & 0x40u) != 0u), flat));
+}
+// What a building's walls and roofs carry in their key: of a town what it is made of and how it fares, else whose they are.
+fn owner_in_key(piece: Piece, owner: u32, look: u32) -> u32 {
+  if (look & 0x40u) == 0u {
+    return owner & 0xffffu;
+  }
+  return (city[piece.buildings + (owner & 0xffffu) * 4u + 3u] >> 18u) & 63u;
 }
 // A height in the roof, from its 5 bits.
 fn in_roof(b: Building, part: u32) -> f32 {
@@ -95,11 +110,11 @@ fn city_vertex(vertex: u32, instance: u32) -> CityVertex {
       normal = side / max(length(side), 1e-6);
       part = select(ROOF, GABLE, normal.y < 0.05);
     }
-    let thing = (b.look & 0x7fu) > 8u;
+    let thing = is_thing(b.look);
     let told = select(0u, TOLD, !thing && (b.colours >> 16u) != 0u);
     return CityVertex(vec3f(xz.x, y, xz.y), normal,
       xz - select(vec2f(0.0), piece.origin + pair(b.colours) * 0.125, thing), b.turn, b.top - b.bottom, 0.0, b.look,
-      select(b.colours, 0u, thing), 0u, (part << 12u) | told | ((owner & 0xffffu) << 16u), range);
+      select(b.colours, 0u, thing), 0u, (part << 12u) | told | (owner_in_key(piece, owner, b.look) << 16u), range);
   }
   let at = piece.first + item * 3u;
   let owner = city[at + 2u];
@@ -112,10 +127,10 @@ fn city_vertex(vertex: u32, instance: u32) -> CityVertex {
   let corner = vertex % 6u;
   let right = ((0x16u >> corner) & 1u) != 0u;
   let up = ((0x34u >> corner) & 1u) != 0u;
-  let look = b.look | (((owner >> 27u) & 7u) << 12u);
-  let thing = (b.look & 0x7fu) > 8u;
+  let look = b.look | (((owner >> 27u) & 15u) << 12u);
+  let thing = is_thing(b.look);
   let colours = select(b.colours, 0u, thing);
-  let key = ((owner >> 16u) & 0x7ffu) | (owner << 16u);
+  let key = ((owner >> 16u) & 0x7ffu) | (owner_in_key(piece, owner, b.look) << 16u);
   let height = b.foot - b.bottom;
   if sort == 2u {
     // Seen from the roof the wall runs from left to right: first the inner side, then the top.
