@@ -2,18 +2,25 @@
 import type { City } from "@vektor/wayleave-wasm";
 import { createAutosave, snapshot } from "./saves/autosave";
 import { pack, unpack, type SaveData } from "./saves/file";
+import type { Handoff } from "./scenario/handoff";
 import type { Shelf, Slot, SlotId } from "./saves/store";
 
 export interface Deps {
-  city: Pick<City, "stats" | "versions" | "refresh" | "save" | "load" | "found">;
+  city: Pick<City, "stats" | "versions" | "refresh" | "save" | "load" | "act">;
   session: { paused: boolean };
   store: Shelf;
   /** Another city stands there now: forget what was known of the last. */
   fresh(): void;
   /** Starts behind the title: nothing is saved until the player has chosen. */
   titled: boolean;
+  /** What the city is called, if it came with a name. */
+  name?: string;
   /** The latest picture of the city. */
   picture?: () => string | undefined;
+  /** Tells one land from another, see `landKey`. */
+  land?: () => number;
+  /** Carries the city over a reload, because it stands on another land than the one drawn. */
+  carry?: (handoff: Handoff) => boolean;
   page?: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
 }
 
@@ -23,7 +30,7 @@ const DAMAGED = "This save is damaged, so it was left alone.";
 
 export function createGameState(deps: Deps) {
   const { city, session, store, picture } = deps;
-  let name = "My city";
+  let name = deps.name ?? "My city";
   let titled = deps.titled;
   let wasPaused: boolean | null = null;
   let autosave: ReturnType<typeof createAutosave> | undefined;
@@ -52,10 +59,17 @@ export function createGameState(deps: Deps) {
     deps.fresh();
     play();
   };
-  const take = (bytes: Uint8Array, as: string): string => {
-    if (!city.load(bytes)) return DAMAGED;
+  /** Puts another city in place of this one. True: the page reloads for it. */
+  const another = (as: string, opening: number, before: number | undefined): boolean => {
     name = as;
     changed();
+    if (!deps.land || deps.land() === before) return false;
+    return deps.carry?.({ bytes: city.save(), name, opening }) ?? false;
+  };
+  const take = (bytes: Uint8Array, as: string): string => {
+    const before = deps.land?.();
+    if (!city.load(bytes)) return DAMAGED;
+    another(as, 0, before);
     return "";
   };
   const snap = (slot: SlotId, shot?: string): Slot => snapshot(city, slot, name, shot);
@@ -99,10 +113,12 @@ export function createGameState(deps: Deps) {
       return (await store.list()).toSorted((a, b) => b.when - a.when)[0];
     },
     slots: (): Promise<Slot[]> => store.list(),
-    found(): void {
-      city.found(0);
-      name = "My city";
-      changed();
+    /** Scenario 0 is free play on `map`. True: the page reloads for its land. */
+    begin(what: { scenario: number; map?: number; rich?: boolean; name: string }): boolean {
+      const { scenario, map = 1, rich = false } = what;
+      const before = deps.land?.();
+      city.act({ do: "begin", scenario, map, rich });
+      return another(what.name, scenario, before);
     },
   };
 }

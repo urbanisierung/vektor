@@ -60,7 +60,7 @@
   flex-direction: column;
 }
 #hud .top span {
-  font-size: 12px;
+  font-size: 14px;
   opacity: 0.8;
 }
 #hud .speeds {
@@ -87,7 +87,7 @@
   border-radius: 2px;
 }
 #hud .wishes small {
-  font-size: 12px;
+  font-size: 14px;
 }
 #hud .tools {
   bottom: max(8px, env(safe-area-inset-bottom));
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 2px;
   padding: 4px 6px;
-  font-size: 12px;
+  font-size: 14px;
   white-space: nowrap;
 }
 #hud svg {
@@ -355,7 +355,7 @@
   font-variant-numeric: tabular-nums;
 }
 #hud .minor {
-  font-size: 12px;
+  font-size: 14px;
   opacity: 0.8;
 }
 #hud .views {
@@ -375,6 +375,107 @@
   position: sticky;
   top: -8px;
   background: #0f181a;
+}
+
+/* Scenarios. */
+#hud .story {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  top: 90px;
+  width: min(320px, 45vw);
+  max-height: calc(100dvh - 200px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+#hud .story > section {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 14px 8px;
+}
+#hud .story p {
+  margin: 8px 0;
+}
+#hud .story button,
+#hud .go {
+  border: 1px solid rgb(255 255 255 / 16%);
+  padding: 4px 12px;
+}
+#hud .story button.chip {
+  border-color: #e8c05a;
+}
+#hud .answer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 6px;
+}
+#hud .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#hud .help,
+#hud .medal,
+#hud [data-got="true"] {
+  color: #f4d88c;
+}
+#hud .goals,
+#hud .medals {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+#hud .goals p {
+  margin: 4px 0;
+}
+#hud .tales {
+  list-style: none;
+  padding: 0;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+#hud .tales button {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#hud dialog.wide,
+#hud dialog.title.wide {
+  width: min(760px, 100vw - 24px);
+}
+#hud .go {
+  margin: 4px 8px 4px 0;
+}
+#hud .maps {
+  border: 0;
+  padding: 0;
+  margin: 8px 0;
+}
+#hud input[type="radio"] {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  accent-color: #e8c05a;
+}
+#hud select {
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  background: #0f181a;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 10px;
+}
+#hud button[aria-disabled="true"] {
+  opacity: 0.55;
+}
+#hud .tools .lock {
+  font-size: 14px;
+  color: #f4d88c;
 }
 
 /* Phones, sideways and upright: the panels are sheets from below. */
@@ -433,6 +534,11 @@
   }
 }
 @media (max-height: 500px) {
+  #hud .story {
+    top: 76px;
+    width: min(290px, 40vw);
+    max-height: calc(100dvh - 156px);
+  }
   #hud .news {
     top: 76px;
     width: min(300px, 45vw);
@@ -451,6 +557,14 @@
   }
 }
 @media (max-width: 500px) and (min-height: 501px) {
+  #hud .story {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: auto;
+    bottom: calc(150px + env(safe-area-inset-bottom));
+    max-height: 36dvh;
+  }
   #hud .news {
     top: auto;
     bottom: calc(84px + env(safe-area-inset-bottom));

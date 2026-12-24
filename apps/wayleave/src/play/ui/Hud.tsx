@@ -4,7 +4,21 @@ import { dateOf, short, signed } from "../format";
 import { DATA_VIEWS } from "../views";
 import { Menu } from "./Menu";
 import { Panels } from "./Panels";
-import { type Actions, card, lines, numbers, panel, says, screen, tool, view } from "./store";
+import { isLocked, LOCKED } from "../scenario/read";
+import { Ending, Opening, Story } from "./Tale";
+import {
+  type Actions,
+  card,
+  lines,
+  numbers,
+  panel,
+  says,
+  screen,
+  tale,
+  tool,
+  view,
+  why,
+} from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const SPEEDS = ["Pause", "1×", "3×", "8×"];
@@ -46,6 +60,15 @@ function Top({ act }: { act: Actions }) {
         <span>people</span>
       </div>
       <div className="doors">
+        {tale.value && (
+          <button
+            type="button"
+            aria-expanded={panel.value === "goals"}
+            onClick={() => act.panel(panel.value === "goals" ? "none" : "goals")}
+          >
+            Goals
+          </button>
+        )}
         <button
           type="button"
           aria-expanded={panel.value === "city"}
@@ -83,22 +106,32 @@ function Top({ act }: { act: Actions }) {
 function Tools({ act }: { act: Actions }) {
   useSignals();
   const held = JSON.stringify(tool.value);
+  const locks = tale.value?.locks;
   return (
     <nav className="panel tools" aria-label="Tools">
       {GROUPS.map((group) => (
         <div key={group.name} role="group" aria-label={group.name}>
-          {group.offers.map((offer) => (
-            <button
-              key={offer.name}
-              type="button"
-              aria-pressed={JSON.stringify(offer.tool) === held}
-              title={offer.price ? `${offer.price} coins, ${offer.upkeep} a month` : offer.name}
-              onClick={() => act.pick(offer.tool)}
-            >
-              <Icon d={offer.icon} />
-              <span>{offer.name}</span>
-            </button>
-          ))}
+          {group.offers.map((offer) => {
+            const locked = locks !== undefined && isLocked(locks, offer.tool);
+            const price = offer.price
+              ? `${offer.price} coins, ${offer.upkeep} a month`
+              : offer.name;
+            return (
+              <button
+                key={offer.name}
+                type="button"
+                aria-pressed={JSON.stringify(offer.tool) === held}
+                // Not `disabled`: it stays in reach, and says why when pressed.
+                aria-disabled={locked}
+                title={locked ? `${offer.name}: ${LOCKED}` : price}
+                onClick={() => act.pick(offer.tool)}
+              >
+                <Icon d={offer.icon} />
+                <span>{offer.name}</span>
+                {locked && <span className="lock">locked</span>}
+              </button>
+            );
+          })}
         </div>
       ))}
     </nav>
@@ -143,7 +176,12 @@ function News({ act }: { act: Actions }) {
 
 function Says() {
   useSignals();
-  return says.value ? <p className="panel says">{says.value}</p> : null;
+  const text = why.value || says.value;
+  return text ? (
+    <p className="panel says" role="status">
+      {text}
+    </p>
+  ) : null;
 }
 
 export function Hud({ act }: { act: Actions }) {
@@ -156,11 +194,18 @@ export function Hud({ act }: { act: Actions }) {
           <News act={act} />
           <Card act={act} />
           <Panels act={act} />
+          <Story act={act} />
           <Says />
           <Tools act={act} />
         </>
       )}
       <Menu act={act} />
+      {screen.value === "play" && (
+        <>
+          <Opening act={act} />
+          <Ending act={act} />
+        </>
+      )}
     </>
   );
 }

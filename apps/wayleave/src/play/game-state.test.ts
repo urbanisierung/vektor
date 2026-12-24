@@ -19,7 +19,10 @@ function fake() {
       bytes = new Uint8Array(b);
       return true;
     }),
-    found: vi.fn(() => void versions.fill(1)),
+    act: vi.fn<(command: { do: string; map?: number }) => 0>(() => {
+      versions.fill(1);
+      return 0 as const;
+    }),
   };
 }
 
@@ -105,12 +108,42 @@ describe("the game's state", () => {
     expect((await game.latest())?.slot).toBe(2);
   });
 
-  it("founds a new city and plays it", () => {
-    const { city, session, game, fresh } = setup();
-    session.paused = true;
-    game.found();
-    expect(city.found).toHaveBeenCalledWith(0);
+  it("begins a scenario or a free city and plays it", () => {
+    const { city, game, fresh } = setup();
+    expect(game.begin({ scenario: 2, name: "Rush Hour" })).toBe(false);
+    expect(city.act).toHaveBeenCalledWith({ do: "begin", scenario: 2, map: 1, rich: false });
+    expect(game.name).toBe("Rush Hour");
     expect(game.titled).toBe(false);
     expect(fresh).toHaveBeenCalled();
+  });
+
+  it("carries a city on another land over a reload, and only that one", async () => {
+    let land = 1;
+    const carried = vi.fn(() => true);
+    const city = fake();
+    city.act.mockImplementation((c) => {
+      land = c.map ?? 1;
+      return 0;
+    });
+    const game = createGameState({
+      city,
+      session: { paused: false },
+      store: memoryShelf(),
+      fresh: vi.fn(),
+      titled: true,
+      page: Object.assign(new EventTarget(), {
+        visibilityState: "visible",
+      }) as unknown as Document,
+      land: () => land,
+      carry: carried,
+    });
+    expect(game.begin({ scenario: 0, map: 1, name: "A" })).toBe(false);
+    expect(carried).not.toHaveBeenCalled();
+    expect(game.begin({ scenario: 1, map: 4, name: "B" })).toBe(true);
+    expect(carried).toHaveBeenCalledWith({ bytes: city.save(), name: "B", opening: 1 });
+    await game.save(0);
+    land = 9;
+    expect(await game.load(0)).toBe("");
+    expect(carried).toHaveBeenCalledTimes(1);
   });
 });

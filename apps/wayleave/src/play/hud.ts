@@ -2,7 +2,7 @@
  * The display over the picture: reads the sim and the hands five times a second into signals. The components come with
  * the first picture already standing, in a chunk of their own.
  */
-import { Fault, Stat, type City } from "@vektor/wayleave-wasm";
+import { Stat, Tale, type City } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
@@ -16,22 +16,14 @@ import type { Line, PanelHands } from "./ports";
 import { downloadPicture, downloadSave } from "./saves/file";
 import { loadSettings, saveSettings } from "./saves/settings";
 import { later, openStore, type SlotId } from "./saves/store";
+import { createFollower } from "./scenario/follow";
+import { arrival, landKey, put } from "./scenario/handoff";
+import { loadMedals, recordMedal } from "./scenario/medals";
+import { isLocked, LOCKED, readTale, sentenceOf } from "./scenario/read";
 import { heard, sceneOf } from "./scene";
 import * as show from "./ui/store";
 import { createVoices } from "./voices";
 
-const SAYS: Readonly<Record<number, string>> = {
-  [Fault.short]: "Too short",
-  [Fault.outside]: "Outside the city limits",
-  [Fault.water]: "Water in the way",
-  [Fault.steep]: "Too steep",
-  [Fault.occupied]: "Something is in the way",
-  [Fault.money]: "Not enough money",
-  [Fault.noRoad]: "Needs a road next to it",
-  [Fault.locked]: "Not available here, or not yet",
-  [Fault.council]: "The council will not pay that much at once",
-  [Fault.nothing]: "Nothing here to change",
-};
 /** Lines on screen at once, and how long each stays. */
 const LINES = 3;
 const STAYS = 12;
@@ -62,6 +54,12 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   let before: Numbers = numbers(city);
   let lines: (Line & { key: number } & { until: number })[] = [];
   let [time, wait, key] = [0, 0, 0];
+  const follow = createFollower();
+  let [since, refused] = [0, 0];
+  const refuse = (says: string): void => {
+    show.why.value = says;
+    refused = 6;
+  };
   ask(city, camera, hands);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view") as HTMLCanvasElement;
@@ -84,6 +82,11 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     show.lines.value = lines;
     show.card.value = null;
     show.history.value = { money: [], people: [] };
+    follow.reset();
+    show.tale.value = null;
+    show.events.value = [];
+    [show.opening.value, show.ending.value] = [0, 0];
+    show.panel.value = "none";
   };
   const toPlay = (): void => {
     game.close();
@@ -101,7 +104,10 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     show.screen.value = "menu";
     listSlots();
   };
-  const titled = !setup.params.has("play");
+  show.medals.value = loadMedals();
+  const carried = arrival();
+  if (carried) show.opening.value = carried.opening;
+  const titled = !setup.params.has("play") && !carried;
   if (titled) show.screen.value = "title";
   const opening = openStore();
   const game: GameState = createGameState({
@@ -110,7 +116,14 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     store: later(opening),
     fresh,
     titled,
+    ...(carried ? { name: carried.name } : {}),
     picture: () => picture,
+    land: () => landKey(city),
+    carry: (handoff) => {
+      if (!put(handoff)) return false;
+      location.reload();
+      return true;
+    },
   });
   void opening.then((store) => {
     if (!store.lasting) show.note.value = "This browser keeps no saves: use Save to file.";
@@ -124,6 +137,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     "keydown",
     (e) => {
       if (e.code !== "Escape" || e.repeat || show.screen.value !== "play") return;
+      // The opening and the ending answer for themselves.
+      if (show.opening.value || show.ending.value) return;
       const next = escape(
         hands.tool.do !== "look",
         show.card.value !== null || show.panel.value !== "none",
@@ -157,10 +172,25 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     resume() {
       void game.latest().then(async (save) => save && done(await game.load(save.slot)));
     },
-    found() {
-      game.found();
+    begin(what) {
       toPlay();
+      // Another land reloads the page; the opening is told after it.
+      if (!game.begin(what)) show.opening.value = what.scenario;
     },
+    start() {
+      show.opening.value = 0;
+      game.close();
+    },
+    playOn() {
+      show.ending.value = 0;
+      game.close();
+    },
+    answer(question, answer) {
+      const fault = city.act({ do: "answer", question, answer });
+      if (fault) refuse(sentenceOf(fault));
+    },
+    help: () => (show.help.value = true),
+    read: () => (show.events.value = show.events.value.slice(1)),
     save(slot) {
       void game.save(slot, picture).then(() => {
         show.note.value = `Saved to slot ${slot + 1}.`;
@@ -186,6 +216,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       apply(next, sound, voices, root);
     },
     pick(tool) {
+      const locks = show.tale.value?.locks;
+      if (locks && isLocked(locks, tool)) return refuse(LOCKED);
       sound.play("pick");
       hands.tool = tool;
       show.tool.value = tool;
@@ -204,6 +236,29 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     show.lines.value = lines;
   };
   let welcomed = false;
+  const tell = (): void => {
+    const tale = readTale(city.tale());
+    if (tale.number === 0) {
+      show.tale.value = null;
+      return;
+    }
+    show.tale.value = tale;
+    const news = follow.step(tale, since);
+    since = 0;
+    // Asked for, it stays until the next step.
+    show.help.value = news.help || (show.help.value && !news.moved);
+    if (news.events.length > 0) {
+      sound.play("news");
+      const heardNow = news.events.map((e) => ({ key: key++, n: e.event }));
+      show.events.value = [...show.events.value, ...heardNow].slice(-6);
+    }
+    if (news.ending) {
+      show.ending.value = news.ending;
+      show.panel.value = "none";
+    }
+    if (news.medal > (show.medals.value[tale.number] ?? 0))
+      show.medals.value = recordMedal(tale.number, news.medal);
+  };
   return {
     update(dt) {
       time += dt;
@@ -220,11 +275,16 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
         shots = [];
         afterRender(() => due.forEach((shot) => shot()));
       }
+      if (refused > 0 && (refused -= dt) <= 0) show.why.value = "";
+      // The clock stands while the opening or the ending is up.
+      if (show.opening.value || show.ending.value) game.open();
+      else if (show.screen.value === "play") since += dt;
       if ((wait -= dt) > 0) return;
       wait = 0.2;
       if (!welcomed && show.screen.value !== "title") {
         welcomed = true;
-        hear({ code: "welcome", n: 0 });
+        // A scenario has its own people to say hello.
+        if (city.tale().words[Tale.number] === 0) hear({ code: "welcome", n: 0 });
       }
       const now = numbers(city);
       newsFrom(before, now).forEach(hear);
@@ -237,11 +297,13 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
         show.history.value = record(show.history.value, now.money, now.people);
         shoot(() => game.month());
       }
+      tell();
       show.tool.value = hands.tool;
       show.view.value = hands.view ?? -1;
       show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);
+      const purse = show.tale.value?.purse ?? 0;
       show.says.value =
-        SAYS[hands.fault] ?? (hands.cost > 0 ? `${Math.round(hands.cost)} coins` : "");
+        sentenceOf(hands.fault, purse) || (hands.cost > 0 ? `${Math.round(hands.cost)} coins` : "");
       if (lines.length && lines[0]!.until < time) {
         lines = lines.filter((l) => l.until >= time);
         show.lines.value = lines;

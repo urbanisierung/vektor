@@ -3,6 +3,8 @@ import { runGame } from "@vektor/shell";
 import { type City, loadCity } from "@vektor/wayleave-wasm";
 import wasm from "@vektor/wayleave-wasm/sim.wasm?url";
 import { create } from "./game";
+import { loadSettings } from "./play/saves/settings";
+import { arrive } from "./play/scenario/handoff";
 import { createClock } from "./clock";
 import { TOWNS } from "./towns";
 import { VIEWS } from "./views";
@@ -16,10 +18,16 @@ runGame({
     city = await loading;
     // `?map=4`: another land, see `MAPS`.
     if (params.has("map")) city.found(Number(params.get("map")));
+    // A city carried over a reload, see `handoff.ts`.
+    if (!params.has("shot")) arrive(city);
     return createClock(city);
   },
   views: VIEWS,
-  tier: () => null,
+  // The saved choice of picture quality; a still is what its address says.
+  tier: () => {
+    const { quality } = loadSettings();
+    return params.has("shot") || quality === "auto" ? null : quality;
+  },
   create: (engine, _sim, session, still) => create({ engine, city, session, still, params }),
   // `?shot=town&town=first&days=60`: a town built by commands, and the days it had to grow.
   stage: () => {

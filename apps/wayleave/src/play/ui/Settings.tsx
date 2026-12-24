@@ -2,6 +2,13 @@ import { useSignals } from "@cascivo/react";
 import type { Settings as Values } from "../saves/settings";
 import { type Actions, settings } from "./store";
 
+const QUALITIES = [
+  ["auto", "Automatic"],
+  ["low", "Low"],
+  ["medium", "Medium"],
+  ["high", "High"],
+  ["phone", "Phone"],
+] as const;
 const VOLUMES = [
   ["master", "Everything"],
   ["music", "Music"],
@@ -18,6 +25,19 @@ export function Settings({ act }: { act: Actions }) {
   const set = (change: Partial<Values>): void => act.settings({ ...s, ...change });
   return (
     <div className="settings">
+      <label className="slider">
+        <span>Picture quality (after reload)</span>
+        <select
+          value={s.quality}
+          onChange={(e) => set({ quality: e.target.value as Values["quality"] })}
+        >
+          {QUALITIES.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       {VOLUMES.map(([key, label]) => (
         <label key={key} className="slider">
           <span>{label}</span>

@@ -3,11 +3,13 @@ import { useSignals } from "@cascivo/react";
 import { short, signed } from "../format";
 import { DATA_VIEWS } from "../views";
 import { Chart } from "./Chart";
-import { type Actions, history, numbers, panel, taxes, view } from "./store";
+import { taxesLocked } from "../scenario/read";
+import { Goals } from "./Tale";
+import { type Actions, history, numbers, panel, tale, taxes, view } from "./store";
 
 const ZONES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 
-function Head({ title, act }: { title: string; act: Actions }) {
+export function Head({ title, act }: { title: string; act: Actions }) {
   return (
     <div className="head">
       <h2>{title}</h2>
@@ -22,6 +24,7 @@ function CityPanel({ act }: { act: Actions }) {
   useSignals();
   const n = numbers.value;
   const past = history.value;
+  const fixed = tale.value !== null && taxesLocked(tale.value.locks);
   if (!n) return null;
   return (
     <aside className="panel sheet side" aria-label="City">
@@ -35,11 +38,13 @@ function CityPanel({ act }: { act: Actions }) {
         <dd>{signed(n.income - n.expenses)}</dd>
       </dl>
       <h3>Taxes</h3>
+      {fixed && <p>Taxes cannot be changed in this scenario, or not yet.</p>}
       {ZONES.map((name, i) => (
         <label key={name} className="slider">
           <span>{name}</span>
           <input
             type="range"
+            disabled={fixed}
             min={0}
             max={30}
             step={1}
@@ -87,5 +92,6 @@ export function Panels({ act }: { act: Actions }) {
   useSignals();
   if (panel.value === "city") return <CityPanel act={act} />;
   if (panel.value === "views") return <ViewsPanel act={act} />;
+  if (panel.value === "goals") return <Goals act={act} />;
   return null;
 }

@@ -4,10 +4,17 @@ import { useState } from "react";
 import { dateOf, short } from "../format";
 import { type Slot, SLOTS, type SlotId } from "../saves/store";
 import { Dialog } from "./Dialog";
+import { FreePlay, Scenarios } from "./Start";
 import { Settings } from "./Settings";
 import { type Actions, note, page, screen, slots } from "./store";
 
-const HEADS = { save: "Save", load: "Load", settings: "Settings", new: "New city" } as const;
+const HEADS = {
+  save: "Save",
+  load: "Load",
+  settings: "Settings",
+  free: "New city",
+  scenarios: "Scenarios",
+} as const;
 
 function Saved({ slot, save }: { slot: SlotId; save: Slot | undefined }) {
   const title = slot === "auto" ? "Autosave" : `Slot ${slot + 1}`;
@@ -70,7 +77,10 @@ function Main({ act, titled }: { act: Actions; titled: boolean }) {
         <button type="button" autoFocus={any} disabled={!any} onClick={() => act.resume()}>
           Continue
         </button>
-        <button type="button" autoFocus={!any} onClick={any ? go("new") : () => act.found()}>
+        <button type="button" autoFocus={!any} onClick={go("scenarios")}>
+          Scenarios
+        </button>
+        <button type="button" onClick={go("free")}>
           New city
         </button>
         <button type="button" onClick={go("load")}>
@@ -114,7 +124,10 @@ function Main({ act, titled }: { act: Actions; titled: boolean }) {
       <button type="button" onClick={go("settings")}>
         Settings
       </button>
-      <button type="button" onClick={go("new")}>
+      <button type="button" onClick={go("scenarios")}>
+        Scenarios
+      </button>
+      <button type="button" onClick={go("free")}>
         New city
       </button>
     </div>
@@ -134,8 +147,8 @@ export function Menu({ act }: { act: Actions }) {
   return (
     <Dialog
       // Remounts between title and menu, so that each opens with its own focus.
-      key={at}
-      className={`panel sheet ${at}`}
+      key={`${at}-${sub === "scenarios" || sub === "free" ? sub : ""}`}
+      className={`panel sheet ${at}${sub === "scenarios" || sub === "free" ? " wide" : ""}`}
       label={titled ? "Wayleave" : "City menu"}
       onBack={back}
     >
@@ -149,16 +162,10 @@ export function Menu({ act }: { act: Actions }) {
       {sub === "main" && <Main act={act} titled={titled} />}
       {(sub === "save" || sub === "load") && <Slots act={act} mode={sub} />}
       {sub === "settings" && <Settings act={act} />}
-      {sub === "new" && (
-        <div className="choices">
-          <p>Found a new city? The autosave will follow the new one; your slots stay.</p>
-          <button type="button" onClick={() => act.found()}>
-            Found it
-          </button>
-        </div>
-      )}
+      {sub === "free" && <FreePlay act={act} />}
+      {sub === "scenarios" && <Scenarios act={act} />}
       {sub !== "main" && (
-        <button type="button" autoFocus={sub === "new"} onClick={back}>
+        <button type="button" onClick={back}>
           Back
         </button>
       )}
