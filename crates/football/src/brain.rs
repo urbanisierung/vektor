@@ -76,12 +76,12 @@ pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
             };
         }
         // Skilled teams pass earlier.
-        if press < 1.7 + 0.5 * skill as f32 {
+        if press < 1.2 + 0.2 * skill as f32 {
             let open = |q: usize| {
                 let at = world.players[q].pos;
                 let free = (world.players[world.nearest(1 - team, at)].pos - at).length();
                 let far = (at - p.pos).length();
-                free.min(9.0) + (at.x - p.pos.x) * side * 0.3 - (far - 16.0).abs() * 0.25
+                free.min(9.0) + (at.x - p.pos.x) * side * 0.7 - (far - 16.0).abs() * 0.25
             };
             let best = world
                 .mates(me)

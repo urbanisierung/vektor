@@ -5,7 +5,7 @@ import { type Controls, type Layout, packControls, type Sim } from "@vektor/shel
 export const PLAYERS = 22;
 /** The players, then the referee (22) and the assistants on the touch lines at -z (23) and +z (24): laid out like players. */
 export const PEOPLE = 25;
-export const PLAYER_FLOATS = 24;
+export const PLAYER_FLOATS = 20;
 export const PLAYER_WORDS = 6;
 /** `Host` in crates/football/src/draw.rs. */
 export const LAYOUT: Layout = {
@@ -51,13 +51,8 @@ export const Body = {
   meetAt: 12,
   /** 1 fresh, 0 worn out. */
   breath: 15,
-  /** Where in a cycle of two steps the legs are, 0..1: the left foot lands at 0, the right one at 0.5. */
-  stride: 16,
-  /** x, z of a foot: where it stands while its flag (`leftDown`, `rightDown`) is set, else where it will land. */
-  left: 17,
-  right: 19,
-  /** Left, right: how far a foot in the air has got, 0..1. */
-  swing: 21,
+  /** What the ball gets when it is met, m/s; zero: not known. */
+  aim: 16,
 } as const;
 /** Offsets into the words, the same as in `word` of draw.rs. */
 export const Now = {
@@ -113,8 +108,6 @@ export const Flag = {
   sprints: 4,
   leaves: 8,
   keeper: 16,
-  leftDown: 32,
-  rightDown: 64,
   jockeys: 128,
   shields: 256,
 } as const;
@@ -198,13 +191,13 @@ export const Act = {
 /** `About.variant` of `Act.trick`: crates/football/src/body.rs says what each one is. */
 export const Trick = {
   stepOver: 0,
-  rollLeft: 1,
-  rollRight: 2,
-  dragBack: 3,
+  dragBack: 1,
+  roulette: 2,
+  roll: 3,
   feint: 4,
-  turn: 5,
-  roulette: 6,
-  burst: 7,
+  flick: 5,
+  heel: 6,
+  turn: 7,
 } as const;
 /** What the ball rolls on. */
 export const Grass = { dry: 0, wet: 1, snow: 2 } as const;

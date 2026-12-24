@@ -29,12 +29,9 @@ pub mod body {
     pub const MEET_IN: usize = 11;
     pub const MEET_AT: usize = 12;
     pub const BREATH: usize = 15;
-    pub const STRIDE: usize = 16;
-    pub const LEFT: usize = 17;
-    pub const RIGHT: usize = 19;
-    pub const SWING: usize = 21;
+    pub const AIM: usize = 16;
 }
-pub const PLAYER_FLOATS: usize = 24;
+pub const PLAYER_FLOATS: usize = 20;
 /// Offsets into the words.
 pub mod word {
     pub const PHASE: usize = 0;
@@ -72,8 +69,6 @@ pub mod flag {
     pub const SPRINTS: u32 = 4;
     pub const LEAVES: u32 = 8;
     pub const KEEPER: u32 = 16;
-    pub const LEFT_DOWN: u32 = 32;
-    pub const RIGHT_DOWN: u32 = 64;
     pub const JOCKEYS: u32 = 128;
     pub const SHIELDS: u32 = 256;
 }
@@ -137,16 +132,8 @@ impl Host for World {
             let yaw = p.yaw + crate::maths::wrap(q.yaw - p.yaw) * alpha;
             put(slot + body::YAW, &[yaw, since, to_meet]);
             put(slot + body::MEET_AT, &q.meet.at.to_array());
-            let turn = q.stride - p.stride;
-            let turn = if turn < 0.0 { turn + 1.0 } else { turn };
-            let stride = p.stride + turn * alpha;
-            let stride = if stride >= 1.0 { stride - 1.0 } else { stride };
-            put(slot + body::BREATH, &[q.breath, stride]);
-            let [l, r] = q.feet;
-            put(
-                slot + body::LEFT,
-                &[l.x, l.z, r.x, r.z, q.swing[0], q.swing[1]],
-            );
+            put(slot + body::BREATH, &[q.breath]);
+            put(slot + body::AIM, &q.meet.vel.to_array());
             let slot = word::PLAYERS + i * PLAYER_WORDS;
             words[slot + about::ACT] = q.act as u32;
             words[slot + about::VARIANT] = u32::from(q.variant);
@@ -158,8 +145,6 @@ impl Host for World {
                 (q.sprints, flag::SPRINTS),
                 (q.leaves, flag::LEAVES),
                 (i < PLAYERS && b.keeper(i / 11) == i, flag::KEEPER),
-                (q.down[0], flag::LEFT_DOWN),
-                (q.down[1], flag::RIGHT_DOWN),
                 (q.stance == Stance::Jockey, flag::JOCKEYS),
                 (q.stance == Stance::Shield, flag::SHIELDS),
             ]
