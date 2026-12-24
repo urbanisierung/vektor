@@ -27,7 +27,14 @@ fn surface(in: Varying) -> Surface {
   let dx = dpdx(xz);
   let dy = dpdy(xz);
   let foot = max(min(length(dx), length(dy)), max(length(dx), length(dy)) * 0.125);
-  let ground = painted(xz, dx, dy);
+  var ground = painted(xz, dx, dy);
+  if paging.natural > 0.0 {
+    // The sea goes on where the map ends.
+    let off = max(abs(xz.x), abs(xz.y)) - paging.half;
+    let deep = mix(vec3f(0.01, 0.028, 0.027), vec3f(0.024, 0.038, 0.026), 0.5);
+    ground.look = mix(ground.look, vec4f(sqrt(deep), 1.0), smoothstep(-200.0, 0.0, off));
+    ground.more.r *= 1.0 - smoothstep(-200.0, 0.0, off);
+  }
   let near_land = ground.more.r * step(0.02, ground.look.a);
   let speed = length(harbour.wind);
   let along = select(vec2f(1.0, 0.0), harbour.wind / speed, speed > 0.1);

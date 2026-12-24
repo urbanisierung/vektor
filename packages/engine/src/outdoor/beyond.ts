@@ -314,7 +314,9 @@ export function createBeyond(
   };
 
   function create(terrain: Terrain) {
-    const { side, spacing, min, heights } = terrain;
+    const { side, spacing, min } = terrain;
+    // Under water a coast goes on as sea.
+    const heights = terrain.streets?.natural?.beds ?? terrain.heights;
     const { reach, peaks, layers, snow } = terrain.beyond!;
     const half = ((side - 1) * spacing) / 2;
     if (peaks.length < 1) throw new RangeError("beyond needs a peak");
