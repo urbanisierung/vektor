@@ -726,7 +726,12 @@ function buildFields(tile: Tile, at: Starts): Uint32Array<ArrayBuffer> {
   const words: number[] = [];
   for (let p = 0; p < areas.rings.length; p++) {
     const kind = areas.kind[p]!;
-    if (kind !== Area.pitch && kind !== Area.paved && kind < Area.parking) continue;
+    if (
+      kind !== Area.pitch &&
+      kind !== Area.paved &&
+      (kind < Area.parking || kind > Area.basketball)
+    )
+      continue;
     const first = at.point[p]!;
     const size = areas.sizes[at.ring[p]!]!;
     const ring: Point[] = [];
