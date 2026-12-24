@@ -632,6 +632,7 @@ export const Measure = {
   schooled: 20,
   wet: 21,
   riders: 22,
+  load: 23,
 } as const;
 
 export interface Place {

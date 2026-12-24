@@ -6,7 +6,7 @@ mod high_water;
 mod in_the_red;
 mod last_lump;
 mod mill;
-mod parts;
+pub mod parts;
 mod rush_hour;
 mod thousand_windows;
 mod visitors;

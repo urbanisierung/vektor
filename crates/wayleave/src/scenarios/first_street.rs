@@ -13,8 +13,8 @@ pub const SCENARIO: Scenario = Scenario {
     name: "first-street",
     map: 1,
     month: 3,
-    money: 70_000.0,
-    days: 720,
+    money: 110_000.0,
+    days: 900,
     locked: &[Lock::Loans, Lock::Policies],
     // Forty families do not wait for work.
     rules: &[(Rule::Houses, 0.4)],
@@ -38,12 +38,12 @@ pub const SCENARIO: Scenario = Scenario {
     ],
     goals: &[
         Goal {
-            want: [600.0, 1000.0, 1500.0],
+            want: [1300.0, 1700.0, 2300.0],
             ..GOAL
         },
         Goal {
             measure: Surplus,
-            want: [-200.0, 0.0, 400.0],
+            want: [0.0, 200.0, 500.0],
             hold: 30,
             ..GOAL
         },

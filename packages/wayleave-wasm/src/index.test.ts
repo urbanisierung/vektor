@@ -190,7 +190,7 @@ test("a scenario tells how it stands", async () => {
   expect(words[Tale.stepMeasure]! & 255).toBe(Measure.road);
   const goal = Tale.rulesF + RULES;
   expect(words[goal + Goal.measure]! & 255).toBe(Measure.people);
-  expect(floats[goal + Goal.wantF + 1]).toBe(1000);
+  expect(floats[goal + Goal.wantF + 1]).toBe(1700);
   expect(words.length).toBe(goal + words[Tale.goals]! * Goal.words);
   expect(city.act({ do: "begin", scenario: 99 })).toBe(Fault.unknown);
 });

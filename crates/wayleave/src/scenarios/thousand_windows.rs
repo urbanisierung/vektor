@@ -10,11 +10,13 @@ pub const SCENARIO: Scenario = Scenario {
     name: "thousand-windows",
     map: 10,
     month: 3,
-    money: 200_000.0,
+    money: 300_000.0,
     days: 10 * YEAR,
+    // Two countries send settlers.
+    rules: &[(Rule::Houses, 1.0), (Rule::Taxes, 1.25)],
     places: &[spot(-300.0, 900.0, 300.0)],
     goals: &[
-        at_least(People, [20_000.0, 40_000.0, 60_000.0]),
+        at_least(People, [10_000.0, 18_000.0, 30_000.0]),
         Goal {
             measure: Tally(2),
             want: [1.0, 2.0, 4.0],
@@ -38,10 +40,10 @@ pub const SCENARIO: Scenario = Scenario {
         // The square goes dark, and a child counts windows.
         on(Least(People, 16_000.0), &[]),
         on(
-            Least(People, 25_000.0),
+            Least(People, 20_000.0),
             &[Shift(Rule::Houses, 0.2), Shift(Rule::Flats, 0.3)],
         ),
-        on(Least(People, 40_000.0), &[Count(0, 1.0), Count(1, 1.0)]),
+        on(Least(People, 28_000.0), &[Count(0, 1.0), Count(1, 1.0)]),
         Event {
             again: 1,
             ..quiet(From(0), &[Do(envoys)])
