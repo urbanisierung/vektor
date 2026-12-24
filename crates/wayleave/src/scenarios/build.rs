@@ -39,8 +39,9 @@ fn act(city: &mut City, command: &Command) {
         }
     }
 }
-/// Builds on the zoned plots until `share` of the tries of a full town are spent, all houses finished and `full` of 1 lived in.
-pub fn grow(city: &mut City, people: u32, full: f32) {
+/// Builds on the zoned plots until so many people live there and `work` jobs for each of them stand, or no room is left. All is finished,
+/// and `full` of 1 lived in.
+pub fn grow(city: &mut City, people: u32, full: f32, work: f32) {
     // Streets across a river that nothing leads to are no part of the town.
     let loose = city.state.roads.each().filter(|(_, s)| !s.connected);
     let loose: Vec<u32> = loose.map(|(id, _)| id).collect();
@@ -49,10 +50,37 @@ pub fn grow(city: &mut City, people: u32, full: f32) {
             city.relay(changed);
         }
     }
-    let all = [1.0; 6];
-    let mut have = 0;
-    let mut idle = 0;
-    while have < people && idle < 40_000 {
+    let jobs = (people as f32 * work) as u32;
+    let made = fill(city, [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], full, |have| {
+        have.1 >= jobs
+    });
+    let come = fill(city, [0.0, 1.0, 1.0, 0.0, 0.0, 0.0], full, |have| {
+        have.0 >= people
+    });
+    if std::env::var_os("SCENARIO").is_some() {
+        eprintln!(
+            "setup: {} of {people} people, {} of {jobs} jobs",
+            come.0, made.1
+        );
+    }
+    city.state
+        .buildings
+        .list
+        .iter_mut()
+        .flatten()
+        .for_each(|b| b.built = 1.0);
+    city.tally();
+}
+
+/// Builds what is wished for until it is enough, or nothing fits any more: people, jobs.
+fn fill(
+    city: &mut City,
+    wish: [f32; 6],
+    full: f32,
+    enough: impl Fn((u32, u32)) -> bool,
+) -> (u32, u32) {
+    let (mut have, mut idle) = ((0, 0), 0);
+    while !enough(have) && idle < 40_000 {
         idle += 1;
         let id = city.state.rng.below(city.state.roads.segments.len().max(1));
         let Some(Some(s)) = city.state.roads.segments.get(id) else {
@@ -62,7 +90,7 @@ pub fn grow(city: &mut City, people: u32, full: f32) {
             continue;
         }
         let rng = &mut city.state.rng;
-        let Some(mut b) = growth::sprout(id as u32, &city.strips[id], &city.zones, &all, rng)
+        let Some(mut b) = growth::sprout(id as u32, &city.strips[id], &city.zones, &wish, rng)
         else {
             continue;
         };
@@ -71,16 +99,11 @@ pub fn grow(city: &mut City, people: u32, full: f32) {
         b.level = 1 + (b.seed % 3) as u8;
         growth::size(&mut b, 0.3);
         b.people = (f32::from(b.homes * 3) * full) as u16;
-        have += u32::from(b.people);
+        have.0 += u32::from(b.people);
+        have.1 += u32::from(b.jobs);
         city.raise(b);
     }
-    city.state
-        .buildings
-        .list
-        .iter_mut()
-        .flatten()
-        .for_each(|b| b.built = 1.0);
-    city.tally();
+    have
 }
 
 /// Streets around `at`, turned by `turn` radians: `blocks` to both sides, each `size` metres. Every third one along is an avenue. What the
@@ -103,6 +126,29 @@ pub fn quarter(city: &mut City, at: V2, turn: f32, blocks: (i32, i32), size: (f3
     for i in -blocks.0..=blocks.0 {
         for j in (-blocks.1..blocks.1).filter(|&j| inside(i, j) && inside(i, j + 1)) {
             try_road(city, 0, corner(i, j), corner(i, j + 1));
+        }
+    }
+}
+/// Takes away the streets nearer than this to the water.
+pub fn back(city: &mut City, far: f32) {
+    let near = |p: V2| {
+        (0..12).any(|k| {
+            let turn = k as f32 * core::f32::consts::TAU / 12.0;
+            [0.5, 1.0].iter().any(|r| {
+                let q = p + v2(cos(turn), sin(turn)) * (far * r);
+                city.land.wet(q.x, q.z)
+            })
+        })
+    };
+    let own = |s: &&crate::roads::Segment| crate::roads::KINDS[s.kind as usize].frontage;
+    let roads = city.state.roads.each().filter(|(_, s)| own(s));
+    let gone: Vec<u32> = roads
+        .filter(|(_, s)| near(s.curve[0]) || near(s.curve[1]) || near(s.curve[2]))
+        .map(|(id, _)| id)
+        .collect();
+    for id in gone {
+        if let Some(changed) = city.state.roads.remove(id) {
+            city.relay(changed);
         }
     }
 }
@@ -155,6 +201,8 @@ pub fn link(city: &mut City, kind: u8, from: V2, to: V2) {
             .find(|&n| try_road(city, kind, way[at], way[n]));
         match next {
             Some(n) => at = n,
+            // As good as there.
+            None if (way[at] - to).length() < 45.0 => break,
             None => {
                 if std::env::var_os("SCENARIO").is_some() {
                     eprintln!("setup: no way on from {:?} to {to:?}", way[at]);
