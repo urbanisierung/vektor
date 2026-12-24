@@ -58,6 +58,8 @@ function prepare(speed) {
   fly.words = (n) => new Uint32Array(fly.sim.memory.buffer, fly.sim.words(), n);
 
   // The memory asked for and not given back; what the collector takes without `destroy` counts as kept.
+  // It runs in the page, so it has to stand here.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
   const size = (d) => {
     const s = d.size;
     const [w, h = 1, layers = 1] = Array.isArray(s) ? s : [s.width, s.height, s.depthOrArrayLayers];
@@ -70,7 +72,7 @@ function prepare(speed) {
           ? 2
           : /^rgba16|^rg32/.test(f)
             ? 8
-            : /^rgba32/.test(f)
+            : f.startsWith("rgba32")
               ? 16
               : 4;
     return w * h * layers * texel * ((d.mipLevelCount ?? 1) > 1 ? 4 / 3 : 1) * (d.sampleCount ?? 1);
@@ -174,6 +176,7 @@ const memory = () =>
       await new Promise((done) => setTimeout(done, 50));
     }
     const { bytes, buffers, textures, sim, time } = window.fly;
+    // oxlint-disable-next-line unicorn/consistent-function-scoping
     const mb = (n) => Math.round(n / 1e5) / 10;
     const heap = mb(window.performance.memory.usedJSHeapSize);
     return {
