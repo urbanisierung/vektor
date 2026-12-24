@@ -31,8 +31,8 @@ export const lastLump: Tale = {
       why: "On the last day. By then there is nothing left to burn, unless you buy something.",
     },
     {
-      title: "At most {want} people in the dark",
-      why: "Wind and sun rest now and then. Batteries do not make power, but they remember it.",
+      title: "At most {want} in the dark at once",
+      why: "On the worst day without coal. Wind and sun rest now and then. Batteries do not make power, but they remember it.",
     },
     { title: "{want} people", why: "Whoever has light also wants a neighbour." },
   ],
@@ -112,6 +112,7 @@ export const lastLump: Tale = {
         "Calm again. No wind, low cloud. This is the examination, and we have no Susan to copy from.",
       ],
     ],
+    [],
     [],
   ],
   questions: [

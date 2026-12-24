@@ -24,8 +24,12 @@ export const rushHour: Tale = {
   steps: [],
   goals: [
     {
+      title: "The bridge at most {want} percent full",
+      why: "Full is full at 100. A second way over takes half of it, buses take some, and work in the west takes the reason.",
+    },
+    {
       title: "{want} minutes to work",
-      why: "The average of everybody who works. A second way over helps, so do buses, and so does work on the side where people live.",
+      why: "The average of everybody who works. The bridge is a part of it, the rest is all the corners before it.",
     },
     { title: "{want} people", why: "A city without traffic is easy if nobody lives in it." },
   ],

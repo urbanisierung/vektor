@@ -19,6 +19,34 @@ fn main() {
         city.state.roads.each().count(),
         city.state.buildings.each().count()
     );
+    println!(
+        "    idle {:.0}, happy {:.0}, air {:.0}, commute {:.0}, clean {:.0}, dark {}, dry {}, cold {}, {:.0} in, {:.0} out, {} failed",
+        100.0 * e.idle,
+        e.happy,
+        e.air,
+        e.commute,
+        e.clean,
+        e.dark,
+        e.dry,
+        e.cold,
+        e.count(
+            &city.state.buildings,
+            &city.state.roads,
+            &city.state.policies
+        )
+        .income
+        .iter()
+        .sum::<f32>(),
+        e.count(
+            &city.state.buildings,
+            &city.state.roads,
+            &city.state.policies
+        )
+        .expenses
+        .iter()
+        .sum::<f32>(),
+        city.state.story.tally[7]
+    );
     const SIDE: usize = 800;
     let step = 2.0 * wayleave::PLAY / SIDE as f32;
     let mut file = format!("P6 {SIDE} {SIDE} 255\n").into_bytes();

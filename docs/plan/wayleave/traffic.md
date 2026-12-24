@@ -20,6 +20,11 @@ Done, contracts ABI 709 and `SAVE` 7. Rules: `traffic.rs` (flow), `transit.rs` (
 - **Trams need rails:** boulevard or tram street, 1.6 m to both sides of the middle. Anywhere else the command answers `NoRoad`.
 - Fires call an engine from the nearest fire house (`Fleet::alarm`); `snow` sends ploughs from bus depots. A fire lasts a few seconds of the picture, an engine
   needs half a minute through a town: it often comes too late to be seen at work. The rules of fires belong to `trouble.rs`.
+- **Walkers** are the sim's, but at least as many as fit those who live and work in the chunk (`strollers` in `records.ts`): the sim counts only longer ways.
+  Skin, hair and trousers differ by person: metal 1, 2, 3 in a vertex's look, tones in `crowd_draw.wgsl`.
+- **Draws:** the engine's crowd draws a shape only if a patch or record in view can show it, and into a sun map only if it is near enough
+  (`markShapes`, `shadowReach`). Busy main street at tier `phone`: about 120 draws, 145 when the second sun map is refreshed (each 4th frame), 164 with the third
+  (each 40th). The `civic` town: 31 to 54, about 200 before.
 - People walk in the shader: a limb's number in the top byte of a vertex's look, see `CrowdShape` in the engine's `api.ts`.
 - Looking: `shot=crossing,cars,above&town=moving&tier=low&days=100&settle=1&ticks=1&hour=11`, `shot=bridge&town=bridges`; `jam=0.3` fills every road, for looking only.
 - Measured natively, 95,000 people on 1,900 roads: 0.37 ms a tick, 1.26 ms at worst, flow and vehicles together. 640 cars one by one: 0.5 ms a frame in Node.

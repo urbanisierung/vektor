@@ -11,10 +11,10 @@ fn town(city: &mut City) {
     build::zone(city, Zone::Houses, homes, 900.0);
     build::zone(city, Zone::Shops, homes, 120.0);
     build::zone(city, Zone::Flats, towers, 420.0);
-    build::zone(city, Zone::Industry, homes + v2(-400.0, 200.0), 190.0);
-    build::zone(city, Zone::Offices, homes + v2(300.0, 0.0), 120.0);
+    build::zone(city, Zone::Industry, homes + v2(-400.0, 200.0), 260.0);
+    build::zone(city, Zone::Offices, homes + v2(300.0, 0.0), 170.0);
     // Built for many more than are left.
-    build::grow(city, 12_000, 0.6);
+    build::grow(city, 11_000, 0.6, 0.4);
 }
 pub const SCENARIO: Scenario = Scenario {
     name: "in-the-red",
@@ -24,16 +24,22 @@ pub const SCENARIO: Scenario = Scenario {
     days: 5 * YEAR,
     setup: town,
     locked: &[Lock::Loans],
-    rules: &[(Rule::Purse, 2500.0), (Rule::Monthly, -6.0 * RATE)],
+    rules: &[
+        (Rule::Purse, 2500.0),
+        (Rule::Monthly, -6.0 * RATE),
+        (Rule::Taxes, 0.85),
+        (Rule::Upkeep, 1.2),
+    ],
     places: &[spot(300.0, 1150.0, 430.0)],
     goals: &[
         Goal {
             measure: Tally(0),
             want: [2.0, 4.0, 6.0],
+            by: [5 * YEAR, 4 * YEAR, 900],
             ..GOAL
         },
         at_least(Surplus, [0.0, 800.0, 2500.0]),
-        at_least(People, [9000.0, 11_000.0, 13_000.0]),
+        at_least(People, [9000.0, 10_000.0, 10_800.0]),
     ],
     events: &[
         on(From(3), &[]),

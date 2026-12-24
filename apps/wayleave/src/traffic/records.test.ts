@@ -1,6 +1,15 @@
 import { Form, LaidRoad, ROAD_WIDTHS, RoadKind, Traffic } from "@vektor/wayleave-wasm";
 import { expect, test } from "vite-plus/test";
-import { collector, EMPTY, follow, PROFILES, roadRecords, type Spine, spineOf } from "./records";
+import {
+  collector,
+  EMPTY,
+  follow,
+  PROFILES,
+  roadRecords,
+  type Spine,
+  spineOf,
+  strollers,
+} from "./records";
 import { FILLS, gapAt, LANES, SPEEDS, THINGS, WALKS } from "./table";
 
 const road = (curve: number[], length: number, kind = 0, form = 0, heights = [0, 0, 0]) => {
@@ -152,4 +161,21 @@ test("a few hundred people a day are seen on the pavement, nobody is not", () =>
   expect(walkers(200, 3)).toBe(0);
   expect(walkers(4000)).toBeGreaterThan(walkers(200));
   expect(walkers(20000)).toBe(WALKS.length - 1);
+});
+
+test("where many live and work there are people outside, however few walk far", () => {
+  expect(strollers(0, 1)).toBe(0);
+  expect(strollers(60, 1)).toBeGreaterThan(0);
+  expect(strollers(3000, 1)).toBeGreaterThan(strollers(60, 1));
+  expect(strollers(60, 3)).toBe(0);
+  expect(strollers(3000, 3)).toBeLessThan(strollers(3000, 1));
+  const spine = road([0, 0, 50, 0, 100, 0], 100);
+  const records = (kind: number, about: number) => {
+    const out = collector();
+    roadRecords(out, { ...spine, kind }, EMPTY(), 0, () => 5, true, about);
+    return out.count;
+  };
+  expect(records(RoadKind.street, 0)).toBe(0);
+  expect(records(RoadKind.street, 1)).toBeGreaterThan(0);
+  expect(records(RoadKind.highway, 1)).toBe(0);
 });

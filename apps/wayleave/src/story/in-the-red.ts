@@ -26,7 +26,7 @@ export const inTheRed: Tale = {
   goals: [
     {
       title: "{want} of six loans paid",
-      why: "10,000 each. Every loan takes 450 a month as long as it lives. Ferdi asks whenever there is enough in the box.",
+      why: "10,000 each. Every loan takes 450 a month as long as it lives, so the early ones pay best. Ferdi asks when there are 14,000 in the box.",
     },
     {
       title: "{want} a month left over",

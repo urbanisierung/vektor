@@ -8,6 +8,12 @@ fn put_out(city: &mut City) {
         city.clear(id);
     }
 }
+/// The most people without light at once since the coal is gone.
+fn count_dark(city: &mut City) {
+    let dark = Dark.of(city);
+    let most = &mut city.state.story.tally[0];
+    *most = most.max(dark);
+}
 fn town(city: &mut City) {
     let (homes, harbour) = (v2(420.0, 420.0), v2(900.0, 60.0));
     build::quarter(city, homes, 0.0, (4, 4), (110.0, 88.0));
@@ -16,9 +22,11 @@ fn town(city: &mut City) {
     build::zone(city, Zone::Houses, homes, 800.0);
     build::zone(city, Zone::Flats, homes, 200.0);
     build::zone(city, Zone::Shops, homes, 90.0);
-    build::zone(city, Zone::Industry, homes + v2(380.0, -260.0), 200.0);
-    build::place(city, thing::COAL, homes + v2(440.0, 0.0));
-    build::grow(city, 6000, 0.9);
+    build::zone(city, Zone::Offices, homes + v2(-200.0, 0.0), 100.0);
+    build::zone(city, Zone::Industry, homes + v2(380.0, -260.0), 260.0);
+    build::road(city, 0, homes + v2(440.0, 0.0), homes + v2(610.0, 0.0));
+    build::place(city, thing::COAL, homes + v2(525.0, 24.0));
+    build::grow(city, 4500, 0.9, 0.46);
 }
 pub const SCENARIO: Scenario = Scenario {
     name: "last-lump",
@@ -28,18 +36,18 @@ pub const SCENARIO: Scenario = Scenario {
     days: 4 * YEAR,
     setup: town,
     locked: &[Lock::Item(thing::COAL), Lock::Item(thing::GAS)],
-    places: &[spot(860.0, 420.0, 130.0), spot(1000.0, 60.0, 200.0)],
+    places: &[spot(945.0, 440.0, 130.0), spot(1000.0, 60.0, 200.0)],
     goals: &[
         at_least(Clean, [70.0, 90.0, 100.0]),
-        at_most(Dark, [500.0, 100.0, 0.0]),
-        at_least(People, [5000.0, 6000.0, 7500.0]),
+        at_most(Tally(0), [3800.0, 3000.0, 800.0]),
+        at_least(People, [4700.0, 5000.0, 5300.0]),
     ],
     events: &[
         there(1, From(5), &[]),
         there(1, From(YEAR), &[]),
         // A week without wind, and a second one as the examination.
-        on(From(540), &[Set(Rule::Wind, 0.15)]),
-        quiet(From(550), &[Set(Rule::Wind, 1.0)]),
+        on(From(540), &[Set(Rule::Wind, 0.45)]),
+        quiet(From(547), &[Set(Rule::Wind, 1.0)]),
         there(1, From(2 * YEAR), &[]),
         on(From(2 * YEAR + 60), &[Ask(0)]),
         there(0, From(2 * YEAR + 200), &[Ask(1)]),
@@ -47,8 +55,12 @@ pub const SCENARIO: Scenario = Scenario {
         there(0, From(3 * YEAR), &[Do(put_out)]),
         on(All(&[After(7, 3), Most(Dark, 100.0)]), &[]),
         on(All(&[After(7, 3), Least(Dark, 101.0)]), &[]),
-        on(From(3 * YEAR + 200), &[Set(Rule::Wind, 0.15)]),
-        quiet(From(3 * YEAR + 210), &[Set(Rule::Wind, 1.0)]),
+        on(From(3 * YEAR + 200), &[Set(Rule::Wind, 0.45)]),
+        quiet(From(3 * YEAR + 207), &[Set(Rule::Wind, 1.0)]),
+        Event {
+            again: 1,
+            ..quiet(All(&[After(7, 3), Least(Dark, 1.0)]), &[Do(count_dark)])
+        },
     ],
     questions: &[
         Question {
@@ -68,7 +80,14 @@ pub const SCENARIO: Scenario = Scenario {
     ],
     lost: &[
         (Most(Money, -40_000.0), 4),
-        (All(&[After(7, 60), Least(Dark, 3500.0)]), 5),
+        (
+            All(&[
+                After(7, 60),
+                Not(&From(3 * YEAR + 199)),
+                Least(Dark, 3500.0),
+            ]),
+            5,
+        ),
     ],
     ..FREE
 };

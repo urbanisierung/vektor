@@ -32,6 +32,9 @@ fn main() {
                 let mut mayor = Mayor::new(n, skill);
                 mayor.talk = one.is_some() && games.len() == 1;
                 mayor.play();
+                if mayor.talk {
+                    println!("{}", mayor.moods());
+                }
                 out.push((n, skill, mayor.report()));
             }
         };

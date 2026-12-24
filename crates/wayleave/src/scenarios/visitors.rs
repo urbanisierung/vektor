@@ -11,9 +11,9 @@ fn town(city: &mut City) {
     build::zone(city, Zone::Houses, homes, 1000.0);
     build::zone(city, Zone::Flats, homes, 420.0);
     build::zone(city, Zone::Shops, homes, 130.0);
-    build::zone(city, Zone::Offices, homes + v2(250.0, 0.0), 110.0);
+    build::zone(city, Zone::Offices, homes + v2(250.0, 0.0), 220.0);
     build::zone(city, Zone::Industry, harbour, 420.0);
-    build::grow(city, 18_000, 0.9);
+    build::grow(city, 15_000, 0.9, 0.46);
 }
 pub const SCENARIO: Scenario = Scenario {
     name: "the-visitors",
@@ -27,12 +27,12 @@ pub const SCENARIO: Scenario = Scenario {
         Goal {
             measure: Things(thing::STADIUM),
             want: [1.0; 3],
-            by: [GAMES; 3],
+            by: [GAMES, GAMES - 180, GAMES - 540],
             ..GOAL
         },
-        at_least(People, [17_000.0, 20_000.0, 23_000.0]),
+        at_least(People, [17_000.0, 20_000.0, 21_500.0]),
         at_least(Surplus, [0.0, 1500.0, 4000.0]),
-        at_least(Happy, [45.0, 55.0, 65.0]),
+        at_least(Happy, [45.0, 54.0, 60.0]),
     ],
     events: &[
         on(From(3), &[]),
