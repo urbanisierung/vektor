@@ -7,7 +7,6 @@ import {
   Fault,
   type FaultCode,
   PLOT,
-  Plot,
   type Point,
   ROAD_WIDTHS,
   Stat,
@@ -25,6 +24,7 @@ import {
   inBox,
   nearestOn,
   straight,
+  within,
 } from "./strokes";
 import type { House, Things, Way } from "./things";
 
@@ -113,18 +113,17 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
   };
   /** Middles of the plots that the tool would paint. */
   const plots = (): Point[] => {
-    const { words, floats } = city.plots();
     const road = state.zoneWay === "road" ? things.roadAt(at, 6 * PLOT)?.way : null;
     if (state.zoneWay === "road" && !road) return [];
     const yaw = start ? gridYaw(start) : 0;
     const reach = road ? ROAD_WIDTHS[road.kind]! / 2 + 5.6 * PLOT : 0;
-    const found: Point[] = [];
-    for (let o = 0; o < words.length; o += Plot.words) {
-      const p: Point = [floats[o + Plot.xF]!, floats[o + Plot.zF]!];
-      if (road ? nearestOn(road.curve, p).away < reach : start !== null && inBox(p, start, at, yaw))
-        found.push(p);
-    }
-    return found;
+    return things
+      .lots()
+      .filter((p) =>
+        road
+          ? within(road.curve, p, reach) && nearestOn(road.curve, p).away < reach
+          : start !== null && inBox(p, start, at, yaw),
+      );
   };
   const zoning = (places: readonly Point[], zone: number): Command => ({
     do: "zone",
@@ -188,7 +187,7 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
       case "zone":
         for (let o = 1; o + 1 < (fault ? 0 : f.length); o += 2) {
           const [x, z] = [f[o]!, f[o + 1]!];
-          const yaw = things.roadAt([x, z], 6 * PLOT)?.yaw ?? 0;
+          const yaw = things.bearing([x, z]);
           plan.plate(
             [x, z],
             [Math.cos(yaw), Math.sin(yaw)],

@@ -80,6 +80,13 @@ export function inBox(p: Point, a: Point, b: Point, yaw: number): boolean {
   return s >= Math.min(0, w) && s <= Math.max(0, w) && t >= Math.min(0, d) && t <= Math.max(0, d);
 }
 
+/** Whether a place can be as near as that to a curve at all. */
+export const within = ([a, b, c]: Curve, p: Point, reach: number): boolean =>
+  p[0] > Math.min(a[0], b[0], c[0]) - reach &&
+  p[0] < Math.max(a[0], b[0], c[0]) + reach &&
+  p[1] > Math.min(a[1], b[1], c[1]) - reach &&
+  p[1] < Math.max(a[1], b[1], c[1]) + reach;
+
 /** Nearest place on a curve: how far, and the bearing of the road there. */
 export function nearestOn(c: Curve, p: Point): { away: number; yaw: number } {
   let away = Infinity;

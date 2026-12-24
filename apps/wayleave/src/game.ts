@@ -8,6 +8,7 @@ import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
 import { stage } from "./play/stage";
 import { createCamera } from "./view/camera";
+import { createPhoto } from "./view/photo";
 import { createSky } from "./view/sky";
 
 export interface Setup {
@@ -35,6 +36,7 @@ export async function create(setup: Setup): Promise<GameParts> {
   if (staged) parts.push(staged);
   if (!still) {
     const hands = createHands(setup, camera);
+    createPhoto(setup, camera, sky);
     parts.push(hands, createHud(setup, hands, camera));
     // For scripts/play.mjs, which has to find places of the world on the screen.
     if (params.has("probe")) Object.assign(globalThis, { probe: { city, camera, hands, engine } });

@@ -5,13 +5,14 @@ import {
   CHUNKS,
   type City,
   PLOT,
+  Plot,
   type Point,
   Road,
   ROAD_WIDTHS,
   Stat,
   WORLD,
 } from "@vektor/wayleave-wasm";
-import { type Curve, nearestOn } from "./strokes";
+import { type Curve, nearestOn, within } from "./strokes";
 
 export interface House {
   id: number;
@@ -48,6 +49,7 @@ export function createThings(city: City) {
   const chunks = new Map<number, { version: number; houses: House[] }>();
   let ways: Way[] = [];
   let version = -1;
+  const plots = { version: -1, places: [] as Point[], bearings: new Map<string, number>() };
 
   const inChunk = (chunk: number): House[] => {
     const now = city.versions[chunk]!;
@@ -110,23 +112,31 @@ export function createThings(city: City) {
     }
     return ways;
   };
+  /** Middles of all plots and the way back from their road, as of the last change of the roads. */
+  const lots = () => {
+    if (plots.version === city.stats[Stat.roads]) return plots;
+    plots.version = city.stats[Stat.roads]!;
+    const { words, floats } = city.plots();
+    plots.places = [];
+    plots.bearings.clear();
+    for (let o = 0; o < words.length; o += Plot.words) {
+      const p: Point = [floats[o + Plot.xF]!, floats[o + Plot.zF]!];
+      plots.places.push(p);
+      plots.bearings.set(`${p}`, floats[o + Plot.bearingF]!);
+    }
+    return plots;
+  };
   return {
     houseAt,
     roads,
-    /** The road whose edge lies nearest, at most `within` metres off. */
-    roadAt(p: Point, within: number): { way: Way; yaw: number } | null {
+    lots: (): readonly Point[] => lots().places,
+    bearing: (p: Point): number => lots().bearings.get(`${p}`) ?? 0,
+    /** The road whose edge lies nearest, at most `most` metres off. */
+    roadAt(p: Point, most: number): { way: Way; yaw: number } | null {
       let best: { way: Way; yaw: number } | null = null;
-      let near = within;
+      let near = most;
       for (const way of roads()) {
-        const [a, b, c] = way.curve;
-        const reach = near + 20;
-        if (
-          p[0] < Math.min(a[0], b[0], c[0]) - reach ||
-          p[0] > Math.max(a[0], b[0], c[0]) + reach ||
-          p[1] < Math.min(a[1], b[1], c[1]) - reach ||
-          p[1] > Math.max(a[1], b[1], c[1]) + reach
-        )
-          continue;
+        if (!within(way.curve, p, near + 20)) continue;
         const { away, yaw } = nearestOn(way.curve, p);
         const off = away - ROAD_WIDTHS[way.kind]! / 2;
         if (off < near) {

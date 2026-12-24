@@ -140,12 +140,22 @@ impl City {
                 radius,
                 places,
             } => {
+                // In order from west to east: only those near a plot are looked at, however many a stroke has.
+                let mut places = places.clone();
+                places.sort_by(|a, b| a.x.total_cmp(&b.x));
+                let near = |p: V2| {
+                    let first = places.partition_point(|c| c.x < p.x - radius);
+                    places[first..]
+                        .iter()
+                        .take_while(|c| c.x <= p.x + radius)
+                        .any(|c| (*c - p).length() <= *radius)
+                };
                 let plots: Vec<V2> = self
                     .strips
                     .iter()
                     .flat_map(|s| &s.plots)
                     .filter(|p| p.fit && self.zones.get(p.at) != *zone)
-                    .filter(|p| places.iter().any(|c| (*c - p.at).length() <= *radius))
+                    .filter(|p| near(p.at))
                     .map(|p| p.at)
                     .collect();
                 if plots.is_empty() {
