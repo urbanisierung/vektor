@@ -1,9 +1,8 @@
 /**
- * The one place where the display reads the sim. What the sim cannot answer yet (reasons of a building, news, history:
- * queries 4, 5, 9) is left out or worked out here from the plain numbers, and moves to the real query when `economy` has it.
+ * The one place where the display reads the plain numbers, and where the sim's news get the names that the voices know.
  */
-import { Building, CHUNK, CHUNKS, type City, Stat, WORLD } from "@vektor/wayleave-wasm";
-import type { NewsItem } from "./ports";
+import { type City, News, type NewsLine, Stat } from "@vektor/wayleave-wasm";
+import type { NewsCode, NewsItem } from "./ports";
 
 export interface Numbers {
   day: number;
@@ -32,73 +31,57 @@ export function numbers(city: City): Numbers {
   };
 }
 
-export interface BuildingCard {
-  id: number;
-  /** 0: grew in no zone, else `Zone`. */
-  zone: number;
-  /** 0: grew, else 1 + place in `ITEMS`. */
-  item: number;
-  level: number;
-  people: number;
-  workers: number;
-  x: number;
-  z: number;
-}
-
-const chunkAlong = (v: number): number =>
-  Math.min(CHUNKS - 1, Math.max(0, Math.floor((v + WORLD) / CHUNK)));
-
-/** The building that stands nearest to a place, within its plots. */
-export function buildingAt(city: City, x: number, z: number): BuildingCard | null {
-  let best: BuildingCard | null = null;
-  let near = Infinity;
-  // Large buildings reach into the chunk beside their middle.
-  for (let cz = chunkAlong(z - 60); cz <= chunkAlong(z + 60); cz++) {
-    for (let cx = chunkAlong(x - 60); cx <= chunkAlong(x + 60); cx++) {
-      const { words, floats } = city.buildings(cz * CHUNKS + cx);
-      for (let o = 0; o + Building.words <= words.length; o += Building.words) {
-        const size = words[o + Building.size]!;
-        const reach = 4 * Math.max(size & 255, (size >> 8) & 255);
-        const bx = floats[o + Building.xF]!;
-        const bz = floats[o + Building.zF]!;
-        const away = Math.hypot(bx - x, bz - z);
-        if (away > reach * 1.2 || away >= near) continue;
-        near = away;
-        const people = words[o + Building.people]!;
-        best = {
-          id: words[o + Building.id]!,
-          zone: size >>> 24,
-          item: (size >> 16) & 255,
-          level: words[o + Building.look]! & 255,
-          people: people & 0xffff,
-          workers: people >>> 16,
-          x: bx,
-          z: bz,
-        };
-      }
-    }
-  }
-  return best;
-}
-
-const STEPS = [100, 500, 1000, 2500, 5000, 10_000, 25_000, 60_000, 100_000];
-const WANTS = ["needHomes", "needHomes", "needShops", "needJobs", "needJobs"] as const;
-
-/** News that the plain numbers tell, between one look and the next. */
+/** News that only the plain numbers tell. All else comes from the sim, see `simNews`. */
 export function newsFrom(before: Numbers, now: Numbers): NewsItem[] {
-  const news: NewsItem[] = [];
-  if (before.people === 0 && now.people > 0) news.push({ code: "firstHouse", n: now.people });
-  for (const step of STEPS) {
-    if (before.people < step && now.people >= step) news.push({ code: "milestone", n: step });
-  }
-  if (before.money >= 0 && now.money < 0) news.push({ code: "broke", n: Math.round(-now.money) });
-  const newMonth = Math.floor(before.day / 30) !== Math.floor(now.day / 30);
-  if (newMonth) {
-    const moved = Math.round(now.people - before.people);
-    const most = now.wish.reduce((best, w, i) => (w > now.wish[best]! ? i : best), 0);
-    if (moved > 0) news.push({ code: "newcomers", n: moved });
-    else if (moved < 0) news.push({ code: "leavers", n: -moved });
-    if (now.wish[most]! > 0.5) news.push({ code: WANTS[most]!, n: 0 });
-  }
-  return news;
+  return before.people === 0 && now.people > 0 ? [{ code: "firstHouse", n: now.people }] : [];
+}
+
+/** `count`: whether the sim's `n` is one that a sentence may say. */
+const told = (code: NewsCode, count = true) => ({ code, count });
+const SIM: Readonly<Record<number, { code: NewsCode; count: boolean }>> = {
+  [News.dark]: told("noPower"),
+  [News.dry]: told("noWater"),
+  [News.cold]: told("cold"),
+  [News.sewage]: told("sewage"),
+  [News.waste]: told("rubbish"),
+  [News.fire]: told("fire"),
+  [News.fireOut]: told("fireOut", false),
+  [News.burnt]: told("burnt"),
+  [News.crime]: told("crime"),
+  [News.sick]: told("sick"),
+  [News.schoolFull]: told("schoolFull"),
+  [News.highFull]: told("highFull"),
+  [News.noSchool]: told("noSchool"),
+  [News.noPark]: told("noPark"),
+  [News.smoke]: told("dirtyAir"),
+  [News.noise]: told("noise"),
+  [News.milestone]: told("milestone"),
+  [News.left]: told("leavers"),
+  [News.came]: told("newcomers"),
+  [News.broke]: told("broke"),
+  [News.ministry]: told("ministry"),
+  [News.storm]: told("storm", false),
+  [News.heat]: told("heat", false),
+  [News.flood]: told("flood"),
+  [News.floodOver]: told("floodOver", false),
+  [News.idle]: told("needJobs"),
+  [News.hands]: told("hands"),
+  [News.level]: told("level"),
+  // Their `n` is how strong the wish is, not a number of anything.
+  [News.needHomes]: told("needHomes", false),
+  [News.needShops]: told("needShops", false),
+  [News.needWork]: told("needWork", false),
+  [News.trade]: told("trade"),
+  [News.loanPaid]: told("loanPaid", false),
+  [News.rich]: told("rich"),
+  [News.taxHigh]: told("taxHigh", false),
+  [News.noFire]: told("noFire"),
+};
+
+export function simNews({ code, n, at }: NewsLine): NewsItem | null {
+  const to = SIM[code];
+  if (!to) return null;
+  const item: NewsItem = { code: to.code, n: to.count ? Math.round(n) : 0 };
+  if (at) [item.x, item.z] = at;
+  return item;
 }

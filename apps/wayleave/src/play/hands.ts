@@ -699,7 +699,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       if (places.length > 1) tools.press(places[0]!);
       for (const p of places.slice(1)) tools.move(p);
       if (places.length === 1) tools.move(last);
-      if (ask) hands.selection = { kind: "building", id: 0, x: last[0], z: last[1] };
+      if (ask) {
+        hands.selection = { kind: "building", id: 0, x: last[0], z: last[1] };
+        if (chosen) selection!.id = chosen.id;
+      }
       posed = true;
       stale = true;
     },

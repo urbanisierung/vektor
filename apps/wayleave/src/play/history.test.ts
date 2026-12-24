@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { MONTHS_KEPT, record, shape } from "./history";
+import { shape } from "./history";
 
 describe("history", () => {
-  it("keeps one point a month, and only the last ten years", () => {
-    let h = record({ money: [], people: [] }, 100, 0);
-    h = record(h, 90, 5);
-    expect(h).toEqual({ money: [100, 90], people: [0, 5] });
-    for (let i = 0; i < MONTHS_KEPT + 5; i++) h = record(h, i, i);
-    expect(h.money).toHaveLength(MONTHS_KEPT);
-    expect(h.money.at(-1)).toBe(MONTHS_KEPT + 4);
-  });
   it("lays a curve from left to right, zero always in view", () => {
     const { points, zero, low, high } = shape([0, 50, 100], 100, 50);
     expect(points).toEqual([

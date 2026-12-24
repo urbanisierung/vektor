@@ -14,6 +14,11 @@ const ONE_WAY = 1;
 const PAVEMENT = 2;
 const MANHATTAN = 4;
 const EUROPE = 8;
+const RAISED = 16;
+const KERB_STARTS = 256;
+const KERB_ENDS = 512;
+/** Beyond the crossing road's kerb: the round corner, 4 m, and a little more. */
+const CORNER = 4.5 * UNIT;
 const TENNIS = 1;
 const BASKETBALL = 2;
 const FOOTBALL = 3;
@@ -335,6 +340,44 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
     if (town && (road.kind === 5 || road.kind === 6)) return 40;
     return width[road.index]!;
   };
+  /** Pavements that are higher than the street, see `StreetTileDesc.kerbs`: not where corners are, which stay flat. */
+  const kerbs: number[] = [];
+  const raise = (
+    road: Road,
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    along: number,
+    total: number,
+    atStart: number,
+    atEnd: number,
+  ): void => {
+    const own = extra![road.index]!;
+    if (!(flagsOf(road, false) & PAVEMENT) || own & Extra.ring) return;
+    const whole = Math.hypot(bx - ax, bz - az);
+    const first = atStart ? atStart * 2 + CORNER : 0;
+    const last = atEnd ? total - atEnd * 2 - CORNER : total;
+    const from = Math.max(first - along, 0);
+    const to = Math.min(last - along, whole);
+    if (to - from < UNIT) return;
+    const parts = Math.ceil((to - from) / (6 * UNIT));
+    const at = (i: number) => {
+      const t = (from + ((to - from) * i) / parts) / whole;
+      return pack(Math.round(ax + (bx - ax) * t), Math.round(az + (bz - az) * t));
+    };
+    for (let i = 0; i < parts; i++)
+      kerbs.push(
+        at(i),
+        at(i + 1),
+        Math.min(65535, Math.round(along + from + ((to - from) * i) / parts)),
+        (width[road.index]! | (road.kind << 8)) >>> 0,
+        (flagsOf(road, false) | RAISED) << 16,
+        (own & Extra.kind) |
+          (i === 0 && atStart && from > 0 ? KERB_STARTS : 0) |
+          (i === parts - 1 && atEnd && to < whole ? KERB_ENDS : 0),
+      );
+  };
   const flagsOf = (road: Road, town: boolean) => {
     const { kind } = road;
     return (
@@ -519,6 +562,7 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
               extra ? (ends | (extra[road.index]! & (Extra.kind | Extra.ring))) >>> 0 : 0,
             );
             cells.push(cellAt(ax, az, bx, bz));
+            if (extra && !path) raise(road, ax, az, bx, bz, along + from, total, atStart, atEnd);
           },
         );
         along += Math.hypot(
@@ -534,7 +578,7 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
   const roadCells = new Uint32Array((CELLS * CELLS + 1) * 2);
   sort(paths, pathCells, 6, words, roadCells.subarray(0, CELLS * CELLS + 1), 0);
   sort(cars, carCells, 6, words, roadCells.subarray(CELLS * CELLS + 1), count);
-  return { roads: words, paths: count, roadCells, widthAt, flagsOf, manhattan };
+  return { roads: words, paths: count, roadCells, kerbs, widthAt, flagsOf, manhattan };
 }
 
 // --- the raster of areas, 2 m a sample ---
@@ -951,6 +995,7 @@ export function buildGround(
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
     shores: wet ? buildShores(tile, areas, rasterise(tile, areas)) : new Uint32Array(0),
     decks: buildDecks(tile, roads, built),
+    ...(built.kerbs.length && { kerbs: new Uint32Array(built.kerbs) }),
     ...buildRoofs(tile, buildings),
   };
 }

@@ -59,7 +59,7 @@ struct Coat {
 
 // A bridge of a European town: all paint white.
 fn europe_top(p: vec2f, u: f32, v: f32, half: f32, kind: u32, t: vec3f) -> Coat {
-  var c = vec3f(0.99, 0.995, 1.0) * 0.07 * (0.8 + 0.3 * grains(p, 27.0, t.z) + 0.16 * grains(p, 2.1, t.z));
+  var c = vec3f(1.0, 0.985, 0.95) * 0.075 * (0.8 + 0.3 * grains(p, 27.0, t.z) + 0.16 * grains(p, 2.1, t.z));
   let a = abs(v);
   var white = 0.0;
   if kind < 3u && half > 5.0 {
@@ -69,7 +69,7 @@ fn europe_top(p: vec2f, u: f32, v: f32, half: f32, kind: u32, t: vec3f) -> Coat 
   } else if kind < 3u {
     white = within(a, half - 0.55, half - 0.35, t.y);
   } else if kind <= 6u && half > 7.0 {
-    white = within(a, 0.09, 0.2, t.y) + within(a, half * 0.5 - 0.06, half * 0.5 + 0.06, t.y) * lines(u, 9.0, 3.0, t.x);
+    white = within(a, 0.09, 0.2, t.y) + within(a, select(3.5, 6.5, half > 9.0), select(3.62, 6.62, half > 9.0), t.y) * lines(u, 9.0, 3.0, t.x);
   } else if kind <= 6u && half > 3.25 {
     white = within(a, -1.0, 0.06, t.y) * lines(u, 9.0, 3.0, t.x);
   }
@@ -162,6 +162,17 @@ fn surface(in: Varying) -> Surface {
     coat = europe_top(in.world.xz, u, v, width * 0.5, kind, t);
   } else if part == DECK && top && !rail {
     coat = asphalt_top(in.world.xz, u, v, width * 0.5, kind, t);
+  } else if (part == PARAPET && europe && !rail) || part == PAVED {
+    // The pavement: flags behind a kerb.
+    coat = concrete(in.world, u, dy, upright, t);
+    if top {
+      let d = abs(v) - width * 0.5;
+      let row = floor(d / 0.4);
+      let joint = max(lines(d, 0.4, 0.015, t.y), lines(u + 0.3 * row, 0.6, 0.015, t.x));
+      let own = mix(hash2(vec2i(vec2f(floor((u + 0.3 * row) / 0.6), row))), 0.5, smoothstep(0.1, 0.3, t.z));
+      let c = 0.23 * (0.9 + 0.2 * own + 0.3 * (grains(in.world.xz, 8.0, t.z) - 0.5)) * (1.0 - 0.3 * joint);
+      coat.base = mix(vec3f(0.99, 0.985, 0.96) * c, vec3f(0.34, 0.33, 0.31), within(d, -1.0, 0.18, t.y));
+    }
   } else if part == DECK && top {
     // Sleepers over the dark of the open structure, two rails.
     let bed = within(abs(v), -1.0, 1.3, t.y);

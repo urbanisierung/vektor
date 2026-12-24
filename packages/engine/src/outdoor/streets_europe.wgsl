@@ -78,22 +78,73 @@ fn flags_of_stone(p: vec2f) -> vec3f {
   let c = 0.23 * (0.9 + 0.2 * own + 0.3 * (grains(p, 8.0) - 0.5) + 0.1 * (grains(p, 0.7) - 0.5));
   return vec3f(0.99, 0.985, 0.96) * c * (1.0 - 0.3 * joint);
 }
-// Dark, mended here and there; `q` is along and across the way.
+// How old a street's cover is, 0..1.
+fn age_of(seed: u32) -> f32 {
+  return hash2(vec2i(i32(seed), 77));
+}
+// Dark when new, grey and cracked when old, mended here and there; `q` is along and across the way.
 fn tarmac(p: vec2f, q: vec2f, seed: u32) -> vec3f {
-  var c = 0.07 * (0.8 + 0.3 * grains(p, 27.0) + 0.16 * grains(p, 2.1));
+  let age = age_of(seed);
+  var c = mix(0.052, 0.098, age) * (0.74 + 0.34 * grains(p, 27.0) + 0.2 * grains(p, 2.1));
   if spot.texel < 1.5 {
     let seen = 1.0 - smoothstep(0.5, 1.5, spot.texel);
-    let cell = vec2i(vec2f(floor(q.x / 9.0), floor(q.y / 2.9 + 0.5)));
-    let pick = hash2(cell + vec2i(i32(seed), 5));
-    if pick > 0.86 {
-      let inside = within(fract(q.x / 9.0) * 9.0, 0.8, 1.0 + 50.0 * (pick - 0.86));
-      c *= 1.0 + seen * inside * select(-0.22, 0.2, pick > 0.95);
+    let id = i32(seed);
+    // Squares cut out and filled again, darker than what is around them.
+    let cell = vec2i(vec2f(floor(q.x / 11.0), floor(q.y / 2.9 + 0.5)));
+    let pick = hash2(cell + vec2i(id, 5));
+    if pick > 0.97 - 0.2 * age {
+      let long = 1.4 + 6.0 * hash2(cell + vec2i(id, 6));
+      let y = (fract(q.y / 2.9 + 0.5) - 0.5) * 2.9;
+      let x = fract(q.x / 11.0) * 11.0 - 0.8;
+      let wide = 0.7 + 0.6 * hash2(cell + vec2i(id, 7));
+      let inside = within(x, 0.0, long) * within(y, -wide, wide);
+      let seam = inside - within(x, 0.05, long - 0.05) * within(y, 0.05 - wide, wide - 0.05);
+      c *= mix(1.0, select(0.72, 1.18, pick > 0.985), inside * seen) * (1.0 - 0.4 * seam * seen);
+    }
+    // Where a pipe was laid: a narrow strip along the way.
+    let reach = vec2i(i32(floor(q.x / 47.0)), id);
+    if hash2(reach + vec2i(3, 1)) > 0.62 {
+      let begin = 47.0 * 0.4 * hash2(reach + vec2i(5, 1));
+      let middle = 4.0 * (hash2(vec2i(id, 9)) - 0.5);
+      let strip = within(fract(q.x / 47.0) * 47.0, begin, begin + 24.0) * within(q.y, middle - 0.42, middle + 0.42);
+      c *= 1.0 - 0.24 * strip * seen;
     }
     // Joints of the paver.
     c *= 1.0 - 0.22 * seen * lines(q.y + 0.05, 2.9, 0.04);
-    c *= 0.93 + 0.14 * mix(0.5, hash2(vec2i(floor(p * 14.0))), 1.0 - smoothstep(0.03, 0.09, spot.texel));
+    c *= 0.92 + 0.16 * mix(0.5, hash2(vec2i(floor(p * 14.0))), 1.0 - smoothstep(0.03, 0.09, spot.texel));
   }
-  return vec3f(0.99, 0.995, 1.0) * c;
+  if spot.texel < 0.3 && age > 0.35 {
+    // Cracks run where a slow noise crosses its middle; some were closed with tar.
+    let bent = p + 1.1 * vec2f(noise(p * 0.8), noise(p * 0.8 + 9.0));
+    let where_old = smoothstep(0.42, 0.62, noise(p * 0.07 + 3.0)) * smoothstep(0.35, 0.8, age);
+    let fine = 1.0 - smoothstep(0.0, 0.012 + 0.03 * spot.texel, abs(noise(bent * 0.33) - 0.5));
+    let sealed = 1.0 - smoothstep(0.018, 0.026 + 0.05 * spot.texel, abs(noise(bent.yx * 0.17 + 21.0) - 0.5));
+    let fades = 1.0 - smoothstep(0.12, 0.3, spot.texel);
+    c *= 1.0 - fades * where_old * max(0.5 * fine, 0.6 * sealed);
+  }
+  return vec3f(1.0, 0.985, 0.95) * c;
+}
+struct Iron {
+  color: vec3f,
+  there: f32,
+}
+// Covers of the sewers in the lanes, and gratings at the kerb where the rain goes.
+fn irons(q: vec2f, half: f32, seed: u32) -> Iron {
+  if spot.texel > 0.35 {
+    return Iron(vec3f(0.0), 0.0);
+  }
+  let seen = 1.0 - smoothstep(0.2, 0.35, spot.texel);
+  let cell = i32(floor(q.x / 31.0));
+  let own = vec2f(hash2(vec2i(cell, i32(seed))), hash2(vec2i(i32(seed), cell + 400)));
+  let o = vec2f(fract(q.x / 31.0) * 31.0 - 5.0 - 20.0 * own.x, q.y - (own.y - 0.5) * half * 1.1);
+  let d = length(o);
+  let lid = within(d, -1.0, 0.36);
+  let rim = ring(d, 0.33, 0.035) + 0.6 * lines(o.x, 0.11, 0.04) * within(d, -1.0, 0.28);
+  let g = vec2f(fract(q.x / 23.0) * 23.0 - 11.0, half - 0.24 - abs(q.y));
+  let grate = within(g.x, -0.26, 0.26) * within(g.y, -0.2, 0.2);
+  let slots = lines(g.x, 0.09, 0.045) * within(g.y, -0.15, 0.15);
+  let c = mix(vec3f(0.085, 0.078, 0.07) * (1.0 - 0.6 * rim), vec3f(0.075, 0.07, 0.065) * (1.0 - 0.9 * slots), step(lid, grate));
+  return Iron(c, max(lid, grate) * seen);
 }
 fn planted(p: vec2f) -> vec3f {
   return lawn(p) * vec3f(0.95, 1.05, 0.9);
@@ -156,8 +207,7 @@ fn europe_road(in: Line, road: Road) -> Paint {
   var fillet = 0.0;
   var curb = 0.0;
   let r = corner_of(kind);
-  // A boulevard's kerb lies inside its width: the strip with the trees belongs to the pavement.
-  let rim = select(half, 9.7, kind == BOULEVARD);
+  let rim = half;
   for (var side = 0; side < 2; side++) {
     let back = select(road.end, road.start, side == 0);
     let arm = select(select(way.end_left, way.end_right, right), select(way.start_left, way.start_right, right), side == 0);
@@ -190,12 +240,19 @@ fn europe_road(in: Line, road: Road) -> Paint {
   let inside = within(a, -1.0, half);
   // Polished and dark where wheels run.
   if spot.texel < 0.8 && kind != LANE && kind != TRAM {
-    let lane = select(3.5, half, half < 5.0);
-    let bed = select(select(0.0, 0.75, kind == AVENUE), 3.5, kind == BOULEVARD);
+    let lane = select(select(3.0, 3.5, kind == HIGHWAY), min(half, 3.8), half < 6.5);
+    let bed = select(select(0.0, 0.6, kind == AVENUE), 3.5, kind == BOULEVARD);
     let from_middle = select(bed, 1.35, kind == HIGHWAY);
     let q = (fract(max(a - from_middle, 0.0) / lane) - 0.5) * lane;
     let track = exp(-pow((abs(q) - 0.8) * 3.0, 2.0));
     c *= 1.0 - 0.13 * track * grains(p, 5.0) * 2.0 * (1.0 - smoothstep(0.3, 0.8, spot.texel));
+  }
+
+  // Oil and rubber where everybody waits.
+  if spot.texel < 1.0 {
+    let waits = max(select(0.0, 1.0 - smoothstep(4.0, 26.0, u - road.start), way.start >= 1u && road.start > 0.0 && v < 0.0),
+      select(0.0, 1.0 - smoothstep(4.0, 26.0, road.to_end - road.end), way.end >= 1u && road.end > 0.0 && v > 0.0));
+    c *= 1.0 - 0.3 * waits * smoothstep(0.3, 0.7, grains(p, 1.6)) * exp(-pow((abs(a - 0.5 * min(half, 7.0)) - 0.2) * 0.9, 2.0));
   }
 
   switch kind {
@@ -212,6 +269,7 @@ fn europe_road(in: Line, road: Road) -> Paint {
         c = mix(c, mix(planted(p), KERB, within(a, 0.6, 0.75)), bed);
         soft = bed;
       }
+      c = mix(c, setts(p) * 0.85, within(a, 6.45, half) * mid);
     }
     case HIGHWAY: {
       let shoulder = within(a, half - 2.3, half);
@@ -245,12 +303,7 @@ fn europe_road(in: Line, road: Road) -> Paint {
       track = mix(track, KERB, within(a, 3.3, 3.5));
       c = mix(c, track, bed);
       soft = select(0.2, 0.9, grass) * bed;
-      // Bays, and a strip of stone with the street's trees.
-      c = mix(c, setts(p) * 0.85, within(a, 7.4, 9.7) * mid);
-      var side = flags_of_stone(p);
-      side = mix(side, vec3f(0.06, 0.048, 0.032), lines(u, 10.0, 1.4) * within(a, 10.2, 11.6));
-      side = mix(side, KERB, within(a, 9.7, 9.85));
-      c = mix(c, side, within(a, 9.7, half) * (1.0 - fillet) * within(u, road.start, 1e6) * within(road.to_end, road.end, 1e6));
+      c = mix(c, setts(p) * 0.85, within(a, 9.7, half) * mid);
       let steel = max(rails(v, 1.6), rails(v, -1.6));
       c = mix(c, vec3f(0.3, 0.29, 0.28), steel);
       rough = mix(rough, 0.35, steel);
@@ -265,9 +318,14 @@ fn europe_road(in: Line, road: Road) -> Paint {
     default: {}
   }
   // A gutter of three rows of stones.
-  if paved && kind != LANE && kind != BOULEVARD && open {
+  if paved && kind != LANE && open {
     let gutter = within(a, half - 0.3, half) * (1.0 - fillet);
     c = mix(c, setts(p.yx) * 1.2, gutter * inside);
+  }
+  if paved && kind != LANE && soft < 0.1 {
+    let iron = irons(along, rim, road.seed);
+    c = mix(c, iron.color, iron.there);
+    rough = mix(rough, 0.55, iron.there);
   }
   if curb > 0.0 && a > rim - 0.05 {
     c = mix(c, KERB, curb);
@@ -285,6 +343,11 @@ fn arrow(x: f32, y: f32, turn: f32) -> f32 {
   let head = 0.45 * saturate(1.0 - (s - 0.45) / 0.55);
   return within(x, 0.0, 1.7) * within(s, -0.09, 0.09) + within(x, 1.52, 1.7) * within(s, -0.09, 0.45)
     + within(s, 0.45, 1.0) * within(x, 1.61 - head, 1.61 + head);
+}
+
+// Boxes for parked cars beside the kerb.
+fn bays(u: f32, a: f32, inner: f32, outer: f32) -> f32 {
+  return within(a, inner - 0.1, inner) * lines(u, 2.0, 1.0) + lines(u, 6.0, 0.1) * within(a, inner, outer);
 }
 
 fn europe_marks(in: Line, road: Road) -> Paint {
@@ -329,14 +392,13 @@ fn europe_marks(in: Line, road: Road) -> Paint {
       } else {
         white = within(a, 0.95, 1.07);
       }
-      let lane = (half - 0.3 - inner) * 0.5;
-      white += within(a, inner + lane - 0.06, inner + lane + 0.06) * dash;
+      outer = 6.45;
+      white += within(a, 3.5, 3.62) * dash + bays(u, a, outer, half);
     }
     case BOULEVARD: {
       inner = 3.5;
-      outer = 7.4;
-      white = within(a, 3.7, 3.82) + within(a, 7.3, 7.4) * lines(u, 2.0, 1.0)
-        + lines(u, 6.0, 0.1) * within(a, 7.4, 9.7);
+      outer = 9.7;
+      white = within(a, 3.7, 3.82) + within(a, 6.5, 6.62) * dash + bays(u, a, outer, half);
     }
     case HIGHWAY: {
       inner = 1.1;
@@ -390,17 +452,13 @@ fn europe_marks(in: Line, road: Road) -> Paint {
         for (var k = 0; k < 2; k++) {
           // Painted to be read by who drives towards the junction.
           let t = select(15.0, 35.0, k == 1) - x;
-          if kind == AVENUE {
-            let wide = (half - 0.3 - inner) * 0.5;
-            let l = y - inner - 0.5 * wide;
-            let r = y - inner - 1.5 * wide;
-            let turns_left = select(way.end_left, way.start_right, at_start);
-            let turns_right = select(way.end_right, way.start_left, at_start);
-            white += select(arrow(t, l, 0.0), arrow(t, l, -1.0), turns_left);
-            white += arrow(t, r, 0.0) + select(0.0, arrow(t, r, 1.0), turns_right);
-          } else {
-            white += arrow(t, y - 5.5, 0.0);
-          }
+          let near = select(5.0, 2.1, kind == AVENUE);
+          let l = y - near;
+          let r = y - near - 3.0;
+          let turns_left = select(way.end_left, way.start_right, at_start);
+          let turns_right = select(way.end_right, way.start_left, at_start);
+          white += select(arrow(t, l, 0.0), arrow(t, l, -1.0), turns_left);
+          white += arrow(t, r, 0.0) + select(0.0, arrow(t, r, 1.0), turns_right);
         }
       }
     }

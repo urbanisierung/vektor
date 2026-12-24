@@ -27,6 +27,7 @@ import {
   parkedKind,
   follow,
   hash,
+  KERB,
   OVER,
   PROFILES,
   roadRecords,
@@ -295,7 +296,7 @@ export function createTraffic(
         const [cx, cz] = side > 0 ? [place.x, place.z] : [2 * x - place.x, 2 * z - place.z];
         const heading = Math.atan2(place.dz * side, place.dx * side);
         const [dx, dz] = [place.dx * side, place.dz * side];
-        const y = height(cx, cz) + OVER;
+        const y = height(cx, cz) + OVER + KERB;
         out.thing(Thing.shelter, [cx - dz * 0.7, y, cz + dx * 0.7], 0.5, heading);
         for (let i = 0; i < waiting; i++) {
           const [along, over] = [(hash(cx, cz, i) - 0.5) * 7, (hash(cz, cx, i) - 0.4) * 1.1];

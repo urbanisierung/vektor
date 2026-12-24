@@ -43,6 +43,7 @@ scope.addEventListener("message", ({ data }) => {
       ground;
     for (const a of [areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops, roofs])
       transfer.push(a.buffer);
+    if (ground.kerbs) transfer.push(ground.kerbs.buffer);
   }
   scope.postMessage(delivery, transfer);
 });
