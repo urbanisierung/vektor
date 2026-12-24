@@ -89,6 +89,93 @@
   color: inherit;
   font-size: 0.75em;
 }
+.hd-menu:focus {
+  outline: none;
+}
+/* By thumb: the panel takes the height there is, and only the tab's content scrolls. */
+@media (pointer: coarse) and (hover: none) {
+  .hd-menu {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    overscroll-behavior: contain;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .hd-panel {
+    height: 100%;
+    gap: 8px;
+    padding: 8px;
+  }
+  .hd-panel nav,
+  .hd-panel footer {
+    gap: 8px;
+  }
+  .hd-panel nav {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .hd-panel nav button {
+    flex-shrink: 0;
+  }
+  .hd-panel section {
+    flex: 1;
+    height: auto;
+    gap: 8px;
+    overscroll-behavior: contain;
+  }
+  .hd-panel footer button {
+    flex: 1;
+  }
+  .hd-menu button,
+  .hd-menu select {
+    min-height: max(44px, 2.4em);
+  }
+  .hd-menu select,
+  .hd-menu input {
+    font-size: max(16px, 1em);
+  }
+  .hd-menu label {
+    flex-wrap: wrap;
+    min-height: 44px;
+  }
+  .hd-menu label > span {
+    flex-basis: 8em;
+  }
+  .hd-menu input[type="range"] {
+    flex: 1 1 8em;
+    min-height: 44px;
+    margin: 0;
+    touch-action: pan-y;
+  }
+  .hd-menu input[type="checkbox"] {
+    width: 28px;
+    height: 28px;
+    margin: 8px;
+  }
+  .hd-menu a {
+    font-size: 12px;
+  }
+  /* Menu and map have their own. */
+  .in-menu .hd-credit {
+    visibility: hidden;
+  }
+}
+/* A phone on its side: the tabs stand in a column, so that the panel has the height. */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) {
+  .hd-panel {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto auto / auto minmax(0, 1fr);
+    width: min(44em, 100%);
+  }
+  .hd-panel nav {
+    grid-area: 1 / 1 / 4 / 2;
+    flex-direction: column;
+  }
+  .hd-panel > :not(nav) {
+    grid-column: 2;
+  }
+}
 /* The thumbs' controls are not there while the menu or the map is. */
 .in-menu .touchpad,
 .in-menu .hd-hud {

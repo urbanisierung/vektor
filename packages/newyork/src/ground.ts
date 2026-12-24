@@ -3,7 +3,7 @@ import type { StreetTileDesc } from "@vektor/engine";
 import earcut from "earcut";
 import { withBeach } from "./beach";
 import { MODELLED } from "./modelled";
-import { Area, cornerOf, type Place, type Rings, TILE, type Tile, UNIT } from "./tile";
+import { Area, cornerOf, Extra, type Place, type Rings, TILE, type Tile, UNIT } from "./tile";
 
 // STREET_CELLS and STREET_TOPS of the engine; importing them would pull it into the worker.
 const CELLS = 8;
@@ -13,6 +13,7 @@ const ROOFS = 128;
 const ONE_WAY = 1;
 const PAVEMENT = 2;
 const MANHATTAN = 4;
+const EUROPE = 8;
 const TENNIS = 1;
 const BASKETBALL = 2;
 const FOOTBALL = 3;
@@ -304,8 +305,30 @@ function onGround(tile: Tile, roads: Road[]): Road[] {
 }
 
 function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads: Road[]) {
-  const { points, width, way, seed } = tile.roads;
+  const { points, width, way, seed, sizes, extra } = tile.roads;
   const manhattan = (x: number, z: number) => !made && onManhattan(ox + x / UNIT, oz + z / UNIT);
+  const firsts = new Int32Array(sizes.length + 1);
+  for (let r = 0; r < sizes.length; r++) firsts[r + 1] = firsts[r]! + sizes[r]!;
+  const kindIn = (road: Road) => (extra ? extra[road.index]! & Extra.kind : 0);
+  /**
+   * What waits where a stretch leaves a road at `point`, as seen along the stretch: code, left, right and metres to
+   * keep clear (halves). `leads`: the stretch starts there, else it ends there. Nothing where the road goes on.
+   */
+  const waiting = (road: Road, point: number, leads: boolean) => {
+    const e = extra![road.index]!;
+    const atFirst = point === firsts[road.index];
+    if (!atFirst && point !== firsts[road.index + 1]! - 1) return [0, false, false, 0] as const;
+    // Turned: the road's start is the stretch's end, or its end the start.
+    const turned = atFirst !== leads;
+    const left = (e & (atFirst ? Extra.startLeft : Extra.endLeft)) !== 0;
+    const right = (e & (atFirst ? Extra.startRight : Extra.endRight)) !== 0;
+    return [
+      (e >>> (atFirst ? Extra.start : Extra.end)) & 3,
+      turned ? right : left,
+      turned ? left : right,
+      (e >>> (atFirst ? Extra.startBack : Extra.endBack)) & 127,
+    ] as const;
+  };
   /** Quarter metres. */
   const widthAt = (road: Road, town: boolean) => {
     if (town && (road.kind === 3 || road.kind === 4)) return 72;
@@ -317,7 +340,8 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
     return (
       (way[road.index] ? ONE_WAY : 0) |
       (kind >= 3 && kind <= 6 ? PAVEMENT : 0) |
-      (town ? MANHATTAN : 0)
+      (town ? MANHATTAN : 0) |
+      (extra ? EUROPE : 0)
     );
   };
   const key = (i: number) => pack(points[i * 2]!, points[i * 2 + 1]!);
@@ -370,6 +394,7 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
     const one = Boolean(way[run.road.index]);
     return ending.get(key(end))!.find((o) => {
       if (o.road === run.road || o.road.kind !== kind) return false;
+      if (kindIn(o.road) !== kindIn(run.road)) return false;
       if (Boolean(way[o.road.index]) !== one) return false;
       // One-way roads go on from the last point of one to the first of the next.
       if (!one) return true;
@@ -440,12 +465,31 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
         );
     const a = chain[0]!;
     const z = chain[chain.length - 1]!;
-    const atStart = a.back
-      ? setback(a.run.road, a.run.to, a.run.to - 1)
-      : setback(a.run.road, a.run.from, a.run.from + 1);
-    const atEnd = z.back
-      ? setback(z.run.road, z.run.from, z.run.from + 1)
-      : setback(z.run.road, z.run.to, z.run.to - 1);
+    let atStart: number;
+    let atEnd: number;
+    /** The sixth word, without the kind. */
+    let ends = 0;
+    if (extra) {
+      const first = waiting(a.run.road, a.back ? a.run.to : a.run.from, true);
+      const last = waiting(z.run.road, z.back ? z.run.from : z.run.to, false);
+      // Half metres are two quarters.
+      atStart = Math.min(255, first[3] * 2);
+      atEnd = Math.min(255, last[3] * 2);
+      ends =
+        (first[0] << Extra.start) |
+        (last[0] << Extra.end) |
+        (first[1] ? Extra.startLeft : 0) |
+        (first[2] ? Extra.startRight : 0) |
+        (last[1] ? Extra.endLeft : 0) |
+        (last[2] ? Extra.endRight : 0);
+    } else {
+      atStart = a.back
+        ? setback(a.run.road, a.run.to, a.run.to - 1)
+        : setback(a.run.road, a.run.from, a.run.from + 1);
+      atEnd = z.back
+        ? setback(z.run.road, z.run.from, z.run.from + 1)
+        : setback(z.run.road, z.run.to, z.run.to - 1);
+    }
     const total = Math.min(65535, Math.round(length));
 
     let along = 0;
@@ -472,7 +516,7 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
               (Math.min(65535, Math.round(along + from)) | (total << 16)) >>> 0,
               (widthAt(road, town) | (road.kind << 8) | (atStart << 16) | (atEnd << 24)) >>> 0,
               ((seed?.[road.index] ?? hash(road.index)) | (flagsOf(road, town) << 16)) >>> 0,
-              0,
+              extra ? (ends | (extra[road.index]! & (Extra.kind | Extra.ring))) >>> 0 : 0,
             );
             cells.push(cellAt(ax, az, bx, bz));
           },
@@ -721,12 +765,14 @@ function homePlate(ring: Point[]) {
 /** How far `v` is from a whole number of `unit`s. */
 const near = (v: number, unit: number) => Math.abs(v - Math.round(v / unit) * unit);
 
-function buildFields(tile: Tile, at: Starts): Uint32Array<ArrayBuffer> {
+function buildFields(tile: Tile, at: Starts, town: boolean): Uint32Array<ArrayBuffer> {
   const { areas } = tile;
   const words: number[] = [];
   for (let p = 0; p < areas.rings.length; p++) {
     const kind = areas.kind[p]!;
-    if (kind !== Area.pitch && kind !== Area.paved && kind < Area.parking) continue;
+    // The map does not say what is played where, a town does.
+    const said = kind >= Area.parking && kind <= Area.basketball;
+    if (!said && (town || (kind !== Area.pitch && kind !== Area.paved))) continue;
     const first = at.point[p]!;
     const size = areas.sizes[at.ring[p]!]!;
     const ring: Point[] = [];
@@ -899,7 +945,7 @@ export function buildGround(
     roads: built.roads,
     paths: built.paths,
     roadCells: built.roadCells,
-    fields: whole ? buildFields(tile, areas) : new Uint32Array(0),
+    fields: whole ? buildFields(tile, areas, Boolean(place)) : new Uint32Array(0),
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),

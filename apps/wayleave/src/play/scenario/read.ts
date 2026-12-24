@@ -96,7 +96,7 @@ export function readKit({ words }: Answer) {
 /** `Story::locks` in three words: roads from bit 0, zones from 8, taxes 16, the catalogue from 64. */
 export function isLocked(locks: readonly [number, number, number], tool: Tool): boolean {
   const bit =
-    tool.do === "road"
+    tool.do === "road" || tool.do === "upgrade"
       ? tool.kind
       : tool.do === "zone"
         ? 8 + tool.zone

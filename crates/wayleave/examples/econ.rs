@@ -38,25 +38,31 @@ fn main() {
 
 fn game(map: u32, skill: Skill, years: u32, tax: Option<f32>) -> String {
     let mut mayor = Mayor::found(map, skill);
+    mayor.fixed = tax;
     let mut out = format!(
         "map {map}, {skill:?}\n year people   jobs   money income expense happy air idle% crime value school dark houses/flats/shops/offices/industry wishes, levels\n"
     );
-    let (mut worst, mut steps, mut took) = (0.0_f64, 0_u32, 0.0_f64);
+    let (mut worst, mut steps, mut took) = ((0.0_f64, 0), 0_u32, 0.0_f64);
     let mut people = [0; 2];
+    // The least money of the first ten minutes at speed 2.
+    let mut least = f32::MAX;
     for month in 0..years * 12 {
-        if let Some(tax) = tax {
-            mayor.city.state.economy.tax = [0.0, tax, tax, tax, tax, tax];
-        }
         for tick in 0..MONTH {
             let start = std::time::Instant::now();
             mayor.city.step();
             let t = start.elapsed().as_secs_f64() * 1000.0;
-            (worst, took, steps) = (worst.max(t), took + t, steps + 1);
+            if t > worst.0 {
+                worst = (t, mayor.city.state.tick % DAY);
+            }
+            (took, steps) = (took + t, steps + 1);
             if tick % (mayor.every() * DAY) == 0 {
                 mayor.work();
             }
         }
         let e = &mayor.city.state.economy;
+        if month < 60 {
+            least = least.min(e.money);
+        }
         // 25 minutes and three hours at speed 2.
         for (k, at) in [150, 1080].into_iter().enumerate() {
             if month == at {
@@ -74,8 +80,8 @@ fn game(map: u32, skill: Skill, years: u32, tax: Option<f32>) -> String {
                     .count()
             });
             let levels: Vec<usize> = levels.collect();
-            out += &format!(
-                "{:5.1} {:6} {:6} {:7.0} {:6.0} {:6.0} {:5.0} {:4.0} {:5.1} {:5.1} {:5.0} {:5.0} {:5} {:.1?} {levels:?} loans {} fill {:.1?}\n",
+            println!(
+                "{map:2} {skill:?} {:5.1} {:6} {:6} {:7.0} {:6.0} {:6.0} {:5.0} {:4.0} {:5.1} {:5.1} {:5.0} {:5.0} {:5} {:.1?} {levels:?} loans {} fill {:.1?}",
                 f64::from(month + 1) / 12.0,
                 e.people,
                 e.jobs,
@@ -108,7 +114,7 @@ fn game(map: u32, skill: Skill, years: u32, tax: Option<f32>) -> String {
     let why: Vec<String> = why.iter().map(|(k, v)| format!("{k} {v:.0}")).collect();
     out += &format!("moods: {}\n", why.join(", "));
     out += &format!(
-        "after 12.5 years {}, after 90 years {}; a tick {:.3} ms, worst {:.2} ms; saved {} kB\n",
+        "least money in the first five years {least:.0}; people after 12.5 years {}, after 90 years {}; a tick {:.3} ms, worst {:.2?}; saved {} kB\n",
         people[0],
         people[1],
         took / f64::from(steps),

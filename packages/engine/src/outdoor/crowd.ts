@@ -3,8 +3,10 @@ import {
   type Camera,
   type Crowd,
   type CrowdDesc,
+  type CrowdLane,
+  type CrowdThing,
+  CROWD_KEEP,
   CROWD_RECORD_FLOATS,
-  CROWD_VERTEX_FLOATS,
   type CrowdPatch,
   type EngineContext,
   type Frame,
@@ -33,8 +35,8 @@ const ARGUMENT_WORDS = 5;
 const NONE = 0xffffffff;
 const TINTS = 8;
 const GROUP = 64;
-/** planes, eye and time, step and night. */
-const FRAME_FLOATS = 32;
+/** planes, eye and time, step, night, brakes, how many places are kept free, then those. */
+const FRAME_FLOATS = 32 + 4 * CROWD_KEEP;
 
 /** Writes the tints of one thing as words; returns how many. */
 function packTints(tints: readonly Rgb[], words: Uint32Array): number {
@@ -109,7 +111,42 @@ export function reachOf(
   return { day, night: Math.max(day, night) };
 }
 
+/** Metres within which brake lamps burn, as in crowd_place.wgsl. */
+const BRAKES_TO = 260;
+/** Marks the shapes that a thing may show somewhere between `near` and `far` metres from the camera. */
+export function markShapes(
+  used: Uint8Array,
+  { levels, lamp }: CrowdThing,
+  near: number,
+  far: number,
+  night: boolean,
+  brakes: boolean,
+): void {
+  let from = 0;
+  for (const { shape, to } of levels) {
+    if (near <= to && far >= from) used[shape] = 1;
+    from = to;
+  }
+  if (lamp && ((night && near <= lamp.to) || (brakes && near <= BRAKES_TO))) used[lamp.shape] = 1;
+}
+
+/** The things of some records, each once. */
+function thingsOf(lanes: readonly CrowdLane[], records: Float32Array): number[] {
+  const bits = new Uint32Array(records.buffer, records.byteOffset, records.length);
+  const found = new Set<number>();
+  for (let i = 7; i < bits.length; i += CROWD_RECORD_FLOATS) {
+    const id = (bits[i]! >>> 16) & 0xff;
+    if (bits[i]! >>> 24 === 0) for (const { thing } of lanes[id]!.things) found.add(thing);
+    else found.add(id);
+  }
+  return [...found];
+}
+
 interface Patch extends CrowdPatch {
+  /** What its records may show; for records that are written anew, those themselves. */
+  things: readonly number[];
+  written: Float32Array | null;
+  bits: Uint32Array | null;
   reach: { day: number; night: number };
   box: readonly number[];
   records: GPUBuffer;
@@ -118,24 +155,16 @@ interface Patch extends CrowdPatch {
 }
 
 interface Mesh {
-  vertices: GPUBuffer;
+  /** Its vertices, all instances and where its own begin. */
+  group: GPUBindGroup;
   indices: GPUBuffer;
   count: number;
   form: number;
   shadow: boolean;
-  offset: number;
 }
 
 const FORMS = ["solid", "lamp", "leaf", "foam"] as const;
 
-const attributes = (formats: GPUVertexFormat[], at: number): GPUVertexAttribute[] => {
-  let from = 0;
-  return formats.map((format, i) => {
-    const attribute = { format, offset: from, shaderLocation: at + i };
-    from += format === "uint32" ? 4 : format === "float32x3" ? 12 : 16;
-    return attribute;
-  });
-};
 export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, stats: Stats) {
   const { device } = ctx;
   const owned: GPUBuffer[] = [];
@@ -144,6 +173,15 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
     state: ReturnType<typeof create>;
     patches: Patch[];
     night: number;
+    clock: number | null;
+    /** What `clock` was in the last frame. */
+    last: number;
+    brakes: boolean;
+    things: readonly CrowdThing[];
+    /** Which shapes may be seen in this frame: only they are drawn. */
+    used: Uint8Array;
+    kept: Float32Array<ArrayBuffer>;
+    keeps: number;
   }[] = [];
 
   const upload = (label: string, usage: number, data: BufferSource): GPUBuffer => {
@@ -158,7 +196,7 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
 
   function create(desc: CrowdDesc) {
     const { COMPUTE, VERTEX } = GPUShaderStage;
-    const { STORAGE, UNIFORM, INDIRECT, VERTEX: AS_VERTEX, INDEX } = GPUBufferUsage;
+    const { STORAGE, UNIFORM, INDIRECT, INDEX } = GPUBufferUsage;
     const tables = packCrowd(desc);
     const frame = upload("frame", UNIFORM, new Float32Array(FRAME_FLOATS));
     const lanes = upload("lanes", STORAGE, tables.lanes);
@@ -172,21 +210,36 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
     const instances = device.createBuffer({
       label: "crowd instances",
       size: tables.instances * INSTANCE_BYTES,
-      usage: STORAGE | AS_VERTEX,
+      usage: STORAGE,
     });
     owned.push(frame, lanes, things, shapes, args, instances);
+    const meshLayout = device.createBindGroupLayout({
+      label: "crowd mesh",
+      entries: [
+        { binding: 0, visibility: VERTEX, buffer: { type: "read-only-storage" } },
+        { binding: 1, visibility: VERTEX, buffer: { type: "read-only-storage" } },
+        { binding: 2, visibility: VERTEX, buffer: {} },
+      ],
+    });
     let offset = 0;
     const meshes: Mesh[] = desc.shapes.map((s) => {
-      const vertices = upload("vertices", AS_VERTEX, s.vertices);
+      const vertices = upload("vertices", STORAGE, s.vertices);
       const indices = upload("indices", INDEX, s.indices);
-      owned.push(vertices, indices);
+      const first = upload("first instance", UNIFORM, new Uint32Array([offset]));
+      owned.push(vertices, indices, first);
       const mesh = {
-        vertices,
+        group: device.createBindGroup({
+          label: "crowd mesh",
+          layout: meshLayout,
+          entries: [vertices, instances, first].map((buffer, binding) => ({
+            binding,
+            resource: { buffer },
+          })),
+        }),
         indices,
         count: s.indices.length,
         form: FORMS.indexOf(s.form ?? "solid"),
         shadow: s.castsShadow ?? false,
-        offset: offset * INSTANCE_BYTES,
       };
       offset += s.capacity;
       return mesh;
@@ -217,17 +270,6 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
         compute: { module: place, entryPoint },
       });
 
-    const buffers: GPUVertexBufferLayout[] = [
-      {
-        arrayStride: CROWD_VERTEX_FLOATS * 4,
-        attributes: attributes(["float32x3", "float32x3", "uint32", "uint32"], 0),
-      },
-      {
-        arrayStride: INSTANCE_BYTES,
-        stepMode: "instance",
-        attributes: attributes(["float32x3", "uint32", "float32x4"], 4),
-      },
-    ];
     const painted = structOf(vertexShader, "MaterialData") + before(surfaceShader, "surface");
     const lit = opaqueShader.replace(/@vertex\s+fn vs\([\s\S]*?\n}\n/, "");
     const prepassModule = device.createShaderModule({
@@ -250,7 +292,9 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
         `struct SunView { x: vec4f, y: vec4f, depth: vec4f }
 @group(2) @binding(0) var<uniform> sun_view: SunView;
 @vertex
-fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
+fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> @builtin(position) vec4f {
+  let v = vertex_at(vertex);
+  let i = instance_at(instance);
   let p = vec4f(solid_position(v, i, 0.0), 1.0);
   return vec4f(dot(sun_view.x, p), dot(sun_view.y, p), min(dot(sun_view.depth, p), 1.0), 1.0);
 }`,
@@ -264,7 +308,7 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
         layout: device.createPipelineLayout({
           bindGroupLayouts: [
             ctx.globalsLayout,
-            noneLayout,
+            meshLayout,
             prepass ? noneLayout : scene.screenLayout,
             scene.materialLayout,
           ],
@@ -272,7 +316,6 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
         vertex: {
           module,
           entryPoint: form === 1 ? "vs_lamp" : "vs_crowd",
-          buffers,
           constants: { form },
         },
         fragment: {
@@ -293,9 +336,9 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
     const sun = device.createRenderPipeline({
       label: "crowd sun",
       layout: device.createPipelineLayout({
-        bindGroupLayouts: [noneLayout, noneLayout, viewLayout],
+        bindGroupLayouts: [noneLayout, meshLayout, viewLayout],
       }),
-      vertex: { module: sunModule, entryPoint: "vs", buffers },
+      vertex: { module: sunModule, entryPoint: "vs" },
       primitive: { cullMode: "none" },
       depthStencil: {
         format: "depth16unorm",
@@ -343,16 +386,15 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
   const desc: GPUComputePassDescriptor = { label: "crowd" };
 
   const draw = (
-    state: ReturnType<typeof create>,
+    { state, used }: (typeof crowds)[number],
     pass: GPURenderPassEncoder,
     pipelines: GPURenderPipeline[] | null,
   ): void => {
     for (let i = 0; i < state.meshes.length; i++) {
       const mesh = state.meshes[i]!;
-      if (!pipelines && !mesh.shadow) continue;
+      if (!used[i] || (!pipelines && !mesh.shadow)) continue;
       if (pipelines) pass.setPipeline(pipelines[mesh.form]!);
-      pass.setVertexBuffer(0, mesh.vertices);
-      pass.setVertexBuffer(1, state.instances, mesh.offset);
+      pass.setBindGroup(1, mesh.group);
       pass.setIndexBuffer(mesh.indices, "uint32");
       pass.drawIndexedIndirect(state.args, i * ARGUMENT_WORDS * 4);
       stats.drawCalls++;
@@ -369,25 +411,74 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
     return Math.sqrt(sum);
   };
 
+  /** Metres from the camera to the furthest corner of a box. */
+  const beyond = (box: readonly number[]): number => {
+    let sum = 0;
+    for (let c = 0; c < 3; c++) {
+      const d = Math.max(camera.position[c]! - box[c]!, box[c + 3]! - camera.position[c]!);
+      sum += d * d;
+    }
+    return Math.sqrt(sum);
+  };
+  /** As `seen` in crowd_place.wgsl. */
+  const seen = (x: number, y: number, z: number, radius: number): boolean => {
+    for (let i = 0; i < 24; i += 4)
+      if (planes[i]! * x + planes[i + 1]! * y + planes[i + 2]! * z + planes[i + 3]! < -radius)
+        return false;
+    return true;
+  };
+  /** Which shapes a patch in view may need. */
+  const mark = ({ things, used, night, brakes }: (typeof crowds)[number], patch: Patch): void => {
+    const dark = night > 0.02;
+    if (!patch.written) {
+      const [near, far] = [away(patch.box), beyond(patch.box)];
+      for (const id of patch.things) markShapes(used, things[id]!, near, far, dark, brakes);
+      return;
+    }
+    const at = patch.written;
+    const [ex, ey, ez] = camera.position as unknown as [number, number, number];
+    for (let i = 0; i < patch.count * CROWD_RECORD_FLOATS; i += CROWD_RECORD_FLOATS) {
+      const [x, y, z] = [at[i]!, at[i + 1]!, at[i + 2]!];
+      const thing = things[(patch.bits![i + 7]! >>> 16) & 0xff]!;
+      if (!seen(x, y, z, thing.levels[0]!.to > 8000 ? 250 : 30)) continue;
+      const far = Math.hypot(x - ex, y - ey, z - ez);
+      markShapes(used, thing, far, far, dark, brakes);
+    }
+  };
+
   const drawer: Drawer = {
     cull(frame: Frame, view: MainView) {
       frustumPlanes(planes, 0, view.viewProj);
       data.set(planes);
       data.set(camera.position, 24);
-      data[27] = frame.time;
-      data[28] = frame.dt;
       desc.timestampWrites = frame.timestamps("crowd").timestampWrites;
-      for (const { state, night } of crowds) {
-        data[29] = night;
+      for (const own of crowds) {
+        const { state, clock } = own;
+        data[27] = clock ?? frame.time;
+        data[28] = clock === null ? frame.dt : clock - own.last;
+        own.last = clock ?? 0;
+        data[29] = own.night;
+        data[30] = own.brakes ? 1 : 0;
+        data[31] = own.keeps;
+        if (own.keeps) data.set(own.kept, 32);
         device.queue.writeBuffer(state.frame, 0, data);
         device.queue.writeBuffer(state.args, 0, state.reset);
       }
       const pass = frame.encoder.beginComputePass(desc);
-      for (const { state, patches, night } of crowds) {
+      for (const own of crowds) {
+        const { state, patches, night } = own;
+        own.used.fill(0);
         pass.setPipeline(state.place);
         for (const patch of patches) {
           const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
-          if (!patch.visible || away(patch.box) > reach || !inside(planes, patch.box)) continue;
+          if (
+            !patch.visible ||
+            !patch.count ||
+            away(patch.box) > reach ||
+            !inside(planes, patch.box)
+          )
+            continue;
+          mark(own, patch);
           pass.setBindGroup(0, patch.group);
           pass.dispatchWorkgroups(Math.ceil(patch.count / GROUP));
         }
@@ -400,16 +491,14 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
       pass.end();
     },
     prepass(pass) {
-      for (const { state } of crowds) {
-        pass.setBindGroup(1, state.empty);
-        pass.setBindGroup(2, state.empty);
-        draw(state, pass, state.prepass);
+      for (const own of crowds) {
+        pass.setBindGroup(2, own.state.empty);
+        draw(own, pass, own.state.prepass);
       }
     },
     opaque(pass) {
-      for (const { state } of crowds) {
-        pass.setBindGroup(1, state.empty);
-        draw(state, pass, state.opaque);
+      for (const own of crowds) {
+        draw(own, pass, own.state.opaque);
       }
     },
     sun: {
@@ -433,13 +522,12 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
         }
       },
       draw(pass, view) {
-        for (const { state } of crowds) {
-          const own = state.views[view];
-          if (!own) continue;
-          pass.setPipeline(state.sun);
-          pass.setBindGroup(1, state.empty);
-          pass.setBindGroup(2, own.group);
-          draw(state, pass, null);
+        for (const own of crowds) {
+          const seenBy = own.state.views[view];
+          if (!seenBy) continue;
+          pass.setPipeline(own.state.sun);
+          pass.setBindGroup(2, seenBy.group);
+          draw(own, pass, null);
         }
       },
     },
@@ -448,7 +536,18 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
   return {
     add(wanted: CrowdDesc): Crowd {
       const made = create(wanted);
-      const own = { state: made, patches: [] as Patch[], night: 0 };
+      const own = {
+        state: made,
+        patches: [] as Patch[],
+        night: 0,
+        clock: null as number | null,
+        last: 0,
+        brakes: wanted.brakes ?? false,
+        things: wanted.things,
+        used: new Uint8Array(wanted.shapes.length),
+        kept: new Float32Array(4 * CROWD_KEEP),
+        keeps: 0,
+      };
       if (!crowds.length) scene.drawers.push(drawer);
       crowds.push(own);
       const { patches } = own;
@@ -458,6 +557,17 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
         },
         set night(value) {
           own.night = value;
+        },
+        get clock() {
+          return own.clock;
+        },
+        set clock(value) {
+          if (own.clock === null) own.last = value ?? 0;
+          own.clock = value;
+        },
+        keep(places, count) {
+          own.keeps = Math.min(count, CROWD_KEEP);
+          for (let i = 0; i < own.keeps * 4; i++) own.kept[i] = places[i]!;
         },
         tint(thing, tints) {
           const words = new Uint32Array(9);
@@ -471,9 +581,20 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
             visible: true,
             box: [...min, ...max],
             reach: reachOf(wanted.things, wanted.lanes, records),
+            things: thingsOf(wanted.lanes, records),
+            written: null,
+            bits: null,
             records: buffer,
             count,
             group: bind(made, buffer),
+            write(changed, now) {
+              patch.count = Math.min(now, count);
+              if (patch.written !== changed) {
+                patch.written = changed;
+                patch.bits = new Uint32Array(changed.buffer, changed.byteOffset, changed.length);
+              }
+              device.queue.writeBuffer(buffer, 0, changed, 0, patch.count * CROWD_RECORD_FLOATS);
+            },
             remove() {
               const at = patches.indexOf(patch);
               if (at < 0) return;

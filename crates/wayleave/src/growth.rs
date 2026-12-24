@@ -209,7 +209,7 @@ pub fn visit(b: &mut Building, view: &View, roads: &Roads, rng: &mut Rng) -> Vis
         if room > 0
             && mood > 36.0
             && wish > 0.0
-            && rng.share() < (0.25 + wish) * (mood - 28.0) / 60.0
+            && rng.share() < view.economy.known * (0.25 + wish) * (mood - 28.0) / 60.0
         {
             let n = (1 + rng.below(3 + b.homes as usize / 12) as u16).min(room);
             let level = f32::from(b.level);

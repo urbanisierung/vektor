@@ -1,6 +1,6 @@
 /** Everything around the flight, put together: controls, display, menu, map, sights and sound. */
 import type { Camera } from "@vektor/engine";
-import { createDevices } from "@vektor/engine";
+import { createDevices, isPhone } from "@vektor/engine";
 import {
   Aircraft,
   type City,
@@ -14,17 +14,18 @@ import {
 } from "@vektor/hudson-wasm";
 import type { Controls, Session, Sim } from "@vektor/shell";
 import { createSound } from "../sound/sound";
-import { heavens, type Weather } from "../weather";
+import { heavens, settle, turnTo, type Weather } from "../weather";
 import { createAir } from "./air";
 import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
+import { clearOf, keepFlight, readFlight } from "./flight";
 import { createHud } from "./hud";
 import { createMap } from "./map";
 import { createMenu } from "./menu";
 import { createProgress } from "./progress";
 import { saveSettings } from "./settings";
 import { nearSight, SIGHTS } from "./sights";
-import { createOutcome, hourFor } from "./tasks";
+import { createOutcome, hourFor, TASK_TEXTS } from "./tasks";
 import { createTouch, touch } from "./touch";
 
 /** By `Aircraft`. */
@@ -42,7 +43,10 @@ export interface PlayHost {
 
 export function createPlay({ root, sim, session, weather, settings, city, camera }: PlayHost) {
   const controls = createControls(createDevices(), settings);
-  createTouch(root, settings);
+  const pad = createTouch(root, settings, {
+    hide: () => hud.toggle(),
+    note: (text) => hud.note(text),
+  });
   const sound = createSound();
   const progress = createProgress();
   const coarse = matchMedia("(pointer: coarse)").matches;
@@ -99,9 +103,13 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     hud.hints.menu();
     menu.open();
   };
+  /** A task that the lost page was in; said once one flies again. */
+  let stopped = "";
   const resume = (): void => {
     menu.close();
     pause(false);
+    if (stopped) hud.note(stopped);
+    stopped = "";
   };
   const openMap = (): void => {
     fromMenu = menu.isOpen;
@@ -194,6 +202,60 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     else return;
     e.preventDefault();
   });
+  // A phone may drop a hidden page: pause and keep what there is. Desktops fly on as before.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || !(touch.active || isPhone())) return;
+    pad.away();
+    saveSettings(settings);
+    if (!menu.isOpen && !map.isOpen) openMenu();
+  });
+  // iOS drops pages and takes the GPU: the flight is kept, and a phone goes on where it was.
+  const store = ((): Storage | undefined => {
+    try {
+      return sessionStorage;
+    } catch {
+      return undefined;
+    }
+  })();
+  const save = (): void => {
+    // After a crash the place is inside what was hit: keep the one before.
+    if (!isPhone() || sim.words[World.ended] !== 0) return;
+    const f = sim.floats;
+    const x = f[Plane.pos]!;
+    const z = f[Plane.pos + 2]!;
+    keepFlight(store, {
+      at: Date.now(),
+      x,
+      // Only now are the roofs around here loaded.
+      y: clearOf(f[Plane.pos + 1]!, city.top(x, z)),
+      z,
+      heading: f[Plane.heading]!,
+      aircraft: machine,
+      hour: weather.hour,
+      sky: weather.sky,
+      pace: weather.pace,
+      task: sim.words[World.taskState] === TaskState.running ? sim.words[World.task]! - 1 : -1,
+    });
+  };
+  addEventListener("pagehide", save);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) save();
+  });
+  const comeBack = (): void => {
+    const last = isPhone() ? readFlight(store, Date.now()) : null;
+    if (!last) return;
+    pilot.aircraft((machine = last.aircraft));
+    pilot.put(last.x, clearOf(last.y, city.top(last.x, last.z)), last.z, last.heading);
+    weather.hour = last.hour;
+    weather.pace = last.pace;
+    turnTo(weather, last.sky);
+    settle(weather);
+    air.say();
+    const task = TASKS[last.task];
+    if (task) stopped = `${TASK_TEXTS[task.id]!.name} was stopped.`;
+    openMenu();
+  };
+
   // Sound may only begin after a gesture.
   const unlock = (): void => sound.unlock();
   addEventListener("pointerdown", unlock);
@@ -220,7 +282,11 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
   let ended = false;
   let frames = 0;
 
+  comeBack();
+
   return {
+    /** For a lost GPU, see `GameParts`. */
+    save,
     controls(out: Controls): void {
       controls.read(out, machine === Aircraft.heli && settings.assist === "easy");
       if (controls.held) stopTour();
@@ -256,6 +322,12 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
         hud.sight(now, now !== null && progress.find(now.id));
       }
       hud.update(dt);
+      pad.sync(
+        machine,
+        machine === Aircraft.heli && settings.assist === "easy",
+        words[World.flags]!,
+        f[Plane.height]!,
+      );
 
       const over = sim.words[World.ended] !== 0;
       const eye = camera.position;

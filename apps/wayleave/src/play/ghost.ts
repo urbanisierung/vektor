@@ -21,13 +21,28 @@ export const GOOD: Ink = { color: hex(0x4aa8ff), fill: 0.42, line: 0.95 };
 export const BAD: Ink = { color: hex(0xf0402c), fill: 0.5, line: 1, style: OverlayStyle.stripes };
 export const WAITING: Ink = { color: hex(0xffffff), fill: 0.18, line: 0.9 };
 export const CHOSEN: Ink = { color: hex(0xffffff), fill: 0.1, line: 1 };
-export const REACH: Ink = { color: hex(0x4aa8ff), fill: 0.1, line: 0.7 };
+export const REACH: Ink = { color: hex(0x4aa8ff), fill: 0.3, line: 0 };
 export const zoneInk = (zone: number, strong = false): Ink => ({
   color: hex(ZONE_COLORS[zone]!),
   fill: strong ? 0.6 : 0.34,
   line: strong ? 1 : 0.55,
   style: zone === 0 ? OverlayStyle.stripes : OverlayStyle.plain,
 });
+export const BRIDGE: Ink = { color: hex(0x9fd4ff), fill: 0.6, line: 1 };
+export const TUNNEL: Ink = {
+  color: hex(0x4aa8ff),
+  fill: 0.3,
+  line: 0.8,
+  style: OverlayStyle.dashes,
+};
+export const GUIDE: Ink = {
+  color: hex(0xffffff),
+  fill: 0.9,
+  line: 0,
+  style: OverlayStyle.dashes,
+};
+/** Plots that a road would open. */
+export const OPENED: Ink = { color: hex(0xffffff), fill: 0.12, line: 0.5 };
 const EMPTY: Ink = { color: hex(0xffffff), fill: 0.1, line: 0.32 };
 
 /** Marks lie on land that rises and falls this much under them, metres. */
@@ -112,7 +127,7 @@ export function createGhost({ engine, city }: Setup) {
   const zones = layer(12_000);
   const roads = layer(4_000);
   const marks = layer(16);
-  const plan = layer(1_024);
+  const plan = layer(8_000);
   zones.visible = roads.visible = false;
   const pen = (of: OverlayLayer) => createPen(of, city.height);
   const [zonePen, roadPen] = [pen(zones), pen(roads)];

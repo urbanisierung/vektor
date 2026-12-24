@@ -13,13 +13,13 @@ import type { Living } from "./part";
 const RECORD = 8;
 /** `sky.lamps` over which the groups come on, one after another through the dusk. */
 const ON = [0.2, 0.38, 0.56, 0.74];
-/** By `RoadKind`, sRGB: warm in the streets, whiter on avenues, sodium on the highway. */
+/** By `LAMP_STYLE`, sRGB: warm in the streets, whiter on avenues, sodium on the highway. */
 const TINTS: readonly Rgb[] = [
   [1, 0.72, 0.4],
   [1, 0.85, 0.62],
   [1, 0.6, 0.22],
 ];
-/** How large a glow is, by `RoadKind`. */
+/** How large a glow is, by `LAMP_STYLE`. */
 const BRIGHT = [2.2, 3.2, 3];
 /** Candela of a pool's light, and its reach in metres. */
 const POWER = 32;

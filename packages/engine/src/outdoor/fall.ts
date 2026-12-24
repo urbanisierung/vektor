@@ -2,6 +2,7 @@
  * Falling rain and snow around the camera of a flight (`Environment.air`). No buffers per drop: the vertex
  * shader hashes each one into cubes that wrap around the camera.
  */
+import { KEEP_DEPTH } from "../gpu/depth";
 import { type EngineContext, type Feature } from "../api";
 import shader from "./fall.wgsl?raw";
 
@@ -143,7 +144,7 @@ export function createFall(ctx: EngineContext, camera: { position: ArrayLike<num
         desc ??= {
           label: "rain and snow",
           colorAttachments: [{ view: hdr.createView(), loadOp: "load", storeOp: "store" }],
-          depthStencilAttachment: { view: depth.createView(), depthReadOnly: true },
+          depthStencilAttachment: { view: depth.createView(), ...KEEP_DEPTH },
         };
         velocityOf(velocity, last, camera.position, frame.dt);
         advance(values, drift, 0, camera.position, velocity, wind, frame.dt);
