@@ -1,5 +1,5 @@
-import { UNIT } from "@vektor/newyork";
-import { Building, CHUNK, CHUNKS, WORLD } from "@vektor/wayleave-wasm";
+import { Area, UNIT } from "@vektor/newyork";
+import { Building, CHUNK, CHUNKS, ITEMS, WORLD } from "@vektor/wayleave-wasm";
 import { expect, test } from "vite-plus/test";
 import { GRID, type Order } from "./order";
 import { makeTile } from "./tile";
@@ -21,7 +21,14 @@ function order(
     floats[at + Building.builtF] = 1;
   });
   const heights = new Float32Array(GRID * GRID).fill(3);
-  return { id: ID, roads: new Uint32Array(0), buildings, own: list.length, heights };
+  return {
+    id: ID,
+    roads: new Uint32Array(0),
+    nodes: new Uint32Array(0),
+    buildings,
+    own: list.length,
+    heights,
+  };
 }
 const size = (wide: number, deep: number, zone: number) => wide | (deep << 8) | (zone << 24);
 const look = (level: number, floors: number, seed: number) => level | (floors << 8) | (seed << 16);
@@ -71,4 +78,15 @@ test("whatever grows stays on its plot, runs clockwise from above and stands on 
 test("the same order gives the same tile", () => {
   const one = order([[100, 60, size(3, 4, 1), look(3, 2, 77)]]);
   expect(makeTile(one)).toEqual(makeTile(one));
+});
+
+test("water is painted in one piece, between what lies under and on it", () => {
+  const list = ITEMS.map(
+    (_, i) =>
+      [20 + (i % 8) * 28, 30 + Math.floor(i / 8) * 45, 3 | (3 << 8) | ((i + 1) << 16), 1] as const,
+  );
+  const { kind } = makeTile(order(list)).tile.areas;
+  const wet = [...kind].map((k) => k === Area.water);
+  expect(wet.lastIndexOf(true) - wet.indexOf(true) + 1).toBe(wet.filter(Boolean).length);
+  expect(wet.filter(Boolean).length).toBeGreaterThan(2);
 });

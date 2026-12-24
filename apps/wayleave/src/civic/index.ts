@@ -5,6 +5,7 @@
 import { isLean, type MaterialId, ParticleKind } from "@vektor/engine";
 import { Building, CHUNK, CHUNKS, WORLD } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
+import type { ShowModel } from "../play/tools";
 import { SURFACES } from "../surfaces";
 import type { Sky } from "../view/sky";
 import { type Crew, createCrew, type Standing } from "./crew";
@@ -27,6 +28,8 @@ export interface Civic extends Part {
   settle(): Promise<void>;
   /** Opens the gates of a building for a vehicle. */
   open(id: number): void;
+  /** The model of an item where it would stand, while the hand moves it; null: no more. */
+  ghost: ShowModel;
 }
 
 export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
@@ -78,6 +81,7 @@ export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
   const seen = new Uint32Array(CHUNKS * CHUNKS);
   const there: (Standing[] | null)[] = Array.from({ length: CHUNKS * CHUNKS }, () => null);
   let growing = false;
+  let ghost: Standing | null = null;
   const read = (chunk: number): boolean => {
     const { words, floats } = city.buildings(chunk);
     let found: Standing[] | null = null;
@@ -127,6 +131,7 @@ export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
         const up = Math.max(0, (s.built - 0.1) / 0.9);
         if (up > 0) put(s.item * 2, { ...s, y: s.y - (1 - up) * (model.high + 1) });
       }
+    if (ghost) put(ghost.item * 2, ghost);
     for (const [key, crew] of crews) if (!lists.has(key) && crew.list.length) crew.stand([]);
     for (const [key, list] of lists) crewOf(key)?.stand(list);
   };
@@ -248,6 +253,24 @@ export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
       look(true);
       while (working()) await new Promise((done) => setTimeout(done, 20));
       for (const crew of crews.values()) while (crew.waits) crew.take();
+      for (const crew of crews.values()) crew.update(now, set);
+    },
+    ghost(item, site) {
+      const [x, z] = site?.at ?? [0, 0];
+      ghost = site && {
+        id: -1,
+        item,
+        x,
+        y: Math.max(city.height(x, z), 0),
+        z,
+        bx: site.back[0],
+        bz: site.back[1],
+        built: 1,
+        seed: 0,
+        open: 0,
+        until: 0,
+      };
+      deal();
     },
     open(id) {
       for (const some of there)

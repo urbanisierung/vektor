@@ -1,5 +1,5 @@
-/** Where the street lamps stand, and their shapes. Pure: the sim's road table in, lamps out. */
-import { Road, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
+/** Where the street lamps stand, and their shapes. Pure: the sim's laid roads in, lamps out. */
+import { Form, LaidRoad, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
 
 export interface Lamp {
   /** Foot of the post. */
@@ -12,6 +12,7 @@ export interface Lamp {
   hz: number;
   /** Radians from +x towards +z, from the post to its head. */
   heading: number;
+  /** Of `LAMP_STYLE`. */
   kind: number;
   /** 0..1, one for all lamps of a road: when it comes on. */
   turn: number;
@@ -19,29 +20,21 @@ export interface Lamp {
   seed: number;
 }
 
-/** By `RoadKind`: metres between lamps, both sides or alternating, how large the post is, and whose light it has: of a street, an avenue or a highway. */
+/** By `RoadKind`: which of `LAMP_STYLE`; none along paths and rails. */
+const STYLE_OF: readonly number[] = [0, 1, 2, 0, 0, 1, 0, -1, -1, 0, 2];
+/** Streets, avenues, highways: metres between lamps, both sides or alternating, and how large the post is. */
 export const LAMP_STYLE = [
   // 32 m, alternating: over the pools that the engine's street paint lays.
-  { apart: 32, both: false, scale: 0.85, like: 0 },
-  { apart: 32, both: true, scale: 1.15, like: 1 },
-  { apart: 48, both: true, scale: 1.4, like: 2 },
-  // Lane, street with trees, boulevard, one-way street, path.
-  { apart: 40, both: false, scale: 0.75, like: 0 },
-  { apart: 32, both: false, scale: 0.85, like: 0 },
-  { apart: 32, both: true, scale: 1.15, like: 1 },
-  { apart: 32, both: false, scale: 0.85, like: 0 },
-  { apart: 40, both: false, scale: 0.6, like: 0 },
-  // A railway has none.
-  { apart: Infinity, both: false, scale: 1, like: 0 },
-  // Tram street, ramp.
-  { apart: 32, both: true, scale: 0.85, like: 0 },
-  { apart: 48, both: false, scale: 1.4, like: 2 },
+  { apart: 32, both: false, scale: 0.85 },
+  { apart: 32, both: true, scale: 1.15 },
+  { apart: 48, both: true, scale: 1.4 },
 ] as const;
 /** Of the post at scale 1: height of the head, and how far it reaches. */
 export const HEAD_HIGH = 7.75;
 export const HEAD_OUT = 1.7;
-/** Metres from the kerb to the post. */
+/** Metres from the kerb to the post, on the ground and on a bridge, whose deck ends soon. */
 const VERGE = 0.8;
+const RIM = 0.25;
 const CELL = 32;
 const CLOSEST = 9;
 
@@ -60,27 +53,38 @@ interface Segment {
   bx: number;
   bz: number;
   half: number;
+  /** Over the water at both ends; on the ground 0. */
+  ay: number;
+  by: number;
 }
 
 /** The roads as straight pieces, about 12 m long as `city/tile.ts` cuts them. */
 function piecesOf(words: Uint32Array): Segment[][] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
   const roads: Segment[][] = [];
-  for (let at = 0; at < words.length; at += Road.words) {
-    const c = f.subarray(at + Road.curveF, at + Road.curveF + 6);
-    const parts = Math.max(1, Math.ceil(f[at + Road.lengthF]! / 12));
-    const kind = words[at + Road.kind]! & 0xff;
+  for (let at = 0; at < words.length; at += LaidRoad.words) {
+    const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 12));
+    const look = words[at + LaidRoad.look]!;
+    const half = ROAD_WIDTHS[look & 0xff]! / 2;
+    const form = (look >> 8) & 0xff;
+    const h = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
+    const high = (t: number, s: number) =>
+      form === Form.bridge ? s * s * h[0]! + 2 * s * t * h[1]! + t * t * h[2]! : 0;
     const list: Segment[] = [];
-    let [px, pz] = [c[0]!, c[1]!];
+    // Tunnels are in nobody's way.
+    roads.push(list);
+    if (form === Form.tunnel) continue;
+    let [px, pz, py] = [c[0]!, c[1]!, high(0, 1)];
     for (let i = 1; i <= parts; i++) {
       const t = i / parts;
       const s = 1 - t;
       const x = s * s * c[0]! + 2 * s * t * c[2]! + t * t * c[4]!;
       const z = s * s * c[1]! + 2 * s * t * c[3]! + t * t * c[5]!;
-      list.push({ road: at, ax: px, az: pz, bx: x, bz: z, half: ROAD_WIDTHS[kind]! / 2 });
-      [px, pz] = [x, z];
+      const y = high(t, s);
+      list.push({ road: at, ax: px, az: pz, bx: x, bz: z, half, ay: py, by: y });
+      [px, pz, py] = [x, z, y];
     }
-    roads.push(list);
   }
   return roads;
 }
@@ -89,7 +93,7 @@ function piecesOf(words: Uint32Array): Segment[][] {
 function onRoad(near: Segment[] | undefined, road: number, x: number, z: number): boolean {
   if (!near) return false;
   for (const s of near) {
-    if (s.road === road) continue;
+    if (s.road === road || s.ay > 0) continue;
     const dx = s.bx - s.ax;
     const dz = s.bz - s.az;
     const t = Math.min(
@@ -101,7 +105,7 @@ function onRoad(near: Segment[] | undefined, road: number, x: number, z: number)
   return false;
 }
 
-/** `words`: a copy of `city.roads()`. `height`: of the ground. */
+/** `words`: a copy of `city.laid().roads`. `height`: of the ground. */
 export function placeLamps(words: Uint32Array, height: (x: number, z: number) => number): Lamp[] {
   const roads = piecesOf(words);
   const near = new Map<number, Segment[]>();
@@ -132,11 +136,14 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
   };
 
   for (let r = 0; r < roads.length; r++) {
-    const at = r * Road.words;
-    const kind = words[at + Road.kind]! & 0xff;
-    const id = words[at + Road.id]!;
+    const at = r * LaidRoad.words;
+    const look = words[at + LaidRoad.look]!;
+    const kind = STYLE_OF[look & 0xff] ?? 0;
+    if (kind < 0) continue;
+    const id = words[at + LaidRoad.id]!;
+    const bridge = ((look >> 8) & 0xff) === Form.bridge;
     const { apart, both, scale } = LAMP_STYLE[kind]!;
-    const out = ROAD_WIDTHS[kind]! / 2 + VERGE;
+    const out = ROAD_WIDTHS[look & 0xff]! / 2 + (bridge ? RIM : VERGE);
     let from = 0;
     let n = 0;
     for (const s of roads[r]!) {
@@ -151,8 +158,10 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
           const [ox, oz] = [-dz * side, dx * side];
           const x = s.ax + dx * t + ox * out;
           const z = s.az + dz * t + oz * out;
-          if (onRoad(near.get(cellOf(x, z)), s.road, x, z) || crowded(x, z)) continue;
-          const y = Math.max(height(x, z), 0.4);
+          // What passes under a bridge is not in its way.
+          if (!bridge && onRoad(near.get(cellOf(x, z)), s.road, x, z)) continue;
+          if (crowded(x, z)) continue;
+          const y = bridge ? s.ay + ((s.by - s.ay) * t) / length : Math.max(height(x, z), 0.4);
           const lamp: Lamp = {
             x,
             y,

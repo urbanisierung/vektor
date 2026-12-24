@@ -64,9 +64,10 @@ const blue = paint(0x1b3f9a, 110, 40);
 const yellow = paint(0xd9e021, 120, 20);
 const red = paint(0xb8201a, 110, 40);
 const orange = paint(0xe66a10, 110, 40);
-const skin = paint(0xb98a6c, 190);
-const hair = paint(0x33241a, 210);
-const trousers = paint(0x14161c, 220, 0, 0, 80);
+// 1, 2 and 3 for metal: the engine picks a tone of skin, hair and trousers for each person.
+const skin = paint(0xb98a6c, 190, 1);
+const hair = paint(0x33241a, 210, 2);
+const trousers = paint(0x14161c, 220, 3);
 const shoe = paint(0x1a1412, 200);
 const fur = paint(0x7a5630, 230);
 
@@ -1148,6 +1149,8 @@ interface Pose {
   round?: number;
   /** Feet point this way from the ankle. */
   toe?: number;
+  /** In a coat, and with long hair. */
+  coat?: boolean;
 }
 
 function shoeOn(m: Mesher, a: V3, toe: number, s: number): void {
@@ -1200,6 +1203,7 @@ function person(model: Model, q: Pose, walks = false): Model {
       tube(
         m,
         [
+          ...(q.coat ? [[up(h, -0.3), 0.17 * s, 0.13 * s] as const] : []),
           [h, 0.15 * s, 0.1 * s],
           [[(h[0] + c[0]) / 2, (h[1] + c[1]) / 2, c[2]], 0.15 * s, 0.1 * s],
           [c, 0.21 * s, 0.12 * s],
@@ -1293,6 +1297,7 @@ function person(model: Model, q: Pose, walks = false): Model {
         tube(
           m,
           [
+            ...(q.coat ? [[up(top, -0.2, -0.07 * s), 0.05 * s, 0.09 * s] as const] : []),
             [up(top, -0.03, -0.035 * s), 0.1 * s, 0.085 * s],
             [up(top, 0.07, -0.012 * s), 0.095 * s, 0.11 * s],
             [up(top, 0.125, -0.008 * s), 0.04 * s, 0.05 * s],
@@ -1329,7 +1334,7 @@ function stride(x: number, k: number, lead: -1 | 1, size = 1, round?: number): P
 
 const walkerA = (): CrowdShape => person(new Model(), stride(0, 0.05, 1), true).shape(6000);
 const walkerB = (): CrowdShape =>
-  person(new Model(), stride(0, 0.03, -1, 0.97, 7), true).shape(6000);
+  person(new Model(), { ...stride(0, 0.03, -1, 0.97, 7), coat: true }, true).shape(6000);
 const child = (): CrowdShape => person(new Model(), stride(0, 0.04, 1, 0.68, 6), true).shape(800);
 
 const sittingLeg = (z: number): readonly [V3, V3] => [
@@ -1536,7 +1541,9 @@ function cyclist(): CrowdShape {
 const walkerFar = (): CrowdShape =>
   new Model()
     .part(trousers, (m) => block(m, [-0.16, 0.16], [0, 0.88], 0.14, [-0.1, 0.1], 0.14), 0)
-    .part(matte, (m) => block(m, [-0.13, 0.13], [0.88, 1.72], 0.25, [-0.1, 0.1], 0.1), 0)
+    .part(matte, (m) => block(m, [-0.13, 0.13], [0.8, 1.48], 0.25, [-0.1, 0.1], 0.16), 0)
+    .part(skin, (m) => block(m, [-0.08, 0.13], [1.48, 1.66], 0.09), 0)
+    .part(hair, (m) => block(m, [-0.12, 0.09], [1.6, 1.76], 0.11, [-0.09, 0.05], 0.08), 0)
     .shape(12000, false);
 
 function coach(): CrowdShape {

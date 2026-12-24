@@ -43,6 +43,50 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
     city.act({ do: "place", item: 2, at: [-1080, -60] });
     city.act({ do: "place", item: 3, at: [-1350, -380] });
   },
+  /**
+   * `?map=8&items=stadium,pool`: buildings with names along streets, money no object. Default: all.
+   * Views: `shot=stadium,stadium-street,pool-far`.
+   */
+  civic(city) {
+    const asked = new URLSearchParams(location.search).get("items")?.split(",") ?? ITEMS;
+    city.act({ do: "begin", scenario: 0, map: Number(mapAsked()), rich: true });
+    const [left, wide] = [-1500, 800];
+    let [x, row] = [left, 0];
+    let side = 1;
+    const street = (z: number) => road(city, 0, [left - 20, z], [left + wide, z]);
+    street(rowAt(0));
+    for (const name of asked) {
+      const item = ITEMS.indexOf(name as (typeof ITEMS)[number]);
+      const [w] = SIZES[item]!;
+      if (x + w * PLOT > left + wide - 20) {
+        x = left;
+        if (side < 0) street(rowAt(++row));
+        side = -side;
+      }
+      const at: Point = [x + (w * PLOT) / 2, rowAt(row) + side * 30];
+      const fault = city.act({ do: "place", item, at });
+      if (fault) console.warn(`${name} at ${at}: fault ${fault}`);
+      const high = MODELS[item]?.high ?? 10;
+      // Looks at it from the street's side: metres away, degrees around and up.
+      const from = (away: number, turn: number, up: number, y: number): Pose => {
+        const [a, b] = [(turn * Math.PI) / 180, (up * Math.PI) / 180];
+        const g = city.height(at[0], at[1]) + y;
+        const flat = away * Math.cos(b);
+        return {
+          eye: [
+            at[0] - flat * Math.sin(a),
+            g + away * Math.sin(b),
+            at[1] - side * flat * Math.cos(a),
+          ],
+          at: [at[0], g, at[1]],
+        };
+      };
+      VIEWS[name] = from(Math.max(w * PLOT * 0.95, high * 1.7) + 14, 28, 20, high * 0.36);
+      VIEWS[`${name}-far`] = from(600, 20, 14, high / 2);
+      VIEWS[`${name}-street`] = from(Math.max(w * PLOT * 0.45, 20) + 16, -24, 3, 3);
+      x += (w + 1) * PLOT;
+    }
+  },
   /** The first town, rich, with buses, trams and those who come when something happens. */
   moving(city) {
     city.act({ do: "begin", scenario: 0, map: 1, rich: true });
@@ -106,50 +150,6 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
   rush(city) {
     city.act({ do: "begin", scenario: 2 });
   },
-  /**
-   * `?map=8&items=stadium,pool`: buildings with names along streets, money no object. Default: all.
-   * Views: `shot=stadium,stadium-street,pool-far`.
-   */
-  civic(city) {
-    const asked = new URLSearchParams(location.search).get("items")?.split(",") ?? ITEMS;
-    city.act({ do: "begin", scenario: 0, map: Number(mapAsked()), rich: true });
-    const [left, wide] = [-1500, 800];
-    let [x, row] = [left, 0];
-    let side = 1;
-    const street = (z: number) => road(city, 0, [left - 20, z], [left + wide, z]);
-    street(rowAt(0));
-    for (const name of asked) {
-      const item = ITEMS.indexOf(name as (typeof ITEMS)[number]);
-      const [w] = SIZES[item]!;
-      if (x + w * PLOT > left + wide - 20) {
-        x = left;
-        if (side < 0) street(rowAt(++row));
-        side = -side;
-      }
-      const at: Point = [x + (w * PLOT) / 2, rowAt(row) + side * 30];
-      const fault = city.act({ do: "place", item, at });
-      if (fault) console.warn(`${name} at ${at}: fault ${fault}`);
-      const high = MODELS[item]?.high ?? 10;
-      // Looks at it from the street's side: metres away, degrees around and up.
-      const from = (away: number, turn: number, up: number, y: number): Pose => {
-        const [a, b] = [(turn * Math.PI) / 180, (up * Math.PI) / 180];
-        const g = city.height(at[0], at[1]) + y;
-        const flat = away * Math.cos(b);
-        return {
-          eye: [
-            at[0] - flat * Math.sin(a),
-            g + away * Math.sin(b),
-            at[1] - side * flat * Math.cos(a),
-          ],
-          at: [at[0], g, at[1]],
-        };
-      };
-      VIEWS[name] = from(Math.max(w * PLOT * 0.95, high * 1.7) + 14, 28, 20, high * 0.36);
-      VIEWS[`${name}-far`] = from(600, 20, 14, high / 2);
-      VIEWS[`${name}-street`] = from(Math.max(w * PLOT * 0.45, 20) + 16, -24, 3, 3);
-      x += (w + 1) * PLOT;
-    }
-  },
   /** Bridges, a highway over streets, a roundabout. On map 2. */
   bridges(city) {
     city.act({ do: "begin", scenario: 0, map: 2, rich: true });
@@ -211,6 +211,9 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
           list[at + Building.people] = 4;
           // Every 160 m another street, so that several characters show.
           list[at + Building.road] = row * 8 + Math.floor((x - x0) / 160);
+          // Two abandoned, two burnt, two without power on the upper side.
+          if (side < 0)
+            list[at + Building.state] = [0, 0, 0, 4, 0, 16, 0, 1][n % 8]! * Number(n < 16);
           id++;
           x += wide * PLOT + (n % 5 === 4 ? 24 : 0);
         }
@@ -233,6 +236,24 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
         radius: zone === Zone.shops ? 120 : 420,
         places: [[-520, 1160]],
       });
+  },
+  /** Every kind of road side by side, with junctions between them. For looking at the paint. */
+  kinds(city) {
+    city.act({ do: "begin", scenario: 0, map: 10, rich: true });
+    // Street, avenue, lane, trees, boulevard, one way, tram street, path; from north to south.
+    const rows = [0, 1, 3, 4, 5, 6, 9, 7];
+    for (const [i, kind] of rows.entries())
+      road(city, kind, [-300, -700 + 80 * i], [300, -700 + 80 * i]);
+    road(city, 0, [-180, -760], [-180, -80]);
+    road(city, 1, [0, -760], [0, -80]);
+    road(city, 5, [180, -760], [180, -80]);
+    road(city, 2, [-400, 60], [400, 60]);
+    road(city, 0, [-200, 200], [200, 200]);
+    road(city, 0, [0, 130], [0, 320]);
+    city.act({ do: "circle", at: [0, 200], radius: 22 });
+    city.act({ do: "zone", zone: Zone.houses, radius: 120, places: [[-90, -620]] });
+    city.act({ do: "zone", zone: Zone.shops, radius: 120, places: [[90, -460]] });
+    city.act({ do: "zone", zone: Zone.flats, radius: 120, places: [[-90, -300]] });
   },
   none() {},
 };

@@ -107,6 +107,8 @@ fn show(id: u32, at: vec3f, dir: vec2f, moved: f32, size: f32, key: u32, pace: f
   if thing.tints > 0u {
     colour = thing.colours[min(u32(hash(key, 11u) * f32(thing.tints)), thing.tints - 1u)];
   }
+  // Its chance goes along for skin, hair and trousers.
+  colour = (colour & 0xffffffu) | (u32(hash(key, 29u) * 255.99) << 24u);
   for (var level = 0u; level < 3u; level++) {
     if thing.shapes[level] != NONE && far <= thing.to[level] {
       emit(thing.shapes[level], Instance(at.x, at.y, at.z, colour, dir, moved, size));

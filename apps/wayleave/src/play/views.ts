@@ -1,4 +1,4 @@
-/** The data views: their words and their colours. The sim gives bytes, 0 bad or none to 255 good or much. */
+/** The data views: their words and their colours. The sim gives bytes, 0 nothing there, 1 bad or none, to 255 good or much. */
 import { ITEMS, LAND_SIDE, PLAY, VIEW_SIDE, WORLD } from "@vektor/wayleave-wasm";
 
 /** The README's numbers. */
@@ -160,7 +160,7 @@ export const VIEWS: readonly ViewInfo[] = [
 const FLOODS: readonly [number, number][] = [
   [3, 170],
   [2, 85],
-  [1, 0],
+  [1, 1],
 ];
 /** What a flood leaves dry, in the grid of the views: `flood` gives heights of the land, half as far apart, over the whole world. */
 export function floods(flood: (level: number) => ArrayLike<number> | null, out: Uint8Array): void {

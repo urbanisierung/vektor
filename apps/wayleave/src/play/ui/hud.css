@@ -660,3 +660,9 @@
   margin: 0;
   font-size: 14px;
 }
+
+#hud .options small {
+  display: block;
+  font-size: 14px;
+  opacity: 0.75;
+}

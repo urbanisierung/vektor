@@ -12,6 +12,8 @@ export interface Order {
   id: number;
   /** Whole ones, every road that comes within 100 m of the chunk. See `LaidRoad`. */
   roads: Uint32Array<ArrayBuffer>;
+  /** Those of the same roads. See `LaidNode`. */
+  nodes: Uint32Array<ArrayBuffer>;
   /** See `Building`: first those of the chunk, then those of its eight neighbours that stand within 60 m of it. */
   buildings: Uint32Array<ArrayBuffer>;
   /** How many of them are the chunk's own. */

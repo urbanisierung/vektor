@@ -1,15 +1,14 @@
 /** The tools in their groups, with what each costs a player to know. */
-import { RoadKind, Shape, Zone } from "@vektor/wayleave-wasm";
+import { ITEMS, RoadKind, Service, Shape, Zone } from "@vektor/wayleave-wasm";
 import type { Tool } from "./hands";
 
 export interface Offer {
   name: string;
   /** Path of a 24 x 24 icon, stroked. */
   icon: string;
-  tool: Tool;
-  /** Coins to build and a month, where the sim has one price for it. */
-  price?: number;
-  upkeep?: number;
+  /** What it puts into the hand; a shelf holds more than one thing, see `SHELVES`. */
+  tool?: Tool;
+  items?: true;
 }
 export interface Group {
   name: string;
@@ -53,33 +52,18 @@ export const GROUPS: readonly Group[] = [
   {
     name: "Services",
     offers: [
+      { name: "Power", icon: "M13 2L5 14h6l-1 8 8-12h-6z", items: true },
+      { name: "Water", icon: "M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z", items: true },
+      { name: "Waste", icon: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14", items: true },
+      { name: "Safety", icon: "M12 2l8 3v6c0 5-3 9-8 11-5-2-8-6-8-11V5z", items: true },
+      { name: "Health", icon: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z", items: true },
+      { name: "Schools", icon: "M2 9l10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6", items: true },
+      { name: "Parks", icon: "M12 22v-6M6 16h12l-6-13z", items: true },
+      { name: "Culture", icon: "M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18", items: true },
       {
-        name: "Wind turbine",
-        icon: "M12 12V3M12 12l8 5M12 12l-8 5M12 12v10",
-        tool: { do: "place", item: 0 },
-        price: 4000,
-        upkeep: 60,
-      },
-      {
-        name: "Water tower",
-        icon: "M12 3c4 5 5 7 5 9a5 5 0 01-10 0c0-2 1-4 5-9zM12 17v5",
-        tool: { do: "place", item: 1 },
-        price: 3000,
-        upkeep: 40,
-      },
-      {
-        name: "Small park",
-        icon: "M12 22v-6M6 16h12l-6-13z",
-        tool: { do: "place", item: 2 },
-        price: 1200,
-        upkeep: 25,
-      },
-      {
-        name: "Primary school",
-        icon: "M2 9l10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6",
-        tool: { do: "place", item: 3 },
-        price: 9000,
-        upkeep: 420,
+        name: "Transport",
+        icon: "M5 4h14v13H5zM5 11h14M8 17v3M16 17v3M8 14h1M15 14h1",
+        items: true,
       },
     ],
   },
@@ -91,9 +75,63 @@ export const GROUPS: readonly Group[] = [
   },
 ];
 
-/** What a building is called: by its item if placed, else by its zone. */
-export const kindOf = (zone: number, item: number): string => {
-  const services = GROUPS.find((g) => g.name === "Services")!.offers;
-  const zones = GROUPS.find((g) => g.name === "Zones")!.offers;
-  return (item > 0 ? services[item - 1]?.name : zones[zone - 1]?.name) ?? "Building";
+/** What stands on each shelf of the services: places in `ITEMS` by name. */
+const ON_SHELF: Readonly<Record<string, readonly (typeof ITEMS)[number][]>> = {
+  Power: [
+    "wind-turbine",
+    "solar-field",
+    "gas-plant",
+    "coal-plant",
+    "battery-hall",
+    "heating-plant",
+  ],
+  Water: ["water-tower", "pump-station", "sewage-works"],
+  Waste: ["landfill", "recycling-yard", "incinerator"],
+  Safety: ["fire-house", "fire-station", "police-post", "police-station", "court"],
+  Health: ["clinic", "hospital"],
+  Schools: ["primary-school", "high-school", "university", "library"],
+  Parks: ["small-park", "playground", "square", "big-park", "sports-ground", "pool"],
+  Culture: [
+    "museum",
+    "theatre",
+    "market-hall",
+    "stadium",
+    "town-hall",
+    "weather-station",
+    "observatory",
+  ],
+  Transport: ["bus-depot", "tram-depot", "railway-station", "harbour"],
 };
+export const nameOfItem = (item: number): string => {
+  const words = ITEMS[item]!.replaceAll("-", " ");
+  return words[0]!.toUpperCase() + words.slice(1);
+};
+export interface Shelf {
+  name: string;
+  things: readonly { name: string; tool: Tool }[];
+}
+export const SHELVES: readonly Shelf[] = Object.entries(ON_SHELF).map(([name, items]) => ({
+  name,
+  things: [
+    ...items.map((item) => {
+      const place = ITEMS.indexOf(item);
+      return { name: nameOfItem(place), tool: { do: "place", item: place } as Tool };
+    }),
+    ...(name === "Transport"
+      ? [
+          { name: "Bus line", tool: { do: "line", kind: Service.bus } as Tool },
+          { name: "Tram line", tool: { do: "line", kind: Service.tram } as Tool },
+        ]
+      : []),
+  ],
+}));
+/** The shelf that a tool comes from. */
+export const shelfOf = (tool: Tool): Shelf | undefined =>
+  SHELVES.find(({ things }) => things.some((t) => same(t.tool, tool)));
+export const same = (a: Tool, b: Tool): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** What a building is called: by its item if placed, else by its zone. */
+export const kindOf = (zone: number, item: number): string =>
+  (item > 0
+    ? ITEMS[item - 1] && nameOfItem(item - 1)
+    : GROUPS.find((g) => g.name === "Zones")!.offers[zone - 1]?.name) ?? "Building";

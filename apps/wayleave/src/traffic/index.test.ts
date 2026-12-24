@@ -60,7 +60,7 @@ const stage = async (town: string, eye: number[], target: number[], days: number
 };
 
 test("a full street that is looked at from near by has cars that drive one by one", async () => {
-  const patches = await stage("moving", [-1235, 52, -165], [-1262, 16, -200], 60);
+  const patches = await stage("moving", [-1235, 52, -165], [-1262, 16, -200], 150);
   const driving = patches[1]!;
   expect(driving.count).toBeGreaterThan(30);
   const bits = new Uint32Array(driving.data.buffer);
@@ -75,7 +75,7 @@ test("a full street that is looked at from near by has cars that drive one by on
 /** Triangles of everything within reach, as far as the detail says: walls hide nobody, so it is too many. */
 test("on a phone a view into the full main street costs less than a third of the picture's budget", async () => {
   const eye = [-1272, 27, -193];
-  const patches = await stage("moving", eye, [-1180, 16, -201], 60);
+  const patches = await stage("moving", eye, [-1180, 16, -201], 150);
   const shapes = buildShapes(true);
   const things = thingsFor(true);
   let sum = 0;

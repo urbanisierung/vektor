@@ -35,13 +35,19 @@ export async function create(setup: Setup): Promise<GameParts> {
   const land = createLand(setup);
   const town = createTown(setup);
   const civic = createCivic(setup, sky);
-  const life = createLife(setup, sky, town);
+  // `?bare`: no trees, lamps and animals, for quick stills of houses and streets.
+  const life = still && params.has("bare") ? null : createLife(setup, sky, town);
   const traffic = createTraffic(setup, sky, town);
-  const parts: Part[] = [sky, camera, land, town, civic, life, traffic];
+  const parts: Part[] = [sky, camera, land, town, civic, traffic];
+  if (life) parts.push(life);
   const staged = still && params.has("hold") ? createHands(setup, camera) : null;
-  if (staged) parts.push(staged);
+  if (staged) {
+    staged.model = civic.ghost;
+    parts.push(staged);
+  }
   if (!still) {
     const hands = createHands(setup, camera);
+    hands.model = civic.ghost;
     createPhoto(setup, camera, sky);
     parts.push(hands, createHud(setup, hands, camera));
     // For scripts/play.mjs, which has to find places of the world on the screen.
@@ -53,7 +59,7 @@ export async function create(setup: Setup): Promise<GameParts> {
     async settle() {
       await town.settle();
       await civic.settle();
-      await life.settle();
+      await life?.settle();
       await traffic.settle();
       if (staged) stage(staged, params);
     },

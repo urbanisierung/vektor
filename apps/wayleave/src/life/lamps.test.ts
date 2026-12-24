@@ -1,18 +1,18 @@
-import { Road, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
+import { Form, LaidRoad, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
 import { describe, expect, it } from "vite-plus/test";
 import { glowMesh, LAMP_STYLE, placeLamps, postMesh } from "./lamps_place";
 
-/** Straight roads as `city.roads()` gives them. */
+/** Straight roads as `city.laid()` gives them. */
 function table(roads: readonly { kind: number; from: [number, number]; to: [number, number] }[]) {
-  const words = new Uint32Array(roads.length * Road.words);
+  const words = new Uint32Array(roads.length * LaidRoad.words);
   const floats = new Float32Array(words.buffer);
   roads.forEach(({ kind, from, to }, i) => {
-    const at = i * Road.words;
-    words[at + Road.id] = i + 1;
-    words[at + Road.kind] = kind;
+    const at = i * LaidRoad.words;
+    words[at + LaidRoad.id] = i + 1;
+    words[at + LaidRoad.look] = kind;
     const middle = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-    floats.set([...from, ...middle, ...to], at + Road.curveF);
-    floats[at + Road.lengthF] = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    floats.set([...from, ...middle, ...to], at + LaidRoad.curveF);
+    floats[at + LaidRoad.lengthF] = Math.hypot(to[0] - from[0], to[1] - from[1]);
   });
   return words;
 }
@@ -44,18 +44,19 @@ describe("street lamps", () => {
     const half = ROAD_WIDTHS[1] / 2;
     for (const l of lamps) expect(Math.min(Math.abs(l.x), Math.abs(l.z))).toBeGreaterThan(half);
   });
-  it("knows a style for every kind of road, and leaves tracks dark", () => {
-    ROAD_WIDTHS.forEach((_, kind) => {
+  it("lights every kind of road but paths and rails, and stands on the deck of a bridge", () => {
+    for (const kind of Object.values(RoadKind)) {
       const lamps = placeLamps(table([{ kind, from: [0, 0], to: [320, 0] }]), flat);
-      for (const l of lamps) expect(LAMP_STYLE[l.kind]).toBeDefined();
-      expect(lamps.length > 0).toBe(kind !== 8);
-    });
+      const dark = kind === RoadKind.path || kind === RoadKind.railway;
+      expect(lamps.length > 0, `kind ${kind}`).toBe(!dark);
+      for (const l of lamps) expect(l.kind).toBeLessThan(LAMP_STYLE.length);
+    }
+    const words = table([{ kind: 0 | (Form.bridge << 8), from: [0, 0], to: [320, 0] }]);
+    new Float32Array(words.buffer).fill(12, LaidRoad.heightsF, LaidRoad.heightsF + 3);
+    for (const l of placeLamps(words, flat)) expect(l.y).toBeCloseTo(12);
   });
   it("has whole meshes", () => {
     for (const { vertices, indices } of [postMesh(), glowMesh()])
       expect(Math.max(...indices)).toBe(vertices.length / 8 - 1);
   });
-});
-it("every kind of road has a style", () => {
-  expect(LAMP_STYLE).toHaveLength(ROAD_WIDTHS.length);
 });
