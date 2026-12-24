@@ -40,7 +40,7 @@ test("no more lanes and things than the engine takes, and shares that add up", (
 test("a jam is slow and dense, a quiet street quick and thin, an empty one empty", () => {
   expect(density(0, 11)).toBe(0);
   expect(density(20, 11)).toBeGreaterThan(0);
-  expect(density(550, 3)).toBeGreaterThan(5 * density(150, 11));
+  expect(density(550, 3)).toBeGreaterThan(3 * density(150, 11));
   // Bumper to bumper: a car every ten metres.
   expect(density(700, 1.5)).toBeGreaterThan(0.08);
 });

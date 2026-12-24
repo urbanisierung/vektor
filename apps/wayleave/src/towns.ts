@@ -45,9 +45,26 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
       const fault = city.act({ do: "place", item: ITEMS.indexOf(name), at });
       if (fault) console.warn(`${name}: fault ${fault}`);
     };
+    /** Where there is room: along the streets, from the south-west. */
+    const fit = (name: (typeof ITEMS)[number]) => {
+      for (let z = 60; z > -470; z -= 15)
+        for (let x = -1500; x < -850; x += 15)
+          if (!city.act({ do: "place", item: ITEMS.indexOf(name), at: [x, z] })) return;
+      console.warn(`no room for ${name}`);
+    };
     place("police-station", [-1310, -385]);
-    place("recycling-yard", [-1400, -10]);
-    place("clinic", [-1220, 0]);
+    for (const name of [
+      "gas-plant",
+      "sewage-works",
+      "water-tower",
+      "water-tower",
+      "recycling-yard",
+      "primary-school",
+      "fire-house",
+      "clinic",
+      "small-park",
+    ] as const)
+      fit(name);
     const stops = (points: readonly Point[], kind: number, vehicles: number) => {
       const fault = city.act({ do: "line", kind, vehicles, fare: 1, stops: points });
       if (fault) console.warn(`line: fault ${fault}`);

@@ -508,6 +508,9 @@ export function createTraffic(
       choose();
       // Until queues have formed.
       if (near.size) for (let k = 0; k < 500; k++) drivers.step(0.08);
+      // Another view may be drawn without another step.
+      drive(0);
+      queue(0);
       for (const chunk of stale) make(chunk);
       stale.clear();
     },

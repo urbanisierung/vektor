@@ -22,9 +22,9 @@ const MARGIN = 12;
 export const OVER = 0.06;
 /**
  * Cars on screen for one that the sim counts. At the hourly numbers of a real city streets look empty: 500 cars an hour
- * are one every 80 m. Full stays full, for a lane never has more than its places.
+ * are one every 80 m, and quiet ones look dead. Full stays full, for a lane never has more than its places.
  */
-const LIVELY = 2.4;
+const LIVELY = 1.6;
 
 /** Lanes of a kind of road: metres from the middle, inner ones first; where cars stand, people walk and ride. */
 export interface Profile {
@@ -85,7 +85,8 @@ export function follow(
     const speed = step(SPEEDS, mps, state.speed[way]);
     const mean = SPEEDS[speed]!;
     // Hardly anybody is not nobody: a car now and then.
-    const share = !lanes || flow < 0.5 ? 0 : (gapAt(mean) * flow * LIVELY) / (3600 * mean);
+    const taken = (gapAt(mean) * flow) / (3600 * mean);
+    const share = !lanes || flow < 0.5 ? 0 : taken * LIVELY * (1 + 6 / (1 + 14 * taken));
     const fill = share === 0 ? 0 : Math.max(1, step(FILLS, Math.min(share, 1), state.fill[way]));
     const lorries =
       ((words[at + Traffic.shares]! >>> (8 * way)) & 255) > (state.lorries[way] ? 38 : 56);
