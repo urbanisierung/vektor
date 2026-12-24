@@ -4,7 +4,10 @@ import { Mesher, type V3, unit } from "@vektor/shell";
 import type { Stage } from "../part";
 
 const R = 0.11;
-export function createBall({ engine, seen }: Stage): { update(): void } {
+export function createBall({ engine, seen }: Stage): {
+  /** `carry`: where hands hold it (x, y, z) and how surely, 0..1. */
+  update(carry: ArrayLike<number>): void;
+} {
   const [white, black] = [new Mesher(), new Mesher()];
   const [rows, cols] = [32, 48];
   const g = (1 + Math.sqrt(5)) / 2;
@@ -44,7 +47,7 @@ export function createBall({ engine, seen }: Stage): { update(): void } {
   const m = new Float32Array(16);
   m[15] = 1;
   return {
-    update() {
+    update(carry) {
       const f = seen.floats;
       const x = f[Match.rot]!;
       const y = f[Match.rot + 1]!;
@@ -59,7 +62,7 @@ export function createBall({ engine, seen }: Stage): { update(): void } {
       m[8] = 2 * (x * z + y * w);
       m[9] = 2 * (y * z - x * w);
       m[10] = 1 - 2 * (x * x + y * y);
-      for (let c = 0; c < 3; c++) m[12 + c] = f[Match.pos + c]!;
+      for (let c = 0; c < 3; c++) m[12 + c] = f[Match.pos + c]! + (carry[c]! - f[Match.pos + c]!) * carry[3]!;
       transforms.write(m);
     },
   };

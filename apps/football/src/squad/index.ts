@@ -1,6 +1,6 @@
 /**
- * The 22 on the pitch, and the ball. The way of a player to the screen:
- * sim (`Body`, `About`) → motion.ts writes a `Pose` → pose.ts of packages/people bends the `Rig` → a body from body.ts wears it.
+ * Everybody on the pitch, and the ball. The way of a person to the screen:
+ * sim (`Body`, `About`) → `Mover` (moves/mover.ts) writes a `Pose` and bends the `Rig` with it, cloth and all → a body from body.ts wears it.
  */
 import type { Character } from "@vektor/engine";
 import {
@@ -8,24 +8,23 @@ import {
   Flag,
   Match,
   Now,
+  PEOPLE,
   PLAYER_FLOATS,
   PLAYER_WORDS,
   PLAYERS,
 } from "@vektor/football-wasm";
-import { apply, createRig, type Pose, type Rig, standing, toMatrices } from "@vektor/people";
+import { createRig, type Rig, toMatrices } from "@vektor/people";
 import { linear } from "../colour";
 import type { Part, Stage } from "../part";
 import { createBall } from "./ball";
 import { mouldDummy } from "./body";
-import { move } from "./motion";
+import { Mover } from "./moves/mover";
 
 export interface Figure {
   readonly rig: Rig;
-  readonly pose: Pose;
-  /** How the pose begins from: standing still. */
-  readonly rest: Pose;
-  /** Of the run, in radians; grows with the way. */
-  stride: number;
+  readonly mover: Mover;
+  /** Effort, joy, anger, pain, 0..1 each: for the face. */
+  readonly mood: Float32Array;
 }
 
 export function createSquad(stage: Stage): Part {
@@ -36,32 +35,35 @@ export function createSquad(stage: Stage): Part {
     engine.addMaterial({ baseColor: linear(kit.shirt), roughness: 0.75 }),
   );
   const keeper = engine.addMaterial({ baseColor: linear("#39d26a"), roughness: 0.75 });
+  const official = engine.addMaterial({ baseColor: linear("#16181c"), roughness: 0.75 });
   const figures: Figure[] = [];
   const bodies: Character[] = [];
-  for (let i = 0; i < PLAYERS; i++) {
+  for (let i = 0; i < PEOPLE; i++) {
     const rig = createRig(dummy.rest);
-    const rest = standing(rig);
-    figures.push({ rig, rest, pose: rest.slice(), stride: i });
-    bodies.push(engine.addCharacter(skin, i % 11 ? looks[i < 11 ? 0 : 1]! : keeper));
+    const mover = new Mover(rig, i);
+    figures.push({ rig, mover, mood: mover.mood });
+    const look = i >= PLAYERS ? official : i % 11 ? looks[i < 11 ? 0 : 1]! : keeper;
+    bodies.push(engine.addCharacter(skin, look));
   }
   const ball = createBall(stage);
-  const root = new Float32Array(3);
+  /** The ball between somebody's hands: where, and how surely. */
+  const carry = new Float32Array(4);
   return {
     update() {
-      const { floats, words, dt } = seen;
-      ball.update();
-      for (let i = 0; i < PLAYERS; i++) {
+      const { words } = seen;
+      carry[3] = 0;
+      for (let i = 0; i < PEOPLE; i++) {
         const body = bodies[i]!;
         const f = Match.players + i * PLAYER_FLOATS;
         const w = Now.players + i * PLAYER_WORDS;
         body.visible = (words[w + About.flags]! & Flag.gone) === 0;
         if (!body.visible) continue;
-        const figure = figures[i]!;
-        const yaw = move(figure, floats, f, words, w, dt);
-        for (let c = 0; c < 3; c++) root[c] = floats[f + c]!;
-        apply(figure.rig, figure.pose, root, yaw);
-        toMatrices(figure.rig, body.matrices);
+        const { mover, rig } = figures[i]!;
+        mover.update(seen, i, f, w);
+        if (mover.carry[3]! > carry[3]!) carry.set(mover.carry);
+        toMatrices(rig, body.matrices);
       }
+      ball.update(carry);
     },
   };
 }

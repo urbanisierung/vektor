@@ -121,8 +121,8 @@ export class Kick {
     const reach = 0.4 + 0.6 * me.k;
     // Places the body, but no more than needed.
     const free = this.how === With.inside ? 0.13 : 0.08;
-    const bx = me.meetAt[0]! - this.dx * s.behind * reach - this.dz * -ks * -s.beside * reach;
-    const bz = me.meetAt[2]! - this.dz * s.behind * reach - this.dx * ks * -s.beside * reach;
+    const bx = me.meetAt[0]! - this.dx * s.behind * reach + this.dz * ks * s.beside * reach;
+    const bz = me.meetAt[2]! - this.dz * s.behind * reach - this.dx * ks * s.beside * reach;
     const nx = bx - (px + me.vx * me.meetIn);
     const nz = bz - (pz + me.vz * me.meetIn);
     const far = Math.hypot(nx, nz);
