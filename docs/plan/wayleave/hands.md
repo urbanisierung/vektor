@@ -12,3 +12,16 @@ The part that decides whether the game feels good. Study rules 1 to 7 of the REA
 6. **Asking:** hover names a thing, click selects it and tells `panels` (`Selection`: building, road, vehicle, plot, water).
 
 Limits: the pointer's preview follows within a frame. An automated play in the real page (`scripts/play.mjs`, like `apps/hudson/scripts/play.mjs`): builds a town by mouse, and by fingers on the emulated phone.
+
+## As built
+
+- **Devices → tools → ghost.** `play/hands.ts` knows mouse, fingers, keys and gamepad and says press, move, release; `play/tools.ts` turns that into one `Command`, shows the sim's own preview of it and does it; `play/ghost.ts` writes shapes into the engine's overlay
+  (`outdoor/overlay.ts`, `Engine.addOverlay`, `Engine.overlayField`). What needs roads or houses by place asks `play/things.ts`, which reads the sim again only after a change.
+- **One gesture is one undo.** A brush paints when it lifts, as one command; an upgrade dragged along roads counts its deeds (`tools.deeds`).
+- **Reach** of a service runs along the streets (`things.reach`), as in the sim; no circle.
+- **Models:** `hands.model` is called with item, place and direction while an item is in the hand, `(0, null)` when it goes. `civic` sets it; without it a plate stands in.
+- **Views:** bytes of `City.view`, 255 good; colours and words in `play/views.ts`; number 16, floods, is made in the page from `City.flood`. Setting "Colours of the data views" picks the palette.
+- **Options** of the tool in the hand: `play/ui/Options.tsx`. On a phone they take the place of the tools.
+- **Play it by script:** `pnpm --filter @vektor/wayleave play out/ [mouse|phone]`, a minute each, draws nothing (`PICTURES=1` does, slowly). `?probe&play` gives `probe.{city,camera,hands,engine}` in the console.
+- **Stills with a tool in the hand:** `shot=town&hold=road:1&at0=-1350,-420;-1150,-520`, all of it in `play/stage.ts`.
+- **Photo mode:** P; `[ ]` lens, `, .` hour, T tilt-shift. Depth of field needs `engine.lens` of the football's branch.

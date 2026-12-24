@@ -4,14 +4,16 @@ import {
   CHUNK,
   CHUNKS,
   type City,
+  LaidRoad,
   PLOT,
+  Plot,
   type Point,
   Road,
   ROAD_WIDTHS,
   Stat,
   WORLD,
 } from "@vektor/wayleave-wasm";
-import { type Curve, nearestOn } from "./strokes";
+import { type Curve, nearestOn, part, within } from "./strokes";
 
 export interface House {
   id: number;
@@ -41,6 +43,15 @@ const ITEM_TALL = 14;
 /** Farther a building does not reach out of its chunk. */
 const REACH = 60;
 
+interface Street {
+  id: number;
+  from: number;
+  to: number;
+  curve: Curve;
+  length: number;
+  width: number;
+}
+
 const column = (v: number): number =>
   Math.min(CHUNKS - 1, Math.max(0, Math.floor((v + WORLD) / CHUNK)));
 
@@ -48,6 +59,7 @@ export function createThings(city: City) {
   const chunks = new Map<number, { version: number; houses: House[] }>();
   let ways: Way[] = [];
   let version = -1;
+  const plots = { version: -1, places: [] as Point[], bearings: new Map<string, number>() };
 
   const inChunk = (chunk: number): House[] => {
     const now = city.versions[chunk]!;
@@ -110,32 +122,118 @@ export function createThings(city: City) {
     }
     return ways;
   };
+  /** Streets by the crossings at their ends. */
+  const net = { version: -1, streets: [] as Street[], at: new Map<number, Street[]>() };
+  const streets = () => {
+    if (net.version === city.stats[Stat.roads]) return net;
+    net.version = city.stats[Stat.roads]!;
+    net.streets = [];
+    net.at.clear();
+    const { words: w, floats: f } = city.laid().roads;
+    for (let o = 0; o < w.length; o += LaidRoad.words) {
+      const c = o + LaidRoad.curveF;
+      const street: Street = {
+        id: w[o + LaidRoad.id]!,
+        from: w[o + LaidRoad.from]!,
+        to: w[o + LaidRoad.to]!,
+        curve: [
+          [f[c]!, f[c + 1]!],
+          [f[c + 2]!, f[c + 3]!],
+          [f[c + 4]!, f[c + 5]!],
+        ],
+        length: f[o + LaidRoad.lengthF]!,
+        width: ROAD_WIDTHS[w[o + LaidRoad.look]! & 0xff]!,
+      };
+      net.streets.push(street);
+      for (const end of [street.from, street.to]) {
+        const met = net.at.get(end);
+        if (met) met.push(street);
+        else net.at.set(end, [street]);
+      }
+    }
+    return net;
+  };
+  /** Middles of all plots and the way back from their road, as of the last change of the roads. */
+  const lots = () => {
+    if (plots.version === city.stats[Stat.roads]) return plots;
+    plots.version = city.stats[Stat.roads]!;
+    const { words, floats } = city.plots();
+    plots.places = [];
+    plots.bearings.clear();
+    for (let o = 0; o < words.length; o += Plot.words) {
+      const p: Point = [floats[o + Plot.xF]!, floats[o + Plot.zF]!];
+      plots.places.push(p);
+      plots.bearings.set(`${p}`, floats[o + Plot.bearingF]!);
+    }
+    return plots;
+  };
+  /** The road whose edge lies nearest, at most `most` metres off. */
+  const roadAt = (p: Point, most: number): { way: Way; yaw: number } | null => {
+    let best: { way: Way; yaw: number } | null = null;
+    let near = most;
+    for (const way of roads()) {
+      if (!within(way.curve, p, near + 20)) continue;
+      const { away, yaw } = nearestOn(way.curve, p);
+      const off = away - ROAD_WIDTHS[way.kind]! / 2;
+      if (off < near) {
+        near = off;
+        best = { way, yaw };
+      }
+    }
+    return best;
+  };
   return {
     houseAt,
     roads,
-    /** The road whose edge lies nearest, at most `within` metres off. */
-    roadAt(p: Point, within: number): { way: Way; yaw: number } | null {
-      let best: { way: Way; yaw: number } | null = null;
-      let near = within;
-      for (const way of roads()) {
-        const [a, b, c] = way.curve;
-        const reach = near + 20;
-        if (
-          p[0] < Math.min(a[0], b[0], c[0]) - reach ||
-          p[0] > Math.max(a[0], b[0], c[0]) + reach ||
-          p[1] < Math.min(a[1], b[1], c[1]) - reach ||
-          p[1] > Math.max(a[1], b[1], c[1]) + reach
-        )
-          continue;
-        const { away, yaw } = nearestOn(way.curve, p);
-        const off = away - ROAD_WIDTHS[way.kind]! / 2;
-        if (off < near) {
-          near = off;
-          best = { way, yaw };
+    /** The buildings with these numbers, looked for around a place first. */
+    houses(ids: ReadonlySet<number>, [x, z]: Point): House[] {
+      const found: House[] = [];
+      const [i, j] = [column(x), column(z)];
+      for (let ring = 0; ring < CHUNKS && found.length < ids.size; ring++)
+        for (let b = Math.max(0, j - ring); b <= Math.min(CHUNKS - 1, j + ring); b++)
+          for (let a = Math.max(0, i - ring); a <= Math.min(CHUNKS - 1, i + ring); a++)
+            if (Math.max(Math.abs(a - i), Math.abs(b - j)) === ring)
+              found.push(...inChunk(b * CHUNKS + a).filter((h) => ids.has(h.id)));
+      return found;
+    },
+    /** Whatever of the streets lies at most `metres` along them from a door, with their widths. */
+    reach(door: Point, metres: number): [Curve, number][] {
+      const home = roadAt(door, 12)?.way;
+      const { streets: all, at } = streets();
+      const own = home && all.find((s) => s.id === home.id);
+      if (!own) return [];
+      const away = new Map([
+        [own.from, Math.hypot(own.curve[0][0] - door[0], own.curve[0][1] - door[1])],
+        [own.to, Math.hypot(own.curve[2][0] - door[0], own.curve[2][1] - door[1])],
+      ]);
+      const next = [...away.keys()];
+      while (next.length > 0) {
+        const node = next.shift()!;
+        for (const s of at.get(node)!) {
+          const other = s.from === node ? s.to : s.from;
+          const far = away.get(node)! + s.length;
+          if (far < metres && far < (away.get(other) ?? Infinity)) {
+            away.set(other, far);
+            next.push(other);
+          }
         }
       }
-      return best;
+      const parts: [Curve, number][] = [];
+      for (const s of all) {
+        const [a, b] = [away.get(s.from) ?? Infinity, away.get(s.to) ?? Infinity];
+        const [left, right] = [metres - a, metres - b].map((m) => Math.max(0, m / s.length));
+        if (s === own || left! + right! >= 1) parts.push([s.curve, s.width]);
+        else {
+          if (left! > 0) parts.push([part(s.curve, left!), s.width]);
+          const [p, q, r] = s.curve;
+          if (right! > 0) parts.push([part([r, q, p], right!), s.width]);
+        }
+      }
+      return parts;
     },
+    lots: (): readonly Point[] => lots().places,
+    bearing: (p: Point): number => lots().bearings.get(`${p}`) ?? 0,
+    roadAt,
     /** What the eye sees first on its way to a place on the ground: a tower stands before the street behind it. */
     seen(eye: ArrayLike<number>, x: number, y: number, z: number): House | null {
       const [ex, ey, ez] = [eye[0]!, eye[1]!, eye[2]!];

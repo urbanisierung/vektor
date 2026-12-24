@@ -11,3 +11,18 @@
 6. Each has a small thing that moves and a small joke that only those see who come near.
 
 One architectural family: a city that has been rich, poor and rich again. 6,000 to 20,000 triangles near, 300 far; 40 MB of graphics memory for all on high, 12 on `phone`. Textures: one shared atlas from code with `town`'s fronts in mind. Sheet of all forty as one still.
+
+## As built
+
+How to make or change one, with a brief for each: `apps/wayleave/src/civic/README.md`. Tests: `npx vp test run src/civic -t stadium`; a look in two seconds: `node tool/look.mjs out.png stadium`.
+
+- All forty stand, 4,900 to 20,000 triangles near, 180 to 390 beyond 450 m. Every one has something that moves and a joke, and a building site of its own out of which it rises.
+- `civic/index.ts` reads the chunks' tables and hands every item to a `crew`: one mesh per stuff, level and moving part, made in a worker when the item is first placed. Grounds and trees: `yard.ts`, called by town's `houses/index.ts`.
+- `src/surfaces.ts` is the game's only texture array: whoever needs layers adds a `SurfaceSet` there. The set of the special buildings has 13 layers, painted by `kit/surfaces.wgsl`; signs and pictures by canvas in `kit/signs.ts`.
+- `Shape` and the surface loader moved from Hudson's landmarks to `packages/shell`.
+- Engine: snow and rain lie on every material with `porosity` (`after_dark.wgsl`); ground kind 26 is a paved forecourt.
+- For traffic: `Civic.open(id)` opens the gates of a building for some seconds, `Model.gates` says where vehicles come out.
+- Menu pictures: `civic/pictures.ts` (`pictureOf(item)`), made by `tool/pictures.py` from stills.
+- Stills: `town=civic&map=8&items=pool,stadium`, views `pool`, `pool-street`, `pool-far`. `map=8` must stand in the address.
+
+Memory if all forty stand at once: 32 MB of meshes and 36 MB of textures on `high`, 19 and 9 on `phone` (without `fine`). A usual city has a third of them. That is over the plan's 40 and 12 in the worst case.

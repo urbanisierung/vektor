@@ -261,6 +261,14 @@ function slab(y: Yard): void {
       for (let k = 1; k < floors; k++) {
         const z = 2.9 + (k - 1) * 2.8;
         y.box(CityThing.plain, [u, set - 0.55, 3.4, 1.1], z - 0.1, z + 1, i % 2 ? b : a);
+        // Towards the garden everybody has one, and some have glazed theirs.
+        for (const s of [-1, 1]) {
+          const at = u + s * 3.2;
+          if (Math.abs(at) > w / 2 - 1.8) continue;
+          y.box(CityThing.plain, [at, set + d + 0.6, 3.2, 1.2], z - 0.1, z + 0.95, tone(body, 0.9));
+          if (roll() < 0.22)
+            y.box(CityThing.glass, [at, set + d + 0.58, 3.1, 1.1], z + 0.95, z + 2.6, 0xdcdedc);
+        }
       }
     }
   }

@@ -388,6 +388,10 @@
     font-size: 1rem;
   }
 
+  .play-hint {
+    font-size: 1rem;
+  }
+
   /* Decks: you walk down from level 9, and every level has its painted pillar. */
   .deck {
     display: grid;
@@ -678,6 +682,16 @@
     align-items: center;
     justify-content: center;
     gap: 0.75rem;
+  }
+
+  /* A finger needs 44 px. */
+  @media (pointer: coarse) {
+    .games a,
+    .game-actions > a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.75rem;
+    }
   }
 
   @media (min-width: 60rem) {

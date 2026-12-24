@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import {
+  climbText,
   createFader,
   createHints,
   distanceText,
@@ -62,4 +63,12 @@ test("focus goes round", () => {
   expect(wrap(2, 1, 3)).toBe(0);
   expect(wrap(-1, 1, 3)).toBe(0);
   expect(wrap(-1, -1, 3)).toBe(2);
+});
+
+test("climb and sink, in the units flown", () => {
+  expect(climbText(0.04, "metric")).toBe("level");
+  expect(climbText(2.34, "metric")).toBe("▲ 2.3 m/s");
+  expect(climbText(-3, "metric")).toBe("▼ 3.0 m/s");
+  expect(climbText(2.54, "aviation")).toBe("▲ 500 ft/min");
+  expect(climbText(-1, "aviation")).toBe("▼ 200 ft/min");
 });

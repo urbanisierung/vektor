@@ -49,7 +49,7 @@ struct DeckVertex {
   position: vec3f,
   normal: vec3f,
   object: vec3f, // metres along the stretch, right of the middle, over the deck's top
-  look: u32, // kind | width in quarter metres << 8 | part << 16 | seed << 20
+  look: u32, // kind | width in quarter metres << 8 | part << 16 | europe << 19 | seed << 20
 }
 
 fn deck_vertex(vertex: u32, instance: u32) -> DeckVertex {
@@ -62,6 +62,7 @@ fn deck_vertex(vertex: u32, instance: u32) -> DeckVertex {
   let along = f32(pieces[at + 2u] & 0xffffu);
   let shape = pieces[at + 3u];
   let seed = pieces[at + 4u] & 0xfffu;
+  let europe = (pieces[at + 4u] >> 16u) & 8u; // `StreetFlag.europe`
   let high = pieces[at + 5u];
   let length = distance(a, b);
   if length < 0.05 {
@@ -175,7 +176,7 @@ fn deck_vertex(vertex: u32, instance: u32) -> DeckVertex {
     normal = -normal;
   }
   return DeckVertex(vec3f(xz.x, height, xz.y), normal, vec3f(along + u, v, height - line),
-    kind | ((shape & 0xffu) << 8u) | (part << 16u) | (seed << 20u));
+    kind | ((shape & 0xffu) << 8u) | (part << 16u) | (europe << 16u) | (seed << 20u));
 }
 
 // In the sun's maps, see sun.wgsl.

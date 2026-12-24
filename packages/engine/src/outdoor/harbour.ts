@@ -38,6 +38,9 @@ const TIERS: Record<Tier, readonly [number, number, number]> = {
 const SAMPLE = 16;
 const MIPS = Math.log2(STREET_TOPS) + 1;
 
+/** On phones the finest picture is left out: 7 MB. */
+const skipped = (tier: Tier): number => (tier === "phone" ? 1 : 0);
+
 /** The next smaller picture of the mean of four, into `out`. */
 export function halve(from: Uint8Array, side: number, out: Uint8Array): void {
   for (let j = 0; j < side / 2; j++) {
@@ -80,6 +83,7 @@ export function createHarbour(
 ) {
   const { device } = ctx;
   const [rings, spokes, steps] = TIERS[ctx.quality.tier];
+  const skip = skipped(ctx.quality.tier);
   const vertices = rings * spokes * 6;
   let made: ReturnType<typeof create> | undefined;
   const data = new Float32Array(8);
@@ -162,8 +166,8 @@ export function createHarbour(
     const roofs = device.createTexture({
       label: "skyline",
       format: "r8unorm",
-      size: [(2 * half) / SAMPLE, (2 * half) / SAMPLE],
-      mipLevelCount: MIPS,
+      size: [((2 * half) / SAMPLE) >> skip, ((2 * half) / SAMPLE) >> skip],
+      mipLevelCount: MIPS - skip,
       usage: TEXTURE_BINDING | COPY_DST,
     });
     /** Pictures for `flow_map`: four numbers a place, the first two the flow, the third the flood. */
@@ -283,17 +287,17 @@ export function createHarbour(
       if (!made) return;
       mips[0]!.set(tops);
       // Small tiles have finer tops than the map: their first pictures are not written.
-      const skip = Math.log2((SAMPLE * STREET_TOPS) / size);
+      const fine = Math.log2((SAMPLE * STREET_TOPS) / size);
       for (let mip = 0; mip < MIPS; mip++) {
         const side = STREET_TOPS >> mip;
         if (mip > 0) halve(mips[mip - 1]!, side * 2, mips[mip]!);
-        const mipLevel = mip - skip;
-        if (mipLevel < 0) continue;
-        const scale = SAMPLE << mipLevel;
+        const step = mip - fine;
+        if (step < skip) continue;
+        const scale = SAMPLE << step;
         device.queue.writeTexture(
           {
             texture: made.roofs,
-            mipLevel,
+            mipLevel: step - skip,
             origin: [(origin[0] + made.half) / scale, (origin[1] + made.half) / scale],
           },
           mips[mip]!,

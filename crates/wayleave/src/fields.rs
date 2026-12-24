@@ -88,13 +88,14 @@ impl Field {
         f32::from(self.0[cell(p)]) / STEPS
     }
     /// Goes a part of the way to what it should be.
-    fn ease(&mut self, to: impl Fn(usize) -> f32, part: f32) {
-        for (i, v) in self.0.iter_mut().enumerate() {
+    fn ease(&mut self, to: &[f32], part: f32) {
+        for (v, to) in self.0.iter_mut().zip(to) {
             let now = f32::from(*v);
-            let goal = to(i).clamp(0.0, 255.9) * STEPS;
+            let goal = to.clamp(0.0, 255.9) * STEPS;
             let step = (goal - now) * part;
             // The last bit of the way at once, or it would never arrive.
-            *v = if step.abs() < 1.0 { goal } else { now + step } as u16;
+            let next = if step.abs() < 1.0 { goal } else { now + step };
+            *v = next as i32 as u16;
         }
     }
 }
@@ -105,9 +106,8 @@ pub struct Fields {
     pub noise: Field,
     pub crime: Field,
     pub value: Field,
-    /// What the land is worth by itself: water and views. Follows from the land.
     #[serde(skip)]
-    scene: (u32, Vec<f32>),
+    scene: Scene,
     #[serde(skip)]
     work: [Vec<f32>; 2],
     /// All of the way at once: for towns that are there from the start.
@@ -120,16 +120,22 @@ fn blur(v: &mut [f32], x: [f32; 2], z: [f32; 2]) {
     let gain = |[a, b]: [f32; 2]| (1.0 - a) * (1.0 - b);
     let k = gain(x) * gain(z);
     // Adding forwards, then backwards over that, is the product of both: an exponential to each side.
-    for row in v.chunks_exact_mut(SIDE) {
-        let mut so_far = 0.0;
-        for v in row.iter_mut() {
-            so_far = *v + x[0] * so_far;
-            *v = so_far;
+    // Each square waits for the one before, so eight rows go side by side.
+    const ROWS: usize = 8;
+    for rows in v.chunks_exact_mut(SIDE * ROWS) {
+        let mut so_far = [0.0; ROWS];
+        for i in 0..SIDE {
+            for (r, s) in so_far.iter_mut().enumerate() {
+                *s = rows[r * SIDE + i] + x[0] * *s;
+                rows[r * SIDE + i] = *s;
+            }
         }
-        so_far = 0.0;
-        for v in row.iter_mut().rev() {
-            so_far = *v + x[1] * so_far;
-            *v = so_far;
+        so_far = [0.0; ROWS];
+        for i in (0..SIDE).rev() {
+            for (r, s) in so_far.iter_mut().enumerate() {
+                *s = rows[r * SIDE + i] + x[1] * *s;
+                rows[r * SIDE + i] = *s;
+            }
         }
     }
     for j in 1..SIDE {
@@ -148,6 +154,11 @@ fn blur(v: &mut [f32], x: [f32; 2], z: [f32; 2]) {
             .for_each(|(v, b)| *v += z[1] * b);
     }
     v.iter_mut().for_each(|v| *v *= k);
+}
+/// From 0 to 255: much more of a bad thing is not much worse.
+fn bend(v: &mut [f32], k: f32) {
+    v.iter_mut()
+        .for_each(|v| *v = 255.0 * (1.0 - 60.0 / (60.0 + *v * k)));
 }
 fn clean(v: &mut Vec<f32>) {
     v.clear();
@@ -225,12 +236,8 @@ impl Fields {
         let trees =
             policies.factor(Policy::TreeRows, 0.88) * policies.factor(Policy::GreenRoofs, 0.93);
         let k = 34.0 * air.smoke * trees * (1.5 - 0.1 * hard).clamp(0.6, 1.5);
-        // Much more smoke is not much worse.
-        let work = &self.work[0];
-        self.smoke.ease(
-            |i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)),
-            if self.rush { 1.0 } else { 0.12 },
-        );
+        bend(work, k);
+        self.smoke.ease(work, if self.rush { 1.0 } else { 0.12 });
     }
 
     pub fn noise(&mut self, b: &Buildings, roads: &Roads, policies: &Policies) {
@@ -254,9 +261,8 @@ impl Fields {
         });
         blur(work, [0.62; 2], [0.62; 2]);
         let k = 7.0 * policies.factor(Policy::QuietNights, 0.75);
-        let work = &self.work[0];
-        self.noise
-            .ease(|i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)), 0.5);
+        bend(work, k);
+        self.noise.ease(work, 0.5);
     }
 
     /// `idle`: share of those without work. `police`: by road, 0 to 255.
@@ -281,11 +287,8 @@ impl Fields {
         }
         blur(work, [0.75; 2], [0.75; 2]);
         let k = 22.0 * policies.factor(Policy::StreetWatch, 0.75);
-        let work = &self.work[0];
-        self.crime.ease(
-            |i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)),
-            if self.rush { 1.0 } else { 0.1 },
-        );
+        bend(work, k);
+        self.crime.ease(work, if self.rush { 1.0 } else { 0.1 });
     }
 
     pub fn value(&mut self, b: &Buildings, land: &Land, policies: &Policies) {
@@ -312,51 +315,95 @@ impl Fields {
         // A centre is felt half a kilometre away, a park around the corner.
         blur(heart, [0.93; 2], [0.93; 2]);
         blur(lift, [0.78; 2], [0.78; 2]);
-        let (heart, lift, scene) = (&self.work[0], &self.work[1], &self.scene.1);
-        let (smoke, noise, crime) = (&self.smoke.0, &self.noise.0, &self.crime.0);
         let more = if policies.has(Policy::TreeRows) {
             6.0
         } else {
             0.0
         };
-        let worth = |i: usize| {
-            let centre = 120.0 * (1.0 - 1.0 / (1.0 + heart[i] * 1.1));
-            let near = (lift[i] * 26.0).clamp(-60.0, 65.0);
-            let bad = 0.32 * f32::from(smoke[i])
-                + 0.22 * f32::from(noise[i])
-                + 0.25 * f32::from(crime[i]);
-            42.0 + more + scene[i] + centre + near - bad / STEPS
-        };
-        self.value.ease(worth, if self.rush { 1.0 } else { 0.08 });
+        let bad = self.smoke.0.iter().zip(&self.noise.0).zip(&self.crime.0);
+        for (((worth, heart), scene), ((smoke, noise), crime)) in
+            lift.iter_mut().zip(heart).zip(&self.scene.worth).zip(bad)
+        {
+            let centre = 120.0 * (1.0 - 1.0 / (1.0 + *heart * 2.2));
+            let near = (*worth * 26.0).clamp(-60.0, 65.0);
+            let bad =
+                0.32 * f32::from(*smoke) + 0.22 * f32::from(*noise) + 0.25 * f32::from(*crime);
+            *worth = 42.0 + more + *scene + centre + near - bad / STEPS;
+        }
+        self.value.ease(lift, if self.rush { 1.0 } else { 0.08 });
     }
 
-    /// Water nearby and a view over the land, 0 to 50.
-    fn look(&mut self, land: &Land) {
-        if self.scene.0 == land.version && !self.scene.1.is_empty() {
+    /// Water nearby and a view over the land, 0 to 50. Only what has changed is looked at again.
+    pub fn look(&mut self, land: &Land) {
+        let old = &mut self.scene;
+        if old.version == land.version && !old.worth.is_empty() {
             return;
         }
-        let place = |i: usize| {
-            let at = |k: usize| (k as f32 + 0.5) * SIZE - PLAY;
-            v2(at(i % SIDE), at(i / SIDE))
+        let fresh = old.worth.is_empty();
+        if fresh {
+            old.raw = core::array::from_fn(|_| vec![0.0; CELLS]);
+            old.around = old.raw.clone();
+            // Nothing lies beyond the rim: without this, all of it would be a hill.
+            old.share = vec![1.0; CELLS];
+            blur(&mut old.share, WIDE, WIDE);
+        }
+        let part = if fresh {
+            Some((v2(-PLAY, -PLAY), v2(PLAY, PLAY)))
+        } else {
+            land.since(old.version)
         };
-        let of = |f: &dyn Fn(V2) -> f32| (0..CELLS).map(|i| f(place(i))).collect::<Vec<f32>>();
-        let mut water = of(&|p| f32::from(land.wet(p.x, p.z)));
-        let mut wood = of(&|p| f32::from(land.cover_at(p.x, p.z) == area::WOOD));
-        let height = of(&|p| land.height(p.x, p.z));
-        let mut around = height.clone();
-        blur(&mut water, [0.8; 2], [0.8; 2]);
-        blur(&mut wood, [0.8; 2], [0.8; 2]);
-        blur(&mut around, [0.9; 2], [0.9; 2]);
-        // Nothing lies beyond the rim: without this, all of it would be a hill.
-        let mut share = vec![1.0; CELLS];
-        blur(&mut share, [0.9; 2], [0.9; 2]);
-        around.iter_mut().zip(&share).for_each(|(v, s)| *v /= s);
+        old.version = land.version;
+        let mut news = [fresh; 3];
+        if let Some((low, high)) = part {
+            let far = v2(SIZE, SIZE);
+            let (one, two) = (cell(low - far), cell(high + far));
+            for j in one / SIDE..=two / SIDE {
+                for i in one % SIDE..=two % SIDE {
+                    let at = |k: usize| (k as f32 + 0.5) * SIZE - PLAY;
+                    let p = v2(at(i), at(j));
+                    let now = [
+                        f32::from(land.wet(p.x, p.z)),
+                        f32::from(land.cover_at(p.x, p.z) == area::WOOD),
+                        land.height(p.x, p.z),
+                    ];
+                    for k in 0..3 {
+                        let was = &mut old.raw[k][j * SIDE + i];
+                        news[k] |= *was != now[k];
+                        *was = now[k];
+                    }
+                }
+            }
+        }
+        for (k, wide) in [NEAR, NEAR, WIDE]
+            .into_iter()
+            .enumerate()
+            .filter(|(k, _)| news[*k])
+        {
+            old.around[k].copy_from_slice(&old.raw[k]);
+            blur(&mut old.around[k], wide, wide);
+        }
+        if news == [false; 3] {
+            return;
+        }
+        let [water, wood, height] = &old.around;
         let scene = (0..CELLS).map(|i| {
-            let view = ((height[i] - around[i]) * 1.6).clamp(-4.0, 22.0);
+            let view = ((old.raw[2][i] - height[i] / old.share[i]) * 1.6).clamp(-4.0, 22.0);
             (water[i] * 2.4).min(1.0) * 26.0 + wood[i].min(0.6) * 14.0 + view
         });
-        self.scene = (land.version, scene.collect());
+        old.worth = scene.collect();
     }
+}
+const NEAR: [f32; 2] = [0.8; 2];
+const WIDE: [f32; 2] = [0.9; 2];
+
+/// What the land is worth by itself, and what that is made of: water, wood, height, and the same smoothed. Follows from the land.
+#[derive(Default)]
+struct Scene {
+    version: u32,
+    raw: [Vec<f32>; 3],
+    around: [Vec<f32>; 3],
+    share: Vec<f32>,
+    worth: Vec<f32>,
 }
 
 #[cfg(test)]

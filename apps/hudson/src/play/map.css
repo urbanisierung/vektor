@@ -54,3 +54,42 @@
   color: inherit;
   font-size: 0.75em;
 }
+.hd-map:focus {
+  outline: none;
+}
+@media (pointer: coarse) and (hover: none) {
+  .hd-map {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    overscroll-behavior: contain;
+  }
+  .hd-map button {
+    min-width: max(44px, 2.6em);
+    min-height: max(44px, 2.6em);
+  }
+  .hd-map a {
+    font-size: max(12px, 0.75em);
+  }
+}
+/* A phone on its side: the buttons beside the map, not below it. */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) {
+  .hd-map:not([hidden]) {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    justify-items: center;
+  }
+  .hd-map canvas {
+    height: 100%;
+  }
+  .hd-map nav {
+    grid-area: 1 / 2 / 3 / 3;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .hd-map nav button {
+    flex-shrink: 0;
+  }
+}
