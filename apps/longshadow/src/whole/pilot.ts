@@ -196,7 +196,9 @@ export function createPilot(host: Host, nav: Nav) {
           if (since > 100) nav.avoid(tx, tz);
           break;
         }
-        const jumps = since > 40 && since % 30 < 12;
+        // On a wall a jump throws her off: good only when the way leads down.
+        const on = act() !== Act.climb || nav.height(tx, tz) < f[1]! - 0.5;
+        const jumps = on && since > 40 && since % 30 < 12;
         const last = i === way.length - 1 && d < 0.9;
         await step({
           y: last ? 0.5 : 1,
