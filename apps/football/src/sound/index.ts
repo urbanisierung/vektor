@@ -102,7 +102,9 @@ export function createSound(stage: Stage): Part {
       graph.mood(mood, at);
       // The match and with it the beat stands: a menu may cover it.
       if (paused) return;
-      graph.chants(mood.chants, at);
+      // In the intervals nobody sings.
+      const phase = seen.words[Now.phase];
+      if (phase !== Phase.halfTime && phase !== Phase.fullTime) graph.chants(mood.chants, at);
       if (hearing.goal >= 0) graph.goal(hearing.goal, at);
       if (hearing.miss >= 0) graph.miss(hearing.miss, at);
       if (hearing.whistle >= 0) graph.whistle(hearing.whistle, at);

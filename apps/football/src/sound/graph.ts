@@ -72,8 +72,9 @@ export function createGraph(ctx: BaseAudioContext) {
   const reverb = ctx.createConvolver();
   const wet = gain(ctx, 0.5, master);
   reverb.connect(wet);
-  crowd.connect(gain(ctx, 0.5, reverb));
-  effects.connect(gain(ctx, 0.35, reverb));
+  // After the sliders: what is turned down does not echo either.
+  crowdBus.connect(gain(ctx, 0.5, reverb));
+  effectsBus.connect(gain(ctx, 0.35, reverb));
 
   const bank = new Map<BufferName, AudioBuffer>();
   const store = (stems: Float32Array<ArrayBuffer>[], rate: number): AudioBuffer => {

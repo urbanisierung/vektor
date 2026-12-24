@@ -124,9 +124,16 @@ function poisson(mean: number, roll: () => number): number {
 
 function shootout(roll: () => number): [number, number] {
   const score: [number, number] = [0, 0];
-  for (let kick = 1; kick <= 5 || score[0] === score[1]; kick++) {
-    for (const side of [0, 1] as const) if (roll() < 0.75) score[side]++;
+  const left = [5, 5];
+  // Over once the one behind cannot catch up with what they still have to shoot.
+  const decided = (): boolean => score[0] > score[1] + left[1]! || score[1] > score[0] + left[0]!;
+  for (let kick = 0; kick < 10 && !decided(); kick++) {
+    const side = (kick % 2) as 0 | 1;
+    left[side]!--;
+    if (roll() < 0.75) score[side]++;
   }
+  while (score[0] === score[1])
+    for (const side of [0, 1] as const) if (roll() < 0.75) score[side]++;
   return score;
 }
 

@@ -73,5 +73,5 @@ export const REFEREES: readonly Referee[] = [
   referee("Paolo", "Ventimiglio", 0.45),
   referee("Henk", "Roosendaler", 0.2),
   referee("Zofia", "Kurpiewska", 0.75),
-  referee("Lars", "Ødegården", 0.5),
+  referee("Lars", "Tverrbakk", 0.5),
 ];

@@ -155,3 +155,14 @@ test("the cup: sixteen, four rounds, winners advance", () => {
   expect(cup.results.flat()).toHaveLength(15);
   expect(() => playRound(cup)).toThrow(RangeError);
 });
+
+test("a shootout ends as soon as one side cannot catch up", () => {
+  for (let i = 0; i < 4000; i++) {
+    const { penalties } = simulate(`so${i}`, "lanterns", "spree", true);
+    if (!penalties) continue;
+    const [a, b] = penalties;
+    // Within five kicks each the last one decides: a lead of three at most.
+    if (Math.max(a, b) <= 5) expect(Math.abs(a - b)).toBeLessThanOrEqual(3);
+    expect(`${a}-${b}`).not.toMatch(/^(5-[012]|[012]-5|4-0|0-4)$/);
+  }
+});
