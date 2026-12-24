@@ -17,7 +17,10 @@ const PATHS = 0;
 const STREETS = STREET_CELLS ** 2 + 1;
 
 interface Entry {
-  desc: Pick<StreetTileDesc, "origin" | "size" | "water" | "paths" | "roadCells" | "wallCells">;
+  desc: Pick<
+    StreetTileDesc,
+    "origin" | "size" | "bare" | "water" | "paths" | "roadCells" | "wallCells"
+  >;
   at: number;
   words: number;
   areas: number;
@@ -276,6 +279,7 @@ export function createStreetPainter(
     pass.draw(3);
     pass.setPipeline(m.tile);
     for (const tile of near) {
+      if (tile.desc.bare) continue;
       use(tile);
       pass.draw(6);
     }
@@ -411,6 +415,7 @@ export function createStreetPainter(
         desc: {
           origin: shapes.origin,
           size: shapes.size,
+          bare: shapes.bare ?? false,
           water: shapes.water,
           paths: shapes.paths,
           roadCells: shapes.roadCells,

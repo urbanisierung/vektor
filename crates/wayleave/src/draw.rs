@@ -1,0 +1,119 @@
+//! What the page sees. `stats` lie at a fixed place; everything else is asked for with `query` and lies in words until the next
+//! question. The same numbers stand in packages/wayleave-wasm/src/index.ts.
+use crate::PLAY;
+use crate::city::{City, Deed};
+use crate::command::{Command, Fault};
+use crate::maths::V2;
+
+/// Raise it with every change of stats, queries or commands.
+pub const ABI: u32 = 701;
+/// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
+pub const STATS: usize = 19;
+
+pub fn stats(city: &City, out: &mut [f32; STATS]) {
+    let s = &city.state;
+    let e = &s.economy;
+    out[..7].copy_from_slice(&[
+        e.money,
+        e.income,
+        e.expenses,
+        e.people as f32,
+        e.jobs as f32,
+        s.tick as f32 / crate::DAY as f32,
+        f32::from(s.speed),
+    ]);
+    out[7..12].copy_from_slice(&e.wish[1..]);
+    out[12..17].copy_from_slice(&e.tax[1..]);
+    out[17] = s.roads.version as f32;
+    out[18] = city.land.version as f32;
+}
+
+fn put(out: &mut Vec<u32>, p: V2) {
+    out.extend([p.x.to_bits(), p.z.to_bits()]);
+}
+/// Words of one road, one building, one plot.
+pub const ROAD: usize = 10;
+pub const BUILDING: usize = 11;
+pub const PLOT_WORDS: usize = 4;
+
+/// Leaves the answer in `out`. Kinds:
+/// 0 all roads: number, kind | connected << 8, start, middle, end, length, load.
+/// 1 buildings of chunk `a`: number, middle x, y, z, way back x, z, wide | deep << 8 | item << 16 | zone << 24, level | floors << 8 |
+///   seed << 16, built, people | workers << 16, road.
+/// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
+pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
+    out.clear();
+    match kind {
+        0 => {
+            for (id, s) in city.state.roads.each() {
+                out.extend([id, u32::from(s.kind) | u32::from(s.connected) << 8]);
+                s.curve.iter().for_each(|&p| put(out, p));
+                out.extend([s.length.to_bits(), s.load.to_bits()]);
+            }
+        }
+        1 => {
+            let side = crate::CHUNKS as u32;
+            let corner = |v: u32| v as f32 * crate::CHUNK - crate::WORLD;
+            let low = crate::maths::v2(corner(a % side), corner(a / side));
+            let high = low + crate::maths::v2(crate::CHUNK, crate::CHUNK);
+            if low.x >= PLAY || low.z >= PLAY || high.x <= -PLAY || high.z <= -PLAY {
+                return;
+            }
+            for (id, b) in city.state.buildings.near(low, high) {
+                if crate::chunk_of(b.at.x, b.at.z) != a as usize {
+                    continue;
+                }
+                out.extend([id, b.at.x.to_bits(), b.y.to_bits(), b.at.z.to_bits()]);
+                put(out, b.back);
+                out.extend([
+                    u32::from_le_bytes([b.wide, b.deep, b.item, b.zone]),
+                    u32::from(b.level) | u32::from(b.floors) << 8 | u32::from(b.seed) << 16,
+                    b.built.to_bits(),
+                    u32::from(b.people) | u32::from(b.workers) << 16,
+                    b.road,
+                ]);
+            }
+        }
+        2 => {
+            for p in city.strips.iter().flat_map(|s| &s.plots).filter(|p| p.fit) {
+                put(out, p.at);
+                out.push(city.zones.get(p.at) as u32 | u32::from(p.taken) << 8);
+                out.push(crate::maths::atan2(p.back.z, p.back.x).to_bits());
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What a command would do, without doing it: cost, then for a road its curve, for zones the plots, for a building its middle, the way
+/// back and its size. 0 when it can be done.
+pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
+    out.clear();
+    match city.plan(command) {
+        Err(fault) => {
+            // The curve is shown where it would lie even so.
+            if let (Command::Road { curve, .. }, true) = (command, fault != Fault::Unknown) {
+                out.push(0);
+                put(out, city.state.roads.snap(curve[0]));
+                put(out, curve[1]);
+                put(out, city.state.roads.snap(curve[2]));
+            }
+            fault as u32
+        }
+        Ok(deed) => {
+            out.push(deed.cost().to_bits());
+            match deed {
+                Deed::Road(plan) => plan.curve.iter().for_each(|&p| put(out, p)),
+                Deed::Zone(_, plots) => plots.iter().for_each(|&p| put(out, p)),
+                Deed::Place(b, _) => {
+                    put(out, b.at);
+                    put(out, b.back);
+                    out.extend([u32::from(b.wide), u32::from(b.deep)]);
+                }
+                Deed::RemoveRoad(id) | Deed::RemoveBuilding(id) => out.push(id),
+                _ => {}
+            }
+            0
+        }
+    }
+}

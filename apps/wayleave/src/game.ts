@@ -1,0 +1,45 @@
+import type { Engine } from "@vektor/engine";
+import type { GameParts, Session } from "@vektor/shell";
+import type { City } from "@vektor/wayleave-wasm";
+import { createLand } from "./city/land";
+import { createTown } from "./city/town";
+import { createHands } from "./play/hands";
+import { createHud } from "./play/hud";
+import { createCamera } from "./view/camera";
+import { createSky } from "./view/sky";
+
+export interface Setup {
+  engine: Engine;
+  city: City;
+  session: Session;
+  /** No menu, no sound, everything loaded before the picture is taken. */
+  still: boolean;
+  params: URLSearchParams;
+}
+/** Every part of the picture: `update` runs once per frame, after the sim, and must not allocate. */
+export interface Part {
+  update(dt: number, time: number): void;
+}
+
+export async function create(setup: Setup): Promise<GameParts> {
+  const { engine, city, session, still } = setup;
+  createLand(setup);
+  const town = createTown(setup);
+  const camera = createCamera(setup);
+  const parts: Part[] = [createSky(setup), camera, town];
+  if (!still) {
+    const hands = createHands(setup, camera);
+    parts.push(hands, createHud(setup, hands));
+    session.paused = false;
+  }
+  return {
+    controls() {},
+    settle: town.settle,
+    update({ dt, time }) {
+      engine.lights.count = 0;
+      engine.beams.count = 0;
+      city.refresh();
+      for (const part of parts) part.update(dt, time);
+    },
+  };
+}

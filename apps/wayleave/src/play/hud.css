@@ -1,0 +1,52 @@
+#hud {
+  font-variant-numeric: tabular-nums;
+}
+#hud .numbers,
+#hud .says,
+#hud .tools,
+#hud .speeds {
+  position: absolute;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.7rem;
+  background: #10151ad0;
+}
+#hud .numbers {
+  top: 0.8rem;
+  left: 0.8rem;
+}
+#hud .speeds {
+  top: 0.8rem;
+  right: 0.8rem;
+  display: flex;
+}
+#hud .says {
+  bottom: 5rem;
+  left: 50%;
+  translate: -50%;
+}
+#hud .says:empty {
+  display: none;
+}
+#hud .tools {
+  bottom: 0.8rem;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  max-width: calc(100vw - 1.6rem);
+  overflow-x: auto;
+}
+#hud button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+}
+#hud button[aria-pressed="true"] {
+  background: #f0f4f8;
+  color: #10151a;
+}

@@ -484,6 +484,34 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/wayleave:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/newyork':
+        specifier: workspace:*
+        version: link:../../packages/newyork
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+      '@vektor/wayleave-wasm':
+        specifier: workspace:*
+        version: link:../../packages/wayleave-wasm
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
   crates/heist:
     dependencies:
       '@vektor/netplay':
@@ -542,6 +570,10 @@ importers:
         version: link:../netplay
 
   crates/tag-wasm: {}
+
+  crates/wayleave: {}
+
+  crates/wayleave-wasm: {}
 
   packages/cluster:
     dependencies:
@@ -757,6 +789,31 @@ importers:
       '@vektor/tag-wasm-crate':
         specifier: workspace:*
         version: link:../../crates/tag-wasm
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/wayleave-wasm:
+    dependencies:
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+      '@vektor/wayleave-crate':
+        specifier: workspace:*
+        version: link:../../crates/wayleave
+      '@vektor/wayleave-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/wayleave-wasm
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

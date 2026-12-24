@@ -1,0 +1,28 @@
+{
+  "name": "@vektor/wayleave-wasm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sim.wasm": "./dist/sim.wasm"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "vp lint && cargo clippy -p wayleave-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
+    "format:check": "vp fmt --check && cargo fmt -p wayleave-wasm --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@vektor/shell": "workspace:*",
+    "@vektor/wayleave-crate": "workspace:*",
+    "@vektor/wayleave-wasm-crate": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@webgpu/types": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

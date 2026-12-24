@@ -1,0 +1,78 @@
+//! What the player can do. The page sends words; preview and deed go the same way through `City::plan`.
+use crate::lots::Zone;
+use crate::maths::{V2, v2};
+
+/// Why something can't be done. The page has a sentence for each.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    Unknown = 1,
+    Short = 2,
+    Outside = 3,
+    Water = 4,
+    Steep = 5,
+    Occupied = 6,
+    Money = 7,
+    NoRoad = 8,
+    Nothing = 9,
+}
+
+/// The first word is the number in brackets, the others follow in order; places are `f32` bits.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    /// [1] kind of road, start, middle, end.
+    Road { kind: u8, curve: [V2; 3] },
+    /// [2] zone, then any number of places: every plot whose middle lies within `radius` of one of them.
+    Zone {
+        zone: Zone,
+        radius: f32,
+        places: Vec<V2>,
+    },
+    /// [3] place in the catalogue, where.
+    Place { item: u8, at: V2 },
+    /// [4] what stands or runs at a place.
+    Remove { at: V2 },
+    /// [5] zone, percent.
+    Tax { zone: Zone, percent: f32 },
+    /// [6] 0 stands, 1 to 3.
+    Speed(u8),
+}
+
+impl Command {
+    pub fn from_words(words: &[u32]) -> Option<Self> {
+        let f = |i: usize| {
+            words
+                .get(i)
+                .copied()
+                .map(f32::from_bits)
+                .filter(|v| v.is_finite())
+        };
+        let p = |i: usize| Some(v2(f(i)?, f(i + 1)?));
+        let n = |i: usize| words.get(i).map(|&w| w.min(255) as u8);
+        Some(match words.first()? {
+            1 => Self::Road {
+                kind: n(1)?,
+                curve: [p(2)?, p(4)?, p(6)?],
+            },
+            2 => Self::Zone {
+                zone: Zone::from(n(1)?),
+                radius: f(2)?.clamp(0.0, 200.0),
+                places: (3..words.len().saturating_sub(1))
+                    .step_by(2)
+                    .filter_map(p)
+                    .collect(),
+            },
+            3 => Self::Place {
+                item: n(1)?,
+                at: p(2)?,
+            },
+            4 => Self::Remove { at: p(1)? },
+            5 => Self::Tax {
+                zone: Zone::from(n(1)?),
+                percent: f(2)?.clamp(0.0, 30.0),
+            },
+            6 => Self::Speed(n(1)?.min(3)),
+            _ => return None,
+        })
+    }
+}

@@ -355,6 +355,8 @@ export interface StreetTileDesc {
   origin: readonly [number, number];
   /** Metres a side. */
   size: number;
+  /** The land's own cover stays between the shapes. Default false: a town's yards and asphalt lie there. */
+  bare?: boolean;
   /** Triangles in the order they are painted, 4 words: three corners, `Area` | seed << 8. */
   areas: Uint32Array<ArrayBuffer>;
   /** The triangles of water in `areas`: the first, and the first after them. */
