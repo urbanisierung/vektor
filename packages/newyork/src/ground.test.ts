@@ -460,6 +460,12 @@ describe("fields", () => {
     for (const kind of [Area.farm, Area.lawn, Area.setts, Area.deck])
       expect(fields([[kind, rect(0, 0, 24, 40)]])).toHaveLength(0);
   });
+  it("does not guess what is played on the paved yards of a town", () => {
+    const yard = tile({ areas: [[Area.paved, rect(0, 0, 36, 18)]] });
+    expect(buildGround(yard, ...JERSEY, true).fields).toHaveLength(5);
+    const town = { origin: [0, 0], size: 1024 } as const;
+    expect(buildGround(yard, 0, 0, true, town).fields).toHaveLength(0);
+  });
   it("are courts and pitches by their size", () => {
     const made = fields([
       [Area.pitch, rect(0, 0, 36, 18)],
