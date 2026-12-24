@@ -269,6 +269,9 @@ const table = {
     atNight: true,
     emissive: [5, 3, 3],
   },
+  /** Crowns of late autumn. */
+  foliageOlive: { baseColor: [0.09, 0.085, 0.028], roughness: 0.95 },
+  foliageBrown: { baseColor: [0.17, 0.082, 0.028], roughness: 0.95 },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
