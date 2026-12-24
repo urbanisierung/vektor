@@ -93,7 +93,7 @@ pub struct World {
     /// What happens when the scores are level at the end.
     pub ends: Ends,
     pub drill: u8,
-    /// How well the computer plays, per team: 0 easy, 1 normal, 2 hard. See `level_of`.
+    /// How well the computer plays, per team: 0 easy, 1 normal, 2 hard. See `wits`.
     pub levels: [u8; 2],
     pub minds: brain::Minds,
     pub flight: flight::Flight,

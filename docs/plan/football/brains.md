@@ -16,7 +16,12 @@ No match may ever hang: a test over 100 seeds and all modes. The computer's part
 - `brain.rs` decides who does what (`think`, every few ticks per person) and turns it into steps (`want`). `brain/carry.rs` is the one with
   the ball: running, shot, pass and clearance compared by the chance of a goal. `brain/shape.rs`: places, offers, runs, marking.
   `brain/sight.rs`: who is where first, which ways are open, what a place is worth. `flight.rs`: the ball's way, reckoned once for all.
-- `LEVELS` in `brain.rs` holds everything that differs between easy, normal and hard. The mates of a person always play normally.
+- `LEVELS` in `brain.rs` holds everything that differs between easy, normal and hard, for two computer teams.
+- Against a person the computer plays by `RIVALS` instead: it answers passes later, waits further away, presses less, grabs
+  a loose ball more seldom, its keeper is later, and the referee lets go most of a person's clumsy tackles (they gave two penalties
+  a match). The mates of a person play hard on easy and normal, and normally on hard.
+- `examples/person` plays as somebody who only runs at the goal. 40 to 48 matches: easy 33 won, 5 lost, 2.1 to 0.7 goals; normal
+  17 won, 20 lost, 1.6 to 2.0; hard 1 won, 36 lost, 2.3 to 4.8. `tests/balance.rs` holds it over fewer.
 - `referee.rs`, `rules.rs`, `setpiece.rs`, `subs.rs`, `shootout.rs`, `drill.rs`: the law, dead balls, changes, penalties, training.
 - 200 matches at six minutes a half, normal against normal: 2.2 goals, 9.3 shots a team, 77 % of passes arrive, 6.8 fouls, 2.1
   offsides, possession outside 35 to 65 % in one of 200. A team 0.1 stronger wins 48 of 100 and loses 32. Hard beats normal 45 to 26 of

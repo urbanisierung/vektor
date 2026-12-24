@@ -403,6 +403,7 @@ fn tackles(world: &mut World, setup: &Setup) {
         let skills = &setup.teams[t / 11].squad[usize::from(p.shirt)];
         let chance = FOUL + FROM_BEHIND * behind + SLIDING * slide + IN_HASTE * haste
             - CLEAN * (skills[skill::TACKLING] - 0.6);
+        let chance = chance * (1.0 - world.wits(v / 11).pardon);
         let roll = (world.dice.roll() + 1.0) * 0.5;
         if roll < chance {
             let hard = (world.dice.roll() + 1.0) * 0.5;

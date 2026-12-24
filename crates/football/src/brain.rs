@@ -34,6 +34,17 @@ pub struct Level {
     pub tricks: f32,
     /// How far shots go beside the aim.
     pub wild: f32,
+    /// How far from the one with the ball they wait.
+    pub room: f32,
+    /// Ticks until they answer a pass, and between two looks at a ball that got away from the foot.
+    pub late: u16,
+    pub sharp: u32,
+    /// Seconds by which the keeper answers later.
+    pub dozes: f32,
+    /// How many of a person's fouls against them the referee lets go.
+    pub pardon: f32,
+    /// How often the keeper guesses the side of a penalty.
+    pub guesses: f32,
 }
 pub const LEVELS: [Level; 3] = [
     Level {
@@ -45,6 +56,12 @@ pub const LEVELS: [Level; 3] = [
         press: 0.4,
         tricks: 0.02,
         wild: 1.5,
+        room: 2.2,
+        late: 0,
+        sharp: 6,
+        dozes: 0.02,
+        pardon: 0.0,
+        guesses: 0.45,
     },
     Level {
         looks: 14,
@@ -55,6 +72,12 @@ pub const LEVELS: [Level; 3] = [
         press: 0.85,
         tricks: 0.05,
         wild: 1.0,
+        room: 2.2,
+        late: 0,
+        sharp: 6,
+        dozes: 0.0,
+        pardon: 0.0,
+        guesses: 0.52,
     },
     Level {
         looks: 8,
@@ -65,8 +88,69 @@ pub const LEVELS: [Level; 3] = [
         press: 1.0,
         tricks: 0.08,
         wild: 0.75,
+        room: 2.2,
+        late: 0,
+        sharp: 6,
+        dozes: -0.012,
+        pardon: 0.0,
+        guesses: 0.6,
     },
 ];
+
+/// The same three against a person, who sees less and is slower than any of the computer's players.
+/// Easy is for somebody who never played: `tests/balance.rs` holds how a simple person does.
+pub const RIVALS: [Level; 3] = [
+    Level {
+        looks: 60,
+        blur: 0.06,
+        greedy: 0.2,
+        bites: 0.08,
+        loose: 10.0,
+        press: 0.0,
+        tricks: 0.02,
+        wild: 3.5,
+        room: 3.4,
+        late: 40,
+        sharp: 50,
+        dozes: 0.2,
+        pardon: 0.9,
+        guesses: 0.35,
+    },
+    Level {
+        looks: 42,
+        blur: 0.045,
+        greedy: 0.13,
+        bites: 0.1,
+        loose: 8.0,
+        press: 0.1,
+        tricks: 0.04,
+        wild: 2.5,
+        room: 3.0,
+        late: 28,
+        sharp: 35,
+        dozes: 0.12,
+        pardon: 0.8,
+        guesses: 0.42,
+    },
+    Level {
+        looks: 12,
+        blur: 0.003,
+        greedy: 0.015,
+        bites: 0.45,
+        loose: 3.0,
+        press: 0.7,
+        tricks: 0.08,
+        wild: 1.0,
+        room: 2.3,
+        late: 8,
+        sharp: 10,
+        dozes: 0.0,
+        pardon: 0.5,
+        guesses: 0.55,
+    },
+];
+/// Which of `LEVELS` the mates of a person play at: the weaker the rival, the better they help.
+const MATES: [usize; 3] = [2, 2, 1];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Task {
@@ -161,7 +245,7 @@ pub fn think(world: &mut World, setup: &Setup) {
         follow(world);
     }
     for team in 0..2 {
-        let level = LEVELS[world.level_of(team)];
+        let level = world.wits(team);
         if !world.minds.teams[team].has && (fresh || (tick + team as u32 * 6).is_multiple_of(12)) {
             shape::mark(world, team, &level);
         }
@@ -398,6 +482,10 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
         if theirs {
             return press(world, setup, me);
         }
+        // A pass of theirs: seen a moment later.
+        if usize::from(world.last) / 11 != team && world.kicked < world.wits(team).late {
+            return walk(p, mind.post, ball.pos, 9.0);
+        }
         // To where the ball will be; there a little before it.
         let to = ours.at + ball.vel.with_y(0.0).normalize_or_zero() * 0.3;
         let mut want = walk(p, to, ball.pos, 2.0);
@@ -455,7 +543,7 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
 /// Against the one with the ball: goes there, stays in front, bites when it is loose.
 fn press(world: &World, setup: &Setup, me: usize) -> Want {
     let team = me / 11;
-    let level = &LEVELS[world.level_of(team)];
+    let level = world.wits(team);
     let rival = world.minds.teams[team].rival.min(PLAYERS - 1);
     let p = &world.players[me];
     let skills = &setup.teams[team].squad[usize::from(p.shirt)];
@@ -469,7 +557,7 @@ fn press(world: &World, setup: &Setup, me: usize) -> Want {
     let high = world.plans[team][plan::PRESSING] * level.press;
     let hunts = world.tick.saturating_sub(world.minds.teams[team].turned) < 200 && high > 0.45;
     let engages = ball.x * side < -8.0 + 30.0 * high || hunts || world.minds.men[rival].had > 150;
-    let gap = if engages { 2.2 } else { 6.0 };
+    let gap = if engages { level.room } else { 6.0 };
     let ahead = ball + q.vel * 0.35;
     let to = ahead + to_goal * gap;
     let mut want = walk(p, to, world.ball.pos, 2.5);
@@ -487,7 +575,7 @@ fn press(world: &World, setup: &Setup, me: usize) -> Want {
     let turn = (world.tick + me as u32 * 13).is_multiple_of(beat as u32);
     let near = far < 1.5 && world.ball.pos.y < 0.6;
     let calm = p.booked > 0 && !crate::pitch::in_box(ball.x, ball.z, -side);
-    if near && (turn || loose && (world.tick + me as u32).is_multiple_of(6)) {
+    if near && (turn || loose && (world.tick + me as u32).is_multiple_of(level.sharp)) {
         want.make = Make::Tackle;
     }
     // Beaten, and the way to the goal is open: the last means.
@@ -514,16 +602,18 @@ impl World {
             && long
             && usize::from(self.minds.teams[i / 11].mate) == NOBODY
     }
-    /// How well the computer plays for a team: the mates of a person always normally.
-    pub fn level_of(&self, team: usize) -> usize {
-        let led = self
-            .pads
-            .iter()
-            .any(|p| p.on && usize::from(p.team) == team);
-        if led {
-            1
-        } else {
-            usize::from(self.levels[team]).min(2)
+    /// How well the computer plays for a team, with or against a person or among itself.
+    pub fn wits(&self, team: usize) -> &'static Level {
+        let level = |team: usize| usize::from(self.levels[team]).min(2);
+        match (self.has_person(team), self.has_person(1 - team)) {
+            (true, true) => &LEVELS[1],
+            (true, false) => &LEVELS[MATES[level(1 - team)]],
+            (false, true) => &RIVALS[level(team)],
+            (false, false) => &LEVELS[level(team)],
         }
+    }
+    fn has_person(&self, team: usize) -> bool {
+        let mut pads = self.pads.iter();
+        pads.any(|p| p.on && usize::from(p.team) == team)
     }
 }
