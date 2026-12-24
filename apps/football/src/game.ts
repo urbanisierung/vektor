@@ -3,7 +3,9 @@ import { openBoard, options } from "@vektor/football-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { sheetOf } from "./clubs/squads";
 import { fixtureOf } from "./fixture";
+import { createFans } from "./fans";
 import { createLight } from "./light";
+import { createMood } from "./mood";
 import type { Part, Stage } from "./part";
 import { createPitch } from "./pitch";
 import { createPlay } from "./play";
@@ -27,25 +29,58 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
-  const stage: Stage = {
+  const base: Omit<Stage, "mood"> = {
     engine,
     sim,
     session,
     still,
     params,
-    seen: { floats: sim.floats.slice(), words: sim.words.slice(), replay: false },
+    seen: {
+      floats: sim.floats.slice(),
+      words: sim.words.slice(),
+      replay: false,
+      scene: false,
+      dt: 0,
+      cut: false,
+    },
+    places: {
+      gantry: [0, 24, 82],
+      tunnel: [0, 0, -43],
+      benches: [
+        [-14, 0, -39.5],
+        [14, 0, -39.5],
+      ],
+      free: { x: 61, z: 42, roof: 26 },
+      top: 30,
+      radius: 110,
+    },
+    view: {
+      kind: "tele",
+      zoom: 0.5,
+      height: 0.5,
+      replays: "all",
+      calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      yaw: 0,
+      skippable: false,
+      photo: false,
+    },
     board: openBoard(sim),
     fixture: fixtureOf(params),
   };
+  const mood = createMood(base);
+  const stage: Stage = { ...base, mood };
   if (!still) kickOff(sim, params);
   await loadSurfaces(engine);
   const play = createPlay(stage);
   const show = createShow(stage);
+  const stadium = createStadium(stage);
   // The camera last: it may follow what the others have moved.
   const parts: Part[] = [
+    mood,
     createLight(stage),
     createPitch(stage),
-    createStadium(stage),
+    stadium,
+    createFans(stage, stadium.seats),
     createSquad(stage),
     play,
     show,
