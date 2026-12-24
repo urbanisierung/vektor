@@ -207,7 +207,7 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
     let p = world.players[i];
     let keeper = i == world.keeper(team);
     let save = matches!(p.act, Act::Dive | Act::Catch | Act::Punch);
-    if touch == Touch::Won {
+    if matches!(touch, Touch::Won | Touch::Poked) {
         world.counts[team][count::TACKLES] += 1;
     }
     // Training and shootouts are not in the statistics.
@@ -238,7 +238,7 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
         if matches!(p.act, Act::Shoot | Act::Volley) || p.act == Act::Head && going {
             world.counts[team][count::SHOTS] += 1;
             world.referee.shot = Some((i as u8, going));
-        } else {
+        } else if !world.cleared(i) {
             world.counts[team][count::PASSES] += 1;
             world.referee.passer = Some(i as u8);
         }
@@ -247,7 +247,8 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
         return;
     }
     let r = &mut world.referee;
-    if touch == Touch::Won {
+    r.indirect &= i == usize::from(world.set.taker);
+    if matches!(touch, Touch::Won | Touch::Poked) {
         r.won |= 1 << i;
     }
     if matches!(touch, Touch::Carried | Touch::Caught) {
