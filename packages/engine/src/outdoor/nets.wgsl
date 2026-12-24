@@ -100,6 +100,11 @@ fn fs(in: Seen) -> @location(0) vec4f {
     let lamp = unshadowed_light(light_index(list, i), in.world);
     light += lamp.radiance * (threaded(skin, lamp.to_light) / PI);
   }
+  // Threads have no side that lies in the dark: the shadow is looked up as for a face towards the lamp.
+  for (var i = 0u; i < floods.count; i++) {
+    let lamp = flood_light(i, in.world);
+    light += lamp.radiance * (flood_shadow(i, in.world, lamp.to_light, lamp.to_light) * threaded(skin, lamp.to_light) / PI);
+  }
   // Knots are a little darker at their rim.
   let color = net.color * light * (1.0 - 0.25 * knot * saturate(length(off) / net.cord)) * alpha;
   let air = air_to(in.world);

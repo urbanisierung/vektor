@@ -1,6 +1,6 @@
 /** Beside the water: overlapping bands of timber or corrugated metal, long ribbon windows, terraces with glass rails, containers behind. */
 import type { V3 } from "@vektor/shell/shape";
-import { line, sheet, steel } from "../kit";
+import { floodlit, line, sheet, steel } from "../kit";
 import { rail } from "../stands";
 import {
   band,
@@ -66,7 +66,9 @@ function one(yard: Yard, side: Side): void {
   const storey = (top - 0.5 - low) / floors;
   for (let k = 0; k < floors; k++) {
     const y = low + k * storey;
-    const stuff = wash(k % 2 === 0 ? metal : TIMBER, home, k === 0 ? 0.28 : 0.1);
+    // Coloured light would turn the timber muddy: it has warm lamps.
+    const stuff =
+      k % 2 === 0 ? wash(metal, home, k === 0 ? 0.28 : 0.1) : floodlit(TIMBER, [0.6, 0.45, 0.28]);
     const high = storey * 0.56;
     // The band hangs out at its foot, over the windows below.
     band(yard, side, stuff, [back + 0.15, y + high], [back + 0.62, y - 0.15]);
