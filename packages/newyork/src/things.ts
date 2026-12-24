@@ -16,6 +16,10 @@ export interface Thing {
   mid: readonly [number, number];
   /** No roof: it is covered. */
   open?: boolean;
+  /** Town things (`CityThing` from 18 on): their colour, RGB565. */
+  colour?: number;
+  /** Seen from as far as a stair head on a roof, not only from close by. */
+  far?: boolean;
 }
 
 export interface Site {

@@ -3,7 +3,7 @@
 use crate::PLAY;
 use crate::land::Land;
 use crate::maths::{V2, v2};
-use crate::roads::{self, KINDS, PAVEMENT, Roads};
+use crate::roads::{self, KINDS, PAVEMENT, Roads, Segment, form};
 
 pub const PLOT: f32 = 8.0;
 pub const DEEP: usize = 5;
@@ -73,13 +73,22 @@ impl Zones {
     pub fn get(&self, p: V2) -> Zone {
         Self::at(p).map_or(Zone::None, |i| Zone::from(self.0[i]))
     }
-    /// One plot, whichever way it is turned.
-    pub fn paint(&mut self, p: V2, zone: Zone) {
+    /// One plot, whichever way it is turned. What was there goes to `before`: cell, zone.
+    pub fn paint(&mut self, p: V2, zone: Zone, before: &mut Vec<(u32, u8)>) {
         for (dx, dz) in [(0.0, 0.0), (STEP, 0.0), (0.0, STEP), (STEP, STEP)] {
             if let Some(i) = Self::at(p + v2(dx - 2.0, dz - 2.0)) {
+                if self.0[i] != zone as u8 {
+                    before.push((i as u32, self.0[i]));
+                }
                 self.0[i] = zone as u8;
             }
         }
+    }
+    /// One cell; returns where it lies.
+    pub(crate) fn put(&mut self, cell: u32, zone: u8) -> V2 {
+        self.0[cell as usize] = zone;
+        let at = |i: usize| (i as f32 + 0.5) * STEP - PLAY;
+        v2(at(cell as usize % RASTER), at(cell as usize / RASTER))
     }
 }
 
@@ -91,9 +100,20 @@ pub fn lay(
     land: &Land,
     taken: impl Fn(V2) -> bool,
 ) -> Strip {
-    let Some(Some(road)) = roads.segments.get(id as usize) else {
-        return Strip::default();
-    };
+    match roads.segments.get(id as usize) {
+        Some(Some(road)) if road.ground() => lay_beside(id, road, roads, strips, land, taken),
+        _ => Strip::default(),
+    }
+}
+/// The same for a road that need not be there yet: then `id` is higher than all others.
+pub fn lay_beside(
+    id: u32,
+    road: &Segment,
+    roads: &Roads,
+    strips: &[Strip],
+    land: &Land,
+    taken: impl Fn(V2) -> bool,
+) -> Strip {
     let kind = &KINDS[road.kind as usize];
     let places = (road.length / PLOT) as usize;
     if !kind.frontage || places == 0 {
@@ -101,12 +121,21 @@ pub fn lay(
     }
     let reach = PLOT * DEEP as f32 + 40.0;
     let (low, high) = roads::bounds(&road.curve, reach);
-    let others: Vec<_> = roads.near(low, high).filter(|(o, _)| *o != id).collect();
+    // Each with the room that it needs, and the box around that.
+    let others: Vec<_> = roads
+        .near(low, high)
+        .filter(|(o, s)| *o != id && s.form != form::TUNNEL)
+        .map(|(o, s)| {
+            let clear = s.half() + PAVEMENT + PLOT * 0.45;
+            (o, s, clear, roads::bounds(&s.curve, clear))
+        })
+        .collect();
     let older: Vec<V2> = others
         .iter()
-        .filter(|(o, _)| *o < id)
-        .filter_map(|(o, _)| strips.get(*o as usize))
+        .filter(|(o, ..)| *o < id)
+        .filter_map(|(o, ..)| strips.get(*o as usize))
         .flat_map(|s| s.plots.iter().filter(|p| p.fit).map(|p| p.at))
+        .filter(|p| p.x > low.x && p.z > low.z && p.x < high.x && p.z < high.z)
         .collect();
     // Even steps along the curve, whatever t does.
     let line = roads::line(&road.curve);
@@ -143,9 +172,9 @@ pub fn lay(
                     && p.z.abs() < PLAY
                     && slope < 2.6
                     && !land.wet(p.x, p.z)
-                    && others.iter().all(|(_, o)| {
-                        let clear = KINDS[o.kind as usize].width / 2.0 + PAVEMENT + PLOT * 0.45;
-                        roads::nearest(&o.curve, p).1 > clear
+                    && others.iter().all(|(_, o, clear, (low, high))| {
+                        let out = p.x < low.x || p.z < low.z || p.x > high.x || p.z > high.z;
+                        out || roads::nearest(&o.curve, p).1 > *clear
                     })
                     // Inside of a bend a road comes near itself.
                     && roads::nearest(&road.curve, p).1 > off - 1.0

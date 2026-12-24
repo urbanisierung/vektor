@@ -25,7 +25,7 @@ export interface Part {
 }
 
 export async function create(setup: Setup): Promise<GameParts> {
-  const { engine, city, session, still } = setup;
+  const { engine, city, session, still, params } = setup;
   await loadSurfaces(engine);
   const camera = createCamera(setup);
   const sky = createSky(setup);
@@ -37,6 +37,8 @@ export async function create(setup: Setup): Promise<GameParts> {
   if (!still) {
     const hands = createHands(setup, camera);
     parts.push(hands, createHud(setup, hands, camera));
+    // For scripts/play.mjs, which has to find places of the world on the screen.
+    if (params.has("probe")) Object.assign(globalThis, { probe: { city, camera, hands, engine } });
     session.paused = false;
   }
   return {

@@ -55,6 +55,8 @@ pub fn gorge() -> Design {
             find(Kind::View, 330.0, -100.0, 60.0),
             find(Kind::Rock, -80.0, -1700.0, 300.0),
         ],
+        horizon: [700.0, 620.0, 640.0, 560.0, 480.0, 560.0, 700.0, 760.0],
+        snow: 1300.0,
         ..plain("Hollow Gorge", 1111)
     }
 }
@@ -107,6 +109,8 @@ pub fn islands() -> Design {
             find(Kind::Haven, 420.0, 200.0, 200.0),
         ],
         wind: v2(5.0, 1.0),
+        horizon: [200.0, 80.0, 60.0, 60.0, 60.0, 120.0, 460.0, 420.0],
+        snow: 1500.0,
         ..plain("Twin Holm", 1212)
     }
 }
@@ -204,6 +208,8 @@ pub fn delta() -> Design {
             find(Kind::Ford, -420.0, -60.0, 60.0),
         ],
         wind: v2(3.0, -4.0),
+        horizon: [420.0, 380.0, 240.0, 80.0, 40.0, 80.0, 220.0, 360.0],
+        snow: 1500.0,
         ..plain("Fingerwater", 1313)
     }
 }
@@ -254,6 +260,8 @@ pub fn crater() -> Design {
             find(Kind::Ore, 1500.0, -900.0, 300.0),
             find(Kind::OldWood, 900.0, 1300.0, 350.0),
         ],
+        horizon: [420.0, 380.0, 460.0, 420.0, 360.0, 420.0, 300.0, 400.0],
+        snow: 1200.0,
         ..plain("Cauldron Mere", 1414)
     }
 }
@@ -335,6 +343,8 @@ pub fn fjord() -> Design {
             find(Kind::View, -1500.0, 500.0, 80.0),
         ],
         wind: v2(3.0, -5.0),
+        horizon: [1200.0, 1100.0, 1000.0, 900.0, 700.0, 500.0, 800.0, 1100.0],
+        snow: 640.0,
         ..plain("Skarrow Fjord", 1515)
     }
 }

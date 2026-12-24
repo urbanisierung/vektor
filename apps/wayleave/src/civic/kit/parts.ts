@@ -437,16 +437,16 @@ export function chimney(
   stuff: StuffName = "brick",
   bands: StuffName = "steelWhite",
 ): void {
-  const at_ = (y: number): number => r * (1 - 0.35 * (y / high));
+  const radius = (y: number): number => r * (1 - 0.35 * (y / high));
   kit.near(stuff).lathe(
     at,
     [
       [0, r * 1.25],
       [2, r * 1.25],
       [2.2, r],
-      [high, at_(high)],
-      [high, at_(high) * 0.7],
-      [high - 3, at_(high) * 0.7],
+      [high, radius(high)],
+      [high, radius(high) * 0.7],
+      [high - 3, radius(high) * 0.7],
     ],
     20,
   );
@@ -454,7 +454,7 @@ export function chimney(
     at,
     [
       [0, r],
-      [high, at_(high)],
+      [high, radius(high)],
       [high, 0],
     ],
     8,
@@ -464,16 +464,16 @@ export function chimney(
     kit.near(bands).lathe(
       at,
       [
-        [y, at_(y) + 0.03],
-        [y + high * 0.05, at_(y + high * 0.05) + 0.03],
+        [y, radius(y) + 0.03],
+        [y + high * 0.05, radius(y + high * 0.05) + 0.03],
       ],
       20,
     );
     kit.far(bands).lathe(
       at,
       [
-        [y, at_(y) + 0.1],
-        [y + high * 0.05, at_(y) + 0.1],
+        [y, radius(y) + 0.1],
+        [y + high * 0.05, radius(y) + 0.1],
       ],
       8,
     );
@@ -483,12 +483,12 @@ export function chimney(
     s.line(
       [
         [at[0] + x, at[1] + 2.5, at[2] - r - 0.15],
-        [at[0] + x, at[1] + high, at[2] - at_(high) - 0.15],
+        [at[0] + x, at[1] + high, at[2] - radius(high) - 0.15],
       ],
       0.03,
     );
   for (let y = 3, i = 0; y < high; y += 0.5, i++) {
-    const z = at[2] - at_(y) - 0.15;
+    const z = at[2] - radius(y) - 0.15;
     s.line(
       [
         [at[0] - 0.25, at[1] + y, z],
@@ -499,7 +499,7 @@ export function chimney(
     );
   }
   for (const y of [high - 0.5, high * 0.55])
-    for (const a of circle(at[0], at[2], at_(y) + 0.2, 3))
+    for (const a of circle(at[0], at[2], radius(y) + 0.2, 3))
       kit.both("lineLampRed").lamp([a[0], at[1] + y, a[1]], 0.22);
 }
 
@@ -598,19 +598,17 @@ export function bicycles(kit: Kit, { at, yaw = 0 }: Spot, n: number): void {
 /** A flag that blows, on a mast that stands still: draw the mast with `mast`. Two stripes. */
 export const flag = ([x, y, z]: V3, one: StuffName, two: StuffName, size = 1): Moving => ({
   build(kit) {
-    const row = (from: number, to: number): V3[][] =>
-      [from, to].map((h) =>
+    for (const [stuff, from, to] of [
+      [one, 0, 0.75],
+      [two, 0.75, 1.5],
+    ] as const) {
+      const rows = [from, to].map((h) =>
         Array.from({ length: 9 }, (_, i): V3 => [
           x + Math.sin(i * 1.15) * 0.14 * (i / 8) * size,
           y - h * size - (i / 8) ** 2 * 0.25 * size,
           z + (i / 8) * 2.4 * size,
         ]),
       );
-    for (const [stuff, from, to] of [
-      [one, 0, 0.75],
-      [two, 0.75, 1.5],
-    ] as const) {
-      const rows = row(from, to);
       kit.near(stuff).grid(rows);
       kit.near(stuff).grid(rows.map((r) => r.toReversed()));
     }

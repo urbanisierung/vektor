@@ -314,7 +314,9 @@ export function createBeyond(
   };
 
   function create(terrain: Terrain) {
-    const { side, spacing, min, heights } = terrain;
+    const { side, spacing, min } = terrain;
+    // Under water a coast goes on as sea.
+    const heights = terrain.streets?.natural?.beds ?? terrain.heights;
     const { reach, peaks, layers, snow } = terrain.beyond!;
     const half = ((side - 1) * spacing) / 2;
     if (peaks.length < 1) throw new RangeError("beyond needs a peak");
@@ -329,6 +331,7 @@ export function createBeyond(
     words.set([layers.low, layers.steep, layers.high, layers.wood].map(material), 4);
     info.set([snow, spacing], 8);
     words[10] = side - 1;
+    info[11] = terrain.streets?.natural ? 1 : 0;
     info.set(resamplePeaks(peaks, PEAKS), 12);
     const uniforms = filled("info", info, GPUBufferUsage.UNIFORM);
     const border = filled("border", borderLoop(heights, side, spacing), GPUBufferUsage.STORAGE);

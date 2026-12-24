@@ -130,6 +130,7 @@ export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
     for (const [key, crew] of crews) if (!lists.has(key) && crew.list.length) crew.stand([]);
     for (const [key, list] of lists) crewOf(key)?.stand(list);
   };
+  const working = (): boolean => busy > 0;
   const look = (again: boolean): void => {
     let changed = false;
     for (let chunk = 0; chunk < seen.length; chunk++) {
@@ -245,7 +246,7 @@ export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
     async settle() {
       city.refresh();
       look(true);
-      while (busy > 0) await new Promise((done) => setTimeout(done, 20));
+      while (working()) await new Promise((done) => setTimeout(done, 20));
       for (const crew of crews.values()) while (crew.waits) crew.take();
     },
     open(id) {

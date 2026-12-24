@@ -101,10 +101,10 @@ export class Kit {
     }
     return found.shape;
   }
-  /** Calls `make` with all shapes measured from `at`, turned by `yaw` radians to the left; put back afterwards. */
-  at(at: V3, yaw: number, make: (kit: Kit) => void): void {
+  /** Calls `draw` with all shapes measured from `at`, turned by `yaw` radians to the left; put back afterwards. */
+  at(at: V3, yaw: number, draw: (kit: Kit) => void): void {
     const inner = new Kit();
-    make(inner);
+    draw(inner);
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     for (const { stuff, level, shape } of inner.shapes.values()) {
       const { vertices: v, indices } = shape.build();

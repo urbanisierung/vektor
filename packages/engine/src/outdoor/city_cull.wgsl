@@ -29,6 +29,8 @@ struct Arguments {
 @group(0) @binding(5) var pyramid: texture_2d<f32>;
 
 const MARGIN = 1.5;
+// Walls with holes: only the blending passes leave pixels out, and the sun, which has no such pass, shines through.
+const CUT = 0x800u;
 override BLEND: f32;
 
 fn in_view(low: vec3f, high: vec3f) -> bool {
@@ -88,6 +90,9 @@ fn state_of(piece: Piece) -> u32 {
   if near > end || far < begin * (1.0 - BLEND) {
     return 0u;
   }
+  if (piece.info & CUT) != 0u {
+    return 2u;
+  }
   return select(1u, 2u, far > end * (1.0 - BLEND) || near < begin);
 }
 fn append(index: u32, piece: Piece, list: u32) {
@@ -105,7 +110,7 @@ fn cs(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let piece = pieces[id.x];
-  if piece.to_distance == 0.0 || state_of(piece) == 0u || !in_view(piece.low, piece.high) {
+  if piece.to_distance == 0.0 || (piece.info & CUT) != 0u || state_of(piece) == 0u || !in_view(piece.low, piece.high) {
     return;
   }
   append(id.x, piece, 0u);

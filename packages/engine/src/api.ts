@@ -184,9 +184,18 @@ export interface Terrain {
    * -half. To change a square, add its new tile and remove the old one: what lies under it is painted again.
    * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
    */
-  streets?: { cover: Uint8Array<ArrayBuffer> };
+  streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
+}
+
+/**
+ * Land that is no town where no tile lies (outdoor/streets_natural.wgsl): meadows, fields, woods, rock, shores and water that gets deep
+ * slowly, painted by `Terrain.streets.cover`, slope and height. The water lies at 0: where `beds` is below. Tiles are to be `bare`.
+ */
+export interface NaturalLand {
+  /** Metres, as `Terrain.heights`, but going on under the water; those must lie a little above 0 everywhere, best by 0.05. */
+  beds: Float32Array<ArrayBuffer>;
 }
 
 export interface Beyond {
@@ -287,6 +296,8 @@ export const CityWall = {
   shops: 2,
   /** Ends half way up its roof, where a shape far away has a flat lid instead of a small pitched roof. */
   half: 4,
+  /** With the door, of the kinds from 64 on. */
+  front: 8,
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
@@ -312,6 +323,43 @@ export const CityThing = {
   planter: 16,
   /** A slab with the mark of a landing place on top. */
   helipad: 17,
+  // Of made up towns. Their seed is their colour, RGB565.
+  hedge: 18,
+  /** With holes, like `railing` and `steel`: see `CityPiece.cut`. */
+  fence: 19,
+  /** Plastered or of brick, around gardens and yards. */
+  wall: 20,
+  /** Boards: sheds, porches, decks. */
+  wood: 21,
+  /** A window in a roof: its first wall is the front. */
+  dormer: 22,
+  /** Slabs and whatever is smooth and painted. */
+  plain: 23,
+  railing: 24,
+  /** Cloth. */
+  awning: 25,
+  /** Letters on it, lit at night. */
+  sign: 26,
+  /** Tall and round, of brick. */
+  stack: 27,
+  /** Round, of sheets of metal. */
+  silo: 28,
+  solar: 29,
+  container: 30,
+  /** Bars of cranes and masts. */
+  steel: 31,
+  /** Poles, planks and nets around a building site. */
+  scaffold: 32,
+  /** Raw, with holes for doors. */
+  concrete: 33,
+  /** Of panes: conservatories, roofs over platforms. */
+  glass: 34,
+  /** Low planting: beds, roof gardens. */
+  bed: 35,
+  /** A heap: earth, sand, coal. */
+  heap: 36,
+  /** Bays and turrets: the front of the house goes on around them, `colour` is that of the wall. */
+  bay: 37,
 } as const;
 /** Up to 64 walls or 128 triangles of a roof that lie together and are seen from the same distances. */
 export interface CityPiece {
@@ -319,6 +367,8 @@ export interface CityPiece {
   kind: "walls" | "roofs" | "parapets";
   /** Walls that reach up over flat roofs as a parapet. */
   raised?: boolean;
+  /** Walls with holes: fences, railings. They throw no shadow. */
+  cut?: boolean;
   /** The first wall or triangle, the block's buildings: words into `data`. */
   first: number;
   count: number;
@@ -568,6 +618,40 @@ export interface Beams {
 }
 export const MAX_BEAMS = 128;
 export const BEAM_FLOATS = 12;
+
+/** Side of `OverlayField.values`. */
+export const OVERLAY_FIELD = 256;
+/**
+ * Of a shape: a x, z; b x, z; c x, z; size, size; lowest and highest place it marks, metres; kind; style; fill and line, each
+ * sRGB 0..1 and strength. What the kinds do with a, b, c and size stands in outdoor/overlay.wgsl.
+ */
+export const OVERLAY_FLOATS = 20;
+export const OverlayKind = { disc: 0, plate: 1, way: 2, thread: 3, body: 4 } as const;
+export const OverlayStyle = { plain: 0, stripes: 1, dashes: 2, arrows: 3 } as const;
+/** Shapes over the finished picture, wherever ground and buildings are seen at their place. */
+export interface OverlayLayer {
+  readonly data: Float32Array<ArrayBuffer>;
+  count: number;
+  /** Comes and goes in 150 ms. */
+  visible: boolean;
+  /** After writing into `data`. */
+  changed(): void;
+}
+/** A square of values laid over land and buildings, as colours of `ramp`, while the rest pales. One; `visible` starts false. */
+export interface OverlayField {
+  /** Row by row along x, from the least x and z. */
+  readonly values: Uint8Array<ArrayBuffer>;
+  /** For each value sRGB and how strongly it covers. */
+  readonly ramp: Uint8Array<ArrayBuffer>;
+  /** Least x and z, and metres a side. */
+  readonly corner: [number, number];
+  side: number;
+  /** 0..1: how pale the picture becomes. */
+  pale: number;
+  visible: boolean;
+  /** After writing into `values` or `ramp`. */
+  changed(): void;
+}
 
 export interface Batch {
   visible: boolean;
@@ -892,6 +976,9 @@ export interface Engine {
   addPane(pane: PaneDesc): Pane;
   /** See outdoor/crowd.ts. Each has its own shapes, things and lanes; make them once and keep them. */
   addCrowd(desc: CrowdDesc): Crowd;
+  /** For at most `capacity` shapes. Once per use, they are never taken away. */
+  addOverlay(capacity: number): OverlayLayer;
+  readonly overlayField: OverlayField;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
