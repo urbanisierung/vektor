@@ -331,6 +331,7 @@ export function createBeyond(
     words.set([layers.low, layers.steep, layers.high, layers.wood].map(material), 4);
     info.set([snow, spacing], 8);
     words[10] = side - 1;
+    info[11] = terrain.streets?.natural ? 1 : 0;
     info.set(resamplePeaks(peaks, PEAKS), 12);
     const uniforms = filled("info", info, GPUBufferUsage.UNIFORM);
     const border = filled("border", borderLoop(heights, side, spacing), GPUBufferUsage.STORAGE);

@@ -13,7 +13,7 @@ const LOOKS: readonly (readonly [area: number, r: number, g: number, b: number])
   [Area.grass, 0.075, 0.094, 0.029],
   [Area.wood, 0.028, 0.042, 0.014],
   [Area.rock, 0.17, 0.155, 0.13],
-  [Area.sand, 0.42, 0.35, 0.25],
+  [Area.sand, 0.16, 0.14, 0.08],
   [Area.marsh, 0.09, 0.088, 0.036],
   [Area.farm, 0.115, 0.115, 0.045],
   [Area.heath, 0.09, 0.08, 0.042],

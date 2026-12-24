@@ -156,7 +156,10 @@ fn surface(in: Varying) -> Surface {
   var n = normalize(mix(vec3f(rise.x, 1.0, rise.y), in.normal, in.seam));
   let up = n.y;
 
-  let patchy = noise(p / 210.0 + 4.0) - 0.5;
+  var patchy = noise(p / 210.0 + 4.0) - 0.5;
+  if beyond.natural > 0.0 {
+    patchy = 0.55 * noise(p / 830.0 + 9.0) + 0.45 * noise((p + 90.0 * warp) / 250.0 + 4.0) - 0.5;
+  }
   let fine = mix(noise(p / 37.0) - 0.5, 0.0, smoothstep(10.0, 30.0, footprint));
   let h = in.world.y + 50.0 * patchy + 20.0 * fine;
   let tint = mix(weathered(in.world, mix(land.y, 1.0, smoothstep(1.0, 4.0, footprint))), vec3f(1.0),
@@ -164,6 +167,14 @@ fn surface(in: Varying) -> Surface {
 
   let low = mean_of(beyond.layers.x);
   var base = low.rgb * (1.0 + 0.35 * patchy);
+  if beyond.natural > 0.0 {
+    // Fields as streets_natural.wgsl has them, seen as spots of colour.
+    let q = vec2f(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) + 120.0 * warp;
+    let own = hash2(vec2i(floor(q / vec2f(310.0, 130.0))));
+    let crop = mix(vec3f(1.0), select(vec3f(0.7, 1.05, 0.8), vec3f(2.0, 1.55, 1.7), own > 0.62), smoothstep(0.35, 0.5, own));
+    let flat_ = smoothstep(0.985, 0.998, land.y);
+    base *= mix(vec3f(1.0), crop, flat_ * (1.0 - 0.6 * smoothstep(60.0, 200.0, footprint)));
+  }
   var rough = low.a;
 
   // Forest: clumps of dark crowns with clearings, thinning towards its upper edge.
