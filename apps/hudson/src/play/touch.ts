@@ -28,6 +28,8 @@ export function releaseTouch(): void {
 export const RANGE = 52;
 /** CSS pixels from idle to full throttle. */
 export const TRAVEL = 160;
+/** The least way from a finger on the lever to either end. */
+const REACH = 40;
 /** A sideways thumb slips this far up or down without meaning the throttle. */
 const SLIP = 8;
 /** Degrees of tilt for full deflection, and those that do nothing. */
@@ -55,9 +57,20 @@ export function stick(ax: number, ay: number, x: number, y: number) {
 }
 
 /** The throttle after the thumb moved `dy` pixels down from where it came down. */
-export function slide(from: number, dy: number, travel = TRAVEL, slip = SLIP): number {
-  const moved = Math.sign(dy) * Math.max(0, Math.abs(dy) - slip);
-  return clamp(from - moved / travel, 0, 1);
+export function slide(from: number, dy: number): number {
+  const moved = Math.sign(dy) * Math.max(0, Math.abs(dy) - SLIP);
+  return clamp(from - moved / TRAVEL, 0, 1);
+}
+
+/**
+ * The throttle of a finger on the lever, which came down at `at` and is at `y`: it goes on from `from`, and
+ * at the track's `top` it is full, at its `bottom` idle. All in pixels down the screen.
+ */
+export function reach(from: number, at: number, y: number, top: number, bottom: number): number {
+  const up = y < at;
+  const room = Math.max(REACH, up ? at - top : bottom - at);
+  const share = Math.min(1, Math.abs(y - at) / room);
+  return from + ((up ? 1 : 0) - from) * share;
 }
 
 /** What the stick takes of a thumb's deflection, -1..1. */
@@ -244,7 +257,8 @@ export function createTouch(root: HTMLElement, settings: Settings, actions: Touc
     let finger: number | null = null;
     let from = 0;
     let at = 0;
-    let travel = TRAVEL;
+    let top = 0;
+    let bottom = 0;
     const release = (): void => {
       finger = null;
       lever.held = false;
@@ -255,11 +269,11 @@ export function createTouch(root: HTMLElement, settings: Settings, actions: Touc
       bar.setPointerCapture(e.pointerId);
       from = lever.throttle;
       at = e.clientY;
-      travel = track.getBoundingClientRect().height || TRAVEL;
+      ({ top, bottom } = track.getBoundingClientRect());
       lever.held = true;
     });
     bar.addEventListener("pointermove", (e) => {
-      if (e.pointerId === finger) touch.throttle = slide(from, e.clientY - at, travel, 0);
+      if (e.pointerId === finger) touch.throttle = reach(from, at, e.clientY, top, bottom);
     });
     for (const type of ENDS) {
       bar.addEventListener(type, (e) => {
