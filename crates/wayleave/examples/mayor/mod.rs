@@ -35,6 +35,21 @@ impl Mayor {
             told: 0,
         }
     }
+    /// Free play on a map, with money that counts.
+    #[allow(dead_code)]
+    pub fn found(map: u32, skill: Skill) -> Self {
+        let mut mayor = Self::new(1, skill);
+        mayor.city = City::begin(0, map);
+        mayor
+    }
+    /// Days between two looks at the city.
+    pub fn every(&self) -> u32 {
+        match self.skill {
+            Skill::Idle | Skill::Careless => 20,
+            Skill::Average => 12,
+            Skill::Clever => 6,
+        }
+    }
     pub fn day(&self) -> u32 {
         self.city.state.story.day(self.city.state.tick)
     }
@@ -45,12 +60,7 @@ impl Mayor {
     pub fn play(&mut self) -> u8 {
         let days = self.city.state.story.scenario().days;
         while self.city.state.story.ended == 0 && self.day() <= days {
-            let every = match self.skill {
-                Skill::Idle | Skill::Careless => 20,
-                Skill::Average => 12,
-                Skill::Clever => 6,
-            };
-            for _ in 0..every * DAY {
+            for _ in 0..self.every() * DAY {
                 self.city.step();
             }
             self.tell();
@@ -132,18 +142,21 @@ impl Mayor {
         });
     }
 
-    fn work(&mut self) {
+    pub fn work(&mut self) {
+        self.tax();
         let e = &self.city.state.economy;
-        let (money, wish) = (e.money, e.wish);
+        let (money, wish, surplus) = (e.money, e.wish, e.income - e.expenses);
         let reserve = match self.skill {
-            Skill::Clever => 12_000.0,
-            Skill::Average => 6000.0,
+            Skill::Clever => 5000.0,
+            Skill::Average => 3000.0,
             _ => 0.0,
         };
-        if money < reserve + 3000.0 {
+        self.serve(money - reserve);
+        if money < reserve + 3000.0
+            || self.skill > Skill::Careless && surplus < -400.0 && money < 25_000.0
+        {
             return;
         }
-        self.serve();
         let zones = [
             Zone::Houses,
             Zone::Flats,
@@ -154,9 +167,10 @@ impl Mayor {
         let mut order = zones.map(|z| (wish[z as usize], z));
         order.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (wish, zone) in order.into_iter().take(2) {
-            if wish > 0.15 && self.free(zone) < 60 {
+            let spare = 40 + self.city.state.economy.people as usize / 100;
+            if wish > 0.15 && self.free(zone) < spare {
                 for _ in 0..3 {
-                    if let Some(at) = self.street() {
+                    if let Some(at) = self.street(zone) {
                         self.act(&Command::Zone {
                             zone,
                             radius: 62.0,
@@ -164,6 +178,39 @@ impl Mayor {
                         });
                     }
                 }
+            }
+        }
+    }
+    /// Raises taxes when money runs out, and lowers them when there is plenty.
+    fn tax(&mut self) {
+        let e = &self.city.state.economy;
+        if self.skill < Skill::Average
+            || self
+                .city
+                .state
+                .story
+                .has(&Command::Tax {
+                    zone: Zone::Flats,
+                    percent: 9.0,
+                })
+                .is_err()
+        {
+            return;
+        }
+        let surplus = e.income - e.expenses;
+        let percent = if surplus < 0.0 && e.people > 300 {
+            11.0
+        } else if surplus > 0.35 * e.income && e.money > 60_000.0 {
+            8.0
+        } else {
+            9.0
+        };
+        if e.tax[1] != percent {
+            for zone in 1..6 {
+                self.act(&Command::Tax {
+                    zone: Zone::from(zone),
+                    percent,
+                });
             }
         }
     }
@@ -175,8 +222,8 @@ impl Mayor {
             .count()
     }
     /// A new street that goes on from an old one, or turns off it. Its middle.
-    fn street(&mut self) -> Option<V2> {
-        for _ in 0..60 {
+    fn street(&mut self, zone: Zone) -> Option<V2> {
+        for _tries in 0..60 {
             let roads = &self.city.state.roads;
             let id = self.rng.below(roads.segments.len());
             let Some(Some(s)) = roads.segments.get(id) else {
@@ -187,11 +234,30 @@ impl Mayor {
             }
             let (a, b) = (s.curve[0], s.curve[2]);
             let ahead = (b - a).unit();
+            // Works stay apart from homes, for whoever thinks of it.
+            if self.skill > Skill::Careless && _tries < 40 {
+                let far = V2 { x: 160.0, z: 160.0 };
+                let other = |b: &wayleave::buildings::Building| match zone {
+                    Zone::Industry => b.homes > 0,
+                    Zone::Houses | Zone::Flats => b.zone() == Zone::Industry,
+                    _ => false,
+                };
+                if self
+                    .city
+                    .state
+                    .buildings
+                    .near(b - far, b + far)
+                    .any(|(_, b)| other(b))
+                {
+                    continue;
+                }
+            }
             let way = [ahead, ahead.right(), ahead.right() * -1.0][self.rng.below(3)];
             let to = b + way * 100.0;
             let crowded = roads.near(to - v2(8.0, 8.0), to + v2(8.0, 8.0)).count() > 0;
+            let kind = u8::from(s.kind > 0 && way.dot(ahead) > 0.9 && self.skill > Skill::Careless);
             let command = Command::Road {
-                kind: 0,
+                kind,
                 curve: [b, b.lerp(to, 0.5), to],
             };
             if !crowded && self.act(&command) {
@@ -200,26 +266,70 @@ impl Mayor {
         }
         None
     }
-    /// One thing of the catalogue that is due, by people.
-    fn serve(&mut self) {
-        let people = self.city.state.economy.people as f32;
+    /// The thing of the catalogue that is missed most, if there is money for it.
+    fn serve(&mut self, money: f32) {
+        use wayleave::buildings::{ALL_SERVICES, NETWORKS, Service};
+        let s = &self.city.state;
+        let people = s.economy.people;
         let lead = match self.skill {
-            Skill::Clever => 1.2,
-            Skill::Average => 0.9,
-            _ => 0.4,
+            Skill::Clever => 1.25,
+            Skill::Average => 1.05,
+            _ => 0.75,
         };
-        let have = |item: u8| {
-            let all = self.city.state.buildings.each();
-            all.filter(|(_, b)| b.item == item + 1).count() as f32
-        };
-        // Thing, people it is enough for.
-        let due = [(0, 600.0), (1, 900.0), (2, 1500.0), (3, 2500.0)]
-            .into_iter()
-            .filter(|(item, enough)| have(*item) * enough < people * lead + 60.0)
-            .map(|(item, _)| item)
-            .next();
-        if let Some(item) = due {
-            self.put(item);
+        let day = self.city.today();
+        let mut worst: Option<(f32, u8)> = None;
+        for service in ALL_SERVICES {
+            let k = service as usize;
+            let sum = s.services.sums[k];
+            let expected = wayleave::services::expected(service, people);
+            let (small, large, from) = match service {
+                Service::Power => (0, 4, 2500),
+                Service::Water => (1, 8, 2500),
+                Service::Sewage => (9, 9, 0),
+                Service::Waste => (11, 10, 3000),
+                Service::Heat if day.snow > 0.0 => (37, 37, 0),
+                Service::Fire => (15, 16, 9000),
+                Service::Police => (17, 18, 9000),
+                Service::Health => (13, 14, 12_000),
+                Service::School => (3, 3, 0),
+                Service::High => (19, 19, 0),
+                Service::University => (20, 20, 0),
+                Service::Leisure => (2, 24, 2500),
+                Service::Culture => (21, 30, 9000),
+                _ => continue,
+            };
+            // The first hundred need lamps and taps, too.
+            let need = if service == Service::Power || service == Service::Water {
+                (sum.need + 40.0) * lead
+            } else {
+                sum.need * lead
+            };
+            let have = if k < NETWORKS {
+                sum.made / need.max(1.0)
+            } else {
+                sum.got / (0.8 * need).max(1.0)
+            };
+            let careless =
+                self.skill < Skill::Average && k >= NETWORKS && k != Service::School as usize;
+            if have >= 1.0 || expected < 0.35 || careless {
+                continue;
+            }
+            let lack = (1.0 - have) * expected * if k < 2 { 5.0 } else { 1.0 };
+            let item = if people >= from { large } else { small };
+            let cost = wayleave::buildings::CATALOG[item as usize].cost;
+            let item = if cost > money && k < 2 { small } else { item };
+            if worst.is_none_or(|w| lack > w.0) {
+                worst = Some((lack, item));
+            }
+        }
+        if let Some((_, item)) = worst {
+            let what = &wayleave::buildings::CATALOG[item as usize];
+            let e = &s.economy;
+            let bears =
+                e.income - e.expenses > what.upkeep || item < 2 || money > 40.0 * what.upkeep;
+            if what.cost <= money && bears {
+                self.put(item);
+            }
         }
     }
     pub fn put(&mut self, item: u8) -> bool {
@@ -231,6 +341,14 @@ impl Mayor {
             };
             let at = s.curve[1] + (s.curve[2] - s.curve[0]).unit().right() * 24.0;
             if s.connected && self.act(&Command::Place { item, at }) {
+                return true;
+            }
+        }
+        // No room left in town: a street of its own.
+        for _ in 0..3 {
+            if let Some(at) = self.street(Zone::None)
+                && self.act(&Command::Place { item, at })
+            {
                 return true;
             }
         }

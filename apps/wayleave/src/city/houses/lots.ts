@@ -1,5 +1,5 @@
 /** The buildings of an order as lots that know their neighbours and the streets around them. */
-import { Building, PLOT, Road, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
+import { Building, Lacks, LaidRoad, PLOT, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
 import type { Order } from "../order";
 import { type Lot, State } from "./kit";
 
@@ -10,10 +10,10 @@ const CORNER = 12;
 function kerbs(words: Uint32Array<ArrayBuffer>): number[] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
   const out: number[] = [];
-  for (let at = 0; at < words.length; at += Road.words) {
-    const c = f.subarray(at + Road.curveF, at + Road.curveF + 6);
-    const parts = Math.max(1, Math.ceil(f[at + Road.lengthF]! / 6));
-    const half = (ROAD_WIDTHS[words[at + Road.kind]! & 0xff] ?? 9) / 2;
+  for (let at = 0; at < words.length; at += LaidRoad.words) {
+    const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 6));
+    const half = (ROAD_WIDTHS[words[at + LaidRoad.look]! & 0xff] ?? 9) / 2;
     for (let i = 0; i <= parts; i++) {
       const t = i / parts;
       const s = 1 - t;
@@ -26,10 +26,6 @@ function kerbs(words: Uint32Array<ArrayBuffer>): number[] {
   }
   return out;
 }
-
-/** The bits of the sim; the worst shows. */
-const fares = (bits: number): number =>
-  bits & 24 ? State.burnt : bits & 4 ? State.empty : bits & 1 ? State.noPower : State.fine;
 
 export function lotsOf({ buildings: words, own, roads }: Order): Lot[] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
@@ -55,7 +51,7 @@ export function lotsOf({ buildings: words, own, roads }: Order): Lot[] {
       floors: Math.max((look >> 8) & 0xff, 1),
       seed: look >>> 16,
       built: f[at + Building.builtF]!,
-      state: fares(words[at + Building.state]!),
+      state: stateOf(words[at + Building.state]!),
       road,
       // Both sides of a straight road: which way is back tells them apart.
       street: (Math.imul(road * 2 + (bx + bz * 1.618 > 0 ? 1 : 0) + 1, 0x9e3779b1) >>> 12) ^ zone,
@@ -104,3 +100,12 @@ export function lotsOf({ buildings: words, own, roads }: Order): Lot[] {
   }
   return lots;
 }
+
+const stateOf = (word: number): number =>
+  word & Lacks.ruin
+    ? State.burnt
+    : word & Lacks.people
+      ? State.empty
+      : word & Lacks.power
+        ? State.noPower
+        : State.fine;

@@ -2,6 +2,7 @@
 //! before it is applied, and taken back after.
 use crate::WORLD;
 use crate::maths::{V2, smooth, v2};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const SIDE: usize = 1025;
@@ -12,6 +13,8 @@ pub const COVER_SPACING: f32 = 4.0;
 const PARTS: f32 = 64.0;
 /// Metres to the side for one up, on the banks of what has been dug or heaped.
 const BANK: f32 = 2.0;
+/// Metres over the water that a city's shore stands at least.
+const QUAY: f32 = 1.25;
 /// How far a bank reaches at most.
 const BANK_REACH: f32 = 72.0;
 
@@ -45,6 +48,27 @@ pub struct Land {
     natural: BTreeMap<u32, u8>,
     /// Boxes of the last changes, the newest last.
     boxes: Vec<(u32, (V2, V2))>,
+}
+
+/// The middle of a bed with its heights, and how far it reaches to both sides.
+pub type Bed<'a> = (&'a [(V2, f32)], f32);
+
+/// Heights as they were before a change, small enough for a save: runs of neighbours, each a gap and then steps from one height to the next.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Way(Vec<(u32, Vec<i32>)>);
+impl Way {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    /// Whether all of it lies in the world: a save may be broken.
+    pub fn sound(&self) -> bool {
+        let all: u64 = self
+            .0
+            .iter()
+            .map(|r| u64::from(r.0) + r.1.len() as u64)
+            .sum();
+        all <= (SIDE * SIDE) as u64
+    }
 }
 
 /// Earth that would be moved.
@@ -145,15 +169,20 @@ impl Land {
     /// A bed `half` metres to both sides of a line whose points say how high it shall lie there, with banks of 1:2 beside it. Where
     /// `fixed` holds, nothing moves. For roads and railways, and for a player who levels land.
     pub fn grade(&self, line: &[(V2, f32)], half: f32, fixed: impl Fn(V2) -> bool) -> Change {
+        self.grades(&[(line, half)], fixed)
+    }
+    /// Several beds at once: the land follows the one that is nearest.
+    pub fn grades(&self, lines: &[Bed], fixed: impl Fn(V2) -> bool) -> Change {
         let mut change = Change::default();
-        let Some(&(first, _)) = line.first() else {
+        let widest = lines.iter().map(|l| l.1).fold(0.0, f32::max);
+        let Some(&(first, _)) = lines.iter().find_map(|l| l.0.first()) else {
             return change;
         };
         // One height further, so that the whole width lies on the bed.
-        let half = half + 0.85 * SPACING;
-        let far = half + BANK_REACH;
+        let further = 0.85 * SPACING;
+        let far = widest + further + BANK_REACH;
         let (mut low, mut high) = (first, first);
-        for (p, _) in line {
+        for (p, _) in lines.iter().flat_map(|l| l.0) {
             low = v2(low.x.min(p.x), low.z.min(p.z));
             high = v2(high.x.max(p.x), high.z.max(p.z));
         }
@@ -161,12 +190,15 @@ impl Land {
         if i1 < i0 || j1 < j0 {
             return change;
         }
-        // The nearest place on the line, by height: how far, and how high the bed lies there.
+        // The nearest place on a line, by height: how far beside its bed, and how high that lies there.
         let wide = i1 - i0 + 1;
         let mut near = vec![(f32::MAX, 0.0_f32); wide * (j1 - j0 + 1)];
-        let last = line.len() - 1;
-        for k in 0..last.max(1) {
-            let ((a, ya), (b, yb)) = (line[k], line[(k + 1).min(last)]);
+        let pairs = lines.iter().filter(|l| !l.0.is_empty()).flat_map(|l| {
+            let last = l.0.len() - 1;
+            (0..last.max(1)).map(move |k| (l.0[k], l.0[(k + 1).min(last)], l.1 + further))
+        });
+        for ((a, ya), (b, yb), half) in pairs {
+            let far = half + BANK_REACH;
             let d = b - a;
             let [u0, u1, v0, v1] = cells(
                 v2(a.x.min(b.x) - far, a.z.min(b.z) - far),
@@ -176,7 +208,7 @@ impl Land {
                 for i in u0..=u1 {
                     let p = place(j * SIDE + i);
                     let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
-                    let away = (p - a.lerp(b, t)).length();
+                    let away = (p - a.lerp(b, t)).length() - half;
                     let best = &mut near[(j - j0) * wide + i - i0];
                     if away < best.0 {
                         *best = (away, ya + (yb - ya) * t);
@@ -187,22 +219,64 @@ impl Land {
         for j in j0..=j1 {
             for i in i0..=i1 {
                 let (away, bed) = near[(j - j0) * wide + i - i0];
-                if away > far {
+                if away > BANK_REACH {
                     continue;
                 }
                 let cell = j * SIDE + i;
                 let old = self.heights[cell];
-                let play = (away - half).max(0.0) / BANK;
+                let play = away.max(0.0) / BANK;
                 // Land that would need a longer bank keeps its own slope from there on.
-                let ends = smooth(far - 3.0 * SPACING, far, away);
+                let ends = smooth(BANK_REACH - 3.0 * SPACING, BANK_REACH, away);
                 let new = old.clamp(bed - play, bed + play);
                 let new = new + (old - new) * ends;
-                if !fixed(place(cell)) {
+                if (new - old).abs() >= 0.5 / PARTS && !fixed(place(cell)) {
                     change.put(cell, old, new);
                 }
             }
         }
         change
+    }
+    /// Makes the bed of something from `a` to `b`, `half` wide to each side, end at the water with a quay instead of a bank: what was
+    /// water beside it stays water, and the last land before it comes up to the bed or to the height of a quay.
+    pub fn quay(&self, change: &mut Change, a: V2, b: V2, half: f32, fixed: impl Fn(V2) -> bool) {
+        const BESIDE: f32 = 2.5 * SPACING;
+        let d = b - a;
+        let away = |p: V2| {
+            let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
+            (p - a.lerp(b, t)).length() - half
+        };
+        change.cells.retain(|&(cell, before, _)| {
+            before >= 0.0 || away(place(cell as usize)) <= 0.85 * SPACING
+        });
+        let reach = v2(half + BESIDE, half + BESIDE);
+        let [i0, i1, j0, j1] = cells(
+            v2(a.x.min(b.x), a.z.min(b.z)) - reach,
+            v2(a.x.max(b.x), a.z.max(b.z)) + reach,
+        );
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                let cell = j * SIDE + i;
+                let known = change.cells.iter().position(|c| c.0 as usize == cell);
+                let now = known.map_or(self.heights[cell], |k| change.cells[k].2);
+                let p = place(cell);
+                if (0.0..QUAY).contains(&now) && away(p) < BESIDE && !fixed(p) {
+                    match known {
+                        Some(k) => change.cells[k].2 = QUAY,
+                        None => change.cells.push((cell as u32, self.heights[cell], QUAY)),
+                    }
+                }
+            }
+        }
+        change.cells.sort_unstable_by_key(|c| c.0);
+        (change.cut, change.fill) = (0.0, 0.0);
+        for &(_, before, after) in &change.cells {
+            let metres = (after - before) * SPACING * SPACING;
+            if metres > 0.0 {
+                change.fill += metres;
+            } else {
+                change.cut -= metres;
+            }
+        }
     }
     /// Up or down by `metres` under a brush that is drawn along a line: all of it in the middle, nothing at `radius`.
     pub fn heap(
@@ -259,6 +333,49 @@ impl Land {
     /// The other way.
     pub fn revert(&mut self, change: &Change) -> (V2, V2) {
         self.set(change, |&(cell, before, _)| (cell, before))
+    }
+    /// How to come back from a change, asked before it is applied.
+    pub fn way_back(&self, change: &Change) -> Way {
+        let mut way = Way::default();
+        let (mut last, mut next) = (0, 0);
+        for &(cell, before, _) in &change.cells {
+            if way.0.is_empty() || cell != next {
+                way.0.push((cell - next, Vec::new()));
+            }
+            let to = &mut way.0.last_mut().expect("just made").1;
+            if self.changed.contains_key(&cell) {
+                let now = libm::roundf(before * PARTS) as i32;
+                let step = now - last;
+                // 0 is what nature gave.
+                to.push(if step >= 0 { step + 1 } else { step });
+                last = now;
+            } else {
+                to.push(0);
+            }
+            next = cell + 1;
+        }
+        way
+    }
+    /// Goes back; returns the box in which the land looks different.
+    pub fn go_back(&mut self, way: &Way) -> (V2, V2) {
+        let mut change = Change::default();
+        let (mut cell, mut last) = (0, 0);
+        for (gap, steps) in &way.0 {
+            cell += gap;
+            for &step in steps {
+                let now = self.heights[cell as usize];
+                let old = match step {
+                    0 => *self.changed.get(&cell).unwrap_or(&now),
+                    _ => {
+                        last += if step > 0 { step - 1 } else { step };
+                        last as f32 / PARTS
+                    }
+                };
+                change.cells.push((cell, now, old));
+                cell += 1;
+            }
+        }
+        self.apply(&change)
     }
     fn set(&mut self, change: &Change, to: impl Fn(&(u32, f32, f32)) -> (u32, f32)) -> (V2, V2) {
         if change.cells.is_empty() {

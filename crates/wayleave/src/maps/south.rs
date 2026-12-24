@@ -19,9 +19,11 @@ pub fn first_street() -> Design {
         [60.0, 3400.0, 300.0],
         [0.0, 4300.0, 900.0],
     ]);
+    let rivers = vec![(river.clone(), 0.9)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
-            let sea = 3420.0 + 260.0 * waves(p, 1900.0, 4) - p.z;
+            let sea = 3420.0 + 560.0 * waves(p, 1700.0, 4) - p.z;
             join(river.off(stir(p, 420.0, 26.0, 3)), sea, 160.0)
         }),
         rise: Box::new(|p, off| {
@@ -51,6 +53,8 @@ pub fn first_street() -> Design {
             find(Kind::Clay, 1500.0, 700.0, 300.0),
         ],
         places: vec![("town", v2(-1200.0, -200.0)), ("hill", v2(-1050.0, 820.0))],
+        horizon: [420.0, 340.0, 220.0, 120.0, 60.0, 120.0, 260.0, 380.0],
+        snow: 1500.0,
         ..plain("Larkmeadow", 77)
     }
 }
@@ -72,7 +76,9 @@ pub fn rush_hour() -> Design {
         [100.0, 3500.0, 92.0],
         [0.0, 4500.0, 100.0],
     ]);
+    let rivers = vec![(river.clone(), 1.3)];
     Design {
+        rivers,
         shore: Box::new(move |p| river.off(stir(p, 380.0, 22.0, 21))),
         rise: Box::new(|p, off| {
             let q = stir(p, 1100.0, 260.0, 26);
@@ -112,6 +118,8 @@ pub fn rush_hour() -> Design {
             ("crossing", v2(300.0, -420.0)),
             ("second crossing", v2(420.0, 1250.0)),
         ],
+        horizon: [380.0, 460.0, 520.0, 400.0, 300.0, 360.0, 480.0, 420.0],
+        snow: 1500.0,
         ..plain("Ferrydown", 202)
     }
 }
@@ -139,9 +147,18 @@ pub fn mill() -> Design {
         [260.0, 2600.0, 1500.0],
         [400.0, 4500.0, 2300.0],
     ]);
+    let rivers = vec![(river.clone(), 1.4)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
-            let lake = oval(p, v2(-200.0, -1480.0), v2(230.0, 520.0), 0.12, 0.7, 31);
+            let lake = oval(
+                stir(p, 520.0, 90.0, 37),
+                v2(-200.0, -1480.0),
+                v2(210.0, 560.0),
+                0.12,
+                0.25,
+                31,
+            );
             join(river.off(stir(p, 330.0, 20.0, 32)), lake, 60.0)
         }),
         rise: Box::new(move |p, off| {
@@ -182,6 +199,8 @@ pub fn mill() -> Design {
             ("mill", v2(180.0, -300.0)),
             ("lake", v2(-200.0, -1480.0)),
         ],
+        horizon: [900.0, 820.0, 700.0, 420.0, 200.0, 380.0, 680.0, 860.0],
+        snow: 1100.0,
         ..plain("Reedmoor", 303)
     }
 }
@@ -219,7 +238,9 @@ pub fn high_water() -> Design {
         [2300.0, -1400.0, 0.0],
         [4500.0, -900.0, 0.0],
     ]);
+    let rivers = vec![(river.clone(), 1.6)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
             let q = stir(p, 360.0, 24.0, 41);
             river.off(q).min(arm.off(q)).min(old.off(q))
@@ -265,6 +286,8 @@ pub fn high_water() -> Design {
             ("hill", v2(300.0, -760.0)),
             ("meadow", v2(-300.0, 1300.0)),
         ],
+        horizon: [180.0, 220.0, 160.0, 200.0, 380.0, 460.0, 320.0, 200.0],
+        snow: 1500.0,
         ..plain("Withy Bend", 404)
     }
 }
@@ -280,11 +303,13 @@ pub fn visitors() -> Design {
         [-300.0, 160.0, 62.0],
         [-900.0, 260.0, 120.0],
     ]);
+    let rivers = vec![(river.clone(), 1.2)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
             let q = stir(p, 700.0, 60.0, 61);
             let bay = oval(q, v2(-1500.0, 420.0), v2(1000.0, 1450.0), 0.12, 0.25, 62);
-            let sea = p.x + 2300.0 + 240.0 * waves(p, 1300.0, 63);
+            let sea = p.x + 2300.0 + 520.0 * waves(p, 1500.0, 63);
             join(join(bay, sea, 260.0), river.off(q), 60.0)
         }),
         rise: Box::new(|p, off| {
@@ -335,6 +360,8 @@ pub fn visitors() -> Design {
             ("games", v2(1000.0, 1300.0)),
         ],
         wind: v2(4.0, -1.0),
+        horizon: [520.0, 700.0, 620.0, 560.0, 420.0, 200.0, 80.0, 240.0],
+        snow: 1500.0,
         ..plain("Port Linden", 606)
     }
 }
@@ -402,6 +429,8 @@ pub fn in_the_red() -> Design {
             ("towers", v2(300.0, 1150.0)),
         ],
         wind: v2(4.0, 3.0),
+        horizon: [40.0, 40.0, 60.0, 90.0, 140.0, 120.0, 80.0, 40.0],
+        snow: 1500.0,
         ..plain("Nether Pell", 808)
     }
 }

@@ -1,35 +1,67 @@
 /** Roads of the sim as those of a `Tile`: whole curves, so that every tile that shows a part of one paints it the same. */
 import { type Tile, UNIT } from "@vektor/newyork";
-import { Road, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
+import { CHUNK, Form, LaidRoad, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
 
-/** Street, avenue, highway: as kinds of roads of packages/newyork. */
-const KINDS = [6, 4, 1] as const;
+/** `RoadKind`s as kinds of roads of packages/newyork. */
+const KINDS = [6, 4, 1, 6, 6, 3, 6, 9, 10, 6, 2] as const;
+
+interface Line {
+  points: number[];
+  /** Decimetres over the water, 0 on the ground. */
+  heights: number[];
+  kind: number;
+  width: number;
+  way: number;
+  id: number;
+}
 
 const step = (v: number) => Math.round(v * UNIT);
 
 /** `x0`, `z0`: the tile's corner. */
 export function streetsOf(words: Uint32Array<ArrayBuffer>, x0: number, z0: number): Tile["roads"] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
-  const lines: { points: number[]; kind: number; width: number; id: number }[] = [];
-  for (let at = 0; at < words.length; at += Road.words) {
-    const c = f.subarray(at + Road.curveF, at + Road.curveF + 6);
-    const parts = Math.max(1, Math.ceil(f[at + Road.lengthF]! / 12));
-    const kind = words[at + Road.kind]! & 0xff;
-    const points: number[] = [];
-    for (let i = 0; i <= parts; i++) {
+  const lines: Line[] = [];
+  for (let at = 0; at < words.length; at += LaidRoad.words) {
+    const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
+    const y = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 12));
+    const look = words[at + LaidRoad.look]!;
+    const [kind, form] = [look & 0xff, (look >> 8) & 0xff];
+    if (form === Form.tunnel) continue;
+    const bridge = form === Form.bridge;
+    const point = (i: number): [number, number, number] => {
       const t = i / parts;
       const s = 1 - t;
-      points.push(
-        step(s * s * c[0]! + 2 * s * t * c[2]! + t * t * c[4]! - x0),
-        step(s * s * c[1]! + 2 * s * t * c[3]! + t * t * c[5]! - z0),
-      );
+      const mix = (a: number, b: number, e: number) => s * s * a + 2 * s * t * b + t * t * e;
+      return [
+        mix(c[0]!, c[2]!, c[4]!) - x0,
+        mix(c[1]!, c[3]!, c[5]!) - z0,
+        bridge ? Math.max(1, Math.round(mix(y[0]!, y[1]!, y[2]!) * 10)) : 0,
+      ];
+    };
+    let open: Line | null = null;
+    for (let i = 1; i <= parts; i++) {
+      const [a, b] = [point(i - 1), point(i)];
+      const [mx, mz] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      // A bridge is solid: every piece of it stands in one tile only.
+      if (bridge && (mx < 0 || mz < 0 || mx >= CHUNK || mz >= CHUNK)) {
+        open = null;
+        continue;
+      }
+      if (!open) {
+        open = {
+          points: [step(a[0]), step(a[1])],
+          heights: [a[2]],
+          kind: KINDS[kind] ?? 6,
+          width: (ROAD_WIDTHS[kind] ?? 9) * 4,
+          way: Number(kind === RoadKind.oneWay || kind === RoadKind.ramp),
+          id: words[at + LaidRoad.id]!,
+        };
+        lines.push(open);
+      }
+      open.points.push(step(b[0]), step(b[1]));
+      open.heights.push(b[2]);
     }
-    lines.push({
-      points,
-      kind: KINDS[kind] ?? 6,
-      width: (ROAD_WIDTHS[kind] ?? 9) * 4,
-      id: words[at + Road.id]!,
-    });
   }
   // Small ones first.
   lines.sort((a, b) => b.kind - a.kind);
@@ -40,8 +72,8 @@ export function streetsOf(words: Uint32Array<ArrayBuffer>, x0: number, z0: numbe
     kind: Uint8Array.from(lines, (l) => l.kind),
     level: none,
     width: Uint8Array.from(lines, (l) => l.width),
-    way: none,
-    height: new Int16Array(lines.reduce((sum, l) => sum + l.points.length / 2, 0)),
+    way: Uint8Array.from(lines, (l) => l.way),
+    height: Int16Array.from(lines.flatMap((l) => l.heights)),
     bridge: none,
     seed: Uint16Array.from(lines, (l) => Math.imul(l.id + 1, 0x9e3779b1) >>> 16),
   };

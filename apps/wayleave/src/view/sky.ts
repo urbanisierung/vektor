@@ -107,17 +107,18 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
       towards[2] = -Math.cos(from) * Math.cos(up);
     } else sunAt(towards, hour, now.solarDay);
     const height = towards[1];
-    const night = smooth(-0.105, -0.21, height);
-    const veil = painted ? 1 - 0.97 * smooth(0.55, 0.95, spell.cover) : 1;
+    const night = smooth(-0.02, -0.14, height);
+    // A player must read the city in any weather: an overcast noon stays bright.
+    const veil = painted ? 1 - 0.55 * smooth(0.55, 0.95, spell.cover) : 1;
     if (night > 0) {
       // A moon high in the south east, so that night is never black.
       sun.direction[0] = 0.45;
       sun.direction[1] = 0.7;
       sun.direction[2] = 0.55;
       const up = night * veil;
-      sun.color[0] = 0.14 * up;
-      sun.color[1] = 0.19 * up;
-      sun.color[2] = 0.3 * up;
+      sun.color[0] = 0.22 * up;
+      sun.color[1] = 0.3 * up;
+      sun.color[2] = 0.46 * up;
     } else {
       sun.direction[0] = towards[0];
       sun.direction[1] = towards[1];
@@ -129,14 +130,25 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
       sun.color[2] = (0.65 + 2.65 * low ** 0.75) * up;
     }
     environment.night = night;
+    // Shade never goes black: a little light from all sides at dusk, at night and under rain.
+    const low = 1 - smooth(0, 0.25, height);
+    const grey = smooth(0.55, 0.95, spell.cover);
+    // The eye opens only part of the way: under a grey sky the land would stay dim.
+    // A low sun leaves the land black to the meter: the eye opens further.
+    const evening = smooth(0.18, 0.02, height) * smooth(-0.03, 0.03, height) * (1 - night);
+    environment.exposure = (1 + 1.3 * grey * (1 - night)) * (1 + 2.2 * evening);
+    const { ambient } = environment;
+    ambient[0] = 0.1 * low + 0.22 * grey * (1 - low);
+    ambient[1] = 0.11 * low + 0.23 * grey * (1 - low);
+    ambient[2] = 0.15 * low + 0.25 * grey * (1 - low);
     // The eye follows into the dusk: blue hour is brighter to it than it is.
-    const dusk = Math.exp(Math.min(4.2, Math.max(0, (0.05 - height) / 0.045)));
+    const dusk = Math.exp(Math.min(0.9, Math.max(0, (0.05 - height) / 0.045)));
     environment.sky = Math.max(
       0.045,
       (3.2 - 0.45 * smooth(0, 0.12, height)) *
         dusk *
         smooth(-0.21, -0.07, height) *
-        (0.45 + 0.55 * veil) *
+        (0.75 + 0.25 * veil) *
         (1 + 0.7 * lying),
     );
     const dark = spell.cover * spell.cover * 0.05 + spell.rain * 0.03;
@@ -194,7 +206,8 @@ export function createSky({ engine, city, params, still }: Setup): Sky {
       environment.wetness = wetness;
       environment.rain = spell.rain;
       environment.fogDensity = spell.haze * morning;
-      air.cover = spell.cover;
+      // A closed sheet would shade the whole land: gaps are left even in rain.
+      air.cover = Math.min(0.68, spell.cover);
       air.base = spell.base;
       air.top = spell.top;
       air.fog = spell.fog;

@@ -1,0 +1,63 @@
+#tag {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 3;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #11181fe6;
+  color: #fff;
+  font:
+    600 14px/1.35 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#tag[hidden],
+#tag div[hidden] {
+  display: none;
+}
+#tag small {
+  display: block;
+  color: #c9d3dc;
+  font:
+    14px/1.35 system-ui,
+    sans-serif;
+}
+#tag small:empty,
+#tag output:empty {
+  display: none;
+}
+#tag.bad output::before {
+  content: "⚠ ";
+}
+#tag.bad output {
+  color: #ffb4a8;
+}
+#tag div {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 2px;
+  pointer-events: auto;
+}
+#tag button {
+  min-width: 56px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: #1f7a45;
+  color: #fff;
+  font:
+    700 22px/1 system-ui,
+    sans-serif;
+}
+#tag button.no {
+  background: #46525d;
+}
+#tag button:disabled {
+  opacity: 0.4;
+}
+#tag button:focus-visible {
+  outline: 3px solid #ffd45e;
+  outline-offset: 2px;
+}

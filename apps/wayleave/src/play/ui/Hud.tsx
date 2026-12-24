@@ -1,7 +1,24 @@
 import { useSignals } from "@cascivo/react";
 import { GROUPS, kindOf } from "../catalog";
 import { dateOf, short, signed } from "../format";
-import { type Actions, card, lines, numbers, says, tool } from "./store";
+import { DATA_VIEWS } from "../views";
+import { Menu } from "./Menu";
+import { Panels } from "./Panels";
+import { isLocked, LOCKED } from "../scenario/read";
+import { Ending, Opening, Story } from "./Tale";
+import {
+  type Actions,
+  card,
+  lines,
+  numbers,
+  panel,
+  says,
+  screen,
+  tale,
+  tool,
+  view,
+  why,
+} from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const SPEEDS = ["Pause", "1×", "3×", "8×"];
@@ -42,6 +59,34 @@ function Top({ act }: { act: Actions }) {
         <b>{short(n.people)}</b>
         <span>people</span>
       </div>
+      <div className="doors">
+        {tale.value && (
+          <button
+            type="button"
+            aria-expanded={panel.value === "goals"}
+            onClick={() => act.panel(panel.value === "goals" ? "none" : "goals")}
+          >
+            Goals
+          </button>
+        )}
+        <button
+          type="button"
+          aria-expanded={panel.value === "city"}
+          onClick={() => act.panel(panel.value === "city" ? "none" : "city")}
+        >
+          City
+        </button>
+        <button
+          type="button"
+          aria-expanded={panel.value === "views"}
+          onClick={() => act.panel(panel.value === "views" ? "none" : "views")}
+        >
+          {view.value < 0 ? "Views" : `View: ${DATA_VIEWS[view.value]![0]}`}
+        </button>
+        <button type="button" onClick={() => act.openMenu()}>
+          Menu
+        </button>
+      </div>
       <ul className="wishes" aria-label="Wishes">
         {n.wish.map((w, i) => (
           <li
@@ -61,22 +106,32 @@ function Top({ act }: { act: Actions }) {
 function Tools({ act }: { act: Actions }) {
   useSignals();
   const held = JSON.stringify(tool.value);
+  const locks = tale.value?.locks;
   return (
     <nav className="panel tools" aria-label="Tools">
       {GROUPS.map((group) => (
         <div key={group.name} role="group" aria-label={group.name}>
-          {group.offers.map((offer) => (
-            <button
-              key={offer.name}
-              type="button"
-              aria-pressed={JSON.stringify(offer.tool) === held}
-              title={offer.price ? `${offer.price} coins, ${offer.upkeep} a month` : offer.name}
-              onClick={() => act.pick(offer.tool)}
-            >
-              <Icon d={offer.icon} />
-              <span>{offer.name}</span>
-            </button>
-          ))}
+          {group.offers.map((offer) => {
+            const locked = locks !== undefined && isLocked(locks, offer.tool);
+            const price = offer.price
+              ? `${offer.price} coins, ${offer.upkeep} a month`
+              : offer.name;
+            return (
+              <button
+                key={offer.name}
+                type="button"
+                aria-pressed={JSON.stringify(offer.tool) === held}
+                // Not `disabled`: it stays in reach, and says why when pressed.
+                aria-disabled={locked}
+                title={locked ? `${offer.name}: ${LOCKED}` : price}
+                onClick={() => act.pick(offer.tool)}
+              >
+                <Icon d={offer.icon} />
+                <span>{offer.name}</span>
+                {locked && <span className="lock">locked</span>}
+              </button>
+            );
+          })}
         </div>
       ))}
     </nav>
@@ -121,17 +176,36 @@ function News({ act }: { act: Actions }) {
 
 function Says() {
   useSignals();
-  return says.value ? <p className="panel says">{says.value}</p> : null;
+  const text = why.value || says.value;
+  return text ? (
+    <p className="panel says" role="status">
+      {text}
+    </p>
+  ) : null;
 }
 
 export function Hud({ act }: { act: Actions }) {
+  useSignals();
   return (
     <>
-      <Top act={act} />
-      <News act={act} />
-      <Card act={act} />
-      <Says />
-      <Tools act={act} />
+      {screen.value !== "title" && (
+        <>
+          <Top act={act} />
+          <News act={act} />
+          <Card act={act} />
+          <Panels act={act} />
+          <Story act={act} />
+          <Says />
+          <Tools act={act} />
+        </>
+      )}
+      <Menu act={act} />
+      {screen.value === "play" && (
+        <>
+          <Opening act={act} />
+          <Ending act={act} />
+        </>
+      )}
     </>
   );
 }

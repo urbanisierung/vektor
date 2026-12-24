@@ -35,6 +35,20 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
     city.act({ do: "place", item: 2, at: [-1080, -60] });
     city.act({ do: "place", item: 3, at: [-1350, -380] });
   },
+  /** Bridges, a highway over streets, a roundabout. On map 2. */
+  bridges(city) {
+    city.act({ do: "begin", scenario: 0, map: 2, rich: true });
+    road(city, 1, [-100, -430], [170, -430]);
+    road(city, 1, [170, -430], [430, -410]);
+    road(city, 1, [430, -410], [700, -410]);
+    road(city, 0, [100, -600], [100, -250]);
+    road(city, 0, [500, -600], [500, -200]);
+    road(city, 0, [600, -600], [600, -200]);
+    road(city, 2, [380, -300], [760, -290]);
+    road(city, 0, [-40, -700], [660, -700]);
+    city.act({ do: "circle", at: [100, -430], radius: 22 });
+    city.act({ do: "zone", zone: Zone.houses, radius: 500, places: [[300, -430]] });
+  },
   /** Not grown: every zone at every level, side by side along five streets, for judging how houses look. */
   parade(city) {
     const [x0, z0] = [-1500, -560];
@@ -93,6 +107,19 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
       const words = Uint32Array.from(tables.get(chunk) ?? []);
       return { words, floats: new Float32Array(words.buffer) };
     };
+  },
+  /** Between the canals of map 8: where a city stands at the water, it has quays. */
+  quay(city) {
+    road(city, 1, [-1300, 1160], [-520, 1160]);
+    road(city, 0, [-520, 1160], [-520, 800]);
+    road(city, 0, [-520, 1160], [-520, 1540]);
+    for (const zone of [Zone.shops, Zone.flats])
+      city.act({
+        do: "zone",
+        zone,
+        radius: zone === Zone.shops ? 120 : 420,
+        places: [[-520, 1160]],
+      });
   },
   none() {},
 };

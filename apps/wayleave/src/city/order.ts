@@ -10,7 +10,7 @@ export const STEP = 8;
 export interface Order {
   /** row * CHUNKS + column. */
   id: number;
-  /** Whole ones, every road that comes within 100 m of the chunk. See `Road`. */
+  /** Whole ones, every road that comes within 100 m of the chunk. See `LaidRoad`. */
   roads: Uint32Array<ArrayBuffer>;
   /** See `Building`: first those of the chunk, then those of its eight neighbours that stand within 60 m of it. */
   buildings: Uint32Array<ArrayBuffer>;

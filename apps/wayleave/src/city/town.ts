@@ -1,6 +1,6 @@
 /** Streets and buildings: a chunk is made anew, off the main thread, when what stands there has changed. */
 import type { CityBlock, StreetTile } from "@vektor/engine";
-import { Building, CHUNK, CHUNKS, Road, Stat, WORLD } from "@vektor/wayleave-wasm";
+import { Building, CHUNK, CHUNKS, LaidRoad, Stat, WORLD } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { cornerOf, type Delivery, GRID, type Order, type Places, stageOf, STEP } from "./order";
 import { createQueue } from "./queue";
@@ -93,7 +93,7 @@ export function createTown({ engine, city }: Setup): Town {
     // The far corner is no place to build: its version tells one city from the next.
     const own = city.versions[0]!;
     if (version !== roads.at || own !== roads.city) {
-      roads.words = city.roads().words.slice();
+      roads.words = city.laid().roads.words.slice();
       roads.at = version;
       roads.city = own;
     }
@@ -101,8 +101,8 @@ export function createTown({ engine, city }: Setup): Town {
     const f = new Float32Array(all.buffer);
     const out = new Uint32Array(all.length);
     let length = 0;
-    for (let at = 0; at < all.length; at += Road.words) {
-      const c = at + Road.curveF;
+    for (let at = 0; at < all.length; at += LaidRoad.words) {
+      const c = at + LaidRoad.curveF;
       const [ax, az, bx, bz, cx, cz] = [
         f[c]!,
         f[c + 1]!,
@@ -118,8 +118,8 @@ export function createTown({ engine, city }: Setup): Town {
         Math.min(az, bz, cz) > z0 + CHUNK + ROADS_NEAR
       )
         continue;
-      out.set(all.subarray(at, at + Road.words), length);
-      length += Road.words;
+      out.set(all.subarray(at, at + LaidRoad.words), length);
+      length += LaidRoad.words;
     }
     return out.slice(0, length);
   };

@@ -47,6 +47,8 @@ pub fn last_lump() -> Design {
             ("ridge", v2(-1150.0, -200.0)),
         ],
         wind: v2(9.0, 2.0),
+        horizon: [200.0, 60.0, 40.0, 40.0, 60.0, 40.0, 40.0, 160.0],
+        snow: 900.0,
         ..plain("Skerrow", 505)
     }
 }
@@ -69,7 +71,9 @@ pub fn yellow_air() -> Design {
         [2700.0, 1600.0, 420.0],
         [4500.0, 2100.0, 1100.0],
     ]);
+    let rivers = vec![(river.clone(), 1.1)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
             let tarn = oval(p, v2(-1060.0, -960.0), v2(260.0, 190.0), 0.5, 0.5, 71);
             join(river.off(stir(p, 300.0, 18.0, 72)), tarn, 50.0)
@@ -114,6 +118,8 @@ pub fn yellow_air() -> Design {
             ("lee", v2(1050.0, 700.0)),
         ],
         wind: v2(0.9, 0.6),
+        horizon: [1300.0, 1200.0, 900.0, 700.0, 900.0, 1250.0, 1400.0, 1350.0],
+        snow: 1000.0,
         ..plain("Brasswick", 707)
     }
 }
@@ -167,6 +173,8 @@ pub fn white_winter() -> Design {
         ],
         places: vec![("town", v2(700.0, -850.0)), ("harbour", v2(250.0, 100.0))],
         wind: v2(-2.0, 7.0),
+        horizon: [900.0, 800.0, 560.0, 200.0, 120.0, 200.0, 520.0, 820.0],
+        snow: 330.0,
         ..plain("Kaldersund", 909)
     }
 }
@@ -192,7 +200,9 @@ pub fn thousand_windows() -> Design {
         [500.0, 1050.0, 36.0],
         [1250.0, 700.0, 44.0],
     ]);
+    let rivers = vec![(brook.clone(), 0.8), (river.clone(), 2.6)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
             let q = stir(p, 480.0, 34.0, 101);
             let isle = oval(q, v2(1180.0, 90.0), v2(70.0, 260.0), 0.05, 0.2, 102);
@@ -236,6 +246,8 @@ pub fn thousand_windows() -> Design {
             ("hill", v2(80.0, -240.0)),
             ("border", v2(-300.0, 900.0)),
         ],
+        horizon: [220.0, 160.0, 240.0, 260.0, 180.0, 140.0, 160.0, 200.0],
+        snow: 1500.0,
         ..plain("Concord", 1010)
     }
 }

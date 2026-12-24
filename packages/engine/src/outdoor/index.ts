@@ -35,7 +35,7 @@ export function createOutdoor(
   const streets = createStreets(ctx, scene, camera);
   /** The same ground with another paint, for a terrain with `streets`. */
   const town = createTerrain(ctx, scene, stats, streets.paint);
-  const beyond = createBeyond(ctx, scene, stats, () => terrain.ground);
+  const beyond = createBeyond(ctx, scene, stats, () => terrain.ground ?? town.ground);
   const grass = createGrass(ctx, scene, stats, bend, () => terrain.ground);
   const water = createWater(ctx, terrain, camera, effects, stats);
   const skin = createSkin(ctx, scene);
@@ -75,16 +75,17 @@ export function createOutdoor(
       const paved = desc?.streets ? desc : null;
       const half = paved ? worldHalf(paved) : null; // throws before anything has changed
       terrain.set(paved ? null : desc);
-      beyond.set(paved ? null : desc);
       town.set(paved);
+      beyond.set(desc);
       streets.set(town.ground);
-      harbour.set(half);
+      harbour.set(half, desc?.streets?.natural?.flow);
     },
     reshapeTerrain(x0: number, z0: number, x1: number, z1: number): void {
       terrain.reshape(x0, z0, x1, z1);
       town.reshape(x0, z0, x1, z1);
       streets.reshape([x0, z0, x1, z1]);
     },
+    raiseWater: harbour.raise,
     /** Null without a terrain. */
     get ground() {
       return terrain.ground ?? town.ground;

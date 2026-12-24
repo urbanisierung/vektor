@@ -258,12 +258,74 @@ fn a_bed_for_a_road_lies_as_high_as_asked_with_banks() {
         }
     }
 }
-
+#[test]
+fn rivers_flow_along_their_beds_and_the_sea_stands_still() {
+    let mut rivers = 0;
+    for n in 1..=maps::COUNT {
+        let map = maps::make(n);
+        let (mut wet, mut moved) = (0, 0);
+        for k in 0..128 * 128 {
+            let at = |k: usize| (k as f32 - 63.5) * 64.0;
+            let p = v2(at(k % 128), at(k / 128));
+            let v = map.place.flow(p);
+            assert!(v.length() < 4.0, "map {n}: {v:?} at {p:?}");
+            if v.length() > 0.3 && map.land.wet(p.x, p.z) {
+                wet += 1;
+                // Ten seconds further it is still in the water.
+                let next = p + v * 10.0;
+                moved += u32::from(map.land.wet(next.x, next.z));
+            }
+        }
+        if wet > 0 {
+            rivers += 1;
+            assert!(moved * 10 > wet * 8, "map {n}: {moved} of {wet}");
+        }
+    }
+    assert!(rivers >= 9, "{rivers} maps with a river");
+}
+#[test]
+fn noise_in_rows_is_the_same_noise() {
+    let mut weave = wayleave::maths::Weave::new(47.0, 9, -4096.0, 8.0, 1025);
+    for j in [0, 3, 511, 1024] {
+        let z = j as f32 * 8.0 - 4096.0;
+        weave.row(z);
+        for i in 0..1025 {
+            let one = wayleave::maths::noise((i as f32 * 8.0 - 4096.0) / 47.0, z / 47.0, 9);
+            assert!((one - weave.at(i)).abs() < 1e-4, "{i} {j}");
+        }
+    }
+}
+#[test]
+fn a_city_ends_at_the_water_with_a_quay() {
+    use wayleave::land::{COVER_SIDE, Land, SIDE};
+    // A beach: 1 in 30, the water begins at x = 0.
+    let heights = (0..SIDE * SIDE)
+        .map(|k| ((k % SIDE) as f32 * 8.0 - 4096.0) / -30.0)
+        .collect();
+    let mut land = Land::new(heights, vec![0; COVER_SIDE * COVER_SIDE]);
+    let (a, b) = (v2(-34.0, -40.0), v2(-34.0, 40.0));
+    let half = 16.0;
+    let mut change = land.grade(&[(a, 2.0), (b, 2.0)], half, |_| false);
+    land.quay(&mut change, a, b, half, |_| false);
+    land.apply(&change);
+    assert!((land.height(-34.0, 0.0) - 2.0).abs() < 0.05);
+    assert!(land.height(-8.0, 0.0) >= 1.2, "land up to the edge");
+    assert!(land.height(8.0, 0.0) < 0.0, "water stays water");
+    assert!(
+        (land.height(-8.0, 300.0) - 8.0 / 30.0).abs() < 0.01,
+        "a beach where no city is"
+    );
+}
 #[test]
 fn another_city_makes_every_chunk_new() {
     use wayleave::{City, Command};
     let mut city = City::new(1);
     let before = city.versions;
-    city.act(&Command::Begin { scenario: 0, map: 1, rich: false }).unwrap();
+    city.act(&Command::Begin {
+        scenario: 0,
+        map: 1,
+        rich: false,
+    })
+    .unwrap();
     assert!(before.iter().zip(&city.versions).all(|(a, b)| a != b));
 }
