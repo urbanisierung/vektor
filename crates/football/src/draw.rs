@@ -1,6 +1,5 @@
 //! What the page sees. packages/football-wasm/src/index.ts has the same offsets: change both, raise ABI. Its test compares them.
 
-use crate::body::Act;
 use crate::team::Setup;
 use crate::{PEOPLE, PLAYERS, World, count};
 use netplay::solid::Solid;
