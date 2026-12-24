@@ -280,8 +280,8 @@ fn gather(@builtin(global_invocation_id) id: vec3u) {
       let room = 0.25 * (high - low) + 0.02 * high;
       let last = clamp(textureSampleLevel(last_light, linear_clamp, uv, 0.0), low - room, high + room);
       seen = kept.z;
-      let own_share = max(0.18, 1.0 / (seen + 1.3));
-      value = mix(value, last, select(select(0.6, 0.97, seen > 0.0), 1.0 - own_share, mine));
+      let own_share = max(0.18, 1.0 / (seen + 2.0));
+      value = mix(value, last, select(select(0.6, 0.93, seen > 0.0), 1.0 - own_share, mine));
     }
   }
   textureStore(light_out, id.xy, max(value, vec4f(0.0)));
