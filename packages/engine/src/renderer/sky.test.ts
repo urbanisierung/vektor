@@ -10,7 +10,9 @@ describe("sky", () => {
     const environment = { sky: 0, night: 1, fogDensity: 0.001, mist };
     const ctx = { quality: { tier: "high" }, environment } as unknown as EngineContext;
     const data = new Float32Array(100);
-    const sky = createSky(ctx, { data, glow: () => 0 } as unknown as Daylight, { position: [0, 0, 0] });
+    const sky = createSky(ctx, { data, glow: () => 0 } as unknown as Daylight, {
+      position: [0, 0, 0],
+    });
     sky.prepare();
     expect(data[Day.night]).toBe(1);
     expect(data.slice(Day.mist, Day.mist + 3)).toEqual(new Float32Array([0.01, 30, 12]));
