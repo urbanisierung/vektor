@@ -23,18 +23,17 @@ pub fn gorge() -> Design {
         shore: Box::new(move |p| river.off(stir(p, 420.0, 40.0, 1))),
         rise: Box::new(|p, off| {
             // Two steps up from the water, as hard and soft rock lie in turns.
-            let wide = 1.0 + 0.6 * waves(p, 700.0, 2);
-            let up =
-                0.42 * smooth(10.0, 95.0, off / wide) + 0.58 * smooth(130.0, 260.0, off / wide);
+            let wide = 1.0 + 0.55 * waves(p, 700.0, 2);
+            let up = 0.4 * smooth(6.0, 62.0, off / wide) + 0.6 * smooth(105.0, 185.0, off / wide);
             let far = smooth(1900.0, 3700.0, p.length());
             let back = smooth(300.0, 900.0, off);
-            up * (92.0 + 7.0 * waves(p, 1000.0, 3))
+            up * (138.0 + 9.0 * waves(p, 1000.0, 3))
                 + 0.012 * off.min(1500.0) * back
                 + far * back * 230.0 * crests(stir(p, 1300.0, 200.0, 4), 2200.0, 5)
         }),
-        bank: Box::new(|_| 24.0),
-        rain: 0.34,
-        wood: 0.4,
+        bank: Box::new(|_| 20.0),
+        rain: 0.2,
+        wood: 0.36,
         sand: 0.3,
         marsh: 0.0,
         grove: Box::new(|p| -0.4 * smooth(1000.0, 400.0, (p - v2(-1300.0, 100.0)).length())),
