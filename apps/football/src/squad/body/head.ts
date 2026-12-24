@@ -128,6 +128,7 @@ export function mouldHeadOf(p: Person, level: Level): Skinned {
   const skin = take({
     points,
     indices: pieces.head[level]!,
+    finest: pieces.head[2]!,
     joints,
     weights,
     uv: (i) => plan.uv[i]!,
@@ -143,6 +144,7 @@ export function mouldHeadOf(p: Person, level: Level): Skinned {
       take({
         points,
         indices: pieces.lash[2]!,
+        finest: pieces.lash[2]!,
         joints,
         weights,
         uv: (i) => [2 + 0.1 * points[i * 3]!, 0.7],

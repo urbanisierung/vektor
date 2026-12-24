@@ -18,12 +18,6 @@ export interface Face {
   wide: number;
   cheeks: number;
   lips: number;
-  /** Around 0, read by sculpts that know them (not by this one): brow ridge, chin, eyes (outer corner up, size), bridge of the nose. */
-  brow?: number;
-  chin?: number;
-  tilt?: number;
-  eyeSize?: number;
-  bridge?: number;
 }
 export const PLAIN_FACE: Face = {
   man: 0,

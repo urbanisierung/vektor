@@ -73,6 +73,8 @@ export function shaped({ at, morphs }: Anatomy, shape: Shape): Float32Array {
 export interface Taken {
   points: Float32Array;
   indices: ArrayLike<number>;
+  /** The finest triangles of the same points: a coarse piece keeps their normals, and so its features. */
+  finest: ArrayLike<number>;
   joints: Uint8Array;
   weights: Uint8Array;
   /** Where point `i` is painted: u without its region, v. */
@@ -91,11 +93,11 @@ export interface Taken {
 
 /** A mesh of its own from some of the triangles, with smooth normals. */
 export function take(t: Taken): Skinned {
-  const { points, indices } = t;
+  const { points, indices, finest } = t;
   const normals = new Float32Array(points.length);
   const kept: number[] = [];
-  for (let k = 0; k < indices.length; k += 3) {
-    const [a, b, c] = [indices[k]!, indices[k + 1]!, indices[k + 2]!];
+  for (let k = 0; k < finest.length; k += 3) {
+    const [a, b, c] = [finest[k]!, finest[k + 1]!, finest[k + 2]!];
     const e = (i: number, o: number): number => points[i * 3 + o]! - points[a * 3 + o]!;
     const nx = e(b, 1) * e(c, 2) - e(b, 2) * e(c, 1);
     const ny = e(b, 2) * e(c, 0) - e(b, 0) * e(c, 2);
@@ -105,6 +107,9 @@ export function take(t: Taken): Skinned {
       normals[i * 3 + 1]! += ny;
       normals[i * 3 + 2]! += nz;
     }
+  }
+  for (let k = 0; k < indices.length; k += 3) {
+    const [a, b, c] = [indices[k]!, indices[k + 1]!, indices[k + 2]!];
     if (!t.hides?.(a, b, c)) kept.push(a, b, c);
   }
   const number = new Map<number, number>();

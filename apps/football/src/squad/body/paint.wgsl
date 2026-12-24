@@ -112,7 +112,7 @@ fn beard_area(p: vec2f, kind: u32, soft: f32) -> f32 {
   let whole = smoothstep(soft, -soft, y - line_) * smoothstep(128.0 + soft, 128.0 - soft, x);
   let lip_top = -60.0 - 0.004 * x * x * 2.0;
   let tache = smoothstep(lip_top - soft, lip_top + soft, y) * smoothstep(-52.0 + soft, -52.0 - soft, y + 0.004 * x * x)
-    * smoothstep(33.0 + soft, 33.0 - soft, x) * mix(0.35, 1.0, smoothstep(0.6, 3.0, x));
+    * smoothstep(33.0 + soft, 33.0 - soft, x) * mix(0.75, 1.0, smoothstep(0.6, 3.0, x));
   let tuft = smoothstep(-80.0 + soft, -80.0 - soft, y) * smoothstep(27.0 + soft, 27.0 - soft, x - 0.12 * (y + 80.0));
   if kind == 4u {
     return tache;

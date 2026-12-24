@@ -51,6 +51,7 @@ export function limbs(c: Ctx): Skinned[] {
       take({
         points: arm,
         indices: list(`arm${e}`),
+        finest: pieces[`arm${e}`][2]!,
         joints,
         weights,
         uv: (i) => [around(i), ARMS_AT + down(i) * K],
@@ -65,6 +66,7 @@ export function limbs(c: Ctx): Skinned[] {
         take({
           points: arm,
           indices: list(`arm${e}`),
+          finest: pieces[`arm${e}`][2]!,
           joints,
           weights,
           uv: (i) => [arm[i * 3 + 2]! - z0, (down(i) - 0.525) * K],
@@ -79,6 +81,7 @@ export function limbs(c: Ctx): Skinned[] {
       take({
         points: legs,
         indices: list(`leg${e}`),
+        finest: pieces[`leg${e}`][2]!,
         joints,
         weights,
         uv(i) {

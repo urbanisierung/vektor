@@ -308,7 +308,7 @@ function mouldTied(m: Mould, p: Person, place: HeadPlace, surface: Reach, level:
 const BEARD: Partial<Record<Person["beard"], number>> = {
   short: 0.0042,
   full: 0.013,
-  moustache: 0.0055,
+  moustache: 0.0038,
   goatee: 0.008,
 };
 

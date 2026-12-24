@@ -12,9 +12,9 @@ import type { Person } from "./person";
 /** Metres that one repeat of each layer of detail.wgsl covers. */
 const DETAIL = { skin: 0.09, knit: 0.06, strand: 0.05, grime: 0.6, crumple: 0.5 };
 /** Up to these many metres, seen through a lens of 60 degrees, a level is used. */
-const NEAR = { full: [14, 34], lean: [6, 16] } as const;
+const NEAR = { full: [14, 34], lean: [0, 16] } as const;
 /** So many may be shown at the finest level; beyond that only who is within half its distance. */
-const FINEST = { full: 10, lean: 2 } as const;
+const FINEST = 10;
 const LENS = Math.tan(1.05 / 2);
 
 /** For the lab: these people, these levels. */
@@ -38,7 +38,6 @@ export async function createBodies(
   const { device, quality } = engine.context;
   const lean = isLean(quality.tier);
   const near = lean ? NEAR.lean : NEAR.full;
-  const finest = lean ? FINEST.lean : FINEST.full;
   const layers = Object.keys(DETAIL);
   const textures = await paintSurfaces(
     device,
@@ -115,7 +114,8 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
   const far = load(0);
   let work: Promise<unknown> = far
     .then(() => load(1))
-    .then(() => load(2))
+    // Phones do without the finest: 13 MB, and the next one keeps its normals.
+    .then(() => (lean ? undefined : load(2)))
     .finally(rest);
   const ready = work;
 
@@ -124,7 +124,7 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
     const reach = (level: number, metres: number): number => metres * (s.now >= level ? 1.12 : 1);
     let fine = 0;
     for (const o of shown) if (o !== s && o.now === 2) fine++;
-    const first = near[0] * (fine < finest ? 1 : 0.5);
+    const first = near[0] * (fine < FINEST ? 1 : 0.5);
     let want = away < reach(2, first) ? 2 : away < reach(1, near[1]) ? 1 : 0;
     if (only) return only.levels.at(-1)!;
     while (want > 0 && !s.levels[want]) want--;
@@ -141,7 +141,8 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
     async replace(i: number, person: Person): Promise<void> {
       const levels: Shown["levels"] = [];
       const made = work.then(async () => {
-        for (const level of [0, 1, 2] as const) await embody(person, i, level, levels);
+        for (const level of lean ? ([0, 1] as const) : ([0, 1, 2] as const))
+          await embody(person, i, level, levels);
       });
       work = made.finally(rest);
       await work;
