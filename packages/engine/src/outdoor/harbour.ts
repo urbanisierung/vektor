@@ -32,10 +32,8 @@ const TIERS: Record<Tier, readonly [number, number, number]> = {
   high: [88, 128, 12],
   ultra: [104, 160, 14],
 };
-/** Samples a side of the whole map's roofs, and metres a sample. */
-const SIDE = 2560;
+/** Metres a sample of the whole map's roofs. */
 const SAMPLE = 16;
-const HALF = (SIDE * SAMPLE) / 2;
 const MIPS = Math.log2(STREET_TOPS) + 1;
 
 /** The next smaller picture of the mean of four, into `out`. */
@@ -62,7 +60,7 @@ export function createHarbour(
   const data = new Float32Array(8);
   const words = new Uint32Array(data.buffer);
 
-  function create() {
+  function create(half: number) {
     const { VERTEX, FRAGMENT } = GPUShaderStage;
     const { TEXTURE_BINDING, COPY_DST } = GPUTextureUsage;
     const layout = device.createBindGroupLayout({
@@ -137,11 +135,12 @@ export function createHarbour(
     const roofs = device.createTexture({
       label: "skyline",
       format: "r8unorm",
-      size: [SIDE, SIDE],
+      size: [(2 * half) / SAMPLE, (2 * half) / SAMPLE],
       mipLevelCount: MIPS,
       usage: TEXTURE_BINDING | COPY_DST,
     });
     return {
+      half,
       info,
       waves,
       roofs,
@@ -197,29 +196,39 @@ export function createHarbour(
     },
   };
 
+  const destroy = (): void => {
+    for (const it of [made?.info, made?.waves, made?.roofs]) it?.destroy();
+    made = undefined;
+  };
+
   const mips = Array.from({ length: MIPS }, (_, i) => new Uint8Array((STREET_TOPS >> i) ** 2));
   return {
-    /** With a city's ground, and gone without. */
-    set(on: boolean): void {
+    /** With a city's ground of `half` metres, and gone with null. */
+    set(half: number | null): void {
       const at = scene.drawers.indexOf(drawer);
-      if (on) {
-        made ??= create();
+      if (half !== null) {
+        if (made && made.half !== half) destroy();
+        made ??= create(half);
         if (at < 0) scene.drawers.push(drawer);
       } else if (at >= 0) scene.drawers.splice(at, 1);
     },
     /** The roofs of one tile, for the reflections. */
-    add({ origin, tops }: StreetTileDesc): void {
+    add({ origin, size, tops }: StreetTileDesc): void {
       if (!made) return;
       mips[0]!.set(tops);
+      // Small tiles have finer tops than the map: their first pictures are not written.
+      const skip = Math.log2((SAMPLE * STREET_TOPS) / size);
       for (let mip = 0; mip < MIPS; mip++) {
         const side = STREET_TOPS >> mip;
         if (mip > 0) halve(mips[mip - 1]!, side * 2, mips[mip]!);
-        const scale = SAMPLE << mip;
+        const mipLevel = mip - skip;
+        if (mipLevel < 0) continue;
+        const scale = SAMPLE << mipLevel;
         device.queue.writeTexture(
           {
             texture: made.roofs,
-            mipLevel: mip,
-            origin: [(origin[0] + HALF) / scale, (origin[1] + HALF) / scale],
+            mipLevel,
+            origin: [(origin[0] + made.half) / scale, (origin[1] + made.half) / scale],
           },
           mips[mip]!,
           { bytesPerRow: side },
@@ -227,8 +236,6 @@ export function createHarbour(
         );
       }
     },
-    destroy(): void {
-      for (const it of [made?.info, made?.waves, made?.roofs]) it?.destroy();
-    },
+    destroy,
   };
 }

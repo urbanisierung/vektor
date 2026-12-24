@@ -132,7 +132,10 @@ fn vs_page(@builtin(vertex_index) v: u32) -> Flat {
   let p = spot.low + spot.size * vec2f(f32((v << 1u) & 2u), f32(v & 2u));
   return Flat(on_page(p), p);
 }
-const HALF = 20480.0;
+// Half the side of the world, and metres between the samples of `cover_map`, 2049 a side. Constants of the pipeline:
+// divisions by them are compiled as by numbers written here.
+override HALF: f32 = 20480.0;
+override COVER_STEP: f32 = 20.0;
 fn area_at(q: vec2i) -> u32 {
   if any(q < vec2i(0)) || any(q > vec2i(2048)) {
     return 1u;
@@ -142,7 +145,7 @@ fn area_at(q: vec2i) -> u32 {
 // Water that no way leads to from the sea lies as high as its park, see markLakes. Near a shore the coarse map is
 // often off by one.
 fn inland(p: vec2f) -> f32 {
-  let q = vec2i(round((p + HALF) / 20.0));
+  let q = vec2i(round((p + HALF) / COVER_STEP));
   for (var k = 0; k < 9; k++) {
     if textureLoad(cover_map, clamp(q + vec2i(k % 3, k / 3) - 1, vec2i(0), vec2i(2048)), 0).r == 1u {
       return 0.0;
@@ -152,7 +155,7 @@ fn inland(p: vec2f) -> f32 {
 }
 @fragment
 fn fs_page(in: Flat) -> Paint {
-  let q = (in.p + HALF) / 20.0;
+  let q = (in.p + HALF) / COVER_STEP;
   let i = vec2i(floor(q));
   let f = fract(q);
   let w = vec4f((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
@@ -172,8 +175,11 @@ fn vs_tile(@builtin(vertex_index) v: u32) -> Flat {
   let p = spot.origin + spot.tile * q;
   return Flat(on_page(p), p);
 }
-// Gardens and tiled roofs begin some way off Manhattan.
+// Gardens and tiled roofs begin some way off Manhattan. Any world but New York's has them everywhere.
 fn suburb(p: vec2f) -> f32 {
+  if HALF != 20480.0 {
+    return 1.0;
+  }
   let along = vec2f(6000.0, -12400.0);
   let from_tip = p - vec2f(-3500.0, 3500.0);
   let off = length(from_tip - along * saturate(dot(from_tip, along) / dot(along, along)));
@@ -190,7 +196,7 @@ fn fs_tile(in: Flat) -> Paint {
   let roofs = smoothstep(1.2, 2.5, spot.texel);
   if roofs > 0.0 {
     // From afar the roofs lie on the ground: single buildings are no longer drawn there.
-    let q = (in.p - spot.origin) / 8.0 - 0.5;
+    let q = (in.p - spot.origin) * (128.0 / spot.tile) - 0.5;
     let i = vec2i(floor(q));
     let f = fract(q);
     let share = mix(mix(roof_at(i), roof_at(i + vec2i(1, 0)), f.x),

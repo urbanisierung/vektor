@@ -9,9 +9,8 @@ import paintShader from "./streets_paint.wgsl?raw";
 export const PAINT_FORMAT = "rgba8unorm";
 const FORMAT = PAINT_FORMAT;
 /** Draws with numbers of their own in one frame: tiles times squares. */
-const SPOTS = 512;
+const SPOTS = 2048; // a coarse page draws every tile under it: 1024 of 256 m in 8 km
 const SPOT_BYTES = 256;
-const CELL = 1024 / STREET_CELLS;
 /** How far a piece reaches out of its cell: half its length, half a runway and what lies beside it. */
 const MARGIN = 72;
 const PATHS = 0;
@@ -38,11 +37,12 @@ interface Entry {
   drawn: number; // its place among this page's spots
 }
 
-/** `texels`: a side of a square; `room`: words for all tiles; `known`: `Terrain.streets.cover`. */
+/** `texels`: a side of a square; `room`: words for all tiles; `half`: of the world, metres; `known`: `Terrain.streets.cover`. */
 export function createStreetPainter(
   device: GPUDevice,
   texels: number,
   room: number,
+  half: number,
   known: Uint8Array<ArrayBuffer>,
   touch: (x0: number, z0: number, x1: number, z1: number) => void,
 ) {
@@ -125,7 +125,12 @@ export function createStreetPainter(
       label: `street ${fs}`,
       layout: pipelineLayout,
       vertex: { module, entryPoint: vs },
-      fragment: { module, entryPoint: fs, targets },
+      fragment: {
+        module,
+        entryPoint: fs,
+        targets,
+        constants: { HALF: half, COVER_STEP: half / 1024 },
+      },
       multisample: { count: 4 },
       depthStencil: {
         format: "stencil8",
@@ -230,7 +235,8 @@ export function createStreetPainter(
     const [ox, oz] = tile.desc.origin;
     const last = STREET_CELLS - 1;
     // Cells at the rim hold what lies beyond them too.
-    const cell = (v: number): number => Math.min(Math.max(Math.floor(v / CELL), 0), last);
+    const side = tile.desc.size / STREET_CELLS;
+    const cell = (v: number): number => Math.min(Math.max(Math.floor(v / side), 0), last);
     const i0 = cell(x0 - MARGIN - ox);
     const i1 = cell(x0 + size + MARGIN - ox);
     const j0 = cell(z0 - MARGIN - oz);

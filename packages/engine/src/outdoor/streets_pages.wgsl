@@ -4,6 +4,7 @@ struct Pages {
   side: f32, // texels of the texture
   across: u32, // pages a side
   lamps: f32, // 0..1 how far the street lamps are on
+  half: f32, // metres, of the world
 }
 @group(3) @binding(0) var pages: texture_2d_array<f32>;
 @group(3) @binding(1) var page_sampler: sampler;
@@ -14,7 +15,6 @@ const PAGE_LEVELS = 10u;
 const PAGE_TEXELS = 256.0;
 const PAGE_BORDER = 8.0;
 const FINEST_TEXEL = 0.0625;
-const MAP_HALF = 20480.0;
 
 struct Painted {
   look: vec4f,
@@ -39,7 +39,7 @@ fn painted(xz: vec2f, dx: vec2f, dy: vec2f) -> Painted {
   let first = u32(lod);
   let fade = smoothstep(0.55, 1.0, fract(lod));
   for (var level = first; level < PAGE_LEVELS; level++) {
-    let q = (xz + MAP_HALF) / (PAGE_TEXELS * FINEST_TEXEL * f32(1u << level));
+    let q = (xz + paging.half) / (PAGE_TEXELS * FINEST_TEXEL * f32(1u << level));
     let page = vec2u(max(q, vec2f(0.0)));
     let entry = page_table[(level * 64u + (page.y & 63u)) * 64u + (page.x & 63u)];
     if entry == 0xffffffffu || (entry >> 8u) != (page.x | (page.y << 12u)) {

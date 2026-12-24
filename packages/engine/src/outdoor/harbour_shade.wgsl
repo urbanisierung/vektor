@@ -122,7 +122,7 @@ fn skyline(p: vec3f, r: vec3f, rough: f32) -> vec3f {
       break;
     }
     let at = p.xz + dir * t;
-    let roof = textureSampleLevel(skyline_map, linear_clamp, (at + MAP_HALF) / (2.0 * MAP_HALF), min(log2(max(cone / 12.0, 1.0)), 3.0)).r * 510.0;
+    let roof = textureSampleLevel(skyline_map, linear_clamp, (at + paging.half) / (2.0 * paging.half), min(log2(max(cone / 12.0, 1.0)), 3.0)).r * 510.0;
     let take = clear * saturate(0.5 + 0.5 * (roof - y) / cone) * smoothstep(3.0, 9.0, roof) * exp(-t * day.haze);
     if take > 0.0 {
       var glow = vec3f(0.0);

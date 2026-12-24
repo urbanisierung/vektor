@@ -12,6 +12,23 @@ export const LEVELS = 10;
 export const TABLE = 64;
 export const NONE = 0xffffffff;
 
+/** Half the side of a city's world: its terrain's, which lies centred on the origin. */
+export function worldHalf({
+  side,
+  spacing,
+  min,
+}: {
+  side: number;
+  spacing: number;
+  min: readonly [number, number];
+}): number {
+  const half = ((side - 1) * spacing) / 2;
+  if (min[0] !== -half || min[1] !== -half) {
+    throw new Error(`a terrain with \`streets\` must be centred: \`min\` of ${-half}`);
+  }
+  return half;
+}
+
 export const pageSize = (level: number): number => PAGE * FINEST * 2 ** level;
 export const entryOf = (slot: number, x: number, z: number): number =>
   (slot | (x << 8) | (z << 20)) >>> 0;

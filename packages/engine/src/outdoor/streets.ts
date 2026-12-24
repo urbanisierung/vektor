@@ -12,7 +12,7 @@ import {
 import { frustumPlanes } from "../renderer/cull";
 import { type Drawer } from "../renderer/drawer";
 import { createStreetPainter, PAINT_FORMAT } from "./streetpaint";
-import { BORDER, createPages, FINEST, markLakes, PAGE, type Page } from "./streetplan";
+import { BORDER, createPages, FINEST, markLakes, PAGE, type Page, worldHalf } from "./streetplan";
 import shadeShader from "./streets.wgsl?raw";
 import pagesShader from "./streets_pages.wgsl?raw";
 import { type Scene } from "./scene";
@@ -25,7 +25,6 @@ const TIERS: Record<Tier, { across: number; bias: number; words: number }> = {
   high: { across: 15, bias: 1, words: 2 ** 24 },
   ultra: { across: 16, bias: 0.8, words: 2 ** 24 },
 };
-const HALF = 20480;
 const TEXELS = PAGE + 2 * BORDER;
 /** Pages painted per frame in flight, and when most are missing, as after a jump. */
 const STEADY = 5;
@@ -41,7 +40,6 @@ const heightAt = ({ terrain }: Ground, x: number, z: number): number => {
 export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) {
   const { device } = ctx;
   const tier = TIERS[ctx.quality.tier];
-  const pages = createPages(tier.across ** 2, HALF, tier.bias);
   type Made = ReturnType<typeof create>;
   let made: Made | undefined;
 
@@ -60,7 +58,12 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
     }));
   };
 
+  const infoData = new Float32Array(8);
+  const infoWords = new Uint32Array(infoData.buffer);
+
   function create(ground: Ground, known: Uint8Array<ArrayBuffer>) {
+    const half = worldHalf(ground.terrain);
+    const pages = createPages(tier.across ** 2, half, tier.bias);
     const texture = device.createTexture({
       label: "street pages",
       format: PAINT_FORMAT,
@@ -75,18 +78,21 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
     device.queue.writeBuffer(table, 0, pages.table);
     const info = device.createBuffer({
       label: "street paging",
-      size: 16,
+      size: infoData.byteLength,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     const painter = createStreetPainter(
       device,
       TEXELS,
       tier.words,
+      half,
       markLakes(known, 2049),
       pages.touch,
     );
     return {
       ground,
+      half,
+      pages,
       texture,
       table,
       info,
@@ -116,11 +122,9 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
     };
   }
 
-  const infoData = new Float32Array(4);
-  const infoWords = new Uint32Array(infoData.buffer);
   function paint(m: Made, encoder: GPUCommandEncoder, page: Readonly<Page>): void {
     const texel = FINEST * 2 ** page.level;
-    const corner = (i: number): number => (i * PAGE - BORDER) * texel - HALF;
+    const corner = (i: number): number => (i * PAGE - BORDER) * texel - m.half;
     m.painter.paint(encoder, corner(page.x), corner(page.z), texel);
     const x = (page.slot % tier.across) * TEXELS;
     const y = Math.floor(page.slot / tier.across) * TEXELS;
@@ -144,13 +148,13 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
   const drawer: Drawer = {
     cull(frame, view) {
       if (!made) return;
+      const { pages, painter } = made;
       planView.eye = view.eye;
       planView.height =
         view.eye[1]! - Math.max(heightAt(made.ground, view.eye[0]!, view.eye[2]!), 0);
       frustumPlanes(planView.planes, 0, view.viewProj);
       planView.pixel = (2 * Math.tan(camera.fov / 2)) / view.height;
       pages.look(planView);
-      const { painter } = made;
       painter.begin();
       const budget = pages.missing > pages.wanted * 0.3 ? RUSH : STEADY;
       for (let n = 0; n < budget; n++) {
@@ -166,6 +170,7 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       infoData[1] = tier.across * TEXELS;
       infoWords[2] = tier.across;
       infoData[3] = ctx.environment.lamps;
+      infoData[4] = made.half;
       device.queue.writeBuffer(made.info, 0, infoData);
     },
   };

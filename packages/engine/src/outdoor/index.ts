@@ -18,6 +18,7 @@ import { createHarbour } from "./harbour";
 import { createQuays } from "./quays";
 import { type Scene } from "./scene";
 import { createSkin } from "./skin";
+import { worldHalf } from "./streetplan";
 import { createStreets } from "./streets";
 import { createTerrain } from "./terrain";
 import { createWater } from "./water";
@@ -72,11 +73,12 @@ export function createOutdoor(
     feature,
     setTerrain(desc: Terrain | null): void {
       const paved = desc?.streets ? desc : null;
+      const half = paved ? worldHalf(paved) : null; // throws before anything has changed
       terrain.set(paved ? null : desc);
       beyond.set(paved ? null : desc);
       town.set(paved);
       streets.set(town.ground);
-      harbour.set(paved !== null);
+      harbour.set(half);
     },
     /** Null without a terrain. */
     get ground() {

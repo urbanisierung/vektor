@@ -10,6 +10,7 @@ import {
   NONE,
   pageSize,
   TABLE,
+  worldHalf,
 } from "./streetplan";
 
 const HALF = 20480;
@@ -103,4 +104,26 @@ it("water with no way to the edge of the map is a lake", () => {
   const cover = [2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2];
   const out = markLakes(new Uint8Array(cover), 5);
   expect([out[1], out[7], out[16], out[17], out[0]]).toEqual([1, 1, 129, 129, 2]);
+});
+
+describe("a smaller world", () => {
+  it("has the half side of its terrain, which is centred on the origin", () => {
+    expect(worldHalf({ side: 2049, spacing: 20, min: [-20480, -20480] })).toBe(20480);
+    expect(worldHalf({ side: 1025, spacing: 8, min: [-4096, -4096] })).toBe(4096);
+    expect(() => worldHalf({ side: 1025, spacing: 8, min: [0, -4096] })).toThrow("centred");
+    expect(() => worldHalf({ side: 1025, spacing: 8, min: [-4096, 0] })).toThrow("centred");
+  });
+
+  it("is paged as a whole and repainted where a tile is replaced", () => {
+    const pages = createPages(225, 4096);
+    const view = viewFrom([0, 300, 0], [600, 0, 0]);
+    settle(pages, view);
+    expect(pages.missing).toBe(0);
+    pages.touch(256, 0, 512, 256);
+    pages.look(view);
+    const page = pages.take(0)!;
+    const size = pageSize(page.level);
+    expect(page.x * size - 4096).toBeLessThan(512);
+    expect((page.x + 1) * size - 4096).toBeGreaterThan(256);
+  });
 });
