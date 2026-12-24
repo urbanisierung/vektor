@@ -182,17 +182,17 @@ function dugout(ctx: Ctx, x: number, front: number): void {
     metal.bar([u + s * 0.3, 0.06, front - 0.12], [u + s * 0.22, 1.3, front - 0.2], 0.03);
   soft(kit.of(WHITE), [u, 1.08, front - 0.16], [0.66, 0.5, 0.035], 0.008, -0.03);
   soft(kit.of(BOARD_GREEN), [u, 1.08, front - 0.138], [0.58, 0.42, 0.012], 0.003, -0.026);
-  for (let i = 0; i < 9; i++)
-    soft(
-      kit.of(i % 2 ? RED : WHITE),
-      [
-        u - 0.2 + (i % 3) * 0.2,
-        0.95 + Math.floor(i / 3) * 0.13,
-        front - 0.128 - Math.floor(i / 3) * 0.008,
-      ],
-      [0.035, 0.035, 0.012],
-      0.008,
-    );
+  // A pitch in white lines, and magnets on it.
+  const onBoard = (dx: number, y: number): V3 => [u + dx, y, front - 0.128 - (y - 1.08) * 0.062];
+  const chalk = (ax: number, ay: number, bx: number, by: number): void => {
+    kit.of(WHITE).bar(onBoard(ax, ay), onBoard(bx, by), 0.008, 0.004);
+  };
+  for (const y of [0.9, 1.08, 1.26]) chalk(-0.26, y, 0.26, y);
+  for (const dx of [-0.26, 0.26]) chalk(dx, 0.9, dx, 1.26);
+  for (let i = 0; i < 9; i++) {
+    const [mx, my, mz] = onBoard(-0.17 + (i % 3) * 0.17, 0.94 + Math.floor(i / 3) * 0.135);
+    soft(kit.of(i % 2 ? RED : BLACK), [mx, my, mz + 0.006], [0.035, 0.035, 0.014], 0.008);
+  }
 }
 
 /** The fourth official's table with the substitution board, facing the pitch. */
@@ -471,6 +471,22 @@ function ballStand({ kit, lean }: Ctx, x: number, z: number): void {
   ball(kit.of(WHITE), [x, 0.45, z], 0.11, lean ? 5 : 12);
 }
 
+/** A cool box: body, a lid that stands proud, ribs and the dark slots of its handles. */
+function crate({ kit, lean, shirt }: Ctx, x: number, y: number, z: number): void {
+  soft(kit.of(paint(shirt, 0.6)), [x, y - 0.015, z], [0.46, 0.24, 0.32], 0.025);
+  soft(kit.of(WHITE), [x, y + 0.125, z], [0.49, 0.045, 0.35], 0.014);
+  if (lean) return;
+  for (const s of [-1, 1]) {
+    soft(kit.of(BLACK), [x + s * 0.232, y + 0.04, z], [0.008, 0.045, 0.15], 0.002);
+    soft(
+      kit.of(paint(shirt, 0.45)),
+      [x + s * 0.13, y - 0.02, z + 0.162],
+      [0.035, 0.2, 0.012],
+      0.004,
+    );
+  }
+}
+
 export function buildBeside(ground: Ground, home: Club, lean: boolean): Piece[] {
   coarse = lean;
   const kit = new Kit(lean);
@@ -530,24 +546,18 @@ export function buildBeside(ground: Ground, home: Club, lean: boolean): Piece[] 
   // Water crates beside the benches.
   for (const { x, front } of benches) {
     const u = x + Math.sign(x) * -(DUGOUT.wide / 2 + 0.55);
-    for (let i = 0; i < 2; i++) {
-      soft(
-        kit.of(paint(ctx.shirt, 0.6)),
-        [u, 0.14 + i * 0.29, front - 0.3],
-        [0.45, 0.27, 0.32],
-        0.02,
+    for (let i = 0; i < 2; i++) crate(ctx, u, 0.14 + i * 0.29, front - 0.3);
+    for (let k = 0; k < (lean ? 0 : 6); k++) {
+      const at: V3 = [u - 0.15 + (k % 3) * 0.15, 0.57, front - 0.37 + Math.floor(k / 3) * 0.14];
+      kit.of(BOTTLE).lathe(
+        at,
+        [
+          [0, 0.033],
+          [0.1, 0.033],
+          [0.14, 0],
+        ],
+        6,
       );
-      if (i === 1)
-        for (let k = 0; k < (lean ? 2 : 6); k++)
-          kit.of(BOTTLE).lathe(
-            [u - 0.13 + (k % 3) * 0.13, 0.42, front - 0.37 + Math.floor(k / 3) * 0.14],
-            [
-              [0, 0.035],
-              [0.1, 0.035],
-              [0.14, 0],
-            ],
-            6,
-          );
     }
   }
   // Cable ramps before the tunnel's mouth, black with yellow backs.
