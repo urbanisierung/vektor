@@ -23,11 +23,6 @@ const DRAIN = 150;
 const EDGE_X = 51.9;
 const EDGE_Z = 33.4;
 
-const FEET = [
-  [Flag.leftDown, Body.left],
-  [Flag.rightDown, Body.right],
-] as const;
-
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 export function createTraces(
@@ -40,12 +35,13 @@ export function createTraces(
   /** Marks a match has left by `clock` seconds (0..5400), for a picture that begins in the middle. Deterministic. */
   before(clock: number): void;
 } {
-  /** Per player: the last place, the last `meetIn`, the flags of feet that stood. */
+  /** Per player: the last place, the last `meetIn`, metres since the last step, the side of the next. */
   const lastX = new Float32Array(PEOPLE);
   const lastZ = new Float32Array(PEOPLE);
   const meet = new Float32Array(PEOPLE);
   const known = new Uint8Array(PEOPLE);
-  const stood = new Uint32Array(PEOPLE);
+  const gone = new Float32Array(PEOPLE);
+  const side = new Int8Array(PEOPLE).fill(1);
   /** x, z, vertical speed. */
   const ball = new Float32Array(3);
   let ballKnown = false;
@@ -134,9 +130,6 @@ export function createTraces(
     lastZ[i] = z;
     meet[i] = meetIn;
     known[i] = 1;
-    const flags = words[w + About.flags]! & (Flag.leftDown | Flag.rightDown);
-    const landed = flags & ~stood[i]!;
-    stood[i] = flags;
     if (!had || moved > 1.5) return;
 
     const kick = act === Act.shoot || act === Act.loft;
@@ -165,18 +158,19 @@ export function createTraces(
       spray(x, z, vx, vz, 45 * dt, true);
       return;
     }
-    if (!landed) return;
+    gone[i] = gone[i]! + moved;
+    // The faster, the longer the step.
+    if (gone[i]! < 0.6 + 0.14 * speed) return;
+    gone[i] = 0;
+    const foot = (side[i] = -side[i]!);
     const strength = 0.55 + 0.35 * clamp(speed / 8, 0, 1);
     const push = Math.hypot(floats[f + Body.push]!, floats[f + Body.push + 2]!);
     const tear = push > 7 ? 0.25 + 0.25 * clamp((push - 7) / 8, 0, 1) : 0;
     const yaw = floats[f + Body.yaw]!;
-    for (const [flag, at] of FEET) {
-      if (!(landed & flag)) continue;
-      const fx = floats[f + at]!;
-      const fz = floats[f + at + 1]!;
-      print(fx, fz, yaw, strength, tear);
-      if (speed > 5) spray(fx, fz, vx, vz, 4, false);
-    }
+    const fx = x + Math.cos(yaw) * 0.09 * foot;
+    const fz = z - Math.sin(yaw) * 0.09 * foot;
+    print(fx, fz, yaw, strength, tear);
+    if (speed > 5) spray(fx, fz, vx, vz, 4, false);
   }
 
   function roll(dt: number) {

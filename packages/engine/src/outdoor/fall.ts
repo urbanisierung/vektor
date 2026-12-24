@@ -1,5 +1,5 @@
 /**
- * Falling rain and snow around the camera of a flight (`Environment.air`). No buffers per drop: the vertex
+ * Falling rain and snow around the camera of a flight (`Environment.air`) or in a stadium (`setFloods`). No buffers per drop: the vertex
  * shader hashes each one into cubes that wrap around the camera.
  */
 import { type EngineContext, type Feature } from "../api";
@@ -67,7 +67,11 @@ export function velocityOf(
   }
 }
 
-export function createFall(ctx: EngineContext, camera: { position: ArrayLike<number> }) {
+export function createFall(
+  ctx: EngineContext,
+  camera: { position: ArrayLike<number> },
+  stadium: { readonly desc: unknown; readonly floods: { readonly snow: number } },
+) {
   const { device, environment } = ctx;
   const count = COUNTS[ctx.quality.tier];
   const values = new Float32Array(WORDS);
@@ -132,9 +136,11 @@ export function createFall(ctx: EngineContext, camera: { position: ArrayLike<num
       // Over the glass, under the particles.
       transparent(frame) {
         const { air, wind } = environment;
-        if (!air || !depth || !hdr) return;
+        if ((!air && !stadium.desc) || !depth || !hdr) return;
         const rain = Math.round(count * Math.min(1, Math.max(0, environment.rain)));
-        const snow = Math.round(count * Math.min(1, Math.max(0, air.snow)));
+        const snow = Math.round(
+          count * Math.min(1, Math.max(0, air ? air.snow : stadium.floods.snow)),
+        );
         if (rain === 0 && snow === 0) {
           last[0] = Number.NaN; // where the camera was is stale by the time it rains again
           return;
