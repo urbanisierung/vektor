@@ -130,7 +130,7 @@ const fitting = (from, to, F, T, long, wide) => (p) => {
   return [0, 1, 2].map((c) => to[c] + s[0] * T[0][c] + s[1] * T[1][c] + s[2] * T[2][c]);
 };
 /** p, turned by `angle` around an axis of unit length through `at`. */
-const turned = (p, at, axis, angle) => {
+const swung = (p, at, axis, angle) => {
   const d = sub(p, at);
   const [c, n, x] = [Math.cos(angle), Math.sin(angle), cross(axis, d)];
   return d.map((v, i) => at[i] + v * c + x[i] * n + axis[i] * dot(axis, d) * (1 - c));
@@ -204,12 +204,12 @@ function fit(v) {
     const [root, middle, tip] = [1, 2, 3].map((n) => joint(`finger1-${n}.${s}`));
     const near = (angle, at, p) => {
       const spread = sub(hand(tip), hand(root));
-      return turned(p, at, unit(cross(spread, down)), angle);
+      return swung(p, at, unit(cross(spread, down)), angle);
     };
     T[`thumb1${s}`] = (p) => near(0.3, hand(root), hand(p));
     T[`thumb2${s}`] = (p) => near(0.22, T[`thumb1${s}`](middle), T[`thumb1${s}`](p));
     // Our rest pose has straight fingers, which poses bend; at ease they are bent a little.
-    const bent = (angle) => turned(down, [0, 0, 0], FRONT, side * angle);
+    const bent = (angle) => swung(down, [0, 0, 0], FRONT, side * angle);
     ["index", "middle", "ring", "little"].forEach((f, i) => {
       const joints = [1, 2, 3].map((n) => joint(`finger${i + 2}-${n}.${s}`));
       const over = frame(bent(0.1 + 0.03 * i), FRONT);
