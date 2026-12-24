@@ -10,5 +10,5 @@ only these data files and stops at one that does not say CC0; none of MakeHuman'
 
 ```bash
 git clone https://github.com/makehumancommunity/makehuman /tmp/makehuman
-node apps/football/bake/anatomy.mjs /tmp/makehuman/makehuman   # 5 s; the folder that holds data/
+node apps/football/bake/anatomy.mjs /tmp/makehuman   # 5 s
 ```

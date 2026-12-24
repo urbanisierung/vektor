@@ -92,7 +92,7 @@ fn face_plane(uv: vec2f) -> vec4f {
 }
 /** Elevation of the lowest hair at angle `a` from the front; as `LINE` of hair.ts. */
 fn hair_line(a: f32) -> f32 {
-  var at = array<vec2f, 12>(vec2f(0.0, 0.86), vec2f(0.4, 0.84), vec2f(0.7, 0.8), vec2f(0.9, 0.64), vec2f(1.1, 0.3),
+  var at = array<vec2f, 12>(vec2f(0.0, 0.8), vec2f(0.35, 0.83), vec2f(0.62, 0.9), vec2f(0.85, 0.74), vec2f(1.05, 0.34),
     vec2f(1.27, -0.16), vec2f(1.39, -0.14), vec2f(1.5, 0.3), vec2f(1.8, 0.34), vec2f(2.03, 0.02), vec2f(2.25, -0.36), vec2f(3.15, -0.44));
   var e = at[0].y;
   for (var k = 1; k < 12; k++) {
@@ -161,7 +161,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let fine = tile(spot, GRIME, at + seed * 3.0, vec2f(0.25)).albedo;
   let hairs = tile(spot, STRAND, at, vec2f(1.0)).albedo;
   let pores = tile(spot, SKIN, at, vec2f(1.0));
-  var tint = vec3f(0.98) + 0.2 * (cloud.g - 0.5) + 0.18 * (fine.b - 0.5) * vec3f(0.6, 1.0, 1.0);
+  var tint = vec3f(0.98) + (cloud.g - 0.5) * vec3f(0.16, 0.3, 0.3) + (cloud.r - 0.5) * vec3f(0.2, 0.16, 0.08) + 0.3 * (fine.b - 0.5) * vec3f(0.5, 1.0, 1.0);
 
   // Blood in cheeks, nose, ears, chin; thin darker skin around the eyes; a warmer forehead edge.
   let cheek = bell(p, vec2f(46.0, -30.0), vec2f(19.0, 15.0));
@@ -169,7 +169,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let chin = bell(p, vec2f(0.0, -101.0), vec2f(20.0, 11.0));
   let ears = smoothstep(125.0, 135.0, p.x);
   let hot = row(0u).w;
-  let red = saturate((0.45 * cheek + 0.5 * nose + 0.25 * chin) * (0.6 + 0.8 * cloud.g) * (1.0 + 1.2 * hot) * ahead + 0.35 * ears);
+  let red = saturate((0.6 * cheek + 0.65 * nose + 0.3 * chin) * (0.6 + 0.8 * cloud.g) * (1.0 + 1.2 * hot) * ahead + 0.35 * ears);
   tint *= mix(vec3f(1.0), vec3f(1.02, 0.86, 0.82), red);
   let hollow = bell(p, vec2f(34.0, -3.0), vec2f(20.0, 12.0)) * ahead;
   tint *= mix(vec3f(1.0), vec3f(0.82, 0.73, 0.74), hollow * (0.45 + 0.4 * age));
@@ -213,7 +213,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let thick = (4.6 + 2.4 * look.x) * (1.0 - 0.6 * t);
   let inside = (1.0 - smoothstep(0.45, 1.25, abs(p.y - line_ + 1.6 * (fine.b - 0.5) * 3.0) / max(thick, 0.3)))
     * smoothstep(8.0, 16.0, p.x) * (1.0 - smoothstep(52.0, 58.0, p.x));
-  let lean = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin((p.x * 0.6 - (p.y - line_) * (1.0 - t)) * 5.5 + 16.0 * fine.r + 9.0 * hairs.a));
+  let lean = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin((p.x * 0.6 - (p.y - line_) * (1.0 - t)) * 4.5 + 5.0 * fine.r + 2.5 * hairs.a));
   let brow = inside * mix(0.82, 0.3 + 0.7 * lean, 1.0 - smoothstep(0.35, 0.9, mm)) * ahead * (0.7 + 0.3 * look.x);
 
   // The shadow of a beard: single dots near, an even shade far.
@@ -233,8 +233,8 @@ fn painted_face(spot_: Spot) -> Painted {
   // Under the hair of the head the skin is in its shade.
   let a = abs((spot_.q.x - 0.5) * 2.0 * PI);
   let el = asin(clamp(p.y / 99.0, -1.0, 1.0));
-  let above = el - hair_line(a) - 0.05 * (fine.g - 0.5) * 2.0 - 0.03 * (hairs.a - 0.4);
-  var scalp = smoothstep(-0.03, 0.05, above) * array<f32, 12>(0.68, 0.72, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.16)[style];
+  let above = el - hair_line(a) - 0.2 * (fine.g - 0.5) - 0.12 * (hairs.a - 0.5);
+  var scalp = smoothstep(-0.02, 0.15, above) * array<f32, 12>(0.68, 0.72, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.16)[style];
   if style == 3u {
     scalp *= mix(0.3, 1.0, smoothstep(0.1, 0.7, el));
   }
@@ -250,11 +250,11 @@ fn painted_face(spot_: Spot) -> Painted {
   let dull = saturate(hairy + beard);
   // Matte skin, a little oilier on nose and forehead.
   let oily = max(bell(p, vec2f(0.0, -30.0), vec2f(10.0, 24.0)), bell(p, vec2f(0.0, 55.0), vec2f(36.0, 20.0))) * ahead;
-  skin.roughness = mix(0.6 - 0.13 * oily + 0.2 * (pores.data.b - 0.5) - 0.3 * lip, 0.75, dull);
+  skin.roughness = mix(0.6 - 0.13 * oily + 0.35 * (pores.data.b - 0.5) - 0.3 * lip, 0.75, dull);
   skin.coat *= mix(0.12, 0.45, oily) * (1.0 - dull);
   skin.flesh = 0.55 * (1.0 - 0.8 * dull);
   skin.occlusion *= (1.0 - 0.5 * gap) * mix(1.0, pores.data.a, 0.6 * crisp(spot, 0.0016));
-  skin.normal = tilted(spot, slope(pores.data) * 1.5 * crisp(spot, 0.0016) * (1.0 - lip * 0.6));
+  skin.normal = tilted(spot, slope(pores.data) * 2.6 * crisp(spot, 0.0016) * (1.0 - lip * 0.6));
   // Lines that come with the years.
   let fold = 1.0 - smoothstep(0.0, 0.3, abs(fract((p.y + 5.0 * cloud.g - 0.002 * p.x * p.x) / 10.0) - 0.5));
   let lines = fold * smoothstep(33.0, 40.0, p.y) * smoothstep(68.0, 56.0, p.y) * smoothstep(50.0, 20.0, p.x) * ahead;
@@ -314,7 +314,7 @@ fn painted_hair(spot_: Spot) -> Painted {
     let kind = u32(row(1u).w + 0.5);
     grown = beard_area(vec2f(a * 90.0, d.y * 112.0), kind, 7.0) * mix(0.75, 1.0, f32(kind == 3u));
   } else {
-    grown = smoothstep(-0.03, 0.17, el - hair_line(a) + 0.13 * (tuft - 0.45) + 0.06 * (s.albedo.a - 0.5));
+    grown = smoothstep(-0.03, 0.24, el - hair_line(a) + 0.2 * (tuft - 0.45) + 0.12 * (s.albedo.a - 0.5));
   }
   let gone = long * grown < up * 0.62 + 0.04 || grown < 0.05;
   let tint = row(1u).rgb;

@@ -56,7 +56,7 @@ export function limbs(c: Ctx): Skinned[] {
         uv: (i) => [around(i), ARMS_AT + down(i) * K],
         around: AROUND.arm,
         shift: shiftOf(Region.skin),
-        grow: (i) => -0.012 * ramp(sleeves - 0.01, sleeves - 0.05, down(i)),
+        grow: (i) => -0.012 * ramp(sleeves - 0.035, sleeves - 0.07, down(i)),
         hides: hidden(sleeves - 0.09, gloves ? 0.52 : 9),
       }),
     );
@@ -91,11 +91,12 @@ export function limbs(c: Ctx): Skinned[] {
         // Drawn in under sock and shorts.
         grow(i) {
           const y = points[i * 3 + 1]!;
-          return y < socks - 0.01 ? -0.004 : -0.03 * ramp(0.575, 0.64, y);
+          if (y < socks) return -0.014 * ramp(socks, socks - 0.02, y);
+          return -0.034 * ramp(0.57, 0.62, y);
         },
         hides(a, b, d) {
           const y = [a, b, d].map((i) => points[i * 3 + 1]!);
-          return Math.max(...y) < socks - 0.04 || Math.min(...y) > 0.65;
+          return Math.max(...y) < socks - 0.03 || Math.min(...y) > 0.63;
         },
       }),
     );

@@ -549,7 +549,7 @@ export function shorts(c: Ctx): void {
         const thigh = ramp(0.94, 0.8, y);
         const a = Math.atan2(p[0], -(p[2] - 0.006));
         // Front and back lie on the thigh, which would come through; the outside swings.
-        const free = (0.08 + 0.32 * Math.sin(a) ** 2) * ramp(0.8, hem + 0.02, y);
+        const free = (0.04 + 0.24 * Math.sin(a) ** 2) * ramp(0.8, hem + 0.02, y);
         const col = ((((-a / (Math.PI * 2)) * COLUMNS - 0.5) % COLUMNS) + COLUMNS) % COLUMNS;
         const i = Math.floor(col);
         const f = col - i;

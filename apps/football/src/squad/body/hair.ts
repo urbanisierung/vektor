@@ -11,11 +11,11 @@ const CROWN = 0.35;
 const RADIUS = 0.092;
 /** Elevation of the lowest hair at angle |az| from the front. */
 const LINE: readonly (readonly [number, number])[] = [
-  [0, 0.86],
-  [0.4, 0.84],
-  [0.7, 0.8],
-  [0.9, 0.64],
-  [1.1, 0.3],
+  [0, 0.8],
+  [0.35, 0.83],
+  [0.62, 0.9],
+  [0.85, 0.74],
+  [1.05, 0.34],
   [1.27, -0.16],
   [1.39, -0.14],
   [1.5, 0.3],

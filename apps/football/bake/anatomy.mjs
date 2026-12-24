@@ -178,7 +178,7 @@ function fit(v) {
         sub(joint(`wrist.${s}`), joint(`lowerarm01.${s}`)),
         sub(joint(`lowerarm01.${s}`), joint(`upperarm01.${s}`)),
       ),
-    ).map((x) => -x);
+    );
     T[`arm${s}`] = bend(`upperarm01.${s}`, `lowerarm01.${s}`, arm, elbow, crook, FRONT);
     const half = unit(crook).map((x, c) => x + unit(toThumb)[c]);
     T[`fore${s}`] = bend(`lowerarm01.${s}`, `wrist.${s}`, elbow, wrist, half, FRONT);
