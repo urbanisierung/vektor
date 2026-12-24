@@ -289,7 +289,7 @@ export const CityWall = {
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
-  phone: 0.6,
+  phone: 0.5,
   low: 0.6,
   medium: 0.8,
   high: 1,
