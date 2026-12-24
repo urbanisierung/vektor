@@ -13,6 +13,7 @@ import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
 import { createClouds } from "../outdoor/clouds";
 import { createFall } from "../outdoor/fall";
+import { createNets } from "../outdoor/nets";
 import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { isPhone } from "../phone";
@@ -150,6 +151,7 @@ export async function createEngine({
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
   const panes = createPanes(context, stats);
+  const nets = createNets(context, stats);
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
@@ -164,6 +166,7 @@ export async function createEngine({
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
+    nets.feature,
     panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
     createFall(context, camera),
@@ -215,6 +218,7 @@ export async function createEngine({
     addCityBlock: outdoor.addCityBlock,
     addStreetTile: outdoor.addStreetTile,
     addPane: panes.add,
+    addNet: nets.add,
     addCrowd: outdoor.addCrowd,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,

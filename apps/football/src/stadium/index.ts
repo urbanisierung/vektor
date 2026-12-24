@@ -3,6 +3,8 @@ import { type Engine, isLean, type MaterialId, type Transforms } from "@vektor/e
 import type { Seats } from "../fans/seats";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
+import { createFlags } from "./flags";
+import { createGoals } from "./goals";
 import { groundOf } from "./ground";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
@@ -45,10 +47,13 @@ function setter(engine: Engine) {
   };
 }
 
-export function createStadium({ engine, fixture, places, params, still }: Stage): Part & {
+export function createStadium(stage: Stage): Part & {
   /** All places in this ground, for `fans`. */
   seats: Promise<Seats>;
 } {
+  const { engine, fixture, places, params, still } = stage;
+  const goals = createGoals(stage);
+  const flags = createFlags(stage);
   const ground = groundOf(fixture.home);
   Object.assign(places, {
     gantry: [...ground.gantry],
@@ -83,7 +88,9 @@ export function createStadium({ engine, fixture, places, params, still }: Stage)
   return {
     seats: made.then(({ seats }) => seats),
     settle: () => ready,
-    update(_, time) {
+    update(dt, time, cues) {
+      goals.update(dt, time, cues);
+      flags.update(dt, time, cues);
       // A few pieces a frame, so that none of them takes long.
       for (let i = 0; i < 3 && waiting.length > 0; i++) put(waiting.shift()!);
       if (drifting.length === 0) return;

@@ -500,6 +500,32 @@ export interface CrowdPatch {
   remove(): void;
 }
 
+/**
+ * A net of cord: a sheet of `columns` by `rows` points whose square meshes are drawn exactly at any distance.
+ * Two sided, lit by sun, sky and lamps.
+ */
+export interface NetDesc {
+  columns: number;
+  rows: number;
+  /** Meshes across and up in each quad between four points. */
+  cells: readonly [number, number];
+  /** Diameter of the cord, metres. */
+  cord: number;
+  /** Of a mesh, metres. */
+  size: number;
+  color: Rgb;
+  /** How far the middle gives, metres per metre a second of `Environment.wind`. Default 0. */
+  sway?: number;
+}
+export interface Net {
+  /** x, y, z per point, row by row. Written by the game. */
+  readonly points: Float32Array<ArrayBuffer>;
+  /** Set after writing `points`: they are uploaded and it is cleared. */
+  changed: boolean;
+  visible: boolean;
+  remove(): void;
+}
+
 /** A mesh that bends with bones. */
 export interface SkinDesc {
   mesh: MeshData;
@@ -879,6 +905,7 @@ export interface Engine {
   addPane(pane: PaneDesc): Pane;
   /** Once per world, see outdoor/crowd.ts. */
   addCrowd(desc: CrowdDesc): Crowd;
+  addNet(net: NetDesc): Net;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the

@@ -1,4 +1,4 @@
-/** The pitch: turf, lines, goals. Now flat colours; workstream `turf` makes the grass, `stadium` the goals and nets. */
+/** The pitch: turf and lines. Now flat colours; workstream `turf` makes the grass. Goals: stadium/goals.ts. */
 import { Mesher } from "@vektor/shell";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
@@ -72,38 +72,5 @@ export function createPitch({ engine }: Stage): Part {
   }
   put(lines, { baseColor: [0.8, 0.82, 0.78], roughness: 0.9 });
 
-  const goals = new Mesher();
-  for (const s of [-1, 1]) {
-    const x = s * HALF_LENGTH;
-    const [h, w] = [GOAL_HEIGHT + 0.06, GOAL_HALF + 0.06];
-    for (const t of [-1, 1]) {
-      goals.pipe(
-        [
-          [x, 0, t * w],
-          [x, h, t * w],
-        ],
-        0.06,
-        12,
-      );
-      goals.pipe(
-        [
-          [x, h, t * w],
-          [x + s * 1.2, h, t * w],
-          [x + s * 2, 0, t * w],
-        ],
-        0.025,
-        8,
-      );
-    }
-    goals.pipe(
-      [
-        [x, h, -w],
-        [x, h, w],
-      ],
-      0.06,
-      12,
-    );
-  }
-  put(goals, { baseColor: [0.85, 0.85, 0.85], roughness: 0.35 });
   return { update() {} };
 }
