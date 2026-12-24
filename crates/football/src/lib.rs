@@ -152,7 +152,7 @@ impl World {
     pub fn keeper(&self, team: usize) -> usize {
         let first = team * 11;
         (first..first + 11)
-            .find(|i| !self.players[*i].gone)
+            .find(|i| !self.players[*i].gone && self.referee.off & 1 << i == 0)
             .unwrap_or(first)
     }
     /// Once the match is over; none after a draw.
@@ -364,7 +364,9 @@ impl World {
             referee::touched(self, i, touch);
         }
         if let Some(owner) = self.owner.map(usize::from) {
-            self.counts[owner / 11][count::POSSESSION] += 1;
+            // In tenths of a second, so that the longest match fits.
+            let tenth = u16::from(self.tick.is_multiple_of(6));
+            self.counts[owner / 11][count::POSSESSION] += tenth;
             let far = (self.players[owner].pos - self.ball.pos)
                 .with_y(0.0)
                 .length();

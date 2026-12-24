@@ -193,3 +193,25 @@ test("the cup is handed over after a final that somebody won", async () => {
     return;
   }
 }, 60_000);
+
+test("a press during the celebration goes to the replay, and the world stands behind it", async () => {
+  for (let seed = 1; seed < 20; seed++) {
+    const { sim, director, frame, session, view } = await booth(seed);
+    for (let i = 0; i < 60 * 200 && sim.words[Now.phase] !== Phase.goal; i++) frame();
+    if (sim.words[Now.phase] !== Phase.goal) continue;
+    // Just before the picture of the scorer ends by itself.
+    for (let i = 0; i < 60 * 3.2; i++) frame();
+    expect(view.skippable).toBe(true);
+    director.press();
+    let again = 0;
+    for (let i = 0; i < 60 * 3; i++) {
+      frame();
+      if (director.mode !== "replay") continue;
+      again++;
+      expect(session.hold).toBe(true);
+    }
+    expect(again).toBeGreaterThan(100);
+    return;
+  }
+  throw new Error("no goal");
+}, 60_000);

@@ -11,6 +11,10 @@
     sans-serif;
   letter-spacing: 0.02em;
 }
+/* The numbers after the match stand alone: time runs on behind them, the display does not. */
+body:has(#menu:not([hidden])) .fl-hud {
+  visibility: hidden;
+}
 .fl-top,
 .fl-bottom {
   position: absolute;

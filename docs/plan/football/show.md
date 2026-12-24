@@ -10,13 +10,19 @@
 
 `reducedMotion`: no shake, no fast sweeps. Cameras never pass through stand or player. Prove the live camera with a test: over ten matches the ball is in the middle 80 % of the picture for 99.5 % of play.
 
-## State, 2026-12-24 10:20 UTC (paused)
+## State, 2026-12-24
 
 Built: `live.ts` (V1), `tape.ts` and `angles.ts` (V2), `scenes.ts`, `actors.ts`, `props.ts` (V3), `director.ts`, `wipe.ts` (V4), `photo.ts` (V5), wired in `index.ts`.
-Stills: `shot=own@walkout:4,own@cup:9,own@net:1` (scene or replay camera, seconds into it or back), `view=wide`, `wipe=0.5`. Page: `intro=0`, `final=1`.
 
-Seen in pictures: the scenes, with dummies and the old stands (`/mnt/project-files/football/show/first-scenes.jpg`). Not seen: replay cameras, wipe and photo mode in the real page, new stadiums, phone.
+- Stills: `shot=own@walkout:4,own@cup:9,own@net:1` (a scene or a camera of the replays, seconds into it or back), `view=wide`, `wipe=0.5`. A goal: `seed=58&ticks=1060&home=lanterns&away=belvedere&sky=rain&pads=none,none`.
+- Page: `intro=0`, `final=1` (cup ceremony), P opens photo mode. `<html data-show>` says what is on the air: `live`, `close`, `stand`, `replay`, `scene`, `break`.
+- Measured: ball in the middle 80 % for 99.99 % of play over ten matches (phone the same), a player at the ball 45 px high on a phone; an emulated iPhone 18 Pro takes 170 MB of graphics memory for the whole game.
+- Seen in pictures: all scenes, all cameras of the replays, the four grounds, the phone. Seen in the real page: walk-out and skip, goal with replay, photo mode with a saved picture.
 
-Next: merge `claude/project-thread-lrhw9t`; look at the replay cameras, all four grounds and the phone; arrival never shows the stadium from outside; line-up stands far apart from the officials' gap;
-cup: the two rows hide each other, lift and applause wait for `motion`; hide the score in scenes (`play`); stick yaw and photo mode in `play`; coach and substitution pictures; `crest` of `clubs` in `wipe.ts`;
-the wipe's `cut` and a pause in the same moment; cost table.
+| Cost     | all tiers                                                             |
+| -------- | --------------------------------------------------------------------- |
+| Draws    | 14 batches, drawn only in the ceremony and the coin toss              |
+| Confetti | 1,500 pieces, 400 on `phone` and `low`, written only while they fall  |
+| Tape     | 720 pictures of the match, some 2 MB of main memory, none on the card |
+
+Not done: coach and bench pictures, a picture of somebody coming on (a cue shows who leaves), replay stills for the big screens. Never run on a real graphics card, phone or gamepad.

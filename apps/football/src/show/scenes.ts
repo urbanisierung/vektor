@@ -95,8 +95,8 @@ const CUTS: Readonly<Record<SceneName, readonly number[]>> = {
 /** Where the two teams and the officials stand in one line. */
 export const LINE_Z = -10;
 const OFFICIAL_X = [0, -1.1, 1.1] as const;
-const SPOT = 3.8;
-const GAP = 1.1;
+const SPOT = 2.6;
+const GAP = 0.82;
 /** The podium's middle in z, and the height of its two steps. */
 export const PODIUM = { z: -12, low: 0.3, high: 0.6 } as const;
 const PACE = 1.7;
@@ -371,9 +371,10 @@ export function createScene(name: SceneName, context: SceneContext): Scene {
       if (name === "arrival") {
         for (let i = 0; i < count; i++) hide(floats, words, i, places.tunnel);
         if (n === 0) {
-          const a = 0.5 + c * 0.11;
-          const r = radius + 15 - c * 4;
-          look(shot, Math.sin(a) * r, top + 30 - c * 2.5, Math.cos(a) * r, 0, 4, 0, 0.6);
+          // From over the roofs of the town, low enough to see the walls and into the light.
+          const a = 0.55 + c * (calm ? 0.015 : 0.05);
+          const r = radius * 2 + 20 - c * 5;
+          look(shot, Math.sin(a) * r, top * 2 + 20 - c * 2, Math.cos(a) * r, 0, top * 0.3, 0, 0.62);
         } else
           camera(
             shot,
@@ -466,7 +467,7 @@ export function createScene(name: SceneName, context: SceneContext): Scene {
         const lift = 5;
         const u = Math.min(1, Math.max(0, (t - lift) / 1.2));
         const rise = u * u * (3 - 2 * u);
-        const cupY = PODIUM.low + 1.3 + 0.9 * rise;
+        const cupY = PODIUM.low + 1.25 + 0.8 * rise;
         const cupZ = PODIUM.z + 0.85;
         let back = 0;
         let fore = 0;

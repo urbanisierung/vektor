@@ -201,6 +201,13 @@ impl World {
     }
 }
 
+impl Referee {
+    /// A shot is on its way.
+    pub fn shoots(&self) -> bool {
+        self.shot.is_some()
+    }
+}
+
 /// Somebody has just met the ball.
 pub fn touched(world: &mut World, i: usize, touch: Touch) {
     let team = i / 11;
@@ -278,7 +285,8 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
         r.back = None;
     }
     // A save or a deflection is not playing the ball: who was offside still is.
-    if save && kicked {
+    let theirs = r.offside & 0x7ff << (team * 11) == 0;
+    if save && kicked || theirs && matches!(touch, Touch::Blocked(_)) {
         return;
     }
     r.offside = 0;
@@ -297,6 +305,10 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
 pub fn judge(world: &mut World, setup: &Setup) -> bool {
     challenges(world);
     if let Some(call) = world.referee.call.take() {
+        // Nothing came of the advantage: back to the foul.
+        if usize::from(call.who) / 11 != culprit_team(world) && cut_short(world, setup) {
+            return true;
+        }
         indirect(world, setup, call);
         return true;
     }
@@ -481,7 +493,27 @@ pub fn foul(world: &mut World, setup: &Setup, culprit: usize, victim: usize, bad
     }
 }
 
+/// Whose foul the advantage goes back to; 2 if there is none.
+fn culprit_team(world: &World) -> usize {
+    let a = world.referee.advantage;
+    a.map_or(2, |a| usize::from(a.culprit) / 11)
+}
+
+/// The advantage is over before it came to anything: the foul counts. False if there was none.
+pub fn cut_short(world: &mut World, setup: &Setup) -> bool {
+    let Some(a) = world.referee.advantage else {
+        return false;
+    };
+    whistle_foul(world, setup, a.culprit, a.at);
+    true
+}
+
 fn whistle_foul(world: &mut World, setup: &Setup, culprit: u8, at: Vec3) {
+    let at = Vec3::new(
+        at.x.clamp(-HALF_LENGTH + 0.5, HALF_LENGTH - 0.5),
+        0.0,
+        at.z.clamp(-HALF_WIDTH + 0.5, HALF_WIDTH - 0.5),
+    );
     let team = 1 - usize::from(culprit) / 11;
     let side = world.attacks(team);
     let penalty = in_box(at.x, at.z, side);
