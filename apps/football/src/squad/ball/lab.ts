@@ -145,7 +145,7 @@ const draw = async (i: number): Promise<void> => {
     camera.target.set(at.slice(3, 6));
     camera.fov = at[6]!;
     for (let f = 0; f < 4; f++) {
-      ball.update();
+      ball.update([0, 0, 0, 0]);
       engine.render(1 / 60);
       await engine.context.device.queue.onSubmittedWorkDone();
     }

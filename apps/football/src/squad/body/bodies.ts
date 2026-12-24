@@ -60,7 +60,8 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
     count: people.length,
     rows: ROWS,
   });
-  const foundry = createFoundry();
+  /** Closed when nothing is left to mould. */
+  let foundry: ReturnType<typeof createFoundry> | undefined;
   const skins = new Map<string, Promise<SkinId>>();
   const skinOf = (piece: Piece): Promise<SkinId> => {
     const key =
@@ -69,35 +70,51 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
         : `h${piece.person.seed}/${piece.level}`;
     let skin = skins.get(key);
     if (!skin) {
+      foundry ??= createFoundry();
       skin = foundry.mould(piece).then((made) => engine.addSkin({ ...made, bones: BONES }));
       skins.set(key, skin);
     }
     return skin;
   };
+  /** The body and the head of a person at a level, hidden. */
+  const embody = async (
+    person: Person,
+    i: number,
+    level: Level,
+    levels: Shown["levels"],
+  ): Promise<void> => {
+    const pieces: Piece[] = [
+      { part: "body", kind: person.kind, level },
+      { part: "head", person, level },
+    ];
+    const ids = await Promise.all(pieces.map(skinOf));
+    let like = levels.flat().find((c) => c !== undefined);
+    levels[level] = ids.map((id) => {
+      const made = engine.addCharacter(id, figures.materials[i]!, like);
+      made.visible = false;
+      like ??= made;
+      return made;
+    });
+  };
   const shown: Shown[] = people.map((person) => ({ person, levels: [], now: -1 }));
   const load = async (level: Level): Promise<unknown> =>
     Promise.all(
-      shown.map(async (s, i) => {
+      shown.map(async ({ person, levels }, i) => {
         if (only && !(only.people.includes(i) && only.levels.includes(level))) return;
-        const pieces: Piece[] = [
-          { part: "body", kind: s.person.kind, level },
-          { part: "head", person: s.person, level },
-        ];
-        const ids = await Promise.all(pieces.map(skinOf));
-        let like = s.levels.flat().find((c) => c !== undefined);
-        s.levels[level] = ids.map((id) => {
-          const made = engine.addCharacter(id, figures.materials[i]!, like);
-          made.visible = false;
-          like ??= made;
-          return made;
-        });
+        await embody(person, i, level, levels);
       }),
     );
+  const rest = (): void => {
+    foundry?.close();
+    foundry = undefined;
+  };
   // Everybody from afar first, so that a match can begin.
-  const ready = load(0)
+  const far = load(0);
+  let work: Promise<unknown> = far
     .then(() => load(1))
     .then(() => load(2))
-    .finally(() => foundry.close());
+    .finally(rest);
+  const ready = work;
 
   const pick = (s: Shown, away: number): number => {
     // A level stays a little beyond its limit, so that nobody flickers between two.
@@ -110,7 +127,21 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
 
   return {
     figures,
+    /** Everybody can be shown, from afar. */
+    far,
+    /** Everybody can be shown at any level. */
     ready,
+    /** Somebody else in the place of person `i`; until the promise is kept, the one before stays. */
+    async replace(i: number, person: Person): Promise<void> {
+      const levels: Shown["levels"] = [];
+      const made = work.then(async () => {
+        for (const level of [0, 1, 2] as const) await embody(person, i, level, levels);
+      });
+      work = made.finally(rest);
+      await work;
+      for (const c of shown[i]!.levels[shown[i]!.now] ?? []) c.visible = false;
+      shown[i] = { person, levels, now: -1 };
+    },
     /** Shows person `i` as `rig` stands, or not at all. */
     show(i: number, rig: Rig | null): void {
       const s = shown[i]!;

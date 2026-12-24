@@ -4,7 +4,7 @@ import { PLAYERS, SQUAD } from "@vektor/football-wasm";
 import type { Rig } from "@vektor/people";
 import type { Kit } from "../clubs/list";
 import { type Footballer, squadOf } from "../clubs/squads";
-import type { Fixture } from "../fixture";
+import { apart, type Fixture } from "../fixture";
 import { createBodies, type Only } from "./body/bodies";
 import { express } from "./body/express";
 import { ROWS, type Wear, writeLook, writeState } from "./body/look";
@@ -12,27 +12,22 @@ import { boneRest, type Person, personOf } from "./body/person";
 import { paintPrints } from "./body/prints";
 
 export const OFFICIALS = 3;
-const REFEREE: Kit = {
-  shirt: "#16181c",
-  second: "#d8ff3e",
+const dressed = (shirt: Kit["shirt"], second: Kit["shirt"]): Kit => ({
+  shirt,
+  second,
   pattern: "plain",
   shorts: "#121316",
   socks: "#121316",
-  print: "#d8ff3e",
-};
-/** Keepers stand out from both teams and the referee. */
-const KEEPERS = ["#39d26a", "#f0662b", "#e53f8c", "#35b6e8"] as const;
-
-const keeperKit = (kits: readonly [Kit, Kit], team: number): Kit => {
-  const shirt = KEEPERS[(team * 2 + (kits[0].shirt.charCodeAt(1) % 2)) % KEEPERS.length]!;
-  return {
-    shirt,
-    second: "#15181d",
-    pattern: "sleeves",
-    shorts: shirt,
-    socks: shirt,
-    print: "#15181d",
-  };
+  print: second,
+});
+/** The referee is in black, but where a team is dark, too. */
+const BLACK = dressed("#16181c", "#d8ff3e");
+const SPARE = [dressed("#e8df2f", "#15181d"), dressed("#e2557f", "#15181d")];
+const refereeFor = (kits: readonly Kit[]): Kit => {
+  const clear = (kit: Kit): number =>
+    Math.min(...kits.map((k) => Math.min(apart(k.shirt, kit.shirt), 1)));
+  if (clear(BLACK) > 0.4) return BLACK;
+  return clear(SPARE[0]!) >= clear(SPARE[1]!) ? SPARE[0]! : SPARE[1]!;
 };
 
 export async function createCast(engine: Engine, fixture: Fixture, only?: Only) {
@@ -40,10 +35,12 @@ export async function createCast(engine: Engine, fixture: Fixture, only?: Only) 
   const clubs = [fixture.home, fixture.away] as const;
   const squads = clubs.map(squadOf) as [readonly Footballer[], readonly Footballer[]];
   const people: Person[] = [];
-  for (let i = 0; i < PLAYERS; i++) {
-    const f = squads[i < 11 ? 0 : 1][i % 11]!;
-    people.push(personOf(f.seed, f.skills.height, i % 11 ? "player" : "keeper"));
-  }
+  /** Who wears shirt `shirt` of the squad in place `i`. */
+  const wearer = (i: number, shirt: number): Person => {
+    const f = squads[i < 11 ? 0 : 1][shirt]!;
+    return personOf(f.seed, f.skills.height, i % 11 ? "player" : "keeper");
+  };
+  for (let i = 0; i < PLAYERS; i++) people.push(wearer(i, i % 11));
   for (let i = 0; i < OFFICIALS; i++)
     people.push(personOf(7919 * (i + 1) + squads[0][0]!.seed, 1.76 + 0.03 * i, "official"));
   const prints = paintPrints(
@@ -53,13 +50,13 @@ export async function createCast(engine: Engine, fixture: Fixture, only?: Only) 
   );
   const bodies = await createBodies(engine, prints, people, only);
   const { data } = bodies.figures;
+  const referee = refereeFor([...fixture.kits, ...fixture.keepers]);
   const wear = (i: number, shirt: number): Wear => {
     if (i >= PLAYERS)
-      return { kit: REFEREE, team: 0, number: 0, name: -1, captain: false, plain: true };
+      return { kit: referee, team: 0, number: 0, name: -1, captain: false, plain: true };
     const team = i < 11 ? 0 : 1;
-    const keeper = i % 11 === 0;
     return {
-      kit: keeper ? keeperKit(fixture.kits, team) : fixture.kits[team],
+      kit: i % 11 ? fixture.kits[team] : fixture.keepers[team],
       team,
       number: squads[team][shirt]!.number,
       name: team * SQUAD + shirt,
@@ -71,7 +68,16 @@ export async function createCast(engine: Engine, fixture: Fixture, only?: Only) 
   return {
     people,
     bodies,
+    far: bodies.far,
     ready: bodies.ready,
+    /** A substitute takes place `i`. */
+    async replace(i: number, shirt: number): Promise<void> {
+      const person = wearer(i, shirt);
+      await bodies.replace(i, person);
+      people[i] = person;
+      writeLook(data, i, person, wear(i, shirt));
+      bodies.figures.write();
+    },
     /** Rest pose of a person at their real height. */
     restOf(i: number): Float32Array {
       const { kind, head, scale } = people[i]!;
