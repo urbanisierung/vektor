@@ -60,6 +60,11 @@ fn agx_curve(x: vec3f) -> vec3f {
   return 15.5 * v4 * v2 - 40.14 * v4 * v + 31.96 * v4 - 6.868 * v2 * v + 0.4298 * v2 + 0.1191 * v - 0.00232;
 }
 
+// In a flight sun and moon trade places in the air: the film stays the same.
+fn daylight() -> bool {
+  return day.sun_on > 0.0 || day.air_on > 0.0;
+}
+
 // Scene linear to display linear, with a punchy look.
 fn tone_map(color: vec3f) -> vec3f {
   let inset = mat3x3f(
@@ -70,7 +75,7 @@ fn tone_map(color: vec3f) -> vec3f {
     1.19687900512017, -0.0528968517574562, -0.0529716355144438,
     -0.0980208811401368, 1.15190312639708, -0.0980434501171241,
     -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  let power = select(LOOK_POWER, DAY_LOOK_POWER, day.sun_on > 0.0);
+  let power = select(LOOK_POWER, DAY_LOOK_POWER, daylight());
   var v = pow(max(agx_curve(inset * color), vec3f(0.0)), vec3f(power));
   v = luma(v) + LOOK_SATURATION * (v - luma(v));
   let agx = pow(saturate(outset * v), vec3f(2.2));
@@ -106,7 +111,7 @@ fn fs(in: Fullscreen) -> @location(0) vec4f {
   }
   color = mix(color, textureSampleLevel(bloom, linear_clamp, in.uv, 0.0).rgb, BLOOM);
   color *= g.exposure * adapted * EXPOSURE_BIAS * (1.0 - VIGNETTE * r * r);
-  if day.sun_on > 0.0 {
+  if daylight() {
     color *= mix(DAY_SHADE, DAY_LIT, smoothstep(0.08, 0.8, luma(color)));
   }
 

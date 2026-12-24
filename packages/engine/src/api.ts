@@ -20,6 +20,21 @@ export interface Material {
   clearcoat?: number;
   /** HDR, same unit as light colour. Default black. */
   emissive?: Rgb;
+  /** `emissive` is multiplied by the base colour and its texture: screens, dials lit from behind. Opaque materials only. */
+  lit?: boolean;
+  /** `emissive` burns only as far as `Environment.lamps` says: signs, and with `lit` walls under floodlights. Opaque materials only. */
+  atNight?: boolean;
+  /**
+   * Windows across and up in one repeat of the texture, both below 64: as `atNight`, and only where the texture's height (`albedo.a`)
+   * says so: 1 pane, 0 wall. Some rooms are dark and some bright. At the mesh's UVs, so for materials with `tiling` 0.
+   */
+  windows?: readonly [number, number];
+  /**
+   * Cables, railings, lattices: drawn at least a pixel wide, or they would sparkle far away. Normals of the mesh point away from the line's
+   * axis, uv is its radius in metres and, so that a row of lines gets no wall, how far apart those are that are as important (0: always
+   * drawn). No texture.
+   */
+  lines?: boolean;
   /**
    * Layer in `setMaterialTextures`, -1 for none. Default -1. With a layer: base colour is
    * `baseColor * albedo.rgb`, roughness is `roughness * surface.b` (so use roughness 1 to get the
@@ -99,7 +114,13 @@ export const MAX_PROBES = 8;
 export type MeshId = number & { readonly __id: "mesh" };
 export type MaterialId = number & { readonly __id: "material" };
 
-/** A GPU array of column-major matrices, rewritten as a whole. All-zero matrices draw nothing. */
+/**
+ * A GPU array of column-major matrices, rewritten as a whole. All-zero matrices draw nothing.
+ *
+ * For things within a few metres of the camera and kilometres from the origin, such as a cockpit: elements 3, 7 and
+ * 11 may hold the same place as 12 to 14, but measured from `Camera.position`, worked out in doubles. The main view then uses
+ * those, and nothing trembles. Write them anew every frame, or leave them 0.
+ */
 export interface Transforms {
   readonly buffer: GPUBuffer;
   write(matrices: Float32Array<ArrayBuffer>): void;
@@ -155,6 +176,11 @@ export interface Terrain {
   cover: Uint8Array<ArrayBuffer>;
   /** At most 16. With `layer` and `tiling`, as triplanar textures. */
   layers: readonly MaterialId[];
+  /**
+   * A city: the ground is painted from `addStreetTile`, `layers` are not seen, and water shows where the tiles have it.
+   * `cover`: `Area` of packages/newyork every 20 m, 2049 a side, for where no tile is.
+   */
+  streets?: { cover: Uint8Array<ArrayBuffer> };
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
 }
@@ -210,6 +236,267 @@ export interface GrassKind {
   still?: boolean;
   /** Metres: tall stiff reeds of this height in water up to 0.8 m and right beside it. */
   reeds?: number;
+}
+
+/**
+ * A piece of a city, some 1 km a side, ready for the GPU. Places are eighths of a metre from the block's corner
+ * as i16 pairs, x | z << 16; heights are decimetres above the sea as i16.
+ */
+export interface CityBlockDesc {
+  /** x and z. */
+  origin: readonly [number, number];
+  /** Of everything in it. */
+  min: Rgb;
+  max: Rgb;
+  /**
+   * Buildings, walls and roofs one after the other, as `pieces` say.
+   * Building, `CITY_BUILDING` words, at most 65536 in a block: bottom | top << 16; kind | 0x80 when it stands on the
+   * ground, 4 m under which it begins | shape of the roof << 8, 0 flat | seed << 16; colour of the front | of the
+   * roof << 16, both RGB565, 0 unknown; height of the roof in decimetres, 0 when flat (10 bits) | way down its slope,
+   * of a flat one the way its longest side faces << 10 (8 bits, 0 unknown or 1 + degrees * 254 / 360) |
+   * material << 18 | floors << 24, 0 when unknown.
+   * What stands on roofs are buildings too, of the kinds `CityThing`. Their colour word holds the middle, a pair as
+   * the corners are.
+   * Wall, `CITY_WALL` words: from; to; building | half metres along the outline << 16 (11 bits) | `CityWall` << 27.
+   * Seen from above with north (-z) up, outlines run clockwise in x and z and courtyards the other way round. Walls
+   * end where the roof begins: at the building's top less the height of its roof.
+   * Roof triangle, `CITY_ROOF` words: three corners; building | how high each corner lies in the roof << 16, 21 and
+   * 26, 5 bits each from 0 at its foot to 31 at the building's top (any for a flat one). The normal is
+   * cross(second - first, third - first), so it points out. What a wall lacks up to a sloping roof is such a triangle
+   * too, standing upright.
+   */
+  data: Uint32Array<ArrayBuffer>;
+  pieces: readonly CityPiece[];
+}
+export const CITY_BUILDING = 4;
+export const CITY_WALL = 3;
+export const CITY_ROOF = 4;
+/** What a piece holds at most. */
+export const CITY_PIECE_WALLS = 64;
+export const CITY_PIECE_ROOFS = 128;
+export const CITY_PIECE_PARAPETS = 32;
+/** Bits of a wall. */
+export const CityWall = {
+  /** Touches a lower or equal neighbour: no windows. */
+  party: 1,
+  /** Faces a street with shops. */
+  shops: 2,
+  /** Ends half way up its roof, where a shape far away has a flat lid instead of a small pitched roof. */
+  half: 4,
+} as const;
+/** The distances of all pieces are multiplied by this. */
+export const CITY_REACH: Readonly<Record<Tier, number>> = {
+  low: 0.6,
+  medium: 0.8,
+  high: 1,
+  ultra: 1,
+};
+/** Kinds after those of the map (0 to 8), without windows. */
+export const CityThing = {
+  /** Where stairs and lifts come out, machine rooms. */
+  bulkhead: 9,
+  /** A water tank of wood. */
+  tank: 10,
+  /** Air conditioning, fans. */
+  unit: 11,
+  duct: 12,
+  skylight: 13,
+  chimney: 14,
+  /** Legs under tanks and units. */
+  iron: 15,
+  planter: 16,
+  /** A slab with the mark of a landing place on top. */
+  helipad: 17,
+} as const;
+/** Up to 64 walls or 128 triangles of a roof that lie together and are seen from the same distances. */
+export interface CityPiece {
+  /** Parapets are the walls of flat roofs once more, 32 at most: their inner side and their top. */
+  kind: "walls" | "roofs" | "parapets";
+  /** Walls that reach up over flat roofs as a parapet. */
+  raised?: boolean;
+  /** The first wall or triangle, the block's buildings: words into `data`. */
+  first: number;
+  count: number;
+  buildings: number;
+  /** min xyz, max xyz in metres, in the world. */
+  box: readonly [number, number, number, number, number, number];
+  /**
+   * Metres from the camera between which it is seen; both ends blend over the last tenth before `from` and `to`.
+   * Where one piece ends another one of the same buildings with fewer walls begins.
+   */
+  from: number;
+  to: number;
+}
+export interface CityBlock {
+  visible: boolean;
+  /** Whether it is on the GPU: large ones take a few frames. Until then an older one can stand in for it. */
+  readonly ready: boolean;
+  remove(): void;
+}
+
+/** Cells a side of a street tile's `roadCells` and `wallCells`. */
+export const STREET_CELLS = 8;
+/** Samples a side of its `tops`. */
+export const STREET_TOPS = 64;
+/** Samples a side of its `roofs`. */
+export const STREET_ROOFS = 128;
+/**
+ * What lies on the ground of one square of a city. It is painted into maps around the camera (outdoor/streets.ts).
+ * Places are eighths of a metre from `origin` as i16 pairs, x | z << 16. Pieces sorted into cells: cell (i, j) holds
+ * those from `cells[j * STREET_CELLS + i]` up to the next number; a piece lies in the cell of its middle and is at most
+ * 64 m long.
+ */
+export interface StreetTileDesc {
+  /** x and z. */
+  origin: readonly [number, number];
+  /** Metres a side. */
+  size: number;
+  /** Triangles in the order they are painted, 4 words: three corners, `Area` | seed << 8. */
+  areas: Uint32Array<ArrayBuffer>;
+  /** The triangles of water in `areas`: the first, and the first after them. */
+  water: readonly [number, number];
+  /**
+   * Straight pieces, 6 words: from, to; metres / 8 from the start of its stretch to `from` | length of the stretch << 16;
+   * width in quarter metres | kind << 8 | setback at the start << 16 | at the end << 24 (quarter metres, half the
+   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0. A stretch runs from junction to junction.
+   * First the paths (footways, pedestrian streets, tracks of railways), then everything for cars and aircraft.
+   */
+  roads: Uint32Array<ArrayBuffer>;
+  /** Number of pieces in `roads` that are paths. */
+  paths: number;
+  /** STREET_CELLS squared + 1 numbers for the paths, then as many for the rest, both counted from the start of `roads`. */
+  roadCells: Uint32Array<ArrayBuffer>;
+  /** Sports fields and car parks, 5 words: middle; half length | half width << 16 (1/8 m); direction of the length x | z << 16 (i16 / 32767); `Field` | seed << 16; 0. */
+  fields: Uint32Array<ArrayBuffer>;
+  /** Feet of the buildings, 3 words: from, to, height in decimetres | kind of building << 16. */
+  walls: Uint32Array<ArrayBuffer>;
+  wallCells: Uint32Array<ArrayBuffer>;
+  /** Edges between land and water, 3 words: from, to, `Area` of the land beside it. Water is on the right on the way. */
+  shores: Uint32Array<ArrayBuffer>;
+  /** Roads and railways on bridges, 6 words as `roads`; the last one is the height over the sea in decimetres, i16 from | to << 16, 0: on the ground. */
+  decks: Uint32Array<ArrayBuffer>;
+  /** Mean height of the roofs over the sea, 2 metres a step, STREET_TOPS squared, rows along x. */
+  tops: Uint8Array<ArrayBuffer>;
+  /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
+  roofs: Uint32Array<ArrayBuffer>;
+}
+export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4 } as const;
+export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
+export interface StreetTile {
+  remove(): void;
+}
+
+/**
+ * Glass near the camera with rain on it, or the blur of turning blades. For what `opacity` cannot show; a handful.
+ * Drawn after all other glass, in the order they were added.
+ */
+export interface PaneDesc {
+  /**
+   * `glass`: uv in metres on the pane, v the way the airstream drives the drops; normals point outside.
+   * `blades`: a disc or a flat cone; u from 0 at the hub to 1 at the tip, v once around, growing the way they turn.
+   */
+  kind: "glass" | "blades";
+  mesh: MeshData;
+}
+export interface Pane {
+  visible: boolean;
+  /** As one of `Transforms`, places from the camera included. */
+  readonly matrix: Float32Array<ArrayBuffer>;
+  /** See `PaneLook`. */
+  readonly look: Float32Array<ArrayBuffer>;
+  remove(): void;
+}
+export const MAX_PANES = 16;
+/** Offsets into `Pane.look`. Written like the matrix whenever one likes; starts all 0. */
+export const PaneLook = {
+  /** Linear colour of the glass, or of the blades. */
+  color: 0,
+  /** Glass: how much it swallows, 0..1. Blades: how dark at most, 0..1, default 0 draws nothing. */
+  opacity: 3,
+  /** Glass: water on it, 0..1. */
+  wet: 4,
+  /** Glass: speed of the air along it, metres per second. Blades: turns per second. */
+  speed: 5,
+  /** Glass: scratches and dust, 0..1. Blades: width of a blade at the tip, in radians of the circle. */
+  worn: 6,
+  /** Glass: 1 when seen from within. Blades: how many. */
+  inside: 7,
+  /**
+   * Glass from within: what the pane mirrors: a level panel top in the mesh's own space, its height and the two ends of it
+   * along z, and the light that instruments throw up at night. Blades: angle in radians, twist at the root, twist at the tip in radians, 0.
+   */
+  mirrored: 8,
+  /** Glass: how far the drops have crept, metres: the sum of speed and time as one likes it. Blades: colour of the tips' band and its share of the radius. */
+  crept: 12,
+} as const;
+
+/**
+ * Things that move, or merely stand, by the hundred thousand: traffic, trees, boats, birds. The GPU places them from
+ * records and the clock, so the page does nothing per thing and per frame (outdoor/crowd.wgsl).
+ */
+export interface CrowdDesc {
+  shapes: readonly CrowdShape[];
+  things: readonly CrowdThing[];
+  /** What moves along lines. At most 256 things and lanes. */
+  lanes: readonly CrowdLane[];
+}
+export interface CrowdShape {
+  /**
+   * `CROWD_VERTEX_FLOATS` per vertex: position xyz (x forward, y up, z right), normal xyz, then as u32 bits the
+   * colour (r | g << 8 | b << 16 | share of the thing's tint << 24, sRGB) and the look (roughness | metallic << 8 |
+   * glow at night << 16).
+   */
+  vertices: Float32Array<ArrayBuffer>;
+  indices: Uint32Array<ArrayBuffer>;
+  /** Most of them drawn at once. */
+  capacity: number;
+  castsShadow?: boolean;
+  /**
+   * `lamp`: x and y are corners, -1..1, of a glow that faces the camera and is never smaller than a pixel.
+   * `leaf`: two sided, light comes through, with holes. `foam`: white water, thinning towards -x. Default `solid`.
+   */
+  form?: "solid" | "lamp" | "leaf" | "foam";
+}
+export interface CrowdThing {
+  /** Up to three levels of detail, each to its distance in metres; nothing beyond the last. */
+  levels: readonly { shape: number; to: number }[];
+  /** A `lamp` shape shown at night to its distance: white from ahead, red from behind. */
+  lamp?: { shape: number; to: number };
+  /** One is picked per thing, sRGB. */
+  tints: readonly Rgb[];
+}
+export interface CrowdLane {
+  /** Metres a second. */
+  speed: number;
+  /** Metres between places, and the share of places taken. */
+  gap: number;
+  density: number;
+  /** 0..1: how nearly they come to a stand every `CROWD_BLOCK` metres, at lights. */
+  stop: number;
+  /** `share`s add up to 1; at most 4. */
+  things: readonly { thing: number; share: number }[];
+  /** As many in a row are coupled, like a train: `density` is then the share of rows taken. Default 0. */
+  row?: number;
+}
+/**
+ * Floats per record: from xyz, s, to xyz, meta. `meta` (u32 bits) is place | id << 16 | motion << 24.
+ * Motion 0, a lane (`id`) from `from` to `to`: `s` is the distance along its road at `from`, and there is one record
+ * per `place`, 0 up to `ceil((length + stop * CROWD_BLOCK / PI) / gap)`. Motion 1, a thing (`id`) that stands at
+ * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, unused. Motion 2, a thing that
+ * circles `from`: `s` is where on the circle, 0..1, `to` is radius, metres a second, height of its swoops.
+ */
+export const CROWD_RECORD_FLOATS = 8;
+export const CROWD_VERTEX_FLOATS = 8;
+export const CROWD_BLOCK = 90;
+export interface Crowd {
+  /** Records of one part of the world; `min` and `max` hold all that they can reach. */
+  add(records: Float32Array<ArrayBuffer>, min: Rgb, max: Rgb): CrowdPatch;
+  /** 0 day, 1 night: lamps and windows. Set as you like. */
+  night: number;
+}
+export interface CrowdPatch {
+  visible: boolean;
+  remove(): void;
 }
 
 /** A mesh that bends with bones. */
@@ -354,6 +641,8 @@ export interface Environment {
    * Default 0.
    */
   night: number;
+  /** 0 by day, 1 when lamps burn: for `Material.atNight` and `windows`. Default 0. */
+  lamps: number;
   /** How much of the sky clouds cover, 0..1. With a terrain they darken the land. Default 0.35. */
   clouds: number;
   /** How far the clouds have moved, x and z in metres. Every change bakes the sky anew: let them stand. */
@@ -365,6 +654,32 @@ export interface Environment {
   mist: { density: number; height: number; depth: number };
   /** Where the wind blows to, x and z, metres per second. */
   wind: [number, number];
+  /**
+   * The air of a flight over a city, with a terrain only: shade over kilometres, clouds in space, haze that reaches
+   * high. Set it before the first frame and keep the object. Default null: everything above holds as it stands.
+   */
+  air: Air | null;
+}
+
+/** See `Environment.air`. In shaders: `day.lying`, and `day.air_on` > 0 where there is one. */
+export interface Air {
+  /** Metres over which `fogDensity` thins to a third, upwards. */
+  hazeDepth: number;
+  /**
+   * Low clouds between two heights in metres, and how much of the sky they cover, 0..1. They take the place of
+   * `Environment.clouds`, which then stands for thin ones far above. `Environment.drift` moves them too.
+   */
+  cover: number;
+  base: number;
+  top: number;
+  /** Fog on the water and the low ground, 0..1, and the height in metres it lies up to. */
+  fog: number;
+  fogTop: number;
+  /** 0..1, falling snow; and snow that lies on level ground and roofs. */
+  snow: number;
+  lying: number;
+  /** 0..1: light of the city on the haze, the clouds and the night sky. */
+  glow: number;
 }
 
 export type Tier = "low" | "medium" | "high" | "ultra";
@@ -551,6 +866,14 @@ export interface Engine {
   /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */
   readonly bend: Float32Array<ArrayBuffer>;
   addWater(water: WaterDesc): Water;
+  /** Buildings by the hundred thousand, see outdoor/city.ts. */
+  addCityBlock(block: CityBlockDesc): CityBlock;
+  /** What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts. */
+  addStreetTile(tile: StreetTileDesc): StreetTile;
+  /** At most MAX_PANES. */
+  addPane(pane: PaneDesc): Pane;
+  /** Once per world, see outdoor/crowd.ts. */
+  addCrowd(desc: CrowdDesc): Crowd;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the

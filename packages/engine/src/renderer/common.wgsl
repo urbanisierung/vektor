@@ -28,6 +28,7 @@ struct Globals {
   mirror_height: f32,
   mirror_on: f32, // 0: no mirror image this frame
   fog_far: f32, // where the fog volume ends indoors, 0 for FOG_FAR
+  lamps: f32, // 0 day, 1 night: Environment.lamps
 }
 
 struct Light {

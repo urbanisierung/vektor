@@ -11,6 +11,9 @@ import { requestDevice } from "../gpu/device";
 import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
+import { createClouds } from "../outdoor/clouds";
+import { createFall } from "../outdoor/fall";
+import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
@@ -79,10 +82,12 @@ export async function createEngine({
     wetness: 1,
     rain: 1,
     night: 0,
+    lamps: 0,
     clouds: 0.35,
     drift: [0, 0],
     mist: { density: 0, height: 0, depth: 10 },
     wind: [2, 1],
+    air: null,
   };
   const daylight = createDaylight(device);
   const shadowResources = createShadowResources(device, quality);
@@ -117,7 +122,7 @@ export async function createEngine({
 
   const sight = createSight(camera, lights, stats, MIRROR_SCALE[quality.tier] > 0);
   const beams = createBeams(context);
-  const sky = createSky(context, daylight);
+  const sky = createSky(context, daylight, camera);
   const scene = createScene(
     context,
     stats,
@@ -143,18 +148,24 @@ export async function createEngine({
   const particles = createParticles(context);
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
+  const panes = createPanes(context, stats);
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
+  const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     outdoor.feature, // first: it moves what the scene uploads
+    clouds.feature, // over the water, under the glass
     scene.feature,
     sun.feature,
+    clouds.shade,
     sky.feature,
     volume.feature,
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
+    panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
+    createFall(context, camera),
     particles.feature,
     ...createPost(context),
   ];
@@ -200,6 +211,10 @@ export async function createEngine({
     setGrass: outdoor.setGrass,
     bend,
     addWater: outdoor.addWater,
+    addCityBlock: outdoor.addCityBlock,
+    addStreetTile: outdoor.addStreetTile,
+    addPane: panes.add,
+    addCrowd: outdoor.addCrowd,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {

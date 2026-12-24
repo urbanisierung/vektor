@@ -29,6 +29,18 @@ struct Daylight {
   haze_from: f32,
   haze: f32, // per metre at height 0
   mist: vec3f, // per metre up to a height, that height, metres over which it thins above
+  haze_depth: f32, // metres over which the haze thins, 0 for HAZE_DEPTH
+  // The air of a flight only (`Environment.air`), else `air_on` is 0. `sun_sheets` then has the layers of suncity.wgsl.
+  near_centre: vec2f, // the finer square around the camera, metres
+  near_size: f32,
+  air_on: f32,
+  cloud_centre: vec2f, // the square of the clouds' shade, on the ground
+  cloud_size: f32,
+  cloud_mean: f32, // what they let through beyond it
+  cloud_base: f32,
+  cloud_top: f32,
+  lying: f32, // `Air.lying`, `Air.glow`
+  glow: f32,
 }
 @group(0) @binding(10) var<uniform> day: Daylight;
 @group(0) @binding(11) var sun_maps: texture_depth_2d_array; // reversed
@@ -133,10 +145,26 @@ fn land_shadow(p: vec3f) -> vec2f {
   if day.land_size == 0.0 {
     return vec2f(1.0);
   }
-  let away = p.xz - day.land_centre;
+  if day.near_size > 0.0 {
+    let across = vec2f(-day.land_axis.y, day.land_axis.x);
+    let out = max(abs(dot(p.xz - day.near_centre, day.land_axis)), abs(dot(p.xz - day.near_centre, across)));
+    let near = saturate((0.49 - out / day.near_size) * 20.0);
+    if near >= 1.0 {
+      return sheet_shadow(p, 2u, day.near_centre, day.near_size);
+    }
+    let far = sheet_shadow(p, 0u, day.land_centre, day.land_size);
+    if near <= 0.0 {
+      return far;
+    }
+    return mix(far, sheet_shadow(p, 2u, day.near_centre, day.near_size), near);
+  }
+  return sheet_shadow(p, 0u, day.land_centre, day.land_size);
+}
+fn sheet_shadow(p: vec3f, layer: u32, centre: vec2f, size: f32) -> vec2f {
+  let away = p.xz - centre;
   let across = vec2f(-day.land_axis.y, day.land_axis.x);
   let side = f32(textureDimensions(sun_sheets).x);
-  let at = (vec2f(dot(away, day.land_axis), dot(away, across)) / day.land_size + 0.5) * side - 0.5;
+  let at = (vec2f(dot(away, day.land_axis), dot(away, across)) / size + 0.5) * side - 0.5;
   if any(at < vec2f(0.0)) || any(at > vec2f(side - 2.0)) {
     return vec2f(1.0);
   }
@@ -146,7 +174,7 @@ fn land_shadow(p: vec3f) -> vec2f {
   var lit = vec2f(0.0);
   for (var i = 0u; i < 4u; i++) {
     let corner = vec2u(i & 1u, i >> 1u);
-    let edge = textureLoad(sun_sheets, base + corner, 0, 0);
+    let edge = textureLoad(sun_sheets, base + corner, layer, 0);
     let w = mix(1.0 - f, f, vec2f(corner));
     lit += w.x * w.y * saturate((p.y - edge.xz) / max(edge.yw - edge.xz, vec2f(0.3)));
   }
@@ -172,6 +200,10 @@ fn sun_shadow_maps(p: vec3f, normal: vec3f, beyond: f32) -> vec3f {
     if inside < 0.01 {
       continue;
     }
+    // From high above the ground lies deeper than the small maps reach.
+    if day.air_on > 0.0 && sun_depth_at(i, p) <= 0.0 {
+      continue;
+    }
     let near = sun_cascade(i, p, normal, uv);
     if inside >= 0.05 {
       return near;
@@ -183,7 +215,7 @@ fn sun_shadow_maps(p: vec3f, normal: vec3f, beyond: f32) -> vec3f {
       return mix(vec3f(beyond), near, (inside - 0.01) / 0.04);
     }
     let next = sun_uv(i + 1u, p);
-    if sun_inside(next) < 0.01 {
+    if sun_inside(next) < 0.01 || (day.air_on > 0.0 && sun_depth_at(i + 1u, p) <= 0.0) {
       return near;
     }
     return mix(sun_cascade(i + 1u, p, normal, next), near, (inside - 0.01) / 0.04);
@@ -201,7 +233,31 @@ fn land_sample(xz: vec2f) -> vec4f {
 const CLOUD_GROUND = 60.0;
 fn cloud_shadow(p: vec3f) -> f32 {
   let sun = day.sun_direction;
+  if day.air_on > 0.0 {
+    return low_cloud_shadow(p);
+  }
   return land_sample(p.xz - sun.xz / max(sun.y, 0.05) * (p.y - CLOUD_GROUND)).b;
+}
+
+// The clouds of a flight: kept for the rays that end at the sea.
+fn low_cloud_shadow(p: vec3f) -> f32 {
+  if day.cloud_size == 0.0 {
+    return 1.0;
+  }
+  let sun = day.sun_direction;
+  let at = p.xz - sun.xz / max(sun.y, 0.05) * p.y;
+  let off = abs(at - day.cloud_centre) / day.cloud_size;
+  let inside = 0.5 - max(off.x, off.y);
+  // Texels stand still in the world and wrap around.
+  let texel = 1.0 / f32(textureDimensions(sun_sheets).x);
+  let uv = clamp(fract(at / day.cloud_size), vec2f(texel), vec2f(1.0 - texel));
+  var through = day.cloud_mean;
+  if inside > 0.004 {
+    // The right half of the upper half of layer 1.
+    let kept = textureSampleLevel(sun_sheets, linear_clamp, vec2f(0.5 + 0.5 * uv.x, 0.5 * uv.y), 1, 0.0).r;
+    through = mix(through, kept, saturate(inside * 20.0));
+  }
+  return mix(through, 1.0, smoothstep(day.cloud_base, day.cloud_top, p.y));
 }
 
 // For points in the air (fog, smoke).
@@ -228,11 +284,12 @@ fn sky_radiance(r: vec3f, rough: f32) -> vec3f {
   let a = textureSampleLevel(sky_map, linear_clamp, r, low).rgb;
   let b = textureSampleLevel(sky_map, linear_clamp, r, low + 1.0).rgb;
   // The mip after roughness 1 is something else.
-  return day.sky * mix(a, b, select(lod - low, 0.0, low >= day.sky_lod));
+  let sky = day.sky * mix(a, b, select(lod - low, 0.0, low >= day.sky_lod));
+  return sky + CITY_GLOW * (day.glow * (1.2 + 2.6 * pow(1.0 - saturate(r.y), 5.0)));
 }
 // Irradiance / PI of the open sky and the ground below it on a surface facing n.
 fn sky_irradiance(n: vec3f) -> vec3f {
-  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb;
+  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb + CITY_SPILL * (day.glow * (0.6 - 0.25 * n.y));
 }
 // What stands in for light from all around where nothing better is known.
 fn ambient_light(n: vec3f) -> vec3f {
@@ -243,10 +300,38 @@ fn ambient_light(n: vec3f) -> vec3f {
 }
 // How much of the sky a point sees in a wide world: hills, walls and crowns stand around and above it.
 fn land_open(p: vec3f, n: vec3f) -> f32 {
+  if day.air_on > 0.0 {
+    return city_open(p, n);
+  }
   let here = land_sample(p.xz + n.xz * 2.5);
   let up = saturate((p.y - here.g) / max(here.r - here.g, 1.0));
   return mix(here.a, 1.0, up);
 }
+// The same between buildings: from their own height on they see all of it.
+fn city_open(p: vec3f, n: vec3f) -> f32 {
+  if day.near_size == 0.0 {
+    return 1.0;
+  }
+  let at = p.xz + n.xz * 7.0;
+  let uv = (at - day.near_centre) / day.near_size + 0.5;
+  let inside = saturate(min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y)) * 20.0);
+  // The left half of the upper half of layer 1 holds the whole land.
+  let wide = saturate((at - day.land_centre) / (day.land_size * 0.70710678) + 0.5);
+  let far = textureSampleLevel(sun_sheets, linear_clamp, clamp(wide, vec2f(0.002), vec2f(0.998)) * 0.5, 1, 0.0);
+  let near = textureSampleLevel(sun_sheets, linear_clamp, fract(at / day.near_size), 3, 0.0);
+  let here = mix(far, near, inside);
+  let up = saturate((p.y - here.g) / max(here.r - here.g, 1.0));
+  return mix(here.a, 1.0, up * up);
+}
+const STREET_LIGHT = vec3f(0.85, 0.5, 0.23);
+fn land_ground(p: vec3f) -> f32 {
+  if day.near_size == 0.0 {
+    return 0.0;
+  }
+  return textureSampleLevel(sun_sheets, linear_clamp, fract(p.xz / day.near_size), 3, 0.0).g;
+}
+// Of the light of the whole sky, what walls and streets send into the shade.
+const CITY_BOUNCE = vec3f(0.2, 0.18, 0.155);
 // What leaves and slopes send into the shade, as part of the light of the whole sky.
 const LAND_BOUNCE = vec3f(0.17, 0.2, 0.11);
 // `ambient_light` where the land may stand in the way.
@@ -255,18 +340,28 @@ fn open_light(p: vec3f, n: vec3f) -> vec3f {
     return ambient_light(n);
   }
   let open = land_open(p, n);
-  return sky_irradiance(n) * open + sky_irradiance(vec3f(0.0, 1.0, 0.0)) * LAND_BOUNCE * (1.0 - open);
+  let bounce = select(LAND_BOUNCE, mix(CITY_BOUNCE, vec3f(0.5), day.lying), day.air_on > 0.0);
+  if g.lamps > 0.0 {
+    // Lamps and shop windows light a street up to a few storeys, the deeper the street the more.
+    let street = exp(-max(p.y - land_ground(p), 0.0) / 28.0) * (1.0 - open);
+    return sky_irradiance(n) * open + sky_irradiance(vec3f(0.0, 1.0, 0.0)) * bounce * (1.0 - open)
+      + STREET_LIGHT * (g.lamps * street);
+  }
+  return sky_irradiance(n) * open + sky_irradiance(vec3f(0.0, 1.0, 0.0)) * bounce * (1.0 - open);
 }
 
 // ---- air of a wide world ----
 
 const HAZE_DEPTH = 300.0;
+fn haze_depth() -> f32 {
+  return select(HAZE_DEPTH, day.haze_depth, day.haze_depth > 0.0);
+}
 // Blue scatters most: distance turns blue, and what shines through it warm.
 const HAZE_TINT = vec3f(0.62, 0.88, 1.35);
 
 // Per metre at height y: haze, mist.
 fn air_density(y: f32) -> vec2f {
-  return vec2f(day.haze * exp(-max(y, 0.0) / HAZE_DEPTH),
+  return vec2f(day.haze * exp(-max(y, 0.0) / haze_depth()),
     day.mist.x * exp(-max(y - day.mist.y, 0.0) / max(day.mist.z, 0.1)));
 }
 // Mist below height y, per unit of its density.
@@ -275,6 +370,10 @@ fn mist_below(y: f32) -> f32 {
   let depth = max(day.mist.z, 0.1);
   return select(over, depth * (1.0 - exp(-over / depth)), over > 0.0);
 }
+// Light of a city by night on the air above it, for `day.glow` 1.
+const CITY_GLOW = vec3f(0.015, 0.0098, 0.0062);
+// And on its own walls, roofs and streets.
+const CITY_SPILL = vec3f(0.12, 0.088, 0.066);
 struct Air {
   light: vec3f,
   through: vec3f,
@@ -290,12 +389,12 @@ fn air_to(world: vec3f) -> Air {
   let length = max(whole - day.haze_from, 0.0);
   let y0 = world.y - ray.y * length;
   let rise = world.y - y0;
-  let e0 = exp(-max(y0, 0.0) / HAZE_DEPTH);
-  let e1 = exp(-max(world.y, 0.0) / HAZE_DEPTH);
+  let e0 = exp(-max(y0, 0.0) / haze_depth());
+  let e1 = exp(-max(world.y, 0.0) / haze_depth());
   var haze = 0.5 * (e0 + e1);
   var mist = exp(-max(world.y - day.mist.y, 0.0) / max(day.mist.z, 0.1));
   if abs(rise) > 0.5 {
-    haze = (e0 - e1) * HAZE_DEPTH / rise;
+    haze = (e0 - e1) * haze_depth() / rise;
     mist = (mist_below(world.y) - mist_below(y0)) / rise;
   }
   let depth = length * (day.haze * max(haze, 0.0) * HAZE_TINT + day.mist.x * max(mist, 0.0));

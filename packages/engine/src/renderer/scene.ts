@@ -29,6 +29,7 @@ import { createPictures, ENTRY, SURFACE } from "./pictures";
 import pictureShader from "./pictures.wgsl?raw";
 import pictureFragment from "./picture_fragment.wgsl?raw";
 import { createPyramid, isCameraCut } from "./hiz";
+import afterDark from "./after_dark.wgsl?raw";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
 import { createProbes, probeLayoutEntries, probeLookup } from "./probes";
@@ -76,6 +77,10 @@ export function createScene(
     stats.culled = count;
     // An upper limit: the last cluster of a mesh is padded with degenerate triangles.
     stats.triangles = clusters * CLUSTER_TRIANGLES;
+    for (const d of drawers) {
+      stats.triangles += d.triangles ?? 0;
+      stats.culled += d.culled ?? 0;
+    }
   });
   const view = mat4();
   const proj = mat4();
@@ -206,8 +211,9 @@ export function createScene(
       cut,
     );
   const prepass = prepassOf(false);
+  const own = shader.replace("// after_dark.wgsl", "after_dark(&s, in, dpdx(in.uv), dpdy(in.uv));");
   const shading = brdfShader + probeLookup + mirrorLookup;
-  const lit = surfaceShader + shading + shader;
+  const lit = surfaceShader + shading + own + afterDark;
   const litGroups = [ctx.globalsLayout, culler.drawLayout, screenLayout, materialLayout];
   const opaqueOf = (cut: boolean): GPURenderPipeline =>
     createPipeline(

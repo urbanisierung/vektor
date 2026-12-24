@@ -62,11 +62,18 @@ export interface Ground {
   readonly terrain: Terrain;
 }
 
+/** What paints the ground instead of terrain_shade.wgsl: its shader, and what that binds as group 3. */
+export interface GroundPaint {
+  shader: string;
+  layout: GPUBindGroupLayout;
+  group(): GPUBindGroup;
+}
+
 const setEye = (data: Float32Array, eye: ArrayLike<number>): void => {
   for (let c = 0; c < 3; c++) data[24 + c] = eye[c]!;
 };
 
-export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
+export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, paint?: GroundPaint) {
   const { device } = ctx;
   const tier = TIERS[ctx.quality.tier];
   const storage: GPUBufferBindingLayout = { type: "read-only-storage" };
@@ -81,14 +88,16 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
     const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
     const none = device.createBindGroup({ label: "none", layout: noneLayout, entries: [] });
+    // Another paint needs the room: a stage binds 16 textures at most.
+    const seen = paint ? VERTEX : VERTEX | FRAGMENT;
     const landLayout = device.createBindGroupLayout({
       label: "ground",
       entries: [
         { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} },
         { binding: 1, visibility: VERTEX, buffer: {} },
-        { binding: 2, visibility: VERTEX | FRAGMENT, texture: unfiltered },
+        { binding: 2, visibility: seen, texture: unfiltered },
         { binding: 3, visibility: VERTEX, buffer: storage },
-        { binding: 4, visibility: VERTEX | FRAGMENT, texture: { viewDimension: "2d-array" } },
+        { binding: 4, visibility: seen, texture: { viewDimension: "2d-array" } },
         { binding: 5, visibility: FRAGMENT, buffer: storage },
       ],
     });
@@ -127,11 +136,12 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
     const ground = landShader + groundShader;
     const helpers = before(surfaceShader, "surface");
     const painted = structOf(vertexShader, "MaterialData") + helpers + shadeShader;
+    const shown = paint ? structOf(vertexShader, "MaterialData") + helpers + paint.shader : painted;
     const lit =
-      ctx.common + ground + painted + brdfShader + probeLookup + mirrorLookup + opaqueShader;
+      ctx.common + ground + shown + brdfShader + probeLookup + mirrorLookup + opaqueShader;
     const prepassModule = device.createShaderModule({
       label: "ground prepass",
-      code: ctx.common + ground + painted + passShader,
+      code: ctx.common + ground + shown + passShader,
     });
     const litModule = device.createShaderModule({ label: "ground", code: lit });
     const pipeline = (
@@ -161,7 +171,8 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
         },
       });
     const own = [ctx.globalsLayout, landLayout];
-    const litGroups = [...own, scene.screenLayout, scene.materialLayout];
+    const paintLayout = paint?.layout ?? scene.materialLayout;
+    const litGroups = [...own, scene.screenLayout, paintLayout];
     const main = { vs: "vs", fs: "fs" };
 
     const bakeLayout = device.createBindGroupLayout({
@@ -233,7 +244,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
       prepass: pipeline(
         "ground prepass",
         prepassModule,
-        [...own, noneLayout, scene.materialLayout],
+        [...own, noneLayout, paintLayout],
         ["rgba16float", "rg16float"],
         "greater",
         { vs: "vs_prepass", fs: "fs_prepass" },
@@ -540,7 +551,12 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
   };
   const bindPainted = (pass: GPURenderPassEncoder, pipeline: GPURenderPipeline): void => {
     pass.setPipeline(pipeline);
-    pass.setBindGroup(3, scene.materialGroup);
+    pass.setBindGroup(3, paint?.group() ?? scene.materialGroup);
+  };
+
+  /** Whoever draws next expects the materials there. */
+  const release = (pass: GPURenderPassEncoder): void => {
+    if (paint) pass.setBindGroup(3, scene.materialGroup);
   };
 
   const sun: DrawerView<Float32Array<ArrayBuffer>> = {
@@ -627,6 +643,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
       bindPainted(pass, shared!.prepass);
       pass.setBindGroup(1, painted.early!);
       made.early.draw(pass);
+      release(pass);
     },
     cullLate(frame, pyramid: Pyramid) {
       if (!made) return;
@@ -643,6 +660,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
       bindPainted(pass, shared!.prepass);
       pass.setBindGroup(1, painted.late!);
       made.late.draw(pass);
+      release(pass);
     },
     opaque(pass) {
       if (!made) return;
@@ -651,6 +669,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats) {
       made.early.draw(pass);
       pass.setBindGroup(1, painted.late!);
       made.late.draw(pass);
+      release(pass);
     },
     sun,
     face,

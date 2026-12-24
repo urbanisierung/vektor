@@ -15,8 +15,9 @@ import { BatchFlag } from "./geometry";
 import { type createScene } from "./scene";
 import { type Sky } from "./sky";
 import shader from "./sun.wgsl?raw";
+import { createSunCity, type SunCity } from "./suncity";
 import { createSunLand, type SunLand } from "./sunland";
-import { createTurns, extent, sliceSphere, snap, sunBasis } from "./sunplan";
+import { createTurns, extent, sliceSphere, snap, STRIPS, sunBasis } from "./sunplan";
 import vertexShader from "./vertex.wgsl?raw";
 
 /** View distance where each cascade but the last ends, map size, filter and blocker search taps. */
@@ -36,6 +37,16 @@ const WIDE = {
   high: { ends: [9, 32], around: [110, 350], every: [4, 12], size: 2048 },
   ultra: { ends: [9, 32], around: [120, 400], every: [4, 12], size: 3072 },
 } as const;
+/** The same for a flight: the aircraft itself, then the city below it; beyond that suncity.ts. */
+const FLIGHT = {
+  low: { ends: [26], around: [260, 1200], every: [4, 40], size: 1024 },
+  medium: { ends: [26], around: [130, 430, 1300], every: [2, 8, 40], size: 1536 },
+  high: { ends: [26], around: [130, 430, 1300], every: [2, 8, 40], size: 2048 },
+  ultra: { ends: [26], around: [130, 430, 1300], every: [2, 8, 40], size: 3072 },
+} as const;
+/** In a flight the maps lie around a point at most this high, and by this part of their reach ahead. */
+const FLIGHT_HEIGHT = 60;
+const AHEAD = 0.4;
 const FORMAT = "depth16unorm";
 const GLASS_FORMAT = "rgba16float";
 /** Room around the static scene for what moves in it, metres. */
@@ -46,6 +57,13 @@ const FARTHEST = 90;
 const FAR_AWAY = [0, 1e6, 0] as const;
 const VIEW_FLOATS = 12;
 const CASTS = BatchFlag.visible | BatchFlag.castsShadow;
+
+interface Wide {
+  ends: readonly number[];
+  around: readonly number[];
+  every: readonly number[];
+  size: number;
+}
 
 export function createSun(
   ctx: EngineContext,
@@ -58,10 +76,10 @@ export function createSun(
 ) {
   const { device } = ctx;
   const tier = TIERS[ctx.quality.tier];
-  const wideTier = WIDE[ctx.quality.tier];
-  const reaches: readonly number[] = wideTier.around;
+  let wideTier: Wide = WIDE[ctx.quality.tier];
+  let reaches: readonly number[] = wideTier.around;
   // Of the maps that exist.
-  let wide: { ground: Ground; shade: SunLand } | undefined;
+  let wide: { ground: Ground; shade?: SunLand; city?: SunCity } | undefined;
   let cascades = tier.ends.length + 1;
   let size: number = tier.size;
   const { environment } = ctx;
@@ -71,15 +89,18 @@ export function createSun(
   const box = new Float32Array(6);
   const extents = new Float32Array(6); // of the scene: right, up, towards the sun
   const forward = new Float32Array(3);
+  let viewLength = 1;
   const drawnFor = new Float32Array(3); // the sun's direction in the maps
   const viewProj = mat4();
-  const turns = createTurns(wideTier.every);
+  let turns = createTurns(wideTier.every);
+  const focus = new Float32Array(3); // the middle of the maps around the camera
   let on = false;
   let aspect = 1;
   let builtBounds = -1; // the static version in `box`
   let maps: ReturnType<typeof create> | undefined;
   let glass: ReturnType<typeof createGlass> | undefined;
   let above: ReturnType<typeof createView> | undefined; // straight down on everything
+  let squares: ReturnType<typeof createView>[] = []; // the same for the squares of suncity.ts
   let stacked = -1; // the static version in it
   let clouded = -1; // the clouds in the land's shade
 
@@ -258,6 +279,9 @@ export function createSun(
     { desc, buffer, group, list, values }: ReturnType<typeof createView>,
     at: number,
     eye: ArrayLike<number> = camera.position,
+    /** Rows of the target to draw into, default all. */
+    from = 0,
+    rows = 0,
   ): void => {
     device.queue.writeBuffer(buffer, 0, values);
     for (let c = 0; c < 4; c++) {
@@ -274,6 +298,7 @@ export function createSun(
     for (const d of scene.drawers) if (casts(d)) d.sun?.cull(frame.encoder, at, values, eye);
     Object.assign(desc, frame.timestamps(desc.label!));
     const pass = frame.encoder.beginRenderPass(desc);
+    if (rows > 0) pass.setViewport(0, from, wide!.city!.top, rows, 0, 1);
     pass.setPipeline(maps!.pipeline);
     pass.setBindGroup(0, none);
     pass.setBindGroup(2, group);
@@ -301,20 +326,26 @@ export function createSun(
   };
 
   /** The outer maps, at most one per frame unless the camera has jumped, and the land's shade. */
-  const drawWide = (frame: Frame, shade: SunLand, moved: boolean): void => {
-    turns.next(camera.position, moved, reaches);
+  const drawWide = (frame: Frame, moved: boolean): void => {
+    const { shade, city } = wide!;
+    focus.set(camera.position);
+    if (city) focus[1] = Math.min(focus[1]!, FLIGHT_HEIGHT);
+    if (on) turns.next(focus, moved, reaches);
+    else turns.reset();
     const first = wideTier.ends.length;
     for (let i = 0; i < reaches.length; i++) {
-      if (!turns.due[i]) continue;
+      if (!on || !turns.due[i]) continue;
       const half = reaches[i]! * (1 + 8 / size);
       const texel = (2 * half) / size;
       let x = 0;
       let y = 0;
       let z = 0;
+      const ahead = city ? AHEAD * reaches[i]! : 0;
       for (let c = 0; c < 3; c++) {
-        x += camera.position[c]! * basis[c]!;
-        y += camera.position[c]! * basis[3 + c]!;
-        z += camera.position[c]! * basis[6 + c]!;
+        const at = focus[c]! + (c === 1 ? 0 : (ahead * forward[c]!) / viewLength);
+        x += at * basis[c]!;
+        y += at * basis[3 + c]!;
+        z += at * basis[6 + c]!;
       }
       // Level ground runs deeper into the map the lower the sun stands.
       const [sx, sy, sz] = environment.sun.direction;
@@ -322,6 +353,26 @@ export function createSun(
       place(first + i, snap(x, texel), snap(y, texel), half, half, z - below, below + half);
       drawCascade(frame, first + i, false);
     }
+    if (city) {
+      city.plan(camera.position, scene.boundsVersion);
+      for (let i = 0; i < city.squares.length; i++) {
+        const square = city.squares[i]!;
+        const { from, count } = square.strips;
+        if (count === 0) continue;
+        const view = (squares[i] ??= createView(
+          square.picture,
+          `sun square ${i}`,
+          `city above ${i}`,
+        ));
+        city.rows(view.values, square);
+        view.desc.depthStencilAttachment!.depthLoadOp = from === 0 ? "clear" : "load";
+        const strip = city.top / STRIPS;
+        drawView(frame, view, cascades + i, FAR_AWAY, from * strip, count * strip);
+      }
+      city.record(frame, environment.sun.direction);
+      return;
+    }
+    if (!shade) return;
     const restack = stacked !== scene.boundsVersion;
     if (restack) {
       stacked = scene.boundsVersion;
@@ -344,12 +395,14 @@ export function createSun(
   const dropMaps = (): void => {
     maps?.texture.destroy();
     glass?.texture.destroy();
-    for (const c of [...(maps?.cascades ?? []), ...(above ? [above] : [])]) {
+    for (const c of [...(maps?.cascades ?? []), ...(above ? [above] : []), ...squares]) {
       c.buffer.destroy();
       c.list.destroy();
     }
     for (const c of glass?.cascades ?? []) c.list.destroy();
-    wide?.shade.destroy();
+    wide?.shade?.destroy();
+    wide?.city?.destroy();
+    squares = [];
     maps = undefined;
     glass = undefined;
     above = undefined;
@@ -365,7 +418,8 @@ export function createSun(
     passes: {
       // After the scene's `simulate`: the geometry is this frame's.
       shadow(frame) {
-        if (!on) return;
+        // A flight needs heights and openness by night too.
+        if (!on && !wide?.city) return;
         const { geometry } = scene;
         const { sun } = environment;
         let moved = false;
@@ -394,12 +448,14 @@ export function createSun(
           length += forward[c]! ** 2;
         }
         length = Math.sqrt(length) || 1;
+        viewLength = length;
         const tan = Math.tan(camera.fov / 2);
         const k2 = tan * tan * (1 + aspect * aspect);
         const glazed = geometry.glazed && glass !== undefined;
         words[Day.glass] = glazed ? 1 : 0;
         const ends = wide ? wideTier.ends : tier.ends;
-        for (let i = 0; i < ends.length; i++) {
+        const count = on ? ends.length : 0;
+        for (let i = 0; i < count; i++) {
           const near = i === 0 ? camera.near : ends[i - 1]!;
           const { distance, radius } = sliceSphere(near, ends[i]!, k2);
           // A texel spare on each side makes up for the snapping, and a few for the blend.
@@ -419,7 +475,7 @@ export function createSun(
           drawCascade(frame, i, glazed);
         }
         if (wide) {
-          drawWide(frame, wide.shade, moved);
+          drawWide(frame, moved);
           return;
         }
         if (moved || (frame.index & 1) === 0) {
@@ -447,21 +503,32 @@ export function createSun(
 
   return {
     feature,
+    /** In a flight, once there are maps. */
+    get city(): SunCity | undefined {
+      return wide?.city;
+    },
     /** Before the frame's bind groups are taken. */
     prepare(): void {
       const { sun } = environment;
       on = sun.color[0] > 0 || sun.color[1] > 0 || sun.color[2] > 0;
       data[Day.sunOn] = on ? 1 : 0;
-      if (!on) return;
+      if (!on && !environment.air) return;
       const ground = land();
       if (maps && ground?.heights !== wide?.ground.heights) dropMaps();
       if (!maps) {
+        const { air } = environment;
+        wideTier = (air ? FLIGHT : WIDE)[ctx.quality.tier];
+        reaches = wideTier.around;
+        turns = createTurns(wideTier.every);
+        data[Day.nearSize] = 0;
         cascades = ground ? wideTier.ends.length + reaches.length : tier.ends.length + 1;
         size = ground ? wideTier.size : tier.size;
         data[Day.landSize] = 0;
         if (ground) {
-          wide = { ground, shade: createSunLand(ctx, daylight, ground, sky) };
-          daylight.set("glass", wide.shade.map);
+          wide = air
+            ? { ground, city: createSunCity(ctx, daylight, ground) }
+            : { ground, shade: createSunLand(ctx, daylight, ground, sky) };
+          daylight.set("glass", (wide.city ?? wide.shade!).map);
           stacked = -1;
           turns.reset();
         }

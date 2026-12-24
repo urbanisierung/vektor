@@ -128,3 +128,66 @@ export function createTurns(every: readonly number[]) {
   };
   return self;
 }
+
+/** How many parts a picture from above is drawn in, one per frame. */
+export const STRIPS = 8;
+
+/**
+ * When to draw a picture from above again, and which strips of it now. All at once the first time and when the camera
+ * was placed elsewhere, else a strip per frame. `stray`: metres the centre may move, `gap`: least frames between two.
+ */
+export function createStrips(stray: number, gap: number) {
+  let first = true;
+  let drawing = -1; // the next strip
+  let drawn = -1; // the version in the picture
+  let version = -1; // the one being drawn
+  let waited = 0;
+  const self = {
+    /** Centre of the picture that is being drawn or was drawn last. */
+    x: 0,
+    z: 0,
+    /** Strips to draw in this frame: the first, and how many. */
+    from: 0,
+    count: 0,
+    /** The picture is whole after this frame's strips. */
+    finished: false,
+    /** Frames since then, for work that takes `STRIPS` of them; -1 when done, `STRIPS`: do all of it now. */
+    after: -1,
+    next(x: number, z: number, wanted: number): void {
+      self.count = 0;
+      self.finished = false;
+      if (self.after >= 0) self.after = self.after >= STRIPS - 1 ? -1 : self.after + 1;
+      waited++;
+      const moved = Math.max(Math.abs(x - self.x), Math.abs(z - self.z));
+      if (first || moved > 4 * stray) {
+        first = false;
+        self.x = x;
+        self.z = z;
+        self.from = 0;
+        self.count = STRIPS;
+        self.finished = true;
+        self.after = STRIPS;
+        drawn = wanted;
+        drawing = -1;
+        waited = 0;
+        return;
+      }
+      if (drawing < 0 && self.after < 0 && waited >= gap && (wanted !== drawn || moved > stray)) {
+        self.x = x;
+        self.z = z;
+        version = wanted;
+        drawing = 0;
+      }
+      if (drawing < 0) return;
+      self.from = drawing;
+      self.count = 1;
+      if (++drawing < STRIPS) return;
+      drawing = -1;
+      drawn = version;
+      waited = 0;
+      self.finished = true;
+      self.after = 0;
+    },
+  };
+  return self;
+}

@@ -82,3 +82,11 @@ test("Longshadow is played alone, from its own folder", () => {
   expect(soloOnly("longshadow")).toBe(true);
   expect(soloOnly("tag")).toBe(false);
 });
+
+test("Hudson is played alone, from its own folder", () => {
+  expect(pageUrl("/", "hudson")).toBe("/hudson/");
+  expect(gameUrl("/x", "solo", "?tier=low", "", "hudson")).toBe(
+    "/x/hudson/play/index.html?tier=low&offline=",
+  );
+  expect(soloOnly("hudson")).toBe(true);
+});
