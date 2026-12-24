@@ -1,9 +1,14 @@
 ---
 import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
 import Deck from "../../components/Deck.astro";
 import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import bridges from "../../stills/hudson-bridges.webp";
 import hero from "../../stills/hudson-hero.webp";
+import night from "../../stills/hudson-night.webp";
+import wasp from "../../stills/hudson-wasp.webp";
 
 const flying: [string, string[], string][] = [
   ["Steer", ["Arrows", "W", "A", "S", "D"], "Left stick"],
@@ -71,6 +76,22 @@ const questions: Question[] = [
       <p><b>Errands.</b> A photograph at sunset, a parcel to a pier.</p>
       <p><b>Evening tour.</b> Sit back while it flies itself.</p>
       <p><b>Weather.</b> Any hour, clear or cloudy, fog, rain or snow.</p>
+    </div>
+  </Deck>
+  <Deck level={7} id="views" title="From up there">
+    <div class="views">
+      <figure>
+        <Picture src={wasp} alt="Out of the helicopter's cabin down the Hudson: a rubber duck on the panel, New Jersey below, Manhattan on the left" {...wide} />
+        <figcaption>From the seat of the Wasp. The duck comes along.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={bridges} alt="The East River with its bridges in the afternoon, Manhattan on the left and Brooklyn on the right" {...wide} />
+        <figcaption>The East River: every building stands where it stands.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={night} alt="Midtown Manhattan by night, lit windows as far as you can see" {...wide} />
+        <figcaption>Midtown by night.</figcaption>
+      </figure>
     </div>
   </Deck>
   <Fragment slot="footer">

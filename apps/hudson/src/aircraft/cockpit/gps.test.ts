@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Area, COVER_SIDE, HALF } from "@vektor/newyork";
-import { coverAt, drawMap, halve, MAP_COLOURS, MAP_HEIGHT, MAP_WIDTH, OWN } from "./gps";
+import { coverAt, createMap, drawMap, halve, MAP_COLOURS, MAP_HEIGHT, MAP_WIDTH, OWN } from "./gps";
 
 /** Water east of x = 0, park north of z = 0 on the west side, town elsewhere. */
 function land(): Uint8Array {
@@ -53,4 +53,30 @@ describe("moving map", () => {
     halve(new Uint8Array([0, 0, 0, 255, 100, 0, 0, 255, 0, 40, 0, 255, 0, 0, 8, 255]), 2, 2, small);
     expect([...small]).toEqual([25, 10, 2, 255]);
   });
+});
+
+/** Mip and width of each write into a texture `width` pixels wide. */
+const written = (width: number): [number | undefined, number][] => {
+  const calls: [number | undefined, number][] = [];
+  const queue = {
+    writeTexture: (to: GPUTexelCopyTextureInfo, _: unknown, __: unknown, size: number[]) =>
+      calls.push([to.mipLevel, size[0]!]),
+  } as unknown as GPUQueue;
+  createMap(queue, { width } as GPUTexture, 0, land()).update(1, 0, 0, 0);
+  return calls;
+};
+
+it("fills the same part of a texture with half the pixels", () => {
+  expect(written(1024)).toEqual([
+    [0, 256],
+    [1, 128],
+    [2, 64],
+    [3, 32],
+  ]);
+  expect(written(512)).toEqual([
+    [0, 128],
+    [1, 64],
+    [2, 32],
+    [3, 16],
+  ]);
 });

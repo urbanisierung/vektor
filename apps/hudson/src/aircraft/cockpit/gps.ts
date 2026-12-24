@@ -9,6 +9,8 @@ export const OWN = [128, 128] as const;
 const SCALE = 14;
 const RING = 1000;
 const LEVELS = 4;
+/** Side of the texture that `MAP_WIDTH` counts in; a smaller one gets the map from a later level on. */
+const FULL = 1024;
 
 /** sRGB, in the order of `Area`. */
 export const MAP_COLOURS: readonly (readonly number[])[] = [
@@ -116,12 +118,13 @@ export function halve(from: Uint8Array, width: number, height: number, to: Uint8
 
 /** Writes the map into `layer` of `texture` four times a second. All buffers are made here. */
 export function createMap(queue: GPUQueue, texture: GPUTexture, layer: number, cover: Uint8Array) {
-  const levels = Array.from({ length: LEVELS }, (_, i) => {
+  const skip = Math.max(0, Math.round(Math.log2(FULL / texture.width)));
+  const levels = Array.from({ length: LEVELS + skip }, (_, i) => {
     const width = MAP_WIDTH >> i;
     const height = MAP_HEIGHT >> i;
     return {
       pixels: new Uint8Array(width * height * 4),
-      to: { texture, mipLevel: i, origin: [0, 0, layer] as [number, number, number] },
+      to: { texture, mipLevel: i - skip, origin: [0, 0, layer] as [number, number, number] },
       layout: { bytesPerRow: width * 4 },
       size: [width, height] as [number, number],
     };
@@ -143,13 +146,13 @@ export function createMap(queue: GPUQueue, texture: GPUTexture, layer: number, c
         count = Math.min(120, count + 1);
       }
       drawMap(levels[0]!.pixels, cover, x, z, heading, trail, count);
-      for (let i = 0; i < LEVELS; i++) {
+      for (let i = 0; i < levels.length; i++) {
         const level = levels[i]!;
         if (i > 0) {
           const above = levels[i - 1]!;
           halve(above.pixels, above.size[0], above.size[1], level.pixels);
         }
-        queue.writeTexture(level.to, level.pixels, level.layout, level.size);
+        if (i >= skip) queue.writeTexture(level.to, level.pixels, level.layout, level.size);
       }
     },
   };

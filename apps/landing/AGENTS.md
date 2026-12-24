@@ -30,7 +30,7 @@ needs to `dist/`, the game included.
 - Stills: `src/stills/*.webp`, taken with the client's `shot` script at 16:9 and saved as WebP; the
   build makes the sizes. Hero: `shot=x&eye=-16.6,1.15,-1.6&at=-18.3,0.8,3.8&throttle=0&steer=0&ticks=30`.
   Hide `#hud` first.
-  `tag-*`, `heist-*` and `longshadow-*` come from those games' `shot` scripts (`hudson-hero`: `shot=harbour&tier=medium&hud=0`); replace under the same names and check
+  `tag-*`, `heist-*` and `longshadow-*` come from those games' `shot` scripts (`hudson-hero`: `shot=harbour&tier=medium&hud=0`; `-wasp`: `shot=own&start=1&aircraft=2&view=cockpit`, `-bridges`: `hour=16`, `-night`: `shot=midtown&hour=20`); replace under the same names and check
   the alt texts.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in
   `packages/hosting`.

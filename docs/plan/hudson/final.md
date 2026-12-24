@@ -13,3 +13,10 @@ After all others. This session's branch becomes the one pull request into `main`
 Known when this session starts (2026-12-24 00:30 UTC): Longshadow is joined up to 2883904, the play script passes (19 checks; it does not yet
 land, nor fly each aircraft through every task), the night is too dark as a whole, medium clouds show coarse blocks, far bridges are too white.
 The cockpits of Heron and Wasp and the last landmarks still come: the planning thread merges them into its branch, merge that one now and then.
+
+## As it ended
+
+- Graphics memory without render targets: about 980 MB on `high`, 650 on `medium`; `low` had 570 and takes half the pixels for the surface textures since then, 194 MB less. The limit of 400 holds for `low` only.
+- Loaded until the flight starts: about 3.1 MB.
+- Never measured: milliseconds on a real card. Never compared: photographs (no way to them from the cloud).
+- `fly tasks|late|hour` and `play` are the checks in the real page.
