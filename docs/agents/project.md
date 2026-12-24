@@ -53,3 +53,5 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   Long flights in the page, faster than time: `pnpm --filter @vektor/hudson fly tasks|late|hour`. After a change to flight, tasks or
   the map also `cargo test --release -p hudson`: it flies every task, and the bridge run in 32 winds.
   In CI these tests run in `.github/workflows/hudson.yml`, not in `ci.yml`: with `CI` set they are skipped unless `HUDSON` is set, too.
+- Wayleave, the city builder (`crates/wayleave`, `packages/wayleave-wasm`, `apps/wayleave`): plan, commands and contracts in `docs/plan/wayleave/README.md`. Every command has a preview through the same code
+  (`City::plan`). In CI its tests run in `.github/workflows/wayleave.yml`, not in `ci.yml`: with `CI` set they are skipped unless `WAYLEAVE` is set, too.

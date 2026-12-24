@@ -12,7 +12,7 @@
     "lint": "vp lint && cargo clippy -p wayleave-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
     "format:check": "vp fmt --check && cargo fmt -p wayleave-wasm --check",
     "typecheck": "tsc --noEmit",
-    "test": "vp test run"
+    "test": "if [ -n \"$CI\" ] && [ -z \"$WAYLEAVE\" ]; then echo in .github/workflows/wayleave.yml; else vp test run; fi"
   },
   "dependencies": {
     "@vektor/shell": "workspace:*",

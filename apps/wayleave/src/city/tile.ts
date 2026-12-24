@@ -56,9 +56,9 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
     const box = (a: number, b: number, w: number, d: number): number[] =>
       [
         [a - w, b - d],
-        [a + w, b - d],
-        [a + w, b + d],
         [a - w, b + d],
+        [a + w, b + d],
+        [a + w, b - d],
       ].flatMap(([u, v]) => [step(x - bz * u! + bx * v! - x0), step(z + bx * u! + bz * v! - z0)]);
     const lot = (kind: number) => areas.push({ ring: box(0, 0, wide / 2, deep / 2), kind });
     const house = (ring: number[], kind: number, height: number, more: Partial<House> = {}) =>
