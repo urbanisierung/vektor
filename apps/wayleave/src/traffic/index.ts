@@ -32,6 +32,7 @@ import {
   roadRecords,
   type Spine,
   spineOf,
+  strollers,
   type State,
 } from "./records";
 import { buildShapes } from "./shapes";
@@ -277,7 +278,15 @@ export function createTraffic(
     const busy = people ? Math.min(0.12 + people / 1400, 0.72) : 0;
     for (const [id, road] of roads)
       if (road.chunk === chunk)
-        roadRecords(out, road.spine, road.state, busy, height, !near.has(id));
+        roadRecords(
+          out,
+          road.spine,
+          road.state,
+          busy,
+          height,
+          !near.has(id),
+          strollers(people, slice),
+        );
     for (const [x, z, waiting] of stops.get(chunk) ?? []) {
       const place = beside(x, z);
       if (!place) continue;
