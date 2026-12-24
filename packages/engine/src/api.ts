@@ -365,7 +365,8 @@ export interface StreetTileDesc {
   /**
    * Straight pieces, 6 words: from, to; metres / 8 from the start of its stretch to `from` | length of the stretch << 16;
    * width in quarter metres | kind << 8 | setback at the start << 16 | at the end << 24 (quarter metres, half the
-   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0. A stretch runs from junction to junction.
+   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0, or with `StreetFlag.europe` the game's kind of road + 1 and what waits at the ends
+   * (`Extra` of packages/newyork). A stretch runs from junction to junction.
    * First the paths (footways, pedestrian streets, tracks of railways), then everything for cars and aircraft.
    */
   roads: Uint32Array<ArrayBuffer>;
@@ -387,7 +388,7 @@ export interface StreetTileDesc {
   /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
   roofs: Uint32Array<ArrayBuffer>;
 }
-export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4 } as const;
+export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4, europe: 8 } as const;
 export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
 export interface StreetTile {
   remove(): void;

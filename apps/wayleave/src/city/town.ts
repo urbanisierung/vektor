@@ -54,7 +54,15 @@ export function createTown({ engine, city }: Setup): Part & { settle(): Promise<
       buildings.set(list, at);
       at += list.length;
     }
-    const message: Order = { id, column, row, buildings, roads: city.laid().roads.words.slice() };
+    const laid = city.laid();
+    const message: Order = {
+      id,
+      column,
+      row,
+      buildings,
+      roads: laid.roads.words.slice(),
+      nodes: laid.nodes.words.slice(),
+    };
     tiles[id]!.seen = seen;
     tiles[id]!.busy = true;
     work.busy++;

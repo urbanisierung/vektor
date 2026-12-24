@@ -57,6 +57,29 @@ struct Coat {
   rough: f32,
 }
 
+// A bridge of a European town: all paint white.
+fn europe_top(p: vec2f, u: f32, v: f32, half: f32, kind: u32, t: vec3f) -> Coat {
+  var c = vec3f(0.99, 0.995, 1.0) * 0.07 * (0.8 + 0.3 * grains(p, 27.0, t.z) + 0.16 * grains(p, 2.1, t.z));
+  let a = abs(v);
+  var white = 0.0;
+  if kind < 3u && half > 5.0 {
+    white = within(a, 1.35, 1.55, t.y) + within(a, half - 2.5, half - 2.2, t.y)
+      + within(a, 4.8, 4.95, t.y) * lines(u, 18.0, 6.0, t.x);
+    c = mix(c, vec3f(0.3, 0.3, 0.31), within(a, -1.0, 1.1, t.y));
+  } else if kind < 3u {
+    white = within(a, half - 0.55, half - 0.35, t.y);
+  } else if kind <= 6u && half > 7.0 {
+    white = within(a, 0.09, 0.2, t.y) + within(a, half * 0.5 - 0.06, half * 0.5 + 0.06, t.y) * lines(u, 9.0, 3.0, t.x);
+  } else if kind <= 6u && half > 3.25 {
+    white = within(a, -1.0, 0.06, t.y) * lines(u, 9.0, 3.0, t.x);
+  }
+  if kind < 8u {
+    c = mix(c, c * 1.8, within(a, half - 0.3, half, t.y));
+  }
+  c = mix(c, WHITE, saturate(white) * (0.6 + 0.4 * grains(p, 1.1, t.z)));
+  return Coat(c, 0.88);
+}
+
 fn asphalt_top(p: vec2f, u: f32, v: f32, half: f32, kind: u32, t: vec3f) -> Coat {
   // As the ground's, so that ramps go over into the street.
   let block = noise(p / 97.0 + 40.0);
@@ -121,7 +144,8 @@ fn steel(p: vec3f, u: f32, dy: f32, part: u32, t: vec3f) -> Coat {
 fn surface(in: Varying) -> Surface {
   let kind = in.look & 0xffu;
   let width = f32((in.look >> 8u) & 0xffu) * 0.25;
-  let part = (in.look >> 16u) & 0xfu;
+  let part = (in.look >> 16u) & 0x7u;
+  let europe = (in.look & 0x80000u) != 0u;
   let u = in.object.x;
   let v = in.object.y;
   let dy = in.object.z;
@@ -134,7 +158,9 @@ fn surface(in: Varying) -> Surface {
   let rail = kind == RAIL;
   material = materials[0];
   var coat: Coat;
-  if part == DECK && top && !rail {
+  if part == DECK && top && !rail && europe {
+    coat = europe_top(in.world.xz, u, v, width * 0.5, kind, t);
+  } else if part == DECK && top && !rail {
     coat = asphalt_top(in.world.xz, u, v, width * 0.5, kind, t);
   } else if part == DECK && top {
     // Sleepers over the dark of the open structure, two rails.

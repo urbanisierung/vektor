@@ -2,11 +2,13 @@
  * What the sim says about a square of the city, as a `Tile` of packages/newyork: outlines, roads and areas. The makers of
  * New York's blocks and streets then do the rest. A first version: every building is a box with a roof.
  */
-import { Area, Building as Look, type Tile, TILE, UNIT } from "@vektor/newyork";
+import { Area, Building as Look, Extra, type Tile, TILE, UNIT } from "@vektor/newyork";
 import {
   Building,
   Form,
   ITEMS,
+  Junction,
+  LaidNode,
   LaidRoad,
   PLOT,
   ROAD_WIDTHS,
@@ -23,6 +25,8 @@ export interface Order {
   row: number;
   /** `LaidRoad`s. */
   roads: Uint32Array<ArrayBuffer>;
+  /** `LaidNode`s. */
+  nodes: Uint32Array<ArrayBuffer>;
   buildings: Uint32Array<ArrayBuffer>;
 }
 
@@ -34,6 +38,98 @@ const KINDS = [6, 4, 1, 6, 6, 3, 6, 9, 10, 6, 2] as const;
 
 const step = (v: number) => Math.round(v * UNIT);
 
+interface Arm {
+  id: number;
+  kind: number;
+  /** The road begins at the node. */
+  start: boolean;
+  ring: boolean;
+  /** Out of the node. */
+  x: number;
+  z: number;
+}
+
+const fast = (kind: number) => kind === RoadKind.highway || kind === RoadKind.ramp;
+
+/**
+ * What `Extra` says about the ends of each road: who waits there, which sides a road leaves on, and how far the marks
+ * stay away. By road id; the start's bits and the end's.
+ */
+function atNodes(roads: Uint32Array, nodes: Uint32Array): Map<number, [number, number]> {
+  const f = new Float32Array(roads.buffer, roads.byteOffset, roads.length);
+  const arms = new Map<number, Arm[]>();
+  for (let at = 0; at < roads.length; at += LaidRoad.words) {
+    const look = roads[at + LaidRoad.look]!;
+    const kind = look & 0xff;
+    if (((look >> 8) & 0xff) === Form.tunnel) continue;
+    if (kind === RoadKind.path || kind === RoadKind.railway) continue;
+    const c = at + LaidRoad.curveF;
+    for (const [end, p] of [
+      [LaidRoad.from, 0],
+      [LaidRoad.to, 4],
+    ] as const) {
+      const [dx, dz] = [f[c + 2]! - f[c + p]!, f[c + 3]! - f[c + p + 1]!];
+      const n = Math.hypot(dx, dz) || 1;
+      const node = roads[at + end]!;
+      let list = arms.get(node);
+      if (!list) arms.set(node, (list = []));
+      list.push({
+        id: roads[at + LaidRoad.id]!,
+        kind,
+        start: p === 0,
+        ring: look >>> 24 !== 0,
+        x: dx / n,
+        z: dz / n,
+      });
+    }
+  }
+  const out = new Map<number, [number, number]>();
+  for (let at = 0; at < nodes.length; at += LaidNode.words) {
+    const junction = nodes[at + LaidNode.look]! & 0xff;
+    const list = arms.get(nodes[at + LaidNode.id]!);
+    if (!list || list.length < 3) continue;
+    if (junction === Junction.end || junction === Junction.bend || junction === Junction.merge)
+      continue;
+    const first = [nodes[at + LaidNode.first]!, nodes[at + LaidNode.first + 1]!];
+    for (const arm of list) {
+      if (fast(arm.kind)) continue;
+      const atStart = arm.start;
+      const ring = arm.ring;
+      // Right of the way along the road's points.
+      const sign = atStart ? 1 : -1;
+      let [across, any, left, right] = [0, 0, false, false];
+      for (const other of list) {
+        if (other === arm || fast(other.kind)) continue;
+        const half = ROAD_WIDTHS[other.kind]! / 2;
+        any = Math.max(any, half);
+        if (Math.abs(arm.x * other.z - arm.z * other.x) > 0.42) across = Math.max(across, half);
+        const side = sign * (arm.x * other.z - arm.z * other.x);
+        right ||= side > 0.35;
+        left ||= side < -0.35;
+      }
+      let code = 0;
+      if (junction === Junction.lights || junction === Junction.stop) code = 2;
+      else if (junction === Junction.round) code = ring ? 0 : 3;
+      else if (junction === Junction.major) code = first.includes(arm.id) ? 0 : 1;
+      // Who leaves a one-way road's start waits for nothing.
+      if (atStart && arm.kind === RoadKind.oneWay) code = 0;
+      const back = Math.min(127, Math.round((across || any) * 2));
+      let bits = out.get(arm.id);
+      if (!bits) out.set(arm.id, (bits = [0, 0]));
+      bits[atStart ? 0 : 1] = atStart
+        ? (code << Extra.start) |
+          (left ? Extra.startLeft : 0) |
+          (right ? Extra.startRight : 0) |
+          (back << Extra.startBack)
+        : (code << Extra.end) |
+          (left ? Extra.endLeft : 0) |
+          (right ? Extra.endRight : 0) |
+          (back << Extra.endBack);
+    }
+  }
+  return out;
+}
+
 interface House {
   ring: number[];
   top: number;
@@ -43,7 +139,7 @@ interface House {
   floors: number;
 }
 
-export function makeTile({ column, row, roads, buildings }: Order): Tile {
+export function makeTile({ column, row, roads, nodes, buildings }: Order): Tile {
   const x0 = column * TILE - WORLD;
   const z0 = row * TILE - WORLD;
   const f = new Float32Array(roads.buffer);
@@ -143,12 +239,16 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
     kind: number;
     width: number;
     way: number;
+    extra: number;
   }[] = [];
+  const waits = atNodes(roads, nodes);
   for (let at = 0; at < roads.length; at += LaidRoad.words) {
     const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
     const y = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
-    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 12));
     const look = roads[at + LaidRoad.look]!;
+    // A roundabout is small: finer, so that it looks round.
+    const long = look >>> 24 ? 3 : 12;
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / long));
     const [kind, form] = [look & 0xff, (look >> 8) & 0xff];
     if (form === Form.tunnel) continue;
     const high = (t: number): number => {
@@ -173,11 +273,14 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
             kind: KINDS[kind]!,
             width: ROAD_WIDTHS[kind]! * 4,
             way: Number(kind === RoadKind.oneWay || kind === RoadKind.ramp),
+            extra: (kind + 1) | (look >>> 24 ? Extra.ring : 0),
           };
+          if (i === 1) open.extra |= waits.get(roads[at + LaidRoad.id]!)?.[0] ?? 0;
           lines.push(open);
         }
         open.points.push(step(x - x0), step(z - z0));
         open.heights.push(high(t));
+        if (i === parts) open.extra |= waits.get(roads[at + LaidRoad.id]!)?.[1] ?? 0;
       } else open = null;
       [px, pz] = [x, z];
     }
@@ -212,6 +315,7 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
       way: Uint8Array.from(lines, (l) => l.way),
       height: Int16Array.from(lines.flatMap((l) => l.heights)),
       bridge: new Uint8Array(lines.length),
+      extra: Uint32Array.from(lines, (l) => l.extra >>> 0),
     },
     areas: {
       rings: new Uint16Array(areas.length).fill(1),

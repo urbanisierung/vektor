@@ -34,6 +34,24 @@ export const Area = {
   farm: 18,
   heath: 19,
 } as const;
+/**
+ * `Tile.roads.extra`, of streets to be marked as in Europe: the game's kind of road + 1 in the low byte, then what
+ * waits at the start and at the end (0 nothing, 1 give way, 2 stop line, 3 roundabout ahead), and which sides there
+ * have a road that leaves (seen along the points). `startBack` and `endBack`: half metres to keep clear of the node,
+ * 7 bits each; the painter does not get those.
+ */
+export const Extra = {
+  kind: 0xff,
+  start: 8,
+  end: 10,
+  ring: 1 << 12,
+  startLeft: 1 << 13,
+  startRight: 1 << 14,
+  endLeft: 1 << 15,
+  endRight: 1 << 16,
+  startBack: 17,
+  endBack: 24,
+} as const;
 /** What a building looks like; guessed from its use, size and height. */
 export const Building = {
   house: 0,
@@ -103,6 +121,8 @@ export interface Tile {
     height: Int16Array;
     /** Not 0: on the bridge with this `id` in landmarks.json. If it is in `MODELLED` the model draws the road too. */
     bridge: Uint8Array;
+    /** One per road, see `Extra`. Only where the game wants streets as Europe marks them. */
+    extra?: Uint32Array;
   };
   /** In the order they are painted. */
   areas: Rings & { kind: Uint8Array };
