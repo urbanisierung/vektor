@@ -39,12 +39,84 @@ interface Swing {
   bend: number;
 }
 const SWINGS: Readonly<Record<Exclude<With, With.sole>, Swing>> = {
-  [With.inside]: { back: 0.34, high: 0.27, hang: 0.35, fast: 7, on: 0.42, up: 0.3, after: 0.17, behind: 0.24, beside: 0.16, wind: 0.45, bend: -0.1 },
-  [With.laces]: { back: 0.55, high: 0.56, hang: 1.25, fast: 14, on: 0.72, up: 0.82, after: 0.22, behind: 0.3, beside: 0.2, wind: 1, bend: -0.16 },
-  [With.under]: { back: 0.5, high: 0.45, hang: 1, fast: 11, on: 0.62, up: 0.72, after: 0.22, behind: 0.32, beside: 0.21, wind: 0.8, bend: 0.12 },
-  [With.outside]: { back: 0.3, high: 0.3, hang: 0.6, fast: 7, on: 0.35, up: 0.32, after: 0.16, behind: 0.22, beside: 0.1, wind: 0.3, bend: -0.1 },
-  [With.heel]: { back: -0.3, high: 0.25, hang: -0.1, fast: 6, on: 0.3, up: 0.34, after: 0.18, behind: -0.22, beside: 0.17, wind: 0.1, bend: -0.05 },
-  [With.poke]: { back: 0.05, high: 0.2, hang: 0, fast: 3, on: 0.14, up: 0.16, after: 0.2, behind: 0.52, beside: 0.12, wind: 0.15, bend: -0.2 },
+  [With.inside]: {
+    back: 0.34,
+    high: 0.27,
+    hang: 0.35,
+    fast: 7,
+    on: 0.42,
+    up: 0.3,
+    after: 0.17,
+    behind: 0.24,
+    beside: 0.16,
+    wind: 0.45,
+    bend: -0.1,
+  },
+  [With.laces]: {
+    back: 0.55,
+    high: 0.56,
+    hang: 1.25,
+    fast: 14,
+    on: 0.72,
+    up: 0.82,
+    after: 0.22,
+    behind: 0.3,
+    beside: 0.2,
+    wind: 1,
+    bend: -0.16,
+  },
+  [With.under]: {
+    back: 0.5,
+    high: 0.45,
+    hang: 1,
+    fast: 11,
+    on: 0.62,
+    up: 0.72,
+    after: 0.22,
+    behind: 0.32,
+    beside: 0.21,
+    wind: 0.8,
+    bend: 0.12,
+  },
+  [With.outside]: {
+    back: 0.3,
+    high: 0.3,
+    hang: 0.6,
+    fast: 7,
+    on: 0.35,
+    up: 0.32,
+    after: 0.16,
+    behind: 0.22,
+    beside: 0.1,
+    wind: 0.3,
+    bend: -0.1,
+  },
+  [With.heel]: {
+    back: -0.3,
+    high: 0.25,
+    hang: -0.1,
+    fast: 6,
+    on: 0.3,
+    up: 0.34,
+    after: 0.18,
+    behind: -0.22,
+    beside: 0.17,
+    wind: 0.1,
+    bend: -0.05,
+  },
+  [With.poke]: {
+    back: 0.05,
+    high: 0.2,
+    hang: 0,
+    fast: 3,
+    on: 0.14,
+    up: 0.16,
+    after: 0.2,
+    behind: 0.52,
+    beside: 0.12,
+    wind: 0.15,
+    bend: -0.2,
+  },
 };
 /** By `About.variant`: with power, placed with a bend, chipped. */
 const SHOTS = [With.laces, With.inside, With.under] as const;
@@ -207,7 +279,8 @@ export class Kick {
     const { me, i } = this;
     const { gait, k } = me;
     // The ball may be there sooner or later than first thought.
-    if (me.meetIn > 0 && me.meetIn < 2) this.whole = Math.max(me.since + me.meetIn, this.start + 0.02);
+    if (me.meetIn > 0 && me.meetIn < 2)
+      this.whole = Math.max(me.since + me.meetIn, this.start + 0.02);
     const { whole } = this;
     const t = me.since;
     const s = SWINGS[this.how];
@@ -246,19 +319,23 @@ export class Kick {
       // Beside the ball, toes where it will go.
       this.planted = true;
       gait.frozen = true;
-      const whole = this.whole - this.start;
-      const yaw = Math.atan2(-this.dx, -this.dz) + (this.how === With.heel ? Math.PI : 0) + ks * 0.12;
+      const time = whole - this.start;
+      const yaw =
+        Math.atan2(-this.dx, -this.dz) + (this.how === With.heel ? Math.PI : 0) + ks * 0.12;
       // In a tenth of a second nobody makes a long step.
       const f2 = gait.feet[other]!;
-      const near = Math.min(1, (11 * whole * 0.68) / Math.max(Math.hypot(sx - f2.x, sz - f2.z), 0.01));
+      const near = Math.min(
+        1,
+        (11 * time * 0.68) / Math.max(Math.hypot(sx - f2.x, sz - f2.z), 0.01),
+      );
       this.nearly = near < 1;
       gait.stepTo(
         other,
         f2.x + (sx - f2.x) * near,
         f2.z + (sz - f2.z) * near,
         yaw,
-        whole * 0.68,
-        whole * 0.32 + Math.min(after * 0.8, 0.32 / Math.max(me.speed, 1)),
+        time * 0.68,
+        time * 0.32 + Math.min(after * 0.8, 0.32 / Math.max(me.speed, 1)),
       );
     }
     if (t >= whole) {
@@ -346,20 +423,54 @@ export class Kick {
     const loose = swing * s.wind;
     pose[P.tilt + 1]! += ks * (-0.42 * wind + 0.5 * loose);
     pose[P.spine + 1]! += ks * (0.85 * wind - 0.75 * loose);
-    pose[P.spine]! += 0.2 * wind - 0.2 * loose + s.bend * window(t, start, whole, whole, whole + after + 0.2);
+    pose[P.spine]! +=
+      0.2 * wind - 0.2 * loose + s.bend * window(t, start, whole, whole, whole + after + 0.2);
     pose[P.tilt]! += 0.1 * wind + 0.12 * loose;
     const away = clamp((me.meetAt[1]! - 0.3) * 0.8, 0, 0.55);
-    pose[P.tilt + 2]! += ks * (0.1 * (wind + loose) + away * window(t, start, whole, whole + 0.05, whole + after + 0.2));
+    pose[P.tilt + 2]! +=
+      ks *
+      (0.1 * (wind + loose) + away * window(t, start, whole, whole + 0.05, whole + after + 0.2));
     pose[P.spine + 2]! += -ks * 0.05 * (wind + loose);
     // The other arm opens wide and comes across, the arm of the swinging leg goes back.
     const w = clamp(0.35 + s.wind);
     const o = 1 - i;
-    handOut(pose, k, o, window(t, start, u, u, whole + 0.04) * w, 0.6, 1.24, 0.1, 1, -0.4, 0.5, 0.35);
+    handOut(
+      pose,
+      k,
+      o,
+      window(t, start, u, u, whole + 0.04) * w,
+      0.6,
+      1.24,
+      0.1,
+      1,
+      -0.4,
+      0.5,
+      0.35,
+    );
     handOut(pose, k, o, swing * w, 0.12, 1.1, -0.4, 1, -0.5, 0.2, 0.45);
-    handOut(pose, k, i, window(t, start, u, u, whole + 0.04) * w * 0.7, 0.42, 1.0, -0.16, 1, -0.5, 0.6, 0.4);
+    handOut(
+      pose,
+      k,
+      i,
+      window(t, start, u, u, whole + 0.04) * w * 0.7,
+      0.42,
+      1.0,
+      -0.16,
+      1,
+      -0.5,
+      0.6,
+      0.4,
+    );
     handOut(pose, k, i, swing * w, 0.5, 1.02, 0.3, 0.7, 0.2, 1, 0.35);
-    pose[P.foot + i * FOOT + Foot.knee] = mix(0.05, 0.35, this.how === With.inside || this.how === With.poke ? 1 : 0);
-    me.mood[0] = Math.max(me.mood[0]!, this.hard * window(t, start, whole, whole + 0.1, whole + 0.5));
+    pose[P.foot + i * FOOT + Foot.knee] = mix(
+      0.05,
+      0.35,
+      this.how === With.inside || this.how === With.poke ? 1 : 0,
+    );
+    me.mood[0] = Math.max(
+      me.mood[0]!,
+      this.hard * window(t, start, whole, whole + 0.1, whole + 0.5),
+    );
     if (this.how === With.poke) {
       me.gait.guard = Math.max(me.gait.guard, 0.6 * window(t, 0, 0.08, whole + 0.1, whole + 0.3));
       pose[P.hips + 1]! -= 0.05 * k;
@@ -376,7 +487,10 @@ export class Kick {
       const t = this.touch[n]!;
       const to = n === i ? this.wished : 0;
       // Quick to the ball, but never at once.
-      t.w = to > t.w ? Math.min(to, t.w + dt / clamp(me.meetIn, 0.034, 0.045)) : Math.max(to, t.w - dt / 0.12);
+      t.w =
+        to > t.w
+          ? Math.min(to, t.w + dt / clamp(me.meetIn, 0.034, 0.045))
+          : Math.max(to, t.w - dt / 0.12);
       if (n === i) continue;
       // It lets go of the ball and comes along with the body.
       t.x += me.vx * dt * 0.9;
@@ -412,9 +526,9 @@ export class Kick {
       gait.haste = clamp(1 + (off * stride) / Math.max(meetIn, 0.08), 0.78, 1.3);
     }
     if (meetIn < -dt) {
-      const with_ = trap ? 0.6 : 1.05;
-      t.x += me.vx * dt * with_;
-      t.z += me.vz * dt * with_;
+      const along = trap ? 0.6 : 1.05;
+      t.x += me.vx * dt * along;
+      t.z += me.vz * dt * along;
       return i;
     }
     if (this.wished <= 0) return i;
@@ -434,7 +548,7 @@ export class Kick {
     if (trick) how = TRICKS[me.variant] ?? how;
     contact(how, at, dx, dz, ks, k, C);
     t.knee = how === With.inside ? 0.4 : 0.05;
-    if (trap && at[1]! > 0.55 * k) {
+    if (trap && at[1]! > 0.55 * k && Math.hypot(at[0]! - me.x, at[2]! - me.z) < 0.64 * k) {
       // The thigh takes it: knee under the ball, the shin hangs.
       const [x, z] = [at[0]! - me.x, at[2]! - me.z];
       const near = Math.min(1, (0.3 * k) / Math.max(Math.hypot(x, z), 0.01));

@@ -62,7 +62,8 @@ export function createBall({ engine, seen }: Stage): {
       m[8] = 2 * (x * z + y * w);
       m[9] = 2 * (y * z - x * w);
       m[10] = 1 - 2 * (x * x + y * y);
-      for (let c = 0; c < 3; c++) m[12 + c] = f[Match.pos + c]! + (carry[c]! - f[Match.pos + c]!) * carry[3]!;
+      for (let c = 0; c < 3; c++)
+        m[12 + c] = f[Match.pos + c]! + (carry[c]! - f[Match.pos + c]!) * carry[3]!;
       transforms.write(m);
     },
   };

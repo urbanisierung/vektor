@@ -1,5 +1,16 @@
 /** Shirt, shorts and hair: bones that hang from the body as pendulums do, are pulled by the wind of the run and swing over. */
-import { bone, clamp, COLUMNS, multiply, noise, PARENT, type Rig, rotate, solve, TAIL } from "@vektor/people";
+import {
+  bone,
+  clamp,
+  COLUMNS,
+  multiply,
+  noise,
+  PARENT,
+  type Rig,
+  rotate,
+  solve,
+  TAIL,
+} from "@vektor/people";
 
 const HIPS = bone("hips");
 const THIGHS = [bone("thighL"), bone("thighR")] as const;
@@ -50,7 +61,14 @@ export class Cloth {
     const [gx, gy, gz] = [v[0]!, v[1]!, v[2]!];
     const n = Math.max(1, Math.ceil(dt / 0.014));
     const h = Math.min(dt, 0.1) / n;
-    const swing = (i: number, to: number, stiff: number, damp: number, low: number, high: number): number => {
+    const swing = (
+      i: number,
+      to: number,
+      stiff: number,
+      damp: number,
+      low: number,
+      high: number,
+    ): number => {
       if (fresh) {
         now[i] = clamp(to, low, high);
         speed[i] = 0;
@@ -76,7 +94,14 @@ export class Cloth {
       rotate(v, 0, q, 0, 0, -1, 0);
       const push = Math.max(0, v[0]! * ox + v[2]! * oz) * Math.abs(oz);
       const shirt = swing(c, 0.35 * pull + flap, 260, 15, -0.12 + push * 0.35, 0.7);
-      const shorts = swing(COLUMNS + c, 0.55 * pull + flap * 1.6 + push * 0.5, 170, 12, -0.15 + push * 0.6, 1.1);
+      const shorts = swing(
+        COLUMNS + c,
+        0.55 * pull + flap * 1.6 + push * 0.5,
+        170,
+        12,
+        -0.15 + push * 0.6,
+        1.1,
+      );
       const b = HEM[c]!;
       tilt(turn, b * 4, ox, oz, shirt);
       tilt(turn, (b + 1) * 4, ox, oz, shorts - shirt);

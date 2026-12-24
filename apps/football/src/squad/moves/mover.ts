@@ -143,6 +143,8 @@ export class Mover {
   private readonly root = new Float32Array(3);
   fresh = true;
   private poleYaw = 0;
+  private owes = 0;
+  private afloat = 0;
   /** Where the match last had them face. */
   private faced = 0;
   private twirled = 1;
@@ -156,7 +158,10 @@ export class Mover {
     this.pose = this.rest.slice();
     this.before = this.rest.slice();
     this.k = rig.rest[HEAD * 3 + 1]! / 1.525;
-    this.habit = Float32Array.from({ length: 8 }, (_, i) => 0.5 + 0.5 * noise(seed * 7.31 + i * 3.7, i, 77));
+    this.habit = Float32Array.from(
+      { length: 8 },
+      (_, i) => 0.5 + 0.5 * noise(seed * 7.31 + i * 3.7, i, 77),
+    );
     const [a, b, c] = this.habit as unknown as [number, number, number];
     this.gait = new Gait(this.k, 0.095 + 0.03 * a, 0.02 + 0.04 * b, 0.94 + 0.12 * c);
     this.kick = new Kick(this);
@@ -166,16 +171,33 @@ export class Mover {
     this.nextGlance = a * 3;
   }
 
+  /** Nobody looks: stands still for a frame and makes up for it in the next. False: something happens, update. */
+  pause(seen: Seen, f: number): boolean {
+    if (
+      seen.cut ||
+      this.fresh ||
+      this.owes > 0 ||
+      this.carry[3]! > 0 ||
+      seen.floats[f + Body.meetIn]! < 0.3
+    )
+      return false;
+    this.owes = seen.dt;
+    return seen.dt > 0;
+  }
+
   /** `i`: which of the people in `seen`; `f`, `w`: where their floats and words begin. */
   update(seen: Seen, i: number, f: number, w: number): void {
-    const { floats, words, dt } = seen;
+    const { floats, words } = seen;
+    const dt = seen.dt + this.owes;
+    this.owes = 0;
     const { pose } = this;
     this.dt = dt;
     this.time += dt;
     const act = words[w + About.act]!;
     const px = floats[f]!;
     const pz = floats[f + 2]!;
-    const jumped = Math.abs(px + this.shift[0]! - this.x) + Math.abs(pz + this.shift[1]! - this.z) > 1.6;
+    const jumped =
+      Math.abs(px + this.shift[0]! - this.x) + Math.abs(pz + this.shift[1]! - this.z) > 1.6;
     if (seen.cut || jumped) this.fresh = true;
     if (this.fresh) {
       this.shift.fill(0);
@@ -206,8 +228,13 @@ export class Mover {
       this.aim[c] = floats[f + Body.aim + c]!;
     }
     // Somebody may touch the ball on its way: a foot follows, but only as fast as feet are.
-    const off = Math.hypot(to[0]! - this.meetAt[0]!, to[1]! - this.meetAt[1]!, to[2]! - this.meetAt[2]!);
-    const same = !begins && !this.fresh && by === this.part && due < 5 && due > 0 && this.meetIn <= due;
+    const off = Math.hypot(
+      to[0]! - this.meetAt[0]!,
+      to[1]! - this.meetAt[1]!,
+      to[2]! - this.meetAt[2]!,
+    );
+    const same =
+      !begins && !this.fresh && by === this.part && due < 5 && due > 0 && this.meetIn <= due;
     const go = same && off > 0 ? Math.min(1, (this.meetIn < 0.03 ? off : 22 * dt) / off) : 1;
     for (let c = 0; c < 3; c++) this.meetAt[c]! += (to[c]! - this.meetAt[c]!) * go;
     // Whoever the match turns round at once turns quickly instead.
@@ -250,7 +277,16 @@ export class Mover {
 
     gait.guard += (this.stance() - gait.guard) * (1 - Math.exp(-7 * dt));
     this.kick.steps();
-    gait.update(dt, this.x, this.z, this.yaw, this.vx, this.vz, floats[f + Body.push]!, floats[f + Body.push + 2]!);
+    gait.update(
+      dt,
+      this.x,
+      this.z,
+      this.yaw,
+      this.vx,
+      this.vz,
+      floats[f + Body.push]!,
+      floats[f + Body.push + 2]!,
+    );
     this.arms();
     idle(this);
     this.kick.write();
@@ -292,7 +328,10 @@ export class Mover {
       const e = this.hands[h * 4 + 3]!;
       const o = P.hand + h * HAND;
       for (let c = 0; c < 3; c++) pose[o + c] = mix(pose[o + c]!, this.hands[h * 4 + c]!, e);
+      // Hands lie on the grass, not in it.
+      pose[o + 1] = Math.max(pose[o + 1]!, 0.045 - lift);
     }
+    this.float(dt);
     this.standOn();
     if (!this.fresh) this.hurry();
     this.before.set(pose);
@@ -314,7 +353,8 @@ export class Mover {
         else {
           // In one hand it lies beyond the knuckles, on the fingers.
           const k1 = one ? b : a;
-          this.carry[c] = k1 + 0.6 * (k1 - this.rig.at[WRISTS[one]! * 3 + c]!) + (c === 1 ? 0.05 : 0);
+          this.carry[c] =
+            k1 + 0.6 * (k1 - this.rig.at[WRISTS[one]! * 3 + c]!) + (c === 1 ? 0.05 : 0);
         }
       }
     }
@@ -357,7 +397,12 @@ export class Mover {
     this.turn *= Math.exp(-6 * dt);
     const { shift, meetIn, part } = this;
     // A ball that is met farther away than a leg is long takes the whole body along.
-    if (meetIn > 0 && meetIn < 0.4 && (part === Part.leftFoot || part === Part.rightFoot) && this.act !== Act.dive) {
+    if (
+      meetIn > 0 &&
+      meetIn < 0.4 &&
+      (part === Part.leftFoot || part === Part.rightFoot) &&
+      this.act !== Act.dive
+    ) {
       const x = this.meetAt[0]! - px - this.vx * meetIn;
       const z = this.meetAt[2]! - pz - this.vz * meetIn;
       const far = Math.hypot(x, z);
@@ -404,7 +449,16 @@ export class Mover {
       const a = mix(hang + s * 0.4 * walk, -0.3 + s * reach, run);
       const bend = mix(0.22 + 0.14 * walk * (1 + s), 1.5 + mix(0.22, 0.42, sprint) * s, run);
       const out = 0.12 + 0.06 * habit[3]! + 0.12 * run * (1 - sprint) + 0.35 * side + 0.5 * guard;
-      swingArm(pose, k, i, 1, a + 0.35 * guard, bend + 0.7 * guard * (1 - run), out, mix(0.45, 0.95, run));
+      swingArm(
+        pose,
+        k,
+        i,
+        1,
+        a + 0.35 * guard,
+        bend + 0.7 * guard * (1 - run),
+        out,
+        mix(0.45, 0.95, run),
+      );
       const o = P.hand + i * HAND;
       pose[o + Hand.twist] = mix(0.35, 0.15, run);
     }
@@ -465,7 +519,11 @@ export class Mover {
     pose[P.eyes + 1] = this.eyeUp + this.lookUp * 0.15;
     this.blink -= dt;
     if (this.blink < 0) this.blink = 1.6 + 4.5 * Math.abs(noise(time * 4.1, 8, this.seed));
-    pose[P.lids] = Math.max(pose[P.lids]!, 0.1, ramp(0.14, 0.07, this.blink) * ramp(0, 0.05, this.blink));
+    pose[P.lids] = Math.max(
+      pose[P.lids]!,
+      0.1,
+      ramp(0.14, 0.07, this.blink) * ramp(0, 0.05, this.blink),
+    );
   }
 
   /** Weight: hips' turn and chest swing after what they are asked for, and a little over. */
@@ -501,7 +559,15 @@ export class Mover {
     v[2] = pose[P.hips + 2]!;
     const go = (from: number, to: number): void => {
       const [a, b] = [from * 3, to * 3];
-      rotate(u, 0, q, 0, rest[b]! - rest[a]!, rest[b + 1]! - rest[a + 1]!, rest[b + 2]! - rest[a + 2]!);
+      rotate(
+        u,
+        0,
+        q,
+        0,
+        rest[b]! - rest[a]!,
+        rest[b + 1]! - rest[a + 1]!,
+        rest[b + 2]! - rest[a + 2]!,
+      );
       for (let c = 0; c < 3; c++) v[c]! += u[c]!;
     };
     go(HIPS, SPINE);
@@ -512,7 +578,15 @@ export class Mover {
     multiply(q, 0, q, 0, q, 4);
     for (let i = 0; i < 2; i++) {
       const o = P.hand + i * HAND;
-      rotate(u, 0, q, 0, pose[o]!, pose[o + 1]! - rest[CHEST * 3 + 1]!, pose[o + 2]! - rest[CHEST * 3 + 2]!);
+      rotate(
+        u,
+        0,
+        q,
+        0,
+        pose[o]!,
+        pose[o + 1]! - rest[CHEST * 3 + 1]!,
+        pose[o + 2]! - rest[CHEST * 3 + 2]!,
+      );
       for (let c = 0; c < 3; c++) pose[o + c] = v[c]! + u[c]!;
       rotate(pose, o + Hand.elbow, q, 0, pose[o + 3]!, pose[o + 4]!, pose[o + 5]!);
     }
@@ -541,10 +615,27 @@ export class Mover {
       const bent = Math.hypot(bx, by, bz);
       if (bent < 0.004) continue;
       const much = 1.6 / bent;
+      // Close to the grass an elbow has to go up.
+      const low = 5 * clamp(0.42 - at[a + 1]!, 0, 0.3);
       const one = 1 / Math.max(Math.hypot(pose[o]!, pose[o + 1]!, pose[o + 2]!), 1e-4);
       pose[o] = pose[o]! * one + (c * bx - s * bz) * much;
-      pose[o + 1] = pose[o + 1]! * one + by * much;
+      pose[o + 1] = pose[o + 1]! * one + by * much + low;
       pose[o + 2] = pose[o + 2]! * one + (s * bx + c * bz) * much;
+    }
+  }
+
+  /** Whoever lies does so on the grass, not in it: as far as knees, hips or chest were below, the body comes up. */
+  private float(dt: number): void {
+    const { pose, rig } = this;
+    let under = 0;
+    if (this.ownFeet && !this.fresh)
+      for (const [b, r] of THICK) under = Math.max(under, r + this.afloat - rig.at[b + 1]!);
+    this.afloat += (clamp(under, 0, 0.3) - this.afloat) * (1 - Math.exp(-22 * dt));
+    if (this.afloat < 0.002) return;
+    pose[P.hips + 1]! += this.afloat;
+    for (let i = 0; i < 2; i++) {
+      pose[P.foot + i * FOOT + 1]! += this.afloat;
+      pose[P.hand + i * HAND + 1]! += this.afloat * (1 - this.hands[i * 4 + 3]!);
     }
   }
 
@@ -555,7 +646,11 @@ export class Mover {
     for (let n = 0; n < 5; n++) {
       if (due && n > 0 && this.meets(n - 1)) continue;
       const o = n === 0 ? P.hips : n < 3 ? P.hand + (n - 1) * HAND : P.foot + (n - 3) * FOOT;
-      const [dx, dy, dz] = [pose[o]! - before[o]!, pose[o + 1]! - before[o + 1]!, pose[o + 2]! - before[o + 2]!];
+      const [dx, dy, dz] = [
+        pose[o]! - before[o]!,
+        pose[o + 1]! - before[o + 1]!,
+        pose[o + 2]! - before[o + 2]!,
+      ];
       const far = Math.hypot(dx, dy, dz);
       const most = (n === 0 ? 7 : n < 3 ? 14 : 23) * dt;
       if (far <= most) continue;
@@ -567,7 +662,10 @@ export class Mover {
   }
   /** Whether it meets the ball: hands 0, 1, feet 2, 3. */
   private meets(n: number): boolean {
-    if (n < 2) return this.part === Part.bothHands || this.part === (n === 0 ? Part.leftHand : Part.rightHand);
+    if (n < 2)
+      return (
+        this.part === Part.bothHands || this.part === (n === 0 ? Part.leftHand : Part.rightHand)
+      );
     return this.part === (n === 2 ? Part.leftFoot : Part.rightFoot);
   }
 
@@ -580,7 +678,15 @@ export class Mover {
       for (let i = 0; i < 2; i++) {
         const o = P.foot + i * FOOT;
         const t = THIGHS[i]! * 3;
-        rotate(u, 0, q, 0, rig.rest[t]!, rig.rest[t + 1]! - rig.rest[HIPS * 3 + 1]!, rig.rest[t + 2]!);
+        rotate(
+          u,
+          0,
+          q,
+          0,
+          rig.rest[t]!,
+          rig.rest[t + 1]! - rig.rest[HIPS * 3 + 1]!,
+          rig.rest[t + 2]!,
+        );
         const dx = pose[o]! - pose[P.hips]! - u[0]!;
         const dy = pose[o + 1]! - pose[P.hips + 1]! - u[1]!;
         const dz = pose[o + 2]! - pose[P.hips + 2]! - u[2]!;
@@ -600,7 +706,10 @@ export class Mover {
         pose[P.hips + 2]! += dz * by;
         for (const h of [P.hand, P.hand + HAND] as const)
           for (let c = 0; c < 3; c++)
-            pose[h + c]! += (c === 0 ? dx : c === 1 ? dy : dz) * by * (1 - this.hands[(h === P.hand ? 0 : 4) + 3]!);
+            pose[h + c]! +=
+              (c === 0 ? dx : c === 1 ? dy : dz) *
+              by *
+              (1 - this.hands[(h === P.hand ? 0 : 4) + 3]!);
       }
   }
 
@@ -627,6 +736,15 @@ export class Mover {
 }
 
 const NO_TIP = { pitch: 0, roll: 0, yaw: 0, y: 0, z: 0 };
+/** Joints that touch the grass first, and how thick the body is there. */
+const THICK = (
+  [
+    ["shinL", 0.05],
+    ["shinR", 0.05],
+    ["hips", 0.11],
+    ["chest", 0.12],
+  ] as const
+).map(([name, r]) => [bone(name) * 3, r] as const);
 const PALMS = [bone("middle1L"), bone("middle1R")];
 const ARMS = [bone("armL"), bone("armR")];
 const ELBOWS = [bone("foreL"), bone("foreR")];

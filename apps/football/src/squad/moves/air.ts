@@ -64,8 +64,26 @@ export function head(me: Mover): void {
   const lead = me.habit[2]! > 0.5 ? 1 : 0;
   // One knee up, the other leg trails; both come down together.
   const down = ramp(whole, whole + fall, t);
-  foot(pose, k, lead, 1, 0.12, mix(0.12, mix(0.42, 0.14, down), up), mix(0, mix(-0.12, 0.02, down), up), -0.55 * up);
-  foot(pose, k, 1 - lead, 1, 0.12, mix(0.12, mix(0.24, 0.12, down), up), mix(0.05, mix(0.36, 0.06, down), up), -0.9 * up * (1 - 0.6 * down));
+  foot(
+    pose,
+    k,
+    lead,
+    1,
+    0.12,
+    mix(0.12, mix(0.42, 0.14, down), up),
+    mix(0, mix(-0.12, 0.02, down), up),
+    -0.55 * up,
+  );
+  foot(
+    pose,
+    k,
+    1 - lead,
+    1,
+    0.12,
+    mix(0.12, mix(0.24, 0.12, down), up),
+    mix(0.05, mix(0.36, 0.06, down), up),
+    -0.9 * up * (1 - 0.6 * down),
+  );
   pose[P.hips + 1] = 0.905 * k;
 }
 
@@ -80,7 +98,10 @@ function dives(me: Mover, t: number, whole: number): void {
   if (!me.ownFeet) return;
   tip.pitch = -1.42 * e;
   tip.y = 0.95;
-  const height = t < whole ? mix(0, meet[1]! - 0.93, flat) : mix(meet[1]! - 0.93, -0.76, clamp((t - whole) / (lies - whole)) ** 1.9);
+  const height =
+    t < whole
+      ? mix(0, meet[1]! - 0.93, flat)
+      : mix(meet[1]! - 0.93, -0.76, clamp((t - whole) / (lies - whole)) ** 1.9);
   me.hop = height * (1 - rise);
   // Up over the knees.
   pose[P.hips + 1] = (0.918 - 0.3 * Math.sin(Math.PI * rise)) * k;
@@ -88,7 +109,19 @@ function dives(me: Mover, t: number, whole: number): void {
   for (let i = 0; i < 2; i++) {
     const soft = ramp(whole, lies, t);
     foot(pose, k, i, 1, 0.13, mix(0.105, 0.2 + 0.1 * i, e), mix(0, 0.12 + 0.12 * i, e), -1.1 * e);
-    handOut(pose, k, i, e, mix(0.36, 0.3, soft), mix(1.35, 1.42, soft), mix(-0.12, -0.24, soft), 1, -0.3, 0.6, 0.3);
+    handOut(
+      pose,
+      k,
+      i,
+      e,
+      mix(0.36, 0.3, soft),
+      mix(1.35, 1.42, soft),
+      mix(-0.12, -0.24, soft),
+      1,
+      -0.3,
+      0.6,
+      0.3,
+    );
   }
 }
 
@@ -130,5 +163,18 @@ export function trick(me: Mover): void {
     pose[P.spine + 1]! -= 0.4 * side * w;
     pose[P.hips]! += 0.07 * side * w * k;
   } else if (me.variant === Trick.dragBack) pose[P.tilt]! += 0.12 * w;
-  for (let i = 0; i < 2; i++) handOut(pose, k, i, 0.7 * w, 0.5, 1.12, i === (side > 0 ? 1 : 0) ? 0.05 : -0.16, 1, -0.3, 0.6, 0.35);
+  for (let i = 0; i < 2; i++)
+    handOut(
+      pose,
+      k,
+      i,
+      0.7 * w,
+      0.5,
+      1.12,
+      i === (side > 0 ? 1 : 0) ? 0.05 : -0.16,
+      1,
+      -0.3,
+      0.6,
+      0.35,
+    );
 }

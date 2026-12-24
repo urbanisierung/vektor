@@ -6,7 +6,13 @@ import { handOut, window } from "./limbs";
 import type { Mover } from "./mover";
 
 /** In these the weight still goes from leg to leg. */
-const STANDS: ReadonlySet<number> = new Set([Act.move, Act.signal, Act.react, StageAct.lineUp, StageAct.applaud]);
+const STANDS: ReadonlySet<number> = new Set([
+  Act.move,
+  Act.signal,
+  Act.react,
+  StageAct.lineUp,
+  StageAct.applaud,
+]);
 
 /** A number 0..1 that looks like chance, the same for the same `n`. */
 function chance(n: number): number {
@@ -16,7 +22,8 @@ function chance(n: number): number {
 
 export function idle(me: Mover): void {
   const calm = STANDS.has(me.act) && me.speed < 0.55;
-  me.calm = me.fresh && calm ? 1 : Math.max(0, calm ? me.calm + me.dt : Math.min(me.calm, 1) - me.dt * 3);
+  me.calm =
+    me.fresh && calm ? 1 : Math.max(0, calm ? me.calm + me.dt : Math.min(me.calm, 1) - me.dt * 3);
   const w = ramp(0, 1, me.calm) * clamp(1 - 1.6 * me.gait.guard);
   if (w <= 0) return;
   const { pose, k, time, seed, habit, tired } = me;

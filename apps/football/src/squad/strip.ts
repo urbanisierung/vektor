@@ -69,40 +69,202 @@ export const SCENES: Record<string, (n: Numbers) => Scene> = {
   run: (n) => ({ v: () => [n("v", 6), n("side", 0)], turn: () => n("turn", 0) }),
   start: (n) => ({ v: (t) => [Math.min(n("v", 8), Math.max(0, t - 1) * 6), 0] }),
   stop: (n) => ({ v: (t) => [Math.max(0, n("v", 7.5) - Math.max(0, t - 1) * 9), 0] }),
-  pass: (n) => kick(Act.pass, n("meet", 0.15), [n("x", 0.15), 0.11, n("z", 0.45)], [n("gx", 0), 0, n("gz", -14)], n("v", 3), n("part", RIGHT)),
-  shoot: (n) => kick(Act.shoot, n("meet", 0.217), [n("x", 0.2), 0.11, n("z", 0.5)], [n("gx", 0), 4, -27], n("v", 4), n("part", RIGHT)),
-  loft: (n) => kick(Act.loft, n("meet", 0.2), [n("x", 0.2), 0.11, n("z", 0.5)], [n("gx", 0), 11, -17], n("v", 3), n("part", RIGHT)),
-  volley: (n) => kick(Act.volley, 0.167, [n("x", 0.3), n("y", 0.75), n("z", 0.5)], [n("gx", 0), 2, -22], n("v", 1), RIGHT),
-  tackle: (n) => kick(Act.tackle, 0.117, [n("x", 0.1), 0.11, n("z", 0.9)], [0, 0, -3], n("v", 4), RIGHT),
-  dribble: (n) => ({ v: () => [n("v", 5), 0], act: { act: Act.move, part: RIGHT, meet: n("meet", 0.3), at: [0.1, 0.11, n("z", 0.6)], go: [0, 0, -7], long: 0.5 } }),
-  head: (n) => ({ v: () => [n("v", 2), 0], act: { act: Act.head, variant: n("variant", 0), part: Part.head, meet: n("meet", 0.167), at: [n("x", 0), n("y", 2.2), n("z", 0.3)], go: [0, 0, -13], long: n("long", 0.47) } }),
-  trap: (n) => ({ v: () => [n("v", 2), 0], act: { act: Act.trap, part: n("part", RIGHT), meet: 0.2, at: [n("x", 0.15), n("y", 0.11), n("z", 0.45)], go: [0, 0, -2], long: 0.4 } }),
-  slide: (n) => ({ v: (t) => [t < 1 ? 6 : Math.max(0, 7.5 - (t - 1) * 7), 0], act: { act: Act.slide, part: n("part", RIGHT), meet: 0.167, at: [n("x", 0.1), 0.11, n("z", 1)], go: [0, 0, -7], long: 1.03 } }),
-  fall: (n) => ({ v: (t) => [t < 1 ? n("v", 6) : Math.max(0, n("v", 6) - (t - 1) * 5), 0], act: { act: Act.fall, variant: n("variant", 0), long: 1.83 } }),
-  stumble: (n) => ({ v: () => [n("v", 5), 0], act: { act: Act.stumble, variant: n("variant", 0), long: 0.5 } }),
+  pass: (n) =>
+    kick(
+      Act.pass,
+      n("meet", 0.15),
+      [n("x", 0.15), 0.11, n("z", 0.45)],
+      [n("gx", 0), 0, n("gz", -14)],
+      n("v", 3),
+      n("part", RIGHT),
+    ),
+  shoot: (n) =>
+    kick(
+      Act.shoot,
+      n("meet", 0.217),
+      [n("x", 0.2), 0.11, n("z", 0.5)],
+      [n("gx", 0), 4, -27],
+      n("v", 4),
+      n("part", RIGHT),
+    ),
+  loft: (n) =>
+    kick(
+      Act.loft,
+      n("meet", 0.2),
+      [n("x", 0.2), 0.11, n("z", 0.5)],
+      [n("gx", 0), 11, -17],
+      n("v", 3),
+      n("part", RIGHT),
+    ),
+  volley: (n) =>
+    kick(
+      Act.volley,
+      0.167,
+      [n("x", 0.3), n("y", 0.75), n("z", 0.5)],
+      [n("gx", 0), 2, -22],
+      n("v", 1),
+      RIGHT,
+    ),
+  tackle: (n) =>
+    kick(Act.tackle, 0.117, [n("x", 0.1), 0.11, n("z", 0.9)], [0, 0, -3], n("v", 4), RIGHT),
+  dribble: (n) => ({
+    v: () => [n("v", 5), 0],
+    act: {
+      act: Act.move,
+      part: RIGHT,
+      meet: n("meet", 0.3),
+      at: [0.1, 0.11, n("z", 0.6)],
+      go: [0, 0, -7],
+      long: 0.5,
+    },
+  }),
+  head: (n) => ({
+    v: () => [n("v", 2), 0],
+    act: {
+      act: Act.head,
+      variant: n("variant", 0),
+      part: Part.head,
+      meet: n("meet", 0.167),
+      at: [n("x", 0), n("y", 2.2), n("z", 0.3)],
+      go: [0, 0, -13],
+      long: n("long", 0.47),
+    },
+  }),
+  trap: (n) => ({
+    v: () => [n("v", 2), 0],
+    act: {
+      act: Act.trap,
+      part: n("part", RIGHT),
+      meet: 0.2,
+      at: [n("x", 0.15), n("y", 0.11), n("z", 0.45)],
+      go: [0, 0, -2],
+      long: 0.4,
+    },
+  }),
+  slide: (n) => ({
+    v: (t) => [t < 1 ? 6 : Math.max(0, 7.5 - (t - 1) * 7), 0],
+    act: {
+      act: Act.slide,
+      part: n("part", RIGHT),
+      meet: 0.167,
+      at: [n("x", 0.1), 0.11, n("z", 1)],
+      go: [0, 0, -7],
+      long: 1.03,
+    },
+  }),
+  fall: (n) => ({
+    v: (t) => [t < 1 ? n("v", 6) : Math.max(0, n("v", 6) - (t - 1) * 5), 0],
+    act: { act: Act.fall, variant: n("variant", 0), long: 1.83 },
+  }),
+  stumble: (n) => ({
+    v: () => [n("v", 5), 0],
+    act: { act: Act.stumble, variant: n("variant", 0), long: 0.5 },
+  }),
   dive: (n) => {
     const s = n("variant", 1) ? 1 : -1;
     const meet = n("meet", 0.4);
     const x = n("x", 2.2);
     return {
       keeper: true,
-      v: (t) => [0, t < 1 ? 0 : t < 1 + meet ? (s * Math.max(0, x - 1.1)) / meet : Math.max(0, 1 - (t - 1 - meet) * 3) * s],
-      act: { act: Act.dive, variant: n("variant", 1), part: Part.bothHands, meet, at: [s * Math.min(x, 1.1), n("y", 1), 0.3], go: [0, 0, 0], long: 1.33 },
+      v: (t) => [
+        0,
+        t < 1
+          ? 0
+          : t < 1 + meet
+            ? (s * Math.max(0, x - 1.1)) / meet
+            : Math.max(0, 1 - (t - 1 - meet) * 3) * s,
+      ],
+      act: {
+        act: Act.dive,
+        variant: n("variant", 1),
+        part: Part.bothHands,
+        meet,
+        at: [s * Math.min(x, 1.1), n("y", 1), 0.3],
+        go: [0, 0, 0],
+        long: 1.33,
+      },
     };
   },
-  catch: (n) => ({ keeper: true, act: { act: Act.catch, part: Part.bothHands, meet: 0.25, at: [n("x", 0.2), n("y", 1.3), 0.4], go: [0, 0, 0], long: 0.33 } }),
-  punch: (n) => ({ keeper: true, act: { act: Act.punch, part: Part.bothHands, meet: 0.25, at: [n("x", 0.2), n("y", 2.3), 0.4], go: [0, 3, -12], long: 0.7 } }),
+  catch: (n) => ({
+    keeper: true,
+    act: {
+      act: Act.catch,
+      part: Part.bothHands,
+      meet: 0.25,
+      at: [n("x", 0.2), n("y", 1.3), 0.4],
+      go: [0, 0, 0],
+      long: 0.33,
+    },
+  }),
+  punch: (n) => ({
+    keeper: true,
+    act: {
+      act: Act.punch,
+      part: Part.bothHands,
+      meet: 0.25,
+      at: [n("x", 0.2), n("y", 2.3), 0.4],
+      go: [0, 3, -12],
+      long: 0.7,
+    },
+  }),
   hold: (n) => ({ keeper: true, v: () => [n("v", 0), 0], ...flat(Act.hold, 3, n("variant", 0)) }),
-  throw: () => ({ keeper: true, act: { act: Act.throw, part: Part.rightHand, meet: 0.367, at: [0, 1.3, 0.2], go: [0, 6, -14], long: 0.67 } }),
-  throwin: () => ({ act: { act: Act.throwIn, part: Part.bothHands, meet: 0.367, at: [0, 2.1, 0.2], go: [0, 2, -10], long: 0.67 } }),
-  trick: (n) => ({ v: () => [n("v", 3), 0], act: { act: Act.trick, variant: n("variant", 0), part: n("part", RIGHT), meet: 0.25, at: [0.1, 0.11, 0.5], go: [0, 0, -3], long: n("long", 0.7) } }),
+  throw: () => ({
+    keeper: true,
+    act: {
+      act: Act.throw,
+      part: Part.rightHand,
+      meet: 0.367,
+      at: [0, 1.3, 0.2],
+      go: [0, 6, -14],
+      long: 0.67,
+    },
+  }),
+  throwin: () => ({
+    act: {
+      act: Act.throwIn,
+      part: Part.bothHands,
+      meet: 0.367,
+      at: [0, 2.1, 0.2],
+      go: [0, 2, -10],
+      long: 0.67,
+    },
+  }),
+  trick: (n) => ({
+    v: () => [n("v", 3), 0],
+    act: {
+      act: Act.trick,
+      variant: n("variant", 0),
+      part: n("part", RIGHT),
+      meet: 0.25,
+      at: [0.1, 0.11, 0.5],
+      go: [0, 0, -3],
+      long: n("long", 0.7),
+    },
+  }),
   celebrate: (n) => ({ v: () => [n("v", 0), 0], ...flat(Act.celebrate, 7, n("variant", 0)) }),
   react: (n) => ({ v: () => [n("v", 0), 0], ...flat(Act.react, n("long", 3), n("variant", 0)) }),
   signal: (n) => ({ v: () => [n("v", 0), 0], ...flat(Act.signal, n("long", 3), n("variant", 0)) }),
-  stage: (n) => ({ v: () => [n("v", 0), 0], act: { act: n("act", StageAct.lineUp), variant: n("variant", 0), meet: 1, at: [0.1, n("y", 1.1), 0.5], go: [0, 0, 0], long: 4 } }),
+  stage: (n) => ({
+    v: () => [n("v", 0), 0],
+    act: {
+      act: n("act", StageAct.lineUp),
+      variant: n("variant", 0),
+      meet: 1,
+      at: [0.1, n("y", 1.1), 0.5],
+      go: [0, 0, 0],
+      long: 4,
+    },
+  }),
 };
 /** Acts whose ball comes in from ahead. */
-const COMES: ReadonlySet<number> = new Set([Act.head, Act.trap, Act.dive, Act.catch, Act.punch, Act.volley]);
+const COMES: ReadonlySet<number> = new Set([
+  Act.head,
+  Act.trap,
+  Act.dive,
+  Act.catch,
+  Act.punch,
+  Act.volley,
+]);
 
 /** Lets a scene play; `each` sees every frame, with the seconds since the act began. */
 export function play(scene: Scene, seconds: number, seen: Seen, each: (t: number) => void): void {
@@ -185,7 +347,17 @@ class Canvas {
   /** Three corners of x, y and depth. */
   triangle(p: readonly number[], shade: readonly number[], left: number, right: number): void {
     const { w, h } = this;
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = p as [number, number, number, number, number, number, number, number, number];
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = p as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
     const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(area) < 1e-6) return;
     const x0 = Math.max(left, Math.floor(Math.min(ax, bx, cx)));
@@ -207,22 +379,24 @@ class Canvas {
   }
 }
 
+const chunk = (name: string, data: Uint8Array): Buffer => {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(name, 4);
+  out.set(data, 8);
+  let crc = ~0;
+  for (let i = 4; i < 8 + data.length; i++) {
+    crc ^= out[i]!;
+    for (let b = 0; b < 8; b++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  out.writeUInt32BE(~crc >>> 0, 8 + data.length);
+  return out;
+};
+
 function png(w: number, h: number, rgb: Uint8Array): Uint8Array {
   const raw = Buffer.alloc((w * 3 + 1) * h);
-  for (let y = 0; y < h; y++) raw.set(rgb.subarray(y * w * 3, (y + 1) * w * 3), y * (w * 3 + 1) + 1);
-  const chunk = (name: string, data: Uint8Array): Buffer => {
-    const out = Buffer.alloc(12 + data.length);
-    out.writeUInt32BE(data.length, 0);
-    out.write(name, 4);
-    out.set(data, 8);
-    let crc = ~0;
-    for (let i = 4; i < 8 + data.length; i++) {
-      crc ^= out[i]!;
-      for (let b = 0; b < 8; b++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-    }
-    out.writeUInt32BE(~crc >>> 0, 8 + data.length);
-    return out;
-  };
+  for (let y = 0; y < h; y++)
+    raw.set(rgb.subarray(y * w * 3, (y + 1) * w * 3), y * (w * 3 + 1) + 1);
   const head = Buffer.alloc(13);
   head.writeUInt32BE(w, 0);
   head.writeUInt32BE(h, 4);
@@ -263,15 +437,28 @@ export function strip(params: URLSearchParams, sim: Sim | null): Uint8Array {
   const e = (n("up", 8) * Math.PI) / 180;
   let shown = 0;
   const place = (b: number, x: number, y: number, z: number): number[] =>
-    [0, 1, 2].map((c) => matrices[b * 16 + c]! * x + matrices[b * 16 + 4 + c]! * y + matrices[b * 16 + 8 + c]! * z + matrices[b * 16 + 12 + c]!);
+    [0, 1, 2].map(
+      (c) =>
+        matrices[b * 16 + c]! * x +
+        matrices[b * 16 + 4 + c]! * y +
+        matrices[b * 16 + 8 + c]! * z +
+        matrices[b * 16 + 12 + c]!,
+    );
   const draw = (): void => {
     toMatrices(rig, matrices);
     const { vertices, indices } = dummy.mesh;
     const body: number[][] = [];
     for (let i = 0; i < vertices.length / 8; i++)
-      body.push(place(dummy.joints[i * 4]!, vertices[i * 8]!, vertices[i * 8 + 1]!, vertices[i * 8 + 2]!));
+      body.push(
+        place(dummy.joints[i * 4]!, vertices[i * 8]!, vertices[i * 8 + 1]!, vertices[i * 8 + 2]!),
+      );
     const [hx, hy, hz] = [0, 1, 2].map((c) => REST[HEAD * 3 + c]!) as [number, number, number];
-    const nose = [[-0.03, 0.06, -0.1], [0.03, 0.06, -0.1], [0, 0.06, -0.19], [0, 0.13, -0.1]].map(([x, y, z]) => place(HEAD, hx + x!, hy + y!, hz + z!));
+    const nose = [
+      [-0.03, 0.06, -0.1],
+      [0.03, 0.06, -0.1],
+      [0, 0.06, -0.19],
+      [0, 0.13, -0.1],
+    ].map(([x, y, z]) => place(HEAD, hx + x!, hy + y!, hz + z!));
     const at = [0, 1, 2].map((c) => {
       const p = seen.floats[Match.pos + c]!;
       return p + (mover.carry[c]! - p) * mover.carry[3]!;
@@ -281,7 +468,11 @@ export function strip(params: URLSearchParams, sim: Sim | null): Uint8Array {
     for (let i = 0; i <= 8; i++)
       for (let j = 0; j < 12; j++) {
         const [t, q] = [(i / 8) * Math.PI, (j / 6) * Math.PI];
-        ball.push([at[0]! + 0.11 * Math.sin(t) * Math.cos(q), at[1]! + 0.11 * Math.cos(t), at[2]! + 0.11 * Math.sin(t) * Math.sin(q)]);
+        ball.push([
+          at[0]! + 0.11 * Math.sin(t) * Math.cos(q),
+          at[1]! + 0.11 * Math.cos(t),
+          at[2]! + 0.11 * Math.sin(t) * Math.sin(q),
+        ]);
         const [a, b] = [i * 12 + j, i * 12 + ((j + 1) % 12)];
         if (i < 8) round.push(a, a + 12, b, b, a + 12, b + 12);
       }
@@ -295,18 +486,35 @@ export function strip(params: URLSearchParams, sim: Sim | null): Uint8Array {
         const [dx, dy, dz] = [p[0]! - middle[0]!, p[1]! - middle[1]!, p[2]! - middle[2]!];
         const right = c * dx - s * dz;
         const back = s * dx + c * dz;
-        return [(shown + 0.5) * w + right * scale, (row + 0.5) * h - (dy * ce - back * se) * scale, -(back * ce + dy * se)];
+        return [
+          (shown + 0.5) * w + right * scale,
+          (row + 0.5) * h - (dy * ce - back * se) * scale,
+          -(back * ce + dy * se),
+        ];
       };
-      const paint = (points: readonly number[][], idx: ArrayLike<number>, colour: (i: number) => readonly number[], lit = true): void => {
+      const paint = (
+        points: readonly number[][],
+        idx: ArrayLike<number>,
+        colour: (i: number) => readonly number[],
+        lit = true,
+      ): void => {
         for (let i = 0; i < idx.length; i += 3) {
           const [p, q, r] = [points[idx[i]!]!, points[idx[i + 1]!]!, points[idx[i + 2]!]!];
           const [ux, uy, uz] = [q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!];
           const [vx, vy, vz] = [r[0]! - p[0]!, r[1]! - p[1]!, r[2]! - p[2]!];
           const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
           const l = Math.hypot(nx, ny, nz) || 1;
-          const light = lit ? 0.4 + (0.35 * (ny / l + 1)) / 1.4 + 0.35 * Math.abs((nx * c - nz * s) / l) : 1;
+          const light = lit
+            ? 0.4 + (0.35 * (ny / l + 1)) / 1.4 + 0.35 * Math.abs((nx * c - nz * s) / l)
+            : 1;
           const t = [...put(p), ...put(q), ...put(r)];
-          if ([1, 4, 7].every((o) => t[o]! >= top && t[o]! < end)) canvas.triangle(t, colour(idx[i]!).map((x) => x * light), shown * w, (shown + 1) * w);
+          if ([1, 4, 7].every((o) => t[o]! >= top && t[o]! < end))
+            canvas.triangle(
+              t,
+              colour(idx[i]!).map((x) => x * light),
+              shown * w,
+              (shown + 1) * w,
+            );
         }
       };
       // Half-metre squares of grass, so that sliding shows.
@@ -315,7 +523,17 @@ export function strip(params: URLSearchParams, sim: Sim | null): Uint8Array {
         for (let j = -5; j <= 5; j++) {
           if ((gx + i + gz + j) & 1) continue;
           const [x, z] = [(gx + i) / 2, (gz + j) / 2];
-          paint([[x, -0.005, z], [x + 0.5, -0.005, z], [x + 0.5, -0.005, z + 0.5], [x, -0.005, z + 0.5]], [0, 1, 2, 0, 2, 3], () => [76, 118, 62], false);
+          paint(
+            [
+              [x, -0.005, z],
+              [x + 0.5, -0.005, z],
+              [x + 0.5, -0.005, z + 0.5],
+              [x, -0.005, z + 0.5],
+            ],
+            [0, 1, 2, 0, 2, 3],
+            () => [76, 118, 62],
+            false,
+          );
         }
       paint(body, indices, tint);
       paint(nose, [0, 2, 3, 1, 3, 2, 0, 1, 2], () => [255, 200, 40]);

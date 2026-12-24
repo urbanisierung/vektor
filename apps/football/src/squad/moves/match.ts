@@ -1,5 +1,16 @@
 /** Measures how people move over a whole match: for the test, and for whoever tunes. */
-import { About, Act, Body, Flag, Match, Now, Part, PEOPLE, PLAYER_FLOATS, PLAYER_WORDS } from "@vektor/football-wasm";
+import {
+  About,
+  Act,
+  Body,
+  Flag,
+  Match,
+  Now,
+  Part,
+  PEOPLE,
+  PLAYER_FLOATS,
+  PLAYER_WORDS,
+} from "@vektor/football-wasm";
 import { bone, createRig } from "@vektor/people";
 import type { Sim } from "@vektor/shell";
 import { blank, kickOff, REST, tick } from "../strip";
@@ -27,15 +38,34 @@ const FEET = [
   [b("footL"), b("toeL")],
   [b("footR"), b("toeR")],
 ] as const;
-const WATCHED = ["head", "hips", "chest", "handL", "handR", "foreL", "foreR", "shinL", "shinR", "footL", "footR"];
+const WATCHED = [
+  "head",
+  "hips",
+  "chest",
+  "handL",
+  "handR",
+  "foreL",
+  "foreR",
+  "shinL",
+  "shinR",
+  "footL",
+  "footR",
+];
 const JOINTS = WATCHED.map(b);
 
 /** Distance of a point from the line between two others. */
 function off(at: Float32Array, p: number, q: number, x: number, y: number, z: number): number {
   const [ax, ay, az] = [at[p]!, at[p + 1]!, at[p + 2]!];
   // The foot goes on beyond the joint of the toes.
-  const [dx, dy, dz] = [at[q]! - ax, at[q + 1]! - ay, at[q + 2]! - az].map((d) => d * 1.45) as [number, number, number];
-  const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz)));
+  const [dx, dy, dz] = [at[q]! - ax, at[q + 1]! - ay, at[q + 2]! - az].map((d) => d * 1.45) as [
+    number,
+    number,
+    number,
+  ];
+  const t = Math.min(
+    1,
+    Math.max(0, ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz)),
+  );
   return Math.hypot(ax + dx * t - x, ay + dy * t - y, az + dz * t - z);
 }
 
@@ -43,7 +73,14 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
   kickOff(sim, seed, minutes);
   const seen = blank();
   const movers = Array.from({ length: PEOPLE }, (_, i) => new Mover(createRig(REST), i));
-  const out: Measured = { gaps: new Map(), missed: [], slides: [], leaps: [], deep: new Map(), cost: 0 };
+  const out: Measured = {
+    gaps: new Map(),
+    missed: [],
+    slides: [],
+    leaps: [],
+    deep: new Map(),
+    cost: 0,
+  };
   const old = movers.map(() => new Float32Array(JOINTS.length * 3));
   const toes = new Float32Array(PEOPLE * 6);
   const stood = new Uint8Array(PEOPLE * 2);
@@ -56,7 +93,8 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
   for (let n = 0; n < ticks; n++) {
     tick(sim, seen);
     const from = performance.now();
-    for (let i = 0; i < PEOPLE; i++) movers[i]!.update(seen, i, Match.players + i * PLAYER_FLOATS, Now.players + i * PLAYER_WORDS);
+    for (let i = 0; i < PEOPLE; i++)
+      movers[i]!.update(seen, i, Match.players + i * PLAYER_FLOATS, Now.players + i * PLAYER_WORDS);
     spent += performance.now() - from;
     for (let i = 0; i < PEOPLE; i++) {
       const [f, w] = [Match.players + i * PLAYER_FLOATS, Now.players + i * PLAYER_WORDS];
@@ -74,29 +112,46 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
       // The ball is met in the frame in which `meetIn` comes to 0.
       const left = floats[f + Body.meetIn]!;
       const part = words[w + About.part]!;
-      if (!jumped && m.carry[3] === 0 && left <= 0.001 && left > -0.0161 && part !== Part.none && last[i * 3 + 2]! < 50) {
+      if (
+        !jumped &&
+        m.carry[3] === 0 &&
+        left <= 0.001 &&
+        left > -0.0161 &&
+        part !== Part.none &&
+        last[i * 3 + 2]! < 50
+      ) {
         const p = f + Body.meetAt;
         const [x, y, z] = [floats[p]!, floats[p + 1]!, floats[p + 2]!];
         let gap = 0;
         if (part === Part.leftFoot || part === Part.rightFoot) {
           const [a, q] = FEET[part === Part.leftFoot ? 0 : 1]!;
           gap = off(at, a, q, x, y, z) - 0.11 - 0.04;
-        } else if (part === Part.head) gap = off(at, b("head"), b("neck"), x, y - 0.1, z) - 0.11 - 0.1;
+        } else if (part === Part.head)
+          gap = off(at, b("head"), b("neck"), x, y - 0.1, z) - 0.11 - 0.1;
         else if (part === Part.chest) gap = off(at, b("chest"), b("neck"), x, y, z) - 0.11 - 0.12;
         else {
           const [l, r] = [b("middle1L"), b("middle1R")];
-          gap = Math.min(Math.hypot(at[l]! - x, at[l + 1]! - y, at[l + 2]! - z), Math.hypot(at[r]! - x, at[r + 1]! - y, at[r + 2]! - z)) - 0.13;
+          gap =
+            Math.min(
+              Math.hypot(at[l]! - x, at[l + 1]! - y, at[l + 2]! - z),
+              Math.hypot(at[r]! - x, at[r + 1]! - y, at[r + 2]! - z),
+            ) - 0.13;
         }
         const list = out.gaps.get(name) ?? [];
         list.push(gap);
-        if (gap > 0.04) out.missed.push({ gap, what: `${what} at ${[...m.meet].map((v) => v.toFixed(2)).join()} led=${led[i]!.toFixed(2)}` });
+        if (gap > 0.04)
+          out.missed.push({
+            gap,
+            what: `${what} at ${[...m.meet].map((v) => v.toFixed(2)).join()} led=${led[i]!.toFixed(2)}`,
+          });
         out.gaps.set(name, list);
       }
       for (let s = 0; s < 2; s++) {
         const stands = m.gait.feet[s]!.is === Is.stands && !m.ownFeet && !m.kick.guides(s);
         const o = i * 6 + s * 3;
         const t = FEET[s]![1];
-        if (stands && stood[i * 2 + s] && ready[i]) out.slides.push(Math.hypot(at[t]! - toes[o]!, at[t + 2]! - toes[o + 2]!));
+        if (stands && stood[i * 2 + s] && ready[i] && !jumped)
+          out.slides.push(Math.hypot(at[t]! - toes[o]!, at[t + 2]! - toes[o + 2]!));
         stood[i * 2 + s] = stands ? 1 : 0;
         for (let c = 0; c < 3; c++) toes[o + c] = at[t + c]!;
       }
@@ -111,7 +166,11 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
           who = WATCHED[k]!;
         }
         q.set([x, y, z], k * 3);
-        if (y < -0.02) out.deep.set(`${name} ${WATCHED[k]}`, Math.max(-y, out.deep.get(`${name} ${WATCHED[k]}`) ?? 0));
+        if (y < -0.02)
+          out.deep.set(
+            `${name} ${WATCHED[k]}`,
+            Math.max(-y, out.deep.get(`${name} ${WATCHED[k]}`) ?? 0),
+          );
       });
       if (ready[i] && !jumped) out.leaps.push({ far, what: `${who} ${what}` });
       ready[i] = 1;
@@ -124,4 +183,5 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
   return out;
 }
 export const share = (values: readonly number[], part: number): number =>
-  values.toSorted((p, q) => p - q)[Math.min(values.length - 1, Math.floor(values.length * part))] ?? 0;
+  values.toSorted((p, q) => p - q)[Math.min(values.length - 1, Math.floor(values.length * part))] ??
+  0;

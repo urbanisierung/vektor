@@ -148,7 +148,9 @@ export class Gait {
   /** How far ahead of the body feet come down; speed may jump, this must not. */
   private reachOut(much: number): void {
     // It stands as long before the body as behind it; less far ahead when they push off, further when they brake.
-    const half = this.moving ? (0.46 * standsAt(this.speed) * this.stride()) / Math.max(this.speed, 0.3) : 0;
+    const half = this.moving
+      ? (0.46 * standsAt(this.speed) * this.stride()) / Math.max(this.speed, 0.3)
+      : 0;
     const lean = this.moving ? 0.021 : 0.012;
     this.leadX += (this.vx * half - this.pushX * lean - this.leadX) * much;
     this.leadZ += (this.vz * half - this.pushZ * lean - this.leadZ) * much;
@@ -205,7 +207,11 @@ export class Gait {
   /** Steps to a place in the world within `seconds`, from wherever the foot is, and stays there for `pin` seconds. */
   stepTo(i: number, x: number, z: number, yaw: number, seconds: number, pin: number): void {
     const f = this.feet[i]!;
-    if (f.is === Is.stands && Math.hypot(f.px - x, f.pz - z) < 0.07 && Math.abs(wrap(f.pyaw - yaw)) < 0.5) {
+    if (
+      f.is === Is.stands &&
+      Math.hypot(f.px - x, f.pz - z) < 0.07 &&
+      Math.abs(wrap(f.pyaw - yaw)) < 0.5
+    ) {
       f.pin = seconds + pin;
       return;
     }
@@ -277,7 +283,8 @@ export class Gait {
     // Hips look where they run, or straight away from it when they go backwards.
     let to = v > 0.5 ? Math.atan2(-this.aside, this.ahead) : 0;
     if (Math.abs(to) > 1.95) to = wrap(to - Math.PI);
-    this.hips += (clamp(to, -0.95, 0.95) * 0.75 * ramp(0.5, 2, v) - this.hips) * (1 - Math.exp(-9 * dt));
+    this.hips +=
+      (clamp(to, -0.95, 0.95) * 0.75 * ramp(0.5, 2, v) - this.hips) * (1 - Math.exp(-9 * dt));
     if (dt > 0) {
       this.dropSpeed += (-230 * this.drop - 23 * this.dropSpeed) * dt;
       this.drop = clamp(this.drop + this.dropSpeed * dt, -0.36, 0.02);
@@ -308,7 +315,11 @@ export class Gait {
         f.pin -= dt;
         const away = Math.hypot(f.px - x, f.pz - z);
         let go = false;
-        if (this.moving) go = (p >= stands && !this.frozen) || away > 0.82 * this.k || Math.abs(wrap(f.pyaw - yaw - this.hips)) > 1.15;
+        if (this.moving)
+          go =
+            (p >= stands && !this.frozen) ||
+            away > 0.82 * this.k ||
+            Math.abs(wrap(f.pyaw - yaw - this.hips)) > 1.15;
         else if (!this.frozen && other.is === Is.stands) {
           this.aim(i);
           const off =
@@ -357,7 +368,8 @@ export class Gait {
       home[2] = f.pyaw;
     } else this.aim(i);
     // It trails after it has left and reaches out before it lands.
-    const drift = f.plan > 0 ? 0 : 0.3 * ((1 - standsAt(speed)) * this.stride()) * (this.moving ? 1 : 0);
+    const drift =
+      f.plan > 0 ? 0 : 0.3 * ((1 - standsAt(speed)) * this.stride()) * (this.moving ? 1 : 0);
     const v = Math.max(speed, 0.3);
     const dx = (-this.vx / v) * drift;
     const dz = (-this.vz / v) * drift;
@@ -368,7 +380,10 @@ export class Gait {
     f.yaw = f.fromYaw + wrap(home[2]! - f.fromYaw) * ease;
     const back = this.ahead < -0.5 ? 0.45 : Math.abs(this.aside) > Math.abs(this.ahead) ? 0.4 : 1;
     const walk = 0.035 + 0.05 * clamp(far / 0.8);
-    const high = f.plan > 0 ? 0.05 + 0.18 * clamp(far - 0.2) : mix(walk, (0.2 + 0.27 * ramp(2.5, 7.5, speed)) * back, run) * k;
+    const high =
+      f.plan > 0
+        ? 0.05 + 0.18 * clamp(far - 0.2)
+        : mix(walk, (0.2 + 0.27 * ramp(2.5, 7.5, speed)) * back, run) * k;
     // The heel comes up early, the knee carries it through, then it drops.
     const arc = Math.sin(Math.PI * t ** mix(0.85, 0.72, run));
     f.y = mix(f.fromY, ANKLE * k, ramp(0, 0.75, t)) + high * arc;
@@ -376,7 +391,9 @@ export class Gait {
     const hang = f.plan > 0 ? 0.25 : mix(0.22 * slow, 0.95 + 0.25 * sprint, run) * back;
     const lands = this.strike();
     f.pitch =
-      f.fromPitch * ramp(0.5, 0, t) - hang * Math.sin(Math.PI * clamp(t * 1.35)) + lands * ramp(0.5, 1, t);
+      f.fromPitch * ramp(0.5, 0, t) -
+      hang * Math.sin(Math.PI * clamp(t * 1.35)) +
+      lands * ramp(0.5, 1, t);
     f.toe = f.fromToe * ramp(0.3, 0, t);
   }
 
@@ -436,7 +453,8 @@ export class Gait {
     const sway = Math.cos(2 * Math.PI * (phase - stands / 2));
     const push = Math.hypot(this.leanAhead, this.leanAside);
     const bob = (0.016 * walk - mix(0.036, 0.026, sprint) * run) * middle - 0.012 * walk;
-    const low = mix(0.04, 0.03, sprint) * run + 0.0085 * push * ramp(0.3, 2, speed) + 0.13 * this.guard;
+    const low =
+      mix(0.04, 0.03, sprint) * run + 0.0085 * push * ramp(0.3, 2, speed) + 0.13 * this.guard;
     pose[P.hips]! += -sway * 0.02 * walk * k;
     pose[P.hips + 1] = (0.918 + bob - low) * k + this.drop;
     const turn = Math.sin(2 * Math.PI * (phase - stands / 2));
@@ -449,7 +467,10 @@ export class Gait {
 
     // The body leans into what it does: half by the hips' way, half by the feet's (see `aim`).
     const cruise = 0.03 * walk + (0.09 + 0.03 * sprint) * run * clamp(this.ahead / 3, -0.6, 1);
-    const fore = clamp(this.leanAhead * 0.046, -0.26, 0.5) * ramp(0, 1.2, speed + Math.abs(this.leanAhead) * 0.2) + cruise;
+    const fore =
+      clamp(this.leanAhead * 0.046, -0.26, 0.5) *
+        ramp(0, 1.2, speed + Math.abs(this.leanAhead) * 0.2) +
+      cruise;
     const side = clamp(this.leanAside * 0.045, -0.42, 0.42) * ramp(0.4, 2.5, speed);
     pose[P.tilt]! -= fore * 0.62 - this.drop * 0.6 + 0.16 * this.guard;
     pose[P.spine]! -= fore * 0.38 - this.drop * 1.2 + 0.24 * this.guard;
