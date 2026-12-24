@@ -283,8 +283,9 @@ fn view(city: &City, which: u32, out: &mut Vec<u32>) {
                 } else {
                     mean(services, id)
                 } as u8;
-                for p in crate::roads::line(&r.curve).iter().step_by(2) {
-                    let i = cell(*p);
+                let parts = 1 + (r.length / 8.0) as usize;
+                for k in 0..=parts {
+                    let i = cell(crate::roads::at(&r.curve, k as f32 / parts as f32));
                     all[i] = all[i].max(v);
                 }
                 for p in city
