@@ -19,6 +19,8 @@ pub struct Mayor {
     pub city: City,
     pub skill: Skill,
     pub talk: bool,
+    /// Percent, whatever happens.
+    pub fixed: Option<f32>,
     rng: Rng,
     told: usize,
 }
@@ -31,6 +33,7 @@ impl Mayor {
             city,
             skill,
             talk: false,
+            fixed: None,
             rng: Rng::new(7),
             told: 0,
         }
@@ -146,13 +149,14 @@ impl Mayor {
         self.tax();
         let e = &self.city.state.economy;
         let (money, wish, surplus) = (e.money, e.wish, e.income - e.expenses);
+        // A village has to grow before it can save.
         let reserve = match self.skill {
-            Skill::Clever => 5000.0,
+            Skill::Clever => (1000.0 + e.people as f32).min(6000.0),
             Skill::Average => 3000.0,
             _ => 0.0,
         };
         self.serve(money - reserve);
-        if money < reserve + 3000.0
+        if money < reserve + 2000.0
             || self.skill > Skill::Careless && surplus < -400.0 && money < 25_000.0
         {
             return;
@@ -168,7 +172,9 @@ impl Mayor {
         order.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (wish, zone) in order.into_iter().take(2) {
             let spare = 40 + self.city.state.economy.people as usize / 100;
-            if wish > 0.15 && self.free(zone) < spare {
+            // Corners where nothing fits count as free, too: whoever has the money goes on.
+            let rich = wish > 0.45 && money > reserve + 9000.0;
+            if wish > 0.15 && self.free(zone) < spare || rich {
                 for _ in 0..3 {
                     if let Some(at) = self.street(zone) {
                         self.act(&Command::Zone {
@@ -184,7 +190,7 @@ impl Mayor {
     /// Raises taxes when money runs out, and lowers them when there is plenty.
     fn tax(&mut self) {
         let e = &self.city.state.economy;
-        if self.skill < Skill::Average
+        if self.skill < Skill::Average && self.fixed.is_none()
             || self
                 .city
                 .state
@@ -198,7 +204,9 @@ impl Mayor {
             return;
         }
         let surplus = e.income - e.expenses;
-        let percent = if surplus < 0.0 && e.people > 300 {
+        let percent = if let Some(fixed) = self.fixed {
+            fixed
+        } else if surplus < 0.0 && e.people > 300 {
             11.0
         } else if surplus > 0.35 * e.income && e.money > 60_000.0 {
             8.0

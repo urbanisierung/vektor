@@ -561,8 +561,8 @@ export interface NewsLine {
 }
 /** Houses, flats, shops, offices, industry, trade, visitors, policies that earn. */
 export const INCOME = 8;
-/** Services, roads, loans, policies. */
-export const EXPENSES = SERVICES + 3;
+/** Services, roads, loans, policies, the town hall's own. */
+export const EXPENSES = SERVICES + 4;
 export interface Books {
   last: { income: number[]; expenses: number[] };
   /** What a month would bring as things stand. */

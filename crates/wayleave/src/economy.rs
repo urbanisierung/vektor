@@ -45,8 +45,8 @@ impl Loan {
 pub struct Books {
     /// Taxes of houses, flats, shops, offices, industry; trade; visitors; policies that earn.
     pub income: [f32; 8],
-    /// Services, roads, loans, policies.
-    pub expenses: [f32; BUDGETS + 2],
+    /// Services, roads, loans, policies, the town hall's own.
+    pub expenses: [f32; BUDGETS + 3],
 }
 /// One month of the past: money, income, expenses, people, jobs, happiness, idle, air, crime, worth of the land, schooled, power
 /// needed, power made, share that is clean.
@@ -65,6 +65,10 @@ pub struct Economy {
     pub wish: [f32; 6],
     /// Whether people want to come, room or not: the wish for homes without what stands empty.
     pub pull: f32,
+    /// How many of those who would come find the way: what they talk of elsewhere spreads slowly. 0..1.
+    pub known: f32,
+    /// Newcomers since the last count.
+    pub today: u32,
     /// The three largest parts of each wish: `Reason`, share.
     pub why: [[(u8, f32); 3]; 6],
     /// Percent by `Zone`.
@@ -123,6 +127,8 @@ impl Default for Economy {
             jobs: 0,
             wish: [0.0, 1.0, 0.0, 0.2, 0.0, 0.6],
             pull: 1.0,
+            known: 0.5,
+            today: 0,
             why: [[(0, 0.0); 3]; 6],
             tax: [0.0, 9.0, 9.0, 9.0, 9.0, 9.0],
             budget: [1.0; BUDGETS],
@@ -179,10 +185,10 @@ fn pays(b: &Building) -> f32 {
     let people = f32::from(b.people);
     let work = f32::from(b.workers);
     match b.zone() {
-        Zone::Houses => people * (0.155 + 0.03 * l),
-        Zone::Flats => people * (0.135 + 0.026 * l),
-        Zone::Shops => work * (0.21 + 0.035 * l),
-        Zone::Offices => work * (0.22 + 0.05 * l),
+        Zone::Houses => people * (0.165 + 0.022 * l),
+        Zone::Flats => people * (0.145 + 0.02 * l),
+        Zone::Shops => work * (0.23 + 0.025 * l),
+        Zone::Offices => work * (0.24 + 0.035 * l),
         Zone::Industry => work * (0.21 + 0.035 * l),
         Zone::None => 0.0,
     }
@@ -201,13 +207,14 @@ fn ways_out(buildings: &Buildings) -> f32 {
 }
 
 impl Economy {
-    /// Once a day.
+    /// Once a day. `call`: factor on newcomers.
     pub fn day(
         &mut self,
         buildings: &Buildings,
         services: &Services,
         fields: &Fields,
         policies: &Policies,
+        call: f32,
     ) {
         let (mut shops, mut industry, mut offices) = (0.0, 0.0, 0.0);
         let mut mood = [0.0_f32; 5];
@@ -340,6 +347,17 @@ impl Economy {
             (Reason::Work, -4.5 * (self.idle - 0.08).max(0.0)),
             (Reason::Mood, mood.clamp(-1.0, 0.45)),
         ];
+        // A place is found by so many a month: many at first, then the more the larger and the happier it is.
+        let fresh = 34.0 + 80.0 * (1.0 - smooth(300.0, 2000.0, people));
+        // Word of high taxes travels, too.
+        let taxed = 1.0 + (9.0 - 0.5 * (self.tax[1] + self.tax[2])) * 0.12;
+        let month = (fresh + 0.0005 * people)
+            * (0.35 + 1.3 * smooth(30.0, 80.0, self.happy))
+            * taxed.clamp(0.15, 1.6)
+            * call;
+        let more = month / 30.0 / (self.today as f32).max(0.3);
+        self.known = (self.known * more.clamp(0.75, 1.33)).clamp(1e-5, 1.0);
+        self.today = 0;
         self.pull = homes
             .iter()
             .filter(|h| h.0 != Reason::Empty)
@@ -424,6 +442,11 @@ impl Economy {
     pub fn count(&self, buildings: &Buildings, roads: &Roads, policies: &Policies) -> Books {
         let mut books = Books::default();
         let small = policies.factor(Policy::SmallTrade, 0.6);
+        // Whoever is unhappy with the town hall pays late, or not at all. A village still knows everybody.
+        let honest = 1.0
+            - 0.45
+                * (1.0 - smooth(35.0, 65.0, self.happy))
+                * smooth(800.0, 2500.0, self.people as f32);
         let (mut goods, mut art) = (0.0, 0.0);
         for (_, b) in buildings.each().filter(|(_, b)| b.fire != RUIN) {
             match b.thing() {
@@ -435,7 +458,7 @@ impl Economy {
                     } else {
                         1.0
                     };
-                    books.income[z.max(1) - 1] += pays(b) * self.tax[z] * less * sold;
+                    books.income[z.max(1) - 1] += pays(b) * self.tax[z] * less * sold * honest;
                     goods += if b.zone() == Zone::Industry {
                         f32::from(b.workers)
                     } else {
@@ -471,6 +494,9 @@ impl Economy {
         let cost = policies.cost(self.people);
         books.expenses[BUDGETS + 1] = cost.max(0.0);
         books.income[7] = (-cost).max(0.0);
+        // The larger the city, the more desks for each of its people.
+        let people = self.people as f32;
+        books.expenses[BUDGETS + 2] = people * (0.15 + 0.6 * smooth(2000.0, 70_000.0, people));
         books
     }
 

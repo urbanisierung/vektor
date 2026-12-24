@@ -359,7 +359,7 @@ fn about(city: &City, id: u32, out: &mut Vec<u32>) {
     }
 }
 
-/// Last month's income (`Books`: 8) and expenses (17), then the same as a month would be now, budgets (15, 1 is usual); policies in force as
+/// Last month's income (`Books`: 8) and expenses (18), then the same as a month would be now, budgets (15, 1 is usual); policies in force as
 /// bits, months that the ministry stays, months without money; how many loans, and each: coins left, coins a month.
 fn books(city: &City, out: &mut Vec<u32>) {
     let s = &city.state;
