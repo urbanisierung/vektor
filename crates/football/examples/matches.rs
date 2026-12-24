@@ -58,8 +58,14 @@ fn main() {
                     (1..=matches)
                         .filter(|seed| seed % threads == t)
                         .map(|seed| {
-                            let (w, ticks) =
-                                play(seed, minutes, levels, better, trace && seed == 1);
+                            let (w, ticks) = play(
+                                seed + 1000
+                                    * std::env::var("OFF").map_or(0, |v| v.parse().unwrap()),
+                                minutes,
+                                levels,
+                                better,
+                                trace && seed == 1,
+                            );
                             (seed, w, ticks)
                         })
                         .collect::<Vec<_>>()
@@ -89,7 +95,7 @@ fn main() {
         uneven += u32::from(!(0.35..=0.65).contains(&(a / (a + b))));
         let sum: u32 = ticks.iter().sum();
         dead += (sum - ticks[1]) as f32 / sum as f32 / matches as f32;
-        if matches <= 20 {
+        if matches <= 20 || std::env::var("EACH").is_ok() {
             println!("{seed}: {:?} {:?}", w.score, w.counts);
         }
     }

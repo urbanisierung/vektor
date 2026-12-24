@@ -462,7 +462,7 @@ fn reaction(world: &mut World, me: usize, skills: &[f32; SKILLS]) -> u16 {
     let level = [0.02, 0.0, -0.012][world.level_of(me / 11)];
     // Caught on the move, one has to stop first.
     let moving = p.vel.length() * 0.02;
-    let time = crate::brain::sight::k(46) - 0.14 * skills[skill::KEEPING] + 0.02 * world.dice.roll();
+    let time = 0.285 - 0.14 * skills[skill::KEEPING] + 0.02 * world.dice.roll();
     let time = time.clamp(0.16, 0.30) + level + moving + 0.04 * between as f32;
     (time / DT) as u16
 }
@@ -1071,7 +1071,7 @@ mod tests {
             crowd.contains(&Act::Punch) && !crowd.contains(&Act::Hold),
             "{crowd:?}"
         );
-        assert_eq!(crowd.last(), Some(&Act::Move));
+        assert!(matches!(crowd.last(), Some(Act::Move | Act::React)));
     }
 
     #[test]

@@ -28,9 +28,9 @@ pub fn home(world: &World, me: usize) -> Vec3 {
     let mind = &world.minds.teams[team];
     let (x, z) = if mind.has {
         // Stretched: wide, and as deep as the other line allows.
-        let back = super::sight::k(34) + super::sight::k(35) * ((bx + 25.0) / 45.0).clamp(0.0, 1.0);
+        let back = 5.0 + 15.0 * ((bx + 25.0) / 45.0).clamp(0.0, 1.0);
         let bottom = (bx - back).clamp(-41.0, -3.0 + 8.0 * plans[plan::LINE]);
-        let top = (bx + super::sight::k(36))
+        let top = (bx + 38.0)
             .max(bottom + 30.0)
             .min(world.offside_line(team).max(bx) - 0.6);
         let top = top.max(bottom + 14.0);
@@ -40,7 +40,7 @@ pub fn home(world: &World, me: usize) -> Vec3 {
         } else {
             0.0
         };
-        let near = ((bx - super::sight::k(42)) / 20.0).clamp(0.0, 1.0);
+        let near = ((bx + 5.0) / 20.0).clamp(0.0, 1.0);
         let up = (up + wing).min(1.0);
         let up = up + near * up * (1.0 - up) * 1.1;
         let wide = 0.7 + 0.32 * plans[plan::WIDTH];
@@ -53,14 +53,14 @@ pub fn home(world: &World, me: usize) -> Vec3 {
         (bottom + up * (top - bottom), z)
     } else {
         // Close together, between the ball and the goal.
-        let hold = super::sight::k(30) + 21.0 * plans[plan::LINE];
-        let bottom = (bx - super::sight::k(29)).min(hold).max(-46.0);
-        let deep = super::sight::k(31) + 5.0 * (1.0 - plans[plan::PRESSING]);
+        let hold = -36.0 + 21.0 * plans[plan::LINE];
+        let bottom = (bx - 22.0).min(hold).max(-46.0);
+        let deep = 32.0 + 5.0 * (1.0 - plans[plan::PRESSING]);
         // Forwards stay up, so that there is somebody to play to.
-        let rest = if up > 0.9 { super::sight::k(32) } else { 0.0 };
+        let rest = if up > 0.9 { 14.0 } else { 0.0 };
         (
             bottom + up * deep + rest,
-            across * HALF_WIDTH * super::sight::k(33) + bz * 0.42,
+            across * HALF_WIDTH * 0.75 + bz * 0.42,
         )
     };
     on_pitch(Vec3::new(x * side, 0.0, z * side), 1.5)
@@ -94,13 +94,12 @@ pub fn offer(world: &mut World, setup: &Setup, me: usize) {
     if looks
         && runs < 3
         && up > 0.45
-        && depth > line - super::sight::k(21)
+        && depth > line - 9.0
         && line < HALF_LENGTH - 9.0
         && (8.0..40.0).contains(&far)
     {
-        let bold = super::sight::k(4)
-            + 0.10 * skills[skill::POSITIONING]
-            + 0.08 * world.plans[team][plan::DIRECT];
+        let bold =
+            0.15 + 0.10 * skills[skill::POSITIONING] + 0.08 * world.plans[team][plan::DIRECT];
         if (world.dice.roll() + 1.0) * 0.5 < bold {
             // Where the gap between two of them is widest.
             let deep = (line + 13.0).min(HALF_LENGTH - 6.0) * side;
@@ -189,7 +188,11 @@ pub fn mark(world: &mut World, team: usize, level: &Level) {
         if world.players[i].gone {
             continue;
         }
-        let busy = i == keeper || i == usize::from(mind.chaser) || i == usize::from(mind.second);
+        // Nobody knows what a person will do: the others cover for them.
+        let busy = i == keeper
+            || i == usize::from(mind.chaser)
+            || i == usize::from(mind.second)
+            || world.led(i);
         free[i % 11] = !busy;
         if !busy {
             let post = home(world, i);
@@ -216,9 +219,9 @@ pub fn mark(world: &mut World, team: usize, level: &Level) {
             break;
         }
         let q = &world.players[r];
-        let him = flat(q.pos + q.vel * super::sight::k(20));
+        let him = flat(q.pos + q.vel * 0.4);
         // Goal side of him, and a step towards the ball.
-        let close = (0.9 + (1.0 - danger * 6.0).max(0.0) * 3.0) * level.loose * super::sight::k(13);
+        let close = (0.9 + (1.0 - danger * 6.0).max(0.0) * 3.0) * level.loose;
         let mut at = him
             + (goal - him).normalize_or_zero() * close
             + flat(ball - him).normalize_or_zero() * (0.5 * close);

@@ -1,9 +1,9 @@
 //! What players without a person do. Owner: `brains`. `think` looks at the match every few ticks, a part of it at a time, and
 //! remembers; `want` turns that into steps. Chance and mistakes come from `Level`, never from speed.
 
-pub mod carry;
+mod carry;
 mod shape;
-pub mod sight;
+mod sight;
 
 use crate::body::{Act, Make, Meet, Player, Stance, Want};
 use crate::referee::react;
@@ -32,34 +32,39 @@ pub struct Level {
     /// Share of the pressing plan that is really done.
     pub press: f32,
     pub tricks: f32,
+    /// How far shots go beside the aim.
+    pub wild: f32,
 }
 pub const LEVELS: [Level; 3] = [
     Level {
-        looks: 26,
-        blur: 0.020,
-        greedy: 0.075,
-        bites: 0.9,
-        loose: 1.9,
-        press: 0.55,
+        looks: 36,
+        blur: 0.035,
+        greedy: 0.05,
+        bites: 0.25,
+        loose: 6.0,
+        press: 0.4,
         tricks: 0.02,
+        wild: 1.5,
     },
     Level {
         looks: 14,
-        blur: 0.007,
-        greedy: 0.055,
-        bites: 1.8,
-        loose: 1.2,
+        blur: 0.0021,
+        greedy: 0.012,
+        bites: 0.54,
+        loose: 3.0,
         press: 0.85,
         tricks: 0.05,
+        wild: 1.0,
     },
     Level {
         looks: 8,
-        blur: 0.003,
-        greedy: 0.05,
-        bites: 2.6,
-        loose: 1.0,
+        blur: 0.0009,
+        greedy: 0.011,
+        bites: 0.8,
+        loose: 2.3,
         press: 1.0,
         tricks: 0.08,
+        wild: 0.75,
     },
 ];
 
@@ -79,7 +84,7 @@ pub struct Mind {
     pub task: Task,
     pub until: u32,
     /// With the ball, and when to think again.
-    pub choice: Choice,
+    choice: Choice,
     next: u32,
     /// Ticks for which the ball is theirs already.
     pub had: u16,
@@ -102,7 +107,6 @@ pub struct TeamMind {
     pub mate: u8,
     /// Tick in which the ball changed sides last.
     pub turned: u32,
-    pub dbg: [f32; 4],
 }
 impl Default for TeamMind {
     fn default() -> Self {
@@ -118,7 +122,6 @@ impl Default for TeamMind {
             from: no,
             mate: no,
             turned: 0,
-            dbg: [0.0; 4],
         }
     }
 }
@@ -195,6 +198,14 @@ fn follow(world: &mut World) {
         *at = world.flight.at(k * STEP as usize).0;
     }
     let path = world.minds.path;
+    // A pass by hand: whom it is for, the pad knows.
+    let last = usize::from(world.last);
+    if world.kicked <= 3 && world.led(last) {
+        let pad = world.pads.iter().find(|p| p.on && p.leads == world.last);
+        let to = pad.map_or(NOBODY as u8, |p| p.target);
+        let team = &mut world.minds.teams[last / 11];
+        (team.mate, team.from) = (if to < 22 { to } else { NOBODY as u8 }, world.last);
+    }
     let mut found = [(9.0_f32, NOBODY, Vec3::ZERO); 2];
     let mut real = [9.0_f32; 2];
     let mut second = [(99.0_f32, NOBODY); 2];
@@ -204,9 +215,21 @@ fn follow(world: &mut World) {
         let meant = usize::from(world.minds.teams[team].mate);
         // The one who has just passed it does not run after it: that is for the mate.
         let passes = meant < PLAYERS && world.owner.is_none() && world.kicked < 100;
-        let passer = if passes { usize::from(world.minds.teams[team].from) } else { NOBODY };
+        let passer = if passes {
+            usize::from(world.minds.teams[team].from)
+        } else {
+            NOBODY
+        };
         let men = world.mates(team * 11);
+        let goal = goal_of(world, 1 - team);
+        let ball = flat(world.ball.pos);
+        let theirs = world.owner.is_some_and(|o| usize::from(o) / 11 != team);
         for (i, p) in men.filter(|(i, _)| *i != keeper && *i != passer) {
+            // A person who is not in the way of the ball: a mate goes instead.
+            let away = flat(p.pos - ball);
+            if theirs && world.led(i) && (away.length() > 5.0 || away.dot(goal - ball) < 0.0) {
+                continue;
+            }
             let start = flat(p.pos + p.vel * 0.22);
             let down = f32::from(p.fooled) * DT;
             let get = |k: usize| {
@@ -221,7 +244,8 @@ fn follow(world: &mut World) {
                 (time.max(STEPS as f32 * STEP as f32 * DT), last)
             });
             // Not a new one every moment; and for whom the pass is, goes.
-            let bonus = if i == old { 0.12 } else { 0.0 } + if passes && i == meant { 0.7 } else { 0.0 };
+            let bonus =
+                if i == old { 0.12 } else { 0.0 } + if passes && i == meant { 0.7 } else { 0.0 };
             if time - bonus < found[team].0 {
                 found[team] = (time - bonus, i, at);
                 real[team] = time;
@@ -302,9 +326,6 @@ fn with_ball(world: &mut World, setup: &Setup, team: usize, level: &Level) {
         let choice = &mut world.minds.men[me].choice;
         let to = choice.mate.take();
         let team = &mut world.minds.teams[team];
-        if to.is_some() {
-            team.dbg = choice.dbg;
-        }
         if choice.make != Make::Nothing {
             (team.mate, team.from) = (to.unwrap_or(NOBODY as u8), me as u8);
         }
@@ -411,12 +432,18 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
         Task::Hold => {
             // Quick back when it was just lost, quick ahead when it was just won.
             let quick = world.tick.saturating_sub(ours.turned) < 240;
-            let deep = ours.has && world.minds.focus.x * world.attacks(team) > sight::k(42) + 2.0;
+            let deep = ours.has && world.minds.focus.x * world.attacks(team) > -3.0;
             walk(
                 p,
                 mind.post,
                 ball.pos,
-                if deep { sight::k(40) } else if quick { 4.0 } else { 9.0 },
+                if deep {
+                    1.5
+                } else if quick {
+                    4.0
+                } else {
+                    9.0
+                },
             )
         }
     }
@@ -438,9 +465,8 @@ fn press(world: &World, setup: &Setup, me: usize) -> Want {
     // How far up the team goes for the ball: before that they may have it.
     let high = world.plans[team][plan::PRESSING] * level.press;
     let hunts = world.tick.saturating_sub(world.minds.teams[team].turned) < 200 && high > 0.45;
-    let engages =
-        ball.x * side < -8.0 + sight::k(15) * high || hunts || world.minds.men[rival].had > 150;
-    let gap = if engages { sight::k(12) } else { 6.0 };
+    let engages = ball.x * side < -8.0 + 30.0 * high || hunts || world.minds.men[rival].had > 150;
+    let gap = if engages { 2.2 } else { 6.0 };
     let ahead = ball + q.vel * 0.35;
     let to = ahead + to_goal * gap;
     let mut want = walk(p, to, world.ball.pos, 2.5);
@@ -454,7 +480,7 @@ fn press(world: &World, setup: &Setup, me: usize) -> Want {
     }
     let loose = flat(q.pos - ball).length() > 0.95;
     // One look at the clock instead of dice: `want` changes nothing.
-    let beat = 60.0 / (level.bites * sight::k(14) * (0.6 + 0.7 * skills[skill::TACKLING]));
+    let beat = 60.0 / (level.bites * (0.6 + 0.7 * skills[skill::TACKLING]));
     let turn = (world.tick + me as u32 * 13).is_multiple_of(beat as u32);
     let near = far < 1.5 && world.ball.pos.y < 0.6;
     let calm = p.booked > 0 && !crate::pitch::in_box(ball.x, ball.z, -side);
@@ -472,12 +498,16 @@ fn press(world: &World, setup: &Setup, me: usize) -> Want {
 }
 
 impl World {
+    /// A person leads this one, and is awake.
+    pub fn led(&self, i: usize) -> bool {
+        let mut pads = self.pads.iter();
+        pads.any(|p| p.on && !p.asleep() && usize::from(p.leads) == i)
+    }
     /// The computer has just kicked it away, for nobody.
     pub fn cleared(&self, i: usize) -> bool {
-        let led = self.pads.iter().any(|p| p.on && usize::from(p.leads) == i);
         let long = matches!(self.players[i].act, Act::Loft | Act::Head | Act::Volley);
         self.phase == Phase::Play
-            && !led
+            && !self.led(i)
             && long
             && usize::from(self.minds.teams[i / 11].mate) == NOBODY
     }

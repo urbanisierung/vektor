@@ -398,7 +398,10 @@ pub fn want(world: &World, me: usize) -> Want {
                 } else {
                     to.normalize_or_zero()
                 },
-                face: world.set.make.map_or(to, |make| flat(aim(make) - world.spot)),
+                face: world
+                    .set
+                    .make
+                    .map_or(to, |make| flat(aim(make) - world.spot)),
                 ..Want::default()
             }
         }
@@ -531,7 +534,10 @@ pub fn run(world: &mut World, setup: &Setup) {
     }
     let p = &world.players[taker];
     // Turned to where it goes first.
-    let way = world.set.make.map_or(Vec3::ZERO, |make| flat(aim(make) - world.spot));
+    let way = world
+        .set
+        .make
+        .map_or(Vec3::ZERO, |make| flat(aim(make) - world.spot));
     let turned = along(p.yaw).dot(way.normalize_or_zero()) > 0.8 || way == Vec3::ZERO;
     let reach = if world.phase == Phase::ThrowIn {
         0.8

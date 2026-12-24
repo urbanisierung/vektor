@@ -10,24 +10,16 @@ use netplay::glam::Vec3;
 /// The ball's way is known in steps of so many ticks.
 pub const STEP: u32 = 5;
 pub const STEPS: usize = 30;
-/// What everybody reckons with, m/s, and seconds until a rival answers a pass.
+/// What everybody reckons with, m/s.
 const PACE: f32 = 7.0;
 
+/// How the worth of a place grows: over the whole pitch, near the goal, and within how many metres that counts.
+const FORWARD: f32 = 0.02;
+const NEAR: f32 = 1.0;
+const REACH: f32 = 11.5;
+/// Seconds until a rival answers a pass.
+const ANSWER: f32 = 0.2;
 
-/// DEV
-pub fn k(i: usize) -> f32 {
-    static K: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-    K.get_or_init(|| {
-        let mut v = vec![0.0, 0.02, 1.0, 11.5, 0.15, 0.3, 0.08, 0.3, 0.4, 0.7, 0.1, 0.006, 2.2, 2.5, 0.3, 30.0, 0.2, 0.6, 0.003, 0.5, 0.4, 9.0, 0.0, 0.2, 2.5, 0.2, 0.0005, 2.0, 0.5, 22.0, -36.0, 32.0, 14.0, 0.75, 5.0, 15.0, 38.0, 0.75, 0.3, 0.2, 1.5, 0.7, -5.0, 0.35, 0.5, 0.15, 0.285, 3.0];
-        if let Ok(s) = std::env::var("K") {
-            for p in s.split(',') {
-                let (a, b) = p.split_once('=').unwrap();
-                v[a.parse::<usize>().unwrap()] = b.parse().unwrap();
-            }
-        }
-        v
-    })[i]
-}
 pub fn flat(v: Vec3) -> Vec3 {
     v.with_y(0.0)
 }
@@ -66,8 +58,8 @@ pub fn worth(world: &World, team: usize, at: Vec3) -> f32 {
     let goal = goal_of(world, team);
     let far = flat(goal - at).length();
     let up = (at.x * goal.x.signum() / HALF_LENGTH + 1.0) * 0.5;
-    let wide = k(43) + (1.0 - k(43)) * (opening(at, goal) / k(44)).min(1.0);
-    0.006 + k(1) * up + k(2) * exp(-far / k(3)) * wide
+    let wide = 0.35 + 0.65 * (opening(at, goal) / 0.5).min(1.0);
+    0.006 + FORWARD * up + NEAR * exp(-far / REACH) * wide
 }
 /// The chance that a shot from here goes in, for an average player.
 pub fn chance(world: &World, team: usize, at: Vec3) -> f32 {
@@ -115,11 +107,11 @@ pub fn along_grass(world: &World, team: usize, from: Vec3, to: Vec3, mate: Optio
             // It is quicker at first.
             let when = time * s * (0.8 + 0.2 * s);
             let there = (flat(from + way * s - ahead).length() - 0.55).max(0.0) / PACE;
-            let near = if s * far < 1.5 { 0.0 } else { k(23) };
+            let near = if s * far < 1.5 { 0.0 } else { ANSWER };
             margin = margin.min(there + near - when);
         }
     }
-    let mut sure = likely(margin + 0.04, k(10));
+    let mut sure = likely(margin + 0.04, 0.1);
     if let Some(mate) = mate {
         // The mate has to be there in time, and before the others.
         let mine = time_to(world, mate, to);
