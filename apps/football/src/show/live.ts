@@ -135,11 +135,12 @@ export function createLive(): Live {
       soft[HELD]! * Math.min(5, 0.25 * halfAcross);
     let tz = (bz + clamp(vz * 0.35, -5, 5)) * 0.75;
     const ty = 0.5 + Math.max(0, by - 2) * 0.4;
-    if (phase === Phase.corner || phase === Phase.freeKick || phase === Phase.penalty) {
+    const spotKick = phase === Phase.penalty || phase === Phase.shootout;
+    if (phase === Phase.corner || phase === Phase.freeKick || spotKick) {
       const side = attacks(w[Now.taking]!, half);
       const sx = f[Match.spot]!;
-      if (phase === Phase.corner || sx * side > 15) {
-        const goal = phase === Phase.corner ? Math.sign(sx) : side;
+      if (phase !== Phase.freeKick || sx * side > 15) {
+        const goal = phase === Phase.freeKick ? side : Math.sign(sx);
         tx = (sx + goal * (LINE - 11)) / 2;
         tz = f[Match.spot + 2]! / 2;
       }
