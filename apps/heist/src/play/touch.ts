@@ -38,7 +38,7 @@ export function padKind(floats: Float32Array, seat: number): Kind {
   return floats[at + Seat.node]! < TURRETS ? "turret" : "rover";
 }
 
-const can = { up: false, down: false, view: false, fire: false, special: false };
+const answer = { up: false, down: false, view: false, fire: false, special: false };
 
 /**
  * Which buttons can do something now. `emp`: the own EMP charge is full. One object, filled anew
@@ -50,17 +50,17 @@ export function usable(
   escaped: number,
   playing: boolean,
   emp = false,
-): Readonly<typeof can> {
+): Readonly<typeof answer> {
   const at = seat * SEAT_STRIDE;
   const drone = floats[at + Seat.role] === Role.drone;
   const flies = playing && drone && floats[at + Seat.alive]! > 0 && !((escaped >>> seat) & 1);
   const free = flies && !floats[at + Seat.stunned];
   const guard = playing && !drone;
-  can.up = can.down = free;
-  can.view = flies;
-  can.fire = guard;
-  can.special = drone ? free && floats[at + Seat.cloak]! >= 1 : guard && emp;
-  return can;
+  answer.up = answer.down = free;
+  answer.view = flies;
+  answer.fire = guard;
+  answer.special = drone ? free && floats[at + Seat.cloak]! >= 1 : guard && emp;
+  return answer;
 }
 
 function specOf(kind: Kind, tap: (t: Tap) => void): PadSpec {
