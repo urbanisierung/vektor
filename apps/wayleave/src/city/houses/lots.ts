@@ -51,7 +51,7 @@ export function lotsOf({ buildings: words, own, roads }: Order): Lot[] {
       floors: Math.max((look >> 8) & 0xff, 1),
       seed: look >>> 16,
       built: f[at + Building.builtF]!,
-      state: State.fine,
+      state: stateOf(words[at + Building.state]!),
       road,
       // Both sides of a straight road: which way is back tells them apart.
       street: (Math.imul(road * 2 + (bx + bz * 1.618 > 0 ? 1 : 0) + 1, 0x9e3779b1) >>> 12) ^ zone,

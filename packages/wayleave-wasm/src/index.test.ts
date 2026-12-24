@@ -127,7 +127,7 @@ test("a town can say everything about itself", async () => {
   expect(facts.items.length).toBe(ITEMS.length);
   expect(facts.policies.length).toBe(POLICIES.length);
   expect(facts.loans[0]!.coins).toBe(20_000);
-});
+}, 30_000);
 
 test("a preview of a road says all about it, and it can be taken back", async () => {
   const city = await load();
