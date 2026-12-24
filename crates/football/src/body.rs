@@ -81,19 +81,20 @@ pub enum Trick {
     /// The foot circles over the ball, and one goes the other way.
     #[default]
     StepOver = 0,
-    /// The sole takes it to one's left, to one's right.
-    RollLeft = 1,
-    RollRight = 2,
     /// The sole pulls it back.
-    DragBack = 3,
-    /// Swings as if to shoot or pass, and does not.
-    Feint = 4,
-    /// Turns on the spot with the ball behind the standing leg.
-    Turn = 5,
+    DragBack = 1,
     /// A full turn over the ball.
-    Roulette = 6,
-    /// Past the rival with the outside of the foot, flat out.
-    Burst = 7,
+    Roulette = 2,
+    /// The sole takes it sideways: to which side, the ball's speed after it says.
+    Roll = 3,
+    /// Swings as if to shoot or pass, or leans one way, and does not.
+    Feint = 4,
+    /// Up over a leg that comes in.
+    Flick = 5,
+    /// Past the rival with the heel, flat out.
+    Heel = 6,
+    /// Turns on the spot with the ball behind the standing leg.
+    Turn = 7,
 }
 
 /// How somebody carries the body while moving.
@@ -135,13 +136,6 @@ pub struct Player {
     /// Runs flat out.
     pub sprints: bool,
     pub stance: Stance,
-    /// Where in a cycle of two steps the legs are, 0..1: the left foot lands at 0, the right one at 0.5.
-    pub stride: f32,
-    /// Left and right foot on the ground: where it stands while `down`, else where it will land.
-    pub feet: [Vec3; 2],
-    pub down: [bool; 2],
-    /// How far a foot in the air has got, 0..1.
-    pub swing: [f32; 2],
 }
 
 /// What a player is asked to do next, every tick anew.
