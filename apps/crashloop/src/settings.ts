@@ -55,7 +55,7 @@ export const DEFAULT_BINDINGS: Readonly<Bindings> = {
 };
 
 const KEY = "crashloop.settings";
-const TIERS: readonly string[] = ["low", "medium", "high", "ultra"];
+const TIERS: readonly string[] = ["phone", "low", "medium", "high", "ultra"];
 
 const prefersCalm = (): boolean =>
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
