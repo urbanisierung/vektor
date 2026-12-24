@@ -4,6 +4,7 @@ import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
 import type { Settings, Sight } from "./api";
 import {
+  climbText,
   createFader,
   createHints,
   distanceText,
@@ -46,6 +47,7 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   const numbers = div("hd-numbers", hud);
   const speed = div("hd-value", numbers);
   const height = div("hd-value", numbers);
+  const climb = div("hd-value hd-climb", numbers);
   const heading = div("hd-value", numbers);
   const goal = div("hd-value", numbers);
   const signs = div("hd-signs", hud);
@@ -87,6 +89,7 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   let cardLeft = 0;
   let shownSpeed = NaN;
   let shownHeight = NaN;
+  let shownClimb = NaN;
   let shownHeading = NaN;
   let shownFar = NaN;
   let shownBearing = NaN;
@@ -178,14 +181,20 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
       const v = speedIn(f[Plane.airspeed]!, units);
       const y = heightIn(f[Plane.pos + 1]!, units);
       const h = Math.round((f[Plane.heading]! * 180) / Math.PI + 360) % 360;
-      speed.classList.toggle("faded", !faders[0](v, dt));
-      height.classList.toggle("faded", !faders[1](y, dt));
+      const touching = state.touching();
+      // Cockpit instruments are too small to read on a phone: speed and height stay.
+      speed.classList.toggle("faded", !faders[0](v, dt) && !touching);
+      height.classList.toggle("faded", !faders[1](y, dt) && !touching);
       heading.classList.toggle("faded", !faders[2](h, dt));
       const renamed = units !== shownUnits;
       if (renamed || v !== shownSpeed)
         speed.textContent = `${(shownSpeed = v)} ${units === "aviation" ? "kt" : "km/h"}`;
       if (renamed || y !== shownHeight)
         height.textContent = `${(shownHeight = y)} ${units === "aviation" ? "ft" : "m"}`;
+      // Tenths of a metre per second: fine enough for both units.
+      const rise = Math.round(f[Plane.vel + 1]! * 10);
+      if (renamed || rise !== shownClimb)
+        climb.textContent = climbText((shownClimb = rise) / 10, units);
       if (h !== shownHeading)
         heading.textContent = `${String((shownHeading = h)).padStart(3, "0")}°`;
 
@@ -216,7 +225,6 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
       wind.hidden = !(bits & Warning.wind);
       low.hidden = !(bits & Warning.low);
 
-      const touching = state.touching();
       if (hints.open !== shownHints || touching !== shownTouch) {
         shownHints = hints.open;
         shownTouch = touching;

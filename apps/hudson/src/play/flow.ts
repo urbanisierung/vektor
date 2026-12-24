@@ -1,6 +1,6 @@
 /** Everything around the flight, put together: controls, display, menu, map, sights and sound. */
 import type { Camera } from "@vektor/engine";
-import { createDevices } from "@vektor/engine";
+import { createDevices, isPhone } from "@vektor/engine";
 import {
   Aircraft,
   type City,
@@ -42,7 +42,10 @@ export interface PlayHost {
 
 export function createPlay({ root, sim, session, weather, settings, city, camera }: PlayHost) {
   const controls = createControls(createDevices(), settings);
-  createTouch(root, settings);
+  const pad = createTouch(root, settings, {
+    hide: () => hud.toggle(),
+    note: (text) => hud.note(text),
+  });
   const sound = createSound();
   const progress = createProgress();
   const coarse = matchMedia("(pointer: coarse)").matches;
@@ -194,6 +197,13 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     else return;
     e.preventDefault();
   });
+  // A phone may drop a hidden page: pause and keep what there is. Desktops fly on as before.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || !(touch.active || isPhone())) return;
+    pad.away();
+    saveSettings(settings);
+    if (!menu.isOpen && !map.isOpen) openMenu();
+  });
   // Sound may only begin after a gesture.
   const unlock = (): void => sound.unlock();
   addEventListener("pointerdown", unlock);
@@ -256,6 +266,12 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
         hud.sight(now, now !== null && progress.find(now.id));
       }
       hud.update(dt);
+      pad.sync(
+        machine,
+        machine === Aircraft.heli && settings.assist === "easy",
+        words[World.flags]!,
+        f[Plane.height]!,
+      );
 
       const over = sim.words[World.ended] !== 0;
       const eye = camera.position;
