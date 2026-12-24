@@ -100,7 +100,7 @@ const NECK = curve([
   [1.675, 0.046, 0.042, 0.048],
 ]);
 export function neck(c: Ctx): void {
-  const fat = 1.05 * Math.sqrt(c.flesh);
+  const fat = 0.94 * Math.sqrt(c.flesh);
   const list = pick(
     c,
     [1.43, 1.51, 1.675],
