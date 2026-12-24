@@ -15,7 +15,7 @@ pub mod rules;
 pub mod team;
 pub mod touch;
 
-use ball::{Ball, Hit};
+use ball::{Ball, Grass, Hit};
 use body::{Act, Player, Want};
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, Game, Input, Reader, Turn, Who, Writer};
@@ -23,7 +23,7 @@ use pad::Pad;
 use referee::Referee;
 use rules::{Ends, Phase};
 use team::Setup;
-use touch::{Dice, Touch};
+use touch::{Clash, Dice, Touch};
 
 pub const PLAYERS: usize = 22;
 /// The referee and two assistants, drawn after the players.
@@ -46,6 +46,10 @@ pub mod cue {
     pub const OFFSIDE: u32 = 12;
     pub const ADVANTAGE: u32 = 13;
     pub const SUBSTITUTE: u32 = 14;
+    pub const BLOCK: u32 = 15;
+    pub const BUMP: u32 = 16;
+    pub const TRICK: u32 = 17;
+    pub const SLIDE: u32 = 18;
 }
 /// Cues of the last tick; more at once are dropped.
 pub const HEARD: usize = 8;
@@ -85,6 +89,9 @@ pub struct World {
     pub counts: [[u16; count::ALL]; 2],
     pub heard: [Cue; HEARD],
     pub hears: u8,
+    pub grass: Grass,
+    /// The hardest meeting of two bodies in this tick.
+    pub clash: Option<Clash>,
 }
 /// Offsets into `World::counts`.
 pub mod count {
@@ -159,6 +166,8 @@ impl World {
 
     fn tick(&mut self, setup: &Setup) {
         self.hears = 0;
+        self.clash = None;
+        self.ball.grass = self.grass;
         pad::choose(self);
         let mut wants = [Want::default(); PLAYERS];
         for (i, want) in wants.iter_mut().enumerate() {
@@ -320,9 +329,15 @@ impl Game for World {
             counts: [[0; count::ALL]; 2],
             heard: [Cue::default(); HEARD],
             hears: 0,
+            grass: Grass::Dry,
+            clash: None,
         };
         world.command(1, 0, options >> 8 & 3);
         world.command(1, 1, options >> 10 & 3);
+        world.command(17, options >> 17 & 3, 0);
+        for pad in 0..2 {
+            world.command(16, pad, options >> 19 & 3);
+        }
         world
     }
     fn join(&mut self, setup: &Setup, _: usize) {

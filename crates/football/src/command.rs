@@ -1,6 +1,8 @@
 //! What the page tells the sim besides the first pad.
 
 use crate::World;
+use crate::ball::Grass;
+use crate::pad::Help;
 use netplay::Input;
 
 impl World {
@@ -23,7 +25,20 @@ impl World {
             3 => {}
             // Goes on at once: ends a celebration, a pause, the wait for a restart.
             4 => {}
-            // From 16 on: `match`.
+            // How much a pad helps: pad, `Help`.
+            16 => {
+                if let Some(pad) = self.pads.get_mut(a as usize) {
+                    pad.help = Help::of(b);
+                }
+            }
+            // What the ball rolls on: `Grass`.
+            17 => {
+                self.grass = match a {
+                    1 => Grass::Wet,
+                    2 => Grass::Snow,
+                    _ => Grass::Dry,
+                };
+            }
             _ => {}
         }
     }

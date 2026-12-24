@@ -1,5 +1,6 @@
 //! What the page sees. packages/football-wasm/src/index.ts has the same offsets: change both, raise ABI. Its test compares them.
 
+use crate::body::Stance;
 use crate::team::Setup;
 use crate::{PEOPLE, PLAYERS, World, count};
 use netplay::solid::Solid;
@@ -14,7 +15,9 @@ pub mod at {
     pub const CLOCK: usize = 13;
     pub const SPOT: usize = 14;
     pub const POWER: usize = 17;
-    pub const PLAYERS: usize = 20;
+    pub const AIM: usize = 20;
+    pub const CURL: usize = 26;
+    pub const PLAYERS: usize = 32;
 }
 /// Offsets into one player's floats.
 pub mod body {
@@ -26,8 +29,12 @@ pub mod body {
     pub const MEET_IN: usize = 11;
     pub const MEET_AT: usize = 12;
     pub const BREATH: usize = 15;
+    pub const STRIDE: usize = 16;
+    pub const LEFT: usize = 17;
+    pub const RIGHT: usize = 19;
+    pub const SWING: usize = 21;
 }
-pub const PLAYER_FLOATS: usize = 16;
+pub const PLAYER_FLOATS: usize = 24;
 /// Offsets into the words.
 pub mod word {
     pub const PHASE: usize = 0;
@@ -44,7 +51,10 @@ pub mod word {
     pub const WINNER: usize = 14;
     pub const WHY: usize = 15;
     pub const COUNTS: usize = 16;
-    pub const PLAYERS: usize = 40;
+    pub const CHARGE: usize = 40;
+    pub const TARGET: usize = 42;
+    pub const GRASS: usize = 44;
+    pub const PLAYERS: usize = 48;
 }
 /// Offsets into one player's words.
 pub mod about {
@@ -62,12 +72,16 @@ pub mod flag {
     pub const SPRINTS: u32 = 4;
     pub const LEAVES: u32 = 8;
     pub const KEEPER: u32 = 16;
+    pub const LEFT_DOWN: u32 = 32;
+    pub const RIGHT_DOWN: u32 = 64;
+    pub const JOCKEYS: u32 = 128;
+    pub const SHIELDS: u32 = 256;
 }
 /// Nobody.
 pub const NONE: u32 = 255;
 
 impl Host for World {
-    const ABI: u32 = 602;
+    const ABI: u32 = 603;
     const FLOATS: usize = at::PLAYERS + PEOPLE * PLAYER_FLOATS;
     const WORDS: usize = word::PLAYERS + PEOPLE * PLAYER_WORDS;
 
@@ -103,7 +117,9 @@ impl Host for World {
         put(at::CLOCK, &[from + share * long]);
         put(at::SPOT, &b.spot.to_array());
         for (i, pad) in b.pads.iter().enumerate() {
-            put(at::POWER + i, &[(f32::from(pad.held) / 45.0).min(1.0)]);
+            put(at::POWER + i, &[pad.power()]);
+            put(at::AIM + i * 3, &pad.aim.to_array());
+            put(at::CURL + i, &[pad.curl]);
         }
         let both = a.players.iter().chain(&a.officials);
         let both = both.zip(b.players.iter().chain(&b.officials));
@@ -121,7 +137,16 @@ impl Host for World {
             let yaw = p.yaw + crate::maths::wrap(q.yaw - p.yaw) * alpha;
             put(slot + body::YAW, &[yaw, since, to_meet]);
             put(slot + body::MEET_AT, &q.meet.at.to_array());
-            put(slot + body::BREATH, &[q.breath]);
+            let turn = q.stride - p.stride;
+            let turn = if turn < 0.0 { turn + 1.0 } else { turn };
+            let stride = p.stride + turn * alpha;
+            let stride = if stride >= 1.0 { stride - 1.0 } else { stride };
+            put(slot + body::BREATH, &[q.breath, stride]);
+            let [l, r] = q.feet;
+            put(
+                slot + body::LEFT,
+                &[l.x, l.z, r.x, r.z, q.swing[0], q.swing[1]],
+            );
             let slot = word::PLAYERS + i * PLAYER_WORDS;
             words[slot + about::ACT] = q.act as u32;
             words[slot + about::VARIANT] = u32::from(q.variant);
@@ -133,6 +158,10 @@ impl Host for World {
                 (q.sprints, flag::SPRINTS),
                 (q.leaves, flag::LEAVES),
                 (i < PLAYERS && b.keeper(i / 11) == i, flag::KEEPER),
+                (q.down[0], flag::LEFT_DOWN),
+                (q.down[1], flag::RIGHT_DOWN),
+                (q.stance == Stance::Jockey, flag::JOCKEYS),
+                (q.stance == Stance::Shield, flag::SHIELDS),
             ]
             .iter()
             .filter(|(on, _)| *on)
@@ -154,8 +183,11 @@ impl Host for World {
             let (taken, scored) = (b.referee.kicks[i], b.referee.scored[i]);
             words[word::KICKS + i] = u32::from(taken) | u32::from(scored) << 8;
         }
+        words[word::GRASS] = b.grass as u32;
         for (i, pad) in b.pads.iter().enumerate() {
             words[word::LEADS + i] = if pad.on { u32::from(pad.leads) } else { NONE };
+            words[word::CHARGE + i] = u32::from(pad.charge);
+            words[word::TARGET + i] = u32::from(pad.target);
             for (k, n) in b.counts[i].iter().enumerate() {
                 words[word::COUNTS + i * count::ALL + k] = u32::from(*n);
             }

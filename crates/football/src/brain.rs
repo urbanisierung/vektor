@@ -41,7 +41,7 @@ pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
         go: ((to - p.pos).with_y(0.0) * 0.5).clamp_length_max(1.0),
         sprint: sprint && (to - p.pos).length() > 3.0,
         face: (ball.pos - p.pos).with_y(0.0),
-        make: Make::Nothing,
+        ..Want::default()
     };
     let post = home(world, setup, me);
     if world.phase != Phase::Play {
