@@ -8,7 +8,7 @@ import { createServer } from "vite-plus";
 const [out = "strip.png", query = "run"] = process.argv.slice(2);
 const server = await createServer({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, ws: false, hmr: false, watch: null },
   logLevel: "error",
 });
 try {

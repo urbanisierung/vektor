@@ -50,11 +50,11 @@ export class Mover {
   /** Seconds since the act began; until the ball is met, above 90 for never. */
   since = 0;
   meetIn = 99;
-  /** Where the ball is met and where it is, in model space; what it gets then, turned into it, or zero for unknown. */
+  /** Where the ball is met and where it is, in model space. */
   readonly meet = new Float32Array(3);
   readonly ball = new Float32Array(3);
+  /** In the world: what the ball gets when it is met, zero for unknown; and the same places. */
   readonly aim = new Float32Array(3);
-  /** The same in the world. */
   readonly meetAt = new Float32Array(3);
   readonly ballAt = new Float32Array(3);
   readonly ballVel = new Float32Array(3);
@@ -182,6 +182,7 @@ export class Mover {
       this.meetAt[c] = floats[f + Body.meetAt + c]!;
       this.ballAt[c] = floats[Match.pos + c]!;
       this.ballVel[c] = floats[Match.vel + c]!;
+      this.aim[c] = floats[f + Body.aim + c]!;
     }
     const last = this.act;
     this.act = act;
@@ -220,6 +221,8 @@ export class Mover {
     idle(this);
     this.kick.write();
     MOVES[act]?.(this);
+    // Whoever got up walks on from where the feet are.
+    if (!this.ownFeet && this.footed && !this.kick.on) for (const n of [0, 1]) gait.release(n);
     const lift = this.lift + this.hop;
     if (!this.ownFeet) gait.write(pose, lift);
     this.kick.guide();

@@ -213,7 +213,15 @@ export class Gait {
   /** The stride takes the foot back from where it is. */
   release(i: number): void {
     const f = this.feet[i]!;
-    if (f.is === Is.held) this.lift(f, i);
+    if (f.is !== Is.held) return;
+    if (f.y < 0.13 * this.k && Math.abs(f.pitch) < 0.2) {
+      // It is on the ground already.
+      f.is = Is.stands;
+      f.pin = 0;
+      f.px = f.x;
+      f.pz = f.z;
+      f.pyaw = f.yaw;
+    } else this.lift(f, i);
   }
 
   update(
