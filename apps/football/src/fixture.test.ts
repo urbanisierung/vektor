@@ -7,8 +7,13 @@ test("no two teams ever look alike", () => {
   for (const home of CLUBS)
     for (const away of CLUBS) {
       if (home === away) continue;
-      const { kits } = fixtureOf(new URLSearchParams({ home: home.id, away: away.id }));
+      const { kits, keepers } = fixtureOf(new URLSearchParams({ home: home.id, away: away.id }));
       expect(apart(kits[0].shirt, kits[1].shirt), `${home.id} ${away.id}`).toBeGreaterThan(0.3);
+      for (const keeper of keepers)
+        for (const shirt of kits)
+          expect(apart(keeper.shirt, shirt.shirt), `${home.id} ${away.id} keeper`).toBeGreaterThan(
+            0.2,
+          );
     }
 });
 

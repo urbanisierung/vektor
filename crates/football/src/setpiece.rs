@@ -539,8 +539,8 @@ fn take(world: &mut World, setup: &Setup) {
     let phase = world.phase;
     let spot = world.spot;
     let to = match make {
-        Make::Pass { to, .. } => to,
-        Make::Shoot { at, .. } => at,
+        Make::Pass { to, .. } | Make::Drive { to, .. } | Make::Cross { to, .. } => to,
+        Make::Shoot { at, .. } | Make::Chip { at } => at,
         _ => Vec3::ZERO,
     };
     let way = flat(to - spot).try_normalize().unwrap_or(Vec3::X);

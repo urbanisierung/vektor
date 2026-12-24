@@ -13,7 +13,11 @@ pub const REACH: f32 = 1.05;
 const TRUE: f32 = 0.35;
 /// At most so many ticks ahead a contact is planned: for a kick, for a touch.
 const KICK_AHEAD: u16 = 30;
-const TOUCH_AHEAD: u16 = 14;
+const TOUCH_AHEAD: u16 = 24;
+/// A leg needs so many ticks to swing to the ball; shorter only if there is no other way.
+const WARNING: u16 = 10;
+/// So many ticks before a hard ball comes, running becomes `Act::Trap`.
+const TRAP_AHEAD: u16 = 13;
 
 /// Random numbers of a match, part of its state.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,7 +78,7 @@ fn when(
         } {
             let stand = flat(b.pos) - way * if head { 0.2 } else { 0.45 };
             let steps = (stand - p.pos - p.vel * time).length();
-            if steps < 0.42 + 5.0 * time * time {
+            if steps < 0.5 + 6.0 * time * time {
                 return Some((n, b.pos));
             }
         }
@@ -109,7 +113,7 @@ pub fn begin(p: &mut Player, make: Make, ball: &Ball, skills: &[f32; SKILLS], di
 
 /// The keeper gives it out of the hand.
 fn throw(p: &mut Player, make: Make, skills: &[f32; SKILLS], dice: &mut Dice) {
-    let (Make::Pass { to, .. } | Make::Drive { to, .. }) = make else {
+    let (Make::Pass { to, .. } | Make::Drive { to, .. } | Make::Cross { to, .. }) = make else {
         return;
     };
     let way = flat(to - p.pos).normalize_or_zero();
@@ -129,13 +133,13 @@ fn throw(p: &mut Player, make: Make, skills: &[f32; SKILLS], dice: &mut Dice) {
 
 fn kick(p: &mut Player, make: Make, ball: &Ball, skills: &[f32; SKILLS], dice: &mut Dice) {
     let (to, shot) = match make {
-        Make::Pass { to, .. } | Make::Drive { to, .. } => (to, false),
+        Make::Pass { to, .. } | Make::Drive { to, .. } | Make::Cross { to, .. } => (to, false),
         Make::Shoot { at, .. } | Make::Chip { at } => (at, true),
         _ => return,
     };
     let air = matches!(
         make,
-        Make::Pass { lofted: true, .. } | Make::Drive { high: true, .. }
+        Make::Pass { lofted: true, .. } | Make::Drive { high: true, .. } | Make::Cross { .. }
     );
     let way = flat(to - ball.pos).normalize_or(along(p.yaw));
     let ahead = way.dot(along(p.yaw));
@@ -148,6 +152,8 @@ fn kick(p: &mut Player, make: Make, ball: &Ball, skills: &[f32; SKILLS], dice: &
         _ if air => timing(Act::Loft).0,
         _ => timing(Act::Pass).0,
     };
+    // With a rival at one's heels the swing is short.
+    let first = if p.pressed > 0.55 { first - 4 } else { first };
     let high = if shot { 1.1 } else { 0.8 };
     let reach = if heel { -way } else { way };
     let Some((tick, at)) = when(p, ball, reach, first, high, leap(skills)) else {
@@ -220,6 +226,11 @@ fn kick(p: &mut Player, make: Make, ball: &Ball, skills: &[f32; SKILLS], dice: &
         }
         _ => {
             let drive = matches!(make, Make::Drive { .. });
+            let bend = if let Make::Cross { curl, .. } = make {
+                curl
+            } else {
+                0.0
+            };
             let skilled = if air {
                 skills[skill::CROSSING]
             } else {
@@ -237,7 +248,8 @@ fn kick(p: &mut Player, make: Make, ball: &Ball, skills: &[f32; SKILLS], dice: &
                 } else {
                     0.55
                 };
-                let spin = way.cross(Vec3::Y) * if head { 0.0 } else { 24.0 };
+                let back = if head { 0.0 } else { 24.0 - 14.0 * bend.abs() };
+                let spin = way.cross(Vec3::Y) * back + Vec3::Y * (bend * 45.0);
                 // It comes down where a chest or a foot takes it.
                 let vel = lob(at, to.with_y(0.5), angle, spin, grass);
                 let most = if head { 16.0 } else { 32.0 };
@@ -473,6 +485,10 @@ pub fn plan(
         } else {
             want.go.normalize().dot(rolls) > 0.93
         };
+        let hard = !own && (pace > 5.0 || p.meet.at.y > 0.4);
+        if hard && n <= TRAP_AHEAD {
+            p.begin(Act::Trap, Meet { tick: n, ..p.meet });
+        }
         if !own || n <= 4 || same {
             return;
         }
@@ -486,6 +502,7 @@ pub fn plan(
             && ball.vel.length() < 0.5
             && to.length() < 0.8
             && ball.pos.y < 0.2
+            && (want.stance != Stance::Shield || to.dot(p.rival) < 0.0)
         {
             return;
         }
@@ -510,11 +527,17 @@ pub fn plan(
     for n in first as u16..=last {
         let time = f32::from(n) * DT;
         let far = flat(b.pos - p.pos - p.vel * time).length();
-        let slack = 0.75 + 5.0 * time * time;
-        if b.pos.y < 1.5 && far < slack && far < best.0 {
+        let slack = if n > TRAP_AHEAD {
+            0.55 + 1.3 * time
+        } else {
+            0.75 + 5.0 * time * time
+        };
+        // Early enough to see it coming counts more than the last centimetres.
+        let good = far < best.0 || n >= WARNING && best.1 < WARNING && far < 0.8;
+        if b.pos.y < 1.5 && far < slack && good {
             best = (far, n, b.pos, b.vel.y);
         }
-        if best.1 > 0 && (far < 0.5 || far > best.0 + 0.05) {
+        if best.1 >= WARNING.min(last) && (far < 0.5 || far > best.0 + 0.05) {
             break;
         }
         b.step();
@@ -523,13 +546,13 @@ pub fn plan(
     if n == 0 {
         return;
     }
-    let part = if at.y > 0.85 {
+    let part = if at.y > 1.0 {
         Part::Chest
     } else {
         foot(p, at, skills)
     };
     let soft = pace < 5.0 && at.y < 0.4;
-    if own || soft {
+    if own || soft || n > TRAP_AHEAD {
         p.meet = Meet {
             part,
             tick: p.since + n - 1,
@@ -618,7 +641,7 @@ pub fn meet(
         }
         Act::Tackle | Act::Slide => Some(tackle(p, ball, skills, dice, foe)),
         _ => {
-            carry(p, want, ball, skills, dice, foe);
+            carry(p, want, ball, skills, dice);
             Some(Touch::Carried)
         }
     }
@@ -658,28 +681,22 @@ fn tackle(
 }
 
 /// One touch of a dribble, or the first one of a ball that came: so hard that the next step meets it.
-fn carry(
-    p: &mut Player,
-    want: &Want,
-    ball: &mut Ball,
-    skills: &[f32; SKILLS],
-    dice: &mut Dice,
-    foe: Option<&Foe>,
-) {
+fn carry(p: &mut Player, want: &Want, ball: &mut Ball, skills: &[f32; SKILLS], dice: &mut Dice) {
     let against = (ball.vel - p.vel).length();
     let first = p.act == Act::Trap;
     let share = want.go.length().min(1.0);
     let goes = share > 0.2;
     let way = if goes {
         want.go / want.go.length()
-    } else if let Some(foe) = foe.filter(|_| want.stance == Stance::Shield) {
-        flat(p.pos - foe.pos).normalize_or(along(p.yaw))
+    } else if want.stance == Stance::Shield {
+        (-p.rival).normalize_or(along(p.yaw))
     } else {
         along(p.yaw)
     };
     p.rest = 5;
     if ball.pos.y > 0.55 {
-        // From the chest or the thigh it drops ahead.
+        // From the chest or the thigh it drops ahead, and has to come down first.
+        p.rest = 18;
         let slip = (1.15 - skills[skill::CONTROL]) * against * 0.06;
         ball.vel = p.vel * 0.8 + way * 1.1 + turned(way, dice.roll() * 3.0) * slip;
         ball.spin = Vec3::ZERO;
@@ -694,17 +711,26 @@ fn carry(
     };
     let now = p.vel.dot(way);
     let turning = now < 0.6 * p.vel.length() - 0.3;
-    let time = if !goes || turning || first {
+    let mut time = if !goes || turning || first {
         0.34
     } else if want.sprint && now > 5.0 {
         1.05 - 0.35 * skills[skill::DRIBBLING]
     } else {
         0.38
     };
-    let then = now + (goal - now).clamp(-9.0 * time, 4.0 * time);
-    let run = ((now + then) * 0.5 * time).max(0.0);
-    let aside = (p.vel - way * now) * 0.12;
-    let lead = flat(p.pos) + aside + way * (run + 0.45);
+    // The body runs on for a while before it follows a turn: the next touch waits until the ball can go the new way.
+    let change = way * goal - p.vel;
+    let hard = if change.dot(p.vel) > 0.0 { 5.0 } else { 11.0 };
+    let vel = p.vel;
+    let travel = move |time: f32| {
+        let steps = (change.length() / hard).min(time);
+        vel * time + change.normalize_or_zero() * (hard * steps * (time - 0.5 * steps))
+    };
+    let mut lead = flat(p.pos + travel(time)) + way * 0.45;
+    while turning && time < 0.85 && (lead - ball.pos).dot(way) < 0.7 * time {
+        time += 0.08;
+        lead = flat(p.pos + travel(time)) + way * 0.45;
+    }
     let d = flat(lead - ball.pos);
     let far = d.length();
     if far < 0.12 && !goes {
@@ -722,12 +748,13 @@ fn carry(
     ball.pos.y = RADIUS;
     (ball.vel, ball.spin) = (vel, rolling(vel));
     if first {
-        return; // the trap ends first, then the next touch is planned
+        // The next touch is planned at once, so that it does not come out of nothing.
+        p.begin(Act::Move, Meet::default());
     }
     let n = (time / DT) as u16;
     let at = ball.ahead(u32::from(n)).pos;
     let mut there = *p;
-    there.pos += way * run;
+    there.pos += travel(time);
     p.meet = Meet {
         part: foot(&there, at, skills),
         tick: p.since + n - 1,

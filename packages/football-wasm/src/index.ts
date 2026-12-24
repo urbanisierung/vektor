@@ -9,7 +9,7 @@ export const PLAYER_FLOATS = 20;
 export const PLAYER_WORDS = 6;
 /** `Host` in crates/football/src/draw.rs. */
 export const LAYOUT: Layout = {
-  abi: 603,
+  abi: 604,
   floats: 32 + PEOPLE * PLAYER_FLOATS,
   words: 48 + PEOPLE * PLAYER_WORDS,
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { advance, BOXES, velocityOf } from "./fall";
+import { advance, BOXES, velocityOf, stretchCubes } from "./fall";
 
 const still = [0, 0, 0] as const;
 
@@ -43,4 +43,20 @@ describe("rain and snow", () => {
     velocityOf(out, last, [500, 0, 0], 0.1);
     expect(out[0]).toBe(0);
   });
+});
+
+it("a stadium's drops stand in the view of a long lens, in steps that a slow zoom does not cross", () => {
+  const cubes = new Float32Array(12);
+  const radii = new Float32Array(8);
+  const camera = { position: [0, 24, 82], target: [0, 0, 0], fov: 0.3 };
+  stretchCubes(cubes, radii, camera, 16 / 9);
+  for (let b = 0; b < 3; b++) {
+    const away = Math.hypot(cubes[b * 4]!, cubes[b * 4 + 1]!, cubes[b * 4 + 2]!);
+    expect(cubes[b * 4 + 2]).toBeLessThan(0);
+    // As wide as the picture there.
+    expect(cubes[b * 4 + 3]).toBeGreaterThan((2 * Math.tan(0.15) * away * 16) / 9);
+  }
+  const before = cubes.slice();
+  stretchCubes(cubes, radii, { ...camera, fov: 0.301 }, 16 / 9);
+  expect(cubes[11]).toBe(before[11]);
 });

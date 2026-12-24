@@ -69,6 +69,21 @@ fn sun_disk(r: vec3f) -> Lamp {
   return Lamp(to, 0.5 * SUN_RADIUS, 0.0, 1.0);
 }
 
+// A bank of floodlights: the lamp of it nearest to the mirrored ray, so that a long bank shines as a long streak.
+fn flood_lamp(i: u32, p: vec3f, r: vec3f) -> Lamp {
+  let bank = floods.lamps[i];
+  let to = bank.position - p;
+  // Where the ray passes the bank's plane.
+  let l0 = normalize(to);
+  let up = cross(l0, bank.axis);
+  let hit = r * (dot(to, l0) / max(dot(r, l0), 0.05)) - to;
+  let at = to + bank.axis * clamp(dot(hit, bank.axis), -bank.half_length, bank.half_length)
+    + up * clamp(dot(hit, up), -bank.half_height, bank.half_height);
+  let d = max(length(at), 1.0);
+  // What a smooth surface mirrors is one lamp of many, each with a share of the energy.
+  return Lamp(at / d, 0.35 / d, (bank.half_length + bank.half_height) / d, 1.0);
+}
+
 // GGX with height-correlated Smith visibility, times the cosine. Without Fresnel.
 fn ggx(n: vec3f, v: vec3f, l: vec3f, roughness: f32, source: Lamp) -> f32 {
   let nl = dot(n, l);

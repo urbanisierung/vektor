@@ -1,4 +1,4 @@
-/** What group 0 binds for the sun, the sky and the bounce light (daylight.wgsl), bindings 10 to 14. */
+/** What group 0 binds for the sun, the sky and the bounce light (daylight.wgsl), bindings 10 to 14, and the floodlights (floods.ts), 15. */
 
 // Words of `Daylight` in daylight.wgsl.
 export const Day = {
@@ -78,6 +78,10 @@ export function createDaylight(device: GPUDevice) {
   let version = 0;
   return {
     data,
+    /** Set by floods.ts before group 0 is made. */
+    floods: undefined as GPUBuffer | undefined,
+    /** Light of a city on the sky where there is no `Environment.air`. */
+    glow: (): number => 0,
     words: new Uint32Array(data.buffer),
     /** Counts up when a texture is replaced: group 0 is then bound again. */
     get version(): number {
@@ -94,6 +98,7 @@ export function createDaylight(device: GPUDevice) {
         { binding: 12, resource: views.glass },
         { binding: 13, resource: views.sky },
         { binding: 14, resource: views.volume },
+        { binding: 15, resource: { buffer: this.floods! } },
       ];
     },
     /** Once per frame, before the submit that uses it. */
@@ -111,4 +116,5 @@ export const daylightLayoutEntries = (visibility: number): GPUBindGroupLayoutEnt
   { binding: 12, visibility, texture: { viewDimension: "2d-array" } },
   { binding: 13, visibility, texture: { viewDimension: "cube" } },
   { binding: 14, visibility, texture: { viewDimension: "2d-array" } },
+  { binding: 15, visibility, buffer: { type: "uniform" } },
 ];

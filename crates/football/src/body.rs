@@ -155,6 +155,8 @@ pub struct Player {
     pub stance: Stance,
     /// How near the next rival is: 1 body to body, 0 further than three metres. Kicks get worse by it.
     pub pressed: f32,
+    /// From here to that rival; zero: nobody within three metres.
+    pub rival: Vec3,
     /// Ticks in which the legs do not follow: they fell for a trick or were charged.
     pub fooled: u8,
 }
@@ -191,6 +193,11 @@ pub enum Make {
         to: Vec3,
         high: bool,
     },
+    /// Through the air with a bend, `curl` -1..1, positive to the left: corners, free kicks, crosses.
+    Cross {
+        to: Vec3,
+        curl: f32,
+    },
     /// Over the keeper into the goal at `at`.
     Chip {
         at: Vec3,
@@ -207,11 +214,11 @@ pub enum Make {
 /// Ticks until the ball is met at the earliest, and until one can do something else when it is met then.
 pub const fn timing(act: Act) -> (u16, u16) {
     match act {
-        Act::Pass => (6, 17),
-        Act::Shoot => (11, 30),
-        Act::Loft => (10, 26),
-        Act::Head | Act::Volley => (9, 25),
-        Act::Tackle => (6, 24),
+        Act::Pass => (11, 22),
+        Act::Shoot => (16, 35),
+        Act::Loft => (14, 30),
+        Act::Head | Act::Volley => (12, 28),
+        Act::Tackle => (10, 28),
         Act::Slide => (9, 58),
         Act::Dive => (14, 80),
         Act::Catch => (6, 20),
@@ -240,6 +247,8 @@ mod legs {
     pub const START: f32 = 6.5;
     pub const ACCELERATION: f32 = 3.5;
     pub const CUT: f32 = 12.5;
+    /// Braking straight ahead: a runner at full speed needs some steps.
+    pub const BRAKE: f32 = 9.5;
     /// How quickly the push itself changes, m/s^3: a step has to be made first.
     pub const JERK: f32 = 260.0;
     /// Turning the body, rad/s: standing, and less per m/s.
@@ -296,7 +305,11 @@ impl Player {
         self.since = self.since.saturating_add(1);
         self.rest = self.rest.saturating_sub(1);
         self.fooled = self.fooled.saturating_sub(1);
-        let (first, end) = timing(self.act);
+        let (first, mut end) = timing(self.act);
+        let dives = self.act == Act::Head && self.variant == kind::DIVING;
+        if dives {
+            end += 60; // falls, lies, gets up
+        }
         let late = if self.meet.part == Part::None {
             0
         } else {
@@ -346,7 +359,7 @@ impl Player {
         if let Some(wait) = wait {
             let need = (self.stand() - self.pos) / wait;
             match self.act {
-                Act::Move | Act::React if has_ball => goal += (need - goal).clamp_length_max(1.6),
+                Act::Move | Act::React => goal += (need - goal).clamp_length_max(1.6),
                 Act::Pass | Act::Shoot | Act::Loft | Act::Volley | Act::Head => {
                     goal = need.clamp_length_max(top.min(now + 2.5));
                     grip = 1.4;
@@ -359,9 +372,9 @@ impl Player {
             self.act,
             Act::Pass | Act::Shoot | Act::Loft | Act::Volley | Act::Head
         ) {
-            // The leg swings through.
-            goal *= 0.6;
-            grip = 0.6;
+            // The leg swings through; after a diving header one lies there.
+            goal *= if dives { 0.0 } else { 0.6 };
+            grip = if dives { 0.35 } else { 0.6 };
         } else if matches!(
             self.act,
             Act::Tackle | Act::Catch | Act::Throw | Act::ThrowIn | Act::Punch
@@ -386,8 +399,9 @@ impl Player {
         let start = (legs::START + legs::ACCELERATION * skills[skill::ACCELERATION])
             * (1.2 - now / (top + 1.0)).clamp(0.12, 1.0)
             * grip;
+        let brake = (legs::BRAKE + skills[skill::ACCELERATION]) * grip;
         let more = goal.length() - along;
-        let ahead = (more / DT).clamp(-cut, if along < 0.0 { cut } else { start });
+        let ahead = (more / DT).clamp(-brake, if along < 0.0 { brake } else { start });
         let wish = (dir * ahead - (aside / DT).clamp_length_max(cut)).clamp_length_max(cut);
         self.push += (wish - self.push).clamp_length_max(legs::JERK * DT);
         // Never past what was wanted.
@@ -462,8 +476,10 @@ pub fn bump(a: &mut Player, b: &mut Player, strong: (f32, f32)) -> Option<(f32, 
         return Some((0.0, false));
     }
     let by_b = b.vel.dot(n) > -a.vel.dot(n);
-    a.vel += n * (into * 1.1 * share);
-    b.vel -= n * (into * 1.1 * (1.0 - share));
+    // Bodies give way over some ticks, or one sees them jump.
+    let give = (into * 1.1).min(0.9);
+    a.vel += n * (give * share);
+    b.vel -= n * (give * (1.0 - share));
     let (hit, felt) = if by_b {
         (a, into * share)
     } else {
