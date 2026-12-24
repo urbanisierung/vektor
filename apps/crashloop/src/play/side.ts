@@ -35,6 +35,18 @@ export function createSide(
   const box = el("aside", "side", list, el("div", "side-body", parts.book, parts.phone));
   box.hidden = true;
   root.append(box);
+  const touching = (): boolean => root.classList.contains("touching");
+  // The pad takes a key on `window` for a hardware keyboard, also one of the on-screen keyboard.
+  box.addEventListener("keydown", (event) => {
+    if (touching() && (event.target as Element).matches("input, textarea")) event.stopPropagation();
+  });
+  /** A placeholder that names a key has other words for thumbs. */
+  const words = (): void => {
+    for (const input of box.querySelectorAll<HTMLInputElement>("input[data-touch]")) {
+      input.dataset["keys"] ??= input.placeholder;
+      input.placeholder = (touching() ? input.dataset["touch"] : input.dataset["keys"]) ?? "";
+    }
+  };
   const side: Side = {
     get open() {
       return open;
@@ -47,6 +59,7 @@ export function createSide(
       for (const [name, button] of tabs) button.setAttribute("aria-selected", String(name === tab));
       parts.book.hidden = tab !== "book";
       parts.phone.hidden = tab !== "phone";
+      words();
       out.changed(tab);
     },
   };

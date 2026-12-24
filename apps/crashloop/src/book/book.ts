@@ -53,6 +53,7 @@ export function createBook(
   search.type = "search";
   search.placeholder = "Search the binder   /";
   search.setAttribute("aria-label", "Search the pages");
+  search.dataset["touch"] = "Search the binder";
   const results = el("div", "book-results");
   const index = el("div", "book-index", search, results);
   const sheet = el("article", "book-sheet");
@@ -225,7 +226,9 @@ export function createBook(
     back.addEventListener("click", () => {
       current = null;
       render();
-      search.focus();
+      // On a phone the focus would raise the keyboard over the list.
+      if (element.closest(".touching")) paper.focus({ preventScroll: true });
+      else search.focus();
     });
     const kicker = el("p", "book-kicker", page.book);
     kicker.style.setProperty("--tab", colourOf(page.book));
