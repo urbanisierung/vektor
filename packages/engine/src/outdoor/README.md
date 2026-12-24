@@ -11,6 +11,7 @@ the workstreams of `docs/plan/longshadow` run. All of it is off until its `Engin
 | `water.ts`   | `addWater`                | level water, the sea, falls, `held` frost, the camera under water       |
 | `city.ts`    | `addCityBlock`            | outlines pulled up to buildings, culled per block, windows by shader    |
 | `panes.ts`   | `addPane`                 | glass with rain, scratches and mirrored panel; blades as a blur         |
+| `turf.ts`    | `setTurf`                 | football pitch: mowing, wear, lines, marks that stay, blades up close   |
 | `skin.ts`    | `addSkin`, `addCharacter` | bent in compute, four bones per vertex, `rate` for far ones             |
 
 `outdoor.feature` runs before the scene: `simulate` is the place to write transforms.
