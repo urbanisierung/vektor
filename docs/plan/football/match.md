@@ -24,7 +24,7 @@ All five milestones are in. Tuning: `mod legs` in `body.rs`, the constants at th
 | Free kick from 25 m, 8 turns a second | bends 2.8 m    | 2 to 3 m                                            |
 
 From the press: legs after 33 ms, a trick after 17 ms, a tapped pass leaves the foot after 267 ms, a tapped shot after 350 ms (both with 67 ms of tapping; first-time under pressure 67 ms less).
-- Warning before a contact (`meetIn`): passes, shots, lofts, headers and tackles always 0.12 s or more, usually 0.18 to 0.27; dribble touches 99 %; first touches 68 %, the rest are balls that a rival has just played from close by. Test: `meetings_are_true_to_five_centimetres`.
+- Warning before a contact (`meetIn`): passes, shots, lofts, headers and tackles always 0.12 s or more, usually 0.18 to 0.27; dribble touches 99 %; first touches 68 %. Of the late ones about half come within 0.1 s of a kick; the other half, long after one, is not explained yet. Test: `meetings_are_true_to_five_centimetres`.
 - Nobody plays the ball away from a mate who owns it.
 A tick with 22 players in Wasm: 20 us on average, new brains included, 311 us at worst in 20,000 ticks in the cloud; the limit is 250.
 
