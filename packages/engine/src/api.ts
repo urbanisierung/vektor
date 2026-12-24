@@ -446,6 +446,8 @@ export interface CrowdDesc {
   things: readonly CrowdThing[];
   /** What moves along lines. At most 256 things and lanes. */
   lanes: readonly CrowdLane[];
+  /** Whoever slows down in a lane shows red lamps, by day too. Default false. */
+  brakes?: boolean;
 }
 export interface CrowdShape {
   /**
@@ -489,22 +491,33 @@ export interface CrowdLane {
  * Floats per record: from xyz, s, to xyz, meta. `meta` (u32 bits) is place | id << 16 | motion << 24.
  * Motion 0, a lane (`id`) from `from` to `to`: `s` is the distance along its road at `from`, and there is one record
  * per `place`, 0 up to `ceil((length + stop * CROWD_BLOCK / PI) / gap)`. Motion 1, a thing (`id`) that stands at
- * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, unused. Motion 2, a thing that
+ * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, metres
+ * moved since the last frame, for things whose records are written anew each frame. Motion 2, a thing that
  * circles `from`: `s` is where on the circle, 0..1, `to` is radius, metres a second, height of its swoops.
  */
 export const CROWD_RECORD_FLOATS = 8;
 export const CROWD_VERTEX_FLOATS = 8;
 export const CROWD_BLOCK = 90;
+export const CROWD_KEEP = 48;
 export interface Crowd {
   /** Records of one part of the world; `min` and `max` hold all that they can reach. */
   add(records: Float32Array<ArrayBuffer>, min: Rgb, max: Rgb): CrowdPatch;
   /** 0 day, 1 night: lamps and windows. Set as you like. */
   night: number;
+  /** Seconds that lanes and circles go by, set each frame; null, as at first: the engine's own time. */
+  clock: number | null;
+  /**
+   * Circles that lanes leave free, for things with a place of their own: x, z, radius, unused for each, at most
+   * `CROWD_KEEP`. Read each frame up to `count`.
+   */
+  keep(places: Float32Array<ArrayBuffer>, count: number): void;
   /** New tints for a thing, at most 8: leaves through the year. Not per frame. */
   tint(thing: number, tints: readonly Rgb[]): void;
 }
 export interface CrowdPatch {
   visible: boolean;
+  /** Other records in place of these, at most as many as there were first; `count` of them count. May be called each frame. */
+  write(records: Float32Array<ArrayBuffer>, count: number): void;
   remove(): void;
 }
 

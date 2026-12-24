@@ -3,6 +3,7 @@ import {
   type Camera,
   type Crowd,
   type CrowdDesc,
+  CROWD_KEEP,
   CROWD_RECORD_FLOATS,
   CROWD_VERTEX_FLOATS,
   type CrowdPatch,
@@ -33,8 +34,8 @@ const ARGUMENT_WORDS = 5;
 const NONE = 0xffffffff;
 const TINTS = 8;
 const GROUP = 64;
-/** planes, eye and time, step and night. */
-const FRAME_FLOATS = 32;
+/** planes, eye and time, step, night, brakes, how many places are kept free, then those. */
+const FRAME_FLOATS = 32 + 4 * CROWD_KEEP;
 
 /** Writes the tints of one thing as words; returns how many. */
 function packTints(tints: readonly Rgb[], words: Uint32Array): number {
@@ -144,6 +145,12 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
     state: ReturnType<typeof create>;
     patches: Patch[];
     night: number;
+    clock: number | null;
+    /** What `clock` was in the last frame. */
+    last: number;
+    brakes: boolean;
+    kept: Float32Array<ArrayBuffer>;
+    keeps: number;
   }[] = [];
 
   const upload = (label: string, usage: number, data: BufferSource): GPUBuffer => {
@@ -374,11 +381,16 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
       frustumPlanes(planes, 0, view.viewProj);
       data.set(planes);
       data.set(camera.position, 24);
-      data[27] = frame.time;
-      data[28] = frame.dt;
       desc.timestampWrites = frame.timestamps("crowd").timestampWrites;
-      for (const { state, night } of crowds) {
-        data[29] = night;
+      for (const own of crowds) {
+        const { state, clock } = own;
+        data[27] = clock ?? frame.time;
+        data[28] = clock === null ? frame.dt : clock - own.last;
+        own.last = clock ?? 0;
+        data[29] = own.night;
+        data[30] = own.brakes ? 1 : 0;
+        data[31] = own.keeps;
+        if (own.keeps) data.set(own.kept, 32);
         device.queue.writeBuffer(state.frame, 0, data);
         device.queue.writeBuffer(state.args, 0, state.reset);
       }
@@ -387,7 +399,13 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
         pass.setPipeline(state.place);
         for (const patch of patches) {
           const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
-          if (!patch.visible || away(patch.box) > reach || !inside(planes, patch.box)) continue;
+          if (
+            !patch.visible ||
+            !patch.count ||
+            away(patch.box) > reach ||
+            !inside(planes, patch.box)
+          )
+            continue;
           pass.setBindGroup(0, patch.group);
           pass.dispatchWorkgroups(Math.ceil(patch.count / GROUP));
         }
@@ -448,7 +466,16 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
   return {
     add(wanted: CrowdDesc): Crowd {
       const made = create(wanted);
-      const own = { state: made, patches: [] as Patch[], night: 0 };
+      const own = {
+        state: made,
+        patches: [] as Patch[],
+        night: 0,
+        clock: null as number | null,
+        last: 0,
+        brakes: wanted.brakes ?? false,
+        kept: new Float32Array(4 * CROWD_KEEP),
+        keeps: 0,
+      };
       if (!crowds.length) scene.drawers.push(drawer);
       crowds.push(own);
       const { patches } = own;
@@ -458,6 +485,17 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
         },
         set night(value) {
           own.night = value;
+        },
+        get clock() {
+          return own.clock;
+        },
+        set clock(value) {
+          if (own.clock === null) own.last = value ?? 0;
+          own.clock = value;
+        },
+        keep(places, count) {
+          own.keeps = Math.min(count, CROWD_KEEP);
+          for (let i = 0; i < own.keeps * 4; i++) own.kept[i] = places[i]!;
         },
         tint(thing, tints) {
           const words = new Uint32Array(9);
@@ -474,6 +512,10 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
             records: buffer,
             count,
             group: bind(made, buffer),
+            write(data, now) {
+              patch.count = Math.min(now, count);
+              device.queue.writeBuffer(buffer, 0, data, 0, patch.count * CROWD_RECORD_FLOATS);
+            },
             remove() {
               const at = patches.indexOf(patch);
               if (at < 0) return;
