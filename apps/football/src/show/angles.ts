@@ -137,8 +137,9 @@ function stand(
   const p = who < people(floats) ? person(who) + Body.pos : Match.pos;
   switch (angle) {
     case "goal":
-      out[0] = s * (HALF_LENGTH + 9);
-      out[1] = 4.5;
+      out[0] = s * (HALF_LENGTH + 8);
+      // Over the bar, or it hides the ball.
+      out[1] = 7;
       out[2] = -zs * 5 + bz * 0.15;
       break;
     case "net":
