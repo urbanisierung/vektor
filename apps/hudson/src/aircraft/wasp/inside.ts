@@ -15,14 +15,14 @@ const wall: Surface = (y, u) => [u * (sideAt(0.68, y) - 0.016), y, 0.68];
 
 function room(kit: Kit): void {
   const on = (paint: PlainPaint) => kit.skin(paint, kit.root, "outside");
-  on("lining").patch(floor, steps(-1.76, 0.75, 16), steps(1, -1, 6));
+  on("lining").patch(floor, steps(-1.05, 0.75, 14), steps(1, -1, 6));
   // The bulkhead behind the rear seats, and the shelf over it.
   on("lining").patch(wall, steps(FLOOR, 0.72, 10), steps(1, -1, 8));
   // A mat of ribs under the front seats' feet.
   const ribs = new Mesher();
   for (const side of [-1, 1])
     for (let i = -3; i <= 3; i++)
-      ribs.box([side * 0.31 + i * 0.045, FLOOR + 0.006, -1.3], [0.011, 0.005, 0.17], 0.003);
+      ribs.box([side * 0.31 + i * 0.045, FLOOR + 0.006, -0.92], [0.011, 0.005, 0.12], 0.003);
   on("rubber").add(ribs, 30);
   // The tunnel between the seats.
   const tunnel = new Mesher();
@@ -95,11 +95,11 @@ function panel(kit: Kit): void {
   ];
   const needles = new Mesher();
   for (const [x, y, r] of [
-    [-0.13, -0.05, 0.047],
-    [0, -0.05, 0.047],
-    [0.13, -0.05, 0.047],
-    [-0.085, -0.165, 0.038],
-    [0.085, -0.165, 0.038],
+    [-0.14, 0.085, 0.047],
+    [0, 0.085, 0.047],
+    [0.14, 0.085, 0.047],
+    [-0.085, -0.035, 0.038],
+    [0.085, -0.035, 0.038],
   ] as const) {
     revolve(
       on("chrome"),

@@ -112,6 +112,8 @@ export function buildLamps(kit: Kit) {
       if (lights.count * 16 >= data.length) return;
       const o = lights.count * 16;
       toWorld(world, craft, at[0], at[1], at[2]);
+      // No lamp casts a shadow: from the seats, the beacon under the floor would turn the cabin red.
+      if (when === 2 && craft.view.inside && at[2] < 1) continue;
       const k = when === 0 ? 1 : dim;
       data[o] = world[0]!;
       data[o + 1] = world[1]!;

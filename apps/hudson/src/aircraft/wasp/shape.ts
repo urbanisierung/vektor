@@ -82,21 +82,22 @@ const bubble = polygon(
 /** Under the feet, seen from below: x from the middle, z. */
 const chin = polygon(
   [
-    [0.1, -1.86],
-    [0.42, -1.68],
-    [0.52, -1.34],
-    [0.1, -1.34],
+    [0.1, -1.88],
+    [0.42, -1.74],
+    [0.53, -1.38],
+    [0.49, -1.05],
+    [0.1, -1.05],
   ],
   0.07,
 );
 const frontDoorGlass = polygon(
   [
-    [-1.12, -0.11],
-    [-1.11, 0.04],
-    [-0.83, 0.62],
-    [-0.6, 0.72],
-    [-0.3, 0.72],
-    [-0.3, -0.12],
+    [-1.22, -0.16],
+    [-1.22, 0.05],
+    [-0.92, 0.66],
+    [-0.66, 0.76],
+    [-0.3, 0.76],
+    [-0.3, -0.17],
   ],
   0.07,
 );
@@ -116,7 +117,7 @@ export const POST = 0.022;
 /** Openings in the cabin, both sides. `screen` and `chin` are one pane of glass, the doors' the other. */
 export const WINDOWS: Readonly<Record<"screen" | "chin" | "front" | "rear", Cut>> = {
   screen: ([x, y, z]) => Math.max(bubble(z, y), POST - Math.abs(x)),
-  chin: ([x, y, z]) => (z > -1.2 ? 1 : Math.max(chin(Math.abs(x), z), y + 0.27)),
+  chin: ([x, y, z]) => (z > -0.95 ? 1 : Math.max(chin(Math.abs(x), z), y + 0.27)),
   front: ([, y, z]) => frontDoorGlass(z, y),
   rear: ([, y, z]) => rearDoorGlass(z, y),
 };
@@ -125,11 +126,11 @@ export const noWindows: readonly Cut[] = Object.values(WINDOWS);
 /** The doors' outlines on both sides, negative inside: draw a gap along their zero lines. */
 const frontDoor = polygon(
   [
-    [-1.19, -0.54],
-    [-1.23, 0.03],
-    [-0.91, 0.69],
-    [-0.62, 0.8],
-    [-0.22, 0.8],
+    [-1.25, -0.54],
+    [-1.265, 0.06],
+    [-0.945, 0.71],
+    [-0.64, 0.82],
+    [-0.22, 0.82],
     [-0.22, -0.54],
   ],
   0.07,
@@ -161,10 +162,10 @@ export const SEATS: readonly V3[] = [
  * glare shield's top and its two ends in z.
  */
 export const PANEL = {
-  bottom: [-0.25, -1.24] as readonly [number, number],
-  top: [0.03, -1.32] as readonly [number, number],
-  half: 0.21,
-  shield: { y: 0.07, front: -1.46, back: -1.25 },
+  bottom: [-0.1, -1.34] as readonly [number, number],
+  top: [0.16, -1.41] as readonly [number, number],
+  half: 0.25,
+  shield: { y: 0.19, front: -1.5, back: -1.36 },
 };
 
 // ---- rotors and tail ----
