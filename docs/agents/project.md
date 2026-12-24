@@ -48,6 +48,8 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   a simulated cluster (`packages/cluster`), content in `packages/incidents`. One incident: `ONLY=<id> pnpm --filter @vektor/incidents test`. In the
   real page: `pnpm --filter @vektor/crashloop play out/`, with `PICTURES=0` in about two minutes instead of over ten.
   In CI the tests of `cluster` and the played incidents run in `.github/workflows/crashloop.yml`, not in `ci.yml`: with `CI` set they are skipped unless `INCIDENTS` is set, too.
+  Incidents 1 and 2 by fingers only on the emulated phone: `PICTURES=0 pnpm --filter @vektor/crashloop phone out/ first-day portrait` or `friday-deploy`
+  (over ten minutes each; `FROM=5` begins at problem 5).
 - Games on phones (tier `phone`, touch kit, emulated phone): `docs/plan/phones/README.md`. A still as a phone: `node ../../packages/shell/phone.mjs out.png "shot=..."` from the app.
   `DRY=1 DPR=2 TOP=20` before it measures GPU memory by label without drawing, in seconds. Rules for games on phones: end of `docs/plan/phones/engine.md`.
 - Hudson, the New York flight simulator (`hudson`): plan and commands in `docs/plan/hudson/README.md`, the city's data and its licence in `packages/newyork/README.md`.

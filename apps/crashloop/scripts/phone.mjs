@@ -393,6 +393,9 @@ async function tapWord(word) {
     const left = body.x + 8;
     const right = body.x + body.width - 8;
     if (found.x >= left && found.x <= right) {
+      // A message may have come up over the word: it goes by itself.
+      const free = ([x, y]) => document.elementFromPoint(x, y)?.closest(".machine") !== null;
+      await page.waitForFunction(free, [found.x, found.y], { timeout: 30_000 });
       await tapAt(found.x, found.y);
       cost.words++;
       return true;
