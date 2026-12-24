@@ -76,7 +76,7 @@ pub mod flag {
 pub const NONE: u32 = 255;
 
 impl Host for World {
-    const ABI: u32 = 603;
+    const ABI: u32 = 604;
     const FLOATS: usize = at::PLAYERS + PEOPLE * PLAYER_FLOATS;
     const WORDS: usize = word::PLAYERS + PEOPLE * PLAYER_WORDS;
 

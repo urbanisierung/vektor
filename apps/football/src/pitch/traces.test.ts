@@ -32,20 +32,11 @@ function rig() {
   floats[Match.pos] = 20;
   floats[Match.pos + 1] = 0.11;
   /** Player 0 runs along +x for `frames`. */
-  let ran = 0;
   const run = (speed: number, frames: number, wet = 0, snow = 0) => {
     for (let n = 0; n < frames; n++) {
       floats[F + Body.pos] = floats[F + Body.pos]! + speed * DT;
       floats[F + Body.vel] = speed;
       floats[F + Body.yaw] = -Math.PI / 2;
-      // A step every 12 frames, left and right in turn.
-      const left = Math.floor(ran++ / 12) % 2 === 0;
-      words[W + About.flags] =
-        (words[W + About.flags]! & Flag.gone) | (left ? Flag.leftDown : Flag.rightDown);
-      if (ran % 12 === 1) {
-        floats[F + (left ? Body.left : Body.right)] = floats[F + Body.pos]!;
-        floats[F + (left ? Body.left : Body.right) + 1] = left ? -0.09 : 0.09;
-      }
       traces.update(DT, wet, snow);
     }
   };
