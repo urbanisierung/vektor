@@ -65,6 +65,41 @@ pub fn save(world: &mut World, me: usize) {
     }
 }
 
+/// The dive at a penalty of a shootout, at whichever goal they stand: a stub until keepers read the taker.
+pub fn penalty(world: &mut World, _: &crate::team::Setup, me: usize) {
+    let ball = world.ball;
+    let guess = world.dice.roll();
+    let p = &mut world.players[me];
+    let side = -p.pos.x.signum();
+    let toward = -ball.vel.x * side;
+    if !matches!(p.act, Act::Move) || toward < 9.0 || p.rest > 0 {
+        return;
+    }
+    let time = (p.pos.x - ball.pos.x).abs() / toward;
+    if !(0.06..0.55).contains(&time) {
+        return;
+    }
+    let then = ball.ahead((time * 60.0) as u32);
+    let mut across = then.pos.z - p.pos.z;
+    // Now and then the wrong way.
+    if guess > 0.3 {
+        across = -across;
+    }
+    let meet = Meet {
+        part: Part::BothHands,
+        tick: (time * 60.0) as u16,
+        at: then.pos,
+        ..Meet::default()
+    };
+    if across.abs() < 0.7 {
+        p.begin(Act::Catch, meet);
+    } else {
+        p.begin(Act::Dive, meet);
+        p.variant = u8::from(across * side > 0.0);
+        p.vel = Vec3::new(0.0, 0.0, (across / time).clamp(-6.5, 6.5));
+    }
+}
+
 /// Whether the hands of a keeper who dives or catches get the ball in this tick.
 pub fn hands(
     p: &mut Player,

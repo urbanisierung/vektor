@@ -34,7 +34,7 @@ pub fn home(world: &World, setup: &Setup, me: usize) -> Vec3 {
 
 pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
     if world.phase != Phase::Play {
-        return crate::setpiece::want(world, setup, me);
+        return crate::setpiece::want(world, me);
     }
     let p = &world.players[me];
     let team = me / 11;

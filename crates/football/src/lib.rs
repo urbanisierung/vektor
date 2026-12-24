@@ -174,7 +174,9 @@ impl World {
         for (i, want) in wants.iter_mut().enumerate() {
             let p = &self.players[i];
             if p.leaves {
-                *want = setpiece::want(self, setup, i);
+                *want = setpiece::want(self, i);
+            } else if !p.gone && self.drill != 0 && self.phase == Phase::Play {
+                *want = drill::want(self, i);
             } else if !p.gone {
                 *want = brain::want(self, setup, i, self.level);
             }
@@ -186,8 +188,8 @@ impl World {
                     wants[leads] = want;
                 }
             }
-            keeper::save(self, 0);
-            keeper::save(self, 11);
+            keeper::save(self, self.keeper(0));
+            keeper::save(self, self.keeper(1));
         }
         for (i, want) in wants.iter().enumerate() {
             let skills = &setup.teams[i / 11].squad[usize::from(self.players[i].shirt)];
@@ -349,6 +351,11 @@ impl Game for World {
     fn join(&mut self, setup: &Setup, _: usize) {
         self.plans = [setup.teams[0].plan, setup.teams[1].plan];
         self.kick_off(setup, 0);
+        if self.drill != 0 {
+            drill::begin(self, setup);
+        } else if self.ends == Ends::OnlyShootout {
+            shootout::begin(self, setup);
+        }
     }
     fn leave(&mut self, _: usize) {}
     fn seated(&self, seat: usize) -> bool {

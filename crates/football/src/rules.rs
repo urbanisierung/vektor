@@ -6,7 +6,7 @@ use crate::maths::yaw_of;
 use crate::pitch::{GOAL_HALF, GOAL_HEIGHT, HALF_LENGTH, HALF_WIDTH, SMALL_DEPTH};
 use crate::referee::{self, react, sign};
 use crate::team::Setup;
-use crate::{World, count, setpiece, shootout, subs};
+use crate::{World, count, drill, keeper, setpiece, shootout, subs};
 use netplay::glam::Vec3;
 
 /// `Phase` in packages/football-wasm.
@@ -82,6 +82,13 @@ impl World {
         self.since = self.since.saturating_add(1);
         subs::run(self);
         referee::move_officials(self);
+        if self.phase == Phase::Play && self.set.penalty && self.since < 30 {
+            let theirs = self.keeper(1 - usize::from(self.taking));
+            keeper::penalty(self, setup, theirs);
+        }
+        if self.drill != 0 {
+            return drill::run(self, setup);
+        }
         match self.phase {
             Phase::Play => {
                 self.go_on = false;
@@ -167,7 +174,7 @@ impl World {
         if self.players[usize::from(self.last)].act == Act::ThrowIn {
             return; // still in the hands, behind the line
         }
-        if self.drill == 0 && referee::judge(self, setup) {
+        if referee::judge(self, setup) {
             return;
         }
         let ball = self.ball.pos;

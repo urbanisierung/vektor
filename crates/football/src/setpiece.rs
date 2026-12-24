@@ -5,11 +5,11 @@ use crate::maths::yaw_of;
 use crate::pitch::{BOX_DEPTH, CIRCLE, GOAL_HALF, HALF_LENGTH, HALF_WIDTH, SPOT, in_box};
 use crate::rules::Phase;
 use crate::team::{FORMATIONS, Setup, plan, skill};
-use crate::{PLAYERS, World, cue, pad, shootout, touch};
+use crate::{PLAYERS, World, cue, pad, touch};
 use netplay::glam::Vec3;
 
 /// Ticks after which whoever is not in place is put there.
-const PATIENCE: u16 = 480;
+pub const PATIENCE: u16 = 480;
 /// Ticks that a person may take for a restart, once it could be taken.
 const HAND: u16 = 600;
 /// Ticks for which the ball runs on before it is put on the spot.
@@ -26,10 +26,14 @@ pub struct Set {
     pub running: bool,
     /// Taken without waiting for everybody.
     pub quick: bool,
+    /// A penalty has just been taken: the keeper guesses.
+    pub penalty: bool,
     /// Who celebrates.
     pub hero: Option<u8>,
-    /// Ticks since it could have been taken.
+    /// Ticks since it could have been taken; in a shootout and a drill, since the stage began.
     pub waited: u16,
+    /// Of a kick in a shootout, of a try in a drill.
+    pub stage: u8,
 }
 
 /// The shortest and longest wait, ticks.
@@ -318,14 +322,18 @@ pub fn arrange(world: &mut World, setup: &Setup) {
 }
 
 /// Where the taker stands before going to the ball.
-fn stand(world: &World) -> Vec3 {
+pub fn stand(world: &World) -> Vec3 {
     let spot = world.spot;
-    let side = world.attacks(usize::from(world.taking));
+    // A shootout has one goal for both.
+    let side = match world.phase {
+        Phase::Shootout => 1.0,
+        _ => world.attacks(usize::from(world.taking)),
+    };
     let goal = Vec3::new(HALF_LENGTH * side, 0.0, 0.0);
     match world.phase {
         Phase::ThrowIn => spot + Vec3::Z * (0.45 * spot.z.signum()),
         Phase::KickOff => spot + Vec3::X * (-0.6 * side),
-        Phase::Penalty => spot + Vec3::new(-2.8 * side, 0.0, 1.0),
+        Phase::Penalty | Phase::Shootout => spot + Vec3::new(-2.8 * side, 0.0, 1.0),
         Phase::Corner => {
             let to = flat(Vec3::new((HALF_LENGTH - 8.0) * side, 0.0, 0.0) - spot);
             spot - to.normalize_or_zero() * 2.5
@@ -340,7 +348,7 @@ fn stand(world: &World) -> Vec3 {
 }
 
 /// Everybody who is there without taking part in the ball.
-pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
+pub fn want(world: &World, me: usize) -> Want {
     let p = &world.players[me];
     if p.gone {
         return Want::default();
@@ -361,7 +369,6 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
     match world.phase {
         Phase::FullTime => Want::default(),
         Phase::HalfTime => walk(Vec3::new(p.pos.x * 0.5, 0.0, -HALF_WIDTH + 3.0)),
-        Phase::Shootout => shootout::want(world, setup, me),
         Phase::Goal => match world.set.hero.map(usize::from) {
             Some(hero) if hero == me => {
                 let z = if p.pos.z < 0.0 { -1.0 } else { 1.0 };
@@ -397,7 +404,7 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
 }
 
 /// Everybody is put where they belong: nobody waited for them.
-fn gather(world: &mut World) {
+pub fn gather(world: &mut World) {
     let taker = usize::from(world.set.taker);
     let at = stand(world);
     for i in 0..PLAYERS {
@@ -451,7 +458,7 @@ fn ready(world: &World) -> bool {
 }
 
 /// The pad that takes this restart.
-fn hand(world: &World) -> Option<usize> {
+pub fn hand(world: &World) -> Option<usize> {
     (0..2).find(|&i| {
         let pad = world.pads[i];
         pad.on && !pad.asleep() && pad.team == world.taking
@@ -568,7 +575,9 @@ fn take(world: &mut World, setup: &Setup) {
     // No offside from a throw, a corner or a goal kick.
     world.referee.clean = matches!(phase, Phase::ThrowIn | Phase::Corner | Phase::GoalKick);
     world.go_on = false;
-    (world.phase, world.owner, world.last) = (Phase::Play, None, taker as u8);
+    world.enter(Phase::Play);
+    world.last = taker as u8;
+    world.set.penalty = phase == Phase::Penalty;
 }
 
 /// A mate who stands free, near `toward`.
@@ -605,7 +614,7 @@ fn choose(world: &mut World, setup: &Setup) -> Make {
     let cross = |deep: f32, z: f32| pass(Vec3::new((HALF_LENGTH - deep) * side, 0.0, z), true);
     let near = if spot.z < 0.0 { -1.0 } else { 1.0 };
     match world.phase {
-        Phase::Penalty | Phase::Shootout => penalty(world, taker),
+        Phase::Penalty => penalty(world, side),
         Phase::KickOff => pass(
             open(world, taker, spot - Vec3::X * (8.0 * side), 12.0),
             false,
@@ -637,10 +646,11 @@ fn choose(world: &mut World, setup: &Setup) -> Make {
             if direct && skills[skill::FINISHING] + skills[skill::POWER] > 0.9 + 0.3 * a {
                 // Over the wall into the near corner, or round it into the far one.
                 let z = if b > -0.3 { near } else { -near } * (GOAL_HALF - 0.6);
+                // A curled ball leaves wide of its aim and comes back only a little: aim past for that.
                 Make::Shoot {
-                    at: Vec3::new(goal.x, 1.5 + 0.4 * a, z),
+                    at: Vec3::new(goal.x, 1.6 + 0.4 * a, z + z.signum() * far * 0.09),
                     power: 0.55 + 0.15 * b,
-                    curl: z.signum() * side,
+                    curl: -z.signum() * side,
                 }
             } else if far < 45.0 && spot.x * side > 10.0 {
                 let mut to = Vec3::new((HALF_LENGTH - 9.0) * side, 0.0, b * 5.0);
@@ -662,8 +672,7 @@ fn choose(world: &mut World, setup: &Setup) -> Make {
 }
 
 /// From the spot into a corner; now and then past it.
-pub fn penalty(world: &mut World, taker: usize) -> Make {
-    let side = world.attacks(taker / 11);
+pub fn penalty(world: &mut World, side: f32) -> Make {
     let (a, b, c) = (world.dice.roll(), world.dice.roll(), world.dice.roll());
     let wide = if c > 0.86 {
         1.0

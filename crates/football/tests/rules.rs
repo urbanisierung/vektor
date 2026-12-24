@@ -609,3 +609,77 @@ fn a_plan_can_be_changed_during_the_match() {
     s.w.command(3, 7, 500);
     assert_eq!((s.w.plans[1][4], s.w.plans[0][0]), (0.9, 3.0));
 }
+
+#[test]
+fn a_shootout_alone_ends_with_a_winner() {
+    for seed in 1..=5 {
+        let mut s = Scene::new(seed, 1 | 3 << 12);
+        assert_eq!(s.w.phase, Phase::Shootout);
+        s.until(40_000, |w| w.phase == Phase::FullTime);
+        let r = s.w.referee;
+        assert!(s.w.winner().is_some(), "{r:?}");
+        assert!(r.kicks[0] >= 3 && r.kicks[0].abs_diff(r.kicks[1]) <= 1);
+        assert_eq!(s.w.counts[0][count::SHOTS], 0);
+    }
+}
+
+#[test]
+fn a_person_shoots_in_a_shootout() {
+    let mut s = Scene::new(1, 1 | 1 << 8 | 3 << 12);
+    let held = Input {
+        buttons: football::pad::button::SHOOT,
+        ..Input::default()
+    };
+    for _ in 0..200 {
+        s.step_with(Input {
+            x: 1,
+            ..Input::default()
+        });
+    }
+    assert_eq!(s.w.referee.kicks, [0, 0]);
+    for _ in 0..25 {
+        s.step_with(held);
+    }
+    for _ in 0..200 {
+        s.step_with(Input {
+            x: 1,
+            ..Input::default()
+        });
+    }
+    assert_eq!(s.w.referee.kicks, [1, 0]);
+}
+
+#[test]
+fn every_drill_is_ten_tries_and_some_succeed() {
+    for drill in 1..=6 {
+        let (mut won, mut tries) = (0, 0);
+        for seed in 1..=4 {
+            let mut s = Scene::new(seed, 1 | drill << 14);
+            assert!(s.w.players.iter().filter(|p| !p.gone).count() <= 9);
+            s.until(20_000, |w| w.phase == Phase::FullTime);
+            won += u32::from(s.w.score[0]);
+            tries += u32::from(s.w.counts[0][count::SHOTS]);
+        }
+        println!("drill {drill}: {won} of {tries}");
+        assert_eq!(tries, 40);
+        assert!(won > 0, "drill {drill} never succeeds");
+    }
+}
+
+#[test]
+fn no_match_hangs() {
+    let kinds = [0, 1 << 12, 2 << 12, 3 << 12]
+        .into_iter()
+        .chain((1..=6).map(|d| d << 14));
+    let cases: Vec<u32> = kinds.collect();
+    std::thread::scope(|scope| {
+        for options in cases {
+            scope.spawn(move || {
+                for seed in 1..=100 {
+                    let mut s = Scene::new(seed, 1 | options);
+                    s.until(80_000, |w| w.phase == Phase::FullTime);
+                }
+            });
+        }
+    });
+}

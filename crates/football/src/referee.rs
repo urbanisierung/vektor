@@ -210,7 +210,8 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
     if touch == Touch::Won {
         world.counts[team][count::TACKLES] += 1;
     }
-    if world.drill != 0 {
+    // Training and shootouts are not in the statistics.
+    if world.drill != 0 || world.phase == Phase::Shootout {
         return;
     }
     if let Some(passer) = world.referee.passer.map(usize::from)
