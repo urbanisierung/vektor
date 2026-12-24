@@ -5,10 +5,10 @@
 import { Body, CueKind, Match, NONE, Now, Phase } from "@vektor/football-wasm";
 import { Cue, CUE_STRIDE, type Session, type Sim } from "@vektor/shell";
 import type { Places, Seen, View } from "../part";
-import { type Angle, choose, createAngles, type Moment, type Take } from "./angles";
+import { type Angle, choose, createAngles, facing, type Moment, type Take } from "./angles";
 import { createLive } from "./live";
 import { createScene, type Scene, type SceneName, type SceneProps } from "./scenes";
-import { createShot, look, people, person, sharpen, type Shot } from "./shot";
+import { createShot, look, people, person, project, sharpen, type Shot } from "./shot";
 import { createTape } from "./tape";
 
 export interface Director {
@@ -90,6 +90,10 @@ export function createDirector(desk: Desk): Director {
   let head = 0;
   let subject: number = NONE;
   let closeFor = 0;
+  const spot = new Float32Array(3);
+  const toward = new Float32Array(2);
+  /** Who is sharp in a scene, or `NONE` for what it looks at. */
+  let sharp: number = NONE;
   let frozen: { name: SceneName | Angle; seconds: number; left: number } | null = null;
 
   function stage(name: SceneName): Scene {
@@ -272,15 +276,16 @@ export function createDirector(desk: Desk): Director {
     }
   }
 
-  /** A long lens on one person from the nearer side. */
+  /** A long lens on one person, from where the face is seen. */
   function closeUp(dt: number): void {
     const f = seen.floats;
     const p = person(subject);
     const [x, y, z] = [f[p]!, f[p + 1]!, f[p + 2]!];
     if (cut) {
-      own.eye[0] = x * 0.82 + 3;
+      facing(f, subject, 13, places.free, toward);
+      own.eye[0] = within(x + toward[0]! * 13, places.free.x - 1);
       own.eye[1] = 1.5;
-      own.eye[2] = places.free.z - 1;
+      own.eye[2] = within(z + toward[1]! * 13, places.free.z - 1);
       own.at[0] = x;
       own.at[2] = z;
     }
@@ -359,6 +364,28 @@ export function createDirector(desk: Desk): Director {
     });
   }
 
+  /** Sharp is the nearest person around the middle of the picture, for as long as the shot lasts. */
+  function focus(): void {
+    if (own.blur === 0) return;
+    const f = seen.floats;
+    if (cut) {
+      sharp = NONE;
+      let least = own.focus * 1.3;
+      for (let i = 0; i < count; i++) {
+        const p = person(i);
+        project(own, 1, f[p]!, f[p + 1]! + 1.5, f[p + 2]!, spot);
+        if (spot[2]! < 1 || spot[2]! > least) continue;
+        if (Math.abs(spot[0]!) > 0.6 || Math.abs(spot[1]!) > 0.8) continue;
+        least = spot[2]!;
+        sharp = i;
+      }
+    }
+    if (sharp === NONE) return;
+    const p = person(sharp);
+    project(own, 1, f[p]!, f[p + 1]! + 1.5, f[p + 2]!, spot);
+    own.focus = Math.max(1, spot[2]!);
+  }
+
   function staged(dt: number): void {
     t += dt;
     if (mode === "scene" && !leaving && (pressed || t >= scene!.seconds)) {
@@ -380,6 +407,7 @@ export function createDirector(desk: Desk): Director {
       own,
     );
     cut ||= jumped;
+    focus();
     seen.dt = dt;
   }
 
@@ -394,6 +422,7 @@ export function createDirector(desk: Desk): Director {
       seen.floats.set(sim.floats);
       seen.words.set(sim.words);
       if (scene.play(t, dt, seen.floats, seen.words, sim.floats, own)) cut = true;
+      focus();
       seen.dt = dt;
       return;
     }
@@ -502,3 +531,5 @@ function nearest(f: Float32Array, team: number, x: number, z: number): number {
   }
   return best;
 }
+
+const within = (v: number, limit: number): number => Math.max(-limit, Math.min(limit, v));

@@ -163,7 +163,7 @@ export function createProps(engine: Engine, shirts: readonly [string, string]): 
           16,
         );
   }
-  batch(silver, { baseColor: [0.9, 0.91, 0.93], metallic: 1, roughness: 0.16 }, cup.transforms);
+  batch(silver, { baseColor: [0.9, 0.91, 0.93], metallic: 1, roughness: 0.27 }, cup.transforms);
   batch(gilt, { baseColor: [1, 0.7, 0.27], metallic: 1, roughness: 0.22 }, cup.transforms);
   batch(stone, { baseColor: [0.012, 0.014, 0.02], roughness: 0.25 }, cup.transforms);
   batch(lamps, { baseColor: [1, 0.95, 0.75], emissive: [9, 7.6, 4.6] }, cup.transforms);

@@ -71,7 +71,9 @@ export function createShow(stage: Stage): Part & {
     if (params.has("wipe")) wipe.show(Number(params.get("wipe")));
   } else {
     addEventListener("keydown", (e) => {
-      if (!e.repeat && SKIP.has(e.code)) director.press();
+      if (e.repeat) return;
+      if (SKIP.has(e.code)) director.press();
+      if (e.code === "KeyP" && !session.paused) view.photo = true;
     });
     canvas.addEventListener("pointerdown", () => director.press());
   }
@@ -92,6 +94,8 @@ export function createShow(stage: Stage): Part & {
     held = down;
   };
 
+  /** Also on the page, for scripts that watch it. */
+  let mode = "";
   let cut = true;
   const put = (shot: Shot, smear: number): void => {
     camera.position.set(shot.eye);
@@ -124,6 +128,7 @@ export function createShow(stage: Stage): Part & {
       if (!still) pads();
       wipe.update(dt);
       director.direct(dt, cues);
+      if (director.mode !== mode) document.documentElement.dataset["show"] = mode = director.mode;
       holding = session.hold ?? false;
       cut ||= seen.cut;
     },
