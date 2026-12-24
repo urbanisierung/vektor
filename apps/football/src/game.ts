@@ -77,7 +77,7 @@ export async function create(
   const mood = createMood(base);
   const stage: Stage = { ...base, mood };
   if (!still) kickOff(sim, params);
-  await loadSurfaces(engine);
+  await loadSurfaces(engine, Number(params.get("texels")));
   // `?shot=above&fov=60`: a still through a wider or a longer lens, in degrees.
   const angle = still ? (Number(params.get("fov")) * Math.PI) / 180 : 0;
   const play = createPlay(stage);
