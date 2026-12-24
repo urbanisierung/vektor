@@ -24,7 +24,7 @@ All five milestones are in. Tuning: `mod legs` in `body.rs`, the constants at th
 | Free kick from 25 m, 8 turns a second | bends 2.8 m    | 2 to 3 m                                            |
 
 From the press: legs after 33 ms, a trick after 17 ms, a tapped pass leaves the foot after 183 ms, a tapped shot after 267 ms (both with 67 ms of tapping).
-A tick with 22 players in Wasm: 11 us on average, before the new brains; the limit is 250.
+A tick with 22 players in Wasm: 20 us on average, new brains included, 311 us at worst in 20,000 ticks in the cloud; the limit is 250.
 
 - A contact is planned before it happens (`plan`, `when`): `Meet` says where and when, and follows if somebody else touches the ball.
 - A rival takes a dribbled ball without a tackle only when it is clearly nearer to them than to its owner.
