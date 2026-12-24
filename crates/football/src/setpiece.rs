@@ -103,7 +103,7 @@ fn free_men(world: &World, team: usize, taker: usize, out: &mut [usize; 11]) -> 
     let keeper = world.keeper(team);
     let mut n = 0;
     for i in team * 11..team * 11 + 11 {
-        if i != keeper && i != taker && !world.players[i].gone {
+        if i != keeper && i != taker && !world.players[i].gone && !world.players[i].leaves {
             out[n] = i;
             n += 1;
         }
@@ -144,7 +144,14 @@ pub fn arrange(world: &mut World, setup: &Setup) {
             best(setup, world, &mut men[..n], skill::FINISHING);
             men[0]
         }
-        _ => world.nearest(team, spot),
+        _ => {
+            let mut men = [0; 11];
+            let n = free_men(world, team, PLAYERS, &mut men);
+            let far = |i: usize| flat(world.players[i].pos - spot).length_squared();
+            let near = men[..n].iter().copied();
+            near.min_by(|a, b| far(*a).total_cmp(&far(*b)))
+                .unwrap_or_else(|| world.nearest(team, spot))
+        }
     };
     world.set = Set {
         taker: taker as u8,
@@ -349,7 +356,7 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
     };
     let side = world.attacks(me / 11);
     if p.leaves {
-        return walk(crate::subs::exit(p.pos));
+        return walk(crate::subs::exit(world, me));
     }
     match world.phase {
         Phase::FullTime => Want::default(),
@@ -464,12 +471,14 @@ pub fn run(world: &mut World, setup: &Setup) {
     }
     let skip = world.go_on;
     let held = crate::subs::holds(world) || crate::referee::showing(world);
-    if held && !skip && since < PATIENCE + 180 {
+    if held && !skip && since < PATIENCE + 120 {
         return;
+    }
+    if held {
+        crate::subs::hurry(world);
     }
     if skip && since >= 2 {
         world.go_on = false;
-        crate::subs::hurry(world);
         gather(world);
         world.set.running = true;
     }
@@ -624,7 +633,7 @@ fn choose(world: &mut World, setup: &Setup) -> Make {
             _ => cross(8.0, -near * 1.0 + b * 2.0),
         },
         _ => {
-            let direct = far < 28.0 && spot.z.abs() < 15.0;
+            let direct = far < 28.0 && spot.z.abs() < 15.0 && !world.referee.indirect;
             if direct && skills[skill::FINISHING] + skills[skill::POWER] > 0.9 + 0.3 * a {
                 // Over the wall into the near corner, or round it into the far one.
                 let z = if b > -0.3 { near } else { -near } * (GOAL_HALF - 0.6);

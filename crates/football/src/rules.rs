@@ -4,7 +4,7 @@ use crate::ball::{Ball, RADIUS};
 use crate::body::{Act, Meet, Player};
 use crate::maths::yaw_of;
 use crate::pitch::{GOAL_HALF, GOAL_HEIGHT, HALF_LENGTH, HALF_WIDTH, SMALL_DEPTH};
-use crate::referee::react;
+use crate::referee::{self, react, sign};
 use crate::team::Setup;
 use crate::{World, count, setpiece, shootout, subs};
 use netplay::glam::Vec3;
@@ -73,13 +73,15 @@ impl World {
                 p.begin(Act::Move, Meet::default());
             }
         }
+        referee::dead_ball(self);
+        subs::dead_ball(self);
         setpiece::arrange(self, setup);
-        subs::dead_ball(self, setup);
     }
 
     pub fn rules(&mut self, setup: &Setup) {
         self.since = self.since.saturating_add(1);
         subs::run(self);
+        referee::move_officials(self);
         match self.phase {
             Phase::Play => {
                 self.go_on = false;
@@ -113,6 +115,7 @@ impl World {
 
     /// Both teams stand in their halves already.
     pub fn kick_off(&mut self, setup: &Setup, team: usize) {
+        subs::at_the_break(self);
         self.restart(setup, Phase::KickOff, team, Vec3::ZERO);
         self.ball = Ball::at(Vec3::Y * RADIUS);
         for i in 0..22 {
@@ -164,6 +167,9 @@ impl World {
         if self.players[usize::from(self.last)].act == Act::ThrowIn {
             return; // still in the hands, behind the line
         }
+        if self.drill == 0 && referee::judge(self, setup) {
+            return;
+        }
         let ball = self.ball.pos;
         let side = if ball.x < 0.0 { -1.0 } else { 1.0 };
         let deep = ball.x * side - HALF_LENGTH;
@@ -178,19 +184,26 @@ impl World {
             if usize::from(self.last) / 11 == attackers {
                 let at = Vec3::new((HALF_LENGTH - SMALL_DEPTH) * side, 0.0, 5.0 * z);
                 self.restart(setup, Phase::GoalKick, 1 - attackers, at);
+                referee::signal(self, 0, sign::POINT, at);
             } else {
                 let at = Vec3::new((HALF_LENGTH - 0.3) * side, 0.0, (HALF_WIDTH - 0.3) * z);
                 self.counts[attackers][count::CORNERS] += 1;
                 self.restart(setup, Phase::Corner, attackers, at);
+                referee::signal(self, 0, sign::POINT, at);
             }
         } else if ball.z.abs() > HALF_WIDTH + RADIUS {
             let at = Vec3::new(ball.x, 0.0, ball.z.clamp(-HALF_WIDTH, HALF_WIDTH));
             let team = 1 - usize::from(self.last) / 11;
             self.restart(setup, Phase::ThrowIn, team, at);
+            let assistant = if at.x > 0.0 { 1 } else { 2 };
+            let toward =
+                at.with_z(self.officials[assistant].pos.z) + Vec3::X * self.attacks(team) * 9.0;
+            referee::signal(self, assistant, sign::FLAG_ALONG, toward);
         }
     }
 
     fn goal(&mut self, team: usize) {
+        referee::scored(self, team);
         self.score[team] += 1;
         self.scorer = self.last;
         self.referee.lost += 4;

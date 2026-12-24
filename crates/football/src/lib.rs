@@ -92,6 +92,7 @@ pub struct World {
     /// Both teams' `Plan`, which may change during the match.
     pub plans: [[f32; 8]; 2],
     pub set: setpiece::Set,
+    pub subs: subs::Subs,
     /// Command 4: whatever is waited for, not any more.
     pub go_on: bool,
 }
@@ -171,7 +172,12 @@ impl World {
         pad::choose(self);
         let mut wants = [Want::default(); PLAYERS];
         for (i, want) in wants.iter_mut().enumerate() {
-            *want = brain::want(self, setup, i, self.level);
+            let p = &self.players[i];
+            if p.leaves {
+                *want = setpiece::want(self, setup, i);
+            } else if !p.gone {
+                *want = brain::want(self, setup, i, self.level);
+            }
         }
         if self.phase == Phase::Play {
             for i in 0..2 {
@@ -244,20 +250,14 @@ impl World {
             let Some(touch) = touch::meet(&mut players[i], wants[i].go, ball, skills, dice) else {
                 continue;
             };
-            let (team, act) = (i / 11, self.players[i].act);
-            let shot = matches!(act, Act::Shoot | Act::Volley);
+            let act = self.players[i].act;
+
             let (kind, strength) = match touch {
                 Touch::Carried => (cue::TOUCH, 1.0),
                 Touch::Kicked(v) if act == Act::Dive || act == Act::Catch => (cue::SAVE, v),
-                Touch::Kicked(v) => {
-                    self.counts[team][if shot { count::SHOTS } else { count::PASSES }] += 1;
-                    (cue::KICK, v)
-                }
+                Touch::Kicked(v) => (cue::KICK, v),
                 Touch::Caught => (cue::SAVE, 0.0),
-                Touch::Won => {
-                    self.counts[team][count::TACKLES] += 1;
-                    (cue::TACKLE, 1.0)
-                }
+                Touch::Won => (cue::TACKLE, 1.0),
             };
             self.hear(kind, i, self.ball.pos, self.ball.vel, strength);
             self.last = i as u8;
@@ -265,6 +265,7 @@ impl World {
                 Touch::Kicked(_) => None,
                 _ => Some(i as u8),
             };
+            referee::touched(self, i, touch);
         }
         if let Some(owner) = self.owner.map(usize::from) {
             self.counts[owner / 11][count::POSSESSION] += 1;
@@ -339,6 +340,7 @@ impl Game for World {
             plans: [[0.0; 8]; 2],
             set: setpiece::Set::default(),
             go_on: false,
+            subs: subs::Subs::default(),
         };
         world.command(1, 0, options >> 8 & 3);
         world.command(1, 1, options >> 10 & 3);
