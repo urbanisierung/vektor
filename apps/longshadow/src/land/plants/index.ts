@@ -157,7 +157,9 @@ export function createPlants(engine: Engine, valley: Valley): void {
     ].filter((p) => p !== undefined);
     engine.addImpostor({ parts, transforms, instances, near: TREE.at(-1)! });
   }
-  createUndergrowth(engine, undergrowth(valley), stone);
+  // Two of three on phones: each takes 200 bytes, and a small screen does not miss them.
+  const low = undergrowth(valley);
+  createUndergrowth(engine, shapes === SHAPES ? low : low.filter((_, i) => i % 3 > 0), stone);
 }
 
 function createUndergrowth(engine: Engine, spots: readonly Spot[], stone: MaterialId): void {

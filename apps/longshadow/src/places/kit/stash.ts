@@ -161,7 +161,7 @@ export function createStash(engine: Engine, shelf: Shelf) {
     async ready(): Promise<void> {
       await Promise.all(storing);
       storing.length = 0;
-      engine.reserveMeshes(mostAtOnce(groups) * 1.1);
+      engine.reserveMeshes(mostAtOnce(groups) * 1.05);
     },
     /** Once per frame. */
     update(): void {
