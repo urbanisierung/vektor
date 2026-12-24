@@ -486,6 +486,15 @@ importers:
 
   apps/wayleave:
     dependencies:
+      '@cascivo/react':
+        specifier: 'catalog:'
+        version: 1.14.0(@preact/signals-react@3.13.0(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@cascivo/themes':
+        specifier: 'catalog:'
+        version: 1.1.1
+      '@preact/signals-react':
+        specifier: 'catalog:'
+        version: 3.13.0(react@19.3.1)
       '@vektor/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -498,13 +507,28 @@ importers:
       '@vektor/wayleave-wasm':
         specifier: workspace:*
         version: link:../../packages/wayleave-wasm
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
