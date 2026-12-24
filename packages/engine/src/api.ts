@@ -569,6 +569,40 @@ export interface Beams {
 export const MAX_BEAMS = 128;
 export const BEAM_FLOATS = 12;
 
+/** Side of `OverlayField.values`. */
+export const OVERLAY_FIELD = 256;
+/**
+ * Of a shape: a x, z; b x, z; c x, z; size, size; lowest and highest place it marks, metres; kind; style; fill and line, each
+ * sRGB 0..1 and strength. What the kinds do with a, b, c and size stands in outdoor/overlay.wgsl.
+ */
+export const OVERLAY_FLOATS = 20;
+export const OverlayKind = { disc: 0, plate: 1, way: 2, thread: 3, body: 4 } as const;
+export const OverlayStyle = { plain: 0, stripes: 1, dashes: 2, arrows: 3 } as const;
+/** Shapes over the finished picture, wherever ground and buildings are seen at their place. */
+export interface OverlayLayer {
+  readonly data: Float32Array<ArrayBuffer>;
+  count: number;
+  /** Comes and goes in 150 ms. */
+  visible: boolean;
+  /** After writing into `data`. */
+  changed(): void;
+}
+/** A square of values laid over land and buildings, as colours of `ramp`, while the rest pales. One; `visible` starts false. */
+export interface OverlayField {
+  /** Row by row along x, from the least x and z. */
+  readonly values: Uint8Array<ArrayBuffer>;
+  /** For each value sRGB and how strongly it covers. */
+  readonly ramp: Uint8Array<ArrayBuffer>;
+  /** Least x and z, and metres a side. */
+  readonly corner: [number, number];
+  side: number;
+  /** 0..1: how pale the picture becomes. */
+  pale: number;
+  visible: boolean;
+  /** After writing into `values` or `ramp`. */
+  changed(): void;
+}
+
 export interface Batch {
   visible: boolean;
 }
@@ -892,6 +926,9 @@ export interface Engine {
   addPane(pane: PaneDesc): Pane;
   /** See outdoor/crowd.ts. Each has its own shapes, things and lanes; make them once and keep them. */
   addCrowd(desc: CrowdDesc): Crowd;
+  /** For at most `capacity` shapes. Once per use, they are never taken away. */
+  addOverlay(capacity: number): OverlayLayer;
+  readonly overlayField: OverlayField;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
