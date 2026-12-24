@@ -477,8 +477,8 @@ export function walkOut(me: Mover): void {
       k,
       i,
       1,
-      0.02 + 0.22 * swing,
-      0.2 + 0.1 * swing,
+      -0.06 + (0.3 + 0.14 * me.habit[6]!) * swing,
+      0.24 + 0.14 * swing,
       0.11 + 0.04 * me.habit[3]!,
       0.55,
     );
