@@ -9,7 +9,10 @@ import {
   playRound,
 } from "../../clubs/contests";
 import { fixtureOf } from "../../fixture";
+import type { Device } from "../api";
+import { buttonName } from "../hud/logic";
 import type { Scored } from "../record";
+import type { Action, Settings } from "../settings";
 
 export interface Choice {
   home: string;
@@ -145,4 +148,36 @@ export function see(l: Eleven, on: readonly number[]): void {
     l.used.add(shirt);
     if (l.ordered.get(place) === shirt) l.ordered.delete(place);
   });
+}
+
+const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1);
+
+/** The six drills: name, and how to play it with what is in the hands. */
+export function drills(device: Device, settings: Settings): [string, string][] {
+  const say = (action: Action): string =>
+    `${device === "touch" ? "tap" : "press"} ${buttonName(action, device, settings)}`;
+  const aim = device === "keys" ? "Aim with the arrows" : "Aim with the stick";
+  const shoot =
+    device === "touch"
+      ? "Swipe towards the goal, or hold Shoot; a curved swipe bends the ball."
+      : `Hold to load power: ${say("shoot")}, then let go. ${aim}.`;
+  // Without the ball the touch buttons say what they do then.
+  const [press, tackle, change] =
+    device === "touch"
+      ? ["tap Press", "tap Tackle", "tap Switch"]
+      : [say("pass"), say("shoot"), say("switch")];
+  return [
+    [
+      "Passing",
+      `${aim} at a free mate and ${say("pass")}. To send him into space, ${say("through")}.`,
+    ],
+    ["Shooting", shoot],
+    ["Crossing", `From the wing, ${say("loft")} to put it in the box.`],
+    [
+      "Defending",
+      `Stay between him and your goal. ${capital(press!)} to press, ${tackle} to tackle, ${change} to change player.`,
+    ],
+    ["Free kicks", `${shoot} Go over or round the wall.`],
+    ["Penalties", `${aim} at a corner. ${shoot}`],
+  ];
 }

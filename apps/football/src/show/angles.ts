@@ -75,11 +75,51 @@ const LENS: Record<Angle, Lens> = {
   net: { fov: 0.95, blur: 0.3, who: 0.15, lag: 0.5 },
   line: { fov: 0.26, blur: 0.7, who: 0.35, lag: 1 },
   spider: { fov: 0.7, blur: 0.2, who: 0.3, lag: 0.8 },
-  steadicam: { fov: 0.62, blur: 0.8, who: 0.9, lag: 0.6 },
+  steadicam: { fov: 0.5, blur: 0.8, who: 1, lag: 0.3 },
   bench: { fov: 0.24, blur: 0.6, who: 0.4, lag: 1 },
-  corner: { fov: 0.5, blur: 0.5, who: 0.35, lag: 0.8 },
+  corner: { fov: 0.32, blur: 0.5, who: 0.35, lag: 0.8 },
   gantry: { fov: 0.2, blur: 0.15, who: 0.25, lag: 0.7 },
 };
+
+/** From the person to the camera on foot, level. */
+const side = new Float32Array(2);
+const spot = new Float32Array(3);
+/** Of eight places around a person, `far` metres off, the one that sees the face and nobody in between. Writes the direction. */
+export function facing(
+  floats: Float32Array,
+  who: number,
+  far: number,
+  free: { x: number; z: number },
+  out: Float32Array,
+): void {
+  if (who >= people(floats)) return;
+  const p = person(who);
+  const yaw = floats[p + Body.yaw]!;
+  let most = -Infinity;
+  for (let k = 0; k < 8; k++) {
+    // Straight ahead first, a little from the side is best.
+    const off = ((k % 2 ? 1 : -1) * (k + 0.5) * Math.PI) / 8;
+    const x = -Math.sin(yaw + off);
+    const z = -Math.cos(yaw + off);
+    spot[0] = floats[p]! + x * far;
+    spot[1] = 1.7;
+    spot[2] = floats[p + 2]! + z * far;
+    let score = Math.cos(off - Math.sign(off) * 0.4) - hidden(spot, floats, p, 1.2, who);
+    score -= Math.max(0, Math.abs(spot[0]) - free.x + 1, Math.abs(spot[2]) - free.z + 1);
+    // Not in the goal, and nobody's elbow in the lens.
+    if (Math.abs(spot[0]) > HALF_LENGTH - 1 && Math.abs(spot[2]) < 5) score -= 1;
+    for (let i = 0; i < people(floats); i++)
+      if (
+        i !== who &&
+        Math.hypot(floats[person(i)]! - spot[0], floats[person(i) + 2]! - spot[2]) < 2.5
+      )
+        score -= 1;
+    if (score <= most) continue;
+    most = score;
+    out[0] = x;
+    out[1] = z;
+  }
+}
 
 /** Where a camera wants to stand. `zs` is the side of the pitch the moment leans to. */
 function stand(
@@ -117,10 +157,10 @@ function stand(
       out[2] = bz * 0.5;
       break;
     case "steadicam":
-      // In front of the scorer, towards the middle of the pitch and the main stand.
-      out[0] = floats[p]! - s * 3;
+      // Where the scorer's face is seen; `facing` found out where.
+      out[0] = floats[p]! + side[0]! * 5;
       out[1] = 1.7;
-      out[2] = floats[p + 2]! + 4;
+      out[2] = floats[p + 2]! + side[1]! * 5;
       break;
     case "bench":
       out[0] = clamp(mx * 0.7, -40, 40);
@@ -202,12 +242,14 @@ export function createAngles(): Angles {
     probe.fov = Math.PI / 2;
     project(probe, 1, x, y, z, seen);
     if (seen[2]! < 0.2) return Infinity;
-    return Math.max(Math.abs(seen[0]!) / ASPECT, Math.abs(seen[1]!)) / 0.85;
+    return Math.max(Math.abs(seen[0]!) / ASPECT, Math.abs(seen[1]!)) / 0.72;
   };
 
   const frame = (dt: number, floats: Float32Array, words: Uint32Array, cut: boolean): void => {
     const l = LENS[angle];
     const count = people(floats);
+    const close = angle === "steadicam";
+    if (cut && close) facing(floats, who, 5, places.free, side);
     stand(angle, s, zs, mx, floats, who, places, want);
     if (cut) {
       home.set(want);
@@ -219,13 +261,14 @@ export function createAngles(): Angles {
       if (calm && (angle === "spider" || angle === "steadicam")) {
         for (let k = 0; k < 3; k++) want[k] = home[k]! + (want[k]! - home[k]!) * 0.5;
       }
+      const pace = close ? 12 : PACE;
       const ox = eye[0]!;
       const oy = eye[1]!;
       const oz = eye[2]!;
       for (let k = 0; k < 3; k++) ease(eye, eyeSpeed, k, want[k]!, l.lag, dt);
       const moved = Math.hypot(eye[0]! - ox, eye[1]! - oy, eye[2]! - oz);
-      if (moved > PACE * dt) {
-        const keep = (PACE * dt) / moved;
+      if (moved > pace * dt) {
+        const keep = (pace * dt) / moved;
         eye[0] = ox + (eye[0]! - ox) * keep;
         eye[1] = oy + (eye[1]! - oy) * keep;
         eye[2] = oz + (eye[2]! - oz) * keep;
@@ -258,7 +301,8 @@ export function createAngles(): Angles {
 
     // Turn to the ball as far as the widest lens needs it.
     const widest = Math.tan(MAX_FOV / 2);
-    let ball = need(bx, by, bz);
+    // The camera on foot is there for the person alone.
+    let ball = close ? 0 : need(bx, by, bz);
     for (let i = 0; i < 10 && ball > widest; i++) {
       const k = 1 / (10 - i);
       shot.at[0] = shot.at[0]! + (bx - shot.at[0]!) * k;
@@ -274,7 +318,6 @@ export function createAngles(): Angles {
     // Widening may not wait for the spring.
     shot.fov = Math.max(lens[0]!, Math.min(MAX_FOV, 2 * Math.atan(ball)));
 
-    const close = angle === "steadicam";
     shot.focus = Math.hypot(
       (close ? wx : bx) - shot.eye[0]!,
       (close ? wy : by) - shot.eye[1]!,
@@ -324,7 +367,13 @@ const ROLES: readonly Partial<Record<Angle, number>>[] = [
 ];
 
 /** 0 when nobody stands in the way from the eye to the place, more the nearer to the lens they are. */
-function hidden(eye: Float32Array, floats: Float32Array, at: number, height: number, who: number) {
+export function hidden(
+  eye: Float32Array,
+  floats: Float32Array,
+  at: number,
+  height: number,
+  who: number,
+) {
   const dx = floats[at]! - eye[0]!;
   const dy = floats[at + 1]! + height - eye[1]!;
   const dz = floats[at + 2]! - eye[2]!;
@@ -390,9 +439,10 @@ export function choose(moment: Moment, tape: Tape, momentAgo: number, n: number)
       let score = ROLES[role]![angle]! + ((n * 5 + k * 3 + role) % 7) * 0.25;
       for (let i = 0; i < 4; i++) {
         tape.read(momentAgo - (from + ((to - from) * i) / 3), floats, words);
+        if (angle === "steadicam") facing(floats, moment.who, 5, USUAL.free, side);
         stand(angle, moment.side, zs, moment.x, floats, moment.who, USUAL, eye);
         eye[1] = lift(angle, eye, floats, words, people(floats));
-        score -= 0.3 * hidden(eye, floats, Match.pos, 0, moment.who);
+        if (angle !== "steadicam") score -= 0.3 * hidden(eye, floats, Match.pos, 0, moment.who);
         if (moment.who >= people(floats)) continue;
         const p = person(moment.who) + Body.pos;
         score -= 0.2 * hidden(eye, floats, p, 1.2, moment.who);

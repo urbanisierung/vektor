@@ -1,5 +1,5 @@
 //! Whole matches of the computer against itself, and what happened: `cargo run --release -p football --example matches
-//! [matches] [minutes a half] [level home] [level away] [home stronger by, hundredths]`. With `TRACE=1` one line a second of the first match.
+//! [matches] [minutes a half] [level home] [level away] [home stronger by, hundredths] [first seed]`. With `TRACE=1` one line a second of the first match.
 
 use football::rules::Phase;
 use football::{World, count};
@@ -49,6 +49,7 @@ fn main() {
     let (matches, minutes, home) = (of(0, 10) as u32, of(1, 6) as u32, of(2, 1) as u8);
     let levels = [home, of(3, i32::from(home)) as u8];
     let better = of(4, 0) as f32 / 100.0;
+    let from = (of(5, 1) - 1) as u32;
     let trace = std::env::var("TRACE").is_ok();
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u32);
     let mut all: Vec<(u32, World, [u32; 11])> = std::thread::scope(|s| {
@@ -58,14 +59,8 @@ fn main() {
                     (1..=matches)
                         .filter(|seed| seed % threads == t)
                         .map(|seed| {
-                            let (w, ticks) = play(
-                                seed + 1000
-                                    * std::env::var("OFF").map_or(0, |v| v.parse().unwrap()),
-                                minutes,
-                                levels,
-                                better,
-                                trace && seed == 1,
-                            );
+                            let (w, ticks) =
+                                play(seed + from, minutes, levels, better, trace && seed == 1);
                             (seed, w, ticks)
                         })
                         .collect::<Vec<_>>()
@@ -95,7 +90,7 @@ fn main() {
         uneven += u32::from(!(0.35..=0.65).contains(&(a / (a + b))));
         let sum: u32 = ticks.iter().sum();
         dead += (sum - ticks[1]) as f32 / sum as f32 / matches as f32;
-        if matches <= 20 || std::env::var("EACH").is_ok() {
+        if matches <= 20 {
             println!("{seed}: {:?} {:?}", w.score, w.counts);
         }
     }

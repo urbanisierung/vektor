@@ -33,6 +33,13 @@ test("restart hints name the buttons of the device", () => {
   expect(restartHint(1, "keys", DEFAULTS)).toBeNull();
 });
 
+test("on a touch screen the long ball has a button of its own", () => {
+  expect(restartHint(4, "touch", DEFAULTS)).toBe(
+    "Corner: aim with the stick, Lob crosses, Pass plays short",
+  );
+  expect(restartHint(3, "touch", DEFAULTS)).toBe("Goal kick: Pass short, Lob long");
+});
+
 test("key names are words", () => {
   expect(["KeyS", "ShiftLeft", "ArrowUp", "Digit2", "Space"].map(keyName)).toEqual([
     "S",

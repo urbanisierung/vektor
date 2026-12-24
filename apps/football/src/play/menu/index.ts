@@ -246,15 +246,19 @@ export function createMenu(stage: Stage, settings: Settings, input: Input): Part
       waited = quiet && !session.paused ? waited + dt : 0;
       if (waited < 3 || mode !== "closed") return;
       if (over) show("result", fullTime(record, next));
-      else
+      else {
+        // Time stands: a late press for a pass must not take the numbers away.
+        session.paused = true;
         show(
           "half",
           halfTime(record, () => {
+            session.paused = false;
             board.goOn();
             waited = -60;
             show("closed");
           }),
         );
+      }
     },
   };
 }

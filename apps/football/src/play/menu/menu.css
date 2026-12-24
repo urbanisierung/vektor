@@ -99,6 +99,12 @@
   margin: 10px 0;
   font-size: 24px;
 }
+/* The way into the match stays in reach under a long setup. */
+#menu[data-screen="setup"] [data-go="play"],
+#menu[data-screen="shootout"] [data-go="play"] {
+  position: sticky;
+  bottom: 0;
+}
 #menu input {
   flex: 1;
   min-height: 44px;
@@ -188,8 +194,8 @@
 }
 #menu .map {
   position: relative;
-  min-width: 520px;
-  max-width: 700px;
+  /* Low screens: not taller than what one sees at once, but the pins stay apart. */
+  width: clamp(520px, 90vh, 700px);
   margin: 8px auto;
   aspect-ratio: 100 / 80;
 }

@@ -10,3 +10,19 @@
 - Training drills and a shootout as options for `play`.
 
 No match may ever hang: a test over 100 seeds and all modes. The computer's part of a tick: 0.5 ms at most in Wasm, spread over ticks.
+
+## As built
+
+- `brain.rs` decides who does what (`think`, every few ticks per person) and turns it into steps (`want`). `brain/carry.rs` is the one with
+  the ball: running, shot, pass and clearance compared by the chance of a goal. `brain/shape.rs`: places, offers, runs, marking.
+  `brain/sight.rs`: who is where first, which ways are open, what a place is worth. `flight.rs`: the ball's way, reckoned once for all.
+- `LEVELS` in `brain.rs` holds everything that differs between easy, normal and hard. The mates of a person always play normally.
+- `referee.rs`, `rules.rs`, `setpiece.rs`, `subs.rs`, `shootout.rs`, `drill.rs`: the law, dead balls, changes, penalties, training.
+- 200 matches at six minutes a half, normal against normal: 2.2 goals, 9.3 shots a team, 77 % of passes arrive, 6.8 fouls, 2.1
+  offsides, possession outside 35 to 65 % in one of 200. A team 0.1 stronger wins 48 of 100 and loses 32. Hard beats normal 45 to 26 of
+  100, normal beats easy 75 to 8.
+- A whole tick in Wasm takes 0.03 ms on average, 0.1 ms in 99 of 100 (cloud machine, Node).
+- After a change: `cargo run --release -p football --example matches 100 6 1 1`, then `cargo test --release -p football`. One number
+  touches all others: a safer pass costs shots, a looser defence gives fouls. Passers must not run after their own pass, see `follow`.
+- `World` must stay small (a test watches it): 64 copies pass over the stack of the browser module.
+- Thin: about one corner a match and team (real: more), about two yellow cards in twelve minutes, no planned offside trap.

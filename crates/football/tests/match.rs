@@ -48,3 +48,34 @@ fn a_person_leads_a_player() {
     });
     assert!(world.pads[0].on && world.pads[0].idle == 0);
 }
+
+/// Wild hands at one pad and at two, through whole matches.
+#[test]
+fn matches_with_people_end_too() {
+    let setup = World::level();
+    for seed in 1..=6_u32 {
+        let mut world = World::new(seed, 3 | 1 << 8 | (seed % 2) << 10);
+        world.join(&setup, 0);
+        let mut roll = seed;
+        let mut inputs = [Input::default(); MAX_SEATS];
+        for tick in 1.. {
+            if tick % 9 == 0 {
+                roll = roll.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                inputs[0].x = (roll >> 24) as u8 as i8;
+                inputs[0].y = (roll >> 16) as u8 as i8;
+                inputs[0].buttons = (roll >> 8) as u16;
+            }
+            world.step(&setup, &Turn::new(tick, &inputs));
+            assert!(world.ball.pos.is_finite());
+            if world.phase == Phase::FullTime {
+                break;
+            }
+            assert!(
+                tick < 100_000,
+                "{seed}: {:?} at {}",
+                world.phase,
+                world.clock
+            );
+        }
+    }
+}
