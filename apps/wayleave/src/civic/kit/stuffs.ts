@@ -9,10 +9,13 @@ export type Stuff = Omit<Material, "layer"> & {
   repeat?: P2;
 };
 
+const SEALED: ReadonlySet<string> = new Set(["cv-sheet", "cv-plain"]);
 const plain = (surface: string, size: number) => ({
   surface,
   repeat: [size, size] as const,
   roughness: 1,
+  // Rain darkens it and stands on it, snow lies on it.
+  porosity: SEALED.has(surface) ? 0.12 : 0.5,
 });
 /** Light behind windows, as strong as a room looks from outside. */
 const ROOMS = [1.5, 1.5, 1.5] as const;
@@ -22,6 +25,7 @@ const front = (surface: string, bay: number, storey: number) =>
     repeat: [bay * 4, storey * 4],
     windows: [4, 4],
     roughness: 1,
+    porosity: 0.3,
     emissive: ROOMS,
   }) as const;
 const LINE = { lines: true, roughness: 0.6 } as const;
