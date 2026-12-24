@@ -27,6 +27,7 @@ import { paintWaves } from "./water";
 
 /** Rings and spokes of the sheet, and steps through the skyline for what it mirrors. */
 const TIERS: Record<Tier, readonly [number, number, number]> = {
+  phone: [56, 72, 7],
   low: [56, 72, 7],
   medium: [72, 96, 10],
   high: [88, 128, 12],

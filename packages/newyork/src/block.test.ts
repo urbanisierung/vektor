@@ -125,7 +125,7 @@ describe("a block of the city", () => {
     expect(area).toBe(2 * 48 * 80);
   });
 
-  it("has pieces within their limits and inside their boxes", { timeout: 30_000 }, () => {
+  it("has pieces within their limits and inside their boxes", () => {
     for (const level of [0, 1, 2, 3] as const) {
       const b = block(level);
       const origin = cornerOf(column, row);
@@ -136,23 +136,25 @@ describe("a block of the city", () => {
         expect(p.buildings).toBe(0);
         expect(p.first + p.count * (wall ? 3 : 4)).toBeLessThanOrEqual(b.data.length);
         const things = new Set<boolean>();
+        // Counted, with one expect per piece: one per corner takes most of a minute on a busy machine.
+        const wrong = { top: 0, foot: 0, roof: 0, corner: 0 };
         for (let i = 0; i < p.count; i++) {
           const at = p.first + i * (wall ? 3 : 4);
           const building = b.data[at + (wall ? 2 : 3)]! & 0xffff;
           const [low, high] = pair(b.data[building * 4]!);
           things.add(kindOf(b, building) >= CityThing.bulkhead);
           const over = p.raised || p.kind === "parapets" ? 1.5 : 0;
-          expect(p.box[4]).toBeGreaterThanOrEqual(high / 10 + over);
-          if (wall) expect(p.box[1]).toBeLessThanOrEqual(low / 10);
-          if (p.kind === "parapets") expect(roofOf(b, building)).toBe(0);
+          if (!(p.box[4] >= high / 10 + over)) wrong.top++;
+          if (wall && !(p.box[1] <= low / 10)) wrong.foot++;
+          if (p.kind === "parapets" && roofOf(b, building) !== 0) wrong.roof++;
           for (let k = 0; k < (wall ? 2 : 3); k++) {
-            const [x, z] = pair(b.data[at + k]!);
-            expect(origin[0] + x / 8).toBeGreaterThanOrEqual(p.box[0]);
-            expect(origin[0] + x / 8).toBeLessThanOrEqual(p.box[3]);
-            expect(origin[1] + z / 8).toBeGreaterThanOrEqual(p.box[2]);
-            expect(origin[1] + z / 8).toBeLessThanOrEqual(p.box[5]);
+            const corner = pair(b.data[at + k]!);
+            const x = origin[0] + corner[0] / 8;
+            const z = origin[1] + corner[1] / 8;
+            if (!(x >= p.box[0] && x <= p.box[3] && z >= p.box[2] && z <= p.box[5])) wrong.corner++;
           }
         }
+        expect(wrong).toEqual({ top: 0, foot: 0, roof: 0, corner: 0 });
         expect(p.box[0]).toBeGreaterThanOrEqual(b.min[0]);
         expect(p.box[4]).toBeLessThanOrEqual(b.max[1]);
         expect(things.size).toBe(1);

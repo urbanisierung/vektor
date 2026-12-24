@@ -6,7 +6,7 @@ import { type Sky } from "./sky";
 import shader from "./sunland.wgsl?raw";
 
 /** Texels a side of the map. */
-const SIDE = { low: 1024, medium: 1024, high: 1536, ultra: 2048 } as const;
+const SIDE = { phone: 1024, low: 1024, medium: 1024, high: 1536, ultra: 2048 } as const;
 const TOP_SIDE = 2048;
 const CALM_SIDE = 512;
 /** The ground with what stands on it, and the ground. */

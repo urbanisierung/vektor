@@ -34,7 +34,7 @@ export const AZIMUTHS = 8;
 export const ELEVATIONS = [0, 20, 45, 75] as const;
 const VIEWS = AZIMUTHS * ELEVATIONS.length;
 /** Texels of a picture's side. */
-const CELLS: Record<Tier, number> = { low: 64, medium: 64, high: 128, ultra: 128 };
+const CELLS: Record<Tier, number> = { phone: 64, low: 64, medium: 64, high: 128, ultra: 128 };
 /** Mips stop here, texels per picture. */
 const SMALLEST = 4;
 /** Room around the parts in their pictures. */

@@ -1,7 +1,7 @@
 /** Where the captures of the bounce light stand. Pure, so that it can be tested. */
 
 /** Captures lie about this far apart, unless that made more than MAX_CAPTURES. */
-export const SPACING = { low: 2.8, medium: 2.4, high: 2.4, ultra: 2 } as const;
+export const SPACING = { phone: 2.8, low: 2.8, medium: 2.4, high: 2.4, ultra: 2 } as const;
 export const MAX_CAPTURES = 4096;
 /** Per row in the atlases, and per draw list: six views each, of at most 256. */
 export const COLUMNS = 42;

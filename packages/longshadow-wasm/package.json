@@ -12,7 +12,7 @@
     "lint": "vp lint && cargo clippy -p longshadow-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
     "format:check": "vp fmt --check && cargo fmt -p longshadow-wasm --check",
     "typecheck": "tsc --noEmit",
-    "test": "cargo build --release --locked -p longshadow --example longshadow_soak && vp test run"
+    "test": "if [ -n \"$CI\" ] && [ -z \"$RULES\" ]; then echo in .github/workflows/rules.yml; else cargo build --release --locked -p longshadow --example longshadow_soak && vp test run; fi"
   },
   "dependencies": {
     "@vektor/longshadow-crate": "workspace:*",

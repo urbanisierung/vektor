@@ -7,7 +7,7 @@
     "lint": "cargo clippy -p tag --all-targets -- -D warnings",
     "format:check": "cargo fmt -p tag --check",
     "typecheck": "cargo check -p tag --all-targets",
-    "test": "cargo nextest run -p tag"
+    "test": "if [ -n \"$CI\" ] && [ -z \"$RULES\" ]; then echo in .github/workflows/rules.yml; else cargo nextest run -p tag; fi"
   },
   "dependencies": {
     "@vektor/netplay": "workspace:*"

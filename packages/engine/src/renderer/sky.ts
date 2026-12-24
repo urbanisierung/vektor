@@ -1,5 +1,5 @@
 /** The procedural daylight sky: drawn behind everything, and filtered into the map that lights shade. */
-import { type EngineContext, type Feature, type Frame, type Tier } from "../api";
+import { type EngineContext, type Feature, type Frame, type Tier, isLean } from "../api";
 import { Day, type Daylight } from "./daylight";
 import { sheetOf } from "./cloudplan";
 import { createPrefilter, FILTER_FORMAT, filteredMips } from "./prefilter";
@@ -9,7 +9,7 @@ export type Sky = ReturnType<typeof createSky>;
 
 /** Face sizes of the visible cube and of the filtered one that lights. */
 export const skySizes = (tier: Tier): { face: number; filtered: number } =>
-  tier === "low"
+  isLean(tier)
     ? { face: 256, filtered: 64 }
     : { face: tier === "ultra" ? 1024 : 512, filtered: 128 };
 
@@ -50,7 +50,7 @@ export function createSky(
   const { device } = ctx;
   const sizes = skySizes(ctx.quality.tier);
   /** The low clouds stand in space (clouds.ts); the baked ones only light and are mirrored. */
-  const real = (): boolean => ctx.environment.air !== null && ctx.quality.tier !== "low";
+  const real = (): boolean => ctx.environment.air !== null && !isLean(ctx.quality.tier);
   const sun = new Float32Array([0, 1, 0, 0, 0, 0, 0, 0]); // `SkyParams`
   const wanted = new Float32Array(8);
   let covered: { area: Float32Array<ArrayBuffer>; map: GPUTexture } | undefined;

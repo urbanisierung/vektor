@@ -15,6 +15,7 @@ import { createClouds } from "../outdoor/clouds";
 import { createFall } from "../outdoor/fall";
 import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
+import { isPhone } from "../phone";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
@@ -71,7 +72,7 @@ export async function createEngine({
   const outputFormat = navigator.gpu.getPreferredCanvasFormat();
   surface.configure({ device, format: outputFormat });
 
-  const quality = { ...qualityFor(wanted?.tier ?? "high"), ...wanted };
+  const quality = { ...qualityFor(wanted?.tier ?? (isPhone() ? "phone" : "high")), ...wanted };
   const environment: Environment = {
     sun: { direction: [0, 1, 0], color: [0, 0, 0] },
     sky: 0,

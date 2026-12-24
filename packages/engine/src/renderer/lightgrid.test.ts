@@ -64,16 +64,19 @@ describe("gridBounds of spots", () => {
       const lights = createLights();
       addLight(lights, { ...spot, direction, outer });
       const { min, max } = bounds(lights);
+      // One expect per lamp: one per point is slow enough to time out on a busy machine.
+      let outside = 0;
       for (let p = 0; p < 500; p++) {
         const v = unit();
         const dot = v[0] * direction[0] + v[1] * direction[1] + v[2] * direction[2];
         if (dot < Math.cos(outer)) continue;
         const distance = 40 * (p % 2 ? 1 : random());
         for (let i = 0; i < 3; i++) {
-          expect(v[i]! * distance).toBeGreaterThanOrEqual(min[i]! - 1e-3);
-          expect(v[i]! * distance).toBeLessThanOrEqual(max[i]! + 1e-3);
+          const x = v[i]! * distance;
+          outside = Math.max(outside, min[i]! - x, x - max[i]!);
         }
       }
+      expect(outside).toBeLessThanOrEqual(1e-3);
     }
   }, 30_000);
 

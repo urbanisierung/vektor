@@ -1,0 +1,44 @@
+/* holdStill: panning stays, so that menus scroll. */
+.still {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html.still body {
+  overscroll-behavior: none;
+}
+.still :is(input, textarea, [contenteditable]) {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+/* askLandscape. */
+.turn {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: max(24px, env(safe-area-inset-top, 0px)) 24px max(24px, env(safe-area-inset-bottom, 0px));
+  background: #111;
+  color: #fff;
+  font:
+    18px system-ui,
+    sans-serif;
+  text-align: center;
+}
+.turn button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid #fff8;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}

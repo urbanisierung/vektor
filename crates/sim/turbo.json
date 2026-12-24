@@ -14,6 +14,7 @@
       "inputs": ["src/**", "Cargo.toml", "$TURBO_ROOT$/Cargo.toml", "$TURBO_ROOT$/Cargo.lock"]
     },
     "test": {
+      "env": ["CI", "RULES"],
       "inputs": ["src/**", "Cargo.toml", "$TURBO_ROOT$/Cargo.toml", "$TURBO_ROOT$/Cargo.lock"]
     }
   }
