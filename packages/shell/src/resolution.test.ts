@@ -94,29 +94,90 @@ test("a window that is not calm starts the count again", () => {
   expect(h.scales).toEqual([0.85]);
 });
 
-test("a step up that had to be taken back waits 30 s", () => {
+test("a step up that had to be taken back waits 30 s, then twice as long", () => {
   const h = setup();
   h.run(3.2, 20);
   h.run(3.6, 5);
   expect(h.scales).toEqual([0.85, 0.9]);
-  h.run(1.6, 20); // 0.9 * 0.866 -> 0.75
-  expect(h.scales).toEqual([0.85, 0.9, 0.75]);
-  h.run(40, 5);
-  expect(h.scales[3]).toBe(0.8);
-  const waited = h.changed[3]! - h.changed[2]!;
-  expect(waited).toBeGreaterThanOrEqual(30);
-  expect(waited).toBeLessThan(32);
+  h.run(1.6, 20); // only the step up is taken back
+  expect(h.scales).toEqual([0.85, 0.9, 0.85]);
+  h.run(32, 5);
+  expect(h.scales[3]).toBe(0.9);
+  expect(h.changed[3]! - h.changed[2]!).toBeGreaterThanOrEqual(30);
+  h.run(1.6, 20);
+  h.run(58, 5);
+  expect(h.scales).toEqual([0.85, 0.9, 0.85, 0.9, 0.85]);
+  h.run(5, 5);
+  expect(h.scales).toHaveLength(6);
 });
 
-test("without GPU timing slow frames lower it, against 20 ms, and nothing raises it", () => {
+test("a phone that gets warm goes down in small steps", () => {
+  const h = setup();
+  h.run(25, 12);
+  h.run(1.6, 30); // at the start this would be 0.7
+  expect(h.scales).toEqual([0.9]);
+  h.run(1.6, 30);
+  expect(h.scales).toEqual([0.9, 0.8]);
+});
+
+test("passes that overlap count once", () => {
+  const scales: number[] = [];
+  const resolution = createResolution(1, (s) => scales.push(s), DT);
+  for (let i = 0; i < 600; i++)
+    resolution.update(
+      DT,
+      new Map([
+        ["a", 10],
+        ["b", 10],
+      ]),
+      12,
+    );
+  expect(scales).toEqual([]);
+});
+
+test("without GPU timing one slow second is a hitch, more lower it, against 20 ms", () => {
   const h = setup();
   h.run(5, null, 1 / 51);
   expect(h.scales).toEqual([]);
-  h.run(0.8, null, 1 / 30); // one slow second is a hitch
+  h.run(0.8, null, 1 / 30);
   h.run(3, null, 1 / 60);
   expect(h.scales).toEqual([]);
   h.run(2.5, null, 1 / 30); // sqrt(20 / 33.3) = 0.77
   expect(h.scales).toEqual([0.75]);
-  h.run(20, null, 1 / 144);
+});
+
+test("GPU times that are all zero are none", () => {
+  const h = setup();
+  h.run(6, 0, 1 / 30);
+  expect(h.scales[0]).toBe(0.75);
+});
+
+test("without GPU timing it goes up again after eight calm seconds", () => {
+  const h = setup();
+  h.run(5.2, null, 1 / 30);
   expect(h.scales).toEqual([0.75]);
+  h.run(7, null, 1 / 60);
+  expect(h.scales).toEqual([0.75]);
+  h.run(3, null, 1 / 60);
+  expect(h.scales).toEqual([0.75, 0.8]);
+});
+
+test("a phone that saves power keeps its pixels: 30 a second from the start", () => {
+  const h = setup(1, 1 / 30);
+  h.run(30, null, 1 / 30);
+  expect(h.scales).toEqual([]);
+});
+
+test("saving power begins while playing: fewer pixels do not help, so they come back and stay", () => {
+  const h = setup(0.8);
+  h.run(6, null, 1 / 60);
+  h.run(60, null, 1 / 30);
+  expect(h.scales.at(-1)).toBe(0.8);
+  expect(h.scales.length).toBeLessThan(5);
+  expect(h.changed.at(-1)! - h.changed[0]!).toBeLessThan(9);
+  // It ends, and the GPU is too slow for 60: noticed again.
+  h.run(5, null, 1 / 60);
+  const before = h.scales.length;
+  h.run(4, null, 1 / 40);
+  expect(h.scales.length).toBeGreaterThan(before);
 });

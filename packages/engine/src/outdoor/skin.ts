@@ -386,7 +386,7 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
       if (joints.length !== vertices * 4 || weights.length !== vertices * 4)
         throw new RangeError("a skin needs four joints and weights per vertex");
       gpu ??= createPipeline();
-      const id = scene.addMesh(mesh);
+      const id = scene.addMesh(mesh, true);
       // Per vertex: a word of joints, then a word of weights.
       const packed = new Uint8Array(vertices * 8);
       for (let i = 0; i < vertices; i++) {
@@ -394,7 +394,7 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
         packed.set(weights.subarray(i * 4, i * 4 + 4), i * 8 + 4);
       }
       const skinAt = scene.geometry.allocWords(vertices * 2);
-      device.queue.writeBuffer(scene.geometry.geometry, skinAt * 4, packed);
+      scene.geometry.writeWords(skinAt, packed);
       const spheres = boneSpheres(mesh.vertices, joints, weights, bones);
       skins.push({ mesh: id, bones, skinAt, spheres });
       return (skins.length - 1) as SkinId;

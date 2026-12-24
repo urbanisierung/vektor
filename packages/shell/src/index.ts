@@ -11,3 +11,4 @@ export * from "./run";
 export * from "./sim";
 export * from "./surface";
 export type { Overlay } from "./stats";
+export { loadsLess, onGpuLost, sayLess } from "./comeback";
