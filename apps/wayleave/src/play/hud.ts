@@ -7,7 +7,7 @@ import type { Part, Setup } from "../game";
 import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
 import { apply } from "./apply";
-import { record } from "./history";
+import { council, pastSeries } from "./council";
 import { buildingAt, newsFrom, numbers, type Numbers } from "./data";
 import { escape } from "./escape";
 import { createGameState, type GameState } from "./game-state";
@@ -50,6 +50,7 @@ function ask(city: City, camera: CityCamera, hands: PanelHands): void {
 
 export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): Part {
   const { city, engine } = setup;
+  const facts = city.facts();
   const voices = createVoices();
   let before: Numbers = numbers(city);
   let lines: (Line & { key: number } & { until: number })[] = [];
@@ -81,7 +82,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     [lines, month] = [[], -1];
     show.lines.value = lines;
     show.card.value = null;
-    show.history.value = { money: [], people: [] };
+    [show.council.value, show.disasters.value] = [null, null];
+    show.past.value = [];
     follow.reset();
     show.tale.value = null;
     show.events.value = [];
@@ -153,12 +155,30 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     { capture: true },
   );
   let [hearing, scene] = [0, sceneOf(city, 0, 0, camera.distance, 0)];
+  const command = (what: Parameters<City["act"]>[0]): void => {
+    const fault = city.act(what);
+    if (fault) refuse(sentenceOf(fault));
+    // Shown at once, though the game may be paused.
+    show.council.value = council(city, facts);
+  };
   const act: show.Actions = {
     panel(next) {
+      if (next === "city") {
+        show.council.value = council(city, facts);
+        show.past.value = pastSeries(city.past().floats);
+      }
       show.panel.value = next;
       if (next !== "none") show.card.value = null;
     },
-    tax: (zone, percent) => void city.act({ do: "tax", zone, percent }),
+    tax: (zone, percent) => command({ do: "tax", zone, percent }),
+    policy: (number, on) => command({ do: "policy", number, on }),
+    borrow: (size) => command({ do: "borrow", size }),
+    repay: (loan) => command({ do: "repay", loan }),
+    budget: (of, percent) => command({ do: "budget", of, percent }),
+    disasters(on) {
+      command({ do: "trouble", on });
+      show.disasters.value = on;
+    },
     view(next) {
       hands.view = next;
       show.view.value = next;
@@ -294,10 +314,13 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       const at = Math.floor(now.day / 30);
       if (!game.titled && at !== month) {
         month = at;
-        show.history.value = record(show.history.value, now.money, now.people);
         shoot(() => game.month());
       }
       tell();
+      if (show.panel.value === "city") {
+        show.council.value = council(city, facts);
+        show.past.value = pastSeries(city.past().floats);
+      }
       show.tool.value = hands.tool;
       show.view.value = hands.view ?? -1;
       show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);

@@ -13,4 +13,5 @@ export const SAYS: Readonly<Record<number, string>> = {
   [Fault.locked]: "Not available here, or not yet",
   [Fault.council]: "The council will not pay that much at once",
   [Fault.nothing]: "Nothing here to change",
+  [Fault.credit]: "The bank will not lend more",
 };

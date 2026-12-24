@@ -1,7 +1,7 @@
 /** What the display shows, as signals: written five times a second at most, read by the components. */
 import { signal } from "@preact/signals-react";
 import type { BuildingCard, Numbers } from "../data";
-import type { History } from "../history";
+import type { Council } from "../council";
 import type { Tool } from "../hands";
 import type { Line } from "../ports";
 import type { TaleState } from "../scenario/read";
@@ -26,7 +26,13 @@ export const note = signal("");
 export const panel = signal<"none" | "city" | "views" | "goals">("none");
 /** Percent of the five zones. */
 export const taxes = signal<readonly number[]>([]);
-export const history = signal<History>({ money: [], people: [] });
+/** The books, read while the City panel is open. */
+export const council = signal<Council | null>(null);
+export const past = signal<readonly { title: string; values: number[] }[]>([]);
+/** Fires, storms and floods of free play. Null: not known, the sim does not say. */
+export const disasters = signal<boolean | null>(null);
+/** Which page of the City panel. */
+export const tab = signal<"money" | "services" | "policies" | "past">("money");
 /** Data view shown over the city, or -1. */
 export const view = signal(-1);
 
@@ -47,6 +53,11 @@ export const why = signal("");
 export interface Actions {
   panel(next: typeof panel.value): void;
   tax(zone: number, percent: number): void;
+  policy(number: number, on: boolean): void;
+  borrow(size: number): void;
+  repay(loan: number): void;
+  budget(of: number, percent: number): void;
+  disasters(on: boolean): void;
   view(next: number): void;
   openMenu(): void;
   closeMenu(): void;

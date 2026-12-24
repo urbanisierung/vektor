@@ -1,16 +1,4 @@
-/** The curves of the past. The sim keeps none yet, so the page notes money and people once a month. */
-export const MONTHS_KEPT = 120;
-
-export interface History {
-  money: readonly number[];
-  people: readonly number[];
-}
-
-export const record = (h: History, money: number, people: number): History => ({
-  money: [...h.money, money].slice(-MONTHS_KEPT),
-  people: [...h.people, people].slice(-MONTHS_KEPT),
-});
-
+/** The shape of one curve of the past. */
 /** Where the values lie on a `wide` by `high` board, y down. Zero is always on it. */
 export function shape(values: readonly number[], wide: number, high: number) {
   const low = Math.min(0, ...values);

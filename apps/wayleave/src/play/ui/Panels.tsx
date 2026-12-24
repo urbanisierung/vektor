@@ -1,13 +1,9 @@
 /** The city's budget and curves, and the data views. Neither stops the game. */
 import { useSignals } from "@cascivo/react";
-import { short, signed } from "../format";
 import { DATA_VIEWS } from "../views";
-import { Chart } from "./Chart";
-import { taxesLocked } from "../scenario/read";
+import { CityPanel } from "./City";
 import { Goals } from "./Tale";
-import { type Actions, history, numbers, panel, tale, taxes, view } from "./store";
-
-const ZONES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
+import { type Actions, panel, view } from "./store";
 
 export function Head({ title, act }: { title: string; act: Actions }) {
   return (
@@ -17,48 +13,6 @@ export function Head({ title, act }: { title: string; act: Actions }) {
         Close
       </button>
     </div>
-  );
-}
-
-function CityPanel({ act }: { act: Actions }) {
-  useSignals();
-  const n = numbers.value;
-  const past = history.value;
-  const fixed = tale.value !== null && taxesLocked(tale.value.locks);
-  if (!n) return null;
-  return (
-    <aside className="panel sheet side" aria-label="City">
-      <Head title="City" act={act} />
-      <dl className="budget">
-        <dt>Last month's income</dt>
-        <dd>{short(n.income)}</dd>
-        <dt>Last month's expenses</dt>
-        <dd>{short(n.expenses)}</dd>
-        <dt>Balance</dt>
-        <dd>{signed(n.income - n.expenses)}</dd>
-      </dl>
-      <h3>Taxes</h3>
-      {fixed && <p>Taxes cannot be changed in this scenario, or not yet.</p>}
-      {ZONES.map((name, i) => (
-        <label key={name} className="slider">
-          <span>{name}</span>
-          <input
-            type="range"
-            disabled={fixed}
-            min={0}
-            max={30}
-            step={1}
-            value={taxes.value[i] ?? 0}
-            aria-valuetext={`${taxes.value[i]} percent`}
-            onChange={(e) => act.tax(i + 1, Number(e.target.value))}
-          />
-          <output>{taxes.value[i]}%</output>
-        </label>
-      ))}
-      <Chart title="Money" values={past.money} />
-      <Chart title="People" values={past.people} />
-      <p className="minor">A point a month, since you opened this city.</p>
-    </aside>
   );
 }
 
