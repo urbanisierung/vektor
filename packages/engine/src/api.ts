@@ -70,7 +70,7 @@ export interface Material {
   cutout?: number;
   /**
    * Shown by mesh UV, v down, on an opaque batch of at most 4096 triangles. Lit: its colour takes the place
-   * of `baseColor`, which shows where the picture is transparent, and in reflections. With `emissive`: the
+   * of `baseColor`, which shows where the picture is transparent and in reflections, except those of a `Mirror`. With `emissive`: the
    * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
    */
   picture?: Picture;

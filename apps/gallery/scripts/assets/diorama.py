@@ -85,35 +85,80 @@ for x0, y0, x1, y1, inner in [
         deer |= (lab == 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])).astype(np.uint8)
 
 
-def fill(img, hole, radius=5):
-    """What was behind: grown in from the edges at quarter size, then softened."""
-    s = 4
-    small = cv2.resize(img, (W // s, H // s), interpolation=cv2.INTER_AREA)
-    m = cv2.resize(cv2.dilate(hole, np.ones((9, 9), np.uint8)), (W // s, H // s), interpolation=cv2.INTER_NEAREST)
-    f = cv2.inpaint(small, m, radius, cv2.INPAINT_TELEA)
+def fill(img, hole, own, source, good=None):
+    """
+    What was behind: broad colours grown in from the edges, only from where the picture shows `own`, and the strokes
+    of `source`, the picture moved or turned so that something of the same kind lies over the hole; only where it is `good`.
+    """
+    s = 8
+    size = (W // s, H // s)
+    wider = cv2.dilate(hole, np.ones((9, 9), np.uint8))
+    unknown = wider | (cv2.erode(own, np.ones((13, 13), np.uint8)) == 0).astype(np.uint8)
+    known = cv2.resize(1 - unknown.astype(np.float32), size, interpolation=cv2.INTER_AREA)[..., None]
+    small = cv2.resize(img.astype(np.float32) * (1 - unknown[..., None]), size, interpolation=cv2.INTER_AREA)
+    # Pushes colours outwards, wider and wider, and takes the nearest that there are.
+    f, w = small.copy(), known.copy()
+    for r in (2, 4, 8, 16, 32, 64):
+        a, b = cv2.GaussianBlur(small, (0, 0), r), cv2.GaussianBlur(known, (0, 0), r)[..., None]
+        need = np.clip(1 - w * 4, 0, 1)
+        f += need * a * 4
+        w += need * b * 4
+    f = cv2.GaussianBlur(f / np.maximum(w, 1e-4), (0, 0), 1.5)
     f = cv2.resize(f, (W, H), interpolation=cv2.INTER_CUBIC)
-    a = cv2.GaussianBlur(cv2.dilate(hole, np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 2)[..., None]
-    # The grain of the paint, borrowed from elsewhere.
-    grain = img.astype(np.float32) - cv2.GaussianBlur(img, (0, 0), 3)
-    grain = np.roll(grain, (H // 5, W // 3), (0, 1)) * 0.6
-    return np.clip(img * (1 - a) + (f + grain) * a, 0, 255).astype(np.uint8)
+    detail = source.astype(np.float32) - cv2.GaussianBlur(source.astype(np.float32), (0, 0), 22 * k)
+    if good is not None:
+        detail *= cv2.GaussianBlur(cv2.erode(good, np.ones((15, 15), np.uint8)).astype(np.float32), (0, 0), 5 * k)[..., None]
+    a = cv2.GaussianBlur(wider.astype(np.float32), (0, 0), 3 * k)[..., None]
+    a = np.maximum(a, hole[..., None])
+    return np.clip(img * (1 - a) + (f + 0.8 * detail) * a, 0, 255).astype(np.uint8)
 
 
-def down(m, by=14):
-    """Reaches a little below the shore, so that no gap opens behind it."""
+def turned(img, u):
+    """Mirrored about the upright line at `u` of 1280."""
+    x = np.abs(2 * u * k - np.arange(W)).astype(int)
+    return img[:, np.where(x >= W, 2 * W - 2 - x, x)]
+
+
+def over(img, line_v):
+    """Mirrored about a level line."""
+    y = np.abs(2 * line_v * H - np.arange(H)).astype(int)
+    return img[np.where(y >= H, 2 * H - 2 - y, y)]
+
+
+def rooted(img):
+    """Below the shore the picture goes on as its own mirror image: that is where a layer stands in the water."""
+    level = np.interp(np.arange(W), [p[0] * k for p in line], [p[1] / 768 * H for p in line]) - 3
+    y = np.arange(H)[:, None] - level[None]
+    row = np.clip(level[None] - np.abs(y), 0, H - 1).astype(int)
+    turned_down = img[row, np.arange(W)[None]]
+    a = np.clip(y / 4, 0, 1)[..., None]
+    return (img * (1 - a) + turned_down * a * 0.86).astype(np.uint8)
+
+
+def down(m, by=66):
+    """Reaches below the shore: what stands out from its layer still stands in the water."""
     return cv2.dilate(m, np.ones((round(by * k), 1), np.uint8), anchor=(0, round(by * k) - 1))
 
 
 wide = np.ones((round(26 * k), round(26 * k)), np.uint8)
 # Twigs and leaves that the masks missed must not stay behind on the sky.
 leaves = cv2.dilate(trees, wide)
-front = leaves | cv2.dilate(forest, wide) | cliff | hills | ground
+woods = cv2.dilate(forest, wide)
+# Nor the tops of the pines behind them.
+tops = cv2.dilate(dark & poly([(735, 180), (1280, 140), (1280, 420), (800, 420)]), np.ones((round(13 * k), round(13 * k)), np.uint8))
+front = leaves | woods | tops | cliff | hills | ground
+clouds = 1 - (front | cv2.dilate(hills | cliff, wide))
+# The lake goes on under what stands at its shore.
+lake = ground | poly([(0, 590), (1280, 590), (1280, 769), (0, 769)])
 layers = {
-    "sky": (fill(rgb, front), np.ones((H, W), np.uint8)),
-    "hills": (fill(rgb, cliff | leaves | cv2.dilate(forest, wide) | ground), down(cv2.dilate(hills, np.ones((3, 3), np.uint8)))),
-    "cliff": (fill(rgb, ground), down(cliff)),
-    "forest": (fill(rgb, leaves | ground), down(forest)),
-    "ground": (fill(rgb, deer | (trees & ground)), ground),
+    "sky": (fill(rgb, front, clouds, over(rgb, 0.3), over(clouds, 0.3)), np.ones((H, W), np.uint8)),
+    "hills": (rooted(fill(rgb, leaves | woods | (cliff & hills), hills & (1 - leaves) & (1 - woods), turned(rgb, 735))),
+              down(cv2.dilate(hills, np.ones((3, 3), np.uint8)))),
+    "cliff": (rooted(rgb), down(cliff)),
+    "forest": (rooted(fill(rgb, leaves, forest & (1 - leaves), turned(rgb, 1075))), down(forest)),
+    # Filled further up than it is cut, or the dark feet of the trees would line its edge.
+    "ground": (fill(rgb, deer | (trees & ground) | (poly([(0, 540), (1280, 480), (1280, 769), (0, 769)]) & (1 - cv2.erode(ground, np.ones((7, 7), np.uint8)))), ground & (1 - deer),
+                    np.roll(rgb, W // 4, 1), np.roll(ground & (1 - deer), W // 4, 1)), lake),
     "trees": (rgb, trees),
     "deer": (rgb, deer),
 }
@@ -130,8 +175,8 @@ shore = np.interp(np.arange(W), [p[0] * k for p in line], [p[1] / 768 for p in l
 shore = pad(np.broadcast_to(shore, (H, W)))[-1]
 
 
-def depth(name, u, v, light):
-    """Metres behind the frame. u, v: 0..1 in the painting, beyond it in the margins."""
+def depth(name, u, v, light, hidden):
+    """Metres behind the frame. u, v: 0..1 in the painting, beyond it in the margins. hidden: 1 where others cover it."""
     side = np.clip(np.maximum(-u, u - 1), 0, 0.35) / 0.35
     if name == "sky":
         return 13.0 - 3.2 * side**1.5 - 1.6 * np.clip(-v, 0, 1)
@@ -144,7 +189,7 @@ def depth(name, u, v, light):
         least = DIST * EYE / np.maximum(0.05, EYE - py) - DIST
         return np.clip(np.minimum(flat, least), 0, 7.02)
     if name == "hills":
-        return 7.05 + 2.4 * np.clip((SHORE - v) / 0.4, 0, 1) - 0.9 * light
+        return 7.05 + 2.4 * np.clip((SHORE - v) / 0.4, 0, 1) - 0.9 * light * (1 - hidden) + 1.6 * hidden
     if name == "cliff":
         return 7.02 + 1.2 * np.clip((SHORE - v) / 0.6, 0, 1) - 1.3 * light - 4.2 * side + 0.9 * np.clip(u, 0, 0.35)
     if name == "forest":
@@ -160,6 +205,7 @@ def place(u, v, d):
     return x * s, EYE + (y - EYE) * s, -d
 
 
+covers = pad(cv2.GaussianBlur((cliff | forest | trees).astype(np.float32), (0, 0), 8 * k))
 CELL = {"sky": 48, "hills": 10, "cliff": 10, "forest": 6, "ground": 20, "trees": 4, "deer": 2}
 meta, blob = [], bytearray()
 sheets = {}
@@ -198,7 +244,7 @@ for name, (img, mask) in layers.items():
         if key not in index:
             index[key] = len(verts)
             u, v = (px - PX) / W, (py - PT) / H
-            d = float(depth(name, np.float64(u), np.float64(v), float(light[min(h - 1, int(py)), min(w - 1, int(px))])))
+            d = float(depth(name, np.float64(u), np.float64(v), *(float(a[min(h - 1, int(py)), min(w - 1, int(px))]) for a in (light, covers))))
             verts.append((*place(u, v, d), (px - x0) / (x1 - x0), (py - y0) / (y1 - y0)))
         return index[key]
 

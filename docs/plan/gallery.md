@@ -28,7 +28,7 @@ Day, evening and night (`build/hours.ts`, key N) change the sun, the lamps and w
 - `play/`: `closer.ts` (E: up to the brush strokes), `guide.ts` (G: the browser's own voice), `hunt.ts` (H: eight details), `sound.ts` (all generated).
 - `walk/`: walking, stairs and collision in TypeScript behind the shell's `WalkSim`, 60 steps a second.
 - In the engine for this: `Material.relief` (strokes catch the light), `Material.gilding` (leaves of gold), `Beams.veil` (northern lights),
-  `EngineOptions.picturePages`.
+  `EngineOptions.picturePages`, and pictures in a floor's `Mirror`.
 
 ## The works
 
@@ -40,3 +40,8 @@ Before adding a work check that its record says CC0.
 
 `pnpm --filter @vektor/gallery build`, then `... shot out.png "shot=hall"`. Views: `src/views.ts`. `&hour=night`, `&only=gold,hall` builds some rooms only, `&tex=512&small`
 is quicker (coarse materials, small pictures), `&wait=8` stands still first, for the northern lights. A room takes minutes without a graphics card.
+Give `shot` only views of one room together with `only`: rooms like Endless wake up where the first view stands. Below 960x540 the canvas and its stretcher
+swap places in the floor's mirror, an effect of the software renderer.
+
+The whole visit by keys, all rooms, closer look, guide, hunt and hours, in four minutes without drawing: `... play`. Its way is `scripts/way.mjs`; the test
+`src/walk/way.test.ts` walks the same in a second.

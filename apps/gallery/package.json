@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
+    "play": "node scripts/play.mjs",
     "shot": "node ../../packages/shell/shot.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",

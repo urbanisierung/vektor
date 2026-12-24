@@ -102,7 +102,16 @@ export async function buildValley(kit: Kit, room: number): Promise<void> {
     LAYERS.map(async (name, i) => {
       const image = await fetch(`./art/valley-${name}.avif`);
       if (!image.ok) throw new Error(`valley-${name}: ${image.status}`);
-      const bitmap = await createImageBitmap(await image.blob());
+      let bitmap = await createImageBitmap(await image.blob());
+      if (engine.context.quality.tier === "low") {
+        const whole = bitmap;
+        bitmap = await createImageBitmap(whole, {
+          resizeWidth: whole.width >> 1,
+          resizeHeight: whole.height >> 1,
+          resizeQuality: "high",
+        });
+        whole.close();
+      }
       const picture = engine.createPicture(bitmap.width, bitmap.height);
       picture.update(bitmap);
       bitmap.close();

@@ -19,6 +19,10 @@ export function buildOutside(kit: Kit): void {
   slab(m.grass, [-140, -0.6, -120], [140, -0.12, 140]);
   slab(m.limestone, [-16, -0.4, 15.25], [16, -0.02, 34]);
   slab(m.gravel, [24, -0.4, -13], [34, -0.05, 1]);
+  // The higher room behind the hall, through its vault: an attic of stone with a cornice.
+  slab(m.limestone, [-9.3, 5.9, -24.9], [9.3, 10.2, -24.7]);
+  slab(m.stone, [-9.4, 9.62, -24.9], [9.4, 9.72, -24.64]);
+  slab(m.stone, [-9.6, 10.2, -25.3], [9.6, 10.42, -24.45]);
   // Steps, a basin with still water, benches, hedges.
   slab(m.stone, [-5, -0.3, 21], [5, 0.38, 21.35], true);
   slab(m.stone, [-5, -0.3, 27.65], [5, 0.38, 28], true);
@@ -28,7 +32,7 @@ export function buildOutside(kit: Kit): void {
   for (const x of [-10.5, 10.5]) slab(m.stone, [x - 1.3, 0, 24], [x + 1.3, 0.45, 24.6], true);
   const leaves = new Instances(kit, leaf().build(), true);
   const rnd = random(11);
-  const foliage = (at: V3, size: V3, count: number, hollow = 0.55): void => {
+  const foliage = (at: V3, size: V3, count: number, big = 1, hollow = 0.55): void => {
     for (let i = 0; i < count; i++) {
       // Points near the surface of an ellipsoid, denser outside.
       const [a, b] = [rnd() * Math.PI * 2, Math.acos(2 * rnd() - 1)];
@@ -39,7 +43,7 @@ export function buildOutside(kit: Kit): void {
         at[1] + n[1] * size[1] * d,
         at[2] + n[2] * size[2] * d,
       ];
-      const s = 0.13 + rnd() * 0.12;
+      const s = (0.13 + rnd() * 0.12) * big;
       const [y, t] = [rnd() * 6.28, (rnd() - 0.2) * 1.4];
       const [cy, sy, ct, st] = [Math.cos(y), Math.sin(y), Math.cos(t), Math.sin(t)];
       leaves.add(i % 3 ? m.grass : m.hedge, NOWHERE, [
@@ -60,7 +64,7 @@ export function buildOutside(kit: Kit): void {
       ]);
     }
   };
-  const tree = (x: number, z: number, h: number, w: number): void => {
+  const tree = (x: number, z: number, h: number, w: number, far = false): void => {
     const trunk = kit.round(m.bark, NOWHERE);
     trunk.pipe(
       [
@@ -94,7 +98,8 @@ export function buildOutside(kit: Kit): void {
           z + Math.sin(a) * w * k,
         ],
         [w * 0.55, h * 0.2, w * 0.55],
-        520,
+        far ? 170 : 520,
+        far ? 1.9 : 1,
       );
     }
   };
@@ -108,6 +113,11 @@ export function buildOutside(kit: Kit): void {
     [36, -5.5, 8.5, 3.2],
   ] as const)
     tree(x, z, h, w);
+  // Behind the hedges the park goes on, and hides the feet of the town.
+  for (let i = 0; i < 9; i++)
+    tree(44 + 5 * (i % 2) + rnd() * 2, -30 + i * 5, 11 + rnd() * 4, 4.2, true);
+  for (let i = 0; i < 8; i++)
+    tree(-24.5 + i * 7, 43 + 5 * (i % 2) + rnd() * 2, 10.5 + rnd() * 4, 4.2, true);
   for (const [a, b] of [
     [
       [-16, 34.4],

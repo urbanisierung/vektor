@@ -17,7 +17,7 @@ interface Hung {
 }
 
 /** Texels of sharp tiles that may be there at once. */
-const BUDGET = { low: 4e6, medium: 10e6, high: 20e6, ultra: 32e6 } as const;
+const BUDGET = { low: 4e6, medium: 9e6, high: 15e6, ultra: 24e6 } as const;
 /** The small ones, all together 16 million texels, are made smaller still where memory is short. */
 const SMALL = { low: 0.5, medium: 0.7, high: 1, ultra: 1 } as const;
 /** Pages of 4 million for them, the valley and the labels: see `picturePages` of the engine. */

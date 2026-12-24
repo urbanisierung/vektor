@@ -58,7 +58,8 @@ export function buildJourney(kit: Kit): { journey: Journey; ready: Promise<void>
   const half = FRAME.width / 2;
   // The hall in front of the frame has a floor and walls; behind it is the valley.
   floor(r, "journey", m.walnut, [
-    { rect: [min[0], min[2], max[0], z], material: m.black },
+    // It ends just before the far shore: what stands there reaches below it.
+    { rect: [min[0], z - 6.9, max[0], z], material: m.black },
     { rect: [-3, -31.2, 3, -25.6], material: m.velvet },
   ]);
   walls(r, "journey", m.ink, 0, CEILING + 0.3, ["s"]);

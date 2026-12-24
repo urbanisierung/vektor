@@ -119,7 +119,8 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
     const timer = setInterval(() => {
       const doc = frame.current?.contentDocument;
       // Hudson has no menu at the start: one is in the air once its loading picture has gone.
-      const up = ".menu .play, .menu .enter:enabled, .ls-menu button, body:not(:has(#loading)) .hd-credit";
+      const up =
+        ".menu .play, .menu .enter:enabled, .ls-menu button, body:not(:has(#loading)) .hd-credit";
       if (!doc?.querySelector(`${up}, #fatal:not([hidden])`)) return;
       setReady(true);
       frame.current?.contentWindow?.focus();

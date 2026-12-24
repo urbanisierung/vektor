@@ -252,6 +252,11 @@ export async function create(
 
   const heard: Heard = { room: "foyer", metres: 0, speed: 0, aurora: 0, valley: 0, endless: 0 };
   let here = -1;
+  // For `scripts/play.mjs`, which walks through every room.
+  if (new URLSearchParams(location.search).has("tour"))
+    Object.assign(globalThis, {
+      tour: { floats: sim.floats, look, closer, hunt, gallery, stops: all },
+    });
   let frozen = { yaw: 0, pitch: 0 };
   let curtain = false;
   let door = false;

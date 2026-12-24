@@ -113,8 +113,8 @@ export function hangPaintings(
         kit.raw(sheet(middle, yaw, tw, th), material, r.room, false);
         materials.push(material);
       }
-    // The stretcher behind it.
-    r.flat(r.m.linen, false).box(local(at, yaw, 0, 0, 0.009), [w / 2, h / 2, 0.009], 0, yaw);
+    // The stretcher behind it, far enough for the coarse depth of the floor's mirror.
+    r.flat(r.m.linen, false).box(local(at, yaw, 0, 0, 0.001), [w / 2, h / 2, 0.001], 0, yaw);
     frames.add(r, at, yaw, w, h, work.frame);
     waits.push(stream.hang(work.id, materials, at, r.room));
 

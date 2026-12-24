@@ -155,8 +155,10 @@ export function buildEndless(kit: Kit): (rooms: Rooms) => Endless {
 
   // Black all around, far enough away; only its inside is ever seen.
   const far = 30;
+  // A black metal gives back nothing at all, whatever sky or lamp reaches it out there.
+  const nothing = engine.addMaterial({ baseColor: [0, 0, 0], metallic: 1, roughness: 1 });
   const box = (tag: string, faces: readonly [V3[], V3][]): void => {
-    for (const [points, out] of faces) r.flat(m.black, false, tag).face(points, out);
+    for (const [points, out] of faces) r.flat(nothing, false, tag).face(points, out);
   };
   const [x0, x1, z0, y1] = [cx - far, cx + far, cz - far, 14];
   const south = -29.28;
