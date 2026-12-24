@@ -41,7 +41,8 @@ export function createVolume(
   const { data, words } = daylight;
   const lean = isLean(ctx.quality.tier);
   const face = lean ? 8 : 12;
-  const pieceViews = lean ? LEAN_PIECE_VIEWS : PIECE_VIEWS;
+  const phone = ctx.quality.tier === "phone";
+  const pieceViews = phone ? LEAN_PIECE_VIEWS : PIECE_VIEWS;
   let grid: VolumeGrid | undefined;
   let made: ReturnType<typeof create> | undefined;
   let capturing: ReturnType<typeof createCapture> | undefined;
@@ -228,7 +229,7 @@ export function createVolume(
     capturing ??= createCapture(made!);
     const { pieceBound } = scene.geometry;
     const wanted = Math.max(1, Math.floor(pieceViews / Math.max(pieceBound, 1) / 6 / COLUMNS));
-    const most = lean
+    const most = phone
       ? Math.max(1, Math.min(COLUMNS, Math.floor(pieceViews / Math.max(pieceBound, 1) / 6)))
       : COLUMNS;
     // A list stays within its row; one that takes only a part of it is the frame's only one.

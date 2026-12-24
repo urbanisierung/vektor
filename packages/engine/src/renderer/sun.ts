@@ -22,7 +22,7 @@ import vertexShader from "./vertex.wgsl?raw";
 
 /** View distance where each cascade but the last ends, map size, filter and blocker search taps. */
 const TIERS = {
-  phone: { ends: [16], size: 1024, taps: 4, search: 0 },
+  phone: { ends: [16], size: 1536, taps: 6, search: 5 },
   low: { ends: [16], size: 1024, taps: 4, search: 0 },
   medium: { ends: [9, 30], size: 1536, taps: 6, search: 5 },
   high: { ends: [8, 28], size: 2048, taps: 10, search: 8 },
