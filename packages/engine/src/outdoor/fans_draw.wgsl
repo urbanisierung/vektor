@@ -300,7 +300,7 @@ fn surface(in: Varying) -> Surface {
   var base = top;
   var rough = 0.85;
   var occlusion = in.open;
-  let step = length(fwidth(in.object));
+  let width = length(fwidth(in.object));
   if form == CARD {
     let s = gaze(in);
     let whole = max(s.cover, 1e-3);
@@ -321,7 +321,7 @@ fn surface(in: Varying) -> Surface {
       rough = 0.5;
     } else {
       let q = in.object.xy;
-      base = patterned(select(pattern, 3u, pattern == 0u || pattern > 4u), top, second, vec2f(q.x - 0.5, q.y + 0.75), fwidth(q.x));
+      base = patterned(select(pattern, 3u, pattern == 0u || pattern > 4u), top, second, vec2f(q.x - 0.5, q.y + 0.75), width);
       material.emissive = vec3f(0.0);
     }
     rough = 0.7;
@@ -330,7 +330,7 @@ fn surface(in: Varying) -> Surface {
     material.emissive = vec3f(0.86, 0.93, 1.0) * 5.0 * in.object.z;
   } else {
     let p = in.object;
-    let fine = 1.0 - smoothstep(0.004, 0.03, step);
+    let fine = 1.0 - smoothstep(0.004, 0.03, width);
     switch in.part {
       case 0u: {
         base = skin;
@@ -352,14 +352,14 @@ fn surface(in: Varying) -> Surface {
           base *= mix(vec3f(1.0), vec3f(1.08, 0.88, 0.86), 1.0 - smoothstep(0.01, 0.03, length(q - vec2f(0.038, 1.595))));
         }
       }
-      case 1u: { base = hair * (0.75 + 0.5 * noise(p.xz * 140.0)); rough = 0.6; }
+      case 1u: { base = hair * (0.55 + 0.9 * noise(vec2f(atan2(p.x, p.z) * 14.0, p.y * 22.0))); rough = 0.6; }
       case 2u, 4u: {
         if in.part == 4u && (((in.word >> 25u) & 1u) == 0u) && (in.look.x >> 29u) == 0u {
           base = skin;
           rough = 0.55;
         } else {
           let sleeve = in.part == 4u || abs(p.x) > 0.185;
-          base = select(patterned(pattern, top, second, vec2f(p.x, p.y), step), select(top, second, pattern == 5u), sleeve);
+          base = select(patterned(pattern, top, second, p.xy, width), select(top, second, pattern == 5u), sleeve);
           // A collar, a zip, the hem.
           let staff = in.look.x >> 29u;
           if staff == 1u || staff == 4u {
@@ -367,9 +367,9 @@ fn surface(in: Varying) -> Surface {
             base = mix(base, vec3f(0.62), saturate(band));
           }
           let wrinkle = cloth_noise(p, seed);
-          base *= 1.0 - 0.25 * fine * smoothstep(0.45, 0.8, wrinkle);
+          base *= 1.0 - 0.32 * fine * smoothstep(0.45, 0.8, wrinkle);
           let tilt = vec3f(noise(p.yz * 17.0 + seed * 9.0), wrinkle, noise(p.xy * 15.0 + seed * 21.0)) - 0.5;
-          n = normalize(geo + tilt * 0.55 * fine);
+          n = normalize(geo + tilt * 0.75 * fine);
         }
       }
       case 3u: {

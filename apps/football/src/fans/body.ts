@@ -169,7 +169,7 @@ function person(p: Person, near: boolean): FanMesh {
         },
         {
           y: 1.2,
-          w: 0.166 * s * thick,
+          w: 0.158 * s * thick,
           d: 0.116 * thick + 0.022 * bust,
           z: -0.008 - 0.014 * bust,
           bones: [B.chest],
@@ -177,14 +177,14 @@ function person(p: Person, near: boolean): FanMesh {
         },
         {
           y: 1.33,
-          w: 0.186 * s * thick,
+          w: 0.172 * s * thick,
           d: 0.112 * thick + 0.012 * bust,
           z: -0.004,
           bones: [B.chest],
           open: 0.95,
         },
-        { y: 1.415, w: 0.158 * s * thick, d: 0.086 * thick, bones: [B.chest] },
-        { y: 1.465, w: 0.075, d: 0.068, bones: [B.chest] },
+        { y: 1.415, w: 0.142 * s * thick, d: 0.086 * thick, bones: [B.chest] },
+        { y: 1.462, w: 0.082, d: 0.072, z: 0.008, bones: [B.chest] },
       ]
     : [
         { y: hem, w: 0.18 * hips * thick, d: 0.13 * hips * thick, bones: [B.hips], open: 0.45 },
@@ -195,7 +195,7 @@ function person(p: Person, near: boolean): FanMesh {
           bones: [B.chest],
           open: 0.75,
         },
-        { y: 1.36, w: 0.195 * s * thick, d: 0.115 * thick, bones: [B.chest] },
+        { y: 1.36, w: 0.18 * s * thick, d: 0.115 * thick, bones: [B.chest] },
         { y: 1.47, w: 0.075, d: 0.07, bones: [B.chest] },
       ];
   t.tube(torso, near ? 9 : 5, FanPart.top, "none");
@@ -204,8 +204,8 @@ function person(p: Person, near: boolean): FanMesh {
   if (near) {
     t.tube(
       [
-        { y: 1.43, w: 0.052, d: 0.054, z: 0.012, bones: [B.chest], open: 0.5 },
-        { y: 1.525, w: 0.05, d: 0.054, z: 0.01, bones: [B.chest, B.head, 0.6], open: 0.45 },
+        { y: 1.43, w: 0.062, d: 0.06, z: 0.012, bones: [B.chest], open: 0.5 },
+        { y: 1.525, w: 0.056, d: 0.058, z: 0.01, bones: [B.chest, B.head, 0.6], open: 0.45 },
       ],
       8,
       FanPart.skin,
@@ -298,7 +298,7 @@ function person(p: Person, near: boolean): FanMesh {
     { y: 1.465, w: 0.1, d: 0.098, z: -0.006, bones: [B.chest] },
     { y: 1.505, w: 0.066, d: 0.07, z: 0, bones: [B.chest] },
   ];
-  t.tube(near ? knit : knit.slice(1), near ? 8 : 5, FanPart.scarf, "none");
+  t.tube(near ? knit : knit.slice(1), near ? 7 : 5, FanPart.scarf, "none");
   if (near)
     t.tube(
       [
@@ -327,8 +327,8 @@ function person(p: Person, near: boolean): FanMesh {
             open: 0.75,
           },
           { y: 1.24, x: x(0.205) + inset, w: 0.047 * g, d: 0.05 * g, bones: [arm], open: 0.8 },
-          { y: 1.36, x: x(0.185) + inset, w: 0.056 * g, d: 0.062 * g, bones: [arm], open: 0.95 },
-          { y: 1.42, x: x(0.155) + inset, w: 0.044 * g, d: 0.05 * g, bones: [B.chest, arm, 0.4] },
+          { y: 1.36, x: x(0.176) + inset, w: 0.054 * g, d: 0.062 * g, bones: [arm], open: 0.95 },
+          { y: 1.425, x: x(0.138) + inset, w: 0.05 * g, d: 0.05 * g, bones: [B.chest, arm, 0.4] },
         ],
         6,
         FanPart.top,
