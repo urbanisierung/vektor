@@ -7,7 +7,7 @@ import {
   Now,
   PLAYER_FLOATS,
   PLAYER_WORDS,
-  PLAYERS,
+  PEOPLE,
 } from "@vektor/football-wasm";
 import type { Part, Stage } from "../part";
 import { groundOf } from "../stadium/ground";
@@ -62,7 +62,7 @@ export function createLight(stage: Stage): Part {
   sky(fixture.hour);
   lamps(fixture.hour);
   floods.power.fill(burn);
-  if (PLAYERS + 1 > MAX_CASTERS) throw new RangeError("too many on the pitch");
+  if (PEOPLE + 1 > MAX_CASTERS) throw new RangeError("too many on the pitch");
 
   return {
     update(dt) {
@@ -81,7 +81,7 @@ export function createLight(stage: Stage): Part {
       const { power } = floods;
       for (let i = 0; i < power.length; i++) power[i]! += (burn - power[i]!) * Math.min(1, dt);
       const { casters } = floods;
-      for (let i = 0; i < PLAYERS; i++) {
+      for (let i = 0; i < PEOPLE; i++) {
         const f = Match.players + i * PLAYER_FLOATS;
         const gone = (words[Now.players + i * PLAYER_WORDS + About.flags]! & Flag.gone) !== 0;
         const at = i * 4;
@@ -90,7 +90,7 @@ export function createLight(stage: Stage): Part {
         casters[at + 2] = floats[f + 2]!;
         casters[at + 3] = gone ? 0 : BODY;
       }
-      const at = PLAYERS * 4;
+      const at = PEOPLE * 4;
       casters[at] = floats[Match.pos]!;
       casters[at + 1] = floats[Match.pos + 1]!;
       casters[at + 2] = floats[Match.pos + 2]!;

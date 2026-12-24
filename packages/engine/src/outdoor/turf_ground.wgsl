@@ -89,7 +89,10 @@ fn surface(in: Varying) -> Surface {
   base = mix(base, CHALK, saturate(paint));
 
   let d = slope(near.data) * 0.8 + slope(far.data) * vec2f(0.4) * natural;
-  var n = normalize(vec3f(d.x - 0.13 * look.lean.x, 1.0, d.y - 0.13 * look.lean.y));
+  // Seen from low down blades hide each other's shining sides, unless rain has drowned them.
+  let steep = max(low_down(from_eye), g.rain);
+  let tilt = 0.13 * mix(0.5, 1.0, steep);
+  var n = normalize(vec3f(d.x - tilt * look.lean.x, 1.0, d.y - tilt * look.lean.y));
   var rough = mix(0.72, 0.95, bare);
   rough = mix(rough, 0.62, look.made);
 
@@ -108,7 +111,7 @@ fn surface(in: Varying) -> Surface {
       n = normalize(n + vec3f(r.x, 0.0, r.y));
     }
   }
-  shine = mix(mix(0.4, 0.11, wet), 0.45, bare);
+  shine = mix(mix(0.4, 0.11, wet), 0.45, bare) * steep;
   var occlusion = mix(near.data.a, 1.0, 0.4);
 
   // Snow lies thin: tips come through, lines and what was run on are free of it.

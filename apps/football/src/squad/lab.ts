@@ -2,13 +2,18 @@
  * People alone on a plain floor, for `node lab.mjs out.png "people=0,3&view=face,body"`. `people`: indices into the 25 of a match
  * (home 0..10, away 11..21, officials 22..24), or `all`. `view`: names below or `x:y:z:x:y:z`, eye then target. `level` 0..2 fixes the
  * level of detail, `sweat`, `dirt` 0..1, `sun` compass and height in degrees, `night` four floodlights instead, `turn` degrees, `stride` a run,
+ * `hour` and `sky` light it as in the match, floodlights and fine shadows included,
  * `ball` shows the ball too, `mood` effort,joy,anger,pain.
  */
 import { createEngine, LightKind, setLight, type Tier } from "@vektor/engine";
 import { apply, createRig, FOOT, P, standing } from "@vektor/people";
 import { Mesher } from "@vektor/shell";
 import { fixtureOf } from "../fixture";
+import { floodsOf } from "../light/banks";
+import { hourOf } from "../light/hours";
+import { groundOf } from "../stadium/ground";
 import { createCast } from "./cast";
+import { soles } from "./soles";
 
 const VIEWS: Record<string, readonly number[]> = {
   face: [0.25, 1.72, -0.95, 0, 1.68, 0],
@@ -66,6 +71,23 @@ if (night)
     });
   }
 
+const match = params.has("hour") ? hourOf(n("hour", 21), fixtureOf(params).sky) : undefined;
+const floods =
+  match && engine.setFloods(floodsOf(groundOf(fixtureOf(params).home), match.lamps > 0));
+if (match && floods) {
+  Object.assign(environment, match.environment);
+  environment.sun.direction = [...match.sun.direction];
+  environment.sun.color = [...match.sun.color];
+  floods.power.fill(match.lamps);
+  floods.haze = match.haze;
+  floods.glare = match.glare;
+  floods.glow = match.glow;
+  engine.lens.shade = [...match.shade];
+  engine.lens.lit = [...match.lit];
+  engine.lens.contrast = match.contrast;
+  engine.lens.saturation = match.saturation;
+}
+
 const floor = new Mesher();
 floor.box([0, -0.1, 0], [30, 0.1, 30]);
 const ground = engine.createTransforms(1);
@@ -102,6 +124,8 @@ const rigs = who.map((i, k) => {
       pose[foot + 1]! += Math.max(0, Math.sin(a)) * 0.45;
     }
   apply(rig, pose, [x, 0, z], (n("turn", 0) * Math.PI) / 180);
+  floods?.casters.set([x, 0.95, z, 1.2], k * 4);
+  if (floods) soles(floods.feet, k, rig);
   cast.look(i, n("sweat", 0.3), n("dirt", 0.15));
   return { i, rig };
 });
