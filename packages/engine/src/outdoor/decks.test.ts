@@ -16,5 +16,5 @@ const tile = (words: number[]) =>
 test("the box of a tile's decks holds both ends, the ground under them and the parapets", () => {
   // From (0, 0) to (32 m, 8 m), 2 m to 12 m over the sea, which is under the ground at the first.
   const desc = tile([pack(0, 0), pack(256, 64), 0, 0, 0, pack(20, 120)]);
-  expect(deckBox(desc, terrain)).toEqual([92, 5, 192, 140, 15, 216]);
+  expect(deckBox(desc, desc.decks, terrain)).toEqual([85, 5, 185, 147, 15, 223]);
 });

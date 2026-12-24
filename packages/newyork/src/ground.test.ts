@@ -216,6 +216,19 @@ describe("roads", () => {
       expect(ground.roads[at + 3]! >>> 24).toBe(6 * 4);
       expect((ground.roads[at + 4]! >>> 16) & StreetFlag.europe).toBe(StreetFlag.europe);
     }
+    // Pavements rise behind the corners, in short pieces that meet.
+    const kerbs = pieces(ground.kerbs!);
+    expect(kerbs[0]!.from[0]).toBe(108.5);
+    expect(kerbs.at(-1)!.to[0]).toBe(289.5);
+    const ends = Array.from(kerbs, (_, i) => ground.kerbs![i * 6 + 5]! >>> 8);
+    expect(ends[0]).toBe(1);
+    expect(ends.at(-1)).toBe(2);
+    expect(ends.slice(1, -1).every((e) => e === 0)).toBe(true);
+    for (const [i, p] of kerbs.entries()) {
+      expect(p.flags & StreetFlag.raised).toBe(StreetFlag.raised);
+      if (i) expect(p.from).toEqual(kerbs[i - 1]!.to);
+      expect(Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1])).toBeLessThan(6.3);
+    }
   });
 
   const cross = tile({

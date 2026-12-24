@@ -1,5 +1,11 @@
 /** Bridges, ramps and elevated railways, pulled up from the map's pieces by the GPU (decks.wgsl). */
-import { type EngineContext, type Stats, type StreetTileDesc, type Terrain } from "../api";
+import {
+  type EngineContext,
+  type Stats,
+  StreetFlag,
+  type StreetTileDesc,
+  type Terrain,
+} from "../api";
 import brdfShader from "../renderer/brdf.wgsl?raw";
 import { frustumPlanes } from "../renderer/cull";
 import { type Drawer } from "../renderer/drawer";
@@ -17,12 +23,19 @@ import { before, type Ground, structOf } from "./terrain";
 import groundPasses from "./terrain_passes.wgsl?raw";
 
 const PIECE_WORDS = 6;
+const RAISED = StreetFlag.raised << 16;
 /** Nine boxes, see decks.wgsl. */
 const VERTICES = 9 * 36;
+/** Two boxes, and metres from the camera to which their 13 cm can be told from paint. */
+const KERB_VERTICES = 2 * 36;
+const KERBS_SEEN = 260;
 
 /** min xyz, max xyz of all that a tile's pieces draw, but for what reaches down to the ground between their ends. */
-export function deckBox(desc: StreetTileDesc, terrain: Terrain | null): number[] {
-  const { decks, origin } = desc;
+export function deckBox(
+  { origin }: StreetTileDesc,
+  decks: Uint32Array,
+  terrain: Terrain | null,
+): number[] {
   const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   const grow = (x: number, low: number, high: number, z: number): void => {
     box[0] = Math.min(box[0]!, x);
@@ -37,7 +50,9 @@ export function deckBox(desc: StreetTileDesc, terrain: Terrain | null): number[]
       const word = decks[at + end]!;
       const x = origin[0] + ((word << 16) >> 16) / 8;
       const z = origin[1] + (word >> 16) / 8;
-      const level = (((decks[at + 5]! >>> (16 * end)) << 16) >> 16) / 10;
+      // Raised pavements lie on the ground.
+      const raised = decks[at + 4]! & RAISED;
+      const level = raised ? 0 : (((decks[at + 5]! >>> (16 * end)) << 16) >> 16) / 10;
       let low = level;
       let high = level;
       if (terrain) {
@@ -51,12 +66,13 @@ export function deckBox(desc: StreetTileDesc, terrain: Terrain | null): number[]
     }
   }
   // Widths and supports, below, parapets.
-  const margin = [-8, -5, -8, 8, 3, 8];
+  const margin = [-15, -5, -15, 15, 3, 15];
   return box.map((v, i) => v + margin[i]!);
 }
 
 interface Entry {
   count: number;
+  kerbs: boolean;
   box: readonly number[];
   buffers: GPUBuffer[];
   heights: GPUTextureView;
@@ -187,12 +203,22 @@ export function createDecks(
 
   const planes = new Float32Array(24);
   let rows: Float32Array<ArrayBuffer>;
+  const eye = [0, 0, 0];
+  const away = (box: readonly number[]): number => {
+    let sum = 0;
+    for (let i = 0; i < 3; i++) {
+      const d = Math.max(box[i]! - eye[i]!, 0, eye[i]! - box[i + 3]!);
+      sum += d * d;
+    }
+    return Math.sqrt(sum);
+  };
   const draw = (pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, sun: boolean): void => {
     pass.setPipeline(pipeline);
     for (const entry of tiles) {
       if (!(sun ? shades(rows, entry.box) : inside(planes, entry.box))) continue;
+      if (entry.kerbs && (sun || away(entry.box) > KERBS_SEEN)) continue;
       pass.setBindGroup(1, entry.group);
-      pass.draw(VERTICES, entry.count);
+      pass.draw(entry.kerbs ? KERB_VERTICES : VERTICES, entry.count);
       stats.drawCalls++;
     }
   };
@@ -203,6 +229,7 @@ export function createDecks(
     },
     cull(_frame, view) {
       frustumPlanes(planes, 0, view.viewProj);
+      for (let i = 0; i < 3; i++) eye[i] = view.eye[i]!;
       const land = ground();
       if (!land) return;
       // Another terrain since the tile came.
@@ -248,18 +275,20 @@ export function createDecks(
   };
 
   return {
-    add(desc: StreetTileDesc): { remove(): void } {
+    /** `pieces`: its bridges or its raised pavements. */
+    add(desc: StreetTileDesc, pieces: Uint32Array<ArrayBuffer>): { remove(): void } {
       const land = ground();
       if (!land) throw new Error("decks need a terrain");
       if (!made) scene.drawers.push(drawer);
       made ??= create();
       const buffers = [
         upload(device, "tile", GPUBufferUsage.UNIFORM, new Float32Array([...desc.origin, 0, 0])),
-        upload(device, "pieces", GPUBufferUsage.STORAGE, desc.decks),
+        upload(device, "pieces", GPUBufferUsage.STORAGE, pieces),
       ];
       const entry: Entry = {
-        count: desc.decks.length / PIECE_WORDS,
-        box: deckBox(desc, land.terrain),
+        count: pieces.length / PIECE_WORDS,
+        kerbs: (pieces[4]! & RAISED) !== 0,
+        box: deckBox(desc, pieces, land.terrain),
         buffers,
         heights: land.heights,
         group: bind(buffers, land),

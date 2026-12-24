@@ -20,6 +20,15 @@ interface Line {
 
 const step = (v: number) => Math.round(v * UNIT);
 
+/** Nodes where a road on the ground ends: there a bridge begins on the ground too, whatever its own height says. */
+export function landings(words: Uint32Array): Set<number> {
+  const out = new Set<number>();
+  for (let at = 0; at < words.length; at += LaidRoad.words)
+    if (((words[at + LaidRoad.look]! >> 8) & 0xff) === Form.ground)
+      out.add(words[at + LaidRoad.from]!).add(words[at + LaidRoad.to]!);
+  return out;
+}
+
 /** `x0`, `z0`: the tile's corner. */
 export function streetsOf(
   words: Uint32Array<ArrayBuffer>,
@@ -30,6 +39,7 @@ export function streetsOf(
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
   const lines: Line[] = [];
   const waits = atNodes(words, nodes);
+  const landed = landings(words);
   for (let at = 0; at < words.length; at += LaidRoad.words) {
     const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
     const y = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
@@ -40,6 +50,7 @@ export function streetsOf(
     const [kind, form] = [look & 0xff, (look >> 8) & 0xff];
     if (form === Form.tunnel) continue;
     const bridge = form === Form.bridge;
+    const ends = [landed.has(words[at + LaidRoad.from]!), landed.has(words[at + LaidRoad.to]!)];
     const wait = waits.get(words[at + LaidRoad.id]!);
     const point = (i: number): [number, number, number] => {
       const t = i / parts;
@@ -48,7 +59,9 @@ export function streetsOf(
       return [
         mix(c[0]!, c[2]!, c[4]!) - x0,
         mix(c[1]!, c[3]!, c[5]!) - z0,
-        bridge ? Math.max(1, Math.round(mix(y[0]!, y[1]!, y[2]!) * 10)) : 0,
+        bridge && !(i === 0 && ends[0]) && !(i === parts && ends[1])
+          ? Math.max(1, Math.round(mix(y[0]!, y[1]!, y[2]!) * 10))
+          : 0,
       ];
     };
     let open: Line | null = null;

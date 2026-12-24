@@ -438,12 +438,17 @@ export interface StreetTileDesc {
   shores: Uint32Array<ArrayBuffer>;
   /** Roads and railways on bridges, 6 words as `roads`; the last one is the height over the sea in decimetres, i16 from | to << 16, 0: on the ground. */
   decks: Uint32Array<ArrayBuffer>;
+  /**
+   * Streets whose pavements are really higher than they are, seen from near by: 6 words as `roads`, `StreetFlag.raised` set; the last one
+   * is the game's kind of road as there, 256: the pavement rises from the street where the piece starts, 512: it goes down where it ends.
+   */
+  kerbs?: Uint32Array<ArrayBuffer>;
   /** Mean height of the roofs over the sea, 2 metres a step, STREET_TOPS squared, rows along x. */
   tops: Uint8Array<ArrayBuffer>;
   /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
   roofs: Uint32Array<ArrayBuffer>;
 }
-export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4, europe: 8 } as const;
+export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4, europe: 8, raised: 16 } as const;
 export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
 export interface StreetTile {
   remove(): void;

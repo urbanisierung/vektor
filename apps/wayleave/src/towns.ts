@@ -7,6 +7,7 @@ import {
   ITEMS,
   PLOT,
   type Point,
+  Wish,
   WORLD,
   Zone,
 } from "@vektor/wayleave-wasm";
@@ -149,6 +150,36 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
   /** The town of the second scenario: one bridge, and everybody wants over it. */
   rush(city) {
     city.act({ do: "begin", scenario: 2 });
+  },
+  /** One river, crossed in every way there is: on an arch, on cables, on piers, underneath. On map 2. */
+  spans(city) {
+    city.act({ do: "begin", scenario: 0, map: 2, rich: true });
+    road(city, 1, [-300, 0], [200, 0]);
+    road(city, 2, [380, -1000], [920, -1000]);
+    road(city, 1, [330, -1700], [330, -1180]);
+    road(city, 0, [-300, 300], [330, 420]);
+    city.act({
+      do: "path",
+      kind: 0,
+      wish: Wish.under,
+      places: [
+        [270, -810],
+        [590, -490],
+      ],
+    });
+    road(city, 0, [440, -160], [440, 60]);
+    road(city, 0, [330, -60], [600, -60]);
+    road(city, 2, [360, -110], [640, 20]);
+    road(city, 2, [-760, 90], [-360, 90]);
+    city.act({
+      do: "path",
+      kind: 0,
+      wish: Wish.under,
+      places: [
+        [-560, -80],
+        [-560, 260],
+      ],
+    });
   },
   /** Bridges, a highway over streets, a roundabout. On map 2. */
   bridges(city) {

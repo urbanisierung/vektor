@@ -11,3 +11,14 @@ Now: one straight curve at a time, snapping to ends and roads, simple crossings,
 7. **Look:** kerbs, crossings, markings, turning arrows, worn asphalt, tram rails, bridges and their undersides near the water. The engine's painter (`streets_paint.wgsl`) knows New York: give it European-style markings by a flag, New York stays the same.
 
 Tests by chance: 2,000 random roads and removals on a map leave a graph without loose ends, short stubs, doubled segments or plots inside a road; undo of all of them gives the first hash back. A road over a town of 60,000 is planned within 2 ms.
+
+## How it works
+
+- Sim (`crates/wayleave/src`): `roads.rs` the net and its `KINDS`; `ways.rs` from what the hand drew to a `Plan` (shape, snapping, bridges, tunnels, cost, fault) and
+  `build`; `junctions.rs` who goes first; `undo.rs` 30 deeds back. Preview and deed are the same code.
+- Paint: `apps/wayleave/src/city/streets.ts` and `crossings.ts` tell each chunk who waits where (`Extra` in packages/newyork); `StreetFlag.europe` switches the engine to
+  `streets_europe.wgsl`. New York never sets it. Lanes and parking bays lie where `PROFILES` of `traffic/records.ts` drives and parks: change both.
+- Pavements with height: `StreetTileDesc.kerbs`, two boxes a piece in `decks.wgsl`, up to 260 m from the camera, flat at corners.
+- Bridges: the engine draws the deck, `city/bridges/place.ts` all that carries it, as matrices for the unit shapes of `shapes.ts`. `deckHalf` there and `half` in `decks.wgsl` are the same number.
+- Lights, signs, guard rails, gantries: `life/signs_place.ts` (where), `signs_shapes.ts`, `signs.ts`. The lights change by the clock of the picture; the sim knows only the crossing's capacity.
+- Look at it: towns `spans` and `bridges` (map 2), `kinds` (map 10), `moving`; several cameras in one load: `shot=p0,p1&poses=x,y,z,x,y,z;...`.

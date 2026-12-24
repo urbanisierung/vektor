@@ -96,7 +96,8 @@ export function createOutdoor(
     addStreetTile(desc: StreetTileDesc): StreetTile {
       harbour.add(desc);
       const parts = [streets.add(desc)];
-      if (desc.decks.length > 0) parts.push(decks.add(desc));
+      if (desc.decks.length > 0) parts.push(decks.add(desc, desc.decks));
+      if (desc.kerbs) parts.push(decks.add(desc, desc.kerbs));
       if (desc.shores.length > 0) parts.push(quays.add(desc));
       return {
         remove() {
