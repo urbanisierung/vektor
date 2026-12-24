@@ -1,6 +1,7 @@
 /** What the display shows, as signals: written five times a second at most, read by the components. */
 import { signal } from "@preact/signals-react";
-import type { BuildingCard, Numbers } from "../data";
+import type { About } from "@vektor/wayleave-wasm";
+import type { Numbers } from "../data";
 import type { Council } from "../council";
 import type { Tool } from "../hands";
 import type { Line } from "../ports";
@@ -12,7 +13,7 @@ export const numbers = signal<Numbers | null>(null);
 export const tool = signal<Tool>({ do: "look" });
 /** Cost or reason of what lies under the pointer. */
 export const says = signal("");
-export const card = signal<BuildingCard | null>(null);
+export const card = signal<About | null>(null);
 export const lines = signal<readonly (Line & { key: number })[]>([]);
 
 export const settings = signal<Settings>(defaultSettings());
@@ -80,6 +81,8 @@ export interface Actions {
   pick(tool: Tool): void;
   speed(speed: number): void;
   close(): void;
+  /** Opens the City panel at a page. */
+  city(tab: "money" | "policies"): void;
   /** To where a line of news happened. */
   go(x: number, z: number): void;
 }

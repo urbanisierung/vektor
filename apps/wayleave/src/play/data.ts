@@ -2,7 +2,7 @@
  * The one place where the display reads the sim. What the sim cannot answer yet (reasons of a building, news, history:
  * queries 4, 5, 9) is left out or worked out here from the plain numbers, and moves to the real query when `economy` has it.
  */
-import { Building, CHUNK, CHUNKS, type City, Stat, WORLD } from "@vektor/wayleave-wasm";
+import { type City, Stat } from "@vektor/wayleave-wasm";
 import type { NewsItem } from "./ports";
 
 export interface Numbers {
@@ -30,55 +30,6 @@ export function numbers(city: City): Numbers {
     jobs: s[Stat.jobs]!,
     wish: Array.from(s.subarray(Stat.wish, Stat.wish + 5)),
   };
-}
-
-export interface BuildingCard {
-  id: number;
-  /** 0: grew in no zone, else `Zone`. */
-  zone: number;
-  /** 0: grew, else 1 + place in `ITEMS`. */
-  item: number;
-  level: number;
-  people: number;
-  workers: number;
-  x: number;
-  z: number;
-}
-
-const chunkAlong = (v: number): number =>
-  Math.min(CHUNKS - 1, Math.max(0, Math.floor((v + WORLD) / CHUNK)));
-
-/** The building that stands nearest to a place, within its plots. */
-export function buildingAt(city: City, x: number, z: number): BuildingCard | null {
-  let best: BuildingCard | null = null;
-  let near = Infinity;
-  // Large buildings reach into the chunk beside their middle.
-  for (let cz = chunkAlong(z - 60); cz <= chunkAlong(z + 60); cz++) {
-    for (let cx = chunkAlong(x - 60); cx <= chunkAlong(x + 60); cx++) {
-      const { words, floats } = city.buildings(cz * CHUNKS + cx);
-      for (let o = 0; o + Building.words <= words.length; o += Building.words) {
-        const size = words[o + Building.size]!;
-        const reach = 4 * Math.max(size & 255, (size >> 8) & 255);
-        const bx = floats[o + Building.xF]!;
-        const bz = floats[o + Building.zF]!;
-        const away = Math.hypot(bx - x, bz - z);
-        if (away > reach * 1.2 || away >= near) continue;
-        near = away;
-        const people = words[o + Building.people]!;
-        best = {
-          id: words[o + Building.id]!,
-          zone: size >>> 24,
-          item: (size >> 16) & 255,
-          level: words[o + Building.look]! & 255,
-          people: people & 0xffff,
-          workers: people >>> 16,
-          x: bx,
-          z: bz,
-        };
-      }
-    }
-  }
-  return best;
 }
 
 const STEPS = [100, 500, 1000, 2500, 5000, 10_000, 25_000, 60_000, 100_000];

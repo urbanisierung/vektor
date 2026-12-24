@@ -8,7 +8,7 @@ import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
 import { apply } from "./apply";
 import { council, pastSeries } from "./council";
-import { buildingAt, newsFrom, numbers, type Numbers } from "./data";
+import { newsFrom, numbers, type Numbers } from "./data";
 import { escape } from "./escape";
 import { createGameState, type GameState } from "./game-state";
 import { afterRender, thumbnail } from "./picture";
@@ -32,22 +32,6 @@ function goTo(camera: CityCamera, target: ArrayLike<number>, x: number, z: numbe
   camera.pan(x - target[0]!, z - target[2]!);
 }
 
-/** A click that did not move, with nothing in the hand, asks what stands there. */
-function ask(city: City, camera: CityCamera, hands: PanelHands): void {
-  const view = document.getElementById("view")!;
-  const spot = { x: 0, z: 0 };
-  let down: PointerEvent | null = null;
-  view.addEventListener("pointerdown", (e) => (down = e.isPrimary ? e : null));
-  view.addEventListener("pointerup", (e) => {
-    const from = down;
-    down = null;
-    if (!from || e.button !== 0 || hands.tool.do !== "look") return;
-    if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 8) return;
-    const [u, v] = [e.clientX / view.clientWidth, e.clientY / view.clientHeight];
-    show.card.value = camera.pick(u, v, spot) ? buildingAt(city, spot.x, spot.z) : null;
-  });
-}
-
 export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): Part {
   const { city, engine } = setup;
   const facts = city.facts();
@@ -61,7 +45,22 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     show.why.value = says;
     refused = 6;
   };
-  ask(city, camera, hands);
+  /** The building that the card shows. */
+  let chosen = -1;
+  const deselect = (): void => {
+    hands.selection = null;
+    show.card.value = null;
+    chosen = -1;
+  };
+  /** What the hands have chosen, told as the sim has it now. */
+  const look = (): void => {
+    const picked = hands.selection;
+    const about = picked?.kind === "building" ? city.about(picked.id) : null;
+    const id = about?.id ?? -1;
+    if (id !== chosen && about) show.panel.value = "none";
+    chosen = id;
+    show.card.value = about;
+  };
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const sound = createSound();
@@ -149,7 +148,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       e.preventDefault();
       if (next === "menu") openMenu();
       else if (show.panel.value !== "none") show.panel.value = "none";
-      else show.card.value = null;
+      else deselect();
     },
     // Before the hands put the tool down.
     { capture: true },
@@ -168,7 +167,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
         show.past.value = pastSeries(city.past().floats);
       }
       show.panel.value = next;
-      if (next !== "none") show.card.value = null;
+      if (next !== "none") deselect();
     },
     tax: (zone, percent) => command({ do: "tax", zone, percent }),
     policy: (number, on) => command({ do: "policy", number, on }),
@@ -239,12 +238,16 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       const locks = show.tale.value?.locks;
       if (locks && isLocked(locks, tool)) return refuse(LOCKED);
       sound.play("pick");
+      deselect();
       hands.tool = tool;
       show.tool.value = tool;
-      show.card.value = null;
     },
     speed: (speed) => void city.act({ do: "speed", speed }),
-    close: () => (show.card.value = null),
+    close: deselect,
+    city(tab) {
+      show.tab.value = tab;
+      act.panel("city");
+    },
     go: (x, z) => goTo(camera, engine.camera.target, x, z),
   };
   void import("./ui/mount").then(({ mount }) => mount(root, act));
@@ -317,6 +320,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
         shoot(() => game.month());
       }
       tell();
+      look();
       if (show.panel.value === "city") {
         show.council.value = council(city, facts);
         show.past.value = pastSeries(city.past().floats);
