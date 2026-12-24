@@ -183,6 +183,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     policy: (number, on) => command({ do: "policy", number, on }),
     borrow: (size) => command({ do: "borrow", size }),
     repay: (loan) => command({ do: "repay", loan }),
+    line: ({ id, kind, vehicles, fare }) =>
+      command({ do: "line", line: id, kind, vehicles, fare, stops: [] }),
     budget: (of, percent) => command({ do: "budget", of, percent }),
     disasters(on) {
       command({ do: "trouble", on });

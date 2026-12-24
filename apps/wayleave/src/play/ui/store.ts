@@ -38,7 +38,7 @@ export const past = signal<readonly { title: string; values: number[] }[]>([]);
 /** Fires, storms and floods of free play. Null: not known, the sim does not say. */
 export const disasters = signal<boolean | null>(null);
 /** Which page of the City panel. */
-export const tab = signal<"money" | "services" | "policies" | "past">("money");
+export const tab = signal<"money" | "services" | "lines" | "policies" | "past">("money");
 /** Data view shown over the city, or -1. */
 export const view = signal(-1);
 
@@ -63,6 +63,8 @@ export interface Actions {
   borrow(size: number): void;
   repay(loan: number): void;
   budget(of: number, percent: number): void;
+  /** Changes a line of buses or trams. No vehicles: it goes. */
+  line(row: { id: number; kind: number; vehicles: number; fare: number }): void;
   disasters(on: boolean): void;
   view(next: number): void;
   openMenu(): void;

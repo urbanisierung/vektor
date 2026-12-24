@@ -162,7 +162,8 @@ export const THINGS: readonly CrowdThing[] = [
     [0.4, 0.2, 0.17],
     [0.2, 0.25, 0.33],
   ]),
-  one(Kind.wake, 3000, [[1, 1, 1]]),
+  // Little lighter than the water: from above it is foam, no paint.
+  one(Kind.wake, 1200, [[0.3, 0.42, 0.42]]),
   one(Kind.sheep, 1500, [
     [0.7, 0.66, 0.57],
     [0.62, 0.58, 0.5],

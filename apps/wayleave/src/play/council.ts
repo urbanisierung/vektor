@@ -3,9 +3,11 @@ import {
   type Books,
   type City,
   type Facts,
+  Line,
   Past,
   POLICIES,
   ROADS,
+  Service,
   SERVICES,
   Society,
   Stat,
@@ -89,7 +91,44 @@ export interface ServiceRow {
   use: string;
 }
 
+/** A line of buses or trams as the panel shows and changes it. */
+export interface LineRow {
+  id: number;
+  kind: number;
+  name: string;
+  vehicles: number;
+  fare: number;
+  /** A road of its way is gone. */
+  broken: boolean;
+  about: string;
+}
+
+export function linesOf(city: City): LineRow[] {
+  const { words, floats } = city.lines();
+  const rows: LineRow[] = [];
+  for (let at = 0; at < words.length;) {
+    const [id, look] = [words[at + Line.id]!, words[at + Line.look]!];
+    const kind = look & 0xff;
+    const riders = Math.round(floats[at + Line.ridersF]!);
+    const full = floats[at + Line.fullF]! > 1 ? " People are left standing." : "";
+    const stops = words[at + Line.stops]!;
+    rows.push({
+      id,
+      kind,
+      name: `${kind === Service.tram ? "Tram" : "Bus"} ${id + 1}`,
+      vehicles: (look >> 8) & 0xff,
+      fare: floats[at + Line.fareF]!,
+      broken: ((look >> 17) & 1) === 1,
+      about: `${stops} stops, ${short(riders)} riders a day.${full}`,
+    });
+    at += Line.stops + 1 + 3 * stops;
+    at += 1 + 2 * words[at]!;
+  }
+  return rows;
+}
+
 export interface Council {
+  lines: LineRow[];
   policies: {
     number: number;
     on: boolean;
@@ -140,6 +179,7 @@ export function council(city: City, facts: Facts): Council {
     });
   }
   return {
+    lines: linesOf(city),
     policies: facts.policies.map(({ cost, moods }, number) => ({
       number,
       on: books.policies[number]!,

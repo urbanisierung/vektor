@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { loadCity, POLICIES, ROADS } from "@vektor/wayleave-wasm";
 import { describe, expect, test } from "vite-plus/test";
-import { council, minds, pastSeries, POLICY_TEXT, priceOf } from "./council";
+import { TOWNS } from "../towns";
+import { council, linesOf, minds, pastSeries, POLICY_TEXT, priceOf } from "./council";
 
 const wasm = () =>
   loadCity(readFileSync(new URL(import.meta.resolve("@vektor/wayleave-wasm/sim.wasm"))));
@@ -55,4 +56,19 @@ describe("the council's books, from the real sim", () => {
     for (const s of series) expect(s.values.length).toBe(series[0]!.values.length);
     expect(series[0]!.values.length).toBeGreaterThanOrEqual(2);
   }, 120_000);
+});
+
+test("lines of buses and trams are read, changed and taken away", async () => {
+  const city = await wasm();
+  TOWNS.moving!(city);
+  const [tram, bus] = linesOf(city);
+  expect([tram!.name, bus!.name]).toEqual(["Tram 1", "Bus 2"]);
+  expect([tram!.vehicles, bus!.vehicles]).toEqual([3, 6]);
+  expect(bus!.about).toMatch(/^8 stops/);
+  const change = (vehicles: number, fare: number) =>
+    city.act({ do: "line", line: bus!.id, kind: bus!.kind, vehicles, fare, stops: [] });
+  expect(change(4, 2)).toBe(0);
+  expect(linesOf(city)[1]).toMatchObject({ id: bus!.id, vehicles: 4, fare: 2 });
+  expect(change(0, 2)).toBe(0);
+  expect(linesOf(city).map((l) => l.name)).toEqual(["Tram 1"]);
 });

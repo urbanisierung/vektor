@@ -11,6 +11,7 @@ const ZONES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const TABS = [
   ["money", "Money"],
   ["services", "Services"],
+  ["lines", "Lines"],
   ["policies", "Policies"],
   ["past", "History"],
 ] as const;
@@ -150,6 +151,68 @@ function Services({ act }: { act: Actions }) {
   );
 }
 
+/** As in transit.rs. */
+const MOST_VEHICLES = 40;
+const FARES = [0, 1, 2, 3, 5];
+
+function Lines({ act }: { act: Actions }) {
+  useSignals();
+  const { lines } = council.value!;
+  if (!lines.length) return <p>No bus or tram runs yet. Draw a line with the tools for transit.</p>;
+  return (
+    <ul className="rows">
+      {lines.map((row) => (
+        <li key={row.id}>
+          <h3>{row.name}</h3>
+          <p className="minor">{row.about}</p>
+          {row.broken && <p>A road on its way is missing, so nothing runs.</p>}
+          <div className="item">
+            <span>
+              {row.vehicles} {row.vehicles === 1 ? "vehicle" : "vehicles"}
+            </span>
+            <span className="row">
+              <button
+                type="button"
+                className="boxed"
+                aria-label={`One vehicle fewer on ${row.name}`}
+                disabled={row.vehicles < 2}
+                onClick={() => act.line({ ...row, vehicles: row.vehicles - 1 })}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className="boxed"
+                aria-label={`One vehicle more on ${row.name}`}
+                disabled={row.vehicles >= MOST_VEHICLES}
+                onClick={() => act.line({ ...row, vehicles: row.vehicles + 1 })}
+              >
+                +
+              </button>
+            </span>
+          </div>
+          <div className="row" role="group" aria-label={`Fare of ${row.name}`}>
+            {FARES.map((fare) => (
+              <button
+                key={fare}
+                type="button"
+                className="boxed"
+                aria-pressed={Math.abs(row.fare - fare) < 0.01}
+                onClick={() => act.line({ ...row, fare })}
+              >
+                {fare === 0 ? "Free" : fare}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="wide" onClick={() => act.line({ ...row, vehicles: 0 })}>
+            Remove {row.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Policies({ act }: { act: Actions }) {
   useSignals();
   const locks = tale.value?.locks;
@@ -217,6 +280,7 @@ export function CityPanel({ act }: { act: Actions }) {
       </div>
       {at === "money" && <Money act={act} />}
       {at === "services" && <Services act={act} />}
+      {at === "lines" && <Lines act={act} />}
       {at === "policies" && <Policies act={act} />}
       {at === "past" && <History />}
     </aside>
