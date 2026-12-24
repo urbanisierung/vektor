@@ -76,6 +76,7 @@ const inert = (): Floods => ({
   glare: 0,
   glow: 0,
   snow: 0,
+  cold: 0,
 });
 
 /** What group 0 binds, and what `setFloods` was given. */
@@ -125,7 +126,9 @@ export function createFloods(
   let version = 0;
   const lit = new Float32Array(MAX_FLOODS);
 
-  function create({ texture, layer, size }: NonNullable<typeof maps>) {
+  let shaders: ReturnType<typeof compile> | undefined;
+  /** Needs no maps, so it can be done while the page loads. */
+  function compile() {
     const clips = device.features.has("clip-distances");
     const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
     const viewLayout = device.createBindGroupLayout({
@@ -166,6 +169,21 @@ export function createFloods(
         desc.fragment = { module, entryPoint: cut ? "fs_cut" : "fs_discard", targets: [] };
       return device.createRenderPipeline(desc);
     };
+    let cut: GPURenderPipeline | undefined;
+    return {
+      viewLayout,
+      none: device.createBindGroup({ label: "none", layout: noneLayout, entries: [] }),
+      // The backs of bodies: a lit surface never shades itself.
+      bodies: pipelineOf(false, "front"),
+      // Stands are thin and open here and there.
+      walls: pipelineOf(false, "none"),
+      cut: () => (cut ??= pipelineOf(true, "none")),
+    };
+  }
+
+  function create({ texture, layer, size }: NonNullable<typeof maps>) {
+    shaders ??= compile();
+    const { viewLayout } = shaders;
     const views = (label: string, count: number, at: number, capacity?: number) => {
       const values = new Float32Array(count * VIEW_FLOATS);
       const buffer = device.createBuffer({
@@ -198,14 +216,8 @@ export function createFloods(
         }),
       };
     };
-    let cut: GPURenderPipeline | undefined;
     return {
-      none: device.createBindGroup({ label: "none", layout: noneLayout, entries: [] }),
-      // The backs of bodies: a lit surface never shades itself.
-      bodies: pipelineOf(false, "front"),
-      // Stands are thin and open here and there.
-      walls: pipelineOf(false, "none"),
-      cut: () => (cut ??= pipelineOf(true, "none")),
+      ...shaders,
       moving: views("pitch shadows", MAX_CASTERS * (MAX_FLOODS + 1), layer, CAPACITY),
       still: views("stadium shadows", MAX_FLOODS, layer + 1),
       size,
@@ -329,7 +341,9 @@ export function createFloods(
         );
         if (r > 0) markCells(cells, bit, x, y, z, r, basis[6]!, basis[7]!, basis[8]!);
         const tile = sun ? mappedLamps : s;
-        if (sun || s < mappedLamps) addTile(i * mapped + tile, x, y, z, r > 0 ? r : 0.01, side);
+        // Lamps that are out cast nothing: an empty tile.
+        const casts = r > 0 && (sun || power[s]! > 0);
+        if (sun || s < mappedLamps) addTile(i * mapped + tile, x, y, z, casts ? r : 0.01, side);
       }
     }
     return count * mapped;
@@ -373,6 +387,10 @@ export function createFloods(
 
   const feature: Feature = {
     name: "floods",
+    prepare() {
+      shaders ??= compile();
+      shaders.cut();
+    },
     passes: {
       // After the scene's `simulate`: the geometry is this frame's.
       shadow(frame) {

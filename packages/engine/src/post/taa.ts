@@ -87,9 +87,14 @@ export function createTaa(ctx: EngineContext, lens: Lens) {
     }
   };
 
+  const cut = (): GPUComputePipeline =>
+    computePipeline(ctx, "taa cut", shader, slots, { cut: 1 }).pipeline;
   const desc: GPUComputePassDescriptor = { label: "taa" };
   const feature: Feature = {
     name: "taa",
+    prepare() {
+      if (enabled) anew ??= cut();
+    },
     resize,
     passes: {
       post(frame) {
@@ -97,8 +102,7 @@ export function createTaa(ctx: EngineContext, lens: Lens) {
         if (enabled) {
           Object.assign(desc, frame.timestamps("taa"));
           const pass = frame.encoder.beginComputePass(desc);
-          if (lens.cut)
-            anew ??= computePipeline(ctx, "taa cut", shader, slots, { cut: 1 }).pipeline;
+          if (lens.cut) anew ??= cut();
           pass.setPipeline(lens.cut ? anew! : resolve.pipeline);
           pass.setBindGroup(0, frame.globals);
           pass.setBindGroup(1, groups[i]);

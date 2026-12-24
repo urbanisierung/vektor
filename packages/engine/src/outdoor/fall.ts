@@ -174,6 +174,9 @@ export function createFall(
 
   const feature: Feature = {
     name: "rain and snow",
+    prepare() {
+      made ??= create();
+    },
     resize(targets) {
       depth = targets.depth;
       aspect = targets.width / targets.height;

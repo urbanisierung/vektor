@@ -911,6 +911,8 @@ export interface Floods {
   glow: number;
   /** 0..1, falling snow; rain is `Environment.rain`. Both stay out from under roofs. */
   snow: number;
+  /** 0 or 1: the breath of the tall ones among `casters` shows. */
+  cold: number;
 }
 
 /** What the camera's glass, shutter and picture desk do. Written like `Camera`. All 0, the default: nothing, at no cost. */
@@ -1059,6 +1061,8 @@ export interface Feature {
   resize?(targets: Targets): void;
   readonly passes: Partial<Record<Slot, (frame: Frame) => void>>;
   destroy?(): void;
+  /** `setFloods` was called, behind the loading screen: compile what only a stadium needs, or the first frame that uses it halts. */
+  prepare?(): void;
 }
 
 export interface Stats {

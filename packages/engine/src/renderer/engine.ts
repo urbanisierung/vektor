@@ -14,6 +14,7 @@ import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
 import { createClouds } from "../outdoor/clouds";
+import { createBreath } from "../outdoor/breath";
 import { createFall } from "../outdoor/fall";
 import { createNets } from "../outdoor/nets";
 import { createPanes } from "../outdoor/panes";
@@ -195,6 +196,7 @@ export async function createEngine({
     nets.feature,
     panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
+    createBreath(context, floodLight),
     createFall(context, camera, floodLight),
     particles.feature,
     glare,
@@ -239,7 +241,10 @@ export async function createEngine({
       sight.reset();
       return sight.rooms.set(rooms, portals);
     },
-    setFloods: (desc) => floodLight.set(desc),
+    setFloods(desc) {
+      if (desc) for (const feature of features) feature.prepare?.();
+      return floodLight.set(desc);
+    },
     setTerrain: outdoor.setTerrain,
     setGrass: outdoor.setGrass,
     bend,
