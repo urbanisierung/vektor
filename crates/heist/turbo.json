@@ -34,6 +34,7 @@
       ]
     },
     "test": {
+      "env": ["CI", "RULES"],
       "inputs": [
         "src/**",
         "$TURBO_ROOT$/crates/{solid,netplay}/**",

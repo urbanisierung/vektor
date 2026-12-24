@@ -13,7 +13,7 @@
     "lint": "vp lint && cargo clippy -p sim-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
     "format:check": "vp fmt --check && cargo fmt -p sim-wasm --check",
     "typecheck": "tsc --noEmit",
-    "test": "vp test run && cargo test -p sim-wasm --locked"
+    "test": "if [ -n \"$CI\" ] && [ -z \"$RULES\" ]; then echo in .github/workflows/rules.yml; else vp test run && cargo test -p sim-wasm --locked; fi"
   },
   "dependencies": {
     "@vektor/sim": "workspace:*",
