@@ -175,7 +175,7 @@ fn grass(s: Site) -> vec3f {
   let worn = 0.6 * smoothstep(0.66, 0.78, 0.7 * wave[SCAR] + 0.3 * wave[MID] + 0.1 * s.slope) * (1.0 - 0.5 * rough);
   let trail = 1.0 - smoothstep(0.35, 0.8 + 0.6 * spot.texel, abs(wave[TRAIL] - 0.5 + 0.05 * (wave[MID] - 0.5)) * 126.0);
   c = mix(c, soil(), max(worn, 0.6 * trail * (1.0 - smoothstep(1.0, 2.5, spot.texel))));
-  return c * (0.42 * small + 0.95 * wave[DUST] + 0.62 * wave[TUFT]);
+  return c * (0.12 + 0.45 * small + 0.8 * wave[DUST] + 0.5 * wave[TUFT]);
 }
 
 // Meadows and, where farmers were before the town or the map says so, fields.
