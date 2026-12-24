@@ -90,6 +90,7 @@ fn a_tap_passes_to_the_mate_the_stick_points_at_and_leads_on() {
                 (8, 9.0, -14.0),
                 (10, 9.0, 14.0),
                 (11, 50.0, 0.0),
+                (12, 49.0, 20.0),
             ],
         );
         m.hold(80, y, PASS, 6);
@@ -106,7 +107,15 @@ fn a_tap_passes_to_the_mate_the_stick_points_at_and_leads_on() {
 
 #[test]
 fn a_kick_pressed_before_the_ball_is_there_is_played_at_once() {
-    let mut m = Match::new(HOME, &[(9, 0.0, 0.0), (8, 6.0, -14.0), (11, 50.0, 0.0)]);
+    let mut m = Match::new(
+        HOME,
+        &[
+            (9, 0.0, 0.0),
+            (8, 6.0, -14.0),
+            (11, 50.0, 0.0),
+            (12, 49.0, 20.0),
+        ],
+    );
     m.w.ball = Ball::at(Vec3::new(9.0, RADIUS, 3.0));
     m.w.ball.vel = Vec3::new(-12.0, 0.0, -4.0);
     (m.w.owner, m.w.last) = (None, 8);
@@ -179,11 +188,11 @@ fn without_the_ball_one_contains_calls_help_and_sends_the_keeper() {
         (2, -30.0, -12.0),
         (0, -52.0, 0.0),
     ];
-    let mut m = Match::new(HOME, &here);
+    let mut m = Match::new(HOME | 2 << 10, &here);
     m.w.pads[0].leads = 5;
     let mut jockeys = false;
     let was = (m.w.players[2].pos - m.w.ball.pos).length();
-    for _ in 0..50 {
+    for _ in 0..80 {
         m.step(0, 0, PASS | CALL | KEEPER);
         jockeys |= m.w.players[5].stance == Stance::Jockey;
     }
@@ -194,7 +203,15 @@ fn without_the_ball_one_contains_calls_help_and_sends_the_keeper() {
 
 #[test]
 fn a_mate_runs_when_called() {
-    let mut m = Match::new(HOME, &[(9, 0.0, 0.0), (8, 5.0, -8.0), (11, 50.0, 0.0)]);
+    let mut m = Match::new(
+        HOME,
+        &[
+            (9, 0.0, 0.0),
+            (8, 5.0, -8.0),
+            (11, 50.0, 0.0),
+            (12, 49.0, 20.0),
+        ],
+    );
     m.hold(60, 60, CALL, 2);
     m.hold(10, 0, 0, 90);
     assert!(m.w.players[8].pos.x > 12.0, "{}", m.w.players[8].pos);
@@ -273,6 +290,7 @@ fn two_people_lead_two_players() {
             (8, 5.0, -8.0),
             (20, 12.0, 0.0),
             (11, 50.0, 0.0),
+            (12, 49.0, 20.0),
         ],
     );
     for _ in 0..60 {
@@ -296,6 +314,7 @@ fn two_people_lead_two_players() {
             (8, 5.0, -8.0),
             (20, 12.0, 0.0),
             (11, 50.0, 0.0),
+            (12, 49.0, 20.0),
         ],
     );
     for _ in 0..60 {
@@ -310,7 +329,15 @@ fn two_people_lead_two_players() {
 
 #[test]
 fn a_kick_does_not_outlive_a_stoppage() {
-    let mut m = Match::new(HOME, &[(9, 0.0, 0.0), (8, 9.0, -14.0), (11, 50.0, 0.0)]);
+    let mut m = Match::new(
+        HOME,
+        &[
+            (9, 0.0, 0.0),
+            (8, 9.0, -14.0),
+            (11, 50.0, 0.0),
+            (12, 49.0, 20.0),
+        ],
+    );
     m.w.ball.pos.x = 9.0;
     m.w.owner = None;
     m.hold(80, 90, PASS, 5);
@@ -325,7 +352,15 @@ fn a_kick_does_not_outlive_a_stoppage() {
 
 #[test]
 fn one_press_makes_one_trick_and_a_pass_can_follow() {
-    let mut m = Match::new(HOME, &[(9, 0.0, 0.0), (8, 14.0, -2.0), (11, 50.0, 0.0)]);
+    let mut m = Match::new(
+        HOME,
+        &[
+            (9, 0.0, 0.0),
+            (8, 14.0, -2.0),
+            (11, 50.0, 0.0),
+            (12, 49.0, 20.0),
+        ],
+    );
     m.hold(50, 0, 0, 30);
     m.step(50, 0, TRICK);
     let mut begun = 0;

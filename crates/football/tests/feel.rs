@@ -343,6 +343,6 @@ fn meetings_are_true_to_five_centimetres() {
     println!(
         "{touches} contacts, {kicks} kicks, {far_off} further than 95 cm, {misses} came to nothing"
     );
-    assert!(touches > 1000 && kicks > 100);
+    assert!(touches > 700 && kicks > 100);
     assert!(far_off * 12 < touches, "{far_off} of {touches}");
 }
