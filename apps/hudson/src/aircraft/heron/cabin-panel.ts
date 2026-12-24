@@ -68,8 +68,10 @@ export function createPanel(making: Making, build: Build, m: Materials) {
 
   const along = (p: V3): number =>
     (p[1] - (LOW + HIGH) / 2) * f.up[1] + (p[2] - (BACK + FORE) / 2) * f.up[2];
-  const holes: Cut[] = HERON_DIALS.map(({ at, radius }) => (p: V3): number =>
-    Math.hypot(p[0] - at[0], along(p) - at[1]) - radius - HOLE,
+  const holes: Cut[] = HERON_DIALS.map(
+    ({ at, radius }) =>
+      (p: V3): number =>
+        Math.hypot(p[0] - at[0], along(p) - at[1]) - radius - HOLE,
   );
   const within = (points: [number, number][], round: number): Cut => {
     const d = polygon(points, round);
@@ -99,18 +101,20 @@ export function createPanel(making: Making, build: Build, m: Materials) {
     [0.075, 0.19],
   ]);
   // Its rolled edge below.
-  build.mesh(m.moulding).pipe(
-    [
-      f.at(-0.5, -HALF + 0.05),
-      f.at(-0.485, -HALF + 0.015),
-      f.at(-0.45, -HALF - 0.002),
-      f.at(0.45, -HALF - 0.002),
-      f.at(0.485, -HALF + 0.015),
-      f.at(0.5, -HALF + 0.05),
-    ],
-    0.014,
-    9,
-  );
+  build
+    .mesh(m.moulding)
+    .pipe(
+      [
+        f.at(-0.5, -HALF + 0.05),
+        f.at(-0.485, -HALF + 0.015),
+        f.at(-0.45, -HALF - 0.002),
+        f.at(0.45, -HALF - 0.002),
+        f.at(0.485, -HALF + 0.015),
+        f.at(0.5, -HALF + 0.05),
+      ],
+      0.014,
+      9,
+    );
 
   const instruments = createInstruments({ build, rig, materials: m }, f, HERON_DIALS);
   const compass = createCompass({ build, rig, materials: m }, [0, 0.662, -0.61]);

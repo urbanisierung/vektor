@@ -134,15 +134,6 @@ function frontSeat(build: Build, m: Materials, x: number): void {
       0.016,
       8,
     );
-    tube.pipe(
-      [
-        [x + side * 0.19, -0.37, 0.3],
-        [x + side * 0.2, 0.2, 0.44],
-        [x + side * 0.1, 0.34, 0.47],
-      ],
-      0.015,
-      8,
-    );
   }
   stuffed(build, m.greenDark, cushion([x, -0.39, 0.1], [0.19, 0.02, 0.21], 0), 10);
   build
@@ -209,12 +200,14 @@ function doors(build: Build, m: Materials): void {
       .mesh(m.metal)
       .pipe([at(0.095, -0.65, 0.004), at(0.095, -0.64, 0.034), at(0.097, -0.55, 0.036)], 0.009, 8);
     // Map pocket of canvas.
-    build.skin(m.khaki).patch(
-      (z, t) =>
-        at(-0.36 + t * 0.2, z, 0.004 + 0.045 * t * Math.sin(((z + 0.62) / 0.54) * Math.PI)),
-      steps(side < 0 ? -0.62 : -0.08, side < 0 ? -0.08 : -0.62, 14),
-      steps(0, 1, 5),
-    );
+    build
+      .skin(m.khaki)
+      .patch(
+        (z, t) =>
+          at(-0.36 + t * 0.2, z, 0.004 + 0.045 * t * Math.sin(((z + 0.62) / 0.54) * Math.PI)),
+        steps(side < 0 ? -0.62 : -0.08, side < 0 ? -0.08 : -0.62, 14),
+        steps(0, 1, 5),
+      );
     build.mesh(m.greenDark).pipe(
       steps(-0.62, -0.08, 12).map((z) =>
         at(-0.16, z, 0.004 + 0.045 * Math.sin(((z + 0.62) / 0.54) * Math.PI)),
@@ -230,30 +223,35 @@ function doors(build: Build, m: Materials): void {
   }
 }
 
+const alongRight = (z: number, y = 0.075): V3 => wall(1, y, z + 0.22, 0.07);
+
 /** A canoe paddle in two clips along the right wall, under the windows. */
 function paddle(build: Build, m: Materials): void {
-  const at = (z: number, y = -0.02): V3 => wall(1, y, z, 0.075);
   build.mesh(m.moulding).pipe(
-    [0.05, 0.35, 0.7, 1.02].map((z) => at(z)),
+    [0.05, 0.35, 0.7, 1.02].map((z) => alongRight(z)),
     0.017,
     10,
   );
-  build.mesh(m.moulding).pipe([at(0.05, -0.05), at(0.04), at(0.05, 0.01)], 0.016, 8);
+  build
+    .mesh(m.moulding)
+    .pipe([alongRight(0.05, 0.045), alongRight(0.04), alongRight(0.05, 0.105)], 0.016, 8);
   const blade: Surface = (z, t) => {
-    const u = (z - 1.0) / 0.55;
+    const u = (z - 1.22) / 0.55;
     const half = 0.014 + 0.08 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.55) * (1 - u ** 8);
     const a = t * Math.PI * 2;
-    const [x, y] = at(z);
+    const [x, y] = alongRight(z - 0.22);
     return [x - Math.sin(a) * 0.01 * (1 - 0.6 * u), y + Math.cos(a) * half, z];
   };
-  build.skin(m.wood[2]).patch(blade, steps(1.0, 1.55, 12), steps(0, 1, 16), {
+  build.skin(m.wood[2]).patch(blade, steps(1.22, 1.77, 12), steps(0, 1, 16), {
     uv: (z, t) => [z / 1.2, t],
   });
-  build.mesh(m.brass).pipe([at(1.53, -0.09), at(1.555, -0.02), at(1.53, 0.05)], 0.006, 6);
+  build
+    .mesh(m.brass)
+    .pipe([alongRight(1.53, 0.0), alongRight(1.555, 0.075), alongRight(1.53, 0.15)], 0.006, 6);
   for (const z of [0.22, 0.92]) {
-    const [x, y] = at(z);
-    build.mesh(m.greenDark).box([x, y, z], [0.022, 0.023, 0.016], 0.01);
-    build.mesh(m.brass).box([x + 0.03, y, z], [0.012, 0.012, 0.012], 0.003);
+    const [x, y, far] = alongRight(z);
+    build.mesh(m.greenDark).box([x, y, far], [0.022, 0.023, 0.016], 0.01);
+    build.mesh(m.brass).box([x + 0.03, y, far], [0.012, 0.012, 0.012], 0.003);
   }
 }
 
@@ -299,7 +297,11 @@ function pump(build: Build, m: Materials): void {
   );
   for (const y of [-0.5, -0.2])
     build.mesh(m.crackle).pipe(
-      steps(0, Math.PI * 2, 14).map((a): V3 => [x + Math.cos(a) * 0.036, y, z + Math.sin(a) * 0.036]),
+      steps(0, Math.PI * 2, 14).map((a): V3 => [
+        x + Math.cos(a) * 0.036,
+        y,
+        z + Math.sin(a) * 0.036,
+      ]),
       0.006,
       5,
     );
@@ -343,7 +345,11 @@ function headphones(build: Build, m: Materials): void {
   const [hx, hy, hz] = wall(-1, 0.55, 0.27, 0.075);
   build
     .mesh(m.brass)
-    .pipe([wall(-1, 0.57, 0.27, 0.02), [hx, hy + 0.015, hz], [hx + 0.012, hy + 0.03, hz]], 0.005, 7);
+    .pipe(
+      [wall(-1, 0.57, 0.27, 0.02), [hx, hy + 0.015, hz], [hx + 0.012, hy + 0.03, hz]],
+      0.005,
+      7,
+    );
   const band: V3[] = steps(0, Math.PI, 12).map((t) => [
     hx,
     hy - 0.075 + Math.sin(t) * 0.09,
@@ -389,19 +395,23 @@ function headphones(build: Build, m: Materials): void {
   );
 }
 
+/** How far the outer folds of the chart stand up. */
+const folded = (u: number): number =>
+  u < 0.34 ? (0.34 - u) * 0.09 : u > 0.67 ? (u - 0.67) * 0.035 : 0;
+
 function chart(build: Build, m: Materials): void {
   // Folded, lying askew on the right seat.
   const [c, s] = [Math.cos(0.45), Math.sin(0.45)];
-  const folded = (u: number): number =>
-    u < 0.34 ? (0.34 - u) * 0.09 : u > 0.67 ? (u - 0.67) * 0.035 : 0;
   const at = (u: number, v: number): V3 => {
     const x = (u - 0.5) * 0.3;
     const z = (v - 0.5) * 0.2;
     return [0.29 + x * c - z * s, -0.203 + folded(u) + v * 0.005, 0.0 + x * s + z * c];
   };
-  build.skin(m.chart).patch((v, u) => at(u, v), steps(0, 1, 4), [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1], {
-    uv: (v, u) => [u, v],
-  });
+  build
+    .skin(m.chart)
+    .patch((v, u) => at(u, v), steps(0, 1, 4), [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1], {
+      uv: (v, u) => [u, v],
+    });
 }
 
 /** An enamel flask in a leather sleeve by the column. */

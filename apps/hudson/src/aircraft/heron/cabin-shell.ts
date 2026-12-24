@@ -38,22 +38,19 @@ export function planks(
   { keep = [] as readonly Cut[], inward = false, seed = 0, width = 0.033 } = {},
 ): void {
   const count = Math.max(1, Math.round(Math.abs(to - from) / width));
-  const edge = (i: number, s: number): number =>
+  const seam = (i: number, s: number): number =>
     from +
     ((to - from) / count) *
       (i + (i > 0 && i < count ? 0.42 * Math.sin(s * (5 + (i % 3) * 2) + i * 2.4 + seed) : 0));
   for (let i = 0; i < count; i++) {
     const tint = [0, 1, 0, 2, 1, 0, 3][(i * 3 + seed) % 7]!;
-    build.skin(m.wood[tint]!).patch(
-      (s, k) => at(s, edge(i, s) + k * (edge(i + 1, s) - edge(i, s))),
-      ss,
-      [0, 1],
-      {
+    build
+      .skin(m.wood[tint]!)
+      .patch((s, k) => at(s, seam(i, s) + k * (seam(i + 1, s) - seam(i, s))), ss, [0, 1], {
         keep,
         inward,
-        uv: (s, k) => [s / 1.6 + i * 0.37, (edge(i, s) + k * width) / 0.2],
-      },
-    );
+        uv: (s, k) => [s / 1.6 + i * 0.37, (seam(i, s) + k * width) / 0.2],
+      });
   }
 }
 
@@ -158,6 +155,14 @@ function floorBoards(build: Build, m: Materials): void {
   }
 }
 
+/** Across the section at `z`, between two heights. */
+const section =
+  (z: number, low: number, high: number): Surface =>
+  (s, t) => {
+    const y = low + t * (high - low);
+    return [s * Math.max(0.02, sideAt(z, y) - 0.02), y, z];
+  };
+
 export function buildShell(build: Build, m: Materials): void {
   const keep = OPENINGS.map((w) => beyond(w, 0.02));
   const headliner: Surface = (z, t) => {
@@ -179,14 +184,11 @@ export function buildShell(build: Build, m: Materials): void {
     );
   }
   for (const side of [-1, 1]) {
-    planks(
-      build,
-      m,
-      (z, y) => wall(side, y, z),
-      steps(FRONT, AFT, 28),
-      [FLOOR, SILL],
-      { inward: side < 0, seed: side + 2, keep: [(p) => Math.max(p[2] + 0.9, -p[1])] },
-    );
+    planks(build, m, (z, y) => wall(side, y, z), steps(FRONT, AFT, 28), [FLOOR, SILL], {
+      inward: side < 0,
+      seed: side + 2,
+      keep: [(p) => Math.max(p[2] + 0.9, -p[1])],
+    });
     // Capping along the sill, and two joints between the boards.
     build.mesh(m.moulding).pipe(
       steps(-0.9, AFT, 34).map((z) => wall(side, SILL, z, 0.032)),
@@ -204,17 +206,9 @@ export function buildShell(build: Build, m: Materials): void {
   screenFrame(build, m);
   floorBoards(build, m);
 
-  const section =
-    (z: number, low: number, high: number): Surface =>
-    (s, t) => {
-      const y = low + t * (high - low);
-      return [s * Math.max(0.02, sideAt(z, y) - 0.02), y, z];
-    };
   build
     .skin(m.crackle)
-    .patch(section(FRONT, FLOOR, PANEL.shield.y - 0.005), steps(-1, 1, 8), steps(0, 1, 10), {
-      inward: true,
-    });
+    .patch(section(FRONT, FLOOR, PANEL.shield.y - 0.005), steps(-1, 1, 8), steps(0, 1, 10));
   planks(
     build,
     m,

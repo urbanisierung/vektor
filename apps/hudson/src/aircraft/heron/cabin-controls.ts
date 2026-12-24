@@ -26,16 +26,10 @@ function column(build: Build, m: Materials, rig: Rig) {
   const knee = from([0, 0.0, -0.475]);
   build.mesh(m.crackle, lean).pipe([[0, 0, 0], from([0, -0.28, -0.5]), knee], 0.022, 14);
   // The arm that throws over to whoever flies.
-  build.mesh(m.crackle, lean).pipe(
-    [knee, from([-0.08, 0.075, -0.46]), from([-SEAT + 0.05, 0.11, -0.447])],
-    0.016,
-    10,
-  );
-  build.mesh(m.brass, lean).pipe(
-    [from([0, -0.09, -0.482]), from([0, -0.02, -0.477])],
-    0.027,
-    14,
-  );
+  build
+    .mesh(m.crackle, lean)
+    .pipe([knee, from([-0.08, 0.075, -0.46]), from([-SEAT + 0.05, 0.11, -0.447])], 0.016, 10);
+  build.mesh(m.brass, lean).pipe([from([0, -0.09, -0.482]), from([0, -0.02, -0.477])], 0.027, 14);
   const hub = from(WHEEL);
   build.mesh(m.metal, lean).pipe(
     [
@@ -72,7 +66,9 @@ function column(build: Build, m: Materials, rig: Rig) {
     }
   }
   for (const a of [0.78, 2.22])
-    build.mesh(m.brass, wheel).pipe(arc(Math.PI * (a - 0.012), Math.PI * (a + 0.012), 2), 0.016, 10);
+    build
+      .mesh(m.brass, wheel)
+      .pipe(arc(Math.PI * (a - 0.012), Math.PI * (a + 0.012), 2), 0.016, 10);
   for (const a of [Math.PI * 1.02, Math.PI * 1.98, Math.PI * 1.5])
     build.mesh(m.metal, wheel).pipe([[0, 0, -0.004], rim(a)], 0.0085, 8);
   const boss = frame([0, 0, 0.004], [1, 0, 0], [0, 1, 0]);
@@ -96,9 +92,10 @@ function column(build: Build, m: Materials, rig: Rig) {
 }
 
 function pedals(build: Build, m: Materials, rig: Rig): [Joint, Joint] {
-  const joints = [-1, 1].map(() =>
-    rig.joint([0, -0.44, -0.88], [1, 0, 0], null, [0, 0, 1]),
-  ) as [Joint, Joint];
+  const joints = [-1, 1].map(() => rig.joint([0, -0.44, -0.88], [1, 0, 0], null, [0, 0, 1])) as [
+    Joint,
+    Joint,
+  ];
   for (const seat of [-SEAT, SEAT])
     joints.forEach((joint, i) => {
       const x = seat + (i ? 0.1 : -0.1);
@@ -120,9 +117,15 @@ function pedals(build: Build, m: Materials, rig: Rig): [Joint, Joint] {
         [-0.032, 0.066],
         [-0.05, 0.045],
       ];
-      plate(build.mesh(m.alu, joint), at, shape, 0, 0.012);
+      plate(build.mesh(m.metal, joint), at, shape, 0, 0.012);
       for (let k = 0; k < 5; k++)
-        plate(build.mesh(m.black, joint), at, rect(0, -0.042 + k * 0.022, 0.074, 0.008), 0.003, 0.003);
+        plate(
+          build.mesh(m.black, joint),
+          at,
+          rect(0, -0.042 + k * 0.022, 0.074, 0.008),
+          0.003,
+          0.003,
+        );
     });
   return joints;
 }
@@ -189,11 +192,11 @@ function flapLever(build: Build, m: Materials, rig: Rig): Joint {
   build.mesh(m.crackle).box([x, y + 0.018, z], [0.042, 0.012, 0.11], 0.006);
   for (const side of [-1, 1])
     build.mesh(m.metal).box([x + side * 0.014, y + 0.004, z], [0.003, 0.004, 0.1], 0.001);
-  const card = frame([x - 0.075, y + 0.012, z], [0, 0, -1], [1, 0, 0]);
-  plate(build.mesh(m.cream), card, rect(0, 0, 0.22, 0.05), 0.002, 0.002);
-  label(build.mesh(m.black), card, "FLAPS", 0, 0.012, 0.014, 0.003);
-  ["LANDING", "TAKE-OFF", "UP"].forEach((text, i) =>
-    label(build.mesh(m.black), card, text, (i - 1) * 0.072, -0.011, 0.0095, 0.003),
+  const card = frame([x - 0.085, y + 0.004, z], [1, 0, 0], [0, 0, 1]);
+  plate(build.mesh(m.cream), card, rect(0, 0, 0.096, 0.15), 0.002, 0.002);
+  label(build.mesh(m.black), card, "FLAPS", 0, 0.055, 0.017, 0.003);
+  ["UP", "TAKE-OFF", "LANDING"].forEach((text, i) =>
+    label(build.mesh(m.black), card, text, 0, (i - 1) * 0.038 - 0.014, 0.012, 0.003),
   );
   const joint = rig.joint([x, y + 0.01, z], [1, 0, 0]);
   build.mesh(m.metal, joint).pipe(
@@ -254,7 +257,9 @@ function rudderHandle(build: Build, m: Materials, rig: Rig): Joint {
   ];
   build.mesh(m.alu).pipe(path, 0.0035, 6);
   for (const z of [0.1, 0.5, 0.9, 1.45])
-    build.mesh(m.brass).box([0.02 + (z > 0.9 ? 0.015 : 0), FLOOR + 0.014, z], [0.012, 0.014, 0.01], 0.004);
+    build
+      .mesh(m.brass)
+      .box([0.02 + (z > 0.9 ? 0.015 : 0), FLOOR + 0.014, z], [0.012, 0.014, 0.01], 0.004);
   const card = frame([at[0], FLOOR + 0.001, at[2] + 0.115], [1, 0, 0], [0, 0, -1]);
   plate(build.mesh(m.cream), card, rect(0, 0, 0.19, 0.056), 0.003, 0.003);
   label(build.mesh(m.black), card, "WATER RUDDER", 0, 0.012, 0.015, 0.0042);
