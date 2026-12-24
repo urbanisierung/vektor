@@ -58,7 +58,8 @@ export interface DrawList {
   readonly views: Float32Array<ArrayBuffer>;
   /**
    * `cone` drops clusters facing away from `eye`: leave it off for orthographic views. `rooms` has a
-   * bit per room to draw, default all.
+   * bit per room to draw, default all. `smallest` drops pieces of a smaller radius than this times
+   * their distance.
    */
   setView(
     view: number,
@@ -68,6 +69,7 @@ export interface DrawList {
     forbidden: number,
     cone: boolean,
     rooms?: number,
+    smallest?: number,
   ): void;
   /** Group 1 of a pipeline built on vertex.wgsl. Valid after `record`. */
   readonly group: GPUBindGroup;
@@ -293,7 +295,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
 
     return {
       views,
-      setView(view, viewProj, eye, required, forbidden, cone, rooms = ALL_ROOMS) {
+      setView(view, viewProj, eye, required, forbidden, cone, rooms = ALL_ROOMS, smallest = 0) {
         const o = view * VIEW_FLOATS;
         views.set(viewProj, o);
         for (let i = 0; i < 3; i++) views[o + 16 + i] = eye[i]!;
@@ -301,6 +303,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
         masks[o + 20] = required;
         masks[o + 21] = forbidden;
         masks[o + 22] = rooms;
+        views[o + 23] = smallest;
       },
       get group() {
         return group;
@@ -352,6 +355,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
           packedMasks[to + 28] = masks[from + 20]!;
           packedMasks[to + 29] = masks[from + 21]!;
           packedMasks[to + 30] = masks[from + 22]!;
+          packed[to + 31] = views[from + 23]!;
         }
         device.queue.writeBuffer(viewBuffer, 0, packed, 0, viewCount * GPU_VIEW_FLOATS);
         device.queue.writeBuffer(args, 0, reset);

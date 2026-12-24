@@ -617,7 +617,7 @@ export function createGeometry(device: GPUDevice, packed = false) {
             : m.lit
               ? 2
               : (m.opacity ?? 1),
-        m.sway ?? 0,
+        m.picture ? (m.relief ?? 0) + 16 * (m.gilding ?? 0) : (m.sway ?? 0),
         m.translucency ?? 0,
         m.cutout ?? 0,
       ]);

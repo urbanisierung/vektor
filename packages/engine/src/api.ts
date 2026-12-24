@@ -73,10 +73,17 @@ export interface Material {
   cutout?: number;
   /**
    * Shown by mesh UV, v down, on an opaque batch of at most 4096 triangles. Lit: its colour takes the place
-   * of `baseColor`, which shows where the picture is transparent, and in reflections. With `emissive`: the
+   * of `baseColor`, which shows where the picture is transparent and in reflections, except those of a `Mirror`. With `emissive`: the
    * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
    */
   picture?: Picture;
+  /** With a lit `picture`, which cannot `sway`: how far its strokes stand out, bright ones the most. 1 is thick paint, below 16. Default 0. */
+  relief?: number;
+  /**
+   * With a lit `picture`: its golden parts are leaf gold, laid in this many rows of square leaves over its height.
+   * Default 0, none.
+   */
+  gilding?: number;
 }
 
 /**
@@ -557,11 +564,14 @@ export interface Rooms {
 
 /** Glowing lines through the air: laser sights, laser grids. Written every frame like `Lights`. */
 export interface Beams {
-  /** Per beam: from xyz, radius, to xyz, 0, colour rgb (HDR), 0. */
+  /**
+   * Per beam: from xyz, radius, to xyz, veil, colour rgb (HDR), 0. Veil 1 is a ray of an aurora instead of a laser:
+   * wide and soft, brightest near its start.
+   */
   readonly data: Float32Array<ArrayBuffer>;
   count: number;
 }
-export const MAX_BEAMS = 128;
+export const MAX_BEAMS = 256;
 export const BEAM_FLOATS = 12;
 
 export interface Batch {
@@ -863,8 +873,10 @@ export interface Engine {
    * The box in which daylight is followed as it bounces off the static scene: shade then has the light
    * and the colour that its surroundings give it. Without it, `sky` lights every surface as if it stood in the
    * open. Null for none, the default. One box around what players see from inside is right.
+   * `smallest`: meshlets of a smaller radius than this times their distance from a capture are left out of it.
+   * Default 0; 0.03 is far below its pixels and saves most of the work where there is much fine detail.
    */
-  setLightVolume(box: { min: Rgb; max: Rgb } | null): void;
+  setLightVolume(box: { min: Rgb; max: Rgb; smallest?: number } | null): void;
   /** Null for none, the default. */
   setMirror(mirror: Mirror | null): void;
   /**

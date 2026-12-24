@@ -1,0 +1,93 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import gold from "../../stills/gallery-gold.webp";
+import hero from "../../stills/gallery-hero.webp";
+import long from "../../stills/gallery-long.webp";
+import valley from "../../stills/gallery-valley.webp";
+
+const walking: [string, string[], string][] = [
+  ["Walk", ["W", "A", "S", "D"], "Left stick"],
+  ["Look around", ["Mouse"], "Right stick"],
+  ["Walk faster", ["Shift"], "Right trigger"],
+];
+const art: [string, string[], string][] = [
+  ["Look closely at a work", ["E"], "A"],
+  ["Audio guide", ["G"], "X"],
+  ["Detail hunt", ["H"], "Y"],
+  ["Day, evening, night", ["N"], "In the menu"],
+  ["Torch", ["F"], "Up on the pad"],
+];
+const questions: Question[] = [
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. The first visit loads some 35 MB of pictures; the menu has a quality setting.",
+  ],
+  [
+    "Is the art real?",
+    "Yes. The paintings, screens and scanned sculptures are works in the Smithsonian's museums, published for everybody under Smithsonian Open Access (CC0). The building is invented, and so is the voice of the guide.",
+  ],
+  [
+    "Is there something to win?",
+    "Only something to find: eight small details, each hidden in one of the paintings. They stay found in this browser. Nobody hurries you.",
+  ],
+  [
+    "I get dizzy in first person.",
+    "Switch the head movement off in the menu. Turning with the mouse can be slowed down there too.",
+  ],
+];
+---
+
+<GamePage
+  game="gallery"
+  title="After Hours: walk through a museum at night, in your browser"
+  description="A museum to yourself: eight rooms with real paintings, gold screens and sculptures from the Smithsonian's open collection. Stand as close as you like. For one visitor."
+  color="#0f0d0b"
+  hero={{ src: hero, alt: "A long marble hall under a glass vault, stripes of sun on the floor and a seated marble figure at the end" }}
+  name={["After", "Hours"]}
+  lead="The museum has closed, the guards have gone home, and somebody forgot you. Eight rooms of real art, and nobody to tell you to step back."
+  level={1}
+  controls={[
+    { title: "Walking", rows: walking },
+    { title: "With the art", rows: art },
+  ]}
+  controlsNote="On a phone or tablet the left thumb walks and the right one looks around; buttons do the rest."
+  questionsTitle="Before the doors close"
+  questions={questions}
+>
+  <Deck level={2} id="rooms" title="Eight rooms">
+    <div class="modes">
+      <p><b>Sculpture Hall.</b> Marble under a glass vault, and the sun that wanders through it.</p>
+      <p><b>The Long Room.</b> Green damask, oak and the great American landscapes.</p>
+      <p><b>The Gold Room.</b> Japanese screens in the half dark: the gold leaf glows as you walk past.</p>
+      <p><b>Arctic Night.</b> Stand still in front of the northern lights, and they come out of the frame.</p>
+      <p><b>The Way In.</b> One frame has no glass and no canvas. Step over it.</p>
+      <p><b>Endless.</b> A small dark room, and lights without end.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Inside">
+    <div class="views">
+      <figure>
+        <Picture src={long} alt="A long room with dark green damask walls, gilded frames, oak parquet and benches under a skylight" {...wide} />
+        <figcaption>The Long Room by day.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={gold} alt="Golden folding screens glow in a dark room and mirror in its polished floor" {...wide} />
+        <figcaption>Gold leaf in almost no light, which is what it was made for.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={valley} alt="Inside a painted valley: grass, trees, a waterfall and light breaking through the clouds" {...wide} />
+        <figcaption>Bierstadt's valley, from the other side of the frame.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    After Hours runs on Vektor, a WebGPU engine. All works: Smithsonian American Art Museum, National Museum of Asian Art and
+    National Portrait Gallery, <a href="https://www.si.edu/openaccess">Smithsonian Open Access</a> (CC0). The museums have no part in this page.
+  </Fragment>
+</GamePage>
