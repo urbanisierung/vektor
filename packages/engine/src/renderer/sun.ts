@@ -524,6 +524,7 @@ export function createSun(
         reaches = wideTier.around;
         turns = createTurns(wideTier.every);
         data[Day.nearSize] = 0;
+        data[Day.hills] = 0;
         cascades = ground ? wideTier.ends.length + reaches.length : tier.ends.length + 1;
         size = ground ? wideTier.size : tier.size;
         data[Day.landSize] = 0;

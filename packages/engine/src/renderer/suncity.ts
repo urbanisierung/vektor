@@ -254,6 +254,7 @@ export function createSunCity(ctx: EngineContext, daylight: Daylight, ground: Gr
       data[Day.nearCentre] = fine.centre[0];
       data[Day.nearCentre + 1] = fine.centre[1];
       data[Day.nearSize] = near;
+      data[Day.hills] = ground.terrain.streets?.natural ? 1 : 0;
     },
     destroy(): void {
       for (const m of made) m.destroy();
