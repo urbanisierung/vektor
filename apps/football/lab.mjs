@@ -36,7 +36,7 @@ try {
   };
   page.on("pageerror", complain);
   page.on("console", (m) => (m.type() === "error" ? complain(m.text()) : console.log(m.text())));
-  await page.goto(`${server.resolvedUrls.local[0]}lab.html?${query}`);
+  await page.goto(`${server.resolvedUrls.local[0]}${process.env.PAGE ?? "lab.html"}?${query}`);
   const views = (new URLSearchParams(query).get("view") ?? "body").split(",");
   for (const [i, view] of views.entries()) {
     await Promise.race([

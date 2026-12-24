@@ -1,40 +1,51 @@
-import { bone, Mould, type P3, type Skinned } from "@vektor/people";
+/** The body below the head, with its kit: one mesh for everybody of a kind, at 1.80 m. */
+import { Mould, type Skinned } from "@vektor/people";
+import { boots } from "./boots";
+import { shirt, shorts, sleeves, socks } from "./kit";
+import { arms, type Ctx, hands, legs, neck } from "./limbs";
 import type { Level } from "./mould";
-import { boneRest } from "./person";
-import { Region, shiftOf } from "./regions";
+import { boneRest, KINDS } from "./person";
+import { Region } from "./regions";
 
 export function mouldAthlete(kind: number, level: Level): Skinned {
-  const rest = boneRest(kind, 1);
-  const at = (name: string): P3 => {
-    const o = bone(name) * 3;
-    return [rest[o]!, rest[o + 1]!, rest[o + 2]!];
+  const of = KINDS[kind]!;
+  const c: Ctx = {
+    m: new Mould(),
+    kind: of,
+    level,
+    rest: boneRest(kind, 1),
+    wide: of.build.shoulders,
+    flesh: of.build.weight,
   };
-  const m = new Mould();
-  const limb = (region: Region, from: string, to: string, r: number): void => {
-    m.shift = shiftOf(region);
-    const [a, b] = [at(from), at(to)];
-    m.sheet({
-      nu: 6 + 6 * level,
-      nv: 6,
-      closed: true,
-      at(u, v, out) {
-        const w = u * Math.PI * 2;
-        out[0] = a[0] + (b[0] - a[0]) * v + Math.cos(w) * r;
-        out[1] = a[1] + (b[1] - a[1]) * v;
-        out[2] = a[2] + (b[2] - a[2]) * v + Math.sin(w) * r;
-      },
-      pull: () => [[bone(from), 1]],
-    });
-  };
-  limb(Region.shorts, "hips", "spine", 0.14);
-  limb(Region.shirtFront, "spine", "neck", 0.14);
-  limb(Region.skin, "neck", "head", 0.055);
-  for (const s of ["L", "R"]) {
-    limb(Region.skin, `arm${s}`, `fore${s}`, 0.047);
-    limb(Region.skin, `fore${s}`, `hand${s}`, 0.038);
-    limb(Region.shorts, `thigh${s}`, `shin${s}`, 0.078);
-    limb(Region.sock, `shin${s}`, `foot${s}`, 0.052);
-    limb(Region.boot, `foot${s}`, `toe${s}`, 0.045);
+  neck(c);
+  shirt(c);
+  sleeves(c);
+  arms(c);
+  hands(c);
+  shorts(c);
+  legs(c);
+  socks(c);
+  boots(c);
+  const made = c.m.build();
+  seams(made.mesh.vertices);
+  return made;
+}
+
+/** Front and back of the shirt are two sheets: one normal where they meet. */
+function seams(v: Float32Array): void {
+  const at = new Map<string, number[]>();
+  for (let o = 0; o < v.length; o += 8) {
+    const region = Math.floor(v[o + 6]! / 8);
+    if (region !== Region.shirtFront && region !== Region.shirtBack) continue;
+    const key = `${v[o]!.toFixed(4)},${v[o + 1]!.toFixed(4)},${v[o + 2]!.toFixed(4)}`;
+    const same = at.get(key);
+    if (same) same.push(o);
+    else at.set(key, [o]);
   }
-  return m.build();
+  for (const same of at.values()) {
+    if (same.length < 2) continue;
+    const n = [3, 4, 5].map((i) => same.reduce((sum, o) => sum + v[o + i]!, 0));
+    const l = Math.hypot(...n) || 1;
+    for (const o of same) for (let i = 0; i < 3; i++) v[o + 3 + i] = n[i]! / l;
+  }
 }

@@ -2,6 +2,8 @@
 import { AVERAGE, type Build, type Face, PLAIN_FACE, restPose } from "@vektor/people";
 import type { Rgb } from "@vektor/engine";
 import { linear } from "../../colour";
+import { restFace } from "./express";
+import { traits } from "./head";
 
 /** Bodies are moulded at this height and scaled. */
 export const HEIGHT = 1.8;
@@ -210,6 +212,7 @@ export function personOf(
       wide: swing(14) * 0.8 + (dark ? 0.7 : -0.2),
       cheeks: swing(15) * 0.8 - 0.3,
       lips: swing(16) * 0.7 + (dark ? 1 : -0.1),
+      ...traits(seed),
     },
     // Tall people have no larger heads.
     head: 1 - 0.45 * (height / HEIGHT - 1) + 0.02 * swing(17),
@@ -224,5 +227,8 @@ export function personOf(
 }
 
 /** Bones of somebody as moulded, before `scale`. */
-export const boneRest = (kind: number, head: number): Float32Array =>
-  restPose({ ...AVERAGE, height: HEIGHT, head, ...KINDS[kind]!.build });
+export const boneRest = (kind: number, head: number): Float32Array => {
+  const rest = restPose({ ...AVERAGE, height: HEIGHT, head, ...KINDS[kind]!.build });
+  restFace(rest, head);
+  return rest;
+};
