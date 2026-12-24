@@ -55,7 +55,7 @@ const near = (shape: number, to: number, tints: readonly Rgb[] = CLOTHES): Crowd
 const parked = (thing: CrowdThing): CrowdThing => ({ levels: thing.levels, tints: thing.tints });
 
 export const BUS: Rgb = [0.72, 0.12, 0.09];
-export const TRAM: Rgb = [0.93, 0.79, 0.3];
+export const TRAM: Rgb = [0.78, 0.7, 0.5];
 
 const KINDS = {
   hatch: car(Shape.hatch),

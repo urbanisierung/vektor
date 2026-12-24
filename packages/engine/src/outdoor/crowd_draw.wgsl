@@ -99,7 +99,8 @@ fn vs_lamp(v: Vertex, i: Instance) -> Varying {
 }
 
 fn lamps_on() -> f32 {
-  return 1.0 - smoothstep(-0.02, 0.12, day.sun_direction.y * day.sun_on);
+  // The moon is a sun, too: whoever has one says when lamps burn.
+  return max(g.lamps, 1.0 - smoothstep(-0.02, 0.12, day.sun_direction.y * day.sun_on));
 }
 fn noise3(p: vec3f) -> f32 {
   return noise(p.xz + p.y * vec2f(0.71, 1.37));

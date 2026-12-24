@@ -62,7 +62,7 @@ export const sliceAt = (hour: number): number =>
   hour >= 6 && hour < 9 ? 0 : hour >= 9 && hour < 16 ? 1 : hour >= 16 && hour < 20 ? 2 : 3;
 
 export function createTraffic(
-  { engine, city, still }: Setup,
+  { engine, city, still, params }: Setup,
   sky: Sky,
 ): Part & { settle(): Promise<void> } {
   const crowd = engine.addCrowd({
@@ -117,8 +117,16 @@ export function createTraffic(
         stale.add(road.chunk);
       }
   };
+  /** `?jam=1`: every road as full as it gets, to look at. */
+  const jam = Number(params.get("jam") ?? 0);
   const readTraffic = (): void => {
     const { words, floats } = city.traffic();
+    if (jam > 0)
+      for (let at = 0; at < words.length; at += Traffic.words) {
+        floats.fill(700 * jam, at + Traffic.flowF, at + Traffic.flowF + 8);
+        words.fill(0x0a0a0a0a, at + Traffic.speeds, at + Traffic.speeds + 2);
+        floats.fill(6000 * jam, at + Traffic.footF, at + Traffic.cyclesF + 1);
+      }
     for (let at = 0; at < words.length; at += Traffic.words) {
       const road = roads.get(words[at]!);
       if (road && follow(road.state, road.spine.kind, words, floats, at, slice))
