@@ -108,8 +108,8 @@ export const Flag = {
   sprints: 4,
   leaves: 8,
   keeper: 16,
-  jockeys: 32,
-  shields: 64,
+  jockeys: 128,
+  shields: 256,
 } as const;
 export const NONE = 255;
 
@@ -261,13 +261,6 @@ export const CueKind = {
   tackle: 7,
   /** `seat`: the team that takes the restart. (`Phase`) */
   phase: 8,
-  /** A body in the way of a kick. (speed) */
-  block: 16,
-  /** Shoulder to shoulder, or brought down. (speed) */
-  bump: 17,
-  /** `Trick` */
-  trick: 18,
-  slide: 19,
   /** `seat`: the team that has the ball next. (1 short, 2 double, 3 long: the end) */
   whistle: 9,
   /** `seat`: who did it. (how bad, 0..1) */
@@ -279,6 +272,13 @@ export const CueKind = {
   advantage: 13,
   /** `seat`: the place in the eleven. (index in the squad of who comes) */
   substitute: 14,
+  /** A body in the way of a kick. (speed) */
+  block: 15,
+  /** Shoulder to shoulder, or brought down. (speed) */
+  bump: 16,
+  /** `Trick` */
+  trick: 17,
+  slide: 18,
 } as const;
 
 /** Players of a squad, floats per player and per team. See crates/football/src/team.rs. */
@@ -326,7 +326,7 @@ export const TEAM_FLOATS = PLAN_FLOATS + SQUAD * SKILLS.length;
 
 export type Side = "none" | "home" | "away";
 const SIDES: readonly Side[] = ["none", "home", "away"];
-/** For `sim.solo(0, skill, options(...))`. Minutes a half in real time; which team each pad leads; `Grass`; `Help`; `ends`: see `Ends`; `drill`: 0 a match, else see `Drill`. */
+/** For `sim.solo(0, skill, options(...))`. Minutes a half in real time; which team each pad leads; `ends`: see `Ends`; `drill`: 0 a match, else see `Drill`; `grass`: `Grass`; `help`: `Help`. */
 export const options = (
   minutes: number,
   skill: number,
@@ -343,8 +343,8 @@ export const options = (
   (SIDES.indexOf(pad2) << 10) |
   (ends << 12) |
   (drill << 14) |
-  (help << 17) |
-  (grass << 19);
+  (grass << 17) |
+  (help << 19);
 /** Training. A success counts as a goal of the home team. */
 export const Drill = {
   none: 0,
@@ -369,14 +369,14 @@ export interface Board {
   second(controls: Readonly<Controls>): void;
   /** Which team a pad (0 or 1) leads from now on. */
   seat(pad: number, side: Side): void;
-  /** How much a pad helps, see `Help`. */
-  help(pad: number, help: number): void;
   /** At the next dead ball `shirt` of the squad comes for the one at `place` (0..11) of the eleven; five in a match. */
   substitute(team: number, place: number, shirt: number): void;
   /** Changes one share of the plan during the match, 0..1; `formation`: its index. */
   plan(team: number, what: keyof TeamPlan, value: number): void;
   /** Ends a celebration or a pause, takes a restart at once. */
   goOn(): void;
+  /** How much a pad helps, see `Help`. */
+  help(pad: number, help: number): void;
 }
 const PLAN: readonly (keyof TeamPlan)[] = ["formation", "pressing", "width", "direct", "line"];
 export function openBoard(sim: Sim): Board {
@@ -402,10 +402,10 @@ export function openBoard(sim: Sim): Board {
       x.command(0, packed[0]!, packed[1]!);
     },
     seat: (pad, side) => x.command(1, pad, SIDES.indexOf(side)),
-    help: (pad, help) => x.command(16, pad, help),
     substitute: (team, place, shirt) => x.command(2, team * 11 + place, shirt),
     plan: (team, what, value) =>
       x.command(3, team | (PLAN.indexOf(what) << 8), Math.round(value * 1000)),
     goOn: () => x.command(4, 0, 0),
+    help: (pad, help) => x.command(16, pad, help),
   };
 }
