@@ -23,8 +23,8 @@ import type { Selection } from "./ports";
 import { between } from "./strokes";
 import { createTag } from "./tag";
 import { createThings, type House, type Way } from "./things";
-import { createTools, type RoadWay, type Tool, type ZoneWay } from "./tools";
-import { type Palette, ramp, View, viewOfTool } from "./views";
+import { createTools, type RoadWay, type ShowModel, type Tool, type ZoneWay } from "./tools";
+import { floods, type Palette, ramp, View, viewOfTool } from "./views";
 
 export type { RoadWay, Tool, ZoneWay } from "./tools";
 
@@ -44,6 +44,8 @@ export interface Hands extends Part {
   view: number;
   readonly shown: number;
   palette: Palette;
+  /** For the part that has the models of `ITEMS`: called with where one would stand, by the frame. */
+  model: ShowModel | null;
   selection: Selection | null;
   /** Pans when the mouse rests at the edge of the window. */
   edges: boolean;
@@ -142,6 +144,8 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let fresh = 0;
   let zones = -1;
   let painted = "";
+  /** Land that the view of floods was made for. */
+  let flooded = -1;
   let posed = false;
   /** Something to say for a moment, seconds. */
   let [notice, told] = ["", 0];
@@ -495,7 +499,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       const { field } = ghost;
       const known = wanted >= 0;
       if (known) {
-        field.values.set(city.view(wanted));
+        if (wanted !== View.flood) field.values.set(city.view(wanted));
+        else if (flooded !== city.stats[Stat.land])
+          floods((level) => city.flood(level), field.values);
+        flooded = wanted === View.flood ? city.stats[Stat.land]! : -1;
         field.ramp.set(ramp(wanted, hands.palette));
         field.changed();
       }
@@ -568,6 +575,12 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     set level(level) {
       tools.level = level;
       stale = true;
+    },
+    get model() {
+      return tools.model;
+    },
+    set model(model) {
+      tools.model = model;
     },
     get brush() {
       return tools.brush;
@@ -647,7 +660,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
           }
         }
       }
-      if (looking || !(hover || tools.waiting)) ghost.hide();
+      if (looking || !(hover || tools.waiting)) {
+        ghost.hide();
+        tools.leave();
+      }
       mark();
       told -= dt;
       if (told > 0) tag.show(px + 16, py + 18, "", notice, true, false);

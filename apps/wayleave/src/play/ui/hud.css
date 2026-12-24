@@ -638,3 +638,25 @@
     white-space: nowrap;
   }
 }
+
+#hud .legend ol {
+  display: flex;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+#hud .legend li {
+  flex: 1;
+  font-size: 14px;
+}
+#hud .legend li:last-child {
+  text-align: right;
+}
+#hud .legend i {
+  display: block;
+  height: 14px;
+}
+#hud .legend p {
+  margin: 0;
+  font-size: 14px;
+}

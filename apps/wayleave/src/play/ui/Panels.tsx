@@ -1,11 +1,12 @@
 /** The city's budget and curves, and the data views. Neither stops the game. */
 import { useSignals } from "@cascivo/react";
 import { short, signed } from "../format";
-import { DATA_VIEWS } from "../views";
+import { paletteOf } from "../apply";
+import { DATA_VIEWS, legend, VIEWS } from "../views";
 import { Chart } from "./Chart";
 import { taxesLocked } from "../scenario/read";
 import { Goals } from "./Tale";
-import { type Actions, history, numbers, panel, tale, taxes, view } from "./store";
+import { type Actions, history, numbers, panel, tale, taxes, settings, view } from "./store";
 
 const ZONES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 
@@ -69,10 +70,18 @@ function ViewsPanel({ act }: { act: Actions }) {
     <aside className="panel sheet side" aria-label="Data views">
       <Head title="Data views" act={act} />
       {on >= 0 && (
-        <p className="legend">
-          <b>{DATA_VIEWS[on]![0]}</b>: {DATA_VIEWS[on]![1][0]} <i aria-hidden="true">→</i>{" "}
-          {DATA_VIEWS[on]![1][1]}
-        </p>
+        <div className="legend">
+          <b>{VIEWS[on]!.name}</b>
+          <ol>
+            {legend(on, paletteOf(settings.value)).map(({ color, label }) => (
+              <li key={color}>
+                <i style={{ background: color }} />
+                {label}
+              </li>
+            ))}
+          </ol>
+          <p>{VIEWS[on]!.about}</p>
+        </div>
       )}
       <div className="views" role="group" aria-label="View">
         <button type="button" aria-pressed={on < 0} onClick={() => act.view(-1)}>

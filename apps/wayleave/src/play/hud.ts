@@ -65,7 +65,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const sound = createSound();
   show.settings.value = loadSettings();
-  apply(show.settings.value, sound, voices, root);
+  apply(show.settings.value, sound, voices, root, hands, camera);
   heard(city, sound.play);
   let picture: string | undefined;
   let month = -1;
@@ -213,7 +213,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     settings(next) {
       show.settings.value = next;
       saveSettings(next);
-      apply(next, sound, voices, root);
+      apply(next, sound, voices, root, hands, camera);
     },
     pick(tool) {
       const locks = show.tale.value?.locks;

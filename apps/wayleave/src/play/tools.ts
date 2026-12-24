@@ -55,6 +55,12 @@ export type Tool =
 export type RoadWay = "straight" | "curve" | "free" | "grid";
 export type ZoneWay = "brush" | "road" | "box";
 
+/** Shows the model of an item where it would stand; without a site it goes away. */
+export type ShowModel = (
+  item: number,
+  site: { at: Point; back: Point; fits: boolean } | null,
+) => void;
+
 /** A road whose ends lie nearer than this is a tap. */
 const TAP = 8;
 /** What costs more to build is only taken away after a second word. */
@@ -89,6 +95,7 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
   let agreed = false;
   let at: Point = [0, 0];
   let doomed: House | Way | null = null;
+  let modelled = false;
   let stops: Point[] = [];
   /** Metres along streets by item, 0: as far as roads go. */
   let reaches: number[] | null = null;
@@ -107,6 +114,8 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
     cost: 0,
     /** Beside cost and reason: length, size. */
     note: "",
+    /** Set by whoever has the models; null: a plate must do. */
+    model: null as ShowModel | null,
     /** Deeds of the sim that the last gesture made. */
     deeds: 0,
     /** Roads snap to nothing. */
@@ -207,11 +216,17 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
     }
   };
 
+  /** The pointer has gone: so does the model. */
+  const leave = (): void => {
+    if (modelled) state.model?.(0, null);
+    modelled = false;
+  };
   const clear = (): void => {
     state.fault = Fault.none;
     state.cost = 0;
     state.note = "";
     doomed = null;
+    leave();
     plan.begin();
   };
   /** What a command that makes roads would do: also shown when it can't be done. */
@@ -302,12 +317,16 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
         }
         break;
       case "place":
-        if (fault) plan.disc(wish.at, 10, BAD);
-        else {
+        modelled = state.model !== null;
+        if (fault) {
+          plan.disc(wish.at, 10, BAD);
+          state.model?.(wish.item, { at: wish.at, back: [0, 1], fits: false });
+        } else {
           const [x, z] = [f[Site.xF]!, f[Site.xF + 1]!];
           const [bx, bz] = [f[Site.backF]!, f[Site.backF + 1]!];
           const halves: Point = [(w[Site.wide]! * PLOT) / 2, (w[Site.deep]! * PLOT) / 2];
           plan.plate([x, z], [-bz, bx], halves, GOOD);
+          state.model?.(wish.item, { at: [x, z], back: [bx, bz], fits: true });
           const reach = reachOf(wish.item);
           // To the street that it stands at, then along streets.
           const door: Point = [x - bx * halves[1], z - bz * halves[1]];
@@ -444,6 +463,7 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
 
   return Object.assign(state, {
     show,
+    leave,
     act,
     reset,
     pick(tool: Tool): void {

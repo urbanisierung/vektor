@@ -205,3 +205,16 @@ test("what stands in the way of a road is shown in red", () => {
   tools.show();
   expect(plan.house.mock.calls.length > 0 || tools.fault !== Fault.none).toBe(true);
 });
+
+test("the model of an item follows the hand, and goes with the tool", () => {
+  const { tools } = make();
+  tools.pick({ do: "road", kind: 1 });
+  drag(tools, [-1500, -200], [-1100, -200]);
+  tools.model = vi.fn();
+  tools.pick({ do: "place", item: 3 });
+  tools.move([-1300, -170]);
+  tools.show();
+  expect(tools.model).toHaveBeenLastCalledWith(3, expect.objectContaining({ fits: true }));
+  tools.pick({ do: "look" });
+  expect(tools.model).toHaveBeenLastCalledWith(0, null);
+});
