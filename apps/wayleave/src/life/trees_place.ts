@@ -11,9 +11,28 @@ import {
   WORLD,
 } from "@vektor/wayleave-wasm";
 import { TREE, Tree } from "../city/order";
+import { MID_FOOT, TALL } from "./trees_shapes";
 
-/** Order of the things of the crowd in `trees.ts`. */
-export const Thing = { wood: 0, filler: 1, lone: 2, pine: 3, pineFiller: 4 } as const;
+/** Kinds of broad-leaved tree; each has its own colours through the year. */
+export const Kind = { oak: 0, maple: 1, lime: 2, birch: 3, poplar: 4, fruit: 5 } as const;
+
+/**
+ * Order of the things of the crowd in `trees.ts`. The first six stand alone and are numbered as `Kind`; a
+ * wood's trees either carry it far off, or fill it near by.
+ */
+export const Thing = {
+  ...Kind,
+  bush: 6,
+  pine: 7,
+  woodOak: 8,
+  woodLime: 9,
+  woodBirch: 10,
+  fillOak: 11,
+  fillLime: 12,
+  fillBirch: 13,
+  woodPine: 14,
+  fillPine: 15,
+} as const;
 
 /** Side of a patch, metres, and how many a side of the world. */
 export const PATCH = 512;
@@ -25,8 +44,6 @@ export interface Ground {
   height(x: number, z: number): number;
 }
 
-/** Of a tree of size 1, metres. */
-const TALL = 10.5;
 const CELL = 2;
 const SIDE = PATCH / CELL;
 /** Bits of the mask. */
@@ -108,6 +125,31 @@ function rect(
   }
 }
 
+/** Which kinds, and the share of each up to that one. */
+type Mix = readonly (readonly [number, number])[];
+const GARDEN: Mix = [
+  [Thing.oak, 0.2],
+  [Thing.lime, 0.4],
+  [Thing.birch, 0.62],
+  [Thing.maple, 0.76],
+  [Thing.fruit, 0.97],
+  [Thing.poplar, 1],
+];
+const AVENUE: Mix = [
+  [Thing.lime, 0.55],
+  [Thing.maple, 0.8],
+  [Thing.oak, 0.9],
+  [Thing.poplar, 1],
+];
+const MEADOW: Mix = [
+  [Thing.oak, 0.45],
+  [Thing.lime, 0.62],
+  [Thing.birch, 0.8],
+  [Thing.maple, 0.88],
+  [Thing.poplar, 1],
+];
+const pick = (u: number, mix: Mix): number => (mix.find(([, upto]) => u < upto) ?? mix[0]!)[0];
+
 /**
  * The crowd's records of one patch. `roads`: all of them; `buildings`: of the patch and the chunks around it.
  * `given`: trees the town asks for, `TREE` numbers each. `lean`: fewer and larger.
@@ -183,14 +225,30 @@ export function growPatch(
   for (let at = 0; at < given.length; at += TREE) {
     const [x, y, z, kind, tall, turn] = given.subarray(at, at + TREE);
     if (x! < x0 || z! < z0 || x! >= x0 + PATCH || z! >= z0 + PATCH) continue;
-    values.push(x!, y! - 0.1, z!, turn!, turn! * Math.PI * 14, tall! / TALL, 0, 0);
-    things.push(kind === Tree.conifer ? Thing.pine : Thing.lone);
+    const u = hash(Math.round(x! * 8), Math.round(z! * 8), 17);
+    let thing: number;
+    if (kind === Tree.conifer) thing = Thing.pine;
+    else if (kind === Tree.fruit) thing = Thing.fruit;
+    else if (kind === Tree.bush) thing = Thing.bush;
+    else if (kind === Tree.court)
+      thing = u < 0.5 ? Thing.lime : u < 0.75 ? Thing.maple : Thing.birch;
+    else thing = pick(u, GARDEN);
+    let size = tall! / TALL;
+    let foot = y! - 0.1;
+    if (thing === Thing.bush) {
+      size = tall! / (TALL - MID_FOOT);
+      foot -= MID_FOOT * size;
+    }
+    values.push(x!, foot, z!, turn!, turn! * Math.PI * 14, size, 0, 0);
+    things.push(thing);
   }
 
   // Avenue trees: both sides, evenly.
   const apart = lean ? 20 : 13;
   for (const line of avenues) {
     let next = apart / 2;
+    // One kind along a whole street.
+    const kind = pick(hash(Math.round(line[0]!), Math.round(line[1]!), 27), AVENUE);
     for (let k = 2; k < line.length; k += 2) {
       const [ax, az, bx, bz] = [line[k - 2]!, line[k - 1]!, line[k]!, line[k + 1]!];
       const length = Math.hypot(bx - ax, bz - az);
@@ -200,8 +258,8 @@ export function growPatch(
         for (const side of [-10.4, 10.4]) {
           const x = ax + dx * next - dz * side;
           const z = az + dz * next + dx * side;
-          const size = 0.72 + 0.14 * hash(Math.round(x), Math.round(z), 26);
-          plant(x, z, Thing.lone, size, ROAD);
+          const size = 0.78 + 0.3 * hash(Math.round(x), Math.round(z), 26);
+          plant(x, z, kind, size, ROAD);
         }
       }
       next -= length;
@@ -210,7 +268,7 @@ export function growPatch(
 
   // Woods: a jittered grid of the world, its edge made ragged by looking up the cover off the spot.
   const step = lean ? 11 : 8.5;
-  const swell = lean ? 1.3 : 1.05;
+  const swell = lean ? 1.2 : 1.05;
   for (let j = Math.ceil(z0 / step); j * step < z0 + PATCH; j++) {
     for (let i = Math.ceil(x0 / step); i * step < x0 + PATCH; i++) {
       const x = (i + 0.85 * (hash(i, j, 8) - 0.5)) * step;
@@ -225,14 +283,15 @@ export function growPatch(
         +(coverAt(cover, u, v + 18) === Area.wood);
       // Stands of conifers, a few of them among the others, too.
       const pine = hash(i, j, 14) < (noise(x, z, 230, 33) > 0.64 ? 0.85 : 0.04);
-      const core = hash(i, j, 15) < 0.4;
+      const core = hash(i, j, 15) < 0.55;
+      // Stands of one kind, mixed at their edges.
+      const which = noise(x, z, 140, 37) + 0.5 * (hash(i, j, 16) - 0.5);
+      const leafy = which < 0.54 ? 0 : which < 0.74 ? 1 : 2;
       const thing = pine
         ? core
-          ? Thing.pine
-          : Thing.pineFiller
-        : core
-          ? Thing.wood
-          : Thing.filler;
+          ? Thing.woodPine
+          : Thing.fillPine
+        : (core ? Thing.woodOak : Thing.fillOak) + leafy;
       // Whole stands grow taller than others.
       const size = swell * (0.75 + 0.5 * hash(i, j, 7) + 0.45 * noise(x, z, 90, 34));
       if (here === Area.wood) {
@@ -242,7 +301,8 @@ export function growPatch(
         plant(x, z, thing, around < 4 ? size * 0.75 : size, LOT | VERGE);
       } else if (here === Area.grass && around > 0 && hash(i, j, 11) < 0.16) {
         // Young growth before the edge.
-        plant(x, z, Thing.lone, 0.3 + 0.3 * hash(i, j, 12), LOT | VERGE);
+        const young = hash(i, j, 13) < 0.5 ? Thing.birch : Thing.oak;
+        plant(x, z, young, 0.3 + 0.3 * hash(i, j, 12), LOT | VERGE);
       }
     }
   }
@@ -263,7 +323,8 @@ export function growPatch(
         const pz = z + Math.sin(a) * r;
         if (coverAt(cover, px, pz) !== Area.grass) continue;
         const size = count === 1 ? 0.8 + 0.6 * hash(i, j, 48) : 0.5 + 0.55 * hash(i + k, j, 48);
-        plant(px, pz, Thing.lone, size, LOT | VERGE);
+        const kind = pick(hash(i, j, 49), MEADOW);
+        plant(px, pz, kind, size, LOT | VERGE);
       }
     }
   }
@@ -291,30 +352,82 @@ export function versionOf(versions: Uint32Array, id: number): number {
 
 type Colour = readonly [number, number, number];
 
-/** Leaves of eight kinds of tree at days of the year (0 is the first of April), sRGB. */
-const YEAR: readonly (readonly [number, readonly Colour[]])[] = [
-  [0, rows(0x6d6a48, 0x74704e, 0x5f6340, 0x7a7452, 0x676548, 0x6f7a45, 0x5b5e44, 0x777050)],
-  [30, rows(0x6f9a2c, 0x84ab36, 0x5c8a2a, 0x93b23e, 0x749f30, 0x66942f, 0x50782c, 0x88a93a)],
-  [80, rows(0x45701f, 0x527c24, 0x38621f, 0x5d8229, 0x486f24, 0x40691e, 0x33571f, 0x54782a)],
-  [150, rows(0x456220, 0x556e24, 0x375620, 0x66762a, 0x485f24, 0x435c1f, 0x324e20, 0x5c6c2a)],
-  [195, rows(0xb08a20, 0xc4761c, 0x586a24, 0xd0a428, 0xa8481c, 0x8c7a26, 0x44582a, 0xb86420)],
-  [225, rows(0x8a5a22, 0x9c5a1e, 0x6e5a2a, 0xb07e24, 0x7c3818, 0x7a5a28, 0x4e4c2c, 0x8e4e20)],
-  [262, rows(0x5c4f43, 0x635649, 0x54483c, 0x6a5b4a, 0x58453a, 0x605246, 0x4b4638, 0x665240)],
-  [345, rows(0x5c4f43, 0x635649, 0x54483c, 0x6a5b4a, 0x58453a, 0x605246, 0x4b4638, 0x665240)],
-  [360, rows(0x6d6a48, 0x74704e, 0x5f6340, 0x7a7452, 0x676548, 0x6f7a45, 0x5b5e44, 0x777050)],
+/** Days of the year (0 is the first of April) at which the colours below are given. */
+const DAYS = [0, 30, 80, 150, 195, 225, 262, 345, 360];
+
+/** Bare twigs, and the first green. */
+const BARE = rows(0x5c4f43, 0x635649, 0x54483c, 0x6a5b4a);
+const BUD = rows(0x6a6a46, 0x72704c, 0x5c6040, 0x747250);
+
+/** Spring, early summer, late summer, mid October, mid November of one kind, sRGB. */
+function year(...five: number[][]): Colour[][] {
+  const [a, b, c, d, e] = five.map((f) => rows(...f));
+  return [BUD, a!, b!, c!, d!, e!, BARE, BARE, BUD];
+}
+
+/** In the order of `Kind`; four trees of each kind differ. */
+const YEAR: readonly Colour[][][] = [
+  // Oak: dull green long into the year, then ochre and brown.
+  year(
+    [0x6c8034, 0x7a8a3a, 0x5e7430, 0x748038],
+    [0x46592a, 0x50622c, 0x3c5028, 0x566430],
+    [0x46552a, 0x525e2c, 0x3c4a27, 0x586030],
+    [0x78602c, 0x5a5e2c, 0x6a4e28, 0x50582a],
+    [0x6c4c28, 0x7a582a, 0x5c4428, 0x665630],
+  ),
+  // Maple: some of them red.
+  year(
+    [0x74903a, 0x809a3e, 0x668434, 0x7c8c3c],
+    [0x4a6030, 0x566c34, 0x40562c, 0x5e6e36],
+    [0x4a5c2e, 0x586832, 0x3f522a, 0x62682e],
+    [0x8e4628, 0x9c7a2e, 0x626a2e, 0x55622c],
+    [0x7a3c24, 0x8a5c28, 0x6e5a2c, 0x80482a],
+  ),
+  // Lime: green turning dull yellow.
+  year(
+    [0x7c9438, 0x86a03e, 0x6e8a34, 0x80943c],
+    [0x536a2c, 0x5e7430, 0x485e2a, 0x667634],
+    [0x536630, 0x606e32, 0x485a2a, 0x6a7234],
+    [0x8c8434, 0x6e7432, 0xa08c34, 0x5e6a30],
+    [0x8a7430, 0x7a6a30, 0x947a2e, 0x6c6432],
+  ),
+  // Birch: light green, then yellow.
+  year(
+    [0x88a044, 0x90a848, 0x7a943e, 0x8c9c48],
+    [0x607438, 0x6a7e3c, 0x566a34, 0x728040],
+    [0x647238, 0x6e783a, 0x586632, 0x767c3c],
+    [0xbc9c30, 0x96903a, 0xaa8c2e, 0x6e7a38],
+    [0x9a7c2e, 0x8a6e30, 0xa48430, 0x766a34],
+  ),
+  // Poplar.
+  year(
+    [0x7a9240, 0x849a44, 0x6c863a, 0x808e42],
+    [0x54682e, 0x5e7232, 0x4a5e2a, 0x667436],
+    [0x586630, 0x626e34, 0x4c5a2c, 0x6c7236],
+    [0xaa9634, 0x848434, 0xb49c36, 0x687234],
+    [0x8e782e, 0x7a6c30, 0x9a8030, 0x6a6030],
+  ),
+  // Fruit trees.
+  year(
+    [0x809048, 0x8c9650, 0x728a40, 0x969e62],
+    [0x546a32, 0x607436, 0x4a602e, 0x687438],
+    [0x586434, 0x666c36, 0x4e5a30, 0x70703a],
+    [0x7e7434, 0x666a32, 0x8c6830, 0x58622e],
+    [0x76602e, 0x6a5a30, 0x80582a, 0x625a32],
+  ),
 ];
 
 function rows(...colours: number[]): Colour[] {
   return colours.map((c) => [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
 }
 
-export function leafTints(yearDay: number): Colour[] {
+export function leafTints(yearDay: number, kind: number = Kind.oak): Colour[] {
   const next = Math.max(
     1,
-    YEAR.findIndex(([day]) => day >= yearDay),
+    DAYS.findIndex((day) => day >= yearDay),
   );
-  const [from, a] = YEAR[next - 1]!;
-  const [to, b] = YEAR[next]!;
+  const [from, to] = [DAYS[next - 1]!, DAYS[next]!];
+  const [a, b] = [YEAR[kind]![next - 1]!, YEAR[kind]![next]!];
   const t = Math.min(1, Math.max(0, (yearDay - from) / (to - from)));
   return a.map((c, i) => [
     c[0] + (b[i]![0] - c[0]) * t,
