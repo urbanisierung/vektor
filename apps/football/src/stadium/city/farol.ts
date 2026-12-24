@@ -158,10 +158,10 @@ function statue(kit: Kit, x: number, z: number): void {
         into: rect(x + sx * 5, z + sz * 5, 3.6, 3.6),
       });
   stone.box([x, 73, z], [16, 4, 16]);
-  stone.walls(rect(x, z, 7, 6), { from: 75, to: 96, into: rect(x, z, 4.6, 4) });
-  stone.box([x, 92, z], [2.6, 2.4, 24]);
-  stone.walls(circle(x, z, 2, 8), { from: 96, to: 100.5, into: circle(x, z, 1.4, 8) });
-  kit.of(RED).lamp([x, 102, z], 0.6);
+  stone.walls(rect(x, z, 11, 8), { from: 75, to: 98, into: rect(x, z, 6, 5) });
+  stone.box([x, 93, z], [3.6, 3.4, 30]);
+  stone.walls(circle(x, z, 2.8, 8), { from: 98, to: 104, into: circle(x, z, 2, 8) });
+  kit.of(RED).lamp([x, 105.5, z], 0.6);
 }
 
 /** White with a red band, a gallery and a lamp that turns nowhere but burns. */

@@ -268,7 +268,7 @@ export const bogaz: City = {
     for (let i = 0; i < (kit.lean ? 3 : 8); i++)
       ship(kit, [110, 110 + i * 24], Math.PI / 2, 13, CARS[i % 2 ? 0 : 2]!, CREAM);
     terrace(kit, rand, [536, 460], [536, -360], 12, HOUSE, kit.lean ? 0 : 1);
-    for (let i = 0; i < (kit.lean ? 6 : 40); i++) {
+    for (let i = 0; i < (kit.lean ? 2 : 40); i++) {
       const [x, z] = [between(rand, 560, 760), between(rand, -520, 300)];
       tree(
         kit,

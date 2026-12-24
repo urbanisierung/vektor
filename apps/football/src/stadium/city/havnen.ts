@@ -194,7 +194,7 @@ export const havnen: City = {
         dry(SHORE)(x, z, r) &&
         !(x < 90 && z > -288 - r && z < -202 + r) &&
         !(x > 62 - r && x < 100 && Math.abs(z) < 440) &&
-        x < SHORE &&
+        !(x > SHORE && x < SHORE + 100 && z < -170) &&
         !(Math.abs(x + 105) < 46 + r && Math.abs(z + 370) < 24 + r),
       style: (x, z, pick) =>
         Math.hypot(x, z) > 430 && pick() < 0.35 ? BLOCKS : pick() < 0.55 ? BRIGHT : ALONG,

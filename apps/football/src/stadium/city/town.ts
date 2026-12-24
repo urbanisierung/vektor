@@ -489,7 +489,7 @@ export function town(kit: Kit, plan: Town): void {
   } = plan;
   const near = kit.lean ? 0 : (plan.near ?? 320);
   const mid = kit.lean ? 300 : (plan.mid ?? 600);
-  const far = (plan.far ?? 1250) * (kit.lean ? 0.8 : 1);
+  const far = kit.lean ? Math.min(plan.far ?? 1250, 1150) * 0.8 : (plan.far ?? 1250);
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const turn = (u: number, v: number): P2 => [u * c - v * s, u * s + v * c];
   const [pw, pd] = [bw + street, bd + street];
