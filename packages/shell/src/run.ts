@@ -19,6 +19,7 @@ const TICK = 1 / TICK_HZ;
 const MAX_FRAME = 0.1;
 /** A phone whose display shows more than 100 frames a second draws half of them: more only makes it warm. */
 const PHONE_FRAME = 1000 / 60 - 3;
+const FAST_BEAT = 10;
 
 /** What a game sees each frame, after `sim.view()`. Reused: do not keep it. */
 export interface GameFrame {
@@ -82,6 +83,8 @@ export interface GameOptions {
   views: Readonly<Record<string, Pose>>;
   /** The player's choice of quality, null for the default. */
   tier(): Tier | null;
+  /** What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. */
+  phone?: Partial<Quality>;
   /** `still`: no menu, no sound. */
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
@@ -93,9 +96,10 @@ export interface GameOptions {
 }
 
 /** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
-function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Quality> {
-  const quality: Partial<Quality> = {};
-  const tier = (params.get("tier") as Tier | null) ?? chosen;
+function qualityFrom(params: URLSearchParams, setup: GameOptions): Partial<Quality> {
+  const tier = (params.get("tier") as Tier | null) ?? setup.tier();
+  const quality: Partial<Quality> =
+    isPhone() && (tier ?? "phone") === "phone" ? { ...setup.phone } : {};
   if (tier) quality.tier = tier;
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
@@ -104,7 +108,7 @@ function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Qual
       quality[name] = false;
   }
   // Shadow maps are the largest that the engine makes by itself.
-  if (loadsLess()) quality.shadowSize = 1024;
+  if (loadsLess()) quality.shadowSize = Math.min(quality.shadowSize ?? 1024, 1024);
   return quality;
 }
 
@@ -167,16 +171,24 @@ export const simOf = (source: SimSource): Promise<Sim> =>
         source.prepareWorker && memoryFromWorker(source.prepareWorker),
       );
 
+/** The game's own menu and display stay out of a speed test. */
+function hideMenu(): void {
+  const style = document.createElement("style");
+  style.textContent = "#hud { display: none !important }";
+  document.head.append(style);
+}
+
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
+  if (params.has("bench")) (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,
-      quality: qualityFrom(params, setup.tier()),
+      quality: qualityFrom(params, setup),
       onLost: onGpuLost(() => parts?.save?.()),
     }),
     simOf(setup),
@@ -208,6 +220,12 @@ async function start(setup: GameSetup): Promise<void> {
   }
 
   addEventListener("resize", fit);
+  // Games without a flight of their own are measured at their views.
+  const tour =
+    params.has("bench") && !made.bench
+      ? (await import("./bench")).createTour(engine, document.title, setup.views)
+      : undefined;
+  if (tour) hideMenu();
   const phone = isPhone();
   readyPhone();
   if (loadsLess()) sayLess();
@@ -216,23 +234,28 @@ async function start(setup: GameSetup): Promise<void> {
       ? null
       : createOnline(sim, session, params.get("server") || setup.socket);
   const scaling =
-    made.bench || params.has("scale") || params.has("fixed")
+    made.bench || tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
           engine.context.quality.renderScale,
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
-  overlay = made.bench;
+  overlay = made.bench ?? tour?.overlay;
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
+  let called = last;
+  let beat = 1000 / 60; // the display's own time between frames
   const loop = (now: number): void => {
-    if (phone && now - last < PHONE_FRAME) return void requestAnimationFrame(loop);
+    beat += (Math.min(now - called, 50) - beat) * 0.05;
+    called = now;
+    if (phone && beat < FAST_BEAT && now - last < PHONE_FRAME)
+      return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
-    if (sim.status & Status.online || !session.paused || online?.joining)
+    if (sim.status & Status.online || !session.paused || tour || online?.joining)
       owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;
@@ -241,6 +264,7 @@ async function start(setup: GameSetup): Promise<void> {
     sim.setControls(controls);
     advance(dt, ticks, owed / TICK);
     online?.pump();
+    tour?.fly();
     engine.render(dt);
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;

@@ -1,5 +1,6 @@
 /** A small moving map, heading up, drawn from the map's cover into one layer of the surface textures. */
 import { Area, COVER_SIDE, HALF } from "@vektor/newyork";
+import { packPicture } from "@vektor/shell";
 
 export const MAP_WIDTH = 256;
 export const MAP_HEIGHT = 192;
@@ -118,12 +119,14 @@ export function halve(from: Uint8Array, width: number, height: number, to: Uint8
 
 /** Writes the map into `layer` of `texture` four times a second. All buffers are made here. */
 export function createMap(queue: GPUQueue, texture: GPUTexture, layer: number, cover: Uint8Array) {
+  const packed = /^etc2/.test(texture.format);
   const skip = Math.max(0, Math.round(Math.log2(FULL / texture.width)));
   const levels = Array.from({ length: LEVELS + skip }, (_, i) => {
     const width = MAP_WIDTH >> i;
     const height = MAP_HEIGHT >> i;
     return {
       pixels: new Uint8Array(width * height * 4),
+      blocks: new Uint8Array(packed ? width * height : 0),
       to: { texture, mipLevel: i - skip, origin: [0, 0, layer] as [number, number, number] },
       layout: { bytesPerRow: width * 4 },
       size: [width, height] as [number, number],
@@ -152,7 +155,14 @@ export function createMap(queue: GPUQueue, texture: GPUTexture, layer: number, c
           const above = levels[i - 1]!;
           halve(above.pixels, above.size[0], above.size[1], level.pixels);
         }
-        if (i >= skip) queue.writeTexture(level.to, level.pixels, level.layout, level.size);
+        if (i < skip) continue;
+        if (packed) packPicture(level.pixels, level.size[0], level.size[1], level.blocks);
+        queue.writeTexture(
+          level.to,
+          packed ? level.blocks : level.pixels,
+          level.layout,
+          level.size,
+        );
       }
     },
   };
