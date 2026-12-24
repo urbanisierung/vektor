@@ -292,9 +292,13 @@ export async function fingers(page) {
       await send("touchMove");
     },
     async up(id) {
+      const point = held.get(id);
       if (!held.delete(id)) return;
-      // A point that is missing from a move is lifted; an end may hold no points and lifts all.
-      await send(held.size > 0 ? "touchMove" : "touchEnd");
+      // An end with a point lifts that finger alone; an end without points lifts all.
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: held.size > 0 ? [point] : [],
+      });
     },
   };
 }

@@ -6,33 +6,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite-plus";
-import { phonePage } from "../../../packages/shell/phone.mjs";
-
-/**
- * Several fingers at once, in CSS pixels. Not `fingers` of phone.mjs: there a finger lifted while
- * another stays down never lifts, as Chrome wants a touchEnd that names it.
- */
-async function fingers(page) {
-  const cdp = await page.context().newCDPSession(page);
-  const held = new Map();
-  const send = (type, touchPoints = [...held.values()]) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-  return {
-    async down(id, x, y) {
-      held.set(id, { id, x, y });
-      await send("touchStart");
-    },
-    async move(id, x, y) {
-      held.set(id, { id, x, y });
-      await send("touchMove");
-    },
-    async up(id) {
-      const point = held.get(id);
-      held.delete(id);
-      await send("touchEnd", held.size > 0 ? [point] : []);
-    },
-  };
-}
+import { fingers, phonePage } from "../../../packages/shell/phone.mjs";
 
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[3] ?? "play");
 mkdirSync(out, { recursive: true });
