@@ -29,9 +29,12 @@ pub mod body {
     pub const MEET_IN: usize = 11;
     pub const MEET_AT: usize = 12;
     pub const BREATH: usize = 15;
-    pub const AIM: usize = 16;
+    pub const STRIDE: usize = 16;
+    pub const LEFT: usize = 17;
+    pub const RIGHT: usize = 19;
+    pub const SWING: usize = 21;
 }
-pub const PLAYER_FLOATS: usize = 20;
+pub const PLAYER_FLOATS: usize = 24;
 /// Offsets into the words.
 pub mod word {
     pub const PHASE: usize = 0;
@@ -67,10 +70,12 @@ pub mod flag {
     pub const GONE: u32 = 1;
     pub const BOOKED: u32 = 2;
     pub const SPRINTS: u32 = 4;
-    pub const JOCKEYS: u32 = 32;
-    pub const SHIELDS: u32 = 64;
     pub const LEAVES: u32 = 8;
     pub const KEEPER: u32 = 16;
+    pub const LEFT_DOWN: u32 = 32;
+    pub const RIGHT_DOWN: u32 = 64;
+    pub const JOCKEYS: u32 = 128;
+    pub const SHIELDS: u32 = 256;
 }
 /// Nobody.
 pub const NONE: u32 = 255;
@@ -132,8 +137,16 @@ impl Host for World {
             let yaw = p.yaw + crate::maths::wrap(q.yaw - p.yaw) * alpha;
             put(slot + body::YAW, &[yaw, since, to_meet]);
             put(slot + body::MEET_AT, &q.meet.at.to_array());
-            put(slot + body::BREATH, &[q.breath]);
-            put(slot + body::AIM, &q.meet.vel.to_array());
+            let turn = q.stride - p.stride;
+            let turn = if turn < 0.0 { turn + 1.0 } else { turn };
+            let stride = p.stride + turn * alpha;
+            let stride = if stride >= 1.0 { stride - 1.0 } else { stride };
+            put(slot + body::BREATH, &[q.breath, stride]);
+            let [l, r] = q.feet;
+            put(
+                slot + body::LEFT,
+                &[l.x, l.z, r.x, r.z, q.swing[0], q.swing[1]],
+            );
             let slot = word::PLAYERS + i * PLAYER_WORDS;
             words[slot + about::ACT] = q.act as u32;
             words[slot + about::VARIANT] = u32::from(q.variant);
@@ -143,10 +156,12 @@ impl Host for World {
                 (q.gone, flag::GONE),
                 (q.booked > 0, flag::BOOKED),
                 (q.sprints, flag::SPRINTS),
-                (q.stance == Stance::Jockey, flag::JOCKEYS),
-                (q.stance == Stance::Shield, flag::SHIELDS),
                 (q.leaves, flag::LEAVES),
                 (i < PLAYERS && b.keeper(i / 11) == i, flag::KEEPER),
+                (q.down[0], flag::LEFT_DOWN),
+                (q.down[1], flag::RIGHT_DOWN),
+                (q.stance == Stance::Jockey, flag::JOCKEYS),
+                (q.stance == Stance::Shield, flag::SHIELDS),
             ]
             .iter()
             .filter(|(on, _)| *on)
@@ -161,7 +176,6 @@ impl Host for World {
         words[word::OWNER] = b.owner.map_or(NONE, u32::from);
         words[word::LAST] = u32::from(b.last);
         words[word::SCORER] = u32::from(b.scorer);
-        words[word::GRASS] = b.grass as u32;
         words[word::ADDED] = u32::from(b.referee.added);
         words[word::WINNER] = b.winner().map_or(NONE, |t| t as u32);
         words[word::WHY] = b.referee.why as u32;
@@ -169,6 +183,7 @@ impl Host for World {
             let (taken, scored) = (b.referee.kicks[i], b.referee.scored[i]);
             words[word::KICKS + i] = u32::from(taken) | u32::from(scored) << 8;
         }
+        words[word::GRASS] = b.grass as u32;
         for (i, pad) in b.pads.iter().enumerate() {
             words[word::LEADS + i] = if pad.on { u32::from(pad.leads) } else { NONE };
             words[word::CHARGE + i] = u32::from(pad.charge);
