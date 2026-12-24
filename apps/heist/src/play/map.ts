@@ -152,7 +152,7 @@ export function createMap(root: HTMLElement, sim: Sim) {
   head.className = "head";
   head.innerHTML = `<b>Floor plan</b><span></span><button type="button">Close</button>`;
   const help = head.querySelector("span")!;
-  head.querySelector("button")!.addEventListener("click", () => (ui.map = false));
+  head.querySelector("button")!.addEventListener("pointerup", () => (ui.map = false));
   const floors = el.appendChild(doc.createElement("div"));
   floors.className = "floors";
 
@@ -209,7 +209,7 @@ export function createMap(root: HTMLElement, sim: Sim) {
       });
       svg(turning, "circle", { class: "body", r: 1.05 * unit });
       svg(turning, "circle", { class: "hit", r: 1.7 * unit });
-      g.addEventListener("click", () => (ui.node = 1 + i));
+      g.addEventListener("pointerup", () => (ui.node = 1 + i));
       return { g, move: mover(g), state: -1 };
     });
     const rovers = Array.from({ length: ROVERS }, (_r, i) => {
@@ -227,7 +227,7 @@ export function createMap(root: HTMLElement, sim: Sim) {
         d: `M${-0.6 * unit} ${-1.6 * unit} L0 ${-2.4 * unit} L${0.6 * unit} ${-1.6 * unit}`,
       });
       svg(turning, "circle", { class: "hit", r: 1.9 * unit });
-      g.addEventListener("click", () => (ui.node = 1 + TURRETS + i));
+      g.addEventListener("pointerup", () => (ui.node = 1 + TURRETS + i));
       return { g, move: mover(g), state: -1 };
     });
     const stands = Array.from({ length: TERMINALS }, (_e, i) => {
