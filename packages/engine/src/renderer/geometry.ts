@@ -8,6 +8,7 @@ import {
   type MeshData,
   type MeshId,
   type Transforms,
+  VERTEX_FLOATS,
 } from "../api";
 import { buildMeshlets, CLUSTER_FLOATS } from "./meshlets";
 import { createHistory } from "./transforms";
@@ -24,16 +25,43 @@ export const BatchFlag = {
 /** The flags end here; above them 1 + the batch's room, or 0 for none. */
 const ROOM_SHIFT = 8;
 
-/** A piece is one instance of one cluster: cluster word offset, matrix, material, batch. */
+/** A piece is one instance of one cluster: cluster word offset, matrix, material word, batch. */
 const PIECE_WORDS = 4;
-/** Set in a piece's material word, for the vertex shader, which has no room for another buffer. */
+/**
+ * A piece's material word: the material in bits 0 to 15, then its fade, then flags for the shaders,
+ * which have no room for another buffer (cull.wgsl and vertex.wgsl).
+ */
+const MAX_MATERIALS = 1 << 16;
+export const FADE_SHIFT = 16;
+/** The fade is that of the level coming in. */
+export const FADE_IN_BIT = 1 << 24;
+/** Made by the scatter pass: dropped from the main view when too small to see. */
+export const SCATTERED_BIT = 1 << 27;
+/** Cut out of its texture: needs discard, and both sides. */
+export const CUT_BIT = 1 << 28;
+/** Sways: bit 29 is kept for impostors. */
+export const MOVES_BIT = 1 << 30;
 export const STATIC_BIT = 0x80000000;
+/** Words of the geometry buffer kept for what a frame tells the shaders: see `writeFrame`. */
+export const HEADER_WORDS = 32;
+/** Words per batch in the table that header word 7 points at: near, far, sway, flutter. */
+const BATCH_WORDS = 4;
+/** How far a leaf trembles in a strong wind, metres. */
+const FLUTTER = 0.02;
+/** What the scatter pass reads per instance: batch, matrix, cluster records, their number, material word. */
+const SCATTER_WORDS = 5;
+export const SCATTER_CAPACITY = 1 << 16;
+/** Two levels cross over from their limit to this much beyond it (cull.wgsl). */
+const BAND = 0.08;
 /** Visible lists keep the piece in the low 24 bits. */
 const MAX_PIECES = 1 << 24;
 const MATRIX_BYTES = 64;
 const MATERIAL_BYTES = 64;
 
-/** Append-only allocator over a capacity that doubles. */
+/** A large arena grows by this much: doubled, it would soon be more than a buffer may have. */
+const MOST_GROWTH = 1 << 21;
+
+/** Append-only allocator over a capacity that doubles, later in steps of `MOST_GROWTH`. */
 export function createArena(capacity: number) {
   return {
     used: 0,
@@ -41,8 +69,54 @@ export function createArena(capacity: number) {
     alloc(size: number): number {
       const at = this.used;
       this.used += size;
-      while (this.used > this.capacity) this.capacity *= 2;
+      while (this.used > this.capacity) this.capacity += Math.min(this.capacity, MOST_GROWTH);
       return at;
+    },
+  };
+}
+
+/** The pool of skinned vertices takes this much of the arena at a time, in words. */
+const SKIN_CHUNK = 1 << 19;
+
+/** Ranges that are given back and handed out again; `grow` adds new ones at least `chunk` at a time. */
+export function createPool(grow: (size: number) => number, chunk: number) {
+  /** Free ranges, start and size, by start; neighbours are joined. */
+  const spare: [number, number][] = [];
+  const free = (at: number, size: number): void => {
+    let i = 0;
+    while (i < spare.length && spare[i]![0] < at) i++;
+    const before = spare[i - 1];
+    if (before && before[0] + before[1] === at) {
+      before[1] += size;
+      i--;
+    } else spare.splice(i, 0, [at, size]);
+    const range = spare[i]!;
+    const after = spare[i + 1];
+    if (after && range[0] + range[1] === after[0]) {
+      range[1] += after[1];
+      spare.splice(i + 1, 1);
+    }
+  };
+  const take = (size: number): number => {
+    for (let i = 0; i < spare.length; i++) {
+      const range = spare[i]!;
+      if (range[1] < size) continue;
+      const at = range[0];
+      range[0] += size;
+      range[1] -= size;
+      if (range[1] === 0) spare.splice(i, 1);
+      return at;
+    }
+    return -1;
+  };
+  return {
+    free,
+    alloc(size: number): number {
+      const at = take(size);
+      if (at >= 0) return at;
+      const more = Math.max(size, chunk);
+      free(grow(more), more);
+      return take(size);
     },
   };
 }
@@ -68,9 +142,15 @@ interface PieceSource {
   clusterCount: number;
   transformAt: number;
   instances: Uint32Array;
+  /** The material word without the static bit. */
   material: number;
   isStatic: boolean;
+  /** With a limit the batch is scattered: its pieces are made on the GPU, by distance. */
+  near?: number;
+  far?: number;
 }
+
+const scattered = (b: PieceSource): boolean => !!(b.near || b.far);
 
 /** Fills the piece table; returns `out`, or a larger array if it does not fit. */
 export function writePieces(
@@ -78,7 +158,7 @@ export function writePieces(
   out: Uint32Array<ArrayBuffer>,
 ): { data: Uint32Array<ArrayBuffer>; count: number } {
   let count = 0;
-  for (const b of batches) count += b.clusterCount * b.instances.length;
+  for (const b of batches) if (!scattered(b)) count += b.clusterCount * b.instances.length;
   if (count > MAX_PIECES) throw new RangeError("more than 2^24 pieces");
   let data = out;
   if (count * PIECE_WORDS > data.length) {
@@ -89,6 +169,7 @@ export function writePieces(
   let o = 0;
   for (let i = 0; i < batches.length; i++) {
     const b = batches[i]!;
+    if (scattered(b)) continue;
     const material = b.isStatic ? b.material | STATIC_BIT : b.material;
     for (const instance of b.instances) {
       for (let c = 0; c < b.clusterCount; c++) {
@@ -100,6 +181,72 @@ export function writePieces(
     }
   }
   return { data, count };
+}
+
+/**
+ * Fills the scatter pass's table of instances; returns `out`, or a larger array. `pieces` is the most
+ * pieces the pass can append.
+ */
+export function writeScatter(
+  batches: readonly PieceSource[],
+  out: Uint32Array<ArrayBuffer>,
+): { data: Uint32Array<ArrayBuffer>; count: number; pieces: number } {
+  let count = 0;
+  let pieces = 0;
+  for (const b of batches) {
+    if (!scattered(b)) continue;
+    count += b.instances.length;
+    pieces += b.clusterCount * b.instances.length;
+  }
+  let data = out;
+  if (count * SCATTER_WORDS > data.length) {
+    let size = Math.max(data.length, SCATTER_WORDS);
+    while (size < count * SCATTER_WORDS) size *= 2;
+    data = new Uint32Array(size);
+  }
+  let o = 0;
+  for (let i = 0; i < batches.length; i++) {
+    const b = batches[i]!;
+    if (!scattered(b)) continue;
+    const word = b.material | SCATTERED_BIT | (b.isStatic ? STATIC_BIT : 0);
+    for (const instance of b.instances) {
+      data[o++] = i;
+      data[o++] = b.transformAt + instance;
+      data[o++] = b.clusterAt;
+      data[o++] = b.clusterCount;
+      data[o++] = word;
+    }
+  }
+  return { data, count, pieces: Math.min(pieces, SCATTER_CAPACITY) };
+}
+
+/** How far into the band above `limit`, in 256ths. */
+const into = (distance: number, limit: number): number =>
+  Math.floor(Math.min(1, Math.max(0, (distance - limit) / (BAND * limit))) * 256);
+
+/**
+ * The fade bits of a level `near`..`far` (0: no limit) at a distance, or null if it is not there.
+ * Mirrors cs_scatter in cull.wgsl.
+ */
+export function levelFade(distance: number, near: number, far: number): number | null {
+  let word = 0;
+  if (near > 0) {
+    const q = into(distance, near);
+    if (q === 0) return null;
+    if (q < 256) word = FADE_IN_BIT | (q << FADE_SHIFT);
+  }
+  if (far > 0) {
+    const q = into(distance, far);
+    if (q >= 256) return null;
+    if (q > 0 && word === 0) word = q << FADE_SHIFT;
+  }
+  return word;
+}
+
+/** Whether a pixel with this noise (0..1) is drawn. Mirrors cut_kept in vertex.wgsl. */
+export function ditherKeeps(noise: number, word: number): boolean {
+  const fade = (word >>> FADE_SHIFT) & 0xff;
+  return fade === 0 || noise < fade / 256 === ((word & FADE_IN_BIT) !== 0);
 }
 
 /** Grows `out` (min, max) by the box `min`..`max` under the matrix at `m[o]`; all zeros is nothing. */
@@ -152,12 +299,18 @@ export function createGeometry(device: GPUDevice) {
   const words = createArena(1 << 16); // vertices, indices and cluster records
   const matrices = createArena(64);
   const materialSlots = createArena(16);
+  words.alloc(HEADER_WORDS);
   let geometry = create("geometry", words.capacity * 4);
   // Current matrices, then last frame's.
   let transforms = create("transforms", matrices.capacity * 2 * MATRIX_BYTES);
   let materials = create("materials", materialSlots.capacity * MATERIAL_BYTES);
   let pieces = create("pieces", 256 * PIECE_WORDS * 4);
   let batchBuffer = create("batch flags", 64 * 4);
+  let instances = create("scattered instances", 64 * SCATTER_WORDS * 4);
+  const header = new Float32Array(HEADER_WORDS);
+  const headerWords = new Uint32Array(header.buffer);
+  let tableAt = 0; // of the batch table, in words
+  let tableRoom = 0; // batches it holds
 
   const allocWords = (size: number): number => {
     const { capacity, used } = words;
@@ -168,14 +321,30 @@ export function createGeometry(device: GPUDevice) {
     return at;
   };
 
+  const skinned = createPool(allocWords, SKIN_CHUNK);
+
   interface Mesh {
+    vertexAt: number;
+    vertexCount: number;
+    /** As uploaded, for skinned copies. */
+    records: Uint32Array<ArrayBuffer>;
     clusterAt: number;
     clusterCount: number;
     min: readonly number[];
     max: readonly number[];
   }
+  /** What a batch takes from its material. */
+  interface Kind {
+    opacity: number;
+    sway: number;
+    flutter: number;
+    /** The material word: flags that hold for opaque materials only. */
+    word: number;
+  }
   const meshes: Mesh[] = [];
-  const opacities: number[] = [];
+  const sources: MeshData[] = []; // by mesh, for impostors
+  const materialDescs: Material[] = [];
+  const kinds: Kind[] = [];
   const histories: (() => void)[] = [];
   const spans = new WeakMap<
     Transforms,
@@ -188,6 +357,9 @@ export function createGeometry(device: GPUDevice) {
     opacity: number;
     castsShadow: boolean;
     room: number;
+    near: number;
+    far: number;
+    kind: Kind;
     moved: () => boolean;
   }
   const batches: Drawn[] = [];
@@ -195,10 +367,28 @@ export function createGeometry(device: GPUDevice) {
   let flagged = 0; // batches whose flags the GPU has
   let table = new Uint32Array(256 * PIECE_WORDS);
   let pieceCount = 0;
+  let scatterCount = 0;
+  let scatterPieces = 0;
+  let scatter = new Uint32Array(64 * SCATTER_WORDS);
+  let plants = false; // some batch is scattered, sways or is cut out
+  let cuts = false; // some visible batch needs the cut lists
   let stale = false; // the piece table
   let staticVersion = 0; // of the static shadow casters
   let glazed = false; // some batch draws in the transparent slot
   const fixedCaster = BatchFlag.static | BatchFlag.castsShadow;
+
+  function writeTable(): void {
+    if (batches.length > tableRoom) {
+      tableRoom = Math.max(tableRoom, 32);
+      while (tableRoom < batches.length) tableRoom *= 2;
+      tableAt = allocWords(tableRoom * BATCH_WORDS);
+    }
+    const values = new Float32Array(batches.length * BATCH_WORDS);
+    batches.forEach((b, i) => {
+      values.set([b.near, b.far, b.kind.sway, b.kind.flutter], i * BATCH_WORDS);
+    });
+    device.queue.writeBuffer(geometry, tableAt * 4, values);
+  }
 
   return {
     get version(): number {
@@ -227,8 +417,49 @@ export function createGeometry(device: GPUDevice) {
     get staticVersion(): number {
       return staticVersion;
     },
+    /** Of the batches without levels of detail: they come first in `pieces`. */
     get pieceCount(): number {
       return pieceCount;
+    },
+    /** The most pieces there can be in a frame, the scattered ones included. */
+    get pieceBound(): number {
+      return pieceCount + scatterPieces;
+    },
+    /** Instances the scatter pass looks at. */
+    get scatterCount(): number {
+      return scatterCount;
+    },
+    get instances(): GPUBuffer {
+      return instances;
+    },
+    /** Whether the shaders read what `writeFrame` writes. */
+    get plants(): boolean {
+      return plants;
+    },
+    /** Whether the cut lists can hold anything: a visible batch is cut out or scattered. */
+    get cuts(): boolean {
+      return cuts;
+    },
+
+    /**
+     * Once per frame, before culling, if `plants`. Words 0 to 2 the main camera, 3 the time, 4 last
+     * frame's, 5 and 6 the wind, 7 the batch table, 8 pixels per radian of the main view.
+     */
+    writeFrame(
+      eye: ArrayLike<number>,
+      time: number,
+      last: number,
+      wind: ArrayLike<number>,
+      pixels: number,
+    ): void {
+      for (let i = 0; i < 3; i++) header[i] = eye[i]!;
+      header[3] = time;
+      header[4] = last;
+      header[5] = wind[0]!;
+      header[6] = wind[1]!;
+      headerWords[7] = tableAt;
+      header[8] = pixels;
+      device.queue.writeBuffer(geometry, 0, header, 0, 9);
     },
 
     addMesh(data: MeshData): MeshId {
@@ -244,12 +475,67 @@ export function createGeometry(device: GPUDevice) {
       device.queue.writeBuffer(geometry, vertexAt * 4, data.vertices);
       device.queue.writeBuffer(geometry, indexAt * 4, indices);
       device.queue.writeBuffer(geometry, clusterAt * 4, records);
-      meshes.push({ clusterAt, clusterCount: count, min, max });
+      const vertexCount = data.vertices.length / VERTEX_FLOATS;
+      meshes.push({ vertexAt, vertexCount, records, clusterAt, clusterCount: count, min, max });
+      sources[meshes.length - 1] = data;
       return (meshes.length - 1) as MeshId;
+    },
+
+    /** Raw words of `geometry`; returns their offset. */
+    allocWords,
+
+    /**
+     * A mesh for a compute pass to write: own cluster records over the indices of `source`. It has
+     * vertices of its own only from `hold` to `release`: then word 10 of its records points at them,
+     * and word 11 at last frame's positions (3 floats per vertex). The pass also writes the records'
+     * spheres. Draw it only while held.
+     */
+    addSkinnedCopy(source: MeshId) {
+      const from = meshes[source];
+      if (!from) throw new RangeError("unknown mesh");
+      const { vertexCount, clusterCount } = from;
+      const size = vertexCount * (VERTEX_FLOATS + 3);
+      const clusterAt = allocWords(clusterCount * CLUSTER_FLOATS);
+      const records = from.records.slice();
+      const floats = new Float32Array(records.buffer);
+      for (let o = 0; o < records.length; o += CLUSTER_FLOATS) {
+        // No sphere yet, and a cone that never culls.
+        floats.fill(0, o, o + 7);
+        floats[o + 7] = 1;
+      }
+      meshes.push({ ...from, records, clusterAt });
+      const copy = {
+        mesh: (meshes.length - 1) as MeshId,
+        restAt: from.vertexAt,
+        vertexCount,
+        clusterAt,
+        clusterCount,
+        held: false,
+        vertexAt: 0,
+        previousAt: 0,
+        hold(): void {
+          if (copy.held) return;
+          copy.held = true;
+          copy.vertexAt = skinned.alloc(size);
+          copy.previousAt = copy.vertexAt + vertexCount * VERTEX_FLOATS;
+          for (let o = 0; o < records.length; o += CLUSTER_FLOATS) {
+            records[o + 10] = copy.vertexAt;
+            records[o + 11] = copy.previousAt;
+          }
+          device.queue.writeBuffer(geometry, clusterAt * 4, records);
+        },
+        release(): void {
+          if (!copy.held) return;
+          copy.held = false;
+          skinned.free(copy.vertexAt, size);
+        },
+      };
+      return copy;
     },
 
     addMaterial(m: Material): MaterialId {
       const { capacity, used } = materialSlots;
+      if (materialSlots.used === MAX_MATERIALS) throw new RangeError("more than 2^16 materials");
       const at = materialSlots.alloc(1);
       if (materialSlots.capacity !== capacity) {
         materials = replace(materials, materialSlots.capacity * MATERIAL_BYTES, [
@@ -267,9 +553,23 @@ export function createGeometry(device: GPUDevice) {
         m.tiling ?? 0,
         m.layer ?? -1,
         m.opacity ?? 1,
+        m.sway ?? 0,
+        m.translucency ?? 0,
+        m.cutout ?? 0,
       ]);
       device.queue.writeBuffer(materials, at * MATERIAL_BYTES, data);
-      opacities.push(m.opacity ?? 1);
+      const opacity = m.opacity ?? 1;
+      const sway = m.sway ?? 0;
+      // Glass is drawn by passes that know none of this.
+      const solid = opacity >= 1;
+      materialDescs.push(m);
+      kinds.push({
+        opacity,
+        sway: solid ? sway : 0,
+        flutter: solid && sway > 0 && (m.translucency ?? 0) > 0 ? FLUTTER : 0,
+        word:
+          at | (solid && (m.cutout ?? 0) > 0 ? CUT_BIT : 0) | (solid && sway > 0 ? MOVES_BIT : 0),
+      });
       return at as MaterialId;
     },
 
@@ -305,11 +605,31 @@ export function createGeometry(device: GPUDevice) {
       return made;
     },
 
+    /** What `addMesh` was given. */
+    meshOf(mesh: MeshId): MeshData {
+      const data = sources[mesh];
+      if (!data) throw new RangeError("unknown mesh");
+      return data;
+    },
+
+    materialOf(material: MaterialId): Material {
+      const desc = materialDescs[material];
+      if (!desc) throw new RangeError("unknown material");
+      return desc;
+    },
+
+    /** Where the matrices of `transforms` lie, and what was last written. */
+    span(of: Transforms) {
+      const span = spans.get(of);
+      if (!span) throw new RangeError("transforms from another engine");
+      return span;
+    },
+
     addBatch(desc: BatchDesc): Batch {
       const mesh = meshes[desc.mesh];
-      const opacity = opacities[desc.material];
+      const kind = kinds[desc.material];
       const span = spans.get(desc.transforms);
-      if (!mesh || opacity === undefined) throw new RangeError("unknown mesh or material");
+      if (!mesh || !kind) throw new RangeError("unknown mesh or material");
       if (!span) throw new RangeError("transforms from another engine");
       if (desc.instances.some((i) => i >= span.size)) {
         throw new RangeError("instance beyond the transforms");
@@ -326,13 +646,18 @@ export function createGeometry(device: GPUDevice) {
         handle,
         transformAt: span.at,
         instances: desc.instances.slice(),
-        material: desc.material,
-        opacity,
+        material: kind.word,
+        opacity: kind.opacity,
+        kind,
+        near: desc.near ?? 0,
+        far: Number.isFinite(desc.far) ? desc.far! : 0,
         castsShadow: desc.castsShadow ?? true,
         room: desc.room ?? -1,
         isStatic: span.isStatic(),
         moved: span.isStatic,
       });
+      const added = batches[batches.length - 1]!;
+      plants ||= scattered(added) || (kind.word & (CUT_BIT | MOVES_BIT)) !== 0;
       stale = true;
       return handle;
     },
@@ -357,8 +682,26 @@ export function createGeometry(device: GPUDevice) {
         const written = writePieces(batches, table);
         table = written.data;
         pieceCount = written.count;
-        if (table.byteLength > pieces.size) pieces = replace(pieces, table.byteLength, []);
+        const instanced = writeScatter(batches, scatter);
+        scatter = instanced.data;
+        scatterCount = instanced.count;
+        scatterPieces = instanced.pieces;
+        if (pieceCount + scatterPieces > MAX_PIECES) throw new RangeError("more than 2^24 pieces");
+        // Room behind the fixed pieces for the scattered ones.
+        const bytes = (pieceCount + scatterPieces) * PIECE_WORDS * 4;
+        if (bytes > pieces.size) {
+          let size = pieces.size;
+          while (size < bytes) size *= 2;
+          pieces = replace(pieces, size, []);
+        }
         device.queue.writeBuffer(pieces, 0, table, 0, pieceCount * PIECE_WORDS);
+        if (scatter.byteLength > instances.size) {
+          instances = replace(instances, scatter.byteLength, []);
+        }
+        if (scatterCount > 0) {
+          device.queue.writeBuffer(instances, 0, scatter, 0, scatterCount * SCATTER_WORDS);
+        }
+        if (plants) writeTable();
       }
       let changed = batches.length !== flagged;
       if (batches.length > flags.length) {
@@ -369,9 +712,13 @@ export function createGeometry(device: GPUDevice) {
         changed = true;
       }
       glazed = false;
+      cuts = false;
       for (let i = 0; i < batches.length; i++) {
         const b = batches[i]!;
         if (b.handle.visible && b.opacity < 1) glazed = true;
+        if (b.handle.visible && b.opacity >= 1 && (scattered(b) || b.kind.word & CUT_BIT)) {
+          cuts = true;
+        }
         const now = batchFlags(b.handle.visible, b.opacity, b.castsShadow, b.moved(), b.room);
         const was = flags[i]!;
         if (was === now) continue;
@@ -388,7 +735,8 @@ export function createGeometry(device: GPUDevice) {
     },
 
     destroy(): void {
-      for (const buffer of [geometry, transforms, materials, pieces, batchBuffer]) buffer.destroy();
+      const all = [geometry, transforms, materials, pieces, batchBuffer, instances];
+      for (const buffer of all) buffer.destroy();
     },
   };
 }

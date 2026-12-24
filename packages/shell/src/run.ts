@@ -1,7 +1,15 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
 import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
 import { createResolution, displayInterval } from "./resolution";
-import { type Controls, type Layout, loadSim, type Sim, Status, TICK_HZ } from "./sim";
+import {
+  type Controls,
+  type Layout,
+  loadSim,
+  memoryFromWorker,
+  type Sim,
+  Status,
+  TICK_HZ,
+} from "./sim";
 import type { Overlay } from "./stats";
 
 const TICK = 1 / TICK_HZ;
@@ -41,6 +49,8 @@ export interface GameParts {
   update(frame: GameFrame): void;
   /** Fills in the player's controls. Not called while paused. */
   controls(out: Controls): void;
+  /** Takes the place of `?stats`, for a speed test: the resolution then stays as it is. */
+  bench?: Overlay;
 }
 
 /** Where the simulation comes from. */
@@ -48,6 +58,8 @@ export type SimSource =
   | {
       /** URL of the sim module. */
       wasm: string;
+      /** Starts a worker running `serveMemory`: the sim is then prepared off the main thread. */
+      prepareWorker?(): Worker;
       layout: Layout;
       /** The game's socket on this host, such as "/ws/tag". */
       socket: string;
@@ -66,6 +78,10 @@ export interface GameOptions {
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
   stage?(sim: Sim, params: URLSearchParams): void;
+  /** For stills: the camera stands at a view now, for levels of detail chosen by the game. */
+  arrived?(engine: Engine): void;
+  /** For stills: what a view's name says after an @, such as the hour in `shot=valley@1,valley@4`. */
+  mark?(sim: Sim, mark: string): void;
 }
 
 /** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
@@ -133,7 +149,13 @@ export function createOnline(
 
 /** Exported for tests. */
 export const simOf = (source: SimSource): Promise<Sim> =>
-  "sim" in source ? source.sim() : loadSim(fetch(source.wasm), source.layout);
+  "sim" in source
+    ? source.sim()
+    : loadSim(
+        fetch(source.wasm),
+        source.layout,
+        source.prepareWorker && memoryFromWorker(source.prepareWorker),
+      );
 
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
@@ -176,14 +198,15 @@ async function start(setup: GameSetup): Promise<void> {
       ? null
       : createOnline(sim, session, params.get("server") || setup.socket);
   const scaling =
-    params.has("scale") || params.has("fixed")
+    parts.bench || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
           engine.context.quality.renderScale,
           engine.setRenderScale,
           await displayInterval(),
         );
-  if (params.has("stats")) overlay = (await import("./stats")).showStats();
+  overlay = parts.bench;
+  if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
   const loop = (now: number): void => {
@@ -224,8 +247,12 @@ async function shoot(
   const n = (key: string, fallback: number): number => Number(params.get(key) ?? fallback);
   const views = (params.get("shot") ?? "").split(",");
   const free = `${params.get("eye")},${params.get("at")}`.split(",").map(Number);
+  const mark = (view: string): void => {
+    const [, says] = view.split("@");
+    if (says) setup.mark?.(sim, says);
+  };
   const place = (view: string): void => {
-    const pose = setup.views[view];
+    const pose = setup.views[view.split("@")[0]!];
     advance(0, 0, 1); // back to the game's own camera
     if (free.length === 6 && free.every(Number.isFinite)) {
       engine.camera.position.set(free.slice(0, 3));
@@ -235,6 +262,7 @@ async function shoot(
       engine.camera.target.set(pose.at);
       engine.camera.roll = 0;
     }
+    setup.arrived?.(engine);
   };
   controls.x = n("x", 0);
   controls.y = n("y", 0);
@@ -244,6 +272,7 @@ async function shoot(
   const settle = n("settle", 8);
   const ticks = Math.max(n("ticks", 30), settle);
   sim.setControls(controls);
+  mark(views[0]!);
   // Software rendering is slow: draw only the frames that can still influence the last one.
   for (let i = 0; i < ticks; i++) {
     advance(TICK, 1, 1);
@@ -257,6 +286,7 @@ async function shoot(
   for (const view of views.slice(1)) {
     // The script asks for the next view by clearing the mark.
     while (dataset["shot"]) await new Promise((done) => setTimeout(done, 50));
+    mark(view);
     place(view);
     for (let i = 0; i < settle; i++) {
       engine.render(0);

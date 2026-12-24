@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/crates/{solid,netplay,longshadow,longshadow-wasm}/**"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["build", "@vektor/sim-wasm#target"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/crates/{solid,netplay,longshadow,longshadow-wasm}/**"
+      ]
+    },
+    "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/longshadow-wasm/**"] },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/crates/{solid,netplay,longshadow,longshadow-wasm}/**"
+      ]
+    }
+  }
+}

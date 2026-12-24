@@ -10,7 +10,7 @@ const PICTURE_MIPS = 5.0;
 var<private> picture_alpha: f32;
 
 fn surface(in: Varying) -> Surface {
-  let rect = picture_rects[in.material];
+  let rect = picture_rects[in.material & MATERIAL];
   let side = f32(textureDimensions(picture_pages).x);
   let page = floor(rect.x / side);
   // With the camera's sub-pixel jitter a finer level than the pixels ask for only gets sharper.

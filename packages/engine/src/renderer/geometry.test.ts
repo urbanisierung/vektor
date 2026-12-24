@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
-import { BatchFlag, batchFlags, createArena, STATIC_BIT, writePieces } from "./geometry";
+import {
+  BatchFlag,
+  batchFlags,
+  createArena,
+  createGeometry,
+  createPool,
+  CUT_BIT,
+  ditherKeeps,
+  HEADER_WORDS,
+  levelFade,
+  MOVES_BIT,
+  SCATTER_CAPACITY,
+  SCATTERED_BIT,
+  STATIC_BIT,
+  writePieces,
+  writeScatter,
+} from "./geometry";
+import { type Transforms } from "../api";
 
 describe("arena", () => {
   it("hands out consecutive ranges", () => {
@@ -13,6 +30,12 @@ describe("arena", () => {
     arena.alloc(6);
     expect(arena.alloc(40)).toBe(6);
     expect(arena.capacity).toBe(64);
+  });
+
+  it("a large one grows in steps instead of doubling", () => {
+    const arena = createArena(1 << 24);
+    arena.alloc((1 << 24) + 1);
+    expect(arena.capacity).toBe((1 << 24) + (1 << 21));
   });
 
   it("allows empty ranges", () => {
@@ -64,5 +87,155 @@ describe("batch flags", () => {
     expect(batchFlags(false, 1, false, true)).toBe(opaque | BatchFlag.static);
     // The room sits above the flags, plus one: 0 is no room.
     expect(batchFlags(true, 1, false, false, 31)).toBe((32 << 8) | visible | opaque);
+  });
+});
+
+// What cull.wgsl and vertex.wgsl do, mirrored.
+const drawn = (distance: number, noise: number, near: number, far: number): boolean => {
+  const word = levelFade(distance, near, far);
+  return word !== null && ditherKeeps(noise, word);
+};
+
+describe("levels of detail", () => {
+  it("leaves scattered batches out of the fixed pieces", () => {
+    const { count } = writePieces([source({ far: 20 }), source({ near: 5 })], new Uint32Array(0));
+    expect(count).toBe(0);
+  });
+
+  it("lists every instance of a scattered batch once, with what a piece of it needs", () => {
+    const { data, count, pieces } = writeScatter(
+      [source(), source({ far: 20, isStatic: true, material: 5 | CUT_BIT })],
+      new Uint32Array(0),
+    );
+    expect([count, pieces]).toEqual([2, 4]);
+    const word = (5 | CUT_BIT | STATIC_BIT | SCATTERED_BIT) >>> 0;
+    expect(Array.from(data.subarray(0, 10))).toEqual([1, 10, 100, 2, word, 1, 13, 100, 2, word]);
+  });
+
+  it("bounds the scattered pieces", () => {
+    const instances = new Uint32Array(SCATTER_CAPACITY);
+    expect(writeScatter([source({ far: 9, instances })], new Uint32Array(0)).pieces).toBe(
+      SCATTER_CAPACITY,
+    );
+  });
+
+  it("hands every pixel to exactly one of two levels around their limit", () => {
+    for (let d = 20; d < 32; d += 0.01) {
+      for (let noise = 0; noise < 1; noise += 1 / 97) {
+        expect(Number(drawn(d, noise, 0, 25)) + Number(drawn(d, noise, 25, 0))).toBe(1);
+      }
+    }
+  });
+
+  it("needs no discard outside the bands, and the last level fades away", () => {
+    expect(levelFade(10, 0, 25)).toBe(0);
+    expect(levelFade(30, 25, 0)).toBe(0);
+    expect(levelFade(24, 25, 0)).toBeNull();
+    expect(levelFade(28, 0, 25)).toBeNull();
+    expect(levelFade(26, 0, 25)).not.toBe(0);
+    expect(drawn(26, 0.999, 0, 25)).toBe(true);
+    expect(drawn(26, 0, 0, 25)).toBe(false);
+  });
+});
+
+const fakeDevice = (): GPUDevice => {
+  Object.assign(globalThis, {
+    GPUBufferUsage: { STORAGE: 1, COPY_SRC: 2, COPY_DST: 4 },
+  });
+  return {
+    createBuffer: ({ label, size }: GPUBufferDescriptor) => ({ label, size, destroy() {} }),
+    createCommandEncoder: () => ({ copyBufferToBuffer() {}, finish: () => ({}) }),
+    queue: { writeBuffer() {}, submit() {} },
+  } as unknown as GPUDevice;
+};
+const triangle = {
+  vertices: new Float32Array([
+    0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1,
+  ]),
+  indices: new Uint32Array([0, 1, 2]),
+};
+const sceneWith = (
+  material: { cutout?: number; sway?: number; translucency?: number } = {},
+  levels: { near?: number; far?: number } = {},
+) => {
+  const geometry = createGeometry(fakeDevice());
+  const transforms: Transforms = geometry.createTransforms(1);
+  const batch = geometry.addBatch({
+    mesh: geometry.addMesh(triangle),
+    material: geometry.addMaterial({ baseColor: [1, 1, 1], ...material }),
+    transforms,
+    instances: new Uint32Array([0]),
+    ...levels,
+  });
+  geometry.update();
+  return { geometry, batch };
+};
+
+describe("what a scene needs", () => {
+  it("asks nothing extra of a plain scene", () => {
+    const { geometry } = sceneWith();
+    expect([geometry.cuts, geometry.plants, geometry.scatterCount]).toEqual([false, false, 0]);
+    expect(geometry.pieceBound).toBe(geometry.pieceCount);
+  });
+
+  it("cuts for a visible cut-out or scattered batch", () => {
+    const { geometry, batch } = sceneWith({ cutout: 0.5 });
+    expect([geometry.cuts, geometry.plants]).toEqual([true, true]);
+    batch.visible = false;
+    geometry.update();
+    expect(geometry.cuts).toBe(false);
+    const far = sceneWith({}, { far: 10 }).geometry;
+    expect([far.cuts, far.pieceCount, far.pieceBound, far.scatterCount]).toEqual([true, 0, 1, 1]);
+  });
+
+  it("needs the frame's words for what sways, without cutting", () => {
+    const { geometry } = sceneWith({ sway: 0.3 });
+    expect([geometry.cuts, geometry.plants]).toEqual([false, true]);
+  });
+
+  it("keeps the header free for the frame, and materials within 16 bits", () => {
+    expect([HEADER_WORDS, MOVES_BIT, CUT_BIT]).toEqual([32, 1 << 30, 1 << 28]);
+    const geometry = createGeometry(fakeDevice());
+    for (let i = 0; i < 65536; i++) geometry.addMaterial({ baseColor: [1, 1, 1] });
+    expect(() => geometry.addMaterial({ baseColor: [1, 1, 1] })).toThrow(RangeError);
+  });
+});
+
+const pooled = (chunk: number) => {
+  const arena = createArena(1024);
+  return { arena, pool: createPool((size) => arena.alloc(size), chunk) };
+};
+
+describe("pool", () => {
+  it("takes a chunk and hands out what was given back before taking another", () => {
+    const { arena, pool } = pooled(100);
+    const [a, b] = [pool.alloc(40), pool.alloc(40)];
+    pool.free(a, 40);
+    expect(pool.alloc(40)).toBe(a);
+    expect([b, arena.used]).toEqual([40, 100]);
+  });
+
+  it("joins neighbours, also across chunks", () => {
+    const { arena, pool } = pooled(100);
+    const [a, b, c] = [pool.alloc(60), pool.alloc(60), pool.alloc(60)];
+    for (const at of [a, c, b]) pool.free(at, 60);
+    expect(pool.alloc(180)).toBe(a);
+    expect(arena.used).toBeLessThanOrEqual(220);
+  });
+});
+
+describe("skinned copies", () => {
+  it("hold vertices only while asked, and give them back", () => {
+    const geometry = createGeometry(fakeDevice());
+    const mesh = geometry.addMesh(triangle);
+    const [a, b, c] = [0, 1, 2].map(() => geometry.addSkinnedCopy(mesh));
+    expect(a!.held).toBe(false);
+    a!.hold();
+    b!.hold();
+    const at = a!.vertexAt;
+    expect([a!.previousAt, b!.vertexAt === at]).toEqual([at + 24, false]);
+    a!.release();
+    c!.hold();
+    expect([a!.held, c!.vertexAt]).toEqual([false, at]);
   });
 });

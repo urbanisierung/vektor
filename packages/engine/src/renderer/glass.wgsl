@@ -16,11 +16,12 @@ fn fs(in: Varying) -> @location(0) vec4f {
   let v = normalize(g.camera - in.world);
   let r = reflect(-v, n);
   let nv = max(dot(n, v), 1e-3);
-  let rough = material.roughness;
+  let rough = min(material.roughness, 1.0);
   let terms = env_terms(rough, nv);
   let ambient = environment_irradiance(in.world, n);
   // Both faces of a pane mirror; at night the difference drowns, and the look was tuned without it.
-  let faces = select(1.0, 2.0 / (1.0 + fresnel(F0, nv).x), day.sky > 0.0);
+  // A roughness above 1 is smoke, not a pane: nothing mirrors, or its many layers would add up to a mirror.
+  let faces = select(select(1.0, 2.0 / (1.0 + fresnel(F0, nv).x), day.sky > 0.0), 0.0, material.roughness > 1.0);
   var color = faces * (F0 * terms.x + terms.y) * environment_radiance(in.world, r, rough);
   // The tinted body, lit by the surroundings only.
   color += material.opacity * material.base * ambient;
@@ -55,6 +56,8 @@ fn fs(in: Varying) -> @location(0) vec4f {
   }
 
   let alpha = 1.0 - (1.0 - material.opacity) * (1.0 - faces * fresnel(F0, nv).x);
+  let air = air_to(in.world);
+  color = color * air.through + air.light * alpha;
   let fog = fog_at(fog_volume, in.clip.xy / g.resolution, view_distance(in.clip.z));
   return vec4f(color * (1.0 - fog.a) + fog.rgb * alpha, alpha);
 }

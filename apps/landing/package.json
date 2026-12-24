@@ -30,6 +30,7 @@
     "@vektor/client": "workspace:*",
     "@vektor/crashloop": "workspace:*",
     "@vektor/heist": "workspace:*",
+    "@vektor/longshadow": "workspace:*",
     "@vektor/tag": "workspace:*",
     "happy-dom": "catalog:",
     "typescript": "catalog:",

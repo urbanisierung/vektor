@@ -3,14 +3,21 @@ import { type EngineContext } from "../api";
 import shader from "./cull.wgsl?raw";
 import { type Geometry } from "./geometry";
 import { type Pyramid } from "./hiz";
-import { CLUSTER_TRIANGLES } from "./meshlets";
+import { CLUSTER_FLOATS, CLUSTER_TRIANGLES } from "./meshlets";
 import { ALL_ROOMS } from "./rooms";
 
 /** Per view in `DrawList.views`: view_proj, camera position, cone on, two flag masks and the rooms (u32), pad. */
 const VIEW_FLOATS = 24;
 const GPU_VIEW_FLOATS = 32;
-const ARGUMENT_WORDS = 6;
+/** The `Arguments` struct of cull.wgsl: the list's draw, its rejected count, the cut list's draw. */
+const ARGUMENT_WORDS = 10;
+const INSTANCE_WORD = 1;
 const REJECTED_WORD = 5;
+const CUT_WORD = 6;
+/** The `Scatter` struct of cull.wgsl. */
+const SCATTER_WORDS = 5;
+const SCATTER_GROUPS = 3;
+const SCATTER_TOTAL = 4;
 const WORKGROUP = 64;
 /** The visible list keeps the view in the top 8 bits. */
 const MAX_VIEWS = 256;
@@ -72,7 +79,15 @@ export interface DrawList {
   ): void;
   /** One indirect draw of everything that survived; sets group 1. */
   draw(pass: GPURenderPassEncoder): void;
-  /** Copies the first view's rejected count into `to` at byte `at`, after `record`. */
+  /**
+   * The same for the pieces that are cut out or fading, with pipelines that set `from_end` of
+   * vertex.wgsl and discard.
+   */
+  drawCut(pass: GPURenderPassEncoder): void;
+  /**
+   * After `record`: the first view's rejected count into `to` at byte `at`, the number of clusters
+   * drawn 8 bytes further, of cut ones 16.
+   */
   copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer, at?: number): void;
   destroy(): void;
 }
@@ -102,7 +117,9 @@ export interface OccludedList {
   ): void;
   drawEarly(pass: GPURenderPassEncoder): void;
   drawLate(pass: GPURenderPassEncoder): void;
-  /** Both phases' rejected counts, after `recordLate`. */
+  drawEarlyCut(pass: GPURenderPassEncoder): void;
+  drawLateCut(pass: GPURenderPassEncoder): void;
+  /** Both phases' counts, after `recordLate`: rejected, drawn, drawn cut, one word per phase. */
   copyRejected(encoder: GPUCommandEncoder, to: GPUBuffer): void;
   destroy(): void;
 }
@@ -144,11 +161,17 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     7: "uniform",
     8: "storage",
     10: "uniform",
+    11: "read-only-storage",
+    12: "storage",
+    13: "storage",
   };
   // Group 0 stays empty, so that the globals' storage buffers do not count against this stage.
   const noneLayout = device.createBindGroupLayout({ label: "none", entries: [] });
   const none = device.createBindGroup({ label: "none", layout: noneLayout, entries: [] });
-  const module = device.createShaderModule({ label: "cull", code: ctx.common + shader });
+  const module = device.createShaderModule({
+    label: "cull",
+    code: `${ctx.common}const CLUSTER_WORDS = ${CLUSTER_FLOATS}u;\n${shader}`,
+  });
   /** `bindings` are the ones `entryPoint` uses; at most 8 of them may be storage buffers. */
   const createStage = (entryPoint: string, bindings: readonly number[]) => {
     const layout = device.createBindGroupLayout({
@@ -173,7 +196,59 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
   };
   const single = createStage("cs", [0, 1, 2, 3, 4, 5, 6, 7]);
   const early = createStage("cs_early", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  const late = createStage("cs_late", [0, 1, 2, 5, 6, 7, 8, 9, 10]);
+  const late = createStage("cs_late", [0, 1, 2, 3, 5, 6, 7, 8, 9, 10]);
+
+  // Made with the first scattered batch: a scene without levels of detail pays nothing.
+  function createScatter() {
+    const state = device.createBuffer({
+      label: "scatter",
+      size: SCATTER_WORDS * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    });
+    const append = createStage("cs_scatter", [0, 1, 3, 11, 12, 13]);
+    const end = createStage("cs_scatter_end", [13]);
+    const desc: GPUComputePassDescriptor = { label: "scatter" };
+    const words = new Uint32Array(SCATTER_WORDS);
+    let groups: GPUBindGroup[] = [];
+    let built = -1;
+    return {
+      state,
+      record(encoder: GPUCommandEncoder): void {
+        if (built !== scene.version) {
+          built = scene.version;
+          const own: Record<number, GPUBuffer> = {
+            0: scene.geometry,
+            1: scene.transforms,
+            3: scene.batches,
+            11: scene.instances,
+            12: scene.pieces,
+            13: state,
+          };
+          groups = [append, end].map((stage) =>
+            device.createBindGroup({
+              label: "scatter",
+              layout: stage.layout,
+              entries: stage.bindings.map((b) => ({ binding: b, resource: { buffer: own[b]! } })),
+            }),
+          );
+        }
+        words[0] = scene.pieceCount;
+        words[1] = scene.pieceBound;
+        words[2] = scene.scatterCount;
+        device.queue.writeBuffer(state, 0, words);
+        const pass = encoder.beginComputePass(desc);
+        pass.setBindGroup(0, none);
+        pass.setPipeline(append.pipeline);
+        pass.setBindGroup(1, groups[0]!);
+        pass.dispatchWorkgroups(Math.ceil(scene.scatterCount / WORKGROUP));
+        pass.setPipeline(end.pipeline);
+        pass.setBindGroup(1, groups[1]!);
+        pass.dispatchWorkgroups(1);
+        pass.end();
+      },
+    };
+  }
+  let scatter: ReturnType<typeof createScatter> | undefined;
 
   /** `capacity` is the length of the visible list; by default every piece in every view fits. */
   function createDrawList(
@@ -199,9 +274,12 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
       GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC,
     );
     const reset = new Uint32Array(ARGUMENT_WORDS);
-    reset[0] = CLUSTER_TRIANGLES * 3;
+    reset[0] = reset[CUT_WORD] = CLUSTER_TRIANGLES * 3;
     const count = buffer("piece count", 4, GPUBufferUsage.UNIFORM);
     const countData = new Uint32Array(1);
+    // With scattered pieces only the GPU knows how many there are.
+    let dispatch: GPUBuffer | undefined;
+    const dispatchData = new Uint32Array([0, 0, 1]);
     let room = capacity ?? 256;
     const createVisible = (): GPUBuffer =>
       buffer("visible", Math.max(1, room) * 4, GPUBufferUsage.STORAGE);
@@ -228,7 +306,8 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
         return group;
       },
       record(encoder, viewCount, timestamps) {
-        const pieces = scene.pieceCount;
+        const scattering = scene.scatterCount > 0 ? scatter : undefined;
+        const pieces = scene.pieceBound;
         if (capacity === undefined && pieces * viewCount > room) {
           while (room < pieces * viewCount) room *= 2;
           visible.destroy();
@@ -276,26 +355,42 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
         }
         device.queue.writeBuffer(viewBuffer, 0, packed, 0, viewCount * GPU_VIEW_FLOATS);
         device.queue.writeBuffer(args, 0, reset);
-        countData[0] = pieces;
-        device.queue.writeBuffer(count, 0, countData);
+        if (scattering) {
+          dispatch ??= buffer("dispatch", 12, GPUBufferUsage.INDIRECT);
+          dispatchData[1] = viewCount;
+          device.queue.writeBuffer(dispatch, 0, dispatchData);
+          encoder.copyBufferToBuffer(scattering.state, SCATTER_GROUPS * 4, dispatch, 0, 4);
+          encoder.copyBufferToBuffer(scattering.state, SCATTER_TOTAL * 4, count, 0, 4);
+        } else {
+          countData[0] = pieces;
+          device.queue.writeBuffer(count, 0, countData);
+        }
 
         passDesc.timestampWrites = timestamps?.timestampWrites;
         const pass = encoder.beginComputePass(passDesc);
         pass.setPipeline(stage.pipeline);
         pass.setBindGroup(0, none);
         pass.setBindGroup(1, cullGroup);
-        pass.dispatchWorkgroups(Math.ceil(pieces / WORKGROUP), viewCount);
+        if (scattering) pass.dispatchWorkgroupsIndirect(dispatch!, 0);
+        else pass.dispatchWorkgroups(Math.ceil(pieces / WORKGROUP), viewCount);
         pass.end();
       },
       draw(pass) {
         pass.setBindGroup(1, group);
         pass.drawIndirect(args, 0);
       },
+      drawCut(pass) {
+        pass.setBindGroup(1, group);
+        pass.drawIndirect(args, CUT_WORD * 4);
+      },
       copyRejected(encoder, to, at = 0) {
         encoder.copyBufferToBuffer(args, REJECTED_WORD * 4, to, at, 4);
+        encoder.copyBufferToBuffer(args, INSTANCE_WORD * 4, to, at + 8, 4);
+        encoder.copyBufferToBuffer(args, (CUT_WORD + INSTANCE_WORD) * 4, to, at + 16, 4);
       },
       destroy() {
         for (const b of [viewBuffer, args, count, visible]) b.destroy();
+        dispatch?.destroy();
       },
     };
   }
@@ -335,8 +430,8 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     const first = phaseList(label, early);
     const second = phaseList(`${label} late`, late);
     const reserve = (): void => {
-      if (scene.pieceCount <= room) return;
-      while (room < scene.pieceCount) room *= 2;
+      if (scene.pieceBound <= room) return;
+      while (room < scene.pieceBound) room *= 2;
       retest.destroy();
       retest = createRetest();
       grown++;
@@ -363,6 +458,8 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
       },
       drawEarly: (pass) => first.list.draw(pass),
       drawLate: (pass) => second.list.draw(pass),
+      drawEarlyCut: (pass) => first.list.drawCut(pass),
+      drawLateCut: (pass) => second.list.drawCut(pass),
       copyRejected(encoder, to) {
         first.list.copyRejected(encoder, to, 0);
         second.list.copyRejected(encoder, to, 4);
@@ -377,19 +474,32 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     };
   }
 
-  return { drawLayout, createDrawList, createOccludedList };
+  return {
+    drawLayout,
+    createDrawList,
+    createOccludedList,
+    /** Once per frame, before anything is culled: makes this frame's scattered pieces. */
+    scatter(encoder: GPUCommandEncoder): void {
+      if (scene.scatterCount === 0) return;
+      scatter ??= createScatter();
+      scatter.record(encoder);
+    },
+  };
 }
 
 /**
- * Brings a list's rejected count back to the CPU, a few frames late. A copy made in one frame is
- * mapped at the next call, by which time it has been submitted.
+ * Brings a list's rejected and drawn counts back to the CPU, a few frames late. A copy made in one
+ * frame is mapped at the next call, by which time it has been submitted.
  */
-export function createRejectedReadback(device: GPUDevice, report: (rejected: number) => void) {
+export function createRejectedReadback(
+  device: GPUDevice,
+  report: (rejected: number, clusters: number) => void,
+) {
   let destroyed = false;
   const ring = Array.from({ length: 3 }, () => {
     const buffer = device.createBuffer({
       label: "rejected readback",
-      size: 8, // the second word stays zero for a list with one phase
+      size: 24, // the second word of each pair stays zero for a list with one phase
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     const entry = {
@@ -399,7 +509,7 @@ export function createRejectedReadback(device: GPUDevice, report: (rejected: num
       done(): void {
         if (destroyed) return;
         const words = new Uint32Array(buffer.getMappedRange());
-        report(words[0]! + words[1]!);
+        report(words[0]! + words[1]!, words[2]! + words[3]! + words[4]! + words[5]!);
         buffer.unmap();
         entry.busy = false;
       },

@@ -17,6 +17,7 @@ import {
   type Stats,
 } from "../api";
 import { mat4 } from "../math";
+import { type DrawList } from "./cull";
 import { BatchFlag } from "./geometry";
 import { GRID } from "./lightgrid";
 import { type createScene } from "./scene";
@@ -176,6 +177,24 @@ export function createShadows(
     "front",
     "greater",
   );
+  // For the cut list, made with the first cut-out or scattered batch. Both sides: single sheets.
+  let cutCasters: GPURenderPipeline | undefined;
+  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
+    cutCasters ??= device.createRenderPipeline({
+      label: "shadow casters cut",
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: [noneLayout, scene.drawLayout, viewLayout, scene.materialLayout],
+      }),
+      vertex: { module, entryPoint: "vs_cut", constants: { from_end: 1 } },
+      fragment: { module, entryPoint: "fs_cut", targets: [] },
+      primitive: { cullMode: "none" },
+      depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: "greater" },
+    });
+    pass.setPipeline(cutCasters);
+    pass.setBindGroup(3, scene.materialGroup);
+    list.drawCut(pass);
+    stats.drawCalls++;
+  };
   const clear = pipeline(
     "shadow clear",
     [noneLayout, noneLayout, viewLayout],
@@ -528,6 +547,7 @@ export function createShadows(
     pass.setBindGroup(2, views.group);
     views.list.draw(pass);
     stats.drawCalls++;
+    if (scene.geometry.cuts) drawCut(pass, views.list);
   };
 
   const nearest = createNearest(device, dynamicSide, resources.dynamicView, resources.nearestView);
