@@ -81,9 +81,13 @@ const EVERYDAY = (
 const GLOBAL =
   /^(--(as|as-|cache|certificate|client|cluster|context|disable|insecure|kube|log|match|password|profile|proxy|request|tls|token|user|v|vmodule|warnings)|-s$|-v$)/;
 /** Flags whose value is the next word: no flags there. */
-const VALUED = /^(-[nolcL]|--(namespace|output|selector|container|replicas|tail|since))$/;
+const VALUED =
+  /^(-[nolcLs]|--(namespace|output|selector|container|replicas|tail|since|context|cluster|user|kubeconfig|server|token|as|as-group|request-timeout))$/;
 
 const kube = (word: string | undefined): boolean => word === "kubectl" || word === "k";
+/** The words without flags and their values: program, verb, type and the like. */
+const plain = (words: readonly string[]): string[] =>
+  words.filter((w, i) => !w.startsWith("-") && !VALUED.test(words[i - 1] ?? ""));
 const rank = (list: readonly string[], word: string): number => {
   const at = list.indexOf(word);
   return at < 0 ? list.length : at;
@@ -138,12 +142,14 @@ export function createSuggest(source: Source, show: (row: Row) => void): Suggest
     if (!asking) {
       asking = true;
       const then = ran;
-      const done = (words: string[] | null): void => {
+      const done = (words: string[]): void => {
         asking = false;
-        if (words && (then === ran || keep)) cache.set(at, { words, keep });
+        // Nothing may be a failure: it is asked again after the next command.
+        const kept = keep && words.length > 0;
+        if (then === ran || kept) cache.set(at, { words, keep: kept });
         update();
       };
-      source.complete(line).then(done, () => done(null));
+      source.complete(line).then(done, () => done([]));
     }
     return null;
   };
@@ -203,19 +209,23 @@ export function createSuggest(source: Source, show: (row: Row) => void): Suggest
 
     // `deploy/` is asked with its type: completion answers with it.
     const stem = last.startsWith("-") ? "" : last.slice(0, last.lastIndexOf("/") + 1);
-    const verb = words[1];
+    const [, verb, ...rest] = plain(words);
     let found: Chip[] = [];
     if (!last.startsWith("-")) {
-      const verbs = kubectl && words.length === 1;
-      const types = kubectl && words.length === 2 && TYPED.test(verb!) && !stem;
+      // Not where a flag waits for its value.
+      const open = kubectl && !VALUED.test(words.at(-1) ?? "") && !stem;
+      const verbs = open && verb === undefined;
+      const types = open && rest.length === 0 && TYPED.test(verb ?? "");
       const list = answer(base + stem, base + stem, verbs || types);
       if (!list) return { chips: [] };
       found = matching(ordered(list, verbs ? VERBS : types ? TYPES : []));
     }
-    const wants = words.length > 0 && (last === "" || last.startsWith("-"));
+    // After a lone `--` comes another program.
+    const wants =
+      words.length > 0 && !words.includes("--") && (last === "" || last.startsWith("-"));
     if (wants && !VALUED.test(words.at(-1)!)) {
       const sub = /^(rollout|set|auth|config|top|create)$/.test(verb ?? "") ? 3 : 2;
-      const key = `${words.slice(0, sub).join(" ")} -`;
+      const key = `${plain(words).slice(0, sub).join(" ")} -`;
       const list = answer(`${base}-`, key, true);
       if (list) found.push(...matching(flags(list)).map((c) => ({ ...c, flag: true })));
     }

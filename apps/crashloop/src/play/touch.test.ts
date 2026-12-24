@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { drag, fovFor, keepTouch } from "./touch";
+import { createTouch, drag, fovFor, keepTouch } from "./touch";
 
 test("upright sees more from top to bottom, everything else as before", () => {
   expect(fovFor(874 / 352, true)).toBe(1.2);
@@ -41,4 +42,18 @@ test("typing on the keyboard of the screen does not end touch mode", () => {
   field = false;
   win.dispatchEvent(new Event("keydown"));
   expect(restored).toBe(1);
+});
+
+test("Use is there only when there is something to use", () => {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const run = { use() {}, phone() {}, book() {}, map() {}, menu() {} };
+  const touch = createTouch(root, run);
+  const use = root.querySelector<HTMLElement>(".pad-hold.do-use")!;
+  touch.sync(false, null, false, false);
+  expect(use.hidden).toBe(true);
+  touch.sync(false, null, true, false);
+  expect(use.hidden).toBe(false);
+  touch.pad.destroy();
+  root.remove();
 });

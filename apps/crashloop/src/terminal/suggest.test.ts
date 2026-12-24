@@ -4,7 +4,9 @@ import { applyChip, createSuggest, type Row } from "./suggest";
 const VERBS = ["annotate", "apply", "delete", "describe", "edit", "get", "logs", "scale", "top"];
 const FLAGS = ["--as", "--namespace", "-n", "--all-namespaces", "-A", "--watch", "-w"];
 
-function setup(over: { loading?: number; history?: string[] } = {}) {
+function setup(
+  over: { loading?: number; history?: string[]; answers?: Record<string, string[]> } = {},
+) {
   const asked: string[] = [];
   const waiting: (() => void)[] = [];
   const answers: Record<string, string[]> = {
@@ -17,6 +19,7 @@ function setup(over: { loading?: number; history?: string[] } = {}) {
     "kubectl scale --replicas=": [],
     "kubectl logs deploy/": ["deploy/web"],
     "kubectl get pods | ": ["cat", "grep", "kubectl", "ls", "wc"],
+    ...over.answers,
   };
   const source = {
     loading: over.loading ?? 1,
@@ -161,4 +164,52 @@ test("a chip does what Tab does", () => {
   });
   expect(applyChip(chip("--replicas=2"), "x --replicas=", 13).text).toBe("x --replicas=2 ");
   expect(applyChip(chip("grep"), "ls |", 4).text).toBe("ls | grep ");
+});
+
+test("flags and their values before the verb do not mix commands up", async () => {
+  const { asked, type } = setup({
+    answers: {
+      "kubectl -n console get ": ["pods"],
+      "kubectl -n console get -": ["-A"],
+      "kubectl -n console logs ": ["web-1"],
+      "kubectl -n console logs -": ["-f", "--previous"],
+    },
+  });
+  await type("kubectl -n console get ");
+  expect(await type("kubectl -n console logs ")).toEqual(["web-1", "-f", "--previous"]);
+  expect(asked).toContain("kubectl -n console logs -");
+});
+
+test("verbs and resource types are known behind flags", async () => {
+  const { asked, type, suggest } = setup({
+    answers: {
+      "kubectl -n console ": ["logs", "get"],
+      "kubectl -n console get ": ["configmaps", "pods"],
+    },
+  });
+  expect(await type("kubectl -n console ")).toEqual(["get", "logs"]);
+  expect((await type("kubectl -n console get ")).slice(0, 2)).toEqual(["pods", "configmaps"]);
+  asked.length = 0;
+  suggest.ran();
+  await type("kubectl -n console ");
+  await type("kubectl -n console get ");
+  expect(asked.filter((line) => !line.endsWith("-"))).toEqual([]);
+});
+
+test("no flags after a lone --", async () => {
+  const { asked, type } = setup();
+  expect(await type("kubectl exec web-1 -- ")).toEqual([]);
+  expect(await type("kubectl exec web-1 -- ls -")).toEqual([]);
+  expect(asked).not.toContain("kubectl exec web-1 -- -");
+});
+
+test("an empty answer is asked again after a command, also for types", async () => {
+  const { suggest, asked, type } = setup({ answers: { "kubectl get ": [] } });
+  await type("kubectl get ");
+  await type("kubectl get ");
+  const times = (): number => asked.filter((line) => line === "kubectl get ").length;
+  expect(times()).toBe(1);
+  suggest.ran();
+  await type("kubectl get ");
+  expect(times()).toBe(2);
 });

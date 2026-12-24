@@ -109,7 +109,7 @@ export function createTouch(
         root.classList.toggle("pad-away", away);
         if (away) pad.release();
       }
-      if (useful !== usable) pad.setHolds("use", (usable = useful));
+      if (useful !== usable) pad.setHolds("do-use", (usable = useful));
       if (unread !== marked) phone.classList.toggle("unread", (marked = unread));
     },
   };

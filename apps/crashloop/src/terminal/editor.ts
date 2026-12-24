@@ -10,10 +10,21 @@ const UNDO = 100;
 export interface Editor {
   /** Resolves with the new text, null when cancelled. */
   edit(name: string, text: string, signal?: AbortSignal): Promise<string | null>;
+  readonly open: boolean;
+  /** Puts text at the cursor of the open one. False: none is open. */
+  insert(text: string): boolean;
 }
 
 export function createEditor(root: HTMLElement, touch: () => boolean = () => false): Editor {
+  let insert: ((text: string) => void) | null = null;
   return {
+    get open() {
+      return insert !== null;
+    },
+    insert(text) {
+      insert?.(text);
+      return insert !== null;
+    },
     edit(name, text, signal) {
       const numbers = el("pre", "numbers");
       const area = el("textarea");
@@ -111,6 +122,7 @@ export function createEditor(root: HTMLElement, touch: () => boolean = () => fal
       area.addEventListener("input", count);
       area.addEventListener("scroll", () => (numbers.scrollTop = area.scrollTop));
       root.append(box);
+      insert = (typed) => change((edit) => yaml.put(edit, typed));
       count();
       // For thumbs the keyboard opens with a tap into the text.
       if (!thumbs) area.focus();
@@ -118,6 +130,7 @@ export function createEditor(root: HTMLElement, touch: () => boolean = () => fal
 
       return new Promise((done) => {
         const finish = (result: string | null): void => {
+          insert = null;
           box.remove();
           done(result);
         };

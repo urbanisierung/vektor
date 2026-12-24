@@ -102,10 +102,6 @@
   box-sizing: border-box;
   width: max-content;
 }
-#hud.touching .label.tapped {
-  left: clamp(178px, var(--tap-x), 100% - 178px);
-  top: clamp(64px, var(--tap-y), 100% - 120px);
-}
 #hud.touching .quest-corner {
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   left: calc(env(safe-area-inset-left, 0px) + 8px);

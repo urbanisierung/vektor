@@ -40,8 +40,11 @@ export interface Overlay {
   focus(): void;
   /** Pixels of a letter, 0 for as large as fits. */
   size(pixels: number): void;
-  /** Puts text at the cursor of the open terminal. */
-  type(text: string): void;
+  /**
+   * Puts text at the cursor: of the editor, else a line at the terminal's. False: several lines, which
+   * are kept for the Paste key.
+   */
+  type(text: string): boolean;
   /** The last rows on the screen of a machine that was used. */
   rows(id: TerminalId, count: number): string[] | null;
 }
@@ -131,6 +134,7 @@ export function createOverlay(
   const fit = (machine: Machine): void => {
     const { xterm } = machine;
     const touch = touching();
+    const was = xterm.textarea?.disabled ?? false;
     // A disabled field takes no focus, so the phone's keyboard is ours to open.
     if (xterm.textarea) xterm.textarea.disabled = touch;
     box.classList.toggle("low", touch && box.clientHeight < LOW);
@@ -150,6 +154,8 @@ export function createOverlay(
       Math.max(40, Math.floor(w / font / CELL[0])),
       Math.max(10, Math.floor(h / font / CELL[1])),
     );
+    // Fingers gave way to keys: they type here again.
+    if (was && !editor.open && !root.classList.contains("with-side")) xterm.focus();
   };
 
   const start = (id: TerminalId): Machine => {
@@ -231,7 +237,7 @@ export function createOverlay(
 
   return {
     fit: refit,
-    type: (text) => void (open && keys.type(text)),
+    type: (text) => open !== null && (editor.insert(text) || keys.type(text)),
     focus: () => open && machines.get(open)?.xterm.focus(),
     size(pixels) {
       chosen = pixels;

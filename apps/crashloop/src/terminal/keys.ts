@@ -29,8 +29,8 @@ export interface Keys {
   close(): void;
   /** 0..1 of kubectl. */
   progress(value: number): void;
-  /** Puts text at the cursor. Line breaks run, as they do when pasted on a desktop. */
-  type(text: string): void;
+  /** Puts a line at the cursor. Several lines would run: they are only kept for Paste, and false. */
+  type(text: string): boolean;
 }
 
 /** Two Escapes within this many milliseconds leave. */
@@ -266,12 +266,13 @@ export function createKeys(
   let gliding = 0;
   const height = (of: Target): number =>
     (of.body.querySelector<HTMLElement>(".xterm-screen")?.offsetHeight ?? 0) / of.xterm.rows || 15;
-  const scroll = (by: number): void => {
-    if (!target || !finger) return;
-    finger.rest += by;
-    const lines = Math.trunc(finger.rest / height(target));
+  /** `from` keeps what is less than a line. */
+  const scroll = (from: { rest: number }, by: number): void => {
+    if (!target) return;
+    from.rest += by;
+    const lines = Math.trunc(from.rest / height(target));
     if (lines === 0) return;
-    finger.rest -= lines * height(target);
+    from.rest -= lines * height(target);
     target.xterm.scrollLines(-lines);
   };
 
@@ -352,21 +353,26 @@ export function createKeys(
     finger.moved ||= Math.hypot(x - finger.x, y - finger.y) >= TAP.pixels;
     if (!finger.moved) return;
     target.body.scrollLeft -= x - finger.lastX;
-    scroll(y - finger.lastY);
+    scroll(finger, y - finger.lastY);
     finger.speed = (y - finger.lastY) / Math.max(1, at - finger.lastAt);
     Object.assign(finger, { lastX: x, lastY: y, lastAt: at });
   });
+  bodies.addEventListener("pointercancel", (e) => {
+    if (finger?.id === e.pointerId) finger = null;
+  });
   bodies.addEventListener("pointerup", (e) => {
     if (!target || finger?.id !== e.pointerId) return;
-    if (!finger.moved) {
-      if (e.timeStamp - finger.at < TAP.time) pick(target, e.clientX, e.clientY);
+    const lifted = finger;
+    finger = null;
+    if (!lifted.moved) {
+      if (e.timeStamp - lifted.at < TAP.time) pick(target, e.clientX, e.clientY);
       return;
     }
     // It runs on, unless the finger had stopped.
-    let speed = e.timeStamp - finger.lastAt < 80 ? finger.speed : 0;
+    let speed = e.timeStamp - lifted.lastAt < 80 ? lifted.speed : 0;
     const glide = (): void => {
       if (Math.abs(speed) < 0.05) return;
-      scroll(speed * 16);
+      scroll(lifted, speed * 16);
       speed *= 0.94;
       gliding = requestAnimationFrame(glide);
     };
@@ -412,7 +418,10 @@ export function createKeys(
     },
     type(text) {
       copied = text;
-      paste(text);
+      const line = text.replace(/[\r\n]+$/, "");
+      if (line.includes("\n")) return false;
+      paste(line);
+      return true;
     },
   };
 }

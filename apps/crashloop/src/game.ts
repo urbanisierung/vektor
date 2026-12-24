@@ -176,7 +176,8 @@ export async function create(
     if (value) menu.show();
     else {
       menu.hide();
-      grab();
+      if (atScreen) overlay.focus();
+      else grab();
     }
   };
 
@@ -190,7 +191,7 @@ export async function create(
     finished: () => leave(),
     copied(command) {
       if (!touch.on || !overlay.open) return;
-      overlay.type(command);
+      if (!overlay.type(command)) hud.quest.say("Copied. Paste puts it in.");
       // Beside the terminal there is no room on a phone.
       if (innerWidth < 800) hud.close();
     },
@@ -285,7 +286,7 @@ export async function create(
   let erased = false;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "hidden") return;
-    if (!paused) pause(true);
+    if (!paused && touch.on) pause(true);
     if (!erased) hud.save();
   });
 
@@ -332,6 +333,8 @@ export async function create(
 
   const sit = (at: NonNullable<typeof station>): void => {
     atScreen = true;
+    // A finger may sit down where the crosshair does not look.
+    station = at;
     glide.to(at);
     look.unlock();
     sound.play("terminal-on");
@@ -376,7 +379,7 @@ export async function create(
   let pinned = 0;
   const unpin = (): void => {
     pinned = 0;
-    label.element.classList.remove("tapped");
+    label.at(0, null);
     label.show(null);
   };
   const tapped = (x: number, y: number): void => {
@@ -397,9 +400,7 @@ export async function create(
     const info = machines.inspect(position, ray);
     if (!info) return unpin();
     pinned = performance.now() + PINNED;
-    label.element.classList.add("tapped");
-    label.element.style.setProperty("--tap-x", `${x}px`);
-    label.element.style.setProperty("--tap-y", `${y}px`);
+    label.at(x, y);
     label.show(info);
   };
   watchTaps(

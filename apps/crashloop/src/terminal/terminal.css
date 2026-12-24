@@ -126,7 +126,7 @@
 /* A wide phone has room for both; else the handbook covers the terminal. */
 @media (orientation: landscape) and (min-width: 800px) {
   #hud.touching.with-side .machine {
-    right: calc(400px + 2.4rem + env(safe-area-inset-right));
+    right: calc(380px + env(safe-area-inset-right));
   }
 }
 #hud.touching .machine header {
