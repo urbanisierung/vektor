@@ -11,6 +11,7 @@
     "./shot": "./shot.mjs",
     "./phone": "./phone.mjs",
     "./bench": "./src/bench.ts",
+    "./memory": "./src/memory.ts",
     "./stats": "./src/stats.ts",
     "./shell.css": "./src/shell.css",
     "./pad.css": "./src/pad.css",

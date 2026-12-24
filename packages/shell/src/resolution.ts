@@ -41,6 +41,24 @@ export async function displayInterval(): Promise<number> {
   return median(intervals);
 }
 
+/** A phone whose display shows more than 100 frames a second draws half of them: more only makes it warm. */
+const PHONE_FRAME = 1000 / 60 - 3;
+const FAST_BEAT = 10;
+
+/** Ask at every animation frame, from `start` on, whether to draw it. Does not allocate. */
+export function createFrameCap(phone: boolean, start: number): (now: number) => boolean {
+  let drawn = start;
+  let called = start;
+  let beat = 1000 / 60; // the display's own time between frames
+  return (now) => {
+    beat += (Math.min(now - called, 50) - beat) * 0.05;
+    called = now;
+    if (phone && beat < FAST_BEAT && now - drawn < PHONE_FRAME) return false;
+    drawn = now;
+    return true;
+  };
+}
+
 /**
  * `start` is the most it ever uses, `interval` the display's. `update` once per frame; it does not
  * allocate. `warms`: the GPU slows down when it was busy for long, so steps are small and seldom.

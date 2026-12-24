@@ -3,6 +3,7 @@ import type { Tier } from "@vektor/engine";
 import { isPhone, type PadPrefs, padPrefs, setPadPrefs } from "@vektor/shell";
 import { deadzone, Pad } from "./controls";
 import { MODES } from "./modes";
+import { takeMatch } from "./resume";
 import { type Action, ACTIONS, defaultSettings, saveSettings, type Settings } from "./settings";
 import { dressPad } from "./touch";
 import { ui } from "./ui";
@@ -307,6 +308,8 @@ export function createMenu(
   );
   showKeys();
   open(false);
+  // Loaded again after the GPU was lost: on with the match.
+  if (takeMatch()) close();
 
   /** Gamepad buttons and stick directions that were down last frame. */
   let before = 0;
