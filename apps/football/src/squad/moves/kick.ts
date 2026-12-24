@@ -204,8 +204,11 @@ export class Kick {
   steps(): void {
     this.touches();
     if (!this.on) return;
-    const { me, whole, i } = this;
+    const { me, i } = this;
     const { gait, k } = me;
+    // The ball may be there sooner or later than first thought.
+    if (me.meetIn > 0 && me.meetIn < 2) this.whole = Math.max(me.since + me.meetIn, this.start + 0.02);
+    const { whole } = this;
     const t = me.since;
     const s = SWINGS[this.how];
     const ks = sideOf(i);

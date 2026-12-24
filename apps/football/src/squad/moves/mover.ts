@@ -4,7 +4,7 @@
  *   `tip`: who lies is laid down → fade from the act before → `reach`: hands, feet and head that must be at a place get there.
  * Model space: the body stands at the origin, looks along -Z, +X is its right. Moves live beside this file, see `MOVES`.
  */
-import { About, Act, Body, Flag, Match, Now, Trick } from "@vektor/football-wasm";
+import { About, Act, Body, Flag, Match, Now, Part, Trick } from "@vektor/football-wasm";
 import {
   apply,
   bone,
@@ -141,8 +141,10 @@ export class Mover {
   private readonly bend = new Float32Array(6);
   private readonly bendSpeed = new Float32Array(6);
   private readonly root = new Float32Array(3);
-  private fresh = true;
+  fresh = true;
   private poleYaw = 0;
+  /** Where the match last had them face. */
+  private faced = 0;
   private twirled = 1;
 
   constructor(
@@ -182,8 +184,10 @@ export class Mover {
     }
     const begins = act !== this.act || floats[f + Body.since]! < this.since - 0.05;
     this.since = floats[f + Body.since]!;
+    const due = this.meetIn;
     this.meetIn = floats[f + Body.meetIn]!;
     this.variant = words[w + About.variant]!;
+    const by = this.part;
     this.part = words[w + About.part]!;
     const flags = words[w + About.flags]!;
     this.keeper = (flags & Flag.keeper) !== 0;
@@ -196,18 +200,28 @@ export class Mover {
     this.speed = Math.hypot(this.vx, this.vz);
     this.lift = floats[f + 1]!;
     for (let c = 0; c < 3; c++) {
-      this.meetAt[c] = floats[f + Body.meetAt + c]!;
+      to[c] = floats[f + Body.meetAt + c]!;
       this.ballAt[c] = floats[Match.pos + c]!;
       this.ballVel[c] = floats[Match.vel + c]!;
       this.aim[c] = floats[f + Body.aim + c]!;
     }
+    // Somebody may touch the ball on its way: a foot follows, but only as fast as feet are.
+    const off = Math.hypot(to[0]! - this.meetAt[0]!, to[1]! - this.meetAt[1]!, to[2]! - this.meetAt[2]!);
+    const same = !begins && !this.fresh && by === this.part && due < 5 && due > 0 && this.meetIn <= due;
+    const go = same && off > 0 ? Math.min(1, (this.meetIn < 0.03 ? off : 22 * dt) / off) : 1;
+    for (let c = 0; c < 3; c++) this.meetAt[c]! += (to[c]! - this.meetAt[c]!) * go;
+    // Whoever the match turns round at once turns quickly instead.
+    const faces = floats[f + Body.yaw]!;
+    const spun = wrap(faces - this.faced);
+    if (!this.fresh && Math.abs(spun) > 0.3) this.turn = wrap(this.turn - spun);
+    this.faced = faces;
     const last = this.act;
     this.act = act;
     this.own = begins ? 0 : this.own + dt;
 
     // The swing at the ball decides where the body has to be for it.
     if (begins || this.fresh) this.kick.begin(px, pz, floats[f + Body.yaw]!, last);
-    if (!this.kick.lead(px, pz)) this.settleShift(dt);
+    if (!this.kick.lead(px, pz)) this.settleShift(dt, px, pz);
     this.x = px + this.shift[0]!;
     this.z = pz + this.shift[1]!;
     this.yaw = floats[f + Body.yaw]! + this.turn + this.twirl(begins);
@@ -280,6 +294,7 @@ export class Mover {
       for (let c = 0; c < 3; c++) pose[o + c] = mix(pose[o + c]!, this.hands[h * 4 + c]!, e);
     }
     this.standOn();
+    if (!this.fresh) this.hurry();
     this.before.set(pose);
     const { root, brow } = this;
     root[0] = this.x;
@@ -338,11 +353,25 @@ export class Mover {
   }
 
   /** The body goes back to where the sim has it, as fast as steps can carry it. */
-  private settleShift(dt: number): void {
-    const back = Math.exp(-4.2 * dt);
-    this.shift[0]! *= back;
-    this.shift[1]! *= back;
+  private settleShift(dt: number, px: number, pz: number): void {
     this.turn *= Math.exp(-6 * dt);
+    const { shift, meetIn, part } = this;
+    // A ball that is met farther away than a leg is long takes the whole body along.
+    if (meetIn > 0 && meetIn < 0.4 && (part === Part.leftFoot || part === Part.rightFoot) && this.act !== Act.dive) {
+      const x = this.meetAt[0]! - px - this.vx * meetIn;
+      const z = this.meetAt[2]! - pz - this.vz * meetIn;
+      const far = Math.hypot(x, z);
+      const need = Math.min(far - 0.86 * this.k, 0.6);
+      if (need > 0 && far < 1.9) {
+        const e = Math.min(dt / meetIn, 1);
+        shift[0]! += ((x / far) * need - shift[0]!) * e;
+        shift[1]! += ((z / far) * need - shift[1]!) * e;
+        return;
+      }
+    }
+    const back = Math.exp(-4.2 * dt);
+    shift[0]! *= back;
+    shift[1]! *= back;
   }
 
   /** The full turn of a roulette, which the sim leaves to the picture. */
@@ -519,6 +548,29 @@ export class Mover {
     }
   }
 
+  /** Nobody's hand or foot is quicker than this, whatever the match does; only the ball is met in time. */
+  private hurry(): void {
+    const { pose, before, dt } = this;
+    const due = this.meetIn < 0.021 && this.meetIn > -0.001;
+    for (let n = 0; n < 5; n++) {
+      if (due && n > 0 && this.meets(n - 1)) continue;
+      const o = n === 0 ? P.hips : n < 3 ? P.hand + (n - 1) * HAND : P.foot + (n - 3) * FOOT;
+      const [dx, dy, dz] = [pose[o]! - before[o]!, pose[o + 1]! - before[o + 1]!, pose[o + 2]! - before[o + 2]!];
+      const far = Math.hypot(dx, dy, dz);
+      const most = (n === 0 ? 7 : n < 3 ? 14 : 23) * dt;
+      if (far <= most) continue;
+      const less = 1 - most / far;
+      pose[o]! -= dx * less;
+      pose[o + 1]! -= dy * less;
+      pose[o + 2]! -= dz * less;
+    }
+  }
+  /** Whether it meets the ball: hands 0, 1, feet 2, 3. */
+  private meets(n: number): boolean {
+    if (n < 2) return this.part === Part.bothHands || this.part === (n === 0 ? Part.leftHand : Part.rightHand);
+    return this.part === (n === 2 ? Part.leftFoot : Part.rightFoot);
+  }
+
   /** Lowers and moves the hips until every foot that must be somewhere can be there. */
   private standOn(): void {
     const { pose, rig, k, gait } = this;
@@ -580,6 +632,7 @@ const ARMS = [bone("armL"), bone("armR")];
 const ELBOWS = [bone("foreL"), bone("foreR")];
 const WRISTS = [bone("handL"), bone("handR")];
 const ANGLES = [P.tilt, P.head, P.foot + 3, P.foot + FOOT + 3].flatMap((o) => [o, o + 1, o + 2]);
+const to = new Float32Array(3);
 const q = new Float32Array(8);
 const v = new Float32Array(3);
 const u = new Float32Array(3);

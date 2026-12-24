@@ -11,12 +11,9 @@ function chance(n: number): number {
 }
 
 export function idle(me: Mover): void {
-  if (me.act !== Act.move || me.speed >= 0.8) {
-    me.calm = 0;
-    return;
-  }
-  me.calm += me.dt;
-  const w = ramp(0, 1, me.calm) * ramp(0.8, 0.3, me.speed) * clamp(1 - 1.6 * me.gait.guard);
+  const calm = me.act === Act.move && me.speed < 0.55;
+  me.calm = me.fresh && calm ? 1 : Math.max(0, calm ? me.calm + me.dt : Math.min(me.calm, 1) - me.dt * 3);
+  const w = ramp(0, 1, me.calm) * clamp(1 - 1.6 * me.gait.guard);
   if (w <= 0) return;
   const { pose, k, time, seed, habit, tired } = me;
 

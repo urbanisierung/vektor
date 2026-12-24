@@ -9,6 +9,8 @@ import { Mover } from "./mover";
 export interface Measured {
   /** Per kind of contact: gaps in metres between what meets the ball and the ball's skin. */
   gaps: Map<string, number[]>;
+  /** Those of more than 4 cm. */
+  missed: { gap: number; what: string }[];
   /** Of feet that stand: metres the sole moved in a frame. */
   slides: number[];
   /** Largest way of a joint against the body in one frame, metres, and what was done then. */
@@ -41,13 +43,15 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
   kickOff(sim, seed, minutes);
   const seen = blank();
   const movers = Array.from({ length: PEOPLE }, (_, i) => new Mover(createRig(REST), i));
-  const out: Measured = { gaps: new Map(), slides: [], leaps: [], deep: new Map(), cost: 0 };
+  const out: Measured = { gaps: new Map(), missed: [], slides: [], leaps: [], deep: new Map(), cost: 0 };
   const old = movers.map(() => new Float32Array(JOINTS.length * 3));
   const toes = new Float32Array(PEOPLE * 6);
   const stood = new Uint8Array(PEOPLE * 2);
   const last = new Float32Array(PEOPLE * 3).fill(99);
   const ready = new Uint8Array(PEOPLE);
   const turn = new Float32Array(PEOPLE);
+  /** How long the contact was known before. */
+  const led = new Float32Array(PEOPLE);
   let spent = 0;
   for (let n = 0; n < ticks; n++) {
     tick(sim, seen);
@@ -64,6 +68,8 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
       const name = ACTS[act] ?? String(act);
       const what = `${n}#${i} ${name}/${m.variant} t=${m.since.toFixed(2)} in=${m.meetIn.toFixed(2)} v=${m.speed.toFixed(1)} phase=${m.phase} own=${m.own.toFixed(2)} turned=${Math.abs(Math.atan2(Math.sin(m.yaw - turn[i]!), Math.cos(m.yaw - turn[i]!))).toFixed(2)}`;
       turn[i] = m.yaw;
+      const known = floats[f + Body.meetIn]!;
+      if (known > 5 || known > last[i * 3 + 2]! || last[i * 3 + 2]! < 0) led[i] = known;
       const jumped = Math.hypot(floats[f]! - last[i * 3]!, floats[f + 2]! - last[i * 3 + 1]!) > 0.5;
       // The ball is met in the frame in which `meetIn` comes to 0.
       const left = floats[f + Body.meetIn]!;
@@ -83,6 +89,7 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
         }
         const list = out.gaps.get(name) ?? [];
         list.push(gap);
+        if (gap > 0.04) out.missed.push({ gap, what: `${what} at ${[...m.meet].map((v) => v.toFixed(2)).join()} led=${led[i]!.toFixed(2)}` });
         out.gaps.set(name, list);
       }
       for (let s = 0; s < 2; s++) {
