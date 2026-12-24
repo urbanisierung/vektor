@@ -1,5 +1,5 @@
 import type { Engine } from "@vektor/engine";
-import { openBoard, options } from "@vektor/football-wasm";
+import { Grass, openBoard, options } from "@vektor/football-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { sheetOf } from "./clubs/squads";
 import { fixtureOf } from "./fixture";
@@ -17,9 +17,10 @@ import { loadSurfaces } from "./surfaces";
 
 /** Hands the teams over and begins the match. */
 export function kickOff(sim: Sim, params: URLSearchParams): void {
-  const { home, away, minutes, skill, pads } = fixtureOf(params);
+  const { home, away, minutes, skill, pads, ends, drill, help, sky } = fixtureOf(params);
+  const grass = sky === "rain" ? Grass.wet : sky === "snow" ? Grass.snow : Grass.dry;
   openBoard(sim).teams(sheetOf(home), sheetOf(away));
-  sim.solo(0, 1, options(minutes, skill, ...pads), Number(params.get("seed") ?? Date.now()));
+  sim.solo(0, 1, options(minutes, skill, ...pads, ends, drill, grass, help), Number(params.get("seed") ?? Date.now()));
 }
 
 export async function create(

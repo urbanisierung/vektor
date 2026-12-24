@@ -19,6 +19,10 @@ export interface Fixture {
   /** 0 easy, 1 normal, 2 hard. */
   skill: number;
   pads: readonly [Side, Side];
+  /** `Ends`, `Drill` and `Help` of football-wasm. */
+  ends: number;
+  drill: number;
+  help: number;
 }
 
 const rgb = (hex: string): number[] =>
@@ -47,6 +51,9 @@ export function fixtureOf(params: URLSearchParams): Fixture {
     minutes: n("minutes", 4, 1, 45),
     skill: Math.max(0, Math.min(2, Number(params.get("skill") ?? 1))),
     pads: [pads[0] ?? "home", pads[1] ?? "none"],
+    ends: n("ends", 0, 0, 3),
+    drill: n("drill", 0, 0, 6),
+    help: n("help", 0, 0, 2),
   };
 }
 
