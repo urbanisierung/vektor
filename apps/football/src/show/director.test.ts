@@ -215,3 +215,28 @@ test("a press during the celebration goes to the replay, and the world stands be
   }
   throw new Error("no goal");
 }, 60_000);
+
+test("a press skips the walk at half time, and then the numbers have their time", async () => {
+  const { sim, director, frame, view, session } = await booth(1, { replays: "none" });
+  while (sim.words[Now.phase] !== Phase.halfTime) frame();
+  while (director.mode !== "scene") frame();
+  frame();
+  director.press();
+  for (let i = 0; i < 60; i++) {
+    frame();
+    // Somebody hammers the key.
+    director.press();
+  }
+  expect(director.mode).toBe("break");
+  expect(view.skippable).toBe(false);
+  for (let i = 0; i < 125; i++) {
+    frame();
+    director.press();
+  }
+  expect(sim.words[Now.phase]).toBe(Phase.halfTime);
+  // The numbers are up and time stands: the picture behind them moves on.
+  session.paused = true;
+  const x = director.shot.eye[0];
+  for (let i = 0; i < 60; i++) frame();
+  expect(director.shot.eye[0]).not.toBe(x);
+}, 60_000);

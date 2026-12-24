@@ -345,7 +345,6 @@ export function createDirector(desk: Desk): Director {
     if (mode === "break" && phase !== Phase.halfTime && phase !== Phase.fullTime) goLive();
     if (mode === "stand" && phase !== Phase.goal) goLive();
     if (mode === "close" && (playing || t > closeFor)) goLive();
-    if (mode === "break" && pressed && phase === Phase.halfTime) desk.goOn();
   }
 
   function again(dt: number): void {
@@ -505,7 +504,8 @@ export function createDirector(desk: Desk): Director {
         goScene(INTRO);
       }
       speed = 1;
-      const real = session.paused && mode !== "menu" ? 0 : dt;
+      // The menu and the numbers have a moving picture behind them.
+      const real = session.paused && mode !== "menu" && mode !== "break" ? 0 : dt;
       if (frozen) posed(dt, cues);
       else if (mode === "replay") again(real);
       else if (mode === "scene" || mode === "menu") staged(real);
@@ -515,10 +515,10 @@ export function createDirector(desk: Desk): Director {
       seen.cut = cut;
       seen.scene = mode === "scene" || mode === "menu";
       seen.replay = seen.scene || mode === "replay";
-      const wait = mode === "break" && phase === Phase.halfTime;
+      // The interval ends in the menu of `play`: the press that skipped the walk must not take the numbers away.
       view.skippable =
         !session.paused &&
-        (mode === "scene" || mode === "replay" || wait || (phase === Phase.goal && since > 1.5));
+        (mode === "scene" || mode === "replay" || (phase === Phase.goal && since > 1.5));
       cut = false;
     },
   };

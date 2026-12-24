@@ -249,7 +249,17 @@ export function createAngles(): Angles {
     const l = LENS[angle];
     const count = people(floats);
     const close = angle === "steadicam";
-    if (cut && close) facing(floats, who, 5, places.free, side);
+    if (close && cut) facing(floats, who, 5, places.free, side);
+    else if (close && !calm && who < count) {
+      // Walks round to the face when the person turns.
+      const now = Math.atan2(-side[0]!, -side[1]!);
+      const off = floats[person(who) + Body.yaw]! - now;
+      const turn = off - 2 * Math.PI * Math.round(off / (2 * Math.PI));
+      const free = Math.max(0, Math.abs(turn) - 0.5) * Math.sign(turn);
+      const to = now + clamp(free * 2, -0.9, 0.9) * dt;
+      side[0] = -Math.sin(to);
+      side[1] = -Math.cos(to);
+    }
     stand(angle, s, zs, mx, floats, who, places, want);
     if (cut) {
       home.set(want);
@@ -289,10 +299,14 @@ export function createAngles(): Angles {
       aim[0] = tx;
       aim[1] = ty;
       aim[2] = tz;
+      if (close && who < count)
+        for (let k = 0; k < 3; k += 2) aimSpeed[k] = floats[p + Body.vel + k]!;
     } else {
-      ease(aim, aimSpeed, 0, tx, 0.25, dt);
+      // A spring lags behind a runner by its own time.
+      const lead = close && who < count ? 0.25 : 0;
+      ease(aim, aimSpeed, 0, tx + lead * floats[p + Body.vel]!, 0.25, dt);
       ease(aim, aimSpeed, 1, ty, 0.25, dt);
-      ease(aim, aimSpeed, 2, tz, 0.25, dt);
+      ease(aim, aimSpeed, 2, tz + lead * floats[p + Body.vel + 2]!, 0.25, dt);
     }
 
     look(shot, eye[0]!, 0, eye[2]!, aim[0]!, aim[1]!, aim[2]!, l.fov);
