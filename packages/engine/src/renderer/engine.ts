@@ -11,12 +11,17 @@ import {
 import { requestDevice } from "../gpu/device";
 import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
+import { createOutdoor } from "../outdoor";
+import { createClouds } from "../outdoor/clouds";
+import { createFall } from "../outdoor/fall";
+import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
 import { createBeams } from "./beams";
 import { common, createGlobals } from "./globals";
+import { createImpostors } from "./impostor";
 import { createLightGrid } from "./lightgrid";
 import { MIRROR_SCALE } from "./mirror";
 import { qualityFor } from "./quality";
@@ -24,6 +29,7 @@ import { createScene } from "./scene";
 import { createShadowResources, createShadows } from "./shadows";
 import { createSky } from "./sky";
 import { createSun } from "./sun";
+import { measureSun } from "./sunprobe";
 import { createVolume } from "./volume";
 import { createSight } from "./sight";
 import { createTargets, type OwnedTargets } from "./targets";
@@ -79,6 +85,13 @@ export async function createEngine({
     exposure: 1,
     wetness: 1,
     rain: 1,
+    night: 0,
+    lamps: 0,
+    clouds: 0.35,
+    drift: [0, 0],
+    mist: { density: 0, height: 0, depth: 10 },
+    wind: [2, 1],
+    air: null,
   };
   const daylight = createDaylight(device);
   const shadowResources = createShadowResources(device, quality);
@@ -91,7 +104,17 @@ export async function createEngine({
     globalsLayout: globals.layout,
     common,
   };
-  const stats: Stats = { drawCalls: 0, culled: 0, rooms: 0, lamps: 0, gpu: new Map() };
+  const stats: Stats = {
+    drawCalls: 0,
+    culled: 0,
+    rooms: 0,
+    lamps: 0,
+    triangles: 0,
+    gpu: new Map(),
+    gpuFrame: new Map(),
+    gpuFrames: 0,
+    gpuSpan: 0,
+  };
   const lights = createLights();
   const camera = {
     position: new Float32Array([0, 2, 6]),
@@ -103,7 +126,7 @@ export async function createEngine({
 
   const sight = createSight(camera, lights, stats, MIRROR_SCALE[quality.tier] > 0);
   const beams = createBeams(context);
-  const sky = createSky(context, daylight);
+  const sky = createSky(context, daylight, camera);
   const scene = createScene(
     context,
     stats,
@@ -115,7 +138,7 @@ export async function createEngine({
     () => sky.version + volume.version,
     picturePages?.[quality.tier],
   );
-  const sun = createSun(context, daylight, scene, camera, stats);
+  const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground, sky);
   const volume = createVolume(context, daylight, scene, stats);
   const shadows = createShadows(
     context,
@@ -128,16 +151,26 @@ export async function createEngine({
     sight,
   );
   const particles = createParticles(context);
+  const impostors = createImpostors(context, scene, stats);
+  const bend = new Float32Array(4); // who walks through the grass
+  const panes = createPanes(context, stats);
+  const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
+  const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
+    outdoor.feature, // first: it moves what the scene uploads
+    clouds.feature, // over the water, under the glass
     scene.feature,
     sun.feature,
+    clouds.shade,
     sky.feature,
     volume.feature,
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context),
+    panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
+    createFall(context, camera),
     particles.feature,
     ...createPost(context),
   ];
@@ -145,7 +178,7 @@ export async function createEngine({
   let targets: OwnedTargets | undefined;
   let index = 0;
   let time = 0;
-  const timestamps = createTimestamps(device, stats.gpu);
+  const timestamps = createTimestamps(device, stats);
   // Reused every frame.
   let frame: { -readonly [K in keyof Frame]: Frame[K] } | undefined;
 
@@ -170,6 +203,7 @@ export async function createEngine({
     setPicture: scene.setPicture,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
+    addImpostor: impostors.add,
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,
     setLightVolume: volume.set,
@@ -178,6 +212,16 @@ export async function createEngine({
       sight.reset();
       return sight.rooms.set(rooms, portals);
     },
+    setTerrain: outdoor.setTerrain,
+    setGrass: outdoor.setGrass,
+    bend,
+    addWater: outdoor.addWater,
+    addCityBlock: outdoor.addCityBlock,
+    addStreetTile: outdoor.addStreetTile,
+    addPane: panes.add,
+    addCrowd: outdoor.addCrowd,
+    addSkin: outdoor.addSkin,
+    addCharacter: outdoor.addCharacter,
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));
@@ -224,8 +268,10 @@ export async function createEngine({
       timestamps.read();
       index++;
     },
+    measureSun: (points) => measureSun(context, globals.group, points),
     destroy() {
       for (const f of features) f.destroy?.();
+      impostors.destroy();
       timestamps.destroy();
       targets?.destroy();
       globals.destroy();

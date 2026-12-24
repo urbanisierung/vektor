@@ -5,8 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./sim": "./src/sim.ts",
+    "./wgsl": "./wgsl.mjs",
     "./build-wasm": "./build-wasm.mjs",
     "./shot": "./shot.mjs",
+    "./bench": "./src/bench.ts",
     "./stats": "./src/stats.ts",
     "./shell.css": "./src/shell.css"
   },

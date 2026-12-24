@@ -66,6 +66,9 @@ fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {
     let here = dot(near_light.rgb, vec3f(0.333)) / max(dot(sky_irradiance(near_normal), vec3f(0.333)), 1e-5);
     open *= mix(1.0, min(here, 1.0), near_light.a);
   }
+  if day.land_size > 0.0 {
+    open *= land_open(p, vec3f(0.0));
+  }
   return found.rgb + open * (1.0 - found.a);
 }
 
@@ -83,5 +86,5 @@ fn environment_irradiance(p: vec3f, n: vec3f) -> vec3f {
     return near.rgb;
   }
   let found = probe_lookup(p, n, probe_set.rough_lod + 1.0);
-  return mix(found.rgb + ambient_light(n) * (1.0 - found.a), near.rgb, near.a);
+  return mix(found.rgb + open_light(p, n) * (1.0 - found.a), near.rgb, near.a);
 }

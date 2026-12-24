@@ -19,7 +19,7 @@ export function setLight(lights: Lights, index: number, light: Light): void {
       Math.cos(light.inner ?? outer * 0.6),
       light.castsShadow ? 1 : 0,
       0,
-      0,
+      light.noAir ? 1 : 0,
     ],
     index * LIGHT_FLOATS,
   );

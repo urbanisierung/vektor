@@ -11,9 +11,14 @@ const RANGE = vec2f(0.6, 1.8);
 // By day: sunlit concrete lands in the upper middle, and the eye follows further into the shade.
 const DAY_KEY = 0.75;
 const DAY_STRENGTH = 0.6;
+const FLIGHT_KEY = 0.88;
+const FLIGHT_STRENGTH = 0.45;
+const NIGHT_KEY = 0.5;
+const NIGHT_RANGE = vec2f(0.8, 10.0);
 const DAY_RANGE = vec2f(0.3, 4.5);
 // A camera that moved further than this in one frame, in metres, was placed anew: no slow change.
 const DAY_JUMP = 3.0;
+const FLIGHT_JUMP = 60.0;
 // Samples over the picture; that level is blurred far wider than their spacing.
 const SAMPLES = vec2u(16u, 9u);
 // Per second: the eye takes longer to open than to close.
@@ -37,14 +42,21 @@ fn main() {
   var goal = clamp(pow(KEY / max(average, 1e-5), STRENGTH), RANGE.x, RANGE.y);
   var snap = adapted == 0.0;
   if day.sun_on > 0.0 || day.sky > 0.0 {
-    goal = clamp(pow(DAY_KEY / max(average, 1e-5), DAY_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
+    goal = select(clamp(pow(DAY_KEY / max(average, 1e-5), DAY_STRENGTH), DAY_RANGE.x, DAY_RANGE.y), goal, day.night > 0.0);
+    if day.air_on > 0.0 {
+      // Looking from a dark street up into the sky must not pump, and night falls slowly.
+      // Snow is meant to look white.
+      let by_day = clamp(pow(FLIGHT_KEY * (1.0 + 2.0 * day.lying) / max(average, 1e-5), FLIGHT_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
+      let by_night = clamp(pow(NIGHT_KEY / max(average, 1e-5), FLIGHT_STRENGTH), NIGHT_RANGE.x, NIGHT_RANGE.y);
+      goal = mix(by_day, by_night, day.night);
+    }
     let moved = g.prev_view_proj * vec4f(g.camera, 1.0);
-    snap = snap || length(vec3f(moved.x / g.proj[0].x, moved.y / g.proj[1].y, moved.w)) > DAY_JUMP;
+    snap = snap || length(vec3f(moved.x / g.proj[0].x, moved.y / g.proj[1].y, moved.w)) > select(DAY_JUMP, FLIGHT_JUMP, day.air_on > 0.0);
   }
   if snap {
     adapted = goal;
   } else {
-    let speed = select(DARKEN, BRIGHTEN, goal > adapted);
+    let speed = select(DARKEN, BRIGHTEN, goal > adapted) * select(1.0, 0.5, day.air_on > 0.0);
     adapted = mix(goal, adapted, exp(-g.dt * speed));
   }
 }

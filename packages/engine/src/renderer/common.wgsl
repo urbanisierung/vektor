@@ -28,6 +28,7 @@ struct Globals {
   mirror_height: f32,
   mirror_on: f32, // 0: no mirror image this frame
   fog_far: f32, // where the fog volume ends indoors, 0 for FOG_FAR
+  lamps: f32, // 0 day, 1 night: Environment.lamps
 }
 
 struct Light {
@@ -40,7 +41,7 @@ struct Light {
   cos_inner: f32,
   shadow: f32,
   unseen: f32, // nonzero: reaches nothing that is drawn, and stays out of the grid
-  pad: f32,
+  no_air: f32, // nonzero: lights surfaces, not the fog
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -443,3 +444,6 @@ fn fog_at(volume: texture_3d<f32>, uv: vec2f, distance: f32) -> vec4f {
   let fog = textureSampleLevel(volume, linear_clamp, vec3f(uv, s - 0.5 / slices), 0.0);
   return fog * saturate(distance / FOG_NEAR);
 }
+
+// How much of the sun gets through the crown to what an impostor shows; 1 for everything else.
+var<private> crown_light: f32 = 1.0;

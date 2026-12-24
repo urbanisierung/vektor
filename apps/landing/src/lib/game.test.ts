@@ -75,3 +75,18 @@ test("a server on another host is not woken by a visit", async () => {
     true,
   );
 });
+
+test("Longshadow is played alone, from its own folder", () => {
+  expect(pageUrl("/", "longshadow")).toBe("/longshadow/");
+  expect(gameUrl("/", "solo", "", "", "longshadow")).toBe("/longshadow/play/index.html?offline=");
+  expect(soloOnly("longshadow")).toBe(true);
+  expect(soloOnly("tag")).toBe(false);
+});
+
+test("Hudson is played alone, from its own folder", () => {
+  expect(pageUrl("/", "hudson")).toBe("/hudson/");
+  expect(gameUrl("/x", "solo", "?tier=low", "", "hudson")).toBe(
+    "/x/hudson/play/index.html?tier=low&offline=",
+  );
+  expect(soloOnly("hudson")).toBe(true);
+});

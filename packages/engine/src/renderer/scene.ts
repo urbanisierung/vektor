@@ -17,9 +17,11 @@ import {
 import { lookAt, mat4, multiply, perspective } from "../math";
 import brdfShader from "./brdf.wgsl?raw";
 import { createCuller, createRejectedReadback } from "./cull";
+import { CLUSTER_TRIANGLES } from "./meshlets";
 import { BatchFlag, createGeometry } from "./geometry";
 import glassShader from "./glass.wgsl?raw";
 import { type GlobalsView } from "./globals";
+import { type Drawer, type MainView } from "./drawer";
 import { createMirror } from "./mirror";
 import mirrorShader from "./mirror.wgsl?raw";
 import mirrorLookup from "./mirror_lookup.wgsl?raw";
@@ -27,6 +29,7 @@ import { createPictures, ENTRY, SURFACE } from "./pictures";
 import pictureShader from "./pictures.wgsl?raw";
 import pictureFragment from "./picture_fragment.wgsl?raw";
 import { createPyramid, isCameraCut } from "./hiz";
+import afterDark from "./after_dark.wgsl?raw";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
 import { createProbes, probeLayoutEntries, probeLookup } from "./probes";
@@ -71,7 +74,15 @@ export function createScene(
   const pyramid = createPyramid(ctx);
   const list = culler.createOccludedList("main view", pyramid);
   const glassList = culler.createDrawList("glass", { maxViews: 1 });
-  const rejected = createRejectedReadback(device, (count) => (stats.culled = count));
+  const rejected = createRejectedReadback(device, (count, clusters) => {
+    stats.culled = count;
+    // An upper limit: the last cluster of a mesh is padded with degenerate triangles.
+    stats.triangles = clusters * CLUSTER_TRIANGLES;
+    for (const d of drawers) {
+      stats.triangles += d.triangles ?? 0;
+      stats.culled += d.culled ?? 0;
+    }
+  });
   const view = mat4();
   const proj = mat4();
   const viewProj = mat4();
@@ -79,6 +90,21 @@ export function createScene(
   const eye = new Float32Array(3);
   const forward = new Float32Array(3);
   const previousForward = new Float32Array(3);
+  const mainView: MainView = {
+    viewProj,
+    previousViewProj,
+    eye: camera.position,
+    width: 1,
+    height: 1,
+    history: false,
+  };
+  const drawers: Drawer[] = [];
+  const drawersVersion = (): number => {
+    let sum = 0;
+    for (const d of drawers) sum += d.version ?? 0;
+    return sum;
+  };
+  let seenDrawers = 0;
   let size = [1, 1];
   let history = false; // the pyramid holds last frame's depth
 
@@ -147,6 +173,9 @@ export function createScene(
     targets: GPUTextureFormat[],
     depth: { write: boolean; compare: GPUCompareFunction },
     capture = false,
+    cut = false,
+    // The opaque pass only draws where the prepass did: nothing left to discard.
+    discards = cut,
     blend?: GPUBlendState,
   ): GPURenderPipeline => {
     const module = device.createShaderModule({
@@ -156,14 +185,14 @@ export function createScene(
     return device.createRenderPipeline({
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: groups }),
-      vertex: { module },
+      vertex: { module, ...(cut && { constants: { from_end: 1 } }) },
       fragment: {
         module,
         targets: targets.map((format) => ({ format, ...(blend && { blend }) })),
-        ...(capture && { constants: { capture: 1 } }),
+        constants: { ...(capture && { capture: 1 }), ...(discards && { cut_discard: 1 }) },
       },
       // Cube faces are mirror images, see faceViewProj.
-      primitive: { cullMode: "back", frontFace: capture ? "cw" : "ccw" },
+      primitive: { cullMode: cut ? "none" : "back", frontFace: capture ? "cw" : "ccw" },
       depthStencil: {
         format: "depth32float",
         depthWriteEnabled: depth.write,
@@ -171,30 +200,56 @@ export function createScene(
       },
     });
   };
-  const prepass = createPipeline(
-    "prepass",
-    surfaceShader + prepassShader,
-    [ctx.globalsLayout, culler.drawLayout, noneLayout, materialLayout],
-    ["rgba16float", "rg16float"],
-    { write: true, compare: "greater" },
-  );
+  const prepassGroups = [ctx.globalsLayout, culler.drawLayout, noneLayout, materialLayout];
+  const prepassOf = (cut: boolean): GPURenderPipeline =>
+    createPipeline(
+      cut ? "prepass cut" : "prepass",
+      surfaceShader + prepassShader,
+      prepassGroups,
+      ["rgba16float", "rg16float"],
+      { write: true, compare: "greater" },
+      false,
+      cut,
+    );
+  const prepass = prepassOf(false);
+  const own = shader.replace("// after_dark.wgsl", "after_dark(&s, in, dpdx(in.uv), dpdy(in.uv));");
   const shading = brdfShader + probeLookup + mirrorLookup;
-  const lit = surfaceShader + shading + shader;
+  const lit = surfaceShader + shading + own + afterDark;
   const litGroups = [ctx.globalsLayout, culler.drawLayout, screenLayout, materialLayout];
-  const opaque = createPipeline("opaque", lit, litGroups, ["rgba16float"], {
-    write: false,
-    compare: "equal",
-  });
+  const opaqueOf = (cut: boolean): GPURenderPipeline =>
+    createPipeline(
+      cut ? "opaque cut" : "opaque",
+      lit,
+      litGroups,
+      ["rgba16float"],
+      { write: false, compare: "equal" },
+      false,
+      cut,
+      false,
+    );
+  const opaque = opaqueOf(false);
   // The same shading for probe faces, which have their own depth and no prepass.
-  const captured = createPipeline(
-    "probe capture",
-    lit,
-    litGroups,
-    ["rgba16float"],
-    { write: true, compare: "greater" },
-    true,
-  );
+  const capturedOf = (cut: boolean): GPURenderPipeline =>
+    createPipeline(
+      cut ? "probe capture cut" : "probe capture",
+      lit,
+      litGroups,
+      ["rgba16float"],
+      { write: true, compare: "greater" },
+      true,
+      cut,
+    );
+  const captured = capturedOf(false);
+  // Made with the first cut-out or scattered batch: a scene without them never creates or runs these.
+  let cutPipelines: Record<"prepass" | "opaque" | "captured", GPURenderPipeline> | undefined;
+  const cut = () =>
+    (cutPipelines ??= {
+      prepass: prepassOf(true),
+      opaque: opaqueOf(true),
+      captured: capturedOf(true),
+    });
 
+<<<<<<< HEAD
   const pictures = createPictures(
     ctx,
     {
@@ -220,6 +275,31 @@ export function createScene(
     },
     picturePages,
   );
+=======
+  const pictures = createPictures(ctx, {
+    materialLayout: materialLayoutEntries,
+    materialEntries: materialEntriesOf,
+    createPipeline: (drawLayout, pageLayout) =>
+      createPipeline(
+        "pictures",
+        surfaceShader.replace(SURFACE, "fn plain_surface(") +
+          pictureShader +
+          shading +
+          shader.replace(ENTRY, "fn shade(input: Varying, front: bool) -> vec4f") +
+          pictureFragment,
+        [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
+        ["rgba16float"],
+        { write: false, compare: "equal" },
+        false,
+        false,
+        false,
+        {
+          color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+          alpha: { srcFactor: "zero", dstFactor: "one" },
+        },
+      ),
+  });
+>>>>>>> origin/main
   pictures.setTextures(blanks);
 
   const glassLayout = device.createBindGroupLayout({
@@ -271,11 +351,20 @@ export function createScene(
     createView,
     createDrawList: culler.createDrawList,
     screenGroup: (occlusion, reflections) => screenGroupOf(occlusion, reflections, occlusion),
-    draw(pass, faceList) {
+    cull(encoder, face, faceViewProj, position) {
+      for (const d of drawers) d.face?.cull(encoder, face, faceViewProj, position);
+    },
+    draw(pass, faceList, face) {
+      for (const d of drawers) d.face?.draw(pass, face);
       pass.setPipeline(captured);
       pass.setBindGroup(3, materialGroup);
       faceList.draw(pass);
       stats.drawCalls++;
+      if (geometry.cuts) {
+        pass.setPipeline(cut().captured);
+        faceList.drawCut(pass);
+        stats.drawCalls++;
+      }
       sky.drawFace(pass);
     },
   });
@@ -289,6 +378,7 @@ export function createScene(
   const mirror = createMirror(ctx, sight, camera, {
     createView,
     createDrawList: culler.createDrawList,
+    cuts: () => geometry.cuts,
     layouts: [culler.drawLayout, mirrorLayout, materialLayout],
     code: ctx.common + vertexShader + surfaceShader + brdfShader + probeLookup + mirrorShader,
     viewProj: globals.viewProj,
@@ -320,6 +410,8 @@ export function createScene(
     desc: GPURenderPassDescriptor,
     label: string,
     phase: (pass: GPURenderPassEncoder) => void,
+    cutPhase: (pass: GPURenderPassEncoder) => void,
+    others: (pass: GPURenderPassEncoder) => void,
   ): void => {
     Object.assign(desc, frame.timestamps(label));
     const pass = frame.encoder.beginRenderPass(desc);
@@ -329,6 +421,12 @@ export function createScene(
     pass.setBindGroup(3, materialGroup);
     phase(pass);
     stats.drawCalls++;
+    if (geometry.cuts) {
+      pass.setPipeline(cut().prepass);
+      cutPhase(pass);
+      stats.drawCalls++;
+    }
+    others(pass);
     pass.end();
   };
   let screenViews: [GPUTextureView, GPUTextureView];
@@ -399,7 +497,17 @@ export function createScene(
           history,
           sight.seen,
         );
+        if (geometry.plants) {
+          const pixels = height / 2 / Math.tan(camera.fov / 2);
+          const last = frame.time - frame.dt;
+          geometry.writeFrame(camera.position, frame.time, last, ctx.environment.wind, pixels);
+        }
+        culler.scatter(frame.encoder);
         list.recordEarly(frame.encoder, frame.timestamps("cull"));
+        mainView.width = width;
+        mainView.height = height;
+        mainView.history = history;
+        for (const d of drawers) d.cull?.(frame, mainView);
         pictures.prepare(frame, viewProj, camera.position, sight.seen);
         previousViewProj.set(viewProj);
         previousForward.set(forward);
@@ -413,16 +521,22 @@ export function createScene(
       },
       prepass(frame) {
         // After the shadow slot, so that captures see this frame's shadows.
-        if (seenLight !== lightVersion()) {
+        if (seenLight !== lightVersion() || seenDrawers !== drawersVersion()) {
           seenLight = lightVersion();
+          seenDrawers = drawersVersion();
           probes.restart();
         }
         if (!held) probes.record(frame, camera.position);
-        drawPrepass(frame, prepassDesc, "prepass", list.drawEarly);
+        drawPrepass(frame, prepassDesc, "prepass", list.drawEarly, list.drawEarlyCut, (pass) => {
+          for (const d of drawers) d.prepass?.(pass);
+        });
         pyramid.record(frame.encoder, frame.timestamps("pyramid"));
         list.recordLate(frame.encoder, frame.timestamps("cull late"));
+        for (const d of drawers) d.cullLate?.(frame, pyramid);
         rejected.record(frame.encoder, list);
-        drawPrepass(frame, lateDesc, "prepass late", list.drawLate);
+        drawPrepass(frame, lateDesc, "prepass late", list.drawLate, list.drawLateCut, (pass) => {
+          for (const d of drawers) d.prepassLate?.(pass);
+        });
         // Again with everything in it, for the next frame.
         pyramid.record(frame.encoder, frame.timestamps("pyramid late"));
       },
@@ -443,7 +557,15 @@ export function createScene(
         pass.setBindGroup(3, materialGroup);
         list.drawEarly(pass);
         list.drawLate(pass);
-        stats.drawCalls += 2 + pictures.draw(pass);
+        stats.drawCalls += 2;
+        if (geometry.cuts) {
+          pass.setPipeline(cut().opaque);
+          list.drawEarlyCut(pass);
+          list.drawLateCut(pass);
+          stats.drawCalls += 2;
+        }
+        stats.drawCalls += pictures.draw(pass);
+        for (const d of drawers) d.opaque?.(pass);
         pass.end();
       },
       // Before the particles, which are features further down the list.
@@ -522,6 +644,8 @@ export function createScene(
     // For probe and shadow passes: their own lists over the same pieces.
     createDrawList: culler.createDrawList,
     drawLayout: culler.drawLayout,
+    /** Group 2 of pipelines built on opaque.wgsl. */
+    screenLayout,
     /** Group 3 of pipelines built on surface.wgsl. */
     materialLayout,
     get materialGroup(): GPUBindGroup {
@@ -529,7 +653,18 @@ export function createScene(
     },
     /** Counts up when the static scene looks different. */
     get pictureVersion(): number {
-      return geometry.staticVersion + texturesVersion;
+      return geometry.staticVersion + texturesVersion + drawersVersion();
+    },
+    /** What draws in the scene's passes besides its batches, in this order. See drawer.ts. */
+    drawers,
+    /** Of what casts shadows and stands still, min then max. Empty: min above max. */
+    staticBounds(out: Float32Array): void {
+      geometry.staticBounds(out);
+      for (const d of drawers) d.bounds?.(out);
+    },
+    /** Changes with `staticBounds`. */
+    get boundsVersion(): number {
+      return geometry.staticVersion + drawersVersion();
     },
     geometry,
   };

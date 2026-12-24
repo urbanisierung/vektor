@@ -8,11 +8,27 @@ export const GAMES = {
   deck9: { name: "Deck 9", dir: "client", path: "", page: "deck9/", socket: "" },
   tag: { name: "Parkour Tag", dir: "tag", path: "tag/", page: "tag/", socket: "/tag" },
   heist: { name: "Drone Heist", dir: "heist", path: "heist/", page: "heist/", socket: "/heist" },
+  longshadow: {
+    name: "Longshadow",
+    dir: "longshadow",
+    path: "longshadow/",
+    page: "longshadow/",
+    socket: "",
+    soloOnly: true,
+  },
   crashloop: {
     name: "CrashLoopBackOff",
     dir: "crashloop",
     path: "crashloop/",
     page: "crashloop/",
+    socket: "",
+    soloOnly: true,
+  },
+  hudson: {
+    name: "Hudson",
+    dir: "hudson",
+    path: "hudson/",
+    page: "hudson/",
     socket: "",
     soloOnly: true,
   },
@@ -54,7 +70,8 @@ export function gameUrl(
   server = "",
   game: Game = "deck9",
 ): string {
-  const { path, socket } = GAMES[game];
+  const entry = GAMES[game];
+  const { path, socket } = entry;
   const params = new URLSearchParams(search);
   if (mode === "solo" || soloOnly(game)) params.set("offline", "");
   else {

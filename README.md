@@ -1,22 +1,29 @@
 # Vektor
 
-A small WebGPU engine and four games made for it:
+A small WebGPU engine and six games made for it:
 
 - **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
 - **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
 - **Drone Heist**: up to four drones against one or two guards in a museum after midnight.
+- **Longshadow**: an open world of 2 x 2 km for one player. The sun has stood still for 23 years: what light touches goes on, what lies
+  in shade is held, and you turn the light.
 - **CrashLoopBackOff**: you are on call in a building that is a Kubernetes cluster, and repair it with the real kubectl.
+- **Hudson**: fly a light aircraft, a seaplane or a small helicopter over the real New York, built from open map data, at any hour and
+  in any weather. For one player.
 
 - `crates/sim`: deterministic 60 Hz physics, rules, wire protocol and prediction (Rust, `no_std`)
 - `crates/sim-wasm` + `packages/sim-wasm`: the same sim in the browser, read through shared memory
 - `crates/server`: authoritative server
 - `packages/engine`: the renderer, raw WebGPU, no dependencies
 - `apps/client`: Deck 9
-- `crates/{tag,heist}`, `apps/{tag,heist}`: rules and screen of the other two games
-- `crates/{solid,netplay}`, `packages/shell`: what these two share: collision, netcode, page frame
+- `crates/{tag,heist}`, `apps/{tag,heist}`: rules and screen of these two games
+- `crates/longshadow`, `apps/longshadow`: rules and screen of Longshadow, which needs no server
+- `crates/{hudson,hudson-wasm}`, `packages/{hudson-wasm,newyork}`, `apps/hudson`: flight, the city as data and screen of Hudson, no server
+- `crates/{solid,netplay}`, `packages/shell`: what the games share: collision, netcode, page frame
 - `apps/crashloop`: CrashLoopBackOff; `packages/cluster` simulates its Kubernetes, `packages/kubectl` is the original
   kubectl as WebAssembly (the build needs Go), `packages/incidents` has its ten incidents with all texts
-- `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/crashloop/play/`
+- `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/longshadow/play/`, `/crashloop/play/`,
+  `/hudson/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
@@ -24,11 +31,14 @@ A small WebGPU engine and four games made for it:
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm, the client and the landing page
-pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/crashloop
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/hudson
 cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests
 ```
+
+The city's data (`packages/newyork/data`) holds data © OpenStreetMap contributors and Overture Maps Foundation under the ODbL, see
+[its README](packages/newyork/README.md).
 
 **Play online on one machine:** run the server and the client's `dev`, then open the game in two
 windows side by side (a hidden tab stands still). The countdown starts with the second player.

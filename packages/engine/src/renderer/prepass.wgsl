@@ -3,7 +3,18 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let in = pull(vertex, instance);
   var out = vary(in);
   let previous = transforms[in.transform + arrayLength(&transforms) / 2u];
-  out.previous_clip = g.prev_view_proj * world_position(previous, in.position);
+  var before = in;
+  // A skinned copy (geometry.ts) keeps where its vertices were: record word 11.
+  let cluster = pieces[listed(instance) & 0xffffffu].x;
+  let block = geometry[cluster + 11u];
+  if block != 0u {
+    let at = block + geometry[geometry[cluster + 8u] + select(0u, vertex, in.valid)] * 3u;
+    before.position = bitcast<vec3f>(vec3u(geometry[at], geometry[at + 1u], geometry[at + 2u]));
+  }
+  out.previous_clip = g.prev_view_proj * widened(before, previous, piece_position(before, previous, last_time()));
+  if any(precise_offset(previous) != vec3f(0.0)) {
+    out.previous_clip = precise_clip(g.prev_view_proj, previous, in.position);
+  }
   return out;
 }
 
@@ -13,9 +24,14 @@ struct Prepass {
 }
 
 @fragment
-fn fs(in: Varying) -> Prepass {
-  material = materials[in.material];
-  let s = surface(in);
+fn fs(in: Varying, @builtin(front_facing) front: bool) -> Prepass {
+  if cut_discard && !cut_kept(
+    albedo_map, material_sampler, in.uv, in.material, in.clip.xy, f32(g.frame % 64u),
+  ) {
+    discard;
+  }
+  material = materials[in.material & MATERIAL];
+  let s = surface(two_sided(in, front, material.translucency));
   var velocity = vec2f(0.0);
   // Not in front of last frame's camera (or not drawn then, an all-zero matrix): no motion known.
   if in.previous_clip.w > 0.0 {

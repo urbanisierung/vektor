@@ -68,7 +68,7 @@ fn lit(capture: u32, at: vec3f, i: u32) -> vec4f {
   if day.sun_on > 0.0 && nl > 0.0 {
     // Only the last cascade is sure to cover what the camera does not see.
     let last = day.cascades - 1u;
-    let off = p + n * (0.03 + 1.5 * day.texel[last]);
+    let off = p + n * (0.03 + 1.5 * day.scales[last].x);
     let uv = sun_uv(last, off);
     var open = vec3f(1.0);
     if sun_inside(uv) > 0.0 {

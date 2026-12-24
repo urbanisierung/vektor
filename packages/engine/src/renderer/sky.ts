@@ -1,6 +1,7 @@
 /** The procedural daylight sky: drawn behind everything, and filtered into the map that lights shade. */
 import { type EngineContext, type Feature, type Frame, type Tier } from "../api";
 import { Day, type Daylight } from "./daylight";
+import { sheetOf } from "./cloudplan";
 import { createPrefilter, FILTER_FORMAT, filteredMips } from "./prefilter";
 import shader from "./sky.wgsl?raw";
 
@@ -21,19 +22,43 @@ export const bakedFaces = (step: number, steps: number): [number, number] => [
   (6 / steps) * (step + 1),
 ];
 
+/** `FOG_FAR` in common.wgsl: how far the fog volume reaches. */
+const FOG_FAR = 120;
+/** The same in a flight. */
+export const FLIGHT_FOG = 1500;
 const TRANSMITTANCE = [256, 64] as const;
 const SCATTER = [32, 32] as const;
 const VIEW = [192, 128] as const;
 const SHAPE = 64;
 const DETAIL = 32;
+/** Texels a side of the clouds' shade on a wide land. */
+const LAND_CLOUDS = 256;
 
-export function createSky(ctx: EngineContext, daylight: Daylight) {
+/** From `environment.clouds` to what sky.wgsl adds to its weather. */
+export const coverage = (clouds: number): number =>
+  clouds > 0 ? 0.14 + 0.6 * (Math.min(clouds, 1) - 0.35) : -1;
+
+/** How much of the low clouds is above an eye at height `y`, in eighths: every change bakes the sky anew. */
+export const overhead = (y: number, base: number, top: number): number =>
+  Math.round(8 * Math.min(1, Math.max(0, (top - y) / Math.max(top - base, 1)))) / 8;
+
+export function createSky(
+  ctx: EngineContext,
+  daylight: Daylight,
+  camera: { position: ArrayLike<number> },
+) {
   const { device } = ctx;
   const sizes = skySizes(ctx.quality.tier);
-  const sun = new Float32Array([0, 1, 0, 0]);
+  /** The low clouds stand in space (clouds.ts); the baked ones only light and are mirrored. */
+  const real = (): boolean => ctx.environment.air !== null && ctx.quality.tier !== "low";
+  const sun = new Float32Array([0, 1, 0, 0, 0, 0, 0, 0]); // `SkyParams`
+  const wanted = new Float32Array(8);
+  let covered: { area: Float32Array<ArrayBuffer>; map: GPUTexture } | undefined;
+  let cloudVersion = 0;
   let version = 0;
   let brightness = 0;
   let resources: ReturnType<typeof create> | undefined;
+  let shadeLand: ReturnType<ReturnType<typeof create>["overLand"]> | undefined;
   /** The next step to record, out of `steps`; none left when they are equal. */
   let step = 0;
   let steps = 0;
@@ -197,6 +222,25 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
       ]),
     );
 
+    const overLand = (area: Float32Array<ArrayBuffer>, map: GPUTexture) => {
+      const buffer = uniform("land under clouds", area);
+      return {
+        buffer,
+        run: job(
+          "land_clouds",
+          [LAND_CLOUDS / 8, LAND_CLOUDS / 8],
+          [
+            [0, at],
+            [5, shape],
+            [6, detail],
+            [8, tiled],
+            [9, map.createView()],
+            [13, { buffer }],
+          ],
+        ),
+      };
+    };
+
     const prefilter = createPrefilter(ctx, sizes.filtered);
     const chain = prefilter.chain(cube);
     const filter = prefilter.steps(cube, maps, 0, Math.log2(sizes.face / sizes.filtered));
@@ -211,6 +255,12 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
         },
         { binding: 8, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
         { binding: 12, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: "cube" } },
+        // For the sky without low clouds.
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+        { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+        { binding: 7, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+        { binding: 11, visibility: GPUShaderStage.FRAGMENT, texture: {} },
       ],
     });
     const drawGroup = device.createBindGroup({
@@ -220,6 +270,11 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
         { binding: 6, resource: detail },
         { binding: 8, resource: tiled },
         { binding: 12, resource: visible },
+        { binding: 0, resource: at },
+        { binding: 2, resource: transmittance },
+        { binding: 4, resource: view },
+        { binding: 7, resource: clamped },
+        { binding: 11, resource: around },
       ],
     });
     const layout = device.createPipelineLayout({
@@ -234,7 +289,7 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
         fragment: {
           module,
           targets: [{ format: "rgba16float" }],
-          constants: { probe: probe ? 1 : 0 },
+          constants: { probe: probe ? 1 : 0, clear: !probe && real() ? 1 : 0 },
         },
         depthStencil: {
           format: "depth32float",
@@ -245,10 +300,12 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
 
     return {
       maps: maps.createView({ dimension: "cube" }),
+      noise: { shape, detail },
       params,
       noises,
       tables,
       bake,
+      overLand,
       prefilter,
       chain,
       filter,
@@ -286,6 +343,11 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
       if (!baked) for (const job of r.noises) run(pass, job);
       for (const job of r.tables) run(pass, job);
     }
+    if (step === 0 && covered) {
+      shadeLand ??= r.overLand(covered.area, covered.map);
+      run(pass, shadeLand.run);
+      cloudVersion++;
+    }
     const [from, to] = bakedFaces(step, steps);
     for (let face = from; face < to; face++) run(pass, r.bake, face);
     if (++step === steps) {
@@ -297,18 +359,26 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
     pass.end();
   }
 
-  /** Starts a bake if the sun is elsewhere than in the last one, which is finished first. */
+  /** Starts a bake if sun or clouds are elsewhere than in the last one, which is finished first. */
   function follow(): void {
     if (step !== steps) return;
-    const [x, y, z] = ctx.environment.sun.direction;
+    const { sun: light, clouds, drift, air } = ctx.environment;
+    const [x, y, z] = light.direction;
     const length = Math.hypot(x, y, z) || 1;
-    const nx = Math.fround(x / length);
-    const ny = Math.fround(y / length);
-    const nz = Math.fround(z / length);
-    if (baked && nx === sun[0] && ny === sun[1] && nz === sun[2]) return;
-    sun[0] = nx;
-    sun[1] = ny;
-    sun[2] = nz;
+    wanted[0] = x / length;
+    wanted[1] = y / length;
+    wanted[2] = z / length;
+    const above = air && real() ? overhead(camera.position[1]!, air.base, air.top) : 1;
+    wanted[3] = coverage(air ? air.cover * above : clouds);
+    wanted[6] = air ? sheetOf(air.cover) * above : 0;
+    wanted[7] = air ? clouds : 0;
+    // Clouds in space move by themselves; a bake for each metre would never end.
+    wanted[4] = air && real() ? 0 : drift[0] / 1000;
+    wanted[5] = air && real() ? 0 : drift[1] / 1000;
+    let same = baked;
+    for (let i = 0; same && i < wanted.length; i++) same = wanted[i] === sun[i];
+    if (same) return;
+    sun.set(wanted);
     device.queue.writeBuffer(resources!.params, 0, sun);
     step = 0;
     steps = baked ? BAKE_FRAMES : 1;
@@ -339,25 +409,78 @@ export function createSky(ctx: EngineContext, daylight: Daylight) {
         pass.end();
       },
     },
-    destroy: () => resources?.destroy(),
+    destroy(): void {
+      resources?.destroy();
+      shadeLand?.buffer.destroy();
+      covered?.map.destroy();
+    },
   };
 
   return {
     feature,
     /** Before the frame's bind groups are taken: brings textures into being when the sky is turned on. */
     prepare(): void {
-      const wanted = Math.max(ctx.environment.sky, 0);
-      if (wanted > 0 && !resources) {
+      const light = Math.max(ctx.environment.sky, 0);
+      if (light > 0 && !resources) {
         resources = create();
         daylight.set("sky", resources.maps);
         daylight.data[Day.skyLod] = filteredMips(sizes.filtered) - 2;
       }
-      daylight.data[Day.sky] = wanted;
-      if (wanted !== brightness) {
-        brightness = wanted;
+      daylight.data[Day.sky] = light;
+      daylight.data[Day.night] = ctx.environment.night;
+      if (light !== brightness) {
+        brightness = light;
         version++;
       }
-      if (wanted > 0) follow();
+      if (light > 0) follow();
+      const { fogDensity, mist } = ctx.environment;
+      daylight.data[Day.haze] = fogDensity;
+      const { air } = ctx.environment;
+      daylight.data[Day.hazeFrom] = ctx.quality.volumetrics ? (air ? FLIGHT_FOG : FOG_FAR) : 0;
+      daylight.data[Day.airOn] = air ? 1 : 0;
+      if (air) {
+        daylight.data[Day.hazeDepth] = air.hazeDepth;
+        daylight.data[Day.lying] = air.lying;
+        daylight.data[Day.glow] = air.glow;
+      }
+      daylight.data[Day.mist] = mist.density;
+      daylight.data[Day.mist + 1] = mist.height;
+      daylight.data[Day.mist + 2] = mist.depth;
+      if (air) {
+        // Where clouds stand in space, clouds.ts has the fog too.
+        daylight.data[Day.mist] = real() ? 0 : air.fog * 0.016;
+        daylight.data[Day.mist + 1] = air.fogTop * 0.5;
+        daylight.data[Day.mist + 2] = air.fogTop * 0.25;
+      }
+    },
+    /**
+     * The clouds then throw their shade over this square. The map (red: what they let through, 0 before the
+     * first time) is written with every bake.
+     */
+    coverLand(min: readonly [number, number], side: number): GPUTextureView {
+      covered?.map.destroy();
+      shadeLand?.buffer.destroy();
+      shadeLand = undefined;
+      const map = device.createTexture({
+        label: "clouds over land",
+        format: FILTER_FORMAT,
+        size: [LAND_CLOUDS, LAND_CLOUDS],
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+      });
+      covered = {
+        area: new Float32Array([min[0] / 1000, min[1] / 1000, side / 1000, 0]),
+        map,
+      };
+      sun[3] = Number.NaN; // bakes again
+      return map.createView();
+    },
+    /** What clouds are made of, once it is baked; see `shape` and `detail` in sky.wgsl. */
+    get noise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {
+      return baked ? resources?.noise : undefined;
+    },
+    /** Counts up when the clouds' shade on the land has changed. */
+    get cloudVersion(): number {
+      return cloudVersion;
     },
     /** Counts up when the light of the sky has changed: probes are then captured again. */
     get version(): number {

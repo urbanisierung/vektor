@@ -170,6 +170,7 @@ export function createWalk(
     place,
     passable,
     obstacles: null,
+    exports: {},
     solo: () => place(spawn),
     setControls(controls) {
       input.x = controls.x;
