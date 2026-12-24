@@ -66,3 +66,109 @@
 .in-menu > :not(.menu) {
   visibility: hidden;
 }
+
+/* The game is played upright, too: nobody is asked to turn the phone. */
+.turn {
+  display: none;
+}
+
+/* --- fingers ------------------------------------------------------------------------------------- */
+#hud.touching {
+  --pad-ink: var(--ink);
+  --pad-plate: rgb(13 18 23 / 65%);
+  --pad-down: rgb(84 224 140 / 40%);
+}
+#hud > .pad {
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+#hud.pad-away > .pad {
+  display: none;
+}
+#hud.touching .pad-tap {
+  position: relative;
+}
+#hud.touching .pad-tap.unread::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+#hud.touching .label {
+  max-width: min(340px, 100vw - 16px);
+  box-sizing: border-box;
+  width: max-content;
+}
+#hud.touching .label.tapped {
+  left: clamp(178px, var(--tap-x), 100% - 178px);
+  top: clamp(64px, var(--tap-y), 100% - 120px);
+}
+#hud.touching .quest-corner {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
+  width: min(16rem, 100vw - 16px);
+  max-height: calc(100% - 200px);
+}
+#hud.touching .quest-card {
+  gap: 0.25rem;
+  padding: 0.5rem 0.7rem;
+}
+#hud.touching .quest-hint {
+  min-height: 44px;
+}
+#hud.touching :is(.quest-hint .quest-key, .lesson-skip .lesson-key) {
+  display: none;
+}
+#hud.touching .quest-banner {
+  top: auto;
+  bottom: 45%;
+}
+#hud.touching .quest-thought {
+  bottom: 40%;
+}
+#hud.touching.at-screen .quest-thought {
+  top: calc(var(--view-top, 0px) + 56px);
+  bottom: auto;
+}
+/* Between the stick and the buttons. */
+#hud.touching .lesson-line {
+  left: calc(env(safe-area-inset-left, 0px) + 144px);
+  right: calc(env(safe-area-inset-right, 0px) + 172px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  max-width: none;
+}
+#hud.touching .lesson-skip {
+  flex: none;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+#hud.touching .lesson-text {
+  flex: 1;
+}
+/* Upright there is no room between them: above, and the quest below the buttons at the top. */
+@media (orientation: portrait) {
+  #hud.touching .quest-corner {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+  }
+  #hud.touching .lesson-line {
+    left: 8px;
+    right: 8px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 176px);
+  }
+}
+/* Upright the word "Look" would lie under "Jump". */
+@media (orientation: portrait) {
+  #hud .pad-look > .pad-label {
+    display: none;
+  }
+}
+/* A phone sideways: one errand in full, of the others the title, so that the stick stays free. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #hud.touching .errand-row:nth-child(n + 2) .errand-text {
+    display: none;
+  }
+}

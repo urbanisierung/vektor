@@ -38,6 +38,8 @@ export interface Hud {
   knock(right: Right): void;
   /** Pages from the building into the binder. */
   take(pages: readonly PageId[]): void;
+  /** Stores the progress now. */
+  save(): void;
 }
 
 export interface HudEvents {
@@ -47,6 +49,8 @@ export interface HudEvents {
   changed(view: StoryView): void;
   /** The postmortem comes now. */
   finished(): void;
+  /** A command was copied out of the handbook. */
+  copied(command: string): void;
 }
 
 /** Seconds on hold before the music starts. */
@@ -84,10 +88,17 @@ export function createHud(
       save();
     },
   });
+  // The words of the introduction follow what is in use.
+  const words = (): void => lesson.touch(root.classList.contains("touching"));
+  new MutationObserver(words).observe(root, { attributeFilter: ["class"] });
+  words();
   const phone = createPhone(content, { ...out, open: () => side.show("phone") });
   const book = createBook(content, {
     sound: play,
-    copied: () => play("button"),
+    copied(command) {
+      play("button");
+      on.copied(command);
+    },
   });
   book.add(stored.pages);
 
@@ -198,6 +209,7 @@ export function createHud(
       else return false;
       return true;
     },
+    save,
     did: (step) => lesson.did(step),
     skipLesson: () => lesson.dismiss(),
     hint() {
