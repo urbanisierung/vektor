@@ -3,7 +3,7 @@ import { About, Body, LAYOUT, Match, Now, Part } from "@vektor/football-wasm";
 import { bone, createRig } from "@vektor/people";
 import { loadSim } from "@vektor/shell";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
-import { blank, play, REST, SCENES } from "../strip";
+import { blank, play, REST, SCENES } from "../scenes";
 import { type Measured, measure, share } from "./match";
 import { Mover } from "./mover";
 
@@ -151,6 +151,32 @@ it("rests for one frame, never for two, and never when the ball comes", () => {
   expect(mover.dt).toBeCloseTo(2 / 60);
   seen.floats[f + Body.meetIn] = 0.2;
   expect(mover.pause(seen, f)).toBe(false);
+});
+
+const apart = (a: number[], b: number[]): number =>
+  Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+
+it("walks upright: the leg that carries is almost straight in the middle of its step", () => {
+  const rig = createRig(REST);
+  const mover = new Mover(rig, 3);
+  const seen = blank();
+  const at = (name: string): number[] => [0, 1, 2].map((c) => rig.at[bone(name) * 3 + c]!);
+  let least = 1;
+  play(
+    SCENES["run"]!((key, or) => (key === "v" ? 1.4 : or)),
+    3,
+    seen,
+    (t) => {
+      mover.update(seen, 0, Match.players, Now.players);
+      // The left foot came down at 0 and stands for about 0.57 of the stride.
+      if (t < 2 || Math.abs(mover.gait.phase - 0.29) > 0.04) return;
+      const [hip, knee, ankle] = [at("thighL"), at("shinL"), at("footL")];
+      least = Math.min(least, apart(hip, ankle) / (apart(hip, knee) + apart(knee, ankle)));
+    },
+  );
+  // 0.96 is a knee bent by 33 degrees.
+  expect(least).toBeGreaterThan(0.96);
+  expect(least).toBeLessThan(1);
 });
 
 describe.runIf(all)("a minute and a half of a match", { timeout: 120_000 }, () => {

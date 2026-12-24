@@ -1,6 +1,6 @@
 /** Who has nothing to do: weight from leg to leg, hands on the hips when they are out of breath, shirts pulled straight, all in their own time. */
 import { Act } from "@vektor/football-wasm";
-import { clamp, Hand, HAND, mix, noise, P, ramp } from "@vektor/people";
+import { clamp, FOOT, Foot, Hand, HAND, mix, noise, P, ramp } from "@vektor/people";
 import { StageAct } from "../../part";
 import { handOut, window } from "./limbs";
 import type { Mover } from "./mover";
@@ -28,15 +28,36 @@ export function idle(me: Mover): void {
   if (w <= 0) return;
   const { pose, k, time, seed, habit, tired } = me;
 
-  // The weight goes to one leg, stays there, and goes back in its own time.
-  const side = clamp(noise(time * (0.13 + 0.09 * habit[1]!), 21, seed) * 3.5, -1, 1);
-  pose[P.hips]! += 0.04 * side * k * w;
-  pose[P.hips + 1]! -= 0.008 * Math.abs(side) * k * w;
-  pose[P.tilt + 2]! += 0.055 * side * w;
-  pose[P.spine + 2]! -= 0.075 * side * w;
-  pose[P.tilt + 1]! += 0.09 * noise(time * 0.11, 22, seed) * w;
-  pose[P.spine]! += 0.025 * noise(time * 0.27, 23, seed) * w;
+  // The weight goes to one leg, stays there, and goes back in its own time; hips and shoulders lean against each other.
+  const side = clamp(noise(time * (0.1 + 0.08 * habit[1]!), 21, seed) * 5, -1, 1);
+  const off = Math.abs(side);
+  const slack = (0.7 + 0.6 * habit[5]!) * w;
+  pose[P.hips]! += 0.066 * side * k * slack;
+  pose[P.hips + 1]! -= 0.012 * off * k * w;
+  pose[P.hips + 2]! -= 0.02 * off * k * w;
+  pose[P.tilt + 2]! += 0.1 * side * slack;
+  pose[P.spine + 2]! -= 0.145 * side * slack;
+  pose[P.head + 2]! += (0.04 * side + 0.05 * (habit[3]! - 0.5)) * slack;
+  pose[P.tilt + 1]! += (0.1 * side + 0.09 * noise(time * 0.11, 22, seed)) * w;
+  pose[P.spine + 1]! -= 0.07 * side * w;
+  // Nobody stands to attention: belly a little ahead, back round, each in their own way.
+  pose[P.tilt]! += 0.035 * habit[0]! * w;
+  pose[P.spine]! += (0.025 * noise(time * 0.27, 23, seed) - 0.05 - 0.07 * habit[0]!) * w;
+  pose[P.head]! += 0.04 * w;
   pose[P.spine + 2]! += 0.018 * noise(time * 0.41, 24, seed) * w;
+  // The knee of the free leg gives and turns out, its heel hardly carries.
+  const free = side > 0 ? 0 : 1;
+  pose[P.foot + free * FOOT + Foot.knee]! += 0.3 * off * w;
+  // Arms hang from there, one more bent than the other.
+  for (let i = 0; i < 2; i++) {
+    const o = P.hand + i * HAND;
+    const own = habit[4 + i]! - 0.5;
+    pose[o]! += (i === free ? 0 : 0.35) * side * 0.05 * k * w;
+    pose[o + 1]! += (i === 0 ? -1 : 1) * 0.02 * side * k * w + 0.02 * own * k * w;
+    pose[o + 2]! -= (0.05 * own + 0.02 * noise(time * 0.19, 27 + i, seed)) * k * w;
+    pose[o + Hand.twist]! += 0.5 * own * w;
+    pose[o + Hand.curl]! += (0.16 * (habit[6]! - 0.5) + 0.06 * noise(time * 0.3, 29 + i, seed)) * w;
+  }
 
   if (me.act !== Act.move) return;
 
@@ -49,16 +70,20 @@ export function idle(me: Mover): void {
   const pick = Math.floor(chance(n + 3.1) * 6);
   const t = at - slot * every;
   // In open play near the ball only small things.
-  const free = me.phase === 1 ? ramp(23, 27, me.far) : 1;
+  const calmly = me.phase === 1 ? ramp(23, 27, me.far) : 1;
   const bent = r < 0.65 ? ramp(0.72, 0.78, tired) : 0;
-  const hips = r < 0.7 ? ramp(0.38, 0.45, tired) * (1 - bent) : 0;
+  const hips =
+    r < 0.7
+      ? Math.max(ramp(0.38, 0.45, tired), r < 0.09 + 0.12 * habit[7]! ? 1 : 0) * (1 - bent)
+      : 0;
   const small = (1 - bent) * (1 - hips);
   const big = 3.6 + 2.2 * chance(n + 5.3);
   const from = chance(n + 9.7) * (every - big);
-  const long = window(t, from, from + 0.8, from + big - 0.7, from + big) * w * free;
+  const long = window(t, from, from + 0.8, from + big - 0.7, from + big) * w * calmly;
   if (bent > 0) onKnees(me, long * bent);
   if (hips > 0) onHips(me, long * hips);
-  if (small <= 0) return;
+  // Most of the time people simply stand; who is about to play the ball does nothing else.
+  if (small <= 0 || me.far < 4 || chance(n + 6.6) > 0.4) return;
 
   const dur = 2.1 + 1.1 * chance(n + 4.4);
   const begin = chance(n + 8.8) * (every - dur);
@@ -71,14 +96,14 @@ export function idle(me: Mover): void {
   if (pick === 1) {
     // Wipes the brow with the forearm, once across.
     const over = ramp(0.55, dur - 0.6, u);
-    handOut(pose, k, i, e, mix(0.14, -0.06, over), 1.585, -0.17, 1, -0.5, -0.5, 0.3);
+    handOut(pose, k, i, e, mix(0.12, -0.03, over), 1.65, -0.15, 1, -0.1, -0.5, 0.5);
     pose[o + Hand.twist]! *= 1 - e;
     pose[P.head]! -= 0.12 * e;
     me.attention *= 1 - 0.75 * e;
   } else if (pick === 2) {
     // Pulls up the other sleeve.
     const tug = window(u, 0.7, 0.95, 1.05, 1.4) + 0.6 * window(u, 1.45, 1.6, 1.65, 1.9);
-    handOut(pose, k, i, e, -0.215, 1.18 + 0.07 * tug, -0.12, 1, -0.7, -0.1, 1.1);
+    handOut(pose, k, i, e, -0.1, 1.17 + 0.05 * tug, -0.17, 1, -0.9, -0.1, 1);
     handOut(pose, k, 1 - i, e * 0.7, 0.21, 0.92, -0.1, 0.5, -0.1, 1, 0.5);
     pose[P.spine + 1]! += (i ? 0.12 : -0.12) * e;
   } else if (pick === 3) {

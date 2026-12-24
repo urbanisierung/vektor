@@ -142,7 +142,8 @@ export function trap(me: Mover): void {
   const gives = ramp(whole, whole + 0.12, t);
   pose[P.tilt]! += (0.2 - 0.14 * gives) * w;
   pose[P.spine]! += (0.26 - 0.42 * gives) * w;
-  pose[P.hips + 1]! -= 0.05 * w * k;
+  // A low ball takes the knees, not only the back.
+  me.sink = (0.05 + clamp(1.22 - meet[1]!, 0, 0.26)) * w * k;
   for (let i = 0; i < 2; i++) handOut(pose, k, i, w, 0.55, 1.12, 0.1, 1, -0.1, 0.8, 0.4);
   // The breastbone goes under the ball.
   me.chest[0] = meet[0]!;

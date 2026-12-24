@@ -13,7 +13,8 @@ import {
 } from "@vektor/football-wasm";
 import { bone, createRig } from "@vektor/people";
 import type { Sim } from "@vektor/shell";
-import { blank, kickOff, REST, tick } from "../strip";
+import { blank, REST } from "../scenes";
+import { kickOff, tick } from "../strip";
 import { Is } from "./gait";
 import { Mover } from "./mover";
 
@@ -37,6 +38,10 @@ const b = (name: string): number => bone(name) * 3;
 const FEET = [
   [b("footL"), b("toeL")],
   [b("footR"), b("toeR")],
+] as const;
+const LEGS = [
+  [b("thighL"), b("shinL")],
+  [b("thighR"), b("shinR")],
 ] as const;
 const WATCHED = [
   "head",
@@ -126,6 +131,9 @@ export function measure(sim: Sim, seed: number, ticks: number, minutes = 4): Mea
         if (part === Part.leftFoot || part === Part.rightFoot) {
           const [a, q] = FEET[part === Part.leftFoot ? 0 : 1]!;
           gap = off(at, a, q, x, y, z) - 0.11 - 0.04;
+          // A thigh may take it as well; `off` goes on beyond the second joint, so from the knee up.
+          const [hip, knee] = LEGS[part === Part.leftFoot ? 0 : 1]!;
+          if (y > 0.45) gap = Math.min(gap, off(at, knee, hip, x, y, z) - 0.11 - 0.07);
         } else if (part === Part.head)
           gap = off(at, b("head"), b("neck"), x, y - 0.1, z) - 0.11 - 0.1;
         else if (part === Part.chest) gap = off(at, b("chest"), b("neck"), x, y, z) - 0.11 - 0.12;

@@ -159,7 +159,9 @@ export class Gait {
   stride(): number {
     const back = this.ahead < 0 ? 0.72 : 1;
     const cross = Math.abs(this.aside) > Math.abs(this.ahead) ? 0.72 : 1;
-    return strideAt(Math.max(this.speed, 0.35)) * this.k ** 0.6 * this.own * Math.min(back, cross);
+    // Walkers differ more than runners: a group must not march in step.
+    const own = this.own * mix(this.own, 1, this.run);
+    return strideAt(Math.max(this.speed, 0.35)) * this.k ** 0.6 * own * Math.min(back, cross);
   }
 
   /** Both feet under the body at once, in the middle of the stride. */
@@ -411,7 +413,10 @@ export class Gait {
     let down = 0;
     if (this.moving) {
       const p = clamp(((this.phase + i * 0.5) % 1) / standsAt(this.speed));
-      up = ramp(0.45, 1, p) * mix(0.55, 0.9, this.run) * ramp(0.2, 1.2, this.speed);
+      up =
+        ramp(mix(0.58, 0.45, this.run), 1, p) *
+        mix(0.6, 0.9, this.run) *
+        ramp(0.2, 1.2, this.speed);
       // Sprinters hardly touch down with the heel.
       up = Math.max(up, 0.16 * this.sprint);
       down = this.strike() * ramp(0.22, 0, p);
@@ -452,7 +457,7 @@ export class Gait {
     const middle = Math.cos(4 * Math.PI * (phase - stands / 2));
     const sway = Math.cos(2 * Math.PI * (phase - stands / 2));
     const push = Math.hypot(this.leanAhead, this.leanAside);
-    const bob = (0.016 * walk - mix(0.036, 0.026, sprint) * run) * middle - 0.012 * walk;
+    const bob = (0.028 * walk - mix(0.036, 0.026, sprint) * run) * middle + 0.036 * walk;
     const low =
       mix(0.04, 0.03, sprint) * run + 0.0085 * push * ramp(0.3, 2, speed) + 0.13 * this.guard;
     pose[P.hips]! += -sway * 0.02 * walk * k;
