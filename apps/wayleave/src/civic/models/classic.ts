@@ -96,6 +96,20 @@ export function window(
       ],
       [0, 0, -1],
     );
+  // Sashes: an upright in the middle, a bar above and one below it.
+  const sash = (x0: number, x1: number, y0: number, y1: number): void =>
+    k.fine("white").facing(
+      [
+        [x0, y0, -0.07],
+        [x1, y0, -0.07],
+        [x1, y1, -0.07],
+        [x0, y1, -0.07],
+      ],
+      [0, 0, -1],
+    );
+  sash(x - 0.04, x + 0.04, y, top);
+  for (const at of [y + (spring - y) * 0.36, head === "arch" ? spring : y + h * 0.7])
+    sash(x - w / 2, x + w / 2, at - 0.04, at + 0.04);
   for (const side of [-1, 1])
     s.walls(rect(x + side * (w / 2 + 0.11), -0.07, 0.22, 0.14), {
       from: y,
