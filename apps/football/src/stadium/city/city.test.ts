@@ -41,3 +41,8 @@ for (const club of Object.keys(CITIES))
       expect(again.map((p) => p.vertices)).toEqual(pieces.map((p) => p.vertices));
     }
   });
+
+test("the cities of belvedere, verbena, tramuntana and isar exist", () =>
+  expect(Object.keys(CITIES)).toEqual(
+    expect.arrayContaining(["belvedere", "verbena", "tramuntana", "isar"]),
+  ));

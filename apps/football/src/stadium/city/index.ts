@@ -1,5 +1,9 @@
 /** What stands behind each stadium: a city one knows by its skyline. */
 import type { Kit } from "../kit";
+import { belvedere } from "./belvedere";
+import { isar } from "./isar";
+import { tramuntana } from "./tramuntana";
+import { verbena } from "./verbena";
 import { bogaz } from "./bogaz";
 import { farol } from "./farol";
 import { grachten } from "./grachten";
@@ -25,4 +29,8 @@ export const CITIES: Readonly<Record<string, City>> = {
   farol,
   bogaz,
   havnen,
+  belvedere,
+  verbena,
+  tramuntana,
+  isar,
 };
