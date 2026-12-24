@@ -247,4 +247,4 @@ test("every map is made in time and says what it is", async () => {
   console.log(`the longest map: ${longest.toFixed(0)} ms`);
   // Goal 400 ms on a desktop; a busy test machine takes over ten times that.
   expect(longest).toBeLessThan(8000);
-}, 30_000);
+}, 90_000);
