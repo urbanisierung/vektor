@@ -296,6 +296,8 @@ export const CityWall = {
   shops: 2,
   /** Ends half way up its roof, where a shape far away has a flat lid instead of a small pitched roof. */
   half: 4,
+  /** With the door, of the kinds from 64 on. */
+  front: 8,
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
@@ -321,6 +323,43 @@ export const CityThing = {
   planter: 16,
   /** A slab with the mark of a landing place on top. */
   helipad: 17,
+  // Of made up towns. Their seed is their colour, RGB565.
+  hedge: 18,
+  /** With holes, like `railing` and `steel`: see `CityPiece.cut`. */
+  fence: 19,
+  /** Plastered or of brick, around gardens and yards. */
+  wall: 20,
+  /** Boards: sheds, porches, decks. */
+  wood: 21,
+  /** A window in a roof: its first wall is the front. */
+  dormer: 22,
+  /** Slabs and whatever is smooth and painted. */
+  plain: 23,
+  railing: 24,
+  /** Cloth. */
+  awning: 25,
+  /** Letters on it, lit at night. */
+  sign: 26,
+  /** Tall and round, of brick. */
+  stack: 27,
+  /** Round, of sheets of metal. */
+  silo: 28,
+  solar: 29,
+  container: 30,
+  /** Bars of cranes and masts. */
+  steel: 31,
+  /** Poles, planks and nets around a building site. */
+  scaffold: 32,
+  /** Raw, with holes for doors. */
+  concrete: 33,
+  /** Of panes: conservatories, roofs over platforms. */
+  glass: 34,
+  /** Low planting: beds, roof gardens. */
+  bed: 35,
+  /** A heap: earth, sand, coal. */
+  heap: 36,
+  /** Bays and turrets: the front of the house goes on around them, `colour` is that of the wall. */
+  bay: 37,
 } as const;
 /** Up to 64 walls or 128 triangles of a roof that lie together and are seen from the same distances. */
 export interface CityPiece {
@@ -328,6 +367,8 @@ export interface CityPiece {
   kind: "walls" | "roofs" | "parapets";
   /** Walls that reach up over flat roofs as a parapet. */
   raised?: boolean;
+  /** Walls with holes: fences, railings. They throw no shadow. */
+  cut?: boolean;
   /** The first wall or triangle, the block's buildings: words into `data`. */
   first: number;
   count: number;

@@ -17,7 +17,9 @@ fn fs_blend(in: Varying) -> Prepass {
   let noise = fract(52.9829189 * fract(dot(pixel, vec2f(0.06711056, 0.00583715))));
   let range = in.range * REACH;
   let out = prepassed(in);
-  if (range.x > 0.0 && noise >= gone(away, range.x)) || noise < gone(away, range.y) {
+  let there = solid(in);
+  if (range.x > 0.0 && noise >= gone(away, range.x)) || noise < gone(away, range.y)
+    || noise >= there {
     discard;
   }
   return out;
