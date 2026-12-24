@@ -24,13 +24,13 @@ Lamps follow the match clock minute by minute, the sun moves on at half-time. `f
 - Rain and snow stand in the way of the view, not around the camera, or the long lens would see none.
 - Stills: `shot=corner&fov=55&hour=21.5&sky=rain`. Speed test: `?bench`; whether it runs, without a graphics card: `pnpm --filter @vektor/football bench out.png`.
 
-| Tier | Lamps with fine shadows | Lookups per pixel and lamp | Shadow maps, sun and floods | Lens, only while used at 1080p | Rain or snow |
-| ---- | ----------------------- | -------------------------- | --------------------------- | ------------------------------ | ------------ |
-| phone | 1, the others as four blobs by formula | 4 | 19 MB by day, 9 MB by night | 50 MB (`show` decides) | 3,000 drops |
-| low | the same | 4 | 8 MB, 4 MB | 50 MB | 3,000 |
-| medium | 2 | 5, and 4 to find the caster | 19 MB, 9 MB | 50 MB | 8,000 |
-| high | 4 | 7 and 6 | 34 MB, 17 MB | 50 MB | 15,000 |
-| ultra | 4 | 12 and 8 | 134 MB, 67 MB | 50 MB | 24,000 |
+| Tier   | Lamps with fine shadows                | Lookups per pixel and lamp  | Shadow maps, sun and floods | Lens, only while used at 1080p | Rain or snow |
+| ------ | -------------------------------------- | --------------------------- | --------------------------- | ------------------------------ | ------------ |
+| phone  | 1, the others as four blobs by formula | 4                           | 19 MB by day, 9 MB by night | 50 MB (`show` decides)         | 3,000 drops  |
+| low    | the same                               | 4                           | 8 MB, 4 MB                  | 50 MB                          | 3,000        |
+| medium | 2                                      | 5, and 4 to find the caster | 19 MB, 9 MB                 | 50 MB                          | 8,000        |
+| high   | 4                                      | 7 and 6                     | 34 MB, 17 MB                | 50 MB                          | 15,000       |
+| ultra  | 4                                      | 12 and 8                    | 134 MB, 67 MB               | 50 MB                          | 24,000       |
 
 Draws per frame, whatever the tier: people and ball into their tiles 1 (2 with cut-out materials), air 1, glare 1, breath 1, rain or snow 1 each; the stadium's own maps 1 to 2 per map, only when something was built. Triangles: those of
 the people times the lamps with shadows and the sun; breath 192, glare at most 48, drops 2 each. Buffers: 31 kB of uniforms, some 1.5 MB of draw lists.
