@@ -13,6 +13,7 @@ import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
 import { createClouds } from "../outdoor/clouds";
 import { createFall } from "../outdoor/fall";
+import { createOverlay } from "../outdoor/overlay";
 import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { isPhone } from "../phone";
@@ -152,6 +153,7 @@ export async function createEngine({
   const panes = createPanes(context, stats);
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
+  const overlay = createOverlay(context);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     outdoor.feature, // first: it moves what the scene uploads
@@ -169,6 +171,7 @@ export async function createEngine({
     createFall(context, camera),
     particles.feature,
     ...createPost(context),
+    overlay.feature, // over the finished picture
   ];
 
   let targets: OwnedTargets | undefined;
@@ -218,6 +221,8 @@ export async function createEngine({
     addStreetTile: outdoor.addStreetTile,
     addPane: panes.add,
     addCrowd: outdoor.addCrowd,
+    addOverlay: overlay.add,
+    overlayField: overlay.field,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {

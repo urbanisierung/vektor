@@ -1,5 +1,14 @@
 /** Towns built by commands, for stills and tests. */
-import { type City, type Point, Zone } from "@vektor/wayleave-wasm";
+import {
+  Building,
+  type City,
+  CHUNK,
+  CHUNKS,
+  PLOT,
+  type Point,
+  WORLD,
+  Zone,
+} from "@vektor/wayleave-wasm";
 
 const road = (city: City, kind: number, a: Point, b: Point, bend: Point = [0, 0]): void => {
   const middle: Point = [(a[0] + b[0]) / 2 + bend[0], (a[1] + b[1]) / 2 + bend[1]];
@@ -25,6 +34,77 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
     for (const [zone, at, radius] of zones) city.act({ do: "zone", zone, radius, places: [at] });
     city.act({ do: "place", item: 2, at: [-1080, -60] });
     city.act({ do: "place", item: 3, at: [-1350, -380] });
+  },
+  /** Bridges, a highway over streets, a roundabout. On map 2. */
+  bridges(city) {
+    city.act({ do: "begin", scenario: 0, map: 2, rich: true });
+    road(city, 1, [-100, -430], [170, -430]);
+    road(city, 1, [170, -430], [430, -410]);
+    road(city, 1, [430, -410], [700, -410]);
+    road(city, 0, [100, -600], [100, -250]);
+    road(city, 0, [500, -600], [500, -200]);
+    road(city, 0, [600, -600], [600, -200]);
+    road(city, 2, [380, -300], [760, -290]);
+    road(city, 0, [-40, -700], [660, -700]);
+    city.act({ do: "circle", at: [100, -430], radius: 22 });
+    city.act({ do: "zone", zone: Zone.houses, radius: 500, places: [[300, -430]] });
+  },
+  /** Not grown: every zone at every level, side by side along five streets, for judging how houses look. */
+  parade(city) {
+    const [x0, z0] = [-1500, -560];
+    const lots = [
+      { zone: Zone.houses, sizes: [2, 3, 2, 3], deep: 4, floors: [1, 2, 2, 2, 2] },
+      { zone: Zone.flats, sizes: [3, 5, 2, 4], deep: 5, floors: [4, 5, 5, 6, 7] },
+      { zone: Zone.shops, sizes: [1, 2, 4, 3], deep: 4, floors: [2, 2, 3, 3, 4] },
+      { zone: Zone.offices, sizes: [3, 4, 5, 4], deep: 5, floors: [5, 8, 13, 20, 34] },
+      { zone: Zone.industry, sizes: [4, 6, 3, 7], deep: 5, floors: [1, 1, 2, 2, 2] },
+    ];
+    const tables = new Map<number, number[]>();
+    const bits = new Float32Array(1);
+    const word = new Uint32Array(bits.buffer);
+    const f = (v: number) => ((bits[0] = v), word[0]!);
+    let id = 1;
+    for (const [row, { zone, sizes, deep, floors }] of lots.entries()) {
+      const z = z0 + row * 100;
+      const end = x0 + 640;
+      for (let x = x0; x < end; x += 320) road(city, row > 1 ? 1 : 0, [x, z], [x + 320, z]);
+      const street = (row > 1 ? 17 : 9) / 2 + 4;
+      for (const side of [-1, 1]) {
+        let x = x0 + 24;
+        for (let n = 0; x < end - 60; n++) {
+          const wide = sizes[n % 4]!;
+          const level = Math.min(4, Math.floor(((x - x0) / 640) * 5));
+          // The last lots of the lower side are still being built.
+          const built = side > 0 && x > end - 200 ? ((n * 2) % 6) / 6 + 0.05 : 1;
+          const [mx, mz] = [x + (wide * PLOT) / 2, z + side * (street + (deep * PLOT) / 2)];
+          const chunk =
+            Math.floor((mz + WORLD) / CHUNK) * CHUNKS + Math.floor((mx + WORLD) / CHUNK);
+          const list = tables.get(chunk) ?? [];
+          tables.set(chunk, list);
+          const at = list.length;
+          for (let i = 0; i < Building.words; i++) list.push(0);
+          list[at + Building.id] = id;
+          list[at + Building.xF] = f(mx);
+          list[at + Building.yF] = f(city.height(mx, mz));
+          list[at + Building.zF] = f(mz);
+          list[at + Building.backF] = f(0);
+          list[at + Building.backF + 1] = f(side);
+          list[at + Building.size] = wide | (deep << 8) | (zone << 24);
+          list[at + Building.look] =
+            (level + 1) | (floors[level]! << 8) | (((id * 40503) & 0xffff) * 65536);
+          list[at + Building.builtF] = f(built);
+          list[at + Building.people] = 4;
+          // Every 160 m another street, so that several characters show.
+          list[at + Building.road] = row * 8 + Math.floor((x - x0) / 160);
+          id++;
+          x += wide * PLOT + (n % 5 === 4 ? 24 : 0);
+        }
+      }
+    }
+    city.buildings = (chunk) => {
+      const words = Uint32Array.from(tables.get(chunk) ?? []);
+      return { words, floats: new Float32Array(words.buffer) };
+    };
   },
   /** Between the canals of map 8: where a city stands at the water, it has quays. */
   quay(city) {

@@ -225,7 +225,7 @@ impl Transit {
         }
         let mut stops: Vec<V2> = Vec::with_capacity(places.len());
         for &p in places.iter().take(MOST_STOPS) {
-            let (road, t, _) = roads.pick(p, 24.0).ok_or(Fault::NoRoad)?;
+            let (road, t, _) = roads.front(p, 24.0).ok_or(Fault::NoRoad)?;
             let s = roads.segments[road as usize].as_ref().unwrap();
             if !serves(kind, s.kind) {
                 return Err(Fault::NoRoad);
@@ -636,7 +636,7 @@ fn lay(line: &mut Line, roads: &Roads, traffic: &Traffic) -> bool {
     }
     let mut places = Vec::with_capacity(order.len());
     for &stop in &order {
-        let Some((road, t, _)) = roads.pick(line.stops[stop], 3.0) else {
+        let Some((road, t, _)) = roads.front(line.stops[stop], 3.0) else {
             return false;
         };
         places.push((stop, road, t));

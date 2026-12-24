@@ -40,8 +40,8 @@ export function memoryShelf(): Shelf {
 
 const NAME = "wayleave";
 const TABLE = "saves";
-/** Some browsers never answer an open. */
-const PATIENCE = 3000;
+/** Some browsers never answer an open. Long, for a page that is busy building its first picture. */
+const PATIENCE = 15_000;
 
 export function indexedShelf(factory: IDBFactory): Promise<Shelf> {
   return new Promise((resolve, reject) => {
@@ -152,5 +152,15 @@ export async function openStore(
       for (const s of await spare.list()) all.set(s.slot, s);
       return [...all.values()].toSorted((a, b) => order(a) - order(b));
     },
+  };
+}
+
+/** A shelf that can be used at once, while the store behind it is still opening. */
+export function later(opening: Promise<Shelf>): Shelf {
+  return {
+    get: async (slot) => (await opening).get(slot),
+    set: async (save) => (await opening).set(save),
+    delete: async (slot) => (await opening).delete(slot),
+    list: async () => (await opening).list(),
   };
 }

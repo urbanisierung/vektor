@@ -1,9 +1,10 @@
 /** Where a city stands at the water its shore is a wall of stone; everywhere else the land runs out softly. */
-import { TILE, type Tile, UNIT } from "@vektor/newyork";
+import { type Tile, UNIT } from "@vektor/newyork";
+import { CHUNK } from "@vektor/wayleave-wasm";
 
 /** Metres between the heights of a tile's land, and how many lie along a side. */
 export const BED = 8;
-export const BEDS = TILE / BED + 1;
+export const BEDS = CHUNK / BED + 1;
 /** How far from a road or a lot its quay may lie, metres. */
 const REACH = 30;
 /** Metres up for one to the side, from where on a shore is no beach. */

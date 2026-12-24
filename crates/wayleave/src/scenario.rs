@@ -95,10 +95,7 @@ impl Measure {
             Self::Jobs => e.jobs as f32,
             Self::Money => e.money,
             Self::Surplus => e.income - e.expenses,
-            Self::Idle => {
-                let able = e.people as f32 * 0.5;
-                100.0 * (able - e.jobs as f32).max(0.0) / able.max(1.0)
-            }
+            Self::Idle => 100.0 * e.idle,
             Self::PeopleIn(p) => inside(p).map(|(_, b)| f32::from(b.people)).sum(),
             Self::StandIn(p) => inside(p).count() as f32,
             Self::Things(i) => {
@@ -131,11 +128,14 @@ impl Measure {
                 let all = s.buildings.each().filter(|(_, b)| wet(b));
                 all.map(|(_, b)| f32::from(b.people)).sum()
             }
-            // Until the economy knows.
             Self::Commute => s.traffic.habits()[0],
             Self::Riders => s.traffic.habits()[1],
-            Self::Happy | Self::Air | Self::Clean => 50.0,
-            Self::Dark | Self::Cold | Self::Schooled => 0.0,
+            Self::Happy => e.happy,
+            Self::Air => e.air,
+            Self::Clean => e.clean,
+            Self::Dark => e.dark as f32,
+            Self::Cold => e.cold as f32,
+            Self::Schooled => e.schooled,
         }
     }
 }
@@ -458,10 +458,19 @@ impl Story {
     /// Whether the player has this at all.
     pub fn has(&self, command: &Command) -> Result<(), Fault> {
         let lock = match command {
-            Command::Road { kind, .. } => Lock::Road(*kind),
+            Command::Road { kind, .. }
+            | Command::Path { kind, .. }
+            | Command::Grid { kind, .. }
+            | Command::Upgrade { kind, .. } => Lock::Road(
+                crate::roads::KINDS
+                    .get(*kind as usize)
+                    .map_or(0, |k| k.lock),
+            ),
             Command::Zone { zone, .. } if *zone != Zone::None => Lock::Zone(*zone),
             Command::Place { item, .. } => Lock::Item(*item),
             Command::Tax { .. } => Lock::Taxes,
+            Command::Loan { .. } => Lock::Loans,
+            Command::Policy { .. } => Lock::Policies,
             _ => return Ok(()),
         };
         if self.locks >> lock.bit() & 1 == 1 {
