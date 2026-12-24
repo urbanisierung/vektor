@@ -35,7 +35,7 @@ fn surface(in: Varying) -> Surface {
   material.clearcoat = p.coat;
   return Surface(
     p.base, 0.0, p.normal, widen(p.roughness, dpdx(p.normal), dpdy(p.normal)), vec3f(0.035), p.occlusion,
-    widen(0.16, dpdx(geo), dpdy(geo)), 0.0,
+    widen(0.28, dpdx(geo), dpdy(geo)), 0.0,
   );
 }
 

@@ -82,7 +82,7 @@ export async function create(
     createPitch(stage),
     stadium,
     createFans(stage, stadium.seats),
-    createSquad(stage),
+    await createSquad(stage),
     play,
     show,
   ];
