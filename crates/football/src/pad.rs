@@ -131,6 +131,14 @@ impl Pad {
         }
         Some(self.charge)
     }
+    /// While the ball is dead: nothing from before is played when it goes on. A restart has its own `charge`.
+    pub fn stop(&mut self) {
+        self.waits = 0;
+        self.runs = 0;
+        if !self.placed {
+            self.calm();
+        }
+    }
     fn calm(&mut self) {
         (self.charge, self.held, self.waits, self.target) = (0, 0, 0, NOBODY);
     }
@@ -304,7 +312,12 @@ fn with_ball(world: &World, me: usize, pad: &mut Pad, want: &mut Want) {
         (pad.runner, pad.runs) = (mate, 200);
     }
     if pad.waits > 0 {
-        let begun = !p.free() && p.act != Act::Trap && p.since <= p.meet.tick;
+        let tricks = matches!(pad.waiting, Make::Trick { .. });
+        let begun = match p.act {
+            Act::Move | Act::Hold | Act::React | Act::Trap => false,
+            Act::Trick => tricks,
+            _ => p.since <= p.meet.tick,
+        };
         if begun {
             pad.waits = 0;
         } else {
@@ -683,4 +696,3 @@ pub fn restart(world: &mut World, i: usize) -> Option<Make> {
     world.pads[i] = pad;
     make
 }
-

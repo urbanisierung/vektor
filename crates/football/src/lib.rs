@@ -196,6 +196,9 @@ impl World {
                 *want = brain::want(self, setup, i, self.level);
             }
         }
+        if self.phase != Phase::Play {
+            self.pads.iter_mut().for_each(Pad::stop);
+        }
         if self.phase == Phase::Play {
             for i in 0..2 {
                 let leads = usize::from(self.pads[i].leads);
@@ -274,6 +277,7 @@ impl World {
             if self.players[i].gone {
                 continue;
             }
+            self.trick(setup, i);
             let mine = skills(&self.players[i], i);
             let foe = self
                 .owner
@@ -316,7 +320,6 @@ impl World {
                 }
                 blocked.map(Touch::Blocked)
             }) else {
-                self.trick(setup, i);
                 continue;
             };
             let act = self.players[i].act;
