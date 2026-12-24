@@ -16,7 +16,21 @@ fn snow_over(s: ptr<function, Surface>, in: Varying) {
   (*s).metallic *= 1.0 - lies;
   (*s).f0 = mix((*s).f0, vec3f(0.04), lies);
 }
+// Years outdoors: splashes and moss at the foot of walls, clouds of dirt over the rest, so that no two places are alike.
+fn weathered(s: ptr<function, Surface>, in: Varying) {
+  let wall = 1.0 - smoothstep(0.2, 0.7, abs((*s).normal.y));
+  let q = vec2f(in.object.x + in.object.z, in.object.y);
+  let broad = noise(q * vec2f(0.17, 0.23) + in.world.xz * 0.011);
+  let fine = noise(q * vec2f(1.9, 0.35) + 5.0);
+  let foot = exp(-max(in.object.y, 0.0) * (1.1 + 1.2 * fine)) * wall;
+  let grime = saturate(0.42 * foot + (0.22 * broad + 0.16 * fine * wall) * 0.8 - 0.06) * min(material.porosity * 2.0, 1.0);
+  (*s).base *= mix(vec3f(1.0), vec3f(0.42, 0.40, 0.35), grime);
+  (*s).roughness = mix((*s).roughness, 0.95, grime * 0.6);
+}
 fn after_dark(s: ptr<function, Surface>, in: Varying, dx: vec2f, dy: vec2f) {
+  if day.air_on > 0.0 && material.porosity > 0.0 {
+    weathered(s, in);
+  }
   if day.lying > 0.0 && material.porosity > 0.0 {
     snow_over(s, in);
   }
