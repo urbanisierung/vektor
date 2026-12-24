@@ -23,8 +23,8 @@ function unpack(words: Uint32Array<ArrayBuffer>, i: number): number[] {
     x / l,
     y / l,
     z / l,
-    f[4]! + low(3) * uv,
-    f[5]! + high(3) * uv,
+    f[4]! + (low(3) + ((words[w + 1]! >>> 16) & 255) * 65536) * uv,
+    f[5]! + (high(3) + (words[w + 1]! >>> 24) * 65536) * uv,
   ];
 }
 
@@ -42,7 +42,7 @@ describe("packed vertices", () => {
           random() * 9,
           random() * 30,
           ...n.map((v) => v / l),
-          random() * 20 - 5,
+          random() * 900 - 5,
           random(),
         ],
         i * 8,
@@ -71,7 +71,7 @@ describe("packed vertices", () => {
       packVertices(new Float32Array([0, 0, 0, 0, 1, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0])),
     ).toBeNull();
     expect(
-      packVertices(new Float32Array([0, 0, 0, 0, 1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 90, 0])),
+      packVertices(new Float32Array([0, 0, 0, 0, 1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 9000, 0])),
     ).toBeNull();
     expect(packVertices(new Float32Array(0))).toBeNull();
   });

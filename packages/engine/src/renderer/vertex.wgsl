@@ -73,13 +73,14 @@ fn point_of(cluster: u32, index: u32) -> Point {
     let first = geometry[at];
     let step = 1.0 / f32(1u << (steps & 31u));
     let uv = geometry[at + 3u];
+    let high = geometry[at + 1u];
     let n = unpack2x16snorm(geometry[at + 2u]);
     let z = 1.0 - abs(n.x) - abs(n.y);
     return Point(
-      low + vec3f(vec3u(first & 0xffffu, first >> 16u, geometry[at + 1u])) * step,
+      low + vec3f(vec3u(first & 0xffffu, first >> 16u, high & 0xffffu)) * step,
       normalize(vec3f(n + select(vec2f(1.0), vec2f(-1.0), n >= vec2f(0.0)) * max(-z, 0.0), z)),
       bitcast<vec2f>(vec2u(geometry[head + 4u], geometry[head + 5u]))
-        + vec2f(vec2u(uv & 0xffffu, uv >> 16u)) / f32(1u << ((steps >> 8u) & 31u)),
+        + vec2f(vec2u((uv & 0xffffu) | (extractBits(high, 16u, 8u) << 16u), (uv >> 16u) | (extractBits(high, 24u, 8u) << 16u))) / f32(1u << ((steps >> 8u) & 31u)),
     );
   }
   let at = start + index * 8u;

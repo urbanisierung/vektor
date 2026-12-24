@@ -1,3 +1,4 @@
+import { KEEP_DEPTH } from "../gpu/depth";
 import {
   type Camera,
   type EngineContext,
@@ -433,7 +434,7 @@ export function createScene(
       glassDesc = {
         label: "glass",
         colorAttachments: [{ view: targets.hdr.createView(), loadOp: "load", storeOp: "store" }],
-        depthStencilAttachment: { view: depth, depthReadOnly: true },
+        depthStencilAttachment: { view: depth, ...KEEP_DEPTH },
       };
       fogView = targets.fog.createView();
       glassProbes = -1;

@@ -4,6 +4,7 @@ import {
   type Feature,
   type Frame,
   type Quality,
+  type Slot,
   SLOTS,
   type Stats,
 } from "../api";
@@ -41,6 +42,8 @@ export interface EngineOptions {
   onLost?: (message: string) => void;
 }
 
+/** The first slot whose passes sample the depth they test. */
+const AFTER_OPAQUE: Slot = "composite";
 const LOST = "The graphics device was lost. Reload the page.";
 
 function showMessage(canvas: HTMLCanvasElement, message: string): void {
@@ -258,7 +261,15 @@ export async function createEngine({
       frame.index = index;
       frame.dt = dt;
       frame.time = time;
-      for (const slot of SLOTS) for (const f of features) f.passes[slot]?.(frame);
+      for (const slot of SLOTS) {
+        if (slot === AFTER_OPAQUE && targets.sampledDepth !== targets.depth)
+          encoder.copyTextureToTexture(
+            { texture: targets.depth },
+            { texture: targets.sampledDepth },
+            targets.depth, // as large
+          );
+        for (const f of features) f.passes[slot]?.(frame);
+      }
       daylight.upload();
       timestamps.resolve(encoder);
       device.queue.submit([encoder.finish()]);

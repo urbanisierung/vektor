@@ -759,6 +759,8 @@ export interface Targets {
   readonly outputHeight: number;
   /** depth32float, reversed: 1 near, 0 infinitely far. */
   readonly depth: GPUTexture;
+  /** For passes after the opaque one that sample the depth they test. Tier `phone`: a copy of it, else `depth` itself. */
+  readonly sampledDepth: GPUTexture;
   /** rgba16float: world normal xyz, roughness. */
   readonly normal: GPUTexture;
   /** rg16float: current minus previous position in UV units, without jitter. */

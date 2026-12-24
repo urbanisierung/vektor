@@ -7,7 +7,7 @@ export function createTargets(
   width: number,
   height: number,
   output: { width: number; height: number },
-  { ao, reflections, volumetrics }: Readonly<Quality>,
+  { tier, ao, reflections, volumetrics }: Readonly<Quality>,
 ): OwnedTargets {
   const all: GPUTexture[] = [];
   // What nothing writes stays zero, and one texel of that is enough: reads beyond it give zero, too.
@@ -36,12 +36,16 @@ export function createTargets(
   });
   all.push(fog);
   const compute = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC;
+  const { COPY_SRC, COPY_DST } = GPUTextureUsage;
+  const twice = tier === "phone";
+  const depth = make("depth", "depth32float", twice ? COPY_SRC : 0);
   return {
     width,
     height,
     outputWidth: output.width,
     outputHeight: output.height,
-    depth: make("depth", "depth32float"),
+    depth,
+    sampledDepth: twice ? make("depth to sample", "depth32float", COPY_DST) : depth,
     normal: make("normal", "rgba16float"),
     velocity: make("velocity", "rg16float"),
     occlusion: make("occlusion", "rgba8unorm", compute, 1, ao),

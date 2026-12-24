@@ -343,36 +343,39 @@ async function main([out = "phone.png", query = "", name = "iphone-18-pro", upri
     // What is left after a collection, not what waits for one.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("HeapProfiler.collectGarbage");
-    const seen = await page.evaluate(({ width, count }) => {
-      // oxlint-disable-next-line unicorn/consistent-function-scoping
-      const mb = (bytes) => Math.round(bytes / 1e5) / 10;
-      const fatal = document.querySelector("#fatal:not([hidden])");
-      const small = [...document.querySelectorAll("#hud button, #hud [role=button]")]
-        .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-        .map((e) => [e, e.getBoundingClientRect()])
-        .filter(([, r]) => r.width > 0 && (r.width < 44 || r.height < 44))
-        .map(
-          ([e, r]) =>
-            `${e.textContent.trim() || e.ariaLabel || e.className} ${Math.round(r.width)}x${Math.round(r.height)}`,
-        );
-      // oxlint-disable-next-line eslint/no-underscore-dangle
-      const p = window.__phone;
-      return {
-        fatal: fatal?.textContent,
-        gpuMB: mb(p.bytes),
-        peakMB: mb(p.peak),
-        frames: p.frames,
-        submits: p.submits,
-        wasmMB: mb(p.wasm),
-        jsHeapMB: mb(p.jsHeap),
-        top: p
-          .byLabel()
-          .slice(0, count)
-          .map(([label, bytes]) => [label, mb(bytes)]),
-        overflowX: Math.max(0, document.documentElement.scrollWidth - width),
-        smallButtons: small,
-      };
-    }, { width: size.width, count: Number(process.env.TOP ?? 8) });
+    const seen = await page.evaluate(
+      ({ width, count }) => {
+        // oxlint-disable-next-line unicorn/consistent-function-scoping
+        const mb = (bytes) => Math.round(bytes / 1e5) / 10;
+        const fatal = document.querySelector("#fatal:not([hidden])");
+        const small = [...document.querySelectorAll("#hud button, #hud [role=button]")]
+          .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((e) => [e, e.getBoundingClientRect()])
+          .filter(([, r]) => r.width > 0 && (r.width < 44 || r.height < 44))
+          .map(
+            ([e, r]) =>
+              `${e.textContent.trim() || e.ariaLabel || e.className} ${Math.round(r.width)}x${Math.round(r.height)}`,
+          );
+        // oxlint-disable-next-line eslint/no-underscore-dangle
+        const p = window.__phone;
+        return {
+          fatal: fatal?.textContent,
+          gpuMB: mb(p.bytes),
+          peakMB: mb(p.peak),
+          frames: p.frames,
+          submits: p.submits,
+          wasmMB: mb(p.wasm),
+          jsHeapMB: mb(p.jsHeap),
+          top: p
+            .byLabel()
+            .slice(0, count)
+            .map(([label, bytes]) => [label, mb(bytes)]),
+          overflowX: Math.max(0, document.documentElement.scrollWidth - width),
+          smallButtons: small,
+        };
+      },
+      { width: size.width, count: Number(process.env.TOP ?? 8) },
+    );
     const { fatal, ...rest } = seen;
     if (fatal) errors.push(fatal);
     Object.assign(report, rest);
