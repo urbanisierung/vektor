@@ -1,3 +1,4 @@
+import { KEEP_DEPTH } from "../gpu/depth";
 import {
   type Camera,
   type EngineContext,
@@ -22,12 +23,13 @@ import { BatchFlag, createGeometry } from "./geometry";
 import glassShader from "./glass.wgsl?raw";
 import { type GlobalsView } from "./globals";
 import { type Drawer, type MainView } from "./drawer";
-import { createMirror } from "./mirror";
+import { createMirror, FORMAT as MIRROR_FORMAT, FRONT, OVER } from "./mirror";
 import mirrorShader from "./mirror.wgsl?raw";
 import mirrorLookup from "./mirror_lookup.wgsl?raw";
 import { createPictures, ENTRY, SURFACE } from "./pictures";
 import pictureShader from "./pictures.wgsl?raw";
 import pictureFragment from "./picture_fragment.wgsl?raw";
+import pictureMirrorShader from "./picture_mirror.wgsl?raw";
 import { createPyramid, isCameraCut } from "./hiz";
 import afterDark from "./after_dark.wgsl?raw";
 import shader from "./opaque.wgsl?raw";
@@ -54,6 +56,9 @@ const cleared = (target: GPUTexture): GPURenderPassColorAttachment => ({
  * phases (cull.ts); the prepass and the opaque pass each draw both lists, one indirect draw per list.
  * Owner: ws/render.
  */
+/** The line of mirror.wgsl before which a picture takes the place of the material. */
+const MIRRORED = "let look = flat_texel(in);";
+
 export function createScene(
   ctx: EngineContext,
   stats: Stats,
@@ -65,10 +70,11 @@ export function createScene(
   sky: Sky,
   /** Counts up when light that probes see has changed. */
   lightVersion: () => number,
+  picturePages?: number,
 ) {
   const { createView } = globals;
   const { device } = ctx;
-  const geometry = createGeometry(device);
+  const geometry = createGeometry(device, ctx.quality.tier === "phone");
   const culler = createCuller(ctx, geometry);
   const pyramid = createPyramid(ctx);
   const list = culler.createOccludedList("main view", pyramid);
@@ -248,29 +254,57 @@ export function createScene(
       captured: capturedOf(true),
     });
 
-  const pictures = createPictures(ctx, {
-    materialLayout: materialLayoutEntries,
-    materialEntries: materialEntriesOf,
-    createPipeline: (drawLayout, pageLayout) =>
-      createPipeline(
-        "pictures",
-        surfaceShader.replace(SURFACE, "fn plain_surface(") +
-          pictureShader +
-          shading +
-          shader.replace(ENTRY, "fn shade(input: Varying, front: bool) -> vec4f") +
-          pictureFragment,
-        [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
-        ["rgba16float"],
-        { write: false, compare: "equal" },
-        false,
-        false,
-        false,
-        {
-          color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-          alpha: { srcFactor: "zero", dstFactor: "one" },
-        },
-      ),
+  const mirrorLayout = device.createBindGroupLayout({
+    label: "mirror inputs",
+    entries: probeLayoutEntries(GPUShaderStage.FRAGMENT),
   });
+  const mirrorCode = (end: string): string =>
+    ctx.common + vertexShader + surfaceShader + brdfShader + probeLookup + end;
+  const pictures = createPictures(
+    ctx,
+    {
+      materialLayout: materialLayoutEntries,
+      materialEntries: materialEntriesOf,
+      createPipeline: (drawLayout, pageLayout) =>
+        createPipeline(
+          "pictures",
+          surfaceShader.replace(SURFACE, "fn plain_surface(") +
+            pictureShader +
+            shading +
+            shader.replace(ENTRY, "fn shade(input: Varying, front: bool) -> vec4f") +
+            pictureFragment,
+          [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
+          ["rgba16float"],
+          { write: false, compare: "equal" },
+          false,
+          false,
+          false,
+          {
+            color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+            alpha: { srcFactor: "zero", dstFactor: "one" },
+          },
+        ),
+      createMirrored(drawLayout, pageLayout) {
+        const module = device.createShaderModule({
+          label: "mirrored pictures",
+          code:
+            mirrorCode(mirrorShader.replace(MIRRORED, `show_picture(in);\n  ${MIRRORED}`)) +
+            pictureMirrorShader,
+        });
+        return device.createRenderPipeline({
+          label: "mirrored pictures",
+          layout: device.createPipelineLayout({
+            bindGroupLayouts: [ctx.globalsLayout, drawLayout, mirrorLayout, pageLayout],
+          }),
+          vertex: { module },
+          fragment: { module, entryPoint: "fs", targets: [{ format: MIRROR_FORMAT }] },
+          primitive: { cullMode: "back", frontFace: FRONT },
+          depthStencil: OVER,
+        });
+      },
+    },
+    picturePages,
+  );
   pictures.setTextures(blanks);
 
   const glassLayout = device.createBindGroupLayout({
@@ -340,10 +374,6 @@ export function createScene(
     },
   });
 
-  const mirrorLayout = device.createBindGroupLayout({
-    label: "mirror inputs",
-    entries: probeLayoutEntries(GPUShaderStage.FRAGMENT),
-  });
   let mirrorGroup: GPUBindGroup;
   let mirrorProbes = -1; // the probes version in mirrorGroup
   const mirror = createMirror(ctx, sight, camera, {
@@ -351,7 +381,7 @@ export function createScene(
     createDrawList: culler.createDrawList,
     cuts: () => geometry.cuts,
     layouts: [culler.drawLayout, mirrorLayout, materialLayout],
-    code: ctx.common + vertexShader + surfaceShader + brdfShader + probeLookup + mirrorShader,
+    code: mirrorCode(mirrorShader),
     viewProj: globals.viewProj,
     bind(pass) {
       if (mirrorProbes !== probes.version) {
@@ -365,7 +395,11 @@ export function createScene(
       pass.setBindGroup(2, mirrorGroup);
       pass.setBindGroup(3, materialGroup);
     },
-    finish: mirrorBeams,
+    pictures: (...of) => pictures.prepareMirrored(...of),
+    finish(pass, group) {
+      pictures.drawMirrored(pass);
+      mirrorBeams(pass, group);
+    },
   });
 
   // Views, descriptors and bind groups that depend on the targets.
@@ -433,7 +467,7 @@ export function createScene(
       glassDesc = {
         label: "glass",
         colorAttachments: [{ view: targets.hdr.createView(), loadOp: "load", storeOp: "store" }],
-        depthStencilAttachment: { view: depth, depthReadOnly: true },
+        depthStencilAttachment: { view: depth, ...KEEP_DEPTH },
       };
       fogView = targets.fog.createView();
       glassProbes = -1;
@@ -593,8 +627,8 @@ export function createScene(
     holdProbes(hold: boolean): void {
       held = hold;
     },
-    addMesh(data: MeshData): MeshId {
-      const id = geometry.addMesh(data);
+    addMesh(data: MeshData, whole = false): MeshId {
+      const id = geometry.addMesh(data, whole);
       pictures.addMesh(id, data);
       return id;
     },
@@ -611,6 +645,11 @@ export function createScene(
     addBatch(desc: BatchDesc): Batch {
       probes.restart();
       return pictures.addBatch(desc, geometry.addBatch(desc));
+    },
+    removeBatch: (batch: Batch): void => geometry.removeBatch(batch),
+    removeMesh(mesh: MeshId): void {
+      geometry.removeMesh(mesh);
+      pictures.removeMesh(mesh);
     },
     // For probe and shadow passes: their own lists over the same pieces.
     createDrawList: culler.createDrawList,

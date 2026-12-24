@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { defaultSettings, loadSettings, safeStorage, saveSettings } from "./settings";
+import { defaultSettings, loadSettings, safeStorage, saveSettings, tierChoices } from "./settings";
 
 const stored = (value: unknown) => loadSettings({ getItem: () => JSON.stringify(value) });
 const broken = () => {
@@ -44,4 +44,17 @@ test("values out of range or of the wrong type fall back one by one", () => {
   const d = defaultSettings();
   d.volume.music = 0.5;
   expect(out).toEqual(d);
+});
+
+test('the tier "phone" is kept and offered on phones only', () => {
+  expect(stored({ tier: "phone" }).tier).toBe("phone");
+  expect(tierChoices(true).map(([v]) => v)).toEqual([
+    "auto",
+    "phone",
+    "low",
+    "medium",
+    "high",
+    "ultra",
+  ]);
+  expect(tierChoices(false).map(([v]) => v)).not.toContain("phone");
 });

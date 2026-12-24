@@ -35,6 +35,8 @@ const MAX_MATERIALS = 4096;
 /** Meshes up to this size are kept, because a picture may come later. */
 const MAX_TRIANGLES = 4096;
 const FORMAT = "rgba8unorm-srgb";
+/** Uploads wait for each other until they hold this many texels: hundreds of small submits hang some phones. */
+const MOST_WAITING = 1 << 22;
 /** Reflections and bounced light see a glowing picture as an even glow of this strength. */
 const EVEN_GLOW = 0.25;
 
@@ -60,6 +62,8 @@ export interface PictureOptions {
   materialLayout: GPUBindGroupLayoutEntry[];
   materialEntries: (textures: MaterialTextures) => GPUBindGroupEntry[];
   createPipeline(drawLayout: GPUBindGroupLayout, pageLayout: GPUBindGroupLayout): GPURenderPipeline;
+  /** The same for the mirror's pass, made with the first picture that one is drawn with. */
+  createMirrored(drawLayout: GPUBindGroupLayout, pageLayout: GPUBindGroupLayout): GPURenderPipeline;
 }
 
 interface Owned extends Picture {
@@ -76,9 +80,9 @@ interface Tracked {
   start(own: Transforms): void;
 }
 
-export function createPictures(ctx: EngineContext, options: PictureOptions) {
+export function createPictures(ctx: EngineContext, options: PictureOptions, pages?: number) {
   const { device } = ctx;
-  const limit = Math.min(PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
+  const limit = Math.min(pages ?? PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
   const meshes = new Map<MeshId, { data: MeshData; own?: MeshId }>();
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */
@@ -87,7 +91,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
   let gpu: ReturnType<typeof createResources> | undefined;
 
   function createResources() {
-    const geometry = createGeometry(device);
+    const geometry = createGeometry(device, ctx.quality.tier === "phone");
     const culler = createCuller(ctx, geometry);
     const list: DrawList = culler.createDrawList("pictures", { maxViews: 1 });
     const { FRAGMENT } = GPUShaderStage;
@@ -142,12 +146,16 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
       createPages,
       pages: createPages(1),
       rects: uniform("picture rectangles", MAX_MATERIALS * 16),
-      size: uniform("picture size", 16),
       sampler: device.createSampler({
         magFilter: "linear",
         minFilter: "linear",
         mipmapFilter: "linear",
         maxAnisotropy: 8,
+      }),
+      mirrored: undefined as { list: DrawList; pipeline: GPURenderPipeline } | undefined,
+      createMirrored: () => ({
+        list: culler.createDrawList("mirrored pictures", { maxViews: 1 }),
+        pipeline: options.createMirrored(culler.drawLayout, pageLayout),
       }),
       group: undefined as GPUBindGroup | undefined,
       batches: 0,
@@ -155,10 +163,24 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
   }
   const resources = () => (gpu ??= createResources());
 
+  let uploads: GPUCommandEncoder | undefined;
+  let texels = 0; // that the textures in `used` hold
+  const used: (GPUTexture | GPUBuffer)[] = [];
+  /** Hands the uploads so far to the GPU. */
+  const flush = (): void => {
+    if (!uploads) return;
+    device.queue.submit([uploads.finish()]);
+    uploads = undefined;
+    texels = 0;
+    for (const u of used) u.destroy();
+    used.length = 0;
+  };
+
   /** Opens the pages that the atlas has begun to use. */
   const growPages = (g: NonNullable<typeof gpu>): void => {
     const had = g.pages.depthOrArrayLayers;
     if (g.atlas.pages <= had) return;
+    flush();
     const grown = g.createPages(g.atlas.pages);
     const encoder = device.createCommandEncoder();
     for (let mipLevel = 0; mipLevel < MIPS; mipLevel++) {
@@ -207,8 +229,13 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
       mipLevelCount: levels,
       usage: TEXTURE_BINDING | RENDER_ATTACHMENT | COPY_SRC,
     });
-    device.queue.writeBuffer(g.size, 0, new Float32Array([width, height, GUTTER << skip, 0]));
-    const encoder = device.createCommandEncoder({ label: "picture" });
+    const size = device.createBuffer({
+      label: "picture size",
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(size, 0, new Float32Array([width, height, GUTTER << skip, 0]));
+    const encoder = (uploads ??= device.createCommandEncoder({ label: "pictures" }));
     const level = (baseMipLevel: number): GPUTextureView =>
       scratch.createView({ baseMipLevel, mipLevelCount: 1 });
     for (let l = 0; l < levels; l++) {
@@ -223,7 +250,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
           layout: g.uploadLayout,
           entries: [
             { binding: 0, resource: l === 0 ? from.createView() : level(l - 1) },
-            { binding: 1, resource: { buffer: g.size } },
+            { binding: 1, resource: { buffer: size } },
           ],
         }),
       );
@@ -237,10 +264,22 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
         [rect.width >> l, rect.height >> l],
       );
     }
-    device.queue.submit([encoder.finish()]);
-    from.destroy();
-    scratch.destroy();
+    used.push(from, scratch, size);
+    texels += width * height + scratch.width * scratch.height * 1.4;
+    if (texels > MOST_WAITING) flush();
   };
+
+  const groupOf = (g: NonNullable<typeof gpu>): GPUBindGroup =>
+    (g.group ??= device.createBindGroup({
+      label: "pictures",
+      layout: g.pageLayout,
+      entries: [
+        ...options.materialEntries(textures),
+        { binding: 3, resource: g.pages.createView({ dimension: "2d-array" }) },
+        { binding: 4, resource: g.sampler },
+        { binding: 5, resource: { buffer: g.rects } },
+      ],
+    }));
 
   return {
     /** What the scene draws below the picture, and what reflections see of it. */
@@ -304,6 +343,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     addMesh(id: MeshId, data: MeshData): void {
       if (data.indices.length <= MAX_TRIANGLES * 3) meshes.set(id, { data });
     },
+    removeMesh: (id: MeshId): void => void meshes.delete(id),
 
     addMaterial(id: MaterialId, m: Material): void {
       if (!m.picture) return;
@@ -387,6 +427,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
       eye: ArrayLike<number>,
       rooms: number,
     ): void {
+      flush();
       if (!gpu || gpu.batches === 0) return;
       gpu.geometry.update();
       gpu.list.setView(0, viewProj, eye, BatchFlag.visible, 0, true, rooms);
@@ -396,29 +437,41 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     /** In the opaque pass, after everything else. Returns the number of draws. */
     draw(pass: GPURenderPassEncoder): number {
       if (!gpu || gpu.batches === 0) return 0;
-      gpu.group ??= device.createBindGroup({
-        label: "pictures",
-        layout: gpu.pageLayout,
-        entries: [
-          ...options.materialEntries(textures),
-          { binding: 3, resource: gpu.pages.createView({ dimension: "2d-array" }) },
-          { binding: 4, resource: gpu.sampler },
-          { binding: 5, resource: { buffer: gpu.rects } },
-        ],
-      });
       pass.setPipeline(gpu.pipeline);
-      pass.setBindGroup(3, gpu.group);
+      pass.setBindGroup(3, groupOf(gpu));
       gpu.list.draw(pass);
       return 1;
     },
 
+    /** The mirror's view of them, after `prepare`. */
+    prepareMirrored(
+      frame: Frame,
+      viewProj: ArrayLike<number>,
+      eye: ArrayLike<number>,
+      rooms: number,
+    ): void {
+      if (!gpu || gpu.batches === 0) return;
+      const { list } = (gpu.mirrored ??= gpu.createMirrored());
+      list.setView(0, viewProj, eye, BatchFlag.visible, 0, true, rooms);
+      list.record(frame.encoder, 1);
+    },
+
+    /** In the mirror's pass, after the scene there. */
+    drawMirrored(pass: GPURenderPassEncoder): void {
+      if (!gpu?.mirrored || gpu.batches === 0) return;
+      pass.setPipeline(gpu.mirrored.pipeline);
+      pass.setBindGroup(3, groupOf(gpu));
+      gpu.mirrored.list.draw(pass);
+    },
+
     destroy(): void {
+      flush();
       if (!gpu) return;
       gpu.geometry.destroy();
       gpu.list.destroy();
+      gpu.mirrored?.list.destroy();
       gpu.pages.destroy();
       gpu.rects.destroy();
-      gpu.size.destroy();
     },
   };
 }

@@ -39,6 +39,9 @@ const SAMPLE = 16;
 const HALF = (SIDE * SAMPLE) / 2;
 const MIPS = Math.log2(STREET_TOPS) + 1;
 
+/** On phones the finest picture is left out: 7 MB. */
+const skipped = (tier: Tier): number => (tier === "phone" ? 1 : 0);
+
 /** The next smaller picture of the mean of four, into `out`. */
 export function halve(from: Uint8Array, side: number, out: Uint8Array): void {
   for (let j = 0; j < side / 2; j++) {
@@ -58,6 +61,7 @@ export function createHarbour(
 ) {
   const { device } = ctx;
   const [rings, spokes, steps] = TIERS[ctx.quality.tier];
+  const skip = skipped(ctx.quality.tier);
   const vertices = rings * spokes * 6;
   let made: ReturnType<typeof create> | undefined;
   const data = new Float32Array(8);
@@ -138,8 +142,8 @@ export function createHarbour(
     const roofs = device.createTexture({
       label: "skyline",
       format: "r8unorm",
-      size: [SIDE, SIDE],
-      mipLevelCount: MIPS,
+      size: [SIDE >> skip, SIDE >> skip],
+      mipLevelCount: MIPS - skip,
       usage: TEXTURE_BINDING | COPY_DST,
     });
     return {
@@ -215,11 +219,12 @@ export function createHarbour(
       for (let mip = 0; mip < MIPS; mip++) {
         const side = STREET_TOPS >> mip;
         if (mip > 0) halve(mips[mip - 1]!, side * 2, mips[mip]!);
+        if (mip < skip) continue;
         const scale = SAMPLE << mip;
         device.queue.writeTexture(
           {
             texture: made.roofs,
-            mipLevel: mip,
+            mipLevel: mip - skip,
             origin: [(origin[0] + HALF) / scale, (origin[1] + HALF) / scale],
           },
           mips[mip]!,

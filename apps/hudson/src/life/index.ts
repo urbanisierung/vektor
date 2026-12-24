@@ -15,6 +15,8 @@ import type { Delivery, Layer, Order } from "./worker";
 
 /** Up to this distance from the camera to a tile's middle, each layer is loaded. */
 const REACH: Readonly<Record<Layer, number>> = { traffic: 2600, major: 8600, trees: 3700 };
+/** Of it on a phone: the records there take 7 MB instead of 15. */
+const NEAR = 0.65;
 const LAYERS = Object.keys(REACH) as Layer[];
 const SLACK = 400;
 const BUSY = 4;
@@ -26,9 +28,11 @@ interface Held {
 
 /** `still`: tiles are loaded by `settle` alone, for the view it is called in. */
 export function createLife(engine: Engine, weather: Weather, still: boolean) {
+  const near = engine.context.quality.tier === "phone" ? NEAR : 1;
   const crowd: Crowd = engine.addCrowd({
-    shapes: buildShapes(),
-    things: things(leavesOn(weather.day)),
+    // Of the fewer things seen from near by, fewer are drawn.
+    shapes: buildShapes().map((s) => ({ ...s, capacity: Math.ceil(s.capacity * near) })),
+    things: things(leavesOn(weather.day), near),
     lanes: LANES,
   });
   const add = ({ data, min, max }: Records): CrowdPatch | null =>
@@ -75,7 +79,8 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
         const tile = held[name][id]!;
         // Where all traffic is shown, the large roads are part of it.
         const covered = name === "major" && held.traffic[id]!.state === "held";
-        const wanted = !covered && distance < REACH[name] + (tile.state === "none" ? 0 : SLACK);
+        const wanted =
+          !covered && distance < REACH[name] * near + (tile.state === "none" ? 0 : SLACK);
         if (tile.state !== "none" && !wanted) {
           tile.patch?.remove();
           tile.patch = null;

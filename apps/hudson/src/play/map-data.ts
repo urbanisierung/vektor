@@ -51,6 +51,49 @@ export function panBy(v: View, dx: number, dy: number): void {
   clampView(v);
 }
 
+/** One of two fingers moved `from` → `to`: their distance zooms, their middle drags. Canvas pixels. */
+export function pinch(
+  v: View,
+  from: readonly [number, number],
+  to: readonly [number, number],
+  other: readonly [number, number],
+): void {
+  const before = Math.hypot(from[0] - other[0], from[1] - other[1]);
+  const after = Math.hypot(to[0] - other[0], to[1] - other[1]);
+  panBy(v, (from[0] - to[0]) / 2, (from[1] - to[1]) / 2);
+  if (before > 0) zoomAt(v, (to[0] + other[0]) / 2, (to[1] + other[1]) / 2, after / before);
+}
+
+/** The one nearest to the canvas pixel, if closer than `reach` pixels. */
+export function nearest<T extends { x: number; z: number }>(
+  v: View,
+  things: readonly T[],
+  px: number,
+  py: number,
+  reach: number,
+): T | undefined {
+  let best: T | undefined;
+  let close = reach;
+  for (const thing of things) {
+    const [x, y] = toCanvas(v, thing.x, thing.z);
+    const d = Math.hypot(x - px, y - py);
+    if (d < close) [best, close] = [thing, d];
+  }
+  return best;
+}
+
+/** CSS pixels and milliseconds. */
+export interface Tap {
+  x: number;
+  y: number;
+  time: number;
+}
+
+export const doubleTap = (first: Tap | null, next: Tap): boolean =>
+  first !== null &&
+  next.time - first.time < 350 &&
+  Math.hypot(next.x - first.x, next.y - first.y) < 32;
+
 export interface TileAt {
   column: number;
   row: number;

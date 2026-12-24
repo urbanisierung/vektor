@@ -34,6 +34,8 @@ const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail:
 };
 export const DRY = -100;
 const MAP_FORMAT = "rgba16float";
+/** Under painted streets on a phone only the normals are kept: 21 MB less. */
+const NORMALS_FORMAT = "rg16float";
 const VIEW_FLOATS = 64;
 const LAND_FLOATS = 28;
 const ARGUMENT_WORDS = 5;
@@ -199,7 +201,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       label: "ground bake",
       code: ctx.common + ground + painted + bakeShader,
     });
-    const bake = (fs: string, groups: GPUBindGroupLayout[]): GPURenderPipeline =>
+    const bake = (fs: string, groups: GPUBindGroupLayout[], normals: boolean): GPURenderPipeline =>
       device.createRenderPipeline({
         label: `ground ${fs}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: groups }),
@@ -207,7 +209,9 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         fragment: {
           module: bakeModule,
           entryPoint: fs,
-          targets: [{ format: MAP_FORMAT }, { format: MAP_FORMAT }],
+          targets: normals
+            ? [{ format: NORMALS_FORMAT }]
+            : [{ format: MAP_FORMAT }, { format: MAP_FORMAT }],
         },
       });
     const sunModule = device.createShaderModule({
@@ -260,8 +264,14 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         main,
         true,
       ),
-      bake: bake("fs_bake", [ctx.globalsLayout, bakeLayout, inputLayout, scene.materialLayout]),
-      mip: bake("fs_mip", [ctx.globalsLayout, noneLayout, mipLayout]),
+      bakers: (normals: boolean) => ({
+        bake: bake(
+          "fs_bake",
+          [ctx.globalsLayout, bakeLayout, inputLayout, scene.materialLayout],
+          normals,
+        ),
+        mip: bake("fs_mip", [ctx.globalsLayout, noneLayout, mipLayout], normals),
+      }),
       sun: (format: GPUTextureFormat): GPURenderPipeline =>
         device.createRenderPipeline({
           label: "ground sun",
@@ -365,11 +375,13 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     const s = shared;
     const nodes = createNodes(terrain);
     const { TEXTURE_BINDING, COPY_DST, RENDER_ATTACHMENT } = GPUTextureUsage;
-    const grid = (label: string, format: GPUTextureFormat): GPUTexture =>
+    const normals = terrain.streets !== undefined && ctx.quality.tier === "phone";
+    const bakers = s.bakers(normals);
+    const grid = (label: string, format: GPUTextureFormat, across = side): GPUTexture =>
       device.createTexture({
         label: `ground ${label}`,
         format,
-        size: [side, side],
+        size: [across, across],
         usage: TEXTURE_BINDING | COPY_DST,
       });
     const fill = (texture: GPUTexture, data: Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>) =>
@@ -379,19 +391,20 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       ]);
     const heightMap = grid("heights", "r32float");
     const coverMap = grid("cover", "r8uint");
-    const waterMap = grid("water", "r32float");
+    // Streets know their own water.
+    const waterMap = grid("water", "r32float", normals ? 1 : side);
     fill(heightMap, heights);
     fill(coverMap, cover);
-    fill(waterMap, new Float32Array(side * side).fill(DRY));
+    if (!normals) fill(waterMap, new Float32Array(side * side).fill(DRY));
     const mips = Math.floor(Math.log2(side)) + 1;
     const map = device.createTexture({
       label: "ground map",
-      format: MAP_FORMAT,
-      size: [side, side, 2],
+      format: normals ? NORMALS_FORMAT : MAP_FORMAT,
+      size: [side, side, normals ? 1 : 2],
       mipLevelCount: mips,
       usage: TEXTURE_BINDING | RENDER_ATTACHMENT,
     });
-    const mapView = map.createView();
+    const mapView = map.createView({ dimension: "2d-array" });
     const heightView = heightMap.createView();
     const bounds = device.createBuffer({
       label: "ground bounds",
@@ -442,7 +455,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     });
     const attachment = (baseMipLevel: number): GPURenderPassDescriptor => ({
       label: "ground bake",
-      colorAttachments: [0, 1].map((baseArrayLayer) => ({
+      colorAttachments: (normals ? [0] : [0, 1]).map((baseArrayLayer) => ({
         view: map.createView({
           dimension: "2d",
           baseMipLevel,
@@ -458,7 +471,12 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       device.createBindGroup({
         label: "ground mips",
         layout: s.mipLayout,
-        entries: [{ binding: 2, resource: map.createView({ baseMipLevel, mipLevelCount: 1 }) }],
+        entries: [
+          {
+            binding: 2,
+            resource: map.createView({ dimension: "2d-array", baseMipLevel, mipLevelCount: 1 }),
+          },
+        ],
       }),
     );
 
@@ -492,7 +510,9 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
             { binding: 5, resource: { buffer: scene.geometry.materials } },
           ],
         }),
-      sendWater: (depth: Float32Array<ArrayBuffer>) => fill(waterMap, depth),
+      sendWater: (depth: Float32Array<ArrayBuffer>): void => {
+        if (!normals) fill(waterMap, depth);
+      },
       bake(encoder: GPUCommandEncoder, globals: GPUBindGroup): void {
         const group = device.createBindGroup({
           label: "ground bake",
@@ -504,7 +524,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
           ],
         });
         const first = encoder.beginRenderPass(attachment(0));
-        first.setPipeline(s.bake);
+        first.setPipeline(bakers.bake);
         first.setBindGroup(0, globals);
         first.setBindGroup(1, group);
         first.setBindGroup(2, inputs);
@@ -513,7 +533,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         first.end();
         mipGroups.forEach((from, i) => {
           const pass = encoder.beginRenderPass(attachment(i + 1));
-          pass.setPipeline(s.mip);
+          pass.setPipeline(bakers.mip);
           pass.setBindGroup(0, globals);
           pass.setBindGroup(1, s.none);
           pass.setBindGroup(2, from);

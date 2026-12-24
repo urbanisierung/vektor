@@ -9,7 +9,7 @@ struct MaterialData {
   tiling: f32,
   layer: f32,
   opacity: f32,
-  sway: f32,
+  sway: f32, // of a lit picture its relief, plus 16 times its gilding
   translucency: f32,
   cutout: f32,
 }
@@ -48,17 +48,60 @@ fn listed(instance: u32) -> u32 {
   return visible[select(instance, arrayLength(&visible) - 1u - instance, from_end)];
 }
 
+// The number of a cluster's vertex in its mesh. Record word 8 is its first index; with the top bit they lie two to a word.
+fn index_of(cluster: u32, vertex: u32) -> u32 {
+  let first = geometry[cluster + 8u];
+  if PACKED_MESHES && (first >> 31u) != 0u {
+    return extractBits(geometry[(first & 0x7fffffffu) + (vertex >> 1u)], (vertex & 1u) * 16u, 16u);
+  }
+  return geometry[first + vertex];
+}
+
+struct Point {
+  position: vec3f,
+  normal: vec3f,
+  uv: vec2f,
+}
+// Record word 10 is a mesh's first vertex; with the top bit they are packed (packmesh.ts).
+fn point_of(cluster: u32, index: u32) -> Point {
+  let start = geometry[cluster + 10u];
+  if PACKED_MESHES && (start >> 31u) != 0u {
+    let head = start & 0x7fffffffu;
+    let at = head + 6u + index * 4u;
+    let low = bitcast<vec3f>(vec3u(geometry[head], geometry[head + 1u], geometry[head + 2u]));
+    let steps = geometry[head + 3u];
+    let first = geometry[at];
+    let step = 1.0 / f32(1u << (steps & 31u));
+    let uv = geometry[at + 3u];
+    let high = geometry[at + 1u];
+    let n = unpack2x16snorm(geometry[at + 2u]);
+    let z = 1.0 - abs(n.x) - abs(n.y);
+    return Point(
+      low + vec3f(vec3u(first & 0xffffu, first >> 16u, high & 0xffffu)) * step,
+      normalize(vec3f(n + select(vec2f(1.0), vec2f(-1.0), n >= vec2f(0.0)) * max(-z, 0.0), z)),
+      bitcast<vec2f>(vec2u(geometry[head + 4u], geometry[head + 5u]))
+        + vec2f(vec2u((uv & 0xffffu) | (extractBits(high, 16u, 8u) << 16u), (uv >> 16u) | (extractBits(high, 24u, 8u) << 16u))) / f32(1u << ((steps >> 8u) & 31u)),
+    );
+  }
+  let at = start + index * 8u;
+  return Point(
+    bitcast<vec3f>(vec3u(geometry[at], geometry[at + 1u], geometry[at + 2u])),
+    bitcast<vec3f>(vec3u(geometry[at + 3u], geometry[at + 4u], geometry[at + 5u])),
+    bitcast<vec2f>(vec2u(geometry[at + 6u], geometry[at + 7u])),
+  );
+}
+
 fn pull(vertex: u32, instance: u32) -> Pulled {
   let entry = listed(instance);
   let piece = pieces[entry & 0xffffffu];
   let cluster = piece.x;
   // Record words 8 to 10: first index, triangle count, first vertex.
   let valid = vertex < geometry[cluster + 9u] * 3u;
-  let at = geometry[cluster + 10u] + geometry[geometry[cluster + 8u] + select(0u, vertex, valid)] * 8u;
+  let point = point_of(cluster, index_of(cluster, select(0u, vertex, valid)));
   return Pulled(
-    bitcast<vec3f>(vec3u(geometry[at], geometry[at + 1u], geometry[at + 2u])),
-    bitcast<vec3f>(vec3u(geometry[at + 3u], geometry[at + 4u], geometry[at + 5u])),
-    bitcast<vec2f>(vec2u(geometry[at + 6u], geometry[at + 7u])),
+    point.position,
+    point.normal,
+    point.uv,
     piece.y,
     piece.z & MATERIAL,
     piece.z,

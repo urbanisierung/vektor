@@ -227,6 +227,43 @@ describe("pool", () => {
   });
 });
 
+/** Adds one mesh with its batch at a time. */
+const added = (packed: boolean) => {
+  const geometry = createGeometry(fakeDevice(), packed);
+  const material = geometry.addMaterial({ baseColor: [1, 1, 1] });
+  const transforms = geometry.createTransforms(1);
+  const add = () => {
+    const mesh = geometry.addMesh(triangle);
+    const batch = geometry.addBatch({
+      mesh,
+      material,
+      transforms,
+      instances: new Uint32Array([0]),
+    });
+    return { mesh, batch };
+  };
+  return { geometry, add };
+};
+
+describe("removed meshes", () => {
+  it.each([false, true])("give their words to the next ones (packed: %s)", (packed) => {
+    const { geometry, add } = added(packed);
+    const [first, second] = [add(), add()];
+    geometry.update();
+    const end = geometry.allocWords(0);
+    geometry.removeBatch(first.batch);
+    geometry.removeMesh(first.mesh);
+    geometry.update();
+    expect(geometry.pieceCount).toBe(1);
+    add();
+    geometry.update();
+    expect([geometry.pieceCount, geometry.allocWords(0)]).toEqual([2, end]);
+    expect(() => geometry.removeMesh(first.mesh)).toThrow("unknown mesh");
+    expect(() => geometry.removeMesh(second.mesh)).toThrow("still shows");
+    expect(() => geometry.removeBatch(first.batch)).toThrow("not a batch");
+  });
+});
+
 describe("skinned copies", () => {
   it("hold vertices only while asked, and give them back", () => {
     const geometry = createGeometry(fakeDevice());

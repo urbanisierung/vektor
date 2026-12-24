@@ -4,8 +4,10 @@ import {
   type Feature,
   type Frame,
   type Quality,
+  type Slot,
   SLOTS,
   type Stats,
+  type Tier,
 } from "../api";
 import { requestDevice } from "../gpu/device";
 import { createTimestamps } from "../gpu/timestamps";
@@ -20,7 +22,7 @@ import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
 import { createBeams } from "./beams";
-import { common, createGlobals } from "./globals";
+import { commonFor, createGlobals } from "./globals";
 import { createImpostors } from "./impostor";
 import { createLightGrid } from "./lightgrid";
 import { MIRROR_SCALE } from "./mirror";
@@ -37,10 +39,14 @@ import { createTargets, type OwnedTargets } from "./targets";
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
   quality?: Partial<Quality>;
+  /** Room for `Picture`s, in pages of 2048 x 2048 texels (21 MiB each) by tier. Default 1 to 4. */
+  picturePages?: Readonly<Record<Tier, number>>;
   /** The GPU device is gone and nothing more will be drawn. Default: a message over the canvas. */
   onLost?: (message: string) => void;
 }
 
+/** The first slot whose passes sample the depth they test. */
+const AFTER_OPAQUE: Slot = "composite";
 const LOST = "The graphics device was lost. Reload the page.";
 
 function showMessage(canvas: HTMLCanvasElement, message: string): void {
@@ -56,6 +62,7 @@ function showMessage(canvas: HTMLCanvasElement, message: string): void {
 export async function createEngine({
   canvas,
   quality: wanted,
+  picturePages,
   onLost = (message) => showMessage(canvas, message),
 }: EngineOptions): Promise<Engine> {
   const device = await requestDevice();
@@ -91,6 +98,7 @@ export async function createEngine({
     air: null,
   };
   const daylight = createDaylight(device);
+  const common = commonFor(quality.tier === "phone");
   const shadowResources = createShadowResources(device, quality);
   const globals = createGlobals(device, shadowResources, daylight);
   const context = {
@@ -133,6 +141,7 @@ export async function createEngine({
     beams.drawMirrored,
     sky,
     () => sky.version + volume.version,
+    picturePages?.[quality.tier],
   );
   const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground, sky);
   const volume = createVolume(context, daylight, scene, stats);
@@ -181,7 +190,7 @@ export async function createEngine({
   const scaled = (pixels: number): number => Math.max(1, Math.round(pixels * quality.renderScale));
   const rebuild = (): void => {
     targets?.destroy();
-    targets = createTargets(device, scaled(canvas.width), scaled(canvas.height), canvas);
+    targets = createTargets(device, scaled(canvas.width), scaled(canvas.height), canvas, quality);
     for (const f of features) f.resize?.(targets);
   };
 
@@ -193,12 +202,14 @@ export async function createEngine({
     effects: particles.effects,
     beams: beams.beams,
     stats,
-    addMesh: scene.addMesh,
+    addMesh: (data) => scene.addMesh(data),
     addMaterial: scene.addMaterial,
     createPicture: scene.createPicture,
     setPicture: scene.setPicture,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
+    removeBatch: scene.removeBatch,
+    removeMesh: scene.removeMesh,
     addImpostor: impostors.add,
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,
@@ -257,7 +268,15 @@ export async function createEngine({
       frame.index = index;
       frame.dt = dt;
       frame.time = time;
-      for (const slot of SLOTS) for (const f of features) f.passes[slot]?.(frame);
+      for (const slot of SLOTS) {
+        if (slot === AFTER_OPAQUE && targets.sampledDepth !== targets.depth)
+          encoder.copyTextureToTexture(
+            { texture: targets.depth },
+            { texture: targets.sampledDepth },
+            targets.depth, // as large
+          );
+        for (const f of features) f.passes[slot]?.(frame);
+      }
       daylight.upload();
       timestamps.resolve(encoder);
       device.queue.submit([encoder.finish()]);

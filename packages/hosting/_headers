@@ -20,6 +20,13 @@
 /hudson/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/gallery/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+# The art keeps its names: a day, then asked for again.
+/gallery/play/art/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 # The city's files keep their names from one map to the next: a day, then asked for again.
 /hudson/play/tiles/*
   ! Cache-Control

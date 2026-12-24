@@ -21,12 +21,16 @@ const ROUNDS = 6;
 const TILE = 10;
 /** Pieces tested per frame, over all views: a small level is captured at once, a large one in turns. */
 const PIECE_VIEWS = 4_000_000;
+/** On phones, where a row of pictures is taken in parts if it would be more. */
+const LEAN_PIECE_VIEWS = 1 << 21;
 const ALBEDO = "rgba8unorm";
 const SHAPE = "rgba16float";
 
 export interface VolumeBox {
   min: readonly [number, number, number];
   max: readonly [number, number, number];
+  /** See `setLightVolume`. */
+  smallest?: number;
 }
 
 export function createVolume(
@@ -37,8 +41,12 @@ export function createVolume(
 ) {
   const { device, environment } = ctx;
   const { data, words } = daylight;
-  const face = isLean(ctx.quality.tier) ? 8 : 12;
+  const lean = isLean(ctx.quality.tier);
+  const face = lean ? 8 : 12;
+  const phone = ctx.quality.tier === "phone";
+  const pieceViews = phone ? LEAN_PIECE_VIEWS : PIECE_VIEWS;
   let grid: VolumeGrid | undefined;
+  let smallest = 0;
   let made: ReturnType<typeof create> | undefined;
   let capturing: ReturnType<typeof createCapture> | undefined;
   let next = 0; // capture
@@ -223,13 +231,17 @@ export function createVolume(
     const { min, step, count, total } = grid!;
     capturing ??= createCapture(made!);
     const { pieceBound } = scene.geometry;
-    const wanted = Math.max(1, Math.floor(PIECE_VIEWS / Math.max(pieceBound, 1) / 6 / COLUMNS));
-    const lists = Math.min(wanted, Math.ceil((total - next) / COLUMNS));
+    const wanted = Math.max(1, Math.floor(pieceViews / Math.max(pieceBound, 1) / 6 / COLUMNS));
+    const most = phone
+      ? Math.max(1, Math.min(COLUMNS, Math.floor(pieceViews / Math.max(pieceBound, 1) / 6)))
+      : COLUMNS;
+    // A list stays within its row; one that takes only a part of it is the frame's only one.
+    const lists = most < COLUMNS ? 1 : Math.min(wanted, Math.ceil((total - next) / COLUMNS));
     const required = BatchFlag.visible | BatchFlag.opaque | BatchFlag.static;
     const start = next;
     for (let l = 0; l < lists; l++) {
       const { list, first } = capturing.list(l);
-      const captures = Math.min(COLUMNS, total - next);
+      const captures = Math.min(most, COLUMNS - (next % COLUMNS), total - next);
       firstData[0] = next;
       device.queue.writeBuffer(first, 0, firstData);
       for (let i = 0; i < captures; i++) {
@@ -240,7 +252,7 @@ export function createVolume(
         for (let f = 0; f < 6; f++) {
           faceViewProj(viewProj, f, eye, 0.05);
           // Backs are drawn too: they tell which captures stand inside something.
-          list.setView(i * 6 + f, viewProj, eye, required, 0, false);
+          list.setView(i * 6 + f, viewProj, eye, required, 0, false, undefined, smallest);
         }
       }
       list.record(frame.encoder, captures * 6);
@@ -255,7 +267,7 @@ export function createVolume(
     for (let l = 0; l < lists; l++) {
       const { list, group } = capturing.list(l);
       // A row per list: without it wide triangles cost every row on devices that do not clip early.
-      const row = (start / COLUMNS + l) * 2 * face;
+      const row = (Math.floor(start / COLUMNS) + l) * 2 * face;
       pass.setScissorRect(0, row, COLUMNS * 3 * face, 2 * face);
       pass.setBindGroup(2, group);
       list.draw(pass);
@@ -265,7 +277,7 @@ export function createVolume(
       pass.setPipeline(capturing.cut());
       for (let l = 0; l < lists; l++) {
         const { list, group } = capturing.list(l);
-        const row = (start / COLUMNS + l) * 2 * face;
+        const row = (Math.floor(start / COLUMNS) + l) * 2 * face;
         pass.setScissorRect(0, row, COLUMNS * 3 * face, 2 * face);
         pass.setBindGroup(2, group);
         list.drawCut(pass);
@@ -331,6 +343,7 @@ export function createVolume(
       made?.destroy();
       made = undefined;
       grid = box ? gridFor(box.min, box.max, SPACING[ctx.quality.tier]) : undefined;
+      smallest = box?.smallest ?? 0;
       taken = -1;
       filled = false;
       rounds = 0;
