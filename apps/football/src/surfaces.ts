@@ -2,7 +2,7 @@
  * The one array of surface textures. The engine has room for one, so every part of the picture lists its
  * layers here and asks for them by name: `layer: SURFACES["concrete"]!`.
  */
-import type { Engine } from "@vektor/engine";
+import { type Engine, isLean } from "@vektor/engine";
 import { paintSurfaces } from "@vektor/shell";
 import { PITCH } from "./pitch/surfaces";
 import { STADIUM } from "./stadium/surfaces";
@@ -22,7 +22,7 @@ export const SURFACES: Readonly<Record<string, number>> = Object.fromEntries(
 
 /** A layer takes 11 MB at 1024 texels, 3 MB at 512: phones have the small ones. */
 export async function loadSurfaces(engine: Engine): Promise<void> {
-  const texels = engine.context.quality.tier === "low" ? 512 : 1024;
+  const texels = isLean(engine.context.quality.tier) ? 512 : 1024;
   const jobs = SETS.map(({ layers, wgsl }) => ({
     wgsl: `${wgsl}
 fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {

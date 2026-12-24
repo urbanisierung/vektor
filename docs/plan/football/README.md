@@ -88,7 +88,7 @@ Commit a contract change alone as `contract: ...`, push it and say so at once.
 All but `final` start at once. `game.ts`, `main.ts`, `views.ts`, `part.ts`, `fixture.ts`, `surfaces.ts`, `squad/index.ts`, `lib.rs`, `draw.rs`, and in the engine `api.ts`, `scene.ts`, `engine.ts`, `outdoor/index.ts`
 have no owner: small edits, pushed at once.
 
-**Others at work.** The city game (`claude/project-thread-k91fl0`) shares the pull request. "Make all games playable on phones" owns quality settings, memory limits and touch basics in `packages/engine` and `packages/shell`.
+**Others at work.** The city game (`claude/project-thread-k91fl0`) shares the pull request. "Make all games playable on phones" owns quality settings, memory limits (`packages/engine`), `run`, `pad` and `phone` in `packages/shell`; its base (72284c1 of `claude/project-thread-gxs5bc`) is merged here.
 In the engine, new things go into new files, edits in shared files are small, additive and off by default: other games' stills stay the same pixel by pixel. Before you change `opaque.wgsl`, the prepass or bind groups, tell the planning thread.
 
 ## Merging
@@ -103,7 +103,7 @@ No pull request per workstream. When you finish, report in five lines: done, not
 
 ## Fast, on a desktop and on a phone
 
-Cloud sessions have no graphics card. Speed is designed in, counted and made measurable, never assumed. A phone means iPhone 18 Pro and phones two years older, Safari, landscape; tier `low` until the phone thread gives better rules, then theirs hold.
+Cloud sessions have no graphics card. Speed is designed in, counted and made measurable, never assumed. A phone means iPhone 18 Pro and phones two years older (iPhone 16, Pixel 9), Safari, landscape, tier `phone`: all rules in `docs/plan/phones/README.md`; `isLean(tier)` is true for `phone` and `low`. No optional WebGPU feature may be required. An emulated iPhone that counts memory: `cd apps/football && node ../../packages/shell/phone.mjs /tmp/a.png "shot=own&ticks=3&settle=3" iphone-18-pro`.
 
 | What                                                           | `high`, 1440p, M2 or RTX 3060        | phone                           |
 | -------------------------------------------------------------- | ------------------------------------ | ------------------------------- |
@@ -111,8 +111,8 @@ Cloud sessions have no graphics card. Speed is designed in, counted and made mea
 | of it: players / fans / turf / stadium / light, shadows / rest | 1.2 / 1.2 / 1.0 / 1.0 / 1.9 / 2.0 ms | in the same proportions         |
 | Triangles in the main view, after culling                      | 1.2 M                                | 250,000                         |
 | of it: players / fans / stadium                                | 400,000 / 400,000 / 300,000          | 80,000 / 80,000 / 70,000        |
-| Draw calls                                                     | 150                                  | 80                              |
-| GPU memory without render targets                              | 450 MB                               | 180 MB                          |
+| Draw calls                                                     | 150                                  | 100                             |
+| GPU memory without render targets                              | 450 MB                               | 130 MB; with them 250, peak 300 |
 | Main thread per frame, sim included                            | 3 ms, no allocation                  | 5 ms                            |
 | Download before kick-off                                       | 8 MB                                 | the same                        |
 | From the click to a picture of the stadium / kick-off          | 3 s / 8 s                            | 5 s / 12 s                      |
