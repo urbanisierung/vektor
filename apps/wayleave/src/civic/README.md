@@ -67,3 +67,10 @@ Outline first (must be known from 600 m), then what moves, then the joke.
 - **tram-depot**: brick hall of 1905 with four arched gates and round gables, tracks fan over the yard (`rail` or own rails), overhead lines, a tram, turntable. Gates. Moves: gates, turntable. Joke: a tram with flowerpots in its windows, somebody lives there.
 - **railway-station**: head house of stone with a clock and big arched window, behind it a train shed: steel arches with glass 24 m wide along x, two platforms, trains of three cars, signals. Moves: a train that pulls out and comes back, clock. Joke: board `delayed`, a skeleton on the bench waits.
 - **harbour**: quay with a basin (`water`) at the back (+z), container ship at the quay, two portal cranes 38 m high in red, stacks of `container`s, warehouse in brick, office, lighthouse at the corner, bollards. Moves: crane trolley and container between ship and stack, lighthouse lamp. Joke: a rubber duck as big as a tug in the basin.
+
+## Traps
+
+- `Shape.walls` closes its top unless `top: false`: it lids bowls and courts.
+- A band at the height of the eaves pokes through `pitched` roofs: put it 0.1 m lower.
+- There are no openings in walls with windows: set a dark or `glassWarm` box and an arched frame (`plate`) in front of it.
+- `models/power-parts.ts`, `care-parts.ts`, `leisure.ts` have more helpers (fans, horizontal drums, ambulance, fire engine, curved paths, ovals, birds, parasols): import from there, do not edit them.

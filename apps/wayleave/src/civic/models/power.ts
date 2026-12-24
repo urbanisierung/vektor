@@ -3,6 +3,11 @@ import type { V3 } from "@vektor/shell/shape";
 import { type Model, turned } from "../kit/model";
 import { circle, door, figure } from "../kit/parts";
 import { sign } from "../kit/signs";
+import { batteryHall } from "./battery";
+import { coalPlant } from "./coal";
+import { gasPlant } from "./gas";
+import { heatingPlant } from "./heating";
+import { solarField } from "./solar";
 
 const HUB = 58;
 const NOSE: V3 = [0, HUB, -3.4];
@@ -209,4 +214,11 @@ function spin(m: Float32Array, yaw: number, angle: number): void {
   m[14] = -s * p * HUB;
 }
 
-export const powerModels: readonly Model[] = [windTurbine];
+export const powerModels: readonly Model[] = [
+  windTurbine,
+  gasPlant,
+  coalPlant,
+  solarField,
+  batteryHall,
+  heatingPlant,
+];
