@@ -3,7 +3,7 @@
 use crate::World;
 use crate::ball::{Ball, RADIUS};
 use crate::body::{Act, Make, Meet, Part, Player, Want};
-use crate::maths::yaw_of;
+use crate::maths::{sqrt, yaw_of};
 use crate::pitch::{GOAL_HALF, GOAL_HEIGHT, HALF_LENGTH, SMALL_DEPTH, SMALL_HALF, SPOT, in_box};
 use crate::team::{SKILLS, Setup, plan, skill};
 use crate::touch::{Dice, Touch};
@@ -126,8 +126,8 @@ fn cross(
             && at.z.abs() < SMALL_HALF
         {
             let mine = (flat(at - p.pos).length() - 0.5).max(0.0) / 5.5;
-            let first = mine < rival_time(world, me / 11, at) + 0.1 + 0.3 * positioning;
-            return (first && mine < tick as f32 * DT).then_some((tick, at));
+            // With the hands one is before every head: being there when the ball is does it.
+            return (mine < tick as f32 * DT + 0.25 * positioning).then_some((tick, at));
         }
     }
     None
@@ -279,6 +279,15 @@ pub fn want(
     let called = world.pads.iter().any(|pad| {
         pad.on && usize::from(pad.team) == team && pad.input.pressed(crate::pad::button::KEEPER)
     });
+    // Not easing in as to a place in the formation: there first.
+    let run = |to: Vec3| Want {
+        // As fast as one can still stop from.
+        go: flat(to - p.pos).normalize_or_zero()
+            * (sqrt(14.0 * flat(to - p.pos).length()) / 9.0).min(1.0),
+        sprint: flat(to - p.pos).length() > 1.5,
+        face: flat(ball.pos - p.pos),
+        make: Make::Nothing,
+    };
     let clear = |mut want: Want| {
         let outside = !in_box(ball.pos.x, ball.pos.z, -side) || !hands_allowed(world, me);
         if outside && near < 1.4 {
@@ -296,10 +305,10 @@ pub fn want(
         skills[skill::POSITIONING],
         skills[skill::JUMPING],
     ) {
-        return walk(flat(at), true);
+        return run(at);
     }
     if let Some(at) = sweep(world, me, side) {
-        return clear(walk(flat(at), true));
+        return clear(run(at));
     }
     let carrier = world.owner.map(usize::from).filter(|&q| rival(q));
     if let Some(q) = carrier {
@@ -317,11 +326,11 @@ pub fn want(
             if flat(at - p.pos).length() < 0.6 {
                 return stand;
             }
-            return walk(at, true);
+            return run(at);
         }
     }
     if called || (carrier.is_none() && near < 6.0 && ball.vel.length() < 8.0) {
-        return clear(walk(flat(ball.pos), true));
+        return clear(run(ball.pos));
     }
     let spot = place(ball.pos, side, skills[skill::POSITIONING]);
     let far = flat(spot - p.pos).length();
@@ -832,6 +841,7 @@ mod tests {
     use super::range::{Shot, penalty, shot};
     use super::*;
     use crate::pitch::BOX_DEPTH;
+    use crate::rules::Phase;
 
     const ACROSS: [f32; 5] = [-7.0, -3.5, 0.0, 3.5, 7.0];
 
@@ -996,5 +1006,125 @@ mod tests {
         w.players[12].pos = Vec3::new(-44.0, 0.0, 7.0);
         let to = give(&w, &setup, 0);
         assert!((to - w.players[2].pos).length() < 1.0, "{to}");
+    }
+
+    use netplay::{Game, Input, MAX_SEATS, Turn};
+
+    /// A match with only the home keeper and `others`, who are put back where they were before every tick.
+    fn scene(others: &[(usize, Vec3)]) -> (World, Setup) {
+        let setup = Setup::default();
+        let mut w = <World as Game>::new(1, 45 | 1 << 6);
+        w.join(&setup, 0);
+        w.phase = Phase::Play;
+        for (i, p) in w.players.iter_mut().enumerate() {
+            p.gone = i != 0;
+            p.pos = Vec3::new(0.0, 0.0, 100.0 + i as f32);
+        }
+        for &(i, at) in others {
+            w.players[i].gone = false;
+            w.players[i].pos = at;
+        }
+        w.players[0].pos = Vec3::new(-51.0, 0.0, 0.0);
+        (w, setup)
+    }
+
+    fn step(w: &mut World, setup: &Setup, pinned: &[(usize, Vec3)]) {
+        for &(i, at) in pinned {
+            w.players[i].pos = at;
+            w.players[i].vel = Vec3::ZERO;
+        }
+        let tick = w.tick + 1;
+        w.step(setup, &Turn::new(tick, &[Input::default(); MAX_SEATS]));
+    }
+
+    fn crossed(others: &[(usize, Vec3)]) -> Vec<Act> {
+        let (mut w, setup) = scene(others);
+        w.ball = Ball::at(Vec3::new(-44.0, 0.2, 20.0));
+        w.ball.vel = Vec3::new(-4.3, 8.6, -14.6);
+        w.last = 20;
+        let mut acts = Vec::new();
+        for _ in 0..150 {
+            step(&mut w, &setup, others);
+            acts.push(w.players[0].act);
+        }
+        acts
+    }
+
+    #[test]
+    fn claims_a_cross_and_boxes_it_out_of_a_crowd() {
+        let alone = crossed(&[]);
+        assert!(
+            alone.contains(&Act::Catch) && alone.contains(&Act::Hold),
+            "{alone:?}"
+        );
+        let near = |z: f32| Vec3::new(-49.6, 0.0, z);
+        let crowd = crossed(&[(1, near(3.2)), (20, near(5.4)), (21, near(2.3))]);
+        assert!(
+            crowd.contains(&Act::Punch) && !crowd.contains(&Act::Hold),
+            "{crowd:?}"
+        );
+        assert_eq!(crowd.last(), Some(&Act::Move));
+    }
+
+    #[test]
+    fn comes_out_against_a_forward_who_is_through() {
+        let him = [(20, Vec3::new(-36.0, 0.0, 0.0))];
+        let (mut w, setup) = scene(&him);
+        for _ in 0..150 {
+            w.ball = Ball::at(Vec3::new(-36.6, RADIUS, 0.0));
+            w.owner = Some(20);
+            step(&mut w, &setup, &him);
+        }
+        let x = w.players[0].pos.x;
+        assert!((-42.0..-38.0).contains(&x), "{x}");
+    }
+
+    #[test]
+    fn sweeps_up_a_through_ball_outside_the_box() {
+        let him = [(20, Vec3::new(-10.0, 0.0, 20.0))];
+        let (mut w, setup) = scene(&him);
+        w.players[0].pos = Vec3::new(-40.0, 0.0, 0.0);
+        w.ball = Ball::at(Vec3::new(-14.0, RADIUS, 0.0));
+        w.ball.vel = Vec3::new(-17.0, 0.0, 0.0);
+        w.last = 20;
+        let cleared = (0..300).any(|_| {
+            step(&mut w, &setup, &him);
+            w.last == 0 && w.ball.vel.x > 8.0
+        });
+        assert!(
+            cleared && w.score == [0, 0],
+            "{} {}",
+            w.ball.pos,
+            w.players[0].pos
+        );
+    }
+
+    #[test]
+    fn gives_a_held_ball_away_within_four_seconds() {
+        let others = [(1, Vec3::new(-38.0, 0.0, 15.0))];
+        let (mut w, setup) = scene(&others);
+        w.players[0].begin(Act::Hold, Meet::default());
+        w.owner = Some(0);
+        let thrown = (0..240).any(|_| {
+            step(&mut w, &setup, &others);
+            w.players[0].act == Act::Throw
+        });
+        assert!(thrown);
+        for _ in 0..40 {
+            step(&mut w, &setup, &others);
+        }
+        assert!(w.ball.vel.length() > 5.0 && w.players[0].act == Act::Move);
+    }
+
+    #[test]
+    fn a_person_chooses_the_side_at_a_penalty() {
+        for (y, way) in [(127, -1.0), (-127, 1.0)] {
+            let (mut w, setup) = scene(&[]);
+            w.pads[0].on = true;
+            w.pads[0].team = 0;
+            w.pads[0].input.y = y;
+            dive_at_penalty(&mut w, 0, 20, &setup.teams[0].squad[0]);
+            assert!(w.players[0].vel.z * way > 0.0, "{y} {}", w.players[0].vel);
+        }
     }
 }
