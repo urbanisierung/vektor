@@ -11,6 +11,8 @@ const made = (club: string, lean: boolean): { pieces: Piece[]; ms: number; trian
 };
 
 test("lanterns has a city", () => expect(Object.keys(CITIES)).toContain("lanterns"));
+test("Rome, Vienna and Athens have cities", () =>
+  expect(Object.keys(CITIES)).toEqual(expect.arrayContaining(["pigna", "prater", "glafka"])));
 
 for (const club of Object.keys(CITIES))
   test(`${club}: budgets, bounds and the same twice`, () => {
@@ -41,3 +43,8 @@ for (const club of Object.keys(CITIES))
       expect(again.map((p) => p.vertices)).toEqual(pieces.map((p) => p.vertices));
     }
   });
+
+test("the cities of belvedere, verbena, tramuntana and isar exist", () =>
+  expect(Object.keys(CITIES)).toEqual(
+    expect.arrayContaining(["belvedere", "verbena", "tramuntana", "isar"]),
+  ));
