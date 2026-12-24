@@ -4,6 +4,7 @@ import type { About } from "@vektor/wayleave-wasm";
 import type { Numbers } from "../data";
 import type { Council } from "../council";
 import type { Tool } from "../hands";
+import type { LineCard } from "../lines";
 import type { Line } from "../ports";
 import type { TaleState } from "../scenario/read";
 import { defaultSettings, type Settings } from "../saves/settings";
@@ -33,7 +34,8 @@ export const past = signal<readonly { title: string; values: number[] }[]>([]);
 /** Fires, storms and floods of free play. Null: not known, the sim does not say. */
 export const disasters = signal<boolean | null>(null);
 /** Which page of the City panel. */
-export const tab = signal<"money" | "services" | "policies" | "past">("money");
+export const tab = signal<"money" | "services" | "policies" | "lines" | "past">("money");
+export const lineList = signal<readonly LineCard[]>([]);
 /** Data view shown over the city, or -1. */
 export const view = signal(-1);
 
@@ -59,6 +61,8 @@ export interface Actions {
   repay(loan: number): void;
   budget(of: number, percent: number): void;
   disasters(on: boolean): void;
+  /** No vehicles: the line goes. */
+  line(line: LineCard, vehicles: number, fare: number): void;
   view(next: number): void;
   openMenu(): void;
   closeMenu(): void;

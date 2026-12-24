@@ -8,6 +8,7 @@ import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
 import { apply } from "./apply";
 import { council, pastSeries } from "./council";
+import { lineCards } from "./lines";
 import { newsFrom, numbers, type Numbers, simNews } from "./data";
 import { escape } from "./escape";
 import { createGameState, type GameState } from "./game-state";
@@ -157,17 +158,22 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     { capture: true },
   );
   let [hearing, scene] = [0, sceneOf(city, 0, 0, camera.distance, 0)];
+  /** What the City panel shows. */
+  const readCity = (): void => {
+    show.council.value = council(city, facts);
+    show.past.value = pastSeries(city.past().floats);
+    show.lineList.value = lineCards(city);
+  };
   const command = (what: Parameters<City["act"]>[0]): void => {
     const fault = city.act(what);
     if (fault) refuse(sentenceOf(fault));
     // Shown at once, though the game may be paused.
-    show.council.value = council(city, facts);
+    readCity();
   };
   const act: show.Actions = {
     panel(next) {
       if (next === "city") {
-        show.council.value = council(city, facts);
-        show.past.value = pastSeries(city.past().floats);
+        readCity();
       }
       show.panel.value = next;
       if (next !== "none") deselect();
@@ -177,6 +183,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     borrow: (size) => command({ do: "borrow", size }),
     repay: (loan) => command({ do: "repay", loan }),
     budget: (of, percent) => command({ do: "budget", of, percent }),
+    line: ({ id, kind }, vehicles, fare) =>
+      command({ do: "line", line: id, kind, vehicles, fare, stops: [] }),
     disasters(on) {
       command({ do: "trouble", on });
       show.disasters.value = on;
@@ -332,8 +340,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       tell();
       look();
       if (show.panel.value === "city") {
-        show.council.value = council(city, facts);
-        show.past.value = pastSeries(city.past().floats);
+        readCity();
       }
       show.tool.value = hands.tool;
       show.view.value = hands.view ?? -1;

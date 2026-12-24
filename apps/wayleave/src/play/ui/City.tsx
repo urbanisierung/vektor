@@ -4,6 +4,7 @@ import { useState } from "react";
 import { short, signed } from "../format";
 import { loansLocked, policiesLocked, taxesLocked } from "../scenario/read";
 import { Chart } from "./Chart";
+import { Lines } from "./Lines";
 import { Head } from "./Panels";
 import { type Actions, council, disasters, numbers, past, tab, tale, taxes } from "./store";
 
@@ -12,6 +13,7 @@ const TABS = [
   ["money", "Money"],
   ["services", "Services"],
   ["policies", "Policies"],
+  ["lines", "Lines"],
   ["past", "History"],
 ] as const;
 const FIXED = "Cannot be changed in this scenario, or not yet.";
@@ -216,6 +218,7 @@ export function CityPanel({ act }: { act: Actions }) {
       {at === "money" && <Money act={act} />}
       {at === "services" && <Services act={act} />}
       {at === "policies" && <Policies act={act} />}
+      {at === "lines" && <Lines act={act} />}
       {at === "past" && <History />}
     </aside>
   );
