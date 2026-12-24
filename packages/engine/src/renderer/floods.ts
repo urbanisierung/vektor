@@ -65,13 +65,15 @@ const W = {
   cells: HEAD + 16 + MAX_CASTERS * 4 + 1920,
 } as const;
 const CELL_COUNT = CELLS[0] * CELLS[1];
-const WORDS = W.cells + CELL_COUNT;
+const FEET = W.cells + CELL_COUNT;
+const WORDS = FEET + MAX_CASTERS * 8;
 
 export type FloodLight = ReturnType<typeof createFloodLight>;
 
 const inert = (): Floods => ({
   power: new Float32Array(MAX_FLOODS).fill(1),
   casters: new Float32Array(MAX_CASTERS * 4),
+  feet: new Float32Array(MAX_CASTERS * 8),
   haze: 0,
   glare: 0,
   glow: 0,
@@ -324,6 +326,7 @@ export function createFloods(
       words[o + 11] = i < mappedLamps ? i : NO_TILE;
     }
     data.set(casters, W.casters);
+    data.set(light.floods.feet, FEET);
     for (let i = 0; i < count; i++) {
       const x = casters[i * 4]!;
       const y = casters[i * 4 + 1]!;

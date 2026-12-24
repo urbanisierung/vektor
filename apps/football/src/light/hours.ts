@@ -91,7 +91,7 @@ export function hourOf(hour: number, sky: Sky): Look {
     cold: sky === "snow" || sky === "fog" || (sky === "clear" && hour > 21.4) ? 1 : 0,
     shade: dark > 0.5 ? [-0.03, 0, 0.05] : mix3([0, 0, 0], [0.04, -0.01, -0.03], low),
     lit: mix3([0, 0, 0], [0.04, 0.0, -0.05], low * (1 - dark)),
-    contrast: 0.07 * dark,
+    contrast: mix(0.04, 0.14, dark),
     saturation: 0.05 * dark,
     environment: {
       sky: mix(3.2, 0.9, dark),
@@ -101,7 +101,7 @@ export function hourOf(hour: number, sky: Sky): Look {
       ambient: [0.02, 0.024, 0.03],
       fogDensity: AIR[sky],
       fogColor: [0, 0, 0],
-      exposure: mix(1, 0.85, dark),
+      exposure: mix(1, 0.8, dark),
       wetness: wet,
       rain: sky === "rain" ? 0.7 : 0,
       wind: [1.6, 0.7],

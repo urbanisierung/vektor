@@ -121,7 +121,8 @@ fn fs(in: Fullscreen) -> @location(0) vec4f {
   let centre = load(in.uv);
   var color = vec3f(load(in.uv - fringe).r, centre.g, load(in.uv + fringe).b);
   if SHARPEN > 0.0 {
-    color = max(color + sharpening(in.uv, centre), vec3f(0.0));
+    // Television sharpens more than film.
+    color = max(color + sharpening(in.uv, centre) * select(1.0, 1.8, floods.on != 0u), vec3f(0.0));
   }
   color = mix(color, textureSampleLevel(bloom, linear_clamp, in.uv, 0.0).rgb, BLOOM);
   color *= g.exposure * adapted * EXPOSURE_BIAS * (1.0 - VIGNETTE * r * r);

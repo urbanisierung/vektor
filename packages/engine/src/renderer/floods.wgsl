@@ -38,6 +38,7 @@ struct Floods {
   // Per caster, times `mapped`: x and y in the tile, -1..1, then towards the light in radii.
   rows: array<vec4f, 480>,
   cells: array<vec4u, 1408>, // per cell of the pitch a bit per caster whose shadow may lie there
+  feet: array<vec4f, 64>, // two per caster: under the sole; w 0: none
 }
 @group(0) @binding(15) var<uniform> floods: Floods;
 
@@ -52,6 +53,43 @@ fn casters_near(p: vec3f) -> u32 {
   }
   let i = u32(q.x) + CELLS.x * u32(q.y);
   return floods.cells[i / 4u][i % 4u];
+}
+
+// What people leave of the light from all around on the ground right at their boots, and a little of it under their bodies.
+fn contact(p: vec3f, n: vec3f) -> f32 {
+  let ground = smoothstep(0.07, 0.035, p.y) * smoothstep(0.5, 0.9, n.y);
+  if ground <= 0.0 {
+    return 1.0;
+  }
+  var bits = casters_near(p);
+  var open = 1.0;
+  while bits != 0u {
+    let i = firstTrailingBit(bits);
+    bits &= bits - 1u;
+    let body = floods.casters[i];
+    if body.w > 0.5 {
+      let away = p.xz - body.xz;
+      open *= 1.0 - 0.3 * exp(-dot(away, away) * 3.0);
+    } else {
+      // A ball: a sphere over level ground.
+      let up = body.xyz - p;
+      let r = body.w * 0.55;
+      let d2 = max(dot(up, up), r * r);
+      open *= 1.0 - 0.9 * r * r * max(up.y, 0.0) / (d2 * sqrt(d2)) ;
+    }
+    for (var k = 0u; k < 2u; k++) {
+      let foot = floods.feet[i * 2u + k];
+      if foot.w > 0.0 {
+        let to = foot.xyz - p;
+        let height = max(foot.y, 0.0);
+        // Dark up to the edge of the sole, and wider and fainter as it lifts off.
+        let wide = 0.085 + 0.8 * height;
+        let d2 = dot(to.xz, to.xz) / (wide * wide);
+        open *= 1.0 - 0.85 * exp(-0.5 * d2) * exp(-6.0 * height);
+      }
+    }
+  }
+  return mix(1.0, open, ground);
 }
 
 // Closest a ray from p towards the light comes to somebody upright, as light let through.

@@ -242,6 +242,9 @@ export async function createEngine({
       if (desc) for (const feature of features) feature.prepare?.();
       return floodLight.set(desc);
     },
+    get floods() {
+      return floodLight.floods;
+    },
     setTerrain: outdoor.setTerrain,
     setGrass: outdoor.setGrass,
     bend,

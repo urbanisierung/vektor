@@ -2,6 +2,8 @@
 import { type FloodLamp, type FloodsDesc, MAX_FLOODS, type Rgb } from "@vektor/engine";
 import type { Bank, Ground } from "../stadium/ground";
 
+/** The lamps across from the main camera are stronger than those over its head: rims of light around everybody, and shape. */
+const ACROSS = 0.38;
 /** Cool white. All lamps together give the pitch this, before their power. */
 const TOTAL: Rgb = [3.3, 3.45, 3.6];
 const PITCH = [54, 36] as const;
@@ -11,7 +13,10 @@ const PITCH = [54, 36] as const;
  * first. `share` of the light goes by the number of lamps, so that a side open to the water is darker by itself.
  */
 export function lampsOf(banks: readonly Bank[]): FloodLamp[] {
-  const all = banks.reduce((sum, bank) => sum + bank.count, 0);
+  const whole = banks.reduce(
+    (sum, { at, count }) => sum + count * (1 - Math.sign(at[2]) * ACROSS),
+    0,
+  );
   const lamps: FloodLamp[] = [];
   for (const [sx, sz] of [
     [1, 1],
@@ -41,13 +46,14 @@ export function lampsOf(banks: readonly Bank[]): FloodLamp[] {
       : [Math.cos(angle), 0, Math.sin(angle)];
     const spread = xx * axis[0] * axis[0] + 2 * xz * axis[0] * axis[2] + zz * axis[2] * axis[2];
     const [wide, tall] = some[0]!.size;
+    const share = (count * (1 - sz * ACROSS)) / whole;
     lamps.push({
       position: middle,
       axis,
       // Of an even line: half its length is sqrt(3) times the deviation.
       halfLength: single ? wide / 2 : Math.sqrt(3 * spread) + wide / 2,
       halfHeight: tall / 2,
-      color: [(TOTAL[0] * count) / all, (TOTAL[1] * count) / all, (TOTAL[2] * count) / all],
+      color: [TOTAL[0] * share, TOTAL[1] * share, TOTAL[2] * share],
     });
   }
   if (lamps.length > MAX_FLOODS) throw new RangeError("too many floodlights");
