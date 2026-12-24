@@ -3,8 +3,8 @@
  * always the moment at twenty to five. Model space of a person of 1.7 m: feet at the origin, -Z ahead, +X right.
  */
 import type { Name } from "./cast";
-import { clamp, mix, noise, ramp } from "./mould";
-import { Foot, FOOT, Hand, HAND, P, type Pose } from "./pose";
+import { clamp, mix, noise, ramp } from "@vektor/people";
+import { Foot, FOOT, Hand, HAND, P, type Pose } from "@vektor/people";
 import type { PropName } from "./props";
 
 type V3 = readonly [number, number, number];

@@ -24,9 +24,9 @@ import {
   mouldHair,
   mouldHead,
   PLAIN_FACE,
-} from "./head";
-import { Mould, type Skinned } from "./mould";
-import { AVERAGE, bone, type Build, restPose } from "./skeleton";
+} from "@vektor/people";
+import { Mould, type Skinned } from "@vektor/people";
+import { AVERAGE, bone, type Build, restPose } from "@vektor/people";
 import { CLOTHES } from "./surfaces";
 
 export interface Part extends Skinned {

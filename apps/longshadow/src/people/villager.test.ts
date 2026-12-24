@@ -3,7 +3,7 @@ import { expect, test } from "vite-plus/test";
 import { createMaterials } from "./actor";
 import { figure, NAMES } from "./cast";
 import { mouldFigure } from "./figures";
-import { BONES } from "./skeleton";
+import { BONES } from "@vektor/people";
 import { type Around, Villager } from "./villager";
 import { STANCES } from "./work";
 
