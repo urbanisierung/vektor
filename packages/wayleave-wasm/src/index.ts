@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 703;
+export const ABI = 704;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -99,6 +99,15 @@ export type Command =
   | { do: "remove"; at: Point }
   | { do: "tax"; zone: number; percent: number }
   | { do: "speed"; speed: number }
+  /** Buses and trams (`Service`). `line`: an old one to change, none for a new one. No vehicles: it goes. No stops: they stay. */
+  | {
+      do: "line";
+      line?: number;
+      kind: number;
+      vehicles: number;
+      fare: number;
+      stops: readonly Point[];
+    }
   | { do: "answer"; question: number; answer: number }
   /** Scenario 0 is free play on `map`, `rich` without money worries. Everything there was is gone. */
   | { do: "begin"; scenario: number; map?: number; rich?: boolean }
@@ -129,6 +138,45 @@ export const Building = {
   builtF: 8,
   people: 9,
   road: 10,
+} as const;
+/** `Traffic::words`. The slices of a day: `SLICE_HOURS`. */
+export const Traffic = {
+  words: 17,
+  road: 0,
+  /** At the start | at the end << 8: 0 free, 1 the larger road goes first, 2 lights. */
+  crossings: 1,
+  /** Vehicles an hour, by slice: along the road, then 4 back. */
+  flowF: 2,
+  /** Metres a second, bytes of 1/4 by slice: along, then back. */
+  speeds: 10,
+  /** Bytes of 1/255: lorries along, back, buses along, back. */
+  shares: 12,
+  /** A day, both ways. */
+  footF: 13,
+  cyclesF: 14,
+  /** Seconds, 0 unknown. */
+  workF: 15,
+  restF: 16,
+} as const;
+/** Morning, midday, evening, night: hours of each. */
+export const SLICE_HOURS = [3, 7, 4, 10] as const;
+/** `Traffic::who`: trips across a road. */
+export const Trip = { words: 5, dailyF: 0, fromF: 1, toF: 3 } as const;
+export const Habit = { minutesF: 0, ridersF: 1, carsF: 2 } as const;
+export const Service = { bus: 0, tram: 1 } as const;
+/** `Transit::words`: the head, then count of stops and each (place, riders a day after it), then count of points of its way and each. */
+export const Line = {
+  id: 0,
+  /** kind | vehicles << 8 | ring << 16 | broken << 17 */
+  look: 1,
+  fareF: 2,
+  ridersF: 3,
+  /** Above 1 people are left standing. */
+  fullF: 4,
+  /** Seconds between two vehicles, and for the whole way. */
+  headwayF: 5,
+  roundF: 6,
+  stops: 7,
 } as const;
 export const Plot = { words: 4, xF: 0, zF: 1, zone: 2, bearingF: 3 } as const;
 
@@ -292,6 +340,11 @@ export function encode(command: Command): Uint32Array {
       return Uint32Array.from([5, command.zone, f(command.percent)]);
     case "speed":
       return Uint32Array.from([6, command.speed]);
+    case "line": {
+      const { line, kind, vehicles, fare, stops } = command;
+      const id = line === undefined ? 0 : line + 1;
+      return Uint32Array.from([13, id, kind, vehicles, f(fare), ...places(stops)]);
+    }
     case "answer":
       return Uint32Array.from([15, command.question, command.answer]);
     case "begin":
@@ -369,6 +422,14 @@ function open(x: Exports) {
     buildings: (chunk: number) => ask(1, chunk),
     /** All plots that can be built on, see `Plot`. */
     plots: () => ask(2),
+    /** Traffic of all roads, see `Traffic`. */
+    traffic: () => ask(6),
+    /** Who drives on a road, from where to where, see `Trip`. */
+    trips: (road: number) => ask(6, 1 + road),
+    /** Of the whole city, see `Habit`. */
+    habits: () => ask(6, 0xffffffff),
+    /** Buses and trams, see `Line`. */
+    lines: () => ask(8),
     /** How the scenario stands, see `Tale`. */
     tale: () => ask(10),
     /** What a scenario has, for menus, see `Kit`. */
