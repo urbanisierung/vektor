@@ -27,7 +27,10 @@ const PREWARM_SECONDS = 2.5;
 const PREWARM_DT = 1 / 30;
 
 /** GPU particles, rain and skid marks. */
-export function createParticles(ctx: EngineContext): { effects: Effects; feature: Feature } {
+export function createParticles(
+  ctx: EngineContext,
+  stadium: () => boolean = () => false,
+): { effects: Effects; feature: Feature } {
   const { device } = ctx;
   const capacity = ctx.quality.maxParticles;
   const rainCount = Math.min(MAX_DROPS, capacity >> 2);
@@ -351,8 +354,8 @@ export function createParticles(ctx: EngineContext): { effects: Effects; feature
     if (!sized) return;
     queue.flush(time);
     puffsLive = queue.highWater > 0;
-    // A flight has its own rain (outdoor/fall.ts).
-    rainOn = rain && ctx.environment.rain > 0 && !ctx.environment.air;
+    // A flight and a stadium have their own rain (outdoor/fall.ts).
+    rainOn = rain && ctx.environment.rain > 0 && !ctx.environment.air && !stadium();
     if (!puffsLive && !rainOn) return;
 
     if (queue.count > 0) {

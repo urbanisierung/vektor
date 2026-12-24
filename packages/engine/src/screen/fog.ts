@@ -6,8 +6,8 @@ import { computePipeline, screenPipeline, storage, texture, volume } from "./pip
 
 const [WIDTH, HEIGHT, DEPTH] = FOG_SIZE;
 
-/** Froxel volumetric fog: inject lights, integrate into `targets.fog`, lay it over the opaque pass. */
-export function createFog(ctx: EngineContext): Feature {
+/** Froxel volumetric fog: inject lights, integrate into `targets.fog`, lay it over the opaque pass. A stadium has air of its own (floodair.ts). */
+export function createFog(ctx: EngineContext, stadium: () => boolean): Feature {
   const { device } = ctx;
   const flags = `const TAA = ${ctx.quality.taa};\n`;
   const inject = computePipeline(ctx, "fog inject", flags + injectShader, [
@@ -63,6 +63,7 @@ export function createFog(ctx: EngineContext): Feature {
     },
     passes: {
       screen(frame) {
+        if (stadium()) return;
         const side = frame.index & 1;
         Object.assign(computeDesc, frame.timestamps("fog"));
         const pass = frame.encoder.beginComputePass(computeDesc);
@@ -76,6 +77,7 @@ export function createFog(ctx: EngineContext): Feature {
         pass.end();
       },
       composite(frame) {
+        if (stadium()) return;
         Object.assign(compositeDesc, frame.timestamps("fog composite"));
         const pass = frame.encoder.beginRenderPass(compositeDesc);
         pass.setPipeline(composite.pipeline);

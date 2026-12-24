@@ -1,5 +1,6 @@
 /** Which match the page shows. A stadium is built once per page: another fixture loads the page again, `openFixture`. */
 import type { Side } from "@vektor/football-wasm";
+import { kitsFor } from "./clubs/kits";
 import { type Club, clubOf, type Kit } from "./clubs/list";
 
 export type Sky = "clear" | "clouds" | "rain" | "snow" | "fog";
@@ -8,6 +9,8 @@ export interface Fixture {
   away: Club;
   /** The away team changes its shirt when both look alike. */
   kits: readonly [Kit, Kit];
+  /** Home and away keeper, unlike both shirts. */
+  keepers: readonly [Kit, Kit];
   /** Local hour, 12..23; floodlights burn from dusk on. */
   hour: number;
   sky: Sky;
@@ -33,10 +36,12 @@ export function fixtureOf(params: URLSearchParams): Fixture {
   const n = (name: string, or: number, min: number, max: number): number =>
     Math.min(max, Math.max(min, Number(params.get(name) ?? or) || or));
   const pads = (params.get("pads") ?? "home,none").split(",") as Side[];
+  const kits = kitsFor(home, away);
   return {
     home,
     away,
-    kits: [home.home, apart(home.home.shirt, away.home.shirt) < 0.45 ? away.away : away.home],
+    kits: [kits.home, kits.away],
+    keepers: [kits.homeKeeper, kits.awayKeeper],
     hour: n("hour", 17, 12, 23.5),
     sky: (params.get("sky") as Sky | null) ?? "clear",
     minutes: n("minutes", 4, 1, 45),
