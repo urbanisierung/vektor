@@ -1,0 +1,38 @@
+.board-toast,
+.board-stars {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+.board-slice,
+.board-star {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: #6f6658;
+  stroke-width: 1;
+}
+.board-slice-1 {
+  fill: #f1d089;
+  stroke: #8a5a1c;
+}
+.board-slice-2 {
+  fill: #dca448;
+  stroke: #7a4a12;
+}
+.board-slice-3 {
+  fill: #b7741f;
+  stroke: #5c3608;
+}
+.board-slice-4 {
+  fill: #7a4614;
+  stroke: #3f2205;
+}
+.board-slice-5 {
+  fill: #2a1a0e;
+  stroke: #000;
+}
+.board-star-won {
+  fill: #f2b01e;
+  stroke: #7a4f00;
+}

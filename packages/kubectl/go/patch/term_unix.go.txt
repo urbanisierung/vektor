@@ -1,0 +1,28 @@
+package term
+
+import (
+	"errors"
+	"io"
+	"os"
+)
+
+type terminalState struct{}
+
+var errNo = errors.New("not a terminal")
+
+func stdStreams() (io.ReadCloser, io.Writer, io.Writer) { return os.Stdin, os.Stdout, os.Stderr }
+func getFdInfo(in interface{}) (uintptr, bool) {
+	if f, ok := in.(*os.File); ok {
+		return f.Fd(), false
+	}
+	return 0, false
+}
+func getWinsize(uintptr) (*Winsize, error)        { return nil, errNo }
+func setWinsize(uintptr, *Winsize) error          { return errNo }
+func isTerminal(uintptr) bool                     { return false }
+func restoreTerminal(uintptr, *State) error       { return nil }
+func saveState(uintptr) (*State, error)           { return nil, errNo }
+func disableEcho(uintptr, *State) error           { return errNo }
+func setRawTerminal(uintptr) (*State, error)      { return nil, errNo }
+func setRawTerminalOutput(uintptr) (*State, error) { return nil, nil }
+func makeRaw(uintptr) (*State, error)             { return nil, errNo }

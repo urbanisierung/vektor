@@ -42,6 +42,10 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   After a change to places, foes, hero or talks: `LONG=1 npx vp test run src/whole` in `apps/longshadow` (2 min; `TRACE=120` prints fights). In the
   real page with a reload after every part: `PLAY_UNPAINTED=1 pnpm --filter @vektor/longshadow play out/ short`; with pictures: `PLAY_TEXELS=64` instead.
   In CI the tests of `apps/longshadow` and `crates/longshadow` run in `.github/workflows/longshadow.yml`, all four games included, not in `ci.yml`: with `CI` set they are skipped unless `LONGSHADOW` is set, too.
+- CrashLoopBackOff (`apps/crashloop`): plan and briefs `docs/plan/crashloop/README.md`. The original kubectl as Wasm (`packages/kubectl`, needs Go) against
+  a simulated cluster (`packages/cluster`), content in `packages/incidents`. One incident: `ONLY=<id> pnpm --filter @vektor/incidents test`. In the
+  real page: `pnpm --filter @vektor/crashloop play out/`, with `PICTURES=0` in about two minutes instead of over ten.
+  In CI the tests of `cluster` and the played incidents run in `.github/workflows/crashloop.yml`, not in `ci.yml`: with `CI` set they are skipped unless `INCIDENTS` is set, too.
 - Hudson, the New York flight simulator (`hudson`): plan and commands in `docs/plan/hudson/README.md`, the city's data and its licence in `packages/newyork/README.md`.
   Long flights in the page, faster than time: `pnpm --filter @vektor/hudson fly tasks|late|hour`. After a change to flight, tasks or
   the map also `cargo test --release -p hudson`: it flies every task, and the bridge run in 32 winds.

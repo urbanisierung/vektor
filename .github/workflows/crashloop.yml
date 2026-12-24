@@ -1,0 +1,53 @@
+name: crashloop
+
+# The simulated cluster of CrashLoopBackOff, and its ten incidents, played with the original kubectl.
+# A workflow of its own, because that takes longer than everything in ci.yml.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - packages/incidents/**
+      - packages/cluster/**
+      - packages/kubectl/**
+      - .github/workflows/crashloop.yml
+  workflow_dispatch:
+
+concurrency:
+  group: crashloop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { package: cluster, shard: 1/2 }
+          - { package: cluster, shard: 2/2 }
+          - { package: incidents, shard: 1/4 }
+          - { package: incidents, shard: 2/4 }
+          - { package: incidents, shard: 3/4 }
+          - { package: incidents, shard: 4/4 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile --prefer-offline --filter "@vektor/incidents..."
+      - name: kubectl
+        run: pnpm --filter @vektor/kubectl build
+      - name: Play
+        env:
+          INCIDENTS: all
+        run: pnpm --filter @vektor/${{ matrix.package }} exec vp test run --shard=${{ matrix.shard }}

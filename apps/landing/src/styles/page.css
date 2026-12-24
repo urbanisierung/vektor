@@ -101,6 +101,28 @@
     --cascivo-color-accent-active: #f8e0b0;
   }
 
+  /* The office at 3 a.m.: toast amber, and the green of a terminal. */
+  [data-mood="crashloop"] {
+    --deck-blue: #145c36;
+    --deck-yellow: #5ee08a;
+    --deck-dark: #100b07;
+    --deck-pillar: linear-gradient(90deg, #22180d, #322313 35%, #1a120a);
+    --deck-pillar-edge: #4a361d;
+    --deck-number: #fff;
+    --deck-scrim: rgb(16 11 7 / 86%);
+    --cascivo-color-background: #100b07;
+    --cascivo-color-surface: #19120b;
+    --cascivo-color-surface-2: #261b10;
+    --cascivo-color-foreground: #f4ead9;
+    --cascivo-color-foreground-muted: #c5b59b;
+    --cascivo-color-border: #3d2d19;
+    --cascivo-color-accent: #f2a43a;
+    --cascivo-color-accent-foreground: #1a0e00;
+    --cascivo-color-text-on-accent: #1a0e00;
+    --cascivo-color-accent-hover: #ffba5c;
+    --cascivo-color-accent-active: #ffce85;
+  }
+
   [data-mood="hudson"] {
     --deck-blue: #1d5578;
     --deck-yellow: #f3b765;
@@ -267,6 +289,45 @@
     background:
       linear-gradient(0deg, var(--cascivo-color-background), transparent 40%),
       linear-gradient(75deg, var(--deck-scrim) 25%, transparent 62%);
+  }
+
+  /* One long word in two halves; the sign in the middle of the still stays clear. */
+  [data-mood="crashloop"] h1 {
+    font-size: clamp(4.25rem, 10vw, 9rem);
+    line-height: 0.85;
+  }
+
+  [data-mood="crashloop"] h1 b {
+    display: block;
+  }
+
+  [data-mood="crashloop"] .hero picture::after {
+    background:
+      linear-gradient(0deg, var(--cascivo-color-background), transparent 45%),
+      linear-gradient(75deg, var(--deck-scrim) 25%, transparent 62%);
+  }
+
+  [data-mood="crashloop"] :is(.deck-body h3, .controls kbd, .incidents li::marker) {
+    color: #5ee08a;
+  }
+
+  /* The ten incidents */
+  .incidents {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+    gap: 1.5rem 3rem;
+    margin: 0;
+    padding-inline-start: 1.75rem;
+  }
+
+  .incidents li::marker {
+    font-family: var(--deck-sign);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .deck-body .incidents h3 {
+    margin: 0;
   }
 
   /* Daylight: the text stands on its own pale slab, so the still stays bright. */
@@ -634,6 +695,11 @@
   }
 
   @media (max-width: 40rem) {
+    /* A narrow window keeps the bread. */
+    [data-mood="crashloop"] .hero {
+      --still-position: 45%;
+    }
+
     /* The pillar turns into a beam across the top of each deck. */
     .deck {
       grid-template-columns: minmax(0, 1fr);

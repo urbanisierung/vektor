@@ -1,0 +1,68 @@
+.dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 70%);
+}
+.dialogs > * {
+  pointer-events: auto;
+}
+.dialogs {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+#hud .menu {
+  z-index: 30;
+}
+/* What lies under a terminal. */
+.at-screen > :is(.quest-layer, .lesson-line) {
+  visibility: hidden;
+}
+/* But a thought is had there, too. */
+.at-screen .quest-thought {
+  visibility: visible;
+  z-index: 25;
+}
+
+.label {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 28px);
+  display: grid;
+  gap: 1px;
+  max-width: 340px;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border-left: 3px solid #5be28f;
+  border-radius: 4px;
+  background: rgb(10 14 18 / 82%);
+  color: #e8edf0;
+  font-size: calc(var(--text, 15px) * 0.9);
+  pointer-events: none;
+}
+
+.label[hidden] {
+  display: none;
+}
+
+.label.bad {
+  border-color: #ff7a59;
+}
+
+.label-title {
+  overflow-wrap: anywhere;
+}
+
+.label-kind {
+  opacity: 0.7;
+}
+
+/* The menu has the screen for itself. */
+.in-menu > :not(.menu) {
+  visibility: hidden;
+}
