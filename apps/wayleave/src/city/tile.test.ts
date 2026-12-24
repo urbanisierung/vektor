@@ -1,5 +1,5 @@
-import { UNIT } from "@vektor/newyork";
-import { Building, CHUNK, CHUNKS, WORLD } from "@vektor/wayleave-wasm";
+import { Area, UNIT } from "@vektor/newyork";
+import { Building, CHUNK, CHUNKS, ITEMS, WORLD } from "@vektor/wayleave-wasm";
 import { expect, test } from "vite-plus/test";
 import { GRID, type Order } from "./order";
 import { makeTile } from "./tile";
@@ -71,4 +71,15 @@ test("whatever grows stays on its plot, runs clockwise from above and stands on 
 test("the same order gives the same tile", () => {
   const one = order([[100, 60, size(3, 4, 1), look(3, 2, 77)]]);
   expect(makeTile(one)).toEqual(makeTile(one));
+});
+
+test("water is painted in one piece, between what lies under and on it", () => {
+  const list = ITEMS.map(
+    (_, i) =>
+      [20 + (i % 8) * 28, 30 + Math.floor(i / 8) * 45, 3 | (3 << 8) | ((i + 1) << 16), 1] as const,
+  );
+  const { kind } = makeTile(order(list)).tile.areas;
+  const wet = [...kind].map((k) => k === Area.water);
+  expect(wet.lastIndexOf(true) - wet.indexOf(true) + 1).toBe(wet.filter(Boolean).length);
+  expect(wet.filter(Boolean).length).toBeGreaterThan(2);
 });

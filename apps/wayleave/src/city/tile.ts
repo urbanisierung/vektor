@@ -1,5 +1,5 @@
 /** What the sim says about a chunk of the city, as a `Tile` of packages/newyork, whose makers do the rest. */
-import type { Tile } from "@vektor/newyork";
+import { Area, type Tile } from "@vektor/newyork";
 import { CHUNKS } from "@vektor/wayleave-wasm";
 import { emptyPlan, openYard } from "./houses/kit";
 import { lotsOf } from "./houses/lots";
@@ -23,7 +23,10 @@ export function makeTile(order: Order): { tile: Tile; places: Places } {
   const lots = lotsOf(order);
   for (let i = 0; i < order.own; i++) build(openYard(lots[i]!, plan, x0, z0, groundAt));
 
-  const { areas, trees, cars, things } = plan;
+  const { trees, cars, things } = plan;
+  // The painter wants all water in one piece: first what lies under it, then the water, then what lies on it.
+  const layer = (a: (typeof plan.areas)[number]) => (a.kind === Area.water ? 1 : a.over ? 2 : 0);
+  const areas = plan.areas.toSorted((a, b) => layer(a) - layer(b));
   // Tallest first, as `buildBlock` wants them.
   const houses = plan.houses.toSorted((a, b) => b.top - a.top);
   const n = houses.length;

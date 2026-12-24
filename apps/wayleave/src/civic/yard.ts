@@ -16,13 +16,15 @@ export function civicYard(y: Yard): void {
   const put = ([x, z]: P2): Point => [-x, z + deep / 2];
   y.area(lot.built < 1 ? Area.sand : groundOf(model.ground), boxOf(0, deep / 2, wide, deep));
   if (lot.built < 1) return;
+  let over = false;
   for (const { kind, ring } of model.yard ?? []) {
     // Clockwise seen from above, as tiles want it.
     const turn = ring.reduce((sum, [a, b], i) => {
       const [u, v] = ring[(i + 1) % ring.length]!;
       return sum + a * v - u * b;
     }, 0);
-    y.area(groundOf(kind), (turn > 0 ? ring : ring.toReversed()).map(put));
+    y.area(groundOf(kind), (turn > 0 ? ring : ring.toReversed()).map(put), over);
+    over ||= kind === "water";
   }
   for (const [i, at] of (model.trees ?? []).entries())
     y.tree(Tree.garden, ...put(at), 7 + 5 * chance(lot.seed, i));
