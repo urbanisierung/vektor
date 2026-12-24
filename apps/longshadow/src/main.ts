@@ -1,10 +1,11 @@
 import "@vektor/shell/shell.css";
-import { runGame } from "@vektor/shell";
+import { isPhone, runGame } from "@vektor/shell";
 import type { Sim } from "@vektor/shell";
 import { CommandKind, Flag, LAYOUT, openValley, Place } from "@vektor/longshadow-wasm";
 import wasm from "@vektor/longshadow-wasm/sim.wasm?url";
 import { create } from "./game";
 import { chooseLevels } from "./places/kit";
+import { tierFrom } from "./play/menu-layout";
 import { loadSettings } from "./play/settings";
 import { VIEWS } from "./views";
 
@@ -23,7 +24,7 @@ runGame({
   // Nobody plays this online: `session.online` stays false.
   socket: "",
   views: VIEWS,
-  tier: () => loadSettings().tier,
+  tier: () => tierFrom(loadSettings().tier, isPhone()),
   // Only the lamp throws shadows.
   phone: { shadowSize: 512 },
   create,

@@ -36,10 +36,16 @@ Decided: no change to the simulation and no easier foes unless the fights of tas
 - Words name touch buttons while `#hud` has the class `touching`, keys otherwise ("press R" in `talks/haverley.ts` and any other).
 - Sound: `resumeSound(context)` of the shell in place of the module's own way, so that iOS's "interrupted" comes back.
 
-### Task 3: memory (`src/land`, `src/places`, `src/people`, `src/wardens`, `src/surfaces.ts`)
+### Task 3: memory
 
-See the table below. On tier `phone` only; the other tiers keep every byte.
+Tier `phone` only, 874x402 at dpr 2, `DRY=1 DPR=2`: 409 MB before (537 at the peak of loading), 249 MB now (255), the same at every place. The engine's own work took it to 334.
+
+- Close shapes of all places (48 MB) come and go: `src/places/kit/stash.ts`. `Site.finish` hands them over, they wait in the browser's Cache storage and are fetched 60 m before they show. Their room, for the most that is ever
+  near, is kept from the start (`Engine.reserveMeshes`), so the buffer never grows. Far shapes stand in until they are there. Without Cache storage (plain http) all stays in memory as on a desktop.
+- Two shapes of each tree instead of three, two of three small plants, far mountains at half their width, far shade 640 instead of 1024 a side, shadow maps for the lamp 512.
+- On a phone the settings offer no desktop tier: the valley there is one buffer of 144 MB, more than every phone can bind.
 
 ### Task 4: played by fingers (`scripts/fingers.mjs`, `package.json`)
 
+`pnpm --filter @vektor/longshadow fingers <folder>`, about ten minutes.
 The first chapter on the emulated phone with `fingers` of `phone.mjs` and the clock of `play.mjs`: title, new game, Bram, wheel, tools, first fight, first hour, map, pause, page dropped and Continue. Only touches, no keys, no `set_input`.
