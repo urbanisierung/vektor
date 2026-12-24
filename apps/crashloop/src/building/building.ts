@@ -51,12 +51,7 @@ export function createBuilding(
 ): Building {
   const { context } = engine;
   engine.setMaterialTextures(
-    createSurfaceTextures(
-      context.device,
-      paint,
-      SIZES,
-      texels ?? SURFACE[context.quality.tier],
-    ),
+    createSurfaceTextures(context.device, paint, SIZES, texels ?? SURFACE[context.quality.tier]),
   );
   const kit = new Kit(engine);
   buildShell(kit, solids);
