@@ -350,6 +350,8 @@ export function createGeometry(device: GPUDevice, packed = false) {
   };
 
   const skinned = createPool(allocWords, SKIN_CHUNK);
+  /** As `allocWords`, but first out of what removed meshes gave back. */
+  const meshWords = createPool(allocWords, 0);
 
   interface Mesh {
     vertexAt: number;
@@ -358,6 +360,8 @@ export function createGeometry(device: GPUDevice, packed = false) {
     records: Uint32Array<ArrayBuffer>;
     clusterAt: number;
     clusterCount: number;
+    /** Its words: start and number. */
+    ranges: readonly (readonly [number, number])[];
     min: readonly number[];
     max: readonly number[];
   }
@@ -369,7 +373,7 @@ export function createGeometry(device: GPUDevice, packed = false) {
     /** The material word: flags that hold for opaque materials only. */
     word: number;
   }
-  const meshes: Mesh[] = [];
+  const meshes: (Mesh | undefined)[] = [];
   const sources: MeshData[] = []; // by mesh, for impostors
   const materialDescs: Material[] = [];
   const kinds: Kind[] = [];
@@ -496,9 +500,15 @@ export function createGeometry(device: GPUDevice, packed = false) {
       const vertexCount = data.vertices.length / VERTEX_FLOATS;
       const small = packed && !whole ? packVertices(data.vertices) : null;
       const few = packed ? packIndices(indices, vertexCount) : null;
-      const vertexAt = allocWords((small ?? data.vertices).length);
-      const indexAt = allocWords((few ?? indices).length);
-      const clusterAt = allocWords(count * CLUSTER_FLOATS);
+      const ranges: [number, number][] = [];
+      const take = (size: number): number => {
+        const at = meshWords.alloc(size);
+        ranges.push([at, size]);
+        return at;
+      };
+      const vertexAt = take((small ?? data.vertices).length);
+      const indexAt = take((few ?? indices).length);
+      const clusterAt = take(count * CLUSTER_FLOATS);
       const records = new Uint32Array(clusters);
       for (let o = 0; o < records.length; o += CLUSTER_FLOATS) {
         records[o + 8] = few
@@ -509,7 +519,16 @@ export function createGeometry(device: GPUDevice, packed = false) {
       writeWords(vertexAt, small ?? data.vertices);
       writeWords(indexAt, few ?? indices);
       writeWords(clusterAt, records);
-      meshes.push({ vertexAt, vertexCount, records, clusterAt, clusterCount: count, min, max });
+      meshes.push({
+        vertexAt,
+        vertexCount,
+        records,
+        clusterAt,
+        clusterCount: count,
+        ranges,
+        min,
+        max,
+      });
       sources[meshes.length - 1] = data;
       return (meshes.length - 1) as MeshId;
     },
@@ -710,6 +729,23 @@ export function createGeometry(device: GPUDevice, packed = false) {
       plants ||= scattered(added) || (kind.word & (CUT_BIT | MOVES_BIT)) !== 0;
       stale = true;
       return handle;
+    },
+
+    removeBatch(batch: Batch): void {
+      const at = batches.findIndex((b) => b.handle === batch);
+      if (at < 0) throw new RangeError("not a batch, or one with a picture");
+      batches.splice(at, 1);
+      stale = true;
+    },
+
+    removeMesh(mesh: MeshId): void {
+      const gone = meshes[mesh];
+      if (!gone) throw new RangeError("unknown mesh");
+      if (batches.some((b) => b.mesh === gone))
+        throw new RangeError("a batch still shows this mesh");
+      for (const [at, size] of gone.ranges) if (size > 0) meshWords.free(at, size);
+      meshes[mesh] = undefined;
+      delete sources[mesh];
     },
 
     /** The box around the opaque static shadow casters, min then max. Empty: min above max. */

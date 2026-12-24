@@ -41,9 +41,9 @@ const LISTS = 4;
 /** Hidden pieces and triangles after the draws. */
 const COUNTS_AT = LISTS * DRAW_BYTES;
 const COUNTS_BYTES = 24;
-/** Words at the start. A full buffer doubles; on phones, where Midtown just fits, it grows by a fifth. */
+/** Words at the start. A full buffer doubles; On phones, where all of the city fits at first, it grows by a fifth. */
 const DATA = 1 << 22;
-const DATA_PHONE = 5 << 20;
+const DATA_PHONE = 6 << 20;
 const PIECES = 1 << 15;
 /** Bytes that go to the GPU in one frame, so that no tile is felt. */
 const SLICE = 1 << 18;

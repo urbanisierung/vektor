@@ -49,7 +49,7 @@ export async function create(
   if (bench) {
     // The flight begins with everything there that its first picture shows.
     bench.fly();
-    await Promise.all([stream?.settle(), landmarks.ready]);
+    await Promise.all([stream?.settle(), landmarks.settle()]);
     bench.begin();
   }
   if (still) {
@@ -74,6 +74,7 @@ export async function create(
     bench: bench?.overlay,
     async settle() {
       await stream?.settle();
+      await landmarks.settle();
       await life?.settle();
     },
     update({ dt, time }) {
