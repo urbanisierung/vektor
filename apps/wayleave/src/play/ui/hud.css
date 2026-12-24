@@ -38,7 +38,6 @@
   outline-offset: 1px;
 }
 #hud .top,
-#hud .tools,
 #hud .news,
 #hud .card,
 #hud .says {
@@ -89,27 +88,68 @@
 #hud .wishes small {
   font-size: 14px;
 }
-#hud .tools {
+#hud .dock {
+  position: absolute;
   bottom: max(8px, env(safe-area-inset-bottom));
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  gap: 10px;
-  padding: 6px;
-  max-width: calc(100vw - 16px);
-  overflow-x: auto;
-}
-#hud .tools div {
-  display: flex;
-}
-#hud .tools button {
+  left: 8px;
+  right: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 6px;
+}
+#hud .tools,
+#hud .tray,
+#hud .options,
+#hud .key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  box-sizing: border-box;
+}
+#hud .key {
+  padding: 4px 12px;
+  gap: 8px;
+}
+#hud .options {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#hud .options > div {
+  display: flex;
+}
+#hud .options p {
+  margin: 0 8px;
+}
+#hud .options .slider span {
+  flex: 0 0 auto;
+}
+#hud .tools button,
+#hud .tray button {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 2px;
   padding: 4px 6px;
   font-size: 14px;
   white-space: nowrap;
+}
+#hud .legend,
+#hud .swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#hud .swatches i {
+  width: 16px;
+  height: 12px;
 }
 #hud svg {
   width: 24px;
@@ -151,7 +191,7 @@
   overscroll-behavior: contain;
 }
 #hud .says {
-  bottom: 96px;
+  bottom: 210px;
   left: 50%;
   translate: -50% 0;
   padding: 6px 12px;
@@ -477,7 +517,7 @@
 #hud button[aria-disabled="true"] {
   opacity: 0.55;
 }
-#hud .tools .lock {
+#hud .tray .lock {
   font-size: 14px;
   color: #f4d88c;
 }
@@ -496,10 +536,10 @@
   #hud .top > div:first-child b {
     display: none;
   }
-  #hud .tools {
-    max-width: calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  #hud .dock {
     bottom: max(4px, env(safe-area-inset-bottom));
-    scrollbar-width: none;
+    left: max(4px, env(safe-area-inset-left));
+    right: max(4px, env(safe-area-inset-right));
   }
   #hud .tools button {
     min-width: 52px;
@@ -549,7 +589,7 @@
     width: min(300px, 45vw);
   }
   #hud .says {
-    bottom: 76px;
+    bottom: 180px;
   }
   #hud .choices {
     grid-template-columns: 1fr 1fr;
@@ -576,7 +616,7 @@
     width: calc(100vw - 16px);
   }
   #hud .says {
-    bottom: calc(160px + env(safe-area-inset-bottom));
+    bottom: calc(230px + env(safe-area-inset-bottom));
     white-space: nowrap;
   }
 }
@@ -620,4 +660,12 @@
   width: 100%;
   text-align: left;
   margin-bottom: 6px;
+}
+
+/* On a small screen the open tools need the room that the news and the lesson take. */
+@media (max-height: 500px), (max-width: 500px) {
+  #hud:has(.tray, .options) .news,
+  #hud:has(.tray) .story {
+    display: none;
+  }
 }

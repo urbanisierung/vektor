@@ -1,22 +1,15 @@
 import { useSignals } from "@cascivo/react";
-import { GROUPS } from "../catalog";
 import { dateOf, short, signed } from "../format";
-import { DATA_VIEWS } from "../views";
+import { VIEWS } from "../views";
 import { Card } from "./Card";
 import { Menu } from "./Menu";
 import { Panels } from "./Panels";
-import { isLocked, LOCKED } from "../scenario/read";
 import { Ending, Opening, Story } from "./Tale";
-import { type Actions, lines, numbers, panel, says, screen, tale, tool, view, why } from "./store";
+import { Tools } from "./Tools";
+import { type Actions, lines, numbers, panel, screen, tale, view, why } from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const SPEEDS = ["Pause", "1×", "3×", "8×"];
-
-const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d={d} />
-  </svg>
-);
 
 function Top({ act }: { act: Actions }) {
   useSignals();
@@ -70,7 +63,7 @@ function Top({ act }: { act: Actions }) {
           aria-expanded={panel.value === "views"}
           onClick={() => act.panel(panel.value === "views" ? "none" : "views")}
         >
-          {view.value < 0 ? "Views" : `View: ${DATA_VIEWS[view.value]![0]}`}
+          {view.value < 0 ? "Views" : `View: ${VIEWS[view.value]!.name}`}
         </button>
         <button type="button" onClick={() => act.openMenu()}>
           Menu
@@ -89,41 +82,6 @@ function Top({ act }: { act: Actions }) {
         ))}
       </ul>
     </header>
-  );
-}
-
-function Tools({ act }: { act: Actions }) {
-  useSignals();
-  const held = JSON.stringify(tool.value);
-  const locks = tale.value?.locks;
-  return (
-    <nav className="panel tools" aria-label="Tools">
-      {GROUPS.map((group) => (
-        <div key={group.name} role="group" aria-label={group.name}>
-          {group.offers.map((offer) => {
-            const locked = locks !== undefined && isLocked(locks, offer.tool);
-            const price = offer.price
-              ? `${offer.price} coins, ${offer.upkeep} a month`
-              : offer.name;
-            return (
-              <button
-                key={offer.name}
-                type="button"
-                aria-pressed={JSON.stringify(offer.tool) === held}
-                // Not `disabled`: it stays in reach, and says why when pressed.
-                aria-disabled={locked}
-                title={locked ? `${offer.name}: ${LOCKED}` : price}
-                onClick={() => act.pick(offer.tool)}
-              >
-                <Icon d={offer.icon} />
-                <span>{offer.name}</span>
-                {locked && <span className="lock">locked</span>}
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </nav>
   );
 }
 
@@ -148,7 +106,7 @@ function News({ act }: { act: Actions }) {
 
 function Says() {
   useSignals();
-  const text = why.value || says.value;
+  const text = why.value;
   return text ? (
     <p className="panel says" role="status">
       {text}

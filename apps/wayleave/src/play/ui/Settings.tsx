@@ -9,6 +9,12 @@ const QUALITIES = [
   ["high", "High"],
   ["phone", "Phone"],
 ] as const;
+const PALETTES = [
+  ["usual", "Usual"],
+  ["deutan", "For deuteranopia"],
+  ["protan", "For protanopia"],
+  ["tritan", "For tritanopia"],
+] as const;
 const VOLUMES = [
   ["master", "Everything"],
   ["music", "Music"],
@@ -32,6 +38,19 @@ export function Settings({ act }: { act: Actions }) {
           onChange={(e) => set({ quality: e.target.value as Values["quality"] })}
         >
           {QUALITIES.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="slider">
+        <span>Colours of the data views</span>
+        <select
+          value={s.palette}
+          onChange={(e) => set({ palette: e.target.value as Values["palette"] })}
+        >
+          {PALETTES.map(([key, label]) => (
             <option key={key} value={key}>
               {label}
             </option>

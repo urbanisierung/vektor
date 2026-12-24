@@ -68,7 +68,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const sound = createSound();
   show.settings.value = loadSettings();
-  apply(show.settings.value, sound, voices, root);
+  apply(show.settings.value, sound, voices, root, hands);
   heard(city, sound.play);
   let picture: string | undefined;
   let month = -1;
@@ -166,11 +166,32 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   };
   const command = (what: Parameters<City["act"]>[0]): void => {
     const fault = city.act(what);
-    if (fault) refuse(sentenceOf(fault));
+    if (fault) refuse(sentenceOf(fault, show.tale.value?.purse ?? 0));
     // Shown at once, though the game may be paused.
     readCity();
   };
+  const readHands = (): void => {
+    show.tool.value = hands.tool;
+    show.view.value = hands.shown;
+    show.asked.value = hands.view;
+    [show.roadWay.value, show.zoneWay.value] = [hands.roadWay, hands.zoneWay];
+    show.brush.value = hands.brush;
+  };
+  show.prices.value = facts.items;
   const act: show.Actions = {
+    roadWay(way) {
+      hands.roadWay = way;
+      readHands();
+    },
+    zoneWay(way) {
+      hands.zoneWay = way;
+      readHands();
+    },
+    brush(metres) {
+      hands.brush = metres;
+      readHands();
+    },
+    undo: () => hands.undo(),
     panel(next) {
       if (next === "city") {
         readCity();
@@ -191,7 +212,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     },
     view(next) {
       hands.view = next;
-      show.view.value = next;
+      show.asked.value = next;
     },
     openMenu,
     closeMenu: toPlay,
@@ -217,7 +238,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     },
     answer(question, answer) {
       const fault = city.act({ do: "answer", question, answer });
-      if (fault) refuse(sentenceOf(fault));
+      if (fault) refuse(sentenceOf(fault, show.tale.value?.purse ?? 0));
     },
     help: () => (show.help.value = true),
     read: () => (show.events.value = show.events.value.slice(1)),
@@ -243,7 +264,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     settings(next) {
       show.settings.value = next;
       saveSettings(next);
-      apply(next, sound, voices, root);
+      apply(next, sound, voices, root, hands);
     },
     pick(tool) {
       const locks = show.tale.value?.locks;
@@ -342,12 +363,10 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       if (show.panel.value === "city") {
         readCity();
       }
-      show.tool.value = hands.tool;
-      show.view.value = hands.view ?? -1;
+      // Put down with a key or a right click: what was open for it closes.
+      if (hands.tool.do === "look" && show.tool.value.do !== "look") show.tray.value = "";
+      readHands();
       show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);
-      const purse = show.tale.value?.purse ?? 0;
-      show.says.value =
-        sentenceOf(hands.fault, purse) || (hands.cost > 0 ? `${Math.round(hands.cost)} coins` : "");
       if (lines.length && lines[0]!.until < time) {
         lines = lines.filter((l) => l.until >= time);
         show.lines.value = lines;
