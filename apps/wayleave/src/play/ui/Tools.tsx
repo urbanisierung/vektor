@@ -140,7 +140,7 @@ export function Tools({ act }: { act: Actions }) {
                 ) : (
                   price && (
                     <span className="minor">
-                      {price.cost.toLocaleString("en")}, {price.upkeep}/month
+                      {price.cost.toLocaleString("en")}, {price.upkeep.toLocaleString("en")}/month
                     </span>
                   )
                 )}

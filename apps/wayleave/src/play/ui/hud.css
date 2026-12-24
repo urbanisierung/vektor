@@ -189,6 +189,7 @@
   max-height: calc(100dvh - 190px);
   overflow: auto;
   overscroll-behavior: contain;
+  z-index: 1;
 }
 #hud .says {
   bottom: 210px;
