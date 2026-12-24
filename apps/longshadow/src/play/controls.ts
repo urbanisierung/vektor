@@ -97,7 +97,8 @@ export function createControls(settings: Settings, look: Look, devices: Devices 
   const ring = (): void => {
     if (settings.toggle.hour) {
       if (pressed[HOUR]) ringOn = !ringOn;
-      if (hourKey >= 0) ringOn = false;
+      // A finger holds the hour itself: toggled or not, the ring closes with it.
+      if (hourKey >= 0 || (touchHour && !touch.hour)) ringOn = false;
     } else ringOn = down[HOUR]!;
     const open = ringOn && !menu;
     // A finger may have dragged and let go since the last poll.

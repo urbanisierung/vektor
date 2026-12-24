@@ -1,12 +1,14 @@
 import { createDevices, type Engine } from "@vektor/engine";
 import { createLook, Cue, CUE_STRIDE, type GameParts, type Session, type Sim } from "@vektor/shell";
 import {
+  Act,
   Button,
   CommandKind,
   CueKind,
   Flag,
   flag,
   Hero,
+  HeroBit,
   Hour,
   openValley,
   Place,
@@ -19,6 +21,7 @@ import { buildPlaces } from "./places";
 import { createEnding } from "./places/needle/ending";
 import { createCamera } from "./play/camera";
 import { createControls } from "./play/controls";
+import { blankMoment, createFight, createSaveClock } from "./play/controls-state";
 import { createHud } from "./play/hud";
 import { keyLabel, nearestPlace, padLabel, titleEye, yawToNeedle } from "./play/loop";
 import { createMap } from "./play/map";
@@ -209,6 +212,10 @@ function play(
     () => pause(),
     () => openMap(),
   );
+  /** What the touch buttons go by; filled once a frame. */
+  const moment = blankMoment();
+  const fight = createFight();
+  const saveClock = createSaveClock();
   const map = createMap(root, valley);
   const mapBox = root.querySelector<HTMLElement>(".ls-map")!;
   const camera = createCamera(engine.camera, valley);
@@ -223,6 +230,7 @@ function play(
 
   const autosave = (): void => {
     if (!playing) return;
+    saveClock.saved();
     const f = sim.floats;
     let bells = 0;
     for (let h = Hour.six as number; h <= Hour.midnight; h++)
@@ -321,6 +329,8 @@ function play(
     sound.reset();
     hud.reset();
     hud.show(true);
+    fight.reset();
+    saveClock.saved();
     look.yaw = yawToNeedle(sim.floats[Hero.pos]!, sim.floats[Hero.pos + 2]!);
     look.pitch = 0;
     resume();
@@ -404,10 +414,17 @@ function play(
     if (e.code === "Escape") spent = e.defaultPrevented;
   });
   addEventListener("pagehide", autosave);
+  // iOS may drop a page that is left: save, and wait for her to come back.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    if (busy()) autosave();
+    else pause();
+  });
   apply();
   title();
 
   const poll = (dt: number): void => {
+    touchControls.read();
     controls.poll(dt);
     polled = true;
   };
@@ -443,6 +460,10 @@ function play(
       if (picked >= 0) valley.command(CommandKind.turnTo, picked);
     }
     wasRing = held;
+    const tapped = touch.hourPick;
+    touch.hourPick = -1;
+    if (tapped === 0 || (tapped > 0 && flags(Flag.HOURS + tapped)))
+      valley.command(CommandKind.turnTo, tapped);
     ring.open = held;
     ring.aim.x = controls.hourAim.x;
     // The controls count up, the display down.
@@ -475,6 +496,26 @@ function play(
     return prompt;
   };
 
+  const owns = (): boolean => {
+    for (let h = Hour.six as number; h <= Hour.midnight; h++)
+      if (flags(Flag.HOURS + h)) return true;
+    return false;
+  };
+  const fillMoment = (): void => {
+    const f = sim.floats;
+    moment.use = f[Hero.use]!;
+    moment.near = story.near;
+    moment.lamp = flags(Flag.TOOLS);
+    moment.parasol = flags(Flag.TOOLS + 1);
+    moment.striker = flags(Flag.TOOLS + 2);
+    moment.hour = owns();
+    moment.act = f[Hero.act]!;
+    moment.fight = fight.on;
+    moment.locked = f[Hero.lock]! >= 0;
+    moment.spent = (f[Hero.bits]! & HeroBit.spent) !== 0;
+    moment.talking = story.busy;
+  };
+
   const game: GameParts = {
     controls(out) {
       steady();
@@ -498,6 +539,11 @@ function play(
         steady();
         if (!story.busy) turnLight();
         map.walk(sim.floats[Hero.pos]!, sim.floats[Hero.pos + 2]!);
+        fight.step(sim.floats, dt);
+        const act = sim.floats[Hero.act]!;
+        const safe = (sim.floats[Hero.bits]! & HeroBit.safe) !== 0;
+        if (saveClock.step(dt, fight.on, act !== Act.down && (safe || act === Act.ground)))
+          autosave();
       }
       if (playing) {
         for (let i = 0; i < cues; i++) {
@@ -527,7 +573,8 @@ function play(
       story.muted = menu.isOpen || map.isOpen;
       if (playing) story.update(session.paused ? 0 : dt, time);
       steady();
-      touchControls.sync(pad);
+      fillMoment();
+      touchControls.sync(pad, moment, dt);
       // Last: a press here may change the world.
       if (menu.isOpen) menu.tick(pad, root.querySelector(".ls-menu"), cancel);
       else menu.tick(pad, map.isOpen ? mapBox : null, cancel);
