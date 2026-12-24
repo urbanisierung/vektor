@@ -56,7 +56,7 @@ export const SLOGANS: Readonly<Record<string, readonly string[]>> = {
     "TUTTI IN BARCA!",
     "LA DARSENA È SVEGLIA",
   ],
-  aurelia: [
+  pigna: [
     "OGNI STRADA PORTA QUI",
     "D'ORO AL TRAMONTO",
     "SOTTO I PINI, SOPRA TUTTI",

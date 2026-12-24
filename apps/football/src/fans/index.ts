@@ -57,7 +57,10 @@ export function tell(state: Float32Array, mood: Mood): void {
 export function createFans(stage: Stage, seats: Promise<Seats>): Part {
   const { engine, fixture, mood, params, places, seen } = stage;
   let fans: Fans | undefined;
-  let lights = 0;
+  /** Phones held up with their lamps on, 0..1; `lights=0.5` for stills. */
+  const asked = params.get("lights");
+  let lights = Number(asked ?? 0);
+  const dark = fixture.hour >= 19.5 || fixture.hour < 6;
   const ready = seats.then((taken) => {
     const { home } = fixture;
     const words = arrange(taken, paintPicture(home.code, home.id.length), workers(places));
@@ -80,17 +83,21 @@ export function createFans(stage: Stage, seats: Promise<Seats>): Part {
     state[FanState.wet] = sky === "rain" ? 1 : 0;
     // For stills: `crowd=0.4`.
     state[FanState.taken] = Number(params.get("crowd") ?? 0.965);
-    lights = Number(params.get("lights") ?? 0);
     return undefined;
   });
   return {
     async settle() {
       await ready;
     },
-    update() {
+    update(dt) {
       if (!fans) return;
       const { state } = fans;
       tell(state, mood);
+      if (asked === null && dark) {
+        const { does } = SONGS[mood.chants[0].song] ?? {};
+        const want = Math.max(mood.show * 0.12, does === "scarf" ? mood.chants[0].share * 0.45 : 0);
+        lights += (want - lights) * (1 - Math.exp(-dt / 2.5));
+      }
       state[FanState.lights] = lights;
       state[FanState.ball] = seen.floats[Match.pos]!;
       state[FanState.ball + 1] = seen.floats[Match.pos + 2]!;

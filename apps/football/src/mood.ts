@@ -124,7 +124,8 @@ export function createMood(stage: Omit<Stage, "mood">): Mood & Part {
 
   /** The match as it was last seen live. */
   const now = { phase: 0, half: 0, clock: 0, home: 0, away: 0, shots: 0, x: 0, y: 0, z: 0 };
-  const fouls = new Uint32Array(2);
+  /** Kicks of the shootout, as in `Now.kicks`. */
+  const kicks = new Uint32Array(2);
   let first = true;
   let age = 0;
   let slow = 0;
@@ -155,7 +156,13 @@ export function createMood(stage: Omit<Stage, "mood">): Mood & Part {
     if (name === "wave") Object.assign(mood.wave, { at: 0.75, strength: 1 });
   }
 
-  function stir(kind: keyof typeof STRENGTH, camp: number, x: number, z: number): void {
+  function stir(
+    kind: keyof typeof STRENGTH,
+    camp: number,
+    x: number,
+    z: number,
+    strength: number = STRENGTH[kind],
+  ): void {
     const s = mood.stir;
     if (s.kind === "goal" && s.since < 9 && kind !== "goal" && kind !== "end") return;
     s.kind = kind;
@@ -163,11 +170,11 @@ export function createMood(stage: Omit<Stage, "mood">): Mood & Part {
     s.since = 0;
     s.x = x;
     s.z = z;
-    s.strength = STRENGTH[kind];
+    s.strength = strength;
   }
 
   /** -1 or 1: the end in x that a camp attacks. */
-  const attacks = (camp: number): number => ((camp ^ now.half) === 0 ? 1 : -1);
+  const attacks = (camp: number): number => ((camp ^ (now.half & 1)) === 0 ? 1 : -1);
 
   function goal(camp: number, since: number): void {
     const x = seen.floats[Match.pos]!;
@@ -200,27 +207,39 @@ export function createMood(stage: Omit<Stage, "mood">): Mood & Part {
     now.clock = floats[Match.clock]!;
     now.home = home;
     now.away = away;
-    now.shots = words[Now.counts + Count.onTarget]! - words[Now.counts + 8 + Count.onTarget]!;
+    now.shots =
+      words[Now.counts + Count.onTarget]! - words[Now.counts + Count.all + Count.onTarget]!;
     now.x = x;
     now.y = y;
     now.z = z;
     if (first) {
-      for (let c = 0; c < 2; c++) fouls[c] = words[Now.counts + c * 8 + Count.fouls]!;
+      for (let c = 0; c < 2; c++) kicks[c] = words[Now.kicks + c]!;
       if (phase === Phase.goal) goal(1 - words[Now.taking]!, words[Now.since]! / 60);
       return;
     }
     for (let c = 0; c < 2; c++) {
-      const count = words[Now.counts + c * 8 + Count.fouls]!;
-      if (count > fouls[c]!) stir("foul", 1 - c, x, z);
-      fouls[c] = count;
+      const taken = words[Now.kicks + c]!;
+      const had = kicks[c]!;
+      kicks[c] = taken;
+      if ((taken & 255) === (had & 255)) continue;
+      // Nobody sings through it: joy, or a groan, and the next one steps up.
+      const inside = taken >> 8 !== had >> 8;
+      const side = Math.sign(x) || 1;
+      if (inside) stir("near", c, side * HALF_LENGTH, 0, 0.85);
+      else stir("save", 1 - c, side * HALF_LENGTH, z, 0.85);
     }
     const list = stage.sim.cues;
     for (let i = 0; i < cues; i++) {
       const at = i * CUE_STRIDE;
       const kind = list[at + Cue.kind];
+      const strength = list[at + Cue.strength]!;
+      const camp = Math.floor(list[at + Cue.seat]! / 11);
       if (kind === CueKind.frame) near(x, z);
-      else if (kind === CueKind.save && list[at + Cue.strength]! > 12)
-        stir("save", Math.floor(list[at + Cue.seat]! / 11), x, z);
+      else if (kind === CueKind.save && strength > 12) stir("save", camp, x, z);
+      else if (kind === CueKind.block && strength > 14 && Math.abs(x) > 30)
+        stir("save", camp, x, z, 0.45);
+      else if (kind === CueKind.foul) stir("foul", 1 - camp, x, z, 0.3 + 0.25 * strength);
+      else if (kind === CueKind.card) stir("foul", 1 - camp, x, z, strength > 1 ? 0.8 : 0.45);
     }
     if (scored >= 0) goal(scored, 0);
     else if (
@@ -234,8 +253,14 @@ export function createMood(stage: Omit<Stage, "mood">): Mood & Part {
       near(x, z);
     if (before === Phase.kickOff && phase === Phase.play && half === 0 && home + away === 0)
       stir("start", 2, x, z);
-    if (before !== Phase.fullTime && phase === Phase.fullTime)
-      stir("end", home > away ? 0 : away > home ? 1 : 2, x, z);
+    if (before !== Phase.fullTime && phase === Phase.fullTime) stir("end", winner(), x, z);
+  }
+
+  /** 0, 1, or 2 for nobody; after a shootout the goals are level. */
+  function winner(): number {
+    if (now.home !== now.away) return now.home > now.away ? 0 : 1;
+    const w = seen.words[Now.winner]!;
+    return w < 2 && kicks[0]! + kicks[1]! > 0 ? w : 2;
   }
 
   /** The keeper's end is glad. */
@@ -271,7 +296,8 @@ export function createMood(stage: Omit<Stage, "mood">): Mood & Part {
       owner === NONE && towards > 14 && far < 35 && Math.abs(z + vz * reach) < GOAL_HALF + 2;
     if (shot && reach >= 0) t = 1;
     const live = phase === Phase.play || set || phase === Phase.throwIn || phase === Phase.goalKick;
-    if (!live) t = phase === Phase.goal ? 0.2 : phase === Phase.kickOff ? 0.15 : 0.05;
+    if (phase === Phase.shootout) t = 0.9;
+    else if (!live) t = phase === Phase.goal ? 0.2 : phase === Phase.kickOff ? 0.15 : 0.05;
     const late =
       live && Math.abs(now.home - now.away) <= 1 ? 0.15 * clamp((now.clock - 4500) / 600) : 0;
     for (let c = 0; c < 2; c++) {

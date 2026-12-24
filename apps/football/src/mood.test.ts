@@ -98,7 +98,7 @@ test("a goal: stir, joy, silence, and the scorers jump twelve seconds later", ()
 test("coming into a match invents nothing, but a goal just scored is one", () => {
   const late = rig("", (r) => {
     r.words[Now.score] = 1;
-    r.words[Now.counts + 7] = 3;
+    r.words[Now.kicks] = 0x103;
   });
   late.run(0.1);
   expect(late.mood.stir.kind).toBe("none");
@@ -123,9 +123,12 @@ test("near, save, foul; none of them takes a young goal's place", () => {
   cue(CueKind.save, 11, 20);
   run(0.05, 1);
   expect(mood.stir).toMatchObject({ kind: "save", camp: 1 });
-  words[Now.counts + 7] = 1;
-  run(0.05);
+  cue(CueKind.foul, 3, 0.4);
+  run(0.05, 1);
   expect(mood.stir).toMatchObject({ kind: "foul", camp: 1 });
+  cue(CueKind.card, 14, 2);
+  run(0.05, 1);
+  expect(mood.stir).toMatchObject({ kind: "foul", camp: 0, strength: 0.8 });
   words[Now.score] = 1;
   words[Now.phase] = Phase.goal;
   run(1);
@@ -232,4 +235,36 @@ test("forced for stills", () => {
   const wave = rig("mood=wave");
   wave.run(100);
   expect(wave.mood.wave).toEqual({ at: 0.75, strength: 1 });
+});
+
+test("a shootout: every kick stirs, the winner is glad", () => {
+  const { mood, words, run, ball } = rig("", (r) => {
+    r.words[Now.phase] = Phase.shootout;
+    r.words[Now.winner] = 255;
+  });
+  ball(41.5);
+  run(2);
+  expect(mood.tension[0]).toBeGreaterThan(0.85);
+  words[Now.kicks] = 0x101;
+  run(0.05);
+  expect(mood.stir).toMatchObject({ kind: "near", camp: 0, x: 52.5 });
+  words[Now.kicks + 1] = 1;
+  run(0.05);
+  expect(mood.stir).toMatchObject({ kind: "save", camp: 0 });
+  words[Now.phase] = Phase.fullTime;
+  words[Now.winner] = 0;
+  run(0.05);
+  expect(mood.stir).toMatchObject({ kind: "end", camp: 0 });
+});
+
+test("in extra time the ends are changed again", () => {
+  const { mood, words, run, ball } = rig("", (r) => {
+    r.words[Now.half] = 3;
+  });
+  ball(-50, 6);
+  run(0.1);
+  ball(-53, 6);
+  words[Now.phase] = Phase.goalKick;
+  run(0.05);
+  expect(mood.stir).toMatchObject({ kind: "near", camp: 1 });
 });

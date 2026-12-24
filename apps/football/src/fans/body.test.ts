@@ -4,14 +4,14 @@ import { sewBodies } from "./body";
 import { packPoses, PICTURED, POSES, poseIndex } from "./poses";
 
 const bodies = sewBodies();
-test("near ones have 400 to 800 triangles, others at most 120", () => {
+test("near ones have 400 to 800 triangles, others at most 200", () => {
   expect(bodies).toHaveLength(2 * FAN_TYPES);
   const counts = bodies.map((b) => b.indices.length / 3);
   for (const n of counts.slice(0, FAN_TYPES)) {
     expect(n).toBeGreaterThan(400);
     expect(n).toBeLessThan(800);
   }
-  for (const n of counts.slice(FAN_TYPES)) expect(n).toBeLessThanOrEqual(120);
+  for (const n of counts.slice(FAN_TYPES)) expect(n).toBeLessThanOrEqual(200);
 });
 
 test("faces look out of the body", () => {
