@@ -16,6 +16,9 @@ fn tile(spot: Spot, what: vec2f, at: vec2f, stretch: vec2f) -> Texel {
   let k = stretch / what.y;
   return texel(at * k, spot.dx * k, spot.dy * k);
 }
+/** The region of regions.ts being painted. */
+var<private> piece: u32;
+
 /** How much of a tile's structure is left at this distance: it is flat before it would shimmer. */
 fn crisp(spot: Spot, metres: f32) -> f32 {
   return 1.0 - smoothstep(0.25, 0.9, spot.px / metres);
@@ -74,7 +77,7 @@ fn painted_skin(spot: Spot, tint: vec3f, around: vec2f, hot: f32) -> Painted {
   let pale = saturate(dot(tone, vec3f(0.6)) * 1.6);
   base *= mix(vec3f(1.0), vec3f(1.04, 0.86, 0.84), hot * sweat * pale * (0.4 + 0.6 * cloud.g));
   // Dark skin has a stronger shine than its colour suggests.
-  let rough = mix(0.66, 0.56, 1.0 - pale) * mix(1.0, d.data.b * 2.0, 0.5) - 0.1 * sweat;
+  let rough = mix(0.54, 0.46, 1.0 - pale) * mix(1.0, d.data.b * 2.0, 0.5) - 0.1 * sweat;
   let drops = smoothstep(0.55, 0.9, cloud.a) * near;
   let wet = max(sweat, g.wetness * g.rain);
   let coat = wet * (0.1 + 0.3 * smoothstep(0.4, 0.7, cloud.r) + 0.3 * drops);
@@ -123,6 +126,19 @@ fn beard_area(p: vec2f, kind: u32, soft: f32) -> f32 {
   return max(whole, tache) * (1.0 - smoothstep(0.3, 0.65, mouth) * (1.0 - tache));
 }
 
+/** Arms, legs, neck: sun and wind on the outside, hair on some, knees that have met the ground. */
+fn painted_limb(spot: Spot) -> Painted {
+  let cloud = tile(spot, GRIME, spot.q, vec2f(0.7)).albedo;
+  let hairs = tile(spot, STRAND, spot.q + 0.004 * (cloud.gb - 0.5), vec2f(0.55, 0.09)).albedo;
+  var tint = vec3f(1.0) + (cloud.g - 0.5) * vec3f(0.1, 0.2, 0.22) + (cloud.r - 0.5) * vec3f(0.14, 0.12, 0.1);
+  let leg = 1.0 - smoothstep(0.66, 0.7, spot.q.y);
+  let knee = leg * hump(spot.q.y - 0.52, 0.035) * hump(spot.q.x - 0.09, 0.06);
+  tint *= mix(vec3f(1.0), vec3f(0.92, 0.72, 0.68), knee * 0.7);
+  var made = painted_skin(spot, tint, spot.q, 0.6);
+  let grown = step(0.35, fract(row(9u).w * 53.0)) * (0.4 + 0.6 * leg) * crisp(spot, 0.004);
+  made.base = mix(made.base, row(1u).rgb * 0.6 + 0.01, 0.38 * grown * smoothstep(0.5, 0.85, hairs.a));
+  return made;
+}
 fn painted_face(spot_: Spot) -> Painted {
   var spot = spot_;
   let plane = face_plane(spot.q);
@@ -167,17 +183,17 @@ fn painted_face(spot_: Spot) -> Painted {
 
   // Lips: warm, the upper one darker, with fine upright creases.
   let cy = p.y + 69.0;
-  let x = saturate(p.x / 28.0);
-  let top = (9.5 - 2.0 * exp(-pow(p.x / 4.0, 2.0))) * pow(1.0 - x * x, 0.8);
-  let low = -11.5 * pow(1.0 - x * x, 0.6);
+  let x = saturate(p.x / 25.5);
+  let top = (8.0 - 1.8 * exp(-pow(p.x / 4.0, 2.0))) * pow(1.0 - x * x, 0.8);
+  let low = -10.0 * pow(1.0 - x * x, 0.6);
   let soft = max(1.2, mm);
   let lip = smoothstep(low - soft, low + soft, cy) * (1.0 - smoothstep(top - soft, top + soft, cy))
     * (1.0 - smoothstep(0.9, 1.0, x)) * ahead;
   let pale = saturate(dot(row(0u).rgb, vec3f(0.6)) * 1.6);
-  let warm = mix(vec3f(0.88, 0.7, 0.72), vec3f(0.92, 0.7, 0.68), pale) * select(1.0, 0.88, cy > 0.0);
+  let warm = mix(vec3f(0.88, 0.7, 0.72), vec3f(0.86, 0.66, 0.68), pale) * select(1.0, 0.88, cy > 0.0);
   let crease = 0.93 + 0.12 * hairs.a * smoothstep(0.1, 0.9, fine.r);
   tint = mix(tint, tint * warm * crease, lip);
-  let gap = (1.0 - smoothstep(0.3, max(1.7, mm), abs(cy - 0.6 * x * x + 0.3))) * (1.0 - smoothstep(0.92, 1.1, x + max(p.x - 28.0, 0.0) / 28.0)) * ahead * step(p.x, 31.0);
+  let gap = (1.0 - smoothstep(0.3, max(1.7, mm), abs(cy - 0.6 * x * x + 0.3))) * (1.0 - smoothstep(0.92, 1.1, x + max(p.x - 25.5, 0.0) / 25.5)) * ahead * step(p.x, 28.5);
   tint *= mix(vec3f(1.0), vec3f(0.42, 0.24, 0.23), gap);
   // Nostrils, and the shade under the nose.
   let hole = bell(p, vec2f(7.5, -50.0), vec2f(3.6, 2.4)) * ahead;
@@ -234,7 +250,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let dull = saturate(hairy + beard);
   // Matte skin, a little oilier on nose and forehead.
   let oily = max(bell(p, vec2f(0.0, -30.0), vec2f(10.0, 24.0)), bell(p, vec2f(0.0, 55.0), vec2f(36.0, 20.0))) * ahead;
-  skin.roughness = mix(0.73 - 0.14 * oily + 0.2 * (pores.data.b - 0.5) - 0.3 * lip, 0.75, dull);
+  skin.roughness = mix(0.6 - 0.13 * oily + 0.2 * (pores.data.b - 0.5) - 0.3 * lip, 0.75, dull);
   skin.coat *= mix(0.12, 0.45, oily) * (1.0 - dull);
   skin.flesh = 0.55 * (1.0 - 0.8 * dull);
   skin.occlusion *= (1.0 - 0.5 * gap) * mix(1.0, pores.data.a, 0.6 * crisp(spot, 0.0016));
@@ -317,8 +333,82 @@ fn painted_lock(spot: Spot) -> Painted {
   return Painted(row(1u).rgb * s.albedo.rgb * (0.7 + 0.6 * s.albedo.a), 0.5, tilted(spot, slope(s.data) * 0.7), 0.85, 0.0, 0.45, 0.0, false);
 }
 
+fn lattice(p: vec2f) -> f32 {
+  let h = fract(vec3f(p.xyx) * 0.1031);
+  let k = h + dot(h, h.yzx + 33.33);
+  return fract((k.x + k.y) * k.z);
+}
+/** Smooth noise, -1..1, and how it changes with p. */
+fn swell(p: vec2f) -> vec3f {
+  let i = floor(p);
+  let f = p - i;
+  let u = f * f * (3.0 - 2.0 * f);
+  let du = 6.0 * f * (1.0 - f);
+  let a = lattice(i);
+  let b = lattice(i + vec2f(1.0, 0.0)) - a;
+  let c = lattice(i + vec2f(0.0, 1.0)) - a;
+  let d = lattice(i + vec2f(1.0)) - a - b - c;
+  return vec3f(2.0 * (a + b * u.x + c * u.y + d * u.x * u.y) - 1.0, 2.0 * du * vec2f(b + d * u.y, c + d * u.x));
+}
+/** Cloth folds into narrow ridges with slack between them: height 0..1 and its change with the kit's x and y; `m` takes those to `p`. */
+fn ridge(p: vec2f, m: mat2x2f) -> vec3f {
+  let n = swell(p);
+  let h = exp(-14.0 * n.x * n.x);
+  return vec3f(h, -28.0 * n.x * h * (n.yz * m));
+}
+fn hump(x: f32, w: f32) -> f32 {
+  return exp(-x * x / (w * w));
+}
+
+/** Folds of a piece of the kit at its own coordinates: height in metres, and its change. They run where the cloth is pulled. */
+fn folds_at(region: u32, q: vec2f) -> vec3f {
+  let seed = row(9u).w * 91.0 + f32(region) * 7.0;
+  let p = q + 0.05 * swell(q * 6.0 + seed).yz * vec2f(0.25, 0.25);
+  switch region {
+    case 4u, 5u: {
+      let side = abs(p.x);
+      let s = select(-1.0, 1.0, p.x > 0.0);
+      let edge = smoothstep(0.02, 0.1, side);
+      // From the armpits across chest and back, down to the belly.
+      let to = vec2f(side - 0.215, p.y - 1.375);
+      let far = max(length(to), 0.02);
+      let round = atan2(to.x, -to.y);
+      let across = vec2f(-to.y * s, to.x) / (far * far);
+      let along = vec2f(to.x * s, to.y) / far;
+      var h = 0.009 * ridge(vec2f(round * 3.0 + seed + s * 5.0, far * 4.0), mat2x2f(vec2f(3.0 * across.x, 4.0 * along.x), vec2f(3.0 * across.y, 4.0 * along.y)))
+        * edge * smoothstep(0.03, 0.09, far) * (1.0 - smoothstep(0.14, 0.32, far));
+      // Around the waist, where the trunk bends.
+      h += 0.007 * ridge(vec2f(p.x * 4.0 + seed, p.y * 15.0 + 4.0 * side), mat2x2f(vec2f(4.0, 4.0 * s), vec2f(0.0, 15.0)))
+        * hump(p.y - 1.085, 0.08) * (0.25 + 0.75 * smoothstep(0.03, 0.16, side));
+      // Long slack drapes to the hem.
+      h += 0.008 * ridge(vec2f(p.x * 7.0 + p.y * 2.0 + seed, p.y * 2.2), mat2x2f(vec2f(7.0, 0.0), vec2f(2.0, 2.2)))
+        * (1.0 - smoothstep(1.05, 1.25, p.y));
+      // Between collar and shoulder seam.
+      h += 0.003 * ridge(vec2f(p.y * 16.0 + p.x * 4.0, p.x * 5.0 + seed), mat2x2f(vec2f(4.0, 5.0), vec2f(16.0, 0.0))) * smoothstep(1.38, 1.43, p.y) * edge;
+      let calm = (1.0 - smoothstep(0.12, 0.19, side)) * smoothstep(1.1, 1.16, p.y);
+      return h * (1.0 - 0.45 * calm);
+    }
+    case 6u: {
+      return 0.006 * ridge(vec2f(p.x * 6.0 + seed, p.y * 12.0 + p.x * 8.0), mat2x2f(vec2f(6.0, 8.0), vec2f(0.0, 12.0))) * smoothstep(0.02, 0.1, p.y)
+        + 0.004 * ridge(vec2f(p.x * 14.0 + seed, p.y * 4.0), mat2x2f(vec2f(14.0, 0.0), vec2f(0.0, 4.0)));
+    }
+    case 7u: {
+      // From the crotch over the thigh, and down from the waistband.
+      return 0.008 * ridge(vec2f(p.x * 7.0 + p.y * 7.0 + seed, p.y * 5.0 - p.x * 4.0), mat2x2f(vec2f(7.0, -4.0), vec2f(7.0, 5.0)))
+        + 0.005 * ridge(vec2f(p.x * 15.0 + seed, p.y * 2.6), mat2x2f(vec2f(15.0, 0.0), vec2f(0.0, 2.6)));
+    }
+    case 8u: {
+      // Socks slip a little: rings at the ankle and below the knee.
+      return 0.002 * ridge(vec2f(p.x * 6.0 + seed, p.y * 45.0 + 6.0 * p.x), mat2x2f(vec2f(6.0, 6.0), vec2f(0.0, 45.0)))
+        * (hump(p.y - 0.13, 0.05) + 0.5 * hump(p.y - 0.34, 0.05));
+    }
+    default: { return vec3f(0.0); }
+  }
+}
+
 /** Any cloth of a kit: `color` with weave, small folds, sweat and grass on it. */
 fn painted_cloth(spot: Spot, color: vec3f, at: vec2f, heavy: f32) -> Painted {
+  let big = crisp(spot, 0.022);
   let near = crisp(spot, 0.0016);
   let knit = tile(spot, KNIT, at, vec2f(1.0));
   let fold = tile(spot, CRUMPLE, at, vec2f(1.0));
@@ -328,8 +418,16 @@ fn painted_cloth(spot: Spot, color: vec3f, at: vec2f, heavy: f32) -> Painted {
   base *= 1.0 - 0.38 * soaked;
   let dirt = row(7u).w * smoothstep(0.52, 0.8, cloud.r * 0.6 + cloud.g * 0.55);
   base = mix(base, mix(vec3f(0.06, 0.075, 0.02), vec3f(0.09, 0.055, 0.03), cloud.b), dirt * 0.75);
-  let bent = slope(knit.data) * 0.5 * near + slope(fold.data) * (1.0 - heavy) * crisp(spot, 0.03);
-  return Painted(base, 0.82 - 0.3 * soaked, tilted(spot, bent), fold.data.a * mix(1.0, knit.data.a, near), 0.0,
+  var bent = slope(knit.data) * 0.5 * near + slope(fold.data) * 0.6 * (1.0 - heavy) * crisp(spot, 0.03);
+  var hollow = 0.0;
+  if big > 0.0 && piece >= 4u && piece <= 8u {
+    let folds = folds_at(piece, at) * big;
+    bent -= folds.yz;
+    // The foot of a steep fold lies in its shade.
+    hollow = saturate(length(folds.yz) * 0.9) * (1.0 - saturate(folds.x / 0.006));
+    base *= 1.0 - 0.2 * hollow;
+  }
+  return Painted(base, 0.82 - 0.3 * soaked, tilted(spot, bent), fold.data.a * mix(1.0, knit.data.a, near) * (1.0 - 0.5 * hollow), 0.0,
     1.1 * (1.0 - soaked), 0.12 * soaked, false);
 }
 
@@ -503,10 +601,11 @@ fn paint_figure(in: Varying) -> Painted {
   let b = (across * dx.y + along * dy.y) * side;
   let scale = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
   let region = u32(in.uv.x / 8.0);
+  piece = region;
   let spot = Spot(geo, normalize(g.camera - in.world), vec2f(in.uv.x - 8.0 * f32(region) - 4.0, in.uv.y), dx, dy,
     max(length(dx), length(dy)), t * scale, b * scale);
   switch region {
-    case 0u: { return painted_skin(spot, vec3f(1.0), spot.q, 0.3); }
+    case 0u: { return painted_limb(spot); }
     case 1u: { return painted_face(spot); }
     case 2u: { return painted_eye(spot); }
     case 3u: { return painted_hair(spot); }

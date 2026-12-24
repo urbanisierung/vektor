@@ -21,7 +21,7 @@ export interface Kind {
 }
 export const KINDS = [
   {
-    build: { weight: 0.97, shoulders: 1.06 },
+    build: { weight: 0.9, shoulders: 1.0 },
     sleeves: 0.25,
     tucked: false,
     socks: 0.45,
@@ -29,7 +29,7 @@ export const KINDS = [
     seed: 11,
   },
   {
-    build: { weight: 1.1, shoulders: 1.13 },
+    build: { weight: 1.0, shoulders: 1.06 },
     sleeves: 0.24,
     tucked: false,
     socks: 0.44,
@@ -37,7 +37,7 @@ export const KINDS = [
     seed: 23,
   },
   {
-    build: { weight: 1.02, shoulders: 1.09 },
+    build: { weight: 0.94, shoulders: 1.02 },
     sleeves: 0.505,
     tucked: false,
     socks: 0.45,
@@ -45,7 +45,7 @@ export const KINDS = [
     seed: 37,
   },
   {
-    build: { weight: 0.92, shoulders: 1.04 },
+    build: { weight: 0.86, shoulders: 0.98 },
     sleeves: 0.26,
     tucked: false,
     socks: 0.4,
@@ -54,7 +54,7 @@ export const KINDS = [
   },
   // Keeper, then officials.
   {
-    build: { weight: 1.06, shoulders: 1.12 },
+    build: { weight: 0.97, shoulders: 1.05 },
     sleeves: 0.505,
     tucked: false,
     socks: 0.45,
@@ -62,7 +62,7 @@ export const KINDS = [
     seed: 53,
   },
   {
-    build: { weight: 1.0, shoulders: 1.05 },
+    build: { weight: 0.95, shoulders: 1.0 },
     sleeves: 0.25,
     tucked: false,
     socks: 0.44,
