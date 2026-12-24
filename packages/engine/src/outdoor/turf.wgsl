@@ -38,6 +38,7 @@ struct Look {
   swept: f32,
   clear: f32, // near a line: no snow
   made: f32, // artificial
+  hue: f32, // 0..1, in patches some metres wide
 }
 
 // Share of a pixel `width` wide around d that lies within +-half: a box filter, so that a thin line fades but never breaks.
@@ -158,6 +159,7 @@ fn look_at(p: vec2f, wide: vec2f) -> Look {
   out.paint = max(lines.cover, areas(p, wide));
   out.clear = natural * (1.0 - smoothstep(0.32, 0.5, lines.away + 0.2 * (grown.a - 0.5)));
   out.made = made;
+  out.hue = grown.a;
   out.tall = (0.75 + 0.5 * grown.r) * (1.0 - 0.75 * out.pressed) * (1.0 - saturate(1.3 * out.soil));
   // Some patches fed better than others: deeper and bluer, or paler and yellow.
   let hue = mix(vec3f(0.84, 0.95, 1.04), vec3f(1.24, 1.07, 0.86), grown.a);
@@ -165,6 +167,7 @@ fn look_at(p: vec2f, wide: vec2f) -> Look {
   return out;
 }
 
+var<private> shine: f32 = 1.0; // see turf.ts
 const SOIL = vec3f(0.085, 0.056, 0.032);
 const SAND = vec3f(0.36, 0.28, 0.17);
 const CHALK = vec3f(0.74, 0.76, 0.74);

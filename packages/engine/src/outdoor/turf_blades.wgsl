@@ -121,6 +121,7 @@ fn two_sided(in: Varying, front: bool, translucency: f32) -> Varying {
 fn surface(in: Varying) -> Surface {
   material = materials[0];
   let n = normalize(mix(normalize(in.face), vec3f(0.0, 1.0, 0.0), 0.55));
+  shine = mix(0.55, 0.24, in.water) * (0.2 + 0.8 * in.object.y);
   var out: Surface;
   out.base = in.color;
   out.metallic = 0.0;
