@@ -143,7 +143,7 @@ fn fs(in: Drop) -> @location(0) vec4f {
   let d = length(out_of) / in.half_size.y;
   var soft = saturate(1.0 - d * d);
   if in.snow == 1u {
-    soft = smoothstep(1.0, 0.25, d);
+    soft = 1.0 - smoothstep(0.25, 1.0, d);
   }
   return in.color * soft;
 }

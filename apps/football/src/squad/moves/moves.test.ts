@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Body, LAYOUT, Match, Now } from "@vektor/football-wasm";
+import { About, Body, LAYOUT, Match, Now, Part } from "@vektor/football-wasm";
 import { bone, createRig } from "@vektor/people";
 import { loadSim } from "@vektor/shell";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
@@ -42,6 +42,29 @@ function watch(
   );
   return { far, sound, lowest };
 }
+
+it("time may stand still at the very moment a foot meets the ball", () => {
+  for (const part of [Part.leftFoot, Part.rightFoot, Part.head, Part.bothHands]) {
+    const seen = blank();
+    const mover = new Mover(createRig(REST), 5);
+    let due = 0.2;
+    play(
+      SCENES["run"]!((_, or) => or),
+      0.5,
+      seen,
+      () => {
+        const f = Match.players;
+        seen.floats[f + Body.meetIn] = due = Math.max(0, due - seen.dt);
+        for (let c = 0; c < 3; c++)
+          seen.floats[f + Body.meetAt + c] = seen.floats[f + c]! + (c === 1 ? 0.11 : 0.4);
+        seen.words[Now.players + About.part] = part;
+        if (due === 0) seen.dt = 0;
+        mover.update(seen, 0, f, Now.players);
+        expect(mover.rig.at.every(Number.isFinite)).toBe(true);
+      },
+    );
+  }
+});
 
 describe("every move", () => {
   const cases: [string, Record<string, number>][] = [

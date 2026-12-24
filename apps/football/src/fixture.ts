@@ -1,5 +1,5 @@
 /** Which match the page shows. A stadium is built once per page: another fixture loads the page again, `openFixture`. */
-import type { Side } from "@vektor/football-wasm";
+import { Grass, type Side } from "@vektor/football-wasm";
 import { kitsFor } from "./clubs/kits";
 import { type Club, clubOf, type Kit } from "./clubs/list";
 
@@ -19,6 +19,10 @@ export interface Fixture {
   /** 0 easy, 1 normal, 2 hard. */
   skill: number;
   pads: readonly [Side, Side];
+  /** `Ends`, `Drill` and `Help` of football-wasm. */
+  ends: number;
+  drill: number;
+  help: number;
 }
 
 const rgb = (hex: string): number[] =>
@@ -28,6 +32,10 @@ export const apart = (a: string, b: string): number => {
   const q = rgb(b);
   return Math.hypot(...rgb(a).map((v, i) => v - q[i]!));
 };
+
+/** What the sky has done to the pitch: a wet ball skids, a snowy one stops. */
+export const grassOf = (sky: Sky): number =>
+  sky === "rain" ? Grass.wet : sky === "snow" ? Grass.snow : Grass.dry;
 
 /** From the page's query: `?home=spree&away=farol&hour=21&sky=rain&minutes=4&skill=1&pads=home,none`. */
 export function fixtureOf(params: URLSearchParams): Fixture {
@@ -47,6 +55,9 @@ export function fixtureOf(params: URLSearchParams): Fixture {
     minutes: n("minutes", 4, 1, 45),
     skill: Math.max(0, Math.min(2, Number(params.get("skill") ?? 1))),
     pads: [pads[0] ?? "home", pads[1] ?? "none"],
+    ends: n("ends", 0, 0, 3),
+    drill: n("drill", 0, 0, 6),
+    help: n("help", 0, 0, 2),
   };
 }
 

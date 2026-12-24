@@ -1,8 +1,18 @@
-.score {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 14px);
-  left: calc(env(safe-area-inset-left) + 18px);
-  padding: 6px 14px;
-  background: #07100cd9;
+/* Shared by controls, hud and menus. */
+:root {
+  --ink: #f4f1e8;
+  --ink-soft: #c3cbc5;
+  --night: #07100c;
+  --plate: #07100ce6;
+  --lamp: #ffd35c;
+  --grass: #2f8f5b;
+  --pad-ink: var(--ink);
+  --pad-plate: #07100c80;
+  --pad-down: #ffd35c73;
+}
+#hud {
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
   font-variant-numeric: tabular-nums;
 }

@@ -178,7 +178,9 @@ impl World {
         let deep = ball.x * side - HALF_LENGTH;
         let over = deep > RADIUS;
         let attackers = usize::from(self.attacks(0) != side);
-        if over && ball.z.abs() < GOAL_HALF && ball.y < GOAL_HEIGHT {
+        let inside = over && ball.z.abs() < GOAL_HALF && ball.y < GOAL_HEIGHT;
+        // Straight from an indirect free kick it does not count.
+        if inside && !self.referee.indirect {
             self.goal(attackers);
         } else if self.time_up() {
             self.end_half(setup);

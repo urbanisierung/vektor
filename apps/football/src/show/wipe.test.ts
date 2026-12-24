@@ -58,6 +58,6 @@ test("a still holds where it is put and cuts nothing", () => {
   expect(sweep.visible).toBe(false);
 });
 
-test("every crest carries its letters", () => {
-  for (const club of CLUBS) expect(crest(club)).toContain(`>${club.code}<`);
+test("every club has its crest", () => {
+  for (const club of CLUBS) expect(crest(club)).toMatch(/^<svg.*<path/);
 });

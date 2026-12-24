@@ -80,6 +80,9 @@ export function createFloodAir(ctx: EngineContext, light: FloodLight): Feature[]
   return [
     {
       name: "stadium air",
+      prepare() {
+        gpu ??= create();
+      },
       resize(targets) {
         depth = targets.depth;
         hdr = targets.hdr.createView();

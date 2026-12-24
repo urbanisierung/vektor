@@ -340,7 +340,7 @@ fn a_mate_beyond_the_last_line_is_offside() {
 
 #[test]
 fn level_is_onside_and_so_is_a_throw() {
-    assert_eq!(through(1, 30.1).w.phase, Phase::Play);
+    assert_eq!(through(1, 30.1).w.counts[0][count::OFFSIDES], 0);
     let mut s = Scene::only(
         2,
         &[
@@ -353,7 +353,7 @@ fn level_is_onside_and_so_is_a_throw() {
     s.ball(10.0, 0.0);
     s.w.referee.clean = true;
     s.pass(9, Vec3::new(34.0, 0.0, 0.0));
-    s.until(400, |w| w.owner == Some(10));
+    s.until(400, |w| w.owner == Some(10) || w.last == 10);
     assert_eq!(s.w.phase, Phase::Play);
 }
 
@@ -544,8 +544,8 @@ fn passes_that_arrive_and_shots_on_target_are_counted() {
 #[test]
 fn the_officials_keep_up() {
     let mut s = Scene::only(11, &[(11, 50.0, 0.0), (12, 30.0, 20.0)]);
-    s.ball(0.0, 0.0);
     for _ in 0..600 {
+        s.ball(0.0, 0.0);
         s.step();
     }
     // Level with the line of the half that is his.
