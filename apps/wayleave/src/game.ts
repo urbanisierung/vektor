@@ -6,6 +6,7 @@ import { createTown } from "./city/town";
 import { createLife } from "./life";
 import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
+import { stage } from "./play/stage";
 import { createCamera } from "./view/camera";
 import { createSky } from "./view/sky";
 
@@ -30,6 +31,8 @@ export async function create(setup: Setup): Promise<GameParts> {
   const town = createTown(setup);
   const life = createLife(setup, sky);
   const parts: Part[] = [sky, camera, land, town, life];
+  const staged = still && params.has("hold") ? createHands(setup, camera) : null;
+  if (staged) parts.push(staged);
   if (!still) {
     const hands = createHands(setup, camera);
     parts.push(hands, createHud(setup, hands, camera));
@@ -42,6 +45,7 @@ export async function create(setup: Setup): Promise<GameParts> {
     async settle() {
       await town.settle();
       await life.settle();
+      if (staged) stage(staged, params);
     },
     update({ dt, time }) {
       engine.lights.count = 0;

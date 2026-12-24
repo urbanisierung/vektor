@@ -2,7 +2,8 @@
 // console error.
 //   pnpm --filter @vektor/wayleave-wasm build && pnpm --filter @vektor/wayleave build
 //   pnpm --filter @vektor/wayleave play out/ [mouse|phone]
-// Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like packages/shell/shot.mjs.
+// Nothing is drawn, as software rendering cannot keep up; PICTURES=1 takes pictures and minutes more. How marks look on the
+// ground: stills with `hold=`, see src/play/stage.ts. Needs Playwright, like packages/shell/shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -12,6 +13,7 @@ import { fingers, phonePage } from "../../../packages/shell/phone.mjs";
 
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
 const only = process.argv[3];
+const pictures = process.env.PICTURES === "1";
 mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)("playwright");
 const server = await preview({
@@ -20,9 +22,23 @@ const server = await preview({
 });
 const url = `${server.resolvedUrls.local[0]}?probe&tier=low&scale=0.5&hour=14`;
 
-/** Runs before the page: once it has started, draws and dispatches do nothing while `window.drawing` is false. */
-function muteGpu() {
-  window.drawing = true;
+/**
+ * Runs before the page: while `window.drawing` is false, the passes that are paid by the pixel do nothing. For pictures what is
+ * made once and kept (sky, paint of the ground, shade) goes on, or they would lack it.
+ */
+function muteGpu(all) {
+  window.drawing = !all;
+  const muted =
+    /prepass|opaque|transparent|glass|water|fog|bloom|taa|reflections|occlusion|hiz|clouds$|grade|meter|overlay|crowd$/;
+  const quiet = new WeakSet();
+  for (const name of ["beginRenderPass", "beginComputePass"]) {
+    const real = GPUCommandEncoder.prototype[name];
+    GPUCommandEncoder.prototype[name] = function (desc) {
+      const pass = real.call(this, desc);
+      if (!window.drawing && (all || !desc?.label || muted.test(desc.label))) quiet.add(pass);
+      return pass;
+    };
+  }
   for (const [type, methods] of [
     [GPURenderPassEncoder, ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"]],
     [GPUComputePassEncoder, ["dispatchWorkgroups", "dispatchWorkgroupsIndirect"]],
@@ -30,7 +46,7 @@ function muteGpu() {
     for (const name of methods) {
       const real = type.prototype[name];
       type.prototype[name] = function (...args) {
-        if (window.drawing) real.apply(this, args);
+        if (!quiet.has(this)) real.apply(this, args);
       };
     }
   }
@@ -55,26 +71,28 @@ async function open(page) {
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.addInitScript(muteGpu);
+  await page.addInitScript(muteGpu, !pictures);
   await page.goto(url);
   await page.waitForFunction(() => window.probe || document.querySelector("#fatal:not([hidden])"));
   await page.locator("#hud > *").first().waitFor();
-  await page.waitForTimeout(1500);
   await page.evaluate(() => (window.drawing = false));
+  /** Lets some frames pass. */
+  const rest = (frames = 3) =>
+    page.evaluate(
+      (n) =>
+        new Promise((done) => {
+          const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
+          next();
+        }),
+      frames,
+    );
   return {
-    /** Lets some frames pass. */
-    rest: (frames = 3) =>
-      page.evaluate(
-        (n) =>
-          new Promise((done) => {
-            const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
-            next();
-          }),
-        frames,
-      ),
+    rest,
     async picture(name) {
+      if (!pictures) return;
       await page.evaluate(() => (window.drawing = true));
-      await page.waitForTimeout(6000);
+      // Until the eye has got used to the light.
+      await rest(8);
       await page.screenshot({ path: join(out, `${name}.png`), timeout: 600_000 });
       await page.evaluate(() => (window.drawing = false));
     },

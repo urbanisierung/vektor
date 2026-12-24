@@ -47,6 +47,8 @@ export interface Hands extends Part {
   edges: boolean;
   /** Takes back the last build. */
   undo(): void;
+  /** For stills: the tool stands at places of the world, pressed at the first and moved to the others. `ask`: names the last. */
+  pose(places: readonly Point[], ask: boolean): void;
 }
 
 /** CSS pixels: a finger covers what is under it. */
@@ -125,6 +127,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let fresh = 0;
   let zones = -1;
   let painted = "";
+  let posed = false;
 
   const pick = (x: number, y: number): Point | null =>
     camera.pick(x / view.clientWidth, y / view.clientHeight, spot) ? [spot.x, spot.z] : null;
@@ -563,8 +566,18 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       tools.reset();
       stale = true;
     },
+    pose(places, ask) {
+      hover = true;
+      const last = places.at(-1)!;
+      if (places.length > 1) tools.press(places[0]!);
+      for (const p of places.slice(1)) tools.move(p);
+      if (places.length === 1) tools.move(last);
+      if (ask) hands.selection = { kind: "building", id: 0, x: last[0], z: last[1] };
+      posed = true;
+      stale = true;
+    },
     update(dt) {
-      steer(dt);
+      if (!posed) steer(dt);
       if (rests !== Infinity && fingers.size === 1 && (rests -= dt) <= 0) {
         rests = Infinity;
         asked = true;
