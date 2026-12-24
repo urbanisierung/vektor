@@ -99,7 +99,7 @@ const table = {
     baseColor: [0.56, 0.51, 0.43],
     lit: true,
     atNight: true,
-    emissive: [2.6, 2.1, 1.5],
+    emissive: [0.95, 0.75, 0.5],
   },
   floodStoneDim: {
     ...plain("lm-limestone", 4),
@@ -120,7 +120,7 @@ const table = {
     baseColor: [0.27, 0.46, 0.38],
     lit: true,
     atNight: true,
-    emissive: [2.2, 2.2, 1.9],
+    emissive: [0.8, 0.8, 0.7],
   },
   floodCopperDim: copperLit(0.16, 0.12, 0.12),
   floodCopperMid: copperLit(0.58, 0.43, 0.42),
@@ -130,7 +130,7 @@ const table = {
     baseColor: [0.4, 0.36, 0.3],
     lit: true,
     atNight: true,
-    emissive: [2, 1.6, 1.1],
+    emissive: [0.75, 0.6, 0.42],
   },
   floodChrome: {
     baseColor: [0.62, 0.63, 0.64],
@@ -165,14 +165,14 @@ const table = {
     baseColor: [0.56, 0.51, 0.43],
     lit: true,
     atNight: true,
-    emissive: [4, 4.2, 4.6],
+    emissive: [1.5, 1.55, 1.65],
   },
   floodCream: {
     ...plain("lm-limestone", 4),
     baseColor: [0.72, 0.67, 0.54],
     lit: true,
     atNight: true,
-    emissive: [2.5, 2.2, 1.7],
+    emissive: [0.95, 0.82, 0.6],
   },
   /** Dark windows by day that burn white by night. */
   lampWindow: {
@@ -267,7 +267,7 @@ const table = {
     roughness: 0.25,
     lit: true,
     atNight: true,
-    emissive: [5, 3, 3],
+    emissive: [2.4, 1.5, 1.5],
   },
   /** Crowns of late autumn. */
   foliageOlive: { baseColor: [0.09, 0.085, 0.028], roughness: 0.95 },

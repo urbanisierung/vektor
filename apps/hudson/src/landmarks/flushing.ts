@@ -572,7 +572,7 @@ function fountain(kit: Kit, level: "near" | "far"): void {
 export const unisphere: Model = {
   id: "unisphere",
   marks: [37],
-  at: [10538, 4.5, -1821],
+  at: [10538, 6.2, -1821],
   build(kit) {
     for (const level of ["near", "far"] as const) {
       sphere(kit, level);

@@ -19,10 +19,11 @@ interface Park {
   /** Height of the decks against 39 m. */
   rise: number;
   frieze: boolean;
+  /** Height of the field. The hills around Yankee Stadium lift the coarse ground of the far view over a lower one. */
+  floor: number;
 }
 
 const up: V3 = [0, 1, 0];
-const FLOOR = 0.5;
 
 /** How far the ring is from c towards d: the nearest crossing, or the farthest. */
 export function reach(ring: Outline, c: P2, d: P2, far: boolean): number {
@@ -118,7 +119,7 @@ function stands(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void
       out: V3 = [towards[0], 2, towards[2]],
     ) => stuff.facing([a.point(...a0), b.point(...b0), b.point(...b1), a.point(...a1)], out);
     const dark = kit[level]("steelDark");
-    strip(dark, [0, -3], [0, 2.5], [0, -3], [0, 2.5], towards);
+    strip(dark, [0, -6], [0, 2.5], [0, -6], [0, 2.5], towards);
     if (!grand) {
       // Bleachers and the low wall behind them.
       const [da, db] = [Math.min(a.deep - 3, 30), Math.min(b.deep - 3, 30)];
@@ -174,7 +175,7 @@ function stands(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void
     const [x, z] = [r.point(0, 0)[0], r.point(0, 0)[2]];
     concrete.plate(
       [
-        [0, -3],
+        [0, -6],
         [0, 2.5],
         s.lower[1],
         s.middle[1],
@@ -183,7 +184,7 @@ function stands(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void
         [r.deep - 2, s.upper[1][1]],
         [r.deep - 2, s.wall],
         [r.deep - 0.1, s.wall],
-        [r.deep - 0.1, -3],
+        [r.deep - 0.1, -6],
       ],
       [],
       [x, 0, z],
@@ -264,7 +265,7 @@ function front(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
         out,
       );
     if (level === "far") {
-      quad(park.wall, 0, long, -3, high, 0);
+      quad(park.wall, 0, long, -6, high, 0);
       quad("curtainDark", long * 0.2, long * 0.8, 5, high * 0.72, 0.4);
       return;
     }
@@ -283,8 +284,8 @@ function front(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
           ]);
       kit.near(park.wall).plate(
         [
-          [x, -3],
-          [x + w, -3],
+          [x, -6],
+          [x + w, -6],
           [x + w, high],
           [x, high],
         ],
@@ -367,6 +368,7 @@ function roofEdge(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): vo
 
 function field(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void {
   const { at, fwd, side } = plan;
+  const base = park.floor;
   const flat = (stuff: StuffName, points: readonly P2[], y: number) =>
     kit[level](stuff).facing(
       points.map(([s, f]) => at(s, f, y)),
@@ -396,7 +398,7 @@ function field(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
         [t, b[1]],
         [s, a[1]],
       ],
-      FLOOR,
+      base,
     );
   }
   const rays = plan.rays(level === "near" ? 96 : 24);
@@ -405,7 +407,7 @@ function field(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
     kit[level]("clay").facing(
       [r.point(-5, 0.66), b.point(-5, 0.66), b.point(0, 0.66), r.point(0, 0.66)].map((p): V3 => [
         p[0],
-        FLOOR + 0.16,
+        base + 0.16,
         p[2],
       ]),
       up,
@@ -416,7 +418,7 @@ function field(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
     const a = 0.32 + (i / 12) * (Math.PI - 0.64);
     return [Math.cos(a) * 29, 18.4 + Math.sin(a) * 29];
   });
-  flat("clay", [[0, -4], ...arc], FLOOR + 0.3);
+  flat("clay", [[0, -4], ...arc], base + 0.3);
   flat(
     "turf",
     [
@@ -425,12 +427,12 @@ function field(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
       [0, 35.3],
       [-15.9, 19.4],
     ],
-    FLOOR + 0.45,
+    base + 0.45,
   );
   const round = (s: number, f: number, r: number, y: number) =>
     flat("clay", circle(s, f, r, 12), y);
-  round(0, 18.4, 3, FLOOR + 0.6);
-  round(0, 0, 4.5, FLOOR + 0.6);
+  round(0, 18.4, 3, base + 0.6);
+  round(0, 0, 4.5, base + 0.6);
   for (const hand of [-1, 1]) {
     const d: P2 = [hand * Math.SQRT1_2, Math.SQRT1_2];
     const long = reach(mine, [0, 0], d, false) - 0.5;
@@ -443,7 +445,7 @@ function field(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
         [d[0] * long + w * hand * 0.7, d[1] * long - w * 0.7],
         [w * hand, -w],
       ],
-      FLOOR + 0.75,
+      base + 0.75,
     );
   }
   if (level === "far") return;
@@ -453,7 +455,7 @@ function field(kit: Kit, park: Park, plan: Layout, level: "near" | "far"): void 
     [-19.4, 19.4],
     [0, 0],
   ] as const)
-    flat("floodMarble", circle(s, f, 0.9, 4), FLOOR + 0.9);
+    flat("floodMarble", circle(s, f, 0.9, 4), base + 0.9);
 }
 
 /** The big board in center field, on its legs, with the dark wall under it that the batter looks at. */
@@ -545,6 +547,7 @@ const YANKEE: Park = {
   trim: "limestone",
   rise: 1,
   frieze: true,
+  floor: 4,
 };
 const CITI: Park = {
   outer: [
@@ -587,12 +590,13 @@ const CITI: Park = {
   trim: "limestone",
   rise: 0.9,
   frieze: false,
+  floor: 0.5,
 };
 
 export const yankeeStadium: Model = {
   id: "yankee-stadium",
   marks: [34],
-  at: [3674, 7, -11061],
+  at: [3674, 10.6, -11061],
   far: 1500,
   build(kit) {
     ballpark(kit, YANKEE);
@@ -653,7 +657,7 @@ function rotunda(kit: Kit): void {
 export const citiField: Model = {
   id: "citi-field",
   marks: [35],
-  at: [10475, 3.4, -3005],
+  at: [10475, 4.1, -3005],
   far: 1500,
   build(kit) {
     ballpark(kit, CITI);

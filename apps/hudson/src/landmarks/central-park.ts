@@ -299,7 +299,7 @@ const ice = (n: number): P2[] =>
 
 const wollmanRink: Model = {
   id: "wollman-rink",
-  at: [-386, 11.9, -4211],
+  at: [-386, 12.5, -4211],
   bearing: 29,
   build(kit) {
     kit.near("white").flat(ice(32), 0.5);
