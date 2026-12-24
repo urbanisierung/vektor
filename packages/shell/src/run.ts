@@ -184,7 +184,8 @@ async function start(setup: GameSetup): Promise<void> {
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
-  if (params.has("bench")) (await import("./memory")).countMemory();
+  if (params.has("bench") && typeof GPUDevice !== "undefined")
+    (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,

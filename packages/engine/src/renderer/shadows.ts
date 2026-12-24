@@ -9,7 +9,6 @@ import {
   type EngineContext,
   type Feature,
   type Frame,
-  isLean,
   LIGHT_FLOATS,
   LightKind,
   type Lights,
@@ -408,9 +407,10 @@ export function createShadows(
     }
     const required = BatchFlag.visible | BatchFlag.castsShadow | BatchFlag.static;
     fixed.count = 0;
-    const bearable = isLean(ctx.quality.tier)
-      ? Math.max(6, Math.floor(LEAN_TESTS / Math.max(scene.geometry.pieceBound, 1)))
-      : STATIC_VIEWS;
+    const bearable =
+      ctx.quality.tier === "phone"
+        ? Math.max(6, Math.floor(LEAN_TESTS / Math.max(scene.geometry.pieceBound, 1)))
+        : STATIC_VIEWS;
     let done = 0;
     for (; done < n; done++) {
       const l = queue[done]!;

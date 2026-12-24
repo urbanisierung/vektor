@@ -119,7 +119,7 @@ export function halve(from: Uint8Array, width: number, height: number, to: Uint8
 
 /** Writes the map into `layer` of `texture` four times a second. All buffers are made here. */
 export function createMap(queue: GPUQueue, texture: GPUTexture, layer: number, cover: Uint8Array) {
-  const packed = /^etc2/.test(texture.format);
+  const packed = texture.format.startsWith("etc2");
   const skip = Math.max(0, Math.round(Math.log2(FULL / texture.width)));
   const levels = Array.from({ length: LEVELS + skip }, (_, i) => {
     const width = MAP_WIDTH >> i;
