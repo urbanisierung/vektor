@@ -1,0 +1,115 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import haverley from "../../stills/longshadow-haverley.webp";
+import hero from "../../stills/longshadow-hero.webp";
+import lake from "../../stills/longshadow-lake.webp";
+import quarter from "../../stills/longshadow-quarter.webp";
+
+const controls: [string, string[], string][] = [
+  ["Move", ["W", "A", "S", "D", "Arrows"], "Left stick"],
+  ["Look", ["Mouse"], "Right stick"],
+  ["Jump", ["Space"], "A"],
+  ["Run", ["Left Shift"], "Left stick press"],
+  ["Parasol: glide when in the air", ["R"], "D-pad up"],
+  ["Dodge, dive", ["Left Ctrl", "C"], "B"],
+  ["Use", ["E"], "Y"],
+  ["Lamp", ["F"], "Left bumper"],
+  ["Turn the sun", ["Q", "1 to 6"], "Right bumper and right stick"],
+  ["Map", ["M"], "Back"],
+  ["Pause", ["Esc", "P"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "How long is it?",
+    "The shortest way to an ending takes well under an hour. If you want everybody safe and all 24 lost minutes, plan several evenings. The game saves by itself, and you can go to the end whenever you think it is time.",
+  ],
+  [
+    "Which browsers can run it?",
+    "Any with WebGPU: Chrome and Edge on a computer, Safari 26 or later, and Firefox 141 or later on Windows. The game has a quality setting if your graphics chip struggles.",
+  ],
+  [
+    "Can I play it with others?",
+    "No. Longshadow is a game for one player and needs no server.",
+  ],
+];
+---
+
+<GamePage
+  game="longshadow"
+  title="Longshadow: an open-world adventure in your browser"
+  description="A third-person adventure for one player in a valley where the light has stood still for 23 years. Walk, climb, glide, swim and turn the sun. Who lives at the end depends on what you did before."
+  color="#0c1117"
+  hero={{ src: hero, alt: "A green valley in low afternoon sun, with a tall standing stone in the middle" }}
+  name={["", "Longshadow"]}
+  lead="An open valley, two kilometres each way, where the light has stood still for 23 years. You can move it, but you cannot make it later. For one player."
+  level={5}
+  controls={[{ rows: controls }]}
+  controlsNote="You can change the keys in the game menu. On a phone or tablet the controls appear on screen."
+  questionsTitle="Before you set out"
+  questions={questions}
+>
+  <Deck level={8} id="light" title="One rule">
+    <div class="split">
+      <div class="copy">
+        <p>What the light touches goes on. What lies in shade is held.</p>
+        <p>
+          Turn the sun to another of six hours and every shadow in the valley moves with it: twenty
+          to five, six, nine, noon, dusk and midnight.
+        </p>
+        <p>
+          You start with one hour. Each of the five bells gives you another, and each is guarded by
+          a machine that is only a statue in the shade.
+        </p>
+      </div>
+      <Picture src={quarter} alt="The street of Sallow in the shade: frost and icicles, and a landslide hanging still in the air above the roofs" {...wide} />
+    </div>
+  </Deck>
+
+  <Deck level={7} id="moves" title="How you get around">
+    <div class="modes">
+      <p><b>Climb.</b> Push against rock or a wall, and hold on for as long as your breath lasts.</p>
+      <p><b>Glide.</b> Open the parasol in the air. Over sun-warmed ground it lifts you.</p>
+      <p><b>Swim.</b> The lake and the sea use the same breath as climbing and running.</p>
+      <p><b>Lamp.</b> Its light wakes what is within six metres, even in shade.</p>
+    </div>
+  </Deck>
+
+  <Deck level={7} id="story" title="Who is ready">
+    <div class="copy">
+      <p>
+        Your grandmother stopped the clock when a mountain began to fall on the village of Sallow. The
+        village is still there, in mid-step, and so is your mother.
+      </p>
+      <p>
+        You can climb the Needle and let the hour go on as soon as the first bell has rung. What the
+        valley has put right by then decides who walks out of the dust.
+      </p>
+    </div>
+  </Deck>
+
+  <Deck level={6} id="valley" title="The valley">
+    <div class="views">
+      <figure>
+        <Picture src={hero} alt="The valley from above Haverley, looking toward the standing stone" {...wide} />
+        <figcaption>The Needle, the stone in the middle, can be seen from any high point.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={haverley} alt="Cottages with thatched and slate roofs on a green meadow, with mountains behind" {...wide} />
+        <figcaption>Haverley, the village where you start.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={lake} alt="Wooden houses on stilts by a lake, with a drowned belfry in the water" {...wide} />
+        <figcaption>The Glasswater, a lake that is sinking.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Longshadow runs on Vektor, a WebGPU engine. Every surface, model and sound in the game is
+    generated by code when it loads.
+  </Fragment>
+</GamePage>

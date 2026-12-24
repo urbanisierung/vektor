@@ -41,6 +41,10 @@ fn density(p: vec3f, distance: f32) -> f32 {
   let drift = vec3f(0.21, 0.03, 0.13) * g.time;
   let noise = value_noise(p * vec3f(0.22, 0.45, 0.22) + drift) * 0.7
     + value_noise(p * 0.7 - drift * 1.7) * 0.3;
+  if day.land_size > 0.0 {
+    let air = air_density(p.y);
+    return air.x + air.y * (0.4 + 1.2 * noise);
+  }
   if day.sun_on > 0.0 {
     // Open air by day: an even haze that thins with height, no garage storeys.
     return g.fog_density * (0.6 + 0.8 * noise) * exp(-max(p.y, 0.0) / 30.0);
@@ -85,6 +89,9 @@ fn in_scatter(p: vec3f, ray: vec3f, soften: f32) -> vec3f {
   let list = lights_near(p);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);
+    if lights[index].no_air > 0.0 {
+      continue;
+    }
     let light = sample_light(index, p);
     if all(light.radiance == vec3f(0.0)) {
       continue;

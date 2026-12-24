@@ -41,8 +41,9 @@ fn flat_texel(in: Varying) -> Texel {
 }
 
 @fragment
-fn fs(in: Varying) -> @location(0) vec4f {
-  material = materials[in.material];
+fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  material = materials[input.material & MATERIAL];
+  let in = two_sided(input, front, material.translucency);
   let look = flat_texel(in);
   let n = normalize(in.normal);
   // g.camera is the camera's mirror image below the floor.
@@ -87,5 +88,14 @@ fn fs(in: Varying) -> @location(0) vec4f {
 
 @fragment
 fn fs_none() -> @location(0) vec4f {
+  return vec4f(0.0);
+}
+
+// The same for the cut list: its depth has holes, and the shading after it only draws where it is.
+@fragment
+fn fs_none_cut(in: Varying) -> @location(0) vec4f {
+  if !cut_kept(albedo_map, material_sampler, in.uv, in.material, in.clip.xy, 0.0) {
+    discard;
+  }
   return vec4f(0.0);
 }

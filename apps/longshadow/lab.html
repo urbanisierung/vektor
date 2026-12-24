@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Longshadow: lab</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <script type="module">
+      // `?place=1`: one place on its ground; `?foe=1`: wardens; `?plant=0`: a tree; else people.
+      const asked = new URLSearchParams(location.search);
+      if (asked.has("place")) await import("/src/places/lab.ts");
+      else if (asked.has("foe")) await import("/src/wardens/lab.ts");
+      else if (asked.has("plant")) await import("/src/land/plants/lab.ts");
+      else await import("/src/people/lab.ts");
+    </script>
+  </body>
+</html>

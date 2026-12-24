@@ -11,6 +11,9 @@
 /heist/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/longshadow/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /crashloop/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

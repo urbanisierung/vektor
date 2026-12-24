@@ -80,6 +80,27 @@
     --cascivo-color-accent-active: #ffa9ac;
   }
 
+  /* The valley: dusk blue shade and the warm light that does not move. */
+  [data-mood="longshadow"] {
+    --deck-blue: #2f4f73;
+    --deck-yellow: #e8c27a;
+    --deck-dark: #10151c;
+    --deck-pillar: linear-gradient(90deg, #1b2430, #293444 35%, #151c26);
+    --deck-pillar-edge: #3a475a;
+    --deck-number: #fff;
+    --deck-scrim: rgb(9 13 19 / 82%);
+    --cascivo-color-background: #0c1117;
+    --cascivo-color-surface: #131a23;
+    --cascivo-color-surface-2: #1c2531;
+    --cascivo-color-foreground: #ece8df;
+    --cascivo-color-foreground-muted: #b0b6bd;
+    --cascivo-color-accent: #f0c56e;
+    --cascivo-color-accent-foreground: #1d1402;
+    --cascivo-color-text-on-accent: #1d1402;
+    --cascivo-color-accent-hover: #f5d391;
+    --cascivo-color-accent-active: #f8e0b0;
+  }
+
   /* The office at 3 a.m.: toast amber, and the green of a terminal. */
   [data-mood="crashloop"] {
     --deck-blue: #145c36;
@@ -228,6 +249,11 @@
     font-size: clamp(4.5rem, 10vw, 9rem);
     line-height: 0.85;
     white-space: normal;
+  }
+
+  /* One long word. */
+  [data-mood="longshadow"] h1 {
+    font-size: clamp(3.5rem, 11vw, 9rem);
   }
 
   h1 span,

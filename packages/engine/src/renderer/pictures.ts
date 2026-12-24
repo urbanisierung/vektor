@@ -40,7 +40,8 @@ const EVEN_GLOW = 0.25;
 
 /** What pictures.wgsl puts its own in place of, in surface.wgsl and opaque.wgsl. */
 export const SURFACE = "fn surface(";
-export const ENTRY = "@fragment\nfn fs(in: Varying) -> @location(0) vec4f";
+export const ENTRY =
+  "@fragment\nfn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f";
 
 /** How often a picture has to be halved to fit `free`; -1 if it never does. */
 export function shrinkToFit(

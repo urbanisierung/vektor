@@ -1,0 +1,121 @@
+.touchpad {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+}
+.touchpad[hidden] {
+  display: none;
+}
+.touchpad > * {
+  position: absolute;
+  touch-action: none;
+  pointer-events: auto;
+}
+.touchpad :is(.move, .look) {
+  top: 0;
+  bottom: 0;
+  width: 50%;
+}
+.touchpad .move {
+  left: 0;
+}
+.touchpad .look {
+  right: 0;
+}
+.touchpad :is(.move, .look) > span {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 50%;
+  color: #fff8;
+}
+.touchpad .move i {
+  position: absolute;
+  left: 40%;
+  top: 70%;
+  width: 104px;
+  height: 104px;
+  margin: -52px;
+  border: 1px solid #fff8;
+  border-radius: 50%;
+}
+.touchpad .move:not(.down) i {
+  opacity: 0.4;
+}
+.touchpad .move b {
+  position: absolute;
+  inset: 30px;
+  border-radius: 50%;
+  background: #fff8;
+}
+.touchpad .move:not(.down) b {
+  translate: none !important;
+}
+.touchpad button {
+  width: 64px;
+  height: 64px;
+  border: 1px solid #fff8;
+  border-radius: 50%;
+  background: #0006;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+.touchpad button.down {
+  background: #fff5;
+}
+.touchpad .jump {
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.touchpad .strike {
+  right: calc(92px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.touchpad .use {
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(100px + env(safe-area-inset-bottom));
+}
+.touchpad .lamp {
+  right: calc(92px + env(safe-area-inset-right));
+  bottom: calc(100px + env(safe-area-inset-bottom));
+}
+.touchpad .parasol {
+  right: calc(168px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.touchpad .hour {
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(176px + env(safe-area-inset-bottom));
+}
+.touchpad .dodge {
+  right: calc(92px + env(safe-area-inset-right));
+  bottom: calc(176px + env(safe-area-inset-bottom));
+}
+.touchpad .sprint {
+  right: calc(168px + env(safe-area-inset-right));
+  bottom: calc(100px + env(safe-area-inset-bottom));
+}
+.touchpad .guard {
+  right: calc(168px + env(safe-area-inset-right));
+  bottom: calc(176px + env(safe-area-inset-bottom));
+}
+.touchpad .lock {
+  right: calc(244px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.touchpad :is(.pause, .map) {
+  top: calc(8px + env(safe-area-inset-top));
+  width: 56px;
+  height: 40px;
+  border-radius: 8px;
+}
+.touchpad .pause {
+  right: calc(8px + env(safe-area-inset-right));
+}
+.touchpad .map {
+  right: calc(72px + env(safe-area-inset-right));
+}

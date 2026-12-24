@@ -38,7 +38,7 @@ const BLOCKED: Record<Exclude<Blocker, null>, { title: string; text: string }> =
 };
 
 /** What differs between the games while one is starting. */
-const TEXT: Record<Game, { loading: string; online: string }> = {
+const TEXT: Record<Game, { loading: string; online?: string }> = {
   deck9: {
     loading: "Switching on the lights",
     online: "An online match starts with two drivers.",
@@ -51,6 +51,7 @@ const TEXT: Record<Game, { loading: string; online: string }> = {
     loading: "Opening the museum",
     online: "Computer players fill the room up to five. Press Play online in the game menu.",
   },
+  longshadow: { loading: "Raising the valley" },
   crashloop: {
     loading: "Pulling image",
     online: "",
@@ -115,10 +116,10 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
     if (!url.value || ready.value) return;
     const timer = setInterval(() => {
       const doc = frame.current?.contentDocument;
-      if (!doc?.querySelector(".menu .play, #fatal:not([hidden])")) return;
+      if (!doc?.querySelector(".menu .play, .ls-menu button, #fatal:not([hidden])")) return;
       setReady(true);
       frame.current?.contentWindow?.focus();
-      doc.querySelector<HTMLElement>(".menu .play")?.focus();
+      doc.querySelector<HTMLElement>(".menu .play, .ls-menu button")?.focus();
     }, 100);
     const slow = setTimeout(() => setStuck(true), SLOW);
     return () => {

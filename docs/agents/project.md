@@ -13,6 +13,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Play a whole online match in headless browsers: `cargo build --release -p server`, then
   `pnpm --filter @vektor/client play out/`. A page that really draws runs at about 1 fps in software, so
   the script skips drawing except for its pictures.
+- Speed test: `apps/longshadow` with `?bench` (real GPU, 40 s, report to copy); `... bench out.png` checks headless that it runs, `src/bench.ts`.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
@@ -34,6 +35,13 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `shot=runner&wall&y=1&yaw=90&ticks=5&settle=5` or `shot=own&wall&...` put the player on a wall. Match: `pnpm --filter @vektor/tag play out/`.
 - Drone Heist on screen (`apps/heist`): `art/` builds museum and machines, `play/` cameras, controls, display, menu, sound. How to take
   stills and play online rounds: end of `docs/plan/arcade/heist-game.md`.
+- Longshadow (`crates/longshadow`, `apps/longshadow`), an open world for one player: plan `docs/plan/longshadow/README.md`, story and rules
+  `story.md` beside it. The valley from above in a second: `cargo run --release -p longshadow --example map /tmp/v.ppm [hour]`.
+  Stills: `shot=valley@1,valley@4&texels=64` (view at an hour; coarse surfaces load four times faster). Light against rule: `check=shade`, end of `engine-light.md`.
+- Longshadow played whole, by keys only: routes in `apps/longshadow/src/whole/` (`routes.ts`: four games into the evening; `west.ts`, `east.ts`).
+  After a change to places, foes, hero or talks: `LONG=1 npx vp test run src/whole` in `apps/longshadow` (2 min; `TRACE=120` prints fights). In the
+  real page with a reload after every part: `PLAY_UNPAINTED=1 pnpm --filter @vektor/longshadow play out/ short`; with pictures: `PLAY_TEXELS=64` instead.
+  In CI the tests of `apps/longshadow` and `crates/longshadow` run in `.github/workflows/longshadow.yml`, all four games included, not in `ci.yml`: with `CI` set they are skipped unless `LONGSHADOW` is set, too.
 - CrashLoopBackOff (`apps/crashloop`): plan and briefs `docs/plan/crashloop/README.md`. The original kubectl as Wasm (`packages/kubectl`, needs Go) against
   a simulated cluster (`packages/cluster`), content in `packages/incidents`. One incident: `ONLY=<id> pnpm --filter @vektor/incidents test`. In the
   real page: `pnpm --filter @vektor/crashloop play out/`, with `PICTURES=0` in about two minutes instead of over ten.

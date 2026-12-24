@@ -1,0 +1,28 @@
+{
+  "name": "@vektor/longshadow-wasm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sim.wasm": "./dist/sim.wasm"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "vp lint && cargo clippy -p longshadow-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
+    "format:check": "vp fmt --check && cargo fmt -p longshadow-wasm --check",
+    "typecheck": "tsc --noEmit",
+    "test": "cargo build --release --locked -p longshadow --example longshadow_soak && vp test run"
+  },
+  "dependencies": {
+    "@vektor/longshadow-crate": "workspace:*",
+    "@vektor/longshadow-wasm-crate": "workspace:*",
+    "@vektor/shell": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@webgpu/types": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

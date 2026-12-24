@@ -65,3 +65,66 @@ export function extent(
 
 /** Moves a map's centre in whole texels only, so that edges stand still while the camera moves. */
 export const snap = (centre: number, texel: number): number => Math.round(centre / texel) * texel;
+
+/** Part of a map's reach that the camera may move before the map no longer waits for its turn. */
+const STRAYED = 0.05;
+
+/** Whose turn it is among the maps around the camera, and when the land's shade is swept again. */
+export function createTurns(every: readonly number[]) {
+  const count = every.length;
+  const due = new Uint8Array(count);
+  const age = new Float32Array(count);
+  const stale = new Uint8Array(count);
+  const at = new Float64Array(count * 3);
+  let first = true;
+  let swept = 0; // frames since the last sweep
+  let late = true; // the sun has moved since then
+  const self = {
+    /** Which maps to draw now. */
+    due,
+    sweep: true,
+    reset(): void {
+      first = true;
+      late = true;
+    },
+    /** Once per frame. `moved`: sun or scene differ from the last frame. */
+    next(eye: ArrayLike<number>, moved: boolean, reach: readonly number[]): void {
+      due.fill(0);
+      let best = -1;
+      let most = 1;
+      for (let i = 0; i < count; i++) {
+        age[i]!++;
+        if (moved) stale[i] = 1;
+        const away = Math.hypot(
+          eye[0]! - at[i * 3]!,
+          eye[1]! - at[i * 3 + 1]!,
+          eye[2]! - at[i * 3 + 2]!,
+        );
+        const strayed = away / (STRAYED * reach[i]!);
+        const score = Math.max(age[i]! / (stale[i] ? 1 : every[i]!), strayed);
+        if (first || strayed > 4) {
+          due[i] = 1;
+        } else if (score >= most) {
+          most = score;
+          best = i;
+        }
+      }
+      if (best >= 0) due[best] = 1;
+      for (let i = 0; i < count; i++) {
+        if (!due[i]) continue;
+        age[i] = 0;
+        stale[i] = 0;
+        for (let c = 0; c < 3; c++) at[i * 3 + c] = eye[c]!;
+      }
+      swept++;
+      late ||= moved;
+      self.sweep = first || (late && swept >= 2);
+      if (self.sweep) {
+        swept = 0;
+        late = false;
+      }
+      first = false;
+    },
+  };
+  return self;
+}
