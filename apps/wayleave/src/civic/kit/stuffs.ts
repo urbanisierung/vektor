@@ -36,7 +36,7 @@ const flood = (r: number, g: number, b: number) =>
 const table = {
   // Fronts with windows, four bays by four storeys to a repeat; `Shape.walls` fits whole ones.
   /** Red brick, tall sash windows with stone lintels: the rich years around 1900. */
-  brickFront: { ...front("cv-brick-front", 2.8, 3.9), baseColor: [0.4, 0.15, 0.085] },
+  brickFront: { ...front("cv-brick-front", 2.8, 3.9), baseColor: [0.34, 0.15, 0.1] },
   brickFrontPale: { ...front("cv-brick-front", 2.8, 3.9), baseColor: [0.6, 0.5, 0.36] },
   /** Plaster with framed windows. */
   plasterFront: { ...front("cv-plaster-front", 2.9, 3.7), baseColor: [0.74, 0.66, 0.5] },
@@ -48,7 +48,7 @@ const table = {
   glassFront: { ...front("cv-glass-front", 1.8, 4.1), baseColor: [1, 1, 1] },
 
   // Walls and roofs without windows.
-  brick: { ...plain("cv-brick", 2), baseColor: [0.4, 0.15, 0.085] },
+  brick: { ...plain("cv-brick", 2), baseColor: [0.34, 0.15, 0.1] },
   brickPale: { ...plain("cv-brick", 2), baseColor: [0.6, 0.5, 0.36] },
   brickDark: { ...plain("cv-brick", 2), baseColor: [0.17, 0.12, 0.1] },
   /** The city's own glazed tiles: a band of them is on everything it has built. */
@@ -68,8 +68,8 @@ const table = {
   sheetRed: { ...plain("cv-sheet", 2), baseColor: [0.42, 0.07, 0.04] },
   sheetWhite: { ...plain("cv-sheet", 2), baseColor: [0.75, 0.75, 0.73] },
   zinc: { ...plain("cv-sheet", 3), baseColor: [0.3, 0.33, 0.35] },
-  copper: { ...plain("cv-sheet", 3), baseColor: [0.2, 0.43, 0.35] },
-  tiles: { ...plain("cv-tiles", 2.4), baseColor: [0.42, 0.13, 0.06] },
+  copper: { ...plain("cv-sheet", 3), baseColor: [0.21, 0.37, 0.31] },
+  tiles: { ...plain("cv-tiles", 2.4), baseColor: [0.34, 0.125, 0.07] },
   slate: { ...plain("cv-tiles", 2.4), baseColor: [0.11, 0.12, 0.135] },
   /** Flat roofs: gravel. */
   gravel: { ...plain("cv-gravel", 3), baseColor: [0.36, 0.345, 0.32] },
@@ -138,7 +138,7 @@ const table = {
   // Burning at night.
   /** Pale stone under floodlights. */
   floodStone: { ...plain("cv-stone", 4), baseColor: [0.6, 0.55, 0.45], ...flood(0.9, 0.7, 0.46) },
-  floodCopper: { ...plain("cv-sheet", 3), baseColor: [0.2, 0.43, 0.35], ...flood(0.8, 0.8, 0.7) },
+  floodCopper: { ...plain("cv-sheet", 3), baseColor: [0.21, 0.37, 0.31], ...flood(0.8, 0.8, 0.7) },
   lampWhite: { baseColor: [0.6, 0.6, 0.6], roughness: 0.4, atNight: true, emissive: [9, 8.6, 7.8] },
   lampWarm: {
     baseColor: [0.6, 0.55, 0.45],
