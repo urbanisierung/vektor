@@ -59,7 +59,12 @@ interface Crown {
 }
 
 /** Puts clumps through an egg shaped room, evenly but not regularly. Returns their middles. */
-function crown(model: Model, c: Crown): V3[] {
+function crown(model: Model, given: Crown): V3[] {
+  // Many small clumps of few faces: large ones read as cut cards from the street.
+  const c =
+    given.clumps < 20
+      ? given
+      : { ...given, clumps: Math.round(given.clumps * 1.9), clump: given.clump * 0.7, sides: 4 };
   const middles: V3[] = [];
   for (let i = 0; i < c.clumps; i++) {
     const n = c.seed * 31 + i;
