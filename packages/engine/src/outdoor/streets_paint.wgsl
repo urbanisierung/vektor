@@ -52,7 +52,14 @@ fn grain(p: vec2f, size: f32) -> f32 {
   return mix(0.5, noise(turned + size * 17.0), seen);
 }
 fn grains(p: vec2f, size: f32) -> f32 {
-  return 0.5 * grain(p, size) + 0.3 * grain(p, size * 0.41) + 0.2 * grain(p, size * 0.17);
+  // A loop, so that a compiler gets one copy of `grain`, not three, at every call.
+  var parts = vec3f(1.0, 0.41, 0.17);
+  var shares = vec3f(0.5, 0.3, 0.2);
+  var sum = 0.0;
+  for (var k = 0; k < 3; k++) {
+    sum += shares[k] * grain(p, size * parts[k]);
+  }
+  return sum;
 }
 // Share of a texel around x (metres) inside from..to.
 fn within(x: f32, a: f32, b: f32) -> f32 {

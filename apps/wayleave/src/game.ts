@@ -1,12 +1,16 @@
 import type { Engine } from "@vektor/engine";
 import type { GameParts, Session } from "@vektor/shell";
 import type { City } from "@vektor/wayleave-wasm";
+import { createCivic } from "./civic";
 import { createLand } from "./city/land";
 import { createTown } from "./city/town";
 import { createLife } from "./life";
 import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
+import { stage } from "./play/stage";
 import { createCamera } from "./view/camera";
+import { loadSurfaces } from "./surfaces";
+import { createPhoto } from "./view/photo";
 import { createSky } from "./view/sky";
 import { createTraffic } from "./traffic";
 
@@ -25,15 +29,20 @@ export interface Part {
 
 export async function create(setup: Setup): Promise<GameParts> {
   const { engine, city, session, still, params } = setup;
+  await loadSurfaces(engine);
   const camera = createCamera(setup);
   const sky = createSky(setup);
   const land = createLand(setup);
   const town = createTown(setup);
+  const civic = createCivic(setup, sky);
   const life = createLife(setup, sky, town);
   const traffic = createTraffic(setup, sky, town);
-  const parts: Part[] = [sky, camera, land, town, life, traffic];
+  const parts: Part[] = [sky, camera, land, town, civic, life, traffic];
+  const staged = still && params.has("hold") ? createHands(setup, camera) : null;
+  if (staged) parts.push(staged);
   if (!still) {
     const hands = createHands(setup, camera);
+    createPhoto(setup, camera, sky);
     parts.push(hands, createHud(setup, hands, camera));
     // For scripts/play.mjs, which has to find places of the world on the screen.
     if (params.has("probe")) Object.assign(globalThis, { probe: { city, camera, hands, engine } });
@@ -43,8 +52,10 @@ export async function create(setup: Setup): Promise<GameParts> {
     controls() {},
     async settle() {
       await town.settle();
+      await civic.settle();
       await life.settle();
       await traffic.settle();
+      if (staged) stage(staged, params);
     },
     update({ dt, time }) {
       engine.lights.count = 0;

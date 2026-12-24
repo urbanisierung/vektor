@@ -2,7 +2,8 @@
 // console error.
 //   pnpm --filter @vektor/wayleave-wasm build && pnpm --filter @vektor/wayleave build
 //   pnpm --filter @vektor/wayleave play out/ [mouse|phone]
-// Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like packages/shell/shot.mjs.
+// Nothing is drawn, as software rendering cannot keep up; PICTURES=1 takes pictures and minutes more. How marks look on the
+// ground: stills with `hold=`, see src/play/stage.ts. Needs Playwright, like packages/shell/shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -12,17 +13,32 @@ import { fingers, phonePage } from "../../../packages/shell/phone.mjs";
 
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
 const only = process.argv[3];
+const pictures = process.env.PICTURES === "1";
 mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)("playwright");
 const server = await preview({
   root: fileURLToPath(new URL("..", import.meta.url)),
   preview: { port: 0 },
 });
-const url = `${server.resolvedUrls.local[0]}?probe&tier=low&scale=0.5&hour=14`;
+const url = `${server.resolvedUrls.local[0]}?probe&play&tier=low&scale=0.5&hour=14`;
 
-/** Runs before the page: once it has started, draws and dispatches do nothing while `window.drawing` is false. */
-function muteGpu() {
-  window.drawing = true;
+/**
+ * Runs before the page: while `window.drawing` is false, the passes that are paid by the pixel do nothing. For pictures what is
+ * made once and kept (sky, paint of the ground, shade) goes on, or they would lack it.
+ */
+function muteGpu(all) {
+  window.drawing = !all;
+  const muted =
+    /prepass|opaque|transparent|glass|water|fog|bloom|taa|reflections|occlusion|hiz|clouds$|grade|meter|overlay|crowd$/;
+  const quiet = new WeakSet();
+  for (const name of ["beginRenderPass", "beginComputePass"]) {
+    const real = GPUCommandEncoder.prototype[name];
+    GPUCommandEncoder.prototype[name] = function (desc) {
+      const pass = real.call(this, desc);
+      if (!window.drawing && (all || !desc?.label || muted.test(desc.label))) quiet.add(pass);
+      return pass;
+    };
+  }
   for (const [type, methods] of [
     [GPURenderPassEncoder, ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"]],
     [GPUComputePassEncoder, ["dispatchWorkgroups", "dispatchWorkgroupsIndirect"]],
@@ -30,7 +46,7 @@ function muteGpu() {
     for (const name of methods) {
       const real = type.prototype[name];
       type.prototype[name] = function (...args) {
-        if (window.drawing) real.apply(this, args);
+        if (!quiet.has(this)) real.apply(this, args);
       };
     }
   }
@@ -55,26 +71,28 @@ async function open(page) {
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.addInitScript(muteGpu);
+  await page.addInitScript(muteGpu, !pictures);
   await page.goto(url);
   await page.waitForFunction(() => window.probe || document.querySelector("#fatal:not([hidden])"));
   await page.locator("#hud > *").first().waitFor();
-  await page.waitForTimeout(1500);
   await page.evaluate(() => (window.drawing = false));
+  /** Lets some frames pass. */
+  const rest = (frames = 3) =>
+    page.evaluate(
+      (n) =>
+        new Promise((done) => {
+          const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
+          next();
+        }),
+      frames,
+    );
   return {
-    /** Lets some frames pass. */
-    rest: (frames = 3) =>
-      page.evaluate(
-        (n) =>
-          new Promise((done) => {
-            const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
-            next();
-          }),
-        frames,
-      ),
+    rest,
     async picture(name) {
+      if (!pictures) return;
       await page.evaluate(() => (window.drawing = true));
-      await page.waitForTimeout(6000);
+      // Until the eye has got used to the light.
+      await rest(8);
       await page.screenshot({ path: join(out, `${name}.png`), timeout: 600_000 });
       await page.evaluate(() => (window.drawing = false));
     },
@@ -170,6 +188,24 @@ async function byMouse() {
   }
   const streets = await game.seen();
   check(streets.roads > now.roads + 3, `streets across: ${streets.roads} roads`);
+  const row = (name) => page.locator(".options").getByRole("button", { name, exact: true });
+  await row("Grid").click();
+  await drag([-1050, -200], [-850, -390]);
+  now = await game.seen();
+  check(now.roads > streets.roads + 6, `a grid in one stroke: ${now.roads} roads`);
+  await keyboard.press("Control+z");
+  await game.rest();
+  now = await game.seen();
+  check(now.roads === streets.roads, "Ctrl+Z takes all of it back");
+  await row("Straight").click();
+  await page.locator(".tools").getByRole("button", { name: "Change" }).click();
+  await row("Trees").click();
+  await drag([-1300, -240], [-1300, -300]);
+  const kinds = await page.evaluate(() => {
+    const { words } = window.probe.city.roads();
+    return Array.from({ length: words.length / 10 }, (_, i) => words[i * 10 + 1] & 0xff);
+  });
+  check(kinds.includes(4), "a street gets its trees");
 
   await keyboard.press("Digit3");
   await drag([-1450, -260], [-1110, -260], 12);
@@ -204,6 +240,8 @@ async function byMouse() {
   await game.rest(6);
   now = await game.seen();
   check(now.selection?.kind === "building", `a click asks: ${JSON.stringify(now.selection)}`);
+  await page.locator(".card").waitFor({ timeout: 5000 });
+  check(true, "and its card opens");
   await game.picture("mouse-town");
 
   const before = await game.seen();
@@ -226,6 +264,22 @@ async function byMouse() {
   await game.rest(5);
   check((await game.seen()).shown === 13, "the view of traffic");
   await game.picture("mouse-traffic");
+  await page.evaluate(() => (window.probe.hands.view = -1));
+
+  // Without mouse or fingers: the tool works at the middle of the picture.
+  await game.look(-700, -200, 500);
+  await mouse.move(5, 5);
+  await page.evaluate(() => document.activeElement?.blur());
+  const quiet = await game.seen();
+  await keyboard.press("Digit1");
+  await keyboard.press("Enter");
+  await keyboard.down("ArrowRight");
+  await page.waitForFunction((x) => window.probe.engine.camera.target[0] > x + 60, quiet.target[0]);
+  await keyboard.up("ArrowRight");
+  await game.rest(20);
+  await keyboard.press("Enter");
+  await game.rest();
+  check((await game.seen()).roads > quiet.roads, "a road by keys alone");
   await page.close();
 }
 
@@ -282,6 +336,14 @@ async function byFingers() {
   check(now.distance < before.distance * 0.8, "two fingers zoom");
   check(Math.abs(now.yaw - before.yaw) > 0.1, "and turn at once");
   check(now.zoned === before.zoned, "without touching the city");
+  const plenty = now.zoned;
+  await touch.down(1, w * 0.4, h * 0.5);
+  await touch.down(2, w * 0.6, h * 0.5);
+  await touch.up(1);
+  await touch.up(2);
+  await game.rest();
+  now = await game.seen();
+  check(now.zoned < plenty, `a tap of two fingers takes back: ${now.zoned} plots`);
   await hold({ do: "look" });
   const still = await game.seen();
   await touch.down(1, w * 0.5, h * 0.5);

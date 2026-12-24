@@ -697,8 +697,8 @@ export interface NewsLine {
 }
 /** Houses, flats, shops, offices, industry, trade, visitors, policies that earn. */
 export const INCOME = 8;
-/** Services, roads, loans, policies. */
-export const EXPENSES = SERVICES + 3;
+/** Services, roads, loans, policies, the town hall's own. */
+export const EXPENSES = SERVICES + 4;
 export interface Books {
   last: { income: number[]; expenses: number[] };
   /** What a month would bring as things stand. */
@@ -927,12 +927,6 @@ function open(x: Exports) {
       if (command.do === "begin") refresh();
       return fault;
     },
-    /** Takes back the last build. */
-    undo(): FaultCode {
-      const at = x.inbox(1);
-      new Uint32Array(x.memory.buffer, at, 1)[0] = 7;
-      return x.act() as FaultCode;
-    },
     /** What `act` would do, for the picture under the pointer: see `draw::preview`. */
     preview(command: Command): Preview {
       send(command);
@@ -954,8 +948,6 @@ function open(x: Exports) {
     buildings: (chunk: number) => ask(1, chunk),
     /** All plots that can be built on, see `Plot`. */
     plots: () => ask(2),
-    /** A data view (README): 256 x 256 bytes over the part to build on, row by row from the north west. Empty: not known yet. */
-    field: (view: number) => ask(3, view),
     /** Traffic of all roads, see `Traffic`. */
     traffic: () => ask(6),
     /** Who drives on a road, from where to where, see `Trip`. */

@@ -46,7 +46,12 @@ const stage = async (town: string, eye: number[], target: number[], days: number
     trees: new Float32Array(0),
     cars: new Float32Array(0),
   }));
-  const setup = { engine, city, still: true, params: new URLSearchParams() } as unknown as Setup;
+  const setup = {
+    engine,
+    city,
+    still: true,
+    params: new URLSearchParams("jam=0.4"),
+  } as unknown as Setup;
   const sky = { hour: 11, lamps: 0 } as Sky;
   const traffic = createTraffic(setup, sky, { places });
   await traffic.settle();
@@ -54,10 +59,10 @@ const stage = async (town: string, eye: number[], target: number[], days: number
   return patches;
 };
 
-test("a street that is looked at from near by has cars that drive one by one", async () => {
+test("a full street that is looked at from near by has cars that drive one by one", async () => {
   const patches = await stage("moving", [-1235, 52, -165], [-1262, 16, -200], 60);
   const driving = patches[1]!;
-  expect(driving.count).toBeGreaterThan(8);
+  expect(driving.count).toBeGreaterThan(30);
   const bits = new Uint32Array(driving.data.buffer);
   for (let i = 0; i < driving.count; i++) {
     const at = i * 8;

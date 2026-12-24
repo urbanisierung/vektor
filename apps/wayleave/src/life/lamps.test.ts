@@ -44,15 +44,18 @@ describe("street lamps", () => {
     const half = ROAD_WIDTHS[1] / 2;
     for (const l of lamps) expect(Math.min(Math.abs(l.x), Math.abs(l.z))).toBeGreaterThan(half);
   });
-  it("knows a style for every kind of road, and leaves paths' and tracks' ways dark", () => {
+  it("knows a style for every kind of road, and leaves tracks dark", () => {
     ROAD_WIDTHS.forEach((_, kind) => {
       const lamps = placeLamps(table([{ kind, from: [0, 0], to: [320, 0] }]), flat);
       for (const l of lamps) expect(LAMP_STYLE[l.kind]).toBeDefined();
-      expect(lamps.length > 0).toBe(kind !== 7 && kind !== 8);
+      expect(lamps.length > 0).toBe(kind !== 8);
     });
   });
   it("has whole meshes", () => {
     for (const { vertices, indices } of [postMesh(), glowMesh()])
       expect(Math.max(...indices)).toBe(vertices.length / 8 - 1);
   });
+});
+it("every kind of road has a style", () => {
+  expect(LAMP_STYLE).toHaveLength(ROAD_WIDTHS.length);
 });

@@ -41,6 +41,7 @@ struct Daylight {
   cloud_top: f32,
   lying: f32, // `Air.lying`, `Air.glow`
   glow: f32,
+  hills: f32, // 1: natural land, drawn from afar with triangles that lie well below or above it
 }
 @group(0) @binding(10) var<uniform> day: Daylight;
 @group(0) @binding(11) var sun_maps: texture_depth_2d_array; // reversed
@@ -141,9 +142,15 @@ fn sun_cascade(cascade: u32, at: vec3f, normal: vec3f, uv0: vec2f) -> vec3f {
 
 // Beyond the maps: the land and what stands on it as one height field, see sunland.wgsl.
 // x: with everything on it, y: the bare ground, which is not in the maps.
-fn land_shadow(p: vec3f) -> vec2f {
+fn land_shadow(place: vec3f) -> vec2f {
   if day.land_size == 0.0 {
     return vec2f(1.0);
+  }
+  var p = place;
+  if day.hills > 0.0 {
+    // The true land shades itself, so what is drawn below it is lifted onto it. As `far` in `city_open`.
+    let at = saturate((p.xz - day.land_centre) / (day.land_size * 0.70710678) + 0.5);
+    p.y = max(p.y, textureSampleLevel(sun_sheets, linear_clamp, clamp(at, vec2f(0.002), vec2f(0.998)) * 0.5, 1, 0.0).g);
   }
   if day.near_size > 0.0 {
     let across = vec2f(-day.land_axis.y, day.land_axis.x);

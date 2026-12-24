@@ -23,8 +23,8 @@ import type { Selection } from "./ports";
 import { between } from "./strokes";
 import { createTag } from "./tag";
 import { createThings, type House, type Way } from "./things";
-import { createTools, type RoadWay, type Tool, type ZoneWay } from "./tools";
-import { type Palette, ramp, View, viewOfTool } from "./views";
+import { createTools, type RoadWay, type ShowModel, type Tool, type ZoneWay } from "./tools";
+import { floods, type Palette, ramp, View, viewOfTool } from "./views";
 
 export type { RoadWay, Tool, ZoneWay } from "./tools";
 
@@ -33,6 +33,8 @@ export interface Hands extends Part {
   /** How roads are drawn and zones painted. */
   roadWay: RoadWay;
   zoneWay: ZoneWay;
+  /** Roads go over (1) or under (-1) whatever is in the way, 0 only where they must. */
+  level: number;
   /** Radius of the brush for zones and land, metres. */
   brush: number;
   /** Of what lies under the pointer. */
@@ -42,11 +44,15 @@ export interface Hands extends Part {
   view: number;
   readonly shown: number;
   palette: Palette;
+  /** For the part that has the models of `ITEMS`: called with where one would stand, by the frame. */
+  model: ShowModel | null;
   selection: Selection | null;
   /** Pans when the mouse rests at the edge of the window. */
   edges: boolean;
   /** Takes back the last build. */
   undo(): void;
+  /** For stills: the tool stands at places of the world, pressed at the first and moved to the others. `ask`: names the last. */
+  pose(places: readonly Point[], ask: boolean): void;
 }
 
 /** CSS pixels: a finger covers what is under it. */
@@ -70,7 +76,20 @@ const KEYS: Readonly<Record<string, Tool>> = {
   Digit9: { do: "remove" },
 };
 const RING: readonly Tool[] = [{ do: "look" }, ...Object.values(KEYS)];
-const ROAD_NAMES = ["Street", "Avenue", "Highway"];
+/** By `RoadKind`. */
+const ROAD_NAMES = [
+  "Street",
+  "Avenue",
+  "Highway",
+  "Lane",
+  "Street with trees",
+  "Boulevard",
+  "One-way street",
+  "Path",
+  "Railway",
+  "Tram street",
+  "Ramp",
+] as const;
 
 interface Finger {
   /** Where it is, where it came down, CSS pixels. */
@@ -112,6 +131,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let touch = false;
   let rests = 0;
   let asked = false;
+  let painting = false;
   let grip = -1;
   let twoTap = 0;
   // Speed of the gesture, for the way it runs out: metres, radians, e-folds a second.
@@ -125,6 +145,18 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let fresh = 0;
   let zones = -1;
   let painted = "";
+  /** Seconds until what is chosen is looked up again. */
+  let since = FRESH;
+  /** Where the eye was in the last frame. */
+  const from = new Float32Array(3);
+  /** Land that the view of floods was made for. */
+  let flooded = -1;
+  let posed = false;
+  /** Something to say for a moment, seconds. */
+  let [notice, told] = ["", 0];
+  const says = (what: string): void => {
+    [notice, told] = [what, 2];
+  };
 
   const pick = (x: number, y: number): Point | null =>
     camera.pick(x / view.clientWidth, y / view.clientHeight, spot) ? [spot.x, spot.z] : null;
@@ -195,6 +227,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   view.addEventListener("pointerdown", (e) => {
     view.setPointerCapture(e.pointerId);
     centred = false;
+    endStroke();
     touch = e.pointerType === "touch";
     const [x, y] = [e.offsetX, e.offsetY];
     fingers.set(e.pointerId, { x, y, fromX: x, fromY: y });
@@ -203,7 +236,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     run.at = e.timeStamp;
     if (fingers.size === 2) {
       // What the first finger had begun was the camera's.
-      if (mode === "tool" && !tools.waiting) tools.cancel();
+      if (mode === "tool" && tools.busy && !tools.waiting) tools.cancel();
       mode = "two";
       twoTap = e.timeStamp;
       return;
@@ -221,6 +254,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       if (touch) {
         // It only begins once the finger moves: it may be the first of two, or want to ask.
         grip = handleAt(x, y);
+        if (grip >= 0) rests = Infinity;
         return;
       }
       const p = pick(x, y);
@@ -265,8 +299,9 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       twoTap = 0;
     }
     const [w, h] = [view.clientWidth, view.clientHeight];
-    if (own && mode === "two") twoMove(own, x, y, dt);
-    else if (own && mode === "turn") camera.turn(((own.x - x) / w) * 4, ((y - own.y) / h) * 2);
+    if (own && mode === "two") {
+      if (fingers.size === 2) twoMove(own, x, y, dt);
+    } else if (own && mode === "turn") camera.turn(((own.x - x) / w) * 4, ((y - own.y) / h) * 2);
     else if (own && mode === "pan") sweep(own.x / w, own.y / h, x / w, y / h, dt);
     else if (!asked && (mode === "none" || mode === "tool")) {
       centred = false;
@@ -281,9 +316,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
           tools.press(p);
         } else {
           tools.move(p);
-          if (e.shiftKey && !own && hands.tool.do === "zone") {
+          const paints = hands.tool.do === "zone" && tools.zoneWay === "brush";
+          if (e.shiftKey && !own && paints && !painting) {
+            painting = true;
             tools.press(p);
-            tools.release(p, false);
           }
         }
         stale = true;
@@ -324,7 +360,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
         const p = pick(px, py);
         if (p) use.release(p, touch);
       }
-    } else if (mode === "tool") tools.cancel();
+    } else if (mode === "tool" && tools.busy) tools.cancel();
     if (fingers.size > 0) return;
     mode = "none";
     grip = -1;
@@ -351,6 +387,20 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     { passive: false },
   );
+  /** Ends a stroke that Shift held without a button. */
+  const endStroke = (): void => {
+    if (!painting) return;
+    painting = false;
+    tools.release(tools.end, false);
+    stale = true;
+  };
+  /** Shift: roads snap to nothing. */
+  const loose = (e: KeyboardEvent): void => {
+    if (!e.code.startsWith("Shift")) return;
+    tools.free = e.type === "keydown";
+    if (!tools.free) endStroke();
+    stale = true;
+  };
   addEventListener("keydown", (e) => {
     if (e.code === "Escape" && !e.defaultPrevented) {
       if (hands.tool.do !== "look") putDown();
@@ -367,18 +417,28 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     }
     keys.add(e.code);
     if (e.repeat) return;
+    loose(e);
     const tool = KEYS[e.code];
     if (tool)
       hands.tool = JSON.stringify(tool) === JSON.stringify(hands.tool) ? { do: "look" } : tool;
     else if (e.code === "Enter") middle(true);
     else if (e.code === "BracketLeft") size(0.8);
     else if (e.code === "BracketRight") size(1.25);
+    else if (e.code === "PageUp" && hands.tool.do === "road")
+      hands.level = Math.min(1, hands.level + 1);
+    else if (e.code === "PageDown" && hands.tool.do === "road")
+      hands.level = Math.max(-1, hands.level - 1);
   });
   addEventListener("keyup", (e) => {
     keys.delete(e.code);
+    loose(e);
     if (e.code === "Enter" && !typing(e)) middle(false);
   });
-  addEventListener("blur", () => keys.clear());
+  addEventListener("blur", () => {
+    keys.clear();
+    tools.free = false;
+    endStroke();
+  });
 
   /** The tool's button at the middle of the picture. */
   const middle = (pressed: boolean): void => {
@@ -406,7 +466,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     let right = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
     let ahead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
     let turn = held("KeyQ", "") - held("KeyE", "");
-    let lift = held("PageUp", "KeyR") - held("PageDown", "KeyF");
+    let lift = held("KeyR", "") - held("KeyF", "");
     let nearer = held("Equal", "NumpadAdd") - held("Minus", "NumpadSubtract");
     if (p.active) {
       right += p.panX;
@@ -458,17 +518,19 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       fresh = FRESH;
       asks = wanted;
       const { field } = ghost;
-      const { words } = wanted >= 0 ? city.field(wanted) : { words: null };
-      const known = words !== null && words.byteLength === field.values.length;
+      const known = wanted >= 0;
       if (known) {
-        field.values.set(new Uint8Array(words.buffer, words.byteOffset, words.byteLength));
+        if (wanted !== View.flood) field.values.set(city.view(wanted));
+        else if (flooded !== city.stats[Stat.land])
+          floods((level) => city.flood(level), field.values);
+        flooded = wanted === View.flood ? city.stats[Stat.land]! : -1;
         field.ramp.set(ramp(wanted, hands.palette));
         field.changed();
       }
       field.visible = known && wanted !== View.traffic;
       ghost.showRoads(wanted === View.traffic);
       if (wanted === View.traffic) ghost.paintRoads(things.roads(), ramp(wanted, hands.palette));
-      shown = known || wanted === View.traffic ? wanted : -1;
+      shown = wanted;
     }
     const zoning = tools.tool.do === "zone";
     ghost.showZones(zoning);
@@ -508,6 +570,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     set tool(tool) {
       if (tool === tools.tool) return;
+      painting = false;
       tools.pick(tool);
       named = null;
       stale = true;
@@ -527,6 +590,19 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       tools.cancel();
       tools.zoneWay = way;
       stale = true;
+    },
+    get level() {
+      return tools.level;
+    },
+    set level(level) {
+      tools.level = level;
+      stale = true;
+    },
+    get model() {
+      return tools.model;
+    },
+    set model(model) {
+      tools.model = model;
     },
     get brush() {
       return tools.brush;
@@ -559,22 +635,53 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     edges: false,
     undo() {
-      city.undo();
+      // A drag may have been many deeds, and is one to the hand.
+      let done = 0;
+      while (done < Math.max(1, tools.deeds) && !city.act({ do: "undo" })) done++;
+      tools.deeds = 1;
       tools.reset();
+      if (done === 0) says("Nothing left to take back");
+      stale = true;
+    },
+    pose(places, ask) {
+      hover = true;
+      const last = places.at(-1)!;
+      if (places.length > 1) tools.press(places[0]!);
+      for (const p of places.slice(1)) tools.move(p);
+      if (places.length === 1) tools.move(last);
+      if (ask) hands.selection = { kind: "building", id: 0, x: last[0], z: last[1] };
+      posed = true;
       stale = true;
     },
     update(dt) {
-      steer(dt);
+      if (!posed) steer(dt);
       if (rests !== Infinity && fingers.size === 1 && (rests -= dt) <= 0) {
         rests = Infinity;
         asked = true;
         const [only] = fingers.values();
         choose(only!.x, only!.y);
-        if (mode === "tool") tools.cancel();
+        if (mode === "tool" && tools.busy) tools.cancel();
         navigator.vibrate?.(12);
       }
       see(dt);
       const looking = tools.tool.do === "look";
+      const { position } = engine.camera;
+      if (position.some((v, i) => Math.abs(v - from[i]!) > 0.01)) {
+        from.set(position);
+        // The wheel or a glide moves the land under a mouse that rests.
+        if (hover && !touch && !centred && mode === "none") {
+          const p = pick(px, py);
+          if (p) tools.move(p);
+          stale = true;
+        }
+      }
+      // What was chosen may be gone, or lie elsewhere now.
+      if (selection && (since -= dt) <= 0) {
+        since = FRESH;
+        const known = chosen;
+        hands.selection = selection;
+        if (known && !chosen) selection = null;
+      }
       // The land moves under a pointer that rests.
       if (centred && stale) [px, py] = [view.clientWidth / 2, view.clientHeight / 2];
       if (stale) {
@@ -592,13 +699,18 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
           }
         }
       }
-      if (looking || !(hover || tools.waiting)) ghost.hide();
+      if (looking || !(hover || tools.waiting)) {
+        ghost.hide();
+        tools.leave();
+      }
       mark();
-      if (looking) {
+      told -= dt;
+      if (told > 0) tag.show(px + 16, py + 18, "", notice, true, false);
+      else if (looking) {
         if (named) tag.show(px + 16, py + 18, nameOf(named), "", false, false);
         else tag.hide();
       } else if (hover || tools.waiting) {
-        const says =
+        const words =
           SAYS[tools.fault] ??
           (tools.cost > 0 ? `${Math.round(tools.cost).toLocaleString("en")} coins` : "");
         let [x, y] = [px + 16, py + 18];
@@ -606,7 +718,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
         if (tools.waiting && camera.project(end[0], city.height(...end), end[1], place)) {
           [x, y] = [place.u * view.clientWidth + 28, place.v * view.clientHeight - 90];
         } else if (touch) y = py - 60;
-        tag.show(x, y, says, tools.note, tools.fault !== 0, tools.waiting);
+        tag.show(x, y, words, tools.note, tools.fault !== 0, tools.waiting);
       } else tag.hide();
     },
   };

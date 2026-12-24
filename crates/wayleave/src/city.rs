@@ -384,12 +384,22 @@ impl City {
                 radius,
                 places,
             } => {
+                // In order from west to east: only those near a plot are looked at, however many a stroke has.
+                let mut places = places.clone();
+                places.sort_by(|a, b| a.x.total_cmp(&b.x));
+                let near = |p: V2| {
+                    let first = places.partition_point(|c| c.x < p.x - radius);
+                    places[first..]
+                        .iter()
+                        .take_while(|c| c.x <= p.x + radius)
+                        .any(|c| (*c - p).length() <= *radius)
+                };
                 let plots: Vec<V2> = self
                     .strips
                     .iter()
                     .flat_map(|s| &s.plots)
                     .filter(|p| p.fit && self.zones.get(p.at) != *zone)
-                    .filter(|p| places.iter().any(|c| (*c - p.at).length() <= *radius))
+                    .filter(|p| near(p.at))
                     .map(|p| p.at)
                     .collect();
                 if plots.is_empty() {
@@ -1186,9 +1196,17 @@ impl City {
             services,
             fields,
             policies,
+            story,
             ..
         } = &mut self.state;
-        economy.day(buildings, services, fields, policies);
+        // Where a scenario calls for settlers they come in crowds.
+        let call = 1.0
+            + 6.0
+                * story
+                    .rule(Rule::Houses)
+                    .max(story.rule(Rule::Flats))
+                    .clamp(0.0, 1.0);
+        economy.day(buildings, services, fields, policies, call);
     }
     fn month(&mut self) {
         let State {
@@ -1270,6 +1288,7 @@ impl City {
             self.versions[chunk_of(b.at.x, b.at.z)] += u32::from(seen.looks);
         }
         economy.came += came;
+        economy.today += came;
         economy.born += born;
         economy.died += died;
     }
@@ -1376,6 +1395,7 @@ impl City {
     }
     /// Lets a town that is there from the start come to rest: smoke lies where it lies, everybody has a mood.
     pub fn settle(&mut self) {
+        self.state.fields.look(&self.land);
         if self.state.buildings.each().next().is_none() {
             return;
         }
@@ -1459,6 +1479,7 @@ impl City {
         let all = v2(crate::PLAY, crate::PLAY);
         city.reroute(true);
         city.relay((all * -1.0, all));
+        city.state.fields.look(&city.land);
         Some(city)
     }
     /// The same number for the same city.

@@ -1,5 +1,5 @@
 /** The tools in their groups, with what each costs a player to know. */
-import { RoadKind, Zone } from "@vektor/wayleave-wasm";
+import { RoadKind, Shape, Zone } from "@vektor/wayleave-wasm";
 import type { Tool } from "./hands";
 
 export interface Offer {
@@ -21,6 +21,9 @@ const BLOCK = "M5 21V3h14v18M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2";
 const SHOP = "M3 9l2-5h14l2 5M3 9c0 3 4 3 4.5 0 .5 3 8.5 3 9 0 .5 3 4.5 3 4.5 0M5 12v8h14v-8";
 const WORKS = "M3 21V9l6 4V9l6 4V5h6v16zM7 17h2M13 17h2";
 const ROAD = "M8 3L5 21M16 3l3 18M12 4v3M12 11v3M12 18v3";
+const CHANGE = "M7 21L9 9M17 21L15 9M12 13v2M12 18v3M8 6l4-4 4 4";
+const ROUND = "M12 7a5 5 0 100 10 5 5 0 000-10zM12 2v5M12 17v5M2 12h5M17 12h5";
+const LAND = "M2 20l6-11 4 6 3-4 7 9z";
 
 export const GROUPS: readonly Group[] = [
   {
@@ -30,8 +33,10 @@ export const GROUPS: readonly Group[] = [
   {
     name: "Roads",
     offers: [
-      { name: "Street", icon: ROAD, tool: { do: "road", kind: RoadKind.street } },
-      { name: "Avenue", icon: ROAD, tool: { do: "road", kind: RoadKind.avenue } },
+      { name: "Road", icon: ROAD, tool: { do: "road", kind: RoadKind.street } },
+      { name: "Change", icon: CHANGE, tool: { do: "upgrade", kind: RoadKind.avenue } },
+      { name: "Roundabout", icon: ROUND, tool: { do: "circle" } },
+      { name: "Land", icon: LAND, tool: { do: "shape", how: Shape.raise } },
     ],
   },
   {
@@ -42,6 +47,7 @@ export const GROUPS: readonly Group[] = [
       { name: "Shops", icon: SHOP, tool: { do: "zone", zone: Zone.shops } },
       { name: "Offices", icon: BLOCK, tool: { do: "zone", zone: Zone.offices } },
       { name: "Industry", icon: WORKS, tool: { do: "zone", zone: Zone.industry } },
+      { name: "No zone", icon: "M5 5l14 14M19 5L5 19", tool: { do: "zone", zone: Zone.none } },
     ],
   },
   {

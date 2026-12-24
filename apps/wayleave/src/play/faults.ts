@@ -12,5 +12,7 @@ export const SAYS: Readonly<Record<number, string>> = {
   [Fault.noRoad]: "Needs a road next to it",
   [Fault.locked]: "Not available here, or not yet",
   [Fault.council]: "The council will not pay that much at once",
+  [Fault.sharp]: "Too sharp a turn",
+  [Fault.credit]: "The bank lends no more",
   [Fault.nothing]: "Nothing here to change",
 };
