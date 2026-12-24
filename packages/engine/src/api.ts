@@ -872,6 +872,11 @@ export interface Engine {
   setRooms(rooms: readonly Room[], portals: readonly Portal[]): Rooms;
   /** Null for none, the default. Outdoor worlds: outdoor/README.md. */
   setTerrain(terrain: Terrain | null): void;
+  /**
+   * After writing other values into the `heights`, `cover` and `streets.cover` of the terrain that is set: shows them within a box of
+   * metres. For land that is shaped while the game runs; costs far less than `setTerrain`. Land beyond, grass and water stay.
+   */
+  reshapeTerrain(x0: number, z0: number, x1: number, z1: number): void;
   /** After `setTerrain`. Null for none, the default. */
   setGrass(grass: GrassDesc | null): void;
   /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */

@@ -192,6 +192,11 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       made = ground && cover ? create(ground, cover) : undefined;
       if (made && !scene.drawers.includes(drawer)) scene.drawers.unshift(drawer);
     },
+    /** The cover, or the land, has changed within a box of metres. */
+    reshape(box: readonly [number, number, number, number]): void {
+      const cover = made?.ground.terrain.streets?.cover;
+      if (made && cover) made.painter.cover(markLakes(cover, 2049), box);
+    },
     add(desc: StreetTileDesc): StreetTile {
       if (!made) throw new Error("streets need a terrain with `streets`");
       return made.painter.add(desc);

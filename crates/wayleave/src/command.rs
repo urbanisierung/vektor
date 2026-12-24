@@ -36,6 +36,26 @@ pub enum Command {
     Tax { zone: Zone, percent: f32 },
     /// [6] 0 stands, 1 to 3.
     Speed(u8),
+    /// [14] `How`, radius, metres, then the places of a stroke.
+    Shape {
+        how: How,
+        radius: f32,
+        metres: f32,
+        stroke: Vec<V2>,
+    },
+}
+
+/// What a stroke does to the land. Under roads and buildings it stays as it is.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum How {
+    /// Up by `metres` in the middle of the brush, nothing at its edge.
+    Raise = 0,
+    Lower = 1,
+    /// As high as the land at the first place, `radius` to both sides, with banks.
+    Level = 2,
+    /// An even way from the height at the first place to that at the last.
+    Slope = 3,
 }
 
 impl Command {
@@ -72,6 +92,21 @@ impl Command {
                 percent: f(2)?.clamp(0.0, 30.0),
             },
             6 => Self::Speed(n(1)?.min(3)),
+            14 => Self::Shape {
+                how: match n(1)? {
+                    0 => How::Raise,
+                    1 => How::Lower,
+                    2 => How::Level,
+                    3 => How::Slope,
+                    _ => return None,
+                },
+                radius: f(2)?.clamp(8.0, 200.0),
+                metres: f(3)?.clamp(0.0, 20.0),
+                stroke: (4..words.len().saturating_sub(1).min(4 + 2 * 64))
+                    .step_by(2)
+                    .map(p)
+                    .collect::<Option<_>>()?,
+            },
             _ => return None,
         })
     }
