@@ -279,11 +279,11 @@ function sleeveSize(c: Ctx, s: number, out: [number, number]): void {
 }
 const WIDE = curve([
   [-0.06, 0.018, 0.04],
-  [-0.02, 0.033, 0.062],
-  [0.02, 0.047, 0.068],
-  [0.08, 0.06, 0.068],
-  [0.16, 0.061, 0.064],
-  [0.27, 0.056, 0.059],
+  [-0.02, 0.029, 0.06],
+  [0.02, 0.041, 0.064],
+  [0.08, 0.052, 0.065],
+  [0.16, 0.059, 0.065],
+  [0.27, 0.062, 0.066],
 ]);
 const SNUG = curve([
   [-0.06, 0.018, 0.04],
@@ -547,8 +547,9 @@ export function shorts(c: Ctx): void {
       uv: (u, y) => [(u - 0.5) * 0.58, y],
       pull(u, y, p) {
         const thigh = ramp(0.94, 0.8, y);
-        const free = 0.4 * ramp(0.8, hem + 0.02, y);
         const a = Math.atan2(p[0], -(p[2] - 0.006));
+        // Front and back lie on the thigh, which would come through; the outside swings.
+        const free = (0.08 + 0.32 * Math.sin(a) ** 2) * ramp(0.8, hem + 0.02, y);
         const col = ((((-a / (Math.PI * 2)) * COLUMNS - 0.5) % COLUMNS) + COLUMNS) % COLUMNS;
         const i = Math.floor(col);
         const f = col - i;

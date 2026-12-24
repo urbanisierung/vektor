@@ -42,11 +42,11 @@ fn paint_grime(uv: vec2f, px: f32) -> Surf {
   return Surf(clamp(vec3f(big, mid, fine), vec3f(0.0), vec3f(1.0)), 1.0 - smoothstep(0.08, 0.35, speck.f1), 0.0, 0.8, 1.0);
 }
 
-/** Thin cloth that has been worn for an hour: sharp small folds in all directions. */
+/** Thin cloth that has been worn for an hour: long soft folds, few of them sharp. */
 fn paint_crumple(uv: vec2f, px: f32) -> Surf {
-  let bend = 0.07 * vec2f(noise(uv, vec2i(4), 51u), noise(uv, vec2i(4), 52u));
-  let a = fbm(uv + bend, vec2i(5, 8), 3u, 53u);
-  let b = fbm(uv - bend, vec2i(9, 6), 3u, 57u);
-  let ridge = (1.0 - sqrt(abs(a) + 0.02)) * 0.7 + (1.0 - sqrt(abs(b) + 0.02)) * 0.45;
-  return Surf(vec3f(0.94 + 0.08 * ridge), clamp(ridge, 0.0, 1.0), 5.0 * ridge, 0.85, clamp(0.7 + 0.4 * ridge, 0.0, 1.0));
+  let bend = 0.09 * vec2f(noise(uv, vec2i(3), 51u), noise(uv, vec2i(3), 52u));
+  let a = noise(uv + bend, vec2i(7, 3), 53u) + 0.3 * noise(uv + bend, vec2i(13, 7), 54u);
+  let b = noise(uv - bend, vec2i(4, 8), 57u);
+  let ridge = 0.75 * (1.0 - sqrt(a * a + 0.012)) + 0.3 * (1.0 - sqrt(b * b + 0.03));
+  return Surf(vec3f(0.95 + 0.06 * ridge), clamp(ridge, 0.0, 1.0), 4.0 * ridge, 0.85, clamp(0.75 + 0.3 * ridge, 0.0, 1.0));
 }

@@ -74,10 +74,10 @@ fn painted_skin(spot: Spot, tint: vec3f, around: vec2f, hot: f32) -> Painted {
   let pale = saturate(dot(tone, vec3f(0.6)) * 1.6);
   base *= mix(vec3f(1.0), vec3f(1.04, 0.86, 0.84), hot * sweat * pale * (0.4 + 0.6 * cloud.g));
   // Dark skin has a stronger shine than its colour suggests.
-  let rough = mix(0.56, 0.44, 1.0 - pale) * mix(1.0, d.data.b * 2.0, 0.5) - 0.12 * sweat;
+  let rough = mix(0.66, 0.56, 1.0 - pale) * mix(1.0, d.data.b * 2.0, 0.5) - 0.1 * sweat;
   let drops = smoothstep(0.55, 0.9, cloud.a) * near;
   let wet = max(sweat, g.wetness * g.rain);
-  let coat = wet * (0.35 + 0.4 * smoothstep(0.35, 0.65, cloud.r) + 0.25 * drops);
+  let coat = wet * (0.1 + 0.3 * smoothstep(0.4, 0.7, cloud.r) + 0.3 * drops);
   return Painted(base, clamp(rough, 0.2, 0.9), tilted(spot, slope(d.data) * near), mix(1.0, d.data.a, near), 1.0,
     0.35, coat * 0.8, false);
 }
@@ -154,7 +154,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let ears = smoothstep(125.0, 135.0, p.x);
   let hot = row(0u).w;
   let red = saturate((0.45 * cheek + 0.5 * nose + 0.25 * chin) * (0.6 + 0.8 * cloud.g) * (1.0 + 1.2 * hot) * ahead + 0.35 * ears);
-  tint *= mix(vec3f(1.0), vec3f(1.04, 0.79, 0.74), red);
+  tint *= mix(vec3f(1.0), vec3f(1.02, 0.86, 0.82), red);
   let hollow = bell(p, vec2f(34.0, -3.0), vec2f(20.0, 12.0)) * ahead;
   tint *= mix(vec3f(1.0), vec3f(0.82, 0.73, 0.74), hollow * (0.45 + 0.4 * age));
   // Freckles for the fair ones, a mole or two for some.
@@ -174,7 +174,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let lip = smoothstep(low - soft, low + soft, cy) * (1.0 - smoothstep(top - soft, top + soft, cy))
     * (1.0 - smoothstep(0.9, 1.0, x)) * ahead;
   let pale = saturate(dot(row(0u).rgb, vec3f(0.6)) * 1.6);
-  let warm = mix(vec3f(0.85, 0.62, 0.66), vec3f(0.9, 0.56, 0.56), pale) * select(1.0, 0.88, cy > 0.0);
+  let warm = mix(vec3f(0.88, 0.7, 0.72), vec3f(0.92, 0.7, 0.68), pale) * select(1.0, 0.88, cy > 0.0);
   let crease = 0.9 + 0.2 * smoothstep(0.2, 0.8, fract(p.x / 2.3 + 2.0 * fine.r));
   tint = mix(tint, tint * warm * crease, lip);
   let gap = (1.0 - smoothstep(0.3, max(1.7, mm), abs(cy - 0.6 * x * x + 0.3))) * (1.0 - smoothstep(0.92, 1.1, x + max(p.x - 28.0, 0.0) / 28.0)) * ahead * step(p.x, 31.0);
@@ -197,7 +197,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let thick = (4.6 + 2.4 * look.x) * (1.0 - 0.6 * t);
   let inside = (1.0 - smoothstep(0.45, 1.25, abs(p.y - line_ + 1.6 * (fine.b - 0.5) * 3.0) / max(thick, 0.3)))
     * smoothstep(8.0, 16.0, p.x) * (1.0 - smoothstep(52.0, 58.0, p.x));
-  let lean = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin((p.x * 0.6 - (p.y - line_) * (1.0 - t)) * 4.6 + 9.0 * fine.r));
+  let lean = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin((p.x * 0.6 - (p.y - line_) * (1.0 - t)) * 5.5 + 16.0 * fine.r + 9.0 * hairs.a));
   let brow = inside * mix(0.82, 0.3 + 0.7 * lean, 1.0 - smoothstep(0.35, 0.9, mm)) * ahead * (0.7 + 0.3 * look.x);
 
   // The shadow of a beard: single dots near, an even shade far.
@@ -255,7 +255,7 @@ fn painted_eye(spot: Spot) -> Painted {
   let fibre = 0.5 + 0.5 * sin(turn * 37.0 + 3.0 * sin(turn * 11.0));
   var iris = row(9u).rgb * (0.7 + 0.5 * fibre) * (1.0 - 0.7 * smoothstep(0.38, 0.5, r));
   iris *= 1.0 + 0.7 * exp(-pow((r - 0.24) / 0.09, 2.0));
-  let white = mix(vec3f(0.46, 0.41, 0.38), vec3f(0.3, 0.17, 0.14), smoothstep(0.7, 1.4, r) * 0.7);
+  let white = mix(vec3f(0.68, 0.62, 0.59), vec3f(0.5, 0.3, 0.26), smoothstep(0.85, 1.5, r) * 0.7);
   var c = mix(iris, white, smoothstep(0.49 - blur, 0.52 + blur, r));
   c = mix(vec3f(0.003), c, smoothstep(0.18 - blur, 0.18 + blur, r));
   // The upper lid throws its shade on the ball, the corners lie deep.
@@ -324,11 +324,11 @@ fn painted_cloth(spot: Spot, color: vec3f, at: vec2f, heavy: f32) -> Painted {
   let fold = tile(spot, CRUMPLE, at, vec2f(1.0));
   let cloud = tile(spot, GRIME, at, vec2f(1.0)).albedo;
   let soaked = max(row(0u).w * 0.55 * smoothstep(0.35, 0.75, cloud.r + 0.25 * cloud.g), g.wetness * g.rain);
-  var base = color * mix(0.9, knit.albedo.r, near) * mix(1.0, fold.albedo.r, 0.8);
+  var base = color * mix(0.9, knit.albedo.r, near) * mix(1.0, fold.albedo.r, 0.5);
   base *= 1.0 - 0.38 * soaked;
   let dirt = row(7u).w * smoothstep(0.52, 0.8, cloud.r * 0.6 + cloud.g * 0.55);
   base = mix(base, mix(vec3f(0.06, 0.075, 0.02), vec3f(0.09, 0.055, 0.03), cloud.b), dirt * 0.75);
-  let bent = slope(knit.data) * 0.7 * near + slope(fold.data) * (1.0 - heavy) * crisp(spot, 0.03);
+  let bent = slope(knit.data) * 0.5 * near + slope(fold.data) * (1.0 - heavy) * crisp(spot, 0.03);
   return Painted(base, 0.82 - 0.3 * soaked, tilted(spot, bent), fold.data.a * mix(1.0, knit.data.a, near), 0.0,
     1.1 * (1.0 - soaked), 0.12 * soaked, false);
 }
@@ -355,14 +355,13 @@ fn painted_shirt(spot: Spot, back: bool) -> Painted {
   let x = spot.q.x * turn;
   let y = spot.q.y;
   let px = spot.px;
-  var color = pattern_at(select(-spot.q.x, spot.q.x, false), y, px);
-  if back {
-    // The pattern runs on around the body, but numbers need a calm ground.
-    color = pattern_at(spot.q.x, y, px);
-    let calm = u32(row(2u).w + 0.5);
-    if calm == 1u || calm == 2u || calm == 6u {
-      color = mix(color, row(2u).rgb, within(vec2f(x, y - 1.27), vec2f(0.15, 0.2), px));
-    }
+  let pattern = u32(row(2u).w + 0.5);
+  var color = pattern_at(spot.q.x, y, px);
+  if back && pattern == 4u {
+    color = row(2u).rgb;
+  } else if back && (pattern == 1u || pattern == 2u || pattern == 6u) {
+    // Numbers need a calm ground.
+    color = mix(color, row(2u).rgb, within(vec2f(x, y - 1.27), vec2f(0.15, 0.2), px));
   }
   let print = row(6u).rgb;
   let team = row(5u).w;
@@ -391,8 +390,11 @@ fn painted_shirt(spot: Spot, back: bool) -> Painted {
     made.roughness = mix(made.roughness, 0.6, badge.a);
     made.fuzz *= 1.0 - badge.a;
   }
-  // Prints are smooth foil on the cloth.
-  made.base = mix(made.base, print * 0.95, ink);
+  // Prints are smooth foil on the cloth, in another colour of the kit where theirs would drown.
+  let off = abs(color - print);
+  let drowned = smoothstep(0.25, 0.1, off.r + off.g + off.b);
+  let other = select(row(2u).rgb, row(3u).rgb, length(row(2u).rgb - print) < length(row(3u).rgb - print));
+  made.base = mix(made.base, mix(print, other, drowned) * 0.95, ink);
   made.roughness = mix(made.roughness, 0.42, ink);
   made.fuzz *= 1.0 - ink;
   return made;
@@ -497,7 +499,11 @@ fn paint_figure(in: Varying) -> Painted {
     case 10u: { return painted_boot(spot, true); }
     case 11u: { return painted_cloth(spot, row(11u).rgb, spot.q, 0.6); }
     case 12u: { return painted_cloth(spot, row(3u).rgb, spot.q, 0.8); }
-    case 13u: { return painted_cloth(spot, vec3f(0.8, 0.72, 0.06), spot.q, 0.8); }
+    case 13u: {
+      var made = painted_cloth(spot, vec3f(0.8, 0.72, 0.06), spot.q, 0.8);
+      made.gone = row(8u).w < 0.5;
+      return made;
+    }
     default: { return painted_lock(spot); }
   }
 }

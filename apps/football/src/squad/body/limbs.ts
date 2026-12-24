@@ -450,9 +450,16 @@ export function legs(c: Ctx): void {
     rows(c, Region.skin, pick(c, 8, 10, 18), list, {
       closed: true,
       flip: side < 0,
-      // Drawn in under the sock, so that it does not show through.
+      // Drawn in under sock and shorts, so that it does not show through.
       at: (u, y, out) =>
-        legPoint(c, side, y, (u - 0.5) * Math.PI * 2, y < c.kind.socks - 0.01 ? -0.004 : 0, out),
+        legPoint(
+          c,
+          side,
+          y,
+          (u - 0.5) * Math.PI * 2,
+          y < c.kind.socks - 0.01 ? -0.004 : -0.014 * ramp(0.595, 0.63, y),
+          out,
+        ),
       uv: (u, y) => [(u - 0.5) * 0.36, y],
       pull: (_u, y) => legPull(side, y),
     });
