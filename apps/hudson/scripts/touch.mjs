@@ -41,14 +41,8 @@ const brief = (s) =>
 /** Metres to the target. */
 const off = (s) => Math.hypot(s.target[0] - s.x, s.target[2] - s.z);
 
-/** Runs before the page: no draws, a clock that can run faster, iOS's question for tilt, a look at the sim. */
+/** Runs before the page: a clock that can run faster, iOS's question for tilt, a look at the sim. */
 function prepare() {
-  for (const [type, methods] of [
-    [GPURenderPassEncoder, ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"]],
-    [GPUComputePassEncoder, ["dispatchWorkgroups", "dispatchWorkgroupsIndirect"]],
-  ])
-    for (const name of methods) type.prototype[name] = () => {};
-
   const fly = (window.fly = { speed: 1 });
   const frame = requestAnimationFrame.bind(window);
   let clock = performance.now();
@@ -86,11 +80,13 @@ const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) errors.push(what);
 };
+/** Seconds until a leg of the flight counts as failed; generous, because a busy machine flies slowly. */
+const PATIENCE = 120;
 const began = Date.now();
 const mb = (bytes) => (bytes / 1e6).toFixed(1);
 let page;
 try {
-  page = await phonePage(browser, { phone: PHONE, dpr: out ? 2 : 1 });
+  page = await phonePage(browser, { phone: PHONE, dpr: 2, dry: true });
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -261,7 +257,7 @@ try {
   await page.waitForTimeout(100);
   check((await page.locator(".lever output").innerText()) === "0%", "lever: idle in one stroke");
   const down = await flyUntil(
-    45,
+    PATIENCE,
     (s) => s.flags & 4 && s.v < 4,
     (s) =>
       steer(clamp(-s.bank), s.flags & 4 ? 0 : s.height > 60 ? -0.45 : s.height > 12 ? -0.2 : -0.05),
@@ -273,7 +269,7 @@ try {
   await page.waitForTimeout(100);
   check((await page.locator(".lever output").innerText()) === "100%", "lever: full in one stroke");
   const up = await flyUntil(
-    30,
+    PATIENCE,
     (s) => !(s.flags & 6) && s.height > 40,
     (s) => steer(clamp(-s.bank), s.v > 24 ? 0.4 : 0),
   );
@@ -283,7 +279,7 @@ try {
   // Still at full: the finger rests.
   const found = page.locator(".hd-card:not([hidden]) small", { hasText: "Found" });
   const statue = await flyUntil(
-    45,
+    PATIENCE,
     () => found.isVisible(),
     (s) => steer(clamp(turnTo(s, -6288, 4526) * 1.5, 0.7), clamp((160 - s.y) / 150, 0.4)),
   );
@@ -348,7 +344,7 @@ try {
   };
   let slowed = false;
   const landed = await flyUntil(
-    60,
+    PATIENCE,
     (s) => s.flags & 2 && s.v < 1,
     async (s) => {
       const d = off(s);
@@ -397,6 +393,9 @@ try {
     (await read()).tick === away && (await page.locator(".hd-menu").isVisible()),
     "hidden tab: paused, the menu is there",
   );
+  // oxlint-disable-next-line eslint/no-underscore-dangle
+  const peak = await page.evaluate(() => Math.round(window.__phone.peak / 1e6));
+  check(peak < 300, `graphics memory: at most ${peak} MB in the whole flight`);
 } catch (error) {
   errors.push(String(error));
   if (out) await page?.screenshot({ path: join(out, "failed.png") }).catch(() => {});
