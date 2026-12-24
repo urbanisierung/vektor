@@ -1,11 +1,13 @@
 /** The menu: plain DOM, driven by mouse, touch and keys alone. It pauses the flight, see `flow.ts`. */
-import type { Tier } from "@vektor/engine";
+import { isPhone, type Tier } from "@vektor/engine";
 import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
+import { tierChoices } from "./settings";
 import { allTasks, bestText, needs } from "./tasks";
 import "./menu.css";
 import { QUIET_SIGHTS, SIGHTS } from "./sights";
+import { touch } from "./touch";
 
 export interface MenuHost {
   /** Changed in place, then `changed` is called. */
@@ -92,6 +94,13 @@ const slider = (
     set(Number(input.value));
     out.textContent = say(Number(input.value));
   });
+  // A finger that turns out to scroll has moved the slider on its way: put it back.
+  let before = input.value;
+  input.addEventListener("pointerdown", () => (before = input.value));
+  input.addEventListener("pointercancel", () => {
+    input.value = before;
+    input.dispatchEvent(new Event("input"));
+  });
   return el("label", {}, el("span", {}, label), input, out);
 };
 
@@ -120,6 +129,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
   const box = el("div", { className: "hd-menu", hidden: true });
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Menu");
+  box.tabIndex = -1;
   const tabs = el("nav");
   tabs.setAttribute("role", "tablist");
   const panel = el("section");
@@ -243,13 +253,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
         select<Tier | "auto">(
           "Picture quality (after reload)",
           s.tier ?? "auto",
-          [
-            ["auto", "Automatic"],
-            ["low", "Low"],
-            ["medium", "Medium"],
-            ["high", "High"],
-            ["ultra", "Ultra"],
-          ],
+          tierChoices(isPhone()),
           (v) => {
             save("tier", v === "auto" ? null : v);
             reload.hidden = false;
@@ -326,8 +330,11 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
   return {
     open(): void {
       box.hidden = false;
+      map.textContent = touch.active ? "Map" : "Map (M)";
       show(tab);
-      tabButtons[TABS.indexOf(tab)]!.focus();
+      // By touch no ring around a tab.
+      (touch.active ? box : tabButtons[TABS.indexOf(tab)]!).focus();
+      if (touch.active) tabButtons[TABS.indexOf(tab)]!.scrollIntoView({ block: "nearest" });
     },
     close(): void {
       box.hidden = true;

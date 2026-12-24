@@ -1,4 +1,5 @@
 /** Every building keeps to its plot and to its triangles. One alone: `npx vp test run src/civic -t stadium`. */
+import { readFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
 import { ITEMS } from "@vektor/wayleave-wasm";
 import { make, triangles } from "./kit/model";
@@ -72,4 +73,11 @@ test.each(ITEMS.map((item, i) => [item, i] as const))("%s", (item, i) => {
     expect(m.every(Number.isFinite), "movement").toBe(true);
     expect(m[15]).toBe(1);
   }
+});
+
+test("sizes are those of the sim", () => {
+  const url = new URL("../../../../crates/wayleave/src/buildings.rs", import.meta.url);
+  const rows = readFileSync(url, "utf8").matchAll(/ item\(\s*"([\w-]+)",\s*(\d+),\s*(\d+)/g);
+  const catalogue = [...rows].map(([, name, wide, deep]) => [name, Number(wide), Number(deep)]);
+  expect(catalogue).toEqual(ITEMS.map((item, i) => [item, ...SIZES[i]!]));
 });

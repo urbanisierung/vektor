@@ -87,6 +87,69 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
       x += (w + 1) * PLOT;
     }
   },
+  /** The first town, rich, with buses, trams and those who come when something happens. */
+  moving(city) {
+    city.act({ do: "begin", scenario: 0, map: 1, rich: true });
+    TOWNS.first!(city);
+    for (let x = -1480; x < -860; x += 45) city.act({ do: "upgrade", kind: 5, at: [x, -200] });
+    const place = (name: (typeof ITEMS)[number], at: Point) => {
+      const fault = city.act({ do: "place", item: ITEMS.indexOf(name), at });
+      if (fault) console.warn(`${name}: fault ${fault}`);
+    };
+    /** Where there is room: along the streets, from the south-west. */
+    const fit = (name: (typeof ITEMS)[number]) => {
+      for (let z = 60; z > -470; z -= 15)
+        for (let x = -1500; x < -850; x += 15)
+          if (!city.act({ do: "place", item: ITEMS.indexOf(name), at: [x, z] })) return;
+      console.warn(`no room for ${name}`);
+    };
+    place("police-station", [-1310, -385]);
+    for (const name of [
+      "gas-plant",
+      "sewage-works",
+      "water-tower",
+      "water-tower",
+      "recycling-yard",
+      "primary-school",
+      "fire-house",
+      "clinic",
+      "small-park",
+    ] as const)
+      fit(name);
+    const stops = (points: readonly Point[], kind: number, vehicles: number) => {
+      const fault = city.act({ do: "line", kind, vehicles, fare: 1, stops: points });
+      if (fault) console.warn(`line: fault ${fault}`);
+    };
+    stops(
+      [
+        [-1400, -200],
+        [-1300, -200],
+        [-1130, -200],
+        [-950, -200],
+      ],
+      1,
+      3,
+    );
+    stops(
+      [
+        [-1440, -330],
+        [-1300, -440],
+        [-1100, -450],
+        [-900, -330],
+        [-900, -100],
+        [-1100, 50],
+        [-1300, 45],
+        [-1440, -100],
+        [-1440, -330],
+      ],
+      0,
+      6,
+    );
+  },
+  /** The town of the second scenario: one bridge, and everybody wants over it. */
+  rush(city) {
+    city.act({ do: "begin", scenario: 2 });
+  },
   /** Bridges, a highway over streets, a roundabout. On map 2. */
   bridges(city) {
     city.act({ do: "begin", scenario: 0, map: 2, rich: true });
@@ -148,6 +211,9 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
           list[at + Building.people] = 4;
           // Every 160 m another street, so that several characters show.
           list[at + Building.road] = row * 8 + Math.floor((x - x0) / 160);
+          // Two abandoned, two burnt, two without power on the upper side.
+          if (side < 0)
+            list[at + Building.state] = [0, 0, 0, 4, 0, 16, 0, 1][n % 8]! * Number(n < 16);
           id++;
           x += wide * PLOT + (n % 5 === 4 ? 24 : 0);
         }
@@ -170,6 +236,24 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
         radius: zone === Zone.shops ? 120 : 420,
         places: [[-520, 1160]],
       });
+  },
+  /** Every kind of road side by side, with junctions between them. For looking at the paint. */
+  kinds(city) {
+    city.act({ do: "begin", scenario: 0, map: 10, rich: true });
+    // Street, avenue, lane, trees, boulevard, one way, tram street, path; from north to south.
+    const rows = [0, 1, 3, 4, 5, 6, 9, 7];
+    for (const [i, kind] of rows.entries())
+      road(city, kind, [-300, -700 + 80 * i], [300, -700 + 80 * i]);
+    road(city, 0, [-180, -760], [-180, -80]);
+    road(city, 1, [0, -760], [0, -80]);
+    road(city, 5, [180, -760], [180, -80]);
+    road(city, 2, [-400, 60], [400, 60]);
+    road(city, 0, [-200, 200], [200, 200]);
+    road(city, 0, [0, 130], [0, 320]);
+    city.act({ do: "circle", at: [0, 200], radius: 22 });
+    city.act({ do: "zone", zone: Zone.houses, radius: 120, places: [[-90, -620]] });
+    city.act({ do: "zone", zone: Zone.shops, radius: 120, places: [[90, -460]] });
+    city.act({ do: "zone", zone: Zone.flats, radius: 120, places: [[-90, -300]] });
   },
   none() {},
 };

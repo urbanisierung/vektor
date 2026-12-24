@@ -49,7 +49,7 @@ export async function create(
   if (bench) {
     // The flight begins with everything there that its first picture shows.
     bench.fly();
-    await Promise.all([stream?.settle(), landmarks.ready]);
+    await Promise.all([stream?.settle(), landmarks.settle()]);
     bench.begin();
   }
   if (still) {
@@ -64,16 +64,19 @@ export async function create(
     session.paused = false;
   } else {
     const root = document.getElementById("hud")!;
-    play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
+    // Before `createPlay`, which pauses a flight that is taken up again.
     session.paused = false;
+    play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
     cameraKeys = bindCamera(aircraft.camera, document.getElementById("view")!);
   }
   return {
     // A still has its controls from the query and never asks; the speed test flies by itself.
     controls: (out) => play?.controls(out),
     bench: bench?.overlay,
+    save: () => play?.save(),
     async settle() {
       await stream?.settle();
+      await landmarks.settle();
       await life?.settle();
     },
     update({ dt, time }) {

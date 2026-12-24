@@ -256,6 +256,7 @@ export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
       look(true);
       while (working()) await new Promise((done) => setTimeout(done, 20));
       for (const crew of crews.values()) while (crew.waits) crew.take();
+      for (const crew of crews.values()) crew.update(now, set);
     },
     ghost(item, site) {
       const [x, z] = site?.at ?? [0, 0];

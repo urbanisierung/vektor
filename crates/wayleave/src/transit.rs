@@ -1,7 +1,7 @@
 //! Lines of buses, trams and trains: where they run, how often, who rides, and who is left standing.
 use crate::command::Fault;
 use crate::maths::V2;
-use crate::roads::{self, KINDS, Roads};
+use crate::roads::{self, BOULEVARD, KINDS, Roads, TRAM_STREET};
 use crate::traffic::{PARTS, Traffic};
 use serde::{Deserialize, Serialize};
 
@@ -80,6 +80,8 @@ pub struct Line {
     boarding: u32,
     /// How full the fullest part of the way is in the busiest hour: above 1 people are left standing.
     pub full: f32,
+    /// Where its vehicles are.
+    pub runs: Vec<crate::fleet::Mover>,
 }
 impl Line {
     pub fn headway(&self) -> f32 {
@@ -610,12 +612,12 @@ impl Rides<'_> {
     }
 }
 
-/// Whether a service may stop on a kind of road.
+/// Whether a service may stop, and trams drive, on a kind of road.
 pub fn serves(service: u8, road: u8) -> bool {
-    let road = &KINDS[road as usize];
     match service {
-        0 => road.frontage,
-        _ => road.frontage && road.width > 14.0,
+        0 => KINDS[road as usize].frontage && KINDS[road as usize].capacity > 0.0,
+        // Trams need rails.
+        _ => matches!(road, BOULEVARD | TRAM_STREET),
     }
 }
 fn on(roads: &Roads, arc: u32, p: V2) -> bool {
@@ -630,6 +632,7 @@ fn on(roads: &Roads, arc: u32, p: V2) -> bool {
 fn lay(line: &mut Line, roads: &Roads, traffic: &Traffic) -> bool {
     line.path.clear();
     line.calls.clear();
+    line.runs.clear();
     let mut order: Vec<usize> = (0..line.stops.len()).collect();
     if !line.ring {
         order.extend((1..line.stops.len() - 1).rev());

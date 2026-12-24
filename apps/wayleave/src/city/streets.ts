@@ -1,6 +1,7 @@
 /** Roads of the sim as those of a `Tile`: whole curves, so that every tile that shows a part of one paints it the same. */
-import { type Tile, UNIT } from "@vektor/newyork";
+import { Extra, type Tile, UNIT } from "@vektor/newyork";
 import { CHUNK, Form, LaidRoad, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
+import { atNodes } from "./crossings";
 
 /** `RoadKind`s as kinds of roads of packages/newyork. */
 const KINDS = [6, 4, 1, 6, 6, 3, 6, 9, 10, 6, 2] as const;
@@ -13,22 +14,33 @@ interface Line {
   width: number;
   way: number;
   id: number;
+  /** See `Extra`. */
+  extra: number;
 }
 
 const step = (v: number) => Math.round(v * UNIT);
 
 /** `x0`, `z0`: the tile's corner. */
-export function streetsOf(words: Uint32Array<ArrayBuffer>, x0: number, z0: number): Tile["roads"] {
+export function streetsOf(
+  words: Uint32Array<ArrayBuffer>,
+  nodes: Uint32Array<ArrayBuffer>,
+  x0: number,
+  z0: number,
+): Tile["roads"] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
   const lines: Line[] = [];
+  const waits = atNodes(words, nodes);
   for (let at = 0; at < words.length; at += LaidRoad.words) {
     const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
     const y = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
-    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 12));
     const look = words[at + LaidRoad.look]!;
+    const ring = look >>> 24 !== 0;
+    // A roundabout is small: finer, so that it looks round.
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / (ring ? 3 : 12)));
     const [kind, form] = [look & 0xff, (look >> 8) & 0xff];
     if (form === Form.tunnel) continue;
     const bridge = form === Form.bridge;
+    const wait = waits.get(words[at + LaidRoad.id]!);
     const point = (i: number): [number, number, number] => {
       const t = i / parts;
       const s = 1 - t;
@@ -56,11 +68,14 @@ export function streetsOf(words: Uint32Array<ArrayBuffer>, x0: number, z0: numbe
           width: (ROAD_WIDTHS[kind] ?? 9) * 4,
           way: Number(kind === RoadKind.oneWay || kind === RoadKind.ramp),
           id: words[at + LaidRoad.id]!,
+          extra: (kind + 1) | (ring ? Extra.ring : 0),
         };
+        if (i === 1) open.extra |= wait?.[0] ?? 0;
         lines.push(open);
       }
       open.points.push(step(b[0]), step(b[1]));
       open.heights.push(b[2]);
+      if (i === parts) open.extra |= wait?.[1] ?? 0;
     }
   }
   // Small ones first.
@@ -76,5 +91,6 @@ export function streetsOf(words: Uint32Array<ArrayBuffer>, x0: number, z0: numbe
     height: Int16Array.from(lines.flatMap((l) => l.heights)),
     bridge: none,
     seed: Uint16Array.from(lines, (l) => Math.imul(l.id + 1, 0x9e3779b1) >>> 16),
+    extra: Uint32Array.from(lines, (l) => l.extra >>> 0),
   };
 }

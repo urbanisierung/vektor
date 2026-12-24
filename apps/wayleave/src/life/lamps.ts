@@ -13,13 +13,13 @@ import type { Living } from "./part";
 const RECORD = 8;
 /** `sky.lamps` over which the groups come on, one after another through the dusk. */
 const ON = [0.2, 0.38, 0.56, 0.74];
-/** By `like` of `LAMP_STYLE`, sRGB: warm in the streets, whiter on avenues, sodium on the highway. */
+/** By `LAMP_STYLE`, sRGB: warm in the streets, whiter on avenues, sodium on the highway. */
 const TINTS: readonly Rgb[] = [
   [1, 0.72, 0.4],
   [1, 0.85, 0.62],
   [1, 0.6, 0.22],
 ];
-/** How large a glow is, by `like`. */
+/** How large a glow is, by `LAMP_STYLE`. */
 const BRIGHT = [2.2, 3.2, 3];
 /** Candela of a pool's light, and its reach in metres. */
 const POWER = 32;
@@ -92,7 +92,7 @@ export function createLamps({ engine, city }: Setup, sky: Sky): Living {
     for (const patch of patches) patch.remove();
     patches.length = 0;
     // A copy: asking for a height ends the answer's life.
-    lamps = placeLamps(city.roads().words.slice(), city.height);
+    lamps = placeLamps(city.laid().roads.words.slice(), city.height);
     add(lamps, (data, at, l) => {
       data.set([l.x, l.y, l.z, l.seed, l.heading, LAMP_STYLE[l.kind]!.scale], at);
       return 0;
@@ -102,9 +102,9 @@ export function createLamps({ engine, city }: Setup, sky: Sky): Living {
         (l) => Math.min(ON.length - 1, Math.floor(l.turn * ON.length)) === g,
       );
       glows[g] = add(group, (data, at, l) => {
-        const size = BRIGHT[LAMP_STYLE[l.kind]!.like]! * (0.75 + 0.5 * l.seed);
+        const size = BRIGHT[l.kind]! * (0.75 + 0.5 * l.seed);
         data.set([l.hx, l.hy - 0.15, l.hz, l.seed, 0, size], at);
-        return 1 + LAMP_STYLE[l.kind]!.like;
+        return 1 + l.kind;
       });
     }
     picked.x = Infinity;
@@ -139,13 +139,12 @@ export function createLamps({ engine, city }: Setup, sky: Sky): Living {
       const d = Math.hypot(l.hx - x, l.hz - z);
       const power = POWER * Math.min(1, Math.max(0.15, (edge - d) / (edge * 0.3)));
       const at = n * LIGHT_FLOATS;
-      const { like, scale } = LAMP_STYLE[l.kind]!;
-      const tint = TINTS[like]!;
-      const more = like === 0 ? 1 : 1.5;
+      const tint = TINTS[l.kind]!;
+      const more = l.kind === 0 ? 1 : 1.5;
       held[at] = l.hx;
       held[at + 1] = l.hy - 0.4;
       held[at + 2] = l.hz;
-      held[at + 3] = RANGE * scale;
+      held[at + 3] = RANGE * LAMP_STYLE[l.kind]!.scale;
       held[at + 4] = tint[0] ** 2.2 * power * more;
       held[at + 5] = tint[1] ** 2.2 * power * more;
       held[at + 6] = tint[2] ** 2.2 * power * more;

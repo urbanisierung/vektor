@@ -87,6 +87,7 @@ pub const GUIDE: usize = 6;
 ///   outside << 16, place, height, the two roads that go first (or `u32::MAX`).
 /// 6 traffic of all roads, see `Traffic::words`; with `a` = 1 + a road who drives there, see `Traffic::who`; with `a` = 0xffffffff the
 ///   habits of all: minutes to work, percent of trips by bus and tram, percent by car.
+/// 7 vehicles with a place of their own, see `Fleet::words`.
 /// 8 lines of buses and trams, see `Transit::words`.
 /// 10 how the scenario stands, see `scenario::words`; with `a` = 1 + a number what that scenario has, see `scenario::kit`.
 pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
@@ -156,6 +157,7 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
         6 if a == u32::MAX => out.extend(city.state.traffic.habits().map(f32::to_bits)),
         6 if a > 0 => city.state.traffic.who(&city.state.roads, a - 1, out),
         6 => city.state.traffic.words(&city.state.roads, out),
+        7 => (city.state.fleet).words(&city.state.roads, &city.land, &city.state.transit, out),
         8 => city.state.transit.words(&city.state.roads, out),
         3 => view(city, a, out),
         4 => about(city, a, out),

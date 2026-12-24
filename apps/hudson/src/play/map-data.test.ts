@@ -2,6 +2,9 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   clampView,
   clearOfTowers,
+  doubleTap,
+  nearest,
+  pinch,
   MAP_HALF,
   PLACES,
   panBy,
@@ -58,6 +61,38 @@ test("no goal between or close to the towers", () => {
   const middle = clearOfTowers(TOWERS.x, TOWERS.z);
   expect(Math.hypot(middle[0] - TOWERS.x, middle[1] - TOWERS.z)).toBeCloseTo(TOWERS.radius);
   expect(clearOfTowers(0, 0)).toEqual([0, 0]);
+});
+
+test("two fingers zoom around their middle and drag it along", () => {
+  const v = view();
+  const under = toCity(v, 400, 300);
+  // Apart from 100 to 200 pixels, the middle from (400, 300) to (450, 300).
+  pinch(v, [350, 300], [350, 300], [450, 300]);
+  pinch(v, [450, 300], [550, 300], [350, 300]);
+  expect(v.scale).toBeCloseTo(0.2);
+  expect(toCity(v, 450, 300)[0]).toBeCloseTo(under[0]);
+  expect(toCity(v, 450, 300)[1]).toBeCloseTo(under[1]);
+  pinch(v, [10, 10], [20, 20], [10, 10]);
+  expect(Number.isFinite(v.scale)).toBe(true);
+});
+
+test("the nearest sight within reach is picked", () => {
+  const sights = [
+    { id: "a", x: 0, z: 0 },
+    { id: "b", x: 300, z: 0 },
+  ];
+  // 0.1 pixels a metre: they are at pixels 400 and 430.
+  expect(nearest(view(), sights, 420, 300, 24)?.id).toBe("b");
+  expect(nearest(view(), sights, 380, 300, 24)?.id).toBe("a");
+  expect(nearest(view(), sights, 380, 300, 10)).toBeUndefined();
+});
+
+test("a second tap soon and close is a double tap", () => {
+  const first = { x: 100, y: 100, time: 1000 };
+  expect(doubleTap(first, { x: 120, y: 90, time: 1250 })).toBe(true);
+  expect(doubleTap(first, { x: 100, y: 100, time: 1500 })).toBe(false);
+  expect(doubleTap(first, { x: 200, y: 100, time: 1100 })).toBe(false);
+  expect(doubleTap(null, first)).toBe(false);
 });
 
 describe("names", () => {

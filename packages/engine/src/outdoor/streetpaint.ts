@@ -5,6 +5,7 @@
 import { STREET_CELLS, type StreetTile, type StreetTileDesc } from "../api";
 import { createSpace } from "./streetplan";
 import naturalShader from "./streets_natural.wgsl?raw";
+import europeShader from "./streets_europe.wgsl?raw";
 import paintShader from "./streets_paint.wgsl?raw";
 
 export const PAINT_FORMAT = "rgba8unorm";
@@ -104,7 +105,7 @@ export function createStreetPainter(
   });
   const module = device.createShaderModule({
     label: "street paint",
-    code: paintShader + (bedMap ? naturalShader : ""),
+    code: paintShader + europeShader + (bedMap ? naturalShader : ""),
   });
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [paintLayout] });
   const over: GPUBlendComponent = { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" };

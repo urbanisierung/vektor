@@ -148,10 +148,18 @@ function pit(y: Yard, v: number, w: number, d: number): void {
       );
 }
 
-function scaffold(y: Yard, v: number, w: number, d: number, to: number, all: boolean): void {
+function scaffold(
+  y: Yard,
+  v: number,
+  w: number,
+  d: number,
+  to: number,
+  all: boolean,
+  from = -0.2,
+): void {
   const hex = of(NETS, y.roll());
   const net = (box: readonly [number, number, number, number]) =>
-    y.box(CityThing.scaffold, box, -0.2, to, hex);
+    y.box(CityThing.scaffold, box, from, to, hex);
   net([0, v - d / 2 - 0.9, w + 1.8, 0.2]);
   net([w / 2 + 0.9, v, 0.2, d + 1.6]);
   if (!all) return;
@@ -251,12 +259,13 @@ export function site(y: Yard): void {
         );
     y.box(CityThing.wood, [side * w * 0.2, v, 3.6, 2], top, top + 0.5, 0xb09468);
     y.box(CityThing.wall, [-side * w * 0.22, v + 1, 1.2, 1], top, top + 0.9, of(BRICKS, roll()));
-    scaffold(y, v, w, d, top + 1, true);
+    // Around a tower the nets climb with the topmost floors.
+    scaffold(y, v, w, d, top + 1, true, done > 6 ? top - 9.6 : undefined);
   } else {
     y.box(CityThing.bulkhead, [0, v, 4, 3.5], top, top + 2.4, 0x9a978f);
     for (let i = 0; i < 3; i++)
       y.box(CityThing.unit, [-3 + i * 2.4, v - d * 0.3, 1.4, 1.2], top, top + 0.9, 0xb6b8b8);
-    scaffold(y, v, w, d, top * 0.55, false);
+    scaffold(y, v, w, d, Math.min(top * 0.55, 16), false);
   }
   if (!tower) {
     // A mast and its platform instead of a crane.

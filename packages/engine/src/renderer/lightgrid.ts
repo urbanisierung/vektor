@@ -6,8 +6,8 @@ import { type ShadowResources } from "./shadows";
 export const GRID = [32, 16, 32] as const;
 export const CELL_LIGHTS = 128;
 const CELLS = GRID[0] * GRID[1] * GRID[2];
-/** Per cell: a count, then the light indices. */
-export const CELL_BYTES = CELLS * (CELL_LIGHTS + 1) * 4;
+/** Per cell: a word with the count, then the light indices, a byte each: MAX_LIGHTS is 256. */
+export const CELL_BYTES = CELLS * (4 + CELL_LIGHTS);
 
 /** The box snaps to this, so that the cells stay put while lights move about. */
 const SNAP = 4;

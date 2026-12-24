@@ -7,7 +7,7 @@ import { loadSettings } from "./play/saves/settings";
 import { arrive } from "./play/scenario/handoff";
 import { createClock } from "./clock";
 import { TOWNS } from "./towns";
-import { VIEWS } from "./views";
+import { posesFrom, VIEWS } from "./views";
 
 const loading = loadCity(fetch(wasm));
 let city: City;
@@ -22,7 +22,8 @@ runGame({
     if (!params.has("shot")) arrive(city);
     return createClock(city);
   },
-  views: VIEWS,
+  // The same object: some towns add views of their own.
+  views: Object.assign(VIEWS, posesFrom(params)),
   // The saved choice of picture quality; a still is what its address says.
   tier: () => {
     const { quality } = loadSettings();
