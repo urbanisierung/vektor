@@ -266,6 +266,27 @@ async function byMouse() {
   await game.picture("mouse-traffic");
   await page.evaluate(() => (window.probe.hands.view = -1));
 
+  // A car of our own: the real ones come and go.
+  await game.look(-1300, -200, 300);
+  const real = await page.evaluate(() => {
+    const { hands } = window.probe;
+    const cars = hands.cars().length;
+    window.car = { key: 7, x: -1300, z: -200, long: 4 };
+    hands.cars = () => [window.car];
+    return cars;
+  });
+  await mouse.click(...(await game.at(-1300, -200)));
+  await page.evaluate(() => (window.car.x += 90));
+  await game.rest(40);
+  now = await game.seen();
+  check(
+    now.selection?.kind === "vehicle" && Math.abs(now.target[0] + 1210) < 25,
+    `a car is chosen and followed (${real} real ones about)`,
+  );
+  await page.evaluate(() => (window.probe.hands.cars = () => []));
+  await game.rest(3);
+  check((await game.seen()).selection === null, "and let go when it is gone");
+
   // Without mouse or fingers: the tool works at the middle of the picture.
   await game.look(-700, -200, 500);
   await mouse.move(5, 5);
