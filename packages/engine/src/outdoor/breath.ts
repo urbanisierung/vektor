@@ -92,11 +92,11 @@ export function createBreath(
   let hdr: GPUTexture | undefined;
   let desc: GPURenderPassDescriptor | undefined;
 
-  function create(bytes: number) {
+  function create() {
     const module = device.createShaderModule({ label: "breath", code: ctx.common + shader });
     const buffer = device.createBuffer({
       label: "breath",
-      size: bytes,
+      size: PUFFS * FLOATS * 4,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     const layout = device.createBindGroupLayout({
@@ -135,6 +135,9 @@ export function createBreath(
 
   return {
     name: "breath",
+    prepare() {
+      made ??= create();
+    },
     resize(targets) {
       depth = targets.depth;
       hdr = targets.hdr;
@@ -146,7 +149,7 @@ export function createBreath(
         if (!stadium.desc || cold <= 0 || !depth || !hdr) return;
         puffs ??= createPuffs();
         if (!puffs.advance(casters, frame.dt)) return;
-        made ??= create(puffs.data.byteLength);
+        made ??= create();
         desc ??= {
           label: "breath",
           colorAttachments: [{ view: hdr.createView(), loadOp: "load", storeOp: "store" }],

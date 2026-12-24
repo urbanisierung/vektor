@@ -238,7 +238,10 @@ export async function createEngine({
       sight.reset();
       return sight.rooms.set(rooms, portals);
     },
-    setFloods: (desc) => floodLight.set(desc),
+    setFloods(desc) {
+      if (desc) for (const feature of features) feature.prepare?.();
+      return floodLight.set(desc);
+    },
     setTerrain: outdoor.setTerrain,
     setGrass: outdoor.setGrass,
     bend,

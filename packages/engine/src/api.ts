@@ -947,6 +947,8 @@ export interface Feature {
   resize?(targets: Targets): void;
   readonly passes: Partial<Record<Slot, (frame: Frame) => void>>;
   destroy?(): void;
+  /** `setFloods` was called, behind the loading screen: compile what only a stadium needs, or the first frame that uses it halts. */
+  prepare?(): void;
 }
 
 export interface Stats {

@@ -24,7 +24,8 @@ Lamps follow the match clock minute by minute, the sun moves on at half-time. `f
 
 | Tier | Lamps with fine shadows | Lookups per pixel and lamp | Shadow maps, sun and floods | Lens, only while used at 1080p | Rain or snow |
 | ---- | ----------------------- | -------------------------- | --------------------------- | ------------------------------ | ------------ |
-| phone, low | 1, the others as four blobs by formula | 4 | 8 MB by day, 4 MB by night | 50 MB (`show` decides) | 3,000 drops |
+| phone | 1, the others as four blobs by formula | 4 | 19 MB by day, 9 MB by night | 50 MB (`show` decides) | 3,000 drops |
+| low | the same | 4 | 8 MB, 4 MB | 50 MB | 3,000 |
 | medium | 2 | 5, and 4 to find the caster | 19 MB, 9 MB | 50 MB | 8,000 |
 | high | 4 | 7 and 6 | 34 MB, 17 MB | 50 MB | 15,000 |
 | ultra | 4 | 12 and 8 | 134 MB, 67 MB | 50 MB | 24,000 |
@@ -34,3 +35,4 @@ the people times the lamps with shadows and the sun; breath 192, glare at most 4
 
 GPU time was never measured, there is no graphics card here: the 1.9 ms on `high` are a design, not a result. `?bench` will tell; the passes are called `pitch shadows`, `stadium air`, `glare`, `rain and snow`, `breath`, `lens`.
 If they are too much: `TIERS` in `floods.ts` (taps, then lamps), `STEPS` in `floodair.ts`, `COUNTS` in `fall.ts`.
+The emulated iPhone took 69 MB of graphics memory in all in a rainy night match, and compiled nothing after the loading screen (`Feature.prepare`).
