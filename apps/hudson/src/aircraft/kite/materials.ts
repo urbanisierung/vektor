@@ -10,6 +10,8 @@ interface Scheme {
   base: Rgb;
   band: Rgb;
   stripe: Rgb;
+  /** How much clear coat lies over the band: less where the blue sky in it would turn a red purple. */
+  coat?: number;
   /** 0 paint, 1 bare polished metal for the base. */
   metal: number;
 }
@@ -18,7 +20,8 @@ export const LIVERIES: readonly Scheme[] = [
   {
     name: "ivory, deep red, gold",
     base: [0.74, 0.69, 0.56],
-    band: [0.2, 0.012, 0.014],
+    band: [0.25, 0.017, 0.002],
+    coat: 0.35,
     stripe: [0.6, 0.37, 0.07],
     metal: 0,
   },
@@ -49,7 +52,7 @@ const gloss = (color: Rgb, texture = "skin"): Material => ({
 
 export function liveryMaterial(
   paint: LiveryPaint,
-  { base, band, stripe, metal }: Scheme,
+  { base, band, stripe, metal, coat = 1 }: Scheme,
 ): Material {
   const bare = (texture: string): Material => ({
     baseColor: base,
@@ -65,15 +68,15 @@ export function liveryMaterial(
     case "chip":
       return metal ? bare("chipped") : gloss(base, "chipped");
     case "band":
-      return gloss(band);
+      return { ...gloss(band), clearcoat: coat };
     case "chipBand":
-      return gloss(band, "chipped");
+      return { ...gloss(band, "chipped"), clearcoat: coat };
     case "stripe":
       return { ...gloss(stripe), metallic: stripe[0] > 0.5 && stripe[2] < 0.1 ? 0.55 : 0 };
     case "spinner":
       return metal
         ? { baseColor: [0.7, 0.71, 0.73], roughness: 0.45, metallic: 1, layer: layer("metal") }
-        : gloss(band, "metal");
+        : { ...gloss(band, "metal"), clearcoat: coat };
   }
 }
 

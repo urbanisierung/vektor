@@ -1,8 +1,11 @@
+import { wgsl } from "@vektor/shell/wgsl";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   // Relative, so the landing page can serve the game from /longshadow/play/.
   base: "./",
+  plugins: [wgsl()],
+  worker: { format: "es", plugins: () => [wgsl()] },
   build: { target: "es2023", assetsInlineLimit: 0 },
   // Some tests build a whole level or drive for a minute, and CI runs them beside the Rust ones.
   test: { testTimeout: 30_000 },

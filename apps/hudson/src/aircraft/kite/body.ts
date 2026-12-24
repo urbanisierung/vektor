@@ -2,7 +2,6 @@
 import { add, Mesher, scale, type V3 } from "@vektor/shell";
 import { beyond, type Cut, Skin, steps, type Surface, within } from "../shape";
 import {
-  cached,
   contour,
   eased,
   held,
@@ -51,21 +50,25 @@ const hole =
   (p) =>
     (Math.hypot((p[0] - x) / ax, (p[1] - y) / ay) - 1) * Math.min(ax, ay);
 
+/** Outside every window's edge. */
+const open: Cut = (p) => {
+  let least = Infinity;
+  for (let i = 0; i < noWindows.length; i++) least = Math.min(least, noWindows[i]!(p));
+  return least - 0.02;
+};
+const outside: Cut = (p) => -BAND(p);
+
 export function buildBody(kit: Kit): void {
   const ss = steps(NOSE, TAIL, 88);
   const ts = steps(0, 1, 56);
-  const open = cached((p) => Math.min(...noWindows.map((w) => w(p))) - 0.02);
-  const band = cached(BAND);
-  const oil = cached(OILY);
-  const outside: Cut = (p) => -band(p);
   const once = held(hull);
   const shell = (paint: Parameters<Kit["skin"]>[0], ...keep: Cut[]): void => {
     patchKept(kit.skin(paint), once, ss, ts, [open, ...keep], { uv });
   };
-  shell("band", band);
+  shell("band", BAND);
   shell("base", within(waist), outside);
-  shell("base", waist, outside, within(oil));
-  shell("oily", waist, outside, oil);
+  shell("base", waist, outside, within(OILY));
+  shell("oily", waist, outside, OILY);
 
   // A fine net to look for lines on.
   const net = (from: number, to: number, count: number) => {

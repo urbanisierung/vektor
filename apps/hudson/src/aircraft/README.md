@@ -6,7 +6,7 @@ Kite (light aircraft), Heron (seaplane), Wasp (helicopter): own designs, no make
 | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `index.ts`                       | puts it together; `Making` is what a machine is made with                                          |
 | `craft.ts`                       | `Craft`: all that models and cameras know of the flight; the only reader of the sim                |
-| `camera.ts`                      | the views; `craft.view.inside` and `.eye` tell the rig that one sits in the cockpit                |
+| `camera/`                        | the views; `craft.view.inside` and `.eye` tell the rig that one sits in the cockpit                |
 | `rig.ts`                         | joints, their matrices, batches (`always`, `inside`, `outside`), panes                             |
 | `shape.ts`                       | `Skin.patch`: a surface sampled into a mesh, cut along smooth lines by `Cut` functions; `airfoil`  |
 | `surfaces.*`                     | texture layers of the outside, painted in WGSL (`packages/shell/src/surface.wgsl` has the helpers) |

@@ -5,6 +5,11 @@ import type { Seeing, Viewpoint } from "./seeing";
 /** Writes a place for the camera into `out`; returns how far the aircraft may get before the next. */
 type Pick = (out: Float64Array) => number;
 
+/** Metres over the ground above which a camera from below would show nothing but sky. */
+const HIGH = 120;
+/** Down to the aircraft from a camera that is up there with it: the city lies behind, the horizon near the top. */
+const DOWN = Math.tan(6 * DEG);
+
 /** `frame`: half the height of the picture at the aircraft, metres. */
 function createStanding(
   seeing: Seeing,
@@ -25,8 +30,11 @@ function createStanding(
     update(dt, cut) {
       const far = Math.hypot(position[0]! - eye[0]!, position[2]! - eye[2]!);
       hidden = inSight(city, eye, position) ? 0 : hidden + dt;
-      // Also when the city has arrived around it since it was chosen.
-      if (cut || far > lost || hidden > 0.6 || city.top(eye[0]!, eye[2]!) + 0.3 > eye[1]!) {
+      // Also when the city has arrived around it since it was chosen, and when the aircraft has climbed into the sky.
+      const sky =
+        position[1]! - eye[1]! > far * DOWN &&
+        position[1]! - city.ground(position[0]!, position[2]!) > HIGH;
+      if (cut || far > lost || sky || hidden > 0.6 || city.top(eye[0]!, eye[2]!) + 0.3 > eye[1]!) {
         lost = pick(eye);
         hidden = 0;
       }
@@ -61,8 +69,11 @@ export function createFlyby(seeing: Seeing): Viewpoint {
     const level = Math.hypot(dx, dz) || 1;
     const ahead = clamp(speed * 3, 40, 200);
     side = -side;
-    // Every third time from above, with the city behind it.
-    const height = turn++ % 3 === 2 ? 14 : -6;
+    // Every third time from above, with the city behind it; high up every time, or there is only sky.
+    const high = position[1]! - city.ground(position[0]!, position[2]!) > HIGH;
+    const above = 14 + Math.max(0, velocity[1]!) * 3;
+    const height = turn++ % 3 === 2 || high ? above : -6;
+    const lost = high ? 300 : 400;
     // Both sides, nearer and higher each time, until one can see the aircraft.
     for (let i = 0; i < 8; i++) {
       const hand = i % 2 === 0 ? side : -side;
@@ -73,26 +84,47 @@ export function createFlyby(seeing: Seeing): Viewpoint {
       const wanted = position[1]! + dy * ahead * near + height + (i >> 1) * 12;
       const floor = floorAt(city, out[0], out[2]);
       out[1] = Math.max(wanted, floor);
-      if (floor < wanted + 15 && inSight(city, out, position)) return 400;
+      if (floor < wanted + 15 && inSight(city, out, position)) return lost;
     }
     out[0] = position[0]! + dx * 60;
     out[2] = position[2]! + dz * 60;
-    out[1] = Math.max(position[1]! + 10, floorAt(city, out[0], out[2]));
-    return 400;
+    out[1] = Math.max(position[1]! + above, floorAt(city, out[0], out[2]));
+    return lost;
   };
   return createStanding(seeing, pick, 10, 9 * DEG, 50 * DEG);
 }
 
-/** The best of the roofs around, or a mast 60 m high. */
+/** The best of the roofs around, or a mast 60 m high; with the aircraft high up, a place in the air beside it. */
 export function createTower(seeing: Seeing): Viewpoint {
   const { craft, city } = seeing;
-  const { position } = craft;
+  const { position, velocity, axes } = craft;
   const place = new Float64Array(3);
+
+  /** Ahead and beside, a little above: near enough that it fills a fifth of the picture. */
+  const aloft: Pick = (out) => {
+    const fx = -axes[6]!;
+    const fz = -axes[8]!;
+    const level = Math.hypot(fx, fz) || 1;
+    const climb = Math.max(0, velocity[1]!) * 3;
+    for (let i = 0; i < 6; i++) {
+      const hand = i % 2 === 0 ? 1 : -1;
+      const ahead = 110 - (i >> 1) * 40;
+      const beside = 90 * hand;
+      out[0] = position[0]! + (fx * ahead - fz * beside) / level;
+      out[2] = position[2]! + (fz * ahead + fx * beside) / level;
+      const up = position[1]! + Math.hypot(ahead, beside) * DOWN + climb;
+      out[1] = Math.max(up, floorAt(city, out[0], out[2]) + 3);
+      if (out[1] < up + 40 && inSight(city, out, position)) return 320;
+    }
+    out[1] = Math.max(position[1]! + 60, floorAt(city, out[0]!, out[2]!));
+    return 320;
+  };
 
   const pick: Pick = (out) => {
     let best = -Infinity;
     // Far enough away that one does not stare straight up at it.
     const height = position[1]! - city.ground(position[0]!, position[2]!);
+    if (height > HIGH) return aloft(out);
     const near = clamp(height * 2.2, 140, 800);
     for (let i = 0; i < 32; i++) {
       const angle = (i % 16) * (Math.PI / 8) + craft.heading;

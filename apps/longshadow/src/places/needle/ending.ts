@@ -1,6 +1,6 @@
 /**
  * The last sequence. The story says which beat plays; this moves the light, lets the slope go and holds the camera:
- * from the top of the Needle through a long lens, for Tam sees it all from there, then down on the road. Nobody is ever
+ * from the top of the Needle as through a glass, for Tam sees it all from there, then down on the road. Nobody is ever
  * shown being hit: there is dust, and then who walks out of it.
  */
 import { type Camera, type Engine, ParticleKind } from "@vektor/engine";
@@ -23,7 +23,7 @@ export type Beat = NonNullable<Story["beat"]>;
 interface Shot {
   eye: V3;
   at: V3;
-  /** Vertical, radians: a tenth looks 440 m far as if through a glass. */
+  /** Vertical, radians. */
   fov: number;
   /** Where eye and aim drift to in `long` seconds. */
   to?: { eye?: V3; at?: V3; fov?: number };
@@ -32,6 +32,17 @@ interface Shot {
 
 /** The open east of the hall, and points of the valley seen from there. */
 const TOP: V3 = [8.6, 217.4, -3];
+/**
+ * What she sees from up there, as through a glass. A long lens would show the coarse far picture of the land, so the
+ * camera goes `by` of the way instead and keeps the frame.
+ */
+const glass = (at: V3, to: V3, fov: number, by: number, long: number, end = fov): Shot => ({
+  eye: [0, 1, 2].map((c) => TOP[c]! + (at[c]! - TOP[c]!) * by) as unknown as V3,
+  at,
+  fov: fov / (1 - by),
+  to: { at: to, fov: end / (1 - by) },
+  long,
+});
 const SHOTS: Readonly<Record<Beat, Shot>> = {
   strike: {
     eye: [0.6, 217.1, 4.2],
@@ -47,30 +58,25 @@ const SHOTS: Readonly<Record<Beat, Shot>> = {
     to: { at: [330, 96, -90], fov: 0.7 },
     long: 8,
   },
-  slope: {
-    eye: TOP,
-    at: [424, 92, -150],
-    fov: 0.3,
-    to: { at: [424, 80, -142], fov: 0.24 },
-    long: 9,
-  },
-  road: { eye: TOP, at: [389, 68, -104], fov: 0.13, to: { at: [372, 66, -99] }, long: 10 },
-  tarn: { eye: TOP, at: [396, 66, -97], fov: 0.12, to: { at: [386, 66, -92] }, long: 10 },
-  lamps: { eye: TOP, at: [418, 70, -112], fov: 0.12, to: { at: [398, 68, -106] }, long: 10 },
-  wall: { eye: TOP, at: [416, 74, -158], fov: 0.13, to: { at: [432, 72, -128] }, long: 10 },
-  warning: { eye: TOP, at: [432, 74, -148], fov: 0.13, to: { at: [446, 72, -146] }, long: 10 },
+  slope: glass([424, 92, -150], [424, 80, -142], 0.3, 0.5, 9, 0.24),
+  road: glass([389, 68, -104], [372, 66, -99], 0.13, 0.8, 10),
+  tarn: glass([396, 66, -97], [386, 66, -92], 0.12, 0.8, 10),
+  lamps: glass([418, 70, -112], [398, 68, -106], 0.12, 0.8, 10),
+  wall: glass([416, 74, -158], [432, 72, -128], 0.13, 0.8, 10),
+  warning: glass([432, 74, -148], [446, 72, -146], 0.13, 0.8, 10),
   ines: {
-    eye: [331, 66, -85],
-    at: [352, 67.6, -93],
+    eye: [331, 71.7, -85],
+    at: [352, 71.4, -93],
     fov: 0.7,
-    to: { eye: [335, 66, -87] },
+    to: { eye: [335, 72.3, -87] },
     long: 12,
   },
+  /** From behind those who got out, over their heads. */
   dusk: {
-    eye: [352, 67.5, -95],
-    at: [0, 150, 0],
+    eye: [366, 70.4, -98.5],
+    at: [0, 148, 0],
     fov: 0.75,
-    to: { eye: [350, 68.5, -94.5] },
+    to: { eye: [364, 71.2, -98] },
     long: 20,
   },
 };

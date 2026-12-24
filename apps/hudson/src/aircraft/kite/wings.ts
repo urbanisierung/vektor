@@ -301,7 +301,7 @@ function buildHalf(kit: Kit, side: number, flex: Joint, flap: Joint, aileron: Jo
 
   if (side < 0) {
     // Pitot tube, L-shaped, under the left wing.
-    const foot = skinned(3.3, 1 - at(0.2));
+    const foot = skinned(2.72, 1 - at(0.2));
     const pitot = new Mesher();
     pitot.pipe(
       [
@@ -408,12 +408,14 @@ function centre(kit: Kit): void {
 
 /** The registration under the left wing, readable from below with the nose up. */
 function underLetters(kit: Kit, flex: Joint): void {
+  // Outboard of the strut, which would cross it.
   const size = 0.55;
   const width = textWidth(REGISTRATION, size);
+  const squeeze = Math.min(1, 1.82 / width);
   const mesher = new Mesher();
   for (const polygon of glyphs(REGISTRATION, size)) {
     const spot = (u: number, v: number): V3 => {
-      const x = -(1.15 + (width - u) * 0.98);
+      const x = -(2.8 + (width - u) * squeeze);
       const { front, chord } = wingAt(-x);
       const share = (front + 0.16 + 0.55 - v - front) / chord;
       const p = skinned(-x, 1 - at(Math.min(0.72, Math.max(0.04, share))));

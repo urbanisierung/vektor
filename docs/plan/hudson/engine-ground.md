@@ -42,14 +42,14 @@ Cost: 0.8 ms in all passes, water 0.6 ms with half the screen covered. End with 
 
 Counted, never timed: no graphics card here.
 
-| | low | medium | high | ultra |
-|---|---|---|---|---|
-| Pages held | 81 | 121 | 225 | 256 |
-| Page texture, MB | 48 | 72 | 133 | 152 |
-| Room for the map's shapes, MB | 32 | 32 | 64 | 64 |
-| Skyline, waves, coarse map, painter, MB | 19 | 19 | 19 | 19 |
-| Water, triangles per pass | 8 k | 14 k | 23 k | 33 k |
-| Water, steps through the skyline at most | 7 | 10 | 12 | 14 |
+|                                          | low | medium | high | ultra |
+| ---------------------------------------- | --- | ------ | ---- | ----- |
+| Pages held                               | 81  | 121    | 225  | 256   |
+| Page texture, MB                         | 48  | 72     | 133  | 152   |
+| Room for the map's shapes, MB            | 32  | 32     | 64   | 64    |
+| Skyline, waves, coarse map, painter, MB  | 19  | 19     | 19   | 19    |
+| Water, triangles per pass                | 8 k | 14 k   | 23 k | 33 k  |
+| Water, steps through the skyline at most | 7   | 10     | 12   | 14    |
 
 - Ground at a pixel: 2 reads of the pages (4 where two levels blend), anisotropy 4. No reads per road or area.
 - Water at a pixel: the same, plus up to 4 of the waves, plus the skyline steps until the ray is above the roofs: from high up one or two.

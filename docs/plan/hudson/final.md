@@ -9,3 +9,7 @@ After all others. This session's branch becomes the one pull request into `main`
 5. **Others:** the other games' stills the same pixels as `main`, tests green.
 6. **Page:** start page with this game, README, `docs/agents/project.md`, `pnpm agents:index`, `node scripts/licenses.mjs`. The deploy carries 30 MB more: check the time and the limits of Cloudflare Pages.
 7. All checks (`rustup update stable` first: GitHub uses the newest Rust), one push, one pull request with stills and what only a person can test: speed on real graphics cards, feel, sound. A push to `main` deploys the public page, so Adam merges.
+
+Known when this session starts (2026-12-24 00:30 UTC): Longshadow is joined up to 2883904, the play script passes (19 checks; it does not yet
+land, nor fly each aircraft through every task), the night is too dark as a whole, medium clouds show coarse blocks, far bridges are too white.
+The cockpits of Heron and Wasp and the last landmarks still come: the planning thread merges them into its branch, merge that one now and then.

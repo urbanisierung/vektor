@@ -70,6 +70,9 @@ function surrounds(trim: Mesher): void {
     );
     return [x, k === 1 || k === -1 ? last[1] : y, last[2] + 0.006];
   });
+  // Its feet go down behind the glare shield.
+  const [x0, y0, z0] = pillar[0]!;
+  pillar.unshift(wall(1, y0 - 0.1, z0 - 0.02, 0.06), [x0, y0 - 0.03, z0 - 0.008]);
   trim.pipe(
     [...pillar, ...header.slice(1, -1), ...pillar.map(([x, y, z]): V3 => [-x, y, z]).toReversed()],
     0.024,
@@ -88,8 +91,9 @@ function surrounds(trim: Mesher): void {
 
 /** The wing's underside runs through the top of the cabin: the headliner stays below it. */
 export function ceiling(z: number): number {
-  if (z < -0.56 || z > 0.98) return 2;
-  return 0.788 + Math.max(0, -0.4 - z) * 0.5;
+  if (z < -0.56) return 2;
+  // Behind the wing it climbs back to the roof, with no step.
+  return 0.788 + Math.max(0, -0.4 - z, z - 0.98) * 0.5;
 }
 const headliner: Surface = (z, t) => {
   const [x, y] = fuselage(z, t);
@@ -104,13 +108,16 @@ const section =
     return [s * Math.max(0.02, sideAt(z, y) - 0.02), y, z];
   };
 
+/** Ahead of the pillars' feet and above the glare shield the lining would end in points. */
+const overShield: Cut = ([, y, z]) => Math.max(z + 0.94, PANEL.shield.y - 0.03 - y);
+
 export function buildShell(build: Build, m: Materials): void {
   const keep = noWindows.map((w) => beyond(w, 0.02));
   const lining = (material: Materials["cloth"], low: number, high: number): void => {
     build.skin(material).patch(headliner, steps(FRONT, AFT, 62), steps(0, 1, 52), {
       offset: -LINING,
       inward: true,
-      keep: [...keep, (p) => p[1] - low, (p) => high - p[1]],
+      keep: [...keep, (p) => p[1] - low, (p) => high - p[1], overShield],
     });
   };
   lining(m.cloth, 0.12, 2);
@@ -143,21 +150,57 @@ export function buildShell(build: Build, m: Materials): void {
       inward: true,
     });
 
-  // The wing's root spar across the roof, in a padded cover that runs out into the headliner.
-  build.skin(m.cloth).patch(
-    (s, t) => {
-      const z = 0.06 + s * 0.24;
-      const [x, y] = headliner(z, t);
-      const side = Math.min(1, (0.13 - Math.abs(t - 0.5)) * 25);
-      const drop = LINING + 0.004 + 0.036 * Math.sin(Math.PI * s) ** 0.3 * Math.max(0, side);
-      return [x * (1 - drop * 0.3), y - drop, z];
-    },
-    steps(0, 1, 12),
-    steps(0.37, 0.63, 24),
-    { inward: true },
-  );
+  spar(build, m);
   glareShield(build, m);
   cheeks(build, m);
+}
+
+/** `s` 0..1 front to back, `t` as the headliner's. */
+const sparCover: Surface = (s, t) => {
+  const z = 0.06 + s * 0.24;
+  const [x, y] = headliner(z, t);
+  const side = Math.min(1, (0.13 - Math.abs(t - 0.5)) * 25);
+  const drop = LINING + 0.004 + 0.036 * Math.sin(Math.PI * s) ** 0.3 * Math.max(0, side);
+  return [x * (1 - drop * 0.3), y - drop, z];
+};
+
+/** The wing's root spar across the roof, in a padded cover that runs out into the headliner: welts, stitches, screws. */
+function spar(build: Build, m: Materials): void {
+  const under = (s: number, t: number, by: number): V3 => {
+    const [x, y, z] = sparCover(s, t);
+    return [x * (1 - by * 0.3), y - by, z];
+  };
+  const across = steps(0.375, 0.625, 40);
+  build.skin(m.cloth).patch(sparCover, steps(0, 1, 12), steps(0.37, 0.63, 30), { inward: true });
+  for (const s of [0.07, 0.93]) {
+    build.mesh(m.vinyl).pipe(
+      across.map((t) => under(s, t, 0.001)),
+      0.0055,
+      7,
+    );
+    for (let i = 0; i < 44; i++) {
+      const [x, y, z] = under(s < 0.5 ? s + 0.09 : s - 0.09, 0.385 + (i / 43) * 0.23, 0.001);
+      build.mesh(m.stitch).box([x, y, z], [0.0035, 0.0008, 0.0009]);
+    }
+  }
+  // Cup washers with their screws.
+  for (const s of [0.25, 0.75])
+    for (const t of [0.4, 0.45, 0.55, 0.6]) {
+      const [x, y, z] = under(s, t, 0);
+      build.mesh(m.metal).lathe(
+        [
+          [-0.0045, 0],
+          [-0.0042, 0.0045],
+          [-0.002, 0.0085],
+          [0.001, 0.009],
+        ],
+        14,
+        [x, y, z],
+        "y",
+      );
+      build.mesh(m.black).box([x, y - 0.0047, z], [0.0035, 0.0006, 0.0007]);
+      build.mesh(m.black).box([x, y - 0.0047, z], [0.0007, 0.0006, 0.0035]);
+    }
 }
 
 /** The shield's rear lip. */
@@ -194,7 +237,31 @@ function glareShield(build: Build, m: Materials): void {
     y - 0.012 - 0.03 * s ** 10,
     lip(s),
   ];
-  roll.pipe(steps(-1, 1, 30).map(edgeAt), 0.0135, 8);
+  // At the ends the leather rolls down and closes.
+  const turnedDown = (side: number): V3[] => {
+    const [x, h, z] = edgeAt(side);
+    return [
+      [x + side * 0.008, h - 0.008, z - 0.006],
+      [x + side * 0.011, h - 0.026, z - 0.018],
+      [x + side * 0.008, h - 0.07, z - 0.04],
+    ];
+  };
+  roll.pipe(
+    [...turnedDown(-1).toReversed(), ...steps(-1, 1, 30).map(edgeAt), ...turnedDown(1)],
+    0.0135,
+    10,
+  );
+  for (const side of [-1, 1])
+    build.skin(m.hide).patch(
+      (t, u) => {
+        const [x, h, z] = at(side, t);
+        const a = (u * Math.PI) / 2;
+        return [x + side * 0.016 * Math.sin(a), h - 0.05 * (1 - Math.cos(a)), z];
+      },
+      steps(0, 1, 12),
+      steps(0, 1, 6),
+      { inward: side > 0 },
+    );
   // Its stitches, two rows of them.
   const thread = build.mesh(m.stitch);
   for (let i = 0; i < 74; i++) {

@@ -63,10 +63,17 @@ export function run(
       return;
     }
     const last = bubble === node.say.length - 1;
+    // What she is being told counts for her answers already.
+    const sets = node.sets ?? [];
+    const told: World = {
+      has: (f) => sets.includes(f) || world.has(f),
+      hour: world.hour,
+      lamp: world.lamp,
+    };
     line = {
       who: node.who ?? talk.person,
       text: node.say[bubble]!,
-      choices: last && node.choices ? node.choices.filter((c) => holds(c.when, world)) : NONE,
+      choices: last && node.choices ? node.choices.filter((c) => holds(c.when, told)) : NONE,
     };
   };
   const enter = (id: string | undefined): void => {

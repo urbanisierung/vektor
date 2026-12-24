@@ -25,8 +25,8 @@ const controls: [string, string[], string][] = [
 ];
 const questions: Question[] = [
   [
-    "Is the game finished?",
-    "No. You can walk, climb, glide and swim the whole valley, turn the sun between six hours, read the map and save. The story and the wardens, the bronze machines that guard the valley, are still being built.",
+    "How long is it?",
+    "The shortest way to an ending takes well under an hour. If you want everybody safe and all 24 lost minutes, plan several evenings. The game saves by itself, and you can go to the end whenever you think it is time.",
   ],
   [
     "Which browsers can run it?",
@@ -42,11 +42,11 @@ const questions: Question[] = [
 <GamePage
   game="longshadow"
   title="Longshadow: an open-world adventure in your browser"
-  description="A third-person adventure for one player in a valley where the light has stood still for 23 years. Walk, climb, glide, swim and turn the sun. The story is still being built."
+  description="A third-person adventure for one player in a valley where the light has stood still for 23 years. Walk, climb, glide, swim and turn the sun. Who lives at the end depends on what you did before."
   color="#0c1117"
   hero={{ src: hero, alt: "A green valley in low afternoon sun, with a tall standing stone in the middle" }}
   name={["", "Longshadow"]}
-  lead="An open valley, two kilometres each way, where the light has stood still for 23 years. You can move it, but you cannot make it later. For one player; the story and the wardens are still being built."
+  lead="An open valley, two kilometres each way, where the light has stood still for 23 years. You can move it, but you cannot make it later. For one player."
   level={5}
   controls={[{ rows: controls }]}
   controlsNote="You can change the keys in the game menu. On a phone or tablet the controls appear on screen."
@@ -61,7 +61,10 @@ const questions: Question[] = [
           Turn the sun to another of six hours and every shadow in the valley moves with it: twenty
           to five, six, nine, noon, dusk and midnight.
         </p>
-        <p>In this unfinished version all six hours are open from the start.</p>
+        <p>
+          You start with one hour. Each of the five bells gives you another, and each is guarded by
+          a machine that is only a statue in the shade.
+        </p>
       </div>
       <Picture src={quarter} alt="A strip of white frost across a green valley, crossed by the long shadow of the standing stone" {...wide} />
     </div>
@@ -73,6 +76,19 @@ const questions: Question[] = [
       <p><b>Glide.</b> Open the parasol in the air. Over sun-warmed ground it lifts you.</p>
       <p><b>Swim.</b> The lake and the sea use the same breath as climbing and running.</p>
       <p><b>Lamp.</b> Its light wakes what is within six metres, even in shade.</p>
+    </div>
+  </Deck>
+
+  <Deck level={7} id="story" title="Who is ready">
+    <div class="copy">
+      <p>
+        Your grandmother stopped the clock when a mountain began to fall on the village of Sallow. The
+        village is still there, in mid-step, and so is your mother.
+      </p>
+      <p>
+        You can climb the Needle and let the hour go on as soon as the first bell has rung. What the
+        valley has put right by then decides who walks out of the dust.
+      </p>
     </div>
   </Deck>
 

@@ -39,18 +39,33 @@ const length = (p: Prim): number => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1])
 const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 
 test("cards show many small leaves", () => {
-  for (const name of ["beech", "orchard", "bush"] as const) {
-    expect(leaves(name).length).toBeGreaterThan(120);
-    expect(mean(leaves(name).map(length))).toBeLessThan(0.125);
+  // Metres of a card: a leaf of beech or bush is a finger long.
+  for (const [name, card, least] of [
+    ["beech", 0.56, 50],
+    ["beechBough", 1.8, 400],
+    ["bush", 0.6, 120],
+  ] as const) {
+    expect(leaves(name).length).toBeGreaterThan(least);
+    const long = mean(leaves(name).map(length)) * card;
+    expect(long, name).toBeGreaterThan(0.05);
+    expect(long, name).toBeLessThan(0.11);
   }
   expect(leaves("bramble").length).toBeGreaterThanOrEqual(30);
 });
 
-test("foliage covers about half of its cell, a dead twig less", () => {
+/** The trees show sky between their twigs; needles get their width from the edge that the mips keep. */
+const COVER: Partial<Record<(typeof CARD_NAMES)[number], readonly [number, number]>> = {
+  dryTwig: [0.2, 0.45],
+  beech: [0.28, 0.42],
+  beechBough: [0.33, 0.48],
+  pine: [0.17, 0.35],
+  pineBough: [0.2, 0.35],
+};
+
+test("foliage covers about half of its cell, twigs of trees less", () => {
   for (const [i, name] of CARD_NAMES.entries()) {
     const c = coverage(all[i]!);
-
-    const [lo, hi] = name === "dryTwig" ? [0.2, 0.45] : [0.48, 0.66];
+    const [lo, hi] = COVER[name] ?? [0.48, 0.66];
     expect.soft(c, name).toBeGreaterThan(lo);
     expect.soft(c, name).toBeLessThan(hi);
   }

@@ -18,6 +18,7 @@ function turn(sim: Sim, hour: number): void {
 
 runGame({
   wasm,
+  prepareWorker: () => new Worker(new URL("./sim.worker.ts", import.meta.url), { type: "module" }),
   layout: LAYOUT,
   // Nobody plays this online: `session.online` stays false.
   socket: "",

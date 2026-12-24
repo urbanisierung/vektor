@@ -359,7 +359,12 @@ impl Foes {
             }
             if let Some(blow) = blow.filter(|b| foe.reached(b)) {
                 let phase = bells::phase(&foe);
+                let stood = !foe.broken();
                 foe.take(&blow);
+                if stood && foe.broken() {
+                    // Now: awake it is a tick old before this loop looks at it again.
+                    self.fell(&foe, &mut asks);
+                }
                 if foe.kind == Kind::Bell && bells::phase(&foe) > phase && !foe.broken() {
                     // What drove it warms her.
                     hero.embers += 1;

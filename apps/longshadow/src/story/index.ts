@@ -162,6 +162,8 @@ export function createStory(
 
   const showBeat = (): void => {
     const beat = beats![at]!;
+    // From here on they stand on the road.
+    if (beat.id === "ines" && line === 0) aftermath(world).forEach(set);
     const text = beat.say[line]!;
     left = 2 + 0.065 * text.length;
     view.ending(beat.who, text);

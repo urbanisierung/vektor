@@ -194,8 +194,9 @@ export const oda: Talk = {
 
 export const ines: Talk = {
   person: "Ines Marrel",
-  held: { not: [Flag.EVENING] },
+  held: { not: [Flag.EVENING, Told.inesHome] },
   spots: [
+    { ...WHERE.ines, when: { has: [Told.inesHome], not: [Flag.EVENING] } },
     { ...WHERE.inesHome, when: { has: [Told.inesHome] } },
     { ...WHERE.ines, when: { not: [Flag.HOUR_STRUCK] } },
   ],

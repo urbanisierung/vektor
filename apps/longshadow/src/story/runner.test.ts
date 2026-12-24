@@ -53,6 +53,23 @@ test("a talk goes bubble by bubble, sets its flags when read, and branches", () 
   expect(r.line).toBeNull();
 });
 
+test("what a node tells opens and closes its own choices", () => {
+  const w = world();
+  const t = talk({
+    a: {
+      say: ["one"],
+      sets: [400],
+      choices: [
+        { text: "again", when: { not: [400] } },
+        { text: "and so", when: { has: [400] } },
+      ],
+    },
+  });
+  const r = run(t, w, (f) => w.set.add(f));
+  expect(r.line?.choices.map((c) => c.text)).toEqual(["and so"]);
+  expect(w.has(400)).toBe(false);
+});
+
 test("walking away counts only what was read to its end", () => {
   const w = world();
   const t = talk({ a: { say: ["one", "two"], sets: [400] } });

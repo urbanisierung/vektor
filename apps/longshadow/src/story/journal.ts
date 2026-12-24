@@ -61,7 +61,7 @@ export const PAGES: readonly Page[] = [
         text: "Nine rang under water. You feel that one in the teeth.",
       },
       { when: has(Flag.BELLS + Hour.noon), text: "Noon rang on the Stair. Bring your own shade." },
-      { when: has(Flag.BELLS + Hour.dusk), text: "Dusk rang in the lighthouse. It's red." },
+      { when: has(Flag.BELLS + Hour.dusk), text: "Dusk rang from the wreck. It's red." },
       {
         when: has(Flag.BELLS + Hour.midnight),
         text: "Midnight rang in the cistern. There are holes in the sky with light in them.",

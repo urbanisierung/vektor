@@ -23,7 +23,7 @@ import {
   UP,
   wood,
 } from "./grow";
-import { CELLS, type Cell, type Clump, foliage, spread } from "./leaves";
+import { CELLS, type Cell, type Sprig, sprig, spread } from "./leaves";
 
 export type TreeKind = 0 | 1 | 2 | 3;
 
@@ -47,9 +47,12 @@ export interface Tree {
 
 interface Skeleton {
   branches: Branch[];
-  clumps: Clump[];
+  /** Leaves near by, and the few large cards that stand for them from 60 m on. */
+  sprigs: Sprig[];
+  boughs: Sprig[];
   cell: Cell;
-  /** The point of the crown that a clump at `p` turns its back to. */
+  bough: Cell;
+  /** The point of the crown that a sprig at `p` turns its back to. */
   heart: (p: V3) => V3;
 }
 
@@ -131,28 +134,29 @@ function nearest(branches: readonly Branch[], p: V3): { at: V3; radius: number; 
   return { at, radius, far: best };
 }
 
-/** A thin branch from the nearest wood up to each clump that has some within `reach`. */
+/** A thin branch from the nearest wood up to each point that has some within `reach`. */
 function twigs(
   r: Rng,
   hosts: readonly Branch[],
-  clumps: readonly Clump[],
+  ends: readonly V3[],
   reach: number,
   radius: number,
+  order: number,
+  steps: number,
 ): Branch[] {
-  return clumps.flatMap((c) => {
-    const from = nearest(hosts, c.at);
-    const above = c.at[1] > from.at[1] + 1.2;
-    if (from.far > reach || above) return [];
-    const end = blend([c.at, 1], [c.axis, -c.length * 0.45]);
-    const bow = blend([from.at, 0.5], [end, 0.5], [UP, length(sub(end, from.at)) * 0.07]);
-    const path = curve(from.at, bow, end, 2, r, radius * 2);
-    return [{ path, radii: taper(path, Math.min(radius, from.radius), radius * 0.4), order: 3 }];
+  return ends.flatMap((end) => {
+    const from = nearest(hosts, end);
+    // At the end of a limb there is wood already.
+    if (from.far > reach || from.far < 0.1) return [];
+    const bow = blend([from.at, 0.5], [end, 0.5], [UP, length(sub(end, from.at)) * 0.1]);
+    const path = curve(from.at, bow, end, steps, r, radius * 1.5);
+    return [{ path, radii: taper(path, Math.min(radius, from.radius), radius * 0.35), order }];
   });
 }
 
 /** How deep in the crown a point lies, as a shade step. `deep`: 0 in the middle, 1 at the rim. */
 const shadeStep = (deep: number, low: number, r: Rng): number =>
-  clamp(Math.round((0.95 - deep) * 10 + Math.max(0, low) * 1.6 + r(-0.6, 0.6)), 0, 7);
+  clamp(Math.round((0.95 - deep) * 7 + Math.max(0, low) * 1.2 + r(-0.6, 0.6)), 0, 6);
 
 /** Direction i of n that cover the sphere evenly. */
 const fibonacci = (i: number, n: number, turn: number): V3 => {
@@ -169,33 +173,72 @@ function exit(p: V3, way: V3, c: V3, radius: number): number {
   return k > 0 ? Math.max(0, Math.sqrt(k) - b) : 0;
 }
 
-/**
- * Foliage grows in heaps at the ends of boughs, with dark hollows between: the places of `per` clumps
- * around each of n points spread over the crown. `squat` flattens a heap into a tier.
- */
+/** Leaves grow in heaps at the ends of boughs, with sky and dark hollows between. */
+interface Heap {
+  at: V3;
+  size: number;
+}
+
+/** Heaps around n points spread over the crown, between two distances from its middle. */
 function heaps(
   r: Rng,
   n: number,
-  per: number,
   centre: V3,
   out: readonly [number, number],
-  size: number,
-  squat: number,
-  limit: number,
-): V3[] {
+  size: readonly [number, number],
+): Heap[] {
   const spin = r(0, TAU);
   return Array.from({ length: n }, (_, i) => {
-    const d = unit(add(fibonacci(i, n, spin), jitter(r, 0.22)));
-    const heart = blend([centre, 1], [d, r(out[0], out[1])]);
-    return Array.from({ length: per }, (__, k) => {
-      const e = fibonacci(k, per, i);
-      const s = size * r(0.45, 1);
-      const at = add(heart, [e[0] * s, e[1] * s * squat, e[2] * s]);
-      const from = sub(at, centre);
-      const far = length(from);
-      return far > limit ? add(centre, scale(from, (limit / far) * r(0.93, 1))) : at;
+    const d = unit(add(fibonacci(i, n, spin), jitter(r, 0.2)));
+    return { at: blend([centre, 1], [d, r(out[0], out[1])]), size: r(size[0], size[1]) };
+  });
+}
+
+/** Fills each heap: many small cards near by, few large ones for the distance. */
+function leaf(
+  r: Rng,
+  all: readonly Heap[],
+  counts: readonly [near: number, far: number],
+  long: number,
+  centre: V3,
+  R: number,
+  limit: number,
+): Pick<Skeleton, "sprigs" | "boughs"> {
+  const mean = all.reduce((sum, h) => sum + h.size ** 2, 0) / all.length;
+  const fill = (count: number, make: (h: Heap, e: V3) => Omit<Sprig, "shade" | "heart">): Sprig[] =>
+    all.flatMap((h, i) => {
+      const n = Math.max(2, Math.round((count / all.length) * (h.size ** 2 / mean)));
+      return Array.from({ length: n }, (_, k) => {
+        const e = unit(add(fibonacci(k, n, i), jitter(r, 0.25)));
+        const s = make(h, e);
+        const from = sub(s.at, centre);
+        const far = length(from);
+        if (far > limit) s.at = add(centre, scale(from, (limit / far) * r(0.92, 1)));
+        const [deep, low] = [Math.min(far, limit) / R, -from[1] / R - 0.4 * e[1]];
+        return { ...s, heart: add(h.at, [0, -0.35 * h.size, 0]), shade: shadeStep(deep, low, r) };
+      });
     });
-  }).flat();
+  const outward = (at: V3): V3 => unit([at[0] - centre[0], 0.15, at[2] - centre[2]]);
+  return {
+    sprigs: fill(counts[0], (h, e) => {
+      // Most fill the heap, some shoots stand out of it.
+      const s = h.size * (r() < 0.12 ? r(1.05, 1.4) : r(0.35, 1.05) ** 0.7);
+      const at = add(h.at, [e[0] * s, e[1] * s * 0.5, e[2] * s]);
+      // Twigs reach out of the heap and hang a little; their leaves look at the light.
+      const axis = unit(
+        blend([e, 0.7], [outward(at), 0.5], [UP, r(-0.45, 0.15)], [jitter(r, 0.4), 1]),
+      );
+      const l = long * r(0.8, 1.2);
+      const face = blend([UP, 0.7], [e, 0.6], [jitter(r, 0.9), 1]);
+      return { at, axis, face, length: l, width: l * 0.95 };
+    }),
+    boughs: fill(counts[1], (h, e) => {
+      const at = add(h.at, [e[0] * h.size * 0.3, e[1] * h.size * 0.25, e[2] * h.size * 0.3]);
+      const axis = unit(blend([outward(at), 1], [UP, r(-0.2, 0.9)], [jitter(r, 0.7), 1]));
+      const l = h.size * r(1.75, 2.1);
+      return { at, axis, face: blend([e, 1], [UP, 0.3]), length: l, width: l * 0.95 };
+    }),
+  };
 }
 
 /** Smooth, sinuous trunk; limbs from 3 m that climb steeply and arch out into a wide dome. */
@@ -238,7 +281,7 @@ function beech(r: Rng, leafy = true): Skeleton {
     );
     const reach = length(sub(target, from.at));
     const bend = blend([from.at, 1], [out, reach * 0.18], [UP, reach * 0.55]);
-    const limb = curve(from.at, bend, target, 8, r, 0.09);
+    const limb = curve(from.at, bend, target, leafy ? 6 : 8, r, 0.09);
     const base = Math.min(
       0.19 - 0.08 * t,
       radiusAt(from.at[1], [
@@ -249,7 +292,8 @@ function beech(r: Rng, leafy = true): Skeleton {
     const branch = { path: limb, radii: taper(limb, base, 0.035, 0.8), order: 1 };
     branches.push(branch);
     thick.push(branch);
-    for (let k = 0; k < 5; k++) {
+    // The living one has a bough to each heap of leaves instead.
+    for (let k = 0; k < (leafy ? 0 : 5); k++) {
       const share = 0.3 + 0.14 * k + r(-0.05, 0.05);
       const { at, way } = along(limb, share);
       const outward = unit(sub(at, [0, middle - 1.5, 0]));
@@ -264,37 +308,32 @@ function beech(r: Rng, leafy = true): Skeleton {
     }
   }
 
-  const clumps: Clump[] = [];
-  // The dead one wants the wood only.
-  if (!leafy) return { branches, clumps, cell: CELLS.beech, heart: () => centre };
-  const clump = (at: V3): void => {
-    const d = sub(at, centre);
-    // Sprays lie flat and reach outwards, their ends hanging a little.
-    const out = unit([at[0] + r(-1.5, 1.5), 0, at[2] + r(-1.5, 1.5)]);
-    const axis = unit(blend([out, 1], [UP, r(-0.45, 0.25)]));
-    const long = r(1.1, 1.4);
-    const shade = shadeStep(length(d) / R, -d[1] / R, r);
-    clumps.push({ at, axis, length: long, width: long * 0.96, shade });
-  };
-  heaps(r, 44, 11, centre, [R * 0.55, R * 0.87], 1.22, 0.52, R * 0.97).forEach(clump);
-  heaps(r, 18, 9, centre, [R * 0.15, R * 0.55], 1.3, 0.65, R * 0.8).forEach(clump);
-  // Low boughs hang out under the dome.
-  const under = r(0, TAU);
-  for (let i = 0; i < 5; i++) {
-    const at = blend([round(under + i * GOLDEN), r(2.3, 2.9)], [UP, middle - r(3.5, 3.9)]);
-    for (let k = 0; k < 8; k++) clump(add(at, [r(-0.8, 0.8), r(-0.3, 0.3), r(-0.8, 0.8)]));
-  }
-  // Every third clump shows its twig; more than that no budget holds.
-  branches.push(
-    ...twigs(
-      r,
-      thick,
-      clumps.filter((_, i) => i % 3 === 0),
-      1.8,
-      0.028,
-    ),
+  const crown = { cell: CELLS.beech, bough: CELLS.beechBough, heart: () => centre };
+  if (!leafy) return { branches, sprigs: [], boughs: [], ...crown };
+  const all = [
+    ...thick.map((b): Heap => ({ at: b.path.at(-1)!, size: r(0.75, 1.05) })),
+    ...heaps(r, 27, centre, [R * 0.45, R * 0.9], [0.5, 1.1]),
+    ...heaps(r, 5, centre, [R * 0.1, R * 0.35], [0.8, 1.1]),
+    // Low boughs hang out under the dome.
+    ...Array.from({ length: 5 }, (_, i): Heap => {
+      const out = scale(round(turn + 1 + i * GOLDEN), r(1.8, 2.6));
+      return { at: add(out, [0, middle - r(2.6, 3.3), 0]), size: r(0.55, 0.85) };
+    }),
+  ];
+  const leaves = leaf(r, all, [2900, 150], 0.56, centre, R, R * 0.99);
+  const boughs = twigs(
+    r,
+    thick,
+    all.map((h) => h.at),
+    4,
+    0.05,
+    2,
+    3,
   );
-  return { branches, clumps, cell: CELLS.beech, heart: () => centre };
+  branches.push(...boughs);
+  const ends = leaves.sprigs.filter((_, i) => i % 9 === 0).map((c) => c.at);
+  branches.push(...twigs(r, boughs, ends, 1.6, 0.016, 3, 1));
+  return { branches, ...leaves, ...crown };
 }
 
 /** A straight red trunk with whorls of branches that carry their needles in flat plates. */
@@ -332,52 +371,68 @@ function pine(r: Rng): Skeleton {
     const stub = curve(at, blend([at, 0.5], [end, 0.5], [UP, 0.12]), end, 3, r, 0.04);
     branches.push({ path: stub, radii: taper(stub, 0.045, 0.016), order: 2, broken: true });
   }
-  const clumps: Clump[] = [];
-  const plate = (at: V3, axis: V3, long: number): void => {
-    const rim = pineCone(at[1]) || 1;
-    const deep = Math.hypot(at[0], at[2]) / rim;
-    const shade = shadeStep(0.25 + 0.7 * deep, (8 - at[1]) / 8, r);
-    clumps.push({ at, axis: unit(axis), length: long, width: long * 0.85, shade });
+  const [sprigs, boughs]: [Sprig[], Sprig[]] = [[], []];
+  const spray = (list: Sprig[], at: V3, axis: V3, face: V3, long: number, wide: number): void => {
+    const deep = list === boughs ? 0.85 : Math.hypot(at[0], at[2]) / (pineCone(at[1]) || 1);
+    const shade = shadeStep(0.3 + 0.68 * deep, (7 - at[1]) / 9, r);
+    // Lit like a layer of its own: bright above, dark below.
+    const heart: V3 = [at[0] * 0.75, at[1] - 0.7, at[2] * 0.75];
+    list.push({ at, axis: unit(axis), face, length: long, width: wide, heart, shade });
   };
   let turn = r(0, TAU);
-  // Tiers close together where the shade falls, further apart above, so that the red trunk shows.
-  for (const tier of [4.7, 5.9, 6.9, 7.7, 8.5, 9.3, 10.1, 11, 12.2, 13.4, 14.5, 15.5]) {
-    const y = tier + r(-0.2, 0.2);
+  for (let y = 2.9; y < 16.2; y += 0.62 - 0.018 * y) {
     turn += GOLDEN;
-    const n = tier < 5 ? 3 : tier > 14 ? 4 : 5;
+    const n = y < 3.5 ? 4 : y > 14 ? 4 : y > 11 ? 5 : 6;
     for (let k = 0; k < n; k++) {
-      const a = turn + (k / n) * TAU + r(-0.25, 0.25);
+      const a = turn + (k / n) * TAU + r(-0.3, 0.3);
       const out = round(a);
-      const at = trunkAt(y + r(-0.18, 0.18));
-      const ragged = tier > 11 || tier < 6 ? r(0.65, 1.12) : r(0.84, 1.05);
-      const long = Math.max(0.35, pineCone(at[1]) * ragged - 0.4);
+      const at = trunkAt(y + r(-0.2, 0.2));
+      const long = Math.max(0.3, pineCone(at[1]) * (r(0, 1) < 0.15 ? r(0.55, 0.8) : r(0.82, 1.1)));
       // Low branches hang and turn their ends up; high ones point upwards.
-      const lift = clamp((at[1] - 8) / 8, -0.3, 0.7);
+      const lift = clamp((at[1] - 9.5) / 11, -0.3, 0.55);
       const end = blend([at, 1], [out, long], [UP, long * lift]);
-      const bend = blend([at, 0.4], [end, 0.6], [UP, -long * 0.22]);
-      const limb = curve(at, bend, end, 4, r, 0.05);
-      const rad = clamp(long * 0.026, 0.025, 0.09);
-      branches.push({ path: limb, radii: taper(limb, rad, 0.015), order: 1 });
+      const bend = blend([at, 0.45], [end, 0.55], [UP, -long * (0.16 + 0.1 * lift)]);
+      const limb = curve(at, bend, end, 3, r, 0.04);
+      const rad = clamp(long * 0.02, 0.018, 0.06);
+      branches.push({ path: limb, radii: taper(limb, rad, 0.012), order: 1 });
       const side: V3 = [-out[2], 0, out[0]];
-      const tufts = Math.max(2, Math.round(long * 4));
-      for (let i = 0; i < tufts; i++) {
-        const t = 0.34 + (0.68 * (i + 0.5)) / tufts;
+      const pairs = Math.max(1, Math.round(long * 3.6));
+      for (let i = 0; i < pairs * 2; i++) {
+        const t = 0.16 + (0.8 * (i + 0.5)) / (pairs * 2);
         const { at: p, way } = along(limb, t);
-        const lean = (i % 2 === 0 ? 1 : -1) * r(0.3, 1) * Math.min(1, long * 0.4);
-        const q = blend([p, 1], [side, lean * 0.6], [UP, r(0, 0.2)]);
-        plate(q, blend([way, 1], [side, lean * 0.7], [UP, r(0, 0.18)]), r(0.85, 1.15));
+        const s = i % 2 === 0 ? 1 : -1;
+        // Combs to both sides that get shorter towards the tip and hang like a roof.
+        const reach = clamp(0.3 + 0.36 * long * (1.05 - t), 0.3, 0.85) * r(0.85, 1.2);
+        const axis = unit(blend([way, 0.75], [side, s * r(0.6, 1)], [UP, -r(0.1, 0.5)]));
+        const face = blend([UP, 1], [side, s * 0.5], [jitter(r, 0.35), 1]);
+        spray(sprigs, blend([p, 1], [axis, reach * 0.42]), axis, face, reach, reach * 0.8);
       }
-      plate(end, blend([out, 1], [UP, 0.3]), r(0.8, 1));
+      const tip = clamp(long * 0.4, 0.35, 0.6);
+      const way = unit(blend([out, 1], [UP, lift + 0.15]));
+      spray(sprigs, blend([end, 1], [way, tip * 0.1]), way, UP, tip, tip * 0.75);
+      const whole = long + 0.25;
+      const roll = blend([UP, 1], [side, (k % 2 === 0 ? 1 : -1) * r(0.5, 0.9)]);
+      const middle = blend([at, 0.5], [end, 0.5], [UP, -long * 0.06]);
+      spray(boughs, middle, sub(end, at), roll, whole, clamp(whole * 0.52, 0.5, 1.4));
     }
   }
+  // The leader: one spire, with short shoots that stand close to it.
   const top = path[path.length - 1] as V3;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 26; i++) {
     const d = round(i * GOLDEN);
-    const s = 0.15 + 0.7 * Math.sqrt((i + 0.5) / 16);
-    const at = add(top, [d[0] * s, 0.35 - s * 0.6 + r(-0.15, 0.15), d[2] * s]);
-    plate(at, blend([d, 1], [UP, 0.35]), r(0.75, 0.95));
+    const t = i / 25;
+    const at = add(top, [d[0] * 0.2 * (1 - t), -0.9 + 1.55 * t, d[2] * 0.2 * (1 - t)]);
+    spray(sprigs, at, blend([d, 0.75 * (1 - t)], [UP, 0.8]), d, 0.5, 0.3);
+    if (i % 6 === 0) spray(boughs, at, UP, d, 0.9, 0.5);
   }
-  return { branches, clumps, cell: CELLS.pine, heart: (p) => [0, p[1] - 0.6, 0] };
+  return {
+    branches,
+    sprigs,
+    boughs,
+    cell: CELLS.pine,
+    bough: CELLS.pineBough,
+    heart: (p) => [0, p[1] - 0.5, 0],
+  };
 }
 
 /** A short gnarled trunk that splits into an open bowl of crooked limbs. */
@@ -429,28 +484,31 @@ function orchard(r: Rng): Skeleton {
       branches.push({ path: second, radii: taper(second, rad, 0.012), order: 2 });
     }
   }
-  const clumps: Clump[] = [];
-  const clump = (at: V3): void => {
-    const d = scale(sub(at, centre), 1 / R);
-    // The middle of the bowl stays open to the sky.
-    if (d[1] > 0.3 && Math.hypot(d[0], d[2]) < 0.3) return;
-    const axis = unit(add(unit(d), add(jitter(r, 0.7), [0, 0.15, 0])));
-    const long = r(0.48, 0.66);
-    const shade = shadeStep(length(d), -d[1], r);
-    clumps.push({ at, axis, length: long, width: long * 0.9, shade });
-  };
-  heaps(r, 30, 14, centre, [R * 0.62, R * 0.95], 0.55, 0.55, R * 0.99).forEach(clump);
-  heaps(r, 8, 12, centre, [R * 0.2, R * 0.55], 0.6, 0.7, R * 0.8).forEach(clump);
-  branches.push(
-    ...twigs(
-      r,
-      thick,
-      clumps.filter((_, i) => i % 3 === 0),
-      0.9,
-      0.014,
-    ),
+  // The middle of the bowl stays open to the sky.
+  const all = [
+    ...heaps(r, 34, centre, [R * 0.55, R * 0.86], [0.36, 0.58]),
+    ...heaps(r, 7, centre, [R * 0.15, R * 0.4], [0.4, 0.55]),
+  ].filter(({ at }) => at[1] < middle + 0.3 * R || Math.hypot(at[0], at[2]) > 0.25 * R);
+  const leaves = leaf(r, all, [2900, 150], 0.36, centre, R, R * 0.99);
+  const boughs = twigs(
+    r,
+    branches.filter((b) => b.order > 0 && b.order < 3 && b.path[0]![1] > 0.5),
+    all.map((h) => h.at),
+    1.6,
+    0.018,
+    2.5,
+    2,
   );
-  return { branches, clumps, cell: CELLS.orchard, heart: () => centre };
+  branches.push(...boughs);
+  const ends = leaves.sprigs.filter((_, i) => i % 9 === 0).map((c) => c.at);
+  branches.push(...twigs(r, boughs, ends, 0.8, 0.008, 3, 1));
+  return {
+    branches,
+    ...leaves,
+    cell: CELLS.beech,
+    bough: CELLS.beechBough,
+    heart: () => centre,
+  };
 }
 
 /** Whether a branch that begins at p still has its wood under it. */
@@ -521,32 +579,31 @@ function bare(r: Rng, shape: number): Skeleton {
     const twig = curve(at, mid, end, 2, r, 0.07);
     branches.push({ path: twig, radii: taper(twig, 0.02, 0.006), order: 3 });
   }
-  return { ...living, branches, clumps: [] };
+  return { ...living, branches, sprigs: [], boughs: [] };
 }
 
 /** Triangles of each level, and how many of them the wood may take. */
 const TOTAL = [8200, 4100, 424] as const;
-const WOOD = [3000, 1200, 130] as const;
+const WOOD = [2600, 1200, 130] as const;
 
 function meshes(s: Skeleton): Tree {
-  const order = spread(s.clumps);
+  const near = spread(s.sprigs);
+  const far = spread(s.boughs);
   let full = 0;
   return {
     levels: DETAIL.map((detail, l) => {
-      const bareWood = order.length === 0;
+      const bareWood = near.length === 0;
       const stem = wood(s.branches, (bareWood ? TOTAL : WOOD)[l]!, detail);
       if (bareWood) return { wood: stem.build(), leaves: null };
-      // Near: two folded cards of 4 triangles each; far: one flat card of 2.
-      const far = l === 2;
-      const n = Math.min(order.length, Math.floor((TOTAL[l]! - stem.triangles) / (far ? 2 : 8)));
-      const cards = far ? n : n * 2;
-      if (l === 0) full = cards;
+      const order = l === 2 ? far : near;
+      const n = Math.min(order.length, Math.floor((TOTAL[l]! - stem.triangles) / 2));
+      if (l === 0) full = n;
       // A little less than the lost area: fewer cards overlap less.
-      const grow = l === 0 ? 1 : (full / cards) ** (far ? 0.33 : 0.42);
+      const grow = l === 1 ? (full / n) ** 0.45 : 1;
       const leaves = new Soup();
       for (let i = 0; i < n; i++) {
-        const c = order[i] as Clump;
-        foliage(leaves, c, s.cell, s.heart(c.at), grow, far, i);
+        const c = order[i] as Sprig;
+        sprig(leaves, c, l === 2 ? s.bough : s.cell, s.heart(c.at), grow);
       }
       return { wood: stem.build(), leaves: leaves.build() };
     }),

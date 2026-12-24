@@ -1,3 +1,4 @@
+import { runNow, type Steps } from "../../steps";
 import type { Engine } from "@vektor/engine";
 import {
   awake,
@@ -613,7 +614,10 @@ function createCrown(engine: Engine, at: V3, yaw: number, hung: readonly Hung[],
     );
 }
 
-export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
+export const createCorrie = (engine: Engine, sim: Sim, valley: Valley): Part =>
+  runNow(buildCorrie(engine, sim, valley));
+
+export function* buildCorrie(engine: Engine, sim: Sim, valley: Valley): Steps<Part> {
   const pieces = piecesOf(valley, Place.corrieWood);
   const owns = pieces.filter((p) => p.kind === PartKind.own);
   const tree = owns.find((p) => (p.style & 15) === Own.crown)!;
@@ -625,6 +629,7 @@ export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
     (name, level) =>
       site.stock(name, level).stand(where, yaw);
   for (const piece of pieces) {
+    yield;
     const of = at(piece.at, piece.yaw);
     const { luck } = jobFor(site, piece);
     if (piece.kind === PartKind.house) drawHouse(site, piece);
@@ -655,7 +660,7 @@ export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
       } else bracket(of, piece, luck);
     } else if (what === Own.crown) {
       const [out, high] = piece.size;
-      drawTrunk(of);
+      yield* drawTrunk(of);
       createCrown(engine, piece.at, piece.yaw, crown(of, out, high, luck), luck);
       ferns(of, [0, 0, 0], 60, luck);
     } else if (what === Own.buttress) buttressRoot(of, piece, luck);
@@ -678,6 +683,7 @@ export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
   const spots = (what: number, r: number): [number, number, number][] =>
     owns.filter((p) => (p.style & 15) === what).map((p) => [p.at[0], p.at[2], r]);
   const stacks = pieces.filter((p) => p.kind === PartKind.wood);
+  yield;
   litter(
     at([0, 0, 0], 0),
     heightOf(valley),
@@ -715,7 +721,9 @@ export function createCorrie(engine: Engine, sim: Sim, valley: Valley): Part {
     },
     jobFor(site, tree).luck,
   );
+  yield;
   site.finish();
+  yield;
 
   const leaves = createLeaves(engine, sim, valley);
   const moving = createMoving(engine, sim, valley, STUFFS, THINGS);

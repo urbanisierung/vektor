@@ -3,7 +3,7 @@
 //! Escapement on top, whose west side is the dial. Its shadow is the Quarter, so nothing here may let the sun through.
 
 use super::{
-    Built, Zone, kind,
+    Built, Spot, Use, Zone, kind,
     ruin::{Frame, look, part},
 };
 use crate::{
@@ -293,6 +293,16 @@ fn stair(f: &Frame, out: &mut Built) {
     }
 }
 
+/// Inside the hall. Its dial is milk glass: in here the low sun glows through it, but it throws no light into the valley.
+pub fn in_hall(p: Vec3) -> bool {
+    const FLOOR: f32 = 95.0 + HALL;
+    let (ox, oz) = outer(HALL);
+    p.x.abs() < ox && p.z.abs() < oz && p.y > FLOOR && p.y < FLOOR + 14.0
+}
+pub fn is_dial(s: &crate::Solid) -> bool {
+    s.room == PLACE && s.kind == part(kind::BRONZE, role::DIAL)
+}
+
 /// 24 m by 17 m. The dial closes the west; the other sides stand open.
 fn hall(f: &Frame, out: &mut Built) {
     let (ox, oz) = outer(HALL);
@@ -399,6 +409,16 @@ fn zones(land: &Land, f: &Frame, out: &mut Built) {
     for (n, i) in LANDINGS.into_iter().enumerate() {
         let at = f.out(corner(i));
         zone(at, 2.6, None, flags::LANDINGS + n as u16);
+    }
+    // One sits down on each: from the hall nobody wants to be sent home to Haverley.
+    for i in LANDINGS {
+        let c = corner(i);
+        out.spots.push(Spot {
+            at: f.out(Vec3::new(-3.4, c.y + 0.6, c.z - c.z.signum() * 2.0)),
+            reach: 1.6,
+            what: Use::Rest,
+            needs: None,
+        });
     }
     // Between two ticks: the niche on the far side of the shaft.
     let c = corner(LANDINGS[0]);

@@ -1,5 +1,6 @@
 /** The twenty held people of Sallow: what they were doing at twenty to five, what they say in lamplight, and that evening. */
-import { Flag } from "@vektor/longshadow-wasm";
+import { Flag, Place } from "@vektor/longshadow-wasm";
+import { ORDER } from "../ending";
 import { type Reading, reading } from "../rules";
 import { Told } from "../told";
 import type { Choice, Node, Talk } from "../types";
@@ -392,6 +393,20 @@ const PEOPLE: readonly Held[] = [
 
 const spot = (id: string) => WHERE[id as keyof typeof WHERE];
 
+/** Where they stand when it is over: in twos on the road below the bridge, whoever was nearest in front. */
+const onTheRoad = (p: { id: string; group: Reading }) => {
+  const i =
+    ORDER.indexOf(p.group) * 4 +
+    PEOPLE.filter((o) => o.group === p.group).findIndex((o) => o.id === p.id);
+  const along = (i >> 1) * 1.5 + (i % 3) * 0.35;
+  const beside = (i % 2 === 0 ? -0.9 : 0.8) + (i % 5) * 0.12;
+  return {
+    place: Place.sallow,
+    at: [347 + 0.95 * along + 0.31 * beside, -91.5 - 0.31 * along + 0.95 * beside] as const,
+    yaw: 1.83 + ((i * 7) % 5) * 0.12 - 0.24,
+  };
+};
+
 export const sallow: readonly Talk[] = PEOPLE.map((p): Talk => {
   const { id, person, group, doing, wakes, home, fetched, choices, awake, shy } = p;
   const here = out(group);
@@ -405,8 +420,9 @@ export const sallow: readonly Talk[] = PEOPLE.map((p): Talk => {
   ];
   return {
     person,
-    held: { not: [Flag.EVENING, ...(awake ? [reading(group)] : [])] },
+    held: { not: [Flag.EVENING, here, ...(awake ? [reading(group)] : [])] },
     spots: [
+      { ...onTheRoad(p), when: { has: [here], not: [Flag.EVENING] } },
       { ...spot(`${id}Home`), when: { has: [here] } },
       { ...spot(id), when: { not: [Flag.HOUR_STRUCK] } },
     ],
