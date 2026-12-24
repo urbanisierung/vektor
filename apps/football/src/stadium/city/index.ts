@@ -6,12 +6,15 @@ import { tramuntana } from "./tramuntana";
 import { verbena } from "./verbena";
 import { bogaz } from "./bogaz";
 import { farol } from "./farol";
+import { glafka } from "./glafka";
 import { grachten } from "./grachten";
 import { havnen } from "./havnen";
 import { lanterns } from "./lanterns";
 import { looms } from "./looms";
 import { navigli } from "./navigli";
 import { orloj } from "./orloj";
+import { pigna } from "./pigna";
+import { prater } from "./prater";
 import { spree } from "./spree";
 
 export interface City {
@@ -33,4 +36,7 @@ export const CITIES: Readonly<Record<string, City>> = {
   verbena,
   tramuntana,
   isar,
+  pigna,
+  prater,
+  glafka,
 };
