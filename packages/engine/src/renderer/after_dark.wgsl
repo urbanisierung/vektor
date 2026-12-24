@@ -39,6 +39,13 @@ fn after_dark(s: ptr<function, Surface>, in: Varying, dx: vec2f, dy: vec2f) {
   }
   if material.opacity < 4.0 {
     material.emissive *= g.lamps * select(vec3f(1.0), (*s).base, material.opacity > 3.0);
+    // Large panes: no lamp burns evenly behind all of a window, and some rooms are dark.
+    if material.porosity > 0.0 && material.roughness < 0.2 {
+      let q = vec2f(in.object.x * 0.91 + in.object.z, in.object.y);
+      let room = noise(q / vec2f(4.3, 3.7) + 3.0);
+      let lamp = noise(q / vec2f(1.1, 1.6) + 9.0);
+      material.emissive *= smoothstep(0.28, 0.62, room) * (0.35 + 1.5 * lamp * lamp) + 0.06;
+    }
     return;
   }
   let code = u32(material.opacity) - 4u;

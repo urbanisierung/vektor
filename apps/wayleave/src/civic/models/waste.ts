@@ -643,7 +643,6 @@ const onHill = (a: number, q: number, y: number): V3 => [
 ];
 /** The earth is still open where x runs low. */
 const open = (a: number): boolean => Math.cos(a) < -0.12;
-const SECTORS = 48;
 const FLARE: V3 = [-33, 0, 13];
 
 export const landfill: Model = {
@@ -679,41 +678,45 @@ export const landfill: Model = {
   ],
 };
 
-/** One belt of the hill between two terraces, each piece earth or grass. */
+const uneven = (a: number, r: number): number =>
+  0.3 * Math.sin(a * 13 + r * 2.1) +
+  0.22 * Math.sin(a * 31 - r * 3.7) +
+  0.16 * Math.sin(a * 57 + r * 5);
+/** Smooth and uneven, as tipped and rolled earth lies: grass on the finished half, open on the other, tracks on its ledges. */
 function hill(kit: Kit): void {
-  const belts = (level: "near" | "far", sectors: number, profile: readonly P2[]): void => {
-    for (let t = 1; t < profile.length; t++) {
-      const [[qa, ya], [qb, yb]] = [profile[t - 1]!, profile[t]!];
-      const ledge = yb - ya < 1;
-      for (let i = 0; i < sectors; i++) {
-        const [a, b] = [(i / sectors) * Math.PI * 2, ((i + 1) / sectors) * Math.PI * 2];
-        const raw = open((a + b) / 2);
-        const stuff: StuffName = ledge
-          ? raw
-            ? "sand"
-            : "hedge"
-          : raw
-            ? t % 4 === 1
-              ? "earth"
-              : "brickDark"
-            : "grass";
-        kit[level](stuff).facing(
-          [onHill(a, qa, ya), onHill(b, qa, ya), onHill(b, qb, yb), onHill(a, qb, yb)],
-          [Math.cos((a + b) / 2), 1, Math.sin((a + b) / 2)],
-        );
-      }
-    }
-    const [q, y] = profile.at(-1)!;
-    for (let i = 0; i < sectors; i++) {
-      const [a, b] = [(i / sectors) * Math.PI * 2, ((i + 1) / sectors) * Math.PI * 2];
-      kit[level](open((a + b) / 2) ? "earth" : "grass").facing(
-        [onHill(a, q, y), onHill(b, q, y), [MID[0], y + 0.05, MID[1]]],
-        [0, 1, 0],
-      );
-    }
+  const span = Math.acos(-0.12);
+  const side = (level: "near" | "far", stuff: StuffName, from: number, to: number, n: number) => {
+    const cuts = level === "near" ? 3 : 1;
+    const profile = level === "near" ? TERRACES : TERRACES.filter((_, i) => i % 2 === 0);
+    const rows = profile.flatMap(([q, y], t) => {
+      const next = profile[t + 1];
+      return Array.from({ length: next ? cuts : 1 }, (_, c) => {
+        const f = c / cuts;
+        const [r, h] = next ? [q + (next[0] - q) * f, y + (next[1] - y) * f] : [q, y];
+        return Array.from({ length: n + 1 }, (_e, i): V3 => {
+          const a = from + ((to - from) * i) / n;
+          // Never at the seam, the foot and the top.
+          const free = level === "near" && t > 0 && next && i > 0 && i < n;
+          return onHill(
+            a,
+            r + (free ? uneven(a, t * 3 + c) * 0.012 : 0),
+            h + (free ? uneven(a + 2, t * 3 + c) * 0.5 : 0),
+          );
+        });
+      });
+    });
+    kit[level](stuff).grid(rows.toReversed());
+    const top = rows.at(-1)!;
+    for (let i = 0; i < n; i++)
+      kit[level](stuff).facing([top[i]!, top[i + 1]!, [MID[0], TOP + 0.05, MID[1]]], [0, 1, 0]);
   };
-  belts("near", SECTORS, TERRACES);
-  belts("far", 12, [TERRACES[0]!, TERRACES[3]!, TERRACES[5]!, TERRACES[8]!]);
+  for (const [level, n] of [
+    ["near", 32],
+    ["far", 7],
+  ] as const) {
+    side(level, "grass", -span, span, n);
+    side(level, "earth", span, Math.PI * 2 - span, n);
+  }
 }
 
 /** Where the bank below the road's outer edge `q` meets the ground, going out from its inner edge `p`. */

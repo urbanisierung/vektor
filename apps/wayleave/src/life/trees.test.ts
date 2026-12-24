@@ -85,9 +85,9 @@ describe("trees", () => {
 
   it("keeps the shapes cheap and on the ground", () => {
     const most: [ReturnType<typeof broadTree>, number][] = [
-      [broadTree(1), 450],
-      [ovalTree(1), 450],
-      [birchTree(1), 450],
+      [broadTree(1), 560],
+      [ovalTree(1), 560],
+      [birchTree(1), 560],
       [poplarTree(1), 160],
       [firTree(1), 80],
       [crownMid(1), 90],

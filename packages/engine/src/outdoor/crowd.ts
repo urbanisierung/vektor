@@ -113,9 +113,9 @@ export function reachOf(
 
 /** Metres within which brake lamps burn, as in crowd_place.wgsl. */
 const BRAKES_TO = 260;
-/** Marks the shapes that a thing may show somewhere between `near` and `far` metres from the camera. */
+/** For each shape the metres to the nearest thing that may show it, of a thing between `near` and `far` metres away. */
 export function markShapes(
-  used: Uint8Array,
+  nearest: Float32Array,
   { levels, lamp }: CrowdThing,
   near: number,
   far: number,
@@ -124,11 +124,16 @@ export function markShapes(
 ): void {
   let from = 0;
   for (const { shape, to } of levels) {
-    if (near <= to && far >= from) used[shape] = 1;
+    if (near <= to && far >= from) nearest[shape] = Math.min(nearest[shape]!, Math.max(near, from));
     from = to;
   }
-  if (lamp && ((night && near <= lamp.to) || (brakes && near <= BRAKES_TO))) used[lamp.shape] = 1;
+  if (lamp && ((night && near <= lamp.to) || (brakes && near <= BRAKES_TO)))
+    nearest[lamp.shape] = Math.min(nearest[lamp.shape]!, near);
 }
+
+/** Metres from the camera beyond which nothing casts into a shadow map around it, by the map's first row. */
+export const shadowReach = (row: Float32Array): number =>
+  2 / Math.hypot(row[0]!, row[1]!, row[2]!) + 60;
 
 /** The things of some records, each once. */
 function thingsOf(lanes: readonly CrowdLane[], records: Float32Array): number[] {
@@ -178,8 +183,8 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
     last: number;
     brakes: boolean;
     things: readonly CrowdThing[];
-    /** Which shapes may be seen in this frame: only they are drawn. */
-    used: Uint8Array;
+    /** By shape: metres to the nearest one in this frame. Only what is there is drawn. */
+    nearest: Float32Array;
     kept: Float32Array<ArrayBuffer>;
     keeps: number;
   }[] = [];
@@ -366,7 +371,12 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       opaque: FORMS.map((_, form) => pipeline(form, "opaque")),
       sun,
       viewLayout,
-      views: [] as { buffer: GPUBuffer; group: GPUBindGroup; rows: Float32Array<ArrayBuffer> }[],
+      views: [] as {
+        buffer: GPUBuffer;
+        group: GPUBindGroup;
+        rows: Float32Array<ArrayBuffer>;
+        reach: number;
+      }[],
     };
   }
 
@@ -386,13 +396,14 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   const desc: GPUComputePassDescriptor = { label: "crowd" };
 
   const draw = (
-    { state, used }: (typeof crowds)[number],
+    { state, nearest }: (typeof crowds)[number],
     pass: GPURenderPassEncoder,
     pipelines: GPURenderPipeline[] | null,
+    reach = 1e9,
   ): void => {
     for (let i = 0; i < state.meshes.length; i++) {
       const mesh = state.meshes[i]!;
-      if (!used[i] || (!pipelines && !mesh.shadow)) continue;
+      if (nearest[i]! > reach || (!pipelines && !mesh.shadow)) continue;
       if (pipelines) pass.setPipeline(pipelines[mesh.form]!);
       pass.setBindGroup(1, mesh.group);
       pass.setIndexBuffer(mesh.indices, "uint32");
@@ -428,11 +439,14 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
     return true;
   };
   /** Which shapes a patch in view may need. */
-  const mark = ({ things, used, night, brakes }: (typeof crowds)[number], patch: Patch): void => {
+  const mark = (
+    { things, nearest, night, brakes }: (typeof crowds)[number],
+    patch: Patch,
+  ): void => {
     const dark = night > 0.02;
     if (!patch.written) {
       const [near, far] = [away(patch.box), beyond(patch.box)];
-      for (const id of patch.things) markShapes(used, things[id]!, near, far, dark, brakes);
+      for (const id of patch.things) markShapes(nearest, things[id]!, near, far, dark, brakes);
       return;
     }
     const at = patch.written;
@@ -442,7 +456,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       const thing = things[(patch.bits![i + 7]! >>> 16) & 0xff]!;
       if (!seen(x, y, z, thing.levels[0]!.to > 8000 ? 250 : 30)) continue;
       const far = Math.hypot(x - ex, y - ey, z - ez);
-      markShapes(used, thing, far, far, dark, brakes);
+      markShapes(nearest, thing, far, far, dark, brakes);
     }
   };
 
@@ -467,7 +481,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       const pass = frame.encoder.beginComputePass(desc);
       for (const own of crowds) {
         const { state, patches, night } = own;
-        own.used.fill(0);
+        own.nearest.fill(Infinity);
         pass.setPipeline(state.place);
         for (const patch of patches) {
           const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
@@ -502,7 +516,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       }
     },
     sun: {
-      cull(_encoder, view, matrix) {
+      cull(_encoder, view, matrix, eye) {
         for (const { state } of crowds) {
           let own = state.views[view];
           if (!own) {
@@ -515,9 +529,11 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
               layout: state.viewLayout,
               entries: [{ binding: 0, resource: { buffer } }],
             });
-            state.views[view] = own = { buffer, group, rows: new Float32Array(12) };
+            state.views[view] = own = { buffer, group, rows: new Float32Array(12), reach: 0 };
           }
           for (let i = 0; i < 12; i++) own.rows[i] = matrix[i]!;
+          // The land's shade is painted once: nothing that moves, or that is here only while in view, belongs there.
+          own.reach = eye === camera.position ? shadowReach(own.rows) : -1;
           device.queue.writeBuffer(own.buffer, 0, own.rows);
         }
       },
@@ -527,7 +543,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
           if (!seenBy) continue;
           pass.setPipeline(own.state.sun);
           pass.setBindGroup(2, seenBy.group);
-          draw(own, pass, null);
+          draw(own, pass, null, seenBy.reach);
         }
       },
     },
@@ -544,7 +560,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
         last: 0,
         brakes: wanted.brakes ?? false,
         things: wanted.things,
-        used: new Uint8Array(wanted.shapes.length),
+        nearest: new Float32Array(wanted.shapes.length),
         kept: new Float32Array(4 * CROWD_KEEP),
         keeps: 0,
       };
