@@ -35,13 +35,15 @@ export function createLook(
       return buttons;
     },
     lock() {
+      // iPhones have no pointer lock.
+      if (!canvas.requestPointerLock) return;
       // Without acceleration where the browser can; older ones reject the option.
       const plain = (): Promise<void> => Promise.resolve(canvas.requestPointerLock());
       Promise.resolve(canvas.requestPointerLock({ unadjustedMovement: true }))
         .catch(plain)
         .catch(() => {});
     },
-    unlock: () => document.exitPointerLock(),
+    unlock: () => document.exitPointerLock?.(),
   };
   document.addEventListener("mousemove", (e) => {
     if (!locked()) return;
