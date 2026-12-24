@@ -140,6 +140,7 @@ export const tarn: Route = async (p) => {
   await p.lamp(false);
   const weir = frame(176, -462, 0.65);
   await p.walk(...weir(0, 9), 1);
+  await p.wait(60); // She may come down the bank in a roll.
   await p.must(...weir(0, 5), { near: 0.35 });
   await use(p, "the lever of the weir");
   p.need("the water goes to the lake", Flag.TARN_TO_LAKE, Flag.READINGS);

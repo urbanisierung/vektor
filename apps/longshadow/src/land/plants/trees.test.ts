@@ -335,7 +335,11 @@ describe("undergrowth and rocks", () => {
   });
 
   test("everything grows quickly, also beside other tests", () => {
-    const start = performance.now();
+    // Computing time, not the clock: beside the played games this process mostly waits for its turn.
+    const { process } = globalThis as unknown as {
+      process: { cpuUsage(since?: object): { user: number; system: number } };
+    };
+    const start = process.cpuUsage();
     for (const kind of [0, 1, 2, 3] as const) for (const shape of SHAPES) growTree(kind, shape);
     for (const shape of SHAPES) {
       growStone(shape);
@@ -344,6 +348,7 @@ describe("undergrowth and rocks", () => {
     growFern();
     growBush();
     growFallenBranch();
-    expect(performance.now() - start).toBeLessThan(2000);
+    const { user, system } = process.cpuUsage(start);
+    expect((user + system) / 1000).toBeLessThan(2000);
   });
 });

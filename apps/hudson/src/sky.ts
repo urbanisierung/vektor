@@ -64,7 +64,9 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
         (3.2 - 0.45 * smooth(0, 0.12, height)) *
           dusk *
           smooth(-0.21, -0.07, height) *
-          (0.45 + 0.55 * veil),
+          (0.45 + 0.55 * veil) *
+          // White ground lights the clouds from below.
+          (1 + 0.9 * weather.lying),
       );
       environment.clouds = 0.45;
       environment.lamps = weather.lamps;

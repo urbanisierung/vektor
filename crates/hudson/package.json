@@ -7,7 +7,7 @@
     "lint": "cargo clippy -p hudson --all-targets -- -D warnings",
     "format:check": "cargo fmt -p hudson --check",
     "typecheck": "cargo check -p hudson --all-targets",
-    "test": "cargo nextest run -p hudson"
+    "test": "cargo nextest run --release -p hudson"
   },
   "dependencies": {
     "@vektor/netplay": "workspace:*"

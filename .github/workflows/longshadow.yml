@@ -1,0 +1,70 @@
+name: longshadow
+
+# Longshadow's tests: the rules in Rust, the page's, and four whole games played by keys.
+# A workflow of its own, because they take longer than ci.yml may.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - apps/longshadow/**
+      - crates/longshadow/**
+      - crates/longshadow-wasm/**
+      - crates/solid/**
+      - crates/netplay/**
+      - packages/longshadow-wasm/**
+      - packages/engine/**
+      - packages/shell/**
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/longshadow.yml
+  workflow_dispatch:
+
+concurrency:
+  group: longshadow-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: rules, run: "cargo test --release --locked -p longshadow" }
+          - {
+              name: page,
+              run: "pnpm --filter @vektor/longshadow exec vp test run --exclude 'src/whole/**'",
+            }
+          - { name: games, run: "pnpm --filter @vektor/longshadow exec vp test run src/whole" }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: longshadow-${{ matrix.name }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.name != 'rules'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.name != 'rules'
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install and build the rules for the page
+        if: matrix.name != 'rules'
+        run: |
+          pnpm install --frozen-lockfile --prefer-offline
+          pnpm turbo run build --filter=@vektor/longshadow-wasm
+      - name: Test
+        env:
+          LONGSHADOW: all
+          LONG: "1"
+        run: ${{ matrix.run }}

@@ -80,6 +80,9 @@ fn surface(in: Varying) -> Surface {
     base *= 1.0 + close * (0.5 * (fine - 0.5) + 0.3 * (noise(xz * 11.0) - 0.5));
     tilt = close * mix(0.16, 0.5, soft) * (bumps(xz, 0.05) + bumps(xz, 0.21));
   }
+  // Beyond the last trees that stand, crowns are painted on what is green.
+  let green = smoothstep(0.03, 0.09, base.g - max(base.r, base.b)) * smoothstep(2200.0, 3300.0, distance(in.world, g.camera));
+  base *= 1.0 - green * (0.3 + 0.35 * smoothstep(0.3, 0.6, noise(xz / 45.0)));
   let wet = g.wetness * smoothstep(0.4, 0.9, geo.y);
   if wet > 0.0 {
     let hard = 1.0 - smoothstep(0.45, 0.8, soft);

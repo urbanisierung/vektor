@@ -122,6 +122,13 @@ fn surface(in: Varying) -> Surface {
     occlusion = mix(0.35, 1.0, saturate(n.y * 0.5 + 0.35 + 0.5 * clump));
     material.translucency = 0.35;
     rough = 0.9;
+    if day.lying > 0.0 {
+      // Twigs instead of leaves, and snow on what looks up.
+      let lies = saturate(day.lying * 1.2);
+      base = mix(base, vec3f(0.17, 0.15, 0.135) * (0.6 + 0.8 * clump), 0.8 * lies);
+      base = mix(base, vec3f(0.8, 0.83, 0.88), lies * 0.8 * smoothstep(0.1, 0.75, n.y + 0.5 * (fine - 0.5)));
+      material.translucency = mix(0.35, 0.1, lies);
+    }
   } else {
     material.emissive = base * f32((in.look >> 16u) & 0xffu) / 255.0 * 4.0 * lamps_on();
     if in.kind == FOAM {

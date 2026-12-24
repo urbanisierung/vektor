@@ -367,3 +367,48 @@ fn every_task_can_be_done() {
     let failed = failed.into_inner().unwrap();
     assert!(failed.is_empty(), "{failed:?}");
 }
+
+/// The bridge run in the winds of the game's skies, from everywhere: whoever flies the line passes the piers.
+#[test]
+fn the_bridge_run_can_be_flown_in_any_wind() {
+    let list: Vec<(u8, usize, f32)> = (0..3)
+        .flat_map(|a| (0..16).flat_map(move |turn| [4.0, 8.1].map(|speed| (a, turn, speed))))
+        .collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let failed = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while let Some(&(aircraft, turn, speed)) =
+                    list.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let from = TASKS[0].from;
+                    let mut f = Flight::new(aircraft, false, from.0, from.1);
+                    let way = (turn as f32 * 22.5 + 9.5).to_radians();
+                    let wind = Vec3::new(way.sin(), 0.0, -way.cos()) * speed;
+                    let gusts = speed * 0.04;
+                    f.world
+                        .command(&f.city, Command::Wind(wind, gusts, 0.2));
+                    f.world.command(&f.city, Command::Task(Some(0)));
+                    f.world.command(&f.city, Command::Autopilot(true));
+                    let (mut steep, mut eased) = (0.0_f32, 0.0_f32);
+                    while f.world.run.state == State::Running && f.tick < 60 * 500 && f.ends == 0 {
+                        f.fly(0.25, 0.0, 0.0, 0.5, 0);
+                        steep = steep.max(f.world.plane.attitude().1.abs().to_degrees());
+                        eased += if f.world.ahead.easing { 0.25 } else { 0.0 };
+                    }
+                    let run = &f.world.run;
+                    println!(
+                        "{aircraft} wind {speed} to {}: {:?} {:.0} s, step {}, {:.0}, bank {steep:.0}, helped {eased:.1}",
+                        turn as f32 * 22.5 + 9.5, run.state, run.time, run.step, f.world.plane.pos
+                    );
+                    if run.state != State::Done || f.ends > 0 {
+                        failed.lock().unwrap().push((aircraft, turn, speed));
+                    }
+                }
+            });
+        }
+    });
+    let failed = failed.into_inner().unwrap();
+    assert!(failed.is_empty(), "{failed:?}");
+}

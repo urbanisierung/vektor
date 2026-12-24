@@ -96,6 +96,18 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
         if (level > height(middle(i), middle(j)) + 0.5) wet[j * SIDE + i] = 1;
   }
 
+  /** Where the ground itself is too steep to stand on, `land::WALKABLE`, whatever way she crosses it. Known once asked. */
+  const faces = new Int8Array(SIDE * SIDE);
+  const face = (k: number): boolean => {
+    if (faces[k] === 0) {
+      const [x, z] = [middle(k % SIDE), middle(Math.floor(k / SIDE))];
+      const dx = height(x + 0.5, z) - height(x - 0.5, z);
+      const dz = height(x, z + 0.5) - height(x, z - 0.5);
+      faces[k] = Math.hypot(dx, dz) > 0.95 ? 1 : -1;
+    }
+    return faces[k] === 1;
+  };
+
   const open = (k: number): boolean => shut[k] === 0;
   /** Cheapest way on foot, or null. The ends may lie in a wall by a little. */
   const find = (x: number, z: number, toX: number, toZ: number, most = 4_000_000): Way | null => {
@@ -157,7 +169,8 @@ export function createNav(sim: Pick<Sim, "solids" | "solidCount">, valley: Valle
           const rise = (height(middle(i + di), middle(j + dj)) - here) / far;
           if (rise > 0.85 || rise < -1.1) continue;
           const steep = Math.abs(rise);
-          const g = cost.get(k)! + far * (1 + steep * steep * 6) * (wet[n] ? 5 : 1);
+          const g =
+            cost.get(k)! + far * (1 + steep * steep * 6 + (face(n) ? 15 : 0)) * (wet[n] ? 5 : 1);
           if (g >= (cost.get(n) ?? Infinity)) continue;
           cost.set(n, g);
           from.set(n, k);

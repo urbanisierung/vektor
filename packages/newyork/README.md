@@ -35,6 +35,7 @@ Metres; x east, z south, y above the sea. The origin is at 40.73 N, 73.97 W. Eve
   16-bit sections have all low bytes first. Points are `i16` eighths of a metre from the tile's corner, all x and then all z, as
   differences from the point before; a ring's (or road's) first point is the difference from the last ring's first.
   Outlines are open. Tallest buildings come first, so that a far tile can stop early.
+- `LICENSE.txt`: goes out with the game: the ODbL of the data and the licence of earcut.
 - `../landmarks.json`: what has, or gets, a model of its own: `id`, the `buildings` it takes the place of (x, z, reach) and for bridges
   the measured `deck` (x, z, metres above the sea) and its `width`. Tiles carry the ids (`buildingMark`, `roadBridge`), so a
   change there needs the map made again; which of them the picture leaves out is `MODELLED` in `src/modelled.ts` and does not.
