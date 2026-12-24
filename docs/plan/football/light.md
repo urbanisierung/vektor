@@ -37,4 +37,4 @@ the people times the lamps with shadows and the sun; breath 192, glare at most 4
 
 GPU time was never measured, there is no graphics card here: the 1.9 ms on `high` are a design, not a result. `?bench` will tell; the passes are called `pitch shadows`, `stadium air`, `glare`, `rain and snow`, `breath`, `lens`.
 If they are too much: `TIERS` in `floods.ts` (taps, then lamps), `STEPS` in `floodair.ts`, `COUNTS` in `fall.ts`.
-The emulated iPhone took 69 MB of graphics memory in all in a rainy night match, and compiled nothing after the loading screen (`Feature.prepare`).
+The emulated iPhone took 153 MB of graphics memory (172 at most) in a rainy night match with stadium, crowd and players, 9 MB of it for these shadows, and compiled nothing after the loading screen (`Feature.prepare`).
