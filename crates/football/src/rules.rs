@@ -24,9 +24,28 @@ pub enum Phase {
     Penalty = 6,
     /// Celebration.
     Goal = 7,
+    /// Between any two halves, also of extra time.
     HalfTime = 8,
     FullTime = 9,
     Shootout = 10,
+}
+
+/// What follows when the scores are level after two halves. `Ends` in packages/football-wasm.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Ends {
+    #[default]
+    Draw = 0,
+    /// Extra time, then a shootout.
+    Extra = 1,
+    Shootout = 2,
+    /// Nothing is played but a shootout.
+    OnlyShootout = 3,
+}
+impl Ends {
+    pub fn of(n: u32) -> Self {
+        [Self::Draw, Self::Extra, Self::Shootout, Self::OnlyShootout][n as usize & 3]
+    }
 }
 
 /// Ticks that a phase lasts before the ball is played.

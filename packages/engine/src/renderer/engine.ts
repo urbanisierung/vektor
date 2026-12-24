@@ -236,6 +236,7 @@ export async function createEngine({
     addStreetTile: outdoor.addStreetTile,
     addPane: panes.add,
     addCrowd: outdoor.addCrowd,
+    addFigures: outdoor.addFigures,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {

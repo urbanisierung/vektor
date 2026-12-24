@@ -1,6 +1,8 @@
 //! What the page tells the sim besides the first pad.
 
 use crate::World;
+use crate::ball::Grass;
+use crate::pad::Help;
 use netplay::Input;
 
 impl World {
@@ -16,6 +18,26 @@ impl World {
                     pad.team = u8::from(b == 2);
                     pad.leads = pad.team * 11 + 9;
                 }
+            }
+            // A substitution at the next dead ball: team * 11 + place, then the index in the squad.
+            2 => {}
+            // A share of a team's plan from now on: team | offset in `plan` << 8, value * 1000.
+            3 => {}
+            // Goes on at once: ends a celebration, a pause, the wait for a restart.
+            4 => {}
+            // How much a pad helps: pad, `Help`.
+            16 => {
+                if let Some(pad) = self.pads.get_mut(a as usize) {
+                    pad.help = Help::of(b);
+                }
+            }
+            // What the ball rolls on: `Grass`.
+            17 => {
+                self.grass = match a {
+                    1 => Grass::Wet,
+                    2 => Grass::Snow,
+                    _ => Grass::Dry,
+                };
             }
             _ => {}
         }
