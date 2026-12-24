@@ -3,13 +3,14 @@ import { invert, lookAt, mat4, multiply, perspective } from "../math";
 import commonShader from "./common.wgsl?raw";
 import { type Daylight, daylightLayoutEntries } from "./daylight";
 import daylightShader from "./daylight.wgsl?raw";
+import floodsShader from "./floods.wgsl?raw";
 import { jitterProjection, jitterUv } from "./jitter";
 import { CELL_BYTES, createStickyBounds } from "./lightgrid";
 import { type ShadowResources } from "./shadows";
 import { type Sight } from "./sight";
 import { FLIGHT_FOG } from "./sky";
 
-export const common = commonShader + daylightShader;
+export const common = commonShader + daylightShader + floodsShader;
 
 const BYTES = 480;
 

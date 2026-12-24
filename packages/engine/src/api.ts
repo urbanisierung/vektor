@@ -74,6 +74,8 @@ export interface Material {
    * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
    */
   picture?: Picture;
+  /** Made by `addFigures`: who it is. */
+  figure?: number;
 }
 
 /**
@@ -501,6 +503,27 @@ export interface CrowdPatch {
 }
 
 /** A mesh that bends with bones. */
+/** The look of up to `count` people, see outdoor/figures.wgsl. */
+export interface FiguresDesc {
+  /** WGSL with `fn paint_figure(in: Varying) -> Painted`. */
+  paint: string;
+  /** Of their own: `texel` and `slope` of surface.wgsl read them once `material.layer` is set. */
+  textures: MaterialTextures;
+  /** What is printed on them, `prints` in the shader. */
+  prints: GPUTexture;
+  count: number;
+  /** vec4 per figure, `row(n)` in the shader. */
+  rows: number;
+}
+export interface Figures {
+  /** `rows` * 4 floats per figure. */
+  readonly data: Float32Array<ArrayBuffer>;
+  /** One per figure. */
+  readonly materials: readonly MaterialId[];
+  /** Sends `data`. */
+  write(): void;
+}
+
 export interface SkinDesc {
   mesh: MeshData;
   /** Four bones per vertex, and their weights, which add up to 255. */
@@ -683,6 +706,70 @@ export interface Air {
   glow: number;
 }
 
+/** One of the lights of a stadium: a mast full of lamps, or a line of them under the edge of a roof. */
+export interface FloodLamp {
+  /** The middle of it. */
+  position: Rgb;
+  /** Unit, level: which way it is long. Metres to each side, and up and down: large ones cast soft shadows. */
+  axis: Rgb;
+  halfLength: number;
+  halfHeight: number;
+  /** What it gives the pitch, unit as `Sun.color`. It is evenly lit wherever the lamp hangs, the stands less. */
+  color: Rgb;
+}
+export const MAX_FLOODS = 4;
+export const MAX_CASTERS = 32;
+/** See `Engine.setFloods`. The pitch lies level at height 0 around the origin. */
+export interface FloodsDesc {
+  /** At most MAX_FLOODS; none by day only grounds. */
+  lamps: readonly FloodLamp[];
+  /** Half the length (x) and width (z) of what is lit evenly, metres. */
+  pitch: readonly [number, number];
+  /** Linear colour of it, for the light it throws back at stands and faces. */
+  ground: Rgb;
+  /** Everything built, for what lamps and roofs keep dark and dry. */
+  min: Rgb;
+  max: Rgb;
+}
+/** Written like `Lights` whenever one likes. */
+export interface Floods {
+  /** Per lamp 0..1. Starts at 1. */
+  readonly power: Float32Array<ArrayBuffer>;
+  /**
+   * What moves on the pitch and casts fine shadows, from the lamps and from the sun: x, y, z and radius of a ball around each.
+   * Nothing else that moves casts any while there are floods. Radius 0: none.
+   */
+  readonly casters: Float32Array<ArrayBuffer>;
+  /** 0..1: how far haze glows around the lamps, beyond what `fogDensity` does. */
+  haze: number;
+  /** 0..1: glare and star shapes on the lens. */
+  glare: number;
+  /** 0..1: the light of a city on the night sky. */
+  glow: number;
+  /** 0..1, falling snow; rain is `Environment.rain`. Both stay out from under roofs. */
+  snow: number;
+}
+
+/** What the camera's glass, shutter and picture desk do. Written like `Camera`. All 0, the default: nothing, at no cost. */
+export interface Lens {
+  /** Metres from the camera to what is sharp. */
+  focus: number;
+  /** Width of the opening in metres: a long television lens has some 0.1, 0 has everything in focus. */
+  aperture: number;
+  /** 0..1: share of the time between two frames of film (1/25 s) that the shutter is open. For replays, not while playing. */
+  shutter: number;
+  /** Speed of the picture, 1 or slower: in slow motion things smear less far. */
+  speed: number;
+  /** Set it in a frame that shows another place or time: exposure and history begin anew. The engine takes it back. */
+  cut: boolean;
+  /** Colour of the shade and of what is lit, added to 1: [0.02, 0, -0.03] is a little warmer. */
+  shade: Rgb;
+  lit: Rgb;
+  /** Added to 1. */
+  contrast: number;
+  saturation: number;
+}
+
 /** `phone` is for phones and tablets: little memory first, then as good a picture as fits. */
 export type Tier = "phone" | "low" | "medium" | "high" | "ultra";
 
@@ -836,6 +923,7 @@ export interface Engine {
   readonly environment: Environment;
   readonly effects: Effects;
   readonly beams: Beams;
+  readonly lens: Lens;
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
   addMaterial(material: Material): MaterialId;
@@ -864,6 +952,11 @@ export interface Engine {
    * hangs in and shines on through open portals. With rooms the fog keeps its detail for indoors.
    */
   setRooms(rooms: readonly Room[], portals: readonly Portal[]): Rooms;
+  /**
+   * A stadium: floodlights, fine shadows of who is on the pitch, light in the haze, rain and snow against the lamps. Null for
+   * none, the default. Shaders of one's own: `flood_*` in renderer/floods.wgsl. Once, before the first frame.
+   */
+  setFloods(floods: FloodsDesc | null): Floods;
   /** Null for none, the default. Outdoor worlds: outdoor/README.md. */
   setTerrain(terrain: Terrain | null): void;
   /** After `setTerrain`. Null for none, the default. */
@@ -880,6 +973,8 @@ export interface Engine {
   /** Once per world, see outdoor/crowd.ts. */
   addCrowd(desc: CrowdDesc): Crowd;
   addSkin(skin: SkinDesc): SkinId;
+  /** Once. People whose surface the game paints, for `addCharacter`. */
+  addFigures(desc: FiguresDesc): Figures;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
    * same `skin` it also shares the bent vertices: another material over the same shape.

@@ -103,6 +103,21 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
     let scatter = forward * select(0.6, 0.3, snow == 1u) + select(0.01, 0.12, snow == 1u);
     light += day.sun_color * sun_shadow(world, vec3f(0.0)) * scatter;
   }
+  if floods.on != 0u {
+    // Dry under the roofs. Drops shine against the lamps.
+    alpha *= rain_at(world);
+    if alpha <= 0.0 {
+      return Drop();
+    }
+    let ray = rel / max(distance, 1e-3);
+    let k = select(0.8, 0.5, snow == 1u);
+    for (var j = 0u; j < floods.count; j++) {
+      let lamp = flood_light(j, world);
+      let c = dot(ray, lamp.to_light);
+      let forward = (1.0 - k * k) / (4.0 * PI * pow(1.0 + k * k - 2.0 * k * c, 1.5));
+      light += lamp.radiance * (forward + select(0.03, 0.14, snow == 1u));
+    }
+  }
   out.color = vec4f(light * alpha, alpha);
 
   var corners = array<vec2f, 6>(

@@ -14,6 +14,18 @@ const LIFT: f32 = 0.0011;
 /// Slowing on the grass, m/s^2, dry.
 const ROLL: f32 = 1.4;
 
+/// What it rolls on. `Grass` in packages/football-wasm.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Grass {
+    #[default]
+    Dry = 0,
+    /// Quick and slippery: the ball skids on.
+    Wet = 1,
+    /// Slow, and bounces are dull.
+    Snow = 2,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ball {
     pub pos: Vec3,
@@ -21,6 +33,8 @@ pub struct Ball {
     /// Radians per second.
     pub spin: Vec3,
     pub rot: Quat,
+    /// `World` sets it anew every tick.
+    pub grass: Grass,
 }
 
 /// What the ball met in a step, with the speed of it.
@@ -38,6 +52,7 @@ impl Ball {
             vel: Vec3::ZERO,
             spin: Vec3::ZERO,
             rot: Quat::IDENTITY,
+            grass: Grass::Dry,
         }
     }
 
