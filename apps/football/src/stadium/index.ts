@@ -3,8 +3,18 @@ import { Mesher } from "@vektor/shell";
 import { linear } from "../colour";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
+import { groundOf } from "./ground";
 
-export function createStadium({ engine, fixture }: Stage): Part {
+export function createStadium({ engine, fixture, places }: Stage): Part {
+  const { gantry, tunnel, benches, free, top, radius } = groundOf(fixture.home);
+  Object.assign(places, {
+    gantry: [...gantry],
+    tunnel: [...tunnel],
+    benches: benches.map((b) => [...b]),
+    free: { ...free },
+    top,
+    radius,
+  });
   const one = engine.createTransforms(1);
   one.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
   const steps = new Mesher();
