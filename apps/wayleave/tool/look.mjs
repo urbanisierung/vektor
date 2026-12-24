@@ -212,12 +212,12 @@ for (const [index, name] of list.entries()) {
     // Straight in the world: weights divided by the depth of each corner.
     const [za, zb, zc] = (t.z ??= t.p.map((p) => place(p)[2]));
     const [a, b, c] = [(u * za) / d, (v * zb) / d, (q * zc) / d];
-    const of = (k) => k[0].map((_, i) => a * k[0][i] + b * k[1][i] + c * k[2][i]);
+    const of = (at) => at[0].map((_, i) => a * at[0][i] + b * at[1][i] + c * at[2][i]);
     const p = of(t.p);
     const n = unit(of(t.n));
     let base = t.stuff.baseColor;
     if (t.stuff.windows) {
-      const [x, y] = of(t.uv).map((x, i) => (((x * t.stuff.windows[i]) % 1) + 1) % 1);
+      const [x, y] = of(t.uv).map((r, i) => (((r * t.stuff.windows[i]) % 1) + 1) % 1);
       base = x > 0.26 && x < 0.74 && y > 0.18 && y < 0.8 ? [0.035, 0.045, 0.06] : base;
     } else if (t.stuff.surface === "cv-signs") base = [0.55, 0.5, 0.42];
     if (t.stuff.emissive && !t.stuff.lit && now.lamps) base = t.stuff.emissive;
