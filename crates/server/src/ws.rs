@@ -19,6 +19,7 @@ use crate::hub::Hub;
 use crate::party::Ticket;
 use crate::peers::{Peer, Peers};
 use crate::session::{self, Link};
+use crate::sfu::Sfu;
 
 /// Connections allowed beyond the seats, so a full server can still say it is full.
 const SPARE: usize = 64;
@@ -38,9 +39,9 @@ pub struct Net {
 
 impl Net {
     /// `origins`: the exact `Origin` values to accept; `None` means same host only.
-    pub fn new(max_rooms: usize, origins: Option<Vec<String>>) -> Self {
+    pub fn new(max_rooms: usize, origins: Option<Vec<String>>, voice: Option<Sfu>) -> Self {
         Self {
-            hub: Hub::new(max_rooms),
+            hub: Hub::new(max_rooms, voice),
             limit: Arc::new(Semaphore::new(max_rooms * MAX_CARS + SPARE)),
             peers: Arc::new(Peers::new(DEFAULT_MAX_PER_ADDRESS, None)),
             origins: origins.map(Into::into),
@@ -228,7 +229,7 @@ mod tests {
 
     #[tokio::test]
     async fn hello_welcome_inputs_snapshot_over_a_socket() {
-        let url = serve(Net::new(1, None)).await;
+        let url = serve(Net::new(1, None, None)).await;
         let (mut client, _) = connect_async(&url).await.unwrap();
         let hello = Packet::Hello {
             version: VERSION,
@@ -268,7 +269,7 @@ mod tests {
 
     #[tokio::test]
     async fn oversized_messages_close_the_connection() {
-        let url = serve(Net::new(1, None)).await;
+        let url = serve(Net::new(1, None, None)).await;
         let (mut client, _) = connect_async(&url).await.unwrap();
         let big = Message::binary(vec![1; MAX_PACKET + 1]);
         client.send(big).await.unwrap();
@@ -277,7 +278,7 @@ mod tests {
 
     #[tokio::test]
     async fn foreign_origins_get_403_and_a_full_server_503() {
-        let net = Net::new(1, None);
+        let net = Net::new(1, None, None);
         let limit = net.limit.clone();
         let url = serve(net).await;
         let mut request = url.as_str().into_client_request().unwrap();
@@ -291,7 +292,7 @@ mod tests {
 
     #[tokio::test]
     async fn one_address_gets_429_over_its_limit_until_a_session_ends() {
-        let mut net = Net::new(1, None);
+        let mut net = Net::new(1, None, None);
         let header = HeaderName::from_static("x-client");
         net.peers = Arc::new(Peers::new(1, Some(header)));
         let limit = net.limit.clone();

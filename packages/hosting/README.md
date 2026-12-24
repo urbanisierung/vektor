@@ -47,6 +47,15 @@ needs GitHub Actions switched on and these repository secrets (Settings, Secrets
 
 The page alone, by hand: `GAME_SERVER=none pnpm --filter @vektor/hosting run deploy:page`.
 
+## Voice
+
+Players in a private room of Parkour Tag can talk through Cloudflare Realtime, once the server knows the app that pays:
+
+1. Cloudflare dashboard, Realtime, SFU, create an application. It shows an App ID and, once, an App Secret.
+2. `fly secrets set VOICE_APP_ID=... VOICE_APP_SECRET=... -a deck9`. The server starts again by itself.
+
+Without them there is no "Talk" button. To switch voice off: `fly secrets unset VOICE_APP_ID VOICE_APP_SECRET -a deck9`.
+
 ## Smooth or not
 
 `bots` plays one full room of Deck 9 for a minute (`bots 60 wss://<app>.fly.dev/ws/tag` or `/ws/heist` for the others) and checks that the server's states arrive evenly and that
@@ -71,6 +80,9 @@ Prices of October 2026: <https://fly.io/docs/about/pricing/>.
 - Fly.io machine: about 2.20 USD if it ran all month (Frankfurt may differ a little), by the second, so
   cents with sleeping.
 - Fly.io traffic: 0.02 USD per GB in Europe and North America. A player takes about 0.1 GB an hour.
+
+- Voice: 1,000 GB a month are free, then 0.05 USD per GB, for what listeners get. Somebody who hears one other player takes
+  about 0.02 GB an hour; a full room of eight takes at most about 1.3 GB an hour.
 
 ## Try it here
 

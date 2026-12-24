@@ -35,6 +35,15 @@ docs = "https://developers.cloudflare.com/fundamentals/api/get-started/create-to
 clis = [{ tool = "wrangler", mise = "npm:wrangler" }]
 alternatives = ["bunny", "netlify"]
 
+[[provider]]
+id = "fly"
+capability = "hosting"
+account = "TODO"
+console = "https://fly.io/dashboard"
+docs = "https://fly.io/docs/security/tokens/"
+clis = [{ tool = "flyctl", mise = "flyctl" }]
+alternatives = ["railway", "render"]
+
 [[credential]]
 id = "splice-app-key"
 provider = "github"
@@ -141,6 +150,36 @@ rotation = { strategy = "manual", command = "hoist secrets rotate cloudflare-pag
 ] }
 storage = [{ kind = "gh-secret", repo = "urbanisierung/vektor", key = "CLOUDFLARE_ACCOUNT_ID" }]
 consumers = [{ workflow = "deploy-page.yml", job = "deploy" }]
+
+[[credential]]
+id = "fly-deploy"
+provider = "fly"
+kind = "api_token"
+role = "deploy"
+purpose = "Deploy the game server to the Fly.io app deck9 (deploy-page.yml)"
+owner = "urbanisierung"
+scopes = ["deploy, app deck9 only"]
+max_ttl = "1y"
+rotate_every = "1y"
+rotation = { strategy = "manual", command = "hoist secrets rotate fly-deploy", steps = [
+  "fly tokens create deploy -a deck9; gh secret set FLY_API_TOKEN; revoke the old one",
+] }
+storage = [{ kind = "gh-secret", repo = "urbanisierung/vektor", key = "FLY_API_TOKEN" }]
+consumers = [{ workflow = "deploy-page.yml", job = "deploy" }]
+
+[[credential]]
+id = "cloudflare-voice"
+provider = "cloudflare"
+kind = "other"
+role = "runtime"
+purpose = "App Secret of the Cloudflare Realtime SFU application behind the voice chat (server, VOICE_APP_SECRET)"
+owner = "urbanisierung"
+expires_at = "never"
+rotate_every = "1y"
+rotation = { strategy = "manual", command = "hoist secrets rotate cloudflare-voice", steps = [
+  "Create a new Realtime SFU application; fly secrets set VOICE_APP_ID and VOICE_APP_SECRET; delete the old application",
+] }
+storage = [{ kind = "manual", location = "Fly.io secrets of the app deck9: VOICE_APP_ID, VOICE_APP_SECRET" }]
 
 [[trust]]
 provider = "github"

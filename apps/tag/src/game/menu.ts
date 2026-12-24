@@ -120,6 +120,7 @@ const TEMPLATE = `
       <dt>Wall-kick</dt><dd>Jump again while on the wall.</dd>
       <dt>Mantle</dt><dd>Jump at a ledge and hold forward to pull yourself up.</dd>
       <dt>Slide</dt><dd>Crouch while running.</dd>
+      <dt class="by-key">Talk</dt><dd class="by-key">In a private room, M mutes your microphone.</dd>
       <dt>Tag</dt><dd>Lunge at a runner. The lunge needs a moment to recharge.</dd>
     </dl>
   </section>
@@ -405,6 +406,7 @@ export function createMenu(
         openMenu(false);
       },
       notice: () => session.notice,
+      voice: session.voice,
     });
   if (panel) {
     q(".friends").append(panel.element);

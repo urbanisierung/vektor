@@ -246,7 +246,7 @@ mod tests {
     async fn start(limits: Limits) -> (SocketAddr, oneshot::Sender<()>, JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let router = crate::app::router(None, None, Net::new(1, None))
+        let router = crate::app::router(None, None, Net::new(1, None, None))
             .route("/big", get(|| async { vec![0u8; BIG] }));
         let (stop, stopped) = oneshot::channel::<()>();
         let task = tokio::spawn(serve(listener, router, limits, async {
