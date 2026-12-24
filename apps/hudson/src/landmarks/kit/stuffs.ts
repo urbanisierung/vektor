@@ -205,6 +205,13 @@ const table = {
     atNight: true,
     emissive: [0.08, 0.11, 0.13],
   },
+  floodSteelBright: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.4, 0.42, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [1.3, 1.25, 1.1],
+  },
   linePale: { ...LINE, baseColor: [0.56, 0.59, 0.6] },
   lineFloodSteel: {
     ...LINE,
@@ -304,6 +311,13 @@ const table = {
     lit: true,
     atNight: true,
     emissive: [4, 4, 4],
+  },
+  courtBlue: {
+    baseColor: [0.025, 0.12, 0.33],
+    roughness: 0.9,
+    lit: true,
+    atNight: true,
+    emissive: [1.6, 1.6, 1.6],
   },
   /** Brick without windows. */
   brickPlain: {

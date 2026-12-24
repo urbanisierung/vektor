@@ -25,7 +25,7 @@ const up: V3 = [0, 1, 0];
 const FLOOR = 0.5;
 
 /** How far the ring is from c towards d: the nearest crossing, or the farthest. */
-function reach(ring: Outline, c: P2, d: P2, far: boolean): number {
+export function reach(ring: Outline, c: P2, d: P2, far: boolean): number {
   let best = far ? 0 : Infinity;
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length]!;

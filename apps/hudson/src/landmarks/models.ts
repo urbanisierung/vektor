@@ -8,6 +8,7 @@ import { chrysler } from "./chrysler";
 import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
+import { tennisCentre, unisphere } from "./flushing";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
 import { grandCentral } from "./grand-central";
 import { hellGate } from "./hell-gate";
@@ -75,4 +76,6 @@ export const MODELS: readonly Model[] = [
   madisonSquareGarden,
   yankeeStadium,
   citiField,
+  tennisCentre,
+  unisphere,
 ];
