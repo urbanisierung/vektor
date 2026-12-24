@@ -16,6 +16,7 @@ import {
   World,
 } from "@vektor/longshadow-wasm";
 import { createLand } from "./land";
+import { CROWD_BYTES } from "./people/crowd";
 import { createPeople } from "./people";
 import { buildPlaces } from "./places";
 import { useStash } from "./places/kit";
@@ -113,7 +114,7 @@ export async function create(
         await macrotask();
         since = performance.now();
       });
-  await stash?.ready();
+  await stash?.ready(CROWD_BYTES);
   gate = undefined;
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")

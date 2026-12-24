@@ -157,11 +157,11 @@ export function createStash(engine: Engine, shelf: Shelf) {
       });
       groups.push({ at, far, bytes, items, standIns, state: "away", meshes: [], batches: [] });
     },
-    /** Before the first frame, when all is built. */
-    async ready(): Promise<void> {
+    /** Before the first frame, when all is built. `others`: bytes for what else comes and goes. */
+    async ready(others = 0): Promise<void> {
       await Promise.all(storing);
       storing.length = 0;
-      engine.reserveMeshes(mostAtOnce(groups) * 1.05);
+      engine.reserveMeshes(mostAtOnce(groups) * 1.05 + others);
     },
     /** Once per frame. */
     update(): void {

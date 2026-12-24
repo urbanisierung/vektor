@@ -49,3 +49,11 @@ Tier `phone` only, 874x402 at dpr 2, `DRY=1 DPR=2`: 409 MB before (537 at the pe
 
 `pnpm --filter @vektor/longshadow fingers <folder>`, about ten minutes.
 The first chapter on the emulated phone with `fingers` of `phone.mjs` and the clock of `play.mjs`: title, new game, Bram, wheel, tools, first fight, first hour, map, pause, page dropped and Continue. Only touches, no keys, no `set_input`.
+
+## A trip across the valley
+
+Measure memory on a trip, not only at one place: `?bench` flies one, its report on a phone names now and at most. It
+found that villagers were dressed near them and never undressed (28 MB for all), and that each growth of the geometry
+buffer copies all of it (peak 363 MB). Now `Engine.removeSkin` gives bodies back, phones have fine bodies for the
+nearest six alone (`people/crowd.ts`), and `CROWD_BYTES` is reserved at the start, so nothing grows: 256 MB, at most
+262, also in the menu and with all 32 people in the last scene.
