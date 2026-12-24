@@ -86,7 +86,7 @@ export function skin(f: Face, px: number, py: number, z: number): number {
   d = join(d, egg(x - 0.045, y + 0.025, z + 0.058, 0.018, 0.013, 0.022), 0.028);
   d = join(d, stick(x, y, z, 0.05, -0.024, -0.05, 0.065, -0.013, 0.0, 0.008, 0.007), 0.022);
   // Jaw: the corner under the ear, the body to the chin, the branch up to the ear.
-  const broad = 0.0485 + 0.0085 * jaw + 0.004 * man;
+  const broad = 0.0455 + 0.006 * jaw + 0.004 * man;
   const low = -0.074 - 0.002 * jaw;
   d = join(
     d,
@@ -94,7 +94,7 @@ export function skin(f: Face, px: number, py: number, z: number): number {
     0.022,
   );
   d = join(d, stick(x, y, z, broad, low, -0.004, 0.061, -0.02, 0.008, 0.0135, 0.012), 0.02);
-  d = join(d, egg(x - broad + 0.001, y + 0.047, z + 0.02, 0.017, 0.031, 0.023), 0.02);
+  d = join(d, egg(x - broad + 0.001, y + 0.047, z + 0.02, 0.0145, 0.031, 0.023), 0.02);
   d = join(d, egg(x, y + 0.066, z + 0.046, 0.04 + 0.003 * jaw, 0.039, 0.046), 0.022);
   d = join(
     d,
@@ -175,7 +175,7 @@ export function skin(f: Face, px: number, py: number, z: number): number {
     stick(x, y, z, 0, tipY - 0.012, -0.1035, 0, MOUTH + 0.01, -0.1025, 0.0016, 0.0026),
     0.004,
   );
-  const bow = 0.0045 * full;
+  const bow = 0.004 * full;
   const fwd = 0.0008 + 0.0008 * clamp(lips);
   d = join(
     d,
@@ -186,9 +186,9 @@ export function skin(f: Face, px: number, py: number, z: number): number {
       0.0042,
       MOUTH + 0.0046,
       -0.0945 - fwd,
-      0.0262,
+      0.0238,
       MOUTH + 0.0002,
-      -0.084,
+      -0.0862,
       bow,
       0.0018,
     ),
@@ -204,9 +204,9 @@ export function skin(f: Face, px: number, py: number, z: number): number {
       0,
       MOUTH - 0.0062,
       -0.0932 - fwd,
-      0.0225,
+      0.0205,
       MOUTH - 0.0018,
-      -0.0845,
+      -0.0866,
       bow * 1.28,
       0.002,
     ),
@@ -214,7 +214,7 @@ export function skin(f: Face, px: number, py: number, z: number): number {
   );
   d = cut(
     d,
-    stick(x, y, z, 0, MOUTH, -0.1025 - fwd, 0.028, MOUTH - 0.0006, -0.0885, 0.0011, 0.0011),
+    stick(x, y, z, 0, MOUTH, -0.1025 - fwd, 0.0252, MOUTH - 0.0006, -0.0905, 0.0011, 0.0011),
     0.003,
   );
   d = cut(d, egg(x, y - MOUTH + 0.0175, z + 0.101, 0.015, 0.0045, 0.0075), 0.008);

@@ -16,6 +16,7 @@ import { createOutdoor } from "../outdoor";
 import { createClouds } from "../outdoor/clouds";
 import { createBreath } from "../outdoor/breath";
 import { createFall } from "../outdoor/fall";
+import { createNets } from "../outdoor/nets";
 import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { isPhone } from "../phone";
@@ -174,6 +175,7 @@ export async function createEngine({
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
   const panes = createPanes(context, stats);
+  const nets = createNets(context, stats);
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
   const [stadiumAir, glare] = createFloodAir(context, floodLight) as [Feature, Feature];
@@ -191,6 +193,7 @@ export async function createEngine({
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context, stadium),
     stadiumAir,
+    nets.feature,
     panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
     createBreath(context, floodLight),
@@ -252,6 +255,7 @@ export async function createEngine({
     addCityBlock: outdoor.addCityBlock,
     addStreetTile: outdoor.addStreetTile,
     addPane: panes.add,
+    addNet: nets.add,
     addCrowd: outdoor.addCrowd,
     addFans: outdoor.addFans,
     setTurf: outdoor.setTurf,

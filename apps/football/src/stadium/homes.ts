@@ -95,10 +95,10 @@ export const HOMES: Readonly<Record<string, Home>> = {
     accent: h("#7a1f3a"),
     night: [3, 1.1, 1.5],
   },
-  aurelia: {
+  pigna: {
     seats: [h("#c9643a"), CHALK, CHALK],
     pattern: "rings",
-    word: "AURELIA",
+    word: "PIGNA",
     wall: concrete([0.7, 0.6, 0.45]),
     steel: h("#e2dccf"),
     roof: h("#d6cdbb"),

@@ -23,6 +23,8 @@ export interface Placed {
 }
 export interface Piece extends MeshData, Placed {
   stuff: Stuff;
+  /** Matrices, column by column, of many of the same. Default one at `at`. */
+  many?: Float32Array<ArrayBuffer>;
 }
 
 export class Kit {
