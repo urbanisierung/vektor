@@ -15,7 +15,6 @@ export const GAMES = {
     page: "longshadow/",
     socket: "",
     solo: true,
-    query: "free",
   },
   hudson: {
     name: "Hudson",
@@ -66,8 +65,6 @@ export function gameUrl(
   const entry = GAMES[game];
   const { path, socket } = entry;
   const params = new URLSearchParams(search);
-  // What a game always needs: Longshadow is unfinished, so every hour is open.
-  if ("query" in entry) params.set(entry.query, "");
   if (mode === "solo") params.set("offline", "");
   else {
     params.delete("offline");

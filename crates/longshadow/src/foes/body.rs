@@ -1,6 +1,6 @@
 //! What a warden senses and how it walks over real ground.
 
-use super::{Foe, act};
+use super::{Foe, Kind, act};
 use crate::{
     hero::{self, Act, Hero},
     land::WALKABLE,
@@ -135,13 +135,27 @@ impl Foe {
     /// One tick at about this speed. Returns the metres it went.
     pub(super) fn go(&mut self, now: &Now<'_>, vel: Vec3) -> f32 {
         self.vel = toward(flat(self.vel), vel, self.spec().quick * DT);
+        if self.kind == Kind::Bell && self.leaves_light(now) {
+            self.vel = Vec3::ZERO;
+        }
         self.travel(now)
+    }
+
+    /// A bell warden does not walk out of the light: held for good beside its bell, nobody could break it.
+    fn leaves_light(&self, now: &Now<'_>) -> bool {
+        let heart = self.heart();
+        let next = heart + self.vel.normalize_or_zero() * 0.7;
+        let open = |p| now.light.open(now.valley, p, now.lights);
+        self.vel.length_squared() > 0.01 && !open(next) && open(heart)
     }
 
     /// The same at full speed at once; true when something stopped it.
     pub(super) fn go_hard(&mut self, now: &Now<'_>, vel: Vec3) -> bool {
         self.vel = vel;
         let want = vel.length() * DT;
+        if self.kind == Kind::Bell && self.leaves_light(now) {
+            self.vel = Vec3::ZERO;
+        }
         self.travel(now) < want * 0.35
     }
 

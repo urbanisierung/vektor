@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { joinSurfaces, SURFACES, surfaceJobs } from "./surfaces";
+import { joinSurfaces, SURFACES, surfaceJobs, surfaceSize } from "./surfaces";
 
 const set = (name: string) => ({ layers: { [name]: 0.5 }, wgsl: `fn paint_${name}() {}` });
 
@@ -27,4 +27,10 @@ test("the plants have layers", () => {
   for (const name of ["twigs", "brush", "beechbark", "pinebark"]) {
     expect(SURFACES).toHaveProperty(name);
   }
+});
+
+test("surfaces are half the size on the low tier only", () => {
+  expect((["low", "medium", "high", "ultra"] as const).map(surfaceSize)).toEqual([
+    256, 512, 512, 512,
+  ]);
 });

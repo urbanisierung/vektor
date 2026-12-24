@@ -72,7 +72,10 @@ export async function create(
     // A still has its controls from the query and never asks; the speed test flies by itself.
     controls: (out) => play?.controls(out),
     bench: bench?.overlay,
-    settle: async () => stream?.settle(),
+    async settle() {
+      await stream?.settle();
+      await life?.settle();
+    },
     update({ dt, time }) {
       cameraKeys?.(dt);
       if (!still) advance(weather, session.paused ? 0 : dt);

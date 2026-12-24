@@ -52,16 +52,19 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       } else {
         const up = smooth(-0.015, 0.1, height) * veil;
         const low = Math.min(1, Math.max(0, height / 0.6));
-        sun.color[0] = 3.2 * up;
-        sun.color[1] = (1.55 + 1.5 * Math.sqrt(low)) * up;
-        sun.color[2] = (0.6 + 2.1 * Math.sqrt(low)) * up;
+        sun.color[0] = 3.9 * up;
+        sun.color[1] = (1.75 + 1.95 * low ** 0.7) * up;
+        sun.color[2] = (0.65 + 2.65 * low ** 0.75) * up;
       }
       environment.night = night;
       // The eye follows into the dusk: the sky after sunset is brighter to it than it is.
       const dusk = Math.exp(Math.min(4.2, Math.max(0, (0.05 - height) / 0.045)));
       environment.sky = Math.max(
         0.03,
-        3.2 * dusk * smooth(-0.21, -0.07, height) * (0.45 + 0.55 * veil),
+        (3.2 - 0.45 * smooth(0, 0.12, height)) *
+          dusk *
+          smooth(-0.21, -0.07, height) *
+          (0.45 + 0.55 * veil),
       );
       environment.clouds = 0.45;
       environment.lamps = weather.lamps;

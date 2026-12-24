@@ -106,7 +106,8 @@ fn skyline(p: vec3f, r: vec3f, rough: f32) -> vec3f {
   let dir = r.xz / level;
   let up = max(r.y, 0.0) / level;
   // A slope turns what is mirrored by twice as much.
-  let wide = max(rough * rough * 1.7, 0.05);
+  // Lamps are drawn out into streaks by every wave on the way.
+  let wide = max(rough * rough * 1.7, mix(0.05, 0.34, g.lamps));
   var clear = 1.0;
   var lit = vec3f(0.0);
   let facing = saturate(-dot(dir, day.sun_direction.xz)) * day.sun_on;
@@ -129,7 +130,7 @@ fn skyline(p: vec3f, r: vec3f, rough: f32) -> vec3f {
         let own = hash2(vec2i(floor(at / 48.0)));
         let warm = mix(vec3f(1.0, 0.62, 0.3), vec3f(0.8, 0.9, 1.0), step(0.7, fract(own * 7.3)));
         // Windows, and the street along the shore.
-        glow = g.lamps * warm * (0.07 + 0.35 * own * own + 0.25 * exp(-y / 7.0));
+        glow = g.lamps * warm * (0.14 + 0.9 * own * own + 1.1 * exp(-y / 9.0));
       }
       lit += take * (wall + glow);
       clear -= take;

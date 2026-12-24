@@ -13,6 +13,7 @@ struct Params {
   origin: vec2f, // the terrain's first sample
   low: f32, // of the picture from above, metres
   range: f32,
+  side: f32, // texels a side of `both`
 }
 @group(1) @binding(0) var<uniform> params: Params;
 @group(1) @binding(1) var ground: texture_2d<f32>;
@@ -25,13 +26,17 @@ struct Params {
 
 const NOTHING = -1000.0;
 
-@compute @workgroup_size(8, 8)
-fn stack(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(out);
-  if any(id.xy >= size) {
-    return;
-  }
-  let uv = (vec2f(id.xy) + 0.5) / vec2f(size);
+// A draw over `both`, which two channels hold: a compute pass could only write four.
+@vertex
+fn vs_stack(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  return vec4f(uv * 2.0 - 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn stack(@builtin(position) position: vec4f) -> @location(0) vec2f {
+  // Square, as big as the heights seen from above are sampled for.
+  let uv = position.xy / f32(params.side);
   let last = textureDimensions(ground) - 1u;
   let at = uv * vec2f(last);
   let base = min(vec2u(at), last - 1u);
@@ -44,7 +49,7 @@ fn stack(@builtin(global_invocation_id) id: vec3u) {
   let top_size = textureDimensions(tops);
   let depth = textureLoad(tops, min(vec2u(uv * vec2f(top_size)), top_size - 1u), 0);
   let top = select(NOTHING, params.low + depth * params.range, depth > 0.0);
-  textureStore(out, id.xy, vec4f(max(land, top), land, 0.0, 0.0));
+  return vec2f(max(land, top), land);
 }
 
 // One row per invocation, from the sun's side: what rises highest over the line of sight so far.

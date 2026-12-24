@@ -339,7 +339,7 @@ export function plume(stock: Stock, luck: Luck): void {
       -6.55 + t * 12.4 + (luck() - 0.5) * 0.7 * t,
       Math.cos(t * 5) * t * 0.5 + (luck() - 0.5) * sway,
     ];
-    const torn = 0.08 + 0.22 * t;
+    const torn = 0.05 + 0.13 * t;
     for (let face = 0; face < 5; face++) {
       const az = face * 72 + luck() * 40;
       const right = compass(az + 90, 1);

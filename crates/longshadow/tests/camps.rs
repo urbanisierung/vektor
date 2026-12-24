@@ -5,7 +5,10 @@ use longshadow::{
     hero::Hero,
     map,
 };
-use netplay::{Game, Input, MAX_SEATS, Turn, glam::Vec2};
+use netplay::{
+    Game, Input, MAX_SEATS, Turn,
+    glam::{Vec2, Vec3},
+};
 use std::{sync::LazyLock, time::Instant};
 
 static VALLEY: LazyLock<Box<Valley>> = LazyLock::new(World::level);
@@ -78,4 +81,24 @@ fn wardens_go_their_rounds() {
         slowest * 1e6
     );
     assert!(bad.is_empty(), "stuck: {bad:#?}");
+}
+
+#[test]
+fn a_bell_warden_fights_alone() {
+    // Metres between the ground of the one and the round of the others.
+    const APART: f32 = 20.0;
+    let mut close = Vec::new();
+    for arena in VALLEY.arenas.iter().flatten() {
+        for camp in &VALLEY.camps {
+            let far = arena
+                .at
+                .with_y(0.0)
+                .distance(Vec3::new(camp.x, 0.0, camp.z));
+            let apart = far - camp.round - arena.radius;
+            if apart < APART {
+                close.push((camp.x, camp.z, arena.at, apart));
+            }
+        }
+    }
+    assert!(close.is_empty(), "too close: {close:#?}");
 }

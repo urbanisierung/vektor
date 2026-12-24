@@ -2,7 +2,7 @@
  * The one array of surface textures. The engine has room for one, so every part of the picture lists its
  * layers here and asks for them by name: `layer: SURFACES["meadow"]!`.
  */
-import type { Engine } from "@vektor/engine";
+import type { Engine, Tier } from "@vektor/engine";
 import { createSurfaceTextures, paintSurfaces } from "@vektor/shell";
 import { GROUND } from "./land/ground";
 import { PLANTS } from "./land/plants/surfaces";
@@ -24,8 +24,9 @@ export interface SurfaceSet {
 const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, HOUSE, RUIN, MACHINES, PLANTS];
 /** Layers to one compute module: more compile together, but one after another. */
 const PER_JOB = 2;
-/** Pixels per side. A layer takes 2.8 MB at 512 and 11 MB at 1024. */
+/** Pixels per side. A layer takes 0.7 MB at 256, 2.8 MB at 512 and 11 MB at 1024. */
 const SIZE = 512;
+export const surfaceSize = (tier: Tier): number => (tier === "low" ? SIZE / 2 : SIZE);
 
 /** WGSL of all sets with one `paint`. Those not in `wanted` keep their number and stay white. */
 export function joinSurfaces(
@@ -77,9 +78,13 @@ export function surfaceJobs(
 }
 
 /** What the game paints at its start. */
-export async function loadSurfaces(engine: Engine, size = SIZE): Promise<void> {
+export async function loadSurfaces(
+  engine: Engine,
+  size = surfaceSize(engine.context.quality.tier),
+  wanted = SETS,
+): Promise<void> {
   const { device } = engine.context;
-  engine.setMaterialTextures(await paintSurfaces(device, surfaceJobs(SETS), size));
+  engine.setMaterialTextures(await paintSurfaces(device, surfaceJobs(SETS, wanted), size));
 }
 
 /** At once, for the labs: what is not wanted stays white. They show no plants. */

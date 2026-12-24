@@ -562,3 +562,12 @@ fn the_rake_has_posts_on_the_flats() {
             <= 22
     );
 }
+
+#[test]
+fn a_mirror_that_has_found_the_windlass_stays_even_if_she_lets_go_late() {
+    let mut play = Play::at(ship(3.0, 0.1, 0.4));
+    assert!(aim(&mut play));
+    play.go(button::USE, 60);
+    play.go(0, 20);
+    assert!(play.world.held.awake[held(43)], "still in the beam");
+}

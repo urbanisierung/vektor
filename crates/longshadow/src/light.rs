@@ -3,6 +3,7 @@
 use crate::{
     Valley, flags, map,
     maths::{mix, ramp, sin_cos},
+    places::needle,
 };
 use netplay::{Reader, Writer, glam::Vec3, solid::Solid};
 
@@ -96,6 +97,20 @@ impl Light {
         glows || self.sees(valley, p, lights, None)
     }
 
+    /// The same without the parasol: whether light belongs here.
+    pub fn open(&self, valley: &Valley, p: Vec3, lights: &Lights) -> bool {
+        let mut glows = lights.glows().iter();
+        glows.any(|g| g.reaches(p, 0.0))
+            || self.over_land(valley, p + Vec3::Y * 0.3, lights) && {
+                let sun = self.sun();
+                let walls = valley.field.shapes();
+                let glass = needle::in_hall(p);
+                let through = |i: usize| glass && walls.solids.get(i).is_some_and(needle::is_dial);
+                walls.ray(p, sun, FAR, through).is_none()
+                    && !valley.plants.shade(&valley.land, p, sun, FAR)
+            }
+    }
+
     /// The same for held thing `own` with its middle at `p`: it neither shades nor lights itself, and a beam only has to
     /// meet its outside, `wide` from the middle.
     pub fn lit_thing(
@@ -123,10 +138,14 @@ impl Light {
         let sun = self.sun();
         let walls = valley.field.shapes().with(&lights.blinds[..lights.blind]);
         let first = walls.solids.len();
-        let itself = |i: usize| i >= first && Some(lights.ids[i - first]) == own;
+        let glass = needle::in_hall(p);
+        let through = |i: usize| {
+            i >= first && Some(lights.ids[i - first]) == own
+                || glass && walls.solids.get(i).is_some_and(needle::is_dial)
+        };
         self.over_land(valley, p + Vec3::Y * 0.3, lights)
             && !lights.under_canopy(p, sun)
-            && walls.ray(p, sun, FAR, itself).is_none()
+            && walls.ray(p, sun, FAR, through).is_none()
             && !valley.plants.shade(&valley.land, p, sun, FAR)
     }
 

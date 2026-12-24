@@ -117,27 +117,90 @@ export function packControls(c: Readonly<Controls>, out: Uint32Array): void {
   out[1] = yaw | (pitch << 16);
 }
 
+/** Everything a module makes before its first tick. Allocates on the first call only. */
+function make(x: Exports) {
+  x.prepare?.();
+  // The first call allocates everything, so memory does not grow and detach views later.
+  return addresses(x);
+}
+
+const addresses = (x: Exports) => ({
+  layout: x.layout(),
+  solids: x.solids(),
+  floats: x.floats(),
+  words: x.words(),
+  cues: x.cues(),
+  rx: x.rx(),
+  tx: x.tx(),
+  names: x.names(),
+});
+
+/**
+ * A copy of the whole memory of a new instance that has run `prepare`, for `loadSim` of the same
+ * module elsewhere. All of a module's state is in its memory (its one mutable global, the stack
+ * pointer, is at rest between calls), and it imports nothing.
+ */
+export async function preparedMemory(module: WebAssembly.Module): Promise<ArrayBuffer> {
+  const x = (await WebAssembly.instantiate(module)).exports as unknown as Exports;
+  make(x);
+  return (x.memory.buffer as ArrayBuffer).slice(0);
+}
+
+/** For a worker: answers a module with its `preparedMemory`, or null if that fails. */
+export function serveMemory(scope: {
+  addEventListener(type: "message", listener: (e: { data: WebAssembly.Module }) => void): void;
+  postMessage(message: ArrayBuffer | null, transfer: Transferable[]): void;
+}): void {
+  // A worker's `postMessage` has no origin to name.
+  const answer = (memory: ArrayBuffer | null): void =>
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin
+    scope.postMessage(memory, memory ? [memory] : []);
+  scope.addEventListener("message", ({ data }) => {
+    void preparedMemory(data).then(answer, () => answer(null));
+  });
+}
+
+/** `preparedMemory` in a worker running `serveMemory`; null where that does not work. */
+export function memoryFromWorker(
+  start: () => Worker,
+): (module: WebAssembly.Module) => Promise<ArrayBuffer | null> {
+  return (module) =>
+    new Promise((resolve) => {
+      try {
+        const worker = start();
+        const done = (memory: ArrayBuffer | null): void => {
+          worker.terminate();
+          resolve(memory);
+        };
+        worker.addEventListener("message", ({ data }) => done(data as ArrayBuffer | null));
+        for (const failed of ["error", "messageerror"])
+          worker.addEventListener(failed, () => done(null));
+        // A worker's `postMessage` has no origin to name.
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin
+        worker.postMessage(module);
+      } catch {
+        resolve(null);
+      }
+    });
+}
+
+/** `memory`: the `preparedMemory` of the module made elsewhere, or null to prepare here. */
 export async function loadSim(
   source: Response | Promise<Response> | BufferSource,
   layout: Layout,
+  memory?: (module: WebAssembly.Module) => Promise<ArrayBuffer | null>,
 ): Promise<Sim> {
-  const { instance } =
+  const { module, instance } =
     source instanceof ArrayBuffer || ArrayBuffer.isView(source)
       ? await WebAssembly.instantiate(source)
       : await WebAssembly.instantiateStreaming(source);
   const x = instance.exports as unknown as Exports;
-  x.prepare?.();
-  // The first call allocates everything, so memory does not grow and detach these views later.
-  const at = {
-    layout: x.layout(),
-    solids: x.solids(),
-    floats: x.floats(),
-    words: x.words(),
-    cues: x.cues(),
-    rx: x.rx(),
-    tx: x.tx(),
-    names: x.names(),
-  };
+  const copy = await memory?.(module);
+  if (copy) {
+    x.memory.grow((copy.byteLength - x.memory.buffer.byteLength) / 65536);
+    new Uint8Array(x.memory.buffer).set(new Uint8Array(copy));
+  }
+  const at = copy ? addresses(x) : make(x);
   const buffer = x.memory.buffer as ArrayBuffer;
   const [host, abi, seats, floats, words, solidCount, packet] = new Uint32Array(
     buffer,

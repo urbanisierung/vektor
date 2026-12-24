@@ -39,7 +39,9 @@ Cost: shadows 1.3 ms, clouds 1.2 ms on `high`; `low` keeps the painted clouds. E
   their base; on `low` they are painted on the sky and stand still. Shade: 24.6 km a side, an eighth per frame.
 - Trap: the shade may only be written once the clouds' noise is baked (`sky.noise` is undefined until then), else a straight edge lies over the city.
 - For walls and roofs: `sun_shadow` holds over kilometres, `day.lying` is lying snow, `day.glow` the city's light at night, already in the sky's light and in `sky_irradiance`.
-- Open: milliseconds; exposure in motion; at night the lit windows set the exposure, so walls stay black: dimmer windows would show them. Shafts of light between towers were not looked at by themselves.
+- Night is balanced by five numbers together: `NIGHT_KEY` (`meter.wgsl`), `CITY_GLOW` (air, clouds), `CITY_SPILL` (walls, roofs) and `STREET_LIGHT` (`daylight.wgsl`), `LAMP_LIGHT` (windows, `city_shade.wgsl`);
+  the lamps on the water are `skyline` in `harbour_shade.wgsl`. In stills the exposure carries over between hours of one view: put the hour that matters first.
+- Open: milliseconds; exposure in motion. Shafts of light between towers were not looked at by themselves.
 
 | Per tier                                        | low         | medium         | high           | ultra          |
 | ----------------------------------------------- | ----------- | -------------- | -------------- | -------------- |

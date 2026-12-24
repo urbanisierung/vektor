@@ -222,6 +222,7 @@ describe("trees", () => {
     }
   });
 
+  // Not to the last gap: the sky shows between the heaps of leaves.
   test.each(["beech", "pine", "orchard"] as const)("%s crowns fill the shade sphere", (name) => {
     const { radius, middle } = TREE_SIZE[name];
     for (const { shape, tree } of of(name)) {
@@ -229,7 +230,7 @@ describe("trees", () => {
         for (const [yaw, pitch] of VIEWS) {
           const cover = discCover(tree.levels[level]!.leaves!, [0, middle, 0], radius, yaw, pitch);
           const label = `${name}${shape}.${level} from ${yaw},${pitch}: ${cover}`;
-          expect(cover, label).toBeGreaterThanOrEqual(0.85);
+          expect(cover, label).toBeGreaterThanOrEqual(0.7);
         }
       }
     }

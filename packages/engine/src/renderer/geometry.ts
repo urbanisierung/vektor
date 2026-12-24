@@ -59,7 +59,7 @@ const MATRIX_BYTES = 64;
 const MATERIAL_BYTES = 64;
 
 /** A large arena grows by this much: doubled, it would soon be more than a buffer may have. */
-const MOST_GROWTH = 1 << 22;
+const MOST_GROWTH = 1 << 21;
 
 /** Append-only allocator over a capacity that doubles, later in steps of `MOST_GROWTH`. */
 export function createArena(capacity: number) {
@@ -71,6 +71,52 @@ export function createArena(capacity: number) {
       this.used += size;
       while (this.used > this.capacity) this.capacity += Math.min(this.capacity, MOST_GROWTH);
       return at;
+    },
+  };
+}
+
+/** The pool of skinned vertices takes this much of the arena at a time, in words. */
+const SKIN_CHUNK = 1 << 19;
+
+/** Ranges that are given back and handed out again; `grow` adds new ones at least `chunk` at a time. */
+export function createPool(grow: (size: number) => number, chunk: number) {
+  /** Free ranges, start and size, by start; neighbours are joined. */
+  const spare: [number, number][] = [];
+  const free = (at: number, size: number): void => {
+    let i = 0;
+    while (i < spare.length && spare[i]![0] < at) i++;
+    const before = spare[i - 1];
+    if (before && before[0] + before[1] === at) {
+      before[1] += size;
+      i--;
+    } else spare.splice(i, 0, [at, size]);
+    const range = spare[i]!;
+    const after = spare[i + 1];
+    if (after && range[0] + range[1] === after[0]) {
+      range[1] += after[1];
+      spare.splice(i + 1, 1);
+    }
+  };
+  const take = (size: number): number => {
+    for (let i = 0; i < spare.length; i++) {
+      const range = spare[i]!;
+      if (range[1] < size) continue;
+      const at = range[0];
+      range[0] += size;
+      range[1] -= size;
+      if (range[1] === 0) spare.splice(i, 1);
+      return at;
+    }
+    return -1;
+  };
+  return {
+    free,
+    alloc(size: number): number {
+      const at = take(size);
+      if (at >= 0) return at;
+      const more = Math.max(size, chunk);
+      free(grow(more), more);
+      return take(size);
     },
   };
 }
@@ -275,6 +321,8 @@ export function createGeometry(device: GPUDevice) {
     return at;
   };
 
+  const skinned = createPool(allocWords, SKIN_CHUNK);
+
   interface Mesh {
     vertexAt: number;
     vertexCount: number;
@@ -437,16 +485,16 @@ export function createGeometry(device: GPUDevice) {
     allocWords,
 
     /**
-     * A mesh with vertices of its own for a compute pass to write: own cluster records over the
-     * indices of `source`, with word 11 pointing at last frame's positions (3 floats per vertex).
-     * The pass also writes the records' spheres.
+     * A mesh for a compute pass to write: own cluster records over the indices of `source`. It has
+     * vertices of its own only from `hold` to `release`: then word 10 of its records points at them,
+     * and word 11 at last frame's positions (3 floats per vertex). The pass also writes the records'
+     * spheres. Draw it only while held.
      */
     addSkinnedCopy(source: MeshId) {
       const from = meshes[source];
       if (!from) throw new RangeError("unknown mesh");
       const { vertexCount, clusterCount } = from;
-      const vertexAt = allocWords(vertexCount * VERTEX_FLOATS);
-      const previousAt = allocWords(vertexCount * 3);
+      const size = vertexCount * (VERTEX_FLOATS + 3);
       const clusterAt = allocWords(clusterCount * CLUSTER_FLOATS);
       const records = from.records.slice();
       const floats = new Float32Array(records.buffer);
@@ -454,14 +502,35 @@ export function createGeometry(device: GPUDevice) {
         // No sphere yet, and a cone that never culls.
         floats.fill(0, o, o + 7);
         floats[o + 7] = 1;
-        records[o + 10] = vertexAt;
-        records[o + 11] = previousAt;
       }
-      device.queue.writeBuffer(geometry, clusterAt * 4, records);
-      meshes.push({ ...from, vertexAt, records, clusterAt });
-      const mesh = (meshes.length - 1) as MeshId;
-      const restAt = from.vertexAt;
-      return { mesh, restAt, vertexAt, previousAt, vertexCount, clusterAt, clusterCount };
+      meshes.push({ ...from, records, clusterAt });
+      const copy = {
+        mesh: (meshes.length - 1) as MeshId,
+        restAt: from.vertexAt,
+        vertexCount,
+        clusterAt,
+        clusterCount,
+        held: false,
+        vertexAt: 0,
+        previousAt: 0,
+        hold(): void {
+          if (copy.held) return;
+          copy.held = true;
+          copy.vertexAt = skinned.alloc(size);
+          copy.previousAt = copy.vertexAt + vertexCount * VERTEX_FLOATS;
+          for (let o = 0; o < records.length; o += CLUSTER_FLOATS) {
+            records[o + 10] = copy.vertexAt;
+            records[o + 11] = copy.previousAt;
+          }
+          device.queue.writeBuffer(geometry, clusterAt * 4, records);
+        },
+        release(): void {
+          if (!copy.held) return;
+          copy.held = false;
+          skinned.free(copy.vertexAt, size);
+        },
+      };
+      return copy;
     },
 
     addMaterial(m: Material): MaterialId {

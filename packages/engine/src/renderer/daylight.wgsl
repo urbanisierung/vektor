@@ -285,11 +285,11 @@ fn sky_radiance(r: vec3f, rough: f32) -> vec3f {
   let b = textureSampleLevel(sky_map, linear_clamp, r, low + 1.0).rgb;
   // The mip after roughness 1 is something else.
   let sky = day.sky * mix(a, b, select(lod - low, 0.0, low >= day.sky_lod));
-  return sky + CITY_GLOW * (day.glow * (0.2 + 0.8 * pow(1.0 - saturate(r.y), 5.0)));
+  return sky + CITY_GLOW * (day.glow * (1.2 + 2.6 * pow(1.0 - saturate(r.y), 5.0)));
 }
 // Irradiance / PI of the open sky and the ground below it on a surface facing n.
 fn sky_irradiance(n: vec3f) -> vec3f {
-  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb + CITY_GLOW * (day.glow * (0.55 - 0.25 * n.y));
+  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb + CITY_SPILL * (day.glow * (0.6 - 0.25 * n.y));
 }
 // What stands in for light from all around where nothing better is known.
 fn ambient_light(n: vec3f) -> vec3f {
@@ -323,7 +323,7 @@ fn city_open(p: vec3f, n: vec3f) -> f32 {
   let up = saturate((p.y - here.g) / max(here.r - here.g, 1.0));
   return mix(here.a, 1.0, up * up);
 }
-const STREET_LIGHT = vec3f(0.2, 0.115, 0.05);
+const STREET_LIGHT = vec3f(0.85, 0.5, 0.23);
 fn land_ground(p: vec3f) -> f32 {
   if day.near_size == 0.0 {
     return 0.0;
@@ -371,7 +371,9 @@ fn mist_below(y: f32) -> f32 {
   return select(over, depth * (1.0 - exp(-over / depth)), over > 0.0);
 }
 // Light of a city by night on the air above it, for `day.glow` 1.
-const CITY_GLOW = vec3f(0.036, 0.0205, 0.0105);
+const CITY_GLOW = vec3f(0.015, 0.0098, 0.0062);
+// And on its own walls, roofs and streets.
+const CITY_SPILL = vec3f(0.12, 0.088, 0.066);
 struct Air {
   light: vec3f,
   through: vec3f,
