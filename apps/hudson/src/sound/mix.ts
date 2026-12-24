@@ -117,3 +117,7 @@ export const BARS: readonly Bar[] = [
   { chord: [-7, 0, 4, 9], melody: [14, _, _, 16, _, _, _, _] },
   { chord: [-5, 2, 5, 9], melody: [_, _, 17, _, 14, _, 11, _] },
 ];
+
+/** A desktop keeps its music in the menu; a phone falls silent when paused. */
+export const masterLevel = (volume: number, paused: boolean, phone: boolean): number =>
+  phone && paused ? 0 : volume;

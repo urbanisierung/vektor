@@ -17,6 +17,7 @@ import { createClouds } from "../outdoor/clouds";
 import { createBreath } from "../outdoor/breath";
 import { createFall } from "../outdoor/fall";
 import { createNets } from "../outdoor/nets";
+import { createOverlay } from "../outdoor/overlay";
 import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { isPhone } from "../phone";
@@ -179,6 +180,7 @@ export async function createEngine({
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
   const [stadiumAir, glare] = createFloodAir(context, floodLight) as [Feature, Feature];
+  const overlay = createOverlay(context);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     outdoor.feature, // first: it moves what the scene uploads
@@ -201,6 +203,7 @@ export async function createEngine({
     particles.feature,
     glare,
     ...createPost(context, lens, camera),
+    overlay.feature, // over the finished picture
   ];
 
   let targets: OwnedTargets | undefined;
@@ -232,6 +235,8 @@ export async function createEngine({
     setPicture: scene.setPicture,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
+    removeBatch: scene.removeBatch,
+    removeMesh: scene.removeMesh,
     addImpostor: impostors.add,
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,
@@ -249,6 +254,8 @@ export async function createEngine({
       return floodLight.floods;
     },
     setTerrain: outdoor.setTerrain,
+    reshapeTerrain: outdoor.reshapeTerrain,
+    raiseWater: outdoor.raiseWater,
     setGrass: outdoor.setGrass,
     bend,
     addWater: outdoor.addWater,
@@ -260,6 +267,8 @@ export async function createEngine({
     addFans: outdoor.addFans,
     setTurf: outdoor.setTurf,
     addFigures: outdoor.addFigures,
+    addOverlay: overlay.add,
+    overlayField: overlay.field,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {

@@ -27,6 +27,7 @@ import passShader from "./city_passes.wgsl?raw";
 import roofShader from "./city_roof.wgsl?raw";
 import shadeShader from "./city_shade.wgsl?raw";
 import sunShader from "./city_sun.wgsl?raw";
+import townShader from "./city_town.wgsl?raw";
 import { BLEND, createRanges } from "./cityplan";
 import { type Scene } from "./scene";
 import { before, structOf } from "./terrain";
@@ -41,9 +42,11 @@ const LISTS = 4;
 /** Hidden pieces and triangles after the draws. */
 const COUNTS_AT = LISTS * DRAW_BYTES;
 const COUNTS_BYTES = 24;
-/** Words at the start; both buffers double when they are full. */
+/** Words at the start. A full buffer doubles; on phones it grows by a fifth. */
 const DATA = 1 << 22;
+const DATA_PHONE = 9 << 19;
 const PIECES = 1 << 15;
+const PIECES_PHONE = 3 << 13;
 /** Bytes that go to the GPU in one frame, so that no tile is felt. */
 const SLICE = 1 << 18;
 
@@ -74,7 +77,7 @@ function recordsOf(desc: CityBlockDesc, at: number): Uint32Array<ArrayBuffer> {
     floats.set(p.box.slice(0, 3), o);
     ints[o + 3] = at + p.first;
     floats.set(p.box.slice(3), o + 4);
-    ints[o + 7] = p.count | (SORTS[p.kind] << 8) | (p.raised ? 0x400 : 0);
+    ints[o + 7] = p.count | (SORTS[p.kind] << 8) | (p.raised ? 0x400 : 0) | (p.cut ? 0x800 : 0);
     floats[o + 8] = desc.origin[0];
     floats[o + 9] = desc.origin[1];
     floats[o + 10] = p.from;
@@ -129,7 +132,8 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
       structOf(vertexShader, "MaterialData") +
       before(surfaceShader, "surface") +
       shadeShader +
-      roofShader;
+      roofShader +
+      townShader;
     const main = ctx.common + cityShader + painted + passShader;
     // The ground's prepass as a function that both of the city's call.
     const shared = groundPasses
@@ -192,12 +196,15 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
       usage: GPUTextureUsage.TEXTURE_BINDING,
     });
 
-    const wordRanges = createRanges(DATA);
-    const pieceRanges = createRanges(PIECES);
+    const phone = ctx.quality.tier === "phone";
+    const room = phone ? DATA_PHONE : DATA;
+    const wordRanges = createRanges(room);
+    const pieceRoom = phone ? PIECES_PHONE : PIECES;
+    const pieceRanges = createRanges(pieceRoom);
     const holding = STORAGE | COPY_DST | COPY_SRC;
-    let words = buffer("words", DATA * 4, holding);
-    let pieces = buffer("pieces", PIECES * PIECE_WORDS * 4, holding);
-    let retest = buffer("retest", PIECES * 4, STORAGE);
+    let words = buffer("words", room * 4, holding);
+    let pieces = buffer("pieces", pieceRoom * PIECE_WORDS * 4, holding);
+    let retest = buffer("retest", pieceRoom * 4, STORAGE);
     let generation = 0; // counts up when a buffer is replaced
 
     const resetData = new Uint32Array(LISTS * 4 + COUNTS_BYTES / 4);
@@ -302,7 +309,7 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
       };
     }
 
-    /** `count` free ones; the buffer doubles until they fit. */
+    /** `count` free ones; the buffer grows until they fit. */
     const take = (
       ranges: ReturnType<typeof createRanges>,
       count: number,
@@ -311,7 +318,8 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
       for (;;) {
         const at = ranges.take(count);
         if (at >= 0) return at;
-        ranges.grow(ranges.capacity * 2);
+        const more = phone ? Math.ceil(ranges.capacity / 5 / 64) * 64 : ranges.capacity;
+        ranges.grow(ranges.capacity + more);
         grow(ranges.capacity);
         generation++;
       }

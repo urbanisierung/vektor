@@ -183,11 +183,26 @@ export interface Terrain {
   layers: readonly MaterialId[];
   /**
    * A city: the ground is painted from `addStreetTile`, `layers` are not seen, and water shows where the tiles have it.
-   * `cover`: `Area` of packages/newyork every 20 m, 2049 a side, for where no tile is.
+   * The world is a square centred on the origin: `min` is -half on both axes, half = (side - 1) * spacing / 2 (else
+   * `setTerrain` throws). `cover`: `Area` of packages/newyork, 2049 a side over that square (every half / 1024 metres),
+   * for where no tile is. A `StreetTileDesc.size` is a power of two from 128 to 1024, its `origin` a multiple of it from
+   * -half. To change a square, add its new tile and remove the old one: what lies under it is painted again.
+   * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
    */
-  streets?: { cover: Uint8Array<ArrayBuffer> };
+  streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
+}
+
+/**
+ * Land that is no town where no tile lies (outdoor/streets_natural.wgsl): meadows, fields, woods, rock, shores and water that gets deep
+ * slowly, painted by `Terrain.streets.cover`, slope and height. The water lies at 0: where `beds` is below. Tiles are to be `bare`.
+ */
+export interface NaturalLand {
+  /** Metres, as `Terrain.heights`, but going on under the water; those must lie a little above 0 everywhere, best by 0.05. */
+  beds: Float32Array<ArrayBuffer>;
+  /** How rivers flow: `side` x `side` places over the terrain, two numbers each, along x and z, in `unit` metres per second. */
+  flow?: { side: number; unit: number; data: Int8Array<ArrayBuffer> };
 }
 
 export interface Beyond {
@@ -288,10 +303,12 @@ export const CityWall = {
   shops: 2,
   /** Ends half way up its roof, where a shape far away has a flat lid instead of a small pitched roof. */
   half: 4,
+  /** With the door, of the kinds from 64 on. */
+  front: 8,
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
-  phone: 0.6,
+  phone: 0.5,
   low: 0.6,
   medium: 0.8,
   high: 1,
@@ -313,6 +330,43 @@ export const CityThing = {
   planter: 16,
   /** A slab with the mark of a landing place on top. */
   helipad: 17,
+  // Of made up towns. Their seed is their colour, RGB565.
+  hedge: 18,
+  /** With holes, like `railing` and `steel`: see `CityPiece.cut`. */
+  fence: 19,
+  /** Plastered or of brick, around gardens and yards. */
+  wall: 20,
+  /** Boards: sheds, porches, decks. */
+  wood: 21,
+  /** A window in a roof: its first wall is the front. */
+  dormer: 22,
+  /** Slabs and whatever is smooth and painted. */
+  plain: 23,
+  railing: 24,
+  /** Cloth. */
+  awning: 25,
+  /** Letters on it, lit at night. */
+  sign: 26,
+  /** Tall and round, of brick. */
+  stack: 27,
+  /** Round, of sheets of metal. */
+  silo: 28,
+  solar: 29,
+  container: 30,
+  /** Bars of cranes and masts. */
+  steel: 31,
+  /** Poles, planks and nets around a building site. */
+  scaffold: 32,
+  /** Raw, with holes for doors. */
+  concrete: 33,
+  /** Of panes: conservatories, roofs over platforms. */
+  glass: 34,
+  /** Low planting: beds, roof gardens. */
+  bed: 35,
+  /** A heap: earth, sand, coal. */
+  heap: 36,
+  /** Bays and turrets: the front of the house goes on around them, `colour` is that of the wall. */
+  bay: 37,
 } as const;
 /** Up to 64 walls or 128 triangles of a roof that lie together and are seen from the same distances. */
 export interface CityPiece {
@@ -320,6 +374,8 @@ export interface CityPiece {
   kind: "walls" | "roofs" | "parapets";
   /** Walls that reach up over flat roofs as a parapet. */
   raised?: boolean;
+  /** Walls with holes: fences, railings. They throw no shadow. */
+  cut?: boolean;
   /** The first wall or triangle, the block's buildings: words into `data`. */
   first: number;
   count: number;
@@ -357,6 +413,8 @@ export interface StreetTileDesc {
   origin: readonly [number, number];
   /** Metres a side. */
   size: number;
+  /** The land's own cover stays between the shapes. Default false: a town's yards and asphalt lie there. */
+  bare?: boolean;
   /** Triangles in the order they are painted, 4 words: three corners, `Area` | seed << 8. */
   areas: Uint32Array<ArrayBuffer>;
   /** The triangles of water in `areas`: the first, and the first after them. */
@@ -364,7 +422,8 @@ export interface StreetTileDesc {
   /**
    * Straight pieces, 6 words: from, to; metres / 8 from the start of its stretch to `from` | length of the stretch << 16;
    * width in quarter metres | kind << 8 | setback at the start << 16 | at the end << 24 (quarter metres, half the
-   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0. A stretch runs from junction to junction.
+   * width of what crosses there, 0: no junction); seed | `StreetFlag` << 16; 0, or with `StreetFlag.europe` the game's kind of road + 1 and what waits at the ends
+   * (`Extra` of packages/newyork). A stretch runs from junction to junction.
    * First the paths (footways, pedestrian streets, tracks of railways), then everything for cars and aircraft.
    */
   roads: Uint32Array<ArrayBuffer>;
@@ -386,7 +445,7 @@ export interface StreetTileDesc {
   /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
   roofs: Uint32Array<ArrayBuffer>;
 }
-export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4 } as const;
+export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4, europe: 8 } as const;
 export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
 export interface StreetTile {
   remove(): void;
@@ -445,12 +504,16 @@ export interface CrowdDesc {
   things: readonly CrowdThing[];
   /** What moves along lines. At most 256 things and lanes. */
   lanes: readonly CrowdLane[];
+  /** Whoever slows down in a lane shows red lamps, by day too. Default false. */
+  brakes?: boolean;
 }
 export interface CrowdShape {
   /**
    * `CROWD_VERTEX_FLOATS` per vertex: position xyz (x forward, y up, z right), normal xyz, then as u32 bits the
    * colour (r | g << 8 | b << 16 | share of the thing's tint << 24, sRGB) and the look (roughness | metallic << 8 |
-   * glow at night << 16).
+   * glow at night << 16 | limb << 24 | height << 27). Limbs, 1 and 2 legs, 3 and 4 arms, swing while the thing moves;
+   * `height` is how tall the walker is in units of 1/16 of 1.78 m. Metallic 1, 2 and 3 stand for skin, hair and
+   * trousers: each thing gets tones of its own for them.
    */
   vertices: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
@@ -488,20 +551,33 @@ export interface CrowdLane {
  * Floats per record: from xyz, s, to xyz, meta. `meta` (u32 bits) is place | id << 16 | motion << 24.
  * Motion 0, a lane (`id`) from `from` to `to`: `s` is the distance along its road at `from`, and there is one record
  * per `place`, 0 up to `ceil((length + stop * CROWD_BLOCK / PI) / gap)`. Motion 1, a thing (`id`) that stands at
- * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, unused. Motion 2, a thing that
+ * `from`: `s` is a seed 0..1, `to` is heading (radians from +x towards +z), size, metres
+ * moved since the last frame, for things whose records are written anew each frame. Motion 2, a thing that
  * circles `from`: `s` is where on the circle, 0..1, `to` is radius, metres a second, height of its swoops.
  */
 export const CROWD_RECORD_FLOATS = 8;
 export const CROWD_VERTEX_FLOATS = 8;
 export const CROWD_BLOCK = 90;
+export const CROWD_KEEP = 48;
 export interface Crowd {
   /** Records of one part of the world; `min` and `max` hold all that they can reach. */
   add(records: Float32Array<ArrayBuffer>, min: Rgb, max: Rgb): CrowdPatch;
   /** 0 day, 1 night: lamps and windows. Set as you like. */
   night: number;
+  /** Seconds that lanes and circles go by, set each frame; null, as at first: the engine's own time. */
+  clock: number | null;
+  /**
+   * Circles that lanes leave free, for things with a place of their own: x, z, radius, unused for each, at most
+   * `CROWD_KEEP`. Read each frame up to `count`.
+   */
+  keep(places: Float32Array<ArrayBuffer>, count: number): void;
+  /** New tints for a thing, at most 8: leaves through the year. Not per frame. */
+  tint(thing: number, tints: readonly Rgb[]): void;
 }
 export interface CrowdPatch {
   visible: boolean;
+  /** Other records in place of these, at most as many as there were first; `count` of them count. May be called each frame. */
+  write(records: Float32Array<ArrayBuffer>, count: number): void;
   remove(): void;
 }
 
@@ -746,6 +822,40 @@ export interface Beams {
 }
 export const MAX_BEAMS = 128;
 export const BEAM_FLOATS = 12;
+
+/** Side of `OverlayField.values`. */
+export const OVERLAY_FIELD = 256;
+/**
+ * Of a shape: a x, z; b x, z; c x, z; size, size; lowest and highest place it marks, metres; kind; style; fill and line, each
+ * sRGB 0..1 and strength. What the kinds do with a, b, c and size stands in outdoor/overlay.wgsl.
+ */
+export const OVERLAY_FLOATS = 20;
+export const OverlayKind = { disc: 0, plate: 1, way: 2, thread: 3, body: 4 } as const;
+export const OverlayStyle = { plain: 0, stripes: 1, dashes: 2, arrows: 3 } as const;
+/** Shapes over the finished picture, wherever ground and buildings are seen at their place. */
+export interface OverlayLayer {
+  readonly data: Float32Array<ArrayBuffer>;
+  count: number;
+  /** Comes and goes in 150 ms. */
+  visible: boolean;
+  /** After writing into `data`. */
+  changed(): void;
+}
+/** A square of values laid over land and buildings, as colours of `ramp`, while the rest pales. One; `visible` starts false. */
+export interface OverlayField {
+  /** Row by row along x, from the least x and z. 0: nothing there, no colour. */
+  readonly values: Uint8Array<ArrayBuffer>;
+  /** For each value sRGB and how strongly it covers. */
+  readonly ramp: Uint8Array<ArrayBuffer>;
+  /** Least x and z, and metres a side. */
+  readonly corner: [number, number];
+  side: number;
+  /** 0..1: how pale the picture becomes. */
+  pale: number;
+  visible: boolean;
+  /** After writing into `values` or `ramp`. */
+  changed(): void;
+}
 
 export interface Batch {
   visible: boolean;
@@ -1107,6 +1217,10 @@ export interface Engine {
   setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
+  /** Gone for good, not only hidden. Not for a material with a picture. */
+  removeBatch(batch: Batch): void;
+  /** Gives the room of a mesh to those added later. Remove its batches first; an impostor or a skin must not use it. */
+  removeMesh(mesh: MeshId): void;
   /** Needs about 6 MB of GPU memory per call on high and ultra, 1.4 MB below. */
   addImpostor(desc: ImpostorDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;
@@ -1135,6 +1249,16 @@ export interface Engine {
   readonly floods: Floods;
   /** Null for none, the default. Outdoor worlds: outdoor/README.md. */
   setTerrain(terrain: Terrain | null): void;
+  /**
+   * After writing other values into the `heights`, `cover` and `streets.cover` of the terrain that is set: shows them within a box of
+   * metres. For land that is shaped while the game runs; costs far less than `setTerrain`. Land beyond, grass and water stay.
+   */
+  reshapeTerrain(x0: number, z0: number, x1: number, z1: number): void;
+  /**
+   * Lets the water of a `NaturalLand` stand `level` metres higher: a flood. `wet`: a byte per height of the terrain, 255 where the
+   * water gets to, 0 where low land stays dry behind a dike; copied, and kept when left out. Costs nothing per frame.
+   */
+  raiseWater(level: number, wet?: Uint8Array<ArrayBuffer>): void;
   /** After `setTerrain`. Null for none, the default. */
   setGrass(grass: GrassDesc | null): void;
   /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */
@@ -1146,12 +1270,15 @@ export interface Engine {
   addStreetTile(tile: StreetTileDesc): StreetTile;
   /** At most MAX_PANES. */
   addPane(pane: PaneDesc): Pane;
-  /** Once per world, see outdoor/crowd.ts. */
+  /** See outdoor/crowd.ts. Each has its own shapes, things and lanes; make them once and keep them. */
   addCrowd(desc: CrowdDesc): Crowd;
   /** Once per world, see outdoor/fans.ts. */
   addFans(desc: FansDesc): Fans;
   addNet(net: NetDesc): Net;
   setTurf(turf: TurfDesc): Turf;
+  /** For at most `capacity` shapes. Once per use, they are never taken away. */
+  addOverlay(capacity: number): OverlayLayer;
+  readonly overlayField: OverlayField;
   addSkin(skin: SkinDesc): SkinId;
   /** Once. People whose surface the game paints, for `addCharacter`. */
   addFigures(desc: FiguresDesc): Figures;

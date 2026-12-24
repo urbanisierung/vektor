@@ -49,11 +49,15 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   real page: `pnpm --filter @vektor/crashloop play out/`, with `PICTURES=0` in about two minutes instead of over ten.
   In CI the tests of `cluster` and the played incidents run in `.github/workflows/crashloop.yml`, not in `ci.yml`: with `CI` set they are skipped unless `INCIDENTS` is set, too.
 - Games on phones (tier `phone`, touch kit, emulated phone): `docs/plan/phones/README.md`. A still as a phone: `node ../../packages/shell/phone.mjs out.png "shot=..."` from the app.
+  `DRY=1 DPR=2 TOP=20` before it measures GPU memory by label without drawing, in seconds. Rules for games on phones: end of `docs/plan/phones/engine.md`.
 - Hudson, the New York flight simulator (`hudson`): plan and commands in `docs/plan/hudson/README.md`, the city's data and its licence in `packages/newyork/README.md`.
   Long flights in the page, faster than time: `pnpm --filter @vektor/hudson fly tasks|late|hour`. After a change to flight, tasks or
   the map also `cargo test --release -p hudson`: it flies every task, and the bridge run in 32 winds.
+  A flight by fingers only on the emulated phone, about 2 min: `pnpm --filter @vektor/hudson touch [out/]` (`scripts/touch.mjs`).
   In CI these tests run in `.github/workflows/hudson.yml`, not in `ci.yml`: with `CI` set they are skipped unless `HUDSON` is set, too.
 - Floodlight, the football game (`football`): plan and commands in `docs/plan/football/README.md`. Whole matches of the computer against itself:
   `cargo run --release -p football --example matches 20 6 1`. In CI its tests run in `.github/workflows/football.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FOOTBALL` is set, too.
   The players' skin is baked from MakeHuman's CC0 data (`apps/football/bake/README.md`); people alone, in half a minute: `node lab.mjs out.png "people=2,13&view=face"`.
   How they move, in strips of 12 frames within a second: `node strip.mjs out.png "shoot&from=90"` in `apps/football`; the rest at the end of `docs/plan/football/motion.md`.
+- Wayleave, the city builder (`crates/wayleave`, `packages/wayleave-wasm`, `apps/wayleave`): plan, commands and contracts in `docs/plan/wayleave/README.md`. Every command has a preview through the same code
+  (`City::plan`). In CI its tests run in `.github/workflows/wayleave.yml`, not in `ci.yml`: with `CI` set they are skipped unless `WAYLEAVE` is set, too.

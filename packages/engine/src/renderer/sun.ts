@@ -550,6 +550,7 @@ export function createSun(
         turns = createTurns(wideTier.every);
         data[Day.nearSize] = 0;
         grounds = floods.on;
+        data[Day.hills] = 0;
         cascades = ground ? wideTier.ends.length + reaches.length : tier.ends.length + 1;
         // By night the maps hold only what floods.ts draws.
         if (grounds) cascades = on ? 2 : 0;

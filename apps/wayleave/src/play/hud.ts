@@ -1,0 +1,326 @@
+/**
+ * The display over the picture: reads the sim and the hands five times a second into signals. The components come with
+ * the first picture already standing, in a chunk of their own.
+ */
+import { Stat, Tale } from "@vektor/wayleave-wasm";
+import type { Part, Setup } from "../game";
+import { createSound } from "../sound/sound";
+import type { CityCamera } from "../view/camera";
+import { apply } from "./apply";
+import { record } from "./history";
+import { buildingAt, newsFrom, numbers, type Numbers } from "./data";
+import { escape } from "./escape";
+import { createGameState, type GameState } from "./game-state";
+import { afterRender, thumbnail } from "./picture";
+import type { Line, PanelHands } from "./ports";
+import { downloadPicture, downloadSave } from "./saves/file";
+import { loadSettings, saveSettings } from "./saves/settings";
+import { later, openStore, type SlotId } from "./saves/store";
+import { createFollower } from "./scenario/follow";
+import { arrival, landKey, put } from "./scenario/handoff";
+import { loadMedals, recordMedal } from "./scenario/medals";
+import { isLocked, LOCKED, readTale, sentenceOf } from "./scenario/read";
+import { heard, sceneOf } from "./scene";
+import * as show from "./ui/store";
+import { createVoices } from "./voices";
+
+/** Lines on screen at once, and how long each stays. */
+const LINES = 3;
+const STAYS = 12;
+
+function goTo(camera: CityCamera, target: ArrayLike<number>, x: number, z: number): void {
+  camera.pan(x - target[0]!, z - target[2]!);
+}
+
+export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): Part {
+  const { city, engine } = setup;
+  const voices = createVoices();
+  let before: Numbers = numbers(city);
+  let lines: (Line & { key: number } & { until: number })[] = [];
+  let [time, wait, key] = [0, 0, 0];
+  const follow = createFollower();
+  let [since, refused] = [0, 0];
+  const refuse = (says: string): void => {
+    show.why.value = says;
+    refused = 6;
+  };
+  /** What the hands had chosen when the card was last looked at. */
+  let chosen: PanelHands["selection"] = null;
+  const root = document.getElementById("hud")!;
+  const canvas = document.getElementById("view") as HTMLCanvasElement;
+  const sound = createSound();
+  show.settings.value = loadSettings();
+  show.prices.value = city.facts().items;
+  apply(show.settings.value, sound, voices, root, hands, camera);
+  heard(city, sound.play);
+  let picture: string | undefined;
+  let month = -1;
+  /** To do right after the next render, while the canvas still holds it. */
+  let shots: (() => void)[] = [];
+  const shoot = (then?: () => void): void =>
+    void shots.push(() => {
+      picture = thumbnail(canvas);
+      then?.();
+    });
+  const fresh = (): void => {
+    hands.tool = { do: "look" };
+    hands.selection = null;
+    before = numbers(city);
+    [lines, month] = [[], -1];
+    show.lines.value = lines;
+    show.card.value = null;
+    show.history.value = { money: [], people: [] };
+    follow.reset();
+    show.tale.value = null;
+    show.events.value = [];
+    [show.opening.value, show.ending.value] = [0, 0];
+    show.panel.value = "none";
+  };
+  const toPlay = (): void => {
+    game.close();
+    show.screen.value = "play";
+    show.page.value = "main";
+    show.note.value = "";
+  };
+  const listSlots = (): void => void game.slots().then((all) => (show.slots.value = all));
+  const openMenu = (): void => {
+    if (show.screen.value !== "play") return;
+    shoot();
+    game.open();
+    show.page.value = "main";
+    show.note.value = "";
+    show.screen.value = "menu";
+    listSlots();
+  };
+  show.medals.value = loadMedals();
+  const carried = arrival();
+  if (carried) show.opening.value = carried.opening;
+  const titled = !setup.params.has("play") && !carried;
+  if (titled) show.screen.value = "title";
+  const opening = openStore();
+  const game: GameState = createGameState({
+    city,
+    session: setup.session,
+    store: later(opening),
+    fresh,
+    titled,
+    ...(carried ? { name: carried.name } : {}),
+    picture: () => picture,
+    land: () => landKey(city),
+    carry: (handoff) => {
+      if (!put(handoff)) return false;
+      location.reload();
+      return true;
+    },
+  });
+  void opening.then((store) => {
+    if (!store.lasting) show.note.value = "This browser keeps no saves: use Save to file.";
+    listSlots();
+  });
+  const done = (why: string): void => {
+    if (why) show.note.value = why;
+    else toPlay();
+  };
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code !== "Escape" || e.repeat || show.screen.value !== "play") return;
+      // The opening and the ending answer for themselves.
+      if (show.opening.value || show.ending.value) return;
+      const next = escape(
+        hands.tool.do !== "look",
+        show.card.value !== null || show.panel.value !== "none" || hands.selection !== null,
+      );
+      if (next === "tool") return;
+      e.preventDefault();
+      if (next === "menu") openMenu();
+      else if (show.panel.value !== "none") show.panel.value = "none";
+      else {
+        hands.selection = null;
+        show.card.value = null;
+      }
+    },
+    // Before the hands put the tool down.
+    { capture: true },
+  );
+  let [hearing, scene] = [0, sceneOf(city, 0, 0, camera.distance, 0)];
+  const act: show.Actions = {
+    panel(next) {
+      show.panel.value = next;
+      if (next !== "none") show.card.value = null;
+    },
+    tax: (zone, percent) => void city.act({ do: "tax", zone, percent }),
+    view(next) {
+      hands.view = next;
+      show.view.value = next;
+    },
+    openMenu,
+    closeMenu: toPlay,
+    page(next) {
+      show.page.value = next;
+      show.note.value = "";
+    },
+    resume() {
+      void game.latest().then(async (save) => save && done(await game.load(save.slot)));
+    },
+    begin(what) {
+      toPlay();
+      // Another land reloads the page; the opening is told after it.
+      if (!game.begin(what)) show.opening.value = what.scenario;
+    },
+    start() {
+      show.opening.value = 0;
+      game.close();
+    },
+    playOn() {
+      show.ending.value = 0;
+      game.close();
+    },
+    answer(question, answer) {
+      const fault = city.act({ do: "answer", question, answer });
+      if (fault) refuse(sentenceOf(fault));
+    },
+    help: () => (show.help.value = true),
+    read: () => (show.events.value = show.events.value.slice(1)),
+    save(slot) {
+      void game.save(slot, picture).then(() => {
+        show.note.value = `Saved to slot ${slot + 1}.`;
+        listSlots();
+      });
+    },
+    load(slot: SlotId) {
+      void game.load(slot).then(done);
+    },
+    toFile() {
+      downloadSave(game.data(picture));
+    },
+    fromFile(file) {
+      void file.arrayBuffer().then((data) => done(game.loadFile(new Uint8Array(data))));
+    },
+    screenshot() {
+      shoot(() => void downloadPicture(canvas, game.name));
+      toPlay();
+    },
+    settings(next) {
+      show.settings.value = next;
+      saveSettings(next);
+      apply(next, sound, voices, root, hands, camera);
+    },
+    pick(tool) {
+      const locks = show.tale.value?.locks;
+      if (locks && isLocked(locks, tool)) return refuse(LOCKED);
+      sound.play("pick");
+      hands.tool = tool;
+      show.tool.value = tool;
+      show.card.value = null;
+    },
+    ways(next) {
+      Object.assign(hands, next);
+      show.ways.value = { ...show.ways.value, ...next };
+    },
+    undo: () => hands.undo(),
+    speed: (speed) => void city.act({ do: "speed", speed }),
+    close() {
+      hands.selection = null;
+      show.card.value = null;
+    },
+    go: (x, z) => goTo(camera, engine.camera.target, x, z),
+  };
+  void import("./ui/mount").then(({ mount }) => mount(root, act));
+  const hear = (item: Parameters<typeof voices.say>[0]): void => {
+    const line = voices.say(item, time);
+    if (!line) return;
+    sound.play(line.code === "milestone" ? "milestone" : "news");
+    lines = [...lines, { ...line, key: key++, until: time + STAYS }].slice(-LINES);
+    show.lines.value = lines;
+  };
+  let welcomed = false;
+  const tell = (): void => {
+    const tale = readTale(city.tale());
+    if (tale.number === 0) {
+      show.tale.value = null;
+      return;
+    }
+    show.tale.value = tale;
+    const news = follow.step(tale, since);
+    since = 0;
+    // Asked for, it stays until the next step.
+    show.help.value = news.help || (show.help.value && !news.moved);
+    if (news.events.length > 0) {
+      sound.play("news");
+      const heardNow = news.events.map((e) => ({ key: key++, n: e.event }));
+      show.events.value = [...show.events.value, ...heardNow].slice(-6);
+    }
+    if (news.ending) {
+      show.ending.value = news.ending;
+      show.panel.value = "none";
+    }
+    if (news.medal > (show.medals.value[tale.number] ?? 0))
+      show.medals.value = recordMedal(tale.number, news.medal);
+  };
+  return {
+    update(dt) {
+      time += dt;
+      if ((hearing -= dt) <= 0) {
+        hearing = 1;
+        const { target } = engine.camera;
+        const rain = engine.environment.rain;
+        scene = sceneOf(city, target[0]!, target[2]!, camera.distance, rain);
+      }
+      scene.height = camera.distance;
+      sound.update(dt, scene);
+      if (shots.length > 0) {
+        const due = shots;
+        shots = [];
+        afterRender(() => due.forEach((shot) => shot()));
+      }
+      if (refused > 0 && (refused -= dt) <= 0) show.why.value = "";
+      // The clock stands while the opening or the ending is up.
+      if (show.opening.value || show.ending.value) game.open();
+      else if (show.screen.value === "play") since += dt;
+      if ((wait -= dt) > 0) return;
+      wait = 0.2;
+      if (!welcomed && show.screen.value !== "title") {
+        welcomed = true;
+        // A scenario has its own people to say hello.
+        if (city.tale().words[Tale.number] === 0) hear({ code: "welcome", n: 0 });
+      }
+      const now = numbers(city);
+      newsFrom(before, now).forEach(hear);
+      before = now;
+      show.numbers.value = now;
+      // A new month: the picture first, so that the autosave has it.
+      const at = Math.floor(now.day / 30);
+      if (!game.titled && at !== month) {
+        month = at;
+        show.history.value = record(show.history.value, now.money, now.people);
+        shoot(() => game.month());
+      }
+      tell();
+      const { selection } = hands;
+      if (selection?.id !== chosen?.id || selection?.kind !== chosen?.kind)
+        show.card.value =
+          selection?.kind === "building" ? buildingAt(city, selection.x, selection.z) : null;
+      chosen = selection;
+      show.tool.value = hands.tool;
+      const { roadWay, zoneWay, level } = hands;
+      const [ways, brush] = [show.ways.value, Math.round(hands.brush)];
+      if (
+        ways.roadWay !== roadWay ||
+        ways.zoneWay !== zoneWay ||
+        ways.level !== level ||
+        ways.brush !== brush
+      )
+        show.ways.value = { roadWay, zoneWay, brush, level };
+      show.view.value = hands.view ?? -1;
+      show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);
+      const purse = show.tale.value?.purse ?? 0;
+      show.says.value =
+        sentenceOf(hands.fault, purse) || (hands.cost > 0 ? `${Math.round(hands.cost)} coins` : "");
+      if (lines.length && lines[0]!.until < time) {
+        lines = lines.filter((l) => l.until >= time);
+        show.lines.value = lines;
+      }
+    },
+  };
+}

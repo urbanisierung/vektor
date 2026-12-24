@@ -10,6 +10,9 @@ struct Frame {
   time: f32,
   dt: f32,
   night: f32,
+  brakes: f32,
+  keeps: f32,
+  kept: array<vec4f, 48>, // CROWD_KEEP
 }
 struct Record {
   from_: vec3f,
@@ -82,8 +85,8 @@ fn seen(at: vec3f, radius: f32) -> bool {
   return true;
 }
 
-// `dir` is where it heads, `key` its own number, for its colour.
-fn show(id: u32, at: vec3f, dir: vec2f, moved: f32, size: f32, key: u32) {
+// `dir` is where it heads, `key` its own number, for its colour. `pace`: for things in a lane the share of its speed, else -1.
+fn show(id: u32, at: vec3f, dir: vec2f, moved: f32, size: f32, key: u32, pace: f32) {
   let thing = things[id];
   let away = frame.eye - at;
   let far = length(away);
@@ -92,15 +95,34 @@ fn show(id: u32, at: vec3f, dir: vec2f, moved: f32, size: f32, key: u32) {
   if far > max(max(thing.to.x, thing.to.y), max(thing.to.z, thing.to.w)) || !seen(at, radius) {
     return;
   }
+  if pace >= 0.0 {
+    for (var i = 0u; i < u32(frame.keeps); i++) {
+      let d = at.xz - frame.kept[i].xy;
+      if dot(d, d) < frame.kept[i].z * frame.kept[i].z {
+        return;
+      }
+    }
+  }
   var colour = 0xffffffu;
   if thing.tints > 0u {
     colour = thing.colours[min(u32(hash(key, 11u) * f32(thing.tints)), thing.tints - 1u)];
   }
+  // Its chance goes along for skin, hair and trousers.
+  colour = (colour & 0xffffffu) | (u32(hash(key, 29u) * 255.99) << 24u);
   for (var level = 0u; level < 3u; level++) {
     if thing.shapes[level] != NONE && far <= thing.to[level] {
       emit(thing.shapes[level], Instance(at.x, at.y, at.z, colour, dir, moved, size));
       break;
     }
+  }
+  // Brake lamps, seen from behind: brighter than 1 burns by day, see crowd_draw.wgsl.
+  if frame.brakes > 0.0 && pace >= 0.0 && pace < 0.7 && thing.shapes.w != NONE && far < 260.0
+    && dot(dir, away.xz) < 0.0 {
+    let end = dir * -2.3;
+    let side = vec2f(-dir.y, dir.x) * 0.6;
+    let glow = 2.0 + 0.55 * smoothstep(0.7, 0.6, pace);
+    emit(thing.shapes.w, Instance(at.x + end.x + side.x, at.y + 0.8, at.z + end.y + side.y, 0x0a14ffu, dir, moved, glow));
+    emit(thing.shapes.w, Instance(at.x + end.x - side.x, at.y + 0.8, at.z + end.y - side.y, 0x0a14ffu, dir, moved, glow));
   }
   // Head lamps towards you, tail lamps away from you. Far off only some are lit, and they fade: else the
   // lamps of whole boroughs, each at least a pixel, run together into one carpet.
@@ -111,7 +133,15 @@ fn show(id: u32, at: vec3f, dir: vec2f, moved: f32, size: f32, key: u32) {
     let tone = select(0x0a14ffu, 0xd2ecffu, ahead);
     // Tail lamps are the weaker ones.
     let bright = select(0.45, 1.0, ahead) * (1.0 - 0.85 * smoothstep(2000.0, thing.to.w, far));
-    emit(thing.shapes.w, Instance(at.x + end.x, at.y + 0.75, at.z + end.y, tone, dir, moved, bright));
+    if frame.brakes > 0.0 && far < 260.0 {
+      // Near enough to tell the two lamps of a car.
+      let side = vec2f(-dir.y, dir.x) * 0.6;
+      let glow = 2.0 + 0.35 * bright;
+      emit(thing.shapes.w, Instance(at.x + end.x + side.x, at.y + 0.72, at.z + end.y + side.y, tone, dir, moved, glow));
+      emit(thing.shapes.w, Instance(at.x + end.x - side.x, at.y + 0.72, at.z + end.y - side.y, tone, dir, moved, glow));
+    } else {
+      emit(thing.shapes.w, Instance(at.x + end.x, at.y + 0.75, at.z + end.y, tone, dir, moved, bright));
+    }
   }
 }
 
@@ -160,18 +190,21 @@ fn cs_place(@builtin(global_invocation_id) global: vec3u) {
     while n < 3u && pick >= lane.upto[n] {
       n++;
     }
-    let moved = lane.speed * frame.dt * (1.0 - now * TAU / BLOCK * cos(phase));
-    show(lane.things[n], record.from_ + along * (at / span), along.xz / span, moved, 1.0, key);
+    let pace = 1.0 - now * TAU / BLOCK * cos(phase);
+    let moved = lane.speed * frame.dt * pace;
+    show(lane.things[n], record.from_ + along * (at / span), along.xz / span, moved, 1.0, key, pace);
   } else if motion == 1u {
     let dir = vec2f(cos(record.to.x), sin(record.to.x));
-    show(id, record.from_, dir, 0.0, record.to.y, u32(record.s * 16777216.0));
+    show(id, record.from_, dir, record.to.z, record.to.y, u32(record.s * 16777216.0),
+      // One that drives says so, and whether it brakes.
+      select(select(1.0, 0.4, place == 2u), -1.0, place == 0u));
   } else {
     let radius = max(record.to.x, 0.1);
     let turn = record.s * TAU + frame.time * record.to.y / radius;
     let spot = vec3f(cos(turn), 0.0, sin(turn)) * radius;
     let swoop = record.to.z * sin(turn * 2.0 + record.s * 40.0);
     show(id, record.from_ + spot + vec3f(0.0, swoop, 0.0), vec2f(-sin(turn), cos(turn)),
-      record.to.y * frame.dt, 1.0, u32(record.s * 16777216.0));
+      record.to.y * frame.dt, 1.0, u32(record.s * 16777216.0), -1.0);
   }
 }
 

@@ -14,6 +14,8 @@ runGame({
   socket: "",
   views: { ...VIEWS, ...landmarkViews(new URLSearchParams(location.search)) },
   tier: () => loadSettings().tier,
+  // No lamp casts a shadow here; the sun has maps of its own.
+  phone: { shadowSize: 512 },
   create,
   mark: (_sim, says) => retune(says),
   // `?shot=own&start=1&ticks=120`: which of `STARTS` in crates/hudson; `aircraft=0..2`, `real=1`.

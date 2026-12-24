@@ -22,7 +22,7 @@ import passShader from "./terrain_passes.wgsl?raw";
 import shadeShader from "./terrain_shade.wgsl?raw";
 import sunShader from "./terrain_sun.wgsl?raw";
 import { flood, surfaceAt } from "./waterplan";
-import { createNodes, type Nodes, patchIndices } from "./terrainplan";
+import { createNodes, measureNodes, type Nodes, patchIndices } from "./terrainplan";
 
 /** `finest`: how far the finest level reaches, metres; `far`: where the painted patterns end. */
 const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail: number }> = {
@@ -34,6 +34,8 @@ const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail:
 };
 export const DRY = -100;
 const MAP_FORMAT = "rgba16float";
+/** Under painted streets on a phone only the normals are kept: 21 MB less. */
+const NORMALS_FORMAT = "rg16float";
 const VIEW_FLOATS = 64;
 const LAND_FLOATS = 28;
 const ARGUMENT_WORDS = 5;
@@ -199,7 +201,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       label: "ground bake",
       code: ctx.common + ground + painted + bakeShader,
     });
-    const bake = (fs: string, groups: GPUBindGroupLayout[]): GPURenderPipeline =>
+    const bake = (fs: string, groups: GPUBindGroupLayout[], normals: boolean): GPURenderPipeline =>
       device.createRenderPipeline({
         label: `ground ${fs}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: groups }),
@@ -207,7 +209,9 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         fragment: {
           module: bakeModule,
           entryPoint: fs,
-          targets: [{ format: MAP_FORMAT }, { format: MAP_FORMAT }],
+          targets: normals
+            ? [{ format: NORMALS_FORMAT }]
+            : [{ format: MAP_FORMAT }, { format: MAP_FORMAT }],
         },
       });
     const sunModule = device.createShaderModule({
@@ -260,8 +264,14 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         main,
         true,
       ),
-      bake: bake("fs_bake", [ctx.globalsLayout, bakeLayout, inputLayout, scene.materialLayout]),
-      mip: bake("fs_mip", [ctx.globalsLayout, noneLayout, mipLayout]),
+      bakers: (normals: boolean) => ({
+        bake: bake(
+          "fs_bake",
+          [ctx.globalsLayout, bakeLayout, inputLayout, scene.materialLayout],
+          normals,
+        ),
+        mip: bake("fs_mip", [ctx.globalsLayout, noneLayout, mipLayout], normals),
+      }),
       sun: (format: GPUTextureFormat): GPURenderPipeline =>
         device.createRenderPipeline({
           label: "ground sun",
@@ -365,11 +375,13 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     const s = shared;
     const nodes = createNodes(terrain);
     const { TEXTURE_BINDING, COPY_DST, RENDER_ATTACHMENT } = GPUTextureUsage;
-    const grid = (label: string, format: GPUTextureFormat): GPUTexture =>
+    const normals = terrain.streets !== undefined && ctx.quality.tier === "phone";
+    const bakers = s.bakers(normals);
+    const grid = (label: string, format: GPUTextureFormat, across = side): GPUTexture =>
       device.createTexture({
         label: `ground ${label}`,
         format,
-        size: [side, side],
+        size: [across, across],
         usage: TEXTURE_BINDING | COPY_DST,
       });
     const fill = (texture: GPUTexture, data: Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>) =>
@@ -379,19 +391,20 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       ]);
     const heightMap = grid("heights", "r32float");
     const coverMap = grid("cover", "r8uint");
-    const waterMap = grid("water", "r32float");
+    // Streets know their own water.
+    const waterMap = grid("water", "r32float", normals ? 1 : side);
     fill(heightMap, heights);
     fill(coverMap, cover);
-    fill(waterMap, new Float32Array(side * side).fill(DRY));
+    if (!normals) fill(waterMap, new Float32Array(side * side).fill(DRY));
     const mips = Math.floor(Math.log2(side)) + 1;
     const map = device.createTexture({
       label: "ground map",
-      format: MAP_FORMAT,
-      size: [side, side, 2],
+      format: normals ? NORMALS_FORMAT : MAP_FORMAT,
+      size: [side, side, normals ? 1 : 2],
       mipLevelCount: mips,
       usage: TEXTURE_BINDING | RENDER_ATTACHMENT,
     });
-    const mapView = map.createView();
+    const mapView = map.createView({ dimension: "2d-array" });
     const heightView = heightMap.createView();
     const bounds = device.createBuffer({
       label: "ground bounds",
@@ -403,7 +416,8 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     const infoWords = new Uint32Array(info.buffer);
     info.set([min[0], min[1], spacing]);
     infoWords[3] = side;
-    info[4] = tier.finest;
+    // Hills seen from above show every coarse triangle, and the sun's shade over the land (suncity.ts) knows the true height.
+    info[4] = tier.finest * (terrain.streets?.natural ? 3 : 1);
     infoWords[5] = nodes.levels;
     info[6] = tier.far;
     info[7] = tier.relief;
@@ -442,7 +456,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     });
     const attachment = (baseMipLevel: number): GPURenderPassDescriptor => ({
       label: "ground bake",
-      colorAttachments: [0, 1].map((baseArrayLayer) => ({
+      colorAttachments: (normals ? [0] : [0, 1]).map((baseArrayLayer) => ({
         view: map.createView({
           dimension: "2d",
           baseMipLevel,
@@ -458,7 +472,12 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       device.createBindGroup({
         label: "ground mips",
         layout: s.mipLayout,
-        entries: [{ binding: 2, resource: map.createView({ baseMipLevel, mipLevelCount: 1 }) }],
+        entries: [
+          {
+            binding: 2,
+            resource: map.createView({ dimension: "2d-array", baseMipLevel, mipLevelCount: 1 }),
+          },
+        ],
       }),
     );
 
@@ -492,7 +511,26 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
             { binding: 5, resource: { buffer: scene.geometry.materials } },
           ],
         }),
-      sendWater: (depth: Float32Array<ArrayBuffer>) => fill(waterMap, depth),
+      /** The heights and the cover from column i0, row j0 to i1, j1. */
+      resend(i0: number, j0: number, i1: number, j1: number): void {
+        for (const [texture, data] of [
+          [heightMap, heights],
+          [coverMap, cover],
+        ] as const) {
+          const bytesPerRow = side * data.BYTES_PER_ELEMENT;
+          device.queue.writeTexture(
+            { texture, origin: [i0, j0] },
+            data,
+            { bytesPerRow, offset: j0 * bytesPerRow + i0 * data.BYTES_PER_ELEMENT },
+            [i1 - i0 + 1, j1 - j0 + 1],
+          );
+        }
+        measureNodes(nodes, terrain, i0, j0, i1, j1);
+        device.queue.writeBuffer(bounds, 0, nodes.bounds);
+      },
+      sendWater: (depth: Float32Array<ArrayBuffer>): void => {
+        if (!normals) fill(waterMap, depth);
+      },
       bake(encoder: GPUCommandEncoder, globals: GPUBindGroup): void {
         const group = device.createBindGroup({
           label: "ground bake",
@@ -504,7 +542,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
           ],
         });
         const first = encoder.beginRenderPass(attachment(0));
-        first.setPipeline(s.bake);
+        first.setPipeline(bakers.bake);
         first.setBindGroup(0, globals);
         first.setBindGroup(1, group);
         first.setBindGroup(2, inputs);
@@ -513,7 +551,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         first.end();
         mipGroups.forEach((from, i) => {
           const pass = encoder.beginRenderPass(attachment(i + 1));
-          pass.setPipeline(s.mip);
+          pass.setPipeline(bakers.mip);
           pass.setBindGroup(0, globals);
           pass.setBindGroup(1, s.none);
           pass.setBindGroup(2, from);
@@ -707,6 +745,21 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       if (!made || time[0] === seconds) return;
       time[0] = seconds;
       device.queue.writeBuffer(made.land, TIDE * 4, time);
+    },
+    /** Heights and cover of `Terrain` were written anew within a box of metres. */
+    reshape(x0: number, z0: number, x1: number, z1: number): void {
+      if (!made) return;
+      const { min, spacing, side } = made.terrain;
+      const at = (v: number, c: 0 | 1, round: (v: number) => number) =>
+        Math.min(Math.max(round((v - min[c]) / spacing), 0), side - 1);
+      made.resend(
+        at(x0, 0, Math.floor),
+        at(z0, 1, Math.floor),
+        at(x1, 0, Math.ceil),
+        at(z1, 1, Math.ceil),
+      );
+      baked = false;
+      version++;
     },
     set(terrain: Terrain | null): void {
       if (terrain && !scene.drawers.includes(drawer)) scene.drawers.push(drawer);
