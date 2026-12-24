@@ -11,6 +11,8 @@ use netplay::glam::Vec3;
 const SIGHT: f32 = 700.0;
 /// Seconds.
 const LOOK: f32 = 8.0;
+/// Seconds in which a pilot can end a turn.
+const SOON: f32 = 1.5;
 
 /// What the helper sees ahead.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -49,9 +51,9 @@ pub fn ahead(city: &City, body: &Body) -> f32 {
     if far < SIGHT { far / speed } else { f32::MAX }
 }
 
-/// Seconds that it can fly on, at most `LOOK`, if it now goes to this bank and rise. Walks the curve with a ball around the
+/// Seconds that it can fly on, at most `LOOK`, if it now goes to this bank and rise and levels off after `hold` seconds. Walks the curve with a ball around the
 /// aircraft; the ground does not count.
-fn lasts(city: &City, body: &Body, bank: f32, rise: f32) -> f32 {
+fn lasts(city: &City, body: &Body, bank: f32, rise: f32, hold: f32) -> f32 {
     const STEP: f32 = 0.2;
     let speed = body.vel.length().max(20.0);
     let mut lean = body.attitude().1;
@@ -60,6 +62,7 @@ fn lasts(city: &City, body: &Body, bank: f32, rise: f32) -> f32 {
     let mut pos = body.pos;
     let mut seconds = 0.0;
     while seconds < LOOK {
+        let bank = if seconds < hold { bank } else { 0.0 };
         lean += (bank - lean).clamp(-0.9 * STEP, 0.9 * STEP);
         climb += (rise - climb).clamp(-0.12 * STEP, 0.12 * STEP);
         let lean = lean.clamp(-1.1, 1.1);
@@ -76,15 +79,23 @@ fn lasts(city: &City, body: &Body, bank: f32, rise: f32) -> f32 {
 
 /// Bank and rise (radians) that lead past what is ahead; None: what the pilot wants is free.
 fn around(city: &City, body: &Body, bank: f32, rise: f32) -> Option<(f32, f32)> {
-    if lasts(city, body, bank, rise) >= LOOK {
+    // A turn ends some time: it is fine as long as it can end well.
+    if [LOOK, SOON]
+        .into_iter()
+        .any(|hold| lasts(city, body, bank, rise, hold) >= LOOK)
+    {
         return None;
     }
     let mut best = (f32::MIN, (bank, rise));
     // Gentle ones first: among equals the first wins.
     for up in [0.0, 0.1] {
         for lean in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05] {
-            let seconds = lasts(city, body, lean, rise.max(up));
-            let score = seconds - 0.8 * (lean - bank).abs() - 4.0 * up;
+            let seconds = [LOOK, SOON]
+                .map(|hold| lasts(city, body, lean, rise.max(up), hold))
+                .into_iter()
+                .fold(0.0, f32::max);
+            // Circling on the spot is always safe, but not what anybody wants.
+            let score = seconds - 0.8 * ((lean - bank).abs() + lean.abs()) - 4.0 * up;
             if score > best.0 {
                 best = (score, (lean, rise.max(up)));
             }

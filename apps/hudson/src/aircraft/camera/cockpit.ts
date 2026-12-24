@@ -24,7 +24,7 @@ export function createCockpit(seeing: Seeing): Viewpoint {
 
   return {
     update(dt, cut) {
-      const { seat } = placesOf(craft.kind);
+      const { seat, nod } = placesOf(craft.kind);
       const { velocity, floats } = craft;
       const still = seeing.reducedMotion;
       const whole = Math.hypot(velocity[0]!, velocity[1]!, velocity[2]!);
@@ -41,7 +41,8 @@ export function createCockpit(seeing: Seeing): Viewpoint {
       }
       const lean = still ? 0 : clamp(sway * 0.2, -0.05, 0.05);
       const shake = still ? 0 : floats[Plane.shake]! * 0.008 + craft.power * 0.0008;
-      const { yaw, pitch } = seeing;
+      const { yaw } = seeing;
+      const pitch = seeing.pitch - nod;
       // Looking back, the head goes to that side and a little forward, past the seat.
       const behind = clamp((Math.abs(yaw) - 60 * DEG) / (90 * DEG), 0, 1);
       eye[0] = seat[0] + lean + Math.sign(yaw) * 0.14 * behind + shake * Math.sin(clock * 83);

@@ -340,7 +340,7 @@ fn open_light(p: vec3f, n: vec3f) -> vec3f {
     return ambient_light(n);
   }
   let open = land_open(p, n);
-  let bounce = select(LAND_BOUNCE, CITY_BOUNCE, day.air_on > 0.0);
+  let bounce = select(LAND_BOUNCE, mix(CITY_BOUNCE, vec3f(0.5), day.lying), day.air_on > 0.0);
   if g.lamps > 0.0 {
     // Lamps and shop windows light a street up to a few storeys, the deeper the street the more.
     let street = exp(-max(p.y - land_ground(p), 0.0) / 28.0) * (1.0 - open);

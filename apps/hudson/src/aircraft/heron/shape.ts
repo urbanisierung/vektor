@@ -157,10 +157,10 @@ export const EYE: V3 = [-0.3, 0.62, -0.1];
 /** The panel: its face, seen from the seat, spans these; the glare shield's top and its two ends in z. */
 export const PANEL = {
   /** Bottom and top of the face, and where they stand: it leans away. */
-  bottom: [-0.08, -0.74] as readonly [number, number],
-  top: [0.36, -0.81] as readonly [number, number],
+  bottom: [-0.045, -0.74] as readonly [number, number],
+  top: [0.395, -0.81] as readonly [number, number],
   half: 0.5,
-  shield: { y: 0.405, front: -1.08, back: -0.66 },
+  shield: { y: 0.44, front: -1.08, back: -0.66 },
 };
 /** Of the cabin floor. */
 export const FLOOR = -0.64;

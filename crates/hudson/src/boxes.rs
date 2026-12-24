@@ -155,7 +155,13 @@ impl Boxes {
         if count > MOST || bytes.len() != 8 + count * WORDS * 4 {
             return false;
         }
-        let records = || bytes[8..].chunks_exact(WORDS * 4);
+        let records = || {
+            bytes[8..]
+                .as_chunks::<{ WORDS * 4 }>()
+                .0
+                .iter()
+                .map(|r| r.as_slice())
+        };
         if records().any(|r| Solid::read(r).is_none()) {
             return false;
         }

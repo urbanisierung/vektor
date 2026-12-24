@@ -171,11 +171,11 @@ impl City {
             return false;
         }
         let (high, cover) = self.inbox.split_at(LAND * LAND * 2);
-        for row in 0..LAND {
+        for (row, heights) in self.heights.chunks_mut(LAND).enumerate() {
             let mut h = 0_i16;
-            for i in row * LAND..(row + 1) * LAND {
-                h = h.wrapping_add(word(high, i) as i16);
-                self.heights[i] = h;
+            for (i, height) in heights.iter_mut().enumerate() {
+                h = h.wrapping_add(word(high, row * LAND + i) as i16);
+                *height = h;
             }
         }
         self.cover.copy_from_slice(cover);

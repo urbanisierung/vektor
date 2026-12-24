@@ -37,6 +37,7 @@ function fakeCraft() {
     bank: 0,
     heading: 0,
     height: 300,
+    surface: 0,
     roll: 0,
     pull: 0,
     rudder: 0,
@@ -254,7 +255,7 @@ describe("cockpit", () => {
     expect(s.camera.near).toBe(0.05);
     expect(s.camera.fov).toBeCloseTo(62 * DEG);
     expect(s.camera.position[0]).toBeCloseTo(8000.03, 2);
-    expect(s.forward()[2]).toBeCloseTo(-1, 5);
+    expect(s.forward()[2]).toBeCloseTo(-Math.cos(0.09), 5);
     s.views.next();
     s.step();
     expect(s.craft.view.inside).toBe(false);
@@ -281,7 +282,7 @@ describe("cockpit", () => {
     }
     expect(s.forward()[2]).toBeGreaterThan(0.5);
     for (let i = 0; i < 600; i++) s.step();
-    expect(s.forward()[2]).toBeCloseTo(-1, 3);
+    expect(s.forward()[2]).toBeCloseTo(-Math.cos(0.09), 3);
   });
 });
 

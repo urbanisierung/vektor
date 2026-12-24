@@ -262,8 +262,24 @@ fn thing(in: Varying, kind: u32, seed: u32, top: bool, p: vec2f, w: vec2f) -> Su
   return Surface(base, metal, n, rough, vec3f(0.04), 1.0, 0.05, 0.0);
 }
 
+// Snow that lies on whatever looks up; steep roofs lose it and the wind blows edges bare.
+fn snowed(made: Surface, world: vec3f) -> Surface {
+  if day.lying <= 0.0 {
+    return made;
+  }
+  let drifts = 0.6 * noise(world.xz * 0.21) + 0.4 * noise(world.xz * 0.9 + 7.0);
+  let lies = smoothstep(0.35, 0.65, day.lying * 1.6 - 0.35 + 0.5 * (drifts - 0.5)) * smoothstep(0.35, 0.7, made.normal.y);
+  var out = made;
+  out.base = mix(made.base, vec3f(0.8, 0.83, 0.88) * (0.88 + 0.12 * drifts), lies * 0.94);
+  out.roughness = mix(made.roughness, 0.75, lies);
+  return out;
+}
+
 // Everything but the fronts.
 fn above(in: Varying, kind: u32, seed: u32, part: u32, w: vec2f) -> Surface {
+  return snowed(bare(in, kind, seed, part, w), in.world);
+}
+fn bare(in: Varying, kind: u32, seed: u32, part: u32, w: vec2f) -> Surface {
   if part >= INNER {
     return parapet(in, kind, seed, part, w);
   }

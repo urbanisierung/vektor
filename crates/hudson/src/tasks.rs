@@ -108,8 +108,8 @@ pub static TASKS: [Task; 13] = [
             by(170.0, 25.0, 700.0, 250.0),
             by(240.0, 25.0, -900.0, 250.0),
             by(440.0, 25.0, -2080.0, 190.0),
-            // Queensboro, west of Roosevelt Island.
-            under(960.0, -3183.0, 90.0, 30.0),
+            // Queensboro, west of Roosevelt Island: the middle between its piers.
+            under(1073.0, -3118.0, 150.0, 30.0),
             by(1480.0, 25.0, -3660.0, 170.0),
             by(2100.0, 25.0, -4560.0, 170.0),
             by(2760.0, 25.0, -5400.0, 200.0),

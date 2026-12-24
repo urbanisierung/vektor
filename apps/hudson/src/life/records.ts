@@ -361,6 +361,29 @@ const GROWTH = [
   { area: Area.grass, apart: 11, size: 70, bare: 0.45, conifers: 0.03 },
   { area: Area.cemetery, apart: 22, size: 1, bare: 0, conifers: 0 },
 ];
+/** Central Park is a forest but for its meadows: x, z and radius of Sheep Meadow, Great Lawn, North and East Meadow. */
+const MEADOWS = [
+  [-413, -4653, 115],
+  [295, -5708, 125],
+  [970, -6974, 190],
+  [1307, -6719, 70],
+] as const;
+const PARK_APART = 7.5;
+/** Across a tile, to see whether it holds some of the park. */
+const FIFTHS = [0, 0.2, 0.4, 0.6, 0.8, 1].map((share) => share * TILE);
+/** Its corner at Columbus Circle, and the sides from there to the east and to the north. */
+export function inCentralPark(x: number, z: number): boolean {
+  const dx = x + 1004;
+  const dz = z + 4231;
+  const [ex, ez, nx, nz] = [751, 411, 2016, -3598];
+  const area = ex * nz - ez * nx;
+  const east = (dx * nz - dz * nx) / area;
+  const north = (ex * dz - ez * dx) / area;
+  return east > 0 && east < 1 && north > 0 && north < 1;
+}
+const inMeadow = (x: number, z: number): boolean =>
+  MEADOWS.some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r * (0.85 + 0.3 * noise(x, z, 40)));
+
 const TREELESS = new Set<number>([
   Area.water,
   Area.pitch,
@@ -393,7 +416,11 @@ export function treesOf(tile: Tile, column: number, row: number, land: Land): Re
     plant(ox + tile.trees[i]! / UNIT, oz + tile.trees[i + 1]! / UNIT);
   }
 
-  for (const { area, apart, size, bare, conifers } of GROWTH) {
+  const park = FIFTHS.some((x) => FIFTHS.some((z) => inCentralPark(ox + x, oz + z)));
+  const growth = park
+    ? GROWTH.map((g) => (g.area === Area.grass ? { ...g, apart: PARK_APART } : g))
+    : GROWTH;
+  for (const { area, apart, size, bare, conifers } of growth) {
     if (!cover.includes(area)) continue;
     // A grid of the world, so that it runs on across tiles.
     for (let j = Math.floor(oz / apart); j * apart < oz + TILE; j++) {
@@ -403,7 +430,8 @@ export function treesOf(tile: Tile, column: number, row: number, land: Land): Re
         if (x < ox || x >= ox + TILE || z < oz || z >= oz + TILE) continue;
         const at = cell(x, z);
         if (cover[at] !== area || road[at]! & VERGE || wet(land, x, z)) continue;
-        if (noise(x, z, size) < bare) {
+        const forest = area === Area.grass && inCentralPark(x, z);
+        if (forest ? inMeadow(x, z) || noise(x, z, 45) < 0.27 : noise(x, z, size) < bare) {
           // Somebody out on the lawn.
           if (area === Area.grass && hash(i, j, 11) < 0.12) {
             const spot = [x, groundAt(land, x, z), z] as const;

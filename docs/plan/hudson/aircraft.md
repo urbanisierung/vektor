@@ -23,3 +23,20 @@ Behind (default: calm, weighty, the horizon tells the bank), cockpit with free l
 the credit in it). Changing view never makes one lose the horizon. Cameras never enter buildings (`City.top`). `reducedMotion` stills shake and lean.
 
 Limits: 80,000 triangles outside, 60,000 for a cockpit, 6 draws, textures by code. Drawn at 0.3 m from the eye without flicker over a city 20 km deep.
+
+## As built
+
+| Machine | Outside | Cockpit |
+| ------- | ------: | ------: |
+| Kite    |  74,422 |  59,947 |
+| Heron   |  79,557 |  58,291 |
+| Wasp    |  50,500 |  57,274 |
+
+Triangles. How the folder works: `apps/hudson/src/aircraft/README.md`.
+
+- Each machine is built when it is first flown: about a second (Kite 0.95 s outside a browser), not the 600 ms wanted. Next to speed up: `Mesher.build` in `packages/shell`.
+- Glass and blur discs are the engine's panes (`packages/engine/src/outdoor/panes.ts`), at most 16 in the game.
+- No map for wakes: `effects/` lays foam strips on the water, throws spray, mist, dust, leaves and tyre smoke.
+- V changes the view, X is the photo mode. In stills `view=cockpit|wing|flyby|tower`, `aircraft=0..2`, `put=x,y,z,heading`.
+- More draws than the 6 wanted: one batch per joint and material. The engine culls and draws them in one indirect list; never timed on a real card.
+- Open: under-wing reflections are blotchy, tachometer of the Wasp has one needle, mist cannot be tinted (engine), photo mode does not call `pilot.picture()`.

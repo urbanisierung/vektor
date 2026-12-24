@@ -281,26 +281,33 @@ fn fs_blades(in: Seen) -> @location(0) vec4f {
   let shape = smoothstep(0.02, 0.2, radius) * mix(0.55, 1.0, smoothstep(0.1, 0.45, radius))
     * sqrt(saturate((1.0 - radius) * 14.0));
   let wide = min(pane.worn * shape / max(radius, 0.06), between * 0.9);
-  let swept = max(pane.speed * 2.0 * PI * SHUTTER, 1e-3);
+  // A photograph of blades at work shows each one smeared, not an even disc: never more than this of a gap.
+  let swept = clamp(pane.speed * 2.0 * PI * SHUTTER, 1e-3, between * 0.6);
   // Share of the time that a blade covers this angle.
   let angle = in.uv.y * 2.0 * PI - pane.mirrored.x;
   let phase = (fract(angle / between + 0.5) - 0.5) * between; // from the nearest blade's end of sweep
-  var cover = 0.0;
+  var smear = 0.0;
+  var late = 0.0;
   for (var k = -1; k <= 1; k++) {
     let from_ = phase + f32(k) * between;
     let low = max(-0.5 * wide, from_);
-    let high = min(0.5 * wide, from_ + swept);
-    cover += max(high - low, 0.0);
+    smear += max(min(0.5 * wide, from_ + swept) - low, 0.0);
+    late += max(min(0.5 * wide, from_ + swept * 0.3) - low, 0.0);
   }
-  // Longer than one gap: every blade behind it counts as well.
-  let laps = max(swept / between, 1.0);
-  cover = select(cover / swept, wide / between, laps > 1.5);
+  // Where it was last it is darkest; the whole circle has a little of it.
+  let cover = smear / swept + 0.7 * late / (swept * 0.3) + 0.6 * wide / between;
   let v = normalize(g.camera - in.world);
   var n = normalize(in.normal);
   let forward = n;
   let seen_from = dot(n, v);
   // Seen edge on, the blades' depth fills the gaps.
-  let alpha = saturate(pane.opacity * cover / max(abs(seen_from), 0.35));
+  let band = pane.crept.w;
+  var ring = 0.0;
+  if band > 0.0 {
+    ring = smoothstep(1.0 - band - 0.01, 1.0 - band, radius) * smoothstep(0.995, 0.985, radius);
+  }
+  // Painted tips stay bright enough to draw a ring.
+  let alpha = min(pane.opacity * cover * (1.0 + 0.8 * ring) / max(abs(seen_from), 0.25), 0.92);
 
   let r_ = normalize(dpdx(in.world) * dpdy(in.uv).y - dpdy(in.world) * dpdx(in.uv).y);
   let outward = normalize(r_ - forward * dot(r_, forward)) * sign(dpdx(in.uv).x * dpdy(in.uv).y - dpdy(in.uv).x * dpdx(in.uv).y);
@@ -310,12 +317,7 @@ fn fs_blades(in: Seen) -> @location(0) vec4f {
   if dot(n, v) < 0.0 {
     n = -n;
   }
-  var base = pane.color;
-  let band = pane.crept.w;
-  if band > 0.0 {
-    let ring = smoothstep(1.0 - band - 0.01, 1.0 - band, radius) * smoothstep(0.995, 0.985, radius);
-    base = mix(base, pane.crept.xyz, ring);
-  }
+  let base = mix(pane.color, pane.crept.xyz, ring);
   var color = base * open_light(in.world, n);
   color += 0.04 * sky_radiance(reflect(-v, n), 0.35);
   if day.sun_on > 0.0 {

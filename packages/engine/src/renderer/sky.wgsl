@@ -473,8 +473,8 @@ fn land_clouds(@builtin(global_invocation_id) id: vec3u) {
 
 // Under a closed layer the air is grey: only what came through the clouds lights it.
 fn overcast(color: vec3f) -> vec3f {
-  let grey = dot(color, vec3f(0.2126, 0.7152, 0.0722)) * vec3f(0.5, 0.52, 0.55);
-  return mix(color, grey, 0.92 * params.sheet);
+  let grey = dot(color, vec3f(0.2126, 0.7152, 0.0722)) * vec3f(0.53, 0.53, 0.54);
+  return mix(color, grey, 0.97 * params.sheet);
 }
 
 // ---- the cube ----

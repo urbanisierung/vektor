@@ -45,7 +45,8 @@ fn main() {
     goal = select(clamp(pow(DAY_KEY / max(average, 1e-5), DAY_STRENGTH), DAY_RANGE.x, DAY_RANGE.y), goal, day.night > 0.0);
     if day.air_on > 0.0 {
       // Looking from a dark street up into the sky must not pump, and night falls slowly.
-      let by_day = clamp(pow(FLIGHT_KEY / max(average, 1e-5), FLIGHT_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
+      // Snow is meant to look white.
+      let by_day = clamp(pow(FLIGHT_KEY * (1.0 + 2.0 * day.lying) / max(average, 1e-5), FLIGHT_STRENGTH), DAY_RANGE.x, DAY_RANGE.y);
       let by_night = clamp(pow(NIGHT_KEY / max(average, 1e-5), FLIGHT_STRENGTH), NIGHT_RANGE.x, NIGHT_RANGE.y);
       goal = mix(by_day, by_night, day.night);
     }

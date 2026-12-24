@@ -23,6 +23,8 @@ export interface Craft {
   heading: number;
   /** Above the ground or the water. */
   height: number;
+  /** What lies below, see `Area` in packages/newyork. */
+  surface: number;
   /** -1..1: right wing down, nose up, nose right. */
   roll: number;
   pull: number;
@@ -71,6 +73,7 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
     bank: 0,
     heading: 0,
     height: 0,
+    surface: 0,
     roll: 0,
     pull: 0,
     rudder: 0,
@@ -96,6 +99,7 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
       craft.kind = words[World.aircraft]!;
       craft.ended = words[World.ended]!;
       craft.flags = words[World.flags]!;
+      craft.surface = words[World.surface]!;
       for (let c = 0; c < 3; c++) {
         position[c] = floats[Plane.pos + c]!;
         velocity[c] = floats[Plane.vel + c]!;
