@@ -6,7 +6,7 @@ use crate::command::{Command, Fault};
 use crate::maths::V2;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 703;
+pub const ABI: u32 = 705;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
 pub const STATS: usize = 19;
 
@@ -44,6 +44,9 @@ pub const PLOT_WORDS: usize = 4;
 ///   highway outside the part to build on, from the rim inwards, then each; the same for the railway; `Place::horizon`, `snow`.
 /// 13 the box in which the land has changed since its version was `a`: least x, z, greatest x, z. Nothing: it has not.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
+/// 6 traffic of all roads, see `Traffic::words`; with `a` = 1 + a road who drives there, see `Traffic::who`; with `a` = 0xffffffff the
+///   habits of all: minutes to work, percent of trips by bus and tram, percent by car.
+/// 8 lines of buses and trams, see `Transit::words`.
 /// 10 how the scenario stands, see `scenario::words`; with `a` = 1 + a number what that scenario has, see `scenario::kit`.
 pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
     out.clear();
@@ -85,6 +88,10 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 out.push(crate::maths::atan2(p.back.z, p.back.x).to_bits());
             }
         }
+        6 if a == u32::MAX => out.extend(city.state.traffic.habits().map(f32::to_bits)),
+        6 if a > 0 => city.state.traffic.who(&city.state.roads, a - 1, out),
+        6 => city.state.traffic.words(&city.state.roads, out),
+        8 => city.state.transit.words(&city.state.roads, out),
         10 if a > 0 => crate::scenario::kit(a - 1, out),
         10 => crate::scenario::words(city, out),
         12 => {
