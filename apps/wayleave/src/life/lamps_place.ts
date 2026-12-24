@@ -46,8 +46,10 @@ const hash = (a: number, b: number): number => {
 const cellOf = (x: number, z: number): number =>
   (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512;
 
-interface Segment {
+export interface Segment {
   road: number;
+  /** `RoadKind`. */
+  kind: number;
   ax: number;
   az: number;
   bx: number;
@@ -58,14 +60,14 @@ interface Segment {
   by: number;
 }
 
-/** The roads as straight pieces, about 12 m long as `city/tile.ts` cuts them. */
-function piecesOf(words: Uint32Array): Segment[][] {
+/** The roads as straight pieces, about 12 m long as `city/tile.ts` cuts them; finer round a roundabout. */
+export function piecesOf(words: Uint32Array): Segment[][] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
   const roads: Segment[][] = [];
   for (let at = 0; at < words.length; at += LaidRoad.words) {
     const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
-    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 12));
     const look = words[at + LaidRoad.look]!;
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / (look >>> 24 ? 3 : 12)));
     const half = ROAD_WIDTHS[look & 0xff]! / 2;
     const form = (look >> 8) & 0xff;
     const h = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
@@ -82,32 +84,18 @@ function piecesOf(words: Uint32Array): Segment[][] {
       const x = s * s * c[0]! + 2 * s * t * c[2]! + t * t * c[4]!;
       const z = s * s * c[1]! + 2 * s * t * c[3]! + t * t * c[5]!;
       const y = high(t, s);
-      list.push({ road: at, ax: px, az: pz, bx: x, bz: z, half, ay: py, by: y });
+      list.push({ road: at, kind: look & 0xff, ax: px, az: pz, bx: x, bz: z, half, ay: py, by: y });
       [px, pz, py] = [x, z, y];
     }
   }
   return roads;
 }
 
-/** Whether a place is on the carriageway of another road, or too near its kerb. */
-function onRoad(near: Segment[] | undefined, road: number, x: number, z: number): boolean {
-  if (!near) return false;
-  for (const s of near) {
-    if (s.road === road || s.ay > 0) continue;
-    const dx = s.bx - s.ax;
-    const dz = s.bz - s.az;
-    const t = Math.min(
-      1,
-      Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)),
-    );
-    if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.half + 0.5) return true;
-  }
-  return false;
-}
-
-/** `words`: a copy of `city.laid().roads`. `height`: of the ground. */
-export function placeLamps(words: Uint32Array, height: (x: number, z: number) => number): Lamp[] {
-  const roads = piecesOf(words);
+/**
+ * The carriageways, to ask whether a place is on one or nearer to its kerb than `margin`. `road`: one that does not
+ * count, by where it begins in `words`; `passes`: pieces that do not.
+ */
+export function carriageways(roads: readonly Segment[][]) {
   const near = new Map<number, Segment[]>();
   for (const list of roads) {
     for (const s of list) {
@@ -123,6 +111,31 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
         }
     }
   }
+  return (
+    x: number,
+    z: number,
+    road = -1,
+    margin = 0.5,
+    passes?: (s: Segment) => boolean,
+  ): boolean => {
+    for (const s of near.get(cellOf(x, z)) ?? []) {
+      if (s.road === road || s.ay > 0 || passes?.(s)) continue;
+      const dx = s.bx - s.ax;
+      const dz = s.bz - s.az;
+      const t = Math.min(
+        1,
+        Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)),
+      );
+      if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.half + margin) return true;
+    }
+    return false;
+  };
+}
+
+/** `words`: a copy of `city.laid().roads`. `height`: of the ground. */
+export function placeLamps(words: Uint32Array, height: (x: number, z: number) => number): Lamp[] {
+  const roads = piecesOf(words);
+  const onRoad = carriageways(roads);
 
   const lamps: Lamp[] = [];
   const stood = new Map<number, Lamp[]>();
@@ -159,7 +172,7 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
           const x = s.ax + dx * t + ox * out;
           const z = s.az + dz * t + oz * out;
           // What passes under a bridge is not in its way.
-          if (!bridge && onRoad(near.get(cellOf(x, z)), s.road, x, z)) continue;
+          if (!bridge && onRoad(x, z, s.road)) continue;
           if (crowded(x, z)) continue;
           const y = bridge ? s.ay + ((s.by - s.ay) * t) / length : Math.max(height(x, z), 0.4);
           const lamp: Lamp = {
@@ -187,8 +200,8 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
   return lamps;
 }
 
-const srgb = (r: number, g: number, b: number) => (r | (g << 8) | (b << 16)) >>> 0;
-const look = (rough: number, metal: number, glow: number) =>
+export const srgb = (r: number, g: number, b: number) => (r | (g << 8) | (b << 16)) >>> 0;
+export const finish = (rough: number, metal: number, glow: number) =>
   (rough | (metal << 8) | (glow << 16)) >>> 0;
 
 /** Post, arm and head, at scale 1: the foot at the origin, the arm towards +x. */
@@ -196,7 +209,7 @@ export function postMesh() {
   const values: number[] = [];
   const words: [number, number][] = [];
   const indices: number[] = [];
-  const box = (min: number[], max: number[], colour: number, finish: number) => {
+  const box = (min: number[], max: number[], colour: number, shine: number) => {
     for (let axis = 0; axis < 3; axis++)
       for (const side of [0, 1]) {
         const u = (axis + 1) % 3;
@@ -216,13 +229,13 @@ export function postMesh() {
           const n = [0, 0, 0];
           n[axis] = side ? 1 : -1;
           values.push(...p, ...n, 0, 0);
-          words.push([colour, finish]);
+          words.push([colour, shine]);
         }
         indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
       }
   };
   const iron = srgb(62, 68, 72);
-  const paint = look(140, 120, 0);
+  const paint = finish(140, 120, 0);
   box([-0.11, 0, -0.11], [0.11, 7.9, 0.11], iron, paint);
   box([0.11, 7.78, -0.06], [HEAD_OUT, 7.9, 0.06], iron, paint);
   box([HEAD_OUT - 0.4, 7.72, -0.2], [HEAD_OUT + 0.4, 7.92, 0.2], iron, paint);
@@ -230,7 +243,7 @@ export function postMesh() {
     [HEAD_OUT - 0.32, 7.64, -0.15],
     [HEAD_OUT + 0.32, 7.72, 0.15],
     srgb(255, 214, 150),
-    look(90, 0, 255),
+    finish(90, 0, 255),
   );
   const vertices = new Float32Array(values);
   const bits = new Uint32Array(vertices.buffer);
