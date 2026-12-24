@@ -23,6 +23,8 @@ pub struct Choice {
     /// For whom the pass is.
     pub mate: Option<u8>,
     pub dbg: [f32; 4],
+    pub tops: [f32; 6],
+    pub sures: [f32; 6],
 }
 
 /// `at`: where the ball will be played from. `first`: it is still on its way to `me`.
@@ -46,11 +48,11 @@ pub fn decide(
     // Bad judges are off by more.
     let blur = level.blur * (1.5 - skills[skill::VISION]);
     let mut other = *dice;
-    let mut noise = move || other.roll() * blur;
+    let mut noise = move || other.roll() * blur * sight::k(7);
     let _ = dice.roll();
 
     // Losing it here gives them this.
-    let lose = |place: Vec3| sight::k(0) + 0.9 * worth(world, 1 - team, place);
+    let lose = |place: Vec3| sight::k(0) + sight::k(38) * worth(world, 1 - team, place);
     let patience = 0.5 + plans[plan::DIRECT];
     let range = flat(goal - from).length();
     let own_end = from.x * side < -HALF_LENGTH + 24.0;
@@ -61,17 +63,20 @@ pub fn decide(
     // Running on, or standing.
     let mut best = f32::MIN;
     let mut choice = Choice::default();
+    let mut tops = [-9.0_f32; 6];
+    let mut sures = [0.0_f32; 6];
     let ahead = flat(goal - from).normalize_or(Vec3::X * side);
     let old = world.minds.men[me].choice.go;
     let now = p.vel.normalize_or(along(p.yaw));
-    for k in 0..9_usize {
+    for k in 0..17_usize {
+        let long = k > 8;
         let (way, far) = if k == 8 {
             (Vec3::ZERO, 0.0)
         } else {
             let turn = k as f32 * core::f32::consts::FRAC_PI_4;
             let (s, c) = (sin(turn), cos(turn));
             let way = Vec3::new(ahead.x * c - ahead.z * s, 0.0, ahead.x * s + ahead.z * c);
-            (way, sight::k(24))
+            (way, if long { 9.0 } else { sight::k(24) })
         };
         let to = from + way * far;
         if to.x.abs() > HALF_LENGTH - 1.0 || to.z.abs() > HALF_WIDTH - 0.8 {
@@ -81,16 +86,21 @@ pub fn decide(
         let theirs = sight::first_of(world, 1 - team, to, 99);
         let good = 0.35 * (skills[skill::DRIBBLING] - 0.6);
         let sure = 1.0 / (1.0 + exp(-(theirs - time + sight::k(17) + good) / sight::k(16)));
+        // It has to go well for longer than this one step.
+        let sure = netplay::glam::FloatExt::lerp(sure, sure * sure * sure, sight::k(28));
         // Whoever stands with it gets nowhere.
         let still = if far == 0.0 { 0.75 } else { 1.0 };
         let mut value =
-            sure * (sight::k(0) + worth(world, team, from + way * (far * sight::k(27))) * still) - (1.0 - sure) * lose(to);
+            sure * (sight::k(0) + worth(world, team, from + way * (if long { far } else { far * sight::k(27) })) * still) - (1.0 - sure) * lose(to);
         // Dribbling is not the game: passing is.
         value -= sight::k(18) + sight::k(11) * slow;
         value -= sight::k(26) * ((from.x - to.x) * side).max(0.0);
         // On the way that was chosen, unless there is a better one.
         value += 0.004 * way.dot(old);
         value += noise() * 0.6;
+        if value > tops[0] {
+            (tops[0], sures[0]) = (value, sure);
+        }
         if value > best {
             best = value;
             let open = sight::first_of(world, 1 - team, from + way * 7.0, 99) > 1.0;
@@ -117,6 +127,7 @@ pub fn decide(
         xg *= 0.7;
     }
     let shot = xg + noise();
+    (tops[1], sures[1]) = (shot, xg);
     if range < 32.0 && shot > (level.greedy * sight::k(5)).max(best * sight::k(6)) {
         best = shot;
         choice = Choice {
@@ -141,7 +152,7 @@ pub fn decide(
         }
         // Seen a little wrong: that is where offsides come from.
         let seen = noise() * 34.0;
-        if q.pos.x * side > line + 0.1 + seen && !world.referee.clean {
+        if (q.pos.x + q.vel.x * sight::k(39)) * side > line + 0.1 + seen && !world.referee.clean {
             continue;
         }
         let run = world.minds.men[j].task == Task::Run;
@@ -182,7 +193,9 @@ pub fn decide(
                     * far
                     * (1.0 + pressed)
                     * if high { 2.5 } else { 1.0 };
-            let sure = way.sure
+            // The reckoning is too careful, as matches show.
+            let bold = if lofted { 1.0 } else { sight::k(37) };
+            let sure = netplay::glam::FloatExt::lerp(way.sure, crate::maths::sqrt(way.sure), 2.0 - 2.0 * bold)
                 * if lofted && !crosses { sight::k(9) } else { 1.0 }
                 * hits.max(0.1)
                 * if first { sight::k(8) * AT_ONCE } else { 1.0 };
@@ -201,6 +214,9 @@ pub fn decide(
                 value -= 0.0012; // not back and forth
             }
             value += noise();
+            if value > tops[2 + kind] {
+                (tops[2 + kind], sures[2 + kind]) = (value, sure);
+            }
             if value > best {
                 best = value;
                 choice = Choice {
@@ -253,6 +269,7 @@ pub fn decide(
             choice.make = Make::Trick { which, to };
         }
     }
+    (choice.tops, choice.sures) = (tops, sures);
     choice
 }
 

@@ -198,12 +198,17 @@ fn follow(world: &mut World) {
     }
     let path = world.minds.path;
     let mut found = [(9.0_f32, NOBODY, Vec3::ZERO); 2];
+    let mut real = [9.0_f32; 2];
     let mut second = [(99.0_f32, NOBODY); 2];
     for team in 0..2 {
         let keeper = world.keeper(team);
         let old = usize::from(world.minds.teams[team].chaser);
         let meant = usize::from(world.minds.teams[team].mate);
-        for (i, p) in world.mates(team * 11).filter(|(i, _)| *i != keeper) {
+        // The one who has just passed it does not run after it: that is for the mate.
+        let passes = meant < PLAYERS && world.owner.is_none() && world.kicked < 100;
+        let passer = if passes { usize::from(world.minds.teams[team].from) } else { NOBODY };
+        let men = world.mates(team * 11);
+        for (i, p) in men.filter(|(i, _)| *i != keeper && *i != passer) {
             let start = flat(p.pos + p.vel * 0.22);
             let down = f32::from(p.fooled) * DT;
             let get = |k: usize| {
@@ -218,9 +223,10 @@ fn follow(world: &mut World) {
                 (time.max(STEPS as f32 * STEP as f32 * DT), last)
             });
             // Not a new one every moment; and for whom the pass is, goes.
-            let bonus = if i == old { 0.12 } else { 0.0 } + if i == meant { 0.2 } else { 0.0 };
+            let bonus = if i == old { 0.12 } else { 0.0 } + if passes && i == meant { 0.7 } else { 0.0 };
             if time - bonus < found[team].0 {
                 found[team] = (time - bonus, i, at);
+                real[team] = time;
             }
         }
         // The next one behind.
@@ -247,12 +253,13 @@ fn follow(world: &mut World) {
             } else {
                 -0.15
             };
-            usize::from(found[1].0 < found[0].0 - lead)
+            usize::from(real[1] < real[0] - lead)
         }
     };
     let tick = world.tick;
     for team in 0..2 {
-        let (when, who, at) = found[team];
+        let (_, who, at) = found[team];
+        let when = real[team];
         let other = found[1 - team].1;
         let mind = &mut world.minds.teams[team];
         if mind.has != (has == team) {

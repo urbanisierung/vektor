@@ -28,8 +28,9 @@ pub fn home(world: &World, me: usize) -> Vec3 {
     let mind = &world.minds.teams[team];
     let (x, z) = if mind.has {
         // Stretched: wide, and as deep as the other line allows.
-        let bottom = (bx - 23.0).clamp(-41.0, -3.0 + 8.0 * plans[plan::LINE]);
-        let top = (bx + 19.0)
+        let back = super::sight::k(34) + super::sight::k(35) * ((bx + 25.0) / 45.0).clamp(0.0, 1.0);
+        let bottom = (bx - back).clamp(-41.0, -3.0 + 8.0 * plans[plan::LINE]);
+        let top = (bx + super::sight::k(36))
             .max(bottom + 30.0)
             .min(world.offside_line(team).max(bx) - 0.6);
         let top = top.max(bottom + 14.0);
@@ -52,14 +53,14 @@ pub fn home(world: &World, me: usize) -> Vec3 {
         (bottom + up * (top - bottom), z)
     } else {
         // Close together, between the ball and the goal.
-        let hold = -25.0 + 21.0 * plans[plan::LINE];
-        let bottom = (bx - 11.0).min(hold).max(-46.0);
-        let deep = 25.0 + 5.0 * (1.0 - plans[plan::PRESSING]);
+        let hold = super::sight::k(30) + 21.0 * plans[plan::LINE];
+        let bottom = (bx - super::sight::k(29)).min(hold).max(-46.0);
+        let deep = super::sight::k(31) + 5.0 * (1.0 - plans[plan::PRESSING]);
         // Forwards stay up, so that there is somebody to play to.
-        let rest = if up > 0.9 { 5.0 } else { 0.0 };
+        let rest = if up > 0.9 { super::sight::k(32) } else { 0.0 };
         (
             bottom + up * deep + rest,
-            across * HALF_WIDTH * 0.6 + bz * 0.42,
+            across * HALF_WIDTH * super::sight::k(33) + bz * 0.42,
         )
     };
     on_pitch(Vec3::new(x * side, 0.0, z * side), 1.5)
