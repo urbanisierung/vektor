@@ -2,7 +2,7 @@
  * Bierstadt's valley as a place. The painting was cut into layers and folded into space (scripts/assets/diorama.py);
  * from the bench it looks like the painting, and from inside like the place it never was.
  */
-import type { MeshData } from "@vektor/engine";
+import { isLean, type MeshData } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
 import type { Block } from "../build/things";
 import type { Kit } from "../look/kit";
@@ -103,7 +103,7 @@ export async function buildValley(kit: Kit, room: number): Promise<void> {
       const image = await fetch(`./art/valley-${name}.avif`);
       if (!image.ok) throw new Error(`valley-${name}: ${image.status}`);
       let bitmap = await createImageBitmap(await image.blob());
-      if (engine.context.quality.tier === "low") {
+      if (isLean(engine.context.quality.tier)) {
         const whole = bitmap;
         bitmap = await createImageBitmap(whole, {
           resizeWidth: whole.width >> 1,

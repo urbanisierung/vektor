@@ -45,3 +45,6 @@ swap places in the floor's mirror, an effect of the software renderer.
 
 The whole visit by keys, all rooms, closer look, guide, hunt and hours, in four minutes without drawing: `... play`. Its way is `scripts/way.mjs`; the test
 `src/walk/way.test.ts` walks the same in a second.
+
+On phones (tier `phone`): two thumbs walk and look (`play/touch.ts`), buttons do the rest, two fingers go nearer to a work. `... touch [out/]` plays that on the emulated phone
+without drawing, about a minute.

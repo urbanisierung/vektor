@@ -13,6 +13,14 @@ export interface Session {
   /** Shows the greeting and the prompt: the first time, and when the machine has started anew. */
   start(): void;
   readonly busy: boolean;
+  /** The line being typed, and whether Ctrl-R searches. */
+  readonly line: { readonly text: string; readonly cursor: number; readonly search: boolean };
+  /** What was typed before, the oldest first. */
+  readonly history: readonly string[];
+  /** Writes the line, as a text field does. */
+  edit(text: string, cursor: number): void;
+  /** Called after every change of the line and of `busy`. */
+  onLine(listener: () => void): void;
 }
 
 /** More than this many completions are only counted. */
@@ -33,6 +41,10 @@ export function createSession(
   let tabbed = false;
   /** The output so far ends in the middle of a row. */
   let open = false;
+  const listeners: (() => void)[] = [];
+  const tell = (): void => {
+    for (const listener of listeners) listener();
+  };
 
   const occupied = (): boolean => running !== undefined || completing;
   const draw = (): void =>
@@ -64,6 +76,7 @@ export function createSession(
       if (open) screen.write("\r\n");
       draw();
       replay();
+      tell();
     }
   };
 
@@ -75,6 +88,8 @@ export function createSession(
       words = await terminal.complete(before);
     } finally {
       completing = false;
+      // A field has written another line meanwhile.
+      if (line.text.slice(0, line.cursor) !== before) words = [];
       const last = /\S*$/.exec(before)![0];
       const start = commonStart(words);
       if (words.length === 1) {
@@ -95,6 +110,7 @@ export function createSession(
       }
       tabbed = true;
       replay();
+      tell();
     }
   };
 
@@ -151,6 +167,19 @@ export function createSession(
     get busy() {
       return running !== undefined;
     },
+    get line() {
+      return { text: line.text, cursor: line.cursor, search: line.search !== null };
+    },
+    get history() {
+      return line.past;
+    },
+    edit(text, cursor) {
+      line.set(text, cursor);
+      tabbed = false;
+      if (!occupied()) draw();
+      tell();
+    },
+    onLine: (listener) => void listeners.push(listener),
     start() {
       line.reset();
       line.remember(terminal.history?.() ?? []);
@@ -159,9 +188,11 @@ export function createSession(
       const { motd } = terminal;
       if (motd) screen.write(`${motd.trimEnd().replaceAll(/\r?\n/g, "\r\n")}\r\n`);
       draw();
+      tell();
     },
     data(data) {
       for (const k of keysOf(data)) key(k);
+      tell();
     },
   };
 }

@@ -108,3 +108,10 @@ test("the projector follows the camera's roll", () => {
   expect(Math.round(p.x)).toBe(440);
   expect(Math.round(p.y)).toBe(400);
 });
+
+test("off-screen arrows keep above the thumbs on a touch screen", () => {
+  expect(text.clearOfThumbs(830, 300, 874, 352)).toBe(158);
+  expect(text.clearOfThumbs(44, 300, 874, 352)).toBe(158);
+  expect(text.clearOfThumbs(437, 308, 874, 352)).toBe(308);
+  expect(text.clearOfThumbs(830, 100, 874, 352)).toBe(100);
+});

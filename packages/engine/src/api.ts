@@ -1,6 +1,9 @@
 /** The contract between the engine, its features and the game. Change it only on the integration branch. */
 
-/** Interleaved vertices: position xyz, normal xyz, uv. Counter-clockwise front faces. */
+/**
+ * Interleaved vertices: position xyz, normal xyz, uv. Counter-clockwise front faces. The arrays are the engine's from
+ * `addMesh` on: do not change them.
+ */
 export interface MeshData {
   vertices: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
@@ -152,7 +155,7 @@ export interface BatchDesc {
   far?: number;
 }
 
-/** Far copies of a mesh as pictures that take light, for trees. */
+/** Far copies of a mesh as pictures that take light, for trees. On tier `phone` add them before the first frame. */
 export interface ImpostorDesc {
   /** Photographed together, from around and from up to 75 degrees above. */
   parts: readonly { mesh: MeshId; material: MaterialId }[];
@@ -293,6 +296,7 @@ export const CityWall = {
 } as const;
 /** The distances of all pieces are multiplied by this. */
 export const CITY_REACH: Readonly<Record<Tier, number>> = {
+  phone: 0.5,
   low: 0.6,
   medium: 0.8,
   high: 1,
@@ -692,7 +696,11 @@ export interface Air {
   glow: number;
 }
 
-export type Tier = "low" | "medium" | "high" | "ultra";
+/** `phone` is for phones and tablets: little memory first, then as good a picture as fits. */
+export type Tier = "phone" | "low" | "medium" | "high" | "ultra";
+
+/** Tiers that must save memory: small textures, no copies for looks alone. */
+export const isLean = (tier: Tier): tier is "phone" | "low" => tier === "phone" || tier === "low";
 
 export interface Quality {
   tier: Tier;
@@ -761,6 +769,8 @@ export interface Targets {
   readonly outputHeight: number;
   /** depth32float, reversed: 1 near, 0 infinitely far. */
   readonly depth: GPUTexture;
+  /** For passes after the opaque one that sample the depth they test. Tier `phone`: a copy of it, else `depth` itself. */
+  readonly sampledDepth: GPUTexture;
   /** rgba16float: world normal xyz, roughness. */
   readonly normal: GPUTexture;
   /** rg16float: current minus previous position in UV units, without jitter. */
@@ -843,6 +853,8 @@ export interface Engine {
   readonly beams: Beams;
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
+  /** Room for meshes that come and go. Before the first frame it costs only its own bytes, later the buffer is copied. */
+  reserveMeshes(bytes: number): void;
   addMaterial(material: Material): MaterialId;
   /** For `Material.picture`. Empty until the first `update`. */
   createPicture(width: number, height: number): Picture;
@@ -850,6 +862,10 @@ export interface Engine {
   setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
+  /** Gone for good, not only hidden. Not for a material with a picture. */
+  removeBatch(batch: Batch): void;
+  /** Gives the room of a mesh to those added later. Remove its batches first; an impostor or a skin must not use it. */
+  removeMesh(mesh: MeshId): void;
   /** Needs about 6 MB of GPU memory per call on high and ultra, 1.4 MB below. */
   addImpostor(desc: ImpostorDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;
@@ -892,6 +908,8 @@ export interface Engine {
    * same `skin` it also shares the bent vertices: another material over the same shape.
    */
   addCharacter(skin: SkinId, material: MaterialId, like?: Character): Character;
+  /** With all its characters. Their memory goes to what comes next. */
+  removeSkin(skin: SkinId): void;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */

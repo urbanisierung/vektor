@@ -176,6 +176,7 @@ function dot(m: Float32Array, a: number, b: number): number {
 }
 
 interface Skin {
+  vertices: number;
   mesh: ReturnType<Scene["addMesh"]>;
   bones: number;
   skinAt: number;
@@ -209,8 +210,9 @@ interface Rig {
 
 export function createSkin(ctx: EngineContext, scene: Scene) {
   const { device } = ctx;
-  const skins: Skin[] = [];
+  const skins: (Skin | undefined)[] = [];
   const rigs: Rig[] = [];
+  const spare: Transforms[] = []; // of rigs that are gone
   const owners = new Map<Character, { rig: Rig; body: Body }>();
   let characters = 0;
   let bodyCount = 0;
@@ -361,7 +363,7 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
     const made = new Float32Array(bones * 16);
     for (let i = 0; i < made.length; i += 16)
       made[i] = made[i + 5] = made[i + 10] = made[i + 15] = 1;
-    const transforms = scene.createTransforms(1);
+    const transforms = spare.pop() ?? scene.createTransforms(1);
     const root = made.slice(0, 16);
     // Twice, so that it does not count as part of the static scene.
     transforms.write(root);
@@ -386,17 +388,17 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
       if (joints.length !== vertices * 4 || weights.length !== vertices * 4)
         throw new RangeError("a skin needs four joints and weights per vertex");
       gpu ??= createPipeline();
-      const id = scene.addMesh(mesh);
+      const id = scene.addMesh(mesh, true);
       // Per vertex: a word of joints, then a word of weights.
       const packed = new Uint8Array(vertices * 8);
       for (let i = 0; i < vertices; i++) {
         packed.set(joints.subarray(i * 4, i * 4 + 4), i * 8);
         packed.set(weights.subarray(i * 4, i * 4 + 4), i * 8 + 4);
       }
-      const skinAt = scene.geometry.allocWords(vertices * 2);
-      device.queue.writeBuffer(scene.geometry.geometry, skinAt * 4, packed);
+      const skinAt = scene.geometry.allocMesh(vertices * 2);
+      scene.geometry.writeWords(skinAt, packed);
       const spheres = boneSpheres(mesh.vertices, joints, weights, bones);
-      skins.push({ mesh: id, bones, skinAt, spheres });
+      skins.push({ vertices, mesh: id, bones, skinAt, spheres });
       return (skins.length - 1) as SkinId;
     },
     addCharacter(id: SkinId, material: MaterialId, like?: Character): Character {
@@ -420,6 +422,29 @@ export function createSkin(ctx: EngineContext, scene: Scene) {
       owners.set(character, { rig, body });
       characters++;
       return character;
+    },
+    removeSkin(id: SkinId): void {
+      const skin = skins[id];
+      if (!skin) throw new RangeError("unknown skin");
+      for (let r = rigs.length - 1; r >= 0; r--) {
+        const rig = rigs[r]!;
+        const at = rig.bodies.findIndex((b) => b.skin === skin);
+        if (at < 0) continue;
+        const [body] = rig.bodies.splice(at, 1);
+        for (const { character, batch } of body!.users) {
+          scene.removeBatch(batch);
+          owners.delete(character);
+        }
+        scene.geometry.removeSkinnedCopy(body!.copy);
+        bodyCount--;
+        if (rig.bodies.length > 0) continue;
+        rigs.splice(r, 1);
+        spare.push(rig.transforms);
+        boneCount -= skin.bones;
+      }
+      scene.geometry.freeMesh(skin.skinAt, skin.vertices * 2);
+      scene.removeMesh(skin.mesh);
+      skins[id] = undefined;
     },
     /** Once per frame, before the scene uploads and culls. */
     update(at: Pick<Frame, "encoder" | "timestamps">): void {

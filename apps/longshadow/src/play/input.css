@@ -1,121 +1,89 @@
-.touchpad {
-  position: fixed;
-  inset: 0;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  pointer-events: none;
+/* Longshadow's places on the shared pad. Offsets from the lower right corner: three columns by the
+   right thumb, jump under it, so that the embers and the prompt stay free on a 667px screen. */
+.pad .pad-hold.jump {
+  --x: 12px;
+  --y: 16px;
+  width: 72px;
+  height: 72px;
 }
-.touchpad[hidden] {
-  display: none;
+.pad .pad-hold.strike {
+  --x: 92px;
+  --y: 16px;
 }
-.touchpad > * {
+.pad .pad-hold.sprint {
+  --x: 156px;
+  --y: 16px;
+}
+.pad .pad-hold.use {
+  --x: 20px;
+  --y: 96px;
+}
+.pad .pad-hold.dodge {
+  --x: 92px;
+  --y: 96px;
+}
+.pad .pad-hold.guard {
+  --x: 156px;
+  --y: 96px;
+}
+.pad .pad-hold.lock {
+  --x: 156px;
+  --y: 160px;
+}
+/* The small ones. */
+.pad .pad-hold.parasol,
+.pad .pad-hold.lamp {
+  width: 52px;
+  height: 52px;
+}
+.pad .pad-hold.parasol {
+  --x: 22px;
+  --y: 164px;
+}
+.pad .pad-hold.lamp {
+  --x: 92px;
+  --y: 164px;
+}
+/* In the air: large and in jump's reach. */
+.pad .pad-hold.parasol.large {
+  --x: 12px;
+  --y: 96px;
+  width: 72px;
+  height: 72px;
+}
+/* Sprint that a tap has left on. */
+.pad .pad-hold.latched {
+  background: var(--pad-down, rgb(255 255 255 / 35%));
+}
+.pad-hour {
   position: absolute;
-  touch-action: none;
+  right: calc(var(--pad-right) + 24px);
+  bottom: calc(var(--pad-bottom) + 224px);
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--pad-ink, #fff) 55%, transparent);
+  border-radius: 50%;
+  background: var(--pad-plate, rgb(0 0 0 / 40%));
+  color: inherit;
+  font:
+    600 12px system-ui,
+    sans-serif;
   pointer-events: auto;
+  touch-action: none;
 }
-.touchpad :is(.move, .look) {
-  top: 0;
-  bottom: 0;
-  width: 50%;
+.pad-hour.down {
+  background: var(--pad-down, rgb(255 255 255 / 35%));
 }
-.touchpad .move {
-  left: 0;
-}
-.touchpad .look {
-  right: 0;
-}
-.touchpad :is(.move, .look) > span {
+.pad-catch {
   position: absolute;
-  bottom: max(8px, env(safe-area-inset-bottom));
-  left: 50%;
-  color: #fff8;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
 }
-.touchpad .move i {
-  position: absolute;
-  left: 40%;
-  top: 70%;
-  width: 104px;
-  height: 104px;
-  margin: -52px;
-  border: 1px solid #fff8;
-  border-radius: 50%;
-}
-.touchpad .move:not(.down) i {
-  opacity: 0.4;
-}
-.touchpad .move b {
-  position: absolute;
-  inset: 30px;
-  border-radius: 50%;
-  background: #fff8;
-}
-.touchpad .move:not(.down) b {
-  translate: none !important;
-}
-.touchpad button {
-  width: 64px;
-  height: 64px;
-  border: 1px solid #fff8;
-  border-radius: 50%;
-  background: #0006;
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-}
-.touchpad button.down {
-  background: #fff5;
-}
-.touchpad .jump {
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(24px + env(safe-area-inset-bottom));
-}
-.touchpad .strike {
-  right: calc(92px + env(safe-area-inset-right));
-  bottom: calc(24px + env(safe-area-inset-bottom));
-}
-.touchpad .use {
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(100px + env(safe-area-inset-bottom));
-}
-.touchpad .lamp {
-  right: calc(92px + env(safe-area-inset-right));
-  bottom: calc(100px + env(safe-area-inset-bottom));
-}
-.touchpad .parasol {
-  right: calc(168px + env(safe-area-inset-right));
-  bottom: calc(24px + env(safe-area-inset-bottom));
-}
-.touchpad .hour {
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(176px + env(safe-area-inset-bottom));
-}
-.touchpad .dodge {
-  right: calc(92px + env(safe-area-inset-right));
-  bottom: calc(176px + env(safe-area-inset-bottom));
-}
-.touchpad .sprint {
-  right: calc(168px + env(safe-area-inset-right));
-  bottom: calc(100px + env(safe-area-inset-bottom));
-}
-.touchpad .guard {
-  right: calc(168px + env(safe-area-inset-right));
-  bottom: calc(176px + env(safe-area-inset-bottom));
-}
-.touchpad .lock {
-  right: calc(244px + env(safe-area-inset-right));
-  bottom: calc(24px + env(safe-area-inset-bottom));
-}
-.touchpad :is(.pause, .map) {
-  top: calc(8px + env(safe-area-inset-top));
-  width: 56px;
-  height: 40px;
-  border-radius: 8px;
-}
-.touchpad .pause {
-  right: calc(8px + env(safe-area-inset-right));
-}
-.touchpad .map {
-  right: calc(72px + env(safe-area-inset-right));
+/* Under a talk the screen belongs to it; menus and the map have their own buttons. */
+.pad.talking :is(.pad-move, .pad-look),
+#hud.in-menu .pad {
+  display: none;
 }

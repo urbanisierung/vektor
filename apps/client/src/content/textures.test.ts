@@ -20,53 +20,87 @@ describe("textures.wgsl", () => {
   });
 });
 
+const passing = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} };
+
+/** A GPU that only notes what is made and copied. */
+function fakeGpu(features: readonly string[] = []) {
+  vi.stubGlobal("GPUTextureUsage", {
+    COPY_SRC: 1,
+    COPY_DST: 2,
+    TEXTURE_BINDING: 4,
+    STORAGE_BINDING: 8,
+  });
+  vi.stubGlobal("GPUBufferUsage", { COPY_SRC: 1, COPY_DST: 2, UNIFORM: 4, STORAGE: 8 });
+  const made: GPUTextureDescriptor[] = [];
+  const copied: number[] = [];
+  const packed: number[] = [];
+  const gpu = { made, copied, packed, submits: 0 };
+  const device = {
+    features: new Set(features),
+    createShaderModule: () => ({}),
+    createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createBindGroup: () => ({}),
+    createBuffer: () => ({ destroy() {} }),
+    createTexture(desc: GPUTextureDescriptor) {
+      made.push(desc);
+      const [width, height, depthOrArrayLayers] = desc.size as number[];
+      const { mipLevelCount } = desc;
+      return {
+        width,
+        height,
+        depthOrArrayLayers,
+        mipLevelCount,
+        createView: () => ({}),
+        destroy() {},
+      };
+    },
+    createCommandEncoder: () => ({
+      beginComputePass: () => passing,
+      copyTextureToTexture(from: GPUTexelCopyTextureInfo) {
+        copied.push(from.mipLevel ?? 0);
+      },
+      copyBufferToTexture(_: GPUTexelCopyBufferInfo, to: GPUTexelCopyTextureInfo) {
+        packed.push(to.mipLevel ?? 0);
+      },
+      finish: () => ({}),
+    }),
+    queue: { submit: () => void gpu.submits++, writeBuffer() {} },
+  } as unknown as GPUDevice;
+  return { gpu, device };
+}
+
+const out = (made: readonly GPUTextureDescriptor[]) =>
+  made.filter((d) => d.label?.startsWith("surface textures: "));
+
 describe("createSurfaceTextures", () => {
   it("makes two mipped arrays with one submit and little CPU time", () => {
-    vi.stubGlobal("GPUTextureUsage", {
-      COPY_SRC: 1,
-      COPY_DST: 2,
-      TEXTURE_BINDING: 4,
-      STORAGE_BINDING: 8,
-    });
-    const made: GPUTextureDescriptor[] = [];
-    let submits = 0;
-    const copied: number[] = [];
-    const pass = {
-      setPipeline() {},
-      setBindGroup() {},
-      dispatchWorkgroups() {},
-      end() {},
-    };
-    const device = {
-      createShaderModule: () => ({}),
-      createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
-      createBindGroup: () => ({}),
-      createTexture(desc: GPUTextureDescriptor) {
-        made.push(desc);
-        return { createView: () => ({}), destroy() {} };
-      },
-      createCommandEncoder: () => ({
-        beginComputePass: () => pass,
-        copyTextureToTexture(from: GPUTexelCopyTextureInfo) {
-          copied.push(from.mipLevel ?? 0);
-        },
-        finish: () => ({}),
-      }),
-      queue: { submit: () => void submits++ },
-    } as unknown as GPUDevice;
+    const { gpu, device } = fakeGpu(["texture-compression-etc2"]);
 
     const start = performance.now();
     createSurfaceTextures(device);
     expect(performance.now() - start).toBeLessThan(30);
 
-    expect(submits).toBe(1);
-    const out = made.filter((d) => d.label?.startsWith("surface textures: "));
-    expect(out.map((d) => d.format)).toEqual(["rgba8unorm-srgb", "rgba8unorm"]);
-    for (const d of out) {
+    expect(gpu.submits).toBe(1);
+    expect(out(gpu.made).map((d) => d.format)).toEqual(["rgba8unorm-srgb", "rgba8unorm"]);
+    for (const d of out(gpu.made)) {
       expect(d.size).toEqual([1024, 1024, LAYERS]);
       expect(d.mipLevelCount).toBe(11);
     }
-    expect(copied).toEqual([...Array(11).keys()]);
+    expect(gpu.copied).toEqual([...Array(11).keys()]);
+    expect(gpu.packed).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+
+  it("packs the colours on a phone", () => {
+    const { gpu, device } = fakeGpu(["texture-compression-etc2"]);
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+
+    createSurfaceTextures(device, 512);
+
+    expect(out(gpu.made).map((d) => d.format)).toEqual(["etc2-rgba8unorm-srgb", "rgba8unorm"]);
+    expect(gpu.packed).toEqual([...Array(10).keys()]);
+    expect(gpu.copied).toEqual([]);
+    expect(gpu.submits).toBe(1);
     vi.unstubAllGlobals();
   });
 });

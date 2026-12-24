@@ -24,7 +24,7 @@ import uploadShader from "./picture_upload.wgsl?raw";
 
 const PAGE = 2048;
 /** With mips a page takes 21.3 MiB. */
-const PAGES: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3, ultra: 4 };
+const PAGES: Readonly<Record<Tier, number>> = { phone: 1, low: 1, medium: 2, high: 3, ultra: 4 };
 const CELL = 16;
 /** Texels around a picture that repeat its edge. */
 const GUTTER = 4;
@@ -35,6 +35,8 @@ const MAX_MATERIALS = 4096;
 /** Meshes up to this size are kept, because a picture may come later. */
 const MAX_TRIANGLES = 4096;
 const FORMAT = "rgba8unorm-srgb";
+/** Uploads wait for each other until they hold this many texels: hundreds of small submits hang some phones. */
+const MOST_WAITING = 1 << 22;
 /** Reflections and bounced light see a glowing picture as an even glow of this strength. */
 const EVEN_GLOW = 0.25;
 
@@ -78,10 +80,15 @@ interface Tracked {
   start(own: Transforms): void;
 }
 
+/** Triangles of a mesh that is still taken for a panel. */
+const PANEL = 200;
+
 export function createPictures(ctx: EngineContext, options: PictureOptions, pages?: number) {
   const { device } = ctx;
   const limit = Math.min(pages ?? PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
-  const meshes = new Map<MeshId, { data: MeshData; own?: MeshId }>();
+  /** `data` until it is in the buffer here. */
+  const meshes = new Map<MeshId, { data: MeshData | null; own?: MeshId }>();
+  const phone = ctx.quality.tier === "phone";
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */
   const materials = new Map<MaterialId, { own: MaterialId; picture: Owned | null }>();
@@ -89,7 +96,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
   let gpu: ReturnType<typeof createResources> | undefined;
 
   function createResources() {
-    const geometry = createGeometry(device);
+    const geometry = createGeometry(device, phone);
     const culler = createCuller(ctx, geometry);
     const list: DrawList = culler.createDrawList("pictures", { maxViews: 1 });
     const { FRAGMENT } = GPUShaderStage;
@@ -144,7 +151,6 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
       createPages,
       pages: createPages(1),
       rects: uniform("picture rectangles", MAX_MATERIALS * 16),
-      size: uniform("picture size", 16),
       sampler: device.createSampler({
         magFilter: "linear",
         minFilter: "linear",
@@ -162,10 +168,24 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
   }
   const resources = () => (gpu ??= createResources());
 
+  let uploads: GPUCommandEncoder | undefined;
+  let texels = 0; // that the textures in `used` hold
+  const used: (GPUTexture | GPUBuffer)[] = [];
+  /** Hands the uploads so far to the GPU. */
+  const flush = (): void => {
+    if (!uploads) return;
+    device.queue.submit([uploads.finish()]);
+    uploads = undefined;
+    texels = 0;
+    for (const u of used) u.destroy();
+    used.length = 0;
+  };
+
   /** Opens the pages that the atlas has begun to use. */
   const growPages = (g: NonNullable<typeof gpu>): void => {
     const had = g.pages.depthOrArrayLayers;
     if (g.atlas.pages <= had) return;
+    flush();
     const grown = g.createPages(g.atlas.pages);
     const encoder = device.createCommandEncoder();
     for (let mipLevel = 0; mipLevel < MIPS; mipLevel++) {
@@ -214,8 +234,13 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
       mipLevelCount: levels,
       usage: TEXTURE_BINDING | RENDER_ATTACHMENT | COPY_SRC,
     });
-    device.queue.writeBuffer(g.size, 0, new Float32Array([width, height, GUTTER << skip, 0]));
-    const encoder = device.createCommandEncoder({ label: "picture" });
+    const size = device.createBuffer({
+      label: "picture size",
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(size, 0, new Float32Array([width, height, GUTTER << skip, 0]));
+    const encoder = (uploads ??= device.createCommandEncoder({ label: "pictures" }));
     const level = (baseMipLevel: number): GPUTextureView =>
       scratch.createView({ baseMipLevel, mipLevelCount: 1 });
     for (let l = 0; l < levels; l++) {
@@ -230,7 +255,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
           layout: g.uploadLayout,
           entries: [
             { binding: 0, resource: l === 0 ? from.createView() : level(l - 1) },
-            { binding: 1, resource: { buffer: g.size } },
+            { binding: 1, resource: { buffer: size } },
           ],
         }),
       );
@@ -244,9 +269,9 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
         [rect.width >> l, rect.height >> l],
       );
     }
-    device.queue.submit([encoder.finish()]);
-    from.destroy();
-    scratch.destroy();
+    used.push(from, scratch, size);
+    texels += width * height + scratch.width * scratch.height * 1.4;
+    if (texels > MOST_WAITING) flush();
   };
 
   const groupOf = (g: NonNullable<typeof gpu>): GPUBindGroup =>
@@ -323,6 +348,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
     addMesh(id: MeshId, data: MeshData): void {
       if (data.indices.length <= MAX_TRIANGLES * 3) meshes.set(id, { data });
     },
+    removeMesh: (id: MeshId): void => void meshes.delete(id),
 
     addMaterial(id: MaterialId, m: Material): void {
       if (!m.picture) return;
@@ -367,12 +393,18 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
     /** Adds the picture's half of a batch, if its material has one. `batch` is the scene's. */
     addBatch(desc: BatchDesc, batch: Batch): Batch {
       const material = materials.get(desc.material);
-      if (!material) return batch;
+      if (!material) {
+        // Phones have no room for copies of what is no panel: such a mesh shows no picture later.
+        const plain = phone && meshes.get(desc.mesh);
+        if (plain && plain.data && plain.data.indices.length > PANEL * 3) meshes.delete(desc.mesh);
+        return batch;
+      }
       const mesh = meshes.get(desc.mesh);
       const matrices = tracked.get(desc.transforms);
       if (!mesh || !matrices) throw new RangeError("this mesh is too large for a picture");
       const g = resources();
-      mesh.own ??= g.geometry.addMesh(mesh.data);
+      mesh.own ??= g.geometry.addMesh(mesh.data!);
+      mesh.data = null;
       if (!matrices.own) {
         matrices.own = g.geometry.createTransforms(matrices.size);
         matrices.start(matrices.own);
@@ -406,6 +438,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
       eye: ArrayLike<number>,
       rooms: number,
     ): void {
+      flush();
       if (!gpu || gpu.batches === 0) return;
       gpu.geometry.update();
       gpu.list.setView(0, viewProj, eye, BatchFlag.visible, 0, true, rooms);
@@ -443,13 +476,13 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
     },
 
     destroy(): void {
+      flush();
       if (!gpu) return;
       gpu.geometry.destroy();
       gpu.list.destroy();
       gpu.mirrored?.list.destroy();
       gpu.pages.destroy();
       gpu.rects.destroy();
-      gpu.size.destroy();
     },
   };
 }

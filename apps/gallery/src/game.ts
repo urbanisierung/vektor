@@ -1,6 +1,6 @@
 /** Joins the house, the visitor and the screens. */
 import { createDevices, type Engine, LIGHT_FLOATS, LightKind } from "@vektor/engine";
-import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
+import { createLook, isPhone, type GameParts, type Session, type Sim } from "@vektor/shell";
 import { type Stop, stops } from "./art/hang";
 import { createGallery } from "./build/gallery";
 import type { Hour } from "./build/hours";
@@ -12,7 +12,7 @@ import { createHunt, DETAILS } from "./play/hunt";
 import { load, save } from "./play/settings";
 import { createSound, type Heard } from "./play/sound";
 import { createTouch } from "./play/touch";
-import { createUi } from "./play/ui";
+import { type Act, createUi } from "./play/ui";
 import { VIEWS } from "./views";
 import { deadzone, readControls } from "./walk/controls";
 import { createFeel } from "./walk/feel";
@@ -76,6 +76,7 @@ export async function create(
   const devices = createDevices();
   const sound = createSound();
   const touch = createTouch(root, canvas);
+  root.classList.toggle("by-touch", isPhone());
   const closer = createCloser();
   const hunt = createHunt(settings.found);
   const all: readonly Stop[] = stops();
@@ -120,7 +121,7 @@ export async function create(
     ui.label(null);
     guide.stop();
   };
-  const act = (what: "closer" | "guide" | "hunt" | "torch" | "menu" | "hour" | "back"): void => {
+  const act = (what: Act): void => {
     if (paused) return;
     if (ui.huntOpen && what !== "hunt" && what !== "back") return;
     switch (what) {

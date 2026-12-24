@@ -6,17 +6,17 @@ const RATIO = 6.4;
 
 export type Progress = (loaded: number, total: number) => void;
 
-/** Starts loading at once. After a failure the next command tries again. */
-export function lazily(load: () => Promise<Kubectl>): Kubectl {
+/** Loads at the first command or `warm`. After a failure the next command tries again. */
+export function lazily(load: () => Promise<Kubectl>): Kubectl & { warm(): void } {
   let loading: Promise<Kubectl> | undefined;
   const get = (): Promise<Kubectl> =>
     (loading ??= load().catch((error: unknown) => {
       loading = undefined;
       throw error;
     }));
-  // Whoever types a command is told, too.
-  get().catch((error: unknown) => console.warn("kubectl did not load:", error));
   return {
+    // Whoever types a command is told, too.
+    warm: () => void get().catch((error: unknown) => console.warn("kubectl did not load:", error)),
     async run(args, run) {
       const { signal } = run;
       const aborted = new Promise<null>((done) => {

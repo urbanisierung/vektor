@@ -179,3 +179,14 @@ test("digit keys are taken once", () => {
   h.read();
   expect(h.controls.takeHourKey()).toBe(-1);
 });
+
+test("toggled or not, the ring a finger opened closes when the finger's hour is let go", () => {
+  const h = setup();
+  h.settings.toggle.hour = true;
+  touch.hour = true;
+  h.read();
+  expect(h.controls.hourHeld).toBe(true);
+  touch.hour = false;
+  h.read();
+  expect(h.controls.hourHeld).toBe(false);
+});

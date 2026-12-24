@@ -38,7 +38,7 @@ export function parse(text: string | null): Settings {
   if (within(r["sensitivity"], 0.2, 3)) out.sensitivity = r["sensitivity"];
   if (typeof r["voice"] === "boolean") out.voice = r["voice"];
   if (typeof r["calm"] === "boolean") out.calm = r["calm"];
-  if (["auto", "low", "medium", "high", "ultra"].includes(r["tier"] as string))
+  if (["auto", "phone", "low", "medium", "high", "ultra"].includes(r["tier"] as string))
     out.tier = r["tier"] as Settings["tier"];
   if (Array.isArray(r["found"]))
     out.found = r["found"].filter((v): v is number => within(v, 0, 99));

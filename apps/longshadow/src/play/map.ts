@@ -3,6 +3,16 @@ import { Flag, Hour, STREAM_STRIDE, type Valley } from "@vektor/longshadow-wasm"
 import "./hud.css";
 import { HOUR_NAMES } from "./hud-state";
 import {
+  clampView,
+  createGestures,
+  mapLayout,
+  panView,
+  sheetPoint,
+  type View,
+  wheelFactor,
+  zoomView,
+} from "./map-view";
+import {
   addPin,
   COAST,
   contours,
@@ -33,8 +43,14 @@ export interface MapState {
 
 /** Shade cells asked of the sim per frame. */
 const RAYS = 2000;
-/** A pin this close to a click, in pixels of the page, is removed. */
+/** A pin this close to a click or a tap, in pixels of the page, is removed. */
 const NEAR = 14;
+const NEAR_FINGER = 22;
+/** No canvas is wider than this, in pixels. */
+const MOST = 2048;
+/** After the wheel rests this long, in milliseconds, the sheet is drawn sharp. */
+const REST = 150;
+const PAPER = "#e7dfc9";
 const PENCIL = "#3b3833";
 /** Her mother's faded brown, and Tam's blue-black. */
 const MOTHER = {
@@ -60,6 +76,10 @@ const segments = (c: CanvasRenderingContext2D, list: number[]) => {
   }
   c.stroke();
 };
+
+const coarse = (): boolean => matchMedia("(pointer: coarse)").matches;
+/** Two paddings of an element's style, together. */
+const inset = (a: string, b: string): number => (parseFloat(a) || 0) + (parseFloat(b) || 0);
 
 export function createMap(root: HTMLElement, valley: Valley) {
   const box = document.createElement("div");
@@ -89,6 +109,13 @@ export function createMap(root: HTMLElement, valley: Valley) {
   let frame = 0;
   let slot = 0;
   let pins: Pin[] = [];
+  let view: View = { zoom: 1, x: 0, z: 0 };
+  /** What the sheet was last drawn at: a gesture only stretches it. */
+  let sheetView = view;
+  /** Width of the canvas on the page. */
+  let css = 1;
+  let gestures = createGestures();
+  let resting = 0;
 
   const storageKey = () => `longshadow.pins.${slot}`;
   const visitedKey = () => `longshadow.visited.${slot}`;
@@ -114,9 +141,11 @@ export function createMap(root: HTMLElement, valley: Valley) {
   };
   load();
 
-  /** Metres of the valley on a context that is `size` pixels wide. */
-  const inMetres = (c: CanvasRenderingContext2D, size: number) =>
-    c.setTransform(size / extent, 0, 0, size / extent, size / 2, size / 2);
+  /** Metres of the valley on a context that is `size` pixels wide, as `of` looks at them. */
+  const inMetres = (c: CanvasRenderingContext2D, size: number, of: View) => {
+    const s = (size / extent) * of.zoom;
+    c.setTransform(s, 0, 0, s, size / 2 - of.x * s, size / 2 - of.z * s);
+  };
 
   /** The cells she has been in, as one rounded region. */
   const clipVisited = (c: CanvasRenderingContext2D) => {
@@ -186,16 +215,17 @@ export function createMap(root: HTMLElement, valley: Valley) {
     if (hatches.length === 0) hatches = hatching(valley.heights, valley.side, valley.spacing, 8);
     sheet.width = sheet.height = size;
     const c = sheet.getContext("2d")!;
-    c.fillStyle = "#e7dfc9";
+    c.fillStyle = PAPER;
     c.fillRect(0, 0, size, size);
     // The grain of the paper, the same every time.
     c.fillStyle = "rgb(90 75 50 / 9%)";
     for (let i = 0; i < size * 8; i++)
       c.fillRect((i * 7919.37) % size, (i * 104.729 * 1.618) % size, 1.5, 1.5);
 
-    const px = extent / size;
+    sheetView = view;
+    const px = extent / size / view.zoom;
     c.save();
-    inMetres(c, size);
+    inMetres(c, size, view);
     ink(c, MOTHER, px);
     clipVisited(c);
     // Redrawn a hair beside the old lines.
@@ -204,14 +234,14 @@ export function createMap(root: HTMLElement, valley: Valley) {
     c.restore();
 
     c.textAlign = "center";
-    c.font = `italic ${Math.round((size / 55) * text)}px Georgia, serif`;
+    const unit = size / css;
+    const small = coarse() ? 12 * unit : 0;
+    const letters = Math.round(Math.max(small, (size / 55) * text));
+    c.font = `italic ${letters}px Georgia, serif`;
+    const s = (size / extent) * view.zoom;
     for (const p of PLACES) {
       c.fillStyle = visitedAt(visited, p.x, p.z) ? TAM.line : MOTHER.line;
-      c.fillText(
-        p.name,
-        ((p.x + extent / 2) / extent) * size,
-        ((p.z + extent / 2) / extent) * size - size / 45,
-      );
+      c.fillText(p.name, (p.x - view.x) * s + size / 2, (p.z - view.z) * s + size / 2 - size / 45);
     }
   };
 
@@ -227,12 +257,25 @@ export function createMap(root: HTMLElement, valley: Valley) {
   const draw = () => {
     if (!state) return;
     const size = canvas.width;
-    const unit = size / Math.max(1, canvas.clientWidth);
+    const unit = size / css;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, size, size);
+    // While fingers move, the sheet as it was, stretched to where it now lies.
+    const k = view.zoom / sheetView.zoom;
+    const s = (size / extent) * view.zoom;
+    ctx.setTransform(
+      k,
+      0,
+      0,
+      k,
+      (size / 2) * (1 - k) + (sheetView.x - view.x) * s,
+      (size / 2) * (1 - k) + (sheetView.z - view.z) * s,
+    );
     ctx.drawImage(sheet, 0, 0);
-    inMetres(ctx, size);
+    inMetres(ctx, size, view);
     if (hour >= 0) ctx.drawImage(shadows, -extent / 2, -extent / 2, extent, extent);
-    const px = (extent / size) * unit;
+    const px = (extent / size / view.zoom) * unit;
     ctx.strokeStyle = PENCIL;
     ctx.lineWidth = 1.5 * px;
     for (const pin of pins) {
@@ -280,12 +323,19 @@ export function createMap(root: HTMLElement, valley: Valley) {
 
   const layout = () => {
     if (box.hidden || !state) return;
-    const css = Math.floor(Math.min(box.clientWidth * 0.94, box.clientHeight * 0.84));
-    const size = Math.max(1, Math.round(css * Math.min(2, devicePixelRatio)));
-    const text = Number(getComputedStyle(box).getPropertyValue("--text")) || 1;
+    const style = getComputedStyle(box);
+    const stands = mapLayout(
+      box.clientWidth - inset(style.paddingLeft, style.paddingRight),
+      box.clientHeight - inset(style.paddingTop, style.paddingBottom),
+      coarse(),
+    );
+    box.classList.toggle("side", stands.side);
+    css = Math.max(1, stands.css);
+    const size = Math.min(MOST, Math.max(1, Math.round(css * Math.min(2, devicePixelRatio))));
+    const text = Number(style.getPropertyValue("--text")) || 1;
     canvas.style.width = canvas.style.height = `${css}px`;
-    canvas.width = canvas.height = size;
-    const key = [size, text, walked].join();
+    if (canvas.width !== size) canvas.width = canvas.height = size;
+    const key = [size, text, walked, view.zoom, view.x, view.z].join();
     if (key !== drawn) {
       drawn = key;
       drawSheet(size, text);
@@ -294,15 +344,54 @@ export function createMap(root: HTMLElement, valley: Valley) {
   };
   addEventListener("resize", layout);
 
-  canvas.addEventListener("pointerdown", (e) => {
-    const perPixel = extent / canvas.clientWidth;
-    const x = e.offsetX * perPixel - extent / 2;
-    const z = e.offsetY * perPixel - extent / 2;
+  /** A click or a tap on a pixel of the canvas: a pin goes, or comes. */
+  const pin = (px: number, py: number, finger: boolean) => {
+    const { x, z } = sheetPoint(view, extent, css, px, py);
+    const perPixel = extent / css / view.zoom;
+    const near = (finger ? NEAR_FINGER : NEAR) * perPixel;
     // The head of a pin stands above its point.
-    pins = removePin(pins, x, z + 8 * perPixel, NEAR * perPixel) ?? addPin(pins, x, z);
+    pins = removePin(pins, x, z + 8 * perPixel, near) ?? addPin(pins, x, z);
     store();
     draw();
+  };
+
+  const where = (e: MouseEvent): [number, number] => {
+    const at = canvas.getBoundingClientRect();
+    return [e.clientX - at.left, e.clientY - at.top];
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    gestures.down(e.pointerId, ...where(e), e.timeStamp, e.pointerType !== "mouse");
   });
+  canvas.addEventListener("pointermove", (e) => {
+    const change = gestures.move(e.pointerId, ...where(e));
+    if (!change) return;
+    const moved = panView(view, extent, css, change.dx, change.dy);
+    view = zoomView(moved, extent, css, change.x, change.y, change.factor);
+    draw();
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    const tap = gestures.up(e.pointerId, e.timeStamp);
+    if (tap) pin(tap.x, tap.y, tap.touch);
+    else if (gestures.size === 0) layout();
+  });
+  canvas.addEventListener("pointercancel", (e) => {
+    gestures.cancel(e.pointerId);
+    layout();
+  });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      // Lines, as some mice count, are about 40 pixels.
+      const delta = e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+      view = zoomView(view, extent, css, ...where(e), wheelFactor(delta));
+      draw();
+      clearTimeout(resting);
+      resting = window.setTimeout(layout, REST);
+    },
+    { passive: false },
+  );
 
   const button = (label: string, press: () => void): HTMLButtonElement => {
     const b = document.createElement("button");
@@ -315,6 +404,8 @@ export function createMap(root: HTMLElement, valley: Valley) {
 
   const close = () => {
     cancelAnimationFrame(frame);
+    clearTimeout(resting);
+    gestures = createGestures();
     box.hidden = true;
   };
 
@@ -330,6 +421,8 @@ export function createMap(root: HTMLElement, valley: Valley) {
       button("Close", close);
       box.hidden = false;
       hour = -1;
+      // Whole, as it is taken out.
+      view = clampView({ zoom: 1, x: 0, z: 0 }, extent);
       layout();
       showHour(next.hour);
       bar.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();

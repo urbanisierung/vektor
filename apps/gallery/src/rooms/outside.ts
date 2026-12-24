@@ -1,4 +1,5 @@
 /** What one sees through the glass: a square, a garden, trees, the roofs from below nobody ever looks at. */
+import { isLean } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
 import { Mesher } from "@vektor/shell";
 import { Instances } from "../art/instances";
@@ -32,7 +33,11 @@ export function buildOutside(kit: Kit): void {
   for (const x of [-10.5, 10.5]) slab(m.stone, [x - 1.3, 0, 24], [x + 1.3, 0.45, 24.6], true);
   const leaves = new Instances(kit, leaf().build(), true);
   const rnd = random(11);
-  const foliage = (at: V3, size: V3, count: number, big = 1, hollow = 0.55): void => {
+  // On phones half as many leaves, each larger.
+  const lean = isLean(kit.engine.context.quality.tier);
+  const foliage = (at: V3, size: V3, many: number, wide = 1, hollow = 0.55): void => {
+    const count = lean ? many >> 1 : many;
+    const big = lean ? wide * 1.38 : wide;
     for (let i = 0; i < count; i++) {
       // Points near the surface of an ellipsoid, denser outside.
       const [a, b] = [rnd() * Math.PI * 2, Math.acos(2 * rnd() - 1)];
@@ -134,8 +139,8 @@ export function buildOutside(kit: Kit): void {
   ] as const) {
     slab(m.hedge, [a[0], -0.2, a[1]], [b[0], 1.55, b[1]]);
     const [w, d] = [b[0] - a[0], b[1] - a[1]];
-    for (let i = 0; i < 2600; i++) {
-      const s = 0.09 + rnd() * 0.07;
+    for (let i = 0; i < (lean ? 1300 : 2600); i++) {
+      const s = (0.09 + rnd() * 0.07) * (lean ? 1.38 : 1);
       const top = rnd() < 0.4;
       const y = rnd() * 6.28;
       const [cy, sy] = [Math.cos(y), Math.sin(y)];

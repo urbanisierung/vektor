@@ -1,6 +1,6 @@
 /** The screens: menu, captions, the card of a work, the detail hunt. */
 import "./ui.css";
-import type { Tier } from "@vektor/engine";
+import { isPhone, type Tier } from "@vektor/engine";
 import type { Work } from "../art/catalogue";
 import type { Hour } from "../build/hours";
 import { DETAILS } from "./hunt";
@@ -19,11 +19,13 @@ function el<K extends keyof HTMLElementTagNameMap>(
 const hide = (node: HTMLElement, away: boolean): void => void node.classList.toggle("away", away);
 const key = (name: string): HTMLElement => el("kbd", "", name);
 
+export type Act = "closer" | "guide" | "hunt" | "torch" | "menu" | "hour" | "back";
+
 export interface UiEvents {
   enter(): void;
   hour(hour: Hour): void;
   changed(): void;
-  act(what: "closer" | "guide" | "hunt" | "torch" | "menu"): void;
+  act(what: Act): void;
 }
 
 export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
@@ -53,7 +55,7 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
       "Each of these is somewhere in the museum, much smaller than here. Look closely at the right picture, go up to the spot, and it is yours.",
     ),
     list,
-    el("p", "", key("H"), "back to the rooms"),
+    el("p", "by-key", key("H"), "back to the rooms"),
   );
 
   // --- the menu ------------------------------------------------------------------------------------
@@ -128,8 +130,8 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
           slide("Volume", 0, 1, settings.volume, (v) => (settings.volume = v)),
         ),
         row(
-          "Mouse speed",
-          slide("Mouse speed", 0.2, 3, settings.sensitivity, (v) => (settings.sensitivity = v)),
+          isPhone() ? "Look speed" : "Mouse speed",
+          slide("Look speed", 0.2, 3, settings.sensitivity, (v) => (settings.sensitivity = v)),
         ),
         row(
           "Audio guide",
@@ -151,11 +153,18 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
         ),
         row(
           "Picture quality",
-          pick<Tier | "auto">(
-            { auto: "Auto", low: "Low", medium: "Medium", high: "High", ultra: "Ultra" },
+          pick<string>(
+            {
+              auto: "Auto",
+              ...(isPhone() && { phone: "Phone" }),
+              low: "Low",
+              medium: "Medium",
+              high: "High",
+              ultra: "Ultra",
+            },
             settings.tier,
             (v) => {
-              settings.tier = v;
+              settings.tier = v as Tier | "auto";
               on.changed();
               location.reload();
             },
@@ -164,7 +173,12 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
       ),
       el(
         "p",
-        "help",
+        "help by-finger",
+        "Left thumb: walk. Right thumb: look around. In front of a work, look closer: drag to move over it, pinch to go nearer.",
+      ),
+      el(
+        "p",
+        "help by-key",
         key("W"),
         key("A"),
         key("S"),
@@ -195,24 +209,36 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
     const b = el("button", "", text);
     b.type = "button";
     b.setAttribute("aria-label", name);
-    b.addEventListener("click", () => on.act(what));
+    // Not `click`: iOS may not send it while another finger walks.
+    b.addEventListener("pointerup", () => on.act(what));
     return b;
   };
+  const finds = press("Hunt", "Detail hunt", "hunt");
+  const listen = press("Listen", "Audio guide", "guide");
+  const closer = press("Look closer", "Look closely", "closer");
   const touch = el(
     "div",
     "touch",
-    press("☰", "Menu", "menu"),
-    press("?", "Detail hunt", "hunt"),
-    press("🔦", "Torch", "torch"),
-    press("🎧", "Audio guide", "guide"),
-    press("🔍", "Look closely", "closer"),
+    el(
+      "div",
+      "tools",
+      press("Torch", "Torch", "torch"),
+      press("Hour", "Time of day", "hour"),
+      finds,
+      press("Menu", "Menu", "menu"),
+    ),
+    el("div", "work away", listen, closer),
   );
+  const buttons = touch.lastElementChild as HTMLElement;
   root.append(dot, caption, words, label, count, room, toast, hunt, touch, menu);
+
+  hide(touch, true);
 
   let shown: Work | null = null;
   let toastTimer = 0;
   let roomTimer = 0;
   let huntOpen = false;
+  let close = false;
   return {
     get huntOpen() {
       return huntOpen;
@@ -225,6 +251,7 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
     menu(open: boolean): void {
       hide(menu, !open);
       menu.inert = !open;
+      hide(touch, open);
       if (open) enter.textContent = "Back to the rooms";
     },
     hour: (h: Hour) => hours.set(h),
@@ -233,6 +260,7 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
       if (work === shown) return;
       shown = work;
       hide(caption, !work);
+      if (!close) hide(buttons, !work);
       dot.classList.toggle("on", work !== null);
       if (!work) return;
       caption.replaceChildren(
@@ -243,6 +271,9 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
     },
     label(work: Work | null, sculpture = false): void {
       hide(label, !work);
+      close = work !== null;
+      hide(buttons, !close && !shown);
+      closer.textContent = close ? "Step back" : "Look closer";
       hide(dot, work !== null && sculpture);
       if (!work) return;
       label.replaceChildren(
@@ -288,6 +319,7 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
     hunt(open: boolean): void {
       huntOpen = open;
       hide(hunt, !open);
+      finds.textContent = open ? "Back" : "Hunt";
     },
   };
 }

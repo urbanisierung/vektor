@@ -13,14 +13,17 @@ import {
   GUN_STRIDE,
   TURRETS,
   GUNS_AT,
+  SEATS,
   Phase,
   Match,
   turrets,
 } from "@vektor/heist-wasm";
 import { type Controls, createLook, type Session, type Sim } from "@vektor/shell";
 import { type Action, ACTIONS, type Bindings, type Settings } from "./settings";
+import { createRay } from "../ray";
+import { aimGain, assist, targetAngles } from "./aim";
 import { clampTurretYaw } from "./camera";
-import { createTouch, type TouchState } from "./touch";
+import { createTouch, type Tap, type TouchState, usable } from "./touch";
 import { ui } from "./ui";
 
 export const NODES = TURRETS + ROVERS;
@@ -47,8 +50,6 @@ const DEADZONE = 0.14;
 /** Radians per second at full stick. */
 const STICK_YAW = 3;
 const STICK_PITCH = 2;
-/** Radians per CSS pixel of finger travel. */
-const TOUCH_LOOK = 0.005;
 const MOUSE_LOOK = 0.0022;
 /** Seconds after which an unanswered node request is dropped. */
 export const NODE_TIMEOUT = 0.5;
@@ -208,6 +209,38 @@ export function mix(role: number, input: Held, bindings: Readonly<Bindings>, out
   out.buttons = buttons;
 }
 
+/** The drone nearest the crosshair that a guard at `node` can see, else null. */
+export function createSight(sim: Sim) {
+  const ray = createRay(sim, true);
+  const best = { yaw: 0, pitch: 0 };
+  const at = { yaw: 0, pitch: 0 };
+  return (node: number, aim: { yaw: number; pitch: number }) => {
+    const { floats, words } = sim;
+    const g = GUNS_AT + node * GUN_STRIDE;
+    const x = floats[g]!;
+    const y = floats[g + 1]!;
+    const z = floats[g + 2]!;
+    let off = Infinity;
+    for (let i = 0; i < SEATS; i++) {
+      const s = i * SEAT_STRIDE;
+      if (floats[s + Seat.role] !== Role.drone || !floats[s + Seat.alive]) continue;
+      if (floats[s + Seat.cloaked]! > 0 || (words[Match.escaped]! >>> i) & 1) continue;
+      const dx = floats[s + Seat.pos]!;
+      const dy = floats[s + Seat.pos + 1]!;
+      const dz = floats[s + Seat.pos + 2]!;
+      targetAngles(x, y, z, dx, dy, dz, at);
+      const miss = Math.hypot(Math.sin((at.yaw - aim.yaw) / 2) * 2, at.pitch - aim.pitch);
+      if (miss >= off) continue;
+      const far = Math.hypot(dx - x, dy - y, dz - z);
+      if (ray(x, y, z, (dx - x) / far, (dy - y) / far, (dz - z) / far, far) < far - 0.5) continue;
+      off = miss;
+      best.yaw = at.yaw;
+      best.pitch = at.pitch;
+    }
+    return off < Infinity ? best : null;
+  };
+}
+
 export interface PlayControls {
   read(out: Controls): void;
   /** Once per frame, also while paused. */
@@ -217,7 +250,7 @@ export interface PlayControls {
   destroy(): void;
 }
 
-/** Listens on the window and the canvas; puts the touch pad into `#hud`. */
+/** Listens on the window and the canvas; puts the touch pads into `#hud`. */
 export function createControls(
   canvas: HTMLElement,
   settings: Settings,
@@ -229,7 +262,9 @@ export function createControls(
   const abort = new AbortController();
   const { signal } = abort;
   const root = doc.getElementById("hud")!;
-  const pad = createTouch(root, canvas, sim);
+  const taps: Tap[] = [];
+  const pad = createTouch(root, sim, (tap) => taps.push(tap));
+  const sight = createSight(sim);
   const node = createNodeSwitch();
   const inMatch = (): boolean => {
     const phase = sim.words[Match.phase]!;
@@ -281,7 +316,6 @@ export function createControls(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      ui.touch = e.pointerType === "touch";
       if (!ui.menuOpen && !ui.map && e.pointerType === "mouse") lock();
     },
     { signal },
@@ -296,7 +330,15 @@ export function createControls(
     { signal, passive: true },
   );
   canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
-  ui.touch = matchMedia("(pointer: coarse)").matches;
+  // Another tab or a call: wait for the player.
+  doc.addEventListener(
+    "visibilitychange",
+    () => {
+      if (doc.visibilityState === "hidden" && !ui.menuOpen) ui.wantMenu = true;
+    },
+    { signal },
+  );
+  ui.touch = pad.shown;
 
   return {
     lock,
@@ -305,6 +347,7 @@ export function createControls(
       if (ui.menuOpen) {
         out.x = out.y = out.buttons = 0;
       } else {
+        pad.read();
         input.mouse = look.buttons;
         input.pad = gamepad;
         input.muted = muted;
@@ -325,7 +368,6 @@ export function createControls(
       muted = ui.menuOpen ? now : muted & now;
       const pressed = now & ~before;
       before = now;
-      if (now) ui.touch = false;
 
       const own = role();
       // Sides change between rounds, and every round starts anew.
@@ -352,11 +394,12 @@ export function createControls(
         if (pressed & (1 << Pad.back)) act("map");
         if (pressed & (1 << Pad.rb)) act("next");
         if (pressed & (1 << Pad.lb)) act("previous");
-        if (pad.take("view")) act("view");
-        if (pad.take("map")) act("map");
-        if (pad.take("next")) act("next");
-        if (pad.take("previous")) act("previous");
+        for (const tap of taps) {
+          if (tap === "pause") ui.wantMenu = true;
+          else act(tap);
+        }
       }
+      taps.length = 0;
       // The floor plan needs a free mouse.
       if (ui.map !== mapOpen) {
         mapOpen = ui.map;
@@ -370,15 +413,20 @@ export function createControls(
       const invert = settings.invertY ? -1 : 1;
       look.sensitivity = MOUSE_LOOK * settings.sensitivity * (ui.zoom ? 0.45 : 1);
       if (!ui.menuOpen && !session.paused) {
-        const finger = TOUCH_LOOK * settings.sensitivity;
         const stick = settings.sensitivity * dt;
-        ui.yaw +=
-          look.yaw - pad.state.lookX * finger - deadzone(gamepad?.axes[2] ?? 0) * STICK_YAW * stick;
-        ui.pitch +=
-          invert *
-          (look.pitch -
-            pad.state.lookY * finger -
-            deadzone(gamepad?.axes[3] ?? 0) * STICK_PITCH * stick);
+        ui.yaw += look.yaw - deadzone(gamepad?.axes[2] ?? 0) * STICK_YAW * stick;
+        ui.pitch += invert * (look.pitch - deadzone(gamepad?.axes[3] ?? 0) * STICK_PITCH * stick);
+        const { lookX, lookY, fire } = pad.state;
+        const drag = Math.hypot(lookX, lookY);
+        let share = 1;
+        if (own === Role.security && ui.touch) {
+          const mine = sim.floats[sim.seat * SEAT_STRIDE + Seat.node]!;
+          const target = ui.node === 0 ? sight(mine, ui) : null;
+          if (target) share = assist(ui, target, dt, fire || drag > 0);
+        }
+        const gain = aimGain(drag / Math.max(dt, 1e-3)) * share * settings.sensitivity;
+        ui.yaw -= lookX * gain;
+        ui.pitch -= invert * lookY * gain;
       }
       look.yaw = look.pitch = 0;
       pad.state.lookX = pad.state.lookY = 0;
@@ -389,7 +437,19 @@ export function createControls(
         ui.yaw = clampTurretYaw(ui.yaw, turrets[at]!.yaw);
       const [min, max] = pitchLimits(own, at);
       ui.pitch = Math.max(min, Math.min(max, ui.pitch));
-      pad.sync(!ui.menuOpen && ui.touch && sim.words[Match.phase] !== Phase.results);
+      const gun = GUNS_AT + at * GUN_STRIDE;
+      pad.sync(
+        !ui.menuOpen && !ui.map && current !== Phase.results,
+        usable(
+          sim.floats,
+          sim.seat,
+          sim.words[Match.escaped]!,
+          current === Phase.playing,
+          sim.floats[gun + Gun.emp]! >= 1,
+        ),
+        gamepad,
+      );
+      ui.touch = pad.shown;
     },
     destroy() {
       abort.abort();

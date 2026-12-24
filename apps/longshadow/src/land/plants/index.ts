@@ -8,6 +8,8 @@ import { growTree, type Tree, type TreeKind } from "./trees";
 import { type Spot, undergrowth, Under } from "./under";
 
 const SHAPES = 3;
+/** On phones: each shape of a tree is a mesh in three levels and 1.4 MB of pictures. */
+const FEWER = 2;
 /** Metres where each level of detail ends; beyond the last one trees are pictures. */
 const TREE = [25, 60, 150];
 const BOULDER = [18, 55, 700];
@@ -95,6 +97,7 @@ function addLevels(
 
 export function createPlants(engine: Engine, valley: Valley): void {
   const { plants, side, spacing, cover } = valley;
+  const shapes = engine.context.quality.tier === "phone" ? FEWER : SHAPES;
   const count = plants.length / PLANT_STRIDE;
   const transforms = engine.createTransforms(count);
   const matrices = new Float32Array(count * 16);
@@ -108,7 +111,7 @@ export function createPlants(engine: Engine, valley: Valley): void {
     const [kind, x, y, z, yaw, scale] = [p[0]!, p[1]!, p[2]!, p[3]!, p[4]!, p[5]!];
     plantMatrix(matrices, i, x, y, z, yaw, scale);
     const rimed = kind === PlantKind.bare && cover[at(z) * side + at(x)] === Cover.frost;
-    const key = `${kind},${Math.floor(yaw * 1000) % SHAPES},${Number(rimed)}`;
+    const key = `${kind},${Math.floor(yaw * 1000) % shapes},${Number(rimed)}`;
     const group = groups.get(key);
     if (group) group.push(i);
     else groups.set(key, [i]);
@@ -154,7 +157,9 @@ export function createPlants(engine: Engine, valley: Valley): void {
     ].filter((p) => p !== undefined);
     engine.addImpostor({ parts, transforms, instances, near: TREE.at(-1)! });
   }
-  createUndergrowth(engine, undergrowth(valley), stone);
+  // Two of three on phones: each takes 200 bytes, and a small screen does not miss them.
+  const low = undergrowth(valley);
+  createUndergrowth(engine, shapes === SHAPES ? low : low.filter((_, i) => i % 3 > 0), stone);
 }
 
 function createUndergrowth(engine: Engine, spots: readonly Spot[], stone: MaterialId): void {

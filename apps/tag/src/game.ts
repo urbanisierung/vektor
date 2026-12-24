@@ -1,5 +1,6 @@
-import type { Engine } from "@vektor/engine";
+import { createDevices, type Engine } from "@vektor/engine";
 import {
+  buzz,
   createLook,
   Cue,
   CUE_STRIDE,
@@ -12,7 +13,7 @@ import { CueKind, Match, Phase, Runner, RUNNER_STRIDE } from "@vektor/tag-wasm";
 import { createAudio } from "./feel/audio";
 import { createView } from "./feel/camera";
 import { createEffects } from "./feel/effects";
-import { createControls } from "./game/controls";
+import { createControls, createTouchPad } from "./game/controls";
 import { createHud } from "./game/hud";
 import { createMenu } from "./game/menu";
 import { loadSettings } from "./game/settings";
@@ -57,7 +58,8 @@ export async function create(
   };
   let seat = -1;
   let phase = -1;
-  const controls = createControls(settings, look);
+  const touch = createTouchPad(root, () => menu?.pause());
+  const controls = createControls(settings, look, createDevices(), touch);
   const menu = still
     ? null
     : createMenu(
@@ -65,6 +67,7 @@ export async function create(
         settings,
         session,
         look,
+        touch,
         { volume: (v) => audio!.setVolume(v), solo },
         params.has("offline"),
       );
@@ -85,6 +88,7 @@ export async function create(
         view.reset();
       }
       seat = sim.seat;
+      if (words[Match.phase] === Phase.results && phase !== Phase.results) buzz(120);
       phase = words[Match.phase]!;
       const title = !still && !ui.playing;
       const tall = canvas.clientHeight / Math.max(1, canvas.clientWidth);
@@ -95,6 +99,12 @@ export async function create(
         const at = i * CUE_STRIDE;
         if (sim.cues[at + Cue.kind] === CueKind.land && sim.cues[at + Cue.seat] === seat)
           view.land(sim.cues[at + Cue.strength]!);
+        // A tag either way, or burned.
+        const kind = sim.cues[at + Cue.kind];
+        const mine = sim.cues[at + Cue.seat] === seat;
+        if (kind === CueKind.tag && (mine || Math.round(sim.cues[at + Cue.strength]!) === seat))
+          buzz(40);
+        else if (kind === CueKind.caught && mine) buzz([60, 40, 60]);
       }
       if (title) {
         // Behind the menu the camera drifts along the sunny side.

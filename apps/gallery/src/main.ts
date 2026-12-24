@@ -16,5 +16,7 @@ runGame({
     return tier === "auto" ? null : tier;
   },
   picturePages: PAGES,
+  // Many lamps with shadows, a small screen.
+  phone: { shadowSize: 1024 },
   create,
 });

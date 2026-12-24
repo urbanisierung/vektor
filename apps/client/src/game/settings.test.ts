@@ -16,3 +16,8 @@ test("opponents and skill are whole numbers in range, else the default", () => {
     expect(stored({ opponents: bad, skill: bad })).toMatchObject({ opponents: 5, skill: 1 });
   }
 });
+
+test("the phone tier is remembered, an unknown one is not", () => {
+  expect(stored({ tier: "phone" }).tier).toBe("phone");
+  expect(stored({ tier: "toaster" }).tier).toBe(null);
+});

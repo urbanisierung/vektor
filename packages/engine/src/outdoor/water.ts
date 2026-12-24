@@ -2,6 +2,7 @@
  * Lakes, rivers, the sea and falls, drawn over the fogged opaque picture (water.wgsl). At most three draws:
  * level water, the sea on a grid around the camera, falls.
  */
+import { testedDepth } from "../gpu/depth";
 import {
   type Camera,
   type Effects,
@@ -34,6 +35,7 @@ const SEA_VERTICES = 112 * 160 * 6;
 const KINDS = { still: 0, river: 1, sea: 2, fall: 3 } as const;
 /** Steps through the screen and over the heights for what the water mirrors. */
 const STEPS: Record<Tier, readonly [number, number]> = {
+  phone: [0, 6],
   low: [0, 6],
   medium: [8, 7],
   high: [14, 9],
@@ -395,7 +397,7 @@ export function createWater(
       drawDesc = {
         label: "water",
         colorAttachments: [attachment(targets.hdr), attachment(targets.velocity)],
-        depthStencilAttachment: { view: targets.depth.createView(), depthReadOnly: true },
+        depthStencilAttachment: testedDepth(targets),
       };
       underDesc = { label: "under water", colorAttachments: [attachment(targets.hdr)] };
     }
@@ -408,7 +410,7 @@ export function createWater(
           { binding: 0, resource: { buffer: g.info } },
           { binding: 1, resource: { buffer: uniforms } },
           { binding: 2, resource: copy.createView() },
-          { binding: 3, resource: targets.depth.createView() },
+          { binding: 3, resource: targets.sampledDepth.createView() },
           { binding: 4, resource: waves.createView() },
           { binding: 5, resource: sampler },
           { binding: 6, resource: g.heights },

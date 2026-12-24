@@ -8,11 +8,15 @@ import { createSheets, type SheetOptions } from "./sheets";
 
 export interface PropsWorld {
   update(dt: number, eye: ArrayLike<number>, look: ArrayLike<number>): void;
+  /** Hands over everything that is left, at once. */
+  finish(): void;
   /** Items with a `from` show only if it is in the set; the others always. */
   show(from: ReadonlySet<string>): void;
   /** The prop looked at. */
   inspect(eye: ArrayLike<number>, look: ArrayLike<number>): Item | null;
 }
+
+const NOTHING: MeshData = { vertices: new Float32Array(), indices: new Uint32Array() };
 
 /** Milliseconds of a frame for handing meshes to the engine. */
 const HANDING = 2;
@@ -62,11 +66,14 @@ export function createPropsWorld(
   const addNext = (): boolean => {
     const solid = solids[added];
     if (added >= solids.length + sheets.length) return false;
+    // The engine has its own copy: what was handed over is dropped here.
     if (solid) {
       add(solid, materialOf(solid.finish), !("emissive" in FINISHES[solid.finish]));
+      solid.mesh = NOTHING;
     } else {
       const index = added - solids.length;
       add(sheets[index]!, streamed.materials[index]!, false);
+      sheets[index]!.mesh = NOTHING;
     }
     added++;
     return true;
@@ -84,6 +91,9 @@ export function createPropsWorld(
   show(here);
 
   return {
+    finish() {
+      while (addNext());
+    },
     update(dt, eye, look) {
       const end = options.still ? Infinity : now() + HANDING;
       while (addNext() && now() < end);

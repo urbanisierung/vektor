@@ -1,4 +1,7 @@
 import type { MaterialTextures } from "@vektor/engine";
+import { loadsLess } from "./comeback";
+import { PACKED_FORMAT, packPipeline, packTexture } from "./etc2";
+import { isPhone } from "./phone";
 import library from "./surface.wgsl?raw";
 
 const mip = (
@@ -23,8 +26,12 @@ ${paint}`;
 
 type Textures = ReturnType<typeof createTextures>;
 
+/** Phones have little memory: colour and height in a quarter of it, where the GPU can. */
+export const packs = (device: GPUDevice): boolean =>
+  isPhone() && device.features.has("texture-compression-etc2");
+
 function createTextures(device: GPUDevice, LAYERS: number, size: number) {
-  const mips = Math.log2(size) + 1;
+  const mips = Math.floor(Math.log2(size)) + 1;
   const { TEXTURE_BINDING, STORAGE_BINDING, COPY_SRC, COPY_DST } = GPUTextureUsage;
   const array = (
     label: string,
@@ -42,7 +49,7 @@ function createTextures(device: GPUDevice, LAYERS: number, size: number) {
 
   const albedo = array(
     "surface textures: albedo",
-    "rgba8unorm-srgb",
+    packs(device) ? PACKED_FORMAT : "rgba8unorm-srgb",
     TEXTURE_BINDING | COPY_DST | COPY_SRC,
   );
   const surface = array(
@@ -66,7 +73,9 @@ interface Generate {
   data?: GPUBuffer;
 }
 
-type Shared = Record<"derive" | "mipAlbedo" | "mipSurface", GPUComputePipeline>;
+type Shared = Record<"derive" | "mipAlbedo" | "mipSurface", GPUComputePipeline> & {
+  pack?: GPUComputePipeline | undefined;
+};
 
 /** Records and submits all passes, and drops what only they needed. */
 function fill(
@@ -78,7 +87,9 @@ function fill(
 ): MaterialTextures {
   const LAYERS = albedo.depthOrArrayLayers;
   const across = Math.ceil(size / 8);
-  // A submit per layer: a system stops a graphics card that is busy with one for seconds.
+  // A submit per layer: a system stops a graphics card that is busy with one for seconds. Phones paint few texels, and
+  // iOS 26.3 hangs with many busy submits under way (WebKit bug 311598): all in one there.
+  const whole = isPhone() ? device.createCommandEncoder({ label: "surface textures" }) : undefined;
   const numbers = generate.flatMap(({ pipeline, first, count, data }) =>
     Array.from({ length: count }, (_, layer) => {
       const number = device.createBuffer({
@@ -86,7 +97,7 @@ function fill(
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
       device.queue.writeBuffer(number, 0, new Uint32Array([layer]));
-      const painting = device.createCommandEncoder({ label: "surface textures" });
+      const painting = whole ?? device.createCommandEncoder({ label: "surface textures" });
       const pass = painting.beginComputePass({ label: "surface textures" });
       pass.setPipeline(pipeline);
       const entries: GPUBindGroupEntry[] = [
@@ -101,12 +112,12 @@ function fill(
       );
       pass.dispatchWorkgroups(across, across);
       pass.end();
-      device.queue.submit([painting.finish()]);
+      if (!whole) device.queue.submit([painting.finish()]);
       return number;
     }),
   );
 
-  const encoder = device.createCommandEncoder({ label: "surface textures" });
+  const encoder = whole ?? device.createCommandEncoder({ label: "surface textures" });
   const pass = encoder.beginComputePass({ label: "surface textures" });
   const run = (p: GPUComputePipeline, views: [number, GPUTextureView][], width: number): void => {
     pass.setPipeline(p);
@@ -145,7 +156,8 @@ function fill(
     }
   }
   pass.end();
-  for (let level = 0; level < mips; level++) {
+  const packing = shared.pack ? packTexture(device, encoder, shared.pack, encoded, albedo) : [];
+  for (let level = 0; level < mips && !shared.pack; level++) {
     encoder.copyTextureToTexture(
       { texture: encoded, mipLevel: level },
       { texture: albedo, mipLevel: level },
@@ -155,12 +167,12 @@ function fill(
   device.queue.submit([encoder.finish()]);
   encoded.destroy();
   props.destroy();
-  for (const number of numbers) number.destroy();
+  for (const number of [...numbers, ...packing]) number.destroy();
   return { albedo, surface };
 }
 
 /**
- * Fills the surface arrays in compute from the game's `paint` function. GPU work only, a submit per layer.
+ * Fills the surface arrays in compute from the game's `paint` function. GPU work only.
  * `paint` is WGSL, see surface.wgsl; `sizes` are the metres one repeat of each layer covers.
  * Tangent normals: x along +u, y along +v; walls are meant to be sampled with v = world +Y.
  */
@@ -170,7 +182,8 @@ export function createSurfaceTextures(
   sizes: readonly number[],
   size = 1024,
 ): MaterialTextures {
-  const textures = createTextures(device, sizes.length, size);
+  const side = loadsLess() ? size / 2 : size;
+  const textures = createTextures(device, sizes.length, side);
   const module = device.createShaderModule({
     label: "surface textures",
     code: code(paint, sizes),
@@ -178,10 +191,11 @@ export function createSurfaceTextures(
   const pipeline = (entryPoint: string): GPUComputePipeline =>
     device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
   const generate = { pipeline: pipeline("generate"), first: 0, count: sizes.length };
-  return fill(device, textures, size, [generate], {
+  return fill(device, textures, side, [generate], {
     derive: pipeline("derive"),
     mipAlbedo: pipeline("mipAlbedo"),
     mipSurface: pipeline("mipSurface"),
+    pack: packs(device) ? device.createComputePipeline(packPipeline(device)) : undefined,
   });
 }
 
@@ -212,15 +226,17 @@ export async function paintSurfaces(
 
   const common = module("surface textures: shared", NO_PAINT, sizes);
   let first = 0;
-  const [derive, mipAlbedo, mipSurface, ...generate] = await Promise.all([
+  const [derive, mipAlbedo, mipSurface, pack, ...generate] = await Promise.all([
     pipeline(common, "derive"),
     pipeline(common, "mipAlbedo"),
     pipeline(common, "mipSurface"),
+    packs(device) ? device.createComputePipelineAsync(packPipeline(device)) : undefined,
     ...sets.map((set, i) =>
       pipeline(module(`surface textures: set ${i}`, set.wgsl, set.sizes), "generate"),
     ),
   ]);
-  const runs = generate.map((p, i) => {
+  const runs = generate.map((made, i) => {
+    const p = made!;
     const count = sets[i]!.sizes.length;
     first += count;
     const from = sets[i]!.data;
@@ -233,10 +249,12 @@ export async function paintSurfaces(
     device.queue.writeBuffer(data, 0, from);
     return { pipeline: p, first: first - count, count, data };
   });
-  const filled = fill(device, createTextures(device, sizes.length, size), size, runs, {
+  const side = loadsLess() ? size / 2 : size;
+  const filled = fill(device, createTextures(device, sizes.length, side), side, runs, {
     derive: derive!,
     mipAlbedo: mipAlbedo!,
     mipSurface: mipSurface!,
+    pack,
   });
   for (const run of runs) run.data?.destroy();
   return filled;

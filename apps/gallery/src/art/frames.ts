@@ -1,5 +1,5 @@
 /** Picture frames: a profile swept around the picture, with rows of beads and leaves set on it. */
-import type { MaterialId } from "@vektor/engine";
+import { isLean, type MaterialId } from "@vektor/engine";
 import { Mesher, type V3 } from "@vektor/shell";
 import type { Kit, RoomKit } from "../look/kit";
 import { local } from "../plan";
@@ -93,10 +93,9 @@ function bead(): Mesher {
 }
 
 /** An acanthus leaf, 1 long along y, about 0.8 wide, that curls towards +z at its tip. */
-function leaf(): Mesher {
+function leaf(lean: boolean): Mesher {
   const m = new Mesher();
-  const long = 9;
-  const wide = 8;
+  const [long, wide] = lean ? [6, 4] : [9, 8];
   m.grid(
     Array.from({ length: long + 1 }, (_, i) => {
       const t = i / long;
@@ -118,9 +117,13 @@ function leaf(): Mesher {
 export class Frames {
   private readonly beads: Instances;
   private readonly leaves: Instances;
+  /** On phones a bead is as long as two. */
+  private readonly long: number;
   constructor(kit: Kit) {
+    const lean = isLean(kit.engine.context.quality.tier);
+    this.long = lean ? 2 : 1;
     this.beads = new Instances(kit, bead().build(80));
-    this.leaves = new Instances(kit, leaf().build(60));
+    this.leaves = new Instances(kit, leaf(lean).build(60));
   }
 
   /** Around a picture of `w` x `h` whose middle is `at`, on the wall, facing `yaw`. */
@@ -169,14 +172,15 @@ export class Frames {
     ): void => {
       for (const { along, away } of sides) {
         const length = Math.abs(along[0]) > 0 ? w + 2 * a : h + 2 * a;
-        const n = Math.max(2, Math.round(length / step));
+        const long = which === this.beads ? this.long : 1;
+        const n = Math.max(2, Math.round(length / (step * long)));
         const [c, s] = [Math.cos(tilt), Math.sin(tilt)];
         for (let i = 0; i < n; i++) {
           const t = ((i + 0.5) / n - 0.5) * length;
           const [bu, by] = [away[0] * (w / 2 + a), away[1] * (h / 2 + a)];
           const p = put(bu + along[0] * t, by + along[1] * t, out);
           // Mirrored axes would turn the ornaments inside out.
-          const x = direction(-along[0] * size[0], -along[1] * size[0], 0);
+          const x = direction(-along[0] * size[0] * long, -along[1] * size[0] * long, 0);
           const y = direction(away[0] * c * size[1], away[1] * c * size[1], s * size[1]);
           const z = direction(-away[0] * s * size[2], -away[1] * s * size[2], c * size[2]);
           which.add(material, r.room, basis(x, y, z, p));

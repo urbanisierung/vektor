@@ -2,12 +2,18 @@
 //   cargo build --release -p server && pnpm --filter @vektor/tag build
 //   pnpm --filter @vektor/tag play out/
 // `out/ http://host/tag/play` plays on a running image instead.
+// `phone out/` plays on an emulated phone, by fingers only (phone.mjs beside this).
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+if (process.argv[2] === "phone") {
+  await import("./phone.mjs");
+  process.exit();
+}
 
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
 mkdirSync(out, { recursive: true });

@@ -1,4 +1,5 @@
 import type { MaterialTextures } from "@vektor/engine";
+import { loadsLess, PACKED_FORMAT, packPipeline, packs, packTexture } from "@vektor/shell";
 import { LAYERS } from "./materials";
 import shader from "./textures.wgsl?raw";
 
@@ -6,10 +7,12 @@ const mip = (texture: GPUTexture, level: number): GPUTextureView =>
   texture.createView({ dimension: "2d-array", baseMipLevel: level, mipLevelCount: 1 });
 
 /**
- * Fills the surface arrays in compute. GPU work only, one submit.
+ * Fills the surface arrays in compute. GPU work only, one submit. Phones get the colours packed.
  * Tangent normals: x along +u, y along +v; walls are meant to be sampled with v = world +Y.
  */
-export function createSurfaceTextures(device: GPUDevice, size = 1024): MaterialTextures {
+export function createSurfaceTextures(device: GPUDevice, wanted = 1024): MaterialTextures {
+  const size = loadsLess() ? wanted / 2 : wanted;
+  const packed = packs(device);
   const mips = Math.log2(size) + 1;
   const { TEXTURE_BINDING, STORAGE_BINDING, COPY_SRC, COPY_DST } = GPUTextureUsage;
   const array = (
@@ -28,7 +31,7 @@ export function createSurfaceTextures(device: GPUDevice, size = 1024): MaterialT
 
   const albedo = array(
     "surface textures: albedo",
-    "rgba8unorm-srgb",
+    packed ? PACKED_FORMAT : "rgba8unorm-srgb",
     TEXTURE_BINDING | COPY_DST | COPY_SRC,
   );
   const surface = array(
@@ -91,7 +94,16 @@ export function createSurfaceTextures(device: GPUDevice, size = 1024): MaterialT
     }
   }
   pass.end();
-  for (let level = 0; level < mips; level++) {
+  const scratch = packed
+    ? packTexture(
+        device,
+        encoder,
+        device.createComputePipeline(packPipeline(device)),
+        encoded,
+        albedo,
+      )
+    : [];
+  for (let level = 0; level < (packed ? 0 : mips); level++) {
     encoder.copyTextureToTexture(
       { texture: encoded, mipLevel: level },
       { texture: albedo, mipLevel: level },
@@ -101,5 +113,6 @@ export function createSurfaceTextures(device: GPUDevice, size = 1024): MaterialT
   device.queue.submit([encoder.finish()]);
   encoded.destroy();
   props.destroy();
+  for (const buffer of scratch) buffer.destroy();
   return { albedo, surface };
 }

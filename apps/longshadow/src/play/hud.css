@@ -151,3 +151,41 @@
   background: var(--linen);
   color: var(--pencil);
 }
+/* Where a finger drives. */
+.ls-map {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.ls-map.side {
+  flex-direction: row;
+}
+.ls-map.side nav {
+  display: grid;
+  grid-template-columns: repeat(2, 132px);
+}
+@media (pointer: coarse) {
+  .ls-map button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.touching .ls-map :focus-visible {
+  outline: none;
+}
+/* The thumbs have the bottom corners. */
+.touching .ls-embers {
+  top: max(12px, env(safe-area-inset-top));
+  bottom: auto;
+  left: max(16px, env(safe-area-inset-left));
+}
+.ls-hours {
+  max-width: calc(100vh - 16px);
+  max-height: calc(100vh - 16px);
+}
+@media (max-height: 500px) {
+  /* Above the hour ring. */
+  .touching .ls-notice {
+    top: max(4px, env(safe-area-inset-top));
+  }
+}

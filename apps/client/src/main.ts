@@ -1,15 +1,28 @@
-import { createDevices, createEngine, type Quality, type Tier } from "@vektor/engine";
-import { createResolution, displayInterval, type Overlay } from "@vektor/shell";
+import { createDevices, createEngine } from "@vektor/engine";
+import {
+  createFrameCap,
+  createResolution,
+  displayInterval,
+  hideMenu,
+  isPhone,
+  loadsLess,
+  onGpuLost,
+  type Overlay,
+  qualityFrom,
+  readyPhone,
+  sayLess,
+} from "@vektor/shell";
 import { loadSim, Match, TICK_HZ } from "@vektor/sim-wasm";
 import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
 import { createContent } from "./content";
 import type { GameFrame } from "./frame";
 import { createGame } from "./game";
 import { readControls } from "./game/controls";
+import { keepMatch } from "./game/resume";
 import { loadSettings } from "./game/settings";
 import { ui } from "./game/ui";
 import { createOnline } from "./online";
-import { shoot, shotFrom } from "./shot";
+import { shoot, shotFrom, VIEWS } from "./shot";
 
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
@@ -21,25 +34,18 @@ function element<T extends HTMLElement>(id: string, type: new () => T): T {
   return found;
 }
 
-/** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
-function qualityFrom(params: URLSearchParams): Partial<Quality> {
-  const quality: Partial<Quality> = {};
-  const tier = (params.get("tier") as Tier | null) ?? loadSettings().tier;
-  if (tier) quality.tier = tier;
-  const scale = Number(params.get("scale"));
-  if (scale > 0) quality.renderScale = scale;
-  for (const name of params.get("off")?.split(",") ?? []) {
-    if (name === "ao" || name === "reflections" || name === "volumetrics" || name === "taa")
-      quality[name] = false;
-  }
-  return quality;
-}
-
 async function start(): Promise<void> {
   const canvas = element("view", HTMLCanvasElement);
   const params = new URLSearchParams(location.search);
+  const bench = params.has("bench");
+  if (bench && typeof GPUDevice !== "undefined")
+    (await import("@vektor/shell/memory")).countMemory();
   const [engine, sim] = await Promise.all([
-    createEngine({ canvas, quality: qualityFrom(params) }),
+    createEngine({
+      canvas,
+      quality: qualityFrom(params, { tier: () => loadSettings().tier }),
+      onLost: onGpuLost(() => keepMatch(ui.playing)),
+    }),
     loadSim(fetch(wasmUrl)),
   ]);
   const parts = [
@@ -77,18 +83,31 @@ async function start(): Promise<void> {
   }
 
   addEventListener("resize", fit);
+  // The flight stands at these views; the close-ups of the own car say little about speed.
+  const tour = bench
+    ? (await import("@vektor/shell/bench")).createTour(engine, document.title, {
+        hall: pose(VIEWS["hall"]!),
+        ramp: pose(VIEWS["ramp"]!),
+        roof: pose(VIEWS["roof"]!),
+      })
+    : undefined;
+  if (tour) hideMenu();
+  const phone = isPhone();
+  readyPhone();
+  if (loadsLess()) sayLess();
   const solo = params.has("offline");
   const online = solo ? null : createOnline(sim, params.get("server") || "/ws");
   const devices = createDevices();
   const scaling =
-    params.has("scale") || params.has("fixed")
+    tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
           engine.context.quality.renderScale,
           engine.setRenderScale,
-          await displayInterval(),
+          Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
-  if (params.has("stats")) {
+  overlay = tour?.overlay;
+  if (!tour && params.has("stats")) {
     const shown = (overlay = (await import("@vektor/shell/stats")).showStats());
     const receive = sim.receive.bind(sim);
     sim.receive = (packet) => {
@@ -99,9 +118,11 @@ async function start(): Promise<void> {
   }
   let last = performance.now();
   let owed = 0;
+  const draws = createFrameCap(phone, last);
   /** The solo match that is running, as asked of the sim. */
   const running = { round: 0, opponents: -1, skill: -1, mode: -1 };
   const loop = (now: number): void => {
+    if (!draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
@@ -123,7 +144,8 @@ async function start(): Promise<void> {
       ui.restarts++;
     }
     // Offline, a menu pauses the world.
-    if (sim.match[Match.online] || !ui.menuOpen || online?.joining) owed += dt * sim.timeScale;
+    if (sim.match[Match.online] || !ui.menuOpen || tour || online?.joining)
+      owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;
     sim.setInput(readControls(devices));
@@ -132,13 +154,20 @@ async function start(): Promise<void> {
       online.pump();
       ui.notice = online.notice;
     }
+    tour?.fly();
     engine.render(dt);
-    scaling?.update(dt, engine.stats.gpu);
+    scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+
+/** A view of the stills as the speed test takes it. */
+function pose(view: readonly number[]) {
+  const [x = 0, y = 0, z = 0, i = 0, j = 0, k = 0] = view;
+  return { eye: [x, y, z] as const, at: [i, j, k] as const };
 }
 
 start().catch((error: unknown) => {

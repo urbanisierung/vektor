@@ -1,4 +1,4 @@
-import { type Engine } from "@vektor/engine";
+import { isLean, type Engine } from "@vektor/engine";
 import { type GameParts, type Session, type Sim, createSurfaceTextures } from "@vektor/shell";
 import { createDrones } from "./art/drones";
 import { createGlass } from "./art/glass";
@@ -28,12 +28,7 @@ export async function create(
 ): Promise<GameParts> {
   const { context } = engine;
   engine.setMaterialTextures(
-    createSurfaceTextures(
-      context.device,
-      paint,
-      SIZES,
-      context.quality.tier === "low" ? 512 : 1024,
-    ),
+    createSurfaceTextures(context.device, paint, SIZES, isLean(context.quality.tier) ? 512 : 1024),
   );
   const kit = new Kit(engine);
   const ray = createRay(sim);

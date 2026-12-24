@@ -54,3 +54,57 @@
   bottom: 4rem;
   transform: translateX(-50%);
 }
+
+/* Phones. The panel covers what the keyboard leaves; on a wide screen it is a column at the right. */
+#hud.touching .side {
+  top: var(--view-top, 0px);
+  right: 0;
+  bottom: auto;
+  box-sizing: border-box;
+  width: calc(380px + env(safe-area-inset-right, 0px));
+  max-width: 100%;
+  height: var(--view-height, 100dvh);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) 8px;
+  background: #0a0e12;
+  container: side / size;
+}
+@media (orientation: portrait), (width < 800px) {
+  #hud.touching .side {
+    left: 0;
+    width: auto;
+    max-width: none;
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+}
+#hud.touching .side-tabs {
+  gap: 8px;
+}
+#hud.touching .side-tabs button {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* Under the game's buttons, small enough to leave the lower part to the thumbs. */
+#hud.touching .over-toasts {
+  top: calc(var(--view-top, 0px) + env(safe-area-inset-top, 0px) + 64px);
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  width: min(280px, 100% - 16px);
+  max-height: calc(var(--view-height, 100dvh) * 0.55 - 64px);
+  overflow: hidden;
+}
+/* Ends a little under the middle. */
+#hud.touching .over-calls {
+  top: calc(var(--view-top, 0px) + var(--view-height, 100dvh) * 0.55);
+  bottom: auto;
+  width: calc(100% - 16px);
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+/* Little height: the cards are at the right, so the subtitles stand left of them. */
+@media (height < 420px) {
+  #hud.touching .over-calls {
+    left: calc(env(safe-area-inset-left, 0px) + 8px);
+    width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 304px);
+    transform: translateY(-100%);
+  }
+}

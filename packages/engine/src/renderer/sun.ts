@@ -22,6 +22,7 @@ import vertexShader from "./vertex.wgsl?raw";
 
 /** View distance where each cascade but the last ends, map size, filter and blocker search taps. */
 const TIERS = {
+  phone: { ends: [16], size: 1536, taps: 6, search: 5 },
   low: { ends: [16], size: 1024, taps: 4, search: 0 },
   medium: { ends: [9, 30], size: 1536, taps: 6, search: 5 },
   high: { ends: [8, 28], size: 2048, taps: 10, search: 8 },
@@ -32,6 +33,7 @@ const TIERS = {
  * distances, each drawn anew after so many frames while nothing changes.
  */
 const WIDE = {
+  phone: { ends: [18], around: [90], every: [4], size: 1024 },
   low: { ends: [18], around: [90], every: [4], size: 1024 },
   medium: { ends: [14], around: [50, 190], every: [2, 8], size: 1536 },
   high: { ends: [9, 32], around: [110, 350], every: [4, 12], size: 2048 },
@@ -39,6 +41,7 @@ const WIDE = {
 } as const;
 /** The same for a flight: the aircraft itself, then the city below it; beyond that suncity.ts. */
 const FLIGHT = {
+  phone: { ends: [26], around: [260, 1200], every: [4, 40], size: 1024 },
   low: { ends: [26], around: [260, 1200], every: [4, 40], size: 1024 },
   medium: { ends: [26], around: [130, 430, 1300], every: [2, 8, 40], size: 1536 },
   high: { ends: [26], around: [130, 430, 1300], every: [2, 8, 40], size: 2048 },

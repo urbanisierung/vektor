@@ -1,9 +1,9 @@
 /** Joins the building, the player, the cluster, the story and the screens. Who may act is decided here. */
 import "./ui.css";
 import "./game.css";
-import { createDevices, type Engine } from "@vektor/engine";
+import { createDevices, type Engine, isPhone } from "@vektor/engine";
 import type { Place, Prop, TerminalId } from "@vektor/incidents";
-import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
+import { coarsen, createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
 import { createStands, pagesAt, standOf } from "./book/stands";
 import { type Building, createBuilding } from "./building/building";
 import type { Mood } from "./building/mood";
@@ -15,6 +15,8 @@ import { createMenu } from "./menu";
 import { createHud } from "./play/hud";
 import { createLabel } from "./play/label";
 import { createPad, turnLook } from "./play/pad";
+import { rayThrough, watchTaps } from "./play/tap";
+import { createTouch, drag, fovFor } from "./play/touch";
 import { areaAt, type Thing, thingAt } from "./play/things";
 import { startProps } from "./props/client";
 import { closer, presentIn } from "./props/present";
@@ -33,6 +35,11 @@ import { Walk, type WalkSim } from "./walk/walk";
 const MOUSE = 0.0022;
 /** Metres and radians after which somebody has learned to walk, to run and to look around. */
 const LEARNED = { walk: 1, run: 4, look: 1.5 } as const;
+
+/** Milliseconds a tapped machine keeps its label. */
+const PINNED = 6000;
+/** Cosine between a tap and a screen: the crosshair's own is wider than a finger means. */
+const TAPPED = 0.9;
 
 /** Puts the camera at the player's eye. The look comes straight from the mouse, without the wait for a tick. */
 function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => void {
@@ -98,6 +105,8 @@ export async function create(
   session: Session,
   still: boolean,
 ): Promise<GameParts> {
+  const phone = engine.context.quality.tier === "phone";
+  coarsen(phone);
   if (still) return createStill(engine, sim);
   // Its worker makes them while the building and the cluster start.
   const props = startProps(engine);
@@ -108,12 +117,16 @@ export async function create(
   const stored = load();
   const cluster = startCluster({
     example,
+    later: isPhone(),
     ...(stored.story && { save: stored.story }),
   });
   await cluster.ready;
   const machines = createMachines(engine, cluster);
   (sim as WalkSim).obstacles = machines;
   const stands = createStands(engine);
+  // Before the first frame, all meshes get one buffer of the right size. Later it would grow, and a phone
+  // had to hold two.
+  if (phone) await props.made;
   const { camera } = engine;
   const follow = eyes(engine, sim);
   const feel = createFeel(sim.solids, (sim as WalkSim).passable);
@@ -121,6 +134,14 @@ export async function create(
   const canvas = document.getElementById("view")!;
   const devices = createDevices();
   const pad = createPad();
+  // First of all in the HUD, so that everything else lies over it.
+  const touch = createTouch(root, {
+    use: () => !paused && act("use"),
+    phone: () => act("phone"),
+    book: () => act("book"),
+    map: () => act("map"),
+    menu: () => act("pause"),
+  });
   const glide = new Glide();
   const sound = createSound();
   const settings = loadSettings();
@@ -151,7 +172,7 @@ export async function create(
   look.yaw = spotOf("desk", "start").yaw;
   const grab = (): void => {
     // When the browser refuses, a click does it.
-    if (!paused && !busy()) look.lock();
+    if (!paused && !busy() && !touch.on) look.lock();
   };
   const pause = (value: boolean): void => {
     paused = session.paused = value;
@@ -161,7 +182,8 @@ export async function create(
     if (value) menu.show();
     else {
       menu.hide();
-      grab();
+      if (atScreen) overlay.focus();
+      else grab();
     }
   };
 
@@ -173,6 +195,12 @@ export async function create(
       else grab();
     },
     finished: () => leave(),
+    copied(command) {
+      if (!touch.on || !overlay.open) return;
+      if (!overlay.type(command)) hud.quest.say("Copied. Paste puts it in.");
+      // Beside the terminal there is no room on a phone.
+      if (innerWidth < 800) hud.close();
+    },
     changed(view) {
       rights.clear();
       for (const right of view.save.badges) rights.add(right);
@@ -199,7 +227,8 @@ export async function create(
     if (!problem || !who || told.has(problem.id)) return;
     told.add(problem.id);
     const name = content.characters.get(who)?.name.split(" ")[0] ?? who;
-    hud.quest.say(`Forbidden. ${name} can change that. On the phone (F2).`);
+    const where = touch.on ? "On the phone." : "On the phone (F2).";
+    hud.quest.say(`Forbidden. ${name} can change that. ${where}`);
   };
   const leave = (): void => {
     if (!atScreen) return;
@@ -212,6 +241,7 @@ export async function create(
     grab();
   };
   const overlay = createOverlay(root, cluster, {
+    touch: () => root.classList.contains("touching"),
     leave,
     book: () => hud.toggle("book"),
     phone: () => hud.toggle("phone"),
@@ -245,6 +275,7 @@ export async function create(
       pause(false);
     },
     reset() {
+      erased = true;
       store(null);
       // What was saved meanwhile goes, too.
       setTimeout(() => {
@@ -256,8 +287,18 @@ export async function create(
   apply();
   cluster.pause(true);
 
+  // --- the phone is put away: iOS may drop the page ------------------------------------------------
+  /** The progress was deleted: nothing brings it back. */
+  let erased = false;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    if (!paused && touch.on) pause(true);
+    if (!erased) hud.save();
+  });
+
   // --- things to use -------------------------------------------------------------------------------
-  const key = (action: Action): string => keyName(settings.bindings[action][0] ?? "");
+  const key = (action: Action): string =>
+    touch.on && action === "use" ? "Use" : keyName(settings.bindings[action][0] ?? "");
   const { rights, states } = building.doors;
   const things: Thing[] = [
     ...states.flatMap(({ opening: { at, needs } }): Thing[] =>
@@ -296,21 +337,27 @@ export async function create(
   /** The prop in view, when nothing else is there to use. */
   let prop: Prop | null = null;
 
+  const sit = (at: NonNullable<typeof station>): void => {
+    atScreen = true;
+    // A finger may sit down where the crosshair does not look.
+    station = at;
+    glide.to(at);
+    look.unlock();
+    sound.play("terminal-on");
+    if (at.id === "laptop") hud.did("laptop");
+  };
+  const examine = (found: Prop): void => {
+    hud.quest.say(closer(found));
+    cluster.deed({ type: "find", prop: found.id });
+  };
+
   const act = (action: Action | "back"): void => {
     switch (action) {
       case "use":
         if (busy()) return;
-        if (station) {
-          atScreen = true;
-          glide.to(station);
-          look.unlock();
-          sound.play("terminal-on");
-          if (station.id === "laptop") hud.did("laptop");
-        } else if (thing) thing.use();
-        else if (prop) {
-          hud.quest.say(closer(prop));
-          cluster.deed({ type: "find", prop: prop.id });
-        }
+        if (station) sit(station);
+        else if (thing) thing.use();
+        else if (prop) examine(prop);
         return;
       case "phone":
       case "book":
@@ -331,6 +378,47 @@ export async function create(
         if (action === "pause") pause(true);
     }
   };
+
+  // --- a finger on something in the world ----------------------------------------------------------
+  const ray = [0, 0, 0];
+  /** Until when the label stays at what was tapped. */
+  let pinned = 0;
+  const unpin = (): void => {
+    pinned = 0;
+    label.at(0, null);
+    label.show(null);
+  };
+  const tapped = (x: number, y: number): void => {
+    const { position, target, fov } = camera;
+    rayThrough(x, y, canvas.clientWidth, canvas.clientHeight, fov, position, target, ray);
+    const yaw = Math.atan2(-ray[0]!, -ray[2]!);
+    const pitch = Math.asin(ray[1]!);
+    const screen = stationAt(position, yaw, pitch);
+    if (screen) {
+      const way = screen.screen.map((v, i) => v - position[i]!);
+      const along = way.reduce((sum, v, i) => sum + v * ray[i]!, 0);
+      if (along / Math.hypot(...way) > TAPPED) return sit(screen);
+    }
+    const found = thingAt(position, yaw, pitch, things);
+    if (found) return found.use();
+    const seen = props.inspect(position, ray)?.prop;
+    if (seen) return examine(seen);
+    const info = machines.inspect(position, ray);
+    if (!info) return unpin();
+    pinned = performance.now() + PINNED;
+    label.at(x, y);
+    label.show(info);
+  };
+  watchTaps(
+    window,
+    (on) =>
+      touch.on &&
+      !paused &&
+      !busy() &&
+      on instanceof Element &&
+      (on === canvas || on.matches(".pad-move, .pad-look")),
+    tapped,
+  );
 
   canvas.addEventListener("click", () => {
     // Beside an open panel: back to walking.
@@ -424,7 +512,9 @@ export async function create(
     });
   }
   return {
-    controls: (out) => readControls(devices, look, !busy(), out, settings.bindings, pad.read()),
+    save: () => hud.save(),
+    controls: (out) =>
+      readControls(devices, look, !busy(), out, settings.bindings, pad.read(), touch.pad),
     update({ dt }) {
       const gamepad = pad.read();
       if (gamepad) {
@@ -435,6 +525,9 @@ export async function create(
         }
         if (!paused && !busy()) turnLook(look, gamepad, dt, settings);
       }
+      if (!paused && !busy()) drag(look, touch.pad);
+      else touch.pad.lookX = touch.pad.lookY = 0;
+      camera.fov = fovFor(canvas.clientWidth / canvas.clientHeight, touch.on);
       follow(look.yaw, look.pitch);
       live(dt);
       const { floats } = sim;
@@ -464,7 +557,8 @@ export async function create(
         root.classList.add("at-screen");
       }
       overlay.progress(cluster.progress);
-      menu.loading(cluster.progress);
+      // On a phone nothing is fetched yet while this is 0.
+      menu.loading(isPhone() && cluster.progress === 0 ? 1 : cluster.progress);
       screens.update(dt);
       live(dt);
       for (let i = 0; i < 3; i++) gaze[i] = camera.target[i]! - camera.position[i]!;
@@ -475,21 +569,24 @@ export async function create(
 
       const idle = paused || busy();
       dot.hidden = idle;
+      if (pinned && (idle || performance.now() > pinned)) unpin();
       sinceLabel += dt;
       if (idle || station || thing) {
-        label.show(null);
+        if (!pinned) label.show(null);
         prop = null;
       } else if (sinceLabel > 0.12) {
         // Reading a label takes a moment anyway, and every one makes some objects.
         sinceLabel = 0;
         prop = props.inspect(camera.position, gaze)?.prop ?? null;
-        label.show(machines.inspect(camera.position, gaze));
+        if (!pinned) label.show(machines.inspect(camera.position, gaze));
       }
       if (idle) hud.quest.prompt("");
       else if (station) hud.quest.prompt(`${key("use")}  use the terminal`);
       else if (thing) hud.quest.prompt(thing.prompt() ?? "");
       else if (prop) hud.quest.prompt(`${key("use")}  look closer`);
-      else hud.quest.prompt(look.locked || gamepad ? "" : "Click  to look around");
+      else hud.quest.prompt(look.locked || gamepad || touch.on ? "" : "Click  to look around");
+      const useful = !!(station || thing || prop);
+      touch.sync(idle, gamepad, useful, hud.phone.unread > 0);
     },
   };
 }

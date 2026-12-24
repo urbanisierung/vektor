@@ -24,7 +24,8 @@
   display: flex;
   background: rgb(7 10 15 / 90%);
   border-right: 1px solid var(--line);
-  padding: max(28px, env(safe-area-inset-top)) max(40px, env(safe-area-inset-left)) 28px;
+  padding: max(28px, env(safe-area-inset-top)) max(40px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left));
 }
 .menu[data-screen="how"] .card {
   width: min(820px, 100%);
@@ -215,7 +216,8 @@
 @media (max-width: 700px) {
   .menu .card {
     width: 100%;
-    padding-inline: 22px;
+    padding-left: max(22px, env(safe-area-inset-left));
+    padding-right: max(22px, env(safe-area-inset-right));
     border: 0;
   }
   .menu h1 {
@@ -248,4 +250,58 @@
 
 .menu [hidden] {
   display: none;
+}
+
+.menu .padrows {
+  display: grid;
+  gap: 10px;
+}
+.menu:not(.touch) .tc,
+.menu.touch .kb {
+  display: none;
+}
+
+/* Fingers: targets of 44px, 8px apart, nothing under 12px. */
+@media (pointer: coarse) {
+  .menu .choice {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .menu .choice button,
+  .menu .choice button:first-child,
+  .menu .choice button:last-child {
+    flex: 1 1 60px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: 0;
+    border-radius: 3px;
+  }
+  .menu input.name {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .menu input[type="range"] {
+    min-height: 44px;
+  }
+  .menu .kicker {
+    font-size: 12px;
+  }
+}
+
+/* A phone held sideways: the title fits without scrolling. */
+@media (pointer: coarse) and (max-height: 500px) {
+  .menu .card {
+    width: min(520px, 100%);
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .menu section {
+    gap: 8px;
+  }
+  .menu h1 {
+    font-size: 28px;
+  }
+  .menu [data-screen="title"] :is(.kicker, .lead) {
+    display: none;
+  }
 }

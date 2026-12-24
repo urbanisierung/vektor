@@ -6,8 +6,8 @@ import { type Sky } from "./sky";
 import shader from "./sunland.wgsl?raw";
 
 /** Texels a side of the map. */
-const SIDE = { low: 1024, medium: 1024, high: 1536, ultra: 2048 } as const;
-const TOP_SIDE = 2048;
+const SIDE = { phone: 640, low: 1024, medium: 1024, high: 1536, ultra: 2048 } as const;
+const TOP_SIDE = { phone: 1024, low: 2048, medium: 2048, high: 2048, ultra: 2048 } as const;
 const CALM_SIDE = 512;
 /** The ground with what stands on it, and the ground. */
 const HEIGHTS_FORMAT = "rg16float";
@@ -35,6 +35,7 @@ export function createSunLand(
   const { device } = ctx;
   const { data } = daylight;
   const side = SIDE[ctx.quality.tier];
+  const topSide = TOP_SIDE[ctx.quality.tier];
   const { min, spacing, side: samples } = ground.terrain;
   const extent = (samples - 1) * spacing;
   const { TEXTURE_BINDING, STORAGE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
@@ -63,7 +64,7 @@ export function createSunLand(
   const top = device.createTexture({
     label: "land from above",
     format: TOP_FORMAT,
-    size: [TOP_SIDE, TOP_SIDE],
+    size: [topSide, topSide],
     usage: TEXTURE_BINDING | RENDER_ATTACHMENT,
   });
   const values = new Float32Array(16);

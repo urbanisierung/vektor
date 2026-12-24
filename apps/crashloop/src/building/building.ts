@@ -1,5 +1,5 @@
 /** The whole building: shell, furniture, lamps, doors and the moods. */
-import type { Engine, ReflectionProbe, Rgb } from "@vektor/engine";
+import type { Engine, ReflectionProbe, Rgb, Tier } from "@vektor/engine";
 import { createSurfaceTextures, SOLID_STRIDE, Solid } from "@vektor/shell";
 import { createDoors, type Doors } from "./doors";
 import { Kit, RoomKit } from "./kit";
@@ -13,6 +13,15 @@ import type { Part } from "./places/design";
 import { type AreaId, AREAS, areaOf, DOORS, roomOf } from "./plan";
 import { buildShell } from "./shell";
 import { Kind, portals } from "./solids";
+
+/** Size of the surface textures. A phone has 250 MB for everything, and 18 of them. */
+const SURFACE: Readonly<Record<Tier, number>> = {
+  phone: 448,
+  low: 512,
+  medium: 1024,
+  high: 1024,
+  ultra: 1024,
+};
 
 export interface Building {
   readonly kit: Kit;
@@ -42,12 +51,7 @@ export function createBuilding(
 ): Building {
   const { context } = engine;
   engine.setMaterialTextures(
-    createSurfaceTextures(
-      context.device,
-      paint,
-      SIZES,
-      texels ?? (context.quality.tier === "low" ? 512 : 1024),
-    ),
+    createSurfaceTextures(context.device, paint, SIZES, texels ?? SURFACE[context.quality.tier]),
   );
   const kit = new Kit(engine);
   buildShell(kit, solids);

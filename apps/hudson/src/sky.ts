@@ -1,4 +1,4 @@
-import type { Air, Engine } from "@vektor/engine";
+import { isLean, type Air, type Engine } from "@vektor/engine";
 import type { Part } from "./game";
 import { type Weather, windAt } from "./weather";
 
@@ -12,7 +12,7 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
   const { environment } = engine;
   const { sun, wind, drift } = environment;
   const aloft: [number, number] = [0, 0];
-  const painted = engine.context.quality.tier === "low";
+  const painted = isLean(engine.context.quality.tier);
   // Before the first frame: it decides what the engine makes.
   const air: Air = {
     hazeDepth: 1200,

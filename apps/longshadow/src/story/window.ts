@@ -1,5 +1,6 @@
 /** The DOM of the story (story.css). Content is set as text only; no logic here. */
 import "./story.css";
+import { worded } from "./words";
 
 export interface JournalPage {
   title: string;
@@ -27,12 +28,36 @@ export interface WindowEvents {
   leave(): void;
 }
 
-/** The plate under a button must not also take the click. */
-function clickable(el: HTMLElement, f: () => void): void {
-  el.addEventListener("click", (e) => {
-    e.stopPropagation();
-    f();
-  });
+/** A finger that moved further than this, in pixels, did not tap. */
+const SLOP = 10;
+/** A click this soon after a finger lifted is the same tap, in milliseconds. */
+const ECHO = 700;
+
+/**
+ * Calls on a click, and for a finger as soon as it lifts: iOS may send no click for a second one.
+ * The plate under a button must not also take it.
+ */
+function tappable() {
+  let tapped = -Infinity;
+  return (el: HTMLElement, f: () => void): void => {
+    let start: { id: number; x: number; y: number } | undefined;
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse") start = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    el.addEventListener("pointerup", (e) => {
+      if (start?.id !== e.pointerId) return;
+      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      start = undefined;
+      e.stopPropagation();
+      if (moved >= SLOP) return;
+      tapped = e.timeStamp;
+      f();
+    });
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!(e.timeStamp - tapped < ECHO)) f();
+    });
+  };
 }
 
 export function createWindow(
@@ -51,6 +76,9 @@ export function createWindow(
     el.hidden = true;
     return el;
   };
+  const clickable = tappable();
+  /** By touch the words name the touch buttons. */
+  const words = (text: string) => worded(text, host.classList?.contains("touching") === true);
   const root = make("div", "story");
   // Always in the page, so that screen readers notice what is put into it.
   const live = make("p", "story-live");
@@ -69,8 +97,8 @@ export function createWindow(
       name.textContent = who;
       name.hidden = who === "";
       text.className = who ? "story-text" : "story-text seen";
-      text.textContent = line;
-      say(who, line);
+      text.textContent = words(line);
+      say(who, text.textContent);
     };
     return { box, show };
   };
@@ -121,10 +149,13 @@ export function createWindow(
     note(title, lines = []) {
       note.box.hidden = title === null;
       if (title === null) return;
-      note.body.replaceChildren(make("h2", "", title), ...lines.map((l) => make("p", "", l)));
+      note.body.replaceChildren(
+        make("h2", "", title),
+        ...lines.map((l) => make("p", "", words(l))),
+      );
       note.body.scrollTop = 0;
       note.body.focus();
-      say("", [title, ...lines].join(" "));
+      say("", words([title, ...lines].join(" ")));
     },
     journal(pages) {
       journal.box.hidden = pages === null;

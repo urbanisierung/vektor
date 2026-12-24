@@ -1,4 +1,5 @@
 /** Everything one hears is made here: steps in rooms that echo, water, a hum in the north, bells in the endless room. */
+import { resumeSound } from "@vektor/shell";
 import type { RoomId } from "../plan";
 
 type Ground = "stone" | "wood" | "soft";
@@ -196,11 +197,13 @@ export function createSound(): Sound {
   const start = (): void => {
     if (!out) {
       out = build(new AudioContext());
+      resumeSound(out.ctx);
       out.master.gain.value = loud;
     }
     void out.ctx.resume();
   };
-  for (const event of ["pointerdown", "keydown"]) addEventListener(event, start);
+  // A finger counts only once it lifts.
+  for (const event of ["pointerdown", "pointerup", "keydown"]) addEventListener(event, start);
   return {
     update(dt, { room, metres, speed, aurora, valley, endless }) {
       if (!out) return;

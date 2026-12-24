@@ -2,7 +2,7 @@
  * The one array of surface textures. The engine has room for one, so every part of the picture lists its
  * layers here and asks for them by name: `layer: SURFACES["meadow"]!`.
  */
-import type { Engine, Tier } from "@vektor/engine";
+import { isLean, type Engine, type Tier } from "@vektor/engine";
 import { createSurfaceTextures, paintSurfaces } from "@vektor/shell";
 import { GROUND } from "./land/ground";
 import { PLANTS } from "./land/plants/surfaces";
@@ -26,7 +26,7 @@ const SETS: readonly SurfaceSet[] = [GROUND, CLOTHES, HOUSE, RUIN, MACHINES, PLA
 const PER_JOB = 2;
 /** Pixels per side. A layer takes 0.7 MB at 256, 2.8 MB at 512 and 11 MB at 1024. */
 const SIZE = 512;
-export const surfaceSize = (tier: Tier): number => (tier === "low" ? SIZE / 2 : SIZE);
+export const surfaceSize = (tier: Tier): number => (isLean(tier) ? SIZE / 2 : SIZE);
 
 /** WGSL of all sets with one `paint`. Those not in `wanted` keep their number and stay white. */
 export function joinSurfaces(

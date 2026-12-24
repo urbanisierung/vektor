@@ -9,9 +9,13 @@
     "./wgsl": "./wgsl.mjs",
     "./build-wasm": "./build-wasm.mjs",
     "./shot": "./shot.mjs",
+    "./phone": "./phone.mjs",
     "./bench": "./src/bench.ts",
+    "./memory": "./src/memory.ts",
     "./stats": "./src/stats.ts",
-    "./shell.css": "./src/shell.css"
+    "./shell.css": "./src/shell.css",
+    "./pad.css": "./src/pad.css",
+    "./phone.css": "./src/phone.css"
   },
   "scripts": {
     "lint": "vp lint",

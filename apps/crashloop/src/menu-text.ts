@@ -60,3 +60,25 @@ export const HELP: readonly (readonly [string, string])[] = [
     "Read the handbook pages on the shelves, call a colleague, or ask for a hint. Nobody is grading you. The stars are, a little.",
   ],
 ];
+
+/** What `HELP` says in other words while fingers are in use. */
+export const TOUCH_HELP: Readonly<Record<string, string>> = {
+  "Getting out": "Tap `✕` to leave a terminal. No vim jokes. You are free.",
+  "Copy and paste":
+    "Tap a word in a terminal to put it on the line. Tap a command in the handbook to copy it; an open terminal gets it typed. `paste` sits above the keyboard.",
+};
+
+/** The "Controls" panel while fingers are in use. */
+export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
+  ["Walk", "Hold the left half and push. Push to the rim to run."],
+  ["Look", "Drag on the right half."],
+  ["Use", "Tap a thing in the world, or the button `Use` when it shows."],
+  [
+    "Buttons",
+    "`Jump` and `Crouch` under your right thumb, `Phone`, `Handbook`, `Map` and `Menu` at the top.",
+  ],
+  [
+    "Terminal",
+    "Tap the words above the keyboard to build a command. Tap a word in the output to reuse it. `⌨` shows the keyboard, `wrap` folds long lines, `✕` leaves.",
+  ],
+];

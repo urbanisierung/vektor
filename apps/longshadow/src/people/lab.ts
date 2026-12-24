@@ -97,8 +97,9 @@ if (names) {
     midnight: params.has("midnight"),
   };
   list.forEach((name, i) => {
-    const built = [n("fine", 0.36)].map((fine) => mouldFigure(figure(name), fine));
+    const built = mouldFigure(figure(name), n("fine", 0.36));
     const who = new Villager(engine, materials, name, built, () => 0);
+    who.dress(0, built);
     const row = Math.min(10, list.length);
     const [x, z] = [((i % 10) - (row - 1) / 2) * n("apart", 1.25), Math.floor(i / 10) * 1.9];
     who.put(x, 0, z, heading);

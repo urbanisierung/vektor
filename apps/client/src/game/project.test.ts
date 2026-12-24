@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { createProjector } from "./project";
+import { clearOfThumbs, createProjector } from "./project";
 
 const camera = {
   position: new Float32Array([0, 0, 0]),
@@ -34,4 +34,11 @@ test("off screen clamps to the edge", () => {
 test("behind the camera stays on its side", () => {
   expect(at(3, 0, 10)).toMatchObject({ x: 760, off: true });
   expect(at(0, 0, 10)).toMatchObject({ x: 400, y: 560, off: true });
+});
+
+test("marks keep above the thumbs at the sides", () => {
+  expect(clearOfThumbs(830, 300, 874, 352)).toBe(158);
+  expect(clearOfThumbs(44, 300, 874, 352)).toBe(158);
+  expect(clearOfThumbs(437, 308, 874, 352)).toBe(308);
+  expect(clearOfThumbs(830, 100, 874, 352)).toBe(100);
 });
