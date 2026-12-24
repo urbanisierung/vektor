@@ -10,6 +10,7 @@ import type { Part, Stage } from "./part";
 import { createPitch } from "./pitch";
 import { createPlay } from "./play";
 import { createShow } from "./show";
+import { createSound } from "./sound";
 import { createSquad } from "./squad";
 import { createStadium } from "./stadium";
 import { loadSurfaces } from "./surfaces";
@@ -85,6 +86,8 @@ export async function create(
     play,
     show,
   ];
+  // After the camera: it places what it hears from there.
+  if (!still) parts.push(createSound(stage));
   return {
     controls: play.controls,
     async settle() {
