@@ -152,6 +152,25 @@ pub enum Touch {
     Won,
 }
 
+/// One body into another in this tick, for the referee: `World::clash`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Clash {
+    /// Who came into whom.
+    pub by: u8,
+    pub on: u8,
+    /// What `by` did: a tackle, a slide, or `Act::Move` for a shoulder.
+    pub act: Act,
+    /// `by` had met the ball before.
+    pub ball_first: bool,
+    /// How fast they met, m/s.
+    pub speed: f32,
+    /// 1 from behind, -1 face to face.
+    pub behind: f32,
+    /// `on` was brought down.
+    pub fell: bool,
+    pub at: Vec3,
+}
+
 /// Lets the player meet the ball in this tick. `go`: where they want to run, on the ground.
 pub fn meet(
     p: &mut Player,

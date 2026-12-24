@@ -13,14 +13,14 @@ pub mod rules;
 pub mod team;
 pub mod touch;
 
-use ball::{Ball, Hit};
+use ball::{Ball, Grass, Hit};
 use body::{Act, Player, Want};
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, Game, Input, Reader, Turn, Who, Writer};
 use pad::Pad;
 use rules::Phase;
 use team::Setup;
-use touch::{Dice, Touch};
+use touch::{Clash, Dice, Touch};
 
 pub const PLAYERS: usize = 22;
 
@@ -34,6 +34,10 @@ pub mod cue {
     pub const SAVE: u32 = 6;
     pub const TACKLE: u32 = 7;
     pub const PHASE: u32 = 8;
+    pub const BLOCK: u32 = 9;
+    pub const BUMP: u32 = 10;
+    pub const TRICK: u32 = 11;
+    pub const SLIDE: u32 = 12;
 }
 /// Cues of the last tick; more at once are dropped.
 pub const HEARD: usize = 6;
@@ -67,6 +71,9 @@ pub struct World {
     pub counts: [[u16; 8]; 2],
     pub heard: [Cue; HEARD],
     pub hears: u8,
+    pub grass: Grass,
+    /// The hardest meeting of two bodies in this tick.
+    pub clash: Option<Clash>,
 }
 /// Offsets into `World::counts`.
 pub mod count {
@@ -120,6 +127,8 @@ impl World {
 
     fn tick(&mut self, setup: &Setup) {
         self.hears = 0;
+        self.clash = None;
+        self.ball.grass = self.grass;
         pad::choose(self);
         let mut wants = [Want::default(); PLAYERS];
         for (i, want) in wants.iter_mut().enumerate() {
@@ -240,7 +249,7 @@ impl World {
 }
 
 impl Game for World {
-    const VERSION: u16 = 601;
+    const VERSION: u16 = 602;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = Setup;
@@ -277,9 +286,15 @@ impl Game for World {
             counts: [[0; 8]; 2],
             heard: [Cue::default(); HEARD],
             hears: 0,
+            grass: Grass::Dry,
+            clash: None,
         };
         world.command(1, 0, options >> 8 & 3);
         world.command(1, 1, options >> 10 & 3);
+        world.command(3, options >> 12 & 3, 0);
+        for pad in 0..2 {
+            world.command(2, pad, options >> 14 & 3);
+        }
         world
     }
     fn join(&mut self, setup: &Setup, _: usize) {

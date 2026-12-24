@@ -1,6 +1,8 @@
 //! What the page tells the sim besides the first pad.
 
 use crate::World;
+use crate::ball::Grass;
+use crate::pad::Help;
 use netplay::Input;
 
 impl World {
@@ -16,6 +18,20 @@ impl World {
                     pad.team = u8::from(b == 2);
                     pad.leads = pad.team * 11 + 9;
                 }
+            }
+            // How much a pad helps: pad, `Help`.
+            2 => {
+                if let Some(pad) = self.pads.get_mut(a as usize) {
+                    pad.help = Help::of(b);
+                }
+            }
+            // What the ball rolls on: `Grass`.
+            3 => {
+                self.grass = match a {
+                    1 => Grass::Wet,
+                    2 => Grass::Snow,
+                    _ => Grass::Dry,
+                };
             }
             _ => {}
         }

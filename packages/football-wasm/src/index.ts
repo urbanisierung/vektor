@@ -3,12 +3,12 @@ import { type Controls, type Layout, packControls, type Sim } from "@vektor/shel
 
 /** 0..11 the home team, its keeper first, then the away team. */
 export const PLAYERS = 22;
-export const PLAYER_FLOATS = 16;
+export const PLAYER_FLOATS = 24;
 export const PLAYER_WORDS = 6;
 /** `Host` in crates/football/src/draw.rs. */
 export const LAYOUT: Layout = {
-  abi: 601,
-  floats: 20 + PLAYERS * PLAYER_FLOATS,
+  abi: 602,
+  floats: 32 + PLAYERS * PLAYER_FLOATS,
   words: 32 + PLAYERS * PLAYER_WORDS,
 };
 
@@ -25,8 +25,12 @@ export const Match = {
   spot: 14,
   /** Per pad: how long its button is held, 0..1. */
   power: 17,
+  /** Per pad xyz: where the ball would go if the button were let go now. */
+  aim: 20,
+  /** Per pad: bend of a kick being aimed, -1..1, positive to the left. */
+  curl: 26,
   /** `PLAYERS` of `PLAYER_FLOATS`, see `Body`. */
-  players: 20,
+  players: 32,
 } as const;
 /** Offsets into one player's floats, the same as in `body` of draw.rs. */
 export const Body = {
@@ -45,6 +49,13 @@ export const Body = {
   meetAt: 12,
   /** 1 fresh, 0 worn out. */
   breath: 15,
+  /** Where in a cycle of two steps the legs are, 0..1: the left foot lands at 0, the right one at 0.5. */
+  stride: 16,
+  /** x, z of a foot: where it stands while its flag (`leftDown`, `rightDown`) is set, else where it will land. */
+  left: 17,
+  right: 19,
+  /** Left, right: how far a foot in the air has got, 0..1. */
+  swing: 21,
 } as const;
 /** Offsets into the words, the same as in `word` of draw.rs. */
 export const Now = {
@@ -63,6 +74,11 @@ export const Now = {
   scorer: 8,
   /** Per pad: whom it leads, or `NONE`. */
   leads: 9,
+  /** Per pad: the `Button` held for power, or 0; and whom the ball would go to, or `NONE`. */
+  charge: 11,
+  target: 13,
+  /** See `Grass`. */
+  grass: 15,
   /** Per team 8, see `Count`. */
   counts: 16,
   /** `PLAYERS` of `PLAYER_WORDS`, see `About`. */
@@ -81,7 +97,15 @@ export const About = {
   flags: 4,
 } as const;
 /** Bits of `About.flags`. `gone`: not on the pitch. */
-export const Flag = { gone: 1, booked: 2, sprints: 4 } as const;
+export const Flag = {
+  gone: 1,
+  booked: 2,
+  sprints: 4,
+  leftDown: 8,
+  rightDown: 16,
+  jockeys: 32,
+  shields: 64,
+} as const;
 export const NONE = 255;
 
 export const Phase = {
@@ -122,6 +146,21 @@ export const Act = {
   react: 19,
   signal: 20,
 } as const;
+/** `About.variant` of `Act.trick`: crates/football/src/body.rs says what each one is. */
+export const Trick = {
+  stepOver: 0,
+  rollLeft: 1,
+  rollRight: 2,
+  dragBack: 3,
+  feint: 4,
+  turn: 5,
+  roulette: 6,
+  burst: 7,
+} as const;
+/** What the ball rolls on. */
+export const Grass = { dry: 0, wet: 1, snow: 2 } as const;
+/** How much a pad helps to find the mate and the corner. */
+export const Help = { full: 0, some: 1, bare: 2 } as const;
 export const Part = {
   none: 0,
   leftFoot: 1,
@@ -155,6 +194,8 @@ export const Button = {
   finesse: 64,
   trick: 128,
   keeper: 256,
+  /** With the ball a mate runs ahead; without it a second one presses. */
+  call: 512,
 } as const;
 
 /** `seat` of a cue is the player, `strength` in brackets. */
@@ -172,6 +213,13 @@ export const CueKind = {
   tackle: 7,
   /** `seat`: the team that takes the restart. (`Phase`) */
   phase: 8,
+  /** A body in the way of a kick. (speed) */
+  block: 9,
+  /** Shoulder to shoulder, or brought down. (speed) */
+  bump: 10,
+  /** `Trick` */
+  trick: 11,
+  slide: 12,
 } as const;
 
 /** Players of a squad, floats per player and per team. See crates/football/src/team.rs. */
@@ -219,9 +267,21 @@ export const TEAM_FLOATS = PLAN_FLOATS + SQUAD * SKILLS.length;
 
 export type Side = "none" | "home" | "away";
 const SIDES: readonly Side[] = ["none", "home", "away"];
-/** For `sim.solo(0, skill, options(...))`. Minutes a half in real time; which team each pad leads. */
-export const options = (minutes: number, skill: number, pad1: Side, pad2: Side = "none"): number =>
-  minutes | (skill << 6) | (SIDES.indexOf(pad1) << 8) | (SIDES.indexOf(pad2) << 10);
+/** For `sim.solo(0, skill, options(...))`. Minutes a half in real time; which team each pad leads; `Grass`; `Help`. */
+export const options = (
+  minutes: number,
+  skill: number,
+  pad1: Side,
+  pad2: Side = "none",
+  grass: number = Grass.dry,
+  help: number = Help.full,
+): number =>
+  minutes |
+  (skill << 6) |
+  (SIDES.indexOf(pad1) << 8) |
+  (SIDES.indexOf(pad2) << 10) |
+  (grass << 12) |
+  (help << 14);
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -236,6 +296,8 @@ export interface Board {
   second(controls: Readonly<Controls>): void;
   /** Which team a pad (0 or 1) leads from now on. */
   seat(pad: number, side: Side): void;
+  /** How much a pad helps, see `Help`. */
+  help(pad: number, help: number): void;
 }
 export function openBoard(sim: Sim): Board {
   const x = sim.exports as unknown as Exports;
@@ -260,5 +322,6 @@ export function openBoard(sim: Sim): Board {
       x.command(0, packed[0]!, packed[1]!);
     },
     seat: (pad, side) => x.command(1, pad, SIDES.indexOf(side)),
+    help: (pad, help) => x.command(2, pad, help),
   };
 }
