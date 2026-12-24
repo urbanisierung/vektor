@@ -35,6 +35,7 @@ import { ellisIsland } from "./ellis-island";
 import { governorsIsland } from "./governors-island";
 import { intrepid } from "./intrepid";
 import { domino } from "./domino";
+import { belvedereCastle } from "./belvedere-castle";
 
 export const MODELS: readonly Model[] = [
   brooklynBridge,
@@ -80,4 +81,5 @@ export const MODELS: readonly Model[] = [
   governorsIsland,
   intrepid,
   domino,
+  belvedereCastle,
 ];
