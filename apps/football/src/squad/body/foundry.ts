@@ -21,6 +21,7 @@ export function createFoundry() {
   return {
     mould(piece: Piece): Promise<Skinned> {
       const id = next++;
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker, not a window
       workers[id % workers.length]!.postMessage({ id, piece });
       return new Promise((done, fail) => waiting.set(id, { done, fail }));
     },
