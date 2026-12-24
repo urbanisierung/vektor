@@ -45,7 +45,9 @@ const TOWN_PANES = array<vec4f, 14>(
 
 fn rgb_565(c: u32) -> vec3f {
   let v = vec3f(f32(c >> 11u) / 31.0, f32((c >> 5u) & 63u) / 63.0, f32(c & 31u) / 31.0);
-  return v * v * (0.75 + 0.25 * v) * 0.9 + 0.006;
+  let linear = v * v * (0.75 + 0.25 * v) * 0.9 + 0.006;
+  // Dust and weather: nothing on a street is as pure as its paint in the tin.
+  return mix(vec3f(dot(linear, vec3f(0.3, 0.6, 0.1))), linear, 0.78);
 }
 
 fn town_vary(in: CityVertex, begun: Varying, part: u32, height: f32) -> Varying {

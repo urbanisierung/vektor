@@ -611,7 +611,7 @@ fn surface(in: Varying) -> Surface {
   if (in.look & 0x7fu) >= TOWN {
     return town_surface(in, seed, part, w);
   }
-  if part == GABLE {
+  if part == GABLE && (in.look & 0x7fu) <= 17u {
     // More of the wall under it.
     var base = in.wall.rgb;
     if kind == HOUSE {

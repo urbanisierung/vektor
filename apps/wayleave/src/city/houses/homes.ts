@@ -100,7 +100,7 @@ function bounds(y: Yard, from: number, hex: number, left = true, right = true): 
   const side = (a: readonly [number, number], b: readonly [number, number], n: number) => {
     const roll = chance(lot.seed, n + 200) * 0.5 + kind * 0.5;
     if (roll < 0.55) y.line(CityThing.hedge, a, b, 0.7, 1.3 + roll, hex);
-    else if (roll < 0.8) y.line(CityThing.fence, a, b, 0.06, 1.5, of(WOODS, roll));
+    else if (roll < 0.8) y.line(CityThing.wood, a, b, 0.08, 1.6, of(WOODS, roll));
     else y.line(CityThing.wall, a, b, 0.25, 1.6, 0x9a4a35);
   };
   if (right) side([h, from], [h, deep - 0.3], 1);
@@ -254,11 +254,11 @@ function rows(y: Yard): void {
     garden(y, u - w / 2, u + w / 2, from);
     if (i < units - 1)
       y.line(
-        CityThing.fence,
+        CityThing.wood,
         [u + w / 2, set + d],
         [u + w / 2, deep - 0.4],
-        0.06,
-        1.6,
+        0.08,
+        1.5,
         of(WOODS, chance(lot.seed, 30)),
       );
     y.line(CityThing.wall, [door - 0.7, 0.15], [u - w / 2, 0.15], 0.2, 0.7, 0x9a4a35);
