@@ -9,3 +9,23 @@
 - **M5, two pads** at one screen, in one team or against each other.
 
 Measure feel: write down response times and turning circles next to those of real players. `brains` tests balance with your changes: tell it. Limit: a tick with 22 players under 0.25 ms in Wasm.
+
+## What came of it
+
+All five milestones are in. Tuning: `mod legs` in `body.rs`, the constants at the top of `ball.rs`, `carry`, `tackle` and `kick` in `touch.rs`, the top of `pad.rs`. After a change:
+`cargo test --release -p football --test feel --test pad`, then the examples `feel` (the numbers below) and `person 10 1` (somebody with four buttons plays whole matches).
+
+| Player with all skills at 0.6         | here           | the usual professional (from memory, not looked up) |
+| ------------------------------------- | -------------- | --------------------------------------------------- |
+| 10 m, 30 m from standing              | 1.77 s, 4.07 s | about 1.8 s, 4.2 s                                  |
+| Flat out                              | 31 km/h        | 30 to 35 km/h                                       |
+| Stops from flat out                   | 3.8 m          | 5 to 7 m: shorter here on purpose, it answers       |
+| Turn of 90 and 180 degrees at 25 km/h | 0.68 s, 1.22 s | not known                                           |
+| Free kick from 25 m, 8 turns a second | bends 2.8 m    | 2 to 3 m                                            |
+
+From the press: legs after 33 ms, a trick after 17 ms, a tapped pass leaves the foot after 183 ms, a tapped shot after 267 ms (both with 67 ms of tapping).
+A tick with 22 players in Wasm: 11 us on average, before the new brains; the limit is 250.
+
+- A contact is planned before it happens (`plan`, `when`): `Meet` says where and when, and follows if somebody else touches the ball.
+- A rival takes a dribbled ball without a tackle only when it is clearly nearer to them than to its owner.
+- Buttons: a kick waits up to 75 ticks for the ball; pass pressed during a shot's wind-up is a feint; without the ball THROUGH also sends the keeper, and SHOOT from a distance at speed slides.
