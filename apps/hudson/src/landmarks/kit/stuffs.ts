@@ -88,6 +88,9 @@ const table = {
   planks: { baseColor: [0.27, 0.19, 0.12], roughness: 0.85 },
   wood: { baseColor: [0.62, 0.58, 0.5], roughness: 0.8 },
   lawn: { baseColor: [0.075, 0.115, 0.04], roughness: 0.95 },
+  /** Crowns of late autumn. */
+  foliageOlive: { baseColor: [0.09, 0.085, 0.028], roughness: 0.95 },
+  foliageBrown: { baseColor: [0.17, 0.082, 0.028], roughness: 0.95 },
   water: { baseColor: [0.012, 0.025, 0.032], roughness: 0.08 },
   white: { baseColor: [0.78, 0.78, 0.76], roughness: 0.55 },
   black: { baseColor: [0.02, 0.02, 0.022], roughness: 0.5 },
