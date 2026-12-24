@@ -1,6 +1,9 @@
 /** The contract between the engine, its features and the game. Change it only on the integration branch. */
 
-/** Interleaved vertices: position xyz, normal xyz, uv. Counter-clockwise front faces. */
+/**
+ * Interleaved vertices: position xyz, normal xyz, uv. Counter-clockwise front faces. The arrays are the engine's from
+ * `addMesh` on: do not change them.
+ */
 export interface MeshData {
   vertices: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
@@ -145,7 +148,7 @@ export interface BatchDesc {
   far?: number;
 }
 
-/** Far copies of a mesh as pictures that take light, for trees. */
+/** Far copies of a mesh as pictures that take light, for trees. On tier `phone` add them before the first frame. */
 export interface ImpostorDesc {
   /** Photographed together, from around and from up to 75 degrees above. */
   parts: readonly { mesh: MeshId; material: MaterialId }[];

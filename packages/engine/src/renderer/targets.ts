@@ -1,4 +1,4 @@
-import { FOG_SIZE, type Targets } from "../api";
+import { FOG_SIZE, type Quality, type Targets } from "../api";
 
 export type OwnedTargets = Targets & { destroy(): void };
 
@@ -7,13 +7,21 @@ export function createTargets(
   width: number,
   height: number,
   output: { width: number; height: number },
+  { ao, reflections, volumetrics }: Readonly<Quality>,
 ): OwnedTargets {
   const all: GPUTexture[] = [];
-  const make = (label: string, format: GPUTextureFormat, extra = 0, scale = 1): GPUTexture => {
+  // What nothing writes stays zero, and one texel of that is enough: reads beyond it give zero, too.
+  const make = (
+    label: string,
+    format: GPUTextureFormat,
+    extra = 0,
+    scale = 1,
+    used = true,
+  ): GPUTexture => {
     const texture = device.createTexture({
       label,
       format,
-      size: [Math.ceil(width / scale), Math.ceil(height / scale)],
+      size: used ? [Math.ceil(width / scale), Math.ceil(height / scale)] : [1, 1],
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | extra,
     });
     all.push(texture);
@@ -23,7 +31,7 @@ export function createTargets(
     label: "fog",
     format: "rgba16float",
     dimension: "3d",
-    size: [...FOG_SIZE],
+    size: volumetrics ? [...FOG_SIZE] : [1, 1, 1],
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
   });
   all.push(fog);
@@ -36,8 +44,14 @@ export function createTargets(
     depth: make("depth", "depth32float"),
     normal: make("normal", "rgba16float"),
     velocity: make("velocity", "rg16float"),
-    occlusion: make("occlusion", "rgba8unorm", compute),
-    reflections: make("reflections", "rgba16float", compute | GPUTextureUsage.COPY_DST, 2),
+    occlusion: make("occlusion", "rgba8unorm", compute, 1, ao),
+    reflections: make(
+      "reflections",
+      "rgba16float",
+      compute | GPUTextureUsage.COPY_DST,
+      2,
+      reflections,
+    ),
     hdr: make("hdr", "rgba16float", compute),
     history: make("history", "rgba16float", compute | GPUTextureUsage.COPY_DST),
     fog,
