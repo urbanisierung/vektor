@@ -6,7 +6,7 @@ use crate::command::{Command, Fault};
 use crate::maths::V2;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 702;
+pub const ABI: u32 = 703;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
 pub const STATS: usize = 19;
 
@@ -44,6 +44,7 @@ pub const PLOT_WORDS: usize = 4;
 ///   highway outside the part to build on, from the rim inwards, then each; the same for the railway; `Place::horizon`, `snow`.
 /// 13 the box in which the land has changed since its version was `a`: least x, z, greatest x, z. Nothing: it has not.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
+/// 10 how the scenario stands, see `scenario::words`; with `a` = 1 + a number what that scenario has, see `scenario::kit`.
 pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
     out.clear();
     match kind {
@@ -84,6 +85,8 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 out.push(crate::maths::atan2(p.back.z, p.back.x).to_bits());
             }
         }
+        10 if a > 0 => crate::scenario::kit(a - 1, out),
+        10 => crate::scenario::words(city, out),
         12 => {
             let place = &city.place;
             put(out, place.wind);
@@ -126,7 +129,7 @@ pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
             fault as u32
         }
         Ok(deed) => {
-            out.push(deed.cost().to_bits());
+            out.push(city.price(&deed).to_bits());
             match deed {
                 Deed::Road(plan) => plan.curve.iter().for_each(|&p| put(out, p)),
                 Deed::Zone(_, plots) => plots.iter().for_each(|&p| put(out, p)),

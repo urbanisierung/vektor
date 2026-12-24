@@ -509,6 +509,8 @@ export interface Crowd {
   add(records: Float32Array<ArrayBuffer>, min: Rgb, max: Rgb): CrowdPatch;
   /** 0 day, 1 night: lamps and windows. Set as you like. */
   night: number;
+  /** New tints for a thing, at most 8: leaves through the year. Not per frame. */
+  tint(thing: number, tints: readonly Rgb[]): void;
 }
 export interface CrowdPatch {
   visible: boolean;
@@ -897,7 +899,7 @@ export interface Engine {
   addStreetTile(tile: StreetTileDesc): StreetTile;
   /** At most MAX_PANES. */
   addPane(pane: PaneDesc): Pane;
-  /** Once per world, see outdoor/crowd.ts. */
+  /** See outdoor/crowd.ts. Each has its own shapes, things and lanes; make them once and keep them. */
   addCrowd(desc: CrowdDesc): Crowd;
   addSkin(skin: SkinDesc): SkinId;
   /**

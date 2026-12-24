@@ -5,11 +5,15 @@ import {
   CHUNKS,
   type City,
   Fault,
+  Goal,
   loadCity,
   MAPS,
+  Measure,
   Road,
+  RULES,
   Shape,
   Stat,
+  Tale,
   Zone,
 } from "./index";
 
@@ -54,6 +58,20 @@ test("a saved city goes on as the one it was", async () => {
   expect(two.hash()).toBe(one.hash());
   expect(two.load(new Uint8Array(9))).toBe(false);
   expect(two.hash()).toBe(one.hash());
+});
+
+test("a scenario tells how it stands", async () => {
+  const city = await load();
+  expect(city.act({ do: "begin", scenario: 1 })).toBe(Fault.none);
+  const { words, floats } = city.tale();
+  expect(words[Tale.number]).toBe(1);
+  expect(words[Tale.steps]).toBe(12);
+  expect(words[Tale.stepMeasure]! & 255).toBe(Measure.road);
+  const goal = Tale.rulesF + RULES;
+  expect(words[goal + Goal.measure]! & 255).toBe(Measure.people);
+  expect(floats[goal + Goal.wantF + 1]).toBe(1000);
+  expect(words.length).toBe(goal + words[Tale.goals]! * Goal.words);
+  expect(city.act({ do: "begin", scenario: 99 })).toBe(Fault.unknown);
 });
 
 test("land is shaped, and says where", async () => {
