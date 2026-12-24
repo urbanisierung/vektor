@@ -1,13 +1,11 @@
 /** Where everything alive is: pure, from the land and the sim's tables. */
 import { Area } from "@vektor/newyork";
-import { Building, PLAY, PLOT, Road, WORLD, Zone } from "@vektor/wayleave-wasm";
+import { Building, ITEMS, PLAY, PLOT, Road, WORLD, Zone } from "@vektor/wayleave-wasm";
 
 /** Order of `Kind` and `Lane` of wildShapes.ts, which a test cannot load with its meshes. */
-const KIND = { sheep: 0, cow: 1, sail: 2 };
-const LANE = { sail: 0, smoke: 1, billow: 2, steam: 3 };
-const GAP = [290, 1.7, 4.2, 3.5];
-/** A sheep is the cow's shape, this much smaller. */
-const SHEEP = 0.55;
+const KIND = { bird: 0, sail: 1, sheep: 3, cow: 4, balloon: 7, flag: 8 };
+const LANE = { sail: 0, wake: 1, smoke: 2, billow: 3, steam: 4 };
+const GAP = [290, 290, 1.7, 4.2, 3.5];
 
 export interface Ground {
   /** `Area` of packages/newyork every 4 m, `side` a row, the world from the north west. */
@@ -240,12 +238,9 @@ export function herds(ground: Ground, taken: Uint8Array, lean: boolean): Records
         const id = sheep ? KIND.sheep : KIND.cow;
         const seed = hash(i * 97 + k, j, 8);
         const y = ground.height(x, z);
-        // One cow in four ambles along as it grazes; what orbits has the size of its shape.
-        if (!sheep && k % 4 === 3) out.orbit(id, x, y, z, seed, 3 + 3 * seed, 0.18, 0);
-        else {
-          const size = (sheep ? SHEEP : 1) * (0.9 + 0.2 * hash(i * 97 + k, j, 10));
-          out.stand(id, x, y, z, seed, hash(i * 97 + k, j, 9) * Math.PI * 2, size);
-        }
+        // One in four ambles along as it grazes.
+        if (k % 4 === 3) out.orbit(id, x, y, z, seed, 3 + 3 * seed, 0.18, 0);
+        else out.stand(id, x, y, z, seed, hash(i * 97 + k, j, 9) * Math.PI * 2);
       }
     }
   }
@@ -295,6 +290,61 @@ export function chimneys(list: readonly House[], lean: boolean): Records {
   return out.done();
 }
 
+const SCHOOL = ITEMS.indexOf("primary-school") + 1;
+
+export function flags(list: readonly House[]): Records {
+  const out = collector();
+  for (const h of list) {
+    const school = h.item === SCHOOL;
+    const inTown = !h.item && (h.zone === Zone.shops || h.zone === Zone.offices);
+    if (!school && !(inTown && hash(h.seed, 5) < 0.3)) continue;
+    for (const u of school ? [-4, 0, 4] : [h.wide / 2 - 1]) {
+      const [x, y, z] = spot(h, u, -h.deep / 2 + 1.5, h.y);
+      out.stand(KIND.flag, x, y, z, hash(h.seed, u | 0), Math.atan2(WIND[1], WIND[0]));
+    }
+  }
+  return out.done();
+}
+
+/** Flocks over the town and over the water. */
+export function flocks(
+  ground: Ground,
+  list: readonly House[],
+  rivers: readonly Reach[][],
+  lean: boolean,
+): Records {
+  const out = collector();
+  const flock = (x: number, z: number, high: number, birds: number, radius: number, k: number) => {
+    for (let i = 0; i < (lean ? birds / 2 : birds); i++) {
+      const a = hash(k, i, 11);
+      const b = hash(k, i, 12);
+      // Together, in a loose cloud.
+      out.orbit(
+        KIND.bird,
+        x + (a - 0.5) * 12,
+        Math.max(0, ground.height(x, z)) + high + b * 8,
+        z + (b - 0.5) * 12,
+        k * 0.37 + a * 0.14,
+        radius * (0.85 + 0.3 * b),
+        10,
+        3,
+      );
+    }
+  };
+  if (list.length) {
+    for (let k = 0; k < 5; k++) {
+      const h = list[Math.floor(hash(k, 1, 13) * list.length)]!;
+      flock(h.x, h.z, 28 + 12 * k, 34, 45 + 18 * k, k);
+    }
+  }
+  rivers.forEach((chain, c) => {
+    for (let i = 2; i < chain.length; i += 5) {
+      flock(chain[i]!.x, chain[i]!.z, 9, 22, Math.min(80, chain[i]!.half + 20), 20 + c * 50 + i);
+    }
+  });
+  return out.done();
+}
+
 export interface Boats {
   sailing: Records;
   moored: Records;
@@ -315,6 +365,7 @@ export function boats(rivers: readonly Reach[][], lean: boolean): Boats {
         const off = (p: Reach) => [p.x - way * Math.min(p.half * 0.45, 60), 0, p.z] as const;
         const [from, to] = [off(a), off(b)];
         sailing.lane(LANE.sail, from, to, s);
+        sailing.lane(LANE.wake, from, to, s);
         s += Math.hypot(to[0] - from[0], to[2] - from[2]);
       }
     }
@@ -334,4 +385,22 @@ export function boats(rivers: readonly Reach[][], lean: boolean): Boats {
     });
   }
   return { sailing: sailing.done(), moored: moored.done(), steam: steam.done() };
+}
+
+/** Balloons that drift in wide rounds. */
+export function balloons(cx: number, cz: number, lean: boolean): Records {
+  const out = collector();
+  for (let k = 0; k < (lean ? 3 : 7); k++) {
+    out.orbit(
+      KIND.balloon,
+      cx + (hash(k, 1, 18) - 0.5) * 1400,
+      90 + 190 * hash(k, 2, 18),
+      cz + (hash(k, 3, 18) - 0.5) * 1100,
+      hash(k, 4, 18),
+      150 + 200 * hash(k, 5, 18),
+      2.5,
+      6,
+    );
+  }
+  return out.done();
 }
