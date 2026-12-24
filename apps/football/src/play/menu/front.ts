@@ -198,6 +198,9 @@ const PAD_NAMES = "A,B,X,Y,LB,RB,LT,RT,Back,Start,L stick,R stick,D up,D down,D 
 );
 const padName = (i: number): string => PAD_NAMES[i] ?? (i < 0 ? "none" : `Button ${i}`);
 
+/** As the touch button and the hints call it. */
+const actionName = (a: Action): string => (a === "loft" ? "Lob" : a[0]!.toUpperCase() + a.slice(1));
+
 const training: Screen = (m) => {
   return {
     name: "training",
@@ -344,7 +347,7 @@ export const settingsScreen: Screen = (m) => {
         h(
           "div",
           "row",
-          h("span", "label", a[0]!.toUpperCase() + a.slice(1)),
+          h("span", "label", actionName(a)),
           h("div", "chips", remap(m, a, "key"), remap(m, a, "pad")),
         ),
       ),

@@ -13,6 +13,7 @@ import {
 import { clubOf } from "../../clubs/list";
 import { squadOf } from "../../clubs/squads";
 import { createRecord, type Scored } from "../record";
+import { scoredOf } from "../hud/logic";
 import { settingsScreen } from "./front";
 import { order, see } from "./logic";
 import { button, chips, crest, h, type Menu, type Screen, slider } from "./ui";
@@ -152,15 +153,18 @@ const lineup: Screen = (m) => {
   };
 };
 
+/** A shootout without a match shows the penalties as its score. */
 function scoreLine(m: Menu): HTMLElement {
   const { sim, fixture } = m.stage;
   const w = sim.words;
+  const score = (side: number): number =>
+    fixture.ends === 3 ? scoredOf(w[Now.kicks + side]!) : w[Now.score + side]!;
   return h(
     "div",
     "scoreline",
     crest(fixture.home, 44),
     h("b", {}, fixture.home.code),
-    h("strong", {}, `${w[Now.score]} : ${w[Now.score + 1]}`),
+    h("strong", {}, `${score(0)} : ${score(1)}`),
     h("b", {}, fixture.away.code),
     crest(fixture.away, 44),
   );
@@ -237,13 +241,15 @@ export const fullTime =
     const w = sim.words;
     const drill = fixture.drill;
     const kicks = [w[Now.kicks]!, w[Now.kicks + 1]!];
-    const spot = kicks.map((k) => (k >> 8).toString(2).split("1").length - 1);
+    // Nothing was played but the penalties: no statistics, and no second score.
+    const only = fixture.ends === 3;
+    const [mine, theirs] = kicks.map(scoredOf);
     return {
       name: "result",
-      title: drill ? "Drill done" : "Full time",
+      title: drill ? "Drill done" : only ? "Shootout over" : "Full time",
       body: [
         drill ? h("h2", {}, `${w[Now.score]} of 10`) : scoreLine(m),
-        kicks[0]! & 255 ? h("p", "note", `Penalties ${spot[0]} : ${spot[1]}`) : "",
+        kicks[0]! & 255 && !only ? h("p", "note", `Penalties ${mine} : ${theirs}`) : "",
         h(
           "div",
           "list",
@@ -252,7 +258,7 @@ export const fullTime =
             : button("rematch", () => m.restart(), "primary", drill ? "Again" : "Rematch"),
           button("menu", () => m.front(), "tile", "Menu"),
         ),
-        ...(drill ? [] : numbers(m, record.goals)),
+        ...(drill || only ? [] : numbers(m, record.goals)),
       ],
     };
   };

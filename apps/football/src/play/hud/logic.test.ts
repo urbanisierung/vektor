@@ -1,5 +1,15 @@
-import { expect, test } from "vite-plus/test";
-import { clockText, keyName, kicksOf, nextTeach, project, restartHint } from "./logic";
+import { describe, expect, it, test } from "vite-plus/test";
+import {
+  clockText,
+  keyName,
+  kicksOf,
+  nextTeach,
+  project,
+  restartHint,
+  Teach,
+  teachText,
+  scoredOf,
+} from "./logic";
 import { DEFAULTS } from "../settings";
 
 test("clock runs in mm:ss and stops at the end of a half in added time", () => {
@@ -63,4 +73,20 @@ test("each first-match hint comes once, at its moment", () => {
   expect(nextTeach(1, "mine", true)).toBe(2);
   expect(nextTeach(0, "theirs", false, true)).toBe(4);
   expect(nextTeach(4, "theirs", false, true)).toBeNull();
+});
+
+describe("the first match's hints", () => {
+  it("do not begin with a button that reads as a word", () => {
+    expect(teachText(Teach.pass, "pad", DEFAULTS)).toBe("Press A to pass to a mate");
+    expect(teachText(Teach.defend, "keys", DEFAULTS)).toBe(
+      "Lost it: press D to tackle, Space to change player",
+    );
+    expect(teachText(Teach.pass, "touch", DEFAULTS)).toBe("Tap Pass to find a mate");
+  });
+});
+
+it("counts the penalties that went in", () => {
+  // Three taken: in, miss, in.
+  expect(scoredOf(3 | (0b101 << 8))).toBe(2);
+  expect(scoredOf(0)).toBe(0);
 });

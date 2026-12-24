@@ -33,6 +33,12 @@ export function trickStick(out: Controls, x: number, y: number, yaw: number): vo
   out.pitch = idle ? 0 : (push * Math.PI) / 2;
 }
 
+/** A key or pad button that was pressed to be assigned. Those that pause the match cancel. */
+export function captured<T extends string | number>(kind: "key" | "pad", value: T): T | null {
+  const pauses: (string | number)[] = kind === "key" ? ["Escape", "KeyP"] : [9];
+  return pauses.includes(value) ? null : value;
+}
+
 export function keyBits(held: ReadonlySet<string>, keys: Settings["keys"]): number {
   let bits = 0;
   for (const action of ACTIONS)

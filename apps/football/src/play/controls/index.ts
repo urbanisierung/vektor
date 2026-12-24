@@ -7,6 +7,7 @@ import type { Device, Input } from "../api";
 import { ACTIONS, type Settings } from "../settings";
 import {
   attacking,
+  captured,
   DEAD,
   keyBits,
   nearerMate,
@@ -127,13 +128,14 @@ export function createInput(stage: Stage, settings: Settings): Input {
     "keydown",
     (e) => {
       if (capturing) {
-        const cancel = e.code === "Escape";
-        if (e.repeat || (capturing.kind === "pad" && !cancel)) return;
+        // While a pad button is awaited, keys can only cancel.
+        const value = captured("key", e.code);
+        if (e.repeat || (capturing.kind === "pad" && value !== null)) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         const { got } = capturing;
         capturing = null;
-        got(cancel ? null : e.code);
+        got(value);
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -307,7 +309,7 @@ export function createInput(stage: Stage, settings: Settings): Input {
       if (capturing.kind !== "pad" || got < 0) return;
       const done = capturing.got;
       capturing = null;
-      done(got);
+      done(captured("pad", got));
     } else if (start) api.onPause();
   };
 

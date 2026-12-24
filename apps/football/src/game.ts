@@ -106,6 +106,7 @@ export async function create(
     document.getElementById("loading")?.remove();
     session.paused = false;
   }
+  let live = false;
   return {
     controls: play.controls,
     bench: bench?.overlay,
@@ -113,6 +114,11 @@ export async function create(
       await Promise.all(parts.map((part) => part.settle?.()));
     },
     update({ dt, time, cues }) {
+      // For the play script: from now on the page answers gamepads, too.
+      if (!live) {
+        live = true;
+        document.documentElement.dataset["live"] = "";
+      }
       show.direct(dt, cues);
       for (const part of parts) part.update(dt, time, cues);
       bench?.fly();

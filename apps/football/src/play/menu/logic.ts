@@ -10,7 +10,7 @@ import {
 } from "../../clubs/contests";
 import { fixtureOf } from "../../fixture";
 import type { Device } from "../api";
-import { buttonName } from "../hud/logic";
+import { buttonName, scoredOf } from "../hud/logic";
 import type { Scored } from "../record";
 import type { Action, Settings } from "../settings";
 
@@ -84,8 +84,7 @@ export function resultFrom(
   if (words[Now.half]! >= 2) result.extraTime = true;
   const kicks = [words[Now.kicks]!, words[Now.kicks + 1]!];
   if (kicks[0]! & 255) {
-    const [a, b] = kicks.map((k) => (k >> 8).toString(2).split("1").length - 1);
-    result.penalties = [a!, b!];
+    result.penalties = [scoredOf(kicks[0]!), scoredOf(kicks[1]!)];
   }
   return result;
 }
@@ -157,10 +156,11 @@ export function drills(device: Device, settings: Settings): [string, string][] {
   const say = (action: Action): string =>
     `${device === "touch" ? "tap" : "press"} ${buttonName(action, device, settings)}`;
   const aim = device === "keys" ? "Aim with the arrows" : "Aim with the stick";
+  const load = `Hold ${buttonName("shoot", device, settings)} to load power, then let go.`;
   const shoot =
     device === "touch"
       ? "Swipe towards the goal, or hold Shoot; a curved swipe bends the ball."
-      : `Hold to load power: ${say("shoot")}, then let go. ${aim}.`;
+      : load;
   // Without the ball the touch buttons say what they do then.
   const [press, tackle, change] =
     device === "touch"
@@ -171,13 +171,47 @@ export function drills(device: Device, settings: Settings): [string, string][] {
       "Passing",
       `${aim} at a free mate and ${say("pass")}. To send him into space, ${say("through")}.`,
     ],
-    ["Shooting", shoot],
+    ["Shooting", device === "touch" ? shoot : `${shoot} ${aim}.`],
     ["Crossing", `From the wing, ${say("loft")} to put it in the box.`],
     [
       "Defending",
       `Stay between him and your goal. ${capital(press!)} to press, ${tackle} to tackle, ${change} to change player.`,
     ],
-    ["Free kicks", `${shoot} Go over or round the wall.`],
+    ["Free kicks", `${device === "touch" ? shoot : `${shoot} ${aim}.`} Go over or round the wall.`],
     ["Penalties", `${aim} at a corner. ${shoot}`],
   ];
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The index of the box nearest to `from` that way, else -1. Left and right stay in the row: a box
+ * has to be at the same height somewhere.
+ */
+export function nearest(from: Box, all: readonly Box[], dx: number, dy: number): number {
+  const x = from.left + from.width / 2;
+  const y = from.top + from.height / 2;
+  let best = -1;
+  let least = Infinity;
+  all.forEach((box, i) => {
+    const ex = box.left + box.width / 2 - x;
+    const ey = box.top + box.height / 2 - y;
+    const along = ex * dx + ey * dy;
+    const across = Math.abs(ex * dy - ey * dx);
+    // What lies between their edges counts: a wide slider is as near as a button below it.
+    const size = dx === 0 ? from.width + box.width : from.height + box.height;
+    const gap = Math.max(0, across - size / 2);
+    const level = box.top < from.top + from.height && from.top < box.top + box.height;
+    const cost = along + 2.5 * gap + 0.2 * across;
+    if (along > 4 && cost < least && (dy !== 0 || level)) {
+      least = cost;
+      best = i;
+    }
+  });
+  return best;
 }

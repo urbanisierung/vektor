@@ -5,6 +5,7 @@ import {
   differs,
   drills,
   eleven,
+  nearest,
   order,
   queryFor,
   recordCup,
@@ -123,11 +124,50 @@ describe("drills", () => {
       for (const [, how] of drills(device, DEFAULTS))
         for (const sentence of how.split(/(?<=\.) /)) expect(sentence).toMatch(/^[A-Z]/);
   });
+  it("say nothing twice", () => {
+    for (const device of ["keys", "pad", "touch"] as const)
+      for (const [name, how] of drills(device, DEFAULTS))
+        expect(how.match(/\bAim\b/g)?.length ?? 0, name).toBeLessThanOrEqual(1);
+  });
+  it("tell how a shot is loaded", () => {
+    const text = Object.fromEntries(drills("keys", DEFAULTS));
+    expect(text["Penalties"]).toBe(
+      "Aim with the arrows at a corner. Hold D to load power, then let go.",
+    );
+  });
   it("name the touch buttons as they are labelled", () => {
     const text = Object.fromEntries(drills("touch", DEFAULTS));
     expect(text["Crossing"]).toBe("From the wing, tap Lob to put it in the box.");
     expect(text["Defending"]).toBe(
       "Stay between him and your goal. Tap Press to press, tap Tackle to tackle, tap Switch to change player.",
     );
+  });
+});
+
+const box = (left: number, top: number, width = 60, height = 40) => ({
+  left,
+  top,
+  width,
+  height,
+});
+
+describe("focus that moves by direction", () => {
+  // A slider above, a row of chips, a row below.
+  const slider = box(190, 200, 700, 20);
+  const chips = [box(230, 370), box(300, 370), box(370, 370)];
+  const below = [box(190, 420), box(260, 420)];
+  const all = [slider, ...chips, ...below];
+  it("stays at the end of a row instead of jumping to another", () => {
+    expect(nearest(chips[2]!, all, 1, 0)).toBe(-1);
+    expect(nearest(chips[0]!, all, 1, 0)).toBe(2);
+  });
+  it("does not pass over a wide slider", () => {
+    const wide = box(190, 480, 700, 20);
+    const further = box(200, 600);
+    expect(nearest(below[0]!, [...all, wide, further], 0, 1)).toBe(all.length);
+  });
+  it("goes up and down to the nearest", () => {
+    expect(nearest(chips[2]!, all, 0, 1)).toBe(5);
+    expect(nearest(chips[0]!, all, 0, -1)).toBe(0);
   });
 });

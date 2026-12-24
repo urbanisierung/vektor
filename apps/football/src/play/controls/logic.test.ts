@@ -20,6 +20,7 @@ import {
   swipeShot,
   trickStick,
   turn,
+  captured,
 } from "./logic";
 
 const out = () => ({ x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 });
@@ -117,5 +118,15 @@ describe("the match", () => {
     words[Now.phase] = 4;
     words[Now.taking] = 1;
     expect(attacking(words, 0)).toBe(false);
+  });
+});
+
+describe("a new key or button", () => {
+  it("is not the one that pauses the match", () => {
+    expect(captured("key", "KeyP")).toBeNull();
+    expect(captured("key", "Escape")).toBeNull();
+    expect(captured("pad", 9)).toBeNull();
+    expect(captured("key", "KeyJ")).toBe("KeyJ");
+    expect(captured("pad", 0)).toBe(0);
   });
 });

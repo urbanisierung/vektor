@@ -20,7 +20,16 @@ import type { Part, Stage } from "../../part";
 import type { Device } from "../api";
 import { createRecord } from "../record";
 import { saveSettings, type Settings } from "../settings";
-import { clockText, kicksOf, nextTeach, project, restartHint, Teach, teachText } from "./logic";
+import {
+  clockText,
+  kicksOf,
+  nextTeach,
+  project,
+  restartHint,
+  scoredOf,
+  Teach,
+  teachText,
+} from "./logic";
 import { createRadar } from "./radar";
 import "./hud.css";
 
@@ -83,7 +92,8 @@ export function createHud(
     crest(0);
     score = el("span", bug, "fl-score");
     crest(1);
-    clock = el("span", bug, "fl-clock");
+    // A shootout only has no clock.
+    if (fixture.ends !== 3) clock = el("span", bug, "fl-clock");
   }
   const word = el("span", bug, "fl-word");
   const kicks = el("div", top, "fl-plate fl-kicks");
@@ -193,6 +203,8 @@ export function createHud(
 
       const home = words[Now.score]!;
       if (drill) say(score, `${home} / ${words[Now.counts + Count.shots]!}`);
+      else if (fixture.ends === 3)
+        say(score, `${scoredOf(words[Now.kicks]!)} – ${scoredOf(words[Now.kicks + 1]!)}`);
       else say(score, `${home} – ${words[Now.score + 1]!}`);
       if (clock) {
         const half = words[Now.half]!;

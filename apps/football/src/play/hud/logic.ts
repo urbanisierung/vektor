@@ -102,6 +102,12 @@ export function restartHint(phase: number, device: Device, settings: Settings): 
 }
 
 export type Kick = "" | "in" | "miss";
+/** Goals of a word of `Now.kicks`. */
+export function scoredOf(word: number): number {
+  let goals = 0;
+  for (let bits = word >>> 8; bits; bits &= bits - 1) goals++;
+  return goals;
+}
 /** Five dots from a word of `Now.kicks`; in sudden death the last five. */
 export function kicksOf(word: number): Kick[] {
   const taken = word & 255;
@@ -135,8 +141,10 @@ export function nextTeach(
 
 export function teachText(hint: number, device: Device, settings: Settings): string {
   const b = (action: Action): string => buttonName(action, device, settings);
-  if (hint === Teach.pass) return `${b("pass")} passes to a mate`;
+  // "A passes" would read as a sentence about some A: the verb comes first.
+  if (hint === Teach.pass)
+    return device === "touch" ? "Tap Pass to find a mate" : `Press ${b("pass")} to pass to a mate`;
   if (hint === Teach.shoot) return `Near goal: hold ${b("shoot")}, let go to shoot`;
   if (device === "touch") return "Lost it: Tackle wins it back, Switch changes player";
-  return `Lost it: ${b("shoot")} tackles, ${b("switch")} changes player`;
+  return `Lost it: press ${b("shoot")} to tackle, ${b("switch")} to change player`;
 }

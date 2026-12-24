@@ -6,7 +6,7 @@ import type { Club } from "../../clubs/list";
 import type { Stage } from "../../part";
 import type { Input } from "../api";
 import type { Settings } from "../settings";
-import type { Choice, Eleven } from "./logic";
+import { type Choice, type Eleven, nearest } from "./logic";
 
 export interface View {
   name: string;
@@ -137,11 +137,6 @@ const focusables = (root: HTMLElement): HTMLElement[] =>
     (el) => el.getClientRects().length > 0,
   );
 
-function centre(el: HTMLElement): [number, number] {
-  const r = el.getBoundingClientRect();
-  return [r.x + r.width / 2, r.y + r.height / 2];
-}
-
 /** To the nearest control that way. */
 export function move(root: HTMLElement, dx: number, dy: number): void {
   const all = focusables(root);
@@ -153,19 +148,8 @@ export function move(root: HTMLElement, dx: number, dy: number): void {
     from.dispatchEvent(new Event("input"));
     return;
   }
-  const [x, y] = centre(from);
-  let best: HTMLElement | undefined;
-  let least = Infinity;
-  for (const el of all) {
-    const [ex, ey] = centre(el);
-    const along = (ex - x) * dx + (ey - y) * dy;
-    const across = Math.abs((ex - x) * dy - (ey - y) * dx);
-    const cost = along + 2.5 * across;
-    if (el !== from && along > 4 && cost < least) {
-      least = cost;
-      best = el;
-    }
-  }
+  const boxes = all.map((el) => el.getBoundingClientRect());
+  const best = all[nearest(from.getBoundingClientRect(), boxes, dx, dy)];
   best?.focus();
   best?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }

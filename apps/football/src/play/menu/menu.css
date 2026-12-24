@@ -278,6 +278,7 @@
   text-align: center;
   white-space: nowrap;
 }
+#menu .scroll th:nth-child(2),
 #menu td.name {
   text-align: left;
 }

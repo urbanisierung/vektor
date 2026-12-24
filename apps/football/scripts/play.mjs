@@ -1,8 +1,9 @@
 // Smoke test of the built game in headless Chromium: every menu screen, a short match by keys, a league
-// match played to the result, then a match by touch on two phone sizes. Fails on any console error.
+// match played to the result, then a match by touch on two phone sizes, a cup round, a penalty shootout,
+// the six drills, and one and two gamepads with changed keys. Fails on any console error.
 //   pnpm --filter @vektor/football-wasm build && pnpm --filter @vektor/football build
 //   pnpm --filter @vektor/football play out/
-// `out/ http://host/football/play` plays on a running build instead. `ONLY=keys|menu|touch` runs one part.
+// `out/ http://host/football/play` plays on a running build instead. `ONLY=keys|menu|touch|cup|shootout|training|pads` runs one part.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -89,8 +90,9 @@ function on(page) {
       await this.loaded();
     },
     async loaded() {
-      await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
-      check(!(await page.locator("#fatal").isVisible()), "started, the loading picture is gone");
+      // The menu stands before the players are made: frames run only after that.
+      await page.locator("html[data-live]").waitFor({ state: "attached", timeout: 600_000 });
+      check(!(await page.locator("#fatal").isVisible()), "started, frames run");
     },
     /** Draws for a moment, so that the ground is behind the page's own things. */
     async picture(name) {
@@ -257,6 +259,377 @@ async function keys() {
   await page.context().close();
 }
 
+/** A desktop page that plays matches of one minute a half. */
+async function desk() {
+  const page = await watch(await browser.newPage({ viewport: { width: 960, height: 540 } }));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("floodlight.settings"))
+      localStorage.setItem("floodlight.settings", JSON.stringify({ last: { minutes: 1 } }));
+  });
+  return page;
+}
+
+const hold = async (page, key, held = 150) => {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(held);
+  await page.keyboard.up(key);
+};
+
+/** Waits for the result screen. `meanwhile` is asked twice a second; breaks are gone through. */
+async function toResult(page, ui, minutes, meanwhile) {
+  const end = Date.now() + minutes * 60_000;
+  const screen = (name) => page.locator(`#menu[data-screen="${name}"]:not([hidden])`);
+  for (let i = 0; Date.now() < end; i++) {
+    if (await screen("result").isVisible()) return true;
+    if (await screen("halftime").isVisible()) await ui.press("continue");
+    else await meanwhile?.();
+    if (i % 60 === 59) console.log(`     ${await page.locator(".fl-bug").textContent()}`);
+    await page.waitForTimeout(500);
+  }
+  return false;
+}
+
+const saved = (page, key) =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), key);
+
+/** A cup match of my club to its result, and into the next round. */
+async function cup() {
+  const page = await desk();
+  const ui = on(page);
+  await ui.open("");
+  await ui.screen("main");
+  await ui.press("cup");
+  await ui.press("club:lanterns");
+  await ui.press("play");
+  await page.waitForURL(/contest=cup/);
+  await ui.loaded();
+  await page.locator(".fl-bug").waitFor();
+  check(await toResult(page, ui, 30), "cup: full time comes");
+  await ui.picture("cup-result");
+  await ui.fits("cup result");
+  await ui.press("continue");
+  await ui.screen("cup");
+  let { cup: table } = await saved(page, "floodlight.cup");
+  check(table.round === 1, `cup: the round is recorded (${table.round})`);
+  await ui.picture("cup-after");
+  if (await ui.go("play").count()) {
+    await ui.press("play");
+    await page.waitForURL(/round=1/);
+    await ui.loaded();
+    await page.locator(".fl-bug").waitFor();
+    check(true, "cup: the quarter-final kicks off");
+  } else {
+    await ui.press("simulate");
+    ({ cup: table } = await saved(page, "floodlight.cup"));
+    check(table.round === 2, "cup: out, the next round is played without me");
+    await ui.picture("cup-out");
+  }
+  await page.context().close();
+}
+
+/** From the menu into a penalty shootout and to its end. */
+async function shootout() {
+  const page = await desk();
+  const ui = on(page);
+  await ui.open("");
+  await ui.screen("main");
+  await ui.press("shootout");
+  await ui.screen("shootout");
+  await ui.press("play");
+  await page.waitForURL(/ends=3/);
+  await ui.loaded();
+  await page.locator(".fl-bug").waitFor();
+  let shots = 0;
+  let pictured = false;
+  const shoot = async () => {
+    if (!pictured && (await page.locator(".fl-kicks i.in, .fl-kicks i.miss").count()) > 2) {
+      pictured = true;
+      await ui.picture("shootout");
+      await ui.clear("shootout");
+    }
+    const hint = page.locator(".fl-bottom .fl-plate", { hasText: "Penalty:" });
+    if (!(await hint.isVisible())) return;
+    const aim = shots++ % 2 ? "ArrowLeft" : "ArrowRight";
+    await page.keyboard.down(aim);
+    await hold(page, "KeyD", 500);
+    await page.keyboard.up(aim);
+  };
+  check(await toResult(page, ui, 20, shoot), "shootout: ends");
+  check(pictured, "shootout: the kicks are shown");
+  check(shots > 0, `shootout: my kicks are asked for (${shots})`);
+  const text = await ui.menu.innerText();
+  const [, a, b] = text.match(/(\d+) : (\d+)/) ?? [];
+  check(a !== undefined && a !== b, `shootout: there is a winner (${a} : ${b})`);
+  check((await ui.menu.locator(".stats").count()) === 0, "shootout: no statistics of a match");
+  await ui.picture("shootout-result");
+  await ui.fits("shootout result");
+  await ui.press("menu");
+  await ui.screen("main");
+  await page.context().close();
+}
+
+/**
+ * Every drill started from the menu. `FINISH` names those played to their end, ten tries each (some
+ * minutes); the others are left by the pause menu.
+ */
+async function training() {
+  const finish = (process.env.FINISH ?? "1,6").split(",").map(Number);
+  const page = await desk();
+  const ui = on(page);
+  await ui.open("");
+  const start = async (drill) => {
+    await ui.screen("main");
+    await ui.press("training");
+    await ui.press(`drill:${drill}`);
+    await page.waitForURL(new RegExp(`drill=${drill}`));
+    await ui.loaded();
+    await page.locator(".fl-bug").waitFor();
+  };
+  for (let drill = 1; drill <= 6; drill++) {
+    await start(drill);
+    await page.waitForTimeout(1500);
+    for (const key of ["ArrowUp", "KeyS", "KeyD"]) await hold(page, key, 300);
+    await ui.picture(`drill-${drill}`);
+    await ui.clear(`drill ${drill}`);
+    if (!finish.includes(drill)) {
+      await page.keyboard.press("Escape");
+      await ui.screen("pause");
+      await ui.picture(`drill-${drill}-pause`);
+      check((await ui.go("lineup").count()) === 0, `drill ${drill}: no line-up in the pause`);
+      await ui.press("quit");
+      await ui.screen("main");
+      await ui.loaded();
+      check(true, `drill ${drill}: left`);
+      continue;
+    }
+    check(await toResult(page, ui, 20), `drill ${drill}: done`);
+    const title = await ui.menu.locator("h1").innerText();
+    const tally = await ui.menu.locator("h2").first().innerText();
+    check(/drill done/i.test(title) && /of 10/i.test(tally), `drill ${drill}: ${tally}`);
+    await ui.picture(`drill-${drill}-result`);
+    await ui.fits(`drill ${drill} result`);
+    if (drill === finish.at(-1)) {
+      await ui.press("rematch");
+      await ui.loaded();
+      await page.locator(".fl-bug").waitFor();
+      check(true, "drill: again");
+    } else {
+      await ui.press("menu");
+      await ui.screen("main");
+      await ui.loaded();
+    }
+  }
+  await page.context().close();
+}
+
+/** Runs in the page: two standard gamepads of which the script holds the buttons. */
+function fakePads() {
+  window.fakePads = [];
+  window.rumbles = 0;
+  window.plug = (index) => {
+    window.fakePads[index] = {
+      index,
+      connected: true,
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      vibrationActuator: {
+        playEffect() {
+          window.rumbles++;
+          return Promise.resolve();
+        },
+      },
+    };
+  };
+  navigator.getGamepads = () => window.fakePads;
+}
+
+/** One gamepad through the menus, then two in one match, then changed buttons and keys. */
+async function pads() {
+  const page = await desk();
+  await page.addInitScript(fakePads);
+  const ui = on(page);
+  const set = (pad, button, pressed) =>
+    page.evaluate(
+      ([p, b, v]) => (window.fakePads[p].buttons[b] = { pressed: v, value: Number(v) }),
+      [pad, button, pressed],
+    );
+  // Software frames can take seconds: a button stays as it is until the page has seen it.
+  const frames = () =>
+    page
+      .evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      // A button may have begun to load the page again.
+      .catch(() => {});
+  const press = async (pad, button) => {
+    await set(pad, button, true);
+    await frames();
+    await set(pad, button, false).catch(() => {});
+    await frames();
+  };
+  const [A, B, LB, START, UP, DOWN, LEFT, RIGHT] = [0, 1, 4, 9, 12, 13, 14, 15];
+  const focused = () => page.evaluate(() => document.activeElement?.dataset.go ?? "");
+  const WAYS = { ArrowUp: UP, ArrowDown: DOWN, ArrowLeft: LEFT, ArrowRight: RIGHT };
+  /** The shortest way to `name`, found with the arrow keys; then walked with the pad. */
+  const reach = async (name) => {
+    const path = await page.evaluate(
+      ([goal, codes]) => {
+        const start = document.activeElement;
+        const paths = new Map([[start, []]]);
+        for (const at of paths.keys())
+          for (const code of codes) {
+            // Left and right move a slider itself.
+            if (at.type === "range" && /Left|Right/.test(code)) continue;
+            at.focus();
+            at.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
+            const to = document.activeElement;
+            if (!paths.has(to)) paths.set(to, [...paths.get(at), code]);
+          }
+        start.focus();
+        return [...paths].find(([el]) => el.dataset.go === goal)?.[1] ?? null;
+      },
+      [name, Object.keys(WAYS)],
+    );
+    for (const code of path ?? []) await press(0, WAYS[code]);
+    const found = path !== null && (await focused()) === name;
+    if (!found) check(false, `gamepad: ${name} is reached (focus stays on ${await focused()})`);
+    return found;
+  };
+  const choose = async (name) => (await reach(name)) && (await press(0, A));
+  /** Whether the lead player of tag `i` loads power while `down` holds something. */
+  const loads = async (i, down, up) => {
+    await down();
+    const bar = page.locator(".fl-tag .fl-bar.power").nth(i);
+    const seen = await bar.waitFor({ timeout: 15_000 }).then(
+      () => true,
+      () => false,
+    );
+    await up();
+    await page.waitForTimeout(500);
+    return seen;
+  };
+  const kickedOff = async () => {
+    await ui.loaded();
+    await page.locator(".fl-bug").waitFor();
+    // Walk-out, line-up and toss: a button skips each.
+    for (let i = 0; i < 40; i++) {
+      if (await page.locator(".fl-tag .fl-plate").first().isVisible()) break;
+      await press(0, A);
+      await page.waitForTimeout(1000);
+    }
+  };
+
+  await ui.open("");
+  await page.evaluate(() => window.plug(0));
+  await ui.screen("main");
+  await choose("setup");
+  await ui.screen("setup");
+  await press(0, B);
+  await ui.screen("main");
+  check(true, "gamepad: into a screen and back");
+  await choose("settings");
+  await ui.screen("settings");
+  check(await reach("defaults"), "gamepad: the last setting is reached");
+  await choose("map:pad:shoot");
+  await press(0, LB);
+  check((await ui.go("map:pad:shoot").innerText()) === "LB", "gamepad: shoot moves to LB");
+  await choose("map:pad:pass");
+  await press(0, START);
+  check((await ui.go("map:pad:pass").innerText()) === "A", "gamepad: Start cannot be assigned");
+
+  // Keys, by keyboard.
+  const assign = async (action, key) => {
+    await ui.press(`map:key:${action}`);
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+    return ui.go(`map:key:${action}`).innerText();
+  };
+  check((await assign("pass", "KeyJ")) === "J", "keys: pass moves to J");
+  check((await assign("shoot", "KeyK")) === "K", "keys: shoot moves to K");
+  check((await assign("sprint", "KeyP")) !== "P", "keys: P stays the pause key");
+  await ui.picture("remapped");
+  await ui.open("");
+  await page.evaluate(() => window.plug(0));
+  await ui.screen("main");
+  await ui.press("settings");
+  check(
+    (await ui.go("map:key:pass").innerText()) === "J" &&
+      (await ui.go("map:pad:shoot").innerText()) === "LB",
+    "changed keys are still there after a new load",
+  );
+  await ui.press("back");
+  await ui.press("training");
+  check((await ui.menu.innerText()).includes("press J"), "training names the changed key");
+  // In the shooting drill the lead has the ball: only then is power loaded.
+  const shooting = async () => {
+    await ui.press("drill:2");
+    await page.waitForURL(/drill=2/);
+    await ui.loaded();
+    await page.evaluate(() => window.plug(0));
+    await page.locator(".fl-tag .fl-plate").first().waitFor();
+  };
+  await shooting();
+  check(
+    await loads(
+      0,
+      () => page.keyboard.down("KeyK"),
+      () => page.keyboard.up("KeyK"),
+    ),
+    "the changed key shoots",
+  );
+  await ui.open("");
+  await page.evaluate(() => window.plug(0));
+  await ui.press("training");
+  await shooting();
+  check(
+    await loads(
+      0,
+      () => set(0, LB, true),
+      () => set(0, LB, false),
+    ),
+    "the changed pad button shoots",
+  );
+  await ui.open("");
+  await page.evaluate(() => window.plug(0));
+
+  // Two people, one against the other.
+  await choose("setup");
+  await ui.screen("setup");
+  await choose("pads:home,away");
+  await choose("play");
+  await page.waitForURL(/go=1/);
+  await ui.loaded();
+  await page.evaluate(() => (window.plug(0), window.plug(1)));
+  await kickedOff();
+  await page.waitForTimeout(1000);
+  check((await page.locator(".fl-tag .fl-plate:visible").count()) === 2, "two pads: two leads");
+  // The second pad switches its player without the ball (B since shoot moved to LB), or loads a kick.
+  const second = page.locator(".fl-tag:not(:has(.fl-mark)) .fl-plate").nth(1);
+  let moved = false;
+  for (let i = 0; i < 8 && !moved; i++) {
+    const was = await second.textContent();
+    await press(1, B);
+    await page.waitForTimeout(1000);
+    moved = (await second.textContent()) !== was;
+  }
+  check(moved, "second pad: changes its own player");
+  await ui.picture("two-pads");
+  await ui.clear("two pads");
+  await press(1, START);
+  await ui.screen("pause");
+  check(true, "second pad: Start pauses");
+  await choose("lineup");
+  await ui.screen("lineup");
+  check((await ui.go("team:1").count()) === 1, "two against: each team has its line-up");
+  await press(0, B);
+  await ui.screen("pause");
+  await press(0, B);
+  await ui.menu.waitFor({ state: "hidden" });
+  check(true, "gamepad: B resumes");
+  await page.waitForTimeout(20_000);
+  console.log(`     rumbles ${await page.evaluate(() => window.rumbles)}`);
+  await page.context().close();
+}
+
 /** By touch on a phone held sideways. */
 async function touch(width, height) {
   const tag = `touch-${width}x${height}`;
@@ -333,6 +706,10 @@ try {
     await touch(667, 375);
   }
   if (!only || only === "keys") await keys();
+  if (!only || only === "cup") await cup();
+  if (!only || only === "shootout") await shootout();
+  if (!only || only === "training") await training();
+  if (!only || only === "pads") await pads();
 } catch (error) {
   errors.push(String(error));
 } finally {
