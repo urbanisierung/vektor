@@ -3,7 +3,7 @@ use crate::lots::Zone;
 use crate::maths::{V2, cos, noise, sin, v2};
 use crate::{City, Command, PLAY, economy, growth};
 use core::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BTreeSet, BinaryHeap};
 
 pub fn road(city: &mut City, kind: u8, a: V2, b: V2) {
     bend(city, kind, a, a.lerp(b, 0.5), b);
@@ -41,6 +41,14 @@ fn act(city: &mut City, command: &Command) {
 }
 /// Builds on the zoned plots until `share` of the tries of a full town are spent, all houses finished and `full` of 1 lived in.
 pub fn grow(city: &mut City, people: u32, full: f32) {
+    // Streets across a river that nothing leads to are no part of the town.
+    let loose = city.state.roads.each().filter(|(_, s)| !s.connected);
+    let loose: Vec<u32> = loose.map(|(id, _)| id).collect();
+    for id in loose {
+        if let Some(changed) = city.state.roads.remove(id) {
+            city.relay(changed);
+        }
+    }
     let all = [1.0; 6];
     let mut have = 0;
     let mut idle = 0;
@@ -100,9 +108,44 @@ fn try_road(city: &mut City, kind: u8, a: V2, b: V2) -> bool {
     let curve = [a, a.lerp(b, 0.5), b];
     city.act(&Command::Road { kind, curve }).is_ok()
 }
-/// A road from place to place that goes around water and slopes.
+/// A road from place to place that goes around slopes, and over water only where it is narrow.
 pub fn link(city: &mut City, kind: u8, from: V2, to: V2) {
-    let way = path(city, from, to);
+    let mut way = path(city, from, to);
+    // Streets that are there already are used as far as they go: only the gap between the two nets is built.
+    let (here, there) = (net(city, from), net(city, to));
+    if here.is_empty() || here != there {
+        let near = |net: &BTreeSet<u32>, p: V2| {
+            let on = |id: u32| net.contains(&id);
+            let roads = &city.state.roads;
+            let far = v2(45.0, 45.0);
+            roads
+                .near(p - far, p + far)
+                .filter(|(id, s)| on(*id) && s.ground())
+                .map(|(_, s)| crate::roads::at(&s.curve, crate::roads::nearest(&s.curve, p).0))
+                .min_by(|a, b| (*a - p).length().total_cmp(&(*b - p).length()))
+                .filter(|q| (*q - p).length() < 45.0)
+        };
+        if let Some((i, p)) = way
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, &p)| near(&here, p).map(|q| (i, q)))
+        {
+            way.drain(..i);
+            way[0] = p;
+        }
+        if let Some((i, p)) = way
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find_map(|(i, &p)| near(&there, p).map(|q| (i, q)))
+        {
+            way.truncate(i + 1);
+            way[i] = p;
+        }
+    } else {
+        return;
+    }
     let mut at = 0;
     while at + 1 < way.len() {
         let next = (at + 1..way.len().min(at + 16))
@@ -110,14 +153,33 @@ pub fn link(city: &mut City, kind: u8, from: V2, to: V2) {
             .find(|&n| try_road(city, kind, way[at], way[n]));
         match next {
             Some(n) => at = n,
-            None => return city.state.story.tally[7] += 1.0,
+            None => {
+                if std::env::var_os("SCENARIO").is_some() {
+                    eprintln!("setup: no way on from {:?} to {to:?}", way[at]);
+                }
+                return city.state.story.tally[7] += 1.0;
+            }
         }
     }
     if way.is_empty() {
         city.state.story.tally[7] += 1.0;
     }
 }
-/// Dry and gentle, in steps of 40 m; empty when there is none.
+/// All roads that can be reached from the one at a place.
+fn net(city: &City, from: V2) -> BTreeSet<u32> {
+    let roads = &city.state.roads;
+    let mut out = BTreeSet::new();
+    let mut open: Vec<u32> = roads.pick(from, 20.0).map(|r| r.0).into_iter().collect();
+    while let Some(id) = open.pop() {
+        if out.insert(id) {
+            let s = roads.get(id);
+            open.extend(roads.arms(s.a).map(|a| a.0));
+            open.extend(roads.arms(s.b).map(|a| a.0));
+        }
+    }
+    out
+}
+/// Gentle, and dry wherever that is not a long way round, in steps of 40 m; empty when there is none.
 pub fn path(city: &City, from: V2, to: V2) -> Vec<V2> {
     const STEP: f32 = 40.0;
     const SIDE: i32 = 101;
@@ -163,10 +225,11 @@ pub fn path(city: &City, from: V2, to: V2) -> Vec<V2> {
             });
             let rise = (city.land.height(b.x, b.z) - city.land.height(a.x, a.z)).abs();
             let long = (b - a).length();
-            if !dry || rise > 0.11 * long {
+            if dry && rise > 0.11 * long {
                 continue;
             }
-            let cost = so_far + (long + 14.0 * rise) as u32;
+            // A bridge is as dear as a long way round.
+            let cost = so_far + (long * if dry { 1.0 } else { 9.0 } + 14.0 * rise) as u32;
             let n = (z * SIDE + x) as usize;
             if cost < best[n].0 {
                 best[n] = (cost, c);

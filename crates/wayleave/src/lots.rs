@@ -121,15 +121,21 @@ pub fn lay_beside(
     }
     let reach = PLOT * DEEP as f32 + 40.0;
     let (low, high) = roads::bounds(&road.curve, reach);
+    // Each with the room that it needs, and the box around that.
     let others: Vec<_> = roads
         .near(low, high)
         .filter(|(o, s)| *o != id && s.form != form::TUNNEL)
+        .map(|(o, s)| {
+            let clear = s.half() + PAVEMENT + PLOT * 0.45;
+            (o, s, clear, roads::bounds(&s.curve, clear))
+        })
         .collect();
     let older: Vec<V2> = others
         .iter()
-        .filter(|(o, _)| *o < id)
-        .filter_map(|(o, _)| strips.get(*o as usize))
+        .filter(|(o, ..)| *o < id)
+        .filter_map(|(o, ..)| strips.get(*o as usize))
         .flat_map(|s| s.plots.iter().filter(|p| p.fit).map(|p| p.at))
+        .filter(|p| p.x > low.x && p.z > low.z && p.x < high.x && p.z < high.z)
         .collect();
     // Even steps along the curve, whatever t does.
     let line = roads::line(&road.curve);
@@ -166,9 +172,9 @@ pub fn lay_beside(
                     && p.z.abs() < PLAY
                     && slope < 2.6
                     && !land.wet(p.x, p.z)
-                    && others.iter().all(|(_, o)| {
-                        let clear = KINDS[o.kind as usize].width / 2.0 + PAVEMENT + PLOT * 0.45;
-                        roads::nearest(&o.curve, p).1 > clear
+                    && others.iter().all(|(_, o, clear, (low, high))| {
+                        let out = p.x < low.x || p.z < low.z || p.x > high.x || p.z > high.z;
+                        out || roads::nearest(&o.curve, p).1 > *clear
                     })
                     // Inside of a bend a road comes near itself.
                     && roads::nearest(&road.curve, p).1 > off - 1.0

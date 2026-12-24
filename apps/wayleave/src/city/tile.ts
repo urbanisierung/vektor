@@ -3,7 +3,17 @@
  * New York's blocks and streets then do the rest. A first version: every building is a box with a roof.
  */
 import { Area, Building as Look, type Tile, TILE, UNIT } from "@vektor/newyork";
-import { Building, ITEMS, PLOT, Road, ROAD_WIDTHS, WORLD, Zone } from "@vektor/wayleave-wasm";
+import {
+  Building,
+  Form,
+  ITEMS,
+  LaidRoad,
+  PLOT,
+  ROAD_WIDTHS,
+  RoadKind,
+  WORLD,
+  Zone,
+} from "@vektor/wayleave-wasm";
 
 /** Copies of the sim's tables, for a worker. */
 export interface Order {
@@ -11,6 +21,7 @@ export interface Order {
   /** Of the tile: 0 up to 2 * WORLD / TILE. */
   column: number;
   row: number;
+  /** `LaidRoad`s. */
   roads: Uint32Array<ArrayBuffer>;
   buildings: Uint32Array<ArrayBuffer>;
 }
@@ -18,7 +29,8 @@ export interface Order {
 /** Tiles of packages/newyork are counted from the corner of its own, larger world. */
 export const FIRST = 20 - WORLD / TILE;
 
-const KINDS = [6, 4, 1] as const;
+/** Of roads, as packages/newyork counts them. */
+const KINDS = [6, 4, 1, 6, 6, 3, 6, 9, 10, 6, 2] as const;
 
 const step = (v: number) => Math.round(v * UNIT);
 
@@ -124,12 +136,27 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
   }
   houses.sort((a, b) => b.top - a.top);
 
-  const lines: { points: number[]; kind: number; width: number }[] = [];
-  for (let at = 0; at < roads.length; at += Road.words) {
-    const c = f.subarray(at + Road.curveF, at + Road.curveF + 6);
-    const parts = Math.max(1, Math.ceil(f[at + Road.lengthF]! / 12));
-    const kind = roads[at + Road.kind]! & 0xff;
-    let open: number[] | null = null;
+  /** `heights` in decimetres over the water, 0 on the ground. */
+  const lines: {
+    points: number[];
+    heights: number[];
+    kind: number;
+    width: number;
+    way: number;
+  }[] = [];
+  for (let at = 0; at < roads.length; at += LaidRoad.words) {
+    const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
+    const y = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 12));
+    const look = roads[at + LaidRoad.look]!;
+    const [kind, form] = [look & 0xff, (look >> 8) & 0xff];
+    if (form === Form.tunnel) continue;
+    const high = (t: number): number => {
+      const s = 1 - t;
+      const h = s * s * y[0]! + 2 * s * t * y[1]! + t * t * y[2]!;
+      return form === Form.bridge ? Math.max(1, Math.round(h * 10)) : 0;
+    };
+    let open: (typeof lines)[number] | null = null;
     let [px, pz] = [c[0]!, c[1]!];
     for (let i = 1; i <= parts; i++) {
       const t = i / parts;
@@ -140,10 +167,17 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
       // Every piece belongs to the tile of its middle.
       if (mx >= 0 && mx < TILE && mz >= 0 && mz < TILE) {
         if (!open) {
-          open = [step(px - x0), step(pz - z0)];
-          lines.push({ points: open, kind: KINDS[kind]!, width: ROAD_WIDTHS[kind]! * 4 });
+          open = {
+            points: [step(px - x0), step(pz - z0)],
+            heights: [high((i - 1) / parts)],
+            kind: KINDS[kind]!,
+            width: ROAD_WIDTHS[kind]! * 4,
+            way: Number(kind === RoadKind.oneWay || kind === RoadKind.ramp),
+          };
+          lines.push(open);
         }
-        open.push(step(x - x0), step(z - z0));
+        open.points.push(step(x - x0), step(z - z0));
+        open.heights.push(high(t));
       } else open = null;
       [px, pz] = [x, z];
     }
@@ -175,8 +209,8 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
       kind: Uint8Array.from(lines, (l) => l.kind),
       level: new Uint8Array(lines.length),
       width: Uint8Array.from(lines, (l) => l.width),
-      way: new Uint8Array(lines.length),
-      height: new Int16Array(lines.reduce((sum, l) => sum + l.points.length / 2, 0)),
+      way: Uint8Array.from(lines, (l) => l.way),
+      height: Int16Array.from(lines.flatMap((l) => l.heights)),
       bridge: new Uint8Array(lines.length),
     },
     areas: {
