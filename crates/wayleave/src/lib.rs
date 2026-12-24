@@ -14,6 +14,8 @@ pub mod lots;
 pub mod maps;
 pub mod maths;
 pub mod roads;
+pub mod scenario;
+pub mod scenarios;
 
 pub use city::City;
 pub use command::{Command, Fault};

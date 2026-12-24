@@ -6,7 +6,7 @@ use crate::command::{Command, Fault};
 use crate::maths::V2;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 701;
+pub const ABI: u32 = 702;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
 pub const STATS: usize = 19;
 
@@ -41,6 +41,7 @@ pub const PLOT_WORDS: usize = 4;
 /// 1 buildings of chunk `a`: number, middle x, y, z, way back x, z, wide | deep << 8 | item << 16 | zone << 24, level | floors << 8 |
 ///   seed << 16, built, people | workers << 16, road.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
+/// 10 how the scenario stands, see `scenario::words`.
 pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
     out.clear();
     match kind {
@@ -81,6 +82,7 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 out.push(crate::maths::atan2(p.back.z, p.back.x).to_bits());
             }
         }
+        10 => crate::scenario::words(city, out),
         _ => {}
     }
 }
@@ -101,7 +103,7 @@ pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
             fault as u32
         }
         Ok(deed) => {
-            out.push(deed.cost().to_bits());
+            out.push(city.price(&deed).to_bits());
             match deed {
                 Deed::Road(plan) => plan.curve.iter().for_each(|&p| put(out, p)),
                 Deed::Zone(_, plots) => plots.iter().for_each(|&p| put(out, p)),

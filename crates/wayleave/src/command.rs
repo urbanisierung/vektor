@@ -15,6 +15,10 @@ pub enum Fault {
     Money = 7,
     NoRoad = 8,
     Nothing = 9,
+    /// The scenario does not have it, or not yet.
+    Locked = 10,
+    /// Dearer than the council lets pass.
+    Council = 11,
 }
 
 /// The first word is the number in brackets, the others follow in order; places are `f32` bits.
@@ -36,6 +40,10 @@ pub enum Command {
     Tax { zone: Zone, percent: f32 },
     /// [6] 0 stands, 1 to 3.
     Speed(u8),
+    /// [15] question, answer: both from 0.
+    Answer { question: u8, answer: u8 },
+    /// [16] scenario, 0 for free play; then for free play the map, and 1 for a city without money worries. Everything there was is gone.
+    Begin { scenario: u8, map: u32, rich: bool },
 }
 
 impl Command {
@@ -72,6 +80,15 @@ impl Command {
                 percent: f(2)?.clamp(0.0, 30.0),
             },
             6 => Self::Speed(n(1)?.min(3)),
+            15 => Self::Answer {
+                question: n(1)?,
+                answer: n(2)?,
+            },
+            16 => Self::Begin {
+                scenario: n(1)?,
+                map: words.get(2).copied().unwrap_or(1),
+                rich: words.get(3) == Some(&1),
+            },
             _ => return None,
         })
     }

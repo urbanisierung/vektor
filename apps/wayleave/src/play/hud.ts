@@ -25,6 +25,8 @@ const SAYS: Readonly<Record<number, string>> = {
   [Fault.occupied]: "Something is in the way",
   [Fault.money]: "Not enough money",
   [Fault.noRoad]: "Needs a road next to it",
+  [Fault.locked]: "Not available here, or not yet",
+  [Fault.council]: "The council will not pay that much at once",
   [Fault.nothing]: "Nothing here to change",
 };
 

@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 701;
+export const ABI = 702;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -46,6 +46,8 @@ export const Fault = {
   money: 7,
   noRoad: 8,
   nothing: 9,
+  locked: 10,
+  council: 11,
 } as const;
 export type FaultCode = (typeof Fault)[keyof typeof Fault];
 
@@ -56,7 +58,10 @@ export type Command =
   | { do: "place"; item: number; at: Point }
   | { do: "remove"; at: Point }
   | { do: "tax"; zone: number; percent: number }
-  | { do: "speed"; speed: number };
+  | { do: "speed"; speed: number }
+  | { do: "answer"; question: number; answer: number }
+  /** Scenario 0 is free play on `map`, `rich` without money worries. Everything there was is gone. */
+  | { do: "begin"; scenario: number; map?: number; rich?: boolean };
 
 /** What a query left: valid until the next call of any kind. */
 export interface Answer {
@@ -84,6 +89,86 @@ export const Building = {
   road: 10,
 } as const;
 export const Plot = { words: 4, xF: 0, zF: 1, zone: 2, bearingF: 3 } as const;
+
+/** The scenario (`Measure` and `words` of scenario.rs): the head, then the rules, the goals, the news. */
+export const Tale = {
+  number: 0,
+  /** 0 it goes on; 1 over without a medal, 2 to 4 with bronze to gold; from 5 it was lost in a way of its own. */
+  ended: 1,
+  medal: 2,
+  day: 3,
+  /** 0 without end. */
+  days: 4,
+  step: 5,
+  steps: 6,
+  stepPlaceF: 7,
+  stepRadiusF: 9,
+  /** measure | about << 8 */
+  stepMeasure: 10,
+  stepNowF: 11,
+  stepWantF: 12,
+  /** 1 + its number, 0 none. */
+  question: 13,
+  questionUntil: 14,
+  answers: 15,
+  pricesF: 16,
+  /** Bits 0 to 7 roads, 8 to 15 zones, 16 taxes, 17 loans, 18 policies. */
+  locks: 19,
+  lockedItems: 20,
+  goals: 22,
+  news: 23,
+  rulesF: 24,
+} as const;
+export const RULES = 13;
+/** `Rule` of scenario.rs, offsets after `Tale.rulesF`. */
+export const Rule = {
+  taxes: 0,
+  upkeep: 1,
+  prices: 2,
+  houses: 3,
+  flats: 4,
+  shops: 5,
+  offices: 6,
+  industry: 7,
+  monthly: 8,
+  purse: 9,
+  water: 10,
+  snow: 11,
+  power: 12,
+} as const;
+/** The goals begin after the rules. */
+export const Goal = {
+  words: 12,
+  /** measure | about << 8 | at most << 16 | only the last day counts << 17 */
+  measure: 0,
+  nowF: 1,
+  wantF: 2,
+  medal: 5,
+  held: 6,
+  hold: 7,
+  /** Last day for the next medal, 0 any. */
+  by: 8,
+  placeF: 9,
+  radiusF: 11,
+} as const;
+/** After the goals, oldest first. */
+export const Said = { words: 4, event: 0, day: 1, placeF: 2 } as const;
+export const Measure = {
+  days: 0,
+  people: 1,
+  jobs: 2,
+  money: 3,
+  surplus: 4,
+  idle: 5,
+  peopleIn: 6,
+  standIn: 7,
+  things: 8,
+  grown: 9,
+  zoned: 10,
+  road: 11,
+  tally: 12,
+  tax: 13,
+} as const;
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -128,6 +213,10 @@ export function encode(command: Command): Uint32Array {
       return Uint32Array.from([5, command.zone, f(command.percent)]);
     case "speed":
       return Uint32Array.from([6, command.speed]);
+    case "answer":
+      return Uint32Array.from([15, command.question, command.answer]);
+    case "begin":
+      return Uint32Array.from([16, command.scenario, command.map ?? 1, Number(command.rich)]);
   }
 }
 
@@ -181,7 +270,9 @@ function open(x: Exports) {
     },
     act(command: Command): FaultCode {
       send(command);
-      return x.act() as FaultCode;
+      const fault = x.act() as FaultCode;
+      if (command.do === "begin") refresh();
+      return fault;
     },
     /** What `act` would do, for the picture under the pointer: see `draw::preview`. */
     preview(command: Command): Preview {
@@ -195,6 +286,8 @@ function open(x: Exports) {
     buildings: (chunk: number) => ask(1, chunk),
     /** All plots that can be built on, see `Plot`. */
     plots: () => ask(2),
+    /** How the scenario stands, see `Tale`. */
+    tale: () => ask(10),
     /** Copies: rows along x, heights every 8 m, cover (`Area` of packages/newyork) every 4 m. */
     heights: () => new Float32Array(x.memory.buffer, x.heights(), LAND_SIDE * LAND_SIDE).slice(),
     cover: () => new Uint8Array(x.memory.buffer, x.cover(), COVER_SIDE * COVER_SIDE).slice(),
