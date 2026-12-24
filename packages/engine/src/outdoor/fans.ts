@@ -56,7 +56,7 @@ interface Detail {
   middles: number;
 }
 const FULL: Detail = { cell: 64, near: 0.0058, middle: 0.017, nears: 1000, middles: 4000 };
-const LEAN: Detail = { cell: 32, near: 0.0058, middle: 0.017, nears: 300, middles: 1200 };
+const LEAN: Detail = { cell: 32, near: 0.0058, middle: 0.0125, nears: 300, middles: 1200 };
 const DETAIL: Readonly<Record<Tier, Detail>> = {
   phone: LEAN,
   low: LEAN,
