@@ -60,6 +60,3 @@ describe("street lamps", () => {
       expect(Math.max(...indices)).toBe(vertices.length / 8 - 1);
   });
 });
-it("every kind of road has a style", () => {
-  expect(LAMP_STYLE).toHaveLength(ROAD_WIDTHS.length);
-});

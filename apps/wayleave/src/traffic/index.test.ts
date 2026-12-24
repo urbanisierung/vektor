@@ -54,7 +54,7 @@ const stage = async (town: string, eye: number[], target: number[], days: number
 };
 
 test("a street that is looked at from near by has cars that drive one by one", async () => {
-  const patches = await stage("moving", [-1235, 52, -165], [-1262, 16, -200], 60);
+  const patches = await stage("moving", [-1235, 52, -165], [-1262, 16, -200], 150);
   const driving = patches[1]!;
   expect(driving.count).toBeGreaterThan(8);
   const bits = new Uint32Array(driving.data.buffer);

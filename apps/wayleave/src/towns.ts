@@ -212,7 +212,8 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
           // Every 160 m another street, so that several characters show.
           list[at + Building.road] = row * 8 + Math.floor((x - x0) / 160);
           // Two abandoned, two burnt, two without power on the upper side.
-          if (side < 0) list[at + Building.state] = [0, 0, 0, 4, 0, 16, 0, 1][n % 8]! * Number(n < 16);
+          if (side < 0)
+            list[at + Building.state] = [0, 0, 0, 4, 0, 16, 0, 1][n % 8]! * Number(n < 16);
           id++;
           x += wide * PLOT + (n % 5 === 4 ? 24 : 0);
         }

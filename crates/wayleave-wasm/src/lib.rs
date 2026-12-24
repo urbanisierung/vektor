@@ -121,7 +121,10 @@ pub extern "C" fn load(bytes: usize) -> u32 {
             .flat_map(|w| w.to_le_bytes())
             .take(bytes)
             .collect();
-        City::load(&all).map(|city| h.city.become_other(city)).is_some().into()
+        City::load(&all)
+            .map(|city| h.city.become_other(city))
+            .is_some()
+            .into()
     })
 }
 /// For the test that browser and tests compute the same bits.
