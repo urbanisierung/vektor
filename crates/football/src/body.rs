@@ -81,19 +81,20 @@ pub enum Trick {
     /// The foot circles over the ball, and one goes the other way.
     #[default]
     StepOver = 0,
-    /// The sole takes it to one's left, to one's right.
-    RollLeft = 1,
-    RollRight = 2,
     /// The sole pulls it back.
-    DragBack = 3,
-    /// Swings as if to shoot or pass, and does not.
-    Feint = 4,
-    /// Turns on the spot with the ball behind the standing leg.
-    Turn = 5,
+    DragBack = 1,
     /// A full turn over the ball.
-    Roulette = 6,
-    /// Past the rival with the outside of the foot, flat out.
-    Burst = 7,
+    Roulette = 2,
+    /// The sole takes it sideways: to which side, the ball's speed after it says.
+    Roll = 3,
+    /// Swings as if to shoot or pass, or leans one way, and does not.
+    Feint = 4,
+    /// Up over a leg that comes in.
+    Flick = 5,
+    /// Past the rival with the heel, flat out.
+    Heel = 6,
+    /// Turns on the spot with the ball behind the standing leg.
+    Turn = 7,
 }
 
 /// How somebody carries the body while moving.
@@ -130,16 +131,11 @@ pub struct Player {
     /// Yellow cards; `gone`: sent off or never there.
     pub booked: u8,
     pub gone: bool,
+    /// Walks off to be replaced; the shirt changes at the touch line.
+    pub leaves: bool,
     /// Runs flat out.
     pub sprints: bool,
     pub stance: Stance,
-    /// Where in a cycle of two steps the legs are, 0..1: the left foot lands at 0, the right one at 0.5.
-    pub stride: f32,
-    /// Left and right foot on the ground: where it stands while `down`, else where it will land.
-    pub feet: [Vec3; 2],
-    pub down: [bool; 2],
-    /// How far a foot in the air has got, 0..1.
-    pub swing: [f32; 2],
 }
 
 /// What a player is asked to do next, every tick anew.
@@ -198,6 +194,8 @@ pub const fn timing(act: Act) -> (u16, u16) {
         Act::Throw | Act::ThrowIn => (22, 40),
         Act::Fall => (0, 110),
         Act::Stumble => (0, 30),
+        Act::React => (0, 80),
+        Act::Signal => (0, 90),
         _ => (0, 0),
     }
 }
@@ -207,7 +205,7 @@ impl Player {
         (self.act, self.since, self.meet, self.variant) = (act, 0, meet, 0);
     }
     pub fn free(&self) -> bool {
-        matches!(self.act, Act::Move | Act::Hold)
+        matches!(self.act, Act::Move | Act::Hold | Act::React)
     }
     /// Metres per second flat out, and at a run.
     pub fn top_speed(&self, skills: &[f32; SKILLS]) -> (f32, f32) {
@@ -231,7 +229,7 @@ impl Player {
         }
         let mut goal = want.go.clamp_length_max(1.0) * speed;
         let grip = match self.act {
-            Act::Move => 1.0,
+            Act::Move | Act::React | Act::Signal => 1.0,
             Act::Slide | Act::Fall | Act::Dive => {
                 goal = Vec3::ZERO;
                 0.35

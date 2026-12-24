@@ -1,4 +1,4 @@
-//! Everything between a player and the ball: dribbling, trapping, passing, shooting, tackling, the keeper's hands. Owner: `match`.
+//! Everything between a player and the ball: dribbling, trapping, passing, shooting, tackling. The keeper's hands: `keeper.rs`. Owner: `match`.
 
 use crate::ball::{Ball, RADIUS, ground_speed};
 use crate::body::{Act, Make, Meet, Part, Player, timing};
@@ -217,23 +217,7 @@ pub fn meet(
             return Some(Touch::Kicked(ball.vel.length()));
         }
         Act::Dive | Act::Catch if p.since <= 40 => {
-            // Arms' length around where the dive has brought the body.
-            let hands = p.pos + Vec3::Y * 1.0;
-            if (ball.pos - hands).length() < 1.15 {
-                let hard = ball.vel.length();
-                if dice.roll() * 9.0 + hard < 20.0 + 9.0 * skills[skill::KEEPING] {
-                    p.begin(Act::Hold, Meet::default());
-                    return Some(Touch::Caught);
-                }
-                ball.vel = Vec3::new(
-                    -ball.vel.x * 0.25,
-                    3.0,
-                    ball.vel.z * 0.6 + dice.roll() * 7.0,
-                );
-                p.rest = 60;
-                return Some(Touch::Kicked(hard));
-            }
-            return None;
+            return crate::keeper::hands(p, ball, skills, dice);
         }
         Act::Tackle | Act::Slide if p.since >= 3 && p.since <= 22 => {
             let reach = if p.act == Act::Slide { 1.25 } else { 1.0 };

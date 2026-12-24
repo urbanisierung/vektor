@@ -20,19 +20,26 @@ impl World {
                 }
             }
             // How much a pad helps: pad, `Help`.
-            2 => {
+            16 => {
                 if let Some(pad) = self.pads.get_mut(a as usize) {
                     pad.help = Help::of(b);
                 }
             }
             // What the ball rolls on: `Grass`.
-            3 => {
+            17 => {
                 self.grass = match a {
                     1 => Grass::Wet,
                     2 => Grass::Snow,
                     _ => Grass::Dry,
                 };
             }
+            // A substitution at the next dead ball: team * 11 + place, then the index in the squad.
+            2 => {}
+            // A share of a team's plan from now on: team | offset in `plan` << 8, value * 1000.
+            3 => {}
+            // Goes on at once: ends a celebration, a pause, the wait for a restart.
+            4 => {}
+            // From 16 on: `match`.
             _ => {}
         }
     }
