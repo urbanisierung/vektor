@@ -247,9 +247,9 @@ pub fn think(world: &mut World, setup: &Setup) {
     for team in 0..2 {
         let level = world.wits(team);
         if !world.minds.teams[team].has && (fresh || (tick + team as u32 * 6).is_multiple_of(12)) {
-            shape::mark(world, team, &level);
+            shape::mark(world, team, level);
         }
-        with_ball(world, setup, team, &level);
+        with_ball(world, setup, team, level);
     }
     for me in 0..PLAYERS {
         let had = &mut world.minds.men[me].had;
