@@ -4,13 +4,15 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { ui } from "../ui";
 import { createControls, deadzone, Pad } from "./controls";
 import { defaultSettings } from "./settings";
-import { releaseTouch, stick, touch } from "./touch";
 
 afterEach(() => {
   ui.menuOpen = false;
-  releaseTouch();
+  Object.assign(touch, { x: 0, y: 0, buttons: 0, lookX: 0, lookY: 0 });
   vi.unstubAllGlobals();
 });
+
+/** The pad on screen, as far as the controls read it. */
+const touch = { x: 0, y: 0, buttons: 0, lookX: 0, lookY: 0 };
 
 function setup(keys: string[] = [], pad: { axes?: number[]; buttons?: number[] } | null = null) {
   const settings = defaultSettings();
@@ -19,11 +21,16 @@ function setup(keys: string[] = [], pad: { axes?: number[]; buttons?: number[] }
     axes: pad.axes ?? [0, 0, 0, 0],
     buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: !!pad.buttons?.includes(i) })),
   };
-  const controls = createControls(settings, look as unknown as Look, {
-    keys: new Set(keys),
-    gamepad: () => gamepad as unknown as Gamepad,
-    destroy() {},
-  });
+  const controls = createControls(
+    settings,
+    look as unknown as Look,
+    {
+      keys: new Set(keys),
+      gamepad: () => gamepad as unknown as Gamepad,
+      destroy() {},
+    },
+    touch,
+  );
   const out: Controls = { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 };
   const read = (): Controls => {
     controls.poll(0.5);
@@ -106,11 +113,6 @@ test("touch merges with the rest, keys win the direction", () => {
   expect(h.read()).toMatchObject({ x: -0.5, y: 1, buttons: Button.jump });
   expect(h.look.yaw).toBeCloseTo(-0.2);
   expect(setup(["KeyD"]).read().x).toBe(1);
-});
-
-test("the floating stick follows a thumb past its rim", () => {
-  expect(stick(100, 100, 126, 100)).toMatchObject({ ax: 100, x: 0.5, y: 0 });
-  expect(stick(100, 100, 100, 0)).toMatchObject({ ay: 52, x: 0, y: 1 });
 });
 
 test("the mouse looks up and down, or inverted", () => {

@@ -10,6 +10,12 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// `play phone out/` plays on an emulated phone, with fingers only: see phone.mjs beside this.
+if (process.argv[2] === "phone") {
+  await import("./phone.mjs");
+  process.exit(process.exitCode ?? 0);
+}
+
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
 mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)("playwright");

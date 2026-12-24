@@ -1,9 +1,8 @@
-/** The pure parts of the plan, the markers and the touch stick. */
+/** The pure parts of the plan, the markers. */
 import { Kind } from "@vektor/heist-wasm";
 import { expect, test } from "vite-plus/test";
 import { boundsOf, planShapes } from "./map";
 import { createProjector } from "./project";
-import { stick, STICK_RANGE } from "./touch";
 
 const solids = new Float32Array([
   // ground slab, roof, a wall through both storeys, a door downstairs, a gallery floor
@@ -95,12 +94,4 @@ test("markers are centred, clamped, and keep their side when behind", () => {
   expect([p.x, p.y, p.off]).toEqual([760, 300, true]);
   p.point(-1, 0, 5, 40, 40, 40);
   expect([p.x, p.off]).toEqual([40, true]);
-});
-
-test("the stick stops at its rim and points up for forward", () => {
-  const out = { x: 0, y: 0 };
-  stick(0, -STICK_RANGE * 3, out);
-  expect(out).toEqual({ x: 0, y: 1 });
-  stick(STICK_RANGE / 2, 0, out);
-  expect(out.x).toBe(0.5);
 });

@@ -41,10 +41,11 @@ const LISTS = 4;
 /** Hidden pieces and triangles after the draws. */
 const COUNTS_AT = LISTS * DRAW_BYTES;
 const COUNTS_BYTES = 24;
-/** Words at the start. A full buffer doubles; On phones, where all of the city fits at first, it grows by a fifth. */
+/** Words at the start. A full buffer doubles; on phones it grows by a fifth. */
 const DATA = 1 << 22;
-const DATA_PHONE = 6 << 20;
+const DATA_PHONE = 9 << 19;
 const PIECES = 1 << 15;
+const PIECES_PHONE = 3 << 13;
 /** Bytes that go to the GPU in one frame, so that no tile is felt. */
 const SLICE = 1 << 18;
 
@@ -196,11 +197,12 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
     const phone = ctx.quality.tier === "phone";
     const room = phone ? DATA_PHONE : DATA;
     const wordRanges = createRanges(room);
-    const pieceRanges = createRanges(PIECES);
+    const pieceRoom = phone ? PIECES_PHONE : PIECES;
+    const pieceRanges = createRanges(pieceRoom);
     const holding = STORAGE | COPY_DST | COPY_SRC;
     let words = buffer("words", room * 4, holding);
-    let pieces = buffer("pieces", PIECES * PIECE_WORDS * 4, holding);
-    let retest = buffer("retest", PIECES * 4, STORAGE);
+    let pieces = buffer("pieces", pieceRoom * PIECE_WORDS * 4, holding);
+    let retest = buffer("retest", pieceRoom * 4, STORAGE);
     let generation = 0; // counts up when a buffer is replaced
 
     const resetData = new Uint32Array(LISTS * 4 + COUNTS_BYTES / 4);

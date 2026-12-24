@@ -227,24 +227,25 @@ describe("pool", () => {
   });
 });
 
-describe("removed meshes", () => {
-  const added = (packed: boolean) => {
-    const geometry = createGeometry(fakeDevice(), packed);
-    const material = geometry.addMaterial({ baseColor: [1, 1, 1] });
-    const transforms = geometry.createTransforms(1);
-    const add = () => {
-      const mesh = geometry.addMesh(triangle);
-      const batch = geometry.addBatch({
-        mesh,
-        material,
-        transforms,
-        instances: new Uint32Array([0]),
-      });
-      return { mesh, batch };
-    };
-    return { geometry, add };
+/** Adds one mesh with its batch at a time. */
+const added = (packed: boolean) => {
+  const geometry = createGeometry(fakeDevice(), packed);
+  const material = geometry.addMaterial({ baseColor: [1, 1, 1] });
+  const transforms = geometry.createTransforms(1);
+  const add = () => {
+    const mesh = geometry.addMesh(triangle);
+    const batch = geometry.addBatch({
+      mesh,
+      material,
+      transforms,
+      instances: new Uint32Array([0]),
+    });
+    return { mesh, batch };
   };
+  return { geometry, add };
+};
 
+describe("removed meshes", () => {
   it.each([false, true])("give their words to the next ones (packed: %s)", (packed) => {
     const { geometry, add } = added(packed);
     const [first, second] = [add(), add()];

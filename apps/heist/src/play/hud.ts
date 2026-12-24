@@ -16,7 +16,7 @@ import {
   doors,
   HATCH,
 } from "@vektor/heist-wasm";
-import { nameOf, type Session, type Sim } from "@vektor/shell";
+import { buzz, nameOf, type Session, type Sim } from "@vektor/shell";
 import { NODES, nodeOperator } from "./controls";
 import { createMap } from "./map";
 import { createProjector } from "./project";
@@ -94,7 +94,6 @@ const TEMPLATE = `
 <ol class="feed" aria-live="polite">${many(FEED_LINES, () => "<li hidden></li>")}</ol>
 <div class="banner" role="status" hidden><b></b><span></span></div>
 <p class="hint" hidden></p>
-<button type="button" class="pausebutton" aria-label="Pause">II</button>
 <section class="results panel" role="dialog" aria-label="Results" hidden>
   <p class="kicker">Round over</p><h2></h2><p class="summary"></p>
   <table><thead><tr><th>Name</th><th>Side</th><th>Result</th></tr></thead><tbody></tbody></table>
@@ -224,7 +223,7 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
 
   const nodesHidden = hide(q(".nodes"));
   const nodeButtons = all(".nodes button").map((button, i) => {
-    button.addEventListener("click", () => (ui.node = 1 + i));
+    button.addEventListener("pointerup", () => (ui.node = 1 + i));
     return field((v) => {
       button.classList.toggle("own", v === 1);
       button.classList.toggle("taken", v === 2);
@@ -255,9 +254,13 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
     if (kind === "decrypted") {
       pingTerminal(i);
       post(`Terminal ${LETTERS[i]} decrypted`, false);
-    } else if (kind === "down") post(`${label(i)} shot down`, false);
-    else if (kind === "escaped") post(`${label(i)} escaped`, false);
-    else if (kind === "alarm") post("Alarm: doors locked", true);
+    } else if (kind === "down") {
+      if (i === sim.seat) buzz([60, 40, 90]);
+      post(`${label(i)} shot down`, false);
+    } else if (kind === "escaped") {
+      if (i === sim.seat) buzz([20, 40, 20]);
+      post(`${label(i)} escaped`, false);
+    } else if (kind === "alarm") post("Alarm: doors locked", true);
     else post("Roof vent open", false);
   });
 
@@ -292,18 +295,18 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       ? [
           `Click fires, ${key(special)} sends an EMP, right button zooms. Keys 1 to 0 or the wheel switch cameras, ${key(plan)} opens the floor plan.`,
           "RT fires. Bumpers switch cameras. View opens the floor plan.",
-          "Drag to aim. Tap Fire. Map lets you pick a camera.",
+          "Drag to aim, hold Fire. Prev, Next or Map switch cameras.",
         ][device]!
       : [
           `Hover by a terminal for 8 s. ${key(up)} climbs, ${key(down)} sinks, ${key(special)} cloaks.`,
           "Hover by a terminal for 8 s. RT climbs, LT sinks, A cloaks.",
-          "Hover by a terminal for 8 s. Stick flies, drag to turn.",
+          "Hover by a terminal for 8 s. Left thumb flies, drag to look. Up, Down, Cloak.",
         ][device]!;
   });
-  q(".pausebutton").addEventListener("click", () => (ui.wantMenu = true));
 
   const results = q(".results");
   let shownResults = false;
+  let lastHealth = 0;
   const fillResults = (): void => {
     const { floats, words } = sim;
     const winner = words[Match.winner]!;
@@ -453,6 +456,8 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       self(+(side !== Role.drone));
       if (side === Role.drone) {
         const health = flying ? Math.ceil(floats[own + Seat.health]! * 100) : 0;
+        if (health < lastHealth && health > 0) buzz(30);
+        lastHealth = health;
         healthBar(health);
         healthText(health);
         const active = floats[own + Seat.cloaked]! > 0;
@@ -517,11 +522,13 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       const ey = fromDrone ? floats[own + Seat.pos + 1]! : camera.position[1]!;
       const ez = fromDrone ? floats[own + Seat.pos + 2]! : camera.position[2]!;
       projector.view(camera, width, height);
-      const narrow = width < 700;
+      const narrow = width < 700 && height > width;
       const margin = narrow ? 26 : 44;
       // Upright phones have the team and the plan up there too.
-      const top = narrow ? 340 : height < 500 ? 90 : 170;
-      const bottom = ui.touch ? 260 : 175;
+      const low = height < 500;
+      const top = narrow ? 340 : low ? (ui.touch ? 112 : 90) : 170;
+      // A phone held sideways has no room for a wide band under the markers.
+      const bottom = ui.touch ? (low && !narrow ? 140 : 260) : 175;
       for (let i = 0; i <= TERMINALS; i++) {
         const mark = marks[i]!;
         const isVent = i === TERMINALS;
@@ -573,7 +580,10 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       const over = phase === Phase.results;
       if (over !== shownResults) {
         shownResults = over;
-        if (over) fillResults();
+        if (over) {
+          fillResults();
+          buzz(80);
+        }
         results.hidden = !over;
         el.classList.toggle("over", over);
       }

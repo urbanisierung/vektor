@@ -49,7 +49,7 @@ const DEFAULT_BINDINGS: Readonly<Bindings> = {
 };
 
 const KEY = "tag.settings";
-const TIERS: readonly string[] = ["low", "medium", "high", "ultra"];
+const TIERS: readonly string[] = ["phone", "low", "medium", "high", "ultra"];
 
 export function defaultSettings(): Settings {
   const bindings = {} as Bindings;

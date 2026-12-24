@@ -9,6 +9,7 @@
     "shot": "node ../../packages/shell/shot.mjs",
     "play": "node scripts/play.mjs",
     "fly": "node scripts/fly.mjs",
+    "touch": "node scripts/touch.mjs",
     "bench": "node bench.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",

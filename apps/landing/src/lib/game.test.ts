@@ -90,3 +90,9 @@ test("Hudson is played alone, from its own folder", () => {
   );
   expect(soloOnly("hudson")).toBe(true);
 });
+
+test("After Hours is visited alone, from its own folder", () => {
+  expect(pageUrl("/", "gallery")).toBe("/gallery/");
+  expect(gameUrl("/", "solo", "", "", "gallery")).toBe("/gallery/play/index.html?offline=");
+  expect(soloOnly("gallery")).toBe(true);
+});

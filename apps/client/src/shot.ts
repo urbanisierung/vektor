@@ -17,7 +17,7 @@ export interface Shot {
 }
 
 /** Eye and target. `chase` keeps the game camera. */
-const VIEWS: Record<string, readonly [number, number, number, number, number, number]> = {
+export const VIEWS: Record<string, readonly [number, number, number, number, number, number]> = {
   hall: [-29, 1.7, 1, 10, 1, -2],
   ramp: [-22, 1.6, 5, 4, 1.9, 13],
   roof: [-27, 13.5, 17, 6, 10, -4],

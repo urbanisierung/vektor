@@ -156,6 +156,10 @@
   .hd-menu a {
     font-size: 12px;
   }
+  /* Menu and map have their own. */
+  .in-menu .hd-credit {
+    visibility: hidden;
+  }
 }
 /* A phone on its side: the tabs stand in a column, so that the panel has the height. */
 @media (pointer: coarse) and (hover: none) and (max-height: 500px) {

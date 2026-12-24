@@ -1,8 +1,15 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
-import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
+import {
+  connect,
+  createEngine,
+  type Engine,
+  type EngineOptions,
+  type Quality,
+  type Tier,
+} from "@vektor/engine";
 import { loadsLess, onGpuLost, sayLess } from "./comeback";
 import { isPhone, readyPhone } from "./phone";
-import { createResolution, displayInterval } from "./resolution";
+import { createFrameCap, createResolution, displayInterval } from "./resolution";
 import {
   type Controls,
   type Layout,
@@ -17,9 +24,6 @@ import type { Overlay } from "./stats";
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
 const MAX_FRAME = 0.1;
-/** A phone whose display shows more than 100 frames a second draws half of them: more only makes it warm. */
-const PHONE_FRAME = 1000 / 60 - 3;
-const FAST_BEAT = 10;
 
 /** What a game sees each frame, after `sim.view()`. Reused: do not keep it. */
 export interface GameFrame {
@@ -83,6 +87,9 @@ export interface GameOptions {
   views: Readonly<Record<string, Pose>>;
   /** The player's choice of quality, null for the default. */
   tier(): Tier | null;
+  /** What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. */
+  phone?: Partial<Quality>;
+  picturePages?: EngineOptions["picturePages"];
   /** `still`: no menu, no sound. */
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
@@ -94,9 +101,13 @@ export interface GameOptions {
 }
 
 /** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
-function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Quality> {
-  const quality: Partial<Quality> = {};
-  const tier = (params.get("tier") as Tier | null) ?? chosen;
+export function qualityFrom(
+  params: URLSearchParams,
+  setup: Pick<GameOptions, "tier" | "phone">,
+): Partial<Quality> {
+  const tier = (params.get("tier") as Tier | null) ?? setup.tier();
+  const quality: Partial<Quality> =
+    isPhone() && (tier ?? "phone") === "phone" ? { ...setup.phone } : {};
   if (tier) quality.tier = tier;
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
@@ -105,7 +116,7 @@ function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Qual
       quality[name] = false;
   }
   // Shadow maps are the largest that the engine makes by itself.
-  if (loadsLess()) quality.shadowSize = 1024;
+  if (loadsLess()) quality.shadowSize = Math.min(quality.shadowSize ?? 1024, 1024);
   return quality;
 }
 
@@ -169,7 +180,7 @@ export const simOf = (source: SimSource): Promise<Sim> =>
       );
 
 /** The game's own menu and display stay out of a speed test. */
-function hideMenu(): void {
+export function hideMenu(): void {
   const style = document.createElement("style");
   style.textContent = "#hud { display: none !important }";
   document.head.append(style);
@@ -181,12 +192,14 @@ async function start(setup: GameSetup): Promise<void> {
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
-  if (params.has("bench")) (await import("./memory")).countMemory();
+  if (params.has("bench") && typeof GPUDevice !== "undefined")
+    (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,
-      quality: qualityFrom(params, setup.tier()),
+      quality: qualityFrom(params, setup),
       onLost: onGpuLost(() => parts?.save?.()),
+      ...(setup.picturePages && { picturePages: setup.picturePages }),
     }),
     simOf(setup),
   ]);
@@ -242,13 +255,9 @@ async function start(setup: GameSetup): Promise<void> {
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
-  let called = last;
-  let beat = 1000 / 60; // the display's own time between frames
+  const draws = createFrameCap(phone, last);
   const loop = (now: number): void => {
-    beat += (Math.min(now - called, 50) - beat) * 0.05;
-    called = now;
-    if (phone && beat < FAST_BEAT && now - last < PHONE_FRAME)
-      return void requestAnimationFrame(loop);
+    if (!draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;

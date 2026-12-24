@@ -13,6 +13,14 @@
   --pad-right: env(safe-area-inset-right, 0px);
   --pad-top: env(safe-area-inset-top, 0px);
   --pad-bottom: env(safe-area-inset-bottom, 0px);
+  /* The size setting. */
+  --pad-k: 1;
+}
+.pad[data-size="small"] {
+  --pad-k: 0.86;
+}
+.pad[data-size="large"] {
+  --pad-k: 1.18;
 }
 .pad[hidden],
 .pad [hidden] {
@@ -54,6 +62,7 @@
   position: absolute;
   left: calc(var(--pad-left) + 80px);
   top: calc(100% - var(--pad-bottom) - 92px);
+  scale: var(--pad-k);
   width: 104px;
   height: 104px;
   margin: -52px;
@@ -92,17 +101,17 @@
 /* An arc for the right thumb, at least 8px apart, clear of the stick on a 375px wide screen. */
 .pad-hold {
   position: absolute;
-  right: calc(var(--pad-right) + var(--x));
-  bottom: calc(var(--pad-bottom) + var(--y));
-  width: 56px;
-  height: 56px;
+  right: calc(var(--pad-right) + var(--x) * var(--pad-k));
+  bottom: calc(var(--pad-bottom) + var(--y) * var(--pad-k));
+  width: calc(56px * var(--pad-k));
+  height: calc(56px * var(--pad-k));
   border-radius: 50%;
 }
 .pad-hold[data-slot="0"] {
   --x: 12px;
   --y: 16px;
-  width: 72px;
-  height: 72px;
+  width: calc(72px * var(--pad-k));
+  height: calc(72px * var(--pad-k));
 }
 .pad-hold[data-slot="1"] {
   --x: 92px;
@@ -136,4 +145,21 @@
   height: 48px;
   padding: 0 12px;
   border-radius: 8px;
+}
+
+/* Left hand: everything mirrored. */
+.pad[data-hand="left"] .pad-move {
+  left: auto;
+  right: 0;
+}
+.pad[data-hand="left"] .pad-look:not(:first-child) {
+  right: auto;
+  left: 0;
+}
+.pad[data-hand="left"] .pad-ring {
+  left: calc(100% - var(--pad-right) - 80px);
+}
+.pad[data-hand="left"] .pad-hold {
+  right: auto;
+  left: calc(var(--pad-left) + var(--x) * var(--pad-k));
 }

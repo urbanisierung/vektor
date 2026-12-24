@@ -30,7 +30,8 @@ interface Held {
 export function createLife(engine: Engine, weather: Weather, still: boolean) {
   const near = engine.context.quality.tier === "phone" ? NEAR : 1;
   const crowd: Crowd = engine.addCrowd({
-    shapes: buildShapes(),
+    // Of the fewer things seen from near by, fewer are drawn.
+    shapes: buildShapes().map((s) => ({ ...s, capacity: Math.ceil(s.capacity * near) })),
     things: things(leavesOn(weather.day), near),
     lanes: LANES,
   });

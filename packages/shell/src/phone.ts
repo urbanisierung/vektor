@@ -116,6 +116,14 @@ export function resumeSound(context: AudioContext, win: Window = window): () => 
   return () => abort.abort();
 }
 
+/** A short shake where the browser has it (Android). Never needed to play. */
+export function buzz(pattern: number | number[] = 20, win: Window = window): void {
+  const nav = win.navigator as Partial<Navigator> | undefined;
+  // Chrome refuses before the first tap and says so in the console.
+  if (nav?.userActivation?.hasBeenActive === false) return;
+  nav?.vibrate?.(pattern);
+}
+
 /** All of it for a game that draws: still page, sideways, screen on. */
 export function readyPhone(): void {
   if (!isPhone()) return;

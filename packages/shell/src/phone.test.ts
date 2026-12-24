@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { askLandscape, holdStill, isPhone, keepAwake, resumeSound } from "./phone";
+import { askLandscape, buzz, holdStill, isPhone, keepAwake, resumeSound } from "./phone";
 
 class El extends EventTarget {
   children: El[] = [];
@@ -140,4 +140,15 @@ test("sound is resumed on the next touch, key or return", () => {
   stop();
   fire(win, "keydown");
   expect(resume).toHaveBeenCalledTimes(4);
+});
+
+test("buzz shakes where it can and is silent where not", () => {
+  const vibrate = vi.fn();
+  buzz(30, { navigator: { vibrate } } as unknown as Window);
+  expect(vibrate).toHaveBeenCalledWith(30);
+  buzz(30, {
+    navigator: { vibrate, userActivation: { hasBeenActive: false } },
+  } as unknown as Window);
+  expect(vibrate).toHaveBeenCalledTimes(1);
+  expect(() => buzz(30, { navigator: {} } as unknown as Window)).not.toThrow();
 });

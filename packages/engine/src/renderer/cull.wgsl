@@ -8,7 +8,7 @@ struct View {
   required: u32, // batch flags that must all be set
   forbidden: u32,
   rooms: u32, // a bit per room it can see into
-  pad: u32,
+  smallest: f32, // drops pieces of a smaller radius than this times their distance
 }
 // The draw arguments of the list filled from the start of `visible`, then of the cut list, which is
 // filled from its end: cut-out and fading pieces, whose shaders discard.
@@ -117,6 +117,9 @@ fn seen(view: u32, piece: vec4u, m: mat4x4f, scale: vec3f) -> bool {
     if dot(plane.xyz, centre) + plane.w < -radius {
       return false;
     }
+  }
+  if radius < views[view].smallest * distance(centre, views[view].camera) {
+    return false;
   }
   // The cone holds only under rotation and uniform scale.
   let uniform_scale = largest - min(scale.x, min(scale.y, scale.z)) <= 1e-3 * largest;

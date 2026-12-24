@@ -171,6 +171,9 @@
   overflow: hidden;
   font-size: 0.8em;
 }
+.touching .hd-card small {
+  font-size: 12px;
+}
 .touching:is(.offering) .hd-card,
 .touching.offering .hd-hints,
 .touching .hd-hud:has(.hd-card:not([hidden])) .hd-hints {

@@ -1,6 +1,6 @@
 # Vektor
 
-A small WebGPU engine and six games made for it:
+A small WebGPU engine and six games and a museum made for it:
 
 - **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
 - **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
@@ -10,6 +10,8 @@ A small WebGPU engine and six games made for it:
 - **CrashLoopBackOff**: you are on call in a building that is a Kubernetes cluster, and repair it with the real kubectl.
 - **Hudson**: fly a light aircraft, a seaplane or a small helicopter over the real New York, built from open map data, at any hour and
   in any weather. For one player.
+- **After Hours**: a museum after closing time, eight rooms with real paintings, gold screens and scanned sculptures from Smithsonian
+  Open Access (CC0). Walk, look closely, step into one of the frames.
 
 - `crates/sim`: deterministic 60 Hz physics, rules, wire protocol and prediction (Rust, `no_std`)
 - `crates/sim-wasm` + `packages/sim-wasm`: the same sim in the browser, read through shared memory
@@ -19,11 +21,12 @@ A small WebGPU engine and six games made for it:
 - `crates/{tag,heist}`, `apps/{tag,heist}`: rules and screen of these two games
 - `crates/longshadow`, `apps/longshadow`: rules and screen of Longshadow, which needs no server
 - `crates/{hudson,hudson-wasm}`, `packages/{hudson-wasm,newyork}`, `apps/hudson`: flight, the city as data and screen of Hudson, no server
+- `apps/gallery`: After Hours; `scripts/assets` there prepares the works
 - `crates/{solid,netplay}`, `packages/shell`: what the games share: collision, netcode, page frame
 - `apps/crashloop`: CrashLoopBackOff; `packages/cluster` simulates its Kubernetes, `packages/kubectl` is the original
   kubectl as WebAssembly (the build needs Go), `packages/incidents` has its ten incidents with all texts
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/longshadow/play/`, `/crashloop/play/`,
-  `/hudson/play/`
+  `/hudson/play/`, `/gallery/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
@@ -31,7 +34,7 @@ A small WebGPU engine and six games made for it:
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm, the client and the landing page
-pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/hudson
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/hudson, @vektor/gallery
 cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests

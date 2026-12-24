@@ -64,14 +64,16 @@ export async function create(
     session.paused = false;
   } else {
     const root = document.getElementById("hud")!;
-    play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
+    // Before `createPlay`, which pauses a flight that is taken up again.
     session.paused = false;
+    play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
     cameraKeys = bindCamera(aircraft.camera, document.getElementById("view")!);
   }
   return {
     // A still has its controls from the query and never asks; the speed test flies by itself.
     controls: (out) => play?.controls(out),
     bench: bench?.overlay,
+    save: () => play?.save(),
     async settle() {
       await stream?.settle();
       await landmarks.settle();

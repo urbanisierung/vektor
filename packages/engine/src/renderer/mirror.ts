@@ -15,7 +15,15 @@ export const MIRROR_SCALE: Record<Tier, number> = {
   high: 2,
   ultra: 2,
 };
-const FORMAT: GPUTextureFormat = "rgba16float";
+export const FORMAT: GPUTextureFormat = "rgba16float";
+/** A mirror image winds the other way. */
+export const FRONT: GPUFrontFace = "cw";
+/** Of what shades over the depth pass. */
+export const OVER: GPUDepthStencilState = {
+  format: "depth32float",
+  depthWriteEnabled: false,
+  depthCompare: "equal",
+};
 const LEVELS = 6;
 /** The floor itself and what lies flat on it stay out, metres. */
 const LIFT = 0.002;
@@ -53,7 +61,9 @@ export interface MirrorHost {
   code: string;
   /** Sets groups 2 and 3. */
   bind(pass: GPURenderPassEncoder): void;
-  /** Beams, over the finished image. */
+  /** Culls the pictures for this view, before the pass. */
+  pictures(frame: Frame, viewProj: ArrayLike<number>, eye: ArrayLike<number>, rooms: number): void;
+  /** Pictures and beams, over the finished image. */
   finish(pass: GPURenderPassEncoder, globals: GPUBindGroup): void;
   /** The camera's jittered view_proj, as of this frame. */
   viewProj: ArrayLike<number>;
@@ -146,13 +156,10 @@ export function createMirror(ctx: EngineContext, sight: Sight, camera: Camera, h
           entryPoint: shaded ? "fs" : cut ? "fs_none_cut" : "fs_none",
           targets: [{ format: FORMAT, writeMask: shaded ? GPUColorWrite.ALL : 0 }],
         },
-        // A mirror image winds the other way.
-        primitive: { cullMode: cut ? "none" : "back", frontFace: "cw" },
-        depthStencil: {
-          format: "depth32float",
-          depthWriteEnabled: !shaded,
-          depthCompare: shaded ? "equal" : "greater",
-        },
+        primitive: { cullMode: cut ? "none" : "back", frontFace: FRONT },
+        depthStencil: shaded
+          ? OVER
+          : { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
       });
     // Made with the first cut-out or scattered batch.
     let cut: { depth: GPURenderPipeline; shade: GPURenderPipeline } | undefined;
@@ -226,6 +233,7 @@ export function createMirror(ctx: EngineContext, sight: Sight, camera: Camera, h
       globals.write(viewProj, eye, width, height);
       list.setView(0, viewProj, eye, BatchFlag.visible | BatchFlag.opaque, 0, true, sight.mirrored);
       list.record(frame.encoder, 1);
+      host.pictures(frame, viewProj, eye, sight.mirrored);
       const { ambient } = ctx.environment;
       clearValue.r = ambient[0];
       clearValue.g = ambient[1];

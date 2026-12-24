@@ -3,6 +3,7 @@
  * browsers have none) it sees only how often frames come, and a phone that saves power shows 30 a second on purpose. So
  * it tries: if fewer pixels do not help, they were not the reason, and it takes them back.
  */
+import { isPhone } from "./phone";
 
 const WARM_UP = 2; // seconds of shader compilation
 const LONG = 0.1; // a frame this long was a hidden tab...
@@ -40,11 +41,34 @@ export async function displayInterval(): Promise<number> {
   return median(intervals);
 }
 
+/** A phone whose display shows more than 100 frames a second draws half of them: more only makes it warm. */
+const PHONE_FRAME = 1000 / 60 - 3;
+const FAST_BEAT = 10;
+
+/** Ask at every animation frame, from `start` on, whether to draw it. Does not allocate. */
+export function createFrameCap(phone: boolean, start: number): (now: number) => boolean {
+  let drawn = start;
+  let called = start;
+  let beat = 1000 / 60; // the display's own time between frames
+  return (now) => {
+    beat += (Math.min(now - called, 50) - beat) * 0.05;
+    called = now;
+    if (phone && beat < FAST_BEAT && now - drawn < PHONE_FRAME) return false;
+    drawn = now;
+    return true;
+  };
+}
+
 /**
  * `start` is the most it ever uses, `interval` the display's. `update` once per frame; it does not
- * allocate.
+ * allocate. `warms`: the GPU slows down when it was busy for long, so steps are small and seldom.
  */
-export function createResolution(start: number, set: (scale: number) => void, interval: number) {
+export function createResolution(
+  start: number,
+  set: (scale: number) => void,
+  interval: number,
+  warms = isPhone(),
+) {
   const timedBudget = 0.9 * Math.min(Math.max(interval * 1000, 8.3), 16.7);
   let untimedBudget = Math.max(UNTIMED_BUDGET, PATIENCE * Math.min(interval * 1000, 1000 / 30));
   let long = 0; // frames in a row
@@ -75,7 +99,7 @@ export function createResolution(start: number, set: (scale: number) => void, in
     if (clock - raisedAt <= REGRET) {
       // The step up was too much, no more is known.
       heldUntil = clock + hold;
-      hold = Math.min(hold * 2, LONGEST_HOLD);
+      if (warms) hold = Math.min(hold * 2, LONGEST_HOLD);
       raisedAt = -Infinity;
       change(Math.round((scale - STEP) * 100) / 100);
       return;
@@ -90,7 +114,7 @@ export function createResolution(start: number, set: (scale: number) => void, in
       return;
     }
     const wanted = Math.floor(scale * Math.sqrt(budget / average) * 20 + 1e-9) / 20;
-    const gentle = clock > GENTLE_AFTER && triedFrom === 0 ? scale - GENTLE : 0;
+    const gentle = warms && clock > GENTLE_AFTER && triedFrom === 0 ? scale - GENTLE : 0;
     const to = Math.max(wanted, Math.round(gentle * 100) / 100, LOWEST);
     if (to >= scale) return;
     if (!timed && triedFrom === 0) {

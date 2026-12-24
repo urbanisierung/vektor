@@ -1,10 +1,10 @@
-/** On-screen stick and buttons for phones. Dragging anywhere else on the picture turns the aim. */
-import { Role, Seat, SEAT_STRIDE, TURRETS } from "@vektor/heist-wasm";
-import type { Sim } from "@vektor/shell";
+/** The pads of the three things one can be: a drone, a turret, a rover. */
+import { Button, Role, Seat, SEAT_STRIDE, TURRETS } from "@vektor/heist-wasm";
+import { createPad, type Pad, type PadSpec, type Sim } from "@vektor/shell";
 
 /** Buttons that act once per tap. */
-export type Tap = "view" | "map" | "next" | "previous";
-export type Hold = "up" | "down" | "special" | "fire";
+export type Tap = "view" | "map" | "next" | "previous" | "pause";
+export type Kind = "drone" | "turret" | "rover";
 
 /** What the fingers do right now. */
 export interface TouchState {
@@ -32,180 +32,117 @@ export function touchState(): TouchState {
   };
 }
 
-/** Thumb travel in CSS pixels from centre to full deflection. */
-export const STICK_RANGE = 52;
-
-/** Stick position -1..1 from a finger `dx`, `dy` pixels from where it came down; y points up. */
-export function stick(dx: number, dy: number, out: { x: number; y: number }): void {
-  const length = Math.hypot(dx, dy);
-  const k = length > STICK_RANGE ? STICK_RANGE / length : 1;
-  out.x = (dx * k) / STICK_RANGE;
-  out.y = (-dy * k) / STICK_RANGE;
+export function padKind(floats: Float32Array, seat: number): Kind {
+  const at = seat * SEAT_STRIDE;
+  if (floats[at + Seat.role] !== Role.security) return "drone";
+  return floats[at + Seat.node]! < TURRETS ? "turret" : "rover";
 }
 
-const button = (act: string, label: string, kind: "hold" | "tap"): string =>
-  `<button type="button" class="${act}" data-${kind}="${act}">${label}</button>`;
+const answer = { up: false, down: false, view: false, fire: false, special: false };
 
-const TEMPLATE = `
-<div class="stick" aria-label="Move"><i><b></b></i></div>
-<div class="keys">
-  ${button("view", "View", "tap")}
-  ${button("previous", "Prev", "tap")}
-  ${button("map", "Map", "tap")}
-  ${button("next", "Next", "tap")}
-  ${button("up", "Up", "hold")}
-  ${button("special", "Cloak", "hold")}
-  ${button("down", "Down", "hold")}
-  ${button("fire", "Fire", "hold")}
-</div>`;
+/**
+ * Which buttons can do something now. `emp`: the own EMP charge is full. One object, filled anew
+ * every call: nothing is allocated per frame.
+ */
+export function usable(
+  floats: Float32Array,
+  seat: number,
+  escaped: number,
+  playing: boolean,
+  emp = false,
+): Readonly<typeof answer> {
+  const at = seat * SEAT_STRIDE;
+  const drone = floats[at + Seat.role] === Role.drone;
+  const flies = playing && drone && floats[at + Seat.alive]! > 0 && !((escaped >>> seat) & 1);
+  const free = flies && !floats[at + Seat.stunned];
+  const guard = playing && !drone;
+  answer.up = answer.down = free;
+  answer.view = flies;
+  answer.fire = guard;
+  answer.special = drone ? free && floats[at + Seat.cloak]! >= 1 : guard && emp;
+  return answer;
+}
 
-export function createTouch(root: HTMLElement, canvas: HTMLElement, sim: Sim) {
-  const doc = root.ownerDocument;
-  const el = doc.createElement("div");
-  el.className = "touchpad";
-  el.hidden = true;
-  el.innerHTML = TEMPLATE;
-  root.append(el);
-  const abort = new AbortController();
-  const { signal } = abort;
-  const state = touchState();
-  const taps = new Set<Tap>();
-  const zone = el.querySelector<HTMLElement>(".stick")!;
-  const ring = zone.querySelector<HTMLElement>("i")!;
-  const knob = ring.querySelector<HTMLElement>("b")!;
-  const special = el.querySelector<HTMLElement>(".special")!;
-  const buttons = [...el.querySelectorAll<HTMLButtonElement>("button")];
-  canvas.style.touchAction = "none";
-
-  let thumb = -1;
-  let originX = 0;
-  let originY = 0;
-  let finger = -1;
-  let lastX = 0;
-  let lastY = 0;
-  const release = (): void => {
-    thumb = finger = -1;
-    state.x = state.y = state.lookX = state.lookY = 0;
-    state.up = state.down = state.special = state.fire = false;
-    knob.style.translate = "";
-    for (const b of buttons) b.classList.remove("on");
-    taps.clear();
+function specOf(kind: Kind, tap: (t: Tap) => void): PadSpec {
+  const button = (name: Tap, label: string) => ({ name, label, run: () => tap(name) });
+  const pause = button("pause", "Pause");
+  if (kind === "drone")
+    return {
+      stick: "Fly",
+      look: "Look",
+      holds: [
+        // Not "up" and "down": the kit marks a pressed button with the class `down`.
+        { name: "climb", label: "Up", bit: Button.up },
+        { name: "sink", label: "Down", bit: Button.down },
+        { name: "special", label: "Cloak", bit: Button.special },
+      ],
+      taps: [button("view", "View"), button("map", "Map"), pause],
+    };
+  return {
+    ...(kind === "rover" && { stick: "Drive" }),
+    look: "Aim",
+    holds: [
+      { name: "fire", label: "Fire", bit: Button.fire },
+      { name: "special", label: "EMP", bit: Button.special },
+    ],
+    taps: [button("previous", "Prev"), button("next", "Next"), button("map", "Map"), pause],
   };
+}
 
-  zone.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (thumb >= 0) return;
-      thumb = e.pointerId;
-      originX = e.clientX;
-      originY = e.clientY;
-      zone.setPointerCapture(e.pointerId);
-    },
-    { signal },
-  );
-  zone.addEventListener(
-    "pointermove",
-    (e) => {
-      if (e.pointerId !== thumb) return;
-      stick(e.clientX - originX, e.clientY - originY, state);
-      knob.style.translate = `${state.x * STICK_RANGE}px ${-state.y * STICK_RANGE}px`;
-    },
-    { signal },
-  );
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const)
-    zone.addEventListener(
-      type,
-      (e) => {
-        if (e.pointerId !== thumb) return;
-        thumb = -1;
-        state.x = state.y = 0;
-        knob.style.translate = "";
-      },
-      { signal },
-    );
+export function createTouch(root: HTMLElement, sim: Sim, tap: (t: Tap) => void) {
+  const el = root.appendChild(root.ownerDocument.createElement("div"));
+  el.className = "touchpad";
+  // Until a match runs.
+  el.hidden = true;
+  const state = touchState();
+  let kind: Kind = "drone";
+  let pad: Pad = createPad(el, specOf(kind, tap));
+  let view: HTMLElement | null = el.querySelector(".pad-tap.view");
 
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (e.pointerType !== "touch" || finger >= 0) return;
-      finger = e.pointerId;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      canvas.setPointerCapture(e.pointerId);
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    "pointermove",
-    (e) => {
-      if (e.pointerId !== finger) return;
-      state.lookX += e.clientX - lastX;
-      state.lookY += e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-    },
-    { signal },
-  );
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const)
-    canvas.addEventListener(
-      type,
-      (e) => {
-        if (e.pointerId === finger) finger = -1;
-      },
-      { signal },
-    );
-
-  for (const b of buttons) {
-    const hold = b.dataset["hold"] as Hold | undefined;
-    b.addEventListener(
-      "pointerdown",
-      (e) => {
-        b.setPointerCapture(e.pointerId);
-        b.classList.add("on");
-        if (hold) state[hold] = true;
-        else taps.add(b.dataset["tap"] as Tap);
-      },
-      { signal },
-    );
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const)
-      b.addEventListener(
-        type,
-        () => {
-          b.classList.remove("on");
-          if (hold) state[hold] = false;
-        },
-        { signal },
-      );
-  }
-  // A long press must not open the browser's menu over the buttons.
-  el.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
-  addEventListener("blur", release, { signal });
-
-  let shownKind = "";
   return {
     state,
-    /** Whether this button was tapped since the last call. */
-    take: (tap: Tap): boolean => taps.delete(tap),
-    /** Once per frame: shows the buttons of the own role. */
-    sync(on: boolean): void {
+    /** Fingers are what the player uses. */
+    get shown(): boolean {
+      return pad.shown;
+    },
+    /** Takes over what the fingers do. */
+    read(): void {
+      const { buttons } = pad;
+      state.x = pad.x;
+      state.y = pad.y;
+      state.up = (buttons & Button.up) !== 0;
+      state.down = (buttons & Button.down) !== 0;
+      state.special = (buttons & Button.special) !== 0;
+      state.fire = (buttons & Button.fire) !== 0;
+      state.lookX += pad.lookX;
+      state.lookY += pad.lookY;
+      pad.lookX = pad.lookY = 0;
+    },
+    /** Once per frame. `on`: in play, with nothing over the picture. */
+    sync(on: boolean, can: ReturnType<typeof usable>, gamepad: Gamepad | null): void {
+      const next = padKind(sim.floats, sim.seat);
+      if (next !== kind) {
+        kind = next;
+        pad.destroy();
+        pad = createPad(el, specOf(kind, tap));
+        view = el.querySelector(".pad-tap.view");
+      }
+      el.dataset["kind"] = kind;
       if (el.hidden === on) {
         el.hidden = !on;
-        root.classList.toggle("touching", on);
-        if (!on) release();
+        if (!on) pad.release();
       }
-      if (!on) return;
-      const at = sim.seat * SEAT_STRIDE;
-      const security = sim.floats[at + Seat.role] === Role.security;
-      const kind = !security ? "drone" : sim.floats[at + Seat.node]! < TURRETS ? "turret" : "rover";
-      if (kind === shownKind) return;
-      shownKind = kind;
-      el.dataset["kind"] = kind;
-      special.textContent = security ? "EMP" : "Cloak";
-      state.x = state.y = 0;
+      pad.sync(!on, gamepad);
+      pad.setHolds("climb", can.up);
+      pad.setHolds("sink", can.down);
+      pad.setHolds("fire", can.fire);
+      pad.setHolds("special", can.special);
+      if (view && view.hidden === can.view) view.hidden = !can.view;
+      root.classList.toggle("touching", pad.shown);
+      this.read();
     },
     destroy(): void {
-      abort.abort();
-      release();
+      pad.destroy();
       root.classList.remove("touching");
       el.remove();
     },

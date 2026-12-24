@@ -152,7 +152,8 @@ export function createLandmarks(engine: Engine, params: URLSearchParams): Landma
     ready,
     async settle() {
       await ready;
-      while (comeAndGo && look()) {
+      if (!comeAndGo) return;
+      while (look()) {
         while (waiting.length > 0) take();
         await new Promise((done) => setTimeout(done, 20));
       }

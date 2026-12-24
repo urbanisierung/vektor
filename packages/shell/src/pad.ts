@@ -28,6 +28,40 @@ export interface Pad {
   destroy(): void;
 }
 
+/** How big the controls are and which thumb gets the buttons. One choice for all games. */
+export interface PadPrefs {
+  size: "small" | "medium" | "large";
+  /** `left`: the buttons are under the left thumb, the stick under the right one. */
+  hand: "right" | "left";
+}
+
+const PREFS = "vektor.pad";
+/** Pads on screen, to be told about a change. */
+const pads = new Set<HTMLElement>();
+
+export function padPrefs(): PadPrefs {
+  let saved: Partial<PadPrefs> = {};
+  try {
+    saved = (JSON.parse(globalThis.localStorage.getItem(PREFS) ?? "{}") ?? {}) as Partial<PadPrefs>;
+  } catch {
+    // no storage, or not ours
+  }
+  return {
+    size: saved.size === "small" || saved.size === "large" ? saved.size : "medium",
+    hand: saved.hand === "left" ? "left" : "right",
+  };
+}
+
+export function setPadPrefs(change: Partial<PadPrefs>): void {
+  const prefs = { ...padPrefs(), ...change };
+  try {
+    globalThis.localStorage.setItem(PREFS, JSON.stringify(prefs));
+  } catch {
+    // private mode: the choice holds until the page goes
+  }
+  for (const pad of pads) Object.assign(pad.dataset, prefs);
+}
+
 /** Thumb travel in CSS pixels from centre to full speed. */
 export const RANGE = 52;
 
@@ -74,6 +108,8 @@ export function createPad(root: HTMLElement, spec: PadSpec): Pad {
   };
 
   const pad = make("div", "pad", root);
+  Object.assign(pad.dataset, padPrefs());
+  pads.add(pad);
   /** Fingers that turn the view, with where each was last. */
   const looking = new Map<number, [number, number]>();
   /** The fingers on each button, by its name. */
@@ -226,6 +262,7 @@ export function createPad(root: HTMLElement, spec: PadSpec): Pad {
     destroy(): void {
       abort.abort();
       release();
+      pads.delete(pad);
       pad.remove();
       root.classList.remove("touching");
     },
