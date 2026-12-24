@@ -18,23 +18,36 @@ pub enum Why {
     BackPass = 3,
 }
 
-/// `variant` of `Act::Signal`, `Sign` in packages/football-wasm.
+/// `variant` of `Act::Signal`, `Sign` in packages/football-wasm. `yaw` says where to.
 pub mod sign {
     pub const WHISTLE: u8 = 0;
-    /// Arm towards the end that the team attacks.
-    pub const DIRECT: u8 = 1;
+    /// Points for a free kick, a corner, or to the centre.
+    pub const POINT: u8 = 1;
+    pub const YELLOW: u8 = 2;
+    pub const RED: u8 = 3;
+    pub const PENALTY: u8 = 4;
+    /// Both arms ahead.
+    pub const ADVANTAGE: u8 = 5;
     /// Arm straight up.
-    pub const INDIRECT: u8 = 2;
-    pub const PENALTY: u8 = 3;
-    pub const ADVANTAGE: u8 = 4;
-    pub const YELLOW: u8 = 5;
-    pub const RED: u8 = 6;
-    /// Assistants: flag straight up, then towards the place; along the line for a throw-in; to the corner.
-    pub const OFFSIDE: u8 = 7;
-    pub const THROW: u8 = 8;
-    pub const CORNER: u8 = 9;
-    /// Points to the centre: goal, or the end of a half.
-    pub const CENTRE: u8 = 10;
+    pub const INDIRECT: u8 = 6;
+    /// Assistants with the flag: up for offside, along the line, across for a substitution.
+    pub const FLAG_UP: u8 = 7;
+    pub const FLAG_ALONG: u8 = 8;
+    pub const FLAG_ACROSS: u8 = 9;
+}
+/// `variant` of `Act::React`: only the arms move, the legs run on. `React` in packages/football-wasm.
+pub mod react {
+    pub const HEAD_IN_HANDS: u8 = 0;
+    pub const HANDS_ON_HIPS: u8 = 1;
+    pub const APPEAL: u8 = 2;
+    pub const APPLAUSE: u8 = 3;
+    /// Calls for the ball.
+    pub const CALL: u8 = 4;
+    pub const POINT: u8 = 5;
+    pub const PROTEST: u8 = 6;
+    pub const KNEEL: u8 = 7;
+    pub const CONSOLE: u8 = 8;
+    pub const THUMB: u8 = 9;
 }
 
 /// What the referee remembers.

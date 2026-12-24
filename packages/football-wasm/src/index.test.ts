@@ -25,6 +25,7 @@ test("the offsets and numbers are those of the crate", async () => {
     ["lib", "count", contract.Count],
     ["pad", "button", contract.Button],
     ["referee", "sign", contract.Sign],
+    ["referee", "react", contract.React],
     ["team", "skill", Object.fromEntries(SKILLS.map((name, i) => [name, i]))],
   ] as const;
   for (const [source, name, here] of modules) {

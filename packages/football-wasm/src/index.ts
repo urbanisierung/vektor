@@ -41,7 +41,7 @@ export const Body = {
   yaw: 9,
   /** Seconds since the act began. */
   since: 10,
-  /** Seconds until the ball is met, below 0 after that; more than 90 for `Act.move`. */
+  /** Seconds until the ball is met, below 0 after that; more than 90 if the act meets none. */
   meetIn: 11,
   /** Where it is met, in the world. */
   meetAt: 12,
@@ -95,22 +95,38 @@ export const Flag = { gone: 1, booked: 2, sprints: 4, leaves: 8, keeper: 16 } as
 export const NONE = 255;
 
 export const Why = { nothing: 0, foul: 1, offside: 2, backPass: 3 } as const;
-/** `About.variant` of `Act.signal`: what officials show. */
+/** `About.variant` of `Act.signal`: what officials show; the yaw says where to. */
 export const Sign = {
   whistle: 0,
-  /** Arm towards the end that the team attacks; straight up. */
-  direct: 1,
-  indirect: 2,
-  penalty: 3,
-  advantage: 4,
-  yellow: 5,
-  red: 6,
-  /** Assistants with the flag: straight up; along the line; to the corner. */
-  offside: 7,
-  throw: 8,
-  corner: 9,
-  /** To the centre: goal, or the end of a half. */
-  centre: 10,
+  /** For a free kick, a corner, or to the centre. */
+  point: 1,
+  yellow: 2,
+  red: 3,
+  penalty: 4,
+  /** Both arms ahead. */
+  advantage: 5,
+  /** Arm straight up. */
+  indirect: 6,
+  /** Assistants: up for offside, along the line, across for a substitution. */
+  flagUp: 7,
+  flagAlong: 8,
+  flagAcross: 9,
+} as const;
+/** `About.variant` of `Act.react`: only the arms move, the legs run on. `Act.celebrate`: 0 knee slide, 1 arms wide, 2 leap with fist,
+ * 3 both arms to the stand, 4 finger to the ear, 5 embrace. `Act.stumble`: 0 trips, 1 charged from the left, 2 from the right.
+ * `Act.fall`: 0 forward, 1 left, 2 right, 3 backward. */
+export const React = {
+  headInHands: 0,
+  handsOnHips: 1,
+  appeal: 2,
+  applause: 3,
+  /** Calls for the ball. */
+  call: 4,
+  point: 5,
+  protest: 6,
+  kneel: 7,
+  console: 8,
+  thumb: 9,
 } as const;
 /** What follows when the scores are level: `ends` of `options`. */
 export const Ends = { draw: 0, extra: 1, shootout: 2, onlyShootout: 3 } as const;
