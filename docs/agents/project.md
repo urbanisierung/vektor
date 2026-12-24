@@ -41,3 +41,4 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Longshadow played whole, by keys only: routes in `apps/longshadow/src/whole/` (`routes.ts`: four games into the evening; `west.ts`, `east.ts`).
   After a change to places, foes, hero or talks: `LONG=1 npx vp test run src/whole` in `apps/longshadow` (2 min; `TRACE=120` prints fights). In the
   real page with a reload after every part: `PLAY_UNPAINTED=1 pnpm --filter @vektor/longshadow play out/ short`; with pictures: `PLAY_TEXELS=64` instead.
+  In CI the tests of `apps/longshadow` and `crates/longshadow` run in `.github/workflows/longshadow.yml`, all four games included, not in `ci.yml`: with `CI` set they are skipped unless `LONGSHADOW` is set, too.

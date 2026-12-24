@@ -34,8 +34,11 @@
       ]
     },
     "test": {
+      "env": ["CI", "LONGSHADOW"],
       "inputs": [
         "src/**",
+        "tests/**",
+        "examples/**",
         "$TURBO_ROOT$/crates/{solid,netplay}/**",
         "Cargo.toml",
         "$TURBO_ROOT$/Cargo.toml",
