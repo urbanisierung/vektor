@@ -119,7 +119,9 @@ pub fn run(world: &mut World, setup: &Setup) {
             }
         }
         FLYING => {
-            keeper::penalty(world, setup, keeper);
+            // All kicks go to the end at +x.
+            keeper::penalty(world, setup, keeper, -1.0);
+            keeper::in_the_way(world, keeper, -1.0);
             let ball = world.ball;
             let over = ball.pos.x > HALF_LENGTH + RADIUS;
             let goal = over && ball.pos.z.abs() < GOAL_HALF && ball.pos.y < GOAL_HEIGHT;

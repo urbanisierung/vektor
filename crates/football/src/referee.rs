@@ -206,7 +206,7 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
     let team = i / 11;
     let p = world.players[i];
     let keeper = i == world.keeper(team);
-    let save = matches!(p.act, Act::Dive | Act::Catch);
+    let save = matches!(p.act, Act::Dive | Act::Catch | Act::Punch);
     if touch == Touch::Won {
         world.counts[team][count::TACKLES] += 1;
     }
@@ -627,6 +627,7 @@ pub fn move_officials(world: &mut World) {
         wants[k] = walk(p.pos, Vec3::new(x, 0.0, z));
         wants[k].face = Vec3::Z * -z.signum();
     }
+    let grass = world.grass;
     for (p, want) in world.officials.iter_mut().zip(&mut wants) {
         if p.act == Act::Signal {
             *want = Want::default();

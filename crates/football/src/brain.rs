@@ -47,8 +47,8 @@ pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
         ..Want::default()
     };
     let post = home(world, setup, me);
-    if me.is_multiple_of(11) {
-        return keeper::want(world, me, side, walk);
+    if me == world.keeper(team) {
+        return keeper::want(world, setup, me, side, walk);
     }
     let goal = Vec3::new(HALF_LENGTH * side, 0.0, 0.0);
     if world.owner == Some(me as u8) {

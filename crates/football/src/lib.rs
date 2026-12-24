@@ -71,6 +71,8 @@ pub struct World {
     pub officials: [Player; OFFICIALS],
     pub referee: Referee,
     pub pads: [Pad; 2],
+    /// What the two keepers have in mind.
+    pub keepers: [keeper::Watch; 2],
     /// Has the ball, and who touched it last.
     pub owner: Option<u8>,
     pub last: u8,
@@ -201,8 +203,9 @@ impl World {
                     wants[leads] = want;
                 }
             }
-            keeper::save(self, self.keeper(0));
-            keeper::save(self, self.keeper(1));
+            for team in 0..2 {
+                keeper::save(self, setup, self.keeper(team));
+            }
         }
         self.play_wants(setup, &wants);
         let before = self.phase;
@@ -320,7 +323,9 @@ impl World {
             let (kind, strength) = match touch {
                 Touch::Missed => continue,
                 Touch::Carried => (cue::TOUCH, 1.0),
-                Touch::Kicked(v) if act == Act::Dive || act == Act::Catch => (cue::SAVE, v),
+                Touch::Kicked(v) if matches!(act, Act::Dive | Act::Catch | Act::Punch) => {
+                    (cue::SAVE, v)
+                }
                 Touch::Kicked(v) => (cue::KICK, v),
                 Touch::Caught => (cue::SAVE, 0.0),
                 Touch::Won | Touch::Poked => (cue::TACKLE, 1.0),
@@ -473,6 +478,7 @@ impl Game for World {
             officials: referee::officials(),
             referee: Referee::default(),
             pads: Default::default(),
+            keepers: Default::default(),
             owner: None,
             last: 0,
             phase: Phase::KickOff,

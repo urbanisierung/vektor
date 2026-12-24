@@ -26,8 +26,6 @@ pub struct Set {
     pub running: bool,
     /// Taken without waiting for everybody.
     pub quick: bool,
-    /// A penalty has just been taken: the keeper guesses.
-    pub penalty: bool,
     /// Who celebrates.
     pub hero: Option<u8>,
     /// Ticks since it could have been taken; in a shootout and a drill, since the stage began.
@@ -577,7 +575,6 @@ fn take(world: &mut World, setup: &Setup) {
     world.go_on = false;
     world.enter(Phase::Play);
     world.last = taker as u8;
-    world.set.penalty = phase == Phase::Penalty;
 }
 
 /// A mate who stands free, near `toward`.
@@ -646,9 +643,8 @@ fn choose(world: &mut World, setup: &Setup) -> Make {
             if direct && skills[skill::FINISHING] + skills[skill::POWER] > 0.9 + 0.3 * a {
                 // Over the wall into the near corner, or round it into the far one.
                 let z = if b > -0.3 { near } else { -near } * (GOAL_HALF - 0.6);
-                // A curled ball leaves wide of its aim and comes back only a little: aim past for that.
                 Make::Shoot {
-                    at: Vec3::new(goal.x, 1.6 + 0.4 * a, z + z.signum() * far * 0.09),
+                    at: Vec3::new(goal.x, 1.6 + 0.4 * a, z),
                     power: 0.55 + 0.15 * b,
                     curl: -z.signum() * side,
                 }

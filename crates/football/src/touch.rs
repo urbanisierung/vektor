@@ -574,10 +574,10 @@ pub fn meet(
             ball.vel = Vec3::ZERO;
             return None;
         }
-        Act::Dive | Act::Catch if p.since <= 40 => {
+        Act::Dive | Act::Catch | Act::Punch if p.since <= 40 => {
             return crate::keeper::hands(p, ball, skills, dice);
         }
-        Act::Dive | Act::Catch => return None,
+        Act::Dive | Act::Catch | Act::Punch => return None,
         _ => {}
     }
     if !p.meets() {
@@ -738,7 +738,8 @@ fn carry(
 
 /// A ball that hits somebody who does not play it. The speed, if it did.
 pub fn block(p: &Player, height: f32, ball: &mut Ball, dice: &mut Dice) -> Option<f32> {
-    let plays = p.meets_in().is_some() || matches!(p.act, Act::Dive | Act::Catch | Act::Hold);
+    let plays =
+        p.meets_in().is_some() || matches!(p.act, Act::Dive | Act::Catch | Act::Punch | Act::Hold);
     if plays || p.rest > 0 || ball.pos.y > height {
         return None;
     }
