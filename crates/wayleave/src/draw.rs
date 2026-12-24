@@ -41,7 +41,7 @@ pub const PLOT_WORDS: usize = 4;
 /// 1 buildings of chunk `a`: number, middle x, y, z, way back x, z, wide | deep << 8 | item << 16 | zone << 24, level | floors << 8 |
 ///   seed << 16, built, people | workers << 16, road.
 /// 12 the map: where the wind blows to x, z; count of finds, then each: kind (`maps::Kind`), place, radius; count of points of the
-///   highway outside the part to build on, from the rim inwards, then each; the same for the railway.
+///   highway outside the part to build on, from the rim inwards, then each; the same for the railway; `Place::horizon`, `snow`.
 /// 13 the box in which the land has changed since its version was `a`: least x, z, greatest x, z. Nothing: it has not.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
 /// 6 traffic of all roads, see `Traffic::words`; with `a` = 1 + a road who drives there, see `Traffic::who`; with `a` = 0xffffffff the
@@ -107,6 +107,8 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 out.push(way.len() as u32);
                 way.iter().for_each(|&p| put(out, p));
             }
+            out.extend(place.horizon.iter().map(|h| h.to_bits()));
+            out.push(place.snow.to_bits());
         }
         13 => {
             if let Some((low, high)) = city.land.since(a) {

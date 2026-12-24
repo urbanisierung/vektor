@@ -336,6 +336,9 @@ export interface Place {
   /** From the rim of the world to the part to build on; empty: none. Outside of it they are only a picture. */
   highway: Point[];
   railway: Point[];
+  /** Heights of the hills beyond the map, metres, every 45 degrees clockwise from north; snow lies above `snow`. */
+  horizon: number[];
+  snow: number;
 }
 
 interface Exports {
@@ -519,7 +522,9 @@ function open(x: Exports) {
         at: [floats[at++]!, floats[at++]!] as const,
         radius: floats[at++]!,
       }));
-      return { wind, finds, highway: line(), railway: line() };
+      const [highway, railway] = [line(), line()];
+      const horizon = [...floats.subarray(at, at + 8)];
+      return { wind, finds, highway, railway, horizon, snow: floats[at + 8]! };
     },
     /** Where the land has changed since `Stat.land` was `version`: least x, z, greatest x, z. Null: nowhere. */
     landSince(version: number): [number, number, number, number] | null {
