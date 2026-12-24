@@ -1,7 +1,7 @@
 import { Area, cornerOf, COVER_SIDE, LAND_SIDE, readLand, readTile, UNIT } from "@vektor/newyork";
 import type { Land, Tile } from "@vektor/newyork";
 import { describe, expect, it } from "vite-plus/test";
-import { groundAt, trafficOf, treesOf } from "./records";
+import { groundAt, inCentralPark, trafficOf, treesOf } from "./records";
 import type { Records } from "./records";
 import { Lane, Thing } from "./table";
 
@@ -235,6 +235,18 @@ describe("treesOf", () => {
     }
     // only street trees stand by the road, beyond its kerb
     for (const t of made) expect(Math.abs(t.from[2] - oz - 100)).toBeGreaterThan(5);
+  });
+  it("makes a forest of Central Park, but for its meadows", () => {
+    expect(inCentralPark(-700, -4300)).toBe(true); // by Columbus Circle
+    expect(inCentralPark(300, -5700)).toBe(true);
+    expect(inCentralPark(1500, -5000)).toBe(false); // the East Side
+    // column 20, row 14 holds the Great Lawn
+    const made = read(
+      treesOf(readTile(load("tiles/20_14.bin")), 20, 14, readLand(load("land.bin"))),
+    );
+    const near = made.filter((t) => Math.hypot(t.from[0] - 295, t.from[2] + 5708) < 90);
+    expect(near.filter((t) => t.id === Thing.tree).length).toBeLessThan(15);
+    expect(made.length).toBeGreaterThan(6000);
   });
   it("lines residential streets outside Midtown, the same every time", () => {
     const street = tile([east({ points: [0, 500, 1000, 500] })]);
