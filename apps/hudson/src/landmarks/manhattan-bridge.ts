@@ -1,7 +1,7 @@
 /**
  * Manhattan Bridge, 1909: blue steel towers of four slender legs with a globe on each, an arched portal over the road, four cables,
  * two decks with the subway on the outer sides of the lower one, stone anchorages with colonnades; at the Manhattan end the arch and
- * the curved colonnade.
+ * two wings of columns.
  */
 import { cables, type Cables, deckOf, truss } from "./kit/bridge";
 import type { Kit, Model } from "./kit/model";
@@ -206,7 +206,7 @@ function colonnade(kit: Kit, z: number, out: number): void {
 
 /** The arch and the colonnade stand on Canal Street, this far beyond the Manhattan anchorage. */
 const PLAZA = north - 622;
-const GROUND = 4.5;
+const GROUND = 12.7;
 const spot = (z: number): V3 => {
   const [s, c] = [
     Math.sin((-deck.bearing * Math.PI) / 180),
@@ -249,16 +249,17 @@ export const manhattanArch: Model = {
     kit.solid([-11, G, 0], [-11, G + 29, 0], 11, 11);
     kit.solid([11, G, 0], [11, G + 29, 0], 11, 11);
     kit.solid([-6, G + 23, 0], [6, G + 23, 0], 11, 13);
-    // Two curved wings of columns that embrace the square.
+    // Two short wings of columns. The real ones embrace a square where the map has streets, so they stand where it has none.
     for (const side of [-1, 1]) {
-      const at = (i: number, r: number, y: number): V3 => {
-        const a = (i / 12) * 1.45;
-        return [side * (17 + Math.sin(a) * r), G + y, -(1 - Math.cos(a)) * r];
-      };
-      for (let i = 0; i <= 12; i++)
-        for (const r of [33, 37])
+      const at = (i: number, back: number, y: number): V3 => [
+        side * (17 + i * 2.5),
+        G + y,
+        6 + i * 1.2 + back,
+      ];
+      for (let i = 0; i <= 4; i++)
+        for (const back of [0, 3.5])
           kit.near("floodStone").lathe(
-            at(i, r, -3),
+            at(i, back, -3),
             [
               [0, 0.8],
               [3.6, 0.66],
@@ -267,16 +268,11 @@ export const manhattanArch: Model = {
             ],
             7,
           );
-      for (let i = 0; i < 12; i++) {
-        const [a, b] = [at(i, 35, 10.6), at(i + 1, 35, 10.6)];
-        kit.near("floodStone").bar(a, b, 6, 2, true);
-        kit.near("floodStone").bar(at(i, 35, 12), at(i + 1, 35, 12), 7, 0.8, true);
-      }
-      for (let i = 0; i < 12; i += 4) {
-        kit.far("floodStone").bar(at(i, 35, 11), at(i + 4, 35, 11), 6, 2.8, true);
-        kit.far("floodStone").bar(at(i, 35, 5), at(i + 4, 35, 5), 1.6, 10, true);
-        kit.solid(at(i, 35, 6), at(i + 4, 35, 6), 6, 13);
-      }
+      kit.near("floodStone").bar(at(-0.4, 1.75, 10.6), at(4.4, 1.75, 10.6), 5.6, 2, true);
+      kit.near("floodStone").bar(at(-0.5, 1.75, 12), at(4.5, 1.75, 12), 6.6, 0.8, true);
+      kit.far("floodStone").bar(at(0, 1.75, 11), at(4, 1.75, 11), 5.6, 2.8, true);
+      kit.far("floodStone").bar(at(0, 1.75, 5), at(4, 1.75, 5), 1.6, 10, true);
+      kit.solid(at(0, 1.75, 6), at(4, 1.75, 6), 6, 13);
     }
   },
 };

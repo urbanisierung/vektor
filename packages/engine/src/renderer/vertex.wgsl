@@ -154,7 +154,9 @@ fn widened(in: Pulled, m: mat4x4f, world: vec4f) -> vec4f {
   let at = world.xyz;
   let half_pixel = distance(at, g.camera) / (g.proj[1][1] * g.resolution.y);
   // Lamps two pixels by night, when they are all that is seen, and their own size by day.
-  let least = half_pixel * select(1.0, 2.0 * g.lamps, materials[in.material].emissive.r > 0.0);
+  // A line far thinner than a pixel gets less of one, or bridges on the horizon would be painted as thick as walls.
+  let share = smoothstep(0.003, 0.1, uv.x / half_pixel);
+  let least = half_pixel * select(share, 2.0 * g.lamps, materials[in.material].emissive.r > 0.0);
   let room = select(saturate(uv.y / (half_pixel * 14.0) - 0.5), 1.0, uv.y == 0.0);
   let push = max(uv.x, least) * room - uv.x;
   return vec4f(at + (m * vec4f(in.normal, 0.0)).xyz * push, world.w);

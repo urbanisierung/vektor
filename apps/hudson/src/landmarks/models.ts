@@ -1,17 +1,28 @@
 /** All landmarks that have a model. */
 import type { Model } from "./kit/model";
+import { airports } from "./airports";
+import { citiField, yankeeStadium } from "./ballparks";
 import { bayonne } from "./bayonne-bridge";
+import { belvedereCastle } from "./belvedere-castle";
 import { brooklynBridge } from "./brooklyn-bridge";
 import { goethals, kosciuszko } from "./cable-stayed";
+import { centralPark } from "./central-park";
 import { chrysler } from "./chrysler";
+import { cyclone, parachuteJump, wonderWheel } from "./coney-island";
 import { throgsNeck, triborough, whitestone } from "./deco-bridges";
+import { domino } from "./domino";
+import { ellisIsland } from "./ellis-island";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
+import { tennisCentre, unisphere } from "./flushing";
 import { georgeWashingtonBridge } from "./george-washington-bridge";
+import { governorsIsland } from "./governors-island";
 import { grandCentral } from "./grand-central";
+import { harbour } from "./harbour";
 import { hellGate } from "./hell-gate";
 import { henryHudson } from "./henry-hudson";
 import { hudsonYardsEdge, vessel } from "./hudson-yards";
+import { intrepid } from "./intrepid";
 import { liberty } from "./liberty";
 import { triboroughLift, wittpenn } from "./lift-bridges";
 import { madisonSquareGarden } from "./madison-square-garden";
@@ -72,4 +83,19 @@ export const MODELS: readonly Model[] = [
   guggenheimMuseum,
   naturalHistoryMuseum,
   madisonSquareGarden,
+  yankeeStadium,
+  citiField,
+  tennisCentre,
+  unisphere,
+  wonderWheel,
+  cyclone,
+  parachuteJump,
+  ...centralPark,
+  ...harbour,
+  ...airports,
+  ellisIsland,
+  governorsIsland,
+  intrepid,
+  domino,
+  belvedereCastle,
 ];

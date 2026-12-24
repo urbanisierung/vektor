@@ -123,7 +123,8 @@ function grove(kit: Kit): void {
       const size = 0.85 + k * 0.025;
       const tree: V3 = [x + ((k % 3) - 1) * 0.5, 0, z];
       kit.near("planks").bar(tree, [tree[0], 4 * size, z], 0.45);
-      kit.near("lawn").lathe(
+      const leaves = k % 2 ? "foliageOlive" : "foliageBrown";
+      kit.near(leaves).lathe(
         tree,
         [
           [2.8 * size, 0],
@@ -137,7 +138,7 @@ function grove(kit: Kit): void {
       const base = circle(tree[0], z, 3.4 * size, 4);
       base.forEach((a, c) => {
         const b = base[(c + 1) % 4]!;
-        kit.far("lawn").facing(
+        kit.far(leaves).facing(
           [
             [a[0], 3 * size, a[1]],
             [b[0], 3 * size, b[1]],

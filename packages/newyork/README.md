@@ -20,7 +20,7 @@ mkdir -p /tmp/ny/map
 
 `REL` in `fetch.py` is the map's release; Overture keeps only the newest two.
 
-After `build.py`: `python level.py` (takes ships, cranes and halls out of the land's height, cuts bridges' ends into hills), then
+After `build.py` (`mark.py` marks more buildings without making the map anew): `python level.py` (takes ships, cranes and halls out of the land's height, cuts bridges' ends into hills), then
 `node packages/newyork/tool/tall.ts`.
 
 ## Files
