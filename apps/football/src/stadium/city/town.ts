@@ -77,12 +77,12 @@ const river = (kit: Kit): Shape => kit.of(water, { castsShadow: false, drifts: t
 
 /**
  * Everything from radius 130 out to 2500 m. With `shore` the side +x is open: water from the quay at x = 100 to there.
- * With `bed` a river runs along x between these two z.
+ * With `bed` a river runs along x between these two z. `canals`, only beside a shore: more of them, ending before the quay.
  */
 export function ground(
   kit: Kit,
   stuff: Stuff,
-  { shore, bed }: { shore?: number; bed?: P2 } = {},
+  { shore, bed, canals = [] }: { shore?: number; bed?: P2; canals?: readonly P2[] } = {},
 ): void {
   const s = kit.of(stuff);
   const R = 130;
@@ -106,7 +106,16 @@ export function ground(
     const a = -from - (i / 40) * (Math.PI * 2 - 2 * from);
     return [Math.cos(a) * R, Math.sin(a) * R];
   });
-  s.flat([[-FAR, -FAR], [100, -FAR], ...arc, [100, FAR], [-FAR, FAR]], GROUND);
+  const beds = canals.map(([a, b]) => rect(-356, (a + b) / 2, 888, b - a));
+  s.flat([[-FAR, -FAR], [100, -FAR], ...arc, [100, FAR], [-FAR, FAR]], GROUND, true, beds);
+  for (const [a, b] of canals) {
+    river(kit).flat(rect(-356, (a + b) / 2, 920, b - a + 30), -2.2);
+    quay(kit, false, a, -800, 88, 1);
+    quay(kit, false, b, -800, 88, -1);
+    quay(kit, true, 88, a, b, -1);
+    quay(kit, true, -800, a, b, 1);
+    for (const z of [a - 0.4, b + 0.4]) kit.of(CORNICE).box([-356, 0.1, z], [888, 0.3, 0.8], false);
+  }
   s.flat(
     [
       [shore, -FAR],
@@ -287,7 +296,7 @@ export function house(
           [half, to],
           [-half, to],
         ]);
-        if (detail === 2) put(CORNICE).box([0, to + 0.12, b - 0.1], [half * 2 + 0.3, 0.3, 0.5]);
+        if (detail === 2) face(b + 0.1, 1, rect(0, to + 0.12, half * 2 + 0.3, 0.3), CORNICE);
         low = to;
       }
     }
@@ -941,4 +950,55 @@ export function crane(kit: Kit, [x, z]: P2, yaw: number, high: number, colour: R
   s.place();
   const [sn, c] = [Math.sin(yaw), Math.cos(yaw)];
   kit.of(RED).lamp([x + sn * high * 0.75, high * 1.15 + 0.5, z + c * high * 0.75], 0.5);
+}
+
+/** Where one may build beside open water: west of the quay, or beyond the far shore. */
+export const dry =
+  (shore: number) =>
+  (x: number, _z: number, r: number): boolean =>
+    x < 86 - r || x > shore + 14 + r;
+
+/** A mast with its yards and stays, over a wooden boat. */
+export function sailboat(kit: Kit, [x, z]: P2, yaw: number, long: number, high: number): void {
+  const hull = kit.of(paint([0.09, 0.04, 0.02], 0.6)).place([x, -2.2, z], yaw);
+  const [a, b] = [long / 2, long / 8];
+  hull.walls(
+    [
+      [-a, -b],
+      [a * 0.5, -b],
+      [a, 0],
+      [a * 0.5, b],
+      [-a, b],
+    ],
+    { from: -0.3, to: 1.6 },
+  );
+  hull.place();
+  const wood = kit.of(paint([0.22, 0.12, 0.05], 0.7)).place([x, -2.2, z], yaw);
+  const masts = long > 18 ? [-a * 0.35, a * 0.3] : [0];
+  for (const m of masts) {
+    wood.bar([m, 1.4, 0], [m, high, 0], 0.4, 0.4, true);
+    for (const y of kit.lean ? [0.6] : [0.45, 0.72]) {
+      wood.bar([m, high * y, -b * 1.3], [m, high * y, b * 1.3], 0.22);
+      // A sail furled along the yard.
+      kit
+        .of(CORNICE)
+        .place([x, -2.2, z], yaw)
+        .bar([m + 0.3, high * y - 0.35, -b * 1.1], [m + 0.3, high * y - 0.35, b * 1.1], 0.5)
+        .place();
+    }
+  }
+  wood.place();
+  if (!kit.lean) {
+    const rope = kit.of(POST).place([x, -2.2, z], yaw);
+    for (const m of masts)
+      rope.line(
+        [
+          [m - a * 0.55, 1.6, 0],
+          [m, high, 0],
+          [m + a * 0.6, 1.6, 0],
+        ],
+        0.05,
+      );
+    rope.place();
+  }
 }

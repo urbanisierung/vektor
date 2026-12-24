@@ -263,8 +263,8 @@ function canal(kit: Kit): void {
   const rand = random(31);
   // The houses on both banks look at the water.
   const open = (x: number): boolean => Math.hypot(x, south + 14) < 150;
-  terrace(kit, rand, [330, south + 9], [-330, south + 9], 10, CANAL_SIDE, detail, open);
-  terrace(kit, rand, [-330, north - 9], [330, north - 9], 10, CANAL_SIDE, detail);
+  terrace(kit, rand, [-330, south + 9], [330, south + 9], 10, CANAL_SIDE, detail, open);
+  terrace(kit, rand, [330, north - 9], [-330, north - 9], 10, CANAL_SIDE, detail);
   for (const x of [-190, -75, 40, 155, 250])
     archBridge(kit, brick([0.34, 0.14, 0.07]), [x, south + 5], [x, north - 5], 2.6, 5, 1, -2.4);
   for (let x = -300; x <= 300; x += kit.lean ? 90 : 30) {

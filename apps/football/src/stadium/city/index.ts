@@ -1,5 +1,6 @@
 /** What stands behind each stadium: a city one knows by its skyline. */
 import type { Kit } from "../kit";
+import { grachten } from "./grachten";
 import { lanterns } from "./lanterns";
 import { looms } from "./looms";
 import { navigli } from "./navigli";
@@ -11,4 +12,11 @@ export interface City {
   build(kit: Kit): void;
 }
 /** By club. */
-export const CITIES: Readonly<Record<string, City>> = { lanterns, spree, navigli, orloj, looms };
+export const CITIES: Readonly<Record<string, City>> = {
+  lanterns,
+  spree,
+  navigli,
+  orloj,
+  looms,
+  grachten,
+};

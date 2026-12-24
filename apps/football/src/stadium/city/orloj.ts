@@ -245,6 +245,23 @@ function clockTower(kit: Kit, x: number, z: number): void {
     [16, 4.2],
   ] as const) {
     kit.of(GOLD).facing(disc(y, r + 0.6, 0.05), [0, 0, 1]);
+    if (y < 20) {
+      // The calendar below: rings of painted medallions round the town's shield.
+      for (const [part, stuff, out] of [
+        [0.86, SANDSTONE, 0.1],
+        [0.58, GOLD, 0.15],
+        [0.48, BLUE, 0.2],
+      ] as const)
+        kit.of(stuff).facing(disc(y, r * part, out), [0, 0, 1]);
+      for (let i = 0; i < 12; i++) {
+        const [a, b] = [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)];
+        kit.of(GOLD).facing(
+          disc(y + b * r * 0.72, r * 0.11, 0.2).map(([px, py, pz]) => [px + a * r * 0.72, py, pz]),
+          [0, 0, 1],
+        );
+      }
+      continue;
+    }
     kit.of(BLUE).facing(disc(y, r, 0.1), [0, 0, 1]);
     // The ring of the zodiac, off centre, and the hands.
     const n = kit.lean ? 10 : 24;
