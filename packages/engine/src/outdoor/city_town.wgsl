@@ -50,10 +50,14 @@ fn rgb_565(c: u32) -> vec3f {
   return mix(vec3f(dot(linear, vec3f(0.3, 0.6, 0.1))), linear, 0.78);
 }
 
+// Slates go round its ends, too.
+fn mansard(look: u32) -> bool {
+  return ((look >> 8u) & 15u) == 7u;
+}
 fn town_vary(in: CityVertex, begun: Varying, part: u32, height: f32) -> Varying {
   var out = begun;
   let kind = min((in.look & 0x7fu) - TOWN, 13u);
-  out.wall = vec4f(rgb_565(select(in.colours & 0xffffu, in.colours >> 16u, part == ROOF)), in.wide);
+  out.wall = vec4f(rgb_565(select(in.colours & 0xffffu, in.colours >> 16u, part == ROOF || (part == GABLE && mansard(in.look)))), in.wide);
   if part != WALL {
     return out;
   }
@@ -67,8 +71,10 @@ fn town_vary(in: CityVertex, begun: Varying, part: u32, height: f32) -> Varying 
     grid.z = height - grid.w;
   }
   let rest = height - grid.z - grid.w;
-  let floors = max(1.0, floor(rest / grid.y + 0.5));
-  grid.y = max(rest / floors, 0.01);
+  // With a ground floor only nothing is left to share out.
+  if rest > 0.5 {
+    grid.y = rest / max(1.0, floor(rest / grid.y + 0.5));
+  }
   grid.x = in.wide / max(1.0, floor(in.wide / grid.x + 0.5));
   if in.wide < 1.3 || (in.look & PARTY) != 0u {
     pane.x = 0.0;
@@ -429,7 +435,7 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
         bar = select(bar, 1.0, own > 0.25 || on_ground);
       }
       if PAINT {
-        let drop = select(0.0, blind * 1.7, blind > 0.12) * open.y;
+        let drop = select(0.0, blind * 1.7, blind > select(0.12, 0.34, kind == SPIRE || kind == OFFICE)) * open.y;
         let hangs = half.y - behind.y < drop && !shop_light;
         let curtain = half.x - abs(behind.x) < 0.2 * open.x && !office && own > 0.3 && !shop_light;
         if (hangs || curtain) && state != EMPTY {
@@ -715,6 +721,9 @@ fn solid(in: Varying) -> f32 {
 fn town_surface(in: Varying, seed: u32, part: u32, w: vec2f) -> Surface {
   let kind = min((in.look & 0x7fu) - TOWN, 13u);
   if part == GABLE {
+    if mansard(in.look) {
+      return snowed(town_roof(in, kind, seed, in.world.xz, vec2f(max(w.x, w.y))), in.world);
+    }
     let n = normalize(in.normal);
     let u = dot(in.world, vec3f(-n.z, 0.0, n.x));
     let stuff = (in.key >> 16u) & 7u;
