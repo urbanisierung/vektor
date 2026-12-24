@@ -10,7 +10,9 @@ import { type ShadowResources } from "./shadows";
 import { type Sight } from "./sight";
 import { FLIGHT_FOG } from "./sky";
 
-export const common = commonShader + daylightShader + floodsShader;
+const shared = commonShader + daylightShader + floodsShader;
+/** `packed`: whether meshes may be packed (packmesh.ts). */
+export const commonFor = (packed: boolean): string => `const PACKED_MESHES = ${packed};\n${shared}`;
 
 const BYTES = 480;
 

@@ -11,6 +11,7 @@ import {
   VERTEX_FLOATS,
 } from "../api";
 import { buildMeshlets, CLUSTER_FLOATS } from "./meshlets";
+import { PACKED_BIT, packIndices, packVertices } from "./packmesh";
 import { createHistory } from "./transforms";
 
 /** What a culled view can require or forbid; cull.wgsl sees one word per batch. */
@@ -62,6 +63,8 @@ const MATERIAL_BYTES = 64;
 
 /** A large arena grows by this much: doubled, it would soon be more than a buffer may have. */
 const MOST_GROWTH = 1 << 21;
+/** Free words of a buffer that is made at its right size: the batch table grows, people come and go. */
+const FIRST_SLACK = 1 << 16;
 
 /** Append-only allocator over a capacity that doubles, later in steps of `MOST_GROWTH`. */
 export function createArena(capacity: number) {
@@ -73,6 +76,10 @@ export function createArena(capacity: number) {
       this.used += size;
       while (this.used > this.capacity) this.capacity += Math.min(this.capacity, MOST_GROWTH);
       return at;
+    },
+    /** Gives back what is not used but `slack`. */
+    fit(slack: number): void {
+      this.capacity = this.used + slack;
     },
   };
 }
@@ -274,9 +281,11 @@ export function growBox(
   }
 }
 
+type Words = Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>;
 export type Geometry = ReturnType<typeof createGeometry>;
 
-export function createGeometry(device: GPUDevice) {
+/** `packed`: meshes take half the room, on a shader made with `commonFor(true)`. */
+export function createGeometry(device: GPUDevice, packed = false) {
   // Bumped whenever a buffer is replaced, so that bind groups are rebuilt.
   let version = 0;
   const create = (label: string, size: number): GPUBuffer =>
@@ -288,11 +297,12 @@ export function createGeometry(device: GPUDevice) {
   /** `ranges` of the old buffer to keep: source offset, destination offset, bytes. */
   const replace = (old: GPUBuffer, size: number, ranges: [number, number, number][]): GPUBuffer => {
     const made = create(old.label, size);
-    const encoder = device.createCommandEncoder();
-    for (const [from, to, bytes] of ranges) {
-      if (bytes > 0) encoder.copyBufferToBuffer(old, from, made, to, bytes);
+    const kept = ranges.filter(([, , bytes]) => bytes > 0);
+    if (kept.length > 0) {
+      const encoder = device.createCommandEncoder();
+      for (const [from, to, bytes] of kept) encoder.copyBufferToBuffer(old, from, made, to, bytes);
+      device.queue.submit([encoder.finish()]);
     }
-    device.queue.submit([encoder.finish()]);
     old.destroy();
     version++;
     return made;
@@ -302,7 +312,25 @@ export function createGeometry(device: GPUDevice) {
   const matrices = createArena(64);
   const materialSlots = createArena(16);
   words.alloc(HEADER_WORDS);
-  let geometry = create("geometry", words.capacity * 4);
+  // Meshes come one by one while a game loads. Until something asks for the buffer they wait here, and it is made
+  // at its right size at once: growing holds two of them for a moment.
+  let waiting: { at: number; data: Words }[] | null = [];
+  let geometry: GPUBuffer | undefined;
+  const writeWords = (at: number, data: Words): void => {
+    if (waiting) waiting.push({ at, data });
+    else device.queue.writeBuffer(geometry!, at * 4, data);
+  };
+  const buffer = (): GPUBuffer => {
+    if (waiting) {
+      words.fit(FIRST_SLACK);
+      geometry = create("geometry", words.capacity * 4);
+      for (const { at, data } of waiting) device.queue.writeBuffer(geometry, at * 4, data);
+      waiting = null;
+      // Phones have no room for a second copy of everything.
+      if (packed) sources.length = 0;
+    }
+    return geometry!;
+  };
   // Current matrices, then last frame's.
   let transforms = create("transforms", matrices.capacity * 2 * MATRIX_BYTES);
   let materials = create("materials", materialSlots.capacity * MATERIAL_BYTES);
@@ -317,8 +345,8 @@ export function createGeometry(device: GPUDevice) {
   const allocWords = (size: number): number => {
     const { capacity, used } = words;
     const at = words.alloc(size);
-    if (words.capacity !== capacity) {
-      geometry = replace(geometry, words.capacity * 4, [[0, 0, used * 4]]);
+    if (!waiting && words.capacity !== capacity) {
+      geometry = replace(geometry!, words.capacity * 4, [[0, 0, used * 4]]);
     }
     return at;
   };
@@ -391,7 +419,7 @@ export function createGeometry(device: GPUDevice) {
     batches.forEach((b, i) => {
       values.set([b.near, b.far, b.kind.sway, b.kind.flutter], i * BATCH_WORDS);
     });
-    device.queue.writeBuffer(geometry, tableAt * 4, values);
+    writeWords(tableAt, values);
   }
 
   return {
@@ -399,7 +427,7 @@ export function createGeometry(device: GPUDevice) {
       return version;
     },
     get geometry(): GPUBuffer {
-      return geometry;
+      return buffer();
     },
     get transforms(): GPUBuffer {
       return transforms;
@@ -463,23 +491,28 @@ export function createGeometry(device: GPUDevice) {
       header[6] = wind[1]!;
       headerWords[7] = tableAt;
       header[8] = pixels;
-      device.queue.writeBuffer(geometry, 0, header, 0, 9);
+      device.queue.writeBuffer(buffer(), 0, header, 0, 9);
     },
 
-    addMesh(data: MeshData): MeshId {
+    /** `whole`: never packed, for a compute pass to read. */
+    addMesh(data: MeshData, whole = false): MeshId {
       const { indices, clusters, count, min, max } = buildMeshlets(data);
-      const vertexAt = allocWords(data.vertices.length);
-      const indexAt = allocWords(indices.length);
+      const vertexCount = data.vertices.length / VERTEX_FLOATS;
+      const small = packed && !whole ? packVertices(data.vertices) : null;
+      const few = packed ? packIndices(indices, vertexCount) : null;
+      const vertexAt = allocWords((small ?? data.vertices).length);
+      const indexAt = allocWords((few ?? indices).length);
       const clusterAt = allocWords(count * CLUSTER_FLOATS);
       const records = new Uint32Array(clusters);
       for (let o = 0; o < records.length; o += CLUSTER_FLOATS) {
-        records[o + 8]! += indexAt;
-        records[o + 10] = vertexAt;
+        records[o + 8] = few
+          ? (indexAt + records[o + 8]! / 2) | PACKED_BIT
+          : indexAt + records[o + 8]!;
+        records[o + 10] = small ? vertexAt | PACKED_BIT : vertexAt;
       }
-      device.queue.writeBuffer(geometry, vertexAt * 4, data.vertices);
-      device.queue.writeBuffer(geometry, indexAt * 4, indices);
-      device.queue.writeBuffer(geometry, clusterAt * 4, records);
-      const vertexCount = data.vertices.length / VERTEX_FLOATS;
+      writeWords(vertexAt, small ?? data.vertices);
+      writeWords(indexAt, few ?? indices);
+      writeWords(clusterAt, records);
       meshes.push({ vertexAt, vertexCount, records, clusterAt, clusterCount: count, min, max });
       sources[meshes.length - 1] = data;
       return (meshes.length - 1) as MeshId;
@@ -487,6 +520,8 @@ export function createGeometry(device: GPUDevice) {
 
     /** Raw words of `geometry`; returns their offset. */
     allocWords,
+    /** Fills them. `data` must not change before the first frame. */
+    writeWords,
 
     /**
      * A mesh for a compute pass to write: own cluster records over the indices of `source`. It has
@@ -526,7 +561,7 @@ export function createGeometry(device: GPUDevice) {
             records[o + 10] = copy.vertexAt;
             records[o + 11] = copy.previousAt;
           }
-          device.queue.writeBuffer(geometry, clusterAt * 4, records);
+          writeWords(clusterAt, records);
         },
         release(): void {
           if (!copy.held) return;
@@ -624,7 +659,12 @@ export function createGeometry(device: GPUDevice) {
     /** What `addMesh` was given. */
     meshOf(mesh: MeshId): MeshData {
       const data = sources[mesh];
-      if (!data) throw new RangeError("unknown mesh");
+      if (!data)
+        throw new RangeError(
+          mesh < meshes.length
+            ? "tier phone forgets meshes after the first frame: add impostors before it"
+            : "unknown mesh",
+        );
       return data;
     },
 
@@ -752,8 +792,10 @@ export function createGeometry(device: GPUDevice) {
     },
 
     destroy(): void {
-      const all = [geometry, transforms, materials, pieces, batchBuffer, instances];
-      for (const buffer of all) buffer.destroy();
+      waiting = null;
+      geometry?.destroy();
+      const all = [transforms, materials, pieces, batchBuffer, instances];
+      for (const b of all) b.destroy();
     },
   };
 }

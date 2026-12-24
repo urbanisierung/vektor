@@ -1,5 +1,7 @@
 /** A speed test: a fixed flight that measures, tier after tier, and a report to copy. */
 import type { Engine, Stats } from "@vektor/engine";
+import { countedMemory, type Memory } from "./memory";
+import { isPhone } from "./phone";
 import type { Overlay } from "./stats";
 
 type Vec = readonly [number, number, number];
@@ -259,6 +261,90 @@ export function report(info: Info, data: Data): string {
   return out.flatMap(wrap).join("\n");
 }
 
+export interface PhoneInfo extends Info {
+  memory?: Memory | undefined;
+  features: readonly string[];
+  limits: Pick<
+    GPUSupportedLimits,
+    "maxStorageBufferBindingSize" | "maxBufferSize" | "maxTextureDimension2D"
+  >;
+}
+
+const mb = (bytes: number): string => (bytes / 1e6).toFixed(0);
+
+/** The same in short, for a phone's screen: at most 46 columns. */
+export function phoneReport(info: PhoneInfo, data: Data): string {
+  const timed = data.gpuSpan.length > 0;
+  const late = data.interval.filter((ms) => ms > 20).length / Math.max(data.interval.length, 1);
+  const out = [
+    `${info.title} phone test ${info.date.slice(0, 16)}`,
+    `Tier ${info.tier}, ${info.width}x${info.height}, scale ${num(info.scale)}, ratio ${info.dpr}`,
+    info.gpu,
+    info.browser,
+  ];
+  if (info.hidden) out.push("The page was hidden for a while: run it again.");
+  if (info.memory)
+    out.push(`GPU memory ${mb(info.memory.now)} MB, at most ${mb(info.memory.peak)} MB`);
+  out.push("", row("ms", 13, ["median", "95 %", "worst"], 9));
+  const lines: [string, Float32Array][] = [
+    ["frame", data.interval],
+    ["main thread", data.main],
+  ];
+  if (timed) lines.push(["GPU", data.gpuSpan]);
+  for (const [label, values] of lines) {
+    const s = summary(values);
+    out.push(
+      row(
+        label,
+        13,
+        [s.median, s.p95, s.worst].map((v) => num(v, 1)),
+        9,
+      ),
+    );
+  }
+  out.push(`${num(100 * late, 1)} % of ${data.interval.length} frames took over 20 ms`);
+  out.push("", row("place", 18, ["95 %", ...(timed ? ["GPU"] : []), "ktris", "draws"], 7));
+  for (const [i, name] of info.legs.entries()) {
+    const of = (values: Float32Array, legs = data.legs) =>
+      summary(values.filter((_, k) => legs[k] === i));
+    out.push(
+      row(
+        name.slice(0, 17),
+        18,
+        [
+          num(of(data.interval).p95, 1),
+          ...(timed ? [num(of(data.gpuSpan, data.gpuLegs).median, 1)] : []),
+          num(of(data.triangles).median / 1000, 0),
+          num(of(data.draws).median, 0),
+        ],
+        7,
+      ),
+    );
+  }
+  if (timed) {
+    const passes = [...data.passes].map(([label, v]) => [label, summary(v).mean] as const);
+    out.push("", "Slowest passes, ms");
+    for (const [label, mean] of passes.toSorted((a, b) => b[1] - a[1]).slice(0, 8))
+      out.push(row(label.slice(0, 25), 26, [num(mean)], 8));
+  }
+  const { maxStorageBufferBindingSize, maxBufferSize, maxTextureDimension2D } = info.limits;
+  out.push(
+    "",
+    `Limits: binding ${mb(maxStorageBufferBindingSize)} MB, buffer ${mb(maxBufferSize)} MB, ` +
+      `texture ${maxTextureDimension2D}`,
+    `Features: ${info.features.join(", ") || "none"}`,
+  );
+  return out.flatMap((line) => folded(line, 46)).join("\n");
+}
+
+/** Breaks a line between words. */
+function folded(line: string, most: number): string[] {
+  if (line.length <= most) return [line];
+  const at = line.lastIndexOf(" ", most);
+  const cut = at > 2 ? at : most;
+  return [line.slice(0, cut), ...folded(`  ${line.slice(cut).trimStart()}`, most)];
+}
+
 function gpuName(device: GPUDevice): string {
   const gl = document.createElement("canvas").getContext("webgl");
   const debug = gl?.getExtension("WEBGL_debug_renderer_info");
@@ -277,7 +363,8 @@ function browserName(agent: string): string {
 }
 
 const PANEL =
-  "position:fixed;z-index:30;left:50%;top:50%;translate:-50% -50%;max-width:calc(100% - 1rem);" +
+  "touch-action:auto;user-select:text;-webkit-user-select:text;" +
+  "position:fixed;z-index:50;left:50%;top:50%;translate:-50% -50%;max-width:calc(100% - 1rem);" +
   "max-height:calc(100% - 1rem);box-sizing:border-box;overflow:auto;padding:0.75rem 1rem;" +
   "background:#0b0f16;color:#eef3f8;border:1px solid #5b6b80;border-radius:8px";
 
@@ -285,7 +372,8 @@ const button = (label: string, press: () => void): HTMLButtonElement => {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = label;
-  b.style.cssText = "font:inherit;padding:0.3rem 1.2rem;margin-right:0.5rem;cursor:pointer";
+  b.style.cssText =
+    "font:inherit;min-height:44px;padding:0.3rem 1.2rem;margin-right:0.5rem;cursor:pointer";
   b.addEventListener("click", press);
   return b;
 };
@@ -320,17 +408,58 @@ export interface BenchSetup {
   seconds: number;
   /** One after the other. `?tier=` flies only that one, `?size=` overrides the size. */
   runs: readonly Run[];
+  /** The camera stands at each point and looks around, instead of flying from one to the next: for rooms. */
+  stand?: boolean;
+}
+
+/** Looks from `eye` to `at`, turned a little to the left and then to the right. */
+export function lookAround(point: Point, t: number, eye: Float32Array, at: Float32Array): void {
+  const turn = (t - 0.5) * 0.7;
+  const x = point.at[0] - point.eye[0];
+  const z = point.at[2] - point.eye[2];
+  eye.set(point.eye);
+  at.set([
+    point.eye[0] + x * Math.cos(turn) - z * Math.sin(turn),
+    point.at[1],
+    point.eye[2] + x * Math.sin(turn) + z * Math.cos(turn),
+  ]);
+}
+
+const FEW = 6;
+/** The speed test of a game that has no flight of its own: some seconds at each of its views. */
+export function createTour(
+  engine: Engine,
+  title: string,
+  views: Readonly<Record<string, { eye: Vec; at: Vec }>>,
+) {
+  const all = Object.entries(views).map(([name, pose]) => ({ name, eye: pose.eye, at: pose.at }));
+  const every = Math.max(1, all.length / FEW);
+  const points = Array.from(
+    { length: Math.min(FEW, all.length) },
+    (_, i) => all[Math.floor(i * every)]!,
+  );
+  return createBench(engine, {
+    title,
+    points: [...points, points[0]!],
+    seconds: points.length * 5,
+    runs: [
+      { tier: "high", size: "1920x1080" },
+      { tier: "medium", size: "1920x1080" },
+    ],
+    stand: true,
+  });
 }
 
 /** The flight and what it measures: `fly` moves the camera each frame, `overlay` goes to the shell. */
 export function createBench(engine: Engine, setup: BenchSetup) {
   const { title, points, runs } = setup;
+  const phone = isPhone();
   const legs = points.length - 1;
   const params = new URLSearchParams(location.search);
   const { quality } = engine.context;
   const step = params.get("run");
   // `run` counts through the runs; without it a tier in the address means this one alone.
-  const alone = step === null && params.has("tier");
+  const alone = phone || (step === null && params.has("tier"));
   const run = Number(step ?? 0);
   const store = `${title}.bench`;
   const visit = (n: number): void => {
@@ -350,7 +479,9 @@ export function createBench(engine: Engine, setup: BenchSetup) {
     .map(Number)
     .filter(Boolean);
   const canvas = document.getElementById("view") as HTMLCanvasElement;
-  canvas.style.objectFit = "contain";
+  // A phone is measured as it is played.
+  const own = phone && !params.has("size");
+  if (!own) canvas.style.objectFit = "contain";
   const recorder = createRecorder(Math.ceil(seconds * 240));
   const status = document.createElement("div");
   status.setAttribute("role", "status");
@@ -374,24 +505,27 @@ export function createBench(engine: Engine, setup: BenchSetup) {
 
   const finish = (): void => {
     done = true;
-    const own = report(
-      {
-        title,
-        legs: points.slice(0, legs).map(({ name }) => name),
-        date: new Date().toISOString(),
-        gpu: gpuName(engine.context.device),
-        browser: browserName(navigator.userAgent),
-        tier: quality.tier,
-        width: canvas.width,
-        height: canvas.height,
-        scale: quality.renderScale,
-        dpr: devicePixelRatio,
-        hidden,
-      },
-      recorder.data(),
-    );
+    const { device } = engine.context;
+    const info = {
+      title,
+      legs: points.slice(0, legs).map(({ name }) => name),
+      date: new Date().toISOString(),
+      gpu: gpuName(engine.context.device),
+      browser: browserName(navigator.userAgent),
+      tier: quality.tier,
+      width: canvas.width,
+      height: canvas.height,
+      scale: quality.renderScale,
+      dpr: devicePixelRatio,
+      hidden,
+      memory: countedMemory(),
+      features: [...device.features],
+      limits: device.limits,
+    };
+    const data = recorder.data();
+    const mine = phone ? phoneReport(info, data) : report(info, data);
     const before = alone || run === 0 ? "" : (sessionStorage.getItem(store) ?? "");
-    const text = before ? `${before}\n\n${own}` : own;
+    const text = before ? `${before}\n\n${mine}` : mine;
     if (!alone && run + 1 < runs.length) {
       sessionStorage.setItem(store, text);
       return visit(run + 1);
@@ -425,7 +559,7 @@ export function createBench(engine: Engine, setup: BenchSetup) {
       left = -1;
     },
     fly(): void {
-      if (canvas.width !== sized[0] || canvas.height !== sized[1]) {
+      if (!own && (canvas.width !== sized[0] || canvas.height !== sized[1])) {
         engine.resize(width, height);
         sized = [canvas.width, canvas.height];
       }
@@ -434,7 +568,8 @@ export function createBench(engine: Engine, setup: BenchSetup) {
       flightAt(time - start, seconds, legs, warmUp, now);
       const { camera } = engine;
       const leg = Math.max(0, Math.min(now.leg, legs - 1));
-      poseAt(points, leg, now.t, camera.position, camera.target);
+      if (setup.stand) lookAround(points[leg]!, now.t, camera.position, camera.target);
+      else poseAt(points, leg, now.t, camera.position, camera.target);
       camera.roll = 0;
       camera.fov = points[leg]!.fov ?? camera.fov;
       const remaining = Math.ceil(start + seconds + warmUp - time);
