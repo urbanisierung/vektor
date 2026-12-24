@@ -42,3 +42,5 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   After a change to places, foes, hero or talks: `LONG=1 npx vp test run src/whole` in `apps/longshadow` (2 min; `TRACE=120` prints fights). In the
   real page with a reload after every part: `PLAY_UNPAINTED=1 pnpm --filter @vektor/longshadow play out/ short`; with pictures: `PLAY_TEXELS=64` instead.
 - Hudson, the New York flight simulator (`hudson`): plan and commands in `docs/plan/hudson/README.md`, the city's data and its licence in `packages/newyork/README.md`.
+  Long flights in the page, faster than time: `pnpm --filter @vektor/hudson fly tasks|late|hour`. After a change to flight, tasks or
+  the map also `cargo test --release -p hudson`: it flies every task, and the bridge run in 32 winds.
