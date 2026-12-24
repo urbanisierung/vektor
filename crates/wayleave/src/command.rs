@@ -1,6 +1,7 @@
 //! What the player can do. The page sends words; preview and deed go the same way through `City::plan`.
 use crate::lots::Zone;
 use crate::maths::{V2, v2};
+use crate::transit::Wanted;
 
 /// Why something can't be done. The page has a sentence for each.
 #[repr(u8)]
@@ -73,6 +74,8 @@ pub enum Command {
         metres: f32,
         stroke: Vec<V2>,
     },
+    /// [13] 0 for a new line, else 1 + its number; then as in `Wanted`, places last.
+    Line(Wanted),
 }
 
 /// What a stroke does to the land. Under roads and buildings it stays as it is.
@@ -152,6 +155,19 @@ impl Command {
                 at: p(1)?,
                 rule: n(3)?,
             },
+            13 => Self::Line(Wanted {
+                line: (words.get(1)?.checked_sub(1)).map(|n| n as usize),
+                kind: n(2)?,
+                vehicles: n(3)?,
+                fare: f(4)?,
+                stops: (5..words
+                    .len()
+                    .saturating_sub(1)
+                    .min(5 + 2 * crate::transit::MOST_STOPS))
+                    .step_by(2)
+                    .map(p)
+                    .collect::<Option<_>>()?,
+            }),
             15 => Self::Answer {
                 question: n(1)?,
                 answer: n(2)?,

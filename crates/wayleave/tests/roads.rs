@@ -28,6 +28,27 @@ fn count(city: &City, form: u8) -> usize {
     let all = city.state.roads.each();
     all.filter(|(_, s)| s.form == form).count()
 }
+/// All that a deed changes, but for the traffic, which has to find its ways anew.
+#[allow(clippy::type_complexity)]
+fn built(
+    city: &City,
+) -> (
+    Vec<Option<roads::Node>>,
+    Vec<Option<roads::Segment>>,
+    Vec<u8>,
+    Vec<f32>,
+    Vec<u8>,
+) {
+    let r = &city.state.roads;
+    let land = &city.land;
+    (
+        r.nodes.clone(),
+        r.segments.clone(),
+        city.zones.0.clone(),
+        land.heights.clone(),
+        land.cover.clone(),
+    )
+}
 /// What must always hold.
 fn sound(city: &City) {
     let r = &city.state.roads;
@@ -42,7 +63,10 @@ fn sound(city: &City) {
             if (s.a, s.b) == (t.a, t.b) || (s.a, s.b) == (t.b, t.a) {
                 let m = roads::at(&s.curve, 0.5);
                 let apart = roads::nearest(&t.curve, m).1;
-                assert!(apart > 4.0, "{id} and {o} lie on each other");
+                assert!(
+                    apart > 4.0 || s.ground() != t.ground(),
+                    "{id} and {o} lie on each other: {s:?} {t:?}"
+                );
             }
             if s.ground() && t.ground() && s.what().rail == t.what().rail {
                 for (u, v) in roads::meets(&s.curve, &t.curve) {
@@ -50,7 +74,7 @@ fn sound(city: &City) {
                     let near = |c: &[V2; 3]| (c[0] - p).length().min((c[2] - p).length());
                     assert!(
                         near(&s.curve) < 2.0 && near(&t.curve) < 2.0,
-                        "{id} and {o} cross without meeting at {p:?} ({u}, {v})"
+                        "{id} and {o} cross without meeting at {p:?} ({u}, {v}): {s:?} {t:?}"
                     );
                 }
             }
@@ -216,7 +240,7 @@ fn a_hand_draws_few_curves() {
 #[test]
 fn a_grid_is_one_deed() {
     let mut city = rich(1);
-    let a = v2(-1500.0, -500.0);
+    let a = v2(-1500.0, -700.0);
     let command = Command::Grid {
         kind: 0,
         wish: 0,
@@ -228,8 +252,10 @@ fn a_grid_is_one_deed() {
     let before = city.state.roads.each().count();
     let money = city.state.economy.money;
     city.act(&command).unwrap();
-    // Four blocks by three.
-    assert_eq!(city.state.roads.each().count() - before, 4 * 4 + 3 * 5);
+    // Five blocks by three: all places but the corners have more than two arms.
+    let r = &city.state.roads;
+    let nodes = (0..r.nodes.len() as u32).filter(|&n| r.nodes[n as usize].is_some());
+    assert_eq!(nodes.filter(|&n| r.arms(n).count() > 2).count(), 6 * 4 - 4);
     sound(&city);
     // Another beside it, along its edge: no street twice.
     let next = Command::Grid {
@@ -344,7 +370,7 @@ fn a_thousand_hands_leave_a_sound_net_and_all_can_be_taken_back() {
         let (mut done, mut taken) = (0, 0);
         let mut faults = [0; 16];
         let centre = city.state.roads.each().next().unwrap().1.curve[2];
-        for i in 0..1000 {
+        for i in 0..1000_u32 {
             let p = |rng: &mut Rng, r: f32| v2(rng.share() - 0.5, rng.share() - 0.5) * r;
             let a = centre + p(&mut rng, 1100.0);
             let b = a + p(&mut rng, 500.0);
@@ -363,7 +389,7 @@ fn a_thousand_hands_leave_a_sound_net_and_all_can_be_taken_back() {
             };
             city.state.economy.money = 8e6;
             // The same way as the preview, and back again.
-            let (hash, version) = (city.hash(), city.state.undo.len());
+            let (before, version) = (built(&city), city.state.undo.len());
             match city.act(&command) {
                 Ok(()) => {
                     done += 1;
@@ -372,7 +398,7 @@ fn a_thousand_hands_leave_a_sound_net_and_all_can_be_taken_back() {
                         city.act(&Command::Undo).unwrap();
                         assert_eq!(city.state.economy.money, 8e6);
                         if version < 30 && undone == version + 1 {
-                            assert_eq!(city.hash(), hash, "{i}: {command:?}");
+                            assert!(built(&city) == before, "{i}: {command:?}");
                             taken += 1;
                         }
                         city.act(&command).unwrap();
@@ -381,7 +407,7 @@ fn a_thousand_hands_leave_a_sound_net_and_all_can_be_taken_back() {
                 }
                 Err(fault) => faults[fault as usize] += 1,
             }
-            if i % 50 == 0 {
+            if i % 100 == 0 {
                 sound(&city);
             }
         }

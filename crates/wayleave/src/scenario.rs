@@ -132,8 +132,10 @@ impl Measure {
                 all.map(|(_, b)| f32::from(b.people)).sum()
             }
             // Until the economy knows.
-            Self::Happy | Self::Air | Self::Commute | Self::Clean => 50.0,
-            Self::Dark | Self::Cold | Self::Schooled | Self::Riders => 0.0,
+            Self::Commute => s.traffic.habits()[0],
+            Self::Riders => s.traffic.habits()[1],
+            Self::Happy | Self::Air | Self::Clean => 50.0,
+            Self::Dark | Self::Cold | Self::Schooled => 0.0,
         }
     }
 }

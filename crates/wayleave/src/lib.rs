@@ -18,6 +18,8 @@ pub mod relief;
 pub mod roads;
 pub mod scenario;
 pub mod scenarios;
+pub mod traffic;
+pub mod transit;
 pub mod undo;
 pub mod ways;
 

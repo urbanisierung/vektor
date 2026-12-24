@@ -90,6 +90,8 @@ pub struct Plan {
     /// Houses that must go.
     pub torn: Vec<u32>,
     pub guides: Vec<Guide>,
+    /// Its first curve as a whole.
+    pub first: [V2; 3],
 }
 /// A shape after snapping: one way after the other, each of curves that go on from each other.
 #[derive(Default)]
@@ -465,6 +467,7 @@ impl Roads {
         let kind = &KINDS[shape.kind as usize];
         let mut plan = Plan {
             guides: shape.guides.clone(),
+            first: shape.lines.first().map_or([V2::default(); 3], |l| l[0]),
             ..Plan::default()
         };
         let mut beds: Vec<Vec<(V2, f32)>> = Vec::new();
@@ -1006,6 +1009,17 @@ impl Run<'_> {
                 }
             }
         }
+        // Two that meet twice must go apart in between.
+        for w in stops.windows(2).filter(|w| w[0].joins && w[1].joins) {
+            let mid = looks[index(looks, (w[0].s + w[1].s) / 2.0)].p;
+            for (_, s) in near.iter().filter(|(_, s)| s.ground()) {
+                let on = |p: V2| nearest(&s.curve, p).1 < 1.0;
+                let gap = (s.half() + self.kind.width / 2.0) * 0.95;
+                if on(w[0].at) && on(w[1].at) && nearest(&s.curve, mid).1 < gap {
+                    return Err((Fault::Occupied, mid));
+                }
+            }
+        }
         for (_, s) in near {
             let gap = (s.half() + self.kind.width / 2.0) * 0.95;
             let (low, high) = roads::bounds(&s.curve, gap);
@@ -1043,8 +1057,9 @@ impl Run<'_> {
         let n = looks.len();
         let last = looks[n - 1].s;
         let kept: Vec<(f32, f32)> = looks.iter().map(|l| (l.low, l.high)).collect();
-        // Room for ships where there is room for ramps.
-        'room: for (k, room) in [SHIPS, 3.0, 1.6].into_iter().enumerate() {
+        // Room for ships where there is room for ramps, and hill streets where nothing gentler reaches.
+        let tries = [(SHIPS, 1.0), (3.0, 1.0), (1.6, 1.25), (1.6, 1.8)];
+        'room: for (k, (room, times)) in tries.into_iter().enumerate() {
             for (l, kept) in looks.iter_mut().zip(&kept) {
                 (l.low, l.high) = *kept;
                 if l.wet {
@@ -1064,7 +1079,7 @@ impl Run<'_> {
                 let i = index(looks, stop.s);
                 (looks[i].low, looks[i].high) = (y, y);
             }
-            let steep = self.kind.steep * if k == 2 { 1.25 } else { 1.0 };
+            let steep = self.kind.steep * times;
             for i in 1..n {
                 let play = steep * (looks[i].s - looks[i - 1].s);
                 looks[i].low = looks[i].low.max(looks[i - 1].low - play);
@@ -1076,7 +1091,7 @@ impl Run<'_> {
                 looks[i].high = looks[i].high.min(looks[i + 1].high + play);
             }
             if let Some(bad) = looks.iter().find(|l| l.low > l.high + 0.4) {
-                if k == 2 {
+                if k + 1 == tries.len() {
                     return Err((Fault::Steep, bad.p));
                 }
                 continue 'room;

@@ -4,16 +4,24 @@ import {
   Building,
   CHUNKS,
   type City,
+  Draft,
+  DraftGuide,
+  DraftPiece,
+  DraftPlot,
   Fault,
   Goal,
+  LaidNode,
+  LaidRoad,
   loadCity,
   MAPS,
   Measure,
   Road,
+  RoadKind,
   RULES,
   Shape,
   Stat,
   Tale,
+  Wish,
   Zone,
 } from "./index";
 
@@ -49,6 +57,47 @@ test("commands reach the sim, and its tables come back", async () => {
   for (let c = 0; c < CHUNKS * CHUNKS; c++)
     houses += city.buildings(c).words.length / Building.words;
   expect(houses).toBeGreaterThan(3);
+});
+
+test("a preview of a road says all about it, and it can be taken back", async () => {
+  const city = await load();
+  const command = {
+    do: "path",
+    kind: RoadKind.street,
+    wish: Wish.free,
+    places: [
+      [-1500, -200],
+      [-1300, -180],
+      [-1100, -100],
+    ],
+  } as const;
+  const { fault, words, floats } = city.preview(command);
+  expect(fault).toBe(Fault.none);
+  const count = (at: number) => words[at]!;
+  expect(count(Draft.pieces)).toBeGreaterThan(0);
+  expect(count(Draft.plots)).toBeGreaterThan(50);
+  expect(words.length).toBe(
+    Draft.words +
+      count(Draft.pieces) * DraftPiece.words +
+      count(Draft.guides) * DraftGuide.words +
+      count(Draft.houses) +
+      count(Draft.plots) * DraftPlot.words,
+  );
+  const cost = floats[Draft.costF]!;
+  city.refresh();
+  const money = city.stats[Stat.money]!;
+  expect(city.act(command)).toBe(Fault.none);
+  city.refresh();
+  expect(city.stats[Stat.money]).toBe(money - cost);
+  const { roads, nodes } = city.laid();
+  expect(roads.words.length % LaidRoad.words).toBe(0);
+  expect(nodes.words.length % LaidNode.words).toBe(0);
+  expect(nodes.words.length / LaidNode.words).toBe(roads.words.length / LaidRoad.words + 1);
+  expect(city.preview({ do: "undo" }).floats[0]).toBe(-cost);
+  expect(city.act({ do: "undo" })).toBe(Fault.none);
+  city.refresh();
+  expect(city.stats[Stat.money]).toBe(money);
+  expect(city.act({ do: "undo" })).toBe(Fault.nothing);
 });
 
 test("a saved city goes on as the one it was", async () => {

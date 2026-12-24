@@ -7,7 +7,7 @@ use crate::maths::V2;
 use crate::ways::{Piece, Plan};
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 704;
+pub const ABI: u32 = 706;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
 pub const STATS: usize = 19;
 
@@ -54,6 +54,9 @@ pub const GUIDE: usize = 6;
 /// 11 roads as they lie: count of roads, count of nodes; `LAID` words of each road: number, kind | form << 8 | style << 16 | ring << 24,
 ///   node at its start, at its end, start, middle, end, their heights, length; then of each node: number, `Junction` | arms << 8 |
 ///   outside << 16, place, height, the two roads that go first (or `u32::MAX`).
+/// 6 traffic of all roads, see `Traffic::words`; with `a` = 1 + a road who drives there, see `Traffic::who`; with `a` = 0xffffffff the
+///   habits of all: minutes to work, percent of trips by bus and tram, percent by car.
+/// 8 lines of buses and trams, see `Transit::words`.
 /// 10 how the scenario stands, see `scenario::words`; with `a` = 1 + a number what that scenario has, see `scenario::kit`.
 pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
     out.clear();
@@ -118,6 +121,10 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 out.extend(first.map(|f| f.unwrap_or(u32::MAX)));
             }
         }
+        6 if a == u32::MAX => out.extend(city.state.traffic.habits().map(f32::to_bits)),
+        6 if a > 0 => city.state.traffic.who(&city.state.roads, a - 1, out),
+        6 => city.state.traffic.words(&city.state.roads, out),
+        8 => city.state.transit.words(&city.state.roads, out),
         10 if a > 0 => crate::scenario::kit(a - 1, out),
         10 => crate::scenario::words(city, out),
         12 => {
@@ -149,14 +156,7 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
 /// form << 8 | style << 16, curve, three heights, length; guides: `Hint`, value, from, to; numbers of the houses; plots: place, bearing of the way back.
 fn draft(city: &City, plan: &Plan, cost: f32, trouble: V2, plots: bool, out: &mut Vec<u32>) {
     out.push(cost.to_bits());
-    let first = plan.pieces.first().map_or([V2::default(); 3], |p| p.curve);
-    // Pieces of one curve are one for whoever wants only that.
-    let last = plan.pieces.last().map_or(first, |p| p.curve);
-    let whole = match plan.pieces.len() {
-        0 | 1 => first,
-        _ => [first[0], first[0].lerp(last[2], 0.5), last[2]],
-    };
-    whole.iter().for_each(|&p| put(out, p));
+    plan.first.iter().for_each(|&p| put(out, p));
     let c = &plan.cost;
     out.extend([c.road, c.built, c.earth, c.torn].map(f32::to_bits));
     put(out, trouble);
@@ -213,6 +213,7 @@ pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
                 let plan = Plan {
                     pieces: sketch(city, shape.kind, curves),
                     guides: shape.guides.clone(),
+                    first: shape.lines[0][0],
                     ..Plan::default()
                 };
                 // For want of money or leave the price is what matters.
@@ -236,6 +237,7 @@ pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
                 let plan = Plan {
                     pieces: sketch(city, crate::roads::ONE_WAY, circle.ring.iter().copied()),
                     torn: torn.clone(),
+                    first: circle.ring[0],
                     ..Plan::default()
                 };
                 draft(city, &plan, cost, V2::default(), false, out);
@@ -246,6 +248,7 @@ pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
                 let mut plan = Plan {
                     pieces: sketch(city, *kind, core::iter::once(s.curve)),
                     torn: torn.clone(),
+                    first: s.curve,
                     ..Plan::default()
                 };
                 (plan.pieces[0].form, plan.pieces[0].style) = (s.form, s.style);
