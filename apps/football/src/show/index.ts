@@ -71,9 +71,7 @@ export function createShow(stage: Stage): Part & {
     if (params.has("wipe")) wipe.show(Number(params.get("wipe")));
   } else {
     addEventListener("keydown", (e) => {
-      if (e.repeat) return;
-      if (SKIP.has(e.code)) director.press();
-      if (e.code === "KeyP" && !session.paused) view.photo = true;
+      if (!e.repeat && SKIP.has(e.code)) director.press();
     });
     canvas.addEventListener("pointerdown", () => director.press());
   }

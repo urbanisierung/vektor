@@ -390,17 +390,17 @@ export function createScene(name: SceneName, context: SceneContext): Scene {
       } else if (name === "walkout") {
         const z = walkout(t, n, floats, words);
         if (n === 0)
-          camera(shot, 0.4, 0.55 + c * 0.08, tz + 15 - c * 0.5, 0, 1.4, tz + 4, 0.4, 0.5);
+          camera(shot, 0.4, 0.55 + c * 0.08, tz + 15 - c * 0.5, 0, 1.4, tz + 4, 0.4, 0.16);
         else if (n === 1) {
           const along = calm ? tz + 22 + PACE * c : z;
-          camera(shot, -6.2, 1.65, along + 3.5, -1, 1.4, along - 1, 0.45, 0.45);
+          camera(shot, -6.2, 1.65, along + 3.5, -1, 1.4, along - 1, 0.45, 0.14);
         } else camera(shot, -3 + c * 0.9, 9, 26, 0, 0.8, LINE_Z, 0.62 - c * 0.012, 0);
       } else if (name === "lineup") {
         walkout(99, 2, floats, words);
         for (let i = 0; i < count; i++) acting(floats, words, i, StageAct.lineUp, 0, t);
         if (n === 0) {
           const x = -13 + 1.6 * c;
-          camera(shot, x - 0.8, 1.65, LINE_Z + 3.6, x + 0.4, 1.55, LINE_Z, 0.34, 0.6);
+          camera(shot, x - 0.8, 1.65, LINE_Z + 3.6, x + 0.4, 1.55, LINE_Z, 0.34, 0.35);
         } else {
           camera(shot, 8 - c * 0.7, 3.2, LINE_Z - 9, 1, 1.5, LINE_Z + 4, 0.6, 0);
           shot.focus = 10;

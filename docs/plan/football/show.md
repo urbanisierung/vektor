@@ -15,7 +15,7 @@
 Built: `live.ts` (V1), `tape.ts` and `angles.ts` (V2), `scenes.ts`, `actors.ts`, `props.ts` (V3), `director.ts`, `wipe.ts` (V4), `photo.ts` (V5), wired in `index.ts`.
 
 - Stills: `shot=own@walkout:4,own@cup:9,own@net:1` (a scene or a camera of the replays, seconds into it or back), `view=wide`, `wipe=0.5`. A goal: `seed=58&ticks=1060&home=lanterns&away=belvedere&sky=rain&pads=none,none`.
-- Page: `intro=0`, `final=1` (cup ceremony), P opens photo mode. `<html data-show>` says what is on the air: `live`, `close`, `stand`, `replay`, `scene`, `break`.
+- Page: `intro=0`, `final=1` (cup ceremony), photo mode from the pause menu. `<html data-show>` says what is on the air: `live`, `close`, `stand`, `replay`, `scene`, `break`.
 - Measured: ball in the middle 80 % for 99.99 % of play over ten matches (phone the same), a player at the ball 45 px high on a phone; an emulated iPhone 18 Pro takes 170 MB of graphics memory for the whole game.
 - Seen in pictures: all scenes, all cameras of the replays, the four grounds, the phone. Seen in the real page: walk-out and skip, goal with replay, photo mode with a saved picture.
 
