@@ -23,3 +23,12 @@ the Domino refinery; hangars, tower and terminals of the airports; Central Park'
 Each: under 60,000 triangles near, 2,000 far, shared materials, lights by night. Bridges give the sim boxes and gaps to fly under (agree on the format with `flight`: `landmarks.bin`, boxes with rotation), true to the picture within a metre.
 
 `landmarks/list.ts` names each sight with place, height, best view and two true sentences for `play` (checked by web search, with sources in a comment). A lab page like the other games' shows one model at a time.
+
+## As built
+
+How to make or change a model, see it alone and make `landmarks.bin`: `apps/hudson/src/landmarks/README.md`. The tests keep every model under 60,000 triangles near and 2,000 far.
+
+Known gaps: the memorial's falls are about 1 m deep, not 9, because the ground cannot have holes; the fronts around Times Square are not lit by its screens; the wings of the
+arch at the Manhattan Bridge are short, or they would stand on streets; the Kosciuszko Bridge's towers and the Newark Bay Bridge's arch are from memory; LaGuardia and Newark
+have only a cab on the map's plain tower; 420 Marin Boulevard in Jersey City is missing. Several models use more than ten materials.
+From far off the ground is coarse and may rise some metres over flat models near hills: lay their floors higher (Yankee Stadium does).
