@@ -65,6 +65,38 @@ fn sunlight(
   return shaded * saturate(8.0 * facing) * sun_light_on(p, geo).radiance;
 }
 
+// One bank of floodlights, likewise.
+fn floodlight(
+  i: u32, s: Surface, glint: vec3f, geo: vec3f, v: vec3f, r: vec3f, coat_r: vec3f, p: vec3f, diffuse: vec3f,
+  energy: vec3f,
+) -> vec3f {
+  let light = flood_light(i, p);
+  let l = light.to_light;
+  let facing = dot(geo, l);
+  let leaf = material.translucency > 0.0;
+  if (facing <= 0.0 && !leaf) || all(light.radiance <= vec3f(1e-4)) {
+    return vec3f(0.0);
+  }
+  let source = flood_lamp(i, p, r);
+  let f = fresnel(s.f0, dot(v, normalize(v + source.to_light)));
+  var shaded = diffuse * (1.0 - f) * max(dot(s.normal, l), 0.0) / PI
+    + f * energy * ggx(glint, v, source.to_light, s.roughness, source);
+  let coat = material.clearcoat;
+  if coat > 0.0 {
+    let top = flood_lamp(i, p, coat_r);
+    let top_f = coat * fresnel(vec3f(0.04), dot(v, normalize(v + top.to_light))).x;
+    shaded *= 1.0 - top_f;
+    shaded += top_f * ggx(geo, v, top.to_light, s.coat_roughness, top);
+  }
+  shaded *= saturate(8.0 * facing);
+  var side = geo;
+  if leaf {
+    shaded += through_leaf(s.base, s.normal, v, l);
+    side = select(-geo, geo, facing > 0.0);
+  }
+  return shaded * light.radiance * flood_shadow(i, p, side, l);
+}
+
 @fragment
 fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // Probe faces have no prepass to cut for them.
@@ -152,6 +184,10 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
 
   if day.sun_on > 0.0 {
     color += sunlight(s, glint, geo, v, r, coat_r, in.world, diffuse, energy);
+  }
+
+  for (var i = 0u; i < floods.count; i++) {
+    color += floodlight(i, s, glint, geo, v, r, coat_r, in.world, diffuse, energy);
   }
 
   let list = lights_near(in.world);

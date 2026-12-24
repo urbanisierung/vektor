@@ -1,0 +1,335 @@
+/* The wipe: every slab runs a paused animation that `--p` (0..1) scrubs. Transforms only. */
+.wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+.wipe-slab,
+.wipe-crests,
+.wipe-fade {
+  animation: 1s linear calc(var(--p) * -1s) both paused;
+}
+.wipe-slab {
+  position: absolute;
+  inset: -10vh -60vh;
+  box-shadow: 0 0 6vh #0008;
+  will-change: transform;
+}
+/* The lit edges of each slab. */
+.wipe-slab::before,
+.wipe-slab::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: max(3px, 0.7vh);
+  background: #fff;
+}
+.wipe-slab::before {
+  left: 0;
+}
+.wipe-slab::after {
+  right: 0;
+}
+.wipe-first {
+  background: var(--home);
+  animation-name: wipe-first;
+}
+.wipe-next {
+  background: var(--away2);
+  animation-name: wipe-next;
+}
+.wipe-last {
+  background: #07100c;
+  animation-name: wipe-last;
+}
+.wipe-face {
+  display: flex;
+  background: #07100c;
+  animation-name: wipe-face;
+}
+.wipe-face i {
+  position: relative;
+  flex: 1;
+  background:
+    linear-gradient(#ffffff1f, #0000 35%, #0000008c),
+    repeating-linear-gradient(90deg, #ffffff0d 0 6vh, #0000 6vh 12vh), var(--home);
+}
+.wipe-face i + i {
+  background:
+    linear-gradient(#ffffff1f, #0000 35%, #0000008c),
+    repeating-linear-gradient(90deg, #ffffff0d 0 6vh, #0000 6vh 12vh), var(--away);
+}
+/* Two slashes in the second colour beyond each crest. */
+.wipe-face i::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: min(58vh, 41vw);
+  width: 4vh;
+  background: var(--home2);
+  box-shadow: -7vh 0 0 -1.2vh var(--home2);
+}
+.wipe-face i + i::before {
+  right: auto;
+  left: min(58vh, 41vw);
+  background: var(--away2);
+  box-shadow: 7vh 0 0 -1.2vh var(--away2);
+}
+/* The seam: a dark band with the clubs' second colours at its sides. */
+.wipe-face i:first-child::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -2.2vh;
+  z-index: 1;
+  width: 3.2vh;
+  background: #07100c;
+  border-left: 1.2vh solid var(--home2);
+  border-right: 1.2vh solid var(--away2);
+  box-shadow: 0 0 4vh #000a;
+}
+.wipe-crests {
+  position: absolute;
+  inset: 0;
+  animation-name: wipe-crests;
+}
+.wipe-crests b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(40vh, 26vw);
+  translate: calc(-50% - min(30vh, 21vw)) -50%;
+}
+.wipe-crests b + b {
+  translate: calc(-50% + min(30vh, 21vw)) -50%;
+}
+.wipe-crests svg {
+  display: block;
+  width: 100%;
+  font-family: system-ui, sans-serif;
+}
+.wipe-fade {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: color-mix(in srgb, var(--home) 22%, #000);
+  animation-name: wipe-fade;
+}
+.wipe-calm > * {
+  display: none;
+}
+.wipe-calm > .wipe-fade {
+  display: block;
+}
+@keyframes wipe-fade {
+  0% {
+    opacity: 0;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes wipe-first {
+  0% {
+    transform: translateX(calc(-100vw - 150vh)) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  }
+  32%,
+  70% {
+    transform: translateX(0) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.7, 0.4);
+  }
+  100% {
+    transform: translateX(calc(100vw + 150vh)) skewX(-20deg);
+  }
+}
+@keyframes wipe-next {
+  0%,
+  4% {
+    transform: translateX(calc(-100vw - 150vh)) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  }
+  35%,
+  67% {
+    transform: translateX(0) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.7, 0.4);
+  }
+  96%,
+  100% {
+    transform: translateX(calc(100vw + 150vh)) skewX(-20deg);
+  }
+}
+@keyframes wipe-last {
+  0%,
+  8% {
+    transform: translateX(calc(-100vw - 150vh)) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  }
+  38%,
+  64% {
+    transform: translateX(0) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.7, 0.4);
+  }
+  92%,
+  100% {
+    transform: translateX(calc(100vw + 150vh)) skewX(-20deg);
+  }
+}
+/* Covers from 40 % to 60 %, drifting a little so that it never stands. */
+@keyframes wipe-face {
+  0%,
+  12% {
+    transform: translateX(calc(-100vw - 150vh)) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.25, 0.7, 0.4, 1);
+  }
+  40% {
+    transform: translateX(-0.8vh) skewX(-20deg);
+  }
+  60% {
+    transform: translateX(0.8vh) skewX(-20deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.7, 0.55);
+  }
+  88%,
+  100% {
+    transform: translateX(calc(100vw + 150vh)) skewX(-20deg);
+  }
+}
+@keyframes wipe-crests {
+  0%,
+  12% {
+    transform: translateX(calc(-100vw - 150vh));
+    animation-timing-function: cubic-bezier(0.25, 0.7, 0.4, 1);
+  }
+  40% {
+    transform: translateX(-0.8vh);
+  }
+  60% {
+    transform: translateX(0.8vh);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.7, 0.55);
+  }
+  88%,
+  100% {
+    transform: translateX(calc(100vw + 150vh));
+  }
+}
+
+/* Photo mode */
+.photo {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  color: #f2f4ef;
+  font: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.photo-view {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.photo-view:active {
+  cursor: grabbing;
+}
+.photo-foot {
+  position: absolute;
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  pointer-events: none;
+}
+.photo-hint {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: #07100ce0;
+  font-size: 13px;
+  text-align: center;
+  animation: photo-hint 0.6s 4s forwards;
+}
+@keyframes photo-hint {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.photo-panel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid #ffffff24;
+  border-radius: 10px;
+  background: #07100ce0;
+  font-size: 14px;
+  pointer-events: auto;
+}
+.photo-panel label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.photo-panel input {
+  width: 130px;
+  height: 44px;
+  margin: 0;
+  accent-color: #e8a21c;
+}
+.photo-panel output {
+  min-width: 4.8em;
+  font-variant-numeric: tabular-nums;
+}
+.photo-panel button {
+  min-height: 44px;
+  min-width: 72px;
+  padding: 0 16px;
+  border: 1px solid #ffffff59;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.photo-panel button[data-k="save"] {
+  border-color: #e8a21c;
+  background: #e8a21c;
+  color: #15181d;
+  font-weight: 600;
+}
+.photo-panel :focus-visible {
+  outline: 2px solid #ffd27a;
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .photo-panel {
+    gap: 4px 12px;
+    padding-left: 10px;
+    font-size: 13px;
+  }
+  .photo-panel input {
+    width: 92px;
+  }
+  .photo-panel button {
+    min-width: 56px;
+    padding: 0 12px;
+  }
+}
