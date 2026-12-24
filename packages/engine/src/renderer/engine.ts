@@ -210,6 +210,7 @@ export async function createEngine({
     },
     setTerrain: outdoor.setTerrain,
     reshapeTerrain: outdoor.reshapeTerrain,
+    raiseWater: outdoor.raiseWater,
     setGrass: outdoor.setGrass,
     bend,
     addWater: outdoor.addWater,

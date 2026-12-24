@@ -3,6 +3,7 @@ import type { CityBlock, StreetTile } from "@vektor/engine";
 import { TILE } from "@vektor/newyork";
 import { CHUNK, CHUNKS, WORLD } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
+import { BED, BEDS } from "./quays";
 import type { Order } from "./tile";
 import type { Delivery } from "./worker";
 
@@ -54,7 +55,14 @@ export function createTown({ engine, city }: Setup): Part & { settle(): Promise<
       buildings.set(list, at);
       at += list.length;
     }
-    const message: Order = { id, column, row, buildings, roads: city.roads().words.slice() };
+    const beds = new Float32Array(BEDS * BEDS);
+    for (let k = 0; k < beds.length; k++)
+      beds[k] = city.height(
+        column * TILE - WORLD + (k % BEDS) * BED,
+        row * TILE - WORLD + Math.floor(k / BEDS) * BED,
+      );
+    const roads = city.roads().words.slice();
+    const message: Order = { id, column, row, buildings, roads, beds };
     tiles[id]!.seen = seen;
     tiles[id]!.busy = true;
     work.busy++;

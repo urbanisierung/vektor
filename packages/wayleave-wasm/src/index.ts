@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 705;
+export const ABI = 706;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -8,6 +8,9 @@ export const CHUNK = 256;
 export const CHUNKS = 32;
 export const LAND_SIDE = 1025;
 export const COVER_SIDE = 2049;
+/** Of `City.flow`. */
+export const FLOW_SIDE = 257;
+export const FLOW_UNIT = 1 / 32;
 /** Metres of a plot. */
 export const PLOT = 8;
 
@@ -113,8 +116,10 @@ export const Stat = {
   tax: 12,
   roads: 17,
   land: 18,
+  /** Metres the water stands over its usual level: a flood, see `flood`. */
+  water: 19,
 } as const;
-const STATS = 19;
+const STATS = 20;
 
 export const Fault = {
   none: 0,
@@ -522,6 +527,24 @@ function open(x: Exports) {
     landSince(version: number): [number, number, number, number] | null {
       const { floats } = ask(13, version);
       return floats.length ? [floats[0]!, floats[1]!, floats[2]!, floats[3]!] : null;
+    },
+    /** How the rivers flow: `FLOW_SIDE` ** 2 places over the whole land, along x and z, `FLOW_UNIT` m a second. */
+    flow(): Int8Array<ArrayBuffer> {
+      const { words } = ask(14);
+      return new Int8Array(
+        words.buffer as ArrayBuffer,
+        words.byteOffset,
+        2 * FLOW_SIDE ** 2,
+      ).slice();
+    },
+    /** Which heights of the land lie under water while it stands at `Stat.water`, or would at `level`: 255, else 0. Null: no flood. */
+    flood(level = 0): Uint8Array<ArrayBuffer> | null {
+      const { words } = ask(15, Math.round(level * 100));
+      if (!words.length) return null;
+      const wet = new Uint8Array(LAND_SIDE ** 2);
+      for (let k = 0; k < wet.length; k++)
+        if ((words[1 + (k >> 5)]! >>> (k & 31)) & 1) wet[k] = 255;
+      return wet;
     },
     height: (px: number, pz: number) => x.height(px, pz),
     save(): Uint8Array<ArrayBuffer> {

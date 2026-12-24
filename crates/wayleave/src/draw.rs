@@ -6,9 +6,10 @@ use crate::command::{Command, Fault};
 use crate::maths::V2;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 705;
-/// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
-pub const STATS: usize = 19;
+pub const ABI: u32 = 706;
+/// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land,
+/// how high the water stands over its usual level.
+pub const STATS: usize = 20;
 
 pub fn stats(city: &City, out: &mut [f32; STATS]) {
     let s = &city.state;
@@ -26,6 +27,7 @@ pub fn stats(city: &City, out: &mut [f32; STATS]) {
     out[12..17].copy_from_slice(&e.tax[1..]);
     out[17] = s.roads.version as f32;
     out[18] = city.land.version as f32;
+    out[19] = s.story.rule(crate::scenario::Rule::Water);
 }
 
 fn put(out: &mut Vec<u32>, p: V2) {
@@ -114,6 +116,38 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
             if let Some((low, high)) = city.land.since(a) {
                 put(out, low);
                 put(out, high);
+            }
+        }
+        // How the rivers flow, every 32 m: two signed bytes a place, 1/32 m a second each, along x and z.
+        14 => {
+            let side = crate::relief::COARSE;
+            let at = |k: usize| k as f32 * crate::relief::COARSE_STEP - crate::WORLD;
+            let byte = |v: f32| (v * 32.0).clamp(-127.0, 127.0) as i8 as u8;
+            let of = |i: usize| {
+                let v = city
+                    .place
+                    .flow(crate::maths::v2(at(i % side), at(i / side)));
+                u16::from_le_bytes([byte(v.x), byte(v.z)])
+            };
+            out.extend((0..(side * side).div_ceil(2)).map(|k| {
+                let next = (2 * k + 1).min(side * side - 1);
+                u32::from(of(2 * k)) | u32::from(of(next)) << 16
+            }));
+        }
+        // The water while it stands higher than 0, or `a` centimetres high if it did: how high, then a bit for every height of the land, set where it is wet.
+        15 => {
+            let level = match a {
+                0 => city.state.story.rule(crate::scenario::Rule::Water),
+                _ => a as f32 * 0.01,
+            };
+            if level > 0.0 {
+                out.push(level.to_bits());
+                let wet = city.land.flood(level).wet;
+                out.extend(wet.chunks(32).map(|bits| {
+                    bits.iter()
+                        .enumerate()
+                        .fold(0, |sum, (k, &b)| sum | u32::from(b) << k)
+                }));
             }
         }
         _ => {}

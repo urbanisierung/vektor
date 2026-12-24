@@ -13,6 +13,8 @@ export interface Order {
   row: number;
   roads: Uint32Array<ArrayBuffer>;
   buildings: Uint32Array<ArrayBuffer>;
+  /** Heights of the land, see quays.ts. */
+  beds: Float32Array<ArrayBuffer>;
 }
 
 /** Tiles of packages/newyork are counted from the corner of its own, larger world. */
@@ -31,7 +33,7 @@ interface House {
   floors: number;
 }
 
-export function makeTile({ column, row, roads, buildings }: Order): Tile {
+export function makeTile({ column, row, roads, buildings }: Omit<Order, "beds">): Tile {
   const x0 = column * TILE - WORLD;
   const z0 = row * TILE - WORLD;
   const f = new Float32Array(roads.buffer);

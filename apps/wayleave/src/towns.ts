@@ -26,5 +26,18 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
     city.act({ do: "place", item: 2, at: [-1080, -60] });
     city.act({ do: "place", item: 3, at: [-1350, -380] });
   },
+  /** Between the canals of map 8: where a city stands at the water, it has quays. */
+  quay(city) {
+    road(city, 1, [-1300, 1160], [-520, 1160]);
+    road(city, 0, [-520, 1160], [-520, 800]);
+    road(city, 0, [-520, 1160], [-520, 1540]);
+    for (const zone of [Zone.shops, Zone.flats])
+      city.act({
+        do: "zone",
+        zone,
+        radius: zone === Zone.shops ? 120 : 420,
+        places: [[-520, 1160]],
+      });
+  },
   none() {},
 };

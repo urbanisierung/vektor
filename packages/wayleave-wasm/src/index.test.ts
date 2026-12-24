@@ -5,6 +5,8 @@ import {
   CHUNKS,
   type City,
   Fault,
+  FLOW_SIDE,
+  FLOW_UNIT,
   Goal,
   loadCity,
   MAPS,
@@ -96,6 +98,20 @@ test("land is shaped, and says where", async () => {
   const box = city.landSince(version)!;
   expect(box[0]).toBeLessThan(-720);
   expect(box[2]).toBeGreaterThan(-620);
+});
+
+test("rivers flow, and a flood wets low land", async () => {
+  const city = await load();
+  city.found(4); // Withy Bend
+  const flow = city.flow();
+  expect(flow.length).toBe(2 * FLOW_SIDE ** 2);
+  expect(flow.some((v) => Math.abs(v * FLOW_UNIT) > 0.5)).toBe(true);
+  expect(city.flood()).toBeNull();
+  const heights = city.heights();
+  const count = (wet: Uint8Array): number => wet.reduce((sum, v) => sum + v / 255, 0);
+  const [low, high] = [city.flood(1)!, city.flood(3)!];
+  expect(count(high)).toBeGreaterThan(count(low));
+  expect(low.every((v, k) => v === 0 || heights[k]! < 1)).toBe(true);
 });
 
 test("every map is made in time and says what it is", async () => {
