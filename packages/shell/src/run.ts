@@ -251,6 +251,8 @@ async function shoot(
     advance(TICK, 1, 1);
     if (i >= ticks - settle) place(views[0]!);
     if (i < ticks - settle) continue;
+    // Only now it is known where the ticks have led.
+    if (i === ticks - settle) await parts.settle?.();
     engine.render(TICK);
     await engine.context.device.queue.onSubmittedWorkDone();
   }
