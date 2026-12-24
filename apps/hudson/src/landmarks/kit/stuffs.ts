@@ -183,6 +183,8 @@ const table = {
     atNight: true,
     emissive: [9, 8.4, 6.8],
   },
+  /** The warning paint of an airport's trestles and masts. */
+  steelOrange: { ...plain("lm-steel", 2), baseColor: [0.6, 0.16, 0.02] },
   steelPale: { ...plain("lm-steel", 2), baseColor: [0.56, 0.59, 0.6] },
   /** Bare steel towers lit from inside at night. */
   floodSteel: {
