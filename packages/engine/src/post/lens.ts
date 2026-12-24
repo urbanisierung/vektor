@@ -191,6 +191,9 @@ export function createLens(
   const desc: GPUComputePassDescriptor = { label: "lens" };
   const feature: Feature = {
     name: "lens",
+    prepare() {
+      if (!uniform) build();
+    },
     resize(next) {
       targets = next;
       drop();

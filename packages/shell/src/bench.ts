@@ -10,6 +10,10 @@ export interface Point {
   name: string;
   eye: Vec;
   at: Vec;
+  /** The leg goes straight from here to there, and the next begins with a cut. Without it: a curve through all points. */
+  to?: { eye: Vec; at: Vec };
+  /** Vertical angle of the lens in this leg, radians. */
+  fov?: number;
 }
 /** One flight: the page loads again for each. */
 export interface Run {
@@ -46,6 +50,14 @@ export function poseAt(
   eye: Float32Array,
   at: Float32Array,
 ): void {
+  const { eye: from, at: aim, to } = points[leg]!;
+  if (to) {
+    for (let k = 0; k < 3; k++) {
+      eye[k] = from[k]! + (to.eye[k]! - from[k]!) * t;
+      at[k] = aim[k]! + (to.at[k]! - aim[k]!) * t;
+    }
+    return;
+  }
   const last = points.length - 1;
   const a = points[Math.max(leg - 1, 0)]!;
   const b = points[leg]!;
@@ -537,6 +549,10 @@ export function createBench(engine: Engine, setup: BenchSetup) {
 
   return {
     overlay,
+    /** The leg the camera is on: -1 during the warm-up. */
+    get leg(): number {
+      return now.leg;
+    },
     /** The clock starts now, not at the first `fly`: call it when everything is loaded. */
     begin(): void {
       start = 0;
@@ -555,6 +571,7 @@ export function createBench(engine: Engine, setup: BenchSetup) {
       if (setup.stand) lookAround(points[leg]!, now.t, camera.position, camera.target);
       else poseAt(points, leg, now.t, camera.position, camera.target);
       camera.roll = 0;
+      camera.fov = points[leg]!.fov ?? camera.fov;
       const remaining = Math.ceil(start + seconds + warmUp - time);
       if (!done && remaining !== left) {
         left = remaining;
