@@ -21,6 +21,8 @@ export const BatchFlag = {
   castsShadow: 8,
   /** Its transforms were written once. */
   static: 16,
+  /** Shaded by figures.ts, not with the rest. */
+  figure: 32,
 } as const;
 /** The flags end here; above them 1 + the batch's room, or 0 for none. */
 const ROOM_SHIFT = 8;
@@ -340,6 +342,8 @@ export function createGeometry(device: GPUDevice) {
     flutter: number;
     /** The material word: flags that hold for opaque materials only. */
     word: number;
+    /** `BatchFlag.figure` or 0. */
+    figure: number;
   }
   const meshes: Mesh[] = [];
   const sources: MeshData[] = []; // by mesh, for impostors
@@ -550,7 +554,8 @@ export function createGeometry(device: GPUDevice) {
         m.metallic ?? 0,
         m.clearcoat ?? 0,
         m.porosity ?? 0,
-        m.tiling ?? 0,
+        // Figures have no texture: here it is who they are.
+        m.figure ?? m.tiling ?? 0,
         // -2: `lines`.
         m.lines ? -2 : (m.layer ?? -1),
         // Above 1: 2 `lit`, 3 `atNight`, 3.5 both, from 4 on `windows`.
@@ -579,6 +584,7 @@ export function createGeometry(device: GPUDevice) {
         flutter: solid && sway > 0 && (m.translucency ?? 0) > 0 ? FLUTTER : 0,
         word:
           at | (solid && (m.cutout ?? 0) > 0 ? CUT_BIT : 0) | (solid && sway > 0 ? MOVES_BIT : 0),
+        figure: m.figure === undefined ? 0 : BatchFlag.figure,
       });
       return at as MaterialId;
     },
@@ -729,7 +735,8 @@ export function createGeometry(device: GPUDevice) {
         if (b.handle.visible && b.opacity >= 1 && (scattered(b) || b.kind.word & CUT_BIT)) {
           cuts = true;
         }
-        const now = batchFlags(b.handle.visible, b.opacity, b.castsShadow, b.moved(), b.room);
+        const now =
+          batchFlags(b.handle.visible, b.opacity, b.castsShadow, b.moved(), b.room) | b.kind.figure;
         const was = flags[i]!;
         if (was === now) continue;
         if ((was & fixedCaster) === fixedCaster || (now & fixedCaster) === fixedCaster) {
