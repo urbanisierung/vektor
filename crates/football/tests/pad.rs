@@ -307,3 +307,35 @@ fn two_people_lead_two_players() {
     }
     assert!(m.w.pads[1].leads == 20 && m.w.players[20].vel.z > 4.0);
 }
+
+#[test]
+fn a_kick_does_not_outlive_a_stoppage() {
+    let mut m = Match::new(HOME, &[(9, 0.0, 0.0), (8, 9.0, -14.0), (11, 50.0, 0.0)]);
+    m.w.ball.pos.x = 9.0;
+    m.w.owner = None;
+    m.hold(80, 90, PASS, 5);
+    m.step(80, 90, 0);
+    m.w.phase = Phase::Goal;
+    m.hold(0, 0, 0, 20);
+    m.w.phase = Phase::Play;
+    m.ball_at(9);
+    m.hold(40, 0, 0, 60);
+    assert_eq!(m.w.counts[0][football::count::PASSES], 0);
+}
+
+#[test]
+fn one_press_makes_one_trick_and_a_pass_can_follow() {
+    let mut m = Match::new(HOME, &[(9, 0.0, 0.0), (8, 14.0, -2.0), (11, 50.0, 0.0)]);
+    m.hold(50, 0, 0, 30);
+    m.step(50, 0, TRICK);
+    let mut begun = 0;
+    for _ in 0..70 {
+        m.step(50, 0, 0);
+        begun += u32::from(m.w.players[9].act == Act::Trick && m.w.players[9].since == 8);
+    }
+    assert_eq!(begun, 1);
+    m.step(0, 100, TRICK);
+    m.hold(100, 0, PASS, 3);
+    m.hold(100, 0, 0, 45);
+    assert_eq!(m.w.counts[0][football::count::PASSES], 1);
+}
