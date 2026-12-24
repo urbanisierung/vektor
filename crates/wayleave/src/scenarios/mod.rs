@@ -2,7 +2,16 @@
 //! apps/wayleave/src/story, by the order of steps, goals, events and answers here.
 pub mod build;
 mod first_street;
-mod rough;
+mod high_water;
+mod in_the_red;
+mod last_lump;
+mod mill;
+mod parts;
+mod rush_hour;
+mod thousand_windows;
+mod visitors;
+mod white_winter;
+mod yellow_air;
 
 use crate::scenario::{FREE, Scenario};
 
@@ -10,13 +19,13 @@ use crate::scenario::{FREE, Scenario};
 pub static SCENARIOS: [Scenario; 11] = [
     FREE,
     first_street::SCENARIO,
-    rough::RUSH_HOUR,
-    rough::MILL,
-    rough::HIGH_WATER,
-    rough::LAST_LUMP,
-    rough::VISITORS,
-    rough::YELLOW_AIR,
-    rough::IN_THE_RED,
-    rough::WHITE_WINTER,
-    rough::THOUSAND_WINDOWS,
+    rush_hour::SCENARIO,
+    mill::SCENARIO,
+    high_water::SCENARIO,
+    last_lump::SCENARIO,
+    visitors::SCENARIO,
+    yellow_air::SCENARIO,
+    in_the_red::SCENARIO,
+    white_winter::SCENARIO,
+    thousand_windows::SCENARIO,
 ];

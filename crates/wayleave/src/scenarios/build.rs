@@ -1,6 +1,6 @@
 //! Tools to put a town there before the player comes. They grow it by the rules of the game, only faster and for nothing.
 use crate::lots::Zone;
-use crate::maths::V2;
+use crate::maths::{V2, v2};
 use crate::{City, Command, economy, growth};
 
 pub fn road(city: &mut City, kind: u8, a: V2, b: V2) {
@@ -69,4 +69,21 @@ pub fn grow(city: &mut City, people: u32, full: f32) {
         .flatten()
         .for_each(|b| b.built = 1.0);
     economy::Economy::day(&mut city.state.economy, &city.state.buildings);
+}
+
+/// Streets across a main street from the end of the highway, all zones, people in them.
+pub fn town(city: &mut City, people: u32) {
+    let start = v2(-1500.0, -200.0);
+    road(city, 1, start, start + v2(900.0, 0.0));
+    for i in 0..9 {
+        let x = 60.0 + 100.0 * i as f32;
+        road(city, 0, start + v2(x, -260.0), start + v2(x, 260.0));
+    }
+    for z in [-260.0, 260.0] {
+        road(city, 0, start + v2(60.0, z), start + v2(860.0, z));
+    }
+    zone(city, Zone::Flats, start + v2(450.0, 0.0), 700.0);
+    zone(city, Zone::Shops, start + v2(450.0, 0.0), 130.0);
+    zone(city, Zone::Industry, start + v2(850.0, 0.0), 160.0);
+    grow(city, people, 0.9);
 }

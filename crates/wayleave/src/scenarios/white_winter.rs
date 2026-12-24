@@ -1,0 +1,69 @@
+//! 9, White Winter: Kaldersund has five months of snow and one heating plant. Tallies: 0 the most people cold at once this winter,
+//! 1 the snow that the ploughs take away.
+use super::parts::*;
+
+fn snow(city: &mut City) {
+    let story = &mut city.state.story;
+    story.tally[0] = 0.0;
+    story.rules[Rule::Snow as usize] = 1.0 - story.tally[1];
+}
+fn count_cold(city: &mut City) {
+    let cold = Cold.of(city);
+    let most = &mut city.state.story.tally[0];
+    *most = most.max(cold);
+}
+pub const SCENARIO: Scenario = Scenario {
+    name: "white-winter",
+    map: 1,
+    month: 4,
+    money: 120_000.0,
+    days: 4 * YEAR,
+    setup: |city| build::town(city, 4000),
+    places: &[spot(-700.0, -200.0, 150.0), spot(-1400.0, -200.0, 150.0)],
+    goals: &[
+        at_most(Tally(0), [800.0, 200.0, 0.0]),
+        at_least(People, [7000.0, 8500.0, 10_000.0]),
+    ],
+    events: &[
+        on(From(4), &[]),
+        Event {
+            again: YEAR,
+            ..on(Month(10), &[Do(snow)])
+        },
+        Event {
+            again: YEAR,
+            ..on(Month(3), &[Set(Rule::Snow, 0.0)])
+        },
+        Event {
+            again: 1,
+            ..quiet(Least(Cold, 1.0), &[Do(count_cold)])
+        },
+        there(1, From(255), &[Ask(0)]),
+        on(From(385), &[Ask(1)]),
+        // The longest night: the plant stands still for some days.
+        there(0, From(590), &[Set(Rule::Heat, 0.1)]),
+        there(0, From(596), &[Set(Rule::Heat, 1.0)]),
+        on(From(950), &[]),
+        // Once more, unannounced.
+        there(0, From(1310), &[Set(Rule::Heat, 0.5)]),
+        quiet(From(1316), &[Set(Rule::Heat, 1.0)]),
+    ],
+    questions: &[
+        Question {
+            days: 30,
+            answers: &[answer(5000.0, &[Shift(Rule::Shops, 0.2)]), answer(0.0, &[])],
+        },
+        Question {
+            days: 60,
+            answers: &[
+                answer(12_000.0, &[Count(1, 0.45), Shift(Rule::Upkeep, 0.05)]),
+                answer(0.0, &[Count(1, 0.2), Shift(Rule::Houses, -0.1)]),
+            ],
+        },
+    ],
+    lost: &[
+        (Most(Money, -40_000.0), 4),
+        (All(&[From(180), Most(People, 3000.0)]), 5),
+    ],
+    ..FREE
+};

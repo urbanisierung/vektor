@@ -1,7 +1,5 @@
 //! 1, First Street: the game itself, learned by doing. Larkmeadow, forty families in buses, one coffee van.
-use crate::lots::Zone;
-use crate::maths::v2;
-use crate::scenario::*;
+use super::parts::*;
 
 const fn step(done: When, place: u8) -> Step {
     Step {
@@ -10,8 +8,6 @@ const fn step(done: When, place: u8) -> Step {
         does: &[],
     }
 }
-use Measure::*;
-use When::*;
 
 pub const SCENARIO: Scenario = Scenario {
     name: "first-street",
@@ -30,15 +26,15 @@ pub const SCENARIO: Scenario = Scenario {
         step(Least(Road, 180.0), 0),
         step(Least(Road, 500.0), 0),
         step(Least(Zoned(Zone::Houses), 60.0), NONE),
-        step(Least(Things(0), 1.0), NONE),
-        step(Least(Things(1), 1.0), NONE),
+        step(Least(Things(thing::TURBINE), 1.0), NONE),
+        step(Least(Things(thing::WATER_TOWER), 1.0), NONE),
         step(Least(People, 40.0), NONE),
         step(Least(Zoned(Zone::Industry), 40.0), NONE),
         step(Least(Zoned(Zone::Shops), 20.0), NONE),
         step(Least(Jobs, 40.0), NONE),
-        step(Least(Things(2), 1.0), NONE),
+        step(Least(Things(thing::SMALL_PARK), 1.0), NONE),
         step(Least(People, 250.0), NONE),
-        step(Least(Things(3), 1.0), NONE),
+        step(Least(Things(thing::PRIMARY), 1.0), NONE),
     ],
     goals: &[
         Goal {
@@ -55,7 +51,7 @@ pub const SCENARIO: Scenario = Scenario {
     events: &[
         // The first lamp.
         Event {
-            when: All(&[Least(Things(0), 1.0), Least(People, 1.0)]),
+            when: All(&[Least(Things(thing::TURBINE), 1.0), Least(People, 1.0)]),
             ..EVENT
         },
         // The goat called Mayor.

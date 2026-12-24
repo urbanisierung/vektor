@@ -57,7 +57,7 @@ A harbour in the north, 8,000 people, snow from November to March, one heating p
 _Scene:_ on the longest night the plant stands still; the whole town moves into the warm school hall, and nobody wants to go home in the morning. Turns: a ship frozen in with oranges; a short summer to build; more ploughs or shorter streets.
 Ways: a dense warm core; many small plants; wood, wind and thick walls. 0: the cats move out. G: the harbour is open at midwinter, everything smells of oranges.
 
-## 10 Thousand Windows (Concord, ten years)
+## 10 Thousand Windows (Middlemark, ten years)
 
 Two countries need one capital and cannot agree in which, so it goes on the line between them: from nothing to 60,000. **Dame Corvina Ash** and **Lucien Thorne**, the envoys, agree on nothing but the weather, and not on its cause; **Zofia Lindt** draws the city and rubs it out.
 _Scene:_ an evening on the great square: the lamps are out, and a child counts lit windows. At one thousand the envoys applaud at the same moment, and are embarrassed. Turns: where the parliament stands; each favour to one is remembered by the other; a flood of settlers.

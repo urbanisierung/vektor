@@ -65,7 +65,8 @@ fn the_mill_closes_and_asks_and_answers_itself() {
     assert!(before > 3.0, "{before}");
     days(&mut city, 2);
     assert!(Measure::Grown(Zone::Industry).of(&city) < before);
-    assert_eq!(scenario::question(&city.state.story), Some((0, 450)));
+    days(&mut city, 20);
+    assert_eq!(scenario::question(&city.state.story), Some((0, 470)));
     let mut other = City::load(&city.save()).unwrap();
     let money = other.state.economy.money;
     other
@@ -74,7 +75,7 @@ fn the_mill_closes_and_asks_and_answers_itself() {
             answer: 0,
         })
         .unwrap();
-    assert_eq!(other.state.economy.money, money - 20_000.0);
+    assert_eq!(other.state.economy.money, money - 15_000.0);
     assert_eq!(
         other.act(&Command::Answer {
             question: 0,
@@ -83,7 +84,7 @@ fn the_mill_closes_and_asks_and_answers_itself() {
         Err(Fault::Nothing)
     );
     days(&mut city, 91);
-    assert_eq!(city.state.story.answers, [2]);
+    assert_eq!(city.state.story.answers, [3, 0, 0]);
 }
 
 #[test]
