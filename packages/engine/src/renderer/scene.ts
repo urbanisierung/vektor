@@ -62,6 +62,7 @@ export function createScene(
   sky: Sky,
   /** Counts up when light that probes see has changed. */
   lightVersion: () => number,
+  picturePages?: number,
 ) {
   const { createView } = globals;
   const { device } = ctx;
@@ -194,27 +195,31 @@ export function createScene(
     true,
   );
 
-  const pictures = createPictures(ctx, {
-    materialLayout: materialLayoutEntries,
-    materialEntries: materialEntriesOf,
-    createPipeline: (drawLayout, pageLayout) =>
-      createPipeline(
-        "pictures",
-        surfaceShader.replace(SURFACE, "fn plain_surface(") +
-          pictureShader +
-          shading +
-          shader.replace(ENTRY, "fn shade(in: Varying) -> vec4f") +
-          pictureFragment,
-        [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
-        ["rgba16float"],
-        { write: false, compare: "equal" },
-        false,
-        {
-          color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-          alpha: { srcFactor: "zero", dstFactor: "one" },
-        },
-      ),
-  });
+  const pictures = createPictures(
+    ctx,
+    {
+      materialLayout: materialLayoutEntries,
+      materialEntries: materialEntriesOf,
+      createPipeline: (drawLayout, pageLayout) =>
+        createPipeline(
+          "pictures",
+          surfaceShader.replace(SURFACE, "fn plain_surface(") +
+            pictureShader +
+            shading +
+            shader.replace(ENTRY, "fn shade(in: Varying) -> vec4f") +
+            pictureFragment,
+          [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
+          ["rgba16float"],
+          { write: false, compare: "equal" },
+          false,
+          {
+            color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+            alpha: { srcFactor: "zero", dstFactor: "one" },
+          },
+        ),
+    },
+    picturePages,
+  );
   pictures.setTextures(blanks);
 
   const glassLayout = device.createBindGroupLayout({

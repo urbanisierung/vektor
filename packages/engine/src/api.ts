@@ -43,6 +43,13 @@ export interface Material {
    * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
    */
   picture?: Picture;
+  /** With a lit `picture`: how far its strokes stand out, bright ones the most. 1 is thick paint. Default 0. */
+  relief?: number;
+  /**
+   * With a lit `picture`: its golden parts are leaf gold, laid in this many rows of square leaves over its height.
+   * Default 0, none.
+   */
+  gilding?: number;
 }
 
 /**
@@ -135,11 +142,14 @@ export interface Rooms {
 
 /** Glowing lines through the air: laser sights, laser grids. Written every frame like `Lights`. */
 export interface Beams {
-  /** Per beam: from xyz, radius, to xyz, 0, colour rgb (HDR), 0. */
+  /**
+   * Per beam: from xyz, radius, to xyz, veil, colour rgb (HDR), 0. Veil 1 is a ray of an aurora instead of a laser:
+   * wide and soft, brightest near its start.
+   */
   readonly data: Float32Array<ArrayBuffer>;
   count: number;
 }
-export const MAX_BEAMS = 128;
+export const MAX_BEAMS = 256;
 export const BEAM_FLOATS = 12;
 
 export interface Batch {

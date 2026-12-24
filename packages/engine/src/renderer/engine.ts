@@ -6,6 +6,7 @@ import {
   type Quality,
   SLOTS,
   type Stats,
+  type Tier,
 } from "../api";
 import { requestDevice } from "../gpu/device";
 import { createTimestamps } from "../gpu/timestamps";
@@ -30,6 +31,8 @@ import { createTargets, type OwnedTargets } from "./targets";
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
   quality?: Partial<Quality>;
+  /** Room for `Picture`s, in pages of 2048 x 2048 texels (21 MiB each) by tier. Default 1 to 4. */
+  picturePages?: Readonly<Record<Tier, number>>;
   /** The GPU device is gone and nothing more will be drawn. Default: a message over the canvas. */
   onLost?: (message: string) => void;
 }
@@ -49,6 +52,7 @@ function showMessage(canvas: HTMLCanvasElement, message: string): void {
 export async function createEngine({
   canvas,
   quality: wanted,
+  picturePages,
   onLost = (message) => showMessage(canvas, message),
 }: EngineOptions): Promise<Engine> {
   const device = await requestDevice();
@@ -109,6 +113,7 @@ export async function createEngine({
     beams.drawMirrored,
     sky,
     () => sky.version + volume.version,
+    picturePages?.[quality.tier],
   );
   const sun = createSun(context, daylight, scene, camera, stats);
   const volume = createVolume(context, daylight, scene, stats);

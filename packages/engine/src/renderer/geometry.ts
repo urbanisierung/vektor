@@ -267,6 +267,8 @@ export function createGeometry(device: GPUDevice) {
         m.tiling ?? 0,
         m.layer ?? -1,
         m.opacity ?? 1,
+        m.relief ?? 0,
+        m.gilding ?? 0,
       ]);
       device.queue.writeBuffer(materials, at * MATERIAL_BYTES, data);
       opacities.push(m.opacity ?? 1);

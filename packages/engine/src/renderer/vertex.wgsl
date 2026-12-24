@@ -9,8 +9,8 @@ struct MaterialData {
   tiling: f32,
   layer: f32,
   opacity: f32,
-  pad0: f32,
-  pad1: f32,
+  relief: f32,
+  gilding: f32,
   pad2: f32,
 }
 // The draw list (cull.ts) and the pieces it names (geometry.ts).

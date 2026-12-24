@@ -75,9 +75,9 @@ interface Tracked {
   start(own: Transforms): void;
 }
 
-export function createPictures(ctx: EngineContext, options: PictureOptions) {
+export function createPictures(ctx: EngineContext, options: PictureOptions, pages?: number) {
   const { device } = ctx;
-  const limit = Math.min(PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
+  const limit = Math.min(pages ?? PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
   const meshes = new Map<MeshId, { data: MeshData; own?: MeshId }>();
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */

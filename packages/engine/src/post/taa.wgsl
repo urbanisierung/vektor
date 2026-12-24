@@ -12,8 +12,14 @@ fn luma(c: vec3f) -> f32 {
 fn compress(c: vec3f) -> vec3f {
   return c / (1.0 + luma(c));
 }
+// The textures hold half floats: what is brighter than they can hold would come back as infinity,
+// and spread from the history over the whole picture as black and magenta patches.
+const BRIGHTEST = 64000.0;
 fn expand(c: vec3f) -> vec3f {
-  return c / max(1.0 - luma(c), 1e-4);
+  return min(c / max(1.0 - luma(c), 1e-4), vec3f(BRIGHTEST));
+}
+fn broken(c: vec3f) -> bool {
+  return any((bitcast<vec3u>(c) & vec3u(0x7f800000u)) == vec3u(0x7f800000u));
 }
 fn to_ycocg(c: vec3f) -> vec3f {
   return vec3f(dot(c, vec3f(0.25, 0.5, 0.25)), dot(c, vec3f(0.5, 0.0, -0.5)), dot(c, vec3f(-0.25, 0.5, -0.25)));
@@ -55,7 +61,8 @@ fn sample_previous(uv: vec2f) -> vec4f {
     sum += textureSampleLevel(previous, linear_clamp, taps[i], 0.0).rgb * weights[i];
     total += weights[i];
   }
-  return vec4f(max(sum / total, vec3f(0.0)), middle.a);
+  let color = max(sum / total, vec3f(0.0));
+  return vec4f(color, select(middle.a, 0.0, broken(color)));
 }
 
 @compute @workgroup_size(8, 8)
@@ -85,7 +92,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
       let p = clamp(base + vec2i(x, y), vec2i(0), input - 1);
-      let color = min(max(textureLoad(hdr, p, 0).rgb, vec3f(0.0)), vec3f(64000.0));
+      let color = min(max(textureLoad(hdr, p, 0).rgb, vec3f(0.0)), vec3f(BRIGHTEST));
       let d = vec2f(base + vec2i(x, y)) + 0.5 - offset - q;
       let weight = exp(-2.29 * dot(d, d)) / (1.0 + luma(color));
       sum += color * weight;
@@ -134,5 +141,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     }
     result = mix(clipped, current, alpha);
   }
-  textureStore(out, id.xy, vec4f(expand(max(result, vec3f(0.0))), frames));
+  result = expand(max(result, vec3f(0.0)));
+  if broken(result) {
+    // Forgotten instead of kept: the next frame starts here anew.
+    result = vec3f(0.0);
+    frames = 0.0;
+  }
+  textureStore(out, id.xy, vec4f(result, frames));
 }
