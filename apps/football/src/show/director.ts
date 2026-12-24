@@ -2,16 +2,7 @@
  * Decides what is on the air: the match, somebody close, a replay, a scene. It never leaves the live camera while the ball
  * is in play. While it shows something else than the match, the world stands (`Session.hold`).
  */
-import {
-  About,
-  Body,
-  CueKind,
-  Match,
-  NONE,
-  Now,
-  Phase,
-  PLAYER_WORDS,
-} from "@vektor/football-wasm";
+import { Body, CueKind, Match, NONE, Now, Phase } from "@vektor/football-wasm";
 import { Cue, CUE_STRIDE, type Session, type Sim } from "@vektor/shell";
 import type { Places, Seen, View } from "../part";
 import { type Angle, choose, createAngles, type Moment, type Take } from "./angles";
@@ -91,6 +82,8 @@ export function createDirector(desk: Desk): Director {
   /** What is worth showing again, and when it was. */
   let moment: Moment | null = null;
   let when = 0;
+  /** The one of the replay that runs. */
+  let shown: Moment | null = null;
   let takes: readonly Take[] = [];
   let take = 0;
   /** Where the take has got to, seconds after the moment. */
@@ -105,7 +98,14 @@ export function createDirector(desk: Desk): Director {
     const decided = w[Now.winner]!;
     return createScene(name, {
       places,
-      winner: decided < 2 && w[Now.phase] === Phase.fullTime ? (decided as 0 | 1) : a > b ? 0 : a < b ? 1 : -1,
+      winner:
+        decided < 2 && w[Now.phase] === Phase.fullTime
+          ? (decided as 0 | 1)
+          : a > b
+            ? 0
+            : a < b
+              ? 1
+              : -1,
       captains: [6, 17],
       count,
       calm: view.calm,
@@ -136,6 +136,7 @@ export function createDirector(desk: Desk): Director {
   const goReplay = (what: Moment): void => {
     takes = choose(what, tape, now - when, replays++);
     if (takes.length === 0) return goLive();
+    shown = what;
     mode = "replay";
     take = 0;
     beginTake();
@@ -289,7 +290,16 @@ export function createDirector(desk: Desk): Director {
     const az = own.at[2]! + (z + f[p + Body.vel + 2]! * 0.12 - own.at[2]!) * k;
     const far = Math.hypot(ax - own.eye[0]!, az - own.eye[2]!);
     const high = 2.5 - Math.min(0.5, t * 0.15);
-    look(own, own.eye[0]!, own.eye[1]!, own.eye[2]!, ax, y + 1.25, az, (2 * Math.atan(high / 2 / far)));
+    look(
+      own,
+      own.eye[0]!,
+      own.eye[1]!,
+      own.eye[2]!,
+      ax,
+      y + 1.25,
+      az,
+      2 * Math.atan(high / 2 / far),
+    );
     sharpen(own, 0.8);
   }
   /** The stand behind the goal that was just scored in. */
@@ -393,8 +403,9 @@ export function createDirector(desk: Desk): Director {
       mode = "replay";
       cut = true;
       const f = sim.floats;
-      const last = sim.words[Now.phase] === Phase.goal ? sim.words[Now.scorer]! : sim.words[Now.last]!;
-      moment = { kind: "goal", side: f[0]! < 0 ? -1 : 1, who: last, x: f[0]!, y: f[1]!, z: f[2]! };
+      const last =
+        sim.words[Now.phase] === Phase.goal ? sim.words[Now.scorer]! : sim.words[Now.last]!;
+      shown = { kind: "goal", side: f[0]! < 0 ? -1 : 1, who: last, x: f[0]!, y: f[1]!, z: f[2]! };
       takes = [{ angle: it.name as Angle, from: 0, to: 9, speed: 0.35 }];
       take = 0;
     }
@@ -411,7 +422,7 @@ export function createDirector(desk: Desk): Director {
       shot = live.shot;
       view.yaw = live.yaw;
     } else if (mode === "replay") {
-      if (cut) angles.begin(takes[take]!, moment ?? shown!, floats, words, places, view.calm);
+      if (cut) angles.begin(takes[take]!, shown!, floats, words, places, view.calm);
       else angles.update(dt, floats, words);
       shot = angles.shot;
     } else {
@@ -421,8 +432,6 @@ export function createDirector(desk: Desk): Director {
       shot = own;
     }
   }
-  /** The moment of the replay that runs: `moment` may be a newer one. */
-  let shown: Moment | null = null;
 
   return {
     get shot() {
@@ -446,7 +455,9 @@ export function createDirector(desk: Desk): Director {
     still(name, seconds, frames) {
       frozen = { name, seconds, left: frames };
       const scenes: readonly string[] = [...INTRO, "halftime", "fulltime", "cup", "menu"];
-      if (scenes.includes(name)) scene = stage(name as SceneName);
+      scene = scenes.includes(name) ? stage(name as SceneName) : null;
+      mode = "live";
+      cut = true;
     },
     direct(dt, cues) {
       if (mode === "menu" && !session.paused) {
@@ -491,5 +502,3 @@ function nearest(f: Float32Array, team: number, x: number, z: number): number {
   }
   return best;
 }
-void About;
-void PLAYER_WORDS;

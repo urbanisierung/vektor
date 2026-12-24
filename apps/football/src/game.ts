@@ -71,8 +71,9 @@ export async function create(
   if (!still) kickOff(sim, params);
   await loadSurfaces(engine);
   const play = createPlay(stage);
-  const show = createShow(stage);
   const stadium = createStadium(stage);
+  // After the stadium, which says where cameras may stand.
+  const show = createShow(stage);
   // The camera last: it may follow what the others have moved.
   const parts: Part[] = [
     mood,
@@ -90,7 +91,7 @@ export async function create(
       await Promise.all(parts.map((part) => part.settle?.()));
     },
     update({ dt, time, cues }) {
-      show.direct(dt);
+      show.direct(dt, cues);
       for (const part of parts) part.update(dt, time, cues);
     },
   };
