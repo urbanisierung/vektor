@@ -188,7 +188,7 @@ export const havnen: City = {
       depth: 11,
       near: 235,
       mid: 500,
-      far: 1100,
+      far: 1350,
       trees: AUTUMN,
       keep: (x, z, r) =>
         dry(SHORE)(x, z, r) &&

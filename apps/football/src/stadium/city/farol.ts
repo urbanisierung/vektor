@@ -57,7 +57,8 @@ const SHORE = 540;
 const CASTLE: Hill = [-260, -500, 260, 230, 58];
 const WEST: Hill = [-520, 40, 300, 330, 44];
 const BACK: Hill = [-190, 480, 300, 240, 34];
-const hills = [CASTLE, WEST, BACK].map((h) => slope(...h));
+const SOUTH: Hill = [800, -620, 250, 520, 46];
+const hills = [CASTLE, WEST, BACK, SOUTH].map((h) => slope(...h));
 const up = (x: number, z: number): number => Math.max(...hills.map((h) => h(x, z)));
 
 /** Curtain walls with merlons and square towers round the top of a hill. */
@@ -213,7 +214,7 @@ export const farol: City = {
     ground(kit, ASPHALT, { shore: SHORE });
     ring(kit, 72, AUTUMN, (x) => x < 82);
     const earth = concrete([0.19, 0.15, 0.08]);
-    for (const h of [CASTLE, WEST, BACK]) hill(kit, random(73), earth, ...h, 0);
+    for (const h of [CASTLE, WEST, BACK, SOUTH]) hill(kit, random(73), earth, ...h, 0);
     const rand = random(74);
     const detail = kit.lean ? 0 : 2;
     terrace(kit, rand, [83, -400], [83, -135], 11, HOUSE, detail);
@@ -226,7 +227,7 @@ export const farol: City = {
       depth: 10,
       near: 245,
       mid: 500,
-      far: 1100,
+      far: 1400,
       trees: AUTUMN,
       up,
       keep: (x, z, r) =>

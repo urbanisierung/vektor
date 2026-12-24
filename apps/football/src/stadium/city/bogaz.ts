@@ -233,7 +233,7 @@ export const bogaz: City = {
       depth: 10,
       near: 240,
       mid: 490,
-      far: 1100,
+      far: 1300,
       trees: AUTUMN,
       up,
       keep: (x, z, r) =>

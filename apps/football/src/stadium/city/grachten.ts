@@ -193,7 +193,7 @@ export const grachten: City = {
       depth: 11,
       near: 280,
       mid: 500,
-      far: 1150,
+      far: 1350,
       trees: AUTUMN,
       keep: (x, z, r) =>
         dry(SHORE)(x, z, r) &&
