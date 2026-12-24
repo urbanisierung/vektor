@@ -1,3 +1,4 @@
+import { KEEP_DEPTH } from "../gpu/depth";
 import { BEAM_FLOATS, type Beams, type EngineContext, type Feature, MAX_BEAMS } from "../api";
 import shader from "./beams.wgsl?raw";
 
@@ -94,7 +95,7 @@ export function createBeams(ctx: EngineContext) {
       desc = {
         label: "beams",
         colorAttachments: [{ view: targets.hdr.createView(), loadOp: "load", storeOp: "store" }],
-        depthStencilAttachment: { view: targets.depth.createView(), depthReadOnly: true },
+        depthStencilAttachment: { view: targets.depth.createView(), ...KEEP_DEPTH },
       };
       group = device.createBindGroup({
         label: "beams",
