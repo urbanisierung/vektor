@@ -6,8 +6,10 @@ import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
 import { root } from "../../lib/game";
 import { wide } from "../../lib/pictures";
+import desk from "../../stills/crashloop-desk.webp";
 import grandma from "../../stills/crashloop-grandma.webp";
 import hero from "../../stills/crashloop-hero.webp";
+import kitchen from "../../stills/crashloop-kitchen.webp";
 import noc from "../../stills/crashloop-noc.webp";
 import nodes from "../../stills/crashloop-nodes.webp";
 import orbit from "../../stills/crashloop-orbit.webp";
@@ -78,7 +80,7 @@ const questions: Question[] = [
   title="CrashLoopBackOff: fix a broken Kubernetes cluster in first person"
   description="You are on call in a building that is a Kubernetes cluster. Walk to what is broken and fix it with the real kubectl. A single player game in your browser."
   color="#100b07"
-  hero={{ src: hero, alt: "An office hall with a meeting booth shaped like a slice of bread under a glowing sign, Bread Room" }}
+  hero={{ src: hero, alt: "A high lobby with globe lamps, a giant toaster hanging over the reception desk and a sign, Hyperloaf" }}
   name={["CrashLoop", "BackOff"]}
   lead="Hyperloaf sells Toast as a Service. The building is their Kubernetes cluster, something in it is broken, and you are on call."
   level={5}
@@ -120,6 +122,10 @@ const questions: Question[] = [
     </p>
     <div class="views">
       <figure>
+        <Picture src={desk} alt="An office corner with a standing desk on a red carpet, a colleague's desk with oven gloves on the keyboard, and rubber ducks" {...wide} />
+        <figcaption>Your desk, with the red carpet. The ducks belong to a colleague.</figcaption>
+      </figure>
+      <figure>
         <Picture src={nodes} alt="A cage door opening onto aisles of racks with glowing pods, labelled node 2 and node 3" {...wide} />
         <figcaption>The nodes hall. Each lit toaster in a rack is a pod.</figcaption>
       </figure>
@@ -138,6 +144,10 @@ const questions: Question[] = [
       <figure>
         <Picture src={vault} alt="A vault with a round steel door, rows of deposit boxes and a desk with a green lamp" {...wide} />
         <figcaption>The vault. Secrets are kept here, officially.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={kitchen} alt="A kitchen with a long table, coloured lamps and a red neon sign, Toast" {...wide} />
+        <figcaption>The kitchen. There was a donut here once.</figcaption>
       </figure>
     </div>
   </Deck>

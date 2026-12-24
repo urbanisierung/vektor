@@ -28,7 +28,7 @@ needs to `dist/`, the game included.
   Hide `#hud` first.
   `tag-*` and `heist-*` come from those games' `shot` scripts; replace under the same names and check
   the alt texts.
-  `crashloop-*` come from `apps/crashloop/src/building/views.ts` (hero `bread`, nodes `nodesaisle`, `grandma`, `orbit`, `noc`,
+  `crashloop-*` come from `apps/crashloop/src/building/views.ts` (`tier=high&settle=8`, 1280x720, eight minutes each without a graphics card: hero `lobbyin`, desk `mydesk`, `kitchen`, nodes `nodesaisle`, `grandma`, `orbit`, `noc`,
   vault `vaultinside`; `terminal` is a picture of the game's `play` script); replace under the same names.
 - A game with `soloOnly` in `GAMES` (CrashLoopBackOff) gets no online button and no server probe.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in
