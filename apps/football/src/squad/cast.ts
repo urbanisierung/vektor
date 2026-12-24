@@ -107,7 +107,7 @@ export async function createCast(engine: Engine, fixture: Fixture, only?: Only) 
     write: (): void => bodies.figures.write(),
     /** Draws a person as `rig` stands, `mood` effort, joy, anger, pain; null: not at all. */
     show(i: number, rig: Rig | null, mood?: ArrayLike<number>): void {
-      if (rig && mood) express(rig, mood);
+      if (rig && mood) express(rig, mood, people[i]!.gaze);
       bodies.show(i, rig);
     },
     rows: ROWS,
