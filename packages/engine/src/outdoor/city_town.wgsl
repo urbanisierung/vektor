@@ -255,6 +255,25 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   wall *= 1.0 - (0.04 + 0.16 * dirt) * smoothstep(0.35, 0.95, stain);
   wall *= mix(vec3f(0.80, 0.80, 0.76), vec3f(1.0), smoothstep(0.0, 1.6, y + 0.5 * stain));
 
+  if old || kind == WORKS || kind == SLAB || kind == OFFICE || kind == STORE {
+    // Runs of rain from the edge of the roof and from both ends of every sill.
+    let runs = noise(vec2f(u * 5.3 + f32(key & 127u) * 3.1, y * 0.21)) * 0.65 + noise(vec2f(u * 17.0, y * 0.5)) * 0.35;
+    let from_top = smoothstep(3.2, 0.0, height - y) * 0.8;
+    let under = saturate(sill - above_floor) * step(above_floor, sill);
+    let ends = band(abs(abs(from_middle) - open.x * 0.5), -1.0, 0.22, max(w.x, 0.12));
+    let below = windowed * under * smoothstep(1.3, 0.1, sill - above_floor) * (0.35 + ends);
+    wall *= 1.0 - (0.10 + 0.32 * dirt) * smoothstep(0.42, 0.8, runs) * max(from_top, below);
+    // Plaster that came off, and places mended in another year.
+    if stuff == PLASTER && taste < 0.45 {
+      let blot = noise(vec2f(u * 0.55 + f32(seed & 31u) * 1.7, y * 0.7)) * 0.72 + noise(vec2f(u, y) * 2.9) * 0.28;
+      let gone_off = smoothstep(0.80, 0.815, blot
+        - select(0.16 * smoothstep(0.8, 2.6, y), 0.0, state == EMPTY));
+      let mended = smoothstep(0.73, 0.745, noise(vec2f(u * 0.42 + 7.0, y * 0.5 + f32(seed & 15u))));
+      wall *= 1.0 + 0.07 * mended;
+      wall = mix(wall, vec3f(0.20, 0.105, 0.07) * bricks(vec2f(u, y), w, seed), gone_off * select(0.6, 1.0, state == EMPTY));
+    }
+  }
+
   // --- what stands out of it ---
   var shade = 1.0;
   if !bald && kind != HALL && kind != SITE && kind != PORT && base_top > 0.0 {
@@ -311,6 +330,13 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
       }
     }
   }
+  if kind == SLAB && !bald && windowed > 0.0 && taste > 0.25 {
+    // Painted fields under the windows, in every column or in every other one.
+    let tint = mix(paint, PAINTS[(seed >> 4u) % 12u] * 1.7, 0.55);
+    let there = band(abs(from_middle), -1.0, open.x * 0.5 + 0.1, w.x) * (1.0 - band(above_floor, sill - 0.1, cell_size.y - 0.18, w.y))
+      * select(1.0, f32(cell.x & 1), pick > 0.5);
+    wall = mix(wall, tint * (0.9 + 0.15 * stain), there);
+  }
   if kind == STORE && !on_ground && !bald {
     let pier = 1.0 - covered(q.x, w.x / bay, 0.86);
     wall = mix(wall, trim, pier * 0.6);
@@ -319,6 +345,15 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     // A line of windows high up, gates below in some bays, a coloured band under the eaves.
     let stripe = band(y, height - 1.7, height - 0.9, w.y);
     wall = mix(wall, PAINTS[seed % 12u] * 1.5, stripe);
+  }
+  if (old || kind == SLAB || kind == WORKS) && height > 3.0 && length > 4.5 && base_top > 0.0 {
+    // The pipe that brings the rain down, and its shadow.
+    let off_pipe = u - 0.3;
+    let across_pipe = saturate(1.0 - abs(off_pipe) / 0.055);
+    let pipe = band(abs(off_pipe), -1.0, 0.055, w.x);
+    let zinc = select(vec3f(0.24, 0.25, 0.26), trim * 0.85, city_hash(seed, 41u, 7u) > 0.6);
+    shade *= 1.0 - 0.75 * band(off_pipe + slant.x * 0.09, -0.06, 0.06, w.x) * (1.0 - pipe);
+    wall = mix(wall, zinc * (0.55 + 0.6 * across_pipe) * (1.0 - 0.3 * lines(y, 1.9, 0.07, w.y)), pipe);
   }
   // Ivy on some old walls: from the ground up along one end.
   if (kind == HOME || kind == VILLA || kind == TERRACE || kind == WORKS) && taste > 0.78 && base_top > 0.0 {
@@ -575,14 +610,16 @@ fn town_thing(in: Varying, kind: u32, seed: u32, part: u32, p: vec2f, w: vec2f) 
     case 18u, 35u: {
       // Leaves: lumps that catch the light.
       let q = select(vec2f(p.x, p.y), in.world.xz, top);
-      let leaf = noise(q * 11.0) * 0.55 + noise(q * 3.7) * 0.45;
+      // Two grids across one another, or the leaves would stand in rows.
+      let r = vec2f(q.x * 0.8 - q.y * 0.6, q.x * 0.6 + q.y * 0.8);
+      let leaf = noise(q * 13.0) * 0.36 + noise(r * 21.0) * 0.36 + noise(r * 3.7) * 0.28;
       let clear = 1.0 - smoothstep(0.05, 0.2, soft);
-      base = paint * mix(1.0, 0.35 + 1.3 * leaf, clear) * (0.8 + 0.4 * worn);
+      base = paint * mix(1.0, 0.1 + 1.8 * leaf * leaf + 0.75 * leaf, clear) * (0.8 + 0.4 * worn);
       if kind == 35u {
-        let bloom = step(0.80, noise(q * 6.0 + 31.0)) * step(0.35, tone);
+        let bloom = smoothstep(0.70, 0.78, noise(r * 9.0 + 31.0) * 0.7 + noise(q * 23.0) * 0.3) * step(0.35, tone);
         base = mix(base, PAINTS[own % 12u] * 3.0 + vec3f(0.12, 0.06, 0.06), bloom * 0.8 * clear);
       }
-      let bend = vec3f(noise(q * 9.0) - 0.5, 0.0, noise(q.yx * 9.0) - 0.5) * 1.5 * clear;
+      let bend = vec3f(noise(q * 13.0) - 0.5, 0.0, noise(r * 11.0) - 0.5) * 1.7 * clear;
       normal = normalize(n + bend);
       rough = 0.95;
     }

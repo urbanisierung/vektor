@@ -169,11 +169,18 @@ export function openYard(
     const b = v - deep / 2;
     return [lot.x - bz * u + bx * b, lot.z + bx * u + bz * b];
   };
-  const step = (u: number, v: number): [number, number] => {
-    const [x, z] = place(u, v);
-    return [Math.round((x - x0) * UNIT), Math.round((z - z0) * UNIT)];
+  const [ox, oz] = [lot.x - x0, lot.z - z0];
+  const stepX = (u: number, v: number) => Math.round((ox - bz * u + bx * (v - deep / 2)) * UNIT);
+  const stepZ = (u: number, v: number) => Math.round((oz + bx * u + bz * (v - deep / 2)) * UNIT);
+  // Hundreds of things a chunk go through here: no small arrays on the way.
+  const ringOf = (points: readonly Point[]): number[] => {
+    const ring: number[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i]!;
+      ring.push(stepX(p[0], p[1]), stepZ(p[0], p[1]));
+    }
+    return ring;
   };
-  const ringOf = (points: readonly Point[]): number[] => points.flatMap(([u, v]) => step(u, v));
   /** Metres the land lies over or under the lot's own height. */
   const land = (u: number, v: number): number => groundAt(...place(u, v)) - lot.y;
   /** Decimetres over the sea. */
@@ -232,19 +239,26 @@ export function openYard(
     more: Partial<Pick<Thing, "shape" | "open" | "far">> & { rise?: number } = {},
   ): void => {
     const rings = (typeof points[0]![0] === "number" ? [points] : points) as Point[][];
-    const { rise = 0, ...rest } = more;
-    let [u, v, n] = [0, 0, 0];
-    for (const p of rings.flat()) [u, v, n] = [u + p[0], v + p[1], n + 1];
+    let u = 0;
+    let v = 0;
+    let n = 0;
+    for (const ring of rings)
+      for (let i = 0; i < ring.length; i++) {
+        u += ring[i]![0];
+        v += ring[i]![1];
+        n++;
+      }
     plan.things.push({
       kind,
       rings: rings.map(ringOf),
       low: high(from),
       high: Math.max(high(to), high(from) + 1),
-      shape: Shape.flat,
-      roofHeight: Math.round(rise * 10),
-      mid: step(u / n, v / n),
+      shape: more.shape ?? Shape.flat,
+      roofHeight: Math.round((more.rise ?? 0) * 10),
+      mid: [stepX(u / n, v / n), stepZ(u / n, v / n)],
       colour: rgb(hex),
-      ...rest,
+      open: more.open ?? false,
+      far: more.far ?? false,
     });
   };
   return {

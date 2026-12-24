@@ -765,17 +765,14 @@ function homePlate(ring: Point[]) {
 /** How far `v` is from a whole number of `unit`s. */
 const near = (v: number, unit: number) => Math.abs(v - Math.round(v / unit) * unit);
 
-function buildFields(tile: Tile, at: Starts): Uint32Array<ArrayBuffer> {
+function buildFields(tile: Tile, at: Starts, town: boolean): Uint32Array<ArrayBuffer> {
   const { areas } = tile;
   const words: number[] = [];
   for (let p = 0; p < areas.rings.length; p++) {
     const kind = areas.kind[p]!;
-    if (
-      kind !== Area.pitch &&
-      kind !== Area.paved &&
-      (kind < Area.parking || kind > Area.basketball)
-    )
-      continue;
+    // The map does not say what is played where, a town does.
+    const said = kind >= Area.parking && kind <= Area.basketball;
+    if (!said && (town || (kind !== Area.pitch && kind !== Area.paved))) continue;
     const first = at.point[p]!;
     const size = areas.sizes[at.ring[p]!]!;
     const ring: Point[] = [];
@@ -948,7 +945,7 @@ export function buildGround(
     roads: built.roads,
     paths: built.paths,
     roadCells: built.roadCells,
-    fields: whole ? buildFields(tile, areas) : new Uint32Array(0),
+    fields: whole ? buildFields(tile, areas, Boolean(place)) : new Uint32Array(0),
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),

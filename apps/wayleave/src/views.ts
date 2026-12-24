@@ -20,6 +20,13 @@ export const VIEWS: Record<string, Pose> = {
   empties: { eye: [-1448, 28, -545], at: [-1425, 19, -577] },
   // Heights and colours of the whole from afar, and from low down.
   skyline: { eye: [-1420, 30, 180], at: [-1130, 48, -300] },
+  // From about 15 m.
+  nearRow: { eye: [-1432, 22, -552], at: [-1424, 20.5, -574] },
+  nearGarden: { eye: [-1425, 26, -612], at: [-1421, 20, -588] },
+  nearCourt: { eye: [-1290, 28, -512], at: [-1284, 22, -484] },
+  nearShop: { eye: [-1345, 21, -353], at: [-1333, 21, -373] },
+  nearOffice: { eye: [-1200, 22, -254], at: [-1186, 25, -275] },
+  nearWorks: { eye: [-1330, 25, -150], at: [-1317, 22, -175] },
   // From 600 and 2,000 m.
   far: { eye: [-1500, 330, 130], at: [-1170, 0, -360] },
   valleyward: { eye: [-2300, 900, 1050], at: [-1180, 0, -360] },
