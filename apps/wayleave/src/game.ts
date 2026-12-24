@@ -1,12 +1,14 @@
 import type { Engine } from "@vektor/engine";
 import type { GameParts, Session } from "@vektor/shell";
 import type { City } from "@vektor/wayleave-wasm";
+import { createCivic } from "./civic";
 import { createLand } from "./city/land";
 import { createTown } from "./city/town";
 import { createLife } from "./life";
 import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
 import { createCamera } from "./view/camera";
+import { loadSurfaces } from "./surfaces";
 import { createSky } from "./view/sky";
 
 export interface Setup {
@@ -24,12 +26,14 @@ export interface Part {
 
 export async function create(setup: Setup): Promise<GameParts> {
   const { engine, city, session, still } = setup;
+  await loadSurfaces(engine);
   const camera = createCamera(setup);
   const sky = createSky(setup);
   const land = createLand(setup);
   const town = createTown(setup);
+  const civic = createCivic(setup, sky);
   const life = createLife(setup, sky);
-  const parts: Part[] = [sky, camera, land, town, life];
+  const parts: Part[] = [sky, camera, land, town, civic, life];
   if (!still) {
     const hands = createHands(setup, camera);
     parts.push(hands, createHud(setup, hands, camera));
@@ -39,6 +43,7 @@ export async function create(setup: Setup): Promise<GameParts> {
     controls() {},
     async settle() {
       await town.settle();
+      await civic.settle();
       await life.settle();
     },
     update({ dt, time }) {

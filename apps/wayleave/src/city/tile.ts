@@ -3,6 +3,7 @@
  * New York's blocks and streets then do the rest. A first version: every building is a box with a roof.
  */
 import { Area, Building as Look, type Tile, TILE, UNIT } from "@vektor/newyork";
+import { groundOf } from "../civic/yard";
 import { Building, ITEMS, PLOT, Road, ROAD_WIDTHS, WORLD, Zone } from "@vektor/wayleave-wasm";
 
 /** Copies of the sim's tables, for a worker. */
@@ -74,6 +75,13 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
     const chance = (salt: number) => ((seed * (salt * 2 + 1) * 40503) >>> 7) % 100;
     if (g[at + Building.builtF]! < 1) {
       lot(Area.sand);
+      continue;
+    }
+    const own = item > 0 && groundOf(item - 1, [x, z], [bx, bz]);
+    if (own) {
+      for (const { ring, kind } of own.areas)
+        areas.push({ kind, ring: ring.flatMap(([u, v]) => [step(u - x0), step(v - z0)]) });
+      for (const [u, v] of own.trees) trees.push(step(u - x0), step(v - z0));
       continue;
     }
     if (item > 0) {
@@ -181,7 +189,7 @@ export function makeTile({ column, row, roads, buildings }: Order): Tile {
     },
     areas: {
       rings: new Uint16Array(areas.length).fill(1),
-      sizes: new Uint16Array(areas.length).fill(4),
+      sizes: Uint16Array.from(areas, (a) => a.ring.length / 2),
       points: Int16Array.from(areas.flatMap((a) => a.ring)),
       kind: Uint8Array.from(areas, (a) => a.kind),
     },

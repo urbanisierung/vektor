@@ -1,11 +1,15 @@
 /** Towns built by commands, for stills and tests. */
-import { type City, type Point, Zone } from "@vektor/wayleave-wasm";
+import { type City, ITEMS, PLOT, type Point, Zone } from "@vektor/wayleave-wasm";
+import { SIZES } from "./civic/sizes";
 
 const road = (city: City, kind: number, a: Point, b: Point, bend: Point = [0, 0]): void => {
   const middle: Point = [(a[0] + b[0]) / 2 + bend[0], (a[1] + b[1]) / 2 + bend[1]];
   const fault = city.act({ do: "road", kind, curve: [a, middle, b] });
   if (fault) console.warn(`road ${a} to ${b}: fault ${fault}`);
 };
+
+const mapAsked = () => new URLSearchParams(location.search).get("map") ?? "8";
+const rowAt = (row: number) => -700 + row * 130;
 
 export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
   /** At the end of the highway: a main street, streets across, all zones. */
@@ -25,6 +29,29 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
     for (const [zone, at, radius] of zones) city.act({ do: "zone", zone, radius, places: [at] });
     city.act({ do: "place", item: 2, at: [-1080, -60] });
     city.act({ do: "place", item: 3, at: [-1350, -380] });
+  },
+  /** `?map=8&items=stadium,pool`: buildings with names along streets, each with money no object. Default: all. */
+  civic(city) {
+    const asked = new URLSearchParams(location.search).get("items")?.split(",") ?? ITEMS;
+    city.act({ do: "begin", scenario: 0, map: Number(mapAsked()), rich: true });
+    const [left, wide] = [-1500, 800];
+    let [x, row] = [left, 0];
+    let side = 1;
+    const street = (z: number) => road(city, 0, [left - 20, z], [left + wide, z]);
+    street(rowAt(0));
+    for (const name of asked) {
+      const item = ITEMS.indexOf(name as (typeof ITEMS)[number]);
+      const [w] = SIZES[item]!;
+      if (x + w * PLOT > left + wide - 20) {
+        x = left;
+        if (side < 0) street(rowAt(++row));
+        side = -side;
+      }
+      const at: Point = [x + (w * PLOT) / 2, rowAt(row) + side * 30];
+      const fault = city.act({ do: "place", item, at });
+      if (fault) console.warn(`${name} at ${at}: fault ${fault}`);
+      x += (w + 1) * PLOT;
+    }
   },
   none() {},
 };
