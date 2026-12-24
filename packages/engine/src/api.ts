@@ -500,6 +500,52 @@ export interface CrowdPatch {
   remove(): void;
 }
 
+/** A football pitch at height 0 around the origin, x from goal to goal, z across: outdoor/turf.ts. At most one. */
+export interface TurfDesc {
+  /** Half length and half width between the lines, metres. The markings follow from them. */
+  half: readonly [number, number];
+  /** Half size of the natural grass, and of the artificial grass around it. */
+  grass: readonly [number, number];
+  around: readonly [number, number];
+  /** Layer in `setMaterialTextures`: blades from above, one repeat covering `repeat` metres. */
+  layer: number;
+  repeat: number;
+  /** Linear colour of the grass in the mean. */
+  color: Rgb;
+  mow: (typeof TurfMow)[keyof typeof TurfMow];
+  /** Metres, of one stripe. */
+  stripe: number;
+  /** 0 a new pitch, 1 the end of a hard winter: before the goals, along the lines, sand where it was mended. */
+  wear: number;
+  /** 0..1, for the places of patches. */
+  seed: number;
+  /** Technical areas, dashed: min x, min z, max x, max z. At most 2. */
+  areas?: readonly (readonly [number, number, number, number])[];
+}
+/** `across`: stripes from touchline to touchline. */
+export const TurfMow = { across: 0, checks: 1, circles: 2, diagonal: 3 } as const;
+/** What a mark does. `press`: bends the blades, they rise again. `tear`: soil shows. `sweep`: takes dew, rain or snow away. */
+export const TurfMark = { press: 0, tear: 1, sweep: 2 } as const;
+export const MAX_TURF_MARKS = 256;
+export interface Turf {
+  /** Water on the leaves, 0..1: about 0.35 for dew. Set as you like. */
+  wet: number;
+  /** Snow that lies, 0..1. The lines are cleared. */
+  snow: number;
+  /** A trace from one point to another, `radius` metres to each side. Never allocates; drops more than MAX_TURF_MARKS a frame. */
+  mark(
+    kind: (typeof TurfMark)[keyof typeof TurfMark],
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    radius: number,
+    strength: number,
+  ): void;
+  /** Forgets all marks. */
+  mend(): void;
+}
+
 /** A mesh that bends with bones. */
 export interface SkinDesc {
   mesh: MeshData;
@@ -879,6 +925,7 @@ export interface Engine {
   addPane(pane: PaneDesc): Pane;
   /** Once per world, see outdoor/crowd.ts. */
   addCrowd(desc: CrowdDesc): Crowd;
+  setTurf(turf: TurfDesc): Turf;
   addSkin(skin: SkinDesc): SkinId;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
