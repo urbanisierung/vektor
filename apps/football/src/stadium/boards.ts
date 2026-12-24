@@ -388,7 +388,7 @@ export function createBoards({ engine, fixture, seen, view }: Stage, _ground: Gr
   );
 
   const dusk = fixture.hour >= 18;
-  const tint = dusk && !lean ? shine(engine, 9) : null;
+  const tint = dusk && !lean ? shine(engine, 3) : null;
   const drop = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
   drop.imageSmoothingQuality = "high";
   let lit = Number.NaN;
