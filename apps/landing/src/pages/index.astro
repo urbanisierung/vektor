@@ -7,6 +7,7 @@ import Page from "../layouts/Page.astro";
 import { type Game, GAMES, gameUrl, pageUrl } from "../lib/game";
 import { full } from "../lib/pictures";
 import crashloop from "../stills/crashloop-hero.webp";
+import football from "../stills/football-hero.webp";
 import deck9 from "../stills/hero.webp";
 import heist from "../stills/heist-hero.webp";
 import hudson from "../stills/hudson-hero.webp";
@@ -58,12 +59,19 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     stripe: "#8fc7de",
     text: "Fly a light aircraft, a seaplane or a small helicopter over New York. For one player.",
   },
+  {
+    game: "football",
+    still: football,
+    alt: "A football pitch from high up in low evening sun, players in orange and white casting long shadows",
+    stripe: "#ffd35c",
+    text: "Eleven against eleven with invented clubs from European cities. On your own or two at one screen.",
+  },
 ];
 ---
 
 <Page
-  title="Vektor: six games in your browser"
-  description="Vektor is a WebGPU engine with six browser games: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff and Hudson. Play each on your own, with nothing to install."
+  title="Vektor: seven games in your browser"
+  description="Vektor is a WebGPU engine with seven browser games: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Hudson and Floodlight. Play each on your own, with nothing to install."
   color="#0a0c10"
   mood="vektor"
 >
@@ -71,8 +79,8 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     <header class="intro">
       <h1>Vektor</h1>
       <p class="lead">
-        A WebGPU engine and six games made for it. They run in the browser with nothing to install,
-        and you can play each one alone: three against computer players, one against a broken cluster, one against the dark, one just to fly.
+        A WebGPU engine and seven games made for it. They run in the browser with nothing to install,
+        and you can play each one alone: three against computer players, one against a broken cluster, one against the dark, one just to fly, one on the pitch.
       </p>
       <Play client:load base={base} server={server} hub />
     </header>

@@ -5,10 +5,10 @@
 import { Body, CueKind, Match, NONE, Now, Phase } from "@vektor/football-wasm";
 import { Cue, CUE_STRIDE, type Session, type Sim } from "@vektor/shell";
 import type { Places, Seen, View } from "../part";
-import { type Angle, choose, createAngles, type Moment, type Take } from "./angles";
+import { type Angle, choose, createAngles, facing, type Moment, type Take } from "./angles";
 import { createLive } from "./live";
 import { createScene, type Scene, type SceneName, type SceneProps } from "./scenes";
-import { createShot, look, people, person, sharpen, type Shot } from "./shot";
+import { createShot, look, people, person, project, sharpen, type Shot } from "./shot";
 import { createTape } from "./tape";
 
 export interface Director {
@@ -90,6 +90,10 @@ export function createDirector(desk: Desk): Director {
   let head = 0;
   let subject: number = NONE;
   let closeFor = 0;
+  const spot = new Float32Array(3);
+  const toward = new Float32Array(2);
+  /** Who is sharp in a scene, or `NONE` for what it looks at. */
+  let sharp: number = NONE;
   let frozen: { name: SceneName | Angle; seconds: number; left: number } | null = null;
 
   function stage(name: SceneName): Scene {
@@ -183,6 +187,8 @@ export function createDirector(desk: Desk): Director {
       cut = true;
     }
     clock = f[Match.clock]!;
+    // By then it has left the tape.
+    if (now - when > 6) moment = null;
     const x = f[Match.pos]!;
     const y = f[Match.pos + 1]!;
     const z = f[Match.pos + 2]!;
@@ -258,7 +264,6 @@ export function createDirector(desk: Desk): Director {
     if (!dead || since < 0.7 || !moment) return;
     const it = moment;
     moment = null;
-    if (now - when > 6) return;
     if (view.replays === "all" && resting >= PAUSE) {
       resting = 0;
       session.hold = true;
@@ -272,15 +277,18 @@ export function createDirector(desk: Desk): Director {
     }
   }
 
-  /** A long lens on one person from the nearer side. */
+  /** A long lens on one person, from where the face is seen. */
   function closeUp(dt: number): void {
     const f = seen.floats;
     const p = person(subject);
-    const [x, y, z] = [f[p]!, f[p + 1]!, f[p + 2]!];
+    const x = f[p]!;
+    const y = f[p + 1]!;
+    const z = f[p + 2]!;
     if (cut) {
-      own.eye[0] = x * 0.82 + 3;
+      facing(f, subject, 13, places.free, toward);
+      own.eye[0] = within(x + toward[0]! * 13, places.free.x - 1);
       own.eye[1] = 1.5;
-      own.eye[2] = places.free.z - 1;
+      own.eye[2] = within(z + toward[1]! * 13, places.free.z - 1);
       own.at[0] = x;
       own.at[2] = z;
     }
@@ -332,6 +340,8 @@ export function createDirector(desk: Desk): Director {
     }
     t += dt;
     const playing = phase === Phase.play || phase === Phase.kickOff;
+    // Under a wipe the next picture is already on its way.
+    if (leaving) return;
     if (mode === "break" && phase !== Phase.halfTime && phase !== Phase.fullTime) goLive();
     if (mode === "stand" && phase !== Phase.goal) goLive();
     if (mode === "close" && (playing || t > closeFor)) goLive();
@@ -359,10 +369,33 @@ export function createDirector(desk: Desk): Director {
     });
   }
 
+  /** Sharp is the nearest person around the middle of the picture, for as long as the shot lasts. */
+  function focus(): void {
+    if (own.blur === 0) return;
+    const f = seen.floats;
+    if (cut) {
+      sharp = NONE;
+      let least = own.focus * 1.3;
+      for (let i = 0; i < count; i++) {
+        const p = person(i);
+        project(own, 1, f[p]!, f[p + 1]! + 1.5, f[p + 2]!, spot);
+        if (spot[2]! < 1 || spot[2]! > least) continue;
+        if (Math.abs(spot[0]!) > 0.6 || Math.abs(spot[1]!) > 0.8) continue;
+        least = spot[2]!;
+        sharp = i;
+      }
+    }
+    if (sharp === NONE) return;
+    const p = person(sharp);
+    project(own, 1, f[p]!, f[p + 1]! + 1.5, f[p + 2]!, spot);
+    own.focus = Math.max(1, spot[2]!);
+  }
+
   function staged(dt: number): void {
     t += dt;
     if (mode === "scene" && !leaving && (pressed || t >= scene!.seconds)) {
-      if (!pressed && queue.length > 0) goScene(queue);
+      // Nobody skips the cup with the walk to it.
+      if (queue.length > 0 && (!pressed || queue[0] === "cup")) goScene(queue);
       else
         leave(() => {
           if (phase === Phase.halfTime || phase === Phase.fullTime) goBreak();
@@ -380,6 +413,7 @@ export function createDirector(desk: Desk): Director {
       own,
     );
     cut ||= jumped;
+    focus();
     seen.dt = dt;
   }
 
@@ -394,17 +428,18 @@ export function createDirector(desk: Desk): Director {
       seen.floats.set(sim.floats);
       seen.words.set(sim.words);
       if (scene.play(t, dt, seen.floats, seen.words, sim.floats, own)) cut = true;
+      focus();
       seen.dt = dt;
       return;
     }
     match(dt, cues);
     if (back > 0.5) return;
-    if (mode !== "replay") {
+    const last =
+      sim.words[Now.phase] === Phase.goal ? sim.words[Now.scorer]! : sim.words[Now.last]!;
+    if (mode !== "replay" || shown!.who !== last) {
       mode = "replay";
       cut = true;
       const f = sim.floats;
-      const last =
-        sim.words[Now.phase] === Phase.goal ? sim.words[Now.scorer]! : sim.words[Now.last]!;
       shown = { kind: "goal", side: f[0]! < 0 ? -1 : 1, who: last, x: f[0]!, y: f[1]!, z: f[2]! };
       takes = [{ angle: it.name as Angle, from: 0, to: 9, speed: 0.35 }];
       take = 0;
@@ -502,3 +537,5 @@ function nearest(f: Float32Array, team: number, x: number, z: number): number {
   }
   return best;
 }
+
+const within = (v: number, limit: number): number => Math.max(-limit, Math.min(limit, v));

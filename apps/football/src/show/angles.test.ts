@@ -138,7 +138,8 @@ test.skipIf(process.env.CI && !process.env.FOOTBALL)(
               worst.near = Math.min(worst.near, d);
             }
           }
-          worst.shown = Math.min(worst.shown, shown / frames);
+          if (take.angle !== "steadicam") worst.shown = Math.min(worst.shown, shown / frames);
+          else expect(whoShown / frames).toBeGreaterThan(0.97);
           worst.who = Math.min(worst.who, whoShown / frames);
         }
         worst.seconds = [

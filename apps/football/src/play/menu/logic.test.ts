@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { calendar, champion, newCup, newLeague } from "../../clubs/contests";
 import {
   differs,
+  drills,
   eleven,
   order,
   queryFor,
@@ -11,6 +12,7 @@ import {
   resultFrom,
   see,
 } from "./logic";
+import { DEFAULTS } from "../settings";
 
 const choice = {
   home: "spree",
@@ -112,5 +114,20 @@ describe("line-up", () => {
     see(l, [0, 1, 2, 12, 4, 5, 6, 7, 8, 9, 10]);
     expect(l.ordered.size).toBe(0);
     expect(order(l, 4, 3)).toBe(false);
+  });
+});
+
+describe("drills", () => {
+  it("are written in sentences that begin with a capital", () => {
+    for (const device of ["keys", "pad", "touch"] as const)
+      for (const [, how] of drills(device, DEFAULTS))
+        for (const sentence of how.split(/(?<=\.) /)) expect(sentence).toMatch(/^[A-Z]/);
+  });
+  it("name the touch buttons as they are labelled", () => {
+    const text = Object.fromEntries(drills("touch", DEFAULTS));
+    expect(text["Crossing"]).toBe("From the wing, tap Lob to put it in the box.");
+    expect(text["Defending"]).toBe(
+      "Stay between him and your goal. Tap Press to press, tap Tackle to tackle, tap Switch to change player.",
+    );
   });
 });

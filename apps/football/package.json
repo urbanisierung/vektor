@@ -8,6 +8,7 @@
     "build": "vp build",
     "bench": "node bench.mjs",
     "shot": "node ../../packages/shell/shot.mjs",
+    "play": "node scripts/play.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",
     "typecheck": "tsc --noEmit",

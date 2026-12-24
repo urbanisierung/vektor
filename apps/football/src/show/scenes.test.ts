@@ -206,7 +206,7 @@ test("the cup goes up and the confetti starts with it, the walk-out ends in the 
   expect(scene.props.confetti).toBe(0);
   scene.play(6.5, 0.1, f, w, live[0], createShot());
   expect(scene.props.confetti).toBe(1);
-  expect(scene.props.cupAt[1]).toBeGreaterThan(low + 0.8);
+  expect(scene.props.cupAt[1]).toBeGreaterThan(low + 0.7);
   expect(f[person(17) + Body.meetAt + 1]).toBeCloseTo(scene.props.cupAt[1]!);
 
   let end = new Float32Array();

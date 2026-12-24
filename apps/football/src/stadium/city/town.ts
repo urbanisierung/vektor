@@ -157,6 +157,15 @@ export interface Style {
   gables?: readonly Stuff[];
   /** Beside the windows of fronts seen from close by. */
   shutters?: Stuff;
+  /** Whatever else a house carries. */
+  extra?: (
+    kit: Kit,
+    rand: Rand,
+    at: V3,
+    yaw: number,
+    size: readonly [number, number, number],
+    detail: Detail,
+  ) => void;
 }
 const POT = paint([0.33, 0.12, 0.06], 0.8);
 const FLATROOF = concrete([0.09, 0.09, 0.095]);
@@ -348,6 +357,7 @@ export function house(
   for (const stuff of [roof, FLATROOF, CORNICE, POT]) kit.of(stuff).place();
   if (style.chimney) kit.of(style.chimney).place();
   if (style.gable) kit.of(style.gable).place();
+  style.extra?.(kit, rand, place, yaw, [w, d, h], detail);
   return h;
 }
 
@@ -1003,4 +1013,49 @@ export function sailboat(kit: Kit, [x, z]: P2, yaw: number, long: number, high: 
       );
     rope.place();
   }
+}
+
+/**
+ * A range of peaks on an arc of radius `r` around the stadium, from angle `from` to `to` (from +x towards +z, -π/2 is far). With `snow`
+ * the upper part of every peak is that stuff.
+ */
+export function mountains(
+  kit: Kit,
+  seed: number,
+  o: { from: number; to: number; r: number; high: number; rock: Stuff; snow?: Stuff },
+): void {
+  const rand = random(seed);
+  const count = kit.lean ? 28 : 90;
+  const crest = Array.from({ length: count + 1 }, (_, i) => {
+    const t = i / count;
+    const fade = Math.min(1, t * 6, (1 - t) * 6);
+    const wave = 0.62 + 0.22 * Math.sin(t * 23 + seed) + 0.16 * Math.sin(t * 57);
+    return o.high * fade * (wave + (i % 2 ? 0.14 : -0.1) * rand() * 2);
+  });
+  // Foot, shoulder, snow line, crest and the back: distance beyond `r` and part of the height.
+  const steps = [
+    [-260, 0],
+    [-150, 0.3],
+    [-75, 0.6],
+    [0, 1],
+    [220, 0],
+  ] as const;
+  const rows = steps.map(([out, part], k) =>
+    crest.map((h, i): V3 => {
+      const a = o.from + ((o.to - o.from) * i) / count;
+      const rough = k === 0 || k === 4 ? 0 : between(rand, -35, 35);
+      const q = o.r + out + rough;
+      const ragged = k === 2 ? between(rand, 0.55, 1.35) : between(rand, 0.75, 1.2);
+      const y = k === 0 || k === 4 ? -2 : h * part * (k === 3 ? 1 : ragged);
+      return [Math.cos(a) * q, y, Math.sin(a) * q];
+    }),
+  );
+  kit.of(o.rock).grid(rows.slice(0, 3));
+  kit.of(o.snow ?? o.rock).grid(rows.slice(2, 4));
+  kit.of(o.rock).grid(rows.slice(3));
+}
+
+/** Fields and woods beyond the last streets, so that no bare asphalt lies before the far hills. */
+export function fields(kit: Kit, stuff: Stuff = GRASS, from = 1180): void {
+  kit.of(stuff).flat(rect(0, 0, FAR * 2, FAR * 2), GROUND + 0.06, true, [circle(0, 0, from, 48)]);
 }

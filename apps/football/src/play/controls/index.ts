@@ -22,8 +22,13 @@ import {
 const TAP = 0.05;
 const START = 9;
 const PATH = 64;
-const LABELS = { a: ["Shoot", "Tackle"], b: ["Pass", "Press"], c: ["Through", "Switch"] } as const;
-const NAMES = ["a", "b", "c"] as const;
+const LABELS = {
+  a: ["Shoot", "Tackle"],
+  b: ["Pass", "Press"],
+  c: ["Through", "Switch"],
+  e: ["Lob", "Slide"],
+} as const;
+const NAMES = ["a", "b", "c", "e"] as const;
 
 const allPads = (): (Gamepad | null)[] => navigator.getGamepads?.() ?? [];
 const bitsOf = (pad: Gamepad): number => {
@@ -75,6 +80,7 @@ export function createInput(stage: Stage, settings: Settings): Input {
       { name: "b", label: "Pass", bit: Button.pass },
       { name: "c", label: "Through", bit: Button.through },
       { name: "d", label: "Sprint", bit: Button.sprint },
+      { name: "e", label: "Lob", bit: Button.loft },
     ],
     taps: [{ name: "pause", label: "Pause", run: () => active && api.onPause() }],
   });

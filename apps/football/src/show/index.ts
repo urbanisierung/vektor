@@ -71,7 +71,9 @@ export function createShow(stage: Stage): Part & {
     if (params.has("wipe")) wipe.show(Number(params.get("wipe")));
   } else {
     addEventListener("keydown", (e) => {
-      if (!e.repeat && SKIP.has(e.code)) director.press();
+      if (e.repeat) return;
+      if (SKIP.has(e.code)) director.press();
+      if (e.code === "KeyP" && !session.paused) view.photo = true;
     });
     canvas.addEventListener("pointerdown", () => director.press());
   }
@@ -86,12 +88,15 @@ export function createShow(stage: Stage): Part & {
       return;
     }
     let down = false;
-    for (const pad of navigator.getGamepads())
-      for (let i = 0; i < 4; i++) down ||= pad?.buttons[i]?.pressed ?? false;
+    const all = navigator.getGamepads();
+    for (let k = 0; k < all.length; k++)
+      for (let i = 0; i < 4; i++) down ||= all[k]?.buttons[i]?.pressed ?? false;
     if (down && !held) director.press();
     held = down;
   };
 
+  /** Also on the page, for scripts that watch it. */
+  let mode = "";
   let cut = true;
   const put = (shot: Shot, smear: number): void => {
     camera.position.set(shot.eye);
@@ -106,7 +111,11 @@ export function createShow(stage: Stage): Part & {
     direct(dt, cues) {
       if (view.photo !== photo.active) {
         if (view.photo) photo.open(director.shot);
-        else photo.close();
+        else {
+          photo.close();
+          // The button that closed it is still down.
+          held = true;
+        }
         cut = true;
       }
       if (photo.active) {
@@ -124,6 +133,7 @@ export function createShow(stage: Stage): Part & {
       if (!still) pads();
       wipe.update(dt);
       director.direct(dt, cues);
+      if (director.mode !== mode) document.documentElement.dataset["show"] = mode = director.mode;
       holding = session.hold ?? false;
       cut ||= seen.cut;
     },
