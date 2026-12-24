@@ -1,0 +1,19 @@
+/** Everything alive and everything that shines: trees, lamps, birds, boats, animals, smoke. */
+import type { Setup } from "../game";
+import type { Sky } from "../view/sky";
+import { createLamps } from "./lamps";
+import type { Living } from "./part";
+import { createTrees } from "./trees";
+import { createWild } from "./wild";
+
+export function createLife(setup: Setup, sky: Sky): Required<Living> {
+  const parts = [createTrees(setup, sky), createLamps(setup, sky), createWild(setup, sky)];
+  return {
+    update(dt, time) {
+      for (let i = 0; i < parts.length; i++) parts[i]!.update(dt, time);
+    },
+    async settle() {
+      for (const part of parts) await part.settle?.();
+    },
+  };
+}

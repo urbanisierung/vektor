@@ -10,6 +10,7 @@
     "./build-wasm": "./build-wasm.mjs",
     "./shot": "./shot.mjs",
     "./phone": "./phone.mjs",
+    "./nature": "./src/nature.ts",
     "./bench": "./src/bench.ts",
     "./stats": "./src/stats.ts",
     "./shell.css": "./src/shell.css",

@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 701;
+export const ABI = 705;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -16,7 +16,88 @@ export const RoadKind = { street: 0, avenue: 1, highway: 2 } as const;
 /** `KINDS` of roads.rs, metres from kerb to kerb. */
 export const ROAD_WIDTHS = [9, 17, 21] as const;
 /** `CATALOG` of buildings.rs. */
-export const ITEMS = ["wind-turbine", "water-tower", "small-park", "primary-school"] as const;
+export const ITEMS = [
+  "wind-turbine",
+  "water-tower",
+  "small-park",
+  "primary-school",
+  "gas-plant",
+  "coal-plant",
+  "solar-field",
+  "battery-hall",
+  "pump-station",
+  "sewage-works",
+  "recycling-yard",
+  "landfill",
+  "incinerator",
+  "clinic",
+  "hospital",
+  "fire-house",
+  "fire-station",
+  "police-post",
+  "police-station",
+  "high-school",
+  "university",
+  "library",
+  "playground",
+  "square",
+  "big-park",
+  "sports-ground",
+  "pool",
+  "stadium",
+  "town-hall",
+  "court",
+  "museum",
+  "theatre",
+  "market-hall",
+  "bus-depot",
+  "tram-depot",
+  "railway-station",
+  "harbour",
+  "heating-plant",
+  "weather-station",
+  "observatory",
+] as const;
+
+/** `Kind` of maps.rs. */
+export const FINDS = [
+  "coal",
+  "ore",
+  "clay",
+  "old wood",
+  "rock",
+  "view",
+  "beach",
+  "meadow",
+  "ford",
+  "haven",
+] as const;
+/** Maps by number, from 1: ten of the scenarios, then those for free play. */
+export const MAPS = [
+  { name: "Larkmeadow", land: "A slow river in wide meadows, a wooded hill, the sea far off." },
+  { name: "Ferrydown", land: "A river winds between two flat banks, and is narrow only twice." },
+  { name: "Reedmoor", land: "A wooded valley with a dammed lake, open to the south." },
+  {
+    name: "Withy Bend",
+    land: "A river bend in a low plain that floods every spring, and one dry hill.",
+  },
+  { name: "Skerrow", land: "An island in open water: a windy back, a sheltered harbour." },
+  {
+    name: "Port Linden",
+    land: "A crescent beach between two headlands, hills like the tiers of a theatre.",
+  },
+  { name: "Brasswick", land: "A basin with mountains all around and one narrow gate." },
+  { name: "Nether Pell", land: "Land won from the sea, flat as a table, with straight canals." },
+  { name: "Kaldersund", land: "Bare northern hills around a deep bay full of skerries." },
+  { name: "Concord", land: "A great plain, a broad border river, one hill." },
+  { name: "Hollow Gorge", land: "High flat land that a river has cut in two." },
+  { name: "Twin Holm", land: "Two islands with a strait between them." },
+  { name: "Fingerwater", land: "Five arms of a river, reeds between them, dunes along the sea." },
+  { name: "Cauldron Mere", land: "The floor of an old volcano around a round lake." },
+  { name: "Skarrow Fjord", land: "An arm of the sea between walls of rock." },
+] as const;
+/** `How` of command.rs. */
+export const Shape = { raise: 0, lower: 1, level: 2, slope: 3 } as const;
 
 /** Offsets into `City.stats`. */
 export const Stat = {
@@ -46,6 +127,8 @@ export const Fault = {
   money: 7,
   noRoad: 8,
   nothing: 9,
+  locked: 10,
+  council: 11,
 } as const;
 export type FaultCode = (typeof Fault)[keyof typeof Fault];
 
@@ -56,7 +139,21 @@ export type Command =
   | { do: "place"; item: number; at: Point }
   | { do: "remove"; at: Point }
   | { do: "tax"; zone: number; percent: number }
-  | { do: "speed"; speed: number };
+  | { do: "speed"; speed: number }
+  /** Buses and trams (`Service`). `line`: an old one to change, none for a new one. No vehicles: it goes. No stops: they stay. */
+  | {
+      do: "line";
+      line?: number;
+      kind: number;
+      vehicles: number;
+      fare: number;
+      stops: readonly Point[];
+    }
+  | { do: "answer"; question: number; answer: number }
+  /** Scenario 0 is free play on `map`, `rich` without money worries. Everything there was is gone. */
+  | { do: "begin"; scenario: number; map?: number; rich?: boolean }
+  /** `how`: see `Shape`. `radius` of the brush; `metres`: how much up or down, for raise and lower. At most 64 places. */
+  | { do: "shape"; how: number; radius: number; metres: number; stroke: readonly Point[] };
 
 /** What a query left: valid until the next call of any kind. */
 export interface Answer {
@@ -83,7 +180,163 @@ export const Building = {
   people: 9,
   road: 10,
 } as const;
+/** `Traffic::words`. The slices of a day: `SLICE_HOURS`. */
+export const Traffic = {
+  words: 17,
+  road: 0,
+  /** At the start | at the end << 8: 0 free, 1 the larger road goes first, 2 lights. */
+  crossings: 1,
+  /** Vehicles an hour, by slice: along the road, then 4 back. */
+  flowF: 2,
+  /** Metres a second, bytes of 1/4 by slice: along, then back. */
+  speeds: 10,
+  /** Bytes of 1/255: lorries along, back, buses along, back. */
+  shares: 12,
+  /** A day, both ways. */
+  footF: 13,
+  cyclesF: 14,
+  /** Seconds, 0 unknown. */
+  workF: 15,
+  restF: 16,
+} as const;
+/** Morning, midday, evening, night: hours of each. */
+export const SLICE_HOURS = [3, 7, 4, 10] as const;
+/** `Traffic::who`: trips across a road. */
+export const Trip = { words: 5, dailyF: 0, fromF: 1, toF: 3 } as const;
+export const Habit = { minutesF: 0, ridersF: 1, carsF: 2 } as const;
+export const Service = { bus: 0, tram: 1 } as const;
+/** `Transit::words`: the head, then count of stops and each (place, riders a day after it), then count of points of its way and each. */
+export const Line = {
+  id: 0,
+  /** kind | vehicles << 8 | ring << 16 | broken << 17 */
+  look: 1,
+  fareF: 2,
+  ridersF: 3,
+  /** Above 1 people are left standing. */
+  fullF: 4,
+  /** Seconds between two vehicles, and for the whole way. */
+  headwayF: 5,
+  roundF: 6,
+  stops: 7,
+} as const;
 export const Plot = { words: 4, xF: 0, zF: 1, zone: 2, bearingF: 3 } as const;
+
+/** The scenario (`Measure` and `words` of scenario.rs): the head, then the rules, the goals, the news. */
+export const Tale = {
+  number: 0,
+  /** 0 it goes on; 1 over without a medal, 2 to 4 with bronze to gold; from 5 it was lost in a way of its own. */
+  ended: 1,
+  medal: 2,
+  day: 3,
+  /** 0 without end. */
+  days: 4,
+  step: 5,
+  steps: 6,
+  stepPlaceF: 7,
+  stepRadiusF: 9,
+  /** measure | about << 8 */
+  stepMeasure: 10,
+  stepNowF: 11,
+  stepWantF: 12,
+  /** 1 + its number, 0 none. */
+  question: 13,
+  questionUntil: 14,
+  answers: 15,
+  pricesF: 16,
+  /** Bits 0 to 7 roads, 8 to 15 zones, 16 taxes, 17 loans, 18 policies. */
+  locks: 19,
+  lockedItems: 20,
+  goals: 22,
+  news: 23,
+  rulesF: 24,
+} as const;
+export const RULES = 17;
+/** `Rule` of scenario.rs, offsets after `Tale.rulesF`. */
+export const Rule = {
+  taxes: 0,
+  upkeep: 1,
+  prices: 2,
+  houses: 3,
+  flats: 4,
+  shops: 5,
+  offices: 6,
+  industry: 7,
+  monthly: 8,
+  purse: 9,
+  water: 10,
+  snow: 11,
+  power: 12,
+  transit: 13,
+  wind: 14,
+  smoke: 15,
+  heat: 16,
+} as const;
+/** The goals begin after the rules. */
+export const Goal = {
+  words: 12,
+  /** measure | about << 8 | at most << 16 | only the last day counts << 17 */
+  measure: 0,
+  nowF: 1,
+  wantF: 2,
+  medal: 5,
+  held: 6,
+  hold: 7,
+  /** Last day for the next medal, 0 any. */
+  by: 8,
+  placeF: 9,
+  radiusF: 11,
+} as const;
+/** What a scenario has. After it: answers of each question, then for each event whether it is quiet. */
+export const Kit = {
+  map: 0,
+  month: 1,
+  moneyF: 2,
+  days: 3,
+  steps: 4,
+  goals: 5,
+  places: 6,
+  /** Endings beyond the four with and without a medal. */
+  lost: 7,
+  events: 8,
+  questions: 9,
+  answers: 10,
+} as const;
+/** After the goals, oldest first. */
+export const Said = { words: 4, event: 0, day: 1, placeF: 2 } as const;
+export const Measure = {
+  days: 0,
+  people: 1,
+  jobs: 2,
+  money: 3,
+  surplus: 4,
+  idle: 5,
+  peopleIn: 6,
+  standIn: 7,
+  things: 8,
+  grown: 9,
+  zoned: 10,
+  road: 11,
+  tally: 12,
+  tax: 13,
+  happy: 14,
+  air: 15,
+  commute: 16,
+  clean: 17,
+  dark: 18,
+  cold: 19,
+  schooled: 20,
+  wet: 21,
+  riders: 22,
+} as const;
+
+export interface Place {
+  /** Where it blows to on most days, metres a second. */
+  wind: Point;
+  finds: { kind: (typeof FINDS)[number]; at: Point; radius: number }[];
+  /** From the rim of the world to the part to build on; empty: none. Outside of it they are only a picture. */
+  highway: Point[];
+  railway: Point[];
+}
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -128,6 +381,19 @@ export function encode(command: Command): Uint32Array {
       return Uint32Array.from([5, command.zone, f(command.percent)]);
     case "speed":
       return Uint32Array.from([6, command.speed]);
+    case "line": {
+      const { line, kind, vehicles, fare, stops } = command;
+      const id = line === undefined ? 0 : line + 1;
+      return Uint32Array.from([13, id, kind, vehicles, f(fare), ...places(stops)]);
+    }
+    case "answer":
+      return Uint32Array.from([15, command.question, command.answer]);
+    case "begin":
+      return Uint32Array.from([16, command.scenario, command.map ?? 1, Number(command.rich)]);
+    case "shape": {
+      const { how, radius, metres, stroke } = command;
+      return Uint32Array.from([14, how, f(radius), f(metres), ...places(stroke)]);
+    }
   }
 }
 
@@ -181,7 +447,9 @@ function open(x: Exports) {
     },
     act(command: Command): FaultCode {
       send(command);
-      return x.act() as FaultCode;
+      const fault = x.act() as FaultCode;
+      if (command.do === "begin") refresh();
+      return fault;
     },
     /** What `act` would do, for the picture under the pointer: see `draw::preview`. */
     preview(command: Command): Preview {
@@ -195,9 +463,61 @@ function open(x: Exports) {
     buildings: (chunk: number) => ask(1, chunk),
     /** All plots that can be built on, see `Plot`. */
     plots: () => ask(2),
+    /** Traffic of all roads, see `Traffic`. */
+    traffic: () => ask(6),
+    /** Who drives on a road, from where to where, see `Trip`. */
+    trips: (road: number) => ask(6, 1 + road),
+    /** Of the whole city, see `Habit`. */
+    habits: () => ask(6, 0xffffffff),
+    /** Buses and trams, see `Line`. */
+    lines: () => ask(8),
+    /** How the scenario stands, see `Tale`. */
+    tale: () => ask(10),
+    /** What a scenario has, for menus, see `Kit`. */
+    kit: (scenario: number) => ask(10, 1 + scenario),
     /** Copies: rows along x, heights every 8 m, cover (`Area` of packages/newyork) every 4 m. */
     heights: () => new Float32Array(x.memory.buffer, x.heights(), LAND_SIDE * LAND_SIDE).slice(),
     cover: () => new Uint8Array(x.memory.buffer, x.cover(), COVER_SIDE * COVER_SIDE).slice(),
+    /** Writes the land within a box of metres anew into copies of both: after `landSince`. */
+    readLand(
+      [x0, z0, x1, z1]: readonly [number, number, number, number],
+      heights: Float32Array,
+      cover: Uint8Array,
+    ): void {
+      const { buffer } = x.memory;
+      const copy = (
+        from: Float32Array | Uint8Array,
+        to: Float32Array | Uint8Array,
+        side: number,
+      ) => {
+        const at = (v: number, round: (v: number) => number) =>
+          Math.min(Math.max(round(((v + WORLD) / (2 * WORLD)) * (side - 1)), 0), side - 1);
+        const [i0, i1] = [at(x0, Math.floor), at(x1, Math.ceil)];
+        for (let j = at(z0, Math.floor); j <= at(z1, Math.ceil); j++)
+          to.set(from.subarray(j * side + i0, j * side + i1 + 1), j * side + i0);
+      };
+      copy(new Float32Array(buffer, x.heights(), LAND_SIDE ** 2), heights, LAND_SIDE);
+      copy(new Uint8Array(buffer, x.cover(), COVER_SIDE ** 2), cover, COVER_SIDE);
+    },
+    /** What the map says of itself. */
+    place(): Place {
+      const { words, floats } = ask(12);
+      let at = 2;
+      const line = (): Point[] =>
+        Array.from({ length: words[at++]! }, () => [floats[at++]!, floats[at++]!]);
+      const wind: Point = [floats[0]!, floats[1]!];
+      const finds = Array.from({ length: words[at++]! }, () => ({
+        kind: FINDS[words[at++]!]!,
+        at: [floats[at++]!, floats[at++]!] as const,
+        radius: floats[at++]!,
+      }));
+      return { wind, finds, highway: line(), railway: line() };
+    },
+    /** Where the land has changed since `Stat.land` was `version`: least x, z, greatest x, z. Null: nowhere. */
+    landSince(version: number): [number, number, number, number] | null {
+      const { floats } = ask(13, version);
+      return floats.length ? [floats[0]!, floats[1]!, floats[2]!, floats[3]!] : null;
+    },
     height: (px: number, pz: number) => x.height(px, pz),
     save(): Uint8Array<ArrayBuffer> {
       const bytes = x.save();

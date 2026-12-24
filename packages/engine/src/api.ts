@@ -500,6 +500,8 @@ export interface Crowd {
   add(records: Float32Array<ArrayBuffer>, min: Rgb, max: Rgb): CrowdPatch;
   /** 0 day, 1 night: lamps and windows. Set as you like. */
   night: number;
+  /** New tints for a thing, at most 8: leaves through the year. Not per frame. */
+  tint(thing: number, tints: readonly Rgb[]): void;
 }
 export interface CrowdPatch {
   visible: boolean;
@@ -872,6 +874,11 @@ export interface Engine {
   setRooms(rooms: readonly Room[], portals: readonly Portal[]): Rooms;
   /** Null for none, the default. Outdoor worlds: outdoor/README.md. */
   setTerrain(terrain: Terrain | null): void;
+  /**
+   * After writing other values into the `heights`, `cover` and `streets.cover` of the terrain that is set: shows them within a box of
+   * metres. For land that is shaped while the game runs; costs far less than `setTerrain`. Land beyond, grass and water stay.
+   */
+  reshapeTerrain(x0: number, z0: number, x1: number, z1: number): void;
   /** After `setTerrain`. Null for none, the default. */
   setGrass(grass: GrassDesc | null): void;
   /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */
@@ -883,7 +890,7 @@ export interface Engine {
   addStreetTile(tile: StreetTileDesc): StreetTile;
   /** At most MAX_PANES. */
   addPane(pane: PaneDesc): Pane;
-  /** Once per world, see outdoor/crowd.ts. */
+  /** See outdoor/crowd.ts. Each has its own shapes, things and lanes; make them once and keep them. */
   addCrowd(desc: CrowdDesc): Crowd;
   addSkin(skin: SkinDesc): SkinId;
   /**
