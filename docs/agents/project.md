@@ -42,7 +42,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   After a change to places, foes, hero or talks: `LONG=1 npx vp test run src/whole` in `apps/longshadow` (2 min; `TRACE=120` prints fights). In the
   real page with a reload after every part: `PLAY_UNPAINTED=1 pnpm --filter @vektor/longshadow play out/ short`; with pictures: `PLAY_TEXELS=64` instead.
   In CI the tests of `apps/longshadow` and `crates/longshadow` run in `.github/workflows/longshadow.yml`, all four games included, not in `ci.yml`: with `CI` set they are skipped unless `LONGSHADOW` is set, too.
-- `ci.yml` is template-owned and stops after 10 minutes, so slow tests get workflows of their own. The Rust tests of `sim`, `tag` and `heist` and the
+- `ci.yml` is template-owned, but its limit is raised here from 10 to 20 minutes: keep that after `splice update`. Slow tests get workflows of their own. The Rust tests of `sim`, `tag` and `heist` and the
   soak tests of all `*-wasm` packages run in `.github/workflows/rules.yml`: with `CI` set they are skipped unless `RULES` is set, too. A new game does the same.
 - CrashLoopBackOff (`apps/crashloop`): plan and briefs `docs/plan/crashloop/README.md`. The original kubectl as Wasm (`packages/kubectl`, needs Go) against
   a simulated cluster (`packages/cluster`), content in `packages/incidents`. One incident: `ONLY=<id> pnpm --filter @vektor/incidents test`. In the
