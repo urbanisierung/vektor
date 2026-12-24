@@ -678,6 +678,26 @@ pub fn words(city: &City, out: &mut Vec<u32>) {
     }
 }
 
+/// Query 10 with `a` = 1 + a number: what that scenario has, for menus: map, month, money, days, steps, goals, places, endings of `lost`,
+/// events, questions; then the answers of each question, and for each event 1 when it is quiet.
+pub fn kit(number: u32, out: &mut Vec<u32>) {
+    let Some(s) = SCENARIOS.get(number as usize) else {
+        return;
+    };
+    out.extend([s.map, s.month, s.money.to_bits(), s.days]);
+    let counts = [
+        s.steps.len(),
+        s.goals.len(),
+        s.places.len(),
+        s.lost.len(),
+        s.events.len(),
+        s.questions.len(),
+    ];
+    out.extend(counts.map(|n| n as u32));
+    out.extend(s.questions.iter().map(|q| q.answers.len() as u32));
+    out.extend(s.events.iter().map(|e| u32::from(e.quiet)));
+}
+
 /// Checks that numbers in the data point at something. For the tests.
 pub fn flaws(s: &Scenario) -> Vec<String> {
     let mut out = Vec::new();

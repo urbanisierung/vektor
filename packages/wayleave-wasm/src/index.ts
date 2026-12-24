@@ -151,6 +151,21 @@ export const Goal = {
   placeF: 9,
   radiusF: 11,
 } as const;
+/** What a scenario has. After it: answers of each question, then for each event whether it is quiet. */
+export const Kit = {
+  map: 0,
+  month: 1,
+  moneyF: 2,
+  days: 3,
+  steps: 4,
+  goals: 5,
+  places: 6,
+  /** Endings beyond the four with and without a medal. */
+  lost: 7,
+  events: 8,
+  questions: 9,
+  answers: 10,
+} as const;
 /** After the goals, oldest first. */
 export const Said = { words: 4, event: 0, day: 1, placeF: 2 } as const;
 export const Measure = {
@@ -288,6 +303,8 @@ function open(x: Exports) {
     plots: () => ask(2),
     /** How the scenario stands, see `Tale`. */
     tale: () => ask(10),
+    /** What a scenario has, for menus, see `Kit`. */
+    kit: (scenario: number) => ask(10, 1 + scenario),
     /** Copies: rows along x, heights every 8 m, cover (`Area` of packages/newyork) every 4 m. */
     heights: () => new Float32Array(x.memory.buffer, x.heights(), LAND_SIDE * LAND_SIDE).slice(),
     cover: () => new Uint8Array(x.memory.buffer, x.cover(), COVER_SIDE * COVER_SIDE).slice(),

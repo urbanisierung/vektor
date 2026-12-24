@@ -41,7 +41,7 @@ pub const PLOT_WORDS: usize = 4;
 /// 1 buildings of chunk `a`: number, middle x, y, z, way back x, z, wide | deep << 8 | item << 16 | zone << 24, level | floors << 8 |
 ///   seed << 16, built, people | workers << 16, road.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
-/// 10 how the scenario stands, see `scenario::words`.
+/// 10 how the scenario stands, see `scenario::words`; with `a` = 1 + a number what that scenario has, see `scenario::kit`.
 pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
     out.clear();
     match kind {
@@ -82,6 +82,7 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 out.push(crate::maths::atan2(p.back.z, p.back.x).to_bits());
             }
         }
+        10 if a > 0 => crate::scenario::kit(a - 1, out),
         10 => crate::scenario::words(city, out),
         _ => {}
     }
