@@ -15,7 +15,7 @@ function land(): Ground {
 test("finds the river and keeps its boats on it", () => {
   const rivers = waters(land());
   expect(rivers).toHaveLength(1);
-  const { sailing } = boats(rivers, false);
+  const { sailing } = boats(rivers);
   for (let i = 0; i < sailing.data.length; i += 8) {
     expect(Math.abs(sailing.data[i]! - 400)).toBeLessThan(80);
   }

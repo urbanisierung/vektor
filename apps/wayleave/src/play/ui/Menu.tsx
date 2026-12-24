@@ -121,6 +121,9 @@ function Main({ act, titled }: { act: Actions; titled: boolean }) {
       <button type="button" onClick={() => act.screenshot()}>
         Screenshot
       </button>
+      <button type="button" onClick={() => act.photo()}>
+        Photo mode
+      </button>
       <button type="button" onClick={go("settings")}>
         Settings
       </button>

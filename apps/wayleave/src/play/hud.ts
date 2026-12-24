@@ -6,6 +6,7 @@ import { type City, Stat, Tale } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
+import type { Photo } from "../view/photo";
 import { apply } from "./apply";
 import { council, pastSeries } from "./council";
 import { newsFrom, numbers, type Numbers, simNews } from "./data";
@@ -32,7 +33,7 @@ function goTo(camera: CityCamera, target: ArrayLike<number>, x: number, z: numbe
   camera.pan(x - target[0]!, z - target[2]!);
 }
 
-export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): Part {
+export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera, photo: Photo): Part {
   const { city, engine } = setup;
   const facts = city.facts();
   const voices = createVoices();
@@ -79,6 +80,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       picture = thumbnail(canvas);
       then?.();
     });
+  photo.save = () => shoot(() => void downloadPicture(canvas, game.name));
   const fresh = (): void => {
     hands.tool = { do: "look" };
     hands.selection = null;
@@ -240,6 +242,11 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     screenshot() {
       shoot(() => void downloadPicture(canvas, game.name));
       toPlay();
+    },
+    photo() {
+      toPlay();
+      hands.tool = { do: "look" };
+      photo.open = true;
     },
     settings(next) {
       show.settings.value = next;

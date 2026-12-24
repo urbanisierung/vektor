@@ -1,6 +1,6 @@
 /** Low-poly shapes of what lives without a purpose, and the things and lanes made of them. */
 import type { CrowdLane, CrowdShape, CrowdThing, Rgb } from "@vektor/engine";
-import { bird, block, lump, matte, Model, paint, sail, twoSided, wake } from "@vektor/shell/nature";
+import { bird, block, lump, Model, paint, sail, twoSided, wake } from "@vektor/shell/nature";
 
 /** Order of the shapes and of the things: one thing a shape. */
 export const Kind = {
@@ -9,13 +9,11 @@ export const Kind = {
   wake: 2,
   sheep: 3,
   cow: 4,
-  puff: 5,
-  billow: 6,
-  balloon: 7,
-  flag: 8,
+  balloon: 5,
+  flag: 6,
 } as const;
 
-export const Lane = { sail: 0, wake: 1, smoke: 2, billow: 3, steam: 4 } as const;
+export const Lane = { sail: 0, wake: 1 } as const;
 
 const scaled = (shape: CrowdShape, by: number, capacity: number, lift = 1): CrowdShape => {
   const vertices = shape.vertices.slice();
@@ -56,19 +54,6 @@ function cow(capacity: number): CrowdShape {
     .part(paint(0xd8cfc0, 220), (m) => block(m, [-0.55, 0.05], [1.2, 1.67], 0.515));
   return legs(model, 0.78, 0.3, 0.78, 0.13).shape(capacity);
 }
-
-const puff = (radius: number, capacity: number): CrowdShape =>
-  new Model()
-    .part(matte, (m) => {
-      lump(m, [0, 0, 0], [radius, radius * 0.75, radius], 1);
-      lump(
-        m,
-        [-radius * 0.7, radius * 0.25, radius * 0.35],
-        [radius * 0.7, radius * 0.55, radius * 0.7],
-        5,
-      );
-    })
-    .shape(capacity, false, "leaf");
 
 function balloon(): CrowdShape {
   const profile: readonly (readonly [number, number])[] = [
@@ -139,8 +124,6 @@ export function shapes(lean: boolean): CrowdShape[] {
     scaled(wake(), 0.22, 96),
     sheep(Math.round(2000 * n)),
     cow(Math.round(900 * n)),
-    puff(0.75, Math.round(5000 * n)),
-    puff(2.2, Math.round(2400 * n)),
     balloon(),
     flag(),
   ];
@@ -174,14 +157,6 @@ export const THINGS: readonly CrowdThing[] = [
     [0.14, 0.12, 0.11],
     [0.45, 0.33, 0.21],
   ]),
-  one(Kind.puff, 1600, [
-    [0.56, 0.57, 0.58],
-    [0.48, 0.49, 0.51],
-  ]),
-  one(Kind.billow, 4000, [
-    [0.56, 0.57, 0.58],
-    [0.48, 0.49, 0.51],
-  ]),
   one(Kind.balloon, 9000, [
     [0.75, 0.08, 0.06],
     [0.95, 0.62, 0.05],
@@ -208,7 +183,4 @@ export const LANES: readonly CrowdLane[] = [
   lane(2.5, 290, 1, Kind.sail),
   // The wake runs under its boat: the same speed, gap and share of places.
   lane(2.5, 290, 1, Kind.wake),
-  lane(1.6, 1.3, 0.55, Kind.puff),
-  lane(2.2, 4.2, 0.9, Kind.billow),
-  lane(0.7, 3.5, 0.85, Kind.puff),
 ];

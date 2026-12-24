@@ -3,8 +3,8 @@ import { Area } from "@vektor/newyork";
 import { Building, ITEMS, PLAY, PLOT, Road, WORLD, Zone } from "@vektor/wayleave-wasm";
 
 /** Order of `Kind` and `Lane` of wildShapes.ts, which a test cannot load with its meshes. */
-const KIND = { bird: 0, sail: 1, sheep: 3, cow: 4, balloon: 7, flag: 8 };
-const LANE = { sail: 0, wake: 1, smoke: 2, billow: 3, steam: 4 };
+const KIND = { bird: 0, sail: 1, sheep: 3, cow: 4, balloon: 5, flag: 6 };
+const LANE = { sail: 0, wake: 1 };
 const GAP = [290, 290, 1.7, 4.2, 3.5];
 
 export interface Ground {
@@ -256,38 +256,33 @@ const spot = (h: House, u: number, v: number, y: number): [number, number, numbe
   h.z + h.bx * u + h.bz * v,
 ];
 
-const drift = (from: readonly number[], length: number, rise: number): [number, number, number] => [
-  from[0]! + WIND[0] * length,
-  from[1]! + rise,
-  from[2]! + WIND[1] * length,
-];
-
-/** The smoke of industry, by its workers. Roofs as city/tile.ts has them. */
-export function works(list: readonly House[]): Records {
-  const out = collector();
+/** The chimneys of industry with their workers, as `smoke.ts` wants them. Roofs as city/tile.ts has them. */
+export function works(list: readonly House[]): number[] {
+  const out: number[] = [];
   for (const h of list) {
     if (h.zone !== Zone.industry || h.item || !h.workers) continue;
-    const from = spot(h, h.wide / 4, h.deep * 0.05, h.y + 5 * h.floors + 4);
     const strong = Math.min(1, h.workers / 30);
-    const mid = drift(from, 9, 12);
-    out.lane(LANE.smoke, from, mid);
-    out.lane(LANE.billow, mid, drift(mid, 20 + 45 * strong, 14 + 14 * strong));
+    out.push(
+      ...spot(h, h.wide / 4, h.deep * 0.05, h.y + 5 * h.floors + 4),
+      3 + 5 * strong,
+      2.6,
+      1800,
+    );
   }
-  return out.done();
+  return out;
 }
 
 /** Chimneys of the houses that somebody lives in. */
-export function chimneys(list: readonly House[], lean: boolean): Records {
-  const out = collector();
+export function chimneys(list: readonly House[], lean: boolean): number[] {
+  const out: number[] = [];
   for (const h of list) {
     if (h.zone !== Zone.houses || h.item || !h.people) continue;
     if (hash(h.seed, 3) >= (lean ? 0.25 : 0.7)) continue;
     const d = 4.2 + (((h.seed * 3 * 40503) >>> 7) % 100) / 60;
     // Out of the middle of the ridge: which end has the chimney is the engine's secret.
-    const from = spot(h, 0, -h.deep / 2 + 5 + d, h.y + 3.2 * h.floors + 3.8);
-    out.lane(LANE.smoke, from, drift(from, 8, 7));
+    out.push(...spot(h, 0, -h.deep / 2 + 5 + d, h.y + 3.2 * h.floors + 3.8), 1.2, 1.1, 500);
   }
-  return out.done();
+  return out;
 }
 
 const SCHOOL = ITEMS.indexOf("primary-school") + 1;
@@ -348,14 +343,12 @@ export function flocks(
 export interface Boats {
   sailing: Records;
   moored: Records;
-  steam: Records;
 }
 
-/** Boats that go down one side of the water and up the other, those at the bank, and where steam rises. */
-export function boats(rivers: readonly Reach[][], lean: boolean): Boats {
+/** Boats that go down one side of the water and up the other, and those at the bank. */
+export function boats(rivers: readonly Reach[][]): Boats {
   const sailing = collector();
   const moored = collector();
-  const steam = collector();
   for (const chain of rivers) {
     for (const way of [1, -1]) {
       const line = way === 1 ? chain : chain.toReversed();
@@ -377,14 +370,9 @@ export function boats(rivers: readonly Reach[][], lean: boolean): Boats {
           moored.stand(KIND.sail, p.x + side * (p.half - 9), 0, z, hash(i, k, 15), Math.PI / 2);
         }
       }
-      for (let k = 0; k < (lean ? 3 : 6); k++) {
-        const x = p.x + (hash(i, k, 16) - 0.5) * 1.6 * p.half;
-        const from = [x, 0.5, p.z + (hash(i, k, 17) - 0.5) * ROW];
-        steam.lane(LANE.steam, from, drift(from, 7, 6));
-      }
     });
   }
-  return { sailing: sailing.done(), moored: moored.done(), steam: steam.done() };
+  return { sailing: sailing.done(), moored: moored.done() };
 }
 
 /** Balloons that drift in wide rounds. */

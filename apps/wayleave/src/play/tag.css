@@ -65,3 +65,46 @@
 [data-photo] :is(#hud, #tag) {
   display: none;
 }
+#photo {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  max-width: calc(100vw - 24px);
+  padding: 8px 14px;
+  color: #f2f6f7;
+  font:
+    14px/1.2 system-ui,
+    sans-serif;
+  background: rgb(14 22 28 / 82%);
+  border-radius: 10px;
+  transform: translateX(-50%);
+}
+#photo[hidden] {
+  display: none;
+}
+#photo label {
+  display: grid;
+  gap: 2px;
+}
+#photo input {
+  width: min(130px, 14vw);
+  height: 28px;
+  accent-color: #ffd45e;
+}
+#photo button {
+  min-height: 44px;
+  padding: 0 14px;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  background: #33424d;
+  border: 0;
+  border-radius: 8px;
+}
+#photo :focus-visible {
+  outline: 3px solid #ffd45e;
+  outline-offset: 2px;
+}

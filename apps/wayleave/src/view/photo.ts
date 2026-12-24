@@ -1,16 +1,11 @@
 /**
  * Photo mode: only the picture, with lens, hour and a tilted lens that makes the town a model of itself. P opens and closes it;
- * while it is open [ and ] change the lens, comma and full stop the hour, T tilts.
+ * a bar has all of it for
+ * fingers, too. While it is open [ and ] change the lens, comma and full stop the hour, T tilts.
  */
 import type { Setup } from "../game";
 import type { CityCamera } from "./camera";
 import type { Sky } from "./sky";
-
-/** What engines with a lens have (docs/plan/football). */
-interface Lens {
-  focus: number;
-  aperture: number;
-}
 
 export interface Photo {
   open: boolean;
@@ -18,25 +13,64 @@ export interface Photo {
   degrees: number;
   /** 0..24, null as the game has it. */
   hour: number | null;
-  /** 0..1. Does nothing in an engine without `lens`. */
+  /** 0..1 */
   tilt: number;
+  /** Once a frame: what the camera looks at stays sharp while it moves. */
+  update(): void;
+  /** Keeps the picture; the display sets it. */
+  save(): void;
 }
 
 const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 export function createPhoto({ engine }: Setup, camera: CityCamera, sky: Sky): Photo {
-  const lens = (engine as { lens?: Lens }).lens;
+  const { lens } = engine;
   const state = { open: false, degrees: 42, hour: null as number | null, tilt: 0 };
   const apply = (): void => {
     document.documentElement.toggleAttribute("data-photo", state.open);
     camera.lens(state.open ? state.degrees : null);
     sky.hold(state.open ? state.hour : null);
-    if (!lens) return;
+    bar.hidden = !state.open;
+    lensAt.value = String(state.degrees);
+    hourAt.value = String(state.hour ?? sky.hour);
+    tiltAt.value = String(state.tilt);
+    focus();
+  };
+  const focus = (): void => {
     lens.focus = camera.distance;
     // So wide for its distance as the lens of a camera over a model would be.
     lens.aperture = state.open ? state.tilt * camera.distance * 0.06 : 0;
   };
+  const bar = document.createElement("div");
+  bar.id = "photo";
+  bar.hidden = true;
+  const slider = (name: string, max: number, min: number, set: (v: number) => void) => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    Object.assign(input, { type: "range", min, max, step: "any" });
+    input.addEventListener("input", () => set(Number(input.value)));
+    label.append(name, input);
+    bar.append(label);
+    return input;
+  };
+  const button = (name: string, act: () => void): void => {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.textContent = name;
+    node.addEventListener("click", act);
+    bar.append(node);
+  };
+  const lensAt = slider("Lens", 75, 12, (v) => (photo.degrees = v));
+  const hourAt = slider("Hour", 23.9, 0, (v) => (photo.hour = v));
+  const tiltAt = slider("Miniature", 1, 0, (v) => (photo.tilt = v));
+  button("Save picture", () => photo.save());
+  button("Done", () => (photo.open = false));
+  document.body.append(bar);
   const photo: Photo = {
+    save() {},
+    update() {
+      if (state.open) focus();
+    },
     get open() {
       return state.open;
     },
@@ -69,8 +103,14 @@ export function createPhoto({ engine }: Setup, camera: CityCamera, sky: Sky): Ph
   addEventListener(
     "keydown",
     (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
-      if (e.code === "KeyP") photo.open = !photo.open;
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        (e.target instanceof HTMLInputElement && e.target.type !== "range")
+      )
+        return;
+      if (e.code === "KeyP" && !document.querySelector("dialog[open]")) photo.open = !photo.open;
       if (!photo.open) return;
       if (e.code === "Escape") photo.open = false;
       else if (e.code === "BracketLeft") photo.degrees /= 1.12;

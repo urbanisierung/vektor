@@ -84,6 +84,7 @@ export interface Actions {
   toFile(): void;
   fromFile(file: File): void;
   screenshot(): void;
+  photo(): void;
   settings(next: Settings): void;
   pick(tool: Tool): void;
   ways(next: Partial<Ways>): void;

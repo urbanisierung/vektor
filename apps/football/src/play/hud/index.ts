@@ -31,6 +31,7 @@ import {
   teachText,
 } from "./logic";
 import { createRadar } from "./radar";
+import { drills } from "../menu/logic";
 import "./hud.css";
 
 const DRILLS = ["", "Passing", "Shooting", "Crossing", "Defending", "Free kicks", "Penalties"];
@@ -176,6 +177,7 @@ export function createHud(
   let teachLeft = 0;
   let teachNow = 0;
   let hadBall = false;
+  let drilled = 0;
   let radarAt = -1;
   let clockKey = "";
   let kicksKey = -1;
@@ -346,6 +348,9 @@ export function createHud(
         }
         if (teachNow) text ??= teachText(teachNow, input.device, settings);
       }
+      // A drill says how it is played: at the start, and again every forty seconds.
+      if (drill && phase === Phase.play && (drilled += dt) % 40 < 9)
+        text ??= drills(input.device, settings)[drill - 1]![1];
       show(hint, !!text);
       if (text) say(hint, text);
     },

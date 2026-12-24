@@ -51,8 +51,8 @@ export async function create(setup: Setup): Promise<GameParts> {
     const hands = createHands(setup, camera);
     hands.model = civic.ghost;
     hands.cars = traffic.cars;
-    createPhoto(setup, camera, sky);
-    parts.push(hands, createHud(setup, hands, camera));
+    const photo = createPhoto(setup, camera, sky);
+    parts.push(hands, photo, createHud(setup, hands, camera, photo));
     // For scripts/play.mjs, which has to find places of the world on the screen.
     if (params.has("probe")) Object.assign(globalThis, { probe: { city, camera, hands, engine } });
     session.paused = false;

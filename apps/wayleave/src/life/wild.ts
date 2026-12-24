@@ -1,10 +1,11 @@
-/** Life without a purpose: birds, boats, sheep and cows, smoke and steam, flags, balloons. */
+/** Life without a purpose: birds, boats, sheep and cows, smoke, flags, balloons. */
 import { type CrowdPatch, isLean } from "@vektor/engine";
 import { CHUNKS, COVER_SIDE } from "@vektor/wayleave-wasm";
 import type { Setup } from "../game";
 import type { Sky } from "../view/sky";
 import type { Living } from "./part";
 import * as place from "./wildPlace";
+import { createSmoke } from "./smoke";
 import { LANES, shapes, THINGS } from "./wildShapes";
 
 /** Seconds between looks at what has been built, and between readings of who lives and works there. */
@@ -23,18 +24,20 @@ export function createWild({ engine, city }: Setup, sky: Sky): Living {
   const add = ({ data, min, max }: place.Records): CrowdPatch | null =>
     data.length ? crowd.add(data, min, max) : null;
 
-  const water = place.boats(rivers, lean);
+  const water = place.boats(rivers);
   const sailing = add(water.sailing);
   const moored = add(water.moored);
-  const steam = add(water.steam);
   const balloons = add(place.balloons(-1200, -200, lean));
 
   // What follows the city.
   let herds: CrowdPatch | null = null;
   let birds: CrowdPatch | null = null;
-  let works: CrowdPatch | null = null;
-  let chimneys: CrowdPatch | null = null;
   let flags: CrowdPatch | null = null;
+  const smoke = createSmoke(engine, lean);
+  let works = new Float32Array();
+  /** With the houses that are heated. */
+  let all = works;
+  let heated = false;
   let seen = -1;
   let since = 0;
   let age = 0;
@@ -53,11 +56,12 @@ export function createWild({ engine, city }: Setup, sky: Sky): Living {
       place.houses(list, words, floats);
     }
     const taken = place.built(list, city.roads().words);
-    for (const patch of [herds, birds, works, chimneys, flags]) patch?.remove();
+    for (const patch of [herds, birds, flags]) patch?.remove();
     herds = add(place.herds(ground, taken, lean));
     birds = add(place.flocks(ground, list, rivers, lean));
-    works = add(place.works(list));
-    chimneys = add(place.chimneys(list, lean));
+    const industry = place.works(list);
+    works = new Float32Array(industry);
+    all = new Float32Array([...industry, ...place.chimneys(list, lean)]);
     flags = add(place.flags(list));
   };
 
@@ -71,12 +75,9 @@ export function createWild({ engine, city }: Setup, sky: Sky): Living {
     show(sailing, light && !foul && season !== "winter");
     show(moored, !light || foul || season === "winter");
     // From November to the middle of April.
-    show(chimneys, yearDay >= 210 || yearDay < 20);
-    const cold = season === "autumn" || season === "winter";
-    show(steam, cold && hour > 4 && hour < 11 && !foul);
+    heated = yearDay >= 210 || yearDay < 20;
     const calm = kind === "clear" || kind === "scattered";
     show(balloons, season === "summer" && hour > 4.5 && hour < 10 && calm);
-    show(works, true);
     show(flags, true);
     crowd.night = sky.lamps;
   };
@@ -90,6 +91,7 @@ export function createWild({ engine, city }: Setup, sky: Sky): Living {
         if (newest() !== seen || age > AGAIN) build();
       }
       weather();
+      smoke.update(dt, heated ? all : works);
     },
     async settle() {
       city.refresh();
