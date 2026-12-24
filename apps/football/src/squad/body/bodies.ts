@@ -13,8 +13,8 @@ import type { Person } from "./person";
 const DETAIL = { skin: 0.09, knit: 0.06, strand: 0.05, grime: 0.6, crumple: 0.5 };
 /** Up to these many metres, seen through a lens of 60 degrees, a level is used. */
 const NEAR = { full: [14, 34], lean: [0, 16] } as const;
-/** So many may be shown at the finest level; beyond that only who is within half its distance. */
-const FINEST = 10;
+/** So many may be shown finer than coarse on a phone, or at the finest level elsewhere; beyond that only who is within half the distance. */
+const FINE = 10;
 const LENS = Math.tan(1.05 / 2);
 
 /** For the lab: these people, these levels. */
@@ -123,9 +123,10 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
     // A level stays a little beyond its limit, so that nobody flickers between two.
     const reach = (level: number, metres: number): number => metres * (s.now >= level ? 1.12 : 1);
     let fine = 0;
-    for (const o of shown) if (o !== s && o.now === 2) fine++;
-    const first = near[0] * (fine < FINEST ? 1 : 0.5);
-    let want = away < reach(2, first) ? 2 : away < reach(1, near[1]) ? 1 : 0;
+    for (const o of shown) if (o !== s && o.now >= (lean ? 1 : 2)) fine++;
+    const crowd = fine < FINE ? 1 : 0.5;
+    const middle = near[1] * (lean ? crowd : 1);
+    let want = away < reach(2, near[0] * crowd) ? 2 : away < reach(1, middle) ? 1 : 0;
     if (only) return only.levels.at(-1)!;
     while (want > 0 && !s.levels[want]) want--;
     return s.levels[want] ? want : -1;
