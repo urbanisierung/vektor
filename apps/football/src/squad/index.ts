@@ -47,8 +47,8 @@ export function createSquad(stage: Stage): Part {
   const ball = createBall(stage);
   const root = new Float32Array(3);
   return {
-    update(dt) {
-      const { floats, words } = seen;
+    update() {
+      const { floats, words, dt } = seen;
       ball.update();
       for (let i = 0; i < PLAYERS; i++) {
         const body = bodies[i]!;
