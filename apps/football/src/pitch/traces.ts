@@ -162,7 +162,7 @@ export function createTraces(
         turf.mark(TurfMark.press, px, pz, x, z, 0.35, 1);
         turf.mark(TurfMark.sweep, px, pz, x, z, 0.35, 1);
       }
-      spray(x, z, vx, vz, 160 * dt, true);
+      spray(x, z, vx, vz, 45 * dt, true);
       return;
     }
     if (!landed) return;
@@ -205,7 +205,7 @@ export function createTraces(
       turf.mark(TurfMark.press, px, pz, x, z, 0.05, 0.4);
       if (damp) turf.mark(TurfMark.sweep, px, pz, x, z, 0.06, Math.min(1, 0.4 + snowed));
     }
-    if (speed > 6) spray(x, z, vx, vz, (40 * dt * speed) / 10, false);
+    if (speed > 6) spray(x, z, vx, vz, dt * speed, false);
     if (ballHigh && fall < -4) {
       if (marking) turf.mark(TurfMark.press, x, z, x, z, 0.12, 1);
       spray(x, z, vx, vz, 14, true);

@@ -68,7 +68,7 @@ fn surface(in: Varying) -> Surface {
   var base = look.color * tufts * mix(vec3f(1.0), near.albedo.rgb * 1.75, mix(0.6, 1.0, near_seen));
   base *= sheen(look.lean, from_eye);
   // Between standing blades one looks down to their feet.
-  base *= 1.0 - 0.42 * blades_at(in.world) * natural * (1.0 - look.pressed);
+  base *= 1.0 - 0.36 * blades_at(in.world) * natural * (1.0 - look.pressed);
   let grain = near.albedo.a;
   let coarse = far.albedo.a;
 

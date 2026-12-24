@@ -11,9 +11,9 @@ export interface BladePlan {
 export const BLADES: Record<Tier, BladePlan | null> = {
   phone: null,
   low: null,
-  medium: { most: 1800, full: 1.6, reach: 13 },
-  high: { most: 3600, full: 2, reach: 25 },
-  ultra: { most: 5000, full: 2.4, reach: 30 },
+  medium: { most: 4200, full: 0.9, reach: 13 },
+  high: { most: 7800, full: 1.1, reach: 25 },
+  ultra: { most: 9300, full: 1.5, reach: 30 },
 };
 /** Fewer with the distance to this power; they are wider for it. */
 export const THINNING = 1.6;

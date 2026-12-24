@@ -44,7 +44,7 @@ describe("blades of the pitch", () => {
         const t = tiles[LEVEL_AT[l]! + i]!;
         const [x, z] = [(t << 16) >> 16, (t | 0) >> 16];
         expect(x).toBeLessThan(52);
-        expect(x).toBeGreaterThanOrEqual(19);
+        expect(x).toBeGreaterThanOrEqual(49 - ends[LEVELS - 1]! * zoomOf(0.8));
         expect(z).toBeLessThan(37);
       }
   });

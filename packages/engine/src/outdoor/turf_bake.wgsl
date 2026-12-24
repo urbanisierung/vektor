@@ -66,7 +66,7 @@ fn fs_grow(in: Cover) -> @location(0) vec4f {
   let own = hash2(vec2i(cell) + vec2i(i32(turf.seed * 999.0)));
   let middle = (cell + 0.3 + 0.4 * vec2f(hash2(vec2i(cell) + 3), hash2(vec2i(cell) + 9))) * 1.7;
   let size = 0.1 + 0.32 * hash2(vec2i(cell) + 21);
-  let plug = step(1.0 - 0.3 * min(use_of, 1.0) - 0.0025 * turf.wear, own)
+  let plug = step(1.0 - 0.3 * clamp(use_of - 0.3, 0.0, 0.7) - 0.0012 * turf.wear, own)
     * (1.0 - smoothstep(size * 0.75, size, length(p - middle) + 0.6 * (fine - 0.5) + 0.3 * (cloud(p * 5.0, 3) - 0.5)));
   let growth = saturate(0.5 + 0.55 * (cloud(p * 0.55, 4) - 0.5) + 0.75 * (wide - 0.5) - 0.32 * min(use_of, 1.0));
   let hue = saturate(0.5 + 1.1 * (cloud(p * 0.045 + 40.0, 2) - 0.5) + 0.6 * (cloud(p * 0.9 + 80.0, 3) - 0.5) + 0.25 * min(use_of, 1.0));

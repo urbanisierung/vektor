@@ -49,15 +49,15 @@ fn blade_at(vertex: u32, instance: u32) -> Varying {
   // Tufts: neighbours share a height.
   let tuft = hash2(vec2i(floor(p / 0.06)) + 7);
   let torn = smoothstep(0.3, 0.6, look.torn + 0.3 * (a.w - 0.5));
-  let height = 0.025 * look.tall * (0.6 + 0.4 * tuft + 0.45 * a.x) * grow * (1.0 - 0.85 * torn);
-  let width = 0.0038 * (0.75 + 0.5 * a.y) * max(1.0, pow(far / turf.full, 1.0));
+  let height = 0.029 * look.tall * (0.6 + 0.4 * tuft + 0.45 * a.x) * grow * (1.0 - 0.85 * torn);
+  let width = 0.0042 * (0.7 + 0.6 * a.y) * max(1.0, pow(far / turf.full, 0.7));
 
   let t = f32(v / 2u) / f32((CORNERS - 1u) / 2u);
   let across = select(select(-1.0, 1.0, (v & 1u) == 1u), 0.0, v == CORNERS - 1u);
   let turned = 6.2832 * b.x;
   let own = vec2f(cos(turned), sin(turned));
   // Laid by the mower, each a little its own way, flat where it was trodden on.
-  let bow = own * (0.35 + 0.5 * b.y) + look.lean * 0.75 + own.yx * look.pressed * 1.6;
+  let bow = own * (0.45 + 0.75 * b.y) + look.lean * 0.75 + own.yx * look.pressed * 1.6;
   let over = bow * height * (0.35 + 0.65 * t) * t;
   let rise = height * t * (1.0 - 0.28 * min(dot(bow, bow), 1.6) * t);
   let middle = vec3f(p.x + over.x, rise, p.y + over.y);
@@ -78,11 +78,11 @@ fn blade_at(vertex: u32, instance: u32) -> Varying {
   out.object = vec3f(across, t, d);
 
   let from_eye = normalize(-to_eye);
-  var color = look.color * (0.72 + 0.56 * a.z);
+  var color = look.color * (0.7 + 0.36 * a.z);
   // Fresh green, some gone yellow at the tip, cut straight by the mower.
   color *= mix(vec3f(0.9, 1.0, 1.0), vec3f(1.25, 1.08, 0.8), b.z);
   color = mix(color, vec3f(0.22, 0.19, 0.07), step(0.9, b.w) * 0.6 * smoothstep(0.5, 1.0, t));
-  color *= mix(0.5, 1.28, smoothstep(0.0, 0.85, t)) * mix(sheen(look.lean, from_eye), 1.0, 0.35);
+  color *= mix(0.5, 1.12, smoothstep(0.0, 0.8, t)) * mix(sheen(look.lean, from_eye), 1.0, 0.35);
   // Paint is sprayed from above: tips take most of it.
   color = mix(color, CHALK, look.paint * smoothstep(0.1, 0.55, t + 0.35 * (a.w - 0.5)));
   color = mix(color, SOIL * 1.3, torn * 0.7);
