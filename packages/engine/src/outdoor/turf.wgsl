@@ -177,6 +177,10 @@ const SNOW = vec3f(0.8, 0.84, 0.9);
 fn sheen(lean: vec2f, from_eye: vec3f) -> f32 {
   return 1.0 + 0.17 * dot(lean, from_eye.xz) * (1.0 - 0.35 * abs(from_eye.y));
 }
+// What is left of a mirror image over grass for an eye that looks along it: 0.15 flat, 1 from the gantry upwards.
+fn low_down(from_eye: vec3f) -> f32 {
+  return mix(0.15, 1.0, smoothstep(0.06, 0.45, abs(from_eye.y)));
+}
 // How thick real blades stand here: 1 at the camera, 0 where the picture on the ground is all there is.
 fn blades_at(world: vec3f) -> f32 {
   if turf.reach <= 0.0 {

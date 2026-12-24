@@ -143,6 +143,10 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   }
   let ambient = environment_irradiance(in.world, n);
   var around = environment_radiance(in.world, r, s.roughness);
+  if floods.on != 0u && in.world.y < 0.3 && geo.y > 0.9 {
+    // Low over the pitch one sees stands, not the bright rim of the sky.
+    around *= mix(0.12, 1.0, smoothstep(0.1, 0.5, r.y));
+  }
   if !coated {
     around = reflected.rgb + around * (1.0 - reflected.a);
   }
