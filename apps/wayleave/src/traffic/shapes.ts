@@ -45,6 +45,7 @@ export const Shape = {
   walkerFar: 23,
   coach: 24,
   lamp: 25,
+  shelter: 26,
 } as const;
 
 const glass = paint(0x121a24, 20, 170);
@@ -1578,6 +1579,24 @@ function lamp(): CrowdShape {
     .shape(60000, false, "lamp");
 }
 
+/** A stop: a glass shelter with a bench, and the sign at the front. The road lies towards -z. */
+function shelter(): CrowdShape {
+  return new Model()
+    .part(dark, (m) => {
+      for (const x of [-2, 2]) for (const z of [-0.55, 0.62]) m.box([x, 1.2, z], [0.04, 1.2, 0.04]);
+      m.box([0, 2.44, 0], [2.25, 0.06, 0.85]);
+      m.box([3.1, 1.35, -0.7], [0.035, 1.35, 0.035]);
+    })
+    .part(paint(0x9fb4bb, 30, 60), (m) => {
+      m.box([0, 1.25, 0.64], [1.94, 0.95, 0.012]);
+      m.box([-2, 1.25, 0.03], [0.012, 0.95, 0.52]);
+    })
+    .part(paint(0x8a6a45, 190), (m) => m.box([0, 0.46, 0.36], [1.5, 0.035, 0.19]))
+    .part(body, (m) => m.box([3.1, 2.55, -0.7], [0.03, 0.28, 0.28]))
+    .part(sign, (m) => m.box([1.4, 2.2, -0.6], [0.45, 0.11, 0.03]))
+    .shape(400);
+}
+
 const MAKERS: Record<keyof typeof Shape, () => CrowdShape> = {
   hatch,
   estate,
@@ -1605,6 +1624,7 @@ const MAKERS: Record<keyof typeof Shape, () => CrowdShape> = {
   walkerFar,
   coach,
   lamp,
+  shelter,
 };
 
 export function buildShapes(): CrowdShape[] {

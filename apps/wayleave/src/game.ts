@@ -8,6 +8,7 @@ import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
 import { createCamera } from "./view/camera";
 import { createSky } from "./view/sky";
+import { createTraffic } from "./traffic";
 
 export interface Setup {
   engine: Engine;
@@ -29,7 +30,8 @@ export async function create(setup: Setup): Promise<GameParts> {
   const land = createLand(setup);
   const town = createTown(setup);
   const life = createLife(setup, sky);
-  const parts: Part[] = [sky, camera, land, town, life];
+  const traffic = createTraffic(setup, sky);
+  const parts: Part[] = [sky, camera, land, town, life, traffic];
   if (!still) {
     const hands = createHands(setup, camera);
     parts.push(hands, createHud(setup, hands, camera));
@@ -40,6 +42,7 @@ export async function create(setup: Setup): Promise<GameParts> {
     async settle() {
       await town.settle();
       await life.settle();
+      await traffic.settle();
     },
     update({ dt, time }) {
       engine.lights.count = 0;

@@ -31,6 +31,7 @@ const WANTED: readonly (readonly [keyof typeof Shape, number, number, Range, Ran
   ["walkerFar", 20, 12000, [0.2, 0.5], [1.65, 1.8], [0.4, 0.6]],
   ["coach", 700, 200, [17.8, 18.2], [3.6, 4.3], [2.6, 3]],
   ["lamp", 2, 60000, [2, 2], [2, 2], [0, 0]],
+  ["shelter", 200, 400, [4.5, 5.6], [2.4, 2.9], [1.5, 1.9]],
 ];
 
 const shapes = buildShapes();
@@ -73,7 +74,8 @@ describe("traffic shapes", () => {
     }
     expect(lo[1]!).toBeGreaterThanOrEqual(-1e-4);
     expect(lo[1]!).toBeLessThanOrEqual(0.05);
-    expect(Math.abs(lo[0]! + hi[0]!) / 2).toBeLessThan(0.2);
+    // The shelter's sign stands beside it.
+    expect(Math.abs(lo[0]! + hi[0]!) / 2).toBeLessThan(name === "shelter" ? 0.6 : 0.2);
     expect(Math.abs(lo[2]! + hi[2]!) / 2).toBeLessThan(0.1);
 
     let good = 0;
