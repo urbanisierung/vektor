@@ -1,71 +1,79 @@
-import { CueKind, Match, Now, Phase } from "@vektor/football-wasm";
+import { CueKind, Phase } from "@vektor/football-wasm";
 import { CUE_STRIDE, Cue, MAX_CUES } from "@vektor/shell";
 import { describe, expect, it } from "vite-plus/test";
+import { SONGS, type Stir } from "../mood";
+import { CHANTS, chantScore } from "./crowd";
 import { createHearing, hear, place, WHISTLES } from "./heard";
 
-const floats = new Float32Array(20);
-const words = new Uint32Array(32);
-words[Now.owner] = 255;
-words[Now.phase] = Phase.play;
 const cues = new Float32Array(MAX_CUES * CUE_STRIDE);
-const cue = (kind: number, seat: number, x: number, vx: number, strength: number): number => {
+const cue = (kind: number, strength: number): number => {
   cues.fill(0);
   cues[Cue.kind] = kind;
-  cues[Cue.seat] = seat;
-  cues[Cue.pos] = x;
-  cues[Cue.dir] = vx;
   cues[Cue.strength] = strength;
   return 1;
 };
-const run = (h: ReturnType<typeof createHearing>, seconds: number): void => {
-  for (let t = 0; t < seconds; t += 0.1) hear(h, floats, words, cues, 0, 0.1);
-};
+const stir = (kind: Stir["kind"], camp: number, since: number): Stir => ({
+  kind,
+  camp,
+  since,
+  x: 0,
+  z: 0,
+  strength: 1,
+});
 
 describe("hear", () => {
-  it("tension rises for the team whose ball is near the other goal, then falls", () => {
+  it("a goal in the mood is heard once", () => {
     const h = createHearing();
-    floats[Match.pos] = 45;
-    words[Now.owner] = 9;
-    run(h, 3);
-    expect(h.tension[0]).toBeGreaterThan(0.7);
-    expect(h.tension[1]).toBeLessThan(0.1);
-    floats[Match.pos] = 0;
-    run(h, 10);
-    expect(h.tension[0]).toBeLessThan(0.1);
-    words[Now.owner] = 255;
-  });
-
-  it("a goal is joy for who attacks that end, also in the second half", () => {
-    const h = createHearing();
-    words[Now.half] = 1;
-    hear(h, floats, words, cues, cue(CueKind.phase, 0, 53, 0, Phase.goal), 0.02);
+    hear(h, stir("goal", 1, 0), cues, 0);
     expect(h.goal).toBe(1);
-    expect(h.joy[1]).toBeGreaterThan(0.9);
-    expect(h.joy[0]).toBeLessThan(-0.5);
-    hear(h, floats, words, cues, 0, 0.02);
+    hear(h, stir("goal", 1, 0.1), cues, 0);
     expect(h.goal).toBe(-1);
-    words[Now.half] = 0;
+    hear(h, stir("goal", 1, 0), cues, 0);
+    expect(h.goal).toBe(1);
   });
 
-  it("a saved shot and the post are near misses", () => {
+  it("a save or a near miss is a groan of the camp that attacked", () => {
     const h = createHearing();
-    hear(h, floats, words, cues, cue(CueKind.kick, 9, 35, 25, 25), 0.02);
-    expect(h.miss).toBe(-1);
-    hear(h, floats, words, cues, cue(CueKind.save, 11, 51, -3, 3), 0.02);
+    hear(h, stir("save", 1, 0), cues, 0);
     expect(h.miss).toBe(0);
-    hear(h, floats, words, cues, cue(CueKind.frame, 0, -52.5, -20, 20), 0.02);
+    hear(h, stir("near", 0, 0), cues, 0);
     expect(h.miss).toBe(1);
   });
 
-  it("a soft pass at the keeper is not one, and the whistle follows the phase", () => {
+  it("an old stir is not news", () => {
     const h = createHearing();
-    hear(h, floats, words, cues, cue(CueKind.kick, 9, 35, 9, 9), 0.02);
-    hear(h, floats, words, cues, cue(CueKind.save, 11, 51, 0, 0), 0.02);
-    expect(h.miss).toBe(-1);
-    hear(h, floats, words, cues, cue(CueKind.phase, 0, 0, 0, Phase.fullTime), 0.02);
+    hear(h, stir("goal", 0, 40), cues, 0);
+    expect(h.goal).toBe(-1);
+  });
+
+  it("whistles with the phase, until the match blows its own", () => {
+    const h = createHearing();
+    const quiet = stir("none", 2, 99);
+    hear(h, quiet, cues, cue(CueKind.phase, Phase.fullTime));
     expect(h.whistle).toBe(Phase.fullTime);
+    expect(h.interval).toBe(true);
+    hear(h, quiet, cues, cue(CueKind.whistle, 1));
+    expect(h.whistle).toBe(Phase.freeKick);
+    hear(h, quiet, cues, cue(CueKind.phase, Phase.fullTime));
+    expect(h.whistle).toBe(-1);
+    expect(h.interval).toBe(true);
     expect(WHISTLES[Phase.fullTime]!.length).toBeGreaterThan(WHISTLES[Phase.freeKick]!.length);
     expect(WHISTLES[Phase.throwIn]).toBeUndefined();
+  });
+});
+
+describe("chants", () => {
+  it("are as long as the song the stands move to", () => {
+    expect(CHANTS.length).toBe(SONGS.length);
+    SONGS.forEach((song, i) => {
+      for (const club of ["lanterns", "spree"])
+        expect(chantScore(i, club).reduce((sum, [, b]) => sum + b, 0)).toBeCloseTo(song.beats);
+    });
+  });
+
+  it("differ in melody from club to club", () => {
+    expect(chantScore(0, "lanterns")).not.toEqual(chantScore(0, "spree"));
+    expect(chantScore(0, "spree")).toEqual(chantScore(0, "spree"));
   });
 });
 

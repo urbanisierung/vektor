@@ -2,10 +2,17 @@
  * The mix: looped crowd, chants and music, one-shots, the bowl's echo and the limiter. Works on any
  * `BaseAudioContext`, live or offline, and only ever schedules at the times it is given.
  */
-import { CueKind, Phase } from "@vektor/football-wasm";
+import { CueKind } from "@vektor/football-wasm";
+import { type Chant, SONGS } from "../mood";
 import type { BufferName, Made } from "./bank";
-import { bowl, CHANTS, type SoundName } from "./crowd";
-import { type Heard, WHISTLES } from "./heard";
+import { bowl, type SoundName } from "./crowd";
+import { WHISTLES } from "./heard";
+
+/** Of `Mood`: per camp, home and away. */
+export interface Feeling {
+  readonly tension: ArrayLike<number>;
+  readonly joy: ArrayLike<number>;
+}
 
 export interface Volumes {
   master: number;
@@ -119,36 +126,59 @@ export function createGraph(ctx: BaseAudioContext) {
 
   reverb.buffer = store(bowl(ctx.sampleRate), ctx.sampleRate);
 
-  let chantNext = 6;
-  let chantTurn = 0;
-  let chanting: { amp: AudioParam; source: AudioBufferSourceNode } | null = null;
-  let chantEnd = 0;
+  interface Sung {
+    source: AudioBufferSourceNode;
+    amp: AudioParam;
+    song: number;
+    /** When beat 0 was, in the context's time. */
+    from: number;
+    loud: number;
+  }
+  const sung: (Sung | null)[] = [null, null];
   let callNext = 3;
   let jeerNext = 0;
   /** Deterministic enough, and no two runs of the same match need to match. */
   let seed = 1;
   const dice = (): number => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
 
-  function hush(at: number): void {
-    if (!chanting) return;
-    chanting.amp.setTargetAtTime(0, at, 0.15);
-    chanting.source.stop(at + 1);
-    chanting = null;
+  function hush(camp: number, at: number): void {
+    const s = sung[camp];
+    if (!s) return;
+    s.amp.setTargetAtTime(0, at, 0.3);
+    s.source.stop(at + 1.5);
+    sung[camp] = null;
   }
 
-  function chant(at: number, i: number, away: boolean, loud: number): number {
-    const name = `chant${i % CHANTS.length}` as SoundName;
-    const voice = play(name, at, 0, crowd, away ? 0.55 : -0.2, 1, true);
-    if (!voice) return 0;
-    const long = voice.source.buffer!.duration * 2;
-    // Picked up by a few, carried by all, dying away.
-    voice.amp.setValueAtTime(0, at);
-    voice.amp.linearRampToValueAtTime(loud, at + 3);
-    voice.amp.setValueAtTime(loud, at + long - 3);
-    voice.amp.linearRampToValueAtTime(0, at + long);
-    voice.source.stop(at + long + 0.1);
-    chanting = voice;
-    return long;
+  /** What a camp sings now, to the beat of the stands. */
+  function sing(camp: number, c: Chant, at: number): void {
+    const song = SONGS[c.song];
+    if (!song || c.share <= 0) return hush(camp, at);
+    const beat = 60 / song.bpm;
+    const from = at - c.beat * beat;
+    const loud = c.share * (camp ? 0.3 : 0.45);
+    let s = sung[camp];
+    // Another song, or the match has jumped or waited.
+    if (s && (s.song !== c.song || Math.abs(from - s.from) > 0.12)) hush(camp, at);
+    s = sung[camp] ?? null;
+    if (!s) {
+      const buffer = bank.get(`chant${camp}.${c.song}`);
+      if (!buffer) return;
+      // Not by `play`: it begins at the right place in the song.
+      const source = ctx.createBufferSource();
+      const amp = ctx.createGain();
+      const panner = ctx.createStereoPanner();
+      source.buffer = buffer;
+      source.loop = true;
+      amp.gain.value = 0;
+      panner.pan.value = camp ? 0.55 : -0.2;
+      source.connect(amp).connect(panner).connect(crowd);
+      source.start(at, (((c.beat % song.beats) + song.beats) % song.beats) * beat);
+      s = sung[camp] = { source, amp: amp.gain, song: c.song, from, loud: -1 };
+    }
+    if (Math.abs(s.loud - loud) > 0.02) {
+      s.loud = loud;
+      s.amp.setTargetAtTime(loud, at, 0.5);
+    }
   }
 
   return {
@@ -180,29 +210,25 @@ export function createGraph(ctx: BaseAudioContext) {
     rain(on: boolean): void {
       raining = on;
     },
-    /** Once per frame: follows the mood, starts chants. Allocates only when something starts. */
-    mood(h: Heard, at: number): void {
-      const tension = Math.max(h.tension[0], 0.8 * h.tension[1]);
-      const joy = Math.max(h.joy[0], 0.5 * h.joy[1], 0);
-      const gloom = Math.max(0, -h.joy[0]);
+    /** Once per frame: follows the mood. Allocates only when something starts. */
+    mood(h: Feeling, at: number): void {
+      const tension = Math.max(h.tension[0]!, 0.8 * h.tension[1]!);
+      const joy = Math.max(h.joy[0]!, 0.5 * h.joy[1]!, 0);
+      const gloom = Math.max(0, -h.joy[0]!);
       beds.murmur?.(0.34 + 0.1 * tension + 0.12 * joy - 0.12 * gloom, at);
       beds.excite?.(0.75 * tension ** 2 + 0.3 * joy, at);
       beds.rain?.(raining ? 0.22 : 0, at);
       beds.theme?.(0.6, at);
       colourDial(1800 + 6000 * Math.max(tension, joy), at);
-      if (chanting && at > chantEnd) chanting = null;
-      if (tension > 0.6) chantNext = Math.max(chantNext, at + 4);
-      if (!chanting && at >= chantNext) {
-        const away = dice() < 0.25 + 0.4 * Math.max(0, h.joy[1]);
-        // Each camp owns two tunes.
-        const long = chant(at + 0.1, (away ? 2 : 0) + (chantTurn++ % 2), away, away ? 0.22 : 0.42);
-        chantEnd = at + long;
-        if (long) chantNext = chantEnd + 8 + 18 * dice();
-      }
-      if (h.tension[1] > 0.45 && at >= jeerNext) {
+      if (h.tension[1]! > 0.45 && at >= jeerNext) {
         jeerNext = at + 9;
         play("jeer", at, 0.22, crowd);
       }
+    },
+    /** `Mood.chants`. */
+    chants(chants: readonly Chant[], at: number): void {
+      sing(0, chants[0]!, at);
+      sing(1, chants[1]!, at);
     },
     /** Now and then somebody on the pitch calls for the ball. */
     calls(at: number, loud: number, pan: number): void {
@@ -225,36 +251,37 @@ export function createGraph(ctx: BaseAudioContext) {
       else if (kind === CueKind.touch) play("boot", at, 0.14 * loud, effects, pan, vary);
       else if (kind === CueKind.tackle) play("scuff", at, 0.5 * loud, effects, pan, vary);
       else if (kind === CueKind.save) play("boot", at, 0.8 * loud, effects, pan, 0.6 * vary);
+      else if (kind === CueKind.block) play("bounce", at, 0.5 * loud, effects, pan, 1.3 * vary);
+      else if (kind === CueKind.bump || kind === CueKind.slide)
+        play("scuff", at, 0.35 * loud, effects, pan, vary);
+      else if (kind === CueKind.foul) play("jeer", at + 0.4, 0.1 + 0.2 * strength, crowd);
+      else if (kind === CueKind.card) play("jeer", at + 0.2, 0.3, crowd);
+      else if (kind === CueKind.offside) play("groan", at + 0.3, 0.2, crowd);
+      else if (kind === CueKind.substitute) play("applause", at, 0.25, crowd);
     },
     whistle(phase: number, at: number): void {
       WHISTLES[phase]?.forEach(([from], i) =>
         play(`whistle${phase * 8 + i}`, at + from, 0.3, effects),
       );
-      if (phase === Phase.freeKick || phase === Phase.penalty) play("jeer", at + 0.3, 0.2, crowd);
-      if (phase === Phase.halfTime || phase === Phase.fullTime) {
-        hush(at);
-        play("gong", at + 3, 0.3);
-        play("applause", at + 1, 0.5, crowd);
-      }
+    },
+    /** Half or full time. */
+    interval(at: number): void {
+      hush(0, at);
+      hush(1, at);
+      play("gong", at + 3, 0.3);
+      play("applause", at + 1, 0.5, crowd);
     },
     goal(team: number, at: number): void {
-      hush(at);
       const home = team === 0;
       play("roar", at, home ? 1.7 : 0.6, crowd, home ? 0 : 0.55);
       if (!home) play("groan", at, 0.5, crowd);
       play("applause", at + 2, home ? 0.5 : 0.2, crowd);
       play("gong", at + 6, 0.3);
-      // The goal's own song.
-      chant(at + 7.5, home ? 1 : 3, !home, home ? 0.55 : 0.3);
-      chantEnd = at + 30;
-      chantNext = at + 40;
     },
     miss(team: number, at: number): void {
       play("groan", at + 0.1, team === 0 ? 0.75 : 0.45, crowd);
       if (team === 0) play("applause", at + 1.8, 0.3, crowd);
     },
-    /** For the offline render. */
-    chant,
   };
 }
 export type Graph = ReturnType<typeof createGraph>;

@@ -34,7 +34,7 @@ export function setVolumes(v: Partial<Volumes>): void {
 const ignore = (): void => {};
 
 export function createSound(stage: Stage): Part {
-  const { engine, seen, sim, session, fixture } = stage;
+  const { engine, seen, sim, session, fixture, mood } = stage;
   const hearing = createHearing();
   const where = { pan: 0, level: 0 };
   let graph: Graph | undefined;
@@ -43,6 +43,9 @@ export function createSound(stage: Stage): Part {
   // Made from the start, long before the first touch may come.
   const ready: Made[] = [];
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  // A worker's `postMessage` has no origin to name.
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin
+  worker.postMessage([fixture.home.id, fixture.away.id]);
   worker.addEventListener("message", ({ data }: MessageEvent<Made>) => {
     if (graph) graph.add(data);
     else ready.push(data);
@@ -79,7 +82,7 @@ export function createSound(stage: Stage): Part {
 
   return {
     update(dt, _time, cues) {
-      hear(hearing, seen.floats, seen.words, sim.cues, cues, dt);
+      hear(hearing, mood.stir, sim.cues, seen.replay ? 0 : cues);
       if (!graph) return;
       const context = graph.ctx as AudioContext;
       if (session.paused !== paused) {
@@ -96,17 +99,20 @@ export function createSound(stage: Stage): Part {
         graph.volumes(volumes, at);
         graph.menu(music, paused, volumes, at);
       }
-      graph.mood(hearing, at);
+      graph.mood(mood, at);
+      // The match and with it the beat stands: a menu may cover it.
       if (paused) return;
+      graph.chants(mood.chants, at);
       if (hearing.goal >= 0) graph.goal(hearing.goal, at);
       if (hearing.miss >= 0) graph.miss(hearing.miss, at);
       if (hearing.whistle >= 0) graph.whistle(hearing.whistle, at);
+      if (hearing.interval) graph.interval(at);
       if (seen.replay) return;
       const { position, target } = engine.camera;
       for (let i = 0; i < cues; i++) {
         const o = i * CUE_STRIDE;
         const kind = sim.cues[o + Cue.kind]!;
-        if (kind === CueKind.phase) continue;
+        if (kind === CueKind.phase || kind === CueKind.whistle) continue;
         place(
           where,
           position,

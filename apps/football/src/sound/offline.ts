@@ -1,18 +1,16 @@
 /** The key moments rendered without speakers, for `render.mjs`. */
 import { CueKind, Phase } from "@vektor/football-wasm";
 import { bank } from "./bank";
-import { createGraph, type Graph } from "./graph";
-import type { Heard } from "./heard";
+import { createGraph, type Feeling, type Graph } from "./graph";
 
 const volumes = { master: 0.8, crowd: 0.8, effects: 0.8, music: 0.6 };
-const calm: Heard = { tension: [0.05, 0], joy: [0, 0] };
-const hot: Heard = { tension: [0.95, 0], joy: [0, 0] };
+const calm: Feeling = { tension: [0.05, 0], joy: [0, 0] };
+const hot: Feeling = { tension: [0.95, 0], joy: [0, 0] };
 
 interface Moment {
   seconds: number;
   run(g: Graph): void;
 }
-/** Chants are asked for by hand: `mood` would add its own from second 6 on. */
 const MOMENTS: Record<string, Moment> = {
   murmur: { seconds: 5.5, run: (g) => g.mood(calm, 0) },
   attack: {
@@ -37,7 +35,13 @@ const MOMENTS: Record<string, Moment> = {
     seconds: 14,
     run(g) {
       g.mood(calm, 0);
-      g.chant(0.2, 1, false, 0.42);
+      g.chants(
+        [
+          { song: 1, beat: 0, share: 1, stand: 2 },
+          { song: -1, beat: 0, share: 0, stand: 3 },
+        ],
+        0.2,
+      );
     },
   },
   kick: {
@@ -90,7 +94,7 @@ export async function renderMoment(name: string) {
   const ctx = new OfflineAudioContext(2, seconds * rate, rate);
   const graph = createGraph(ctx);
   const t0 = performance.now();
-  for (const item of bank()) graph.add(item);
+  for (const item of bank(["lanterns", "tramuntana"])) graph.add(item);
   const made = performance.now() - t0;
   run(graph);
   const out = await ctx.startRendering();

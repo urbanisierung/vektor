@@ -12,6 +12,7 @@ import {
   VOWELS,
   type Vowel,
 } from "./synth";
+import { SONGS } from "../mood";
 
 type Dice = () => number;
 const VOWEL_NAMES = Object.keys(VOWELS) as Vowel[];
@@ -107,16 +108,12 @@ function claps(out: Float32Array, rate: number, at: number, n: number, spread: n
     burst(out, rate, at + d() * spread, 0.006, between(d, 900, 2600), 900, between(d, 0.2, 1), d);
 }
 
-/** Own tunes: semitones above A3 and beats; `null` rests. Drum hits in beats. */
+/** Own tunes: semitones above A3 and beats; `null` rests. In the order of `SONGS`, which gives speed, length and claps. */
 export const CHANTS: readonly {
-  beat: number;
   vowel: Vowel;
   melody: readonly (readonly [number | null, number])[];
-  drums: readonly number[];
-  clap: readonly number[];
 }[] = [
   {
-    beat: 0.42,
     vowel: "o",
     melody: [
       [-5, 1.5],
@@ -133,11 +130,8 @@ export const CHANTS: readonly {
       [-2, 3],
       [null, 1],
     ],
-    drums: [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15],
-    clap: [],
   },
   {
-    beat: 0.36,
     vowel: "a",
     melody: [
       [0, 1],
@@ -157,11 +151,8 @@ export const CHANTS: readonly {
       [0, 2],
       [null, 2],
     ],
-    drums: [0, 1, 1.5, 4, 5, 5.5, 8, 9, 12, 13, 13.5, 14],
-    clap: [3, 7, 11, 15, 18, 19],
   },
   {
-    beat: 0.55,
     vowel: "e",
     melody: [
       [-2, 2],
@@ -176,11 +167,8 @@ export const CHANTS: readonly {
       [2, 3],
       [null, 1],
     ],
-    drums: [0, 1.5, 2, 4, 5.5, 6, 8, 9.5, 10, 12, 13.5, 14],
-    clap: [1, 3, 5, 7, 9, 11, 13, 15],
   },
   {
-    beat: 0.31,
     vowel: "a",
     melody: [
       [7, 0.5],
@@ -198,19 +186,35 @@ export const CHANTS: readonly {
       [3, 1],
       [2, 1],
       [0, 2],
-      [null, 2],
     ],
-    drums: [0, 0.5, 2, 4, 6, 6.5, 8, 10, 12, 12.5, 14, 16, 18, 19],
-    clap: [1, 3, 5, 7, 9, 11, 13, 15, 17],
   },
 ];
 
-function chant(rate: number, i: number): Stems {
-  const song = CHANTS[i]!;
-  const beats = song.melody.reduce((sum, [, b]) => sum + b, 0);
-  const out = wide(rate, beats * song.beat + 0.6, 40 + i, (s, d) => {
-    let at = 0.1;
-    for (const [semitones, long] of song.melody) {
+/** The melody of song `i` as a club sings it: its own pitch, and where the song runs twice, its own answer. */
+export function chantScore(i: number, club: string): readonly (readonly [number | null, number])[] {
+  const d = random([...club].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2_147_483_647, 7));
+  const up = Math.floor(d() * 7) - 3;
+  const step = d() < 0.5 ? 2 : -2;
+  const turn = Math.floor(d() * 3);
+  const own = CHANTS[i]!.melody.map(
+    ([s, long], k) => [s === null ? null : s + up + (k % 3 === turn ? step : 0), long] as const,
+  );
+  const beats = own.reduce((sum, [, b]) => sum + b, 0);
+  if (beats >= SONGS[i]!.beats) return own;
+  const answer = own.map(
+    ([s, long], k) => [s === null || k < own.length / 2 ? s : s - step, long] as const,
+  );
+  return [...own, ...answer];
+}
+
+export function chant(rate: number, i: number, club: string): Stems {
+  const song = SONGS[i]!;
+  const vowel = CHANTS[i]!.vowel;
+  const beat = 60 / song.bpm;
+  // Exactly as long as the song: it loops, and what rings on wraps to the start.
+  const out = wide(rate, song.beats * beat, 40 + i, (s, d) => {
+    let at = 0;
+    for (const [semitones, long] of chantScore(i, club)) {
       if (semitones !== null)
         for (let k = 0; k < 28; k++) {
           const hz = note(semitones) * (k % 4 === 0 ? 0.5 : 1) * between(d, 0.978, 1.022);
@@ -219,10 +223,10 @@ function chant(rate: number, i: number): Stems {
             rate,
             {
               at: at + d() * 0.07,
-              seconds: long * song.beat * 0.96,
+              seconds: long * beat * 0.96,
               from: hz * 0.97,
               to: hz,
-              vowel: song.vowel,
+              vowel,
               loud: between(d, 0.4, 1) * 0.3,
               rise: 0.06,
               fall: 0.1,
@@ -230,13 +234,16 @@ function chant(rate: number, i: number): Stems {
             d,
           );
         }
-      at += long * song.beat;
+      at += long * beat;
     }
-    for (const b of song.drums) {
-      ring(s, rate, 0.1 + b * song.beat, 0.09, 130, 62, 0.9);
-      burst(s, rate, 0.1 + b * song.beat, 0.012, 220, 200, 1.5, d);
+    // Drum and hands on the half beats the stands move on.
+    for (let half = 0; half < song.beats * 2; half++) {
+      if (!(song.claps & (1 << (half % 16)))) continue;
+      const t = (half * beat) / 2;
+      ring(s, rate, t, 0.09, 130, 62, 0.9);
+      burst(s, rate, t, 0.012, 220, 200, 1.5, d);
+      claps(s, rate, t, 60, 0.04, d);
     }
-    for (const b of song.clap) claps(s, rate, 0.1 + b * song.beat, 60, 0.04, d);
     sea(s, rate, 700, 0.5, d);
   });
   return level(out);
@@ -464,10 +471,6 @@ export function recipes(rate: number) {
         }),
         0.8,
       ),
-    chant0: () => chant(rate, 0),
-    chant1: () => chant(rate, 1),
-    chant2: () => chant(rate, 2),
-    chant3: () => chant(rate, 3),
     theme: () => theme(rate),
     rain: () =>
       level(
