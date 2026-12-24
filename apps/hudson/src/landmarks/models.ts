@@ -31,6 +31,7 @@ import { unitedNations } from "./united-nations";
 import { verrazzanoBridge } from "./verrazzano-bridge";
 import { williamsburgBridge } from "./williamsburg-bridge";
 import { woolworth } from "./woolworth";
+import { centralPark } from "./central-park";
 import { ellisIsland } from "./ellis-island";
 import { governorsIsland } from "./governors-island";
 import { intrepid } from "./intrepid";
@@ -45,6 +46,7 @@ export const MODELS: readonly Model[] = [
   flatiron,
   rockefeller,
   woolworth,
+  ...centralPark,
   manhattanBridge,
   manhattanArch,
   williamsburgBridge,
