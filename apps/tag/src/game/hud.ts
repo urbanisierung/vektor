@@ -13,6 +13,7 @@ import {
 import { Kind, Match, Mode, Phase, Runner, RUNNER_STRIDE, SEATS } from "@vektor/tag-wasm";
 import { seatCss, ui } from "../ui";
 import {
+  clearOfThumbs,
   clock,
   createProjector,
   duration,
@@ -459,14 +460,18 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session) {
         mark.node.show(show);
         if (!show) continue;
         mark.flag("off", off);
+        const py =
+          off && root.classList.contains("touching")
+            ? clearOfThumbs(projector.x, projector.y, w, h)
+            : projector.y;
         mark.flag("it", (hunters & (1 << i)) !== 0);
         mark.flag("target", i === target);
         mark.flag("left", off && projector.x < w * 0.2);
         mark.flag("right", off && projector.x > w * 0.8);
-        mark.flag("low", off && projector.y > h * 0.8);
-        if (projector.x !== mark.x || projector.y !== mark.y) {
+        mark.flag("low", off && py > h * 0.8);
+        if (projector.x !== mark.x || py !== mark.y) {
           mark.x = projector.x;
-          mark.y = projector.y;
+          mark.y = py;
           mark.node.node.style.transform = `translate(${mark.x}px, ${mark.y}px)`;
         }
         if (off && projector.angle !== mark.angle) {

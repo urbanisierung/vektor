@@ -1,6 +1,6 @@
 /** All sound, synthesised with Web Audio. Silent and unbuilt until the first user gesture. */
 import type { Camera } from "@vektor/engine";
-import { Cue, CUE_STRIDE, type Sim } from "@vektor/shell";
+import { Cue, CUE_STRIDE, resumeSound, type Sim } from "@vektor/shell";
 import { Kind, Match, Move, Phase, Runner, RUNNER_STRIDE, SEATS } from "@vektor/tag-wasm";
 import { CueKind } from "@vektor/tag-wasm";
 import { courtyardImpulse, filter, gain, loop, surfaceAt, wallAt, whiteNoise } from "./audio-kit";
@@ -331,6 +331,8 @@ export function createAudio(volume: number, target: Window = window) {
     if (!graph) {
       const { AudioContext } = target as Window & typeof globalThis;
       graph = build(new AudioContext(), level);
+      // iOS "interrupts" the sound for calls and the like.
+      resumeSound(graph.ctx, target);
       sync();
     } else if (graph.ctx.state !== "running") sync();
   };
