@@ -24,6 +24,7 @@ import {
   boxOf,
   type Yard,
 } from "./kit";
+import { washing } from "./parts";
 
 type Style = "row" | "cottage" | "house" | "cube";
 
@@ -177,16 +178,7 @@ function garden(y: Yard, u0: number, u1: number, v: number): void {
     const what = roll();
     const [px, pv] = [u - side * w * 0.08, free + (deep - free) * 0.45];
     if (what < 0.3) {
-      // Washing.
-      for (const s of [-1, 1])
-        y.box(CityThing.iron, [px + s * 2.1, pv, 0.07, 0.07], -0.2, 1.9, 0x8a8e90);
-      let at = px - 1.8;
-      while (at < px + 1.5) {
-        const wide = 0.4 + 0.7 * roll();
-        const hex = of([0xe8e6e0, 0xd8dce4, 0x9a3a34, 0x4a6a8c, 0xd8c890, 0xe8e6e0], roll());
-        y.box(CityThing.plain, [at + wide / 2, pv, wide, 0.04], 1.8 - 0.5 - 0.6 * roll(), 1.8, hex);
-        at += wide + 0.12;
-      }
+      washing(y, px, pv, 4.2);
     } else if (what < 0.42) {
       y.thing(CityThing.iron, roundOf(px, pv, 1.5, 10), 0.55, 0.65, 0x24262a);
       for (const s of [-1, 1])

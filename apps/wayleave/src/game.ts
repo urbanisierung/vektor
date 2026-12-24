@@ -48,6 +48,7 @@ export async function create(setup: Setup): Promise<GameParts> {
   if (!still) {
     const hands = createHands(setup, camera);
     hands.model = civic.ghost;
+    hands.cars = traffic.cars;
     createPhoto(setup, camera, sky);
     parts.push(hands, createHud(setup, hands, camera));
     // For scripts/play.mjs, which has to find places of the world on the screen.

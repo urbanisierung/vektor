@@ -233,7 +233,10 @@ export function createCivic({ engine, city }: Setup, sky: Sky): Civic {
       now.hour = sky.hour;
       now.lamps = sky.lamps;
       now.wind = Math.hypot(environment.wind[0], environment.wind[1]);
-      let taken = false;
+      // What the hand holds is loaded before what stands anywhere, and in a fifth of a second: it has up to a hundred meshes.
+      const held = ghost && crews.get(ghost.item * 2);
+      let taken = held?.waits ?? false;
+      for (let n = 0; n < 8; n++) if (held?.waits) held.take();
       for (const crew of crews.values()) {
         if (!taken && crew.waits) {
           crew.take();

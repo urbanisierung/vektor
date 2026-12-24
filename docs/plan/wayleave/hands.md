@@ -19,8 +19,10 @@ Limits: the pointer's preview follows within a frame. An automated play in the r
   (`outdoor/overlay.ts`, `Engine.addOverlay`, `Engine.overlayField`). What needs roads or houses by place asks `play/things.ts`, which reads the sim again only after a change.
 - **One gesture is one undo.** A brush paints when it lifts, as one command; an upgrade dragged along roads counts its deeds (`tools.deeds`).
 - **Reach** of a service runs along the streets (`things.reach`), as in the sim; no circle.
-- **Models:** `hands.model` is called with item, place and direction while an item is in the hand, `(0, null)` when it goes. `civic` sets it; without it a plate stands in.
-- **Views:** bytes of `City.view`, 255 good; colours and words in `play/views.ts`; number 16, floods, is made in the page from `City.flood`. Setting "Colours of the data views" picks the palette.
+- **Models:** while an item is in the hand, `hands.model` (= `civic.ghost`) shows its model where it would stand; `(0, null)` when it goes. The model in the hand is loaded before all others.
+- **Vehicles:** `hands.cars` (= `traffic.cars`); a click chooses one and the camera follows it until the player moves the land.
+- **Shelves:** `play/catalog.ts` says which items stand together; a new item needs a place there, a test says so.
+- **Views:** bytes of `City.view`, 0 nothing there (no colour), 1 bad, 255 good; colours and words in `play/views.ts`; number 16, floods, is made in the page from `City.flood`. Setting "Colours of the data views" picks the palette.
 - **Options** of the tool in the hand: `play/ui/Options.tsx`. On a phone they take the place of the tools.
 - **Play it by script:** `pnpm --filter @vektor/wayleave play out/ [mouse|phone]`, a minute each, draws nothing (`PICTURES=1` does, slowly). `?probe&play` gives `probe.{city,camera,hands,engine}` in the console.
 - **Stills with a tool in the hand:** `shot=town&hold=road:1&at0=-1350,-420;-1150,-520`, all of it in `play/stage.ts`.

@@ -1,6 +1,17 @@
 /** Shop houses in closed rows, single storey shops, department stores and market halls. */
 import { Tree } from "../order";
-import { awning, AWNINGS, bounds, cafe, chamfered, chimney, dormer, open, SIGNS } from "./parts";
+import {
+  awning,
+  AWNINGS,
+  bounds,
+  cafe,
+  chamfered,
+  chimney,
+  dormer,
+  open,
+  SIGNS,
+  yards,
+} from "./parts";
 import {
   boxOf,
   BRICKS,
@@ -37,9 +48,11 @@ function back(y: Yard, from: number): void {
   if (d < 3) return;
   y.area(Ground.setts, boxOf(0, from + d / 2, wide, d));
   y.box(CityThing.plain, [-wide / 2 + 1.5, from + 1, 2, 0.9], -0.2, 1.2, 0x3a4a40);
-  y.box(CityThing.wood, [-wide / 2 + 1.3, deep - 1.6, 1.2, 1.2], -0.1, 1.1, of(WOODS, roll()));
-  y.box(CityThing.wood, [-wide / 2 + 2.6, deep - 1.4, 0.9, 0.9], -0.1, 0.8, of(WOODS, roll()));
-  if (d > 5.5 && roll() < 0.8) y.car(wide / 2 - 3.4, deep - 2.2, true);
+  if (d > 5.5) yards(y, -wide / 2, wide / 2, from + 1.6);
+  else {
+    y.box(CityThing.wood, [-wide / 2 + 1.3, deep - 1.6, 1.2, 1.2], -0.1, 1.1, of(WOODS, roll()));
+    y.box(CityThing.wood, [-wide / 2 + 2.6, deep - 1.4, 0.9, 0.9], -0.1, 0.8, of(WOODS, roll()));
+  }
   bounds(y, from, 0x9a7a66);
 }
 

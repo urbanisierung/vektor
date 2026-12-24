@@ -14,8 +14,10 @@ Limits: a map in 400 ms (wasm, desktop); its picture within the README's memory.
 ## As built
 
 - **Maps:** `maps.rs` (`Design`, `make`), one function per map in `maps/{south,north,free}.rs`, tools in `relief.rs`. The water is a distance to the shore, land rises from it, rain cuts valleys, `iron` makes the ground at the highway's end even, `open` cuts a valley
-  for highway and railway. From above, in a second: `cargo run --release -p wayleave --example map 13 out.ppm`. In the page: `shot=north,east,south,west&map=13&town=none&days=0`; four sides in one load take about three minutes in software, single ones not much less.
-- **Ground:** `Terrain.streets.natural` (`NaturalLand`) and `streets_natural.wgsl`: painted into the pages of `streets` by cover, slope and height. The mesh has three times finer rings than a town's: coarse triangles lay metres under the true land and the sun's shade drew black patches.
+  for highway and railway. From above, in a second: `cargo run --release -p wayleave --example map 13 out.ppm`. In the page: `shot=north,east,south,west&map=13&town=none&days=0`; four sides in one load take about a minute in software. As a player sees it: `shot=meadow,river,land` (60, 200, 800 m).
+- **Ground:** `Terrain.streets.natural` (`NaturalLand`) and `streets_natural.wgsl`: painted into the pages of `streets` by cover, slope and height. Land is divided into quarters that lie each their own way, strips and pieces (`parcel_at`), which decide about hay, crops, hedges and tracks.
+  All noise is made in one loop (`WAVES`) and only read after that: a call more for `noise` wherever one is needed had made the shader twenty times slower to compile and thirteen times slower to paint in software. Need another pattern? Take a wave, or add one to the table.
+  The mesh has three times finer rings than a town's, 7,000 to 18,000 triangles in view on phones, 25,000 to 39,000 on high, one draw. The sun's far shade map takes natural land at its true height (`day.hills`), or coarse triangles draw black patches.
 - **Water:** the sheet of `harbour`. `NaturalLand.flow` carries its waves along; `Engine.raiseWater(level, wet)` is a flood, brown, that leaves dry what `wet` says. A stage has 16 sampled textures and the water uses all: put new things into the picture that holds the flow.
-  `?water=2.5` shows a flood on any map; query 15 says where one would get to.
+  `?water=2.5` shows a flood on any map; query 19 says where one would get to.
 - **Quays:** the sim (`Land::quay`) lifts the last land before water beside whatever is built to 1.25 m; the page (`city/quays.ts`) puts walls where the shore is steep and a road or a lot is near.

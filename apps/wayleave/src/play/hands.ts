@@ -28,6 +28,13 @@ import { floods, type Palette, ramp, View, viewOfTool } from "./views";
 
 export type { RoadWay, Tool, ZoneWay } from "./tools";
 
+export interface Vehicle {
+  key: number;
+  x: number;
+  z: number;
+  long: number;
+}
+
 export interface Hands extends Part {
   tool: Tool;
   /** How roads are drawn and zones painted. */
@@ -46,6 +53,8 @@ export interface Hands extends Part {
   palette: Palette;
   /** For the part that has the models of `ITEMS`: called with where one would stand, by the frame. */
   model: ShowModel | null;
+  /** The vehicles that can be chosen, for the part that has them. */
+  cars: (() => readonly Vehicle[]) | null;
   selection: Selection | null;
   /** Pans when the mouse rests at the edge of the window. */
   edges: boolean;
@@ -169,7 +178,31 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     return house ?? things.roadAt(p, 3)?.way ?? null;
   };
 
+  /** The vehicle that is chosen, as it is now. */
+  const ridden = (): Vehicle | null =>
+    (selection?.kind === "vehicle" && hands.cars?.().find((c) => c.key === selection!.id)) || null;
+  /** A vehicle under the pointer: chosen, and followed until the player moves the land. */
+  const ride = (x: number, y: number): boolean => {
+    const p = pick(x, y);
+    if (!p || !hands.cars) return false;
+    let best: Vehicle | null = null;
+    let near = touch ? 6 : 3.5;
+    for (const c of hands.cars()) {
+      const away = Math.hypot(c.x - p[0], c.z - p[1]) - c.long / 3;
+      if (away < near) [best, near] = [c, away];
+    }
+    if (!best) return false;
+    hands.selection = { kind: "vehicle", id: best.key, x: best.x, z: best.z };
+    camera.follow((out) => {
+      const now = ridden();
+      if (now) [out.x, out.z] = [now.x, now.z];
+      return now !== null;
+    });
+    return true;
+  };
+
   const choose = (x: number, y: number): void => {
+    if (ride(x, y)) return;
     const thing = thingAt(x, y);
     const p = pick(x, y);
     chosen = thing;
@@ -555,6 +588,16 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
 
   /** Outlines what is chosen and what the pointer names. */
   const mark = (): void => {
+    const vehicle = ridden();
+    if (vehicle) {
+      marked = "vehicle";
+      ghost.marks.begin();
+      ghost.marks.disc([vehicle.x, vehicle.z], vehicle.long * 0.75, CHOSEN);
+      ghost.marks.end();
+      return;
+    }
+    // It has driven away, or home.
+    if (selection?.kind === "vehicle") hands.selection = null;
     const key = `${chosen ? chosen.id : ""}|${named ? named.id : ""}|${chosen && isHouse(chosen)}|${named && isHouse(named)}`;
     if (key === marked) return;
     marked = key;
@@ -639,6 +682,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
         chosen = things.roads().find((w) => w.id === wanted.id) ?? null;
       marked = "";
     },
+    cars: null,
     edges: false,
     undo() {
       // A drag may have been many deeds, and is one to the hand.

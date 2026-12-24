@@ -20,7 +20,7 @@ import { CAR } from "../city/order";
 import type { Town } from "../city/town";
 import type { Part, Setup } from "../game";
 import type { Sky } from "../view/sky";
-import { createDrive, Gate, type Meeting, type Obstacle, type Way } from "./drive";
+import { type Car, createDrive, Gate, type Meeting, type Obstacle, type Way } from "./drive";
 import {
   collector,
   EMPTY,
@@ -86,7 +86,7 @@ export function createTraffic(
   { engine, city, still, params }: Setup,
   sky: Sky,
   town: Pick<Town, "places">,
-): Part & { settle(): Promise<void> } {
+): Part & { settle(): Promise<void>; cars(): readonly Car[] } {
   const lean = isLean(engine.context.quality.tier) ? 1 : 0;
   const crowd = engine.addCrowd({
     shapes: buildShapes(lean > 0),
@@ -511,6 +511,8 @@ export function createTraffic(
       drive(dt);
       queue(dt * pace);
     },
+    /** Those near the eye that drive one by one. */
+    cars: () => drivers.cars(),
     async settle() {
       city.refresh();
       for (let k = 0; k < 2; k++) for (let i = 0; i < 8; i++) look();
