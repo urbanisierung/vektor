@@ -21,6 +21,12 @@ test("puts a word into the line with the spaces it needs", () => {
   expect(insertWord("", 0, "web")).toEqual({ text: "web ", cursor: 4 });
   expect(insertWord("logs", 4, "web")).toEqual({ text: "logs web ", cursor: 9 });
   expect(insertWord("logs  -f", 5, "web")).toEqual({ text: "logs web -f", cursor: 9 });
+  // The value of `name=` and the name behind a `deploy/` follow at once.
+  expect(insertWord("image web=", 10, "nginx:2")).toEqual({
+    text: "image web=nginx:2 ",
+    cursor: 18,
+  });
+  expect(insertWord("logs deploy/", 12, "web")).toEqual({ text: "logs deploy/web ", cursor: 16 });
 });
 
 test("tells what was typed into a field", () => {

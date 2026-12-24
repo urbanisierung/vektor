@@ -26,7 +26,7 @@ export function insertWord(
 ): { text: string; cursor: number } {
   const before = text.slice(0, cursor);
   const after = text.slice(cursor).replace(/^ /, "");
-  const head = `${before}${before && !before.endsWith(" ") ? " " : ""}${word} `;
+  const head = `${before}${before && !/[ =/]$/.test(before) ? " " : ""}${word} `;
   return { text: head + after, cursor: head.length };
 }
 

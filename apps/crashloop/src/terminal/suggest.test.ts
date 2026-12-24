@@ -213,3 +213,106 @@ test("an empty answer is asked again after a command, also for types", async () 
   await type("kubectl get ");
   expect(times()).toBe(2);
 });
+
+const NAMES = ["a-1", "a-2", "a-3", "a-4", "a-5", "a-6"];
+const POD_FLAGS = ["--namespace", "-n", "--selector", "-l", "--output", "-o", "--watch"];
+
+test("before many names stand the flags that narrow them, without those on the line", async () => {
+  const { type } = setup({
+    answers: {
+      "kubectl describe ": ["pods"],
+      "kubectl describe -": [],
+      "kubectl describe pods ": NAMES,
+      "kubectl describe pods -": POD_FLAGS,
+      "kubectl describe pods -n web ": NAMES,
+      "kubectl describe pods -n web -": POD_FLAGS,
+    },
+  });
+  await type("kubectl describe pods ");
+  expect(await type("kubectl describe pods ")).toEqual(["-n", "-l", "-o", ...NAMES, "--watch"]);
+  await type("kubectl describe pods -n web ");
+  expect(await type("kubectl describe pods -n web ")).toEqual(["-l", "-o", ...NAMES, "--watch"]);
+});
+
+test("a common type is offered by its short name", async () => {
+  const { type } = setup({
+    answers: {
+      "kubectl get ": ["apiservices.x.io", "deployments.apps", "pods", "jobs.batch"],
+      "kubectl get -": [],
+    },
+  });
+  expect(await type("kubectl get ")).toEqual(["pods", "deployments", "jobs", "apiservices.x.io"]);
+});
+
+test("the everyday forms of output come first", async () => {
+  const { type } = setup({
+    answers: {
+      "kubectl get pods -o ": ["custom-columns", "go-template", "json", "name", "wide", "yaml"],
+    },
+  });
+  await type("kubectl get pods -o ");
+  expect(await type("kubectl get pods -o ")).toEqual([
+    "yaml",
+    "wide",
+    "json",
+    "name",
+    "custom-columns",
+    "go-template",
+  ]);
+});
+
+test("after -l stand the labels of the apps in that namespace", async () => {
+  const { type, asked, row } = setup({
+    answers: { "kubectl get deployments -n web ": ["api", "shop", "--watch"] },
+  });
+  await type("kubectl get pods -n web -l ");
+  expect(await type("kubectl get pods -n web -l ")).toEqual(["app=api", "app=shop"]);
+  expect(await type("kubectl get pods -n web -l app=s")).toEqual(["app=shop"]);
+  expect(asked).toEqual(["kubectl get deployments -n web "]);
+  expect(applyChip(row().chips[0]!, "kubectl get pods -l app=s", 25).text).toBe(
+    "kubectl get pods -l app=shop ",
+  );
+});
+
+test("what stands before the names is there when the names are: nothing jumps under a thumb", async () => {
+  const names = ["a-1", "a-2", "a-3", "a-4", "a-5"];
+  const { suggest, row, settle, waiting, type } = setup({
+    answers: {
+      "kubectl describe ": ["pods"],
+      "kubectl describe -": ["-n"],
+      "kubectl describe pods ": names,
+      "kubectl describe pods -": ["-n"],
+      "kubectl rollout ": ["history", "pause", "restart", "resume", "status", "undo"],
+      "kubectl rollout -": ["-n"],
+    },
+  });
+  suggest.update("kubectl describe pods ", false);
+  waiting.shift()!();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(row().chips).toEqual([]);
+  await settle();
+  expect(row().chips[0]!.label).toBe("-n");
+  // What follows `rollout` are no names of things: they keep their place.
+  await type("kubectl ");
+  expect((await type("kubectl rollout "))[0]).toBe("history");
+});
+
+test("`set image` offers the container that is named like its deployment", async () => {
+  const { type, row } = setup({
+    answers: { "kubectl set image deployment/web ": [], "kubectl set image -": [] },
+  });
+  await type("kubectl set image deployment/web ");
+  expect(await type("kubectl set image deployment/web ")).toEqual(["web=", "*="]);
+  expect(applyChip(row().chips[0]!, "kubectl set image deployment/web ", 33).text).toBe(
+    "kubectl set image deployment/web web=",
+  );
+});
+
+test("sizes are offered for requests and limits", async () => {
+  const { type } = setup();
+  expect(await type("kubectl set resources deployment web --limits=memory=5")).toEqual([
+    "memory=512Mi",
+  ]);
+  expect(await type("kubectl set resources deployment web --requests ")).toContain("memory=256Mi");
+});

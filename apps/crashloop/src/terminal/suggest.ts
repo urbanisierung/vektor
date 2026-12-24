@@ -36,12 +36,15 @@ export interface Suggest {
 
 const MOST = 60;
 const RECENT = 8;
+const SIZES = ["memory=128Mi", "memory=256Mi", "memory=384Mi", "memory=512Mi", "cpu=100m"];
 const NUMBERS: Record<string, readonly string[]> = {
   "--replicas": ["0", "1", "2", "3", "5"],
   "--current-replicas": ["0", "1", "2", "3", "5"],
   "--min": ["0", "1", "2", "3", "5"],
   "--max": ["0", "1", "2", "3", "5"],
   "--tail": ["10", "20", "50", "100"],
+  "--requests": SIZES,
+  "--limits": SIZES,
 };
 const FILTERS = ["grep", "head", "tail", "wc", "sort", "jq"];
 const VERBS = (
@@ -77,6 +80,15 @@ const EVERYDAY = (
   "-n -A -o -l -c -f -p -i -t -w --tail --since --replicas --all --show-labels --sort-by " +
   "--all-containers --force --grace-period --dry-run"
 ).split(" ");
+/** After `-o`. */
+const OUTPUTS = ["yaml", "wide", "json", "name"];
+/** Before many names: what narrows them. */
+const NARROW = ["-n", "-A", "-l", "-o"];
+/** `deployments.apps` is `deployments` to whoever types. */
+const short = (name: string): string => {
+  const base = name.split(".", 1)[0]!;
+  return TYPES.includes(base) ? base : name;
+};
 /** What every command takes: last. */
 const GLOBAL =
   /^(--(as|as-|cache|certificate|client|cluster|context|disable|insecure|kube|log|match|password|profile|proxy|request|tls|token|user|v|vmodule|warnings)|-s$|-v$)/;
@@ -95,14 +107,16 @@ const rank = (list: readonly string[], word: string): number => {
 const ordered = (words: readonly string[], first: readonly string[]): string[] =>
   words.toSorted((a, b) => rank(first, a) - rank(first, b) || a.localeCompare(b));
 
-function flags(words: readonly string[]): string[] {
+function flags(words: readonly string[], used: readonly string[]): string[] {
   const has = new Set(words);
   const hidden = new Set(
     SAME.flatMap((names) => {
       const shown = names.find((n) => has.has(n));
-      return names.filter((n) => n !== shown);
+      // One that is on the line is not offered again, in no spelling.
+      return names.some((n) => used.includes(n)) ? names : names.filter((n) => n !== shown);
     }),
   );
+  for (const word of used) hidden.add(word);
   const level = (word: string): number => (EVERYDAY.includes(word) ? 0 : GLOBAL.test(word) ? 2 : 1);
   return ordered(
     words.filter((w) => w.startsWith("-") && !hidden.has(w)),
@@ -207,10 +221,30 @@ export function createSuggest(source: Source, show: (row: Row) => void): Suggest
         note: `kubectl is loading: ${Math.floor(source.loading() * 100)} %`,
       };
 
+    // Nor containers: here the first one is named like its deployment.
+    if (kubectl && words[1] === "set" && words[2] === "image" && !last.includes("=")) {
+      const [, , , what, name] = plain(words);
+      const deployment = /^deploy(?:ments?)?\/(.+)$/.exec(what ?? "")?.[1];
+      const container = deployment ?? (/^deploy(ments?)?$/.test(what ?? "") ? name : undefined);
+      const done = words.some((w) => w.includes("=") && !w.startsWith("-"));
+      if (container && !done) return { chips: matching([`${container}=`, "*="]) };
+    }
+
+    // Completion knows no labels: here every app carries its name in `app=`.
+    if (kubectl && (flag === "-l" || flag === "--selector")) {
+      const ns = words.findIndex((w) => w === "-n" || w === "--namespace");
+      const where = ns >= 0 && words[ns + 1] ? `-n ${words[ns + 1]} ` : "";
+      const apps = answer(`kubectl get deployments ${where}`) ?? [];
+      const labels = apps.filter((a) => !a.startsWith("-")).map((a) => `app=${a}`);
+      return { chips: matching(labels) };
+    }
+
     // `deploy/` is asked with its type: completion answers with it.
     const stem = last.startsWith("-") ? "" : last.slice(0, last.lastIndexOf("/") + 1);
     const [, verb, ...rest] = plain(words);
     let found: Chip[] = [];
+    /** What was found are names of things. */
+    let names = false;
     if (!last.startsWith("-")) {
       // Not where a flag waits for its value.
       const open = kubectl && !VALUED.test(words.at(-1) ?? "") && !stem;
@@ -218,7 +252,11 @@ export function createSuggest(source: Source, show: (row: Row) => void): Suggest
       const types = open && rest.length === 0 && TYPED.test(verb ?? "");
       const list = answer(base + stem, base + stem, verbs || types);
       if (!list) return { chips: [] };
-      found = matching(ordered(list, verbs ? VERBS : types ? TYPES : []));
+      const offered = types ? [...new Set(list.map(short))] : list;
+      const output = words.at(-1) === "-o" || words.at(-1) === "--output";
+      found = matching(ordered(offered, verbs ? VERBS : types ? TYPES : output ? OUTPUTS : []));
+      const sub = /^(rollout|set)$/.test(verb ?? "") && rest.length === 0;
+      names = !verbs && !types && !sub;
     }
     // After a lone `--` comes another program.
     const wants =
@@ -227,7 +265,19 @@ export function createSuggest(source: Source, show: (row: Row) => void): Suggest
       const sub = /^(rollout|set|auth|config|top|create)$/.test(verb ?? "") ? 3 : 2;
       const key = `${plain(words).slice(0, sub).join(" ")} -`;
       const list = answer(`${base}-`, key, true);
-      if (list) found.push(...matching(flags(list)).map((c) => ({ ...c, flag: true })));
+      const lead = names && last === "" && found.length > 4;
+      // Or the flags come in front a moment later, and a thumb hits another name.
+      if (!list && lead) return { chips: [] };
+      if (list) {
+        const offered = matching(flags(list, words)).map((c) => ({ ...c, flag: true }));
+        const first = lead
+          ? offered
+              .filter((c) => NARROW.includes(c.label))
+              .toSorted((a, b) => rank(NARROW, a.label) - rank(NARROW, b.label))
+              .slice(0, 3)
+          : [];
+        found = [...first, ...found, ...offered.filter((c) => !first.includes(c))];
+      }
     }
     return { chips: found };
   };
