@@ -12,6 +12,7 @@ import {
   Kind,
   type Lot,
   of,
+  roundOf,
   PLASTERS,
   Shape,
   SLATES,
@@ -156,6 +157,47 @@ function garden(y: Yard, u0: number, u1: number, v: number): void {
         0.3 + 0.3 * roll(),
         of(HEDGES, roll()),
       );
+  }
+  const free = v + paved;
+  if (d > 6) {
+    // Flagstones to the end of the garden, flowers along one side.
+    const side = roll() < 0.5 ? -1 : 1;
+    if (roll() < 0.6)
+      for (let at = free + 0.6; at < deep - 2.6; at += 1.1)
+        y.area(Ground.paved, boxOf(u + side * w * 0.2, at, 0.75, 0.6));
+    if (roll() < 0.55)
+      for (let at = free + 0.8; at < deep - 3; at += 2.1)
+        y.box(
+          CityThing.bed,
+          [u - side * (w / 2 - 0.75), at, 0.6 + 0.4 * roll(), 1.5 + 0.5 * roll()],
+          -0.2,
+          0.35 + 0.6 * roll(),
+          of(HEDGES, roll()),
+        );
+    const what = roll();
+    const [px, pv] = [u - side * w * 0.08, free + (deep - free) * 0.45];
+    if (what < 0.3) {
+      // Washing.
+      for (const s of [-1, 1])
+        y.box(CityThing.iron, [px + s * 2.1, pv, 0.07, 0.07], -0.2, 1.9, 0x8a8e90);
+      let at = px - 1.8;
+      while (at < px + 1.5) {
+        const wide = 0.4 + 0.7 * roll();
+        const hex = of([0xe8e6e0, 0xd8dce4, 0x9a3a34, 0x4a6a8c, 0xd8c890, 0xe8e6e0], roll());
+        y.box(CityThing.plain, [at + wide / 2, pv, wide, 0.04], 1.8 - 0.5 - 0.6 * roll(), 1.8, hex);
+        at += wide + 0.12;
+      }
+    } else if (what < 0.42) {
+      y.thing(CityThing.iron, roundOf(px, pv, 1.5, 10), 0.55, 0.65, 0x24262a);
+      for (const s of [-1, 1])
+        y.box(CityThing.iron, [px + s * 1.4, pv, 0.08, 0.08], -0.1, 0.6, 0x8a8e90);
+    } else if (what < 0.5) {
+      // A small glasshouse.
+      y.box(CityThing.glass, [px, pv, 1.9, 2.6], -0.1, 2.3, 0xdcdedc, {
+        shape: Shape.gabled,
+        rise: 0.6,
+      });
+    }
   }
   y.box(CityThing.bed, [u, deep - 1.05, w * 0.8, 0.7], -0.2, 0.55, of(HEDGES, roll()));
   if (d > 5 && roll() < 0.62)

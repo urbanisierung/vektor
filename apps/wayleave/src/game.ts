@@ -28,8 +28,10 @@ export async function create(setup: Setup): Promise<GameParts> {
   const sky = createSky(setup);
   const land = createLand(setup);
   const town = createTown(setup);
-  const life = createLife(setup, sky, town);
-  const parts: Part[] = [sky, camera, land, town, life];
+  // `?bare`: no trees, lamps and animals, for quick stills of houses and streets.
+  const life = still && params.has("bare") ? null : createLife(setup, sky, town);
+  const parts: Part[] = [sky, camera, land, town];
+  if (life) parts.push(life);
   if (!still) {
     const hands = createHands(setup, camera);
     parts.push(hands, createHud(setup, hands, camera));
@@ -41,7 +43,7 @@ export async function create(setup: Setup): Promise<GameParts> {
     controls() {},
     async settle() {
       await town.settle();
-      await life.settle();
+      await life?.settle();
     },
     update({ dt, time }) {
       engine.lights.count = 0;

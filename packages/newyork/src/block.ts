@@ -566,6 +566,25 @@ export function buildBlock(
     out.count[b] = out.used - out.first[b]!;
   }
 
+  /** Without the gables that a neighbour as high hides: they would shine through the seam. */
+  function open(b: number, made: Roof): Roof {
+    if (kind[b]! < TOWN) return made;
+    const gaps: number[] = [];
+    for (let t = 0; t < made.gaps.length; t += 9) {
+      const g = made.gaps.slice(t, t + 9);
+      let [dx, dz] = [g[3]! - g[0]!, g[4]! - g[1]!];
+      if (!dx && !dz) [dx, dz] = [g[6]! - g[0]!, g[7]! - g[1]!];
+      const [x, z] = [(g[0]! + g[3]! + g[6]!) / 3, (g[1]! + g[4]! + g[7]!) / 3];
+      const out = OUT / (Math.hypot(dx, dz) || 1);
+      if (
+        neighbour(b, x + dz * out, z - dx * out) !== 2 &&
+        neighbour(b, x - dz * out, z + dx * out) !== 2
+      )
+        gaps.push(...g);
+    }
+    return { ...made, gaps };
+  }
+
   /** A flat roof, straight from the outlines; `height` is that of its corners. */
   function addFlat(out: Items, shape: Outlines, b: number, height = 0): void {
     const flat: number[] = [];
@@ -632,7 +651,7 @@ export function buildBlock(
     const lid = made && drop[b]! < LID;
     if (level === 0) {
       addWalls(wallItems[0]!, whole, b, HAS_SHOPS[kind[b]!] ?? false);
-      if (made) addRoof(roofItems[0]!, b, made, b);
+      if (made) addRoof(roofItems[0]!, b, open(b, made), b);
       else addFlat(roofItems[0]!, whole, b);
     }
     const equal = level === 0 && same(b);
