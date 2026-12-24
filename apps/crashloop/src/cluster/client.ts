@@ -41,6 +41,7 @@ export interface StartOptions {
   seed?: number;
   save?: Save;
   example?: boolean;
+  later?: boolean;
 }
 
 interface Remote {
@@ -189,7 +190,8 @@ export function createClient(
     deed: (deed) => send({ type: "deed", deed }),
     onStory(listener) {
       listeners.push(listener);
-      if (story) listener.view(story);
+      // Not at once: whoever listens is still being made.
+      if (story) queueMicrotask(() => listener.view(story!));
     },
     pause: (paused) => send({ type: "pause", paused }),
     advance: (seconds) => send({ type: "advance", seconds }),

@@ -1,5 +1,6 @@
 /** The first minutes: one thing to try at a time, in one line at the lower left. */
 import { el } from "../../dom";
+import { press } from "../../play/tap";
 import type { SoundName } from "../../sound/names";
 import "./lesson.css";
 
@@ -30,6 +31,22 @@ const TEXTS: Readonly<Record<LessonStep, readonly [keys: readonly string[], text
   board: [["M"], "Find the incident board in the NOC. The map knows the way."],
 };
 
+const TOUCH_TEXTS: typeof TEXTS = {
+  walk: [["Stick"], "Hold the left half and push. Your legs have 100% uptime."],
+  look: [["Drag"], "Drag the right half to look. The monitoring will not."],
+  run: [["Stick"], "Push it to the rim to run. That is called incident response."],
+  laptop: [["Use"], "Go to your laptop and tap Use. It has stickers, so it works."],
+  pods: [[], "Tap the words: kubectl, get, pods, -n, console. The traditional first move."],
+  leave: [["✕"], "Stand up again. Once will do. The terminal is clingy."],
+  page: [["Use"], "Take a page from a shelf. Documentation: rare, but it exists."],
+  handbook: [["Handbook"], "Open your handbook. Reading before typing is legal."],
+  talk: [["Phone"], "Talk to a colleague. They cannot hang up on text."],
+  board: [["Map"], "Find the incident board in the NOC. The map knows the way."],
+};
+
+export const lessonText = (step: LessonStep, touch: boolean): (typeof TEXTS)[LessonStep] =>
+  (touch ? TOUCH_TEXTS : TEXTS)[step];
+
 export interface LessonState {
   /** In the order of `LESSON_STEPS`. */
   done: readonly LessonStep[];
@@ -52,6 +69,8 @@ export interface Lesson {
   readonly over: boolean;
   /** The game calls this for the key X. */
   dismiss(): void;
+  /** Words for fingers, or for keys. */
+  touch(on: boolean): void;
 }
 
 /** How long the tick stays. */
@@ -68,6 +87,7 @@ export function createLesson(
   let state = lessonStart(done);
   let shown: LessonStep | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let fingers = false;
 
   const keys = el("span", "lesson-keys");
   const text = el("span", "lesson-text");
@@ -83,7 +103,7 @@ export function createLesson(
     element.classList.remove("lesson-ticked");
     element.hidden = shown === null;
     if (shown === null) return;
-    const [caps, words] = TEXTS[shown];
+    const [caps, words] = lessonText(shown, fingers);
     keys.replaceChildren(...caps.map((c) => el("kbd", "lesson-key", c)));
     keys.hidden = caps.length === 0;
     text.textContent = words;
@@ -97,7 +117,7 @@ export function createLesson(
     out.finished([...state.done]);
     show();
   }
-  skip.addEventListener("click", dismiss);
+  press(skip, dismiss);
   show();
 
   return {
@@ -118,5 +138,11 @@ export function createLesson(
       return state.step === null;
     },
     dismiss,
+    touch(on) {
+      if (on === fingers) return;
+      fingers = on;
+      // A tick that is showing stays; what follows has the new words.
+      if (!element.classList.contains("lesson-ticked")) show();
+    },
   };
 }

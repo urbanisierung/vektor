@@ -55,6 +55,18 @@ class Keys {
   }
 }
 
+let coarse = false;
+/** Bevels under this many metres are not seen on a small screen, and cost three quarters of a box. */
+const SEEN = 0.011;
+
+/** For phones: from now on every Mesher here makes round things with fewer sides, and boxes without tiny bevels. */
+export function coarsen(on: boolean): void {
+  coarse = on;
+}
+
+const sides = (segments: number): number =>
+  coarse && segments > 6 ? Math.max(6, Math.round(segments * 0.6)) : segments;
+
 /**
  * Collects triangles in one space and builds one mesh. Every method keeps faces counter-clockwise
  * seen from outside. UVs are planar along the main axis of the normal, in metres.
@@ -102,8 +114,9 @@ export class Mesher {
     }
   }
 
-  /** Box around `at` with half extents, chamfered by `bevel`. */
-  box(at: V3, half: V3, bevel = 0, yaw = 0): void {
+  /** Box around `at` with half extents, chamfered by `wanted`. */
+  box(at: V3, half: V3, wanted = 0, yaw = 0): void {
+    const bevel = coarse && wanted < SEEN ? 0 : wanted;
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     const turn = (p: V3): V3 => [c * p[0] + s * p[2], p[1], c * p[2] - s * p[0]];
@@ -152,6 +165,7 @@ export class Mesher {
   /** Round tube along a path, mitred at bends, with capped ends. */
   pipe(path: readonly V3[], radius: number, segments = 10): void {
     const rows: V3[][] = [];
+    const n = sides(segments);
     let side: V3 | undefined;
     const last = path.length - 1;
     for (let i = 0; i <= last; i++) {
@@ -167,8 +181,8 @@ export class Mesher {
       const axis = unit(sub(bend, scale(t, dot(bend, t))));
       const s = side;
       rows.push(
-        Array.from({ length: segments }, (_, k) => {
-          const a = (k / segments) * Math.PI * 2;
+        Array.from({ length: n }, (_, k) => {
+          const a = (k / n) * Math.PI * 2;
           let d = add(scale(s, Math.cos(a) * radius), scale(up, Math.sin(a) * radius));
           d = add(d, scale(axis, dot(d, axis) * (1 / inner - 1)));
           return add(p, d);
@@ -189,9 +203,10 @@ export class Mesher {
     at: V3,
     axis: "x" | "y",
   ): void {
+    const n = sides(segments);
     const rows = profile.map(([along, r]) =>
-      Array.from({ length: segments }, (_, k): V3 => {
-        const a = (k / segments) * Math.PI * 2;
+      Array.from({ length: n }, (_, k): V3 => {
+        const a = (k / n) * Math.PI * 2;
         const [c, s] = [Math.cos(a) * r, Math.sin(a) * r];
         return add(at, axis === "x" ? [along, c, s] : [s, along, c]);
       }),

@@ -80,10 +80,15 @@ interface Tracked {
   start(own: Transforms): void;
 }
 
+/** Triangles of a mesh that is still taken for a panel. */
+const PANEL = 200;
+
 export function createPictures(ctx: EngineContext, options: PictureOptions, pages?: number) {
   const { device } = ctx;
   const limit = Math.min(pages ?? PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
-  const meshes = new Map<MeshId, { data: MeshData; own?: MeshId }>();
+  /** `data` until it is in the buffer here. */
+  const meshes = new Map<MeshId, { data: MeshData | null; own?: MeshId }>();
+  const phone = ctx.quality.tier === "phone";
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */
   const materials = new Map<MaterialId, { own: MaterialId; picture: Owned | null }>();
@@ -91,7 +96,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
   let gpu: ReturnType<typeof createResources> | undefined;
 
   function createResources() {
-    const geometry = createGeometry(device, ctx.quality.tier === "phone");
+    const geometry = createGeometry(device, phone);
     const culler = createCuller(ctx, geometry);
     const list: DrawList = culler.createDrawList("pictures", { maxViews: 1 });
     const { FRAGMENT } = GPUShaderStage;
@@ -388,12 +393,18 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
     /** Adds the picture's half of a batch, if its material has one. `batch` is the scene's. */
     addBatch(desc: BatchDesc, batch: Batch): Batch {
       const material = materials.get(desc.material);
-      if (!material) return batch;
+      if (!material) {
+        // Phones have no room for copies of what is no panel: such a mesh shows no picture later.
+        const plain = phone && meshes.get(desc.mesh);
+        if (plain && plain.data && plain.data.indices.length > PANEL * 3) meshes.delete(desc.mesh);
+        return batch;
+      }
       const mesh = meshes.get(desc.mesh);
       const matrices = tracked.get(desc.transforms);
       if (!mesh || !matrices) throw new RangeError("this mesh is too large for a picture");
       const g = resources();
-      mesh.own ??= g.geometry.addMesh(mesh.data);
+      mesh.own ??= g.geometry.addMesh(mesh.data!);
+      mesh.data = null;
       if (!matrices.own) {
         matrices.own = g.geometry.createTransforms(matrices.size);
         matrices.start(matrices.own);

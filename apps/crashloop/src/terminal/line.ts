@@ -97,6 +97,17 @@ export class Line {
     return "changed";
   }
 
+  /** The line as a field wrote it: ends a search. */
+  set(text: string, cursor: number): void {
+    this.query = null;
+    this.text = text;
+    this.cursor = Math.max(0, Math.min(text.length, cursor));
+  }
+
+  get past(): readonly string[] {
+    return this.history;
+  }
+
   /** Shown instead of the prompt while Ctrl-R searches. */
   get search(): string | null {
     return this.query === null ? null : `(reverse-i-search)\`${this.query}': `;

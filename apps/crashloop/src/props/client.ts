@@ -6,10 +6,18 @@ import { createPropsWorld, type PropsWorld } from "./world";
 
 export type PropsWorker = Pick<Worker, "postMessage" | "addEventListener">;
 
-const start = (): PropsWorker =>
-  new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+// Vite wants to see both in full.
+const start = ({ context }: Engine): PropsWorker =>
+  context.quality.tier === "phone"
+    ? new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name: "coarse" })
+    : new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 
-export function startProps(engine: Engine, worker: PropsWorker = start()): PropsWorld {
+/** `made`: the meshes are with the engine, or never will be. For phones, which wait for it. */
+export function startProps(
+  engine: Engine,
+  worker: PropsWorker = start(engine),
+): Omit<PropsWorld, "finish"> & { readonly made: Promise<void> } {
+  const made = Promise.withResolvers<void>();
   let world: PropsWorld | null = null;
   let here: ReadonlySet<string> = new Set();
   const waiting: ((source: Painted) => void)[] = [];
@@ -22,14 +30,20 @@ export function startProps(engine: Engine, worker: PropsWorker = start()): Props
     if ("plan" in data) {
       world = createPropsWorld(engine, data.plan, painter);
       world.show(here);
+      if (engine.context.quality.tier === "phone") world.finish();
+      made.resolve();
       return;
     }
     waiting.shift()!(data.picture);
     data.picture.close();
   });
   // The game goes on without them, so this only says why the building is empty.
-  worker.addEventListener("error", (e) => console.error(`The props' worker failed: ${e.message}`));
+  worker.addEventListener("error", (e) => {
+    console.error(`The props' worker failed: ${e.message}`);
+    made.resolve();
+  });
   return {
+    made: made.promise,
     update: (dt, eye, look) => world?.update(dt, eye, look),
     show(from) {
       here = from;

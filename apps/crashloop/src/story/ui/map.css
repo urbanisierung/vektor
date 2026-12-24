@@ -174,3 +174,42 @@
     animation: none !important;
   }
 }
+
+/* Phones: one floor under the other, each large enough to read and panned sideways. */
+#hud.touching .map-screen {
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px))
+    max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+}
+#hud.touching .map-poster {
+  border-width: 3px;
+}
+#hud.touching .map-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+#hud.touching .map-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+#hud.touching .map-key {
+  display: none;
+}
+#hud.touching .map-floors {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px;
+}
+#hud.touching .map-floor {
+  overflow-x: auto;
+}
+/* The smallest name is 1.08 m high: 12px of it need this much. */
+#hud.touching .map-floor svg {
+  width: max(100%, 690px);
+}
+#hud.touching .map-floor-2 svg {
+  width: 390px;
+}
+#hud.touching .map-floor figcaption {
+  position: sticky;
+  left: 0;
+}

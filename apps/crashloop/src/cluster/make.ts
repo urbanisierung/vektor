@@ -24,6 +24,8 @@ export interface World {
   terminal(id: TerminalId): Terminal;
   /** Returns what to call after every second. */
   watch?(tell: (traffic: Traffic) => void): () => void;
+  /** Fetches kubectl, if it is not there. */
+  warm?(): void;
 }
 /** What outlives a cluster: kubectl. */
 export type MakeWorld = (
@@ -47,6 +49,7 @@ export const makeWorld: MakeWorld = (seed, progress) => {
     return {
       cluster,
       user: PLAYER,
+      warm: kubectl.warm,
       watch: (tell) => createTraffic(cluster, tell),
       terminal: (host) => createTerminal({ cluster, kubectl, user: PLAYER, host }),
       admin: () => createTerminal({ cluster, kubectl, user: "admin", host: "control-1" }),

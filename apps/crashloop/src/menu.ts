@@ -4,8 +4,9 @@
 import "./ui.css";
 import "./menu.css";
 import type { Tier } from "@vektor/engine";
+import { isPhone } from "@vektor/shell";
 import { el } from "./dom";
-import { backoff, HELP, LABELS, parts, TIPS } from "./menu-text";
+import { backoff, HELP, LABELS, parts, TIPS, TOUCH_CONTROLS, TOUCH_HELP } from "./menu-text";
 import { type Action, ACTIONS, defaultSettings, keyName, rebind, type Settings } from "./settings";
 
 export interface Menu {
@@ -261,6 +262,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
   const quality = el("select");
   for (const [value, label] of [
     ["", "Automatic"],
+    ...(isPhone() ? [["phone", "Phone"] as const] : []),
     ["low", "Low (laptop on battery)"],
     ["medium", "Medium"],
     ["high", "High"],
@@ -274,7 +276,10 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     settings.tier = (quality.value || null) as Tier | null;
     changed();
   });
-  syncs.push(() => (quality.value = settings.tier ?? ""));
+  syncs.push(() => {
+    const listed = [...quality.options].some((o) => o.value === settings.tier);
+    quality.value = listed ? settings.tier! : "";
+  });
   const sync = (): void => {
     for (const each of syncs) each();
     box.classList.toggle("menu-calm", settings.calm);
@@ -360,15 +365,23 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     "controls",
     "Controls",
     list,
+    el(
+      "dl",
+      "menu-fingers",
+      ...TOUCH_CONTROLS.flatMap(([term, text]) => [
+        el("dt", "", term),
+        el("dd", "", ...rich(text)),
+      ]),
+    ),
     refused,
-    button("menu-quiet", "Restore default keys", () => {
+    button("menu-quiet menu-restore", "Restore default keys", () => {
       settings.bindings = defaultSettings(settings.calm).bindings;
       showKeys();
       changed();
     }),
     el(
       "p",
-      "menu-note",
+      "menu-note menu-gamepad",
       "Mouse looks. Gamepad: sticks walk and look, A use, B back, X phone, Y handbook, LB hint, RB map, LT crouch, RT run, Start pause.",
     ),
   );
@@ -382,7 +395,12 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     el(
       "dl",
       "",
-      ...HELP.flatMap(([term, text]) => [el("dt", "", term), el("dd", "", ...rich(text))]),
+      ...HELP.flatMap(([term, text]) => {
+        const fingers = TOUCH_HELP[term];
+        const said = el("dd", fingers ? "menu-keyed" : "", ...rich(text));
+        const touched = fingers ? [el("dd", "menu-fingers", ...rich(fingers))] : [];
+        return [el("dt", "", term), said, ...touched];
+      }),
     ),
     el("p", "menu-note", "Not affiliated with Kubernetes or The Linux Foundation. ", licences),
   );
@@ -410,7 +428,8 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
   };
   const erase = button("menu-quiet menu-erase", "Delete my progress", () => {
     if (!confirm) {
-      erase.textContent = "Really? Click again. No backups.";
+      const verb = root.classList.contains("touching") ? "Tap" : "Click";
+      erase.textContent = `Really? ${verb} again. No backups.`;
       erase.classList.add("menu-sure");
       confirm = window.setTimeout(calmDown, 4000);
       return;
@@ -457,26 +476,9 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     el("div", "menu-side", toaster.node, panels.settings, panels.controls, panels.help),
   );
 
-  // Phones: a friendly no, with a way in.
-  const touchOnly =
-    matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
-  const gate = el(
-    "div",
-    "menu-gate",
-    el("p", "", "This one needs a keyboard. Your boss would also prefer that."),
-    button("menu-enter", "I have one, let me in", () => {
-      gate.hidden = true;
-      page.hidden = false;
-      play.focus();
-    }),
-  );
-  gate.hidden = !touchOnly;
-  page.hidden = touchOnly;
-
   const box = el(
     "div",
     "menu",
-    gate,
     page,
     el(
       "footer",

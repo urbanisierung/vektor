@@ -43,3 +43,11 @@
     animation: none;
   }
 }
+
+/* Phones: narrower, the world stays in sight. */
+#hud.touching .errand-list {
+  width: min(15rem, 100%);
+}
+#hud.touching .errand-row {
+  padding: 4px 8px;
+}

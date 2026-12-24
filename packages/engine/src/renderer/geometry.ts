@@ -532,7 +532,8 @@ export function createGeometry(device: GPUDevice, packed = false) {
         min,
         max,
       });
-      sources[meshes.length - 1] = data;
+      // As above: on phones nobody asks once the buffer is there.
+      if (waiting || !packed) sources[meshes.length - 1] = data;
       return (meshes.length - 1) as MeshId;
     },
 

@@ -114,3 +114,37 @@ test("exec, files and errors", async () => {
   expect(wrong.out).toContain(`the server doesn't have a resource type "pots"`);
   expect(wrong.code).toBe(1);
 });
+
+test("commands one after another share a memory, at once they do not", async () => {
+  const real = WebAssembly.Memory;
+  let made = 0;
+  WebAssembly.Memory = class extends real {
+    constructor(size: WebAssembly.MemoryDescriptor) {
+      super(size);
+      made++;
+    }
+  };
+  try {
+    const packed = readFileSync(new URL("../dist/kubectl.wasm.gz", import.meta.url));
+    const own = await createKubectl(gunzipSync(packed));
+    const version = async (): Promise<string> => {
+      let out = "";
+      await own.run(["version", "--client"], {
+        host,
+        files: new Files(),
+        cwd: "/",
+        env: { HOME: "/" },
+        write: (_fd, text) => (out += text),
+      });
+      return out;
+    };
+    const first = await version();
+    expect(first).toContain("v1.38.0");
+    expect(await version()).toBe(first);
+    expect(made).toBe(1);
+    expect(await Promise.all([version(), version()])).toEqual([first, first]);
+    expect(made).toBe(2);
+  } finally {
+    WebAssembly.Memory = real;
+  }
+}, 60_000);

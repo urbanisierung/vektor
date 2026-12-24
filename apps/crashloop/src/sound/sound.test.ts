@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { SOUNDS } from "./names";
 import { createSound } from "./sound";
 
@@ -87,4 +87,18 @@ describe("sound", () => {
     // step, then the new room, the siren, the tick and the music
     expect(started).toHaveLength(SOUNDS.length + 6);
   });
+});
+
+test("after a call the next touch brings the sound back", () => {
+  const win = Object.assign(new EventTarget(), { document: new EventTarget() });
+  vi.stubGlobal("window", win);
+  let resumed = 0;
+  const { ctx } = fake();
+  Object.assign(ctx, { state: "interrupted", resume: async () => void resumed++ });
+  const target = new EventTarget();
+  createSound(() => ctx, target);
+  target.dispatchEvent(new Event("pointerdown"));
+  win.dispatchEvent(new Event("pointerup"));
+  expect(resumed).toBe(1);
+  vi.unstubAllGlobals();
 });

@@ -89,6 +89,9 @@ interface Go {
   _scheduledTimeouts: Map<number, ReturnType<typeof setTimeout>>;
 }
 
+/** Pages of 64 KB that the module asks for at least. */
+const PAGES = 1024;
+
 /** The host as the Go side calls it. Kept as methods: a host may be an object of a class. */
 function outside(host: Host, diff: (from: string, to: string) => string): object {
   return {
@@ -133,6 +136,15 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
     ? WebAssembly.compileStreaming(wasm)
     : WebAssembly.compile(wasm));
   const scope = globalThis as unknown as Record<string, unknown> & { Go: new () => Go };
+  /** Memories of commands that have ended. */
+  const spare: WebAssembly.Memory[] = [];
+  const memory = (): WebAssembly.Memory => {
+    const used = spare.pop();
+    if (!used) return new WebAssembly.Memory({ initial: PAGES });
+    // Go expects zeros.
+    new Uint8Array(used.buffer).fill(0);
+    return used;
+  };
   return {
     async run(args, { host, files, cwd, env, stdin = "", write, now, signal }) {
       const go = new scope.Go();
@@ -148,6 +160,8 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
         silence(go);
       };
       if (now) setClock(go, now);
+      const room = memory();
+      go.importObject["gojs"]!["memory"] = room;
       const instance = await WebAssembly.instantiate(module, go.importObject);
       const own: Record<string, unknown> = {
         kubectlHost: outside(host, (from, to) =>
@@ -176,6 +190,8 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
         over = true;
         code = 130;
       }
+      // One that was given up may still be written to.
+      else spare.push(room);
       silence(go);
       return code;
     },

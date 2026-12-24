@@ -361,3 +361,91 @@
   opacity: 1;
   transform: none;
 }
+
+/* Phones: targets for thumbs, 12px at least, and wide things scroll sideways. */
+#hud.touching .book {
+  padding: 8px;
+}
+#hud.touching .book-tabs {
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+}
+#hud.touching .book button.book-tab {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 12px;
+}
+#hud.touching .book-paper {
+  overscroll-behavior: contain;
+}
+#hud.touching .book input.book-search {
+  min-height: 44px;
+  font-size: 16px;
+}
+#hud.touching .book button.book-entry {
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+#hud.touching .book button.book-back,
+#hud.touching .book button.book-step {
+  min-width: 44px;
+  min-height: 44px;
+}
+#hud.touching .book-label,
+#hud.touching .book-entry-book,
+#hud.touching .book-kicker,
+#hud.touching .book-skills span {
+  font-size: 12px;
+}
+#hud.touching .book-command {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 4px 0;
+  padding: 10px 8px;
+  vertical-align: middle;
+}
+#hud.touching .book-text code {
+  font-size: max(0.85em, 12px);
+}
+#hud.touching .book button.book-fence {
+  min-height: 44px;
+}
+#hud.touching .book-fence code {
+  overflow-x: auto;
+  white-space: pre;
+}
+#hud.touching .book-fence::after {
+  content: "tap to copy";
+  font-size: 12px;
+}
+#hud.touching .book-table table {
+  width: max-content;
+  min-width: 100%;
+  overflow-wrap: normal;
+}
+#hud.touching .book-table td {
+  max-width: 16rem;
+}
+/* Little height: the cover goes, the text gets the room. */
+@container side (height < 420px) {
+  #hud.touching .book {
+    padding: 4px;
+  }
+  #hud.touching .book-cover,
+  #hud.touching .book-rings,
+  #hud.touching .book-stain {
+    display: none;
+  }
+  #hud.touching .book button.book-tab {
+    padding-block: 0;
+  }
+  #hud.touching .book-paper {
+    padding: 8px 12px 12px;
+    background: var(--paper);
+  }
+}

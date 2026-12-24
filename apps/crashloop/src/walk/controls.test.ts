@@ -35,3 +35,14 @@ test("the left stick walks, the triggers run and crouch, and keys do not add up 
   readControls({ keys: new Set() }, look, false, out, DEFAULT_BINDINGS, pad);
   expect(out).toMatchObject({ x: 0, y: 0, buttons: 0 });
 });
+
+test("the thumb walks, and runs when pushed to the rim", () => {
+  const out = still();
+  const none = { keys: new Set<string>() };
+  readControls(none, look, true, out, DEFAULT_BINDINGS, null, { x: 0, y: 0.5, buttons: 0 });
+  expect(out).toMatchObject({ x: 0, y: 0.5, buttons: 0 });
+  readControls(none, look, true, out, DEFAULT_BINDINGS, null, { x: 0, y: 1, buttons: Button.jump });
+  expect(out).toMatchObject({ y: 1, buttons: Button.jump | Button.run });
+  readControls(none, look, false, out, DEFAULT_BINDINGS, null, { x: 0, y: 1, buttons: 1 });
+  expect(out).toMatchObject({ y: 0, buttons: 0 });
+});

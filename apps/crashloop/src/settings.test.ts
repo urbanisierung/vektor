@@ -86,3 +86,8 @@ describe("settings", () => {
     expect(new Set(all).size).toBe(all.length);
   });
 });
+
+test("the phone's tier is a saved value", () => {
+  const storage = { getItem: () => JSON.stringify({ tier: "phone" }) };
+  expect(loadSettings(storage, false).tier).toBe("phone");
+});
