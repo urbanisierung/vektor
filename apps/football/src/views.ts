@@ -24,4 +24,8 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   boards: { eye: [-14, 0.8, -31], at: [12, 0.8, -43] },
   /** Everything from the place of the cameras, with a wide lens' distance. */
   round: { eye: [-58, 24, 46], at: [30, 3, -25] },
+  /** The home bench. */
+  bench: { eye: [-9, 1.7, -34], at: [-15.5, 0.8, -41] },
+  /** Behind the net, close. */
+  net: { eye: [57.5, 1.4, -5.5], at: [50, 1.1, 1.5] },
 };
