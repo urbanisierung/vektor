@@ -214,8 +214,17 @@ export function createTurf(ctx: EngineContext, scene: Scene, camera: Camera, sta
       before(surfaceShader, "surface") +
       turfShader;
     const fragment = groundPasses.slice(groundPasses.indexOf("struct Prepass"));
+    // Of a lamp in one leaf the others hide the most: `shine` is what is left of every mirror image.
+    const energy = "return 1.0 + f0 * (1.0 / clamp(terms.x + terms.y, 0.05, 1.0) - 1.0);";
+    if (!brdfShader.includes(energy)) throw new Error("brdf.wgsl: compensation has changed");
     const lit =
-      brdfShader +
+      brdfShader.replace(
+        energy,
+        energy
+          .replace("return", "return shine *")
+          .replace("* 1.0 +", "* (1.0 +")
+          .replace(";", ");"),
+      ) +
       probeLookup +
       mirrorLookup +
       opaqueShader.replace(/@vertex\s+fn vs\([\s\S]*?\n}\n/, "");
