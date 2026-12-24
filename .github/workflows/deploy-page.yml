@@ -1,13 +1,11 @@
 name: deploy-page
 
-# Puts the landing page and its games on Cloudflare Pages: https://vektor-deck9.pages.dev.
-# Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, see
+# Puts the landing page and its games on Cloudflare Pages, https://vektor-deck9.pages.dev, and the game
+# server on Fly.io. Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, see
 # packages/hosting/README.md.
 #
-# Solo play only until the game server is on Fly.io. Then the page and the server must go out together,
-# server first, because they refuse each other when their protocol versions differ: add a step with
-# `flyctl deploy --remote-only --ha=false` and the secret FLY_API_TOKEN before the build, and remove
-# GAME_SERVER, so that the page takes the address from fly.toml.
+# Without the secret FLY_API_TOKEN there is no server, and the page offers solo play only. With it the
+# server goes first: page and server refuse each other when their protocol versions differ.
 on:
   push:
     branches: [main]
@@ -26,7 +24,7 @@ jobs:
     # A manual run can name any branch; only main goes live.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,10 +39,25 @@ jobs:
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Is there a game server
+        id: server
+        env:
+          HAS_TOKEN: ${{ secrets.FLY_API_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ]; then echo "address=" >> "$GITHUB_OUTPUT"; else echo "address=none" >> "$GITHUB_OUTPUT"; fi
       - name: Build
         env:
-          GAME_SERVER: none
+          # Empty: the address from fly.toml.
+          GAME_SERVER: ${{ steps.server.outputs.address }}
         run: pnpm --filter @vektor/hosting run page
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        if: steps.server.outputs.address != 'none'
+      # Fly.io builds the image. Only one machine: matches live in its memory.
+      - name: Deploy the game server
+        if: steps.server.outputs.address != 'none'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only --ha=false
       # The token is only here, out of reach of everything that the build runs.
       - name: Deploy
         env:

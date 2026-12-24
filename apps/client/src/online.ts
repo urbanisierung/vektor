@@ -6,14 +6,15 @@ import { ui } from "./game/ui";
 
 const OUTDATED = "New version available. Reload the page.";
 const FULL = "Server full. Driving offline until a place is free.";
+const NO_PLACE = "No place is free. Trying again.";
 const LOST = "Connection lost. Reconnecting.";
 
 export function createOnline(sim: Sim, url: string, open: typeof connect = connect) {
   let net: ReturnType<typeof connect> | undefined;
   /** What the sim was last told. */
   let name: string | undefined;
-  /** The mode of the rooms we joined. */
-  let mode = -1;
+  /** Where `net` leads: the game's rooms of one mode, or a private one. */
+  let where = "";
   let wasOnline = false;
   let outdated = false;
   let notice = "";
@@ -27,20 +28,26 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
      * of a lost Hello or Ping.
      */
     get joining(): boolean {
-      return net?.state === "open" && !sim.match[Match.online] && !sim.rejected;
+      if (net?.state !== "open" || sim.match[Match.online]) return false;
+      // The places of a private room are given to people who may still go, so keep asking.
+      return ui.party?.code ? sim.rejected !== Rejected.version : !sim.rejected;
     },
     /** Call once per frame, after its ticks. */
     pump(): void {
       if (outdated) return;
-      if (!ui.playing) {
+      if (!ui.playing && !ui.inRoom) {
         net?.close();
         net = undefined;
         wasOnline = false;
         notice = "";
         return;
       }
-      if (net && mode !== ui.mode) {
-        // Another mode is played in other rooms.
+      const { party } = ui;
+      // In a private room the host chooses the mode; ours is only what the first one starts with.
+      const to = party?.code
+        ? party.address(url)
+        : `${url}${url.includes("?") ? "&" : "?"}mode=${MODES[ui.mode]!.key}`;
+      if (net && to !== where) {
         net.close();
         net = undefined;
         wasOnline = false;
@@ -49,9 +56,15 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
         return;
       }
       if (!net) {
-        mode = ui.mode;
-        const where = `${url}${url.includes("?") ? "&" : "?"}mode=${MODES[mode]!.key}`;
-        net = open(where, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+        where = to;
+        const made = open(to, (p) => (party ?? sim).receive(p), {
+          onOpen: () => party?.opened(made),
+          onClose() {
+            sim.disconnect();
+            party?.closed();
+          },
+        });
+        net = made;
       }
       const { rejected } = sim;
       if (rejected === Rejected.version) {
@@ -64,7 +77,14 @@ export function createOnline(sim: Sim, url: string, open: typeof connect = conne
       if (net.state === "open") for (let p; (p = sim.transmit());) net.send(p);
       const online = sim.match[Match.online] !== 0;
       wasOnline ||= online;
-      notice = rejected === Rejected.full ? FULL : wasOnline && !online ? LOST : "";
+      notice =
+        rejected === Rejected.full
+          ? party?.code
+            ? NO_PLACE
+            : FULL
+          : wasOnline && !online
+            ? LOST
+            : "";
     },
   };
 }

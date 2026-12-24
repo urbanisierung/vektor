@@ -156,7 +156,7 @@
   color: var(--accent);
   background: rgb(111 211 255 / 12%);
 }
-.menu input.name {
+.menu :is(input.name, .party input) {
   min-width: 0;
   min-height: 38px;
   box-sizing: border-box;
@@ -276,7 +276,7 @@
     margin-left: 0;
     border-radius: 3px;
   }
-  .menu input.name {
+  .menu :is(input.name, .party input) {
     min-height: 44px;
     font-size: 16px;
   }

@@ -15,6 +15,7 @@
     "./stats": "./src/stats.ts",
     "./shell.css": "./src/shell.css",
     "./pad.css": "./src/pad.css",
+    "./party.css": "./src/party.css",
     "./phone.css": "./src/phone.css"
   },
   "scripts": {

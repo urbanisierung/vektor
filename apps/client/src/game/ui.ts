@@ -1,3 +1,4 @@
+import type { Party } from "@vektor/shell";
 import { type Bindings, DEFAULT_BINDINGS } from "./settings";
 
 /** Shared between the menu and the frame loop. */
@@ -7,6 +8,8 @@ export const ui: {
   bindings: Readonly<Bindings>;
   name: string;
   notice: string;
+  party: Party | null;
+  inRoom: boolean;
   mode: number;
   /** Solo match wanted, as of the last time the menu closed; `round` rises with Play on the title. */
   solo: { round: number; opponents: number; skill: number };
@@ -23,6 +26,10 @@ export const ui: {
   name: "",
   /** What the HUD says about the connection; "" for none. */
   notice: "",
+  /** Private rooms; null without a server. Set before the menu is made. */
+  party: null,
+  /** Connected to a private room, also behind the menu. */
+  inRoom: false,
   /** The `Mode` to play, as of the last time the menu closed. */
   mode: 0,
   solo: { round: 0, opponents: 0, skill: 1 },

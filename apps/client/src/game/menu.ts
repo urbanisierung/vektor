@@ -1,6 +1,13 @@
 /** Start and pause screen over the live scene, usable with keyboard or gamepad alone. */
 import type { Tier } from "@vektor/engine";
-import { isPhone, type PadPrefs, padPrefs, setPadPrefs } from "@vektor/shell";
+import {
+  createPartyPanel,
+  isPhone,
+  type PartyPanel,
+  type PadPrefs,
+  padPrefs,
+  setPadPrefs,
+} from "@vektor/shell";
 import { deadzone, Pad } from "./controls";
 import { MODES } from "./modes";
 import { takeMatch } from "./resume";
@@ -40,8 +47,10 @@ const TEMPLATE = `
     <p class="lead">Night shift. Level nine.</p>
     <p class="touch"></p>
     <button type="button" class="play">Play</button>
+    <button type="button" class="friends" hidden>Play with friends</button>
     <button type="button" class="quit" hidden>Back to title</button>
-    <label>Name <input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Driver"></label>
+    <div class="room" hidden></div>
+    <label class="own">Name <input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Driver"></label>
     <label>Volume <input class="volume" type="range" min="0" max="100" step="5"></label>
     <label>Quality <select class="tier">
       <option value="">Auto</option><option value="low">Low</option><option value="medium">Medium</option>
@@ -53,8 +62,8 @@ const TEMPLATE = `
     <label class="padset">Buttons on <select class="hand">
       <option value="right">Right</option><option value="left">Left</option>
     </select></label>
-    <label>Mode <select class="mode"></select></label>
-    <p class="rule"></p>
+    <label class="own">Mode <select class="mode"></select></label>
+    <p class="rule own"></p>
     <label class="solo" hidden>Opponents <select class="opponents">
       <option value="0">None</option><option value="1">1</option><option value="2">2</option>
       <option value="3">3</option><option value="4">4</option><option value="5">5</option>
@@ -100,6 +109,10 @@ export function createMenu(
   const { signal } = abort;
 
   let paused = false;
+  /** The room's panel is in place of what the title offers. */
+  let friends = false;
+  const { party } = ui;
+  let panel: PartyPanel | null = null;
   let capturing: Action | null = null;
   const applied = settings.tier ?? "";
 
@@ -123,16 +136,28 @@ export function createMenu(
     }
   }
 
+  const layOut = (): void => {
+    const inside = party?.code != null;
+    friends ||= inside;
+    play.hidden = friends && !paused;
+    q(".friends").hidden = !party || paused || inside;
+    q(".friends").textContent = friends ? "Back" : "Play with friends";
+    q(".room").hidden = !friends || (paused && !inside);
+    quit.hidden = !paused;
+    quit.textContent = inside ? "Leave the room" : "Back to title";
+    for (const row of el.querySelectorAll<HTMLElement>(".own")) row.hidden = friends;
+    panel?.update();
+  };
   const open = (pause: boolean): void => {
     paused = pause;
     ui.menuOpen = true;
     ui.playing = pause;
     play.textContent = pause ? "Resume" : "Play";
-    quit.hidden = !pause;
+    layOut();
     el.classList.toggle("paused", pause);
     root.classList.add("in-menu");
     el.hidden = false;
-    play.focus();
+    if (!play.hidden) play.focus();
   };
   const close = (): void => {
     capturing = null;
@@ -151,7 +176,34 @@ export function createMenu(
   };
 
   play.addEventListener("click", close);
-  quit.addEventListener("click", () => open(false));
+  quit.addEventListener("click", () => {
+    // The panel then opens the title itself.
+    if (party?.code) party.leave();
+    else open(false);
+  });
+  q(".friends").addEventListener("click", () => {
+    friends = !friends;
+    layOut();
+  });
+  panel =
+    party &&
+    createPartyPanel(doc, party, {
+      modes: MODES.map((m) => m.title),
+      nobody: "Driver",
+      name: settings.name,
+      rename(text) {
+        settings.name = ui.name = name.value = text;
+        saveSettings(settings);
+      },
+      connect(wanted) {
+        ui.inRoom = wanted;
+        layOut();
+      },
+      play: close,
+      wait: () => open(false),
+      notice: () => ui.notice,
+    });
+  if (panel) q(".room").append(panel.element);
   name.value = settings.name;
   name.addEventListener("input", () => {
     settings.name = name.value;
@@ -251,7 +303,7 @@ export function createMenu(
         if (!e.repeat) bind(e.code);
         return;
       }
-      const typing = doc.activeElement === name;
+      const typing = doc.activeElement?.matches("input[autocomplete]") === true;
       const pause = e.code === "Escape" || (!typing && settings.bindings.pause.includes(e.code));
       if (pause) {
         e.preventDefault();
@@ -314,11 +366,16 @@ export function createMenu(
   /** Gamepad buttons and stick directions that were down last frame. */
   let before = 0;
   let wait = 0;
+  let looked = 0;
   return {
     /** For the on-screen pause button. */
     pause: (): void => open(true),
     /** Polled once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
+      if (ui.menuOpen && friends && (looked += dt) > 0.5) {
+        looked = 0;
+        panel?.update();
+      }
       if (!pad) {
         before = 0;
         return;

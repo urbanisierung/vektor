@@ -1,6 +1,7 @@
 import { createDevices, createEngine } from "@vektor/engine";
 import {
   createFrameCap,
+  createParty,
   createResolution,
   displayInterval,
   hideMenu,
@@ -11,6 +12,7 @@ import {
   qualityFrom,
   readyPhone,
   sayLess,
+  socketAddress,
 } from "@vektor/shell";
 import { loadSim, Match, TICK_HZ } from "@vektor/sim-wasm";
 import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
@@ -48,6 +50,7 @@ async function start(): Promise<void> {
     }),
     loadSim(fetch(wasmUrl)),
   ]);
+  if (!params.has("shot") && !params.has("offline")) ui.party = createParty(sim);
   const parts = [
     await createContent(engine, sim),
     createGame(engine, sim, element("hud", HTMLElement)),
@@ -96,7 +99,7 @@ async function start(): Promise<void> {
   readyPhone();
   if (loadsLess()) sayLess();
   const solo = params.has("offline");
-  const online = solo ? null : createOnline(sim, params.get("server") || "/ws");
+  const online = solo ? null : createOnline(sim, socketAddress(params, "/ws"));
   const devices = createDevices();
   const scaling =
     tour || params.has("scale") || params.has("fixed")

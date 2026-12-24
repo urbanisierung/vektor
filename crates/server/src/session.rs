@@ -13,7 +13,8 @@ use wtransport::error::SendDatagramError;
 use wtransport::{Connection, VarInt};
 
 use crate::game::Kind;
-use crate::hub::{Hub, lock};
+use crate::hub::{Hub, Seat, lock};
+use crate::party::{Pass, Refused, Ticket, removed_packet};
 
 /// For the first Hello, between valid packets, and for one send.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -131,7 +132,7 @@ async fn hello(link: &mut Link, kind: Kind) -> Option<(Bytes, bool)> {
     let first = async {
         for _ in 0..MAX_BEFORE_HELLO {
             if let Frame::Data(bytes) = link.recv().await?
-                && let Some(version) = kind.hello(&bytes)
+                && let Some((version, _)) = kind.hello(&bytes)
             {
                 return Some((bytes, version == kind.version()));
             }
@@ -162,8 +163,36 @@ pub fn mode_from(query: Option<&str>) -> Mode {
     }
 }
 
+/// Where a connection's packets go.
+enum Place {
+    Quick(Seat),
+    Private(Pass),
+}
+
+impl Place {
+    fn receive(&self, hub: &Arc<Hub>, bytes: &[u8]) -> bool {
+        match self {
+            Self::Quick(seat) => lock(&seat.room).receive(seat.slot, bytes),
+            Self::Private(pass) => pass.receive(hub, bytes),
+        }
+    }
+    fn leave(&self) {
+        match self {
+            Self::Quick(seat) => lock(&seat.room).leave(seat.slot),
+            Self::Private(pass) => pass.leave(),
+        }
+    }
+    /// For the log. Never the code of a private room: it is the way in.
+    fn name(&self) -> (Option<u64>, usize) {
+        match self {
+            Self::Quick(seat) => (Some(seat.room_id), seat.slot),
+            Self::Private(pass) => (None, pass.place),
+        }
+    }
+}
+
 /// Serves one connection until it closes, falls silent or misbehaves.
-pub async fn run(mut link: Link, hub: &Arc<Hub>, kind: Kind) {
+pub async fn run(mut link: Link, hub: &Arc<Hub>, kind: Kind, ticket: Option<Ticket>) {
     let Some((first, current)) = hello(&mut link, kind).await else {
         return link.close().await;
     };
@@ -171,11 +200,21 @@ pub async fn run(mut link: Link, hub: &Arc<Hub>, kind: Kind) {
         return reject(link, Reject::Version).await;
     }
     let (out, mut queue) = mpsc::channel(QUEUE);
-    let Some(seat) = hub.join(kind, out) else {
-        return reject(link, Reject::Full).await;
+    let place = match ticket {
+        None => hub.join(kind, out).map(Place::Quick).ok_or(Refused::Full),
+        Some(ticket) => hub.enter(kind, &ticket, out).map(Place::Private),
     };
-    lock(&seat.room).receive(seat.slot, &first);
-    tracing::info!(room = seat.room_id, slot = seat.slot, "joined");
+    let place = match place {
+        Ok(place) => place,
+        Err(Refused::Full) => return reject(link, Reject::Full).await,
+        Err(Refused::Removed) => {
+            link.send(removed_packet()).await;
+            return link.close().await;
+        }
+    };
+    place.receive(hub, &first);
+    let (room, slot) = place.name();
+    tracing::info!(room, slot, "joined");
 
     let mut bucket = Bucket::full();
     bucket.take(); // the Hello
@@ -199,7 +238,7 @@ pub async fn run(mut link: Link, hub: &Arc<Hub>, kind: Kind) {
                 let allowed = bucket.take();
                 let taken = bytes
                     .filter(|_| allowed)
-                    .is_some_and(|bytes| lock(&seat.room).receive(seat.slot, &bytes));
+                    .is_some_and(|bytes| place.receive(hub, &bytes));
                 if taken {
                     deadline = Instant::now() + TIMEOUT;
                 } else {
@@ -209,8 +248,8 @@ pub async fn run(mut link: Link, hub: &Arc<Hub>, kind: Kind) {
         }
     }
     // `queue` is still open here, so the slot cannot have passed to someone else.
-    lock(&seat.room).leave(seat.slot);
-    tracing::info!(room = seat.room_id, slot = seat.slot, "left");
+    place.leave();
+    tracing::info!(room, slot, "left");
     link.close().await;
 }
 
@@ -241,7 +280,13 @@ mod tests {
         let (tx, from) = mpsc::unbounded_channel();
         let hub = Arc::clone(hub);
         let task = tokio::spawn(async move {
-            run(Link::Test { rx, tx }, &hub, Kind::Deck9(Mode::default())).await
+            run(
+                Link::Test { rx, tx },
+                &hub,
+                Kind::Deck9(Mode::default()),
+                None,
+            )
+            .await
         });
         Peer { to, from, task }
     }
