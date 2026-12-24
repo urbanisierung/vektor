@@ -1,7 +1,7 @@
 // Plays the built game in headless Chromium: a town by mouse and keys, then one by fingers on an emulated phone, then a scenario
 // from its opening over a question to its end. Fails on any console error.
 //   pnpm --filter @vektor/wayleave-wasm build && pnpm --filter @vektor/wayleave build
-//   pnpm --filter @vektor/wayleave play out/ [mouse|phone|story]
+//   pnpm --filter @vektor/wayleave play out/ [mouse|phone|story|city]
 // Nothing is drawn, as software rendering cannot keep up; PICTURES=1 takes pictures and minutes more. How marks look on the
 // ground: stills with `hold=`, see src/play/stage.ts. Needs Playwright, like packages/shell/shot.mjs.
 import { mkdirSync } from "node:fs";
@@ -331,6 +331,15 @@ async function byFingers() {
   await stroke([-1440, -200], [-1160, -200]);
   check((await game.seen()).roads === first.roads, "a finger's road waits");
   await game.picture("phone-road");
+  await hold({ do: "place", item: 2 });
+  await game.rest();
+  const share = await page.evaluate(
+    () => document.querySelector("#hud .options").offsetHeight / innerHeight,
+  );
+  check(share < 0.4, `the shelf leaves room for the city: ${Math.round(share * 100)} %`);
+  await game.picture("phone-shelf");
+  await hold({ do: "road", kind: 1 });
+  await stroke([-1440, -200], [-1160, -200]);
   await page.getByRole("button", { name: "Build" }).tap();
   await game.rest();
   let now = await game.seen();
@@ -434,10 +443,68 @@ async function byWatching() {
   await page.close();
 }
 
+/** The City panel: every page of it, and a line of buses changed and removed. */
+async function books(page) {
+  const { rest, picture } = await open(page);
+  await page.evaluate(() => {
+    const { city } = window.probe;
+    const road = (kind, a, b) =>
+      city.act({
+        do: "road",
+        kind,
+        curve: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b],
+      });
+    const [a, b] = [
+      [-1500, -200],
+      [-900, -200],
+    ];
+    const faults = [
+      road(0, a, b),
+      city.act({
+        do: "line",
+        kind: 0,
+        vehicles: 3,
+        fare: 2,
+        stops: [
+          [-1450, -200],
+          [-950, -200],
+        ],
+      }),
+    ];
+    for (let i = 0; i < 60 * 65; i++) city.step();
+    window.faults = faults;
+  });
+  check((await page.evaluate(() => window.faults.join())) === "0,0", "a road with a line of buses");
+  await rest();
+  const press = (name) => page.getByRole("button", { name, exact: true }).click();
+  await press("City");
+  for (const tab of ["Services", "Policies", "History", "Money"]) {
+    await press(tab);
+    await rest();
+    await picture(`city-${tab.toLowerCase()}`);
+  }
+  check(
+    (await page.getByText("Loans", { exact: true }).count()) === 1,
+    "all pages of the City panel open",
+  );
+  await press("Lines");
+  const buses = () => page.evaluate(() => (window.probe.city.lines().words[1] ?? 0) >> 8);
+  await press("One vehicle more on Bus 1");
+  check((await buses()) === 4, "a bus more on the line");
+  await picture("city-lines");
+  await press("Remove Bus 1");
+  check(
+    (await page.evaluate(() => window.probe.city.lines().words.length)) === 0,
+    "the line is gone",
+  );
+}
+
 try {
   if (!only || only === "mouse") await byMouse();
   if (!only || only === "phone") await byFingers();
   if (!only || only === "story") await byWatching();
+  if (!only || only === "city")
+    await books(await browser.newPage({ viewport: { width: 1120, height: 630 } }));
 } catch (error) {
   errors.push(String(error));
 } finally {

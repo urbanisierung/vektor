@@ -562,6 +562,15 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+  #hud .options div:not(.back) {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  #hud .options button:has(i) {
+    flex: none;
+    width: 84px;
+    padding: 2px 6px;
+  }
   #hud .tools,
   #hud .options {
     max-width: calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
