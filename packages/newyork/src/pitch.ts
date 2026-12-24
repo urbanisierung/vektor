@@ -14,6 +14,8 @@ export const Shape = {
   round: 4,
   dome: 5,
   skillion: 6,
+  /** Steep up to a kink, then nearly flat. */
+  mansard: 7,
 } as const;
 
 export interface Roof {
@@ -176,7 +178,7 @@ export function roofFor(b: {
     if (b.walls - height < 23) return flat;
     return { shape: roll < 0.7 ? Shape.gabled : Shape.hipped, height };
   }
-  if (b.shape > Shape.skillion) return flat;
+  if (b.shape > Shape.mansard) return flat;
   let height = b.roofHeight;
   if (!height) {
     const width = (rectangle(outline).short * 10) / UNIT;
@@ -366,12 +368,13 @@ const DOME = [0, 1, 2].map(
 
 /**
  * The roof of an outline and its courtyards, or null when the shape does not fit them. `way` is the way down,
- * null when unknown.
+ * null when unknown. `eaves`: where the roof ends when it reaches out over the outline.
  */
 export function makeRoof(
   rings: readonly (readonly number[])[],
   shape: number,
   way: Way | null,
+  eaves: readonly number[] = rings[0]!,
 ): Roof | null {
   const outline = rings[0]!;
   const top: number[] = [];
@@ -398,19 +401,21 @@ export function makeRoof(
       across = [-r.z, r.x];
     }
     let faces: Faces;
-    if (shape === Shape.hipped) faces = hip(outline);
-    else if (shape === Shape.round) faces = strips(outline, across, ROUND_AT, ROUND_HIGH);
+    if (shape === Shape.hipped) faces = hip(eaves);
+    else if (shape === Shape.round) faces = strips(eaves, across, ROUND_AT, ROUND_HIGH);
+    else if (shape === Shape.mansard)
+      faces = strips(eaves, across, [-1, -0.74, 0, 0.74, 1], [0, 0.8, 1, 0.8, 0]);
     else if (shape === Shape.skillion) {
-      const [low, high] = extent(outline, across[0], across[1]);
+      const [low, high] = extent(eaves, across[0], across[1]);
       const [x, z] = across;
       faces = {
         faces: [[]],
         height: (px, pz) => (high - px * x - pz * z) / (high - low || 1),
         down: across,
       };
-    } else faces = strips(outline, across, [-1, 0, 1], [0, 1, 0]);
+    } else faces = strips(eaves, across, [-1, 0, 1], [0, 1, 0]);
     for (const planes of faces.faces) {
-      let part = outline as number[];
+      let part = eaves as number[];
       for (const plane of planes) part = clip(part, plane);
       if (part.length < 6) continue;
       const points = part.map(Math.round);
@@ -424,7 +429,7 @@ export function makeRoof(
     covered +=
       (top[i + 4]! - top[i + 1]!) * (top[i + 6]! - top[i]!) -
       (top[i + 3]! - top[i]!) * (top[i + 7]! - top[i + 1]!);
-  const own = areaOf(outline);
+  const own = areaOf(shape === Shape.pyramidal || shape === Shape.dome ? outline : eaves);
   // Rounding the ridge's ends alone is more than 1 % of a very small roof.
   return own > 0 && Math.abs(covered - own) <= Math.max(0.01 * own, 32)
     ? { top, gaps, down: slope }

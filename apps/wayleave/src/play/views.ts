@@ -316,3 +316,7 @@ export function viewOfTool(tool: {
 }): number {
   return tool.do === "place" && tool.item !== undefined ? viewOfItem(tool.item) : -1;
 }
+
+/** As the display lists them. */
+export const DATA_VIEWS: readonly (readonly [name: string, ends: readonly [string, string]])[] =
+  VIEWS.map((v) => [v.name, [v.low, v.high]]);

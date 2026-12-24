@@ -3,7 +3,7 @@ import type { StreetTileDesc } from "@vektor/engine";
 import earcut from "earcut";
 import { withBeach } from "./beach";
 import { MODELLED } from "./modelled";
-import { Area, cornerOf, type Rings, TILE, type Tile, UNIT } from "./tile";
+import { Area, cornerOf, type Place, type Rings, TILE, type Tile, UNIT } from "./tile";
 
 // STREET_CELLS and STREET_TOPS of the engine; importing them would pull it into the worker.
 const CELLS = 8;
@@ -25,8 +25,8 @@ const SERVICE = 7;
 const isPath = (kind: number) => kind >= 8 && kind <= 10;
 const isDrivable = (kind: number) => kind >= 1 && kind <= SERVICE;
 
-const SIDE = TILE * UNIT;
-const CELL = SIDE / CELLS;
+/** Steps a side of the tile that is being built. */
+let SIDE = TILE * UNIT;
 /** Longest piece, in steps. */
 const LONG = 64 * UNIT;
 
@@ -65,7 +65,9 @@ export function onManhattan(x: number, z: number): boolean {
 
 const hash = (i: number) => Math.imul(i + 1, 0x9e3779b1) >>> 16;
 const pack = (x: number, z: number) => ((x & 0xffff) | (z << 16)) >>> 0;
-const clampCell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v / CELL)));
+const clampCell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor((v * CELLS) / SIDE)));
+/** Roads of towns come whole: each piece belongs to the tile that holds its middle. */
+const holds = (x: number, z: number) => x >= 0 && z >= 0 && x < SIDE && z < SIDE;
 const cellAt = (ax: number, az: number, bx: number, bz: number) =>
   clampCell((az + bz) / 2) * CELLS + clampCell((ax + bx) / 2);
 
@@ -301,10 +303,9 @@ function onGround(tile: Tile, roads: Road[]): Road[] {
   return out;
 }
 
-function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
-  const { points, width, way } = tile.roads;
-  const [ox, oz] = cornerOf(column, row);
-  const manhattan = (x: number, z: number) => onManhattan(ox + x / UNIT, oz + z / UNIT);
+function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads: Road[]) {
+  const { points, width, way, seed } = tile.roads;
+  const manhattan = (x: number, z: number) => !made && onManhattan(ox + x / UNIT, oz + z / UNIT);
   /** Quarter metres. */
   const widthAt = (road: Road, town: boolean) => {
     if (town && (road.kind === 3 || road.kind === 4)) return 72;
@@ -361,6 +362,8 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
 
   /** The run that goes on where `run` ends at point `end`, if the two are one stretch. */
   const partner = (run: Run, end: number): Run | undefined => {
+    // Tiles of a town must agree, and none knows all roads: each of them is a stretch by itself.
+    if (made) return undefined;
     const { kind, first, size } = run.road;
     if (!isDrivable(kind) || (end !== first && end !== first + size - 1)) return undefined;
     if (meeting(end, kind).length !== 2) return undefined;
@@ -461,13 +464,14 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
           points[j * 2 + 1]!,
           LONG,
           (ax, az, bx, bz, from) => {
+            if (made && !holds((ax + bx) / 2, (az + bz) / 2)) return;
             const town = manhattan((ax + bx) / 2, (az + bz) / 2);
             out.push(
               pack(ax, az),
               pack(bx, bz),
               (Math.min(65535, Math.round(along + from)) | (total << 16)) >>> 0,
               (widthAt(road, town) | (road.kind << 8) | (atStart << 16) | (atEnd << 24)) >>> 0,
-              (hash(road.index) | (flagsOf(road, town) << 16)) >>> 0,
+              ((seed?.[road.index] ?? hash(road.index)) | (flagsOf(road, town) << 16)) >>> 0,
               0,
             );
             cells.push(cellAt(ax, az, bx, bz));
@@ -492,7 +496,6 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
 // --- the raster of areas, 2 m a sample ---
 
 const WET = 512;
-const STEP = SIDE / WET;
 
 /** The kind of what is on top at each sample. */
 function rasterise(tile: Tile, at: Starts): Uint8Array {
@@ -504,8 +507,8 @@ function rasterise(tile: Tile, at: Starts): Uint8Array {
   return out;
 }
 const under = (raster: Uint8Array, x: number, z: number) => {
-  const i = Math.min(WET - 1, Math.max(0, Math.floor(x / STEP)));
-  const j = Math.min(WET - 1, Math.max(0, Math.floor(z / STEP)));
+  const i = Math.min(WET - 1, Math.max(0, Math.floor((x * WET) / SIDE)));
+  const j = Math.min(WET - 1, Math.max(0, Math.floor((z * WET) / SIDE)));
   return raster[j * WET + i]!;
 };
 
@@ -876,16 +879,22 @@ export function buildGround(
   column: number,
   row: number,
   whole: boolean,
+  /** Instead of `column` and `row`, for a town: its roads may reach over the tile's edges, and whole ones must. */
+  place?: Place,
 ): StreetTileDesc {
-  const tile = inDrivingOrder(withBeach(map, column, row));
+  const size = place?.size ?? TILE;
+  const origin = place?.origin ?? cornerOf(column, row);
+  SIDE = size * UNIT;
+  const tile = inDrivingOrder(place ? map : withBeach(map, column, row));
   const areas = offsets(tile.areas);
   const buildings = offsets(tile.buildings);
   const roads = readRoads(tile, whole);
-  const built = buildRoads(tile, column, row, onGround(tile, roads));
-  const raster = rasterise(tile, areas);
+  const built = buildRoads(tile, origin, Boolean(place), onGround(tile, roads));
+  // Only shores ask what lies beside them.
+  const wet = tile.areas.kind.some((kind) => kind === Area.water || kind === Area.pier);
   return {
-    origin: cornerOf(column, row),
-    size: TILE,
+    origin,
+    size,
     ...paintAreas(tile, areas, whole),
     roads: built.roads,
     paths: built.paths,
@@ -894,7 +903,7 @@ export function buildGround(
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
-    shores: buildShores(tile, areas, raster),
+    shores: wet ? buildShores(tile, areas, rasterise(tile, areas)) : new Uint32Array(0),
     decks: buildDecks(tile, roads, built),
     ...buildRoofs(tile, buildings),
   };
