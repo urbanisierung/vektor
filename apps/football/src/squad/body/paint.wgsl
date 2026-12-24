@@ -391,6 +391,9 @@ fn painted_shirt(spot: Spot, back: bool) -> Painted {
   } else if back && (pattern == 1u || pattern == 2u || pattern == 6u) {
     // Numbers need a calm ground.
     color = mix(color, row(2u).rgb, within(vec2f(x, y - 1.27), vec2f(0.15, 0.2), px));
+  } else if !back && row(6u).w < 0.5 && (pattern == 1u || pattern == 2u) {
+    color = mix(color, row(2u).rgb, within(vec2f(x, y - 1.225), vec2f(0.145, 0.034), px));
+    color = mix(color, row(2u).rgb, within(vec2f(x + 0.085, y - 1.33), vec2f(0.042, 0.048), px));
   }
   color = mix(color, row(13u).rgb, woven_at(x, y, px));
   let print = row(6u).rgb;

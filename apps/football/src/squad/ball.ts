@@ -77,11 +77,14 @@ export function createBall({ engine, seen, fixture }: Stage) {
       m[10] = 1 - 2 * (x * x + y * y);
       for (let c = 0; c < 3; c++)
         m[12 + c] = f[Match.pos + c]! + (carry[c]! - f[Match.pos + c]!) * carry[3]!;
-      transforms.write(m);
       const { position, fov } = engine.camera;
       const metres =
         Math.hypot(position[0]! - m[12]!, position[1]! - m[13]!, position[2]! - m[14]!) *
         (Math.tan(fov / 2) / LENS);
+      // Seen from the gantry it is a third larger than it is, or nobody would find it.
+      const size = 1 + 0.35 * Math.min(1, Math.max(0, (metres - 12) / 20));
+      for (let c = 0; c < 11; c++) m[c]! *= size;
+      transforms.write(m);
       away = metres > (away ? FAR : FAR * 1.1);
       for (let i = 0; i < near.length; i++) near[i]!.visible = !away;
       for (let i = 0; i < far.length; i++) far[i]!.visible = away && i === glow;

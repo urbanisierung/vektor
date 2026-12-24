@@ -31,15 +31,33 @@ const refereeFor = (kits: readonly Kit[]): Kit => {
   return clear(SPARE[0]!) >= clear(SPARE[1]!) ? SPARE[0]! : SPARE[1]!;
 };
 
+/** A seed for everybody's looks. Who would come out like somebody before them in the squad gets another, always the same one. */
+export function looksOf(squad: readonly Footballer[]): number[] {
+  const taken = new Set<string>();
+  return squad.map(({ seed, skills }) => {
+    for (let k = 0; ; k++) {
+      const { tone, hair, beard } = personOf(seed + k * 7919, skills.height);
+      const pale = tone[0] > 0.2 ? 1 : 0;
+      const key = `${pale} ${hair.style} ${hair.color.join()}`;
+      if (k < 20 && (taken.has(key) || (k < 10 && taken.has(`${pale} ${hair.style} ${beard}`))))
+        continue;
+      taken.add(key).add(`${pale} ${hair.style} ${beard}`);
+      return seed + k * 7919;
+    }
+  });
+}
+
 export async function createCast(engine: Engine, fixture: Fixture, only?: Only) {
   const { device, quality } = engine.context;
   const clubs = [fixture.home, fixture.away] as const;
   const squads = clubs.map(squadOf) as [readonly Footballer[], readonly Footballer[]];
+  const seeds = squads.map(looksOf);
   const people: Person[] = [];
   /** Who wears shirt `shirt` of the squad in place `i`. */
   const wearer = (i: number, shirt: number): Person => {
-    const f = squads[i < 11 ? 0 : 1][shirt]!;
-    return personOf(f.seed, f.skills.height, i % 11 ? "player" : "keeper");
+    const team = i < 11 ? 0 : 1;
+    const f = squads[team][shirt]!;
+    return personOf(seeds[team]![shirt]!, f.skills.height, i % 11 ? "player" : "keeper");
   };
   for (let i = 0; i < PLAYERS; i++) people.push(wearer(i, i % 11));
   for (let i = 0; i < OFFICIALS; i++)

@@ -457,7 +457,7 @@ export function legs(c: Ctx): void {
           side,
           y,
           (u - 0.5) * Math.PI * 2,
-          y < c.kind.socks - 0.01 ? -0.004 : -0.014 * ramp(0.595, 0.63, y),
+          y < c.kind.socks - 0.01 ? -0.004 : -0.014 * ramp(0.565, 0.595, y),
           out,
         ),
       uv: (u, y) => [(u - 0.5) * 0.36, y],
