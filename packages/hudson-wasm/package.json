@@ -12,7 +12,7 @@
     "lint": "vp lint && cargo clippy -p hudson-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
     "format:check": "vp fmt --check && cargo fmt -p hudson-wasm --check",
     "typecheck": "tsc --noEmit",
-    "test": "cargo build --release --locked -p hudson --example hudson_soak && vp test run"
+    "test": "if [ -n \"$CI\" ] && [ -z \"$HUDSON\" ]; then echo in .github/workflows/hudson.yml; else cargo build --release --locked -p hudson --example hudson_soak && vp test run; fi"
   },
   "dependencies": {
     "@vektor/hudson-crate": "workspace:*",
