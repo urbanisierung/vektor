@@ -1,5 +1,6 @@
 import { useSignals } from "@cascivo/react";
-import { GROUPS, kindOf } from "../catalog";
+import { GROUPS, kindOf, SHELVES, shelfOf } from "../catalog";
+
 import type { Tool } from "../hands";
 import { dateOf, short, signed } from "../format";
 import { DATA_VIEWS } from "../views";
@@ -115,24 +116,26 @@ function Tools({ act }: { act: Actions }) {
       offered.do === "shape" ||
       JSON.stringify(offered) === JSON.stringify(held));
   const locks = tale.value?.locks;
+  const free = (t: Tool): boolean => locks === undefined || !isLocked(locks, t);
   return (
     <nav className="panel tools" aria-label="Tools">
       {GROUPS.map((group) => (
         <div key={group.name} role="group" aria-label={group.name}>
           {group.offers.map((offer) => {
-            const locked = locks !== undefined && isLocked(locks, offer.tool);
-            const price = offer.price
-              ? `${offer.price} coins, ${offer.upkeep} a month`
-              : offer.name;
+            // A shelf puts the first thing into the hand that may be had; the rest stand beside it.
+            const shelf = SHELVES.find((s) => offer.items && s.name === offer.name);
+            const first = shelf?.things.find((t) => free(t.tool)) ?? shelf?.things[0];
+            const own = offer.tool ?? first!.tool;
+            const locked = !free(own);
             return (
               <button
                 key={offer.name}
                 type="button"
-                aria-pressed={holds(offer.tool)}
+                aria-pressed={shelf ? shelfOf(held) === shelf : holds(own)}
                 // Not `disabled`: it stays in reach, and says why when pressed.
                 aria-disabled={locked}
-                title={locked ? `${offer.name}: ${LOCKED}` : price}
-                onClick={() => act.pick(offer.tool)}
+                title={locked ? `${offer.name}: ${LOCKED}` : offer.name}
+                onClick={() => act.pick(own)}
               >
                 <Icon d={offer.icon} />
                 <span>{offer.name}</span>

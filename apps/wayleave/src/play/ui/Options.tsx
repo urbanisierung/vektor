@@ -2,8 +2,10 @@
 import { useSignals } from "@cascivo/react";
 import { RoadKind, Shape } from "@vektor/wayleave-wasm";
 import type { RoadWay, Tool, ZoneWay } from "../hands";
+import { same, shelfOf } from "../catalog";
+import { short } from "../format";
 import { isLocked, LOCKED } from "../scenario/read";
-import { type Actions, tale, tool, ways } from "./store";
+import { type Actions, prices, tale, tool, ways } from "./store";
 
 const KINDS: readonly [string, number][] = [
   ["Lane", RoadKind.lane],
@@ -155,6 +157,38 @@ export function Options({ act }: { act: Actions }) {
           pick={(how) => act.pick({ do: "shape", how })}
         />
         {size}
+      </section>
+    );
+  const shelf = shelfOf(held);
+  if (shelf)
+    return (
+      <section className="panel options" aria-label={shelf.name}>
+        <Back act={act} />
+        <div role="group" aria-label={shelf.name}>
+          {shelf.things.map(({ name, tool: own }) => {
+            const locked = locks !== undefined && isLocked(locks, own);
+            const price = own.do === "place" ? prices.value[own.item] : undefined;
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={same(own, held)}
+                aria-disabled={locked}
+                title={
+                  locked
+                    ? `${name}: ${LOCKED}`
+                    : price
+                      ? `${name}: ${price.cost.toLocaleString("en")} coins, ${price.upkeep.toLocaleString("en")} a month`
+                      : name
+                }
+                onClick={() => act.pick(own)}
+              >
+                {name}
+                {price && <small>{short(price.cost)}</small>}
+              </button>
+            );
+          })}
+        </div>
       </section>
     );
   return null;

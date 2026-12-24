@@ -143,6 +143,8 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let marked = "";
   let [asks, shown] = [-1, -1];
   let fresh = 0;
+  /** Somebody asked for the view on screen. */
+  let loud = false;
   let zones = -1;
   let painted = "";
   /** Seconds until what is chosen is looked up again. */
@@ -514,9 +516,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   const see = (dt: number): void => {
     const wanted = hands.view >= 0 ? hands.view : viewOfTool(tools.tool);
     fresh -= dt;
-    if (wanted !== asks || (wanted >= 0 && fresh <= 0)) {
+    if (wanted !== asks || hands.view >= 0 !== loud || (wanted >= 0 && fresh <= 0)) {
       fresh = FRESH;
       asks = wanted;
+      loud = hands.view >= 0;
       const { field } = ghost;
       const known = wanted >= 0;
       if (known) {
@@ -525,6 +528,9 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
           floods((level) => city.flood(level), field.values);
         flooded = wanted === View.flood ? city.stats[Stat.land]! : -1;
         field.ramp.set(ramp(wanted, hands.palette));
+        // One that the tool brought along stays in the background: the tool's own marks and the model come first.
+        if (hands.view < 0)
+          for (let i = 3; i < field.ramp.length; i += 4) field.ramp[i] = field.ramp[i]! * 0.55;
         field.changed();
       }
       field.visible = known && wanted !== View.traffic;
@@ -664,6 +670,12 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
         navigator.vibrate?.(12);
       }
       see(dt);
+      if (posed) {
+        // For a still the pointer is where the tool is.
+        const { end } = tools;
+        if (camera.project(end[0], city.height(...end), end[1], place))
+          [px, py] = [place.u * view.clientWidth, place.v * view.clientHeight];
+      }
       const looking = tools.tool.do === "look";
       const { position } = engine.camera;
       if (position.some((v, i) => Math.abs(v - from[i]!) > 0.01)) {

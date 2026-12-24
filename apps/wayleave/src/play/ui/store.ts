@@ -13,6 +13,8 @@ export const tool = signal<Tool>({ do: "look" });
 /** How the tool works. */
 export type Ways = Pick<Hands, "roadWay" | "zoneWay" | "brush" | "level">;
 export const ways = signal<Ways>({ roadWay: "straight", zoneWay: "brush", brush: 40, level: 0 });
+/** By item: coins to build and a month. */
+export const prices = signal<readonly { cost: number; upkeep: number }[]>([]);
 /** Cost or reason of what lies under the pointer. */
 export const says = signal("");
 export const card = signal<BuildingCard | null>(null);

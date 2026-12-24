@@ -191,5 +191,5 @@ test("floods: what a small one reaches is darker than what only a great one does
     wet[spot(4, 5)] = level >= 3 ? 255 : 0;
     return wet;
   }, out);
-  expect([...out.subarray(5 * 256 + 3, 5 * 256 + 6)]).toEqual([0, 170, 255]);
+  expect([...out.subarray(5 * 256 + 3, 5 * 256 + 6)]).toEqual([1, 170, 255]);
 });

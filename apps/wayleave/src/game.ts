@@ -37,9 +37,13 @@ export async function create(setup: Setup): Promise<GameParts> {
   const life = createLife(setup, sky, town);
   const parts: Part[] = [sky, camera, land, town, civic, life];
   const staged = still && params.has("hold") ? createHands(setup, camera) : null;
-  if (staged) parts.push(staged);
+  if (staged) {
+    staged.model = civic.ghost;
+    parts.push(staged);
+  }
   if (!still) {
     const hands = createHands(setup, camera);
+    hands.model = civic.ghost;
     createPhoto(setup, camera, sky);
     parts.push(hands, createHud(setup, hands, camera));
     // For scripts/play.mjs, which has to find places of the world on the screen.
