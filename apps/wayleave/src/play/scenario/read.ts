@@ -110,6 +110,11 @@ export function isLocked(locks: readonly [number, number, number], tool: Tool): 
 export const taxesLocked = (locks: readonly [number, number, number]): boolean =>
   Boolean((locks[0] >>> 16) & 1);
 
+export const loansLocked = (locks: readonly [number, number, number]): boolean =>
+  Boolean((locks[0] >>> 17) & 1);
+export const policiesLocked = (locks: readonly [number, number, number]): boolean =>
+  Boolean((locks[0] >>> 18) & 1);
+
 export const LOCKED = "Not available in this scenario, or not yet";
 
 export const count = (n: number): string => (Math.round(n) || 0).toLocaleString("en");
@@ -135,6 +140,7 @@ const SENTENCES: Readonly<Record<number, string>> = {
   [Fault.nothing]: "Nothing here to change",
   [Fault.locked]: LOCKED,
   [Fault.council]: "The council will not pay that much at once",
+  [Fault.credit]: "The bank will not lend more",
 };
 
 /** `purse`: the most one command may cost, 0 for no limit. */

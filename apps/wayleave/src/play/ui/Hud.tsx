@@ -1,27 +1,15 @@
 import { useSignals } from "@cascivo/react";
-import { GROUPS, kindOf, SHELVES, shelfOf } from "../catalog";
-
+import { GROUPS, SHELVES, shelfOf } from "../catalog";
 import type { Tool } from "../hands";
 import { dateOf, short, signed } from "../format";
-import { DATA_VIEWS } from "../views";
+import { VIEWS } from "../views";
+import { Card } from "./Card";
 import { Menu } from "./Menu";
 import { Options } from "./Options";
 import { Panels } from "./Panels";
-import { isLocked, LOCKED } from "../scenario/read";
 import { Ending, Opening, Story } from "./Tale";
-import {
-  type Actions,
-  card,
-  lines,
-  numbers,
-  panel,
-  says,
-  screen,
-  tale,
-  tool,
-  view,
-  why,
-} from "./store";
+import { isLocked, LOCKED } from "../scenario/read";
+import { type Actions, lines, numbers, panel, says, screen, tale, tool, view, why } from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const SPEEDS = ["Pause", "1×", "3×", "8×"];
@@ -84,7 +72,7 @@ function Top({ act }: { act: Actions }) {
           aria-expanded={panel.value === "views"}
           onClick={() => act.panel(panel.value === "views" ? "none" : "views")}
         >
-          {view.value < 0 ? "Views" : `View: ${DATA_VIEWS[view.value]![0]}`}
+          {view.value < 0 ? "Views" : `View: ${VIEWS[view.value]!.name}`}
         </button>
         <button type="button" onClick={() => act.openMenu()}>
           Menu
@@ -152,23 +140,6 @@ function Tools({ act }: { act: Actions }) {
         </button>
       </div>
     </nav>
-  );
-}
-
-function Card({ act }: { act: Actions }) {
-  useSignals();
-  const c = card.value;
-  if (!c) return null;
-  return (
-    <aside className="panel card" aria-label="Building">
-      <b>{kindOf(c.zone, c.item)}</b>
-      <span>Level {c.level}</span>
-      {c.people > 0 && <span>{c.people} people live here</span>}
-      {c.workers > 0 && <span>{c.workers} people work here</span>}
-      <button type="button" onClick={() => act.close()}>
-        Close
-      </button>
-    </aside>
   );
 }
 
