@@ -104,7 +104,7 @@ export const firstStreet: Tale = {
   goals: [
     { title: "{want} people", why: "Below that, the bus company will not put up a sign." },
     {
-      title: "{want} a month left over",
+      title: "{want} or more left over each month",
       why: "A town that lives on its savings is a holiday. Hold it for a month.",
     },
   ],

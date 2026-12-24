@@ -29,7 +29,7 @@ export const inTheRed: Tale = {
       why: "10,000 each. Every loan takes 450 a month as long as it lives, so the early ones pay best. Ferdi asks when there are 14,000 in the box.",
     },
     {
-      title: "{want} a month left over",
+      title: "{want} or more left over each month",
       why: "On the last day. A town is healthy when the shoebox gets heavier by itself.",
     },
     {

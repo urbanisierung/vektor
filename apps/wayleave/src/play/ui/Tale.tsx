@@ -124,8 +124,9 @@ export function Story({ act }: { act: Actions }) {
   if (!tale.value || panel.value !== "none") return null;
   return (
     <div className="story">
-      <Question act={act} />
       <Events act={act} />
+      {/* The news explains what is asked, and both do not fit: one after the other. */}
+      {events.value.length === 0 && <Question act={act} />}
       {!tale.value.question && events.value.length === 0 && <Lesson act={act} />}
     </div>
   );
@@ -140,15 +141,21 @@ function Goal({ goal, title, why: reason }: { goal: GoalState; title: string; wh
         Now <b>{count(goal.now)}</b>
         {goal.hold > 0 && goal.held > 0 && `, held ${goal.held} of ${goal.hold} days`}
       </p>
-      <ul className="medals">
-        {goal.want.map((want, i) => (
-          <li key={MEDALS[i + 1]} data-got={goal.medal > i}>
-            {MEDALS[i + 1]}: {goal.most ? "at most " : ""}
-            {count(want)}
-            {goal.medal > i && " (reached)"}
-          </li>
-        ))}
-      </ul>
+      {goal.want[0] === goal.want[2] ? (
+        <p data-got={goal.medal > 0}>
+          {goal.medal > 0 ? `${MEDALS[goal.medal]} reached.` : "The sooner, the better the medal."}
+        </p>
+      ) : (
+        <ul className="medals">
+          {goal.want.map((want, i) => (
+            <li key={MEDALS[i + 1]} data-got={goal.medal > i}>
+              {MEDALS[i + 1]}: {goal.most ? "at most " : ""}
+              {count(want)}
+              {goal.medal > i && (goal.lasting ? " (so far)" : " (reached)")}
+            </li>
+          ))}
+        </ul>
+      )}
       {goal.by > 0 && <p className="minor">Next medal by day {count(goal.by)}.</p>}
       {goal.lasting && <p className="minor">Only the last day counts.</p>}
     </li>

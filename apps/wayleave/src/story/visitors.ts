@@ -30,7 +30,7 @@ export const visitors: Tale = {
       why: "Counted two years after the games. Visitors do not count, however loud they are.",
     },
     {
-      title: "{want} a month left over",
+      title: "{want} or more left over each month",
       why: "Two years after the games. Big things cost money every month, also on days when nobody runs in them.",
     },
     {

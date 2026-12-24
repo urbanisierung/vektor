@@ -26,6 +26,13 @@ export function Dialog(props: {
       dialog.close();
     };
   }, []);
+  // Another page of the menu takes the button that was pressed away, and the focus would be left outside,
+  // where Escape reaches nothing.
+  useEffect(() => {
+    const dialog = box.current!;
+    if (!dialog.open || dialog.contains(document.activeElement)) return;
+    dialog.querySelector<HTMLElement>("button:not(:disabled), input, select")?.focus();
+  });
   return (
     <dialog
       ref={box}

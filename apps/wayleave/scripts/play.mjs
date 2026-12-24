@@ -1,7 +1,7 @@
-// Plays the built game in headless Chromium: a town by mouse and keys, then one by fingers on an emulated phone, then a scenario
-// from its opening over a question to its end. Fails on any console error.
+// Plays the built game in headless Chromium: a town by mouse and keys, then one by fingers on an emulated phone, then every
+// scenario from the menu over its questions to its ending. Fails on any console error.
 //   pnpm --filter @vektor/wayleave-wasm build && pnpm --filter @vektor/wayleave build
-//   pnpm --filter @vektor/wayleave play out/ [mouse|phone|story]
+//   pnpm --filter @vektor/wayleave play out/ [mouse|phone|story|soak|panels]
 // Nothing is drawn, as software rendering cannot keep up; PICTURES=1 takes pictures and minutes more. How marks look on the
 // ground: stills with `hold=`, see src/play/stage.ts. Needs Playwright, like packages/shell/shot.mjs.
 import { mkdirSync } from "node:fs";
@@ -390,54 +390,395 @@ async function byFingers() {
   await page.context().close();
 }
 
-/** Rush Hour, by somebody who only watches: the opening, news, a question, the end. */
+const SCENARIOS = [
+  "First Street",
+  "Rush Hour",
+  "The Mill Closes",
+  "High Water",
+  "Last Lump",
+  "The Visitors",
+  "Yellow Air",
+  "In the Red",
+  "White Winter",
+  "Thousand Windows",
+];
+/** Who only answers what is asked gets a medal here: the council of the bankrupt town does the rest. */
+const WINNABLE = "In the Red";
+
+/**
+ * Every scenario from the menu to its ending, by somebody who reads, gives the first answer that can be paid and builds
+ * nothing, at speed 3 and faster. `SIZE=667x375` plays it on a screen of that size, `TALES=2,8` only some of them.
+ */
 async function byWatching() {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-  const game = await open(page, true, url.replace("&play", ""));
+  const [width, height] = (process.env.SIZE ?? "960x540").split("x").map(Number);
+  const small = height < 500;
+  const context = await browser.newContext({
+    viewport: { width, height },
+    hasTouch: small,
+    isMobile: small,
+  });
+  const tales = process.env.TALES?.split(",").map(Number) ?? SCENARIOS.map((_, i) => i + 1);
+  for (const number of tales) await byWatchingOne(context, number, `${width}-${number}`);
+  const page = await context.newPage();
+  await open(page, true, url.replace("&play", ""));
   await page.getByRole("button", { name: "Scenarios" }).click();
-  await page.getByText("Rush Hour").first().click();
-  // Another map: the page loads anew.
-  await page.waitForFunction(() => window.probe?.city.stats[3] > 5000);
-  await page.waitForTimeout(3000);
-  await game.picture("story-opening");
-  // The clock runs only while `pass` says so.
-  const pass = async (days) => {
-    await page.evaluate(() => window.probe.city.act({ do: "speed", speed: 1 }));
-    await game.grow(days);
-    await page.evaluate(() => window.probe.city.act({ do: "speed", speed: 0 }));
+  await page.screenshot({ path: join(out, `${width}-medals.png`) });
+  if (tales.includes(SCENARIOS.indexOf(WINNABLE) + 1))
+    check(
+      /(Bronze|Silver|Gold) medal/.test(
+        await page.locator(".tales button", { hasText: WINNABLE }).innerText(),
+      ),
+      "the list of scenarios keeps the medal",
+    );
+  await context.close();
+}
+
+async function byWatchingOne(context, number, tag) {
+  const title = SCENARIOS[number - 1];
+  const page = await context.newPage();
+  const game = await open(page, true, url.replace("&play", ""));
+  /** The display over a canvas that draws nothing: cheap, and enough to judge the words and where they stand. */
+  const shot = async (name) => {
+    await game.rest(3);
+    await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
   };
-  await page.locator(".sheet .go").click();
-  await pass(5);
-  await game.rest(30);
-  await game.picture("story-news");
-  await pass(277);
-  await game.rest(30);
+  await page.getByRole("button", { name: "Scenarios" }).click();
+  if (number === 1) await shot("menu");
+  await page.locator(".tales button", { hasText: title }).click();
+  // Another map: the page loads anew.
+  const opening = page.getByRole("dialog", { name: title });
+  await opening.waitFor();
+  await page.waitForFunction(() => window.probe);
+  await page.evaluate(() => (window.drawing = false));
+  await shot("opening");
+  await opening.getByRole("button", { name: "Start" }).click();
+  await shot("start");
+  await page.getByRole("button", { name: "Goals" }).click();
+  await shot("goals");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "3×" }).click();
   const question = page.getByRole("dialog", { name: "Question" });
-  while (!(await question.isVisible())) {
-    await page.locator('section[aria-label="What happened"] button').last().click();
-    await game.rest();
+  const events = page.locator('section[aria-label="What happened"]');
+  const ending = page.locator("dialog[open]", { has: page.locator(".medal") });
+  let [asked, told] = [0, 0];
+  for (let chunk = 0; chunk < 400 && !(await ending.isVisible()); chunk++) {
+    // A step of the page is three ticks at this speed: twenty of them are a day.
+    await page.evaluate((steps) => {
+      const { city } = window.probe;
+      for (let i = 0; i < steps; i++) city.step();
+    }, 20 * 20);
+    await game.rest(20);
+    for (let i = 0; i < 12 && (await events.isVisible()) && !(await ending.isVisible()); i++) {
+      if (told++ === 0) await shot("event");
+      await events.getByRole("button").last().click();
+      await game.rest(3);
+    }
+    if ((await question.isVisible()) && !(await ending.isVisible())) {
+      if (asked++ < 3) await shot(`question${asked}`);
+      const answers = question.locator(".answer");
+      for (let i = 0; i < (await answers.count()) && (await question.isVisible()); i++) {
+        // It may go while the next button is reached for.
+        await answers
+          .nth(i)
+          .click({ timeout: 5000 })
+          .catch(() => {});
+        await game.rest(10);
+      }
+      check(!(await question.isVisible()), `${title}: question ${asked} is answered`);
+    }
   }
-  await game.picture("story-question");
-  const money = (await game.seen()).money;
-  await question.locator(".answer").first().click();
-  await game.rest(10);
-  check(!(await question.isVisible()), "an answer closes the question");
-  check(money - (await game.seen()).money === 6000, "and is paid");
-  await pass(800);
-  await game.rest(30);
-  const end = page.getByRole("dialog", { name: "Chapter one" });
-  check(await end.isVisible(), "the last day brings the end");
-  await game.picture("story-end");
-  await end.getByRole("button", { name: "Play on" }).click();
-  await game.rest(10);
-  check(!(await end.isVisible()), "after which the city can be played on");
+  const ended = await ending.isVisible();
+  check(ended, `${title}: the end comes, after ${asked} questions and ${told} events`);
+  if (ended) {
+    await shot("end");
+    const medal = await ending.locator(".medal").innerText();
+    console.log(`     ${title}: ${await ending.getAttribute("aria-label")}, ${medal}`);
+    if (number === SCENARIOS.indexOf(WINNABLE) + 1) check(/Bronze|Silver|Gold/.test(medal), medal);
+    await ending.getByRole("button", { name: "Play on" }).click();
+    await game.rest(10);
+    check(!(await ending.isVisible()), `${title}: the city can be played on`);
+    await shot("after");
+  }
   await page.close();
 }
+
+/** Runs in the page: a small town by commands. How many of its roads were refused. */
+function foundTown() {
+  const { city } = window.probe;
+  const road = (kind, a, b) =>
+    city.act({ do: "road", kind, curve: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b] });
+  let faults = road(1, [-1500, -200], [-700, -200]) ? 1 : 0;
+  for (let i = 0; i < 9; i++) if (road(0, [-1440 + 90 * i, -430], [-1440 + 90 * i, 30])) faults++;
+  for (const [zone, x, z, radius] of [
+    [1, -1170, -200, 420],
+    [2, -1120, -300, 120],
+    [3, -1170, -200, 90],
+    [4, -900, -200, 80],
+    [5, -1440, -60, 110],
+  ])
+    city.act({ do: "zone", zone, radius, places: [[x, z]] });
+  for (const [item, x, z] of [
+    [0, -1350, -380],
+    [0, -1260, -380],
+    [1, -1080, -380],
+    [2, -1080, -60],
+    [3, -990, -380],
+  ])
+    city.act({ do: "place", item, at: [x, z] });
+  return faults;
+}
+
+/** Every panel and menu, as a picture to look at. `SIZE=667x375` for a small screen. */
+async function byLooking() {
+  const [width, height] = (process.env.SIZE ?? "960x540").split("x").map(Number);
+  const small = height < 500;
+  const context = await browser.newContext({
+    viewport: { width, height },
+    hasTouch: small,
+    isMobile: small,
+  });
+  const page = await context.newPage();
+  const game = await open(page, true, url.replace("&play", ""));
+  const shot = async (name) => {
+    await game.rest(8);
+    await page.screenshot({ path: join(out, `${width}-${name}.png`) });
+    const wide = await page.evaluate(() =>
+      [".top", ".tools", ".options", ".sheet"].flatMap((bar) => {
+        const e = document.querySelector(`#hud ${bar}`);
+        return e && e.scrollWidth > e.clientWidth + 1
+          ? [`${bar} ${e.scrollWidth} in ${e.clientWidth}`]
+          : [];
+      }),
+    );
+    if (wide.length > 0) console.log(`     ${name}: wider than it is shown: ${wide.join(", ")}`);
+  };
+  const press = (name) => page.getByRole("button", { name, exact: true }).first().click();
+  await shot("title");
+  await press("New city");
+  await shot("new");
+  await page.getByRole("button", { name: /^Found it/ }).click();
+  await page.waitForFunction(() => window.probe);
+  await page.evaluate(() => (window.drawing = false));
+  await game.rest(20);
+  await page.evaluate(foundTown);
+  await game.grow(90);
+  await game.look(-1200, -200, 700);
+  await shot("city-hud");
+  const tools = await page.locator(".tools button").allInnerTexts();
+  for (const [i, text] of tools.entries()) {
+    const name = text.split("\n")[0];
+    if (name === "Undo") continue;
+    // On a phone the options stand where the tools were.
+    if (!(await page.locator(".tools").isVisible())) await press("Done");
+    await page.locator(".tools button").nth(i).click();
+    if (await page.locator(".options").count())
+      await shot(`tool-${name.replaceAll(" ", "-").toLowerCase()}`);
+  }
+  if (!(await page.locator(".tools").isVisible())) await press("Done");
+  await page.keyboard.press("Escape");
+  await press("City");
+  await shot("panel-city");
+  await press("Views");
+  await shot("panel-views");
+  await press("Power");
+  await shot("view-power");
+  await press("Off");
+  await press("Close");
+  const house = await page.evaluate(() => {
+    const { city } = window.probe;
+    for (let c = 0; c < 1024; c++) {
+      const { words, floats } = city.buildings(c);
+      if (words.length) return [floats[1], floats[3]];
+    }
+    return null;
+  });
+  if (house) {
+    await game.look(...house, 200);
+    await page.mouse.click(...(await game.at(...house)));
+    await shot("card");
+    await page.keyboard.press("Escape");
+  }
+  for (const next of ["Save", "Load", "Settings"]) {
+    await press("Menu");
+    if (next === "Save") await shot("menu");
+    await press(next);
+    await shot(`menu-${next.toLowerCase()}`);
+    for (let i = 0; i < 3 && (await page.locator("dialog[open]").count()); i++)
+      await page.keyboard.press("Escape");
+  }
+  await context.close();
+}
+
+// Its helpers have to stand inside what runs in the page.
+/* oxlint-disable unicorn/consistent-function-scoping */
+/** Runs before the page: what the graphics device holds now, by what was made and not destroyed. */
+function countGpu() {
+  window.gpuBytes = 0;
+  // Bytes a texel: the name of a format starts with its channels and their bits.
+  const TEXELS = [
+    [/^rgba32/, 16],
+    [/^(rgba16|rg32)/, 8],
+    [/^r8/, 1],
+    [/^(rg8|r16|depth16)/, 2],
+  ];
+  const hook = (name, size) => {
+    const real = GPUDevice.prototype[name];
+    GPUDevice.prototype[name] = function (desc) {
+      const made = real.call(this, desc);
+      const bytes = size(desc);
+      window.gpuBytes += bytes;
+      const { destroy } = made;
+      let gone = false;
+      made.destroy = function () {
+        if (!gone) window.gpuBytes -= bytes;
+        gone = true;
+        destroy.call(this);
+      };
+      return made;
+    };
+  };
+  hook("createBuffer", (d) => d.size);
+  hook("createTexture", (d) => {
+    const s = d.size;
+    const [w, h = 1, layers = 1] =
+      Symbol.iterator in s ? [...s] : [s.width, s.height, s.depthOrArrayLayers];
+    const mips = (d.mipLevelCount ?? 1) > 1 ? 4 / 3 : 1;
+    return (
+      w *
+      h *
+      layers *
+      (d.sampleCount ?? 1) *
+      (TEXELS.find(([name]) => name.test(d.format))?.[1] ?? 4) *
+      mips
+    );
+  });
+}
+
+/**
+ * A free city, built by commands, left alone at speed 3 for an hour of the player's time (`HOURS=1`), with the camera going
+ * round it; then saved to a slot and a file and loaded from both.
+ */
+async function bySoaking() {
+  const context = await browser.newContext({
+    viewport: { width: 960, height: 540 },
+    acceptDownloads: true,
+  });
+  const page = await context.newPage();
+  await page.addInitScript(countGpu);
+  const game = await open(page, true, url.replace("&play", ""));
+  const menu = () => page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "New city" }).click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: /^Found it/ }).click();
+  await page.waitForFunction(() => window.probe);
+  await page.evaluate(() => (window.drawing = false));
+  await game.rest(20);
+  const faults = await page.evaluate(foundTown);
+  check(faults === 0, `a town is founded (${faults} faults)`);
+  const cdp = await context.newCDPSession(page);
+  const memory = async () => {
+    await cdp.send("HeapProfiler.collectGarbage");
+    const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+    const rest = await page.evaluate(() => ({
+      gpu: window.gpuBytes,
+      day: window.probe.city.stats[5],
+      people: window.probe.city.stats[3],
+    }));
+    return { heap: usedSize, ...rest };
+  };
+  const show = (m) =>
+    console.log(
+      `     day ${m.day}: ${m.people} people, heap ${(m.heap / 1e6).toFixed(1)} MB, graphics ${(m.gpu / 1e6).toFixed(1)} MB`,
+    );
+  await page.getByRole("button", { name: "3×" }).click();
+  // Three days a second at this speed, a step of the page is a twentieth of a day.
+  const chunks = Math.round(Number(process.env.HOURS ?? 1) * 108);
+  const seen = [];
+  for (let chunk = 1; chunk <= chunks; chunk++) {
+    await page.evaluate((round) => {
+      const { city, camera } = window.probe;
+      for (let i = 0; i < 2000; i++) city.step();
+      const turn = round * 0.7;
+      camera.fly(-1150 + 250 * Math.cos(turn), -200 + 200 * Math.sin(turn), 500, turn);
+    }, chunk);
+    await game.rest(30);
+    if (chunk % 9 === 0 || chunk === 1) {
+      seen.push(await memory());
+      show(seen.at(-1));
+    }
+  }
+  // The town has stopped growing long before the end: from the middle on nothing may pile up.
+  const [middle, last] = [seen[Math.floor(seen.length / 2)], seen.at(-1)];
+  check(last.heap < middle.heap * 1.3 + 5e6, "the heap stays");
+  check(last.gpu < middle.gpu * 1.15 + 5e6, "so does the graphics memory");
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  await game.rest(10);
+  const state = () =>
+    page.evaluate(() => {
+      const { stats } = window.probe.city;
+      return [stats[0], stats[5], stats[3], window.probe.city.roads().words.length].join();
+    });
+  const saved = await state();
+  await menu();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator(".slots button").first().click();
+  await game.rest(10);
+  await page.screenshot({ path: join(out, "soak-saved.png") });
+  // A slot closes the menu or says that it is kept; either way back to the city.
+  for (let i = 0; i < 3 && (await page.locator("dialog[open]").count()); i++)
+    await page.keyboard.press("Escape");
+  await menu();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save to file" }).click();
+  const file = join(out, "soak.wayleave");
+  await (await download).saveAs(file);
+  check(true, "a city goes into a file");
+
+  /** Until the saved city stands there, through whatever loads it takes. */
+  const arrived = async () => {
+    await page.waitForFunction(
+      (people) => window.probe?.city.stats[3] === people,
+      +saved.split(",")[2],
+    );
+    await page.evaluate(() => (window.drawing = false));
+  };
+  await page.reload();
+  await page.waitForFunction(() => window.probe);
+  await page.evaluate(() => (window.drawing = false));
+  await page.getByRole("button", { name: "Load" }).click();
+  await page.screenshot({ path: join(out, "soak-load.png") });
+  // The autosave stands first.
+  await page.locator(".slots button").nth(1).click();
+  // The title stands over another city, maybe on other land: then the page loads anew.
+  await arrived();
+  await game.rest(20);
+  check((await state()) === saved, `the slot brings it back after a reload: ${await state()}`);
+
+  // Another land: the page loads anew with the city from the file.
+  await menu();
+  await page.getByRole("button", { name: "New city" }).click();
+  await page.getByRole("radio").nth(1).check();
+  await page.getByRole("button", { name: /^Found it/ }).click();
+  await page.waitForFunction(() => window.probe?.city.stats[3] === 0);
+  await page.evaluate(() => (window.drawing = false));
+  await menu();
+  await page.locator(".file input").setInputFiles(file);
+  await arrived();
+  await game.rest(20);
+  check((await state()) === saved, `and so does the file, from another land: ${await state()}`);
+  await context.close();
+}
+
+/* oxlint-enable unicorn/consistent-function-scoping */
 
 try {
   if (!only || only === "mouse") await byMouse();
   if (!only || only === "phone") await byFingers();
   if (!only || only === "story") await byWatching();
+  // Long: only when asked for.
+  if (only === "soak") await bySoaking();
+  if (only === "panels") await byLooking();
 } catch (error) {
   errors.push(String(error));
 } finally {
