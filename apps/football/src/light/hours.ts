@@ -56,6 +56,10 @@ const AIR: Readonly<Record<Sky, number>> = {
   fog: 0.0075,
 };
 
+/** The hour at a moment of the match: `clock` as on the display, seconds; a quarter of an hour's rest between the halves. */
+export const hourAt = (kickOff: number, half: number, clock: number): number =>
+  Math.min(23.9, kickOff + clock / 3600 + (half > 0 ? 0.25 : 0));
+
 export function hourOf(hour: number, sky: Sky): Look {
   const height = sunHeight(hour);
   const dark = ramp(20.2, 21.6, hour);
