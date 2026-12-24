@@ -283,6 +283,18 @@ export function growBox(
 }
 
 type Words = Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>;
+export interface SkinnedCopy {
+  readonly mesh: MeshId;
+  readonly restAt: number;
+  readonly vertexCount: number;
+  readonly clusterAt: number;
+  readonly clusterCount: number;
+  held: boolean;
+  vertexAt: number;
+  previousAt: number;
+  hold(): void;
+  release(): void;
+}
 export type Geometry = ReturnType<typeof createGeometry>;
 
 /** `packed`: meshes take half the room, on a shader made with `commonFor(true)`. */
@@ -352,9 +364,9 @@ export function createGeometry(device: GPUDevice, packed = false) {
     return at;
   };
 
-  const skinned = createPool(allocWords, SKIN_CHUNK);
   /** As `allocWords`, but first out of what removed meshes gave back. */
   const meshWords = createPool(allocWords, 0);
+  const skinned = createPool(meshWords.alloc, SKIN_CHUNK);
 
   interface Mesh {
     vertexAt: number;
@@ -539,6 +551,9 @@ export function createGeometry(device: GPUDevice, packed = false) {
 
     /** Raw words of `geometry`; returns their offset. */
     allocWords,
+    /** As `allocWords`, for words that `freeMesh` gives back. */
+    allocMesh: meshWords.alloc,
+    freeMesh: meshWords.free,
     /** Fills them. `data` must not change before the first frame. */
     writeWords,
 
@@ -548,12 +563,12 @@ export function createGeometry(device: GPUDevice, packed = false) {
      * and word 11 at last frame's positions (3 floats per vertex). The pass also writes the records'
      * spheres. Draw it only while held.
      */
-    addSkinnedCopy(source: MeshId) {
+    addSkinnedCopy(source: MeshId): SkinnedCopy {
       const from = meshes[source];
       if (!from) throw new RangeError("unknown mesh");
       const { vertexCount, clusterCount } = from;
       const size = vertexCount * (VERTEX_FLOATS + 3);
-      const clusterAt = allocWords(clusterCount * CLUSTER_FLOATS);
+      const clusterAt = meshWords.alloc(clusterCount * CLUSTER_FLOATS);
       const records = from.records.slice();
       const floats = new Float32Array(records.buffer);
       for (let o = 0; o < records.length; o += CLUSTER_FLOATS) {
@@ -589,6 +604,13 @@ export function createGeometry(device: GPUDevice, packed = false) {
         },
       };
       return copy;
+    },
+
+    /** Its batches are gone already; the source stays. */
+    removeSkinnedCopy(copy: SkinnedCopy): void {
+      copy.release();
+      meshWords.free(copy.clusterAt, copy.clusterCount * CLUSTER_FLOATS);
+      meshes[copy.mesh] = undefined;
     },
 
     addMaterial(m: Material): MaterialId {

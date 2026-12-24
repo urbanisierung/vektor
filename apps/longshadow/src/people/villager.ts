@@ -40,11 +40,16 @@ const CHEST = bone("chest");
 /** Beyond this the coat hangs still and the body is bent more rarely. */
 export const NEAR = 22;
 
-export type Built = readonly { rest: Float32Array; parts: readonly Part[] }[];
+export interface Built {
+  rest: Float32Array;
+  parts: readonly Part[];
+}
 
 export class Villager {
   readonly rig: Rig;
-  private readonly body: Body;
+  /** By level of detail, 0 the finest. */
+  private readonly bodies: (Body | null)[] = [null, null];
+  private shown: Body | null = null;
   private readonly limbs: Limbs;
   private readonly cloth: Cloth | null;
   private readonly things: { thing: Thing; prop: Held; local: Float32Array }[];
@@ -72,16 +77,10 @@ export class Villager {
     private readonly engine: Engine,
     private readonly materials: Materials,
     readonly name: Name,
-    built: Built,
+    { rest: bones }: Pick<Built, "rest">,
     private readonly ground: (x: number, y: number, z: number) => number,
   ) {
-    this.rig = createRig(built[0]!.rest);
-    this.body = createBody(
-      engine,
-      materials,
-      built.map(({ parts }) => parts),
-      STANCES[name].held !== undefined,
-    );
+    this.rig = createRig(bones);
     const rest = standing(this.rig);
     this.limbs = new Limbs(rest.slice(), rest, this.rig.rest[HEAD * 3 + 1]! / 1.525);
     this.cloth =
@@ -118,8 +117,29 @@ export class Villager {
     return this.yaw;
   }
 
+  has(level: number): boolean {
+    return !!this.bodies[level];
+  }
+  dress(level: number, { parts }: Built): void {
+    this.bodies[level] ??= createBody(
+      this.engine,
+      this.materials,
+      parts,
+      STANCES[this.name].held !== undefined,
+    );
+  }
+  /** Gives a body back until `dress`; what they are doing goes on. */
+  undress(level: number): void {
+    const body = this.bodies[level];
+    if (!body) return;
+    if (body === this.shown) this.hide();
+    body.remove();
+    this.bodies[level] = null;
+  }
+
   hide(): void {
-    this.body.show(-1, false, 1);
+    this.shown?.show(false, false, 1);
+    this.shown = null;
     for (const { prop } of this.things) prop.show(false);
     this.candle?.show(false);
     this.frozen = false;
@@ -128,6 +148,15 @@ export class Villager {
   /** `held`: the hour has stopped for this person, unless a lamp is near. `far`: metres to the camera. */
   update(a: Around, held: boolean, far: number): void {
     const { rig, limbs, root } = this;
+    const level = far < NEAR ? 0 : 1;
+    const body = this.bodies[level] ?? this.bodies[1 - level];
+    if (!body) return;
+    if (body !== this.shown) {
+      this.shown?.show(false, false, 1);
+      this.shown = body;
+      // Its bones are not set yet.
+      this.frozen = false;
+    }
     const lit =
       a.lamp &&
       Math.hypot(a.light[0]! - root[0]!, a.light[1]! - root[1]! - 1, a.light[2]! - root[2]!) <
@@ -137,8 +166,7 @@ export class Villager {
     this.awake = clamp(this.awake + (wakes ? a.dt / 0.7 : -a.dt / 1.1));
     if (this.settle === 0 && !wakes) this.awake = 0;
     const still = this.awake === 0;
-    const level = far < NEAR ? 0 : 1;
-    this.body.show(level, still, still ? 1 << 20 : far > 70 ? 3 : far > 45 ? 2 : 1);
+    body.show(true, still, still ? 1 << 20 : far > 70 ? 3 : far > 45 ? 2 : 1);
     if (still && this.frozen) return;
     this.settle += 1;
 
@@ -200,7 +228,7 @@ export class Villager {
       if (first) for (let i = 0; i < 40; i++) this.cloth.update(1 / 60, 1.2, 0.4, 0.7);
       else this.cloth.update(a.dt, 0.8, 0.3, a.time);
     }
-    toMatrices(rig, this.body.matrices);
+    toMatrices(rig, body.matrices);
     this.show(a.midnight && !held, k);
     this.frozen = still && this.settle > 1;
   }
