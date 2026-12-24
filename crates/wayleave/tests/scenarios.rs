@@ -29,17 +29,24 @@ fn what_the_data_points_at_exists() {
 
 #[test]
 fn every_scenario_begins_with_the_town_it_promises() {
+    let mut whole = true;
     for (i, s) in SCENARIOS.iter().enumerate().skip(1) {
         let city = City::begin(i as u8, 0);
         assert_eq!(city.state.economy.money, s.money, "{}", s.name);
-        // Some towns lie on both sides of a river: they are whole as soon as roads can cross it.
-        let bridges = [2, 6, 7, 8].contains(&i);
-        assert!(
-            bridges || city.state.roads.each().all(|(_, r)| r.connected),
-            "{}",
-            s.name
+        // Some towns lie on both sides of a river.
+        let loose = city
+            .state
+            .roads
+            .each()
+            .filter(|(_, r)| !r.connected)
+            .count();
+        println!(
+            "{}: {loose} roads lead nowhere, {} failed",
+            s.name, city.state.story.tally[7]
         );
+        whole &= loose == 0;
     }
+    assert!(whole);
 }
 
 #[test]

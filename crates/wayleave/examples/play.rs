@@ -1,5 +1,6 @@
 //! Plays a scenario by commands and prints the story: `cargo run --release -p wayleave --example play <number> [idle|careless|average|
 //! clever]`. Without a mayor all four play, without a number all ten are played.
+#[allow(dead_code)]
 mod mayor;
 use mayor::{Mayor, Skill};
 

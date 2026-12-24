@@ -1,25 +1,38 @@
 //! The city as a whole: takes commands, and lets time pass.
-use crate::buildings::{Building, Buildings, CATALOG};
+use crate::buildings::{
+    ALL_SERVICES, Building, Buildings, CATALOG, Folk, NETWORKS, Service, thing,
+};
 use crate::command::{Command, Fault, How};
-use crate::economy::Economy;
+use crate::economy::{BUDGETS, Economy, LOANS, Loan, MOST_LOANS};
+use crate::fields::{Air, Fields};
 use crate::growth;
+use crate::junctions::{Circle, Rule as Priority};
 use crate::land::{Change, Land};
 use crate::lots::{self, DEEP, PLOT, Strip, Zone, Zones};
 use crate::maps;
 use crate::maths::{Rng, V2, v2};
-use crate::roads::{self, KINDS, PAVEMENT, Plan, Roads};
+use crate::needs::{self, View};
+use crate::news::{Code, News};
+use crate::policies::{self, Policies};
+use crate::roads::{self, HIGHWAY, KINDS, PAVEMENT, Roads, Segment, form};
 use crate::scenario::{self, Rule, Story};
 use crate::scenarios::SCENARIOS;
+use crate::services::{Day, Services};
 use crate::traffic::Traffic;
 use crate::transit::{Laid, Transit};
+use crate::trouble::{Town, Trouble};
+use crate::undo::{self, Undo};
+use crate::ways::{Plan, Refusal, Shape, straight};
 use crate::{CHUNKS, DAY, MONTH, PLAY, chunk_of};
 use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 4;
+const SAVE: u32 = 6;
 /// Coins for a cubic metre of earth that is moved.
 const EARTH: f32 = 0.05;
+/// Coins for a plot of a house that is torn down.
+const TORN: f32 = 60.0;
 
 /// What is saved, but for the zones.
 #[derive(Serialize, Deserialize)]
@@ -32,8 +45,14 @@ pub struct State {
     pub buildings: Buildings,
     pub economy: Economy,
     pub story: Story,
+    pub undo: Undo,
     pub traffic: Traffic,
     pub transit: Transit,
+    pub services: Services,
+    pub fields: Fields,
+    pub policies: Policies,
+    pub trouble: Trouble,
+    pub news: News,
 }
 pub struct City {
     pub land: Land,
@@ -53,6 +72,12 @@ pub fn earth(change: &Change) -> f32 {
 /// What a command would do, and what it costs.
 pub enum Deed {
     Road(Plan),
+    Circle(Circle, Vec<u32>, f32),
+    /// Road, its new kind, houses that move back, houses that go, coins.
+    Upgrade(u32, u8, Vec<(u32, Building)>, Vec<u32>, f32),
+    Priority(u32, Priority),
+    /// Coins that come back.
+    Undo(f32),
     Zone(Zone, Vec<V2>),
     Place(Building, f32),
     RemoveRoad(u32),
@@ -63,19 +88,42 @@ pub enum Deed {
     Begin(u8, u32, bool),
     Shape(Change),
     Line(Box<Laid>),
+    Budget(u8, f32),
+    Policy(u8, bool),
+    /// A new one, or the coins to pay back one: its place in the list.
+    Borrow(Loan),
+    Repay(usize, f32),
+    Trouble(bool),
 }
 impl Deed {
     pub fn cost(&self) -> f32 {
         match self {
-            Self::Road(plan) => plan.cost,
+            Self::Road(plan) => plan.cost.sum(),
+            Self::Circle(_, _, cost) | Self::Upgrade(.., cost) => *cost,
             Self::Place(_, cost) | Self::Answer(_, cost) => *cost,
             Self::Zone(_, plots) => 2.0 * plots.len() as f32,
             Self::RemoveRoad(_) | Self::RemoveBuilding(_) => 20.0,
             Self::Shape(change) => earth(change),
             Self::Line(laid) => laid.cost,
+            Self::Repay(_, left) => *left,
             _ => 0.0,
         }
     }
+}
+
+/// Whether two buildings stand on the same ground.
+fn overlap(a: &Building, b: &Building) -> bool {
+    let grid = |a: &Building, b: &Building| {
+        let (w, d) = (i32::from(a.wide), i32::from(a.deep));
+        (0..w).any(|i| {
+            (0..d).any(|j| {
+                let u = (i as f32 + 0.5) * PLOT - w as f32 * PLOT / 2.0;
+                let v = (j as f32 + 0.5) * PLOT - d as f32 * PLOT / 2.0;
+                b.covers(a.at + a.back.right() * u + a.back * v, 2.5)
+            })
+        })
+    };
+    grid(a, b) || grid(b, a)
 }
 
 impl City {
@@ -93,29 +141,181 @@ impl City {
                 buildings: Buildings::default(),
                 economy: Economy::default(),
                 story: Story::default(),
+                undo: Undo::default(),
                 traffic: Traffic::default(),
                 transit: Transit::default(),
+                services: Services::default(),
+                fields: Fields::default(),
+                policies: Policies::default(),
+                trouble: Trouble::default(),
+                news: News::default(),
             },
             zones: Zones::default(),
             strips: Vec::new(),
             versions: [1; CHUNKS * CHUNKS],
         };
         let [a, b] = made.entry;
-        let highway = KINDS.len() as u8 - 1;
-        let plan = city
-            .state
-            .roads
-            .plan(&city.land, highway, [a, a.lerp(b, 0.5), b]);
-        let changed = city
-            .state
-            .roads
-            .build(&plan.unwrap_or_else(|fault| panic!("the map's entry: {fault:?}")));
+        let shape = Shape {
+            kind: HIGHWAY,
+            lines: vec![vec![straight(a, b)]],
+            ..Shape::default()
+        };
+        let plan = city.state.roads.plan(&city.land, &shape, |_| true);
+        let plan = plan.unwrap_or_else(|(fault, _)| panic!("the map's entry: {fault:?}"));
+        let changed = city.state.roads.build(&plan, &city.land);
+        city.state.roads.before = roads::Before::default();
         city.state.roads.open(a);
         city.relay(changed);
         city
     }
 
     pub fn plan(&self, command: &Command) -> Result<Deed, Fault> {
+        self.weigh(command).map_err(|(fault, _)| fault)
+    }
+    /// What a hand means by a command that draws roads.
+    pub fn shape_of(&self, command: &Command) -> Option<Shape> {
+        let roads = &self.state.roads;
+        Some(match command {
+            Command::Road { kind, curve } if KINDS.len() > *kind as usize => {
+                roads.follow(*kind, 0, *curve)
+            }
+            Command::Path { kind, wish, places } if KINDS.len() > *kind as usize => {
+                use crate::ways::wish::HAND;
+                match places.len() {
+                    _ if wish & HAND != 0 && places.len() > 2 => roads.drawn(*kind, *wish, places),
+                    2 => roads.follow(*kind, *wish, straight(places[0], places[1])),
+                    3 => roads.follow(*kind, *wish, [places[0], places[1], places[2]]),
+                    n if n % 2 == 1 => {
+                        let curves = (0..n / 2)
+                            .map(|i| [places[2 * i], places[2 * i + 1], places[2 * i + 2]]);
+                        roads.follow_all(*kind, *wish, curves.collect())
+                    }
+                    _ => return None,
+                }
+            }
+            Command::Grid {
+                kind,
+                wish,
+                from,
+                to,
+                turn,
+                size,
+            } if KINDS.len() > *kind as usize => roads.grid(*kind, *wish, *from, *to, *turn, *size),
+            _ => return None,
+        })
+    }
+    /// The plan for roads, houses in the way counted.
+    pub fn lay_out(&self, shape: &Shape) -> Result<Plan, Refusal> {
+        let State {
+            roads, buildings, ..
+        } = &self.state;
+        let mut plan = roads.plan(&self.land, shape, |p| self.fixed(p))?;
+        for piece in plan.pieces.iter().filter(|p| p.form != form::TUNNEL) {
+            let half = KINDS[piece.kind as usize].width / 2.0 + 1.0;
+            let (ids, cost) = self.torn(&piece.curve, half, buildings, &plan.torn)?;
+            plan.torn.extend(ids);
+            plan.cost.torn += cost;
+        }
+        Ok(plan)
+    }
+    /// Houses that a road over a curve needs gone. What the player has placed stays: it is in the way.
+    fn torn(
+        &self,
+        curve: &[V2; 3],
+        half: f32,
+        buildings: &Buildings,
+        already: &[u32],
+    ) -> Result<(Vec<u32>, f32), Refusal> {
+        let (low, high) = roads::bounds(curve, half);
+        let parts = (roads::length(curve) / 4.0) as usize + 1;
+        let (mut out, mut cost) = (Vec::new(), 0.0);
+        for (id, b) in buildings.near(low, high) {
+            if already.contains(&id) {
+                continue;
+            }
+            let hit = (0..=parts)
+                .map(|i| roads::at(curve, i as f32 / parts as f32))
+                .find(|&p| b.covers(p, half));
+            if let Some(p) = hit {
+                if b.item > 0 {
+                    return Err((Fault::Occupied, p));
+                }
+                out.push(id);
+                cost += TORN * f32::from(b.wide) * f32::from(b.deep) * f32::from(b.floors.max(1));
+            }
+        }
+        Ok((out, cost))
+    }
+    /// A road becomes another kind. Houses give a strip of their front garden, or move back where there is room.
+    fn upgrade(&self, id: u32, kind: u8) -> Result<Deed, Refusal> {
+        let State {
+            roads, buildings, ..
+        } = &self.state;
+        let s = roads.get(id);
+        let (old, new) = (s.what(), &KINDS[kind as usize]);
+        let middle = roads::at(&s.curve, 0.5);
+        if s.kind == kind || s.ring || old.rail != new.rail {
+            return Err((Fault::Nothing, middle));
+        }
+        let (mut moved, mut torn) = (Vec::new(), Vec::new());
+        let form = [1.0, 6.0, 8.0][s.form as usize];
+        let mut cost = s.length * form * (new.cost - 0.4 * old.cost).max(0.3 * new.cost);
+        let more = (new.width - old.width) / 2.0;
+        if s.ground() && more > 0.1 {
+            let half = new.width / 2.0;
+            for (other, o) in roads.near(
+                roads::bounds(&s.curve, half).0,
+                roads::bounds(&s.curve, half).1,
+            ) {
+                let touches = other != id && ![o.a, o.b].iter().any(|n| [s.a, s.b].contains(n));
+                if touches && o.form != form::TUNNEL {
+                    let (low, high) = (0..=16).fold((f32::MAX, V2::default()), |best, i| {
+                        let p = roads::at(&s.curve, i as f32 / 16.0);
+                        let away = roads::nearest(&o.curve, p).1;
+                        if away < best.0 { (away, p) } else { best }
+                    });
+                    if low < half + o.half() && o.ground() {
+                        return Err((Fault::Occupied, high));
+                    }
+                }
+            }
+            let (low, high) = roads::bounds(&s.curve, half + PAVEMENT);
+            let parts = (s.length / 4.0) as usize + 1;
+            for (id, b) in buildings.near(low, high) {
+                let on = (0..=parts)
+                    .map(|i| roads::at(&s.curve, i as f32 / parts as f32))
+                    .any(|p| b.covers(p, half + PAVEMENT - 0.5));
+                if !on {
+                    continue;
+                }
+                let mut b2 = b.clone();
+                if b.item == 0 && b.deep > 2 {
+                    // The back stays where it is, the front goes one plot back.
+                    b2.at = b.at + b.back * (PLOT / 2.0);
+                    b2.deep -= 1;
+                } else {
+                    b2.at = b.at + b.back * more;
+                }
+                let (low, high) = b2.bounds();
+                let free = buildings
+                    .near(low, high)
+                    .all(|(o, other)| o == id || !overlap(&b2, other));
+                if free {
+                    moved.push((id, b2));
+                } else if b.item > 0 {
+                    return Err((Fault::Occupied, b.at));
+                } else {
+                    cost +=
+                        TORN * f32::from(b.wide) * f32::from(b.deep) * f32::from(b.floors.max(1));
+                    torn.push(id);
+                }
+            }
+        }
+        Ok(Deed::Upgrade(id, kind, moved, torn, cost))
+    }
+
+    /// The same as `plan`, with the place where the trouble is.
+    pub fn weigh(&self, command: &Command) -> Result<Deed, Refusal> {
         let State {
             roads,
             buildings,
@@ -123,18 +323,59 @@ impl City {
             story,
             ..
         } = &self.state;
-        story.has(command)?;
+        let nowhere = |fault: Fault| (fault, V2::default());
+        story.has(command).map_err(nowhere)?;
         let deed = match command {
-            Command::Road { kind, curve } => {
-                let plan = roads.plan(&self.land, *kind, *curve)?;
-                let half = KINDS[*kind as usize].width / 2.0 + 1.0;
-                for p in roads::line(&plan.curve) {
-                    if buildings.near(p, p).any(|(_, b)| b.covers(p, half)) {
-                        return Err(Fault::Occupied);
-                    }
-                }
-                Deed::Road(plan)
+            Command::Road { .. } | Command::Path { .. } | Command::Grid { .. } => {
+                let shape = self.shape_of(command).ok_or(nowhere(Fault::Unknown))?;
+                Deed::Road(self.lay_out(&shape)?)
             }
+            Command::Circle { at, radius } => {
+                let circle = roads.circle(&self.land, *at, *radius)?;
+                let half = KINDS[roads::ONE_WAY as usize].width / 2.0 + 1.0;
+                let (mut torn, mut cost) = (Vec::new(), circle.cost);
+                for c in &circle.ring {
+                    let (ids, more) = self.torn(c, half, buildings, &torn)?;
+                    torn.extend(ids);
+                    cost += more;
+                }
+                Deed::Circle(circle, torn, cost)
+            }
+            Command::Upgrade { kind, at } => {
+                if *kind as usize >= KINDS.len() {
+                    return Err(nowhere(Fault::Unknown));
+                }
+                let (id, _, _) = roads.pick(*at, 16.0).ok_or((Fault::Nothing, *at))?;
+                self.upgrade(id, *kind)?
+            }
+            Command::Priority { at, rule } => {
+                let node = roads.crossing(*at, 20.0).ok_or((Fault::Nothing, *at))?;
+                let rule = Priority::from(*rule).ok_or(nowhere(Fault::Unknown))?;
+                Deed::Priority(node, rule)
+            }
+            Command::Undo => {
+                let last = self.state.undo.last(self.state.tick);
+                Deed::Undo(last.ok_or(nowhere(Fault::Nothing))?.cost)
+            }
+            _ => self.other(command).map_err(nowhere)?,
+        };
+        let cost = self.price(&deed);
+        story.passes(command, cost).map_err(nowhere)?;
+        if cost > 0.0 && cost > economy.money {
+            Err(nowhere(Fault::Money))
+        } else {
+            Ok(deed)
+        }
+    }
+    fn other(&self, command: &Command) -> Result<Deed, Fault> {
+        let State {
+            roads,
+            buildings,
+            economy,
+            story,
+            ..
+        } = &self.state;
+        Ok(match command {
             Command::Zone {
                 zone,
                 radius,
@@ -198,14 +439,32 @@ impl City {
                 } = &self.state;
                 Deed::Line(Box::new(transit.plan(roads, traffic, wanted)?))
             }
-        };
-        let cost = self.price(&deed);
-        story.passes(command, cost)?;
-        if cost > 0.0 && cost > economy.money {
-            Err(Fault::Money)
-        } else {
-            Ok(deed)
-        }
+            Command::Budget { of, percent } => {
+                if *of as usize >= BUDGETS {
+                    return Err(Fault::Unknown);
+                }
+                Deed::Budget(*of, percent / 100.0)
+            }
+            Command::Policy { number, on } => {
+                if *number as usize >= policies::COUNT {
+                    return Err(Fault::Unknown);
+                }
+                Deed::Policy(*number, *on)
+            }
+            Command::Loan { size } => {
+                let &(coins, months, year) = LOANS.get(*size as usize).ok_or(Fault::Unknown)?;
+                if economy.loans.len() >= MOST_LOANS || economy.ministry > 0 {
+                    return Err(Fault::Credit);
+                }
+                Deed::Borrow(Loan::new(coins, months, year))
+            }
+            Command::Repay { loan } => {
+                let of = economy.loans.get(*loan as usize).ok_or(Fault::Nothing)?;
+                Deed::Repay(*loan as usize, of.left)
+            }
+            Command::Trouble(on) => Deed::Trouble(*on),
+            _ => return Err(Fault::Unknown),
+        })
     }
 
     /// Whether the land at a place must stay as it is: something stands or runs there.
@@ -262,7 +521,7 @@ impl City {
 
     /// Where a building of the catalogue would stand: at the road nearest to `p`, on free plots.
     fn site(&self, item: u8, wide: u8, deep: u8, p: V2) -> Result<Building, Fault> {
-        let (road, _, _) = self.state.roads.pick(p, 70.0).ok_or(Fault::NoRoad)?;
+        let (road, _, _) = self.state.roads.front(p, 70.0).ok_or(Fault::NoRoad)?;
         let strip = &self.strips[road as usize];
         let (w, d) = (wide as usize, deep as usize);
         if strip.places < w {
@@ -312,40 +571,106 @@ impl City {
             people: 0,
             jobs: CATALOG[item as usize].jobs,
             workers: 0,
+            folk: Folk::default(),
+            mood: 55,
+            fire: 0,
         })
     }
 
     pub fn act(&mut self, command: &Command) -> Result<(), Fault> {
         let deed = self.plan(command)?;
-        self.state.economy.money -= self.price(&deed);
+        let cost = self.price(&deed);
+        self.state.economy.money -= cost;
+        self.state.roads.before = roads::Before::default();
+        let mut record = undo::Deed {
+            tick: self.state.tick,
+            cost,
+            ..undo::Deed::default()
+        };
+        self.perform(deed, &mut record);
+        record.roads = core::mem::take(&mut self.state.roads.before);
+        self.state.undo.push(record);
+        scenario::teach(self);
+        Ok(())
+    }
+    fn raze(&mut self, ids: &[u32], record: &mut undo::Deed) {
+        for &id in ids {
+            if let Some(gone) = self.state.buildings.remove(id) {
+                self.occupy(&gone);
+                self.unwired(&gone);
+                record.gone.push((id, gone));
+            }
+        }
+    }
+    /// Does it, and writes down what was there.
+    fn perform(&mut self, deed: Deed, record: &mut undo::Deed) {
         match deed {
             Deed::Road(plan) => {
-                let changed = self.state.roads.build(&plan);
-                self.relay(changed);
+                self.raze(&plan.torn, record);
+                if !plan.change.cells.is_empty() {
+                    record.land = self.land.way_back(&plan.change);
+                    self.land.apply(&plan.change);
+                }
+                let changed = self.state.roads.build(&plan, &self.land);
+                self.relay_into(changed, record);
             }
+            Deed::Circle(circle, torn, _) => {
+                self.raze(&torn, record);
+                let changed = self.state.roads.round(&circle, &self.land);
+                self.relay_into(changed, record);
+            }
+            Deed::Upgrade(id, kind, moved, torn, _) => {
+                self.raze(&torn, record);
+                let ids: Vec<u32> = moved.iter().map(|m| m.0).collect();
+                self.raze(&ids, record);
+                let s = Segment {
+                    kind,
+                    ..self.state.roads.get(id).clone()
+                };
+                let changed = roads::bounds(&s.curve, 0.0);
+                self.state.roads.set(id, Some(s));
+                self.state.roads.connect();
+                for (id, b) in moved {
+                    record.new.push(self.put_back(id, b));
+                }
+                self.relay_into(changed, record);
+            }
+            Deed::Priority(node, rule) => {
+                let mut new = self.state.roads.spot(node).clone();
+                new.rule = rule;
+                self.touch(new.at);
+                self.state.roads.set_node(node, Some(new));
+                self.state.roads.version += 1;
+            }
+            Deed::Undo(_) => undo::undo(self),
             Deed::Zone(zone, plots) => {
                 for p in plots {
-                    self.zones.paint(p, zone);
+                    self.zones.paint(p, zone, &mut record.zones);
                     self.touch(p);
                 }
             }
-            Deed::Place(building, _) => self.raise(building),
+            Deed::Place(building, _) => {
+                let id = self.raise_into(building, record);
+                record.new.push(id);
+            }
             Deed::RemoveRoad(id) => {
                 if let Some(changed) = self.state.roads.remove(id) {
-                    self.relay(changed);
+                    self.relay_into(changed, record);
                 }
             }
-            Deed::RemoveBuilding(id) => self.clear(id),
+            Deed::RemoveBuilding(id) => self.raze(&[id], record),
             Deed::Tax(zone, percent) => self.state.economy.tax[zone as usize] = percent,
             Deed::Speed(speed) => self.state.speed = speed,
             Deed::Answer(answer, _) => scenario::answer(self, answer),
             Deed::Begin(number, map, rich) => {
                 *self = Self::begin(number, map);
                 self.state.story.rich = rich;
+                *record = undo::Deed::default();
             }
             Deed::Shape(change) => {
+                record.land = self.land.way_back(&change);
                 let changed = self.land.apply(&change);
-                self.relay(changed);
+                self.relay_into(changed, record);
             }
             Deed::Line(laid) => {
                 let State {
@@ -356,9 +681,21 @@ impl City {
                 } = &mut self.state;
                 transit.put(*laid, roads, traffic);
             }
+            Deed::Budget(of, share) => self.state.economy.budget[of as usize] = share,
+            Deed::Policy(number, on) => self.state.policies.set(number, on),
+            Deed::Borrow(loan) => {
+                self.state.economy.money += loan.left;
+                self.state.economy.loans.push(loan);
+            }
+            Deed::Repay(loan, _) => {
+                self.state.economy.loans.remove(loan);
+            }
+            Deed::Trouble(on) => self.state.trouble.off = !on,
         }
-        scenario::teach(self);
-        Ok(())
+        // While the game pauses, too, one sees where power and water go.
+        if self.state.speed == 0 && self.state.services.version != self.state.roads.version {
+            self.wire();
+        }
     }
 
     /// A scenario as it stands on its first day, or free play on a map.
@@ -370,6 +707,11 @@ impl City {
         city.state.economy.money = what.money;
         city.state.tick = what.month * MONTH;
         city.state.story = Story::new(number, city.state.tick);
+        if number > 0 {
+            city.furnish();
+        }
+        city.settle();
+        city.state.undo.forget();
         city
     }
     /// What a deed costs here and now.
@@ -377,8 +719,11 @@ impl City {
         let story = &self.state.story;
         match deed {
             Deed::Answer(_, cost) => *cost,
+            Deed::Repay(_, left) => *left,
+            Deed::Undo(cost) => -*cost,
             _ if story.rich => 0.0,
-            _ => deed.cost() * story.rule(Rule::Prices),
+            // Whole coins, so that what is paid back is what was paid.
+            _ => libm::ceilf(deed.cost() * story.rule(Rule::Prices)),
         }
     }
     /// Gives the roads around a place another kind: a bridge under repair, a street made wider.
@@ -391,6 +736,8 @@ impl City {
             .filter(|(_, s)| roads::nearest(&s.curve, at).1 <= radius)
             .map(|(id, _)| id)
             .collect();
+        // What was there before cannot come back any more.
+        self.state.undo.forget();
         for id in ids {
             let s = self.state.roads.segments[id as usize].as_mut().unwrap();
             if KINDS[s.kind as usize].frontage {
@@ -405,10 +752,18 @@ impl City {
     pub fn clear(&mut self, id: u32) {
         if let Some(gone) = self.state.buildings.remove(id) {
             self.occupy(&gone);
+            self.unwired(&gone);
+        }
+    }
+    /// Power and water are worked out anew at once when a station comes or goes.
+    fn unwired(&mut self, b: &Building) {
+        let service = b.thing().and_then(|i| i.service);
+        if service.is_some_and(|s| (s as usize) < NETWORKS) {
+            self.state.services.version = u32::MAX;
         }
     }
 
-    fn touch(&mut self, p: V2) {
+    pub(crate) fn touch(&mut self, p: V2) {
         self.versions[chunk_of(p.x, p.z)] += 1;
     }
     /// Marks the plots under a building that came or went.
@@ -435,20 +790,84 @@ impl City {
             self.touch(p);
         }
     }
-    pub fn raise(&mut self, mut b: Building) {
+    pub fn raise(&mut self, b: Building) -> u32 {
+        self.raise_into(b, &mut undo::Deed::default())
+    }
+    fn raise_into(&mut self, mut b: Building, record: &mut undo::Deed) -> u32 {
         b.y = self.land.height(b.at.x, b.at.z);
+        if b.people > 0 && b.folk.count() == 0 {
+            b.folk = Folk::usual(b.people, b.level);
+        }
+        if b.built >= 1.0 {
+            self.unwired(&b);
+        }
         let bed = if b.item > 0 {
             self.bed(&mut b)
         } else {
             Change::default()
         };
         let copy = b.clone();
-        self.state.buildings.add(b);
+        let id = self.state.buildings.add(b);
         self.occupy(&copy);
         if !bed.cells.is_empty() {
+            record.land = self.land.way_back(&bed);
             let changed = self.land.apply(&bed);
-            self.relay(changed);
+            self.relay_into(changed, record);
         }
+        id
+    }
+    /// A building comes back, with its old number if that is free.
+    pub(crate) fn put_back(&mut self, id: u32, b: Building) -> u32 {
+        let copy = b.clone();
+        let id = self.state.buildings.put(id, b);
+        self.occupy(&copy);
+        self.unwired(&copy);
+        id
+    }
+    /// Plots that new pieces of road would have, and how many of those that are there would go.
+    pub fn plots_of(&self, plan: &Plan) -> (Vec<(V2, V2)>, u32) {
+        let roads = &self.state.roads;
+        let mut open = Vec::new();
+        let mut closed = std::collections::BTreeSet::new();
+        for piece in plan.pieces.iter().filter(|p| p.form != form::TUNNEL) {
+            let half = KINDS[piece.kind as usize].width / 2.0;
+            let reach = half + PAVEMENT + DEEP as f32 * PLOT + 24.0;
+            let (low, high) = roads::bounds(&piece.curve, reach);
+            let parts = (roads::length(&piece.curve) / PLOT) as usize + 2;
+            let line: Vec<V2> = (0..=parts)
+                .map(|i| roads::at(&piece.curve, i as f32 / parts as f32))
+                .collect();
+            for (id, _) in roads.near(low, high) {
+                for (k, plot) in self.strips[id as usize].plots.iter().enumerate() {
+                    let p = plot.at;
+                    if !plot.fit || p.x < low.x || p.z < low.z || p.x > high.x || p.z > high.z {
+                        continue;
+                    }
+                    let clear = half + PAVEMENT + PLOT * 0.45;
+                    if line
+                        .iter()
+                        .any(|q| (*q - p).dot(*q - p) < clear * clear + 16.0)
+                        && roads::nearest(&piece.curve, p).1 < clear
+                    {
+                        closed.insert((id, k));
+                    }
+                }
+            }
+            if piece.form == form::GROUND {
+                let new = Segment::plan(piece);
+                let id = u32::MAX;
+                let strip = lots::lay_beside(id, &new, roads, &self.strips, &self.land, |_| false);
+                let fresh = strip.plots.iter().filter(|p| p.fit);
+                let free = |p: &&lots::Plot| {
+                    !open
+                        .iter()
+                        .any(|o: &(V2, V2)| (o.0 - p.at).dot(o.0 - p.at) < 40.0)
+                };
+                let new: Vec<_> = fresh.filter(free).map(|p| (p.at, p.back)).collect();
+                open.extend(new);
+            }
+        }
+        (open, closed.len() as u32)
     }
     /// What the player places stands level, as high as the pavement before its door.
     fn bed(&self, b: &mut Building) -> Change {
@@ -468,7 +887,10 @@ impl City {
         )
     }
     /// Lays the plots anew around roads that changed. Buildings there find their road again.
-    fn relay(&mut self, (low, high): (V2, V2)) {
+    pub(crate) fn relay(&mut self, changed: (V2, V2)) {
+        self.relay_into(changed, &mut undo::Deed::default());
+    }
+    fn relay_into(&mut self, (low, high): (V2, V2), record: &mut undo::Deed) {
         let State {
             roads, buildings, ..
         } = &mut self.state;
@@ -494,11 +916,13 @@ impl City {
         for id in around {
             let b = buildings.list[id as usize].as_mut().unwrap();
             let front = b.at - b.back * (f32::from(b.deep) * PLOT / 2.0 + PAVEMENT);
-            match roads.pick(front, 16.0) {
+            match roads.front(front, 18.0) {
                 Some((road, _, _)) => b.road = road,
                 None => {
                     // Nobody reaches it any more.
-                    buildings.remove(id);
+                    if let Some(gone) = buildings.remove(id) {
+                        record.gone.push((id, gone));
+                    }
                 }
             }
         }
@@ -530,7 +954,22 @@ impl City {
         }
     }
     fn pass(&mut self) {
-        self.grow();
+        self.state.tick += 1;
+        let tick = self.state.tick;
+        if self.state.services.version != self.state.roads.version {
+            self.wire();
+        }
+        self.work(tick % DAY);
+        if tick.is_multiple_of(MONTH) {
+            self.month();
+            scenario::month(self);
+        }
+        if tick.is_multiple_of(DAY) {
+            self.tally();
+            scenario::day(self);
+        }
+        self.visit(tick);
+        self.sprout();
         let State {
             roads,
             buildings,
@@ -539,66 +978,417 @@ impl City {
             ..
         } = &mut self.state;
         traffic.step(roads, buildings, transit);
-        let tick = self.state.tick;
-        if tick.is_multiple_of(MONTH) {
-            scenario::month(self);
-        }
-        if tick.is_multiple_of(DAY) {
-            scenario::day(self);
+    }
+
+    /// What this day is like.
+    pub fn today(&self) -> Day {
+        let s = &self.state;
+        let number = s.tick / DAY;
+        Day {
+            number,
+            year: (number % 360) as f32 / 360.0,
+            snow: s.story.rule(Rule::Snow),
+            power: s.story.rule(Rule::Power),
+            wind: s.story.rule(Rule::Wind),
+            heat: s.story.rule(Rule::Heat),
+            hot: s.trouble.hot_until > number,
         }
     }
-    fn grow(&mut self) {
+    pub fn view(&self) -> View<'_> {
+        let s = &self.state;
+        View {
+            economy: &s.economy,
+            services: &s.services,
+            fields: &s.fields,
+            policies: &s.policies,
+            trouble: &s.trouble,
+            snow: s.story.rule(Rule::Snow),
+        }
+    }
+    /// Work over the whole city: one part of it in each tick of a day.
+    fn work(&mut self, part: u32) {
+        match part {
+            1..=13 => self.count(ALL_SERVICES[part as usize - 1], true),
+            14 => {
+                let State {
+                    roads,
+                    transit,
+                    services,
+                    economy,
+                    ..
+                } = &mut self.state;
+                services.stops(roads, transit, economy.people as f32);
+            }
+            16 => self
+                .state
+                .services
+                .ways(&self.state.roads, &self.state.traffic),
+            20 | 25 | 30 | 35 => self.field((part - 20) / 5),
+            40 => self.trouble(),
+            45 => {
+                let State {
+                    tick,
+                    buildings,
+                    economy,
+                    services,
+                    fields,
+                    news,
+                    ..
+                } = &mut self.state;
+                news.day(*tick, buildings, economy, services, fields);
+            }
+            _ => {}
+        }
+    }
+    fn count(&mut self, service: Service, whole: bool) {
+        let day = self.today();
+        let lamps = service == Service::Power;
+        let before = if lamps {
+            self.state.services.reach[0].clone()
+        } else {
+            Vec::new()
+        };
+        let State {
+            roads,
+            buildings,
+            services,
+            policies,
+            economy,
+            trouble,
+            ..
+        } = &mut self.state;
+        services.count(
+            service,
+            buildings,
+            roads,
+            policies,
+            &economy.budget,
+            &day,
+            whole,
+        );
+        if !lamps {
+            return;
+        }
+        for cut in &trouble.cuts {
+            let far = v2(cut.radius, cut.radius);
+            for (id, _) in roads.near(cut.at - far, cut.at + far) {
+                services.reach[0][id as usize] = 0;
+            }
+        }
+        // Windows go dark, or light again.
+        let now = &services.reach[0];
+        let lit = |all: &[u8], road: u32| all.get(road as usize).is_some_and(|&v| v > 127);
+        if before != *now {
+            for (_, b) in buildings.each() {
+                if lit(&before, b.road) != lit(now, b.road) {
+                    self.versions[chunk_of(b.at.x, b.at.z)] += 1;
+                }
+            }
+        }
+    }
+    /// What runs along the roads, after they or a station changed.
+    fn wire(&mut self) {
+        self.state.services.version = self.state.roads.version;
+        for service in ALL_SERVICES.into_iter().take(NETWORKS) {
+            self.count(service, false);
+        }
+    }
+    fn field(&mut self, which: u32) {
+        let day = self.today();
+        let State {
+            roads,
+            buildings,
+            services,
+            policies,
+            economy,
+            fields,
+            story,
+            ..
+        } = &mut self.state;
+        match which {
+            0 => {
+                let heat = services.sums[Service::Heat as usize];
+                let warm = heat.got / heat.need.max(1.0);
+                let air = Air {
+                    wind: self.place.wind * (story.rule(Rule::Wind) * (0.6 + 0.6 * day.blows())),
+                    smoke: story.rule(Rule::Smoke),
+                    winter: day.winter() * (1.0 - 0.8 * warm),
+                };
+                fields.air(buildings, roads, policies, &air);
+            }
+            1 => fields.noise(buildings, roads, policies),
+            2 => {
+                let police = &services.reach[Service::Police as usize];
+                fields.crime(buildings, police, economy.idle, policies);
+            }
+            _ => fields.value(buildings, &self.land, policies),
+        }
+    }
+    fn trouble(&mut self) {
+        let water = self.state.story.rule(Rule::Water);
         let State {
             tick,
             rng,
             roads,
             buildings,
             economy,
-            transit,
+            story,
+            services,
+            policies,
+            trouble,
+            news,
             ..
         } = &mut self.state;
-        *tick += 1;
-        if tick.is_multiple_of(DAY) {
-            economy.day(buildings);
+        let warned = buildings
+            .each()
+            .any(|(_, b)| b.item == thing::WEATHER + 1 && b.works());
+        let out = trouble.day(Town {
+            buildings,
+            services,
+            policies,
+            roads,
+            land: &self.land,
+            news,
+            rng,
+            money: &mut economy.money,
+            tick: *tick,
+            people: economy.people,
+            free: story.number == 0,
+            water,
+            warned,
+        });
+        out.changed.into_iter().for_each(|p| self.touch(p));
+        out.gone.into_iter().for_each(|id| self.clear(id));
+    }
+    /// Counts everybody.
+    pub fn tally(&mut self) {
+        let State {
+            buildings,
+            economy,
+            services,
+            fields,
+            policies,
+            ..
+        } = &mut self.state;
+        economy.day(buildings, services, fields, policies);
+    }
+    fn month(&mut self) {
+        let State {
+            tick,
+            roads,
+            buildings,
+            economy,
+            transit,
+            services,
+            policies,
+            news,
+            undo,
+            ..
+        } = &mut self.state;
+        news.month(*tick, economy);
+        let loans = economy.loans.len();
+        economy.month(buildings, roads, policies, services);
+        if economy.loans.len() < loans {
+            news.say(Code::LoanPaid, *tick, None, 0.0, 0);
         }
-        if tick.is_multiple_of(MONTH) {
-            economy.month(buildings, roads);
-            let [fares, upkeep] = transit.month();
-            economy.income += fares;
-            economy.expenses += upkeep;
-            economy.money += fares - upkeep;
+        undo.sweep(*tick);
+        let [fares, upkeep] = transit.month();
+        economy.income += fares;
+        economy.expenses += upkeep;
+        economy.money += fares - upkeep;
+        if economy.rescue() {
+            let debt = economy.loans.last().map_or(0.0, |l| l.left);
+            news.say(Code::Ministry, *tick, None, debt, 0);
         }
-        // A twentieth of all buildings each step: they rise, fill and empty.
-        let slice = 20;
+    }
+    /// A twentieth of all buildings each step: they rise, fill and empty.
+    fn visit(&mut self, tick: u32) {
+        const SLICE: usize = 20;
+        let snow = self.state.story.rule(Rule::Snow);
+        let State {
+            rng,
+            roads,
+            buildings,
+            economy,
+            services,
+            fields,
+            policies,
+            trouble,
+            ..
+        } = &mut self.state;
+        let (mut came, mut born, mut died) = (0, 0, 0);
         let count = buildings.list.len();
-        for id in (*tick as usize % slice..count).step_by(slice) {
+        for id in (tick as usize % SLICE..count).step_by(SLICE) {
             let Some(b) = &mut buildings.list[id] else {
                 continue;
             };
             if b.built < 1.0 {
                 b.built = (b.built + 0.02).min(1.0);
-                self.versions[chunk_of(b.at.x, b.at.z)] += u32::from(b.built >= 1.0);
+                if b.built >= 1.0 {
+                    self.versions[chunk_of(b.at.x, b.at.z)] += 1;
+                    let runs = b.thing().and_then(|i| i.service);
+                    if runs.is_some_and(|s| (s as usize) < NETWORKS) {
+                        services.version = u32::MAX;
+                    }
+                }
                 continue;
             }
-            let room = b.homes * 3;
-            if b.people < room && rng.share() < 0.3 {
-                b.people += 1;
+            if b.fire > 0 {
+                continue;
             }
-            let share = (economy.people as f32 * 0.5 / (economy.jobs as f32 + 1.0)).min(1.0);
-            b.workers = (f32::from(b.jobs) * share) as u16;
+            let view = View {
+                economy: &*economy,
+                services: &*services,
+                fields: &*fields,
+                policies: &*policies,
+                trouble: &*trouble,
+                snow,
+            };
+            let seen = growth::visit(b, &view, roads, rng);
+            came += u32::from(seen.came);
+            born += u32::from(seen.born);
+            died += u32::from(seen.died);
+            economy.left[seen.why as usize] += u32::from(seen.left);
+            self.versions[chunk_of(b.at.x, b.at.z)] += u32::from(seen.looks);
         }
-        let new = {
-            let id = rng.below(roads.segments.len().max(1));
-            match roads.segments.get(id) {
-                Some(Some(s)) if s.connected => {
-                    growth::sprout(id as u32, &self.strips[id], &self.zones, &economy.wish, rng)
-                }
-                _ => None,
-            }
+        economy.came += came;
+        economy.born += born;
+        economy.died += died;
+    }
+    /// Every tick one road is looked at, and a house may begin there.
+    fn sprout(&mut self) {
+        let State {
+            rng,
+            roads,
+            economy,
+            services,
+            ..
+        } = &mut self.state;
+        let id = rng.below(roads.segments.len().max(1));
+        let Some(Some(s)) = roads.segments.get(id) else {
+            return;
         };
-        if let Some(b) = new {
+        // Where lamps and taps stay dry nobody builds, but for the very first.
+        let served = services
+            .at(Service::Power, id as u32)
+            .min(services.at(Service::Water, id as u32));
+        if !s.connected || served < 0.5 && economy.people > 150 {
+            return;
+        }
+        if let Some(b) =
+            growth::sprout(id as u32, &self.strips[id], &self.zones, &economy.wish, rng)
+        {
             self.raise(b);
         }
+    }
+
+    /// Gives a town that is there from the start what it cannot live without and its scenario has not placed.
+    fn furnish(&mut self) {
+        self.tally();
+        let people = self.state.economy.people;
+        if people == 0 {
+            return;
+        }
+        let money = core::mem::replace(&mut self.state.economy.money, f32::MAX);
+        let locks = core::mem::take(&mut self.state.story.locks);
+        let purse = core::mem::take(&mut self.state.story.rules[Rule::Purse as usize]);
+        let snow = self.state.story.rule(Rule::Snow) > 0.0;
+        // Service, thing.
+        for (service, item) in [
+            (Service::Power, 4),
+            (Service::Water, 8),
+            (Service::Heat, 37),
+            (Service::Sewage, 9),
+            (Service::Waste, 11),
+            (Service::School, 3),
+            (Service::Fire, 15),
+            (Service::Health, 13),
+            (Service::Leisure, 24),
+        ] {
+            let heat = service == Service::Heat;
+            if heat && !snow || crate::services::expected(service, people) < 0.5 {
+                continue;
+            }
+            let mut tries = 0;
+            while tries < 400 {
+                self.count(service, false);
+                let sum = self.state.services.sums[service as usize];
+                let enough = if (service as usize) < NETWORKS {
+                    1.15
+                } else {
+                    0.8
+                };
+                if sum.made >= enough * sum.need {
+                    break;
+                }
+                while tries < 400 {
+                    tries += 1;
+                    let id = self.state.rng.below(self.state.roads.segments.len());
+                    let Some(Some(s)) = self.state.roads.segments.get(id) else {
+                        continue;
+                    };
+                    let side = if tries % 2 == 0 { 24.0 } else { -24.0 };
+                    let at = s.curve[1] + (s.curve[2] - s.curve[0]).unit().right() * side;
+                    // Where nothing is free, a few houses have never been built.
+                    if tries > 200 {
+                        let far = v2(45.0, 45.0);
+                        let hit: Vec<u32> = self
+                            .state
+                            .buildings
+                            .near(at - far, at + far)
+                            .filter(|(_, b)| b.item == 0 && b.covers(at, 34.0))
+                            .map(|(id, _)| id)
+                            .collect();
+                        hit.into_iter().for_each(|id| self.clear(id));
+                    }
+                    if self.act(&Command::Place { item, at }).is_ok() {
+                        break;
+                    }
+                }
+                self.finish();
+            }
+        }
+        self.state.economy.money = money;
+        self.state.story.locks = locks;
+        self.state.story.rules[Rule::Purse as usize] = purse;
+    }
+    fn finish(&mut self) {
+        let all = self.state.buildings.list.iter_mut().flatten();
+        all.for_each(|b| b.built = 1.0);
+    }
+    /// Lets a town that is there from the start come to rest: smoke lies where it lies, everybody has a mood.
+    pub fn settle(&mut self) {
+        if self.state.buildings.each().next().is_none() {
+            return;
+        }
+        self.wire();
+        self.state.fields.rush = true;
+        for _ in 0..3 {
+            for part in 6..17 {
+                self.work(part);
+            }
+            (0..4).for_each(|k| self.field(k));
+            self.tally();
+            let view = View {
+                economy: &self.state.economy,
+                services: &self.state.services,
+                fields: &self.state.fields,
+                policies: &self.state.policies,
+                trouble: &self.state.trouble,
+                snow: self.state.story.rule(Rule::Snow),
+            };
+            for b in self.state.buildings.list.iter_mut().flatten() {
+                b.mood = needs::mind(&view, b).mood() as u8;
+                let filled: f32 = crate::economy::mix(b.zone(), b.level)
+                    .iter()
+                    .zip(&self.state.economy.fill)
+                    .map(|(m, f)| m * f)
+                    .sum();
+                b.workers = (f32::from(b.jobs) * filled.min(1.0)) as u16;
+            }
+            self.tally();
+        }
+        self.state.fields.rush = false;
     }
 
     /// The zones go in runs of equal bytes: count, zone.
@@ -610,7 +1400,8 @@ impl City {
                 _ => runs.push((1, z)),
             }
         }
-        postcard::to_allocvec(&(SAVE, runs, self.land.saved(), &self.state))
+        let wired = self.state.services.version == self.state.roads.version;
+        postcard::to_allocvec(&(SAVE, runs, self.land.saved(), wired, &self.state))
             .expect("a city can be written")
     }
     pub fn load(bytes: &[u8]) -> Option<Self> {
@@ -618,13 +1409,15 @@ impl City {
         if version != SAVE {
             return None;
         }
-        type Rest = (Vec<(u32, u8)>, Vec<(u32, i32)>, State);
-        let (runs, shaped, mut state): Rest = postcard::from_bytes(bytes).ok()?;
+        type Rest = (Vec<(u32, u8)>, Vec<(u32, i32)>, bool, State);
+        let (runs, shaped, wired, mut state): Rest = postcard::from_bytes(bytes).ok()?;
         let count: u64 = runs.iter().map(|r| u64::from(r.0)).sum();
-        if !state.story.sound() || count != Zones::default().0.len() as u64 {
+        if !state.story.sound() || !state.undo.sound() || count != Zones::default().0.len() as u64 {
             return None;
         }
         state.roads.restore();
+        state.roads.version = state.tick.wrapping_add(1);
+        state.services.version = if wired { state.roads.version } else { u32::MAX };
         state.buildings.restore();
         let maps::Map {
             mut land, place, ..

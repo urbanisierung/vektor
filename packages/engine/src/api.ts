@@ -184,9 +184,18 @@ export interface Terrain {
    * -half. To change a square, add its new tile and remove the old one: what lies under it is painted again.
    * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
    */
-  streets?: { cover: Uint8Array<ArrayBuffer> };
+  streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
+}
+
+/**
+ * Land that is no town where no tile lies (outdoor/streets_natural.wgsl): meadows, fields, woods, rock, shores and water that gets deep
+ * slowly, painted by `Terrain.streets.cover`, slope and height. The water lies at 0: where `beds` is below. Tiles are to be `bare`.
+ */
+export interface NaturalLand {
+  /** Metres, as `Terrain.heights`, but going on under the water; those must lie a little above 0 everywhere, best by 0.05. */
+  beds: Float32Array<ArrayBuffer>;
 }
 
 export interface Beyond {
