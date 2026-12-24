@@ -6,7 +6,7 @@ use crate::command::{Command, Fault};
 use crate::maths::V2;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 704;
+pub const ABI: u32 = 705;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
 pub const STATS: usize = 19;
 

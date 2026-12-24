@@ -437,9 +437,35 @@ impl City {
     }
     pub fn raise(&mut self, mut b: Building) {
         b.y = self.land.height(b.at.x, b.at.z);
+        let bed = if b.item > 0 {
+            self.bed(&mut b)
+        } else {
+            Change::default()
+        };
         let copy = b.clone();
         self.state.buildings.add(b);
         self.occupy(&copy);
+        if !bed.cells.is_empty() {
+            let changed = self.land.apply(&bed);
+            self.relay(changed);
+        }
+    }
+    /// What the player places stands level, as high as the pavement before its door.
+    fn bed(&self, b: &mut Building) -> Change {
+        let (wide, deep) = (f32::from(b.wide) * PLOT, f32::from(b.deep) * PLOT);
+        let front = b.at - b.back * (deep / 2.0);
+        b.y = self.land.height(front.x, front.z);
+        let (along, long, short) = if wide > deep {
+            (b.back.right(), wide, deep)
+        } else {
+            (b.back, deep, wide)
+        };
+        let half = along * (long / 2.0);
+        self.land.grade(
+            &[(b.at - half, b.y), (b.at + half, b.y)],
+            short / 2.0,
+            |p| self.fixed(p),
+        )
     }
     /// Lays the plots anew around roads that changed. Buildings there find their road again.
     fn relay(&mut self, (low, high): (V2, V2)) {

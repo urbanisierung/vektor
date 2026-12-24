@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 704;
+export const ABI = 705;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -16,7 +16,48 @@ export const RoadKind = { street: 0, avenue: 1, highway: 2 } as const;
 /** `KINDS` of roads.rs, metres from kerb to kerb. */
 export const ROAD_WIDTHS = [9, 17, 21] as const;
 /** `CATALOG` of buildings.rs. */
-export const ITEMS = ["wind-turbine", "water-tower", "small-park", "primary-school"] as const;
+export const ITEMS = [
+  "wind-turbine",
+  "water-tower",
+  "small-park",
+  "primary-school",
+  "gas-plant",
+  "coal-plant",
+  "solar-field",
+  "battery-hall",
+  "pump-station",
+  "sewage-works",
+  "recycling-yard",
+  "landfill",
+  "incinerator",
+  "clinic",
+  "hospital",
+  "fire-house",
+  "fire-station",
+  "police-post",
+  "police-station",
+  "high-school",
+  "university",
+  "library",
+  "playground",
+  "square",
+  "big-park",
+  "sports-ground",
+  "pool",
+  "stadium",
+  "town-hall",
+  "court",
+  "museum",
+  "theatre",
+  "market-hall",
+  "bus-depot",
+  "tram-depot",
+  "railway-station",
+  "harbour",
+  "heating-plant",
+  "weather-station",
+  "observatory",
+] as const;
 
 /** `Kind` of maps.rs. */
 export const FINDS = [
