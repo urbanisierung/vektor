@@ -115,6 +115,8 @@
   display: none;
 }
 #hud .options div:not(.back) {
+  flex-wrap: wrap;
+  justify-content: center;
   display: flex;
   gap: 2px;
 }
@@ -665,4 +667,20 @@
   display: block;
   font-size: 14px;
   opacity: 0.75;
+}
+#hud .options i {
+  display: block;
+  width: 88px;
+  aspect-ratio: 16 / 10;
+  margin: 2px auto 4px;
+  border-radius: 6px;
+}
+#hud .options button:has(i) {
+  max-width: 112px;
+  white-space: normal;
+}
+@media (max-height: 540px) {
+  #hud .options i {
+    width: 64px;
+  }
 }

@@ -1,6 +1,7 @@
 /** How the tool in the hand works: which road and how it is drawn, how zones are painted, how land is shaped. */
 import { useSignals } from "@cascivo/react";
 import { RoadKind, Shape } from "@vektor/wayleave-wasm";
+import { pictureOf } from "../../civic/pictures";
 import type { RoadWay, Tool, ZoneWay } from "../hands";
 import { same, shelfOf } from "../catalog";
 import { short } from "../format";
@@ -183,6 +184,7 @@ export function Options({ act }: { act: Actions }) {
                 }
                 onClick={() => act.pick(own)}
               >
+                {own.do === "place" && <i style={pictureOf(own.item)} />}
                 {name}
                 {price && <small>{short(price.cost)}</small>}
               </button>
