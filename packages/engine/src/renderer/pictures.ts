@@ -60,6 +60,8 @@ export interface PictureOptions {
   materialLayout: GPUBindGroupLayoutEntry[];
   materialEntries: (textures: MaterialTextures) => GPUBindGroupEntry[];
   createPipeline(drawLayout: GPUBindGroupLayout, pageLayout: GPUBindGroupLayout): GPURenderPipeline;
+  /** The same for the mirror's pass, made with the first picture that one is drawn with. */
+  createMirrored(drawLayout: GPUBindGroupLayout, pageLayout: GPUBindGroupLayout): GPURenderPipeline;
 }
 
 interface Owned extends Picture {
@@ -76,9 +78,9 @@ interface Tracked {
   start(own: Transforms): void;
 }
 
-export function createPictures(ctx: EngineContext, options: PictureOptions) {
+export function createPictures(ctx: EngineContext, options: PictureOptions, pages?: number) {
   const { device } = ctx;
-  const limit = Math.min(PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
+  const limit = Math.min(pages ?? PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
   const meshes = new Map<MeshId, { data: MeshData; own?: MeshId }>();
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */
@@ -148,6 +150,11 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
         minFilter: "linear",
         mipmapFilter: "linear",
         maxAnisotropy: 8,
+      }),
+      mirrored: undefined as { list: DrawList; pipeline: GPURenderPipeline } | undefined,
+      createMirrored: () => ({
+        list: culler.createDrawList("mirrored pictures", { maxViews: 1 }),
+        pipeline: options.createMirrored(culler.drawLayout, pageLayout),
       }),
       group: undefined as GPUBindGroup | undefined,
       batches: 0,
@@ -241,6 +248,18 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     from.destroy();
     scratch.destroy();
   };
+
+  const groupOf = (g: NonNullable<typeof gpu>): GPUBindGroup =>
+    (g.group ??= device.createBindGroup({
+      label: "pictures",
+      layout: g.pageLayout,
+      entries: [
+        ...options.materialEntries(textures),
+        { binding: 3, resource: g.pages.createView({ dimension: "2d-array" }) },
+        { binding: 4, resource: g.sampler },
+        { binding: 5, resource: { buffer: g.rects } },
+      ],
+    }));
 
   return {
     /** What the scene draws below the picture, and what reflections see of it. */
@@ -396,26 +415,38 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     /** In the opaque pass, after everything else. Returns the number of draws. */
     draw(pass: GPURenderPassEncoder): number {
       if (!gpu || gpu.batches === 0) return 0;
-      gpu.group ??= device.createBindGroup({
-        label: "pictures",
-        layout: gpu.pageLayout,
-        entries: [
-          ...options.materialEntries(textures),
-          { binding: 3, resource: gpu.pages.createView({ dimension: "2d-array" }) },
-          { binding: 4, resource: gpu.sampler },
-          { binding: 5, resource: { buffer: gpu.rects } },
-        ],
-      });
       pass.setPipeline(gpu.pipeline);
-      pass.setBindGroup(3, gpu.group);
+      pass.setBindGroup(3, groupOf(gpu));
       gpu.list.draw(pass);
       return 1;
+    },
+
+    /** The mirror's view of them, after `prepare`. */
+    prepareMirrored(
+      frame: Frame,
+      viewProj: ArrayLike<number>,
+      eye: ArrayLike<number>,
+      rooms: number,
+    ): void {
+      if (!gpu || gpu.batches === 0) return;
+      const { list } = (gpu.mirrored ??= gpu.createMirrored());
+      list.setView(0, viewProj, eye, BatchFlag.visible, 0, true, rooms);
+      list.record(frame.encoder, 1);
+    },
+
+    /** In the mirror's pass, after the scene there. */
+    drawMirrored(pass: GPURenderPassEncoder): void {
+      if (!gpu?.mirrored || gpu.batches === 0) return;
+      pass.setPipeline(gpu.mirrored.pipeline);
+      pass.setBindGroup(3, groupOf(gpu));
+      gpu.mirrored.list.draw(pass);
     },
 
     destroy(): void {
       if (!gpu) return;
       gpu.geometry.destroy();
       gpu.list.destroy();
+      gpu.mirrored?.list.destroy();
       gpu.pages.destroy();
       gpu.rects.destroy();
       gpu.size.destroy();

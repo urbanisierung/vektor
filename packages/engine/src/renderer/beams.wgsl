@@ -4,6 +4,7 @@ struct Beam {
   start: vec3f,
   radius: f32,
   end: vec3f,
+  veil: f32, // 1: a ray of an aurora, wide and soft, without dust or dot
   color: vec3f,
 }
 @group(1) @binding(0) var<storage, read> beams: array<Beam>;
@@ -26,6 +27,7 @@ struct Ray {
   @location(1) @interpolate(linear) across: vec2f,
   @location(2) @interpolate(flat) beam: u32,
   @location(3) @interpolate(flat) spot: f32, // the dot's brightness; negative on the line
+  @location(4) along: f32, // 0 at the start, 1 at the end
 }
 
 // Screen pixels per metre at view distance 1.
@@ -51,6 +53,9 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   out.beam = instance;
 
   if vertex >= 6u {
+    if beam.veil > 0.0 {
+      return out;
+    }
     let world = beam.end + normalize(g.camera - beam.end) * DOT_PULL;
     let clip = g.view_proj * vec4f(world, 1.0);
     if clip.w < near {
@@ -75,11 +80,14 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   var p = beam.start;
   var q = beam.end;
   let t = (near - a.w) / (b.w - a.w);
+  var ends = vec2f(0.0, 1.0);
   if a.w < near {
     p = mix(p, q, t);
+    ends.x = t;
     a = mix(a, b, t);
   } else if b.w < near {
     q = mix(p, q, t);
+    ends.y = t;
     b = mix(a, b, t);
   }
   let along = (b.xy / b.w - a.xy / a.w) * g.resolution;
@@ -88,6 +96,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let far = corner.x > 0.5;
   var clip = a;
   out.world = p;
+  out.along = select(ends.x, ends.y, far);
   if far {
     clip = b;
     out.world = q;
@@ -131,6 +140,14 @@ fn dust(p: vec3f, distance: f32) -> f32 {
 // The beam's light at this fragment, before fog.
 fn glow(in: Ray) -> vec3f {
   let color = beams[in.beam].color;
+  if beams[in.beam].veil > 0.0 {
+    // Sharp below, fading upwards, as the air gets thinner.
+    let width = max(in.across.y, MIN_CORE);
+    let x = in.across.x / width;
+    let edge = saturate(1.0 - x * x / (SPREAD * SPREAD));
+    let up = smoothstep(0.0, 0.12, in.along) * pow(saturate(1.0 - in.along), 1.7);
+    return color * exp(-0.5 * x * x) * edge * up * in.across.y / width;
+  }
   var core: f32;
   var skirt = 0.0;
   var strength: f32;

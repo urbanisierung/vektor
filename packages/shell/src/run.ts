@@ -1,5 +1,12 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
-import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
+import {
+  connect,
+  createEngine,
+  type Engine,
+  type EngineOptions,
+  type Quality,
+  type Tier,
+} from "@vektor/engine";
 import { createResolution, displayInterval } from "./resolution";
 import {
   type Controls,
@@ -76,6 +83,7 @@ export interface GameOptions {
   views: Readonly<Record<string, Pose>>;
   /** The player's choice of quality, null for the default. */
   tier(): Tier | null;
+  picturePages?: EngineOptions["picturePages"];
   /** `still`: no menu, no sound. */
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
@@ -165,7 +173,11 @@ async function start(setup: GameSetup): Promise<void> {
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   const [engine, sim] = await Promise.all([
-    createEngine({ canvas, quality: qualityFrom(params, setup.tier()) }),
+    createEngine({
+      canvas,
+      quality: qualityFrom(params, setup.tier()),
+      ...(setup.picturePages && { picturePages: setup.picturePages }),
+    }),
     simOf(setup),
   ]);
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
