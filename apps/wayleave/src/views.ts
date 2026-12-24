@@ -14,5 +14,6 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   cars: { eye: [-1272, 27, -193], at: [-1180, 16, -201] },
   kerb: { eye: [-1286, 19.5, -188], at: [-1310, 17, -200] },
   crossing: { eye: [-1235, 52, -165], at: [-1262, 16, -200] },
+  bridge: { eye: [150, 48, -370], at: [300, 14, -432] },
   plan: { eye: [-1200, 900, 300], at: [-1200, 0, -200] },
 };

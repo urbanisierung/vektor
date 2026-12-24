@@ -162,6 +162,9 @@ pub const KINDS: [Kind; 11] = [
     },
 ];
 pub const HIGHWAY: u8 = 2;
+/// The two with rails for trams, 1.6 m to both sides of their middle.
+pub const BOULEVARD: u8 = 5;
+pub const TRAM_STREET: u8 = 9;
 pub const ONE_WAY: u8 = 6;
 pub const RAMP: u8 = 10;
 /// Between the kerb and the first plot.

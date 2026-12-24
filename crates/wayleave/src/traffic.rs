@@ -798,7 +798,7 @@ impl Traffic {
     pub fn between(&self, from: u32, to: u32, service: u8, out: &mut Vec<u32>) -> Option<f32> {
         out.clear();
         let (start, goal) = (self.arcs[from as usize].to, self.arcs[to as usize].from);
-        if self.arcs[to as usize].length <= 0.0 {
+        if self.arcs[to as usize].length <= 0.0 || self.arcs[from as usize].length <= 0.0 {
             return None;
         }
         SEARCH.with_borrow_mut(|s| {

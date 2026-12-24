@@ -1,6 +1,6 @@
 //! Single vehicles with a job and a place: fire engines, ambulances, police, refuse lorries, ploughs; and how buses and trams
 //! move along their lines. They need their real time through real traffic, in seconds of the picture: 60 ticks each.
-use crate::buildings::{Buildings, CATALOG};
+use crate::buildings::{Buildings, CATALOG, RUIN};
 use crate::land::Land;
 use crate::maths::{Rng, V2, atan2};
 use crate::roads::{self, KINDS, Roads};
@@ -53,23 +53,39 @@ pub struct Mover {
 }
 
 /// The middle of the lane for long vehicles: metres to the right of the middle of the road.
-fn lane(kind: u8) -> f32 {
+fn lane(kind: u8, tram: bool) -> f32 {
     match KINDS[kind as usize].width {
+        // On the rails in the middle.
+        _ if tram => 1.6,
+        w if w > 22.0 => 8.0,
         w if w > 18.0 => 6.2,
         w if w > 14.0 => 5.1,
+        // One lane for all.
+        _ if KINDS[kind as usize].one_way => 0.0,
+        w if w < 7.0 => 1.4,
         _ => 1.6,
     }
 }
 /// A place on an arc in its lane, and the way ahead there.
-fn on(roads: &Roads, arc: u32, along: f32) -> Option<(V2, V2)> {
+fn on(roads: &Roads, arc: u32, along: f32, tram: bool) -> Option<(V2, V2)> {
     let s = roads.segments.get(arc as usize / 2)?.as_ref()?;
     let t = (along / s.length.max(0.1)).clamp(0.0, 1.0);
     let t = if arc.is_multiple_of(2) { t } else { 1.0 - t };
     let ahead = roads::way(&s.curve, t) * if arc.is_multiple_of(2) { 1.0 } else { -1.0 };
-    Some((roads::at(&s.curve, t) + ahead.right() * lane(s.kind), ahead))
+    Some((
+        roads::at(&s.curve, t) + ahead.right() * lane(s.kind, tram),
+        ahead,
+    ))
 }
 /// Where something is that drives from arc to arc, with round corners.
-fn spot(roads: &Roads, path: &[u32], ring: bool, step: usize, along: f32) -> Option<(V2, V2)> {
+fn spot(
+    roads: &Roads,
+    path: &[u32],
+    ring: bool,
+    step: usize,
+    along: f32,
+    tram: bool,
+) -> Option<(V2, V2)> {
     let arc = *path.get(step)?;
     let long = roads.segments.get(arc as usize / 2)?.as_ref()?.length;
     let n = path.len();
@@ -77,7 +93,7 @@ fn spot(roads: &Roads, path: &[u32], ring: bool, step: usize, along: f32) -> Opt
         .then(|| (step, (step + 1) % n, along - long));
     let before = (along < TURN && (ring || step > 0)).then(|| ((step + n - 1) % n, step, along));
     let Some((a, b, past)) = after.or(before) else {
-        return on(roads, arc, along);
+        return on(roads, arc, along, tram);
     };
     let (a, b) = (path[a], path[b]);
     let length = |arc: u32| {
@@ -89,9 +105,12 @@ fn spot(roads: &Roads, path: &[u32], ring: bool, step: usize, along: f32) -> Opt
     };
     let reach = TURN.min(length(a)? / 2.0).min(length(b)? / 2.0);
     if past.abs() >= reach {
-        return on(roads, arc, along);
+        return on(roads, arc, along, tram);
     }
-    let ((p, go), (q, leave)) = (on(roads, a, length(a)? - reach)?, on(roads, b, reach)?);
+    let ((p, go), (q, leave)) = (
+        on(roads, a, length(a)? - reach, tram)?,
+        on(roads, b, reach, tram)?,
+    );
     let u = 0.5 + 0.5 * past / reach;
     let across = go.cross(leave);
     // Where both lanes meet; for a straight way or a turn on the spot simply between them.
@@ -101,6 +120,21 @@ fn spot(roads: &Roads, path: &[u32], ring: bool, step: usize, along: f32) -> Opt
     };
     let c = [p, mid, q];
     Some((roads::at(&c, u), roads::way(&c, u)))
+}
+
+/// How high the road lies there: the land under `p`, or the deck of a bridge.
+fn high(roads: &Roads, land: &Land, arc: u32, along: f32, p: V2) -> f32 {
+    match roads
+        .segments
+        .get(arc as usize / 2)
+        .and_then(Option::as_ref)
+    {
+        Some(s) if !s.ground() => {
+            let t = (along / s.length.max(0.1)).clamp(0.0, 1.0);
+            s.height(land, if arc.is_multiple_of(2) { t } else { 1.0 - t })
+        }
+        _ => land.height(p.x, p.z),
+    }
 }
 
 /// Metres a second on an arc now.
@@ -247,18 +281,28 @@ impl Default for Fleet {
 }
 
 /// Which arc and how far along a building's door is, for both ways of its road.
-fn doors(roads: &Roads, buildings: &Buildings, id: u32) -> Option<[(u32, f32); 2]> {
+fn doors(
+    roads: &Roads,
+    buildings: &Buildings,
+    id: u32,
+) -> Option<impl Iterator<Item = (u32, f32)> + Clone> {
     let b = buildings.list.get(id as usize)?.as_ref()?;
     let s = roads.segments.get(b.road as usize)?.as_ref()?;
     let along = roads::nearest(&s.curve, b.at).0 * s.length;
-    Some([(2 * b.road, along), (2 * b.road + 1, s.length - along)])
+    let both = [(2 * b.road, along), (2 * b.road + 1, s.length - along)];
+    // Into a one-way street there is only one.
+    Some(both.into_iter().take(if s.what().one_way { 1 } else { 2 }))
 }
 /// The best way from one of these places to one of those.
-fn way(traffic: &Traffic, from: &[(u32, f32)], to: &[(u32, f32)]) -> Option<(Vec<u32>, f32, f32)> {
+fn way(
+    traffic: &Traffic,
+    from: impl Iterator<Item = (u32, f32)>,
+    to: impl Iterator<Item = (u32, f32)> + Clone,
+) -> Option<(Vec<u32>, f32, f32)> {
     let mut leg = Vec::new();
     let mut best: Option<(f32, Vec<u32>, f32, f32)> = None;
-    for &(a, start) in from {
-        for &(b, end) in to {
+    for (a, start) in from {
+        for (b, end) in to.clone() {
             if a == b && end > start {
                 return Some((vec![a], start, end));
             }
@@ -298,7 +342,7 @@ impl Fleet {
         if self.all.len() >= MOST {
             return false;
         }
-        let Some((path, start, end)) = way(traffic, &a, &b) else {
+        let Some((path, start, end)) = way(traffic, a, b) else {
             return false;
         };
         self.count = self.count.wrapping_add(1);
@@ -393,12 +437,45 @@ impl Fleet {
         }
     }
 
-    /// Once a day: the rounds that nobody has to call for. One building is asked.
+    /// An engine from the nearest house that has one left, to every fire that has none.
+    fn alarm(&mut self, roads: &Roads, buildings: &Buildings, traffic: &Traffic) {
+        for (to, b) in buildings.each() {
+            if b.fire == 0
+                || b.fire == RUIN
+                || self.all.iter().any(|v| v.job == Job::Fire && v.to == to)
+            {
+                continue;
+            }
+            let mut best = (f32::MAX, None);
+            for (from, house) in buildings.each().filter(|(_, h)| h.item > 0 && h.works()) {
+                let most = match CATALOG[house.item as usize - 1].name {
+                    "fire-house" => 2,
+                    "fire-station" => 6,
+                    _ => continue,
+                };
+                let far = (house.at - b.at).length();
+                if far < best.0 && self.out(from) < most {
+                    best = (far, Some(from));
+                }
+            }
+            let Some(from) = best.1 else { return };
+            let call = Call {
+                job: Job::Fire,
+                from,
+                to,
+                work: 9.0,
+                tour: 0,
+            };
+            self.call(roads, buildings, traffic, call);
+        }
+    }
+    /// Once a day: whoever burns is helped, and the rounds that nobody has to call for. One building is asked.
     pub fn day(&mut self, roads: &Roads, buildings: &Buildings, traffic: &Traffic) {
         let count = buildings.list.len();
         if count == 0 {
             return;
         }
+        self.alarm(roads, buildings, traffic);
         // Some tries, for places like these are few.
         for _ in 0..24 {
             let id = self.rng.below(count) as u32;
@@ -443,11 +520,11 @@ impl Fleet {
     /// Query 7. For each vehicle, and each section of a tram: number (line << 16 | vehicle << 8 | section, or 1 << 31 | vehicle); kind | urgent
     /// << 8 | stands << 9 | sections << 16 | section << 24; x, y, z; the way ahead in radians; metres a second; how full, 0..1 and more.
     pub fn words(&self, roads: &Roads, land: &Land, transit: &Transit, out: &mut Vec<u32>) {
-        let mut put = |number: u32, look: u32, (p, ahead): (V2, V2), speed: f32, full: f32| {
-            let y = land.height(p.x, p.z);
-            out.extend([number, look]);
-            out.extend([p.x, y, p.z, atan2(ahead.z, ahead.x), speed, full].map(f32::to_bits));
-        };
+        let mut put =
+            |number: u32, look: u32, (p, ahead): (V2, V2), y: f32, speed: f32, full: f32| {
+                out.extend([number, look]);
+                out.extend([p.x, y, p.z, atan2(ahead.z, ahead.x), speed, full].map(f32::to_bits));
+            };
         for (id, line) in transit.lines.iter().enumerate() {
             let Some(line) = line else { continue };
             let sections = if line.kind == 1 { 4 } else { 1 };
@@ -463,7 +540,8 @@ impl Fleet {
                             .map_or(1e3, |s| s.length);
                         along += long;
                     }
-                    if let Some(place) = spot(roads, &line.path, true, step, along) {
+                    if let Some(place) = spot(roads, &line.path, true, step, along, line.kind == 1)
+                    {
                         let look = u32::from(line.kind)
                             | stands
                             | (sections as u32) << 16
@@ -472,6 +550,7 @@ impl Fleet {
                             (id << 16 | k << 8 | section) as u32,
                             look,
                             place,
+                            high(roads, land, line.path[step], along, place.0),
                             at.speed,
                             line.full,
                         );
@@ -480,11 +559,21 @@ impl Fleet {
             }
         }
         for v in &self.all {
-            if let Some(place) = spot(roads, &v.path, false, v.at.step as usize, v.at.along) {
+            if let Some(place) = spot(roads, &v.path, false, v.at.step as usize, v.at.along, false)
+            {
                 let urgent = v.job.urgent() && v.doing != Doing::Home;
                 let stands = matches!(v.doing, Doing::Working(_));
                 let look = v.job as u32 | u32::from(urgent) << 8 | u32::from(stands) << 9 | 1 << 16;
-                put(1 << 31 | u32::from(v.number), look, place, v.at.speed, 0.0);
+                let arc = v.path[v.at.step as usize];
+                let y = high(roads, land, arc, v.at.along, place.0);
+                put(
+                    1 << 31 | u32::from(v.number),
+                    look,
+                    place,
+                    y,
+                    v.at.speed,
+                    0.0,
+                );
             }
         }
     }
@@ -506,7 +595,7 @@ impl Vehicle {
         let Some(doors) = doors(roads, buildings, goal) else {
             return false;
         };
-        let Some((path, start, end)) = way(traffic, here, &doors) else {
+        let Some((path, start, end)) = way(traffic, here.iter().copied(), doors) else {
             return false;
         };
         (self.path, self.end) = (path, end);

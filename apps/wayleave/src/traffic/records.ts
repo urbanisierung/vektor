@@ -1,6 +1,6 @@
 /** From the numbers of the sim to records of the crowd: which lane a road's traffic keeps to, and where its lines run. */
 import type { Rgb } from "@vektor/engine";
-import { Road, RoadKind, Traffic } from "@vektor/wayleave-wasm";
+import { Form, LaidRoad, ROAD_WIDTHS, RoadKind, Traffic } from "@vektor/wayleave-wasm";
 import {
   carLane,
   FILLS,
@@ -37,6 +37,15 @@ export const PROFILES: Readonly<Record<number, Profile>> = {
   [RoadKind.street]: { lanes: [1.5], park: 3.55, walk: 5.9, ride: 2.6 },
   [RoadKind.avenue]: { lanes: [1.8, 5], park: 7.45, walk: 9.9, ride: 6.6 },
   [RoadKind.highway]: { lanes: [2.6, 6.2], park: 0, walk: 0, ride: 0 },
+  [RoadKind.lane]: { lanes: [1.4], park: 0, walk: 4.4, ride: 2.2 },
+  [RoadKind.trees]: { lanes: [1.7], park: 5.05, walk: 7.4, ride: 3.2 },
+  // The rails lie in the middle, 1.6 m to both sides.
+  [RoadKind.boulevard]: { lanes: [5, 8], park: 10.95, walk: 13.4, ride: 9.6 },
+  [RoadKind.oneWay]: { lanes: [0], park: 0, walk: 4.9, ride: 2.6 },
+  [RoadKind.path]: { lanes: [], park: 0, walk: 0.9, ride: 0 },
+  [RoadKind.railway]: { lanes: [], park: 0, walk: 0, ride: 0 },
+  [RoadKind.tramStreet]: { lanes: [1.6], park: 4.55, walk: 6.9, ride: 3.1 },
+  [RoadKind.ramp]: { lanes: [0], park: 0, walk: 0, ride: 0 },
 };
 
 /** The state of a road that its records follow from: steps of `table.ts`, along it and back. */
@@ -67,7 +76,8 @@ export function follow(
   at: number,
   slice: number,
 ): boolean {
-  const lanes = PROFILES[kind]?.lanes.length ?? 1;
+  const profile = PROFILES[kind] ?? PROFILES[0]!;
+  const lanes = profile.lanes.length;
   let changed = false;
   for (const way of [0, 1] as const) {
     const flow = floats[at + Traffic.flowF + 4 * way + slice]! / lanes;
@@ -75,7 +85,7 @@ export function follow(
     const speed = step(SPEEDS, mps, state.speed[way]);
     const mean = SPEEDS[speed]!;
     // Hardly anybody is not nobody: a car now and then.
-    const share = flow < 0.5 ? 0 : (gapAt(mean) * flow * LIVELY) / (3600 * mean);
+    const share = !lanes || flow < 0.5 ? 0 : (gapAt(mean) * flow * LIVELY) / (3600 * mean);
     const fill = share === 0 ? 0 : Math.max(1, step(FILLS, Math.min(share, 1), state.fill[way]));
     const lorries =
       ((words[at + Traffic.shares]! >>> (8 * way)) & 255) > (state.lorries[way] ? 38 : 56);
@@ -89,10 +99,16 @@ export function follow(
     (daily * HOURLY[slice]! * 0.5 * gap * 1.6) / (3600 * mps);
   const feet = floats[at + Traffic.footF]!;
   const walk =
-    kind === RoadKind.highway ? 0 : step(WALKS, Math.min(places(feet, 3.1, 1.35), 0.6), state.walk);
+    kind === RoadKind.path
+      ? // The sim's walkers keep to streets; a path has its strollers all the same.
+        slice === 3
+        ? 0
+        : 1
+      : !profile.walk
+        ? 0
+        : step(WALKS, Math.min(places(feet, 3.1, 1.35), 0.6), state.walk);
   const cycles = floats[at + Traffic.cyclesF]!;
-  const ride =
-    kind === RoadKind.highway ? 0 : step(RIDES, Math.min(places(cycles, 9, 4.4), 0.42), state.ride);
+  const ride = !profile.ride ? 0 : step(RIDES, Math.min(places(cycles, 9, 4.4), 0.42), state.ride);
   if (walk !== state.walk || ride !== state.ride) changed = true;
   state.walk = walk;
   state.ride = ride;
@@ -170,17 +186,22 @@ export function hash(x: number, z: number, salt: number): number {
 export interface Spine {
   kind: number;
   length: number;
-  points: readonly { x: number; z: number; dx: number; dz: number }[];
+  /** A bridge or a tunnel, whose points know how high they lie. */
+  built: boolean;
+  points: readonly { x: number; z: number; dx: number; dz: number; y: number }[];
 }
-/** The points lie as close as the bend and the land ask for. */
+/** From `LaidRoad`. The points lie as close as the bend and the land ask for. */
 export function spineOf(
   words: Uint32Array,
   floats: Float32Array,
   at: number,
   height: (x: number, z: number) => number,
 ): Spine {
-  const c = floats.subarray(at + Road.curveF, at + Road.curveF + 6);
-  const length = floats[at + Road.lengthF]!;
+  const c = floats.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
+  const h = floats.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
+  const length = floats[at + LaidRoad.lengthF]!;
+  const look = words[at + LaidRoad.look]!;
+  const built = ((look >> 8) & 0xff) !== Form.ground;
   const place = (t: number) => {
     const s = 1 - t;
     const [ux, uz] = [
@@ -188,27 +209,29 @@ export function spineOf(
       s * (c[3]! - c[1]!) + t * (c[5]! - c[3]!),
     ];
     const l = Math.hypot(ux, uz) || 1;
+    const mix = (a: number, b: number, e: number) => s * s * a + 2 * s * t * b + t * t * e;
+    const [x, z] = [mix(c[0]!, c[2]!, c[4]!), mix(c[1]!, c[3]!, c[5]!)];
     return {
-      x: s * s * c[0]! + 2 * s * t * c[2]! + t * t * c[4]!,
-      z: s * s * c[1]! + 2 * s * t * c[3]! + t * t * c[5]!,
+      x,
+      z,
+      y: built ? mix(h[0]!, h[1]!, h[2]!) : height(x, z),
       dx: ux / l,
       dz: uz / l,
     };
   };
   const [a, m, b] = [place(0), place(0.5), place(1)];
   const bend = Math.acos(Math.min(Math.max(a.dx * b.dx + a.dz * b.dz, -1), 1));
-  const y = (p: { x: number; z: number }) => height(p.x, p.z);
   let rough = 0;
   for (let i = 1; i < 8; i++) {
     const p = place(i / 8);
-    rough = Math.max(rough, Math.abs(y(p) - (y(a) + ((y(b) - y(a)) * i) / 8)));
+    rough = Math.max(rough, Math.abs(p.y - (a.y + ((b.y - a.y) * i) / 8)));
   }
   const parts = Math.max(1, Math.ceil(bend / 0.09), rough > 0.12 ? Math.ceil(length / 16) : 1);
   const n = Math.min(parts, 32);
   const points = Array.from({ length: n + 1 }, (_, i) =>
     i === 0 ? a : i === n ? b : i * 2 === n ? m : place(i / n),
   );
-  return { kind: words[at + Road.kind]! & 0xff, length, points };
+  return { kind: look & 0xff, length, built, points };
 }
 
 /** Everything that drives, rides, walks and stands along a road. `busy` 0..1: how much of its kerb is taken by parked cars. */
@@ -219,13 +242,16 @@ export function roadRecords(
   busy: number,
   height: (x: number, z: number) => number,
 ): void {
-  const { lanes, park, walk, ride } = PROFILES[road.kind] ?? PROFILES[0]!;
+  const { lanes, park, walk: pavement, ride } = PROFILES[road.kind] ?? PROFILES[0]!;
+  // A bridge has no pavement: they keep to its edge.
+  const walk = road.built ? (ROAD_WIDTHS[road.kind] ?? 9) / 2 - 0.9 : pavement;
+  const apart = road.built ? 0.3 : 0.5;
   const line = (id: number, offset: number, back: boolean, salt: number) => {
     const points = back ? road.points.toReversed() : road.points;
     const side = back ? -1 : 1;
     const at = (p: (typeof points)[number]): V3 => {
       const [x, z] = [p.x - p.dz * offset, p.z + p.dx * offset];
-      return [x, height(x, z) + OVER, z];
+      return [x, (road.built ? p.y : height(x, z)) + OVER, z];
     };
     let s: number | undefined;
     for (let i = 1; i < points.length; i++) {
@@ -242,7 +268,7 @@ export function roadRecords(
   for (const way of [0, 1] as const) {
     const side = way ? -1 : 1;
     lanes.forEach((offset, i) => {
-      if (state.fill[way] > 0)
+      if (state.fill[way] > 0 && (offset || !way))
         line(
           carLane(state.speed[way], state.fill[way], state.lorries[way]),
           offset * side,
@@ -253,11 +279,11 @@ export function roadRecords(
     if (state.ride > 0) line(rideLane(state.ride), ride * side, way === 1, 11);
     // People walk both ways on both pavements.
     if (state.walk > 0) {
-      line(walkLane(state.walk), (walk - 0.5) * side, way === 1, 5);
-      line(walkLane(state.walk), (walk + 0.5) * side, way === 0, 23);
+      line(walkLane(state.walk), (walk - apart) * side, way === 1, 5);
+      line(walkLane(state.walk), (walk + apart) * side, way === 0, 23);
     }
   }
-  if (park && busy > 0) parkedCars(out, road, park, busy, height);
+  if (park && busy > 0 && !road.built) parkedCars(out, road, park, busy, height);
 }
 
 const PARKED = [Thing.parkedHatch, Thing.parkedEstate, Thing.parkedSuv, Thing.parkedVan];

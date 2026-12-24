@@ -975,6 +975,7 @@ impl City {
         if tick.is_multiple_of(DAY) {
             self.tally();
             scenario::day(self);
+            self.state.fleet.snow = self.today().snow > 0.0;
         }
         self.visit(tick);
         self.sprout();

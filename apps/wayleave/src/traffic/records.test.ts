@@ -1,14 +1,15 @@
-import { RoadKind, Traffic } from "@vektor/wayleave-wasm";
+import { Form, LaidRoad, ROAD_WIDTHS, RoadKind, Traffic } from "@vektor/wayleave-wasm";
 import { expect, test } from "vite-plus/test";
-import { collector, EMPTY, follow, roadRecords, type Spine, spineOf } from "./records";
+import { collector, EMPTY, follow, PROFILES, roadRecords, type Spine, spineOf } from "./records";
 import { FILLS, gapAt, LANES, SPEEDS, THINGS } from "./table";
 
-const road = (curve: number[], length: number, kind = 0) => {
-  const floats = new Float32Array(10);
+const road = (curve: number[], length: number, kind = 0, form = 0, heights = [0, 0, 0]) => {
+  const floats = new Float32Array(LaidRoad.words);
   const words = new Uint32Array(floats.buffer);
-  words[1] = kind;
-  floats.set(curve, 2);
-  floats[8] = length;
+  words[LaidRoad.look] = kind | (form << 8);
+  floats.set(curve, LaidRoad.curveF);
+  floats.set(heights, LaidRoad.heightsF);
+  floats[LaidRoad.lengthF] = length;
   return spineOf(words, floats, 0, () => 5);
 };
 const traffic = (flow: number, mps: number, lorries = 0) => {
@@ -97,4 +98,43 @@ test("cars park at the kerb, clear of the crossings, more of them where more peo
   expect(parked(0.6).length).toBeGreaterThan(2 * parked(0.2).length);
   expect(Math.min(...parked(0.6))).toBeGreaterThan(15);
   expect(Math.max(...parked(0.6))).toBeLessThan(390);
+});
+
+test("a bridge carries its traffic on the deck, not on the ground below, and nobody walks beside it", () => {
+  const spine = road([0, 0, 50, 0, 100, 0], 100, RoadKind.street, Form.bridge, [6, 14, 8]);
+  const { data, count } = recordsOf(spine, 1);
+  expect(count).toBeGreaterThan(4);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = data.subarray(i * 8);
+    expect(y).toBeCloseTo(
+      (1 - x! / 100) ** 2 * 6 + 2 * (x! / 100) * (1 - x! / 100) * 14 + (x! / 100) ** 2 * 8 + 0.06,
+      1,
+    );
+    expect(Math.abs(z!)).toBeLessThan(ROAD_WIDTHS[RoadKind.street] / 2);
+  }
+});
+
+/** Which ways cars go along a road from west to east. */
+const waysOn = (kind: number) => {
+  const { data, count, meta } = recordsOf(road([0, 0, 50, 0, 100, 0], 100, kind));
+  const ways: number[] = [];
+  for (let i = 0; i < count; i++)
+    if (((meta(i) >> 16) & 255) < 108) ways.push(Math.sign(data[i * 8 + 4]! - data[i * 8]!));
+  return new Set(ways);
+};
+
+test("cars go only one way down a one-way street, and none on paths and tracks", () => {
+  expect([...waysOn(RoadKind.street)].toSorted()).toEqual([-1, 1]);
+  expect([...waysOn(RoadKind.oneWay)]).toEqual([1]);
+  expect(waysOn(RoadKind.path).size + waysOn(RoadKind.railway).size).toBe(0);
+});
+
+test("lanes, parked cars and cyclists fit between the kerbs of every kind of road, walkers beside them", () => {
+  ROAD_WIDTHS.forEach((width, kind) => {
+    const { lanes, park, ride, walk } = PROFILES[kind]!;
+    for (const lane of lanes) expect(lane + 0.95).toBeLessThanOrEqual(width / 2);
+    expect(park + 0.9).toBeLessThanOrEqual(width / 2 + 0.05);
+    expect(ride + 0.3).toBeLessThanOrEqual(width / 2);
+    if (walk && kind !== RoadKind.path) expect(walk - 0.8).toBeGreaterThanOrEqual(width / 2);
+  });
 });

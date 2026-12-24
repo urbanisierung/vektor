@@ -7,7 +7,7 @@ import {
   ITEMS,
   Line,
   PLOT,
-  Road,
+  LaidRoad,
   Stat,
   Traffic,
   Vehicle,
@@ -90,10 +90,10 @@ export function createTraffic(
 
   const readRoads = (): void => {
     // A copy: `height` asks the sim, too.
-    const words = city.roads().words.slice();
+    const words = city.laid().roads.words.slice();
     const floats = new Float32Array(words.buffer);
     const there = new Set<number>();
-    for (let at = 0; at < words.length; at += Road.words) {
+    for (let at = 0; at < words.length; at += LaidRoad.words) {
       const id = words[at]!;
       there.add(id);
       const spine = spineOf(words, floats, at, height);
@@ -104,6 +104,8 @@ export function createTraffic(
         old &&
         old.spine.length === spine.length &&
         old.spine.kind === spine.kind &&
+        old.spine.built === spine.built &&
+        (!spine.built || old.spine.points[1]!.y === spine.points[1]!.y) &&
         old.spine.points[0]!.x === spine.points[0]!.x &&
         old.spine.points[0]!.z === spine.points[0]!.z;
       if (same && landSeen === city.stats[Stat.land]) continue;

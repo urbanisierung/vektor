@@ -40,6 +40,7 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
   moving(city) {
     city.act({ do: "begin", scenario: 0, map: 1, rich: true });
     TOWNS.first!(city);
+    for (let x = -1480; x < -860; x += 45) city.act({ do: "upgrade", kind: 5, at: [x, -200] });
     const place = (name: (typeof ITEMS)[number], at: Point) => {
       const fault = city.act({ do: "place", item: ITEMS.indexOf(name), at });
       if (fault) console.warn(`${name}: fault ${fault}`);
