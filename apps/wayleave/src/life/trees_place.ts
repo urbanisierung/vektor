@@ -1,16 +1,16 @@
 /** Where trees stand, and what colour their leaves are: pure functions of the sim's tables. */
-import { Area, UNIT } from "@vektor/newyork";
+import { Area } from "@vektor/newyork";
 import {
   Building,
   CHUNK,
   COVER_SIDE,
+  Form,
+  LaidRoad,
   PLOT,
-  Road,
   ROAD_WIDTHS,
   WORLD,
-  Zone,
 } from "@vektor/wayleave-wasm";
-import { makeTile } from "../city/tile";
+import { TREE, Tree } from "../city/order";
 
 /** Order of the things of the crowd in `trees.ts`. */
 export const Thing = { wood: 0, filler: 1, lone: 2, pine: 3, pineFiller: 4 } as const;
@@ -25,11 +25,12 @@ export interface Ground {
   height(x: number, z: number): number;
 }
 
+/** Of a tree of size 1, metres. */
+const TALL = 10.5;
 const CELL = 2;
 const SIDE = PATCH / CELL;
 /** Bits of the mask. */
 const LOT = 1;
-const HOUSE = 2;
 const ROAD = 4;
 const VERGE = 8;
 /** Scratch: what is taken in the patch at hand. */
@@ -109,7 +110,7 @@ function rect(
 
 /**
  * The crowd's records of one patch. `roads`: all of them; `buildings`: of the patch and the chunks around it.
- * `lean`: fewer and larger.
+ * `given`: trees the town asks for, `TREE` numbers each. `lean`: fewer and larger.
  */
 export function growPatch(
   column: number,
@@ -117,6 +118,7 @@ export function growPatch(
   ground: Ground,
   roads: Uint32Array<ArrayBuffer>,
   buildings: Uint32Array<ArrayBuffer>,
+  given: Float32Array,
   lean: boolean,
 ): Float32Array<ArrayBuffer> {
   const x0 = column * PATCH - WORLD;
@@ -142,17 +144,18 @@ export function growPatch(
   const f = new Float32Array(roads.buffer, roads.byteOffset, roads.length);
   /** Avenues, to plant along once everything is marked. */
   const avenues: number[][] = [];
-  for (let at = 0; at < roads.length; at += Road.words) {
-    const kind = roads[at + Road.kind]! & 0xff;
+  for (let at = 0; at < roads.length; at += LaidRoad.words) {
+    const kind = roads[at + LaidRoad.look]! & 0xff;
     const half = ROAD_WIDTHS[kind]! / 2;
-    const c = f.subarray(at + Road.curveF, at + Road.curveF + 6);
+    const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
     const low = Math.min(c[0]!, c[2]!, c[4]!);
     const high = Math.max(c[0]!, c[2]!, c[4]!);
     const north = Math.min(c[1]!, c[3]!, c[5]!);
     const south = Math.max(c[1]!, c[3]!, c[5]!);
+    if (((roads[at + LaidRoad.look]! >> 8) & 0xff) !== Form.ground) continue;
     if (high < x0 - 16 || low > x0 + PATCH + 16) continue;
     if (south < z0 - 16 || north > z0 + PATCH + 16) continue;
-    const parts = Math.max(1, Math.ceil(f[at + Road.lengthF]! / 8));
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 8));
     const line = [c[0]!, c[1]!];
     for (let k = 1; k <= parts; k++) {
       const t = k / parts;
@@ -176,53 +179,12 @@ export function growPatch(
     rect(x, z, -bz, bx, ((size & 0xff) * PLOT) / 2 + 2, (((size >> 8) & 0xff) * PLOT) / 2 + 2, LOT);
   }
 
-  // The houses and the small parks' trees as `city/tile.ts` sets them out.
-  const tileX = Math.floor((x0 + WORLD) / 1024);
-  const tileZ = Math.floor((z0 + WORLD) / 1024);
-  const [ox, oz] = [tileX * 1024 - WORLD, tileZ * 1024 - WORLD];
-  const tile = makeTile({
-    id: 0,
-    column: tileX,
-    row: tileZ,
-    roads: new Uint32Array(0),
-    buildings,
-  });
-  const { points } = tile.buildings;
-  for (let at = 0; at < points.length; at += 8) {
-    const px = (k: number) => ox + points[at + k * 2]! / UNIT - x0;
-    const pz = (k: number) => oz + points[at + k * 2 + 1]! / UNIT - z0;
-    const [ex, ez] = [px(3) - px(0), pz(3) - pz(0)];
-    const wide = Math.hypot(ex, ez) || 1;
-    const deep = Math.hypot(px(1) - px(0), pz(1) - pz(0));
-    const [cx, cz] = [(px(0) + px(2)) / 2, (pz(0) + pz(2)) / 2];
-    rect(cx, cz, ex / wide, ez / wide, wide / 2 + 0.3, deep / 2 + 0.3, HOUSE);
-  }
-  for (let i = 0; i < tile.trees.length; i += 2) {
-    const x = ox + tile.trees[i]! / UNIT;
-    const z = oz + tile.trees[i + 1]! / UNIT;
-    plant(x, z, Thing.lone, 0.75 + 0.3 * hash(Math.round(x), Math.round(z), 21), ROAD);
-  }
-
-  // Gardens behind the houses.
-  for (let at = 0; at < buildings.length; at += Building.words) {
-    const size = buildings[at + Building.size]!;
-    const zone = size >>> 24;
-    if ((size >> 16) & 0xff || (zone !== Zone.houses && zone !== Zone.flats)) continue;
-    if (g[at + Building.builtF]! < 1) continue;
-    const [wide, deep] = [(size & 0xff) * PLOT, ((size >> 8) & 0xff) * PLOT];
-    const [bx, bz] = [g[at + Building.backF]!, g[at + Building.backF + 1]!];
-    const near = Math.max(-deep / 2 + (zone === Zone.houses ? 17 : 19), 0);
-    const far = deep / 2 - 1.5;
-    if (far < near) continue;
-    const id = buildings[at + Building.id]!;
-    for (let k = 0; k < 4; k++) {
-      if (hash(id, k, 22) > 0.6) continue;
-      const across = (hash(id, k, 23) - 0.5) * (wide - 3);
-      const along = near + hash(id, k, 24) * (far - near);
-      const x = g[at + Building.xF]! - bz * across + bx * along;
-      const z = g[at + Building.zF]! + bx * across + bz * along;
-      plant(x, z, Thing.lone, 0.4 + 0.35 * hash(id, k, 25), ROAD | HOUSE);
-    }
+  // Gardens, courts and parks, as the town has set them out.
+  for (let at = 0; at < given.length; at += TREE) {
+    const [x, y, z, kind, tall, turn] = given.subarray(at, at + TREE);
+    if (x! < x0 || z! < z0 || x! >= x0 + PATCH || z! >= z0 + PATCH) continue;
+    values.push(x!, y! - 0.1, z!, turn!, turn! * Math.PI * 14, tall! / TALL, 0, 0);
+    things.push(kind === Tree.conifer ? Thing.pine : Thing.lone);
   }
 
   // Avenue trees: both sides, evenly.
@@ -239,7 +201,7 @@ export function growPatch(
           const x = ax + dx * next - dz * side;
           const z = az + dz * next + dx * side;
           const size = 0.72 + 0.14 * hash(Math.round(x), Math.round(z), 26);
-          plant(x, z, Thing.lone, size, ROAD | HOUSE);
+          plant(x, z, Thing.lone, size, ROAD);
         }
       }
       next -= length;

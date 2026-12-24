@@ -5,6 +5,7 @@
 import { type CrowdPatch, type CrowdShape, type CrowdThing, isLean } from "@vektor/engine";
 import { conifer, Model, paint, treeFar, treeMid, treeNear } from "@vektor/shell/nature";
 import { CHUNK, WORLD } from "@vektor/wayleave-wasm";
+import type { Town } from "../city/town";
 import type { Setup } from "../game";
 import type { Sky } from "../view/sky";
 import type { Living } from "./part";
@@ -55,7 +56,7 @@ const PINES = [
   [0.15, 0.25, 0.1],
 ] as const;
 
-export function createTrees({ engine, city }: Setup, sky: Sky): Living {
+export function createTrees({ engine, city }: Setup, sky: Sky, places: Town["places"]): Living {
   const lean = isLean(engine.context.quality.tier);
   const reach = lean
     ? { near: 110, mid: 520, lone: 3000, far: 5500 }
@@ -125,13 +126,20 @@ export function createTrees({ engine, city }: Setup, sky: Sky): Living {
   /** Grows one patch anew if the sim's chunks have changed. Returns whether it did. */
   const look = (id: number): boolean => {
     const held = patches[id]!;
-    const seen = versionOf(city.versions, id);
-    if (seen === held.seen) return false;
-    held.seen = seen;
     const per = PATCH / CHUNK;
     const chunks = per * PATCHES;
     const column = id % PATCHES;
     const row = Math.floor(id / PATCHES);
+    let seen = versionOf(city.versions, id);
+    for (let j = row * per; j < (row + 1) * per; j++)
+      for (let i = column * per; i < (column + 1) * per; i++)
+        seen += places[j * chunks + i]!.version;
+    if (seen === held.seen) return false;
+    held.seen = seen;
+    const given: number[] = [];
+    for (let j = row * per; j < (row + 1) * per; j++)
+      for (let i = column * per; i < (column + 1) * per; i++)
+        for (const v of places[j * chunks + i]!.trees) given.push(v);
     const lists: Uint32Array[] = [];
     for (let j = row * per - 1; j <= (row + 1) * per; j++) {
       for (let i = column * per - 1; i <= (column + 1) * per; i++) {
@@ -146,8 +154,8 @@ export function createTrees({ engine, city }: Setup, sky: Sky): Living {
       buildings.set(list, at);
       at += list.length;
     }
-    const roads = city.roads().words.slice();
-    const data = growPatch(column, row, ground, roads, buildings, lean);
+    const roads = city.laid().roads.words.slice();
+    const data = growPatch(column, row, ground, roads, buildings, Float32Array.from(given), lean);
     held.patch?.remove();
     const x = column * PATCH - WORLD;
     const z = row * PATCH - WORLD;
