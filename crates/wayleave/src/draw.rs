@@ -13,7 +13,7 @@ use crate::services::expected;
 use crate::ways::{Piece, Plan};
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 708;
+pub const ABI: u32 = 709;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land,
 /// mood of the city, percent without work, coins owed, people without power, how much news there has been,
 /// how high the water stands over its usual level.
@@ -309,7 +309,7 @@ fn view(city: &City, which: u32, out: &mut Vec<u32>) {
     let field =
         |f: &crate::fields::Field| -> Vec<u8> { f.0.iter().map(|v| (v >> 4) as u8).collect() };
     let bad = |f: &crate::fields::Field| -> Vec<u8> {
-        f.0.iter().map(|v| 255 - (v >> 4) as u8).collect()
+        f.0.iter().map(|v| (255 - (v >> 4) as u8).max(1)).collect()
     };
     let mean = |list: &[Service], road: u32| {
         let sum: f32 = list.iter().map(|&k| s.services.at(k, road)).sum();
@@ -352,7 +352,7 @@ fn view(city: &City, which: u32, out: &mut Vec<u32>) {
                     (-0.7, -0.7),
                 ] {
                     let i = cell(b.at + b.back.right() * (w * x) + b.back * (d * z));
-                    all[i] = all[i].max(v);
+                    all[i] = all[i].max(v).max(1);
                 }
             }
         }
@@ -367,7 +367,7 @@ fn view(city: &City, which: u32, out: &mut Vec<u32>) {
                 let parts = 1 + (r.length / 8.0) as usize;
                 for k in 0..=parts {
                     let i = cell(crate::roads::at(&r.curve, k as f32 / parts as f32));
-                    all[i] = all[i].max(v);
+                    all[i] = all[i].max(v).max(1);
                 }
                 for p in city
                     .strips
@@ -377,7 +377,7 @@ fn view(city: &City, which: u32, out: &mut Vec<u32>) {
                     .filter(|p| p.fit && which != 13)
                 {
                     let i = cell(p.at);
-                    all[i] = all[i].max(v);
+                    all[i] = all[i].max(v).max(1);
                 }
             }
         }
@@ -440,7 +440,7 @@ fn about(city: &City, id: u32, out: &mut Vec<u32>) {
     }
 }
 
-/// Last month's income (`Books`: 8) and expenses (17), then the same as a month would be now, budgets (15, 1 is usual); policies in force as
+/// Last month's income (`Books`: 8) and expenses (18), then the same as a month would be now, budgets (15, 1 is usual); policies in force as
 /// bits, months that the ministry stays, months without money; how many loans, and each: coins left, coins a month.
 fn books(city: &City, out: &mut Vec<u32>) {
     let s = &city.state;

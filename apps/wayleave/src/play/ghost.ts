@@ -21,7 +21,7 @@ export const GOOD: Ink = { color: hex(0x4aa8ff), fill: 0.42, line: 0.95 };
 export const BAD: Ink = { color: hex(0xf0402c), fill: 0.5, line: 1, style: OverlayStyle.stripes };
 export const WAITING: Ink = { color: hex(0xffffff), fill: 0.18, line: 0.9 };
 export const CHOSEN: Ink = { color: hex(0xffffff), fill: 0.1, line: 1 };
-export const REACH: Ink = { color: hex(0x4aa8ff), fill: 0.1, line: 0.7 };
+export const REACH: Ink = { color: hex(0x4aa8ff), fill: 0.3, line: 0 };
 export const zoneInk = (zone: number, strong = false): Ink => ({
   color: hex(ZONE_COLORS[zone]!),
   fill: strong ? 0.6 : 0.34,

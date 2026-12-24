@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 708;
+export const ABI = 709;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -674,8 +674,8 @@ export interface NewsLine {
 }
 /** Houses, flats, shops, offices, industry, trade, visitors, policies that earn. */
 export const INCOME = 8;
-/** Services, roads, loans, policies. */
-export const EXPENSES = SERVICES + 3;
+/** Services, roads, loans, policies, the town hall's own. */
+export const EXPENSES = SERVICES + 4;
 export interface Books {
   last: { income: number[]; expenses: number[] };
   /** What a month would bring as things stand. */

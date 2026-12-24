@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 6;
+const SAVE: u32 = 7;
 /// Coins for a cubic metre of earth that is moved.
 const EARTH: f32 = 0.05;
 /// Coins for a plot of a house that is torn down.
@@ -1181,9 +1181,17 @@ impl City {
             services,
             fields,
             policies,
+            story,
             ..
         } = &mut self.state;
-        economy.day(buildings, services, fields, policies);
+        // Where a scenario calls for settlers they come in crowds.
+        let call = 1.0
+            + 6.0
+                * story
+                    .rule(Rule::Houses)
+                    .max(story.rule(Rule::Flats))
+                    .clamp(0.0, 1.0);
+        economy.day(buildings, services, fields, policies, call);
     }
     fn month(&mut self) {
         let State {
@@ -1265,6 +1273,7 @@ impl City {
             self.versions[chunk_of(b.at.x, b.at.z)] += u32::from(seen.looks);
         }
         economy.came += came;
+        economy.today += came;
         economy.born += born;
         economy.died += died;
     }
@@ -1371,6 +1380,7 @@ impl City {
     }
     /// Lets a town that is there from the start come to rest: smoke lies where it lies, everybody has a mood.
     pub fn settle(&mut self) {
+        self.state.fields.look(&self.land);
         if self.state.buildings.each().next().is_none() {
             return;
         }
@@ -1454,6 +1464,7 @@ impl City {
         let all = v2(crate::PLAY, crate::PLAY);
         city.reroute(true);
         city.relay((all * -1.0, all));
+        city.state.fields.look(&city.land);
         Some(city)
     }
     /// The same number for the same city.

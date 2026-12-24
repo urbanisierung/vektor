@@ -50,6 +50,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const sound = createSound();
   show.settings.value = loadSettings();
+  show.prices.value = city.facts().items;
   apply(show.settings.value, sound, voices, root, hands, camera);
   heard(city, sound.play);
   let picture: string | undefined;

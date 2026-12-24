@@ -488,7 +488,16 @@ impl Land {
         for (i, &h) in self.heights.iter().enumerate() {
             if h < 0.0 {
                 wet[i] = true;
-                open.push(i as u32);
+                // From the shores only: open water has nowhere to go.
+                let (x, z) = (i % SIDE, i / SIDE);
+                let dry = |i: usize| self.heights[i] >= 0.0;
+                if x > 0 && dry(i - 1)
+                    || x + 1 < SIDE && dry(i + 1)
+                    || z > 0 && dry(i - SIDE)
+                    || z + 1 < SIDE && dry(i + SIDE)
+                {
+                    open.push(i as u32);
+                }
             }
         }
         while let Some(at) = open.pop() {

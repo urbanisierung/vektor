@@ -641,7 +641,7 @@ export interface OverlayLayer {
 }
 /** A square of values laid over land and buildings, as colours of `ramp`, while the rest pales. One; `visible` starts false. */
 export interface OverlayField {
-  /** Row by row along x, from the least x and z. */
+  /** Row by row along x, from the least x and z. 0: nothing there, no colour. */
   readonly values: Uint8Array<ArrayBuffer>;
   /** For each value sRGB and how strongly it covers. */
   readonly ramp: Uint8Array<ArrayBuffer>;
