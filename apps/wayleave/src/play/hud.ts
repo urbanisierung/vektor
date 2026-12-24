@@ -2,11 +2,12 @@
  * The display over the picture: reads the sim and the hands five times a second into signals. The components come with
  * the first picture already standing, in a chunk of their own.
  */
-import { Fault, type City } from "@vektor/wayleave-wasm";
+import { Fault, Stat, type City } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
 import { apply } from "./apply";
+import { record } from "./history";
 import { buildingAt, newsFrom, numbers, type Numbers } from "./data";
 import { escape } from "./escape";
 import { createGameState, type GameState } from "./game-state";
@@ -80,6 +81,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     [lines, month] = [[], -1];
     show.lines.value = lines;
     show.card.value = null;
+    show.history.value = { money: [], people: [] };
   };
   const toPlay = (): void => {
     game.close();
@@ -120,10 +122,14 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     "keydown",
     (e) => {
       if (e.code !== "Escape" || e.repeat || show.screen.value !== "play") return;
-      const next = escape(hands.tool.do !== "look", show.card.value !== null);
+      const next = escape(
+        hands.tool.do !== "look",
+        show.card.value !== null || show.panel.value !== "none",
+      );
       if (next === "tool") return;
       e.preventDefault();
       if (next === "menu") openMenu();
+      else if (show.panel.value !== "none") show.panel.value = "none";
       else show.card.value = null;
     },
     // Before the hands put the tool down.
@@ -131,6 +137,15 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
   );
   let [hearing, scene] = [0, sceneOf(city, 0, 0, camera.distance, 0)];
   const act: show.Actions = {
+    panel(next) {
+      show.panel.value = next;
+      if (next !== "none") show.card.value = null;
+    },
+    tax: (zone, percent) => void city.act({ do: "tax", zone, percent }),
+    view(next) {
+      hands.view = next;
+      show.view.value = next;
+    },
     openMenu,
     closeMenu: toPlay,
     page(next) {
@@ -217,9 +232,12 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       const at = Math.floor(now.day / 30);
       if (!game.titled && at !== month) {
         month = at;
+        show.history.value = record(show.history.value, now.money, now.people);
         shoot(() => game.month());
       }
       show.tool.value = hands.tool;
+      show.view.value = hands.view ?? -1;
+      show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);
       show.says.value =
         SAYS[hands.fault] ?? (hands.cost > 0 ? `${Math.round(hands.cost)} coins` : "");
       if (lines.length && lines[0]!.until < time) {

@@ -1,8 +1,10 @@
 import { useSignals } from "@cascivo/react";
 import { GROUPS, kindOf } from "../catalog";
 import { dateOf, short, signed } from "../format";
+import { DATA_VIEWS } from "../views";
 import { Menu } from "./Menu";
-import { type Actions, card, lines, numbers, says, screen, tool } from "./store";
+import { Panels } from "./Panels";
+import { type Actions, card, lines, numbers, panel, says, screen, tool, view } from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const SPEEDS = ["Pause", "1×", "3×", "8×"];
@@ -43,9 +45,25 @@ function Top({ act }: { act: Actions }) {
         <b>{short(n.people)}</b>
         <span>people</span>
       </div>
-      <button type="button" className="menu-button" onClick={() => act.openMenu()}>
-        Menu
-      </button>
+      <div className="doors">
+        <button
+          type="button"
+          aria-expanded={panel.value === "city"}
+          onClick={() => act.panel(panel.value === "city" ? "none" : "city")}
+        >
+          City
+        </button>
+        <button
+          type="button"
+          aria-expanded={panel.value === "views"}
+          onClick={() => act.panel(panel.value === "views" ? "none" : "views")}
+        >
+          {view.value < 0 ? "Views" : `View: ${DATA_VIEWS[view.value]![0]}`}
+        </button>
+        <button type="button" onClick={() => act.openMenu()}>
+          Menu
+        </button>
+      </div>
       <ul className="wishes" aria-label="Wishes">
         {n.wish.map((w, i) => (
           <li
@@ -137,6 +155,7 @@ export function Hud({ act }: { act: Actions }) {
           <Top act={act} />
           <News act={act} />
           <Card act={act} />
+          <Panels act={act} />
           <Says />
           <Tools act={act} />
         </>

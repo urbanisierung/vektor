@@ -55,7 +55,7 @@
   padding: 8px 14px;
   white-space: nowrap;
 }
-#hud .top > div:not(.speeds) {
+#hud .top > div:not(.speeds, .doors) {
   display: flex;
   flex-direction: column;
 }
@@ -264,4 +264,106 @@
 }
 #hud .note {
   color: #f4d88c;
+}
+#hud .doors {
+  display: flex;
+}
+#hud .doors button[aria-expanded="true"] {
+  background: rgb(255 255 255 / 16%);
+}
+#hud .side {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  top: calc(80px + env(safe-area-inset-top));
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px;
+  box-sizing: border-box;
+}
+#hud .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#hud h2 {
+  font-size: 18px;
+  margin: 0;
+}
+#hud h3 {
+  font-size: 15px;
+  margin: 8px 0 0;
+}
+#hud .side .slider span {
+  flex: 0 0 64px;
+}
+#hud .budget {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 4px 0;
+}
+#hud .budget dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#hud .chart {
+  margin: 12px 0 0;
+}
+#hud .chart figcaption {
+  display: flex;
+  justify-content: space-between;
+}
+#hud .chart .plot {
+  width: 100%;
+  height: 88px;
+  stroke: none;
+  touch-action: pan-y;
+}
+#hud .chart .plot * {
+  vector-effect: non-scaling-stroke;
+}
+#hud .chart polyline {
+  fill: none;
+  stroke: #3987e5;
+  stroke-width: 2;
+}
+#hud .chart .zero {
+  stroke: rgb(255 255 255 / 30%);
+  stroke-width: 1;
+}
+#hud .chart .cross {
+  stroke: rgb(255 255 255 / 45%);
+  stroke-width: 1;
+}
+/* A line of no length with round ends: a dot that stays round however the board is stretched. */
+#hud .chart .dot {
+  stroke: #3987e5;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+#hud summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
+#hud table {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#hud .minor {
+  font-size: 12px;
+  opacity: 0.8;
+}
+#hud .views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 8px 0;
+}
+#hud .views button {
+  border: 1px solid rgb(255 255 255 / 16%);
 }
