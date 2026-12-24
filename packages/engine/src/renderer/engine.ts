@@ -203,6 +203,7 @@ export async function createEngine({
     beams: beams.beams,
     stats,
     addMesh: (data) => scene.addMesh(data),
+    reserveMeshes: scene.reserveMeshes,
     addMaterial: scene.addMaterial,
     createPicture: scene.createPicture,
     setPicture: scene.setPicture,

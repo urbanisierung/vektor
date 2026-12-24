@@ -24,6 +24,8 @@ runGame({
   socket: "",
   views: VIEWS,
   tier: () => loadSettings().tier,
+  // Only the lamp throws shadows.
+  phone: { shadowSize: 512 },
   create,
   arrived: chooseLevels,
   // An hour per view: `?shot=valley@1,valley@4&settle=5`.

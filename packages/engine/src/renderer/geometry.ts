@@ -64,15 +64,18 @@ const MOST_GROWTH = 1 << 21;
 /** Free words of a buffer that is made at its right size: the batch table grows, people come and go. */
 const FIRST_SLACK = 1 << 16;
 
-/** Append-only allocator over a capacity that doubles, later in steps of `MOST_GROWTH`. */
-export function createArena(capacity: number) {
+/** Phones: matrices are counted closely, half a megabyte at a time. */
+const FEW_MATRICES = 1 << 12;
+
+/** Append-only allocator over a capacity that doubles, later in steps of `most`. */
+export function createArena(capacity: number, most = MOST_GROWTH) {
   return {
     used: 0,
     capacity,
     alloc(size: number): number {
       const at = this.used;
       this.used += size;
-      while (this.used > this.capacity) this.capacity += Math.min(this.capacity, MOST_GROWTH);
+      while (this.used > this.capacity) this.capacity += Math.min(this.capacity, most);
       return at;
     },
     /** Gives back what is not used but `slack`. */
@@ -307,7 +310,7 @@ export function createGeometry(device: GPUDevice, packed = false) {
   };
 
   const words = createArena(1 << 16); // vertices, indices and cluster records
-  const matrices = createArena(64);
+  const matrices = createArena(64, packed ? FEW_MATRICES : undefined);
   const materialSlots = createArena(16);
   words.alloc(HEADER_WORDS);
   // Meshes come one by one while a game loads. Until something asks for the buffer they wait here, and it is made
@@ -736,6 +739,11 @@ export function createGeometry(device: GPUDevice, packed = false) {
       if (at < 0) throw new RangeError("not a batch, or one with a picture");
       batches.splice(at, 1);
       stale = true;
+    },
+
+    reserveMeshes(bytes: number): void {
+      const size = Math.ceil(bytes / 4);
+      if (size > 0) meshWords.free(allocWords(size), size);
     },
 
     removeMesh(mesh: MeshId): void {

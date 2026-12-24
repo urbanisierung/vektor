@@ -18,6 +18,8 @@ import {
 import { createLand } from "./land";
 import { createPeople } from "./people";
 import { buildPlaces } from "./places";
+import { useStash } from "./places/kit";
+import { createStash, openShelf } from "./places/kit/stash";
 import { createEnding } from "./places/needle/ending";
 import { createCamera } from "./play/camera";
 import { createControls } from "./play/controls";
@@ -79,8 +81,14 @@ export async function create(
   const painted = loadSurfaces(engine, Number(params.get("texels")) || undefined);
   // `?skip=land,people`: quick looks at one thing where a processor draws them.
   const skip = params.get("skip")?.split(",") ?? [];
-  progress(0.3);
   const parts: Part[] = [createSky(engine, sim)];
+  const shelf = engine.context.quality.tier === "phone" ? await openShelf() : undefined;
+  const stash = shelf && createStash(engine, shelf);
+  if (stash) {
+    useStash(engine, stash);
+    parts.push(stash);
+  }
+  progress(0.3);
   function* build(): Steps<ReturnType<typeof createEnding>> {
     yield;
     if (!skip.includes("land")) parts.push(createLand(engine, sim, valley));
@@ -105,6 +113,7 @@ export async function create(
         await macrotask();
         since = performance.now();
       });
+  await stash?.ready();
   gate = undefined;
   // A speed test flies on its own: nobody steers, and the world goes on.
   const bench = params.has("bench")
@@ -136,6 +145,7 @@ export async function create(
   let first = !still;
   return {
     bench: bench?.overlay,
+    settle: async () => stash?.settle(),
     controls(out) {
       out.x = out.y = out.buttons = 0;
       out.yaw = camera.yaw;
@@ -517,6 +527,7 @@ function play(
   };
 
   const game: GameParts = {
+    save: autosave,
     controls(out) {
       steady();
       poll(frameDt);

@@ -853,6 +853,8 @@ export interface Engine {
   readonly beams: Beams;
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
+  /** Room for meshes that come and go. Before the first frame it costs only its own bytes, later the buffer is copied. */
+  reserveMeshes(bytes: number): void;
   addMaterial(material: Material): MaterialId;
   /** For `Material.picture`. Empty until the first `update`. */
   createPicture(width: number, height: number): Picture;

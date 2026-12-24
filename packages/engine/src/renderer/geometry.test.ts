@@ -262,6 +262,14 @@ describe("removed meshes", () => {
     expect(() => geometry.removeMesh(second.mesh)).toThrow("still shows");
     expect(() => geometry.removeBatch(first.batch)).toThrow("not a batch");
   });
+
+  it("puts meshes into the room kept for them", () => {
+    const geometry = createGeometry(fakeDevice());
+    geometry.reserveMeshes(4096);
+    const end = geometry.allocWords(0);
+    geometry.addMesh(triangle);
+    expect(geometry.allocWords(0)).toBe(end);
+  });
 });
 
 describe("skinned copies", () => {

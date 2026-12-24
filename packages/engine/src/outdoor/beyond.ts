@@ -11,7 +11,7 @@ import opaqueShader from "../renderer/opaque.wgsl?raw";
 import { probeLookup } from "../renderer/probes";
 import surfaceShader from "../renderer/surface.wgsl?raw";
 import vertexShader from "../renderer/vertex.wgsl?raw";
-import landShader from "./beyond.wgsl?raw";
+import wholeShader from "./beyond.wgsl?raw";
 import bakeShader from "./beyond_bake.wgsl?raw";
 import drawShader from "./beyond_draw.wgsl?raw";
 import { type Scene } from "./scene";
@@ -26,7 +26,9 @@ export const COLUMNS = SECTORS * SECTOR;
 export const RINGS = 104;
 export const INSET = 12;
 const SPREAD = 36;
+/** Texels round the horizon. */
 const MAP_WIDTH = 2048;
+const PHONE_WIDTH = 1024;
 const MAP_HEIGHT = 512;
 const MAP_FORMAT = "rgba16float";
 const PEAKS = 64;
@@ -192,6 +194,8 @@ export function createBeyond(
   ground: () => Ground | null,
 ) {
   const { device } = ctx;
+  const mapWidth = ctx.quality.tier === "phone" ? PHONE_WIDTH : MAP_WIDTH;
+  const landShader = wholeShader.replace(`vec2u(${MAP_WIDTH}u`, `vec2u(${mapWidth}u`);
   let made: ReturnType<typeof create> | undefined;
   let shared: ReturnType<typeof createShared> | undefined;
   let version = 0;
@@ -341,11 +345,11 @@ export function createBeyond(
       device.createTexture({
         label: `beyond ${label}`,
         format,
-        size: [MAP_WIDTH, MAP_HEIGHT],
+        size: [mapWidth, MAP_HEIGHT],
         mipLevelCount: mips,
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
       });
-    const mips = Math.floor(Math.log2(MAP_WIDTH)) + 1;
+    const mips = Math.floor(Math.log2(mapWidth)) + 1;
     const raw = texture("heights", "r32float", 1);
     const map = texture("map", MAP_FORMAT, mips);
     const mapView = map.createView();
