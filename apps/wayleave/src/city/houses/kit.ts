@@ -47,6 +47,8 @@ export const Ground = {
   earth: 23,
   setts: 24,
   deck: 25,
+  /** Forecourts of the city's own buildings. */
+  forecourt: 26,
 } as const;
 
 export interface Lot {
