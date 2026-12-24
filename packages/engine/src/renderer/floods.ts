@@ -330,7 +330,9 @@ export function createFloods(
         );
         if (r > 0) markCells(cells, bit, x, y, z, r, basis[6]!, basis[7]!, basis[8]!);
         const tile = sun ? mappedLamps : s;
-        if (sun || s < mappedLamps) addTile(i * mapped + tile, x, y, z, r > 0 ? r : 0.01, side);
+        // Lamps that are out cast nothing: an empty tile.
+        const casts = r > 0 && (sun || power[s]! > 0);
+        if (sun || s < mappedLamps) addTile(i * mapped + tile, x, y, z, casts ? r : 0.01, side);
       }
     }
     return count * mapped;

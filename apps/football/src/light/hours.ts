@@ -85,14 +85,14 @@ export function hourOf(hour: number, sky: Sky): Look {
     haze: mix(0.08, 0.6, AIR[sky] / AIR.fog) * lamps,
     glare: mix(0.15, 1, Math.max(dark, ramp(19.5, 21, hour))) * lamps,
     // Behind the lamps of a ground the sky of a city is nearly black.
-    glow: 0.3 * dark,
+    glow: 0.12 * dark,
     snow: sky === "snow" ? 0.8 : 0,
     // Snow, fog, and clear late evenings.
     cold: sky === "snow" || sky === "fog" || (sky === "clear" && hour > 21.4) ? 1 : 0,
     shade: dark > 0.5 ? [-0.03, 0, 0.05] : mix3([0, 0, 0], [0.04, -0.01, -0.03], low),
     lit: mix3([0, 0, 0], [0.04, 0.0, -0.05], low * (1 - dark)),
-    contrast: 0,
-    saturation: 0,
+    contrast: 0.07 * dark,
+    saturation: 0.05 * dark,
     environment: {
       sky: mix(3.2, 0.9, dark),
       night: dark,
@@ -101,7 +101,7 @@ export function hourOf(hour: number, sky: Sky): Look {
       ambient: [0.02, 0.024, 0.03],
       fogDensity: AIR[sky],
       fogColor: [0, 0, 0],
-      exposure: 1,
+      exposure: mix(1, 0.85, dark),
       wetness: wet,
       rain: sky === "rain" ? 0.7 : 0,
       wind: [1.6, 0.7],
