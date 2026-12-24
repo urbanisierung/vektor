@@ -130,7 +130,8 @@ export function ground(
 
 // Houses.
 
-export type Roof = "gable" | "mansard" | "flat" | "hip";
+/** `gable`: ridge along the street; `front` and `stepped`: the gable faces the street. */
+export type Roof = "gable" | "mansard" | "flat" | "hip" | "front" | "stepped";
 export interface Style {
   walls: readonly Stuff[];
   roofs: readonly Stuff[];
@@ -143,6 +144,10 @@ export interface Style {
   pitch?: number;
   /** Gable ends, default the chimney's stuff or the roof's. */
   gable?: Stuff;
+  /** Gables towards the street, by wall: the same colour without windows. */
+  gables?: readonly Stuff[];
+  /** Beside the windows of fronts seen from close by. */
+  shutters?: Stuff;
 }
 const POT = paint([0.33, 0.12, 0.06], 0.8);
 const FLATROOF = concrete([0.09, 0.09, 0.095]);
@@ -165,15 +170,35 @@ export function house(
   d: number,
   style: Style,
   detail: Detail,
+  /** Height of the ground under it, for towns on a slope. */
+  up = 0,
 ): number {
   const storeys = Math.round(between(rand, style.storeys[0] - 0.49, style.storeys[1] + 0.49));
   const h = storeys * STOREY;
-  const wall = pick(rand, style.walls);
+  const which = Math.floor(rand() * style.walls.length);
+  const wall = style.walls[which]!;
   const roof = pick(rand, style.roofs);
-  const place: V3 = [at[0], 0, at[1]];
+  const place: V3 = [at[0], up, at[1]];
   const put = (stuff: Stuff): Shape => kit.of(stuff).place(place, yaw);
   const [a, b] = [w / 2, d / 2];
-  put(wall).walls(rect(0, 0, w, d), { from: GROUND, to: h, top: false });
+  // On a slope one storey more, to stand in it.
+  put(wall).walls(rect(0, 0, w, d), { from: up > 0 ? -STOREY : GROUND, to: h, top: false });
+  if (style.shutters && detail === 2 && Math.hypot(...at) < 260) {
+    const bays = Math.max(1, Math.round(w / BAY));
+    const s = put(style.shutters);
+    for (let k = 0; k < bays; k++)
+      for (let storey = 0; storey < storeys; storey++)
+        for (const side of [-1, 1]) {
+          const x = -a + ((k + 0.5) * w) / bays + side * 0.92 * (w / bays / BAY);
+          const y = storey * STOREY + 0.6;
+          s.face([
+            [x - 0.27, y, b + 0.06],
+            [x + 0.27, y, b + 0.06],
+            [x + 0.27, y + 1.9, b + 0.06],
+            [x - 0.27, y + 1.9, b + 0.06],
+          ]);
+        }
+  }
   if (style.roof === "flat") {
     put(FLATROOF).flat(rect(0, 0, w, d), h + 0.3);
     put(CORNICE).walls(rect(0, 0, w + 0.5, d + 0.5), {
@@ -219,6 +244,57 @@ export function house(
       into: ridge,
       top: false,
     });
+  } else if (style.roof === "front" || style.roof === "stepped") {
+    const rise = a * (style.pitch ?? 1);
+    for (const side of [-1, 1])
+      put(roof).facing(
+        [
+          [side * (a + 0.1), h - 0.1, -b],
+          [side * (a + 0.1), h - 0.1, b],
+          [0, h + rise, b],
+          [0, h + rise, -b],
+        ],
+        [side, 1, 0],
+      );
+    const end = style.gables?.[which] ?? style.chimney ?? roof;
+    const face = (z: number, out: number, points: readonly P2[], stuff: Stuff = end): void =>
+      put(stuff).facing(
+        points.map(([x, y]): V3 => [x, y, z]),
+        [0, 0, out],
+      );
+    face(-b, -1, [
+      [-a, h],
+      [a, h],
+      [0, h + rise],
+    ]);
+    if (style.roof === "front") {
+      face(b, 1, [
+        [-a, h],
+        [a, h],
+        [0, h + rise],
+      ]);
+    } else {
+      // Three steps that stand above the roof, each with its coping of pale stone.
+      let low = h;
+      for (const [half, to] of [
+        [a, h + rise * 0.38],
+        [a * 0.66, h + rise * 0.76],
+        [a * 0.3, h + rise * 1.18],
+      ] as const) {
+        face(b + 0.05, 1, [
+          [-half, low],
+          [half, low],
+          [half, to],
+          [-half, to],
+        ]);
+        if (detail === 2) put(CORNICE).box([0, to + 0.12, b - 0.1], [half * 2 + 0.3, 0.3, 0.5]);
+        low = to;
+      }
+    }
+    // A loft door under the ridge.
+    if (detail === 2) face(b + 0.1, 1, rect(0, h + rise * 0.35, 1.1, 1.5), PANE);
+    kit.of(end).place();
+    kit.of(PANE).place();
   } else {
     const rise = b * (style.pitch ?? 0.8);
     const o = 0.4;
@@ -276,6 +352,7 @@ export function terrace(
   style: Style,
   detail: Detail,
   skip?: (x: number, z: number) => boolean,
+  up?: (x: number, z: number) => number,
 ): void {
   const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const t: P2 = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
@@ -290,7 +367,7 @@ export function terrace(
     const s = at + w / 2;
     const [x, z] = [a[0] + t[0] * s - (n[0] * depth) / 2, a[1] + t[1] * s - (n[1] * depth) / 2];
     if (!skip?.(x, z))
-      house(kit, rand, [x, z], yaw, w, depth + between(rand, -0.6, 0.6), style, detail);
+      house(kit, rand, [x, z], yaw, w, depth + between(rand, -0.6, 0.6), style, detail, up?.(x, z));
     at += w;
   }
 }
@@ -383,8 +460,9 @@ export interface Town {
   /** How many of the courtyards are parks without houses. Default 0.08. */
   parks?: number;
   trees?: readonly Stuff[];
-  /** Height of the streets' ground at a point, for towns on a slope; lean and far ones too. Default flat. */
   cars?: boolean;
+  /** Height of the ground at a point: a hill moulded with `hill` and no roughness. */
+  up?: (x: number, z: number) => number;
 }
 
 /** Fills the land around the stadium with blocks and streets. */
@@ -398,6 +476,7 @@ export function town(kit: Kit, plan: Town): void {
     parks = 0.08,
     keep = () => true,
     trees = LEAVES,
+    up = () => 0,
   } = plan;
   const near = kit.lean ? 0 : (plan.near ?? 320);
   const mid = kit.lean ? 300 : (plan.mid ?? 600);
@@ -430,13 +509,14 @@ export function town(kit: Kit, plan: Town): void {
         delete (flat as { chimney?: Stuff }).chimney;
         for (const side of kit.lean || off > 850 ? [0] : [-1, 1]) {
           const [px, pz] = turn(u, v + (side * (bd - depth)) / 2);
-          house(kit, rand, [px, pz], -angle, bw * between(rand, 0.7, 0.95), depth * 1.3, flat, 0);
+          const wide = bw * between(rand, 0.7, 0.95);
+          house(kit, rand, [px, pz], -angle, wide, depth * 1.3, flat, 0, up(px, pz));
         }
         continue;
       }
       const detail: Detail = off < near ? 2 : off < (near + mid) / 2 ? 1 : 0;
       const park = rand() < parks;
-      if (whole) {
+      if (whole && corners.every(([px, pz]) => up(px!, pz!) < 0.5)) {
         kit.of(park ? GRASS : PAVEMENT).flat(
           corners.map(([px, pz]) => [px, pz] as P2),
           0.04,
@@ -448,7 +528,8 @@ export function town(kit: Kit, plan: Town): void {
             u + between(rand, -0.5, 0.5) * spread * bw,
             v + between(rand, -0.5, 0.5) * spread * bd,
           );
-          if (inside(px, pz, 4)) tree(kit, rand, [px, pz], between(rand, 8, 14), "round", trees);
+          if (inside(px, pz, 4))
+            tree(kit, rand, [px, pz], between(rand, 8, 14), "round", trees, up(px, pz));
         }
       };
       if (park) green(kit.lean ? 4 : detail === 2 ? 14 : 8, 0.85);
@@ -469,6 +550,7 @@ export function town(kit: Kit, plan: Town): void {
             style,
             detail,
             (px, pz) => !inside(px, pz, depth * 0.8),
+            up,
           );
         }
         green(detail === 2 ? 3 : detail === 1 ? 1 : 0, 0.45);
@@ -480,18 +562,19 @@ export function town(kit: Kit, plan: Town): void {
         [1, 1],
       ] as const) {
         const [px, pz] = turn(u + a * (bw / 2 + 1.5), v + b * (bd / 2 + 1.5));
-        if (inside(px, pz, 1)) lamppost(kit, [px, pz]);
+        if (inside(px, pz, 1)) lamppost(kit, [px, pz], 7, up(px, pz));
       }
       if (detail === 2 && (plan.cars ?? true)) {
         for (let t = -bw / 2 + 8; t < bw / 2 - 4; t += 7) {
           if (rand() > 0.3) continue;
           const [px, pz] = turn(u + t, v + bd / 2 + 2.3);
-          if (inside(px, pz, 3)) car(kit, rand, [px, pz], -angle);
+          if (inside(px, pz, 3) && up(px, pz) < 0.5) car(kit, rand, [px, pz], -angle);
         }
         if (rand() < 0.45)
           for (let t = -bw / 2 + 8; t < bw / 2 - 4; t += 13) {
             const [px, pz] = turn(u + t, v - bd / 2 - 2.6);
-            if (inside(px, pz, 3)) tree(kit, rand, [px, pz], between(rand, 7, 9), "round", trees);
+            if (inside(px, pz, 3))
+              tree(kit, rand, [px, pz], between(rand, 7, 9), "round", trees, up(px, pz));
           }
       }
     }
@@ -589,16 +672,20 @@ export function hill(
   rx: number,
   rz: number,
   high: number,
+  /** 0 for a hill that a town stands on. */
+  rough = 1,
 ): void {
   const at = slope(cx, cz, rx, rz, high);
   const sides = kit.lean ? 10 : 18;
-  const radii = [1, 0.86, 0.68, 0.48, 0.28, 0.01];
+  const radii = rough
+    ? [1, 0.86, 0.68, 0.48, 0.28, 0.01]
+    : [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.15, 0.01];
   const rows = radii.map((r, k) => {
     const row = Array.from({ length: sides }, (_, i): V3 => {
       const a = -(i / sides) * Math.PI * 2;
-      const q = r * (k ? between(rand, 0.95, 1.05) : 1);
+      const q = r * (k ? 1 + rough * between(rand, -0.05, 0.05) : 1);
       const [x, z] = [cx + Math.cos(a) * rx * q, cz + Math.sin(a) * rz * q];
-      return [x, k ? at(x, z) * between(rand, 0.96, 1.04) : -1, z];
+      return [x, k ? at(x, z) * (1 + rough * between(rand, -0.04, 0.04)) : -1, z];
     });
     return [...row, row[0]!];
   });
@@ -613,6 +700,22 @@ export function horizon(
   keep: (x: number, z: number) => boolean = () => true,
 ): void {
   const rand = random(seed);
+  // Clumps of woods and roofs between the last streets and the hills.
+  for (let i = 0; i < (kit.lean ? 30 : 140); i++) {
+    const a = rand() * Math.PI * 2;
+    const r = between(rand, 1150, 1700);
+    const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+    if (!keep(x, z)) continue;
+    const built = i % 3 > 0;
+    kit
+      .of(built ? CORNICE : FAR_WOOD)
+      .place([x, 0, z], rand() * 3)
+      .walls(rect(0, 0, between(rand, 30, 90), between(rand, 14, 40)), {
+        from: GROUND,
+        to: built ? between(rand, 8, 22) : between(rand, 8, 14),
+      })
+      .place();
+  }
   const count = 16;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2 + rand() * 0.2;
