@@ -72,17 +72,18 @@ export function head(me: Mover): void {
 /** Flat through the air, down on hands and chest, and up over a knee. */
 function dives(me: Mover, t: number, whole: number): void {
   const { pose, k, meet, tip } = me;
-  const lies = whole + 0.2;
+  const lies = whole + 0.34;
   const flat = ramp(0, whole, t);
-  const rise = ramp(lies + 0.12, lies + 0.5, t);
+  const rise = ramp(lies + 0.16, lies + 0.8, t);
   const e = flat * (1 - rise);
   me.ownFeet = e > 0.02;
   if (!me.ownFeet) return;
   tip.pitch = -1.42 * e;
   tip.y = 0.95;
-  const height = t < whole ? mix(0, meet[1]! - 0.93, flat) : mix(meet[1]! - 0.93, -0.76, ramp(whole, lies, t) ** 1.6);
+  const height = t < whole ? mix(0, meet[1]! - 0.93, flat) : mix(meet[1]! - 0.93, -0.76, clamp((t - whole) / (lies - whole)) ** 1.9);
   me.hop = height * (1 - rise);
-  pose[P.hips + 1] = 0.918 * k;
+  // Up over the knees.
+  pose[P.hips + 1] = (0.918 - 0.3 * Math.sin(Math.PI * rise)) * k;
   pose[P.head]! += 0.7 * e;
   for (let i = 0; i < 2; i++) {
     const soft = ramp(whole, lies, t);

@@ -1,8 +1,12 @@
 /** Who has nothing to do: weight from leg to leg, hands on the hips when they are out of breath, shirts pulled straight, all in their own time. */
 import { Act } from "@vektor/football-wasm";
 import { clamp, Hand, HAND, mix, noise, P, ramp } from "@vektor/people";
+import { StageAct } from "../../part";
 import { handOut, window } from "./limbs";
 import type { Mover } from "./mover";
+
+/** In these the weight still goes from leg to leg. */
+const STANDS: ReadonlySet<number> = new Set([Act.move, Act.signal, Act.react, StageAct.lineUp, StageAct.applaud]);
 
 /** A number 0..1 that looks like chance, the same for the same `n`. */
 function chance(n: number): number {
@@ -11,7 +15,7 @@ function chance(n: number): number {
 }
 
 export function idle(me: Mover): void {
-  const calm = me.act === Act.move && me.speed < 0.55;
+  const calm = STANDS.has(me.act) && me.speed < 0.55;
   me.calm = me.fresh && calm ? 1 : Math.max(0, calm ? me.calm + me.dt : Math.min(me.calm, 1) - me.dt * 3);
   const w = ramp(0, 1, me.calm) * clamp(1 - 1.6 * me.gait.guard);
   if (w <= 0) return;
@@ -26,6 +30,8 @@ export function idle(me: Mover): void {
   pose[P.tilt + 1]! += 0.09 * noise(time * 0.11, 22, seed) * w;
   pose[P.spine]! += 0.025 * noise(time * 0.27, 23, seed) * w;
   pose[P.spine + 2]! += 0.018 * noise(time * 0.41, 24, seed) * w;
+
+  if (me.act !== Act.move) return;
 
   // One habit at most in every stretch of a few seconds.
   const every = 6.2 + 3 * habit[2]!;

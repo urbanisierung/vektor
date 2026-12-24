@@ -436,9 +436,11 @@ export class Kick {
     t.knee = how === With.inside ? 0.4 : 0.05;
     if (trap && at[1]! > 0.55 * k) {
       // The thigh takes it: knee under the ball, the shin hangs.
-      C[0] = at[0]!;
-      C[1] = Math.max(at[1]! - 0.19 - 0.38 * k, 0.12);
-      C[2] = at[2]!;
+      const [x, z] = [at[0]! - me.x, at[2]! - me.z];
+      const near = Math.min(1, (0.3 * k) / Math.max(Math.hypot(x, z), 0.01));
+      C[0] = me.x + x * near;
+      C[1] = clamp(at[1]! - 0.44, 0.14, 0.62) * k;
+      C[2] = me.z + z * near;
       C[3] = me.yaw;
       C[4] = -0.45;
       t.knee = 0.05;

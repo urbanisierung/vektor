@@ -75,7 +75,7 @@ export const SCENES: Record<string, (n: Numbers) => Scene> = {
   volley: (n) => kick(Act.volley, 0.167, [n("x", 0.3), n("y", 0.75), n("z", 0.5)], [n("gx", 0), 2, -22], n("v", 1), RIGHT),
   tackle: (n) => kick(Act.tackle, 0.117, [n("x", 0.1), 0.11, n("z", 0.9)], [0, 0, -3], n("v", 4), RIGHT),
   dribble: (n) => ({ v: () => [n("v", 5), 0], act: { act: Act.move, part: RIGHT, meet: n("meet", 0.3), at: [0.1, 0.11, n("z", 0.6)], go: [0, 0, -7], long: 0.5 } }),
-  head: (n) => ({ v: () => [n("v", 2), 0], act: { act: Act.head, part: Part.head, meet: n("meet", 0.167), at: [n("x", 0), n("y", 2.2), n("z", 0.3)], go: [0, 0, -13], long: 0.47 } }),
+  head: (n) => ({ v: () => [n("v", 2), 0], act: { act: Act.head, variant: n("variant", 0), part: Part.head, meet: n("meet", 0.167), at: [n("x", 0), n("y", 2.2), n("z", 0.3)], go: [0, 0, -13], long: n("long", 0.47) } }),
   trap: (n) => ({ v: () => [n("v", 2), 0], act: { act: Act.trap, part: n("part", RIGHT), meet: 0.2, at: [n("x", 0.15), n("y", 0.11), n("z", 0.45)], go: [0, 0, -2], long: 0.4 } }),
   slide: (n) => ({ v: (t) => [t < 1 ? 6 : Math.max(0, 7.5 - (t - 1) * 7), 0], act: { act: Act.slide, part: n("part", RIGHT), meet: 0.167, at: [n("x", 0.1), 0.11, n("z", 1)], go: [0, 0, -7], long: 1.03 } }),
   fall: (n) => ({ v: (t) => [t < 1 ? n("v", 6) : Math.max(0, n("v", 6) - (t - 1) * 5), 0], act: { act: Act.fall, variant: n("variant", 0), long: 1.83 } }),

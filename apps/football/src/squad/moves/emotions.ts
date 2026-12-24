@@ -413,7 +413,7 @@ export function signal(me: Mover): void {
       look(me, e, 0, 0, -5);
       break;
     case Sign.indirect:
-      arm(me, 1, e, 0.21, 1.9, -0.04, 1, 0, 0.3, 0.1);
+      arm(me, 1, e, 0.2, 2.02, -0.04, 1, 0, 0.3, 0.1);
       break;
     case Sign.advantage: {
       const sweep = window(t, 0.35, 0.6, 0.65, 0.95);
@@ -440,7 +440,7 @@ export function signal(me: Mover): void {
       const pocket = window(t, 0, 0.35, 0.5, 0.95);
       const high = ramp(0.55, 1.05, t);
       arm(me, 1, pocket, -0.055, 1.25, -0.18, 1, -0.7, 0, 0.9);
-      arm(me, 1, high, 0.18, 1.88, -0.14, 1, -0.2, 0.2, 0.7);
+      arm(me, 1, high, 0.18, 2.0, -0.14, 1, -0.2, 0.2, 0.7);
       if (t > 0.45) me.holds = v === Sign.yellow ? 1 : 2;
       pose[P.head]! -= 0.2 * pocket;
       pose[P.spine]! += 0.05 * high;
@@ -449,7 +449,7 @@ export function signal(me: Mover): void {
     }
     case Sign.flagUp:
       me.holds = 3;
-      arm(me, 1, e, 0.22, 1.89, -0.04, 1, 0, 0.3, 1.3);
+      arm(me, 1, e, 0.21, 2.01, -0.04, 1, 0, 0.3, 1.3);
       arm(me, 0, e, 0.22, 0.86, 0.0, 0.3, 0, 1, 0.5);
       pose[P.spine]! += 0.02 * e;
       break;
