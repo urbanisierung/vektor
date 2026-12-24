@@ -376,9 +376,9 @@ fn the_offside_line_is_the_second_last_one() {
 #[test]
 fn two_yellows_are_a_red_and_who_is_sent_off_walks() {
     let mut s = Scene::only(4, &[(0, -50.0, 0.0), (11, 50.0, 0.0), (9, 0.0, 0.0)]);
-    for i in 12..20 {
-        s.w.players[i].gone = false;
-        s.w.players[i].pos = Vec3::new(5.0, 0.0, i as f32 - 16.0);
+    for (i, player) in s.w.players[12..20].iter_mut().enumerate() {
+        player.gone = false;
+        player.pos = Vec3::new(5.0, 0.0, i as f32 - 4.0);
     }
     s.ball(0.3, 0.0);
     s.foul(12, 9, 0.7);
@@ -396,8 +396,8 @@ fn two_yellows_are_a_red_and_who_is_sent_off_walks() {
 #[test]
 fn nobody_plays_with_fewer_than_seven() {
     let mut s = Scene::only(5, &[(9, 0.0, 0.0)]);
-    for i in 11..18 {
-        s.w.players[i].gone = false;
+    for player in &mut s.w.players[11..18] {
+        player.gone = false;
     }
     s.foul(12, 9, 1.2);
     assert_eq!(s.w.counts[1][count::REDS], 0);
@@ -412,9 +412,9 @@ fn a_foul_in_the_box_is_a_penalty_and_the_last_man_outside_it_goes() {
     s.foul(12, 9, 0.3);
     assert_eq!((s.w.phase, s.w.taking), (Phase::Penalty, 0));
     let mut s = Scene::only(6, &[(9, 27.0, 3.0), (11, 50.0, 0.0)]);
-    for i in 12..20 {
-        s.w.players[i].gone = false;
-        s.w.players[i].pos = Vec3::new(0.0, 0.0, i as f32);
+    for (i, player) in s.w.players[12..20].iter_mut().enumerate() {
+        player.gone = false;
+        player.pos = Vec3::new(0.0, 0.0, i as f32 + 12.0);
     }
     s.ball(27.4, 3.0);
     s.w.owner = Some(9);

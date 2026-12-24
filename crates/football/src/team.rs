@@ -138,9 +138,9 @@ impl Setup {
         if !self.inbox.iter().all(|v| (0.0..=18.0).contains(v)) {
             return false;
         }
-        for (team, from) in self.teams.iter_mut().zip(self.inbox.chunks_exact(TEAM)) {
+        for (team, from) in self.teams.iter_mut().zip(self.inbox.as_chunks::<TEAM>().0) {
             team.plan.copy_from_slice(&from[..8]);
-            for (player, from) in team.squad.iter_mut().zip(from[8..].chunks_exact(SKILLS)) {
+            for (player, from) in team.squad.iter_mut().zip(from[8..].as_chunks::<SKILLS>().0) {
                 player.copy_from_slice(from);
                 for v in &mut player[..skill::HEIGHT] {
                     *v = v.min(1.0);

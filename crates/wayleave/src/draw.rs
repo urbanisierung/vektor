@@ -385,10 +385,7 @@ fn view(city: &City, which: u32, out: &mut Vec<u32>) {
         }
         _ => {}
     }
-    out.extend(
-        all.chunks_exact(4)
-            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])),
-    );
+    out.extend(all.as_chunks().0.iter().map(|c| u32::from_le_bytes(*c)));
 }
 
 /// Number, wide | deep << 8 | item << 16 | zone << 24, level | `state` << 8, mood; people, room, workers, jobs; four ages; went to high

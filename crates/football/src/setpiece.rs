@@ -104,8 +104,8 @@ fn away(at: Vec3, spot: Vec3) -> Vec3 {
 fn free_men(world: &World, team: usize, taker: usize, out: &mut [usize; 11]) -> usize {
     let keeper = world.keeper(team);
     let mut n = 0;
-    for i in team * 11..team * 11 + 11 {
-        if i != keeper && i != taker && !world.players[i].gone && !world.players[i].leaves {
+    for (i, player) in world.players.iter().enumerate().skip(team * 11).take(11) {
+        if i != keeper && i != taker && !player.gone && !player.leaves {
             out[n] = i;
             n += 1;
         }

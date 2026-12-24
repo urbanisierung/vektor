@@ -122,7 +122,7 @@ fn blur(v: &mut [f32], x: [f32; 2], z: [f32; 2]) {
     // Adding forwards, then backwards over that, is the product of both: an exponential to each side.
     // Each square waits for the one before, so eight rows go side by side.
     const ROWS: usize = 8;
-    for rows in v.chunks_exact_mut(SIDE * ROWS) {
+    for rows in v.as_chunks_mut::<{ SIDE * ROWS }>().0 {
         let mut so_far = [0.0; ROWS];
         for i in 0..SIDE {
             for (r, s) in so_far.iter_mut().enumerate() {

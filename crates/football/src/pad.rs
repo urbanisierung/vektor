@@ -121,7 +121,7 @@ impl Pad {
         if self.charge == 0 {
             let new = self.input.buttons & !self.old & KICKS;
             // The lowest one, if two come at once.
-            self.charge = new & new.wrapping_neg();
+            self.charge = new.isolate_lowest_one();
             self.held = u16::from(self.charge != 0);
             return None;
         }
