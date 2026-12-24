@@ -1,3 +1,4 @@
+import { testedDepth } from "../gpu/depth";
 import type { Effects, EngineContext, Feature, Frame, Targets } from "../api";
 import compositeShader from "./composite.wgsl?raw";
 import { createEmitQueue, createNoise, createSkids, SEGMENT_FLOATS, SKID_SEGMENTS } from "./cpu";
@@ -265,10 +266,7 @@ export function createParticles(
     const hdr = targets.hdr.createView();
     const depth = targets.depth.createView();
     const hdrLoad: GPURenderPassColorAttachment = { view: hdr, loadOp: "load", storeOp: "store" };
-    const depthAttachment: GPURenderPassDepthStencilAttachment = {
-      view: depth,
-      depthReadOnly: true,
-    };
+    const depthAttachment = testedDepth(targets);
     const onHdr = (label: string): GPURenderPassDescriptor => ({
       label,
       colorAttachments: [hdrLoad],
@@ -291,7 +289,7 @@ export function createParticles(
         layout: drawLayout,
         entries: [
           ...buffers([particles, lists, uniform]),
-          { binding: 3, resource: depth },
+          { binding: 3, resource: targets.sampledDepth.createView() },
           { binding: 4, resource: noise.createView() },
           { binding: 5, resource: repeat },
           { binding: 6, resource: { buffer: drops } },

@@ -1,3 +1,4 @@
+import { KEEP_DEPTH } from "../gpu/depth";
 import {
   type Camera,
   type EngineContext,
@@ -68,7 +69,7 @@ export function createScene(
 ) {
   const { createView } = globals;
   const { device } = ctx;
-  const geometry = createGeometry(device);
+  const geometry = createGeometry(device, ctx.quality.tier === "phone");
   const culler = createCuller(ctx, geometry);
   const pyramid = createPyramid(ctx);
   const list = culler.createOccludedList("main view", pyramid);
@@ -433,7 +434,7 @@ export function createScene(
       glassDesc = {
         label: "glass",
         colorAttachments: [{ view: targets.hdr.createView(), loadOp: "load", storeOp: "store" }],
-        depthStencilAttachment: { view: depth, depthReadOnly: true },
+        depthStencilAttachment: { view: depth, ...KEEP_DEPTH },
       };
       fogView = targets.fog.createView();
       glassProbes = -1;
@@ -593,8 +594,8 @@ export function createScene(
     holdProbes(hold: boolean): void {
       held = hold;
     },
-    addMesh(data: MeshData): MeshId {
-      const id = geometry.addMesh(data);
+    addMesh(data: MeshData, whole = false): MeshId {
+      const id = geometry.addMesh(data, whole);
       pictures.addMesh(id, data);
       return id;
     },
