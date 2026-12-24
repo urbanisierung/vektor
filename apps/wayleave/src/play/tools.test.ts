@@ -18,7 +18,7 @@ const plan = {
   disc: vi.fn(),
   plate: vi.fn(),
   road: vi.fn(),
-  thread: nothing,
+  thread: vi.fn(),
   house: vi.fn(),
 };
 const make = () => {
@@ -95,13 +95,17 @@ test("brush, box and road paint plots; painted land is no fault", () => {
   drag(tools, [-1500, -200], [-1100, -200]);
   tools.pick({ do: "zone", zone: Zone.houses });
   tools.press([-1450, -170]);
+  tools.release([-1450, -170], false);
   const one = painted();
   expect(one).toBeGreaterThan(0);
+  tools.press([-1450, -170]);
   tools.show();
   expect(tools.fault).toBe(Fault.none);
   tools.move([-1300, -170]);
   tools.release([-1300, -170], false);
   expect(painted()).toBeGreaterThan(one * 2);
+  city.act({ do: "undo" });
+  expect(painted()).toBe(one);
   tools.pick({ do: "zone", zone: Zone.shops });
   tools.zoneWay = "road";
   drag(tools, [-1200, -190], [-1200, -190]);
@@ -151,4 +155,53 @@ test("a grid and a freehand road become roads the sim accepts", () => {
   for (let i = 1; i < 30; i++) tools.move([-1300 + i * 8, -200 + 40 * Math.sin(i / 5)]);
   tools.release([-1060, -200], false);
   expect(roads()).toBeGreaterThan(before + 1);
+});
+
+test("an upgrade paints along roads, a roundabout goes where they cross", () => {
+  const { tools, things } = make();
+  tools.pick({ do: "road", kind: 0 });
+  drag(tools, [-1500, -200], [-1100, -200]);
+  tools.cancel();
+  drag(tools, [-1300, -400], [-1300, 0]);
+  tools.pick({ do: "upgrade", kind: 4 });
+  tools.move([-1450, -200]);
+  tools.show();
+  expect([tools.fault, tools.cost > 0]).toEqual([Fault.none, true]);
+  tools.press([-1450, -200]);
+  tools.move([-1150, -200]);
+  tools.release([-1150, -200], false);
+  city.refresh();
+  expect(things.roadAt([-1450, -200], 1)!.way.kind).toBe(4);
+  expect(things.roadAt([-1150, -200], 1)!.way.kind).toBe(4);
+  tools.pick({ do: "circle" });
+  const before = roads();
+  tools.move([-1300, -200]);
+  tools.show();
+  expect(tools.fault).toBe(Fault.none);
+  drag(tools, [-1300, -200], [-1300, -200]);
+  expect(roads()).toBeGreaterThan(before);
+});
+test("reach runs along streets and ends where it says", () => {
+  const { tools, things } = make();
+  tools.pick({ do: "road", kind: 0 });
+  drag(tools, [-1500, -200], [-1100, -200]);
+  city.refresh();
+  const long = things
+    .reach([-1300, -190], 100)
+    .reduce((sum, [[a, , c]]) => sum + Math.hypot(c[0] - a[0], c[1] - a[1]), 0);
+  expect(long).toBeGreaterThan(190);
+  expect(long).toBeLessThan(410);
+});
+test("what stands in the way of a road is shown in red", () => {
+  const { tools } = make();
+  tools.pick({ do: "road", kind: 1 });
+  drag(tools, [-1500, -200], [-1100, -200]);
+  tools.pick({ do: "place", item: 3 });
+  drag(tools, [-1300, -170], [-1300, -170]);
+  city.refresh();
+  tools.pick({ do: "road", kind: 0 });
+  tools.press([-1300, -300]);
+  tools.move([-1300, -60]);
+  tools.show();
+  expect(plan.house.mock.calls.length > 0 || tools.fault !== Fault.none).toBe(true);
 });

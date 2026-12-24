@@ -38,7 +38,7 @@
   outline-offset: 1px;
 }
 #hud .top,
-#hud .tools,
+#hud .bottom,
 #hud .news,
 #hud .card,
 #hud .says {
@@ -89,10 +89,51 @@
 #hud .wishes small {
   font-size: 14px;
 }
-#hud .tools {
+#hud .bottom {
   bottom: max(8px, env(safe-area-inset-bottom));
   left: 50%;
   translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+#hud .bottom > * {
+  pointer-events: auto;
+}
+#hud .options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  padding: 4px 8px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+}
+#hud .options div {
+  display: flex;
+  gap: 2px;
+}
+#hud .options button {
+  padding: 4px 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#hud .options .size {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+#hud .aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#hud .tools {
   display: flex;
   gap: 10px;
   padding: 6px;
@@ -147,7 +188,7 @@
   padding: 12px 16px;
 }
 #hud .says {
-  bottom: 96px;
+  bottom: 150px;
   left: 50%;
   translate: -50% 0;
   padding: 6px 12px;
@@ -492,9 +533,20 @@
   #hud .top > div:first-child b {
     display: none;
   }
-  #hud .tools {
-    max-width: calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  #hud .bottom {
     bottom: max(4px, env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+  /* One line each, to be pushed aside with a finger. */
+  #hud .options {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #hud .tools,
+  #hud .options {
+    max-width: calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
     scrollbar-width: none;
   }
   #hud .tools button {

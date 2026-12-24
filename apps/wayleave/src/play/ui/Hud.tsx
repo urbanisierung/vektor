@@ -1,8 +1,10 @@
 import { useSignals } from "@cascivo/react";
 import { GROUPS, kindOf } from "../catalog";
+import type { Tool } from "../hands";
 import { dateOf, short, signed } from "../format";
 import { DATA_VIEWS } from "../views";
 import { Menu } from "./Menu";
+import { Options } from "./Options";
 import { Panels } from "./Panels";
 import { isLocked, LOCKED } from "../scenario/read";
 import { Ending, Opening, Story } from "./Tale";
@@ -105,7 +107,13 @@ function Top({ act }: { act: Actions }) {
 
 function Tools({ act }: { act: Actions }) {
   useSignals();
-  const held = JSON.stringify(tool.value);
+  const held = tool.value;
+  const holds = (offered: Tool): boolean =>
+    offered.do === held.do &&
+    (offered.do === "road" ||
+      offered.do === "upgrade" ||
+      offered.do === "shape" ||
+      JSON.stringify(offered) === JSON.stringify(held));
   const locks = tale.value?.locks;
   return (
     <nav className="panel tools" aria-label="Tools">
@@ -120,7 +128,7 @@ function Tools({ act }: { act: Actions }) {
               <button
                 key={offer.name}
                 type="button"
-                aria-pressed={JSON.stringify(offer.tool) === held}
+                aria-pressed={holds(offer.tool)}
                 // Not `disabled`: it stays in reach, and says why when pressed.
                 aria-disabled={locked}
                 title={locked ? `${offer.name}: ${LOCKED}` : price}
@@ -134,6 +142,12 @@ function Tools({ act }: { act: Actions }) {
           })}
         </div>
       ))}
+      <div role="group" aria-label="Undo">
+        <button type="button" title="Take back the last build (Ctrl+Z)" onClick={() => act.undo()}>
+          <Icon d="M8 5L3 10l5 5M3 10h11a6 6 0 010 11h-3" />
+          <span>Undo</span>
+        </button>
+      </div>
     </nav>
   );
 }
@@ -176,9 +190,10 @@ function News({ act }: { act: Actions }) {
 
 function Says() {
   useSignals();
+  // Cost and reason stand beside the pointer: here only for those who listen.
   const text = why.value || says.value;
   return text ? (
-    <p className="panel says" role="status">
+    <p className={why.value ? "panel says" : "aloud"} role="status">
       {text}
     </p>
   ) : null;
@@ -196,7 +211,10 @@ export function Hud({ act }: { act: Actions }) {
           <Panels act={act} />
           <Story act={act} />
           <Says />
-          <Tools act={act} />
+          <div className="bottom">
+            <Options act={act} />
+            <Tools act={act} />
+          </div>
         </>
       )}
       <Menu act={act} />

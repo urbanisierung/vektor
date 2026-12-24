@@ -10,67 +10,16 @@ export const between = (a: Point, b: Point, t = 0.5): Point => [
 export const apart = (a: Point, b: Point): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 export const straight = (a: Point, b: Point): Curve => [a, between(a, b), b];
 
-/** The middle point of a curve that runs through `through` halfway. */
-export const bendThrough = (a: Point, through: Point, b: Point): Point => [
-  2 * through[0] - (a[0] + b[0]) / 2,
-  2 * through[1] - (a[1] + b[1]) / 2,
-];
-
 const offLine = (p: Point, a: Point, b: Point): number => {
   const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
   const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / Math.max(dx * dx + dz * dz, 1e-6);
   return apart(p, between(a, b, Math.min(1, Math.max(0, t))));
 };
-/** The corners that matter (Douglas and Peucker). */
-export function simplify(points: readonly Point[], tolerance: number): Point[] {
-  if (points.length < 3) return [...points];
-  const [first, last] = [points[0]!, points.at(-1)!];
-  let [worst, at] = [0, 0];
-  for (let i = 1; i < points.length - 1; i++) {
-    const off = offLine(points[i]!, first, last);
-    if (off > worst) [worst, at] = [off, i];
-  }
-  if (worst <= tolerance) return [first, last];
-  return [
-    ...simplify(points.slice(0, at + 1), tolerance).slice(0, -1),
-    ...simplify(points.slice(at), tolerance),
-  ];
-}
-/** A freehand line as few curves that go over into each other without a kink. */
-export function curvesOf(points: readonly Point[], tolerance = 7): Curve[] {
-  const v = simplify(points, tolerance);
-  if (v.length < 2) return [];
-  if (v.length === 2) return [straight(v[0]!, v[1]!)];
-  return v
-    .slice(1, -1)
-    .map((corner, i) => [
-      i === 0 ? v[0]! : between(v[i]!, corner),
-      corner,
-      i === v.length - 3 ? v.at(-1)! : between(corner, v[i + 2]!),
-    ]);
-}
-
-/** Two rows of plots back to back, and a street. */
-export const BLOCK = 88;
-const MOST = 14;
-/** Streets over a rectangle between two corners, along `yaw` and across it. */
-export function gridOf(a: Point, b: Point, yaw: number, block = BLOCK): Curve[] {
-  const [ux, uz] = [Math.cos(yaw), Math.sin(yaw)];
-  const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
-  const wide = dx * ux + dz * uz;
-  const deep = -dx * uz + dz * ux;
-  const at = (u: number, v: number): Point => [a[0] + ux * u - uz * v, a[1] + uz * u + ux * v];
-  const parts = (long: number) => Math.min(MOST, Math.max(1, Math.round(Math.abs(long) / block)));
-  const [across, down] = [parts(wide), parts(deep)];
-  if (Math.abs(wide) < 24 || Math.abs(deep) < 24) return [];
-  const roads: Curve[] = [];
-  for (let i = 0; i <= down; i++)
-    roads.push(straight(at(0, (deep * i) / down), at(wide, (deep * i) / down)));
-  for (let i = 0; i <= across; i++)
-    roads.push(straight(at((wide * i) / across, 0), at((wide * i) / across, deep)));
-  return roads;
-}
-
+/** The first part of a curve, up to `t`. */
+export const part = ([a, b, c]: Curve, t: number): Curve => {
+  const p = between(a, b, t);
+  return [a, p, between(p, between(b, c, t), t)];
+};
 /** Whether a place lies in the rectangle between two corners, along `yaw`. */
 export function inBox(p: Point, a: Point, b: Point, yaw: number): boolean {
   const [ux, uz] = [Math.cos(yaw), Math.sin(yaw)];

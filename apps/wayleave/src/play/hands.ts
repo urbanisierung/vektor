@@ -33,6 +33,8 @@ export interface Hands extends Part {
   /** How roads are drawn and zones painted. */
   roadWay: RoadWay;
   zoneWay: ZoneWay;
+  /** Roads go over (1) or under (-1) whatever is in the way, 0 only where they must. */
+  level: number;
   /** Radius of the brush for zones and land, metres. */
   brush: number;
   /** Of what lies under the pointer. */
@@ -72,7 +74,20 @@ const KEYS: Readonly<Record<string, Tool>> = {
   Digit9: { do: "remove" },
 };
 const RING: readonly Tool[] = [{ do: "look" }, ...Object.values(KEYS)];
-const ROAD_NAMES = ["Street", "Avenue", "Highway"];
+/** By `RoadKind`. */
+const ROAD_NAMES = [
+  "Street",
+  "Avenue",
+  "Highway",
+  "Lane",
+  "Street with trees",
+  "Boulevard",
+  "One-way street",
+  "Path",
+  "Railway",
+  "Tram street",
+  "Ramp",
+] as const;
 
 interface Finger {
   /** Where it is, where it came down, CSS pixels. */
@@ -128,6 +143,11 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let zones = -1;
   let painted = "";
   let posed = false;
+  /** Something to say for a moment, seconds. */
+  let [notice, told] = ["", 0];
+  const says = (what: string): void => {
+    [notice, told] = [what, 2];
+  };
 
   const pick = (x: number, y: number): Point | null =>
     camera.pick(x / view.clientWidth, y / view.clientHeight, spot) ? [spot.x, spot.z] : null;
@@ -354,6 +374,12 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     { passive: false },
   );
+  /** Shift: roads snap to nothing. */
+  const loose = (e: KeyboardEvent): void => {
+    if (!e.code.startsWith("Shift")) return;
+    tools.free = e.type === "keydown";
+    stale = true;
+  };
   addEventListener("keydown", (e) => {
     if (e.code === "Escape" && !e.defaultPrevented) {
       if (hands.tool.do !== "look") putDown();
@@ -370,15 +396,21 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     }
     keys.add(e.code);
     if (e.repeat) return;
+    loose(e);
     const tool = KEYS[e.code];
     if (tool)
       hands.tool = JSON.stringify(tool) === JSON.stringify(hands.tool) ? { do: "look" } : tool;
     else if (e.code === "Enter") middle(true);
     else if (e.code === "BracketLeft") size(0.8);
     else if (e.code === "BracketRight") size(1.25);
+    else if (e.code === "PageUp" && hands.tool.do === "road")
+      hands.level = Math.min(1, hands.level + 1);
+    else if (e.code === "PageDown" && hands.tool.do === "road")
+      hands.level = Math.max(-1, hands.level - 1);
   });
   addEventListener("keyup", (e) => {
     keys.delete(e.code);
+    loose(e);
     if (e.code === "Enter" && !typing(e)) middle(false);
   });
   addEventListener("blur", () => keys.clear());
@@ -409,7 +441,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     let right = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
     let ahead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
     let turn = held("KeyQ", "") - held("KeyE", "");
-    let lift = held("PageUp", "KeyR") - held("PageDown", "KeyF");
+    let lift = held("KeyR", "") - held("KeyF", "");
     let nearer = held("Equal", "NumpadAdd") - held("Minus", "NumpadSubtract");
     if (p.active) {
       right += p.panX;
@@ -461,17 +493,16 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       fresh = FRESH;
       asks = wanted;
       const { field } = ghost;
-      const { words } = wanted >= 0 ? city.field(wanted) : { words: null };
-      const known = words !== null && words.byteLength === field.values.length;
+      const known = wanted >= 0;
       if (known) {
-        field.values.set(new Uint8Array(words.buffer, words.byteOffset, words.byteLength));
+        field.values.set(city.view(wanted));
         field.ramp.set(ramp(wanted, hands.palette));
         field.changed();
       }
       field.visible = known && wanted !== View.traffic;
       ghost.showRoads(wanted === View.traffic);
       if (wanted === View.traffic) ghost.paintRoads(things.roads(), ramp(wanted, hands.palette));
-      shown = known || wanted === View.traffic ? wanted : -1;
+      shown = wanted;
     }
     const zoning = tools.tool.do === "zone";
     ghost.showZones(zoning);
@@ -531,6 +562,13 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       tools.zoneWay = way;
       stale = true;
     },
+    get level() {
+      return tools.level;
+    },
+    set level(level) {
+      tools.level = level;
+      stale = true;
+    },
     get brush() {
       return tools.brush;
     },
@@ -562,8 +600,12 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     edges: false,
     undo() {
-      city.undo();
+      // A drag may have been many deeds, and is one to the hand.
+      let done = 0;
+      while (done < tools.deeds && !city.act({ do: "undo" })) done++;
+      tools.deeds = 1;
       tools.reset();
+      if (done === 0) says("Nothing left to take back");
       stale = true;
     },
     pose(places, ask) {
@@ -607,11 +649,13 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       }
       if (looking || !(hover || tools.waiting)) ghost.hide();
       mark();
-      if (looking) {
+      told -= dt;
+      if (told > 0) tag.show(px + 16, py + 18, "", notice, true, false);
+      else if (looking) {
         if (named) tag.show(px + 16, py + 18, nameOf(named), "", false, false);
         else tag.hide();
       } else if (hover || tools.waiting) {
-        const says =
+        const words =
           SAYS[tools.fault] ??
           (tools.cost > 0 ? `${Math.round(tools.cost).toLocaleString("en")} coins` : "");
         let [x, y] = [px + 16, py + 18];
@@ -619,7 +663,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
         if (tools.waiting && camera.project(end[0], city.height(...end), end[1], place)) {
           [x, y] = [place.u * view.clientWidth + 28, place.v * view.clientHeight - 90];
         } else if (touch) y = py - 60;
-        tag.show(x, y, says, tools.note, tools.fault !== 0, tools.waiting);
+        tag.show(x, y, words, tools.note, tools.fault !== 0, tools.waiting);
       } else tag.hide();
     },
   };

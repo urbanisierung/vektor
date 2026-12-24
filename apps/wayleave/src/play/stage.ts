@@ -1,6 +1,6 @@
 /**
  * For stills: a tool in the hand. `?shot=town&hold=zone:1&at0=-1300,-170;-1200,-170` presses at the first place and moves on.
- * `hold=` is a tool: road:kind, zone:zone, place:item, shape:how, remove or look; `way=` how it draws; `view=` a data view;
+ * `hold=` is a tool: road:kind, zone:zone, place:item, shape:how, upgrade:kind, circle, remove or look; `way=` how it draws; `view=` a data view;
  * `ask` chooses the house at the last place.
  */
 import type { Point } from "@vektor/wayleave-wasm";
@@ -15,6 +15,8 @@ export function stage(hands: Hands, params: URLSearchParams): void {
     zone: { do: "zone", zone: n },
     place: { do: "place", item: n },
     shape: { do: "shape", how: n },
+    upgrade: { do: "upgrade", kind: n },
+    circle: { do: "circle" },
     remove: { do: "remove" },
   };
   hands.tool = tools[what!] ?? { do: "look" };

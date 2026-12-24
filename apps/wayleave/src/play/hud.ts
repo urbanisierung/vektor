@@ -223,6 +223,11 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       show.tool.value = tool;
       show.card.value = null;
     },
+    ways(next) {
+      Object.assign(hands, next);
+      show.ways.value = { ...show.ways.value, ...next };
+    },
+    undo: () => hands.undo(),
     speed: (speed) => void city.act({ do: "speed", speed }),
     close: () => (show.card.value = null),
     go: (x, z) => goTo(camera, engine.camera.target, x, z),
@@ -299,6 +304,15 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       }
       tell();
       show.tool.value = hands.tool;
+      const { roadWay, zoneWay, level } = hands;
+      const [ways, brush] = [show.ways.value, Math.round(hands.brush)];
+      if (
+        ways.roadWay !== roadWay ||
+        ways.zoneWay !== zoneWay ||
+        ways.level !== level ||
+        ways.brush !== brush
+      )
+        show.ways.value = { roadWay, zoneWay, brush, level };
       show.view.value = hands.view ?? -1;
       show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);
       const purse = show.tale.value?.purse ?? 0;
