@@ -1,0 +1,501 @@
+/**
+ * One body, from what the sim says to bent bones. The way of a frame:
+ *   gait (feet, hips, trunk) and arms → the act's own move, written upright → look → springs → `ride`: arms go with the trunk →
+ *   `tip`: who lies is laid down → fade from the act before → `reach`: hands, feet and head that must be at a place get there.
+ * Model space: the body stands at the origin, looks along -Z, +X is its right. Moves live beside this file, see `MOVES`.
+ */
+import { About, Act, Body, Flag, Match, Now, PLAYER_FLOATS } from "@vektor/football-wasm";
+import {
+  apply,
+  bone,
+  clamp,
+  euler,
+  FOOT,
+  Foot,
+  HAND,
+  Hand,
+  mix,
+  multiply,
+  noise,
+  P,
+  type Pose,
+  POSE,
+  ramp,
+  type Rig,
+  rotate,
+  standing,
+} from "@vektor/people";
+import type { Seen } from "../../part";
+import { Cloth } from "./cloth";
+import { Gait, Is } from "./gait";
+import { idle } from "./idle";
+import { Kick } from "./kick";
+import { swingArm, tip, wrap } from "./limbs";
+import { FADES, MOVES } from "./moves";
+
+const HEAD = bone("head");
+const [HIPS, SPINE, CHEST] = ["hips", "spine", "chest"].map(bone) as [number, number, number];
+const THIGHS = [bone("thighL"), bone("thighR")] as const;
+/** From the pivot of the head to the middle of the forehead, in metres of an average head. */
+const BROW = [0, 0.115, -0.085] as const;
+
+export class Mover {
+  // --- What a move reads.
+  readonly rest: Pose;
+  /** Size against a body of 1.7 m. */
+  readonly k: number;
+  act = -1;
+  variant = 0;
+  part = 0;
+  /** Seconds since the act began; until the ball is met, above 90 for never. */
+  since = 0;
+  meetIn = 99;
+  /** Where the ball is met and where it is, in model space; what it gets then, turned into it, or zero for unknown. */
+  readonly meet = new Float32Array(3);
+  readonly ball = new Float32Array(3);
+  readonly aim = new Float32Array(3);
+  /** The same in the world. */
+  readonly meetAt = new Float32Array(3);
+  readonly ballAt = new Float32Array(3);
+  readonly ballVel = new Float32Array(3);
+  /** Metres to the ball, seconds of own time (never the same for two), seconds in this act by the picture's clock. */
+  far = 99;
+  time: number;
+  own = 0;
+  dt = 0;
+  speed = 0;
+  /** 0 fresh .. 1 worn out. */
+  tired = 0;
+  owner = false;
+  keeper = false;
+  phase = 0;
+  /** Of somebody the sim puts off the ground, metres. */
+  lift = 0;
+  /** Placement in the world, as drawn. */
+  x = 0;
+  z = 0;
+  yaw = 0;
+  vx = 0;
+  vz = 0;
+  readonly gait: Gait;
+  readonly kick: Kick;
+
+  // --- What a move writes, fresh every frame.
+  readonly pose: Pose;
+  /** The move writes the feet itself (see `foot` in limbs.ts); else the gait does. */
+  ownFeet = false;
+  /** Lays the whole pose down: pitch, roll, yaw about a point at this height and this far behind. */
+  readonly tip = { pitch: 0, roll: 0, yaw: 0, y: 0, z: 0 };
+  /** Jumps by itself: metres off the ground. Set `ownFeet` too. */
+  hop = 0;
+  /** Hands that must be at a place in model space: xyz and how surely, left then right. */
+  readonly hands = new Float32Array(8);
+  /** The forehead must be there: xyz and how surely. The body comes with it. */
+  readonly brow = new Float32Array(4);
+  /** 0 looks where the move turns the head, 1 at the ball. */
+  attention = 1;
+  /** Look there instead of at the ball, in model space; `gazes` how surely. */
+  readonly gaze = new Float32Array(3);
+  gazes = 0;
+  /** Effort, joy, anger, pain, 0..1. */
+  readonly mood: Float32Array;
+  /** In the right hand: 0 nothing, 1 yellow, 2 red, 3 flag, 4 whistle. */
+  holds = 0;
+  /** The ball between the hands, in the world, and how surely it is there. */
+  readonly carry = new Float32Array(4);
+  /** How far the picture has moved and turned the body away from the sim's place; moves aim it, it swings back by itself. */
+  readonly shift = new Float32Array(2);
+  turn = 0;
+  shifted = false;
+
+  /** 0..1, own habits. */
+  readonly habit: Float32Array;
+  private readonly before: Pose;
+  private readonly offset = new Float32Array(POSE);
+  private fade = 0;
+  private fadeFor = 1;
+  private footed = false;
+  private readonly cloth: Cloth;
+  private look = 0;
+  private lookUp = 0;
+  private eye = 0;
+  private eyeUp = 0;
+  private glance = 0;
+  private nextGlance: number;
+  private blink = 2;
+  private pant = 0;
+  private readonly bend = new Float32Array(6);
+  private readonly bendSpeed = new Float32Array(6);
+  private readonly root = new Float32Array(3);
+  private fresh = true;
+
+  constructor(
+    readonly rig: Rig,
+    /** The same number: the same habits. */
+    readonly seed: number,
+  ) {
+    this.rest = standing(rig);
+    this.pose = this.rest.slice();
+    this.before = this.rest.slice();
+    this.k = rig.rest[HEAD * 3 + 1]! / 1.525;
+    this.habit = Float32Array.from({ length: 8 }, (_, i) => 0.5 + 0.5 * noise(seed * 7.31 + i * 3.7, i, 77));
+    const [a, b, c] = this.habit as unknown as [number, number, number];
+    this.gait = new Gait(this.k, 0.095 + 0.03 * a, 0.02 + 0.04 * b, 0.94 + 0.12 * c);
+    this.kick = new Kick(this);
+    this.cloth = new Cloth(rig, seed);
+    this.mood = new Float32Array(4);
+    this.time = 10 + (seed % 97) * 7.7;
+    this.nextGlance = a * 3;
+  }
+
+  /** `i`: which of the people in `seen`; `f`, `w`: where their floats and words begin. */
+  update(seen: Seen, i: number, f: number, w: number): void {
+    const { floats, words, dt } = seen;
+    const { pose } = this;
+    this.dt = dt;
+    this.time += dt;
+    const act = words[w + About.act]!;
+    const px = floats[f]!;
+    const pz = floats[f + 2]!;
+    const jumped = Math.abs(px + this.shift[0]! - this.x) + Math.abs(pz + this.shift[1]! - this.z) > 1.6;
+    if (seen.cut || jumped) this.fresh = true;
+    if (this.fresh) {
+      this.shift.fill(0);
+      this.turn = 0;
+      this.kick.on = false;
+    }
+    const begins = act !== this.act || floats[f + Body.since]! < this.since - 0.05;
+    this.since = floats[f + Body.since]!;
+    this.meetIn = floats[f + Body.meetIn]!;
+    this.variant = words[w + About.variant]!;
+    this.part = words[w + About.part]!;
+    const flags = words[w + About.flags]!;
+    this.keeper = (flags & Flag.keeper) !== 0;
+    this.owner = words[Now.owner] === i;
+    this.phase = words[Now.phase]!;
+    this.tired = 1 - floats[f + Body.breath]!;
+    this.vx = floats[f + Body.vel]!;
+    this.vz = floats[f + Body.vel + 2]!;
+    this.speed = Math.hypot(this.vx, this.vz);
+    this.lift = floats[f + 1]!;
+    for (let c = 0; c < 3; c++) {
+      this.meetAt[c] = floats[f + Body.meetAt + c]!;
+      this.ballAt[c] = floats[Match.pos + c]!;
+      this.ballVel[c] = floats[Match.vel + c]!;
+    }
+    const last = this.act;
+    this.act = act;
+    this.own = begins ? 0 : this.own + dt;
+
+    // The swing at the ball decides where the body has to be for it.
+    if (begins || this.fresh) this.kick.begin(px, pz, floats[f + Body.yaw]!, last);
+    if (!this.kick.lead(px, pz, floats[f + Body.yaw]!)) this.settleShift(dt);
+    this.x = px + this.shift[0]!;
+    this.z = pz + this.shift[1]!;
+    this.yaw = floats[f + Body.yaw]! + this.turn;
+    this.toModel(this.meetAt, this.meet);
+    this.toModel(this.ballAt, this.ball);
+    this.far = Math.hypot(this.ball[0]!, this.ball[2]!);
+
+    const { gait } = this;
+    if (this.fresh) gait.reset(this.x, this.z, this.yaw, this.vx, this.vz, (this.seed * 0.37) % 1);
+
+    pose.set(this.rest);
+    this.ownFeet = false;
+    this.hop = 0;
+    this.attention = 1;
+    this.gazes = 0;
+    this.holds = 0;
+    this.carry[3] = 0;
+    this.hands.fill(0);
+    this.brow.fill(0);
+    Object.assign(this.tip, NO_TIP);
+    this.mood[0] = clamp(gait.sprint * 0.7 + this.tired * 0.4);
+    this.mood[1] = this.mood[2] = this.mood[3] = 0;
+
+    gait.guard += (this.stance() - gait.guard) * (1 - Math.exp(-7 * dt));
+    this.kick.steps();
+    gait.update(dt, this.x, this.z, this.yaw, this.vx, this.vz, floats[f + Body.push]!, floats[f + Body.push + 2]!);
+    this.arms();
+    idle(this);
+    this.kick.write();
+    MOVES[act]?.(this);
+    const lift = this.lift + this.hop;
+    if (!this.ownFeet) gait.write(pose, lift);
+    this.kick.guide();
+
+    this.breathe(dt);
+    this.see(dt);
+    this.spring(dt);
+    const t = this.tip;
+    this.ride();
+    tip(pose, t.y * this.k, t.z * this.k, t.pitch, t.roll, t.yaw);
+
+    if (this.fresh) this.fade = 0;
+    else if (begins || this.footed !== this.ownFeet) {
+      for (let n = 0; n < POSE; n++) this.offset[n] = this.before[n]! - pose[n]!;
+      // Angles take the short way.
+      for (const o of ANGLES) this.offset[o] = wrap(this.offset[o]!);
+      const until = this.meetIn > 0.02 && this.meetIn < 5 ? this.meetIn * 0.85 : 1;
+      this.fade = this.fadeFor = Math.min(FADES[act] ?? 0.22, Math.max(until, 0.05));
+    }
+    if (this.fade > 0) {
+      const e = ramp(0, 1, this.fade / this.fadeFor);
+      // The gait's own feet never jump, so they need no fade; it would make them slide.
+      const n = !this.ownFeet && !this.footed ? P.foot : POSE;
+      for (let o = 0; o < n; o++) pose[o]! += this.offset[o]! * e;
+      this.fade = Math.max(0, this.fade - dt);
+    }
+    this.before.set(pose);
+    this.footed = this.ownFeet;
+
+    for (let h = 0; h < 2; h++) {
+      const e = this.hands[h * 4 + 3]!;
+      const o = P.hand + h * HAND;
+      for (let c = 0; c < 3; c++) pose[o + c] = mix(pose[o + c]!, this.hands[h * 4 + c]!, e);
+    }
+    this.standOn();
+    const { root, rig, brow } = this;
+    root[0] = this.x;
+    root[1] = lift;
+    root[2] = this.z;
+    apply(rig, pose, root, this.yaw);
+    if (brow[3]! > 0) {
+      // Where the forehead is and where it should be: the body follows.
+      rotate(v, 0, rig.world, HEAD * 4, BROW[0], BROW[1] * this.k, BROW[2] * this.k);
+      for (let c = 0; c < 3; c++) v[c]! += rig.at[HEAD * 3 + c]!;
+      this.toModel(v, u);
+      const by = brow[3]!;
+      for (const o of [P.hips, P.hand, P.hand + HAND] as const)
+        for (let c = 0; c < 3; c++) pose[o + c]! += (brow[c]! - u[c]! + (c === 1 ? lift : 0)) * by;
+      apply(rig, pose, root, this.yaw);
+    }
+    if (this.ownFeet) this.leaveFeet(lift);
+    if (this.carry[3]! > 0) {
+      // Between the palms.
+      for (let c = 0; c < 3; c++)
+        this.carry[c] = (rig.at[PALMS[0]! * 3 + c]! + rig.at[PALMS[1]! * 3 + c]!) / 2;
+    }
+    this.cloth.update(dt, this.fresh, this.vx, this.vz);
+    this.fresh = false;
+  }
+
+  toModel(from: ArrayLike<number>, out: Float32Array): void {
+    const s = Math.sin(this.yaw);
+    const c = Math.cos(this.yaw);
+    const dx = from[0]! - this.x;
+    const dz = from[2]! - this.z;
+    out[0] = c * dx - s * dz;
+    out[1] = from[1]!;
+    out[2] = s * dx + c * dz;
+  }
+
+  /** The body goes back to where the sim has it, as fast as steps can carry it. */
+  private settleShift(dt: number): void {
+    const back = Math.exp(-4.2 * dt);
+    this.shift[0]! *= back;
+    this.shift[1]! *= back;
+    this.turn *= Math.exp(-6 * dt);
+  }
+
+  /** How low and wide they stand: keepers before a shot, defenders against somebody with the ball. */
+  private stance(): number {
+    if (this.act !== Act.move || this.phase !== 1) return 0;
+    const near = ramp(26, 12, this.far);
+    if (this.keeper) return 0.95 * near * ramp(4, 2, this.speed);
+    return this.owner ? 0 : 0.55 * ramp(5.5, 2.5, this.far) * ramp(4.5, 2.5, this.speed);
+  }
+
+  private arms(): void {
+    const { pose, gait, k, time, habit } = this;
+    const { run, sprint, speed, guard } = gait;
+    const walk = ramp(0.2, 1.2, speed) * (1 - run);
+    const still = 1 - ramp(0.1, 0.8, speed);
+    const side = ramp(0.4, 1.2, Math.abs(gait.aside) / (Math.abs(gait.ahead) + 0.5)) * run;
+    for (let i = 0; i < 2; i++) {
+      const s = gait.arm(i) * clamp(gait.ahead / 2, -0.7, 1);
+      const hang = 0.05 + 0.03 * noise(time * 0.23, 11 + i, 4) * still;
+      const reach = mix(0.62, 0.95, sprint);
+      const a = mix(hang + s * 0.4 * walk, -0.3 + s * reach, run);
+      const bend = mix(0.22 + 0.14 * walk * (1 + s), 1.5 + mix(0.22, 0.42, sprint) * s, run);
+      const out = 0.12 + 0.06 * habit[3]! + 0.12 * run * (1 - sprint) + 0.35 * side + 0.5 * guard;
+      swingArm(pose, k, i, 1, a + 0.35 * guard, bend + 0.7 * guard * (1 - run), out, mix(0.45, 0.95, run));
+      const o = P.hand + i * HAND;
+      pose[o + Hand.twist] = mix(0.35, 0.15, run);
+    }
+    // Arms balance a body that leans.
+    const lean = clamp(gait.leanAside / 9, -1, 1) * ramp(1, 4, speed);
+    const outer = lean > 0 ? 0 : 1;
+    const o = P.hand + outer * HAND;
+    pose[o]! += (outer ? 1 : -1) * Math.abs(lean) * 0.16 * k;
+    pose[o + 1]! += Math.abs(lean) * 0.12 * k;
+  }
+
+  private breathe(dt: number): void {
+    const { pose, tired, k } = this;
+    const hard = clamp(0.25 * this.gait.run + tired * 1.3);
+    this.pant += dt * mix(1.5, 6.2, hard);
+    const b = Math.sin(this.pant);
+    const deep = mix(0.35, 1.5, hard);
+    pose[P.spine]! += 0.013 * b * deep;
+    pose[P.jaw]! += 0.1 * ramp(0.3, 0.9, hard) * (0.7 + 0.3 * b);
+    for (const o of [P.hand, P.hand + HAND] as const) pose[o + 1]! += 0.005 * b * deep * k;
+    pose[P.spine]! -= 0.12 * ramp(0.4, 0.9, tired);
+  }
+
+  /** Eyes jump to what they look at, the head follows, the chest takes its part. */
+  private see(dt: number): void {
+    const { pose, time } = this;
+    const g = this.gazes;
+    const tx = mix(this.ball[0]!, this.gaze[0]!, g);
+    const ty = mix(this.ball[1]! - 1.58 * this.k, this.gaze[1]! - 1.58 * this.k, g);
+    const tz = mix(this.ball[2]!, this.gaze[2]!, g);
+    let yaw = Math.atan2(-tx, -tz);
+    let up = Math.atan2(ty, Math.max(Math.hypot(tx, tz), 0.35));
+    this.nextGlance -= dt;
+    if (this.nextGlance < 0) {
+      this.nextGlance = 0.8 + 3.4 * Math.abs(noise(time * 5.3, 3, this.seed));
+      this.glance = Math.max(0, noise(time * 7.1, 4, this.seed)) * (this.far > 12 ? 1.6 : 0.35);
+    }
+    // From time to time they look round at the others, and nobody looks over the shoulder for long while sprinting.
+    let care = this.attention * (1 - 0.6 * this.gait.sprint * ramp(1, 1.9, Math.abs(yaw)));
+    if (g < 0.5) care *= 1 - clamp(this.glance);
+    if (Math.abs(yaw) > 2.3) care *= 0.25;
+    yaw = clamp(yaw, -1.5, 1.5) * care;
+    up = clamp(up, -0.85, 0.75) * Math.max(care, 0.2);
+    const quick = 1 - Math.exp(-9 * dt);
+    const chase = this.fresh ? 1 : quick;
+    this.look += (yaw - this.look) * chase;
+    this.lookUp += (up - this.lookUp) * chase;
+    const jump = this.fresh ? 1 : 1 - Math.exp(-30 * dt);
+    this.eye += (clamp(yaw - this.look, -0.55, 0.55) - this.eye) * jump;
+    this.eyeUp += (clamp(up - this.lookUp, -0.4, 0.35) - this.eyeUp) * jump;
+    const chest = 0.22 * this.attention * (1 - this.gait.sprint * 0.6);
+    pose[P.spine + 1]! += this.look * chest;
+    pose[P.head + 1]! += this.look * 0.92;
+    pose[P.head]! += this.lookUp * 0.85;
+    pose[P.head + 2]! += -0.08 * this.look + 0.025 * noise(time * 0.3, 6, this.seed);
+    // The head stays level when the trunk bends.
+    pose[P.eyes] = this.eye;
+    pose[P.eyes + 1] = this.eyeUp + this.lookUp * 0.15;
+    this.blink -= dt;
+    if (this.blink < 0) this.blink = 1.6 + 4.5 * Math.abs(noise(time * 4.1, 8, this.seed));
+    pose[P.lids] = Math.max(pose[P.lids]!, 0.1, ramp(0.14, 0.07, this.blink) * ramp(0, 0.05, this.blink));
+  }
+
+  /** Weight: hips' turn and chest swing after what they are asked for, and a little over. */
+  private spring(dt: number): void {
+    const { pose, bend, bendSpeed } = this;
+    const n = Math.max(1, Math.ceil(dt / 0.012));
+    const h = Math.min(dt, 0.1) / n;
+    for (let i = 0; i < 6; i++) {
+      const to = pose[P.tilt + i]!;
+      if (this.fresh) {
+        bend[i] = to;
+        bendSpeed[i] = 0;
+        continue;
+      }
+      const stiff = i < 3 ? 1100 : 620;
+      const damp = 2 * Math.sqrt(stiff) * 0.78;
+      for (let s = 0; s < n; s++) {
+        bendSpeed[i]! += (stiff * (to - bend[i]!) - damp * bendSpeed[i]!) * h;
+        bend[i]! += bendSpeed[i]! * h;
+      }
+      pose[P.tilt + i] = bend[i]!;
+    }
+  }
+
+  /** Arms written for an upright body go where the bent trunk takes the shoulders. */
+  private ride(): void {
+    const { pose, rig, k } = this;
+    const { rest } = rig;
+    euler(q, 0, pose[P.tilt]!, pose[P.tilt + 1]!, pose[P.tilt + 2]!);
+    const s = P.spine;
+    v[0] = pose[P.hips]!;
+    v[1] = pose[P.hips + 1]!;
+    v[2] = pose[P.hips + 2]!;
+    const go = (from: number, to: number): void => {
+      const [a, b] = [from * 3, to * 3];
+      rotate(u, 0, q, 0, rest[b]! - rest[a]!, rest[b + 1]! - rest[a + 1]!, rest[b + 2]! - rest[a + 2]!);
+      for (let c = 0; c < 3; c++) v[c]! += u[c]!;
+    };
+    go(HIPS, SPINE);
+    euler(q, 4, pose[s]! * 0.5, pose[s + 1]! * 0.45, pose[s + 2]! * 0.5);
+    multiply(q, 0, q, 0, q, 4);
+    go(SPINE, CHEST);
+    euler(q, 4, pose[s]! * 0.5, pose[s + 1]! * 0.55, pose[s + 2]! * 0.5);
+    multiply(q, 0, q, 0, q, 4);
+    for (let i = 0; i < 2; i++) {
+      const o = P.hand + i * HAND;
+      rotate(u, 0, q, 0, pose[o]!, pose[o + 1]! - rest[CHEST * 3 + 1]!, pose[o + 2]! - rest[CHEST * 3 + 2]!);
+      for (let c = 0; c < 3; c++) pose[o + c] = v[c]! + u[c]!;
+      rotate(pose, o + Hand.elbow, q, 0, pose[o + 3]!, pose[o + 4]!, pose[o + 5]!);
+    }
+    // Nobody's hands go through the thighs.
+    void k;
+  }
+
+  /** Lowers and moves the hips until every foot that must be somewhere can be there. */
+  private standOn(): void {
+    const { pose, rig, k, gait } = this;
+    const leg = 0.779 * k;
+    euler(q, 0, pose[P.tilt]!, pose[P.tilt + 1]!, pose[P.tilt + 2]!);
+    for (let n = 0; n < 3; n++)
+      for (let i = 0; i < 2; i++) {
+        const o = P.foot + i * FOOT;
+        const free = !this.ownFeet && gait.feet[i]!.is === Is.flies && !this.kick.guides(i);
+        const t = THIGHS[i]! * 3;
+        rotate(u, 0, q, 0, rig.rest[t]!, rig.rest[t + 1]! - rig.rest[HIPS * 3 + 1]!, rig.rest[t + 2]!);
+        const dx = pose[o]! - pose[P.hips]! - u[0]!;
+        const dy = pose[o + 1]! - pose[P.hips + 1]! - u[1]!;
+        const dz = pose[o + 2]! - pose[P.hips + 2]! - u[2]!;
+        const far = Math.hypot(dx, dy, dz);
+        const over = far - leg;
+        if (over <= 0) continue;
+        if (free) {
+          // In the air a leg is simply not longer than it is.
+          const by = over / far;
+          pose[o]! -= dx * by;
+          pose[o + 1]! -= dy * by;
+          pose[o + 2]! -= dz * by;
+          continue;
+        }
+        const by = over / far;
+        pose[P.hips]! += dx * by;
+        pose[P.hips + 1]! += dy * by;
+        pose[P.hips + 2]! += dz * by;
+        for (const h of [P.hand, P.hand + HAND] as const)
+          for (let c = 0; c < 3; c++)
+            pose[h + c]! += (c === 0 ? dx : c === 1 ? dy : dz) * by * (1 - this.hands[(h === P.hand ? 0 : 4) + 3]!);
+      }
+  }
+
+  /** The gait takes the feet over from where a move has left them. */
+  private leaveFeet(lift: number): void {
+    const s = Math.sin(this.yaw);
+    const c = Math.cos(this.yaw);
+    for (let i = 0; i < 2; i++) {
+      const o = P.foot + i * FOOT;
+      const { pose } = this;
+      const x = pose[o]!;
+      const z = pose[o + 2]!;
+      this.gait.hold(
+        i,
+        this.x + c * x + s * z,
+        pose[o + 1]! + lift,
+        this.z - s * x + c * z,
+        this.yaw + pose[o + Foot.yaw]!,
+        pose[o + Foot.pitch]!,
+        pose[o + Foot.toe]!,
+      );
+    }
+  }
+}
+
+const NO_TIP = { pitch: 0, roll: 0, yaw: 0, y: 0, z: 0 };
+const PALMS = [bone("middle1L"), bone("middle1R")];
+const ANGLES = [P.tilt, P.head, P.foot + 3, P.foot + FOOT + 3].flatMap((o) => [o, o + 1, o + 2]);
+const q = new Float32Array(8);
+const v = new Float32Array(3);
+const u = new Float32Array(3);
+void PLAYER_FLOATS;
