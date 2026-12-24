@@ -103,7 +103,10 @@ const KEY = "floodlight.settings";
 export function merge<T>(into: T, saved: unknown): T {
   if (typeof into !== "object" || into === null)
     return typeof saved === typeof into ? (saved as T) : into;
-  const from = (typeof saved === "object" && saved !== null ? saved : {}) as Record<string, unknown>;
+  const from = (typeof saved === "object" && saved !== null ? saved : {}) as Record<
+    string,
+    unknown
+  >;
   return Object.fromEntries(
     Object.entries(into).map(([k, v]) => [k, merge(v, from[k])]),
   ) as unknown as T;

@@ -20,7 +20,12 @@ export function kickOff(sim: Sim, params: URLSearchParams): void {
   const { home, away, minutes, skill, pads, ends, drill, help, sky } = fixtureOf(params);
   const grass = sky === "rain" ? Grass.wet : sky === "snow" ? Grass.snow : Grass.dry;
   openBoard(sim).teams(sheetOf(home), sheetOf(away));
-  sim.solo(0, 1, options(minutes, skill, ...pads, ends, drill, grass, help), Number(params.get("seed") ?? Date.now()));
+  sim.solo(
+    0,
+    1,
+    options(minutes, skill, ...pads, ends, drill, grass, help),
+    Number(params.get("seed") ?? Date.now()),
+  );
 }
 
 export async function create(
