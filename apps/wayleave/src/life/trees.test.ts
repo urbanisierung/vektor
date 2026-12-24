@@ -84,6 +84,9 @@ describe("trees", () => {
   });
 
   it("keeps the shapes cheap and on the ground", () => {
+    for (const make of [broadTree, ovalTree, birchTree]) {
+      expect(make(1, true).indices.length / 3).toBeLessThanOrEqual(900);
+    }
     const most: [ReturnType<typeof broadTree>, number][] = [
       [broadTree(1), 560],
       [ovalTree(1), 560],
