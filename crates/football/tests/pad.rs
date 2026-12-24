@@ -371,6 +371,6 @@ fn one_press_makes_one_trick_and_a_pass_can_follow() {
     assert_eq!(begun, 1);
     m.step(0, 100, TRICK);
     m.hold(100, 0, PASS, 3);
-    m.hold(100, 0, 0, 45);
+    m.hold(100, 0, 0, 60);
     assert_eq!(m.w.counts[0][football::count::PASSES], 1);
 }

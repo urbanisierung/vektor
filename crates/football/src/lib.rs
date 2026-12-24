@@ -238,7 +238,9 @@ impl World {
                 ..
             } = self;
             let p = &mut players[i];
-            if self.phase == Phase::Play && (!held || p.holds()) {
+            // Nobody kicks the ball away from a mate.
+            let mate = !has && self.owner.is_some_and(|o| usize::from(o) / 11 == i / 11);
+            if self.phase == Phase::Play && (!held || p.holds()) && !mate {
                 touch::begin(p, want.make, ball, skills, dice);
             }
             let mut want = *want;
@@ -270,6 +272,10 @@ impl World {
     fn touches(&mut self, setup: &Setup, wants: &[Want; PLAYERS]) {
         self.kicked = self.kicked.saturating_add(1);
         let held = self.players.iter().any(Player::holds);
+        if held {
+            // Nobody waits for a ball in somebody's hands.
+            self.surprise(PLAYERS, false);
+        }
         let skills = |p: &Player, i: usize| &setup.teams[i / 11].squad[usize::from(p.shirt)];
         // Nobody is always first.
         for k in 0..PLAYERS {
@@ -315,7 +321,9 @@ impl World {
                     };
                     touch::block(p, high, ball, dice)
                 };
-                if blocked.is_none() && !held {
+                let mate = !own && self.owner.is_some_and(|o| usize::from(o) / 11 == i / 11);
+                // Nobody takes the ball off a mate.
+                if blocked.is_none() && !held && !mate {
                     touch::plan(p, &wants[i], ball, mine, foe.as_ref(), own, sudden);
                 }
                 blocked.map(Touch::Blocked)
