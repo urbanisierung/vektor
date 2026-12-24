@@ -801,11 +801,7 @@ impl City {
         if b.built >= 1.0 {
             self.unwired(&b);
         }
-        let bed = if b.item > 0 {
-            self.bed(&mut b)
-        } else {
-            Change::default()
-        };
+        let bed = self.bed(&mut b);
         let copy = b.clone();
         let id = self.state.buildings.add(b);
         self.occupy(&copy);
@@ -869,22 +865,29 @@ impl City {
         }
         (open, closed.len() as u32)
     }
-    /// What the player places stands level, as high as the pavement before its door.
+    /// What the player places stands level, as high as the pavement before its door. Everything ends at the water with a quay.
     fn bed(&self, b: &mut Building) -> Change {
         let (wide, deep) = (f32::from(b.wide) * PLOT, f32::from(b.deep) * PLOT);
         let front = b.at - b.back * (deep / 2.0);
-        b.y = self.land.height(front.x, front.z);
+        if b.item > 0 {
+            b.y = self.land.height(front.x, front.z);
+        }
         let (along, long, short) = if wide > deep {
             (b.back.right(), wide, deep)
         } else {
             (b.back, deep, wide)
         };
         let half = along * (long / 2.0);
-        self.land.grade(
-            &[(b.at - half, b.y), (b.at + half, b.y)],
-            short / 2.0,
-            |p| self.fixed(p),
-        )
+        let (from, to) = (b.at - half, b.at + half);
+        let mut change = if b.item > 0 {
+            self.land
+                .grade(&[(from, b.y), (to, b.y)], short / 2.0, |p| self.fixed(p))
+        } else {
+            Change::default()
+        };
+        self.land
+            .quay(&mut change, from, to, short / 2.0, |p| self.fixed(p));
+        change
     }
     /// Lays the plots anew around roads that changed. Buildings there find their road again.
     pub(crate) fn relay(&mut self, changed: (V2, V2)) {

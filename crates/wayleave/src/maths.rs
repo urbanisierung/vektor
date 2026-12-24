@@ -110,6 +110,55 @@ pub fn noise(x: f32, z: f32, seed: u32) -> f32 {
     let b = hash(i, j + 1, seed) * (1.0 - u) + hash(i + 1, j + 1, seed) * u;
     a * (1.0 - v) + b * v
 }
+/// `noise` for all places of a grid, row by row: many times faster than asking for each.
+pub struct Weave {
+    size: f32,
+    seed: u32,
+    /// Per column of the grid: which of `line` lies before it, and how far on it is, eased.
+    at: Vec<(u32, f32)>,
+    first: i32,
+    /// The noise in this row wherever it is not smoothed along x.
+    line: Vec<f32>,
+}
+impl Weave {
+    /// Columns lie at `from + i * step`.
+    pub fn new(size: f32, seed: u32, from: f32, step: f32, columns: usize) -> Self {
+        let first = libm::floorf(from / size) as i32;
+        let at: Vec<(u32, f32)> = (0..columns)
+            .map(|i| {
+                let x = (from + i as f32 * step) / size;
+                let k = libm::floorf(x);
+                (((k as i32) - first) as u32, ease(x - k))
+            })
+            .collect();
+        let long = at.last().map_or(0, |a| a.0 as usize) + 2;
+        Self {
+            size,
+            seed,
+            at,
+            first,
+            line: vec![0.0; long],
+        }
+    }
+    pub fn row(&mut self, z: f32) {
+        let z = z / self.size;
+        let j = libm::floorf(z);
+        let v = ease(z - j);
+        for (k, out) in self.line.iter_mut().enumerate() {
+            let of = |j: i32| hash(self.first + k as i32, j, self.seed);
+            *out = of(j as i32) * (1.0 - v) + of(j as i32 + 1) * v;
+        }
+    }
+    #[inline]
+    pub fn at(&self, i: usize) -> f32 {
+        let (k, u) = self.at[i];
+        let k = k as usize;
+        self.line[k] * (1.0 - u) + self.line[k + 1] * u
+    }
+}
+fn ease(t: f32) -> f32 {
+    t * t * (3.0 - 2.0 * t)
+}
 /// Several sizes of noise at once, 0..1.
 pub fn rough(x: f32, z: f32, seed: u32) -> f32 {
     let mut sum = 0.0;
