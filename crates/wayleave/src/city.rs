@@ -5,6 +5,7 @@ use crate::buildings::{
 use crate::command::{Command, Fault, How};
 use crate::economy::{BUDGETS, Economy, LOANS, Loan, MOST_LOANS};
 use crate::fields::{Air, Fields};
+use crate::fleet::Fleet;
 use crate::growth;
 use crate::junctions::{Circle, Rule as Priority};
 use crate::land::{Change, Land};
@@ -48,6 +49,7 @@ pub struct State {
     pub undo: Undo,
     pub traffic: Traffic,
     pub transit: Transit,
+    pub fleet: Fleet,
     pub services: Services,
     pub fields: Fields,
     pub policies: Policies,
@@ -144,6 +146,7 @@ impl City {
                 undo: Undo::default(),
                 traffic: Traffic::default(),
                 transit: Transit::default(),
+                fleet: Fleet::default(),
                 services: Services::default(),
                 fields: Fields::default(),
                 policies: Policies::default(),
@@ -956,6 +959,8 @@ impl City {
             roads,
             traffic,
             transit,
+            fleet,
+            buildings,
             ..
         } = &mut self.state;
         traffic.sync(roads, fresh);
@@ -964,6 +969,9 @@ impl City {
         }
         transit.sync(roads, traffic, fresh);
         traffic.weigh();
+        if !fresh {
+            fleet.sync(roads, buildings, traffic);
+        }
     }
 
     /// One step of the page.
@@ -986,6 +994,7 @@ impl City {
         if tick.is_multiple_of(DAY) {
             self.tally();
             scenario::day(self);
+            self.state.fleet.snow = self.today().snow > 0.0;
         }
         self.visit(tick);
         self.sprout();
@@ -994,9 +1003,15 @@ impl City {
             buildings,
             traffic,
             transit,
+            fleet,
+            tick,
             ..
         } = &mut self.state;
         traffic.step(roads, buildings, transit);
+        fleet.step(roads, buildings, traffic, transit);
+        if tick.is_multiple_of(DAY) {
+            fleet.day(roads, buildings, traffic);
+        }
     }
 
     /// What this day is like.

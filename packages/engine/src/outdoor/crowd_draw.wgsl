@@ -92,7 +92,9 @@ fn vs_lamp(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance
   let away = g.camera - i.at;
   let far = length(away);
   let pixel = far * 2.0 / (g.proj[1][1] * g.resolution.y);
-  let size = max(0.3, 0.75 * pixel);
+  // Above 1 it is a brake lamp: small, and lit by day.
+  let brake = i.data.w > 1.5;
+  let size = max(select(0.3, 0.13, brake), 0.75 * pixel);
   let right = vec3f(g.view[0].x, g.view[1].x, g.view[2].x);
   let up = vec3f(g.view[0].y, g.view[1].y, g.view[2].y);
   // Towards the eye, clear of the car's own body.
@@ -102,7 +104,7 @@ fn vs_lamp(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance
   out.clip = g.view_proj * vec4f(world, 1.0);
   out.world = world;
   out.normal = away / max(far, 1e-3);
-  out.object = vec3f(v.position.xy, pow(0.3 / size, 0.8) * i.data.w);
+  out.object = vec3f(v.position.xy, select(pow(0.3 / size, 0.8) * i.data.w, -(i.data.w - 2.0) * pow(0.13 / size, 0.8), brake));
   out.colour = linear(i.colour);
   out.look = 0u;
   out.kind = LAMP;
@@ -112,8 +114,9 @@ fn vs_lamp(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance
 }
 
 fn lamps_on() -> f32 {
-  // At night the light above is the moon's: lamps burn under it.
-  return max(1.0 - smoothstep(-0.02, 0.12, day.sun_direction.y * day.sun_on), day.night);
+  // At night the light above is the moon's: lamps burn under it, and when whoever has the crowd says so.
+  let dark = max(1.0 - smoothstep(-0.02, 0.12, day.sun_direction.y * day.sun_on), day.night);
+  return max(dark, g.lamps);
 }
 fn noise3(p: vec3f) -> f32 {
   return noise(p.xz + p.y * vec2f(0.71, 1.37));
@@ -126,7 +129,7 @@ fn surface(in: Varying) -> Surface {
   let metal = f32((in.look >> 8u) & 0xffu) / 255.0;
   var occlusion = 1.0;
   if in.kind == LAMP {
-    material.emissive = base * 5.0 * in.object.z * lamps_on();
+    material.emissive = base * 5.0 * select(in.object.z * lamps_on(), -in.object.z * mix(5.0, 1.0, lamps_on()), in.object.z < 0.0);
     base = vec3f(0.0);
   } else if in.kind == LEAF {
     let clump = noise3(in.object * 1.6);

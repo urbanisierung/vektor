@@ -32,6 +32,12 @@ export const VIEWS: Record<string, Pose> = {
   meadow: { eye: [120, 72, 820], at: [620, 0, 330] },
   river: { eye: [-300, 212, 1300], at: [620, 0, 200] },
   land: { eye: [-1500, 812, 2300], at: [250, 0, 100] },
+  // Traffic: along the main street, at its kerb, and a crossing from above.
+  cars: { eye: [-1272, 27, -193], at: [-1180, 16, -201] },
+  kerb: { eye: [-1286, 19.5, -188], at: [-1310, 17, -200] },
+  crossing: { eye: [-1235, 52, -165], at: [-1262, 16, -200] },
+  above: { eye: [-1390, 150, 20], at: [-1240, 16, -190] },
+  bridge: { eye: [150, 48, -370], at: [300, 14, -432] },
   plan: { eye: [-1200, 900, 300], at: [-1200, 0, -200] },
 };
 

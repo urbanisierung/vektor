@@ -12,6 +12,7 @@ import { createCamera } from "./view/camera";
 import { loadSurfaces } from "./surfaces";
 import { createPhoto } from "./view/photo";
 import { createSky } from "./view/sky";
+import { createTraffic } from "./traffic";
 
 export interface Setup {
   engine: Engine;
@@ -35,7 +36,8 @@ export async function create(setup: Setup): Promise<GameParts> {
   const town = createTown(setup);
   const civic = createCivic(setup, sky);
   const life = createLife(setup, sky, town);
-  const parts: Part[] = [sky, camera, land, town, civic, life];
+  const traffic = createTraffic(setup, sky, town);
+  const parts: Part[] = [sky, camera, land, town, civic, life, traffic];
   const staged = still && params.has("hold") ? createHands(setup, camera) : null;
   if (staged) {
     staged.model = civic.ghost;
@@ -56,6 +58,7 @@ export async function create(setup: Setup): Promise<GameParts> {
       await town.settle();
       await civic.settle();
       await life.settle();
+      await traffic.settle();
       if (staged) stage(staged, params);
     },
     update({ dt, time }) {

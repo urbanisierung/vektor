@@ -87,6 +87,69 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
       x += (w + 1) * PLOT;
     }
   },
+  /** The first town, rich, with buses, trams and those who come when something happens. */
+  moving(city) {
+    city.act({ do: "begin", scenario: 0, map: 1, rich: true });
+    TOWNS.first!(city);
+    for (let x = -1480; x < -860; x += 45) city.act({ do: "upgrade", kind: 5, at: [x, -200] });
+    const place = (name: (typeof ITEMS)[number], at: Point) => {
+      const fault = city.act({ do: "place", item: ITEMS.indexOf(name), at });
+      if (fault) console.warn(`${name}: fault ${fault}`);
+    };
+    /** Where there is room: along the streets, from the south-west. */
+    const fit = (name: (typeof ITEMS)[number]) => {
+      for (let z = 60; z > -470; z -= 15)
+        for (let x = -1500; x < -850; x += 15)
+          if (!city.act({ do: "place", item: ITEMS.indexOf(name), at: [x, z] })) return;
+      console.warn(`no room for ${name}`);
+    };
+    place("police-station", [-1310, -385]);
+    for (const name of [
+      "gas-plant",
+      "sewage-works",
+      "water-tower",
+      "water-tower",
+      "recycling-yard",
+      "primary-school",
+      "fire-house",
+      "clinic",
+      "small-park",
+    ] as const)
+      fit(name);
+    const stops = (points: readonly Point[], kind: number, vehicles: number) => {
+      const fault = city.act({ do: "line", kind, vehicles, fare: 1, stops: points });
+      if (fault) console.warn(`line: fault ${fault}`);
+    };
+    stops(
+      [
+        [-1400, -200],
+        [-1300, -200],
+        [-1130, -200],
+        [-950, -200],
+      ],
+      1,
+      3,
+    );
+    stops(
+      [
+        [-1440, -330],
+        [-1300, -440],
+        [-1100, -450],
+        [-900, -330],
+        [-900, -100],
+        [-1100, 50],
+        [-1300, 45],
+        [-1440, -100],
+        [-1440, -330],
+      ],
+      0,
+      6,
+    );
+  },
+  /** The town of the second scenario: one bridge, and everybody wants over it. */
+  rush(city) {
+    city.act({ do: "begin", scenario: 2 });
+  },
   /** Bridges, a highway over streets, a roundabout. On map 2. */
   bridges(city) {
     city.act({ do: "begin", scenario: 0, map: 2, rich: true });
