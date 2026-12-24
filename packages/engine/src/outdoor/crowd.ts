@@ -8,6 +8,7 @@ import {
   type CrowdPatch,
   type EngineContext,
   type Frame,
+  type Rgb,
   type Stats,
 } from "../api";
 import brdfShader from "../renderer/brdf.wgsl?raw";
@@ -35,6 +36,17 @@ const GROUP = 64;
 /** planes, eye and time, step and night. */
 const FRAME_FLOATS = 32;
 
+/** Writes the tints of one thing as words; returns how many. */
+function packTints(tints: readonly Rgb[], words: Uint32Array): number {
+  const n = Math.min(tints.length, TINTS);
+  for (let i = 0; i < n; i++) {
+    const [r, g, b] = tints[i]!;
+    words[i] =
+      (Math.round(r * 255) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16)) >>> 0;
+  }
+  return n;
+}
+
 /** The tables as the GPU reads them, see `Thing` and `Lane` in crowd_place.wgsl. */
 export function packCrowd({ shapes, things, lanes }: CrowdDesc) {
   const ranges = new Uint32Array(shapes.length * SHAPE_WORDS);
@@ -56,11 +68,7 @@ export function packCrowd({ shapes, things, lanes }: CrowdDesc) {
       words[3] = lamp.shape;
       floats[7] = lamp.to;
     }
-    words[8] = Math.min(tints.length, TINTS);
-    tints.slice(0, TINTS).forEach(([r, g, b], n) => {
-      words[9 + n] =
-        (Math.round(r * 255) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16)) >>> 0;
-    });
+    words[8] = packTints(tints, words.subarray(9));
   });
   const laneData = new ArrayBuffer(lanes.length * LANE_WORDS * 4);
   lanes.forEach(({ speed, gap, density, stop, things: shares, row }, i) => {
@@ -130,10 +138,13 @@ const attributes = (formats: GPUVertexFormat[], at: number): GPUVertexAttribute[
 };
 export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, stats: Stats) {
   const { device } = ctx;
-  const patches: Patch[] = [];
   const owned: GPUBuffer[] = [];
-  let made: ReturnType<typeof create> | undefined;
-  let night = 0;
+  /** One for each `add`: games may have their trees here and their traffic there. */
+  const crowds: {
+    state: ReturnType<typeof create>;
+    patches: Patch[];
+    night: number;
+  }[] = [];
 
   const upload = (label: string, usage: number, data: BufferSource): GPUBuffer => {
     const buffer = device.createBuffer({
@@ -304,6 +315,7 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
       empty,
       layout,
       shared: [lanes, things, shapes, args, instances],
+      things,
       place: compute("cs_place"),
       clamp: compute("cs_clamp"),
       clampGroup: undefined as GPUBindGroup | undefined,
@@ -330,8 +342,11 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
   const data = new Float32Array(FRAME_FLOATS);
   const desc: GPUComputePassDescriptor = { label: "crowd" };
 
-  const draw = (pass: GPURenderPassEncoder, pipelines: GPURenderPipeline[] | null): void => {
-    const state = made!;
+  const draw = (
+    state: ReturnType<typeof create>,
+    pass: GPURenderPassEncoder,
+    pipelines: GPURenderPipeline[] | null,
+  ): void => {
     for (let i = 0; i < state.meshes.length; i++) {
       const mesh = state.meshes[i]!;
       if (!pipelines && !mesh.shadow) continue;
@@ -356,81 +371,98 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
 
   const drawer: Drawer = {
     cull(frame: Frame, view: MainView) {
-      const state = made!;
       frustumPlanes(planes, 0, view.viewProj);
       data.set(planes);
       data.set(camera.position, 24);
       data[27] = frame.time;
       data[28] = frame.dt;
-      data[29] = night;
-      device.queue.writeBuffer(state.frame, 0, data);
-      device.queue.writeBuffer(state.args, 0, state.reset);
       desc.timestampWrites = frame.timestamps("crowd").timestampWrites;
-      const pass = frame.encoder.beginComputePass(desc);
-      pass.setPipeline(state.place);
-      for (const patch of patches) {
-        const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
-        if (!patch.visible || away(patch.box) > reach || !inside(planes, patch.box)) continue;
-        pass.setBindGroup(0, patch.group);
-        pass.dispatchWorkgroups(Math.ceil(patch.count / GROUP));
+      for (const { state, night } of crowds) {
+        data[29] = night;
+        device.queue.writeBuffer(state.frame, 0, data);
+        device.queue.writeBuffer(state.args, 0, state.reset);
       }
-      if (state.clampGroup) {
-        pass.setPipeline(state.clamp);
-        pass.setBindGroup(0, state.clampGroup);
-        pass.dispatchWorkgroups(1);
+      const pass = frame.encoder.beginComputePass(desc);
+      for (const { state, patches, night } of crowds) {
+        pass.setPipeline(state.place);
+        for (const patch of patches) {
+          const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
+          if (!patch.visible || away(patch.box) > reach || !inside(planes, patch.box)) continue;
+          pass.setBindGroup(0, patch.group);
+          pass.dispatchWorkgroups(Math.ceil(patch.count / GROUP));
+        }
+        if (state.clampGroup) {
+          pass.setPipeline(state.clamp);
+          pass.setBindGroup(0, state.clampGroup);
+          pass.dispatchWorkgroups(1);
+        }
       }
       pass.end();
     },
     prepass(pass) {
-      pass.setBindGroup(1, made!.empty);
-      pass.setBindGroup(2, made!.empty);
-      draw(pass, made!.prepass);
+      for (const { state } of crowds) {
+        pass.setBindGroup(1, state.empty);
+        pass.setBindGroup(2, state.empty);
+        draw(state, pass, state.prepass);
+      }
     },
     opaque(pass) {
-      pass.setBindGroup(1, made!.empty);
-      draw(pass, made!.opaque);
+      for (const { state } of crowds) {
+        pass.setBindGroup(1, state.empty);
+        draw(state, pass, state.opaque);
+      }
     },
     sun: {
       cull(_encoder, view, matrix) {
-        const state = made!;
-        let own = state.views[view];
-        if (!own) {
-          const buffer = device.createBuffer({
-            label: "crowd sun view",
-            size: 48,
-            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-          });
-          const group = device.createBindGroup({
-            layout: state.viewLayout,
-            entries: [{ binding: 0, resource: { buffer } }],
-          });
-          state.views[view] = own = { buffer, group, rows: new Float32Array(12) };
+        for (const { state } of crowds) {
+          let own = state.views[view];
+          if (!own) {
+            const buffer = device.createBuffer({
+              label: "crowd sun view",
+              size: 48,
+              usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+            });
+            const group = device.createBindGroup({
+              layout: state.viewLayout,
+              entries: [{ binding: 0, resource: { buffer } }],
+            });
+            state.views[view] = own = { buffer, group, rows: new Float32Array(12) };
+          }
+          for (let i = 0; i < 12; i++) own.rows[i] = matrix[i]!;
+          device.queue.writeBuffer(own.buffer, 0, own.rows);
         }
-        for (let i = 0; i < 12; i++) own.rows[i] = matrix[i]!;
-        device.queue.writeBuffer(own.buffer, 0, own.rows);
       },
       draw(pass, view) {
-        const own = made!.views[view];
-        if (!own) return;
-        pass.setPipeline(made!.sun);
-        pass.setBindGroup(1, made!.empty);
-        pass.setBindGroup(2, own.group);
-        draw(pass, null);
+        for (const { state } of crowds) {
+          const own = state.views[view];
+          if (!own) continue;
+          pass.setPipeline(state.sun);
+          pass.setBindGroup(1, state.empty);
+          pass.setBindGroup(2, own.group);
+          draw(state, pass, null);
+        }
       },
     },
   };
 
   return {
     add(wanted: CrowdDesc): Crowd {
-      if (made) throw new Error("there is a crowd already");
-      made = create(wanted);
-      scene.drawers.push(drawer);
+      const made = create(wanted);
+      const own = { state: made, patches: [] as Patch[], night: 0 };
+      if (!crowds.length) scene.drawers.push(drawer);
+      crowds.push(own);
+      const { patches } = own;
       return {
         get night() {
-          return night;
+          return own.night;
         },
         set night(value) {
-          night = value;
+          own.night = value;
+        },
+        tint(thing, tints) {
+          const words = new Uint32Array(9);
+          words[0] = packTints(tints, words.subarray(1));
+          device.queue.writeBuffer(made.things, (thing * THING_WORDS + 8) * 4, words);
         },
         add(records, min, max) {
           const count = records.length / CROWD_RECORD_FLOATS;
@@ -441,7 +473,7 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
             reach: reachOf(wanted.things, wanted.lanes, records),
             records: buffer,
             count,
-            group: bind(made!, buffer),
+            group: bind(made, buffer),
             remove() {
               const at = patches.indexOf(patch);
               if (at < 0) return;
@@ -450,10 +482,10 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
             },
           };
           // Any patch's group serves to clamp the counts, and this one's records stay as long as the crowd.
-          if (!made!.clampGroup) {
+          if (!made.clampGroup) {
             const spare = upload("spare", GPUBufferUsage.STORAGE, new Float32Array(8));
             owned.push(spare);
-            made!.clampGroup = bind(made!, spare);
+            made.clampGroup = bind(made, spare);
           }
           patches.push(patch);
           return patch;
@@ -461,10 +493,12 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
       };
     },
     destroy(): void {
-      for (const { records } of patches) records.destroy();
-      patches.length = 0;
+      for (const { state, patches } of crowds) {
+        for (const { records } of patches) records.destroy();
+        for (const { buffer } of state.views) buffer.destroy();
+      }
+      crowds.length = 0;
       for (const buffer of owned) buffer.destroy();
-      for (const { buffer } of made?.views ?? []) buffer.destroy();
     },
   };
 }
