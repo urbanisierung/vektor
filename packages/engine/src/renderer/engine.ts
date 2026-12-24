@@ -5,6 +5,7 @@ import {
   type Frame,
   type Lens,
   type Quality,
+  type Slot,
   SLOTS,
   type Stats,
 } from "../api";
@@ -13,7 +14,9 @@ import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
 import { createClouds } from "../outdoor/clouds";
+import { createBreath } from "../outdoor/breath";
 import { createFall } from "../outdoor/fall";
+import { createNets } from "../outdoor/nets";
 import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
 import { isPhone } from "../phone";
@@ -23,7 +26,7 @@ import { createDaylight } from "./daylight";
 import { createBeams } from "./beams";
 import { createFloodAir } from "./floodair";
 import { createFloodLight, createFloods } from "./floods";
-import { common, createGlobals } from "./globals";
+import { commonFor, createGlobals } from "./globals";
 import { createImpostors } from "./impostor";
 import { createLightGrid } from "./lightgrid";
 import { MIRROR_SCALE } from "./mirror";
@@ -44,6 +47,8 @@ export interface EngineOptions {
   onLost?: (message: string) => void;
 }
 
+/** The first slot whose passes sample the depth they test. */
+const AFTER_OPAQUE: Slot = "composite";
 const LOST = "The graphics device was lost. Reload the page.";
 
 function showMessage(canvas: HTMLCanvasElement, message: string): void {
@@ -94,6 +99,7 @@ export async function createEngine({
     air: null,
   };
   const daylight = createDaylight(device);
+  const common = commonFor(quality.tier === "phone");
   const floodLight = createFloodLight(device, daylight);
   const stadium = (): boolean => floodLight.desc !== null;
   const shadowResources = createShadowResources(device, quality);
@@ -169,6 +175,7 @@ export async function createEngine({
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
   const panes = createPanes(context, stats);
+  const nets = createNets(context, stats);
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
   const [stadiumAir, glare] = createFloodAir(context, floodLight) as [Feature, Feature];
@@ -186,8 +193,10 @@ export async function createEngine({
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context, stadium),
     stadiumAir,
+    nets.feature,
     panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
+    createBreath(context, floodLight),
     createFall(context, camera, floodLight),
     particles.feature,
     glare,
@@ -204,7 +213,7 @@ export async function createEngine({
   const scaled = (pixels: number): number => Math.max(1, Math.round(pixels * quality.renderScale));
   const rebuild = (): void => {
     targets?.destroy();
-    targets = createTargets(device, scaled(canvas.width), scaled(canvas.height), canvas);
+    targets = createTargets(device, scaled(canvas.width), scaled(canvas.height), canvas, quality);
     for (const f of features) f.resize?.(targets);
   };
 
@@ -217,7 +226,7 @@ export async function createEngine({
     beams: beams.beams,
     lens,
     stats,
-    addMesh: scene.addMesh,
+    addMesh: (data) => scene.addMesh(data),
     addMaterial: scene.addMaterial,
     createPicture: scene.createPicture,
     setPicture: scene.setPicture,
@@ -232,7 +241,10 @@ export async function createEngine({
       sight.reset();
       return sight.rooms.set(rooms, portals);
     },
-    setFloods: (desc) => floodLight.set(desc),
+    setFloods(desc) {
+      if (desc) for (const feature of features) feature.prepare?.();
+      return floodLight.set(desc);
+    },
     setTerrain: outdoor.setTerrain,
     setGrass: outdoor.setGrass,
     bend,
@@ -240,7 +252,9 @@ export async function createEngine({
     addCityBlock: outdoor.addCityBlock,
     addStreetTile: outdoor.addStreetTile,
     addPane: panes.add,
+    addNet: nets.add,
     addCrowd: outdoor.addCrowd,
+    addFans: outdoor.addFans,
     setTurf: outdoor.setTurf,
     addFigures: outdoor.addFigures,
     addSkin: outdoor.addSkin,
@@ -284,7 +298,15 @@ export async function createEngine({
       frame.index = index;
       frame.dt = dt;
       frame.time = time;
-      for (const slot of SLOTS) for (const f of features) f.passes[slot]?.(frame);
+      for (const slot of SLOTS) {
+        if (slot === AFTER_OPAQUE && targets.sampledDepth !== targets.depth)
+          encoder.copyTextureToTexture(
+            { texture: targets.depth },
+            { texture: targets.sampledDepth },
+            targets.depth, // as large
+          );
+        for (const f of features) f.passes[slot]?.(frame);
+      }
       daylight.upload();
       timestamps.resolve(encoder);
       device.queue.submit([encoder.finish()]);

@@ -1,6 +1,15 @@
 import type { Stats } from "@vektor/engine";
 import { describe, expect, test } from "vite-plus/test";
-import { createRecorder, flightAt, type Point, poseAt, report, summary } from "./bench";
+import {
+  createRecorder,
+  flightAt,
+  lookAround,
+  phoneReport,
+  type Point,
+  poseAt,
+  report,
+  summary,
+} from "./bench";
 
 const POINTS: readonly Point[] = [
   { name: "Harbour", eye: [0, 100, 0], at: [0, 100, 10] },
@@ -34,6 +43,13 @@ describe("the flight", () => {
       return (eye[0]! - x) / (b - a);
     };
     expect(speed(0, 0.99, 1)).toBeCloseTo(speed(1, 0, 0.01), 0);
+  });
+  test("a leg with its own end goes straight there", () => {
+    const eye = new Float32Array(3);
+    const at = new Float32Array(3);
+    const cut: Point = { ...POINTS[0]!, to: { eye: [0, 50, 4], at: [2, 100, 10] } };
+    poseAt([cut, ...POINTS.slice(1)], 0, 0.5, eye, at);
+    expect([...eye, ...at]).toEqual([0, 75, 2, 1, 100, 10]);
   });
 });
 
@@ -138,4 +154,45 @@ describe("the report", () => {
     expect(text).toContain("The window was in the background for a while: please run it again.");
     expect(text).toContain("chrome://flags/#enable-webgpu-developer-features");
   });
+});
+
+describe("the phone's report", () => {
+  const phone = {
+    ...info,
+    tier: "phone",
+    memory: { now: 201.4e6, peak: 260e6 },
+    features: ["shader-f16", "timestamp-query", "texture-compression-astc"],
+    limits: {
+      maxStorageBufferBindingSize: 2 ** 27,
+      maxBufferSize: 2 ** 28,
+      maxTextureDimension2D: 8192,
+    },
+  };
+
+  test("fits a small screen and has what matters", () => {
+    const text = phoneReport(phone, record().data());
+    for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(46);
+    expect(text).toContain("GPU memory 201 MB, at most 260 MB");
+    expect(text).toMatch(/frame +16\.7 +16\.7 +16\.7/);
+    expect(text).toContain("0.0 % of");
+    expect(text).toMatch(/Harbour +16\.7 +7\.0 +250 +30/);
+    expect(text).toContain("binding 134 MB, buffer 268 MB");
+    expect(text).toContain("timestamp-query");
+  });
+
+  test("without GPU times it says nothing of the GPU's", () => {
+    const text = phoneReport(phone, record(false).data());
+    expect(text).not.toContain("Slowest");
+    expect(text).toMatch(/Harbour +16\.7 +250 +30/);
+  });
+});
+
+test("looks around from where it stands", () => {
+  const [eye, at] = [new Float32Array(3), new Float32Array(3)];
+  const point = { name: "a", eye: [1, 2, 3], at: [1, 2, -7] } as const;
+  lookAround(point, 0.5, eye, at);
+  expect([...at]).toEqual([1, 2, -7]);
+  lookAround(point, 1, eye, at);
+  expect([...eye]).toEqual([1, 2, 3]);
+  expect(at[0]).toBeGreaterThan(3);
 });

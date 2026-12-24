@@ -3,7 +3,8 @@
 // As a tool, from a built app's directory (as shot.mjs):
 //   node ../../packages/shell/phone.mjs out.png "<query>" [phone] [portrait]
 // With `shot=` it waits for the still, without for the menu. DPR=3 draws at that pixel ratio (very slow in
-// software; 1 otherwise). Prints one JSON line and exits 1 on any console error.
+// software; 1 otherwise). DRY=1 draws nothing: a black picture, but the memory is right and takes seconds.
+// TOP=20 lists more of the memory. Prints one JSON line and exits 1 on any console error.
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -87,7 +88,11 @@ const LIMITS = {
 /** Runs in the page before its own scripts, so it can use nothing from this module. */
 // Its helpers have to stand inside it, and `__phone` is what others read.
 /* oxlint-disable unicorn/consistent-function-scoping, eslint/no-underscore-dangle */
-function inPage({ lacking, limits, apple }) {
+function inPage({ lacking, limits, apple, dry }) {
+  // Nothing is drawn, so what the software GPU draws wrong may be on, as on a phone.
+  if (dry)
+    Object.defineProperty(GPUAdapterInfo.prototype, "architecture", { get: () => "common-3" });
+
   if (apple) {
     delete Element.prototype.requestFullscreen;
     delete Element.prototype.webkitRequestFullscreen;
@@ -121,11 +126,15 @@ function inPage({ lacking, limits, apple }) {
     peak: 0,
     /** Pictures asked of the canvas. */
     frames: 0,
+    /** Submits to the queue. */
+    submits: 0,
+    pipelines: 0,
+    late: [],
     byLabel: () =>
       [...labels]
         .filter(([, bytes]) => bytes > 0)
         .toSorted((a, b) => b[1] - a[1])
-        .slice(0, 25),
+        .slice(0, 40),
     get jsHeap() {
       return performance.memory?.usedJSHeapSize ?? 0;
     },
@@ -177,6 +186,12 @@ function inPage({ lacking, limits, apple }) {
     return picture.call(this);
   };
 
+  const { submit } = GPUQueue.prototype;
+  GPUQueue.prototype.submit = function (buffers) {
+    phone.submits++;
+    if (!dry) submit.call(this, buffers);
+  };
+
   const textureBytes = (d) => {
     const s = d.size;
     const [w, h = 1, layers = 1] =
@@ -184,7 +199,7 @@ function inPage({ lacking, limits, apple }) {
     const f = d.format;
     const texel = /^bc[14]|^etc2-rgb8/.test(f)
       ? 0.5
-      : /^bc|^astc|^r8/.test(f)
+      : /^bc|^astc|^etc2|^eac|^r8/.test(f)
         ? 1
         : /^rg8|^r16|depth16/.test(f)
           ? 2
@@ -220,17 +235,26 @@ function inPage({ lacking, limits, apple }) {
       return made;
     };
   }
+  // A pipeline made while the page draws can stop it for a moment; the async ones do not.
+  for (const name of ["createRenderPipeline", "createComputePipeline"]) {
+    const create = GPUDevice.prototype[name];
+    GPUDevice.prototype[name] = function (d) {
+      phone.pipelines++;
+      if (phone.frames > 0) phone.late.push(d.label || d.compute?.entryPoint || "(unlabelled)");
+      return create.call(this, d);
+    };
+  }
 }
 
 /* oxlint-enable unicorn/consistent-function-scoping, eslint/no-underscore-dangle */
 
 /**
  * A new page that is a phone. `dpr` is 1 unless given, as software drawing is slow; the phone's own is in
- * `PHONES`. Features named in `features` are not taken away. Closing `page.context()` closes it.
+ * `PHONES`. Features named in `features` are not taken away. `dry`: the GPU gets no work. Closing `page.context()` closes it.
  */
 export async function phonePage(
   browser,
-  { phone = "iphone-18-pro", landscape = true, dpr = 1, features = [] } = {},
+  { phone = "iphone-18-pro", landscape = true, dpr = 1, features = [], dry = false } = {},
 ) {
   const { userAgent } = phoneNamed(phone);
   const viewport = viewportOf(phone, landscape);
@@ -246,6 +270,7 @@ export async function phonePage(
     lacking: LACKING.filter((f) => !features.includes(f)),
     limits: LIMITS,
     apple: userAgent === ios,
+    dry,
   });
   return context.newPage();
 }
@@ -296,6 +321,7 @@ async function main([out = "phone.png", query = "", name = "iphone-18-pro", upri
       phone: name,
       landscape,
       dpr: Number(process.env.DPR ?? 1),
+      dry: process.env.DRY === "1",
     });
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("console", (m) => {
@@ -329,34 +355,44 @@ async function main([out = "phone.png", query = "", name = "iphone-18-pro", upri
           .catch((e) => errors.push(String(e)));
       await save(i === 0 ? out : out.replace(/(\.\w+)$/, `-${view}$1`));
     }
-    const seen = await page.evaluate((width) => {
-      // oxlint-disable-next-line unicorn/consistent-function-scoping
-      const mb = (bytes) => Math.round(bytes / 1e5) / 10;
-      const fatal = document.querySelector("#fatal:not([hidden])");
-      const small = [...document.querySelectorAll("#hud button, #hud [role=button]")]
-        .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-        .map((e) => [e, e.getBoundingClientRect()])
-        .filter(([, r]) => r.width > 0 && (r.width < 44 || r.height < 44))
-        .map(
-          ([e, r]) =>
-            `${e.textContent.trim() || e.ariaLabel || e.className} ${Math.round(r.width)}x${Math.round(r.height)}`,
-        );
-      // oxlint-disable-next-line eslint/no-underscore-dangle
-      const p = window.__phone;
-      return {
-        fatal: fatal?.textContent,
-        gpuMB: mb(p.bytes),
-        peakMB: mb(p.peak),
-        wasmMB: mb(p.wasm),
-        jsHeapMB: mb(p.jsHeap),
-        top: p
-          .byLabel()
-          .slice(0, 8)
-          .map(([label, bytes]) => [label, mb(bytes)]),
-        overflowX: Math.max(0, document.documentElement.scrollWidth - width),
-        smallButtons: small,
-      };
-    }, size.width);
+    // What is left after a collection, not what waits for one.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("HeapProfiler.collectGarbage");
+    const seen = await page.evaluate(
+      ({ width, count }) => {
+        // oxlint-disable-next-line unicorn/consistent-function-scoping
+        const mb = (bytes) => Math.round(bytes / 1e5) / 10;
+        const fatal = document.querySelector("#fatal:not([hidden])");
+        const small = [...document.querySelectorAll("#hud button, #hud [role=button]")]
+          .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((e) => [e, e.getBoundingClientRect()])
+          .filter(([, r]) => r.width > 0 && (r.width < 44 || r.height < 44))
+          .map(
+            ([e, r]) =>
+              `${e.textContent.trim() || e.ariaLabel || e.className} ${Math.round(r.width)}x${Math.round(r.height)}`,
+          );
+        // oxlint-disable-next-line eslint/no-underscore-dangle
+        const p = window.__phone;
+        return {
+          fatal: fatal?.textContent,
+          gpuMB: mb(p.bytes),
+          peakMB: mb(p.peak),
+          frames: p.frames,
+          submits: p.submits,
+          pipelines: p.pipelines,
+          latePipelines: p.late,
+          wasmMB: mb(p.wasm),
+          jsHeapMB: mb(p.jsHeap),
+          top: p
+            .byLabel()
+            .slice(0, count)
+            .map(([label, bytes]) => [label, mb(bytes)]),
+          overflowX: Math.max(0, document.documentElement.scrollWidth - width),
+          smallButtons: small,
+        };
+      },
+      { width: size.width, count: Number(process.env.TOP ?? 8) },
+    );
     const { fatal, ...rest } = seen;
     if (fatal) errors.push(fatal);
     Object.assign(report, rest);

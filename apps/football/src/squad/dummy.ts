@@ -1,5 +1,5 @@
-/** Bodies. Now a jointed dummy; workstream `players` puts people in its place: anything skinned to the bones of packages/people. */
-import { bone, Mould, restPose, AVERAGE, type Skinned } from "@vektor/people";
+/** A jointed dummy for `strip.ts`: every vertex hangs on one bone. */
+import { bone, Mould, type Skinned } from "@vektor/people";
 import { Mesher, type V3 } from "@vektor/shell";
 
 /** Bone, to which other bone it reaches, thickness. */
@@ -27,8 +27,7 @@ const ball = (r: number, p: V3): Mesher => {
   return m;
 };
 
-export function mouldDummy(): Skinned & { rest: Float32Array; bones: number } {
-  const rest = restPose({ ...AVERAGE, height: 1.8, shoulders: 1.08 });
+export function mouldDummy(rest: Float32Array): Skinned {
   const at = (name: string): V3 => {
     const o = bone(name) * 3;
     return [rest[o]!, rest[o + 1]!, rest[o + 2]!];
@@ -43,5 +42,5 @@ export function mouldDummy(): Skinned & { rest: Float32Array; bones: number } {
   }
   const [x, y, z] = at("head");
   mould.add(ball(0.11, [x, y + 0.09, z]).build(60), bone("head"));
-  return { ...mould.build(), rest, bones: rest.length / 3 };
+  return mould.build();
 }

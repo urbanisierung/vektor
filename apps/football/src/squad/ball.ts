@@ -1,50 +1,66 @@
-/** The ball: 32 panels, black and white for now. Owner: `players`. */
+/** The match ball: its mesh in ball/mesh.ts, its picture in ball/paint.ts. */
+import { isLean, type Material, type Rgb } from "@vektor/engine";
 import { Match } from "@vektor/football-wasm";
-import { Mesher, type V3, unit } from "@vektor/shell";
 import type { Stage } from "../part";
+import { ballMeshes } from "./ball/mesh";
+import { ORANGE, paintBall, WHITE } from "./ball/paint";
 
-const R = 0.11;
-export function createBall({ engine, seen }: Stage): { update(): void } {
-  const [white, black] = [new Mesher(), new Mesher()];
-  const [rows, cols] = [32, 48];
-  const g = (1 + Math.sqrt(5)) / 2;
-  const corners: V3[] = [-1, 1]
-    .flatMap((a) =>
-      [-g, g].flatMap((b): V3[] => [
-        [0, a, b],
-        [a, b, 0],
-        [b, 0, a],
-      ]),
-    )
-    .map(unit);
-  const at = (i: number, j: number): V3 => {
-    const [t, p] = [(i / rows) * Math.PI, (j / cols) * Math.PI * 2];
-    return [Math.sin(t) * Math.cos(p) * R, Math.cos(t) * R, Math.sin(t) * Math.sin(p) * R];
+/** Beyond these metres, seen through a lens of 60 degrees, the small ball without a picture shows. */
+const FAR = 9;
+const LENS = Math.tan(1.05 / 2);
+/** Glow of the far ball: from the gantry it must never be lost. */
+const LIFTS = [0, 0.04, 0.1, 0.22] as const;
+
+/** Emissive of a ball of this colour, `amount` 0..1. */
+export function lift(amount: number, color: Rgb = [0.75, 0.76, 0.72]): Rgb {
+  const k = LIFTS[Math.round(Math.max(0, Math.min(1, amount)) * (LIFTS.length - 1))]!;
+  return [color[0] * k, color[1] * k, color[2] * k];
+}
+
+export function createBall({ engine, seen, fixture }: Stage) {
+  const snow = fixture.sky === "snow";
+  const wet = fixture.sky === "rain";
+  const tile = isLean(engine.context.quality.tier) ? 192 : 384;
+  const picture = engine.createPicture(tile * 3, tile * 2);
+  picture.update(paintBall(snow ? ORANGE : WHITE, tile));
+  const gloss: Omit<Material, "baseColor"> = {
+    roughness: wet ? 0.28 : 0.45,
+    clearcoat: wet ? 0.7 : 0.35,
   };
-  for (let i = 0; i < rows; i++)
-    for (let j = 0; j < cols; j++) {
-      const face = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-      const middle = unit(at(i + 0.5, j + 0.5));
-      const spot = corners.some(
-        (c) => c[0] * middle[0] + c[1] * middle[1] + c[2] * middle[2] > 0.93,
-      );
-      (spot ? black : white).face(face, middle);
-    }
   const transforms = engine.createTransforms(1);
-  for (const [mesher, tone] of [
-    [white, 0.85],
-    [black, 0.03],
-  ] as const)
+  const instances = new Uint32Array([0]);
+  const meshes = ballMeshes();
+  const skin = engine.addMaterial({ ...gloss, baseColor: [0.8, 0.8, 0.8], picture });
+  const near = meshes.near.map((mesh) =>
+    engine.addBatch({ mesh: engine.addMesh(mesh), material: skin, transforms, instances }),
+  );
+  // A material cannot change: one far ball for each strength of glow.
+  const body: Rgb = snow ? [0.75, 0.2, 0.01] : [0.68, 0.69, 0.7];
+  const small = engine.addMesh(meshes.far);
+  const far = LIFTS.map((_, i) =>
     engine.addBatch({
-      mesh: engine.addMesh(mesher.build(40)),
-      material: engine.addMaterial({ baseColor: [tone, tone, tone], roughness: 0.4 }),
+      mesh: small,
+      material: engine.addMaterial({
+        ...gloss,
+        baseColor: body,
+        emissive: lift(i / (LIFTS.length - 1), body),
+      }),
       transforms,
-      instances: new Uint32Array([0]),
-    });
+      instances,
+    }),
+  );
+  let glow = 0;
+  const setLift = (amount: number): void => {
+    glow = Math.round(Math.max(0, Math.min(1, amount)) * (LIFTS.length - 1));
+  };
+  setLift(fixture.hour >= 19 || fixture.sky === "fog" ? 0.67 : 0.34);
+  let away = false;
   const m = new Float32Array(16);
   m[15] = 1;
   return {
-    update() {
+    lift: setLift,
+    /** `carry`: where hands hold it (x, y, z) and how surely, 0..1. */
+    update(carry: ArrayLike<number>): void {
       const f = seen.floats;
       const x = f[Match.rot]!;
       const y = f[Match.rot + 1]!;
@@ -59,8 +75,19 @@ export function createBall({ engine, seen }: Stage): { update(): void } {
       m[8] = 2 * (x * z + y * w);
       m[9] = 2 * (y * z - x * w);
       m[10] = 1 - 2 * (x * x + y * y);
-      for (let c = 0; c < 3; c++) m[12 + c] = f[Match.pos + c]!;
+      for (let c = 0; c < 3; c++)
+        m[12 + c] = f[Match.pos + c]! + (carry[c]! - f[Match.pos + c]!) * carry[3]!;
+      const { position, fov } = engine.camera;
+      const metres =
+        Math.hypot(position[0]! - m[12]!, position[1]! - m[13]!, position[2]! - m[14]!) *
+        (Math.tan(fov / 2) / LENS);
+      // Seen from the gantry it is a third larger than it is, or nobody would find it.
+      const size = 1 + 0.35 * Math.min(1, Math.max(0, (metres - 12) / 20));
+      for (let c = 0; c < 11; c++) m[c]! *= size;
       transforms.write(m);
+      away = metres > (away ? FAR : FAR * 1.1);
+      for (let i = 0; i < near.length; i++) near[i]!.visible = !away;
+      for (let i = 0; i < far.length; i++) far[i]!.visible = away && i === glow;
     },
   };
 }

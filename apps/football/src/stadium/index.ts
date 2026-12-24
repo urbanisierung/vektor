@@ -1,72 +1,117 @@
-/** The stands around the pitch. Now steps of concrete; workstream `stadium` builds the four grounds, `fans` fills them. */
-import { Mesher } from "@vektor/shell";
-import { linear } from "../colour";
-import { Camp, SeatFlag, SeatList, type Seats, Stand } from "../fans/seats";
+/** The home team's ground. What is moulded once comes from a worker (`mould.ts`); what moves has a file of its own. */
+import { type Engine, isLean, type MaterialId, type Transforms } from "@vektor/engine";
+import type { Seats } from "../fans/seats";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
+import { createFlags } from "./flags";
+import { createGoals } from "./goals";
+import { createBoards } from "./boards";
+import { groundOf } from "./ground";
+import type { Piece, Stuff } from "./kit";
+import type { Moulded, Order } from "./mould";
+import { createScreens } from "./screens";
 
-export function createStadium({ engine, fixture }: Stage): Part & {
+/** Repeats of the water's texture, metres; and how fast it drifts. */
+const WAVES = 24;
+const CURRENT = 0.35;
+
+const matrixAt = ([x, y, z]: readonly [number, number, number]): Float32Array<ArrayBuffer> =>
+  new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+
+/** Puts pieces into the scene. */
+function setter(engine: Engine) {
+  const materials = new Map<string, MaterialId>();
+  const drifting: Transforms[] = [];
+  const instances = new Uint32Array([0]);
+  return {
+    drifting,
+    put({
+      stuff,
+      at = [0, 0, 0],
+      many,
+      drifts,
+      near,
+      far,
+      castsShadow,
+      vertices,
+      indices,
+    }: Piece): void {
+      const key = JSON.stringify(stuff);
+      let material = materials.get(key);
+      if (material === undefined) {
+        const { surface, repeat: _, ...rest }: Stuff = stuff;
+        material = engine.addMaterial({ ...rest, layer: surface ? SURFACES[surface]! : -1 });
+        materials.set(key, material);
+      }
+      const count = many ? many.length / 16 : 1;
+      const transforms = engine.createTransforms(count);
+      transforms.write(many ?? matrixAt(at));
+      if (drifts) drifting.push(transforms);
+      engine.addBatch({
+        mesh: engine.addMesh({ vertices, indices }),
+        material,
+        transforms,
+        instances: many ? Uint32Array.from({ length: count }, (_, i) => i) : instances,
+        ...(near !== undefined && { near }),
+        ...(far !== undefined && { far }),
+        ...(castsShadow !== undefined && { castsShadow }),
+      });
+    },
+  };
+}
+
+export function createStadium(stage: Stage): Part & {
   /** All places in this ground, for `fans`. */
   seats: Promise<Seats>;
 } {
-  const one = engine.createTransforms(1);
-  one.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-  const steps = new Mesher();
-  const seats = new Mesher();
-  for (let row = 0; row < 36; row++) {
-    const y = 1 + row * 0.46;
-    const out = row * 0.8;
-    for (const s of [-1, 1]) {
-      const z = s * (44 + out);
-      const x = s * (63 + out);
-      steps.box([0, y / 2, z], [58, y / 2, 0.4]);
-      steps.box([x, y / 2, 0], [0.4, y / 2, 40]);
-      seats.box([0, y + 0.22, z + s * 0.2], [57.5, 0.22, 0.05]);
-      seats.box([x + s * 0.2, y + 0.22, 0], [0.05, 0.22, 39.5]);
-    }
-  }
-  const places = new SeatList();
-  for (let row = 0; row < 36; row++) {
-    const y = 1 + row * 0.46;
-    const out = row * 0.8 - 0.15;
-    const front = row === 0 ? SeatFlag.front : 0;
-    for (const s of [-1, 1]) {
-      const stand = s < 0 ? Stand.far : Stand.near;
-      for (let x = -57.25; x < 57.5; x += 0.5) {
-        const camp = Math.abs(x) > 38 ? (x < 0 ? Camp.home : Camp.mixed) : Camp.mixed;
-        // Gangways, a metre wide.
-        const free = Math.abs(((x + 57.25) % 14.5) - 7) < 0.6;
-        const flags = front | (free ? SeatFlag.empty : 0);
-        places.add({ at: [x, y, s * (44 + out)], yaw: s < 0 ? Math.PI : 0, stand, camp, flags });
-      }
-      const end = s < 0 ? Stand.left : Stand.right;
-      for (let z = -39.25; z < 39.5; z += 0.5) {
-        const camp = s < 0 ? Camp.home : z < 0 ? Camp.away : Camp.mixed;
-        const free = Math.abs(((z + 39.25) % 14.5) - 7) < 0.6 || (s > 0 && Math.abs(z) < 1.5);
-        const flags = front | (s < 0 ? SeatFlag.terrace : 0) | (free ? SeatFlag.empty : 0);
-        places.add({ at: [s * (63 + out), y, z], yaw: (s * Math.PI) / 2, stand: end, camp, flags });
-      }
-    }
-  }
-  for (const s of [-1, 1])
-    places.rails.push(
-      { from: [-57, 1.1, s * 43.5], to: [57, 1.1, s * 43.5], drop: 1, camp: Camp.mixed },
-      { from: [s * 62.5, 1.1, -39], to: [s * 62.5, 1.1, 39], drop: 1, camp: s < 0 ? 0 : 1 },
-    );
-  const put = (mesher: Mesher, material: Parameters<typeof engine.addMaterial>[0]): void => {
-    engine.addBatch({
-      mesh: engine.addMesh(mesher.build()),
-      material: engine.addMaterial(material),
-      transforms: one,
-      instances: new Uint32Array([0]),
-    });
-  };
-  put(steps, {
-    baseColor: [0.42, 0.42, 0.41],
-    roughness: 1,
-    layer: SURFACES["concrete"]!,
-    tiling: 0.25,
+  const { engine, fixture, places, params, still } = stage;
+  const ground = groundOf(fixture.home);
+  Object.assign(places, {
+    gantry: [...ground.gantry],
+    tunnel: [...ground.tunnel],
+    benches: ground.benches.map((b) => [...b]),
+    free: { ...ground.free },
+    top: ground.top,
+    radius: ground.radius,
   });
-  put(seats, { baseColor: linear(fixture.home.home.shirt), roughness: 0.5 });
-  return { seats: Promise.resolve(places.done()), update() {} };
+  const { put, drifting } = setter(engine);
+  const waiting: Piece[] = [];
+  const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  const made = new Promise<Moulded>((resolve, reject) => {
+    worker.addEventListener("message", ({ data }: MessageEvent<Moulded>) => resolve(data));
+    worker.addEventListener("error", (e) => reject(new Error(`stadium: ${e.message}`)));
+  });
+  const order: Order = {
+    club: fixture.home,
+    lean: isLean(engine.context.quality.tier),
+    only: params.get("only"),
+  };
+  worker.postMessage(order, []);
+  const ready = made.then(({ pieces, ms }) => {
+    worker.terminate();
+    if (still) {
+      const triangles = pieces.reduce((sum, { indices }) => sum + indices.length / 3, 0);
+      console.log(`stadium: ${pieces.length} pieces, ${triangles} triangles, ${Math.round(ms)} ms`);
+      for (const piece of pieces) put(piece);
+    } else waiting.push(...pieces);
+  });
+  const moved = matrixAt([0, 0, 0]);
+  const parts: Part[] = [
+    createGoals(stage),
+    createFlags(stage),
+    createBoards(stage, ground),
+    createScreens(stage, ground),
+  ];
+  return {
+    seats: made.then(({ seats }) => seats),
+    settle: () => ready,
+    update(dt, time, cues) {
+      for (const part of parts) part.update(dt, time, cues);
+      // A few pieces a frame, so that none of them takes long.
+      for (let i = 0; i < 3 && waiting.length > 0; i++) put(waiting.shift()!);
+      if (drifting.length === 0) return;
+      moved[12] = (time * CURRENT) % WAVES;
+      for (const transforms of drifting) transforms.write(moved);
+    },
+  };
 }

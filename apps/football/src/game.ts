@@ -2,7 +2,7 @@ import type { Engine } from "@vektor/engine";
 import { openBoard, options } from "@vektor/football-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { sheetOf } from "./clubs/squads";
-import { fixtureOf } from "./fixture";
+import { fixtureOf, grassOf } from "./fixture";
 import { createFans } from "./fans";
 import { createLight } from "./light";
 import { createMood } from "./mood";
@@ -17,9 +17,14 @@ import { loadSurfaces } from "./surfaces";
 
 /** Hands the teams over and begins the match. */
 export function kickOff(sim: Sim, params: URLSearchParams): void {
-  const { home, away, minutes, skill, pads } = fixtureOf(params);
+  const { home, away, minutes, skill, sky, pads } = fixtureOf(params);
   openBoard(sim).teams(sheetOf(home), sheetOf(away));
-  sim.solo(0, 1, options(minutes, skill, ...pads), Number(params.get("seed") ?? Date.now()));
+  sim.solo(
+    0,
+    1,
+    options(minutes, skill, ...pads, 0, 0, grassOf(sky)),
+    Number(params.get("seed") ?? Date.now()),
+  );
 }
 
 export async function create(
@@ -29,6 +34,8 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
+  const test = params.has("bench") ? await import("./bench") : undefined;
+  test?.prepare(params);
   const base: Omit<Stage, "mood"> = {
     engine,
     sim,
@@ -71,6 +78,8 @@ export async function create(
   const stage: Stage = { ...base, mood };
   if (!still) kickOff(sim, params);
   await loadSurfaces(engine);
+  // `?shot=above&fov=60`: a still through a wider or a longer lens, in degrees.
+  const angle = still ? (Number(params.get("fov")) * Math.PI) / 180 : 0;
   const play = createPlay(stage);
   const stadium = createStadium(stage);
   // After the stadium, which says where cameras may stand.
@@ -82,20 +91,32 @@ export async function create(
     createPitch(stage),
     stadium,
     createFans(stage, stadium.seats),
-    createSquad(stage),
+    await createSquad(stage),
     play,
     show,
   ];
   // After the camera: it places what it hears from there.
   if (!still) parts.push(createSound(stage));
+  const bench = test?.createBench(engine);
+  if (bench) {
+    // The flight begins when everything that its first picture shows is there.
+    bench.fly();
+    await Promise.all(parts.map((part) => part.settle?.()));
+    bench.begin();
+    document.getElementById("loading")?.remove();
+    session.paused = false;
+  }
   return {
     controls: play.controls,
+    bench: bench?.overlay,
     async settle() {
       await Promise.all(parts.map((part) => part.settle?.()));
     },
     update({ dt, time, cues }) {
       show.direct(dt, cues);
       for (const part of parts) part.update(dt, time, cues);
+      bench?.fly();
+      if (angle > 0) engine.camera.fov = angle;
     },
   };
 }
