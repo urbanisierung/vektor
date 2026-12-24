@@ -15,7 +15,7 @@ import {
   type Valley,
   stands,
 } from "@vektor/longshadow-wasm";
-import { Cue, CUE_STRIDE, type Sim } from "@vektor/shell";
+import { Cue, CUE_STRIDE, type Sim, resumeSound } from "@vektor/shell";
 import type { Volumes } from "../play/api";
 import { dial, filter, gain, loop, oscillator, shot, valleyImpulse, whiteNoise } from "./kit";
 import {
@@ -398,8 +398,7 @@ export function createSound(valley: Valley, volumes: Volumes) {
   }
 
   const onHide = (): void => {
-    if (!graph) return;
-    void (document.hidden ? graph.ctx.suspend() : graph.ctx.resume()).catch(ignore);
+    if (document.hidden) void graph?.ctx.suspend().catch(ignore);
   };
 
   return {
@@ -408,8 +407,10 @@ export function createSound(valley: Valley, volumes: Volumes) {
       if (!graph) {
         graph = build(new AudioContext());
         document.addEventListener("visibilitychange", onHide);
+        // From now on every touch and key, and coming back to the page, wakes it.
+        resumeSound(graph.ctx);
+        if (graph.ctx.state === "suspended") void graph.ctx.resume().catch(ignore);
       }
-      if (graph.ctx.state === "suspended") void graph.ctx.resume().catch(ignore);
     },
     /** Another world was loaded: what it holds is not news. */
     reset(): void {

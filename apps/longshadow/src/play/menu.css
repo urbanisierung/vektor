@@ -4,7 +4,9 @@
   inset: 0;
   display: flex;
   align-items: center;
-  padding: 0 max(16px, 6vw);
+  padding: env(safe-area-inset-top) max(16px, 6vw, env(safe-area-inset-right))
+    env(safe-area-inset-bottom) max(16px, 6vw, env(safe-area-inset-left));
+  box-sizing: border-box;
   background: linear-gradient(90deg, rgb(16 14 20 / 82%), rgb(16 14 20 / 45%) 55%, transparent);
   color: #e9e1cd;
   font:
@@ -27,6 +29,7 @@
   width: min(34em, 100%);
   max-height: calc(100% - 32px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 8px;
 }
 .ls-panel > * {
@@ -126,4 +129,41 @@
 /* The thumbs' controls are not there while a menu or the map is. */
 .in-menu .touchpad {
   visibility: hidden;
+}
+/* Fingers: rows of 44 px, and no text that Safari would zoom into. */
+@media (pointer: coarse) {
+  .ls-panel {
+    max-height: calc(100% - 16px);
+  }
+  .ls-menu :is(button, select, summary, label, a) {
+    min-height: 44px;
+  }
+  .ls-menu :is(a, summary) {
+    display: flex;
+    align-items: center;
+  }
+  .ls-menu :is(select, input) {
+    font-size: max(16px, 1em);
+  }
+  .ls-menu input[type="range"] {
+    height: 44px;
+  }
+  .ls-menu input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+  }
+  .ls-menu pre {
+    font-size: max(12px, 0.7em);
+  }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  .ls-panel h1 {
+    margin: 0 0 0.3em;
+    font-size: 2.2em;
+  }
+}
+/* No ring round what a finger did not choose. */
+.touching .ls-menu :focus-visible {
+  border-color: rgb(233 225 205 / 35%);
+  outline: none;
 }

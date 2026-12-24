@@ -207,3 +207,41 @@
     animation: none;
   }
 }
+/*
+ * With the touch controls shown: above them, so that a tap reaches what is read, and clear of the buttons
+ * at the bottom right.
+ */
+.touching :is(.story-talk, .story-ending) {
+  position: relative;
+  z-index: 1;
+}
+.touching .story-sheet {
+  z-index: 1;
+}
+.touching .story-who {
+  font-size: max(12px, calc(var(--size) * 0.65));
+}
+.touching .story-prompt kbd {
+  display: none;
+}
+.touching .story-choice:focus:not(:active) {
+  color: var(--ink);
+  background: rgb(244 236 221 / 10%);
+}
+@media (orientation: landscape) {
+  #hud.touching .story {
+    padding-right: calc(262px + env(safe-area-inset-right));
+  }
+  .touching .story-talk {
+    max-height: 100%;
+  }
+  .touching .story-choices:not(:empty) {
+    gap: 0.25rem;
+    margin-top: 0.4rem;
+  }
+}
+@media (orientation: portrait) {
+  #hud.touching .story {
+    padding-bottom: calc(256px + env(safe-area-inset-bottom));
+  }
+}
