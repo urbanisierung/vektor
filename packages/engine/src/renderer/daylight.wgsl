@@ -190,6 +190,14 @@ fn sun_shadow(p: vec3f, normal: vec3f) -> vec3f {
     }
     return land.y * cloud_shadow(p) * sun_shadow_maps(p, normal, land.x / land.y);
   }
+  if floods.on != 0u && any(normal != vec3f(0.0)) {
+    // Who is on the pitch is in none of the maps, but has fine ones: floods.wgsl.
+    let fine = caster_shadow(SUN_SOURCE, p, day.sun_direction, vec2f(SUN_RADIUS));
+    if fine <= 0.0 {
+      return vec3f(0.0);
+    }
+    return fine * sun_shadow_maps(p, normal, 1.0);
+  }
   return sun_shadow_maps(p, normal, 1.0);
 }
 // `beyond`: what holds outside the maps.
@@ -337,7 +345,7 @@ const LAND_BOUNCE = vec3f(0.17, 0.2, 0.11);
 // `ambient_light` where the land may stand in the way.
 fn open_light(p: vec3f, n: vec3f) -> vec3f {
   if day.land_size == 0.0 || day.sky == 0.0 {
-    return ambient_light(n);
+    return ambient_light(n) + pitch_bounce(p, n);
   }
   let open = land_open(p, n);
   let bounce = select(LAND_BOUNCE, mix(CITY_BOUNCE, vec3f(0.5), day.lying), day.air_on > 0.0);

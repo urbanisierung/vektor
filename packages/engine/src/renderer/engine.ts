@@ -3,6 +3,7 @@ import {
   type Environment,
   type Feature,
   type Frame,
+  type Lens,
   type Quality,
   SLOTS,
   type Stats,
@@ -20,6 +21,7 @@ import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
 import { createBeams } from "./beams";
+import { createFloodLight, createFloods } from "./floods";
 import { common, createGlobals } from "./globals";
 import { createImpostors } from "./impostor";
 import { createLightGrid } from "./lightgrid";
@@ -91,6 +93,7 @@ export async function createEngine({
     air: null,
   };
   const daylight = createDaylight(device);
+  const floodLight = createFloodLight(device, daylight);
   const shadowResources = createShadowResources(device, quality);
   const globals = createGlobals(device, shadowResources, daylight);
   const context = {
@@ -121,6 +124,18 @@ export async function createEngine({
     roll: 0,
   };
 
+  const lens: Lens = {
+    focus: 0,
+    aperture: 0,
+    shutter: 0,
+    speed: 1,
+    cut: false,
+    shade: [0, 0, 0],
+    lit: [0, 0, 0],
+    contrast: 0,
+    saturation: 0,
+  };
+
   const sight = createSight(camera, lights, stats, MIRROR_SCALE[quality.tier] > 0);
   const beams = createBeams(context);
   const sky = createSky(context, daylight, camera);
@@ -134,7 +149,8 @@ export async function createEngine({
     sky,
     () => sky.version + volume.version,
   );
-  const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground, sky);
+  const floods = createFloods(context, floodLight, scene, stats);
+  const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground, sky, floods);
   const volume = createVolume(context, daylight, scene, stats);
   const shadows = createShadows(
     context,
@@ -145,8 +161,9 @@ export async function createEngine({
     globals.box,
     stats,
     sight,
+    () => floodLight.desc,
   );
-  const particles = createParticles(context);
+  const particles = createParticles(context, () => floodLight.desc !== null);
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
   const panes = createPanes(context, stats);
@@ -158,6 +175,7 @@ export async function createEngine({
     clouds.feature, // over the water, under the glass
     scene.feature,
     sun.feature,
+    floods.feature, // in the layers behind the sun's
     clouds.shade,
     sky.feature,
     volume.feature,
@@ -166,9 +184,9 @@ export async function createEngine({
     ...createScreenSpace(context),
     panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
-    createFall(context, camera),
+    createFall(context, camera, floodLight),
     particles.feature,
-    ...createPost(context),
+    ...createPost(context, lens, camera),
   ];
 
   let targets: OwnedTargets | undefined;
@@ -192,6 +210,7 @@ export async function createEngine({
     environment,
     effects: particles.effects,
     beams: beams.beams,
+    lens,
     stats,
     addMesh: scene.addMesh,
     addMaterial: scene.addMaterial,
@@ -208,6 +227,7 @@ export async function createEngine({
       sight.reset();
       return sight.rooms.set(rooms, portals);
     },
+    setFloods: (desc) => floodLight.set(desc),
     setTerrain: outdoor.setTerrain,
     setGrass: outdoor.setGrass,
     bend,
@@ -235,7 +255,7 @@ export async function createEngine({
       stats.drawCalls = 0;
       sun.prepare();
       sky.prepare();
-      volume.prepare(sky.version);
+      volume.prepare(sky.version, floods.version());
       sight.update(targets.width, targets.height, scene.upcomingProbe());
       globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa, sight);
       const encoder = device.createCommandEncoder();
@@ -263,6 +283,7 @@ export async function createEngine({
       device.queue.submit([encoder.finish()]);
       timestamps.read();
       index++;
+      lens.cut = false;
     },
     measureSun: (points) => measureSun(context, globals.group, points),
     destroy() {
@@ -272,6 +293,7 @@ export async function createEngine({
       targets?.destroy();
       globals.destroy();
       daylight.destroy();
+      floodLight.destroy();
       shadowResources.destroy();
       device.destroy();
     },
