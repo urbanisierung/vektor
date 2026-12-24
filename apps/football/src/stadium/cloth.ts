@@ -10,10 +10,12 @@ const GRAVITY = 9.81;
 /** Share of the speed kept per step. */
 const KEPT = 0.975;
 const ROUNDS = 4;
+/** What the threads give beyond their length at rest. */
+const EASE = 1.025;
 /** Of a diagonal, against 1 of a thread. */
 const SHEAR = 0.15;
 /** Fastest a shot sends a point, m/s, and how far around the ball it takes points with it. */
-const FASTEST = 6;
+const FASTEST = 9;
 const SPREAD = 0.5;
 /** Farther from the sheet than this the ball is not of its business. */
 const REACH = 0.9;
@@ -99,7 +101,9 @@ export function createCloth({
   const ends = Uint16Array.from(links.ends);
   const lengths = Float32Array.from(links.rest);
   const stiff = Float32Array.from(links.stiff);
-  const ball = new Float32Array(3);
+  const ball = new Float32Array(3).fill(Infinity);
+  // Near the ground the cloth lies on it instead of hanging: full weight from a metre up.
+  const weight = Float32Array.from(pins, (_, i) => Math.min(1, home[i * 3 + 1]! - floor) ** 2);
   let ballSteps = 0;
   let owed = 0;
   let still = 0;
@@ -141,7 +145,7 @@ export function createCloth({
       for (let c = 0; c < 3; c++) {
         const at = i * 3 + c;
         const p = points[at]!;
-        const pull = tether * (rest[at]! - p) - (weigh && c === 1 ? GRAVITY : 0);
+        const pull = tether * (rest[at]! - p) - (weigh && c === 1 ? GRAVITY * weight[i]! : 0);
         points[at] = p + (p - before[at]!) * damped + pull * h2;
         before[at] = p;
       }
@@ -191,17 +195,20 @@ export function createCloth({
   for (let k = 0; k < lengths.length; k++) {
     const a = ends[k * 2]! * 3;
     const b = ends[k * 2 + 1]! * 3;
-    lengths[k] = Math.hypot(
-      points[b]! - points[a]!,
-      points[b + 1]! - points[a + 1]!,
-      points[b + 2]! - points[a + 2]!,
-    );
+    lengths[k] =
+      (stiff[k] === 1 ? EASE : 1) *
+      Math.hypot(
+        points[b]! - points[a]!,
+        points[b + 1]! - points[a + 1]!,
+        points[b + 2]! - points[a + 2]!,
+      );
   }
   const hung = new Float32Array(points);
 
   const reset = (): void => {
     points.set(hung);
     before.set(hung);
+    ball.fill(Infinity);
     ballSteps = 0;
     owed = 0;
     asleep = true;
@@ -219,7 +226,7 @@ export function createCloth({
         const far = advance(KEPT, false);
         moved = true;
         if (ballSteps > 0) ballSteps--;
-        still = far < STILL && ballSteps === 0 ? still + 1 : 0;
+        still = far < STILL ? still + 1 : 0;
         if (still >= STILL_STEPS) {
           asleep = true;
           owed = 0;
@@ -229,6 +236,9 @@ export function createCloth({
       return moved;
     },
     hit(x, y, z, vx, vy, vz) {
+      // A ball that lies still in a net that has come to rest changes nothing.
+      const rests = Math.abs(x - ball[0]!) + Math.abs(y - ball[1]!) + Math.abs(z - ball[2]!) < 2e-3;
+      if (asleep && rests) return;
       ball[0] = x;
       ball[1] = y;
       ball[2] = z;
@@ -248,7 +258,7 @@ export function createCloth({
         const towards = (vx * nx + vy * ny + vz * nz) * side;
         if (towards <= 1) continue;
         const near = 1 - Math.max(0, d - contact) / SPREAD;
-        const wanted = Math.min(FASTEST, towards * 0.3) * near * near * side;
+        const wanted = Math.min(FASTEST, towards * 0.45) * near * near * side;
         const has =
           ((points[at]! - before[at]!) * nx +
             (points[at + 1]! - before[at + 1]!) * ny +

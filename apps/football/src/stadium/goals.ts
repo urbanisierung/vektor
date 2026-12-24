@@ -61,7 +61,7 @@ export function netShape(end: number, spacing: number) {
       } else if (j <= roof + down) {
         const t = (j - roof) / down;
         at = add(DEEP, HIGH + (FOOT - HIGH) * t, z, [0.7, 0, side * 0.7], false);
-      } else at = add(DEEP + SLACK, FOOT, z, [1, 0, side * 0.7], i % 3 === 0 || side !== 0);
+      } else at = add(DEEP + SLACK, FOOT, z, [1, 0, side * 0.7], true);
       main.index[j * columns + i] = at;
     }
   const sheets = [main];
@@ -259,9 +259,9 @@ function createGoal(engine: Engine, end: number, spacing: number): Goal {
   const shape = netShape(end, spacing);
   const cloth = createCloth({
     ...shape,
-    tether: 70,
+    tether: 55,
     floor: FOOT,
-    contact: Math.max(BALL, spacing * 0.72) + 0.02,
+    contact: Math.max(BALL, spacing * 0.55) + 0.02,
   });
   const meshes = Math.max(1, Math.round(spacing / MESH));
   const nets = shape.sheets.map(({ columns, rows }) =>

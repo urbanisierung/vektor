@@ -172,13 +172,13 @@ export function poseFlag(
   let z = at[2] + dz * (TOP / HEIGHT);
   for (let k = 0; k < STATIONS; k++) {
     const far = k / (STATIONS - 1);
-    const wave = Math.sin(time * beat + phase - k * 1.25) * flutter * (0.35 + 0.65 * far);
+    const wave = Math.sin(time * beat + phase - k * 1.6) * flutter * (0.35 + 0.65 * far);
     const yaw = down + wave;
     put(out, first + 3 + k, yaw, k * SEGMENT, TOP, x, y, z);
     // The next one hangs lower the less the wind holds it.
     const fall = (1 - streams) * 1.35 + 0.12 + 0.08 * Math.sin(time * beat * 0.7 - k);
     const next =
-      down + Math.sin(time * beat + phase - (k + 1) * 1.25) * flutter * (0.35 + 0.65 * far);
+      down + Math.sin(time * beat + phase - (k + 1) * 1.6) * flutter * (0.35 + 0.65 * far);
     x += Math.cos(next) * Math.cos(fall) * SEGMENT;
     z += Math.sin(next) * Math.cos(fall) * SEGMENT;
     y -= Math.sin(fall) * SEGMENT;
