@@ -22,11 +22,33 @@ pub mod button {
     pub const TRICK: u16 = 128;
     /// The keeper comes out.
     pub const KEEPER: u16 = 256;
+    /// With the ball a mate runs ahead; without it a second one presses.
+    pub const CALL: u16 = 512;
 }
 /// Ticks without any control after which the computer leads the player too.
 const IDLE: u16 = 150;
 /// Ticks of holding a button for full power.
 const FULL: f32 = 45.0;
+
+/// How much a pad helps to find the mate and the corner. `Help` in packages/football-wasm.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Help {
+    #[default]
+    Full = 0,
+    Some = 1,
+    /// The ball goes where stick and power say.
+    Bare = 2,
+}
+impl Help {
+    pub const fn of(n: u32) -> Self {
+        match n {
+            0 => Self::Full,
+            1 => Self::Some,
+            _ => Self::Bare,
+        }
+    }
+}
 
 /// One person. `World::pads` has two, for two at one screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -41,6 +63,14 @@ pub struct Pad {
     pub idle: u16,
     /// Ticks for which a button for the ball is held, and which one.
     pub held: u16,
+    /// The button that is held for power, one bit of `button`, or 0.
+    pub charge: u16,
+    /// Where the ball would go now, and to whom (0..22, or 255).
+    pub aim: Vec3,
+    pub target: u8,
+    /// -1..1 to the left, for free kicks and corners.
+    pub curl: f32,
+    pub help: Help,
 }
 impl Pad {
     pub fn read(&mut self, input: Input) {
@@ -61,7 +91,7 @@ impl Pad {
         let v = Vec3::new(f32::from(self.input.x), 0.0, -f32::from(self.input.y)) / 127.0;
         v.clamp_length_max(1.0)
     }
-    fn power(&self) -> f32 {
+    pub fn power(&self) -> f32 {
         (f32::from(self.held) / FULL).min(1.0)
     }
 }

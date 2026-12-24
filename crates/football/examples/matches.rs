@@ -13,7 +13,7 @@ fn main() {
     let of = |i: usize, or: u32| args.get(i).copied().unwrap_or(or);
     let (matches, minutes, level) = (of(0, 10), of(1, 6), of(2, 1));
     let trace = std::env::var("TRACE").is_ok();
-    let mut sums = [0_f32; 8];
+    let mut sums = [0_f32; count::ALL];
     let mut goals = 0;
     for seed in 1..=matches {
         let setup = World::level();
