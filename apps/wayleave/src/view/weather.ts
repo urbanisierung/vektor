@@ -69,7 +69,7 @@ export const SKIES: Readonly<Record<SkyKind, Readonly<Spell>>> = {
     cover: 0.96,
     base: 650,
     top: 1700,
-    haze: 0.0002,
+    haze: 0.00012,
     fog: 0.08,
     fogTop: 90,
     rain: 0.75,
@@ -153,7 +153,7 @@ export function calendar(day: number): Calendar {
     yearDay,
     solarDay: ((Math.round((yearDay * 365) / YEAR) + 90) % 365) + 1,
     // Winter runs from day 270; the snow comes within ten days and goes before spring.
-    lying: 0.85 * smooth(268, 285, yearDay) * (1 - smooth(345, 360, yearDay)),
+    lying: 0.55 * smooth(268, 285, yearDay) * (1 - smooth(345, 360, yearDay)),
   };
 }
 

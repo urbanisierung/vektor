@@ -11,8 +11,9 @@ export const CIVIC: SurfaceSet = {
     "cv-glass-front": 12,
     "cv-brick": 2,
     "cv-stone": 4,
-    /** Concrete, plaster and painted steel. */
     "cv-concrete": 5,
+    /** Plaster and painted steel. */
+    "cv-plain": 5,
     "cv-sheet": 2,
     "cv-tiles": 2.4,
     /** Gravel, earth, coal, and grass on roofs. */

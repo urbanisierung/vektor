@@ -196,18 +196,43 @@ fn paint_cv_stone(uv: vec2f, px: f32) -> Surf {
   return s;
 }
 
+// Cast in forms: panels of 2.5 m by 1.25 m, each a little different, holes of the ties, a line of rust below some.
 fn paint_cv_concrete(uv: vec2f, px: f32) -> Surf {
+  let q = uv * vec2f(2.0, 4.0);
+  let id = vec2i(floor(q));
+  let p = fract(q) * vec2f(2500.0, 1250.0);
+  let r = rand4(id, 56u);
+  let seam = cover(min(to_line(p.x, 2500.0), to_line(p.y, 1250.0)) - 7.0, px);
+  let tie = vec2f(to_line(p.x - 420.0, 1660.0), to_line(p.y - 310.0, 630.0));
+  let hole = cover(length(tie) - 22.0, px);
+  let boards = 0.5 + 0.5 * sin(p.y / 1250.0 * 6.2832 * 6.0);
   let cloud = fbm(uv, vec2i(3), 6u, 51u);
   let grain = fbm(uv, vec2i(130), 2u, 52u);
   let run = streaks(uv, 18, 53u);
-  let holes = worley(uv, vec2i(60), 54u);
-  let pit = smoothstep(0.16, 0.06, holes.f1) * step(0.75, holes.rand.x);
+  let drip = exp(-pow(tie.x / 26.0, 2.0)) * step(0.7, r.y) * smoothstep(1100.0, 200.0, p.y);
   var s: Surf;
-  s.tint = vec3f(0.9) * (1.0 + 0.2 * cloud + 0.08 * grain) * (1.0 - 0.2 * run) * (1.0 - 0.3 * pit);
+  s.tint = vec3f(0.92) * (0.86 + 0.14 * r.x) * (1.0 + 0.2 * cloud + 0.08 * grain) * (1.0 - 0.32 * run);
+  s.tint *= (1.0 - 0.45 * seam) * (1.0 - 0.6 * hole) * (1.0 - 0.05 * boards);
+  s.tint = mix(s.tint, s.tint * vec3f(0.85, 0.62, 0.45), drip * 0.6);
   s.height = 0.5 + 0.3 * cloud;
-  s.relief = 1.2 * grain - 3.0 * pit;
+  s.relief = 1.2 * grain - 7.0 * seam - 16.0 * hole + 1.5 * boards;
   s.rough = 0.8 + 0.12 * cloud;
-  s.occ = 1.0 - 0.3 * pit;
+  s.occ = 1.0 - 0.35 * max(seam, hole);
+  return s;
+}
+
+fn paint_cv_plain(uv: vec2f, px: f32) -> Surf {
+  let cloud = fbm(uv, vec2i(3), 6u, 51u);
+  let grain = fbm(uv, vec2i(130), 2u, 52u);
+  let run = streaks(uv, 18, 53u);
+  // Where paint or plaster has come off and dirt has gone in.
+  let worn = smoothstep(0.42, 0.62, fbm(uv, vec2i(11), 5u, 55u) + 0.25 * cloud);
+  var s: Surf;
+  s.tint = vec3f(0.9) * (1.0 + 0.2 * cloud + 0.08 * grain) * (1.0 - 0.2 * run) * (1.0 - 0.24 * worn);
+  s.height = 0.5 + 0.3 * cloud;
+  s.relief = 1.2 * grain - 1.5 * worn;
+  s.rough = 0.8 + 0.12 * cloud;
+  s.occ = 1.0;
   return s;
 }
 

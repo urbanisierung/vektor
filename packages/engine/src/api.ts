@@ -196,6 +196,8 @@ export interface Terrain {
 export interface NaturalLand {
   /** Metres, as `Terrain.heights`, but going on under the water; those must lie a little above 0 everywhere, best by 0.05. */
   beds: Float32Array<ArrayBuffer>;
+  /** How rivers flow: `side` x `side` places over the terrain, two numbers each, along x and z, in `unit` metres per second. */
+  flow?: { side: number; unit: number; data: Int8Array<ArrayBuffer> };
 }
 
 export interface Beyond {
@@ -963,6 +965,11 @@ export interface Engine {
    * metres. For land that is shaped while the game runs; costs far less than `setTerrain`. Land beyond, grass and water stay.
    */
   reshapeTerrain(x0: number, z0: number, x1: number, z1: number): void;
+  /**
+   * Lets the water of a `NaturalLand` stand `level` metres higher: a flood. `wet`: a byte per height of the terrain, 255 where the
+   * water gets to, 0 where low land stays dry behind a dike; copied, and kept when left out. Costs nothing per frame.
+   */
+  raiseWater(level: number, wet?: Uint8Array<ArrayBuffer>): void;
   /** After `setTerrain`. Null for none, the default. */
   setGrass(grass: GrassDesc | null): void;
   /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */

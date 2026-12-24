@@ -32,7 +32,7 @@ export async function create(setup: Setup): Promise<GameParts> {
   const land = createLand(setup);
   const town = createTown(setup);
   const civic = createCivic(setup, sky);
-  const life = createLife(setup, sky);
+  const life = createLife(setup, sky, town);
   const parts: Part[] = [sky, camera, land, town, civic, life];
   if (!still) {
     const hands = createHands(setup, camera);
