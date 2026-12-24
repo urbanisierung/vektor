@@ -22,7 +22,7 @@ impl World {
             // A share of a team's plan from now on: team | offset in `plan` << 8, value * 1000.
             3 => {}
             // Goes on at once: ends a celebration, a pause, the wait for a restart.
-            4 => {}
+            4 => self.go_on = self.phase != crate::rules::Phase::Play,
             // From 16 on: `match`.
             _ => {}
         }

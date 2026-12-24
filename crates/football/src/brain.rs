@@ -33,6 +33,9 @@ pub fn home(world: &World, setup: &Setup, me: usize) -> Vec3 {
 }
 
 pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
+    if world.phase != Phase::Play {
+        return crate::setpiece::want(world, setup, me);
+    }
     let p = &world.players[me];
     let team = me / 11;
     let side = world.attacks(team);
@@ -44,13 +47,6 @@ pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
         make: Make::Nothing,
     };
     let post = home(world, setup, me);
-    if world.phase != Phase::Play {
-        let restart = !matches!(world.phase, Phase::Goal | Phase::HalfTime | Phase::FullTime);
-        if restart && world.taker() == me && world.phase != Phase::KickOff {
-            return walk(world.spot, true);
-        }
-        return walk(post, false);
-    }
     if me.is_multiple_of(11) {
         return keeper::want(world, me, side, walk);
     }

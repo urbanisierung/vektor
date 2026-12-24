@@ -1,8 +1,8 @@
 //! The referee and the assistants: what they judge, and where they run. Owner: `brains`.
 
-use crate::OFFICIALS;
 use crate::body::Player;
 use crate::pitch::HALF_WIDTH;
+use crate::{OFFICIALS, World};
 use netplay::glam::Vec3;
 
 /// Why the ball is dead. `Why` in packages/football-wasm.
@@ -59,6 +59,15 @@ pub struct Referee {
     /// Shootout, per team: kicks taken, and bit k set when kick k went in.
     pub kicks: [u8; 2],
     pub scored: [u16; 2],
+    /// Stoppages of this half, quarters of a display minute.
+    pub lost: u16,
+    /// The next kick cannot be offside: throw-in, corner, goal kick.
+    pub clean: bool,
+}
+
+/// A card is being shown: the game waits.
+pub fn showing(_: &World) -> bool {
+    false
 }
 
 pub fn officials() -> [Player; OFFICIALS] {

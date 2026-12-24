@@ -198,3 +198,20 @@ fn with_ball(world: &World, me: usize, go: Vec3, released: u16, pad: &Pad) -> Ma
     };
     Make::Pass { to, lofted }
 }
+
+/// A restart taken by hand: what the pad wants done, once a button is let go. A first version, as with the ball.
+pub fn restart(world: &mut World, i: usize) -> Option<Make> {
+    let pad = world.pads[i];
+    let actions = button::PASS | button::THROUGH | button::LOFT | button::SHOOT;
+    let released = pad.old & actions & !pad.input.buttons;
+    let make = (released != 0 && pad.held > 0).then(|| {
+        let me = usize::from(pad.leads);
+        with_ball(world, me, pad.stick(), released, &pad)
+    });
+    world.pads[i].held = if pad.input.buttons & actions != 0 {
+        pad.held + 1
+    } else {
+        0
+    };
+    make
+}

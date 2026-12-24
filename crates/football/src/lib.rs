@@ -6,12 +6,16 @@ pub mod body;
 pub mod brain;
 pub mod command;
 pub mod draw;
+pub mod drill;
 pub mod keeper;
 pub mod maths;
 pub mod pad;
 pub mod pitch;
 pub mod referee;
 pub mod rules;
+pub mod setpiece;
+pub mod shootout;
+pub mod subs;
 pub mod team;
 pub mod touch;
 
@@ -85,6 +89,11 @@ pub struct World {
     pub counts: [[u16; count::ALL]; 2],
     pub heard: [Cue; HEARD],
     pub hears: u8,
+    /// Both teams' `Plan`, which may change during the match.
+    pub plans: [[f32; 8]; 2],
+    pub set: setpiece::Set,
+    /// Command 4: whatever is waited for, not any more.
+    pub go_on: bool,
 }
 /// Offsets into `World::counts`.
 pub mod count {
@@ -190,8 +199,12 @@ impl World {
             p.step(want, skills, has);
         }
         self.crowded();
-        if matches!(self.phase, Phase::Play | Phase::Goal) {
-            self.touches(setup, &wants);
+        let live = matches!(self.phase, Phase::Play | Phase::Goal | Phase::Shootout);
+        // A ball that has just gone dead runs on for a moment.
+        if live || self.since < setpiece::LOOSE {
+            if live {
+                self.touches(setup, &wants);
+            }
             match self.ball.step() {
                 Some(Hit::Ground(v)) if v > 1.0 => {
                     self.hear(cue::BOUNCE, 0, self.ball.pos, Vec3::Y, v);
@@ -218,6 +231,9 @@ impl World {
         // Nobody is always first.
         for k in 0..PLAYERS {
             let i = (k + self.tick as usize * 7) % PLAYERS;
+            if self.players[i].gone {
+                continue;
+            }
             let skills = &setup.teams[i / 11].squad[usize::from(self.players[i].shirt)];
             let Self {
                 players,
@@ -320,12 +336,16 @@ impl Game for World {
             counts: [[0; count::ALL]; 2],
             heard: [Cue::default(); HEARD],
             hears: 0,
+            plans: [[0.0; 8]; 2],
+            set: setpiece::Set::default(),
+            go_on: false,
         };
         world.command(1, 0, options >> 8 & 3);
         world.command(1, 1, options >> 10 & 3);
         world
     }
     fn join(&mut self, setup: &Setup, _: usize) {
+        self.plans = [setup.teams[0].plan, setup.teams[1].plan];
         self.kick_off(setup, 0);
     }
     fn leave(&mut self, _: usize) {}
