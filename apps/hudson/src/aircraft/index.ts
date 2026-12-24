@@ -5,6 +5,7 @@ import type { Sim } from "@vektor/shell";
 import type { Weather } from "../weather";
 import { createCamera } from "./camera";
 import { type Craft, createCraft } from "./craft";
+import { createEffects } from "./effects";
 import { createHeron } from "./heron";
 import { createKite } from "./kite";
 import { createCabin } from "./kite/cabin";
@@ -44,6 +45,7 @@ export function createAircraft(world: World) {
   const { engine, sim, weather } = world;
   const { craft, read } = createCraft(sim, weather);
   const camera = createCamera(world, craft);
+  const effects = createEffects(engine, craft);
   /** Each is built when it is first flown. */
   const built = new Map<number, { rig: Rig; parts: readonly Machine[] }>();
   let flown = -1;
@@ -73,6 +75,7 @@ export function createAircraft(world: World) {
       const { rig, parts } = built.get(flown)!;
       for (let i = 0; i < parts.length; i++) parts[i]!.update();
       rig.update();
+      effects.update();
     },
   };
 }

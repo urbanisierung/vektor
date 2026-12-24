@@ -37,6 +37,7 @@ function fakeCraft() {
     bank: 0,
     heading: 0,
     height: 300,
+    surface: 0,
     roll: 0,
     pull: 0,
     rudder: 0,

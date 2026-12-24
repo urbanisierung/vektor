@@ -180,7 +180,7 @@ export function createOutside(making: Making) {
       look[0] = 0.05;
       look[1] = 0.052;
       look[2] = 0.058;
-      look[PaneLook.opacity] = 0.6;
+      look[PaneLook.opacity] = 0.9;
       look[PaneLook.speed] = turns;
       // Wider than a blade: the eye holds more than the shutter.
       look[PaneLook.worn] = 0.065;
@@ -196,7 +196,7 @@ export function createOutside(making: Making) {
       little[0] = 0.4;
       little[1] = 0.38;
       little[2] = 0.36;
-      little[PaneLook.opacity] = 0.6;
+      little[PaneLook.opacity] = 0.85;
       little[PaneLook.speed] = tailTurns;
       little[PaneLook.worn] = 0.13;
       little[PaneLook.inside] = 2;

@@ -1,5 +1,5 @@
 import "@vektor/shell/shell.css";
-import { LAYOUT, options } from "@vektor/hudson-wasm";
+import { LAYOUT, openPilot, options } from "@vektor/hudson-wasm";
 import wasm from "@vektor/hudson-wasm/sim.wasm?url";
 import { runGame } from "@vektor/shell";
 import { create, retune } from "./game";
@@ -20,5 +20,8 @@ runGame({
   stage: (sim, params) => {
     const { start = 0, aircraft = 0, real = 0 } = Object.fromEntries(params);
     sim.solo(0, 1, options(Number(start), Number(aircraft), Boolean(Number(real))), 1);
+    // `&put=x,y,z,heading`: fly on from there, heading in degrees.
+    const put = params.get("put")?.split(",").map(Number);
+    if (put) openPilot(sim).put(put[0]!, put[1]!, put[2]!, ((put[3] ?? 0) * Math.PI) / 180);
   },
 });
