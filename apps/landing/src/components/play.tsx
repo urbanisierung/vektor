@@ -57,6 +57,7 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
     online: "",
   },
   hudson: { loading: "Over the harbour" },
+  gallery: { loading: "Unlocking the doors" },
 };
 
 interface Props {
@@ -118,11 +119,11 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
     const timer = setInterval(() => {
       const doc = frame.current?.contentDocument;
       // Hudson has no menu at the start: one is in the air once its loading picture has gone.
-      const up = ".menu .play, .ls-menu button, body:not(:has(#loading)) .hd-credit";
+      const up = ".menu .play, .menu .enter:enabled, .ls-menu button, body:not(:has(#loading)) .hd-credit";
       if (!doc?.querySelector(`${up}, #fatal:not([hidden])`)) return;
       setReady(true);
       frame.current?.contentWindow?.focus();
-      doc.querySelector<HTMLElement>(".menu .play, .ls-menu button")?.focus();
+      doc.querySelector<HTMLElement>(".menu .play, .menu .enter, .ls-menu button")?.focus();
     }, 100);
     const slow = setTimeout(() => setStuck(true), SLOW);
     return () => {

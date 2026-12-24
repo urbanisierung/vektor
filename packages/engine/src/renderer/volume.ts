@@ -27,6 +27,8 @@ const SHAPE = "rgba16float";
 export interface VolumeBox {
   min: readonly [number, number, number];
   max: readonly [number, number, number];
+  /** See `setLightVolume`. */
+  smallest?: number;
 }
 
 export function createVolume(
@@ -39,6 +41,7 @@ export function createVolume(
   const { data, words } = daylight;
   const face = ctx.quality.tier === "low" ? 8 : 12;
   let grid: VolumeGrid | undefined;
+  let smallest = 0;
   let made: ReturnType<typeof create> | undefined;
   let capturing: ReturnType<typeof createCapture> | undefined;
   let next = 0; // capture
@@ -240,7 +243,7 @@ export function createVolume(
         for (let f = 0; f < 6; f++) {
           faceViewProj(viewProj, f, eye, 0.05);
           // Backs are drawn too: they tell which captures stand inside something.
-          list.setView(i * 6 + f, viewProj, eye, required, 0, false);
+          list.setView(i * 6 + f, viewProj, eye, required, 0, false, undefined, smallest);
         }
       }
       list.record(frame.encoder, captures * 6);
@@ -331,6 +334,7 @@ export function createVolume(
       made?.destroy();
       made = undefined;
       grid = box ? gridFor(box.min, box.max, SPACING[ctx.quality.tier]) : undefined;
+      smallest = box?.smallest ?? 0;
       taken = -1;
       filled = false;
       rounds = 0;

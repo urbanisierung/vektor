@@ -17,9 +17,11 @@ interface Hung {
 }
 
 /** Texels of sharp tiles that may be there at once. */
-const BUDGET = { low: 5e6, medium: 12e6, high: 26e6, ultra: 40e6 } as const;
-/** Pages for them, the small ones and the labels: see `picturePages` of the engine. */
-export const PAGES = { low: 3, medium: 5, high: 10, ultra: 14 } as const;
+const BUDGET = { low: 4e6, medium: 10e6, high: 20e6, ultra: 32e6 } as const;
+/** The small ones, all together 16 million texels, are made smaller still where memory is short. */
+const SMALL = { low: 0.5, medium: 0.7, high: 1, ultra: 1 } as const;
+/** Pages of 4 million for them, the valley and the labels: see `picturePages` of the engine. */
+export const PAGES = { low: 6, medium: 9, high: 14, ultra: 17 } as const;
 
 const texels = ({ sheet }: Hung): number =>
   sheet.sharp[0] * sheet.sharp[1] * sheet.grid[0] * sheet.grid[1];
@@ -32,7 +34,8 @@ async function bitmap(url: string): Promise<ImageBitmap> {
 
 export function createStream(engine: Engine) {
   const works: Hung[] = [];
-  const budget = BUDGET[engine.context.quality.tier];
+  const { tier } = engine.context.quality;
+  const budget = BUDGET[tier];
   let busy = 0;
   let wait = 0;
 
@@ -85,10 +88,11 @@ export function createStream(engine: Engine) {
       const [cols, rows] = sheet.grid;
       const [tw, th] = [Math.floor(image.width / cols), Math.floor(image.height / rows)];
       for (let i = 0; i < materials.length; i++) {
-        const canvas = new OffscreenCanvas(tw, th);
+        const [wide, high] = [Math.round(tw * SMALL[tier]), Math.round(th * SMALL[tier])];
+        const canvas = new OffscreenCanvas(wide, high);
         const [x, y] = [(i % cols) * tw, Math.floor(i / cols) * th];
-        canvas.getContext("2d")!.drawImage(image, x, y, tw, th, 0, 0, tw, th);
-        const picture = engine.createPicture(tw, th);
+        canvas.getContext("2d")!.drawImage(image, x, y, tw, th, 0, 0, wide, high);
+        const picture = engine.createPicture(wide, high);
         picture.update(canvas);
         w.small.push(picture);
       }

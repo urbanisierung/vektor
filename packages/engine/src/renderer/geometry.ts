@@ -551,12 +551,6 @@ export function createGeometry(device: GPUDevice) {
         m.clearcoat ?? 0,
         m.porosity ?? 0,
         m.tiling ?? 0,
-<<<<<<< HEAD
-        m.layer ?? -1,
-        m.opacity ?? 1,
-        m.relief ?? 0,
-        m.gilding ?? 0,
-=======
         // -2: `lines`.
         m.lines ? -2 : (m.layer ?? -1),
         // Above 1: 2 `lit`, 3 `atNight`, 3.5 both, from 4 on `windows`.
@@ -569,10 +563,9 @@ export function createGeometry(device: GPUDevice) {
             : m.lit
               ? 2
               : (m.opacity ?? 1),
-        m.sway ?? 0,
+        m.picture ? (m.relief ?? 0) + 16 * (m.gilding ?? 0) : (m.sway ?? 0),
         m.translucency ?? 0,
         m.cutout ?? 0,
->>>>>>> origin/main
       ]);
       device.queue.writeBuffer(materials, at * MATERIAL_BYTES, data);
       const opacity = m.opacity ?? 1;

@@ -440,6 +440,9 @@ importers:
       '@vektor/crashloop':
         specifier: workspace:*
         version: link:../crashloop
+      '@vektor/gallery':
+        specifier: workspace:*
+        version: link:../gallery
       '@vektor/heist':
         specifier: workspace:*
         version: link:../heist

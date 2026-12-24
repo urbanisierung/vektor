@@ -156,6 +156,7 @@ export function createWalk(
   };
 
   const sim: WalkSim = {
+    exports: {},
     seats: 1,
     floats,
     words: new Uint32Array(1),

@@ -10,15 +10,11 @@ const PICTURE_MIPS = 5.0;
 var<private> picture_alpha: f32;
 
 fn surface(in: Varying) -> Surface {
-<<<<<<< HEAD
   let world_dx = dpdx(in.world);
   let world_dy = dpdy(in.world);
   let uv_dx = dpdx(in.uv);
   let uv_dy = dpdy(in.uv);
-  let rect = picture_rects[in.material];
-=======
   let rect = picture_rects[in.material & MATERIAL];
->>>>>>> origin/main
   let side = f32(textureDimensions(picture_pages).x);
   let page = floor(rect.x / side);
   // With the camera's sub-pixel jitter a finer level than the pixels ask for only gets sharper.
@@ -39,8 +35,8 @@ fn surface(in: Varying) -> Surface {
     material.base = texel.rgb / max(texel.a, 1e-3);
   }
   var s = plain_surface(in);
-  let relief = material.relief;
-  let gilding = material.gilding;
+  let gilding = floor(material.sway / 16.0);
+  let relief = material.sway - 16.0 * gilding;
   if texel.a < 0.5 || (relief <= 0.0 && gilding <= 0.0) {
     return s;
   }

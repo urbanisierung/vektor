@@ -62,9 +62,6 @@ export async function createGallery(
   { texels, only }: { texels?: number; only?: readonly string[] } = {},
 ): Promise<Gallery> {
   const wanted = (id: RoomId): boolean => !only || only.includes(id);
-  const begin = performance.now();
-  const mark = (what: string): void =>
-    console.debug(`${what}: ${Math.round(performance.now() - begin)} ms`);
   const textures = createTextures(engine, PARTS.length, texels);
   const kit = new Kit(engine);
   const stream = createStream(engine);
@@ -74,16 +71,13 @@ export async function createGallery(
   const aurora = wanted("aurora") ? buildAurora(kit) : null;
   const way = wanted("journey") ? buildJourney(kit) : null;
   const lattice = wanted("endless") ? buildEndless(kit) : null;
-  mark("rooms");
   await Promise.all([
     way?.ready,
     hangPaintings(kit, stream, (p) => p.id !== "bierstadt" && wanted(p.room)),
     wanted("gold") && standScreens(kit, stream),
     standSculptures(kit, textures, wanted, texels !== undefined && texels < 1024),
   ]);
-  mark("works");
   kit.flush();
-  mark("meshes");
   const rooms = engine.setRooms(
     ROOMS.map(({ min, max }) => ({ min, max })),
     portals(),
@@ -97,7 +91,7 @@ export async function createGallery(
     probe("aurora"),
     { ...probe("journey"), position: [0, 1.8, -29] },
   ]);
-  engine.setLightVolume({ min: [-24.5, 0, -47], max: [26.5, VAULT_TOP, 15] });
+  engine.setLightVolume({ min: [-24.5, 0, -47], max: [26.5, VAULT_TOP, 15], smallest: 0.03 });
   // Every floor lies at the same height, so one mirror serves them all.
   engine.setMirror({ height: 0, min: [-24.75, -62], max: [48, 15.25] });
   const endless = lattice?.(rooms) ?? null;

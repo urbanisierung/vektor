@@ -9,15 +9,9 @@ struct MaterialData {
   tiling: f32,
   layer: f32,
   opacity: f32,
-<<<<<<< HEAD
-  relief: f32,
-  gilding: f32,
-  pad2: f32,
-=======
-  sway: f32,
+  sway: f32, // of a lit picture its relief, plus 16 times its gilding
   translucency: f32,
   cutout: f32,
->>>>>>> origin/main
 }
 // Pipelines that draw the cut list, which fills `visible` from its end, and those that discard.
 override from_end: bool = false;

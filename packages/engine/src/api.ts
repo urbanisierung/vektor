@@ -74,7 +74,7 @@ export interface Material {
    * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
    */
   picture?: Picture;
-  /** With a lit `picture`: how far its strokes stand out, bright ones the most. 1 is thick paint. Default 0. */
+  /** With a lit `picture`, which cannot `sway`: how far its strokes stand out, bright ones the most. 1 is thick paint, below 16. Default 0. */
   relief?: number;
   /**
    * With a lit `picture`: its golden parts are leaf gold, laid in this many rows of square leaves over its height.
@@ -859,8 +859,10 @@ export interface Engine {
    * The box in which daylight is followed as it bounces off the static scene: shade then has the light
    * and the colour that its surroundings give it. Without it, `sky` lights every surface as if it stood in the
    * open. Null for none, the default. One box around what players see from inside is right.
+   * `smallest`: meshlets of a smaller radius than this times their distance from a capture are left out of it.
+   * Default 0; 0.03 is far below its pixels and saves most of the work where there is much fine detail.
    */
-  setLightVolume(box: { min: Rgb; max: Rgb } | null): void;
+  setLightVolume(box: { min: Rgb; max: Rgb; smallest?: number } | null): void;
   /** Null for none, the default. */
   setMirror(mirror: Mirror | null): void;
   /**

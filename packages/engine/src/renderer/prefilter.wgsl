@@ -49,9 +49,8 @@ fn specular(@builtin(global_invocation_id) id: vec3u) {
   }
   let n = texel_direction(id, size);
   if roughness == 0.0 {
-    // A hair towards the middle of the face, so that no texel beyond its edge has a part in it.
-    let inwards = face_direction(id.z, mix(vec2f(0.5), (vec2f(id.xy) + 0.5) / f32(size), 0.9999));
-    textureStore(target_faces, id.xy, id.z, textureSampleLevel(cube, trilinear, inwards, 0.0));
+    // The cube's own texels. Sampled at their centres SwiftShader sometimes returns numbers that are none.
+    textureStore(target_faces, id.xy, id.z, vec4f(textureLoad(faces, id.xy, id.z, 0).rgb, 1.0));
     return;
   }
   let up = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(n.z) < 0.9);
@@ -77,7 +76,7 @@ fn specular(@builtin(global_invocation_id) id: vec3u) {
     let pdf = a2 / (4.0 * PI * q * q);
     let lod = max(0.5 * log2(1.0 / (f32(SAMPLES) * pdf * texel)) + 1.0, 0.0);
     let light = textureSampleLevel(cube, trilinear, l, lod).rgb;
-    // SwiftShader sometimes reads numbers that are none across the edge of two faces.
+    // As above.
     if any((bitcast<vec3u>(light) & vec3u(0x7f800000u)) == vec3u(0x7f800000u)) {
       continue;
     }

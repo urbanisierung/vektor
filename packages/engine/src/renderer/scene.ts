@@ -249,7 +249,6 @@ export function createScene(
       captured: capturedOf(true),
     });
 
-<<<<<<< HEAD
   const pictures = createPictures(
     ctx,
     {
@@ -261,11 +260,13 @@ export function createScene(
           surfaceShader.replace(SURFACE, "fn plain_surface(") +
             pictureShader +
             shading +
-            shader.replace(ENTRY, "fn shade(in: Varying) -> vec4f") +
+            shader.replace(ENTRY, "fn shade(input: Varying, front: bool) -> vec4f") +
             pictureFragment,
           [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
           ["rgba16float"],
           { write: false, compare: "equal" },
+          false,
+          false,
           false,
           {
             color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
@@ -275,31 +276,6 @@ export function createScene(
     },
     picturePages,
   );
-=======
-  const pictures = createPictures(ctx, {
-    materialLayout: materialLayoutEntries,
-    materialEntries: materialEntriesOf,
-    createPipeline: (drawLayout, pageLayout) =>
-      createPipeline(
-        "pictures",
-        surfaceShader.replace(SURFACE, "fn plain_surface(") +
-          pictureShader +
-          shading +
-          shader.replace(ENTRY, "fn shade(input: Varying, front: bool) -> vec4f") +
-          pictureFragment,
-        [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
-        ["rgba16float"],
-        { write: false, compare: "equal" },
-        false,
-        false,
-        false,
-        {
-          color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-          alpha: { srcFactor: "zero", dstFactor: "one" },
-        },
-      ),
-  });
->>>>>>> origin/main
   pictures.setTextures(blanks);
 
   const glassLayout = device.createBindGroupLayout({
