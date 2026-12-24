@@ -14,8 +14,32 @@ struct Instance {
 fn turned(p: vec3f, dir: vec2f) -> vec3f {
   return vec3f(p.x * dir.x - p.z * dir.y, p.y, p.x * dir.y + p.z * dir.x);
 }
+// Arms and legs swing by the way that was walked, so feet stay where they stand. The top byte of `look` says which
+// limb a vertex belongs to, 1 and 2 legs, 3 and 4 arms, and in 1/16 how tall the walker is.
+fn walking(v: Vertex, i: Instance) -> vec3f {
+  let limb = (v.look >> 24u) & 7u;
+  var p = v.position;
+  if limb == 0u || i.data.z == 0.0 {
+    return p;
+  }
+  let tall = f32(v.look >> 27u) / 16.0;
+  let side = select(-1.0, 1.0, (limb & 1u) == 1u);
+  let phase = dot(i.at.xz, i.data.xy) / (1.45 * tall) * 6.2831853;
+  if limb < 3u {
+    let low = max(0.94 * tall - p.y, 0.0) / 0.94;
+    // The foot that comes forward is lifted, its shin behind the knee.
+    let lift = max(cos(phase) * side, 0.0);
+    p.x += sin(phase) * side * 0.37 * low - lift * 0.2 * tall * smoothstep(0.55 * tall, 0.08 * tall, p.y);
+    p.y += lift * 0.09 * low;
+  } else {
+    let low = clamp(1.42 * tall - p.y, 0.0, 0.7 * tall);
+    p.x -= sin(phase) * side * 0.42 * low;
+    p.y += abs(sin(phase)) * 0.08 * low;
+  }
+  return p;
+}
 fn solid_position(v: Vertex, i: Instance, time: f32) -> vec3f {
-  return i.at + turned(v.position * i.data.w, i.data.xy);
+  return i.at + turned(walking(v, i) * i.data.w, i.data.xy);
 }
 // PICTURE
 // Defines what opaque.wgsl expects of vertex.wgsl: Varying, materials, material, kept_uncut, two_sided.

@@ -5,7 +5,8 @@ import type { Setup } from "../game";
 import { TOWNS } from "../towns";
 import type { Sky } from "../view/sky";
 import { createTraffic } from "./index";
-import { THINGS } from "./table";
+import { buildShapes } from "./shapes";
+import { LANES, THINGS, thingsFor } from "./table";
 
 vi.mock("@vektor/engine", () => ({ isLean: () => true }));
 
@@ -64,4 +65,29 @@ test("a street that is looked at from near by has cars that drive one by one", a
     expect(bits[at + 7]! >>> 24).toBe(1);
     expect((bits[at + 7]! >> 16) & 255).toBeLessThan(THINGS.length);
   }
+});
+
+/** Triangles of everything within reach, as far as the detail says: nobody behind the camera is left out, so it is too many. */
+test("on a phone a view into the main street costs less than a third of the picture's budget", async () => {
+  const eye = [-1272, 27, -193];
+  const patches = await stage("moving", eye, [-1180, 16, -201], 60);
+  const shapes = buildShapes(true);
+  const things = thingsFor(true);
+  let sum = 0;
+  for (const { data, count } of patches) {
+    const bits = new Uint32Array(data.buffer);
+    for (let i = 0; i < count; i++) {
+      const [at, info] = [i * 8, bits[i * 8 + 7]!];
+      const id = (info >> 16) & 255;
+      const lane = info >>> 24 === 0 ? LANES[id]! : null;
+      const [x, z] = [data[at]! - eye[0]!, data[at + 2]! - eye[2]!];
+      if (x < 0) continue;
+      const far = Math.hypot(x, z);
+      const { levels } = things[lane ? lane.things[0]!.thing : id]!;
+      const level = levels.find((l) => far <= l.to);
+      if (level) sum += (lane?.density ?? 1) * (shapes[level.shape]!.indices.length / 3);
+    }
+  }
+  expect(sum).toBeGreaterThan(5000);
+  expect(sum).toBeLessThan(100_000);
 });

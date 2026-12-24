@@ -105,6 +105,15 @@ const NAMES = Object.keys(KINDS) as Name[];
 export const Thing = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<Name, number>;
 export const THINGS: readonly CrowdThing[] = NAMES.map((name) => KINDS[name]);
 
+/** On small devices everything turns simple nearer by: the picture is smaller, and so is its budget of triangles. */
+export const thingsFor = (lean: boolean): readonly CrowdThing[] =>
+  lean
+    ? THINGS.map((thing) => ({
+        ...thing,
+        levels: thing.levels.map(({ shape, to }) => ({ shape, to: to * (to < 200 ? 0.42 : 0.55) })),
+      }))
+    : THINGS;
+
 /** Metres a second, share of places taken, and whether many of them are lorries: every mix is a lane of its own. */
 export const SPEEDS = [1.4, 2.6, 4.2, 6.5, 9, 11.5, 14, 20, 27] as const;
 export const FILLS = [0, 0.05, 0.12, 0.24, 0.42, 0.66, 0.96] as const;
