@@ -203,6 +203,8 @@ export async function createEngine({
     setPicture: scene.setPicture,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
+    removeBatch: scene.removeBatch,
+    removeMesh: scene.removeMesh,
     addImpostor: impostors.add,
     setMaterialTextures: scene.setMaterialTextures,
     setReflectionProbes: scene.setReflectionProbes,

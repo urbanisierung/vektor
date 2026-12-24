@@ -613,6 +613,11 @@ export function createScene(
       probes.restart();
       return pictures.addBatch(desc, geometry.addBatch(desc));
     },
+    removeBatch: (batch: Batch): void => geometry.removeBatch(batch),
+    removeMesh(mesh: MeshId): void {
+      geometry.removeMesh(mesh);
+      pictures.removeMesh(mesh);
+    },
     // For probe and shadow passes: their own lists over the same pieces.
     createDrawList: culler.createDrawList,
     drawLayout: culler.drawLayout,

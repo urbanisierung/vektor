@@ -850,6 +850,10 @@ export interface Engine {
   setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
+  /** Gone for good, not only hidden. Not for a material with a picture. */
+  removeBatch(batch: Batch): void;
+  /** Gives the room of a mesh to those added later. Remove its batches first; an impostor or a skin must not use it. */
+  removeMesh(mesh: MeshId): void;
   /** Needs about 6 MB of GPU memory per call on high and ultra, 1.4 MB below. */
   addImpostor(desc: ImpostorDesc): Batch;
   setMaterialTextures(textures: MaterialTextures): void;

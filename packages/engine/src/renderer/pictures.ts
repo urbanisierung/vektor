@@ -324,6 +324,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions) {
     addMesh(id: MeshId, data: MeshData): void {
       if (data.indices.length <= MAX_TRIANGLES * 3) meshes.set(id, { data });
     },
+    removeMesh: (id: MeshId): void => void meshes.delete(id),
 
     addMaterial(id: MaterialId, m: Material): void {
       if (!m.picture) return;

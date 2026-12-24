@@ -2,7 +2,17 @@ import type { Tier } from "@vektor/engine";
 import type { Settings } from "./api";
 
 const KEY = "hudson.settings";
-const TIERS: readonly string[] = ["low", "medium", "high", "ultra"];
+const TIERS = [
+  ["auto", "Automatic"],
+  ["phone", "Phone"],
+  ["low", "Low"],
+  ["medium", "Medium"],
+  ["high", "High"],
+  ["ultra", "Ultra"],
+] as const satisfies readonly (readonly [Tier | "auto", string])[];
+
+/** What the menu offers: "Phone" only on one. */
+export const tierChoices = (phone: boolean) => TIERS.filter(([v]) => phone || v !== "phone");
 
 export function defaultSettings(): Settings {
   return {
@@ -33,7 +43,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | null = safeStor
   } catch {
     return out;
   }
-  if (typeof r["tier"] === "string" && TIERS.includes(r["tier"])) out.tier = r["tier"] as Tier;
+  if (TIERS.some(([v]) => v === r["tier"] && v !== "auto")) out.tier = r["tier"] as Tier;
   const volume = object(r["volume"]);
   for (const k of ["master", "engine", "world", "music"] as const) {
     if (within(volume[k], 0, 1)) out.volume[k] = volume[k];
