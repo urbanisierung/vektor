@@ -1,7 +1,7 @@
 /** Joins the building, the player, the cluster, the story and the screens. Who may act is decided here. */
 import "./ui.css";
 import "./game.css";
-import { createDevices, type Engine } from "@vektor/engine";
+import { createDevices, type Engine, isPhone } from "@vektor/engine";
 import type { Place, Prop, TerminalId } from "@vektor/incidents";
 import { createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
 import { createStands, pagesAt, standOf } from "./book/stands";
@@ -115,6 +115,7 @@ export async function create(
   const stored = load();
   const cluster = startCluster({
     example,
+    later: isPhone(),
     ...(stored.story && { save: stored.story }),
   });
   await cluster.ready;
@@ -550,7 +551,8 @@ export async function create(
         root.classList.add("at-screen");
       }
       overlay.progress(cluster.progress);
-      menu.loading(cluster.progress);
+      // On a phone nothing is fetched yet while this is 0.
+      menu.loading(isPhone() && cluster.progress === 0 ? 1 : cluster.progress);
       screens.update(dt);
       live(dt);
       for (let i = 0; i < 3; i++) gaze[i] = camera.target[i]! - camera.position[i]!;

@@ -14,6 +14,8 @@ export interface PropsWorld {
   inspect(eye: ArrayLike<number>, look: ArrayLike<number>): Item | null;
 }
 
+const NOTHING: MeshData = { vertices: new Float32Array(), indices: new Uint32Array() };
+
 /** Milliseconds of a frame for handing meshes to the engine. */
 const HANDING = 2;
 
@@ -62,11 +64,14 @@ export function createPropsWorld(
   const addNext = (): boolean => {
     const solid = solids[added];
     if (added >= solids.length + sheets.length) return false;
+    // The engine has its own copy: what was handed over is dropped here.
     if (solid) {
       add(solid, materialOf(solid.finish), !("emissive" in FINISHES[solid.finish]));
+      solid.mesh = NOTHING;
     } else {
       const index = added - solids.length;
       add(sheets[index]!, streamed.materials[index]!, false);
+      sheets[index]!.mesh = NOTHING;
     }
     added++;
     return true;

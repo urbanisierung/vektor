@@ -136,6 +136,59 @@ function licenses() {
   ].join("\n\n")}\n`;
 }
 
+/** An unsigned number as WebAssembly writes it. */
+const bytes = (value) => {
+  const out = [];
+  for (; value > 127; value = Math.floor(value / 128)) out.push((value % 128) | 128);
+  return Buffer.from([...out, value]);
+};
+
+const text = (word) => Buffer.concat([bytes(word.length), Buffer.from(word)]);
+
+/**
+ * Go's module makes a memory of its own, 73 MB for every command. This one imports it, as `gojs.memory`,
+ * so that src/index.ts can use one again and again: a phone has no room for those that wait to be collected.
+ */
+function memoryOutside(module) {
+  let at = 8;
+  const number = () => {
+    let value = 0;
+    for (let shift = 0; ; shift += 7) {
+      const byte = module[at++];
+      value += (byte & 127) * 2 ** shift;
+      if (byte < 128) return value;
+    }
+  };
+  const sections = [];
+  while (at < module.length) {
+    const id = module[at++];
+    const end = number() + at;
+    const count = id === 2 || id === 5 ? number() : 0;
+    sections.push({ id, count, body: module.subarray(at, end) });
+    at = end;
+  }
+  const memory = sections.find((s) => s.id === 5);
+  if (memory?.count !== 1) throw new Error("kubectl.wasm: expected one memory");
+  return Buffer.concat([
+    module.subarray(0, 8),
+    ...sections.flatMap(({ id, count, body }) => {
+      if (id === 5) return [];
+      const whole =
+        id === 2
+          ? Buffer.concat([
+              bytes(count + 1),
+              body,
+              text("gojs"),
+              text("memory"),
+              Buffer.from([2]),
+              memory.body,
+            ])
+          : body;
+      return [Buffer.from([id]), bytes(whole.length), whole];
+    }),
+  ]);
+}
+
 const V = "k8s.io/component-base/version";
 const version = [
   ["gitVersion", "v1.38.0"],
@@ -157,7 +210,7 @@ execFileSync(
     stdio: "inherit",
   },
 );
-const packed = gzipSync(readFileSync(wasm), { level: constants.Z_BEST_COMPRESSION });
+const packed = gzipSync(memoryOutside(readFileSync(wasm)), { level: constants.Z_BEST_COMPRESSION });
 // Cloudflare Pages refuses files above 25 MiB.
 if (packed.length > 24.5 * 2 ** 20) throw new Error(`kubectl.wasm.gz: ${packed.length} bytes`);
 writeFileSync(`${wasm}.gz`, packed);

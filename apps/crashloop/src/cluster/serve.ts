@@ -189,10 +189,12 @@ export function serve(
         begin(message);
         send({ type: "ready" });
         tell();
+        if (!message.later) world?.warm?.();
         timer = setInterval(tick, FEED_MS);
         return;
       case "pause":
         paused = message.paused;
+        if (!paused) world?.warm?.();
         return;
       case "advance":
         for (let i = 0; i < message.seconds; i++) {

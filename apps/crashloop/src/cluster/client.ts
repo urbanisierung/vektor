@@ -41,6 +41,7 @@ export interface StartOptions {
   seed?: number;
   save?: Save;
   example?: boolean;
+  later?: boolean;
 }
 
 interface Remote {
