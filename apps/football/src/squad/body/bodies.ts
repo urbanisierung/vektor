@@ -115,7 +115,7 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
   let work: Promise<unknown> = far
     .then(() => load(1))
     // Phones do without the finest: 13 MB, and the next one keeps its normals.
-    .then(() => (lean ? undefined : load(2)))
+    .then(() => (lean && !only ? undefined : load(2)))
     .finally(rest);
   const ready = work;
 

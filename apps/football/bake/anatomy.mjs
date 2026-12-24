@@ -129,6 +129,12 @@ const fitting = (from, to, F, T, long, wide) => (p) => {
   const s = [dot(d, F[0]) * long, dot(d, F[1]) * wide, dot(d, F[2]) * wide];
   return [0, 1, 2].map((c) => to[c] + s[0] * T[0][c] + s[1] * T[1][c] + s[2] * T[2][c]);
 };
+/** p, turned by `angle` around an axis of unit length through `at`. */
+const turned = (p, at, axis, angle) => {
+  const d = sub(p, at);
+  const [c, n, x] = [Math.cos(angle), Math.sin(angle), cross(axis, d)];
+  return d.map((v, i) => at[i] + v * c + x[i] * n + axis[i] * dot(axis, d) * (1 - c));
+};
 function fit(v) {
   const joint = (name) => {
     const ids = rig.joints[`${name}____head`];
@@ -194,11 +200,19 @@ function fit(v) {
       k,
     );
     T[`hand${s}`] = hand;
-    T[`thumb1${s}`] = T[`thumb2${s}`] = hand;
-    // Fingers are straight in our rest pose: poses bend them.
+    // Measured with the hand spread: the thumb comes nearer to the fingers, in two steps.
+    const [root, middle, tip] = [1, 2, 3].map((n) => joint(`finger1-${n}.${s}`));
+    const near = (angle, at, p) => {
+      const spread = sub(hand(tip), hand(root));
+      return turned(p, at, unit(cross(spread, down)), angle);
+    };
+    T[`thumb1${s}`] = (p) => near(0.3, hand(root), hand(p));
+    T[`thumb2${s}`] = (p) => near(0.22, T[`thumb1${s}`](middle), T[`thumb1${s}`](p));
+    // Our rest pose has straight fingers, which poses bend; at ease they are bent a little.
+    const bent = (angle) => turned(down, [0, 0, 0], FRONT, side * angle);
     ["index", "middle", "ring", "little"].forEach((f, i) => {
       const joints = [1, 2, 3].map((n) => joint(`finger${i + 2}-${n}.${s}`));
-      const over = frame(down, FRONT);
+      const over = frame(bent(0.1 + 0.03 * i), FRONT);
       const one = fitting(
         joints[0],
         hand(joints[0]),
@@ -212,7 +226,7 @@ function fit(v) {
         joints[1],
         one(joints[1]),
         frame(sub(joints[2], joints[1]), toThumb),
-        over,
+        frame(bent(0.36 + 0.05 * i), FRONT),
         k,
         k,
       );
