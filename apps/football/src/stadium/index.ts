@@ -5,9 +5,11 @@ import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { createFlags } from "./flags";
 import { createGoals } from "./goals";
+import { createBoards } from "./boards";
 import { groundOf } from "./ground";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
+import { createScreens } from "./screens";
 
 /** Repeats of the water's texture, metres; and how fast it drifts. */
 const WAVES = 24;
@@ -52,8 +54,6 @@ export function createStadium(stage: Stage): Part & {
   seats: Promise<Seats>;
 } {
   const { engine, fixture, places, params, still } = stage;
-  const goals = createGoals(stage);
-  const flags = createFlags(stage);
   const ground = groundOf(fixture.home);
   Object.assign(places, {
     gantry: [...ground.gantry],
@@ -85,12 +85,17 @@ export function createStadium(stage: Stage): Part & {
     } else waiting.push(...pieces);
   });
   const moved = matrixAt([0, 0, 0]);
+  const parts: Part[] = [
+    createGoals(stage),
+    createFlags(stage),
+    createBoards(stage, ground),
+    createScreens(stage, ground),
+  ];
   return {
     seats: made.then(({ seats }) => seats),
     settle: () => ready,
     update(dt, time, cues) {
-      goals.update(dt, time, cues);
-      flags.update(dt, time, cues);
+      for (const part of parts) part.update(dt, time, cues);
       // A few pieces a frame, so that none of them takes long.
       for (let i = 0; i < 3 && waiting.length > 0; i++) put(waiting.shift()!);
       if (drifting.length === 0) return;

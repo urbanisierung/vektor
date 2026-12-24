@@ -1,6 +1,7 @@
 /** Everything that is moulded once, for the worker: stands, roof, walls, the city behind them, and the seats for the supporters. */
 import type { Club } from "../clubs/list";
 import type { Seats } from "../fans/seats";
+import { buildBeside } from "./beside";
 import { CITIES } from "./city";
 import { placesOf } from "./crowd";
 import { groundOf } from "./ground";
@@ -24,7 +25,8 @@ export function mould({ club, lean, only }: Order): Moulded {
   const started = performance.now();
   const ground = groundOf(club);
   const pieces: Piece[] = [];
-  if (only !== "city") pieces.push(...buildStands(ground, HOMES[club.id]!, lean));
+  if (only !== "city")
+    pieces.push(...buildStands(ground, HOMES[club.id]!, lean), ...buildBeside(ground, club, lean));
   if (only !== "stands") {
     const kit = new Kit(lean, { castsShadow: false });
     CITIES[club.id]?.build(kit);
