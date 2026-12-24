@@ -192,7 +192,7 @@ function flapLever(build: Build, m: Materials, rig: Rig): Joint {
   build.mesh(m.crackle).box([x, y + 0.018, z], [0.042, 0.012, 0.11], 0.006);
   for (const side of [-1, 1])
     build.mesh(m.metal).box([x + side * 0.014, y + 0.004, z], [0.003, 0.004, 0.1], 0.001);
-  const card = frame([x - 0.085, y + 0.004, z], [1, 0, 0], [0, 0, 1]);
+  const card = frame([x + 0.09, y + 0.004, z], [1, 0, 0], [0, 0, 1]);
   plate(build.mesh(m.cream), card, rect(0, 0, 0.096, 0.15), 0.002, 0.002);
   label(build.mesh(m.black), card, "FLAPS", 0, 0.055, 0.017, 0.003);
   ["UP", "TAKE-OFF", "LANDING"].forEach((text, i) =>

@@ -11,6 +11,8 @@ export interface Places {
   up: number;
   /** The pilot's eye. */
   seat: V3;
+  /** Radians that the pilot looks down at rest: horizon and dials in one picture. */
+  nod: number;
   /** Camera at the wing tip, and what it looks at. */
   wing: V3;
   wingLook: V3;
@@ -20,14 +22,15 @@ const KITE: Places = {
   back: 12,
   up: 3,
   seat: EYE,
+  nod: 0.09,
   wing: [6.5, 1.8, 2.3],
   wingLook: [0, 0.2, -3.5],
 };
-// Heron: seats and wing places are placeholders until its model is in.
 const HERON: Places = {
   back: 13,
   up: 3.2,
   seat: HERON_EYE,
+  nod: 0.15,
   wing: [6.8, 2, 2.6],
   wingLook: [0, 0, -3.5],
 };
@@ -35,6 +38,7 @@ const WASP: Places = {
   back: 13,
   up: 3.5,
   seat: WASP_EYE,
+  nod: 0.13,
   wing: [3.4, 0.55, 1.7],
   wingLook: [0, 0.3, -2.6],
 };
