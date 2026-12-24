@@ -26,6 +26,9 @@ export const OVER = 0.06;
  */
 const LIVELY = 1.6;
 
+/** How much higher than the street a pavement is, as `decks.wgsl` draws it. */
+export const KERB = 0.13;
+
 /** Lanes of a kind of road: metres from the middle, inner ones first; where cars stand, people walk and ride. */
 export interface Profile {
   lanes: readonly number[];
@@ -266,12 +269,13 @@ export function roadRecords(
   const walk = road.built ? (ROAD_WIDTHS[road.kind] ?? 9) / 2 - 0.9 : pavement;
   const feet = pavement ? Math.max(state.walk, about) : state.walk;
   const apart = road.built ? 0.3 : 0.5;
-  const line = (id: number, offset: number, back: boolean, salt: number) => {
+  const kerb = road.built || road.kind === RoadKind.path ? 0 : KERB;
+  const line = (id: number, offset: number, back: boolean, salt: number, up = 0) => {
     const points = back ? road.points.toReversed() : road.points;
     const side = back ? -1 : 1;
     const at = (p: (typeof points)[number]): V3 => {
       const [x, z] = [p.x - p.dz * offset, p.z + p.dx * offset];
-      return [x, (road.built ? p.y : height(x, z)) + OVER, z];
+      return [x, (road.built ? p.y : height(x, z)) + OVER + up, z];
     };
     let s: number | undefined;
     for (let i = 1; i < points.length; i++) {
@@ -299,8 +303,8 @@ export function roadRecords(
     if (state.ride > 0) line(rideLane(state.ride), ride * side, way === 1, 11);
     // People walk both ways on both pavements.
     if (feet > 0) {
-      line(walkLane(feet), (walk - apart) * side, way === 1, 5);
-      line(walkLane(feet), (walk + apart) * side, way === 0, 23);
+      line(walkLane(feet), (walk - apart) * side, way === 1, 5, kerb);
+      line(walkLane(feet), (walk + apart) * side, way === 0, 23, kerb);
     }
   }
   if (park && busy > 0 && !road.built) parkedCars(out, road, park, busy, height);
