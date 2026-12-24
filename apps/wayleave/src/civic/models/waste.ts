@@ -678,13 +678,13 @@ export const landfill: Model = {
   ],
 };
 
+const uneven = (a: number, r: number): number =>
+  0.3 * Math.sin(a * 13 + r * 2.1) +
+  0.22 * Math.sin(a * 31 - r * 3.7) +
+  0.16 * Math.sin(a * 57 + r * 5);
 /** Smooth and uneven, as tipped and rolled earth lies: grass on the finished half, open on the other, tracks on its ledges. */
 function hill(kit: Kit): void {
   const span = Math.acos(-0.12);
-  const uneven = (a: number, r: number): number =>
-    0.3 * Math.sin(a * 13 + r * 2.1) +
-    0.22 * Math.sin(a * 31 - r * 3.7) +
-    0.16 * Math.sin(a * 57 + r * 5);
   const side = (level: "near" | "far", stuff: StuffName, from: number, to: number, n: number) => {
     const cuts = level === "near" ? 3 : 1;
     const profile = level === "near" ? TERRACES : TERRACES.filter((_, i) => i % 2 === 0);
