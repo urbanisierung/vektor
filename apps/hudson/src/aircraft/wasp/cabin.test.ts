@@ -35,7 +35,7 @@ function world(night: boolean) {
     sim,
     city: {} as never,
     weather,
-    textures: { albedo: { width: 1024 } } as unknown as MaterialTextures,
+    textures: { albedo: { width: 1024, format: "rgba8unorm-srgb" } } as unknown as MaterialTextures,
     params: new URLSearchParams(),
     cover: new Uint8Array(2049 * 2049),
     craft,
