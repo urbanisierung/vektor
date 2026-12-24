@@ -512,9 +512,9 @@ fn vs(v: Vertex, i: Instance) -> @builtin(position) vec4f {
             records: buffer,
             count,
             group: bind(made, buffer),
-            write(data, now) {
+            write(changed, now) {
               patch.count = Math.min(now, count);
-              device.queue.writeBuffer(buffer, 0, data, 0, patch.count * CROWD_RECORD_FLOATS);
+              device.queue.writeBuffer(buffer, 0, changed, 0, patch.count * CROWD_RECORD_FLOATS);
             },
             remove() {
               const at = patches.indexOf(patch);

@@ -4,6 +4,7 @@
  */
 import { STREET_CELLS, type StreetTile, type StreetTileDesc } from "../api";
 import { createSpace } from "./streetplan";
+import naturalShader from "./streets_natural.wgsl?raw";
 import paintShader from "./streets_paint.wgsl?raw";
 
 export const PAINT_FORMAT = "rgba8unorm";
@@ -40,7 +41,7 @@ interface Entry {
   drawn: number; // its place among this page's spots
 }
 
-/** `texels`: a side of a square; `room`: words for all tiles; `half`: of the world, metres; `known`: `Terrain.streets.cover`. */
+/** `texels`: a side of a square; `room`: words for all tiles; `half`: of the world, metres; `known`: `Terrain.streets.cover`; `beds`: of `natural`. */
 export function createStreetPainter(
   device: GPUDevice,
   texels: number,
@@ -48,6 +49,7 @@ export function createStreetPainter(
   half: number,
   known: Uint8Array<ArrayBuffer>,
   touch: (x0: number, z0: number, x1: number, z1: number) => void,
+  beds?: Float32Array<ArrayBuffer>,
 ) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const tiles: Entry[] = [];
@@ -69,15 +71,41 @@ export function createStreetPainter(
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   device.queue.writeTexture({ texture: cover }, known, { bytesPerRow: 2049 }, [2049, 2049]);
+  const bedSide = beds ? Math.sqrt(beds.length) : 1;
+  const bedMap = beds
+    ? device.createTexture({
+        label: "beds",
+        format: "r32float",
+        size: [bedSide, bedSide],
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      })
+    : null;
+  if (beds && bedMap)
+    device.queue.writeTexture({ texture: bedMap }, beds, { bytesPerRow: bedSide * 4 }, [
+      bedSide,
+      bedSide,
+    ]);
   const paintLayout = device.createBindGroupLayout({
     label: "street paint",
     entries: [
       { binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: "read-only-storage" } },
       { binding: 1, visibility: VERTEX | FRAGMENT, buffer: { hasDynamicOffset: true } },
       { binding: 2, visibility: FRAGMENT, texture: { sampleType: "uint" } },
+      ...(bedMap
+        ? [
+            {
+              binding: 3,
+              visibility: FRAGMENT,
+              texture: { sampleType: "unfilterable-float" as const },
+            },
+          ]
+        : []),
     ],
   });
-  const module = device.createShaderModule({ label: "street paint", code: paintShader });
+  const module = device.createShaderModule({
+    label: "street paint",
+    code: paintShader + (bedMap ? naturalShader : ""),
+  });
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [paintLayout] });
   const over: GPUBlendComponent = { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" };
   const keep: GPUBlendComponent = { srcFactor: "zero", dstFactor: "one" };
@@ -179,9 +207,10 @@ export function createStreetPainter(
         { binding: 0, resource: { buffer: words } },
         { binding: 1, resource: { buffer: spots, size: 64 } },
         { binding: 2, resource: cover.createView() },
+        ...(bedMap ? [{ binding: 3, resource: bedMap.createView() }] : []),
       ],
     }),
-    page: pipeline("vs_page", "fs_page", "whole"),
+    page: pipeline("vs_page", bedMap ? "fs_natural" : "fs_page", "whole"),
     tile: pipeline("vs_tile", "fs_tile", "whole"),
     yard: pipeline("vs_yard", "fs_yard", "mark"),
     gardens: pipeline("vs_page", "fs_gardens", "land", true),
@@ -352,6 +381,20 @@ export function createStreetPainter(
   }
 
   return {
+    /** `beds` have changed within a box of metres. Before `cover`. */
+    beds(box: readonly [number, number, number, number]): void {
+      if (!beds || !bedMap) return;
+      const step = (2 * half) / (bedSide - 1);
+      const [i0, j0, i1, j1] = box.map((v, k) =>
+        Math.min(Math.max(Math[k < 2 ? "floor" : "ceil"]((v + half) / step), 0), bedSide - 1),
+      ) as [number, number, number, number];
+      device.queue.writeTexture(
+        { texture: bedMap, origin: [i0, j0] },
+        beds,
+        { bytesPerRow: bedSide * 4, offset: (j0 * bedSide + i0) * 4 },
+        [i1 - i0 + 1, j1 - j0 + 1],
+      );
+    },
     /** `known` was replaced by `now` within a box of metres. */
     cover(now: Uint8Array<ArrayBuffer>, box: readonly [number, number, number, number]): void {
       const step = half / 1024;
@@ -466,6 +509,7 @@ export function createStreetPainter(
     },
     destroy(): void {
       for (const t of [cover, stencil, ...drawn, ...resolved]) t.destroy();
+      bedMap?.destroy();
       for (const b of [words, spots]) b.destroy();
     },
   };

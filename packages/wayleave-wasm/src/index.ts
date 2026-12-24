@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 706;
+export const ABI = 708;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -12,9 +12,39 @@ export const COVER_SIDE = 2049;
 export const PLOT = 8;
 
 export const Zone = { none: 0, houses: 1, flats: 2, shops: 3, offices: 4, industry: 5 } as const;
-export const RoadKind = { street: 0, avenue: 1, highway: 2 } as const;
+export const RoadKind = {
+  street: 0,
+  avenue: 1,
+  highway: 2,
+  lane: 3,
+  trees: 4,
+  boulevard: 5,
+  oneWay: 6,
+  path: 7,
+  railway: 8,
+  tramStreet: 9,
+  ramp: 10,
+} as const;
 /** `KINDS` of roads.rs, metres from kerb to kerb. */
-export const ROAD_WIDTHS = [9, 17, 21] as const;
+export const ROAD_WIDTHS = [9, 17, 21, 6, 12, 24, 7, 4, 9, 11, 7] as const;
+/** How a piece of road lies, and what carries a bridge: `form` and `style` of roads.rs. */
+export const Form = { ground: 0, bridge: 1, tunnel: 2 } as const;
+export const Span = { beam: 0, arch: 1, cable: 2 } as const;
+/** Bits of `wish` (`ways::wish`): no snapping; the places are the way of a hand; over or under whatever is in the way. */
+export const Wish = { free: 1, hand: 2, over: 4, under: 8 } as const;
+/** `Junction` of junctions.rs. */
+export const Junction = {
+  end: 0,
+  bend: 1,
+  equal: 2,
+  major: 3,
+  lights: 4,
+  round: 5,
+  merge: 6,
+  stop: 7,
+} as const;
+/** `Rule` of junctions.rs, for the command `priority`. */
+export const Priority = { auto: 0, major: 1, lights: 2, stop: 3 } as const;
 /** `CATALOG` of buildings.rs. */
 export const ITEMS = [
   "wind-turbine",
@@ -99,6 +129,146 @@ export const MAPS = [
 /** `How` of command.rs. */
 export const Shape = { raise: 0, lower: 1, level: 2, slope: 3 } as const;
 
+/** `Service` of buildings.rs: what a city needs. Budgets have one more: the roads, 14. */
+export const Supply = {
+  power: 0,
+  water: 1,
+  sewage: 2,
+  waste: 3,
+  heat: 4,
+  fire: 5,
+  police: 6,
+  health: 7,
+  school: 8,
+  high: 9,
+  university: 10,
+  leisure: 11,
+  culture: 12,
+  transit: 13,
+} as const;
+export const SERVICES = 14;
+export const ROADS = SERVICES;
+/** `Reason` of needs.rs: why a building is content or not, why people left, what a wish is made of. */
+export const Reason = {
+  none: 0,
+  power: 1,
+  water: 2,
+  sewage: 3,
+  waste: 4,
+  heat: 5,
+  fire: 6,
+  crime: 7,
+  health: 8,
+  school: 9,
+  high: 10,
+  university: 11,
+  leisure: 12,
+  culture: 13,
+  transit: 14,
+  smoke: 15,
+  noise: 16,
+  place: 17,
+  tax: 18,
+  work: 19,
+  way: 20,
+  shops: 21,
+  hands: 22,
+  heads: 23,
+  customers: 24,
+  trade: 25,
+  policies: 26,
+  flood: 27,
+  burning: 28,
+  ministry: 29,
+  empty: 30,
+  jobs: 31,
+  settlers: 32,
+  mood: 33,
+} as const;
+/** `Code` of news.rs, which also says what `n` and `about` of each are. */
+export const News = {
+  dark: 1,
+  dry: 2,
+  cold: 3,
+  sewage: 4,
+  waste: 5,
+  fire: 6,
+  fireOut: 7,
+  burnt: 8,
+  crime: 9,
+  sick: 10,
+  schoolFull: 11,
+  highFull: 12,
+  noSchool: 13,
+  noPark: 14,
+  smoke: 15,
+  noise: 16,
+  milestone: 17,
+  left: 18,
+  came: 19,
+  broke: 20,
+  ministry: 21,
+  storm: 22,
+  heat: 23,
+  flood: 24,
+  floodOver: 25,
+  idle: 26,
+  hands: 27,
+  level: 28,
+  needHomes: 29,
+  needShops: 30,
+  needWork: 31,
+  trade: 32,
+  loanPaid: 33,
+  rich: 34,
+  taxHigh: 35,
+  noFire: 36,
+} as const;
+/** `POLICIES` of policies.rs, by number. */
+export const POLICIES = [
+  "free-buses",
+  "smoke-filters",
+  "sorted-waste",
+  "quiet-nights",
+  "tree-rows",
+  "thick-walls",
+  "small-trade",
+  "tech-park",
+  "school-meals",
+  "evening-classes",
+  "smoke-alarms",
+  "street-watch",
+  "car-free-centre",
+  "lorry-ban",
+  "water-meters",
+  "street-parties",
+  "visitors-tax",
+  "green-roofs",
+  "free-museums",
+  "tall-houses",
+] as const;
+/** Data views, see `view` in draw.rs. */
+export const View = {
+  power: 0,
+  water: 1,
+  waste: 2,
+  value: 3,
+  happy: 4,
+  air: 5,
+  noise: 6,
+  fire: 7,
+  police: 8,
+  health: 9,
+  education: 10,
+  leisure: 11,
+  transit: 12,
+  traffic: 13,
+  density: 14,
+  level: 15,
+} as const;
+/** Squares a side of a data view, 16 m each. */
+export const VIEW_SIDE = 256;
+
 /** Offsets into `City.stats`. */
 export const Stat = {
   money: 0,
@@ -113,8 +283,17 @@ export const Stat = {
   tax: 12,
   roads: 17,
   land: 18,
+  /** 0..100. */
+  happy: 19,
+  /** Percent of those who could work. */
+  idle: 20,
+  debt: 21,
+  /** People at home without power. */
+  dark: 22,
+  /** How much news there has ever been: ask with `news` when it rises. */
+  news: 23,
 } as const;
-const STATS = 19;
+const STATS = 24;
 
 export const Fault = {
   none: 0,
@@ -129,17 +308,50 @@ export const Fault = {
   nothing: 9,
   locked: 10,
   council: 11,
+  /** Two roads in too small an angle, or a bend too tight to drive. */
+  sharp: 12,
+  credit: 13,
 } as const;
 export type FaultCode = (typeof Fault)[keyof typeof Fault];
 
 export type Point = readonly [x: number, z: number];
 export type Command =
   | { do: "road"; kind: number; curve: readonly [Point, Point, Point] }
+  /** Start, middle, end; more curves: middle and end again. Two places: straight. With `Wish.hand` the places a hand went through, up to 256. */
+  | { do: "path"; kind: number; wish?: number; places: readonly Point[] }
+  /** A rectangle of streets from corner to corner, turned by `turn` radians, with blocks of about `size` metres along and across. */
+  | {
+      do: "grid";
+      kind: number;
+      wish?: number;
+      from: Point;
+      to: Point;
+      turn: number;
+      size: Point;
+    }
+  /** The road at a place becomes another kind. */
+  | { do: "upgrade"; kind: number; at: Point }
+  /** Where roads meet: a roundabout. */
+  | { do: "circle"; at: Point; radius: number }
+  /** Who goes first where roads meet: see `Priority`. */
+  | { do: "priority"; at: Point; rule: number }
+  /** Takes the last deed back: up to 30, less than a month old. */
+  | { do: "undo" }
   | { do: "zone"; zone: number; radius: number; places: readonly Point[] }
   | { do: "place"; item: number; at: Point }
   | { do: "remove"; at: Point }
   | { do: "tax"; zone: number; percent: number }
   | { do: "speed"; speed: number }
+  /** `of`: a `Supply` or `ROADS`; 50 to 150 percent. */
+  | { do: "budget"; of: number; percent: number }
+  /** `number`: place in `POLICIES`. */
+  | { do: "policy"; number: number; on: boolean }
+  /** `size`: place in `facts().loans`. */
+  | { do: "borrow"; size: number }
+  /** `loan`: place in `books().loans`. */
+  | { do: "repay"; loan: number }
+  /** Fires, storms, heat waves and floods that no scenario asks for. */
+  | { do: "trouble"; on: boolean }
   /** Buses and trams (`Service`). `line`: an old one to change, none for a new one. No vehicles: it goes. No stops: they stay. */
   | {
       do: "line";
@@ -165,8 +377,61 @@ export interface Preview extends Answer {
 }
 /** Words of an entry, and offsets in it. `f`: read it from `floats`. */
 export const Road = { words: 10, id: 0, kind: 1, curveF: 2, lengthF: 8, loadF: 9 } as const;
+/** Roads as they lie, see `Laid` of `City.laid()`. */
+export const LaidRoad = {
+  words: 14,
+  id: 0,
+  /** kind | `Form` << 8 | `Span` << 16 | part of a roundabout << 24 */
+  look: 1,
+  /** Nodes at its start and end. */
+  from: 2,
+  to: 3,
+  curveF: 4,
+  /** Of start, middle, end of the curve, over the water. On the ground the land says how high it lies. */
+  heightsF: 10,
+  lengthF: 13,
+} as const;
+export const LaidNode = {
+  words: 7,
+  id: 0,
+  /** `Junction` | arms << 8 | the world outside << 16 */
+  look: 1,
+  xF: 2,
+  zF: 3,
+  yF: 4,
+  /** The two roads that go first, 0xffffffff: none. */
+  first: 5,
+} as const;
+/** What a preview of a command that makes roads leaves (`draft` of draw.rs), also when it cannot be done. */
+export const Draft = {
+  words: 19,
+  costF: 0,
+  /** The first curve as a whole, after snapping. */
+  curveF: 1,
+  roadF: 7,
+  /** Bridges and tunnels. */
+  builtF: 8,
+  earthF: 9,
+  tornF: 10,
+  /** Where the trouble is, when it has a place. */
+  troubleF: 11,
+  /** Plots that would open, that would close. */
+  opened: 13,
+  closed: 14,
+  /** How many of each follow, in this order. */
+  pieces: 15,
+  guides: 16,
+  houses: 17,
+  plots: 18,
+} as const;
+/** `look` as in `LaidRoad`. */
+export const DraftPiece = { words: 11, look: 0, curveF: 1, heightsF: 7, lengthF: 10 } as const;
+export const DraftGuide = { words: 6, hint: 0, valueF: 1, fromF: 2, toF: 4 } as const;
+export const DraftPlot = { words: 3, xF: 0, zF: 1, bearingF: 2 } as const;
+/** What a shape has followed, and what the value of the guide says: metres moved, but degrees, metres long, plots between. */
+export const Hint = { end: 0, road: 1, middle: 2, angle: 3, length: 4, beside: 5 } as const;
 export const Building = {
-  words: 11,
+  words: 12,
   id: 0,
   xF: 1,
   yF: 2,
@@ -179,6 +444,18 @@ export const Building = {
   builtF: 8,
   people: 9,
   road: 10,
+  /** `Lacks` as bits | mood (0..100) << 8 */
+  state: 11,
+} as const;
+export const Lacks = {
+  power: 1,
+  water: 2,
+  /** Homes that nobody lives in. */
+  people: 4,
+  burning: 8,
+  ruin: 16,
+  flooded: 32,
+  heat: 64,
 } as const;
 /** `Traffic::words`. The slices of a day: `SLICE_HOURS`. */
 export const Traffic = {
@@ -359,6 +636,147 @@ export interface Place {
   /** From the rim of the world to the part to build on; empty: none. Outside of it they are only a picture. */
   highway: Point[];
   railway: Point[];
+  /** Heights of the hills beyond the map, metres, every 45 degrees clockwise from north; snow lies above `snow`. */
+  horizon: number[];
+  snow: number;
+}
+
+/** `points`: how much a reason adds to the mood, which begins at 52. `reason`: see `Reason`. */
+export interface Why {
+  reason: number;
+  points: number;
+}
+export interface About {
+  id: number;
+  item: number;
+  zone: number;
+  level: number;
+  /** Bits of `Lacks`. */
+  state: number;
+  mood: number;
+  people: number;
+  room: number;
+  workers: number;
+  jobs: number;
+  /** Children, young, grown, old. */
+  ages: number[];
+  /** Of the grown: went to high school, to university. */
+  high: number;
+  learned: number;
+  /** 0..255. */
+  value: number;
+  smoke: number;
+  noise: number;
+  crime: number;
+  minutesToWork: number;
+  minutesToShops: number;
+  /** What the next level asks for: mood, worth of the land (0..255), percent schooled in the city. */
+  next: { mood: number; value: number; schooled: number };
+  /** A thing of the catalogue: who comes, for how many it is enough, coins a month. */
+  used: number;
+  gives: number;
+  upkeep: number;
+  x: number;
+  z: number;
+  /** The weightiest first. */
+  why: Why[];
+}
+export interface NewsLine {
+  number: number;
+  /** See `News`. */
+  code: number;
+  about: number;
+  day: number;
+  at: Point | null;
+  n: number;
+}
+/** Houses, flats, shops, offices, industry, trade, visitors, policies that earn. */
+export const INCOME = 8;
+/** Services, roads, loans, policies. */
+export const EXPENSES = SERVICES + 3;
+export interface Books {
+  last: { income: number[]; expenses: number[] };
+  /** What a month would bring as things stand. */
+  now: { income: number[]; expenses: number[] };
+  /** Factors, 1 is usual: services, roads. */
+  budget: number[];
+  policies: boolean[];
+  /** Months that the ministry stays, months in a row without money. */
+  ministry: number;
+  red: number;
+  loans: { left: number; rate: number }[];
+}
+/** Offsets into `society()`, see `state_of` in draw.rs. */
+export const Society = {
+  happy: 0,
+  air: 1,
+  schooled: 2,
+  learned: 3,
+  crime: 4,
+  value: 5,
+  idle: 6,
+  dark: 7,
+  dry: 8,
+  cold: 9,
+  clean: 10,
+  commute: 11,
+  ages: 12,
+  /** By schooling: none, high school, university. */
+  hands: 16,
+  jobs: 19,
+  fill: 22,
+  shops: 25,
+  customers: 26,
+  trade: 27,
+  room: 28,
+  came: 29,
+  born: 30,
+  died: 31,
+  left: 32,
+  charge: 33,
+  store: 34,
+  heat: 35,
+  flood: 36,
+  /** By zone, three times: reason, share of the wish. */
+  wishes: 37,
+  /** By service: need, made, got, how much it is expected (0..1). */
+  services: 67,
+} as const;
+/** Columns of `past()`, a row for each month. */
+export const Past = {
+  words: 14,
+  money: 0,
+  income: 1,
+  expenses: 2,
+  people: 3,
+  jobs: 4,
+  happy: 5,
+  idle: 6,
+  air: 7,
+  crime: 8,
+  value: 9,
+  schooled: 10,
+  powerNeed: 11,
+  powerMade: 12,
+  clean: 13,
+} as const;
+export interface Facts {
+  items: {
+    cost: number;
+    upkeep: number;
+    jobs: number;
+    /** `Supply`, or -1. */
+    service: number;
+    gives: number;
+    /** Metres along streets, 0 as far as the roads go. */
+    reach: number;
+    smoke: number;
+    din: number;
+    lift: number;
+  }[];
+  /** Coins a month for each person; what homes, flats, shops, offices, industry think of it. */
+  policies: { cost: number; moods: number[] }[];
+  loans: { coins: number; months: number; interest: number }[];
 }
 
 interface Exports {
@@ -394,6 +812,20 @@ export function encode(command: Command): Uint32Array {
   switch (command.do) {
     case "road":
       return Uint32Array.from([1, command.kind, ...places(command.curve)]);
+    case "path":
+      return Uint32Array.from([17, command.kind, command.wish ?? 0, ...places(command.places)]);
+    case "grid": {
+      const { kind, wish = 0, from, to, turn, size } = command;
+      return Uint32Array.from([8, kind, wish, ...places([from, to]), f(turn), ...places([size])]);
+    }
+    case "upgrade":
+      return Uint32Array.from([9, command.kind, ...places([command.at])]);
+    case "circle":
+      return Uint32Array.from([18, ...places([command.at]), f(command.radius)]);
+    case "priority":
+      return Uint32Array.from([19, ...places([command.at]), command.rule]);
+    case "undo":
+      return Uint32Array.from([7]);
     case "zone":
       return Uint32Array.from([2, command.zone, f(command.radius), ...places(command.places)]);
     case "place":
@@ -409,6 +841,16 @@ export function encode(command: Command): Uint32Array {
       const id = line === undefined ? 0 : line + 1;
       return Uint32Array.from([13, id, kind, vehicles, f(fare), ...places(stops)]);
     }
+    case "budget":
+      return Uint32Array.from([10, command.of, f(command.percent)]);
+    case "policy":
+      return Uint32Array.from([11, command.number, Number(command.on)]);
+    case "borrow":
+      return Uint32Array.from([12, 0, command.size]);
+    case "repay":
+      return Uint32Array.from([12, 1, command.loan]);
+    case "trouble":
+      return Uint32Array.from([20, Number(command.on)]);
     case "answer":
       return Uint32Array.from([15, command.question, command.answer]);
     case "begin":
@@ -419,6 +861,12 @@ export function encode(command: Command): Uint32Array {
     }
   }
 }
+
+/** The middle of the curve from `a` to `b` that goes through `p`, for `path`. */
+export const through = (a: Point, p: Point, b: Point): Point => [
+  2 * p[0] - (a[0] + b[0]) / 2,
+  2 * p[1] - (a[1] + b[1]) / 2,
+];
 
 export type City = ReturnType<typeof open>;
 
@@ -474,6 +922,12 @@ function open(x: Exports) {
       if (command.do === "begin") refresh();
       return fault;
     },
+    /** Takes back the last build. */
+    undo(): FaultCode {
+      const at = x.inbox(1);
+      new Uint32Array(x.memory.buffer, at, 1)[0] = 7;
+      return x.act() as FaultCode;
+    },
     /** What `act` would do, for the picture under the pointer: see `draw::preview`. */
     preview(command: Command): Preview {
       send(command);
@@ -482,10 +936,21 @@ function open(x: Exports) {
     },
     /** All roads, see `Road`. */
     roads: () => ask(0),
+    /** Roads as they lie, bridges and tunnels among them (`LaidRoad`), and where they meet (`LaidNode`). */
+    laid(): { roads: Answer; nodes: Answer } {
+      const { words, floats } = ask(11);
+      const middle = 2 + words[0]! * LaidRoad.words;
+      return {
+        roads: { words: words.subarray(2, middle), floats: floats.subarray(2, middle) },
+        nodes: { words: words.subarray(middle), floats: floats.subarray(middle) },
+      };
+    },
     /** The buildings of a chunk, see `Building`. */
     buildings: (chunk: number) => ask(1, chunk),
     /** All plots that can be built on, see `Plot`. */
     plots: () => ask(2),
+    /** A data view (README): 256 x 256 bytes over the part to build on, row by row from the north west. Empty: not known yet. */
+    field: (view: number) => ask(3, view),
     /** Traffic of all roads, see `Traffic`. */
     traffic: () => ask(6),
     /** Who drives on a road, from where to where, see `Trip`. */
@@ -496,6 +961,123 @@ function open(x: Exports) {
     vehicles: () => ask(7),
     /** Buses and trams, see `Line`. */
     lines: () => ask(8),
+    /** A data view (`View`): `VIEW_SIDE` squares a side, rows from the north west. Valid until the next call. */
+    view(which: number): Uint8Array {
+      const { words } = ask(3, which);
+      return new Uint8Array(words.buffer, words.byteOffset, words.byteLength);
+    },
+    /** Everything about one building, or null if it is gone. */
+    about(id: number): About | null {
+      const { words, floats } = ask(4, id);
+      if (!words.length) return null;
+      const size = words[1]!;
+      const why = Array.from({ length: words[28]! }, (_, i) => ({
+        reason: words[29 + 2 * i]!,
+        points: floats[30 + 2 * i]!,
+      }));
+      return {
+        id: words[0]!,
+        item: (size >> 16) & 255,
+        zone: size >>> 24,
+        level: words[2]! & 255,
+        state: words[2]! >>> 8,
+        mood: words[3]!,
+        people: words[4]!,
+        room: words[5]!,
+        workers: words[6]!,
+        jobs: words[7]!,
+        ages: Array.from(words.subarray(8, 12)),
+        high: words[12]!,
+        learned: words[13]!,
+        value: floats[14]!,
+        smoke: floats[15]!,
+        noise: floats[16]!,
+        crime: floats[17]!,
+        minutesToWork: words[18]!,
+        minutesToShops: words[19]!,
+        next: { mood: floats[20]!, value: floats[21]!, schooled: floats[22]! },
+        used: floats[23]!,
+        gives: floats[24]!,
+        upkeep: floats[25]!,
+        x: floats[26]!,
+        z: floats[27]!,
+        why,
+      };
+    },
+    /** What has happened after the news with this number, oldest first. */
+    news(after: number): NewsLine[] {
+      const { words, floats } = ask(5, after);
+      return Array.from({ length: words.length / 7 }, (_, i) => {
+        const o = 7 * i;
+        return {
+          number: words[o]!,
+          code: words[o + 1]! & 255,
+          about: words[o + 1]! >>> 8,
+          day: words[o + 2]!,
+          at: words[o + 3] ? ([floats[o + 4]!, floats[o + 5]!] as const) : null,
+          n: floats[o + 6]!,
+        };
+      });
+    },
+    /** The past, see `Past`; at most forty years. */
+    past: () => ask(9),
+    books(): Books {
+      const { words, floats } = ask(14);
+      let at = 0;
+      const take = (n: number): number[] => Array.from(floats.subarray(at, (at += n)));
+      const month = () => ({ income: take(INCOME), expenses: take(EXPENSES) });
+      const [last, now, budget] = [month(), month(), take(SERVICES + 1)];
+      const [bits, ministry, red, count] = words.subarray(at, (at += 4)) as unknown as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      const loans = Array.from({ length: count }, () => {
+        const [left, rate] = take(2);
+        return { left: left!, rate: rate! };
+      });
+      const policies = POLICIES.map((_, i) => ((bits >>> i) & 1) === 1);
+      return { last, now, budget, policies, ministry, red, loans };
+    },
+    /** The people, their wishes, the services: see `Society`. Valid until the next call. */
+    society: (): Float32Array => ask(15).floats,
+    /** The buildings that give a service: who comes, and for how many it is enough. */
+    posts(service: number): { id: number; used: number; gives: number; x: number; z: number }[] {
+      const { words, floats } = ask(16, service);
+      return Array.from({ length: words.length / 5 }, (_, i) => ({
+        id: words[5 * i]!,
+        used: floats[5 * i + 1]!,
+        gives: floats[5 * i + 2]!,
+        x: floats[5 * i + 3]!,
+        z: floats[5 * i + 4]!,
+      }));
+    },
+    /** What never changes: prices, reaches, what policies cost and who hates them. Ask once. */
+    facts(): Facts {
+      const { words, floats } = ask(17);
+      let at = 0;
+      const f = (): number => floats[at++]!;
+      const list = <T>(of: () => T): T[] => Array.from({ length: words[at++]! }, of);
+      const items = list(() => {
+        const [cost, upkeep] = [f(), f()];
+        const [jobs, service] = [words[at++]!, words[at++]! - 1];
+        return {
+          cost,
+          upkeep,
+          jobs,
+          service,
+          gives: f(),
+          reach: f(),
+          smoke: f(),
+          din: f(),
+          lift: f(),
+        };
+      });
+      const policies = list(() => ({ cost: f(), moods: [f(), f(), f(), f(), f()] }));
+      const loans = list(() => ({ coins: f(), months: f(), interest: f() }));
+      return { items, policies, loans };
+    },
     /** How the scenario stands, see `Tale`. */
     tale: () => ask(10),
     /** What a scenario has, for menus, see `Kit`. */
@@ -536,7 +1118,9 @@ function open(x: Exports) {
         at: [floats[at++]!, floats[at++]!] as const,
         radius: floats[at++]!,
       }));
-      return { wind, finds, highway: line(), railway: line() };
+      const [highway, railway] = [line(), line()];
+      const horizon = [...floats.subarray(at, at + 8)];
+      return { wind, finds, highway, railway, horizon, snow: floats[at + 8]! };
     },
     /** Where the land has changed since `Stat.land` was `version`: least x, z, greatest x, z. Null: nowhere. */
     landSince(version: number): [number, number, number, number] | null {

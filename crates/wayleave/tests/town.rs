@@ -30,6 +30,11 @@ fn town() -> City {
         })
         .unwrap();
     }
+    city.state.economy.money += 20_000.0;
+    for (item, x) in [(0, -1470.0), (1, -1000.0)] {
+        let at = v2(x, 0.0);
+        city.act(&Command::Place { item, at }).unwrap();
+    }
     city
 }
 fn run(city: &mut City, steps: u32) {
@@ -48,7 +53,7 @@ fn crossing_roads_meet() {
 #[test]
 fn a_town_grows_and_earns() {
     let mut city = town();
-    run(&mut city, 60 * 240);
+    run(&mut city, 60 * 400);
     let e = &city.state.economy;
     assert!(e.people > 150, "{} people", e.people);
     assert!(e.jobs > 60, "{} jobs", e.jobs);

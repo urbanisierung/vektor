@@ -1,0 +1,119 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import { Kbd } from "@cascivo/react";
+import Deck from "../../components/Deck.astro";
+import { type Question, Questions } from "../../components/questions";
+import { root } from "../../lib/game";
+import Page from "../../layouts/Page.astro";
+import { full } from "../../lib/pictures";
+import hero from "../../stills/wayleave-hero.webp";
+
+// Until Wayleave is in the shared list of games (lib/game.ts), this page stands on the plain layout.
+const play = `${root(import.meta.env.BASE_URL)}wayleave/play/`;
+
+const controls: [string, string[], string][] = [
+  ["Use the tool in hand", ["Left click"], "Tap, or drag one finger"],
+  ["Move the view", ["W", "A", "S", "D", "Arrows"], "Drag two fingers"],
+  ["Turn the view", ["Q", "E", "Right drag"], "Twist two fingers"],
+  ["Closer and farther", ["Wheel"], "Pinch"],
+  ["Put the tool down, open the menu", ["Esc"], "Menu button"],
+];
+const questions: Question[] = [
+  [
+    "Which browsers can run it?",
+    "Any with WebGPU: Chrome and Edge on a computer, Safari 26 or later, and Firefox 141 or later on Windows. The settings have a quality choice if your graphics chip struggles.",
+  ],
+  [
+    "Where is my city kept?",
+    "In your browser. The game saves by itself each month, has ten slots of your own, and can write a city to a file that you load again anywhere.",
+  ],
+  [
+    "Does it cost anything, or need an account?",
+    "No. It is a game for one player, there is nothing to buy and no server to sign in to.",
+  ],
+];
+---
+
+<Page
+  title="Wayleave: a city builder in your browser"
+  description="Draw roads, paint zones, serve your people and watch a city grow. Ten scenarios with a story, and free play on fifteen lands."
+  color="#0e1618"
+  mood="vektor"
+>
+  <main>
+    <header class="hero">
+      <Picture
+        src={hero}
+        alt="A young town of low houses along new streets on open green land, under a sky with clouds"
+        {...full}
+        loading="eager"
+        fetchpriority="high"
+        class="hero-still"
+      />
+      <div class="hero-text">
+        <h1>Wayleave</h1>
+        <p class="lead">
+          Draw a road, paint a zone beside it, and watch who moves in. A city builder for one player.
+        </p>
+        <p><a href={play}>Play Wayleave</a></p>
+      </div>
+    </header>
+
+    <Deck level={4} id="city" title="Your city">
+      <div class="copy">
+        <p>
+          Power and water run under the streets, so every road you draw is a right of way you grant.
+          Houses, flats, shops, offices and industry grow where you zone them, and three advisers
+          will tell you what they think of it.
+        </p>
+      </div>
+    </Deck>
+
+    <Deck level={3} id="scenarios" title="Ten scenarios">
+      <div class="copy">
+        <p>
+          Found your first street. Get a town across one bridge at rush hour. Keep a mill town alive
+          after the mill. Each has its own land, its own trouble and three medals.
+        </p>
+      </div>
+    </Deck>
+
+    <Deck level={2} id="controls" title="Controls">
+      <div class="table-wrap">
+        <table class="controls">
+          <thead>
+            <tr>
+              <th scope="col">Action</th>
+              <th scope="col">Keyboard and mouse</th>
+              <th scope="col">Touch</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              controls.map(([action, keys, touch]) => (
+                <tr>
+                  <th scope="row">{action}</th>
+                  <td>
+                    {keys.map((key) => (
+                      <Kbd>{key}</Kbd>
+                    ))}
+                  </td>
+                  <td>{touch}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </Deck>
+
+    <Deck level={1} id="questions" title="Before you found it">
+      <Questions items={questions} />
+    </Deck>
+  </main>
+  <Fragment slot="footer">
+    Wayleave runs on Vektor, a WebGPU engine. Every surface, model and sound in the game is generated
+    by code when it loads.
+  </Fragment>
+</Page>

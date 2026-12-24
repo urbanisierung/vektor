@@ -131,7 +131,7 @@ fn show(id: u32, at: vec3f, dir: vec2f, moved: f32, size: f32, key: u32, pace: f
     let tone = select(0x0a14ffu, 0xd2ecffu, ahead);
     // Tail lamps are the weaker ones.
     let bright = select(0.45, 1.0, ahead) * (1.0 - 0.85 * smoothstep(2000.0, thing.to.w, far));
-if frame.brakes > 0.0 && far < 260.0 {
+    if frame.brakes > 0.0 && far < 260.0 {
       // Near enough to tell the two lamps of a car.
       let side = vec2f(-dir.y, dir.x) * 0.6;
       let glow = 2.0 + 0.35 * bright;

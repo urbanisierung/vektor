@@ -403,7 +403,8 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     const infoWords = new Uint32Array(info.buffer);
     info.set([min[0], min[1], spacing]);
     infoWords[3] = side;
-    info[4] = tier.finest;
+    // Hills seen from above show every coarse triangle, and the sun's shade over the land (suncity.ts) knows the true height.
+    info[4] = tier.finest * (terrain.streets?.natural ? 3 : 1);
     infoWords[5] = nodes.levels;
     info[6] = tier.far;
     info[7] = tier.relief;

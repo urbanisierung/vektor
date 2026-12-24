@@ -286,6 +286,41 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
     case 19u: {
       return paint(mix(lawn(p), vec3f(0.12, 0.1, 0.06), 0.6), 0.95, 1.0, 1.0);
     }
+    // Plots of made up towns.
+    case 20u: {
+      // Mown at the weekend, every garden another day.
+      let own = f32(seed & 31u) / 31.0;
+      let stripe = mix(0.5, smoothstep(-0.3, 0.3, sin((p.x * (0.6 + own) + p.y * (1.2 - own)) * 3.6)), 1.0 - smoothstep(0.25, 0.8, spot.texel));
+      let c = mix(lawn(p), vec3f(0.050, 0.100, 0.022) * (0.7 + 0.6 * grains(p, 3.0)), 0.6);
+      return paint(c * (0.85 + 0.3 * own + 0.14 * (stripe - 0.5)), 0.94, 1.0, 1.0);
+    }
+    case 21u: {
+      let bloom = step(0.8, hash2(vec2i(floor(p * 5.0)))) * (1.0 - smoothstep(0.15, 0.5, spot.texel));
+      let c = mix(mix(earth(p) * 0.6, lawn(p) * 0.8, 0.6), vec3f(0.36, 0.12, 0.13) + 0.2 * hash2(vec2i(floor(p * 2.0))), bloom * 0.7);
+      return paint(c, 0.95, 1.0, 1.0);
+    }
+    case 22u: {
+      let stones = mix(0.5, hash2(vec2i(floor(p * 14.0))), 1.0 - smoothstep(0.07, 0.2, spot.texel));
+      return paint(vec3f(0.30, 0.27, 0.225) * (0.68 + 0.4 * stones + 0.3 * grains(p, 3.0)), 0.95, 0.7, 1.0);
+    }
+    case 23u: {
+      let tracks = lines(p.x * 0.8 + p.y * 0.6, 3.1, 0.5) * smoothstep(0.4, 0.7, grains(p, 9.0));
+      return paint(earth(p) * vec3f(1.15, 1.0, 0.85) * (1.0 - 0.35 * tracks), 0.96, 0.9, 1.0);
+    }
+    case 24u: {
+      let size = 0.12 + 0.08 * f32(seed & 1u);
+      let q = vec2f(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34);
+      let cell = vec2i(floor(q / size));
+      let own = mix(0.5, hash2(cell), 1.0 - smoothstep(0.3, 1.0, spot.texel / size));
+      let joint = max(lines(q.x, size, 0.014), lines(q.y, size, 0.014));
+      let tint = mix(vec3f(0.185, 0.178, 0.17), vec3f(0.225, 0.135, 0.10), step(0.5, f32((seed >> 1u) & 7u) / 7.0));
+      return paint(tint * (0.72 + 0.4 * own + 0.25 * grains(p, 4.0)) * (1.0 - 0.45 * joint), 0.88, 0.5, 1.0);
+    }
+    case 25u: {
+      let board = vec2f(floor(p.x / 0.14), floor(p.y / 3.0 + hash2(vec2i(vec2f(floor(p.x / 0.14), 3.0)))));
+      let own = mix(0.5, hash2(vec2i(board)), 1.0 - smoothstep(0.05, 0.2, spot.texel));
+      return paint(vec3f(0.215, 0.15, 0.10) * (0.7 + 0.5 * own + 0.2 * grains(p, 2.0)) * (1.0 - 0.5 * lines(p.x, 0.14, 0.012)), 0.85, 0.3, 1.0);
+    }
     case 14u: {
       return paint(asphalt(p, 0.6 + 0.4 * f32(seed & 3u) / 3.0), 0.88, 0.15, 1.0);
     }

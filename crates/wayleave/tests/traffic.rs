@@ -35,10 +35,14 @@ fn settle(city: &mut City, zone: Zone, at: V2, people: u16, jobs: u16) {
         seed: 1,
         road,
         built: 1.0,
-        homes: people / 3,
+        // Without homes they neither come nor go.
+        homes: 0,
         people,
         jobs,
         workers: 0,
+        folk: wayleave::buildings::Folk::default(),
+        mood: 55,
+        fire: 0,
     });
 }
 fn run(city: &mut City, months: u32) {

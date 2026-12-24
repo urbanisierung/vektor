@@ -2,6 +2,7 @@
 //! tick look for their ways under the load there is, an eighth of all nodes at a time, so that each eighth reacts to the others.
 //! Volumes are whole numbers (`UNIT`), so what is taken away is exactly what was added, and saves stay small.
 use crate::buildings::Buildings;
+use crate::junctions::{self, Junction};
 use crate::lots::Zone;
 use crate::maths::V2;
 use crate::roads::{KINDS, Roads};
@@ -238,7 +239,9 @@ fn mix(a: u32, b: u32) -> f32 {
 impl Traffic {
     /// After roads have changed, or a city was read. New roads take over the traffic of those they were cut from.
     pub fn sync(&mut self, roads: &Roads, fresh: bool) {
-        let (nodes, count) = (roads.nodes.len(), 2 * roads.segments.len());
+        let nodes = roads.nodes.len();
+        // Never fewer than before: a road that is gone may leave something to a new one.
+        let count = (2 * roads.segments.len()).max(self.parts[0].len());
         let old = core::mem::take(&mut self.arcs);
         self.arcs = vec![Arc::default(); count];
         for (id, s) in roads.each() {
@@ -248,12 +251,17 @@ impl Traffic {
                 length: s.length,
                 kind: s.kind,
             };
-            self.arcs[2 * id as usize] = one;
-            self.arcs[2 * id as usize + 1] = Arc {
-                from: s.b,
-                to: s.a,
-                ..one
-            };
+            // No cars on paths and tracks; on a one-way road none come back.
+            if s.what().capacity > 0.0 {
+                self.arcs[2 * id as usize] = one;
+            }
+            if s.what().capacity > 0.0 && !s.what().one_way {
+                self.arcs[2 * id as usize + 1] = Arc {
+                    from: s.b,
+                    to: s.a,
+                    ..one
+                };
+            }
         }
         for list in self.parts.iter_mut().chain([&mut self.fresh]) {
             list.resize(count, [0; FLOWS]);
@@ -294,19 +302,14 @@ impl Traffic {
                 .iter()
                 .map(|n| n.as_ref().map_or(V2::default(), |n| n.at)),
         );
-        self.crossings = (0..nodes)
-            .map(|n| {
-                let arms =
-                    &self.reaching.1[self.reaching.0[n] as usize..self.reaching.0[n + 1] as usize];
-                let large = arms
-                    .iter()
-                    .filter(|&&id| self.arcs[id as usize].kind > 0)
-                    .count();
-                match (arms.len(), large) {
-                    (0..=2, _) => Crossing::Free,
-                    (_, 3..) => Crossing::Lights,
+        self.crossings = (0..nodes as u32)
+            .map(|n| match roads.nodes[n as usize] {
+                None => Crossing::Free,
+                Some(_) => match junctions::judge(roads, n).0 {
+                    Junction::End | Junction::Bend => Crossing::Free,
+                    Junction::Lights => Crossing::Lights,
                     _ => Crossing::Give,
-                }
+                },
             })
             .collect();
         for id in 0..count {
@@ -321,7 +324,7 @@ impl Traffic {
         let none = Arc::default();
         let gone: Vec<usize> = (0..old.len())
             .step_by(2)
-            .filter(|&i| old[i].length > 0.0 && self.arcs[i] != old[i])
+            .filter(|&i| old[i].length > 0.0 && self.arcs.get(i) != Some(&old[i]))
             .collect();
         let new: Vec<usize> = (0..self.arcs.len())
             .step_by(2)
@@ -391,17 +394,19 @@ impl Traffic {
             Crossing::Give => {
                 let arms = self.around(a.to);
                 // Those who go first are in the way of those who do not.
-                let (mut first, mut across) = (0, 0.0);
+                let (mut first, mut across) = (0.0_f32, 0.0);
+                let rank = |id: u32| KINDS[self.arcs[id as usize].kind as usize].capacity;
+                let mine = rank(arc as u32);
                 for &id in arms {
-                    first = first.max(self.arcs[id as usize].kind);
+                    first = first.max(rank(id));
                 }
                 for &id in arms {
-                    if id as usize != arc && self.arcs[id as usize].kind >= a.kind {
+                    if id as usize != arc && rank(id) >= mine {
                         across += self.rate(id as usize, slice);
                     }
                 }
                 let busy = across / 900.0;
-                if a.kind == first && arms.iter().any(|&id| self.arcs[id as usize].kind < first) {
+                if mine == first && arms.iter().any(|&id| rank(id) < first) {
                     1.0
                 } else {
                     (3.0 + 16.0 * busy * busy + 6.0 * own * own).min(90.0)
