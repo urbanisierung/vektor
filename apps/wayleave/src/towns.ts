@@ -106,5 +106,18 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
       return { words, floats: new Float32Array(words.buffer) };
     };
   },
+  /** Between the canals of map 8: where a city stands at the water, it has quays. */
+  quay(city) {
+    road(city, 1, [-1300, 1160], [-520, 1160]);
+    road(city, 0, [-520, 1160], [-520, 800]);
+    road(city, 0, [-520, 1160], [-520, 1540]);
+    for (const zone of [Zone.shops, Zone.flats])
+      city.act({
+        do: "zone",
+        zone,
+        radius: zone === Zone.shops ? 120 : 420,
+        places: [[-520, 1160]],
+      });
+  },
   none() {},
 };

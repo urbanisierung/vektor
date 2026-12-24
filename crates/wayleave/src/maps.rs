@@ -2,8 +2,8 @@
 //! the water lies, how high the land is, where woods stand; rain then cuts valleys into it, and highway and railway get their beds.
 //! See one from above: `cargo run --release -p wayleave --example map <number> out.ppm`.
 use crate::land::{COVER_SIDE, COVER_SPACING, Land, SIDE, SPACING, area};
-use crate::maths::{V2, noise, rough, smooth, v2};
-use crate::relief::{self, COARSE_STEP};
+use crate::maths::{V2, Weave, rough, smooth, v2};
+use crate::relief::{self, COARSE_STEP, Way};
 use crate::{PLAY, WORLD};
 
 mod free;
@@ -57,6 +57,8 @@ pub struct Place {
     /// Where the wind blows to on most days, metres a second.
     pub wind: V2,
     pub finds: Vec<Find>,
+    /// Rivers, and how fast they flow along where they are 50 m from the middle to the bank, metres a second.
+    pub rivers: Vec<(Way, f32)>,
     /// How high the hills beyond the map are, by bearing: from north on, clockwise, every 45 degrees. And from where on snow lies.
     pub horizon: [f32; 8],
     pub snow: f32,
@@ -66,6 +68,20 @@ pub struct Place {
 impl Place {
     pub fn named(&self, name: &str) -> Option<V2> {
         self.places.iter().find(|p| p.0 == name).map(|p| p.1)
+    }
+    /// How the water flows at a place, metres a second. Lakes and the sea stand still.
+    pub fn flow(&self, p: V2) -> V2 {
+        let mut out = V2::default();
+        for (way, fast) in &self.rivers {
+            let part = smooth(140.0, 40.0, way.off(p));
+            if part > 0.0 {
+                let (along, half) = way.runs(p);
+                // What flows through a wide place takes its time.
+                let own = along * (fast * (50.0 / half.max(25.0)).min(1.4));
+                out = out + (own - out) * part;
+            }
+        }
+        out
     }
 }
 
@@ -97,6 +113,7 @@ struct Design {
     railway: Vec<V2>,
     wind: V2,
     finds: Vec<Find>,
+    rivers: Vec<(Way, f32)>,
     places: Vec<(&'static str, V2)>,
     horizon: [f32; 8],
     snow: f32,
@@ -127,6 +144,7 @@ fn plain(name: &'static str, seed: u32) -> Design {
         railway: Vec::new(),
         wind: v2(3.0, 1.0),
         finds: Vec::new(),
+        rivers: Vec::new(),
         places: Vec::new(),
         horizon: [260.0; 8],
         snow: 1500.0,
@@ -224,7 +242,8 @@ pub fn make(number: u32) -> Map {
             if off < 0.0 {
                 0.0
             } else {
-                (d.rise)(p, off).max(0.3)
+                // Hills are uneven before it rains, or all brooks would run side by side.
+                ((d.rise)(p, off) * (1.0 + 0.16 * relief::waves(p, 330.0, seed + 91))).max(0.3)
             }
         })
     };
@@ -266,14 +285,18 @@ pub fn make(number: u32) -> Map {
         relief::refine(&shore, fine),
         relief::refine(&bank, fine),
     );
-    let at = |i: usize, spacing: f32| i as f32 * spacing - WORLD;
+    let weave = |size: f32, by: u32| Weave::new(size, seed + by, -WORLD, SPACING, SIDE);
+    let (mut mid, mut wide, mut near) = (weave(47.0, 71), weave(130.0, 72), weave(19.0, 73));
     for j in 0..SIDE {
+        let z = j as f32 * SPACING - WORLD;
+        for w in [&mut mid, &mut wide, &mut near] {
+            w.row(z);
+        }
         for i in 0..SIDE {
             let k = j * SIDE + i;
-            let (x, z) = (at(i, SPACING), at(j, SPACING));
             // Shores fray by some metres; land has humps where it is high.
-            let small = noise(x / 47.0, z / 47.0, seed + 71) - 0.5;
-            let fray = 13.0 * small + 26.0 * (noise(x / 130.0, z / 130.0, seed + 72) - 0.5);
+            let small = mid.at(i) - 0.5;
+            let fray = 13.0 * small + 26.0 * (wide.at(i) - 0.5);
             let off = off[k] + d.ragged * fray;
             let bank = bank[k].max(8.0);
             heights[k] = if off < 0.0 {
@@ -281,7 +304,7 @@ pub fn make(number: u32) -> Map {
             } else {
                 let high = heights[k].max(0.4);
                 let rough = (high * 0.035).min(3.0);
-                let humps = rough * (small + 0.5 * (noise(x / 19.0, z / 19.0, seed + 73) - 0.5));
+                let humps = rough * (small + 0.5 * (near.at(i) - 0.5));
                 // The strand first, then what stands behind it.
                 let strand = (off * 0.03).min(1.2);
                 (strand + (high + humps - strand).max(0.0) * smooth(0.0, bank, off)).max(0.02)
@@ -306,6 +329,7 @@ pub fn make(number: u32) -> Map {
             railway: d.railway,
             wind: d.wind,
             finds: d.finds,
+            rivers: d.rivers,
             places: d.places,
             horizon: d.horizon,
             snow: d.snow,
@@ -332,7 +356,13 @@ fn paint(d: &Design, heights: &[f32], off: &[f32], bank: &[f32], moist: &[f32]) 
     let mark = |share: f32| 0.76 - 0.5 * share.clamp(0.0, 1.0);
     let (wooded, farmed) = (mark(d.wood), d.farms);
     let mut cover = vec![0_u8; COVER_SIDE * COVER_SIDE];
+    let weave = |size: f32, by: u32| Weave::new(size, seed + by, -WORLD, COVER_SPACING, COVER_SIDE);
+    let (mut edges, mut lows, mut fields) = (weave(11.0, 41), weave(170.0, 5), weave(900.0, 55));
     for (j, row) in cover.chunks_mut(COVER_SIDE).enumerate() {
+        let z = j as f32 * COVER_SPACING - WORLD;
+        for w in [&mut edges, &mut lows, &mut fields] {
+            w.row(z);
+        }
         for (i, out) in row.iter_mut().enumerate() {
             // Between four heights; those know all but the finest edges.
             let (a, b) = (i / 2, j / 2);
@@ -340,10 +370,6 @@ fn paint(d: &Design, heights: &[f32], off: &[f32], bank: &[f32], moist: &[f32]) 
             let mid = |of: &[f32]| {
                 0.25 * (of[b * SIDE + a] + of[b * SIDE + c] + of[e * SIDE + a] + of[e * SIDE + c])
             };
-            let (x, z) = (
-                i as f32 * COVER_SPACING - WORLD,
-                j as f32 * COVER_SPACING - WORLD,
-            );
             // As `Land::height`: a cell is split from its first corner to its last.
             let h = if i % 2 == 1 && j % 2 == 1 {
                 0.5 * (heights[b * SIDE + a] + heights[e * SIDE + c])
@@ -359,9 +385,9 @@ fn paint(d: &Design, heights: &[f32], off: &[f32], bank: &[f32], moist: &[f32]) 
             let below = (k + SIDE).min(heights.len() - 1);
             let slope =
                 v2(heights[right] - heights[k], heights[below] - heights[k]).length() / SPACING;
-            let edge = noise(x / 11.0, z / 11.0, seed + 41) - 0.5;
+            let edge = edges.at(i) - 0.5;
             let off = mid(off);
-            let low = noise(x / 170.0, z / 170.0, seed + 5) + 0.2 * edge;
+            let low = lows.at(i) + 0.2 * edge;
             let flat = bank[k] > 45.0;
             if slope > 0.62 + 0.25 * edge {
                 *out = area::ROCK;
@@ -380,7 +406,7 @@ fn paint(d: &Design, heights: &[f32], off: &[f32], bank: &[f32], moist: &[f32]) 
                     area::WOOD
                 } else if h > d.treeline + 60.0 * edge || slope > 0.42 + 0.2 * edge {
                     area::HEATH
-                } else if tilled > 0.3 + 0.5 * noise(x / 900.0, z / 900.0, seed + 55) {
+                } else if tilled > 0.3 + 0.5 * fields.at(i) {
                     area::FARM
                 } else {
                     area::GRASS

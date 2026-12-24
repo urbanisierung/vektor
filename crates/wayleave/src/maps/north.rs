@@ -71,7 +71,9 @@ pub fn yellow_air() -> Design {
         [2700.0, 1600.0, 420.0],
         [4500.0, 2100.0, 1100.0],
     ]);
+    let rivers = vec![(river.clone(), 1.1)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
             let tarn = oval(p, v2(-1060.0, -960.0), v2(260.0, 190.0), 0.5, 0.5, 71);
             join(river.off(stir(p, 300.0, 18.0, 72)), tarn, 50.0)
@@ -198,7 +200,9 @@ pub fn thousand_windows() -> Design {
         [500.0, 1050.0, 36.0],
         [1250.0, 700.0, 44.0],
     ]);
+    let rivers = vec![(brook.clone(), 0.8), (river.clone(), 2.6)];
     Design {
+        rivers,
         shore: Box::new(move |p| {
             let q = stir(p, 480.0, 34.0, 101);
             let isle = oval(q, v2(1180.0, 90.0), v2(70.0, 260.0), 0.05, 0.2, 102);

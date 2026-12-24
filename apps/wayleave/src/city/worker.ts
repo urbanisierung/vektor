@@ -1,7 +1,8 @@
 /** Makes chunks of the town off the main thread. */
 import { buildBlock, buildGround } from "@vektor/newyork";
 import { CHUNK, CHUNKS } from "@vektor/wayleave-wasm";
-import { cornerOf, type Delivery, type Order } from "./order";
+import { cornerOf, type Delivery, GRID, type Order } from "./order";
+import { BEDS, quays } from "./quays";
 import { makeTile } from "./tile";
 
 const scope = self as unknown as {
@@ -16,7 +17,13 @@ const make = (order: Order): Delivery => {
   const place = { origin: cornerOf(order.id, CHUNKS), size: CHUNK };
   const block = buildBlock(tile, 0, 0, 0, NONE, place);
   const empty = tile.buildings.top.length + tile.roads.kind.length + tile.areas.kind.length === 0;
-  const ground = empty ? null : { ...buildGround(tile, 0, 0, true, place), bare: true };
+  // Without the row around the chunk.
+  const beds = new Float32Array(BEDS * BEDS);
+  for (let j = 0; j < BEDS; j++)
+    beds.set(order.heights.subarray((j + 1) * GRID + 1, (j + 1) * GRID + 1 + BEDS), j * BEDS);
+  const ground = empty
+    ? null
+    : { ...buildGround(tile, 0, 0, true, place), bare: true, shores: quays(beds, tile) };
   return { id: order.id, block, ground, places };
 };
 scope.addEventListener("message", ({ data }) => {
