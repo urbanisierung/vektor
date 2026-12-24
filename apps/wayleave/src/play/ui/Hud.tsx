@@ -1,6 +1,8 @@
 import { useSignals } from "@cascivo/react";
+import { useState } from "react";
 import { GROUPS, kindOf } from "../catalog";
 import { dateOf, short, signed } from "../format";
+import { Settings } from "./Settings";
 import { type Actions, card, lines, numbers, says, tool } from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
@@ -124,6 +126,18 @@ function Says() {
   return says.value ? <p className="panel says">{says.value}</p> : null;
 }
 
+function SettingsToggle({ act }: { act: Actions }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <aside className="panel gear">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Settings
+      </button>
+      {open && <Settings act={act} />}
+    </aside>
+  );
+}
+
 export function Hud({ act }: { act: Actions }) {
   return (
     <>
@@ -131,6 +145,7 @@ export function Hud({ act }: { act: Actions }) {
       <News act={act} />
       <Card act={act} />
       <Says />
+      <SettingsToggle act={act} />
       <Tools act={act} />
     </>
   );

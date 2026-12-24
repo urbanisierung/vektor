@@ -152,3 +152,41 @@
   translate: -50% 0;
   padding: 6px 12px;
 }
+#hud .gear {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  top: max(8px, env(safe-area-inset-top));
+  padding: 2px 8px;
+}
+#hud .slider,
+#hud .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+#hud .slider span {
+  flex: 1 0 110px;
+}
+#hud .slider output {
+  min-width: 4ch;
+  text-align: right;
+}
+#hud input[type="range"] {
+  flex: 1 1 120px;
+  min-height: 44px;
+  accent-color: #e8c05a;
+}
+#hud input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: #e8c05a;
+}
+#hud input:focus-visible {
+  outline: 2px solid #e8c05a;
+  outline-offset: 2px;
+}
+#hud[data-motion="reduced"] * {
+  animation: none !important;
+  transition: none !important;
+}
