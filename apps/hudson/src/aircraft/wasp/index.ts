@@ -3,6 +3,7 @@ import { type Material, type MaterialId, PaneLook } from "@vektor/engine";
 import { LEG_STRIDE, Plane } from "@vektor/hudson-wasm";
 import type { Making } from "../index";
 import { buildBody, glass } from "./body";
+import { createCabin } from "./cabin";
 import { buildInside } from "./inside";
 import { createKit, type Kit } from "./kit";
 import { buildLamps } from "./lamps";
@@ -213,4 +214,5 @@ export function createOutside(making: Making) {
 
 export const createWasp = (making: Making): readonly { update(): void }[] => [
   createOutside(making),
+  createCabin(making),
 ];

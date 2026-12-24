@@ -150,8 +150,8 @@ function doorFittings(kit: Kit): void {
     }
     // Hinges at the doors' front edges.
     for (const [z, y] of [
-      [-1.205, -0.33],
-      [-1.2, 0.04],
+      [-1.245, -0.33],
+      [-1.25, 0.04],
       [-0.175, -0.3],
       [-0.175, 0.45],
     ] as const) {
