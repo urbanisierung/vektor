@@ -36,7 +36,7 @@ export const SLOGANS: Readonly<Record<string, readonly string[]>> = {
     "IMMER MIT DER STRÖMUNG",
     "UNSER FLUSS, UNSER PULS",
     "KALT DER FLUSS, HEISS WIR",
-    "VON GIESING BIS ZUR QUELLE",
+    "VON SENDLING BIS ZUR QUELLE",
     "GRÜN FLIESST DAS GLÜCK",
     "HOCHWASSER AUF DEN RÄNGEN",
   ],
