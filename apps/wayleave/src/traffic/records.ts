@@ -77,6 +77,12 @@ function walkers(taken: number, night: boolean, before: number): number {
   );
 }
 
+/** Which of `WALKS` for errands around the corner, which the sim does not count: by those who live and work in the chunk. */
+export function strollers(people: number, slice: number): number {
+  if (slice === 3) return people > 1200 ? 1 : 0;
+  return people < 20 ? 0 : people < 350 ? 1 : people < 1500 ? 2 : 3;
+}
+
 /** Brings a road's state up to date for a slice of the day, `at` its words in the traffic table. True: it has changed. */
 export function follow(
   state: State,
@@ -245,7 +251,7 @@ export function spineOf(
   return { kind: look & 0xff, length, built, points };
 }
 
-/** Everything that drives, rides, walks and stands along a road. `busy` 0..1: how much of its kerb is taken by parked cars. `cars`: also those that drive. */
+/** Everything that drives, rides, walks and stands along a road. `busy` 0..1: how much of its kerb is taken by parked cars. `cars`: also those that drive. `about`: at least this step of walkers. */
 export function roadRecords(
   out: Collector,
   road: Spine,
@@ -253,10 +259,12 @@ export function roadRecords(
   busy: number,
   height: (x: number, z: number) => number,
   cars = true,
+  about = 0,
 ): void {
   const { lanes, park, walk: pavement, ride } = PROFILES[road.kind] ?? PROFILES[0]!;
   // A bridge has no pavement: they keep to its edge.
   const walk = road.built ? (ROAD_WIDTHS[road.kind] ?? 9) / 2 - 0.9 : pavement;
+  const feet = pavement ? Math.max(state.walk, about) : state.walk;
   const apart = road.built ? 0.3 : 0.5;
   const line = (id: number, offset: number, back: boolean, salt: number) => {
     const points = back ? road.points.toReversed() : road.points;
@@ -290,9 +298,9 @@ export function roadRecords(
     });
     if (state.ride > 0) line(rideLane(state.ride), ride * side, way === 1, 11);
     // People walk both ways on both pavements.
-    if (state.walk > 0) {
-      line(walkLane(state.walk), (walk - apart) * side, way === 1, 5);
-      line(walkLane(state.walk), (walk + apart) * side, way === 0, 23);
+    if (feet > 0) {
+      line(walkLane(feet), (walk - apart) * side, way === 1, 5);
+      line(walkLane(feet), (walk + apart) * side, way === 0, 23);
     }
   }
   if (park && busy > 0 && !road.built) parkedCars(out, road, park, busy, height);
