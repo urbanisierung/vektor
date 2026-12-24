@@ -1,6 +1,5 @@
 //! Scenarios: a scenario is data (`scenarios/`), and this runs it. What has happened so far is a `Story`, saved with the city.
 //! It never looks at the screen and holds no texts: the page has them by number in `apps/wayleave/src/story`.
-use crate::buildings::CATALOG;
 use crate::command::{Command, Fault};
 use crate::lots::Zone;
 use crate::maths::V2;
@@ -36,6 +35,23 @@ pub enum Measure {
     Tally(u8),
     /// The average tax.
     Tax,
+    /// Percent.
+    Happy,
+    /// Percent: 100 is as clean as over the sea.
+    Air,
+    /// Minutes to work, on average.
+    Commute,
+    /// Percent of the power that comes from wind and sun.
+    Clean,
+    /// People at home without power, without heat.
+    Dark,
+    Cold,
+    /// Percent of the grown-ups who went to a high school.
+    Schooled,
+    /// People whose homes stand in water.
+    Wet,
+    /// Percent of all ways made by bus, tram and train.
+    Riders,
 }
 impl Measure {
     pub fn words(self) -> (u8, u8) {
@@ -54,6 +70,15 @@ impl Measure {
             Self::Road => (11, 0),
             Self::Tally(i) => (12, i),
             Self::Tax => (13, 0),
+            Self::Happy => (14, 0),
+            Self::Air => (15, 0),
+            Self::Commute => (16, 0),
+            Self::Clean => (17, 0),
+            Self::Dark => (18, 0),
+            Self::Cold => (19, 0),
+            Self::Schooled => (20, 0),
+            Self::Wet => (21, 0),
+            Self::Riders => (22, 0),
         }
     }
     pub fn of(self, city: &City) -> f32 {
@@ -96,6 +121,19 @@ impl Measure {
                 .sum(),
             Self::Tally(i) => s.story.tally[i as usize],
             Self::Tax => e.tax[1..].iter().sum::<f32>() / 5.0,
+            Self::Wet => {
+                let level = s.story.rule(Rule::Water);
+                if level <= 0.0 {
+                    return 0.0;
+                }
+                let flood = city.land.flood(level);
+                let wet = |b: &crate::buildings::Building| flood.depth(&city.land, b.at) > 0.0;
+                let all = s.buildings.each().filter(|(_, b)| wet(b));
+                all.map(|(_, b)| f32::from(b.people)).sum()
+            }
+            // Until the economy knows.
+            Self::Happy | Self::Air | Self::Commute | Self::Clean => 50.0,
+            Self::Dark | Self::Cold | Self::Schooled | Self::Riders => 0.0,
         }
     }
 }
@@ -178,10 +216,16 @@ pub enum Rule {
     Snow = 11,
     /// Factor on what power stations give.
     Power = 12,
+    /// Percent of all ways that go over from cars to buses, trams and trains, on top.
+    Transit = 13,
+    /// Factors: on the wind, on smoke, on what heating plants give.
+    Wind = 14,
+    Smoke = 15,
+    Heat = 16,
 }
-pub const RULES: usize = 13;
+pub const RULES: usize = 17;
 const PLAIN: [f32; RULES] = [
-    1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0,
 ];
 
 /// What the player may not use (yet).
@@ -736,7 +780,7 @@ pub fn flaws(s: &Scenario) -> Vec<String> {
             }
             Effect::Forbid(all) | Effect::Allow(all) => {
                 for lock in *all {
-                    if matches!(lock, Lock::Item(i) if *i as usize >= CATALOG.len()) {
+                    if matches!(lock, Lock::Item(i) if *i >= 40) {
                         out.push(format!("no thing {lock:?}"));
                     }
                 }

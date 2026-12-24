@@ -161,7 +161,7 @@ export const Tale = {
   news: 23,
   rulesF: 24,
 } as const;
-export const RULES = 13;
+export const RULES = 17;
 /** `Rule` of scenario.rs, offsets after `Tale.rulesF`. */
 export const Rule = {
   taxes: 0,
@@ -177,6 +177,10 @@ export const Rule = {
   water: 10,
   snow: 11,
   power: 12,
+  transit: 13,
+  wind: 14,
+  smoke: 15,
+  heat: 16,
 } as const;
 /** The goals begin after the rules. */
 export const Goal = {
@@ -225,6 +229,15 @@ export const Measure = {
   road: 11,
   tally: 12,
   tax: 13,
+  happy: 14,
+  air: 15,
+  commute: 16,
+  clean: 17,
+  dark: 18,
+  cold: 19,
+  schooled: 20,
+  wet: 21,
+  riders: 22,
 } as const;
 
 export interface Place {

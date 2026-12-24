@@ -358,6 +358,26 @@ impl City {
             _ => deed.cost() * story.rule(Rule::Prices),
         }
     }
+    /// Gives the roads around a place another kind: a bridge under repair, a street made wider.
+    pub fn resurface(&mut self, at: V2, radius: f32, kind: u8) {
+        let reach = v2(radius, radius);
+        let ids: Vec<u32> = self
+            .state
+            .roads
+            .near(at - reach, at + reach)
+            .filter(|(_, s)| roads::nearest(&s.curve, at).1 <= radius)
+            .map(|(id, _)| id)
+            .collect();
+        for id in ids {
+            let s = self.state.roads.segments[id as usize].as_mut().unwrap();
+            if KINDS[s.kind as usize].frontage {
+                s.kind = kind;
+                let changed = roads::bounds(&s.curve, 0.0);
+                self.state.roads.version += 1;
+                self.relay(changed);
+            }
+        }
+    }
     /// Takes a building away, whoever lives there.
     pub fn clear(&mut self, id: u32) {
         if let Some(gone) = self.state.buildings.remove(id) {
