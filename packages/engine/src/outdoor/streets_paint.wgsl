@@ -328,6 +328,13 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
       let own = mix(0.5, hash2(vec2i(board)), 1.0 - smoothstep(0.05, 0.2, spot.texel));
       return paint(vec3f(0.215, 0.15, 0.10) * (0.7 + 0.5 * own + 0.2 * grains(p, 2.0)) * (1.0 - 0.5 * lines(p.x, 0.14, 0.012)), 0.85, 0.3, 1.0);
     }
+    case 26u: { // forecourts: larger slabs, in some places narrow courses of darker stone between them
+      let q = p + 0.31 * f32(seed & 7u);
+      let band = max(lines(q.x, 7.2, 0.3), lines(q.y, 7.2, 0.3)) * f32((seed >> 3u) & 1u);
+      let c = slabs(q, select(1.2, 0.9, (seed & 16u) > 0u)) * (0.92 + 0.3 * f32(seed & 7u) / 7.0);
+      let worn = smoothstep(0.35, 0.75, grains(p, 11.0));
+      return paint(c * (1.0 - 0.4 * band) * (0.82 + 0.24 * worn), 0.82, 0.45, 1.0);
+    }
     case 14u: {
       return paint(asphalt(p, 0.6 + 0.4 * f32(seed & 3u) / 3.0), 0.88, 0.15, 1.0);
     }

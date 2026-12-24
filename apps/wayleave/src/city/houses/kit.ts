@@ -47,6 +47,8 @@ export const Ground = {
   earth: 23,
   setts: 24,
   deck: 25,
+  /** Forecourts of the city's own buildings. */
+  forecourt: 26,
 } as const;
 
 export interface Lot {
@@ -131,7 +133,8 @@ export interface House extends Required<Pick<Mass, "kind" | "colour" | "stuff" |
 export interface Plan {
   houses: House[];
   things: Thing[];
-  areas: { ring: number[]; kind: number }[];
+  /** `over`: lies on water of the same plot, such as an island. */
+  areas: { ring: number[]; kind: number; over: boolean }[];
   trees: number[];
   cars: number[];
 }
@@ -294,8 +297,8 @@ export function openYard(
         );
       }
     },
-    area(kind: number, points: readonly Point[]): void {
-      plan.areas.push({ ring: ringOf(points), kind });
+    area(kind: number, points: readonly Point[], over = false): void {
+      plan.areas.push({ ring: ringOf(points), kind, over });
     },
     tree(kind: (typeof Tree)[keyof typeof Tree], u: number, v: number, tall: number): void {
       const [x, z] = place(u, v);
