@@ -74,6 +74,41 @@ pub struct Meet {
     pub spin: Vec3,
 }
 
+/// `variant` of `Act::Trick`. `Trick` in packages/football-wasm.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Trick {
+    /// The foot circles over the ball, and one goes the other way.
+    #[default]
+    StepOver = 0,
+    /// The sole pulls it back.
+    DragBack = 1,
+    /// A full turn over the ball.
+    Roulette = 2,
+    /// The sole takes it sideways: to which side, the ball's speed after it says.
+    Roll = 3,
+    /// Swings as if to shoot or pass, or leans one way, and does not.
+    Feint = 4,
+    /// Up over a leg that comes in.
+    Flick = 5,
+    /// Past the rival with the heel, flat out.
+    Heel = 6,
+    /// Turns on the spot with the ball behind the standing leg.
+    Turn = 7,
+}
+
+/// How somebody carries the body while moving.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Stance {
+    #[default]
+    Free = 0,
+    /// Low, side steps, chest to `Want::face`: the defender in front of a dribbler.
+    Jockey = 1,
+    /// Body between the ball and a rival.
+    Shield = 2,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Player {
     /// Feet on the ground, or how high they are off it.
@@ -100,6 +135,7 @@ pub struct Player {
     pub leaves: bool,
     /// Runs flat out.
     pub sprints: bool,
+    pub stance: Stance,
 }
 
 /// What a player is asked to do next, every tick anew.
@@ -110,6 +146,7 @@ pub struct Want {
     pub sprint: bool,
     /// Look there while moving; zero: where one goes.
     pub face: Vec3,
+    pub stance: Stance,
     pub make: Make,
 }
 /// Something with the ball, or against it.
@@ -128,6 +165,16 @@ pub enum Make {
         power: f32,
         curl: f32,
     },
+    /// Hard and low past everybody, to a place; `high`: a long flat ball through the air.
+    Drive {
+        to: Vec3,
+        high: bool,
+    },
+    /// Over the keeper into the goal at `at`.
+    Chip {
+        at: Vec3,
+    },
+    Trick(Trick),
     Tackle,
     Slide,
 }
