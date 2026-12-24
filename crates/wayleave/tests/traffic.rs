@@ -1,0 +1,349 @@
+//! Traffic, buses and trams, on towns made for one question each.
+use std::time::Instant;
+use wayleave::buildings::Building;
+use wayleave::lots::Zone;
+use wayleave::maths::{V2, v2};
+use wayleave::traffic::{FLOWS, SLICES};
+use wayleave::transit::Wanted;
+use wayleave::{City, Command, MONTH};
+
+fn street(kind: u8, a: V2, b: V2) -> Command {
+    Command::Road {
+        kind,
+        curve: [a, a.lerp(b, 0.5), b],
+    }
+}
+fn build(city: &mut City, kind: u8, a: V2, b: V2) {
+    city.state.economy.money = 1e9;
+    city.act(&street(kind, a, b))
+        .unwrap_or_else(|f| panic!("{a:?} to {b:?}: {f:?}"));
+}
+/// Puts people or jobs at the road nearest to a place, without asking for room.
+fn settle(city: &mut City, zone: Zone, at: V2, people: u16, jobs: u16) {
+    let (road, _, _) = city.state.roads.pick(at, 60.0).expect("a road");
+    city.state.buildings.add(Building {
+        at,
+        y: 0.0,
+        back: v2(0.0, 1.0),
+        wide: 2,
+        deep: 2,
+        item: 0,
+        zone: zone as u8,
+        level: 1,
+        floors: 3,
+        seed: 1,
+        road,
+        built: 1.0,
+        homes: people / 3,
+        people,
+        jobs,
+        workers: 0,
+    });
+}
+fn run(city: &mut City, months: u32) {
+    (0..months * MONTH).for_each(|_| city.step());
+}
+/// A quarter of homes in the west and one of work in the east, with roads between them at these places.
+fn two_quarters(people: u16, links: &[f32]) -> City {
+    let mut city = City::new(10);
+    let at = |x: f32, z: f32| v2(x, z) + CENTRE;
+    for side in [-1.0, 1.0] {
+        for i in 0..5 {
+            let x = side * (300.0 + 100.0 * i as f32);
+            build(&mut city, 1, at(x, -200.0), at(x, 200.0));
+        }
+        for j in 0..5 {
+            let z = -200.0 + 100.0 * j as f32;
+            build(&mut city, 1, at(side * 300.0, z), at(side * 700.0, z));
+        }
+    }
+    for &z in links {
+        build(&mut city, 0, at(-300.0, z), at(300.0, z));
+    }
+    // The world outside takes part only where a road is connected to it.
+    city.state.roads.open(at(-700.0, -200.0));
+    for i in 0..4 {
+        for j in 0..4 {
+            let (x, z) = (350.0 + 100.0 * i as f32, -190.0 + 100.0 * j as f32);
+            settle(&mut city, Zone::Houses, at(-x, z), people / 16, 0);
+            settle(&mut city, Zone::Offices, at(x, z), 0, people / 32);
+        }
+    }
+    city
+}
+const CENTRE: V2 = v2(-300.0, 0.0);
+fn link(city: &City, z: f32) -> f32 {
+    let (id, _, _) = city.state.roads.pick(v2(0.0, z) + CENTRE, 5.0).unwrap();
+    (0..4)
+        .map(|f| {
+            city.state.traffic.volume(2 * id as usize, f)
+                + city.state.traffic.volume(2 * id as usize + 1, f)
+        })
+        .sum()
+}
+fn load(city: &City, z: f32) -> f32 {
+    let (id, _, _) = city.state.roads.pick(v2(0.0, z) + CENTRE, 5.0).unwrap();
+    city.state.roads.segments[id as usize]
+        .as_ref()
+        .unwrap()
+        .load
+}
+
+#[test]
+fn whoever_drives_into_a_crossing_leaves_it() {
+    let mut city = two_quarters(4000, &[0.0]);
+    run(&mut city, 3);
+    let roads = &city.state.roads;
+    let mut sums = vec![[0.0_f32; 2]; roads.nodes.len()];
+    for (id, s) in roads.each() {
+        for (arc, from, to) in [(2 * id, s.a, s.b), (2 * id + 1, s.b, s.a)] {
+            for flow in 0..FLOWS - 2 {
+                let v = city.state.traffic.volume(arc as usize, flow);
+                sums[from as usize][0] += v;
+                sums[to as usize][1] += v;
+            }
+        }
+    }
+    let all: f32 = sums.iter().map(|s| s[0]).sum();
+    assert!(all > 5000.0, "{all}");
+    for [out, into] in sums {
+        assert!(
+            (out - into).abs() < 0.02 * out + 5.0,
+            "{into} in, {out} out"
+        );
+    }
+}
+
+#[test]
+fn everybody_who_works_gets_there_over_the_only_road() {
+    let mut city = two_quarters(4000, &[0.0]);
+    run(&mut city, 3);
+    let [minutes, riders, cars] = city.state.traffic.habits();
+    assert!(minutes > 1.0 && minutes < 40.0, "{minutes} minutes");
+    assert!(riders == 0.0 && cars > 30.0, "{riders} ride, {cars} drive");
+    // 1,900 or so work over there; some walk, some share a car, and all come back.
+    let cars = link(&city, 0.0);
+    assert!((1500.0..9000.0).contains(&cars), "{cars} cars");
+}
+
+#[test]
+fn a_second_road_halves_the_jam_on_the_first() {
+    let mut one = two_quarters(9000, &[0.0]);
+    let mut two = two_quarters(9000, &[-100.0, 100.0]);
+    run(&mut one, 6);
+    run(&mut two, 6);
+    let (a, b, c) = (link(&one, 0.0), link(&two, -100.0), link(&two, 100.0));
+    println!(
+        "{a} against {b} and {c}; load {} against {}",
+        load(&one, 0.0),
+        load(&two, -100.0)
+    );
+    assert!(load(&one, 0.0) > 1.2);
+    // Some who walked or stayed near home drive now that they can, yet nobody loses half the time any more.
+    assert!(b < 0.75 * a && c < 0.75 * a, "{a} against {b} and {c}");
+    let lost = |load: f32| wayleave::traffic::Traffic::slower(load) - 1.0;
+    assert!(lost(load(&two, -100.0)) < 0.5 * lost(load(&one, 0.0)));
+}
+
+#[test]
+fn a_new_road_beside_a_full_one_takes_its_share_within_a_month() {
+    let mut city = two_quarters(9000, &[0.0]);
+    run(&mut city, 4);
+    let before = link(&city, 0.0);
+    let at = |x: f32| v2(x, 100.0) + CENTRE;
+    build(&mut city, 0, at(-300.0), at(300.0));
+    run(&mut city, 1);
+    let after = link(&city, 0.0);
+    assert!(after < 0.75 * before, "{before}, then {after}");
+}
+
+#[test]
+fn a_bus_line_takes_cars_off_its_street_and_costs_and_earns() {
+    let mut city = two_quarters(9000, &[0.0]);
+    run(&mut city, 4);
+    let before = link(&city, 0.0);
+    let stops = [-650.0, -450.0, -320.0, 320.0, 450.0, 650.0].map(|x| v2(x, 0.0) + CENTRE);
+    let line = |vehicles| {
+        Command::Line(Wanted {
+            line: None,
+            kind: 0,
+            vehicles,
+            fare: 1.0,
+            stops: stops.to_vec(),
+        })
+    };
+    city.act(&line(16)).unwrap();
+    run(&mut city, 4);
+    let after = link(&city, 0.0);
+    let l = city.state.transit.lines[0].as_ref().unwrap();
+    println!(
+        "{before} cars, then {after}; {} ride, {} full, {} s, {:?}",
+        l.riders(),
+        l.full,
+        l.headway(),
+        city.state.traffic.habits()
+    );
+    assert!(after < 0.85 * before, "{before}, then {after}");
+    assert!(l.riders() > 500.0);
+    let [fares, upkeep] = city.state.transit.month();
+    assert!(fares > 0.0 && upkeep > 0.0);
+    // Without it everybody drives again.
+    city.act(&Command::Line(Wanted {
+        line: Some(0),
+        kind: 0,
+        vehicles: 0,
+        fare: 0.0,
+        stops: vec![],
+    }))
+    .unwrap();
+    run(&mut city, 3);
+    assert!(link(&city, 0.0) > 0.93 * before);
+}
+
+#[test]
+fn few_buses_for_thousands_are_full() {
+    let full = |vehicles| {
+        let mut city = two_quarters(30000, &[0.0]);
+        let stops = [-650.0, -450.0, 450.0, 650.0].map(|x| v2(x, 0.0) + CENTRE);
+        let line = Command::Line(Wanted {
+            line: None,
+            kind: 0,
+            vehicles,
+            fare: 0.0,
+            stops: stops.to_vec(),
+        });
+        city.act(&line).unwrap();
+        run(&mut city, 4);
+        city.state.transit.lines[0].as_ref().unwrap().full
+    };
+    let (few, many) = (full(3), full(30));
+    println!("{few} against {many}");
+    assert!(few > 0.25 && many < 0.7 * few, "{few} against {many}");
+}
+
+#[test]
+fn a_city_with_buses_goes_on_from_a_save_as_if_nothing_had_been() {
+    let mut one = two_quarters(5000, &[0.0]);
+    let stops = [-650.0, -450.0, 450.0, 650.0].map(|x| v2(x, 0.0) + CENTRE);
+    one.act(&Command::Line(Wanted {
+        line: None,
+        kind: 0,
+        vehicles: 5,
+        fare: 1.0,
+        stops: stops.to_vec(),
+    }))
+    .unwrap();
+    (0..5000).for_each(|_| one.step());
+    let mut two = City::load(&one.save()).expect("it was just saved");
+    assert_eq!(one.hash(), two.hash());
+    run(&mut one, 3);
+    run(&mut two, 3);
+    assert_eq!(one.hash(), two.hash());
+}
+
+#[test]
+fn a_clicked_road_tells_who_drives_there() {
+    let mut city = two_quarters(5000, &[0.0]);
+    run(&mut city, 3);
+    let (id, _, _) = city.state.roads.pick(CENTRE, 5.0).unwrap();
+    let mut out = Vec::new();
+    city.state.traffic.who(&city.state.roads, id, &mut out);
+    assert!(out.len() >= 5 * 8, "{}", out.len());
+    for trip in out.chunks(5) {
+        let f = |i: usize| f32::from_bits(trip[i]) - CENTRE.x;
+        // Out in the morning along it, or from the other side: always across the middle.
+        assert!(f(1) * f(3) <= 0.0, "{} to {}", f(1), f(3));
+    }
+    out.clear();
+    city.state.traffic.words(&city.state.roads, &mut out);
+    assert_eq!(
+        out.len(),
+        city.state.roads.each().count() * (9 + 2 * SLICES)
+    );
+}
+
+/// `cargo test --release -p wayleave --test traffic -- --ignored --nocapture`
+#[test]
+#[ignore = "measures"]
+fn a_city_of_a_hundred_thousand_stays_fast() {
+    let mut city = City::new(10);
+    city.state.economy.money = 1e9;
+    let n = 34;
+    let at = |i: i32| -1700.0 + 100.0 * i as f32;
+    let started = Instant::now();
+    let mut faults = std::collections::BTreeMap::new();
+    for i in 0..n {
+        let kind = u8::from(i % 5 == 0);
+        for j in 0..n - 1 {
+            for (a, b) in [
+                (v2(at(i), at(j)), v2(at(i), at(j + 1))),
+                (v2(at(j), at(i)), v2(at(j + 1), at(i))),
+            ] {
+                if let Err(fault) = city.act(&street(kind, a, b)) {
+                    *faults.entry(fault as u8).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    println!("faults {faults:?}");
+    let roads = city.state.roads.each().count();
+    println!("{roads} roads in {:?}", started.elapsed());
+    let first = city.state.roads.nodes.iter().flatten().next().unwrap().at;
+    city.state.roads.open(first);
+    for i in 0..n - 1 {
+        for j in 0..n - 1 {
+            let p = v2(at(i) + 50.0, at(j) + 20.0);
+            if city.state.roads.pick(p, 60.0).is_some() {
+                let work = (i / 6 + j / 6) % 2 == 0;
+                settle(&mut city, Zone::Flats, p, 95, 0);
+                settle(
+                    &mut city,
+                    if work { Zone::Offices } else { Zone::Shops },
+                    p,
+                    0,
+                    45,
+                );
+            }
+        }
+    }
+    for k in 0..20 {
+        let z = at(5 * (k % 7));
+        let stops = (0..12)
+            .map(|i| v2(at(3 * i) - 40.0, z))
+            .filter(|p| city.state.roads.pick(*p, 20.0).is_some());
+        let line = Command::Line(Wanted {
+            line: None,
+            kind: 0,
+            vehicles: 12,
+            fare: 1.0,
+            stops: stops.collect(),
+        });
+        let started = Instant::now();
+        let done = city.act(&line);
+        if k < 3 {
+            println!("line {done:?} in {:?}", started.elapsed());
+        }
+    }
+    let (mut worst, mut slow) = (0.0_f64, 0);
+    let started = Instant::now();
+    let ticks = 2 * MONTH;
+    for _ in 0..ticks {
+        let one = Instant::now();
+        let s = &mut city.state;
+        s.traffic.step(&mut s.roads, &s.buildings, &mut s.transit);
+        let ms = one.elapsed().as_secs_f64() * 1e3;
+        worst = worst.max(ms);
+        slow += u32::from(ms > 1.5);
+    }
+    println!(
+        "{} people, mean {:.3} ms, worst {worst:.2} ms, {slow} over 1.5; {:?}; saved {} KB",
+        city.state
+            .buildings
+            .each()
+            .map(|b| u32::from(b.1.people))
+            .sum::<u32>(),
+        started.elapsed().as_secs_f64() * 1e3 / f64::from(ticks),
+        city.state.traffic.habits(),
+        city.save().len() / 1024
+    );
+}

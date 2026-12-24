@@ -1,6 +1,7 @@
 //! What the player can do. The page sends words; preview and deed go the same way through `City::plan`.
 use crate::lots::Zone;
 use crate::maths::{V2, v2};
+use crate::transit::Wanted;
 
 /// Why something can't be done. The page has a sentence for each.
 #[repr(u8)]
@@ -15,6 +16,10 @@ pub enum Fault {
     Money = 7,
     NoRoad = 8,
     Nothing = 9,
+    /// The scenario does not have it, or not yet.
+    Locked = 10,
+    /// Dearer than the council lets pass.
+    Council = 11,
 }
 
 /// The first word is the number in brackets, the others follow in order; places are `f32` bits.
@@ -36,6 +41,32 @@ pub enum Command {
     Tax { zone: Zone, percent: f32 },
     /// [6] 0 stands, 1 to 3.
     Speed(u8),
+    /// [15] question, answer: both from 0.
+    Answer { question: u8, answer: u8 },
+    /// [16] scenario, 0 for free play; then for free play the map, and 1 for a city without money worries. Everything there was is gone.
+    Begin { scenario: u8, map: u32, rich: bool },
+    /// [14] `How`, radius, metres, then the places of a stroke.
+    Shape {
+        how: How,
+        radius: f32,
+        metres: f32,
+        stroke: Vec<V2>,
+    },
+    /// [13] 0 for a new line, else 1 + its number; then as in `Wanted`, places last.
+    Line(Wanted),
+}
+
+/// What a stroke does to the land. Under roads and buildings it stays as it is.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum How {
+    /// Up by `metres` in the middle of the brush, nothing at its edge.
+    Raise = 0,
+    Lower = 1,
+    /// As high as the land at the first place, `radius` to both sides, with banks.
+    Level = 2,
+    /// An even way from the height at the first place to that at the last.
+    Slope = 3,
 }
 
 impl Command {
@@ -72,6 +103,43 @@ impl Command {
                 percent: f(2)?.clamp(0.0, 30.0),
             },
             6 => Self::Speed(n(1)?.min(3)),
+            13 => Self::Line(Wanted {
+                line: (words.get(1)?.checked_sub(1)).map(|n| n as usize),
+                kind: n(2)?,
+                vehicles: n(3)?,
+                fare: f(4)?,
+                stops: (5..words
+                    .len()
+                    .saturating_sub(1)
+                    .min(5 + 2 * crate::transit::MOST_STOPS))
+                    .step_by(2)
+                    .map(p)
+                    .collect::<Option<_>>()?,
+            }),
+            15 => Self::Answer {
+                question: n(1)?,
+                answer: n(2)?,
+            },
+            16 => Self::Begin {
+                scenario: n(1)?,
+                map: words.get(2).copied().unwrap_or(1),
+                rich: words.get(3) == Some(&1),
+            },
+            14 => Self::Shape {
+                how: match n(1)? {
+                    0 => How::Raise,
+                    1 => How::Lower,
+                    2 => How::Level,
+                    3 => How::Slope,
+                    _ => return None,
+                },
+                radius: f(2)?.clamp(8.0, 200.0),
+                metres: f(3)?.clamp(0.0, 20.0),
+                stroke: (4..words.len().saturating_sub(1).min(4 + 2 * 64))
+                    .step_by(2)
+                    .map(p)
+                    .collect::<Option<_>>()?,
+            },
             _ => return None,
         })
     }

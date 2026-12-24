@@ -119,3 +119,33 @@ fn a_road_taken_away_frees_its_plots() {
         .unwrap();
     assert!(city.state.roads.each().all(|(_, s)| s.connected));
 }
+
+#[test]
+fn what_is_placed_stands_level() {
+    let mut city = City::new(15);
+    city.state.story.rich = true;
+    let mut placed = 0;
+    // Streets on whatever slope the fjord offers.
+    for i in 0..12 {
+        for k in 0..12 {
+            let a = v2(-1800.0 + 300.0 * i as f32, -1800.0 + 300.0 * k as f32);
+            let b = a + v2(160.0, 0.0);
+            let curve = [a, a.lerp(b, 0.5), b];
+            if city.act(&Command::Road { kind: 0, curve }).is_err() {
+                continue;
+            }
+            let at = a.lerp(b, 0.5) + v2(0.0, 25.0);
+            placed += usize::from(city.act(&Command::Place { item: 14, at }).is_ok());
+        }
+    }
+    assert!(placed > 5, "{placed}");
+    for (_, b) in city.state.buildings.each() {
+        for (u, w) in [(0.0, 0.0), (0.45, 0.4), (-0.45, 0.4), (0.45, -0.3)] {
+            let p = b.at
+                + b.back.right() * (u * f32::from(b.wide) * 8.0)
+                + b.back * (w * f32::from(b.deep) * 8.0);
+            let off = city.land.height(p.x, p.z) - b.y;
+            assert!(off.abs() < 1.2, "{off} at {u} {w}");
+        }
+    }
+}

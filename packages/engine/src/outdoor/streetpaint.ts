@@ -352,6 +352,20 @@ export function createStreetPainter(
   }
 
   return {
+    /** `known` was replaced by `now` within a box of metres. */
+    cover(now: Uint8Array<ArrayBuffer>, box: readonly [number, number, number, number]): void {
+      const step = half / 1024;
+      const [i0, j0, i1, j1] = box.map((v, k) =>
+        Math.min(Math.max(Math[k < 2 ? "floor" : "ceil"]((v + half) / step), 0), 2048),
+      ) as [number, number, number, number];
+      device.queue.writeTexture(
+        { texture: cover, origin: [i0, j0] },
+        now,
+        { bytesPerRow: 2049, offset: j0 * 2049 + i0 },
+        [i1 - i0 + 1, j1 - j0 + 1],
+      );
+      touch(...box);
+    },
     /** What was painted last: colour and water, then the rest. */
     resolved,
     /** Before the squares of a frame. */

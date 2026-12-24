@@ -1,5 +1,13 @@
 import { expect, test } from "vite-plus/test";
-import { createNodes, drawn, groundVertex, PATCH, patchIndices, rangesFor } from "./terrainplan";
+import {
+  createNodes,
+  drawn,
+  groundVertex,
+  measureNodes,
+  PATCH,
+  patchIndices,
+  rangesFor,
+} from "./terrainplan";
 
 /** Rough on purpose: a cliff of 300 m over 16 m. */
 function rough(side: number): Float32Array<ArrayBuffer> {
@@ -24,6 +32,16 @@ test("a node's heights are those of its samples", () => {
   for (let j = 0; j <= PATCH; j++)
     for (let i = PATCH; i <= 2 * PATCH; i++) low = Math.min(low, terrain.heights[j * side + i]!);
   expect(nodes.bounds[2]).toBe(low);
+});
+
+test("after a change the nodes are as if made anew", () => {
+  const heights = terrain.heights.slice();
+  const own = createNodes({ side, heights });
+  for (let j = 40; j <= 64; j++) for (let i = 95; i <= 96; i++) heights[j * side + i] = 900 + i;
+  heights.fill(-700, 200 * side + 32, 200 * side + 33);
+  measureNodes(own, { side, heights }, 95, 40, 96, 64);
+  measureNodes(own, { side, heights }, 32, 200, 32, 200);
+  expect(own.bounds).toEqual(createNodes({ side, heights }).bounds);
 });
 
 const onBorder = (edge: string): boolean => {

@@ -1,5 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node", "@webgpu/types", "vite-plus/client"] },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "types": ["node", "@webgpu/types", "vite-plus/client"]
+  },
   "include": ["src"]
 }

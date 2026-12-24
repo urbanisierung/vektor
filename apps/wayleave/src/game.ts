@@ -24,15 +24,15 @@ export interface Part {
 
 export async function create(setup: Setup): Promise<GameParts> {
   const { engine, city, session, still } = setup;
-  createLand(setup);
-  const town = createTown(setup);
   const camera = createCamera(setup);
   const sky = createSky(setup);
+  const land = createLand(setup);
+  const town = createTown(setup);
   const life = createLife(setup, sky);
-  const parts: Part[] = [sky, camera, town, life];
+  const parts: Part[] = [sky, camera, land, town, life];
   if (!still) {
     const hands = createHands(setup, camera);
-    parts.push(hands, createHud(setup, hands));
+    parts.push(hands, createHud(setup, hands, camera));
     session.paused = false;
   }
   return {

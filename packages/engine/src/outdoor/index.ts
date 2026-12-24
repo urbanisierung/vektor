@@ -80,6 +80,11 @@ export function createOutdoor(
       streets.set(town.ground);
       harbour.set(half);
     },
+    reshapeTerrain(x0: number, z0: number, x1: number, z1: number): void {
+      terrain.reshape(x0, z0, x1, z1);
+      town.reshape(x0, z0, x1, z1);
+      streets.reshape([x0, z0, x1, z1]);
+    },
     /** Null without a terrain. */
     get ground() {
       return terrain.ground ?? town.ground;
