@@ -157,6 +157,15 @@ export interface Style {
   gables?: readonly Stuff[];
   /** Beside the windows of fronts seen from close by. */
   shutters?: Stuff;
+  /** Whatever else a house carries. */
+  extra?: (
+    kit: Kit,
+    rand: Rand,
+    at: V3,
+    yaw: number,
+    size: readonly [number, number, number],
+    detail: Detail,
+  ) => void;
 }
 const POT = paint([0.33, 0.12, 0.06], 0.8);
 const FLATROOF = concrete([0.09, 0.09, 0.095]);
@@ -348,6 +357,7 @@ export function house(
   for (const stuff of [roof, FLATROOF, CORNICE, POT]) kit.of(stuff).place();
   if (style.chimney) kit.of(style.chimney).place();
   if (style.gable) kit.of(style.gable).place();
+  style.extra?.(kit, rand, place, yaw, [w, d, h], detail);
   return h;
 }
 
