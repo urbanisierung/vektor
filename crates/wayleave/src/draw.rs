@@ -13,10 +13,19 @@ use crate::services::expected;
 use crate::ways::{Piece, Plan};
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 708;
+pub const ABI: u32 = 709;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land,
-/// mood of the city, percent without work, coins owed, people without power, how much news there has been.
-pub const STATS: usize = 24;
+/// mood of the city, percent without work, coins owed, people without power, how much news there has been,
+/// how high the water stands over its usual level.
+pub const STATS: usize = 25;
+
+/// How high the water stands: by the scenario, or by a flood of its own.
+fn flood(city: &City) -> f32 {
+    let s = &city.state;
+    s.trouble
+        .level
+        .max(s.story.rule(crate::scenario::Rule::Water))
+}
 
 pub fn stats(city: &City, out: &mut [f32; STATS]) {
     let s = &city.state;
@@ -39,6 +48,10 @@ pub fn stats(city: &City, out: &mut [f32; STATS]) {
     out[21] = e.loans.iter().map(|l| l.left).sum();
     out[22] = e.dark as f32;
     out[23] = s.news.count as f32;
+    out[24] = s
+        .trouble
+        .level
+        .max(s.story.rule(crate::scenario::Rule::Water));
 }
 
 fn put(out: &mut Vec<u32>, p: V2) {
@@ -67,6 +80,7 @@ pub const GUIDE: usize = 6;
 /// 12 the map: where the wind blows to x, z; count of finds, then each: kind (`maps::Kind`), place, radius; count of points of the
 ///   highway outside the part to build on, from the rim inwards, then each; the same for the railway; `Place::horizon`, `snow`.
 /// 13 the box in which the land has changed since its version was `a`: least x, z, greatest x, z. Nothing: it has not.
+/// 18 how the rivers flow; 19 where a flood gets to, now or at `a` centimetres over the usual level; see below.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
 /// 11 roads as they lie: count of roads, count of nodes; `LAID` words of each road: number, kind | form << 8 | style << 16 | ring << 24,
 ///   node at its start, at its end, start, middle, end, their heights, length; then of each node: number, `Junction` | arms << 8 |
@@ -237,6 +251,38 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
             if let Some((low, high)) = city.land.since(a) {
                 put(out, low);
                 put(out, high);
+            }
+        }
+        // How the rivers flow, every 32 m: two signed bytes a place, 1/32 m a second each, along x and z.
+        18 => {
+            let side = crate::relief::COARSE;
+            let at = |k: usize| k as f32 * crate::relief::COARSE_STEP - crate::WORLD;
+            let byte = |v: f32| (v * 32.0).clamp(-127.0, 127.0) as i8 as u8;
+            let of = |i: usize| {
+                let v = city
+                    .place
+                    .flow(crate::maths::v2(at(i % side), at(i / side)));
+                u16::from_le_bytes([byte(v.x), byte(v.z)])
+            };
+            out.extend((0..(side * side).div_ceil(2)).map(|k| {
+                let next = (2 * k + 1).min(side * side - 1);
+                u32::from(of(2 * k)) | u32::from(of(next)) << 16
+            }));
+        }
+        // The water while it stands higher than 0, or `a` centimetres high if it did: how high, then a bit for every height of the land, set where it is wet.
+        19 => {
+            let level = match a {
+                0 => flood(city),
+                _ => a as f32 * 0.01,
+            };
+            if level > 0.0 {
+                out.push(level.to_bits());
+                let wet = city.land.flood(level).wet;
+                out.extend(wet.chunks(32).map(|bits| {
+                    bits.iter()
+                        .enumerate()
+                        .fold(0, |sum, (k, &b)| sum | u32::from(b) << k)
+                }));
             }
         }
         _ => {}

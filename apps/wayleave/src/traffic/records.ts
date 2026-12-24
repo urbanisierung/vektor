@@ -287,6 +287,9 @@ export function roadRecords(
 }
 
 const PARKED = [Thing.parkedHatch, Thing.parkedEstate, Thing.parkedSuv, Thing.parkedVan];
+/** One of the parked cars, small ones more often. `seed` 0..1. */
+export const parkedKind = (seed: number): number =>
+  PARKED[Math.floor(seed ** 1.3 * PARKED.length)]!;
 function parkedCars(
   out: Collector,
   road: Spine,
@@ -307,7 +310,7 @@ function parkedCars(
     for (const side of [1, -1]) {
       const [x, z] = [mx - dz * offset * side, mz + dx * offset * side];
       if (hash(x, z, 1) >= busy) continue;
-      const kind = PARKED[Math.floor(hash(x, z, 3) ** 1.3 * PARKED.length)]!;
+      const kind = parkedKind(hash(x, z, 3));
       const crooked = (hash(x, z, 4) - 0.5) * 0.05;
       out.thing(
         kind,

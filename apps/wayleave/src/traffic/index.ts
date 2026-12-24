@@ -14,11 +14,14 @@ import {
   VehicleKind,
   WORLD,
 } from "@vektor/wayleave-wasm";
+import { CAR } from "../city/order";
+import type { Town } from "../city/town";
 import type { Part, Setup } from "../game";
 import type { Sky } from "../view/sky";
 import {
   collector,
   EMPTY,
+  parkedKind,
   follow,
   hash,
   OVER,
@@ -64,6 +67,7 @@ export const sliceAt = (hour: number): number =>
 export function createTraffic(
   { engine, city, still, params }: Setup,
   sky: Sky,
+  town: Pick<Town, "places">,
 ): Part & { settle(): Promise<void> } {
   const crowd = engine.addCrowd({
     shapes: buildShapes(),
@@ -81,6 +85,7 @@ export function createTraffic(
   const stops = new Map<number, [number, number, number, number][]>();
   /** Homes, jobs and parks by chunk, counted when it is made. */
   const versions = new Uint32Array(CHUNKS * CHUNKS);
+  const yards = new Uint32Array(CHUNKS * CHUNKS);
   let roadsSeen = -1;
   let landSeen = -1;
   let slice = -1;
@@ -222,6 +227,12 @@ export function createTraffic(
         out.circle(kind, spot, seed, 1.5 + 5 * hash(px, pz, 6), kind === Thing.child ? 1.9 : 0.9);
       }
     }
+    const { cars } = town.places[chunk]!;
+    for (let at = 0; at < cars.length; at += CAR) {
+      const seed = cars[at + 4]!;
+      const place = [cars[at]!, cars[at + 1]! + OVER, cars[at + 2]!] as const;
+      out.thing(parkedKind(seed), place, (seed * 97) % 1, cars[at + 3]!);
+    }
     // Half of the kerb is taken where many live and work.
     const busy = people ? Math.min(0.12 + people / 1400, 0.72) : 0;
     for (const road of roads.values())
@@ -270,8 +281,10 @@ export function createTraffic(
     // Buildings that came or went change the kerbs and the parks: a few chunks each time.
     for (let k = 0; k < 128; k++) {
       scan = (scan + 1) % versions.length;
-      if (versions[scan] === city.versions[scan]) continue;
+      const yard = town.places[scan]!.version;
+      if (versions[scan] === city.versions[scan] && yards[scan] === yard) continue;
       versions[scan] = city.versions[scan]!;
+      yards[scan] = yard;
       stale.add(scan);
     }
   };

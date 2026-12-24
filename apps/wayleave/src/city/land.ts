@@ -1,11 +1,13 @@
 /** The ground, as the sim has it, and whenever somebody shapes it. */
 import { Area } from "@vektor/newyork";
-import { COVER_SIDE, LAND_SIDE, Stat, WORLD } from "@vektor/wayleave-wasm";
+import { COVER_SIDE, FLOW_SIDE, FLOW_UNIT, LAND_SIDE, Stat, WORLD } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 
 /** Land is drawn at least this high over the water, metres. */
 const EDGE = 0.05;
 const SPACING = (2 * WORLD) / (LAND_SIDE - 1);
+/** How fast a flood comes and goes on the screen, metres a second. */
+const RISE = 0.25;
 /** How far one sees, metres from the middle. */
 const REACH = 42_000;
 /** What the ground looks like on the whole, for where the map ends: as streets_natural.wgsl paints it. */
@@ -24,7 +26,7 @@ const LOOKS: readonly (readonly [area: number, r: number, g: number, b: number])
 const at = (v: number): number =>
   Math.min(Math.max(Math.round((v + WORLD) / SPACING), 0), LAND_SIDE - 1);
 
-export function createLand({ engine, city }: Setup): Part {
+export function createLand({ engine, city, still, params }: Setup): Part {
   const heights = city.heights();
   const cover = city.cover();
   if (cover.length !== COVER_SIDE ** 2) throw new Error("not the land");
@@ -47,7 +49,10 @@ export function createLand({ engine, city }: Setup): Part {
     heights: shown,
     cover: coarse,
     layers: [...layers, snowy],
-    streets: { cover, natural: { beds: heights } },
+    streets: {
+      cover,
+      natural: { beds: heights, flow: { side: FLOW_SIDE, unit: FLOW_UNIT, data: city.flow() } },
+    },
     beyond: {
       reach: REACH,
       peaks: horizon,
@@ -56,9 +61,28 @@ export function createLand({ engine, city }: Setup): Part {
     },
   });
   let seen = city.stats[Stat.land]!;
+  /** Of a flood: where it goes, where it is. */
+  let flood = 0;
+  /** `?water=2`: a flood to look at. */
+  const held = Number(params.get("water") ?? 0);
+  let level = 0;
+  const float = (dt: number, shaped: boolean): void => {
+    const now = held || city.stats[Stat.water]!;
+    if (now !== flood || (shaped && now > 0)) {
+      // What the last flood reached stays wet until the water has gone.
+      const wet = now > 0 ? city.flood(held) : null;
+      if (wet) engine.raiseWater(level, wet);
+      flood = now;
+    }
+    if (level === flood) return;
+    const step = still ? Infinity : dt * RISE;
+    level += Math.min(Math.max(flood - level, -step), step);
+    engine.raiseWater(level);
+  };
   return {
-    update() {
+    update(dt) {
       const version = city.stats[Stat.land]!;
+      float(dt, version !== seen);
       if (version === seen) return;
       const box = city.landSince(seen);
       seen = version;

@@ -4,6 +4,8 @@ struct Harbour {
   rings: u32,
   spokes: u32,
   start: f32, // metres, of the innermost ring
+  level: f32, // how high the water stands: 0 but in a flood
+  flow: f32, // metres per second that 1 in `flow_map` stands for, 0: nothing flows
 }
 @group(1) @binding(0) var<uniform> harbour: Harbour;
 
@@ -36,7 +38,7 @@ fn water_at(vertex: u32) -> Varying {
   let radius = select(0.0, harbour.start * pow(WATER_END / harbour.start, e), ring > 0u);
   let xz = g.camera.xz + radius * vec2f(cos(turn), sin(turn));
   let spacing = max(radius * 0.11, 0.4);
-  var p = vec3f(xz.x, 0.0, xz.y);
+  var p = vec3f(xz.x, harbour.level, xz.y);
   var tilt = vec2f(0.0);
   if spacing < 7.0 {
     let speed = length(harbour.wind);

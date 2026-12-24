@@ -13,6 +13,8 @@ pub const COVER_SPACING: f32 = 4.0;
 const PARTS: f32 = 64.0;
 /// Metres to the side for one up, on the banks of what has been dug or heaped.
 const BANK: f32 = 2.0;
+/// Metres over the water that a city's shore stands at least.
+const QUAY: f32 = 1.25;
 /// How far a bank reaches at most.
 const BANK_REACH: f32 = 72.0;
 
@@ -233,6 +235,48 @@ impl Land {
             }
         }
         change
+    }
+    /// Makes the bed of something from `a` to `b`, `half` wide to each side, end at the water with a quay instead of a bank: what was
+    /// water beside it stays water, and the last land before it comes up to the bed or to the height of a quay.
+    pub fn quay(&self, change: &mut Change, a: V2, b: V2, half: f32, fixed: impl Fn(V2) -> bool) {
+        const BESIDE: f32 = 2.5 * SPACING;
+        let d = b - a;
+        let away = |p: V2| {
+            let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
+            (p - a.lerp(b, t)).length() - half
+        };
+        change.cells.retain(|&(cell, before, _)| {
+            before >= 0.0 || away(place(cell as usize)) <= 0.85 * SPACING
+        });
+        let reach = v2(half + BESIDE, half + BESIDE);
+        let [i0, i1, j0, j1] = cells(
+            v2(a.x.min(b.x), a.z.min(b.z)) - reach,
+            v2(a.x.max(b.x), a.z.max(b.z)) + reach,
+        );
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                let cell = j * SIDE + i;
+                let known = change.cells.iter().position(|c| c.0 as usize == cell);
+                let now = known.map_or(self.heights[cell], |k| change.cells[k].2);
+                let p = place(cell);
+                if (0.0..QUAY).contains(&now) && away(p) < BESIDE && !fixed(p) {
+                    match known {
+                        Some(k) => change.cells[k].2 = QUAY,
+                        None => change.cells.push((cell as u32, self.heights[cell], QUAY)),
+                    }
+                }
+            }
+        }
+        change.cells.sort_unstable_by_key(|c| c.0);
+        (change.cut, change.fill) = (0.0, 0.0);
+        for &(_, before, after) in &change.cells {
+            let metres = (after - before) * SPACING * SPACING;
+            if metres > 0.0 {
+                change.fill += metres;
+            } else {
+                change.cut -= metres;
+            }
+        }
     }
     /// Up or down by `metres` under a brush that is drawn along a line: all of it in the middle, nothing at `radius`.
     pub fn heap(

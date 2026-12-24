@@ -1,0 +1,234 @@
+/** Where the street lamps stand, and their shapes. Pure: the sim's road table in, lamps out. */
+import { Road, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
+
+export interface Lamp {
+  /** Foot of the post. */
+  x: number;
+  y: number;
+  z: number;
+  /** The head, out over the carriageway. */
+  hx: number;
+  hy: number;
+  hz: number;
+  /** Radians from +x towards +z, from the post to its head. */
+  heading: number;
+  kind: number;
+  /** 0..1, one for all lamps of a road: when it comes on. */
+  turn: number;
+  /** 0..1, its own. */
+  seed: number;
+}
+
+/** By `RoadKind`: metres between lamps, both sides or alternating, and how large the post is. */
+export const LAMP_STYLE = [
+  // 32 m, alternating: over the pools that the engine's street paint lays.
+  { apart: 32, both: false, scale: 0.85 },
+  { apart: 32, both: true, scale: 1.15 },
+  { apart: 48, both: true, scale: 1.4 },
+] as const;
+/** Of the post at scale 1: height of the head, and how far it reaches. */
+export const HEAD_HIGH = 7.75;
+export const HEAD_OUT = 1.7;
+/** Metres from the kerb to the post. */
+const VERGE = 0.8;
+const CELL = 32;
+const CLOSEST = 9;
+
+const hash = (a: number, b: number): number => {
+  let h = Math.imul(a ^ 0x27d4eb2d, 0x85ebca6b) ^ Math.imul(b + 0x165667b1, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 16)) >>> 8) / 0x1000000;
+};
+const cellOf = (x: number, z: number): number =>
+  (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512;
+
+interface Segment {
+  road: number;
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  half: number;
+}
+
+/** The roads as straight pieces, about 12 m long as `city/tile.ts` cuts them. */
+function piecesOf(words: Uint32Array): Segment[][] {
+  const f = new Float32Array(words.buffer, words.byteOffset, words.length);
+  const roads: Segment[][] = [];
+  for (let at = 0; at < words.length; at += Road.words) {
+    const c = f.subarray(at + Road.curveF, at + Road.curveF + 6);
+    const parts = Math.max(1, Math.ceil(f[at + Road.lengthF]! / 12));
+    const kind = words[at + Road.kind]! & 0xff;
+    const list: Segment[] = [];
+    let [px, pz] = [c[0]!, c[1]!];
+    for (let i = 1; i <= parts; i++) {
+      const t = i / parts;
+      const s = 1 - t;
+      const x = s * s * c[0]! + 2 * s * t * c[2]! + t * t * c[4]!;
+      const z = s * s * c[1]! + 2 * s * t * c[3]! + t * t * c[5]!;
+      list.push({ road: at, ax: px, az: pz, bx: x, bz: z, half: ROAD_WIDTHS[kind]! / 2 });
+      [px, pz] = [x, z];
+    }
+    roads.push(list);
+  }
+  return roads;
+}
+
+/** Whether a place is on the carriageway of another road, or too near its kerb. */
+function onRoad(near: Segment[] | undefined, road: number, x: number, z: number): boolean {
+  if (!near) return false;
+  for (const s of near) {
+    if (s.road === road) continue;
+    const dx = s.bx - s.ax;
+    const dz = s.bz - s.az;
+    const t = Math.min(
+      1,
+      Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)),
+    );
+    if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.half + 0.5) return true;
+  }
+  return false;
+}
+
+/** `words`: a copy of `city.roads()`. `height`: of the ground. */
+export function placeLamps(words: Uint32Array, height: (x: number, z: number) => number): Lamp[] {
+  const roads = piecesOf(words);
+  const near = new Map<number, Segment[]>();
+  for (const list of roads) {
+    for (const s of list) {
+      const reach = s.half + 1;
+      const [i0, i1] = [Math.min(s.ax, s.bx) - reach, Math.max(s.ax, s.bx) + reach];
+      const [j0, j1] = [Math.min(s.az, s.bz) - reach, Math.max(s.az, s.bz) + reach];
+      for (let i = Math.floor(i0 / CELL); i <= Math.floor(i1 / CELL); i++)
+        for (let j = Math.floor(j0 / CELL); j <= Math.floor(j1 / CELL); j++) {
+          const key = cellOf(i * CELL, j * CELL);
+          const cell = near.get(key);
+          if (cell) cell.push(s);
+          else near.set(key, [s]);
+        }
+    }
+  }
+
+  const lamps: Lamp[] = [];
+  const stood = new Map<number, Lamp[]>();
+  const crowded = (x: number, z: number): boolean => {
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        for (const l of stood.get(cellOf(x + i * CELL, z + j * CELL)) ?? [])
+          if (Math.hypot(l.x - x, l.z - z) < CLOSEST) return true;
+      }
+    return false;
+  };
+
+  for (let r = 0; r < roads.length; r++) {
+    const at = r * Road.words;
+    const kind = words[at + Road.kind]! & 0xff;
+    const id = words[at + Road.id]!;
+    const { apart, both, scale } = LAMP_STYLE[kind] ?? LAMP_STYLE[RoadKind.street];
+    const out = ROAD_WIDTHS[kind]! / 2 + VERGE;
+    let from = 0;
+    let n = 0;
+    for (const s of roads[r]!) {
+      const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
+      if (length === 0) continue;
+      const dx = (s.bx - s.ax) / length;
+      const dz = (s.bz - s.az) / length;
+      for (; (n + 0.5) * apart < from + length; n++) {
+        const t = (n + 0.5) * apart - from;
+        for (const side of both ? [1, -1] : [n % 2 === 0 ? 1 : -1]) {
+          // To the side `side`: (-dz, dx) is where the paint puts its even pools.
+          const [ox, oz] = [-dz * side, dx * side];
+          const x = s.ax + dx * t + ox * out;
+          const z = s.az + dz * t + oz * out;
+          if (onRoad(near.get(cellOf(x, z)), s.road, x, z) || crowded(x, z)) continue;
+          const y = Math.max(height(x, z), 0.4);
+          const lamp: Lamp = {
+            x,
+            y,
+            z,
+            hx: x - ox * HEAD_OUT * scale,
+            hy: y + HEAD_HIGH * scale,
+            hz: z - oz * HEAD_OUT * scale,
+            heading: Math.atan2(-oz, -ox),
+            kind,
+            turn: hash(id, 1),
+            seed: hash(id, n * 2 + (side > 0 ? 3 : 2)),
+          };
+          lamps.push(lamp);
+          const key = cellOf(x, z);
+          const cell = stood.get(key);
+          if (cell) cell.push(lamp);
+          else stood.set(key, [lamp]);
+        }
+      }
+      from += length;
+    }
+  }
+  return lamps;
+}
+
+const srgb = (r: number, g: number, b: number) => (r | (g << 8) | (b << 16)) >>> 0;
+const look = (rough: number, metal: number, glow: number) =>
+  (rough | (metal << 8) | (glow << 16)) >>> 0;
+
+/** Post, arm and head, at scale 1: the foot at the origin, the arm towards +x. */
+export function postMesh() {
+  const values: number[] = [];
+  const words: [number, number][] = [];
+  const indices: number[] = [];
+  const box = (min: number[], max: number[], colour: number, finish: number) => {
+    for (let axis = 0; axis < 3; axis++)
+      for (const side of [0, 1]) {
+        const u = (axis + 1) % 3;
+        const v = (axis + 2) % 3;
+        const first = words.length;
+        // Counter-clockwise seen from outside.
+        for (const [a, b] of [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ]) {
+          const p = [0, 0, 0];
+          p[axis] = side ? max[axis]! : min[axis]!;
+          p[u] = (side ? a : b) ? max[u]! : min[u]!;
+          p[v] = (side ? b : a) ? max[v]! : min[v]!;
+          const n = [0, 0, 0];
+          n[axis] = side ? 1 : -1;
+          values.push(...p, ...n, 0, 0);
+          words.push([colour, finish]);
+        }
+        indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      }
+  };
+  const iron = srgb(62, 68, 72);
+  const paint = look(140, 120, 0);
+  box([-0.11, 0, -0.11], [0.11, 7.9, 0.11], iron, paint);
+  box([0.11, 7.78, -0.06], [HEAD_OUT, 7.9, 0.06], iron, paint);
+  box([HEAD_OUT - 0.4, 7.72, -0.2], [HEAD_OUT + 0.4, 7.92, 0.2], iron, paint);
+  box(
+    [HEAD_OUT - 0.32, 7.64, -0.15],
+    [HEAD_OUT + 0.32, 7.72, 0.15],
+    srgb(255, 214, 150),
+    look(90, 0, 255),
+  );
+  const vertices = new Float32Array(values);
+  const bits = new Uint32Array(vertices.buffer);
+  words.forEach((w, i) => bits.set(w, i * 8 + 6));
+  return { vertices, indices: new Uint32Array(indices) };
+}
+
+/** Two triangles that face the eye: x and y are corners. */
+export function glowMesh() {
+  const vertices = new Float32Array(32);
+  [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].forEach(([x, y], i) => vertices.set([x!, y!, 0, 0, 0, 1], i * 8));
+  new Uint32Array(vertices.buffer).forEach((_, i, all) => {
+    if (i % 8 === 6) all[i] = 0xffffff;
+  });
+  return { vertices, indices: new Uint32Array([0, 1, 2, 0, 2, 3]) };
+}
