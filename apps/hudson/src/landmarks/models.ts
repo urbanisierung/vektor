@@ -5,6 +5,7 @@ import { bayonne } from "./bayonne-bridge";
 import { brooklynBridge } from "./brooklyn-bridge";
 import { goethals, kosciuszko } from "./cable-stayed";
 import { chrysler } from "./chrysler";
+import { cyclone, parachuteJump, wonderWheel } from "./coney-island";
 import { throgsNeck, triborough, whitestone } from "./deco-bridges";
 import { empireState } from "./empire-state";
 import { flatiron } from "./flatiron";
@@ -78,4 +79,7 @@ export const MODELS: readonly Model[] = [
   citiField,
   tennisCentre,
   unisphere,
+  wonderWheel,
+  cyclone,
+  parachuteJump,
 ];
