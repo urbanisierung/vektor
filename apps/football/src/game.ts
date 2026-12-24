@@ -3,7 +3,9 @@ import { openBoard, options } from "@vektor/football-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { sheetOf } from "./clubs/squads";
 import { fixtureOf } from "./fixture";
+import { createFans } from "./fans";
 import { createLight } from "./light";
+import { createMood } from "./mood";
 import type { Part, Stage } from "./part";
 import { createPitch } from "./pitch";
 import { createPlay } from "./play";
@@ -26,7 +28,7 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
-  const stage: Stage = {
+  const base: Omit<Stage, "mood"> = {
     engine,
     sim,
     session,
@@ -36,15 +38,20 @@ export async function create(
     board: openBoard(sim),
     fixture: fixtureOf(params),
   };
+  const mood = createMood(base);
+  const stage: Stage = { ...base, mood };
   if (!still) kickOff(sim, params);
   await loadSurfaces(engine);
   const play = createPlay(stage);
   const show = createShow(stage);
+  const stadium = createStadium(stage);
   // The camera last: it may follow what the others have moved.
   const parts: Part[] = [
+    mood,
     createLight(stage),
     createPitch(stage),
-    createStadium(stage),
+    stadium,
+    createFans(stage, stadium.seats),
     createSquad(stage),
     play,
     show,

@@ -63,7 +63,8 @@ Two at a time at most. Judge the final look on `tier=high`. In the browser: arro
 | pad, brain → body | `Want`, `Make` in `body.rs`                                                                           | additions only                                          |
 | motion ↔ players  | bones and `Pose` of `packages/people`, `Figure` in `squad/index.ts`                                   | additions only; Longshadow's tests stay green           |
 | parts of the page | `Stage`, `Seen`, `Part` in `part.ts`; `Fixture` in `fixture.ts`; `Club` in `clubs/list.ts`            | additions only                                          |
-| mood of the crowd | `mood.ts` (`fans` makes it first): `Mood` from score, place of the ball, cues                         | fans and sound read it                                  |
+| mood of the crowd | `mood.ts`, on the stage as `stage.mood`: `Mood`, `SONGS` with beat and claps                          | fans and sound read it; additions only                  |
+| stands → fans     | `fans/seats.ts`: `SeatList` → `Seats`; `createStadium(..).seats` is a promise of them                 | both together                                           |
 | engine ↔ game     | `packages/engine/src/api.ts`                                                                          | additions only                                          |
 
 Commit a contract change alone as `contract: ...`, push it and say so at once.
