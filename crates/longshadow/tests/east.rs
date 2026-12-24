@@ -475,3 +475,17 @@ fn each_heliograph_reaches_the_next_when_the_light_is_right() {
         assert!(good.contains(&false), "{i} is no puzzle");
     }
 }
+
+#[test]
+fn the_low_sun_glows_through_the_dial_into_the_hall_only() {
+    let p = Play::new(needle_at(Vec3::new(4.0, needle::HALL, 3.0)));
+    let lights = p.world.lights(&VALLEY);
+    assert!(!p.world.hero.lamp_on);
+    let middle = needle_at(Vec3::new(0.0, needle::HALL + 1.1, 0.0));
+    assert!(p.world.light.lit(&VALLEY, middle, &lights));
+    assert!(p.world.light.open(&VALLEY, middle, &lights));
+    // On the same ray, but outside on the other side.
+    let beyond = middle - p.world.light.sun() * 20.0;
+    assert!(!needle::in_hall(beyond));
+    assert!(!p.world.light.lit(&VALLEY, beyond, &lights));
+}

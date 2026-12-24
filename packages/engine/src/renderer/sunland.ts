@@ -9,6 +9,8 @@ import shader from "./sunland.wgsl?raw";
 const SIDE = { low: 1024, medium: 1024, high: 1536, ultra: 2048 } as const;
 const TOP_SIDE = 2048;
 const CALM_SIDE = 512;
+/** The ground with what stands on it, and the ground. */
+const HEIGHTS_FORMAT = "rg16float";
 export const TOP_FORMAT = "depth16unorm";
 /** Half the angle the sun covers, radians, as in daylight.wgsl. */
 const RADIUS = 0.0055;
@@ -49,7 +51,12 @@ export function createSunLand(
       size: [size, size],
       usage: TEXTURE_BINDING | STORAGE_BINDING,
     });
-  const stacked = inner("land heights", side);
+  const stacked = device.createTexture({
+    label: "land heights",
+    format: HEIGHTS_FORMAT,
+    size: [side, side],
+    usage: TEXTURE_BINDING | RENDER_ATTACHMENT,
+  });
   const calm = inner("land openness", CALM_SIDE);
   const layer = (baseArrayLayer: number): GPUTextureView =>
     map.createView({ dimension: "2d", baseArrayLayer, arrayLayerCount: 1 });
@@ -59,13 +66,14 @@ export function createSunLand(
     size: [TOP_SIDE, TOP_SIDE],
     usage: TEXTURE_BINDING | RENDER_ATTACHMENT,
   });
-  const values = new Float32Array(12);
+  const values = new Float32Array(16);
   values[0] = min[0] + extent / 2;
   values[1] = min[1] + extent / 2;
   values[4] = extent * Math.SQRT2;
   values[7] = spacing;
   values[8] = min[0];
   values[9] = min[1];
+  values[12] = side;
   const params = device.createBuffer({
     label: "land shade",
     size: values.byteLength,
@@ -91,12 +99,28 @@ export function createSunLand(
       pass.dispatchWorkgroups(x, y);
     };
   };
-  const stack = job("stack", [
-    [0, { buffer: params }],
-    [1, ground.heights],
-    [2, top.createView()],
-    [5, stacked.createView()],
-  ]);
+  const stacking = device.createRenderPipeline({
+    label: "land stack",
+    layout: "auto",
+    vertex: { module, entryPoint: "vs_stack" },
+    fragment: { module, entryPoint: "stack", targets: [{ format: HEIGHTS_FORMAT }] },
+  });
+  const stackGroups = [
+    device.createBindGroup({ layout: stacking.getBindGroupLayout(0), entries: [] }),
+    device.createBindGroup({
+      label: "land stack",
+      layout: stacking.getBindGroupLayout(1),
+      entries: [
+        { binding: 0, resource: { buffer: params } },
+        { binding: 1, resource: ground.heights },
+        { binding: 2, resource: top.createView() },
+      ],
+    }),
+  ];
+  const stackDesc: GPURenderPassDescriptor = {
+    label: "land stack",
+    colorAttachments: [{ view: stacked.createView(), loadOp: "clear", storeOp: "store" }],
+  };
   const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
   const settle = job("settle", [
     [0, { buffer: params }],
@@ -153,11 +177,18 @@ export function createSunLand(
       device.queue.writeBuffer(params, 0, values);
       data.set(values.subarray(0, 4), Day.landCentre);
       data[Day.landSize] = values[4]!;
+      if (restack) {
+        const stack = encoder.beginRenderPass(stackDesc);
+        stack.setPipeline(stacking);
+        stack.setBindGroup(0, stackGroups[0]!);
+        stack.setBindGroup(1, stackGroups[1]!);
+        stack.draw(3);
+        stack.end();
+      }
       desc.timestampWrites = timestamps.timestampWrites;
       const pass = encoder.beginComputePass(desc);
       const groups = Math.ceil(side / 8);
       if (restack) {
-        stack(pass, groups, groups);
         settle(pass, CALM_SIDE / 8, CALM_SIDE / 8);
       }
       if (restack || clouds) finish(pass, groups, groups);

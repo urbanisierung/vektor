@@ -1,4 +1,5 @@
 /** The giant beech: trunk, roots, moss, the burr ledges and the crown. All in the tree's own space, the foot at 0. */
+import type { Steps } from "../../steps";
 import { add, scale, sub, unit, type V3 } from "@vektor/shell";
 import type { Luck } from "../kit/props-wood";
 import type { Level } from "../kit";
@@ -118,14 +119,16 @@ const cushion = (az: number, y: number): number => -0.012 + 0.07 * Math.min(1, m
 const COLUMNS = steps(0, 360, 112);
 const barkUv = (az: number, y: number): [number, number] => [(az / 360) * 10, y / 2];
 
-export function trunk(of: Of): void {
+export function* trunk(of: Of): Steps {
   const rows = [...steps(-1, 2.4, 10), ...steps(2.4, 8, 18).slice(1), 8.02];
   rows.push(...steps(8.02, 10.4, 7).slice(1), ...steps(10.4, FORK, 38).slice(1));
   const flush = trunkAt(() => 0);
   const skin = (name: string, keep: (az: number, y: number) => number): void =>
     patch(of(name), flush, COLUMNS, rows, barkUv, (az, y) => Math.min(keep(az, y), -hole(az, y)));
   skin("beech", (az, y) => -bleached(az, y));
+  yield;
   skin("beechPale", bleached);
+  yield;
   patch(
     of("moss"),
     trunkAt(cushion),
@@ -134,6 +137,7 @@ export function trunk(of: Of): void {
     (az, y) => [(az / 360) * 20, y],
     (az, y) => Math.min(mossy(az, y), -hole(az, y) * 3),
   );
+  yield;
   // Its shape from afar.
   patch(
     of("beech", "far"),

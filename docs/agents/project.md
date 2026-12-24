@@ -38,4 +38,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Longshadow (`crates/longshadow`, `apps/longshadow`), an open world for one player: plan `docs/plan/longshadow/README.md`, story and rules
   `story.md` beside it. The valley from above in a second: `cargo run --release -p longshadow --example map /tmp/v.ppm [hour]`.
   Stills: `shot=valley@1,valley@4&texels=64` (view at an hour; coarse surfaces load four times faster). Light against rule: `check=shade`, end of `engine-light.md`.
+- Longshadow played whole, by keys only: routes in `apps/longshadow/src/whole/` (`routes.ts`: four games into the evening; `west.ts`, `east.ts`).
+  After a change to places, foes, hero or talks: `LONG=1 npx vp test run src/whole` in `apps/longshadow` (2 min; `TRACE=120` prints fights). In the
+  real page with a reload after every part: `PLAY_UNPAINTED=1 pnpm --filter @vektor/longshadow play out/ short`; with pictures: `PLAY_TEXELS=64` instead.
 - Hudson, the New York flight simulator (`hudson`): plan and commands in `docs/plan/hudson/README.md`, the city's data and its licence in `packages/newyork/README.md`.

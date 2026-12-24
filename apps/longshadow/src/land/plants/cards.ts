@@ -1,7 +1,7 @@
 /**
  * What is on the leaf cards: for each cell a list of shapes, back to front, that plants.wgsl paints.
  * The cells are those of leaves.ts, in the same order. A cell is 0..1, y up, the twig enters at the
- * middle of the lower edge. A card is about 1.2 m wide in the world.
+ * middle of the lower edge.
  */
 import { rng } from "./grow";
 
@@ -29,12 +29,12 @@ export type Card = Prim[];
 export const CARD_NAMES = [
   "beech",
   "pine",
-  "orchard",
-  "bush",
+  "beechBough",
+  "pineBough",
   "fern",
   "bramble",
   "dryTwig",
-  "heather",
+  "bush",
 ] as const;
 
 const KINDS = { leaf: 0, rod: 1, berry: 2 };
@@ -122,6 +122,8 @@ interface Broadleaf {
   middle: number;
   rx: number;
   ry: number;
+  /** Of the wood. */
+  thin?: number;
 }
 
 /**
@@ -132,6 +134,7 @@ function branchlet(o: Broadleaf): Card {
   const r = rng(o.seed);
   const card: Card = [];
   const root: V2 = [0.5, EDGE];
+  const thin = o.thin ?? 1;
   const main: Way = { a: root, b: [between(r, 0.42, 0.58), 0.45], c: [0.5, o.middle + o.ry * 0.7] };
   const spread = Array.from({ length: o.twigs }, (_, i) => {
     // Ends spread by the golden angle: no bare sector, but no even rim either.
@@ -145,15 +148,15 @@ function branchlet(o: Broadleaf): Card {
   const twigs = spread.toSorted((p, q) => p.depth - q.depth);
   for (const [i, { way }] of twigs.entries()) {
     const at = i / (twigs.length - 1);
-    if (i === Math.floor(twigs.length / 2)) wood(card, main, 0.011, 0.003, o.bark, 3);
-    wood(card, way, 0.0055, 0.0022, times(o.bark, 0.7 + 0.5 * at), 1 + 3 * at);
+    if (i === Math.floor(twigs.length / 2)) wood(card, main, 0.011 * thin, 0.003 * thin, o.bark, 3);
+    wood(card, way, 0.0055 * thin, 0.0022 * thin, times(o.bark, 0.7 + 0.5 * at), 1 + 3 * at);
     const light = 0.42 + 0.78 * at;
     for (let k = 0; k < o.on; k++) {
       const end = k === o.on - 1;
       const t = end ? 1 : 0.18 + 0.8 * ((k + between(r, 0, 0.5)) / o.on);
       const side = k % 2 ? 1 : -1;
       const a = heading(way, t) + (end ? between(r, -0.3, 0.3) : side * between(r, 0.6, 1.25));
-      const base = go(along(way, t), a, 0.012);
+      const base = go(along(way, t), a, 0.012 * thin);
       const col = times(blend(o.col, o.young, r() ** 3), light * between(r, 0.82, 1.18));
       leaf(card, r, base, a, o.len * between(r, 0.75, 1.2), o.wide, o.round, col, 2 + 8 * at + r());
     }
@@ -163,37 +166,40 @@ function branchlet(o: Broadleaf): Card {
 
 const TWIG: Rgb = [0.085, 0.06, 0.042];
 
+const BEECH = {
+  wide: 0.33,
+  round: 0.35,
+  col: [0.092, 0.165, 0.03] as Rgb,
+  young: [0.2, 0.26, 0.042] as Rgb,
+  bark: TWIG,
+};
+
+/** On a card of 0.56 m: leaves of 7 cm. */
 function beech(): Card {
   return branchlet({
+    ...BEECH,
     seed: 11,
-    twigs: 23,
-    on: 10,
-    len: 0.116,
-    wide: 0.35,
-    round: 0.3,
-    col: [0.066, 0.125, 0.022],
-    young: [0.17, 0.2, 0.03],
-    bark: TWIG,
-    middle: 0.53,
-    rx: 0.4,
-    ry: 0.39,
+    twigs: 10,
+    on: 7,
+    len: 0.12,
+    middle: 0.54,
+    rx: 0.42,
+    ry: 0.42,
   });
 }
 
-function orchard(): Card {
+/** The same on a card of 1.5 to 2 m. */
+function beechBough(): Card {
   return branchlet({
+    ...BEECH,
     seed: 23,
-    twigs: 29,
-    on: 10,
-    len: 0.108,
-    wide: 0.34,
-    round: 0.6,
-    col: [0.05, 0.105, 0.025],
-    young: [0.14, 0.175, 0.035],
-    bark: [0.075, 0.055, 0.045],
+    twigs: 46,
+    on: 14,
+    len: 0.058,
     middle: 0.53,
-    rx: 0.4,
-    ry: 0.39,
+    rx: 0.42,
+    ry: 0.41,
+    thin: 0.45,
   });
 }
 
@@ -225,46 +231,80 @@ function bush(): Card {
   return card;
 }
 
-/** Many short shoots, each a bottle brush of needle pairs. */
-function pine(): Card {
-  const r = rng(53);
-  const card: Card = [];
-  const bark: Rgb = [0.15, 0.08, 0.04];
-  const root: V2 = [0.5, EDGE];
-  const main: Way = { a: root, b: [0.46, 0.45], c: [0.52, 0.82] };
-  const n = 58;
-  const spread = Array.from({ length: n }, (_, i) => {
-    const turn = i * 2.39996 + between(r, -0.3, 0.3);
-    const out = Math.sqrt((i + 0.6) / n) * between(r, 0.85, 1.1);
-    const end = inCell([0.5 + Math.cos(turn) * 0.42 * out, 0.52 + Math.sin(turn) * 0.4 * out]);
-    const from = along(main, Math.min(Math.max((end[1] - 0.22) * 1.1, 0.04), 0.92));
-    const start = mix(
-      from,
-      end,
-      Math.max(1 - 0.21 / Math.hypot(end[0] - from[0], end[1] - from[1]), 0),
+const NEEDLE: Rgb = [0.066, 0.108, 0.036];
+const FIR_BARK: Rgb = [0.13, 0.075, 0.04];
+
+/** A shoot of a fir from `a` to `b` with needles combed to both sides. */
+function comb(card: Card, r: Rand, a: V2, b: V2, long: number, gap: number, light: number): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const dir = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const z = 2 + 7 * light;
+  rod(card, a, b, 0.09 * long, 0.05 * long, times(FIR_BARK, light), z);
+  const n = Math.max(3, Math.round(len / gap));
+  for (let k = 0; k <= n * 2; k++) {
+    const t = Math.min((k + r()) / (n * 2), 1);
+    const side = k % 2 ? 1 : -1;
+    const lean = side * between(r, 0.7, 1.15) * (1 - 0.6 * t ** 4);
+    const reach = long * between(r, 0.8, 1.15) * (1 - 0.3 * t);
+    // New growth at the tips is paler.
+    const col = blend(NEEDLE, [0.125, 0.18, 0.052], t ** 3 * 0.6);
+    const foot = inCell(mix(a, b, t));
+    const shine = light * between(r, 0.75, 1.3);
+    rod(
+      card,
+      foot,
+      go(foot, dir + lean, reach),
+      0.15 * long,
+      0.05 * long,
+      times(col, shine),
+      z + r(),
+      0.92,
     );
-    return { from, start, end, depth: r() };
-  });
-  const shoots = spread.toSorted((p, q) => p.depth - q.depth);
-  wood(card, main, 0.013, 0.004, bark, 1);
-  for (const [i, { from, start, end }] of shoots.entries()) {
-    const at = i / (n - 1);
-    const light = 0.45 + 0.8 * at;
-    rod(card, from, end, 0.0055, 0.003, times(bark, 0.6 + 0.5 * at), 1 + 3 * at);
-    const dir = Math.atan2(end[1] - start[1], end[0] - start[0]);
-    for (let k = 0; k < 84; k++) {
-      const tuft = k >= 68;
-      const t = tuft ? 1 : (k + r()) / 68;
-      const side = k % 2 ? 1 : -1;
-      const a = dir + (tuft ? (k - 75.5) * 0.15 : side * between(r, 0.55, 1.15));
-      const foot = inCell(mix(start, end, t));
-      const tip = go(foot, a, between(r, 0.048, 0.07));
-      const col = times([0.04, 0.09, 0.046], light * between(r, 0.75, 1.35));
-      rod(card, foot, tip, 0.0062, 0.0022, col, 2 + 8 * at + r(), 0.48);
+  }
+}
+
+/** Flat like a feather: side shoots in two ranks, shorter towards the tip, each with its own. */
+function firSpray(o: {
+  seed: number;
+  pairs: number;
+  forks: number;
+  long: number;
+  gap: number;
+}): Card {
+  const r = rng(o.seed);
+  const card: Card = [];
+  const main: Way = { a: [0.5, EDGE], b: [0.485, 0.5], c: [0.51, 0.93] };
+  wood(card, main, 0.17 * o.long, 0.07 * o.long, FIR_BARK, 3);
+  const shoots: { a: V2; b: V2; light: number }[] = [];
+  for (let k = 0; k < o.pairs * 2; k++) {
+    const t = 0.06 + (0.88 * (k + 0.5)) / (o.pairs * 2);
+    const side = k % 2 ? 1 : -1;
+    const from = along(main, t);
+    const reach = 0.5 * Math.min(1, 0.6 + 2 * t) * (1.05 - t) ** 0.62 * between(r, 0.78, 1.12);
+    const a = heading(main, t) + side * between(r, 0.85, 1.05);
+    const end = inCell(go(from, a, reach));
+    const light = between(r, 0.72, 1.2);
+    shoots.push({ a: from, b: end, light });
+    for (let j = 0; j < o.forks; j++) {
+      const u = 0.25 + (0.6 * (j + 0.5)) / o.forks;
+      const p = mix(from, end, u);
+      const turn = a + (j % 2 ? 1 : -1) * between(r, 0.65, 0.9);
+      shoots.push({
+        a: p,
+        b: inCell(go(p, turn, reach * 0.42 * (1.15 - u) * between(r, 0.8, 1.2))),
+        light: light * between(r, 0.75, 1),
+      });
     }
   }
+  shoots.push({ a: along(main, 0.55), b: main.c, light: 1.15 });
+  for (const s of shoots.toSorted((p, q) => p.light - q.light))
+    comb(card, r, s.a, s.b, o.long, o.gap, s.light);
   return card;
 }
+
+const pine = (): Card => firSpray({ seed: 53, pairs: 7, forks: 2, long: 0.032, gap: 0.0095 });
+/** A whole branch, two or three metres of it. */
+const pineBough = (): Card => firSpray({ seed: 59, pairs: 15, forks: 5, long: 0.021, gap: 0.0085 });
 
 /** A frond, pinnate twice, with two younger ones beside it. */
 function fern(): Card {
@@ -453,46 +493,9 @@ function dryTwig(): Card {
   return card;
 }
 
-/** Upright stems thick with tiny leaves, bells along their upper part. */
-function heather(): Card {
-  const r = rng(97);
-  const card: Card = [];
-  const bark: Rgb = [0.11, 0.062, 0.04];
-  const n = 31;
-  for (let k = 0; k < n; k++) {
-    // The outer stems first, the middle ones in front.
-    const i = k % 2 ? n - 1 - (k >> 1) : k >> 1;
-    const x = (i / (n - 1)) * 2 - 1;
-    const root: V2 = [0.5 + 0.08 * x, 0.08 + 0.05 * r()];
-    const tip = inCell([0.5 + 0.43 * x + between(r, -0.05, 0.05), 0.93 - 0.2 * x * x - 0.2 * r()]);
-    const way: Way = { a: root, b: [0.5 + 0.44 * x + between(r, -0.06, 0.06), 0.36], c: tip };
-    const light = 0.55 + 0.7 * (k / (n - 1));
-    const dead: Rgb = r() < 0.14 ? [2.3, 1.25, 0.8] : [1, 1, 1];
-    rod(card, [0.5, EDGE], root, 0.011, 0.006, bark);
-    wood(card, way, 0.0055, 0.002, times(bark, light), 2);
-    for (let j = 0; j < 150; j++) {
-      const t = 0.18 + 0.8 * r();
-      const foot = along(way, t);
-      const a = heading(way, t) + (j % 2 ? 1 : -1) * between(r, 0.35, 1.2);
-      const base: Rgb = [0.062 * dead[0], 0.095 * dead[1], 0.033 * dead[2]];
-      const col = times(base, light * between(r, 0.7, 1.4));
-      rod(card, foot, go(foot, a, between(r, 0.022, 0.046)), 0.0128, 0.0052, col, 3 + 6 * r(), 0.6);
-    }
-    if (dead[0] > 1) continue;
-    for (let j = 0; j < 14; j++) {
-      const p = along(way, 0.62 + 0.027 * j);
-      const at = inCell([p[0] + between(r, -0.027, 0.027), p[1] + between(r, -0.01, 0.01)]);
-      const down = inCell(go(at, -Math.PI / 2 + between(r, -0.8, 0.8), 0.011));
-      const col = times(blend([0.17, 0.05, 0.11], [0.36, 0.18, 0.25], r()), light);
-      card.push({ kind: "berry", a: at, b: down, w: 0.0045, w2: 0.008, extra: 0.55, col, z: 11 });
-    }
-  }
-  return card;
-}
-
 /** The eight cells, in the order of leaves.ts. */
 export function cards(): Card[] {
-  return [beech(), pine(), orchard(), bush(), fern(), bramble(), dryTwig(), heather()];
+  return [beech(), pine(), beechBough(), pineBough(), fern(), bramble(), dryTwig(), bush()];
 }
 
 /** Bins per side of a cell. */

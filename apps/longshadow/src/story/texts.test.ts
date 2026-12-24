@@ -5,6 +5,7 @@ import { aftermath, ending, fates, ORDER } from "./ending";
 import { MINUTES } from "./minutes";
 import { follow, READINGS, reading } from "./rules";
 import { holds, run, spotOf, type World } from "./runner";
+import { sallow } from "./talks/sallow";
 import { NOTES, PAGES, TALKS, VOICES } from "./texts";
 import { Told } from "./told";
 import type { FlagId } from "./types";
@@ -147,4 +148,11 @@ test("32 endings, each true to what was done", () => {
       expect(text).toContain(`${number}${done.length === 5 ? "-one" : ""} people`);
   }
   expect(texts.size).toBe(32);
+});
+
+test("on the road nobody stands in another", () => {
+  const out = sallow.map((t) => t.spots[0]!.at);
+  for (const [i, a] of out.entries())
+    for (const b of out.slice(0, i))
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.6);
 });

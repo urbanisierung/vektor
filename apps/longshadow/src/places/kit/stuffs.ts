@@ -87,17 +87,17 @@ export const STUFFS: Readonly<Record<string, Stuff>> = {
   },
   /** Last year's leaves on the ground. */
   litter: { baseColor: [0.17, 0.095, 0.035], roughness: 0.95 },
-  /** Charcoal smoke, in many thin layers. */
+  /** Charcoal smoke, in many thin layers; a roughness above 1 mirrors nothing (glass.wgsl). */
   smokeThin: {
-    baseColor: [0.4, 0.41, 0.43],
-    emissive: [0.03, 0.032, 0.037],
-    roughness: 1,
-    opacity: 0.015,
+    baseColor: [0.34, 0.35, 0.37],
+    emissive: [0.0035, 0.0037, 0.0042],
+    roughness: 2,
+    opacity: 0.016,
   },
   smokeThinNight: {
-    baseColor: [0.4, 0.41, 0.43],
-    emissive: [0.0025, 0.003, 0.004],
-    roughness: 1,
-    opacity: 0.015,
+    baseColor: [0.34, 0.35, 0.37],
+    emissive: [0.0003, 0.0004, 0.0005],
+    roughness: 2,
+    opacity: 0.016,
   },
 };

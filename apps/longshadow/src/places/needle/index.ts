@@ -2,6 +2,7 @@
  * The Needle: a spire of rock outside, a clock tower inside. The rock is one skin over the simulation's bands, never more
  * than half a metre away from them, so that hands and feet meet what the eye sees.
  */
+import { runNow, type Steps } from "../../steps";
 import type { Engine } from "@vektor/engine";
 import { Place, type Valley } from "@vektor/longshadow-wasm";
 import { add, type Sim, scale, unit, type V3 } from "@vektor/shell";
@@ -315,7 +316,10 @@ function furnish(site: Site, blocks: readonly Block[]): void {
   });
 }
 
-export function createNeedle(engine: Engine, sim: Sim, valley: Valley): Part {
+export const createNeedle = (engine: Engine, sim: Sim, valley: Valley): Part =>
+  runNow(buildNeedle(engine, sim, valley));
+
+export function* buildNeedle(engine: Engine, sim: Sim, valley: Valley): Steps<Part> {
   const blocks = blocksOf(sim.solids, Place.needle);
   const floor = blocks.find((b) => b.role === Role.hall)!;
   const base: V3 = [0, floor.at[1] + floor.half[1] - HALL, 0];
@@ -332,6 +336,7 @@ export function createNeedle(engine: Engine, sim: Sim, valley: Valley): Part {
   const rock = new Site(engine, add(base, [0, 60, 0]), EAST, 260);
   skin(rock.stock("crag", "near"), base, 0.62);
   skin(rock.stock("crag", "far"), base, 2.6);
+  yield;
   const outside = new Set<number>([Role.crown, Role.foot, Role.ring]);
   dress(
     rock,
@@ -339,6 +344,7 @@ export function createNeedle(engine: Engine, sim: Sim, valley: Valley): Part {
     DRESS,
     deep,
   );
+  yield;
   rock.finish();
 
   // The bands reach into each other a little: no light between them.
@@ -348,6 +354,7 @@ export function createNeedle(engine: Engine, sim: Sim, valley: Valley): Part {
   });
   // Inside, in three storeys, each drawn only near by.
   for (let part = 0; part < 3; part++) {
+    yield;
     const [low, high] = [part * 44 - 8, part === 2 ? 200 : part * 44 + 36];
     const inside = new Site(engine, add(base, [0, (part + 0.4) * 44, 0]), EAST, 110);
     const own = whole.filter((b) => {

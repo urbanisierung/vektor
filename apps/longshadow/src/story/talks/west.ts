@@ -431,8 +431,9 @@ export const aune: Talk = {
     },
     bell: {
       say: [
-        "In the lighthouse stair. It rings the boats home. Something has nested on it that throws things.",
-        "It only throws at what it can see. That's all I'll say, I'm not in the army.",
+        "At the head of her foremast. It rings the boats home. Something very tall walks the sand before it.",
+        "It strikes at shadows, never at who throws them. Mind the old mooring posts. It doesn't.",
+        "That's all I'll say, I'm not in the army.",
       ],
     },
     lamp: giveLamp(

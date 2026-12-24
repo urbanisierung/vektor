@@ -10,16 +10,17 @@ import {
 } from "@vektor/longshadow-wasm";
 import { Mesher, type Sim, solidsMesh } from "@vektor/shell";
 import type { Part } from "../game";
-import { createBurn } from "./burn";
+import { runNow, type Steps } from "../steps";
+import { buildBurn, createBurn } from "./burn";
 import { createGlasswater } from "./glasswater";
-import { createCorrie } from "./corrie";
+import { buildCorrie, createCorrie } from "./corrie";
 import { createHaverley } from "./haverley";
 import { createHeliographs, HILLTOPS } from "./heliographs";
 import { chooseLevels } from "./kit";
 import { createMinutes } from "./kit/minutes";
 import { createHeld } from "./kit/east";
 import { thingMatrix } from "./matrix";
-import { createNeedle } from "./needle";
+import { buildNeedle, createNeedle } from "./needle";
 import { createSallow } from "./sallow";
 import { createStair } from "./stair";
 import { createSaltreach } from "./saltreach";
@@ -50,11 +51,34 @@ export const FINISHED: Readonly<
   [Place.saltreach]: createSaltreach,
 };
 
+/** Those that take long build in steps. */
+const STEPPED: Readonly<Record<number, (...of: [Engine, Sim, Valley]) => Steps<Part>>> = {
+  [Place.needle]: buildNeedle,
+  [Place.burn]: buildBurn,
+  [Place.corrieWood]: buildCorrie,
+};
+
 const plain = (place: number): boolean => place !== HILLTOPS && !(place in FINISHED);
 
 /** What is built, and the held things. */
-export function createPlaces(engine: Engine, sim: Sim, valley: Valley): Part {
-  const parts = Object.values(FINISHED).map((create) => create(engine, sim, valley));
+export const createPlaces = (engine: Engine, sim: Sim, valley: Valley): Part =>
+  runNow(buildPlaces(engine, sim, valley));
+
+/** `createPlaces`, one place after the other; `progress` hears the share that is done. */
+export function* buildPlaces(
+  engine: Engine,
+  sim: Sim,
+  valley: Valley,
+  progress?: (share: number) => void,
+): Steps<Part> {
+  const finished = Object.entries(FINISHED);
+  const parts: Part[] = [];
+  for (const [place, create] of finished) {
+    const stepped = STEPPED[Number(place)];
+    parts.push(stepped ? yield* stepped(engine, sim, valley) : create(engine, sim, valley));
+    progress?.(parts.length / finished.length);
+    yield;
+  }
   parts.push(createMinutes(engine, sim, valley));
   parts.push(createHeliographs(engine, sim, valley));
   parts.push(createHeld(engine, sim, valley));

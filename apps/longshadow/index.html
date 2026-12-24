@@ -49,30 +49,21 @@
         overflow: hidden;
         background: rgb(241 230 207 / 18%);
       }
+      /* How far the world is built. */
       #loading .bar i {
         position: absolute;
         inset: 0;
-        width: 35%;
         background: #f1e6cf;
-        animation: wait 1.8s ease-in-out infinite alternate;
-      }
-      @keyframes wait {
-        to {
-          transform: translateX(186%);
-        }
+        transform: scaleX(0.08);
+        transform-origin: left;
+        transition: transform 0.4s ease-out;
       }
       #fatal {
         z-index: 50;
       }
       @media (prefers-reduced-motion: reduce) {
         #loading .bar i {
-          animation: breathe 2s ease-in-out infinite alternate;
-          width: 100%;
-        }
-        @keyframes breathe {
-          from {
-            opacity: 0.2;
-          }
+          transition: none;
         }
       }
     </style>
