@@ -28,6 +28,7 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
   },
   /** Bridges, a highway over streets, a roundabout. On map 2. */
   bridges(city) {
+    city.act({ do: "begin", scenario: 0, map: 2, rich: true });
     road(city, 1, [-100, -430], [170, -430]);
     road(city, 1, [170, -430], [430, -410]);
     road(city, 1, [430, -410], [700, -410]);
