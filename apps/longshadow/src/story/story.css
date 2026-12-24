@@ -207,6 +207,10 @@
     animation: none;
   }
 }
+/* The hour ring is read and tapped where a voice would stand. */
+#hud.touching:has(.ls-hours:not([hidden])) .story-voice {
+  visibility: hidden;
+}
 /*
  * With the touch controls shown: above them, so that a tap reaches what is read, and clear of the buttons
  * at the bottom right.
