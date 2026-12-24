@@ -20,7 +20,7 @@ import { type Ground } from "./terrain";
 
 /** `across`: pages a side of the texture; `bias`: texels are this much larger than pixels; `words`: of all tiles. */
 const TIERS: Record<Tier, { across: number; bias: number; words: number }> = {
-  phone: { across: 9, bias: 1.8, words: 2 ** 23 },
+  phone: { across: 8, bias: 2, words: 2 ** 21 },
   low: { across: 9, bias: 1.8, words: 2 ** 23 },
   medium: { across: 11, bias: 1.3, words: 2 ** 23 },
   high: { across: 15, bias: 1, words: 2 ** 24 },
