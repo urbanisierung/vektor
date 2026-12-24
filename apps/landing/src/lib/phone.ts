@@ -36,7 +36,7 @@ export function manifest(game: string, name: string) {
     name,
     start_url: "./index.html?offline",
     display: "fullscreen",
-    // CrashLoopBackOff is for a keyboard, so it does not ask for a side.
+    // CrashLoopBackOff is mostly typing, which goes upright as well as sideways.
     orientation: game === "crashloop" ? "any" : "landscape",
     background_color: color,
     theme_color: color,
