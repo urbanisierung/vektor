@@ -17,7 +17,7 @@ impl Default for Flight {
     fn default() -> Self {
         Self {
             way: [(Vec3::ZERO, Vec3::ZERO); LONG],
-            now: LONG,
+            now: 0,
         }
     }
 }

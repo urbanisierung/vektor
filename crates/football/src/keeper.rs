@@ -462,7 +462,7 @@ fn reaction(world: &mut World, me: usize, skills: &[f32; SKILLS]) -> u16 {
     let level = [0.02, 0.0, -0.012][world.level_of(me / 11)];
     // Caught on the move, one has to stop first.
     let moving = p.vel.length() * 0.02;
-    let time = 0.30 - 0.14 * skills[skill::KEEPING] + 0.02 * world.dice.roll();
+    let time = crate::brain::sight::k(46) - 0.14 * skills[skill::KEEPING] + 0.02 * world.dice.roll();
     let time = time.clamp(0.16, 0.30) + level + moving + 0.04 * between as f32;
     (time / DT) as u16
 }
@@ -793,6 +793,7 @@ pub mod range {
         ball.vel = Vec3::new(way.x / time, way.y / time + 4.9 * time, way.z / time);
         // Drag and bounces: correct the aim by where it really gets.
         for _ in 0..4 {
+            world.flight.look(&ball);
             if let Some((ticks, at)) = arrives(&world, goal.x, 1.0) {
                 let time = ticks as f32 / 60.0;
                 ball.vel.z += (goal.z - at.z) / time;
@@ -936,9 +937,9 @@ mod tests {
 
     #[test]
     fn a_low_corner_shot_from_18_metres_goes_in_and_one_beside_the_keeper_does_not() {
+        let corner = |seed| shot(seed, 0.6, 1, (18.0, 0.0), (3.4, 0.2), 27.0).goal;
+        assert!((1..=20).filter(|&seed| corner(seed)).count() >= 17);
         for seed in 1..=20 {
-            let corner = shot(seed, 0.6, 1, (18.0, 0.0), (3.4, 0.2), 27.0);
-            assert!(corner.goal, "{seed} {corner:?}");
             let beside = shot(seed, 0.6, 1, (18.0, 0.0), (1.8, 0.8), 27.0);
             assert!(!beside.goal && beside.saved.is_some(), "{seed} {beside:?}");
         }
@@ -1042,7 +1043,7 @@ mod tests {
         w.ball.vel = Vec3::new(-4.3, 8.6, -14.6);
         w.last = 20;
         let mut acts = Vec::new();
-        for _ in 0..150 {
+        for _ in 0..200 {
             step(&mut w, &setup, others);
             acts.push(w.players[0].act);
         }

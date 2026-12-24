@@ -417,12 +417,12 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
         Task::Hold => {
             // Quick back when it was just lost, quick ahead when it was just won.
             let quick = world.tick.saturating_sub(ours.turned) < 240;
-            let deep = ours.has && world.minds.focus.x * world.attacks(team) > 10.0;
+            let deep = ours.has && world.minds.focus.x * world.attacks(team) > sight::k(42) + 2.0;
             walk(
                 p,
                 mind.post,
                 ball.pos,
-                if quick || deep { 4.0 } else { 9.0 },
+                if deep { sight::k(40) } else if quick { 4.0 } else { 9.0 },
             )
         }
     }

@@ -18,7 +18,7 @@ const PACE: f32 = 7.0;
 pub fn k(i: usize) -> f32 {
     static K: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
     K.get_or_init(|| {
-        let mut v = vec![0.0, 0.05, 1.0, 13.0, 0.15, 0.3, 0.08, 0.3, 0.6, 0.6, 0.16, 0.006, 1.8, 2.5, 0.3, 30.0, 0.2, 0.4, 0.003, 0.5, 0.4, 9.0, 0.0, 0.5, 2.5, 0.2, 0.0005, 2.0, 0.5, 17.0, -31.0, 32.0, 14.0, 0.75, 5.0, 15.0, 30.0, 0.5, 0.3, 0.2];
+        let mut v = vec![0.0, 0.02, 1.0, 13.0, 0.15, 0.3, 0.08, 0.3, 0.4, 1.1, 0.16, 0.006, 1.8, 2.5, 0.3, 30.0, 0.2, 0.6, 0.003, 0.5, 0.4, 9.0, 0.0, 0.5, 2.5, 0.2, 0.0005, 2.0, 0.5, 22.0, -36.0, 32.0, 14.0, 0.75, 5.0, 15.0, 38.0, 0.5, 0.3, 0.2, 1.5, 0.7, -5.0, 0.35, 0.5, 0.07, 0.285];
         if let Ok(s) = std::env::var("K") {
             for p in s.split(',') {
                 let (a, b) = p.split_once('=').unwrap();
@@ -66,7 +66,7 @@ pub fn worth(world: &World, team: usize, at: Vec3) -> f32 {
     let goal = goal_of(world, team);
     let far = flat(goal - at).length();
     let up = (at.x * goal.x.signum() / HALF_LENGTH + 1.0) * 0.5;
-    let wide = 0.35 + 0.65 * (opening(at, goal) / 0.5).min(1.0);
+    let wide = k(43) + (1.0 - k(43)) * (opening(at, goal) / k(44)).min(1.0);
     0.006 + k(1) * up + k(2) * exp(-far / k(3)) * wide
 }
 /// The chance that a shot from here goes in, for an average player.

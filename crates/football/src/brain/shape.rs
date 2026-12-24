@@ -40,7 +40,7 @@ pub fn home(world: &World, me: usize) -> Vec3 {
         } else {
             0.0
         };
-        let near = ((bx - 8.0) / 20.0).clamp(0.0, 1.0);
+        let near = ((bx - super::sight::k(42)) / 20.0).clamp(0.0, 1.0);
         let up = (up + wing).min(1.0);
         let up = up + near * up * (1.0 - up) * 1.1;
         let wide = 0.7 + 0.32 * plans[plan::WIDTH];

@@ -103,7 +103,7 @@ pub fn decide(
         }
         if value > best {
             best = value;
-            let open = sight::first_of(world, 1 - team, from + way * 7.0, 99) > 1.0;
+            let open = sight::first_of(world, 1 - team, from + way * 7.0, 99) > sight::k(41);
             choice = Choice {
                 go: way * if own_end || far == 0.0 { 1.0 } else { 0.9 },
                 sprint: open && far > 0.0 && way.dot(ahead) > 0.3 && p.breath > 0.25,
@@ -131,7 +131,7 @@ pub fn decide(
     if range < 32.0 && shot > (level.greedy * sight::k(5)).max(best * sight::k(6)) {
         best = shot;
         choice = Choice {
-            make: shoot(world, dice, me, from, xg, high),
+            make: shoot(world, dice, me, from, xg, high, 1.5 - skills[skill::FINISHING]),
             go: ahead,
             ..Choice::default()
         };
@@ -274,7 +274,7 @@ pub fn decide(
 }
 
 /// Where in the goal, and how.
-fn shoot(world: &World, dice: &mut Dice, me: usize, from: Vec3, xg: f32, high: bool) -> Make {
+fn shoot(world: &World, dice: &mut Dice, me: usize, from: Vec3, xg: f32, high: bool, poor: f32) -> Make {
     let team = me / 11;
     let side = world.attacks(team);
     let goal = goal_of(world, team);
@@ -293,13 +293,16 @@ fn shoot(world: &World, dice: &mut Dice, me: usize, from: Vec3, xg: f32, high: b
     if a > 0.72 {
         z = -z;
     }
+    // Nobody hits quite what they aim at, least of all in a hurry.
+    let off = sight::k(45) * range * poor * (1.0 + world.players[me].pressed);
+    let (c, d) = (dice.roll() * off, dice.roll() * off * 0.6);
     let near = 0.45 + 0.35 * (b + 1.0) * 0.5;
     let placed = !high && (13.0..24.0).contains(&range) && z * from.z < 0.0 && b > -0.2;
     Make::Shoot {
         at: Vec3::new(
             goal.x,
-            0.35 + 0.85 * (b + 1.0) * if high { 0.4 } else { 1.0 },
-            z * (GOAL_HALF - near),
+            (0.35 + 0.85 * (b + 1.0) * if high { 0.4 } else { 1.0 } + d).max(0.1),
+            z * (GOAL_HALF - near) + c,
         ),
         power: if placed {
             0.55
