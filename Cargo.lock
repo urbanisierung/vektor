@@ -320,6 +320,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
+name = "football"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "netplay",
+]
+
+[[package]]
+name = "football-wasm"
+version = "0.0.0"
+dependencies = [
+ "football",
+ "netplay",
+]
+
+[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

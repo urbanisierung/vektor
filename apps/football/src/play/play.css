@@ -1,0 +1,8 @@
+.score {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  left: calc(env(safe-area-inset-left) + 18px);
+  padding: 6px 14px;
+  background: #07100cd9;
+  font-variant-numeric: tabular-nums;
+}

@@ -50,3 +50,5 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   Long flights in the page, faster than time: `pnpm --filter @vektor/hudson fly tasks|late|hour`. After a change to flight, tasks or
   the map also `cargo test --release -p hudson`: it flies every task, and the bridge run in 32 winds.
   In CI these tests run in `.github/workflows/hudson.yml`, not in `ci.yml`: with `CI` set they are skipped unless `HUDSON` is set, too.
+- Floodlight, the football game (`football`): plan and commands in `docs/plan/football/README.md`. Whole matches of the computer against itself:
+  `cargo run --release -p football --example matches 20 6 1`. In CI its tests run in `.github/workflows/football.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FOOTBALL` is set, too.

@@ -1,0 +1,18 @@
+import "@vektor/shell/shell.css";
+import { LAYOUT } from "@vektor/football-wasm";
+import wasm from "@vektor/football-wasm/sim.wasm?url";
+import { runGame } from "@vektor/shell";
+import { create, kickOff } from "./game";
+import { VIEWS } from "./views";
+
+runGame({
+  wasm,
+  layout: LAYOUT,
+  // Everybody plays at this screen: `session.online` stays false.
+  socket: "",
+  views: VIEWS,
+  tier: () => null,
+  create,
+  // `?shot=own&seed=3&ticks=900&home=spree&away=farol`: the computer plays both teams until then.
+  stage: (sim, params) => kickOff(sim, params),
+});
