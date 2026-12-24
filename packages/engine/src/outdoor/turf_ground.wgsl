@@ -75,7 +75,7 @@ fn surface(in: Varying) -> Surface {
   var base = look.color * tufts * mix(vec3f(1.0), near.albedo.rgb * 1.75, mix(0.6, 1.0, near_seen));
   base *= sheen(look.lean, from_eye);
   // Between standing blades one looks down to their feet.
-  base *= 1.0 - 0.36 * blades_at(in.world) * natural * (1.0 - look.pressed);
+  base *= 1.0 - 0.36 * blades_at(in.world) * natural * (1.0 - 0.6 * look.pressed);
   let grain = near.albedo.a;
 
   // Soil shows between the blades first, then all over.
@@ -84,7 +84,7 @@ fn surface(in: Varying) -> Surface {
   let clods = 0.6 + 1.1 * coarse * grain;
   base = mix(base, SOIL * clods, bare);
   base = mix(base, SAND * (0.8 + 0.4 * grain), saturate(look.sand * 1.6 - 0.6 * grain));
-  base *= 1.0 - 0.16 * look.pressed;
+  base *= 1.0 - 0.2 * look.pressed;
   let paint = look.paint * (1.0 - 0.75 * bare) * mix(1.0, 0.72 + 0.5 * grain, near_seen);
   base = mix(base, CHALK, saturate(paint));
 
