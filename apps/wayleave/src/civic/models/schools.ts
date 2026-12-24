@@ -4,7 +4,6 @@ import { type Kit, type Model, turned } from "../kit/model";
 import {
   bench,
   bicycles,
-  block,
   bush,
   circle,
   door,
@@ -18,6 +17,7 @@ import {
   rect,
 } from "../kit/parts";
 import { picture, sign } from "../kit/signs";
+import { campusModels } from "./campus";
 
 const BELL: V3 = [-9, 14.4, -2];
 
@@ -288,4 +288,4 @@ function yard(kit: Kit): void {
   for (const x of [-21, -18, 1.8]) bush(kit, [x, 0, -8.2], 0.9);
 }
 
-export const schoolModels: readonly Model[] = [primarySchool];
+export const schoolModels: readonly Model[] = [primarySchool, ...campusModels];
