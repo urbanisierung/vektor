@@ -93,8 +93,20 @@ fn cofactor(m: mat4x4f) -> mat3x3f {
   );
 }
 
+// The w of the first three columns is no part of the matrix, see `precise_offset`.
 fn world_position(m: mat4x4f, position: vec3f) -> vec4f {
-  return m * vec4f(position, 1.0);
+  return vec4f((m * vec4f(position, 1.0)).xyz, m[3].w);
+}
+
+// `Transforms` may hold a second translation in the w of the first three columns: from the camera, for
+// things an arm's length away. Kilometres from the origin a world position in f32 has steps of a millimetre.
+fn precise_offset(m: mat4x4f) -> vec3f {
+  return vec3f(m[0].w, m[1].w, m[2].w);
+}
+// Under the main camera's matrix, whose translation then plays no part: the camera itself lands at (0, 0, near, 0).
+fn precise_clip(view_proj: mat4x4f, m: mat4x4f, position: vec3f) -> vec4f {
+  let from_camera = (m * vec4f(position, 0.0)).xyz + precise_offset(m);
+  return view_proj * vec4f(from_camera, 0.0) + vec4f(0.0, 0.0, g.near, 0.0);
 }
 
 // Seconds of this frame and of the last, in the geometry header (geometry.ts).
@@ -132,6 +144,24 @@ fn bend(at: vec3f, origin: vec3f, batch: u32, time: f32) -> vec3f {
   return (vec3f(to.x, 0.0, to.y) * lean + tremble * flutter) * saturate(speed / 6.0);
 }
 
+// `Material.lines`: metres to push the skin of a line outwards, so that it covers a pixel; lines that would stand closer than a few pixels
+// shrink to nothing instead. Only under the main camera: shadows keep the true width.
+fn widened(in: Pulled, m: mat4x4f, world: vec4f) -> vec4f {
+  if materials[in.material].layer > -1.5 {
+    return world;
+  }
+  let uv = in.uv;
+  let at = world.xyz;
+  let half_pixel = distance(at, g.camera) / (g.proj[1][1] * g.resolution.y);
+  // Lamps two pixels by night, when they are all that is seen, and their own size by day.
+  // A line far thinner than a pixel gets less of one, or bridges on the horizon would be painted as thick as walls.
+  let share = smoothstep(0.003, 0.1, uv.x / half_pixel);
+  let least = half_pixel * select(share, 2.0 * g.lamps, materials[in.material].emissive.r > 0.0);
+  let room = select(saturate(uv.y / (half_pixel * 14.0) - 0.5), 1.0, uv.y == 0.0);
+  let push = max(uv.x, least) * room - uv.x;
+  return vec4f(at + (m * vec4f(in.normal, 0.0)).xyz * push, world.w);
+}
+
 // Where a piece's vertex is in the world, in every pass: under the matrix, and pushed by the wind.
 fn piece_position(in: Pulled, m: mat4x4f, time: f32) -> vec4f {
   let world = world_position(m, in.position);
@@ -151,11 +181,15 @@ fn clip_position(world: vec4f) -> vec4f {
 
 fn vary(in: Pulled) -> Varying {
   let m = transforms[in.transform];
-  let world = piece_position(in, m, frame_time());
+  let world = widened(in, m, piece_position(in, m, frame_time()));
   let scale = max(vec3f(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3f(1e-6));
   let rotation = mat3x3f(m[0].xyz / scale.x, m[1].xyz / scale.y, m[2].xyz / scale.z);
   var out: Varying;
-  out.clip = select(vec4f(0.0), clip_position(world), in.valid);
+  var clip = clip_position(world);
+  if any(precise_offset(m) != vec3f(0.0)) {
+    clip = precise_clip(g.view_proj, m, in.position);
+  }
+  out.clip = select(vec4f(0.0), clip, in.valid);
   out.world = world.xyz;
   out.normal = cofactor(m) * in.normal;
   out.object = in.position * scale;

@@ -1,0 +1,347 @@
+/** What the landmarks are made of. Colours are linear. */
+import type { Material } from "@vektor/engine";
+
+export type Stuff = Omit<Material, "layer"> & {
+  /** Layer in surfaces.ts. */
+  surface?: string;
+  /** Metres that one repeat covers across and up. Default 4 by 4. */
+  repeat?: readonly [number, number];
+};
+
+const DECO = { surface: "lm-deco", repeat: [12.8, 14.8], windows: [8, 4], roughness: 1 } as const;
+const CURTAIN = {
+  surface: "lm-curtain",
+  repeat: [12, 16.4],
+  windows: [8, 4],
+  roughness: 1,
+} as const;
+const BRICK = { surface: "lm-brick", repeat: [10.8, 14], windows: [4, 4], roughness: 1 } as const;
+const LAMP = { baseColor: [0.5, 0.5, 0.48], atNight: true } as const;
+const LINE = { lines: true, roughness: 0.6 } as const;
+/** Light behind windows, as strong as a room looks from outside. */
+const ROOMS = [1.5, 1.5, 1.5] as const;
+/** A flat glow has no folds, so a statue is split by how much light its parts get: `Shape.part`. */
+const copperLit = (r: number, g: number, b: number) =>
+  ({
+    ...plain("lm-copper", 5),
+    baseColor: [0.31, 0.46, 0.39],
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
+const plain = (surface: string, size: number) => ({
+  surface,
+  repeat: [size, size] as const,
+  roughness: 1,
+});
+
+const table = {
+  // Small lamps, only for `Shape.lamp`: a pixel at least, so that they are seen from far away.
+  lineLamp: { ...LINE, ...LAMP, emissive: [16, 15, 13] },
+  lineLampWarm: { ...LINE, ...LAMP, emissive: [16, 9.5, 4.2] },
+  lineLampRed: { ...LINE, ...LAMP, emissive: [16, 0.5, 0.25] },
+  // Fronts with windows, for `Shape.front`; `repeat` is a whole number of bays and storeys.
+  deco: { ...DECO, baseColor: [0.56, 0.51, 0.43], emissive: ROOMS },
+  decoWhite: { ...DECO, baseColor: [0.68, 0.67, 0.64], emissive: ROOMS },
+  curtain: { ...CURTAIN, baseColor: [1, 1, 1], emissive: ROOMS },
+  curtainDark: { ...CURTAIN, baseColor: [0.55, 0.5, 0.45], emissive: ROOMS },
+  curtainBlue: { ...CURTAIN, baseColor: [0.75, 1, 1.25], emissive: ROOMS },
+  brickRed: { ...BRICK, baseColor: [0.33, 0.13, 0.08], emissive: ROOMS },
+  brickPale: { ...BRICK, baseColor: [0.6, 0.55, 0.47], emissive: ROOMS },
+  brickWhite: { ...BRICK, baseColor: [0.72, 0.7, 0.66], emissive: ROOMS },
+  // Walls without windows.
+  granite: { ...plain("lm-granite", 4), baseColor: [0.4, 0.36, 0.3] },
+  graniteGrey: { ...plain("lm-granite", 4), baseColor: [0.36, 0.36, 0.36] },
+  limestone: { ...plain("lm-limestone", 4), baseColor: [0.56, 0.51, 0.43] },
+  marble: { ...plain("lm-limestone", 4), baseColor: [0.74, 0.73, 0.7] },
+  concrete: { ...plain("lm-limestone", 6), baseColor: [0.42, 0.41, 0.39] },
+  brownstone: { ...plain("lm-limestone", 4), baseColor: [0.3, 0.19, 0.13] },
+  /** Flat roofs: gravel and tar. */
+  roof: { ...plain("lm-granite", 9), baseColor: [0.22, 0.215, 0.21] },
+  roofPale: { ...plain("lm-limestone", 9), baseColor: [0.5, 0.5, 0.49] },
+  copper: { ...plain("lm-copper", 5), baseColor: [0.27, 0.46, 0.38] },
+  // Steel, painted.
+  steelGrey: { ...plain("lm-steel", 2), baseColor: [0.4, 0.42, 0.43] },
+  steelBlue: { ...plain("lm-steel", 2), baseColor: [0.16, 0.27, 0.38] },
+  steelTan: { ...plain("lm-steel", 2), baseColor: [0.47, 0.4, 0.29] },
+  steelRed: { ...plain("lm-steel", 2), baseColor: [0.32, 0.07, 0.05] },
+  steelGreen: { ...plain("lm-steel", 2), baseColor: [0.2, 0.31, 0.25] },
+  steelWhite: { ...plain("lm-steel", 2), baseColor: [0.74, 0.74, 0.72] },
+  steelDark: { ...plain("lm-steel", 2), baseColor: [0.09, 0.09, 0.095] },
+  // Thin things, only for `Shape.line`: cables, railings, lattices.
+  line: { ...LINE, baseColor: [0.17, 0.165, 0.155] },
+  lineGrey: { ...LINE, baseColor: [0.4, 0.42, 0.43] },
+  lineBlue: { ...LINE, baseColor: [0.16, 0.27, 0.38] },
+  lineTan: { ...LINE, baseColor: [0.47, 0.4, 0.29] },
+  lineRed: { ...LINE, baseColor: [0.32, 0.07, 0.05] },
+  lineGreen: { ...LINE, baseColor: [0.2, 0.31, 0.25] },
+  lineWhite: { ...LINE, baseColor: [0.74, 0.74, 0.72] },
+  lineDark: { ...LINE, baseColor: [0.09, 0.09, 0.095] },
+  chrome: { baseColor: [0.62, 0.63, 0.64], roughness: 0.24, metallic: 1 },
+  bronze: { baseColor: [0.45, 0.24, 0.12], roughness: 0.32, metallic: 1 },
+  bronzeDark: { baseColor: [0.16, 0.11, 0.075], roughness: 0.35, metallic: 1 },
+  gold: { baseColor: [0.9, 0.6, 0.2], roughness: 0.22, metallic: 1 },
+  glass: { baseColor: [0.03, 0.04, 0.045], roughness: 0.06 },
+  /** Four lanes across one repeat, see `Shape.road`. */
+  road: { surface: "lm-road", repeat: [14.4, 14.4], roughness: 1, baseColor: [1, 1, 1] },
+  asphalt: { baseColor: [0.06, 0.06, 0.062], roughness: 0.9 },
+  planks: { baseColor: [0.27, 0.19, 0.12], roughness: 0.85 },
+  wood: { baseColor: [0.62, 0.58, 0.5], roughness: 0.8 },
+  lawn: { baseColor: [0.075, 0.115, 0.04], roughness: 0.95 },
+  water: { baseColor: [0.012, 0.025, 0.032], roughness: 0.08 },
+  white: { baseColor: [0.78, 0.78, 0.76], roughness: 0.55 },
+  black: { baseColor: [0.02, 0.02, 0.022], roughness: 0.5 },
+  red: { baseColor: [0.5, 0.04, 0.03], roughness: 0.5 },
+  // Burning at night only.
+  /** Walls under floodlights. */
+  floodStone: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [0.95, 0.75, 0.5],
+  },
+  floodStoneDim: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [0.2, 0.15, 0.1],
+  },
+  floodStoneMid: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [0.62, 0.47, 0.32],
+  },
+  floodCopper: {
+    ...plain("lm-copper", 5),
+    baseColor: [0.27, 0.46, 0.38],
+    lit: true,
+    atNight: true,
+    emissive: [0.8, 0.8, 0.7],
+  },
+  floodCopperDim: copperLit(0.16, 0.12, 0.12),
+  floodCopperMid: copperLit(0.58, 0.43, 0.42),
+  floodCopperBright: copperLit(1.5, 1.08, 1.02),
+  floodGranite: {
+    ...plain("lm-granite", 4),
+    baseColor: [0.4, 0.36, 0.3],
+    lit: true,
+    atNight: true,
+    emissive: [0.75, 0.6, 0.42],
+  },
+  floodChrome: {
+    baseColor: [0.62, 0.63, 0.64],
+    roughness: 0.3,
+    metallic: 1,
+    lit: true,
+    atNight: true,
+    emissive: [0.7, 0.66, 0.56],
+  },
+  floodGold: {
+    baseColor: [0.9, 0.6, 0.2],
+    roughness: 0.3,
+    metallic: 1,
+    lit: true,
+    atNight: true,
+    emissive: [7, 6, 4],
+  },
+  lampWhite: { baseColor: [0.6, 0.6, 0.6], roughness: 0.4, atNight: true, emissive: [9, 8.6, 7.8] },
+  lampWarm: {
+    baseColor: [0.6, 0.55, 0.45],
+    roughness: 0.4,
+    atNight: true,
+    emissive: [9, 5.6, 2.6],
+  },
+  lampRed: { baseColor: [0.4, 0.05, 0.04], roughness: 0.4, atNight: true, emissive: [9, 0.4, 0.2] },
+  lineLampBlue: { ...LINE, ...LAMP, emissive: [1.2, 4, 16] },
+  lineLampGreen: { ...LINE, ...LAMP, emissive: [0.8, 14, 3] },
+  decoCream: { ...DECO, baseColor: [0.7, 0.64, 0.5], emissive: ROOMS },
+  terracotta: { ...BRICK, baseColor: [0.64, 0.51, 0.36], emissive: ROOMS },
+  floodWhite: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.56, 0.51, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [1.5, 1.55, 1.65],
+  },
+  floodCream: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.72, 0.67, 0.54],
+    lit: true,
+    atNight: true,
+    emissive: [0.95, 0.82, 0.6],
+  },
+  /** Dark windows by day that burn white by night. */
+  lampWindow: {
+    baseColor: [0.025, 0.03, 0.038],
+    roughness: 0.15,
+    atNight: true,
+    emissive: [9, 8.4, 6.8],
+  },
+  steelPale: { ...plain("lm-steel", 2), baseColor: [0.56, 0.59, 0.6] },
+  /** Bare steel towers lit from inside at night. */
+  floodSteel: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.4, 0.42, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [0.25, 0.23, 0.19],
+  },
+  /** Falling water, softly lit from below at night. */
+  floodFall: {
+    baseColor: [0.36, 0.43, 0.46],
+    roughness: 0.6,
+    lit: true,
+    atNight: true,
+    emissive: [0.36, 0.41, 0.44],
+  },
+  floodFallDim: {
+    baseColor: [0.07, 0.1, 0.12],
+    roughness: 0.3,
+    lit: true,
+    atNight: true,
+    emissive: [0.08, 0.11, 0.13],
+  },
+  linePale: { ...LINE, baseColor: [0.56, 0.59, 0.6] },
+  lineFloodSteel: {
+    ...LINE,
+    baseColor: [0.27, 0.29, 0.3],
+    lit: true,
+    atNight: true,
+    emissive: [0.8, 0.74, 0.62],
+  },
+  steelBrown: { ...plain("lm-steel", 2), baseColor: [0.25, 0.175, 0.11] },
+  steelSlate: { ...plain("lm-steel", 2), baseColor: [0.17, 0.25, 0.31] },
+  lineBrown: { ...LINE, baseColor: [0.25, 0.175, 0.11] },
+  lineSlate: { ...LINE, baseColor: [0.17, 0.25, 0.31] },
+  /** White cables that glow violet by night. */
+  lineViolet: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.6, 0.22, 2.2],
+  },
+  curtainGreen: { ...CURTAIN, baseColor: [0.5, 0.95, 0.82], emissive: ROOMS },
+  /** Windows in walls of red-brown granite. */
+  brickGranite: { ...BRICK, baseColor: [0.45, 0.24, 0.18], emissive: ROOMS },
+  /** A wall of glass that shows what is in it. */
+  clearGlass: { baseColor: [0.2, 0.28, 0.32], roughness: 0.05, opacity: 0.22 },
+  /** Big screens that show themselves, by day too: `uv`s pick a picture, see screens.ts. */
+  screen: {
+    surface: "lm-screens",
+    baseColor: [1, 1, 1],
+    roughness: 1,
+    lit: true,
+    emissive: [1.1, 1.1, 1.1],
+  },
+  /** Paving that the screens colour at night. */
+  plaza: {
+    ...plain("lm-limestone", 6),
+    baseColor: [0.3, 0.29, 0.28],
+    lit: true,
+    atNight: true,
+    emissive: [0.55, 0.35, 0.5],
+  },
+  /** White marble under floodlights. */
+  floodMarble: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.74, 0.73, 0.7],
+    lit: true,
+    atNight: true,
+    emissive: [0.55, 0.5, 0.42],
+  },
+  /** Great windows with a hall behind them: warm at night. */
+  warmWindow: {
+    baseColor: [0.03, 0.035, 0.04],
+    roughness: 0.15,
+    atNight: true,
+    emissive: [3.2, 2.2, 1.1],
+  },
+  /** Red glass steps, lit from below at night. */
+  floodRed: {
+    baseColor: [0.55, 0.03, 0.03],
+    roughness: 0.25,
+    lit: true,
+    atNight: true,
+    emissive: [2.4, 1.5, 1.5],
+  },
+  /** Crowns of late autumn. */
+  foliageOlive: { baseColor: [0.09, 0.085, 0.028], roughness: 0.95 },
+  foliageBrown: { baseColor: [0.17, 0.082, 0.028], roughness: 0.95 },
+  floodSteelBright: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.4, 0.42, 0.43],
+    lit: true,
+    atNight: true,
+    emissive: [1.3, 1.25, 1.1],
+  },
+  /** A ballpark's grass, the darker stripes, the clay and the seats: softly lit by the light banks at night. */
+  turf: {
+    baseColor: [0.085, 0.17, 0.04],
+    roughness: 0.95,
+    lit: true,
+    atNight: true,
+    emissive: [1.6, 1.7, 1.5],
+  },
+  turfDark: {
+    baseColor: [0.055, 0.12, 0.028],
+    roughness: 0.95,
+    lit: true,
+    atNight: true,
+    emissive: [1.6, 1.7, 1.5],
+  },
+  clay: {
+    baseColor: [0.36, 0.17, 0.08],
+    roughness: 0.95,
+    lit: true,
+    atNight: true,
+    emissive: [1.3, 1.3, 1.3],
+  },
+  seatBlue: {
+    baseColor: [0.018, 0.06, 0.2],
+    roughness: 0.6,
+    lit: true,
+    atNight: true,
+    emissive: [4, 4, 4],
+  },
+  seatGreen: {
+    baseColor: [0.018, 0.085, 0.055],
+    roughness: 0.6,
+    lit: true,
+    atNight: true,
+    emissive: [4, 4, 4],
+  },
+  courtBlue: {
+    baseColor: [0.025, 0.12, 0.33],
+    roughness: 0.9,
+    lit: true,
+    atNight: true,
+    emissive: [1.6, 1.6, 1.6],
+  },
+  /** Brick without windows. */
+  brickPlain: {
+    ...plain("lm-granite", 3),
+    baseColor: [0.37, 0.14, 0.08],
+    lit: true,
+    atNight: true,
+    emissive: [0.45, 0.35, 0.28],
+  },
+  /** A plain big video board, by day too. */
+  videoBoard: {
+    baseColor: [0.015, 0.03, 0.07],
+    roughness: 0.3,
+    lit: true,
+    emissive: [4, 5.5, 7],
+  },
+  /** The warning paint of an airport's trestles and masts. */
+  steelOrange: { ...plain("lm-steel", 2), baseColor: [0.6, 0.16, 0.02] },
+} satisfies Record<string, Stuff>;
+
+export type StuffName = keyof typeof table;
+/** Those for `Shape.line`. */
+export type LineName = Extract<StuffName, `line${string}`>;
+export const STUFFS: Readonly<Record<StuffName, Stuff>> = table;

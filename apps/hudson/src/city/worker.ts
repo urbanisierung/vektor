@@ -1,0 +1,1 @@
+import "@vektor/newyork/worker";

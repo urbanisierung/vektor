@@ -7,6 +7,7 @@ import { jitterProjection, jitterUv } from "./jitter";
 import { CELL_BYTES, createStickyBounds } from "./lightgrid";
 import { type ShadowResources } from "./shadows";
 import { type Sight } from "./sight";
+import { FLIGHT_FOG } from "./sky";
 
 export const common = commonShader + daylightShader;
 
@@ -189,7 +190,8 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources, dayli
         f[116] = mirror.height;
       }
       f[117] = mirror && sight.mirrored ? 1 : 0;
-      f[118] = sight.fogFar;
+      f[118] = sight.fogFar || (env.air ? FLIGHT_FOG : 0);
+      f[119] = env.lamps;
       device.queue.writeBuffer(uniforms, 0, data);
       let uploaded = lights.data;
       if (sight.active) {

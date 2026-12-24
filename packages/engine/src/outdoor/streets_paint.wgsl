@@ -1,0 +1,807 @@
+// Paints a page of the ground from the map's shapes (streets.ts). Layer 0: square root of the colour, share of
+// water. Layer 1: roughness, how soft the ground is (0 a road, 0.5 pavement, 1 lawn), contact shade, light of lamps.
+// Everything is laid over what is there by how much of a texel it covers.
+struct Spot {
+  low: vec2f, // x and z of the page's corner, borders included
+  size: f32, // metres a side
+  texel: f32,
+  origin: vec2f, // of the tile
+  tile: f32, // metres a side
+  spare: f32,
+  areas: u32, // where the tile's lists start, in words
+  roads: u32,
+  fields: u32,
+  walls: u32,
+  shores: u32,
+  whole: u32, // 1: with houses and paths
+  roofs: u32,
+}
+@group(0) @binding(0) var<storage, read> words: array<u32>;
+@group(0) @binding(1) var<uniform> spot: Spot;
+@group(0) @binding(2) var cover_map: texture_2d<u32>;
+
+struct Paint {
+  @location(0) look: vec4f,
+  @location(1) more: vec4f,
+}
+fn paint(color: vec3f, rough: f32, soft: f32, cover: f32) -> Paint {
+  return Paint(vec4f(sqrt(max(color, vec3f(0.0))), cover), vec4f(rough, soft, 1.0, cover));
+}
+
+// ---- patterns ----
+
+fn hash2(p: vec2i) -> f32 {
+  let q = bitcast<vec2u>(p) * vec2u(1597334673u, 3812015801u);
+  let n = (q.x ^ q.y) * 1597334673u;
+  return f32(n >> 8u) / 16777216.0;
+}
+fn noise(p: vec2f) -> f32 {
+  let i = vec2i(floor(p));
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2i(1, 0)), u.x),
+    mix(hash2(i + vec2i(0, 1)), hash2(i + vec2i(1, 1)), u.x), u.y);
+}
+// Noise of features `size` metres wide, flat once a texel is as large.
+fn grain(p: vec2f, size: f32) -> f32 {
+  let seen = 1.0 - smoothstep(0.3, 1.0, spot.texel / size);
+  if seen <= 0.0 {
+    return 0.5;
+  }
+  let turned = mat2x2f(0.8, 0.6, -0.6, 0.8) * p / size;
+  return mix(0.5, noise(turned + size * 17.0), seen);
+}
+fn grains(p: vec2f, size: f32) -> f32 {
+  return 0.5 * grain(p, size) + 0.3 * grain(p, size * 0.41) + 0.2 * grain(p, size * 0.17);
+}
+// Share of a texel around x (metres) inside from..to.
+fn within(x: f32, a: f32, b: f32) -> f32 {
+  let t = spot.texel;
+  return saturate((min(x + 0.5 * t, b) - max(x - 0.5 * t, a)) / t);
+}
+// The same for a line of `width` at every multiple of `period`.
+fn lines(x: f32, period: f32, width: f32) -> f32 {
+  let q = (fract(x / period + 0.5) - 0.5) * period;
+  let fine = within(q, -0.5 * width, 0.5 * width);
+  return mix(fine, width / period, smoothstep(0.35, 0.7, spot.texel / period));
+}
+fn ring(d: f32, r: f32, width: f32) -> f32 {
+  return within(d, r - 0.5 * width, r + 0.5 * width);
+}
+
+fn asphalt(p: vec2f, age: f32) -> vec3f {
+  let wide = grains(p, 23.0);
+  let small = grains(p, 1.7);
+  var c = mix(0.052, 0.115, age) * (0.72 + 0.4 * wide + 0.22 * small);
+  // Cracks run where a slow noise crosses its middle, only where the road is old.
+  if spot.texel < 0.3 {
+    let warp = p + 1.3 * vec2f(noise(p * 0.9), noise(p * 0.9 + 9.0));
+    let crack = abs(noise(warp * 0.31) - 0.5);
+    let old = smoothstep(0.45, 0.7, noise(p * 0.06 + 3.0));
+    c *= 1.0 - 0.5 * old * (1.0 - smoothstep(0.0, 0.012 + 0.03 * spot.texel, crack));
+    c *= 0.88 + 0.24 * hash2(vec2i(floor(p * 16.0)));
+  }
+  return vec3f(1.0, 0.985, 0.96) * c;
+}
+fn slabs(p: vec2f, size: f32) -> vec3f {
+  let cell = vec2i(floor(p / size));
+  let own = mix(0.5, hash2(cell), 1.0 - smoothstep(0.3, 1.0, spot.texel / size));
+  let joint = max(lines(p.x, size, 0.03), lines(p.y, size, 0.03));
+  let c = 0.215 * (0.87 + 0.1 * own + 0.34 * (grains(p, 7.0) - 0.5) + 0.12 * (grains(p, 0.6) - 0.5));
+  // Old chewing gum.
+  let gum = step(0.985, hash2(vec2i(floor(p * 7.0)))) * (1.0 - smoothstep(0.08, 0.2, spot.texel));
+  return vec3f(1.0, 0.965, 0.9) * c * (1.0 - 0.35 * joint) * (1.0 - 0.45 * gum);
+}
+fn lawn(p: vec2f) -> vec3f {
+  let wide = grains(p, 31.0);
+  let small = grains(p, 2.3);
+  let dry = smoothstep(0.5, 0.8, 0.6 * wide + 0.4 * grains(p + 70.0, 9.0));
+  let c = mix(vec3f(0.036, 0.068, 0.016), vec3f(0.105, 0.105, 0.04), dry * 0.75);
+  return c * (0.62 + 0.45 * small + 0.35 * wide);
+}
+fn earth(p: vec2f) -> vec3f {
+  return vec3f(0.135, 0.105, 0.072) * (0.6 + 0.8 * grains(p, 5.0));
+}
+// What a town has between its houses: yards, asphalt, concrete, all mixed far away.
+fn lots(p: vec2f) -> vec3f {
+  let q = vec2f(p.x * 0.88 + p.y * 0.48, p.y * 0.88 - p.x * 0.48);
+  let kind = mix(0.5, hash2(vec2i(floor(q / vec2f(9.0, 17.0)))), 1.0 - smoothstep(4.0, 14.0, spot.texel));
+  let worn = grains(p, 38.0);
+  let hard = mix(asphalt(p, 1.0) * 1.35, slabs(p, 3.0) * 0.7, smoothstep(0.35, 0.65, 0.55 * kind + 0.45 * worn));
+  return hard;
+}
+fn yard(p: vec2f) -> vec3f {
+  let q = vec2f(p.x * 0.88 + p.y * 0.48, p.y * 0.88 - p.x * 0.48);
+  let own = mix(0.45, hash2(vec2i(floor(q / vec2f(6.5, 11.0)))), 1.0 - smoothstep(3.0, 9.0, spot.texel));
+  let green = mix(lawn(p), earth(p), smoothstep(0.5, 0.85, grains(p, 4.0)) * 0.7);
+  return mix(green, slabs(p, 1.5) * 0.85, smoothstep(0.55, 0.65, own));
+}
+
+// ---- the whole page: from the coarse map, where no tile is known ----
+
+struct Flat {
+  @builtin(position) clip: vec4f,
+  @location(0) p: vec2f,
+}
+fn on_page(p: vec2f) -> vec4f {
+  let q = (p - spot.low) / spot.size * 2.0 - 1.0;
+  return vec4f(q.x, -q.y, 0.0, 1.0);
+}
+@vertex
+fn vs_page(@builtin(vertex_index) v: u32) -> Flat {
+  let p = spot.low + spot.size * vec2f(f32((v << 1u) & 2u), f32(v & 2u));
+  return Flat(on_page(p), p);
+}
+const HALF = 20480.0;
+fn area_at(q: vec2i) -> u32 {
+  if any(q < vec2i(0)) || any(q > vec2i(2048)) {
+    return 1u;
+  }
+  return textureLoad(cover_map, q, 0).r & 127u;
+}
+// Water that no way leads to from the sea lies as high as its park, see markLakes. Near a shore the coarse map is
+// often off by one.
+fn inland(p: vec2f) -> f32 {
+  let q = vec2i(round((p + HALF) / 20.0));
+  for (var k = 0; k < 9; k++) {
+    if textureLoad(cover_map, clamp(q + vec2i(k % 3, k / 3) - 1, vec2i(0), vec2i(2048)), 0).r == 1u {
+      return 0.0;
+    }
+  }
+  return 1.0;
+}
+@fragment
+fn fs_page(in: Flat) -> Paint {
+  let q = (in.p + HALF) / 20.0;
+  let i = vec2i(floor(q));
+  let f = fract(q);
+  let w = vec4f((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+  var out = Paint(vec4f(0.0), vec4f(0.0));
+  for (var k = 0; k < 4; k++) {
+    let kind = area_at(i + vec2i(k & 1, k >> 1u));
+    let one = cover_look(kind, in.p, 0u);
+    out.look += w[k] * vec4f(one.look.rgb, f32(kind == 1u));
+    out.more += w[k] * vec4f(one.more.rgb, 0.0);
+  }
+  return out;
+}
+
+@vertex
+fn vs_tile(@builtin(vertex_index) v: u32) -> Flat {
+  let q = vec2f(f32((0x1au >> v) & 1u), f32((0x34u >> v) & 1u));
+  let p = spot.origin + spot.tile * q;
+  return Flat(on_page(p), p);
+}
+// Gardens and tiled roofs begin some way off Manhattan.
+fn suburb(p: vec2f) -> f32 {
+  let along = vec2f(6000.0, -12400.0);
+  let from_tip = p - vec2f(-3500.0, 3500.0);
+  let off = length(from_tip - along * saturate(dot(from_tip, along) / dot(along, along)));
+  return smoothstep(2500.0, 8000.0, off + (grains(p, 900.0) - 0.5) * 2500.0);
+}
+fn roof_at(q: vec2i) -> f32 {
+  let c = vec2u(clamp(q, vec2i(0), vec2i(127)));
+  let at = c.y * 128u + c.x;
+  return f32((words[spot.roofs + at / 8u] >> (4u * (at & 7u))) & 15u) / 15.0;
+}
+@fragment
+fn fs_tile(in: Flat) -> Paint {
+  var out = cover_look(0u, in.p, 0u);
+  let roofs = smoothstep(1.2, 2.5, spot.texel);
+  if roofs > 0.0 {
+    // From afar the roofs lie on the ground: single buildings are no longer drawn there.
+    let q = (in.p - spot.origin) / 8.0 - 0.5;
+    let i = vec2i(floor(q));
+    let f = fract(q);
+    let share = mix(mix(roof_at(i), roof_at(i + vec2i(1, 0)), f.x),
+      mix(roof_at(i + vec2i(0, 1)), roof_at(i + vec2i(1, 1)), f.x), f.y);
+    let tone = mix(0.5, hash2(vec2i(floor(in.p / 13.0))), 1.0 - smoothstep(5.0, 16.0, spot.texel));
+    let roof = mix(vec3f(0.13, 0.125, 0.12), vec3f(0.29, 0.275, 0.25), tone) * mix(vec3f(1.0), vec3f(1.1, 0.95, 0.82), suburb(in.p));
+    out.look = vec4f(sqrt(mix(out.look.rgb * out.look.rgb, roof, roofs * smoothstep(0.1, 0.75, share))), 0.0);
+  }
+  out.look.a = 0.0;
+  out.more.a = 0.0;
+  return out;
+}
+
+// ---- areas ----
+
+fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
+  switch kind {
+    case 1u: { // water: the colour of what floats in it
+      let silt = grains(p, 420.0);
+      return paint(mix(vec3f(0.011, 0.024, 0.024), vec3f(0.032, 0.041, 0.028), silt), 0.0, 0.0, 1.0);
+    }
+    case 2u: {
+      return paint(lawn(p), 0.95, 1.0, 1.0);
+    }
+    case 3u: { // the floor of a wood
+      let c = mix(lawn(p) * 0.55, vec3f(0.06, 0.042, 0.024), grains(p, 6.0));
+      return paint(c, 0.97, 1.0, 1.0);
+    }
+    case 4u: {
+      let c = vec3f(0.47, 0.39, 0.275) * (0.72 + 0.4 * grains(p, 19.0) + 0.14 * grains(p, 0.8));
+      return paint(c, 0.95, 0.9, 1.0);
+    }
+    case 5u, 15u: { // mown in stripes
+      let turned = dot(p, vec2f(0.87, 0.49));
+      let stripe = mix(0.5, smoothstep(-0.2, 0.2, sin(turned * 0.63)), 1.0 - smoothstep(2.0, 5.0, spot.texel));
+      return paint(lawn(p) * (0.95 + 0.4 * stripe) * vec3f(0.9, 1.1, 0.9), 0.93, 1.0, 1.0);
+    }
+    case 16u: {
+      return paint(vec3f(0.04, 0.095, 0.075) * (0.8 + 0.4 * grains(p, 4.0)), 0.85, 0.3, 1.0);
+    }
+    case 17u: {
+      return paint(vec3f(0.11, 0.07, 0.055) * (0.8 + 0.4 * grains(p, 4.0)), 0.85, 0.3, 1.0);
+    }
+    case 6u: {
+      return paint(slabs(p, 1.8) * (0.85 + 0.35 * f32(seed & 7u) / 7.0), 0.85, 0.45, 1.0);
+    }
+    case 7u: {
+      let own = f32(seed & 15u) / 15.0;
+      // Planks on some, concrete on the others.
+      let turned = vec2f(p.x * 0.88 + p.y * 0.48, p.y * 0.88 - p.x * 0.48);
+      let plank = mix(0.5, hash2(vec2i(vec2f(floor(turned.x / 0.25), floor(turned.y / 4.0)))),
+        1.0 - smoothstep(0.1, 0.3, spot.texel));
+      let wood = vec3f(0.17, 0.135, 0.1) * (0.7 + 0.5 * plank + 0.3 * grains(p, 9.0));
+      return paint(select(slabs(p, 3.0) * 0.85, wood, own > 0.6), 0.88, 0.45, 1.0);
+    }
+    case 8u: {
+      let wet = smoothstep(0.42, 0.6, grains(p, 26.0));
+      let c = mix(vec3f(0.028, 0.034, 0.022), vec3f(0.115, 0.115, 0.045), wet);
+      return paint(c * (0.7 + 0.6 * grains(p, 3.0)), mix(0.3, 0.95, wet), 1.0, 1.0);
+    }
+    case 9u: { // rows of stones
+      let q = vec2f(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34);
+      let cell = floor(q / vec2f(1.7, 3.1));
+      let there = step(0.25, hash2(vec2i(cell)));
+      let stone = lines(q.x - 0.85, 1.7, 0.75) * lines(q.y - 1.55, 3.1, 0.3) * there;
+      return paint(mix(lawn(p), vec3f(0.36, 0.35, 0.33), stone * 0.85), 0.93, 1.0, 1.0);
+    }
+    case 10u: {
+      return paint(ballast(p), 0.95, 0.7, 1.0);
+    }
+    case 11u: {
+      let c = vec3f(0.2, 0.185, 0.165) * (0.55 + 0.9 * grains(p, 6.0));
+      return paint(c, 0.85, 0.6, 1.0);
+    }
+    case 12u: {
+      let tiles = 1.0 - 0.12 * max(lines(p.x, 2.0, 0.1), lines(p.y, 2.0, 0.1));
+      return paint(vec3f(0.08, 0.38, 0.46) * tiles * (0.9 + 0.2 * grains(p, 2.0)), 0.08, 0.0, 1.0);
+    }
+    case 13u: {
+      let joint = max(lines(p.x + p.y * 0.3, 7.5, 0.12), lines(p.y - p.x * 0.3, 7.5, 0.12));
+      let c = vec3f(0.2, 0.195, 0.185) * (0.75 + 0.4 * grains(p, 60.0) + 0.1 * grains(p, 3.0));
+      return paint(c * (1.0 - 0.3 * joint), 0.88, 0.2, 1.0);
+    }
+    case 14u: {
+      return paint(asphalt(p, 0.6 + 0.4 * f32(seed & 3u) / 3.0), 0.88, 0.15, 1.0);
+    }
+    default: {
+      // Houses stand in gardens; where they are not known one by one, their mean.
+      let far = select(suburb(p) * 0.6, 0.0, spot.whole == 1u);
+      let c = mix(lots(p), yard(p), far);
+      return paint(c, 0.9, 0.4 + 0.3 * far, 1.0);
+    }
+  }
+}
+fn ballast(p: vec2f) -> vec3f {
+  return vec3f(0.115, 0.098, 0.084) * (0.6 + 0.5 * grains(p, 0.3) + 0.4 * grains(p, 11.0));
+}
+
+struct Covered {
+  @builtin(position) clip: vec4f,
+  @location(0) p: vec2f,
+  @location(1) @interpolate(flat) kind: u32,
+}
+fn pair(v: u32) -> vec2f {
+  return vec2f(vec2i(i32(v << 16u) >> 16u, i32(v) >> 16u));
+}
+fn place(v: u32) -> vec2f {
+  return spot.origin + pair(v) * 0.125;
+}
+@vertex
+fn vs_area(@builtin(vertex_index) v: u32) -> Covered {
+  let at = spot.areas + v / 3u * 4u;
+  let p = place(words[at + v % 3u]);
+  return Covered(on_page(p), p, words[at + 3u]);
+}
+@fragment
+fn fs_area(in: Covered) -> Paint {
+  var out = cover_look(in.kind & 0xffu, in.p, in.kind >> 8u);
+  if (in.kind & 0xffu) == 1u {
+    out.more.g = inland(in.p);
+  }
+  return out;
+}
+
+// ---- lines: a box around a piece from a to b, `reach` metres wider on all sides ----
+
+struct Line {
+  @builtin(position) clip: vec4f,
+  @location(0) p: vec2f,
+  @location(1) q: vec2f, // metres along from a, and across, right of the way positive
+  @location(2) @interpolate(flat) piece: u32,
+  @location(3) @interpolate(flat) length: f32,
+}
+// Nothing where `before` is negative.
+fn line(v: u32, at: u32, before: f32, left: f32, right: f32) -> Line {
+  if before < 0.0 {
+    return Line(vec4f(2.0, 2.0, 0.0, 1.0), vec2f(0.0), vec2f(0.0), at, 1.0);
+  }
+  let a = place(words[at]);
+  let d = place(words[at + 1u]) - a;
+  let len = max(length(d), 1e-3);
+  let dir = d / len;
+  let corner = vec2f(f32((0x1au >> v) & 1u), f32((0x34u >> v) & 1u));
+  let q = vec2f(mix(-before, len + before, corner.x), mix(-left, right, corner.y));
+  let p = a + dir * q.x + vec2f(-dir.y, dir.x) * q.y;
+  return Line(on_page(p), p, q, at, len);
+}
+// How far off the piece, metres.
+fn off(in: Line) -> f32 {
+  return length(vec2f(in.q.x - clamp(in.q.x, 0.0, in.length), in.q.y));
+}
+// Share of a texel that a band of half width `half` around the piece covers.
+fn band(in: Line, half: f32) -> f32 {
+  let t = spot.texel;
+  return saturate((half - off(in)) / t + 0.5) * min(1.0, 2.0 * half / t);
+}
+
+struct Road {
+  half: f32,
+  kind: u32,
+  from_start: f32, // metres along the stretch
+  to_end: f32,
+  start: f32, // setbacks
+  end: f32,
+  seed: u32,
+  flags: u32,
+}
+fn road_at(at: u32, along: f32) -> Road {
+  let way = words[at + 2u];
+  let look = words[at + 3u];
+  let own = words[at + 4u];
+  let u = f32(way & 0xffffu) * 0.125 + along;
+  return Road(f32(look & 0xffu) * 0.125, (look >> 8u) & 0xffu, u, f32(way >> 16u) * 0.125 - u,
+    f32((look >> 16u) & 0xffu) * 0.25, f32(look >> 24u) * 0.25, own & 0xffffu, own >> 16u);
+}
+const ONE_WAY = 1u;
+const PAVEMENT = 2u;
+const MANHATTAN = 4u;
+fn chance(road: Road, n: u32) -> f32 {
+  return hash2(vec2i(i32(road.seed), i32(n)));
+}
+fn pavement_of(road: Road) -> f32 {
+  if (road.flags & PAVEMENT) == 0u {
+    return 0.0;
+  }
+  return select(select(3.0, 4.2, road.kind == 6u), 6.0, (road.flags & MANHATTAN) != 0u && road.kind < 5u);
+}
+
+@vertex
+fn vs_walk(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  let at = spot.roads + i * 6u;
+  let road = road_at(at, 0.0);
+  let reach = select(-1e6, road.half + pavement_of(road) + spot.texel, pavement_of(road) > 0.0);
+  return line(v, at, reach, reach, reach);
+}
+@fragment
+fn fs_walk(in: Line) -> Paint {
+  let road = road_at(in.piece, in.q.x);
+  let wide = pavement_of(road);
+  let d = off(in) - road.half;
+  if d > wide + spot.texel || d < -0.5 - spot.texel {
+    return Paint(vec4f(0.0), vec4f(0.0));
+  }
+  var c = slabs(in.p, 1.52);
+  var soft = 0.5;
+  if (road.flags & MANHATTAN) == 0u && road.kind == 6u {
+    // A strip of grass with the street's trees.
+    let strip = within(d, 0.35, 1.5) * step(0.3, chance(road, 5u));
+    c = mix(c, lawn(in.p), strip);
+    soft = mix(soft, 1.0, strip);
+  } else {
+    // Pits of the trees.
+    let u = road.from_start;
+    let pit = lines(u, 9.0, 1.4) * within(d, 0.6, 1.9);
+    c = mix(c, vec3f(0.05, 0.04, 0.03), pit * 0.9);
+  }
+  c = mix(c, vec3f(0.33, 0.32, 0.3), within(d, 0.0, 0.18)); // the kerb
+  return paint(c, 0.86, soft, band(in, road.half + wide));
+}
+
+fn drives(kind: u32) -> bool {
+  return kind < 8u || kind > 10u;
+}
+@vertex
+fn vs_road(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  let at = spot.roads + i * 6u;
+  let reach = road_at(at, 0.0).half + spot.texel + 0.5;
+  return line(v, at, reach, reach, reach);
+}
+@fragment
+fn fs_road(in: Line) -> Paint {
+  let road = road_at(in.piece, in.q.x);
+  let cover = band(in, road.half);
+  if cover <= 0.0 {
+    return Paint(vec4f(0.0), vec4f(0.0));
+  }
+  switch road.kind {
+    case 8u: {
+      return paint(slabs(in.p, 1.2) * 1.05, 0.85, 0.45, cover);
+    }
+    case 9u: {
+      let c = mix(asphalt(in.p, 1.0) * 1.5, slabs(in.p, 1.5) * 0.9, step(0.5, chance(road, 1u)));
+      return paint(c, 0.9, 0.45, cover);
+    }
+    case 10u: {
+      let rail = lines(abs(in.q.y) - 0.72, 100.0, 0.09);
+      let sleeper = lines(in.q.x, 0.61, 0.24) * within(abs(in.q.y), -2.0, 1.3);
+      var c = mix(ballast(in.p), vec3f(0.075, 0.058, 0.045), sleeper);
+      c = mix(c, vec3f(0.24, 0.2, 0.17), rail);
+      return paint(c, mix(0.95, 0.4, rail), 0.6, cover * (0.8 + 0.2 * grains(in.p, 1.0)));
+    }
+    case 11u: {
+      return paint(asphalt(in.p, 0.85) * 1.15, 0.85, 0.1, cover);
+    }
+    case 12u: {
+      return paint(asphalt(in.p, 1.0) * 1.2, 0.87, 0.1, cover);
+    }
+    default: {
+      // Each block was paved in another year.
+      let block = noise(in.p / 97.0 + 40.0);
+      let age = saturate(0.55 * block + 0.6 * noise(in.p / 31.0) - 0.05 + f32(road.kind < 3u) * 0.35);
+      return paint(asphalt(in.p, age), 0.88, 0.0, cover);
+    }
+  }
+}
+
+// ---- what is painted on roads ----
+
+fn over(base: ptr<function, vec4f>, color: vec3f, a: f32) {
+  let t = saturate(a);
+  let sum = t + (*base).a * (1.0 - t);
+  *base = vec4f((color * t + (*base).rgb * (*base).a * (1.0 - t)) / max(sum, 1e-4), sum);
+}
+const WHITE = vec3f(0.62, 0.61, 0.58);
+const YELLOW = vec3f(0.6, 0.37, 0.05);
+
+@fragment
+fn fs_marks(in: Line) -> Paint {
+  let road = road_at(in.piece, in.q.x);
+  let u = road.from_start;
+  let left = road.to_end;
+  let v = in.q.y;
+  let half = road.half;
+  // Pieces of a bent road overlap: each paints its own part only.
+  let own = within(in.q.x, 0.0, in.length) * within(v, -half, half);
+  if own <= 0.0 {
+    return Paint(vec4f(0.0), vec4f(0.0));
+  }
+  let one = (road.flags & ONE_WAY) != 0u;
+  let town = (road.flags & MANHATTAN) != 0u;
+  let worn = 0.45 + 0.55 * smoothstep(0.25, 0.6, grains(in.p, 1.1) * 0.6 + 0.4 * grains(in.p, 14.0));
+  var c = vec4f(0.0);
+
+  if road.kind == 11u {
+    let stripe = lines(u, 60.0, 36.0) * within(v, -0.45, 0.45);
+    let edge = within(abs(v), half - 1.9, half - 1.0);
+    let end = min(u, left);
+    let bars = within(end, 6.0, 51.0) * within(abs(v), 1.8, half - 3.0) * lines(v, 3.6, 1.8);
+    let aim = within(end, 300.0, 345.0) * within(abs(v), 5.0, 13.0);
+    let zone = (within(end, 150.0, 172.0) + within(end, 450.0, 472.0)) * within(abs(v), 5.0, 11.0)
+      * lines(v, 3.0, 1.9);
+    // Rubber where the wheels come down.
+    let rubber = smoothstep(120.0, 300.0, end) * (1.0 - smoothstep(500.0, 900.0, end))
+      * exp(-v * v / 40.0) * (0.55 + 0.4 * grains(vec2f(u * 0.03, v * 3.0), 1.0));
+    over(&c, vec3f(0.025), rubber * 0.8);
+    over(&c, WHITE, (stripe * step(60.0, end) + edge + bars + aim + zone) * worn);
+    return paint(c.rgb, 0.7, 0.1, c.a * own);
+  }
+  if road.kind == 12u {
+    over(&c, YELLOW, within(abs(v), -1.0, 0.16) * worn);
+    over(&c, YELLOW * 0.8, within(abs(v), half - 1.0, half - 0.7) * worn);
+    return paint(c.rgb, 0.7, 0.1, c.a * own);
+  }
+
+  let wide = road.kind < 6u;
+  let highway = road.kind < 3u;
+  let parks = !highway && half > 4.0;
+  let rim = select(0.6, 2.4, parks);
+  // Oil in the middle of the lanes, polish where wheels run.
+  let lanes = max(round((half - rim) * 2.0 / 3.3), 1.0);
+  let lane = (half - rim) * 2.0 / lanes;
+  let q = (v + half - rim) / lane;
+  let across = (fract(q) - 0.5) * lane;
+  let driven = within(v, rim - half, half - rim) * (1.0 - smoothstep(0.8, 2.0, spot.texel));
+  let near_end = 1.0 - smoothstep(0.0, 40.0, left - road.end);
+  over(&c, vec3f(0.022), driven * exp(-across * across * 5.0) * (0.12 + 0.35 * near_end) * grains(in.p, 3.0) * 1.6);
+  // Trenches of the gas and water works, closed in another black.
+  if spot.texel < 1.0 && !highway {
+    let cell = floor(vec2f(u / 17.0, q));
+    let pick = hash2(vec2i(cell) + vec2i(i32(road.seed), 11));
+    if pick > 0.72 {
+      let at = fract(vec2f(u / 17.0, q)) * vec2f(17.0, lane);
+      let size = vec2f(2.0 + 60.0 * (pick - 0.72), 1.1 + 5.0 * (pick - 0.72));
+      let inside = within(at.x, 1.0, 1.0 + size.x) * within(at.y, 0.5, 0.5 + size.y);
+      over(&c, vec3f(0.034 + 0.07 * hash2(vec2i(cell) + 91)) * (0.85 + 0.3 * grains(in.p, 0.4)), inside * 0.8);
+    }
+    let lid = hash2(vec2i(vec2f(floor(u / 23.0), f32(road.seed))));
+    let spot_at = vec2f((floor(u / 23.0) + 0.2 + 0.6 * lid) * 23.0, (fract(lid * 7.0) - 0.5) * (half - 1.5));
+    let d = distance(vec2f(u, v), spot_at);
+    over(&c, vec3f(0.03, 0.028, 0.026), within(d, -1.0, 0.38) * 0.9);
+    over(&c, vec3f(0.11), ring(d, 0.42, 0.07) * 0.8);
+  }
+  if spot.texel > 2.1 || road.kind == 7u {
+    return paint(c.rgb, 0.8, 0.0, c.a * own);
+  }
+
+  let stops = !highway;
+  let line_width = 0.13;
+  // Where marks begin: behind the crossing and the stop line of a junction.
+  let open_start = select(0.0, road.start + 6.0, road.start > 0.0);
+  let open_end = select(0.0, road.end + 6.5, road.end > 0.0);
+  let open = within(u, open_start, 1e6) * within(left, open_end, 1e6);
+  let bus = town && road.kind == 3u && chance(road, 21u) > 0.45;
+  let bikes = town && road.kind >= 3u && road.kind <= 4u && chance(road, 22u) > 0.55;
+  if bus {
+    let on = within(v, half - rim - lane, half - rim);
+    over(&c, vec3f(0.19, 0.06, 0.045), on * open * (0.55 + 0.35 * worn));
+  }
+  if bikes {
+    let on = within(v, -half + 0.4, -half + 2.2);
+    over(&c, vec3f(0.055, 0.125, 0.075), on * open * (0.45 + 0.3 * worn));
+    over(&c, WHITE, within(abs(v + half - 2.4), -1.0, 0.08) * open * worn);
+  }
+  if wide {
+    var dash = 0.0;
+    let at = round(q);
+    if at > 0.5 && at < lanes - 0.5 {
+      dash = within((q - at) * lane, -0.5 * line_width, 0.5 * line_width)
+        * mix(lines(u, 12.0, 3.0), 1.0, near_end * step(left, open_end + 30.0) * f32(stops));
+    }
+    let middle = !one && abs(at * 2.0 - lanes) < 1.1;
+    if one || !middle {
+      over(&c, WHITE, dash * open * worn);
+    }
+    if !one {
+      over(&c, YELLOW, ring(abs(v), 0.16, 0.12) * open * worn);
+    }
+    if parks && road.kind < 5u {
+      over(&c, WHITE, within(abs(abs(v) - half + rim), -1.0, 0.05) * open * worn * 0.8);
+    }
+    if highway {
+      over(&c, YELLOW, within(v, -half + 0.7, -half + 0.88) * worn);
+      over(&c, WHITE, within(v, half - 0.88, half - 0.7) * worn);
+    }
+  } else if !one && road.kind == 6u && !town && chance(road, 3u) > 0.75 {
+    over(&c, YELLOW, ring(abs(v), 0.16, 0.12) * open * worn);
+  }
+  if stops && (road.flags & PAVEMENT) != 0u {
+    let bold = town || road.kind < 6u || chance(road, 9u) > 0.6;
+    for (var side = 0; side < 2; side++) {
+      let back = select(road.end, road.start, side == 0);
+      if back <= 0.0 {
+        continue;
+      }
+      let x = select(left, u, side == 0) - back;
+      let inside = within(abs(v), -1.0, half - 0.4);
+      if bold {
+        over(&c, WHITE, within(x, 0.9, 4.1) * lines(v, 1.25, 0.6) * inside * worn);
+      } else {
+        over(&c, WHITE, (within(x, 0.9, 1.15) + within(x, 3.7, 3.95)) * inside * worn);
+      }
+      // One stops at the end of one's own way, on one's own side.
+      let mine = select(within(-v, 0.0, half - rim + 1.0), within(v, 0.0, half - rim + 1.0), side == 1);
+      if side == 1 || !one {
+        over(&c, WHITE, within(x, 5.3, 5.75) * select(mine, inside, one) * worn);
+      }
+    }
+    // Do not block the box.
+    if town && road.kind == 3u && chance(road, 4u) > 0.4 {
+      let hatch = max(lines(u + v, 2.8, 0.17), lines(u - v, 2.8, 0.17));
+      let box = max(within(u, -20.0, road.start - 0.6), within(left, -20.0, road.end - 0.6));
+      over(&c, WHITE, hatch * box * worn * 0.8);
+    }
+  }
+  return paint(c.rgb, 0.75, 0.0, c.a * own);
+}
+
+// ---- sports and car parks ----
+
+struct Pitch {
+  @builtin(position) clip: vec4f,
+  @location(0) p: vec2f,
+  @location(1) q: vec2f, // metres along and across from the middle
+  @location(2) @interpolate(flat) half: vec2f,
+  @location(3) @interpolate(flat) kind: u32,
+}
+@vertex
+fn vs_field(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Pitch {
+  let at = spot.fields + i * 5u;
+  let half = vec2f(f32(words[at + 1u] & 0xffffu), f32(words[at + 1u] >> 16u)) * 0.125;
+  let dir = normalize(pair(words[at + 2u]));
+  let kind = words[at + 3u];
+  let ball = (kind & 0xffffu) == 4u;
+  let corner = vec2f(f32((0x1au >> v) & 1u), f32((0x34u >> v) & 1u)) * 2.0 - 1.0;
+  let q = corner * select(half, half * 2.2, ball);
+  let p = place(words[at]) + dir * q.x + vec2f(-dir.y, dir.x) * q.y;
+  return Pitch(on_page(p), p, q, half, kind);
+}
+fn frame(q: vec2f, half: vec2f, w: f32) -> f32 {
+  let a = abs(q);
+  return max(within(a.x, half.x - w, half.x) * within(a.y, -1.0, half.y),
+    within(a.y, half.y - w, half.y) * within(a.x, -1.0, half.x));
+}
+@fragment
+fn fs_field(in: Pitch) -> Paint {
+  let a = abs(in.q);
+  let seed = in.kind >> 16u;
+  let inside = within(a.x, -1.0, in.half.x) * within(a.y, -1.0, in.half.y);
+  let own = f32(seed & 255u) / 255.0;
+  switch in.kind & 0xffffu {
+    case 1u: {
+      let court = vec2f(11.89, 5.49);
+      let on = within(a.x, -1.0, court.x) * within(a.y, -1.0, court.y);
+      let ground = mix(vec3f(0.035, 0.1, 0.075), vec3f(0.16, 0.075, 0.055), step(0.5, own));
+      var c = mix(ground, vec3f(0.035, 0.085, 0.17), on * step(own, 0.75)) * (0.85 + 0.3 * grains(in.p, 3.0));
+      var w = frame(in.q, court, 0.08) + frame(in.q, vec2f(court.x, 4.12), 0.06)
+        + within(abs(a.x - 6.4), -1.0, 0.04) * within(a.y, -1.0, 4.12)
+        + within(a.y, -1.0, 0.04) * within(a.x, -1.0, 6.4);
+      c = mix(c, WHITE, saturate(w));
+      c = mix(c, vec3f(0.03), within(a.x, -1.0, 0.07) * within(a.y, -1.0, 6.4) * 0.9);
+      return paint(c, 0.8, 0.3, inside);
+    }
+    case 2u: {
+      let court = min(in.half - 0.5, vec2f(14.0, 7.5));
+      let ground = mix(vec3f(0.09, 0.095, 0.1), vec3f(0.04, 0.09, 0.075), step(0.45, own));
+      let key = within(court.x - a.x, 0.0, 5.8) * within(a.y, -1.0, 2.45);
+      var c = mix(ground, vec3f(0.2, 0.06, 0.05), key) * (0.85 + 0.3 * grains(in.p, 2.0));
+      let basket = distance(a, vec2f(court.x - 1.6, 0.0));
+      let w = frame(in.q, court, 0.07) + within(a.x, -1.0, 0.035) * within(a.y, -1.0, court.y)
+        + ring(length(in.q), 1.8, 0.06) + ring(basket, 6.7, 0.06) * within(a.y, -1.0, court.y);
+      return paint(mix(c, WHITE, saturate(w)), 0.8, 0.3, inside);
+    }
+    case 3u: {
+      let court = in.half - 3.0;
+      let stripe = mix(0.5, step(0.5, fract(in.q.x / 11.0)), 1.0 - smoothstep(2.0, 6.0, spot.texel));
+      var c = lawn(in.p) * (0.9 + 0.4 * stripe) * vec3f(0.85, 1.15, 0.85);
+      let goal = vec2f(court.x - a.x, a.y);
+      let w = frame(in.q, court, 0.12) + within(a.x, -1.0, 0.06) * within(a.y, -1.0, court.y)
+        + ring(length(in.q), 9.15, 0.12)
+        + frame(vec2f(goal.x, goal.y), vec2f(16.5, 20.0), 0.12) * step(0.0, goal.x);
+      c = mix(c, earth(in.p), 0.5 * exp(-dot(goal, goal) / 30.0));
+      return paint(mix(c, WHITE, saturate(w) * 0.8), 0.93, 0.9, inside);
+    }
+    case 4u: { // the middle is the home plate
+      let r = length(in.q);
+      let base_line = in.half.x;
+      let turned = vec2f(in.q.x - in.q.y, in.q.x + in.q.y) * 0.7071;
+      let fair = saturate(min(turned.x, turned.y) / spot.texel + 0.5);
+      let mound = distance(in.q, vec2f(base_line * 0.67, 0.0));
+      let arc = distance(in.q, vec2f(base_line * 0.67, 0.0));
+      let t = 0.5 * spot.texel + 0.4;
+      var sand = (1.0 - smoothstep(base_line - t, base_line + t, arc)) * step(-3.0, min(turned.x, turned.y));
+      let grass = within(turned.x, 2.5, base_line - 2.5) * within(turned.y, 2.5, base_line - 2.5)
+        * smoothstep(2.4, 3.0, mound) * step(0.4, own);
+      sand = max(sand * (1.0 - grass), 1.0 - smoothstep(4.0 - t, 4.0 + t, r));
+      let foul = (within(turned.x, -0.05, 0.05) * within(turned.y, 0.0, base_line * 2.6)
+        + within(turned.y, -0.05, 0.05) * within(turned.x, 0.0, base_line * 2.6)) * fair;
+      let c = mix(vec3f(0.3, 0.19, 0.115) * (0.75 + 0.45 * grains(in.p, 4.0)), WHITE, saturate(foul));
+      return paint(c, 0.95, 0.8, max(sand, foul * 0.7));
+    }
+    default: { // rows of bays, two and a lane
+      let row = 17.0;
+      let k = floor(in.q.y / row + 0.5);
+      let y = in.q.y - k * row;
+      let bays = within(abs(y), 3.0, 8.4);
+      let stripe = max(lines(in.q.x, 2.7, 0.11), within(abs(abs(y) - 8.45), -1.0, 0.05)) * bays;
+      let oil = bays * lines(in.q.x - 1.35, 2.7, 1.1) * 0.3 * (1.0 - smoothstep(0.8, 2.0, spot.texel));
+      let c = asphalt(in.p, 0.55 + 0.4 * own) * (1.0 - oil * grains(in.p, 2.0));
+      return paint(mix(c, WHITE, stripe * 0.75), 0.88, 0.1, inside);
+    }
+  }
+}
+
+// ---- along buildings and shores ----
+
+const GARDEN = 10.0;
+@vertex
+fn vs_yard(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  let at = spot.walls + i * 3u;
+  let kind = words[at + 2u] >> 16u;
+  let reach = select(-1e6, GARDEN, kind < 2u);
+  return line(v, at, reach, reach, reach);
+}
+// Marks where gardens are; they overlap many times, so they are painted afterwards, once.
+@fragment
+fn fs_yard(in: Line) -> Paint {
+  let wavy = 1.5 * sin(in.p.x * 0.9) * sin(in.p.y * 1.1);
+  if off(in) > GARDEN - 2.0 + wavy {
+    discard;
+  }
+  return Paint(vec4f(0.0), vec4f(0.0));
+}
+@fragment
+fn fs_gardens(in: Flat) -> Paint {
+  return paint(yard(in.p), 0.93, 0.85, 1.0);
+}
+
+fn shade_reach(at: u32) -> f32 {
+  return clamp(f32(words[at + 2u] & 0xffffu) * 0.03, 1.5, 9.0);
+}
+@vertex
+fn vs_foot(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  let at = spot.walls + i * 3u;
+  let reach = shade_reach(at);
+  return line(v, at, reach, reach, reach);
+}
+// Blended by the darker one.
+@fragment
+fn fs_foot(in: Line) -> Paint {
+  let d = off(in) / shade_reach(in.piece);
+  let dirt = 0.1 * within(off(in), -1.0, 0.25);
+  let open = 1.0 - (0.62 * exp(-3.2 * d) * (1.0 - d) + dirt);
+  return Paint(vec4f(0.0), vec4f(1.0, 1.0, saturate(open), 1.0));
+}
+
+@vertex
+fn vs_shore(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  return line(v, spot.shores + i * 3u, 5.0, 6.0, 0.6);
+}
+// The land's edge: stone or timber at a bulkhead, dark wet sand at a beach.
+@fragment
+fn fs_shore(in: Line) -> Paint {
+  let kind = words[in.piece + 2u];
+  let d = off(in);
+  let inland = step(in.q.y, 0.3);
+  if kind == 4u {
+    let wet = 1.0 - smoothstep(1.0, 4.5, d + 1.5 * grains(in.p, 7.0));
+    return paint(vec3f(0.21, 0.165, 0.115), 0.5, 0.9, wet * 0.85 * inland);
+  }
+  let edge = 1.0 - smoothstep(0.0, spot.texel, d - 0.55);
+  let c = mix(vec3f(0.25, 0.24, 0.22), vec3f(0.14, 0.11, 0.085), f32(kind == 7u)) * (0.7 + 0.6 * grains(in.p, 1.3));
+  return paint(c, 0.85, 0.45, edge * inland);
+}
+
+// How near the shore the water is, 0..1 over TIDE metres, in place of its roughness. Blended by the greater one.
+const TIDE = 12.0;
+@vertex
+fn vs_tide(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  return line(v, spot.shores + i * 3u, TIDE, 0.0, TIDE);
+}
+@fragment
+fn fs_tide(in: Line) -> Paint {
+  return Paint(vec4f(0.0), vec4f(saturate(1.0 - off(in) / TIDE), 0.0, 0.0, 0.0));
+}
+
+// ---- street lamps: only the light they lay on the ground ----
+
+const LAMPS = 32.0; // metres between two of them, on alternating sides
+const POOL = 15.0;
+@vertex
+fn vs_lamps(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Line {
+  let at = spot.roads + i * 6u;
+  let road = road_at(at, 0.0);
+  let lit = road.kind < 7u || road.kind == 8u;
+  let reach = select(-1e6, road.half + POOL, lit);
+  return line(v, at, min(reach, POOL), reach, reach);
+}
+// Blended by the brighter one.
+@fragment
+fn fs_lamps(in: Line) -> Paint {
+  let road = road_at(in.piece, in.q.x);
+  var light = 0.0;
+  let first = floor(road.from_start / LAMPS);
+  for (var k = -1.0; k < 2.5; k += 1.0) {
+    let n = first + k;
+    let at = vec2f((n + 0.5) * LAMPS, select(-1.0, 1.0, (i32(n) & 1) == 0) * (road.half - 0.8));
+    let d = distance(vec2f(road.from_start, in.q.y), at) / POOL;
+    let one = pow(1.0 + 9.0 * d * d, -1.5) * saturate(1.0 - d * d);
+    light = max(light, one * (0.8 + 0.4 * hash2(vec2i(i32(n), i32(road.seed)))));
+  }
+  let mean = 0.22 * (1.0 - smoothstep(road.half, road.half + POOL, abs(in.q.y)));
+  light = mix(light, mean, smoothstep(6.0, 16.0, spot.texel));
+  return Paint(vec4f(0.0), vec4f(0.0, 0.0, 0.0, saturate(light * 0.95)));
+}

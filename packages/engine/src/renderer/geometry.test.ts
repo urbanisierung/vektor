@@ -120,11 +120,14 @@ describe("levels of detail", () => {
   });
 
   it("hands every pixel to exactly one of two levels around their limit", () => {
+    // Collected and compared once: 116,000 calls of `expect` take seconds.
+    const wrong: [number, number][] = [];
     for (let d = 20; d < 32; d += 0.01) {
       for (let noise = 0; noise < 1; noise += 1 / 97) {
-        expect(Number(drawn(d, noise, 0, 25)) + Number(drawn(d, noise, 25, 0))).toBe(1);
+        if (drawn(d, noise, 0, 25) === drawn(d, noise, 25, 0)) wrong.push([d, noise]);
       }
     }
+    expect(wrong).toEqual([]);
   });
 
   it("needs no discard outside the bands, and the last level fades away", () => {

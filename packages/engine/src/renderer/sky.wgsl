@@ -6,6 +6,8 @@ struct SkyParams {
   sun: vec3f, // towards the sun, unit
   coverage: f32,
   drift: vec2f, // of the clouds, km
+  sheet: f32, // 0..1: how far the clouds have closed into one layer
+  high: f32, // 0..1, thin clouds far above, see `high_clouds`
 }
 @group(1) @binding(0) var<uniform> params: SkyParams;
 @group(1) @binding(1) var<uniform> face_index: u32;
@@ -341,13 +343,17 @@ fn cloud_density(p: vec3f, fine: f32) -> f32 {
   let top = 0.45 + 0.55 * saturate((weather.g - 0.25) * 2.2);
   // A flat soft base and a rounded top.
   let profile = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.25 * top, top, h));
-  if profile <= 0.0 {
+  if profile <= 0.0 && params.sheet <= 0.0 {
     return 0.0;
   }
   let noise = textureSampleLevel(shape_noise, tiled, at / SHAPE_SIZE, 0.0);
   let billow = dot(noise.gba, vec3f(0.625, 0.25, 0.125));
   let base = saturate((noise.r - (billow - 1.0)) / (2.0 - billow));
   var d = saturate((base * mix(0.72, 1.0, profile) - (1.0 - cover * profile)) / max(cover, 0.05));
+  if params.sheet > 0.0 {
+    let layer = params.sheet * smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.45, 0.95, h));
+    d = max(d, layer * saturate(1.2 * noise.r - 0.62 + 0.55 * h));
+  }
   if fine > 0.0 && d > 0.0 {
     let small = textureSampleLevel(detail_noise, tiled, at / DETAIL_SIZE, 0.0).r;
     let finer = textureSampleLevel(detail_noise, tiled, at / (DETAIL_SIZE * 0.31), 0.0).r;
@@ -465,6 +471,12 @@ fn land_clouds(@builtin(global_invocation_id) id: vec3u) {
   textureStore(table_out, id.xy, vec4f(max(through, CLOUD_SHADE), 0.0, 0.0, 1.0));
 }
 
+// Under a closed layer the air is grey: only what came through the clouds lights it.
+fn overcast(color: vec3f) -> vec3f {
+  let grey = dot(color, vec3f(0.2126, 0.7152, 0.0722)) * vec3f(0.53, 0.53, 0.54);
+  return mix(color, grey, 0.97 * params.sheet);
+}
+
 // ---- the cube ----
 
 // The direction through a point of a face, uv from its top left (as in prefilter.wgsl).
@@ -490,7 +502,7 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let dir = normalize(cube_direction(face_index, (vec2f(id.xy) + 0.5) / vec2f(size)));
-  var color = atmosphere(dir);
+  var color = overcast(atmosphere(dir));
   var through = 1.0;
   let edge = sin(horizon_angle());
   if dir.y > edge {
@@ -527,6 +539,29 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
 
 // Set for probe faces: no disk, and nothing brighter than the capture allows.
 override probe: bool = false;
+// Set for a flight whose low clouds stand in space (clouds.ts): the sky without them, thin ones far above.
+override clear: bool = false;
+
+// Streaks of ice at 9 km, how much there is and what it does to the light.
+fn high_clouds(dir: vec3f, behind: vec3f) -> vec3f {
+  if params.high <= 0.0 || dir.y <= 0.01 {
+    return behind;
+  }
+  let at = dir.xz * (9.0 / (dir.y + 0.05)) - params.drift;
+  // Combed along the wind up there.
+  let along = vec2f(0.86 * at.x + 0.51 * at.y, 0.86 * at.y - 0.51 * at.x);
+  let bend = sky_noise(vec3f(along * 0.021, 0.4)) - 0.5;
+  let q = vec2f(along.x * 0.035, along.y * 0.085 + bend * 0.3);
+  let field = sky_noise(vec3f(along * 0.012, 0.8));
+  let fibres = sky_noise(vec3f(q, 0.2)) * 0.55 + sky_noise(vec3f(q * vec2f(1.9, 2.7), 0.6)) * 0.3
+    + sky_noise(vec3f(q * vec2f(3.3, 7.3), 0.1)) * 0.15;
+  let amount = smoothstep(0.64 - 0.4 * params.high, 1.1 - 0.4 * params.high, 0.5 * fibres + 0.5 * field);
+  let thick = amount * 0.55 * smoothstep(0.01, 0.14, dir.y);
+  let mu = dot(dir, params.sun);
+  let light = sun_through(BOTTOM + 9.0, params.sun.y) * (0.35 * hg(mu, 0.75) + 0.09)
+    + textureLoad(around_table, vec2u(1u, 0u), 0).rgb * 0.8;
+  return mix(behind, light, thick);
+}
 
 const DISK_RADIUS = 0.0047;
 const DISK_LIMIT = 2000.0;
@@ -755,10 +790,12 @@ fn night_sky(dir: vec3f, through: f32) -> vec3f {
   let low = 1.0 - dir.y;
   let glow = vec3f(0.005, 0.0085, 0.016) * (0.8 + 1.4 * low * low * low);
   let sigma = max(pixel * 0.55, 0.0004);
-  var light = stars(dir, 18.0, 1.6e-6, sigma, 0.8, 1u)
-    + stars(dir, 60.0, 2.4e-7, sigma, 0.0, 2u) * mix(1.0, galaxy.crowd, 0.5)
-    + stars(dir, 170.0, 5.0e-8, sigma, 0.0, 3u) * galaxy.crowd;
-  light = mix(light + galaxy.light + glow, moon.rgb, moon.a) + aureole;
+  // Over a city only the brightest stars are left.
+  let dark = 1.0 - day.glow;
+  var light = stars(dir, 18.0, 1.6e-6, sigma, 0.8, 1u) * (0.12 + 0.88 * dark)
+    + stars(dir, 60.0, 2.4e-7, sigma, 0.0, 2u) * mix(1.0, galaxy.crowd, 0.5) * dark
+    + stars(dir, 170.0, 5.0e-8, sigma, 0.0, 3u) * galaxy.crowd * dark;
+  light = mix(light + galaxy.light * dark + glow, moon.rgb, moon.a) + aureole;
   // Moonlit cloud, a shade darker than the clear sky and silvered near the moon.
   let cloud = vec3f(0.0042, 0.0062, 0.0105) + aureole * 0.6;
   // Thick air near the horizon takes it away.
@@ -779,8 +816,17 @@ fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let wide = textureSampleLevel(detail_noise, tiled, dir * 11.0, 0.0).gba - 0.5;
   let small = textureSampleLevel(detail_noise, tiled, dir * 29.0, 0.0).gba - 0.5;
   let bent = normalize(dir + (wide * 5.0 + small * 2.2) / size * smoothstep(0.02, 0.2, dir.y));
-  let sample = sharp_sample(bent);
+  var sample: vec4f;
+  if clear {
+    sample = vec4f(overcast(high_clouds(dir, atmosphere(dir))), 1.0);
+  } else {
+    sample = sharp_sample(bent);
+  }
   var color = sample.rgb * day.sky;
+  if day.glow > 0.0 {
+    let low = 1.0 - max(dir.y, 0.0);
+    color += CITY_GLOW * (day.glow * (0.16 + 0.84 * pow(low, 7.0)));
+  }
   if day.night > 0.0 {
     // The sun is the moon then: `night_sky` draws it.
     color += night_sky(dir, sample.a);
