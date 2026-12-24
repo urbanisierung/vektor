@@ -1,11 +1,13 @@
 /** Title, saves, pause, settings and journal: plain DOM, driven by mouse, touch, keys or a gamepad. */
 import type { Tier } from "@vektor/engine";
+import { isPhone } from "@vektor/shell";
 import type { Page } from "../story/types";
 import { ACTIONS, type Action, type SaveMeta, type Settings, type Volumes } from "./api";
 import { HOUR_NAMES } from "./hud-state";
 import { holds, keyLabel, padLabel, playedLabel, step } from "./loop";
 import { PLACES } from "./map-data";
 import "./menu.css";
+import { type Section, settingsSections, tierChoices } from "./menu-layout";
 import { defaultSettings, rebind } from "./settings";
 
 export interface MenuHost {
@@ -294,53 +296,71 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
     const s = host.settings;
     const volume = (label: string, key: keyof Volumes): HTMLElement =>
       slider(label, 0, 1, 0.05, s.volume[key], percent, (v) => (s.volume[key] = v));
+    const phone = isPhone();
+    const tiers = tierChoices(phone);
     const tier = el(
       "select",
       {},
-      ...["auto", "low", "medium", "high", "ultra"].map((t) =>
-        el("option", { value: t }, t[0]!.toUpperCase() + t.slice(1)),
-      ),
+      ...tiers.map((t) => el("option", { value: t }, t[0]!.toUpperCase() + t.slice(1))),
     );
-    tier.value = s.tier ?? "auto";
+    tier.value = s.tier && tiers.includes(s.tier) ? s.tier : "auto";
     tier.addEventListener("change", () => {
       s.tier = tier.value === "auto" ? null : (tier.value as Tier);
       host.reload();
     });
     const report = benchReport();
     bindingButtons.clear();
+    const sections: Record<Section, () => Child[]> = {
+      sound: () => [
+        el("h3", {}, "Sound"),
+        volume("Overall", "master"),
+        volume("Effects", "effects"),
+        volume("Wind and water", "ambience"),
+        volume("Music", "music"),
+      ],
+      view: () => [
+        el("h3", {}, "View"),
+        slider("Field of view", 45, 80, 1, s.fov, String, (v) => (s.fov = v)),
+        slider("Text size", 0.85, 1.6, 0.05, s.textScale, percent, (v) => (s.textScale = v)),
+        check("Reduced motion", s.reducedMotion, (v) => (s.reducedMotion = v)),
+      ],
+      controls: () => [
+        el("h3", {}, "Controls"),
+        slider("Look speed", 0.2, 3, 0.1, s.sensitivity, percent, (v) => (s.sensitivity = v)),
+        check("Invert up and down", s.invertY, (v) => (s.invertY = v)),
+        // The touch buttons have their own ways.
+        ...(phone
+          ? []
+          : [
+              check("Sprint: press once", s.toggle.sprint, (v) => (s.toggle.sprint = v)),
+              check("Guard: press once", s.toggle.guard, (v) => (s.toggle.guard = v)),
+              check("Hour ring: press once", s.toggle.hour, (v) => (s.toggle.hour = v)),
+            ]),
+      ],
+      picture: () => [
+        el("h3", {}, phone ? "Graphics" : "Picture"),
+        el("label", {}, el("span", {}, "Quality (reloads the page)"), tier),
+        report
+          ? el("details", {}, el("summary", {}, "Last speed test"), el("pre", {}, report))
+          : el("p", { className: "quiet" }, "No speed test yet."),
+        el("a", { href: "?bench" }, "Run the speed test (40 s)"),
+      ],
+      keys: () => [
+        el("h3", {}, "Keys and gamepad"),
+        ...ACTIONS.map(bindingRow),
+        button("Reset keys and buttons", () => {
+          const fresh = defaultSettings();
+          Object.assign(s.bindings, fresh.bindings);
+          Object.assign(s.pad, fresh.pad);
+          host.changed();
+          relabel();
+        }),
+      ],
+    };
     show(
       "settings",
       "Settings",
-      el("h3", {}, "Sound"),
-      volume("Overall", "master"),
-      volume("Effects", "effects"),
-      volume("Wind and water", "ambience"),
-      volume("Music", "music"),
-      el("h3", {}, "View"),
-      slider("Field of view", 45, 80, 1, s.fov, String, (v) => (s.fov = v)),
-      slider("Text size", 0.85, 1.6, 0.05, s.textScale, percent, (v) => (s.textScale = v)),
-      check("Reduced motion", s.reducedMotion, (v) => (s.reducedMotion = v)),
-      el("h3", {}, "Controls"),
-      slider("Look speed", 0.2, 3, 0.1, s.sensitivity, percent, (v) => (s.sensitivity = v)),
-      check("Invert up and down", s.invertY, (v) => (s.invertY = v)),
-      check("Sprint: press once", s.toggle.sprint, (v) => (s.toggle.sprint = v)),
-      check("Guard: press once", s.toggle.guard, (v) => (s.toggle.guard = v)),
-      check("Hour ring: press once", s.toggle.hour, (v) => (s.toggle.hour = v)),
-      el("h3", {}, "Picture"),
-      el("label", {}, el("span", {}, "Quality (reloads the page)"), tier),
-      report
-        ? el("details", {}, el("summary", {}, "Last speed test"), el("pre", {}, report))
-        : el("p", { className: "quiet" }, "No speed test yet."),
-      el("a", { href: "?bench" }, "Run the speed test (40 s)"),
-      el("h3", {}, "Keys and gamepad"),
-      ...ACTIONS.map(bindingRow),
-      button("Reset keys and buttons", () => {
-        const fresh = defaultSettings();
-        Object.assign(s.bindings, fresh.bindings);
-        Object.assign(s.pad, fresh.pad);
-        host.changed();
-        relabel();
-      }),
+      ...settingsSections(phone).flatMap((name) => sections[name]()),
       button("Back", back),
     );
     relabel();

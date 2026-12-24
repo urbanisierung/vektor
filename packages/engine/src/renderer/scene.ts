@@ -647,6 +647,7 @@ export function createScene(
       return pictures.addBatch(desc, geometry.addBatch(desc));
     },
     removeBatch: (batch: Batch): void => geometry.removeBatch(batch),
+    reserveMeshes: (bytes: number): void => geometry.reserveMeshes(bytes),
     removeMesh(mesh: MeshId): void {
       geometry.removeMesh(mesh);
       pictures.removeMesh(mesh);

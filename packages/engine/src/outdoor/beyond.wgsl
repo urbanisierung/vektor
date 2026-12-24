@@ -13,7 +13,9 @@ struct Beyond {
   peaks: array<vec4f, 16>, // 64 bearings
 }
 
+// createBeyond writes another width here on phones.
 const MAP_SIZE = vec2u(2048u, 512u);
+const COLUMNS = 1024u; // of the mesh
 const TURN = 6.283185307;
 const INSET = 12.0;
 const SPREAD = 36.0; // the last step between rows over the first

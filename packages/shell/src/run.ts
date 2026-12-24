@@ -9,7 +9,7 @@ import {
 } from "@vektor/engine";
 import { loadsLess, onGpuLost, sayLess } from "./comeback";
 import { isPhone, readyPhone } from "./phone";
-import { createResolution, displayInterval } from "./resolution";
+import { createFrameCap, createResolution, displayInterval } from "./resolution";
 import {
   type Controls,
   type Layout,
@@ -24,9 +24,6 @@ import type { Overlay } from "./stats";
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
 const MAX_FRAME = 0.1;
-/** A phone whose display shows more than 100 frames a second draws half of them: more only makes it warm. */
-const PHONE_FRAME = 1000 / 60 - 3;
-const FAST_BEAT = 10;
 
 /** What a game sees each frame, after `sim.view()`. Reused: do not keep it. */
 export interface GameFrame {
@@ -106,7 +103,10 @@ export interface GameOptions {
 }
 
 /** `?tier=high&scale=0.7&off=ao,reflections,volumetrics,taa` */
-function qualityFrom(params: URLSearchParams, setup: GameOptions): Partial<Quality> {
+export function qualityFrom(
+  params: URLSearchParams,
+  setup: Pick<GameOptions, "tier" | "phone">,
+): Partial<Quality> {
   const tier = (params.get("tier") as Tier | null) ?? setup.tier();
   const quality: Partial<Quality> =
     isPhone() && (tier ?? "phone") === "phone" ? { ...setup.phone } : {};
@@ -182,7 +182,7 @@ export const simOf = (source: SimSource): Promise<Sim> =>
       );
 
 /** The game's own menu and display stay out of a speed test. */
-function hideMenu(): void {
+export function hideMenu(): void {
   const style = document.createElement("style");
   style.textContent = "#hud { display: none !important }";
   document.head.append(style);
@@ -261,13 +261,9 @@ async function start(setup: GameSetup): Promise<void> {
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
-  let called = last;
-  let beat = 1000 / 60; // the display's own time between frames
+  const draws = createFrameCap(phone, last);
   const loop = (now: number): void => {
-    beat += (Math.min(now - called, 50) - beat) * 0.05;
-    called = now;
-    if (phone && beat < FAST_BEAT && now - last < PHONE_FRAME)
-      return void requestAnimationFrame(loop);
+    if (!draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = frameTime(now, last);
     last = now;

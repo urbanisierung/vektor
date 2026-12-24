@@ -262,9 +262,37 @@ describe("removed meshes", () => {
     expect(() => geometry.removeMesh(second.mesh)).toThrow("still shows");
     expect(() => geometry.removeBatch(first.batch)).toThrow("not a batch");
   });
+
+  it("puts meshes into the room kept for them", () => {
+    const geometry = createGeometry(fakeDevice());
+    geometry.reserveMeshes(4096);
+    const end = geometry.allocWords(0);
+    geometry.addMesh(triangle);
+    expect(geometry.allocWords(0)).toBe(end);
+  });
 });
 
 describe("skinned copies", () => {
+  it("give all their words back when they are removed", () => {
+    const geometry = createGeometry(fakeDevice(), true);
+    geometry.reserveMeshes(1 << 22);
+    const mesh = geometry.addMesh(triangle);
+    const skinAt = geometry.allocMesh(6);
+    const copy = geometry.addSkinnedCopy(mesh);
+    copy.hold();
+    const end = geometry.allocWords(0);
+    geometry.removeSkinnedCopy(copy);
+    geometry.freeMesh(skinAt, 6);
+    geometry.removeMesh(mesh);
+    const next = geometry.addMesh(triangle);
+    expect(geometry.allocMesh(6)).toBe(skinAt);
+    const again = geometry.addSkinnedCopy(next);
+    again.hold();
+    expect([again.clusterAt, again.vertexAt]).toEqual([copy.clusterAt, copy.vertexAt]);
+    expect(geometry.allocWords(0)).toBe(end);
+    expect(() => geometry.removeMesh(copy.mesh)).toThrow("unknown mesh");
+  });
+
   it("hold vertices only while asked, and give them back", () => {
     const geometry = createGeometry(fakeDevice());
     const mesh = geometry.addMesh(triangle);

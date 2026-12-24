@@ -8,7 +8,7 @@ import type { Save, StoryView } from "../view";
 import { boardLayout, cardState } from "./board";
 import { errandRows } from "./errands";
 import { lessonDid, lessonStart, LESSON_STEPS } from "./lesson";
-import { arrowTurn, floorOf, labelOf, mapPoint } from "./map";
+import { arrowTurn, floorOf, labelOf, mapPoint, panOf } from "./map";
 import { spans } from "./text";
 import { questOf, splitPrompt } from "./quest";
 import { duration, rankOf, RANKS, starLines } from "./results";
@@ -193,5 +193,13 @@ describe("text", () => {
       { kind: "bold", text: "now" },
       { kind: "plain", text: " <b>" },
     ]);
+  });
+});
+
+describe("map on a phone", () => {
+  it("pans a wide floor to where the player stands", () => {
+    expect(panOf(0, "-30 -23 60 46", 690, 360)).toBe(165);
+    expect(panOf(-30, "-30 -23 60 46", 690, 360)).toBe(0);
+    expect(panOf(30, "-30 -23 60 46", 690, 360)).toBe(330);
   });
 });

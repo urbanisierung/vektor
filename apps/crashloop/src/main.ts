@@ -5,6 +5,7 @@ import { boxes, buildingBoxes, passableDoors } from "./building/solids";
 import { VIEWS } from "./building/views";
 import { create } from "./game";
 import { propSolids } from "./props/place";
+import { loadSettings } from "./settings";
 import { createWalk } from "./walk/walk";
 
 runGame({
@@ -13,6 +14,6 @@ runGame({
     return createWalk(solids, spotOf("desk", "start"), passableDoors(solids));
   },
   views: VIEWS,
-  tier: () => null,
+  tier: () => loadSettings().tier,
   create,
 });

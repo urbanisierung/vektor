@@ -31,7 +31,7 @@ export const opening: Route = async (p) => {
 const TOWER = [-526, 128] as const;
 const LOFT = 33.2;
 const BELFRY = 39.6;
-const nine: Route = async (p) => {
+export const nine: Route = async (p) => {
   const [cx, cz] = TOWER;
   await p.walk(-468.5, 132.6, 0.4);
   await p.hop(-473.6, 134.2);

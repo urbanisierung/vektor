@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { createResolution, median } from "./resolution";
+import { createFrameCap, createResolution, median } from "./resolution";
 
 const DT = 1 / 60; // budget 0.9 * 16.67 = 15 ms
 
@@ -180,4 +180,19 @@ test("saving power begins while playing: fewer pixels do not help, so they come 
   const before = h.scales.length;
   h.run(4, null, 1 / 40);
   expect(h.scales.length).toBeGreaterThan(before);
+});
+
+/** Frames drawn of 600 calls, `ms` apart. */
+const drawn = (phone: boolean, ms: number): number => {
+  const draws = createFrameCap(phone, 0);
+  let count = 0;
+  for (let i = 1; i <= 600; i++) if (draws(i * ms)) count++;
+  return count;
+};
+
+test("a phone on a fast display draws every other frame, other displays draw all", () => {
+  expect(drawn(true, 1000 / 120)).toBeLessThan(330);
+  expect(drawn(true, 1000 / 120)).toBeGreaterThan(290);
+  expect(drawn(true, 1000 / 60)).toBe(600);
+  expect(drawn(false, 1000 / 120)).toBe(600);
 });

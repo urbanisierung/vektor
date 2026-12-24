@@ -1,7 +1,9 @@
 /** `?bench`: a flight through the valley that measures, and a report to copy. */
 import type { Engine, Stats } from "@vektor/engine";
 import { CommandKind, Flag, Hour, Place, type Valley } from "@vektor/longshadow-wasm";
-import type { Overlay } from "@vektor/shell";
+import { isPhone, type Overlay } from "@vektor/shell";
+import { phoneReport } from "@vektor/shell/bench";
+import { countedMemory } from "@vektor/shell/memory";
 
 type Point = readonly [number, number, number];
 interface Leg {
@@ -409,7 +411,10 @@ export function createBench(
     .map(Number)
     .filter(Boolean);
   const canvas = document.getElementById("view") as HTMLCanvasElement;
-  canvas.style.objectFit = "contain";
+  // A phone is measured as it is played.
+  const phone = isPhone();
+  const own = phone && !params.has("size");
+  if (!own) canvas.style.objectFit = "contain";
   const recorder = createRecorder(Math.ceil(Math.max(seconds, 60) * 240));
   const status = document.createElement("div");
   status.setAttribute("role", "status");
@@ -434,20 +439,32 @@ export function createBench(
   const finish = (): void => {
     done = true;
     status.remove();
-    const text = report(
-      {
-        date: new Date().toISOString(),
-        gpu: gpuName(engine.context.device),
-        browser: browserName(navigator.userAgent),
-        tier: engine.context.quality.tier,
-        width: canvas.width,
-        height: canvas.height,
-        scale: engine.context.quality.renderScale,
-        dpr: devicePixelRatio,
-        hidden,
-      },
-      recorder.data(),
-    );
+    const { device, quality } = engine.context;
+    const info: Info = {
+      date: new Date().toISOString(),
+      gpu: gpuName(device),
+      browser: browserName(navigator.userAgent),
+      tier: quality.tier,
+      width: canvas.width,
+      height: canvas.height,
+      scale: quality.renderScale,
+      dpr: devicePixelRatio,
+      hidden,
+    };
+    const data = recorder.data();
+    const text = phone
+      ? phoneReport(
+          {
+            ...info,
+            title: "Longshadow",
+            legs: LEGS.map(({ name }) => name),
+            memory: countedMemory(),
+            features: [...device.features],
+            limits: device.limits,
+          },
+          data,
+        )
+      : report(info, data);
     console.log(text);
     try {
       // The settings menu shows the last one.
@@ -473,7 +490,7 @@ export function createBench(
   return {
     overlay,
     fly(): void {
-      if (canvas.width !== sized[0] || canvas.height !== sized[1]) {
+      if (!own && (canvas.width !== sized[0] || canvas.height !== sized[1])) {
         engine.resize(width, height);
         sized = [canvas.width, canvas.height];
       }

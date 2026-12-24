@@ -295,3 +295,83 @@
     transition: none !important;
   }
 }
+
+/* Phones: the cards in a list that scrolls, no string between them. */
+#hud.touching .board-screen {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#hud.touching .board-head {
+  gap: 8px;
+  padding: 8px;
+}
+#hud.touching .board-walk,
+#hud.touching .board-close,
+#hud.touching .board-other,
+#hud.touching .board-sheet .board-take {
+  min-width: 44px;
+  min-height: 44px;
+}
+#hud.touching .board-actions,
+#hud.touching .board-buttons {
+  gap: 8px;
+}
+#hud.touching .board-key,
+#hud.touching .board-strings {
+  display: none;
+}
+#hud.touching .board-cork {
+  margin: 0 8px 8px;
+  border-width: 6px;
+  overscroll-behavior: contain;
+}
+#hud.touching .board-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  align-content: start;
+  gap: 16px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 14px 12px;
+}
+#hud.touching .board-card {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: auto;
+  height: auto;
+  min-height: 7.5rem;
+  translate: none;
+  rotate: none;
+}
+#hud.touching .board-days-small,
+#hud.touching .board-here,
+#hud.touching .board-card .board-number,
+#hud.touching .board-sheet .board-number {
+  font-size: 12px;
+}
+#hud.touching .board-veil {
+  padding: 8px max(8px, env(safe-area-inset-right, 0px)) 8px
+    max(8px, env(safe-area-inset-left, 0px));
+}
+#hud.touching .board-sheet {
+  box-sizing: border-box;
+  padding: 16px;
+}
+/* The way out stays in sight. */
+#hud.touching .board-buttons {
+  position: sticky;
+  bottom: -8px;
+  padding-block: 8px;
+  background: var(--paper);
+}
+@media (height < 420px) {
+  #hud.touching .board-days {
+    display: none;
+  }
+  #hud.touching .board-title {
+    font-size: 1.1rem;
+  }
+}

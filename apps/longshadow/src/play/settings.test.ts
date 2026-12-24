@@ -74,3 +74,7 @@ test("lock-on is its own action; the hour ring keeps Q", () => {
   // X does what E does, as the story reads it.
   expect(s.pad.use).toEqual([2]);
 });
+
+test("the phone's tier is a saved value everywhere", () => {
+  expect(stored({ tier: "phone" }).tier).toBe("phone");
+});

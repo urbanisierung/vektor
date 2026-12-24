@@ -100,3 +100,166 @@
   font: inherit;
   white-space: pre;
 }
+
+/* --- thumbs ----------------------------------------------------------------------------------- */
+
+.machine .thumbs,
+.machine .field,
+.machine .wrap,
+.editor .bar {
+  display: none;
+}
+#hud.touching .machine {
+  inset: var(--view-top, 0px) 0 auto;
+  height: var(--view-height, 100dvh);
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  border: 0;
+  border-radius: 0;
+}
+/* The keyboard covers the home bar. */
+#hud.touching .machine:has(input:focus, textarea:focus),
+#hud.touching .machine:has(input:focus, textarea:focus) .editor {
+  padding-bottom: 0;
+}
+/* A wide phone has room for both; else the handbook covers the terminal. */
+@media (orientation: landscape) and (min-width: 800px) {
+  #hud.touching.with-side .machine {
+    right: calc(380px + env(safe-area-inset-right));
+  }
+}
+#hud.touching .machine header {
+  flex: none;
+  gap: 8px;
+  height: 44px;
+  padding: 0 0 0 8px;
+}
+#hud.touching .machine header .note {
+  min-width: 0;
+}
+#hud.touching .machine :is(.loading, .keys, .f) {
+  display: none;
+}
+#hud.touching .machine button {
+  display: block;
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#hud.touching .machine button[aria-pressed="true"] {
+  border-color: #6df2a0;
+  background: #24463a;
+}
+#hud.touching .machine.low header {
+  display: none;
+}
+#hud.touching .machine .bodies {
+  padding: 0;
+  touch-action: none;
+}
+#hud.touching .machine .body {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 4px 6px;
+  overflow: hidden;
+}
+#hud.touching .machine .body[hidden] {
+  display: none;
+}
+#hud.touching .machine .xterm {
+  pointer-events: none;
+}
+.machine .flash {
+  position: absolute;
+  background: rgb(109 242 160 / 35%);
+  pointer-events: none;
+}
+#hud.touching .machine .thumbs {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 4px;
+  background: #141c1f;
+}
+.machine .rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.machine :is(.chips, .bar) {
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.machine .chips {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  font-family: var(--mono);
+}
+#hud.touching .machine .chips .flag {
+  color: #93a4ad;
+}
+#hud.touching .machine .chips .recent {
+  max-width: 70vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.machine .chips .note {
+  flex: none;
+  color: #f0c869;
+  font-size: 13px;
+}
+.machine .thumbs .bar {
+  display: flex;
+}
+#hud.touching .machine.low .rows {
+  flex-direction: row;
+  overflow-x: auto;
+}
+#hud.touching .machine.low :is(.chips, .thumbs .bar) {
+  flex: none;
+  overflow: visible;
+}
+#hud.touching .machine .field {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+  opacity: 0;
+  pointer-events: none;
+}
+#hud.touching .machine .editor {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+#hud.touching .machine.low .editor header {
+  height: 44px;
+  display: flex;
+}
+#hud.touching .editor .page {
+  font-size: 16px;
+}
+#hud.touching .editor .bar {
+  display: flex;
+  flex: none;
+  padding: 4px;
+  background: #141c1f;
+}

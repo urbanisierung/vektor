@@ -4,6 +4,7 @@
  */
 import { el } from "../../dom";
 import { areaOf } from "../../building/plan";
+import { press } from "../../play/tap";
 import type { SoundName } from "../../sound/names";
 import { type Content, problemsOf } from "../content";
 import type { Deed, Phase, StoryView } from "../view";
@@ -126,7 +127,7 @@ export function createQuest(
   const hintText = el("span");
   const hint = el("button", "quest-hint", el("kbd", "quest-key", "H"), hintText);
   hint.type = "button";
-  hint.addEventListener("click", () => {
+  press(hint, () => {
     out.sound("button");
     out.deed({ type: "hint" });
   });

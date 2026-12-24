@@ -3,6 +3,7 @@ import type { Batch, BatchDesc, Engine, Material, MaterialId, MeshData } from "@
 import { PART_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import type { V3 } from "@vektor/shell";
 import { SURFACES } from "../../surfaces";
+import type { Piece as Shape, Stash } from "./stash";
 import { Stock } from "./stock";
 
 export { Stock, type Uv } from "./stock";
@@ -105,6 +106,10 @@ export function chooseLevels(engine: Engine): void {
     batch.visible = Math.hypot(x - at[0], y - at[1], z - at[2]) < far === (level === "near");
 }
 
+/** On phones: where the close shapes of all sites wait. */
+const stashes = new WeakMap<Engine, Stash>();
+export const useStash = (engine: Engine, stash: Stash): void => void stashes.set(engine, stash);
+
 /** `near`: only within `Site.far` metres. `far`: only beyond it. `both`: always, for what is simple anyway. */
 export type Level = "near" | "far" | "both";
 
@@ -139,26 +144,40 @@ export class Site {
     return sum;
   }
 
-  finish(): Batch[] {
+  finish(): void {
     const transforms = this.engine.createTransforms(1);
     const [x, y, z] = this.origin;
     transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]));
-    const batches: Batch[] = [];
+    const stash = stashes.get(this.engine);
+    const close: { data: MeshData; piece: Shape }[] = [];
+    const standIns: Batch[] = [];
     if (!levels.has(this.engine)) levels.set(this.engine, []);
     for (const { stock, name, level } of this.stocks.values()) {
       if (stock.triangles === 0) continue;
-      const batch = this.engine.addBatch({
-        mesh: this.engine.addMesh(stock.build() as MeshData),
+      const data = stock.build();
+      const all = {
         material: materialOf(this.engine, name, this.stuffs),
         transforms,
         instances: new Uint32Array([0]),
+      };
+      if (stash && level === "near") {
+        close.push({ data, piece: { ...all, far: this.far } });
+        continue;
+      }
+      const mesh = this.engine.addMesh(data);
+      const batch = this.engine.addBatch({
+        mesh,
+        ...all,
         ...(level === "near" ? { far: this.far } : {}),
         ...(level === "far" ? { near: this.far } : {}),
       });
-      batches.push(batch);
+      if (stash && level === "far")
+        standIns.push(this.engine.addBatch({ mesh, ...all, far: this.far }));
       if (level !== "both")
         levels.get(this.engine)!.push({ batch, at: this.origin, far: this.far, level });
     }
-    return batches;
+    if (close.length > 0) stash!.keep(this.origin, this.far, close, standIns);
+    // The triangles are in the engine now, or in the stash.
+    this.stocks.clear();
   }
 }

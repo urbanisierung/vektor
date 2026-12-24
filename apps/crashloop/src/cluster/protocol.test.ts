@@ -176,6 +176,33 @@ test("a cluster that cannot be made says so", async () => {
   await expect(createClient(page).ready).rejects.toThrow("no manifests");
 });
 
+test("on a phone kubectl is fetched when the player begins", async () => {
+  const warm = vi.fn();
+  const start = async (later: boolean) => {
+    const { page, worker } = ports();
+    const world = {
+      cluster: standInCluster(BASELINE),
+      user: "you",
+      terminal: standIn,
+      admin: () => standIn("control-1"),
+      warm,
+    };
+    stops.push(serve(worker, () => () => world));
+    const client = createClient(page, { later });
+    await client.ready;
+    return client;
+  };
+  const client = await start(true);
+  client.pause(true);
+  await settle();
+  expect(warm).not.toHaveBeenCalled();
+  client.pause(false);
+  await settle();
+  expect(warm).toHaveBeenCalledOnce();
+  await start(false);
+  expect(warm).toHaveBeenCalledTimes(2);
+});
+
 test("shows how much of kubectl is loaded", async () => {
   const { client, progress } = pair();
   await client.ready;
@@ -201,6 +228,8 @@ test("a command waits for kubectl, can be given up, and a failed load is tried a
   const loads = [Promise.withResolvers<Kubectl>(), Promise.withResolvers<Kubectl>()];
   const load = vi.fn(() => loads[load.mock.calls.length - 1]!.promise);
   const kubectl = lazily(load);
+  expect(load).not.toHaveBeenCalled();
+  kubectl.warm();
   expect(load).toHaveBeenCalledOnce();
   const early = kubectl.run(["get", "pods"], {} as never);
   loads[0]!.reject(new Error("offline"));

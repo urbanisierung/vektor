@@ -2,6 +2,7 @@
  * Plays the building: one-shots, the air of each room, footsteps, the alarm and the elevator music.
  * Silent and unbuilt until the first key press or click. What it all sounds like is in `synth`.
  */
+import { resumeSound } from "@vektor/shell";
 import type { AreaId } from "../building/plan";
 import type { SoundName } from "./names";
 import { createStepper, roomOf, type Bed } from "./score";
@@ -143,6 +144,8 @@ export function createSound(
   const start = (): void => {
     if (!graph) {
       graph = build(make(), loudness);
+      // iOS "interrupts" it for calls and the like.
+      if (globalThis.window) resumeSound(graph.ctx);
       elevator();
     }
     if (graph.ctx.state === "suspended") void graph.ctx.resume().catch(ignore);

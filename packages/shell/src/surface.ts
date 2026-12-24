@@ -27,11 +27,11 @@ ${paint}`;
 type Textures = ReturnType<typeof createTextures>;
 
 /** Phones have little memory: colour and height in a quarter of it, where the GPU can. */
-const packs = (device: GPUDevice): boolean =>
+export const packs = (device: GPUDevice): boolean =>
   isPhone() && device.features.has("texture-compression-etc2");
 
 function createTextures(device: GPUDevice, LAYERS: number, size: number) {
-  const mips = Math.log2(size) + 1;
+  const mips = Math.floor(Math.log2(size)) + 1;
   const { TEXTURE_BINDING, STORAGE_BINDING, COPY_SRC, COPY_DST } = GPUTextureUsage;
   const array = (
     label: string,

@@ -14,7 +14,7 @@ import {
 } from "@vektor/sim-wasm";
 import { createMatchLog, type Note } from "./match";
 import { goalText, MODES } from "./modes";
-import { createProjector } from "./project";
+import { clearOfThumbs, createProjector } from "./project";
 import { ui } from "./ui";
 
 /** A player without a name is their car's paint, by slot. */
@@ -411,9 +411,12 @@ export function createHud(root: HTMLElement, me: () => number, myName: () => str
         if (mark.node.hidden === show) mark.node.hidden = !show;
         if (!show) continue;
         projector.point(x, y + 1.4, z, 48);
-        if (projector.x !== mark.x || projector.y !== mark.y) {
+        const py = root.classList.contains("touching")
+          ? clearOfThumbs(projector.x, projector.y, w, h)
+          : projector.y;
+        if (projector.x !== mark.x || py !== mark.y) {
           mark.x = projector.x;
-          mark.y = projector.y;
+          mark.y = py;
           mark.node.style.transform = `translate(${mark.x}px, ${mark.y}px)`;
         }
         // Off screen the arrow points outwards, on screen down at the car.

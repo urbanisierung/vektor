@@ -36,7 +36,7 @@ struct BeyondVertex {
   texel: vec2u,
 }
 fn pull(vertex: u32, instance: u32) -> BeyondVertex {
-  let column = (sectors[instance] * SECTOR + vertex % (SECTOR + 1u)) * 2u % MAP_SIZE.x;
+  let column = (sectors[instance] * SECTOR + vertex % (SECTOR + 1u)) * (MAP_SIZE.x / COLUMNS) % MAP_SIZE.x;
   let ring = vertex / (SECTOR + 1u);
   var row = 0u;
   if ring > 0u {

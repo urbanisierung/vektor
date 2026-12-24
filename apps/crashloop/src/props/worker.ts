@@ -1,4 +1,5 @@
 /** Makes the bodies of the props and paints their drawings, so that no frame waits for either. */
+import { coarsen } from "@vektor/shell";
 import { placeProps } from "./make";
 import { createPainter } from "./painter";
 import { type Plan, planProps } from "./plan";
@@ -17,6 +18,7 @@ const scope = self as unknown as {
   addEventListener(type: "message", listener: (e: MessageEvent<Ask>) => void): void;
 };
 
+coarsen(self.name === "coarse");
 const { plan, brushes } = planProps(placeProps());
 const paint = createPainter(brushes);
 scope.addEventListener("message", ({ data: { index, width, height, time } }) =>

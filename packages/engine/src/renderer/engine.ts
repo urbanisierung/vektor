@@ -235,6 +235,7 @@ export async function createEngine({
     lens,
     stats,
     addMesh: (data) => scene.addMesh(data),
+    reserveMeshes: scene.reserveMeshes,
     addMaterial: scene.addMaterial,
     createPicture: scene.createPicture,
     setPicture: scene.setPicture,
@@ -276,6 +277,7 @@ export async function createEngine({
     overlayField: overlay.field,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
+    removeSkin: outdoor.removeSkin,
     resize(width, height) {
       canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
       canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));

@@ -1220,6 +1220,8 @@ export interface Engine {
   readonly lens: Lens;
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
+  /** Room for meshes that come and go. Before the first frame it costs only its own bytes, later the buffer is copied. */
+  reserveMeshes(bytes: number): void;
   addMaterial(material: Material): MaterialId;
   /** For `Material.picture`. Empty until the first `update`. */
   createPicture(width: number, height: number): Picture;
@@ -1299,6 +1301,8 @@ export interface Engine {
    * same `skin` it also shares the bent vertices: another material over the same shape.
    */
   addCharacter(skin: SkinId, material: MaterialId, like?: Character): Character;
+  /** With all its characters. Their memory goes to what comes next. */
+  removeSkin(skin: SkinId): void;
   /** Output size in physical pixels. */
   resize(width: number, height: number): void;
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */

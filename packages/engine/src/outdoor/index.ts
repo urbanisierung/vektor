@@ -120,5 +120,6 @@ export function createOutdoor(
     addFigures: figures.add,
     addSkin: skin.addSkin,
     addCharacter: skin.addCharacter,
+    removeSkin: skin.removeSkin,
   };
 }

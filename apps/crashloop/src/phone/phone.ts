@@ -191,12 +191,22 @@ export function createPhone(
       el("span", "phone-toast-title", title),
       el("span", "phone-toast-text", ...rich(text)),
     );
-    node.addEventListener("click", () => {
+    let taken = false;
+    const take = (): void => {
+      if (taken) return;
+      taken = true;
       node.remove();
       go();
       renderAll();
       out.open();
+    };
+    node.addEventListener("click", take);
+    // A thumb may be on the stick, and iOS sends no click for a second finger.
+    node.addEventListener("pointerup", (event) => {
+      if (event.pointerType === "touch") take();
     });
+    // No late click on what opens underneath.
+    node.addEventListener("touchend", (event) => event.preventDefault());
     toasts.append(node);
     while (toasts.children.length > 3) toasts.firstElementChild?.remove();
     setTimeout(() => node.remove(), 6000);

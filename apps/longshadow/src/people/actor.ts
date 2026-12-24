@@ -1,5 +1,5 @@
 /** A figure in the scene: its bones, its parts as characters of the engine, and the things it carries. */
-import type { Character, Engine, MaterialId, MeshId } from "@vektor/engine";
+import type { Character, Engine, MaterialId, MeshId, SkinId } from "@vektor/engine";
 import { SURFACES } from "../surfaces";
 import { type Figure, mouldFigure, type Part } from "./figures";
 import { foldParasol, mouldParasol, type PropName, type PropPart, PROPS } from "./props";
@@ -47,42 +47,47 @@ export function createActor(
 ): Actor {
   const built = mouldFigure(figure, fine);
   const rig = createRig(built.rest);
-  const body = createBody(engine, materials, [built.parts]);
-  body.show(0, false, 1);
+  const body = createBody(engine, materials, built.parts);
+  body.show(true, false, 1);
   return { rig, commit: () => toMatrices(rig, body.matrices) };
 }
 
-/** A body in several levels of detail, plain or, with `rimes`, under frost. All follow the same bones. */
+/** A body, plain or, with `rimes`, under frost. All parts follow the same bones. */
 export interface Body {
   matrices: Float32Array;
-  /** `level` -1: nothing. Bent every `rate`-th frame. */
-  show(level: number, rimed: boolean, rate: number): void;
+  /** Bent every `rate`-th frame. */
+  show(visible: boolean, rimed: boolean, rate: number): void;
+  /** Its shapes leave the engine. */
+  remove(): void;
 }
 const FROST: Part["color"] = [0.5, 0.56, 0.62];
 export function createBody(
   engine: Engine,
   materials: Materials,
-  levels: readonly (readonly Part[])[],
+  parts: readonly Part[],
   rimes = false,
 ): Body {
-  const all: { c: Character; level: number; rimed: boolean }[] = [];
-  levels.forEach((parts, level) => {
-    for (const { mesh, joints, weights, ...look } of parts) {
-      const skin = engine.addSkin({ mesh, joints, weights, bones: BONES });
-      for (const rimed of rimes ? [false, true] : [false]) {
-        const c = engine.addCharacter(skin, materials(rimed ? frosted(look) : look), all[0]?.c);
-        c.visible = false;
-        all.push({ c, level, rimed });
-      }
+  const all: { c: Character; rimed: boolean }[] = [];
+  const skins: SkinId[] = [];
+  for (const { mesh, joints, weights, ...look } of parts) {
+    const skin = engine.addSkin({ mesh, joints, weights, bones: BONES });
+    skins.push(skin);
+    for (const rimed of rimes ? [false, true] : [false]) {
+      const c = engine.addCharacter(skin, materials(rimed ? frosted(look) : look), all[0]?.c);
+      c.visible = false;
+      all.push({ c, rimed });
     }
-  });
+  }
   return {
     matrices: all[0]!.c.matrices,
-    show(level, rimed, rate) {
+    show(visible, rimed, rate) {
       for (const one of all) {
-        one.c.visible = one.level === level && one.rimed === rimed;
+        one.c.visible = visible && one.rimed === rimed;
         one.c.rate = rate;
       }
+    },
+    remove() {
+      for (const skin of skins) engine.removeSkin(skin);
     },
   };
 }

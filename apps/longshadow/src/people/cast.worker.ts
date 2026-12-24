@@ -5,20 +5,20 @@ import { mouldFigure } from "./figures";
 const scope = self as unknown as {
   addEventListener(
     kind: "message",
-    listener: (e: MessageEvent<{ name: Name; levels: readonly number[] }>) => void,
+    listener: (e: MessageEvent<{ name: Name; level: number; fine: number }>) => void,
   ): void;
   postMessage(message: unknown, transfer: Transferable[]): void;
 };
-scope.addEventListener("message", ({ data: { name, levels } }) => {
-  const built = levels.map((fine) => mouldFigure(figure(name), fine));
-  const buffers = built.flatMap(({ rest, parts }) => [
-    rest.buffer,
-    ...parts.flatMap(({ mesh, joints, weights }) => [
+scope.addEventListener("message", ({ data: { name, level, fine } }) => {
+  const built = mouldFigure(figure(name), fine);
+  const buffers = [
+    built.rest.buffer,
+    ...built.parts.flatMap(({ mesh, joints, weights }) => [
       mesh.vertices.buffer,
       mesh.indices.buffer,
       joints.buffer,
       weights.buffer,
     ]),
-  ]);
-  scope.postMessage({ name, built }, [...new Set(buffers)] as ArrayBuffer[]);
+  ];
+  scope.postMessage({ name, level, built }, [...new Set(buffers)] as ArrayBuffer[]);
 });

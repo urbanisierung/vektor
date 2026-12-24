@@ -191,7 +191,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
             <div className="play-status">
               <Status status="neutral">
                 Single player.
-                {handheld.value && game !== "crashloop" ? "" : " Bring a keyboard."}
+                {handheld.value ? "" : " Bring a keyboard."}
               </Status>
             </div>
           ) : (

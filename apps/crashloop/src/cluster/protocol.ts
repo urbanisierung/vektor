@@ -6,8 +6,11 @@ import type { Deed, Said, Save, StoryView } from "../story/view";
 
 /** `run` and `ask` are numbers the sender makes up; the answer repeats them. */
 export type ToWorker =
-  /** `example`: the authors' pattern instead of the real content. */
-  | { type: "start"; seed?: number; save?: Save; example?: boolean }
+  /**
+   * `example`: the authors' pattern instead of the real content. `later`: kubectl is fetched only when
+   * the player begins to play, for phones: it takes hundreds of megabytes.
+   */
+  | { type: "start"; seed?: number; save?: Save; example?: boolean; later?: boolean }
   /** Something the player did in the story. */
   | { type: "deed"; deed: Deed }
   | { type: "pause"; paused: boolean }

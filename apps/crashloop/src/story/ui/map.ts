@@ -54,6 +54,13 @@ const SHORT: Readonly<Partial<Record<AreaId, string>>> = {
   deadend: "to Legacy",
 };
 
+/** How far to pan a floor `drawn` px wide in a window `view` px wide, so that `x` is in the middle. */
+export function panOf(x: number, viewBox: string, drawn: number, view: number): number {
+  const [left = 0, , width = 1] = viewBox.split(" ").map(Number);
+  const at = ((x - left) / width) * drawn - view / 2;
+  return Math.max(0, Math.min(drawn - view, at));
+}
+
 export interface Label {
   /** Written from bottom to top, for narrow ways. */
   upright: boolean;
@@ -276,6 +283,15 @@ export function createMap(content: Content, out: { close(): void }): FloorMap {
         mark.append(player);
       });
       modal.open(close);
+      // On a phone a floor is wider than the screen: show where one is.
+      const figure = sheets[you]!;
+      const drawing = figure.querySelector("svg")!;
+      figure.scrollLeft = panOf(
+        x,
+        FLOORS[you].box,
+        drawing.getBoundingClientRect().width,
+        figure.clientWidth,
+      );
     },
     close: modal.close,
   };

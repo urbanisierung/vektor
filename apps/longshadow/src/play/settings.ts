@@ -2,7 +2,7 @@ import type { Tier } from "@vektor/engine";
 import { ACTIONS, type Action, type Bindings, type PadBindings, type Settings } from "./api";
 
 const KEY = "longshadow.settings";
-const TIERS: readonly string[] = ["low", "medium", "high", "ultra"];
+const TIERS: readonly string[] = ["phone", "low", "medium", "high", "ultra"];
 
 const DEFAULT_BINDINGS: Readonly<Bindings> = {
   forward: ["KeyW", "ArrowUp"],

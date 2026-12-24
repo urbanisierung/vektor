@@ -558,3 +558,159 @@
     filter: brightness(1.25);
   }
 }
+
+/* Phones: targets for thumbs, 12px at least. */
+#hud.touching .phone .phone-section,
+#hud.touching .phone-row-sub,
+#hud.touching .phone .phone-typing,
+#hud.touching .phone .phone-brand,
+#hud.touching .phone .phone-offer-kicker,
+#hud.touching .phone-status,
+#hud.touching .phone-meta,
+#hud.touching .phone-lcd-count,
+#hud.touching .phone-log-meta,
+#hud.touching .phone-mark,
+#hud.touching .phone-badge,
+#hud.touching .phone .phone-sticker {
+  font-size: 12px;
+}
+#hud.touching .phone code,
+#hud.touching .phone-toasts code,
+#hud.touching .phone-calls code {
+  font-size: max(0.86em, 12px);
+}
+#hud.touching .phone button.phone-row {
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+#hud.touching .phone button.phone-back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+#hud.touching .phone-answers {
+  grid-auto-rows: max-content;
+  gap: 8px;
+  min-height: 60px;
+  overscroll-behavior: contain;
+}
+#hud.touching .phone button.phone-answer {
+  min-height: 44px;
+  align-items: center;
+}
+#hud.touching .phone-answer kbd {
+  display: none;
+}
+#hud.touching .phone-tabs {
+  column-gap: 8px;
+}
+#hud.touching .phone button.phone-tab,
+#hud.touching .phone button.phone-take,
+#hud.touching .phone button.phone-sleep,
+#hud.touching .phone button.phone-ack {
+  min-width: 44px;
+  min-height: 44px;
+}
+#hud.touching .phone button.phone-tab {
+  padding-block: 0;
+}
+/* The messages keep their share, the answers scroll. */
+#hud.touching .phone-chat {
+  min-height: 40cqh;
+}
+@container side (height < 420px) {
+  #hud.touching .phone {
+    padding: 0;
+    border-radius: 14px;
+  }
+  #hud.touching .phone-screen {
+    border-radius: 12px;
+  }
+  #hud.touching .phone-status,
+  #hud.touching .phone .phone-sticker,
+  #hud.touching .phone-screen::after {
+    display: none;
+  }
+  #hud.touching .phone-heading {
+    min-height: 44px;
+    padding-block: 0;
+  }
+  /* ACK in sight without scrolling. */
+  #hud.touching .phone-beeper {
+    margin-top: 6px;
+    padding-block: 4px 8px;
+  }
+  #hud.touching .phone .phone-brand {
+    display: none;
+  }
+  #hud.touching .phone-lcd {
+    min-height: 0;
+    padding-block: 4px;
+  }
+  #hud.touching .phone-beeper-keys {
+    margin-top: 6px;
+  }
+}
+/* Little height but width: the answers stand beside the messages. */
+@container side (height < 420px) and (width >= 600px) {
+  #hud.touching .phone-screen:has(.phone-answers:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40%;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  #hud.touching .phone-screen > :is(.phone-heading, .phone-tabs) {
+    grid-column: 1 / -1;
+  }
+  #hud.touching .phone-screen > .phone-heading {
+    grid-row: 1;
+  }
+  #hud.touching .phone-screen > .phone-view {
+    grid-row: 2;
+    min-height: 0;
+  }
+  #hud.touching .phone-screen > .phone-typing {
+    grid-area: 3 / 1;
+  }
+  #hud.touching .phone-screen > .phone-answers {
+    grid-area: 2 / 2 / 4;
+    align-content: start;
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  #hud.touching .phone-screen > .phone-tabs {
+    grid-row: 4;
+  }
+}
+/* Cards over the world. */
+#hud.touching .phone-toasts {
+  gap: 8px;
+}
+#hud.touching .phone-toasts button.phone-toast {
+  flex: none;
+  min-height: 44px;
+}
+#hud.touching .phone-toast-title {
+  font-size: 12px;
+}
+#hud.touching .phone-toast-text {
+  -webkit-line-clamp: 2;
+}
+#hud.touching .phone-subtitle {
+  max-width: min(40rem, 100%);
+  font-size: 14px;
+}
+#hud.touching .phone-subtitle-who {
+  font-size: 12px;
+}
+@media (height < 420px) {
+  #hud.touching .phone-toasts > :nth-last-child(n + 3) {
+    display: none;
+  }
+  #hud.touching .phone-toasts button.phone-toast {
+    padding-block: 4px;
+  }
+  #hud.touching .phone-toast-text {
+    -webkit-line-clamp: 1;
+  }
+}

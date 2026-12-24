@@ -185,3 +185,40 @@
     animation: none !important;
   }
 }
+
+/* Phones. */
+#hud.touching .result-screen {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#hud.touching .result-scroll {
+  width: min(43rem, 100% - 16px);
+  overscroll-behavior: contain;
+}
+#hud.touching .result-printer {
+  height: 12px;
+  margin-top: 4px;
+}
+#hud.touching .result-paper {
+  padding: 16px 30px 24px;
+}
+#hud.touching .result-paper h1 {
+  font-size: 1.4rem;
+}
+#hud.touching .result-actions label {
+  align-items: center;
+  min-height: 44px;
+}
+#hud.touching .result-actions input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+#hud.touching .result-buttons {
+  gap: 8px;
+  padding: 8px;
+}
+#hud.touching .result-button {
+  min-width: 44px;
+  min-height: 44px;
+}

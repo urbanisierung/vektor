@@ -7,6 +7,7 @@ import { BONES } from "@vektor/people";
 import { type Around, Villager } from "./villager";
 import { STANCES } from "./work";
 
+let skins = 0;
 /** Takes everything and draws nothing. */
 function nowhere(): Engine {
   let id = 0;
@@ -14,7 +15,8 @@ function nowhere(): Engine {
   return {
     addMaterial: count,
     addMesh: count,
-    addSkin: count,
+    addSkin: () => (skins++, id++),
+    removeSkin: () => void skins--,
     addBatch: () => ({ visible: true }),
     addCharacter: (_skin: unknown, _material: unknown, like?: Character) => ({
       visible: true,
@@ -35,7 +37,9 @@ const around = (): Around => ({
 const engine = nowhere();
 const materials = createMaterials(engine);
 const people = NAMES.map((name) => {
-  const who = new Villager(engine, materials, name, [mouldFigure(figure(name), 0.12)], () => 0);
+  const built = mouldFigure(figure(name), 0.12);
+  const who = new Villager(engine, materials, name, built, () => 0);
+  who.dress(0, built);
   who.put(0, 0, 0, 0);
   return who;
 });
@@ -90,4 +94,27 @@ test("everybody works, listens and talks without a jump, within half a milliseco
   }
   console.log("ms a person and frame", spent / frames);
   expect(spent / frames).toBeLessThan(0.5);
+});
+
+test("bodies come and go, and what one does goes on in the next", () => {
+  const built = mouldFigure(figure(NAMES[0]!), 0.12);
+  const before = skins;
+  const who = new Villager(engine, materials, NAMES[0]!, built, () => 0);
+  who.put(0, 0, 0, 0);
+  const a = around();
+  who.update(a, false, 5);
+  who.dress(1, built);
+  who.dress(1, built);
+  const one = skins - before;
+  who.update(a, false, 5);
+  who.dress(0, built);
+  expect([skins - before, who.has(0), who.has(1)]).toEqual([2 * one, true, true]);
+  who.update(a, false, 5);
+  who.undress(0);
+  who.undress(0);
+  who.update(a, false, 5);
+  expect([skins - before, who.has(0), who.has(1)]).toEqual([one, false, true]);
+  who.undress(1);
+  who.update(a, false, 5);
+  expect(skins).toBe(before);
 });

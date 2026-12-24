@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
-import { bendVertex, boneSpheres, skinBounds } from "./skin";
+import { describe, expect, it, vi } from "vite-plus/test";
+import type { BatchDesc, EngineContext, MaterialId } from "../api";
+import type { Scene } from "./scene";
+import { bendVertex, boneSpheres, createSkin, skinBounds } from "./skin";
 
 let seed = 1;
 const random = (min = -1, max = 1): number => {
@@ -60,5 +62,59 @@ describe("bounds", () => {
         expect(away).toBeLessThanOrEqual(sphere[3]!);
       }
     }
+  });
+});
+
+/** A scene that only counts what it holds. */
+function counting() {
+  const held = { meshes: 0, batches: 0, copies: 0, words: 0, transforms: 0 };
+  const scene = {
+    addMesh: () => held.meshes++,
+    removeMesh: () => void held.meshes--,
+    addBatch: (desc: BatchDesc) => (held.batches++, { visible: true, desc }),
+    removeBatch: () => void held.batches--,
+    createTransforms: () => (held.transforms++, { write() {} }),
+    geometry: {
+      allocMesh: (size: number) => ((held.words += size), 0),
+      freeMesh: (_at: number, size: number) => void (held.words -= size),
+      writeWords() {},
+      addSkinnedCopy: () => (held.copies++, { mesh: 0 }),
+      removeSkinnedCopy: () => void held.copies--,
+    },
+  } as unknown as Scene;
+  const gpu = new Proxy({}, { get: () => () => ({}) });
+  const skin = createSkin({ device: gpu, common: "" } as unknown as EngineContext, scene);
+  return { held, skin };
+}
+
+describe("removing a skin", () => {
+  it("takes its characters along and leaves nothing behind", () => {
+    vi.stubGlobal("GPUShaderStage", { COMPUTE: 4 });
+    const { held, skin } = counting();
+    const mesh = { vertices: new Float32Array(24), indices: new Uint32Array([0, 1, 2]) };
+    const dress = () => {
+      const ids = [0, 1].map(() =>
+        skin.addSkin({
+          mesh,
+          joints: new Uint8Array(12),
+          weights: new Uint8Array(12).fill(64),
+          bones: 2,
+        }),
+      );
+      const first = skin.addCharacter(ids[0]!, 0 as MaterialId);
+      skin.addCharacter(ids[0]!, 1 as MaterialId, first);
+      skin.addCharacter(ids[1]!, 0 as MaterialId, first);
+      return { ids, first };
+    };
+    const one = dress();
+    const full = { ...held };
+    for (const id of one.ids) skin.removeSkin(id);
+    expect(held).toEqual({ meshes: 0, batches: 0, copies: 0, words: 0, transforms: 1 });
+    expect(() => skin.addCharacter(one.ids[0]!, 0 as MaterialId)).toThrow("unknown skin");
+    expect(() => skin.removeSkin(one.ids[0]!)).toThrow("unknown skin");
+    // The next one takes the same transforms.
+    dress();
+    expect(held).toEqual(full);
+    vi.unstubAllGlobals();
   });
 });
