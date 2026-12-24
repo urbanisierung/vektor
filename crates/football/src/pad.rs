@@ -162,6 +162,8 @@ pub fn choose(world: &mut World) {
                 // Their own pass has left: on to the one who gets it.
                 let passed = world.kicked == 0 && usize::from(world.last) == me && pad.target < 22;
                 if passed && !taken(usize::from(pad.target)) {
+                    let ours = &mut world.minds.teams[team];
+                    (ours.mate, ours.from) = (pad.target, me as u8);
                     Some(usize::from(pad.target))
                 } else {
                     let asked = pad.pressed(button::SWITCH);

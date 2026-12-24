@@ -18,8 +18,8 @@ const DONE: u8 = 2;
 const MOST: u8 = 16;
 
 pub fn begin(world: &mut World, setup: &Setup) {
-    subs::hurry(world);
     referee::dead_ball(world);
+    subs::hurry(world);
     world.enter(Phase::Shootout);
     (world.referee.kicks, world.referee.scored) = ([0; 2], [0; 2]);
     world.spot = Vec3::new(HALF_LENGTH - SPOT, 0.0, 0.0);

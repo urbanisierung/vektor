@@ -118,6 +118,8 @@ impl World {
 
     /// Both teams stand in their halves already.
     pub fn kick_off(&mut self, setup: &Setup, team: usize) {
+        // A card that waits is shown first: whoever is sent off does not come back.
+        referee::dead_ball(self);
         subs::at_the_break(self);
         self.restart(setup, Phase::KickOff, team, Vec3::ZERO);
         self.ball = Ball::at(Vec3::Y * RADIUS);
@@ -151,7 +153,10 @@ impl World {
         let limit = self.half_ticks + u32::from(self.referee.added) * self.minute();
         let team = usize::from(self.owner.unwrap_or(self.last)) / 11;
         let attack = self.ball.pos.x * self.attacks(team) > HALF_LENGTH - DANGER;
-        self.clock >= limit + self.minute() || (self.clock >= limit && !attack)
+        // A penalty or a shot on its way is waited for.
+        let shot = self.referee.shoots() || self.players[usize::from(self.last)].act == Act::Shoot;
+        let most = limit + self.minute() * if shot { 2 } else { 1 };
+        self.clock >= most || (self.clock >= limit && !attack && !shot)
     }
 
     fn end_half(&mut self, setup: &Setup) {
@@ -182,6 +187,8 @@ impl World {
         // Straight from an indirect free kick it does not count.
         if inside && !self.referee.indirect {
             self.goal(attackers);
+        } else if (over || ball.z.abs() > HALF_WIDTH + RADIUS) && referee::cut_short(self, setup) {
+            // The foul is given after all.
         } else if self.time_up() {
             self.end_half(setup);
         } else if over {
