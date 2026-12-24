@@ -1,6 +1,14 @@
 /** Title, pause, how to play and settings. Works with the mouse, the keyboard or a gamepad alone. */
 import type { Tier } from "@vektor/engine";
-import { type Session, type Sim, Status } from "@vektor/shell";
+import {
+  isPhone,
+  type PadPrefs,
+  padPrefs,
+  type Session,
+  setPadPrefs,
+  type Sim,
+  Status,
+} from "@vektor/shell";
 import { deadzone, Pad } from "./controls";
 import {
   type Action,
@@ -52,7 +60,7 @@ const choice = (name: string, label: string, options: readonly (readonly [string
     .map(([value, text]) => `<button type="button" value="${value}">${text}</button>`)
     .join("")}</div></div>`;
 
-const TEMPLATE = `
+const template = (phone: boolean): string => `
 <div class="card">
   <section data-screen="title">
     <p class="kicker">The museum, after midnight</p>
@@ -97,17 +105,19 @@ const TEMPLATE = `
           <li>Cloak hides you for 3 seconds, then recharges for 12.</li>
           <li>Air vents are too small for rovers.</li>
         </ul>
-        <p class="keys" data-keys="drone"></p>
+        <p class="keys kb" data-keys="drone"></p>
+        <p class="keys tc">Left thumb flies, drag to look. Up, Down and Cloak under the right thumb; View, Map and Pause at the top.</p>
       </div>
       <div class="guards">
         <h3>Security</h3>
         <ul>
-          <li>Switch between 8 ceiling turrets and 2 rovers: keys 1 to 0, the wheel or the floor plan.</li>
-          <li>Shoot the drones down with the laser. The EMP stuns them. The right mouse button zooms.</li>
+          <li>Switch between 8 ceiling turrets and 2 rovers: <span class="kb">keys 1 to 0, the wheel</span><span class="tc">Prev, Next</span> or the floor plan.</li>
+          <li>Shoot the drones down with the laser. The EMP stuns them.<span class="kb"> The right mouse button zooms.</span></li>
           <li>Terminals ping the floor plan when a drone starts or finishes.</li>
           <li>An alarm locks the doors.</li>
         </ul>
-        <p class="keys" data-keys="security"></p>
+        <p class="keys kb" data-keys="security"></p>
+        <p class="keys tc">Drag to aim, hold Fire, EMP when charged. Prev, Next and Map switch cameras; a rover drives with the left thumb.</p>
       </div>
     </div>
     <button type="button" class="leave primary">Back</button>
@@ -123,16 +133,30 @@ const TEMPLATE = `
     ])}
     ${choice("tier", "Quality", [
       ["", "Auto"],
+      ...(phone ? [["phone", "Phone"] as const] : []),
       ["low", "Low"],
       ["medium", "Medium"],
       ["high", "High"],
       ["ultra", "Ultra"],
     ])}
     <button type="button" class="apply" hidden>Apply quality and reload</button>
+    <div class="padrows" hidden>
+      ${choice("padsize", "Controls size", [
+        ["small", "Small"],
+        ["medium", "Medium"],
+        ["large", "Large"],
+      ])}
+      ${choice("padhand", "Buttons on", [
+        ["right", "Right"],
+        ["left", "Left"],
+      ])}
+    </div>
+    <div class="kb">
     <h3>Keys</h3>
     <ul class="bindings"></ul>
     <button type="button" class="defaults">Restore default keys</button>
     <p class="hint">Gamepad: left stick moves, right stick looks, RT and LT climb and sink (RT fires for security), A cloak or EMP, bumpers switch cameras, Y onboard view, View floor plan, Start pause.</p>
+    </div>
     <button type="button" class="leave primary">Back</button>
   </section>
 </div>`;
@@ -150,7 +174,8 @@ export function createMenu(
   el.className = "menu";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Drone Heist menu");
-  el.innerHTML = TEMPLATE;
+  const phone = isPhone();
+  el.innerHTML = template(phone);
   root.append(el);
   const q = <T extends HTMLElement = HTMLElement>(s: string): T => el.querySelector<T>(s)!;
   const all = <T extends HTMLElement = HTMLElement>(s: string): T[] => [
@@ -201,6 +226,8 @@ export function createMenu(
     screen = next;
     capturing = null;
     showKeys();
+    el.classList.toggle("touch", ui.touch);
+    q(".padrows").hidden = !(ui.touch || phone);
     for (const s of all("section")) s.hidden = s.dataset["screen"] !== next;
     el.dataset["screen"] = next;
     q(".card").scrollTop = 0;
@@ -260,6 +287,9 @@ export function createMenu(
     chosenTier = v;
     apply.hidden = v === (settings.tier ?? "");
   });
+  const controls = padPrefs();
+  bindChoice("padsize", controls.size, (v) => setPadPrefs({ size: v as PadPrefs["size"] }));
+  bindChoice("padhand", controls.hand, (v) => setPadPrefs({ hand: v as PadPrefs["hand"] }));
   apply.addEventListener("click", () => {
     settings.tier = (chosenTier || null) as Tier | null;
     save();

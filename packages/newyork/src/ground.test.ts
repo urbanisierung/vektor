@@ -720,9 +720,11 @@ describe("real tiles", () => {
       let g = buildGround(read, column, row, true);
       let ms = Infinity;
       for (let i = 0; i < 5; i++) {
-        const start = performance.now();
+        // Time on the processor, not on the clock: other tests run beside this one and take their share.
+        const start = process.cpuUsage();
         g = buildGround(read, column, row, true);
-        ms = Math.min(ms, performance.now() - start);
+        const { user, system } = process.cpuUsage(start);
+        ms = Math.min(ms, (user + system) / 1000);
       }
       const sizes = {
         triangles: g.areas.length / 4,

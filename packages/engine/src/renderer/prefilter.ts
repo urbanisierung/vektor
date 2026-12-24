@@ -49,6 +49,7 @@ export function createPrefilter(ctx: EngineContext, size: number) {
   const specularLayout = device.createBindGroupLayout({
     label: "filter specular",
     entries: [
+      { binding: 0, visibility: compute, texture: { viewDimension: "2d-array" } },
       { binding: 1, visibility: compute, storageTexture: stored },
       { binding: 2, visibility: compute, texture: { viewDimension: "cube" } },
       { binding: 3, visibility: compute, sampler: {} },
@@ -111,6 +112,7 @@ export function createPrefilter(ctx: EngineContext, size: number) {
       return {
         specular: roughness.map((buffer, level) =>
           group(specularLayout, [
+            [0, mipFaces(cube, base)],
             [1, mipFaces(maps, level, layer)],
             [2, source],
             [3, sampler],

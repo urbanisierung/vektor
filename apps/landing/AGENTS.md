@@ -1,13 +1,13 @@
 # Landing page: the Vektor site
 
-Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the seven
-games; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/hudson/` and `/football/` are their pages (`layouts/GamePage.astro`, colours per
+Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the eight
+games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/hudson/`, `/gallery/`, `/football/` and `/wayleave/` are their pages (`layouts/GamePage.astro`, colours per
 `data-mood` in `styles/page.css`; `tag` is light). The pages are static HTML; the only
 hydrated island is `Play` (`src/components/play.tsx`). `pnpm build` writes everything a static host
 needs to `dist/`, the game included.
 
-- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `hudson` and `football`, copied to
-  `public/{,tag/,heist/,longshadow/,crashloop/,hudson/,football/}play/`
+- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `hudson`, `gallery`, `football` and `wayleave`, copied to
+  `public/{,tag/,heist/,longshadow/,crashloop/,hudson/,gallery/,football/,wayleave/}play/`
   by `scripts/game.mjs`. A page
   loads one into an iframe when somebody presses a play button and removes it when they leave. Links
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
@@ -37,7 +37,8 @@ needs to `dist/`, the game included.
   `crashloop-*` come from `apps/crashloop/src/building/views.ts` (`tier=high&settle=8`, 1280x720, eight minutes each without a graphics card: hero `lobbyin`, desk `mydesk`, `kitchen`, nodes `nodesaisle`, `grandma`, `orbit`, `noc`,
   vault `vaultinside`; `terminal` is a picture of the game's `play` script); replace under the same names.
 - `football-*` come from `apps/football` `shot` (`tier=high&ticks=700&settle=3&seed=3`: hero `above`, pitch `middle`, corner `corner`, all `hour=18&hud=0`; night `own&hour=21&sky=rain`).
-- A game with `soloOnly` in `GAMES` (CrashLoopBackOff, Longshadow, Hudson, Floodlight) gets no online button and no server probe.
+- `gallery-*` come from `apps/gallery` (`pnpm --filter @vektor/gallery shot`): hero `shot=hall`, `long`, `gold`, `valley`.
+- A game with `soloOnly` in `GAMES` (all but Deck 9, Parkour Tag and Drone Heist) gets no online button and no server probe.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in
   `packages/hosting`.
 - oxlint and oxfmt skip `.astro` files; review them by hand.

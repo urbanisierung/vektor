@@ -22,7 +22,7 @@ import {
   SEATS,
   TURRETS,
 } from "@vektor/heist-wasm";
-import { Cue, CUE_STRIDE, type Sim, Status } from "@vektor/shell";
+import { Cue, CUE_STRIDE, resumeSound, type Sim, Status } from "@vektor/shell";
 import {
   ductImpulse,
   fanLoop,
@@ -136,7 +136,10 @@ export function createSound(engine: Engine, sim: Sim) {
   let aimZ = 0;
 
   const start = (): void => {
-    graph ??= build(new AudioContext());
+    if (!graph) {
+      graph = build(new AudioContext());
+      resumeSound(graph.ctx);
+    }
     if (graph.ctx.state === "suspended") void graph.ctx.resume().catch(ignore);
   };
   for (const type of GESTURES) addEventListener(type, start);

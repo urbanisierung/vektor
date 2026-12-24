@@ -104,6 +104,13 @@ export function winnersLine(winners: number, me: number, name: (seat: number) =>
   return `${all.slice(0, -1).join(", ")} and ${all.at(-1)} win`;
 }
 
+/** Height the stick and the buttons take from the bottom corners of a touch screen. */
+const THUMBS = 194;
+
+/** Where an arrow at (x, y) may stand without a thumb over it: its `y`. */
+export const clearOfThumbs = (x: number, y: number, width: number, height: number): number =>
+  x > width * 0.3 && x < width * 0.7 ? y : Math.min(y, height - THUMBS);
+
 /** World points to screen pixels, clamped to the edges. Allocates nothing after creation. */
 export function createProjector() {
   /** Eye, then the right, up and forward axes. */

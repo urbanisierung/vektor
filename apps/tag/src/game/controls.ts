@@ -1,10 +1,23 @@
 /** Keyboard, mouse buttons, gamepad and touch, mapped to the sim's controls. */
 import { createDevices, type Devices } from "@vektor/engine";
-import type { Controls, Look } from "@vektor/shell";
+import { type Controls, createPad, type Look, type Pad as TouchPad } from "@vektor/shell";
 import { Button } from "@vektor/tag-wasm";
 import { ui } from "../ui";
 import type { Settings } from "./settings";
-import { touch } from "./touch";
+
+/** The controls on a touch screen. */
+export const createTouchPad = (root: HTMLElement, pause: () => void): TouchPad =>
+  createPad(root, {
+    stick: "Move",
+    look: "Look",
+    // The buttons turn the view too, so the thumb that holds jump still aims.
+    holds: [
+      { name: "jump", label: "Jump", bit: Button.jump },
+      { name: "crouch", label: "Crouch", bit: Button.crouch },
+      { name: "lunge", label: "Lunge", bit: Button.lunge },
+    ],
+    taps: [{ name: "pause", label: "Pause", run: pause }],
+  });
 
 /** Standard-layout gamepad button indices. */
 export const Pad = {
@@ -44,7 +57,18 @@ function held(keys: ReadonlySet<string>, mouse: number, codes: readonly string[]
   return false;
 }
 
-export function createControls(settings: Settings, look: Look, devices: Devices = createDevices()) {
+export function createControls(
+  settings: Settings,
+  look: Look,
+  devices: Devices = createDevices(),
+  touch: Pick<TouchPad, "x" | "y" | "buttons" | "lookX" | "lookY"> = {
+    x: 0,
+    y: 0,
+    buttons: 0,
+    lookX: 0,
+    lookY: 0,
+  },
+) {
   let pad: Gamepad | null = null;
   /** The button that closed the menu is still down. */
   let stale = false;

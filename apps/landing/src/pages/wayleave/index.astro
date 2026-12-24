@@ -1,16 +1,9 @@
 ---
 import "@cascivo/themes/dark.css";
-import { Picture } from "astro:assets";
-import { Kbd } from "@cascivo/react";
 import Deck from "../../components/Deck.astro";
-import { type Question, Questions } from "../../components/questions";
-import { root } from "../../lib/game";
-import Page from "../../layouts/Page.astro";
-import { full } from "../../lib/pictures";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
 import hero from "../../stills/wayleave-hero.webp";
-
-// Until Wayleave is in the shared list of games (lib/game.ts), this page stands on the plain layout.
-const play = `${root(import.meta.env.BASE_URL)}wayleave/play/`;
 
 const controls: [string, string[], string][] = [
   ["Use the tool in hand", ["Left click"], "Tap, or drag one finger"],
@@ -35,30 +28,21 @@ const questions: Question[] = [
 ];
 ---
 
-<Page
+<GamePage
+  game="wayleave"
   title="Wayleave: a city builder in your browser"
   description="Draw roads, paint zones, serve your people and watch a city grow. Ten scenarios with a story, and free play on fifteen lands."
-  color="#0e1618"
-  mood="vektor"
+  color="#0b1315"
+  hero={{ src: hero, alt: "WAYALT" }}
+  name={["", "Wayleave"]}
+  lead="Draw a road, paint a zone beside it, and watch who moves in. A city builder for one player."
+  level={2}
+  controls={[{ rows: controls }]}
+  other="Touch"
+  controlsNote="On a phone, hold it sideways. Every tool shows its price and its effect before you let go."
+  questionsTitle="Before you found it"
+  questions={questions}
 >
-  <main>
-    <header class="hero">
-      <Picture
-        src={hero}
-        alt="A young town of low houses along new streets on open green land, under a sky with clouds"
-        {...full}
-        loading="eager"
-        fetchpriority="high"
-        class="hero-still"
-      />
-      <div class="hero-text">
-        <h1>Wayleave</h1>
-        <p class="lead">
-          Draw a road, paint a zone beside it, and watch who moves in. A city builder for one player.
-        </p>
-        <p><a href={play}>Play Wayleave</a></p>
-      </div>
-    </header>
 
     <Deck level={4} id="city" title="Your city">
       <div class="copy">
@@ -79,41 +63,8 @@ const questions: Question[] = [
       </div>
     </Deck>
 
-    <Deck level={2} id="controls" title="Controls">
-      <div class="table-wrap">
-        <table class="controls">
-          <thead>
-            <tr>
-              <th scope="col">Action</th>
-              <th scope="col">Keyboard and mouse</th>
-              <th scope="col">Touch</th>
-            </tr>
-          </thead>
-          <tbody>
-            {
-              controls.map(([action, keys, touch]) => (
-                <tr>
-                  <th scope="row">{action}</th>
-                  <td>
-                    {keys.map((key) => (
-                      <Kbd>{key}</Kbd>
-                    ))}
-                  </td>
-                  <td>{touch}</td>
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
-      </div>
-    </Deck>
-
-    <Deck level={1} id="questions" title="Before you found it">
-      <Questions items={questions} />
-    </Deck>
-  </main>
   <Fragment slot="footer">
     Wayleave runs on Vektor, a WebGPU engine. Every surface, model and sound in the game is generated
     by code when it loads.
   </Fragment>
-</Page>
+</GamePage>

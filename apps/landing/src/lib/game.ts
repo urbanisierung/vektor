@@ -40,6 +40,22 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  wayleave: {
+    name: "Wayleave",
+    dir: "wayleave",
+    path: "wayleave/",
+    page: "wayleave/",
+    socket: "",
+    soloOnly: true,
+  },
+  gallery: {
+    name: "After Hours",
+    dir: "gallery",
+    path: "gallery/",
+    page: "gallery/",
+    socket: "",
+    soloOnly: true,
+  },
 };
 
 export type Game = keyof typeof GAMES;

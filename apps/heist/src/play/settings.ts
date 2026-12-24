@@ -60,7 +60,7 @@ export const DEFAULT_BINDINGS: Readonly<Bindings> = {
 };
 
 const KEY = "heist.settings";
-const TIERS: readonly string[] = ["low", "medium", "high", "ultra"];
+const TIERS: readonly string[] = ["phone", "low", "medium", "high", "ultra"];
 const SIDES: readonly string[] = ["any", "drone", "security"];
 
 export function defaultSettings(): Settings {

@@ -18,7 +18,13 @@
   inset: 0;
   overflow: hidden;
 }
+.touchpad {
+  --pad-ink: var(--ink);
+  --pad-plate: rgb(7 10 15 / 66%);
+  --pad-down: rgb(111 211 255 / 55%);
+}
 .touchpad:is([data-kind="turret"], [data-kind="rover"]) {
+  --pad-down: rgb(255 181 71 / 60%);
   --accent: var(--guard);
 }
 .hud[data-role="security"] {
@@ -893,124 +899,9 @@
   }
 }
 
-/* Touch pad */
-.touchpad {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding: 16px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom));
-  user-select: none;
-  touch-action: none;
-}
-.touchpad .stick {
-  width: 156px;
-  height: 156px;
-  display: grid;
-  place-items: center;
-  pointer-events: auto;
-  touch-action: none;
-}
-.touchpad .stick i {
-  width: 112px;
-  height: 112px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgb(238 243 248 / 45%);
-  border-radius: 50%;
-  background: rgb(7 10 15 / 40%);
-}
-.touchpad .stick b {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: rgb(238 243 248 / 75%);
-}
-.touchpad .keys {
-  display: grid;
-  grid-template-columns: repeat(3, 62px);
-  grid-auto-rows: 52px;
-  gap: 8px;
-  grid-template-areas:
-    "view . map"
-    ". special up"
-    ". . down";
-  margin-left: auto;
-}
-.touchpad button {
-  font: 600 13px system-ui;
-  color: #eef3f8;
-  background: rgb(7 10 15 / 72%);
-  border: 1px solid rgb(176 200 224 / 30%);
-  border-radius: 8px;
-  pointer-events: auto;
-  touch-action: none;
-}
-.touchpad button.on {
-  background: var(--accent);
-  color: #06090d;
-}
-.touchpad button[data-hold] {
+/* The pads are the kit's; here only what the display does while they are up. */
+.pad-hold {
   border-color: var(--accent);
-}
-.touchpad :is(.previous, .next, .fire) {
-  display: none;
-}
-.touchpad .view {
-  grid-area: view;
-}
-.touchpad .map {
-  grid-area: map;
-}
-.touchpad .up {
-  grid-area: up;
-}
-.touchpad .down {
-  grid-area: down;
-}
-.touchpad .special {
-  grid-area: special;
-}
-.touchpad:is([data-kind="turret"], [data-kind="rover"]) .keys {
-  grid-template-areas:
-    "previous map next"
-    ". special fire";
-  grid-auto-rows: 58px;
-}
-.touchpad:is([data-kind="turret"], [data-kind="rover"]) :is(.previous, .next, .fire) {
-  display: block;
-}
-.touchpad:is([data-kind="turret"], [data-kind="rover"]) :is(.view, .up, .down) {
-  display: none;
-}
-.touchpad .previous {
-  grid-area: previous;
-}
-.touchpad .next {
-  grid-area: next;
-}
-.touchpad .fire {
-  grid-area: fire;
-}
-.touchpad[data-kind="turret"] .stick {
-  visibility: hidden;
-}
-
-/* With fingers on the glass, the bottom belongs to the pad. */
-.touching .hud .pausebutton {
-  display: block;
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  right: 12px;
-  width: 40px;
-  height: 40px;
-  pointer-events: auto;
-  font: 700 13px system-ui;
-  color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
 }
 .touching .hud .team {
   top: 64px;
@@ -1018,9 +909,13 @@
 .touching .hud .self {
   bottom: 204px;
 }
-.touching .hud .tag,
 .touching .hud .nodes {
-  bottom: 168px;
+  display: none;
+}
+.touching .hud .tag {
+  left: 50%;
+  translate: -50% 0;
+  bottom: 204px;
 }
 .touching .hud .plan:not(.full) {
   bottom: 212px;
@@ -1029,9 +924,34 @@
 .touching .hud[data-role="security"] .hint {
   bottom: 256px;
 }
+.touching .hud :is(.alarm, .charge, .team h2, .self span, .tag b, .mark span),
+.touching .hud .terminals li span,
+.touching .hud .gauge span,
+.touching .hud .plan figcaption,
+.touching .hud .results :is(.kicker, th) {
+  font-size: 12px;
+}
+.touching .hud .charge {
+  grid-template-columns: 52px 56px 72px;
+}
+.touching .hud .results {
+  pointer-events: auto;
+}
+.touching .hud .plan.full {
+  overflow: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.touching .hud .plan.full .head button {
+  min-width: 72px;
+  min-height: 44px;
+}
+.touching .hud .plan.full .hit {
+  r: 2.4px;
+}
 
 /* Phones held upright, and other narrow windows */
-@media (max-width: 700px) {
+@media (max-width: 700px) and (orientation: portrait) {
   .hud {
     --edge: 10px;
   }
@@ -1179,32 +1099,72 @@
   .hud .plan:not(.full) {
     width: 150px;
   }
+  .touching .hud {
+    --edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
   .touching .hud .plan:not(.full) {
-    top: 8px;
+    top: calc(max(8px, env(safe-area-inset-top)) + 56px);
     bottom: auto;
-    right: 62px;
+    right: max(8px, env(safe-area-inset-right));
     width: 132px;
+  }
+  .touching .hud .plan:not(.full) figcaption {
+    letter-spacing: 0.04em;
   }
   .touching .hud .hint,
   .touching .hud[data-role="security"] .hint {
-    top: 124px;
+    top: calc(max(8px, env(safe-area-inset-top)) + 76px);
     bottom: auto;
     max-width: 360px;
+    padding-block: 4px;
+    font-size: 13px;
+  }
+  .touching .hud .plan.full {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .touching .hud .plan.full svg {
+    max-height: calc(100vh - 140px);
+  }
+  .touching .hud .plan.full figure {
+    padding: 8px;
+  }
+  .touching .hud .self,
+  .touching .hud .tag {
+    bottom: max(10px, env(safe-area-inset-bottom));
   }
   .touching .hud .self {
-    bottom: 12px;
-    left: 180px;
+    left: 50%;
+    translate: -50% 0;
     width: 230px;
+    box-sizing: border-box;
+    gap: 4px;
+    padding: 8px 12px;
+  }
+  .touching .hud .tag {
+    padding: 4px 14px;
+    text-align: center;
+  }
+  .touching .hud .tag .code {
+    display: none;
   }
   .touching .hud .team {
     display: none;
   }
-  .touching .hud .nodes,
-  .touching .hud .tag {
-    bottom: 12px;
+  .hud .results {
+    padding: 10px 20px;
   }
-  .touching .hud .tag {
-    display: none;
+  .hud .results h2 {
+    font-size: 26px;
+    margin: 0;
+  }
+  .hud .results table {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  .hud .results th,
+  .hud .results td {
+    padding: 2px 4px;
   }
 }
 

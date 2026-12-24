@@ -1,5 +1,12 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
-import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
+import {
+  connect,
+  createEngine,
+  type Engine,
+  type EngineOptions,
+  type Quality,
+  type Tier,
+} from "@vektor/engine";
 import { loadsLess, onGpuLost, sayLess } from "./comeback";
 import { isPhone, readyPhone } from "./phone";
 import { createResolution, displayInterval } from "./resolution";
@@ -87,6 +94,7 @@ export interface GameOptions {
   tier(): Tier | null;
   /** What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. */
   phone?: Partial<Quality>;
+  picturePages?: EngineOptions["picturePages"];
   /** `still`: no menu, no sound. */
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
   /** For stills: the match to show, from the page's query. Default: no bots. */
@@ -197,6 +205,7 @@ async function start(setup: GameSetup): Promise<void> {
       canvas,
       quality: qualityFrom(params, setup),
       onLost: onGpuLost(() => parts?.save?.()),
+      ...(setup.picturePages && { picturePages: setup.picturePages }),
     }),
     simOf(setup),
   ]);

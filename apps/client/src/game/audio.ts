@@ -1,4 +1,5 @@
 /** All sound, synthesised with Web Audio. Silent and unbuilt until the first user gesture. */
+import { resumeSound } from "@vektor/shell";
 import type { Camera } from "@vektor/engine";
 import {
   Ev,
@@ -285,6 +286,7 @@ function listen(ctx: AudioContext, camera: Camera): void {
 
 export function createAudio(volume: number, target: Window = window) {
   let graph: Graph | null = null;
+  let quiet: (() => void) | undefined;
   let level = volume;
   let honking = false;
   const page = target.document;
@@ -299,6 +301,8 @@ export function createAudio(volume: number, target: Window = window) {
     if (!graph) {
       const { AudioContext } = target as Window & typeof globalThis;
       graph = build(new AudioContext(), level);
+      // iOS "interrupts" the sound for calls and the like.
+      quiet = resumeSound(graph.shared.ctx, target);
       sync();
     } else if (graph.shared.ctx.state !== "running") sync();
   };
@@ -360,6 +364,7 @@ export function createAudio(volume: number, target: Window = window) {
     destroy(): void {
       for (const type of GESTURES) target.removeEventListener(type, gesture, { capture: true });
       page.removeEventListener("visibilitychange", sync);
+      quiet?.();
       void graph?.shared.ctx.close().catch(ignore);
       graph = null;
     },

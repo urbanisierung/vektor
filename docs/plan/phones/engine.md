@@ -28,6 +28,9 @@ Emulated only (`phone.mjs`, software GPU): nothing here ran on a real iPhone.
 | Longshadow       | 409/537, drew nothing | 334/340 | geometry 90, ground map 22, surface textures 23, impostors 21, land shade 17                                   |
 | Hudson           | 475/479               | 426/430 | street pages 48, surface textures 40, geometry 37, city shade, street tiles, city words 34 each, ground map 22 |
 
+After Hours (the gallery, merged later): 540 MB before its own cuts, 260 after, 282 at the peak: pictures 67, geometry 32, normals of surfaces 8, colours 8. Half of its
+surfaces and leaves, three pages of pictures: near the largest canvases one tile may stay at half size.
+
 The sharper picture of this tier (scale 0.75, softer shadows) is 12 to 22 MB of "after". What is left over 250 is content: `outdoor/city*`, `streets`, `suncity` and landmarks to Hudson's thread, `terrain`, `sunland`,
 `impostor` and geometry to Longshadow's. Both can set `phone: { shadowSize: 512 }`.
 
