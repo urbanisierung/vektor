@@ -24,7 +24,7 @@ class Node {
   hidden = false;
   dataset: Record<string, string> = {};
   style: Record<string, string> = {};
-  classList = { toggle: () => false };
+  classList = { contains: () => false, toggle: () => false };
   ownerDocument = { createElement: () => new Node() };
   querySelector(s: string): Node {
     if (!this.found.has(s)) this.found.set(s, new Node());

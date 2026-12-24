@@ -460,10 +460,9 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session) {
         mark.node.show(show);
         if (!show) continue;
         mark.flag("off", off);
-        const py =
-          off && root.classList.contains("touching")
-            ? clearOfThumbs(projector.x, projector.y, w, h)
-            : projector.y;
+        const py = root.classList.contains("touching")
+          ? clearOfThumbs(projector.x, projector.y, w, h)
+          : projector.y;
         mark.flag("it", (hunters & (1 << i)) !== 0);
         mark.flag("target", i === target);
         mark.flag("left", off && projector.x < w * 0.2);
