@@ -96,6 +96,9 @@ export class Kick {
   /** Touches without a swing, per foot. */
   private readonly touch = [touch(), touch()] as const;
   private wished = 0;
+  /** The foot at the contact, against the body. */
+  private cx = 0;
+  private cz = 0;
   private last = 1;
 
   constructor(private readonly me: Mover) {}
@@ -106,6 +109,12 @@ export class Kick {
   }
   guides(i: number): boolean {
     return this.touch[i]!.w > 0.3 && this.last === i && this.me.meetIn > -0.02;
+  }
+
+  /** How much the body goes along so that foot i gets where it must be, 0..1: around the contact only. */
+  pull(i: number): number {
+    if (this.on) return i === this.i ? window(this.me.meetIn, -0.14, 0, 0.02, 0.16) : 0;
+    return this.last === i ? this.touch[i]!.w : 0;
   }
 
   begin(px: number, pz: number, yaw: number, _last: number): void {
@@ -256,8 +265,12 @@ export class Kick {
     }
 
     contact(this.how, me.meetAt, this.dx, this.dz, ks, k, C);
-    const cx = C[0]! - me.x;
-    const cz = C[2]! - me.z;
+    if (t - me.dt < whole) {
+      this.cx = C[0]! - me.x;
+      this.cz = C[2]! - me.z;
+    }
+    // Once it has met the ball it goes along with the body.
+    const { cx, cz } = this;
     const { from } = this;
     // A short time leaves less room to swing back.
     const room = clamp((span0 - 0.03) / 0.18, 0.2, 1.1) * mix(0.72, 1.1, this.hard);

@@ -107,6 +107,8 @@ export class Gait {
   private vz = 0;
   private pushX = 0;
   private pushZ = 0;
+  private leadX = 0;
+  private leadZ = 0;
 
   constructor(
     private readonly k: number,
@@ -123,6 +125,7 @@ export class Gait {
     this.slip = wrapTurn(this.slip - by);
     this.phase = phase - Math.floor(phase);
   }
+
   land(speed: number): void {
     this.dropSpeed -= speed * 0.3;
   }
@@ -137,14 +140,18 @@ export class Gait {
     const narrow = mix(mix(this.wide, 0.12, 0.5), 0.05, run * line);
     const x = side * mix(narrow, 0.24, guard) * k;
     const z = moving ? 0 : side * this.stagger;
-    // It stands as long before the body as behind it; less far ahead when they push off, further when they brake.
-    const half = moving
-      ? (0.5 * standsAt(this.speed) * this.stride()) / Math.max(this.speed, 0.3)
-      : 0;
-    const lean = moving ? 0.021 : 0.012;
-    home[0] = c * x + s * z + this.vx * half * 0.92 - this.pushX * lean;
-    home[1] = -s * x + c * z + this.vz * half * 0.92 - this.pushZ * lean;
+    home[0] = c * x + s * z + this.leadX;
+    home[1] = -s * x + c * z + this.leadZ;
     home[2] = this.yaw + this.hips - side * mix(0.17, 0.05, run) * (1 - 0.4 * guard);
+  }
+
+  /** How far ahead of the body feet come down; speed may jump, this must not. */
+  private reachOut(much: number): void {
+    // It stands as long before the body as behind it; less far ahead when they push off, further when they brake.
+    const half = this.moving ? (0.46 * standsAt(this.speed) * this.stride()) / Math.max(this.speed, 0.3) : 0;
+    const lean = this.moving ? 0.021 : 0.012;
+    this.leadX += (this.vx * half - this.pushX * lean - this.leadX) * much;
+    this.leadZ += (this.vz * half - this.pushZ * lean - this.leadZ) * much;
   }
 
   stride(): number {
@@ -161,7 +168,11 @@ export class Gait {
     this.frozen = false;
     this.speed = Math.hypot(vx, vz);
     this.moving = this.speed > 0.35;
+    this.ahead = -(vx * Math.sin(yaw) + vz * Math.cos(yaw));
+    this.aside = vx * Math.cos(yaw) - vz * Math.sin(yaw);
     this.run = ramp(1.9, 3.2, this.speed);
+    this.sprint = ramp(5, 8.5, this.speed);
+    this.reachOut(1);
     const stands = standsAt(this.speed);
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i]!;
@@ -249,12 +260,15 @@ export class Gait {
     this.vx = vx;
     this.vz = vz;
     const v = (this.speed = Math.hypot(vx, vz));
-    this.run = ramp(1.9, 3.2, v);
-    this.sprint = ramp(5, 8.5, v);
+    // Speed may jump, when somebody is stopped; the way they run must not.
+    const ease = 1 - Math.exp(-15 * dt);
+    this.run += (ramp(1.9, 3.2, v) - this.run) * ease;
+    this.sprint += (ramp(5, 8.5, v) - this.sprint) * ease;
     const s = Math.sin(yaw);
     const c = Math.cos(yaw);
-    this.ahead = -(vx * s + vz * c);
-    this.aside = vx * c - vz * s;
+    const turn = 1 - Math.exp(-20 * dt);
+    this.ahead += (-(vx * s + vz * c) - this.ahead) * turn;
+    this.aside += (vx * c - vz * s - this.aside) * turn;
     const soft = 1 - Math.exp(-11 * dt);
     this.pushX += (pushX - this.pushX) * soft;
     this.pushZ += (pushZ - this.pushZ) * soft;
@@ -281,6 +295,7 @@ export class Gait {
       const first = a.is !== Is.stands ? 0 : b.is !== Is.stands ? 1 : behind(a) < behind(b) ? 0 : 1;
       this.jump(stands - (first === 0 ? 0 : 0.5));
     }
+    this.reachOut(1 - Math.exp(-16 * dt));
     if (this.moving && !this.frozen) this.phase += beat * dt;
     this.phase -= Math.floor(this.phase);
 
@@ -449,6 +464,7 @@ export class Gait {
     return -Math.cos(2 * Math.PI * (this.phase + this.slip + i * 0.5 - 0.02));
   }
 }
+
 /** Into -0.5..0.5. */
 const wrapTurn = (a: number): number => a - Math.round(a);
 const home = new Float32Array(3);

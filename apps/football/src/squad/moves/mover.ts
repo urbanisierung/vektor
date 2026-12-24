@@ -30,7 +30,7 @@ import { Cloth } from "./cloth";
 import { Gait, Is } from "./gait";
 import { idle } from "./idle";
 import { Kick } from "./kick";
-import { swingArm, tip, wrap } from "./limbs";
+import { swingArm, tip, wrap, sideOf } from "./limbs";
 import { FADES, MOVES } from "./moves";
 
 const HEAD = bone("head");
@@ -142,6 +142,7 @@ export class Mover {
   private readonly bendSpeed = new Float32Array(6);
   private readonly root = new Float32Array(3);
   private fresh = true;
+  private poleYaw = 0;
   private twirled = 1;
 
   constructor(
@@ -271,7 +272,6 @@ export class Mover {
       for (let o = 0; o < n; o++) pose[o]! += this.offset[o]! * e;
       this.fade = Math.max(0, this.fade - dt);
     }
-    this.before.set(pose);
     this.footed = this.ownFeet;
 
     for (let h = 0; h < 2; h++) {
@@ -280,11 +280,14 @@ export class Mover {
       for (let c = 0; c < 3; c++) pose[o + c] = mix(pose[o + c]!, this.hands[h * 4 + c]!, e);
     }
     this.standOn();
+    this.before.set(pose);
     const { root, brow } = this;
     root[0] = this.x;
     root[1] = lift;
     root[2] = this.z;
+    this.bends();
     apply(this.rig, pose, root, this.yaw);
+    this.poleYaw = this.yaw;
     if (brow[3]! > 0) this.bringTo(brow, HEAD, BROW);
     if (this.chest[3]! > 0) this.bringTo(this.chest, CHEST, BREAST);
     if (this.ownFeet) this.leaveFeet(lift);
@@ -486,6 +489,36 @@ export class Mover {
     }
   }
 
+  /**
+   * Where elbows and knees point: when an arm points the way its elbow should, the last bend decides, so that it never
+   * flips over; and a foot that turns right round does not take the knee along.
+   */
+  private bends(): void {
+    const { pose, rig } = this;
+    const { at } = rig;
+    const s = Math.sin(this.poleYaw);
+    const c = Math.cos(this.poleYaw);
+    for (let i = 0; i < 2; i++) {
+      const f = P.foot + i * FOOT;
+      const yaw = pose[f + Foot.yaw]!;
+      pose[f + Foot.knee]! += sideOf(i) * 0.7 * (yaw - Math.sin(yaw));
+      if (this.fresh) continue;
+      const o = P.hand + i * HAND + Hand.elbow;
+      const [a, e, w] = [ARMS[i]! * 3, ELBOWS[i]! * 3, WRISTS[i]! * 3];
+      const [wx, wy, wz] = [at[w]! - at[a]!, at[w + 1]! - at[a + 1]!, at[w + 2]! - at[a + 2]!];
+      const [ex, ey, ez] = [at[e]! - at[a]!, at[e + 1]! - at[a + 1]!, at[e + 2]! - at[a + 2]!];
+      const along = (wx * ex + wy * ey + wz * ez) / Math.max(wx * wx + wy * wy + wz * wz, 1e-4);
+      const [bx, by, bz] = [ex - along * wx, ey - along * wy, ez - along * wz];
+      const bent = Math.hypot(bx, by, bz);
+      if (bent < 0.004) continue;
+      const much = 1.6 / bent;
+      const one = 1 / Math.max(Math.hypot(pose[o]!, pose[o + 1]!, pose[o + 2]!), 1e-4);
+      pose[o] = pose[o]! * one + (c * bx - s * bz) * much;
+      pose[o + 1] = pose[o + 1]! * one + by * much;
+      pose[o + 2] = pose[o + 2]! * one + (s * bx + c * bz) * much;
+    }
+  }
+
   /** Lowers and moves the hips until every foot that must be somewhere can be there. */
   private standOn(): void {
     const { pose, rig, k, gait } = this;
@@ -494,7 +527,6 @@ export class Mover {
     for (let n = 0; n < 3; n++)
       for (let i = 0; i < 2; i++) {
         const o = P.foot + i * FOOT;
-        const free = !this.ownFeet && gait.feet[i]!.is === Is.flies && !this.kick.guides(i);
         const t = THIGHS[i]! * 3;
         rotate(u, 0, q, 0, rig.rest[t]!, rig.rest[t + 1]! - rig.rest[HIPS * 3 + 1]!, rig.rest[t + 2]!);
         const dx = pose[o]! - pose[P.hips]! - u[0]!;
@@ -503,15 +535,14 @@ export class Mover {
         const far = Math.hypot(dx, dy, dz);
         const over = far - leg;
         if (over <= 0) continue;
-        if (free) {
-          // In the air a leg is simply not longer than it is.
-          const by = over / far;
-          pose[o]! -= dx * by;
-          pose[o + 1]! -= dy * by;
-          pose[o + 2]! -= dz * by;
-          continue;
-        }
-        const by = over / far;
+        // How much of it the body does; for the rest a leg is simply not longer than it is.
+        const is = gait.feet[i]!.is;
+        const pull = this.ownFeet || is === Is.stands ? 1 : this.kick.pull(i);
+        const by = (Math.min(over, 0.22 * k) * pull) / far;
+        const less = over / far - by;
+        pose[o]! -= dx * less;
+        pose[o + 1]! -= dy * less;
+        pose[o + 2]! -= dz * less;
         pose[P.hips]! += dx * by;
         pose[P.hips + 1]! += dy * by;
         pose[P.hips + 2]! += dz * by;
@@ -545,6 +576,8 @@ export class Mover {
 
 const NO_TIP = { pitch: 0, roll: 0, yaw: 0, y: 0, z: 0 };
 const PALMS = [bone("middle1L"), bone("middle1R")];
+const ARMS = [bone("armL"), bone("armR")];
+const ELBOWS = [bone("foreL"), bone("foreR")];
 const WRISTS = [bone("handL"), bone("handR")];
 const ANGLES = [P.tilt, P.head, P.foot + 3, P.foot + FOOT + 3].flatMap((o) => [o, o + 1, o + 2]);
 const q = new Float32Array(8);
