@@ -1,5 +1,5 @@
 /** What the light is like at an hour under a sky: numbers only, so that a test can look at them. */
-import type { Environment } from "@vektor/engine";
+import type { Environment, Rgb } from "@vektor/engine";
 import type { Sky } from "../fixture";
 
 type Three = readonly [number, number, number];
@@ -92,16 +92,16 @@ export function hourOf(hour: number, sky: Sky): Look {
     shade: dark > 0.5 ? [-0.03, 0, 0.05] : mix3([0, 0, 0], [0.04, -0.01, -0.03], low),
     lit: mix3([0, 0, 0], [0.04, 0.0, -0.05], low * (1 - dark)),
     contrast: mix(0.04, 0.14, dark),
-    saturation: 0.05 * dark,
+    saturation: 0,
     environment: {
       sky: mix(3.2, 0.9, dark),
       night: dark,
       lamps,
       clouds: COVER[sky],
-      ambient: [0.02, 0.024, 0.03],
+      ambient: mix3([0.02, 0.024, 0.03], [0.04, 0.045, 0.055], dark) as Rgb,
       fogDensity: AIR[sky],
       fogColor: [0, 0, 0],
-      exposure: mix(1, 0.8, dark),
+      exposure: mix(1, 0.9, dark),
       wetness: wet,
       rain: sky === "rain" ? 0.7 : 0,
       wind: [1.6, 0.7],

@@ -3,7 +3,7 @@ import { type FloodLamp, type FloodsDesc, MAX_FLOODS, type Rgb } from "@vektor/e
 import type { Bank, Ground } from "../stadium/ground";
 
 /** The lamps across from the main camera are stronger than those over its head: rims of light around everybody, and shape. */
-const ACROSS = 0.38;
+const ACROSS = 0.32;
 /** Cool white. All lamps together give the pitch this, before their power. */
 const TOTAL: Rgb = [3.3, 3.45, 3.6];
 const PITCH = [54, 36] as const;

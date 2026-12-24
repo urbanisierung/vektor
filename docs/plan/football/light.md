@@ -17,6 +17,8 @@ motion blur, `outdoor/{fall,breath}.*` rain, snow and breath. The page: `apps/fo
 Lamps follow the match clock minute by minute, the sun moves on at half-time. `fixtureOf().sky` also decides the grass of the rules (`grassOf`).
 
 - Fine shadows: a tile per caster and lamp in one layer of the sun's texture, sharp at the feet and soft farther out. Casters are balls around people (`Floods.casters`); whoever else moves on the pitch must be added there or casts none.
+- Boots stand on the grass by formula: `Floods.feet` (written by `squad/soles.ts`), `contact` in `floods.wgsl`, on every tier, 1 kB, no texture.
+- The lamps across from the main camera are stronger (`ACROSS` in `banks.ts`): rims of light and folds in white cloth. `lab.html?hour=21.5` shows players in this light without a stadium.
 - The built stadium: one map per lamp and two of the sun, drawn again only when geometry or sun changes. Never set `version` every frame.
 - Shaders have 16 textures and 8 storage buffers at most and the solid ones use all: that is why the maps share the sun's texture.
 - Rain and snow stand in the way of the view, not around the camera, or the long lens would see none.
