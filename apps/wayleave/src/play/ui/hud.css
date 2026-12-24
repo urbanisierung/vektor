@@ -111,7 +111,10 @@
   max-width: calc(100vw - 16px);
   box-sizing: border-box;
 }
-#hud .options div {
+#hud .options .back {
+  display: none;
+}
+#hud .options div:not(.back) {
   display: flex;
   gap: 2px;
 }
@@ -537,7 +540,15 @@
     bottom: max(4px, env(safe-area-inset-bottom));
     gap: 4px;
   }
-  /* One line each, to be pushed aside with a finger. */
+  /* One bar at a time: the land needs the room. */
+  #hud .bottom:has(.options) .tools {
+    display: none;
+  }
+  #hud .options .back {
+    display: flex;
+    border-right: 1px solid rgb(255 255 255 / 20%);
+    padding-right: 6px;
+  }
   #hud .options {
     flex-wrap: nowrap;
     justify-content: flex-start;

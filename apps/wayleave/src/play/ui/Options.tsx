@@ -69,6 +69,18 @@ function Row<T>({
   );
 }
 
+/** On a phone the options take the place of the tools: this leads back. */
+const Back = ({ act }: { act: Actions }) => (
+  <div className="back">
+    <button type="button" onClick={() => act.pick({ do: "look" })}>
+      Done
+    </button>
+    <button type="button" onClick={() => act.undo()}>
+      Undo
+    </button>
+  </div>
+);
+
 export function Options({ act }: { act: Actions }) {
   useSignals();
   const held = tool.value;
@@ -92,6 +104,7 @@ export function Options({ act }: { act: Actions }) {
     const of = (kind: number): Tool => ({ do: held.do, kind }) as Tool;
     return (
       <section className="panel options" aria-label="Road">
+        <Back act={act} />
         <Row
           label="Kind of road"
           of={KINDS}
@@ -121,6 +134,7 @@ export function Options({ act }: { act: Actions }) {
   if (held.do === "zone")
     return (
       <section className="panel options" aria-label="Zone">
+        <Back act={act} />
         <Row
           label="How it is painted"
           of={ZONE_WAYS}
@@ -133,6 +147,7 @@ export function Options({ act }: { act: Actions }) {
   if (held.do === "shape")
     return (
       <section className="panel options" aria-label="Land">
+        <Back act={act} />
         <Row
           label="What the land does"
           of={SHAPES}
