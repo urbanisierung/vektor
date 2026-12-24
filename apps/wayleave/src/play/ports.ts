@@ -14,7 +14,7 @@ export interface Selection {
 /** What the display reads of the hands and tells them: tool, view, selection. */
 export type PanelHands = Hands;
 
-/** Why something happens, as the page knows it. The sim's numbers are mapped to these names in `data.ts`. */
+/** Why something happens, as the page knows it. The sim's codes are mapped to these names in `data.ts`. */
 export const NEWS = [
   "welcome",
   "firstHouse",
@@ -43,6 +43,21 @@ export const NEWS = [
   "season",
   "storm",
   "flood",
+  "cold",
+  "sewage",
+  "fireOut",
+  "burnt",
+  "schoolFull",
+  "highFull",
+  "noFire",
+  "ministry",
+  "heat",
+  "floodOver",
+  "hands",
+  "level",
+  "needWork",
+  "trade",
+  "loanPaid",
 ] as const;
 export type NewsCode = (typeof NEWS)[number];
 

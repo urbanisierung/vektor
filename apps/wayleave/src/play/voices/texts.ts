@@ -252,7 +252,7 @@ export const TEXTS: Record<NewsCode, Record<Line["who"], string[]>> = {
     building: [
       "Rubbish is piling up. We need a place to take it.",
       "Give me a depot for the waste, and the streets will shine.",
-      "Full bins: {n}. I have seen smaller hills with names.",
+      "Waiting for the bin cart: {n}. I have seen smaller hills with names.",
     ],
     people: [
       "The smell is making people say unkind things.",
@@ -263,7 +263,7 @@ export const TEXTS: Record<NewsCode, Record<Line["who"], string[]>> = {
       "A seagull has moved into our rubbish. He seems to like it here.",
       "I hold my breath from my door to the corner.",
       "We would recycle it, if anyone would come to fetch it.",
-      "Uncollected piles: {n}. The foxes send their thanks.",
+      "Left with full bins: {n}. The foxes send their thanks.",
     ],
   },
   crime: {
@@ -277,7 +277,7 @@ export const TEXTS: Record<NewsCode, Record<Line["who"], string[]>> = {
     ],
     people: [
       "People feel uneasy. Some more patrols would calm them.",
-      "Reports of mischief: {n}. Mostly small, but people do worry.",
+      "Living where mischief is worst: {n}. People do worry.",
     ],
     citizen: [
       "Somebody borrowed my garden gnome without asking.",
@@ -322,7 +322,7 @@ export const TEXTS: Record<NewsCode, Record<Line["who"], string[]>> = {
     ],
     people: [
       "Lots of coughs going round. People need a doctor close by.",
-      "Under the weather: {n}. Soup helps, but a clinic helps more.",
+      "Far from a doctor: {n}. Soup helps, but a clinic helps more.",
       "Half the town is sneezing. Bless you all.",
     ],
     citizen: [
@@ -609,6 +609,291 @@ export const TEXTS: Record<NewsCode, Record<Line["who"], string[]>> = {
       "My shoes sailed away. I wished them well.",
       "The street is a canal now. I have no boat.",
       "We are all safe. The carpet may never forgive you.",
+    ],
+  },
+  cold: {
+    money: [
+      "Cold homes lose tenants. Heating is cheaper than empty rooms.",
+      "A heating plant is a bill. A frozen town is a bigger one.",
+    ],
+    building: [
+      "It is cold indoors. We need more heat, and soon.",
+      "I can build a heating plant. I can also lend one scarf.",
+    ],
+    people: [
+      "People are sitting in their coats. Please send warmth.",
+      "Cold households: {n}. The soup is working very hard.",
+    ],
+    citizen: [
+      "My tea goes cold before it reaches the table.",
+      "I wear three jumpers. I own two.",
+      "The cat now sleeps on me for both our sakes.",
+      "Warm radiators, please. Any radiators.",
+    ],
+  },
+  sewage: {
+    money: [
+      "Drains are dull to pay for and dreadful to go without.",
+      "A sewage works earns no applause. Buy one anyway.",
+    ],
+    building: [
+      "The drains have nowhere to go. We need a sewage works.",
+      "Pipes need an ending. I can build one.",
+    ],
+    people: [
+      "People would rather not describe the smell. Please act.",
+      "The mood by the drains is very low.",
+    ],
+    citizen: [
+      "Something is bubbling where it should not.",
+      "I have opened every window and regret it.",
+      "My bath empties into a mystery. Sometimes back again.",
+      "Please, mayor. The drains. You know.",
+    ],
+  },
+  fireOut: {
+    money: ["The fire is out. I can put my pencil down.", "Out at last. Now to see what it costs."],
+    building: ["Fire's out. I will look at the beams.", "The crews did well. Sweeping next."],
+    people: [
+      "The fire is out. Somebody make those firefighters tea.",
+      "All calm again. Neighbours are drifting home.",
+    ],
+    citizen: [
+      "It is out. I can stop holding my goldfish.",
+      "Smells like a very large barbecue, but it is over.",
+      "Well, that was enough excitement for a year.",
+      "The firefighters were marvellous. I waved.",
+    ],
+  },
+  burnt: {
+    money: [
+      "A building lost is rent lost, and worse for those inside it.",
+      "Burnt down. Fire cover would have been the cheaper line.",
+    ],
+    building: [
+      "It burnt to the ground. A fire station nearby helps next time.",
+      "Nothing left to patch. Clear it and start again.",
+    ],
+    people: [
+      "Homes are gone, though people are safe. Let us look after them.",
+      "Left without a home: {n}. That is a heavy day.",
+    ],
+    citizen: [
+      "Our home is ash. We are all right, mostly.",
+      "I saved the photo album and one shoe.",
+      "If the fire brigade had been closer, who knows.",
+      "We are sleeping at my sister's. Again.",
+    ],
+  },
+  schoolFull: {
+    money: [
+      "A full school needs a second school. I felt that in my purse.",
+      "Pupils with no desk: {n}. An expensive thing to ignore.",
+    ],
+    building: [
+      "The school is bursting. Another one would fit nicely nearby.",
+      "Full to the rafters. Build, or raise the school budget.",
+    ],
+    people: [
+      "Children are sharing chairs. Sharing is nice, up to a point.",
+      "Too many children for one school. They need room.",
+    ],
+    citizen: [
+      "My daughter learns on the windowsill.",
+      "There are so many in class that the teacher uses a horn.",
+      "My son has a quarter of a desk. The good quarter.",
+      "Another school, please. Or a much wider one.",
+    ],
+  },
+  highFull: {
+    money: [
+      "The high school is full. Schooling pays, so I would pay.",
+      "No seats left upstairs. A budget line wants attention.",
+    ],
+    building: [
+      "The high school needs more room. I have the drawings.",
+      "Pupils in the corridors. Another high school would help.",
+    ],
+    people: [
+      "Older pupils are being turned away. They deserve better.",
+      "Without a seat: {n}. Teenagers standing about is never quiet.",
+    ],
+    citizen: [
+      "I take my lessons standing up.",
+      "Our class meets on the stairs.",
+      "My boy wanted to study. The door was full.",
+      "One more high school and I will stop writing letters.",
+    ],
+  },
+  noFire: {
+    money: [
+      "No fire cover is a gamble, and I do not gamble.",
+      "A fire house is small change next to a burnt street.",
+    ],
+    building: [
+      "No fire brigade in reach. Let us put a fire house nearby.",
+      "Lovely timber everywhere and nobody with a hose.",
+    ],
+    people: [
+      "People worry at night. A fire station would let them sleep.",
+      "Without fire cover: {n}. Let us not wait for smoke.",
+    ],
+    citizen: [
+      "I keep a bucket by the door. It is a small bucket.",
+      "Where is our fire brigade, exactly?",
+      "My neighbour juggles candles. Please send cover.",
+      "A fire house nearby would be a great comfort.",
+    ],
+  },
+  ministry: {
+    money: [
+      "The ministry has paid our debts. It will be watching me count.",
+      "A rescue, with strings attached. Let us be careful for a while.",
+    ],
+    building: [
+      "The ministry is here. Small plans for a while, I suspect.",
+      "Saved by the capital. I will keep my drawings modest.",
+    ],
+    people: [
+      "We were helped out. People would rather it did not happen again.",
+      "The city was rescued, though nobody feels like cheering.",
+    ],
+    citizen: [
+      "A man from the ministry asked about my gate.",
+      "So the grown-ups have arrived.",
+      "I hear the capital is doing the mayor's sums.",
+      "We have been rescued. Do we send flowers?",
+    ],
+  },
+  heat: {
+    money: [
+      "A heat wave. Water and power will not be cheap to stretch.",
+      "Hot days. I am counting coins in the shade.",
+    ],
+    building: [
+      "Heat wave. Watch the power and the water.",
+      "Too hot to lay brick. I will do it anyway, slowly.",
+    ],
+    people: [
+      "It is very hot. Everyone should drink something and sit down.",
+      "A heat wave is here. Look in on your neighbours.",
+    ],
+    citizen: [
+      "My butter has given up.",
+      "I am sleeping in the bathtub.",
+      "Even the shade is warm.",
+      "The pavement is frying. I have no egg.",
+    ],
+  },
+  floodOver: {
+    money: ["The water is gone. The repairs are not.", "Dry again. I can unpack the ledgers."],
+    building: [
+      "The water has gone down. Time to look at the floors.",
+      "Dry ground. Next time, let us build higher.",
+    ],
+    people: [
+      "The flood is over. People are hanging out rugs.",
+      "Back to normal, slowly and with mops.",
+    ],
+    citizen: [
+      "My kitchen is mine again. The duck has left.",
+      "Everything smells of river.",
+      "I found my shoe three gardens away.",
+      "Dry at last. I may never complain about rain. I will.",
+    ],
+  },
+  hands: {
+    money: [
+      "Jobs standing empty: {n}. That is tax not being paid.",
+      "Work with nobody to do it earns nothing.",
+    ],
+    building: [
+      "Firms cannot find staff. More homes, or more schooling.",
+      "Empty benches in the workshops. Bring people to them.",
+    ],
+    people: [
+      "There are jobs going begging. Let us make room for who would take them.",
+      "Employers are looking about hopefully. Who can we invite?",
+    ],
+    citizen: [
+      "My boss does three jobs and complains in all of them.",
+      "The bakery sign says help wanted. It has faded.",
+      "We are short of hands at work. Mine are full.",
+      "Know anyone who wants a job? Anyone at all?",
+    ],
+  },
+  level: {
+    money: ["A finer building pays a finer tax.", "Values are rising. I approve quietly."],
+    building: [
+      "Somebody has built up in the world. Look at that.",
+      "The first of its kind. The street is growing up.",
+    ],
+    people: [
+      "People are doing well enough to build better. Lovely.",
+      "A proud day for that address.",
+    ],
+    citizen: [
+      "Have you seen the new building? Very grand.",
+      "My neighbours have gone up in the world. Literally.",
+      "I now feel underdressed on my own street.",
+      "It has a proper doorway. We are all impressed.",
+    ],
+  },
+  needWork: {
+    money: [
+      "Firms are asking for space. They bring taxes with them.",
+      "There is money waiting to set up shop. Well, to set up works.",
+    ],
+    building: [
+      "Businesses want room. Zone industry or offices.",
+      "Give me land for work and I will fill it.",
+    ],
+    people: [
+      "Employers would like to come. Shall we let them?",
+      "There could be more work here, if there were somewhere to put it.",
+    ],
+    citizen: [
+      "My cousin wants to open a workshop. Where?",
+      "I have a business plan and no address.",
+      "Some firm asked me the way to the empty plots.",
+      "More places to work would suit us fine.",
+    ],
+  },
+  trade: {
+    money: ["Goods that cannot leave earn nothing.", "Our exports are stuck. So is my patience."],
+    building: [
+      "The goods cannot get out. Mind the way to the highway, or add a harbour or railway.",
+      "Crates are piling up. They need a road out.",
+    ],
+    people: [
+      "Workshops are worried: their goods are going nowhere.",
+      "People's work depends on getting goods out of town.",
+    ],
+    citizen: [
+      "We made a thousand chairs. They are all still here.",
+      "The warehouse is full to the door.",
+      "I stack boxes, then stack them again.",
+      "Somebody find us a way out of town. For the parcels.",
+    ],
+  },
+  loanPaid: {
+    money: [
+      "A loan is paid off. I shall draw a neat line through it.",
+      "One debt fewer. I may hum.",
+    ],
+    building: [
+      "Paid off! That leaves room for bricks.",
+      "The bank is happy. So my plans are back on the table.",
+    ],
+    people: [
+      "A debt is settled. Everyone can breathe a little.",
+      "Good news from the bank, for once.",
+    ],
+    citizen: [
+      "The mayor paid something off. I am rather proud.",
+      "Does this mean a party?",
+      "One less letter from the bank.",
+      "I paid off my bicycle too. Just saying.",
     ],
   },
 };

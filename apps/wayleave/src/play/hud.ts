@@ -8,7 +8,7 @@ import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
 import { apply } from "./apply";
 import { council, pastSeries } from "./council";
-import { newsFrom, numbers, type Numbers } from "./data";
+import { newsFrom, numbers, type Numbers, simNews } from "./data";
 import { escape } from "./escape";
 import { createGameState, type GameState } from "./game-state";
 import { afterRender, thumbnail } from "./picture";
@@ -45,6 +45,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     show.why.value = says;
     refused = 6;
   };
+  /** The number of the last news that was heard. */
+  let last = city.stats[Stat.news]!;
   /** The building that the card shows. */
   let chosen = -1;
   const deselect = (): void => {
@@ -78,6 +80,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     });
   const fresh = (): void => {
     before = numbers(city);
+    last = city.stats[Stat.news]!;
     [lines, month] = [[], -1];
     show.lines.value = lines;
     show.card.value = null;
@@ -312,6 +315,13 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       const now = numbers(city);
       newsFrom(before, now).forEach(hear);
       before = now;
+      if (city.stats[Stat.news]! > last) {
+        for (const line of city.news(last)) {
+          const item = simNews(line);
+          if (item) hear(item);
+          last = line.number;
+        }
+      }
       show.numbers.value = now;
       // A new month: the picture first, so that the autosave has it.
       const at = Math.floor(now.day / 30);
