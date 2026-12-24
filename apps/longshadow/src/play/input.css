@@ -33,15 +33,15 @@
 /* The small ones. */
 .pad .pad-hold.parasol,
 .pad .pad-hold.lamp {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
 }
 .pad .pad-hold.parasol {
-  --x: 24px;
+  --x: 22px;
   --y: 164px;
 }
 .pad .pad-hold.lamp {
-  --x: 96px;
+  --x: 92px;
   --y: 164px;
 }
 /* In the air: large and in jump's reach. */
@@ -50,6 +50,10 @@
   --y: 96px;
   width: 72px;
   height: 72px;
+}
+/* Sprint that a tap has left on. */
+.pad .pad-hold.latched {
+  background: var(--pad-down, rgb(255 255 255 / 35%));
 }
 .pad-hour {
   position: absolute;

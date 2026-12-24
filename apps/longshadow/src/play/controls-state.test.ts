@@ -114,11 +114,22 @@ test("a tap on sprint holds it until the stick is let go or she is out of breath
   const l = createLatches();
   l.sprint();
   expect(l.bits).toBe(Button.sprint);
-  l.stickUp();
+  l.stick(true);
+  expect(l.bits).toBe(Button.sprint);
+  l.stick(false);
   expect(l.bits).toBe(0);
   l.sprint();
-  l.see(moment({ spent: true }), 0.016);
+  l.see(moment({ spent: true }), 0);
   expect(l.bits).toBe(0);
+});
+
+test("after everything is let go, a sprint tapped before the stick moves stays", () => {
+  const l = createLatches();
+  l.stick(true);
+  l.release();
+  l.sprint();
+  l.stick(false);
+  expect(l.bits).toBe(Button.sprint);
 });
 
 test("a blow in a fight locks on first; lock lets go and stays off until the fight ends", () => {

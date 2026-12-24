@@ -81,6 +81,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void, map: (
   const use = find("use");
   const dodge = find("dodge");
   const parasol = find("parasol");
+  const sprint = find("sprint");
 
   const latches = createLatches();
   find("sprint").addEventListener("pointerdown", () => latches.sprint());
@@ -177,7 +178,6 @@ export function createTouchControls(root: HTMLElement, pause: () => void, map: (
   addEventListener("blur", release);
 
   const view = padFor(blankMoment());
-  let moving = false;
   let label = "Use";
   let diving = false;
 
@@ -188,9 +188,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void, map: (
     /** Before the controls are polled. */
     read(): void {
       if (!pad.shown) return;
-      const pushed = pad.x !== 0 || pad.y !== 0;
-      if (moving && !pushed) latches.stickUp();
-      moving = pushed;
+      latches.stick(pad.x !== 0 || pad.y !== 0);
       touch.x = pad.x;
       touch.y = pad.y;
       touch.buttons = pad.buttons | latches.bits;
@@ -214,6 +212,7 @@ export function createTouchControls(root: HTMLElement, pause: () => void, map: (
         if (!view.hour) close();
       }
       el.classList.toggle("talking", moment.talking);
+      sprint.classList.toggle("latched", (latches.bits & Button.sprint) !== 0);
       parasol.classList.toggle("large", view.air);
       if (view.use && view.label !== label) rename(use, (label = view.label));
       if (view.dive !== diving) {

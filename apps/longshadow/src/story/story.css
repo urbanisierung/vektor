@@ -228,9 +228,11 @@
   color: var(--ink);
   background: rgb(244 236 221 / 10%);
 }
+/* The buttons and the stick are gone while something is read; only what comes by the way keeps clear. */
 @media (orientation: landscape) {
-  #hud.touching .story {
-    padding-right: calc(262px + env(safe-area-inset-right));
+  .touching :is(.story-voice, .story-prompt) {
+    margin-left: calc(132px + env(safe-area-inset-left));
+    margin-right: calc(250px + env(safe-area-inset-right));
   }
   .touching .story-talk {
     max-height: 100%;
@@ -241,7 +243,7 @@
   }
 }
 @media (orientation: portrait) {
-  #hud.touching .story {
+  #hud.touching .story:not(:has(> :is(.story-talk, .story-ending, .story-sheet):not([hidden]))) {
     padding-bottom: calc(256px + env(safe-area-inset-bottom));
   }
 }

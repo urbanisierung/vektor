@@ -132,6 +132,7 @@ const PRESS = 0.1;
 /** What the touch buttons hold down by themselves. */
 export function createLatches() {
   let sprint = false;
+  let moving = false;
   let press = 0;
   /** She let go of a foe: no locking on until this fight is over. */
   let off = false;
@@ -150,8 +151,10 @@ export function createLatches() {
     sprint(): void {
       sprint = true;
     },
-    stickUp(): void {
-      sprint = false;
+    /** Whether the stick is pushed now; letting go of it ends the sprint. */
+    stick(pushed: boolean): void {
+      if (moving && !pushed) sprint = false;
+      moving = pushed;
     },
     strike(): void {
       if (fight && !locked && !off) press = PRESS;
@@ -161,7 +164,7 @@ export function createLatches() {
       press = 0;
     },
     release(): void {
-      sprint = false;
+      sprint = moving = false;
       press = 0;
     },
   };
