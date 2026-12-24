@@ -12,14 +12,26 @@ fn count_cold(city: &mut City) {
     let most = &mut city.state.story.tally[0];
     *most = most.max(cold);
 }
+fn town(city: &mut City) {
+    let (homes, harbour) = (v2(700.0, -850.0), v2(330.0, 0.0));
+    build::quarter(city, homes, 0.1, (5, 4), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), homes);
+    build::link(city, 1, homes, harbour);
+    build::zone(city, Zone::Houses, homes, 900.0);
+    build::zone(city, Zone::Flats, homes, 250.0);
+    build::zone(city, Zone::Shops, homes, 110.0);
+    build::zone(city, Zone::Industry, homes + v2(-350.0, 260.0), 230.0);
+    build::place(city, thing::HEATING, homes + v2(300.0, 100.0));
+    build::grow(city, 8000, 0.9);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "white-winter",
-    map: 1,
+    map: 9,
     month: 4,
     money: 120_000.0,
     days: 4 * YEAR,
-    setup: |city| build::town(city, 4000),
-    places: &[spot(-700.0, -200.0, 150.0), spot(-1400.0, -200.0, 150.0)],
+    setup: town,
+    places: &[spot(1000.0, -750.0, 130.0), spot(250.0, 100.0, 200.0)],
     goals: &[
         at_most(Tally(0), [800.0, 200.0, 0.0]),
         at_least(People, [7000.0, 8500.0, 10_000.0]),

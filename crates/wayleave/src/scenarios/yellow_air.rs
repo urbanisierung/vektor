@@ -1,14 +1,26 @@
 //! 7, Yellow Air: Brasswick lies in a valley with five smelters and a lid of smog.
 use super::parts::*;
 
+fn town(city: &mut City) {
+    let (homes, smoke) = (v2(100.0, 250.0), v2(-600.0, -200.0));
+    build::quarter(city, homes, 0.3, (5, 4), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), homes);
+    build::link(city, 1, homes, smoke);
+    build::quarter(city, smoke, 0.3, (2, 2), (130.0, 92.0));
+    build::zone(city, Zone::Houses, homes, 900.0);
+    build::zone(city, Zone::Flats, homes, 380.0);
+    build::zone(city, Zone::Shops, homes, 120.0);
+    build::zone(city, Zone::Industry, smoke, 330.0);
+    build::grow(city, 14_000, 0.9);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "yellow-air",
-    map: 1,
+    map: 7,
     month: 9,
     money: 120_000.0,
     days: 5 * YEAR,
-    setup: |city| build::town(city, 5000),
-    places: &[spot(-650.0, -200.0, 200.0)],
+    setup: town,
+    places: &[spot(-600.0, -200.0, 330.0)],
     goals: &[
         at_least(Air, [50.0, 65.0, 80.0]),
         at_most(Idle, [20.0, 12.0, 6.0]),

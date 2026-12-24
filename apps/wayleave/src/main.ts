@@ -12,7 +12,12 @@ let city: City;
 const params = new URLSearchParams(location.search);
 
 runGame({
-  sim: async () => createClock((city = await loading)),
+  sim: async () => {
+    city = await loading;
+    // `?map=4`: another land, see `MAPS`.
+    if (params.has("map")) city.found(Number(params.get("map")));
+    return createClock(city);
+  },
   views: VIEWS,
   tier: () => null,
   create: (engine, _sim, session, still) => create({ engine, city, session, still, params }),

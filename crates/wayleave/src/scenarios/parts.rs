@@ -21,6 +21,7 @@ pub mod thing {
     pub const TOWN_HALL: u8 = 28;
     pub const COURT: u8 = 29;
     pub const BUS_DEPOT: u8 = 33;
+    pub const HEATING: u8 = 37;
 }
 /// On the last day it counts.
 pub const fn at_least(measure: Measure, want: [f32; 3]) -> Goal {

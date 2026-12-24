@@ -123,7 +123,11 @@ impl Measure {
             Self::Tax => e.tax[1..].iter().sum::<f32>() / 5.0,
             Self::Wet => {
                 let level = s.story.rule(Rule::Water);
-                let wet = |b: &crate::buildings::Building| level > 0.0 && b.y < level;
+                if level <= 0.0 {
+                    return 0.0;
+                }
+                let flood = city.land.flood(level);
+                let wet = |b: &crate::buildings::Building| flood.depth(&city.land, b.at) > 0.0;
                 let all = s.buildings.each().filter(|(_, b)| wet(b));
                 all.map(|(_, b)| f32::from(b.people)).sum()
             }

@@ -2,16 +2,30 @@
 use super::parts::*;
 
 const RATE: f32 = 450.0;
+fn town(city: &mut City) {
+    let (homes, towers) = (v2(-900.0, 1130.0), v2(300.0, 1150.0));
+    build::quarter(city, homes, 0.0, (5, 4), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), homes);
+    build::link(city, 1, homes, towers);
+    build::quarter(city, towers, 0.0, (3, 3), (120.0, 92.0));
+    build::zone(city, Zone::Houses, homes, 900.0);
+    build::zone(city, Zone::Shops, homes, 120.0);
+    build::zone(city, Zone::Flats, towers, 420.0);
+    build::zone(city, Zone::Industry, homes + v2(-400.0, 200.0), 190.0);
+    build::zone(city, Zone::Offices, homes + v2(300.0, 0.0), 120.0);
+    // Built for many more than are left.
+    build::grow(city, 12_000, 0.6);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "in-the-red",
-    map: 1,
+    map: 8,
     month: 1,
     money: 9000.0,
     days: 5 * YEAR,
-    setup: |city| build::town(city, 4000),
+    setup: town,
     locked: &[Lock::Loans],
     rules: &[(Rule::Purse, 2500.0), (Rule::Monthly, -6.0 * RATE)],
-    places: &[spot(-1050.0, -200.0, 250.0)],
+    places: &[spot(300.0, 1150.0, 430.0)],
     goals: &[
         Goal {
             measure: Tally(0),

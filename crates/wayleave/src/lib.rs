@@ -13,12 +13,13 @@ pub mod land;
 pub mod lots;
 pub mod maps;
 pub mod maths;
+pub mod relief;
 pub mod roads;
 pub mod scenario;
 pub mod scenarios;
 
 pub use city::City;
-pub use command::{Command, Fault};
+pub use command::{Command, Fault, How};
 
 /// Half the side of the world, and of the part that can be built on.
 pub const WORLD: f32 = 4096.0;

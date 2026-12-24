@@ -8,15 +8,27 @@ fn put_out(city: &mut City) {
         city.clear(id);
     }
 }
+fn town(city: &mut City) {
+    let (homes, harbour) = (v2(420.0, 420.0), v2(900.0, 60.0));
+    build::quarter(city, homes, 0.0, (4, 4), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), homes);
+    build::link(city, 1, homes, harbour);
+    build::zone(city, Zone::Houses, homes, 800.0);
+    build::zone(city, Zone::Flats, homes, 200.0);
+    build::zone(city, Zone::Shops, homes, 90.0);
+    build::zone(city, Zone::Industry, homes + v2(380.0, -260.0), 200.0);
+    build::place(city, thing::COAL, homes + v2(440.0, 0.0));
+    build::grow(city, 6000, 0.9);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "last-lump",
-    map: 1,
+    map: 5,
     month: 4,
     money: 110_000.0,
     days: 4 * YEAR,
-    setup: |city| build::town(city, 3000),
+    setup: town,
     locked: &[Lock::Item(thing::COAL), Lock::Item(thing::GAS)],
-    places: &[spot(-700.0, -200.0, 150.0), spot(-1400.0, -200.0, 150.0)],
+    places: &[spot(860.0, 420.0, 130.0), spot(1000.0, 60.0, 200.0)],
     goals: &[
         at_least(Clean, [70.0, 90.0, 100.0]),
         at_most(Dark, [500.0, 100.0, 0.0]),

@@ -2,14 +2,27 @@
 use super::parts::*;
 
 const GAMES: u32 = 4 * YEAR;
+fn town(city: &mut City) {
+    let (homes, harbour) = (v2(100.0, 700.0), v2(-460.0, -400.0));
+    build::quarter(city, homes, 0.1, (6, 5), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), homes);
+    build::link(city, 1, homes, harbour);
+    build::quarter(city, harbour, 0.1, (2, 3), (110.0, 88.0));
+    build::zone(city, Zone::Houses, homes, 1000.0);
+    build::zone(city, Zone::Flats, homes, 420.0);
+    build::zone(city, Zone::Shops, homes, 130.0);
+    build::zone(city, Zone::Offices, homes + v2(250.0, 0.0), 110.0);
+    build::zone(city, Zone::Industry, harbour, 420.0);
+    build::grow(city, 18_000, 0.9);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "the-visitors",
-    map: 1,
+    map: 6,
     month: 6,
     money: 180_000.0,
     days: 6 * YEAR,
-    setup: |city| build::town(city, 6000),
-    places: &[spot(-1050.0, -200.0, 300.0)],
+    setup: town,
+    places: &[spot(1000.0, 1300.0, 300.0)],
     goals: &[
         Goal {
             measure: Things(thing::STADIUM),

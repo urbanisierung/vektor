@@ -101,9 +101,11 @@ fn hash(x: i32, z: i32, seed: u32) -> f32 {
 }
 /// Smooth noise, 0..1, with features of about one unit.
 pub fn noise(x: f32, z: f32, seed: u32) -> f32 {
-    let (i, j) = (libm::floorf(x), libm::floorf(z));
-    let (u, v) = (smooth(0.0, 1.0, x - i), smooth(0.0, 1.0, z - j));
-    let (i, j) = (i as i32, j as i32);
+    // As `floor`, without a call.
+    let floor = |v: f32| v as i32 - i32::from(v < 0.0);
+    let (i, j) = (floor(x), floor(z));
+    let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+    let (u, v) = (ease(x - i as f32), ease(z - j as f32));
     let a = hash(i, j, seed) * (1.0 - u) + hash(i + 1, j, seed) * u;
     let b = hash(i, j + 1, seed) * (1.0 - u) + hash(i + 1, j + 1, seed) * u;
     a * (1.0 - v) + b * v

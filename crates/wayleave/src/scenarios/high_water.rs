@@ -9,11 +9,12 @@ fn flood(city: &mut City, level: f32) {
     let reached = Wet.of(city);
     city.state.story.tally[0] = reached;
     city.state.economy.money -= reached * 4.0;
+    let water = city.land.flood(level);
     let wet: Vec<u32> = city
         .state
         .buildings
         .each()
-        .filter(|(_, b)| b.y < level)
+        .filter(|(_, b)| water.depth(&city.land, b.at) > 0.0)
         .map(|(id, _)| id)
         .collect();
     for id in wet {
@@ -28,14 +29,26 @@ const fn spring(year: u32, does: &'static [Effect]) -> Event {
 const fn ebb(year: u32) -> Event {
     quiet(From(year * YEAR + 320), &[Set(Rule::Water, 0.0)])
 }
+fn town(city: &mut City) {
+    let (upper, low) = (v2(-650.0, -650.0), v2(-420.0, -120.0));
+    build::quarter(city, upper, 0.2, (3, 3), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), upper);
+    build::link(city, 1, upper, low);
+    build::quarter(city, low, 0.2, (4, 3), (100.0, 88.0));
+    build::zone(city, Zone::Houses, low, 600.0);
+    build::zone(city, Zone::Flats, upper, 420.0);
+    build::zone(city, Zone::Shops, upper.lerp(low, 0.5), 130.0);
+    build::zone(city, Zone::Industry, upper + v2(-260.0, -160.0), 170.0);
+    build::grow(city, 7000, 0.9);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "high-water",
-    map: 1,
+    map: 4,
     month: 5,
     money: 120_000.0,
     days: 5 * YEAR,
-    setup: |city| build::town(city, 4000),
-    places: &[spot(-650.0, -200.0, 260.0), spot(-1300.0, -200.0, 260.0)],
+    setup: town,
+    places: &[spot(-420.0, -120.0, 420.0), spot(300.0, -760.0, 380.0)],
     goals: &[
         at_most(Tally(0), [600.0, 150.0, 0.0]),
         at_least(People, [6000.0, 7000.0, 8500.0]),

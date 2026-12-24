@@ -280,6 +280,12 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
       let c = vec3f(0.2, 0.195, 0.185) * (0.75 + 0.4 * grains(p, 60.0) + 0.1 * grains(p, 3.0));
       return paint(c * (1.0 - 0.3 * joint), 0.88, 0.2, 1.0);
     }
+    case 18u: { // fields, see streets_natural.wgsl
+      return paint(mix(lawn(p), vec3f(0.24, 0.2, 0.09), 0.6), 0.95, 1.0, 1.0);
+    }
+    case 19u: {
+      return paint(mix(lawn(p), vec3f(0.12, 0.1, 0.06), 0.6), 0.95, 1.0, 1.0);
+    }
     case 14u: {
       return paint(asphalt(p, 0.6 + 0.4 * f32(seed & 3u) / 3.0), 0.88, 0.15, 1.0);
     }

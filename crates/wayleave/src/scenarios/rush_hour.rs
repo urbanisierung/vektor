@@ -6,14 +6,31 @@ fn bridge(city: &mut City, kind: u8) {
     let place = city.state.story.scenario().places[0];
     city.resurface(place.at, place.radius, kind);
 }
+fn town(city: &mut City) {
+    let (west, east) = (v2(-600.0, -380.0), v2(980.0, -60.0));
+    build::quarter(city, west, 0.1, (5, 6), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), west);
+    // The bridge, and what everybody drives through on both sides of it.
+    build::link(city, 1, west, v2(170.0, -430.0));
+    build::road(city, 1, v2(170.0, -430.0), v2(430.0, -410.0));
+    build::link(city, 1, v2(430.0, -410.0), east);
+    build::quarter(city, east, 0.0, (4, 4), (120.0, 92.0));
+    build::zone(city, Zone::Houses, west, 900.0);
+    build::zone(city, Zone::Flats, west, 380.0);
+    build::zone(city, Zone::Shops, west, 90.0);
+    build::zone(city, Zone::Industry, east, 700.0);
+    build::zone(city, Zone::Offices, east, 260.0);
+    build::zone(city, Zone::Shops, east, 80.0);
+    build::grow(city, 25_000, 0.9);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "rush-hour",
-    map: 1,
+    map: 2,
     month: 8,
     money: 150_000.0,
     days: 3 * YEAR,
-    setup: |city| build::town(city, 6000),
-    places: &[spot(-1050.0, -200.0, 60.0), spot(-900.0, -100.0, 90.0)],
+    setup: town,
+    places: &[spot(300.0, -420.0, 130.0), spot(170.0, -430.0, 110.0)],
     goals: &[
         at_most(Commute, [32.0, 25.0, 18.0]),
         at_least(People, [22_000.0, 25_000.0, 28_000.0]),

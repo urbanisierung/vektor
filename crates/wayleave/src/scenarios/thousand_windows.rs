@@ -8,11 +8,11 @@ fn envoys(city: &mut City) {
 }
 pub const SCENARIO: Scenario = Scenario {
     name: "thousand-windows",
-    map: 1,
+    map: 10,
     month: 3,
     money: 200_000.0,
     days: 10 * YEAR,
-    places: &[spot(-1100.0, -200.0, 300.0)],
+    places: &[spot(-300.0, 900.0, 300.0)],
     goals: &[
         at_least(People, [20_000.0, 40_000.0, 60_000.0]),
         Goal {

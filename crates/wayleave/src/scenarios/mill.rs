@@ -1,14 +1,26 @@
 //! 3, The Mill Closes: Reedmoor lives by its paper mill, for one more year.
 use super::parts::*;
 
+fn town(city: &mut City) {
+    let (homes, mill) = (v2(-450.0, 700.0), v2(-230.0, 40.0));
+    build::quarter(city, homes, 0.15, (4, 4), (110.0, 88.0));
+    build::link(city, 1, build::entry(city), homes);
+    build::link(city, 1, homes, mill);
+    build::quarter(city, mill, 0.15, (2, 2), (130.0, 92.0));
+    build::zone(city, Zone::Houses, homes, 900.0);
+    build::zone(city, Zone::Flats, homes, 260.0);
+    build::zone(city, Zone::Shops, homes, 100.0);
+    build::zone(city, Zone::Industry, mill, 330.0);
+    build::grow(city, 9000, 0.9);
+}
 pub const SCENARIO: Scenario = Scenario {
     name: "the-mill-closes",
-    map: 1,
+    map: 3,
     month: 3,
     money: 90_000.0,
     days: 4 * YEAR,
-    setup: |city| build::town(city, 4000),
-    places: &[spot(-650.0, -200.0, 170.0), spot(-1050.0, -200.0, 200.0)],
+    setup: town,
+    places: &[spot(-230.0, 40.0, 340.0), spot(-450.0, 700.0, 160.0)],
     goals: &[
         at_most(Idle, [25.0, 15.0, 7.0]),
         at_least(People, [6500.0, 8500.0, 10_000.0]),
