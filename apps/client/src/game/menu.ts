@@ -1,8 +1,10 @@
 /** Start and pause screen over the live scene, usable with keyboard or gamepad alone. */
 import type { Tier } from "@vektor/engine";
+import { isPhone, type PadPrefs, padPrefs, setPadPrefs } from "@vektor/shell";
 import { deadzone, Pad } from "./controls";
 import { MODES } from "./modes";
 import { type Action, ACTIONS, defaultSettings, saveSettings, type Settings } from "./settings";
+import { dressPad } from "./touch";
 import { ui } from "./ui";
 
 const LABELS: Record<Action, string> = {
@@ -35,7 +37,7 @@ const TEMPLATE = `
   <section>
     <h1>Deck <b>9</b></h1>
     <p class="lead">Night shift. Level nine.</p>
-    <p class="touch" hidden>Drag on the left to steer. Pedals are on the right. Turn the phone sideways for a wider view.</p>
+    <p class="touch"></p>
     <button type="button" class="play">Play</button>
     <button type="button" class="quit" hidden>Back to title</button>
     <label>Name <input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Driver"></label>
@@ -43,6 +45,12 @@ const TEMPLATE = `
     <label>Quality <select class="tier">
       <option value="">Auto</option><option value="low">Low</option><option value="medium">Medium</option>
       <option value="high">High</option><option value="ultra">Ultra</option>
+    </select></label>
+    <label class="padset">Controls size <select class="size">
+      <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
+    </select></label>
+    <label class="padset">Buttons on <select class="hand">
+      <option value="right">Right</option><option value="left">Left</option>
     </select></label>
     <label>Mode <select class="mode"></select></label>
     <p class="rule"></p>
@@ -183,7 +191,6 @@ export function createMenu(
     settings.skill = Number(skill.value);
     saveSettings(settings);
   });
-  tier.value = applied;
   tier.addEventListener("change", () => {
     apply.hidden = tier.value === applied;
   });
@@ -261,7 +268,43 @@ export function createMenu(
     { signal, capture: true },
   );
 
-  q(".touch").hidden = !matchMedia("(pointer: coarse)").matches;
+  const size = q<HTMLSelectElement>(".size");
+  const hand = q<HTMLSelectElement>(".hand");
+  const showPad = (): void => {
+    const prefs = padPrefs();
+    size.value = prefs.size;
+    hand.value = prefs.hand;
+    const [steer, pedals] = prefs.hand === "right" ? ["left", "right"] : ["right", "left"];
+    q(".touch").textContent =
+      `Drag on the ${steer} to steer. Pedals are on the ${pedals}. Pause is at the top.`;
+    const controls = root.querySelector<HTMLElement>(".touchpad");
+    if (controls) dressPad(controls);
+  };
+  for (const [select, key] of [
+    [size, "size"],
+    [hand, "hand"],
+  ] as const) {
+    select.addEventListener("change", () => {
+      setPadPrefs({ [key]: select.value } as Partial<PadPrefs>);
+      showPad();
+    });
+  }
+  showPad();
+  // A phone has its own rows from the start; elsewhere they show once a finger has been used.
+  el.classList.toggle("on-phone", isPhone());
+  if (isPhone()) tier.add(new Option("Phone", "phone"), 1);
+  tier.value = applied;
+
+  // Leaving the tab pauses; the phone may drop the page, so what is chosen is kept.
+  doc.addEventListener(
+    "visibilitychange",
+    () => {
+      if (doc.visibilityState !== "hidden") return;
+      saveSettings(settings);
+      if (!ui.menuOpen) open(true);
+    },
+    { signal },
+  );
   showKeys();
   open(false);
 
