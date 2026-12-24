@@ -72,8 +72,8 @@ test("a full street that is looked at from near by has cars that drive one by on
   }
 });
 
-/** Triangles of everything within reach, as far as the detail says: nobody behind the camera is left out, so it is too many. */
-test("on a phone a view into the main street costs less than a third of the picture's budget", async () => {
+/** Triangles of everything within reach, as far as the detail says: walls hide nobody, so it is too many. */
+test("on a phone a view into the full main street costs less than a third of the picture's budget", async () => {
   const eye = [-1272, 27, -193];
   const patches = await stage("moving", eye, [-1180, 16, -201], 60);
   const shapes = buildShapes(true);
@@ -86,8 +86,9 @@ test("on a phone a view into the main street costs less than a third of the pict
       const id = (info >> 16) & 255;
       const lane = info >>> 24 === 0 ? LANES[id]! : null;
       const [x, z] = [data[at]! - eye[0]!, data[at + 2]! - eye[2]!];
-      if (x < 0) continue;
       const far = Math.hypot(x, z);
+      // The view goes east, and is less than 100 degrees wide on a phone held sideways.
+      if (x < 0.64 * far) continue;
       const { levels } = things[lane ? lane.things[0]!.thing : id]!;
       const level = levels.find((l) => far <= l.to);
       if (level) sum += (lane?.density ?? 1) * (shapes[level.shape]!.indices.length / 3);

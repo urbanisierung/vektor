@@ -451,6 +451,8 @@ fn a_city_of_a_hundred_thousand_stays_fast() {
         let one = Instant::now();
         let s = &mut city.state;
         s.traffic.step(&mut s.roads, &s.buildings, &mut s.transit);
+        s.fleet
+            .step(&s.roads, &s.buildings, &s.traffic, &mut s.transit);
         let ms = one.elapsed().as_secs_f64() * 1e3;
         worst = worst.max(ms);
         slow += u32::from(ms > 1.5);

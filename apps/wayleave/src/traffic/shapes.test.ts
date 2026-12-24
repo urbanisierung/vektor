@@ -32,6 +32,7 @@ const WANTED: readonly (readonly [keyof typeof Shape, number, number, Range, Ran
   ["coach", 700, 200, [17.8, 18.2], [3.6, 4.3], [2.6, 3]],
   ["lamp", 2, 60000, [2, 2], [2, 2], [0, 0]],
   ["shelter", 200, 400, [4.5, 5.6], [2.4, 2.9], [1.5, 1.9]],
+  ["vanFar", 40, 4000, [5.4, 5.8], [2.2, 2.7], [1.9, 2.5]],
 ];
 
 const shapes = buildShapes();

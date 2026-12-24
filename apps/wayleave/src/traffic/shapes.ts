@@ -47,6 +47,7 @@ export const Shape = {
   coach: 24,
   lamp: 25,
   shelter: 26,
+  vanFar: 27,
 } as const;
 
 const glass = paint(0x121a24, 20, 170);
@@ -762,6 +763,13 @@ const longFar = (): CrowdShape =>
     .part(dark, (m) => block(m, [-4, 4], [0, 0.45], 1.15), 0)
     .shape(3000, false);
 
+const vanFar = (): CrowdShape =>
+  new Model()
+    .part(body, (m) => block(m, [-2.8, 1.75], [0, 2.42], 1), 0)
+    .part(body, (m) => block(m, [1.75, 2.8], [0, 1.25], 0.98), 0)
+    .part(glass, (m) => block(m, [1.75, 2.4], [1.25, 2.3], 0.96, [1.75, 1.8], 0.9), 0)
+    .shape(4000, false);
+
 /** A forward control cab whose front is at `front`, `high` to its roof. */
 function cab(model: Model, p: typeof body, front: number, high: number): void {
   shell(
@@ -1218,7 +1226,7 @@ function person(model: Model, q: Pose, walks = false): Model {
           tube(
             m,
             [
-              [[c[0], c[1] + 0.05 * s, c[2] + w * 0.215 * s], 0.062 * s],
+              [[c[0], c[1] + 0.05 * s, c[2] + w * 0.18 * s], 0.066 * s],
               [elbow, 0.047 * s],
               [on(0.8), 0.035 * s],
             ],
@@ -1305,8 +1313,8 @@ function stride(x: number, k: number, lead: -1 | 1, size = 1, round?: number): P
     p(way * k, way > 0 ? 0.07 : 0.11, w * 0.1),
   ];
   const arm = (way: number, w: number): readonly [V3, V3] => [
-    p(way * k * 0.45, 1.13, w * 0.265),
-    p(way * k * 0.85 + 0.05, 0.86, w * 0.27),
+    p(way * k * 0.45, 1.13, w * 0.235),
+    p(way * k * 0.85 + 0.05, 0.86, w * 0.24),
   ];
   return {
     hip: p(0, 0.92),
@@ -1633,6 +1641,7 @@ const MAKERS: Record<keyof typeof Shape, () => CrowdShape> = {
   coach,
   lamp,
   shelter,
+  vanFar,
 };
 
 /** People, whose shadows a small screen does not show. */

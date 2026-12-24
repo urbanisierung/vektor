@@ -10,16 +10,18 @@
 
 The look of a jam must equal the number in the panel. Tests: flow is conserved; a second bridge halves a jam at the first; a bus line takes cars off its street; the same bits every time. 1.5 ms worst tick with 100,000 people. `apps/hudson/src/life` is the start for shapes and records.
 
-## State (2026-12-24 10:35 UTC, paused to free a machine)
+## State (2026-12-24)
 
-Done: T1 to T3 (`traffic.rs`, `transit.rs`, `tests/traffic.rs`; speed: `cargo test --release -p wayleave --test traffic -- --ignored --nocapture`), meshes of all vehicles and people
-(`apps/wayleave/src/traffic/shapes.ts`, tested, never seen in the engine).
+Done, contracts ABI 709 and `SAVE` 7. Rules: `traffic.rs` (flow), `transit.rs` (lines), `fleet.rs` (single vehicles). Screen: `apps/wayleave/src/traffic/`.
 
-Next, in this order:
-
-1. `fleet.rs`, query 7, ABI 706: a `Mover` (path of arcs, place, speed, stops) shared by single vehicles and by the buses and trams of `transit.rs` (`Line::path`, `calls`, `DWELL`), in real seconds of the picture. A call for the
-   services: kind, from building, to building, seconds of work there. `Traffic::between` finds ways and is fast for short ones.
-2. Engine crowd, additions that are off by default: a clock of its own for a `Crowd` (traffic stands when the game does), a patch whose records can be written each frame, metres moved in the unused `to.z` of motion 1, brake lamps by day.
-3. `src/traffic/{table,records,index}.ts`: lanes in steps of speed, density and share of lorries, chosen by load, so that a change of load only swaps records; `s` of a lane chosen so that cars bunch up at the crossing (`CROWD_BLOCK`).
-   Trams as sections that follow the way. Then parked cars, people on pavements, at stops, in parks.
-4. Bus and tram lines need a depot, trams need rails (`transit::serves`), trains to outside; one-way roads in `Traffic::sync`; crossings from query 11.
+- **Two kinds of cars.** Within 300 m of what is looked at (170 m on phones) `drive.ts` lets each car drive by itself: it follows, queues at lights, gives way,
+  turns along curves, waits behind buses. Its numbers and speeds come from the sim's flow. Further off the engine's crowd stands in (`records.ts`, `table.ts`).
+- **Quiet streets show more cars than the sim counts** (`LIVELY` in `records.ts`), or they look dead; a full lane is as full as it says.
+- **Trams need rails:** boulevard or tram street, 1.6 m to both sides of the middle. Anywhere else the command answers `NoRoad`.
+- Fires call an engine from the nearest fire house (`Fleet::alarm`); `snow` sends ploughs from bus depots. A fire lasts a few seconds of the picture, an engine
+  needs half a minute through a town: it often comes too late to be seen at work. The rules of fires belong to `trouble.rs`.
+- People walk in the shader: a limb's number in the top byte of a vertex's look, see `CrowdShape` in the engine's `api.ts`.
+- Looking: `shot=crossing,cars,above&town=moving&tier=low&days=100&settle=1&ticks=1&hour=11`, `shot=bridge&town=bridges`; `jam=0.3` fills every road, for looking only.
+- Measured natively, 95,000 people on 1,900 roads: 0.37 ms a tick, 1.26 ms at worst, flow and vehicles together. 640 cars one by one: 0.5 ms a frame in Node.
+- Not done: trains on railways, buses that come from depots, people who sit in squares (`Thing.sitter` is there), posts of traffic lights, lit windows of trams.
+  Never measured on a real graphics card or phone.
