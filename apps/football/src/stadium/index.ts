@@ -25,7 +25,17 @@ function setter(engine: Engine) {
   const instances = new Uint32Array([0]);
   return {
     drifting,
-    put({ stuff, at = [0, 0, 0], drifts, near, far, castsShadow, vertices, indices }: Piece): void {
+    put({
+      stuff,
+      at = [0, 0, 0],
+      many,
+      drifts,
+      near,
+      far,
+      castsShadow,
+      vertices,
+      indices,
+    }: Piece): void {
       const key = JSON.stringify(stuff);
       let material = materials.get(key);
       if (material === undefined) {
@@ -33,14 +43,15 @@ function setter(engine: Engine) {
         material = engine.addMaterial({ ...rest, layer: surface ? SURFACES[surface]! : -1 });
         materials.set(key, material);
       }
-      const transforms = engine.createTransforms(1);
-      transforms.write(matrixAt(at));
+      const count = many ? many.length / 16 : 1;
+      const transforms = engine.createTransforms(count);
+      transforms.write(many ?? matrixAt(at));
       if (drifts) drifting.push(transforms);
       engine.addBatch({
         mesh: engine.addMesh({ vertices, indices }),
         material,
         transforms,
-        instances,
+        instances: many ? Uint32Array.from({ length: count }, (_, i) => i) : instances,
         ...(near !== undefined && { near }),
         ...(far !== undefined && { far }),
         ...(castsShadow !== undefined && { castsShadow }),
@@ -75,7 +86,7 @@ export function createStadium(stage: Stage): Part & {
     lean: isLean(engine.context.quality.tier),
     only: params.get("only"),
   };
-  worker.postMessage(order);
+  worker.postMessage(order, []);
   const ready = made.then(({ pieces, ms }) => {
     worker.terminate();
     if (still) {

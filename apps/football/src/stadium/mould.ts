@@ -26,7 +26,10 @@ export function mould({ club, lean, only }: Order): Moulded {
   const ground = groundOf(club);
   const pieces: Piece[] = [];
   if (only !== "city")
-    pieces.push(...buildStands(ground, HOMES[club.id]!, lean), ...buildBeside(ground, club, lean));
+    pieces.push(
+      ...buildStands(ground, HOMES[club.id]!, club, lean),
+      ...buildBeside(ground, club, lean),
+    );
   if (only !== "stands") {
     const kit = new Kit(lean, { castsShadow: false });
     CITIES[club.id]?.build(kit);
