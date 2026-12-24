@@ -2,6 +2,7 @@
 import { type Engine, isLean } from "@vektor/engine";
 import { PLAYERS, SQUAD } from "@vektor/football-wasm";
 import type { Rig } from "@vektor/people";
+import { styleOf } from "../clubs/kits";
 import type { Kit } from "../clubs/list";
 import { type Footballer, squadOf } from "../clubs/squads";
 import { apart, type Fixture } from "../fixture";
@@ -57,6 +58,7 @@ export async function createCast(engine: Engine, fixture: Fixture, only?: Only) 
     const team = i < 11 ? 0 : 1;
     return {
       kit: i % 11 ? fixture.kits[team] : fixture.keepers[team],
+      ...(i % 11 && { style: styleOf(clubs[team]) }),
       team,
       number: squads[team][shirt]!.number,
       name: team * SQUAD + shirt,

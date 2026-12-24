@@ -1,6 +1,8 @@
 /** Everything printed on people: digits, crests, names, sponsors. One picture for a match. */
+import { sponsorOf } from "../../clubs/brands";
+import { crestOf } from "../../clubs/crests";
+import { paint } from "../../clubs/drawing";
 import type { Club, Kit } from "../../clubs/list";
-import { CRESTS, paintSponsor } from "./crests";
 
 /** Texels at full size; phones take half. As in paint.wgsl. */
 export const PRINTS = {
@@ -106,6 +108,23 @@ function name(c: Ctx, text: string, cx: number, baseline: number): void {
   c.restore();
 }
 
+const SIGNS = [
+  `800 116px "Barlow Condensed", "Roboto Condensed", "Arial Narrow", Arial, sans-serif`,
+  `700 116px Georgia, "Times New Roman", serif`,
+  `italic 800 116px "Trebuchet MS", "Segoe UI", sans-serif`,
+];
+/** The firm on the chest in a box of 576 by 192, one colour: the shirt's print. */
+export function paintSponsor(c: Ctx, club: Club): void {
+  const { id, name: firm } = sponsorOf(club);
+  c.save();
+  c.fillStyle = "#fff";
+  c.textAlign = "center";
+  c.textBaseline = "alphabetic";
+  c.font = SIGNS[id.length % SIGNS.length]!;
+  c.fillText(firm.toUpperCase(), 288, 136, 548);
+  c.restore();
+}
+
 /** The sheet as it is painted, transparent but for the prints. */
 export function drawPrints(job: PrintJob, scale: number): OffscreenCanvas {
   const canvas = new OffscreenCanvas(PRINTS.width * scale, PRINTS.height * scale);
@@ -124,13 +143,13 @@ export function drawPrints(job: PrintJob, scale: number): OffscreenCanvas {
       c.restore();
     }
     const club = job.clubs[team]!;
-    c.save();
-    c.translate(PRINTS.crest.x, team * height);
-    CRESTS[club.id]!(c, club.home);
-    c.restore();
+    // The two contexts share all that `paint` calls.
+    const flat = c as unknown as CanvasRenderingContext2D;
+    const { x, size } = PRINTS.crest;
+    paint(flat, crestOf(club), x + 6, team * height + 6, size - 12);
     c.save();
     c.translate(PRINTS.sponsor.x, team * height);
-    paintSponsor(c, club.id);
+    paintSponsor(c, club);
     c.restore();
   }
   c.fillStyle = "#fff";

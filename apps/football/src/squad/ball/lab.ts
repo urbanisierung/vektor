@@ -9,11 +9,12 @@ import { Mesher } from "@vektor/shell";
 import { fixtureOf } from "../../fixture";
 import type { Stage } from "../../part";
 import { createBall } from "../ball";
+import { crestOf } from "../../clubs/crests";
+import { paint } from "../../clubs/drawing";
 import { CLUBS } from "../../clubs/list";
 import { squadOf } from "../../clubs/squads";
-import { CRESTS, paintSponsor } from "../body/crests";
 import { boneRest, OFFICIAL } from "../body/person";
-import { drawPrints } from "../body/prints";
+import { drawPrints, paintSponsor } from "../body/prints";
 import { createHeld, palmOf } from "../held";
 import { ORANGE, paintBall, WHITE } from "./paint";
 
@@ -103,16 +104,16 @@ function clubs(): OffscreenCanvas {
     c.translate((i % 4) * 400, Math.floor(i / 4) * 225);
     c.fillStyle = club.home.shirt;
     c.fillRect(0, 0, 400, 225);
-    CRESTS[club.id]!(c, club.home);
+    paint(c as unknown as CanvasRenderingContext2D, crestOf(club), 0, 0, 192);
     // As large as on the gantry's screen.
     c.save();
     c.translate(200, 20);
     c.scale(0.25, 0.25);
-    CRESTS[club.id]!(c, club.home);
+    paint(c as unknown as CanvasRenderingContext2D, crestOf(club), 0, 0, 192);
     c.restore();
     const words = new OffscreenCanvas(576, 192);
     const w = words.getContext("2d")!;
-    paintSponsor(w, club.id);
+    paintSponsor(w, club);
     w.globalCompositeOperation = "source-in";
     w.fillStyle = club.home.print;
     w.fillRect(0, 0, 576, 192);

@@ -349,6 +349,35 @@ fn pattern_at(x: f32, y: f32, px: f32) -> vec3f {
   return mix(first, second, s);
 }
 
+/** The faint second pattern woven into a shirt (`Fine` in clubs/kits.ts): how much of it is at x, y. */
+fn woven_at(x: f32, y: f32, px: f32) -> f32 {
+  let fine = row(14u);
+  let s = sin(fine.w);
+  let c = cos(fine.w);
+  // In repeats, from their middle.
+  let p = vec2f(c * x + s * y, c * y - s * x) / fine.y;
+  let e = px / fine.y;
+  let half = 0.5 * fine.z;
+  let q = abs(fract(p) - 0.5);
+  var d = 0.0;
+  switch u32(fine.x + 0.5) {
+    case 1u: { d = abs(fract(p.y - abs(fract(p.x) - 0.5)) - 0.5) - half; }
+    case 2u: { d = length(q) - half; }
+    case 3u: { d = min(q.x, q.y) - half; }
+    case 4u: { d = abs(fract(p.y + 0.16 * sin(p.x * 2.0 * PI)) - 0.5) - half; }
+    case 5u: { d = abs(q.x + q.y - 0.5) * 0.7 - half; }
+    case 6u: { d = abs(fract(p.y - 0.5 * abs(fract(2.0 * p.x) - 0.5)) - 0.5) - half; }
+    case 7u: {
+      // Rays from the middle of the chest's lower edge; `pitch` apart at half a metre.
+      let to = vec2f(x, y - 0.8);
+      let turns = atan2(to.x, to.y) * 0.5 / fine.y;
+      d = (abs(fract(turns) - 0.5) - half) * max(length(to), 0.05) * 2.0;
+    }
+    default: { d = q.x - half; }
+  }
+  return under(d, e) * row(13u).w * (1.0 - smoothstep(0.25, 0.7, e));
+}
+
 fn painted_shirt(spot: Spot, back: bool) -> Painted {
   // Reading direction: seen from the front the wearer's right is on our left.
   let turn = select(-1.0, 1.0, back);
@@ -363,6 +392,7 @@ fn painted_shirt(spot: Spot, back: bool) -> Painted {
     // Numbers need a calm ground.
     color = mix(color, row(2u).rgb, within(vec2f(x, y - 1.27), vec2f(0.15, 0.2), px));
   }
+  color = mix(color, row(13u).rgb, woven_at(x, y, px));
   let print = row(6u).rgb;
   let team = row(5u).w;
   let plain = row(6u).w > 0.5;
@@ -489,7 +519,7 @@ fn paint_figure(in: Varying) -> Painted {
     }
     case 7u: {
       let stripe = under(abs(spot.q.x) - 0.011, spot.px);
-      return painted_cloth(spot, mix(row(4u).rgb, row(3u).rgb, stripe), spot.q, 0.0);
+      return painted_cloth(spot, mix(row(4u).rgb, row(12u).rgb, stripe), spot.q, 0.0);
     }
     case 8u: {
       let rings = under(abs(spot.q.y - 0.4) - 0.022, spot.px) * under(-abs(spot.q.y - 0.4) + 0.008, spot.px);
@@ -498,7 +528,7 @@ fn paint_figure(in: Varying) -> Painted {
     case 9u: { return painted_boot(spot, false); }
     case 10u: { return painted_boot(spot, true); }
     case 11u: { return painted_cloth(spot, row(11u).rgb, spot.q, 0.6); }
-    case 12u: { return painted_cloth(spot, row(3u).rgb, spot.q, 0.8); }
+    case 12u: { return painted_cloth(spot, row(12u).rgb, spot.q, 0.8); }
     case 13u: {
       var made = painted_cloth(spot, vec3f(0.8, 0.72, 0.06), spot.q, 0.8);
       made.gone = row(8u).w < 0.5;

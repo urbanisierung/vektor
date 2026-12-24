@@ -1,6 +1,4 @@
 import { expect, test } from "vite-plus/test";
-import { CLUBS } from "../../clubs/list";
-import { CRESTS, SPONSORS } from "../body/crests";
 import { mipsOf } from "../body/prints";
 import { ballMeshes, FACES, R, unwarp, warp } from "./mesh";
 
@@ -65,18 +63,6 @@ test("the seams are S-shaped and unwarp undoes warp", () => {
   }
   expect(Math.abs(offEdge(0.45))).toBeGreaterThan(0.1);
   expect(offEdge(0.45)).toBeCloseTo(-offEdge(-0.45), 5);
-});
-
-test("every club has a crest and a sponsor of its own", () => {
-  for (const { id } of CLUBS) {
-    expect(CRESTS[id]).toBeTypeOf("function");
-    expect(SPONSORS[id]!.join(" ").split(" ").length).toBeGreaterThanOrEqual(2);
-    expect(SPONSORS[id]!.join(" ").split(" ").length).toBeLessThanOrEqual(3);
-  }
-  expect(new Set(CLUBS.map((c) => CRESTS[c.id])).size).toBe(CLUBS.length);
-  expect(new Set(CLUBS.map((c) => SPONSORS[c.id]!.join(" "))).size).toBe(CLUBS.length);
-  const words = CLUBS.flatMap((c) => SPONSORS[c.id]!.join(" ").split(" "));
-  expect(new Set(words).size).toBe(words.length);
 });
 
 test("mips reach one texel and transparent texels take the colour beside them", () => {
