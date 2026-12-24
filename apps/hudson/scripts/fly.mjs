@@ -14,14 +14,20 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const server = await preview({ root, preview: { port: 0 } });
 
 /** Runs before the page: no draws, a clock of our own, and a look at the sim, the tiles and the GPU's memory. */
-function before(speed) {
+function prepare(speed) {
   for (const [type, methods] of [
     [GPURenderPassEncoder, ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"]],
     [GPUComputePassEncoder, ["dispatchWorkgroups", "dispatchWorkgroupsIndirect"]],
   ])
     for (const name of methods) type.prototype[name] = () => {};
 
-  const fly = (window.fly = { bytes: 0, buffers: 0, textures: 0, levels: new Map(), late: new Map() });
+  const fly = (window.fly = {
+    bytes: 0,
+    buffers: 0,
+    textures: 0,
+    levels: new Map(),
+    late: new Map(),
+  });
   // More than six times as fast needs more frames than the browser gives: a tenth of a second is the longest.
   const real =
     speed > 6
@@ -56,8 +62,17 @@ function before(speed) {
     const s = d.size;
     const [w, h = 1, layers = 1] = Array.isArray(s) ? s : [s.width, s.height, s.depthOrArrayLayers];
     const f = d.format;
-    const texel = /^bc[14]|^etc2-rgb8/.test(f) ? 0.5 : /^bc|^astc|^r8/.test(f) ? 1
-      : /^rg8|^r16|depth16/.test(f) ? 2 : /^rgba16|^rg32/.test(f) ? 8 : /^rgba32/.test(f) ? 16 : 4;
+    const texel = /^bc[14]|^etc2-rgb8/.test(f)
+      ? 0.5
+      : /^bc|^astc|^r8/.test(f)
+        ? 1
+        : /^rg8|^r16|depth16/.test(f)
+          ? 2
+          : /^rgba16|^rg32/.test(f)
+            ? 8
+            : /^rgba32/.test(f)
+              ? 16
+              : 4;
     return w * h * layers * texel * ((d.mipLevelCount ?? 1) > 1 ? 4 / 3 : 1) * (d.sampleCount ?? 1);
   };
   for (const [name, count, bytes] of [
@@ -144,10 +159,10 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
 /** Presses a button of the page by its name, without waiting for a frame. */
 const press = (name) =>
-  page.evaluate((name) => {
-    const named = (b) => (b.getAttribute("aria-label") ?? b.textContent) === name;
+  page.evaluate((wanted) => {
+    const named = (b) => (b.getAttribute("aria-label") ?? b.textContent) === wanted;
     const b = [...document.querySelectorAll("button")].find(named);
-    if (!b) throw new Error(`no button ${name}`);
+    if (!b) throw new Error(`no button ${wanted}`);
     b.click();
   }, name);
 const command = (...args) =>
@@ -161,7 +176,14 @@ const memory = () =>
     const { bytes, buffers, textures, sim, time } = window.fly;
     const mb = (n) => Math.round(n / 1e5) / 10;
     const heap = mb(window.performance.memory.usedJSHeapSize);
-    return { minute: Math.round(time / 60), heap, gpu: mb(bytes), buffers, textures, sim: mb(sim.memory.buffer.byteLength) };
+    return {
+      minute: Math.round(time / 60),
+      heap,
+      gpu: mb(bytes),
+      buffers,
+      textures,
+      sim: mb(sim.memory.buffer.byteLength),
+    };
   });
 
 async function tasks() {
@@ -169,8 +191,12 @@ async function tasks() {
   const [mine, of] = part.split("/").map(Number);
   const only = process.argv[4];
   const list = TASKS.flatMap((task, index) =>
-    [0, 1, 2].filter((a) => task.machines & (1 << a)).map((aircraft) => ({ ...task, index, aircraft })),
-  ).filter((t) => !only || t.id === only).filter((_, i) => i % of === mine);
+    [0, 1, 2]
+      .filter((a) => task.machines & (1 << a))
+      .map((aircraft) => ({ ...task, index, aircraft })),
+  )
+    .filter((t) => !only || t.id === only)
+    .filter((_, i) => i % of === mine);
   const machines = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
   for (const { id, index, aircraft, kind } of list) {
     await page.keyboard.press("Escape");
@@ -184,27 +210,45 @@ async function tasks() {
     }, index);
     if (kind !== "tour") await command(6, 1);
     if (id === "photo-sunset") await page.keyboard.down("c");
-    const end = await page.evaluate(async ({ photo }) => {
-      const { fly } = window;
-      const from = fly.time;
-      let ends = 0;
-      let was = 0;
-      while (fly.time - from < 1500) {
-        const w = fly.words(16);
-        if (w[0] && !was) ends++;
-        was = w[0];
-        if (w[0] && ends) return { state: w[8], ended: w[0], step: w[9], ends, at: [...fly.floats(3)].map(Math.round), seconds: Math.round(fly.time - from) };
-        if (w[8] !== 1 && fly.time - from > 1)
-          return { state: w[8], step: w[9], medal: w[10], aircraft: w[4], ends, seconds: Math.round(fly.time - from) };
-        if (photo) {
-          dispatchEvent(new KeyboardEvent("keydown", { code: "KeyC", key: "c" }));
-          await new Promise((done) => setTimeout(done, 60));
-          dispatchEvent(new KeyboardEvent("keyup", { code: "KeyC", key: "c" }));
+    const end = await page.evaluate(
+      async ({ photo }) => {
+        const { fly } = window;
+        const from = fly.time;
+        let ends = 0;
+        let was = 0;
+        while (fly.time - from < 1500) {
+          const w = fly.words(16);
+          if (w[0] && !was) ends++;
+          was = w[0];
+          if (w[0] && ends)
+            return {
+              state: w[8],
+              ended: w[0],
+              step: w[9],
+              ends,
+              at: [...fly.floats(3)].map(Math.round),
+              seconds: Math.round(fly.time - from),
+            };
+          if (w[8] !== 1 && fly.time - from > 1)
+            return {
+              state: w[8],
+              step: w[9],
+              medal: w[10],
+              aircraft: w[4],
+              ends,
+              seconds: Math.round(fly.time - from),
+            };
+          if (photo) {
+            dispatchEvent(new KeyboardEvent("keydown", { code: "KeyC", key: "c" }));
+            await new Promise((done) => setTimeout(done, 60));
+            dispatchEvent(new KeyboardEvent("keyup", { code: "KeyC", key: "c" }));
+          }
+          await new Promise((done) => setTimeout(done, 20));
         }
-        await new Promise((done) => setTimeout(done, 20));
-      }
-      return { state: -1, step: fly.words(16)[9], ends };
-    }, { photo: id === "photo-sunset" });
+        return { state: -1, step: fly.words(16)[9], ends };
+      },
+      { photo: id === "photo-sunset" },
+    );
     const good = end.state === 2 && end.ends === 0 && end.aircraft === aircraft;
     check(good, `${id}, ${machines[aircraft].split(",")[0]}: ${JSON.stringify(end)}`);
     // The words that say how it ended.
@@ -212,7 +256,7 @@ async function tasks() {
   }
 }
 
-async function late() {
+async function acrossTown() {
   // Straight on from JFK, hands off but for the throttle.
   const jfk = [3, 14_900, 155, 10_200, (331 * Math.PI) / 180];
   await command(...jfk);
@@ -233,7 +277,7 @@ async function late() {
     const heights = [];
     let speed = 0;
     let ends = 0;
-    for (let was = 0, before = fly.time; fly.time - from < 700; ) {
+    for (let was = 0, before = fly.time; fly.time - from < 700;) {
       const f = fly.floats(80);
       const [, y, z] = f;
       if (z < -13_500) break;
@@ -255,10 +299,19 @@ async function late() {
     }
     const f = fly.floats(80);
     return {
-      seconds: Math.round(fly.time - from), checks, speed: Math.round(speed), ends, lateFor: Math.round(lateFor * 10) / 10,
-      lowest: Math.round(Math.min(...heights)), highest: Math.round(Math.max(...heights)),
-      end: [...f.slice(0, 3)].map(Math.round),
-      late: [...late].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}: ${Math.round(v)} m`), tiles: late.size,
+      seconds: Math.round(fly.time - from),
+      checks,
+      speed: Math.round(speed),
+      ends,
+      lateFor: Math.round(lateFor * 10) / 10,
+      lowest: Math.round(Math.min(...heights)),
+      highest: Math.round(Math.max(...heights)),
+      end: [f[0], f[1], f[2]].map(Math.round),
+      late: [...late]
+        .toSorted((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map(([k, v]) => `${k}: ${Math.round(v)} m`),
+      tiles: late.size,
     };
   });
   console.log(JSON.stringify(result, null, 1));
@@ -273,17 +326,20 @@ async function hour() {
   await press("Fly on").catch(() => {});
   const seen = [];
   const from = await page.evaluate(() => window.fly.time);
-  for (let minutes = 0; minutes <= 60; ) {
-    await page.evaluate(async (until) => {
-      const { fly } = window;
-      while (fly.time < until) {
-        if (fly.words(16)[8] !== 1) {
-          fly.sim.command(4, 12, 0, 0, 0);
-          fly.sim.command(6, 1, 0, 0, 0);
+  for (let minutes = 0; minutes <= 60;) {
+    await page.evaluate(
+      async (until) => {
+        const { fly } = window;
+        while (fly.time < until) {
+          if (fly.words(16)[8] !== 1) {
+            fly.sim.command(4, 12, 0, 0, 0);
+            fly.sim.command(6, 1, 0, 0, 0);
+          }
+          await new Promise((done) => setTimeout(done, 10));
         }
-        await new Promise((done) => setTimeout(done, 10));
-      }
-    }, from + minutes * 60);
+      },
+      from + minutes * 60,
+    );
     const now = await memory();
     seen.push(now);
     if (minutes === 0) await page.evaluate(() => (window.fly.frames = 0));
@@ -298,11 +354,11 @@ async function hour() {
 }
 
 try {
-  await page.addInitScript(before, SPEED);
+  await page.addInitScript(prepare, SPEED);
   const url = server.resolvedUrls.local[0];
   await page.goto(`${url}?tier=${mode === "tasks" ? "low" : "high"}&scale=0.5&fixed`);
   await page.locator("#loading").waitFor({ state: "detached", timeout: 300_000 });
-  await { tasks, late, hour }[mode]();
+  await { tasks, late: acrossTown, hour }[mode]();
 } catch (error) {
   errors.push(String(error));
 } finally {
