@@ -3,9 +3,11 @@ import { type Engine, isLean, type MaterialId, type Transforms } from "@vektor/e
 import type { Seats } from "../fans/seats";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
+import { createBoards } from "./boards";
 import { groundOf } from "./ground";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
+import { createScreens } from "./screens";
 
 /** Repeats of the water's texture, metres; and how fast it drifts. */
 const WAVES = 24;
@@ -45,10 +47,11 @@ function setter(engine: Engine) {
   };
 }
 
-export function createStadium({ engine, fixture, places, params, still }: Stage): Part & {
+export function createStadium(stage: Stage): Part & {
   /** All places in this ground, for `fans`. */
   seats: Promise<Seats>;
 } {
+  const { engine, fixture, places, params, still } = stage;
   const ground = groundOf(fixture.home);
   Object.assign(places, {
     gantry: [...ground.gantry],
@@ -80,10 +83,12 @@ export function createStadium({ engine, fixture, places, params, still }: Stage)
     } else waiting.push(...pieces);
   });
   const moved = matrixAt([0, 0, 0]);
+  const parts = [createBoards(stage, ground), createScreens(stage, ground)];
   return {
     seats: made.then(({ seats }) => seats),
     settle: () => ready,
-    update(_, time) {
+    update(dt, time, cues) {
+      for (const part of parts) part.update(dt, time, cues);
       // A few pieces a frame, so that none of them takes long.
       for (let i = 0; i < 3 && waiting.length > 0; i++) put(waiting.shift()!);
       if (drifting.length === 0) return;
