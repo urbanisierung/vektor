@@ -7,9 +7,11 @@ import {
   Fault,
   Goal,
   loadCity,
+  MAPS,
   Measure,
   Road,
   RULES,
+  Shape,
   Stat,
   Tale,
   Zone,
@@ -71,3 +73,42 @@ test("a scenario tells how it stands", async () => {
   expect(words.length).toBe(goal + words[Tale.goals]! * Goal.words);
   expect(city.act({ do: "begin", scenario: 99 })).toBe(Fault.unknown);
 });
+
+test("land is shaped, and says where", async () => {
+  const city = await load();
+  const stroke = [
+    [-700, -300],
+    [-640, -300],
+  ] as const;
+  const raise = { do: "shape", how: Shape.raise, radius: 40, metres: 5, stroke } as const;
+  const preview = city.preview(raise);
+  expect(preview.fault).toBe(Fault.none);
+  const [cost, cut, fill] = preview.floats;
+  expect(cut).toBe(0);
+  expect(fill).toBeGreaterThan(10_000);
+  expect(cost).toBeGreaterThan(100);
+  city.refresh();
+  const version = city.stats[Stat.land]!;
+  expect(city.landSince(version)).toBeNull();
+  const before = city.height(-670, -300);
+  city.act(raise);
+  expect(city.height(-670, -300)).toBeCloseTo(before + 5, 0);
+  const box = city.landSince(version)!;
+  expect(box[0]).toBeLessThan(-720);
+  expect(box[2]).toBeGreaterThan(-620);
+});
+
+test("every map is made in time and says what it is", async () => {
+  const city = await load();
+  let longest = 0;
+  for (let map = 1; map <= MAPS.length; map++) {
+    const start = performance.now();
+    city.found(map);
+    longest = Math.max(longest, performance.now() - start);
+    const place = city.place();
+    expect(place.finds.length).toBeGreaterThan(1);
+    expect(place.highway.length).toBeGreaterThan(0);
+  }
+  console.log(`the longest map: ${longest.toFixed(0)} ms`);
+  expect(longest).toBeLessThan(3000);
+}, 30_000);

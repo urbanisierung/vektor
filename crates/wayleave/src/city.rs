@@ -1,21 +1,23 @@
 //! The city as a whole: takes commands, and lets time pass.
 use crate::buildings::{Building, Buildings, CATALOG};
-use crate::command::{Command, Fault};
+use crate::command::{Command, Fault, How};
 use crate::economy::Economy;
 use crate::growth;
-use crate::land::Land;
+use crate::land::{Change, Land};
 use crate::lots::{self, DEEP, PLOT, Strip, Zone, Zones};
 use crate::maps;
 use crate::maths::{Rng, V2, v2};
 use crate::roads::{self, KINDS, PAVEMENT, Plan, Roads};
 use crate::scenario::{self, Rule, Story};
 use crate::scenarios::SCENARIOS;
-use crate::{CHUNKS, DAY, MONTH, chunk_of};
+use crate::{CHUNKS, DAY, MONTH, PLAY, chunk_of};
 use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 2;
+const SAVE: u32 = 3;
+/// Coins for a cubic metre of earth that is moved.
+const EARTH: f32 = 0.05;
 
 /// What is saved, but for the zones.
 #[derive(Serialize, Deserialize)]
@@ -31,6 +33,8 @@ pub struct State {
 }
 pub struct City {
     pub land: Land,
+    /// What the map says of itself, without its land.
+    pub place: maps::Place,
     pub state: State,
     pub zones: Zones,
     pub strips: Vec<Strip>,
@@ -38,6 +42,10 @@ pub struct City {
     pub versions: [u32; CHUNKS * CHUNKS],
 }
 
+/// What moving earth costs: what is dug up there can be heaped here, the rest is carted.
+pub fn earth(change: &Change) -> f32 {
+    EARTH * (change.cut.max(change.fill) + 0.5 * (change.cut - change.fill).abs())
+}
 /// What a command would do, and what it costs.
 pub enum Deed {
     Road(Plan),
@@ -49,6 +57,7 @@ pub enum Deed {
     Speed(u8),
     Answer(u8, f32),
     Begin(u8, u32, bool),
+    Shape(Change),
 }
 impl Deed {
     pub fn cost(&self) -> f32 {
@@ -57,6 +66,7 @@ impl Deed {
             Self::Place(_, cost) | Self::Answer(_, cost) => *cost,
             Self::Zone(_, plots) => 2.0 * plots.len() as f32,
             Self::RemoveRoad(_) | Self::RemoveBuilding(_) => 20.0,
+            Self::Shape(change) => earth(change),
             _ => 0.0,
         }
     }
@@ -67,6 +77,7 @@ impl City {
         let made = maps::make(map);
         let mut city = Self {
             land: made.land,
+            place: made.place,
             state: State {
                 map,
                 tick: 0,
@@ -167,6 +178,12 @@ impl City {
                 }
                 Deed::Begin(*scenario, *map, *rich)
             }
+            Command::Shape {
+                how,
+                radius,
+                metres,
+                stroke,
+            } => Deed::Shape(self.shape(*how, *radius, *metres, stroke)?),
         };
         let cost = self.price(&deed);
         story.passes(command, cost)?;
@@ -174,6 +191,58 @@ impl City {
             Err(Fault::Money)
         } else {
             Ok(deed)
+        }
+    }
+
+    /// Whether the land at a place must stay as it is: something stands or runs there.
+    pub fn fixed(&self, p: V2) -> bool {
+        let far = v2(6.0, 6.0);
+        self.state
+            .buildings
+            .near(p - far, p + far)
+            .any(|(_, b)| b.covers(p, 5.0))
+            || self.state.roads.pick(p, 20.0).is_some_and(|(id, _, away)| {
+                let kind = self.state.roads.segments[id as usize]
+                    .as_ref()
+                    .unwrap()
+                    .kind;
+                away < KINDS[kind as usize].width / 2.0 + PAVEMENT + 4.0
+            })
+    }
+    fn shape(&self, how: How, radius: f32, metres: f32, stroke: &[V2]) -> Result<Change, Fault> {
+        let first = *stroke.first().ok_or(Fault::Nothing)?;
+        if stroke.iter().any(|p| p.x.abs() > PLAY || p.z.abs() > PLAY) {
+            return Err(Fault::Outside);
+        }
+        let long: f32 = stroke.windows(2).map(|w| (w[1] - w[0]).length()).sum();
+        if long > 2.0 * PLAY {
+            return Err(Fault::Outside);
+        }
+        let height = |p: V2| self.land.height(p.x, p.z);
+        let fixed = |p: V2| p.x.abs() > PLAY || p.z.abs() > PLAY || self.fixed(p);
+        let change = match how {
+            How::Raise => self.land.heap(stroke, radius, metres, fixed),
+            How::Lower => self.land.heap(stroke, radius, -metres, fixed),
+            How::Level => {
+                let bed: Vec<_> = stroke.iter().map(|&p| (p, height(first))).collect();
+                self.land.grade(&bed, radius, fixed)
+            }
+            How::Slope => {
+                let last = stroke[stroke.len() - 1];
+                if (last - first).length() < 8.0 {
+                    return Err(Fault::Short);
+                }
+                self.land.grade(
+                    &[(first, height(first)), (last, height(last))],
+                    radius,
+                    fixed,
+                )
+            }
+        };
+        if change.cells.is_empty() {
+            Err(Fault::Nothing)
+        } else {
+            Ok(change)
         }
     }
 
@@ -259,6 +328,10 @@ impl City {
             Deed::Begin(number, map, rich) => {
                 *self = Self::begin(number, map);
                 self.state.story.rich = rich;
+            }
+            Deed::Shape(change) => {
+                let changed = self.land.apply(&change);
+                self.relay(changed);
             }
         }
         scenario::teach(self);
@@ -439,18 +512,28 @@ impl City {
                 _ => runs.push((1, z)),
             }
         }
-        postcard::to_allocvec(&(SAVE, runs, &self.state)).expect("a city can be written")
+        postcard::to_allocvec(&(SAVE, runs, self.land.saved(), &self.state))
+            .expect("a city can be written")
     }
     pub fn load(bytes: &[u8]) -> Option<Self> {
-        let (version, runs, mut state): (u32, Vec<(u32, u8)>, State) =
-            postcard::from_bytes(bytes).ok()?;
+        let (version, bytes): (u32, _) = postcard::take_from_bytes(bytes).ok()?;
+        if version != SAVE {
+            return None;
+        }
+        type Rest = (Vec<(u32, u8)>, Vec<(u32, i32)>, State);
+        let (runs, shaped, mut state): Rest = postcard::from_bytes(bytes).ok()?;
         let count: u64 = runs.iter().map(|r| u64::from(r.0)).sum();
-        if version != SAVE || !state.story.sound() || count != Zones::default().0.len() as u64 {
+        if !state.story.sound() || count != Zones::default().0.len() as u64 {
             return None;
         }
         state.roads.restore();
         state.buildings.restore();
-        let land = maps::make(state.map).land;
+        let maps::Map {
+            mut land, place, ..
+        } = maps::make(state.map);
+        if !land.restore(&shaped) {
+            return None;
+        }
         let zones = Zones(
             runs.iter()
                 .flat_map(|&(n, z)| core::iter::repeat_n(z, n as usize))
@@ -458,6 +541,7 @@ impl City {
         );
         let mut city = Self {
             land,
+            place,
             state,
             zones,
             strips: Vec::new(),

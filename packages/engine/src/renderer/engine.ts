@@ -209,6 +209,7 @@ export async function createEngine({
       return sight.rooms.set(rooms, portals);
     },
     setTerrain: outdoor.setTerrain,
+    reshapeTerrain: outdoor.reshapeTerrain,
     setGrass: outdoor.setGrass,
     bend,
     addWater: outdoor.addWater,

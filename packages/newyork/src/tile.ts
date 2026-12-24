@@ -30,6 +30,9 @@ export const Area = {
   baseball: 15,
   tennis: 16,
   basketball: 17,
+  // Not in New York: fields with hedges, and thin grass with low bushes.
+  farm: 18,
+  heath: 19,
 } as const;
 /** What a building looks like; guessed from its use, size and height. */
 export const Building = {

@@ -6,7 +6,7 @@ use crate::command::{Command, Fault};
 use crate::maths::V2;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 702;
+pub const ABI: u32 = 703;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
 pub const STATS: usize = 19;
 
@@ -40,6 +40,9 @@ pub const PLOT_WORDS: usize = 4;
 /// 0 all roads: number, kind | connected << 8, start, middle, end, length, load.
 /// 1 buildings of chunk `a`: number, middle x, y, z, way back x, z, wide | deep << 8 | item << 16 | zone << 24, level | floors << 8 |
 ///   seed << 16, built, people | workers << 16, road.
+/// 12 the map: where the wind blows to x, z; count of finds, then each: kind (`maps::Kind`), place, radius; count of points of the
+///   highway outside the part to build on, from the rim inwards, then each; the same for the railway.
+/// 13 the box in which the land has changed since its version was `a`: least x, z, greatest x, z. Nothing: it has not.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
 /// 10 how the scenario stands, see `scenario::words`; with `a` = 1 + a number what that scenario has, see `scenario::kit`.
 pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
@@ -84,12 +87,32 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
         }
         10 if a > 0 => crate::scenario::kit(a - 1, out),
         10 => crate::scenario::words(city, out),
+        12 => {
+            let place = &city.place;
+            put(out, place.wind);
+            out.push(place.finds.len() as u32);
+            for f in &place.finds {
+                out.push(f.kind as u32);
+                put(out, f.at);
+                out.push(f.radius.to_bits());
+            }
+            for way in [&place.highway, &place.railway] {
+                out.push(way.len() as u32);
+                way.iter().for_each(|&p| put(out, p));
+            }
+        }
+        13 => {
+            if let Some((low, high)) = city.land.since(a) {
+                put(out, low);
+                put(out, high);
+            }
+        }
         _ => {}
     }
 }
 
 /// What a command would do, without doing it: cost, then for a road its curve, for zones the plots, for a building its middle, the way
-/// back and its size. 0 when it can be done.
+/// back and its size, for land cubic metres cut and filled and then number, height before and after of each height that moves. 0 when it can be done.
 pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
     out.clear();
     match city.plan(command) {
@@ -112,6 +135,12 @@ pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
                     put(out, b.at);
                     put(out, b.back);
                     out.extend([u32::from(b.wide), u32::from(b.deep)]);
+                }
+                Deed::Shape(change) => {
+                    out.extend([change.cut.to_bits(), change.fill.to_bits()]);
+                    for (cell, before, after) in change.cells {
+                        out.extend([cell, before.to_bits(), after.to_bits()]);
+                    }
                 }
                 Deed::RemoveRoad(id) | Deed::RemoveBuilding(id) => out.push(id),
                 _ => {}

@@ -39,10 +39,28 @@ export function createNodes({ side, heights }: Pick<Terrain, "side" | "heights">
     first.push(count);
     count += across(side, level) ** 2;
   }
-  const bounds = new Float32Array(count * 2);
+  const nodes = { levels, count, first, bounds: new Float32Array(count * 2) };
+  measureNodes(nodes, { side, heights }, 0, 0, side - 1, side - 1);
+  return nodes;
+}
+
+/** The first node of a level that holds a sample: neighbours share those on their border. */
+const from = (v: number, level: number): number => Math.max(Math.ceil(v / PATCH) - 1, 0) >> level;
+
+/** Bounds of the nodes that hold samples from column i0, row j0 to i1, j1, after heights there have changed. */
+export function measureNodes(
+  { levels, first, bounds }: Nodes,
+  { side, heights }: Pick<Terrain, "side" | "heights">,
+  i0: number,
+  j0: number,
+  i1: number,
+  j1: number,
+): void {
+  const to = (v: number, level: number) =>
+    Math.min(Math.floor(v / PATCH), across(side, 0) - 1) >> level;
   const n0 = across(side, 0);
-  for (let j = 0; j < n0; j++) {
-    for (let i = 0; i < n0; i++) {
+  for (let j = from(j0, 0); j <= to(j1, 0); j++) {
+    for (let i = from(i0, 0); i <= to(i1, 0); i++) {
       let low = Infinity;
       let high = -Infinity;
       for (let z = j * PATCH; z <= (j + 1) * PATCH; z++) {
@@ -59,8 +77,8 @@ export function createNodes({ side, heights }: Pick<Terrain, "side" | "heights">
   }
   for (let level = 1; level < levels; level++) {
     const n = across(side, level);
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
+    for (let j = from(j0, level); j <= to(j1, level); j++) {
+      for (let i = from(i0, level); i <= to(i1, level); i++) {
         const child = first[level - 1]! + j * 2 * n * 2 + i * 2;
         const at = (first[level]! + j * n + i) * 2;
         const four = [child, child + 1, child + n * 2, child + n * 2 + 1];
@@ -69,7 +87,6 @@ export function createNodes({ side, heights }: Pick<Terrain, "side" | "heights">
       }
     }
   }
-  return { levels, count, first, bounds };
 }
 
 /** Up to which distance each level is drawn; the last has no end. */

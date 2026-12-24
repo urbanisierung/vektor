@@ -44,6 +44,26 @@ pub enum Command {
     Answer { question: u8, answer: u8 },
     /// [16] scenario, 0 for free play; then for free play the map, and 1 for a city without money worries. Everything there was is gone.
     Begin { scenario: u8, map: u32, rich: bool },
+    /// [14] `How`, radius, metres, then the places of a stroke.
+    Shape {
+        how: How,
+        radius: f32,
+        metres: f32,
+        stroke: Vec<V2>,
+    },
+}
+
+/// What a stroke does to the land. Under roads and buildings it stays as it is.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum How {
+    /// Up by `metres` in the middle of the brush, nothing at its edge.
+    Raise = 0,
+    Lower = 1,
+    /// As high as the land at the first place, `radius` to both sides, with banks.
+    Level = 2,
+    /// An even way from the height at the first place to that at the last.
+    Slope = 3,
 }
 
 impl Command {
@@ -88,6 +108,21 @@ impl Command {
                 scenario: n(1)?,
                 map: words.get(2).copied().unwrap_or(1),
                 rich: words.get(3) == Some(&1),
+            },
+            14 => Self::Shape {
+                how: match n(1)? {
+                    0 => How::Raise,
+                    1 => How::Lower,
+                    2 => How::Level,
+                    3 => How::Slope,
+                    _ => return None,
+                },
+                radius: f(2)?.clamp(8.0, 200.0),
+                metres: f(3)?.clamp(0.0, 20.0),
+                stroke: (4..words.len().saturating_sub(1).min(4 + 2 * 64))
+                    .step_by(2)
+                    .map(p)
+                    .collect::<Option<_>>()?,
             },
             _ => return None,
         })
