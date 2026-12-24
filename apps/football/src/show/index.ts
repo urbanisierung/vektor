@@ -88,8 +88,9 @@ export function createShow(stage: Stage): Part & {
       return;
     }
     let down = false;
-    for (const pad of navigator.getGamepads())
-      for (let i = 0; i < 4; i++) down ||= pad?.buttons[i]?.pressed ?? false;
+    const all = navigator.getGamepads();
+    for (let k = 0; k < all.length; k++)
+      for (let i = 0; i < 4; i++) down ||= all[k]?.buttons[i]?.pressed ?? false;
     if (down && !held) director.press();
     held = down;
   };
@@ -110,7 +111,11 @@ export function createShow(stage: Stage): Part & {
     direct(dt, cues) {
       if (view.photo !== photo.active) {
         if (view.photo) photo.open(director.shot);
-        else photo.close();
+        else {
+          photo.close();
+          // The button that closed it is still down.
+          held = true;
+        }
         cut = true;
       }
       if (photo.active) {

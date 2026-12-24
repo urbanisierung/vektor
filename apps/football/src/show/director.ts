@@ -187,6 +187,8 @@ export function createDirector(desk: Desk): Director {
       cut = true;
     }
     clock = f[Match.clock]!;
+    // By then it has left the tape.
+    if (now - when > 6) moment = null;
     const x = f[Match.pos]!;
     const y = f[Match.pos + 1]!;
     const z = f[Match.pos + 2]!;
@@ -262,7 +264,6 @@ export function createDirector(desk: Desk): Director {
     if (!dead || since < 0.7 || !moment) return;
     const it = moment;
     moment = null;
-    if (now - when > 6) return;
     if (view.replays === "all" && resting >= PAUSE) {
       resting = 0;
       session.hold = true;
@@ -280,7 +281,9 @@ export function createDirector(desk: Desk): Director {
   function closeUp(dt: number): void {
     const f = seen.floats;
     const p = person(subject);
-    const [x, y, z] = [f[p]!, f[p + 1]!, f[p + 2]!];
+    const x = f[p]!;
+    const y = f[p + 1]!;
+    const z = f[p + 2]!;
     if (cut) {
       facing(f, subject, 13, places.free, toward);
       own.eye[0] = within(x + toward[0]! * 13, places.free.x - 1);
@@ -337,6 +340,8 @@ export function createDirector(desk: Desk): Director {
     }
     t += dt;
     const playing = phase === Phase.play || phase === Phase.kickOff;
+    // Under a wipe the next picture is already on its way.
+    if (leaving) return;
     if (mode === "break" && phase !== Phase.halfTime && phase !== Phase.fullTime) goLive();
     if (mode === "stand" && phase !== Phase.goal) goLive();
     if (mode === "close" && (playing || t > closeFor)) goLive();
@@ -389,7 +394,8 @@ export function createDirector(desk: Desk): Director {
   function staged(dt: number): void {
     t += dt;
     if (mode === "scene" && !leaving && (pressed || t >= scene!.seconds)) {
-      if (!pressed && queue.length > 0) goScene(queue);
+      // Nobody skips the cup with the walk to it.
+      if (queue.length > 0 && (!pressed || queue[0] === "cup")) goScene(queue);
       else
         leave(() => {
           if (phase === Phase.halfTime || phase === Phase.fullTime) goBreak();
@@ -428,12 +434,12 @@ export function createDirector(desk: Desk): Director {
     }
     match(dt, cues);
     if (back > 0.5) return;
-    if (mode !== "replay") {
+    const last =
+      sim.words[Now.phase] === Phase.goal ? sim.words[Now.scorer]! : sim.words[Now.last]!;
+    if (mode !== "replay" || shown!.who !== last) {
       mode = "replay";
       cut = true;
       const f = sim.floats;
-      const last =
-        sim.words[Now.phase] === Phase.goal ? sim.words[Now.scorer]! : sim.words[Now.last]!;
       shown = { kind: "goal", side: f[0]! < 0 ? -1 : 1, who: last, x: f[0]!, y: f[1]!, z: f[2]! };
       takes = [{ angle: it.name as Angle, from: 0, to: 9, speed: 0.35 }];
       take = 0;
