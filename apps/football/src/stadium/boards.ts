@@ -324,7 +324,8 @@ export function drawGoal(
 
 export function createBoards({ engine, fixture, seen, view }: Stage, _ground: Ground): Part {
   const lean = isLean(engine.context.quality.tier);
-  const size = lean ? { width: 1024, height: 32 } : { width: 2048, height: 64 };
+  // With the engine's gutter, no wider than a page of pictures.
+  const size = lean ? { width: 1024, height: 32 } : { width: 2040, height: 64 };
   const hz = lean ? 12 : 25;
   const picture = engine.createPicture(size.width, size.height);
   const canvas = new OffscreenCanvas(size.width, size.height);
@@ -332,14 +333,14 @@ export function createBoards({ engine, fixture, seen, view }: Stage, _ground: Gr
   // The dark between the diodes: every other line of texels, which melts to an even shade from afar.
   const grid = new OffscreenCanvas(size.width, size.height);
   const pen = grid.getContext("2d")!;
-  pen.fillStyle = "#00000038";
+  pen.fillStyle = "#00000050";
   for (let x = 1; x < size.width; x += 2) pen.fillRect(x, 0, 1, size.height);
   for (let y = 1; y < size.height; y += 2) pen.fillRect(0, y, size.width, 1);
 
   const { pieces, face } = boardMeshes();
   for (const piece of pieces) addPiece(engine, piece);
   // Bright enough against the noon sun, mild under the floodlights.
-  const glow = fixture.hour >= 19.5 ? 0.8 : 1.1;
+  const glow = fixture.hour >= 19.5 ? 0.62 : 1.35;
   addPiece(
     engine,
     {
