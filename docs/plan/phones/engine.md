@@ -19,14 +19,14 @@ Emulated only (`phone.mjs`, software GPU): nothing here ran on a real iPhone.
 
 **Memory**, tier `phone`, iPhone 18 Pro, `DRY=1 DPR=2 TOP=30`, MB on the GPU now/peak. "Before" is 72284c1; "after" the engine's part alone, without the cuts of the game threads.
 
-| Game | Before | After | Largest now |
-| --- | --- | --- | --- |
-| Deck 9 | 161 | 134 | surface textures 22, antialiasing 20, shadow maps 17, lists of what is in the shadows 17, geometry 10 |
-| Parkour Tag | 210 | 179 | surface textures 35, antialiasing 20, sun shadows 19, shadow maps 17, bounce light 22 |
-| Drone Heist | 203 | 138 | geometry 25, antialiasing 20, surface textures 18, shadow maps 17 |
-| CrashLoopBackOff | 613/615 | 274/292 | geometry 70, surface textures 32, pictures 22, antialiasing 20 |
-| Longshadow | 409/537, drew nothing | 334/340 | geometry 90, ground map 22, surface textures 23, impostors 21, land shade 17 |
-| Hudson | 475/479 | 426/430 | street pages 48, surface textures 40, geometry 37, city shade, street tiles, city words 34 each, ground map 22 |
+| Game             | Before                | After   | Largest now                                                                                                    |
+| ---------------- | --------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| Deck 9           | 161                   | 134     | surface textures 22, antialiasing 20, shadow maps 17, lists of what is in the shadows 17, geometry 10          |
+| Parkour Tag      | 210                   | 179     | surface textures 35, antialiasing 20, sun shadows 19, shadow maps 17, bounce light 22                          |
+| Drone Heist      | 203                   | 138     | geometry 25, antialiasing 20, surface textures 18, shadow maps 17                                              |
+| CrashLoopBackOff | 613/615               | 274/292 | geometry 70, surface textures 32, pictures 22, antialiasing 20                                                 |
+| Longshadow       | 409/537, drew nothing | 334/340 | geometry 90, ground map 22, surface textures 23, impostors 21, land shade 17                                   |
+| Hudson           | 475/479               | 426/430 | street pages 48, surface textures 40, geometry 37, city shade, street tiles, city words 34 each, ground map 22 |
 
 The sharper picture of this tier (scale 0.75, softer shadows) is 12 to 22 MB of "after". What is left over 250 is content: `outdoor/city*`, `streets`, `suncity` and landmarks to Hudson's thread, `terrain`, `sunland`,
 `impostor` and geometry to Longshadow's. Both can set `phone: { shadowSize: 512 }`.
