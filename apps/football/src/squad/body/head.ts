@@ -312,7 +312,7 @@ function lidPoint(f: Face, u: number, v: number): [x: number, y: number, t: numb
   // An almond, hooded a little: wider than high, the outer corner higher.
   const ax = (0.0145 + 0.0006 * eyeSize) * c;
   const ay =
-    (s > 0 ? 0.0056 + 0.0007 * eyeSize : 0.0043 + 0.0004 * eyeSize) *
+    (s > 0 ? 0.0049 + 0.0007 * eyeSize : 0.0042 + 0.0004 * eyeSize) *
       Math.sign(s) *
       Math.abs(s) ** 1.2 +
     (0.0008 + 0.0011 * tilt) * c;
@@ -362,7 +362,7 @@ function mouldFace(m: Mould, f: Face, { at, size }: HeadPlace, level: Level): vo
       if (!lids || Math.abs(azimuth(u)) > 0.8) return false;
       point(u, v, probe);
       // Coarse cells reach far: fewer of them make way for the lids.
-      const k = level === 2 ? 0.86 : 0.66;
+      const k = level === 2 ? 0.8 : 0.66;
       return (
         ((Math.abs(probe[0]) - EYE[0]) / (OUTER[0] * k)) ** 2 +
           ((probe[1] - EYE[1]) / (OUTER[1] * k)) ** 2 <

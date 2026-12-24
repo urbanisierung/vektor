@@ -47,7 +47,7 @@ export const KINDS = [
   {
     build: { weight: 0.92, shoulders: 1.04 },
     sleeves: 0.26,
-    tucked: true,
+    tucked: false,
     socks: 0.4,
     gloves: false,
     seed: 41,
@@ -64,7 +64,7 @@ export const KINDS = [
   {
     build: { weight: 1.0, shoulders: 1.05 },
     sleeves: 0.25,
-    tucked: true,
+    tucked: false,
     socks: 0.44,
     gloves: false,
     seed: 61,

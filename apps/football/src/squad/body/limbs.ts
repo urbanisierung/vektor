@@ -119,13 +119,13 @@ export function neck(c: Ctx): void {
       const q = Math.abs(a);
       // Sternomastoid: from behind the ears down to the notch of the breastbone.
       const way = mix(0.14, 1.75, ramp(1.495, 1.63, y));
-      let d = 0.009 * bump(q - way, 0.2) * ramp(1.49, 1.515, y) * ramp(1.66, 1.61, y);
+      let d = 0.005 * bump(q - way, 0.3) * ramp(1.49, 1.515, y) * ramp(1.66, 1.61, y);
       d += 0.008 * bump(a, 0.17) * bump(y - 1.566, 0.011);
       d -= 0.005 * bump(a, 0.14) * bump(y - 1.502, 0.012);
       // Collar bones.
       d += 0.006 * bump(y - 1.488 - 0.012 * q, 0.007) * ramp(0.1, 0.3, q) * ramp(1.5, 1.1, q);
       // Trapezius.
-      d += 0.016 * bump(q - 2.15, 0.45) * bump(y - 1.505, 0.035);
+      d += 0.013 * bump(q - 2.15, 0.45) * bump(y - 1.505, 0.035);
       d -= 0.004 * bump(q - Math.PI, 0.13) * bump(y - 1.55, 0.05);
       const r = (Math.abs(s) ** 2.2 + Math.abs(co) ** 2.2) ** (-1 / 2.2);
       out[0] = s * (r * NECK(y, 1) * fat + d);

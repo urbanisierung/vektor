@@ -175,7 +175,7 @@ fn painted_face(spot_: Spot) -> Painted {
     * (1.0 - smoothstep(0.9, 1.0, x)) * ahead;
   let pale = saturate(dot(row(0u).rgb, vec3f(0.6)) * 1.6);
   let warm = mix(vec3f(0.88, 0.7, 0.72), vec3f(0.92, 0.7, 0.68), pale) * select(1.0, 0.88, cy > 0.0);
-  let crease = 0.9 + 0.2 * smoothstep(0.2, 0.8, fract(p.x / 2.3 + 2.0 * fine.r));
+  let crease = 0.93 + 0.12 * hairs.a * smoothstep(0.1, 0.9, fine.r);
   tint = mix(tint, tint * warm * crease, lip);
   let gap = (1.0 - smoothstep(0.3, max(1.7, mm), abs(cy - 0.6 * x * x + 0.3))) * (1.0 - smoothstep(0.92, 1.1, x + max(p.x - 28.0, 0.0) / 28.0)) * ahead * step(p.x, 31.0);
   tint *= mix(vec3f(1.0), vec3f(0.42, 0.24, 0.23), gap);
@@ -186,7 +186,7 @@ fn painted_face(spot_: Spot) -> Painted {
   // The edge of the lids.
   let ex = (p.x - 34.5) / 16.5;
   let arc = sqrt(max(1.0 - ex * ex, 0.0));
-  let upper = p.y - 5.8 * pow(arc, 1.2) - 0.9 * ex;
+  let upper = p.y - 5.1 * pow(arc, 1.2) - 0.9 * ex;
   let close = 1.0 - smoothstep(0.95, 1.1, abs(ex));
   let lash = (1.0 - smoothstep(0.3, max(1.3, mm), abs(upper - 0.3))) * close * ahead * 0.85;
 
@@ -202,7 +202,7 @@ fn painted_face(spot_: Spot) -> Painted {
 
   // The shadow of a beard: single dots near, an even shade far.
   let kind = u32(hair.w + 0.5);
-  let dense = array<f32, 6>(0.13, 0.6, 0.75, 0.85, 0.16, 0.18)[kind];
+  let dense = array<f32, 6>(0.12, 0.45, 0.75, 0.85, 0.16, 0.18)[kind];
   var zone = beard_area(p, select(kind, 3u, kind >= 4u), 5.0 + 4.0 * fine.g) * (1.0 - lip) * smoothstep(-0.4, 0.05, plane.w);
   var strength = dense;
   if kind >= 4u {
@@ -211,7 +211,7 @@ fn painted_face(spot_: Spot) -> Painted {
     zone = max(zone * dense, own * 0.8);
   }
   let near = 1.0 - smoothstep(0.35, 1.1, mm);
-  let dots = mix(0.62, smoothstep(0.15, 0.7, hairs.a) * 1.5, near);
+  let dots = mix(0.62, 0.35 + 0.65 * smoothstep(0.15, 0.7, hairs.a), near);
   let beard = saturate(zone * strength * dots);
 
   // Under the hair of the head the skin is in its shade.
@@ -250,7 +250,7 @@ fn painted_eye(spot: Spot) -> Painted {
   // `mouldEyes` puts the ball into the first quarter of a picture; p: angle from the front of the ball, radians.
   let p = (spot.q * 2.0 - 0.5) * 3.6;
   let r = length(p);
-  let blur = max(0.025, 90.0 * spot.px);
+  let blur = max(0.02, 5.0 * spot.px);
   let turn = atan2(p.y, p.x);
   let fibre = 0.5 + 0.5 * sin(turn * 37.0 + 3.0 * sin(turn * 11.0));
   var iris = row(9u).rgb * (0.7 + 0.5 * fibre) * (1.0 - 0.7 * smoothstep(0.38, 0.5, r));
@@ -261,8 +261,8 @@ fn painted_eye(spot: Spot) -> Painted {
   // The upper lid throws its shade on the ball, the corners lie deep.
   let shade = (1.0 - 0.5 * smoothstep(0.05, 0.48, -p.y)) * (1.0 - 0.35 * smoothstep(0.6, 1.2, abs(p.x)));
   // The wet glint of the sky, at the upper edge of the pupil.
-  let glint = exp(-dot(p - vec2f(0.17, -0.15), p - vec2f(0.17, -0.15)) / 0.0025);
-  return Painted(c * shade + glint * 0.6, 0.34, spot.geo, 0.7, 0.15, 0.0, 0.08, false);
+  let glint = exp(-dot(p - vec2f(0.17, -0.15), p - vec2f(0.17, -0.15)) / 0.0016) * smoothstep(0.12, 0.04, spot.px * 7.2);
+  return Painted(c * shade + glint * 0.5, 0.5, spot.geo, 0.6, 0.06, 0.0, 0.1, false);
 }
 
 /** Shells over each other, each with the strands that reach it. */
@@ -310,8 +310,8 @@ fn painted_hair(spot_: Spot) -> Painted {
 fn painted_lock(spot: Spot) -> Painted {
   // s of 2: lashes.
   if spot.q.x > 1.0 {
-    let fibre = step(0.35, fract(spot.q.x * 900.0));
-    return Painted(vec3f(0.006, 0.004, 0.003), 0.6, spot.geo, 0.8, 0.0, 0.0, 0.0, spot.q.y > 0.45 && fibre < 0.5);
+    let fibre = step(0.35, fract(spot.q.x * 5300.0));
+    return Painted(vec3f(0.006, 0.004, 0.003), 0.6, spot.geo, 0.8, 0.0, 0.0, 0.0, spot.q.y > 0.6 && fibre < 0.5);
   }
   let s = tile(spot, STRAND, spot.q, vec2f(1.0, 0.06));
   return Painted(row(1u).rgb * s.albedo.rgb * (0.7 + 0.6 * s.albedo.a), 0.5, tilted(spot, slope(s.data) * 0.7), 0.85, 0.0, 0.45, 0.0, false);
@@ -342,7 +342,7 @@ fn pattern_at(x: f32, y: f32, px: f32) -> vec3f {
     case 1u: { s = under(abs(abs(fract(x / 0.13 + 0.25) - 0.5)) * 0.13 - 0.0325, px); }
     case 2u: { s = under(abs(fract(y / 0.15) - 0.5) * 0.15 - 0.0375, px); }
     case 3u: { s = under(-x, px); }
-    case 4u: { s = under(abs((y - 1.24) - 0.95 * x) * 0.72 - 0.062, px); }
+    case 4u: { s = under(abs((y - 1.24) - 0.95 * x) * 0.72 - 0.062, px) * under(y - 1.44, px); }
     case 6u: { s = under(abs(fract(x / 0.045) - 0.5) * 0.045 - 0.0022, px); }
     default: {}
   }
