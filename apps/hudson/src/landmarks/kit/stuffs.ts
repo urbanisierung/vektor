@@ -337,6 +337,8 @@ const table = {
     lit: true,
     emissive: [4, 5.5, 7],
   },
+  /** The warning paint of an airport's trestles and masts. */
+  steelOrange: { ...plain("lm-steel", 2), baseColor: [0.6, 0.16, 0.02] },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
