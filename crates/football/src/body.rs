@@ -214,11 +214,11 @@ pub enum Make {
 /// Ticks until the ball is met at the earliest, and until one can do something else when it is met then.
 pub const fn timing(act: Act) -> (u16, u16) {
     match act {
-        Act::Pass => (6, 17),
-        Act::Shoot => (11, 30),
-        Act::Loft => (10, 26),
-        Act::Head | Act::Volley => (9, 25),
-        Act::Tackle => (6, 24),
+        Act::Pass => (11, 22),
+        Act::Shoot => (16, 35),
+        Act::Loft => (14, 30),
+        Act::Head | Act::Volley => (12, 28),
+        Act::Tackle => (10, 28),
         Act::Slide => (9, 58),
         Act::Dive => (14, 80),
         Act::Catch => (6, 20),
@@ -305,7 +305,11 @@ impl Player {
         self.since = self.since.saturating_add(1);
         self.rest = self.rest.saturating_sub(1);
         self.fooled = self.fooled.saturating_sub(1);
-        let (first, end) = timing(self.act);
+        let (first, mut end) = timing(self.act);
+        let dives = self.act == Act::Head && self.variant == kind::DIVING;
+        if dives {
+            end += 60; // falls, lies, gets up
+        }
         let late = if self.meet.part == Part::None {
             0
         } else {
@@ -355,7 +359,7 @@ impl Player {
         if let Some(wait) = wait {
             let need = (self.stand() - self.pos) / wait;
             match self.act {
-                Act::Move | Act::React if has_ball => goal += (need - goal).clamp_length_max(1.6),
+                Act::Move | Act::React => goal += (need - goal).clamp_length_max(1.6),
                 Act::Pass | Act::Shoot | Act::Loft | Act::Volley | Act::Head => {
                     goal = need.clamp_length_max(top.min(now + 2.5));
                     grip = 1.4;
@@ -368,9 +372,9 @@ impl Player {
             self.act,
             Act::Pass | Act::Shoot | Act::Loft | Act::Volley | Act::Head
         ) {
-            // The leg swings through.
-            goal *= 0.6;
-            grip = 0.6;
+            // The leg swings through; after a diving header one lies there.
+            goal *= if dives { 0.0 } else { 0.6 };
+            grip = if dives { 0.35 } else { 0.6 };
         } else if matches!(
             self.act,
             Act::Tackle | Act::Catch | Act::Throw | Act::ThrowIn | Act::Punch
@@ -472,8 +476,10 @@ pub fn bump(a: &mut Player, b: &mut Player, strong: (f32, f32)) -> Option<(f32, 
         return Some((0.0, false));
     }
     let by_b = b.vel.dot(n) > -a.vel.dot(n);
-    a.vel += n * (into * 1.1 * share);
-    b.vel -= n * (into * 1.1 * (1.0 - share));
+    // Bodies give way over some ticks, or one sees them jump.
+    let give = (into * 1.1).min(0.9);
+    a.vel += n * (give * share);
+    b.vel -= n * (give * (1.0 - share));
     let (hit, felt) = if by_b {
         (a, into * share)
     } else {
