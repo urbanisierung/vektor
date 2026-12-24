@@ -34,3 +34,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `shot=runner&wall&y=1&yaw=90&ticks=5&settle=5` or `shot=own&wall&...` put the player on a wall. Match: `pnpm --filter @vektor/tag play out/`.
 - Drone Heist on screen (`apps/heist`): `art/` builds museum and machines, `play/` cameras, controls, display, menu, sound. How to take
   stills and play online rounds: end of `docs/plan/arcade/heist-game.md`.
+- CrashLoopBackOff (`apps/crashloop`): plan and briefs `docs/plan/crashloop/README.md`. The original kubectl as Wasm (`packages/kubectl`, needs Go) against
+  a simulated cluster (`packages/cluster`), content in `packages/incidents`. One incident: `ONLY=<id> pnpm --filter @vektor/incidents test`. In the
+  real page: `pnpm --filter @vektor/crashloop play out/`, with `PICTURES=0` in about two minutes instead of over ten.
+  In CI the tests of `cluster` and the played incidents run in `.github/workflows/crashloop.yml`, not in `ci.yml`: with `CI` set they are skipped unless `INCIDENTS` is set, too.

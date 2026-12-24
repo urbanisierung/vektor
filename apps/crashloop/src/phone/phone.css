@@ -1,0 +1,560 @@
+/* A cheap work phone, the pager inside it, and the little cards it throws over the world. */
+.phone {
+  --screen: #0e141a;
+  --raised: #18222b;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0.7rem 0.6rem 0.3rem;
+  border-radius: 28px;
+  background: linear-gradient(105deg, #b9b3a4, #d4cfc0 45%, #a9a394);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 45%),
+    inset 0 -3px 6px rgb(0 0 0 / 25%);
+  pointer-events: auto;
+}
+.phone [hidden] {
+  display: none !important;
+}
+.phone h2,
+.phone h3,
+.phone p {
+  margin: 0;
+}
+.phone-screen {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 3px solid #15181b;
+  border-radius: 18px;
+  background: var(--screen);
+  color: var(--ink);
+}
+/* The crack. IT says it is cosmetic. */
+.phone-screen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 70px;
+  height: 70px;
+  background:
+    linear-gradient(33deg, transparent 49.4%, rgb(255 255 255 / 22%) 50%, transparent 50.6%) 100%
+      0 / 100% 55%,
+    linear-gradient(61deg, transparent 49.4%, rgb(255 255 255 / 14%) 50%, transparent 50.6%) 100%
+      0 / 60% 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.phone-status {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.5rem;
+  padding: 0.35rem 0.9rem;
+  color: var(--dim);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.phone-battery {
+  justify-self: end;
+  color: var(--bad);
+}
+.phone-battery::after {
+  content: "";
+  display: inline-block;
+  width: 1.1rem;
+  height: 0.55rem;
+  margin-left: 0.3rem;
+  border: 1px solid var(--dim);
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--bad) 15%, transparent 0);
+}
+.phone-heading {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.6rem;
+  padding: 0.2rem 0.9rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.phone-heading h2 {
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+#hud .phone button.phone-back {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--raised);
+}
+.phone-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #36454f transparent;
+}
+.phone .phone-section {
+  padding: 0.8rem 0.9rem 0.3rem;
+  color: var(--dim);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+#hud .phone button.phone-row {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.45rem 0.9rem;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+#hud .phone button.phone-row:hover {
+  background: var(--raised);
+}
+#hud .phone button.phone-row:focus-visible {
+  outline-offset: -2px;
+}
+#hud .phone button.phone-row-matters {
+  box-shadow: inset 3px 0 var(--warn);
+}
+.phone-row-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.phone-row-name {
+  font-weight: 650;
+}
+.phone-row-sub {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-row-status {
+  font-style: italic;
+}
+.phone-mark {
+  margin-left: 0.5rem;
+  padding: 0 0.35rem;
+  border-radius: 3px;
+  background: var(--warn);
+  color: #231800;
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+.phone-avatar {
+  flex: none;
+  width: 2.3rem;
+  height: 2.3rem;
+}
+.phone-gone {
+  filter: grayscale(1) brightness(0.75);
+}
+.phone-hash {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--dim);
+  font: 700 1.1rem var(--mono);
+}
+.phone-badge {
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 1rem;
+  background: var(--bad);
+  color: #230603;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.25rem;
+  text-align: center;
+}
+.phone-message {
+  display: grid;
+  grid-template-columns: 2.3rem minmax(0, 1fr);
+  column-gap: 0.6rem;
+  padding: 0.1rem 0.9rem;
+  animation: phone-in 0.18s ease-out;
+}
+.phone-message > * {
+  grid-column: 2;
+}
+.phone-message > .phone-avatar {
+  grid-area: 1 / 1 / 3;
+}
+.phone-first {
+  margin-top: 0.7rem;
+}
+.phone-meta {
+  color: var(--dim);
+  font-size: 0.72rem;
+}
+.phone-meta strong {
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+.phone-bubble {
+  justify-self: start;
+  padding: 0.35rem 0.65rem;
+  border-radius: 4px 12px 12px;
+  background: var(--raised);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.phone-mine > * {
+  justify-self: end;
+}
+.phone-mine .phone-bubble {
+  border-radius: 12px 4px 12px 12px;
+  background: #1d4a6e;
+}
+.phone-message:last-child {
+  margin-bottom: 0.7rem;
+}
+.phone code,
+.phone-toasts code,
+.phone-calls code {
+  padding: 0 0.25em;
+  border-radius: 3px;
+  background: rgb(124 196 255 / 14%);
+  font: 0.86em var(--mono);
+}
+.phone .phone-hello {
+  padding: 3rem 2rem;
+  color: var(--dim);
+  text-align: center;
+}
+.phone .phone-typing {
+  padding: 0.3rem 0.9rem;
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.phone-typing i {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: currentcolor;
+  animation: phone-dot 1s infinite;
+}
+.phone-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.phone-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.phone-answers {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 45%;
+  overflow-y: auto;
+  padding: 0.6rem 0.7rem;
+  border-top: 1px solid var(--line);
+}
+#hud .phone button.phone-answer {
+  display: flex;
+  gap: 0.55rem;
+  align-items: baseline;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid rgb(124 196 255 / 40%);
+  border-radius: 10px;
+  background: rgb(124 196 255 / 8%);
+  line-height: 1.35;
+  text-align: left;
+}
+#hud .phone button.phone-answer:hover {
+  background: rgb(124 196 255 / 18%);
+}
+.phone-answer kbd {
+  flex: none;
+  min-width: 1.1rem;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  color: var(--link);
+  font: 0.75rem var(--mono);
+  text-align: center;
+}
+.phone .phone-thinking {
+  color: var(--dim);
+  font-style: italic;
+}
+.phone-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+}
+#hud .phone button.phone-tab {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+  align-items: center;
+  padding: 0.6rem;
+  border: 0;
+  border-top: 3px solid transparent;
+  background: none;
+  color: var(--dim);
+  font-weight: 650;
+}
+#hud .phone button.phone-tab[aria-pressed="true"] {
+  border-top-color: var(--link);
+  color: var(--ink);
+}
+#hud .phone button.phone-tab:focus-visible {
+  outline-offset: -3px;
+}
+.phone .phone-sticker {
+  padding: 0.3rem 0 0.05rem;
+  color: #3c382e;
+  font: 700 0.56rem var(--mono);
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+.phone-offer:not(:empty) {
+  margin: 0.8rem 0.9rem 0;
+  padding: 0.8rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  background: rgb(255 194 75 / 9%);
+}
+.phone .phone-offer-kicker {
+  color: var(--warn);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.phone .phone-offer h3 {
+  margin: 0.15rem 0;
+  font-size: 1.1rem;
+}
+.phone-offer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+#hud .phone button.phone-take,
+#hud .phone button.phone-sleep {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+}
+#hud .phone button.phone-take {
+  border-color: var(--good);
+  background: var(--good);
+  color: #06210f;
+  font-weight: 750;
+}
+.phone .phone-snore {
+  color: var(--dim);
+  font-style: italic;
+}
+/* The pager: beige plastic, one orange screen, one button that matters. */
+.phone-beeper {
+  margin: 0.9rem 0.9rem 0;
+  padding: 0.6rem 0.8rem 0.8rem;
+  border-radius: 14px 14px 26px 26px;
+  background: linear-gradient(#d8cfb6, #b9ae91);
+  color: #2b2620;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 60%),
+    0 6px 12px rgb(0 0 0 / 45%);
+}
+.phone .phone-brand {
+  margin-bottom: 0.4rem;
+  font: italic 800 0.75rem var(--mono);
+}
+.phone-lcd {
+  display: grid;
+  gap: 0.35rem;
+  min-height: 5.2rem;
+  align-content: start;
+  padding: 0.55rem 0.7rem;
+  border: 3px solid #5b5240;
+  border-radius: 6px;
+  background: repeating-linear-gradient(#f2a53c 0 2px, #eb9d34 2px 3px);
+  color: #2a1700;
+  font: 700 0.85rem/1.35 var(--mono);
+  overflow-wrap: anywhere;
+}
+.phone-lcd code {
+  background: none !important;
+  font-size: 1em !important;
+}
+.phone-lcd-count {
+  font-size: 0.7rem;
+}
+.phone-lcd-ringing {
+  animation: phone-flash 1.25s steps(1) infinite;
+}
+.phone-beeper-keys {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.7rem;
+}
+.phone-grill {
+  width: 5rem;
+  height: 1.6rem;
+  background: radial-gradient(circle, #6f6650 1.5px, transparent 2px) 0 0 / 8px 8px;
+}
+#hud .phone button.phone-ack {
+  padding: 0.55rem 1.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: #e8571c;
+  color: #170600;
+  font: 900 1.05rem var(--mono);
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px #8d300a;
+}
+#hud .phone button.phone-ack:active:enabled {
+  box-shadow: 0 1px #8d300a;
+  transform: translateY(3px);
+}
+#hud .phone button.phone-ack:disabled {
+  background: #9d9481;
+  color: #2b2620;
+  box-shadow: 0 4px #726a58;
+  cursor: default;
+}
+.phone-log {
+  margin: 0;
+  padding: 0 0.9rem 0.8rem;
+  list-style: none;
+}
+.phone-log li {
+  display: grid;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.phone-log:empty::after {
+  content: "Silence. Somebody should check that the alerting works.";
+  color: var(--dim);
+  font-size: 0.85rem;
+}
+.phone-log-meta {
+  color: var(--dim);
+  font: 0.7rem var(--mono);
+}
+.phone-log-page .phone-log-meta {
+  color: var(--warn);
+}
+.phone-toasts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 320px;
+}
+#hud .phone-toasts button.phone-toast {
+  display: grid;
+  grid-template-columns: 2.3rem minmax(0, 1fr);
+  gap: 0 0.65rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  text-align: left;
+  pointer-events: auto;
+  animation: phone-slide 0.22s ease-out;
+}
+#hud .phone-toasts button.phone-toast-page,
+#hud .phone-toasts button.phone-toast-offer {
+  border-color: var(--warn);
+}
+.phone-toast > :first-child {
+  grid-area: 1 / 1 / 3;
+}
+.phone-toast-title {
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+.phone-toast-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.phone-toast-pager {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 6px;
+  background: #f2a53c;
+  color: #2a1700;
+  font: 900 1rem var(--mono);
+}
+.phone-calls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+.phone-subtitle {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  max-width: min(40rem, 90vw);
+  padding: 0.55rem 0.9rem 0.55rem 0.6rem;
+  border-radius: var(--radius);
+  background: rgb(5 8 11 / 92%);
+  font-size: 1.05rem;
+  line-height: 1.4;
+  animation: phone-in 0.2s ease-out;
+}
+.phone-subtitle p {
+  display: grid;
+  margin: 0;
+}
+.phone-subtitle-who {
+  color: var(--link);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.phone-subtitle-speaker .phone-subtitle-who {
+  color: var(--warn);
+}
+@keyframes phone-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes phone-slide {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+}
+@keyframes phone-dot {
+  30% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes phone-flash {
+  50% {
+    filter: brightness(1.25);
+  }
+}

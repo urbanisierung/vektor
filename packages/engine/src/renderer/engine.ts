@@ -161,6 +161,8 @@ export async function createEngine({
     stats,
     addMesh: scene.addMesh,
     addMaterial: scene.addMaterial,
+    createPicture: scene.createPicture,
+    setPicture: scene.setPicture,
     createTransforms: scene.createTransforms,
     addBatch: scene.addBatch,
     setMaterialTextures: scene.setMaterialTextures,
