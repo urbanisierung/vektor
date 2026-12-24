@@ -65,17 +65,18 @@ const SHOTS: Readonly<Record<Beat, Shot>> = {
   wall: glass([416, 74, -158], [432, 72, -128], 0.13, 0.8, 10),
   warning: glass([432, 74, -148], [446, 72, -146], 0.13, 0.8, 10),
   ines: {
-    eye: [331, 66, -85],
-    at: [352, 67.6, -93],
+    eye: [331, 71.7, -85],
+    at: [352, 71.4, -93],
     fov: 0.7,
-    to: { eye: [335, 66, -87] },
+    to: { eye: [335, 72.3, -87] },
     long: 12,
   },
+  /** From behind those who got out, over their heads. */
   dusk: {
-    eye: [352, 67.5, -95],
-    at: [0, 150, 0],
+    eye: [366, 70.4, -98.5],
+    at: [0, 148, 0],
     fov: 0.75,
-    to: { eye: [350, 68.5, -94.5] },
+    to: { eye: [364, 71.2, -98] },
     long: 20,
   },
 };
