@@ -35,7 +35,7 @@ import {
   type State,
 } from "./records";
 import { buildShapes } from "./shapes";
-import { FILLS, gapAt, LANES, SPEEDS, Thing, THINGS } from "./table";
+import { FILLS, gapAt, LANES, SPEEDS, Thing, thingsFor } from "./table";
 
 /** Seconds between two looks at the sim's traffic. */
 const LOOK = 1.5;
@@ -86,9 +86,10 @@ export function createTraffic(
   sky: Sky,
   town: Pick<Town, "places">,
 ): Part & { settle(): Promise<void>; cars(): readonly Car[] } {
+  const lean = isLean(engine.context.quality.tier) ? 1 : 0;
   const crowd = engine.addCrowd({
-    shapes: buildShapes(),
-    things: THINGS,
+    shapes: buildShapes(lean > 0),
+    things: thingsFor(lean > 0),
     lanes: LANES,
     brakes: true,
   });
@@ -96,7 +97,6 @@ export function createTraffic(
   let clock = 0;
   const roads = new Map<number, Held>();
   let meetings: Meeting[] = [];
-  const lean = isLean(engine.context.quality.tier) ? 1 : 0;
   const drivers = createDrive(DRIVERS[lean]);
   /** Roads whose cars drive one by one. */
   let near = new Set<number>();

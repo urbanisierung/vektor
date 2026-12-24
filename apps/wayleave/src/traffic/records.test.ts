@@ -1,7 +1,7 @@
 import { Form, LaidRoad, ROAD_WIDTHS, RoadKind, Traffic } from "@vektor/wayleave-wasm";
 import { expect, test } from "vite-plus/test";
 import { collector, EMPTY, follow, PROFILES, roadRecords, type Spine, spineOf } from "./records";
-import { FILLS, gapAt, LANES, SPEEDS, THINGS } from "./table";
+import { FILLS, gapAt, LANES, SPEEDS, THINGS, WALKS } from "./table";
 
 const road = (curve: number[], length: number, kind = 0, form = 0, heights = [0, 0, 0]) => {
   const floats = new Float32Array(LaidRoad.words);
@@ -137,4 +137,19 @@ test("lanes, parked cars and cyclists fit between the kerbs of every kind of roa
     expect(ride + 0.3).toBeLessThanOrEqual(width / 2);
     if (walk && kind !== RoadKind.path) expect(walk - 0.8).toBeGreaterThanOrEqual(width / 2);
   });
+});
+
+const walkers = (feet: number, slice = 1): number => {
+  const { floats, words } = traffic(100, 10);
+  floats[Traffic.footF] = feet;
+  const state = EMPTY();
+  follow(state, RoadKind.street, words, floats, 0, slice);
+  return state.walk;
+};
+test("a few hundred people a day are seen on the pavement, nobody is not", () => {
+  expect(walkers(0)).toBe(0);
+  expect(walkers(200)).toBeGreaterThan(0);
+  expect(walkers(200, 3)).toBe(0);
+  expect(walkers(4000)).toBeGreaterThan(walkers(200));
+  expect(walkers(20000)).toBe(WALKS.length - 1);
 });

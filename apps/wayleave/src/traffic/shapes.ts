@@ -11,6 +11,7 @@ import {
   matte,
   Model,
   paint,
+  type Paint,
   pale,
   side,
   steel,
@@ -46,6 +47,7 @@ export const Shape = {
   coach: 24,
   lamp: 25,
   shelter: 26,
+  vanFar: 27,
 } as const;
 
 const glass = paint(0x121a24, 20, 170);
@@ -62,9 +64,10 @@ const blue = paint(0x1b3f9a, 110, 40);
 const yellow = paint(0xd9e021, 120, 20);
 const red = paint(0xb8201a, 110, 40);
 const orange = paint(0xe66a10, 110, 40);
-const skin = paint(0xb98a6c, 190);
-const hair = paint(0x33241a, 210);
-const trousers = paint(0x14161c, 220, 0, 0, 80);
+// 1, 2 and 3 for metal: the engine picks a tone of skin, hair and trousers for each person.
+const skin = paint(0xb98a6c, 190, 1);
+const hair = paint(0x33241a, 210, 2);
+const trousers = paint(0x14161c, 220, 3);
 const shoe = paint(0x1a1412, 200);
 const fur = paint(0x7a5630, 230);
 
@@ -761,6 +764,13 @@ const longFar = (): CrowdShape =>
     .part(dark, (m) => block(m, [-4, 4], [0, 0.45], 1.15), 0)
     .shape(3000, false);
 
+const vanFar = (): CrowdShape =>
+  new Model()
+    .part(body, (m) => block(m, [-2.8, 1.75], [0, 2.42], 1), 0)
+    .part(body, (m) => block(m, [1.75, 2.8], [0, 1.25], 0.98), 0)
+    .part(glass, (m) => block(m, [1.75, 2.4], [1.25, 2.3], 0.96, [1.75, 1.8], 0.9), 0)
+    .shape(4000, false);
+
 /** A forward control cab whose front is at `front`, `high` to its roof. */
 function cab(model: Model, p: typeof body, front: number, high: number): void {
   shell(
@@ -1139,55 +1149,117 @@ interface Pose {
   round?: number;
   /** Feet point this way from the ankle. */
   toe?: number;
+  /** In a coat, and with long hair. */
+  coat?: boolean;
 }
 
-function person(model: Model, q: Pose): Model {
+function shoeOn(m: Mesher, a: V3, toe: number, s: number): void {
+  const k = 0.05 * s;
+  m.face(
+    [
+      [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] - k],
+      [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] - k],
+      [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
+    ],
+    [0, 0, -1],
+  );
+  m.face(
+    [
+      [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] + k],
+      [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] + k],
+      [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
+    ],
+    [0, 0, 1],
+  );
+  m.face(
+    [
+      [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] - k],
+      [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] + k],
+      [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
+    ],
+    [1, 1, 0],
+  );
+  m.face(
+    [
+      [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] - k],
+      [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] + k],
+      [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
+    ],
+    [-1, 1, 0],
+  );
+}
+
+function person(model: Model, q: Pose, walks = false): Model {
   const s = q.size ?? 1;
   const n = q.round ?? 8;
+  /** A paint for a limb that the engine lets swing: 1 and 2 legs, 3 and 4 arms. */
+  const limb = (p: Paint, which: number): Paint =>
+    walks ? { ...p, look: (p.look | (which << 24) | (Math.round(s * 16) << 27)) >>> 0 } : p;
   const [h, c, top] = [q.hip, q.chest, q.head];
   const up = (p: V3, y: number, x = 0): V3 => [p[0] + x, p[1] + y * s, p[2]];
-  model
-    .part(
-      matte,
-      (m) => {
-        tube(
-          m,
-          [
-            [h, 0.15 * s, 0.1 * s],
-            [[(h[0] + c[0]) / 2, (h[1] + c[1]) / 2, c[2]], 0.15 * s, 0.1 * s],
-            [c, 0.21 * s, 0.12 * s],
-            [up(c, 0.1), 0.19 * s, 0.09 * s],
-            [up(c, 0.15), 0.07 * s, 0.06 * s],
-          ],
-          n,
-          "start",
-        );
-        q.arms.forEach(([elbow, hand], i) => {
-          const w = i ? 1 : -1;
-          const wrist: V3 = [
-            elbow[0] + (hand[0] - elbow[0]) * 0.8,
-            elbow[1] + (hand[1] - elbow[1]) * 0.8,
-            elbow[2] + (hand[2] - elbow[2]) * 0.8,
-          ];
+  model.part(
+    matte,
+    (m) => {
+      tube(
+        m,
+        [
+          ...(q.coat ? [[up(h, -0.3), 0.17 * s, 0.13 * s] as const] : []),
+          [h, 0.15 * s, 0.1 * s],
+          [[(h[0] + c[0]) / 2, (h[1] + c[1]) / 2, c[2]], 0.15 * s, 0.1 * s],
+          [c, 0.21 * s, 0.12 * s],
+          [up(c, 0.1), 0.19 * s, 0.09 * s],
+          [up(c, 0.15), 0.07 * s, 0.06 * s],
+        ],
+        n,
+        "start",
+      );
+    },
+    60,
+  );
+  q.arms.forEach(([elbow, hand], i) => {
+    const w = i ? 1 : -1;
+    const on = (k: number): V3 => [
+      elbow[0] + (hand[0] - elbow[0]) * k,
+      elbow[1] + (hand[1] - elbow[1]) * k,
+      elbow[2] + (hand[2] - elbow[2]) * k,
+    ];
+    model
+      .part(
+        limb(matte, 3 + i),
+        (m) =>
           tube(
             m,
             [
-              [[c[0], c[1] + 0.05 * s, c[2] + w * 0.215 * s], 0.062 * s],
+              [[c[0], c[1] + 0.05 * s, c[2] + w * 0.18 * s], 0.066 * s],
               [elbow, 0.047 * s],
-              [wrist, 0.035 * s],
+              [on(0.8), 0.035 * s],
             ],
             4,
             "start",
-          );
-        });
-      },
-      60,
-    )
-    .part(
-      trousers,
-      (m) => {
-        q.legs.forEach(([knee, ankle], i) => {
-          const w = i ? 1 : -1;
+          ),
+        60,
+      )
+      .part(
+        limb(skin, 3 + i),
+        (m) =>
+          tube(
+            m,
+            [
+              [on(0.78), 0.032 * s],
+              [hand, 0.026 * s],
+            ],
+            3,
+            "end",
+          ),
+        60,
+      );
+  });
+  q.legs.forEach(([knee, ankle], i) => {
+    const w = i ? 1 : -1;
+    model
+      .part(
+        limb(trousers, 1 + i),
+        (m) =>
           tube(
             m,
             [
@@ -1196,53 +1268,12 @@ function person(model: Model, q: Pose): Model {
               [ankle, 0.043 * s],
             ],
             5,
-          );
-        });
-      },
-      60,
-    )
-    .part(
-      shoe,
-      (m) => {
-        const toe = (q.toe ?? 1) * s;
-        for (const [, a] of q.legs) {
-          const k = 0.05 * s;
-          m.face(
-            [
-              [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] - k],
-              [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] - k],
-              [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
-            ],
-            [0, 0, -1],
-          );
-          m.face(
-            [
-              [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] + k],
-              [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] + k],
-              [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
-            ],
-            [0, 0, 1],
-          );
-          m.face(
-            [
-              [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] - k],
-              [a[0] + 0.17 * toe, a[1] - 0.07 * s, a[2] + k],
-              [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
-            ],
-            [1, 1, 0],
-          );
-          m.face(
-            [
-              [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] - k],
-              [a[0] - 0.07 * toe, a[1] - 0.07 * s, a[2] + k],
-              [a[0] + 0.04 * toe, a[1] + 0.03 * s, a[2]],
-            ],
-            [-1, 1, 0],
-          );
-        }
-      },
-      0,
-    )
+          ),
+        60,
+      )
+      .part(limb(shoe, 1 + i), (m) => shoeOn(m, ankle, (q.toe ?? 1) * s, s), 0);
+  });
+  model
     .part(
       skin,
       (m) => {
@@ -1257,22 +1288,6 @@ function person(model: Model, q: Pose): Model {
           ],
           n,
         );
-        for (const [elbow, hand] of q.arms) {
-          const wrist: V3 = [
-            elbow[0] + (hand[0] - elbow[0]) * 0.78,
-            elbow[1] + (hand[1] - elbow[1]) * 0.78,
-            elbow[2] + (hand[2] - elbow[2]) * 0.78,
-          ];
-          tube(
-            m,
-            [
-              [wrist, 0.032 * s],
-              [hand, 0.026 * s],
-            ],
-            3,
-            "end",
-          );
-        }
       },
       60,
     )
@@ -1282,6 +1297,7 @@ function person(model: Model, q: Pose): Model {
         tube(
           m,
           [
+            ...(q.coat ? [[up(top, -0.2, -0.07 * s), 0.05 * s, 0.09 * s] as const] : []),
             [up(top, -0.03, -0.035 * s), 0.1 * s, 0.085 * s],
             [up(top, 0.07, -0.012 * s), 0.095 * s, 0.11 * s],
             [up(top, 0.125, -0.008 * s), 0.04 * s, 0.05 * s],
@@ -1294,7 +1310,7 @@ function person(model: Model, q: Pose): Model {
   return model;
 }
 
-/** An adult in mid stride: `k` is how far the feet are apart, `lead` which leg is ahead. */
+/** An adult on foot: `k` is how far the feet are apart, `lead` which leg is ahead. */
 function stride(x: number, k: number, lead: -1 | 1, size = 1, round?: number): Pose {
   const p = (px: number, y: number, z = 0): V3 => [x + px * size, y * size, z * size];
   const leg = (way: number, w: number): readonly [V3, V3] => [
@@ -1302,8 +1318,8 @@ function stride(x: number, k: number, lead: -1 | 1, size = 1, round?: number): P
     p(way * k, way > 0 ? 0.07 : 0.11, w * 0.1),
   ];
   const arm = (way: number, w: number): readonly [V3, V3] => [
-    p(way * k * 0.45, 1.13, w * 0.265),
-    p(way * k * 0.85 + 0.05, 0.86, w * 0.27),
+    p(way * k * 0.45, 1.13, w * 0.235),
+    p(way * k * 0.85 + 0.05, 0.86, w * 0.24),
   ];
   return {
     hip: p(0, 0.92),
@@ -1316,9 +1332,10 @@ function stride(x: number, k: number, lead: -1 | 1, size = 1, round?: number): P
   };
 }
 
-const walkerA = (): CrowdShape => person(new Model(), stride(0, 0.33, 1)).shape(6000);
-const walkerB = (): CrowdShape => person(new Model(), stride(0, 0.14, -1)).shape(6000);
-const child = (): CrowdShape => person(new Model(), stride(0, 0.22, 1, 0.68, 6)).shape(800);
+const walkerA = (): CrowdShape => person(new Model(), stride(0, 0.05, 1), true).shape(6000);
+const walkerB = (): CrowdShape =>
+  person(new Model(), { ...stride(0, 0.03, -1, 0.97, 7), coat: true }, true).shape(6000);
+const child = (): CrowdShape => person(new Model(), stride(0, 0.04, 1, 0.68, 6), true).shape(800);
 
 const sittingLeg = (z: number): readonly [V3, V3] => [
   [0.3, 0.52, z],
@@ -1342,17 +1359,21 @@ function sitter(): CrowdShape {
 }
 
 function dogWalker(): CrowdShape {
-  const q = stride(-0.6, 0.27, 1, 1, 7);
-  const model = person(new Model(), {
-    ...q,
-    arms: [
-      q.arms[0],
-      [
-        [-0.42, 1.14, 0.265],
-        [-0.22, 0.95, 0.24],
+  const q = stride(-0.6, 0.05, 1, 1, 7);
+  const model = person(
+    new Model(),
+    {
+      ...q,
+      arms: [
+        q.arms[0],
+        [
+          [-0.42, 1.14, 0.265],
+          [-0.22, 0.95, 0.24],
+        ],
       ],
-    ],
-  });
+    },
+    true,
+  );
   return model
     .part(
       fur,
@@ -1520,7 +1541,9 @@ function cyclist(): CrowdShape {
 const walkerFar = (): CrowdShape =>
   new Model()
     .part(trousers, (m) => block(m, [-0.16, 0.16], [0, 0.88], 0.14, [-0.1, 0.1], 0.14), 0)
-    .part(matte, (m) => block(m, [-0.13, 0.13], [0.88, 1.72], 0.25, [-0.1, 0.1], 0.1), 0)
+    .part(matte, (m) => block(m, [-0.13, 0.13], [0.8, 1.48], 0.25, [-0.1, 0.1], 0.16), 0)
+    .part(skin, (m) => block(m, [-0.08, 0.13], [1.48, 1.66], 0.09), 0)
+    .part(hair, (m) => block(m, [-0.12, 0.09], [1.6, 1.76], 0.11, [-0.09, 0.05], 0.08), 0)
     .shape(12000, false);
 
 function coach(): CrowdShape {
@@ -1625,8 +1648,18 @@ const MAKERS: Record<keyof typeof Shape, () => CrowdShape> = {
   coach,
   lamp,
   shelter,
+  vanFar,
 };
 
-export function buildShapes(): CrowdShape[] {
-  return (Object.keys(Shape) as (keyof typeof Shape)[]).map((name) => MAKERS[name]());
+/** People, whose shadows a small screen does not show. */
+const PEOPLE: ReadonlySet<string> = new Set(["walkerA", "walkerB", "child", "dogWalker"]);
+
+/** `lean`: for small devices, with room for fewer. */
+export function buildShapes(lean = false): CrowdShape[] {
+  return (Object.keys(Shape) as (keyof typeof Shape)[]).map((name) => {
+    const shape = MAKERS[name]();
+    if (!lean) return shape;
+    const capacity = Math.max(Math.round(shape.capacity * 0.35), Math.min(shape.capacity, 60));
+    return PEOPLE.has(name) ? { ...shape, capacity, castsShadow: false } : { ...shape, capacity };
+  });
 }

@@ -5,7 +5,8 @@ import type { Setup } from "../game";
 import { TOWNS } from "../towns";
 import type { Sky } from "../view/sky";
 import { createTraffic } from "./index";
-import { THINGS } from "./table";
+import { buildShapes } from "./shapes";
+import { LANES, THINGS, thingsFor } from "./table";
 
 vi.mock("@vektor/engine", () => ({ isLean: () => true }));
 
@@ -45,7 +46,12 @@ const stage = async (town: string, eye: number[], target: number[], days: number
     trees: new Float32Array(0),
     cars: new Float32Array(0),
   }));
-  const setup = { engine, city, still: true, params: new URLSearchParams() } as unknown as Setup;
+  const setup = {
+    engine,
+    city,
+    still: true,
+    params: new URLSearchParams("jam=0.4"),
+  } as unknown as Setup;
   const sky = { hour: 11, lamps: 0 } as Sky;
   const traffic = createTraffic(setup, sky, { places });
   await traffic.settle();
@@ -53,10 +59,10 @@ const stage = async (town: string, eye: number[], target: number[], days: number
   return patches;
 };
 
-test("a street that is looked at from near by has cars that drive one by one", async () => {
+test("a full street that is looked at from near by has cars that drive one by one", async () => {
   const patches = await stage("moving", [-1235, 52, -165], [-1262, 16, -200], 150);
   const driving = patches[1]!;
-  expect(driving.count).toBeGreaterThan(8);
+  expect(driving.count).toBeGreaterThan(30);
   const bits = new Uint32Array(driving.data.buffer);
   for (let i = 0; i < driving.count; i++) {
     const at = i * 8;
@@ -64,4 +70,30 @@ test("a street that is looked at from near by has cars that drive one by one", a
     expect(bits[at + 7]! >>> 24).toBe(1);
     expect((bits[at + 7]! >> 16) & 255).toBeLessThan(THINGS.length);
   }
+});
+
+/** Triangles of everything within reach, as far as the detail says: walls hide nobody, so it is too many. */
+test("on a phone a view into the full main street costs less than a third of the picture's budget", async () => {
+  const eye = [-1272, 27, -193];
+  const patches = await stage("moving", eye, [-1180, 16, -201], 150);
+  const shapes = buildShapes(true);
+  const things = thingsFor(true);
+  let sum = 0;
+  for (const { data, count } of patches) {
+    const bits = new Uint32Array(data.buffer);
+    for (let i = 0; i < count; i++) {
+      const [at, info] = [i * 8, bits[i * 8 + 7]!];
+      const id = (info >> 16) & 255;
+      const lane = info >>> 24 === 0 ? LANES[id]! : null;
+      const [x, z] = [data[at]! - eye[0]!, data[at + 2]! - eye[2]!];
+      const far = Math.hypot(x, z);
+      // The view goes east, and is less than 100 degrees wide on a phone held sideways.
+      if (x < 0.64 * far) continue;
+      const { levels } = things[lane ? lane.things[0]!.thing : id]!;
+      const level = levels.find((l) => far <= l.to);
+      if (level) sum += (lane?.density ?? 1) * (shapes[level.shape]!.indices.length / 3);
+    }
+  }
+  expect(sum).toBeGreaterThan(5000);
+  expect(sum).toBeLessThan(100_000);
 });

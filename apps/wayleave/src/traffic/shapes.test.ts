@@ -23,15 +23,16 @@ const WANTED: readonly (readonly [keyof typeof Shape, number, number, Range, Ran
   ["refuse", 1100, 60, [7.5, 9], [3, 3.7], [2.4, 2.9]],
   ["plough", 1000, 40, [7.5, 9.5], [2.8, 3.7], [2.7, 3.4]],
   ["cyclist", 420, 1500, [1.6, 1.9], [1.55, 1.85], [0.4, 0.7]],
-  ["walkerA", 300, 6000, [0.3, 1], [1.7, 1.85], [0.4, 0.7]],
-  ["walkerB", 300, 6000, [0.3, 1], [1.7, 1.85], [0.4, 0.7]],
+  ["walkerA", 300, 6000, [0.2, 1], [1.7, 1.85], [0.4, 0.7]],
+  ["walkerB", 300, 6000, [0.2, 1], [1.62, 1.85], [0.4, 0.7]],
   ["child", 260, 800, [0.2, 0.8], [1.1, 1.35], [0.25, 0.55]],
   ["sitter", 260, 1500, [0.4, 0.9], [1.2, 1.4], [0.35, 0.65]],
   ["dogWalker", 420, 300, [1.4, 2.2], [1.7, 1.85], [0.4, 0.7]],
-  ["walkerFar", 20, 12000, [0.2, 0.5], [1.65, 1.8], [0.4, 0.6]],
+  ["walkerFar", 44, 12000, [0.2, 0.5], [1.65, 1.8], [0.4, 0.6]],
   ["coach", 700, 200, [17.8, 18.2], [3.6, 4.3], [2.6, 3]],
   ["lamp", 2, 60000, [2, 2], [2, 2], [0, 0]],
   ["shelter", 200, 400, [4.5, 5.6], [2.4, 2.9], [1.5, 1.9]],
+  ["vanFar", 40, 4000, [5.4, 5.8], [2.2, 2.7], [1.9, 2.5]],
 ];
 
 const shapes = buildShapes();
@@ -93,4 +94,17 @@ describe("traffic shapes", () => {
     }
     expect(good / (s.indices.length / 3)).toBeGreaterThan(0.98);
   });
+});
+
+it("people have skin, hair and trousers of their own, near by and far away", () => {
+  for (const name of ["walkerA", "walkerB", "child", "sitter", "dogWalker", "walkerFar"] as const) {
+    const { vertices } = shapes[Shape[name]]!;
+    const looks = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.length);
+    const own = new Set<number>();
+    for (let v = 7; v < looks.length; v += 8) own.add((looks[v]! >>> 8) & 0xff);
+    expect(
+      [1, 2, 3].every((kind) => own.has(kind)),
+      name,
+    ).toBe(true);
+  }
 });

@@ -67,6 +67,16 @@ export const EMPTY = (): State => ({
 /** Share of a day's walks and rides in an hour of each slice. */
 const HOURLY = [0.08, 0.06, 0.08, 0.008] as const;
 
+/** Like the cars, more than there are where only few are: by day a street with people has some in sight. */
+function walkers(taken: number, night: boolean, before: number): number {
+  if (night) return step(WALKS, Math.min(taken * LIVELY, 0.6), before);
+  if (taken < 0.004) return 0;
+  return Math.max(
+    1,
+    step(WALKS, Math.min(taken * LIVELY * (1 + 4 / (1 + 14 * taken)), 0.6), before),
+  );
+}
+
 /** Brings a road's state up to date for a slice of the day, `at` its words in the traffic table. True: it has changed. */
 export function follow(
   state: State,
@@ -107,7 +117,7 @@ export function follow(
         : 1
       : !profile.walk
         ? 0
-        : step(WALKS, Math.min(places(feet, 3.1, 1.35), 0.6), state.walk);
+        : walkers(places(feet, 3.1, 1.35), slice === 3, state.walk);
   const cycles = floats[at + Traffic.cyclesF]!;
   const ride = !profile.ride ? 0 : step(RIDES, Math.min(places(cycles, 9, 4.4), 0.42), state.ride);
   if (walk !== state.walk || ride !== state.ride) changed = true;

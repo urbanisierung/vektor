@@ -509,7 +509,9 @@ export interface CrowdShape {
   /**
    * `CROWD_VERTEX_FLOATS` per vertex: position xyz (x forward, y up, z right), normal xyz, then as u32 bits the
    * colour (r | g << 8 | b << 16 | share of the thing's tint << 24, sRGB) and the look (roughness | metallic << 8 |
-   * glow at night << 16).
+   * glow at night << 16 | limb << 24 | height << 27). Limbs, 1 and 2 legs, 3 and 4 arms, swing while the thing moves;
+   * `height` is how tall the walker is in units of 1/16 of 1.78 m. Metallic 1, 2 and 3 stand for skin, hair and
+   * trousers: each thing gets tones of its own for them.
    */
   vertices: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;

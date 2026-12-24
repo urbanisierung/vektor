@@ -42,6 +42,14 @@ const long = (shape: number, tints: readonly Rgb[]): CrowdThing => ({
   lamp,
   tints,
 });
+const van = (tints: readonly Rgb[]): CrowdThing => ({
+  levels: [
+    { shape: Shape.van, to: 300 },
+    { shape: Shape.vanFar, to: 2400 },
+  ],
+  lamp,
+  tints,
+});
 const walker = (shape: number): CrowdThing => ({
   levels: [
     { shape, to: 130 },
@@ -62,7 +70,7 @@ const KINDS = {
   hatch: car(Shape.hatch),
   estate: car(Shape.estate),
   suv: car(Shape.suv),
-  van: long(Shape.van, [
+  van: van([
     [0.88, 0.88, 0.86],
     [0.2, 0.3, 0.5],
     [0.8, 0.62, 0.1],
@@ -86,7 +94,7 @@ const KINDS = {
   parkedHatch: parked(car(Shape.hatch)),
   parkedEstate: parked(car(Shape.estate)),
   parkedSuv: parked(car(Shape.suv)),
-  parkedVan: parked(long(Shape.van, WHITE)),
+  parkedVan: parked(van(WHITE)),
   shelter: near(Shape.shelter, 700, [BUS]),
   // In the order of `VehicleKind`.
   bus: long(Shape.bus, [BUS]),
@@ -104,6 +112,15 @@ const NAMES = Object.keys(KINDS) as Name[];
 /** Numbers of the things. */
 export const Thing = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<Name, number>;
 export const THINGS: readonly CrowdThing[] = NAMES.map((name) => KINDS[name]);
+
+/** On small devices everything turns simple nearer by: the picture is smaller, and so is its budget of triangles. */
+export const thingsFor = (lean: boolean): readonly CrowdThing[] =>
+  lean
+    ? THINGS.map((thing) => ({
+        ...thing,
+        levels: thing.levels.map(({ shape, to }) => ({ shape, to: to * (to < 200 ? 0.42 : 0.55) })),
+      }))
+    : THINGS;
 
 /** Metres a second, share of places taken, and whether many of them are lorries: every mix is a lane of its own. */
 export const SPEEDS = [1.4, 2.6, 4.2, 6.5, 9, 11.5, 14, 20, 27] as const;
