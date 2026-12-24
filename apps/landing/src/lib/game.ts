@@ -14,14 +14,22 @@ export const GAMES = {
     path: "longshadow/",
     page: "longshadow/",
     socket: "",
-    solo: true,
+    soloOnly: true,
+  },
+  crashloop: {
+    name: "CrashLoopBackOff",
+    dir: "crashloop",
+    path: "crashloop/",
+    page: "crashloop/",
+    socket: "",
+    soloOnly: true,
   },
 };
 
 export type Game = keyof typeof GAMES;
 
-/** A game for one player: there is no online button. */
-export const isSolo = (game: Game): boolean => "solo" in GAMES[game];
+/** A single player game: no socket, and online play is not offered anywhere. */
+export const soloOnly = (game: Game): boolean => "soloOnly" in GAMES[game];
 
 /** `base` with one slash at its end. */
 export const root = (base: string): string => base.replace(/\/?$/, "/");
@@ -57,7 +65,7 @@ export function gameUrl(
   const entry = GAMES[game];
   const { path, socket } = entry;
   const params = new URLSearchParams(search);
-  if (mode === "solo") params.set("offline", "");
+  if (mode === "solo" || soloOnly(game)) params.set("offline", "");
   else {
     params.delete("offline");
     const host = params.get("server") || server;

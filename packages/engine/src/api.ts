@@ -53,6 +53,25 @@ export interface Material {
    * show. At the mesh's UVs, so for materials with `tiling` 0. Default 0. Opaque materials only.
    */
   cutout?: number;
+  /**
+   * Shown by mesh UV, v down, on an opaque batch of at most 4096 triangles. Lit: its colour takes the place
+   * of `baseColor`, which shows where the picture is transparent, and in reflections. With `emissive`: the
+   * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
+   */
+  picture?: Picture;
+}
+
+/**
+ * An image on a surface: a note, a screen, a page. All pictures share 64 MiB on tier `high` (21 on `low`), 12.6
+ * million texels. When they are used up, a new one is stored at half its size or less, with a warning.
+ */
+export interface Picture {
+  readonly width: number;
+  readonly height: number;
+  /** Copies `source`, which has the size of the picture. Call it only when the image changed. */
+  update(source: OffscreenCanvas | ImageBitmap): void;
+  /** Gives the texels back. Its materials show no picture until `setPicture`. */
+  destroy(): void;
 }
 
 /**
@@ -500,6 +519,10 @@ export interface Engine {
   readonly stats: Stats;
   addMesh(data: MeshData): MeshId;
   addMaterial(material: Material): MaterialId;
+  /** For `Material.picture`. Empty until the first `update`. */
+  createPicture(width: number, height: number): Picture;
+  /** Another picture for a material that was made with one, such as a sharper one from close by. */
+  setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;
   addBatch(desc: BatchDesc): Batch;
   /** Needs about 6 MB of GPU memory per call on high and ultra, 1.4 MB below. */

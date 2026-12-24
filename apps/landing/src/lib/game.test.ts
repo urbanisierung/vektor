@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { findBlocker, gameUrl, isSolo, pageUrl, serverAnswers } from "./game";
+import { findBlocker, gameUrl, pageUrl, serverAnswers, soloOnly } from "./game";
 
 const adapter = (found: unknown) => ({ requestAdapter: async () => found as GPUAdapter | null });
 
@@ -49,6 +49,16 @@ test("a server from the page's address gets the game's socket", () => {
   expect(gameUrl("/", "online", search)).toMatch(/%2Fws$/);
 });
 
+test("a single player game is never sent online", () => {
+  expect(soloOnly("crashloop")).toBe(true);
+  expect(soloOnly("heist")).toBe(false);
+  expect(pageUrl("/x", "crashloop")).toBe("/x/crashloop/");
+  expect(gameUrl("/", "solo", "", "", "crashloop")).toBe("/crashloop/play/index.html?offline=");
+  expect(gameUrl("/", "online", "?server=wss://b.test/ws", "wss://a.test/ws", "crashloop")).toBe(
+    "/crashloop/play/index.html?server=wss%3A%2F%2Fb.test%2Fws&offline=",
+  );
+});
+
 const says = (body: string, status = 200) =>
   serverAnswers("", async () => new Response(body, { status }));
 
@@ -69,6 +79,6 @@ test("a server on another host is not woken by a visit", async () => {
 test("Longshadow is played alone, from its own folder", () => {
   expect(pageUrl("/", "longshadow")).toBe("/longshadow/");
   expect(gameUrl("/", "solo", "", "", "longshadow")).toBe("/longshadow/play/index.html?offline=");
-  expect(isSolo("longshadow")).toBe(true);
-  expect(isSolo("tag")).toBe(false);
+  expect(soloOnly("longshadow")).toBe(true);
+  expect(soloOnly("tag")).toBe(false);
 });

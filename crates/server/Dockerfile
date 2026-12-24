@@ -31,6 +31,14 @@ WORKDIR /src
 COPY . .
 RUN cargo build --release --locked --target wasm32-unknown-unknown -p sim-wasm -p tag-wasm -p heist-wasm
 
+# The original kubectl for CrashLoopBackOff.
+FROM node:24-alpine AS kubectl
+COPY --from=golang:1.27.5-alpine /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:$PATH
+WORKDIR /src
+COPY packages/kubectl .
+RUN node build.mjs
+
 FROM node:24-alpine AS web
 WORKDIR /src
 COPY . .
@@ -40,7 +48,8 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager.sp
 COPY --from=wasm /src/target/wasm32-unknown-unknown/release/sim_wasm.wasm packages/sim-wasm/dist/sim.wasm
 COPY --from=wasm /src/target/wasm32-unknown-unknown/release/tag_wasm.wasm packages/tag-wasm/dist/sim.wasm
 COPY --from=wasm /src/target/wasm32-unknown-unknown/release/heist_wasm.wasm packages/heist-wasm/dist/sim.wasm
-RUN pnpm --filter @vektor/client --filter @vektor/tag --filter @vektor/heist build \
+COPY --from=kubectl /src/dist packages/kubectl/dist
+RUN pnpm --filter @vektor/client --filter @vektor/tag --filter @vektor/heist --filter @vektor/crashloop build \
  && pnpm --filter @vektor/landing build
 # The server sends `<file>.gz` to clients that take gzip.
 RUN find apps/landing/dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.wasm' \) \

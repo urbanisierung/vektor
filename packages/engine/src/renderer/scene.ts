@@ -8,8 +8,11 @@ import {
   type Batch,
   type Frame,
   type MaterialTextures,
+  type MeshData,
+  type MeshId,
   type Mirror,
   type Stats,
+  type Transforms,
 } from "../api";
 import { lookAt, mat4, multiply, perspective } from "../math";
 import brdfShader from "./brdf.wgsl?raw";
@@ -22,6 +25,9 @@ import { type Drawer, type MainView } from "./drawer";
 import { createMirror } from "./mirror";
 import mirrorShader from "./mirror.wgsl?raw";
 import mirrorLookup from "./mirror_lookup.wgsl?raw";
+import { createPictures, ENTRY, SURFACE } from "./pictures";
+import pictureShader from "./pictures.wgsl?raw";
+import pictureFragment from "./picture_fragment.wgsl?raw";
 import { createPyramid, isCameraCut } from "./hiz";
 import shader from "./opaque.wgsl?raw";
 import prepassShader from "./prepass.wgsl?raw";
@@ -107,13 +113,14 @@ export function createScene(
     ],
   });
   const array: GPUTextureBindingLayout = { viewDimension: "2d-array" };
+  const materialLayoutEntries: GPUBindGroupLayoutEntry[] = [
+    { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: array },
+    { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: array },
+    { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+  ];
   const materialLayout = device.createBindGroupLayout({
     label: "material textures",
-    entries: [
-      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: array },
-      { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: array },
-      { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
-    ],
+    entries: materialLayoutEntries,
   });
   const materialSampler = device.createSampler({
     addressModeU: "repeat",
@@ -123,15 +130,16 @@ export function createScene(
     mipmapFilter: "linear",
     maxAnisotropy: 8,
   });
-  const materialGroupOf = ({ albedo, surface }: MaterialTextures): GPUBindGroup =>
+  const materialEntriesOf = ({ albedo, surface }: MaterialTextures): GPUBindGroupEntry[] => [
+    { binding: 0, resource: albedo.createView({ dimension: "2d-array" }) },
+    { binding: 1, resource: surface.createView({ dimension: "2d-array" }) },
+    { binding: 2, resource: materialSampler },
+  ];
+  const materialGroupOf = (textures: MaterialTextures): GPUBindGroup =>
     device.createBindGroup({
       label: "material textures",
       layout: materialLayout,
-      entries: [
-        { binding: 0, resource: albedo.createView({ dimension: "2d-array" }) },
-        { binding: 1, resource: surface.createView({ dimension: "2d-array" }) },
-        { binding: 2, resource: materialSampler },
-      ],
+      entries: materialEntriesOf(textures),
     });
   // Stand-ins until setMaterialTextures: white, mid height, flat normal.
   const blank = (format: GPUTextureFormat, texel: number[]): GPUTexture => {
@@ -162,10 +170,11 @@ export function createScene(
     cut = false,
     // The opaque pass only draws where the prepass did: nothing left to discard.
     discards = cut,
+    blend?: GPUBlendState,
   ): GPURenderPipeline => {
     const module = device.createShaderModule({
       label,
-      code: ctx.common + vertexShader + surfaceShader + code,
+      code: ctx.common + vertexShader + code,
     });
     return device.createRenderPipeline({
       label,
@@ -173,7 +182,7 @@ export function createScene(
       vertex: { module, ...(cut && { constants: { from_end: 1 } }) },
       fragment: {
         module,
-        targets: targets.map((format) => ({ format })),
+        targets: targets.map((format) => ({ format, ...(blend && { blend }) })),
         constants: { ...(capture && { capture: 1 }), ...(discards && { cut_discard: 1 }) },
       },
       // Cube faces are mirror images, see faceViewProj.
@@ -189,7 +198,7 @@ export function createScene(
   const prepassOf = (cut: boolean): GPURenderPipeline =>
     createPipeline(
       cut ? "prepass cut" : "prepass",
-      prepassShader,
+      surfaceShader + prepassShader,
       prepassGroups,
       ["rgba16float", "rg16float"],
       { write: true, compare: "greater" },
@@ -197,7 +206,8 @@ export function createScene(
       cut,
     );
   const prepass = prepassOf(false);
-  const lit = brdfShader + probeLookup + mirrorLookup + shader;
+  const shading = brdfShader + probeLookup + mirrorLookup;
+  const lit = surfaceShader + shading + shader;
   const litGroups = [ctx.globalsLayout, culler.drawLayout, screenLayout, materialLayout];
   const opaqueOf = (cut: boolean): GPURenderPipeline =>
     createPipeline(
@@ -231,6 +241,31 @@ export function createScene(
       opaque: opaqueOf(true),
       captured: capturedOf(true),
     });
+
+  const pictures = createPictures(ctx, {
+    materialLayout: materialLayoutEntries,
+    materialEntries: materialEntriesOf,
+    createPipeline: (drawLayout, pageLayout) =>
+      createPipeline(
+        "pictures",
+        surfaceShader.replace(SURFACE, "fn plain_surface(") +
+          pictureShader +
+          shading +
+          shader.replace(ENTRY, "fn shade(input: Varying, front: bool) -> vec4f") +
+          pictureFragment,
+        [ctx.globalsLayout, drawLayout, screenLayout, pageLayout],
+        ["rgba16float"],
+        { write: false, compare: "equal" },
+        false,
+        false,
+        false,
+        {
+          color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+          alpha: { srcFactor: "zero", dstFactor: "one" },
+        },
+      ),
+  });
+  pictures.setTextures(blanks);
 
   const glassLayout = device.createBindGroupLayout({
     label: "glass inputs",
@@ -438,6 +473,7 @@ export function createScene(
         mainView.height = height;
         mainView.history = history;
         for (const d of drawers) d.cull?.(frame, mainView);
+        pictures.prepare(frame, viewProj, camera.position, sight.seen);
         previousViewProj.set(viewProj);
         previousForward.set(forward);
         eye.set(camera.position);
@@ -493,6 +529,7 @@ export function createScene(
           list.drawLateCut(pass);
           stats.drawCalls += 2;
         }
+        stats.drawCalls += pictures.draw(pass);
         for (const d of drawers) d.opaque?.(pass);
         pass.end();
       },
@@ -524,6 +561,7 @@ export function createScene(
       probes.destroy();
       mirror.destroy();
       rejected.destroy();
+      pictures.destroy();
       geometry.destroy();
       blanks.albedo.destroy();
       blanks.surface.destroy();
@@ -535,6 +573,7 @@ export function createScene(
     setMaterialTextures(textures: MaterialTextures): void {
       texturesVersion++;
       materialGroup = materialGroupOf(textures);
+      pictures.setTextures(textures);
       probes.restart();
     },
     setReflectionProbes: probes.set,
@@ -548,15 +587,24 @@ export function createScene(
     holdProbes(hold: boolean): void {
       held = hold;
     },
-    addMesh: geometry.addMesh,
+    addMesh(data: MeshData): MeshId {
+      const id = geometry.addMesh(data);
+      pictures.addMesh(id, data);
+      return id;
+    },
     addMaterial(material: Material): MaterialId {
       probes.restart();
-      return geometry.addMaterial(material);
+      const id = geometry.addMaterial(pictures.plain(material));
+      pictures.addMaterial(id, material);
+      return id;
     },
-    createTransforms: geometry.createTransforms,
+    createPicture: pictures.create,
+    setPicture: pictures.setPicture,
+    createTransforms: (capacity: number): Transforms =>
+      pictures.track(geometry.createTransforms(capacity), capacity),
     addBatch(desc: BatchDesc): Batch {
       probes.restart();
-      return geometry.addBatch(desc);
+      return pictures.addBatch(desc, geometry.addBatch(desc));
     },
     // For probe and shadow passes: their own lists over the same pieces.
     createDrawList: culler.createDrawList,

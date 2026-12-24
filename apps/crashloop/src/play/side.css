@@ -1,0 +1,56 @@
+.side {
+  position: absolute;
+  top: 1.2rem;
+  right: 1.2rem;
+  bottom: 1.2rem;
+  width: 400px;
+  max-width: calc(100vw - 2.4rem);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  z-index: 10;
+}
+.side-tabs {
+  display: flex;
+  gap: 0.3rem;
+  align-items: flex-end;
+}
+.side-tabs button {
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--panel);
+  color: var(--dim);
+}
+.side-tabs button[aria-selected="true"] {
+  background: #26313a;
+  color: var(--ink);
+  font-weight: 650;
+}
+.side-tabs .side-close {
+  margin-left: auto;
+}
+.side-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+}
+.side-body > * {
+  min-height: 0;
+  min-width: 0;
+}
+.over-toasts,
+.over-calls {
+  position: absolute;
+  z-index: 12;
+}
+.over-toasts {
+  top: 1.2rem;
+  right: 1.2rem;
+}
+.over-calls {
+  left: 50%;
+  bottom: 4rem;
+  transform: translateX(-50%);
+}

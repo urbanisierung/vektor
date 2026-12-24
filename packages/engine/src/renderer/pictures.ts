@@ -1,0 +1,424 @@
+/**
+ * Pictures on surfaces. A batch with a picture is in the scene as any other, which gives it depth, normals
+ * and shadows; here its picture is shaded over it, where the depth is equal. The pictures share the
+ * pages of one array texture. Nothing is created before the first picture.
+ */
+import {
+  type Batch,
+  type BatchDesc,
+  type EngineContext,
+  type Frame,
+  type Material,
+  type MaterialId,
+  type MaterialTextures,
+  type MeshData,
+  type MeshId,
+  type Picture,
+  type Tier,
+  type Transforms,
+} from "../api";
+import { createAtlas, type Rect } from "./atlas";
+import { createCuller, type DrawList } from "./cull";
+import { BatchFlag, createGeometry } from "./geometry";
+import uploadShader from "./picture_upload.wgsl?raw";
+
+const PAGE = 2048;
+/** With mips a page takes 21.3 MiB. */
+const PAGES: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3, ultra: 4 };
+const CELL = 16;
+/** Texels around a picture that repeat its edge. */
+const GUTTER = 4;
+/** Down to CELL: smaller levels would mix neighbours. As in pictures.wgsl. */
+const MIPS = 5;
+/** Materials with pictures; the size of the uniform in pictures.wgsl. */
+const MAX_MATERIALS = 4096;
+/** Meshes up to this size are kept, because a picture may come later. */
+const MAX_TRIANGLES = 4096;
+const FORMAT = "rgba8unorm-srgb";
+/** Reflections and bounced light see a glowing picture as an even glow of this strength. */
+const EVEN_GLOW = 0.25;
+
+/** What pictures.wgsl puts its own in place of, in surface.wgsl and opaque.wgsl. */
+export const SURFACE = "fn surface(";
+export const ENTRY =
+  "@fragment\nfn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f";
+
+/** How often a picture has to be halved to fit `free`; -1 if it never does. */
+export function shrinkToFit(
+  width: number,
+  height: number,
+  free: (width: number, height: number) => boolean,
+): number {
+  for (let level = 0; level < MIPS; level++) {
+    const [w, h] = [Math.ceil(width / 2 ** level), Math.ceil(height / 2 ** level)];
+    if (free(w, h)) return level;
+  }
+  return -1;
+}
+
+export interface PictureOptions {
+  materialLayout: GPUBindGroupLayoutEntry[];
+  materialEntries: (textures: MaterialTextures) => GPUBindGroupEntry[];
+  createPipeline(drawLayout: GPUBindGroupLayout, pageLayout: GPUBindGroupLayout): GPURenderPipeline;
+}
+
+interface Owned extends Picture {
+  rect: Rect | null;
+  /** The part of `rect` that shows something, in texels: x with the page, y, width, height. */
+  readonly shown: Float32Array<ArrayBuffer>;
+  readonly materials: Set<number>;
+}
+
+interface Tracked {
+  size: number;
+  own?: Transforms;
+  /** Brings a new `own` to where the scene's are. */
+  start(own: Transforms): void;
+}
+
+export function createPictures(ctx: EngineContext, options: PictureOptions) {
+  const { device } = ctx;
+  const limit = Math.min(PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
+  const meshes = new Map<MeshId, { data: MeshData; own?: MeshId }>();
+  const tracked = new WeakMap<Transforms, Tracked>();
+  /** Materials of the scene to those here. */
+  const materials = new Map<MaterialId, { own: MaterialId; picture: Owned | null }>();
+  let textures: MaterialTextures;
+  let gpu: ReturnType<typeof createResources> | undefined;
+
+  function createResources() {
+    const geometry = createGeometry(device);
+    const culler = createCuller(ctx, geometry);
+    const list: DrawList = culler.createDrawList("pictures", { maxViews: 1 });
+    const { FRAGMENT } = GPUShaderStage;
+    const pageLayout = device.createBindGroupLayout({
+      label: "pictures",
+      entries: [
+        ...options.materialLayout,
+        { binding: 3, visibility: FRAGMENT, texture: { viewDimension: "2d-array" } },
+        { binding: 4, visibility: FRAGMENT, sampler: {} },
+        { binding: 5, visibility: FRAGMENT, buffer: {} },
+      ],
+    });
+    const uploads = device.createShaderModule({ label: "picture upload", code: uploadShader });
+    const uploadLayout = device.createBindGroupLayout({
+      label: "picture upload",
+      entries: [
+        { binding: 0, visibility: FRAGMENT, texture: {} },
+        { binding: 1, visibility: FRAGMENT, buffer: {} },
+      ],
+    });
+    const fill = (entryPoint: string): GPURenderPipeline =>
+      device.createRenderPipeline({
+        label: `picture ${entryPoint}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [uploadLayout] }),
+        vertex: { module: uploads, entryPoint: "vs" },
+        fragment: { module: uploads, entryPoint, targets: [{ format: FORMAT }] },
+      });
+    const uniform = (label: string, size: number): GPUBuffer =>
+      device.createBuffer({
+        label,
+        size,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+    const createPages = (count: number): GPUTexture =>
+      device.createTexture({
+        label: "pictures",
+        format: FORMAT,
+        size: [PAGE, PAGE, count],
+        mipLevelCount: MIPS,
+        usage:
+          GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
+      });
+    return {
+      geometry,
+      list,
+      pageLayout,
+      uploadLayout,
+      pipeline: options.createPipeline(culler.drawLayout, pageLayout),
+      first: fill("first"),
+      halve: fill("halve"),
+      atlas: createAtlas(PAGE, CELL, limit),
+      createPages,
+      pages: createPages(1),
+      rects: uniform("picture rectangles", MAX_MATERIALS * 16),
+      size: uniform("picture size", 16),
+      sampler: device.createSampler({
+        magFilter: "linear",
+        minFilter: "linear",
+        mipmapFilter: "linear",
+        maxAnisotropy: 8,
+      }),
+      group: undefined as GPUBindGroup | undefined,
+      batches: 0,
+    };
+  }
+  const resources = () => (gpu ??= createResources());
+
+  /** Opens the pages that the atlas has begun to use. */
+  const growPages = (g: NonNullable<typeof gpu>): void => {
+    const had = g.pages.depthOrArrayLayers;
+    if (g.atlas.pages <= had) return;
+    const grown = g.createPages(g.atlas.pages);
+    const encoder = device.createCommandEncoder();
+    for (let mipLevel = 0; mipLevel < MIPS; mipLevel++) {
+      const side = PAGE >> mipLevel;
+      encoder.copyTextureToTexture({ texture: g.pages, mipLevel }, { texture: grown, mipLevel }, [
+        side,
+        side,
+        had,
+      ]);
+    }
+    device.queue.submit([encoder.finish()]);
+    g.pages.destroy();
+    g.pages = grown;
+    g.group = undefined;
+  };
+
+  const place = (material: number, picture: Owned | null): void =>
+    device.queue.writeBuffer(
+      resources().rects,
+      material * 16,
+      picture?.shown ?? new Float32Array(4),
+    );
+
+  /** Draws `source` into `rect`, `skip` halvings smaller, with all its levels. */
+  const upload = (
+    source: OffscreenCanvas | ImageBitmap,
+    rect: Rect,
+    skip: number,
+    width: number,
+    height: number,
+  ): void => {
+    const g = resources();
+    const { TEXTURE_BINDING, COPY_DST, COPY_SRC, RENDER_ATTACHMENT } = GPUTextureUsage;
+    const from = device.createTexture({
+      label: "picture source",
+      format: FORMAT,
+      size: [width, height],
+      usage: TEXTURE_BINDING | COPY_DST | RENDER_ATTACHMENT,
+    });
+    device.queue.copyExternalImageToTexture({ source }, { texture: from }, [width, height]);
+    const levels = MIPS + skip;
+    const scratch = device.createTexture({
+      label: "picture levels",
+      format: FORMAT,
+      size: [rect.width << skip, rect.height << skip],
+      mipLevelCount: levels,
+      usage: TEXTURE_BINDING | RENDER_ATTACHMENT | COPY_SRC,
+    });
+    device.queue.writeBuffer(g.size, 0, new Float32Array([width, height, GUTTER << skip, 0]));
+    const encoder = device.createCommandEncoder({ label: "picture" });
+    const level = (baseMipLevel: number): GPUTextureView =>
+      scratch.createView({ baseMipLevel, mipLevelCount: 1 });
+    for (let l = 0; l < levels; l++) {
+      const pass = encoder.beginRenderPass({
+        label: "picture",
+        colorAttachments: [{ view: level(l), loadOp: "clear", storeOp: "store" }],
+      });
+      pass.setPipeline(l === 0 ? g.first : g.halve);
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: g.uploadLayout,
+          entries: [
+            { binding: 0, resource: l === 0 ? from.createView() : level(l - 1) },
+            { binding: 1, resource: { buffer: g.size } },
+          ],
+        }),
+      );
+      pass.draw(3);
+      pass.end();
+    }
+    for (let l = 0; l < MIPS; l++) {
+      encoder.copyTextureToTexture(
+        { texture: scratch, mipLevel: l + skip },
+        { texture: g.pages, mipLevel: l, origin: [rect.x >> l, rect.y >> l, rect.page] },
+        [rect.width >> l, rect.height >> l],
+      );
+    }
+    device.queue.submit([encoder.finish()]);
+    from.destroy();
+    scratch.destroy();
+  };
+
+  return {
+    /** What the scene draws below the picture, and what reflections see of it. */
+    plain: (m: Material): Material =>
+      m.picture && m.emissive
+        ? {
+            ...m,
+            emissive: [
+              m.emissive[0] * EVEN_GLOW,
+              m.emissive[1] * EVEN_GLOW,
+              m.emissive[2] * EVEN_GLOW,
+            ],
+          }
+        : m,
+
+    create(width: number, height: number): Picture {
+      const { atlas } = resources();
+      let rect: Rect | null = null;
+      const skip = shrinkToFit(width, height, (w, h) => {
+        rect = atlas.alloc(w + 2 * GUTTER, h + 2 * GUTTER);
+        return rect !== null;
+      });
+      if (skip !== 0)
+        console.warn(
+          `pictures: no room for ${width}x${height}, ${skip < 0 ? "left out" : "halved"}`,
+        );
+      growPages(resources());
+      const own: Owned = {
+        width,
+        height,
+        rect,
+        shown: new Float32Array(4),
+        materials: new Set(),
+        update(source) {
+          if (source.width !== width || source.height !== height)
+            throw new RangeError(
+              `picture is ${width}x${height}, source ${source.width}x${source.height}`,
+            );
+          const r = own.rect;
+          if (!r) return;
+          upload(source, r, skip, width, height);
+          if (own.shown[2] !== 0) return;
+          own.shown.set([
+            r.page * PAGE + r.x + GUTTER,
+            r.y + GUTTER,
+            width / 2 ** skip,
+            height / 2 ** skip,
+          ]);
+          for (const m of own.materials) place(m, own);
+        },
+        destroy() {
+          if (own.rect) atlas.free(own.rect);
+          own.rect = null;
+          own.shown.fill(0);
+          for (const m of own.materials) place(m, own);
+        },
+      };
+      return own;
+    },
+
+    addMesh(id: MeshId, data: MeshData): void {
+      if (data.indices.length <= MAX_TRIANGLES * 3) meshes.set(id, { data });
+    },
+
+    addMaterial(id: MaterialId, m: Material): void {
+      if (!m.picture) return;
+      if ((m.opacity ?? 1) < 1) throw new RangeError("a picture needs an opaque material");
+      const own = resources().geometry.addMaterial(m);
+      if (own >= MAX_MATERIALS) throw new RangeError("too many materials with pictures");
+      materials.set(id, { own, picture: null });
+      this.setPicture(id, m.picture);
+    },
+
+    setPicture(id: MaterialId, picture: Picture | null): void {
+      const material = materials.get(id);
+      if (!material) throw new RangeError("a material made without a picture");
+      material.picture?.materials.delete(material.own);
+      material.picture = picture as Owned | null;
+      material.picture?.materials.add(material.own);
+      place(material.own, material.picture);
+    },
+
+    /** Lets the matrices of `made` be used for pictures later on. */
+    track(made: Transforms, size: number): Transforms {
+      const { write } = made;
+      const last = new Float32Array(size * 16);
+      let writes = 0;
+      const entry: Tracked = {
+        size,
+        start(own) {
+          // As often as the scene's: what was written once is static.
+          for (let i = Math.min(writes, 2); i > 0; i--) own.write(last);
+        },
+      };
+      made.write = (matrices) => {
+        write(matrices);
+        writes++;
+        if (entry.own) entry.own.write(matrices);
+        else last.set(matrices);
+      };
+      tracked.set(made, entry);
+      return made;
+    },
+
+    /** Adds the picture's half of a batch, if its material has one. `batch` is the scene's. */
+    addBatch(desc: BatchDesc, batch: Batch): Batch {
+      const material = materials.get(desc.material);
+      if (!material) return batch;
+      const mesh = meshes.get(desc.mesh);
+      const matrices = tracked.get(desc.transforms);
+      if (!mesh || !matrices) throw new RangeError("this mesh is too large for a picture");
+      const g = resources();
+      mesh.own ??= g.geometry.addMesh(mesh.data);
+      if (!matrices.own) {
+        matrices.own = g.geometry.createTransforms(matrices.size);
+        matrices.start(matrices.own);
+      }
+      const own = g.geometry.addBatch({
+        ...desc,
+        mesh: mesh.own,
+        material: material.own,
+        transforms: matrices.own,
+      });
+      g.batches++;
+      return {
+        get visible() {
+          return batch.visible;
+        },
+        set visible(value) {
+          batch.visible = own.visible = value;
+        },
+      };
+    },
+
+    setTextures(wanted: MaterialTextures): void {
+      textures = wanted;
+      if (gpu) gpu.group = undefined;
+    },
+
+    /** Before the passes of a frame: uploads what changed and culls. */
+    prepare(
+      frame: Frame,
+      viewProj: ArrayLike<number>,
+      eye: ArrayLike<number>,
+      rooms: number,
+    ): void {
+      if (!gpu || gpu.batches === 0) return;
+      gpu.geometry.update();
+      gpu.list.setView(0, viewProj, eye, BatchFlag.visible, 0, true, rooms);
+      gpu.list.record(frame.encoder, 1, frame.timestamps("cull pictures"));
+    },
+
+    /** In the opaque pass, after everything else. Returns the number of draws. */
+    draw(pass: GPURenderPassEncoder): number {
+      if (!gpu || gpu.batches === 0) return 0;
+      gpu.group ??= device.createBindGroup({
+        label: "pictures",
+        layout: gpu.pageLayout,
+        entries: [
+          ...options.materialEntries(textures),
+          { binding: 3, resource: gpu.pages.createView({ dimension: "2d-array" }) },
+          { binding: 4, resource: gpu.sampler },
+          { binding: 5, resource: { buffer: gpu.rects } },
+        ],
+      });
+      pass.setPipeline(gpu.pipeline);
+      pass.setBindGroup(3, gpu.group);
+      gpu.list.draw(pass);
+      return 1;
+    },
+
+    destroy(): void {
+      if (!gpu) return;
+      gpu.geometry.destroy();
+      gpu.list.destroy();
+      gpu.pages.destroy();
+      gpu.rects.destroy();
+      gpu.size.destroy();
+    },
+  };
+}

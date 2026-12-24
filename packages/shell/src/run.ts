@@ -53,14 +53,23 @@ export interface GameParts {
   bench?: Overlay;
 }
 
-export interface GameSetup {
-  /** URL of the sim module. */
-  wasm: string;
-  /** Starts a worker running `serveMemory`: the sim is then prepared off the main thread. */
-  prepareWorker?(): Worker;
-  layout: Layout;
-  /** The game's socket on this host, such as "/ws/tag". */
-  socket: string;
+/** Where the simulation comes from. */
+export type SimSource =
+  | {
+      /** URL of the sim module. */
+      wasm: string;
+      /** Starts a worker running `serveMemory`: the sim is then prepared off the main thread. */
+      prepareWorker?(): Worker;
+      layout: Layout;
+      /** The game's socket on this host, such as "/ws/tag". */
+      socket: string;
+    }
+  /** A simulation written in TypeScript. Such a game has no online play. */
+  | { sim: () => Promise<Sim>; socket?: undefined };
+
+export type GameSetup = SimSource & GameOptions;
+
+export interface GameOptions {
   /** Named cameras for stills. */
   views: Readonly<Record<string, Pose>>;
   /** The player's choice of quality, null for the default. */
@@ -138,6 +147,16 @@ export function createOnline(
   };
 }
 
+/** Exported for tests. */
+export const simOf = (source: SimSource): Promise<Sim> =>
+  "sim" in source
+    ? source.sim()
+    : loadSim(
+        fetch(source.wasm),
+        source.layout,
+        source.prepareWorker && memoryFromWorker(source.prepareWorker),
+      );
+
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
@@ -145,11 +164,7 @@ async function start(setup: GameSetup): Promise<void> {
   const still = params.has("shot");
   const [engine, sim] = await Promise.all([
     createEngine({ canvas, quality: qualityFrom(params, setup.tier()) }),
-    loadSim(
-      fetch(setup.wasm),
-      setup.layout,
-      setup.prepareWorker && memoryFromWorker(setup.prepareWorker),
-    ),
+    simOf(setup),
   ]);
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
   const parts = await setup.create(engine, sim, session, still);
@@ -178,9 +193,10 @@ async function start(setup: GameSetup): Promise<void> {
   }
 
   addEventListener("resize", fit);
-  const online = params.has("offline")
-    ? null
-    : createOnline(sim, session, params.get("server") || setup.socket);
+  const online =
+    params.has("offline") || setup.socket === undefined
+      ? null
+      : createOnline(sim, session, params.get("server") || setup.socket);
   const scaling =
     parts.bench || params.has("scale") || params.has("fixed")
       ? undefined

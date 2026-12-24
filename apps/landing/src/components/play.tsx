@@ -14,9 +14,9 @@ import {
   type Game,
   GAMES,
   gameUrl,
-  isSolo,
   type Mode,
   serverAnswers,
+  soloOnly,
 } from "../lib/game";
 
 /** After this long without a menu, say so instead of only turning the spinner. */
@@ -52,6 +52,10 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
     online: "Computer players fill the room up to five. Press Play online in the game menu.",
   },
   longshadow: { loading: "Raising the valley" },
+  crashloop: {
+    loading: "Pulling image",
+    online: "",
+  },
 };
 
 interface Props {
@@ -87,6 +91,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
   // Runs once: it reads no signal.
   useSignalEffect(() => {
     void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
+    if (soloOnly(game)) return;
     const asked = new URLSearchParams(location.search).get("server") ?? server;
     void serverAnswers(asked).then(setOnline);
   });
@@ -145,7 +150,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
                 Play solo
               </a>
             </Button>
-            {isSolo(game) ? null : online.value ? (
+            {soloOnly(game) ? null : online.value ? (
               <Button asChild size="lg" variant="secondary">
                 <a href={gameUrl(base, "online", "", server, game)} data-play="online">
                   Play online
@@ -157,7 +162,11 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
               </Button>
             )}
           </div>
-          {!isSolo(game) && (
+          {soloOnly(game) ? (
+            <div className="play-status">
+              <Status status="neutral">Single player. Bring a keyboard.</Status>
+            </div>
+          ) : (
             <div className="play-status" aria-live="polite">
               {online.value === null ? (
                 <Status status="neutral">Looking for a game server</Status>
