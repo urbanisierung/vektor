@@ -213,7 +213,7 @@ export const Part = {
   rightHand: 6,
   bothHands: 7,
 } as const;
-/** Offsets into a team's counters. `possession` is in ticks. */
+/** Offsets into a team's counters. `possession` is in tenths of a second. */
 export const Count = {
   possession: 0,
   shots: 1,

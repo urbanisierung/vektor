@@ -153,6 +153,9 @@ pub fn think(world: &mut World, setup: &Setup) {
         for mind in &mut world.minds.men {
             (mind.task, mind.next, mind.choice) = (Task::Hold, 0, Choice::default());
         }
+        for team in &mut world.minds.teams {
+            (team.mate, team.from) = (NOBODY as u8, NOBODY as u8);
+        }
     }
     if fresh || world.kicked <= 1 || tick.is_multiple_of(3) {
         follow(world);

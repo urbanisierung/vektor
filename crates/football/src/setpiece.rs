@@ -139,7 +139,12 @@ pub fn arrange(world: &mut World, setup: &Setup) {
     let other = 1 - team;
     let taker = match phase {
         Phase::GoalKick => world.keeper(team),
-        Phase::KickOff if !world.players[team * 11 + 9].gone => team * 11 + 9,
+        Phase::KickOff
+            if !world.players[team * 11 + 9].gone
+                && world.referee.off & 1 << (team * 11 + 9) == 0 =>
+        {
+            team * 11 + 9
+        }
         Phase::Penalty => {
             let mut men = [0; 11];
             let n = free_men(world, team, PLAYERS, &mut men);
