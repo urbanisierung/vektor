@@ -10,9 +10,10 @@ use crate::maths::V2;
 use crate::needs;
 use crate::policies::POLICIES;
 use crate::services::expected;
+use crate::ways::{Piece, Plan};
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 706;
+pub const ABI: u32 = 707;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land,
 /// mood of the city, percent without work, coins owed, people without power, how much news there has been.
 pub const STATS: usize = 24;
@@ -47,6 +48,12 @@ fn put(out: &mut Vec<u32>, p: V2) {
 pub const ROAD: usize = 10;
 pub const BUILDING: usize = 12;
 pub const PLOT_WORDS: usize = 4;
+/// Of one road and one node of query 11, and of the preview of roads: its head, one piece, one guide, one plot.
+pub const LAID: usize = 14;
+pub const NODE: usize = 7;
+pub const DRAFT: usize = 19;
+pub const PIECE: usize = 11;
+pub const GUIDE: usize = 6;
 
 /// Leaves the answer in `out`. Kinds:
 /// 0 all roads: number, kind | connected << 8, start, middle, end, length, load.
@@ -58,9 +65,12 @@ pub const PLOT_WORDS: usize = 4;
 /// 17 what never changes: the catalogue (cost, upkeep, jobs, 1 + service, gives, reach, smoke, din, lift), then the policies (cost a head, five moods),
 ///   then the loans (coins, months, interest a year); each after its count.
 /// 12 the map: where the wind blows to x, z; count of finds, then each: kind (`maps::Kind`), place, radius; count of points of the
-///   highway outside the part to build on, from the rim inwards, then each; the same for the railway.
+///   highway outside the part to build on, from the rim inwards, then each; the same for the railway; `Place::horizon`, `snow`.
 /// 13 the box in which the land has changed since its version was `a`: least x, z, greatest x, z. Nothing: it has not.
 /// 2 plots of all roads that fit: place, zone | taken << 8, bearing of the way back in radians.
+/// 11 roads as they lie: count of roads, count of nodes; `LAID` words of each road: number, kind | form << 8 | style << 16 | ring << 24,
+///   node at its start, at its end, start, middle, end, their heights, length; then of each node: number, `Junction` | arms << 8 |
+///   outside << 16, place, height, the two roads that go first (or `u32::MAX`).
 /// 6 traffic of all roads, see `Traffic::words`; with `a` = 1 + a road who drives there, see `Traffic::who`; with `a` = 0xffffffff the
 ///   habits of all: minutes to work, percent of trips by bus and tram, percent by car.
 /// 8 lines of buses and trams, see `Transit::words`.
@@ -104,6 +114,29 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 put(out, p.at);
                 out.push(city.zones.get(p.at) as u32 | u32::from(p.taken) << 8);
                 out.push(crate::maths::atan2(p.back.z, p.back.x).to_bits());
+            }
+        }
+        11 => {
+            let roads = &city.state.roads;
+            out.extend([0, 0]);
+            for (id, s) in roads.each() {
+                out[0] += 1;
+                let look = [s.kind, s.form, s.style, s.ring.into()];
+                out.extend([id, u32::from_le_bytes(look), s.a, s.b]);
+                s.curve.iter().for_each(|&p| put(out, p));
+                out.extend(s.y.map(f32::to_bits));
+                out.push(s.length.to_bits());
+            }
+            for (id, n) in roads.nodes.iter().enumerate() {
+                let Some(n) = n else { continue };
+                out[1] += 1;
+                let id = id as u32;
+                let (kind, first) = crate::junctions::judge(roads, id);
+                let arms = roads.arms(id).count() as u32;
+                out.extend([id, kind as u32 | arms << 8 | u32::from(n.outside) << 16]);
+                put(out, n.at);
+                out.push(n.y.to_bits());
+                out.extend(first.map(|f| f.unwrap_or(u32::MAX)));
             }
         }
         6 if a == u32::MAX => out.extend(city.state.traffic.habits().map(f32::to_bits)),
@@ -195,6 +228,8 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                 out.push(way.len() as u32);
                 way.iter().for_each(|&p| put(out, p));
             }
+            out.extend(place.horizon.iter().map(|h| h.to_bits()));
+            out.push(place.snow.to_bits());
         }
         13 => {
             if let Some((low, high)) = city.land.since(a) {
@@ -444,25 +479,112 @@ fn state_of(city: &City, out: &mut Vec<u32>) {
     }
 }
 
-/// What a command would do, without doing it: cost, then for a road its curve, for zones the plots, for a building its middle, the way
-/// back and its size, for land cubic metres cut and filled and then number, height before and after of each height that moves. 0 when it can be done.
+/// What roads would be: `DRAFT` words: cost, start, middle, end of the first curve; parts of the cost: road, bridges and tunnels, earth,
+/// houses torn down; the place of the trouble x, z; plots that open, that close; counts of pieces, guides, houses to go, plots. Then pieces: kind |
+/// form << 8 | style << 16, curve, three heights, length; guides: `Hint`, value, from, to; numbers of the houses; plots: place, bearing of the way back.
+fn draft(city: &City, plan: &Plan, cost: f32, trouble: V2, plots: bool, out: &mut Vec<u32>) {
+    out.push(cost.to_bits());
+    plan.first.iter().for_each(|&p| put(out, p));
+    let c = &plan.cost;
+    out.extend([c.road, c.built, c.earth, c.torn].map(f32::to_bits));
+    put(out, trouble);
+    let (open, closed) = if plots {
+        city.plots_of(plan)
+    } else {
+        Default::default()
+    };
+    out.extend([
+        open.len() as u32,
+        closed,
+        plan.pieces.len() as u32,
+        plan.guides.len() as u32,
+        plan.torn.len() as u32,
+        open.len() as u32,
+    ]);
+    for p in &plan.pieces {
+        out.push(u32::from_le_bytes([p.kind, p.form, p.style, 0]));
+        p.curve.iter().for_each(|&p| put(out, p));
+        out.extend(p.y.map(f32::to_bits));
+        out.push(crate::roads::length(&p.curve).to_bits());
+    }
+    for g in &plan.guides {
+        out.extend([g.what as u32, g.value.to_bits()]);
+        g.line.iter().for_each(|&p| put(out, p));
+    }
+    out.extend(&plan.torn);
+    for (at, back) in open {
+        put(out, at);
+        out.push(crate::maths::atan2(back.z, back.x).to_bits());
+    }
+}
+/// Curves on the land, for a plan that is none.
+fn sketch(city: &City, kind: u8, curves: impl Iterator<Item = [V2; 3]>) -> Vec<Piece> {
+    let on = |curve: [V2; 3]| Piece {
+        curve,
+        y: curve.map(|p| city.land.height(p.x, p.z)),
+        kind,
+        form: 0,
+        style: 0,
+    };
+    curves.map(on).collect()
+}
+
+/// What a command would do, without doing it: cost (below 0: comes back), then for all that makes roads see `draft`, for zones the plots, for a
+/// building its middle, the way back and its size, for land cubic metres cut and filled and then number, height before and after of each height that
+/// moves. 0 when it can be done; roads leave a draft even when not.
 pub fn preview(city: &City, command: &Command, out: &mut Vec<u32>) -> u32 {
     out.clear();
-    match city.plan(command) {
-        Err(fault) => {
-            // The curve is shown where it would lie even so.
-            if let (Command::Road { curve, .. }, true) = (command, fault != Fault::Unknown) {
-                out.push(0);
-                put(out, city.state.roads.snap(curve[0]));
-                put(out, curve[1]);
-                put(out, city.state.roads.snap(curve[2]));
+    match city.weigh(command) {
+        Err((fault, trouble)) => {
+            if let (Some(shape), true) = (city.shape_of(command), fault != Fault::Unknown) {
+                let curves = shape.lines.iter().flatten().copied();
+                let plan = Plan {
+                    pieces: sketch(city, shape.kind, curves),
+                    guides: shape.guides.clone(),
+                    first: shape.lines[0][0],
+                    ..Plan::default()
+                };
+                // For want of money or leave the price is what matters.
+                let plan = if matches!(fault, Fault::Money | Fault::Council | Fault::Locked) {
+                    city.lay_out(&shape).unwrap_or(plan)
+                } else {
+                    plan
+                };
+                let cost = plan.cost.sum();
+                draft(city, &plan, cost, trouble, false, out);
             }
             fault as u32
         }
         Ok(deed) => {
-            out.push(city.price(&deed).to_bits());
+            let cost = city.price(&deed);
+            if let Deed::Road(plan) = &deed {
+                draft(city, plan, cost, V2::default(), true, out);
+                return 0;
+            }
+            if let Deed::Circle(circle, torn, _) = &deed {
+                let plan = Plan {
+                    pieces: sketch(city, crate::roads::ONE_WAY, circle.ring.iter().copied()),
+                    torn: torn.clone(),
+                    first: circle.ring[0],
+                    ..Plan::default()
+                };
+                draft(city, &plan, cost, V2::default(), false, out);
+                return 0;
+            }
+            if let Deed::Upgrade(id, kind, _, torn, _) = &deed {
+                let s = city.state.roads.get(*id);
+                let mut plan = Plan {
+                    pieces: sketch(city, *kind, core::iter::once(s.curve)),
+                    torn: torn.clone(),
+                    first: s.curve,
+                    ..Plan::default()
+                };
+                (plan.pieces[0].form, plan.pieces[0].style) = (s.form, s.style);
+                draft(city, &plan, cost, V2::default(), false, out);
+                return 0;
+            }
+            out.push(cost.to_bits());
             match deed {
-                Deed::Road(plan) => plan.curve.iter().for_each(|&p| put(out, p)),
                 Deed::Zone(_, plots) => plots.iter().for_each(|&p| put(out, p)),
                 Deed::Place(b, _) => {
                     put(out, b.at);

@@ -6,6 +6,7 @@ use crate::command::{Command, Fault, How};
 use crate::economy::{BUDGETS, Economy, LOANS, Loan, MOST_LOANS};
 use crate::fields::{Air, Fields};
 use crate::growth;
+use crate::junctions::{Circle, Rule as Priority};
 use crate::land::{Change, Land};
 use crate::lots::{self, DEEP, PLOT, Strip, Zone, Zones};
 use crate::maps;
@@ -13,21 +14,25 @@ use crate::maths::{Rng, V2, v2};
 use crate::needs::{self, View};
 use crate::news::{Code, News};
 use crate::policies::{self, Policies};
-use crate::roads::{self, KINDS, PAVEMENT, Plan, Roads};
+use crate::roads::{self, HIGHWAY, KINDS, PAVEMENT, Roads, Segment, form};
 use crate::scenario::{self, Rule, Story};
 use crate::scenarios::SCENARIOS;
 use crate::services::{Day, Services};
 use crate::traffic::Traffic;
 use crate::transit::{Laid, Transit};
 use crate::trouble::{Town, Trouble};
+use crate::undo::{self, Undo};
+use crate::ways::{Plan, Refusal, Shape, straight};
 use crate::{CHUNKS, DAY, MONTH, PLAY, chunk_of};
 use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 5;
+const SAVE: u32 = 6;
 /// Coins for a cubic metre of earth that is moved.
 const EARTH: f32 = 0.05;
+/// Coins for a plot of a house that is torn down.
+const TORN: f32 = 60.0;
 
 /// What is saved, but for the zones.
 #[derive(Serialize, Deserialize)]
@@ -40,6 +45,7 @@ pub struct State {
     pub buildings: Buildings,
     pub economy: Economy,
     pub story: Story,
+    pub undo: Undo,
     pub traffic: Traffic,
     pub transit: Transit,
     pub services: Services,
@@ -66,6 +72,12 @@ pub fn earth(change: &Change) -> f32 {
 /// What a command would do, and what it costs.
 pub enum Deed {
     Road(Plan),
+    Circle(Circle, Vec<u32>, f32),
+    /// Road, its new kind, houses that move back, houses that go, coins.
+    Upgrade(u32, u8, Vec<(u32, Building)>, Vec<u32>, f32),
+    Priority(u32, Priority),
+    /// Coins that come back.
+    Undo(f32),
     Zone(Zone, Vec<V2>),
     Place(Building, f32),
     RemoveRoad(u32),
@@ -86,7 +98,8 @@ pub enum Deed {
 impl Deed {
     pub fn cost(&self) -> f32 {
         match self {
-            Self::Road(plan) => plan.cost,
+            Self::Road(plan) => plan.cost.sum(),
+            Self::Circle(_, _, cost) | Self::Upgrade(.., cost) => *cost,
             Self::Place(_, cost) | Self::Answer(_, cost) => *cost,
             Self::Zone(_, plots) => 2.0 * plots.len() as f32,
             Self::RemoveRoad(_) | Self::RemoveBuilding(_) => 20.0,
@@ -96,6 +109,21 @@ impl Deed {
             _ => 0.0,
         }
     }
+}
+
+/// Whether two buildings stand on the same ground.
+fn overlap(a: &Building, b: &Building) -> bool {
+    let grid = |a: &Building, b: &Building| {
+        let (w, d) = (i32::from(a.wide), i32::from(a.deep));
+        (0..w).any(|i| {
+            (0..d).any(|j| {
+                let u = (i as f32 + 0.5) * PLOT - w as f32 * PLOT / 2.0;
+                let v = (j as f32 + 0.5) * PLOT - d as f32 * PLOT / 2.0;
+                b.covers(a.at + a.back.right() * u + a.back * v, 2.5)
+            })
+        })
+    };
+    grid(a, b) || grid(b, a)
 }
 
 impl City {
@@ -113,6 +141,7 @@ impl City {
                 buildings: Buildings::default(),
                 economy: Economy::default(),
                 story: Story::default(),
+                undo: Undo::default(),
                 traffic: Traffic::default(),
                 transit: Transit::default(),
                 services: Services::default(),
@@ -126,21 +155,167 @@ impl City {
             versions: [1; CHUNKS * CHUNKS],
         };
         let [a, b] = made.entry;
-        let highway = KINDS.len() as u8 - 1;
-        let plan = city
-            .state
-            .roads
-            .plan(&city.land, highway, [a, a.lerp(b, 0.5), b]);
-        let changed = city
-            .state
-            .roads
-            .build(&plan.unwrap_or_else(|fault| panic!("the map's entry: {fault:?}")));
+        let shape = Shape {
+            kind: HIGHWAY,
+            lines: vec![vec![straight(a, b)]],
+            ..Shape::default()
+        };
+        let plan = city.state.roads.plan(&city.land, &shape, |_| true);
+        let plan = plan.unwrap_or_else(|(fault, _)| panic!("the map's entry: {fault:?}"));
+        let changed = city.state.roads.build(&plan, &city.land);
+        city.state.roads.before = roads::Before::default();
         city.state.roads.open(a);
         city.relay(changed);
         city
     }
 
     pub fn plan(&self, command: &Command) -> Result<Deed, Fault> {
+        self.weigh(command).map_err(|(fault, _)| fault)
+    }
+    /// What a hand means by a command that draws roads.
+    pub fn shape_of(&self, command: &Command) -> Option<Shape> {
+        let roads = &self.state.roads;
+        Some(match command {
+            Command::Road { kind, curve } if KINDS.len() > *kind as usize => {
+                roads.follow(*kind, 0, *curve)
+            }
+            Command::Path { kind, wish, places } if KINDS.len() > *kind as usize => {
+                use crate::ways::wish::HAND;
+                match places.len() {
+                    _ if wish & HAND != 0 && places.len() > 2 => roads.drawn(*kind, *wish, places),
+                    2 => roads.follow(*kind, *wish, straight(places[0], places[1])),
+                    3 => roads.follow(*kind, *wish, [places[0], places[1], places[2]]),
+                    n if n % 2 == 1 => {
+                        let curves = (0..n / 2)
+                            .map(|i| [places[2 * i], places[2 * i + 1], places[2 * i + 2]]);
+                        roads.follow_all(*kind, *wish, curves.collect())
+                    }
+                    _ => return None,
+                }
+            }
+            Command::Grid {
+                kind,
+                wish,
+                from,
+                to,
+                turn,
+                size,
+            } if KINDS.len() > *kind as usize => roads.grid(*kind, *wish, *from, *to, *turn, *size),
+            _ => return None,
+        })
+    }
+    /// The plan for roads, houses in the way counted.
+    pub fn lay_out(&self, shape: &Shape) -> Result<Plan, Refusal> {
+        let State {
+            roads, buildings, ..
+        } = &self.state;
+        let mut plan = roads.plan(&self.land, shape, |p| self.fixed(p))?;
+        for piece in plan.pieces.iter().filter(|p| p.form != form::TUNNEL) {
+            let half = KINDS[piece.kind as usize].width / 2.0 + 1.0;
+            let (ids, cost) = self.torn(&piece.curve, half, buildings, &plan.torn)?;
+            plan.torn.extend(ids);
+            plan.cost.torn += cost;
+        }
+        Ok(plan)
+    }
+    /// Houses that a road over a curve needs gone. What the player has placed stays: it is in the way.
+    fn torn(
+        &self,
+        curve: &[V2; 3],
+        half: f32,
+        buildings: &Buildings,
+        already: &[u32],
+    ) -> Result<(Vec<u32>, f32), Refusal> {
+        let (low, high) = roads::bounds(curve, half);
+        let parts = (roads::length(curve) / 4.0) as usize + 1;
+        let (mut out, mut cost) = (Vec::new(), 0.0);
+        for (id, b) in buildings.near(low, high) {
+            if already.contains(&id) {
+                continue;
+            }
+            let hit = (0..=parts)
+                .map(|i| roads::at(curve, i as f32 / parts as f32))
+                .find(|&p| b.covers(p, half));
+            if let Some(p) = hit {
+                if b.item > 0 {
+                    return Err((Fault::Occupied, p));
+                }
+                out.push(id);
+                cost += TORN * f32::from(b.wide) * f32::from(b.deep) * f32::from(b.floors.max(1));
+            }
+        }
+        Ok((out, cost))
+    }
+    /// A road becomes another kind. Houses give a strip of their front garden, or move back where there is room.
+    fn upgrade(&self, id: u32, kind: u8) -> Result<Deed, Refusal> {
+        let State {
+            roads, buildings, ..
+        } = &self.state;
+        let s = roads.get(id);
+        let (old, new) = (s.what(), &KINDS[kind as usize]);
+        let middle = roads::at(&s.curve, 0.5);
+        if s.kind == kind || s.ring || old.rail != new.rail {
+            return Err((Fault::Nothing, middle));
+        }
+        let (mut moved, mut torn) = (Vec::new(), Vec::new());
+        let form = [1.0, 6.0, 8.0][s.form as usize];
+        let mut cost = s.length * form * (new.cost - 0.4 * old.cost).max(0.3 * new.cost);
+        let more = (new.width - old.width) / 2.0;
+        if s.ground() && more > 0.1 {
+            let half = new.width / 2.0;
+            for (other, o) in roads.near(
+                roads::bounds(&s.curve, half).0,
+                roads::bounds(&s.curve, half).1,
+            ) {
+                let touches = other != id && ![o.a, o.b].iter().any(|n| [s.a, s.b].contains(n));
+                if touches && o.form != form::TUNNEL {
+                    let (low, high) = (0..=16).fold((f32::MAX, V2::default()), |best, i| {
+                        let p = roads::at(&s.curve, i as f32 / 16.0);
+                        let away = roads::nearest(&o.curve, p).1;
+                        if away < best.0 { (away, p) } else { best }
+                    });
+                    if low < half + o.half() && o.ground() {
+                        return Err((Fault::Occupied, high));
+                    }
+                }
+            }
+            let (low, high) = roads::bounds(&s.curve, half + PAVEMENT);
+            let parts = (s.length / 4.0) as usize + 1;
+            for (id, b) in buildings.near(low, high) {
+                let on = (0..=parts)
+                    .map(|i| roads::at(&s.curve, i as f32 / parts as f32))
+                    .any(|p| b.covers(p, half + PAVEMENT - 0.5));
+                if !on {
+                    continue;
+                }
+                let mut b2 = b.clone();
+                if b.item == 0 && b.deep > 2 {
+                    // The back stays where it is, the front goes one plot back.
+                    b2.at = b.at + b.back * (PLOT / 2.0);
+                    b2.deep -= 1;
+                } else {
+                    b2.at = b.at + b.back * more;
+                }
+                let (low, high) = b2.bounds();
+                let free = buildings
+                    .near(low, high)
+                    .all(|(o, other)| o == id || !overlap(&b2, other));
+                if free {
+                    moved.push((id, b2));
+                } else if b.item > 0 {
+                    return Err((Fault::Occupied, b.at));
+                } else {
+                    cost +=
+                        TORN * f32::from(b.wide) * f32::from(b.deep) * f32::from(b.floors.max(1));
+                    torn.push(id);
+                }
+            }
+        }
+        Ok(Deed::Upgrade(id, kind, moved, torn, cost))
+    }
+
+    /// The same as `plan`, with the place where the trouble is.
+    pub fn weigh(&self, command: &Command) -> Result<Deed, Refusal> {
         let State {
             roads,
             buildings,
@@ -148,18 +323,59 @@ impl City {
             story,
             ..
         } = &self.state;
-        story.has(command)?;
+        let nowhere = |fault: Fault| (fault, V2::default());
+        story.has(command).map_err(nowhere)?;
         let deed = match command {
-            Command::Road { kind, curve } => {
-                let plan = roads.plan(&self.land, *kind, *curve)?;
-                let half = KINDS[*kind as usize].width / 2.0 + 1.0;
-                for p in roads::line(&plan.curve) {
-                    if buildings.near(p, p).any(|(_, b)| b.covers(p, half)) {
-                        return Err(Fault::Occupied);
-                    }
-                }
-                Deed::Road(plan)
+            Command::Road { .. } | Command::Path { .. } | Command::Grid { .. } => {
+                let shape = self.shape_of(command).ok_or(nowhere(Fault::Unknown))?;
+                Deed::Road(self.lay_out(&shape)?)
             }
+            Command::Circle { at, radius } => {
+                let circle = roads.circle(&self.land, *at, *radius)?;
+                let half = KINDS[roads::ONE_WAY as usize].width / 2.0 + 1.0;
+                let (mut torn, mut cost) = (Vec::new(), circle.cost);
+                for c in &circle.ring {
+                    let (ids, more) = self.torn(c, half, buildings, &torn)?;
+                    torn.extend(ids);
+                    cost += more;
+                }
+                Deed::Circle(circle, torn, cost)
+            }
+            Command::Upgrade { kind, at } => {
+                if *kind as usize >= KINDS.len() {
+                    return Err(nowhere(Fault::Unknown));
+                }
+                let (id, _, _) = roads.pick(*at, 16.0).ok_or((Fault::Nothing, *at))?;
+                self.upgrade(id, *kind)?
+            }
+            Command::Priority { at, rule } => {
+                let node = roads.crossing(*at, 20.0).ok_or((Fault::Nothing, *at))?;
+                let rule = Priority::from(*rule).ok_or(nowhere(Fault::Unknown))?;
+                Deed::Priority(node, rule)
+            }
+            Command::Undo => {
+                let last = self.state.undo.last(self.state.tick);
+                Deed::Undo(last.ok_or(nowhere(Fault::Nothing))?.cost)
+            }
+            _ => self.other(command).map_err(nowhere)?,
+        };
+        let cost = self.price(&deed);
+        story.passes(command, cost).map_err(nowhere)?;
+        if cost > 0.0 && cost > economy.money {
+            Err(nowhere(Fault::Money))
+        } else {
+            Ok(deed)
+        }
+    }
+    fn other(&self, command: &Command) -> Result<Deed, Fault> {
+        let State {
+            roads,
+            buildings,
+            economy,
+            story,
+            ..
+        } = &self.state;
+        Ok(match command {
             Command::Zone {
                 zone,
                 radius,
@@ -247,14 +463,8 @@ impl City {
                 Deed::Repay(*loan as usize, of.left)
             }
             Command::Trouble(on) => Deed::Trouble(*on),
-        };
-        let cost = self.price(&deed);
-        story.passes(command, cost)?;
-        if cost > 0.0 && cost > economy.money {
-            Err(Fault::Money)
-        } else {
-            Ok(deed)
-        }
+            _ => return Err(Fault::Unknown),
+        })
     }
 
     /// Whether the land at a place must stay as it is: something stands or runs there.
@@ -311,7 +521,7 @@ impl City {
 
     /// Where a building of the catalogue would stand: at the road nearest to `p`, on free plots.
     fn site(&self, item: u8, wide: u8, deep: u8, p: V2) -> Result<Building, Fault> {
-        let (road, _, _) = self.state.roads.pick(p, 70.0).ok_or(Fault::NoRoad)?;
+        let (road, _, _) = self.state.roads.front(p, 70.0).ok_or(Fault::NoRoad)?;
         let strip = &self.strips[road as usize];
         let (w, d) = (wide as usize, deep as usize);
         if strip.places < w {
@@ -369,35 +579,98 @@ impl City {
 
     pub fn act(&mut self, command: &Command) -> Result<(), Fault> {
         let deed = self.plan(command)?;
-        self.state.economy.money -= self.price(&deed);
+        let cost = self.price(&deed);
+        self.state.economy.money -= cost;
+        self.state.roads.before = roads::Before::default();
+        let mut record = undo::Deed {
+            tick: self.state.tick,
+            cost,
+            ..undo::Deed::default()
+        };
+        self.perform(deed, &mut record);
+        record.roads = core::mem::take(&mut self.state.roads.before);
+        self.state.undo.push(record);
+        scenario::teach(self);
+        Ok(())
+    }
+    fn raze(&mut self, ids: &[u32], record: &mut undo::Deed) {
+        for &id in ids {
+            if let Some(gone) = self.state.buildings.remove(id) {
+                self.occupy(&gone);
+                self.unwired(&gone);
+                record.gone.push((id, gone));
+            }
+        }
+    }
+    /// Does it, and writes down what was there.
+    fn perform(&mut self, deed: Deed, record: &mut undo::Deed) {
         match deed {
             Deed::Road(plan) => {
-                let changed = self.state.roads.build(&plan);
-                self.relay(changed);
+                self.raze(&plan.torn, record);
+                if !plan.change.cells.is_empty() {
+                    record.land = self.land.way_back(&plan.change);
+                    self.land.apply(&plan.change);
+                }
+                let changed = self.state.roads.build(&plan, &self.land);
+                self.relay_into(changed, record);
             }
+            Deed::Circle(circle, torn, _) => {
+                self.raze(&torn, record);
+                let changed = self.state.roads.round(&circle, &self.land);
+                self.relay_into(changed, record);
+            }
+            Deed::Upgrade(id, kind, moved, torn, _) => {
+                self.raze(&torn, record);
+                let ids: Vec<u32> = moved.iter().map(|m| m.0).collect();
+                self.raze(&ids, record);
+                let s = Segment {
+                    kind,
+                    ..self.state.roads.get(id).clone()
+                };
+                let changed = roads::bounds(&s.curve, 0.0);
+                self.state.roads.set(id, Some(s));
+                self.state.roads.connect();
+                for (id, b) in moved {
+                    record.new.push(self.put_back(id, b));
+                }
+                self.relay_into(changed, record);
+            }
+            Deed::Priority(node, rule) => {
+                let mut new = self.state.roads.spot(node).clone();
+                new.rule = rule;
+                self.touch(new.at);
+                self.state.roads.set_node(node, Some(new));
+                self.state.roads.version += 1;
+            }
+            Deed::Undo(_) => undo::undo(self),
             Deed::Zone(zone, plots) => {
                 for p in plots {
-                    self.zones.paint(p, zone);
+                    self.zones.paint(p, zone, &mut record.zones);
                     self.touch(p);
                 }
             }
-            Deed::Place(building, _) => self.raise(building),
+            Deed::Place(building, _) => {
+                let id = self.raise_into(building, record);
+                record.new.push(id);
+            }
             Deed::RemoveRoad(id) => {
                 if let Some(changed) = self.state.roads.remove(id) {
-                    self.relay(changed);
+                    self.relay_into(changed, record);
                 }
             }
-            Deed::RemoveBuilding(id) => self.clear(id),
+            Deed::RemoveBuilding(id) => self.raze(&[id], record),
             Deed::Tax(zone, percent) => self.state.economy.tax[zone as usize] = percent,
             Deed::Speed(speed) => self.state.speed = speed,
             Deed::Answer(answer, _) => scenario::answer(self, answer),
             Deed::Begin(number, map, rich) => {
                 *self = Self::begin(number, map);
                 self.state.story.rich = rich;
+                *record = undo::Deed::default();
             }
             Deed::Shape(change) => {
+                record.land = self.land.way_back(&change);
                 let changed = self.land.apply(&change);
-                self.relay(changed);
+                self.relay_into(changed, record);
             }
             Deed::Line(laid) => {
                 let State {
@@ -423,8 +696,6 @@ impl City {
         if self.state.speed == 0 && self.state.services.version != self.state.roads.version {
             self.wire();
         }
-        scenario::teach(self);
-        Ok(())
     }
 
     /// A scenario as it stands on its first day, or free play on a map.
@@ -440,6 +711,7 @@ impl City {
             city.furnish();
         }
         city.settle();
+        city.state.undo.forget();
         city
     }
     /// What a deed costs here and now.
@@ -448,8 +720,10 @@ impl City {
         match deed {
             Deed::Answer(_, cost) => *cost,
             Deed::Repay(_, left) => *left,
+            Deed::Undo(cost) => -*cost,
             _ if story.rich => 0.0,
-            _ => deed.cost() * story.rule(Rule::Prices),
+            // Whole coins, so that what is paid back is what was paid.
+            _ => libm::ceilf(deed.cost() * story.rule(Rule::Prices)),
         }
     }
     /// Gives the roads around a place another kind: a bridge under repair, a street made wider.
@@ -462,6 +736,8 @@ impl City {
             .filter(|(_, s)| roads::nearest(&s.curve, at).1 <= radius)
             .map(|(id, _)| id)
             .collect();
+        // What was there before cannot come back any more.
+        self.state.undo.forget();
         for id in ids {
             let s = self.state.roads.segments[id as usize].as_mut().unwrap();
             if KINDS[s.kind as usize].frontage {
@@ -487,7 +763,7 @@ impl City {
         }
     }
 
-    fn touch(&mut self, p: V2) {
+    pub(crate) fn touch(&mut self, p: V2) {
         self.versions[chunk_of(p.x, p.z)] += 1;
     }
     /// Marks the plots under a building that came or went.
@@ -514,7 +790,10 @@ impl City {
             self.touch(p);
         }
     }
-    pub fn raise(&mut self, mut b: Building) {
+    pub fn raise(&mut self, b: Building) -> u32 {
+        self.raise_into(b, &mut undo::Deed::default())
+    }
+    fn raise_into(&mut self, mut b: Building, record: &mut undo::Deed) -> u32 {
         b.y = self.land.height(b.at.x, b.at.z);
         if b.people > 0 && b.folk.count() == 0 {
             b.folk = Folk::usual(b.people, b.level);
@@ -528,12 +807,67 @@ impl City {
             Change::default()
         };
         let copy = b.clone();
-        self.state.buildings.add(b);
+        let id = self.state.buildings.add(b);
         self.occupy(&copy);
         if !bed.cells.is_empty() {
+            record.land = self.land.way_back(&bed);
             let changed = self.land.apply(&bed);
-            self.relay(changed);
+            self.relay_into(changed, record);
         }
+        id
+    }
+    /// A building comes back, with its old number if that is free.
+    pub(crate) fn put_back(&mut self, id: u32, b: Building) -> u32 {
+        let copy = b.clone();
+        let id = self.state.buildings.put(id, b);
+        self.occupy(&copy);
+        self.unwired(&copy);
+        id
+    }
+    /// Plots that new pieces of road would have, and how many of those that are there would go.
+    pub fn plots_of(&self, plan: &Plan) -> (Vec<(V2, V2)>, u32) {
+        let roads = &self.state.roads;
+        let mut open = Vec::new();
+        let mut closed = std::collections::BTreeSet::new();
+        for piece in plan.pieces.iter().filter(|p| p.form != form::TUNNEL) {
+            let half = KINDS[piece.kind as usize].width / 2.0;
+            let reach = half + PAVEMENT + DEEP as f32 * PLOT + 24.0;
+            let (low, high) = roads::bounds(&piece.curve, reach);
+            let parts = (roads::length(&piece.curve) / PLOT) as usize + 2;
+            let line: Vec<V2> = (0..=parts)
+                .map(|i| roads::at(&piece.curve, i as f32 / parts as f32))
+                .collect();
+            for (id, _) in roads.near(low, high) {
+                for (k, plot) in self.strips[id as usize].plots.iter().enumerate() {
+                    let p = plot.at;
+                    if !plot.fit || p.x < low.x || p.z < low.z || p.x > high.x || p.z > high.z {
+                        continue;
+                    }
+                    let clear = half + PAVEMENT + PLOT * 0.45;
+                    if line
+                        .iter()
+                        .any(|q| (*q - p).dot(*q - p) < clear * clear + 16.0)
+                        && roads::nearest(&piece.curve, p).1 < clear
+                    {
+                        closed.insert((id, k));
+                    }
+                }
+            }
+            if piece.form == form::GROUND {
+                let new = Segment::plan(piece);
+                let id = u32::MAX;
+                let strip = lots::lay_beside(id, &new, roads, &self.strips, &self.land, |_| false);
+                let fresh = strip.plots.iter().filter(|p| p.fit);
+                let free = |p: &&lots::Plot| {
+                    !open
+                        .iter()
+                        .any(|o: &(V2, V2)| (o.0 - p.at).dot(o.0 - p.at) < 40.0)
+                };
+                let new: Vec<_> = fresh.filter(free).map(|p| (p.at, p.back)).collect();
+                open.extend(new);
+            }
+        }
+        (open, closed.len() as u32)
     }
     /// What the player places stands level, as high as the pavement before its door.
     fn bed(&self, b: &mut Building) -> Change {
@@ -553,7 +887,10 @@ impl City {
         )
     }
     /// Lays the plots anew around roads that changed. Buildings there find their road again.
-    fn relay(&mut self, (low, high): (V2, V2)) {
+    pub(crate) fn relay(&mut self, changed: (V2, V2)) {
+        self.relay_into(changed, &mut undo::Deed::default());
+    }
+    fn relay_into(&mut self, (low, high): (V2, V2), record: &mut undo::Deed) {
         let State {
             roads, buildings, ..
         } = &mut self.state;
@@ -579,11 +916,13 @@ impl City {
         for id in around {
             let b = buildings.list[id as usize].as_mut().unwrap();
             let front = b.at - b.back * (f32::from(b.deep) * PLOT / 2.0 + PAVEMENT);
-            match roads.pick(front, 16.0) {
+            match roads.front(front, 18.0) {
                 Some((road, _, _)) => b.road = road,
                 None => {
                     // Nobody reaches it any more.
-                    buildings.remove(id);
+                    if let Some(gone) = buildings.remove(id) {
+                        record.gone.push((id, gone));
+                    }
                 }
             }
         }
@@ -851,6 +1190,7 @@ impl City {
             services,
             policies,
             news,
+            undo,
             ..
         } = &mut self.state;
         news.month(*tick, economy);
@@ -859,6 +1199,7 @@ impl City {
         if economy.loans.len() < loans {
             news.say(Code::LoanPaid, *tick, None, 0.0, 0);
         }
+        undo.sweep(*tick);
         let [fares, upkeep] = transit.month();
         economy.income += fares;
         economy.expenses += upkeep;
@@ -1069,7 +1410,8 @@ impl City {
                 _ => runs.push((1, z)),
             }
         }
-        postcard::to_allocvec(&(SAVE, runs, self.land.saved(), &self.state))
+        let wired = self.state.services.version == self.state.roads.version;
+        postcard::to_allocvec(&(SAVE, runs, self.land.saved(), wired, &self.state))
             .expect("a city can be written")
     }
     pub fn load(bytes: &[u8]) -> Option<Self> {
@@ -1077,13 +1419,15 @@ impl City {
         if version != SAVE {
             return None;
         }
-        type Rest = (Vec<(u32, u8)>, Vec<(u32, i32)>, State);
-        let (runs, shaped, mut state): Rest = postcard::from_bytes(bytes).ok()?;
+        type Rest = (Vec<(u32, u8)>, Vec<(u32, i32)>, bool, State);
+        let (runs, shaped, wired, mut state): Rest = postcard::from_bytes(bytes).ok()?;
         let count: u64 = runs.iter().map(|r| u64::from(r.0)).sum();
-        if !state.story.sound() || count != Zones::default().0.len() as u64 {
+        if !state.story.sound() || !state.undo.sound() || count != Zones::default().0.len() as u64 {
             return None;
         }
         state.roads.restore();
+        state.roads.version = state.tick.wrapping_add(1);
+        state.services.version = if wired { state.roads.version } else { u32::MAX };
         state.buildings.restore();
         let maps::Map {
             mut land, place, ..

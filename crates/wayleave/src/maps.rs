@@ -57,6 +57,9 @@ pub struct Place {
     /// Where the wind blows to on most days, metres a second.
     pub wind: V2,
     pub finds: Vec<Find>,
+    /// How high the hills beyond the map are, by bearing: from north on, clockwise, every 45 degrees. And from where on snow lies.
+    pub horizon: [f32; 8],
+    pub snow: f32,
     /// Good ground for what a scenario is about, by name.
     pub places: Vec<(&'static str, V2)>,
 }
@@ -95,6 +98,8 @@ struct Design {
     wind: V2,
     finds: Vec<Find>,
     places: Vec<(&'static str, V2)>,
+    horizon: [f32; 8],
+    snow: f32,
     /// How ragged shores are: 1 as nature makes them, 0 as people do.
     ragged: f32,
 }
@@ -123,6 +128,8 @@ fn plain(name: &'static str, seed: u32) -> Design {
         wind: v2(3.0, 1.0),
         finds: Vec::new(),
         places: Vec::new(),
+        horizon: [260.0; 8],
+        snow: 1500.0,
         ragged: 1.0,
     }
 }
@@ -300,6 +307,8 @@ pub fn make(number: u32) -> Map {
             wind: d.wind,
             finds: d.finds,
             places: d.places,
+            horizon: d.horizon,
+            snow: d.snow,
         },
         land,
     }

@@ -11,12 +11,8 @@ export interface Selection {
   z: number;
 }
 
-/** `hands` may offer these; until it does the display finds buildings itself. */
-export interface PanelHands extends Hands {
-  /** Data view shown over the city (README's numbers), or -1. Set by the display, read by hands. */
-  view?: number;
-  selection?: Selection | null;
-}
+/** What the display reads of the hands and tells them: tool, view, selection. */
+export type PanelHands = Hands;
 
 /** Why something happens, as the page knows it. The sim's numbers are mapped to these names in `data.ts`. */
 export const NEWS = [

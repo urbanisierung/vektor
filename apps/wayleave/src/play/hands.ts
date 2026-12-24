@@ -1,194 +1,613 @@
 /**
- * What the player does with mouse, keys and fingers. Mouse: left uses the tool or pans without one, right turns, wheel zooms.
- * Touch: one finger uses the tool or pans, two fingers pan, zoom and turn. A road needs two places: press, move, let go.
+ * Mouse, keys, fingers and gamepad, all doing the same things to `tools.ts` and the camera.
+ * Mouse: left uses the tool or drags the land, right turns, a right click puts down, the wheel zooms, with Alt it sizes the brush.
+ * Touch: one finger uses the tool, its end shown above the finger, or drags the land; two pan, zoom and turn at once; two that tap
+ * undo; one that rests asks. Keys and gamepad: the tool works at the middle of the picture.
  */
 import {
-  type Command,
-  Fault,
   type FaultCode,
+  ITEMS,
   type Point,
   ROAD_WIDTHS,
+  RoadKind,
+  Stat,
+  Zone,
 } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import type { CityCamera } from "../view/camera";
-import { createGhost } from "./ghost";
+import { kindOf } from "./catalog";
+import { SAYS } from "./faults";
+import { CHOSEN, createGhost, WAITING } from "./ghost";
+import { createPad } from "./pad";
+import type { Selection } from "./ports";
+import { between } from "./strokes";
+import { createTag } from "./tag";
+import { createThings, type House, type Way } from "./things";
+import { createTools, type RoadWay, type Tool, type ZoneWay } from "./tools";
+import { type Palette, ramp, View, viewOfTool } from "./views";
 
-export type Tool =
-  | { do: "look" }
-  | { do: "road"; kind: number }
-  | { do: "zone"; zone: number }
-  | { do: "place"; item: number }
-  | { do: "remove" };
+export type { RoadWay, Tool, ZoneWay } from "./tools";
 
 export interface Hands extends Part {
   tool: Tool;
-  /** Radius of the zone brush, metres. */
+  /** How roads are drawn and zones painted. */
+  roadWay: RoadWay;
+  zoneWay: ZoneWay;
+  /** Radius of the brush for zones and land, metres. */
   brush: number;
   /** Of what lies under the pointer. */
   readonly fault: FaultCode;
   readonly cost: number;
+  /** Data view that somebody asked for, -1 none; `shown` is the one on screen, which a tool may choose by itself. */
+  view: number;
+  readonly shown: number;
+  palette: Palette;
+  selection: Selection | null;
+  /** Pans when the mouse rests at the edge of the window. */
+  edges: boolean;
+  /** Takes back the last build. */
+  undo(): void;
 }
 
+/** CSS pixels: a finger covers what is under it. */
+const ABOVE = 56;
+const STILL = 10;
+/** Seconds a finger rests before it asks. */
+const LONG = 0.45;
+/** Seconds between two looks at a view's values. */
+const FRESH = 1;
+const BRUSH = { least: 8, most: 160 } as const;
+
+const KEYS: Readonly<Record<string, Tool>> = {
+  Digit1: { do: "road", kind: RoadKind.street },
+  Digit2: { do: "road", kind: RoadKind.avenue },
+  Digit3: { do: "zone", zone: Zone.houses },
+  Digit4: { do: "zone", zone: Zone.flats },
+  Digit5: { do: "zone", zone: Zone.shops },
+  Digit6: { do: "zone", zone: Zone.offices },
+  Digit7: { do: "zone", zone: Zone.industry },
+  Digit8: { do: "place", item: ITEMS.indexOf("small-park") },
+  Digit9: { do: "remove" },
+};
+const RING: readonly Tool[] = [{ do: "look" }, ...Object.values(KEYS)];
+const ROAD_NAMES = ["Street", "Avenue", "Highway"];
+
+interface Finger {
+  /** Where it is, where it came down, CSS pixels. */
+  x: number;
+  y: number;
+  fromX: number;
+  fromY: number;
+}
+
+const isHouse = (thing: House | Way): thing is House => "backX" in thing;
+const nameOf = (thing: House | Way): string =>
+  isHouse(thing) ? kindOf(thing.zone, thing.item) : ROAD_NAMES[thing.kind]!;
+const typing = (e: KeyboardEvent): boolean =>
+  e.target instanceof HTMLElement &&
+  e.target.closest("input, select, textarea, button, [role=dialog], [role=tablist]") !== null;
+
 export function createHands(setup: Setup, camera: CityCamera): Hands {
-  const { city } = setup;
+  const { city, engine } = setup;
   const view = document.getElementById("view")!;
   view.style.touchAction = "none";
   const ghost = createGhost(setup);
-  const fingers = new Map<number, { u: number; v: number }>();
+  const things = createThings(city);
+  camera.roof = things.roof;
+  camera.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tools = createTools(setup, ghost, things, () => camera.yaw);
+  const pad = createPad(() => navigator.getGamepads());
+  const fingers = new Map<number, Finger>();
   const keys = new Set<string>();
   const spot = { x: 0, z: 0 };
-  let start: Point | null = null;
-  let hover = false;
-  let turning = false;
-  let stale = true;
-  let fault: FaultCode = Fault.none;
-  let cost = 0;
+  const place = { u: 0, v: 0 };
 
-  const place = (e: PointerEvent | WheelEvent): [number, number] => [
-    e.clientX / view.clientWidth,
-    e.clientY / view.clientHeight,
-  ];
-  const command = (): Command | null => {
-    const at: Point = [spot.x, spot.z];
-    const { tool } = hands;
-    switch (tool.do) {
-      case "road": {
-        const from = start ?? at;
-        const mid: Point = [(from[0] + at[0]) / 2, (from[1] + at[1]) / 2];
-        return { do: "road", kind: tool.kind, curve: [from, mid, at] };
-      }
-      case "zone":
-        return { do: "zone", zone: tool.zone, radius: hands.brush, places: [at] };
-      case "place":
-        return { do: "place", item: tool.item, at };
-      case "remove":
-        return { do: "remove", at };
-      default:
-        return null;
-    }
+  /** Where the tool points, CSS pixels. */
+  let [px, py] = [0, 0];
+  let hover = false;
+  /** The tool works at the middle of the picture: keys or a gamepad. */
+  let centred = false;
+  let stale = true;
+  let mode: "none" | "tool" | "pan" | "turn" | "two" = "none";
+  let touch = false;
+  let rests = 0;
+  let asked = false;
+  let grip = -1;
+  let twoTap = 0;
+  // Speed of the gesture, for the way it runs out: metres, radians, e-folds a second.
+  const run = { x: 0, z: 0, yaw: 0, zoom: 0, at: 0 };
+
+  let named: House | Way | null = null;
+  let selection: Selection | null = null;
+  let chosen: House | Way | null = null;
+  let marked = "";
+  let [asks, shown] = [-1, -1];
+  let fresh = 0;
+  let zones = -1;
+  let painted = "";
+
+  const pick = (x: number, y: number): Point | null =>
+    camera.pick(x / view.clientWidth, y / view.clientHeight, spot) ? [spot.x, spot.z] : null;
+  const thingAt = (x: number, y: number): House | Way | null => {
+    const p = pick(x, y);
+    if (!p) return null;
+    const house = things.seen(engine.camera.position, p[0], city.height(...p), p[1]);
+    return house ?? things.roadAt(p, 3)?.way ?? null;
   };
-  const act = (): void => {
-    const wish = command();
-    if (wish) fault = city.act(wish);
+
+  const choose = (x: number, y: number): void => {
+    const thing = thingAt(x, y);
+    const p = pick(x, y);
+    chosen = thing;
+    if (!p) selection = null;
+    else if (!thing)
+      selection = city.height(...p) < 0 ? { kind: "water", id: 0, x: p[0], z: p[1] } : null;
+    else if (isHouse(thing)) selection = { kind: "building", id: thing.id, x: thing.x, z: thing.z };
+    else selection = { kind: "road", id: thing.id, x: p[0], z: p[1] };
+    marked = "";
+  };
+
+  const use = {
+    press(p: Point): void {
+      tools.press(p);
+      stale = true;
+    },
+    release(p: Point, finger: boolean): void {
+      tools.release(p, finger);
+      stale = true;
+    },
+  };
+  const yes = (): void => {
+    tools.confirm();
     stale = true;
+  };
+  const no = (): void => {
+    tools.cancel();
+    stale = true;
+    if (touch) hover = false;
+  };
+  const tag = createTag(yes, no);
+  const putDown = (): void => {
+    if (!tools.cancel()) hands.tool = { do: "look" };
+    stale = true;
+  };
+  const size = (by: number): void => {
+    tools.brush = Math.min(BRUSH.most, Math.max(BRUSH.least, tools.brush * by));
+    stale = true;
+  };
+
+  /** The handle of a waiting road under a finger, -1 none. */
+  const handleAt = (x: number, y: number): number => {
+    if (!tools.waiting || tools.tool.do !== "road" || !tools.start) return -1;
+    const middle = tools.bend ?? between(tools.start, tools.end);
+    const bends = tools.roadWay === "straight" || tools.roadWay === "curve";
+    const spots = [tools.start, bends ? middle : null, tools.end];
+    let [best, near] = [-1, 44];
+    spots.forEach((p, i) => {
+      if (!p || !camera.project(p[0], city.height(...p), p[1], place)) return;
+      const off = Math.hypot(place.u * view.clientWidth - x, place.v * view.clientHeight - y);
+      if (off < near) [best, near] = [i, off];
+    });
+    return best;
   };
 
   view.addEventListener("contextmenu", (e) => e.preventDefault());
   view.addEventListener("pointerdown", (e) => {
     view.setPointerCapture(e.pointerId);
-    const [u, v] = place(e);
-    fingers.set(e.pointerId, { u, v });
-    turning = e.button === 2;
-    if (fingers.size > 1) {
-      start = null; // two fingers move the camera
+    centred = false;
+    touch = e.pointerType === "touch";
+    const [x, y] = [e.offsetX, e.offsetY];
+    fingers.set(e.pointerId, { x, y, fromX: x, fromY: y });
+    camera.fling(0, 0, 0, 0);
+    run.x = run.z = run.yaw = run.zoom = 0;
+    run.at = e.timeStamp;
+    if (fingers.size === 2) {
+      // What the first finger had begun was the camera's.
+      if (mode === "tool" && !tools.waiting) tools.cancel();
+      mode = "two";
+      twoTap = e.timeStamp;
       return;
     }
-    if (turning || e.button === 1 || !camera.pick(u, v, spot)) return;
-    hover = true;
-    stale = true;
-    if (hands.tool.do === "road") start = [spot.x, spot.z];
-    else if (hands.tool.do === "zone") act();
-  });
-  view.addEventListener("pointermove", (e) => {
-    const [u, v] = place(e);
-    const own = fingers.get(e.pointerId);
-    if (fingers.size === 2 && own) {
-      const other = [...fingers.entries()].find(([id]) => id !== e.pointerId)![1];
-      const wide = view.clientWidth / view.clientHeight;
-      const apart = (p: { u: number; v: number }) =>
-        [(p.u - other.u) * wide, p.v - other.v] as const;
-      const [ax, ay] = apart(own);
-      const [bx, by] = apart({ u, v });
-      camera.zoom(
-        Math.hypot(ax, ay) / Math.max(Math.hypot(bx, by), 0.01),
-        (u + other.u) / 2,
-        (v + other.v) / 2,
-      );
-      camera.turn(Math.atan2(ax * by - ay * bx, ax * bx + ay * by), 0);
-      camera.drag(
-        (own.u + other.u) / 2,
-        (own.v + other.v) / 2,
-        (u + other.u) / 2,
-        (v + other.v) / 2,
-      );
-    } else if (own && turning) camera.turn((own.u - u) * 4, (v - own.v) * 2);
-    else if (own && (hands.tool.do === "look" || e.buttons === 4)) camera.drag(own.u, own.v, u, v);
-    else if (camera.pick(u, v, spot)) {
+    if (fingers.size > 2) {
+      twoTap = 0;
+      return;
+    }
+    asked = false;
+    rests = touch ? LONG : Infinity;
+    if (e.button === 2) mode = "turn";
+    else if (e.button === 1 || hands.tool.do === "look") mode = "pan";
+    else {
+      mode = "tool";
+      if (touch) {
+        // It only begins once the finger moves: it may be the first of two, or want to ask.
+        grip = handleAt(x, y);
+        return;
+      }
+      const p = pick(x, y);
+      if (!p) return;
+      [px, py] = [x, y];
       hover = true;
-      stale = true;
-      if (own && hands.tool.do === "zone") act();
+      use.press(p);
+    }
+  });
+  const twoMove = (own: Finger, x: number, y: number, dt: number): void => {
+    let other = own;
+    for (const f of fingers.values()) if (f !== own) other = f;
+    const [w, h] = [view.clientWidth, view.clientHeight];
+    const [ax, ay, bx, by] = [own.x - other.x, own.y - other.y, x - other.x, y - other.y];
+    const factor = Math.hypot(ax, ay) / Math.max(Math.hypot(bx, by), 8);
+    const angle = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+    const [u0, v0] = [(own.x + other.x) / 2 / w, (own.y + other.y) / 2 / h];
+    const [u1, v1] = [(x + other.x) / 2 / w, (y + other.y) / 2 / h];
+    camera.zoom(factor, u0, v0);
+    camera.turn(angle, 0);
+    sweep(u0, v0, u1, v1, dt);
+    const k = Math.min(1, dt * 12);
+    run.yaw += (angle / dt - run.yaw) * k;
+    run.zoom += (Math.log(factor) / dt - run.zoom) * k;
+  };
+  /** Drags the land and remembers how fast. */
+  const sweep = (u0: number, v0: number, u1: number, v1: number, dt: number): void => {
+    const { target } = engine.camera;
+    const [x, z] = [target[0]!, target[2]!];
+    camera.drag(u0, v0, u1, v1);
+    const k = Math.min(1, dt * 20);
+    run.x += ((target[0]! - x) / dt - run.x) * k;
+    run.z += ((target[2]! - z) / dt - run.z) * k;
+  };
+  view.addEventListener("pointermove", (e) => {
+    const [x, y] = [e.offsetX, e.offsetY];
+    const own = fingers.get(e.pointerId);
+    const dt = Math.max(0.004, (e.timeStamp - run.at) / 1000);
+    if (own) run.at = e.timeStamp;
+    if (own && Math.hypot(x - own.fromX, y - own.fromY) > STILL) {
+      rests = Infinity;
+      twoTap = 0;
+    }
+    const [w, h] = [view.clientWidth, view.clientHeight];
+    if (own && mode === "two") twoMove(own, x, y, dt);
+    else if (own && mode === "turn") camera.turn(((own.x - x) / w) * 4, ((y - own.y) / h) * 2);
+    else if (own && mode === "pan") sweep(own.x / w, own.y / h, x / w, y / h, dt);
+    else if (!asked && (mode === "none" || mode === "tool")) {
+      centred = false;
+      hover = true;
+      [px, py] = [x, touch ? y - ABOVE : y];
+      if (own && touch && rests !== Infinity) return;
+      const p = pick(px, py);
+      if (p) {
+        if (own && grip >= 0) tools.grip(grip, p);
+        else if (own && touch && !tools.busy) {
+          if (tools.waiting) tools.cancel();
+          tools.press(p);
+        } else {
+          tools.move(p);
+          if (e.shiftKey && !own && hands.tool.do === "zone") {
+            tools.press(p);
+            tools.release(p, false);
+          }
+        }
+        stale = true;
+      }
     }
     if (own) {
-      own.u = u;
-      own.v = v;
+      own.x = x;
+      own.y = y;
     }
   });
   const release = (e: PointerEvent): void => {
-    if (!fingers.delete(e.pointerId)) return;
-    if (fingers.size === 0 && !turning && e.type === "pointerup" && e.button === 0) {
-      const { tool } = hands;
-      if ((tool.do === "road" && start) || tool.do === "place" || tool.do === "remove") act();
-    }
-    start = null;
-    if (e.pointerType === "touch") hover = false;
+    const own = fingers.get(e.pointerId);
+    if (!own) return;
+    fingers.delete(e.pointerId);
+    const good = e.type === "pointerup";
+    const tapped = Math.hypot(own.x - own.fromX, own.y - own.fromY) <= STILL;
+    if (mode === "two") {
+      if (good && twoTap && e.timeStamp - twoTap < 300 && fingers.size === 0) hands.undo();
+      else if (fingers.size === 1) camera.fling(run.x, run.z, run.yaw, run.zoom);
+    } else if (mode === "turn") {
+      if (good && tapped) putDown();
+    } else if (mode === "pan") {
+      if (good && tapped && !asked) choose(own.x, own.y);
+      else if (e.timeStamp - run.at < 60) camera.fling(run.x, run.z, 0, 0);
+    } else if (mode === "tool" && good && !asked) {
+      if (grip >= 0) grip = -1;
+      else {
+        // A tap has no offset: it points where it lands.
+        if (touch && !tools.busy) {
+          [px, py] = [own.x, own.y];
+          const p = pick(px, py);
+          if (p) {
+            hover = true;
+            if (tools.waiting) tools.cancel();
+            use.press(p);
+          }
+        }
+        const p = pick(px, py);
+        if (p) use.release(p, touch);
+      }
+    } else if (mode === "tool") tools.cancel();
+    if (fingers.size > 0) return;
+    mode = "none";
+    grip = -1;
+    if (touch && !tools.waiting && !tools.start) hover = false;
+    stale = true;
   };
   view.addEventListener("pointerup", release);
   view.addEventListener("pointercancel", release);
-  view.addEventListener("pointerleave", () => (hover = fingers.size > 0));
-  view.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    camera.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), ...place(e));
+  view.addEventListener("pointerleave", () => {
+    if (fingers.size === 0 && !tools.waiting) hover = false;
   });
+  view.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const by = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : 1);
+      if (e.altKey) size(Math.exp(-by * 0.0012));
+      else
+        camera.zoom(
+          Math.exp(by * (e.ctrlKey ? 0.01 : 0.0015)),
+          e.offsetX / view.clientWidth,
+          e.offsetY / view.clientHeight,
+        );
+    },
+    { passive: false },
+  );
   addEventListener("keydown", (e) => {
-    keys.add(e.code);
-    if (e.code === "Escape") {
-      if (start) start = null;
-      else hands.tool = { do: "look" };
-      stale = true;
+    if (e.code === "Escape" && !e.defaultPrevented) {
+      if (hands.tool.do !== "look") putDown();
+      else choose(-1e4, -1e4);
+      return;
     }
+    if (typing(e) && (e.code === "Enter" || e.target instanceof HTMLInputElement)) return;
+    if (e.ctrlKey || e.metaKey) {
+      if (e.code === "KeyZ" && !e.shiftKey) {
+        e.preventDefault();
+        hands.undo();
+      }
+      return;
+    }
+    keys.add(e.code);
+    if (e.repeat) return;
+    const tool = KEYS[e.code];
+    if (tool)
+      hands.tool = JSON.stringify(tool) === JSON.stringify(hands.tool) ? { do: "look" } : tool;
+    else if (e.code === "Enter") middle(true);
+    else if (e.code === "BracketLeft") size(0.8);
+    else if (e.code === "BracketRight") size(1.25);
   });
-  addEventListener("keyup", (e) => keys.delete(e.code));
+  addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+    if (e.code === "Enter" && !typing(e)) middle(false);
+  });
   addEventListener("blur", () => keys.clear());
 
+  /** The tool's button at the middle of the picture. */
+  const middle = (pressed: boolean): void => {
+    centred = hover = true;
+    touch = false;
+    [px, py] = [view.clientWidth / 2, view.clientHeight / 2];
+    if (hands.tool.do === "look") {
+      if (pressed) choose(px, py);
+      return;
+    }
+    if (tools.waiting) {
+      if (pressed) yes();
+      return;
+    }
+    const p = pick(px, py);
+    if (!p) return;
+    if (pressed) use.press(p);
+    else use.release(p, false);
+  };
+
   const held = (a: string, b: string): number => Number(keys.has(a) || keys.has(b));
+  /** Keys, gamepad and edges of the window. */
+  const steer = (dt: number): void => {
+    const p = pad.poll(dt);
+    let right = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
+    let ahead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
+    let turn = held("KeyQ", "") - held("KeyE", "");
+    let lift = held("PageUp", "KeyR") - held("PageDown", "KeyF");
+    let nearer = held("Equal", "NumpadAdd") - held("Minus", "NumpadSubtract");
+    if (p.active) {
+      right += p.panX;
+      ahead -= p.panY;
+      turn -= p.turn;
+      lift += p.tilt;
+      nearer -= p.zoom;
+      if (p.useStarted) middle(true);
+      if (p.useEnded) middle(false);
+      if (p.back) putDown();
+      if (p.undo) hands.undo();
+      if (p.next || p.previous) {
+        const now = JSON.stringify(hands.tool);
+        const i = RING.findIndex((t) => JSON.stringify(t) === now);
+        hands.tool = RING[(i + (p.next ? 1 : -1) + RING.length) % RING.length]!;
+        centred = hover = true;
+      }
+      const speed = city.stats[Stat.speed]!;
+      if (p.pause) city.act({ do: "speed", speed: speed > 0 ? 0 : 1 });
+      if (p.faster) city.act({ do: "speed", speed: (speed % 3) + 1 });
+    }
+    if (hands.edges && hover && !touch && !centred && fingers.size === 0) {
+      right += Number(px > view.clientWidth - 6) - Number(px < 6);
+      ahead += Number(py < 6) - Number(py > view.clientHeight - 6);
+    }
+    if (right !== 0 || ahead !== 0) {
+      const far = camera.distance * 0.9 * dt;
+      const [sin, cos] = [Math.sin(camera.yaw), Math.cos(camera.yaw)];
+      camera.pan((cos * right - sin * ahead) * far, (-sin * right - cos * ahead) * far);
+      // Without a mouse in the picture the keys play alone.
+      if (!hover && hands.tool.do !== "look") centred = hover = true;
+      stale = true;
+    }
+    if (turn !== 0 || lift !== 0) {
+      camera.turn(turn * 1.6 * dt, lift * 0.9 * dt);
+      stale = true;
+    }
+    if (nearer !== 0) {
+      camera.zoom(Math.exp(-nearer * 1.6 * dt), 0.5, 0.5);
+      stale = true;
+    }
+  };
+
+  /** The view on screen: the one asked for, else the tool's own. */
+  const see = (dt: number): void => {
+    const wanted = hands.view >= 0 ? hands.view : viewOfTool(tools.tool);
+    fresh -= dt;
+    if (wanted !== asks || (wanted >= 0 && fresh <= 0)) {
+      fresh = FRESH;
+      asks = wanted;
+      const { field } = ghost;
+      const { words } = wanted >= 0 ? city.field(wanted) : { words: null };
+      const known = words !== null && words.byteLength === field.values.length;
+      if (known) {
+        field.values.set(new Uint8Array(words.buffer, words.byteOffset, words.byteLength));
+        field.ramp.set(ramp(wanted, hands.palette));
+        field.changed();
+      }
+      field.visible = known && wanted !== View.traffic;
+      ghost.showRoads(wanted === View.traffic);
+      if (wanted === View.traffic) ghost.paintRoads(things.roads(), ramp(wanted, hands.palette));
+      shown = known || wanted === View.traffic ? wanted : -1;
+    }
+    const zoning = tools.tool.do === "zone";
+    ghost.showZones(zoning);
+    if (zoning) {
+      // Plots change with roads, zones and what is built: the sum of all chunks' versions tells.
+      let sum = city.stats[Stat.roads]!;
+      for (const v of city.versions) sum += v;
+      if (sum !== zones && (fresh > 0.9 || !painted)) {
+        zones = sum;
+        const { target } = engine.camera;
+        ghost.paintZones(target[0]!, target[2]!);
+        painted = "yes";
+      }
+    }
+  };
+
+  /** Outlines what is chosen and what the pointer names. */
+  const mark = (): void => {
+    const key = `${chosen ? chosen.id : ""}|${named ? named.id : ""}|${chosen && isHouse(chosen)}|${named && isHouse(named)}`;
+    if (key === marked) return;
+    marked = key;
+    ghost.marks.begin();
+    for (const [thing, ink] of [
+      [named, WAITING],
+      [chosen, CHOSEN],
+    ] as const) {
+      if (!thing) continue;
+      if (isHouse(thing)) ghost.marks.house(thing, { ...ink, fill: thing === chosen ? 0.12 : 0 });
+      else ghost.marks.thread(thing.curve, ROAD_WIDTHS[thing.kind]!, 4, ink);
+    }
+    ghost.marks.end();
+  };
+
   const hands: Hands = {
-    tool: { do: "look" },
-    brush: 40,
+    get tool() {
+      return tools.tool;
+    },
+    set tool(tool) {
+      if (tool === tools.tool) return;
+      tools.pick(tool);
+      named = null;
+      stale = true;
+    },
+    get roadWay() {
+      return tools.roadWay;
+    },
+    set roadWay(way) {
+      tools.cancel();
+      tools.roadWay = way;
+      stale = true;
+    },
+    get zoneWay() {
+      return tools.zoneWay;
+    },
+    set zoneWay(way) {
+      tools.cancel();
+      tools.zoneWay = way;
+      stale = true;
+    },
+    get brush() {
+      return tools.brush;
+    },
+    set brush(metres) {
+      tools.brush = metres;
+      stale = true;
+    },
     get fault() {
-      return fault;
+      return hover ? tools.fault : 0;
     },
     get cost() {
-      return cost;
+      return hover && !tools.fault ? tools.cost : 0;
+    },
+    view: -1,
+    get shown() {
+      return shown;
+    },
+    palette: "standard",
+    get selection() {
+      return selection;
+    },
+    set selection(wanted) {
+      selection = wanted;
+      chosen = null;
+      if (wanted?.kind === "building") chosen = things.houseAt(wanted.x, wanted.z);
+      else if (wanted?.kind === "road")
+        chosen = things.roads().find((w) => w.id === wanted.id) ?? null;
+      marked = "";
+    },
+    edges: false,
+    undo() {
+      city.undo();
+      tools.reset();
+      stale = true;
     },
     update(dt) {
-      if (keys.size > 0) {
-        const right = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
-        const ahead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
-        const far = camera.distance * 0.9 * dt;
-        const { position: p, target: t } = setup.engine.camera;
-        const [fx, fz] = [t[0]! - p[0]!, t[2]! - p[2]!];
-        const k = far / (Math.hypot(fx, fz) || 1);
-        camera.pan((fx * ahead - fz * right) * k, (fz * ahead + fx * right) * k);
-        camera.turn((Number(keys.has("KeyQ")) - Number(keys.has("KeyE"))) * 1.6 * dt, 0);
+      steer(dt);
+      if (rests !== Infinity && fingers.size === 1 && (rests -= dt) <= 0) {
+        rests = Infinity;
+        asked = true;
+        const [only] = fingers.values();
+        choose(only!.x, only!.y);
+        if (mode === "tool") tools.cancel();
+        navigator.vibrate?.(12);
       }
-      const wish = hover ? command() : null;
-      if (!wish) {
-        ghost.clear();
-        fault = Fault.none;
-        cost = 0;
-      } else if (stale) {
+      see(dt);
+      const looking = tools.tool.do === "look";
+      // The land moves under a pointer that rests.
+      if (centred && stale) [px, py] = [view.clientWidth / 2, view.clientHeight / 2];
+      if (stale) {
         stale = false;
-        if (wish.do === "road" && !start) {
-          ghost.ring(spot.x, spot.z, ROAD_WIDTHS[wish.kind]! / 2, true);
-          fault = Fault.none;
+        if (looking) {
+          named = hover && !touch && mode === "none" ? thingAt(px, py) : null;
         } else {
-          const seen = city.preview(wish);
-          fault = seen.fault;
-          cost = seen.floats.length > 0 && !fault ? seen.floats[0]! : 0;
-          ghost.show(wish, seen);
+          if (centred) {
+            const p = pick(px, py);
+            if (p) tools.move(p);
+          }
+          if (hover || tools.waiting) {
+            ghost.show();
+            tools.show();
+          }
         }
       }
-      ghost.draw();
+      if (looking || !(hover || tools.waiting)) ghost.hide();
+      mark();
+      if (looking) {
+        if (named) tag.show(px + 16, py + 18, nameOf(named), "", false, false);
+        else tag.hide();
+      } else if (hover || tools.waiting) {
+        const says =
+          SAYS[tools.fault] ??
+          (tools.cost > 0 ? `${Math.round(tools.cost).toLocaleString("en")} coins` : "");
+        let [x, y] = [px + 16, py + 18];
+        const { end } = tools;
+        if (tools.waiting && camera.project(end[0], city.height(...end), end[1], place)) {
+          [x, y] = [place.u * view.clientWidth + 28, place.v * view.clientHeight - 90];
+        } else if (touch) y = py - 60;
+        tag.show(x, y, says, tools.note, tools.fault !== 0, tools.waiting);
+      } else tag.hide();
     },
   };
   return hands;

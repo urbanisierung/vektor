@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 706;
+export const ABI = 707;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -12,9 +12,39 @@ export const COVER_SIDE = 2049;
 export const PLOT = 8;
 
 export const Zone = { none: 0, houses: 1, flats: 2, shops: 3, offices: 4, industry: 5 } as const;
-export const RoadKind = { street: 0, avenue: 1, highway: 2 } as const;
+export const RoadKind = {
+  street: 0,
+  avenue: 1,
+  highway: 2,
+  lane: 3,
+  trees: 4,
+  boulevard: 5,
+  oneWay: 6,
+  path: 7,
+  railway: 8,
+  tramStreet: 9,
+  ramp: 10,
+} as const;
 /** `KINDS` of roads.rs, metres from kerb to kerb. */
-export const ROAD_WIDTHS = [9, 17, 21] as const;
+export const ROAD_WIDTHS = [9, 17, 21, 6, 12, 24, 7, 4, 9, 11, 7] as const;
+/** How a piece of road lies, and what carries a bridge: `form` and `style` of roads.rs. */
+export const Form = { ground: 0, bridge: 1, tunnel: 2 } as const;
+export const Span = { beam: 0, arch: 1, cable: 2 } as const;
+/** Bits of `wish` (`ways::wish`): no snapping; the places are the way of a hand; over or under whatever is in the way. */
+export const Wish = { free: 1, hand: 2, over: 4, under: 8 } as const;
+/** `Junction` of junctions.rs. */
+export const Junction = {
+  end: 0,
+  bend: 1,
+  equal: 2,
+  major: 3,
+  lights: 4,
+  round: 5,
+  merge: 6,
+  stop: 7,
+} as const;
+/** `Rule` of junctions.rs, for the command `priority`. */
+export const Priority = { auto: 0, major: 1, lights: 2, stop: 3 } as const;
 /** `CATALOG` of buildings.rs. */
 export const ITEMS = [
   "wind-turbine",
@@ -278,13 +308,35 @@ export const Fault = {
   nothing: 9,
   locked: 10,
   council: 11,
-  credit: 12,
+  /** Two roads in too small an angle, or a bend too tight to drive. */
+  sharp: 12,
+  credit: 13,
 } as const;
 export type FaultCode = (typeof Fault)[keyof typeof Fault];
 
 export type Point = readonly [x: number, z: number];
 export type Command =
   | { do: "road"; kind: number; curve: readonly [Point, Point, Point] }
+  /** Start, middle, end; more curves: middle and end again. Two places: straight. With `Wish.hand` the places a hand went through, up to 256. */
+  | { do: "path"; kind: number; wish?: number; places: readonly Point[] }
+  /** A rectangle of streets from corner to corner, turned by `turn` radians, with blocks of about `size` metres along and across. */
+  | {
+      do: "grid";
+      kind: number;
+      wish?: number;
+      from: Point;
+      to: Point;
+      turn: number;
+      size: Point;
+    }
+  /** The road at a place becomes another kind. */
+  | { do: "upgrade"; kind: number; at: Point }
+  /** Where roads meet: a roundabout. */
+  | { do: "circle"; at: Point; radius: number }
+  /** Who goes first where roads meet: see `Priority`. */
+  | { do: "priority"; at: Point; rule: number }
+  /** Takes the last deed back: up to 30, less than a month old. */
+  | { do: "undo" }
   | { do: "zone"; zone: number; radius: number; places: readonly Point[] }
   | { do: "place"; item: number; at: Point }
   | { do: "remove"; at: Point }
@@ -325,6 +377,59 @@ export interface Preview extends Answer {
 }
 /** Words of an entry, and offsets in it. `f`: read it from `floats`. */
 export const Road = { words: 10, id: 0, kind: 1, curveF: 2, lengthF: 8, loadF: 9 } as const;
+/** Roads as they lie, see `Laid` of `City.laid()`. */
+export const LaidRoad = {
+  words: 14,
+  id: 0,
+  /** kind | `Form` << 8 | `Span` << 16 | part of a roundabout << 24 */
+  look: 1,
+  /** Nodes at its start and end. */
+  from: 2,
+  to: 3,
+  curveF: 4,
+  /** Of start, middle, end of the curve, over the water. On the ground the land says how high it lies. */
+  heightsF: 10,
+  lengthF: 13,
+} as const;
+export const LaidNode = {
+  words: 7,
+  id: 0,
+  /** `Junction` | arms << 8 | the world outside << 16 */
+  look: 1,
+  xF: 2,
+  zF: 3,
+  yF: 4,
+  /** The two roads that go first, 0xffffffff: none. */
+  first: 5,
+} as const;
+/** What a preview of a command that makes roads leaves (`draft` of draw.rs), also when it cannot be done. */
+export const Draft = {
+  words: 19,
+  costF: 0,
+  /** The first curve as a whole, after snapping. */
+  curveF: 1,
+  roadF: 7,
+  /** Bridges and tunnels. */
+  builtF: 8,
+  earthF: 9,
+  tornF: 10,
+  /** Where the trouble is, when it has a place. */
+  troubleF: 11,
+  /** Plots that would open, that would close. */
+  opened: 13,
+  closed: 14,
+  /** How many of each follow, in this order. */
+  pieces: 15,
+  guides: 16,
+  houses: 17,
+  plots: 18,
+} as const;
+/** `look` as in `LaidRoad`. */
+export const DraftPiece = { words: 11, look: 0, curveF: 1, heightsF: 7, lengthF: 10 } as const;
+export const DraftGuide = { words: 6, hint: 0, valueF: 1, fromF: 2, toF: 4 } as const;
+export const DraftPlot = { words: 3, xF: 0, zF: 1, bearingF: 2 } as const;
+/** What a shape has followed, and what the value of the guide says: metres moved, but degrees, metres long, plots between. */
+export const Hint = { end: 0, road: 1, middle: 2, angle: 3, length: 4, beside: 5 } as const;
 export const Building = {
   words: 12,
   id: 0,
@@ -508,6 +613,9 @@ export interface Place {
   /** From the rim of the world to the part to build on; empty: none. Outside of it they are only a picture. */
   highway: Point[];
   railway: Point[];
+  /** Heights of the hills beyond the map, metres, every 45 degrees clockwise from north; snow lies above `snow`. */
+  horizon: number[];
+  snow: number;
 }
 
 /** `points`: how much a reason adds to the mood, which begins at 52. `reason`: see `Reason`. */
@@ -681,6 +789,20 @@ export function encode(command: Command): Uint32Array {
   switch (command.do) {
     case "road":
       return Uint32Array.from([1, command.kind, ...places(command.curve)]);
+    case "path":
+      return Uint32Array.from([17, command.kind, command.wish ?? 0, ...places(command.places)]);
+    case "grid": {
+      const { kind, wish = 0, from, to, turn, size } = command;
+      return Uint32Array.from([8, kind, wish, ...places([from, to]), f(turn), ...places([size])]);
+    }
+    case "upgrade":
+      return Uint32Array.from([9, command.kind, ...places([command.at])]);
+    case "circle":
+      return Uint32Array.from([18, ...places([command.at]), f(command.radius)]);
+    case "priority":
+      return Uint32Array.from([19, ...places([command.at]), command.rule]);
+    case "undo":
+      return Uint32Array.from([7]);
     case "zone":
       return Uint32Array.from([2, command.zone, f(command.radius), ...places(command.places)]);
     case "place":
@@ -705,7 +827,7 @@ export function encode(command: Command): Uint32Array {
     case "repay":
       return Uint32Array.from([12, 1, command.loan]);
     case "trouble":
-      return Uint32Array.from([17, Number(command.on)]);
+      return Uint32Array.from([20, Number(command.on)]);
     case "answer":
       return Uint32Array.from([15, command.question, command.answer]);
     case "begin":
@@ -716,6 +838,12 @@ export function encode(command: Command): Uint32Array {
     }
   }
 }
+
+/** The middle of the curve from `a` to `b` that goes through `p`, for `path`. */
+export const through = (a: Point, p: Point, b: Point): Point => [
+  2 * p[0] - (a[0] + b[0]) / 2,
+  2 * p[1] - (a[1] + b[1]) / 2,
+];
 
 export type City = ReturnType<typeof open>;
 
@@ -771,6 +899,12 @@ function open(x: Exports) {
       if (command.do === "begin") refresh();
       return fault;
     },
+    /** Takes back the last build. */
+    undo(): FaultCode {
+      const at = x.inbox(1);
+      new Uint32Array(x.memory.buffer, at, 1)[0] = 7;
+      return x.act() as FaultCode;
+    },
     /** What `act` would do, for the picture under the pointer: see `draw::preview`. */
     preview(command: Command): Preview {
       send(command);
@@ -779,10 +913,21 @@ function open(x: Exports) {
     },
     /** All roads, see `Road`. */
     roads: () => ask(0),
+    /** Roads as they lie, bridges and tunnels among them (`LaidRoad`), and where they meet (`LaidNode`). */
+    laid(): { roads: Answer; nodes: Answer } {
+      const { words, floats } = ask(11);
+      const middle = 2 + words[0]! * LaidRoad.words;
+      return {
+        roads: { words: words.subarray(2, middle), floats: floats.subarray(2, middle) },
+        nodes: { words: words.subarray(middle), floats: floats.subarray(middle) },
+      };
+    },
     /** The buildings of a chunk, see `Building`. */
     buildings: (chunk: number) => ask(1, chunk),
     /** All plots that can be built on, see `Plot`. */
     plots: () => ask(2),
+    /** A data view (README): 256 x 256 bytes over the part to build on, row by row from the north west. Empty: not known yet. */
+    field: (view: number) => ask(3, view),
     /** Traffic of all roads, see `Traffic`. */
     traffic: () => ask(6),
     /** Who drives on a road, from where to where, see `Trip`. */
@@ -948,7 +1093,9 @@ function open(x: Exports) {
         at: [floats[at++]!, floats[at++]!] as const,
         radius: floats[at++]!,
       }));
-      return { wind, finds, highway: line(), railway: line() };
+      const [highway, railway] = [line(), line()];
+      const horizon = [...floats.subarray(at, at + 8)];
+      return { wind, finds, highway, railway, horizon, snow: floats[at + 8]! };
     },
     /** Where the land has changed since `Stat.land` was `version`: least x, z, greatest x, z. Null: nowhere. */
     landSince(version: number): [number, number, number, number] | null {

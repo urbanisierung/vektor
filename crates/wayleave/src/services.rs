@@ -37,6 +37,7 @@ pub struct Services {
     pub minutes: Vec<u8>,
     pub shops: Vec<u8>,
     /// Of the roads when the networks were last worked out; any other asks for them anew.
+    #[serde(skip)]
     pub version: u32,
     /// In the batteries, and what they hold at most.
     pub charge: f32,

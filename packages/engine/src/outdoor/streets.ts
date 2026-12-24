@@ -31,6 +31,10 @@ const TEXELS = PAGE + 2 * BORDER;
 const STEADY = 5;
 const RUSH = 48;
 
+/** Natural land knows no water that lies higher than the sea. */
+const lakesOf = ({ terrain }: Ground, cover: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> =>
+  terrain.streets?.natural ? cover : markLakes(cover, 2049);
+
 const heightAt = ({ terrain }: Ground, x: number, z: number): number => {
   const { side, spacing, min, heights } = terrain;
   const i = Math.min(Math.max(Math.round((x - min[0]) / spacing), 0), side - 1);
@@ -87,8 +91,9 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       TEXELS,
       tier.words,
       half,
-      markLakes(known, 2049),
+      lakesOf(ground, known),
       pages.touch,
+      ground.terrain.streets?.natural?.beds,
     );
     return {
       ground,
@@ -172,6 +177,7 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       infoWords[2] = tier.across;
       infoData[3] = ctx.environment.lamps;
       infoData[4] = made.half;
+      infoData[5] = made.ground.terrain.streets?.natural ? 1 : 0;
       device.queue.writeBuffer(made.info, 0, infoData);
     },
   };
@@ -195,7 +201,9 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
     /** The cover, or the land, has changed within a box of metres. */
     reshape(box: readonly [number, number, number, number]): void {
       const cover = made?.ground.terrain.streets?.cover;
-      if (made && cover) made.painter.cover(markLakes(cover, 2049), box);
+      if (!made || !cover) return;
+      made.painter.beds(box);
+      made.painter.cover(lakesOf(made.ground, cover), box);
     },
     add(desc: StreetTileDesc): StreetTile {
       if (!made) throw new Error("streets need a terrain with `streets`");

@@ -51,6 +51,8 @@ pub fn first_street() -> Design {
             find(Kind::Clay, 1500.0, 700.0, 300.0),
         ],
         places: vec![("town", v2(-1200.0, -200.0)), ("hill", v2(-1050.0, 820.0))],
+        horizon: [420.0, 340.0, 220.0, 120.0, 60.0, 120.0, 260.0, 380.0],
+        snow: 1500.0,
         ..plain("Larkmeadow", 77)
     }
 }
@@ -112,6 +114,8 @@ pub fn rush_hour() -> Design {
             ("crossing", v2(300.0, -420.0)),
             ("second crossing", v2(420.0, 1250.0)),
         ],
+        horizon: [380.0, 460.0, 520.0, 400.0, 300.0, 360.0, 480.0, 420.0],
+        snow: 1500.0,
         ..plain("Ferrydown", 202)
     }
 }
@@ -182,6 +186,8 @@ pub fn mill() -> Design {
             ("mill", v2(180.0, -300.0)),
             ("lake", v2(-200.0, -1480.0)),
         ],
+        horizon: [900.0, 820.0, 700.0, 420.0, 200.0, 380.0, 680.0, 860.0],
+        snow: 1100.0,
         ..plain("Reedmoor", 303)
     }
 }
@@ -265,6 +271,8 @@ pub fn high_water() -> Design {
             ("hill", v2(300.0, -760.0)),
             ("meadow", v2(-300.0, 1300.0)),
         ],
+        horizon: [180.0, 220.0, 160.0, 200.0, 380.0, 460.0, 320.0, 200.0],
+        snow: 1500.0,
         ..plain("Withy Bend", 404)
     }
 }
@@ -335,6 +343,8 @@ pub fn visitors() -> Design {
             ("games", v2(1000.0, 1300.0)),
         ],
         wind: v2(4.0, -1.0),
+        horizon: [520.0, 700.0, 620.0, 560.0, 420.0, 200.0, 80.0, 240.0],
+        snow: 1500.0,
         ..plain("Port Linden", 606)
     }
 }
@@ -402,6 +412,8 @@ pub fn in_the_red() -> Design {
             ("towers", v2(300.0, 1150.0)),
         ],
         wind: v2(4.0, 3.0),
+        horizon: [40.0, 40.0, 60.0, 90.0, 140.0, 120.0, 80.0, 40.0],
+        snow: 1500.0,
         ..plain("Nether Pell", 808)
     }
 }
