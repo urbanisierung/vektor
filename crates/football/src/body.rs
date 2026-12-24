@@ -246,6 +246,8 @@ mod legs {
     pub const START: f32 = 6.5;
     pub const ACCELERATION: f32 = 3.5;
     pub const CUT: f32 = 12.5;
+    /// Braking straight ahead: a runner at full speed needs some steps.
+    pub const BRAKE: f32 = 9.5;
     /// How quickly the push itself changes, m/s^3: a step has to be made first.
     pub const JERK: f32 = 260.0;
     /// Turning the body, rad/s: standing, and less per m/s.
@@ -392,8 +394,9 @@ impl Player {
         let start = (legs::START + legs::ACCELERATION * skills[skill::ACCELERATION])
             * (1.2 - now / (top + 1.0)).clamp(0.12, 1.0)
             * grip;
+        let brake = (legs::BRAKE + skills[skill::ACCELERATION]) * grip;
         let more = goal.length() - along;
-        let ahead = (more / DT).clamp(-cut, if along < 0.0 { cut } else { start });
+        let ahead = (more / DT).clamp(-brake, if along < 0.0 { brake } else { start });
         let wish = (dir * ahead - (aside / DT).clamp_length_max(cut)).clamp_length_max(cut);
         self.push += (wish - self.push).clamp_length_max(legs::JERK * DT);
         // Never past what was wanted.
