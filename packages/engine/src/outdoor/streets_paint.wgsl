@@ -320,7 +320,7 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
       let cell = vec2i(floor(q / size));
       let own = mix(0.5, hash2(cell), 1.0 - smoothstep(0.3, 1.0, spot.texel / size));
       let joint = max(lines(q.x, size, 0.014), lines(q.y, size, 0.014));
-      let tint = mix(vec3f(0.185, 0.178, 0.17), vec3f(0.225, 0.135, 0.10), step(0.5, f32((seed >> 1u) & 7u) / 7.0));
+      let tint = mix(vec3f(0.185, 0.178, 0.17), vec3f(0.195, 0.150, 0.125), step(0.7, f32((seed >> 1u) & 7u) / 7.0) * smoothstep(0.35, 0.6, grains(p, 7.0)));
       return paint(tint * (0.72 + 0.4 * own + 0.25 * grains(p, 4.0)) * (1.0 - 0.45 * joint), 0.88, 0.5, 1.0);
     }
     case 25u: {

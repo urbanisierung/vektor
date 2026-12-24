@@ -1,6 +1,6 @@
 /** Where many live: closed rows of old houses, panel slabs, houses of today. */
 import { Tree } from "../order";
-import { awning, AWNINGS, bayAt, bounds, chamfered, chimney, dormer, open } from "./parts";
+import { awning, AWNINGS, bayAt, bounds, chamfered, chimney, dormer, open, yards } from "./parts";
 import {
   boxOf,
   BRICKS,
@@ -41,11 +41,10 @@ function courtyard(y: Yard, u0: number, u1: number, from: number): void {
   if (d < 4 || w < 5) return;
   y.area(Ground.setts, boxOf(u, from + d / 2, w, d));
   y.box(CityThing.plain, [u1 - 1.4, from + 1, 2, 0.9], -0.2, 1.2, 0x3a4a40);
-  if (lot.level < 2) return;
+  if (lot.level < 4 || w < 9) return yards(y, u0, u1, from + 1.8);
   y.tree(Tree.court, u + (roll() - 0.5) * w * 0.3, from + d * 0.55, 6 + 5 * roll());
   y.box(CityThing.railing, [u0 + 2, from + 1.2, 2.8, 0.7], -0.1, 0.9, 0x44484c, { open: true });
   y.box(CityThing.bed, [u, deep - 1.1, w * 0.7, 0.8], -0.2, 0.6, of(HEDGES, roll()));
-  if (lot.level < 4) return;
   y.area(Ground.lawn, boxOf(u, from + d * 0.55, w * 0.55, d * 0.5));
   y.box(CityThing.wood, [u - w * 0.18, from + d * 0.55, 1.8, 0.7], 0, 0.55, of(WOODS, roll()));
   y.tree(Tree.bush, u0 + 1.5, deep - 2.4, 1.6);
