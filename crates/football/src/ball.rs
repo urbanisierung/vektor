@@ -58,6 +58,10 @@ struct Ground {
 }
 
 impl Grass {
+    /// Rolling resistance, m/s^2.
+    pub fn roll(self) -> f32 {
+        self.ground().roll
+    }
     fn ground(self) -> Ground {
         let (bounce, grip, skid, roll) = match self {
             Grass::Dry => (0.69, 0.5, 0.55, 1.3),
