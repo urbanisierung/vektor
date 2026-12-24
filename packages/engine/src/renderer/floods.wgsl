@@ -38,6 +38,7 @@ struct Floods {
   // Per caster, times `mapped`: x and y in the tile, -1..1, then towards the light in radii.
   rows: array<vec4f, 480>,
   cells: array<vec4u, 1408>, // per cell of the pitch a bit per caster whose shadow may lie there
+  feet: array<vec4f, 64>, // two per caster: under the sole; w 0: none
 }
 @group(0) @binding(15) var<uniform> floods: Floods;
 
@@ -52,6 +53,37 @@ fn casters_near(p: vec3f) -> u32 {
   }
   let i = u32(q.x) + CELLS.x * u32(q.y);
   return floods.cells[i / 4u][i % 4u];
+}
+
+// What one boot leaves of the light on the ground at p: dark up to the edge of the sole, wider and fainter as it lifts off.
+fn under_foot(p: vec3f, foot: vec4f) -> f32 {
+  let height = max(foot.y, 0.0);
+  let to = (foot.xz - p.xz) / (0.085 + 0.8 * height);
+  let close = 1.0 / ((1.0 + 0.3 * dot(to, to)) * (1.0 + 4.0 * height));
+  return 1.0 - 0.85 * foot.w * close * close;
+}
+// What people leave of the light from all around on the ground right at their boots, and a little of it under their bodies.
+fn contact(p: vec3f, n: vec3f) -> f32 {
+  let ground = (1.0 - smoothstep(0.035, 0.07, p.y)) * smoothstep(0.5, 0.9, n.y);
+  if ground <= 0.0 {
+    return 1.0;
+  }
+  var bits = casters_near(p);
+  var open = 1.0;
+  while bits != 0u {
+    let i = firstTrailingBit(bits);
+    bits &= bits - 1u;
+    let body = floods.casters[i];
+    let to = body.xyz - p;
+    let near = 1.0 / (1.0 + 2.0 * dot(to.xz, to.xz));
+    // A ball: a sphere over level ground.
+    let r = 0.55 * body.w;
+    let away = max(length(to), r);
+    let ball = 0.9 * r * r * max(to.y, 0.0) / (away * away * away);
+    open *= 1.0 - select(0.3 * near * near, ball, body.w < 0.5);
+    open *= under_foot(p, floods.feet[2u * i]) * under_foot(p, floods.feet[2u * i + 1u]);
+  }
+  return mix(1.0, open, ground);
 }
 
 // Closest a ray from p towards the light comes to somebody upright, as light let through.
@@ -187,7 +219,7 @@ fn flood_static(i: u32, p: vec3f, normal: vec3f) -> f32 {
 fn flood_pool(position: vec3f, p: vec3f) -> f32 {
   let out = length(max(abs(p.xz) - floods.pitch, vec2f(0.0)));
   let spill = mix(0.16, 1.0, exp(-out * out / 90.0)) * exp(-max(out - 25.0, 0.0) / 35.0);
-  return spill * smoothstep(1.0, -7.0, p.y - position.y);
+  return spill * (1.0 - smoothstep(-7.0, 1.0, p.y - position.y));
 }
 
 // Lamp i at p without any shadow. `radiance` is what a surface facing it gets, as with sample_light.

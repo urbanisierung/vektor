@@ -9,8 +9,8 @@ export const STADIUM = {
     brick: 2.88,
     sheet: 2,
     steel: 2,
-    /** Four seats across; the backs in the upper half of the picture, the pans in the lower. */
-    seat: 2,
+    /** Eight seats across and two rows of them; of each row the backs in the upper half, the pans in the lower. */
+    seat: 4,
     front: 14,
     curtain: 16.4,
     water: 24,

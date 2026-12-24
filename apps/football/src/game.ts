@@ -17,12 +17,12 @@ import { loadSurfaces } from "./surfaces";
 
 /** Hands the teams over and begins the match. */
 export function kickOff(sim: Sim, params: URLSearchParams): void {
-  const { home, away, minutes, skill, sky, pads } = fixtureOf(params);
+  const { home, away, minutes, skill, sky, pads, ends, drill, help } = fixtureOf(params);
   openBoard(sim).teams(sheetOf(home), sheetOf(away));
   sim.solo(
     0,
     1,
-    options(minutes, skill, ...pads, 0, 0, grassOf(sky)),
+    options(minutes, skill, ...pads, ends, drill, grassOf(sky), help),
     Number(params.get("seed") ?? Date.now()),
   );
 }
@@ -77,7 +77,7 @@ export async function create(
   const mood = createMood(base);
   const stage: Stage = { ...base, mood };
   if (!still) kickOff(sim, params);
-  await loadSurfaces(engine);
+  await loadSurfaces(engine, Number(params.get("texels")));
   // `?shot=above&fov=60`: a still through a wider or a longer lens, in degrees.
   const angle = still ? (Number(params.get("fov")) * Math.PI) / 180 : 0;
   const play = createPlay(stage);

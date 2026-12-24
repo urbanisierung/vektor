@@ -59,99 +59,114 @@ export function createProps(engine: Engine, shirts: readonly [string, string]): 
     return { transforms, matrix, on: false };
   };
 
-  // The trophy, "the lantern": a cage of eight ribs round a glowing core on a dark foot. Held at y 0.
+  // The Floodlight Cup, as `clubs/trophy.ts` draws it: a silver bowl between two masts whose lamps are its crown. Held at y 0.
   const cup = thing();
   const silver = new Mesher();
   const stone = new Mesher();
-  const amber = new Mesher();
+  const gilt = new Mesher();
+  const lamps = new Mesher();
   const o: V3 = [0, 0, 0];
+  // Bowl with a rolled lip, inside and outside, then stem and collar.
+  silver.lathe(
+    [
+      [-0.19, 0.05],
+      [-0.175, 0.034],
+      [-0.14, 0.024],
+      [-0.118, 0.026],
+      [-0.108, 0.046],
+      [-0.098, 0.046],
+      [-0.088, 0.03],
+      [-0.07, 0.038],
+      [-0.055, 0.075],
+      [-0.03, 0.108],
+      [0.01, 0.134],
+      [0.06, 0.148],
+      [0.115, 0.153],
+      [0.122, 0.16],
+      [0.13, 0.16],
+      [0.134, 0.153],
+      [0.125, 0.146],
+      [0.06, 0.14],
+      [0.01, 0.126],
+      [-0.03, 0.1],
+      [-0.05, 0.06],
+      [-0.058, 0.001],
+    ],
+    48,
+    o,
+    "y",
+  );
   stone.lathe(
     [
       [-0.27, 0.001],
-      [-0.27, 0.115],
-      [-0.235, 0.115],
-      [-0.225, 0.095],
-      [-0.185, 0.085],
-      [-0.17, 0.001],
+      [-0.27, 0.128],
+      [-0.262, 0.133],
+      [-0.218, 0.112],
+      [-0.21, 0.104],
+      [-0.2, 0.001],
     ],
-    32,
+    40,
     o,
     "y",
   );
-  /** An engraved ring: a band with two grooves. */
-  const ring = (y: number, r: number): void => {
-    silver.lathe(
+  for (const [y, r] of [
+    [-0.206, 0.108],
+    [-0.03, 0.111],
+    [0.09, 0.154],
+  ] as const)
+    gilt.lathe(
       [
-        [y - 0.018, r - 0.012],
-        [y - 0.014, r],
-        [y - 0.007, r],
-        [y - 0.005, r - 0.004],
-        [y - 0.002, r],
-        [y + 0.002, r],
-        [y + 0.005, r - 0.004],
-        [y + 0.007, r],
-        [y + 0.014, r],
-        [y + 0.018, r - 0.012],
+        [y - 0.006, r - 0.006],
+        [y - 0.003, r + 0.003],
+        [y + 0.003, r + 0.003],
+        [y + 0.006, r - 0.006],
       ],
-      40,
+      48,
       o,
       "y",
     );
-  };
-  ring(-0.158, 0.082);
-  ring(0.19, 0.072);
-  for (let rib = 0; rib < 8; rib++) {
-    const a = (rib / 8) * Math.PI * 2;
-    const at = (y: number, r: number): V3 => [Math.sin(a) * r, y, Math.cos(a) * r];
-    silver.pipe(
-      [
-        at(-0.15, 0.062),
-        at(-0.09, 0.09),
-        at(-0.01, 0.102),
-        at(0.08, 0.094),
-        at(0.14, 0.072),
-        at(0.19, 0.056),
-      ],
-      0.008,
-      8,
-    );
+  gilt.box([0, -0.24, 0.124], [0.042, 0.014, 0.004], 0.002);
+  for (const s of [-1, 1]) {
+    // Four legs with braces, from the foot past the bowl to the lamps.
+    const leg = (dx: number, dz: number, u: number): V3 => {
+      const wide = 0.022 - 0.008 * u;
+      return [s * (0.085 + 0.115 * u) + dx * wide, -0.205 + 0.415 * u, dz * wide];
+    };
+    const feet = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const;
+    feet.forEach(([dx, dz], i) => {
+      silver.pipe([leg(dx, dz, 0), leg(dx, dz, 1)], 0.0045, 6);
+      const [nx, nz] = feet[(i + 1) % 4]!;
+      for (let k = 0; k < 7; k++) {
+        const [from, to] = [k / 7, (k + 1) / 7];
+        silver.pipe(
+          k % 2 ? [leg(dx, dz, from), leg(nx, nz, to)] : [leg(nx, nz, from), leg(dx, dz, to)],
+          0.0022,
+          4,
+        );
+      }
+    });
+    const [hx, hy] = [s * 0.2, 0.245];
+    silver.box([hx, hy, 0], [0.056, 0.04, 0.012], 0.004);
+    for (const z of [-1, 1])
+      for (let i = 0; i < 6; i++)
+        lamps.pipe(
+          [
+            [hx + ((i % 3) - 1) * 0.034, hy + (i < 3 ? 0.018 : -0.018), z * 0.008],
+            [hx + ((i % 3) - 1) * 0.034, hy + (i < 3 ? 0.018 : -0.018), z * 0.0165],
+          ],
+          0.0125,
+          16,
+        );
   }
-  // Cap and finial.
-  silver.lathe(
-    [
-      [0.2, 0.07],
-      [0.225, 0.045],
-      [0.24, 0.018],
-      [0.252, 0.012],
-      [0.262, 0.022],
-      [0.274, 0.016],
-      [0.282, 0.001],
-    ],
-    32,
-    o,
-    "y",
-  );
-  amber.lathe(
-    [
-      [-0.14, 0.001],
-      [-0.11, 0.042],
-      [-0.05, 0.062],
-      [0.03, 0.064],
-      [0.1, 0.048],
-      [0.15, 0.024],
-      [0.175, 0.001],
-    ],
-    24,
-    o,
-    "y",
-  );
-  batch(silver, { baseColor: [0.9, 0.91, 0.93], metallic: 1, roughness: 0.18 }, cup.transforms);
-  batch(stone, { baseColor: [0.03, 0.032, 0.038], roughness: 0.55 }, cup.transforms);
-  batch(
-    amber,
-    { baseColor: [0.9, 0.45, 0.1], emissive: [3.2, 1.5, 0.25], roughness: 0.2 },
-    cup.transforms,
-  );
+  batch(silver, { baseColor: [0.9, 0.91, 0.93], metallic: 1, roughness: 0.16 }, cup.transforms);
+  batch(gilt, { baseColor: [1, 0.7, 0.27], metallic: 1, roughness: 0.22 }, cup.transforms);
+  batch(stone, { baseColor: [0.012, 0.014, 0.02], roughness: 0.25 }, cup.transforms);
+  batch(lamps, { baseColor: [1, 0.95, 0.75], emissive: [9, 7.6, 4.6] }, cup.transforms);
 
   const podium = thing();
   const dark = new Mesher();

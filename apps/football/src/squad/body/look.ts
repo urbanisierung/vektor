@@ -57,7 +57,7 @@ export function writeLook(out: Float32Array, i: number, p: Person, w: Wear): voi
     [p.boots[0], 0], // dirt
     [p.boots[1], w.captain ? 1 : 0],
     [p.iris, (p.seed % 4096) / 4096],
-    [[p.brows, p.age, HAIRS.indexOf(p.hair.style)], p.face.man],
+    [[p.brows, p.age, HAIRS.indexOf(p.hair.style)], p.man],
     [w.gloves ?? [0.6, 0.62, 0.6], 0],
     [linear(w.style?.trim ?? kit.second), 0],
     [linear(w.style?.fine.colour ?? kit.second), w.style?.fine.alpha ?? 0],

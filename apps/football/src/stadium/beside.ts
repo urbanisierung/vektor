@@ -4,7 +4,7 @@ import { cut, type P2, rect, type Shape, type V3 } from "@vektor/shell/shape";
 import type { Club } from "../clubs/list";
 import { linear } from "../colour";
 import type { Ground } from "./ground";
-import { concrete, Kit, line, paint, type Piece, type Stuff } from "./kit";
+import { concrete, glow, Kit, line, paint, type Piece, type Stuff } from "./kit";
 
 const BLACK = paint([0.012, 0.012, 0.014], 0.55);
 const RUBBER = paint([0.02, 0.02, 0.022], 0.95);
@@ -383,7 +383,9 @@ function photographer(ctx: Ctx, x: number, z: number, s: number, i: number): voi
 }
 
 /** The players' tunnel: hoops with cloth in the club's colours, and the doorway behind. */
-function tunnel({ kit, lean, shirt, second }: Ctx, wall: number): void {
+function tunnel({ kit, lean, shirt, second }: Ctx, behind: number): void {
+  // Before the padding of the stand's wall.
+  const wall = behind + 0.32;
   const from = wall + 0.08;
   const to = Math.min(from + 5, -39.5);
   const sections = Math.max(2, Math.round((to - from) / (lean ? 1.4 : 0.7)));
@@ -414,14 +416,64 @@ function tunnel({ kit, lean, shirt, second }: Ctx, wall: number): void {
     cloth.grid(rows.map((row) => row.map(([x, y, w]): V3 => [x * 0.99, y * 0.99, w])).toReversed());
   }
   soft(kit.of(RUBBER), [0, 0.02, (from + to) / 2], [2.8, 0.03, to - from], 0.008, 0, true);
-  // The doorway: a dark opening with a frame and the club's lintel.
-  const dark = kit.of(paint([0.004, 0.004, 0.005], 1));
-  dark.face([
-    [-1.6, 0, wall + 0.03],
-    [1.6, 0, wall + 0.03],
-    [1.6, 2.5, wall + 0.03],
-    [-1.6, 2.5, wall + 0.03],
-  ]);
+  // The doorway: a passage under the stand, painted in perspective on one plane.
+  const near = [1.6, 0, 2.5] as const;
+  const far = [0.62, 0.62, 1.62] as const;
+  const quad = (points: P2[], tone: number, light = 0): void =>
+    kit
+      .of(
+        light
+          ? glow([tone, tone, tone], [light, light * 0.86, light * 0.62])
+          : paint([tone, tone, tone * 0.95], 0.9),
+      )
+      .face(points.map(([x, y]): V3 => [x, y, wall + 0.03]));
+  const [[w, low, high], [v, foot, top]] = [near, far];
+  quad(
+    [
+      [-w, low],
+      [w, low],
+      [v, foot],
+      [-v, foot],
+    ],
+    0.05,
+  );
+  quad(
+    [
+      [-w, low],
+      [-v, foot],
+      [-v, top],
+      [-w, high],
+    ],
+    0.03,
+  );
+  quad(
+    [
+      [w, low],
+      [w, high],
+      [v, top],
+      [v, foot],
+    ],
+    0.028,
+  );
+  quad(
+    [
+      [-w, high],
+      [-v, top],
+      [v, top],
+      [w, high],
+    ],
+    0.012,
+  );
+  quad(
+    [
+      [-v, foot],
+      [v, foot],
+      [v, top],
+      [-v, top],
+    ],
+    0.03,
+    0.35,
+  );
   const frame = kit.of(concrete([0.4, 0.39, 0.37]));
   for (const s of [-1, 1]) frame.box([s * 1.75, 1.3, wall + 0.12], [0.3, 2.6, 0.2], false);
   soft(kit.of(paint(shirt, 0.5)), [0, 2.75, wall + 0.12], [3.8, 0.36, 0.22], 0.03);

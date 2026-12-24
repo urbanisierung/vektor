@@ -1,4 +1,6 @@
 /** Moulds beside the game, piece after piece, so that no frame waits for it. */
+import { parseAnatomy, setAnatomy } from "./anatomy";
+import file from "./anatomy.bin?url";
 import { mouldPiece, type Piece } from "./mould";
 
 const scope = self as unknown as {
@@ -8,7 +10,11 @@ const scope = self as unknown as {
   ): void;
   postMessage(message: unknown, transfer: Transferable[]): void;
 };
-scope.addEventListener("message", ({ data: { id, piece } }) => {
+const ready = fetch(file)
+  .then((answer) => answer.arrayBuffer())
+  .then((buffer) => setAnatomy(parseAnatomy(buffer)));
+scope.addEventListener("message", async ({ data: { id, piece } }) => {
+  await ready;
   const made = mouldPiece(piece);
   scope.postMessage({ id, made }, [
     made.mesh.vertices.buffer,

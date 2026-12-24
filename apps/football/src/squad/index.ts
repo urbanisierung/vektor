@@ -21,6 +21,7 @@ import { createBall } from "./ball";
 import { createCast } from "./cast";
 import { createHeld } from "./held";
 import { Mover } from "./moves/mover";
+import { soles } from "./soles";
 
 export interface Figure {
   readonly rig: Rig;
@@ -95,6 +96,7 @@ export async function createSquad(stage: Stage): Promise<Part> {
         if (shirt && !official && !seen.replay && shirt !== shirts[i]) void change(i, shirt);
         if (words[w + About.flags]! & Flag.gone) {
           cast.show(i, null);
+          soles(engine.floods.feet, i, null);
           if (official) held[i - PLAYERS]!.update(0, matrices, HAND);
           continue;
         }
@@ -107,6 +109,7 @@ export async function createSquad(stage: Stage): Promise<Part> {
         mover.update(seen, i, f, w);
         if (mover.carry[3]! > carry[3]!) carry.set(mover.carry);
         cast.show(i, rig, mood);
+        soles(engine.floods.feet, i, rig);
         if (!official) continue;
         if (mover.holds) toMatrices(rig, matrices);
         held[i - PLAYERS]!.update(mover.holds, matrices, HAND);
