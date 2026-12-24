@@ -1,5 +1,5 @@
 /** Where the street lamps stand, and their shapes. Pure: the sim's road table in, lamps out. */
-import { Road, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
+import { Road, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
 
 export interface Lamp {
   /** Foot of the post. */
@@ -19,12 +19,23 @@ export interface Lamp {
   seed: number;
 }
 
-/** By `RoadKind`: metres between lamps, both sides or alternating, and how large the post is. */
+/** By `RoadKind`: metres between lamps, both sides or alternating, how large the post is, and whose light it has: of a street, an avenue or a highway. */
 export const LAMP_STYLE = [
   // 32 m, alternating: over the pools that the engine's street paint lays.
-  { apart: 32, both: false, scale: 0.85 },
-  { apart: 32, both: true, scale: 1.15 },
-  { apart: 48, both: true, scale: 1.4 },
+  { apart: 32, both: false, scale: 0.85, like: 0 },
+  { apart: 32, both: true, scale: 1.15, like: 1 },
+  { apart: 48, both: true, scale: 1.4, like: 2 },
+  // Lane, street with trees, boulevard, one-way street, path.
+  { apart: 40, both: false, scale: 0.75, like: 0 },
+  { apart: 32, both: false, scale: 0.85, like: 0 },
+  { apart: 32, both: true, scale: 1.15, like: 1 },
+  { apart: 32, both: false, scale: 0.85, like: 0 },
+  { apart: 40, both: false, scale: 0.6, like: 0 },
+  // A railway has none.
+  { apart: Infinity, both: false, scale: 1, like: 0 },
+  // Tram street, ramp.
+  { apart: 32, both: true, scale: 0.85, like: 0 },
+  { apart: 48, both: false, scale: 1.4, like: 2 },
 ] as const;
 /** Of the post at scale 1: height of the head, and how far it reaches. */
 export const HEAD_HIGH = 7.75;
@@ -124,7 +135,7 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
     const at = r * Road.words;
     const kind = words[at + Road.kind]! & 0xff;
     const id = words[at + Road.id]!;
-    const { apart, both, scale } = LAMP_STYLE[kind] ?? LAMP_STYLE[RoadKind.street];
+    const { apart, both, scale } = LAMP_STYLE[kind]!;
     const out = ROAD_WIDTHS[kind]! / 2 + VERGE;
     let from = 0;
     let n = 0;

@@ -240,6 +240,8 @@ async function byMouse() {
   await game.rest(6);
   now = await game.seen();
   check(now.selection?.kind === "building", `a click asks: ${JSON.stringify(now.selection)}`);
+  await page.locator(".card").waitFor({ timeout: 5000 });
+  check(true, "and its card opens");
   await game.picture("mouse-town");
 
   const before = await game.seen();

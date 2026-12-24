@@ -303,9 +303,11 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
         if (fault) plan.disc(wish.at, wish.radius, BAD);
         else draft(RoadKind.oneWay, { fault, floats: f, words: w });
         break;
-      case "zone":
-        for (let o = 1; o + 1 < (fault ? 0 : f.length); o += 2) {
-          const [x, z] = [f[o]!, f[o + 1]!];
+      case "zone": {
+        // Its own copy: asking for a bearing may ask the sim.
+        const found = fault ? [] : f.slice();
+        for (let o = 1; o + 1 < found.length; o += 2) {
+          const [x, z] = [found[o]!, found[o + 1]!];
           const yaw = things.bearing([x, z]);
           plan.plate(
             [x, z],
@@ -316,6 +318,7 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
           );
         }
         break;
+      }
       case "place":
         modelled = state.model !== null;
         if (fault) {
@@ -573,7 +576,7 @@ export function createTools({ city }: Setup, ghost: Ghost, things: Things, headi
     },
     /** Moves a handle of the road that waits: 0 start, 1 bend, 2 end. */
     grip(handle: number, p: Point): void {
-      if (handle === 0) start = p;
+      if (handle === 0) start = trail[0] = p;
       else if (handle === 1) bend = p;
       else at = p;
     },

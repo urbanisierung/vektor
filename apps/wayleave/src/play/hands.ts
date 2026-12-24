@@ -131,6 +131,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let touch = false;
   let rests = 0;
   let asked = false;
+  let painting = false;
   let grip = -1;
   let twoTap = 0;
   // Speed of the gesture, for the way it runs out: metres, radians, e-folds a second.
@@ -144,6 +145,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let fresh = 0;
   let zones = -1;
   let painted = "";
+  /** Seconds until what is chosen is looked up again. */
+  let since = FRESH;
+  /** Where the eye was in the last frame. */
+  const from = new Float32Array(3);
   /** Land that the view of floods was made for. */
   let flooded = -1;
   let posed = false;
@@ -222,6 +227,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   view.addEventListener("pointerdown", (e) => {
     view.setPointerCapture(e.pointerId);
     centred = false;
+    endStroke();
     touch = e.pointerType === "touch";
     const [x, y] = [e.offsetX, e.offsetY];
     fingers.set(e.pointerId, { x, y, fromX: x, fromY: y });
@@ -230,7 +236,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     run.at = e.timeStamp;
     if (fingers.size === 2) {
       // What the first finger had begun was the camera's.
-      if (mode === "tool" && !tools.waiting) tools.cancel();
+      if (mode === "tool" && tools.busy && !tools.waiting) tools.cancel();
       mode = "two";
       twoTap = e.timeStamp;
       return;
@@ -248,6 +254,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       if (touch) {
         // It only begins once the finger moves: it may be the first of two, or want to ask.
         grip = handleAt(x, y);
+        if (grip >= 0) rests = Infinity;
         return;
       }
       const p = pick(x, y);
@@ -292,8 +299,9 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       twoTap = 0;
     }
     const [w, h] = [view.clientWidth, view.clientHeight];
-    if (own && mode === "two") twoMove(own, x, y, dt);
-    else if (own && mode === "turn") camera.turn(((own.x - x) / w) * 4, ((y - own.y) / h) * 2);
+    if (own && mode === "two") {
+      if (fingers.size === 2) twoMove(own, x, y, dt);
+    } else if (own && mode === "turn") camera.turn(((own.x - x) / w) * 4, ((y - own.y) / h) * 2);
     else if (own && mode === "pan") sweep(own.x / w, own.y / h, x / w, y / h, dt);
     else if (!asked && (mode === "none" || mode === "tool")) {
       centred = false;
@@ -308,9 +316,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
           tools.press(p);
         } else {
           tools.move(p);
-          if (e.shiftKey && !own && hands.tool.do === "zone") {
+          const paints = hands.tool.do === "zone" && tools.zoneWay === "brush";
+          if (e.shiftKey && !own && paints && !painting) {
+            painting = true;
             tools.press(p);
-            tools.release(p, false);
           }
         }
         stale = true;
@@ -351,7 +360,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
         const p = pick(px, py);
         if (p) use.release(p, touch);
       }
-    } else if (mode === "tool") tools.cancel();
+    } else if (mode === "tool" && tools.busy) tools.cancel();
     if (fingers.size > 0) return;
     mode = "none";
     grip = -1;
@@ -378,10 +387,18 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     { passive: false },
   );
+  /** Ends a stroke that Shift held without a button. */
+  const endStroke = (): void => {
+    if (!painting) return;
+    painting = false;
+    tools.release(tools.end, false);
+    stale = true;
+  };
   /** Shift: roads snap to nothing. */
   const loose = (e: KeyboardEvent): void => {
     if (!e.code.startsWith("Shift")) return;
     tools.free = e.type === "keydown";
+    if (!tools.free) endStroke();
     stale = true;
   };
   addEventListener("keydown", (e) => {
@@ -417,7 +434,11 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     loose(e);
     if (e.code === "Enter" && !typing(e)) middle(false);
   });
-  addEventListener("blur", () => keys.clear());
+  addEventListener("blur", () => {
+    keys.clear();
+    tools.free = false;
+    endStroke();
+  });
 
   /** The tool's button at the middle of the picture. */
   const middle = (pressed: boolean): void => {
@@ -549,6 +570,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     set tool(tool) {
       if (tool === tools.tool) return;
+      painting = false;
       tools.pick(tool);
       named = null;
       stale = true;
@@ -615,7 +637,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     undo() {
       // A drag may have been many deeds, and is one to the hand.
       let done = 0;
-      while (done < tools.deeds && !city.act({ do: "undo" })) done++;
+      while (done < Math.max(1, tools.deeds) && !city.act({ do: "undo" })) done++;
       tools.deeds = 1;
       tools.reset();
       if (done === 0) says("Nothing left to take back");
@@ -638,11 +660,28 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
         asked = true;
         const [only] = fingers.values();
         choose(only!.x, only!.y);
-        if (mode === "tool") tools.cancel();
+        if (mode === "tool" && tools.busy) tools.cancel();
         navigator.vibrate?.(12);
       }
       see(dt);
       const looking = tools.tool.do === "look";
+      const { position } = engine.camera;
+      if (position.some((v, i) => Math.abs(v - from[i]!) > 0.01)) {
+        from.set(position);
+        // The wheel or a glide moves the land under a mouse that rests.
+        if (hover && !touch && !centred && mode === "none") {
+          const p = pick(px, py);
+          if (p) tools.move(p);
+          stale = true;
+        }
+      }
+      // What was chosen may be gone, or lie elsewhere now.
+      if (selection && (since -= dt) <= 0) {
+        since = FRESH;
+        const known = chosen;
+        hands.selection = selection;
+        if (known && !chosen) selection = null;
+      }
       // The land moves under a pointer that rests.
       if (centred && stale) [px, py] = [view.clientWidth / 2, view.clientHeight / 2];
       if (stale) {
