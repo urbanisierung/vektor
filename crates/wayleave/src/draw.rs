@@ -6,7 +6,7 @@ use crate::command::{Command, Fault};
 use crate::maths::V2;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 705;
+pub const ABI: u32 = 706;
 /// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
 pub const STATS: usize = 19;
 
@@ -78,6 +78,8 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                     b.built.to_bits(),
                     u32::from(b.people) | u32::from(b.workers) << 16,
                     b.road,
+                    // What it lacks: `Lacks` in index.ts. The economy fills it.
+                    0,
                 ]);
             }
         }

@@ -13,6 +13,7 @@ const ROOFS = 128;
 const ONE_WAY = 1;
 const PAVEMENT = 2;
 const MANHATTAN = 4;
+const TOWN = 8;
 const TENNIS = 1;
 const BASKETBALL = 2;
 const FOOTBALL = 3;
@@ -471,7 +472,7 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
               pack(bx, bz),
               (Math.min(65535, Math.round(along + from)) | (total << 16)) >>> 0,
               (widthAt(road, town) | (road.kind << 8) | (atStart << 16) | (atEnd << 24)) >>> 0,
-              ((seed?.[road.index] ?? hash(road.index)) | (flagsOf(road, town) << 16)) >>> 0,
+              ((seed?.[road.index] ?? hash(road.index)) | ((flagsOf(road, town) | (made ? TOWN : 0)) << 16)) >>> 0,
               0,
             );
             cells.push(cellAt(ax, az, bx, bz));
@@ -721,11 +722,13 @@ function homePlate(ring: Point[]) {
 /** How far `v` is from a whole number of `unit`s. */
 const near = (v: number, unit: number) => Math.abs(v - Math.round(v / unit) * unit);
 
-function buildFields(tile: Tile, at: Starts): Uint32Array<ArrayBuffer> {
+function buildFields(tile: Tile, at: Starts, town: boolean): Uint32Array<ArrayBuffer> {
   const { areas } = tile;
   const words: number[] = [];
   for (let p = 0; p < areas.rings.length; p++) {
     const kind = areas.kind[p]!;
+    // The map does not say what is played where, a town does.
+    if (town && (kind < Area.parking || kind > Area.basketball)) continue;
     if (kind !== Area.pitch && kind !== Area.paved && kind < Area.parking) continue;
     const first = at.point[p]!;
     const size = areas.sizes[at.ring[p]!]!;
@@ -899,7 +902,7 @@ export function buildGround(
     roads: built.roads,
     paths: built.paths,
     roadCells: built.roadCells,
-    fields: whole ? buildFields(tile, areas) : new Uint32Array(0),
+    fields: whole ? buildFields(tile, areas, Boolean(place)) : new Uint32Array(0),
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),

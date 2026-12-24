@@ -258,3 +258,12 @@ fn a_bed_for_a_road_lies_as_high_as_asked_with_banks() {
         }
     }
 }
+
+#[test]
+fn another_city_makes_every_chunk_new() {
+    use wayleave::{City, Command};
+    let mut city = City::new(1);
+    let before = city.versions;
+    city.act(&Command::Begin { scenario: 0, map: 1, rich: false }).unwrap();
+    assert!(before.iter().zip(&city.versions).all(|(a, b)| a != b));
+}

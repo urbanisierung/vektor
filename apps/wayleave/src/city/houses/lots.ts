@@ -27,6 +27,10 @@ function kerbs(words: Uint32Array<ArrayBuffer>): number[] {
   return out;
 }
 
+/** The bits of the sim; the worst shows. */
+const fares = (bits: number): number =>
+  bits & 24 ? State.burnt : bits & 4 ? State.empty : bits & 1 ? State.noPower : State.fine;
+
 export function lotsOf({ buildings: words, own, roads }: Order): Lot[] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
   const lots: Lot[] = [];
@@ -51,7 +55,7 @@ export function lotsOf({ buildings: words, own, roads }: Order): Lot[] {
       floors: Math.max((look >> 8) & 0xff, 1),
       seed: look >>> 16,
       built: f[at + Building.builtF]!,
-      state: State.fine,
+      state: fares(words[at + Building.state]!),
       road,
       // Both sides of a straight road: which way is back tells them apart.
       street: (Math.imul(road * 2 + (bx + bz * 1.618 > 0 ? 1 : 0) + 1, 0x9e3779b1) >>> 12) ^ zone,

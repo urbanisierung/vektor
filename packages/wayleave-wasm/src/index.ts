@@ -1,5 +1,5 @@
 /** The browser side of crates/wayleave: commands in, tables out. The same numbers as in `draw.rs` and `command.rs`. */
-export const ABI = 705;
+export const ABI = 706;
 
 /** Half the side of the world and of the part to build on, metres; a chunk's side; chunks a side of the world. */
 export const WORLD = 4096;
@@ -166,7 +166,7 @@ export interface Preview extends Answer {
 /** Words of an entry, and offsets in it. `f`: read it from `floats`. */
 export const Road = { words: 10, id: 0, kind: 1, curveF: 2, lengthF: 8, loadF: 9 } as const;
 export const Building = {
-  words: 11,
+  words: 12,
   id: 0,
   xF: 1,
   yF: 2,
@@ -179,6 +179,8 @@ export const Building = {
   builtF: 8,
   people: 9,
   road: 10,
+  /** What it lacks, 1 no power, 4 nobody lives there, 8 burning, 16 a ruin; from bit 8 on the mood. */
+  state: 11,
 } as const;
 /** `Traffic::words`. The slices of a day: `SLICE_HOURS`. */
 export const Traffic = {

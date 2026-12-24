@@ -416,6 +416,7 @@ fn road_at(at: u32, along: f32) -> Road {
 const ONE_WAY = 1u;
 const PAVEMENT = 2u;
 const MANHATTAN = 4u;
+const TOWN = 8u;
 fn chance(road: Road, n: u32) -> f32 {
   return hash2(vec2i(i32(road.seed), i32(n)));
 }
@@ -437,7 +438,8 @@ fn vs_walk(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Li
 fn fs_walk(in: Line) -> Paint {
   let road = road_at(in.piece, in.q.x);
   let wide = pavement_of(road);
-  let d = off(in) - road.half;
+  // Pieces of a town's bent roads are short: strips go on through their round ends.
+  let d = select(off(in), abs(in.q.y), (road.flags & TOWN) != 0u) - road.half;
   if d > wide + spot.texel || d < -0.5 - spot.texel {
     return Paint(vec4f(0.0), vec4f(0.0));
   }
@@ -527,6 +529,8 @@ fn fs_marks(in: Line) -> Paint {
     return Paint(vec4f(0.0), vec4f(0.0));
   }
   let one = (road.flags & ONE_WAY) != 0u;
+  let euro = (road.flags & TOWN) != 0u;
+  let inner = select(YELLOW, WHITE, euro);
   let town = (road.flags & MANHATTAN) != 0u;
   let worn = 0.45 + 0.55 * smoothstep(0.25, 0.6, grains(in.p, 1.1) * 0.6 + 0.4 * grains(in.p, 14.0));
   var c = vec4f(0.0);
@@ -613,20 +617,23 @@ fn fs_marks(in: Line) -> Paint {
       over(&c, WHITE, dash * open * worn);
     }
     if !one {
-      over(&c, YELLOW, ring(abs(v), 0.16, 0.12) * open * worn);
+      let double = ring(abs(v), 0.16, 0.12);
+      over(&c, inner, select(double, within(abs(v), -1.0, 0.07) * lines(u, 9.0, 4.0), euro && !highway) * open * worn);
     }
     if parks && road.kind < 5u {
       over(&c, WHITE, within(abs(abs(v) - half + rim), -1.0, 0.05) * open * worn * 0.8);
     }
     if highway {
-      over(&c, YELLOW, within(v, -half + 0.7, -half + 0.88) * worn);
+      over(&c, inner, within(v, -half + 0.7, -half + 0.88) * worn);
       over(&c, WHITE, within(v, half - 0.88, half - 0.7) * worn);
     }
+  } else if !one && euro {
+    over(&c, WHITE, within(abs(v), -1.0, 0.055) * lines(u, 6.0, 2.0) * open * worn);
   } else if !one && road.kind == 6u && !town && chance(road, 3u) > 0.75 {
     over(&c, YELLOW, ring(abs(v), 0.16, 0.12) * open * worn);
   }
   if stops && (road.flags & PAVEMENT) != 0u {
-    let bold = town || road.kind < 6u || chance(road, 9u) > 0.6;
+    let bold = town || euro || road.kind < 6u || chance(road, 9u) > 0.6;
     for (var side = 0; side < 2; side++) {
       let back = select(road.end, road.start, side == 0);
       if back <= 0.0 {

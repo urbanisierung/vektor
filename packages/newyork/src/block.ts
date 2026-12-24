@@ -474,6 +474,8 @@ export function buildBlock(
     for (let i = near.first[c]!; i < near.first[c + 1]!; i++) {
       const b = near.items[i]!;
       if (b === own || !inside(b, x, z)) continue;
+      // In a town what a part stands on is no neighbour of it.
+      if (kind[own]! >= TOWN && high[b]! <= low[own]! + 5) continue;
       if (high[b]! - drop[b]! >= high[own]! - drop[own]! - 3 && low[b]! <= low[own]! + 10) return 2;
       found = 1;
     }

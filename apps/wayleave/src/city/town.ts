@@ -37,7 +37,7 @@ export function createTown({ engine, city }: Setup): Town {
   const raising = new Uint8Array(CHUNKS * CHUNKS);
   let asked = 0;
   let settling = false;
-  const roads = { at: -1, words: new Uint32Array(0) };
+  const roads = { at: -1, city: -1, words: new Uint32Array(0) };
 
   const workers = Array.from({ length: navigator.hardwareConcurrency <= 2 ? 1 : 2 }, () => {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -90,9 +90,12 @@ export function createTown({ engine, city }: Setup): Town {
 
   const roadsNear = (x0: number, z0: number): Uint32Array<ArrayBuffer> => {
     const version = city.stats[Stat.roads]!;
-    if (version !== roads.at) {
+    // The far corner is no place to build: its version tells one city from the next.
+    const own = city.versions[0]!;
+    if (version !== roads.at || own !== roads.city) {
       roads.words = city.roads().words.slice();
       roads.at = version;
+      roads.city = own;
     }
     const all = roads.words;
     const f = new Float32Array(all.buffer);

@@ -340,7 +340,8 @@ impl City {
             Deed::Speed(speed) => self.state.speed = speed,
             Deed::Answer(answer, _) => scenario::answer(self, answer),
             Deed::Begin(number, map, rich) => {
-                *self = Self::begin(number, map);
+                let new = Self::begin(number, map);
+                self.become_other(new);
                 self.state.story.rich = rich;
             }
             Deed::Shape(change) => {
@@ -371,6 +372,11 @@ impl City {
         city.state.tick = what.month * MONTH;
         city.state.story = Story::new(number, city.state.tick);
         city
+    }
+    /// Everything there was is gone: whoever compares versions has to look at every chunk again.
+    pub fn become_other(&mut self, mut new: Self) {
+        new.versions = self.versions.map(|v| v + 1);
+        *self = new;
     }
     /// What a deed costs here and now.
     pub fn price(&self, deed: &Deed) -> f32 {
