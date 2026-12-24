@@ -127,7 +127,8 @@ fn vs_crowd(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instanc
     out.colour = personal(part, f32(i.colour >> 24u) / 255.0);
   }
   out.look = v.look;
-  out.kind = form;
+  // Bark has no share of the tint: it is solid wood among the leaves, with no holes in it.
+  out.kind = select(form, 0u, form == LEAF && v.colour >> 24u == 0u);
   let was = world - vec3f(i.data.x, 0.0, i.data.y) * i.data.z;
   out.previous_clip = g.prev_view_proj * vec4f(was, 1.0);
   return out;
@@ -215,9 +216,13 @@ fn fs_prepass(in: Varying) -> Prepass {
   let s = surface(in);
   let width = fwidth(in.object.x);
   // Holes are cut here only: the opaque pass draws where this one left its depth.
-  if form == LEAF {
+  if in.kind == LEAF {
     let fine = noise3(in.object * 3.7);
     if fine < 0.34 && width * 3.7 < 0.7 {
+      discard;
+    }
+    // Close by, smaller gaps too: the flat faces of a clump fray into leaves.
+    if noise3(in.object * 11.0 + 5.0) < 0.4 && width * 11.0 < 0.7 {
       discard;
     }
   } else if form == LAMP {
