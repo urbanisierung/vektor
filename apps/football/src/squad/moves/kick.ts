@@ -566,7 +566,7 @@ export class Kick {
   /** A new place for a foot that is on its way to another one: it is there when the ball is. */
   private led(t: Touch, x: number, y: number, z: number, yaw: number, pitch: number): void {
     const { dt, meetIn } = this.me;
-    const e = t.w < 0.02 ? 1 : clamp((1.6 * dt) / Math.max(Math.min(meetIn, 0.2), dt));
+    const e = t.w < 0.02 ? 1 : clamp((1.6 * dt) / Math.max(Math.min(meetIn, 0.2), dt, 1e-3));
     t.x += (x - t.x) * e;
     t.y += (y - t.y) * e;
     t.z += (z - t.z) * e;

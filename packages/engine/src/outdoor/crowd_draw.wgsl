@@ -1,15 +1,26 @@
 // SHAPE
 // Where a vertex of a thing is: the same in every pass.
 struct Vertex {
-  @location(0) position: vec3f, // x forward, y up, z right
-  @location(1) normal: vec3f,
-  @location(2) colour: u32,
-  @location(3) look: u32,
+  position: vec3f, // x forward, y up, z right
+  normal: vec3f,
+  colour: u32,
+  look: u32,
 }
 struct Instance {
-  @location(4) at: vec3f,
-  @location(5) colour: u32,
-  @location(6) data: vec4f, // heading x and z, metres since the last frame, size
+  at: vec3f,
+  colour: u32,
+  data: vec4f, // heading x and z, metres since the last frame, size
+}
+// Read here and not by vertex buffers: with those, indirect draws hang Apple's GPUs from A17 and M3 on (WebKit bug 321876).
+@group(1) @binding(0) var<storage, read> vertices: array<array<u32, 8>>;
+@group(1) @binding(1) var<storage, read> instances: array<Instance>;
+@group(1) @binding(2) var<uniform> first_instance: u32;
+fn vertex_at(index: u32) -> Vertex {
+  let w = vertices[index];
+  return Vertex(bitcast<vec3f>(vec3u(w[0], w[1], w[2])), bitcast<vec3f>(vec3u(w[3], w[4], w[5])), w[6], w[7]);
+}
+fn instance_at(index: u32) -> Instance {
+  return instances[first_instance + index];
 }
 fn turned(p: vec3f, dir: vec2f) -> vec3f {
   return vec3f(p.x * dir.x - p.z * dir.y, p.y, p.x * dir.y + p.z * dir.x);
@@ -49,7 +60,9 @@ fn linear(c: u32) -> vec3f {
   return pow(unpack4x8unorm(c).rgb, vec3f(2.2));
 }
 @vertex
-fn vs_crowd(v: Vertex, i: Instance) -> Varying {
+fn vs_crowd(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Varying {
+  let v = vertex_at(vertex);
+  let i = instance_at(instance);
   var world = solid_position(v, i, g.time);
   if form == LEAF {
     let high = v.position.y * v.position.y * 0.0006;
@@ -73,7 +86,9 @@ fn vs_crowd(v: Vertex, i: Instance) -> Varying {
   return out;
 }
 @vertex
-fn vs_lamp(v: Vertex, i: Instance) -> Varying {
+fn vs_lamp(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Varying {
+  let v = vertex_at(vertex);
+  let i = instance_at(instance);
   let away = g.camera - i.at;
   let far = length(away);
   let pixel = far * 2.0 / (g.proj[1][1] * g.resolution.y);

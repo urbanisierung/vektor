@@ -18,6 +18,7 @@ import {
   serverAnswers,
   soloOnly,
 } from "../lib/game";
+import { homeHint, isHandheld } from "../lib/phone";
 
 /** After this long without a menu, say so instead of only turning the spinner. */
 const SLOW = 30_000;
@@ -79,6 +80,8 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
   const [url, setUrl] = useSignalState("");
   const [ready, setReady] = useSignalState(false);
   const [stuck, setStuck] = useSignalState(false);
+  const [handheld, setHandheld] = useSignalState(false);
+  const [hint, setHint] = useSignalState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
@@ -93,12 +96,14 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
   // Runs once: it reads no signal.
   useSignalEffect(() => {
     void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
+    setHandheld(isHandheld(matchMedia));
+    setHint(homeHint(navigator, matchMedia));
     if (soloOnly(game)) return;
     const asked = new URLSearchParams(location.search).get("server") ?? server;
     void serverAnswers(asked).then(setOnline);
   });
 
-  // Links marked data-play anywhere on the page open the game here, the one named by data-game or
+  // Links marked data-play anywhere on the page open the game (here, except on phones), the one named by data-game or
   // else this page's. Without script they still work.
   useSignalEffect(() => {
     const blocked = blocker.value !== null;
@@ -106,8 +111,17 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
       const link = (event.target as Element).closest<HTMLElement>("a[data-play]");
       if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      if (blocked) document.getElementById("play")?.focus();
-      else start(link.dataset["play"] as Mode, (link.dataset["game"] as Game | undefined) ?? game);
+      if (blocked) {
+        document.getElementById("play")?.focus();
+        return;
+      }
+      const mode = link.dataset["play"] as Mode;
+      const wanted = (link.dataset["game"] as Game | undefined) ?? game;
+      // A phone gets the game's own page: an iframe has no full screen on iPhone, and two pages
+      // need too much memory.
+      if (isHandheld(matchMedia))
+        location.assign(gameUrl(base, mode, location.search, server, wanted));
+      else start(mode, wanted);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -171,7 +185,10 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
           </div>
           {soloOnly(game) ? (
             <div className="play-status">
-              <Status status="neutral">Single player. Bring a keyboard.</Status>
+              <Status status="neutral">
+                Single player.
+                {handheld.value && game !== "crashloop" ? "" : " Bring a keyboard."}
+              </Status>
             </div>
           ) : (
             <div className="play-status" aria-live="polite">
@@ -185,6 +202,11 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
                 </Status>
               )}
             </div>
+          )}
+          {hint.value && (
+            <p className="play-hint">
+              For full screen: Share, then Add to Home Screen, in the game.
+            </p>
           )}
         </>
       )}

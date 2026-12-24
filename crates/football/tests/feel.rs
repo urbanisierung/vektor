@@ -324,7 +324,10 @@ fn meetings_are_true_to_five_centimetres() {
                 jumps += u32::from(
                     (p.vel - q.vel).length() > 1.0 && q.act != Act::Slide && q.act != Act::Dive,
                 );
-                let hands = matches!(p.act, Act::Dive | Act::Catch | Act::ThrowIn | Act::Throw);
+                let hands = matches!(
+                    p.act,
+                    Act::Dive | Act::Catch | Act::Punch | Act::ThrowIn | Act::Throw
+                );
                 // The contact happens in this step, and the picture showed `before`.
                 if p.meet.part == Part::None || p.since != p.meet.tick || hands {
                     continue;

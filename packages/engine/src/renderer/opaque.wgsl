@@ -124,7 +124,12 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   let nv = max(dot(glint, v), 1e-3);
   let coat = material.clearcoat;
   let coated = coat > 0.0;
-  let open = (1.0 - textureLoad(occlusion_map, vec2u(in.clip.xy), 0).r) * s.occlusion;
+  var open = (1.0 - textureLoad(occlusion_map, vec2u(in.clip.xy), 0).r) * s.occlusion;
+  var touched = 1.0;
+  if floods.on != 0u {
+    touched = contact(in.world, geo);
+    open *= touched;
+  }
   let diffuse = s.base * (1.0 - s.metallic);
   let terms = env_terms(s.roughness, nv);
   let energy = compensation(s.f0, terms);
@@ -138,6 +143,10 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   }
   let ambient = environment_irradiance(in.world, n);
   var around = environment_radiance(in.world, r, s.roughness);
+  if floods.on != 0u && in.world.y < 0.3 && geo.y > 0.9 {
+    // Low over the pitch one sees stands, not the bright rim of the sky.
+    around *= mix(0.12, 1.0, smoothstep(0.1, 0.5, r.y));
+  }
   if !coated {
     around = reflected.rgb + around * (1.0 - reflected.a);
   }
@@ -183,11 +192,11 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   }
 
   if day.sun_on > 0.0 {
-    color += sunlight(s, glint, geo, v, r, coat_r, in.world, diffuse, energy);
+    color += sunlight(s, glint, geo, v, r, coat_r, in.world, diffuse, energy) * mix(1.0, touched, 0.6);
   }
 
   for (var i = 0u; i < floods.count; i++) {
-    color += floodlight(i, s, glint, geo, v, r, coat_r, in.world, diffuse, energy);
+    color += floodlight(i, s, glint, geo, v, r, coat_r, in.world, diffuse, energy) * mix(1.0, touched, 0.6);
   }
 
   let list = lights_near(in.world);

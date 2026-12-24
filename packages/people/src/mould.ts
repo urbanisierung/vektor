@@ -101,6 +101,9 @@ export class Mould {
   private readonly weights: number[] = [];
   private readonly indices: number[] = [];
 
+  /** Added to u of all that follows: tells a shader which part of a body it paints. */
+  shift = 0;
+
   constructor(private readonly metres = 1) {}
 
   get empty(): boolean {
@@ -121,7 +124,7 @@ export class Mould {
     t: number,
     pull: readonly number[],
   ): number {
-    this.vertices.push(x, y, z, nx, ny, nz, s / this.metres, t / this.metres);
+    this.vertices.push(x, y, z, nx, ny, nz, s / this.metres + this.shift, t / this.metres);
     for (let k = 0; k < 4; k++) {
       this.joints.push(pull[k]!);
       this.weights.push(pull[k + 4]!);
@@ -320,7 +323,7 @@ export class Mould {
   /** A solid made elsewhere, stuck to one bone. */
   add(mesh: MeshData, bone: number): void {
     const from = this.vertices.length / 8;
-    for (const x of mesh.vertices) this.vertices.push(x);
+    mesh.vertices.forEach((x, i) => this.vertices.push(i % 8 === 6 ? x + this.shift : x));
     for (let i = 0; i < mesh.vertices.length / 8; i++) {
       this.joints.push(bone, 0, 0, 0);
       this.weights.push(255, 0, 0, 0);

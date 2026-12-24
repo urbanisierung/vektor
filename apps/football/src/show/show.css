@@ -103,7 +103,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(40vh, 26vw);
+  width: min(46vh, 30vw);
   translate: calc(-50% - min(30vh, 21vw)) -50%;
 }
 .wipe-crests b + b {
@@ -112,7 +112,7 @@
 .wipe-crests svg {
   display: block;
   width: 100%;
-  font-family: system-ui, sans-serif;
+  height: auto;
 }
 .wipe-fade {
   position: absolute;

@@ -1,4 +1,5 @@
 /** Glass close to the eye with weather on it, and blades turning too fast to see. See `PaneDesc`. */
+import { KEEP_DEPTH } from "../gpu/depth";
 import {
   type EngineContext,
   type Feature,
@@ -123,7 +124,7 @@ export function createPanes(ctx: EngineContext, stats: Stats) {
       desc = {
         label: "panes",
         colorAttachments: [{ view: views.hdr, loadOp: "load", storeOp: "store" }],
-        depthStencilAttachment: { view: views.depth, depthReadOnly: true },
+        depthStencilAttachment: { view: views.depth, ...KEEP_DEPTH },
       };
       group = undefined;
     },

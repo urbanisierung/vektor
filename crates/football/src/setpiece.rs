@@ -1,7 +1,7 @@
 //! Dead balls: where all twenty-two go, the run-up, and who plays it where. Also what they do while nothing is played.
 
 use crate::body::{Act, Make, Meet, Part, Player, Want, timing};
-use crate::maths::yaw_of;
+use crate::maths::{along, yaw_of};
 use crate::pitch::{BOX_DEPTH, CIRCLE, GOAL_HALF, HALF_LENGTH, HALF_WIDTH, SPOT, in_box};
 use crate::rules::Phase;
 use crate::team::{FORMATIONS, Setup, plan, skill};
@@ -391,9 +391,17 @@ pub fn want(world: &World, me: usize) -> Want {
             if !world.set.running {
                 return walk(stand(world));
             }
+            let to = flat(world.spot - p.pos);
             Want {
-                go: flat(world.spot - p.pos).normalize_or_zero(),
-                face: flat(world.spot - p.pos),
+                go: if to.length() < 0.5 {
+                    Vec3::ZERO
+                } else {
+                    to.normalize_or_zero()
+                },
+                face: world
+                    .set
+                    .make
+                    .map_or(to, |make| flat(aim(make) - world.spot)),
                 ..Want::default()
             }
         }
@@ -485,6 +493,9 @@ pub fn run(world: &mut World, setup: &Setup) {
     if skip && since >= 2 {
         world.go_on = false;
         gather(world);
+        if world.set.make.is_none() {
+            world.set.make = Some(choose(world, setup));
+        }
         world.set.running = true;
     }
     let taker = usize::from(world.set.taker);
@@ -510,6 +521,9 @@ pub fn run(world: &mut World, setup: &Setup) {
         if since >= PATIENCE && !ready(world) {
             gather(world);
         }
+        if world.set.make.is_none() {
+            world.set.make = Some(choose(world, setup));
+        }
         world.set.running = true;
         if matches!(
             world.phase,
@@ -519,16 +533,31 @@ pub fn run(world: &mut World, setup: &Setup) {
         }
     }
     let p = &world.players[taker];
+    // Turned to where it goes first.
+    let way = world
+        .set
+        .make
+        .map_or(Vec3::ZERO, |make| flat(aim(make) - world.spot));
+    let turned = along(p.yaw).dot(way.normalize_or_zero()) > 0.8 || way == Vec3::ZERO;
     let reach = if world.phase == Phase::ThrowIn {
         0.8
     } else {
         1.15
     };
-    if flat(world.spot - p.pos).length() < reach && since >= LOOSE {
+    if flat(world.spot - p.pos).length() < reach && since >= LOOSE && turned {
         take(world, setup);
     } else if since >= PATIENCE + 420 {
         gather(world);
         take(world, setup);
+    }
+}
+
+/// Where it is meant to go.
+fn aim(make: Make) -> Vec3 {
+    match make {
+        Make::Pass { to, .. } | Make::Drive { to, .. } | Make::Cross { to, .. } => to,
+        Make::Shoot { at, .. } | Make::Chip { at } => at,
+        _ => Vec3::ZERO,
     }
 }
 
@@ -538,11 +567,7 @@ fn take(world: &mut World, setup: &Setup) {
     let taker = usize::from(world.set.taker);
     let phase = world.phase;
     let spot = world.spot;
-    let to = match make {
-        Make::Pass { to, .. } | Make::Drive { to, .. } | Make::Cross { to, .. } => to,
-        Make::Shoot { at, .. } | Make::Chip { at } => at,
-        _ => Vec3::ZERO,
-    };
+    let to = aim(make);
     let way = flat(to - spot).try_normalize().unwrap_or(Vec3::X);
     let p = &mut world.players[taker];
     p.begin(Act::Move, Meet::default());

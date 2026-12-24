@@ -1,5 +1,5 @@
 /** Which match the page shows. A stadium is built once per page: another fixture loads the page again, `openFixture`. */
-import type { Side } from "@vektor/football-wasm";
+import { Grass, type Side } from "@vektor/football-wasm";
 import { kitsFor } from "./clubs/kits";
 import { type Club, clubOf, type Kit } from "./clubs/list";
 
@@ -32,6 +32,10 @@ export const apart = (a: string, b: string): number => {
   const q = rgb(b);
   return Math.hypot(...rgb(a).map((v, i) => v - q[i]!));
 };
+
+/** What the sky has done to the pitch: a wet ball skids, a snowy one stops. */
+export const grassOf = (sky: Sky): number =>
+  sky === "rain" ? Grass.wet : sky === "snow" ? Grass.snow : Grass.dry;
 
 /** From the page's query: `?home=spree&away=farol&hour=21&sky=rain&minutes=4&skill=1&pads=home,none`. */
 export function fixtureOf(params: URLSearchParams): Fixture {

@@ -1,5 +1,7 @@
 /** The television wipe before and after a replay: slabs in the clubs' colours that cross the picture. */
-import type { Club, Kit, Pattern } from "../clubs/list";
+import { crestOf } from "../clubs/crests";
+import { toSvg } from "../clubs/drawing";
+import type { Club } from "../clubs/list";
 import "./show.css";
 
 export const WIPE_SECONDS = 0.7;
@@ -62,34 +64,8 @@ export function createSweep(): Sweep {
   };
 }
 
-const PATTERNS: Record<Pattern, (c: string) => string> = {
-  plain: () => "",
-  stripes: (c) => `<path fill="${c}" d="M22 0h14v120H22zM64 0h14v120H64zM43 0h14v120H43z"/>`,
-  hoops: (c) => `<path fill="${c}" d="M0 20h100v14H0zM0 48h100v14H0zM0 76h100v14H0z"/>`,
-  halves: (c) => `<path fill="${c}" d="M50 0h50v120H50z"/>`,
-  sash: (c) => `<path fill="${c}" d="M72 0h34L28 120H-6z"/>`,
-  sleeves: (c) => `<path fill="${c}" d="M0 0h24v120H0zM76 0h24v120H76z"/>`,
-  pinstripes: (c) =>
-    `<path stroke="${c}" stroke-width="3" d="M18 0v120M34 0v120M50 0v120M66 0v120M82 0v120"/>`,
-};
-const SHIELD = "M6 8Q50 -2 94 8V62Q94 98 50 116Q6 98 6 62Z";
-
-/** A plain shield of the club, as SVG. */
-export function crest(club: Club): string {
-  const kit: Kit = club.home;
-  const id = `crest-${club.id}`;
-  return (
-    `<svg viewBox="-4 -4 108 128" xmlns="http://www.w3.org/2000/svg">` +
-    `<clipPath id="${id}"><path d="${SHIELD}"/></clipPath>` +
-    `<path d="${SHIELD}" fill="none" stroke="#07100c" stroke-width="8"/>` +
-    `<g clip-path="url(#${id})"><path fill="${kit.shirt}" d="M0 0h100v120H0z"/>` +
-    PATTERNS[kit.pattern](kit.second) +
-    `<path fill="#07100c" d="M0 44h100v34H0z"/></g>` +
-    `<path d="${SHIELD}" fill="none" stroke="#f1eee6" stroke-width="3.5"/>` +
-    `<text x="50" y="71" text-anchor="middle" font-size="30" font-weight="800" letter-spacing="1" fill="#f1eee6">${club.code}</text>` +
-    `</svg>`
-  );
-}
+/** The club's crest as SVG. */
+export const crest = (club: Club): string => toSvg(crestOf(club));
 
 const channel = (hex: string, i: number): number => Number.parseInt(hex.slice(i, i + 2), 16);
 const alike = (a: string, b: string): boolean =>

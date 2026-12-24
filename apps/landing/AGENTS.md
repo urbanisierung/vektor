@@ -13,6 +13,8 @@ needs to `dist/`, the game included.
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
   one `Play hub`); without script they are links. Facts in the copy come from the games' code: check
   them when rules or controls change.
+- **Phones and tablets** (`HANDHELD` in `lib/phone.ts`) open the game's own page instead of the iframe. `scripts/game.mjs`
+  gives each `play/` folder a manifest, Apple's tags and icons from `src/icons/` (made once from the stills with sharp).
 - **Solo** passes `?offline`, so a static host never sees a connection attempt. **Online** is offered
   once `/ws/info` answers on the same host, or at once when there is a `PUBLIC_GAME_SERVER`
   (`wss://host/ws`, read at build time). That server must list the page's origin in
