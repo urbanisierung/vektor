@@ -68,10 +68,10 @@ impl Brush {
         }
         self.rows = (self.rows.0.min(first), self.rows.1.max(end));
         let slope = (b.0 - a.0) / (b.1 - a.1);
-        for row in first..end {
+        for (row, turns) in self.turns.iter_mut().enumerate().take(end).skip(first) {
             let column = line_at(a.0 + ((row as f32 + 0.5) * CELL - a.1) * slope);
             if column < CELLS {
-                self.turns[row][column / 64] ^= 1 << (column % 64);
+                turns[column / 64] ^= 1 << (column % 64);
             }
         }
     }

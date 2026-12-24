@@ -74,7 +74,7 @@ const SHOTS: Readonly<Record<Beat, Shot>> = {
   /** From behind those who got out, over their heads. */
   dusk: {
     eye: [366, 70.4, -98.5],
-    at: [0, 148, 0],
+    at: [0, 128, 0],
     fov: 0.75,
     to: { eye: [364, 71.2, -98] },
     long: 20,
