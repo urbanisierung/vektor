@@ -96,6 +96,8 @@ pub struct Player {
     /// Yellow cards; `gone`: sent off or never there.
     pub booked: u8,
     pub gone: bool,
+    /// Walks off to be replaced; the shirt changes at the touch line.
+    pub leaves: bool,
     /// Runs flat out.
     pub sprints: bool,
 }

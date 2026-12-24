@@ -3,13 +3,15 @@ import { type Controls, type Layout, packControls, type Sim } from "@vektor/shel
 
 /** 0..11 the home team, its keeper first, then the away team. */
 export const PLAYERS = 22;
+/** The players, then the referee (22) and the assistants on the touch lines at -z (23) and +z (24): laid out like players. */
+export const PEOPLE = 25;
 export const PLAYER_FLOATS = 16;
 export const PLAYER_WORDS = 6;
 /** `Host` in crates/football/src/draw.rs. */
 export const LAYOUT: Layout = {
-  abi: 601,
-  floats: 20 + PLAYERS * PLAYER_FLOATS,
-  words: 32 + PLAYERS * PLAYER_WORDS,
+  abi: 602,
+  floats: 20 + PEOPLE * PLAYER_FLOATS,
+  words: 40 + PEOPLE * PLAYER_WORDS,
 };
 
 /** Offsets into the floats, the same as in `at` of draw.rs. Metres, radians, seconds. */
@@ -19,13 +21,13 @@ export const Match = {
   vel: 3,
   rot: 6,
   spin: 10,
-  /** Seconds as the display shows them: 2700 a half, however long it lasts. */
+  /** Seconds as the display shows them: 2700 a half, 900 in extra time, however long it lasts; runs on in added time (45 + 2). */
   clock: 13,
   /** Where the restart is taken. */
   spot: 14,
   /** Per pad: how long its button is held, 0..1. */
   power: 17,
-  /** `PLAYERS` of `PLAYER_FLOATS`, see `Body`. */
+  /** `PEOPLE` of `PLAYER_FLOATS`, see `Body`. */
   players: 20,
 } as const;
 /** Offsets into one player's floats, the same as in `body` of draw.rs. */
@@ -53,7 +55,7 @@ export const Now = {
   since: 1,
   /** Home, away. */
   score: 2,
-  /** 0 or 1. In the first half the home team attacks +x. */
+  /** 0 or 1, 2 and 3 in extra time. In even halves the home team attacks +x. */
   half: 4,
   /** Team that takes the restart. */
   taking: 5,
@@ -63,10 +65,18 @@ export const Now = {
   scorer: 8,
   /** Per pad: whom it leads, or `NONE`. */
   leads: 9,
-  /** Per team 8, see `Count`. */
+  /** Minutes added to this half, 0 until they are shown. */
+  added: 11,
+  /** Shootout, per team: kicks taken | bit 8 + k set when kick k went in. */
+  kicks: 12,
+  /** After the match: 0 home, 1 away, `NONE` for a draw. */
+  winner: 14,
+  /** Why the ball is dead, see `Why`. */
+  why: 15,
+  /** Per team `COUNTS`, see `Count`. */
   counts: 16,
-  /** `PLAYERS` of `PLAYER_WORDS`, see `About`. */
-  players: 32,
+  /** `PEOPLE` of `PLAYER_WORDS`, see `About`. */
+  players: 40,
 } as const;
 /** Offsets into one player's words, the same as in `about` of draw.rs. */
 export const About = {
@@ -80,9 +90,30 @@ export const About = {
   /** See `Flag`. */
   flags: 4,
 } as const;
-/** Bits of `About.flags`. `gone`: not on the pitch. */
-export const Flag = { gone: 1, booked: 2, sprints: 4 } as const;
+/** Bits of `About.flags`. `gone`: not on the pitch. `leaves`: walks off to be replaced, `shirt` changes at the touch line. `keeper`: in goal now. */
+export const Flag = { gone: 1, booked: 2, sprints: 4, leaves: 8, keeper: 16 } as const;
 export const NONE = 255;
+
+export const Why = { nothing: 0, foul: 1, offside: 2, backPass: 3 } as const;
+/** `About.variant` of `Act.signal`: what officials show. */
+export const Sign = {
+  whistle: 0,
+  /** Arm towards the end that the team attacks; straight up. */
+  direct: 1,
+  indirect: 2,
+  penalty: 3,
+  advantage: 4,
+  yellow: 5,
+  red: 6,
+  /** Assistants with the flag: straight up; along the line; to the corner. */
+  offside: 7,
+  throw: 8,
+  corner: 9,
+  /** To the centre: goal, or the end of a half. */
+  centre: 10,
+} as const;
+/** What follows when the scores are level: `ends` of `options`. */
+export const Ends = { draw: 0, extra: 1, shootout: 2, onlyShootout: 3 } as const;
 
 export const Phase = {
   kickOff: 0,
@@ -142,6 +173,12 @@ export const Count = {
   tackles: 5,
   corners: 6,
   fouls: 7,
+  offsides: 8,
+  yellows: 9,
+  reds: 10,
+  saves: 11,
+  /** How many counters a team has. */
+  all: 12,
 } as const;
 
 /** Bits of `Controls.buttons`: crates/football/src/pad.rs says what they do without the ball. */
@@ -172,6 +209,17 @@ export const CueKind = {
   tackle: 7,
   /** `seat`: the team that takes the restart. (`Phase`) */
   phase: 8,
+  /** `seat`: the team that has the ball next. (1 short, 2 double, 3 long: the end) */
+  whistle: 9,
+  /** `seat`: who did it. (how bad, 0..1) */
+  foul: 10,
+  /** (1 yellow, 2 red, 3 the second yellow) */
+  card: 11,
+  offside: 12,
+  /** `seat`: who was fouled. */
+  advantage: 13,
+  /** `seat`: the place in the eleven. (index in the squad of who comes) */
+  substitute: 14,
 } as const;
 
 /** Players of a squad, floats per player and per team. See crates/football/src/team.rs. */
@@ -219,9 +267,32 @@ export const TEAM_FLOATS = PLAN_FLOATS + SQUAD * SKILLS.length;
 
 export type Side = "none" | "home" | "away";
 const SIDES: readonly Side[] = ["none", "home", "away"];
-/** For `sim.solo(0, skill, options(...))`. Minutes a half in real time; which team each pad leads. */
-export const options = (minutes: number, skill: number, pad1: Side, pad2: Side = "none"): number =>
-  minutes | (skill << 6) | (SIDES.indexOf(pad1) << 8) | (SIDES.indexOf(pad2) << 10);
+/** For `sim.solo(0, skill, options(...))`. Minutes a half in real time; which team each pad leads; `ends`: see `Ends`; `drill`: 0 a match, else see `Drill`.
+ * Bits 0..16 are taken, further ones belong to `match` (weather, help). */
+export const options = (
+  minutes: number,
+  skill: number,
+  pad1: Side,
+  pad2: Side = "none",
+  ends = 0,
+  drill = 0,
+): number =>
+  minutes |
+  (skill << 6) |
+  (SIDES.indexOf(pad1) << 8) |
+  (SIDES.indexOf(pad2) << 10) |
+  (ends << 12) |
+  (drill << 14);
+/** Training. A success counts as a goal of the home team. */
+export const Drill = {
+  none: 0,
+  passing: 1,
+  shooting: 2,
+  crossing: 3,
+  defending: 4,
+  freeKicks: 5,
+  penalties: 6,
+} as const;
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -236,7 +307,14 @@ export interface Board {
   second(controls: Readonly<Controls>): void;
   /** Which team a pad (0 or 1) leads from now on. */
   seat(pad: number, side: Side): void;
+  /** At the next dead ball `shirt` of the squad comes for the one at `place` (0..11) of the eleven; five in a match. */
+  substitute(team: number, place: number, shirt: number): void;
+  /** Changes one share of the plan during the match, 0..1; `formation`: its index. */
+  plan(team: number, what: keyof TeamPlan, value: number): void;
+  /** Ends a celebration or a pause, takes a restart at once. */
+  goOn(): void;
 }
+const PLAN: readonly (keyof TeamPlan)[] = ["formation", "pressing", "width", "direct", "line"];
 export function openBoard(sim: Sim): Board {
   const x = sim.exports as unknown as Exports;
   const inbox = new Float32Array(x.memory.buffer, x.teams(), 2 * TEAM_FLOATS);
@@ -260,5 +338,9 @@ export function openBoard(sim: Sim): Board {
       x.command(0, packed[0]!, packed[1]!);
     },
     seat: (pad, side) => x.command(1, pad, SIDES.indexOf(side)),
+    substitute: (team, place, shirt) => x.command(2, team * 11 + place, shirt),
+    plan: (team, what, value) =>
+      x.command(3, team | (PLAN.indexOf(what) << 8), Math.round(value * 1000)),
+    goOn: () => x.command(4, 0, 0),
   };
 }
