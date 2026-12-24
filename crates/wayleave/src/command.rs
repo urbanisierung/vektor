@@ -20,8 +20,10 @@ pub enum Fault {
     Locked = 10,
     /// Dearer than the council lets pass.
     Council = 11,
+    /// Two roads would meet in too small an angle, or a bend is too tight to drive.
+    Sharp = 12,
     /// No bank lends more.
-    Credit = 12,
+    Credit = 13,
 }
 
 /// The first word is the number in brackets, the others follow in order; places are `f32` bits.
@@ -43,6 +45,26 @@ pub enum Command {
     Tax { zone: Zone, percent: f32 },
     /// [6] 0 stands, 1 to 3.
     Speed(u8),
+    /// [7] Takes back the last deed.
+    Undo,
+    /// [8] kind of road, wishes (`ways::wish`), one corner, the other, turn in radians, size of a block along it and across.
+    Grid {
+        kind: u8,
+        wish: u8,
+        from: V2,
+        to: V2,
+        turn: f32,
+        size: V2,
+    },
+    /// [9] kind of road, a place on the road that becomes it.
+    Upgrade { kind: u8, at: V2 },
+    /// [17] kind of road, wishes (`ways::wish`), then start, middle, end, and for more curves middle and end again; with the wish `HAND` the
+    /// places that a hand went through.
+    Path { kind: u8, wish: u8, places: Vec<V2> },
+    /// [18] a place where roads meet, radius: makes a roundabout of it.
+    Circle { at: V2, radius: f32 },
+    /// [19] a place where roads meet, `junctions::Rule`: who goes first there.
+    Priority { at: V2, rule: u8 },
     /// [15] question, answer: both from 0.
     Answer { question: u8, answer: u8 },
     /// [16] scenario, 0 for free play; then for free play the map, and 1 for a city without money worries. Everything there was is gone.
@@ -64,7 +86,7 @@ pub enum Command {
     Loan { size: u8 },
     /// [12] 1, then the place among the loans that run: paid back at once.
     Repay { loan: u8 },
-    /// [17] 0: no fires, storms, heat waves and floods but those of a scenario.
+    /// [20] 0: no fires, storms, heat waves and floods but those of a scenario.
     Trouble(bool),
 }
 
@@ -128,7 +150,37 @@ impl Command {
                 1 => Self::Repay { loan: n(2)? },
                 _ => return None,
             },
-            17 => Self::Trouble(n(1)? > 0),
+            20 => Self::Trouble(n(1)? > 0),
+            7 => Self::Undo,
+            8 => Self::Grid {
+                kind: n(1)?,
+                wish: n(2)?,
+                from: p(3)?,
+                to: p(5)?,
+                turn: f(7)?.clamp(-7.0, 7.0),
+                size: p(8)?,
+            },
+            9 => Self::Upgrade {
+                kind: n(1)?,
+                at: p(2)?,
+            },
+            17 => Self::Path {
+                kind: n(1)?,
+                wish: n(2)?,
+                places: (3..words.len().saturating_sub(1).min(3 + 2 * 256))
+                    .step_by(2)
+                    .map(p)
+                    .collect::<Option<Vec<_>>>()
+                    .filter(|p| p.len() > 1)?,
+            },
+            18 => Self::Circle {
+                at: p(1)?,
+                radius: f(3)?.clamp(10.0, 60.0),
+            },
+            19 => Self::Priority {
+                at: p(1)?,
+                rule: n(3)?,
+            },
             13 => Self::Line(Wanted {
                 line: (words.get(1)?.checked_sub(1)).map(|n| n as usize),
                 kind: n(2)?,

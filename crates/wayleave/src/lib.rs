@@ -10,6 +10,7 @@ pub mod economy;
 pub mod fields;
 pub mod growth;
 pub mod index;
+pub mod junctions;
 pub mod land;
 pub mod lots;
 pub mod maps;
@@ -25,6 +26,8 @@ pub mod services;
 pub mod traffic;
 pub mod transit;
 pub mod trouble;
+pub mod undo;
+pub mod ways;
 
 pub use city::City;
 pub use command::{Command, Fault, How};

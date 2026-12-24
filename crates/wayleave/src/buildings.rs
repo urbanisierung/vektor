@@ -302,6 +302,20 @@ impl Buildings {
         self.index.add(free as u32, low, high);
         free as u32
     }
+    /// Into this place of the list if it is free, else anywhere.
+    pub fn put(&mut self, id: u32, b: Building) -> u32 {
+        let at = id as usize;
+        if self.list.get(at).is_some_and(Option::is_some) {
+            return self.add(b);
+        }
+        if self.list.len() <= at {
+            self.list.resize(at + 1, None);
+        }
+        let (low, high) = b.bounds();
+        self.list[at] = Some(b);
+        self.index.add(id, low, high);
+        id
+    }
     pub fn remove(&mut self, id: u32) -> Option<Building> {
         let gone = self.list.get_mut(id as usize)?.take()?;
         let (low, high) = gone.bounds();

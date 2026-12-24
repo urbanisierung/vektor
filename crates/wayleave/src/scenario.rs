@@ -458,7 +458,14 @@ impl Story {
     /// Whether the player has this at all.
     pub fn has(&self, command: &Command) -> Result<(), Fault> {
         let lock = match command {
-            Command::Road { kind, .. } => Lock::Road(*kind),
+            Command::Road { kind, .. }
+            | Command::Path { kind, .. }
+            | Command::Grid { kind, .. }
+            | Command::Upgrade { kind, .. } => Lock::Road(
+                crate::roads::KINDS
+                    .get(*kind as usize)
+                    .map_or(0, |k| k.lock),
+            ),
             Command::Zone { zone, .. } if *zone != Zone::None => Lock::Zone(*zone),
             Command::Place { item, .. } => Lock::Item(*item),
             Command::Tax { .. } => Lock::Taxes,

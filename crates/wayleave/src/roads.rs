@@ -1,9 +1,9 @@
 //! The roads: places where they meet or end, and the curves between them. Power and water run along them.
-use crate::command::Fault;
+use crate::chunk_of;
 use crate::index::Index;
+use crate::junctions::Rule;
 use crate::land::Land;
 use crate::maths::{V2, v2};
-use crate::{PLAY, chunk_of};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -14,22 +14,39 @@ pub struct Kind {
     /// Coins a metre, and a month for each kilometre.
     pub cost: f32,
     pub upkeep: f32,
-    /// Vehicles a day before it slows down, metres a second.
+    /// Vehicles a day before it slows down, metres a second. 0 where no car may go.
     pub capacity: f32,
     pub speed: f32,
+    /// Metres up for one along, at most.
+    pub steep: f32,
     /// Houses may stand at it.
     pub frontage: bool,
+    /// Cars go only from its start to its end.
+    pub one_way: bool,
+    /// It passes over other roads and meets them only where one of the two ends.
+    pub apart: bool,
+    /// Tracks: they meet only tracks.
+    pub rail: bool,
+    /// Its bit in the locks of a scenario.
+    pub lock: u8,
 }
-pub const KINDS: [Kind; 3] = [
-    Kind {
-        name: "street",
-        width: 9.0,
-        cost: 12.0,
-        upkeep: 40.0,
-        capacity: 9000.0,
-        speed: 11.0,
-        frontage: true,
-    },
+const STREET: Kind = Kind {
+    name: "street",
+    width: 9.0,
+    cost: 12.0,
+    upkeep: 40.0,
+    capacity: 9000.0,
+    speed: 11.0,
+    steep: 0.12,
+    frontage: true,
+    one_way: false,
+    apart: false,
+    rail: false,
+    lock: 0,
+};
+/// The numbers of saves and of the page: add at the end.
+pub const KINDS: [Kind; 11] = [
+    STREET,
     Kind {
         name: "avenue",
         width: 17.0,
@@ -37,7 +54,9 @@ pub const KINDS: [Kind; 3] = [
         upkeep: 110.0,
         capacity: 26000.0,
         speed: 14.0,
-        frontage: true,
+        steep: 0.1,
+        lock: 1,
+        ..STREET
     },
     Kind {
         name: "highway",
@@ -46,34 +65,196 @@ pub const KINDS: [Kind; 3] = [
         upkeep: 160.0,
         capacity: 60000.0,
         speed: 27.0,
+        steep: 0.07,
         frontage: false,
+        apart: true,
+        lock: 2,
+        ..STREET
+    },
+    Kind {
+        name: "lane",
+        width: 6.0,
+        cost: 7.0,
+        upkeep: 18.0,
+        capacity: 3000.0,
+        speed: 8.0,
+        steep: 0.16,
+        lock: 3,
+        ..STREET
+    },
+    Kind {
+        name: "tree-lined street",
+        width: 12.0,
+        cost: 18.0,
+        upkeep: 58.0,
+        lock: 4,
+        ..STREET
+    },
+    Kind {
+        name: "tram boulevard",
+        width: 24.0,
+        cost: 52.0,
+        upkeep: 190.0,
+        capacity: 24000.0,
+        speed: 14.0,
+        steep: 0.07,
+        lock: 5,
+        ..STREET
+    },
+    Kind {
+        name: "one-way street",
+        width: 7.0,
+        cost: 10.0,
+        upkeep: 32.0,
+        capacity: 10000.0,
+        one_way: true,
+        lock: 6,
+        ..STREET
+    },
+    Kind {
+        name: "path",
+        width: 4.0,
+        cost: 3.0,
+        upkeep: 6.0,
+        capacity: 0.0,
+        speed: 0.0,
+        steep: 0.18,
+        frontage: false,
+        lock: 3,
+        ..STREET
+    },
+    Kind {
+        name: "railway",
+        width: 9.0,
+        cost: 45.0,
+        upkeep: 120.0,
+        capacity: 0.0,
+        speed: 0.0,
+        steep: 0.04,
+        frontage: false,
+        apart: true,
+        rail: true,
+        lock: 7,
+        ..STREET
+    },
+    Kind {
+        name: "tram street",
+        width: 11.0,
+        cost: 26.0,
+        upkeep: 85.0,
+        capacity: 8000.0,
+        steep: 0.08,
+        lock: 5,
+        ..STREET
+    },
+    Kind {
+        name: "ramp",
+        width: 7.0,
+        cost: 24.0,
+        upkeep: 60.0,
+        capacity: 16000.0,
+        speed: 17.0,
+        steep: 0.08,
+        frontage: false,
+        one_way: true,
+        lock: 2,
+        ..STREET
     },
 ];
+pub const HIGHWAY: u8 = 2;
+pub const ONE_WAY: u8 = 6;
+pub const RAMP: u8 = 10;
 /// Between the kerb and the first plot.
 pub const PAVEMENT: f32 = 3.0;
-/// How near a new end takes over a place that is there, and a road.
-const SNAP: f32 = 14.0;
-const SHORTEST: f32 = 16.0;
-const STEEPEST: f32 = 0.14;
+/// The shortest road that is built, and the shortest piece between two places where roads meet.
+pub const SHORTEST: f32 = 16.0;
+pub const STUB: f32 = 8.0;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// How a piece of road lies.
+pub mod form {
+    /// On the land.
+    pub const GROUND: u8 = 0;
+    pub const BRIDGE: u8 = 1;
+    pub const TUNNEL: u8 = 2;
+}
+/// What carries a bridge.
+pub mod style {
+    pub const BEAM: u8 = 0;
+    pub const ARCH: u8 = 1;
+    pub const CABLE: u8 = 2;
+    /// What carries a bridge of this length.
+    pub fn of(length: f32) -> u8 {
+        match length {
+            l if l < 70.0 => BEAM,
+            l if l < 190.0 => ARCH,
+            _ => CABLE,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Node {
     pub at: V2,
+    pub y: f32,
     /// The world beyond the map.
     pub outside: bool,
+    /// Who goes first here, when the player has said so.
+    pub rule: Rule,
 }
 /// A quadratic curve from node `a` to node `b`.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Segment {
     pub a: u32,
     pub b: u32,
     pub curve: [V2; 3],
+    /// Heights that belong to `curve`. On the ground only the first and the last are right: the land says the rest.
+    pub y: [f32; 3],
     pub kind: u8,
+    /// See `form` and, for bridges, `style`.
+    pub form: u8,
+    pub style: u8,
+    /// Part of a roundabout: who drives here goes first.
+    pub ring: bool,
     pub length: f32,
     /// There is a way from here to the outside.
     pub connected: bool,
     /// Share of the capacity that is used.
     pub load: f32,
+}
+impl Segment {
+    pub fn what(&self) -> &'static Kind {
+        &KINDS[self.kind as usize]
+    }
+    pub fn half(&self) -> f32 {
+        self.what().width / 2.0
+    }
+    pub fn ground(&self) -> bool {
+        self.form == form::GROUND
+    }
+    /// How high it lies at `t` of its curve.
+    pub fn height(&self, land: &Land, t: f32) -> f32 {
+        if self.ground() {
+            let p = at(&self.curve, t);
+            land.height(p.x, p.z)
+        } else {
+            let [a, b, c] = self.y;
+            (a + (b - a) * t) * (1.0 - t) + (b + (c - b) * t) * t
+        }
+    }
+    /// Away from the node, along the road.
+    pub fn from(&self, node: u32) -> V2 {
+        let [a, m, b] = self.curve;
+        if node == self.a {
+            (m - a).unit()
+        } else {
+            (m - b).unit()
+        }
+    }
+    /// Coins a month.
+    pub fn upkeep(&self) -> f32 {
+        let dear = [1.0, 4.0, 5.0][self.form as usize];
+        self.what().upkeep * dear * self.length / 1000.0
+    }
 }
 pub fn at(c: &[V2; 3], t: f32) -> V2 {
     c[0].lerp(c[1], t).lerp(c[1].lerp(c[2], t), t)
@@ -81,7 +262,7 @@ pub fn at(c: &[V2; 3], t: f32) -> V2 {
 pub fn way(c: &[V2; 3], t: f32) -> V2 {
     (c[1] - c[0]).lerp(c[2] - c[1], t).unit()
 }
-fn cut(c: &[V2; 3], t: f32) -> ([V2; 3], [V2; 3]) {
+pub fn cut(c: &[V2; 3], t: f32) -> ([V2; 3], [V2; 3]) {
     let (p, q) = (c[0].lerp(c[1], t), c[1].lerp(c[2], t));
     let m = p.lerp(q, t);
     ([c[0], p, m], [m, q, c[2]])
@@ -96,17 +277,76 @@ pub fn length(c: &[V2; 3]) -> f32 {
 }
 /// The nearest place on a curve: its t, and how far away.
 pub fn nearest(c: &[V2; 3], p: V2) -> (f32, f32) {
-    let points = line(c);
     let mut best = (0.0, f32::MAX);
-    for (i, w) in points.windows(2).enumerate() {
-        let d = w[1] - w[0];
-        let s = ((p - w[0]).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
-        let away = (p - w[0].lerp(w[1], s)).length();
+    let mut from = c[0];
+    for i in 0..PARTS {
+        let to = at(c, (i + 1) as f32 / PARTS as f32);
+        let d = to - from;
+        let s = ((p - from).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
+        let off = p - from.lerp(to, s);
+        let away = off.dot(off);
         if away < best.1 {
             best = ((i as f32 + s) / PARTS as f32, away);
         }
+        from = to;
     }
-    best
+    // The curve itself, not its chords.
+    let mut t = best.0;
+    let bend = (c[0] + c[2] - c[1] * 2.0) * 2.0;
+    for _ in 0..2 {
+        let off = at(c, t) - p;
+        let slope = (c[1] - c[0]).lerp(c[2] - c[1], t) * 2.0;
+        let turn = slope.dot(slope) + off.dot(bend);
+        if turn > 1e-3 {
+            t = (t - off.dot(slope) / turn).clamp(0.0, 1.0);
+        }
+    }
+    let away = (at(c, t) - p).length();
+    let chord = crate::maths::sqrt(best.1);
+    if away <= chord {
+        (t, away)
+    } else {
+        (best.0, chord)
+    }
+}
+/// Where two curves cross: t on the first, t on the second.
+pub fn meets(one: &[V2; 3], two: &[V2; 3]) -> Vec<(f32, f32)> {
+    let mut out: Vec<(f32, f32)> = Vec::new();
+    let ((la, ha), (lb, hb)) = (bounds(one, 0.1), bounds(two, 0.1));
+    if la.x > hb.x || lb.x > ha.x || la.z > hb.z || lb.z > ha.z {
+        return out;
+    }
+    let (a, b) = (line(one), line(two));
+    let along = |c: &[V2; 3], t: f32| (c[1] - c[0]).lerp(c[2] - c[1], t) * 2.0;
+    for i in 0..PARTS {
+        for j in 0..PARTS {
+            let (d, e, o) = (a[i + 1] - a[i], b[j + 1] - b[j], b[j] - a[i]);
+            let across = d.cross(e);
+            if across.abs() < 1e-6 {
+                continue;
+            }
+            let (s, t) = (o.cross(e) / across, o.cross(d) / across);
+            if !(-0.01..1.01).contains(&s) || !(-0.01..1.01).contains(&t) {
+                continue;
+            }
+            let (mut s, mut t) = ((i as f32 + s) / PARTS as f32, (j as f32 + t) / PARTS as f32);
+            for _ in 0..3 {
+                let (d, e, o) = (along(one, s), along(two, t), at(two, t) - at(one, s));
+                let across = d.cross(e);
+                if across.abs() > 1e-6 {
+                    s = (s + o.cross(e) / across).clamp(0.0, 1.0);
+                    t = (t + o.cross(d) / across).clamp(0.0, 1.0);
+                }
+            }
+            let p = at(one, s);
+            let new = (at(two, t) - p).length() < 0.5
+                && out.iter().all(|&(o, _)| (at(one, o) - p).length() > 1.0);
+            if new {
+                out.push((s, t));
+            }
+        }
+    }
+    out
 }
 pub fn bounds(c: &[V2; 3], margin: f32) -> (V2, V2) {
     let of = |f: fn(f32, f32) -> f32, k: fn(&V2) -> f32| c.iter().map(k).reduce(f).unwrap_or(0.0);
@@ -122,22 +362,23 @@ pub fn bounds(c: &[V2; 3], margin: f32) -> (V2, V2) {
     )
 }
 
-/// What a road would be, before anything is built.
-pub struct Plan {
-    pub curve: [V2; 3],
-    pub kind: u8,
-    pub cost: f32,
-    /// Along the new curve, where it meets which old one, and where along that.
-    crossings: Vec<(f32, u32, f32)>,
-}
-
 #[derive(Default, Serialize, Deserialize)]
 pub struct Roads {
     pub nodes: Vec<Option<Node>>,
     pub segments: Vec<Option<Segment>>,
     #[serde(skip)]
     pub index: Index,
+    /// Rises with every change, on this machine only.
+    #[serde(skip)]
     pub version: u32,
+    /// What was in the places that changed, the oldest first. `undo.rs` takes it after every deed.
+    #[serde(skip)]
+    pub before: Before,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Before {
+    pub nodes: Vec<(u32, Option<Node>)>,
+    pub segments: Vec<(u32, Option<Segment>)>,
 }
 impl Roads {
     /// After loading.
@@ -160,228 +401,195 @@ impl Roads {
         let found = self.index.near(low, high).into_iter();
         found.filter_map(|id| self.segments[id as usize].as_ref().map(|s| (id, s)))
     }
+    pub fn get(&self, id: u32) -> &Segment {
+        self.segments[id as usize].as_ref().expect("a road")
+    }
+    pub fn spot(&self, node: u32) -> &Node {
+        self.nodes[node as usize].as_ref().expect("a node")
+    }
     /// The road nearest to a place within `reach` of its middle.
     pub fn pick(&self, p: V2, reach: f32) -> Option<(u32, f32, f32)> {
+        self.pick_of(p, reach, |_| true)
+    }
+    /// The same among roads that houses can stand at.
+    pub fn front(&self, p: V2, reach: f32) -> Option<(u32, f32, f32)> {
+        self.pick_of(p, reach, |s| s.ground() && s.what().frontage)
+    }
+    pub fn pick_of(
+        &self,
+        p: V2,
+        reach: f32,
+        which: impl Fn(&Segment) -> bool,
+    ) -> Option<(u32, f32, f32)> {
         self.near(p - v2(reach, reach), p + v2(reach, reach))
+            .filter(|(_, s)| which(s))
             .map(|(id, s)| (id, nearest(&s.curve, p)))
             .filter(|(_, (_, away))| *away <= reach)
             .min_by(|a, b| a.1.1.total_cmp(&b.1.1))
             .map(|(id, (t, away))| (id, t, away))
     }
-    /// The end of a road, or the middle of one, that a new end would take over.
-    pub fn snap(&self, p: V2) -> V2 {
+    /// The node at a place, or a new one there. Tracks and roads never share one.
+    pub(crate) fn node(&mut self, p: V2, y: f32, rail: bool) -> u32 {
         let near = self
-            .nodes
-            .iter()
-            .flatten()
-            .map(|n| (n.at, (n.at - p).length()));
-        if let Some((at, _)) = near
-            .filter(|n| n.1 < SNAP)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-        {
-            return at;
+            .near(p - v2(2.0, 2.0), p + v2(2.0, 2.0))
+            .filter(|(_, s)| s.what().rail == rail)
+            .flat_map(|(_, s)| [(s.a, s.curve[0], s.y[0]), (s.b, s.curve[2], s.y[2])])
+            .find(|(_, at, high)| (*at - p).length() < 1.5 && (high - y).abs() < 3.0);
+        if let Some((id, _, _)) = near {
+            return id;
         }
-        match self.pick(p, SNAP) {
-            Some((id, t, _)) => at(&self.segments[id as usize].as_ref().unwrap().curve, t),
-            None => p,
-        }
-    }
-
-    pub fn plan(&self, land: &Land, kind: u8, curve: [V2; 3]) -> Result<Plan, Fault> {
-        let Some(what) = KINDS.get(kind as usize) else {
-            return Err(Fault::Unknown);
+        // Whose road has just been taken up to be cut.
+        let bare = |(id, n): (usize, &Option<Node>)| {
+            let n = n.as_ref()?;
+            ((n.at - p).length() < 1.5 && (n.y - y).abs() < 3.0).then_some(id as u32)
         };
-        let (from, to) = (self.snap(curve[0]), self.snap(curve[2]));
-        // The middle follows what the ends did.
-        let mid = curve[1] + (from - curve[0] + to - curve[2]) * 0.5;
-        let curve = [from, mid, to];
-        let long = length(&curve);
-        if long < SHORTEST {
-            return Err(Fault::Short);
+        let bare = self.nodes.iter().enumerate().find_map(bare);
+        if let Some(id) = bare.filter(|&id| self.arms(id).next().is_none()) {
+            return id;
         }
-        let points = line(&curve);
-        if points.iter().any(|p| p.x.abs() > PLAY || p.z.abs() > PLAY) {
-            return Err(Fault::Outside);
+        let free = self.nodes.iter().position(Option::is_none);
+        let id = free.unwrap_or(self.nodes.len());
+        if id == self.nodes.len() {
+            self.nodes.push(None);
         }
-        for w in points.windows(2) {
-            if land.wet(w[1].x, w[1].z) {
-                return Err(Fault::Water);
-            }
-            let rise = land.height(w[1].x, w[1].z) - land.height(w[0].x, w[0].z);
-            if rise.abs() > STEEPEST * (w[1] - w[0]).length().max(1.0) + 0.6 {
-                return Err(Fault::Steep);
-            }
-        }
-        let (low, high) = bounds(&curve, SNAP);
-        let mut crossings = Vec::new();
-        for (id, other) in self.near(low, high) {
-            let theirs = line(&other.curve);
-            let mut meets = Vec::new();
-            for (i, a) in points.windows(2).enumerate() {
-                for (j, b) in theirs.windows(2).enumerate() {
-                    let (d, e, o) = (a[1] - a[0], b[1] - b[0], b[0] - a[0]);
-                    let across = d.cross(e);
-                    if across.abs() < 1e-4 {
-                        continue;
-                    }
-                    let (s, t) = (o.cross(e) / across, o.cross(d) / across);
-                    if (0.0..1.0).contains(&s) && (0.0..1.0).contains(&t) {
-                        meets.push(((i as f32 + s) / PARTS as f32, (j as f32 + t) / PARTS as f32));
-                    }
-                }
-            }
-            // An end that touches a road without crossing it.
-            for (own, p) in [(0.0, from), (1.0, to)] {
-                let (t, away) = nearest(&other.curve, p);
-                if away < 0.5 {
-                    meets.retain(|m: &(f32, f32)| (at(&curve, m.0) - p).length() > SHORTEST);
-                    meets.push((own, t));
-                }
-            }
-            if meets.len() > 2 {
-                return Err(Fault::Occupied);
-            }
-            crossings.extend(meets.into_iter().map(|(own, theirs)| (own, id, theirs)));
-        }
-        crossings.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        Ok(Plan {
-            curve,
-            kind,
-            cost: long * what.cost,
-            crossings,
-        })
+        self.set_node(
+            id as u32,
+            Some(Node {
+                at: p,
+                y,
+                outside: false,
+                rule: Rule::Auto,
+            }),
+        );
+        id as u32
     }
-
-    fn node(&mut self, p: V2) -> u32 {
-        let near = |n: &Option<Node>| n.as_ref().is_some_and(|n| (n.at - p).length() < 1.5);
-        if let Some(id) = self.nodes.iter().position(near) {
-            return id as u32;
+    pub(crate) fn set_node(&mut self, id: u32, node: Option<Node>) {
+        let old = core::mem::replace(&mut self.nodes[id as usize], node);
+        self.before.nodes.push((id, old));
+    }
+    /// Puts a road in a place of the list, whatever was there.
+    pub(crate) fn set(&mut self, id: u32, new: Option<Segment>) -> Option<Segment> {
+        if self.segments.len() <= id as usize {
+            self.segments.resize(id as usize + 1, None);
         }
-        let new = Some(Node {
-            at: p,
-            outside: false,
-        });
-        let free = self
-            .nodes
-            .iter()
-            .position(Option::is_none)
-            .unwrap_or(self.nodes.len());
-        if free == self.nodes.len() {
-            self.nodes.push(new)
+        let old = core::mem::replace(&mut self.segments[id as usize], new);
+        if let Some(old) = &old {
+            let (low, high) = bounds(&old.curve, 0.0);
+            self.index.remove(id, low, high);
+        }
+        if let Some(new) = &self.segments[id as usize] {
+            let (low, high) = bounds(&new.curve, 0.0);
+            self.index.add(id, low, high);
+        }
+        self.before.segments.push((id, old.clone()));
+        old
+    }
+    /// Puts back what was there, and returns the box in which that is.
+    pub(crate) fn restore_before(&mut self, before: Before) -> Option<(V2, V2)> {
+        let mut changed: Option<(V2, V2)> = None;
+        for (id, old) in before.segments.into_iter().rev() {
+            let curve = old.as_ref().map(|s| s.curve);
+            let gone = self.set(id, old).map(|s| s.curve);
+            for c in [curve, gone].into_iter().flatten() {
+                let (low, high) = bounds(&c, 0.0);
+                changed = Some(changed.map_or((low, high), |(a, b)| {
+                    (
+                        v2(a.x.min(low.x), a.z.min(low.z)),
+                        v2(b.x.max(high.x), b.z.max(high.z)),
+                    )
+                }));
+            }
+        }
+        for (id, old) in before.nodes.into_iter().rev() {
+            if self.nodes.len() <= id as usize {
+                self.nodes.resize(id as usize + 1, None);
+            }
+            self.set_node(id, old);
+        }
+        self.tidy(&[]);
+        self.connect();
+        self.before = Before::default();
+        changed
+    }
+    pub(crate) fn add(&mut self, mut new: Segment) -> u32 {
+        let rail = new.what().rail;
+        new.a = self.node(new.curve[0], new.y[0], rail);
+        // The second must find the first when both are new.
+        new.b = if (new.curve[0] - new.curve[2]).length() < 1.5 {
+            new.a
         } else {
-            self.nodes[free] = new
-        }
-        free as u32
-    }
-    fn add(&mut self, kind: u8, mut curve: [V2; 3]) -> u32 {
-        let (a, b) = (self.node(curve[0]), self.node(curve[2]));
-        curve[0] = self.nodes[a as usize].as_ref().unwrap().at;
-        curve[2] = self.nodes[b as usize].as_ref().unwrap().at;
-        let (low, high) = bounds(&curve, 0.0);
-        let new = Segment {
-            a,
-            b,
-            curve,
-            kind,
-            length: length(&curve),
-            connected: false,
-            load: 0.0,
+            self.node(new.curve[2], new.y[2], rail)
         };
-        let free = self
-            .segments
-            .iter()
-            .position(Option::is_none)
-            .unwrap_or(self.segments.len());
-        if free == self.segments.len() {
-            self.segments.push(Some(new))
-        } else {
-            self.segments[free] = Some(new)
+        for (end, node) in [(0, new.a), (2, new.b)] {
+            let node = self.spot(node);
+            (new.curve[end], new.y[end]) = (node.at, node.y);
         }
-        self.index.add(free as u32, low, high);
-        free as u32
+        new.length = length(&new.curve);
+        let free = self.segments.iter().position(Option::is_none);
+        let id = free.unwrap_or(self.segments.len()) as u32;
+        self.set(id, Some(new));
+        id
     }
-    fn take(&mut self, id: u32) -> Option<Segment> {
-        let gone = self.segments.get_mut(id as usize)?.take()?;
-        let (low, high) = bounds(&gone.curve, 0.0);
-        self.index.remove(id, low, high);
-        Some(gone)
-    }
-    /// Cuts a road in two unless the place is one of its ends.
-    fn split(&mut self, id: u32, p: V2) {
-        let Some(s) = self.segments[id as usize].as_ref() else {
-            return;
-        };
-        let (t, _) = nearest(&s.curve, p);
+    /// Cuts a road on the ground in two at a place on it, unless that is one of its ends.
+    pub(crate) fn split(&mut self, id: u32, p: V2, y: f32) {
+        let s = self.get(id);
+        let t = nearest(&s.curve, p).0;
         let near = |q: V2| (q - p).length() < 1.5;
         if near(s.curve[0]) || near(s.curve[2]) {
             return;
         }
-        let old = self.take(id).unwrap();
+        let old = self.set(id, None).expect("a road");
         let (mut one, mut two) = cut(&old.curve, t);
         (one[2], two[0]) = (p, p);
-        self.add(old.kind, one);
-        self.add(old.kind, two);
+        let [a, _, b] = old.y;
+        for (curve, y) in [(one, [a, (a + y) / 2.0, y]), (two, [y, (y + b) / 2.0, b])] {
+            self.add(Segment {
+                curve,
+                y,
+                ..old.clone()
+            });
+        }
+    }
+    /// Nodes that no road needs go, and so do empty places at the ends of the lists.
+    pub(crate) fn tidy(&mut self, nodes: &[u32]) {
+        for &n in nodes {
+            let Some(Some(node)) = self.nodes.get(n as usize) else {
+                continue;
+            };
+            let used = self
+                .near(node.at, node.at)
+                .any(|(_, s)| s.a == n || s.b == n);
+            if !used {
+                self.set_node(n, None);
+            }
+        }
+        while self.nodes.last().is_some_and(Option::is_none) {
+            self.nodes.pop();
+        }
+        while self.segments.last().is_some_and(Option::is_none) {
+            self.segments.pop();
+        }
     }
     /// Returns the box in which things changed.
-    pub fn build(&mut self, plan: &Plan) -> (V2, V2) {
-        let mut stops = vec![0.0_f32];
-        for &(own, _, _) in &plan.crossings {
-            if own - stops[stops.len() - 1] > 0.01 {
-                stops.push(own);
-            }
-        }
-        if 1.0 - stops[stops.len() - 1] > 0.01 {
-            stops.push(1.0)
-        } else {
-            *stops.last_mut().unwrap() = 1.0
-        }
-        let places: Vec<V2> = stops.iter().map(|&t| at(&plan.curve, t)).collect();
-        for p in &places {
-            // Splitting changes the numbers, so look anew each time.
-            loop {
-                let lies = |(_, s): &(u32, &Segment)| {
-                    nearest(&s.curve, *p).1 < 0.7
-                        && (s.curve[0] - *p).length() >= 1.5
-                        && (s.curve[2] - *p).length() >= 1.5
-                };
-                let near = v2(1.0, 1.0);
-                let Some(id) = self.near(*p - near, *p + near).find(lies).map(|(id, _)| id) else {
-                    break;
-                };
-                self.split(id, *p);
-            }
-        }
-        let mut rest = plan.curve;
-        let mut from = 0.0;
-        for (i, &t) in stops.iter().enumerate().skip(1) {
-            let last = i + 1 == stops.len();
-            let (one, two) = if last {
-                (rest, rest)
-            } else {
-                cut(&rest, (t - from) / (1.0 - from))
-            };
-            self.add(plan.kind, one);
-            rest = two;
-            from = t;
-        }
-        self.connect();
-        bounds(&plan.curve, 0.0)
-    }
     pub fn remove(&mut self, id: u32) -> Option<(V2, V2)> {
-        let gone = self.take(id)?;
-        for end in [gone.a, gone.b] {
-            if !self.each().any(|(_, s)| s.a == end || s.b == end) {
-                self.nodes[end as usize] = None;
-            }
-        }
+        self.segments.get(id as usize)?.as_ref()?;
+        let gone = self.set(id, None)?;
+        self.tidy(&[gone.a, gone.b]);
         self.connect();
         Some(bounds(&gone.curve, 0.0))
     }
+    /// The roads at a node.
+    pub fn arms(&self, node: u32) -> impl Iterator<Item = (u32, &Segment)> {
+        let at = self.spot(node).at;
+        self.near(at, at)
+            .filter(move |(_, s)| s.a == node || s.b == node)
+    }
     /// Finds out which roads lead outside.
-    fn connect(&mut self) {
+    pub(crate) fn connect(&mut self) {
         self.version += 1;
         let mut arms = vec![Vec::new(); self.nodes.len()];
-        for (id, s) in self.each() {
+        // Whoever comes to live here comes by car.
+        for (id, s) in self.each().filter(|(_, s)| s.what().capacity > 0.0) {
             arms[s.a as usize].push((id, s.b));
             arms[s.b as usize].push((id, s.a));
         }
@@ -404,8 +612,9 @@ impl Roads {
     }
     /// Marks the node at a place as the world outside.
     pub fn open(&mut self, p: V2) {
-        let id = self.node(p);
-        self.nodes[id as usize].as_mut().unwrap().outside = true;
+        for node in self.nodes.iter_mut().flatten() {
+            node.outside |= (node.at - p).length() < 1.5;
+        }
         self.connect();
     }
     /// The chunks that a road's picture lies in.

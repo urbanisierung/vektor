@@ -26,5 +26,19 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
     city.act({ do: "place", item: 2, at: [-1080, -60] });
     city.act({ do: "place", item: 3, at: [-1350, -380] });
   },
+  /** Bridges, a highway over streets, a roundabout. On map 2. */
+  bridges(city) {
+    city.act({ do: "begin", scenario: 0, map: 2, rich: true });
+    road(city, 1, [-100, -430], [170, -430]);
+    road(city, 1, [170, -430], [430, -410]);
+    road(city, 1, [430, -410], [700, -410]);
+    road(city, 0, [100, -600], [100, -250]);
+    road(city, 0, [500, -600], [500, -200]);
+    road(city, 0, [600, -600], [600, -200]);
+    road(city, 2, [380, -300], [760, -290]);
+    road(city, 0, [-40, -700], [660, -700]);
+    city.act({ do: "circle", at: [100, -430], radius: 22 });
+    city.act({ do: "zone", zone: Zone.houses, radius: 500, places: [[300, -430]] });
+  },
   none() {},
 };
