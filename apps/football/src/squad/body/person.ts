@@ -1,9 +1,8 @@
 /** Who somebody is on screen: everything that a seed decides about a body. */
-import { AVERAGE, type Build, type Face, PLAIN_FACE, restPose } from "@vektor/people";
+import { AVERAGE, type Build, restPose } from "@vektor/people";
 import type { Rgb } from "@vektor/engine";
 import { linear } from "../../colour";
 import { restFace } from "./express";
-import { traits } from "./head";
 
 /** Bodies are moulded at this height and scaled. */
 export const HEIGHT = 1.8;
@@ -96,7 +95,9 @@ export interface Person {
   kind: number;
   /** Real height against `HEIGHT`. */
   scale: number;
-  face: Face;
+  /** Strength of a man's features, about 0.9. */
+  man: number;
+  shape: Shape;
   head: number;
   tone: Rgb;
   hair: { style: HairStyle; color: Rgb };
@@ -153,6 +154,83 @@ export function roll(seed: number, n: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32;
 }
 
+/** Weights of the shapes in anatomy.bin; those with two directions go by one signed name. */
+export type Shape = Readonly<Record<string, number>>;
+/** How far a trait swings to both sides, a little more than half of what MakeHuman allows at the most. */
+const SWINGS: Readonly<Record<string, number>> = {
+  "head-scale-horiz": 0.35,
+  "head-scale-vert": 0.3,
+  "head-fat": 0.35,
+  "head-scale-depth": 0.3,
+  "chin-height": 0.5,
+  "chin-width": 0.6,
+  "chin-prominent": 0.5,
+  "chin-bones": 0.6,
+  "chin-jaw-drop": 0.4,
+  "forehead-nubian": 0.4,
+  "forehead-temple": 0.5,
+  "forehead-scale-vert": 0.5,
+  "nose-scale-horiz": 0.5,
+  "nose-scale-vert": 0.5,
+  "nose-scale-depth": 0.5,
+  "nose-hump": 0.7,
+  "nose-width1": 0.5,
+  "nose-width2": 0.5,
+  "nose-width3": 0.5,
+  "nose-flaring": 0.5,
+  "nose-volume": 0.4,
+  "nose-point-width": 0.6,
+  "nose-point": 0.6,
+  "nose-curve": 0.6,
+  "nose-base": 0.5,
+  "mouth-scale-horiz": 0.5,
+  "mouth-upperlip-volume": 0.6,
+  "mouth-lowerlip-volume": 0.6,
+  "mouth-cupidsbow": 0.6,
+  "mouth-trans": 0.4,
+  "mouth-angles": 0.4,
+  "cheek-bones": 0.6,
+  "cheek-volume": 0.5,
+  "cheek-inner": 0.5,
+  "eye-scale": 0.35,
+  "eye-height2": 0.4,
+  "eye-bag": 0.4,
+  "eye-trans": 0.4,
+  "eye-corner2": 0.6,
+  "eye-eyefold-angle": 0.5,
+  "eyebrows-trans": 0.5,
+  "eyebrows-angle": 0.6,
+  "ear-scale": 0.5,
+  "ear-wing": 0.6,
+};
+const OUTLINES = [
+  "oval",
+  "round",
+  "rectangular",
+  "square",
+  "diamond",
+  "triangular",
+  "invertedtriangular",
+];
+
+function shapeOf(seed: number, tone: number, shade: number, age: number): Shape {
+  const r = (n: number): number => roll(seed, 300 + n);
+  const out: Record<string, number> = {};
+  Object.entries(SWINGS).forEach(([name, most], i) => {
+    out[name] = Math.max(-1, Math.min(1, (r(i) + r(i + 100) - 1) * 1.5)) * most;
+  });
+  out[`head-${OUTLINES[Math.floor(r(201) * OUTLINES.length)]}`] = 0.3 + 0.4 * r(202);
+  // Where families come from: by the tone of the skin, with every mixture between.
+  const south = Math.min(1, Math.max(0, (tone - 3.5) / 3 + 0.5 * (r(203) - 0.5)));
+  const east = tone > 0 && tone < 5 && shade < 2 && r(204) < 0.4 ? 0.7 + 0.3 * r(205) : 0;
+  const shares = { african: south, asian: east * (1 - south), caucasian: 0 };
+  shares.caucasian = 1 - shares.african - shares.asian;
+  // The shapes are told from the mean of the three.
+  for (const [name, x] of Object.entries(shares)) out[name] = x;
+  out["head-age-incr"] = 0.45 * age;
+  return out;
+}
+
 export function personOf(
   seed: number,
   height: number,
@@ -203,17 +281,8 @@ export function personOf(
     seed,
     kind: role === "keeper" ? KEEPER : role === "official" ? OFFICIAL : Math.floor(r(10) * KEEPER),
     scale: height / HEIGHT,
-    face: {
-      ...PLAIN_FACE,
-      man: 0.75 + 0.35 * r(11),
-      old: age * 0.32,
-      jaw: swing(12),
-      nose: swing(13),
-      wide: swing(14) * 0.8 + (dark ? 0.7 : -0.2),
-      cheeks: swing(15) * 0.8 - 0.3,
-      lips: swing(16) * 0.7 + (dark ? 1 : -0.1),
-      ...traits(seed),
-    },
+    man: 0.75 + 0.35 * r(11),
+    shape: shapeOf(seed, tone, shade, age),
     // Tall people have no larger heads.
     head: 1 - 0.45 * (height / HEIGHT - 1) + 0.02 * swing(17),
     tone: linear(TONES[tone]!),

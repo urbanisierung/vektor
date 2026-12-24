@@ -1,10 +1,16 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
+import { parseAnatomy, setAnatomy } from "./anatomy";
 import { mouldAthlete } from "./athlete";
 import type { Level } from "./mould";
 import { KINDS } from "./person";
 import { Region } from "./regions";
 
-const BUDGET = [1100, 3800, 16_000] as const;
+setAnatomy(
+  parseAnatomy(new Uint8Array(readFileSync(new URL("./anatomy.bin", import.meta.url))).buffer),
+);
+
+const BUDGET = [1100, 3800, 17_000] as const;
 const LEVELS: readonly Level[] = [0, 1, 2];
 
 describe.each(KINDS.map((_, kind) => kind))("body of kind %i", (kind) => {

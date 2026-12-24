@@ -92,7 +92,7 @@ fn face_plane(uv: vec2f) -> vec4f {
 }
 /** Elevation of the lowest hair at angle `a` from the front; as `LINE` of hair.ts. */
 fn hair_line(a: f32) -> f32 {
-  var at = array<vec2f, 12>(vec2f(0.0, 0.8), vec2f(0.45, 0.76), vec2f(0.75, 0.82), vec2f(0.98, 0.58), vec2f(1.15, 0.24),
+  var at = array<vec2f, 12>(vec2f(0.0, 0.8), vec2f(0.35, 0.83), vec2f(0.62, 0.9), vec2f(0.85, 0.74), vec2f(1.05, 0.34),
     vec2f(1.27, -0.16), vec2f(1.39, -0.14), vec2f(1.5, 0.3), vec2f(1.8, 0.34), vec2f(2.03, 0.02), vec2f(2.25, -0.36), vec2f(3.15, -0.44));
   var e = at[0].y;
   for (var k = 1; k < 12; k++) {
@@ -112,7 +112,7 @@ fn beard_area(p: vec2f, kind: u32, soft: f32) -> f32 {
   let whole = smoothstep(soft, -soft, y - line_) * smoothstep(128.0 + soft, 128.0 - soft, x);
   let lip_top = -60.0 - 0.004 * x * x * 2.0;
   let tache = smoothstep(lip_top - soft, lip_top + soft, y) * smoothstep(-52.0 + soft, -52.0 - soft, y + 0.004 * x * x)
-    * smoothstep(33.0 + soft, 33.0 - soft, x) * mix(0.35, 1.0, smoothstep(0.6, 3.0, x));
+    * smoothstep(33.0 + soft, 33.0 - soft, x) * mix(0.75, 1.0, smoothstep(0.6, 3.0, x));
   let tuft = smoothstep(-80.0 + soft, -80.0 - soft, y) * smoothstep(27.0 + soft, 27.0 - soft, x - 0.12 * (y + 80.0));
   if kind == 4u {
     return tache;
@@ -131,7 +131,7 @@ fn painted_limb(spot: Spot) -> Painted {
   let cloud = tile(spot, GRIME, spot.q, vec2f(0.7)).albedo;
   let hairs = tile(spot, STRAND, spot.q + 0.004 * (cloud.gb - 0.5), vec2f(0.55, 0.09)).albedo;
   var tint = vec3f(1.0) + (cloud.g - 0.5) * vec3f(0.1, 0.2, 0.22) + (cloud.r - 0.5) * vec3f(0.14, 0.12, 0.1);
-  let leg = 1.0 - smoothstep(0.66, 0.7, spot.q.y);
+  let leg = step(spot.q.y, 1.5); // arms are painted two metres higher
   let knee = leg * hump(spot.q.y - 0.52, 0.035) * hump(spot.q.x - 0.09, 0.06);
   tint *= mix(vec3f(1.0), vec3f(0.92, 0.72, 0.68), knee * 0.7);
   var made = painted_skin(spot, tint, spot.q, 0.6);
@@ -161,7 +161,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let fine = tile(spot, GRIME, at + seed * 3.0, vec2f(0.25)).albedo;
   let hairs = tile(spot, STRAND, at, vec2f(1.0)).albedo;
   let pores = tile(spot, SKIN, at, vec2f(1.0));
-  var tint = vec3f(0.98) + 0.2 * (cloud.g - 0.5) + 0.18 * (fine.b - 0.5) * vec3f(0.6, 1.0, 1.0);
+  var tint = vec3f(0.98) + (cloud.g - 0.5) * vec3f(0.16, 0.3, 0.3) + (cloud.r - 0.5) * vec3f(0.2, 0.16, 0.08) + 0.3 * (fine.b - 0.5) * vec3f(0.5, 1.0, 1.0);
 
   // Blood in cheeks, nose, ears, chin; thin darker skin around the eyes; a warmer forehead edge.
   let cheek = bell(p, vec2f(46.0, -30.0), vec2f(19.0, 15.0));
@@ -169,7 +169,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let chin = bell(p, vec2f(0.0, -101.0), vec2f(20.0, 11.0));
   let ears = smoothstep(125.0, 135.0, p.x);
   let hot = row(0u).w;
-  let red = saturate((0.45 * cheek + 0.5 * nose + 0.25 * chin) * (0.6 + 0.8 * cloud.g) * (1.0 + 1.2 * hot) * ahead + 0.35 * ears);
+  let red = saturate((0.6 * cheek + 0.65 * nose + 0.3 * chin) * (0.6 + 0.8 * cloud.g) * (1.0 + 1.2 * hot) * ahead + 0.35 * ears);
   tint *= mix(vec3f(1.0), vec3f(1.02, 0.86, 0.82), red);
   let hollow = bell(p, vec2f(34.0, -3.0), vec2f(20.0, 12.0)) * ahead;
   tint *= mix(vec3f(1.0), vec3f(0.82, 0.73, 0.74), hollow * (0.45 + 0.4 * age));
@@ -182,10 +182,10 @@ fn painted_face(spot_: Spot) -> Painted {
   tint *= mix(vec3f(1.0), vec3f(0.5, 0.36, 0.3), mole);
 
   // Lips: warm, the upper one darker, with fine upright creases.
-  let cy = p.y + 69.0;
+  let cy = p.y + 71.3;
   let x = saturate(p.x / 25.5);
-  let top = (8.0 - 1.8 * exp(-pow(p.x / 4.0, 2.0))) * pow(1.0 - x * x, 0.8);
-  let low = -10.0 * pow(1.0 - x * x, 0.6);
+  let top = (10.0 - 1.8 * exp(-pow(p.x / 4.0, 2.0))) * pow(1.0 - x * x, 0.8);
+  let low = -12.5 * pow(1.0 - x * x, 0.6);
   let soft = max(1.2, mm);
   let lip = smoothstep(low - soft, low + soft, cy) * (1.0 - smoothstep(top - soft, top + soft, cy))
     * (1.0 - smoothstep(0.9, 1.0, x)) * ahead;
@@ -196,7 +196,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let gap = (1.0 - smoothstep(0.3, max(1.7, mm), abs(cy - 0.6 * x * x + 0.3))) * (1.0 - smoothstep(0.92, 1.1, x + max(p.x - 25.5, 0.0) / 25.5)) * ahead * step(p.x, 28.5);
   tint *= mix(vec3f(1.0), vec3f(0.42, 0.24, 0.23), gap);
   // Nostrils, and the shade under the nose.
-  let hole = bell(p, vec2f(7.5, -50.0), vec2f(3.6, 2.4)) * ahead;
+  let hole = bell(p, vec2f(7.5, -46.5), vec2f(3.6, 2.4)) * ahead * 0.5;
   tint *= mix(vec3f(1.0), vec3f(0.3, 0.17, 0.15), saturate(hole * 1.3));
 
   // The edge of the lids.
@@ -213,7 +213,7 @@ fn painted_face(spot_: Spot) -> Painted {
   let thick = (4.6 + 2.4 * look.x) * (1.0 - 0.6 * t);
   let inside = (1.0 - smoothstep(0.45, 1.25, abs(p.y - line_ + 1.6 * (fine.b - 0.5) * 3.0) / max(thick, 0.3)))
     * smoothstep(8.0, 16.0, p.x) * (1.0 - smoothstep(52.0, 58.0, p.x));
-  let lean = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin((p.x * 0.6 - (p.y - line_) * (1.0 - t)) * 5.5 + 16.0 * fine.r + 9.0 * hairs.a));
+  let lean = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin((p.x * 0.6 - (p.y - line_) * (1.0 - t)) * 4.5 + 5.0 * fine.r + 2.5 * hairs.a));
   let brow = inside * mix(0.82, 0.3 + 0.7 * lean, 1.0 - smoothstep(0.35, 0.9, mm)) * ahead * (0.7 + 0.3 * look.x);
 
   // The shadow of a beard: single dots near, an even shade far.
@@ -228,13 +228,13 @@ fn painted_face(spot_: Spot) -> Painted {
   }
   let near = 1.0 - smoothstep(0.35, 1.1, mm);
   let dots = mix(0.62, 0.35 + 0.65 * smoothstep(0.15, 0.7, hairs.a), near);
-  let beard = saturate(zone * strength * dots);
+  let beard = saturate(zone * strength * dots * smoothstep(-142.0, -118.0, p.y));
 
   // Under the hair of the head the skin is in its shade.
   let a = abs((spot_.q.x - 0.5) * 2.0 * PI);
   let el = asin(clamp(p.y / 99.0, -1.0, 1.0));
-  let above = el - hair_line(a) - 0.05 * (fine.g - 0.5) * 2.0 - 0.03 * (hairs.a - 0.4);
-  var scalp = smoothstep(-0.03, 0.05, above) * array<f32, 12>(0.68, 0.72, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.16)[style];
+  let above = el - hair_line(a) - 0.2 * (fine.g - 0.5) - 0.12 * (hairs.a - 0.5);
+  var scalp = smoothstep(-0.02, 0.15, above) * array<f32, 12>(0.68, 0.72, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.16)[style];
   if style == 3u {
     scalp *= mix(0.3, 1.0, smoothstep(0.1, 0.7, el));
   }
@@ -250,11 +250,11 @@ fn painted_face(spot_: Spot) -> Painted {
   let dull = saturate(hairy + beard);
   // Matte skin, a little oilier on nose and forehead.
   let oily = max(bell(p, vec2f(0.0, -30.0), vec2f(10.0, 24.0)), bell(p, vec2f(0.0, 55.0), vec2f(36.0, 20.0))) * ahead;
-  skin.roughness = mix(0.6 - 0.13 * oily + 0.2 * (pores.data.b - 0.5) - 0.3 * lip, 0.75, dull);
+  skin.roughness = mix(0.6 - 0.13 * oily + 0.35 * (pores.data.b - 0.5) - 0.3 * lip, 0.75, dull);
   skin.coat *= mix(0.12, 0.45, oily) * (1.0 - dull);
   skin.flesh = 0.55 * (1.0 - 0.8 * dull);
   skin.occlusion *= (1.0 - 0.5 * gap) * mix(1.0, pores.data.a, 0.6 * crisp(spot, 0.0016));
-  skin.normal = tilted(spot, slope(pores.data) * 1.5 * crisp(spot, 0.0016) * (1.0 - lip * 0.6));
+  skin.normal = tilted(spot, slope(pores.data) * 2.6 * crisp(spot, 0.0016) * (1.0 - lip * 0.6));
   // Lines that come with the years.
   let fold = 1.0 - smoothstep(0.0, 0.3, abs(fract((p.y + 5.0 * cloud.g - 0.002 * p.x * p.x) / 10.0) - 0.5));
   let lines = fold * smoothstep(33.0, 40.0, p.y) * smoothstep(68.0, 56.0, p.y) * smoothstep(50.0, 20.0, p.x) * ahead;
@@ -314,7 +314,7 @@ fn painted_hair(spot_: Spot) -> Painted {
     let kind = u32(row(1u).w + 0.5);
     grown = beard_area(vec2f(a * 90.0, d.y * 112.0), kind, 7.0) * mix(0.75, 1.0, f32(kind == 3u));
   } else {
-    grown = smoothstep(-0.03, 0.17, el - hair_line(a) + 0.13 * (tuft - 0.45) + 0.06 * (s.albedo.a - 0.5));
+    grown = smoothstep(-0.03, 0.24, el - hair_line(a) + 0.2 * (tuft - 0.45) + 0.12 * (s.albedo.a - 0.5));
   }
   let gone = long * grown < up * 0.62 + 0.04 || grown < 0.05;
   let tint = row(1u).rgb;
@@ -326,7 +326,7 @@ fn painted_hair(spot_: Spot) -> Painted {
 fn painted_lock(spot: Spot) -> Painted {
   // s of 2: lashes.
   if spot.q.x > 1.0 {
-    let fibre = step(0.35, fract(spot.q.x * 5300.0));
+    let fibre = step(0.45, fract(spot.q.x * 7000.0));
     return Painted(vec3f(0.006, 0.004, 0.003), 0.6, spot.geo, 0.8, 0.0, 0.0, 0.0, spot.q.y > 0.6 && fibre < 0.5);
   }
   let s = tile(spot, STRAND, spot.q, vec2f(1.0, 0.06));

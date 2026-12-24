@@ -903,6 +903,11 @@ export interface Floods {
    * Nothing else that moves casts any while there are floods. Radius 0: none.
    */
   readonly casters: Float32Array<ArrayBuffer>;
+  /**
+   * Two per caster: x, y, z of the middle of a boot's sole and 1; 0: none. The ground right under and around them gets dark, in
+   * whatever light: that is what makes people stand on it.
+   */
+  readonly feet: Float32Array<ArrayBuffer>;
   /** 0..1: how far haze glows around the lamps, beyond what `fogDensity` does. */
   haze: number;
   /** 0..1: glare and star shapes on the lens. */
@@ -1126,6 +1131,8 @@ export interface Engine {
    * none, the default. Shaders of one's own: `flood_*` in renderer/floods.wgsl. Once, before the first frame.
    */
   setFloods(floods: FloodsDesc | null): Floods;
+  /** What `setFloods` returned; before it, something that nobody reads. */
+  readonly floods: Floods;
   /** Null for none, the default. Outdoor worlds: outdoor/README.md. */
   setTerrain(terrain: Terrain | null): void;
   /** After `setTerrain`. Null for none, the default. */

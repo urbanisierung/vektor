@@ -20,9 +20,9 @@ export const SURFACES: Readonly<Record<string, number>> = Object.fromEntries(
   SETS.flatMap(({ layers }) => Object.keys(layers)).map((name, i) => [name, i]),
 );
 
-/** A layer takes 11 MB at 1024 texels, 3 MB at 512: phones have the small ones. */
-export async function loadSurfaces(engine: Engine): Promise<void> {
-  const texels = isLean(engine.context.quality.tier) ? 512 : 1024;
+/** A layer takes 11 MB at 1024 texels, 3 MB at 512: phones have the small ones. `?texels=128` for quick stills. */
+export async function loadSurfaces(engine: Engine, wanted = 0): Promise<void> {
+  const texels = wanted || (isLean(engine.context.quality.tier) ? 512 : 1024);
   const jobs = SETS.map(({ layers, wgsl }) => ({
     wgsl: `${wgsl}
 fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {

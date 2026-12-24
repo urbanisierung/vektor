@@ -1,5 +1,13 @@
 /** LED boards around the pitch: cabinets of a metre in a row, and one strip of picture that all of them show. */
-import { type Engine, isLean, type MeshData, type Picture } from "@vektor/engine";
+import {
+  addLight,
+  type Engine,
+  isLean,
+  LIGHT_FLOATS,
+  LightKind,
+  type MeshData,
+  type Picture,
+} from "@vektor/engine";
 import { Now, Phase } from "@vektor/football-wasm";
 import { Shape, type V3 } from "@vektor/shell/shape";
 import type { Part, Stage } from "../part";
@@ -322,6 +330,34 @@ export function drawGoal(
   }
 }
 
+/** Metres of board that share a light, and how far it reaches over the grass. */
+const STRETCH = 12;
+const REACH = 7;
+/** From dusk on the boards colour the grass before them. Returns what gives them another colour, 0..1 each. */
+function shine({ lights }: Engine, power: number): (r: number, g: number, b: number) => void {
+  const first = lights.count;
+  for (const { x, z, rx, rz, length } of RUNS)
+    for (let u = STRETCH / 2; u < length; u += STRETCH)
+      addLight(lights, {
+        kind: LightKind.tube,
+        position: [x + rx * u - rz * 0.35, 0.55, z + rz * u + rx * 0.35],
+        direction: [rx, 0, rz],
+        color: [0, 0, 0],
+        range: REACH,
+        halfLength: STRETCH / 2,
+        noAir: true,
+      });
+  const { count } = lights;
+  return (r, g, b) => {
+    for (let i = first; i < count; i++) {
+      const at = i * LIGHT_FLOATS + 4;
+      lights.data[at] = r * r * power;
+      lights.data[at + 1] = g * g * power;
+      lights.data[at + 2] = b * b * power;
+    }
+  };
+}
+
 export function createBoards({ engine, fixture, seen, view }: Stage, _ground: Ground): Part {
   const lean = isLean(engine.context.quality.tier);
   // With the engine's gutter, no wider than a page of pictures.
@@ -340,7 +376,7 @@ export function createBoards({ engine, fixture, seen, view }: Stage, _ground: Gr
   const { pieces, face } = boardMeshes();
   for (const piece of pieces) addPiece(engine, piece);
   // Bright enough against the noon sun, mild under the floodlights.
-  const glow = fixture.hour >= 19.5 ? 0.62 : 1.35;
+  const glow = fixture.hour >= 19.5 ? 1 : 1.35;
   addPiece(
     engine,
     {
@@ -350,6 +386,12 @@ export function createBoards({ engine, fixture, seen, view }: Stage, _ground: Gr
     },
     picture,
   );
+
+  const dusk = fixture.hour >= 18;
+  const tint = dusk && !lean ? shine(engine, 9) : null;
+  const drop = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+  drop.imageSmoothingQuality = "high";
+  let lit = Number.NaN;
 
   const colours = fixture.kits.map((kit) => [kit.shirt, kit.second] as const);
   const state: BoardState = { now: 0, next: 1, progress: 0, change: "slide" };
@@ -371,6 +413,14 @@ export function createBoards({ engine, fixture, seen, view }: Stage, _ground: Gr
       shown = key;
       if (goal) drawGoal(ctx, size, colours[1 - seen.words[Now.taking]!]!, since, view.calm);
       else drawBrands(ctx, size, state, time);
+      // Once for every brand and every goal: reading back is slow.
+      const whose = goal ? -1 : state.progress > 0.5 ? state.next : state.now;
+      if (tint && whose !== lit) {
+        lit = whose;
+        drop.drawImage(canvas, 0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0] = drop.getImageData(0, 0, 1, 1).data;
+        tint(r / 255, g / 255, b / 255);
+      }
       ctx.drawImage(grid, 0, 0);
       picture.update(canvas);
     },

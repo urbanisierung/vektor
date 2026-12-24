@@ -1,11 +1,13 @@
-/** The body below the head, with its kit: one mesh for everybody of a kind, at 1.80 m. */
+/** The body below the neck, with its kit: one mesh for everybody of a kind, at 1.80 m. */
 import { Mould, type Skinned } from "@vektor/people";
 import { boots } from "./boots";
 import { shirt, shorts, sleeves, socks } from "./kit";
-import { arms, type Ctx, hands, legs, neck } from "./limbs";
+import type { Ctx } from "./limbs";
 import type { Level } from "./mould";
 import { boneRest, KINDS } from "./person";
 import { Region } from "./regions";
+import { limbs } from "./skin";
+import { together } from "./anatomy";
 
 export function mouldAthlete(kind: number, level: Level): Skinned {
   const of = KINDS[kind]!;
@@ -17,18 +19,14 @@ export function mouldAthlete(kind: number, level: Level): Skinned {
     wide: of.build.shoulders,
     flesh: of.build.weight,
   };
-  neck(c);
   shirt(c);
   sleeves(c);
-  arms(c);
-  hands(c);
   shorts(c);
-  legs(c);
   socks(c);
   boots(c);
   const made = c.m.build();
   seams(made.mesh.vertices);
-  return made;
+  return together([made, ...limbs(c)]);
 }
 
 /** Front and back of the shirt are two sheets: one normal where they meet. */
