@@ -17,6 +17,8 @@ pub mod relief;
 pub mod roads;
 pub mod scenario;
 pub mod scenarios;
+pub mod traffic;
+pub mod transit;
 
 pub use city::City;
 pub use command::{Command, Fault, How};
