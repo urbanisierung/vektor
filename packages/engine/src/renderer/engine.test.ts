@@ -11,7 +11,7 @@ vi.mock("../gpu/device", () => ({
   }),
 }));
 vi.mock("../gpu/timestamps", () => ({ createTimestamps: () => ({}) }));
-vi.mock("./globals", () => ({ common: "", createGlobals: () => ({}) }));
+vi.mock("./globals", () => ({ commonFor: () => "", createGlobals: () => ({}) }));
 vi.mock("./daylight", () => ({ createDaylight: () => ({}) }));
 vi.mock("./sun", () => ({ createSun: () => ({ feature: { name: "sun", passes: {} } }) }));
 vi.mock("./sky", () => ({ createSky: () => ({ feature: { name: "sky", passes: {} } }) }));

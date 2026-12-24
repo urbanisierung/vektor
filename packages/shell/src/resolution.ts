@@ -1,4 +1,8 @@
-/** Dynamic resolution: lowers the render scale when the GPU misses the display, raises it back. */
+/**
+ * Dynamic resolution: lowers the render scale when the GPU misses the display, raises it back. Without GPU times (some
+ * browsers have none) it sees only how often frames come, and a phone that saves power shows 30 a second on purpose. So
+ * it tries: if fewer pixels do not help, they were not the reason, and it takes them back.
+ */
 
 const WARM_UP = 2; // seconds of shader compilation
 const LONG = 0.1; // a frame this long was a hidden tab...
@@ -6,10 +10,17 @@ const LONG_RUN = 3; // ...unless there are this many in a row
 const WINDOW = 1;
 const SETTLE = 0.5; // after a change
 const CALM_WINDOWS = 3;
+const CALM_UNTIMED = 8; // a step up is a guess then
 const REGRET = 5; // a step down this soon after a step up
-const HOLD = 30; // ...stops the next step up for this long
+const HOLD = 30; // ...stops the next step up for this long, twice as long each time...
+const LONGEST_HOLD = 300; // ...up to this: a warm phone stays warm for minutes
 const LOWEST = 0.5;
+const STEP = 0.05;
 const UNTIMED_BUDGET = 1000 / 50;
+const PATIENCE = 1.2; // frames may come this much later than the display allows
+const HELPED = 0.93; // fewer pixels made frames this much shorter, or they were not the reason
+const GENTLE_AFTER = 20; // seconds; later the GPU slows down because it is warm...
+const GENTLE = 0.1; // ...and one step takes at most this much
 const UNTIMED_WINDOWS = 2; // frame times also show hitches that are not the GPU's
 
 export const median = (values: readonly number[]): number =>
@@ -35,6 +46,7 @@ export async function displayInterval(): Promise<number> {
  */
 export function createResolution(start: number, set: (scale: number) => void, interval: number) {
   const timedBudget = 0.9 * Math.min(Math.max(interval * 1000, 8.3), 16.7);
+  let untimedBudget = Math.max(UNTIMED_BUDGET, PATIENCE * Math.min(interval * 1000, 1000 / 30));
   let long = 0; // frames in a row
   let slow = 0; // windows in a row
   let clock = 0;
@@ -46,20 +58,54 @@ export function createResolution(start: number, set: (scale: number) => void, in
   let skip = 0;
   let raisedAt = -Infinity;
   let heldUntil = 0;
+  let hold = HOLD;
+  let triedFrom = 0; // the scale before the first of these steps down without GPU times, 0 for none
+  let triedAt = 0; // milliseconds a frame took then
   let ms = 0; // of this frame
   const add = (value: number): void => {
     ms += value;
   };
   const change = (to: number): void => {
     scale = to;
-    calm = 0;
+    calm = slow = 0;
     skip = SETTLE;
     set(scale);
   };
+  const lower = (average: number, budget: number, timed: boolean): void => {
+    if (clock - raisedAt <= REGRET) {
+      // The step up was too much, no more is known.
+      heldUntil = clock + hold;
+      hold = Math.min(hold * 2, LONGEST_HOLD);
+      raisedAt = -Infinity;
+      change(Math.round((scale - STEP) * 100) / 100);
+      return;
+    }
+    if (!timed && scale <= LOWEST) {
+      if (triedFrom === 0 || average < HELPED * triedAt) return;
+      // Fewer pixels changed nothing: it is the display or the main thread.
+      untimedBudget = PATIENCE * average;
+      const from = triedFrom;
+      triedFrom = 0;
+      change(from);
+      return;
+    }
+    const wanted = Math.floor(scale * Math.sqrt(budget / average) * 20 + 1e-9) / 20;
+    const gentle = clock > GENTLE_AFTER && triedFrom === 0 ? scale - GENTLE : 0;
+    const to = Math.max(wanted, Math.round(gentle * 100) / 100, LOWEST);
+    if (to >= scale) return;
+    if (!timed && triedFrom === 0) {
+      triedFrom = scale;
+      triedAt = average;
+    }
+    change(to);
+  };
 
   return {
-    /** `dt` in seconds, `gpu` the milliseconds per pass, empty without GPU timing. */
-    update(dt: number, gpu: ReadonlyMap<string, number>): void {
+    /**
+     * `dt` in seconds, `gpu` the milliseconds per pass, empty without GPU timing. `span`: from the first pass to the last,
+     * where the passes overlap, as on phones.
+     */
+    update(dt: number, gpu: ReadonlyMap<string, number>, span = Infinity): void {
       clock += dt;
       long = dt >= LONG ? long + 1 : 0;
       if (long > 0 && long < LONG_RUN) return;
@@ -72,27 +118,28 @@ export function createResolution(start: number, set: (scale: number) => void, in
       gpu.forEach(add);
       time += dt;
       frames++;
-      gpuSum += ms;
+      gpuSum += span > 0 ? Math.min(ms, span) : ms;
       if (time < WINDOW) return;
 
-      const timed = gpu.size > 0;
+      const timed = gpuSum > 0; // some report zeros
       const average = timed ? gpuSum / frames : (time / frames) * 1000;
-      const budget = timed ? timedBudget : UNTIMED_BUDGET;
+      // Frames come faster than the display was thought to show them: it no longer saves power.
+      if (!timed && average < untimedBudget / PATIENCE / 1.5)
+        untimedBudget = Math.max(UNTIMED_BUDGET, PATIENCE * average);
+      const budget = timed ? timedBudget : untimedBudget;
       time = frames = gpuSum = 0;
 
       slow = average > budget ? slow + 1 : 0;
       if (slow > 0) {
         calm = 0;
-        if (!timed && slow < UNTIMED_WINDOWS) return;
-        const lower = Math.floor(scale * Math.sqrt(budget / average) * 20 + 1e-9) / 20;
-        const to = Math.max(lower, LOWEST);
-        if (to >= scale) return;
-        if (clock - raisedAt <= REGRET) heldUntil = clock + HOLD;
-        change(to);
-      } else if (timed && average < 0.7 * budget && scale < start) {
-        if (++calm < CALM_WINDOWS || clock < heldUntil) return;
+        if (timed || slow >= UNTIMED_WINDOWS) lower(average, budget, timed);
+        return;
+      }
+      triedFrom = 0;
+      if (scale < start && (!timed || average < 0.7 * budget)) {
+        if (++calm < (timed ? CALM_WINDOWS : CALM_UNTIMED) || clock < heldUntil) return;
         raisedAt = clock;
-        change(Math.min(start, Math.round((scale + 0.05) * 100) / 100));
+        change(Math.min(start, Math.round((scale + STEP) * 100) / 100));
       } else {
         calm = 0;
       }
