@@ -1,7 +1,7 @@
 /** The `argocd` CLI, on the Application objects themselves. */
 import type { Builtin, Context } from "../types";
 import { api, ApiFailure } from "./helm";
-import { pause } from "./sleep";
+import { pause } from "../pause";
 
 // Applications are custom objects.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -143,7 +143,7 @@ async function until(context: Context, uri: string, done: (app: Json) => boolean
   for (;;) {
     const app = await api(context, "GET", uri);
     if (done(app)) return app;
-    if (!(await pause(0.5, context.signal))) throw new Failure("Canceled", "context canceled");
+    if (!(await pause(0.5, context))) throw new Failure("Canceled", "context canceled");
   }
 }
 

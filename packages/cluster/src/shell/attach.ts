@@ -2,6 +2,7 @@
 import type { ExecReply, Host } from "@vektor/kubectl";
 import type { Json } from "../util/json";
 import type { Message, Reply } from "../api";
+import { computing } from "./pause";
 import { enter } from "./session";
 import type { Shell, Streams } from "./shell";
 import type { Context } from "./types";
@@ -24,8 +25,9 @@ export interface Running {
 const SHELLS = /(^|\/)(ba|a|z)?sh$/;
 
 async function call(context: Context, method: string, uri: string, body = "") {
-  const { cluster, user } = context;
-  const reply = await cluster.request(method, uri, { authorization: `Bearer ${user}` }, body);
+  const { cluster, user, timers } = context;
+  const asked = cluster.request(method, uri, { authorization: `Bearer ${user}` }, body);
+  const reply = await computing(timers, asked);
   const answer: Json = JSON.parse((await reply.body.next()) ?? "{}");
   return { ok: reply.status < 400, answer };
 }
@@ -40,12 +42,13 @@ const result = (stdout = "", stderr = "", code = 0): ExecReply => ({ code, stdou
 /** `kubectl attach deploy/x`: what the container prints from now on, until Ctrl-C. */
 async function follow(running: Running, path: string, container: string): Promise<ExecReply> {
   const { context } = running;
-  const reply = await context.cluster.request(
+  const asked = context.cluster.request(
     "GET",
     `${path}/log?follow=true&tailLines=0&container=${container}`,
     { authorization: `Bearer ${context.user}` },
     "",
   );
+  const reply = await computing(context.timers, asked);
   context.signal?.addEventListener("abort", () => reply.body.cancel(), { once: true });
   for (let text = await reply.body.next(); text !== null; text = await reply.body.next())
     running.write(1, text);

@@ -1,6 +1,7 @@
 /** The `helm` CLI. Releases are release Secrets, read and written with the user's rights. */
 import type { Manifest } from "../../api";
 import { iso } from "../../util/time";
+import { computing } from "../pause";
 import type { Builtin, Context } from "../types";
 
 // Values and objects of any shape.
@@ -33,10 +34,16 @@ const bytes = (text: string): Uint8Array<ArrayBuffer> =>
 const utf8 = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text);
 
 const through = async (
+  { timers }: Context,
   data: Uint8Array<ArrayBuffer>,
   stream: CompressionStream | DecompressionStream,
 ): Promise<Uint8Array> =>
-  new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer());
+  new Uint8Array(
+    await computing(
+      timers,
+      new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer(),
+    ),
+  );
 
 const secretName = (r: Release): string => `sh.helm.release.v1.${r.name}.v${r.version}`;
 const labels = (r: Release) => ({
@@ -57,13 +64,13 @@ const secret = (r: Release, release: string): Manifest => ({
 export const helmRelease = (release: Release): Manifest =>
   secret(release, base64(utf8(JSON.stringify(release))));
 
-const packed = async (r: Release): Promise<string> =>
-  base64(await through(utf8(JSON.stringify(r)), new CompressionStream("gzip")));
+const packed = async (context: Context, r: Release): Promise<string> =>
+  base64(await through(context, utf8(JSON.stringify(r)), new CompressionStream("gzip")));
 
-async function unpack(found: Manifest): Promise<Release> {
+async function unpack(context: Context, found: Manifest): Promise<Release> {
   let data = bytes(atob(found["data"].release));
   if (data[0] === 0x1f && data[1] === 0x8b)
-    data = new Uint8Array(await through(data, new DecompressionStream("gzip")));
+    data = new Uint8Array(await through(context, data, new DecompressionStream("gzip")));
   return JSON.parse(new TextDecoder().decode(data));
 }
 
@@ -89,12 +96,8 @@ export async function api(
   if (body)
     headers["content-type"] =
       method === "PATCH" ? "application/merge-patch+json" : "application/json";
-  const reply = await context.cluster.request(
-    method,
-    uri,
-    headers,
-    body ? JSON.stringify(body) : "",
-  );
+  const asked = context.cluster.request(method, uri, headers, body ? JSON.stringify(body) : "");
+  const reply = await computing(context.timers, asked);
   const parsed = JSON.parse((await reply.body.next()) ?? "{}");
   if (reply.status >= 400) throw new ApiFailure(reply.status, parsed.reason, parsed.message);
   return parsed;
@@ -120,7 +123,7 @@ async function releases(context: Context, namespace: string | null, name?: strin
     if (!(error instanceof ApiFailure)) throw error;
     throw new Failure(`list: failed to list: ${error.message}`);
   }
-  const all = await Promise.all(found.map(unpack));
+  const all = await Promise.all(found.map((f: Manifest) => unpack(context, f)));
   return all.toSorted((a, b) => a.version - b.version);
 }
 
@@ -276,7 +279,7 @@ async function deploy(context: Context, release: Release, old: Json[], next: Jso
 const update = async (context: Context, r: Release) =>
   api(context, "PATCH", `${secrets(r.namespace)}/${secretName(r)}`, {
     metadata: { labels: labels(r) },
-    data: { release: btoa(await packed(r)) },
+    data: { release: btoa(await packed(context, r)) },
   });
 
 /** Writes the next revision, then changes the cluster to match it. */
@@ -297,7 +300,12 @@ async function revise(
     info: { status: pending, description: "Preparing", last_deployed: iso(context.cluster.now) },
     manifest: made.map((o) => `${JSON.stringify(o)}\n`).join("---\n"),
   };
-  await api(context, "POST", secrets(release.namespace), secret(release, await packed(release)));
+  await api(
+    context,
+    "POST",
+    secrets(release.namespace),
+    secret(release, await packed(context, release)),
+  );
   try {
     await deploy(
       context,

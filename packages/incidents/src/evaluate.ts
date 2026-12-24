@@ -2,6 +2,7 @@
 import type { Cluster, Terminal, TerminalIo } from "@vektor/cluster";
 import type { Change, Check } from "./format";
 import { onePod, podRef, podsOf } from "./refs";
+import { simulated } from "./simulated";
 
 export function applyChanges(cluster: Cluster, changes: readonly Change[]): void {
   for (const change of changes) {
@@ -39,36 +40,26 @@ const PATIENCE = 180;
 
 /**
  * Runs a line. A command that waits (`rollout status`, `wait`, `-w`) would wait for ever with a
- * stopped clock: after a second the clock runs, and after three minutes of it comes Ctrl-C.
+ * stopped clock: meanwhile the cluster goes on, and after `patience` seconds of it comes Ctrl-C.
  */
 export async function runLine(
   cluster: Cluster,
   terminal: Terminal,
   line: string,
-  edit?: TerminalIo["edit"],
+  { edit, patience = PATIENCE }: { edit?: TerminalIo["edit"]; patience?: number } = {},
 ): Promise<{ code: number; out: string; err: string }> {
   let out = "";
   let err = "";
   const stop = new AbortController();
-  let seconds = 0;
-  let clock: ReturnType<typeof setInterval> | undefined;
-  const late = setTimeout(() => {
-    clock = setInterval(() => {
-      cluster.advance(1);
-      if (++seconds >= PATIENCE) stop.abort();
-    }, 20);
-  }, 1000);
-  try {
-    const code = await terminal.run(line, {
-      write: (fd, text) => (fd === 1 ? (out += text) : (err += text)),
-      signal: stop.signal,
-      edit,
-    });
-    return { code, out, err };
-  } finally {
-    clearTimeout(late);
-    clearInterval(clock);
-  }
+  const timers = simulated(cluster);
+  const program = terminal.run(line, {
+    write: (fd, text) => (fd === 1 ? (out += text) : (err += text)),
+    signal: stop.signal,
+    edit,
+    timers,
+  });
+  const code = await timers.run(program, patience, () => stop.abort());
+  return { code, out, err };
 }
 
 function field(object: unknown, path: string): unknown {

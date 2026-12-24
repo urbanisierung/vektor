@@ -35,6 +35,9 @@ export function podsOf(cluster: Cluster, ref: Ref): Manifest[] {
   );
 }
 
+export const refOf = ({ kind, metadata: { name, namespace } }: Manifest): Ref =>
+  `${namespace ? `${namespace}/` : ""}${kind.toLowerCase()}/${name}`;
+
 export const podRef = (pod: Manifest): Ref => `${pod.metadata.namespace}/pod/${pod.metadata.name}`;
 
 /** The first pod of a workload; a pod is itself. */
