@@ -10,7 +10,10 @@ import {
   WORLD,
   Zone,
 } from "@vektor/wayleave-wasm";
+import type { Pose } from "@vektor/shell";
+import { MODELS } from "./civic/models";
 import { SIZES } from "./civic/sizes";
+import { VIEWS } from "./views";
 
 const road = (city: City, kind: number, a: Point, b: Point, bend: Point = [0, 0]): void => {
   const middle: Point = [(a[0] + b[0]) / 2 + bend[0], (a[1] + b[1]) / 2 + bend[1]];
@@ -40,7 +43,10 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
     city.act({ do: "place", item: 2, at: [-1080, -60] });
     city.act({ do: "place", item: 3, at: [-1350, -380] });
   },
-  /** `?map=8&items=stadium,pool`: buildings with names along streets, each with money no object. Default: all. */
+  /**
+   * `?map=8&items=stadium,pool`: buildings with names along streets, money no object. Default: all.
+   * Views: `shot=stadium,stadium-street,pool-far`.
+   */
   civic(city) {
     const asked = new URLSearchParams(location.search).get("items")?.split(",") ?? ITEMS;
     city.act({ do: "begin", scenario: 0, map: Number(mapAsked()), rich: true });
@@ -60,6 +66,24 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
       const at: Point = [x + (w * PLOT) / 2, rowAt(row) + side * 30];
       const fault = city.act({ do: "place", item, at });
       if (fault) console.warn(`${name} at ${at}: fault ${fault}`);
+      const high = MODELS[item]?.high ?? 10;
+      // Looks at it from the street's side: metres away, degrees around and up.
+      const from = (away: number, turn: number, up: number, y: number): Pose => {
+        const [a, b] = [(turn * Math.PI) / 180, (up * Math.PI) / 180];
+        const g = city.height(at[0], at[1]) + y;
+        const flat = away * Math.cos(b);
+        return {
+          eye: [
+            at[0] - flat * Math.sin(a),
+            g + away * Math.sin(b),
+            at[1] - side * flat * Math.cos(a),
+          ],
+          at: [at[0], g, at[1]],
+        };
+      };
+      VIEWS[name] = from(Math.max(w * PLOT * 0.95, high * 1.7) + 14, 28, 20, high * 0.36);
+      VIEWS[`${name}-far`] = from(600, 20, 14, high / 2);
+      VIEWS[`${name}-street`] = from(Math.max(w * PLOT * 0.45, 20) + 16, -24, 3, 3);
       x += (w + 1) * PLOT;
     }
   },
