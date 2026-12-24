@@ -20,6 +20,8 @@ pub enum Fault {
     Locked = 10,
     /// Dearer than the council lets pass.
     Council = 11,
+    /// No bank lends more.
+    Credit = 12,
 }
 
 /// The first word is the number in brackets, the others follow in order; places are `f32` bits.
@@ -54,6 +56,16 @@ pub enum Command {
     },
     /// [13] 0 for a new line, else 1 + its number; then as in `Wanted`, places last.
     Line(Wanted),
+    /// [10] service (`buildings::Service`, then the roads), percent: 50 to 150.
+    Budget { of: u8, percent: f32 },
+    /// [11] number in `POLICIES`, 1 in force.
+    Policy { number: u8, on: bool },
+    /// [12] 0, then the size: a place in `LOANS`.
+    Loan { size: u8 },
+    /// [12] 1, then the place among the loans that run: paid back at once.
+    Repay { loan: u8 },
+    /// [17] 0: no fires, storms, heat waves and floods but those of a scenario.
+    Trouble(bool),
 }
 
 /// What a stroke does to the land. Under roads and buildings it stays as it is.
@@ -103,6 +115,20 @@ impl Command {
                 percent: f(2)?.clamp(0.0, 30.0),
             },
             6 => Self::Speed(n(1)?.min(3)),
+            10 => Self::Budget {
+                of: n(1)?,
+                percent: f(2)?.clamp(50.0, 150.0),
+            },
+            11 => Self::Policy {
+                number: n(1)?,
+                on: n(2)? > 0,
+            },
+            12 => match n(1)? {
+                0 => Self::Loan { size: n(2)? },
+                1 => Self::Repay { loan: n(2)? },
+                _ => return None,
+            },
+            17 => Self::Trouble(n(1)? > 0),
             13 => Self::Line(Wanted {
                 line: (words.get(1)?.checked_sub(1)).map(|n| n as usize),
                 kind: n(2)?,

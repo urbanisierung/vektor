@@ -1,14 +1,21 @@
 //! What the page sees. `stats` lie at a fixed place; everything else is asked for with `query` and lies in words until the next
 //! question. The same numbers stand in packages/wayleave-wasm/src/index.ts.
 use crate::PLAY;
+use crate::buildings::{ALL_SERVICES, Building, CATALOG, RUIN, Service};
 use crate::city::{City, Deed};
 use crate::command::{Command, Fault};
+use crate::economy::LOANS;
+use crate::fields::{SIDE, cell};
 use crate::maths::V2;
+use crate::needs;
+use crate::policies::POLICIES;
+use crate::services::expected;
 
 /// Raise it with every change of stats, queries or commands.
-pub const ABI: u32 = 705;
-/// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land.
-pub const STATS: usize = 19;
+pub const ABI: u32 = 706;
+/// money, income, expenses, people, jobs, day, speed, wish of 5 zones, tax of 5 zones, version of the roads, of the land,
+/// mood of the city, percent without work, coins owed, people without power, how much news there has been.
+pub const STATS: usize = 24;
 
 pub fn stats(city: &City, out: &mut [f32; STATS]) {
     let s = &city.state;
@@ -26,6 +33,11 @@ pub fn stats(city: &City, out: &mut [f32; STATS]) {
     out[12..17].copy_from_slice(&e.tax[1..]);
     out[17] = s.roads.version as f32;
     out[18] = city.land.version as f32;
+    out[19] = e.happy;
+    out[20] = 100.0 * e.idle;
+    out[21] = e.loans.iter().map(|l| l.left).sum();
+    out[22] = e.dark as f32;
+    out[23] = s.news.count as f32;
 }
 
 fn put(out: &mut Vec<u32>, p: V2) {
@@ -33,13 +45,18 @@ fn put(out: &mut Vec<u32>, p: V2) {
 }
 /// Words of one road, one building, one plot.
 pub const ROAD: usize = 10;
-pub const BUILDING: usize = 11;
+pub const BUILDING: usize = 12;
 pub const PLOT_WORDS: usize = 4;
 
 /// Leaves the answer in `out`. Kinds:
 /// 0 all roads: number, kind | connected << 8, start, middle, end, length, load.
 /// 1 buildings of chunk `a`: number, middle x, y, z, way back x, z, wide | deep << 8 | item << 16 | zone << 24, level | floors << 8 |
-///   seed << 16, built, people | workers << 16, road.
+///   seed << 16, built, people | workers << 16, road, `state` | mood << 8.
+/// 3 a data view, see `view`. 4 all about building `a`, see `about`.
+/// 5 the news after the first `a`: number, code | about << 8, day, 1 when it has a place, place, count. 9 the past, a row for each month, see `economy::PAST`.
+/// 14 the city's books, see `books`; 15 its people, wishes and services, see `state_of`; 16 the buildings of service `a`: number, used, gives, place.
+/// 17 what never changes: the catalogue (cost, upkeep, jobs, 1 + service, gives, reach, smoke, din, lift), then the policies (cost a head, five moods),
+///   then the loans (coins, months, interest a year); each after its count.
 /// 12 the map: where the wind blows to x, z; count of finds, then each: kind (`maps::Kind`), place, radius; count of points of the
 ///   highway outside the part to build on, from the rim inwards, then each; the same for the railway; `Place::horizon`, `snow`.
 /// 13 the box in which the land has changed since its version was `a`: least x, z, greatest x, z. Nothing: it has not.
@@ -78,6 +95,7 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
                     b.built.to_bits(),
                     u32::from(b.people) | u32::from(b.workers) << 16,
                     b.road,
+                    state(city, b) | u32::from(b.mood) << 8,
                 ]);
             }
         }
@@ -92,6 +110,76 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
         6 if a > 0 => city.state.traffic.who(&city.state.roads, a - 1, out),
         6 => city.state.traffic.words(&city.state.roads, out),
         8 => city.state.transit.words(&city.state.roads, out),
+        3 => view(city, a, out),
+        4 => about(city, a, out),
+        5 => {
+            let news = &city.state.news;
+            let first = news.count - news.items.len() as u32;
+            for (i, n) in news.items.iter().enumerate() {
+                let number = first + i as u32 + 1;
+                if number > a {
+                    let at = n.at.unwrap_or_default();
+                    out.extend([
+                        number,
+                        u32::from(n.code) | u32::from(n.about) << 8,
+                        n.tick / crate::DAY,
+                        u32::from(n.at.is_some()),
+                    ]);
+                    put(out, at);
+                    out.push(n.n.to_bits());
+                }
+            }
+        }
+        9 => out.extend(
+            city.state
+                .economy
+                .past
+                .iter()
+                .flatten()
+                .map(|v| v.to_bits()),
+        ),
+        14 => books(city, out),
+        15 => state_of(city, out),
+        16 => {
+            for p in city
+                .state
+                .services
+                .posts
+                .get(a as usize)
+                .into_iter()
+                .flatten()
+            {
+                let at = city
+                    .state
+                    .buildings
+                    .list
+                    .get(p.building as usize)
+                    .and_then(Option::as_ref);
+                out.extend([p.building, p.used.to_bits(), p.gives.to_bits()]);
+                put(out, at.map_or(V2::default(), |b| b.at));
+            }
+        }
+        17 => {
+            out.push(CATALOG.len() as u32);
+            for i in &CATALOG {
+                out.extend([
+                    i.cost.to_bits(),
+                    i.upkeep.to_bits(),
+                    u32::from(i.jobs),
+                    i.service.map_or(0, |s| s as u32 + 1),
+                ]);
+                out.extend([i.gives, i.reach, i.smoke, i.din, i.lift].map(f32::to_bits));
+            }
+            out.push(POLICIES.len() as u32);
+            for p in &POLICIES {
+                out.push(p.cost.to_bits());
+                out.extend(p.moods.map(f32::to_bits));
+            }
+            out.push(LOANS.len() as u32);
+            LOANS
+                .iter()
+                .for_each(|l| out.extend([l.0, l.1, l.2].map(f32::to_bits)));
+        }
         10 if a > 0 => crate::scenario::kit(a - 1, out),
         10 => crate::scenario::words(city, out),
         12 => {
@@ -117,6 +205,244 @@ pub fn query(city: &City, kind: u32, a: u32, out: &mut Vec<u32>) {
             }
         }
         _ => {}
+    }
+}
+
+/// Bits: 1 without power, 2 without water, 4 homes that nobody lives in, 8 burning, 16 a ruin, 32 under water, 64 without heat it needs.
+fn state(city: &City, b: &Building) -> u32 {
+    let s = &city.state;
+    let lacks = |service| s.services.at(service, b.road) < 0.5;
+    u32::from(lacks(Service::Power))
+        | u32::from(lacks(Service::Water)) << 1
+        | u32::from(b.homes > 0 && b.people == 0 && b.built >= 1.0) << 2
+        | u32::from(b.fire > 0 && b.fire < RUIN) << 3
+        | u32::from(b.fire == RUIN) << 4
+        | u32::from(s.trouble.wet(b.at)) << 5
+        | u32::from(city.view().snow > 0.0 && lacks(Service::Heat)) << 6
+}
+
+/// A byte for each 16 m, four to a word, rows from the north west: 0 bad or none to 255 good or much. Views: 0 power, 1 water, 2 waste and
+/// sewage, 3 worth of the land, 4 mood, 5 clean air, 6 quiet, 7 fire, 8 police (and how safe it is), 9 health, 10 schools, 11 leisure and
+/// culture, 12 buses and trams, 13 free roads, 14 how dense, 15 level. Where a view has nothing to say (no road, no building) it is 0.
+fn view(city: &City, which: u32, out: &mut Vec<u32>) {
+    let s = &city.state;
+    let mut all = vec![0_u8; SIDE * SIDE];
+    let field =
+        |f: &crate::fields::Field| -> Vec<u8> { f.0.iter().map(|v| (v >> 4) as u8).collect() };
+    let bad = |f: &crate::fields::Field| -> Vec<u8> {
+        f.0.iter().map(|v| 255 - (v >> 4) as u8).collect()
+    };
+    let mean = |list: &[Service], road: u32| {
+        let sum: f32 = list.iter().map(|&k| s.services.at(k, road)).sum();
+        255.0 * sum / list.len() as f32
+    };
+    let services: &[Service] = match which {
+        0 => &[Service::Power],
+        1 => &[Service::Water],
+        2 => &[Service::Waste, Service::Sewage],
+        7 => &[Service::Fire],
+        8 => &[Service::Police],
+        9 => &[Service::Health],
+        10 => &[Service::School, Service::High, Service::University],
+        11 => &[Service::Leisure, Service::Culture],
+        12 => &[Service::Transit],
+        _ => &[],
+    };
+    match which {
+        3 => all = field(&s.fields.value),
+        5 => all = bad(&s.fields.smoke),
+        6 => all = bad(&s.fields.noise),
+        4 | 14 | 15 => {
+            for (_, b) in s
+                .buildings
+                .each()
+                .filter(|(_, b)| b.built >= 1.0 && b.item == 0)
+            {
+                let area = f32::from(b.wide) * f32::from(b.deep);
+                let v = match which {
+                    4 => 1.0 + 2.5 * f32::from(b.mood),
+                    14 => (18.0 * f32::from(b.people + b.jobs) / area).min(255.0),
+                    _ => 51.0 * f32::from(b.level),
+                } as u8;
+                let (w, d) = (f32::from(b.wide) * 4.0, f32::from(b.deep) * 4.0);
+                for (x, z) in [
+                    (0.0, 0.0),
+                    (0.7, 0.7),
+                    (-0.7, 0.7),
+                    (0.7, -0.7),
+                    (-0.7, -0.7),
+                ] {
+                    let i = cell(b.at + b.back.right() * (w * x) + b.back * (d * z));
+                    all[i] = all[i].max(v);
+                }
+            }
+        }
+        0..=13 => {
+            // What a road has, its plots have too.
+            for (id, r) in s.roads.each() {
+                let v = if which == 13 {
+                    255.0 * (1.0 - r.load / 1.5).clamp(0.0, 1.0)
+                } else {
+                    mean(services, id)
+                } as u8;
+                let parts = 1 + (r.length / 8.0) as usize;
+                for k in 0..=parts {
+                    let i = cell(crate::roads::at(&r.curve, k as f32 / parts as f32));
+                    all[i] = all[i].max(v);
+                }
+                for p in city
+                    .strips
+                    .get(id as usize)
+                    .into_iter()
+                    .flat_map(|s| &s.plots)
+                    .filter(|p| p.fit && which != 13)
+                {
+                    let i = cell(p.at);
+                    all[i] = all[i].max(v);
+                }
+            }
+        }
+        _ => {}
+    }
+    out.extend(
+        all.chunks_exact(4)
+            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])),
+    );
+}
+
+/// Number, wide | deep << 8 | item << 16 | zone << 24, level | `state` << 8, mood; people, room, workers, jobs; four ages; went to high
+/// school, to university; worth of the land, smoke, noise, crime (0 to 255); minutes to work, to shops; what the next level asks for: mood,
+/// worth, percent schooled in the city; for a thing of the catalogue who comes and for how many it is enough (else 0), coins a month; place;
+/// then how many reasons, and each: `Reason`, points. The mood goes towards 52 and the sum of all reasons.
+fn about(city: &City, id: u32, out: &mut Vec<u32>) {
+    let s = &city.state;
+    let Some(Some(b)) = s.buildings.list.get(id as usize) else {
+        return;
+    };
+    out.extend([
+        id,
+        u32::from_le_bytes([b.wide, b.deep, b.item, b.zone]),
+        u32::from(b.level) | state(city, b) << 8,
+        u32::from(b.mood),
+        u32::from(b.people),
+        u32::from(b.room()),
+        u32::from(b.workers),
+        u32::from(b.jobs),
+    ]);
+    out.extend(b.folk.ages.map(u32::from));
+    out.extend([u32::from(b.folk.high), u32::from(b.folk.learned)]);
+    let f = &s.fields;
+    out.extend([&f.value, &f.smoke, &f.noise, &f.crime].map(|f| f.get(b.at).to_bits()));
+    for all in [&s.services.minutes, &s.services.shops] {
+        out.push(u32::from(all.get(b.road as usize).copied().unwrap_or(0)));
+    }
+    let (mood, worth, schooled) = needs::asks(b.zone(), b.level);
+    out.extend([mood, worth, schooled].map(f32::to_bits));
+    let post = b.thing().and_then(|i| i.service).and_then(|k| {
+        s.services.posts[k as usize]
+            .iter()
+            .find(|p| p.building == id)
+    });
+    out.extend(post.map_or([0; 2], |p| [p.used.to_bits(), p.gives.to_bits()]));
+    out.push(
+        b.thing()
+            .map_or(0.0, |i| {
+                i.upkeep
+                    * s.economy.budget[i.service.map_or(crate::buildings::ROADS, |s| s as usize)]
+            })
+            .to_bits(),
+    );
+    put(out, b.at);
+    // A thing of the catalogue has no opinions, only what it lacks.
+    let mind = needs::mind(&city.view(), b).sorted();
+    out.push(mind.count as u32);
+    for (reason, points) in &mind.list[..mind.count] {
+        out.extend([*reason as u32, points.to_bits()]);
+    }
+}
+
+/// Last month's income (`Books`: 8) and expenses (17), then the same as a month would be now, budgets (15, 1 is usual); policies in force as
+/// bits, months that the ministry stays, months without money; how many loans, and each: coins left, coins a month.
+fn books(city: &City, out: &mut Vec<u32>) {
+    let s = &city.state;
+    let e = &s.economy;
+    let now = e.count(&s.buildings, &s.roads, &s.policies);
+    for b in [&e.books, &now] {
+        out.extend(b.income.map(f32::to_bits));
+        out.extend(b.expenses.map(f32::to_bits));
+    }
+    out.extend(e.budget.map(f32::to_bits));
+    out.extend([
+        s.policies.0,
+        u32::from(e.ministry),
+        u32::from(e.red),
+        e.loans.len() as u32,
+    ]);
+    for l in &e.loans {
+        out.extend([l.left.to_bits(), l.rate.to_bits()]);
+    }
+}
+
+/// All f32. 0 mood, 1 clean air, 2 schooled, 3 studied, 4 crime, 5 worth of the land, 6 percent without work, 7 people without power, 8 water,
+/// 9 heat, 10 percent of power from wind and sun, 11 minutes to work; 12 four ages; 16 people who can work and 19 jobs, by schooling; 22 share
+/// of those jobs filled; 25 shops for people, 26 people for shops, 27 ways for goods (1 is enough); 28 room in homes; 29 this month: came, born,
+/// died, left; 33 charge of the batteries, 34 what they hold; 35 days of heat left, 36 metres of flood; 37 for each zone the three largest parts
+/// of its wish: `Reason`, share; 67 for each service: need, made, got, how much a town of this size expects it, 0..1.
+fn state_of(city: &City, out: &mut Vec<u32>) {
+    let s = &city.state;
+    let e = &s.economy;
+    let mut f = |v: f32| out.push(v.to_bits());
+    [
+        e.happy,
+        e.air,
+        e.schooled,
+        e.learned,
+        e.crime,
+        e.value,
+        100.0 * e.idle,
+    ]
+    .into_iter()
+    .for_each(&mut f);
+    [e.dark, e.dry, e.cold]
+        .into_iter()
+        .for_each(|v| f(v as f32));
+    [e.clean, s.traffic.habits()[0]]
+        .into_iter()
+        .for_each(&mut f);
+    e.ages
+        .iter()
+        .chain(&e.hands)
+        .chain(&e.asked)
+        .for_each(|&v| f(v as f32));
+    e.fill.into_iter().for_each(&mut f);
+    [e.shopping, e.customers, e.trade, e.room as f32]
+        .into_iter()
+        .for_each(&mut f);
+    [e.came, e.born, e.died, e.left.iter().sum()]
+        .into_iter()
+        .for_each(|v| f(v as f32));
+    let today = s.tick / crate::DAY;
+    let water = s
+        .trouble
+        .level
+        .max(s.story.rule(crate::scenario::Rule::Water));
+    [
+        s.services.charge,
+        s.services.store,
+        s.trouble.hot_until.saturating_sub(today) as f32,
+        water,
+    ]
+    .into_iter()
+    .for_each(&mut f);
+    for (reason, share) in e.why[1..].iter().flatten() {
+        f(f32::from(*reason));
+        f(*share);
+    }
+    for service in ALL_SERVICES {
+        let sum = &s.services.sums[service as usize];
+        [sum.need, sum.made, sum.got, expected(service, e.people)]
+            .into_iter()
+            .for_each(&mut f);
     }
 }
 
