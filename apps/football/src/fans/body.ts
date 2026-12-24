@@ -293,16 +293,12 @@ function person(p: Person, near: boolean): FanMesh {
       "top",
     );
   // A scarf around the neck; the shader takes it away from those who have none.
-  t.tube(
-    [
-      { y: 1.425, w: 0.105, d: 0.1, z: -0.006, bones: [B.chest], open: 0.8 },
-      { y: 1.465, w: 0.1, d: 0.098, z: -0.006, bones: [B.chest] },
-      { y: 1.505, w: 0.066, d: 0.07, z: 0, bones: [B.chest] },
-    ].slice(near ? 0 : 1),
-    near ? 8 : 5,
-    FanPart.scarf,
-    "none",
-  );
+  const knit: Ring[] = [
+    { y: 1.425, w: 0.105, d: 0.1, z: -0.006, bones: [B.chest], open: 0.8 },
+    { y: 1.465, w: 0.1, d: 0.098, z: -0.006, bones: [B.chest] },
+    { y: 1.505, w: 0.066, d: 0.07, z: 0, bones: [B.chest] },
+  ];
+  t.tube(near ? knit : knit.slice(1), near ? 8 : 5, FanPart.scarf, "none");
   if (near)
     t.tube(
       [
@@ -380,7 +376,7 @@ function person(p: Person, near: boolean): FanMesh {
             open: 0.45,
           },
         ],
-        7,
+        6,
         FanPart.legs,
         "none",
       );

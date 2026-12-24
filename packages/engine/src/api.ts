@@ -74,6 +74,8 @@ export interface Material {
    * glow is `emissive * picture`, as on a screen, and `baseColor` is the glass in front of it.
    */
   picture?: Picture;
+  /** Made by `addFigures`: who it is. */
+  figure?: number;
 }
 
 /**
@@ -590,6 +592,27 @@ export const FanState = {
 export const FAN_STATE_FLOATS = 64;
 
 /** A mesh that bends with bones. */
+/** The look of up to `count` people, see outdoor/figures.wgsl. */
+export interface FiguresDesc {
+  /** WGSL with `fn paint_figure(in: Varying) -> Painted`. */
+  paint: string;
+  /** Of their own: `texel` and `slope` of surface.wgsl read them once `material.layer` is set. */
+  textures: MaterialTextures;
+  /** What is printed on them, `prints` in the shader. */
+  prints: GPUTexture;
+  count: number;
+  /** vec4 per figure, `row(n)` in the shader. */
+  rows: number;
+}
+export interface Figures {
+  /** `rows` * 4 floats per figure. */
+  readonly data: Float32Array<ArrayBuffer>;
+  /** One per figure. */
+  readonly materials: readonly MaterialId[];
+  /** Sends `data`. */
+  write(): void;
+}
+
 export interface SkinDesc {
   mesh: MeshData;
   /** Four bones per vertex, and their weights, which add up to 255. */
@@ -971,6 +994,8 @@ export interface Engine {
   /** Once per world, see outdoor/fans.ts. */
   addFans(desc: FansDesc): Fans;
   addSkin(skin: SkinDesc): SkinId;
+  /** Once. People whose surface the game paints, for `addCharacter`. */
+  addFigures(desc: FiguresDesc): Figures;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the
    * same `skin` it also shares the bent vertices: another material over the same shape.

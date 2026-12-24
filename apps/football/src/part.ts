@@ -10,6 +10,60 @@ export interface Seen {
   readonly words: Uint32Array<ArrayBuffer>;
   /** A replay runs: no display of the match, no controls. */
   replay: boolean;
+  /** Something staged: walk-out, line-up, ceremony. Set together with `replay`. Acts then may be those of `StageAct`. */
+  scene: boolean;
+  /** Seconds that passed in what is shown: less than the frame's in slow motion, 0 while it stands. Bodies move by this one. */
+  dt: number;
+  /** The picture has jumped: springs, blends and planted feet begin anew. For one frame. */
+  cut: boolean;
+}
+
+/** What people do only in scenes, in `About.act` beside `Act`. `since`, `meetIn` and `meetAt` count as always. */
+export const StageAct = {
+  /** Upright and calm, one behind the other. */
+  walkOut: 64,
+  /** Stands in line, looks ahead. Variant 0 hands behind the back, 1 arms on the neighbours' shoulders. */
+  lineUp: 65,
+  /** The right hand reaches `meetAt`. */
+  shake: 66,
+  applaud: 67,
+  /** Both hands hold the cup at `meetAt`, which rises over the head. */
+  lift: 68,
+  /** The referee flips the coin: up at `meetIn` 0. */
+  toss: 69,
+} as const;
+
+/** Where things stand around the pitch, metres. `stadium` changes the values while it builds; `show` keeps its cameras by them. */
+export interface Places {
+  /** The main camera when the ball is in the middle; it may slide 40 m along x. Nothing stands between it and the pitch. */
+  gantry: [number, number, number];
+  /** Where the teams come out, on the ground. */
+  tunnel: [number, number, number];
+  /** The middle of each bench, home and away. */
+  benches: [[number, number, number], [number, number, number]];
+  /** Free air for cameras: up to this far from the centre spot in x and z, from the grass to below `roof`. */
+  free: { x: number; z: number; roof: number };
+  /** Everything of the stadium lies below this height and within this radius. */
+  top: number;
+  radius: number;
+}
+
+/** The camera as the player wants it, and what others need to know of it. `play` writes the wishes, `show` the rest. */
+export interface View {
+  /** `end` looks from goal to goal, `behind` over the shoulder of the leading player. */
+  kind: "tele" | "wide" | "end" | "behind";
+  /** Both 0..1, 0.5 the usual. */
+  zoom: number;
+  height: number;
+  replays: "all" | "goals" | "none";
+  /** No shake, no fast sweeps. */
+  calm: boolean;
+  /** Where up on the stick points, as `Body.yaw`: 0 along -Z. Turn the stick by it. */
+  yaw: number;
+  /** Something runs that a press may skip. `show` listens to presses itself. */
+  skippable: boolean;
+  /** Set it to open or close photo mode; time stands still meanwhile. */
+  photo: boolean;
 }
 
 /** What every part of the page gets. */
@@ -24,6 +78,8 @@ export interface Stage {
   /** Of the supporters: for `fans` and `sound`. */
   readonly mood: Mood;
   readonly params: URLSearchParams;
+  readonly places: Places;
+  readonly view: View;
   /** No menu, no sound. */
   readonly still: boolean;
 }

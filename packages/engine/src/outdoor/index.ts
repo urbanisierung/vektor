@@ -12,6 +12,7 @@ import {
 import { createBeyond } from "./beyond";
 import { createCity } from "./city";
 import { createDecks } from "./decks";
+import { createFigures } from "./figures";
 import { createCrowd } from "./crowd";
 import { createFans } from "./fans";
 import { createGrass } from "./grass";
@@ -45,6 +46,7 @@ export function createOutdoor(
   const harbour = createHarbour(ctx, scene, stats, streets);
   const crowd = createCrowd(ctx, scene, camera, stats);
   const fans = createFans(ctx, scene, camera, stats);
+  const figures = createFigures(ctx, scene);
   const feature: Feature = {
     name: "outdoor",
     passes: {
@@ -63,6 +65,7 @@ export function createOutdoor(
       harbour.destroy();
       crowd.destroy();
       fans.destroy();
+      figures.destroy();
       beyond.destroy();
       grass.destroy();
       skin.destroy();
@@ -101,6 +104,7 @@ export function createOutdoor(
     },
     addCrowd: crowd.add,
     addFans: fans.add,
+    addFigures: figures.add,
     addSkin: skin.addSkin,
     addCharacter: skin.addCharacter,
   };
