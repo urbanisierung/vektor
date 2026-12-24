@@ -1,4 +1,5 @@
 /** The procedural daylight sky: drawn behind everything, and filtered into the map that lights shade. */
+import { KEEP_DEPTH } from "../gpu/depth";
 import { type EngineContext, type Feature, type Frame, type Tier, isLean } from "../api";
 import { Day, type Daylight } from "./daylight";
 import { sheetOf } from "./cloudplan";
@@ -390,7 +391,7 @@ export function createSky(
       drawDesc = {
         label: "sky",
         colorAttachments: [{ view: targets.hdr.createView(), loadOp: "load", storeOp: "store" }],
-        depthStencilAttachment: { view: targets.depth.createView(), depthReadOnly: true },
+        depthStencilAttachment: { view: targets.depth.createView(), ...KEEP_DEPTH },
       };
     },
     passes: {

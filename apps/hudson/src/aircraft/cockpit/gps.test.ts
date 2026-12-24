@@ -62,7 +62,12 @@ const written = (width: number): [number | undefined, number][] => {
     writeTexture: (to: GPUTexelCopyTextureInfo, _: unknown, __: unknown, size: number[]) =>
       calls.push([to.mipLevel, size[0]!]),
   } as unknown as GPUQueue;
-  createMap(queue, { width } as GPUTexture, 0, land()).update(1, 0, 0, 0);
+  createMap(queue, { width, format: "rgba8unorm-srgb" } as GPUTexture, 0, land()).update(
+    1,
+    0,
+    0,
+    0,
+  );
   return calls;
 };
 
