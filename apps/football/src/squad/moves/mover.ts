@@ -88,6 +88,8 @@ export class Mover {
   readonly tip = { pitch: 0, roll: 0, yaw: 0, y: 0, z: 0 };
   /** Jumps by itself: metres off the ground. Set `ownFeet` too. */
   hop = 0;
+  /** Hips this much lower than the gait has them, metres; the feet stay. */
+  sink = 0;
   /** Hands that must be at a place in model space: xyz and how surely, left then right. */
   readonly hands = new Float32Array(8);
   /** The forehead must be there: xyz and how surely. The body comes with it. */
@@ -103,6 +105,13 @@ export class Mover {
   holds = 0;
   /** The ball between the hands, in the world, and how surely it is there. */
   readonly carry = new Float32Array(4);
+  /** Which palms carry it: 0 both, 1 the left, 2 the right. */
+  carryHand = 0;
+  // --- State of moves
+  /** Seconds of standing with nothing to do. */
+  calm = 0;
+  /** The keeper's last dive or catch, see `K` in keeper.ts: what `hold` goes on from. */
+  readonly keeping = new Float32Array(17);
   /** How far the picture has moved and turned the body away from the sim's place; moves aim it, it swings back by itself. */
   readonly shift = new Float32Array(2);
   turn = 0;
@@ -204,10 +213,12 @@ export class Mover {
     pose.set(this.rest);
     this.ownFeet = false;
     this.hop = 0;
+    this.sink = 0;
     this.attention = 1;
     this.gazes = 0;
     this.holds = 0;
     this.carry[3] = 0;
+    this.carryHand = 0;
     this.hands.fill(0);
     this.brow.fill(0);
     Object.assign(this.tip, NO_TIP);
@@ -224,7 +235,10 @@ export class Mover {
     // Whoever got up walks on from where the feet are.
     if (!this.ownFeet && this.footed && !this.kick.on) for (const n of [0, 1]) gait.release(n);
     const lift = this.lift + this.hop;
-    if (!this.ownFeet) gait.write(pose, lift);
+    if (!this.ownFeet) {
+      gait.write(pose, lift);
+      pose[P.hips + 1]! -= this.sink;
+    }
     this.kick.guide();
 
     this.breathe(dt);
@@ -275,9 +289,16 @@ export class Mover {
     }
     if (this.ownFeet) this.leaveFeet(lift);
     if (this.carry[3]! > 0) {
-      // Between the palms.
-      for (let c = 0; c < 3; c++)
-        this.carry[c] = (rig.at[PALMS[0]! * 3 + c]! + rig.at[PALMS[1]! * 3 + c]!) / 2;
+      const one = this.carryHand - 1;
+      for (let c = 0; c < 3; c++) {
+        const [a, b] = [rig.at[PALMS[0]! * 3 + c]!, rig.at[PALMS[1]! * 3 + c]!];
+        if (one < 0) this.carry[c] = (a + b) / 2;
+        else {
+          // In one hand it lies beyond the knuckles, on the fingers.
+          const k1 = one ? b : a;
+          this.carry[c] = k1 + 0.6 * (k1 - rig.at[WRISTS[one]! * 3 + c]!) + (c === 1 ? 0.05 : 0);
+        }
+      }
     }
     this.cloth.update(dt, this.fresh, this.vx, this.vz);
     this.fresh = false;
@@ -497,6 +518,7 @@ export class Mover {
 
 const NO_TIP = { pitch: 0, roll: 0, yaw: 0, y: 0, z: 0 };
 const PALMS = [bone("middle1L"), bone("middle1R")];
+const WRISTS = [bone("handL"), bone("handR")];
 const ANGLES = [P.tilt, P.head, P.foot + 3, P.foot + FOOT + 3].flatMap((o) => [o, o + 1, o + 2]);
 const q = new Float32Array(8);
 const v = new Float32Array(3);
