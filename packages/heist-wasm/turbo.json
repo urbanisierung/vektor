@@ -12,6 +12,7 @@
     },
     "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/heist-wasm/**"] },
     "test": {
+      "env": ["CI", "RULES"],
       "dependsOn": ["build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,heist,heist-wasm}/**"]
     }

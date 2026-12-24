@@ -7,7 +7,7 @@ import type { Paper } from "./plan";
 
 const PAGE = 2048;
 /** As the engine's pictures have it: pages per tier, cells, and a gutter around each picture. */
-const PAGES: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3, ultra: 4 };
+const PAGES: Readonly<Record<Tier, number>> = { phone: 1, low: 1, medium: 2, high: 3, ultra: 4 };
 const CELL = 16;
 const GUTTER = 4;
 const THUMBNAIL_SHARE = 0.55;

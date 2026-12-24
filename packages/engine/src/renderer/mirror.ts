@@ -8,7 +8,13 @@ import blurShader from "./mirror_blur.wgsl?raw";
 import { mirrorMatrix, type Sight } from "./sight";
 
 /** Internal resolution divided by the mirror's. 0: none. */
-export const MIRROR_SCALE: Record<Tier, number> = { low: 0, medium: 3, high: 2, ultra: 2 };
+export const MIRROR_SCALE: Record<Tier, number> = {
+  phone: 0,
+  low: 0,
+  medium: 3,
+  high: 2,
+  ultra: 2,
+};
 const FORMAT: GPUTextureFormat = "rgba16float";
 const LEVELS = 6;
 /** The floor itself and what lies flat on it stay out, metres. */

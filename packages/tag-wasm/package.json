@@ -12,7 +12,7 @@
     "lint": "vp lint && cargo clippy -p tag-wasm --target wasm32-unknown-unknown --locked -- -D warnings",
     "format:check": "vp fmt --check && cargo fmt -p tag-wasm --check",
     "typecheck": "tsc --noEmit",
-    "test": "cargo build --release --locked -p tag --example tag_soak && vp test run"
+    "test": "if [ -n \"$CI\" ] && [ -z \"$RULES\" ]; then echo in .github/workflows/rules.yml; else cargo build --release --locked -p tag --example tag_soak && vp test run; fi"
   },
   "dependencies": {
     "@vektor/tag-crate": "workspace:*",

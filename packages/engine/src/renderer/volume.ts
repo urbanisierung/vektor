@@ -3,7 +3,7 @@
  * change and gathered into irradiance and distance tiles (`volume_irradiance` in daylight.wgsl). Each
  * round lights the pictures with the last round's result, which adds one bounce.
  */
-import { type EngineContext, type Feature, type Frame, type Stats } from "../api";
+import { type EngineContext, type Feature, type Frame, type Stats, isLean } from "../api";
 import { Day, type Daylight } from "./daylight";
 import { type DrawList } from "./cull";
 import { BatchFlag } from "./geometry";
@@ -37,7 +37,7 @@ export function createVolume(
 ) {
   const { device, environment } = ctx;
   const { data, words } = daylight;
-  const face = ctx.quality.tier === "low" ? 8 : 12;
+  const face = isLean(ctx.quality.tier) ? 8 : 12;
   let grid: VolumeGrid | undefined;
   let made: ReturnType<typeof create> | undefined;
   let capturing: ReturnType<typeof createCapture> | undefined;

@@ -26,6 +26,7 @@ import { createNodes, type Nodes, patchIndices } from "./terrainplan";
 
 /** `finest`: how far the finest level reaches, metres; `far`: where the painted patterns end. */
 const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail: number }> = {
+  phone: { finest: 80, far: 170, relief: 0, detail: 0 },
   low: { finest: 80, far: 170, relief: 0, detail: 0 },
   medium: { finest: 110, far: 700, relief: 0, detail: 0 },
   high: { finest: 150, far: 1800, relief: 0.035, detail: 1 },

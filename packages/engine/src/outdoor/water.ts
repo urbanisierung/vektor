@@ -34,6 +34,7 @@ const SEA_VERTICES = 112 * 160 * 6;
 const KINDS = { still: 0, river: 1, sea: 2, fall: 3 } as const;
 /** Steps through the screen and over the heights for what the water mirrors. */
 const STEPS: Record<Tier, readonly [number, number]> = {
+  phone: [0, 6],
   low: [0, 6],
   medium: [8, 7],
   high: [14, 9],

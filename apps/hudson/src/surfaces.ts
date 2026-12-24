@@ -2,7 +2,7 @@
  * The one array of surface textures. The engine has room for one, so every part of the picture lists its
  * layers here and asks for them by name: `layer: SURFACES["kite-skin"]!`.
  */
-import type { Engine, MaterialTextures } from "@vektor/engine";
+import { isLean, type Engine, type MaterialTextures } from "@vektor/engine";
 import { paintSurfaces } from "@vektor/shell";
 import { COCKPIT } from "./aircraft/cockpit/surfaces";
 import { AIRCRAFT } from "./aircraft/surfaces";
@@ -102,7 +102,7 @@ function drawPicture(
 
 /** The textures are the game's: a part may write into its own layers later on (screens). */
 export async function loadSurfaces(engine: Engine): Promise<MaterialTextures> {
-  const texels = engine.context.quality.tier === "low" ? SIZE / 2 : SIZE;
+  const texels = isLean(engine.context.quality.tier) ? SIZE / 2 : SIZE;
   const jobs = surfaceJobs(SETS, drawPicture, texels);
   const textures = await paintSurfaces(engine.context.device, jobs, texels);
   engine.setMaterialTextures(textures);

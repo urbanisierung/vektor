@@ -1,5 +1,5 @@
 /** The whole building: shell, furniture, lamps, doors and the moods. */
-import type { Engine, ReflectionProbe, Rgb } from "@vektor/engine";
+import { isLean, type Engine, type ReflectionProbe, type Rgb } from "@vektor/engine";
 import { createSurfaceTextures, SOLID_STRIDE, Solid } from "@vektor/shell";
 import { createDoors, type Doors } from "./doors";
 import { Kit, RoomKit } from "./kit";
@@ -46,7 +46,7 @@ export function createBuilding(
       context.device,
       paint,
       SIZES,
-      texels ?? (context.quality.tier === "low" ? 512 : 1024),
+      texels ?? (isLean(context.quality.tier) ? 512 : 1024),
     ),
   );
   const kit = new Kit(engine);

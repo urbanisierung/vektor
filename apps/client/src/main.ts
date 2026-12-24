@@ -1,5 +1,5 @@
 import { createDevices, createEngine, type Quality, type Tier } from "@vektor/engine";
-import { createResolution, displayInterval, type Overlay } from "@vektor/shell";
+import { createResolution, displayInterval, type Overlay, readyPhone } from "@vektor/shell";
 import { loadSim, Match, TICK_HZ } from "@vektor/sim-wasm";
 import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
 import { createContent } from "./content";
@@ -77,6 +77,7 @@ async function start(): Promise<void> {
   }
 
   addEventListener("resize", fit);
+  readyPhone();
   const solo = params.has("offline");
   const online = solo ? null : createOnline(sim, params.get("server") || "/ws");
   const devices = createDevices();

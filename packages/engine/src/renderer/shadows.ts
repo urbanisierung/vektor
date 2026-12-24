@@ -40,7 +40,7 @@ import { type Sight } from "./sight";
 import vertexShader from "./vertex.wgsl?raw";
 
 /** Soft shadow taps per tier: filter, blocker search. */
-const TAPS = { low: [1, 0], medium: [4, 4], high: [6, 5], ultra: [10, 8] } as const;
+const TAPS = { phone: [1, 0], low: [1, 0], medium: [4, 4], high: [6, 5], ultra: [10, 8] } as const;
 /** Views of static maps drawn in one frame. */
 const STATIC_VIEWS = 240;
 /** The same once every light in sight has its map: the others get theirs ahead of time. */

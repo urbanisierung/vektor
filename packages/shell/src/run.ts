@@ -1,5 +1,6 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
 import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
+import { readyPhone } from "./phone";
 import { createResolution, displayInterval } from "./resolution";
 import {
   type Controls,
@@ -195,6 +196,7 @@ async function start(setup: GameSetup): Promise<void> {
   }
 
   addEventListener("resize", fit);
+  readyPhone();
   const online =
     params.has("offline") || setup.socket === undefined
       ? null
