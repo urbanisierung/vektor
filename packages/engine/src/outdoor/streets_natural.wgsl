@@ -136,9 +136,9 @@ fn bounded(ground: vec3f, kept: f32) -> vec3f {
   // Hedges have gaps, and their shade lies beside them.
   let grown = step(0.28, hash2(parcel.lane + 3)) * smoothstep(0.3, 0.38, wave[BUSH]) * kept;
   let bush = 2.0 + 2.6 * smoothstep(0.5, 0.7, wave[PATCH]);
-  let hedge = grown * (1.0 - smoothstep(bush, bush + 0.6 + 0.6 * spot.texel, parcel.edge));
+  let hedge = grown * (1.0 - smoothstep(bush, bush + 0.6 + 0.6 * spot.texel, parcel.edge + 5.0 * (wave[TUFT_2] - 0.5)));
   c *= 1.0 - 0.45 * grown * (1.0 - smoothstep(bush, bush + 3.5, parcel.edge));
-  c = mix(c, vec3f(0.03, 0.041, 0.018) * (0.45 + 1.1 * wave[TUFT]), hedge * 0.92);
+  c = mix(c, vec3f(0.03, 0.041, 0.018) * (0.2 + 1.6 * wave[TUFT]), hedge * 0.92);
   // Two ruts and grass between them.
   let track = 1.0 - smoothstep(1.7, 2.3 + 0.6 * spot.texel, parcel.border);
   let ruts = mix(1.0, smoothstep(0.35, 0.8, parcel.border), 1.0 - smoothstep(0.3, 1.2, spot.texel));
@@ -163,7 +163,7 @@ fn grass(s: Site) -> vec3f {
   } else if crop > 0.68 { // left alone: tussocks, thistles, young bushes
     rough = 1.0;
     c = mix(c, vec3f(0.13, 0.113, 0.062), 0.55) * (0.7 + 0.6 * wave[TUFT_2]);
-    c = mix(c, vec3f(0.036, 0.046, 0.02), 0.85 * smoothstep(0.7, 0.76, wave[SPOTS]) * smoothstep(0.4, 0.6, wave[MID]));
+    c = mix(c, vec3f(0.036, 0.046, 0.02), 0.7 * smoothstep(0.64, 0.84, 0.6 * wave[SPOTS] + 0.4 * wave[TUFT]) * smoothstep(0.4, 0.6, wave[MID]));
   } else { // grazed: short, darker where cattle leaves it
     c *= 1.06 - 0.3 * smoothstep(0.6, 0.72, wave[TUFT_2]);
   }
@@ -175,7 +175,7 @@ fn grass(s: Site) -> vec3f {
   let worn = 0.6 * smoothstep(0.66, 0.78, 0.7 * wave[SCAR] + 0.3 * wave[MID] + 0.1 * s.slope) * (1.0 - 0.5 * rough);
   let trail = 1.0 - smoothstep(0.35, 0.8 + 0.6 * spot.texel, abs(wave[TRAIL] - 0.5 + 0.05 * (wave[MID] - 0.5)) * 126.0);
   c = mix(c, soil(), max(worn, 0.6 * trail * (1.0 - smoothstep(1.0, 2.5, spot.texel))));
-  return c * (0.5 + 0.55 * small + 0.5 * wave[DUST]);
+  return c * (0.12 + 0.45 * small + 0.8 * wave[DUST] + 0.5 * wave[TUFT]);
 }
 
 // Meadows and, where farmers were before the town or the map says so, fields.
@@ -201,7 +201,7 @@ fn country(s: Site, farm: bool) -> vec3f {
     } else if crop < 0.79 { // rape in bloom
       c = vec3f(0.27, 0.24, 0.045);
     } else if crop < 0.92 { // ploughed
-      c = mix(vec3f(0.095, 0.071, 0.05), vec3f(0.155, 0.122, 0.09), tone) * (0.75 + 0.5 * row);
+      c = mix(vec3f(0.1, 0.075, 0.046), vec3f(0.165, 0.13, 0.085), tone) * (0.75 + 0.5 * row);
     } else { // stubble
       c = vec3f(0.19, 0.16, 0.095) * (0.85 + 0.3 * smoothstep(-0.3, 0.3, sin(y * 0.52)));
     }
@@ -257,8 +257,13 @@ fn stone(s: Site) -> vec3f {
 fn heath(s: Site) -> vec3f {
   let bush = smoothstep(0.42, 0.62, wave[SCAR]);
   let shrub = mix(vec3f(0.055, 0.052, 0.024), vec3f(0.1, 0.055, 0.062), 0.65 * smoothstep(0.55, 0.8, wave[BLOOM]));
-  let c = mix(vec3f(0.12, 0.11, 0.05), shrub, bush) * (0.62 + 0.45 * wave[TUFT] + 0.35 * wave[WIDE]);
-  let boulder = smoothstep(0.76, 0.8, wave[SPOTS]) * (1.0 - smoothstep(1.0, 2.5, spot.texel));
+  // Pale grass, green where water seeps, dark peat, and stones where the wind takes the soil: patches of a hundred metres.
+  let high = 0.45 * wave[BROAD] + 0.35 * wave[MID] + 0.2 * wave[SCAR];
+  var open = mix(vec3f(0.062, 0.078, 0.03), vec3f(0.165, 0.142, 0.075), smoothstep(0.34, 0.6, high));
+  open = mix(open, vec3f(0.07, 0.054, 0.036), 0.8 * smoothstep(0.52, 0.66, 0.6 * wave[TRAIL] + 0.4 * wave[WIDE]));
+  open = mix(open, vec3f(0.19, 0.175, 0.15), smoothstep(0.56, 0.7, high + 0.35 * s.slope * wave[PATCH]));
+  let c = mix(open, shrub, 0.8 * bush) * (0.5 + 0.55 * wave[TUFT] + 0.5 * wave[WIDE]);
+  let boulder = 0.8 * smoothstep(0.66, 0.74, 0.6 * wave[SPOTS] + 0.4 * wave[TUFT_2]) * smoothstep(0.45, 0.6, high) * (1.0 - smoothstep(1.0, 2.5, spot.texel));
   return mix(c, vec3f(0.2, 0.19, 0.175) * (0.6 + 0.6 * wave[DUST]), boulder);
 }
 
