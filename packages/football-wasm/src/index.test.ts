@@ -24,6 +24,8 @@ test("the offsets and numbers are those of the crate", async () => {
     ["lib", "cue", contract.CueKind],
     ["lib", "count", contract.Count],
     ["pad", "button", contract.Button],
+    ["referee", "sign", contract.Sign],
+    ["referee", "react", contract.React],
     ["team", "skill", Object.fromEntries(SKILLS.map((name, i) => [name, i]))],
   ] as const;
   for (const [source, name, here] of modules) {
@@ -37,7 +39,12 @@ test("the offsets and numbers are those of the crate", async () => {
   for (const [source, name, here] of [
     ["body", "Act", contract.Act],
     ["body", "Part", contract.Part],
+    ["body", "Trick", contract.Trick],
+    ["ball", "Grass", contract.Grass],
+    ["pad", "Help", contract.Help],
     ["rules", "Phase", contract.Phase],
+    ["rules", "Ends", contract.Ends],
+    ["referee", "Why", contract.Why],
   ] as const) {
     const body = (await rust(source)).match(new RegExp(`pub enum ${name} \\{([^}]*)\\}`))![1]!;
     const there = [...body.matchAll(/(\w+) = (\d+),/g)].map(([, key, value]) => [

@@ -12,6 +12,7 @@ import {
 import { createBeyond } from "./beyond";
 import { createCity } from "./city";
 import { createDecks } from "./decks";
+import { createFigures } from "./figures";
 import { createCrowd } from "./crowd";
 import { createGrass } from "./grass";
 import { createHarbour } from "./harbour";
@@ -20,6 +21,7 @@ import { type Scene } from "./scene";
 import { createSkin } from "./skin";
 import { createStreets } from "./streets";
 import { createTerrain } from "./terrain";
+import { createTurf } from "./turf";
 import { createWater } from "./water";
 
 export function createOutdoor(
@@ -43,12 +45,15 @@ export function createOutdoor(
   const quays = createQuays(ctx, scene, stats, () => town.ground);
   const harbour = createHarbour(ctx, scene, stats, streets);
   const crowd = createCrowd(ctx, scene, camera, stats);
+  const turf = createTurf(ctx, scene, camera, stats);
+  const figures = createFigures(ctx, scene);
   const feature: Feature = {
     name: "outdoor",
     passes: {
       simulate(frame) {
         water.update(frame);
         skin.update(frame);
+        turf.update(frame);
       },
       transparent: water.draw, // under the scene's glass
     },
@@ -60,6 +65,8 @@ export function createOutdoor(
       quays.destroy();
       harbour.destroy();
       crowd.destroy();
+      turf.destroy();
+      figures.destroy();
       beyond.destroy();
       grass.destroy();
       skin.destroy();
@@ -97,6 +104,8 @@ export function createOutdoor(
       };
     },
     addCrowd: crowd.add,
+    setTurf: turf.set,
+    addFigures: figures.add,
     addSkin: skin.addSkin,
     addCharacter: skin.addCharacter,
   };

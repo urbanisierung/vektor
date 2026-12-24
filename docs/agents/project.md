@@ -55,3 +55,4 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   In CI these tests run in `.github/workflows/hudson.yml`, not in `ci.yml`: with `CI` set they are skipped unless `HUDSON` is set, too.
 - Floodlight, the football game (`football`): plan and commands in `docs/plan/football/README.md`. Whole matches of the computer against itself:
   `cargo run --release -p football --example matches 20 6 1`. In CI its tests run in `.github/workflows/football.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FOOTBALL` is set, too.
+  How they move, in strips of 12 frames within a second: `node strip.mjs out.png "shoot&from=90"` in `apps/football`; the rest at the end of `docs/plan/football/motion.md`.

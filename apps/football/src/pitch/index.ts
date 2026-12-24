@@ -1,76 +1,72 @@
-/** The pitch: turf and lines. Now flat colours; workstream `turf` makes the grass. Goals: stadium/goals.ts. */
-import { Mesher } from "@vektor/shell";
+/** The pitch: grass, lines and what the match leaves on them (`Engine.setTurf`). Goals: stadium/goals.ts. */
+import { TurfMow } from "@vektor/engine";
+import { Match } from "@vektor/football-wasm";
+import type { Ground } from "../clubs/list";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
+import { createTraces } from "./traces";
 
 export const HALF_LENGTH = 52.5;
 export const HALF_WIDTH = 34;
 export const GOAL_HALF = 3.66;
 export const GOAL_HEIGHT = 2.44;
-const LINE = 0.12;
+/** Half size of the natural grass; artificial grass lies around it as far as `AROUND`. */
+export const GRASS = [56.5, 37] as const;
+export const AROUND = [60.5, 42] as const;
+/** Technical areas before the benches, on the far side from the gantry: min x, min z, max x, max z. */
+export const AREAS = [
+  [-22, -37.6, -8, -35],
+  [8, -37.6, 22, -35],
+] as const;
 
-export function createPitch({ engine }: Stage): Part {
-  const one = engine.createTransforms(1);
-  one.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-  const put = (mesher: Mesher, material: Parameters<typeof engine.addMaterial>[0]): void => {
-    engine.addBatch({
-      mesh: engine.addMesh(mesher.build(30)),
-      material: engine.addMaterial(material),
-      transforms: one,
-      instances: new Uint32Array([0]),
-    });
+/** How each ground is mown, metres a stripe, and how its grass has come through the winter. */
+const CARE: Readonly<Record<Ground, { mow: keyof typeof TurfMow; stripe: number; wear: number }>> =
+  {
+    bowl: { mow: "checks", stripe: 5.25, wear: 0.4 },
+    tight: { mow: "across", stripe: 5.25, wear: 0.8 },
+    canopy: { mow: "circles", stripe: 4.6, wear: 0.3 },
+    harbour: { mow: "diagonal", stripe: 5.5, wear: 0.65 },
   };
-  const grass = { roughness: 1, layer: SURFACES["turf"]!, tiling: 0.5 };
-  // Mown in 18 stripes, light and dark in turn.
-  const [light, dark, around] = [new Mesher(), new Mesher(), new Mesher()];
-  const stripe = HALF_LENGTH / 9;
-  for (let i = 0; i < 18; i++) {
-    const x = -HALF_LENGTH + (i + 0.5) * stripe;
-    (i % 2 ? light : dark).box([x, -0.1, 0], [stripe / 2, 0.1, HALF_WIDTH + 3]);
-  }
-  for (const s of [-1, 1]) {
-    around.box([s * (HALF_LENGTH + 4), -0.1, 0], [4, 0.1, HALF_WIDTH + 8]);
-    around.box([0, -0.1, s * (HALF_WIDTH + 5.5)], [HALF_LENGTH, 0.1, 2.5]);
-  }
-  put(light, { ...grass, baseColor: [0.1, 0.24, 0.045] });
-  put(dark, { ...grass, baseColor: [0.07, 0.18, 0.032] });
-  put(around, { ...grass, baseColor: [0.08, 0.2, 0.038] });
 
-  const lines = new Mesher();
-  const flat = (x: number, z: number, hx: number, hz: number): void =>
-    lines.box([x, 0.003, z], [hx, 0.003, hz]);
-  const arc = (x: number, z: number, r: number, from: number, to: number): void => {
-    const n = Math.ceil(((to - from) * r) / 0.5);
-    for (let i = 0; i < n; i++) {
-      const a = from + ((i + 0.5) / n) * (to - from);
-      const half = ((to - from) * r) / n / 2 + 0.01;
-      lines.box([x + Math.cos(a) * r, 0.003, z + Math.sin(a) * r], [LINE / 2, 0.003, half], 0, -a);
-    }
+/** 0..1, the same for the same words. */
+const seedOf = (words: string): number => {
+  let h = 2166136261;
+  for (const c of words) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) / 4294967296;
+};
+
+export function createPitch({ engine, fixture, seen, params }: Stage): Part {
+  const { id, stadium } = fixture.home;
+  const care = CARE[stadium.ground];
+  const mow = (params.get("mow") as keyof typeof TurfMow | null) ?? care.mow;
+  const turf = engine.setTurf({
+    half: [HALF_LENGTH, HALF_WIDTH],
+    grass: GRASS,
+    around: AROUND,
+    layer: SURFACES["turf"]!,
+    repeat: 1.2,
+    color: [0.066, 0.118, 0.03],
+    mow: TurfMow[mow] ?? TurfMow.across,
+    stripe: care.stripe,
+    wear: care.wear,
+    seed: seedOf(id),
+    areas: AREAS,
+  });
+  // Dew falls when the sun is gone.
+  const dew = Math.min(1, Math.max(0, (fixture.hour - 18.5) / 2)) * 0.35;
+  turf.wet = { clear: dew, clouds: dew * 0.6, fog: 0.4, rain: 0.9, snow: 0.15 }[fixture.sky];
+  turf.snow = fixture.sky === "snow" ? 0.6 : 0;
+
+  const traces = createTraces(turf, engine.effects, seen);
+  let begun = false;
+  return {
+    update(dt) {
+      if (!begun) {
+        begun = true;
+        // The warm-up, then the match so far: stills and replays begin in the middle.
+        traces.before(900 + seen.floats[Match.clock]!);
+      }
+      traces.update(dt, turf.wet, turf.snow);
+    },
   };
-  flat(0, 0, LINE / 2, HALF_WIDTH);
-  arc(0, 0, 9.15, 0, Math.PI * 2);
-  arc(0, 0, 0.12, 0, Math.PI * 2);
-  for (const s of [-1, 1]) {
-    flat(0, s * HALF_WIDTH, HALF_LENGTH, LINE / 2);
-    flat(s * HALF_LENGTH, 0, LINE / 2, HALF_WIDTH);
-    for (const [deep, half] of [
-      [16.5, 20.16],
-      [5.5, 9.16],
-    ] as const) {
-      flat(s * (HALF_LENGTH - deep), 0, LINE / 2, half);
-      for (const t of [-1, 1]) flat(s * (HALF_LENGTH - deep / 2), t * half, deep / 2, LINE / 2);
-    }
-    const spot = s * (HALF_LENGTH - 11);
-    arc(spot, 0, 0.1, 0, Math.PI * 2);
-    const open = Math.acos(5.5 / 9.15);
-    const middle = s > 0 ? Math.PI : 0;
-    arc(spot, 0, 9.15, middle - open, middle + open);
-    for (const t of [-1, 1]) {
-      const a = Math.atan2(-t, -s);
-      arc(s * HALF_LENGTH, t * HALF_WIDTH, 1, a - Math.PI / 4, a + Math.PI / 4);
-    }
-  }
-  put(lines, { baseColor: [0.8, 0.82, 0.78], roughness: 0.9 });
-
-  return { update() {} };
 }

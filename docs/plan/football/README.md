@@ -57,15 +57,15 @@ Two at a time at most. Judge the final look on `tier=high`. In the browser: arro
 
 ## Contracts
 
-| Between           | Where                                                                                                 | Rule on change                                          |
-| ----------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| sim ↔ page        | `crates/football/src/draw.rs`, enums in `body.rs`, `rules.rs` = `packages/football-wasm/src/index.ts` | both together, raise `Host::ABI`, tell `motion`, `show` |
-| pad, brain → body | `Want`, `Make` in `body.rs`                                                                           | additions only                                          |
-| motion ↔ players  | bones and `Pose` of `packages/people`, `Figure` in `squad/index.ts`                                   | additions only; Longshadow's tests stay green           |
-| parts of the page | `Stage`, `Seen`, `Part` in `part.ts`; `Fixture` in `fixture.ts`; `Club` in `clubs/list.ts`            | additions only                                          |
-| mood of the crowd | `mood.ts`, on the stage as `stage.mood`: `Mood`, `SONGS` with beat and claps                          | fans and sound read it; additions only                  |
-| stands → fans     | `fans/seats.ts`: `SeatList` → `Seats`; `createStadium(..).seats` is a promise of them                 | both together                                           |
-| engine ↔ game     | `packages/engine/src/api.ts`                                                                          | additions only                                          |
+| Between           | Where                                                                                                 | Rule on change                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| sim ↔ page        | `crates/football/src/draw.rs`, enums in `body.rs`, `rules.rs` = `packages/football-wasm/src/index.ts` | both together, add at the end, never renumber; the merging thread raises `Host::ABI`; commands to 15 are `brains`', from 16 `match`'s |
+| pad, brain → body | `Want`, `Make` in `body.rs`                                                                           | additions only                                                                                                                        |
+| motion ↔ players  | bones and `Pose` of `packages/people`, `Figure` in `squad/index.ts`                                   | additions only; Longshadow's tests stay green                                                                                         |
+| parts of the page | `Stage`, `Seen`, `Part` in `part.ts`; `Fixture` in `fixture.ts`; `Club` in `clubs/list.ts`            | additions only                                                                                                                        |
+| mood of the crowd | `mood.ts`, on the stage as `stage.mood`: `Mood`, `SONGS` with beat and claps                          | fans and sound read it; additions only                                                                                                |
+| stands → fans     | `fans/seats.ts`: `SeatList` → `Seats`; `createStadium(..).seats` is a promise of them                 | both together                                                                                                                         |
+| engine ↔ game     | `packages/engine/src/api.ts`                                                                          | additions only                                                                                                                        |
 
 Commit a contract change alone as `contract: ...`, push it and say so at once.
 

@@ -10,6 +10,7 @@ import type { Part, Stage } from "./part";
 import { createPitch } from "./pitch";
 import { createPlay } from "./play";
 import { createShow } from "./show";
+import { createSound } from "./sound";
 import { createSquad } from "./squad";
 import { createStadium } from "./stadium";
 import { loadSurfaces } from "./surfaces";
@@ -71,8 +72,8 @@ export async function create(
   if (!still) kickOff(sim, params);
   await loadSurfaces(engine);
   const play = createPlay(stage);
-  // Before the show: it says where cameras have room.
   const stadium = createStadium(stage);
+  // After the stadium, which says where cameras may stand.
   const show = createShow(stage);
   // The camera last: it may follow what the others have moved.
   const parts: Part[] = [
@@ -85,13 +86,15 @@ export async function create(
     play,
     show,
   ];
+  // After the camera: it places what it hears from there.
+  if (!still) parts.push(createSound(stage));
   return {
     controls: play.controls,
     async settle() {
       await Promise.all(parts.map((part) => part.settle?.()));
     },
     update({ dt, time, cues }) {
-      show.direct(dt);
+      show.direct(dt, cues);
       for (const part of parts) part.update(dt, time, cues);
     },
   };

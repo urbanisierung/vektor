@@ -1,6 +1,6 @@
 # motion: how they move
 
-`apps/football/src/squad/motion.ts`, `squad/moves/`. No recordings exist: all movement comes from code, so it is the hardest part and the one people notice first. Today: a plain run. Learn from `apps/longshadow/src/people/{gait,moves,cloth}.ts`.
+`apps/football/src/squad/moves/`. No recordings exist: all movement comes from code, so it is the hardest part and the one people notice first. Today: a plain run. Learn from `apps/longshadow/src/people/{gait,moves,cloth}.ts`.
 
 - **N1, running**: gait by speed from walking to sprint with real stride length and rate, flight phases, arm drive, trunk lean from `Body.push`, banking into curves, side steps, backwards, starts, stops with braking steps, turns planted on the outer foot. **Feet never slide**: planted feet stay where they are on the grass, legs by inverse kinematics. Head follows the ball, eyes too.
 - **N2, the ball**: `Meet` tells part, place and seconds until contact: the swing arrives there in exactly that moment, from any stride, with planted foot, hip turn, follow-through of the right length. Inside pass, laces, loft, chip, outside, volley, trap with sole, thigh, chest; header standing, jumping, diving; dribbling touches in the stride; tricks. Test: the foot is within 4 cm of the ball at contact over a whole match.
@@ -10,3 +10,20 @@
 
 Lab: strips of poses in half a minute as Longshadow's `lab.mjs` does. Judge in strips of 12 frames, from the side and from the gantry. Write moves as functions of phase and few numbers, no lists of keyframes per joint without need. Budget: 25 people, 0.05 ms each on the main thread; far or hidden ones at half rate.
 Needs from the sim (foot plants, body contact, look targets): ask `match` and `brains` early.
+
+## As built
+
+A `Mover` (`moves/mover.ts`) per person reads `seen` and writes the pose; the order of a frame stands in its head. `gait.ts` steps: feet are planted in the world, the body goes over them. `kick.ts` leads feet to the ball: `Kick` for swings, `Touch` for dribbles, traps, tricks. Every other act is a function in `moves.ts` (`air.ts`, `ground.ts`, `keeper.ts`, `emotions.ts`), `idle.ts` runs beneath, `cloth.ts` last.
+
+- Look: `node strip.mjs out.png "shoot&t=-0.05&gap=0.04&from=90,0"` paints 12 frames in a second, without a browser. Scenes and their numbers: `SCENES` in `src/squad/strip.ts`. A person in a real match: `"match&seed=3&who=9&ticks=700"`.
+- Measure: `measure()` in `moves/match.ts` gives gaps at the ball, slides, jumps, joints under the grass, cost, each with tick and person to look at. `moves.test.ts` holds the limits.
+- Rules that cost time to find: `standOn` moves the hips at most 22 cm, the leg takes the rest, else bodies are dragged by their feet. Speed, yaw and `meetAt` of the sim may jump: `run`, `sprint`, `lead`, `slip`, `turn`, `hurry` take it out of the picture. After the contact a foot goes along with the body, not with the ball. A ball farther off than a leg takes the body along (`settleShift`, up to 60 cm).
+- For others: `mover.mood` (effort, joy, anger, pain), `mover.holds` (0 nothing, 1 yellow, 2 red, 3 flag, 4 whistle, right hand), `mover.carry` (ball in hands), `mover.gait.feet` (where feet stand), `mover.pause` (every other frame for whom nobody sees). Bones `hem*_0`, `hem*_1` and the hair belong to the cloth.
+
+| Two matches of 90 s, 25 people                          | measured               | wanted  |
+| ------------------------------------------------------- | ---------------------- | ------- |
+| Gap at the ball: passes 90 %, first touches 90 %, shots | 0.2 cm, 1.0 cm, 3.0 cm | 4 cm    |
+| Standing foot slides per frame, 50 % and 99 %           | 0.1 cm, 1.8 cm         | 0       |
+| Per person and frame, cloud core, in the test runner    | 0.041 to 0.050 ms      | 0.05 ms |
+
+Open: a touch announced 0.02 to 0.03 s ahead still makes a foot fly half a metre in two frames (about one first touch in four); after a shot the leg stays high a little long; tricks other than step-over, feint, drag-back and roulette look like plain touches; never judged on a real graphics card in motion.

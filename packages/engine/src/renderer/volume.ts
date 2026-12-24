@@ -48,6 +48,7 @@ export function createVolume(
   let version = 0;
   const litBy = new Float32Array(7); // sun direction, colour, sky
   let sky = -1;
+  let lamps = 0; // the version of the floodlights
 
   const pictures = (columns: number, rows: number, format: GPUTextureFormat): GPUTexture =>
     device.createTexture({
@@ -300,7 +301,7 @@ export function createVolume(
     passes: {
       // After the sun's maps and the sky.
       shadow(frame) {
-        if (!made || (data[Day.sunOn] === 0 && data[Day.sky] === 0)) return;
+        if (!made || (data[Day.sunOn] === 0 && data[Day.sky] === 0 && lamps === 0)) return;
         if (taken !== scene.pictureVersion) {
           taken = scene.pictureVersion;
           next = 0;
@@ -336,9 +337,9 @@ export function createVolume(
       rounds = 0;
     },
     /** Before the frame's bind groups are taken; `skyVersion` changes when the sky looks different. */
-    prepare(skyVersion: number): void {
+    prepare(skyVersion: number, floods = 0): void {
       data[Day.volumeOn] = filled ? 1 : 0;
-      if (!grid || (environment.sky <= 0 && data[Day.sunOn] === 0)) return;
+      if (!grid || (environment.sky <= 0 && data[Day.sunOn] === 0 && floods === 0)) return;
       if (!made) {
         made = create(grid);
         daylight.set("volume", made.shown.createView({ dimension: "2d-array" }));
@@ -347,8 +348,9 @@ export function createVolume(
         words.set(grid.count, Day.volumeCount);
         words[Day.volumeColumns] = COLUMNS;
       }
-      let changed = sky !== skyVersion;
+      let changed = sky !== skyVersion || lamps !== floods;
       sky = skyVersion;
+      lamps = floods;
       for (let i = 0; i < 7; i++) {
         const now = data[i < 3 ? Day.sunDirection + i : Day.sunColor + i - 3]!;
         if (litBy[i] !== now) changed = true;

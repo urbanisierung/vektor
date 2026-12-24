@@ -54,6 +54,13 @@ fn lit(capture: u32, at: vec3f, i: u32) -> vec4f {
     if day.sky > 0.0 {
       sky = sky_radiance(ray.direction, 0.3);
     }
+    if floods.on != 0u && ray.direction.y < 0.0 {
+      // The pitch is drawn by others: here is its light.
+      let hit = at.xz - ray.direction.xz * (at.y / ray.direction.y);
+      if at.y > 0.0 && all(abs(hit) < floods.pitch) {
+        return vec4f(pitch_radiance(), min(-at.y / ray.direction.y, farthest));
+      }
+    }
     return vec4f(sky, farthest);
   }
   let albedo = textureLoad(albedo_atlas, texel, 0);
@@ -76,6 +83,7 @@ fn lit(capture: u32, at: vec3f, i: u32) -> vec4f {
     }
     arriving = day.sun_color * open * (nl / PI);
   }
+  arriving += flood_diffuse(p, n);
   if day.volume_on > 0.0 {
     arriving += indirect_light(p, n);
   }

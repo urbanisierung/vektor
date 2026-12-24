@@ -6,23 +6,35 @@ pub mod body;
 pub mod brain;
 pub mod command;
 pub mod draw;
+pub mod drill;
+pub mod keeper;
 pub mod maths;
 pub mod pad;
 pub mod pitch;
+pub mod referee;
 pub mod rules;
+pub mod setpiece;
+pub mod shootout;
+pub mod subs;
 pub mod team;
 pub mod touch;
 
-use ball::{Ball, Hit};
-use body::{Act, Player, Want};
+use ball::{Ball, Grass, Hit};
+use body::{Act, Meet, Player, Stance, Want};
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, Game, Input, Reader, Turn, Who, Writer};
 use pad::Pad;
-use rules::Phase;
-use team::Setup;
-use touch::{Dice, Touch};
+use referee::Referee;
+use rules::{Ends, Phase};
+use team::{Setup, skill};
+use touch::{Clash, Dice, Foe, Touch};
 
 pub const PLAYERS: usize = 22;
+/// Ticks after a kick in which rivals have not yet seen where it goes.
+const REACTION: u16 = 12;
+/// The referee and two assistants, drawn after the players.
+pub const OFFICIALS: usize = 3;
+pub const PEOPLE: usize = PLAYERS + OFFICIALS;
 
 /// Kinds of `Cue`: `CueKind` in packages/football-wasm, where `seat` and `strength` are explained.
 pub mod cue {
@@ -34,9 +46,19 @@ pub mod cue {
     pub const SAVE: u32 = 6;
     pub const TACKLE: u32 = 7;
     pub const PHASE: u32 = 8;
+    pub const WHISTLE: u32 = 9;
+    pub const FOUL: u32 = 10;
+    pub const CARD: u32 = 11;
+    pub const OFFSIDE: u32 = 12;
+    pub const ADVANTAGE: u32 = 13;
+    pub const SUBSTITUTE: u32 = 14;
+    pub const BLOCK: u32 = 15;
+    pub const BUMP: u32 = 16;
+    pub const TRICK: u32 = 17;
+    pub const SLIDE: u32 = 18;
 }
 /// Cues of the last tick; more at once are dropped.
-pub const HEARD: usize = 6;
+pub const HEARD: usize = 8;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct World {
@@ -45,7 +67,12 @@ pub struct World {
     pub ball: Ball,
     /// 0..11 the home team, its keeper first; then the away team.
     pub players: [Player; PLAYERS],
+    /// The referee, then the assistants on the touch lines at -z and +z.
+    pub officials: [Player; OFFICIALS],
+    pub referee: Referee,
     pub pads: [Pad; 2],
+    /// What the two keepers have in mind.
+    pub keepers: [keeper::Watch; 2],
     /// Has the ball, and who touched it last.
     pub owner: Option<u8>,
     pub last: u8,
@@ -55,18 +82,32 @@ pub struct World {
     /// Team that takes the restart, and where.
     pub taking: u8,
     pub spot: Vec3,
-    /// 0 and 1.
+    /// 0 and 1; 2 and 3 in extra time.
     pub half: u8,
     /// Ticks played in this half, and how many it has.
     pub clock: u32,
     pub half_ticks: u32,
     pub score: [u8; 2],
     pub scorer: u8,
+    /// What happens when the scores are level at the end.
+    pub ends: Ends,
+    pub drill: u8,
     pub level: u32,
     /// Counters per team for the display, see `Count`.
-    pub counts: [[u16; 8]; 2],
+    pub counts: [[u16; count::ALL]; 2],
     pub heard: [Cue; HEARD],
     pub hears: u8,
+    pub grass: Grass,
+    /// Ticks since the ball was last kicked, poked or blocked.
+    pub kicked: u16,
+    /// The hardest meeting of two bodies in this tick.
+    pub clash: Option<Clash>,
+    /// Both teams' `Plan`, which may change during the match.
+    pub plans: [[f32; 8]; 2],
+    pub set: setpiece::Set,
+    pub subs: subs::Subs,
+    /// Command 4: whatever is waited for, not any more.
+    pub go_on: bool,
 }
 /// Offsets into `World::counts`.
 pub mod count {
@@ -79,12 +120,17 @@ pub mod count {
     pub const TACKLES: usize = 5;
     pub const CORNERS: usize = 6;
     pub const FOULS: usize = 7;
+    pub const OFFSIDES: usize = 8;
+    pub const YELLOWS: usize = 9;
+    pub const REDS: usize = 10;
+    pub const SAVES: usize = 11;
+    pub const ALL: usize = 12;
 }
 
 impl World {
     /// The end in x that a team attacks now, -1 or 1. Teams change ends at half time.
     pub fn attacks(&self, team: usize) -> f32 {
-        if (team as u8) ^ self.half == 0 {
+        if (team as u8 ^ self.half) & 1 == 0 {
             1.0
         } else {
             -1.0
@@ -97,6 +143,22 @@ impl World {
             .filter(|i| !self.players[*i].gone)
             .min_by(|a, b| far(a).total_cmp(&far(b)))
             .unwrap_or(team * 11 + 1)
+    }
+    /// Who keeps the goal: somebody else once the first one was sent off.
+    pub fn keeper(&self, team: usize) -> usize {
+        let first = team * 11;
+        (first..first + 11)
+            .find(|i| !self.players[*i].gone)
+            .unwrap_or(first)
+    }
+    /// Once the match is over; none after a draw.
+    pub fn winner(&self) -> Option<usize> {
+        let goals = |t: usize| {
+            let kicks = self.referee.scored[t].count_ones();
+            (u32::from(self.score[t]), kicks)
+        };
+        let (home, away) = (goals(0), goals(1));
+        (self.phase == Phase::FullTime && home != away).then_some(usize::from(away > home))
     }
     /// Everybody of the team of `me` who is on the pitch.
     pub fn mates(&self, me: usize) -> impl Iterator<Item = (usize, &Player)> {
@@ -120,10 +182,22 @@ impl World {
 
     fn tick(&mut self, setup: &Setup) {
         self.hears = 0;
+        self.clash = None;
+        self.ball.grass = self.grass;
         pad::choose(self);
         let mut wants = [Want::default(); PLAYERS];
         for (i, want) in wants.iter_mut().enumerate() {
-            *want = brain::want(self, setup, i, self.level);
+            let p = &self.players[i];
+            if p.leaves {
+                *want = setpiece::want(self, i);
+            } else if !p.gone && self.drill != 0 && self.phase == Phase::Play {
+                *want = drill::want(self, i);
+            } else if !p.gone {
+                *want = brain::want(self, setup, i, self.level);
+            }
+        }
+        if self.phase != Phase::Play {
+            self.pads.iter_mut().for_each(Pad::stop);
         }
         if self.phase == Phase::Play {
             for i in 0..2 {
@@ -132,36 +206,12 @@ impl World {
                     wants[leads] = want;
                 }
             }
-            brain::save(self, 0);
-            brain::save(self, 11);
-        }
-        for (i, want) in wants.iter().enumerate() {
-            let skills = &setup.teams[i / 11].squad[usize::from(self.players[i].shirt)];
-            let has = self.owner == Some(i as u8);
-            let Self {
-                players,
-                ball,
-                dice,
-                ..
-            } = self;
-            let p = &mut players[i];
-            if self.phase == Phase::Play {
-                touch::begin(p, want.make, ball, skills, dice);
-            }
-            p.step(want, skills, has);
-        }
-        self.crowded();
-        if matches!(self.phase, Phase::Play | Phase::Goal) {
-            self.touches(setup, &wants);
-            match self.ball.step() {
-                Some(Hit::Ground(v)) if v > 1.0 => {
-                    self.hear(cue::BOUNCE, 0, self.ball.pos, Vec3::Y, v);
-                }
-                Some(Hit::Frame(v)) => self.hear(cue::FRAME, 0, self.ball.pos, self.ball.vel, v),
-                Some(Hit::Net(v)) => self.hear(cue::NET, 0, self.ball.pos, self.ball.vel, v),
-                _ => {}
+            pad::others(self, &mut wants);
+            for team in 0..2 {
+                keeper::save(self, setup, self.keeper(team));
             }
         }
+        self.play_wants(setup, &wants);
         let before = self.phase;
         self.rules(setup);
         if self.phase != before {
@@ -175,72 +225,254 @@ impl World {
         }
     }
 
-    fn touches(&mut self, setup: &Setup, wants: &[Want; PLAYERS]) {
-        // Nobody is always first.
-        for k in 0..PLAYERS {
-            let i = (k + self.tick as usize * 7) % PLAYERS;
+    /// Moves everybody as they want, and the ball.
+    pub fn play_wants(&mut self, setup: &Setup, wants: &[Want; PLAYERS]) {
+        let held = self.players.iter().any(Player::holds);
+        for (i, want) in wants.iter().enumerate() {
             let skills = &setup.teams[i / 11].squad[usize::from(self.players[i].shirt)];
+            let has = self.owner == Some(i as u8);
             let Self {
                 players,
                 ball,
                 dice,
                 ..
             } = self;
-            let Some(touch) = touch::meet(&mut players[i], wants[i].go, ball, skills, dice) else {
+            let p = &mut players[i];
+            // Nobody kicks the ball away from a mate.
+            let mate = !has && self.owner.is_some_and(|o| usize::from(o) / 11 == i / 11);
+            if self.phase == Phase::Play && (!held || p.holds()) && !mate {
+                touch::begin(p, want.make, ball, skills, dice);
+            }
+            let mut want = *want;
+            let to = (ball.pos + ball.vel * 0.2 - p.pos).with_y(0.0);
+            if has && p.meets_in().is_none() && to.length() > 0.8 {
+                // It got away: after it first.
+                want.go = (want.go * 0.4 + to.normalize()).clamp_length_max(1.0);
+            }
+            p.step(&want, skills, has, self.grass);
+        }
+        self.crowded(setup);
+        let live = matches!(self.phase, Phase::Play | Phase::Goal | Phase::Shootout);
+        // A ball that has just gone dead runs on for a moment.
+        if live || self.since < setpiece::LOOSE {
+            if live {
+                self.touches(setup, wants);
+            }
+            match self.ball.step() {
+                Some(Hit::Ground(v)) if v > 1.0 => {
+                    self.hear(cue::BOUNCE, 0, self.ball.pos, Vec3::Y, v);
+                }
+                Some(Hit::Frame(v)) => self.hear(cue::FRAME, 0, self.ball.pos, self.ball.vel, v),
+                Some(Hit::Net(v)) => self.hear(cue::NET, 0, self.ball.pos, self.ball.vel, v),
+                _ => {}
+            }
+        }
+    }
+
+    fn touches(&mut self, setup: &Setup, wants: &[Want; PLAYERS]) {
+        self.kicked = self.kicked.saturating_add(1);
+        let held = self.players.iter().any(Player::holds);
+        if held {
+            // Nobody waits for a ball in somebody's hands.
+            self.surprise(PLAYERS, false);
+        }
+        let skills = |p: &Player, i: usize| &setup.teams[i / 11].squad[usize::from(p.shirt)];
+        // Nobody is always first.
+        for k in 0..PLAYERS {
+            let i = (k + self.tick as usize * 7) % PLAYERS;
+            if self.players[i].gone {
+                continue;
+            }
+            self.trick(setup, i);
+            let mine = skills(&self.players[i], i);
+            let foe = self
+                .owner
+                .map(usize::from)
+                .filter(|o| o / 11 != i / 11)
+                .map(|o| {
+                    let q = &self.players[o];
+                    let theirs = skills(q, o);
+                    Foe {
+                        pos: q.pos,
+                        yaw: q.yaw,
+                        shields: q.stance == Stance::Shield,
+                        dribbling: theirs[skill::DRIBBLING],
+                        strength: theirs[skill::STRENGTH],
+                    }
+                });
+            let Self {
+                players,
+                ball,
+                dice,
+                ..
+            } = self;
+            let p = &mut players[i];
+            let found = touch::meet(p, &wants[i], ball, mine, dice, foe.as_ref());
+            let own = self.owner == Some(i as u8);
+            let Some(touch) = found.or_else(|| {
+                let sudden = self.kicked < REACTION && i / 11 != usize::from(self.last) / 11;
+                let blocked = if own || self.last == i as u8 && self.kicked < REACTION {
+                    None
+                } else {
+                    let high = if p.act == Act::Head {
+                        1.4
+                    } else {
+                        mine[skill::HEIGHT]
+                    };
+                    touch::block(p, high, ball, dice)
+                };
+                let mate = !own && self.owner.is_some_and(|o| usize::from(o) / 11 == i / 11);
+                // Nobody takes the ball off a mate.
+                if blocked.is_none() && !held && !mate {
+                    touch::plan(p, &wants[i], ball, mine, foe.as_ref(), own, sudden);
+                }
+                blocked.map(Touch::Blocked)
+            }) else {
                 continue;
             };
-            let (team, act) = (i / 11, self.players[i].act);
-            let shot = matches!(act, Act::Shoot | Act::Volley);
+            let act = self.players[i].act;
+
             let (kind, strength) = match touch {
+                Touch::Missed => continue,
                 Touch::Carried => (cue::TOUCH, 1.0),
-                Touch::Kicked(v) if act == Act::Dive || act == Act::Catch => (cue::SAVE, v),
-                Touch::Kicked(v) => {
-                    self.counts[team][if shot { count::SHOTS } else { count::PASSES }] += 1;
-                    (cue::KICK, v)
+                Touch::Kicked(v) if matches!(act, Act::Dive | Act::Catch | Act::Punch) => {
+                    (cue::SAVE, v)
                 }
+                Touch::Kicked(v) => (cue::KICK, v),
                 Touch::Caught => (cue::SAVE, 0.0),
-                Touch::Won => {
-                    self.counts[team][count::TACKLES] += 1;
-                    (cue::TACKLE, 1.0)
-                }
+                Touch::Won | Touch::Poked => (cue::TACKLE, 1.0),
+                Touch::Blocked(v) => (cue::BLOCK, v),
             };
             self.hear(kind, i, self.ball.pos, self.ball.vel, strength);
+            self.surprise(i, matches!(touch, Touch::Won | Touch::Poked));
             self.last = i as u8;
             self.owner = match touch {
-                Touch::Kicked(_) => None,
+                Touch::Kicked(_) | Touch::Poked | Touch::Blocked(_) => {
+                    self.kicked = 0;
+                    None
+                }
                 _ => Some(i as u8),
             };
+            referee::touched(self, i, touch);
         }
         if let Some(owner) = self.owner.map(usize::from) {
             self.counts[owner / 11][count::POSSESSION] += 1;
-            if (self.players[owner].pos - self.ball.pos)
+            let far = (self.players[owner].pos - self.ball.pos)
                 .with_y(0.0)
-                .length()
-                > 2.4
-            {
+                .length();
+            if far > 3.2 {
                 self.owner = None;
             }
         }
     }
 
-    /// Bodies do not stand in each other.
-    fn crowded(&mut self) {
+    /// The ball goes another way now: whoever waited for it has to look again.
+    fn surprise(&mut self, by: usize, tackled: bool) {
+        for (i, p) in self.players.iter_mut().enumerate() {
+            if i == by {
+                continue;
+            }
+            match p.act {
+                Act::Move | Act::React => p.meet = Meet::default(),
+                Act::Trap if p.meets_in().is_some() => p.begin(Act::Move, Meet::default()),
+                // The leg follows.
+                Act::Tackle
+                | Act::Slide
+                | Act::Pass
+                | Act::Shoot
+                | Act::Loft
+                | Act::Volley
+                | Act::Head
+                | Act::Trick
+                    if p.meets_in().is_some() =>
+                {
+                    p.meet.at = self.ball.ahead(u32::from(p.meet.tick + 1 - p.since)).pos;
+                }
+                _ => {}
+            }
+            if tackled && self.owner == Some(i as u8) {
+                p.fooled = 14;
+            }
+        }
+    }
+
+    /// In the middle of a trick the rivals next to it believe it, or do not.
+    fn trick(&mut self, setup: &Setup, i: usize) {
+        let p = self.players[i];
+        if p.act != Act::Trick || p.since != 8 {
+            return;
+        }
+        let skills = |p: &Player, i: usize| &setup.teams[i / 11].squad[usize::from(p.shirt)];
+        self.hear(cue::TRICK, i, p.pos, p.vel, f32::from(p.variant));
+        let first = (1 - i / 11) * 11;
+        for q in first..first + 11 {
+            let rival = self.players[q];
+            let (mine, theirs) = (skills(&p, i), skills(&rival, q));
+            if touch::fools(&p, mine, &rival, theirs, &mut self.dice) {
+                self.players[q].fooled = 22;
+            }
+        }
+    }
+
+    /// Bodies do not stand in each other, and a rival who is near disturbs.
+    fn crowded(&mut self, setup: &Setup) {
+        for p in &mut self.players {
+            (p.pressed, p.rival) = (0.0, Vec3::ZERO);
+        }
         for a in 0..PLAYERS {
             for b in a + 1..PLAYERS {
-                let away = (self.players[a].pos - self.players[b].pos).with_y(0.0);
-                let far = away.length();
-                if far < 0.62 && far > 1e-3 && !self.players[a].gone && !self.players[b].gone {
-                    let push = away / far * ((0.62 - far) * 0.5);
-                    self.players[a].pos += push;
-                    self.players[b].pos -= push;
+                let (first, rest) = self.players.split_at_mut(b);
+                let (p, q) = (&mut first[a], &mut rest[0]);
+                let far = (p.pos - q.pos).with_y(0.0).length_squared();
+                if p.gone || q.gone || far > 9.0 {
+                    continue;
+                }
+                let rivals = a / 11 != b / 11;
+                if rivals {
+                    let near = 1.0 - (maths::sqrt(far) - body::BODY).max(0.0) / 2.4;
+                    let to = (q.pos - p.pos).with_y(0.0);
+                    if near > p.pressed {
+                        (p.pressed, p.rival) = (near, to);
+                    }
+                    if near > q.pressed {
+                        (q.pressed, q.rival) = (near, -to);
+                    }
+                }
+                let strong = |p: &Player, i: usize| {
+                    setup.teams[i / 11].squad[usize::from(p.shirt)][skill::STRENGTH]
+                };
+                let both = (strong(p, a), strong(q, b));
+                let Some((speed, by_b)) = body::bump(p, q, both) else {
+                    continue;
+                };
+                if !rivals || speed < 1.5 {
+                    continue;
+                }
+                let (by, on, i, k) = if by_b { (*q, *p, b, a) } else { (*p, *q, a, b) };
+                let to = (on.pos - by.pos).with_y(0.0).normalize_or_zero();
+                let at = (by.pos + on.pos) * 0.5 + Vec3::Y * 1.2;
+                if speed > self.clash.map_or(0.0, |c| c.speed) {
+                    self.clash = Some(Clash {
+                        by: i as u8,
+                        on: k as u8,
+                        act: by.act,
+                        ball_first: self.last == i as u8 && by.since > by.meet.tick,
+                        speed,
+                        behind: to.dot(maths::along(on.yaw)),
+                        fell: on.act == Act::Stumble,
+                        at,
+                    });
                 }
             }
+        }
+        if let Some(c) = self.clash.filter(|c| c.speed > 2.5) {
+            self.hear(cue::BUMP, usize::from(c.by), c.at, Vec3::ZERO, c.speed);
         }
     }
 }
 
 impl Game for World {
-    const VERSION: u16 = 601;
+    const VERSION: u16 = 603;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = Setup;
@@ -260,7 +492,10 @@ impl Game for World {
                 shirt: (i % 11) as u8,
                 ..Player::default()
             }),
+            officials: referee::officials(),
+            referee: Referee::default(),
             pads: Default::default(),
+            keepers: Default::default(),
             owner: None,
             last: 0,
             phase: Phase::KickOff,
@@ -273,17 +508,36 @@ impl Game for World {
             half_ticks: (options & 63).clamp(1, 45) * 3600,
             score: [0; 2],
             scorer: 0,
+            ends: Ends::of(options >> 12 & 3),
+            drill: (options >> 14 & 7) as u8,
             level: options >> 6 & 3,
-            counts: [[0; 8]; 2],
+            counts: [[0; count::ALL]; 2],
             heard: [Cue::default(); HEARD],
             hears: 0,
+            grass: Grass::Dry,
+            kicked: 0,
+            clash: None,
+            plans: [[0.0; 8]; 2],
+            set: setpiece::Set::default(),
+            go_on: false,
+            subs: subs::Subs::default(),
         };
         world.command(1, 0, options >> 8 & 3);
         world.command(1, 1, options >> 10 & 3);
+        world.command(17, options >> 17 & 3, 0);
+        for pad in 0..2 {
+            world.command(16, pad, options >> 19 & 3);
+        }
         world
     }
     fn join(&mut self, setup: &Setup, _: usize) {
+        self.plans = [setup.teams[0].plan, setup.teams[1].plan];
         self.kick_off(setup, 0);
+        if self.drill != 0 {
+            drill::begin(self, setup);
+        } else if self.ends == Ends::OnlyShootout {
+            shootout::begin(self, setup);
+        }
     }
     fn leave(&mut self, _: usize) {}
     fn seated(&self, seat: usize) -> bool {
