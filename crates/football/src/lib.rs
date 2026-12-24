@@ -203,6 +203,7 @@ impl World {
                     wants[leads] = want;
                 }
             }
+            pad::others(self, &mut wants);
             for team in 0..2 {
                 keeper::save(self, setup, self.keeper(team));
             }
@@ -405,7 +406,7 @@ impl World {
     /// Bodies do not stand in each other, and a rival who is near disturbs.
     fn crowded(&mut self, setup: &Setup) {
         for p in &mut self.players {
-            p.pressed = 0.0;
+            (p.pressed, p.rival) = (0.0, Vec3::ZERO);
         }
         for a in 0..PLAYERS {
             for b in a + 1..PLAYERS {
@@ -418,8 +419,13 @@ impl World {
                 let rivals = a / 11 != b / 11;
                 if rivals {
                     let near = 1.0 - (maths::sqrt(far) - body::BODY).max(0.0) / 2.4;
-                    p.pressed = p.pressed.max(near);
-                    q.pressed = q.pressed.max(near);
+                    let to = (q.pos - p.pos).with_y(0.0);
+                    if near > p.pressed {
+                        (p.pressed, p.rival) = (near, to);
+                    }
+                    if near > q.pressed {
+                        (q.pressed, q.rival) = (near, -to);
+                    }
                 }
                 let strong = |p: &Player, i: usize| {
                     setup.teams[i / 11].squad[usize::from(p.shirt)][skill::STRENGTH]
