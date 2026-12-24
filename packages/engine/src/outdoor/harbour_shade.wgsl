@@ -3,6 +3,8 @@
 // After streets_pages.wgsl and the helpers of surface.wgsl.
 @group(1) @binding(1) var wave_map: texture_2d<f32>;
 @group(1) @binding(2) var wave_sampler: sampler;
+// How rivers flow, -1..1 along x and z; in a flood also where it gets to, 1 or 0. One picture: a stage has but 16.
+@group(1) @binding(4) var flow_map: texture_2d<f32>;
 @group(1) @binding(3) var skyline_map: texture_2d<f32>; // mean height of the roofs / 510 m, 16 m a texel
 
 override SKYLINE_STEPS: i32 = 12;
@@ -18,6 +20,13 @@ fn two_sided(in: Varying, front: bool, translucency: f32) -> Varying {
   return in;
 }
 
+// Pictures whose first sample lies on the land's corner and the last on the other.
+fn over_land(map: texture_2d<f32>, xz: vec2f) -> vec4f {
+  let side = f32(textureDimensions(map).x);
+  let at = (xz + paging.half) / (2.0 * paging.half) * (side - 1.0) + 0.5;
+  return textureSampleLevel(map, linear_clamp, at / side, 0.0);
+}
+
 // Size of a copy of the picture in metres, and its share of the slopes' variance.
 const WAVES = array<vec2f, 4>(vec2f(2.3, 0.36), vec2f(8.9, 0.32), vec2f(37.0, 0.22), vec2f(131.0, 0.1));
 const PICTURE_VARIANCE = 0.19;
@@ -28,13 +37,29 @@ fn surface(in: Varying) -> Surface {
   let dy = dpdy(xz);
   let foot = max(min(length(dx), length(dy)), max(length(dx), length(dy)) * 0.125);
   var ground = painted(xz, dx, dy);
+  var stream = vec2f(0.0);
   if paging.natural > 0.0 {
     // The sea goes on where the map ends.
     let off = max(abs(xz.x), abs(xz.y)) - paging.half;
     let deep = mix(vec3f(0.01, 0.028, 0.027), vec3f(0.024, 0.038, 0.026), 0.5);
     ground.look = mix(ground.look, vec4f(sqrt(deep), 1.0), smoothstep(-200.0, 0.0, off));
     ground.more.r *= 1.0 - smoothstep(-200.0, 0.0, off);
+    let flow = over_land(flow_map, xz);
+    if harbour.level > 0.0 {
+      let dry = 1.0 - ground.look.a;
+      if off < 0.0 && dry > 0.5 && flow.z < 0.5 {
+        discard; // behind a dike
+      }
+      // A flood is brown everywhere, and shallow over fields and streets.
+      let silt = sqrt(vec3f(0.105, 0.078, 0.042));
+      ground.look = vec4f(mix(ground.look.rgb, silt, max(dry, 0.7 * saturate(harbour.level))), 1.0);
+      ground.more.r = mix(ground.more.r, 0.2, dry);
+    }
+    if harbour.flow > 0.0 && off < 0.0 {
+      stream = flow.xy * harbour.flow;
+    }
   }
+  let fast = length(stream);
   let near_land = ground.more.r * step(0.02, ground.look.a);
   let speed = length(harbour.wind);
   let along = select(vec2f(1.0, 0.0), harbour.wind / speed, speed > 0.1);
@@ -46,7 +71,8 @@ fn surface(in: Varying) -> Surface {
   let slick = smoothstep(0.62, 0.8, noise(windward * vec2f(0.0009, 0.0062) + 77.0));
   let force = (0.45 + 0.95 * gust + 0.35 * (streak - 0.5)) * (1.0 - 0.7 * slick) * (1.0 - 0.55 * near_land);
   // Slopes of open water by its wind (Cox and Munk), a little less in a river.
-  let variance = (0.002 + 0.0046 * speed) * max(force, 0.08);
+  // What flows is never smooth.
+  let variance = (0.002 + 0.0046 * speed) * max(force, 0.08) + 0.006 * min(fast * fast, 4.0);
 
   var tilt = vec2f(0.0);
   var left = 0.0;
@@ -62,7 +88,19 @@ fn surface(in: Varying) -> Surface {
       let axis = vec2f(along.x * c.x - along.y * c.y, along.x * c.y + along.y * c.x);
       let turn = mat2x2f(axis.x, -axis.y, axis.y, axis.x);
       let drift = vec2f(sqrt(1.3 * size) * 0.4 * g.time, 0.0);
-      let w = textureSampleGrad(wave_map, wave_sampler, (turn * xz - drift) / size, turn * dx / size, turn * dy / size);
+      var w = vec4f(0.0);
+      if fast < 0.03 || i == 3u {
+        w = textureSampleGrad(wave_map, wave_sampler, (turn * xz - drift) / size, turn * dx / size, turn * dy / size);
+      } else {
+        // Carried along for some seconds, then taken from the start again, two at a time that hide each other's jump.
+        let lasts = 2.0 + size * 0.35;
+        for (var k = 0u; k < 2u; k++) {
+          let part = fract(g.time / lasts + 0.5 * f32(k));
+          let moved = turn * (xz - stream * (part - 0.5) * lasts) + 0.37 * size * f32(k);
+          w += (1.0 - abs(2.0 * part - 1.0))
+            * textureSampleGrad(wave_map, wave_sampler, (moved - 0.4 * drift) / size, turn * dx / size, turn * dy / size);
+        }
+      }
       tilt += (w.xy * turn) * seen * sqrt(list[i].y * variance / PICTURE_VARIANCE);
       lace = max(lace, w.z * f32(i == 1u));
     }

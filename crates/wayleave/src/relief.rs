@@ -28,7 +28,13 @@ pub fn crests(p: V2, size: f32, seed: u32) -> f32 {
 }
 
 /// A line drawn through places, each with half a width: a river, a ridge, a fault.
-pub struct Way(Vec<(V2, f32)>);
+#[derive(Clone)]
+pub struct Way {
+    line: Vec<(V2, f32)>,
+    /// A circle around every `PART` pieces of the line, as wide as the line there: what is far away is not looked at.
+    parts: Vec<(V2, f32)>,
+}
+const PART: usize = 8;
 impl Way {
     /// Runs smoothly through all of `points`: x, z, half the width there.
     pub fn new(points: &[[f32; 3]]) -> Self {
@@ -52,21 +58,53 @@ impl Way {
         }
         let end = at(points.len() as isize - 1);
         out.push((v2(end[0], end[1]), end[2]));
-        Self(out)
+        let parts = (0..out.len() - 1)
+            .step_by(PART)
+            .map(|k| {
+                let piece = &out[k..(k + PART + 1).min(out.len())];
+                let middle = piece[0].0.lerp(piece[piece.len() - 1].0, 0.5);
+                let far = |&(p, wide): &(V2, f32)| (p - middle).length() + wide;
+                (middle, piece.iter().map(far).fold(0.0, f32::max) + 0.5)
+            })
+            .collect();
+        Self { line: out, parts }
     }
     /// Metres from the edge, below 0 inside; and how far along, 0..1.
     pub fn near(&self, p: V2) -> (f32, f32) {
         let mut best = (f32::MAX, 0.0);
-        for (k, w) in self.0.windows(2).enumerate() {
-            let ((a, wide), (b, end)) = (w[0], w[1]);
-            let d = b - a;
-            let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
-            let away = (p - a.lerp(b, t)).length() - (wide + (end - wide) * t);
-            if away < best.0 {
-                best = (away, (k as f32 + t) / (self.0.len() - 1) as f32);
+        for (n, &(middle, radius)) in self.parts.iter().enumerate() {
+            if (p - middle).length() - radius > best.0 {
+                continue;
+            }
+            let first = n * PART;
+            let last = (first + PART + 1).min(self.line.len());
+            for (k, w) in self.line[first..last].windows(2).enumerate() {
+                let ((a, wide), (b, end)) = (w[0], w[1]);
+                let d = b - a;
+                let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
+                let away = (p - a.lerp(b, t)).length() - (wide + (end - wide) * t);
+                if away < best.0 {
+                    best = (
+                        away,
+                        ((first + k) as f32 + t) / (self.line.len() - 1) as f32,
+                    );
+                }
             }
         }
         best
+    }
+    /// Which way it runs near a place, 1 long, and half its width there.
+    pub fn runs(&self, p: V2) -> (V2, f32) {
+        let pieces = (self.line.len() - 1) as f32;
+        let along = self.near(p).1 * pieces;
+        let k = (along as usize).min(self.line.len() - 2);
+        let ((a, wide), (b, end)) = (self.line[k], self.line[k + 1]);
+        let part = along - k as f32;
+        // Bends are followed evenly, not from piece to piece.
+        let (from, to) = (k.saturating_sub(1), (k + 2).min(self.line.len() - 1));
+        let (before, after) = (b - self.line[from].0, self.line[to].0 - a);
+        let d = before.lerp(after, part);
+        (d * (1.0 / d.length().max(1e-3)), wide + (end - wide) * part)
     }
     pub fn off(&self, p: V2) -> f32 {
         self.near(p).0
@@ -74,7 +112,7 @@ impl Way {
     /// Above 0 to the right of the way.
     pub fn side(&self, p: V2) -> f32 {
         let mut best = (f32::MAX, 0.0);
-        for w in self.0.windows(2) {
+        for w in self.line.windows(2) {
             let (a, d) = (w[0].0, w[1].0 - w[0].0);
             let t = ((p - a).dot(d) / d.dot(d).max(1e-6)).clamp(0.0, 1.0);
             let away = (p - a - d * t).length();
