@@ -153,7 +153,7 @@ export function createKite({ engine, rig, craft, params }: Making) {
       look[0] = 0.07;
       look[1] = 0.072;
       look[2] = 0.078;
-      look[PaneLook.opacity] = Math.max(0.42, 0.85 - turns * 0.014);
+      look[PaneLook.opacity] = Math.max(0.7, 1 - turns * 0.01);
       look[PaneLook.speed] = turns;
       look[PaneLook.worn] = 0.15;
       look[PaneLook.inside] = 3;

@@ -1,6 +1,6 @@
 /** The Heron from outside: a bush plane on floats. */
 import { type Material, type MaterialId, PaneLook } from "@vektor/engine";
-import { Flag, Plane } from "@vektor/hudson-wasm";
+import { Flag, FLOAT_STRIDE, Plane } from "@vektor/hudson-wasm";
 import type { V3 } from "@vektor/shell";
 import type { Making } from "../index";
 import type { Joint } from "../rig";
@@ -32,6 +32,14 @@ const BLUR = 4;
 const TAXI = 9;
 
 const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
+
+/** Water on a paint: darker, and it mirrors. */
+const soak = (m: Material): Material => ({
+  ...m,
+  baseColor: [m.baseColor[0] * 0.62, m.baseColor[1] * 0.64, m.baseColor[2] * 0.66],
+  roughness: (m.roughness ?? 0.8) * 0.45,
+  clearcoat: 1,
+});
 
 /** The Kite's pilot, moved to the Heron's seat. */
 function pilot(kit: Kit): Joint {
@@ -73,6 +81,10 @@ export function createOutside({ engine, rig, craft, params }: Making) {
     return id;
   };
   const painted: { choose(index: number): void }[] = [];
+  /** Below the waterline: darker and glossy while wet. Its materials are the liveries dry, then the liveries wet. */
+  const hulls: { choose(index: number): void }[] = [];
+  /** Seconds until it has dried. */
+  let soaked = 0;
   /** What is thin, flush or inside throws no shadow worth its price. */
   const flush = new Set(["stripe", "gap", "dark", "letter", "wingLetter", "scum"]);
   for (const { joint, paint, group, local } of kit.heaps()) {
@@ -82,18 +94,34 @@ export function createOutside({ engine, rig, craft, params }: Making) {
           material(`${paint} ${i}`, () => liveryMaterial(paint as LiveryPaint, scheme)),
         )
       : material(paint, () => plain[paint as PlainPaint]);
-    const batch = rig.add(local.build(), materials, {
-      on: joint,
-      group,
-      shadow: group === "always" && !flush.has(paint),
-    });
-    if (livery) painted.push(batch);
+    const hull = paint === "floatWet" || paint === "bottom";
+    const soakedToo = hull
+      ? LIVERIES.map((scheme, i) =>
+          material(`${paint} ${i} wet`, () => soak(liveryMaterial(paint as LiveryPaint, scheme))),
+        )
+      : [];
+    const batch = rig.add(
+      local.build(),
+      hull ? [materials as MaterialId[], soakedToo].flat() : materials,
+      {
+        on: joint,
+        group,
+        shadow: group === "always" && !flush.has(paint),
+      },
+    );
+    if (hull) hulls.push(batch);
+    else if (livery) painted.push(batch);
   }
   let livery = 0;
   const setLivery = (index: number): void => {
     livery = Math.max(0, Math.min(LIVERIES.length - 1, Math.trunc(index) || 0));
     for (let i = 0; i < painted.length; i++) painted[i]!.choose(livery);
+    dress();
   };
+  function dress(): void {
+    const wet = soaked > 0 ? LIVERIES.length : 0;
+    for (let i = 0; i < hulls.length; i++) hulls[i]!.choose(livery + wet);
+  }
   setLivery(Number(params.get("livery") ?? 0));
 
   const panes = [windscreen(), sideWindows(), rearWindows()].map((skin) =>
@@ -120,6 +148,11 @@ export function createOutside({ engine, rig, craft, params }: Making) {
     joints: { wings, tail, rudders, propeller, head },
     update(): void {
       const { weather, floats, flags, roll, pull, rudder, flaps, dt } = craft;
+
+      const dipped = floats[Plane.floats]! > 0 || floats[Plane.floats + FLOAT_STRIDE]! > 0;
+      const was = soaked > 0;
+      soaked = dipped ? 60 : Math.max(0, soaked - dt);
+      if (was !== soaked > 0) dress();
 
       rightAileron.angle = -roll * (roll > 0 ? 24 : 15) * DEG;
       leftAileron.angle = roll * (roll > 0 ? 15 : 24) * DEG;
@@ -169,7 +202,7 @@ export function createOutside({ engine, rig, craft, params }: Making) {
       look[0] = 0.07;
       look[1] = 0.072;
       look[2] = 0.078;
-      look[PaneLook.opacity] = Math.max(0.42, 0.85 - turns * 0.014);
+      look[PaneLook.opacity] = Math.max(0.7, 1 - turns * 0.01);
       look[PaneLook.speed] = turns;
       look[PaneLook.worn] = 0.15;
       look[PaneLook.inside] = 3;
