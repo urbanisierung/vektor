@@ -794,6 +794,8 @@ export interface Floods {
   glow: number;
   /** 0..1, falling snow; rain is `Environment.rain`. Both stay out from under roofs. */
   snow: number;
+  /** 0 or 1: the breath of the tall ones among `casters` shows. */
+  cold: number;
 }
 
 /** What the camera's glass, shutter and picture desk do. Written like `Camera`. All 0, the default: nothing, at no cost. */

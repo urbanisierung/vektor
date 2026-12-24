@@ -57,6 +57,7 @@ export function createLight(stage: Stage): Part {
     floods.glare = look.glare;
     floods.glow = look.glow;
     floods.snow = look.snow;
+    floods.cold = look.cold;
   };
   sky(fixture.hour);
   lamps(fixture.hour);

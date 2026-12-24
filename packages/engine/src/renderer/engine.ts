@@ -13,6 +13,7 @@ import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
 import { createClouds } from "../outdoor/clouds";
+import { createBreath } from "../outdoor/breath";
 import { createFall } from "../outdoor/fall";
 import { createPanes } from "../outdoor/panes";
 import { createParticles } from "../particles";
@@ -188,6 +189,7 @@ export async function createEngine({
     stadiumAir,
     panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
+    createBreath(context, floodLight),
     createFall(context, camera, floodLight),
     particles.feature,
     glare,

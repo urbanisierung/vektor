@@ -76,6 +76,7 @@ const inert = (): Floods => ({
   glare: 0,
   glow: 0,
   snow: 0,
+  cold: 0,
 });
 
 /** What group 0 binds, and what `setFloods` was given. */

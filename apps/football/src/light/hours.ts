@@ -11,6 +11,8 @@ export interface Look {
   glare: number;
   glow: number;
   snow: number;
+  /** 1: breath shows. */
+  cold: number;
   shade: Three;
   lit: Three;
   contrast: number;
@@ -49,11 +51,11 @@ const COVER: Readonly<Record<Sky, number>> = {
 const THROUGH: Readonly<Record<Sky, number>> = { clear: 1, clouds: 0.8, rain: 0, snow: 0, fog: 0 };
 /** Lost per metre. A ball at the far side is some 110 m from the gantry. */
 const AIR: Readonly<Record<Sky, number>> = {
-  clear: 0.0003,
-  clouds: 0.0005,
-  rain: 0.0022,
-  snow: 0.003,
-  fog: 0.0075,
+  clear: 0.0002,
+  clouds: 0.0004,
+  rain: 0.0012,
+  snow: 0.0016,
+  fog: 0.0065,
 };
 
 /** The hour at a moment of the match: `clock` as on the display, seconds; a quarter of an hour's rest between the halves. */
@@ -80,10 +82,13 @@ export function hourOf(hour: number, sky: Sky): Look {
       color: [color[0] * up, color[1] * up, color[2] * up],
     },
     lamps,
-    haze: mix(0.25, 1, AIR[sky] / AIR.fog) * lamps,
+    haze: mix(0.08, 0.6, AIR[sky] / AIR.fog) * lamps,
     glare: mix(0.15, 1, Math.max(dark, ramp(19.5, 21, hour))) * lamps,
-    glow: dark,
+    // Behind the lamps of a ground the sky of a city is nearly black.
+    glow: 0.3 * dark,
     snow: sky === "snow" ? 0.8 : 0,
+    // Snow, fog, and clear late evenings.
+    cold: sky === "snow" || sky === "fog" || (sky === "clear" && hour > 21.4) ? 1 : 0,
     shade: dark > 0.5 ? [-0.03, 0, 0.05] : mix3([0, 0, 0], [0.04, -0.01, -0.03], low),
     lit: mix3([0, 0, 0], [0.04, 0.0, -0.05], low * (1 - dark)),
     contrast: 0,
