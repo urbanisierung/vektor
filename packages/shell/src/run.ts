@@ -32,6 +32,8 @@ export interface GameFrame {
 export interface Session {
   /** Offline, the world stands still. The controls are neutral either way. */
   paused: boolean;
+  /** Offline, the world stands still, but the controls are asked: replays and scenes. Default false. */
+  hold?: boolean;
   /** Stay connected to the server. Set it when the player picks online play. */
   online: boolean;
   /** The local player's name. */
@@ -217,7 +219,7 @@ async function start(setup: GameSetup): Promise<void> {
     const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
-    if (sim.status & Status.online || !session.paused || online?.joining)
+    if (sim.status & Status.online || !(session.paused || session.hold) || online?.joining)
       owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;

@@ -217,6 +217,7 @@ export async function createEngine({
     addPane: panes.add,
     addCrowd: outdoor.addCrowd,
     setTurf: outdoor.setTurf,
+    addFigures: outdoor.addFigures,
     addSkin: outdoor.addSkin,
     addCharacter: outdoor.addCharacter,
     resize(width, height) {

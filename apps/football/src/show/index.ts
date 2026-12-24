@@ -11,7 +11,8 @@ export function createShow({ engine, sim, seen }: Stage): Part & {
   let [x, z] = [0, 0];
   let first = true;
   return {
-    direct() {
+    direct(dt) {
+      seen.dt = dt;
       seen.floats.set(sim.floats);
       seen.words.set(sim.words);
     },

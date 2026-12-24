@@ -83,7 +83,7 @@ fn surface(in: Varying) -> Surface {
   base = mix(base, CHALK, saturate(paint));
 
   let d = slope(near.data) * 0.8 + slope(far.data) * vec2f(0.4) * natural;
-  var n = normalize(vec3f(d.x - 0.3 * look.lean.x, 1.0, d.y - 0.3 * look.lean.y));
+  var n = normalize(vec3f(d.x - 0.13 * look.lean.x, 1.0, d.y - 0.13 * look.lean.y));
   var rough = mix(0.72, 0.95, bare);
   rough = mix(rough, 0.62, look.made);
 

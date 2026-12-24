@@ -1,8 +1,9 @@
 //! What players without a person do. Owner: `brains`. Now: keep the formation, the nearest goes to the ball, simple passes and shots.
 
 use crate::World;
-use crate::body::{Act, Make, Meet, Want};
-use crate::pitch::{GOAL_HALF, HALF_LENGTH, HALF_WIDTH, SPOT};
+use crate::body::{Make, Want};
+use crate::keeper;
+use crate::pitch::{HALF_LENGTH, HALF_WIDTH};
 use crate::rules::Phase;
 use crate::team::{FORMATIONS, Setup, plan};
 use netplay::glam::Vec3;
@@ -40,7 +41,7 @@ pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
         go: ((to - p.pos).with_y(0.0) * 0.5).clamp_length_max(1.0),
         sprint: sprint && (to - p.pos).length() > 3.0,
         face: (ball.pos - p.pos).with_y(0.0),
-        make: Make::Nothing,
+        ..Want::default()
     };
     let post = home(world, setup, me);
     if world.phase != Phase::Play {
@@ -51,7 +52,7 @@ pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
         return walk(post, false);
     }
     if me.is_multiple_of(11) {
-        return keeper(world, me, side, walk);
+        return keeper::want(world, me, side, walk);
     }
     let goal = Vec3::new(HALF_LENGTH * side, 0.0, 0.0);
     if world.owner == Some(me as u8) {
@@ -113,61 +114,4 @@ pub fn want(world: &World, setup: &Setup, me: usize, skill: u32) -> Want {
         return want;
     }
     walk(post, false)
-}
-
-fn keeper(world: &World, me: usize, side: f32, walk: impl Fn(Vec3, bool) -> Want) -> Want {
-    let p = &world.players[me];
-    if p.act == Act::Hold {
-        let mate = world.nearest(me / 11, p.pos + Vec3::X * side * 22.0);
-        let make = Make::Pass {
-            to: world.players[mate].pos,
-            lofted: true,
-        };
-        return Want {
-            make: if p.since > 90 { make } else { Make::Nothing },
-            ..Want::default()
-        };
-    }
-    let line = Vec3::new(-HALF_LENGTH * side, 0.0, 0.0);
-    let to = (world.ball.pos - line).with_y(0.0);
-    let out = (to.length() * 0.12).clamp(0.6, SPOT * 0.7);
-    if to.length() < 9.0 && world.ball.vel.length() < 8.0 {
-        return walk(world.ball.pos.with_y(0.0), true);
-    }
-    walk(line + to.normalize_or_zero() * out, false)
-}
-
-/// Keepers react to a shot by themselves, whoever leads the team.
-pub fn save(world: &mut World, me: usize) {
-    let side = world.attacks(me / 11);
-    let ball = world.ball;
-    let line = -HALF_LENGTH * side;
-    let p = &mut world.players[me];
-    let toward = -ball.vel.x * side;
-    if !matches!(p.act, Act::Move) || toward < 9.0 || p.rest > 0 {
-        return;
-    }
-    let time = (p.pos.x - ball.pos.x).abs() / toward;
-    if !(0.06..0.55).contains(&time) || (ball.pos.x - line) * side < 0.0 {
-        return;
-    }
-    let then = ball.ahead((time * 60.0) as u32);
-    if then.pos.z.abs() > GOAL_HALF + 0.8 || then.pos.y > 2.9 {
-        return;
-    }
-    let across = then.pos.z - p.pos.z;
-    let meet = Meet {
-        part: crate::body::Part::BothHands,
-        tick: (time * 60.0) as u16,
-        at: then.pos,
-        ..Meet::default()
-    };
-    if across.abs() < 0.7 {
-        p.begin(Act::Catch, meet);
-    } else {
-        p.begin(Act::Dive, meet);
-        // To the keeper's own left or right.
-        p.variant = u8::from(across * side > 0.0);
-        p.vel = Vec3::new(0.0, 0.0, (across / time).clamp(-6.5, 6.5));
-    }
 }

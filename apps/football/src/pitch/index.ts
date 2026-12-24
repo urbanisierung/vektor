@@ -46,7 +46,7 @@ export function createPitch({ engine, fixture, seen, params }: Stage): Part {
     around: AROUND,
     layer: SURFACES["turf"]!,
     repeat: 1.2,
-    color: [0.062, 0.135, 0.022],
+    color: [0.066, 0.118, 0.03],
     mow: TurfMow[mow] ?? TurfMow.across,
     stripe: care.stripe,
     wear: care.wear,

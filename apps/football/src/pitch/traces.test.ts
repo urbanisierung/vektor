@@ -8,7 +8,7 @@ import {
   Match,
   Now,
   PLAYER_WORDS,
-  PLAYERS,
+  PEOPLE,
 } from "@vektor/football-wasm";
 import { expect, test } from "vite-plus/test";
 import { createTraces } from "./traces";
@@ -28,15 +28,24 @@ function rig() {
     { emit: (...e) => void sprays.push(e) },
     seen,
   );
-  for (let i = 1; i < PLAYERS; i++) words[W + i * PLAYER_WORDS + About.flags] = Flag.gone;
+  for (let i = 1; i < PEOPLE; i++) words[W + i * PLAYER_WORDS + About.flags] = Flag.gone;
   floats[Match.pos] = 20;
   floats[Match.pos + 1] = 0.11;
   /** Player 0 runs along +x for `frames`. */
+  let ran = 0;
   const run = (speed: number, frames: number, wet = 0, snow = 0) => {
     for (let n = 0; n < frames; n++) {
       floats[F + Body.pos] = floats[F + Body.pos]! + speed * DT;
       floats[F + Body.vel] = speed;
       floats[F + Body.yaw] = -Math.PI / 2;
+      // A step every 12 frames, left and right in turn.
+      const left = Math.floor(ran++ / 12) % 2 === 0;
+      words[W + About.flags] =
+        (words[W + About.flags]! & Flag.gone) | (left ? Flag.leftDown : Flag.rightDown);
+      if (ran % 12 === 1) {
+        floats[F + (left ? Body.left : Body.right)] = floats[F + Body.pos]!;
+        floats[F + (left ? Body.left : Body.right) + 1] = left ? -0.09 : 0.09;
+      }
       traces.update(DT, wet, snow);
     }
   };
@@ -52,20 +61,12 @@ test("steps alternate sides", () => {
   expect(r.sprays).toHaveLength(0);
 });
 
-test("standing or gone leaves nothing", () => {
+test("a foot that stands or a player who is gone leaves nothing", () => {
   const r = rig();
-  r.run(0, 60);
+  r.run(0, 10);
   r.words[W + About.flags] = Flag.gone;
   r.run(5, 60);
   expect(r.marks).toHaveLength(0);
-});
-
-test("stopping presses both feet once", () => {
-  const r = rig();
-  r.run(2, 10);
-  r.marks.length = 0;
-  r.run(0, 60);
-  expect(r.marks.filter((m) => m[0] === TurfMark.press)).toHaveLength(2);
 });
 
 test("a ball put elsewhere draws no streak", () => {

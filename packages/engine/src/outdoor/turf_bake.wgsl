@@ -50,7 +50,7 @@ fn fs_grow(in: Cover) -> @location(0) vec4f {
   let q = abs(p);
   let deep = turf.half.x - q.x;
   // Where feet are: goalmouths, the spots, the middle, the assistants' and the keepers' ways.
-  var run = 1.0 * soft(vec2f(deep, p.y), vec2f(2.2, 0.0), vec2f(3.4, 3.8));
+  var run = 0.75 * soft(vec2f(deep, p.y), vec2f(1.8, 0.0), vec2f(2.8, 3.4));
   run += 0.5 * soft(vec2f(deep, p.y), vec2f(11.0, 0.0), vec2f(1.6, 1.3));
   run += 0.35 * soft(p, vec2f(0.0), vec2f(3.0, 2.6));
   // Each assistant runs one half: opposite corners.
@@ -60,17 +60,17 @@ fn fs_grow(in: Cover) -> @location(0) vec4f {
   let fine = cloud(p * 1.9, 4);
   let wide = cloud(p * 0.11 + 5.0, 3);
   let use_of = run * turf.wear * 1.5;
-  let soil = smoothstep(0.42, 0.95, use_of * (0.45 + 1.0 * fine) + 0.1 * turf.wear * smoothstep(0.62, 0.8, cloud(p * 0.7, 3)));
+  let soil = smoothstep(0.45, 1.25, use_of * (0.3 + 1.3 * fine) + 0.1 * turf.wear * smoothstep(0.62, 0.8, cloud(p * 0.7, 3)));
   // Mended with plugs of sand and seed.
   let cell = floor(p / 1.7);
   let own = hash2(vec2i(cell) + vec2i(i32(turf.seed * 999.0)));
   let middle = (cell + 0.3 + 0.4 * vec2f(hash2(vec2i(cell) + 3), hash2(vec2i(cell) + 9))) * 1.7;
   let size = 0.1 + 0.32 * hash2(vec2i(cell) + 21);
-  let plug = step(1.0 - 0.5 * use_of - 0.012 * turf.wear, own)
-    * (1.0 - smoothstep(size * 0.75, size, length(p - middle) + 0.22 * (fine - 0.5)));
+  let plug = step(1.0 - 0.3 * min(use_of, 1.0) - 0.0025 * turf.wear, own)
+    * (1.0 - smoothstep(size * 0.75, size, length(p - middle) + 0.6 * (fine - 0.5) + 0.3 * (cloud(p * 5.0, 3) - 0.5)));
   let growth = saturate(0.5 + 0.55 * (cloud(p * 0.55, 4) - 0.5) + 0.75 * (wide - 0.5) - 0.32 * min(use_of, 1.0));
   let hue = saturate(0.5 + 1.1 * (cloud(p * 0.045 + 40.0, 2) - 0.5) + 0.6 * (cloud(p * 0.9 + 80.0, 3) - 0.5) + 0.25 * min(use_of, 1.0));
-  return vec4f(growth, soil, 0.85 * plug, hue);
+  return vec4f(growth, soil, 0.62 * plug, hue);
 }
 
 @fragment

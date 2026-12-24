@@ -74,6 +74,40 @@ pub struct Meet {
     pub spin: Vec3,
 }
 
+/// `variant` of `Act::Trick`. `Trick` in packages/football-wasm.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Trick {
+    /// The foot circles over the ball, and one goes the other way.
+    #[default]
+    StepOver = 0,
+    /// The sole takes it to one's left, to one's right.
+    RollLeft = 1,
+    RollRight = 2,
+    /// The sole pulls it back.
+    DragBack = 3,
+    /// Swings as if to shoot or pass, and does not.
+    Feint = 4,
+    /// Turns on the spot with the ball behind the standing leg.
+    Turn = 5,
+    /// A full turn over the ball.
+    Roulette = 6,
+    /// Past the rival with the outside of the foot, flat out.
+    Burst = 7,
+}
+
+/// How somebody carries the body while moving.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Stance {
+    #[default]
+    Free = 0,
+    /// Low, side steps, chest to `Want::face`: the defender in front of a dribbler.
+    Jockey = 1,
+    /// Body between the ball and a rival.
+    Shield = 2,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Player {
     /// Feet on the ground, or how high they are off it.
@@ -96,8 +130,18 @@ pub struct Player {
     /// Yellow cards; `gone`: sent off or never there.
     pub booked: u8,
     pub gone: bool,
+    /// Walks off to be replaced; the shirt changes at the touch line.
+    pub leaves: bool,
     /// Runs flat out.
     pub sprints: bool,
+    pub stance: Stance,
+    /// Where in a cycle of two steps the legs are, 0..1: the left foot lands at 0, the right one at 0.5.
+    pub stride: f32,
+    /// Left and right foot on the ground: where it stands while `down`, else where it will land.
+    pub feet: [Vec3; 2],
+    pub down: [bool; 2],
+    /// How far a foot in the air has got, 0..1.
+    pub swing: [f32; 2],
 }
 
 /// What a player is asked to do next, every tick anew.
@@ -108,6 +152,7 @@ pub struct Want {
     pub sprint: bool,
     /// Look there while moving; zero: where one goes.
     pub face: Vec3,
+    pub stance: Stance,
     pub make: Make,
 }
 /// Something with the ball, or against it.
@@ -126,6 +171,16 @@ pub enum Make {
         power: f32,
         curl: f32,
     },
+    /// Hard and low past everybody, to a place; `high`: a long flat ball through the air.
+    Drive {
+        to: Vec3,
+        high: bool,
+    },
+    /// Over the keeper into the goal at `at`.
+    Chip {
+        at: Vec3,
+    },
+    Trick(Trick),
     Tackle,
     Slide,
 }
@@ -145,6 +200,8 @@ pub const fn timing(act: Act) -> (u16, u16) {
         Act::Throw | Act::ThrowIn => (22, 40),
         Act::Fall => (0, 110),
         Act::Stumble => (0, 30),
+        Act::React => (0, 80),
+        Act::Signal => (0, 90),
         _ => (0, 0),
     }
 }
@@ -154,7 +211,7 @@ impl Player {
         (self.act, self.since, self.meet, self.variant) = (act, 0, meet, 0);
     }
     pub fn free(&self) -> bool {
-        matches!(self.act, Act::Move | Act::Hold)
+        matches!(self.act, Act::Move | Act::Hold | Act::React)
     }
     /// Metres per second flat out, and at a run.
     pub fn top_speed(&self, skills: &[f32; SKILLS]) -> (f32, f32) {
@@ -178,7 +235,7 @@ impl Player {
         }
         let mut goal = want.go.clamp_length_max(1.0) * speed;
         let grip = match self.act {
-            Act::Move => 1.0,
+            Act::Move | Act::React | Act::Signal => 1.0,
             Act::Slide | Act::Fall | Act::Dive => {
                 goal = Vec3::ZERO;
                 0.35

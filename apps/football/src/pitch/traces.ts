@@ -9,7 +9,7 @@ import {
   Now,
   PLAYER_FLOATS,
   PLAYER_WORDS,
-  PLAYERS,
+  PEOPLE,
 } from "@vektor/football-wasm";
 import type { Seen } from "../part";
 
@@ -23,6 +23,11 @@ const DRAIN = 150;
 const EDGE_X = 51.9;
 const EDGE_Z = 33.4;
 
+const FEET = [
+  [Flag.leftDown, Body.left],
+  [Flag.rightDown, Body.right],
+] as const;
+
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 export function createTraces(
@@ -35,14 +40,12 @@ export function createTraces(
   /** Marks a match has left by `clock` seconds (0..5400), for a picture that begins in the middle. Deterministic. */
   before(clock: number): void;
 } {
-  /** Per player: the last place, the way since the last step, the last `meetIn`. */
-  const lastX = new Float32Array(PLAYERS);
-  const lastZ = new Float32Array(PLAYERS);
-  const way = new Float32Array(PLAYERS);
-  const meet = new Float32Array(PLAYERS);
-  const known = new Uint8Array(PLAYERS);
-  const moving = new Uint8Array(PLAYERS);
-  const foot = new Uint8Array(PLAYERS);
+  /** Per player: the last place, the last `meetIn`, the flags of feet that stood. */
+  const lastX = new Float32Array(PEOPLE);
+  const lastZ = new Float32Array(PEOPLE);
+  const meet = new Float32Array(PEOPLE);
+  const known = new Uint8Array(PEOPLE);
+  const stood = new Uint32Array(PEOPLE);
   /** x, z, vertical speed. */
   const ball = new Float32Array(3);
   let ballKnown = false;
@@ -60,20 +63,9 @@ export function createTraces(
   let snowed = 0;
   let rain = false;
 
-  /** A foot along `yaw` at `side` metres right of the way (dx, dz). */
-  function print(
-    x: number,
-    z: number,
-    dx: number,
-    dz: number,
-    yaw: number,
-    side: number,
-    strength: number,
-    tear: number,
-  ) {
+  /** A boot along `yaw`. */
+  function print(cx: number, cz: number, yaw: number, strength: number, tear: number) {
     if (!marking) return;
-    const cx = x - dz * side;
-    const cz = z + dx * side;
     const ax = -Math.sin(yaw);
     const az = -Math.cos(yaw);
     turf.mark(
@@ -142,11 +134,10 @@ export function createTraces(
     lastZ[i] = z;
     meet[i] = meetIn;
     known[i] = 1;
-    if (!had || moved > 1.5) {
-      way[i] = 0;
-      moving[i] = 0;
-      return;
-    }
+    const flags = words[w + About.flags]! & (Flag.leftDown | Flag.rightDown);
+    const landed = flags & ~stood[i]!;
+    stood[i] = flags;
+    if (!had || moved > 1.5) return;
 
     const kick = act === Act.shoot || act === Act.loft;
     if ((kick || act === Act.slide) && before > 0 && meetIn <= 0) {
@@ -162,10 +153,9 @@ export function createTraces(
       if (kick && !rain) spray(mx, mz, vx, vz, 14, true);
     }
 
-    const slides = act === Act.slide && floats[f + Body.since]! > 0.1 && speed > 1;
+    const knees = act === Act.celebrate && words[w + About.variant] === 0;
+    const slides = (act === Act.slide || knees) && floats[f + Body.since]! > 0.1 && speed > 1;
     if (slides || act === Act.fall || (act === Act.dive && y < 0.1)) {
-      moving[i] = 0;
-      way[i] = 0;
       if (moved < 0.005) return;
       if (marking) {
         turf.mark(TurfMark.tear, px, pz, x, z, 0.2, slides ? 0.55 : 0.25);
@@ -175,31 +165,18 @@ export function createTraces(
       spray(x, z, vx, vz, 160 * dt, true);
       return;
     }
-    if (y >= 0.05) return;
-
-    const yaw = floats[f + Body.yaw]!;
-    const dx = speed > 0.2 ? vx / speed : -Math.sin(yaw);
-    const dz = speed > 0.2 ? vz / speed : -Math.cos(yaw);
+    if (!landed) return;
     const strength = 0.55 + 0.35 * clamp(speed / 8, 0, 1);
-    if (speed < 0.2) {
-      if (moving[i]) {
-        print(x, z, dx, dz, yaw, -0.09, strength, 0);
-        print(x, z, dx, dz, yaw, 0.09, strength, 0);
-      }
-      moving[i] = 0;
-      way[i] = 0;
-      return;
-    }
-    if (speed > 0.5) moving[i] = 1;
-    way[i] = way[i]! + moved;
-    const step = 0.7 + 1.2 * clamp((speed - 1.5) / 6.5, 0, 1);
-    if (way[i]! < step) return;
-    way[i] = way[i]! % step;
-    foot[i] = foot[i]! ^ 1;
     const push = Math.hypot(floats[f + Body.push]!, floats[f + Body.push + 2]!);
     const tear = push > 7 ? 0.25 + 0.25 * clamp((push - 7) / 8, 0, 1) : 0;
-    print(x, z, dx, dz, yaw, foot[i] ? 0.09 : -0.09, strength, tear);
-    if (speed > 5) spray(x, z, vx, vz, 4, false);
+    const yaw = floats[f + Body.yaw]!;
+    for (const [flag, at] of FEET) {
+      if (!(landed & flag)) continue;
+      const fx = floats[f + at]!;
+      const fz = floats[f + at + 1]!;
+      print(fx, fz, yaw, strength, tear);
+      if (speed > 5) spray(fx, fz, vx, vz, 4, false);
+    }
   }
 
   function roll(dt: number) {
@@ -299,7 +276,7 @@ export function createTraces(
           );
         }
       }
-      for (let i = 0; i < PLAYERS; i++) player(i, dt);
+      for (let i = 0; i < PEOPLE; i++) player(i, dt);
       roll(dt);
     },
     before(clock) {

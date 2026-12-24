@@ -172,7 +172,7 @@ const SNOW = vec3f(0.8, 0.84, 0.9);
 
 // Blades that lean away from the eye show their broad shining side, those that lean towards it their tips and the shade between.
 fn sheen(lean: vec2f, from_eye: vec3f) -> f32 {
-  return 1.0 + 0.36 * dot(lean, from_eye.xz) * (1.0 - 0.35 * abs(from_eye.y));
+  return 1.0 + 0.17 * dot(lean, from_eye.xz) * (1.0 - 0.35 * abs(from_eye.y));
 }
 // How thick real blades stand here: 1 at the camera, 0 where the picture on the ground is all there is.
 fn blades_at(world: vec3f) -> f32 {
