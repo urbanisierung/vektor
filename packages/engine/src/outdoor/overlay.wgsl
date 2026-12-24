@@ -255,8 +255,9 @@ struct Field {
 fn vs_field(@builtin(vertex_index) i: u32) -> Fullscreen {
   return fullscreen(i);
 }
-// Smooth over the squares: a cubic B-spline by four bilinear reads.
-fn value_at(place: vec2f) -> f32 {
+// Smooth over the squares, by a cubic B-spline: the value, and how much there is of any. Squares with 0 are empty, and so do not
+// darken those beside them.
+fn value_at(place: vec2f) -> vec2f {
   let size = vec2f(textureDimensions(values));
   let q = place * size - 0.5;
   let i = floor(q);
@@ -265,15 +266,16 @@ fn value_at(place: vec2f) -> f32 {
   let w1 = f * f * (3.0 * f - 6.0) + 4.0;
   let w3 = f * f * f;
   let w2 = 6.0 - w0 - w1 - w3;
-  let g0 = w0 + w1;
-  let g1 = w2 + w3;
-  let h0 = (i - 0.5 + w1 / g0) / size;
-  let h1 = (i + 1.5 + w3 / g1) / size;
-  let a = textureSampleLevel(values, linear_clamp, h0, 0.0).r;
-  let b = textureSampleLevel(values, linear_clamp, vec2f(h1.x, h0.y), 0.0).r;
-  let c = textureSampleLevel(values, linear_clamp, vec2f(h0.x, h1.y), 0.0).r;
-  let d = textureSampleLevel(values, linear_clamp, h1, 0.0).r;
-  return (g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d)) / 36.0;
+  let across = array(w0.x, w1.x, w2.x, w3.x);
+  let along = array(w0.y, w1.y, w2.y, w3.y);
+  let last = vec2i(size) - 1;
+  var sum = vec2f(0.0);
+  for (var k = 0; k < 16; k++) {
+    let at = clamp(vec2i(i) + vec2i(k & 3, k >> 2u) - 1, vec2i(0), last);
+    let v = textureLoad(values, at, 0).r;
+    sum += across[k & 3] * along[k >> 2u] * vec2f(v, f32(v > 0.0));
+  }
+  return vec2f(sum.x / max(sum.y, 1e-4), sum.y / 36.0);
 }
 @fragment
 fn fs_field(in: Fullscreen) -> @location(0) vec4f {
@@ -285,9 +287,9 @@ fn fs_field(in: Fullscreen) -> @location(0) vec4f {
   let place = (p.world.xz - field.corner) / field.side;
   let inside = min(min(place.x, place.y), min(1.0 - place.x, 1.0 - place.y)) * field.side;
   let v = value_at(clamp(place, vec2f(0.0), vec2f(1.0)));
-  let at = (v * 255.0 + 0.5) / 256.0;
+  let at = (v.x * 255.0 + 0.5) / 256.0;
   var tint = textureSampleLevel(ramp, linear_clamp, vec2f(at, 0.5), 0.0);
-  tint.a *= saturate(inside / 16.0);
+  tint.a *= saturate(inside / 16.0) * smoothstep(0.15, 0.6, v.y);
   let ink = tint.a + field.pale * (1.0 - tint.a);
   let color = tint.rgb * tint.a + pale * field.pale * (1.0 - tint.a);
   return vec4f(color, ink) * layer.shown;

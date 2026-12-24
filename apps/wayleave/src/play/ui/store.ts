@@ -2,7 +2,7 @@
 import { signal } from "@preact/signals-react";
 import type { BuildingCard, Numbers } from "../data";
 import type { History } from "../history";
-import type { Tool } from "../hands";
+import type { Hands, Tool } from "../hands";
 import type { Line } from "../ports";
 import type { TaleState } from "../scenario/read";
 import { defaultSettings, type Settings } from "../saves/settings";
@@ -10,6 +10,11 @@ import type { Slot, SlotId } from "../saves/store";
 
 export const numbers = signal<Numbers | null>(null);
 export const tool = signal<Tool>({ do: "look" });
+/** How the tool works. */
+export type Ways = Pick<Hands, "roadWay" | "zoneWay" | "brush" | "level">;
+export const ways = signal<Ways>({ roadWay: "straight", zoneWay: "brush", brush: 40, level: 0 });
+/** By item: coins to build and a month. */
+export const prices = signal<readonly { cost: number; upkeep: number }[]>([]);
 /** Cost or reason of what lies under the pointer. */
 export const says = signal("");
 export const card = signal<BuildingCard | null>(null);
@@ -67,6 +72,8 @@ export interface Actions {
   screenshot(): void;
   settings(next: Settings): void;
   pick(tool: Tool): void;
+  ways(next: Partial<Ways>): void;
+  undo(): void;
   speed(speed: number): void;
   close(): void;
   /** To where a line of news happened. */

@@ -14,7 +14,11 @@ Tone: people with jobs and opinions, dry jokes, nobody is a fool for a laugh; tr
 
 ## State
 
-- Done: S1 (contract), outlines, all texts (`apps/wayleave/src/story`), all ten as data (`crates/wayleave/src/scenarios`), their towns on the maps of `land`. From above: `cargo run --release -p wayleave --example story <n> out.ppm`.
-- Four mayors play by commands (`examples/mayor`): `cargo run --release -p wayleave --example play [n] [idle|careless|average|clever]`, all 40 games in about 6 s. With the stand-in economy medals mean nothing yet.
-- Next, with economy E1 and roads R1: replace the stand-ins in `Measure::of` (happiness, air, commute, clean, dark, cold, schooled, riders); bridges for the towns of 2, 6, 7, 8 (`bridges` in `tests/scenarios.rs` goes away); mayors use the whole catalogue; then tune goals and add the plays as tests.
-- Seen while playing: scenarios 1 to 9 grow little after the start and few jobs are filled in; the way mayors extend streets on 10 stalls at 1,400 people.
+- Done: all ten on the real economy, roads and traffic. Each is played by four mayors as a test (`crates/wayleave/tests/plays.rs`, about 80 s): idle and careless get no medal, average silver, clever gold, and the city goes on after the end.
+- Numbers of record are in `crates/wayleave/src/scenarios/*.rs`; the outlines hold the first ideas and older numbers.
+- One play: `cargo run --release -p wayleave --example play <n> [idle|careless|average|clever]` (mayors: `examples/mayor`). From above: `--example story <n> out.ppm`. `SCENARIO=1` prints how a starting town is filled.
+- `grow(city, people, full, work)` in `scenarios/build.rs` founds jobs first, then homes. `Measure::Load(p)` (23) is the load of the fullest road in a place, in percent.
+- In the real page, Rush Hour from opening over question to ending: `pnpm --filter @vektor/wayleave play out/ story`; `PICTURES=1` takes pictures (their light is wrong, as nothing is drawn between them).
+- The sim's month 0 is January. Free play begins in April (`crates/wayleave-wasm`), scenarios in their own month; the page's dates and seasons follow that.
+- Begin in Wasm, in Node: 0.4 to 0.95 s.
+- Open: no human has played them; the other nine were not seen from start to end in the page; begin not measured on a phone; at 540 px height the question scrolls.

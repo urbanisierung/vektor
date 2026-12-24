@@ -28,7 +28,7 @@ export const highWater: Tale = {
   goals: [
     {
       title: "At most {want} people with wet feet",
-      why: "Counted at the last flood. Raise the ground, build where it is high, or give the river room. The view of the land shows heights.",
+      why: "All five springs together. A dike without a gap keeps dry what is behind it; high ground needs none. The view of the land shows heights.",
     },
     { title: "{want} people", why: "Moving a quarter is an art. Losing it is easy." },
   ],

@@ -38,7 +38,7 @@
   outline-offset: 1px;
 }
 #hud .top,
-#hud .tools,
+#hud .bottom,
 #hud .news,
 #hud .card,
 #hud .says {
@@ -89,10 +89,56 @@
 #hud .wishes small {
   font-size: 14px;
 }
-#hud .tools {
+#hud .bottom {
   bottom: max(8px, env(safe-area-inset-bottom));
   left: 50%;
   translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+#hud .bottom > * {
+  pointer-events: auto;
+}
+#hud .options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  padding: 4px 8px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+}
+#hud .options .back {
+  display: none;
+}
+#hud .options div:not(.back) {
+  flex-wrap: wrap;
+  justify-content: center;
+  display: flex;
+  gap: 2px;
+}
+#hud .options button {
+  padding: 4px 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#hud .options .size {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+#hud .aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#hud .tools {
   display: flex;
   gap: 10px;
   padding: 6px;
@@ -147,7 +193,7 @@
   padding: 12px 16px;
 }
 #hud .says {
-  bottom: 96px;
+  bottom: 150px;
   left: 50%;
   translate: -50% 0;
   padding: 6px 12px;
@@ -492,9 +538,28 @@
   #hud .top > div:first-child b {
     display: none;
   }
-  #hud .tools {
-    max-width: calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  #hud .bottom {
     bottom: max(4px, env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+  /* One bar at a time: the land needs the room. */
+  #hud .bottom:has(.options) .tools {
+    display: none;
+  }
+  #hud .options .back {
+    display: flex;
+    border-right: 1px solid rgb(255 255 255 / 20%);
+    padding-right: 6px;
+  }
+  #hud .options {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #hud .tools,
+  #hud .options {
+    max-width: calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
     scrollbar-width: none;
   }
   #hud .tools button {
@@ -573,5 +638,49 @@
   #hud .says {
     bottom: calc(160px + env(safe-area-inset-bottom));
     white-space: nowrap;
+  }
+}
+
+#hud .legend ol {
+  display: flex;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+#hud .legend li {
+  flex: 1;
+  font-size: 14px;
+}
+#hud .legend li:last-child {
+  text-align: right;
+}
+#hud .legend i {
+  display: block;
+  height: 14px;
+}
+#hud .legend p {
+  margin: 0;
+  font-size: 14px;
+}
+
+#hud .options small {
+  display: block;
+  font-size: 14px;
+  opacity: 0.75;
+}
+#hud .options i {
+  display: block;
+  width: 88px;
+  aspect-ratio: 16 / 10;
+  margin: 2px auto 4px;
+  border-radius: 6px;
+}
+#hud .options button:has(i) {
+  max-width: 112px;
+  white-space: normal;
+}
+@media (max-height: 540px) {
+  #hud .options i {
+    width: 64px;
   }
 }

@@ -1,17 +1,20 @@
 //! 7, Yellow Air: Brasswick lies in a valley with five smelters and a lid of smog.
 use super::parts::*;
 
+/// Nothing leaves this valley by itself.
+const SMOKE: f32 = 8.0;
 fn town(city: &mut City) {
     let (homes, smoke) = (v2(100.0, 250.0), v2(-600.0, -200.0));
     build::quarter(city, homes, 0.3, (5, 4), (110.0, 88.0));
     build::link(city, 1, build::entry(city), homes);
     build::link(city, 1, homes, smoke);
-    build::quarter(city, smoke, 0.3, (2, 2), (130.0, 92.0));
+    build::quarter(city, smoke, 0.3, (3, 3), (130.0, 92.0));
     build::zone(city, Zone::Houses, homes, 900.0);
     build::zone(city, Zone::Flats, homes, 380.0);
     build::zone(city, Zone::Shops, homes, 120.0);
-    build::zone(city, Zone::Industry, smoke, 330.0);
-    build::grow(city, 14_000, 0.9);
+    build::zone(city, Zone::Offices, homes + v2(200.0, 60.0), 140.0);
+    build::zone(city, Zone::Industry, smoke, 460.0);
+    build::grow(city, 11_000, 0.9, 0.46);
 }
 pub const SCENARIO: Scenario = Scenario {
     name: "yellow-air",
@@ -20,11 +23,13 @@ pub const SCENARIO: Scenario = Scenario {
     money: 120_000.0,
     days: 5 * YEAR,
     setup: town,
+    // The lid.
+    rules: &[(Rule::Smoke, SMOKE)],
     places: &[spot(-600.0, -200.0, 330.0)],
     goals: &[
-        at_least(Air, [50.0, 65.0, 80.0]),
+        at_least(Air, [45.0, 50.0, 65.0]),
         at_most(Idle, [20.0, 12.0, 6.0]),
-        at_least(People, [12_000.0, 14_000.0, 16_000.0]),
+        at_least(People, [8500.0, 9500.0, 12_000.0]),
     ],
     events: &[
         there(0, From(4), &[]),
@@ -51,7 +56,7 @@ pub const SCENARIO: Scenario = Scenario {
             answers: &[
                 answer(
                     38_000.0,
-                    &[Set(Rule::Smoke, 0.45), Shift(Rule::Upkeep, 0.08)],
+                    &[Set(Rule::Smoke, 0.45 * SMOKE), Shift(Rule::Upkeep, 0.08)],
                 ),
                 answer(
                     14_000.0,

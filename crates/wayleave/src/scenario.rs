@@ -2,7 +2,7 @@
 //! It never looks at the screen and holds no texts: the page has them by number in `apps/wayleave/src/story`.
 use crate::command::{Command, Fault};
 use crate::lots::Zone;
-use crate::maths::V2;
+use crate::maths::{V2, v2};
 use crate::scenarios::SCENARIOS;
 use crate::{City, DAY, MONTH};
 use serde::{Deserialize, Serialize};
@@ -52,6 +52,8 @@ pub enum Measure {
     Wet,
     /// Percent of all ways made by bus, tram and train.
     Riders,
+    /// Percent of what it can carry, of the fullest road within a place.
+    Load(u8),
 }
 impl Measure {
     pub fn words(self) -> (u8, u8) {
@@ -79,6 +81,7 @@ impl Measure {
             Self::Schooled => (20, 0),
             Self::Wet => (21, 0),
             Self::Riders => (22, 0),
+            Self::Load(p) => (23, p),
         }
     }
     pub fn of(self, city: &City) -> f32 {
@@ -130,6 +133,14 @@ impl Measure {
             }
             Self::Commute => s.traffic.habits()[0],
             Self::Riders => s.traffic.habits()[1],
+            Self::Load(p) => {
+                let place = s.story.scenario().places[p as usize];
+                let far = v2(place.radius, place.radius);
+                let near = s.roads.near(place.at - far, place.at + far);
+                let near = near
+                    .filter(|(_, s)| crate::roads::nearest(&s.curve, place.at).1 <= place.radius);
+                near.map(|(_, s)| 100.0 * s.load).fold(0.0, f32::max)
+            }
             Self::Happy => e.happy,
             Self::Air => e.air,
             Self::Clean => e.clean,

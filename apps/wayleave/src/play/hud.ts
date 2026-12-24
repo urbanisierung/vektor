@@ -2,7 +2,7 @@
  * The display over the picture: reads the sim and the hands five times a second into signals. The components come with
  * the first picture already standing, in a chunk of their own.
  */
-import { Stat, Tale, type City } from "@vektor/wayleave-wasm";
+import { Stat, Tale } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { createSound } from "../sound/sound";
 import type { CityCamera } from "../view/camera";
@@ -32,22 +32,6 @@ function goTo(camera: CityCamera, target: ArrayLike<number>, x: number, z: numbe
   camera.pan(x - target[0]!, z - target[2]!);
 }
 
-/** A click that did not move, with nothing in the hand, asks what stands there. */
-function ask(city: City, camera: CityCamera, hands: PanelHands): void {
-  const view = document.getElementById("view")!;
-  const spot = { x: 0, z: 0 };
-  let down: PointerEvent | null = null;
-  view.addEventListener("pointerdown", (e) => (down = e.isPrimary ? e : null));
-  view.addEventListener("pointerup", (e) => {
-    const from = down;
-    down = null;
-    if (!from || e.button !== 0 || hands.tool.do !== "look") return;
-    if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 8) return;
-    const [u, v] = [e.clientX / view.clientWidth, e.clientY / view.clientHeight];
-    show.card.value = camera.pick(u, v, spot) ? buildingAt(city, spot.x, spot.z) : null;
-  });
-}
-
 export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): Part {
   const { city, engine } = setup;
   const voices = createVoices();
@@ -60,12 +44,14 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     show.why.value = says;
     refused = 6;
   };
-  ask(city, camera, hands);
+  /** What the hands had chosen when the card was last looked at. */
+  let chosen: PanelHands["selection"] = null;
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const sound = createSound();
   show.settings.value = loadSettings();
-  apply(show.settings.value, sound, voices, root);
+  show.prices.value = city.facts().items;
+  apply(show.settings.value, sound, voices, root, hands, camera);
   heard(city, sound.play);
   let picture: string | undefined;
   let month = -1;
@@ -77,6 +63,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       then?.();
     });
   const fresh = (): void => {
+    hands.tool = { do: "look" };
+    hands.selection = null;
     before = numbers(city);
     [lines, month] = [[], -1];
     show.lines.value = lines;
@@ -141,13 +129,16 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       if (show.opening.value || show.ending.value) return;
       const next = escape(
         hands.tool.do !== "look",
-        show.card.value !== null || show.panel.value !== "none",
+        show.card.value !== null || show.panel.value !== "none" || hands.selection !== null,
       );
       if (next === "tool") return;
       e.preventDefault();
       if (next === "menu") openMenu();
       else if (show.panel.value !== "none") show.panel.value = "none";
-      else show.card.value = null;
+      else {
+        hands.selection = null;
+        show.card.value = null;
+      }
     },
     // Before the hands put the tool down.
     { capture: true },
@@ -213,7 +204,7 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
     settings(next) {
       show.settings.value = next;
       saveSettings(next);
-      apply(next, sound, voices, root);
+      apply(next, sound, voices, root, hands, camera);
     },
     pick(tool) {
       const locks = show.tale.value?.locks;
@@ -223,8 +214,16 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
       show.tool.value = tool;
       show.card.value = null;
     },
+    ways(next) {
+      Object.assign(hands, next);
+      show.ways.value = { ...show.ways.value, ...next };
+    },
+    undo: () => hands.undo(),
     speed: (speed) => void city.act({ do: "speed", speed }),
-    close: () => (show.card.value = null),
+    close() {
+      hands.selection = null;
+      show.card.value = null;
+    },
     go: (x, z) => goTo(camera, engine.camera.target, x, z),
   };
   void import("./ui/mount").then(({ mount }) => mount(root, act));
@@ -298,7 +297,21 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera): 
         shoot(() => game.month());
       }
       tell();
+      const { selection } = hands;
+      if (selection?.id !== chosen?.id || selection?.kind !== chosen?.kind)
+        show.card.value =
+          selection?.kind === "building" ? buildingAt(city, selection.x, selection.z) : null;
+      chosen = selection;
       show.tool.value = hands.tool;
+      const { roadWay, zoneWay, level } = hands;
+      const [ways, brush] = [show.ways.value, Math.round(hands.brush)];
+      if (
+        ways.roadWay !== roadWay ||
+        ways.zoneWay !== zoneWay ||
+        ways.level !== level ||
+        ways.brush !== brush
+      )
+        show.ways.value = { roadWay, zoneWay, brush, level };
       show.view.value = hands.view ?? -1;
       show.taxes.value = Array.from(city.stats.subarray(Stat.tax, Stat.tax + 5), Math.round);
       const purse = show.tale.value?.purse ?? 0;

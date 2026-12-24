@@ -68,7 +68,7 @@ const puff = (radius: number, capacity: number): CrowdShape =>
         5,
       );
     })
-    .shape(capacity, false, "foam");
+    .shape(capacity, false, "leaf");
 
 function balloon(): CrowdShape {
   const profile: readonly (readonly [number, number])[] = [
@@ -134,13 +134,13 @@ function flag(): CrowdShape {
 export function shapes(lean: boolean): CrowdShape[] {
   const n = lean ? 0.4 : 1;
   return [
-    scaled(bird(), 3, Math.round(700 * n), 2.5),
+    scaled(bird(), 2, Math.round(700 * n), 2.5),
     scaled(sail(), 0.8, 96),
     scaled(wake(), 0.22, 96),
     sheep(Math.round(2000 * n)),
     cow(Math.round(900 * n)),
-    puff(0.9, Math.round(5000 * n)),
-    puff(2.6, Math.round(2400 * n)),
+    puff(0.75, Math.round(5000 * n)),
+    puff(2.2, Math.round(2400 * n)),
     balloon(),
     flag(),
   ];
@@ -158,23 +158,29 @@ export const THINGS: readonly CrowdThing[] = [
     [0.3, 0.31, 0.34],
   ]),
   one(Kind.sail, 5000, [
-    [0.85, 0.85, 0.82],
-    [0.5, 0.08, 0.06],
-    [0.08, 0.16, 0.34],
+    [0.72, 0.72, 0.68],
+    [0.4, 0.2, 0.17],
+    [0.2, 0.25, 0.33],
   ]),
   one(Kind.wake, 3000, [[1, 1, 1]]),
   one(Kind.sheep, 1500, [
-    [0.86, 0.84, 0.78],
-    [0.8, 0.77, 0.7],
-    [0.9, 0.89, 0.85],
+    [0.7, 0.66, 0.57],
+    [0.62, 0.58, 0.5],
+    [0.74, 0.71, 0.64],
   ]),
   one(Kind.cow, 2000, [
-    [0.36, 0.18, 0.08],
-    [0.07, 0.06, 0.06],
-    [0.55, 0.33, 0.16],
+    [0.32, 0.21, 0.14],
+    [0.14, 0.12, 0.11],
+    [0.45, 0.33, 0.21],
   ]),
-  one(Kind.puff, 1600, []),
-  one(Kind.billow, 4000, []),
+  one(Kind.puff, 1600, [
+    [0.56, 0.57, 0.58],
+    [0.48, 0.49, 0.51],
+  ]),
+  one(Kind.billow, 4000, [
+    [0.56, 0.57, 0.58],
+    [0.48, 0.49, 0.51],
+  ]),
   one(Kind.balloon, 9000, [
     [0.75, 0.08, 0.06],
     [0.95, 0.62, 0.05],
@@ -201,7 +207,7 @@ export const LANES: readonly CrowdLane[] = [
   lane(2.5, 290, 1, Kind.sail),
   // The wake runs under its boat: the same speed, gap and share of places.
   lane(2.5, 290, 1, Kind.wake),
-  lane(1.6, 1.7, 0.9, Kind.puff),
+  lane(1.6, 1.3, 0.55, Kind.puff),
   lane(2.2, 4.2, 0.9, Kind.billow),
   lane(0.7, 3.5, 0.85, Kind.puff),
 ];

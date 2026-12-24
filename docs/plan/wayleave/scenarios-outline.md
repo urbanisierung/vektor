@@ -3,6 +3,8 @@
 Ten places, each with a trouble, two or three people who talk, one scene to tell a friend about, and three ways to win. A year has 360 days, one second each at speed 1. Endings: **0** no medal, **B**ronze, **S**ilver, **G**old.
 Map number = scenario number. Bringing something about is up to the player; the people only say what they need.
 
+First ideas; the numbers that count are in `crates/wayleave/src/scenarios`.
+
 ## 1 First Street (Larkmeadow, two years)
 
 A meadow at the end of a highway, forty families in buses, one coffee van. **Odile Farrow** speaks for the families, **Benno Quill** measures land and loves his pegs, **Rosa Timm** has the van.

@@ -2,106 +2,96 @@
  * Trees: woods, meadows, avenues and gardens, grown patch by patch and anew where the sim's chunks change.
  * Two in five of a wood's trees grow broad far off and carry it alone, so that woods stay closed from 3 km up.
  */
-import { type CrowdPatch, type CrowdShape, type CrowdThing, isLean } from "@vektor/engine";
-import { conifer, Model, paint, treeFar, treeMid, treeNear } from "@vektor/shell/nature";
+import { type CrowdPatch, type CrowdThing, isLean } from "@vektor/engine";
 import { CHUNK, WORLD } from "@vektor/wayleave-wasm";
 import type { Town } from "../city/town";
 import type { Setup } from "../game";
 import type { Sky } from "../view/sky";
 import type { Living } from "./part";
-import { growPatch, leafTints, PATCH, PATCHES, Thing, versionOf } from "./trees_place";
+import { growPatch, Kind, leafTints, PATCH, PATCHES, Thing, versionOf } from "./trees_place";
+import {
+  birchTree,
+  broadTree,
+  crownFar,
+  crownMid,
+  firTree,
+  ovalTree,
+  poplarTree,
+} from "./trees_shapes";
 
-/** Order of `shapes`. */
-const Shape = { near: 0, mid: 1, far: 2, broad: 3, pine: 4, pineFar: 5 } as const;
-
-/** A far shape made wider: one tree stands for two or three. */
-function widened(shape: CrowdShape, by: number, capacity: number): CrowdShape {
-  const vertices = shape.vertices.slice();
-  for (let i = 0; i < vertices.length; i += 8) {
-    vertices[i] = vertices[i]! * by;
-    vertices[i + 1] = vertices[i + 1]! * 1.15;
-    vertices[i + 2] = vertices[i + 2]! * by;
-  }
-  return { ...shape, vertices, capacity };
-}
-
-/** A conifer from far off: one pointed cone. */
-function pineFar(capacity: number): CrowdShape {
-  return new Model()
-    .part(
-      paint(0xffffff, 220, 0, 0, 255),
-      (m) => {
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2;
-          const b = ((k + 1) / 5) * Math.PI * 2;
-          m.face(
-            [
-              [Math.cos(a) * 3.9, 1.4, Math.sin(a) * 3.9],
-              [Math.cos(b) * 3.9, 1.4, Math.sin(b) * 3.9],
-              [0, 12, 0],
-            ],
-            [Math.cos((a + b) / 2), 0.5, Math.sin((a + b) / 2)],
-          );
-        }
-      },
-      0,
-    )
-    .shape(capacity, false, "leaf");
-}
+/** Order of `shapes`: seven draws for all trees. */
+const Shape = { broad: 0, oval: 1, birch: 2, poplar: 3, fir: 4, mid: 5, far: 6 } as const;
 
 const PINES = [
-  [0.1, 0.2, 0.11],
-  [0.13, 0.24, 0.12],
-  [0.08, 0.17, 0.11],
-  [0.15, 0.25, 0.1],
+  [0.19, 0.27, 0.18],
+  [0.23, 0.31, 0.18],
+  [0.16, 0.24, 0.18],
+  [0.26, 0.32, 0.17],
 ] as const;
+
+/** The colours of the leaves of every kind, in the order of `Kind`. */
+const tintsOf = (day: number) => Object.values(Kind).map((kind) => leafTints(day, kind));
 
 export function createTrees({ engine, city }: Setup, sky: Sky, places: Town["places"]): Living {
   const lean = isLean(engine.context.quality.tier);
   const reach = lean
     ? { near: 110, mid: 520, lone: 3000, far: 5500 }
-    : { near: 230, mid: 950, lone: 4500, far: 7500 };
+    : { near: 150, mid: 950, lone: 4500, far: 7500 };
   const room = lean
-    ? { near: 700, mid: 5000, far: 14000, broad: 26000 }
-    : { near: 4000, mid: 20000, far: 30000, broad: 70000 };
-  const broad = (tints: CrowdThing["tints"], pine: boolean): CrowdThing => ({
-    levels: pine
-      ? [
-          { shape: Shape.pine, to: reach.mid },
-          { shape: Shape.pineFar, to: reach.far },
-        ]
-      : [
-          { shape: Shape.near, to: reach.near },
-          { shape: Shape.mid, to: reach.mid },
-          { shape: Shape.broad, to: reach.far },
-        ],
-    tints,
-  });
+    ? { broad: 400, oval: 200, birch: 150, poplar: 700, fir: 2500, mid: 6000, far: 30000 }
+    : { broad: 2400, oval: 1400, birch: 1100, poplar: 4000, fir: 10000, mid: 24000, far: 90000 };
+  type Levels = CrowdThing["levels"];
+  /** Near its own shape, then the common crown; `far`: how far the lump carries it, if at all. */
+  const leafy = (shape: number, far?: number): Levels => [
+    { shape, to: reach.near },
+    { shape: Shape.mid, to: reach.mid },
+    ...(far ? [{ shape: Shape.far, to: far }] : []),
+  ];
+  const narrow = (shape: number, far?: number): Levels => [
+    { shape, to: reach.mid },
+    ...(far ? [{ shape: Shape.far, to: far }] : []),
+  ];
   let season = Math.floor(sky.yearDay / 8);
-  const leaves = leafTints(season * 8);
-  // As `Thing` of trees_place.ts.
+  const [oak, maple, lime, birch, poplar, fruit] = tintsOf(season * 8);
+  // In the order of `Thing` of trees_place.ts.
   const things: CrowdThing[] = [
-    broad(leaves, false),
-    { levels: broad(leaves, false).levels.slice(0, 2), tints: leaves },
-    {
-      levels: [
-        { shape: Shape.near, to: reach.near },
-        { shape: Shape.mid, to: reach.mid },
-        { shape: Shape.far, to: reach.lone },
-      ],
-      tints: leaves,
-    },
-    broad(PINES, true),
-    { levels: [{ shape: Shape.pine, to: reach.mid }], tints: PINES },
+    { levels: leafy(Shape.broad, reach.lone), tints: oak! },
+    { levels: leafy(Shape.broad, reach.lone), tints: maple! },
+    { levels: leafy(Shape.oval, reach.lone), tints: lime! },
+    { levels: leafy(Shape.birch, reach.lone), tints: birch! },
+    { levels: narrow(Shape.poplar, reach.lone), tints: poplar! },
+    { levels: leafy(Shape.broad), tints: fruit! },
+    { levels: [{ shape: Shape.mid, to: reach.near * 2 }], tints: oak! },
+    { levels: narrow(Shape.fir, reach.lone), tints: PINES },
+    { levels: leafy(Shape.broad, reach.far), tints: oak! },
+    { levels: leafy(Shape.oval, reach.far), tints: lime! },
+    { levels: leafy(Shape.birch, reach.far), tints: birch! },
+    { levels: leafy(Shape.broad), tints: oak! },
+    { levels: leafy(Shape.oval), tints: lime! },
+    { levels: leafy(Shape.birch), tints: birch! },
+    { levels: narrow(Shape.fir, reach.far), tints: PINES },
+    { levels: narrow(Shape.fir), tints: PINES },
+  ];
+  /** The things whose leaves turn, and the kind each takes its colour from. */
+  const turning: readonly (readonly [number, number])[] = [
+    ...Object.values(Kind).map((kind) => [kind, kind] as const),
+    [Thing.bush, Kind.oak],
+    [Thing.woodOak, Kind.oak],
+    [Thing.woodLime, Kind.lime],
+    [Thing.woodBirch, Kind.birch],
+    [Thing.fillOak, Kind.oak],
+    [Thing.fillLime, Kind.lime],
+    [Thing.fillBirch, Kind.birch],
   ];
   const crowd = engine.addCrowd({
     shapes: [
-      { ...treeNear(), capacity: room.near },
-      { ...treeMid(), capacity: room.mid },
-      { ...treeFar(), capacity: room.far },
-      widened(treeFar(), 2.3, room.broad),
-      { ...conifer(), capacity: room.mid / 2 },
-      pineFar(room.broad / 2),
+      broadTree(room.broad, !lean),
+      ovalTree(room.oval, !lean),
+      birchTree(room.birch, !lean),
+      poplarTree(room.poplar),
+      firTree(room.fir),
+      crownMid(room.mid),
+      crownFar(room.far),
     ],
     things,
     // Nothing moves; the engine wants one lane nevertheless.
@@ -180,10 +170,8 @@ export function createTrees({ engine, city }: Setup, sky: Sky, places: Town["pla
       const now = Math.floor(sky.yearDay / 8);
       if (now !== season) {
         season = now;
-        const tints = leafTints(now * 8);
-        crowd.tint(Thing.wood, tints);
-        crowd.tint(Thing.filler, tints);
-        crowd.tint(Thing.lone, tints);
+        const tints = tintsOf(now * 8);
+        for (const [thing, kind] of turning) crowd.tint(thing, tints[kind]!);
       }
       // A few a frame, and at most one grown: a game's woods are all there within seconds, the nearest first.
       for (let k = 0; k < 8; k++) {

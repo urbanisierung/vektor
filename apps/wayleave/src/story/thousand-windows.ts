@@ -91,7 +91,7 @@ export const thousandWindows: Tale = {
     [
       [
         "lucien",
-        "Forty thousand. My government asks me to say something unfriendly. I've asked for time.",
+        "Twenty-eight thousand. My government asks me to say something unfriendly. I've asked for time.",
       ],
       ["corvina", "Mine too. We might write it together."],
     ],

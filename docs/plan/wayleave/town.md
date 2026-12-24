@@ -11,3 +11,14 @@ Now: boxes with New York's fronts, rebuilt by the kilometre. Goal: streets one w
 6. **Skyline:** heights of a real city out of the sim's floors; look at it from the river at dusk.
 
 Limits: the README's; a chunk with 80 houses 8 ms in a worker. Stills at 25, 120, 600 and 2,000 m, day and night, beside what you know of real towns. Catalogue buildings belong to `civic`.
+
+## What there is (2026-12-24)
+
+`apps/wayleave/src/city`: `queue.ts` picks the next chunk, `town.ts` feeds two workers, `worker.ts` makes a chunk: `houses/lots.ts` (neighbours, corners, state), `houses/<zone>.ts` fill a `Yard` of `houses/kit.ts`
+(u right, v to the back, metres), then `buildBlock` and `buildGround` of `packages/newyork` with a `place`. Fronts, roofs and things: `city_town.wgsl` (kinds from 64, things 18 to 37). A door's bay is computed in both, `doorAt` and `town_front`.
+
+- Stills: `town=parade&days=0` has every zone at every level, sites, and empty, burnt and dark houses on the upper sides; views in `views.ts` (`homes` to `works`, `near*` from 15 m, `far`, `skyline`). `&bare` leaves out what is alive and is several times faster. Heights in views are over the sea, the ground there lies at about 18.
+- Measured on a cloud CPU, 80 houses a chunk: 9 to 18 ms (goal 8), two thirds of it in `buildBlock`. A grown town draws 43,000 triangles of buildings; the phone tier 205 MB of graphics memory. Never measured: a real graphics card.
+- New York: 14 real tiles (near, far, ground) are byte for byte what `main` makes. After a change to `packages/newyork` compare again.
+- A new city or a loaded save raises the version of every chunk (`City::become_other`).
+- Open: parked cars (`places.cars`) are handed out but nobody draws them yet; the tier `high` was seen from close by only in two stills; nets around sites hide the floors.

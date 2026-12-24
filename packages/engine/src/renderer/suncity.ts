@@ -11,7 +11,7 @@ import { createStrips, snap, STRIPS } from "./sunplan";
 
 /** Texels a side of the layers, metres a side of the fine square, texels a side of the pictures from above. */
 const TIERS = {
-  phone: { side: 1024, near: 6144, top: 1024 },
+  phone: { side: 640, near: 5120, top: 768 },
   low: { side: 1024, near: 6144, top: 1024 },
   medium: { side: 1024, near: 6144, top: 1536 },
   high: { side: 1536, near: 8192, top: 2048 },
@@ -254,6 +254,7 @@ export function createSunCity(ctx: EngineContext, daylight: Daylight, ground: Gr
       data[Day.nearCentre] = fine.centre[0];
       data[Day.nearCentre + 1] = fine.centre[1];
       data[Day.nearSize] = near;
+      data[Day.hills] = ground.terrain.streets?.natural ? 1 : 0;
     },
     destroy(): void {
       for (const m of made) m.destroy();

@@ -101,8 +101,9 @@ export function lotsOf({ buildings: words, own, roads }: Order): Lot[] {
   return lots;
 }
 
+/** The worst shows. */
 const stateOf = (word: number): number =>
-  word & Lacks.ruin
+  word & (Lacks.ruin | Lacks.burning)
     ? State.burnt
     : word & Lacks.people
       ? State.empty

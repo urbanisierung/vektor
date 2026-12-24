@@ -2,7 +2,7 @@
 //! addresses after every call.
 use std::cell::RefCell;
 use wayleave::draw::{self, STATS};
-use wayleave::{City, Command};
+use wayleave::{City, Command, DAY};
 
 struct Host {
     city: City,
@@ -13,10 +13,16 @@ struct Host {
 thread_local! {
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
 }
+/// Empty land in April, as free play begins.
+fn spring(map: u32) -> City {
+    let mut city = City::new(map);
+    city.state.tick = 90 * DAY;
+    city
+}
 fn with<T>(f: impl FnOnce(&mut Host) -> T) -> T {
     HOST.with_borrow_mut(|host| {
         f(host.get_or_insert_with(|| Host {
-            city: City::new(1),
+            city: spring(1),
             stats: [0.0; STATS],
             inbox: Vec::new(),
             out: Vec::new(),
@@ -31,7 +37,7 @@ pub extern "C" fn abi() -> u32 {
 /// A new city on a map.
 #[unsafe(no_mangle)]
 pub extern "C" fn found(map: u32) {
-    with(|h| h.city = City::new(map));
+    with(|h| h.city.become_other(spring(map)));
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn step() {
@@ -121,7 +127,10 @@ pub extern "C" fn load(bytes: usize) -> u32 {
             .flat_map(|w| w.to_le_bytes())
             .take(bytes)
             .collect();
-        City::load(&all).map(|city| h.city = city).is_some().into()
+        City::load(&all)
+            .map(|city| h.city.become_other(city))
+            .is_some()
+            .into()
     })
 }
 /// For the test that browser and tests compute the same bits.

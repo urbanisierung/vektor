@@ -1,5 +1,6 @@
 /** What the browser side of every game shares: the sim module, the frame loop, the look controls. */
 export * from "./boxes";
+export { packPicture } from "./etc2";
 export * from "./flat";
 export * from "./glyphs";
 export * from "./look";
@@ -11,3 +12,4 @@ export * from "./run";
 export * from "./sim";
 export * from "./surface";
 export type { Overlay } from "./stats";
+export { loadsLess, onGpuLost, sayLess } from "./comeback";

@@ -1,6 +1,6 @@
 import { ITEMS } from "@vektor/wayleave-wasm";
 import { describe, expect, test } from "vite-plus/test";
-import { legend, ramp, View, viewOfItem, viewOfTool, VIEWS, type Palette } from "./views";
+import { floods, legend, ramp, View, viewOfItem, viewOfTool, VIEWS, type Palette } from "./views";
 
 type Triple = readonly [number, number, number];
 const PALETTES: readonly Palette[] = ["standard", "redgreen", "blueyellow"];
@@ -63,8 +63,8 @@ const ENDS = 0.24;
 const of = (name: (typeof ITEMS)[number]) => viewOfItem(ITEMS.indexOf(name));
 
 describe("views", () => {
-  test("sixteen views with the README's numbers", () => {
-    expect(VIEWS.length).toBe(16);
+  test("views with the README's numbers", () => {
+    expect(VIEWS.length).toBe(17);
     expect(Object.values(View)).toEqual(ALL);
     expect([View.power, View.landValue, View.air, View.transit, View.level]).toEqual([
       0, 3, 5, 12, 15,
@@ -181,4 +181,15 @@ describe("views", () => {
     expect(viewOfTool({ do: "road", kind: 0 })).toBe(-1);
     expect(viewOfTool({ do: "look" })).toBe(-1);
   });
+});
+const spot = (i: number, j: number) => (256 + 2 * j + 1) * 1025 + 256 + 2 * i + 1;
+test("floods: what a small one reaches is darker than what only a great one does", () => {
+  const out = new Uint8Array(256 * 256);
+  floods((level) => {
+    const wet = new Uint8Array(1025 * 1025);
+    wet[spot(3, 5)] = level >= 1 ? 255 : 0;
+    wet[spot(4, 5)] = level >= 3 ? 255 : 0;
+    return wet;
+  }, out);
+  expect([...out.subarray(5 * 256 + 3, 5 * 256 + 6)]).toEqual([1, 170, 255]);
 });

@@ -32,7 +32,7 @@ describe("the tale, as the sim tells it", () => {
     expect(tale.steps).toBe(TALES[1]!.steps.length);
     expect(tale.stepPlace?.radius).toBeGreaterThan(0);
     expect(tale.goals).toHaveLength(TALES[1]!.goals.length);
-    expect(tale.goals[0]!.want[2]).toBe(1500);
+    expect(tale.goals[0]!.want[2]).toBe(2300);
     expect(tale.question).toBeNull();
     expect(tale.said).toEqual([]);
   });
