@@ -421,7 +421,7 @@ function jump(kit: Kit, level: "near" | "far"): void {
 export const parachuteJump: Model = {
   id: "parachute-jump",
   marks: [59],
-  at: [-1215, 3, 17424],
+  at: [-1214.4, 2.2, 17437.4],
   build(kit) {
     jump(kit, "near");
     jump(kit, "far");
