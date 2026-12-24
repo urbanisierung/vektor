@@ -3,7 +3,7 @@
 
 pub mod carry;
 mod shape;
-mod sight;
+pub mod sight;
 
 use crate::body::{Act, Make, Meet, Player, Stance, Want};
 use crate::referee::react;

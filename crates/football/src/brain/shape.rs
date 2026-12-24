@@ -93,7 +93,7 @@ pub fn offer(world: &mut World, setup: &Setup, me: usize) {
     if looks
         && runs < 3
         && up > 0.45
-        && depth > line - 9.0
+        && depth > line - super::sight::k(21)
         && line < HALF_LENGTH - 9.0
         && (8.0..40.0).contains(&far)
     {
@@ -215,7 +215,7 @@ pub fn mark(world: &mut World, team: usize, level: &Level) {
             break;
         }
         let q = &world.players[r];
-        let him = flat(q.pos + q.vel * 0.4);
+        let him = flat(q.pos + q.vel * super::sight::k(20));
         // Goal side of him, and a step towards the ball.
         let close = (0.9 + (1.0 - danger * 6.0).max(0.0) * 3.0) * level.loose * super::sight::k(13);
         let mut at = him

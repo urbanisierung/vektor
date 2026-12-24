@@ -12,16 +12,13 @@ pub const STEP: u32 = 5;
 pub const STEPS: usize = 30;
 /// What everybody reckons with, m/s, and seconds until a rival answers a pass.
 const PACE: f32 = 7.0;
-const ANSWER: f32 = 0.28;
+
 
 /// DEV
 pub fn k(i: usize) -> f32 {
     static K: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
     K.get_or_init(|| {
-        let mut v = vec![
-            0.03, 0.045, 0.42, 14.0, 0.15, 1.0, 1.0, 0.0, 0.6, 0.6, 0.16, 0.02, 1.8, 1.7, 0.3,
-            62.0, 0.2, 0.4, 0.01, 0.5,
-        ];
+        let mut v = vec![0.03, 0.1, 0.42, 14.0, 0.15, 1.0, 1.0, 0.0, 0.6, 0.6, 0.16, 0.02, 1.8, 1.7, 0.3, 62.0, 0.2, 0.4, 0.01, 0.5, 0.4, 9.0, 0.0, 0.28, 2.5, 0.2, 0.002, 2.0];
         if let Ok(s) = std::env::var("K") {
             for p in s.split(',') {
                 let (a, b) = p.split_once('=').unwrap();
@@ -70,7 +67,7 @@ pub fn worth(world: &World, team: usize, at: Vec3) -> f32 {
     let far = flat(goal - at).length();
     let up = (at.x * goal.x.signum() / HALF_LENGTH + 1.0) * 0.5;
     let wide = 0.35 + 0.65 * (opening(at, goal) / 0.5).min(1.0);
-    0.006 + k(1) * up * up + k(2) * exp(-far / k(3)) * wide
+    0.006 + k(1) * up + k(2) * exp(-far / k(3)) * wide
 }
 /// The chance that a shot from here goes in, for an average player.
 pub fn chance(world: &World, team: usize, at: Vec3) -> f32 {
@@ -118,7 +115,7 @@ pub fn along_grass(world: &World, team: usize, from: Vec3, to: Vec3, mate: Optio
             // It is quicker at first.
             let when = time * s * (0.8 + 0.2 * s);
             let there = (flat(from + way * s - ahead).length() - 0.55).max(0.0) / PACE;
-            let near = if s * far < 1.5 { 0.0 } else { ANSWER };
+            let near = if s * far < 1.5 { 0.0 } else { k(23) };
             margin = margin.min(there + near - when);
         }
     }

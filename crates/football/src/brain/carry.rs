@@ -71,23 +71,23 @@ pub fn decide(
             let turn = k as f32 * core::f32::consts::FRAC_PI_4;
             let (s, c) = (sin(turn), cos(turn));
             let way = Vec3::new(ahead.x * c - ahead.z * s, 0.0, ahead.x * s + ahead.z * c);
-            (way, 4.5)
+            (way, sight::k(24))
         };
         let to = from + way * far;
         if to.x.abs() > HALF_LENGTH - 1.0 || to.z.abs() > HALF_WIDTH - 0.8 {
             continue;
         }
-        let time = 0.35 + far / 6.5 + 0.12 * (1.0 - way.dot(now)) + if first { 0.25 } else { 0.0 };
+        let time = sight::k(25) + far / 6.5 + 0.12 * (1.0 - way.dot(now)) + if first { 0.25 } else { 0.0 };
         let theirs = sight::first_of(world, 1 - team, to, 99);
         let good = 0.35 * (skills[skill::DRIBBLING] - 0.6);
         let sure = 1.0 / (1.0 + exp(-(theirs - time + sight::k(17) + good) / sight::k(16)));
         // Whoever stands with it gets nowhere.
         let still = if far == 0.0 { 0.75 } else { 1.0 };
         let mut value =
-            sure * (sight::k(0) + worth(world, team, to) * still) - (1.0 - sure) * lose(to);
+            sure * (sight::k(0) + worth(world, team, from + way * (far * sight::k(27))) * still) - (1.0 - sure) * lose(to);
         // Dribbling is not the game: passing is.
         value -= sight::k(18) + sight::k(11) * slow;
-        value -= 0.0006 * ((from.x - to.x) * side).max(0.0);
+        value -= sight::k(26) * ((from.x - to.x) * side).max(0.0);
         // On the way that was chosen, unless there is a better one.
         value += 0.004 * way.dot(old);
         value += noise() * 0.6;
