@@ -3,7 +3,7 @@ import { bone, clamp, Mould, noise, type P3, type Pull, ramp } from "@vektor/peo
 import type { Reach } from "./anatomy";
 import { type HeadPlace, MOUTH } from "./head";
 import type { Level } from "./mould";
-import type { HairStyle, Person } from "./person";
+import { type HairStyle, type Person, roll } from "./person";
 import { Region, shiftOf } from "./regions";
 
 /** Also in paint.wgsl: the crown the hair is unrolled from, tilted back, and where hair begins. */
@@ -141,6 +141,8 @@ function mouldCap(
   const style = p.hair.style;
   const { comb = [0, 0, 0], clump = 0 } = cut;
   const seed = p.seed & 1023;
+  // The same cut is worn shorter or longer.
+  const long = 0.7 + 0.65 * roll(p.seed, 60);
   // A tied or braided head needs few layers.
   const ks = level === 2 && style === "braids" ? [0, 4, 8] : SHELLS[level];
   m.shift = shiftOf(Region.hair);
@@ -151,13 +153,13 @@ function mouldCap(
     code: 0,
     az: Math.PI,
     closed: true,
-    from: (az) => hairline(az) - 0.05,
+    from: (az) => hairline(az) - 0.12,
     to: () => Math.PI / 2,
     lift(h, az, el, v, d, out) {
       const top = ramp(0.55, 1.05, el);
       const a = Math.abs(az);
       const below = cut.side + (cut.back - cut.side) * ramp(1.7, 2.4, a);
-      let mm = below + (cut.top - below) * top;
+      let mm = (below + (cut.top - below) * top) * long;
       // A fade is skin at the bottom and full where the skull turns over.
       if (style === "fade") mm = 0.6 + (mm - 0.6) * ramp(0.05, 0.85, el);
       if (style === "quiff") mm += 17 * ramp(1.1, 0.3, a) * ramp(1.25, 0.85, el);
@@ -307,9 +309,9 @@ function mouldTied(m: Mould, p: Person, place: HeadPlace, surface: Reach, level:
 /** Metres the beard stands off, by BEARDS; 0: paint only. */
 const BEARD: Partial<Record<Person["beard"], number>> = {
   short: 0.0042,
-  full: 0.013,
+  full: 0.01,
   moustache: 0.0038,
-  goatee: 0.008,
+  goatee: 0.006,
 };
 
 function mouldBeard(m: Mould, p: Person, place: HeadPlace, surface: Reach, level: Level): void {

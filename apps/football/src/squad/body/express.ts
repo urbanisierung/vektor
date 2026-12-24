@@ -106,8 +106,30 @@ const JAWBONE = bone("jaw");
 const open = new Float32Array([0, 0, 0, 1]);
 const local = new Float32Array(4);
 
+const EYEBALLS = [bone("eyeL"), bone("eyeR")] as const;
+const LIDS = [bone("lidL"), bone("lidR")] as const;
+const less = new Float32Array(4);
+
+/** Eyes at ease: a little aside and up or down, the upper lids lower; radians. */
+export type Gaze = readonly [aside: number, up: number, lids: number];
+
+function atEase({ world }: Rig, [aside, up, lids]: Gaze): void {
+  for (const e of EYEBALLS) {
+    local.set([up / 2, aside / 2, 0, 1]);
+    multiply(less, 0, world, e * 4, local, 0);
+    const l = Math.hypot(less[0]!, less[1]!, less[2]!, less[3]!);
+    for (let c = 0; c < 4; c++) world[e * 4 + c] = less[c]! / l;
+  }
+  local.set([-Math.sin(lids / 2), 0, 0, Math.cos(lids / 2)]);
+  for (const e of LIDS) {
+    multiply(less, 0, world, e * 4, local, 0);
+    for (let c = 0; c < 4; c++) world[e * 4 + c] = less[c]!;
+  }
+}
+
 /** `mood`: effort, joy, anger, pain, 0..1 each. */
-export function express(rig: Rig, mood: ArrayLike<number>): void {
+export function express(rig: Rig, mood: ArrayLike<number>, gaze?: Gaze): void {
+  if (gaze) atEase(rig, gaze);
   const { rest, turn, world, at } = rig;
   const h = HEAD * 3;
   const scale = rest[h + 1]! / HEAD_Y;

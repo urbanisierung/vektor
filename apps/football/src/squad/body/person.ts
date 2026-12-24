@@ -2,7 +2,7 @@
 import { AVERAGE, type Build, restPose } from "@vektor/people";
 import type { Rgb } from "@vektor/engine";
 import { linear } from "../../colour";
-import { restFace } from "./express";
+import { type Gaze, restFace } from "./express";
 
 /** Bodies are moulded at this height and scaled. */
 export const HEIGHT = 1.8;
@@ -108,14 +108,15 @@ export interface Person {
   /** Strength of the brows, 0 .. 1. */
   brows: number;
   boots: readonly [Rgb, Rgb];
+  gaze: Gaze;
 }
 
 /** Skin of players in European leagues, light to dark, sRGB. */
 const TONES = [
-  "#e8c0a4",
-  "#e0b192",
-  "#d6a27f",
-  "#c98f69",
+  "#d9ab8c",
+  "#d29f7d",
+  "#c8926e",
+  "#bd835f",
   "#b67c56",
   "#9c6644",
   "#8a5a3f",
@@ -292,6 +293,7 @@ export function personOf(
     age,
     brows: 0.4 + 0.6 * r(19),
     boots: [linear(boots[0]), linear(boots[1])],
+    gaze: [0.16 * swing(61), 0.06 * swing(62), 0.1 * r(63)],
   };
 }
 
