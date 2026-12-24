@@ -33,17 +33,23 @@ pub fn home(world: &World, me: usize) -> Vec3 {
             .max(bottom + 30.0)
             .min(world.offside_line(team).max(bx) - 0.6);
         let top = top.max(bottom + 14.0);
-        // The backs outside go with the attack.
+        // The backs outside go with the attack, and near the goal the midfield closes up.
         let wing = if up < 0.25 && across.abs() > 0.5 && bx > -5.0 {
             0.32
         } else {
             0.0
         };
+        let near = ((bx - 8.0) / 20.0).clamp(0.0, 1.0);
+        let up = (up + wing).min(1.0);
+        let up = up + near * up * (1.0 - up) * 1.1;
         let wide = 0.7 + 0.32 * plans[plan::WIDTH];
-        (
-            bottom + (up + wing).min(1.0) * (top - bottom),
-            across * HALF_WIDTH * wide + bz * 0.12,
-        )
+        let mut z = across * HALF_WIDTH * wide + bz * 0.12;
+        // The ball is outside: into the box with them, the far one to the far post.
+        let cross = near * ((bz.abs() - 9.0) / 9.0).clamp(0.0, 1.0);
+        if up > 0.6 && (z * bz < 0.0 || z.abs() < 9.0) {
+            z += (across * 7.0 - bz.signum() * 2.0 - z) * cross;
+        }
+        (bottom + up * (top - bottom), z)
     } else {
         // Close together, between the ball and the goal.
         let hold = -25.0 + 21.0 * plans[plan::LINE];
@@ -85,14 +91,15 @@ pub fn offer(world: &mut World, setup: &Setup, me: usize) {
         .count();
     let depth = p.pos.x * side;
     if looks
-        && runs < 2
+        && runs < 3
         && up > 0.45
         && depth > line - 9.0
         && line < HALF_LENGTH - 9.0
         && (8.0..40.0).contains(&far)
     {
-        let bold =
-            0.05 + 0.10 * skills[skill::POSITIONING] + 0.08 * world.plans[team][plan::DIRECT];
+        let bold = super::sight::k(4)
+            + 0.10 * skills[skill::POSITIONING]
+            + 0.08 * world.plans[team][plan::DIRECT];
         if (world.dice.roll() + 1.0) * 0.5 < bold {
             // Where the gap between two of them is widest.
             let deep = (line + 13.0).min(HALF_LENGTH - 6.0) * side;
@@ -210,7 +217,7 @@ pub fn mark(world: &mut World, team: usize, level: &Level) {
         let q = &world.players[r];
         let him = flat(q.pos + q.vel * 0.4);
         // Goal side of him, and a step towards the ball.
-        let close = (0.9 + (1.0 - danger * 6.0).max(0.0) * 3.0) * level.loose;
+        let close = (0.9 + (1.0 - danger * 6.0).max(0.0) * 3.0) * level.loose * super::sight::k(13);
         let mut at = him
             + (goal - him).normalize_or_zero() * close
             + flat(ball - him).normalize_or_zero() * (0.5 * close);

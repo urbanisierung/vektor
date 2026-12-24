@@ -1,7 +1,7 @@
 //! What a player sees in the game: who gets where first, which ways are open, what a place is worth.
 
 use crate::World;
-use crate::ball::ground_speed_on;
+use crate::ball::ground_speed;
 use crate::maths::{atan2, exp, sqrt};
 use crate::pitch::{GOAL_HALF, HALF_LENGTH, HALF_WIDTH};
 use netplay::DT;
@@ -9,11 +9,28 @@ use netplay::glam::Vec3;
 
 /// The ball's way is known in steps of so many ticks.
 pub const STEP: u32 = 5;
-pub const STEPS: usize = 28;
+pub const STEPS: usize = 30;
 /// What everybody reckons with, m/s, and seconds until a rival answers a pass.
 const PACE: f32 = 7.0;
 const ANSWER: f32 = 0.28;
 
+/// DEV
+pub fn k(i: usize) -> f32 {
+    static K: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
+    K.get_or_init(|| {
+        let mut v = vec![
+            0.03, 0.045, 0.42, 14.0, 0.15, 1.0, 1.0, 0.0, 0.6, 0.6, 0.16, 0.02, 1.8, 1.7, 0.3,
+            62.0, 0.2, 0.4, 0.01, 0.5,
+        ];
+        if let Ok(s) = std::env::var("K") {
+            for p in s.split(',') {
+                let (a, b) = p.split_once('=').unwrap();
+                v[a.parse::<usize>().unwrap()] = b.parse().unwrap();
+            }
+        }
+        v
+    })[i]
+}
 pub fn flat(v: Vec3) -> Vec3 {
     v.with_y(0.0)
 }
@@ -53,7 +70,7 @@ pub fn worth(world: &World, team: usize, at: Vec3) -> f32 {
     let far = flat(goal - at).length();
     let up = (at.x * goal.x.signum() / HALF_LENGTH + 1.0) * 0.5;
     let wide = 0.35 + 0.65 * (opening(at, goal) / 0.5).min(1.0);
-    0.006 + 0.045 * up * up + 0.42 * exp(-far / 10.0) * wide
+    0.006 + k(1) * up * up + k(2) * exp(-far / k(3)) * wide
 }
 /// The chance that a shot from here goes in, for an average player.
 pub fn chance(world: &World, team: usize, at: Vec3) -> f32 {
@@ -90,7 +107,7 @@ pub fn along_grass(world: &World, team: usize, from: Vec3, to: Vec3, mate: Optio
     let way = flat(to - from);
     let far = way.length().max(0.5);
     let last = (3.2 + 0.16 * far).min(6.5);
-    let start = ground_speed_on(world.grass, far, last).min(29.0);
+    let start = ground_speed(far, last).min(29.0);
     let time = 2.0 * far / (start + last) + 0.15;
     let mut margin: f32 = 2.0;
     for (_, q) in world.mates((1 - team) * 11) {
@@ -105,7 +122,7 @@ pub fn along_grass(world: &World, team: usize, from: Vec3, to: Vec3, mate: Optio
             margin = margin.min(there + near - when);
         }
     }
-    let mut sure = likely(margin, 0.13);
+    let mut sure = likely(margin + 0.04, k(10));
     if let Some(mate) = mate {
         // The mate has to be there in time, and before the others.
         let mine = time_to(world, mate, to);

@@ -10,6 +10,9 @@ use crate::team::{Setup, plan, skill};
 use crate::touch::Dice;
 use netplay::glam::Vec3;
 
+/// Playing it at once is harder than it looks.
+const AT_ONCE: f32 = 0.88;
+
 /// What somebody with the ball has decided.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Choice {
@@ -19,6 +22,7 @@ pub struct Choice {
     pub stance: Stance,
     /// For whom the pass is.
     pub mate: Option<u8>,
+    pub dbg: [f32; 4],
 }
 
 /// `at`: where the ball will be played from. `first`: it is still on its way to `me`.
@@ -46,15 +50,19 @@ pub fn decide(
     let _ = dice.roll();
 
     // Losing it here gives them this.
-    let lose = |place: Vec3| 0.9 * worth(world, 1 - team, place);
+    let lose = |place: Vec3| sight::k(0) + 0.9 * worth(world, 1 - team, place);
     let patience = 0.5 + plans[plan::DIRECT];
     let range = flat(goal - from).length();
     let own_end = from.x * side < -HALF_LENGTH + 24.0;
+
+    // Whoever has had it for long gets rid of it.
+    let slow = (f32::from(world.minds.men[me].had) / 60.0 - sight::k(19)).clamp(0.0, 8.0);
 
     // Running on, or standing.
     let mut best = f32::MIN;
     let mut choice = Choice::default();
     let ahead = flat(goal - from).normalize_or(Vec3::X * side);
+    let old = world.minds.men[me].choice.go;
     let now = p.vel.normalize_or(along(p.yaw));
     for k in 0..9_usize {
         let (way, far) = if k == 8 {
@@ -72,12 +80,16 @@ pub fn decide(
         let time = 0.35 + far / 6.5 + 0.12 * (1.0 - way.dot(now)) + if first { 0.25 } else { 0.0 };
         let theirs = sight::first_of(world, 1 - team, to, 99);
         let good = 0.35 * (skills[skill::DRIBBLING] - 0.6);
-        let sure = 1.0 / (1.0 + exp(-(theirs - time + 0.32 + good) / 0.14));
+        let sure = 1.0 / (1.0 + exp(-(theirs - time + sight::k(17) + good) / sight::k(16)));
         // Whoever stands with it gets nowhere.
         let still = if far == 0.0 { 0.75 } else { 1.0 };
-        let mut value = sure * worth(world, team, to) * still - (1.0 - sure) * lose(to);
+        let mut value =
+            sure * (sight::k(0) + worth(world, team, to) * still) - (1.0 - sure) * lose(to);
         // Dribbling is not the game: passing is.
-        value -= 0.0035;
+        value -= sight::k(18) + sight::k(11) * slow;
+        value -= 0.0006 * ((from.x - to.x) * side).max(0.0);
+        // On the way that was chosen, unless there is a better one.
+        value += 0.004 * way.dot(old);
         value += noise() * 0.6;
         if value > best {
             best = value;
@@ -105,7 +117,7 @@ pub fn decide(
         xg *= 0.7;
     }
     let shot = xg + noise();
-    if range < 32.0 && shot > level.greedy.max(best) {
+    if range < 32.0 && shot > (level.greedy * sight::k(5)).max(best * sight::k(6)) {
         best = shot;
         choice = Choice {
             make: shoot(world, dice, me, from, xg, high),
@@ -114,6 +126,7 @@ pub fn decide(
         };
     }
 
+    let crosses = from.x * side > 28.0 && from.z.abs() > 12.0;
     // A pass to everybody, to the feet and into the way.
     let line = world.offside_line(team);
     let keeper = world.keeper(team);
@@ -137,7 +150,9 @@ pub fn decide(
             // Feet, into the run, high to the feet, high into the run.
             let into = kind & 1 == 1;
             let lofted = kind >= 2;
-            if lofted && about < 17.0 || into && !run && q.vel.dot(forward) < 2.0 {
+            if lofted && about < if crosses { 9.0 } else { 17.0 }
+                || into && !run && q.vel.dot(forward) < 2.0
+            {
                 continue;
             }
             if j == keeper && (into || lofted || from.x * side > -10.0) {
@@ -167,11 +182,15 @@ pub fn decide(
                     * far
                     * (1.0 + pressed)
                     * if high { 2.5 } else { 1.0 };
-            let sure = way.sure * hits.max(0.1);
+            let sure = way.sure
+                * if lofted && !crosses { sight::k(9) } else { 1.0 }
+                * hits.max(0.1)
+                * if first { sight::k(8) * AT_ONCE } else { 1.0 };
             let theirs = sight::first_of(world, 1 - team, to, 99);
             let free = ((theirs - way.time.max(0.4) + 0.3) / 1.2).clamp(0.0, 1.0);
             let gains = worth(world, team, to);
-            let mut value = sure * gains * (0.72 + 0.4 * free) - (1.0 - sure) * lose(to);
+            let mut value =
+                sure * (sight::k(0) + gains * (0.72 + 0.4 * free)) - (1.0 - sure) * lose(to);
             // The keeper is for need, a direct team looks ahead, the other one keeps the ball.
             value += 0.0045 * (sure - 0.55) * (1.6 - patience);
             value += 0.0002 * (to.x - from.x) * side * sure * (patience - 0.7);
@@ -188,6 +207,12 @@ pub fn decide(
                     make: Make::Pass { to, lofted },
                     go: flat(to - from).normalize_or_zero() * 0.5,
                     mate: Some(j as u8),
+                    dbg: [
+                        sure,
+                        kind as f32,
+                        flat(to - from).length(),
+                        if first { 1.0 } else { 0.0 },
+                    ],
                     ..Choice::default()
                 };
             }

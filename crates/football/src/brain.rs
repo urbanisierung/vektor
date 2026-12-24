@@ -1,7 +1,7 @@
 //! What players without a person do. Owner: `brains`. `think` looks at the match every few ticks, a part of it at a time, and
 //! remembers; `want` turns that into steps. Chance and mistakes come from `Level`, never from speed.
 
-mod carry;
+pub mod carry;
 mod shape;
 mod sight;
 
@@ -79,8 +79,10 @@ pub struct Mind {
     pub task: Task,
     pub until: u32,
     /// With the ball, and when to think again.
-    choice: Choice,
+    pub choice: Choice,
     next: u32,
+    /// Ticks for which the ball is theirs already.
+    pub had: u16,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TeamMind {
@@ -100,6 +102,8 @@ pub struct TeamMind {
     pub mate: u8,
     /// Tick in which the ball changed sides last.
     pub turned: u32,
+    pub dbg: [f32; 4],
+    pub to: Vec3,
 }
 impl Default for TeamMind {
     fn default() -> Self {
@@ -115,6 +119,8 @@ impl Default for TeamMind {
             from: no,
             mate: no,
             turned: 0,
+            dbg: [0.0; 4],
+            to: Vec3::ZERO,
         }
     }
 }
@@ -158,6 +164,12 @@ pub fn think(world: &mut World, setup: &Setup) {
         with_ball(world, setup, team, &level);
     }
     for me in 0..PLAYERS {
+        let had = &mut world.minds.men[me].had;
+        *had = if world.owner == Some(me as u8) {
+            had.saturating_add(1)
+        } else {
+            0
+        };
         let mind = &world.minds.teams[me / 11];
         let mine = fresh || (tick + me as u32 * 5).is_multiple_of(11);
         if mine && mind.has && me != world.keeper(me / 11) && !world.players[me].gone {
@@ -181,12 +193,8 @@ fn call(world: &mut World, me: usize) {
 /// Where the ball goes, and who of each team is there first.
 fn follow(world: &mut World) {
     let holder = world.players.iter().position(Player::holds);
-    let mut b = world.ball;
-    for at in &mut world.minds.path {
-        *at = b.pos;
-        for _ in 0..STEP {
-            b.step();
-        }
+    for (k, at) in world.minds.path.iter_mut().enumerate() {
+        *at = world.flight.at(k * STEP as usize).0;
     }
     let path = world.minds.path;
     let mut found = [(9.0_f32, NOBODY, Vec3::ZERO); 2];
@@ -288,6 +296,14 @@ fn with_ball(world: &mut World, setup: &Setup, team: usize, level: &Level) {
     if p.act != Act::Move && p.act != Act::Trap && p.act != Act::React {
         let choice = &mut world.minds.men[me].choice;
         if let Some(mate) = choice.mate.take() {
+            let d = choice.dbg;
+            let to = if let Make::Pass { to, .. } = choice.make {
+                to
+            } else {
+                Vec3::ZERO
+            };
+            world.minds.teams[team].dbg = d;
+            world.minds.teams[team].to = to;
             let team = &mut world.minds.teams[team];
             (team.mate, team.from) = (mate, me as u8);
         }
@@ -394,7 +410,13 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
         Task::Hold => {
             // Quick back when it was just lost, quick ahead when it was just won.
             let quick = world.tick.saturating_sub(ours.turned) < 240;
-            walk(p, mind.post, ball.pos, if quick { 5.0 } else { 9.0 })
+            let deep = ours.has && world.minds.focus.x * world.attacks(team) > 10.0;
+            walk(
+                p,
+                mind.post,
+                ball.pos,
+                if quick || deep { 4.0 } else { 9.0 },
+            )
         }
     }
 }
@@ -403,19 +425,21 @@ pub fn want(world: &World, setup: &Setup, me: usize) -> Want {
 fn press(world: &World, setup: &Setup, me: usize) -> Want {
     let team = me / 11;
     let level = &LEVELS[world.level_of(team)];
+    let rival = world.minds.teams[team].rival.min(PLAYERS - 1);
     let p = &world.players[me];
     let skills = &setup.teams[team].squad[usize::from(p.shirt)];
     let side = world.attacks(team);
     let ball = flat(world.ball.pos);
-    let q = &world.players[world.minds.teams[team].rival.min(PLAYERS - 1)];
+    let q = &world.players[rival];
     let goal = goal_of(world, 1 - team);
     let to_goal = (goal - ball).normalize_or_zero();
     let far = flat(ball - p.pos).length();
     // How far up the team goes for the ball: before that they may have it.
     let high = world.plans[team][plan::PRESSING] * level.press;
     let hunts = world.tick.saturating_sub(world.minds.teams[team].turned) < 200 && high > 0.45;
-    let engages = ball.x * side < -8.0 + 62.0 * high || hunts;
-    let gap = if engages { 1.0 } else { 6.0 };
+    let engages =
+        ball.x * side < -8.0 + sight::k(15) * high || hunts || world.minds.men[rival].had > 150;
+    let gap = if engages { sight::k(12) } else { 6.0 };
     let ahead = ball + q.vel * 0.35;
     let to = ahead + to_goal * gap;
     let mut want = walk(p, to, world.ball.pos, 2.5);
@@ -429,7 +453,7 @@ fn press(world: &World, setup: &Setup, me: usize) -> Want {
     }
     let loose = flat(q.pos - ball).length() > 0.95;
     // One look at the clock instead of dice: `want` changes nothing.
-    let beat = 60.0 / (level.bites * (0.6 + 0.7 * skills[skill::TACKLING]));
+    let beat = 60.0 / (level.bites * sight::k(14) * (0.6 + 0.7 * skills[skill::TACKLING]));
     let turn = (world.tick + me as u32 * 13).is_multiple_of(beat as u32);
     let near = far < 1.5 && world.ball.pos.y < 0.6;
     let calm = p.booked > 0 && !crate::pitch::in_box(ball.x, ball.z, -side);

@@ -69,23 +69,19 @@ fn place(ball: Vec3, side: f32, positioning: f32) -> Vec3 {
 }
 
 /// The ball at the moment it gets to the plane `x`, coming towards the end `-side`, and the ticks until then.
-fn arrives(ball: &Ball, x: f32, side: f32) -> Option<(u32, Vec3)> {
-    let mut then = *ball;
-    for tick in 1..=110 {
-        then.step();
-        if (then.pos.x - x) * side <= 0.0 {
-            return Some((tick, then.pos));
-        }
-    }
-    None
+fn arrives(world: &World, x: f32, side: f32) -> Option<(u32, Vec3)> {
+    (1..=110_u32)
+        .map(|tick| (tick, world.flight.at(tick as usize).0))
+        .find(|(_, at)| (at.x - x) * side <= 0.0)
 }
 
 /// On its way into the goal, or close to it.
-fn threatens(ball: &Ball, side: f32) -> bool {
+fn threatens(world: &World, side: f32) -> bool {
     let line = -HALF_LENGTH * side;
+    let ball = &world.ball;
     -ball.vel.x * side > 8.0
         && (ball.pos.x - line) * side > 0.0
-        && arrives(ball, line, side)
+        && arrives(world, line, side)
             .is_some_and(|(_, at)| at.z.abs() < GOAL_HALF + 0.8 && at.y < GOAL_HEIGHT + 0.6)
 }
 
@@ -104,17 +100,15 @@ fn cross(
     jumping: f32,
 ) -> Option<(u32, Vec3)> {
     let ball = &world.ball;
-    if world.owner.is_some() || (ball.pos.y < 1.0 && ball.vel.y < 2.0) || threatens(ball, side) {
+    if world.owner.is_some() || (ball.pos.y < 1.0 && ball.vel.y < 2.0) || threatens(world, side) {
         return None;
     }
     let p = &world.players[me];
     let top = 2.55 + 0.35 * jumping;
-    let mut then = *ball;
     for tick in 1..=100_u32 {
-        then.step();
-        let at = then.pos;
+        let (at, vel) = world.flight.at(tick as usize);
         let deep = at.x * side + HALF_LENGTH;
-        if then.vel.y < 0.0
+        if vel.y < 0.0
             && at.y < top
             && at.y > 2.0
             && (0.0..SMALL_DEPTH + 2.5).contains(&deep)
@@ -141,13 +135,8 @@ fn sweep(world: &World, me: usize, side: f32) -> Option<Vec3> {
     if dribbled || (ours(world.last) && !coming) || ball.pos.x * side > -12.0 {
         return None;
     }
-    let mut then = *ball;
-    for tick in 1..=150_u32 {
-        then.step();
-        if tick % 5 != 0 {
-            continue;
-        }
-        let at = then.pos;
+    for tick in (5..=150_u32).step_by(5) {
+        let at = world.flight.at(tick as usize).0;
         let mine = flat(at - p.pos).length() / 6.5 + 0.15;
         if at.y > 1.5 || mine > tick as f32 * DT {
             continue;
@@ -249,7 +238,7 @@ pub fn want(
         if watch.seen < watch.wait {
             return stand;
         }
-        let at = arrives(ball, p.pos.x, side);
+        let at = arrives(world, p.pos.x, side);
         return at.map_or(stand, |(_, at)| {
             let mut to = p.pos.with_z(at.z.clamp(-GOAL_HALF, GOAL_HALF));
             // It goes over him here: back to where it comes down.
@@ -354,16 +343,16 @@ pub fn penalty(world: &mut World, setup: &Setup, me: usize, side: f32) -> bool {
 /// Straight at the body: it is in the way, read or not.
 pub fn in_the_way(world: &mut World, me: usize, side: f32) {
     let ball = world.ball;
-    let p = &mut world.players[me];
+    let p = world.players[me];
     if p.act != Act::Move || -ball.vel.x * side < 5.0 {
         return;
     }
-    if let Some((ticks, then)) = arrives(&ball, p.pos.x, side)
+    if let Some((ticks, then)) = arrives(world, p.pos.x, side)
         && ticks <= 4
         && (then.z - p.pos.z).abs() < BODY
         && then.y < 1.8
     {
-        upright(p, Act::Catch, then, ticks);
+        upright(&mut world.players[me], Act::Catch, then, ticks);
     }
 }
 
@@ -488,11 +477,10 @@ pub fn save(world: &mut World, setup: &Setup, me: usize) {
     if p.act == Act::Hold && p.since == 0 {
         watch.hold = (120.0 + world.dice.roll() * 60.0) as u16;
     }
-    let ball = world.ball;
     world.keepers[team] = watch;
     let struck = penalty(world, setup, me, side);
     let mut watch = world.keepers[team];
-    if !threatens(&ball, side) {
+    if !threatens(world, side) {
         watch.shot = false;
     } else if !watch.shot || watch.by != world.last {
         watch.shot = true;
@@ -516,11 +504,12 @@ pub fn save(world: &mut World, setup: &Setup, me: usize) {
 
 /// A ball on its way to the goal.
 fn stop(world: &mut World, me: usize, side: f32, watch: &Watch, skills: &[f32; SKILLS]) {
-    let ball = world.ball;
+    let x = world.players[me].pos.x;
+    let arrives = arrives(world, x, side);
     let p = &mut world.players[me];
     // The feet do not stop it: only what `hands` measures.
     p.rest = p.rest.max(2);
-    let Some((ticks, then)) = arrives(&ball, p.pos.x, side) else {
+    let Some((ticks, then)) = arrives else {
         return;
     };
     let across = then.z - p.pos.z;
@@ -804,7 +793,7 @@ pub mod range {
         ball.vel = Vec3::new(way.x / time, way.y / time + 4.9 * time, way.z / time);
         // Drag and bounces: correct the aim by where it really gets.
         for _ in 0..4 {
-            if let Some((ticks, at)) = arrives(&ball, goal.x, 1.0) {
+            if let Some((ticks, at)) = arrives(&world, goal.x, 1.0) {
                 let time = ticks as f32 / 60.0;
                 ball.vel.z += (goal.z - at.z) / time;
                 ball.vel.y += (goal.y - at.y) / time;
