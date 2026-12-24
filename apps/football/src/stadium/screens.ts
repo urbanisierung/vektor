@@ -331,7 +331,10 @@ export function createScreens({ engine, fixture, seen, view }: Stage, place: Gro
   };
 
   let snapped = false;
+  /** The picture of the goal is on `still`. */
+  let taken = false;
   const snap = (): void => {
+    taken = true;
     // The WebGPU canvas is readable only in the task that drew it.
     const wide = Math.min(page.width, (page.height * 16) / 9);
     const high = (wide * 9) / 16;
@@ -373,13 +376,13 @@ export function createScreens({ engine, fixture, seen, view }: Stage, place: Gro
           }
         }
       }
-      if (!goal) snapped = false;
+      if (!goal) snapped = taken = false;
       else if (!snapped && since >= SNAP && !seen.replay) {
         snapped = true;
         queueMicrotask(snap);
       }
       let mode = screenMode(goal, since, time);
-      if (mode === "replay" && !snapped) mode = "goal";
+      if (mode === "replay" && !taken) mode = "goal";
       now[0] = MODES[mode];
       now[1] =
         mode === "goal" ? Math.floor(since * 10) : mode === "sponsor" ? Math.floor(time / 40) : 0;
