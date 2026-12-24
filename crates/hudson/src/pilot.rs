@@ -12,13 +12,17 @@ fn bearing(way: Vec3) -> f32 {
     atan2(way.x, -way.z)
 }
 
-/// The direction to fly to come to `to` along a heading, and metres to it along that.
-fn line(pos: Vec3, to: Vec3, heading: f32) -> (f32, f32) {
+/// See `line`. Between the shores there is no room for sharp turns.
+const RUNWAY: f32 = 0.006;
+const RIVER: f32 = 0.003;
+
+/// The direction to fly to come to `to` along a heading, and metres to it along that. `eager`: radians per metre off the line.
+fn line(pos: Vec3, to: Vec3, heading: f32, eager: f32) -> (f32, f32) {
     let way = Vec3::new(sin(heading), 0.0, -cos(heading));
     let off = pos - to;
     // Positive when it is right of the line.
     let aside = off.x * -way.z + off.z * way.x;
-    (heading - (aside * 0.006).clamp(-0.8, 0.8), -off.dot(way))
+    (heading - (aside * eager).clamp(-0.8, 0.8), -off.dot(way))
 }
 
 pub fn fly(
@@ -93,7 +97,7 @@ fn wings(
         What::Land => {
             // The Heron comes down along the line it is on.
             let (heading, far) = if step.heading >= 0.0 {
-                let (h, far) = line(pos, step.at, step.heading.to_radians());
+                let (h, far) = line(pos, step.at, step.heading.to_radians(), RUNWAY);
                 (h, far)
             } else {
                 let far = to.with_y(0.0).length();
@@ -130,7 +134,7 @@ fn wings(
             }
         }
         What::Through => {
-            (way, _) = line(pos, step.at, step.heading.to_radians());
+            (way, _) = line(pos, step.at, step.heading.to_radians(), RIVER);
             // Far off, first come near.
             if to.with_y(0.0).length() > 900.0 {
                 way = bearing(to);
@@ -167,7 +171,12 @@ fn rotor(city: &City, body: &Body, target: Option<&Step>) -> Stick {
     let to = (step.at - body.pos).with_y(0.0);
     let far = to.length();
     let (.., heading) = body.attitude();
-    let off = wrap(bearing(to) - heading);
+    let mut way = bearing(to);
+    if step.what == What::Through && far < 900.0 {
+        // Along the river, not across the shore.
+        (way, _) = line(body.pos, step.at, step.heading.to_radians(), RIVER);
+    }
+    let off = wrap(way - heading);
     let mut height = step.at.y;
     let slow = step.what == What::Land;
     let low = city.floor(body.pos, 1.0).0;

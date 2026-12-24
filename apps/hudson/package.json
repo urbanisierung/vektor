@@ -8,6 +8,7 @@
     "build": "vp build",
     "shot": "node ../../packages/shell/shot.mjs",
     "play": "node scripts/play.mjs",
+    "fly": "node scripts/fly.mjs",
     "bench": "node bench.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",
