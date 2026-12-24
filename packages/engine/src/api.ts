@@ -593,6 +593,32 @@ export const FanState = {
   patterns: 61,
 } as const;
 export const FAN_STATE_FLOATS = 64;
+
+/**
+ * A net of cord: a sheet of `columns` by `rows` points whose square meshes are drawn exactly at any distance.
+ * Two sided, lit by sun, sky and lamps.
+ */
+export interface NetDesc {
+  columns: number;
+  rows: number;
+  /** Meshes across and up in each quad between four points. */
+  cells: readonly [number, number];
+  /** Diameter of the cord, metres. */
+  cord: number;
+  /** Of a mesh, metres. */
+  size: number;
+  color: Rgb;
+  /** How far the middle gives, metres per metre a second of `Environment.wind`. Default 0. */
+  sway?: number;
+}
+export interface Net {
+  /** x, y, z per point, row by row. Written by the game. */
+  readonly points: Float32Array<ArrayBuffer>;
+  /** Set after writing `points`: they are uploaded and it is cleared. */
+  changed: boolean;
+  visible: boolean;
+  remove(): void;
+}
 /** A football pitch at height 0 around the origin, x from goal to goal, z across: outdoor/turf.ts. At most one. */
 export interface TurfDesc {
   /** Half length and half width between the lines, metres. The markings follow from them. */
@@ -1113,6 +1139,7 @@ export interface Engine {
   addCrowd(desc: CrowdDesc): Crowd;
   /** Once per world, see outdoor/fans.ts. */
   addFans(desc: FansDesc): Fans;
+  addNet(net: NetDesc): Net;
   setTurf(turf: TurfDesc): Turf;
   addSkin(skin: SkinDesc): SkinId;
   /** Once. People whose surface the game paints, for `addCharacter`. */

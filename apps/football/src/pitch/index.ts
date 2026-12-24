@@ -1,7 +1,6 @@
-/** The pitch: grass, lines and what the match leaves on them (`Engine.setTurf`). The goals belong to workstream `stadium`. */
+/** The pitch: grass, lines and what the match leaves on them (`Engine.setTurf`). Goals: stadium/goals.ts. */
 import { TurfMow } from "@vektor/engine";
 import { Match } from "@vektor/football-wasm";
-import { Mesher } from "@vektor/shell";
 import type { Ground } from "../clubs/list";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
@@ -60,46 +59,6 @@ export function createPitch({ engine, fixture, seen, params }: Stage): Part {
 
   const traces = createTraces(turf, engine.effects, seen);
   let begun = false;
-  const one = engine.createTransforms(1);
-  one.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-  const goals = new Mesher();
-  for (const s of [-1, 1]) {
-    const x = s * HALF_LENGTH;
-    const [h, w] = [GOAL_HEIGHT + 0.06, GOAL_HALF + 0.06];
-    for (const t of [-1, 1]) {
-      goals.pipe(
-        [
-          [x, 0, t * w],
-          [x, h, t * w],
-        ],
-        0.06,
-        12,
-      );
-      goals.pipe(
-        [
-          [x, h, t * w],
-          [x + s * 1.2, h, t * w],
-          [x + s * 2, 0, t * w],
-        ],
-        0.025,
-        8,
-      );
-    }
-    goals.pipe(
-      [
-        [x, h, -w],
-        [x, h, w],
-      ],
-      0.06,
-      12,
-    );
-  }
-  engine.addBatch({
-    mesh: engine.addMesh(goals.build(30)),
-    material: engine.addMaterial({ baseColor: [0.85, 0.85, 0.85], roughness: 0.35 }),
-    transforms: one,
-    instances: new Uint32Array([0]),
-  });
   return {
     update(dt) {
       if (!begun) {
