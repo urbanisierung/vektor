@@ -307,7 +307,10 @@ export function createLive(): Live {
       else if (owner !== NONE) subject = owner;
       const next = view.kind === "behind" && subject === NONE ? "tele" : view.kind;
       // the led team defends this end; the ends swap with the half, and that is a cut
-      const side = -attacks(lead < 22 && lead >= 11 ? 1 : 0, words[Now.half]!);
+      const side =
+        words[Now.phase] === Phase.shootout
+          ? Math.sign(floats[Match.spot]! || 1)
+          : -attacks(lead < 22 && lead >= 11 ? 1 : 0, words[Now.half]!);
       // a change of kind cuts: a glide between two cameras would fly through the stands
       const fresh = cut || next !== kind || (next === "end" && side !== ends);
       // the camera over the shoulder keeps to its player and follows such a ball by itself

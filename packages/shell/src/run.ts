@@ -256,7 +256,8 @@ async function start(setup: GameSetup): Promise<void> {
     if (phone && beat < FAST_BEAT && now - last < PHONE_FRAME)
       return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
-    const dt = Math.min((now - last) / 1000, MAX_FRAME);
+    // The first frame's time may lie before `last`.
+    const dt = Math.max(0, Math.min((now - last) / 1000, MAX_FRAME));
     last = now;
     const halted = session.paused || session.hold;
     if (sim.status & Status.online || !halted || tour || online?.joining)
