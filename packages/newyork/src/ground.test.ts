@@ -3,7 +3,7 @@ import { Field, STREET_CELLS, STREET_ROOFS, STREET_TOPS, StreetFlag } from "@vek
 import { describe, expect, it } from "vite-plus/test";
 import { buildGround, onManhattan } from "./ground";
 import { MODELLED } from "./modelled";
-import { Area, readTile, type Tile, unpack } from "./tile";
+import { Area, Extra, readTile, type Tile, unpack } from "./tile";
 
 type Ring = [number, number][];
 interface Made {
@@ -158,6 +158,66 @@ function lengths(first: number, second: number): number[] {
 }
 
 describe("roads", () => {
+  it("leaves the sixth word empty without extras", () => {
+    const ground = buildGround(
+      tile({
+        roads: [
+          [
+            6,
+            0,
+            9,
+            [
+              [100, 100],
+              [200, 100],
+            ],
+          ],
+        ],
+      }),
+      ...JERSEY,
+      true,
+    );
+    expect(ground.roads[5]).toBe(0);
+    expect((ground.roads[4]! >>> 16) & StreetFlag.europe).toBe(0);
+  });
+
+  it("turns the extras with a stretch that is driven backwards", () => {
+    const made = tile({
+      roads: [
+        [
+          6,
+          0,
+          9,
+          [
+            [100, 100],
+            [200, 100],
+          ],
+        ],
+        [
+          6,
+          0,
+          9,
+          [
+            [300, 100],
+            [200, 100],
+          ],
+        ],
+      ],
+    });
+    made.roads.extra = new Uint32Array([
+      (1 | (1 << Extra.start) | Extra.startLeft | (8 << Extra.startBack)) >>> 0,
+      (1 | (2 << Extra.start) | Extra.startRight | (12 << Extra.startBack)) >>> 0,
+    ]);
+    const ground = buildGround(made, ...JERSEY, true);
+    for (const at of [0, 6]) {
+      expect(ground.roads[at + 5]).toBe(
+        1 | (1 << Extra.start) | (2 << Extra.end) | Extra.startLeft | Extra.endLeft,
+      );
+      expect((ground.roads[at + 3]! >>> 16) & 0xff).toBe(4 * 4);
+      expect(ground.roads[at + 3]! >>> 24).toBe(6 * 4);
+      expect((ground.roads[at + 4]! >>> 16) & StreetFlag.europe).toBe(StreetFlag.europe);
+    }
+  });
+
   const cross = tile({
     roads: [
       [

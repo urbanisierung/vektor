@@ -1,6 +1,6 @@
 /** Streets and buildings: a chunk is made anew, off the main thread, when what stands there has changed. */
 import type { CityBlock, StreetTile } from "@vektor/engine";
-import { Building, CHUNK, CHUNKS, LaidRoad, Stat, WORLD } from "@vektor/wayleave-wasm";
+import { Building, CHUNK, CHUNKS, LaidNode, LaidRoad, Stat, WORLD } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { cornerOf, type Delivery, GRID, type Order, type Places, stageOf, STEP } from "./order";
 import { createQueue } from "./queue";
@@ -37,7 +37,7 @@ export function createTown({ engine, city }: Setup): Town {
   const raising = new Uint8Array(CHUNKS * CHUNKS);
   let asked = 0;
   let settling = false;
-  const roads = { at: -1, words: new Uint32Array(0) };
+  const roads = { at: -1, words: new Uint32Array(0), nodes: new Uint32Array(0) };
 
   const workers = Array.from({ length: navigator.hardwareConcurrency <= 2 ? 1 : 2 }, () => {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -88,10 +88,12 @@ export function createTown({ engine, city }: Setup): Town {
     if (!queue.busy[id] && stagesOf(id) !== chunks[id]!.stages) queue.grown[id] = 1;
   };
 
-  const roadsNear = (x0: number, z0: number): Uint32Array<ArrayBuffer> => {
+  const roadsNear = (x0: number, z0: number) => {
     const version = city.stats[Stat.roads]!;
     if (version !== roads.at) {
-      roads.words = city.laid().roads.words.slice();
+      const laid = city.laid();
+      roads.words = laid.roads.words.slice();
+      roads.nodes = laid.nodes.words.slice();
       roads.at = version;
     }
     const all = roads.words;
@@ -118,7 +120,15 @@ export function createTown({ engine, city }: Setup): Town {
       out.set(all.subarray(at, at + LaidRoad.words), length);
       length += LaidRoad.words;
     }
-    return out.slice(0, length);
+    const spots = new Float32Array(roads.nodes.buffer);
+    const nodes: number[] = [];
+    for (let at = 0; at < spots.length; at += LaidNode.words) {
+      const x = spots[at + LaidNode.xF]! - x0;
+      const z = spots[at + LaidNode.zF]! - z0;
+      if (Math.min(x, z) < -ROADS_NEAR || Math.max(x, z) > CHUNK + ROADS_NEAR) continue;
+      for (let i = 0; i < LaidNode.words; i++) nodes.push(roads.nodes[at + i]!);
+    }
+    return { roads: out.slice(0, length), nodes: Uint32Array.from(nodes) };
   };
 
   /** The chunk's own buildings, then those of its neighbours that stand close. */
@@ -164,9 +174,14 @@ export function createTown({ engine, city }: Setup): Town {
     for (let j = 0; j < GRID; j++)
       for (let i = 0; i < GRID; i++)
         heights[j * GRID + i] = city.height(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP);
-    const order: Order = { id, roads: roadsNear(x0, z0), buildings, own, heights };
+    const order: Order = { id, ...roadsNear(x0, z0), buildings, own, heights };
     to.load++;
-    to.worker.postMessage(order, [order.roads.buffer, buildings.buffer, heights.buffer]);
+    to.worker.postMessage(order, [
+      order.roads.buffer,
+      order.nodes.buffer,
+      buildings.buffer,
+      heights.buffer,
+    ]);
   };
 
   /** One order under way and one waiting for each worker, so what changes nearby never waits long. */

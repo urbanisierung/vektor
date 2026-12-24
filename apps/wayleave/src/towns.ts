@@ -171,5 +171,23 @@ export const TOWNS: Readonly<Record<string, (city: City) => void>> = {
         places: [[-520, 1160]],
       });
   },
+  /** Every kind of road side by side, with junctions between them. For looking at the paint. */
+  kinds(city) {
+    city.act({ do: "begin", scenario: 0, map: 10, rich: true });
+    // Street, avenue, lane, trees, boulevard, one way, tram street, path; from north to south.
+    const rows = [0, 1, 3, 4, 5, 6, 9, 7];
+    for (const [i, kind] of rows.entries())
+      road(city, kind, [-300, -700 + 80 * i], [300, -700 + 80 * i]);
+    road(city, 0, [-180, -760], [-180, -80]);
+    road(city, 1, [0, -760], [0, -80]);
+    road(city, 5, [180, -760], [180, -80]);
+    road(city, 2, [-400, 60], [400, 60]);
+    road(city, 0, [-200, 200], [200, 200]);
+    road(city, 0, [0, 130], [0, 320]);
+    city.act({ do: "circle", at: [0, 200], radius: 22 });
+    city.act({ do: "zone", zone: Zone.houses, radius: 120, places: [[-90, -620]] });
+    city.act({ do: "zone", zone: Zone.shops, radius: 120, places: [[90, -460]] });
+    city.act({ do: "zone", zone: Zone.flats, radius: 120, places: [[-90, -300]] });
+  },
   none() {},
 };
