@@ -117,7 +117,9 @@ fn throw(p: &mut Player, make: Make, skills: &[f32; SKILLS], dice: &mut Dice) {
         return;
     };
     let way = flat(to - p.pos).normalize_or_zero();
-    let at = p.pos + way * 0.5 + Vec3::Y * 1.7;
+    // Out of the right hand, beside the head: where the picture has it.
+    let right = Vec3::new(-way.z, 0.0, way.x);
+    let at = p.pos + way * 0.5 + right * 0.3 + Vec3::Y * 1.95;
     let to = to.with_y(0.4);
     let mut vel = lob(at, to, 0.42, Vec3::ZERO, crate::ball::Grass::Dry).clamp_length_max(25.0);
     vel = turned(vel, dice.roll() * 0.05 * (1.2 - skills[skill::PASSING]));

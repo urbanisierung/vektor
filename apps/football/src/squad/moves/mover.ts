@@ -163,7 +163,7 @@ export class Mover {
       (_, i) => 0.5 + 0.5 * noise(seed * 7.31 + i * 3.7, i, 77),
     );
     const [a, b, c] = this.habit as unknown as [number, number, number];
-    this.gait = new Gait(this.k, 0.095 + 0.03 * a, 0.02 + 0.04 * b, 0.94 + 0.12 * c);
+    this.gait = new Gait(this.k, 0.085 + 0.055 * a, 0.09 * (b - 0.3), 0.94 + 0.12 * c);
     this.kick = new Kick(this);
     this.cloth = new Cloth(rig, seed);
     this.mood = new Float32Array(4);
@@ -397,16 +397,17 @@ export class Mover {
     this.turn *= Math.exp(-6 * dt);
     const { shift, meetIn, part } = this;
     // A ball that is met farther away than a leg is long takes the whole body along.
-    if (
-      meetIn > 0 &&
-      meetIn < 0.4 &&
-      (part === Part.leftFoot || part === Part.rightFoot) &&
-      this.act !== Act.dive
-    ) {
+    const reach =
+      part === Part.leftFoot || part === Part.rightFoot
+        ? 0.86
+        : part === Part.chest || part === Part.head
+          ? 0.4
+          : 9;
+    if (meetIn > 0 && meetIn < 0.4 && this.act !== Act.dive) {
       const x = this.meetAt[0]! - px - this.vx * meetIn;
       const z = this.meetAt[2]! - pz - this.vz * meetIn;
       const far = Math.hypot(x, z);
-      const need = Math.min(far - 0.86 * this.k, 0.6);
+      const need = Math.min(far - reach * this.k, 0.7);
       if (need > 0 && far < 1.9) {
         const e = Math.min(dt / meetIn, 1);
         shift[0]! += ((x / far) * need - shift[0]!) * e;
@@ -448,7 +449,13 @@ export class Mover {
       const reach = mix(0.62, 0.95, sprint);
       const a = mix(hang + s * 0.4 * walk, -0.3 + s * reach, run);
       const bend = mix(0.22 + 0.14 * walk * (1 + s), 1.5 + mix(0.22, 0.42, sprint) * s, run);
-      const out = 0.12 + 0.06 * habit[3]! + 0.12 * run * (1 - sprint) + 0.35 * side + 0.5 * guard;
+      const out =
+        0.12 -
+        0.07 * still +
+        0.06 * habit[3]! +
+        0.12 * run * (1 - sprint) +
+        0.35 * side +
+        0.5 * guard;
       swingArm(
         pose,
         k,

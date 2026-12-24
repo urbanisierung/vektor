@@ -3,7 +3,7 @@ import { About, Body, LAYOUT, Match, Now, Part } from "@vektor/football-wasm";
 import { bone, createRig } from "@vektor/people";
 import { loadSim } from "@vektor/shell";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
-import { blank, play, REST, SCENES } from "../strip";
+import { blank, play, REST, SCENES } from "../scenes";
 import { type Measured, measure, share } from "./match";
 import { Mover } from "./mover";
 

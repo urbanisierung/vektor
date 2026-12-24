@@ -3,16 +3,20 @@
  * (home 0..10, away 11..21, officials 22..24), or `all`. `view`: names below or `x:y:z:x:y:z`, eye then target. `level` 0..2 fixes the
  * level of detail, `sweat`, `dirt` 0..1, `sun` compass and height in degrees, `night` four floodlights instead, `turn` degrees, `stride` a run,
  * `hour` and `sky` light it as in the match, floodlights and fine shadows included,
+ * `do` lets everybody move by a scene of scenes.ts, `do=run&v=6&t=1.5&gap=0.1`: the first is seen `t` seconds after the act began, each next one `gap` later.
  * `ball` shows the ball too, `mood` effort,joy,anger,pain.
  */
 import { createEngine, LightKind, setLight, type Tier } from "@vektor/engine";
-import { apply, createRig, FOOT, P, standing } from "@vektor/people";
+import { Match, Now } from "@vektor/football-wasm";
+import { apply, bone, createRig, FOOT, P, standing } from "@vektor/people";
 import { Mesher } from "@vektor/shell";
 import { fixtureOf } from "../fixture";
 import { floodsOf } from "../light/banks";
 import { hourOf } from "../light/hours";
 import { groundOf } from "../stadium/ground";
 import { createCast } from "./cast";
+import { Mover } from "./moves/mover";
+import { blank, play, SCENES } from "./scenes";
 import { soles } from "./soles";
 
 const VIEWS: Record<string, readonly number[]> = {
@@ -27,6 +31,7 @@ const VIEWS: Record<string, readonly number[]> = {
   faces: [0, 1.72, -4.2, 0, 1.68, 0],
   gantry: [0, 24, -62, 0, 1, 0],
 };
+const HIPS = bone("hips") * 3;
 const params = new URLSearchParams(location.search);
 const n = (key: string, or: number): number => Number(params.get(key) ?? or);
 const canvas = document.getElementById("view") as HTMLCanvasElement;
@@ -113,8 +118,12 @@ const wide = Math.min(who.length, n("columns", 11));
 const rigs = who.map((i, k) => {
   const rig = createRig(cast.restOf(i));
   const pose = standing(rig);
-  const x = ((k % wide) - (wide - 1) / 2) * n("apart", 0.85);
-  const z = Math.floor(k / wide) * 1.6;
+  // `along`: one behind the other, to look at them from the side.
+  const [side, row] = [
+    ((k % wide) - (wide - 1) / 2) * n("apart", 0.85),
+    Math.floor(k / wide) * 1.6,
+  ];
+  const [x, z] = params.has("along") ? [-row, -side] : [side, row];
   const share = n("stride", 0);
   if (share)
     for (const s of [0, 1]) {
@@ -124,6 +133,23 @@ const rigs = who.map((i, k) => {
       pose[foot + 1]! += Math.max(0, Math.sin(a)) * 0.45;
     }
   apply(rig, pose, [x, 0, z], (n("turn", 0) * Math.PI) / 180);
+  // Several, one after the other: `do=idle,run`.
+  const scenes = (params.get("do") ?? "").split(",");
+  const scene = SCENES[scenes[Math.floor((k * scenes.length) / who.length)]!];
+  if (scene) {
+    const seen = blank();
+    const mover = new Mover(rig, i);
+    const until = n("t", 1.5) + k * n("gap", 0.1);
+    play(scene(n), Math.max(until, 0) + 1, seen, (t) => {
+      if (t <= until) mover.update(seen, 0, Match.players, Now.players);
+    });
+    // Back to where they are looked at: as if a camera ran beside them.
+    const [dx, dz] = [x - rig.at[HIPS]!, z - rig.at[HIPS + 2]!];
+    for (let o = 0; o < rig.at.length; o += 3) {
+      rig.at[o]! += dx;
+      rig.at[o + 2]! += dz;
+    }
+  }
   floods?.casters.set([x, 0.95, z, 1.2], k * 4);
   if (floods) soles(floods.feet, k, rig);
   cast.look(i, n("sweat", 0.3), n("dirt", 0.15));
