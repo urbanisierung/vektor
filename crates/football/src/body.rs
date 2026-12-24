@@ -155,6 +155,8 @@ pub struct Player {
     pub stance: Stance,
     /// How near the next rival is: 1 body to body, 0 further than three metres. Kicks get worse by it.
     pub pressed: f32,
+    /// From here to that rival; zero: nobody within three metres.
+    pub rival: Vec3,
     /// Ticks in which the legs do not follow: they fell for a trick or were charged.
     pub fooled: u8,
 }
@@ -190,6 +192,11 @@ pub enum Make {
     Drive {
         to: Vec3,
         high: bool,
+    },
+    /// Through the air with a bend, `curl` -1..1, positive to the left: corners, free kicks, crosses.
+    Cross {
+        to: Vec3,
+        curl: f32,
     },
     /// Over the keeper into the goal at `at`.
     Chip {
