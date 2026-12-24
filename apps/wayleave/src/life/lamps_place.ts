@@ -1,5 +1,5 @@
 /** Where the street lamps stand, and their shapes. Pure: the sim's road table in, lamps out. */
-import { Road, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
+import { Road, ROAD_WIDTHS } from "@vektor/wayleave-wasm";
 
 export interface Lamp {
   /** Foot of the post. */
@@ -12,6 +12,7 @@ export interface Lamp {
   hz: number;
   /** Radians from +x towards +z, from the post to its head. */
   heading: number;
+  /** In `LAMP_STYLE`. */
   kind: number;
   /** 0..1, one for all lamps of a road: when it comes on. */
   turn: number;
@@ -19,13 +20,15 @@ export interface Lamp {
   seed: number;
 }
 
-/** By `RoadKind`: metres between lamps, both sides or alternating, and how large the post is. */
+/** Metres between lamps, both sides or alternating, and how large the post is. */
 export const LAMP_STYLE = [
   // 32 m, alternating: over the pools that the engine's street paint lays.
   { apart: 32, both: false, scale: 0.85 },
   { apart: 32, both: true, scale: 1.15 },
   { apart: 48, both: true, scale: 1.4 },
 ] as const;
+/** By `RoadKind`: which of the three styles, -1 where no lamps stand. */
+const STYLE_OF: readonly number[] = [0, 1, 2, 0, 0, 1, 0, -1, -1, 0, 2];
 /** Of the post at scale 1: height of the head, and how far it reaches. */
 export const HEAD_HIGH = 7.75;
 export const HEAD_OUT = 1.7;
@@ -124,7 +127,9 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
     const at = r * Road.words;
     const kind = words[at + Road.kind]! & 0xff;
     const id = words[at + Road.id]!;
-    const { apart, both, scale } = LAMP_STYLE[kind] ?? LAMP_STYLE[RoadKind.street];
+    const style = STYLE_OF[kind] ?? 0;
+    if (style < 0) continue;
+    const { apart, both, scale } = LAMP_STYLE[style]!;
     const out = ROAD_WIDTHS[kind]! / 2 + VERGE;
     let from = 0;
     let n = 0;
@@ -150,7 +155,7 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
             hy: y + HEAD_HIGH * scale,
             hz: z - oz * HEAD_OUT * scale,
             heading: Math.atan2(-oz, -ox),
-            kind,
+            kind: style,
             turn: hash(id, 1),
             seed: hash(id, n * 2 + (side > 0 ? 3 : 2)),
           };

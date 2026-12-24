@@ -234,13 +234,14 @@ export function spineOf(
   return { kind: look & 0xff, length, built, points };
 }
 
-/** Everything that drives, rides, walks and stands along a road. `busy` 0..1: how much of its kerb is taken by parked cars. */
+/** Everything that drives, rides, walks and stands along a road. `busy` 0..1: how much of its kerb is taken by parked cars. `cars`: also those that drive. */
 export function roadRecords(
   out: Collector,
   road: Spine,
   state: State,
   busy: number,
   height: (x: number, z: number) => number,
+  cars = true,
 ): void {
   const { lanes, park, walk: pavement, ride } = PROFILES[road.kind] ?? PROFILES[0]!;
   // A bridge has no pavement: they keep to its edge.
@@ -268,7 +269,7 @@ export function roadRecords(
   for (const way of [0, 1] as const) {
     const side = way ? -1 : 1;
     lanes.forEach((offset, i) => {
-      if (state.fill[way] > 0 && (offset || !way))
+      if (cars && state.fill[way] > 0 && (offset || !way))
         line(
           carLane(state.speed[way], state.fill[way], state.lorries[way]),
           offset * side,

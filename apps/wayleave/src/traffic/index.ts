@@ -1,5 +1,5 @@
 /** The streets move: traffic as dense and as slow as the sim says, buses, trams and single vehicles where they are, and people. */
-import type { CrowdPatch } from "@vektor/engine";
+import { type CrowdPatch, isLean } from "@vektor/engine";
 import {
   Building,
   CHUNK,
@@ -7,6 +7,8 @@ import {
   ITEMS,
   Line,
   PLOT,
+  Junction,
+  LaidNode,
   LaidRoad,
   Stat,
   Traffic,
@@ -18,6 +20,7 @@ import { CAR } from "../city/order";
 import type { Town } from "../city/town";
 import type { Part, Setup } from "../game";
 import type { Sky } from "../view/sky";
+import { createDrive, Gate, type Meeting, type Obstacle, type Way } from "./drive";
 import {
   collector,
   EMPTY,
@@ -32,7 +35,7 @@ import {
   type State,
 } from "./records";
 import { buildShapes } from "./shapes";
-import { LANES, Thing, THINGS } from "./table";
+import { FILLS, gapAt, LANES, SPEEDS, Thing, THINGS } from "./table";
 
 /** Seconds between two looks at the sim's traffic. */
 const LOOK = 1.5;
@@ -41,10 +44,24 @@ const MOST = 700;
 /** `CROWD_KEEP` of the engine, and how far around each of them. */
 const KEEP = 48;
 const CLEAR = 7.5;
+/** Metres from what is looked at within which cars drive one by one, and how many: on large and on small devices. */
+const NEAR: readonly [number, number] = [300, 170];
+const DRIVERS: readonly [number, number] = [640, 260];
+/** Junctions as `drive.ts` knows them, by `Junction`. */
+const GATES: Readonly<Record<number, number>> = {
+  [Junction.end]: Gate.free,
+  [Junction.bend]: Gate.free,
+  [Junction.major]: Gate.major,
+  [Junction.lights]: Gate.lights,
+  [Junction.round]: Gate.major,
+  [Junction.merge]: Gate.major,
+};
 /** The crowd's clock by the speed of the game: a street at eight times its speed is only a blur. */
 const PACE = [0, 1, 1.8, 2.8] as const;
 
 interface Held {
+  from: number;
+  to: number;
   spine: Spine;
   chunk: number;
   state: State;
@@ -78,6 +95,13 @@ export function createTraffic(
   crowd.clock = 0;
   let clock = 0;
   const roads = new Map<number, Held>();
+  let meetings: Meeting[] = [];
+  const lean = isLean(engine.context.quality.tier) ? 1 : 0;
+  const drivers = createDrive(DRIVERS[lean]);
+  /** Roads whose cars drive one by one. */
+  let near = new Set<number>();
+  let nearStale = true;
+  let nearUntil = 0;
   const patches = new Map<number, CrowdPatch>();
   /** Chunks whose records are out of date. */
   const stale = new Set<number>();
@@ -94,8 +118,18 @@ export function createTraffic(
   const height = (x: number, z: number): number => Math.max(city.height(x, z), 0.4);
 
   const readRoads = (): void => {
-    // A copy: `height` asks the sim, too.
-    const words = city.laid().roads.words.slice();
+    // Copies: `height` asks the sim, too.
+    const laid = city.laid();
+    const nodes = laid.nodes.words;
+    meetings = [];
+    for (let at = 0; at < nodes.length; at += LaidNode.words)
+      meetings.push({
+        id: nodes[at]!,
+        gate: GATES[nodes[at + LaidNode.look]! & 0xff] ?? Gate.equal,
+        first: [nodes[at + LaidNode.first]!, nodes[at + LaidNode.first + 1]!],
+      });
+    nearStale = true;
+    const words = laid.roads.words.slice();
     const floats = new Float32Array(words.buffer);
     const there = new Set<number>();
     for (let at = 0; at < words.length; at += LaidRoad.words) {
@@ -103,6 +137,7 @@ export function createTraffic(
       there.add(id);
       const spine = spineOf(words, floats, at, height);
       const old = roads.get(id);
+      const [from, to] = [words[at + LaidRoad.from]!, words[at + LaidRoad.to]!];
       const middle = spine.points[spine.points.length >> 1]!;
       const chunk = chunkAt(middle.x, middle.z);
       const same =
@@ -113,10 +148,14 @@ export function createTraffic(
         (!spine.built || old.spine.points[1]!.y === spine.points[1]!.y) &&
         old.spine.points[0]!.x === spine.points[0]!.x &&
         old.spine.points[0]!.z === spine.points[0]!.z;
-      if (same && landSeen === city.stats[Stat.land]) continue;
+      if (same && landSeen === city.stats[Stat.land]) {
+        // Its nodes may have other numbers.
+        [old.from, old.to] = [from, to];
+        continue;
+      }
       if (old) stale.add(old.chunk);
       stale.add(chunk);
-      roads.set(id, { spine, chunk, state: same ? old.state : EMPTY() });
+      roads.set(id, { from, to, spine, chunk, state: same ? old.state : EMPTY() });
     }
     for (const [id, road] of roads)
       if (!there.has(id)) {
@@ -136,8 +175,9 @@ export function createTraffic(
       }
     for (let at = 0; at < words.length; at += Traffic.words) {
       const road = roads.get(words[at]!);
-      if (road && follow(road.state, road.spine.kind, words, floats, at, slice))
-        stale.add(road.chunk);
+      if (!road || !follow(road.state, road.spine.kind, words, floats, at, slice)) continue;
+      stale.add(road.chunk);
+      nearStale ||= near.has(words[at]!);
     }
   };
   const readStops = (): void => {
@@ -235,8 +275,9 @@ export function createTraffic(
     }
     // Half of the kerb is taken where many live and work.
     const busy = people ? Math.min(0.12 + people / 1400, 0.72) : 0;
-    for (const road of roads.values())
-      if (road.chunk === chunk) roadRecords(out, road.spine, road.state, busy, height);
+    for (const [id, road] of roads)
+      if (road.chunk === chunk)
+        roadRecords(out, road.spine, road.state, busy, height, !near.has(id));
     for (const [x, z, waiting] of stops.get(chunk) ?? []) {
       const place = beside(x, z);
       if (!place) continue;
@@ -263,6 +304,54 @@ export function createTraffic(
       const { data, min, max } = out.done();
       patches.set(chunk, crowd.add(data, min, max));
     }
+  };
+
+  /** Which roads are looked at from near by: the engine's crowd leaves their cars to `drive.ts`. */
+  const choose = (): void => {
+    const { position: eye, target } = engine.camera;
+    const [dx, dy, dz] = [target[0]! - eye[0]!, target[1]! - eye[1]!, target[2]! - eye[2]!];
+    const far = Math.hypot(dx, dy, dz) || 1;
+    // Where the view meets the ground, or a little ahead of an eye that looks along it.
+    const down = (eye[1]! - height(eye[0]!, eye[2]!)) / Math.max(-dy / far, 0.05);
+    const ahead = Math.min(down, 160) / far;
+    const [x, z] = [eye[0]! + dx * ahead, eye[2]! + dz * ahead];
+    const now = new Set<number>();
+    // From high up nobody can tell one car from another.
+    if (down < 700)
+      for (const [id, { spine }] of roads) {
+        const reach = NEAR[lean] * (near.has(id) ? 1.25 : 1);
+        const points = [
+          spine.points[0]!,
+          spine.points[spine.points.length >> 1]!,
+          spine.points.at(-1)!,
+        ];
+        if (points.some((p) => Math.hypot(p.x - x, p.z - z) < reach)) now.add(id);
+      }
+    for (const id of new Set([...now, ...near]))
+      if (now.has(id) !== near.has(id)) {
+        nearStale = true;
+        const road = roads.get(id);
+        if (road) stale.add(road.chunk);
+      }
+    near = now;
+    if (!nearStale) return;
+    nearStale = false;
+    const ways: Way[] = [];
+    for (const id of near) {
+      const { from, to, spine, state } = roads.get(id)!;
+      const speed = (way: 0 | 1) => SPEEDS[Math.max(state.speed[way], 0)]!;
+      const share = (way: 0 | 1) => FILLS[Math.max(state.fill[way], 0)]! / gapAt(speed(way));
+      ways.push({
+        id,
+        from,
+        to,
+        spine,
+        speed: [speed(0), speed(1)],
+        share: [share(0), share(1)],
+        lorries: state.lorries,
+      });
+    }
+    drivers.roads(ways, meetings, height);
   };
 
   /** Reads what has changed in the sim; the pictures of its chunks follow one by one. */
@@ -294,6 +383,10 @@ export function createTraffic(
   const bits = new Uint32Array(records.buffer);
   const far = 2 * WORLD;
   const own = crowd.add(records, [-far, -100, -far], [far, 1000, far]);
+  const cars = new Float32Array(DRIVERS[lean] * 8);
+  const carBits = new Uint32Array(cars.buffer);
+  const driven = crowd.add(cars, [-far, -100, -far], [far, 1000, far]);
+  const buses: Obstacle[] = [];
   const kept = new Float32Array(KEEP * 4);
   const shown = new Map<number, Shown>();
   let frame = 0;
@@ -313,6 +406,7 @@ export function createTraffic(
     const [ex = 0, , ez = 0] = engine.camera.position;
     const soft = still ? 1 : 1 - Math.exp(-dt * 22);
     let keeps = 0;
+    buses.length = 0;
     for (let i = 0; i < count; i++) {
       const at = i * Vehicle.words;
       const id = words[at]!;
@@ -347,6 +441,7 @@ export function createTraffic(
       records[o + 5] = 1;
       records[o + 6] = Math.hypot(v.x - px, v.z - pz) * (facing === v.heading ? 1 : -1);
       bits[o + 7] = ((kind << 16) | (1 << 24)) >>> 0;
+      buses.push({ x: v.x, z: v.z, heading: v.heading, half: sections > 1 ? 4.5 : 5.5 });
       // Cars of the crowd know nothing of these: they are left out where one stands, near the eye.
       if (keeps < KEEP && Math.abs(v.x - ex) + Math.abs(v.z - ez) < 900) {
         kept[keeps * 4] = v.x;
@@ -360,9 +455,31 @@ export function createTraffic(
     if (frame % 600 === 0) for (const [id, v] of shown) if (v.seen !== frame) shown.delete(id);
   };
 
+  const queue = (dt: number): void => {
+    drivers.obstacles(buses);
+    // Short steps, also when a picture takes long.
+    const steps = Math.min(Math.ceil(dt / 0.05), 6);
+    for (let i = 0; i < steps; i++) drivers.step(Math.min(dt / steps, 0.1));
+    if (!steps) drivers.step(0);
+    const list = drivers.cars();
+    list.forEach((c, i) => {
+      const o = i * 8;
+      cars[o] = c.x;
+      cars[o + 1] = c.y + OVER;
+      cars[o + 2] = c.z;
+      cars[o + 3] = (c.key * 0.61803) % 1;
+      cars[o + 4] = c.heading;
+      cars[o + 5] = 1;
+      cars[o + 6] = c.moved * Math.max(steps, 1);
+      carBits[o + 7] = ((c.thing << 16) | (1 << 24) | (c.brakes ? 2 : 1)) >>> 0;
+    });
+    driven.write(cars, list.length);
+  };
+
   return {
     update(dt) {
-      clock += dt * PACE[city.stats[Stat.speed]! & 3]!;
+      const pace = PACE[city.stats[Stat.speed]! & 3]!;
+      clock += dt * pace;
       crowd.clock = clock;
       crowd.night = sky.lamps;
       until -= dt;
@@ -370,6 +487,11 @@ export function createTraffic(
         until = LOOK;
         look();
       } else if (roadsSeen !== city.stats[Stat.roads]) look();
+      nearUntil -= dt;
+      if (nearUntil <= 0 || nearStale) {
+        nearUntil = 0.5;
+        choose();
+      }
       // One chunk a frame, but many when a whole city has just been loaded.
       let left = stale.size > 60 ? 4 : 1;
       for (const chunk of stale) {
@@ -378,10 +500,14 @@ export function createTraffic(
         make(chunk);
       }
       drive(dt);
+      queue(dt * pace);
     },
     async settle() {
       city.refresh();
       for (let k = 0; k < 2; k++) for (let i = 0; i < 8; i++) look();
+      choose();
+      // Until queues have formed.
+      if (near.size) for (let k = 0; k < 500; k++) drivers.step(0.08);
       for (const chunk of stale) make(chunk);
       stale.clear();
     },

@@ -193,7 +193,9 @@ fn cs_place(@builtin(global_invocation_id) global: vec3u) {
     show(lane.things[n], record.from_ + along * (at / span), along.xz / span, moved, 1.0, key, pace);
   } else if motion == 1u {
     let dir = vec2f(cos(record.to.x), sin(record.to.x));
-    show(id, record.from_, dir, record.to.z, record.to.y, u32(record.s * 16777216.0), -1.0);
+    show(id, record.from_, dir, record.to.z, record.to.y, u32(record.s * 16777216.0),
+      // One that drives says so, and whether it brakes.
+      select(select(1.0, 0.4, place == 2u), -1.0, place == 0u));
   } else {
     let radius = max(record.to.x, 0.1);
     let turn = record.s * TAU + frame.time * record.to.y / radius;

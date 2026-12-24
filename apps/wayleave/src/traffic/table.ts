@@ -2,15 +2,16 @@
 import type { CrowdLane, CrowdThing, Rgb } from "@vektor/engine";
 import { Shape } from "./shapes";
 
+/** As on Europe's streets: grey, white, black, a dark blue and one red. Eight, which is all the engine takes. */
 const PAINT: readonly Rgb[] = [
-  [0.86, 0.86, 0.85],
-  [0.05, 0.05, 0.06],
-  [0.42, 0.44, 0.47],
-  [0.62, 0.64, 0.66],
-  [0.17, 0.19, 0.22],
-  [0.45, 0.05, 0.05],
-  [0.07, 0.13, 0.3],
-  [0.16, 0.24, 0.2],
+  [0.76, 0.76, 0.75],
+  [0.55, 0.56, 0.57],
+  [0.022, 0.023, 0.025],
+  [0.045, 0.047, 0.05],
+  [0.13, 0.135, 0.145],
+  [0.3, 0.31, 0.32],
+  [0.03, 0.05, 0.12],
+  [0.28, 0.03, 0.028],
 ];
 const CLOTHES: readonly Rgb[] = [
   [0.1, 0.11, 0.14],
@@ -184,4 +185,20 @@ export function step(steps: readonly number[], value: number, before: number): n
   if (before < 0 || best === before) return best;
   const [a, b] = [Math.abs(steps[best]! - value), Math.abs(steps[before]! - value)];
   return a < 0.7 * b ? best : before;
+}
+
+const LONG: Partial<Record<Name, number>> = {
+  hatch: 4.1,
+  estate: 4.7,
+  suv: 4.6,
+  van: 5.6,
+  truck: 8,
+  lorry: 16,
+};
+/** One of the cars of a road, by chance `u` 0..1: its thing and its metres. */
+export function drawn(u: number, lorries: boolean, speed: number): [thing: number, long: number] {
+  const mix = CARS[lorries ? (speed > 13 ? 2 : 1) : 0]!;
+  let left = u;
+  const [name] = mix.find(([, share]) => (left -= share) <= 0) ?? mix[0]!;
+  return [Thing[name], LONG[name]!];
 }
