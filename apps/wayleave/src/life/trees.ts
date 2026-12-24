@@ -36,7 +36,7 @@ export function createTrees({ engine, city }: Setup, sky: Sky, places: Town["pla
   const lean = isLean(engine.context.quality.tier);
   const reach = lean
     ? { near: 110, mid: 520, lone: 3000, far: 5500 }
-    : { near: 230, mid: 950, lone: 4500, far: 7500 };
+    : { near: 150, mid: 950, lone: 4500, far: 7500 };
   const room = lean
     ? { broad: 400, oval: 200, birch: 150, poplar: 700, fir: 2500, mid: 6000, far: 30000 }
     : { broad: 2400, oval: 1400, birch: 1100, poplar: 4000, fir: 10000, mid: 24000, far: 90000 };
@@ -85,9 +85,9 @@ export function createTrees({ engine, city }: Setup, sky: Sky, places: Town["pla
   ];
   const crowd = engine.addCrowd({
     shapes: [
-      broadTree(room.broad),
-      ovalTree(room.oval),
-      birchTree(room.birch),
+      broadTree(room.broad, !lean),
+      ovalTree(room.oval, !lean),
+      birchTree(room.birch, !lean),
       poplarTree(room.poplar),
       firTree(room.fir),
       crownMid(room.mid),

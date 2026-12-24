@@ -14,8 +14,9 @@ export const TALL = 10;
 /** Where the crown of `crownMid` begins: a bush is that, set this deep into the ground. */
 export const MID_FOOT = 2.6;
 
-const leafPaint = (light: number): Paint =>
-  paint(0x000000, 230, 0, 0, Math.round(255 * Math.min(1, Math.max(0.2, light))));
+/** `soft`: a glow that no leaf has tells the engine to shade the crown as one round, lit through volume. */
+const leafPaint = (light: number, soft = false): Paint =>
+  paint(0x000000, 230, 0, soft ? 1 : 0, Math.round(255 * Math.min(1, Math.max(0.2, light))));
 
 const ring = (sides: number, [x, y, z]: V3, r: number): V3[] =>
   Array.from({ length: sides }, (_, k): V3 => {
@@ -56,15 +57,18 @@ interface Crown {
   taper?: number;
   /** Added to the light of every clump. */
   lift?: number;
+  /** For the eye close by: many small clumps that shade as one crown. */
+  fine?: boolean;
 }
 
 /** Puts clumps through an egg shaped room, evenly but not regularly. Returns their middles. */
 function crown(model: Model, given: Crown): V3[] {
   // Many small clumps of few faces: large ones read as cut cards from the street.
+  const [more, less, sides] = given.fine ? [4.2, 0.52, 3] : [1.9, 0.7, 4];
   const c =
     given.clumps < 20
       ? given
-      : { ...given, clumps: Math.round(given.clumps * 1.9), clump: given.clump * 0.7, sides: 4 };
+      : { ...given, clumps: Math.round(given.clumps * more), clump: given.clump * less, sides };
   const middles: V3[] = [];
   for (let i = 0; i < c.clumps; i++) {
     const n = c.seed * 31 + i;
@@ -76,14 +80,19 @@ function crown(model: Model, given: Crown): V3[] {
     const r = Math.sqrt(Math.max(0.08, 1 - h * h)) * c.wide * out * (1 - (c.taper ?? 0) * h);
     const at: V3 = [Math.cos(a) * r, c.at + h * c.high * 0.9, Math.sin(a) * r];
     const size = c.clump * (0.7 + 0.6 * jitter(n + 3));
-    const light = 0.76 + 0.26 * h + 0.1 * (jitter(n + 4) - 0.5) - (deep ? 0.25 : 0) + (c.lift ?? 0);
+    const light =
+      (c.fine ? 0.9 : 0.76) +
+      (c.fine ? 0.14 : 0.26) * h +
+      0.1 * (jitter(n + 4) - 0.5) -
+      (deep ? (c.fine ? 0.12 : 0.25) : 0) +
+      (c.lift ?? 0);
     middles.push(at);
     model.part(
-      leafPaint(light),
+      leafPaint(light, c.fine),
       (m) => tuft(m, at, size, size * c.flat, c.sides, n),
       0,
-      // Light falls on a clump as part of the whole crown.
-      () => [at[0] * 0.45, at[1] * 0.45 + c.at * 0.55, at[2] * 0.45],
+      // Light falls on a clump as part of the whole crown; close by wholly so.
+      () => (c.fine ? [0, c.at, 0] : [at[0] * 0.45, at[1] * 0.45 + c.at * 0.55, at[2] * 0.45]),
     );
   }
   return middles;
@@ -106,7 +115,7 @@ function wood(model: Model, bark: Paint, radius: number, top: number, ends: read
 const BARK = paint(0x4a3c2e, 240);
 
 /** Oak and maple: broad and irregular. */
-export function broadTree(capacity: number): CrowdShape {
+export function broadTree(capacity: number, fine = false): CrowdShape {
   const model = new Model();
   const ends = crown(model, {
     at: 6.6,
@@ -117,13 +126,14 @@ export function broadTree(capacity: number): CrowdShape {
     flat: 0.7,
     sides: 6,
     seed: 1,
+    fine,
   });
   wood(model, BARK, 0.34, 5.2, [ends[9]!, ends[13]!, ends[17]!, ends[21]!, ends[25]!]);
   return model.shape(capacity, true, "leaf");
 }
 
 /** Lime: a tall oval, denser. */
-export function ovalTree(capacity: number): CrowdShape {
+export function ovalTree(capacity: number, fine = false): CrowdShape {
   const model = new Model();
   const ends = crown(model, {
     at: 6.2,
@@ -134,13 +144,14 @@ export function ovalTree(capacity: number): CrowdShape {
     flat: 0.8,
     sides: 6,
     seed: 2,
+    fine,
   });
   wood(model, BARK, 0.28, 5, [ends[11]!, ends[17]!, ends[23]!]);
   return model.shape(capacity, true, "leaf");
 }
 
 /** Birch: slim, airy, a pale trunk. */
-export function birchTree(capacity: number): CrowdShape {
+export function birchTree(capacity: number, fine = false): CrowdShape {
   const model = new Model();
   const ends = crown(model, {
     at: 6.8,
@@ -151,6 +162,7 @@ export function birchTree(capacity: number): CrowdShape {
     flat: 1,
     sides: 5,
     seed: 3,
+    fine,
     taper: 0.3,
   });
   wood(model, paint(0xcfccc0, 220), 0.2, 8.4, [ends[6]!, ends[13]!, ends[17]!]);

@@ -188,6 +188,13 @@ fn surface(in: Varying) -> Surface {
     // The inside and the underside of a crown get little light.
     occlusion = mix(0.35, 1.0, saturate(n.y * 0.5 + 0.35 + 0.5 * clump));
     material.translucency = 0.35;
+    // A leaf with a glow asks to be shaded as part of one soft crown: more even, and lit through.
+    if ((in.look >> 16u) & 0xffu) > 0u {
+      base = in.colour * (0.75 + 0.45 * clump + 0.35 * (fine - 0.5));
+      n = normalize(normalize(in.normal) + tilt * 0.55);
+      occlusion = mix(0.6, 1.0, saturate(n.y * 0.5 + 0.5));
+      material.translucency = 0.65;
+    }
     rough = 0.9;
     if day.lying > 0.0 {
       // Twigs instead of leaves, and snow on what looks up.
@@ -222,7 +229,8 @@ fn fs_prepass(in: Varying) -> Prepass {
       discard;
     }
     // Close by, smaller gaps too: the flat faces of a clump fray into leaves.
-    if noise3(in.object * 11.0 + 5.0) < 0.4 && width * 11.0 < 0.7 {
+    let fray = select(0.4, 0.5, ((in.look >> 16u) & 0xffu) > 0u);
+    if noise3(in.object * 11.0 + 5.0) < fray && width * 11.0 < 0.7 {
       discard;
     }
   } else if form == LAMP {
