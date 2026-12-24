@@ -29,8 +29,8 @@ export const millCloses: Tale = {
     },
     { title: "{want} people", why: "Whoever finds nothing moves away, the young ones first." },
     {
-      title: "{want} a month left over",
-      why: "The mill also paid a third of all taxes. It was too polite to mention it.",
+      title: "{want} percent with a high school behind them",
+      why: "The mill asked for hands, whoever comes next will ask for heads. Schools take years, so begin before the whistle.",
     },
   ],
   events: [

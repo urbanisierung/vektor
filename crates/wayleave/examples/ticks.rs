@@ -21,7 +21,7 @@ fn main() {
     build::zone(&mut city, Zone::Offices, at, 330.0);
     build::zone(&mut city, Zone::Shops, v2(500.0, 200.0), 250.0);
     build::zone(&mut city, Zone::Industry, v2(1300.0, 600.0), 600.0);
-    build::grow(&mut city, people, 0.9);
+    build::grow(&mut city, people, 0.9, 0.45);
     city.settle();
     println!(
         "{} people, {} buildings, {} roads",
