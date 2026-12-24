@@ -386,7 +386,7 @@ fn penalty_kicker(world: &World, me: usize, side: f32) -> Option<usize> {
 fn dive_at_penalty(world: &mut World, me: usize, kicker: usize, skills: &[f32; SKILLS]) {
     let team = me / 11;
     let truth = world.players[kicker].meet.vel.z;
-    let right = [0.45, 0.52, 0.6][(world.level as usize).min(2)];
+    let right = [0.45, 0.52, 0.6][world.level_of(me / 11)];
     let led = world
         .pads
         .iter()
@@ -470,7 +470,7 @@ fn reaction(world: &mut World, me: usize, skills: &[f32; SKILLS]) -> u16 {
         })
         .count()
         .min(3);
-    let level = [0.02, 0.0, -0.012][(world.level as usize).min(2)];
+    let level = [0.02, 0.0, -0.012][world.level_of(me / 11)];
     // Caught on the move, one has to stop first.
     let moving = p.vel.length() * 0.02;
     let time = 0.30 - 0.14 * skills[skill::KEEPING] + 0.02 * world.dice.roll();

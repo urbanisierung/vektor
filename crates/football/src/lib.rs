@@ -92,7 +92,9 @@ pub struct World {
     /// What happens when the scores are level at the end.
     pub ends: Ends,
     pub drill: u8,
-    pub level: u32,
+    /// How well the computer plays, per team: 0 easy, 1 normal, 2 hard. See `level_of`.
+    pub levels: [u8; 2],
+    pub minds: brain::Minds,
     /// Counters per team for the display, see `Count`.
     pub counts: [[u16; count::ALL]; 2],
     pub heard: [Cue; HEARD],
@@ -185,6 +187,9 @@ impl World {
         self.clash = None;
         self.ball.grass = self.grass;
         pad::choose(self);
+        if self.phase == Phase::Play && self.drill == 0 {
+            brain::think(self, setup);
+        }
         let mut wants = [Want::default(); PLAYERS];
         for (i, want) in wants.iter_mut().enumerate() {
             let p = &self.players[i];
@@ -193,7 +198,7 @@ impl World {
             } else if !p.gone && self.drill != 0 && self.phase == Phase::Play {
                 *want = drill::want(self, i);
             } else if !p.gone {
-                *want = brain::want(self, setup, i, self.level);
+                *want = brain::want(self, setup, i);
             }
         }
         if self.phase == Phase::Play {
@@ -493,7 +498,8 @@ impl Game for World {
             scorer: 0,
             ends: Ends::of(options >> 12 & 3),
             drill: (options >> 14 & 7) as u8,
-            level: options >> 6 & 3,
+            levels: [(options >> 6 & 3) as u8; 2],
+            minds: brain::Minds::default(),
             counts: [[0; count::ALL]; 2],
             heard: [Cue::default(); HEARD],
             hears: 0,
