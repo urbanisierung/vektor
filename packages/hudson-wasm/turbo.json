@@ -12,6 +12,7 @@
     },
     "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/hudson-wasm/**"] },
     "test": {
+      "env": ["CI", "HUDSON"],
       "dependsOn": ["build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,hudson,hudson-wasm}/**"]
     }

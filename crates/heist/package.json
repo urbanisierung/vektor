@@ -7,7 +7,7 @@
     "lint": "cargo clippy -p heist --all-targets -- -D warnings",
     "format:check": "cargo fmt -p heist --check",
     "typecheck": "cargo check -p heist --all-targets",
-    "test": "cargo nextest run -p heist"
+    "test": "if [ -n \"$CI\" ] && [ -z \"$RULES\" ]; then echo in .github/workflows/rules.yml; else cargo nextest run -p heist; fi"
   },
   "dependencies": {
     "@vektor/netplay": "workspace:*"
