@@ -277,7 +277,7 @@ function person(p: Person, near: boolean): FanMesh {
           { y: 1.668, w: 0.06, d: 0.055, z: -0.115, bones, open: 0.6 },
           { y: 1.676, w: 0.06, d: 0.055, z: -0.112, bones },
         ],
-        6,
+        5,
         cover,
         "both",
       );

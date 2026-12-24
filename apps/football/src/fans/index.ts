@@ -4,6 +4,8 @@ import { Match } from "@vektor/football-wasm";
 import type { Pattern } from "../clubs/list";
 import { type Mood, SONGS, type StirKind } from "../mood";
 import type { Part, Stage } from "../part";
+import { arrange, paintPicture, workers } from "./arrange";
+import { createBanners } from "./banners";
 import { sewBodies } from "./body";
 import { packPoses } from "./poses";
 import type { Seats } from "./seats";
@@ -52,9 +54,14 @@ export function tell(state: Float32Array, mood: Mood): void {
   state[S.show] = mood.show;
 }
 
-export function createFans({ engine, fixture, mood, seen }: Stage, seats: Promise<Seats>): Part {
+export function createFans(stage: Stage, seats: Promise<Seats>): Part {
+  const { engine, fixture, mood, params, places, seen } = stage;
   let fans: Fans | undefined;
-  const ready = seats.then(({ words }) => {
+  let lights = 0;
+  const ready = seats.then((taken) => {
+    const { home } = fixture;
+    const words = arrange(taken, paintPicture(home.code, home.id.length), workers(places));
+    createBanners(stage, taken.rails);
     fans = engine.addFans({ seats: words, bodies: sewBodies(), poses: packPoses() });
     const { state } = fans;
     const { hour, sky, kits } = fixture;
@@ -71,7 +78,9 @@ export function createFans({ engine, fixture, mood, seen }: Stage, seats: Promis
     state[FanState.cold] =
       { clear: 0.12, clouds: 0.3, rain: 0.6, snow: 1, fog: 0.75 }[sky] + 0.25 * late;
     state[FanState.wet] = sky === "rain" ? 1 : 0;
-    state[FanState.taken] = 0.965;
+    // For stills: `crowd=0.4`.
+    state[FanState.taken] = Number(params.get("crowd") ?? 0.965);
+    lights = Number(params.get("lights") ?? 0);
     return undefined;
   });
   return {
@@ -82,6 +91,7 @@ export function createFans({ engine, fixture, mood, seen }: Stage, seats: Promis
       if (!fans) return;
       const { state } = fans;
       tell(state, mood);
+      state[FanState.lights] = lights;
       state[FanState.ball] = seen.floats[Match.pos]!;
       state[FanState.ball + 1] = seen.floats[Match.pos + 2]!;
     },

@@ -307,7 +307,12 @@ fn surface(in: Varying) -> Surface {
     // Scarves of those who have none take the colour of the collar; hats keep it.
     let around = select(select(top, accent, ((in.word >> 25u) & 3u) >= 2u), accent, scarf);
     let shirt = select(top, mix(top, second, 0.35), pattern == 1u || pattern == 2u || pattern == 3u);
-    base = (s.shares.x * skin + s.shares.y * hair + s.shares.z * shirt + s.shares.w * legs + s.more.z * around) / whole;
+    // Bars of a scarf held up high.
+    var knit = around;
+    if in.object.z > 1.72 * size_of(in.look).y {
+      knit = mix(accent, second, step(0.5, fract(in.object.x * 5.0)));
+    }
+    base = (s.shares.x * skin + s.shares.y * hair + s.shares.z * shirt + s.shares.w * legs + s.more.z * knit) / whole;
     let slope = clamp((s.more.xy - 0.5) * 2.0 / whole, vec2f(-0.98), vec2f(0.98));
     let across = select(slope.x, -slope.x, (in.part & 8u) != 0u);
     n = normalize(in.right * across + vec3f(0.0, 1.0, 0.0) * slope.y + geo * sqrt(max(1.0 - dot(slope, slope), 0.04)));

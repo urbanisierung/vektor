@@ -142,7 +142,7 @@ fn stirred(fan: Fan, out: ptr<function, Doing>) -> bool {
         *out = going(STAND, PHONE, saturate(since - 2.0));
       } else {
         // Hugs the one beside, or claps over the head.
-        *out = going(STAND, SCARF, rise);
+        *out = going(STAND, select(UP, SCARF, own > 0.6), rise);
         (*out).turn = select(-0.75, 0.75, style < 0.84);
         (*out).lift = 0.12 * hop * (1.0 - since / long);
         if style > 0.93 {
@@ -385,6 +385,13 @@ fn cs_act(@builtin(global_invocation_id) id: vec3u) {
   if staff {
     act = doing(extra & 31u);
     act.sway = 0.03 * (drift(who, 25u, 0.3) - 0.5);
+    if (extra >> 5u) == 1u || (extra >> 5u) == 2u {
+      // The benches live with the match.
+      var moved: Doing;
+      if stirred(Fan(who, at, camp, 1.0, 15u, act.a > LEAN), &moved) {
+        act = moved;
+      }
+    }
   } else if leaving > 0.0 {
     act = doing(STAND);
     let side = select(-1.0, 1.0, hash(who, 7u) > 0.5);
@@ -424,7 +431,7 @@ fn cs_act(@builtin(global_invocation_id) id: vec3u) {
     kind = 3u;
   }
   let fan_colours = hash(who, 107u);
-  let loyal = select(mix(0.45, 0.8, zeal), 0.3 + 0.2 * zeal, mixed);
+  let loyal = select(mix(0.4, 0.68, zeal), 0.26 + 0.2 * zeal, mixed);
   let shirt = club(camp * 2u);
   let second = club(camp * 2u + 1u);
   var top = CASUAL[min(u32(pow(hash(who, 109u), 1.35) * 20.0), 19u)] * mix(0.8, 1.15, hash(who, 111u));
@@ -435,13 +442,13 @@ fn cs_act(@builtin(global_invocation_id) id: vec3u) {
     top = shirt;
     other = second;
     pattern = u32(state(61u + camp));
-    if kit > 0.72 {
+    if kit > 0.6 {
       // A plain shirt or jersey in one of the colours.
-      top = select(shirt, second, kit > 0.86);
+      top = select(shirt, second, kit > 0.76);
       other = shirt;
       pattern = 0u;
     }
-    top *= mix(0.86, 1.04, hash(who, 115u)); // washed more or less often
+    top *= mix(0.7, 1.04, hash(who, 115u)); // washed more or less often
   }
   if coat {
     let club_coat = hash(who, 117u) < 0.3 * loyal;
