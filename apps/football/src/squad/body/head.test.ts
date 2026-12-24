@@ -1,11 +1,17 @@
 import { bone, createRig, solve } from "@vektor/people";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
+import { parseAnatomy, setAnatomy } from "./anatomy";
 import { express, FACE_BONES } from "./express";
 import { mouldHeadOf } from "./head";
 import type { Level } from "./mould";
 import { BEARDS, boneRest, HAIRS, type Person, personOf } from "./person";
 
-const BUDGET = [420, 2200, 12_000] as const;
+setAnatomy(
+  parseAnatomy(new Uint8Array(readFileSync(new URL("./anatomy.bin", import.meta.url))).buffer),
+);
+
+const BUDGET = [420, 2300, 15_000] as const;
 /** Every style, the beards going round with them. */
 const people: Person[] = HAIRS.map((style, i) => {
   const p = personOf(1000 + 77 * i, 1.7 + 0.02 * i);
@@ -42,7 +48,7 @@ describe("heads", () => {
 
   it("gives different seeds different faces", () => {
     const [a, b] = [personOf(1, 1.8), personOf(2, 1.8)];
-    expect(a.face).not.toEqual(b.face);
+    expect(a.shape).not.toEqual(b.shape);
   });
 });
 

@@ -1,6 +1,7 @@
 /** Hair and beards: shells of the same cap over each other, and tubes for what is tied or braided. */
 import { bone, clamp, Mould, noise, type P3, type Pull, ramp } from "@vektor/people";
-import { type HeadPlace, MOUTH, reach } from "./head";
+import type { Reach } from "./anatomy";
+import { type HeadPlace, MOUTH } from "./head";
 import type { Level } from "./mould";
 import type { HairStyle, Person } from "./person";
 import { Region, shiftOf } from "./regions";
@@ -10,11 +11,11 @@ const CROWN = 0.35;
 const RADIUS = 0.092;
 /** Elevation of the lowest hair at angle |az| from the front. */
 const LINE: readonly (readonly [number, number])[] = [
-  [0, 0.8],
-  [0.45, 0.76],
-  [0.75, 0.82],
-  [0.98, 0.58],
-  [1.15, 0.24],
+  [0, 0.86],
+  [0.4, 0.84],
+  [0.7, 0.8],
+  [0.9, 0.64],
+  [1.1, 0.3],
   [1.27, -0.16],
   [1.39, -0.14],
   [1.5, 0.3],
@@ -55,8 +56,6 @@ export const CUTS: Partial<Record<HairStyle, Cut>> = {
   braids: { top: 5, side: 3, back: 4 },
 };
 
-type Surface = (x: number, y: number, z: number) => number;
-
 /** s and t of regions.ts for a direction of unit length. */
 function unroll(x: number, y: number, z: number): [number, number] {
   const [c, w] = [Math.cos(CROWN), Math.sin(CROWN)];
@@ -73,7 +72,7 @@ function unroll(x: number, y: number, z: number): [number, number] {
 function shells(
   m: Mould,
   { at, size }: HeadPlace,
-  surface: Surface,
+  surface: Reach,
   o: {
     nu: number;
     nv: number;
@@ -134,7 +133,7 @@ function mouldCap(
   m: Mould,
   p: Person,
   place: HeadPlace,
-  surface: Surface,
+  surface: Reach,
   cut: Cut,
   level: Level,
 ): void {
@@ -220,7 +219,7 @@ function tube(
   });
 }
 
-function mouldTied(m: Mould, p: Person, place: HeadPlace, surface: Surface, level: Level): void {
+function mouldTied(m: Mould, p: Person, place: HeadPlace, surface: Reach, level: Level): void {
   const style = p.hair.style;
   if (level === 0 || (style !== "tail" && style !== "bun" && style !== "braids")) return;
   const head = bone("head");
@@ -313,7 +312,7 @@ const BEARD: Partial<Record<Person["beard"], number>> = {
   goatee: 0.008,
 };
 
-function mouldBeard(m: Mould, p: Person, place: HeadPlace, surface: Surface, level: Level): void {
+function mouldBeard(m: Mould, p: Person, place: HeadPlace, surface: Reach, level: Level): void {
   const long = BEARD[p.beard];
   if (!long || level === 0) return;
   const [head, jaw] = [bone("head"), bone("jaw")];
@@ -356,8 +355,13 @@ function mouldBeard(m: Mould, p: Person, place: HeadPlace, surface: Surface, lev
   });
 }
 
-export function mouldHairOf(m: Mould, p: Person, place: HeadPlace, level: Level): void {
-  const surface: Surface = (x, y, z) => reach(p.face, x, y, z);
+export function mouldHairOf(
+  m: Mould,
+  p: Person,
+  place: HeadPlace,
+  surface: Reach,
+  level: Level,
+): void {
   const cut = CUTS[p.hair.style];
   if (cut) mouldCap(m, p, place, surface, cut, level);
   mouldTied(m, p, place, surface, level);
