@@ -197,7 +197,7 @@ pub fn meet(
             p.rest = 20;
             return Some(Touch::Kicked(ball.vel.length()));
         }
-        Act::Dive | Act::Catch if p.since <= 40 => {
+        Act::Dive | Act::Catch | Act::Punch if p.since <= 40 => {
             return crate::keeper::hands(p, ball, skills, dice);
         }
         Act::Tackle | Act::Slide if p.since >= 3 && p.since <= 22 => {

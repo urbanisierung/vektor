@@ -61,6 +61,8 @@ pub struct World {
     pub officials: [Player; OFFICIALS],
     pub referee: Referee,
     pub pads: [Pad; 2],
+    /// What the two keepers have in mind.
+    pub keepers: [keeper::Watch; 2],
     /// Has the ball, and who touched it last.
     pub owner: Option<u8>,
     pub last: u8,
@@ -171,8 +173,9 @@ impl World {
                     wants[leads] = want;
                 }
             }
-            keeper::save(self, 0);
-            keeper::save(self, 11);
+            for team in 0..2 {
+                keeper::save(self, setup, self.keeper(team));
+            }
         }
         for (i, want) in wants.iter().enumerate() {
             let skills = &setup.teams[i / 11].squad[usize::from(self.players[i].shirt)];
@@ -232,12 +235,18 @@ impl World {
             let shot = matches!(act, Act::Shoot | Act::Volley);
             let (kind, strength) = match touch {
                 Touch::Carried => (cue::TOUCH, 1.0),
-                Touch::Kicked(v) if act == Act::Dive || act == Act::Catch => (cue::SAVE, v),
+                Touch::Kicked(v) if matches!(act, Act::Dive | Act::Catch | Act::Punch) => {
+                    self.counts[team][count::SAVES] += 1;
+                    (cue::SAVE, v)
+                }
                 Touch::Kicked(v) => {
                     self.counts[team][if shot { count::SHOTS } else { count::PASSES }] += 1;
                     (cue::KICK, v)
                 }
-                Touch::Caught => (cue::SAVE, 0.0),
+                Touch::Caught => {
+                    self.counts[team][count::SAVES] += 1;
+                    (cue::SAVE, 0.0)
+                }
                 Touch::Won => {
                     self.counts[team][count::TACKLES] += 1;
                     (cue::TACKLE, 1.0)
@@ -302,6 +311,7 @@ impl Game for World {
             officials: referee::officials(),
             referee: Referee::default(),
             pads: Default::default(),
+            keepers: Default::default(),
             owner: None,
             last: 0,
             phase: Phase::KickOff,

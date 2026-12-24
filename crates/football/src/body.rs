@@ -143,6 +143,7 @@ pub const fn timing(act: Act) -> (u16, u16) {
         Act::Slide => (10, 62),
         Act::Dive => (14, 80),
         Act::Catch => (6, 20),
+        Act::Punch => (8, 30),
         Act::Trap => (3, 12),
         Act::Throw | Act::ThrowIn => (22, 40),
         Act::Fall => (0, 110),
