@@ -3,7 +3,7 @@ import { kitsFor } from "../../clubs/kits";
 import { CLUBS, clubOf, type Kit } from "../../clubs/list";
 import { ACTIONS, type Action, DEFAULTS } from "../settings";
 import { cupScreen, leagueScreen } from "./contest";
-import type { Choice } from "./logic";
+import { type Choice, drills } from "./logic";
 import { drawMap, PLACES } from "./map";
 import { button, chips, crest, h, type Menu, type Screen, slider } from "./ui";
 
@@ -199,44 +199,6 @@ const PAD_NAMES = "A,B,X,Y,LB,RB,LT,RT,Back,Start,L stick,R stick,D up,D down,D 
 const padName = (i: number): string => PAD_NAMES[i] ?? (i < 0 ? "none" : `Button ${i}`);
 
 const training: Screen = (m) => {
-  const { keys } = m.settings;
-  const device = m.input.device;
-  const say = (action: Action & ("pass" | "through" | "loft" | "shoot" | "switch")): string => {
-    if (device === "keys") return `press ${keyName(keys[action])}`;
-    if (device === "pad") return `press ${padName(m.settings.pad[action])}`;
-    const touch = {
-      pass: "Pass",
-      through: "Through",
-      loft: "Slide",
-      shoot: "Shoot",
-      switch: "Switch",
-    };
-    return `tap ${action === "loft" ? "Through" : touch[action]}`;
-  };
-  const aim = device === "keys" ? "Aim with the arrows" : "Aim with the stick";
-  const shoot =
-    device === "touch"
-      ? "Swipe towards the goal, or hold Shoot; a curved swipe bends the ball."
-      : `Hold to load power: ${say("shoot")}, then let go. ${aim}.`;
-  const drills = [
-    [
-      "Passing",
-      `${aim} at a free mate and ${say("pass")}. To send him into space, ${say("through")}.`,
-    ],
-    ["Shooting", shoot],
-    [
-      "Crossing",
-      device === "touch"
-        ? "From the wing, tap Through twice to loft it into the box."
-        : `From the wing, ${say("loft")} to put it in the box.`,
-    ],
-    [
-      "Defending",
-      `Stay between him and your goal. ${say("pass")} to press, ${say("shoot")} to tackle, ${say("switch")} to change player.`,
-    ],
-    ["Free kicks", `${shoot} Go over or round the wall.`],
-    ["Penalties", `${aim} at a corner. ${shoot}`],
-  ] as const;
   return {
     name: "training",
     title: "Training",
@@ -244,7 +206,7 @@ const training: Screen = (m) => {
       h(
         "nav",
         "tiles",
-        ...drills.map(([name, how], i) =>
+        ...drills(m.input.device, m.settings).map(([name, how], i) =>
           tile(
             `drill:${i + 1}`,
             () => m.play(choiceOf(m, { pads: "home,none", drill: i + 1 })),
