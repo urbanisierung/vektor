@@ -180,6 +180,10 @@ function hideMenu(): void {
   document.head.append(style);
 }
 
+/** Seconds between two frames. The first frame can carry a time from before the loop was started: never below 0. */
+export const frameTime = (now: number, last: number): number =>
+  Math.min(Math.max(now - last, 0) / 1000, MAX_FRAME);
+
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
@@ -256,8 +260,7 @@ async function start(setup: GameSetup): Promise<void> {
     if (phone && beat < FAST_BEAT && now - last < PHONE_FRAME)
       return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
-    // The first frame's time may lie before `last`.
-    const dt = Math.max(0, Math.min((now - last) / 1000, MAX_FRAME));
+    const dt = frameTime(now, last);
     last = now;
     const halted = session.paused || session.hold;
     if (sim.status & Status.online || !halted || tour || online?.joining)
