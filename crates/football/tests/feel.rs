@@ -302,6 +302,10 @@ fn tricks_move_the_ball_their_way() {
 fn meetings_are_true_to_five_centimetres() {
     let setup = World::level();
     let (mut kicks, mut touches, mut far_off, mut misses) = (0, 0, 0, 0);
+    // For how many ticks each one has seen the next contact coming; per kind: contacts, and those that came too suddenly.
+    let mut seen = [0_u16; PLAYERS];
+    let mut leads = [[0_u32; 2]; 32];
+    let mut jumps = 0;
     for seed in 1..=3 {
         let mut w = World::new(seed, 3);
         w.join(&setup, 0);
@@ -311,7 +315,15 @@ fn meetings_are_true_to_five_centimetres() {
             if before.phase != Phase::Play {
                 continue;
             }
-            for (i, p) in before.players.iter().enumerate() {
+            for (i, (p, q)) in before.players.iter().zip(&w.players).enumerate() {
+                seen[i] = if p.meets_in().is_some() {
+                    seen[i] + 1
+                } else {
+                    0
+                };
+                jumps += u32::from(
+                    (p.vel - q.vel).length() > 1.0 && q.act != Act::Slide && q.act != Act::Dive,
+                );
                 let hands = matches!(p.act, Act::Dive | Act::Catch | Act::ThrowIn | Act::Throw);
                 // The contact happens in this step, and the picture showed `before`.
                 if p.meet.part == Part::None || p.since != p.meet.tick || hands {
@@ -325,6 +337,9 @@ fn meetings_are_true_to_five_centimetres() {
                 let off = (before.ball.pos - p.meet.at).length();
                 let far = (p.pos - p.meet.at).with_y(0.0).length();
                 touches += 1;
+                leads[p.act as usize][0] += 1;
+                leads[p.act as usize][1] += u32::from(seen[i] < 7);
+                seen[i] = 0;
                 kicks += u32::from(matches!(p.act, Act::Pass | Act::Shoot | Act::Loft));
                 assert!(
                     off < 0.05,
@@ -343,6 +358,12 @@ fn meetings_are_true_to_five_centimetres() {
     println!(
         "{touches} contacts, {kicks} kicks, {far_off} further than 95 cm, {misses} came to nothing"
     );
+    println!("{jumps} jumps of the speed");
+    for (act, [all, late]) in leads.iter().enumerate().filter(|(_, l)| l[0] > 0) {
+        println!("act {act}: {all} contacts, {late} with less than 0.12 s of warning");
+    }
+    let late: u32 = leads.iter().map(|l| l[1]).sum();
+    assert!(late * 8 < touches, "{late} of {touches} too sudden");
     assert!(touches > 700 && kicks > 100);
     assert!(far_off * 12 < touches, "{far_off} of {touches}");
 }
