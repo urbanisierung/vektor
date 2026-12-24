@@ -3,7 +3,7 @@ use crate::buildings::{ARRIVE, Building, Folk, Service};
 use crate::economy::mix;
 use crate::lots::{DEEP, PLOT, Strip, Zone, Zones};
 use crate::maths::{Rng, smooth, v2};
-use crate::needs::{View, asks, mind};
+use crate::needs::{View, asks, mind, think};
 use crate::policies::Policy;
 use crate::roads::Roads;
 
@@ -122,9 +122,18 @@ pub fn size(b: &mut Building, dense: f32) {
 }
 /// How close to the middle of things a place is, 0..1: by what the land is worth and by its road.
 pub fn dense(view: &View, roads: &Roads, b: &Building) -> f32 {
-    let avenue = roads.segments.get(b.road as usize).and_then(Option::as_ref).is_some_and(|s| s.kind == 1);
-    let more = if view.policies.has(Policy::TallHouses) { 0.2 } else { 0.0 };
-    (smooth(70.0, 190.0, view.fields.value.get(b.at)) * if avenue { 1.0 } else { 0.7 } + more).min(1.0)
+    let avenue = roads
+        .segments
+        .get(b.road as usize)
+        .and_then(Option::as_ref)
+        .is_some_and(|s| s.kind == 1);
+    let more = if view.policies.has(Policy::TallHouses) {
+        0.2
+    } else {
+        0.0
+    };
+    (smooth(70.0, 190.0, view.fields.value.get(b.at)) * if avenue { 1.0 } else { 0.7 } + more)
+        .min(1.0)
 }
 
 /// How often a year comes round for a building that is looked at three times a day.
@@ -150,9 +159,14 @@ pub fn visit(b: &mut Building, view: &View, roads: &Roads, rng: &mut Rng) -> Vis
     b.mood = (i16::from(b.mood) + (mood as i16 - i16::from(b.mood)).clamp(-2, 2)) as u8;
     let mood = f32::from(b.mood);
     let was_empty = b.people == 0;
+    let firm = mood;
     if b.homes > 0 {
+        let above = (b.zone() == Zone::Shops).then(|| think(view, b, Zone::Flats));
+        let mood = above.map_or(mood, |m| m.mood());
+        let mind = above.unwrap_or(mind);
         let at = |s: Service| view.services.at(s, b.road);
-        let mut some = |n: u16, rate: f32| ((f32::from(n) * rate * YEARLY + rng.share()) as u16).min(n);
+        let mut some =
+            |n: u16, rate: f32| ((f32::from(n) * rate * YEARLY + rng.share()) as u16).min(n);
         let [children, young, grown, old] = b.folk.ages;
         let good = at(Service::Health);
         let died = some(old, 0.075 - 0.02 * good);
@@ -160,10 +174,21 @@ pub fn visit(b: &mut Building, view: &View, roads: &Roads, rng: &mut Rng) -> Vis
         let settled = some(young, 1.0 / 12.0);
         let big = some(children, 1.0 / 18.0);
         let born = some(young, 0.075) + some(grown, 0.012);
-        let evening = if view.policies.has(Policy::EveningClasses) { 2.0 } else { 1.0 };
+        let evening = if view.policies.has(Policy::EveningClasses) {
+            2.0
+        } else {
+            1.0
+        };
         let plain = (young + grown).saturating_sub(b.folk.high);
-        let passed = some(plain, 0.11 * evening * at(Service::High)) + some(big, at(Service::School) * (0.2 + 0.7 * at(Service::High)) / YEARLY);
-        let studied = some(b.folk.high.min(young + grown) - b.folk.learned.min(young + grown), 0.09 * at(Service::University));
+        let passed = some(plain, 0.11 * evening * at(Service::High))
+            + some(
+                big,
+                at(Service::School) * (0.2 + 0.7 * at(Service::High)) / YEARLY,
+            );
+        let studied = some(
+            b.folk.high.min(young + grown) - b.folk.learned.min(young + grown),
+            0.09 * at(Service::University),
+        );
         for _ in 0..died {
             b.folk.less(3);
         }
@@ -179,14 +204,24 @@ pub fn visit(b: &mut Building, view: &View, roads: &Roads, rng: &mut Rng) -> Vis
         b.folk.learned = (b.folk.learned + studied).min(b.folk.high);
         (out.died, out.born) = (died, born);
 
-        let wish = view.economy.wish[b.zone.max(1) as usize];
+        let wish = view.economy.pull;
         let room = b.room().saturating_sub(b.folk.count());
-        if room > 0 && mood > 36.0 && wish > 0.0 && rng.share() < (0.25 + wish) * (mood - 28.0) / 60.0 {
+        if room > 0
+            && mood > 36.0
+            && wish > 0.0
+            && rng.share() < (0.25 + wish) * (mood - 28.0) / 60.0
+        {
             let n = (1 + rng.below(3 + b.homes as usize / 12) as u16).min(room);
             let level = f32::from(b.level);
             for _ in 0..n {
                 let mut left = rng.share();
-                let age = ARRIVE.iter().position(|share| { left -= share; left < 0.0 }).unwrap_or(2);
+                let age = ARRIVE
+                    .iter()
+                    .position(|share| {
+                        left -= share;
+                        left < 0.0
+                    })
+                    .unwrap_or(2);
                 b.folk.ages[age] += 1;
                 if age > 0 && rng.share() < 0.26 + 0.09 * level {
                     b.folk.high += 1;
@@ -198,7 +233,19 @@ pub fn visit(b: &mut Building, view: &View, roads: &Roads, rng: &mut Rng) -> Vis
             let n = (1 + rng.below(2 + b.homes as usize / 12) as u16).min(b.folk.count());
             for _ in 0..n {
                 let mut k = rng.below(b.folk.count() as usize) as u16;
-                let age = b.folk.ages.iter().position(|&a| if k < a { true } else { k -= a; false }).unwrap_or(2);
+                let age = b
+                    .folk
+                    .ages
+                    .iter()
+                    .position(|&a| {
+                        if k < a {
+                            true
+                        } else {
+                            k -= a;
+                            false
+                        }
+                    })
+                    .unwrap_or(2);
                 b.folk.less(age);
             }
             (out.left, out.why) = (n, mind.worst() as u8);
@@ -206,8 +253,16 @@ pub fn visit(b: &mut Building, view: &View, roads: &Roads, rng: &mut Rng) -> Vis
         b.people = b.folk.count();
     }
     if b.jobs > 0 {
-        let share = if b.item == 0 && mood < 25.0 { mood / 25.0 } else { 1.0 };
-        let fill: f32 = mix(b.zone(), b.level).iter().zip(&view.economy.fill).map(|(m, f)| m * f).sum();
+        let share = if b.item == 0 && firm < 25.0 {
+            firm / 25.0
+        } else {
+            1.0
+        };
+        let fill: f32 = mix(b.zone(), b.level)
+            .iter()
+            .zip(&view.economy.fill)
+            .map(|(m, f)| m * f)
+            .sum();
         b.workers = (f32::from(b.jobs) * fill.min(1.0) * share + rng.share()) as u16;
         b.workers = b.workers.min(b.jobs);
     }
@@ -222,8 +277,15 @@ pub fn visit(b: &mut Building, view: &View, roads: &Roads, rng: &mut Rng) -> Vis
     let now = asks(b.zone(), b.level.saturating_sub(1));
     let full = b.homes == 0 || b.people * 10 >= b.room() * 7;
     let zone = b.zone as usize;
-    let up = b.level < 5 && full && mood >= better.0 && value >= better.1 && e.schooled >= better.2 && e.wish[zone] > -0.15;
-    let down = b.level > 1 && (mood < now.0 - 18.0 || value < now.1 - 22.0 || e.schooled < now.2 - 10.0);
+    let mood = firm;
+    let up = b.level < 5
+        && full
+        && mood >= better.0
+        && value >= better.1
+        && e.schooled >= better.2
+        && e.wish[zone] > -0.15;
+    let down =
+        b.level > 1 && (mood < now.0 - 18.0 || value < now.1 - 22.0 || e.schooled < now.2 - 10.0);
     if up && rng.share() < 0.02 || down && rng.share() < 0.004 {
         b.level = if up { b.level + 1 } else { b.level - 1 };
         let dense = dense(view, roads, b);

@@ -76,7 +76,9 @@ impl Policies {
     }
     fn active(&self) -> impl Iterator<Item = &'static Rules> {
         let on = self.0;
-        (0..COUNT).filter(move |i| on >> i & 1 == 1).map(|i| &POLICIES[i])
+        (0..COUNT)
+            .filter(move |i| on >> i & 1 == 1)
+            .map(|i| &POLICIES[i])
     }
     pub fn mood(&self, zone: Zone) -> f32 {
         match zone {

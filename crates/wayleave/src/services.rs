@@ -2,11 +2,13 @@
 //! little, the roads farthest from the source go without. Fire, police, health, schools and leisure have a reach over roads and
 //! places: everybody goes to the nearest, and where more come than there are places, all get less.
 //! One service is worked out per tick, each once a day; nothing is spread over days, so a saved city goes on as it was.
-use crate::buildings::{ALL_SERVICES, Building, Buildings, NETWORKS, SERVICES, Service, thing};
+use crate::buildings::{Building, Buildings, NETWORKS, SERVICES, Service, thing};
 use crate::lots::Zone;
-use crate::maths::{noise, smooth};
+use crate::maths::{noise, smooth, v2};
 use crate::policies::{Policies, Policy};
 use crate::roads::{KINDS, Roads};
+use crate::traffic::Traffic;
+use crate::transit::Transit;
 use serde::{Deserialize, Serialize};
 use std::collections::BinaryHeap;
 
@@ -31,10 +33,10 @@ pub struct Services {
     pub reach: [Vec<u8>; SERVICES],
     pub sums: [Sum; SERVICES],
     pub posts: [Vec<Post>; SERVICES],
-    /// By road: minutes to the nearest work that is free, and to shops. Rough, until `traffic` knows better.
+    /// By road: minutes to work, and to shops, school and leisure.
     pub minutes: Vec<u8>,
     pub shops: Vec<u8>,
-    /// Of the roads when the networks were last worked out.
+    /// Of the roads when the networks were last worked out; any other asks for them anew.
     pub version: u32,
     /// In the batteries, and what they hold at most.
     pub charge: f32,
@@ -129,7 +131,9 @@ impl Ways {
             if (far, start) > nodes[n as usize] {
                 continue;
             }
-            for &(id, to) in &self.arms[self.first[n as usize] as usize..self.first[n as usize + 1] as usize] {
+            for &(id, to) in
+                &self.arms[self.first[n as usize] as usize..self.first[n as usize + 1] as usize]
+            {
                 let next = (far + self.cost[id as usize], start);
                 if next < nodes[to as usize] && next.0 <= limit(start) {
                     nodes[to as usize] = next;
@@ -145,7 +149,11 @@ impl Ways {
                     return FAR;
                 }
                 let far = far + self.cost[id as usize] / 2;
-                if far > limit(start) { FAR } else { (far, start) }
+                if far > limit(start) {
+                    FAR
+                } else {
+                    (far, start)
+                }
             })
             .collect();
         for (i, &(road, _)) in starts.iter().enumerate().rev() {
@@ -163,7 +171,9 @@ impl Ways {
             let mut open = vec![n as u32];
             of[n] = n as u32;
             while let Some(m) = open.pop() {
-                for &(_, to) in &self.arms[self.first[m as usize] as usize..self.first[m as usize + 1] as usize] {
+                for &(_, to) in
+                    &self.arms[self.first[m as usize] as usize..self.first[m as usize + 1] as usize]
+                {
                     if of[to as usize] == u32::MAX {
                         of[to as usize] = n as u32;
                         open.push(to);
@@ -171,7 +181,8 @@ impl Ways {
                 }
             }
         }
-        let own = |s: &Option<crate::roads::Segment>| s.as_ref().map_or(u32::MAX, |s| of[s.a as usize]);
+        let own =
+            |s: &Option<crate::roads::Segment>| s.as_ref().map_or(u32::MAX, |s| of[s.a as usize]);
         roads.segments.iter().map(own).collect()
     }
 }
@@ -196,26 +207,36 @@ pub fn need(b: &Building, service: Service, policies: &Policies, day: &Day) -> f
     let (workers, jobs) = (f32::from(b.workers), f32::from(b.jobs));
     let ages = &b.folk.ages;
     let own = |home: f32, work: [f32; 4]| {
-        people * home + workers * match (b.item, b.zone()) {
-            (0, Zone::Shops) => work[0],
-            (0, Zone::Offices) => work[1],
-            (0, Zone::Industry) => work[2],
-            _ => work[3],
-        }
+        people * home
+            + workers
+                * match (b.item, b.zone()) {
+                    (0, Zone::Shops) => work[0],
+                    (0, Zone::Offices) => work[1],
+                    (0, Zone::Industry) => work[2],
+                    _ => work[3],
+                }
     };
     match service {
         Service::Power => {
             let hot = if day.hot { 1.25 } else { 1.0 };
             // Lamps and machines ask for a little even when nobody is there.
-            (own(1.0, [1.4, 1.0, 3.0, 0.8]) + 0.3 * homes + 0.15 * jobs) * hot * policies.factor(Policy::ThickWalls, 0.88)
+            (own(1.0, [1.4, 1.0, 3.0, 0.8]) + 0.3 * homes + 0.15 * jobs)
+                * hot
+                * policies.factor(Policy::ThickWalls, 0.88)
         }
         Service::Water => {
             let hot = if day.hot { 1.35 } else { 1.0 };
-            (own(1.0, [0.5, 0.4, 1.3, 0.5]) + 0.3 * homes + 0.1 * jobs) * hot * policies.factor(Policy::WaterMeters, 0.82)
+            (own(1.0, [0.5, 0.4, 1.3, 0.5]) + 0.3 * homes + 0.1 * jobs)
+                * hot
+                * policies.factor(Policy::WaterMeters, 0.82)
         }
         Service::Sewage => own(1.0, [0.5, 0.4, 1.2, 0.5]),
-        Service::Waste => own(1.0, [1.0, 0.4, 1.0, 0.4]) * policies.factor(Policy::SortedWaste, 0.7),
-        Service::Heat => own(1.0, [0.3, 0.3, 0.2, 0.3]) * day.snow * policies.factor(Policy::ThickWalls, 0.75),
+        Service::Waste => {
+            own(1.0, [1.0, 0.4, 1.0, 0.4]) * policies.factor(Policy::SortedWaste, 0.7)
+        }
+        Service::Heat => {
+            own(1.0, [0.3, 0.3, 0.2, 0.3]) * day.snow * policies.factor(Policy::ThickWalls, 0.75)
+        }
         Service::Fire => people + 0.5 * jobs,
         Service::Police => people + 0.4 * workers,
         Service::Health => people + 1.5 * f32::from(ages[3]),
@@ -235,7 +256,16 @@ impl Services {
 
     /// Works out one service anew. `budgets`: factors by service, then of the roads.
     #[allow(clippy::too_many_arguments)]
-    pub fn count(&mut self, service: Service, b: &Buildings, roads: &Roads, policies: &Policies, budgets: &[f32], day: &Day, whole: bool) {
+    pub fn count(
+        &mut self,
+        service: Service,
+        b: &Buildings,
+        roads: &Roads,
+        policies: &Policies,
+        budgets: &[f32],
+        day: &Day,
+        whole: bool,
+    ) {
         // Buses and trams are `transit.rs`'s.
         if service == Service::Transit {
             return;
@@ -252,16 +282,20 @@ impl Services {
                 continue;
             };
             *road += need(b, service, policies, day);
-            let Some(item) = b.thing().filter(|i| i.service == Some(service) && b.works()) else {
+            let Some(item) = b
+                .thing()
+                .filter(|i| i.service == Some(service) && b.works())
+            else {
                 continue;
             };
             let mut amount = item.gives;
             if service == Service::Power {
-                amount *= day.power * match b.item - 1 {
-                    thing::TURBINE => day.blows() * (0.85 + b.y / 160.0).min(1.5),
-                    thing::SOLAR => day.shines(),
-                    _ => 1.0,
-                };
+                amount *= day.power
+                    * match b.item - 1 {
+                        thing::TURBINE => day.blows() * (0.85 + b.y / 160.0).min(1.5),
+                        thing::SOLAR => day.shines(),
+                        _ => 1.0,
+                    };
                 if matches!(b.item - 1, thing::TURBINE | thing::SOLAR) {
                     clean += amount;
                 }
@@ -276,15 +310,26 @@ impl Services {
             } else {
                 (amount * budget, item.reach * (0.7 + 0.3 * budget))
             };
-            self.posts[k].push(Post { building: id, used: 0.0, gives: amount });
+            self.posts[k].push(Post {
+                building: id,
+                used: 0.0,
+                gives: amount,
+            });
             starts.push((b.road, reach));
             gives.push(amount);
         }
         let need: f32 = asked.iter().sum();
-        let mut sum = Sum { need, made: gives.iter().sum(), got: 0.0 };
+        let mut sum = Sum {
+            need,
+            made: gives.iter().sum(),
+            got: 0.0,
+        };
         let near = ways.spread(roads, &starts);
         // Several on one road are as one.
-        let first: Vec<usize> = starts.iter().map(|s| near[s.0 as usize].1 as usize).collect();
+        let first: Vec<usize> = starts
+            .iter()
+            .map(|s| near[s.0 as usize].1 as usize)
+            .collect();
         let mut pool = vec![0.0; gives.len()];
         first.iter().zip(&gives).for_each(|(&f, g)| pool[f] += g);
         let reach = &mut self.reach[k];
@@ -336,7 +381,9 @@ impl Services {
                 }
             }
             let share = need.min(sum.made) / sum.made.max(1.0);
-            self.posts[k].iter_mut().for_each(|p| p.used = p.gives * share);
+            self.posts[k]
+                .iter_mut()
+                .for_each(|p| p.used = p.gives * share);
         } else {
             let mut used = vec![0.0; gives.len()];
             for (n, asks) in near.iter().zip(&asked).filter(|(n, _)| n.1 != u32::MAX) {
@@ -357,30 +404,54 @@ impl Services {
         }
         self.sums[k] = sum;
     }
-    /// Those that must be right at once when roads or stations change.
-    pub fn networks(&mut self, b: &Buildings, roads: &Roads, policies: &Policies, budgets: &[f32], day: &Day) {
-        self.version = roads.version;
-        for service in ALL_SERVICES.into_iter().take(NETWORKS) {
-            self.count(service, b, roads, policies, budgets, day, false);
+    /// Ways to work and to the rest, as people there travel; where nobody lives yet, a middling guess.
+    pub fn ways(&mut self, roads: &Roads, traffic: &Traffic) {
+        let minutes = |v: f32| (v / 60.0).min(250.0) as u8;
+        self.minutes.clear();
+        self.shops.clear();
+        for id in 0..roads.segments.len() as u32 {
+            let [work, rest] = traffic.reach(roads, id).unwrap_or([660.0, 540.0]);
+            self.minutes.push(minutes(work));
+            self.shops.push(minutes(rest));
         }
     }
-    pub fn ways(&mut self, b: &Buildings, roads: &Roads, snow: f32, fill: f32) {
-        let ways = Ways::new(roads, snow, 1.0);
-        let to = |work: &dyn Fn(&Building) -> bool| -> Vec<u8> {
-            let mut seen = vec![false; roads.segments.len()];
-            let mut starts = Vec::new();
-            for (_, b) in b.each().filter(|(_, b)| b.works() && work(b)) {
-                if seen.get(b.road as usize) == Some(&false) {
-                    seen[b.road as usize] = true;
-                    starts.push((b.road, 0.0));
+    /// Stops within a walk, better the more often something comes.
+    pub fn stops(&mut self, roads: &Roads, transit: &Transit, people: f32) {
+        const WALK: f32 = 320.0;
+        let reach = &mut self.reach[Service::Transit as usize];
+        reach.clear();
+        reach.resize(roads.segments.len(), 0);
+        for line in transit
+            .lines
+            .iter()
+            .flatten()
+            .filter(|l| !l.path.is_empty())
+        {
+            let good = (1.25 - line.headway() / 1500.0).clamp(0.3, 1.0)
+                * (1.6 - 0.6 * line.full).clamp(0.4, 1.0);
+            for &stop in &line.stops {
+                let far = v2(WALK, WALK);
+                for (id, s) in roads.near(stop - far, stop + far) {
+                    let away = (s.curve[1] - stop)
+                        .length()
+                        .min((s.curve[0] - stop).length())
+                        .min((s.curve[2] - stop).length());
+                    let v = (255.0 * good * (1.0 - 0.4 * smooth(120.0, WALK, away))) as u8;
+                    if away < WALK {
+                        reach[id as usize] = reach[id as usize].max(v);
+                    }
                 }
             }
-            let near = ways.spread(roads, &starts);
-            // Two minutes to the door, then eight metres a second.
-            near.iter().map(|n| if n.1 == u32::MAX { 255 } else { (2.0 + n.0 as f32 / 100.0 / 480.0).min(254.0) as u8 }).collect()
+        }
+        let had = roads
+            .each()
+            .map(|(id, _)| f32::from(reach[id as usize]))
+            .sum::<f32>()
+            / (255.0 * roads.each().count().max(1) as f32);
+        self.sums[Service::Transit as usize] = Sum {
+            need: people,
+            made: people * had,
+            got: people * had,
         };
-        // Those who come late to the labour market go farther.
-        self.minutes = to(&|b| b.jobs > 0 && (fill < 0.98 || b.jobs > 12));
-        self.shops = to(&|b| b.zone() == Zone::Shops && b.workers > 0);
     }
 }

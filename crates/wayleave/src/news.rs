@@ -88,17 +88,31 @@ pub struct News {
 }
 impl Default for News {
     fn default() -> Self {
-        Self { items: Vec::new(), count: 0, told: vec![0; CODES], milestone: 0, levels: [1; 6] }
+        Self {
+            items: Vec::new(),
+            count: 0,
+            told: vec![0; CODES],
+            milestone: 0,
+            levels: [1; 6],
+        }
     }
 }
-const STEPS: [u32; 13] = [10, 100, 500, 1000, 2500, 5000, 10_000, 20_000, 35_000, 60_000, 100_000, 150_000, 250_000];
+const STEPS: [u32; 13] = [
+    10, 100, 500, 1000, 2500, 5000, 10_000, 20_000, 35_000, 60_000, 100_000, 150_000, 250_000,
+];
 
 impl News {
     pub fn say(&mut self, code: Code, tick: u32, at: Option<V2>, n: f32, about: u32) {
         if self.items.len() == KEPT {
             self.items.remove(0);
         }
-        self.items.push(Item { code: code as u8, about: about as u8, tick, at, n });
+        self.items.push(Item {
+            code: code as u8,
+            about: about as u8,
+            tick,
+            at,
+            n,
+        });
         self.count += 1;
         self.told[code as usize] = tick / DAY + 1;
     }
@@ -110,8 +124,18 @@ impl News {
         }
     }
 
-    pub fn day(&mut self, tick: u32, b: &Buildings, e: &Economy, services: &Services, fields: &Fields) {
-        while STEPS.get(self.milestone as usize).is_some_and(|&s| e.people >= s) {
+    pub fn day(
+        &mut self,
+        tick: u32,
+        b: &Buildings,
+        e: &Economy,
+        services: &Services,
+        fields: &Fields,
+    ) {
+        while STEPS
+            .get(self.milestone as usize)
+            .is_some_and(|&s| e.people >= s)
+        {
             let n = STEPS[self.milestone as usize];
             self.milestone += 1;
             self.say(Code::Milestone, tick, None, n as f32, 0);
@@ -138,7 +162,11 @@ impl News {
                     }
                 }
             }
-            for (field, worst, limit) in [(&fields.smoke, &mut smoke, 110.0), (&fields.noise, &mut noise, 130.0), (&fields.crime, &mut crime, 100.0)] {
+            for (field, worst, limit) in [
+                (&fields.smoke, &mut smoke, 110.0),
+                (&fields.noise, &mut noise, 130.0),
+                (&fields.crime, &mut crime, 100.0),
+            ] {
                 let v = field.get(b.at);
                 if v > limit {
                     worst.0 += u32::from(b.people);
@@ -161,47 +189,106 @@ impl News {
         ] {
             let (n, _, at) = lack[service as usize];
             if some(n, share) && expected(service, people) > 0.4 {
-                self.again(code, if share < 0.1 { 12 } else { 90 }, tick, at, n as f32, 0);
+                self.again(
+                    code,
+                    if share < 0.1 { 12 } else { 90 },
+                    tick,
+                    at,
+                    n as f32,
+                    0,
+                );
             }
         }
         if e.cold > 20 && services.sums[Service::Heat as usize].need > 1.0 {
-            self.again(Code::Cold, 12, tick, lack[Service::Heat as usize].2, e.cold as f32, 0);
+            self.again(
+                Code::Cold,
+                12,
+                tick,
+                lack[Service::Heat as usize].2,
+                e.cold as f32,
+                0,
+            );
         }
-        for (code, (n, _, at)) in [(Code::Smoke, smoke), (Code::Noise, noise), (Code::Crime, crime)] {
+        for (code, (n, _, at)) in [
+            (Code::Smoke, smoke),
+            (Code::Noise, noise),
+            (Code::Crime, crime),
+        ] {
             if some(n, 0.08) {
                 self.again(code, 80, tick, at, n as f32, 0);
             }
         }
-        for (service, full) in [(Service::School, Code::SchoolFull), (Service::High, Code::HighFull)] {
+        for (service, full) in [
+            (Service::School, Code::SchoolFull),
+            (Service::High, Code::HighFull),
+        ] {
             let sum = services.sums[service as usize];
-            let worst = services.posts[service as usize].iter().map(|p| (p.used - p.gives, p.building)).max_by(|a, b| a.0.total_cmp(&b.0));
+            let worst = services.posts[service as usize]
+                .iter()
+                .map(|p| (p.used - p.gives, p.building))
+                .max_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((over, id)) = worst.filter(|w| w.0 > 25.0) {
-                let at = b.list.get(id as usize).and_then(|b| b.as_ref()).map(|b| b.at);
+                let at = b
+                    .list
+                    .get(id as usize)
+                    .and_then(|b| b.as_ref())
+                    .map(|b| b.at);
                 self.again(full, 60, tick, at, over, 0);
-            } else if service == Service::School && expected(service, people) > 0.4 && sum.got < 0.5 * sum.need {
-                self.again(Code::NoSchool, 60, tick, lack[service as usize].2, sum.need - sum.got, 0);
+            } else if service == Service::School
+                && expected(service, people) > 0.4
+                && sum.got < 0.5 * sum.need
+            {
+                self.again(
+                    Code::NoSchool,
+                    60,
+                    tick,
+                    lack[service as usize].2,
+                    sum.need - sum.got,
+                    0,
+                );
             }
         }
         let able: u32 = e.hands.iter().sum();
         if people > 200 && e.idle > 0.12 {
             self.again(Code::Idle, 60, tick, None, e.idle * able as f32, 0);
         }
-        if let Some(k) = (0..3).filter(|&k| e.asked[k] > 60).min_by(|&a, &b| e.fill[a].total_cmp(&e.fill[b]))
+        if let Some(k) = (0..3)
+            .filter(|&k| e.asked[k] > 60)
+            .min_by(|&a, &b| e.fill[a].total_cmp(&e.fill[b]))
             && e.fill[k] < 0.7
         {
-            self.again(Code::Hands, 60, tick, None, e.asked[k] as f32 * (1.0 - e.fill[k]), k as u32);
+            self.again(
+                Code::Hands,
+                60,
+                tick,
+                None,
+                e.asked[k] as f32 * (1.0 - e.fill[k]),
+                k as u32,
+            );
         }
         if e.trade < 0.8 {
             self.again(Code::Trade, 90, tick, None, 100.0 * (1.0 - e.trade), 0);
         }
         if e.tax.iter().any(|&t| t > 14.0) && e.happy < 45.0 {
-            self.again(Code::TaxHigh, 120, tick, None, e.tax.iter().fold(0.0, |a, &b| a.max(b)), 0);
+            self.again(
+                Code::TaxHigh,
+                120,
+                tick,
+                None,
+                e.tax.iter().fold(0.0, |a, &b| a.max(b)),
+                0,
+            );
         }
     }
 
     /// On the last day of a month, before the economy begins to count anew.
     pub fn month(&mut self, tick: u32, e: &Economy) {
-        let (why, left) = e.left.iter().enumerate().max_by_key(|l| (l.1, core::cmp::Reverse(l.0))).map_or((0, 0), |(i, &n)| (i, n));
+        let (why, left) = e
+            .left
+            .iter()
+            .enumerate()
+            .max_by_key(|l| (l.1, core::cmp::Reverse(l.0)))
+            .map_or((0, 0), |(i, &n)| (i, n));
         let gone: u32 = e.left.iter().sum();
         if left > 0 && gone > e.people / 60 + 4 {
             self.again(Code::Left, 30, tick, None, gone as f32, why as u32);
@@ -213,7 +300,9 @@ impl News {
         } else if e.money > 250_000.0 && e.money > 40.0 * e.expenses {
             self.again(Code::Rich, 720, tick, None, e.money, 0);
         }
-        let most = (1..6).max_by(|&a, &b| e.wish[a].total_cmp(&e.wish[b])).unwrap_or(1);
+        let most = (1..6)
+            .max_by(|&a, &b| e.wish[a].total_cmp(&e.wish[b]))
+            .unwrap_or(1);
         if e.wish[most] > 0.5 && tick > 2 * MONTH {
             let code = match Zone::from(most as u8) {
                 Zone::Houses | Zone::Flats => Code::NeedHomes,

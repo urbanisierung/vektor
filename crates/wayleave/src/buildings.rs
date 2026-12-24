@@ -173,7 +173,11 @@ impl Folk {
         let part = |share: f32| (f32::from(n) * share) as u16;
         let ages = [part(0.23), part(0.19), 0, part(0.14)];
         let ages = [ages[0], ages[1], n - ages[0] - ages[1] - ages[3], ages[3]];
-        let mut folk = Self { ages, high: 0, learned: 0 };
+        let mut folk = Self {
+            ages,
+            high: 0,
+            learned: 0,
+        };
         let grown = f32::from(folk.grown());
         folk.high = (grown * (0.3 + 0.08 * f32::from(level))) as u16;
         folk.learned = (grown * 0.03 * f32::from(level)) as u16;
@@ -185,8 +189,10 @@ impl Folk {
         self.ages[age] -= 1;
         if age > 0 {
             // Schooling is spread evenly among the grown.
-            self.high = (u32::from(self.high) * u32::from(grown - 1)).div_ceil(u32::from(grown)) as u16;
-            self.learned = (u32::from(self.learned) * u32::from(grown - 1)).div_ceil(u32::from(grown)) as u16;
+            self.high =
+                (u32::from(self.high) * u32::from(grown - 1)).div_ceil(u32::from(grown)) as u16;
+            self.learned =
+                (u32::from(self.learned) * u32::from(grown - 1)).div_ceil(u32::from(grown)) as u16;
         }
         self.high = self.high.min(self.grown());
         self.learned = self.learned.min(self.high);

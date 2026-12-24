@@ -69,7 +69,15 @@ impl Trouble {
     pub fn day(&mut self, t: Town) -> Outcome {
         let today = t.tick / crate::DAY;
         let mut out = Outcome::default();
-        self.fires(&t.services.reach[Service::Fire as usize], t.policies, t.buildings, t.news, t.rng, t.tick, &mut out);
+        self.fires(
+            &t.services.reach[Service::Fire as usize],
+            t.policies,
+            t.buildings,
+            t.news,
+            t.rng,
+            t.tick,
+            &mut out,
+        );
         self.cuts.retain(|c| c.until > today);
         if self.level > 0.0 && today >= self.flood_until {
             self.level = 0.0;
@@ -80,8 +88,13 @@ impl Trouble {
                 let id = t.rng.below(t.roads.segments.len().max(1));
                 if let Some(Some(s)) = t.roads.segments.get(id) {
                     let (radius, days) = if t.warned { (160.0, 2) } else { (320.0, 4) };
-                    self.cuts.push(Cut { at: s.curve[1], radius, until: today + days });
-                    t.news.say(Code::Storm, t.tick, Some(s.curve[1]), days as f32, 0);
+                    self.cuts.push(Cut {
+                        at: s.curve[1],
+                        radius,
+                        until: today + days,
+                    });
+                    t.news
+                        .say(Code::Storm, t.tick, Some(s.curve[1]), days as f32, 0);
                 }
             }
             if (5..8).contains(&month) && self.hot_until < today && t.rng.below(150) == 0 {
@@ -93,12 +106,28 @@ impl Trouble {
                 self.flood_until = today + 9;
             }
         }
-        self.flood(self.level.max(t.water), t.land, t.buildings, t.news, t.tick, t.money);
+        self.flood(
+            self.level.max(t.water),
+            t.land,
+            t.buildings,
+            t.news,
+            t.tick,
+            t.money,
+        );
         out
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn fires(&self, reach: &[u8], policies: &Policies, buildings: &mut Buildings, news: &mut News, rng: &mut Rng, tick: u32, out: &mut Outcome) {
+    fn fires(
+        &self,
+        reach: &[u8],
+        policies: &Policies,
+        buildings: &mut Buildings,
+        news: &mut News,
+        rng: &mut Rng,
+        tick: u32,
+        out: &mut Outcome,
+    ) {
         let help = |road: u32| f32::from(reach.get(road as usize).copied().unwrap_or(0)) / 255.0;
         let mut spreads = Vec::new();
         for (id, slot) in buildings.list.iter_mut().enumerate() {
@@ -155,7 +184,15 @@ impl Trouble {
         }
     }
 
-    fn flood(&mut self, level: f32, land: &Land, buildings: &Buildings, news: &mut News, tick: u32, money: &mut f32) {
+    fn flood(
+        &mut self,
+        level: f32,
+        land: &Land,
+        buildings: &Buildings,
+        news: &mut News,
+        tick: u32,
+        money: &mut f32,
+    ) {
         if level <= 0.0 {
             if !self.wet.is_empty() {
                 self.wet = Vec::new();

@@ -1,7 +1,7 @@
 //! Tools to put a town there before the player comes. They grow it by the rules of the game, only faster and for nothing.
 use crate::lots::Zone;
 use crate::maths::{V2, cos, noise, sin, v2};
-use crate::{City, Command, PLAY, economy, growth};
+use crate::{City, Command, PLAY, growth};
 use core::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -60,6 +60,8 @@ pub fn grow(city: &mut City, people: u32, full: f32) {
         };
         idle = 0;
         b.built = 1.0;
+        b.level = 1 + (b.seed % 3) as u8;
+        growth::size(&mut b, 0.3);
         b.people = (f32::from(b.homes * 3) * full) as u16;
         have += u32::from(b.people);
         city.raise(b);
@@ -70,7 +72,7 @@ pub fn grow(city: &mut City, people: u32, full: f32) {
         .iter_mut()
         .flatten()
         .for_each(|b| b.built = 1.0);
-    economy::Economy::day(&mut city.state.economy, &city.state.buildings);
+    city.tally();
 }
 
 /// Streets around `at`, turned by `turn` radians: `blocks` to both sides, each `size` metres. Every third one along is an avenue. What the

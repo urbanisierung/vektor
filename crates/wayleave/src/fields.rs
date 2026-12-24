@@ -18,9 +18,66 @@ pub fn cell(p: V2) -> usize {
     let at = |v: f32| (((v + PLAY) / SIZE).max(0.0) as usize).min(SIDE - 1);
     at(p.z) * SIDE + at(p.x)
 }
-/// In steps of 1/256.
+/// In steps of 1/16.
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(into = "Vec<u8>", try_from = "Vec<u8>")]
 pub struct Field(pub Vec<u16>);
+const STEPS: f32 = 16.0;
+/// Saved as what changes from square to square: one byte, mostly, and two for a run of squares that are alike.
+impl From<Field> for Vec<u8> {
+    fn from(field: Field) -> Self {
+        let mut out = Self::new();
+        let mut last = 0;
+        let mut i = 0;
+        while i < field.0.len() {
+            let alike = field.0[i..]
+                .iter()
+                .take(255)
+                .take_while(|v| **v == last)
+                .count();
+            if alike > 0 {
+                out.extend([0, alike as u8]);
+                i += alike;
+                continue;
+            }
+            let now = field.0[i];
+            match i32::from(now) - i32::from(last) {
+                d @ -63..=63 => out.push((d + 128) as u8),
+                _ => out.extend([1, now as u8, (now >> 8) as u8]),
+            }
+            last = now;
+            i += 1;
+        }
+        out
+    }
+}
+impl TryFrom<Vec<u8>> for Field {
+    type Error = &'static str;
+    fn try_from(bytes: Vec<u8>) -> Result<Self, Self::Error> {
+        const WRONG: &str = "no field";
+        let mut out = Vec::with_capacity(CELLS);
+        let mut last = 0_u16;
+        let mut bytes = bytes.into_iter();
+        while let Some(b) = bytes.next() {
+            let mut next = || bytes.next().ok_or(WRONG);
+            match b {
+                0 => {
+                    let n = usize::from(next()?);
+                    out.resize(out.len() + n, last);
+                    continue;
+                }
+                1 => last = u16::from_le_bytes([next()?, next()?]),
+                d => last = last.wrapping_add_signed(i16::from(d) - 128),
+            }
+            out.push(last);
+        }
+        if out.len() == CELLS {
+            Ok(Self(out))
+        } else {
+            Err(WRONG)
+        }
+    }
+}
 impl Default for Field {
     fn default() -> Self {
         Self(vec![0; CELLS])
@@ -28,13 +85,13 @@ impl Default for Field {
 }
 impl Field {
     pub fn get(&self, p: V2) -> f32 {
-        f32::from(self.0[cell(p)]) / 256.0
+        f32::from(self.0[cell(p)]) / STEPS
     }
     /// Goes a part of the way to what it should be.
     fn ease(&mut self, to: impl Fn(usize) -> f32, part: f32) {
         for (i, v) in self.0.iter_mut().enumerate() {
             let now = f32::from(*v);
-            let goal = to(i).clamp(0.0, 255.9) * 256.0;
+            let goal = to(i).clamp(0.0, 255.9) * STEPS;
             let step = (goal - now) * part;
             // The last bit of the way at once, or it would never arrive.
             *v = if step.abs() < 1.0 { goal } else { now + step } as u16;
@@ -53,6 +110,9 @@ pub struct Fields {
     scene: (u32, Vec<f32>),
     #[serde(skip)]
     work: [Vec<f32>; 2],
+    /// All of the way at once: for towns that are there from the start.
+    #[serde(skip)]
+    pub rush: bool,
 }
 
 /// Blurs along both axes. `x`, `z`: how much goes on to the next square, each forwards and backwards. The sum stays.
@@ -75,12 +135,17 @@ fn blur(v: &mut [f32], x: [f32; 2], z: [f32; 2]) {
     for j in 1..SIDE {
         let (before, now) = v.split_at_mut(j * SIDE);
         let above = &before[(j - 1) * SIDE..];
-        now[..SIDE].iter_mut().zip(above).for_each(|(v, a)| *v += z[0] * a);
+        now[..SIDE]
+            .iter_mut()
+            .zip(above)
+            .for_each(|(v, a)| *v += z[0] * a);
     }
     for j in (0..SIDE - 1).rev() {
         let (now, after) = v.split_at_mut((j + 1) * SIDE);
         let row = &mut now[j * SIDE..];
-        row.iter_mut().zip(&after[..SIDE]).for_each(|(v, b)| *v += z[1] * b);
+        row.iter_mut()
+            .zip(&after[..SIDE])
+            .for_each(|(v, b)| *v += z[1] * b);
     }
     v.iter_mut().for_each(|v| *v *= k);
 }
@@ -122,16 +187,34 @@ impl Fields {
         let filters = policies.factor(Policy::SmokeFilters, 0.45);
         for (_, b) in b.each().filter(|(_, b)| b.built >= 1.0) {
             let own = match b.thing() {
-                Some(item) => item.smoke * if item.jobs > 0 { 0.4 + 0.6 * f32::from(b.workers) / f32::from(b.jobs.max(1)) } else { 1.0 },
+                Some(item) => {
+                    item.smoke
+                        * if item.jobs > 0 {
+                            0.4 + 0.6 * f32::from(b.workers) / f32::from(b.jobs.max(1))
+                        } else {
+                            1.0
+                        }
+                }
                 None => {
                     smoke(b.zone(), b.level, b.people, b.workers, air.winter)
-                        * if b.zone() == Zone::Industry { filters } else { 1.0 }
+                        * if b.zone() == Zone::Industry {
+                            filters
+                        } else {
+                            1.0
+                        }
                 }
             };
-            work[cell(b.at)] += own + if b.fire > 0 && b.fire < crate::buildings::RUIN { 150.0 } else { 0.0 };
+            work[cell(b.at)] += own
+                + if b.fire > 0 && b.fire < crate::buildings::RUIN {
+                    150.0
+                } else {
+                    0.0
+                };
         }
         let cars = policies.factor(Policy::CarFreeCentre, 0.8);
-        along(roads, work, |s| 3.0 * cars * s.load.min(1.5) * KINDS[s.kind as usize].capacity / 9000.0);
+        along(roads, work, |s| {
+            3.0 * cars * s.load.min(1.5) * KINDS[s.kind as usize].capacity / 9000.0
+        });
         // With the wind it goes far, against it hardly at all. Still air keeps it where it is made.
         let way = |v: f32| {
             let far = |v: f32| (0.80 + 0.03 * v).clamp(0.55, 0.955);
@@ -139,11 +222,15 @@ impl Fields {
         };
         blur(work, way(air.wind.x), way(air.wind.z));
         let hard = sqrt(air.wind.dot(air.wind));
-        let trees = policies.factor(Policy::TreeRows, 0.88) * policies.factor(Policy::GreenRoofs, 0.93);
+        let trees =
+            policies.factor(Policy::TreeRows, 0.88) * policies.factor(Policy::GreenRoofs, 0.93);
         let k = 34.0 * air.smoke * trees * (1.5 - 0.1 * hard).clamp(0.6, 1.5);
         // Much more smoke is not much worse.
         let work = &self.work[0];
-        self.smoke.ease(|i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)), 0.12);
+        self.smoke.ease(
+            |i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)),
+            if self.rush { 1.0 } else { 0.12 },
+        );
     }
 
     pub fn noise(&mut self, b: &Buildings, roads: &Roads, policies: &Policies) {
@@ -160,12 +247,16 @@ impl Fields {
         let lorries = policies.factor(Policy::LorryBan, 0.75);
         along(roads, work, |s| {
             let kind = &KINDS[s.kind as usize];
-            lorries * (0.8 + kind.speed / 9.0 * 6.0 * s.load.min(1.2) * kind.capacity / 9000.0 + if kind.frontage { 0.0 } else { 12.0 })
+            lorries
+                * (0.8
+                    + kind.speed / 9.0 * 6.0 * s.load.min(1.2) * kind.capacity / 9000.0
+                    + if kind.frontage { 0.0 } else { 12.0 })
         });
         blur(work, [0.62; 2], [0.62; 2]);
         let k = 7.0 * policies.factor(Policy::QuietNights, 0.75);
         let work = &self.work[0];
-        self.noise.ease(|i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)), 0.5);
+        self.noise
+            .ease(|i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)), 0.5);
     }
 
     /// `idle`: share of those without work. `police`: by road, 0 to 255.
@@ -175,14 +266,26 @@ impl Fields {
         for (_, b) in b.each().filter(|(_, b)| b.built >= 1.0) {
             let watch = f32::from(police.get(b.road as usize).copied().unwrap_or(0)) / 255.0;
             let poor = 1.3 - 0.2 * f32::from(b.level);
-            let tempts = f32::from(b.people) * 0.05 * (0.5 + 6.0 * idle) + if b.zone() == Zone::Shops { 0.1 * f32::from(b.workers) } else { 0.0 };
-            let ruin = if b.fire == crate::buildings::RUIN || b.homes > 0 && b.people == 0 { 1.5 } else { 0.0 };
+            let tempts = f32::from(b.people) * 0.05 * (0.5 + 6.0 * idle)
+                + if b.zone() == Zone::Shops {
+                    0.1 * f32::from(b.workers)
+                } else {
+                    0.0
+                };
+            let ruin = if b.fire == crate::buildings::RUIN || b.homes > 0 && b.people == 0 {
+                1.5
+            } else {
+                0.0
+            };
             work[cell(b.at)] += (tempts * poor + ruin) * (1.0 - 0.85 * watch);
         }
         blur(work, [0.75; 2], [0.75; 2]);
         let k = 22.0 * policies.factor(Policy::StreetWatch, 0.75);
         let work = &self.work[0];
-        self.crime.ease(|i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)), 0.1);
+        self.crime.ease(
+            |i| 255.0 * (1.0 - 60.0 / (60.0 + work[i] * k)),
+            if self.rush { 1.0 } else { 0.1 },
+        );
     }
 
     pub fn value(&mut self, b: &Buildings, land: &Land, policies: &Policies) {
@@ -211,14 +314,20 @@ impl Fields {
         blur(lift, [0.78; 2], [0.78; 2]);
         let (heart, lift, scene) = (&self.work[0], &self.work[1], &self.scene.1);
         let (smoke, noise, crime) = (&self.smoke.0, &self.noise.0, &self.crime.0);
-        let more = if policies.has(Policy::TreeRows) { 6.0 } else { 0.0 };
+        let more = if policies.has(Policy::TreeRows) {
+            6.0
+        } else {
+            0.0
+        };
         let worth = |i: usize| {
             let centre = 120.0 * (1.0 - 1.0 / (1.0 + heart[i] * 1.1));
             let near = (lift[i] * 26.0).clamp(-60.0, 65.0);
-            let bad = 0.32 * f32::from(smoke[i]) + 0.22 * f32::from(noise[i]) + 0.25 * f32::from(crime[i]);
-            42.0 + more + scene[i] + centre + near - bad / 256.0
+            let bad = 0.32 * f32::from(smoke[i])
+                + 0.22 * f32::from(noise[i])
+                + 0.25 * f32::from(crime[i]);
+            42.0 + more + scene[i] + centre + near - bad / STEPS
         };
-        self.value.ease(worth, 0.08);
+        self.value.ease(worth, if self.rush { 1.0 } else { 0.08 });
     }
 
     /// Water nearby and a view over the land, 0 to 50.
@@ -253,6 +362,18 @@ impl Fields {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_comes_back_from_its_bytes() {
+        let mut field = Field::default();
+        for (i, v) in field.0.iter_mut().enumerate().skip(700) {
+            *v = (i / 3 % 900) as u16 * u16::from(i % 5000 > 900);
+        }
+        let bytes = Vec::<u8>::from(field.clone());
+        assert!(bytes.len() < CELLS, "{}", bytes.len());
+        assert_eq!(Field::try_from(bytes).unwrap().0, field.0);
+        assert!(Field::try_from(vec![0]).is_err());
+    }
 
     #[test]
     fn a_blur_keeps_the_sum_and_leans_with_the_wind() {

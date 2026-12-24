@@ -19,7 +19,11 @@ pub struct Loan {
     pub interest: f32,
 }
 /// Size, months, interest a year.
-pub const LOANS: [(f32, f32, f32); 3] = [(20_000.0, 60.0, 0.05), (60_000.0, 90.0, 0.06), (180_000.0, 120.0, 0.075)];
+pub const LOANS: [(f32, f32, f32); 3] = [
+    (20_000.0, 60.0, 0.05),
+    (60_000.0, 90.0, 0.06),
+    (180_000.0, 120.0, 0.075),
+];
 /// At the same time.
 pub const MOST_LOANS: usize = 6;
 impl Loan {
@@ -29,7 +33,11 @@ impl Loan {
         for _ in 0..months as u32 {
             grown *= 1.0 + interest;
         }
-        Self { left: size, rate: size * interest * grown / (grown - 1.0), interest }
+        Self {
+            left: size,
+            rate: size * interest * grown / (grown - 1.0),
+            interest,
+        }
     }
 }
 /// Where last month's coins came from and went, for the page: add at the end.
@@ -55,6 +63,8 @@ pub struct Economy {
     pub jobs: u32,
     /// By `Zone`, -1..1: whether more of it is wanted.
     pub wish: [f32; 6],
+    /// Whether people want to come, room or not: the wish for homes without what stands empty.
+    pub pull: f32,
     /// The three largest parts of each wish: `Reason`, share.
     pub why: [[(u8, f32); 3]; 6],
     /// Percent by `Zone`.
@@ -98,7 +108,7 @@ pub struct Economy {
     pub came: u32,
     pub born: u32,
     pub died: u32,
-    pub left: [u32; REASONS],
+    pub left: Vec<u32>,
     /// Months in a row without money, and months that the ministry still runs the books.
     pub red: u8,
     pub ministry: u8,
@@ -112,6 +122,7 @@ impl Default for Economy {
             people: 0,
             jobs: 0,
             wish: [0.0, 1.0, 0.0, 0.2, 0.0, 0.6],
+            pull: 1.0,
             why: [[(0, 0.0); 3]; 6],
             tax: [0.0, 9.0, 9.0, 9.0, 9.0, 9.0],
             budget: [1.0; BUDGETS],
@@ -141,13 +152,15 @@ impl Default for Economy {
             came: 0,
             born: 0,
             died: 0,
-            left: [0; REASONS],
+            left: vec![0; REASONS],
             red: 0,
             ministry: 0,
         }
     }
 }
 
+/// Jobs beyond the map that people drive to.
+const OUTSIDE: f32 = 130.0;
 /// Shares of the jobs that need nothing, high school, university.
 pub fn mix(zone: Zone, level: u8) -> [f32; 3] {
     let l = f32::from(level.clamp(1, 5)) - 1.0;
@@ -160,37 +173,53 @@ pub fn mix(zone: Zone, level: u8) -> [f32; 3] {
     };
     [1.0 - high - learned, high, learned]
 }
-/// Coins a month for each point of tax, by who pays: people by schooling, workers by zone and level.
+/// Coins a month for each point of tax, by zone and level.
 fn pays(b: &Building) -> f32 {
     let l = f32::from(b.level) - 1.0;
     let people = f32::from(b.people);
     let work = f32::from(b.workers);
     match b.zone() {
-        Zone::Houses => people * (0.115 + 0.022 * l),
-        Zone::Flats => people * (0.10 + 0.02 * l),
-        Zone::Shops => work * (0.17 + 0.03 * l),
-        Zone::Offices => work * (0.19 + 0.045 * l),
-        Zone::Industry => work * (0.18 + 0.03 * l),
+        Zone::Houses => people * (0.155 + 0.03 * l),
+        Zone::Flats => people * (0.135 + 0.026 * l),
+        Zone::Shops => work * (0.21 + 0.035 * l),
+        Zone::Offices => work * (0.22 + 0.05 * l),
+        Zone::Industry => work * (0.21 + 0.035 * l),
         Zone::None => 0.0,
     }
 }
 /// Goods that can leave the city in a month, in workers who make them.
 fn ways_out(buildings: &Buildings) -> f32 {
     let all = buildings.each().filter(|(_, b)| b.works());
-    2500.0 + all.map(|(_, b)| match b.item.wrapping_sub(1) {
-        thing::RAILWAY => 6000.0,
-        thing::HARBOUR => 9000.0,
-        _ => 0.0,
-    }).sum::<f32>()
+    2500.0
+        + all
+            .map(|(_, b)| match b.item.wrapping_sub(1) {
+                thing::RAILWAY => 6000.0,
+                thing::HARBOUR => 9000.0,
+                _ => 0.0,
+            })
+            .sum::<f32>()
 }
 
 impl Economy {
     /// Once a day.
-    pub fn day(&mut self, buildings: &Buildings, services: &Services, fields: &Fields, policies: &Policies) {
+    pub fn day(
+        &mut self,
+        buildings: &Buildings,
+        services: &Services,
+        fields: &Fields,
+        policies: &Policies,
+    ) {
         let (mut shops, mut industry, mut offices) = (0.0, 0.0, 0.0);
         let mut mood = [0.0_f32; 5];
         let (mut high, mut learned, mut minutes) = (0, 0, 0.0);
-        (self.people, self.jobs, self.room, self.dark, self.dry, self.cold) = (0, 0, 0, 0, 0, 0);
+        (
+            self.people,
+            self.jobs,
+            self.room,
+            self.dark,
+            self.dry,
+            self.cold,
+        ) = (0, 0, 0, 0, 0, 0);
         self.ages = [0; 4];
         let mut asked = [0.0_f32; 3];
         for (_, b) in buildings.each() {
@@ -201,7 +230,10 @@ impl Economy {
             self.jobs += u32::from(b.jobs);
             self.room += u32::from(b.room());
             let jobs = f32::from(b.jobs);
-            mix(b.zone(), b.level).iter().zip(&mut asked).for_each(|(m, a)| *a += m * jobs);
+            mix(b.zone(), b.level)
+                .iter()
+                .zip(&mut asked)
+                .for_each(|(m, a)| *a += m * jobs);
             match b.zone() {
                 Zone::Shops => shops += jobs,
                 Zone::Offices => offices += jobs,
@@ -211,10 +243,20 @@ impl Economy {
             if b.people == 0 {
                 continue;
             }
-            b.folk.ages.iter().zip(&mut self.ages).for_each(|(a, all)| *all += u32::from(*a));
+            b.folk
+                .ages
+                .iter()
+                .zip(&mut self.ages)
+                .for_each(|(a, all)| *all += u32::from(*a));
             high += u32::from(b.folk.high);
             learned += u32::from(b.folk.learned);
-            let lacks = |s| if services.at(s, b.road) < 0.5 { u32::from(b.people) } else { 0 };
+            let lacks = |s| {
+                if services.at(s, b.road) < 0.5 {
+                    u32::from(b.people)
+                } else {
+                    0
+                }
+            };
             self.dark += lacks(Service::Power);
             self.dry += lacks(Service::Water);
             self.cold += lacks(Service::Heat);
@@ -223,7 +265,15 @@ impl Economy {
             mood[1] += people * fields.smoke.get(b.at);
             mood[2] += people * fields.crime.get(b.at);
             mood[3] += people * fields.value.get(b.at);
-            minutes += people * f32::from(services.minutes.get(b.road as usize).copied().unwrap_or(0).min(90));
+            minutes += people
+                * f32::from(
+                    services
+                        .minutes
+                        .get(b.road as usize)
+                        .copied()
+                        .unwrap_or(0)
+                        .min(90),
+                );
         }
         let people = self.people as f32;
         let each = people.max(1.0);
@@ -242,7 +292,11 @@ impl Economy {
         // Work: whoever learned more also does what needs less, not the other way round.
         let able = (self.ages[1] + self.ages[2]) as f32 * 0.79;
         let share = |n: u32| able * n as f32 / grown;
-        let have = [share((grown as u32).saturating_sub(high)), share(high - learned), share(learned)];
+        let have = [
+            share((grown as u32).saturating_sub(high)),
+            share(high - learned),
+            share(learned),
+        ];
         self.hands = have.map(|v| v as u32);
         self.asked = asked.map(|v| v as u32);
         let mut spare = 0.0;
@@ -250,10 +304,16 @@ impl Economy {
         for k in (0..3).rev() {
             let there = have[k] + spare;
             let taken = there.min(asked[k]);
-            self.fill[k] = if asked[k] > 0.5 { taken / asked[k] } else { 1.0 };
+            self.fill[k] = if asked[k] > 0.5 {
+                taken / asked[k]
+            } else {
+                1.0
+            };
             spare = there - taken;
             busy += taken;
         }
+        // Some work outside, over the highway: a first village lives by it.
+        busy += spare.min(OUTSIDE + 0.03 * able);
         self.idle = if able > 0.0 { 1.0 - busy / able } else { 0.0 };
 
         self.shopping = shops / (people * 0.13).max(1.0);
@@ -263,7 +323,12 @@ impl Economy {
         self.trade = ((out + shops * 0.6) / made.max(1.0)).min(1.2);
 
         // Wishes: sums of reasons, like moods.
-        let open = (asked.iter().sum::<f32>() - busy) / (able + 60.0);
+        let open = asked
+            .iter()
+            .zip(&self.fill)
+            .map(|(a, f)| a * (1.0 - f))
+            .sum::<f32>()
+            / (able + 60.0);
         let empty = (self.room as f32 - people).max(0.0) / (self.room as f32 + 60.0);
         let settlers = 0.55 * (1.0 - smooth(100.0, 2500.0, people)) + 0.22;
         let mood = (self.happy - 50.0) / 34.0;
@@ -275,30 +340,72 @@ impl Economy {
             (Reason::Work, -4.5 * (self.idle - 0.08).max(0.0)),
             (Reason::Mood, mood.clamp(-1.0, 0.45)),
         ];
-        let taxes = |z: Zone| (Reason::Tax, (9.0 - self.tax[z as usize]) * 0.045);
-        let hire = |least: f32| (Reason::Hands, (self.idle - least) * 5.0);
-        let more = |zone: Zone, own: f32| [homes[0], homes[1], homes[2], homes[3], homes[4], (Reason::Place, own), taxes(zone)];
+        self.pull = homes
+            .iter()
+            .filter(|h| h.0 != Reason::Empty)
+            .map(|h| h.1)
+            .sum::<f32>()
+            .clamp(-1.0, 1.0);
+        let (tax, idle) = (self.tax, self.idle);
+        let taxes = |z: Zone| (Reason::Tax, (9.0 - tax[z as usize]) * 0.045);
+        let hire = |least: f32| (Reason::Hands, (idle - least) * 5.0);
+        let more = |zone: Zone, own: f32| {
+            [
+                homes[0],
+                homes[1],
+                homes[2],
+                homes[3],
+                homes[4],
+                (Reason::Place, own),
+                taxes(zone),
+            ]
+        };
         self.set(Zone::Houses, &more(Zone::Houses, -0.12 * dense));
         self.set(Zone::Flats, &more(Zone::Flats, 0.4 * dense - 0.3));
-        self.set(Zone::Shops, &[
-            (Reason::Customers, (1.6 * (self.customers - 1.0)).clamp(-1.0, 0.9)),
-            hire(0.01),
-            taxes(Zone::Shops),
-        ]);
+        self.set(
+            Zone::Shops,
+            &[
+                (
+                    Reason::Customers,
+                    (1.6 * (self.customers - 1.0)).clamp(-1.0, 0.9),
+                ),
+                hire(0.01),
+                taxes(Zone::Shops),
+            ],
+        );
         let heads = (have[1] + have[2]) / (asked[1] + asked[2] + 20.0) - 1.0;
-        self.set(Zone::Offices, &[
-            (Reason::Heads, (heads * 0.6).clamp(-0.6, 0.6)),
-            hire(0.05),
-            (Reason::Customers, 0.45 * smooth(700.0, 9000.0, people) - 0.3),
-            (Reason::Policies, if policies.has(Policy::TechPark) { 0.15 } else { 0.0 }),
-            taxes(Zone::Offices),
-        ]);
-        self.set(Zone::Industry, &[
-            (Reason::Settlers, 0.45 * (1.0 - smooth(200.0, 5000.0, people)) + 0.12),
-            hire(0.04),
-            (Reason::Trade, (self.trade - 1.05).min(0.0) * 2.5),
-            taxes(Zone::Industry),
-        ]);
+        self.set(
+            Zone::Offices,
+            &[
+                (Reason::Heads, (heads * 0.6).clamp(-0.6, 0.6)),
+                hire(0.05),
+                (
+                    Reason::Customers,
+                    0.45 * smooth(700.0, 9000.0, people) - 0.3,
+                ),
+                (
+                    Reason::Policies,
+                    if policies.has(Policy::TechPark) {
+                        0.15
+                    } else {
+                        0.0
+                    },
+                ),
+                taxes(Zone::Offices),
+            ],
+        );
+        self.set(
+            Zone::Industry,
+            &[
+                (
+                    Reason::Settlers,
+                    0.45 * (1.0 - smooth(200.0, 5000.0, people)) + 0.12,
+                ),
+                hire(0.04),
+                (Reason::Trade, (self.trade - 1.05).min(0.0) * 2.5),
+                taxes(Zone::Industry),
+            ],
+        );
     }
     fn set(&mut self, zone: Zone, parts: &[(Reason, f32)]) {
         let z = zone as usize;
@@ -323,9 +430,17 @@ impl Economy {
                 None => {
                     let z = b.zone as usize;
                     let less = if b.zone() == Zone::Shops { small } else { 1.0 };
-                    let sold = if b.zone() == Zone::Industry { self.trade.min(1.0) } else { 1.0 };
+                    let sold = if b.zone() == Zone::Industry {
+                        self.trade.min(1.0)
+                    } else {
+                        1.0
+                    };
                     books.income[z.max(1) - 1] += pays(b) * self.tax[z] * less * sold;
-                    goods += if b.zone() == Zone::Industry { f32::from(b.workers) } else { 0.0 };
+                    goods += if b.zone() == Zone::Industry {
+                        f32::from(b.workers)
+                    } else {
+                        0.0
+                    };
                 }
                 Some(item) => {
                     // What serves nobody, a harbour or weather station, is paid with the roads.
@@ -337,17 +452,35 @@ impl Economy {
                 }
             }
         }
-        books.income[5] = 0.12 * goods * self.trade.min(1.0) * smooth(0.0, 1.0, (self.trade - 0.2) * 2.0);
-        books.income[6] = art * 9.0 * (1.0 + 0.6 * f32::from(u8::from(policies.has(Policy::VisitorsTax)))) * smooth(35.0, 65.0, self.happy);
-        books.expenses[ROADS] += self.budget[ROADS] * roads.each().map(|(_, s)| KINDS[s.kind as usize].upkeep * s.length / 1000.0).sum::<f32>();
-        books.expenses[BUDGETS] = self.loans.iter().map(|l| l.rate.min(l.left * (1.0 + l.interest))).sum();
+        books.income[5] =
+            0.12 * goods * self.trade.min(1.0) * smooth(0.0, 1.0, (self.trade - 0.2) * 2.0);
+        books.income[6] = art
+            * 9.0
+            * (1.0 + 0.6 * f32::from(u8::from(policies.has(Policy::VisitorsTax))))
+            * smooth(35.0, 65.0, self.happy);
+        books.expenses[ROADS] += self.budget[ROADS]
+            * roads
+                .each()
+                .map(|(_, s)| KINDS[s.kind as usize].upkeep * s.length / 1000.0)
+                .sum::<f32>();
+        books.expenses[BUDGETS] = self
+            .loans
+            .iter()
+            .map(|l| l.rate.min(l.left * (1.0 + l.interest)))
+            .sum();
         let cost = policies.cost(self.people);
         books.expenses[BUDGETS + 1] = cost.max(0.0);
         books.income[7] = (-cost).max(0.0);
         books
     }
 
-    pub fn month(&mut self, buildings: &Buildings, roads: &Roads, policies: &Policies, services: &Services) {
+    pub fn month(
+        &mut self,
+        buildings: &Buildings,
+        roads: &Roads,
+        policies: &Policies,
+        services: &Services,
+    ) {
         self.books = self.count(buildings, roads, policies);
         self.income = self.books.income.iter().sum();
         self.expenses = self.books.expenses.iter().sum();
@@ -376,7 +509,8 @@ impl Economy {
             power.made,
             self.clean,
         ]);
-        (self.came, self.born, self.died, self.left) = (0, 0, 0, [0; REASONS]);
+        (self.came, self.born, self.died) = (0, 0, 0);
+        self.left.fill(0);
         self.red = if self.money < 0.0 { self.red + 1 } else { 0 };
         self.ministry = self.ministry.saturating_sub(1);
     }

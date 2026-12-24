@@ -1,23 +1,31 @@
 //! The city as a whole: takes commands, and lets time pass.
-use crate::buildings::{Building, Buildings, CATALOG};
+use crate::buildings::{
+    ALL_SERVICES, Building, Buildings, CATALOG, Folk, NETWORKS, Service, thing,
+};
 use crate::command::{Command, Fault, How};
-use crate::economy::Economy;
+use crate::economy::{BUDGETS, Economy, LOANS, Loan, MOST_LOANS};
+use crate::fields::{Air, Fields};
 use crate::growth;
 use crate::land::{Change, Land};
 use crate::lots::{self, DEEP, PLOT, Strip, Zone, Zones};
 use crate::maps;
 use crate::maths::{Rng, V2, v2};
+use crate::needs::{self, View};
+use crate::news::{Code, News};
+use crate::policies::{self, Policies};
 use crate::roads::{self, KINDS, PAVEMENT, Plan, Roads};
 use crate::scenario::{self, Rule, Story};
 use crate::scenarios::SCENARIOS;
+use crate::services::{Day, Services};
 use crate::traffic::Traffic;
 use crate::transit::{Laid, Transit};
+use crate::trouble::{Town, Trouble};
 use crate::{CHUNKS, DAY, MONTH, PLAY, chunk_of};
 use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 4;
+const SAVE: u32 = 5;
 /// Coins for a cubic metre of earth that is moved.
 const EARTH: f32 = 0.05;
 
@@ -34,6 +42,11 @@ pub struct State {
     pub story: Story,
     pub traffic: Traffic,
     pub transit: Transit,
+    pub services: Services,
+    pub fields: Fields,
+    pub policies: Policies,
+    pub trouble: Trouble,
+    pub news: News,
 }
 pub struct City {
     pub land: Land,
@@ -63,6 +76,12 @@ pub enum Deed {
     Begin(u8, u32, bool),
     Shape(Change),
     Line(Box<Laid>),
+    Budget(u8, f32),
+    Policy(u8, bool),
+    /// A new one, or the coins to pay back one: its place in the list.
+    Borrow(Loan),
+    Repay(usize, f32),
+    Trouble(bool),
 }
 impl Deed {
     pub fn cost(&self) -> f32 {
@@ -73,6 +92,7 @@ impl Deed {
             Self::RemoveRoad(_) | Self::RemoveBuilding(_) => 20.0,
             Self::Shape(change) => earth(change),
             Self::Line(laid) => laid.cost,
+            Self::Repay(_, left) => *left,
             _ => 0.0,
         }
     }
@@ -95,6 +115,11 @@ impl City {
                 story: Story::default(),
                 traffic: Traffic::default(),
                 transit: Transit::default(),
+                services: Services::default(),
+                fields: Fields::default(),
+                policies: Policies::default(),
+                trouble: Trouble::default(),
+                news: News::default(),
             },
             zones: Zones::default(),
             strips: Vec::new(),
@@ -198,6 +223,30 @@ impl City {
                 } = &self.state;
                 Deed::Line(Box::new(transit.plan(roads, traffic, wanted)?))
             }
+            Command::Budget { of, percent } => {
+                if *of as usize >= BUDGETS {
+                    return Err(Fault::Unknown);
+                }
+                Deed::Budget(*of, percent / 100.0)
+            }
+            Command::Policy { number, on } => {
+                if *number as usize >= policies::COUNT {
+                    return Err(Fault::Unknown);
+                }
+                Deed::Policy(*number, *on)
+            }
+            Command::Loan { size } => {
+                let &(coins, months, year) = LOANS.get(*size as usize).ok_or(Fault::Unknown)?;
+                if economy.loans.len() >= MOST_LOANS || economy.ministry > 0 {
+                    return Err(Fault::Credit);
+                }
+                Deed::Borrow(Loan::new(coins, months, year))
+            }
+            Command::Repay { loan } => {
+                let of = economy.loans.get(*loan as usize).ok_or(Fault::Nothing)?;
+                Deed::Repay(*loan as usize, of.left)
+            }
+            Command::Trouble(on) => Deed::Trouble(*on),
         };
         let cost = self.price(&deed);
         story.passes(command, cost)?;
@@ -312,6 +361,9 @@ impl City {
             people: 0,
             jobs: CATALOG[item as usize].jobs,
             workers: 0,
+            folk: Folk::default(),
+            mood: 55,
+            fire: 0,
         })
     }
 
@@ -356,6 +408,20 @@ impl City {
                 } = &mut self.state;
                 transit.put(*laid, roads, traffic);
             }
+            Deed::Budget(of, share) => self.state.economy.budget[of as usize] = share,
+            Deed::Policy(number, on) => self.state.policies.set(number, on),
+            Deed::Borrow(loan) => {
+                self.state.economy.money += loan.left;
+                self.state.economy.loans.push(loan);
+            }
+            Deed::Repay(loan, _) => {
+                self.state.economy.loans.remove(loan);
+            }
+            Deed::Trouble(on) => self.state.trouble.off = !on,
+        }
+        // While the game pauses, too, one sees where power and water go.
+        if self.state.speed == 0 && self.state.services.version != self.state.roads.version {
+            self.wire();
         }
         scenario::teach(self);
         Ok(())
@@ -370,6 +436,10 @@ impl City {
         city.state.economy.money = what.money;
         city.state.tick = what.month * MONTH;
         city.state.story = Story::new(number, city.state.tick);
+        if number > 0 {
+            city.furnish();
+        }
+        city.settle();
         city
     }
     /// What a deed costs here and now.
@@ -377,6 +447,7 @@ impl City {
         let story = &self.state.story;
         match deed {
             Deed::Answer(_, cost) => *cost,
+            Deed::Repay(_, left) => *left,
             _ if story.rich => 0.0,
             _ => deed.cost() * story.rule(Rule::Prices),
         }
@@ -405,6 +476,14 @@ impl City {
     pub fn clear(&mut self, id: u32) {
         if let Some(gone) = self.state.buildings.remove(id) {
             self.occupy(&gone);
+            self.unwired(&gone);
+        }
+    }
+    /// Power and water are worked out anew at once when a station comes or goes.
+    fn unwired(&mut self, b: &Building) {
+        let service = b.thing().and_then(|i| i.service);
+        if service.is_some_and(|s| (s as usize) < NETWORKS) {
+            self.state.services.version = u32::MAX;
         }
     }
 
@@ -437,6 +516,12 @@ impl City {
     }
     pub fn raise(&mut self, mut b: Building) {
         b.y = self.land.height(b.at.x, b.at.z);
+        if b.people > 0 && b.folk.count() == 0 {
+            b.folk = Folk::usual(b.people, b.level);
+        }
+        if b.built >= 1.0 {
+            self.unwired(&b);
+        }
         let bed = if b.item > 0 {
             self.bed(&mut b)
         } else {
@@ -530,7 +615,22 @@ impl City {
         }
     }
     fn pass(&mut self) {
-        self.grow();
+        self.state.tick += 1;
+        let tick = self.state.tick;
+        if self.state.services.version != self.state.roads.version {
+            self.wire();
+        }
+        self.work(tick % DAY);
+        if tick.is_multiple_of(MONTH) {
+            self.month();
+            scenario::month(self);
+        }
+        if tick.is_multiple_of(DAY) {
+            self.tally();
+            scenario::day(self);
+        }
+        self.visit(tick);
+        self.sprout();
         let State {
             roads,
             buildings,
@@ -539,66 +639,415 @@ impl City {
             ..
         } = &mut self.state;
         traffic.step(roads, buildings, transit);
-        let tick = self.state.tick;
-        if tick.is_multiple_of(MONTH) {
-            scenario::month(self);
-        }
-        if tick.is_multiple_of(DAY) {
-            scenario::day(self);
+    }
+
+    /// What this day is like.
+    pub fn today(&self) -> Day {
+        let s = &self.state;
+        let number = s.tick / DAY;
+        Day {
+            number,
+            year: (number % 360) as f32 / 360.0,
+            snow: s.story.rule(Rule::Snow),
+            power: s.story.rule(Rule::Power),
+            wind: s.story.rule(Rule::Wind),
+            heat: s.story.rule(Rule::Heat),
+            hot: s.trouble.hot_until > number,
         }
     }
-    fn grow(&mut self) {
+    pub fn view(&self) -> View<'_> {
+        let s = &self.state;
+        View {
+            economy: &s.economy,
+            services: &s.services,
+            fields: &s.fields,
+            policies: &s.policies,
+            trouble: &s.trouble,
+            snow: s.story.rule(Rule::Snow),
+        }
+    }
+    /// Work over the whole city: one part of it in each tick of a day.
+    fn work(&mut self, part: u32) {
+        match part {
+            1..=13 => self.count(ALL_SERVICES[part as usize - 1], true),
+            14 => {
+                let State {
+                    roads,
+                    transit,
+                    services,
+                    economy,
+                    ..
+                } = &mut self.state;
+                services.stops(roads, transit, economy.people as f32);
+            }
+            16 => self
+                .state
+                .services
+                .ways(&self.state.roads, &self.state.traffic),
+            20 | 25 | 30 | 35 => self.field((part - 20) / 5),
+            40 => self.trouble(),
+            45 => {
+                let State {
+                    tick,
+                    buildings,
+                    economy,
+                    services,
+                    fields,
+                    news,
+                    ..
+                } = &mut self.state;
+                news.day(*tick, buildings, economy, services, fields);
+            }
+            _ => {}
+        }
+    }
+    fn count(&mut self, service: Service, whole: bool) {
+        let day = self.today();
+        let lamps = service == Service::Power;
+        let before = if lamps {
+            self.state.services.reach[0].clone()
+        } else {
+            Vec::new()
+        };
+        let State {
+            roads,
+            buildings,
+            services,
+            policies,
+            economy,
+            trouble,
+            ..
+        } = &mut self.state;
+        services.count(
+            service,
+            buildings,
+            roads,
+            policies,
+            &economy.budget,
+            &day,
+            whole,
+        );
+        if !lamps {
+            return;
+        }
+        for cut in &trouble.cuts {
+            let far = v2(cut.radius, cut.radius);
+            for (id, _) in roads.near(cut.at - far, cut.at + far) {
+                services.reach[0][id as usize] = 0;
+            }
+        }
+        // Windows go dark, or light again.
+        let now = &services.reach[0];
+        let lit = |all: &[u8], road: u32| all.get(road as usize).is_some_and(|&v| v > 127);
+        if before != *now {
+            for (_, b) in buildings.each() {
+                if lit(&before, b.road) != lit(now, b.road) {
+                    self.versions[chunk_of(b.at.x, b.at.z)] += 1;
+                }
+            }
+        }
+    }
+    /// What runs along the roads, after they or a station changed.
+    fn wire(&mut self) {
+        self.state.services.version = self.state.roads.version;
+        for service in ALL_SERVICES.into_iter().take(NETWORKS) {
+            self.count(service, false);
+        }
+    }
+    fn field(&mut self, which: u32) {
+        let day = self.today();
+        let State {
+            roads,
+            buildings,
+            services,
+            policies,
+            economy,
+            fields,
+            story,
+            ..
+        } = &mut self.state;
+        match which {
+            0 => {
+                let heat = services.sums[Service::Heat as usize];
+                let warm = heat.got / heat.need.max(1.0);
+                let air = Air {
+                    wind: self.place.wind * (story.rule(Rule::Wind) * (0.6 + 0.6 * day.blows())),
+                    smoke: story.rule(Rule::Smoke),
+                    winter: day.winter() * (1.0 - 0.8 * warm),
+                };
+                fields.air(buildings, roads, policies, &air);
+            }
+            1 => fields.noise(buildings, roads, policies),
+            2 => {
+                let police = &services.reach[Service::Police as usize];
+                fields.crime(buildings, police, economy.idle, policies);
+            }
+            _ => fields.value(buildings, &self.land, policies),
+        }
+    }
+    fn trouble(&mut self) {
+        let water = self.state.story.rule(Rule::Water);
         let State {
             tick,
             rng,
             roads,
             buildings,
             economy,
-            transit,
+            story,
+            services,
+            policies,
+            trouble,
+            news,
             ..
         } = &mut self.state;
-        *tick += 1;
-        if tick.is_multiple_of(DAY) {
-            economy.day(buildings);
+        let warned = buildings
+            .each()
+            .any(|(_, b)| b.item == thing::WEATHER + 1 && b.works());
+        let out = trouble.day(Town {
+            buildings,
+            services,
+            policies,
+            roads,
+            land: &self.land,
+            news,
+            rng,
+            money: &mut economy.money,
+            tick: *tick,
+            people: economy.people,
+            free: story.number == 0,
+            water,
+            warned,
+        });
+        out.changed.into_iter().for_each(|p| self.touch(p));
+        out.gone.into_iter().for_each(|id| self.clear(id));
+    }
+    /// Counts everybody.
+    pub fn tally(&mut self) {
+        let State {
+            buildings,
+            economy,
+            services,
+            fields,
+            policies,
+            ..
+        } = &mut self.state;
+        economy.day(buildings, services, fields, policies);
+    }
+    fn month(&mut self) {
+        let State {
+            tick,
+            roads,
+            buildings,
+            economy,
+            transit,
+            services,
+            policies,
+            news,
+            ..
+        } = &mut self.state;
+        news.month(*tick, economy);
+        let loans = economy.loans.len();
+        economy.month(buildings, roads, policies, services);
+        if economy.loans.len() < loans {
+            news.say(Code::LoanPaid, *tick, None, 0.0, 0);
         }
-        if tick.is_multiple_of(MONTH) {
-            economy.month(buildings, roads);
-            let [fares, upkeep] = transit.month();
-            economy.income += fares;
-            economy.expenses += upkeep;
-            economy.money += fares - upkeep;
+        let [fares, upkeep] = transit.month();
+        economy.income += fares;
+        economy.expenses += upkeep;
+        economy.money += fares - upkeep;
+        if economy.rescue() {
+            let debt = economy.loans.last().map_or(0.0, |l| l.left);
+            news.say(Code::Ministry, *tick, None, debt, 0);
         }
-        // A twentieth of all buildings each step: they rise, fill and empty.
-        let slice = 20;
+    }
+    /// A twentieth of all buildings each step: they rise, fill and empty.
+    fn visit(&mut self, tick: u32) {
+        const SLICE: usize = 20;
+        let snow = self.state.story.rule(Rule::Snow);
+        let State {
+            rng,
+            roads,
+            buildings,
+            economy,
+            services,
+            fields,
+            policies,
+            trouble,
+            ..
+        } = &mut self.state;
+        let (mut came, mut born, mut died) = (0, 0, 0);
         let count = buildings.list.len();
-        for id in (*tick as usize % slice..count).step_by(slice) {
+        for id in (tick as usize % SLICE..count).step_by(SLICE) {
             let Some(b) = &mut buildings.list[id] else {
                 continue;
             };
             if b.built < 1.0 {
                 b.built = (b.built + 0.02).min(1.0);
-                self.versions[chunk_of(b.at.x, b.at.z)] += u32::from(b.built >= 1.0);
+                if b.built >= 1.0 {
+                    self.versions[chunk_of(b.at.x, b.at.z)] += 1;
+                    let runs = b.thing().and_then(|i| i.service);
+                    if runs.is_some_and(|s| (s as usize) < NETWORKS) {
+                        services.version = u32::MAX;
+                    }
+                }
                 continue;
             }
-            let room = b.homes * 3;
-            if b.people < room && rng.share() < 0.3 {
-                b.people += 1;
+            if b.fire > 0 {
+                continue;
             }
-            let share = (economy.people as f32 * 0.5 / (economy.jobs as f32 + 1.0)).min(1.0);
-            b.workers = (f32::from(b.jobs) * share) as u16;
+            let view = View {
+                economy: &*economy,
+                services: &*services,
+                fields: &*fields,
+                policies: &*policies,
+                trouble: &*trouble,
+                snow,
+            };
+            let seen = growth::visit(b, &view, roads, rng);
+            came += u32::from(seen.came);
+            born += u32::from(seen.born);
+            died += u32::from(seen.died);
+            economy.left[seen.why as usize] += u32::from(seen.left);
+            self.versions[chunk_of(b.at.x, b.at.z)] += u32::from(seen.looks);
         }
-        let new = {
-            let id = rng.below(roads.segments.len().max(1));
-            match roads.segments.get(id) {
-                Some(Some(s)) if s.connected => {
-                    growth::sprout(id as u32, &self.strips[id], &self.zones, &economy.wish, rng)
-                }
-                _ => None,
-            }
+        economy.came += came;
+        economy.born += born;
+        economy.died += died;
+    }
+    /// Every tick one road is looked at, and a house may begin there.
+    fn sprout(&mut self) {
+        let State {
+            rng,
+            roads,
+            economy,
+            services,
+            ..
+        } = &mut self.state;
+        let id = rng.below(roads.segments.len().max(1));
+        let Some(Some(s)) = roads.segments.get(id) else {
+            return;
         };
-        if let Some(b) = new {
+        // Where lamps and taps stay dry nobody builds, but for the very first.
+        let served = services
+            .at(Service::Power, id as u32)
+            .min(services.at(Service::Water, id as u32));
+        if !s.connected || served < 0.5 && economy.people > 150 {
+            return;
+        }
+        if let Some(b) =
+            growth::sprout(id as u32, &self.strips[id], &self.zones, &economy.wish, rng)
+        {
             self.raise(b);
         }
+    }
+
+    /// Gives a town that is there from the start what it cannot live without and its scenario has not placed.
+    fn furnish(&mut self) {
+        self.tally();
+        let people = self.state.economy.people;
+        if people == 0 {
+            return;
+        }
+        let money = core::mem::replace(&mut self.state.economy.money, f32::MAX);
+        let locks = core::mem::take(&mut self.state.story.locks);
+        let purse = core::mem::take(&mut self.state.story.rules[Rule::Purse as usize]);
+        let snow = self.state.story.rule(Rule::Snow) > 0.0;
+        // Service, thing.
+        for (service, item) in [
+            (Service::Power, 4),
+            (Service::Water, 8),
+            (Service::Heat, 37),
+            (Service::Sewage, 9),
+            (Service::Waste, 11),
+            (Service::School, 3),
+            (Service::Fire, 15),
+            (Service::Health, 13),
+            (Service::Leisure, 24),
+        ] {
+            let heat = service == Service::Heat;
+            if heat && !snow || crate::services::expected(service, people) < 0.5 {
+                continue;
+            }
+            let mut tries = 0;
+            while tries < 400 {
+                self.count(service, false);
+                let sum = self.state.services.sums[service as usize];
+                let enough = if (service as usize) < NETWORKS {
+                    1.15
+                } else {
+                    0.8
+                };
+                if sum.made >= enough * sum.need {
+                    break;
+                }
+                while tries < 400 {
+                    tries += 1;
+                    let id = self.state.rng.below(self.state.roads.segments.len());
+                    let Some(Some(s)) = self.state.roads.segments.get(id) else {
+                        continue;
+                    };
+                    let side = if tries % 2 == 0 { 24.0 } else { -24.0 };
+                    let at = s.curve[1] + (s.curve[2] - s.curve[0]).unit().right() * side;
+                    // Where nothing is free, a few houses have never been built.
+                    if tries > 200 {
+                        let far = v2(45.0, 45.0);
+                        let hit: Vec<u32> = self
+                            .state
+                            .buildings
+                            .near(at - far, at + far)
+                            .filter(|(_, b)| b.item == 0 && b.covers(at, 34.0))
+                            .map(|(id, _)| id)
+                            .collect();
+                        hit.into_iter().for_each(|id| self.clear(id));
+                    }
+                    if self.act(&Command::Place { item, at }).is_ok() {
+                        break;
+                    }
+                }
+                self.finish();
+            }
+        }
+        self.state.economy.money = money;
+        self.state.story.locks = locks;
+        self.state.story.rules[Rule::Purse as usize] = purse;
+    }
+    fn finish(&mut self) {
+        let all = self.state.buildings.list.iter_mut().flatten();
+        all.for_each(|b| b.built = 1.0);
+    }
+    /// Lets a town that is there from the start come to rest: smoke lies where it lies, everybody has a mood.
+    pub fn settle(&mut self) {
+        if self.state.buildings.each().next().is_none() {
+            return;
+        }
+        self.wire();
+        self.state.fields.rush = true;
+        for _ in 0..3 {
+            for part in 6..17 {
+                self.work(part);
+            }
+            (0..4).for_each(|k| self.field(k));
+            self.tally();
+            let view = View {
+                economy: &self.state.economy,
+                services: &self.state.services,
+                fields: &self.state.fields,
+                policies: &self.state.policies,
+                trouble: &self.state.trouble,
+                snow: self.state.story.rule(Rule::Snow),
+            };
+            for b in self.state.buildings.list.iter_mut().flatten() {
+                b.mood = needs::mind(&view, b).mood() as u8;
+                let filled: f32 = crate::economy::mix(b.zone(), b.level)
+                    .iter()
+                    .zip(&self.state.economy.fill)
+                    .map(|(m, f)| m * f)
+                    .sum();
+                b.workers = (f32::from(b.jobs) * filled.min(1.0)) as u16;
+            }
+            self.tally();
+        }
+        self.state.fields.rush = false;
     }
 
     /// The zones go in runs of equal bytes: count, zone.
