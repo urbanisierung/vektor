@@ -43,12 +43,12 @@ How it works: `packages/newyork/src/block.ts` turns a tile into a `CityBlockDesc
 `outdoor/city.ts` keeps all of them in one buffer; `city_cull.wgsl` picks pieces by distance, frustum and depth pyramid; `city.wgsl` pulls up the vertices;
 `city_shade.wgsl` paints fronts and `city_roof.wgsl` everything else.
 
-| what                       | per piece at most | seen at (m, times `CITY_REACH`) |
-| -------------------------- | ----------------- | ------------------------------- |
-| whole walls and roofs      | 64 / 128          | 0 to 2200                       |
-| parapets                   | 32                | 0 to 900                        |
-| bulkheads, tanks, helipads | 64 / 128          | 0 to 1800                       |
-| units, ducts, legs ...     | 64 / 128          | 0 to 700                        |
+| what                       | per piece at most | seen at (m, times `CITY_REACH`)  |
+| -------------------------- | ----------------- | -------------------------------- |
+| whole walls and roofs      | 64 / 128          | 0 to 2200                        |
+| parapets                   | 32                | 0 to 900                         |
+| bulkheads, tanks, helipads | 64 / 128          | 0 to 1800                        |
+| units, ducts, legs ...     | 64 / 128          | 0 to 700                         |
 | simple shapes by height    | 64 / 128          | 2200 to 3600, 6200, 10500, 30000 |
 
 - Draws: 4 indirect ones per pass (early, early blending, late, late blending), 1 per view of the sun; 2 compute passes for the main view, 1 per view of the sun.
