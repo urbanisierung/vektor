@@ -29,7 +29,7 @@ export async function create(setup: Setup): Promise<GameParts> {
   const parts: Part[] = [createSky(setup), camera, town];
   if (!still) {
     const hands = createHands(setup, camera);
-    parts.push(hands, createHud(setup, hands));
+    parts.push(hands, createHud(setup, hands, camera));
     session.paused = false;
   }
   return {
