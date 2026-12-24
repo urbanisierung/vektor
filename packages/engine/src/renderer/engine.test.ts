@@ -13,6 +13,9 @@ vi.mock("../gpu/device", () => ({
 vi.mock("../gpu/timestamps", () => ({ createTimestamps: () => ({}) }));
 vi.mock("./globals", () => ({ common: "", createGlobals: () => ({}) }));
 vi.mock("./daylight", () => ({ createDaylight: () => ({}) }));
+vi.mock("./floodair", () => ({
+  createFloodAir: () => ["air", "glare"].map((name) => ({ name, passes: {} })),
+}));
 vi.mock("./floods", () => ({
   createFloodLight: () => ({ desc: null }),
   createFloods: () => ({ feature: { name: "floods", passes: {} } }),

@@ -21,6 +21,7 @@ import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
 import { createBeams } from "./beams";
+import { createFloodAir } from "./floodair";
 import { createFloodLight, createFloods } from "./floods";
 import { common, createGlobals } from "./globals";
 import { createImpostors } from "./impostor";
@@ -94,6 +95,7 @@ export async function createEngine({
   };
   const daylight = createDaylight(device);
   const floodLight = createFloodLight(device, daylight);
+  const stadium = (): boolean => floodLight.desc !== null;
   const shadowResources = createShadowResources(device, quality);
   const globals = createGlobals(device, shadowResources, daylight);
   const context = {
@@ -163,12 +165,13 @@ export async function createEngine({
     sight,
     () => floodLight.desc,
   );
-  const particles = createParticles(context, () => floodLight.desc !== null);
+  const particles = createParticles(context, stadium);
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
   const panes = createPanes(context, stats);
   const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
   const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
+  const [stadiumAir, glare] = createFloodAir(context, floodLight) as [Feature, Feature];
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
   const features: Feature[] = [
     outdoor.feature, // first: it moves what the scene uploads
@@ -181,11 +184,13 @@ export async function createEngine({
     volume.feature,
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
-    ...createScreenSpace(context),
+    ...createScreenSpace(context, stadium),
+    stadiumAir,
     panes.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
     createFall(context, camera, floodLight),
     particles.feature,
+    glare,
     ...createPost(context, lens, camera),
   ];
 

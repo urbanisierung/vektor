@@ -1,5 +1,5 @@
 /** Sun, floodlights, sky and weather over the stadium, by the fixture's hour and sky. */
-import { MAX_CASTERS, type Rgb } from "@vektor/engine";
+import { isLean, MAX_CASTERS, type Rgb } from "@vektor/engine";
 import {
   About,
   Flag,
@@ -10,7 +10,8 @@ import {
   PLAYERS,
 } from "@vektor/football-wasm";
 import type { Part, Stage } from "../part";
-import { BANKS } from "./banks";
+import { groundOf } from "../stadium/ground";
+import { floodsOf } from "./banks";
 import { hourOf } from "./hours";
 
 /** Holds a player with arms out, whatever he does, and the ball. */
@@ -20,9 +21,16 @@ const BALL = 0.2;
 export function createLight(stage: Stage): Part {
   const { engine, fixture, seen } = stage;
   const { environment, lens } = engine;
-  const ground = BANKS[fixture.home.stadium.ground];
+  const home = groundOf(fixture.home);
   const look = hourOf(fixture.hour, fixture.sky);
-  const floods = engine.setFloods(look.lamps > 0 ? ground : { ...ground, lamps: [] });
+  const floods = engine.setFloods(floodsOf(home, look.lamps > 0));
+  if (!isLean(engine.context.quality.tier)) {
+    const reach = home.radius - 4;
+    engine.setLightVolume({
+      min: [-reach, 0, -reach],
+      max: [reach, Math.min(home.top, 42), reach],
+    });
+  }
   Object.assign(environment, look.environment);
   environment.sun.direction = [...look.sun.direction];
   environment.sun.color = [...look.sun.color];

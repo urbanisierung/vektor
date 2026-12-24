@@ -1,61 +1,63 @@
-/**
- * Where the floodlights of each ground hang: the contract between `stadium`, who builds the lamps one sees, and `light`, who makes them
- * shine. Whoever moves the one moves the other. In the order of importance: a tier with fewer shadow maps gives them to the first.
- */
-import type { FloodLamp, FloodsDesc, Rgb } from "@vektor/engine";
-import type { Ground } from "../clubs/list";
+/** The banks of lamps that the stadium hangs up, joined into the few long lights that the engine has. */
+import { type FloodLamp, type FloodsDesc, MAX_FLOODS, type Rgb } from "@vektor/engine";
+import type { Bank, Ground } from "../stadium/ground";
 
 /** Cool white. All lamps together give the pitch this, before their power. */
 const TOTAL: Rgb = [3.3, 3.45, 3.6];
 const PITCH = [54, 36] as const;
 
-/** One bank at every corner of a rectangle; `share` of each adds up to 1. */
-const four = (
-  x: number,
-  y: number,
-  z: number,
-  axis: (sx: number, sz: number) => Rgb,
-  size: readonly [number, number],
-): FloodLamp[] =>
-  (
-    [
-      [1, 1],
-      [-1, -1],
-      [-1, 1],
-      [1, -1],
-    ] as const
-  ).map(([sx, sz]) => ({
-    position: [sx * x, y, sz * z],
-    axis: axis(sx, sz),
-    halfLength: size[0],
-    halfHeight: size[1],
-    color: [TOTAL[0] / 4, TOTAL[1] / 4, TOTAL[2] / 4],
-  }));
+/**
+ * One light per quarter of the ground, first those that stand across from each other: a tier with fewer shadow maps gives them to the
+ * first. `share` of the light goes by the number of lamps, so that a side open to the water is darker by itself.
+ */
+export function lampsOf(banks: readonly Bank[]): FloodLamp[] {
+  const all = banks.reduce((sum, bank) => sum + bank.count, 0);
+  const lamps: FloodLamp[] = [];
+  for (const [sx, sz] of [
+    [1, 1],
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+  ] as const) {
+    const some = banks.filter(({ at }) => at[0] * sx > 0 && at[2] * sz > 0);
+    if (some.length === 0) continue;
+    const count = some.reduce((sum, bank) => sum + bank.count, 0);
+    const middle = [0, 1, 2].map(
+      (c) => some.reduce((sum, bank) => sum + bank.at[c]! * bank.count, 0) / count,
+    ) as [number, number, number];
+    // Which way they spread, seen from above.
+    let [xx, xz, zz] = [0, 0, 0];
+    for (const { at, count: n } of some) {
+      const [x, z] = [at[0] - middle[0], at[2] - middle[2]];
+      xx += (x * x * n) / count;
+      xz += (x * z * n) / count;
+      zz += (z * z * n) / count;
+    }
+    const single = some.length === 1;
+    const far = Math.hypot(middle[0], middle[2]);
+    const angle = Math.atan2(2 * xz, xx - zz) / 2;
+    const axis: Rgb = single
+      ? [-middle[2] / far, 0, middle[0] / far]
+      : [Math.cos(angle), 0, Math.sin(angle)];
+    const spread = xx * axis[0] * axis[0] + 2 * xz * axis[0] * axis[2] + zz * axis[2] * axis[2];
+    const [wide, tall] = some[0]!.size;
+    lamps.push({
+      position: middle,
+      axis,
+      // Of an even line: half its length is sqrt(3) times the deviation.
+      halfLength: single ? wide / 2 : Math.sqrt(3 * spread) + wide / 2,
+      halfHeight: tall / 2,
+      color: [(TOTAL[0] * count) / all, (TOTAL[1] * count) / all, (TOTAL[2] * count) / all],
+    });
+  }
+  if (lamps.length > MAX_FLOODS) throw new RangeError("too many floodlights");
+  return lamps;
+}
 
-/** Level, and across the way to the centre spot. */
-const facing =
-  (x: number, z: number) =>
-  (sx: number, sz: number): Rgb => {
-    const d = Math.hypot(x, z);
-    return [(-sz * z) / d, 0, (sx * x) / d];
-  };
-const along = (): Rgb => [1, 0, 0];
-
-const desc = (lamps: FloodLamp[], x: number, y: number, z: number): FloodsDesc => ({
-  lamps,
+export const floodsOf = ({ banks, top, radius }: Ground, burning: boolean): FloodsDesc => ({
+  lamps: burning ? lampsOf(banks) : [],
   pitch: PITCH,
   ground: [0.05, 0.095, 0.022],
-  min: [-x, -1, -z],
-  max: [x, y, z],
+  min: [-radius, -1, -radius],
+  max: [radius, top, radius],
 });
-
-export const BANKS: Readonly<Record<Ground, FloodsDesc>> = {
-  /** Lines of lamps under the ring of the roof, over both long sides. */
-  bowl: desc(four(30, 33, 62, along, [11, 0.6]), 120, 46, 100),
-  /** Four masts in the gaps of the corners, a frame of lamps on each. */
-  tight: desc(four(72, 44, 54, facing(72, 54), [3.2, 2.4]), 110, 50, 90),
-  /** Lines of lamps along the edge of the membrane. */
-  canopy: desc(four(32, 30, 56, along, [13, 0.6]), 120, 48, 100),
-  /** Two masts by the water, two over the stand across. */
-  harbour: desc(four(66, 42, 56, facing(66, 56), [3.6, 2.2]), 120, 48, 100),
-};
