@@ -10,10 +10,11 @@ test("the calendar starts in spring and winter lies white", () => {
   expect(calendar(YEAR / 4).lying).toBe(0);
 });
 
+const spells = (seed: number) => Array.from({ length: 40 }, (_, i) => spellAt(seed, i * 45)).join();
+
 test("weather is a function of seed and day", () => {
   for (let day = 0; day < 2 * YEAR; day += 17) expect(spellAt(7, day)).toBe(spellAt(7, day));
-  const of = (seed: number) => Array.from({ length: 40 }, (_, i) => spellAt(seed, i * 45)).join();
-  expect(of(1)).not.toBe(of(2));
+  expect(spells(1)).not.toBe(spells(2));
 });
 
 test("the sun at 50 north: high at noon in summer, below the ground at midnight", () => {
