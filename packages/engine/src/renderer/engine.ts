@@ -4,6 +4,7 @@ import {
   type Feature,
   type Frame,
   type Quality,
+  type Slot,
   SLOTS,
   type Stats,
 } from "../api";
@@ -20,7 +21,7 @@ import { createPost } from "../post";
 import { createScreenSpace } from "../screen";
 import { createDaylight } from "./daylight";
 import { createBeams } from "./beams";
-import { common, createGlobals } from "./globals";
+import { commonFor, createGlobals } from "./globals";
 import { createImpostors } from "./impostor";
 import { createLightGrid } from "./lightgrid";
 import { MIRROR_SCALE } from "./mirror";
@@ -41,6 +42,8 @@ export interface EngineOptions {
   onLost?: (message: string) => void;
 }
 
+/** The first slot whose passes sample the depth they test. */
+const AFTER_OPAQUE: Slot = "composite";
 const LOST = "The graphics device was lost. Reload the page.";
 
 function showMessage(canvas: HTMLCanvasElement, message: string): void {
@@ -91,6 +94,7 @@ export async function createEngine({
     air: null,
   };
   const daylight = createDaylight(device);
+  const common = commonFor(quality.tier === "phone");
   const shadowResources = createShadowResources(device, quality);
   const globals = createGlobals(device, shadowResources, daylight);
   const context = {
@@ -181,7 +185,7 @@ export async function createEngine({
   const scaled = (pixels: number): number => Math.max(1, Math.round(pixels * quality.renderScale));
   const rebuild = (): void => {
     targets?.destroy();
-    targets = createTargets(device, scaled(canvas.width), scaled(canvas.height), canvas);
+    targets = createTargets(device, scaled(canvas.width), scaled(canvas.height), canvas, quality);
     for (const f of features) f.resize?.(targets);
   };
 
@@ -193,7 +197,7 @@ export async function createEngine({
     effects: particles.effects,
     beams: beams.beams,
     stats,
-    addMesh: scene.addMesh,
+    addMesh: (data) => scene.addMesh(data),
     addMaterial: scene.addMaterial,
     createPicture: scene.createPicture,
     setPicture: scene.setPicture,
@@ -257,7 +261,15 @@ export async function createEngine({
       frame.index = index;
       frame.dt = dt;
       frame.time = time;
-      for (const slot of SLOTS) for (const f of features) f.passes[slot]?.(frame);
+      for (const slot of SLOTS) {
+        if (slot === AFTER_OPAQUE && targets.sampledDepth !== targets.depth)
+          encoder.copyTextureToTexture(
+            { texture: targets.depth },
+            { texture: targets.sampledDepth },
+            targets.depth, // as large
+          );
+        for (const f of features) f.passes[slot]?.(frame);
+      }
       daylight.upload();
       timestamps.resolve(encoder);
       device.queue.submit([encoder.finish()]);

@@ -9,6 +9,7 @@ import {
   type EngineContext,
   type Feature,
   type Frame,
+  isLean,
   LIGHT_FLOATS,
   LightKind,
   type Lights,
@@ -45,6 +46,8 @@ const TAPS = { phone: [1, 0], low: [1, 0], medium: [4, 4], high: [6, 5], ultra: 
 const STATIC_VIEWS = 240;
 /** The same once every light in sight has its map: the others get theirs ahead of time. */
 const SPARE_VIEWS = 24;
+/** On phones a frame tests at most so many pieces, over its views: each takes a word of the list. */
+const LEAN_TESTS = 1 << 21;
 const DYNAMIC_LIGHTS = 24;
 /** The dynamic atlas is this many cells wide: a cube face is one. */
 const DYNAMIC_CELLS = 16;
@@ -405,11 +408,14 @@ export function createShadows(
     }
     const required = BatchFlag.visible | BatchFlag.castsShadow | BatchFlag.static;
     fixed.count = 0;
+    const bearable = isLean(ctx.quality.tier)
+      ? Math.max(6, Math.floor(LEAN_TESTS / Math.max(scene.geometry.pieceBound, 1)))
+      : STATIC_VIEWS;
     let done = 0;
     for (; done < n; done++) {
       const l = queue[done]!;
       const map = held[l]!;
-      const most = done < urgent ? STATIC_VIEWS : SPARE_VIEWS;
+      const most = Math.min(bearable, done < urgent ? STATIC_VIEWS : SPARE_VIEWS);
       if (fixed.count + (map === Map.cube ? 6 : 1) > most) break;
       const slot = HEADER_WORDS + l * SLOT_WORDS;
       const size = map === Map.cube ? faceSize : 2 * faceSize;

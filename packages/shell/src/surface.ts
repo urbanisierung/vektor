@@ -1,4 +1,5 @@
 import type { MaterialTextures } from "@vektor/engine";
+import { loadsLess } from "./comeback";
 import library from "./surface.wgsl?raw";
 
 const mip = (
@@ -170,7 +171,8 @@ export function createSurfaceTextures(
   sizes: readonly number[],
   size = 1024,
 ): MaterialTextures {
-  const textures = createTextures(device, sizes.length, size);
+  const side = loadsLess() ? size / 2 : size;
+  const textures = createTextures(device, sizes.length, side);
   const module = device.createShaderModule({
     label: "surface textures",
     code: code(paint, sizes),
@@ -178,7 +180,7 @@ export function createSurfaceTextures(
   const pipeline = (entryPoint: string): GPUComputePipeline =>
     device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
   const generate = { pipeline: pipeline("generate"), first: 0, count: sizes.length };
-  return fill(device, textures, size, [generate], {
+  return fill(device, textures, side, [generate], {
     derive: pipeline("derive"),
     mipAlbedo: pipeline("mipAlbedo"),
     mipSurface: pipeline("mipSurface"),
@@ -233,7 +235,8 @@ export async function paintSurfaces(
     device.queue.writeBuffer(data, 0, from);
     return { pipeline: p, first: first - count, count, data };
   });
-  const filled = fill(device, createTextures(device, sizes.length, size), size, runs, {
+  const side = loadsLess() ? size / 2 : size;
+  const filled = fill(device, createTextures(device, sizes.length, side), side, runs, {
     derive: derive!,
     mipAlbedo: mipAlbedo!,
     mipSurface: mipSurface!,

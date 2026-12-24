@@ -1,6 +1,7 @@
 /** Starts a game and runs its frames: loading, sizing, ticks, online play, stills, errors. */
 import { connect, createEngine, type Engine, type Quality, type Tier } from "@vektor/engine";
-import { readyPhone } from "./phone";
+import { loadsLess, onGpuLost, sayLess } from "./comeback";
+import { isPhone, readyPhone } from "./phone";
 import { createResolution, displayInterval } from "./resolution";
 import {
   type Controls,
@@ -16,6 +17,9 @@ import type { Overlay } from "./stats";
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
 const MAX_FRAME = 0.1;
+/** A phone whose display shows more than 100 frames a second draws half of them: more only makes it warm. */
+const PHONE_FRAME = 1000 / 60 - 3;
+const FAST_BEAT = 10;
 
 /** What a game sees each frame, after `sim.view()`. Reused: do not keep it. */
 export interface GameFrame {
@@ -52,6 +56,8 @@ export interface GameParts {
   controls(out: Controls): void;
   /** For stills after the first: loads what the camera sees from where it is now. */
   settle?(): Promise<void>;
+  /** The GPU is gone and the page is about to be loaded again: keep the player's progress. Must not draw. */
+  save?(): void;
   /** Takes the place of `?stats`, for a speed test: the resolution then stays as it is. */
   bench?: Overlay;
 }
@@ -98,6 +104,8 @@ function qualityFrom(params: URLSearchParams, chosen: Tier | null): Partial<Qual
     if (name === "ao" || name === "reflections" || name === "volumetrics" || name === "taa")
       quality[name] = false;
   }
+  // Shadow maps are the largest that the engine makes by itself.
+  if (loadsLess()) quality.shadowSize = 1024;
   return quality;
 }
 
@@ -160,17 +168,30 @@ export const simOf = (source: SimSource): Promise<Sim> =>
         source.prepareWorker && memoryFromWorker(source.prepareWorker),
       );
 
+/** The game's own menu and display stay out of a speed test. */
+function hideMenu(): void {
+  const style = document.createElement("style");
+  style.textContent = "#hud { display: none !important }";
+  document.head.append(style);
+}
+
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
+  let parts: GameParts | undefined;
+  if (params.has("bench")) (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([
-    createEngine({ canvas, quality: qualityFrom(params, setup.tier()) }),
+    createEngine({
+      canvas,
+      quality: qualityFrom(params, setup.tier()),
+      onLost: onGpuLost(() => parts?.save?.()),
+    }),
     simOf(setup),
   ]);
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
-  const parts = await setup.create(engine, sim, session, still);
+  const made = (parts = await setup.create(engine, sim, session, still));
   const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0 };
   const fit = (): void => {
     const scale = Math.min(devicePixelRatio, 2);
@@ -187,47 +208,62 @@ async function start(setup: GameSetup): Promise<void> {
     frame.cues = sim.takeCues();
     frame.dt = dt;
     frame.time += dt;
-    parts.update(frame);
+    made.update(frame);
   };
   const controls: Controls = { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 };
   if (still) {
     setup.stage?.(sim, params);
-    return shoot(setup, parts, engine, sim, params, controls, advance);
+    return shoot(setup, made, engine, sim, params, controls, advance);
   }
 
   addEventListener("resize", fit);
+  // Games without a flight of their own are measured at their views.
+  const tour =
+    params.has("bench") && !made.bench
+      ? (await import("./bench")).createTour(engine, document.title, setup.views)
+      : undefined;
+  if (tour) hideMenu();
+  const phone = isPhone();
   readyPhone();
+  if (loadsLess()) sayLess();
   const online =
     params.has("offline") || setup.socket === undefined
       ? null
       : createOnline(sim, session, params.get("server") || setup.socket);
   const scaling =
-    parts.bench || params.has("scale") || params.has("fixed")
+    made.bench || tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
           engine.context.quality.renderScale,
           engine.setRenderScale,
-          await displayInterval(),
+          Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
-  overlay = parts.bench;
+  overlay = made.bench ?? tour?.overlay;
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
+  let called = last;
+  let beat = 1000 / 60; // the display's own time between frames
   const loop = (now: number): void => {
+    beat += (Math.min(now - called, 50) - beat) * 0.05;
+    called = now;
+    if (phone && beat < FAST_BEAT && now - last < PHONE_FRAME)
+      return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
-    if (sim.status & Status.online || !session.paused || online?.joining)
+    if (sim.status & Status.online || !session.paused || tour || online?.joining)
       owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;
     if (session.paused) controls.x = controls.y = controls.buttons = 0;
-    else parts.controls(controls);
+    else made.controls(controls);
     sim.setControls(controls);
     advance(dt, ticks, owed / TICK);
     online?.pump();
+    tour?.fly();
     engine.render(dt);
-    scaling?.update(dt, engine.stats.gpu);
+    scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
     requestAnimationFrame(loop);

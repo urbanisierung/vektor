@@ -122,8 +122,9 @@ fn main(
   let centre = g.grid_min + (vec3f(cell_coords(cell)) + 0.5) * g.grid_cell;
   // The margin covers rounding where a point on a face is assigned to this cell.
   let half_box = 0.5 * g.grid_cell + 0.001;
-  let first = cell * (CELL_LIGHTS + 1u);
+  let first = cell * CELL_WORDS;
   var count = 0u;
+  var four = 0u; // indices not yet written
   // In index order, so that sums over a list do not flicker.
   for (var w = 0u; w < 8u; w++) {
     var left = atomicLoad(&near_block[w]);
@@ -135,10 +136,17 @@ fn main(
         continue;
       }
       if reaches(lights[i], centre, half_box) {
+        four |= i << ((count & 3u) * 8u);
         count++;
-        cells[first + count] = i;
+        if (count & 3u) == 0u {
+          cells[first + count / 4u] = four;
+          four = 0u;
+        }
       }
     }
+  }
+  if (count & 3u) != 0u {
+    cells[first + count / 4u + 1u] = four;
   }
   cells[first] = count;
 }
