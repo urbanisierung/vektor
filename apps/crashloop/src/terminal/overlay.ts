@@ -6,7 +6,9 @@ import { Terminal } from "@xterm/xterm";
 import type { Terminal as Shell, TerminalIo } from "@vektor/cluster";
 import type { ClusterClient } from "../cluster/client";
 import { el } from "../dom";
+import { followViewport } from "../viewport";
 import { createEditor } from "./editor";
+import { createKeys, type Target } from "./keys";
 import { createSession } from "./session";
 import { themeOf } from "./themes";
 
@@ -15,6 +17,12 @@ const TWICE = 600;
 const COLS = 120;
 const ROWS = 34;
 const SIZES = { min: 12, max: 18 };
+/** The columns of a narrow screen that pans, and what xterm's scroll bar takes. */
+const PANNED = 100;
+const BAR = 14;
+/** Pixels of visible height under which the header goes. */
+const LOW = 260;
+const WRAP = "crashloop.wrap";
 /** Width and height of a character in font sizes. */
 const CELL = [0.61, 1.25] as const;
 
@@ -32,6 +40,8 @@ export interface Overlay {
   focus(): void;
   /** Pixels of a letter, 0 for as large as fits. */
   size(pixels: number): void;
+  /** Puts text at the cursor of the open terminal. */
+  type(text: string): void;
   /** The last rows on the screen of a machine that was used. */
   rows(id: TerminalId, count: number): string[] | null;
 }
@@ -46,12 +56,11 @@ export interface OverlayEvents {
   ran(id: TerminalId, line: string): void;
   /** A command was not allowed. */
   forbidden(): void;
+  /** Played by touch: the phone's keyboard, not xterm's. */
+  touch?(): boolean;
 }
 
-interface Machine {
-  xterm: Terminal;
-  body: HTMLElement;
-}
+type Machine = Target;
 
 export function createOverlay(
   root: HTMLElement,
@@ -63,8 +72,12 @@ export function createOverlay(
   const loading = el("span", "loading");
   const close = el("button", "", "✕");
   close.setAttribute("aria-label", "Leave the terminal");
-  const book = el("button", "", "Handbook F1");
-  const phone = el("button", "", "Phone F2");
+  const book = el("button", "", "Handbook", el("span", "f", " F1"));
+  const phone = el("button", "", "Phone", el("span", "f", " F2"));
+  const wrap = el("button", "wrap", "Wrap");
+  let wrapped = localStorage.getItem(WRAP) === "1";
+  wrap.setAttribute("aria-label", "Wrap long lines");
+  wrap.setAttribute("aria-pressed", String(wrapped));
   const bodies = el("div", "bodies");
   const box = el(
     "div",
@@ -77,6 +90,7 @@ export function createOverlay(
       loading,
       book,
       phone,
+      wrap,
       el("span", "keys", "Esc Esc leaves"),
       close,
     ),
@@ -84,7 +98,9 @@ export function createOverlay(
   );
   box.hidden = true;
   root.append(box);
-  const editor = createEditor(box);
+  const touching = (): boolean => on.touch?.() ?? false;
+  const editor = createEditor(box, touching);
+  const keys = createKeys(box, bodies, { leave: () => on.leave(), touch: touching });
   const machines = new Map<TerminalId, Machine>();
   let open: TerminalId | null = null;
   let escape = -TWICE;
@@ -95,7 +111,37 @@ export function createOverlay(
   book.addEventListener("click", on.book);
   phone.addEventListener("click", on.phone);
 
-  const fit = ({ xterm }: Machine): void => {
+  /** For thumbs: letters of 12 pixels or more, and on a narrow screen a wide one that pans. */
+  const fitThumbs = ({ xterm, body }: Machine): void => {
+    const [w, h] = [bodies.clientWidth - 12, bodies.clientHeight - 8];
+    const size = Math.max(SIZES.min, chosen || (w > 600 ? 13 : 12));
+    xterm.options.fontSize = size;
+    const screen = body.querySelector<HTMLElement>(".xterm-screen");
+    const cell = [
+      (screen?.offsetWidth ?? 0) / xterm.cols || size * CELL[0],
+      (screen?.offsetHeight ?? 0) / xterm.rows || size * CELL[1],
+    ] as const;
+    const across = Math.floor((w - BAR) / cell[0]);
+    const cols = Math.max(20, wrapped ? across : Math.max(PANNED, across));
+    xterm.resize(cols, Math.max(2, Math.floor(h / cell[1])));
+    if (xterm.element) xterm.element.style.width = `${Math.ceil(cols * cell[0]) + BAR}px`;
+    if (wrapped) body.scrollLeft = 0;
+  };
+
+  const fit = (machine: Machine): void => {
+    const { xterm } = machine;
+    const touch = touching();
+    // A disabled field takes no focus, so the phone's keyboard is ours to open.
+    if (xterm.textarea) xterm.textarea.disabled = touch;
+    box.classList.toggle("low", touch && box.clientHeight < LOW);
+    // Shorter words for a narrow header.
+    book.firstChild!.textContent = touch ? "Book" : "Handbook";
+    if (touch) {
+      fitThumbs(machine);
+      return keys.refresh();
+    }
+    keys.close();
+    if (xterm.element) xterm.element.style.width = "";
     const [w, h] = [bodies.clientWidth - 16, bodies.clientHeight];
     const size = Math.floor(Math.min(w / COLS / CELL[0], h / ROWS / CELL[1]));
     xterm.options.fontSize = chosen || Math.max(SIZES.min, Math.min(SIZES.max, size));
@@ -129,7 +175,6 @@ export function createOverlay(
       return !(e.ctrlKey && e.key === "v");
     });
     xterm.open(body);
-    const machine = { xterm, body };
     const terminal = cluster.terminal(id);
     const told: Shell = Object.create(terminal, {
       run: {
@@ -148,30 +193,45 @@ export function createOverlay(
         },
       },
     });
+    let ready = false;
     const session = createSession(told, xterm, async (name, text) => {
+      keys.close();
       const result = await editor.edit(name, text);
       xterm.focus();
       return result;
     });
+    const machine = { session, shell: terminal, xterm, body, ready: () => ready };
+    keys.add(machine);
     xterm.onWriteParsed(() => on.written(id));
     terminal.onReboot(() => {
       xterm.reset();
       session.start();
     });
     void terminal.opened.then(() => {
+      ready = true;
       session.start();
       xterm.onData((data) => session.data(data));
     });
     return machine;
   };
 
-  addEventListener("resize", () => refit());
-
   const refit = (): void => {
     if (open) fit(machines.get(open)!);
   };
+  addEventListener("resize", refit);
+  followViewport(root, window, refit);
+  // The class `touching` comes with the first finger, maybe while this is open.
+  new MutationObserver(refit).observe(root, { attributeFilter: ["class"] });
+  wrap.addEventListener("click", () => {
+    wrapped = !wrapped;
+    localStorage.setItem(WRAP, wrapped ? "1" : "0");
+    wrap.setAttribute("aria-pressed", String(wrapped));
+    refit();
+  });
+
   return {
     fit: refit,
+    type: (text) => void (open && keys.type(text)),
     focus: () => open && machines.get(open)?.xterm.focus(),
     size(pixels) {
       chosen = pixels;
@@ -200,18 +260,22 @@ export function createOverlay(
       let machine = machines.get(id);
       if (!machine) machines.set(id, (machine = start(id)));
       for (const [other, { body }] of machines) body.hidden = other !== id;
+      keys.close();
       fit(machine);
+      keys.show(machine);
       machine.xterm.focus();
     },
     hide() {
       if (open) machines.get(open)?.xterm.blur();
       open = null;
+      keys.close();
       box.hidden = true;
     },
     note(text) {
       if (note.textContent !== text) note.textContent = text;
     },
     progress(value) {
+      keys.progress(value);
       const percent = Math.floor(value * 100);
       if (percent === shown) return;
       shown = percent;

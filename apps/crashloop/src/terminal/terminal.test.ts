@@ -241,3 +241,39 @@ test("a pasted here-document is run line by line, and Ctrl-C at its prompt forge
   session.data("\x03");
   expect(screen.lines().at(-1)).toBe("$");
 });
+
+test("a field can mirror the line and write it", async () => {
+  const screen = screenOf(40);
+  const run = vi.fn(async (_line: string) => 0);
+  const session = createSession(terminal({ run }), screen, async () => null);
+  const seen: [string, number, boolean][] = [];
+  session.onLine(() => seen.push([session.line.text, session.line.cursor, session.busy]));
+  session.start();
+  session.edit("get pods", 3);
+  expect(screen.lines()).toEqual(["$ get pods"]);
+  expect(screen.cursor).toEqual([0, 5]);
+  expect(seen.at(-1)).toEqual(["get pods", 3, false]);
+  session.data("\r");
+  expect(seen.at(-1)).toEqual(["", 0, true]);
+  await settle();
+  expect(seen.at(-1)).toEqual(["", 0, false]);
+  expect(session.history).toEqual(["get pods"]);
+  expect(run.mock.calls[0]?.[0]).toBe("get pods");
+});
+
+test("writing the line ends a search; typing during a command waits on it", async () => {
+  const gate = Promise.withResolvers<number>();
+  const screen = screenOf(40);
+  const session = createSession(terminal({ run: () => gate.promise }), screen, async () => null);
+  session.start();
+  session.data("\x12");
+  expect(session.line.search).toBe(true);
+  session.edit("ls", 2);
+  expect(session.line.search).toBe(false);
+  session.data("\r");
+  session.edit("next", 4);
+  expect(screen.lines().at(-1)).toBe("");
+  gate.resolve(0);
+  await settle();
+  expect(screen.lines().at(-1)).toBe("$ next");
+});
