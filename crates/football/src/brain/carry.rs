@@ -298,7 +298,8 @@ fn shoot(world: &World, dice: &mut Dice, me: usize, from: Vec3, xg: f32, high: b
         z = -z;
     }
     // Nobody hits quite what they aim at, least of all in a hurry.
-    let off = sight::k(45) * range * poor * (1.0 + world.players[me].pressed);
+    let off = sight::k(45) * range * poor * (1.0 + world.players[me].pressed)
+        * if high { sight::k(47) } else { 1.0 };
     let (c, d) = (dice.roll() * off, dice.roll() * off * 0.6);
     let near = 0.45 + 0.35 * (b + 1.0) * 0.5;
     let placed = !high && (13.0..24.0).contains(&range) && z * from.z < 0.0 && b > -0.2;
