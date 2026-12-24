@@ -62,7 +62,8 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let distance = length(rel);
   fade *= smoothstep(0.4, 0.9, distance);
   if floods.on != 0u {
-    fade *= smoothstep(1.0, 4.0, distance);
+    // As far as it looks: a long lens brings the drops near, too.
+    fade *= smoothstep(1.5, 9.0, distance * 1.7 / g.proj[1][1]);
   }
   let near = g.near * 1.001;
   let centre = g.view_proj * vec4f(world, 1.0);
@@ -86,7 +87,11 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   let len = min(whole, MOST_LENGTH * g.resolution.y);
   let radius = fall.radii[snow][box];
   let wide = radius * g.resolution.y * g.proj[1][1] / centre.w;
-  let width = clamp(wide, MIN_WIDTH, MOST_WIDTH[snow]);
+  var most = MOST_WIDTH[snow];
+  if floods.on != 0u && snow == 0u {
+    most = max(MIN_WIDTH, 0.0018 * g.resolution.y); // threads, not ribbons, before faces
+  }
+  let width = clamp(wide, MIN_WIDTH, most);
   // Fainter instead of thinner.
   var alpha = fade * min(wide / MIN_WIDTH, 1.0);
   if snow == 1u {
@@ -107,7 +112,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   }
   if floods.on != 0u {
     // Dry under the roofs. Drops shine against the lamps.
-    alpha *= rain_at(world) * select(1.7, 1.0, snow == 1u);
+    alpha *= rain_at(world) * select(1.2, 1.0, snow == 1u);
     if alpha <= 0.0 {
       return Drop();
     }
