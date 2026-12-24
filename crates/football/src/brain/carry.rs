@@ -238,7 +238,11 @@ pub fn decide(
     // Away with it.
     if in_box(from.x, from.z, -side) || own_end && (pressed > 0.4 || high) {
         let z = if from.z < 0.0 { -1.0 } else { 1.0 };
-        let to = on_pitch(from + Vec3::new(42.0 * side, 0.0, z * 14.0), 4.0);
+        let mut to = on_pitch(from + Vec3::new(42.0 * side, 0.0, z * 14.0), 4.0);
+        // Close to the own line and in need: behind it, rather a corner than a goal.
+        if from.x * side < -HALF_LENGTH + 8.0 && from.z.abs() > 5.0 && pressed > 0.5 {
+            to = from + Vec3::new(-14.0 * side, 0.0, z * 9.0);
+        }
         let risk = lose(from) * (0.25 + 0.5 * pressed);
         if best < 0.012 - 0.35 * risk || high && pressed > 0.2 {
             return Choice {

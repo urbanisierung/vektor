@@ -238,7 +238,7 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
         if matches!(p.act, Act::Shoot | Act::Volley) || p.act == Act::Head && going {
             world.counts[team][count::SHOTS] += 1;
             world.referee.shot = Some((i as u8, going));
-        } else {
+        } else if !world.cleared(i) {
             world.counts[team][count::PASSES] += 1;
             world.referee.passer = Some(i as u8);
         }
@@ -247,6 +247,7 @@ pub fn touched(world: &mut World, i: usize, touch: Touch) {
         return;
     }
     let r = &mut world.referee;
+    r.indirect &= i == usize::from(world.set.taker);
     if matches!(touch, Touch::Won | Touch::Poked) {
         r.won |= 1 << i;
     }

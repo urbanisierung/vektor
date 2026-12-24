@@ -667,7 +667,10 @@ pub fn hands(
     let firm = hard < 7.0
         || ((held_by_hands || chest) && hard + 9.0 * stretch + 1.5 * dice.roll() < holds);
     if firm && p.act != Act::Punch {
+        // Variant 1: lying there with it.
+        let lies = p.act == Act::Dive;
         p.begin(Act::Hold, Meet::default());
+        p.variant = u8::from(lies);
         p.yaw = yaw_of(Vec3::X * -end);
         p.vel = Vec3::ZERO;
         if (p.pos.x - line) * end > -0.6 {
@@ -697,6 +700,11 @@ pub fn hands(
         let time = (deep / 4.0).max(0.15);
         let rise = (GOAL_HEIGHT + 0.6 - at.y + 4.9 * time * time) / time;
         Vec3::new(-out * 4.0, rise.clamp(3.0, 11.0), away * 2.0)
+    } else if stretch > 0.3 && deep < 3.0 && at.z.abs() > 1.6 {
+        // Round the post.
+        let wide = 9.0 + 0.15 * hard;
+        let time = (GOAL_HALF + 0.5 - at.z.abs()).max(0.0) / wide + 0.08;
+        Vec3::new(-out * (deep / time).min(6.0), 1.5, away * wide)
     } else if stretch > 0.3 || hard > 20.0 {
         Vec3::new(
             out * (2.5 + dice.roll()),

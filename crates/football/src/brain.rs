@@ -103,7 +103,6 @@ pub struct TeamMind {
     /// Tick in which the ball changed sides last.
     pub turned: u32,
     pub dbg: [f32; 4],
-    pub to: Vec3,
 }
 impl Default for TeamMind {
     fn default() -> Self {
@@ -120,7 +119,6 @@ impl Default for TeamMind {
             mate: no,
             turned: 0,
             dbg: [0.0; 4],
-            to: Vec3::ZERO,
         }
     }
 }
@@ -302,17 +300,13 @@ fn with_ball(world: &mut World, setup: &Setup, team: usize, level: &Level) {
     // The kick is on its way: remember who it is for.
     if p.act != Act::Move && p.act != Act::Trap && p.act != Act::React {
         let choice = &mut world.minds.men[me].choice;
-        if let Some(mate) = choice.mate.take() {
-            let d = choice.dbg;
-            let to = if let Make::Pass { to, .. } = choice.make {
-                to
-            } else {
-                Vec3::ZERO
-            };
-            world.minds.teams[team].dbg = d;
-            world.minds.teams[team].to = to;
-            let team = &mut world.minds.teams[team];
-            (team.mate, team.from) = (mate, me as u8);
+        let to = choice.mate.take();
+        let team = &mut world.minds.teams[team];
+        if to.is_some() {
+            team.dbg = choice.dbg;
+        }
+        if choice.make != Make::Nothing {
+            (team.mate, team.from) = (to.unwrap_or(NOBODY as u8), me as u8);
         }
         choice.make = Make::Nothing;
         world.minds.men[me].next = 0;
@@ -478,6 +472,15 @@ fn press(world: &World, setup: &Setup, me: usize) -> Want {
 }
 
 impl World {
+    /// The computer has just kicked it away, for nobody.
+    pub fn cleared(&self, i: usize) -> bool {
+        let led = self.pads.iter().any(|p| p.on && usize::from(p.leads) == i);
+        let long = matches!(self.players[i].act, Act::Loft | Act::Head | Act::Volley);
+        self.phase == Phase::Play
+            && !led
+            && long
+            && usize::from(self.minds.teams[i / 11].mate) == NOBODY
+    }
     /// How well the computer plays for a team: the mates of a person always normally.
     pub fn level_of(&self, team: usize) -> usize {
         let led = self
