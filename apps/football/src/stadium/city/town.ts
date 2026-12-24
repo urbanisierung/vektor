@@ -505,6 +505,11 @@ export function town(kit: Kit, plan: Town): void {
       if (off > mid) {
         if (!whole || (kit.lean && (i + 2 * k) % 3)) continue;
         // Far off: two long bodies with roofs.
+        if (!kit.lean && up(x, z) < 0.5)
+          kit.of(PAVEMENT).flat(
+            corners.map(([px, pz]) => [px, pz] as P2),
+            0.04,
+          );
         const flat: Style = { ...style, roof: style.roof === "flat" ? "flat" : "gable" };
         delete (flat as { chimney?: Stuff }).chimney;
         for (const side of kit.lean || off > 850 ? [0] : [-1, 1]) {
