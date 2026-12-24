@@ -8,6 +8,7 @@ import {
   type Camera,
   type EngineContext,
   type Feature,
+  type FloodsDesc,
   type Frame,
   LIGHT_FLOATS,
   LightKind,
@@ -130,6 +131,7 @@ export function createShadows(
   box: Float32Array,
   stats: Stats,
   sight: Sight,
+  stadium: () => FloodsDesc | null,
 ) {
   const { device } = ctx;
   const { staticSide, dynamicSide } = resources;
@@ -491,9 +493,14 @@ export function createShadows(
 
   /** A view straight down on the static casters, over everything the lights reach and more. */
   const planCover = (): void => {
-    const [x, y, z] = [box[0]!, box[1]! - COVER_MARGIN, box[2]!];
-    const [w, d] = [box[4]! * GRID[0], box[6]! * GRID[2]];
-    const h = box[5]! * GRID[1] + 2 * COVER_MARGIN;
+    let [x, y, z] = [box[0]!, box[1]! - COVER_MARGIN, box[2]!];
+    let [w, d] = [box[4]! * GRID[0], box[6]! * GRID[2]];
+    let h = box[5]! * GRID[1] + 2 * COVER_MARGIN;
+    const built = stadium();
+    if (built) {
+      [x, y, z] = [built.min[0], built.min[1] - 1, built.min[2]];
+      [w, h, d] = [built.max[0] - x, built.max[1] + 2 - y, built.max[2] - z];
+    }
     header.set([x, y, z], 0);
     header.set([w, h, d], 4);
     const centre = [x + w / 2, y, z + d / 2];
