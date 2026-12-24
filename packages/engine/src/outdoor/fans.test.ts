@@ -17,10 +17,12 @@ test("lists lie one after another and have room for everybody they may get", () 
   const { ranges, instances } = planLists(taken, { nears: 2, middles: 3 } as never);
   let first = 0;
   for (let i = 0; i < ranges.length; i += 2) {
-    expect(ranges[i]).toBe(first);
-    first += ranges[i + 1]!;
+    expect(ranges[i]).toBeGreaterThanOrEqual(first);
+    // 32 bytes each, and a binding starts at a multiple of 256.
+    expect(ranges[i]! % 8).toBe(0);
+    first = ranges[i]! + ranges[i + 1]!;
   }
-  expect(instances).toBe(first);
+  expect(instances).toBeGreaterThanOrEqual(first);
   expect(room(ranges, 0)).toBe(2);
   // Those who work beside the pitch always have a body.
   expect(room(ranges, FAN_TYPES)).toBe(3 + 1);

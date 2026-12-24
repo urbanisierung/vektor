@@ -35,6 +35,8 @@ import { type Scene } from "./scene";
 import { before, structOf } from "./terrain";
 
 const INSTANCE_BYTES = 32;
+/** Lists begin at multiples of it: a binding begins at whole 256 bytes. */
+const ALIGNED = 256 / INSTANCE_BYTES;
 const ARGUMENT_WORDS = 5;
 const VIEWS = 5;
 /** Pictures in a sheet, across and up: `COLUMNS`, `ROWS` in fans_draw.wgsl. One sheet per kind of body. */
@@ -94,7 +96,7 @@ export function planLists(seats: Uint32Array, { nears, middles }: Detail) {
   let first = 0;
   rooms.forEach((n, i) => {
     ranges.set([first, n], i * 2);
-    first += n;
+    first += Math.ceil(n / ALIGNED) * ALIGNED;
   });
   return { ranges, instances: first };
 }
@@ -154,11 +156,11 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
     const instances = device.createBuffer({
       label: "fans instances",
       size: plan.instances * INSTANCE_BYTES,
-      usage: STORAGE | AS_VERTEX,
+      usage: STORAGE,
     });
     owned.push(instances);
     const meshes = bodies.map((b) => ({
-      vertices: upload("vertices", AS_VERTEX, b.vertices),
+      vertices: upload("vertices", AS_VERTEX | STORAGE, b.vertices),
       indices: upload("indices", INDEX, b.indices),
       count: b.indices.length,
     }));
@@ -180,6 +182,15 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
       label: "fans poses",
       entries: [{ binding: 0, visibility: VERTEX, buffer: { type: "read-only-storage" } }],
     });
+    // Read from storage: WebKit hangs on indirect draws with vertex buffers (bug 321876).
+    const drawLayout = device.createBindGroupLayout({
+      label: "fans draw",
+      entries: [0, 1, 2].map((binding) => ({
+        binding,
+        visibility: VERTEX,
+        buffer: { type: "read-only-storage" },
+      })),
+    });
     const none = device.createBindGroupLayout({ label: "none", entries: [] });
 
     const vertexBuffer: GPUVertexBufferLayout = {
@@ -188,14 +199,6 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
         { format: "float32x3", offset: 0, shaderLocation: 0 },
         { format: "snorm8x4", offset: 12, shaderLocation: 1 },
         { format: "uint8x4", offset: 16, shaderLocation: 2 },
-      ],
-    };
-    const instanceBuffer: GPUVertexBufferLayout = {
-      arrayStride: INSTANCE_BYTES,
-      stepMode: "instance",
-      attributes: [
-        { format: "uint32x4", offset: 0, shaderLocation: 3 },
-        { format: "uint32x4", offset: 16, shaderLocation: 4 },
       ],
     };
     const own =
@@ -220,19 +223,12 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
         layout: device.createPipelineLayout({
           bindGroupLayouts: [
             ctx.globalsLayout,
-            poseLayout,
+            drawLayout,
             prepass ? none : scene.screenLayout,
             scene.materialLayout,
           ],
         }),
-        vertex: {
-          module,
-          entryPoint: `vs_${form}`,
-          buffers: body
-            ? [vertexBuffer, instanceBuffer]
-            : // The same slot for the instances in every form.
-              [null, instanceBuffer],
-        },
+        vertex: { module, entryPoint: `vs_${form}` },
         fragment: {
           module,
           entryPoint: prepass ? "fs_prepass" : "fs",
@@ -262,12 +258,31 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
       poseLayout,
       poseGroup,
     );
+    const { ranges: rooms } = plan;
+    const groups = Array.from({ length: rooms.length / 2 }, (_, i) =>
+      device.createBindGroup({
+        label: "fans draw",
+        layout: drawLayout,
+        entries: [
+          { binding: 0, resource: { buffer: poseBuffer } },
+          // Pictures and the rest have no vertices: any buffer will do.
+          { binding: 1, resource: { buffer: (meshes[i] ?? meshes[0]!).vertices } },
+          {
+            binding: 2,
+            resource: {
+              buffer: instances,
+              offset: rooms[i * 2]! * INSTANCE_BYTES,
+              size: rooms[i * 2 + 1]! * INSTANCE_BYTES,
+            },
+          },
+        ],
+      }),
+    );
     return {
       frame,
       args,
       reset,
-      ranges: plan.ranges,
-      instances,
+      groups,
       meshes,
       detail,
       count: seats.length / FAN_SEAT_WORDS,
@@ -281,7 +296,6 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
           resource: { buffer },
         })),
       }),
-      poseGroup,
       empty: device.createBindGroup({ layout: none, entries: [] }),
       pictures,
       prepass: FORMS.map((form) => pipeline(form, true)),
@@ -470,17 +484,15 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
   };
 
   const draw = (pass: GPURenderPassEncoder, pipelines: readonly GPURenderPipeline[]): void => {
-    const { args, instances, meshes, ranges, poseGroup, pictures } = made!;
-    pass.setBindGroup(1, poseGroup);
+    const { args, meshes, groups, pictures } = made!;
     pass.setBindGroup(3, pictures);
-    const lists = ranges.length / 2;
+    const lists = groups.length;
     for (let i = 0; i < lists; i++) {
       const mesh = meshes[i];
       // Bodies, pictures large and small, then one list per form.
       pass.setPipeline(pipelines[mesh ? 0 : Math.max(1, i - meshes.length)]!);
-      pass.setVertexBuffer(1, instances, ranges[i * 2]! * INSTANCE_BYTES);
+      pass.setBindGroup(1, groups[i]!);
       if (mesh) {
-        pass.setVertexBuffer(0, mesh.vertices);
         pass.setIndexBuffer(mesh.indices, "uint32");
         pass.drawIndexedIndirect(args, i * ARGUMENT_WORDS * 4);
       } else pass.drawIndirect(args, i * ARGUMENT_WORDS * 4);

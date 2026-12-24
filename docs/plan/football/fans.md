@@ -36,6 +36,6 @@ pixels high, where fewer show, and the sum stays inside the limit. Sewing the bo
 **Not measured: the time on a real graphics card** (limit 1.2 ms), nor on a real phone.
 
 Stills: `mood=goal|goalAway|near|foul|end|jump|clap|scarf|arms|wave|calm`, `show=0..1`, `lights=0..1`, `crowd=0..1`. Close to a stand use
-`tier=low&ticks=2&settle=2` at 960x442 or less.
+`tier=low&ticks=2&settle=3` at 960x442 or less; with `settle=2` jumping people look smeared.
 
 Open: people beside the pitch cast no shadow on the grass; the walk-out only holds up the choreography.

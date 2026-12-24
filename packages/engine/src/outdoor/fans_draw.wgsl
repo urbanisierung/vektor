@@ -48,12 +48,25 @@ fn size_of(look: vec4u) -> vec2f { // breadth, height
   let tall = mix(0.5, 1.2, f32((look.x >> 12u) & 0xffu) / 255.0);
   return vec2f(mix(0.85, 1.25, f32((look.x >> 20u) & 63u) / 63.0) * mix(1.0, tall, 0.7), tall);
 }
+@group(1) @binding(1) var<storage, read> vertices: array<u32>; // five words each, as `Vertex`
+@group(1) @binding(2) var<storage, read> people: array<Instance>;
+fn vertex_at(index: u32) -> Vertex {
+  let o = index * 5u;
+  let b = vertices[o + 4u];
+  return Vertex(
+    bitcast<vec3f>(vec3u(vertices[o], vertices[o + 1u], vertices[o + 2u])),
+    unpack4x8snorm(vertices[o + 3u]),
+    vec4u(b & 255u, (b >> 8u) & 255u, (b >> 16u) & 255u, b >> 24u),
+  );
+}
 fn place(in: Instance) -> vec3f {
   return bitcast<vec3f>(in.at.xyz);
 }
 
 @vertex
-fn vs_body(v: Vertex, i: Instance) -> Varying {
+fn vs_body(@builtin(vertex_index) index: u32, @builtin(instance_index) who: u32) -> Varying {
+  let v = vertex_at(index);
+  let i = people[who];
   let word = i.at.w;
   let pose = blend_poses(poses[word & 31u], poses[(word >> 5u) & 31u], f32((word >> 10u) & 0xffu) / 255.0);
   let size = size_of(i.look);
@@ -81,7 +94,8 @@ fn vs_body(v: Vertex, i: Instance) -> Varying {
 }
 
 @vertex
-fn vs_card(@builtin(vertex_index) index: u32, i: Instance) -> Varying {
+fn vs_card(@builtin(vertex_index) index: u32, @builtin(instance_index) who: u32) -> Varying {
+  let i = people[who];
   // A strip of two triangles, or one triangle around them for the smallest.
   let big = (i.at.w >> 30u) != 0u;
   var corner = vec2f(f32(index & 1u), f32(index >> 1u));
@@ -120,7 +134,8 @@ fn vs_card(@builtin(vertex_index) index: u32, i: Instance) -> Varying {
 
 // One card of a choreography, held overhead.
 @vertex
-fn vs_sheet(@builtin(vertex_index) index: u32, i: Instance) -> Varying {
+fn vs_sheet(@builtin(vertex_index) index: u32, @builtin(instance_index) who: u32) -> Varying {
+  let i = people[who];
   let corner = vec2f(f32(index & 1u) - 0.5, f32(index >> 1u) - 0.5);
   let yaw = yaw_of(i.look);
   let seed = f32(i.look.w >> 24u) / 255.0;
@@ -142,7 +157,8 @@ fn vs_sheet(@builtin(vertex_index) index: u32, i: Instance) -> Varying {
 const CLOTH = vec2u(12u, 6u);
 // A pole and its cloth: CLOTH cells of two triangles after six for the pole.
 @vertex
-fn vs_flag(@builtin(vertex_index) index: u32, i: Instance) -> Varying {
+fn vs_flag(@builtin(vertex_index) index: u32, @builtin(instance_index) who: u32) -> Varying {
+  let i = people[who];
   let seed = f32(i.look.w >> 24u) / 255.0;
   let large = 0.8 + 1.1 * seed * seed;
   let beat = g.time * (2.4 - large * 0.55) + seed * 50.0;
@@ -186,7 +202,8 @@ fn vs_flag(@builtin(vertex_index) index: u32, i: Instance) -> Varying {
 }
 
 @vertex
-fn vs_glow(@builtin(vertex_index) index: u32, i: Instance) -> Varying {
+fn vs_glow(@builtin(vertex_index) index: u32, @builtin(instance_index) who: u32) -> Varying {
+  let i = people[who];
   let corner = vec2f(f32(index & 1u), f32(index >> 1u)) * 2.0 - 1.0;
   let yaw = yaw_of(i.look);
   let ahead = vec3f(-sin(yaw), 0.0, -cos(yaw));

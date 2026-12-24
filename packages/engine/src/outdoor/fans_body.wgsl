@@ -16,8 +16,8 @@ struct Vertex {
 }
 // A supporter to draw, written by fans_act.wgsl.
 struct Instance {
-  @location(3) at: vec4u, // place as float bits; pose | second pose << 5 | share of it << 10 (8 bits) | fade << 18 (6) | direction << 24 | type << 25 | light << 27
-  @location(4) look: vec4u, // yaw << 0 (12) | height << 12 (8) | girth << 20 (6) | pattern << 26 (3) | staff << 29; top | second << 16; legs | accent << 16; skin (3) | hair << 3 (4) | scarf << 7 | head << 8 (8) | sway << 16 (8) | seed << 24
+  at: vec4u, // place as float bits; pose | second pose << 5 | share of it << 10 (8 bits) | fade << 18 (6) | direction << 24 | type << 25 | light << 27
+  look: vec4u, // yaw << 0 (12) | height << 12 (8) | girth << 20 (6) | pattern << 26 (3) | staff << 29; top | second << 16; legs | accent << 16; skin (3) | hair << 3 (4) | scarf << 7 | head << 8 (8) | sway << 16 (8) | seed << 24
 }
 const HIPS = 0u;
 const CHEST = 1u;
