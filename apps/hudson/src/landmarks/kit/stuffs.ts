@@ -60,6 +60,8 @@ const table = {
   roof: { ...plain("lm-granite", 9), baseColor: [0.22, 0.215, 0.21] },
   roofPale: { ...plain("lm-limestone", 9), baseColor: [0.5, 0.5, 0.49] },
   copper: { ...plain("lm-copper", 5), baseColor: [0.27, 0.46, 0.38] },
+  /** Brick without windows. */
+  brickPlain: { ...plain("lm-limestone", 3), baseColor: [0.33, 0.13, 0.08] },
   // Steel, painted.
   steelGrey: { ...plain("lm-steel", 2), baseColor: [0.4, 0.42, 0.43] },
   steelBlue: { ...plain("lm-steel", 2), baseColor: [0.16, 0.27, 0.38] },
