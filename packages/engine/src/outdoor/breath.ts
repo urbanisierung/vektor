@@ -1,5 +1,6 @@
 /** Breath that shows in the cold (`Floods.cold`): a few puffs in front of every tall caster near the camera, one draw. */
 import { type EngineContext, type Feature, MAX_CASTERS } from "../api";
+import { KEEP_DEPTH } from "../gpu/depth";
 import shader from "./breath.wgsl?raw";
 
 /** Of everybody at once: 32 people, a breath of some three seconds, puffs that live for `LIFE`. */
@@ -153,7 +154,7 @@ export function createBreath(
         desc ??= {
           label: "breath",
           colorAttachments: [{ view: hdr.createView(), loadOp: "load", storeOp: "store" }],
-          depthStencilAttachment: { view: depth.createView(), depthReadOnly: true },
+          depthStencilAttachment: { view: depth.createView(), ...KEEP_DEPTH },
         };
         device.queue.writeBuffer(made.buffer, 0, puffs.data);
         Object.assign(desc, frame.timestamps("breath"));

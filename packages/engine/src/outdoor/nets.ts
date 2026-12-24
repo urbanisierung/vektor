@@ -1,5 +1,6 @@
 /** Nets of cord: sheets of quads whose meshes the fragment shader draws. See `NetDesc`. */
 import type { EngineContext, Feature, Net, NetDesc, Stats } from "../api";
+import { KEEP_DEPTH } from "../gpu/depth";
 import shader from "./nets.wgsl?raw";
 
 /** As `Net` in nets.wgsl. */
@@ -95,7 +96,7 @@ export function createNets(ctx: EngineContext, stats: Stats) {
     desc = {
       label: "nets",
       colorAttachments: [{ view: views.hdr, loadOp: "load", storeOp: "store" }],
-      depthStencilAttachment: { view: views.depth, depthReadOnly: true },
+      depthStencilAttachment: { view: views.depth, ...KEEP_DEPTH },
     };
     for (const h of held) h.group = undefined;
   }
