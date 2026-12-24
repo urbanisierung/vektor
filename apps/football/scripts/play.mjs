@@ -282,6 +282,14 @@ async function touch(width, height) {
     const box = await page.locator(selector).boundingBox();
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
+  // Walk-out, line-up and toss come first: a tap skips each.
+  const pad = page.locator(".pad-hold.d");
+  for (let quiet = 0, taps = 0; quiet < 4 && taps < 40; taps++) {
+    await hand.down(4, width * 0.5, height * 0.4);
+    await hand.up(4);
+    await page.waitForTimeout(1500);
+    quiet = (await pad.isVisible()) ? quiet + 1 : 0;
+  }
   // The first touch shows the pad on any device.
   await hand.down(1, width * 0.2, height * 0.6);
   await hand.move(1, width * 0.2 + 40, height * 0.6 - 20);
