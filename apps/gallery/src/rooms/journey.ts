@@ -9,6 +9,7 @@ import { benchesOf, leatherBench } from "./parts";
 import { buildValley, FRAME } from "./valley";
 
 const CEILING = 9.6;
+export const HOOD = "hood";
 /** Half the width that the closed curtains cover, and of one that is drawn aside. */
 const CURTAIN = { half: 4.35, gathered: 1.0, top: 5.25, z: FRAME.z + 0.62 } as const;
 /** Seconds they take. */
@@ -83,8 +84,8 @@ export function buildJourney(kit: Kit): { journey: Journey; ready: Promise<void>
   const frames = new Frames(kit);
   frames.add(r, [0, FRAME.height / 2, z], 0, FRAME.width, FRAME.height, "ornate", 3.1);
   frames.flush();
-  // A hood of darkness over the valley, so that no day falls into it.
-  const hood = r.flat(m.black);
+  // A hood of darkness over the valley, so that no day falls into it. Gallery hides it from the hall's glass vault.
+  const hood = r.flat(m.black, true, HOOD);
   const wall = (points: V3[], out: V3): void => hood.face(points, out);
   const [w, e, n, s, t] = [-24, 24, -62, -39.2, 24];
   wall(

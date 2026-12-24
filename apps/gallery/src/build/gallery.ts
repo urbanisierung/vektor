@@ -12,7 +12,7 @@ import { buildEndless, type Endless } from "../rooms/endless";
 import { buildFoyer } from "../rooms/foyer";
 import { buildGold } from "../rooms/gold";
 import { buildHall, VAULT_TOP } from "../rooms/hall";
-import { buildJourney, type Journey } from "../rooms/journey";
+import { buildJourney, type Journey, HOOD } from "../rooms/journey";
 import { buildLong } from "../rooms/long";
 import { buildOutside } from "../rooms/outside";
 import { createHours, type Hours } from "./hours";
@@ -104,6 +104,7 @@ export async function createGallery(
     ),
   );
   let here = roomIndex("foyer");
+  let hooded = true;
   const near = (room: number): boolean => neighbours[here]![room]!;
   return {
     kit,
@@ -119,6 +120,10 @@ export async function createGallery(
       hours.update(dt);
       if (here === FOYER || here === HALL) wave?.update(dt, x, z);
       aurora?.update(dt, x, z, here === AURORA, near(AURORA) || near(JOURNEY));
+      if (hooded !== (here === JOURNEY || here === AURORA)) {
+        hooded = !hooded;
+        kit.show(HOOD, hooded);
+      }
       way?.journey.update(dt, x, z, here === JOURNEY);
       endless?.update(dt, x, z, here === ENDLESS, near(ENDLESS));
       stream.update(dt, x, z, near);
