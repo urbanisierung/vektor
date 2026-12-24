@@ -23,6 +23,7 @@ export function createTag(yes: () => void, no: () => void) {
   cancel.className = "no";
   box.append(text, note, asks);
   document.body.append(box);
+  let bar: Element | null = null;
   let [x, y, words, more, bad, asking] = [0, 0, "", "", false, false];
   return {
     hide(): void {
@@ -41,7 +42,10 @@ export function createTag(yes: () => void, no: () => void) {
       const wide = box.offsetWidth;
       const tall = box.offsetHeight;
       const nx = Math.round(Math.min(Math.max(px, 8), innerWidth - wide - 8));
-      const ny = Math.round(Math.min(Math.max(py, 8), innerHeight - tall - 8));
+      // Never over the buttons at the bottom.
+      bar ??= document.querySelector("#hud .bottom");
+      const floor = bar?.getBoundingClientRect().top ?? innerHeight;
+      const ny = Math.round(Math.min(Math.max(py, 8), floor - tall - 8));
       if (nx === x && ny === y) return;
       [x, y] = [nx, ny];
       box.style.transform = `translate(${x}px, ${y}px)`;
