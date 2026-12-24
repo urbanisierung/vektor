@@ -11,6 +11,8 @@
     "./shot": "./shot.mjs",
     "./phone": "./phone.mjs",
     "./nature": "./src/nature.ts",
+    "./shape": "./src/shape.ts",
+    "./surfaces": "./src/surfaces.ts",
     "./bench": "./src/bench.ts",
     "./stats": "./src/stats.ts",
     "./shell.css": "./src/shell.css",
@@ -24,7 +26,8 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@vektor/engine": "workspace:*"
+    "@vektor/engine": "workspace:*",
+    "earcut": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
