@@ -1,4 +1,4 @@
-/** Life without a purpose: birds, boats, sheep and cows, smoke and steam, flags, balloons. */
+/** Life without a purpose: boats, sheep and cows, smoke and steam. */
 import { type CrowdPatch, isLean } from "@vektor/engine";
 import { CHUNKS, COVER_SIDE } from "@vektor/wayleave-wasm";
 import type { Setup } from "../game";
@@ -27,14 +27,11 @@ export function createWild({ engine, city }: Setup, sky: Sky): Living {
   const sailing = add(water.sailing);
   const moored = add(water.moored);
   const steam = add(water.steam);
-  const balloons = add(place.balloons(-1200, -200, lean));
 
   // What follows the city.
   let herds: CrowdPatch | null = null;
-  let birds: CrowdPatch | null = null;
   let works: CrowdPatch | null = null;
   let chimneys: CrowdPatch | null = null;
-  let flags: CrowdPatch | null = null;
   let seen = -1;
   let since = 0;
   let age = 0;
@@ -53,12 +50,10 @@ export function createWild({ engine, city }: Setup, sky: Sky): Living {
       place.houses(list, words, floats);
     }
     const taken = place.built(list, city.roads().words);
-    for (const patch of [herds, birds, works, chimneys, flags]) patch?.remove();
+    for (const patch of [herds, works, chimneys]) patch?.remove();
     herds = add(place.herds(ground, taken, lean));
-    birds = add(place.flocks(ground, list, rivers, lean));
     works = add(place.works(list));
     chimneys = add(place.chimneys(list, lean));
-    flags = add(place.flags(list));
   };
 
   const weather = (): void => {
@@ -67,17 +62,13 @@ export function createWild({ engine, city }: Setup, sky: Sky): Living {
     const light = sky.sun[1]! > -0.03;
     const out = !foul && sky.lying < 0.4;
     show(herds, out);
-    show(birds, light && !foul);
     show(sailing, light && !foul && season !== "winter");
     show(moored, !light || foul || season === "winter");
     // From November to the middle of April.
     show(chimneys, yearDay >= 210 || yearDay < 20);
     const cold = season === "autumn" || season === "winter";
     show(steam, cold && hour > 4 && hour < 11 && !foul);
-    const calm = kind === "clear" || kind === "scattered";
-    show(balloons, season === "summer" && hour > 4.5 && hour < 10 && calm);
     show(works, true);
-    show(flags, true);
     crowd.night = sky.lamps;
   };
 

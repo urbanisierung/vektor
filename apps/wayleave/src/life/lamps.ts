@@ -92,7 +92,7 @@ export function createLamps({ engine, city }: Setup, sky: Sky): Living {
     for (const patch of patches) patch.remove();
     patches.length = 0;
     // A copy: asking for a height ends the answer's life.
-    lamps = placeLamps(city.roads().words.slice(), city.height);
+    lamps = placeLamps(city.laid().roads.words.slice(), city.height);
     add(lamps, (data, at, l) => {
       data.set([l.x, l.y, l.z, l.seed, l.heading, LAMP_STYLE[l.kind]!.scale], at);
       return 0;

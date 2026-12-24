@@ -1,7 +1,17 @@
 import { Area } from "@vektor/newyork";
 import { Building, COVER_SIDE, LaidRoad, Zone } from "@vektor/wayleave-wasm";
 import { describe, expect, it } from "vite-plus/test";
-import { growPatch, leafTints, PATCH } from "./trees_place";
+import { growPatch, Kind, leafTints, PATCH, Thing } from "./trees_place";
+import {
+  birchTree,
+  broadTree,
+  crownFar,
+  crownMid,
+  firTree,
+  ovalTree,
+  poplarTree,
+  TALL,
+} from "./trees_shapes";
 
 const flat = (kind: number) => ({
   cover: new Uint8Array(COVER_SIDE ** 2).fill(kind),
@@ -50,7 +60,7 @@ describe("trees", () => {
   });
 
   it("plants what the town asks for", () => {
-    const given = Float32Array.of(100, 5, 120, 2, 10.5, 0.5, 700, 5, 120, 0, 10.5, 0.5);
+    const given = Float32Array.of(100, 5, 120, 2, TALL, 0.5, 700, 5, 120, 0, TALL, 0.5);
     const data = growPatch(8, 8, flat(Area.town), none, none, given, false);
     expect(data.length).toBe(8);
     expect([data[0], data[2], data[5]]).toEqual([100, 120, 1]);
@@ -61,5 +71,33 @@ describe("trees", () => {
     expect(spring[1]).toBeGreaterThan(spring[0]);
     expect(autumn[0]).toBeGreaterThan(autumn[1]);
     expect(leafTints(360)).toEqual(leafTints(0));
+  });
+
+  it("mixes the kinds", () => {
+    const data = growPatch(8, 8, flat(Area.wood), none, none, empty, false);
+    const bits = new Uint32Array(data.buffer);
+    const kinds = new Set(places(data).map((_, i) => (bits[i * 8 + 7]! >>> 16) & 0xff));
+    for (const k of [Thing.woodOak, Thing.woodLime, Thing.woodBirch, Thing.fillOak]) {
+      expect(kinds).toContain(k);
+    }
+    expect(leafTints(195, Kind.birch)).not.toEqual(leafTints(195, Kind.oak));
+  });
+
+  it("keeps the shapes cheap and on the ground", () => {
+    const most: [ReturnType<typeof broadTree>, number][] = [
+      [broadTree(1), 450],
+      [ovalTree(1), 450],
+      [birchTree(1), 450],
+      [poplarTree(1), 160],
+      [firTree(1), 80],
+      [crownMid(1), 90],
+      [crownFar(1), 14],
+    ];
+    for (const [shape, triangles] of most) {
+      expect(shape.indices.length / 3).toBeLessThanOrEqual(triangles);
+      const high = shape.vertices.filter((_, i) => i % 8 === 1);
+      expect(Math.max(...high)).toBeLessThan(TALL * 1.15);
+      expect(Math.min(...high)).toBeGreaterThanOrEqual(0);
+    }
   });
 });

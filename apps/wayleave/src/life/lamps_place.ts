@@ -1,5 +1,5 @@
-/** Where the street lamps stand, and their shapes. Pure: the sim's road table in, lamps out. */
-import { Road, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
+/** Where the street lamps stand, and their shapes. Pure: the sim's laid roads in, lamps out. */
+import { Form, LaidRoad, ROAD_WIDTHS, RoadKind } from "@vektor/wayleave-wasm";
 
 export interface Lamp {
   /** Foot of the post. */
@@ -31,8 +31,12 @@ export const HEAD_HIGH = 7.75;
 export const HEAD_OUT = 1.7;
 /** Metres from the kerb to the post. */
 const VERGE = 0.8;
+/** And on a bridge, where the deck ends. */
+const RAIL = 0.3;
 const CELL = 32;
 const CLOSEST = 9;
+/** Metres in height from which two things are over and under each other, not side by side. */
+const CLEAR = 4;
 
 const hash = (a: number, b: number): number => {
   let h = Math.imul(a ^ 0x27d4eb2d, 0x85ebca6b) ^ Math.imul(b + 0x165667b1, 0xc2b2ae35);
@@ -49,33 +53,51 @@ interface Segment {
   bx: number;
   bz: number;
   half: number;
+  /** Of a bridge: the deck at both ends. On the ground the land says. */
+  deck: readonly [number, number] | null;
 }
 
-/** The roads as straight pieces, about 12 m long as `city/tile.ts` cuts them. */
+/** How high the ground lies under a road. Land lies at least this high over the water. */
+type Height = (x: number, z: number) => number;
+const landAt = (height: Height, x: number, z: number) => Math.max(height(x, z), 0.4);
+
+/** The roads that see the sky as straight pieces, about 12 m long as `city/streets.ts` cuts them. */
 function piecesOf(words: Uint32Array): Segment[][] {
   const f = new Float32Array(words.buffer, words.byteOffset, words.length);
   const roads: Segment[][] = [];
-  for (let at = 0; at < words.length; at += Road.words) {
-    const c = f.subarray(at + Road.curveF, at + Road.curveF + 6);
-    const parts = Math.max(1, Math.ceil(f[at + Road.lengthF]! / 12));
-    const kind = words[at + Road.kind]! & 0xff;
+  for (let at = 0; at < words.length; at += LaidRoad.words) {
+    const look = words[at + LaidRoad.look]!;
+    const [kind, form] = [look & 0xff, (look >> 8) & 0xff];
+    if (form === Form.tunnel) continue;
+    const c = f.subarray(at + LaidRoad.curveF, at + LaidRoad.curveF + 6);
+    const y = f.subarray(at + LaidRoad.heightsF, at + LaidRoad.heightsF + 3);
+    const parts = Math.max(1, Math.ceil(f[at + LaidRoad.lengthF]! / 12));
     const list: Segment[] = [];
-    let [px, pz] = [c[0]!, c[1]!];
+    let [px, pz, py] = [c[0]!, c[1]!, y[0]!];
     for (let i = 1; i <= parts; i++) {
       const t = i / parts;
       const s = 1 - t;
       const x = s * s * c[0]! + 2 * s * t * c[2]! + t * t * c[4]!;
       const z = s * s * c[1]! + 2 * s * t * c[3]! + t * t * c[5]!;
-      list.push({ road: at, ax: px, az: pz, bx: x, bz: z, half: ROAD_WIDTHS[kind]! / 2 });
-      [px, pz] = [x, z];
+      const high = s * s * y[0]! + 2 * s * t * y[1]! + t * t * y[2]!;
+      const deck = form === Form.bridge ? ([py, high] as const) : null;
+      list.push({ road: at, ax: px, az: pz, bx: x, bz: z, half: ROAD_WIDTHS[kind]! / 2, deck });
+      [px, pz, py] = [x, z, high];
     }
     roads.push(list);
   }
   return roads;
 }
 
-/** Whether a place is on the carriageway of another road, or too near its kerb. */
-function onRoad(near: Segment[] | undefined, road: number, x: number, z: number): boolean {
+/** Whether a place at height `y` is on the carriageway of another road, or too near its kerb. */
+function onRoad(
+  near: Segment[] | undefined,
+  road: number,
+  x: number,
+  y: number,
+  z: number,
+  height: Height,
+): boolean {
   if (!near) return false;
   for (const s of near) {
     if (s.road === road) continue;
@@ -85,12 +107,14 @@ function onRoad(near: Segment[] | undefined, road: number, x: number, z: number)
       1,
       Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)),
     );
-    if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.half + 0.5) return true;
+    if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) >= s.half + 0.5) continue;
+    const level = s.deck ? s.deck[0] + (s.deck[1] - s.deck[0]) * t : landAt(height, x, z);
+    if (Math.abs(level - y) < CLEAR) return true;
   }
   return false;
 }
 
-/** `words`: a copy of `city.roads()`. `height`: of the ground. */
+/** `words`: a copy of `city.laid().roads`. `height`: of the ground. */
 export function placeLamps(words: Uint32Array, height: (x: number, z: number) => number): Lamp[] {
   const roads = piecesOf(words);
   const near = new Map<number, Segment[]>();
@@ -111,21 +135,22 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
 
   const lamps: Lamp[] = [];
   const stood = new Map<number, Lamp[]>();
-  const crowded = (x: number, z: number): boolean => {
+  const crowded = (x: number, y: number, z: number): boolean => {
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++) {
         for (const l of stood.get(cellOf(x + i * CELL, z + j * CELL)) ?? [])
-          if (Math.hypot(l.x - x, l.z - z) < CLOSEST) return true;
+          if (Math.hypot(l.x - x, l.z - z) < CLOSEST && Math.abs(l.y - y) < CLEAR) return true;
       }
     return false;
   };
 
   for (let r = 0; r < roads.length; r++) {
-    const at = r * Road.words;
-    const kind = words[at + Road.kind]! & 0xff;
-    const id = words[at + Road.id]!;
+    const at = roads[r]![0]!.road;
+    const kind = words[at + LaidRoad.look]! & 0xff;
+    const id = words[at + LaidRoad.id]!;
     const { apart, both, scale } = LAMP_STYLE[kind] ?? LAMP_STYLE[RoadKind.street];
-    const out = ROAD_WIDTHS[kind]! / 2 + VERGE;
+    const verge = roads[r]![0]!.deck ? RAIL : VERGE;
+    const out = ROAD_WIDTHS[kind]! / 2 + verge;
     let from = 0;
     let n = 0;
     for (const s of roads[r]!) {
@@ -140,8 +165,10 @@ export function placeLamps(words: Uint32Array, height: (x: number, z: number) =>
           const [ox, oz] = [-dz * side, dx * side];
           const x = s.ax + dx * t + ox * out;
           const z = s.az + dz * t + oz * out;
-          if (onRoad(near.get(cellOf(x, z)), s.road, x, z) || crowded(x, z)) continue;
-          const y = Math.max(height(x, z), 0.4);
+          const y = s.deck
+            ? s.deck[0] + ((s.deck[1] - s.deck[0]) * t) / length
+            : landAt(height, x, z);
+          if (onRoad(near.get(cellOf(x, z)), s.road, x, y, z, height) || crowded(x, y, z)) continue;
           const lamp: Lamp = {
             x,
             y,
