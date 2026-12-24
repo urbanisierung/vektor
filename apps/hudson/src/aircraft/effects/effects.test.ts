@@ -40,6 +40,7 @@ function craftOf(kind: number) {
     velocity: new Float64Array([0, 0, -20]),
     axes: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     floats: new Float32Array(512),
+    weather: { lamps: 0 },
   };
 }
 

@@ -98,7 +98,9 @@ export function createEffects(engine: Engine, craft: Craft) {
   /** Per leg: seconds without weight on it. */
   const up = new Float64Array(3).fill(0);
 
-  const emit = engine.effects.emit;
+  /** The engine's particles keep a little light of their own: fewer of them in the dark. */
+  const emit: Engine["effects"]["emit"] = (what, x, y, z, vx, vy, vz, amount) =>
+    engine.effects.emit(what, x, y, z, vx, vy, vz, amount * (1 - 0.85 * craft.weather.lamps));
 
   function reset(): void {
     wake.clear();
@@ -302,8 +304,8 @@ export function createEffects(engine: Engine, craft: Craft) {
       }
       return;
     }
-    const dry = dusty(surface);
-    for (let n = count(300 * dry); n > 0; n--) {
+    const loose = dusty(surface);
+    for (let n = count(300 * loose); n > 0; n--) {
       const a = random() * Math.PI * 2;
       const x = Math.cos(a);
       const z = Math.sin(a);
@@ -323,7 +325,7 @@ export function createEffects(engine: Engine, craft: Craft) {
       const long = 0.7 + random() * 2;
       dust.stretch(i, cx + x * (r + long), cz + z * (r + long));
     }
-    for (let n = count(900 * (0.15 + dry)); n > 0; n--) {
+    for (let n = count(900 * (0.15 + loose)); n > 0; n--) {
       const a = random() * Math.PI * 2;
       const x = Math.cos(a);
       const z = Math.sin(a);
