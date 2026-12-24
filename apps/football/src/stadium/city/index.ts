@@ -1,6 +1,9 @@
 /** What stands behind each stadium: a city one knows by its skyline. */
 import type { Kit } from "../kit";
+import { bogaz } from "./bogaz";
+import { farol } from "./farol";
 import { grachten } from "./grachten";
+import { havnen } from "./havnen";
 import { lanterns } from "./lanterns";
 import { looms } from "./looms";
 import { navigli } from "./navigli";
@@ -19,4 +22,7 @@ export const CITIES: Readonly<Record<string, City>> = {
   orloj,
   looms,
   grachten,
+  farol,
+  bogaz,
+  havnen,
 };

@@ -666,6 +666,8 @@ export function glassTower(
   kit.of(RED).lamp([x, high + crown + 1, z], 0.7);
 }
 
+/** A hill: its middle, half axes and height. */
+export type Hill = readonly [number, number, number, number, number];
 /** Height of `hill` over a point, 0 outside it. */
 export const slope =
   (cx: number, cz: number, rx: number, rz: number, high: number) =>
