@@ -10,16 +10,10 @@ Starts when this game and the city game (`claude/project-thread-k91fl0`, its pla
 6. **Page**: start page with both games, README, `packages/hosting/_headers`, `docs/agents/project.md`, `pnpm agents:index`, `node scripts/licenses.mjs`, size of the deploy.
 7. All checks (`rustup update stable` first: GitHub uses the newest Rust), one push, one pull request with stills and what only a person can test: speed on real cards and phones, feel, sound. A push to `main` deploys the public page, so Adam merges.
 
-## Football as handed over, 2026-12-24
+## State, 2026-12-24
 
-All eleven parts are merged. Seen working in the built page: a league match by keys to the result, touch at 874x402. The full `turbo` run over the whole repo has never finished here (ten-minute limit).
+Pull request 11 has both games. Played in the built page: every menu, touch at 874x402 and 667x375, league and cup match to the result, a shootout, six drills, two faked pads, changed keys; all ten scenarios
+to their endings, an hour of free play, saves. The other games look the same as before.
 
-Look at these first:
-
-- Touch at 667x375 has only been run up to the menu; `play menu` as a whole, a cup match, shootout and drills in the page, two pads, a gamepad and changed keys not at all.
-- Adam, 2026-12-24: "make both games look much more realistic", people must look like human beings. Weakest now: folds in cloth under floodlights, players at the medium tier, simple figures beside the pitch.
-- The keeper's throw misses the hand by 4 to 8 cm; rarely a contact has the ball 1.3 m away.
-- Homes not yet seen with their finished outside: looms, prater, pigna, tramuntana. Verbena from the air is over 300,000 triangles.
-- Ten matches of two computers: 1.8 goals, 0.7 corners a team. No person has played it.
-- Stills of the site page (`apps/landing/src/stills/football-*`) show the old players: take them again. Build the speed test zip again.
-- MakeHuman's data is CC0, see `apps/football/bake/README.md`.
+Open: folds in cloth under floodlights and the medium tier of players could be better; computers score about 84 % in shootouts; the keeper's throw misses the hand by 4 to 8 cm. Never run on a real
+graphics card, phone or gamepad, sound never heard. MakeHuman's data is CC0, see `apps/football/bake/README.md`.

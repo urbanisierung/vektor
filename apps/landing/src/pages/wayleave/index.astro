@@ -3,7 +3,11 @@ import "@cascivo/themes/dark.css";
 import Deck from "../../components/Deck.astro";
 import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
+import { Picture } from "astro:assets";
+import { wide } from "../../lib/pictures";
+import avenue from "../../stills/wayleave-avenue.webp";
 import hero from "../../stills/wayleave-hero.webp";
+import skyline from "../../stills/wayleave-skyline.webp";
 
 const controls: [string, string[], string][] = [
   ["Use the tool in hand", ["Left click"], "Tap, or drag one finger"],
@@ -36,7 +40,7 @@ const questions: Question[] = [
   hero={{ src: hero, alt: "A small town with a wide crossing, a yellow tram, cars, shops and gardens in morning light" }}
   name={["", "Wayleave"]}
   lead="Draw a road, paint a zone beside it, and watch who moves in. A city builder for one player."
-  level={2}
+  level={1}
   controls={[{ rows: controls }]}
   other="Touch"
   controlsNote="On a phone, hold it sideways. Every tool shows its price and its effect before you let go."
@@ -60,6 +64,19 @@ const questions: Question[] = [
           Found your first street. Get a town across one bridge at rush hour. Keep a mill town alive
           after the mill. Each has its own land, its own trouble and three medals.
         </p>
+      </div>
+    </Deck>
+
+    <Deck level={2} id="views" title="Around town">
+      <div class="views">
+        <figure>
+          <Picture src={avenue} alt="A tree-lined avenue with shops, parked cars and glass towers in the distance" {...wide} />
+          <figcaption>An avenue, from the pavement.</figcaption>
+        </figure>
+        <figure>
+          <Picture src={skyline} alt="Office towers and brick chimneys on the edge of open fields" {...wide} />
+          <figcaption>Works and offices, from the fields.</figcaption>
+        </figure>
       </div>
     </Deck>
 

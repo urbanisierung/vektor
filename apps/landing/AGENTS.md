@@ -36,7 +36,9 @@ needs to `dist/`, the game included.
   the alt texts.
   `crashloop-*` come from `apps/crashloop/src/building/views.ts` (`tier=high&settle=8`, 1280x720, eight minutes each without a graphics card: hero `lobbyin`, desk `mydesk`, `kitchen`, nodes `nodesaisle`, `grandma`, `orbit`, `noc`,
   vault `vaultinside`; `terminal` is a picture of the game's `play` script); replace under the same names.
-- `football-*` come from `apps/football` `shot` (`tier=high&ticks=700&settle=3&seed=3`: hero `above`, pitch `middle`, corner `corner`, all `hour=18&hud=0`; night `own&hour=21&sky=rain`).
+- `football-*` come from `apps/football` `shot` (hero, night: `shot=own@walkout:6,own@lineup:3&home=lanterns&away=belvedere&sky=rain&hour=21&tier=high`; pitch, corner:
+  `shot=own,middle&hour=18&ticks=700&seed=3&tier=medium`), `wayleave-*` from `apps/wayleave` (hero: `shot=crossing&town=moving&days=400&day=140&hour=9.5&sky=clear&tier=high&settle=14`; avenue, skyline:
+  `shot=avenue,skyline&town=parade&days=300&tier=medium&settle=8`), all with `hud=0`.
 - `gallery-*` come from `apps/gallery` (`pnpm --filter @vektor/gallery shot`): hero `shot=hall`, `long`, `gold`, `valley`.
 - A game with `soloOnly` in `GAMES` (all but Deck 9, Parkour Tag and Drone Heist) gets no online button and no server probe.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in
