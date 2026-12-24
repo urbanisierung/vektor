@@ -10,12 +10,14 @@ use crate::maths::{Rng, V2, v2};
 use crate::roads::{self, KINDS, PAVEMENT, Plan, Roads};
 use crate::scenario::{self, Rule, Story};
 use crate::scenarios::SCENARIOS;
+use crate::traffic::Traffic;
+use crate::transit::{Laid, Transit};
 use crate::{CHUNKS, DAY, MONTH, PLAY, chunk_of};
 use serde::{Deserialize, Serialize};
 
 /// Steps of the sim for one of the page, by speed.
 const PACE: [u32; 4] = [0, 1, 3, 8];
-const SAVE: u32 = 3;
+const SAVE: u32 = 4;
 /// Coins for a cubic metre of earth that is moved.
 const EARTH: f32 = 0.05;
 
@@ -30,6 +32,8 @@ pub struct State {
     pub buildings: Buildings,
     pub economy: Economy,
     pub story: Story,
+    pub traffic: Traffic,
+    pub transit: Transit,
 }
 pub struct City {
     pub land: Land,
@@ -58,6 +62,7 @@ pub enum Deed {
     Answer(u8, f32),
     Begin(u8, u32, bool),
     Shape(Change),
+    Line(Box<Laid>),
 }
 impl Deed {
     pub fn cost(&self) -> f32 {
@@ -67,6 +72,7 @@ impl Deed {
             Self::Zone(_, plots) => 2.0 * plots.len() as f32,
             Self::RemoveRoad(_) | Self::RemoveBuilding(_) => 20.0,
             Self::Shape(change) => earth(change),
+            Self::Line(laid) => laid.cost,
             _ => 0.0,
         }
     }
@@ -87,6 +93,8 @@ impl City {
                 buildings: Buildings::default(),
                 economy: Economy::default(),
                 story: Story::default(),
+                traffic: Traffic::default(),
+                transit: Transit::default(),
             },
             zones: Zones::default(),
             strips: Vec::new(),
@@ -184,6 +192,12 @@ impl City {
                 metres,
                 stroke,
             } => Deed::Shape(self.shape(*how, *radius, *metres, stroke)?),
+            Command::Line(wanted) => {
+                let State {
+                    traffic, transit, ..
+                } = &self.state;
+                Deed::Line(Box::new(transit.plan(roads, traffic, wanted)?))
+            }
         };
         let cost = self.price(&deed);
         story.passes(command, cost)?;
@@ -333,6 +347,15 @@ impl City {
                 let changed = self.land.apply(&change);
                 self.relay(changed);
             }
+            Deed::Line(laid) => {
+                let State {
+                    roads,
+                    traffic,
+                    transit,
+                    ..
+                } = &mut self.state;
+                transit.put(*laid, roads, traffic);
+            }
         }
         scenario::teach(self);
         Ok(())
@@ -414,9 +437,35 @@ impl City {
     }
     pub fn raise(&mut self, mut b: Building) {
         b.y = self.land.height(b.at.x, b.at.z);
+        let bed = if b.item > 0 {
+            self.bed(&mut b)
+        } else {
+            Change::default()
+        };
         let copy = b.clone();
         self.state.buildings.add(b);
         self.occupy(&copy);
+        if !bed.cells.is_empty() {
+            let changed = self.land.apply(&bed);
+            self.relay(changed);
+        }
+    }
+    /// What the player places stands level, as high as the pavement before its door.
+    fn bed(&self, b: &mut Building) -> Change {
+        let (wide, deep) = (f32::from(b.wide) * PLOT, f32::from(b.deep) * PLOT);
+        let front = b.at - b.back * (deep / 2.0);
+        b.y = self.land.height(front.x, front.z);
+        let (along, long, short) = if wide > deep {
+            (b.back.right(), wide, deep)
+        } else {
+            (b.back, deep, wide)
+        };
+        let half = along * (long / 2.0);
+        self.land.grade(
+            &[(b.at - half, b.y), (b.at + half, b.y)],
+            short / 2.0,
+            |p| self.fixed(p),
+        )
     }
     /// Lays the plots anew around roads that changed. Buildings there find their road again.
     fn relay(&mut self, (low, high): (V2, V2)) {
@@ -456,6 +505,22 @@ impl City {
         for chunk in Roads::chunks(low, high) {
             self.versions[chunk] += 1;
         }
+        self.reroute(false);
+    }
+
+    fn reroute(&mut self, fresh: bool) {
+        let State {
+            roads,
+            traffic,
+            transit,
+            ..
+        } = &mut self.state;
+        traffic.sync(roads, fresh);
+        if !fresh && transit.lines.iter().any(Option::is_some) {
+            traffic.weigh();
+        }
+        transit.sync(roads, traffic, fresh);
+        traffic.weigh();
     }
 
     /// One step of the page.
@@ -466,6 +531,14 @@ impl City {
     }
     fn pass(&mut self) {
         self.grow();
+        let State {
+            roads,
+            buildings,
+            traffic,
+            transit,
+            ..
+        } = &mut self.state;
+        traffic.step(roads, buildings, transit);
         let tick = self.state.tick;
         if tick.is_multiple_of(MONTH) {
             scenario::month(self);
@@ -481,6 +554,7 @@ impl City {
             roads,
             buildings,
             economy,
+            transit,
             ..
         } = &mut self.state;
         *tick += 1;
@@ -489,6 +563,10 @@ impl City {
         }
         if tick.is_multiple_of(MONTH) {
             economy.month(buildings, roads);
+            let [fares, upkeep] = transit.month();
+            economy.income += fares;
+            economy.expenses += upkeep;
+            economy.money += fares - upkeep;
         }
         // A twentieth of all buildings each step: they rise, fill and empty.
         let slice = 20;
@@ -568,6 +646,7 @@ impl City {
             versions: [1; CHUNKS * CHUNKS],
         };
         let all = v2(crate::PLAY, crate::PLAY);
+        city.reroute(true);
         city.relay((all * -1.0, all));
         Some(city)
     }
