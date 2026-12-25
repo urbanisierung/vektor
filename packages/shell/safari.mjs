@@ -34,6 +34,7 @@ Object.assign(TYPES, {
 /** Runs in the page before everything else, so everything it needs is inside. */
 // oxlint-disable unicorn/consistent-function-scoping
 function probe() {
+  const VIEW = /opaque|prepass|glass/;
   // Of generated Metal only the compiler's words count.
   const short = (text) => {
     const wrong = text.split("\n").filter((line, i) => i === 0 || /error:/.test(line));
@@ -64,7 +65,7 @@ function probe() {
       return make.call(this, old, given);
     };
   };
-  const counts = { modules: 0, pipelines: 0, refused: 0, submits: 0 };
+  const counts = { modules: 0, pipelines: 0, refused: 0, submits: 0, introduced: 0 };
   wrap("GPUAdapter", "requestDevice", async function (old, given) {
     say("features", [...this.features].join(" "));
     const { limits } = this;
@@ -119,8 +120,42 @@ function probe() {
     });
   wrap("GPUQueue", "submit", function (old, given) {
     counts.submits++;
+    old.apply(this, given);
+    if (!fresh) return;
+    fresh = false;
+    this.onSubmittedWorkDone().finally(() => (busy = false));
+  });
+  // The virtual GPU of a rented Mac translates a shader at its first draw, half a second for a large one, and is
+  // reset when a frame takes some seconds. So the view gets its pipelines one by one. An iPhone translates them
+  // when they are made.
+  const known = new WeakSet();
+  const passes = new WeakMap();
+  const waiting = new WeakSet();
+  let busy = false;
+  let fresh = false;
+  wrap("GPUCommandEncoder", "beginRenderPass", function (old, given) {
+    const pass = old.apply(this, given);
+    passes.set(pass, VIEW.test(given[0].label ?? ""));
+    return pass;
+  });
+  wrap("GPURenderPassEncoder", "setPipeline", function (old, given) {
+    const [pipeline] = given;
+    waiting.delete(this);
+    if (passes.get(this) && !known.has(pipeline)) {
+      if (busy) waiting.add(this);
+      else {
+        busy = fresh = true;
+        known.add(pipeline);
+        counts.introduced++;
+      }
+    }
     return old.apply(this, given);
   });
+  for (const name of ["draw", "drawIndexed", "drawIndirect", "drawIndexedIndirect"])
+    wrap("GPURenderPassEncoder", name, function (old, given) {
+      if (!waiting.has(this)) old.apply(this, given);
+    });
+
   let frames = 0;
   const count = () => (frames++, requestAnimationFrame(count));
   requestAnimationFrame(count);
@@ -139,7 +174,16 @@ function probe() {
       sum += light;
       most = Math.max(most, light);
     }
-    return `mean ${(sum / 2048).toFixed(1)} most ${most.toFixed(0)}`;
+    const tiles = [4, 12, 20, 28].map((y) =>
+      [4, 12, 20, 28, 36, 44, 52, 60]
+        .map((x) =>
+          Array.from(data.slice((y * 64 + x) * 4, (y * 64 + x) * 4 + 3), (c) =>
+            (c >> 4).toString(16),
+          ).join(""),
+        )
+        .join(" "),
+    );
+    return `${tiles.join(" / ")} mean ${(sum / 2048).toFixed(1)} most ${most.toFixed(0)}`;
   };
   setInterval(() => {
     const fatal = document.getElementById("fatal");
