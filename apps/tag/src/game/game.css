@@ -57,6 +57,12 @@
   background: rgb(25 24 22 / 92%);
   border-right: 1px solid var(--hair);
 }
+.menu .party {
+  --party-ink: var(--ink);
+  --party-dim: var(--dim);
+  --party-line: var(--hair);
+  --party-accent: var(--signal);
+}
 .menu .sheet > * {
   flex: none;
 }

@@ -15,6 +15,7 @@ use wtransport::{Connection, Endpoint, Identity, ServerConfig, VarInt};
 
 use crate::config::WtConfig;
 use crate::game::Kind;
+use crate::party::Ticket;
 use crate::session::{self, Link};
 use crate::ws::{Net, origin_allowed};
 
@@ -131,10 +132,10 @@ impl WebTransport {
             };
             let net = net.clone();
             tokio::spawn(async move {
-                if let Ok(Some((connection, kind))) =
+                if let Ok(Some((connection, kind, ticket))) =
                     timeout(HANDSHAKE, handshake(incoming, &net)).await
                 {
-                    session::run(Link::Wt(Box::new(connection)), &net.hub, kind).await;
+                    session::run(Link::Wt(Box::new(connection)), &net.hub, kind, ticket).await;
                 }
                 drop((permit, place));
             });
@@ -144,13 +145,16 @@ impl WebTransport {
     }
 }
 
-async fn handshake(incoming: IncomingSession, net: &Net) -> Option<(Connection, Kind)> {
+async fn handshake(
+    incoming: IncomingSession,
+    net: &Net,
+) -> Option<(Connection, Kind, Option<Ticket>)> {
     let request = incoming.await.ok()?;
     let (path, query) = match request.path().split_once('?') {
         Some((path, query)) => (path, Some(query)),
         None => (request.path(), None),
     };
-    let Some(kind) = Kind::at(path, query) else {
+    let (Some(kind), Ok(ticket)) = (Kind::at(path, query), Ticket::from_query(query)) else {
         request.not_found().await;
         return None;
     };
@@ -159,7 +163,7 @@ async fn handshake(incoming: IncomingSession, net: &Net) -> Option<(Connection, 
         request.forbidden().await;
         return None;
     }
-    Some((request.accept().await.ok()?, kind))
+    Some((request.accept().await.ok()?, kind, ticket))
 }
 
 #[cfg(test)]

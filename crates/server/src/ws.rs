@@ -16,6 +16,7 @@ use tokio::sync::Semaphore;
 use crate::config::DEFAULT_MAX_PER_ADDRESS;
 use crate::game::Kind;
 use crate::hub::Hub;
+use crate::party::Ticket;
 use crate::peers::{Peer, Peers};
 use crate::session::{self, Link};
 
@@ -102,6 +103,9 @@ pub async fn upgrade(
     let Some(kind) = Kind::at(uri.path(), uri.query()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let Ok(ticket) = Ticket::from_query(uri.query()) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     // A header that is not text matches nothing.
     let text = |name| headers.get(name).map(|v| v.to_str().unwrap_or(""));
     let (origin, host) = (text(header::ORIGIN), text(header::HOST));
@@ -122,7 +126,7 @@ pub async fn upgrade(
         .max_write_buffer_size(64 * 1024)
         .write_buffer_size(0)
         .on_upgrade(move |socket| async move {
-            session::run(Link::Ws(Box::new(socket)), &net.hub, kind).await;
+            session::run(Link::Ws(Box::new(socket)), &net.hub, kind, ticket).await;
             drop((permit, place));
         })
 }

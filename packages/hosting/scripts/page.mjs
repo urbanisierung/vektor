@@ -2,7 +2,7 @@
 // GAME_SERVER=ws://localhost:8080/ws replaces the address from fly.toml; GAME_SERVER=none builds a page
 // that offers solo play only.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gameServer, root } from "./server.mjs";
 
@@ -25,3 +25,13 @@ rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, "apps/landing/dist"), dist, { recursive: true });
 // Without a 404.html Pages answers every unknown address with the start page.
 for (const file of ["_headers", "404.html"]) copyFileSync(join(here, file), join(dist, file));
+// The games know the server without being told in the address, so that a link into a private room is short.
+if (env.PUBLIC_GAME_SERVER) {
+  const meta = `<head><meta name="game-server" content="${env.PUBLIC_GAME_SERVER}">`;
+  for (const game of ["", "tag/", "heist/"]) {
+    const file = join(dist, `${game}play/index.html`);
+    const html = readFileSync(file, "utf8");
+    if (!html.includes("<head>")) throw new Error(`${file} has no <head>`);
+    writeFileSync(file, html.replace("<head>", meta));
+  }
+}

@@ -1,6 +1,7 @@
 /** Title and pause menu over the live scene, usable with mouse, touch, keyboard or gamepad. */
 import type { Tier } from "@vektor/engine";
 import {
+  createPartyPanel,
   isPhone,
   type Look,
   type Pad as TouchPad,
@@ -67,7 +68,7 @@ const TEMPLATE = `
     <button type="button" role="tab" data-tab="help">How to play</button>
   </div>
   <section role="tabpanel" data-panel="match">
-    ${choice("where", "Play", ["Solo with bots", "Online"])}
+    ${choice("where", "Play", ["Solo with bots", "Online", "With friends"])}
     <div class="solo">
       ${choice(
         "mode",
@@ -86,7 +87,8 @@ const TEMPLATE = `
       <p>Online, the server's room decides the mode.</p>
       <dl>${MODES.map((m) => `<dt>${m.title}</dt><dd>${m.rule}</dd>`).join("")}</dl>
     </div>
-    <label class="row"><span>Name</span><input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Runner"></label>
+    <div class="friends" hidden></div>
+    <label class="row own"><span>Name</span><input class="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Runner"></label>
   </section>
   <section role="tabpanel" data-panel="settings" hidden>
     ${range("volume", "Volume", 0, 100, 5)}
@@ -159,7 +161,9 @@ export function createMenu(
 
   let open = false;
   let paused = false;
-  let online = false;
+  /** What the title offers: solo, online or a private room. */
+  let where = 0;
+  const { party } = session;
   let capturing: Action | null = null;
   /** When losing the pointer lock opened the menu: a late Escape must not close it again. */
   let lostAt = 0;
@@ -174,7 +178,7 @@ export function createMenu(
     button.addEventListener("click", () => show(button.dataset["tab"]!));
   }
 
-  const segment = (selector: string, value: number, choose: (v: number) => void): void => {
+  const segment = (selector: string, value: number, choose: (v: number) => void) => {
     const buttons = all(`${selector} button`);
     const set = (v: number): void => {
       for (const [i, button] of buttons.entries()) {
@@ -188,16 +192,29 @@ export function createMenu(
       });
     }
     set(value);
+    return set;
   };
   const showMode = (): void => {
     q(".rule").textContent = MODES[settings.mode]!.rule;
   };
-  segment(".where", 0, (v) => {
-    online = v === 1;
-    q(".solo").hidden = online;
-    q(".online").hidden = !online;
+  const showWhere = segment(".where", 0, (v) => {
+    where = v;
+    layOut();
   });
-  q(".where").hidden = offline;
+  /** In a room there is nothing to choose here but the room itself. */
+  function layOut(): void {
+    const room = where === 2;
+    q(".where").hidden = offline || !party || party.code !== null;
+    q(".solo").hidden = where !== 0;
+    q(".online").hidden = where !== 1;
+    q(".friends").hidden = !room;
+    q(".own").hidden = room;
+    play.hidden = room && !paused;
+    quit.hidden = !paused;
+    quit.textContent = party?.code ? "Leave the room" : "Back to title";
+    q('[data-tab="match"]').textContent = room ? "Room" : "Match";
+    q('[data-tab="match"]').hidden = paused && !room;
+  }
   segment(".mode", settings.mode, (v) => {
     settings.mode = v;
     showMode();
@@ -329,10 +346,10 @@ export function createMenu(
     ui.menuOpen = true;
     session.paused = true;
     play.textContent = pause ? "Resume" : "Play";
-    quit.hidden = !pause;
-    // The match is set up: nothing to choose until the title screen.
-    q('[data-tab="match"]').hidden = pause;
-    show(pause ? "settings" : "match");
+    layOut();
+    panel?.update();
+    // The match is set up: nothing to choose until the title screen, but in a room.
+    show(pause && where !== 2 ? "settings" : "match");
     el.classList.toggle("paused", pause);
     root.classList.add("in-menu");
     el.hidden = false;
@@ -346,7 +363,7 @@ export function createMenu(
     showKeys();
     session.name = settings.name.trim();
     if (!paused) {
-      session.online = online && !offline;
+      session.online = where !== 0 && !offline;
       if (!session.online) on.solo();
     }
     open = false;
@@ -359,10 +376,40 @@ export function createMenu(
     if (fine) look.lock();
   };
   const toTitle = (): void => {
+    // The panel then opens the title itself.
+    if (party?.code) return party.leave();
     ui.playing = false;
     session.online = false;
     openMenu(false);
   };
+  const panel =
+    party &&
+    createPartyPanel(doc, party, {
+      modes: MODES.map((m) => m.title),
+      nobody: "Runner",
+      name: settings.name,
+      rename(text) {
+        settings.name = name.value = text;
+        session.name = text.trim();
+        save();
+      },
+      connect(wanted) {
+        where = 2;
+        session.name = settings.name.trim();
+        session.online = wanted;
+        layOut();
+      },
+      play: close,
+      wait() {
+        ui.playing = false;
+        openMenu(false);
+      },
+      notice: () => session.notice,
+    });
+  if (panel) {
+    q(".friends").append(panel.element);
+    if (party.code) showWhere(where);
+  }
   play.addEventListener("click", close);
   quit.addEventListener("click", toTitle);
   const pause = (): void => {
@@ -431,7 +478,7 @@ export function createMenu(
         if (!e.repeat) bind(e.code);
         return;
       }
-      const typing = doc.activeElement === name;
+      const typing = doc.activeElement?.matches("input[autocomplete]") === true;
       if (e.code === "Escape" || (!typing && settings.bindings.pause.includes(e.code))) {
         e.preventDefault();
         if (e.repeat) return;
@@ -481,7 +528,6 @@ export function createMenu(
   });
 
   showKeys();
-  session.online = false;
   openMenu(false);
 
   /** Gamepad buttons and stick directions that were down last frame. */
@@ -490,6 +536,7 @@ export function createMenu(
   let steered = false;
   addEventListener("mousemove", () => (steered = false));
   let wait = 0;
+  let looked = 0;
   return {
     pause,
     get open(): boolean {
@@ -498,6 +545,10 @@ export function createMenu(
     /** Once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
       touch.sync(open, pad);
+      if (open && where === 2 && (looked += dt) > 0.5) {
+        looked = 0;
+        panel?.update();
+      }
       const hint = !open && fine && !look.locked && !touch.shown && !steered;
       if (lockhint.hidden === hint) lockhint.hidden = !hint;
       if (!pad) {

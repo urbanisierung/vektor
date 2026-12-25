@@ -1,0 +1,134 @@
+/*
+ * The screen of a private room. It takes fonts and buttons from the game's menu; a game sets
+ * --party-ink, --party-dim, --party-line and --party-accent.
+ */
+.party {
+  --ink-: var(--party-ink, #eef3f8);
+  --dim-: var(--party-dim, #a7b4c4);
+  --line-: var(--party-line, rgb(255 255 255 / 18%));
+  --accent-: var(--party-accent, #6fd3ff);
+  color: var(--ink-);
+  text-align: start;
+}
+.party,
+.party-out,
+.party-in {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.party [hidden] {
+  display: none !important;
+}
+.party :is(p, ul) {
+  margin: 0;
+  padding: 0;
+}
+.party-row,
+.party-enter label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.party-row input {
+  flex: 0 1 12em;
+  min-width: 0;
+}
+.party-enter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.party-enter label {
+  flex: 1;
+}
+.party-enter input {
+  flex: 0 1 7em;
+  min-width: 0;
+  text-transform: uppercase;
+}
+/* Below 16 px an iPhone zooms the page when a field gets the focus. */
+.party input {
+  font-size: 16px;
+}
+.party :is(button, input) {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+.party button {
+  cursor: pointer;
+}
+.party button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.party-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line-);
+}
+/* Two classes here and at the list's button, since the menus have rules of their own for p and li button. */
+.party .party-code {
+  color: var(--ink-);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.party-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.party-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line-);
+}
+.party-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.party-list small {
+  margin-inline-end: auto;
+  color: var(--dim-);
+  font-size: 13px;
+}
+.party .party-list button {
+  width: auto;
+  margin-inline-start: auto;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.party-list .away span {
+  opacity: 0.55;
+}
+.party-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.party-modes button {
+  flex: 1 1 auto;
+}
+.party-modes button[aria-pressed="true"] {
+  opacity: 1;
+  outline: 2px solid var(--accent-);
+  outline-offset: -2px;
+}
+.party-status {
+  min-height: 1.5em;
+  color: var(--dim-);
+  overflow-wrap: anywhere;
+}

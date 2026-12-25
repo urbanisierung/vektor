@@ -8,6 +8,7 @@ import {
   type Tier,
 } from "@vektor/engine";
 import { loadsLess, onGpuLost, sayLess } from "./comeback";
+import { createParty, type Party, socketAddress } from "./party";
 import { isPhone, readyPhone } from "./phone";
 import { createFrameCap, createResolution, displayInterval } from "./resolution";
 import {
@@ -48,6 +49,8 @@ export interface Session {
   name: string;
   /** Written by the shell for the HUD: what is wrong with the connection, "" for nothing. */
   notice: string;
+  /** Private rooms; missing where there is no online play. Set `online` to go into one. */
+  party?: Party;
 }
 
 export interface Pose {
@@ -129,26 +132,49 @@ export function createOnline(
   url: string,
   open: typeof connect = connect,
 ) {
+  const { party } = session;
   let net: ReturnType<typeof connect> | undefined;
+  /** Where `net` leads. */
+  let where = "";
   let name: string | undefined;
   let wasOnline = false;
   let outdated = false;
+  const close = (): void => {
+    net?.close();
+    net = undefined;
+    wasOnline = false;
+    session.notice = "";
+  };
   return {
     /** A server is waiting for us: tick even while paused, the ticks time the retries. */
     get joining(): boolean {
-      return net?.state === "open" && sim.status === 0;
+      // The places of a private room are given to people who may still go, so keep asking.
+      const over = party?.code ? Status.online | Status.outdated : ~0;
+      return net?.state === "open" && (sim.status & over) === 0;
     },
     /** Call once per frame, after its ticks. */
     pump(): void {
       if (outdated) return;
       if (!session.online) {
-        net?.close();
-        net = undefined;
-        wasOnline = false;
-        session.notice = "";
+        close();
         return;
       }
-      net ??= open(url, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+      const to = party?.address(url) ?? url;
+      if (to !== where) {
+        // Into a private room, or out of it.
+        close();
+        where = to;
+      }
+      if (!net) {
+        const made = open(to, (p) => (party ?? sim).receive(p), {
+          onOpen: () => party?.opened(made),
+          onClose() {
+            sim.disconnect();
+            party?.closed();
+          },
+        });
+        net = made;
+      }
       if (sim.status & Status.outdated) {
         outdated = true;
         session.notice = "New version available. Reload the page.";
@@ -161,12 +187,16 @@ export function createOnline(
       wasOnline ||= online;
       session.notice =
         sim.status & Status.full
-          ? "Server full. Playing offline until a place is free."
+          ? party?.code
+            ? "No place is free. Trying again."
+            : "Server full. Playing offline until a place is free."
           : online
             ? ""
             : wasOnline
               ? "Connection lost. Reconnecting."
-              : "Connecting.";
+              : party?.state
+                ? ""
+                : "Connecting.";
     },
   };
 }
@@ -210,6 +240,8 @@ async function start(setup: GameSetup): Promise<void> {
     simOf(setup),
   ]);
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
+  const { socket } = setup;
+  if (!still && socket !== undefined && !params.has("offline")) session.party = createParty(sim);
   const made = (parts = await setup.create(engine, sim, session, still));
   const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0 };
   const fit = (): void => {
@@ -246,9 +278,9 @@ async function start(setup: GameSetup): Promise<void> {
   readyPhone();
   if (loadsLess()) sayLess();
   const online =
-    params.has("offline") || setup.socket === undefined
+    params.has("offline") || socket === undefined
       ? null
-      : createOnline(sim, session, params.get("server") || setup.socket);
+      : createOnline(sim, session, socketAddress(params, socket));
   const scaling =
     made.bench || tour || params.has("scale") || params.has("fixed")
       ? undefined

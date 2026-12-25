@@ -5,6 +5,7 @@ mod hub;
 mod netroom;
 #[cfg(test)]
 mod netsim;
+mod party;
 mod peers;
 mod room;
 mod serve;
