@@ -49,6 +49,8 @@ export interface EngineOptions {
   picturePages?: Readonly<Record<Tier, number>>;
   /** The GPU device is gone and nothing more will be drawn. Default: a message over the canvas. */
   onLost?: (message: string) => void;
+  /** The GPU refused something: a shader, a pipeline, a pass. The picture may be black. */
+  onError?: (message: string) => void;
 }
 
 /** The first slot whose passes sample the depth they test. */
@@ -70,6 +72,7 @@ export async function createEngine({
   quality: wanted,
   picturePages,
   onLost = (message) => showMessage(canvas, message),
+  onError,
 }: EngineOptions): Promise<Engine> {
   const device = await requestDevice();
   let lost = false;
@@ -79,7 +82,10 @@ export async function createEngine({
     console.warn(`WebGPU device lost: ${message}`);
     onLost(LOST);
   });
-  device.addEventListener("uncapturederror", (e) => console.error(e.error.message));
+  device.addEventListener("uncapturederror", (e) => {
+    console.error(e.error.message);
+    onError?.(e.error.message);
+  });
   const surface = canvas.getContext("webgpu");
   if (!surface) throw new Error("The canvas has no WebGPU context.");
   const outputFormat = navigator.gpu.getPreferredCanvasFormat();

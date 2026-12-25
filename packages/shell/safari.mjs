@@ -22,18 +22,29 @@ const GAMES = {
 };
 const SECONDS = Number(process.env.SECONDS ?? 60);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
-Object.assign(TYPES, { ".wasm": "application/wasm", ".svg": "image/svg+xml", ".json": "application/json" });
+Object.assign(TYPES, {
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".json": "application/json",
+});
 
-/** Runs in the page before everything else. */
+/** Runs in the page before everything else, so everything it needs is inside. */
+// oxlint-disable unicorn/consistent-function-scoping
 function probe() {
   const say = (kind, text) =>
-    fetch("/__say", { method: "POST", body: `${kind}: ${String(text).slice(0, 1500)}` }).catch(() => {});
+    fetch("/__say", { method: "POST", body: `${kind}: ${String(text).slice(0, 1500)}` }).catch(
+      () => {},
+    );
   const ask = globalThis.matchMedia.bind(globalThis);
   globalThis.matchMedia = (q) =>
     /pointer: coarse/.test(q)
       ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} }
       : ask(q);
-  addEventListener("error", (e) => say("page error", e.error?.stack ?? e.message ?? e.target?.src), true);
+  addEventListener(
+    "error",
+    (e) => say("page error", e.error?.stack ?? e.message ?? e.target?.src),
+    true,
+  );
   addEventListener("unhandledrejection", (e) => say("rejection", e.reason?.stack ?? e.reason));
   for (const level of ["error", "warn"]) {
     const old = console[level];
@@ -51,7 +62,12 @@ function probe() {
   wrap("GPUAdapter", "requestDevice", async function (old, given) {
     say("features", [...this.features].join(" "));
     const { limits } = this;
-    say("limits", Object.keys(Object.getPrototypeOf(limits)).map((k) => `${k}=${limits[k]}`).join(" "));
+    say(
+      "limits",
+      Object.keys(Object.getPrototypeOf(limits))
+        .map((k) => `${k}=${limits[k]}`)
+        .join(" "),
+    );
     const device = await old.apply(this, given);
     device.addEventListener("uncapturederror", (e) => say("uncaptured", e.error.message));
     device.lost.then((l) => say("LOST", `${l.reason} ${l.message}`));
@@ -61,34 +77,43 @@ function probe() {
     const module = old.apply(this, given);
     counts.modules++;
     module.getCompilationInfo().then(({ messages }) => {
-      for (const m of messages.filter((m) => m.type === "error").slice(0, 4)) {
+      for (const m of messages.filter(({ type }) => type === "error").slice(0, 4)) {
         const lines = given[0].code.split("\n");
         const near = lines.slice(Math.max(0, m.lineNum - 3), m.lineNum + 1).join("\n    ");
-        say("SHADER", `${given[0].label ?? "?"} ${m.lineNum}:${m.linePos} ${m.message}\n    ${near}`);
+        say(
+          "SHADER",
+          `${given[0].label ?? "?"} ${m.lineNum}:${m.linePos} ${m.message}\n    ${near}`,
+        );
       }
     });
     return module;
   });
-  for (const name of ["createRenderPipeline", "createComputePipeline", "createBindGroupLayout", "createPipelineLayout", "createBindGroup", "createTexture", "createBuffer"])
+  for (const name of [
+    "createRenderPipeline",
+    "createComputePipeline",
+    "createBindGroupLayout",
+    "createPipelineLayout",
+    "createBindGroup",
+    "createTexture",
+    "createBuffer",
+  ])
     wrap("GPUDevice", name, function (old, given) {
-      if (/Pipeline$/.test(name)) counts.pipelines++;
+      if (name.endsWith("Pipeline")) counts.pipelines++;
       this.pushErrorScope("validation");
       const made = old.apply(this, given);
       this.popErrorScope().then((e) => {
         if (!e) return;
         counts.refused++;
-        say(`REFUSED ${name}`, `${given[0].label ?? "?"} ${given[0].vertex?.entryPoint ?? ""} ${given[0].fragment?.entryPoint ?? given[0].compute?.entryPoint ?? ""} ${e.message}`);
+        say(
+          `REFUSED ${name}`,
+          `${given[0].label ?? "?"} ${given[0].vertex?.entryPoint ?? ""} ${given[0].fragment?.entryPoint ?? given[0].compute?.entryPoint ?? ""} ${e.message}`,
+        );
       });
       return made;
     });
-  let badSubmits = 0;
   wrap("GPUQueue", "submit", function (old, given) {
     counts.submits++;
     return old.apply(this, given);
-  });
-  wrap("GPUCommandEncoder", "finish", function (old, given) {
-    const made = old.apply(this, given);
-    return made;
   });
   let frames = 0;
   const count = () => (frames++, requestAnimationFrame(count));
@@ -113,22 +138,35 @@ function probe() {
   setInterval(() => {
     const fatal = document.getElementById("fatal");
     requestAnimationFrame(() =>
-      say("state", `${look()} | frames ${frames} ${JSON.stringify(counts)}${fatal && !fatal.hidden ? ` FATAL ${fatal.textContent}` : ""} | ${badSubmits}`),
+      say(
+        "state",
+        `${look()} | frames ${frames} ${JSON.stringify(counts)}${fatal && !fatal.hidden ? ` FATAL ${fatal.textContent}` : ""}`,
+      ),
     );
   }, 10_000);
 }
+
+// oxlint-enable unicorn/consistent-function-scoping
 
 let log = [];
 const remote = site.startsWith("http");
 const read = async (path) => {
   if (remote) {
     const got = await fetch(site + path);
-    return { status: got.status, type: got.headers.get("content-type"), body: Buffer.from(await got.arrayBuffer()) };
+    return {
+      status: got.status,
+      type: got.headers.get("content-type"),
+      body: Buffer.from(await got.arrayBuffer()),
+    };
   }
   let file = join(site, decodeURIComponent(path.split("?")[0]));
   try {
     if (statSync(file).isDirectory()) file = join(file, "index.html");
-    return { status: 200, type: TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file) };
+    return {
+      status: 200,
+      type: TYPES[extname(file)] ?? "application/octet-stream",
+      body: readFileSync(file),
+    };
   } catch {
     return { status: 404, type: "text/plain", body: Buffer.from("missing") };
   }
@@ -151,18 +189,20 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((done) => server.listen(8123, "127.0.0.1", done));
 
+async function call(method, path, body) {
+  const got = await fetch(`http://127.0.0.1:4444${path}`, {
+    method,
+    ...(body && { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+  });
+  const { value } = await got.json();
+  if (value?.error) throw new Error(`${path}: ${value.error} ${value.message}`);
+  return value;
+}
+const simctl = (...words) => execFileSync("xcrun", ["simctl", ...words], { encoding: "utf8" });
+
 async function mac() {
   const driver = spawn("safaridriver", ["-p", "4444"], { stdio: "inherit" });
   await sleep(3000);
-  const call = async (method, path, body) => {
-    const got = await fetch(`http://127.0.0.1:4444${path}`, {
-      method,
-      ...(body && { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
-    });
-    const { value } = await got.json();
-    if (value?.error) throw new Error(`${path}: ${value.error} ${value.message}`);
-    return value;
-  };
   let id;
   return {
     async open(url) {
@@ -181,7 +221,6 @@ async function mac() {
 }
 
 function iphone() {
-  const simctl = (...words) => execFileSync("xcrun", ["simctl", ...words], { encoding: "utf8" });
   const { devices } = JSON.parse(simctl("list", "devices", "available", "-j"));
   const phones = Object.entries(devices)
     .filter(([runtime]) => runtime.includes("iOS"))
@@ -219,10 +258,14 @@ for (const [game, path] of Object.entries(GAMES)) {
     log.push(`driver: ${error}`);
   }
   const seen = new Map();
-  for (const line of log.filter((l) => !l.startsWith("state"))) seen.set(line, (seen.get(line) ?? 0) + 1);
-  for (const [line, times] of [...seen].slice(0, 60)) console.log(times > 1 ? `${line} (${times} times)` : line);
+  for (const line of log.filter((l) => !l.startsWith("state")))
+    seen.set(line, (seen.get(line) ?? 0) + 1);
+  for (const [line, times] of [...seen].slice(0, 60))
+    console.log(times > 1 ? `${line} (${times} times)` : line);
   for (const state of log.filter((l) => l.startsWith("state")).slice(-2)) console.log(state);
-  const wrong = log.some((l) => /^(SHADER|REFUSED|LOST|uncaptured|page error|rejection|driver|gpu)|FATAL/.test(l));
+  const wrong = log.some((l) =>
+    /^(SHADER|REFUSED|LOST|uncaptured|page error|rejection|driver|gpu)|FATAL/.test(l),
+  );
   const last = log.findLast((l) => l.startsWith("state"));
   if (wrong || !last || / most [0-9] /.test(last)) bad++;
 }
