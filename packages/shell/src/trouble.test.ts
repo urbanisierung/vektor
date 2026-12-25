@@ -24,3 +24,9 @@ test("the report says which browser it was and cuts long shaders", () => {
   expect(text.length).toBeLessThan(500);
   expect(text).toContain("Safari");
 });
+
+test("of a translated shader only the compiler's words are kept", () => {
+  const text = report([`Failed\n${"float x;\n".repeat(900)}a.metal:7: error: no array here\n`], "");
+  expect(text).toContain("Failed\na.metal:7: error: no array here");
+  expect(text).not.toContain("float x");
+});

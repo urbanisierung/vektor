@@ -3,8 +3,6 @@ name: safari
 # The games in WebKit, the engine of Safari and of every browser on an iPhone, with a real Apple GPU: it refuses
 # shaders that Chrome takes, and one refused shader makes the whole picture black.
 on:
-  push:
-    branches: [claude/project-thread-gxs5bc]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:

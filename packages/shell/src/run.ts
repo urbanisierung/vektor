@@ -230,8 +230,10 @@ async function start(setup: GameSetup): Promise<void> {
   const still = params.has("shot");
   let parts: GameParts | undefined;
   const trouble = createTrouble();
-  addEventListener("error", (e) => trouble.add(e.message));
-  addEventListener("unhandledrejection", (e) => trouble.add(String(e.reason)));
+  addEventListener("error", (e) => {
+    // Browsers report this one for layouts that are fine.
+    if (!e.message.startsWith("ResizeObserver")) trouble.add(e.message);
+  });
   if (params.has("bench") && typeof GPUDevice !== "undefined")
     (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([

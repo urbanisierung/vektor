@@ -13,9 +13,17 @@ export interface Trouble {
   readonly messages: readonly string[];
 }
 
+/** Safari sends the whole translated shader along: its first line and what the compiler says are enough. */
+const brief = (message: string): string => {
+  const lines = message.split("\n");
+  const wrong = lines.filter((line, i) => i === 0 || line.includes("error:"));
+  const text = wrong.length > 1 ? wrong.slice(0, 4).join("\n") : message;
+  return text.length > LONG ? `${text.slice(0, LONG)}...` : text;
+};
+
 /** The text a player can send us: the errors, and which browser said them. */
 export const report = (messages: readonly string[], agent: string): string =>
-  [...messages.map((m) => (m.length > LONG ? `${m.slice(0, LONG)}...` : m)), agent].join("\n\n");
+  [...messages.map(brief), agent].join("\n\n");
 
 const BOX =
   "position:fixed;z-index:50;left:50%;translate:-50% 0;top:calc(0.75rem + env(safe-area-inset-top));" +
@@ -38,7 +46,7 @@ function show(messages: readonly string[]): () => void {
   box.role = "alert";
   box.style.cssText = BOX;
   const title = document.createElement("strong");
-  title.textContent = "This browser refused part of the graphics.";
+  title.textContent = "Something in this game does not work in your browser.";
   const text = document.createElement("pre");
   text.style.cssText =
     "margin:0.5rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:0.75rem/1.4 ui-monospace,monospace;user-select:text;-webkit-user-select:text";
