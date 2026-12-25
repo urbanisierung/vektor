@@ -5,6 +5,8 @@
 @group(1) @binding(2) var velocity: texture_2d<f32>;
 @group(1) @binding(3) var previous: texture_2d<f32>;
 @group(1) @binding(4) var out: texture_storage_2d<rgba16float, write>;
+// Lens.cut: the history shows another picture.
+override cut: bool = false;
 
 fn luma(c: vec3f) -> f32 {
   return dot(c, vec3f(0.2126, 0.7152, 0.0722));
@@ -114,7 +116,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let history = sample_previous(from_uv);
   var result = current;
   var frames = 1.0;
-  if all(from_uv >= vec2f(0.0)) && all(from_uv <= vec2f(1.0)) && history.a > 0.5 {
+  if !cut && all(from_uv >= vec2f(0.0)) && all(from_uv <= vec2f(1.0)) && history.a > 0.5 {
     let speed = length(motion * vec2f(size));
     let gamma = mix(1.0, 0.75, saturate(speed * 0.5));
     mean /= 9.0;

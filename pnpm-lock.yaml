@@ -320,6 +320,34 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/football:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/football-wasm':
+        specifier: workspace:*
+        version: link:../../packages/football-wasm
+      '@vektor/people':
+        specifier: workspace:*
+        version: link:../../packages/people
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
   apps/gallery:
     dependencies:
       '@vektor/engine':
@@ -440,6 +468,9 @@ importers:
       '@vektor/crashloop':
         specifier: workspace:*
         version: link:../crashloop
+      '@vektor/football':
+        specifier: workspace:*
+        version: link:../football
       '@vektor/gallery':
         specifier: workspace:*
         version: link:../gallery
@@ -455,6 +486,9 @@ importers:
       '@vektor/tag':
         specifier: workspace:*
         version: link:../tag
+      '@vektor/wayleave':
+        specifier: workspace:*
+        version: link:../wayleave
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
@@ -473,6 +507,9 @@ importers:
       '@vektor/longshadow-wasm':
         specifier: workspace:*
         version: link:../../packages/longshadow-wasm
+      '@vektor/people':
+        specifier: workspace:*
+        version: link:../../packages/people
       '@vektor/shell':
         specifier: workspace:*
         version: link:../../packages/shell
@@ -508,6 +545,66 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  apps/wayleave:
+    dependencies:
+      '@cascivo/react':
+        specifier: 'catalog:'
+        version: 1.14.0(@preact/signals-react@3.13.0(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@cascivo/themes':
+        specifier: 'catalog:'
+        version: 1.1.1
+      '@preact/signals-react':
+        specifier: 'catalog:'
+        version: 3.13.0(react@19.3.1)
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/newyork':
+        specifier: workspace:*
+        version: link:../../packages/newyork
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+      '@vektor/wayleave-wasm':
+        specifier: workspace:*
+        version: link:../../packages/wayleave-wasm
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  crates/football:
+    dependencies:
+      '@vektor/netplay':
+        specifier: workspace:*
+        version: link:../netplay
+
+  crates/football-wasm: {}
 
   crates/heist:
     dependencies:
@@ -568,6 +665,10 @@ importers:
 
   crates/tag-wasm: {}
 
+  crates/wayleave: {}
+
+  crates/wayleave-wasm: {}
+
   packages/cluster:
     dependencies:
       '@vektor/kubectl':
@@ -586,6 +687,31 @@ importers:
 
   packages/engine:
     devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/football-wasm:
+    dependencies:
+      '@vektor/football-crate':
+        specifier: workspace:*
+        version: link:../../crates/football
+      '@vektor/football-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/football-wasm
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74
@@ -733,11 +859,30 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  packages/people:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../engine
+    devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
   packages/shell:
     dependencies:
       '@vektor/engine':
         specifier: workspace:*
         version: link:../engine
+      earcut:
+        specifier: 'catalog:'
+        version: 3.2.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -782,6 +927,31 @@ importers:
       '@vektor/tag-wasm-crate':
         specifier: workspace:*
         version: link:../../crates/tag-wasm
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/wayleave-wasm:
+    dependencies:
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+      '@vektor/wayleave-crate':
+        specifier: workspace:*
+        version: link:../../crates/wayleave
+      '@vektor/wayleave-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/wayleave-wasm
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

@@ -7,8 +7,8 @@ import { TAM } from "./figures";
 import type { Ground, Motion } from "./gait";
 import type { Ray } from "./hold";
 import { Mover } from "./moves";
-import { apply } from "./pose";
-import { ARM, bone } from "./skeleton";
+import { apply } from "@vektor/people";
+import { ARM, bone } from "@vektor/people";
 
 /** In the palm of the right hand, along the fingers' grip. */
 const palm = (rest: Float32Array, side: 1 | -1): [number, number, number] => {

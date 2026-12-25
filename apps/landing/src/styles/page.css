@@ -143,6 +143,46 @@
     --cascivo-color-accent-active: #fad9ab;
   }
 
+  [data-mood="football"] {
+    --deck-blue: #1f6b42;
+    --deck-yellow: #ffd35c;
+    --deck-dark: #07100c;
+    --deck-pillar: linear-gradient(90deg, #0f2018, #1a3325 35%, #0b1811);
+    --deck-pillar-edge: #2c523c;
+    --deck-number: #fff;
+    --deck-scrim: rgb(5 14 9 / 82%);
+    --cascivo-color-background: #07100c;
+    --cascivo-color-surface: #0e1a13;
+    --cascivo-color-surface-2: #16261c;
+    --cascivo-color-foreground: #f4f1e8;
+    --cascivo-color-foreground-muted: #c3cbc5;
+    --cascivo-color-accent: #ffd35c;
+    --cascivo-color-accent-foreground: #1c1000;
+    --cascivo-color-text-on-accent: #1c1000;
+    --cascivo-color-accent-hover: #ffdc7a;
+    --cascivo-color-accent-active: #ffe59e;
+  }
+
+  [data-mood="wayleave"] {
+    --deck-blue: #24584f;
+    --deck-yellow: #7fc8a9;
+    --deck-dark: #0b1315;
+    --deck-pillar: linear-gradient(90deg, #15262a, #20383d 35%, #101d20);
+    --deck-pillar-edge: #35565c;
+    --deck-number: #fff;
+    --deck-scrim: rgb(8 17 19 / 82%);
+    --cascivo-color-background: #0b1315;
+    --cascivo-color-surface: #121f22;
+    --cascivo-color-surface-2: #1b2d31;
+    --cascivo-color-foreground: #eef4f2;
+    --cascivo-color-foreground-muted: #b7c6c4;
+    --cascivo-color-accent: #7fc8a9;
+    --cascivo-color-accent-foreground: #04150e;
+    --cascivo-color-text-on-accent: #04150e;
+    --cascivo-color-accent-hover: #98d6bb;
+    --cascivo-color-accent-active: #b3e2ce;
+  }
+
   /* A museum with the lights down: walnut, limestone and gold leaf. */
   [data-mood="gallery"] {
     --deck-blue: #5a1f1c;

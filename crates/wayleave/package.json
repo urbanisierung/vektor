@@ -1,0 +1,12 @@
+{
+  "name": "@vektor/wayleave-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p wayleave",
+    "lint": "cargo clippy -p wayleave --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p wayleave --check",
+    "typecheck": "cargo check -p wayleave --all-targets",
+    "test": "if [ -n \"$CI\" ] && [ -z \"$WAYLEAVE\" ]; then echo in .github/workflows/wayleave.yml; else cargo nextest run --release -p wayleave; fi"
+  }
+}

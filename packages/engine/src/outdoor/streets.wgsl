@@ -82,7 +82,23 @@ fn surface(in: Varying) -> Surface {
   }
   // Beyond the last trees that stand, crowns are painted on what is green.
   let green = smoothstep(0.03, 0.09, base.g - max(base.r, base.b)) * smoothstep(2200.0, 3300.0, distance(in.world, g.camera));
-  base *= 1.0 - green * (0.3 + 0.35 * smoothstep(0.3, 0.6, noise(xz / 45.0)));
+  if paging.natural > 0.0 {
+    // Rock has edges.
+    let rocky = saturate(1.0 - abs(soft - 0.7) * 9.0);
+    if rocky > 0.0 {
+      tilt += rocky * ((1.0 - smoothstep(0.4, 1.6, foot)) * 0.5 * bumps(xz, 2.3)
+        + (1.0 - smoothstep(1.5, 5.0, foot)) * 0.55 * bumps(xz, 8.0));
+    }
+    // Tufts of grass throw the light about.
+    if soft > 0.89 && soft < 0.95 && foot < 1.6 {
+      tilt += (1.0 - smoothstep(0.15, 0.6, foot)) * 0.17 * bumps(xz, 0.8) + (1.0 - smoothstep(0.5, 1.6, foot)) * 0.1 * bumps(xz, 2.9);
+    }
+    // Crowns are painted by streets_natural.wgsl; they only have to look round.
+    let crowns = smoothstep(0.96, 0.99, soft) * (1.0 - smoothstep(1.2, 4.0, foot)) * smoothstep(0.12, 0.5, foot);
+    tilt += crowns * 0.6 * bumps(xz, 8.5);
+  } else {
+    base *= 1.0 - green * (0.3 + 0.35 * smoothstep(0.3, 0.6, noise(xz / 45.0)));
+  }
   let wet = g.wetness * smoothstep(0.4, 0.9, geo.y);
   if wet > 0.0 {
     let hard = 1.0 - smoothstep(0.45, 0.8, soft);

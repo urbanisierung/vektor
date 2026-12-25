@@ -91,8 +91,22 @@ test("Hudson is played alone, from its own folder", () => {
   expect(soloOnly("hudson")).toBe(true);
 });
 
+test("Floodlight is played alone, from its own folder", () => {
+  expect(pageUrl("/", "football")).toBe("/football/");
+  expect(gameUrl("/x", "solo", "?tier=low", "", "football")).toBe(
+    "/x/football/play/index.html?tier=low&offline=",
+  );
+  expect(soloOnly("football")).toBe(true);
+});
+
 test("After Hours is visited alone, from its own folder", () => {
   expect(pageUrl("/", "gallery")).toBe("/gallery/");
   expect(gameUrl("/", "solo", "", "", "gallery")).toBe("/gallery/play/index.html?offline=");
   expect(soloOnly("gallery")).toBe(true);
+});
+
+test("Wayleave is played alone, from its own folder", () => {
+  expect(pageUrl("/", "wayleave")).toBe("/wayleave/");
+  expect(gameUrl("/", "solo", "", "", "wayleave")).toBe("/wayleave/play/index.html?offline=");
+  expect(soloOnly("wayleave")).toBe(true);
 });

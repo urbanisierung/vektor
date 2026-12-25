@@ -2,9 +2,9 @@
 import { Act, Hero, HeroBit } from "@vektor/longshadow-wasm";
 import { Gait, type Ground, type Motion } from "./gait";
 import { Holds, type Ray } from "./hold";
-import { bump, clamp, curve, mix, noise, ramp } from "./mould";
-import { FOOT, Foot, Hand, HAND, P, type Pose, POSE, standing } from "./pose";
-import type { Rig } from "./skeleton";
+import { bump, clamp, curve, mix, noise, ramp } from "@vektor/people";
+import { FOOT, Foot, Hand, HAND, P, type Pose, POSE, standing } from "@vektor/people";
+import type { Rig } from "@vektor/people";
 
 const LEFT = P.hand;
 const RIGHT = P.hand + HAND;

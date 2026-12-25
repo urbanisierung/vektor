@@ -40,6 +40,8 @@ export interface GameFrame {
 export interface Session {
   /** Offline, the world stands still. The controls are neutral either way. */
   paused: boolean;
+  /** Offline, the world stands still, but the controls are asked: replays and scenes. Default false. */
+  hold?: boolean;
   /** Stay connected to the server. Set it when the player picks online play. */
   online: boolean;
   /** The local player's name. */
@@ -186,6 +188,10 @@ export function hideMenu(): void {
   document.head.append(style);
 }
 
+/** Seconds between two frames. The first frame can carry a time from before the loop was started: never below 0. */
+export const frameTime = (now: number, last: number): number =>
+  Math.min(Math.max(now - last, 0) / 1000, MAX_FRAME);
+
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
@@ -259,9 +265,10 @@ async function start(setup: GameSetup): Promise<void> {
   const loop = (now: number): void => {
     if (!draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
-    const dt = Math.min((now - last) / 1000, MAX_FRAME);
+    const dt = frameTime(now, last);
     last = now;
-    if (sim.status & Status.online || !session.paused || tour || online?.joining)
+    const halted = session.paused || session.hold;
+    if (sim.status & Status.online || !halted || tour || online?.joining)
       owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;

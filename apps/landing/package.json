@@ -29,11 +29,13 @@
     "@types/react-dom": "catalog:",
     "@vektor/client": "workspace:*",
     "@vektor/crashloop": "workspace:*",
+    "@vektor/football": "workspace:*",
     "@vektor/heist": "workspace:*",
     "@vektor/gallery": "workspace:*",
     "@vektor/hudson": "workspace:*",
     "@vektor/longshadow": "workspace:*",
     "@vektor/tag": "workspace:*",
+    "@vektor/wayleave": "workspace:*",
     "happy-dom": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"

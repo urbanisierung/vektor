@@ -36,6 +36,15 @@ fn fs(in: Varying) -> @location(0) vec4f {
       + material.opacity * material.base * 0.25 * max(dot(n, light.to_light), 0.0) / PI);
   }
 
+  for (var i = 0u; i < floods.count; i++) {
+    let light = flood_light(i, in.world);
+    let source = flood_lamp(i, in.world, r);
+    // Panes and nets catch it on either side.
+    let lit = fresnel(F0, dot(v, normalize(v + source.to_light))) * ggx(n, v, source.to_light, max(rough, 0.03), source)
+      + material.opacity * material.base * (0.15 + 0.35 * abs(dot(n, light.to_light))) / PI;
+    color += light.radiance * lit * flood_static(i, in.world, n);
+  }
+
   let list = lights_near(in.world);
   for (var i = 0u; i < list.count; i++) {
     let index = light_index(list, i);

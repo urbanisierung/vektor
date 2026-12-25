@@ -25,7 +25,7 @@ import {
   Shape,
 } from "./pitch";
 import { furnish, type Site, type Thing } from "./things";
-import { cornerOf, type Tile, UNIT } from "./tile";
+import { cornerOf, type Place, type Tile, UNIT } from "./tile";
 
 /** Metres: up to here buildings are drawn as the map has them. */
 export const WHOLE = 2200;
@@ -54,6 +54,11 @@ const REACH = [160 * UNIT, 400 * UNIT] as const;
 const isShopRoad = (kind: number) => kind >= 3 && kind <= 5;
 /** Row, masonry, tower, glass, stone, civic. */
 const HAS_SHOPS = [false, true, true, true, true, true, false, true, false];
+
+/** Kinds from here on are those of made up towns: what stands on and around them comes with the tile. */
+const TOWN = 64;
+/** Things with holes in them. */
+const CUT: ReadonlySet<number> = new Set([CityThing.fence, CityThing.railing, CityThing.steel]);
 
 /** Outlines: where each ring starts in `points` and how many it has, 0 when it is dropped. */
 interface Outlines {
@@ -402,6 +407,8 @@ export function buildBlock(
   level: 0 | 1 | 2 | 3,
   /** Marks of buildings that something else draws. */
   skip: ReadonlySet<number> = MODELLED,
+  /** Instead of `column` and `row`. */
+  place?: Place,
 ): CityBlockDesc | null {
   const source = tile.buildings;
   const { rings, sizes, points, top, base, ground, kind, roof, roofHeight, mark } = source;
@@ -467,6 +474,8 @@ export function buildBlock(
     for (let i = near.first[c]!; i < near.first[c + 1]!; i++) {
       const b = near.items[i]!;
       if (b === own || !inside(b, x, z)) continue;
+      // In a town what a part stands on is no neighbour of it.
+      if (kind[own]! >= TOWN && high[b]! <= low[own]! + 5) continue;
       if (high[b]! - drop[b]! >= high[own]! - drop[own]! - 3 && low[b]! <= low[own]! + 10) return 2;
       found = 1;
     }
@@ -488,7 +497,7 @@ export function buildBlock(
     }
     return out;
   }
-  const seedOf = (b: number) => (b * 40503 + column * 7919 + row) & 0xffff;
+  const seedOf = (b: number) => source.seed?.[b] ?? (b * 40503 + column * 7919 + row) & 0xffff;
 
   // The roofs' shapes come first: how high the walls are depends on them.
   const shapes = new Uint8Array(count);
@@ -509,7 +518,8 @@ export function buildBlock(
       let shape = made.shape;
       if (shape === Shape.hipped && !isRectangle(ringsOf(simple, b)[0]!)) shape = Shape.gabled;
       const turn = source.roofTurn[b]!;
-      const built = shape ? makeRoof(outlines, shape, turn ? down(turn) : null) : null;
+      const eaves = source.eaves?.[b] ?? undefined;
+      const built = shape ? makeRoof(outlines, shape, turn ? down(turn) : null, eaves) : null;
       if (built) {
         pitched[b] = built;
         shapes[b] = shape;
@@ -547,13 +557,32 @@ export function buildBlock(
         const two = neighbour(b, ax + dx * 0.5 + nx, az + dz * 0.5 + nz);
         const three = one || two ? neighbour(b, ax + dx * 0.85 + nx, az + dz * 0.85 + nz) : 0;
         if (one === 2 && two === 2 && three === 2) continue;
-        let bits = extra;
+        let bits = extra | (shape === whole ? (source.edges?.[s + k] ?? 0) : 0);
         if (+(one > 0) + +(two > 0) + +(three > 0) >= 2) bits |= CityWall.party;
         else if (shops && shop!(ax + dx * 0.5 + nx, az + dz * 0.5 + nz)) bits |= CityWall.shops;
         putWall(out, ax, az, bx, bz, b, before, bits);
       }
     }
     out.count[b] = out.used - out.first[b]!;
+  }
+
+  /** Without the gables that a neighbour as high hides: they would shine through the seam. */
+  function open(b: number, made: Roof): Roof {
+    if (kind[b]! < TOWN) return made;
+    const gaps: number[] = [];
+    for (let t = 0; t < made.gaps.length; t += 9) {
+      const g = made.gaps.slice(t, t + 9);
+      let [dx, dz] = [g[3]! - g[0]!, g[4]! - g[1]!];
+      if (!dx && !dz) [dx, dz] = [g[6]! - g[0]!, g[7]! - g[1]!];
+      const [x, z] = [(g[0]! + g[3]! + g[6]!) / 3, (g[1]! + g[4]! + g[7]!) / 3];
+      const out = OUT / (Math.hypot(dx, dz) || 1);
+      if (
+        neighbour(b, x + dz * out, z - dx * out) !== 2 &&
+        neighbour(b, x - dz * out, z + dx * out) !== 2
+      )
+        gaps.push(...g);
+    }
+    return { ...made, gaps };
   }
 
   /** A flat roof, straight from the outlines; `height` is that of its corners. */
@@ -622,7 +651,7 @@ export function buildBlock(
     const lid = made && drop[b]! < LID;
     if (level === 0) {
       addWalls(wallItems[0]!, whole, b, HAS_SHOPS[kind[b]!] ?? false);
-      if (made) addRoof(roofItems[0]!, b, made, b);
+      if (made) addRoof(roofItems[0]!, b, open(b, made), b);
       else addFlat(roofItems[0]!, whole, b);
     }
     const equal = level === 0 && same(b);
@@ -694,7 +723,7 @@ export function buildBlock(
     return { x: ux * middle + dx * aside, z: uz * middle + dz * aside, ux, uz, half };
   }
   for (let b = 0; b < (level === 0 ? count : 0) && count + things.length < MOST; b++) {
-    if (skip.has(mark[b]!)) continue;
+    if (skip.has(mark[b]!) || kind[b]! >= TOWN) continue;
     const house = kind[b] === 0;
     if (house !== Boolean(pitched[b])) continue;
     const ridge = house ? ridgeOf(b) : null;
@@ -725,6 +754,10 @@ export function buildBlock(
       if (count + things.length < MOST) things.push({ thing, owner: b });
     }
   }
+
+  if (level === 0)
+    for (const thing of tile.things ?? [])
+      if (count + things.length < MOST) things.push({ thing, owner: -1 });
 
   const added = things.length;
   const on: Bounds = {
@@ -782,11 +815,17 @@ export function buildBlock(
   spots.sort();
   const large: number[] = [];
   const small: number[] = [];
+  const cutLarge: number[] = [];
+  const cutSmall: number[] = [];
   for (const key of spots) {
     const t = key % MOST;
     const of = things[t]!.thing.kind;
-    const big = of === CityThing.bulkhead || of === CityThing.tank || of === CityThing.helipad;
-    (big ? large : small).push(t);
+    const big =
+      of === CityThing.bulkhead ||
+      of === CityThing.tank ||
+      of === CityThing.helipad ||
+      things[t]!.thing.far;
+    (CUT.has(of) ? (big ? cutLarge : cutSmall) : big ? large : small).push(t);
   }
   const flats = level === 0 ? together.filter((b) => !drop[b]) : [];
 
@@ -803,17 +842,20 @@ export function buildBlock(
     data[at + 1] = kind[b]! | (base[b]! > 0 ? 0 : 0x80) | (shapes[b]! << 8) | (seedOf(b) << 16);
     data[at + 2] = source.colour[b]! | (source.roofColour[b]! << 16);
     data[at + 3] =
-      drop[b]! | (turns[b]! << 10) | ((source.material[b]! & 15) << 18) | (source.floors[b]! << 24);
+      drop[b]! |
+      (turns[b]! << 10) |
+      ((source.material[b]! & (kind[b]! < TOWN ? 15 : 63)) << 18) |
+      (source.floors[b]! << 24);
   }
   things.forEach(({ thing, owner }, t) => {
     const at = (count + t) * CITY_BUILDING;
     data[at] = (thing.low & 0xffff) | (thing.high << 16);
-    data[at + 1] = thing.kind | (thingShapes[t]! << 8) | (seedOf(owner) << 16);
+    data[at + 1] = thing.kind | (thingShapes[t]! << 8) | ((thing.colour ?? seedOf(owner)) << 16);
     data[at + 2] = (thing.mid[0] & 0xffff) | (thing.mid[1] << 16);
     data[at + 3] = on.drop[t]! | (thingTurns[t]! << 10);
   });
 
-  const origin = cornerOf(column, row);
+  const origin = place?.origin ?? cornerOf(column, row);
   const pieces: CityPiece[] = [];
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -830,6 +872,7 @@ export function buildBlock(
     nearest: number,
     farthest: number,
     raised = false,
+    holes = false,
   ): void {
     const walls = what !== "roofs";
     const width = walls ? CITY_WALL : CITY_ROOF;
@@ -855,6 +898,7 @@ export function buildBlock(
       const piece: CityPiece = {
         kind: what,
         ...(raised && { raised }),
+        ...(holes && { cut: true }),
         first,
         count: held,
         buildings: 0,
@@ -940,5 +984,7 @@ export function buildBlock(
     cut(list, thingWalls, "walls", on, REACH[0], 0, end);
     cut(list, thingRoofs, "roofs", on, REACH[0], 0, end);
   }
+  cut(cutLarge, thingWalls, "walls", on, REACH[0], 0, LARGE, false, true);
+  cut(cutSmall, thingWalls, "walls", on, REACH[0], 0, SMALL, false, true);
   return pieces.length ? { origin, min, max, data, pieces } : null;
 }

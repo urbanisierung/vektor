@@ -17,7 +17,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | ISC | 5 |
 | MIT | 196 |
 | MIT AND BSD-3-Clause | 1 |
-| MIT OR Apache-2.0 | 113 |
+| MIT OR Apache-2.0 | 117 |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 2 |
 | MIT OR Apache-2.0 OR Zlib | 1 |
 | MIT/Apache-2.0 | 4 |
@@ -47,6 +47,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | cfg-if | 1.0.5 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/cfg-if |
 | cargo | cfg_aliases | 0.2.2 | MIT | no | no | https://github.com/katharostech/cfg_aliases |
 | cargo | chacha20 | 0.10.2 | MIT OR Apache-2.0 | no | no | https://github.com/RustCrypto/stream-ciphers |
+| cargo | cobs | 0.3.0 | MIT OR Apache-2.0 | no | no | https://github.com/jamesmunns/cobs.rs |
 | cargo | const-oid | 0.10.3 | Apache-2.0 OR MIT | no | no | https://github.com/RustCrypto/formats |
 | cargo | core-foundation | 0.10.1 | MIT OR Apache-2.0 | no | no | https://github.com/servo/core-foundation-rs |
 | cargo | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 | no | no | https://github.com/servo/core-foundation-rs |
@@ -60,6 +61,8 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | digest | 0.10.7 | MIT OR Apache-2.0 | no | no | https://github.com/RustCrypto/traits |
 | cargo | digest | 0.11.3 | MIT OR Apache-2.0 | no | no | https://github.com/RustCrypto/traits |
 | cargo | displaydoc | 0.2.7 | MIT OR Apache-2.0 | no | no | https://github.com/yaahc/displaydoc |
+| cargo | embedded-io | 0.4.0 | MIT OR Apache-2.0 | no | no | https://github.com/embassy-rs/embedded-io |
+| cargo | embedded-io | 0.6.1 | MIT OR Apache-2.0 | no | no | https://github.com/rust-embedded/embedded-hal |
 | cargo | errno | 0.3.15 | MIT OR Apache-2.0 | no | no | https://github.com/lambda-fairy/rust-errno |
 | cargo | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/cc-rs |
 | cargo | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | no | no | https://github.com/servo/rust-url |
@@ -117,6 +120,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | pem | 3.0.6 | MIT | no | no | https://github.com/jcreekmore/pem-rs.git |
 | cargo | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | no | no | https://github.com/servo/rust-url/ |
 | cargo | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | no | no | https://github.com/taiki-e/pin-project-lite |
+| cargo | postcard | 1.2.0 | MIT OR Apache-2.0 | yes | no | https://github.com/jamesmunns/postcard |
 | cargo | potential_utf | 0.1.6 | Unicode-3.0 | no | no | https://github.com/unicode-org/icu4x |
 | cargo | powerfmt | 0.2.1 | MIT OR Apache-2.0 | no | no | https://github.com/jhpratt/powerfmt |
 | cargo | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | no | no | https://github.com/cryptocorrosion/cryptocorrosion |
@@ -145,7 +149,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | schannel | 0.1.31 | MIT | no | no | https://github.com/steffengy/schannel-rs |
 | cargo | security-framework | 3.7.0 | MIT OR Apache-2.0 | no | no | https://github.com/kornelski/rust-security-framework |
 | cargo | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 | no | no | https://github.com/kornelski/rust-security-framework |
-| cargo | serde | 1.0.230 | MIT OR Apache-2.0 | no | no | https://github.com/serde-rs/serde |
+| cargo | serde | 1.0.230 | MIT OR Apache-2.0 | yes | no | https://github.com/serde-rs/serde |
 | cargo | serde_core | 1.0.230 | MIT OR Apache-2.0 | no | no | https://github.com/serde-rs/serde |
 | cargo | serde_derive | 1.0.230 | MIT OR Apache-2.0 | no | no | https://github.com/serde-rs/serde |
 | cargo | serde_json | 1.0.157 | MIT OR Apache-2.0 | no | no | https://github.com/serde-rs/json |

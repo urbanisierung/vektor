@@ -14,8 +14,8 @@ import {
   type P3,
   type Pull,
   ramp,
-} from "./mould";
-import { ARM, bone, type Build, COLUMNS, FINGERS, ROWS, TAIL } from "./skeleton";
+} from "@vektor/people";
+import { ARM, bone, type Build, COLUMNS, FINGERS, ROWS, TAIL } from "@vektor/people";
 
 /** The body to dress. */
 export interface Body {

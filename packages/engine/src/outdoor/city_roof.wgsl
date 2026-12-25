@@ -289,6 +289,9 @@ fn bare(in: Varying, kind: u32, seed: u32, part: u32, w: vec2f) -> Surface {
   let top = part == ROOF;
   let p = select(in.object.xy, turned * in.object.xy, top);
   let wide = select(w, vec2f(max(w.x, w.y)), top);
+  if kind > 17u && kind < TOWN {
+    return town_thing(in, kind, seed, part, p, wide);
+  }
   if kind > GARAGE {
     return thing(in, kind, seed, top, p, wide);
   }

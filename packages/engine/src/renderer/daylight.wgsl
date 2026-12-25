@@ -41,6 +41,7 @@ struct Daylight {
   cloud_top: f32,
   lying: f32, // `Air.lying`, `Air.glow`
   glow: f32,
+  hills: f32, // 1: natural land, drawn from afar with triangles that lie well below or above it
 }
 @group(0) @binding(10) var<uniform> day: Daylight;
 @group(0) @binding(11) var sun_maps: texture_depth_2d_array; // reversed
@@ -141,9 +142,15 @@ fn sun_cascade(cascade: u32, at: vec3f, normal: vec3f, uv0: vec2f) -> vec3f {
 
 // Beyond the maps: the land and what stands on it as one height field, see sunland.wgsl.
 // x: with everything on it, y: the bare ground, which is not in the maps.
-fn land_shadow(p: vec3f) -> vec2f {
+fn land_shadow(place: vec3f) -> vec2f {
   if day.land_size == 0.0 {
     return vec2f(1.0);
+  }
+  var p = place;
+  if day.hills > 0.0 {
+    // The true land shades itself, so what is drawn below it is lifted onto it. As `far` in `city_open`.
+    let at = saturate((p.xz - day.land_centre) / (day.land_size * 0.70710678) + 0.5);
+    p.y = max(p.y, textureSampleLevel(sun_sheets, linear_clamp, clamp(at, vec2f(0.002), vec2f(0.998)) * 0.5, 1, 0.0).g);
   }
   if day.near_size > 0.0 {
     let across = vec2f(-day.land_axis.y, day.land_axis.x);
@@ -189,6 +196,14 @@ fn sun_shadow(p: vec3f, normal: vec3f) -> vec3f {
       return vec3f(0.0);
     }
     return land.y * cloud_shadow(p) * sun_shadow_maps(p, normal, land.x / land.y);
+  }
+  if floods.on != 0u && any(normal != vec3f(0.0)) {
+    // Who is on the pitch is in none of the maps, but has fine ones: floods.wgsl.
+    let fine = caster_shadow(SUN_SOURCE, p, day.sun_direction, vec2f(SUN_RADIUS));
+    if fine <= 0.0 {
+      return vec3f(0.0);
+    }
+    return fine * sun_shadow_maps(p, normal, 1.0);
   }
   return sun_shadow_maps(p, normal, 1.0);
 }
@@ -337,7 +352,7 @@ const LAND_BOUNCE = vec3f(0.17, 0.2, 0.11);
 // `ambient_light` where the land may stand in the way.
 fn open_light(p: vec3f, n: vec3f) -> vec3f {
   if day.land_size == 0.0 || day.sky == 0.0 {
-    return ambient_light(n);
+    return ambient_light(n) + pitch_bounce(p, n);
   }
   let open = land_open(p, n);
   let bounce = select(LAND_BOUNCE, mix(CITY_BOUNCE, vec3f(0.5), day.lying), day.air_on > 0.0);

@@ -2,8 +2,8 @@
  * Feet that stand where they were put. A step begins when its turn in the stride comes, when the foot is left too far
  * behind, or when somebody who stands has turned; it ends where the body will be, on the ground that is there.
  */
-import { clamp, mix, ramp } from "./mould";
-import { Foot, FOOT, P, type Pose } from "./pose";
+import { clamp, mix, ramp } from "@vektor/people";
+import { Foot, FOOT, P, type Pose } from "@vektor/people";
 
 /** What a body does, in the world. */
 export interface Motion {

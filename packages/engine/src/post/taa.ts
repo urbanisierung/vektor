@@ -1,4 +1,4 @@
-import type { EngineContext, Feature, Targets } from "../api";
+import type { EngineContext, Feature, Lens, Targets } from "../api";
 import { computePipeline, screenPipeline, storage, texture } from "../screen/pipelines";
 import resampleShader from "./resample.wgsl?raw";
 import shader from "./taa.wgsl?raw";
@@ -7,16 +7,13 @@ import shader from "./taa.wgsl?raw";
  * Writes `history`. `colors()` is the picture the later post passes read in frame `index`, at
  * `index & 1`: the accumulated output, or plain `hdr` with TAA off.
  */
-export function createTaa(ctx: EngineContext) {
+export function createTaa(ctx: EngineContext, lens: Lens) {
   const { device, quality } = ctx;
   const enabled = quality.taa;
-  const resolve = computePipeline(ctx, "taa", shader, [
-    texture(),
-    texture("depth"),
-    texture(),
-    texture(),
-    storage("rgba16float"),
-  ]);
+  const slots = [texture(), texture("depth"), texture(), texture(), storage("rgba16float")];
+  const resolve = computePipeline(ctx, "taa", shader, slots);
+  // Built with the first cut. Its layout is equal, so it takes the same groups.
+  let anew: GPUComputePipeline | undefined;
   const resample = screenPipeline(ctx, "taa history", resampleShader, [texture()], {
     format: "rgba16float",
   });
@@ -90,9 +87,14 @@ export function createTaa(ctx: EngineContext) {
     }
   };
 
+  const cut = (): GPUComputePipeline =>
+    computePipeline(ctx, "taa cut", shader, slots, { cut: 1 }).pipeline;
   const desc: GPUComputePassDescriptor = { label: "taa" };
   const feature: Feature = {
     name: "taa",
+    prepare() {
+      if (enabled) anew ??= cut();
+    },
     resize,
     passes: {
       post(frame) {
@@ -100,7 +102,8 @@ export function createTaa(ctx: EngineContext) {
         if (enabled) {
           Object.assign(desc, frame.timestamps("taa"));
           const pass = frame.encoder.beginComputePass(desc);
-          pass.setPipeline(resolve.pipeline);
+          if (lens.cut) anew ??= cut();
+          pass.setPipeline(lens.cut ? anew! : resolve.pipeline);
           pass.setBindGroup(0, frame.globals);
           pass.setBindGroup(1, groups[i]);
           pass.dispatchWorkgroups(dispatch[0], dispatch[1]);

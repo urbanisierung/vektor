@@ -3,7 +3,7 @@ import type { Character, Engine, MaterialId, MeshId, SkinId } from "@vektor/engi
 import { SURFACES } from "../surfaces";
 import { type Figure, mouldFigure, type Part } from "./figures";
 import { foldParasol, mouldParasol, type PropName, type PropPart, PROPS } from "./props";
-import { BONES, createRig, type Rig, toMatrices } from "./skeleton";
+import { BONES, createRig, type Rig, toMatrices } from "@vektor/people";
 
 /** One material per look, whoever wears it. */
 export function createMaterials(engine: Engine) {

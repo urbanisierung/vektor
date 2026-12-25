@@ -32,6 +32,22 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  football: {
+    name: "Floodlight",
+    dir: "football",
+    path: "football/",
+    page: "football/",
+    socket: "",
+    soloOnly: true,
+  },
+  wayleave: {
+    name: "Wayleave",
+    dir: "wayleave",
+    path: "wayleave/",
+    page: "wayleave/",
+    socket: "",
+    soloOnly: true,
+  },
   gallery: {
     name: "After Hours",
     dir: "gallery",

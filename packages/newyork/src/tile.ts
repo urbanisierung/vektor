@@ -1,4 +1,5 @@
 /** Reads the files that tool/build.py writes; the README describes them. */
+import type { Thing } from "./things";
 
 export const TILE = 1024;
 export const COLUMNS = 40;
@@ -30,6 +31,37 @@ export const Area = {
   baseball: 15,
   tennis: 16,
   basketball: 17,
+  // Not in New York: fields with hedges, and thin grass with low bushes.
+  farm: 18,
+  heath: 19,
+  // Plots of made up towns.
+  lawn: 20,
+  /** Flowers between the grass. */
+  bed: 21,
+  gravel: 22,
+  /** Turned over: building sites, vegetables. */
+  earth: 23,
+  /** Small stones of drives and yards. */
+  setts: 24,
+  deck: 25,
+} as const;
+/**
+ * `Tile.roads.extra`, of streets to be marked as in Europe: the game's kind of road + 1 in the low byte, then what
+ * waits at the start and at the end (0 nothing, 1 give way, 2 stop line, 3 roundabout ahead), and which sides there
+ * have a road that leaves (seen along the points). `startBack` and `endBack`: half metres to keep clear of the node,
+ * 7 bits each; the painter does not get those.
+ */
+export const Extra = {
+  kind: 0xff,
+  start: 8,
+  end: 10,
+  ring: 1 << 12,
+  startLeft: 1 << 13,
+  startRight: 1 << 14,
+  endLeft: 1 << 15,
+  endRight: 1 << 16,
+  startBack: 17,
+  endBack: 24,
 } as const;
 /** What a building looks like; guessed from its use, size and height. */
 export const Building = {
@@ -66,6 +98,11 @@ export interface Rings {
   /** x, z, x, z ... in 1/UNIT metres from the tile's corner. */
   points: Int16Array;
 }
+/** Where a tile lies that is not one of New York's: x and z of its corner, metres a side (a power of two from 128 to 1024). */
+export interface Place {
+  origin: readonly [number, number];
+  size: number;
+}
 export interface Tile {
   /** Tallest first. Decimetres; `top` and `base` above `ground`, which is above the sea. */
   buildings: Rings & {
@@ -86,7 +123,15 @@ export interface Tile {
     roofTurn: Uint8Array;
     /** 0 unknown. */
     floors: Uint8Array;
+    /** Only of towns that are made up, not of New York. What tells them apart, else by place in the list. */
+    seed?: Uint16Array;
+    /** Per point: `CityWall` bits of the wall that begins there. */
+    edges?: Uint8Array;
+    /** Per building: where a pitched roof ends when it reaches out over the walls; as many points as you like. */
+    eaves?: readonly (readonly number[] | null)[];
   };
+  /** Things that stand in gardens and hang on walls, beside those that `furnish` puts on roofs. */
+  things?: readonly Thing[];
   /** Small roads first. `width` in quarter metres; `level` above 0 runs on a bridge. */
   roads: {
     sizes: Uint16Array;
@@ -100,6 +145,10 @@ export interface Tile {
     height: Int16Array;
     /** Not 0: on the bridge with this `id` in landmarks.json. If it is in `MODELLED` the model draws the road too. */
     bridge: Uint8Array;
+    /** What tells them apart, else by place in the list: tiles that share a road must agree. */
+    seed?: Uint16Array;
+    /** One per road, see `Extra`. Only where the game wants streets as Europe marks them. */
+    extra?: Uint32Array;
   };
   /** In the order they are painted. */
   areas: Rings & { kind: Uint8Array };

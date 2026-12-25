@@ -1,7 +1,7 @@
 /** GPU culling of the piece table for several views at once, ending in one indirect draw. */
 import { type EngineContext } from "../api";
 import shader from "./cull.wgsl?raw";
-import { type Geometry } from "./geometry";
+import { BatchFlag, type Geometry } from "./geometry";
 import { type Pyramid } from "./hiz";
 import { CLUSTER_FLOATS, CLUSTER_TRIANGLES } from "./meshlets";
 import { ALL_ROOMS } from "./rooms";
@@ -443,8 +443,8 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
 
     return {
       setView(viewProj, previousViewProj, eye, required, width, height, history, rooms) {
-        first.list.setView(0, viewProj, eye, required, 0, true, rooms);
-        second.list.setView(0, viewProj, eye, required, 0, true, rooms);
+        first.list.setView(0, viewProj, eye, required, BatchFlag.figure, true, rooms);
+        second.list.setView(0, viewProj, eye, required, BatchFlag.figure, true, rooms);
         data[16] = width;
         data[17] = height;
         words[18] = history ? 1 : 0;

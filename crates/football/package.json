@@ -1,0 +1,15 @@
+{
+  "name": "@vektor/football-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p football",
+    "lint": "cargo clippy -p football --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p football --check",
+    "typecheck": "cargo check -p football --all-targets",
+    "test": "if [ -n \"$CI\" ] && [ -z \"$FOOTBALL\" ]; then echo in .github/workflows/football.yml; else cargo nextest run --release -p football; fi"
+  },
+  "dependencies": {
+    "@vektor/netplay": "workspace:*"
+  }
+}

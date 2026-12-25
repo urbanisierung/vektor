@@ -12,6 +12,7 @@ import { Day, type Daylight } from "./daylight";
 import { type DrawList } from "./cull";
 import { type Drawer } from "./drawer";
 import { BatchFlag } from "./geometry";
+import { FLOOD_LAYERS, type FloodsFeature } from "./floods";
 import { type createScene } from "./scene";
 import { type Sky } from "./sky";
 import shader from "./sun.wgsl?raw";
@@ -76,6 +77,7 @@ export function createSun(
   stats: Stats,
   land: () => Ground | null,
   sky: Pick<Sky, "coverLand" | "cloudVersion">,
+  floods: FloodsFeature,
 ) {
   const { device } = ctx;
   const tier = TIERS[ctx.quality.tier];
@@ -101,6 +103,8 @@ export function createSun(
   let aspect = 1;
   let builtBounds = -1; // the static version in `box`
   let maps: ReturnType<typeof create> | undefined;
+  /** A stadium: one map of the pitch and one of everything, of what is built only, drawn when that changes. */
+  let grounds = false;
   let glass: ReturnType<typeof createGlass> | undefined;
   let above: ReturnType<typeof createView> | undefined; // straight down on everything
   let squares: ReturnType<typeof createView>[] = []; // the same for the squares of suncity.ts
@@ -126,17 +130,17 @@ export function createSun(
     Array.from({ length: cascades }, (_, i) =>
       texture.createView({ dimension: "2d", baseArrayLayer: i, arrayLayerCount: 1 }),
     );
-  const target = (label: string, format: GPUTextureFormat, side: number): GPUTexture =>
+  const target = (label: string, format: GPUTextureFormat, side: number, more = 0): GPUTexture =>
     device.createTexture({
       label,
       format,
-      size: [side, side, cascades],
+      size: [side, side, cascades + more],
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
     });
 
   // Made with the first sun and the first glass: a scene without them pays nothing.
   function create() {
-    const texture = target("sun shadows", FORMAT, size);
+    const texture = target("sun shadows", FORMAT, size, grounds ? FLOOD_LAYERS : 0);
     const module = device.createShaderModule({
       label: "sun shadows",
       code: ctx.common + vertexShader + shader,
@@ -296,7 +300,8 @@ export function createSun(
     // Depth does not cull: 0.5 for every point.
     viewProj[14] = 0.5;
     viewProj[15] = 1;
-    list.setView(0, viewProj, camera.position, CASTS | BatchFlag.opaque, 0, false);
+    const required = CASTS | BatchFlag.opaque | (grounds ? BatchFlag.static : 0);
+    list.setView(0, viewProj, camera.position, required, 0, false);
     list.record(frame.encoder, 1);
     for (const d of scene.drawers) if (casts(d)) d.sun?.cull(frame.encoder, at, values, eye);
     Object.assign(desc, frame.timestamps(desc.label!));
@@ -326,6 +331,20 @@ export function createSun(
     panes.list.draw(tint);
     tint.end();
     stats.drawCalls++;
+  };
+
+  const pitchBox = new Float32Array(6);
+  const pitchExtents = new Float32Array(4);
+  const drawGrounds = (frame: Frame, glazed: boolean): void => {
+    words[Day.glass] = glazed ? 1 : 0;
+    const [x, z] = floods.pitch;
+    pitchBox.set([-x - 6, 0, -z - 6, x + 6, 3, z + 6]);
+    for (let i = 0; i < cascades; i++) {
+      const e = i === 0 ? pitchExtents : extents;
+      if (i === 0) for (let a = 0; a < 2; a++) extent(e, a * 2, pitchBox, basis, a);
+      place(i, (e[0]! + e[1]!) / 2, (e[2]! + e[3]!) / 2, (e[1]! - e[0]!) / 2, (e[3]! - e[2]!) / 2);
+      drawCascade(frame, i, glazed);
+    }
   };
 
   /** The outer maps, at most one per frame unless the camera has jumped, and the land's shade. */
@@ -445,6 +464,11 @@ export function createSun(
           for (let axis = 0; axis < 3; axis++) extent(extents, axis * 2, box, basis, axis);
         }
 
+        if (grounds) {
+          if (moved) drawGrounds(frame, geometry.glazed && glass !== undefined);
+          return;
+        }
+
         let length = 0;
         for (let c = 0; c < 3; c++) {
           forward[c] = camera.target[c]! - camera.position[c]!;
@@ -515,8 +539,9 @@ export function createSun(
       const { sun } = environment;
       on = sun.color[0] > 0 || sun.color[1] > 0 || sun.color[2] > 0;
       data[Day.sunOn] = on ? 1 : 0;
-      if (!on && !environment.air) return;
+      if (!on && !environment.air && !floods.on) return;
       const ground = land();
+      if (maps && (grounds !== floods.on || (grounds && on && cascades === 0))) dropMaps();
       if (maps && ground?.heights !== wide?.ground.heights) dropMaps();
       if (!maps) {
         const { air } = environment;
@@ -524,7 +549,11 @@ export function createSun(
         reaches = wideTier.around;
         turns = createTurns(wideTier.every);
         data[Day.nearSize] = 0;
+        grounds = floods.on;
+        data[Day.hills] = 0;
         cascades = ground ? wideTier.ends.length + reaches.length : tier.ends.length + 1;
+        // By night the maps hold only what floods.ts draws.
+        if (grounds) cascades = on ? 2 : 0;
         size = ground ? wideTier.size : tier.size;
         data[Day.landSize] = 0;
         if (ground) {
@@ -537,12 +566,16 @@ export function createSun(
         }
         maps = create();
         daylight.set("maps", maps.texture.createView({ dimension: "2d-array" }));
+        if (grounds) {
+          floods.attach(maps.texture, cascades, size, on);
+          builtBounds = -1;
+        }
         words[Day.cascades] = cascades;
         words[Day.taps] = tier.taps;
         words[Day.search] = tier.search;
       }
       // A whole land has no glass that matters, only water. Glass becomes known in the frame that first draws it: its colour follows one frame later.
-      if (scene.geometry.glazed && !glass && !wide) {
+      if (scene.geometry.glazed && !glass && !wide && cascades > 0) {
         glass = createGlass(maps.module);
         daylight.set("glass", glass.texture.createView({ dimension: "2d-array" }));
       }

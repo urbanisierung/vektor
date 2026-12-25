@@ -2,8 +2,18 @@
  * Hems, scarf ends and plaits as chains of points that fall, swing, catch the wind and stay off the legs. The bones
  * of each chain then point along it.
  */
-import { frame, turnTo } from "./pose";
-import { bone, COLUMNS, multiply, PARENT, type Rig, rotate, ROWS, solve, TAIL } from "./skeleton";
+import { frame, turnTo } from "@vektor/people";
+import {
+  bone,
+  COLUMNS,
+  multiply,
+  PARENT,
+  type Rig,
+  rotate,
+  ROWS,
+  solve,
+  TAIL,
+} from "@vektor/people";
 
 interface Chain {
   bones: readonly number[];

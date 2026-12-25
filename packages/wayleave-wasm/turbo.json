@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{wayleave,wayleave-wasm}/**"]
+    },
+    "lint": {
+      "dependsOn": ["build", "@vektor/sim-wasm#target"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{wayleave,wayleave-wasm}/**"]
+    },
+    "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/wayleave-wasm/**"] },
+    "test": {
+      "env": ["CI", "WAYLEAVE"],
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{wayleave,wayleave-wasm}/**"]
+    }
+  }
+}

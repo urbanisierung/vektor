@@ -23,6 +23,12 @@
 /gallery/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/wayleave/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/football/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 # The art keeps its names: a day, then asked for again.
 /gallery/play/art/*
   ! Cache-Control
