@@ -5,7 +5,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { extname, join } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const [where = "mac", site = "https://vektor-deck9.pages.dev", out = "out", only] =
@@ -21,7 +21,9 @@ const GAMES = {
   football: "/football/play/",
   wayleave: "/wayleave/play/",
 };
-const SECONDS = Number(process.env.SECONDS ?? 60);
+/** Pretends that fingers play, so that the games choose what a phone gets. */
+const fingers = process.env.PHONE !== "0";
+const SECONDS = Number(process.env.SECONDS_EACH ?? 60);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 Object.assign(TYPES, {
   ".wasm": "application/wasm",
@@ -32,13 +34,16 @@ Object.assign(TYPES, {
 /** Runs in the page before everything else, so everything it needs is inside. */
 // oxlint-disable unicorn/consistent-function-scoping
 function probe() {
+  // Of generated Metal only the compiler's words count.
+  const short = (text) => {
+    const wrong = text.split("\n").filter((line, i) => i === 0 || /error:/.test(line));
+    return (wrong.length > 1 ? wrong.slice(0, 6).join("\n    ") : text).slice(0, 1500);
+  };
   const say = (kind, text) =>
-    fetch("/__say", { method: "POST", body: `${kind}: ${String(text).slice(0, 1500)}` }).catch(
-      () => {},
-    );
+    fetch("/__say", { method: "POST", body: `${kind}: ${short(String(text))}` }).catch(() => {});
   const ask = globalThis.matchMedia.bind(globalThis);
   globalThis.matchMedia = (q) =>
-    /pointer: coarse/.test(q)
+    FINGERS && /pointer: coarse/.test(q)
       ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} }
       : ask(q);
   addEventListener(
@@ -53,20 +58,6 @@ function probe() {
   }
   say("agent", navigator.userAgent);
   if (!navigator.gpu) return say("gpu", "navigator.gpu is missing");
-  for (const wish of [
-    {},
-    { powerPreference: "low-power" },
-    { featureLevel: "compatibility" },
-    { forceFallbackAdapter: true },
-  ])
-    navigator.gpu
-      .requestAdapter(wish)
-      .then((a) =>
-        say(
-          "adapter",
-          `${JSON.stringify(wish)} ${a ? `${a.info.vendor} ${a.info.architecture}` : "none"}`,
-        ),
-      );
   const wrap = (type, name, make) => {
     const old = globalThis[type].prototype[name];
     globalThis[type].prototype[name] = function (...given) {
@@ -196,7 +187,14 @@ const server = createServer(async (request, response) => {
   try {
     let { status, type, body } = await read(request.url);
     if (type?.includes("text/html"))
-      body = Buffer.from(body.toString().replace("<head>", `<head><script>(${probe})()</script>`));
+      body = Buffer.from(
+        body
+          .toString()
+          .replace(
+            "<head>",
+            `<head><script>(${String(probe).replace("FINGERS", String(fingers))})()</script>`,
+          ),
+      );
     response.writeHead(status, { "content-type": type ?? "application/octet-stream" }).end(body);
   } catch (error) {
     response.writeHead(502).end(String(error));
@@ -237,7 +235,9 @@ async function mac() {
 
 /** Playwright's own build of WebKit, installed beside this repository. */
 async function webkit() {
-  const { webkit: engine } = createRequire(import.meta.url)("playwright");
+  const { webkit: engine } = createRequire(import.meta.url)(
+    process.env.PLAYWRIGHT ? resolve(process.env.PLAYWRIGHT) : "playwright",
+  );
   const browser = await engine.launch({ headless: process.env.HEADED !== "1" });
   let page;
   return {
