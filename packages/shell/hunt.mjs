@@ -30,6 +30,7 @@ function probe(skip, all, swaps, small) {
   for (const n of ["createRenderPipeline", "createComputePipeline"])
     wrap("GPUDevice", n, function (old, g) { const p = old.apply(this, g); const d = g[0]; const s = d.compute ? d.compute.entryPoint ?? "" : `${d.vertex.entryPoint ?? ""}/${d.fragment?.entryPoint ?? ""}`; names.set(p, `${n[6]}:${d.label ?? "?"}:${s}`); return p; });
   wrap("GPUTexture", "createView", function (old, g) { const v = old.apply(this, g); const m = g[0]?.baseMipLevel ?? 0; sizes.set(v, [Math.max(1, this.width >> m), Math.max(1, this.height >> m)]); return v; });
+  const admitted = new Set(); let fresh = null; W.admitted = admitted;
   let list = [];
   const now = new WeakMap(), pass = new WeakMap();
   for (const n of ["beginRenderPass", "beginComputePass"])
@@ -40,6 +41,7 @@ function probe(skip, all, swaps, small) {
       if (n in globalThis[t].prototype) wrap(t, n, function (old, g) {
         const p = now.get(this); W.used.set(p, (W.used.get(p) ?? 0) + 1);
         if (all || skip.includes(p)) return;
+        if (ADMIT && !admitted.has(p)) { if (fresh) return; fresh = p; admitted.add(p); }
         list.push(`${pass.get(this)}|${p}|${n}(${g.map((x) => typeof x === "number" ? x : x?.label ?? "").join(",")})`);
         const all2 = full.get(this);
         if (all2 && small.includes(p)) {
@@ -51,9 +53,9 @@ function probe(skip, all, swaps, small) {
       });
   }
   wrap("GPUQueue", "submit", function (old, g) {
-    const me = { n: W.submits++, list }; const from = performance.now(); list = []; W.tail.push(me);
+    const me = { n: W.submits++, list }; const from = performance.now(); const mine = fresh && fresh !== true ? fresh : null; if (mine) fresh = true; list = []; W.tail.push(me);
     const r = old.apply(this, g);
-    this.onSubmittedWorkDone().then(() => { if (!W.lost) { W.done++; W.slow = Math.max(W.slow ?? 0, performance.now() - from); W.times = [...(W.times ?? []), performance.now() - from].slice(-40); W.tail = W.tail.filter((t) => t !== me); } }, () => {});
+    this.onSubmittedWorkDone().then(() => { if (!W.lost) { if (mine) { fresh = null; W.first = [...(W.first ?? []), [mine, Math.round(performance.now() - from)]]; } W.done++; W.slow = Math.max(W.slow ?? 0, performance.now() - from); W.times = [...(W.times ?? []), performance.now() - from].slice(-40); W.tail = W.tail.filter((t) => t !== me); } }, () => {});
     return r;
   });
 }
@@ -68,49 +70,24 @@ const server = createServer((q, a) => {
   } catch { a.writeHead(404).end(); }
 });
 await new Promise((d) => server.listen(8123, d));
-let used = new Map();
+let used = new Map(); let admit = true; const LAST = Number(process.env.LAST ?? 1200);
 async function run(skip, all = false, swaps = [], query = "", small = []) {
-  script = `(${probe})(${JSON.stringify(skip)}, ${all}, ${JSON.stringify(swaps)}, ${JSON.stringify(small)})`;
+  script = `(${probe})(${JSON.stringify(skip)}, ${all}, ${JSON.stringify(swaps)}, ${JSON.stringify(small)})`.replaceAll("ADMIT", String(admit));
   const browser = await webkit.launch();
   const page = await browser.newPage({ viewport: { width: 874, height: 402 } });
   await page.goto(`http://127.0.0.1:8123${path}?offline&fixed${query}`);
   let w;
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < 75; i++) {
     await sleep(1000);
-    w = await page.evaluate(() => ({ lost: W.lost, swapped: W.swapped, slow: W.slow, times: W.times, submits: W.submits, done: W.done, tail: W.tail.slice(0, 2), used: [...W.used], errors: W.errors })).catch((e) => ({ lost: `page gone ${e}`, tail: [], used: [], errors: [], submits: -1 }));
-    if (w.lost || w.submits > 160) break;
+    w = await page.evaluate(() => ({ lost: W.lost, swapped: W.swapped, slow: W.slow, times: W.times, first: W.first, admitted: W.admitted.size, submits: W.submits, done: W.done, tail: W.tail.slice(0, 2), used: [...W.used], errors: W.errors })).catch((e) => ({ lost: `page gone ${e}`, tail: [], used: [], errors: [], submits: -1 }));
+    if (w.lost || w.submits > LAST) break;
   }
+  await page.screenshot({ path: join(process.env.OUT, `${path.split("/")[1]}.png`) }).catch(() => {});
   await browser.close();
   for (const [k, n] of w.used) used.set(k, n);
   console.log(`skip ${all ? "ALL" : skip.length}: ${w.lost ? `LOST (${w.lost})` : "alive"} submits ${w.submits} done ${w.done} MEDIAN ${(w.times ?? []).slice(-40).toSorted((a, b) => a - b)[20]?.toFixed(1)} ms swapped ${w.swapped} slowest ${w.slow?.toFixed()} ms, last ${(w.times ?? []).slice(-4).map((t) => t.toFixed()).join(" ")} ${w.errors.join(" / ")}`);
   return w;
 }
-const SUSPECTS = {
-  longshadow: ["R:ground:vs/fs", "R:beyond:vs/fs", "R:grass fs 0:vs/fs"],
-  hudson: ["R:harbour:vs_water/fs"],
-  football: ["R:pictures:/", "R:vs_turf opaque:vs_turf/fs", "R:fans opaque body:vs_body/fs", "R:fans opaque card:vs_card/fs"],
-  wayleave: [],
-}[path.split("/")[1]];
-console.log("without them"); await run(SUSPECTS);
-for (const one of SUSPECTS) { console.log(`\nonly ${one}, a small part of it`); await run(SUSPECTS.filter((s) => s !== one), false, [], "", [one]); }
-const cut = (head, value) => [head, `${head}\n  if g.near > -1.0 { return ${value}; }`];
-const VARIANTS = {
-  "as it is": [[]],
-  "no lamps": [[["LightList(at + 1u, light_cells[at])", "LightList(0u, 0u)"]]],
-  "no floods": [[["i < floods.count", "i < 0u"]]],
-  "no land shadow": [[cut("fn land_shadow(place: vec3f) -> vec2f {", "vec2f(1.0)")]],
-  "no cloud shadow": [[cut("fn cloud_shadow(p: vec3f) -> f32 {", "1.0")]],
-  "no sun maps": [[cut("fn sun_shadow_maps(p: vec3f, normal: vec3f, beyond: f32) -> vec3f {", "vec3f(1.0)")]],
-  "no air": [[cut("fn air_to(world: vec3f) -> Air {", "Air(vec3f(0.0), vec3f(1.0))")]],
-  "no environment": [[
-    cut("fn environment_radiance(p: vec3f, r: vec3f, rough: f32) -> vec3f {", "vec3f(0.1)"),
-    cut("fn environment_irradiance(p: vec3f, n: vec3f) -> vec3f {", "vec3f(0.1)"),
-  ]],
-  "surface only": [[["  let n = s.normal;\n", "  let n = s.normal;\n  if g.near > -1.0 { return vec4f(s.base, 1.0); }\n"]]],
-  "no fs at all": [[["-> @location(0) vec4f {\n", "-> @location(0) vec4f {\n  if g.near > -1.0 { return vec4f(0.5); }\n"]]],
-};
-for (const [name, [swaps, query]] of Object.entries(VARIANTS)) {
-  console.log(`\n${name}`);
-  await run([], false, swaps, query, SUSPECTS);
-}
+const w = await run([]);
+console.log("admitted", w.admitted, "slowest first uses:\n  " + (w.first ?? []).toSorted((a, b) => b[1] - a[1]).slice(0, 25).map((x) => x.join(" ")).join("\n  "));
 server.close(); process.exit(0);
