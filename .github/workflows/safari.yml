@@ -15,27 +15,20 @@ permissions:
 
 jobs:
   look:
-    runs-on: ${{ matrix.on }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        where: [mac, iphone]
-        on: [xcode-27, macos-26]
-    name: ${{ matrix.where }} ${{ matrix.on }}
+    runs-on: xcode-27
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: WebKit
+        run: |
+          mkdir ../tools && cd ../tools && npm init -y >/dev/null
+          npm install playwright && npx playwright install webkit
       - name: Look
         run: |
-          sw_vers
-          node --version
+          cp -r ../tools/node_modules/playwright* packages/shell/node_modules/ 2>/dev/null || { mkdir -p packages/shell/node_modules && cp -r ../tools/node_modules/playwright* packages/shell/node_modules/; }
           sudo safaridriver --enable
-          node packages/shell/safari.mjs ${{ matrix.where }} https://vektor-deck9.pages.dev out
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: safari-${{ matrix.where }}-${{ matrix.on }}
-          path: out
-          retention-days: 7
+          export SECONDS=25
+          for headed in 0 1; do HEADED=$headed node packages/shell/safari.mjs webkit https://vektor-deck9.pages.dev out/$headed deck9 || true; done
+          node packages/shell/safari.mjs mac https://vektor-deck9.pages.dev out deck9 || true

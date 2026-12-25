@@ -1,9 +1,10 @@
 // Opens the games in the real Safari of a Mac, or in an iPhone's simulator, and prints what WebKit says against
 // them: shaders and pipelines it refuses, errors, whether a picture appears. Runs in .github/workflows/safari.yml.
-//   node packages/shell/safari.mjs <mac|iphone> <folder or address of the built site> <out folder> [game,game]
+//   node packages/shell/safari.mjs <mac|webkit|iphone> <folder or address of the built site> <out folder> [game,game]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { extname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -52,6 +53,20 @@ function probe() {
   }
   say("agent", navigator.userAgent);
   if (!navigator.gpu) return say("gpu", "navigator.gpu is missing");
+  for (const wish of [
+    {},
+    { powerPreference: "low-power" },
+    { featureLevel: "compatibility" },
+    { forceFallbackAdapter: true },
+  ])
+    navigator.gpu
+      .requestAdapter(wish)
+      .then((a) =>
+        say(
+          "adapter",
+          `${JSON.stringify(wish)} ${a ? `${a.info.vendor} ${a.info.architecture}` : "none"}`,
+        ),
+      );
   const wrap = (type, name, make) => {
     const old = globalThis[type].prototype[name];
     globalThis[type].prototype[name] = function (...given) {
@@ -220,6 +235,24 @@ async function mac() {
   };
 }
 
+/** Playwright's own build of WebKit, installed beside this repository. */
+async function webkit() {
+  const { webkit: engine } = createRequire(import.meta.url)("playwright");
+  const browser = await engine.launch({ headless: process.env.HEADED !== "1" });
+  let page;
+  return {
+    async open(url) {
+      page = await browser.newPage({ viewport: { width: 874, height: 402 } });
+      await page.goto(url);
+    },
+    async shut(picture) {
+      await page.screenshot({ path: picture });
+      await page.close();
+    },
+    end: () => browser.close(),
+  };
+}
+
 function iphone() {
   const { devices } = JSON.parse(simctl("list", "devices", "available", "-j"));
   const phones = Object.entries(devices)
@@ -244,7 +277,7 @@ function iphone() {
 }
 
 mkdirSync(out, { recursive: true });
-const browser = where === "mac" ? await mac() : iphone();
+const browser = await { mac, webkit, iphone }[where]();
 let bad = 0;
 for (const [game, path] of Object.entries(GAMES)) {
   if (only && !only.split(",").includes(game)) continue;
