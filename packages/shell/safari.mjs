@@ -1,0 +1,232 @@
+// Opens the games in the real Safari of a Mac, or in an iPhone's simulator, and prints what WebKit says against
+// them: shaders and pipelines it refuses, errors, whether a picture appears. Runs in .github/workflows/safari.yml.
+//   node packages/shell/safari.mjs <mac|iphone> <folder or address of the built site> <out folder> [game,game]
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const [where = "mac", site = "https://vektor-deck9.pages.dev", out = "out", only] =
+  process.argv.slice(2);
+const GAMES = {
+  deck9: "/play/",
+  tag: "/tag/play/",
+  heist: "/heist/play/",
+  crashloop: "/crashloop/play/",
+  longshadow: "/longshadow/play/",
+  hudson: "/hudson/play/",
+  gallery: "/gallery/play/",
+  football: "/football/play/",
+  wayleave: "/wayleave/play/",
+};
+const SECONDS = Number(process.env.SECONDS ?? 60);
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+Object.assign(TYPES, { ".wasm": "application/wasm", ".svg": "image/svg+xml", ".json": "application/json" });
+
+/** Runs in the page before everything else. */
+function probe() {
+  const say = (kind, text) =>
+    fetch("/__say", { method: "POST", body: `${kind}: ${String(text).slice(0, 1500)}` }).catch(() => {});
+  const ask = globalThis.matchMedia.bind(globalThis);
+  globalThis.matchMedia = (q) =>
+    /pointer: coarse/.test(q)
+      ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} }
+      : ask(q);
+  addEventListener("error", (e) => say("page error", e.error?.stack ?? e.message ?? e.target?.src), true);
+  addEventListener("unhandledrejection", (e) => say("rejection", e.reason?.stack ?? e.reason));
+  for (const level of ["error", "warn"]) {
+    const old = console[level];
+    console[level] = (...words) => (say(`console.${level}`, words.join(" ")), old(...words));
+  }
+  say("agent", navigator.userAgent);
+  if (!navigator.gpu) return say("gpu", "navigator.gpu is missing");
+  const wrap = (type, name, make) => {
+    const old = globalThis[type].prototype[name];
+    globalThis[type].prototype[name] = function (...given) {
+      return make.call(this, old, given);
+    };
+  };
+  const counts = { modules: 0, pipelines: 0, refused: 0, submits: 0 };
+  wrap("GPUAdapter", "requestDevice", async function (old, given) {
+    say("features", [...this.features].join(" "));
+    const { limits } = this;
+    say("limits", Object.keys(Object.getPrototypeOf(limits)).map((k) => `${k}=${limits[k]}`).join(" "));
+    const device = await old.apply(this, given);
+    device.addEventListener("uncapturederror", (e) => say("uncaptured", e.error.message));
+    device.lost.then((l) => say("LOST", `${l.reason} ${l.message}`));
+    return device;
+  });
+  wrap("GPUDevice", "createShaderModule", function (old, given) {
+    const module = old.apply(this, given);
+    counts.modules++;
+    module.getCompilationInfo().then(({ messages }) => {
+      for (const m of messages.filter((m) => m.type === "error").slice(0, 4)) {
+        const lines = given[0].code.split("\n");
+        const near = lines.slice(Math.max(0, m.lineNum - 3), m.lineNum + 1).join("\n    ");
+        say("SHADER", `${given[0].label ?? "?"} ${m.lineNum}:${m.linePos} ${m.message}\n    ${near}`);
+      }
+    });
+    return module;
+  });
+  for (const name of ["createRenderPipeline", "createComputePipeline", "createBindGroupLayout", "createPipelineLayout", "createBindGroup", "createTexture", "createBuffer"])
+    wrap("GPUDevice", name, function (old, given) {
+      if (/Pipeline$/.test(name)) counts.pipelines++;
+      this.pushErrorScope("validation");
+      const made = old.apply(this, given);
+      this.popErrorScope().then((e) => {
+        if (!e) return;
+        counts.refused++;
+        say(`REFUSED ${name}`, `${given[0].label ?? "?"} ${given[0].vertex?.entryPoint ?? ""} ${given[0].fragment?.entryPoint ?? given[0].compute?.entryPoint ?? ""} ${e.message}`);
+      });
+      return made;
+    });
+  let badSubmits = 0;
+  wrap("GPUQueue", "submit", function (old, given) {
+    counts.submits++;
+    return old.apply(this, given);
+  });
+  wrap("GPUCommandEncoder", "finish", function (old, given) {
+    const made = old.apply(this, given);
+    return made;
+  });
+  let frames = 0;
+  const count = () => (frames++, requestAnimationFrame(count));
+  requestAnimationFrame(count);
+  /** The picture's mean and largest brightness: 0 is black. */
+  const look = () => {
+    const view = document.getElementById("view");
+    if (!view?.width) return "no canvas";
+    const small = document.createElement("canvas");
+    [small.width, small.height] = [64, 32];
+    const pen = small.getContext("2d", { willReadFrequently: true });
+    pen.drawImage(view, 0, 0, 64, 32);
+    const { data } = pen.getImageData(0, 0, 64, 32);
+    let [sum, most] = [0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      const light = (data[i] + data[i + 1] + data[i + 2]) / 3;
+      sum += light;
+      most = Math.max(most, light);
+    }
+    return `mean ${(sum / 2048).toFixed(1)} most ${most.toFixed(0)}`;
+  };
+  setInterval(() => {
+    const fatal = document.getElementById("fatal");
+    requestAnimationFrame(() =>
+      say("state", `${look()} | frames ${frames} ${JSON.stringify(counts)}${fatal && !fatal.hidden ? ` FATAL ${fatal.textContent}` : ""} | ${badSubmits}`),
+    );
+  }, 10_000);
+}
+
+let log = [];
+const remote = site.startsWith("http");
+const read = async (path) => {
+  if (remote) {
+    const got = await fetch(site + path);
+    return { status: got.status, type: got.headers.get("content-type"), body: Buffer.from(await got.arrayBuffer()) };
+  }
+  let file = join(site, decodeURIComponent(path.split("?")[0]));
+  try {
+    if (statSync(file).isDirectory()) file = join(file, "index.html");
+    return { status: 200, type: TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file) };
+  } catch {
+    return { status: 404, type: "text/plain", body: Buffer.from("missing") };
+  }
+};
+const server = createServer(async (request, response) => {
+  if (request.url === "/__say") {
+    let text = "";
+    for await (const part of request) text += part;
+    log.push(text);
+    return response.end();
+  }
+  try {
+    let { status, type, body } = await read(request.url);
+    if (type?.includes("text/html"))
+      body = Buffer.from(body.toString().replace("<head>", `<head><script>(${probe})()</script>`));
+    response.writeHead(status, { "content-type": type ?? "application/octet-stream" }).end(body);
+  } catch (error) {
+    response.writeHead(502).end(String(error));
+  }
+});
+await new Promise((done) => server.listen(8123, "127.0.0.1", done));
+
+async function mac() {
+  const driver = spawn("safaridriver", ["-p", "4444"], { stdio: "inherit" });
+  await sleep(3000);
+  const call = async (method, path, body) => {
+    const got = await fetch(`http://127.0.0.1:4444${path}`, {
+      method,
+      ...(body && { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+    });
+    const { value } = await got.json();
+    if (value?.error) throw new Error(`${path}: ${value.error} ${value.message}`);
+    return value;
+  };
+  let id;
+  return {
+    async open(url) {
+      ({ sessionId: id } = await call("POST", "/session", {
+        capabilities: { alwaysMatch: { browserName: "safari" } },
+      }));
+      await call("POST", `/session/${id}/window/rect`, { width: 874, height: 480 });
+      await call("POST", `/session/${id}/url`, { url });
+    },
+    async shut(picture) {
+      writeFileSync(picture, Buffer.from(await call("GET", `/session/${id}/screenshot`), "base64"));
+      await call("DELETE", `/session/${id}`);
+    },
+    end: () => driver.kill(),
+  };
+}
+
+function iphone() {
+  const simctl = (...words) => execFileSync("xcrun", ["simctl", ...words], { encoding: "utf8" });
+  const { devices } = JSON.parse(simctl("list", "devices", "available", "-j"));
+  const phones = Object.entries(devices)
+    .filter(([runtime]) => runtime.includes("iOS"))
+    .toSorted(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
+    .flatMap(([runtime, all]) => all.map((d) => ({ ...d, runtime })))
+    .filter((d) => /iPhone \d+ Pro$/.test(d.name));
+  const phone = phones.at(-1);
+  console.log(phone.runtime, phone.name);
+  simctl("boot", phone.udid);
+  execFileSync("xcrun", ["simctl", "bootstatus", phone.udid, "-b"], { stdio: "inherit" });
+  return {
+    async open(url) {
+      simctl("openurl", phone.udid, url);
+    },
+    async shut(picture) {
+      simctl("io", phone.udid, "screenshot", picture);
+      simctl("terminate", phone.udid, "com.apple.mobilesafari");
+    },
+    end: () => simctl("shutdown", phone.udid),
+  };
+}
+
+mkdirSync(out, { recursive: true });
+const browser = where === "mac" ? await mac() : iphone();
+let bad = 0;
+for (const [game, path] of Object.entries(GAMES)) {
+  if (only && !only.split(",").includes(game)) continue;
+  log = [];
+  console.log(`\n===== ${game}`);
+  try {
+    await browser.open(`http://127.0.0.1:8123${path}`);
+    await sleep(SECONDS * 1000);
+    await browser.shut(join(out, `${where}-${game}.png`));
+  } catch (error) {
+    log.push(`driver: ${error}`);
+  }
+  const seen = new Map();
+  for (const line of log.filter((l) => !l.startsWith("state"))) seen.set(line, (seen.get(line) ?? 0) + 1);
+  for (const [line, times] of [...seen].slice(0, 60)) console.log(times > 1 ? `${line} (${times} times)` : line);
+  for (const state of log.filter((l) => l.startsWith("state")).slice(-2)) console.log(state);
+  const wrong = log.some((l) => /^(SHADER|REFUSED|LOST|uncaptured|page error|rejection|driver|gpu)|FATAL/.test(l));
+  const last = log.findLast((l) => l.startsWith("state"));
+  if (wrong || !last || / most [0-9] /.test(last)) bad++;
+}
+browser.end();
+server.close();
+console.log(`\n${bad} games with something wrong`);
+process.exit(bad ? 1 : 0);
