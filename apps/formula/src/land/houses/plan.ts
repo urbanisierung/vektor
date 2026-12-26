@@ -174,6 +174,8 @@ export function buildHouse(
   ground: Ground,
   detailed: boolean,
   meshes: Map<Stuff, Mesher>,
+  /** Degrees of its roof. */
+  steep = 38,
 ): void {
   const { kind, l, w, eaves } = house;
   const { foot, floor } = ground;
@@ -243,7 +245,7 @@ export function buildHouse(
   });
 
   const flat = kind === "flats";
-  const pitch = tall ? (8 * Math.PI) / 180 : ((38 + 4 * chance(index, 3)) * Math.PI) / 180;
+  const pitch = tall ? (8 * Math.PI) / 180 : ((steep + 4 * chance(index, 3)) * Math.PI) / 180;
   const rise = Math.tan(pitch);
   const over = tall ? 0.4 : 0.6 + 0.3 * chance(index, 4);
   const thick = 0.18;

@@ -130,6 +130,46 @@ def strips(shape, size, rng):
     return [f for half in halves for f in strips(half, size, rng)]
 
 
+def sown(chart, how, cuts, use, taken, land, square):
+    """More fields where the map has nothing: the open ground nearest to the road, first come first served. `how`: "sown" in tracks/<name>.json."""
+    own = np.random.default_rng(1962)
+    kept = [k for k in ("golf_course", "theme_park", "park", "pitch", "cemetery", "school", "grass", "recreation_ground") for k in use.get(k, [])]
+    built = [s.buffer(9) for _, s in chart.rows("building") if square.contains(s.centroid)]
+    ponds = [q.buffer(3) for _, s in chart.rows("water") for q in parts(s)]
+    paved = [q.buffer(3) for r, s in chart.rows("infrastructure") if r["class"] in ("parking", "apron") for q in parts(s)]
+    full = shapely.union_all([cuts, *kept, *built, *ponds, *paved, *(f.buffer(2) for _, f in taken)])
+    road = shapely.LineString(chart.road)
+    out = []
+    # Nothing is sown between the arms of the circuit.
+    free = square.buffer(-30).intersection(road.buffer(how["within"], 8)).difference(shapely.Polygon(chart.road).buffer(0))
+    long, wide, block = how["long"], how["wide"], 420
+    full = full.simplify(1)
+    for x in np.arange(-HALF, HALF, block):
+        for z in np.arange(-HALF, HALF, block):
+            open_ = shapely.clip_by_rect(free, x, z, x + block, z + block).difference(shapely.clip_by_rect(full, x, z, x + block, z + block))
+            # What roads and houses left is laid out anew, block by block, along its longest piece.
+            open_ = open_.buffer(-5).buffer(4)
+            if open_.area < long * wide:
+                continue
+            way = longest(max(parts(open_), key=lambda q: q.area))[1]
+            angle = math.degrees(math.atan2(way[1], way[0]))
+            for i in range(-4, 5):
+                for k in range(-6, 7):
+                    m = x + block / 2, z + block / 2
+                    cell = shapely.box(m[0] + (i - 0.5) * long, m[1] + (k - 0.5) * wide, m[0] + (i + 0.5) * long, m[1] + (k + 0.5) * wide)
+                    cell = affinity.rotate(cell.buffer(-how["path"]), angle, origin=m)
+                    out += [q for q in parts(cell.intersection(open_)) if q.area > long * wide / 4]
+    out.sort(key=road.distance)
+    gz, gx = np.gradient(ndimage.gaussian_filter(land, 2), SPACING)
+    steep = np.hypot(gx, gz)
+    kinds = []
+    for _, f in (chosen := [*taken, *((None, f) for f in out)][: how["most"]]):
+        c = f.representative_point()
+        slope = steep[round((c.y + HALF) / SPACING), round((c.x + HALF) / SPACING)]
+        kinds.append(int(own.choice(len(FIELDS), p=how["steep" if slope > how["slope"] else "flat"])))
+    return [f for _, f in chosen], kinds
+
+
 def boxes(shape, depth=0):
     """A building's outline as one to four rectangles."""
     middle, way, long, wide = longest(shape)
@@ -223,6 +263,7 @@ def main():
     land, nodes = make(name)
     # How many trees of ten have leaves, in the woods; Styria's are spruces.
     leafy_share = how.get("leafy", 0) / 10
+    near_houses = how.get("houses", 12)  # metres behind the wall
     far_heights, far_wood = far(name, where, chart, out)
 
     grid = Raster(SIDE, SPACING, -HALF)
@@ -290,11 +331,16 @@ def main():
                 for f in parts(field):
                     taken.append((kind, f))
     taken.sort(key=lambda t: -t[1].area)
+    kinds = []
+    if "sown" in how:
+        chart.road = np.r_[p, p[:1]]
+        shapes, kinds = sown(chart, how["sown"], cuts, use, taken, land, square)
+        taken = [("farmland", f) for f in shapes]
     for kind, f in taken[:239]:
         _, way, _, _ = longest(f)
         chance = [0.04, 0.06, 0.05, 0.33, 0.2, 0.27, 0.05] if kind == "farmland" else [0.34, 0.22, 0.44, 0, 0, 0, 0]
         cover[grid.mask([f])] = 16 + len(fields)
-        fields.append([int(rng.choice(len(FIELDS), p=chance)), round(math.degrees(math.atan2(way[1], way[0])) % 180)])
+        fields.append([kinds[len(fields)] if kinds else int(rng.choice(len(FIELDS), p=chance)), round(math.degrees(math.atan2(way[1], way[0])) % 180)])
     # Around the circuit people mow.
     cover[past < 60] = COVER.index("turf")
 
@@ -368,7 +414,7 @@ def main():
         if not square.contains(c) or row["class"] in ("grandstand", "roof", "parking"):
             continue
         away, pit, _ = beside(np.array(c.x), np.array(c.y))
-        if pit or away < 90 and (shape.area > 500 or away < 12) or around.contains(c):
+        if pit or away < 90 and (shape.area > 500 or away < near_houses) or around.contains(c):
             continue
         for polygon in parts(shape):
             for at, way, long, wide in boxes(polygon):

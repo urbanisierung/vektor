@@ -324,3 +324,13 @@ Bends below: metres `s`, L or R.
   the camera and called a stop (now d-pad up); a second finger could not press Pause in Safari; thumbs had no way back onto the road.
 - Speed test: `?bench`, `src/bench.ts`. That it runs, about 3 min: `pnpm --filter @vektor/formula bench out.png`.
 - `play.mjs` with pictures shows menus and display right, but the scene behind them black (something drawn only once is skipped while it does not draw). For the scene take stills, `team=4&number=77&helmet=4` for another car.
+
+## Notes: isebay
+
+- The bridge is `src/road/bridge.ts`, all of it worked out from the two pieces of road (`crossing` in the circuit's file): `planBridge` finds where the edges meet, `carve` takes the land away from its walls, `buildBridge`
+  moulds it, `shadeOf` tells the television what it hides. Another crossing needs only `crossing: { over, under }`, and walls of `concrete` there. Its dimensions are the constants at the top.
+- The tests hold 4.85 m between the lower road and the beams: over the outer lane at the western wall there is no more, because the upper road falls towards it. On the bridge the road's ground ends at the barriers (`tight` in `layPoints`).
+- Rice and tea: the map knows hardly a field here. `sown` in `tracks/suzuka.json` lets `country.py` lay out parcels on open ground, tea where it is steep. The page has room for 239 fields, so only the nearest are sown. The tool then takes six minutes.
+  `houses`: metres behind the walls without houses. In the page, rice is `wheat` and `barley`, tea `maize`, by `look.ground` and `look.rows`.
+- New for every circuit: `look.leaves` (colour of the trees), `look.crowd` (shirts), `look.roofs` (pitch), `look.rows`; models `big-wheel`, `coaster`, `tents` in `venue/models/funfair.ts`, lit at dusk.
+- Phones: spectators who would not be drawn are no longer kept in memory (`thin` in `venue/people.ts`), on all circuits.

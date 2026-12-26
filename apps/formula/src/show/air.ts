@@ -2,6 +2,7 @@
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground, Growth } from "../part";
 import { TREES } from "../land/read";
+import { type Crossing, planBridge, shadeOf } from "../road/bridge";
 import { groupsIn, heightAt } from "../venue/ground";
 import { TRIBUNE_DEPTH } from "../venue/places";
 import { BAY, behindWall, outOf, sign, type Spot, spotAt, type Venue, wallAt } from "../venue/plan";
@@ -57,7 +58,15 @@ export interface Air {
   ): boolean;
 }
 
-export function createAir(road: Road, ground: Ground, venue: Venue, growth: Growth | null): Air {
+export function createAir(
+  road: Road,
+  ground: Ground,
+  venue: Venue,
+  growth: Growth | null,
+  crossing?: Crossing,
+): Air {
+  const bridge = crossing && planBridge(road, crossing);
+  const bridged = bridge ? shadeOf(bridge) : null;
   let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const { pos } of road.nodes) {
     x0 = Math.min(x0, pos[0] - AROUND);
@@ -102,11 +111,14 @@ export function createAir(road: Road, ground: Ground, venue: Venue, growth: Grow
           if (dx * dx + dz * dz <= r * r) raise(x + dx, z + dz, high * size);
     }
   }
-  for (let s = 0; s < road.length; s += 1)
+  for (let s = 0; s < road.length; s += 1) {
+    // Rails on a bridge hide nothing below it.
+    if (bridge && s > bridge.tight.from && s < bridge.tight.to) continue;
     for (const side of ["left", "right"] as const) {
       const { x, y, z } = spotAt(road, s, sign(side) * wallAt(road, s, side));
       raise(x, z, RAIL, y);
     }
+  }
   for (const group of groupsIn(ground)) {
     const { kind } = group.tribune;
     const half = (group.bays * BAY) / 2;
@@ -182,6 +194,7 @@ export function createAir(road: Road, ground: Ground, venue: Venue, growth: Grow
           if (Math.abs(ra + rd * t) < slab.half && y > slab.low && y < slab.high) return false;
         }
       }
+      if (bridged?.([ax, ay, az], [bx, by, bz])) return false;
       const step = CELL * 0.75;
       for (let at = Math.max(step, near); at < long; at += step) {
         const t = at / long;

@@ -66,6 +66,7 @@ export function acrossAt(
   sides: ReturnType<typeof sidesOf>,
   s: number,
   out: Float32Array | number[],
+  skirt = SKIRT,
 ): void {
   for (const right of [false, true]) {
     const sign = right ? 1 : -1;
@@ -76,23 +77,29 @@ export function acrossAt(
     };
     BEYOND.forEach((b, k) => put(k, Math.min(width + b, end)));
     put(BEYOND.length, end);
-    put(BEYOND.length + 1, end + SKIRT * 0.4);
-    put(BEYOND.length + 2, end + SKIRT);
+    put(BEYOND.length + 1, end + skirt * 0.4);
+    put(BEYOND.length + 2, end + skirt);
     ACROSS.forEach((share, k) => {
       if (right ? share >= 0 : share < 0) out[OUTER + k] = share * width;
     });
   }
 }
 
-export function layPoints(road: Road, step = 2): Float32Array<ArrayBuffer> {
+/** `tight`: there, on a bridge, the ground ends at the barriers. */
+export function layPoints(
+  road: Road,
+  step = 2,
+  tight?: { from: number; to: number },
+): Float32Array<ArrayBuffer> {
   const rows = Math.round(road.length / step / PIECE) * PIECE + 1;
   const points = new Float32Array(rows * COLUMNS * 8);
   const sides = sidesOf(road);
   const row = new Float32Array(COLUMNS);
   const places = new Float32Array(rows * COLUMNS * 2);
+  const isTight = (s: number): boolean => !!tight && s >= tight.from && s <= tight.to;
   for (let r = 0; r < rows; r++) {
     const s = (road.length * r) / (rows - 1);
-    acrossAt(sides, s, row);
+    acrossAt(sides, s, row, isTight(s) ? 0.4 : SKIRT);
     for (let c = 0; c < COLUMNS; c++) places.set([s, row[c]!], (r * COLUMNS + c) * 2);
   }
   for (let first = 0; first < rows * COLUMNS; first += ASKED) {
@@ -103,7 +110,7 @@ export function layPoints(road: Road, step = 2): Float32Array<ArrayBuffer> {
       const c = (first + i) % COLUMNS;
       const deep = c === 0 || c === COLUMNS - 1 ? 1.2 : c === 1 || c === COLUMNS - 2 ? 0.1 : 0;
       for (let k = 0; k < 6; k++) points[o + k] = found[i * ANSWER + k]!;
-      points[o + 1]! -= deep;
+      points[o + 1]! -= isTight(places[(first + i) * 2]!) ? deep * 0.05 : deep;
       points[o + 6] = places[(first + i) * 2 + 1]!;
       points[o + 7] = places[(first + i) * 2]!;
     }
@@ -234,29 +241,39 @@ export function layCover(
   return { width, height: HALF * 2, reach: REACH, data };
 }
 
-/** Lowers the land where it would come through the ground laid by `layPoints`: its samples lie 4 m apart, bends do not. */
-export function sinkUnder(points: Float32Array, { side, spacing, heights }: Ground): void {
+const UNDER = 0.2;
+/** Lowers the land to 0.2 m under a place; whether it had to. */
+export function sinkAt(
+  { side, spacing, heights }: Ground,
+  x: number,
+  y: number,
+  z: number,
+): boolean {
   const half = ((side - 1) * spacing) / 2;
-  const under = 0.2;
+  const [u, v] = [(x + half) / spacing, (z + half) / spacing];
+  const i = Math.floor(v) * side + Math.floor(u);
+  // As it is drawn: each cell is split from its first corner to its last.
+  const [a, b] = [u - Math.floor(u), v - Math.floor(v)];
+  const [first, last] = [heights[i]!, heights[i + side + 1]!];
+  const land =
+    a > b
+      ? first + (heights[i + 1]! - first) * a + (last - heights[i + 1]!) * b
+      : first + (heights[i + side]! - first) * b + (last - heights[i + side]!) * a;
+  const much = land - y + UNDER;
+  if (much <= 0.01) return false;
+  for (const k of [i, i + 1, i + side, i + side + 1]) heights[k]! -= much;
+  return true;
+}
+
+/** Lowers the land where it would come through the ground laid by `layPoints`: its samples lie 4 m apart, bends do not. */
+export function sinkUnder(points: Float32Array, ground: Ground): void {
   // Lowering a corner helps its neighbours: the second round finds little, on a steep slope the fifth still something.
   for (let round = 0, found = true; found && round < 8; round++) {
     found = false;
     for (let o = 0; o < points.length; o += 8) {
       const c = (o / 8) % COLUMNS;
       if (c < 3 || c > COLUMNS - 4) continue;
-      const [u, v] = [(points[o]! + half) / spacing, (points[o + 2]! + half) / spacing];
-      const i = Math.floor(v) * side + Math.floor(u);
-      // As it is drawn: each cell is split from its first corner to its last.
-      const [a, b] = [u - Math.floor(u), v - Math.floor(v)];
-      const [first, last] = [heights[i]!, heights[i + side + 1]!];
-      const land =
-        a > b
-          ? first + (heights[i + 1]! - first) * a + (last - heights[i + 1]!) * b
-          : first + (heights[i + side]! - first) * b + (last - heights[i + side]!) * a;
-      const much = land - points[o + 1]! + under;
-      if (much <= 0.01) continue;
-      found = true;
-      for (const k of [i, i + 1, i + side, i + side + 1]) heights[k]! -= much;
+      if (sinkAt(ground, points[o]!, points[o + 1]!, points[o + 2]!)) found = true;
     }
   }
 }

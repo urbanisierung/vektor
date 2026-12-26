@@ -166,14 +166,33 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
   return { seats: list.pack(), chairs, parasols };
 }
 
+/** That share of the spectators, and all who work there. */
+export function thin(seats: Uint32Array, share: number): Uint32Array<ArrayBuffer> {
+  const roll = dice(11);
+  const out = new Uint32Array(seats.length);
+  let at = 0;
+  for (let i = 0; i < seats.length; i += 4) {
+    if (!((seats[i + 3]! >>> 16) & FanSeat.staff) && roll() > share) continue;
+    out.set(seats.subarray(i, i + 4), at);
+    at += 4;
+  }
+  return out.slice(0, at);
+}
+
 /** sRGB: shirts and second colours of the two camps, then four unused ones. */
 const COLOURS = [0.96, 0.42, 0.05, 0.93, 0.9, 0.85, 0.08, 0.3, 0.72, 0.95, 0.76, 0.12];
 
-export function createPeople({ engine, sim, view }: Stage, { seats }: People): Part {
-  const fans: Fans = engine.addFans({ seats, bodies: sewBodies(), poses: packPoses() });
+export function createPeople({ engine, sim, view, circuit }: Stage, { seats }: People): Part {
+  // Who would not be drawn takes no memory either.
+  const lean = isLean(engine.context.quality.tier);
+  const fans: Fans = engine.addFans({
+    seats: lean ? thin(seats, 0.65) : seats,
+    bodies: sewBodies(),
+    poses: packPoses(),
+  });
   const { state } = fans;
-  state.set(COLOURS, FanState.colours);
-  state[FanState.taken] = isLean(engine.context.quality.tier) ? 0.62 : 0.95;
+  state.set(circuit.look?.crowd ?? COLOURS, FanState.colours);
+  state[FanState.taken] = 0.95;
   state[FanState.cold] = 0.08;
   let crest = 0;
   /** Seconds since the leader took the flag, or -1. */

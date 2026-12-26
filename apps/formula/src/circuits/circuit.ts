@@ -1,9 +1,11 @@
 /** All that the page knows about a circuit and the sim does not. One file per circuit beside this one; places are metres `s` along its road. */
 import type { BarrierPlaces, Span, Side } from "../road/barriers";
+import type { Crossing } from "../road/bridge";
 import type { Painted } from "../road/lay";
 import type { Hours } from "../sky";
-import type { Dress } from "../land/ground";
+import type { Dress, Rows } from "../land/ground";
 import type { WallColours } from "../land/houses";
+import type { LeafColours } from "../land/trees";
 import type { Stuff as Mould } from "../venue/kit";
 import type { Venue } from "../venue/plan";
 
@@ -22,6 +24,8 @@ export interface Circuit {
   readonly painted: readonly Painted[];
   /** Raised blocks behind the kerb inside of tight bends, so that nobody cuts them. Only seen: the sim has none. */
   readonly humps: readonly (Span & { readonly side: Side })[];
+  /** Where the road crosses itself. */
+  readonly crossing?: Crossing;
   /** Colours of the ground, linear, where they are not Styria's. */
   readonly colours?: Partial<Colours>;
   /** What its country looks like, where that is not Styria's. */
@@ -32,8 +36,16 @@ export interface Look {
   readonly hours?: Hours;
   /** By the names of `STUFF` in land/ground.ts: fields, meadows, the floor of the woods. */
   readonly ground?: Dress;
+  /** How the crops of `STUFF` stand, where that is not Styria's way. */
+  readonly rows?: Rows;
+  /** Times the picture of its leaves: `Kind.leaves` in land/trees.ts. */
+  readonly leaves?: LeafColours;
+  /** sRGB: shirts and second colours of the two camps in the stands. */
+  readonly crowd?: readonly number[];
   /** Linear colours of the villages' walls and roofs. */
   readonly houses?: WallColours;
+  /** Degrees of their roofs; Styria's have 38. */
+  readonly roofs?: number;
   /** Pits, stands and paddock in other colours: a stuff of venue/kit.ts or of a model, and its new linear colour. */
   readonly venue?: readonly (readonly [Mould, Colour])[];
 }

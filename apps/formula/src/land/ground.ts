@@ -111,6 +111,8 @@ const ROWS: Record<FieldName, Omit<NonNullable<LandField["rows"]>, "direction"> 
   soil: { work: "furrows", apart: 0.5, strength: 0.5 },
 };
 
+export type Rows = Partial<typeof ROWS>;
+
 /** 0..1, the same for the same field. */
 const chance = (i: number, salt: number): number => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -118,12 +120,12 @@ const chance = (i: number, salt: number): number => {
 };
 
 /** No two neighbours were sown on one day. */
-export const landFields = (fields: Country["fields"]): LandField[] =>
+export const landFields = (fields: Country["fields"], own: Rows = {}): LandField[] =>
   fields.map(([kind, degrees], i) => {
     const name = FIELDS[kind]!;
     const light = 0.84 + 0.34 * chance(i, 1);
     const warm = 0.9 + 0.22 * chance(i, 2);
-    const rows = ROWS[name];
+    const rows = { ...ROWS, ...own }[name];
     return {
       layer: layerOf(name),
       tint: [light * warm, light, light * (2 - warm) * 0.95],
@@ -138,6 +140,7 @@ export function createGround(
   far: ReturnType<typeof readFar>,
   taken: Uint8Array,
   dress: Dress = {},
+  rows?: Rows,
 ): void {
   const stuffOf = (name: string): Stuff => ({ ...STUFF[name]!, ...dress[name] });
   const { side, spacing, heights } = land;
@@ -172,7 +175,7 @@ export function createGround(
     heights,
     cover,
     layers,
-    fields: landFields(fields),
+    fields: landFields(fields, rows),
     halved: isLean(engine.context.quality.tier),
     beyond: {
       reach: far.reach,
