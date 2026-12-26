@@ -6,6 +6,14 @@ const base: BarrierSide["base"] = [
   { from: 330, to: 4060, kind: "rail" },
 ];
 
+/** The pit building's doors are the wall, right of the start straight. */
+const pits: BarrierSide["base"] = [
+  { from: 4060, to: 4156, kind: "concrete" },
+  { from: 4156, to: 40, kind: "none" },
+  { from: 40, to: 330, kind: "concrete" },
+  { from: 330, to: 4060, kind: "rail" },
+];
+
 export const SPIELBERG: BarrierPlaces = {
   left: {
     base,
@@ -19,7 +27,7 @@ export const SPIELBERG: BarrierPlaces = {
     openings: [760, 1060, 1760, 2050, 2500, 2850, 3150, 3450, 3700],
   },
   right: {
-    base,
+    base: pits,
     tyres: [
       { from: 2680, to: 2900, rows: 3 },
       { from: 2980, to: 3200, rows: 3 },

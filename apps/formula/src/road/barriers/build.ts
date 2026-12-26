@@ -103,6 +103,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
     );
   };
 
+  const stray = lean ? 0.03 : 0.01;
   for (const right of [false, true]) {
     const side: BarrierSide = right ? places.right : places.left;
     const curve: Curve = wallCurve(road, right);
@@ -117,7 +118,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
       return off;
     };
 
-    /** Rows of the line from a to b (a < b) as few as stay within a centimetre, in the order of x. */
+    /** Rows of the line from a to b (a < b) as few as stay within `stray` metres, in the order of x. */
     const rows = (a: number, b: number, off: (s: number) => number): Spot[] => {
       const knots = [a, b];
       for (const zone of side.tyres)
@@ -145,7 +146,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
           const r = spots[i]!.p;
           const v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]] as const;
           const t = (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / square;
-          if (Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t) > 0.01) return true;
+          if (Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t) > stray) return true;
         }
         return false;
       };
@@ -190,6 +191,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
 
     for (const span of side.base) {
       const [a, b] = [span.from, end(span, length)];
+      if (span.kind === "none") continue;
       if (span.kind === "rail") {
         const gaps = side.openings
           .filter((o) => inside(o, span, length))

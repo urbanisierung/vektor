@@ -3,6 +3,7 @@ import { ANSWER, LAYOUT, openRoad, type Road, Surface } from "@vektor/formula-wa
 import { loadSim } from "@vektor/shell";
 import { beforeAll, expect, test } from "vite-plus/test";
 import { readLand } from "../land/read";
+import { heightAt, prepare } from "../venue/ground";
 import {
   COLUMNS,
   EDGES,
@@ -12,6 +13,7 @@ import {
   layPoints,
   REACH,
   sidesOf,
+  sinkUnder,
 } from "./lay";
 import { PAINTED } from "./spielberg";
 
@@ -90,15 +92,10 @@ test("the facts follow the ideal line", () => {
 
 test("nothing pokes through the ground anywhere on the lap", async () => {
   const bytes = await file("../../public/spielberg/land.bin");
-  const { side, spacing, heights } = readLand(new Uint8Array(bytes).buffer);
-  const half = ((side - 1) * spacing) / 2;
-  const land = (x: number, z: number): number => {
-    const [u, v] = [(x + half) / spacing, (z + half) / spacing];
-    const [i, j] = [Math.floor(u), Math.floor(v)];
-    const [a, b] = [u - i, v - j];
-    const h = (di: number, dj: number) => heights[(j + dj) * side + i + di]!;
-    return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b;
-  };
+  // As the page does it.
+  const ground = readLand(new Uint8Array(bytes).buffer);
+  prepare(road, "spielberg", ground);
+  sinkUnder(points, ground);
   const rows = points.length / 8 / COLUMNS - 1;
   const buried: string[] = [];
   // Ground by squares of 4 m, to find another piece of road above this one.
@@ -111,9 +108,8 @@ test("nothing pokes through the ground anywhere on the lap", async () => {
     }
   for (let r = 0; r < rows; r++)
     for (let c = 3; c < COLUMNS - 3; c++) {
-      // Walls are the end of what must be free.
       const p = point(r, c);
-      const deep = p[1]! - land(p[0]!, p[2]!);
+      const deep = p[1]! - heightAt(ground, p[0]!, p[2]!);
       if (deep < 0.05) buried.push(`land at s ${p[7]!.toFixed(0)}, d ${p[6]!.toFixed(1)}: ${deep}`);
       const others = over.get(`${Math.floor(p[0]! / 4)},${Math.floor(p[2]! / 4)}`) ?? [];
       for (let i = 0; i < others.length; i += 2) {

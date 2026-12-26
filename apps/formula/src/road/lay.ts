@@ -1,6 +1,7 @@
 /** The ground of a circuit for the engine's `setTrack`: points, facts and a map of what lies where, out of the road that the cars drive on. */
 import type { TrackDesc } from "@vektor/engine";
 import { ANSWER, ASKED, type Edge, type Road, Surface } from "@vektor/formula-wasm";
+import type { Ground } from "../part";
 
 /** `KERB` in crates/racing/src/ribbon.rs. */
 export const KERB = 1.3;
@@ -228,4 +229,24 @@ export function layCover(road: Road, painted: readonly Painted[]): TrackDesc["co
       data[o + i] = Math.round(((soft[a + i]! + soft[o + i]! + soft[b + i]!) / 3) * 255);
   }
   return { width, height: HALF * 2, reach: REACH, data };
+}
+
+/** Lowers the land where it would come through the ground laid by `layPoints`: its samples lie 4 m apart, bends do not. */
+export function sinkUnder(points: Float32Array, { side, spacing, heights }: Ground): void {
+  const half = ((side - 1) * spacing) / 2;
+  const under = 0.2;
+  // Lowering a corner helps its neighbours: the second round finds little, the third nothing.
+  for (let round = 0; round < 3; round++)
+    for (let o = 0; o < points.length; o += 8) {
+      const c = (o / 8) % COLUMNS;
+      if (c < 3 || c > COLUMNS - 4) continue;
+      const [u, v] = [(points[o]! + half) / spacing, (points[o + 2]! + half) / spacing];
+      const i = Math.floor(v) * side + Math.floor(u);
+      const [a, b] = [u - Math.floor(u), v - Math.floor(v)];
+      const land =
+        (heights[i]! * (1 - a) + heights[i + 1]! * a) * (1 - b) +
+        (heights[i + side]! * (1 - a) + heights[i + side + 1]! * a) * b;
+      const much = land - points[o + 1]! + under;
+      if (much > 0) for (const k of [i, i + 1, i + side, i + side + 1]) heights[k]! -= much;
+    }
 }

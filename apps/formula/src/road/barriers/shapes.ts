@@ -28,7 +28,8 @@ export const profile = (lean: boolean): readonly (readonly [number, number])[] =
         [0, 0.26],
         [0.072, RAIL],
       ];
-  return [...front, [0.085, RAIL], [0.085, 0]].map(([z, y]) => [z! + CREST, y!] as const);
+  // Nobody sees its back on a phone.
+  return [...front, ...(lean ? [] : [[0.085, RAIL], [0.085, 0]])].map(([z, y]) => [z! + CREST, y!] as const);
 };
 
 /** A hexagonal head facing the road, standing 4 mm proud of z. */

@@ -6,8 +6,8 @@ export interface Span {
   readonly to: number;
 }
 export interface BarrierSide {
-  /** What stands at the back, all round the lap, without gaps or overlaps. */
-  readonly base: readonly (Span & { readonly kind: "rail" | "concrete" })[];
+  /** What stands at the back, all round the lap, without gaps or overlaps. `none`: venue/ has something there. */
+  readonly base: readonly (Span & { readonly kind: "rail" | "concrete" | "none" })[];
   /** Rows of tyre stacks in front of it; a belt covers them except at the ends. */
   readonly tyres: readonly (Span & { readonly rows: number })[];
   /** Start of a marshals' opening in a guard rail. */
