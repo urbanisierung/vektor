@@ -1,7 +1,7 @@
 /** Paints a team's picture: the pattern on the skin, sponsors, panel gaps, number plates, helmets, and the dirt of a race. */
 import { glyphs, textWidth } from "@vektor/shell";
 import { ISLAND, type Rect } from "./atlas";
-import { ARC, arcAtHeight, arcAtSide, NOSE, TAIL } from "./skin";
+import { ARC, arcAtHeight, arcAtSide, arcAtTop, NOSE, TAIL } from "./skin";
 import { type Helmet, SEATS, type Team } from "./teams";
 
 type Ink = OffscreenCanvasRenderingContext2D;
@@ -38,7 +38,7 @@ class Skin {
   }
   private y(arc: number, side: number): number {
     const [, v, , high] = side > 0 ? ISLAND.right : ISLAND.left;
-    return (v + Math.min(1, arc / ARC) * high) * this.h;
+    return (v + Math.min(1, Math.max(0, arc / ARC)) * high) * this.h;
   }
   /** Whatever `draw` does, on each side in turn. */
   private each(draw: (side: number) => void): void {
@@ -79,11 +79,11 @@ class Skin {
       const { ink } = this;
       ink.fillStyle = color;
       ink.beginPath();
-      const at = (a: number): number => top + (foot - top) * (a / ARC) ** bend;
-      for (let a = 0; a <= ARC; a += step) ink.lineTo(this.x(at(a)), this.y(a, side));
+      const place = (a: number): number => this.x(top + (foot - top) * (a / ARC) ** bend);
+      for (let a = 0; a <= ARC; a += step) ink.lineTo(place(a), this.y(a, side));
       for (let a = ARC; a > -step; a -= step)
         ink.lineTo(
-          this.x(at(Math.max(0, a)) + wide + ((footWide - wide) * a) / ARC),
+          place(Math.max(0, a)) + this.x(NOSE + wide + ((footWide - wide) * a) / ARC),
           this.y(Math.max(0, a), side),
         );
       ink.fill();
@@ -182,8 +182,27 @@ const at =
   (z) =>
     arcAtHeight(z, h);
 
+/** That far from the middle of the top. */
+const below =
+  (far: number): Line =>
+  (z) =>
+    arcAtTop(z) + far;
+/** Edge of the stripe along the top, which widens to the airbox. */
+const spineEdge: Line = (z) =>
+  arcAtTop(z) + (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.355 ? 0.13 : 0.36 - (z - 0.36) * 0.06);
+const down = (z: number, from = 0, to = ARC, lean = 0): (readonly [number, number])[] =>
+  Array.from(
+    { length: 12 },
+    (_, i) => [z + (lean * i) / 11, from + ((to - from) * i) / 11] as const,
+  );
+const along = (z0: number, z1: number, line: Line): (readonly [number, number])[] =>
+  Array.from(
+    { length: 24 },
+    (_, i) => [z0 + ((z1 - z0) * i) / 23, line(z0 + ((z1 - z0) * i) / 23)] as const,
+  );
+
 /** The pattern on the skin. */
-function pattern(s: Skin, { pattern, colors: [first, second, third] }: Team): void {
+function paintPattern(s: Skin, { pattern, colors: [first, second, third] }: Team): void {
   s.all(first);
   switch (pattern) {
     case "blade":
@@ -201,20 +220,14 @@ function pattern(s: Skin, { pattern, colors: [first, second, third] }: Team): vo
         second,
         1.35,
         TAIL,
-        (z) => 0.32 - (z - 1.35) * 0.3,
+        (z) => arcAtTop(z) + 0.32 - (z - 1.35) * 0.3,
         () => ARC,
       );
       break;
     case "split":
       s.slash(second, 0.1, -0.55, 3, 3.6, 0.9);
       s.slash(third, 0.02, -0.63, 0.08, 0.08, 0.9);
-      s.band(
-        second,
-        NOSE,
-        -1.9,
-        () => 0,
-        () => 0.045,
-      );
+      s.band(second, NOSE, -1.9, () => 0, below(0.045));
       break;
     case "waterline":
       s.band(
@@ -245,7 +258,7 @@ function pattern(s: Skin, { pattern, colors: [first, second, third] }: Team): vo
         NOSE,
         -0.5,
         () => 0,
-        (z) => 0.03 + (z + 2.7) * 0.055,
+        (z) => arcAtTop(z) + 0.03 + (z + 2.7) * 0.055,
       );
       break;
     case "zebra":
@@ -271,44 +284,27 @@ function pattern(s: Skin, { pattern, colors: [first, second, third] }: Team): vo
         second,
         NOSE,
         TAIL,
-        (z) => 0.07 + 0.02 * Math.sin(z * 2),
-        (z) => 0.11 + 0.02 * Math.sin(z * 2) + Math.max(0, z + 0.4) * 0.05,
+        (z) => arcAtTop(z) + 0.07 + 0.02 * Math.sin(z * 2),
+        (z) => arcAtTop(z) + 0.11 + 0.02 * Math.sin(z * 2) + Math.max(0, z + 0.4) * 0.05,
       );
       s.band(second, POD0, 1.5, at(0.44), at(0.3));
       s.band(third, POD0, 1.5, at(0.28), at(0.265));
       s.all(second, NOSE, -2.5);
       break;
     case "spine":
-      s.band(
-        second,
-        NOSE,
-        TAIL,
-        () => 0,
-        (z) => (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06),
-      );
-      s.band(
-        third,
-        NOSE,
-        TAIL,
-        (z) => (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06),
-        (z) =>
-          (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06) + 0.022,
-      );
+      s.band(second, NOSE, TAIL, () => 0, spineEdge);
+      s.band(third, NOSE, TAIL, spineEdge, (z) => spineEdge(z) + 0.022);
       break;
     case "skirt":
       s.band(
         second,
         NOSE,
         TAIL,
-        (z) =>
-          arcAtHeight(
-            z,
-            z < -0.4 ? 0.36 + (z + 2.7) * 0.03 : 0.43 + 0.05 * Math.sin((z + 0.4) * 9),
-          ),
+        (z) => arcAtHeight(z, z < -0.4 ? 0.385 : 0.5 + 0.04 * Math.sin((z + 0.4) * 9)),
         () => ARC,
       );
-      s.slash(second, 0.98, 1.3, 2);
-      s.slash(third, 0.94, 1.26, 0.035);
+      s.slash(second, 1.36, 1.62, 2);
+      s.slash(third, 1.32, 1.58, 0.035);
       break;
     case "chevron":
       s.all(second, NOSE, -1.95);
@@ -351,26 +347,16 @@ function words(s: Skin, team: Team, ink: Ink): void {
 }
 
 function seams(s: Skin): void {
-  const down = (z: number, from = 0, to = ARC, lean = 0): (readonly [number, number])[] =>
-    Array.from(
-      { length: 12 },
-      (_, i) => [z + (lean * i) / 11, from + ((to - from) * i) / 11] as const,
-    );
-  const along = (z0: number, z1: number, line: Line): (readonly [number, number])[] =>
-    Array.from(
-      { length: 24 },
-      (_, i) => [z0 + ((z1 - z0) * i) / 23, line(z0 + ((z1 - z0) * i) / 23)] as const,
-    );
   s.seam(down(-2.31), 0.006);
-  s.seam(down(-0.72, 0, 0.62), 0.004);
-  s.seam(down(-0.345, 0.12, ARC), 0.007);
+  s.seam(down(-0.72, 0, arcAtTop(-0.72) + 0.62), 0.004);
+  s.seam(down(-0.345, arcAtTop(-0.345) + 0.12, ARC), 0.007);
   s.seam(along(-0.34, 0.62, at(0.665)), 0.005);
   s.seam(down(0.62, arcAtHeight(0.62, 0.665), arcAtHeight(0.62, 0.12), 0.1), 0.005);
   s.seam(
     along(0.62, 1.95, (z) => arcAtHeight(z, 0.4 - (z - 0.62) * 0.09)),
     0.005,
   );
-  s.seam(down(1.62, 0, 0.8, 0.05), 0.005);
+  s.seam(down(1.62, 0, arcAtTop(1.62) + 0.8, 0.05), 0.005);
   s.seam(along(-2.3, -0.75, at(0.33)), 0.003, "rgba(4,5,7,0.45)");
   // Louvres on the sidepods, where the hot air leaves.
   for (let i = 0; i < 7; i++) {
@@ -397,7 +383,7 @@ function seams(s: Skin): void {
   }
   // Fasteners.
   for (const z of [-2.27, -0.76, 0.58, 1.58])
-    for (let a = 0.08; a < 0.8; a += 0.11)
+    for (let a = arcAtTop(z) + 0.08; a < arcAtTop(z) + 0.8; a += 0.11)
       s.seam(
         [
           [z, a],
@@ -484,7 +470,7 @@ export function paintTeam(ink: Ink, w: number, h: number, team: Team): void {
   ink.fillStyle = first;
   ink.fillRect(0, 0, w, h);
   const skin = new Skin(ink, w, h);
-  pattern(skin, team);
+  paintPattern(skin, team);
   words(skin, team, ink);
   seams(skin);
 

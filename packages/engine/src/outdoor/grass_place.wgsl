@@ -158,7 +158,7 @@ fn cs_sow(
   let wander = vec2f(noise(xz * 0.31), noise(xz * 0.31 + 19.0)) * 1.5 - 0.75
     + (r.xy - 0.5) * 0.7;
   let nearest = vec2u(clamp(at + wander + 0.5, vec2f(0.0), vec2f(f32(land.side - 1u))));
-  let index = u32(textureLoad(ground_map, nearest, 0, 0).a + 0.5);
+  let index = layer_of(u32(textureLoad(ground_map, nearest, 0, 0).a + 0.5));
   let kind = kinds[index];
   if kind.grows == 0.0 {
     return;

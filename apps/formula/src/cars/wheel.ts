@@ -101,7 +101,11 @@ export interface Mark {
   band: P2;
 }
 /** `fast`: the wheel turns so quickly that the strokes become one ring. */
-export function mark({ strokes, cover, band: [r0, r1] }: Mark, fast: boolean, level: Level): Shape {
+export function mark(
+  { strokes, cover: share, band: [r0, r1] }: Mark,
+  fast: boolean,
+  level: Level,
+): Shape {
   const s = new Shape([1, 1]);
   const round = [56, 26, 12][level]!;
   const turn = Math.PI * 2;
@@ -114,8 +118,8 @@ export function mark({ strokes, cover, band: [r0, r1] }: Mark, fast: boolean, le
         r0,
         r1,
         a,
-        a + (turn / strokes) * cover,
-        Math.max(2, Math.ceil((round / strokes) * cover)),
+        a + (turn / strokes) * share,
+        Math.max(2, Math.ceil((round / strokes) * share)),
       );
     }
   return s;

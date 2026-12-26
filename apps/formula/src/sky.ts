@@ -1,27 +1,159 @@
+/** Light and air: `Stage.mood` says which hour, the race's weather draws the clouds over it. */
+import type { Rgb } from "@vektor/engine";
 import { Own, OWN_AT } from "@vektor/formula-wasm";
-import type { Part, Stage } from "./part";
+import type { MoodName, Part, Stage } from "./part";
 
-/** An evening in early summer. `?sun=20&from=250`: degrees up, and the bearing it comes from. */
-export function createSky({ engine, sim, params }: Stage): Part {
+interface Hour {
+  /** Degrees above the horizon, and the bearing the light comes from. */
+  up: number;
+  from: number;
+  sun: Rgb;
+  sky: number;
+  clouds: number;
+  /** Per metre, over the whole land. */
+  haze: number;
+  /** In the valley: per metre, how high above the start line it lies, and how it thins above. */
+  mist: { density: number; height: number; depth: number };
+  exposure: number;
+  /** How much of the lamps burns. */
+  lamps: number;
+}
+
+export const HOURS: Readonly<Record<MoodName, Hour>> = {
+  // Shortly after seven in June: long shadows, the far ranges in blue layers.
+  evening: {
+    up: 13,
+    from: 283,
+    sun: [4, 2.55, 1.35],
+    sky: 2.7,
+    clouds: 0.36,
+    haze: 0.000055,
+    mist: { density: 0.0002, height: -10, depth: 60 },
+    exposure: 1,
+    lamps: 0,
+  },
+  noon: {
+    up: 58,
+    from: 195,
+    sun: [3.5, 3.3, 3],
+    sky: 3.4,
+    clouds: 0.42,
+    haze: 0.00003,
+    mist: { density: 0, height: 0, depth: 40 },
+    exposure: 1,
+    lamps: 0,
+  },
+  // Half past six: the Mur's valley lies full of fog, the woods stand out of it.
+  mist: {
+    up: 11,
+    from: 78,
+    sun: [3.3, 2.35, 1.5],
+    sky: 2.6,
+    clouds: 0.15,
+    haze: 0.00009,
+    mist: { density: 0.0042, height: -2, depth: 22 },
+    exposure: 1,
+    lamps: 0.2,
+  },
+  overcast: {
+    up: 42,
+    from: 215,
+    sun: [0.55, 0.56, 0.58],
+    sky: 2.4,
+    clouds: 1,
+    haze: 0.0001,
+    mist: { density: 0.0001, height: 20, depth: 90 },
+    exposure: 1,
+    lamps: 0.3,
+  },
+  dusk: {
+    up: 2.4,
+    from: 305,
+    sun: [1.7, 0.62, 0.2],
+    sky: 2.2,
+    clouds: 0.3,
+    haze: 0.00008,
+    mist: { density: 0.0012, height: -14, depth: 25 },
+    exposure: 1,
+    lamps: 1,
+  },
+  rain: {
+    up: 38,
+    from: 220,
+    sun: [0.22, 0.23, 0.25],
+    sky: 1.7,
+    clouds: 1,
+    haze: 0.00028,
+    mist: { density: 0.0011, height: 30, depth: 110 },
+    exposure: 1,
+    lamps: 0.7,
+  },
+};
+
+/** Steps between an hour and the same under rain clouds: each one bakes the sky anew. */
+const STEPS = 12;
+/** Seconds in which clouds come or go completely. */
+const DRAWN = 45;
+
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** Share of the rain clouds, 0..1, that belongs to the weather now and in two minutes. */
+export const cloudy = (rain: number, soon: number): number =>
+  Math.min(1, Math.max(rain * 4, Math.min(0.75, soon * 2)));
+
+/** `?mood=mist`; `?sun=20&from=250` move the light. */
+export function createSky({ engine, sim, params, mood, still }: Stage): Part {
   const { environment } = engine;
-  const height = (Number(params.get("sun") ?? 17) * Math.PI) / 180;
-  const bearing = (Number(params.get("from") ?? 285) * Math.PI) / 180;
-  environment.sun.direction = [
-    Math.sin(bearing) * Math.cos(height),
-    Math.sin(height),
-    -Math.cos(bearing) * Math.cos(height),
-  ];
-  const low = Math.min(1, height / 0.6);
-  environment.sun.color = [3.9, 1.75 + 1.95 * low ** 0.7, 0.65 + 2.65 * low ** 0.75];
-  environment.sky = 3;
-  environment.clouds = 0.35;
+  const asked = params.get("mood") as MoodName | null;
+  if (asked && asked in HOURS) mood.name = asked;
+  const [up, from] = ["sun", "from"].map((key) => {
+    const value = params.get(key);
+    return value === null ? null : Number(value);
+  });
+  let share = -1;
+  let shown = "";
+  let last = -1;
+
+  const set = (step: number): void => {
+    const [hour, wet] = [HOURS[mood.name], HOURS.rain];
+    const t = step / STEPS;
+    const high = ((up ?? hour.up) * Math.PI) / 180;
+    const bearing = ((from ?? hour.from) * Math.PI) / 180;
+    const { sun } = environment;
+    sun.direction[0] = Math.sin(bearing) * Math.cos(high);
+    sun.direction[1] = Math.sin(high);
+    sun.direction[2] = -Math.cos(bearing) * Math.cos(high);
+    // Clouds take the sun long before they fill the sky.
+    const veiled = Math.min(1, t * 1.6);
+    for (let c = 0; c < 3; c++) sun.color[c] = mix(hour.sun[c]!, wet.sun[c]!, veiled);
+    environment.sky = mix(hour.sky, Math.min(hour.sky, wet.sky), t);
+    environment.clouds = mix(hour.clouds, 1, t);
+    environment.fogDensity = mix(hour.haze, wet.haze, t);
+    environment.mist.density = mix(hour.mist.density, wet.mist.density, t);
+    environment.mist.height = mix(hour.mist.height, wet.mist.height, t);
+    environment.mist.depth = mix(hour.mist.depth, wet.mist.depth, t);
+    environment.exposure = hour.exposure;
+    environment.lamps = mood.lamps = Math.max(hour.lamps, mix(0, wet.lamps, t));
+  };
   environment.fogColor = [0, 0, 0];
-  environment.fogDensity = 0.00006;
+  environment.wind = [2.2, 0.9];
+
   return {
-    update() {
-      const wet = sim.floats[OWN_AT + Own.wet]!;
+    update(dt) {
+      const { floats } = sim;
+      const wet = floats[OWN_AT + Own.wet]!;
+      const rain = floats[OWN_AT + Own.rain]!;
+      const wanted = cloudy(rain, floats[OWN_AT + Own.forecast]!);
+      if (share < 0 || still) share = wanted;
+      else share += Math.min(dt / DRAWN, Math.max(-dt / DRAWN, wanted - share));
+      const step = Math.round(share * STEPS);
+      if (shown !== mood.name || step !== last) {
+        shown = mood.name;
+        last = step;
+        set(step);
+      }
       environment.wetness = wet;
-      environment.rain = Math.max(0, wet - 0.3) / 0.7;
+      environment.rain = rain;
     },
   };
 }

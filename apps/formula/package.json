@@ -17,6 +17,7 @@
     "@vektor/engine": "workspace:*",
     "@vektor/formula-wasm": "workspace:*",
     "@vektor/people": "workspace:*",
+    "@vektor/plants": "workspace:*",
     "@vektor/racing": "workspace:*",
     "@vektor/shell": "workspace:*"
   },

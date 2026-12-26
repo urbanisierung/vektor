@@ -1,6 +1,6 @@
 // Somebody drives with nothing but arrow keys, through the game's own hands.
 //   pnpm --filter @vektor/formula drive [beginner|casual|quick] [laps] ["query"]    seconds; needs formula-wasm's build
-//   PAGE=1 pnpm --filter @vektor/formula drive ...      the built page, faster than time, nothing drawn; minutes
+//   PAGE=1 pnpm --filter @vektor/formula drive ...      the built page, faster than time, nothing drawn; minutes (`SECONDS=20` of the race: one)
 // Prints every lap (time, seconds beyond the edge, spins, hits, whether it counts) and where it went wrong.
 // `help=63` in the query is the usual help, `help=0` none; `wet=0.8`; `trial` alone, else `laps=`, `place=`, `rivals=`,
 // `level=`. Exits 1 on an error in the page.
@@ -49,7 +49,7 @@ function prepare() {
 }
 
 /** Drives until `laps` are done. Everything it knows a person sees: the road ahead, the speed, how the car stands. */
-function pilot({ who, laps, car: C, own: O, word: W, ownAt }) {
+function pilot({ who, laps, seconds, car: C, own: O, word: W, ownAt }) {
   const x = globalThis.sim;
   const { buffer } = x.memory;
   const f = new Float32Array(buffer, x.floats(), ownAt + 16);
@@ -161,7 +161,7 @@ function pilot({ who, laps, car: C, own: O, word: W, ownAt }) {
         report.laps.push({ time, ...lap });
         lap = { off: 0, spins: 0, hits: 0, counts: true };
       }
-      if (report.laps.length >= laps || now > laps * 200) {
+      if (report.laps.length >= laps || now > seconds) {
         for (const k in report.shares) report.shares[k] /= now * 60;
         report.time = now;
         report.unfinished = lap;
@@ -178,6 +178,7 @@ const { Button, Car, LAYOUT, openDesk, Own, OWN_AT, USUAL_HELP, Word } =
 const orders = {
   who: PEOPLE[name],
   laps: Number(laps),
+  seconds: Number(process.env.SECONDS ?? laps * 200),
   car: Car,
   own: Own,
   word: Word,

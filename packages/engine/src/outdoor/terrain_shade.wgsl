@@ -85,8 +85,12 @@ fn pair_at(q: vec2f) -> Pair {
   return Pair(which.x, which.y, rest.y / max(rest.x + rest.y, 1e-4));
 }
 
-fn choose(layer: u32) {
+fn choose(cover: u32) {
+  let layer = layer_of(cover);
   material = materials[land.layers[layer / 4u][layer % 4u]];
+  if cover >= 16u {
+    material.base *= land.fields[(cover - 16u) * 2u].rgb;
+  }
   if material.tiling <= 0.0 {
     material.tiling = 0.25;
   }
@@ -226,6 +230,9 @@ fn surface(in: Varying) -> Surface {
         layer.tilt += 0.7 * wide.tilt;
         layer.occlusion *= mix(1.0, wide.occlusion, 0.6);
       }
+      let work = worked(select(both.a, both.b, i == 1u), q, v, length(max(abs(dx.xz), abs(dy.xz))));
+      layer.albedo = vec4f(layer.albedo.rgb * work.tone, layer.albedo.a);
+      layer.tilt += work.tilt;
       let reach = share * (0.35 + layer.albedo.a);
       // What the higher one of two wins at the border.
       let weight = max(reach - (top - 0.12), 0.0);

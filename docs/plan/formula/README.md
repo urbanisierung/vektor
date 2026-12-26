@@ -81,6 +81,21 @@ Branch from the branch of the whole, `claude/project-thread-cpxqa1`; push your o
 
 Second wave, after a merge of all: `show` (television cameras, start, finish and podium, replays) and `final` (whole weekends played, phones, speed, landing page, the pull request).
 
+### show (second wave): the broadcast
+
+Owns `apps/formula/src/show` (new), may add to `packages/racing` (new files). Opus 5.6. Works on `view.camera === "tv"` and `view.car`; the race's numbers come from the sim, never from the picture.
+
+- **Television cameras** at the venue's camera towers and beside the road, long lenses that follow with a human's lag and hunt a little for focus, a helicopter shot, cameras on other cars; a director who cuts to the fight that matters. Never through a wall, a stand or a tree; no cut while something happens.
+- **The start:** a short flight along the grid (skipped by any key, only before a first race and a weekend's), then the player's own camera before the first light.
+- **Finish and podium:** the flag, the lap back with waving crowds, the three on the podium with helmets, flags of no nation, confetti; skipped by any key, then the result.
+- **Replays:** the last 30 s and the whole race from a tape of positions (no picture, no second sim), with cameras to choose, slow, pause and free camera; a hit or an overtaking can be seen again from pause. Photo mode with focal length, focus and hour.
+- **Watching:** `?watch` runs a race of the computer with the director, also behind the menu in place of a still car. Kind to phones: no second picture, tapes under 10 MB.
+- Done when: a whole race watched by the director in strips of stills without a bad cut, every scene skippable by keys, pad and thumb, tests for the director's choice and the tape.
+
+### final (second wave): one game, one pull request
+
+- Whole weekends played by keys and by thumbs in the built page; every menu reached; memory on the emulated phone (250 MB at most), Safari workflow, `?bench` like Longshadow's, credits complete, landing page and `scripts/game.mjs`, every other game that shares engine files or `packages/people` seen once in a still, then the pull request.
+
 ### race: what one races against
 
 - **R0 (first, a day's blocker for others): contracts.** Everything the page will need, with sensible values behind it: compound and age of tyres, pit phase, flags per sector, penalties, damage, delta to the best lap, extra electric power, session (qualifying, race, trial), forecast; commands for sessions, setup, pause between; ghost of the best lap as a tape the page can keep.
@@ -151,3 +166,33 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - After a change: `NODE_PATH=$(npm root -g) node src/sound/render.mjs` in `apps/formula` writes WAV files and spectrograms to `/mnt/project-files/formula/sound`.
 - Open: the crowd stands at fixed places (`CROWDS` in `hear.ts`), take them from `venue`'s data; who drags and who pulls among the others is guessed from how their speed changes.
 - Never heard by a person, never run on a phone or in Safari.
+
+## Notes: feel
+
+- A lap by arrow keys only, in seconds: `node scripts/drive.mjs beginner|casual|quick 4 "trial"` in `apps/formula` (after a change to the car, the help or the hands). The built page itself, about a minute: `PAGE=1 SECONDS=15` before it.
+- Where to tune: keys `packages/racing/src/hands.ts`; shake `shake.ts`, cameras `camera.ts` beside it; how much smoke, dust, spray and sparks `LOOKS` in `apps/formula/src/feel/thrown.ts`, how they are lit `packages/engine/src/particles/plumes_draw.wgsl`; blur and heat `Lens.rush`, `Lens.heats`.
+- For `play`: `prefs` and `savePrefs` from `src/feel` (steerBy, autoThrottle, sensitivity, rumble, shake, blur, wheel). Assigning a wheel: `feel.inputs.wheel.teach(role)`, result in `prefs.wheel`. The display must clear the pads under `#hud.touching`: speed and map cover them now. Phones have no pause button yet.
+- For `race`: a car crosses about 60 m of gravel at 280 km/h and loses only about 40 km/h. Once floor strikes and places of hits are in the car's floats, `thrown.ts` should use them for sparks and debris.
+- Traps: smoke is stepped on the GPU, so a still must run `settle` frames before it shows; heat over the own car bends its wing, so its source lies in front of it.
+- Never tried: a real graphics card, a real gamepad's rumble, a real steering wheel, tilt on an iPhone.
+
+## Notes: race
+
+- Whole races of the computers, about ten seconds each: `cargo run --release -p formula --example races [races] [laps] [level] [weather 0..3] [place]`
+  (`OWN=1.08` drives car 0 at that pace, `TRACE=1` names hard touches). Look at the spread, touches, sets and wins after each change to the car, the tyres or the drivers.
+- Where to tune: tyres `tyres.rs`, wear of a lap `World::begin`, levels `World::skill`, mistakes, failures, damage and limits `rules.rs`,
+  stops and strategy `pit.rs`, weather `sky.rs`; how they fight `crates/racing/src/driver.rs` (`chance` decides on a move).
+- The computer drives the player's car in the pits, from 70 m before the entry until it is back on the road; `desk.box` calls it in.
+- Level 0.7, dry: 6 laps on soft or medium and 10 on medium or hard have no stop, 20 have one. 20 to 40 light touches a race, one to five hard ones, every third race loses a car.
+  A driver 1.7 s a lap faster than the field gets from place 20 to 14 in 10 laps.
+- Open: a race without stops is mostly won from the first two places. Never driven by a person against the others.
+
+## Notes: cars
+
+- See a car alone, without the game: `node lab.mjs out.png "cars=0,3&view=rear,left&settle=4&tier=low" 800x450` in `apps/formula` (about a minute); `sheet=N` shows a team's picture in 2 s. Views and parameters: top of `src/cars/lab.ts`.
+- Teams, numbers, helmets, seats and compounds: `src/cars/teams.ts`; the names there are stand-ins for `play`'s. `teams.test.ts` measures that any two teams differ, also for the colour-blind: a new colour must pass it.
+- The picture of the skin runs by metres along the skin from a line on the flank (`datum` in `skin.ts`), not from the top, or letters tear where the airbox begins.
+- **Trap:** the engine's pictures do not show on batches with `near` or `far`. So each car writes its matrices only for its level of detail (`index.ts`). Pictures are at most 4096 triangles a batch (`split`) and have to fit pages of 2048.
+- Numbers, software only: at the start the whole frame has 169,792 triangles from the own camera (tenth on the grid) and 319,872 from behind all 20 cars (`shot=own,at@4135:0:4:60&ticks=5`), land and road included; a car has about 36,000, 10,000 or 2,500. Emulated iPhone at pixel ratio 2: 163 MB for the whole game, 22 MB of it pictures.
+- Open: tyres do not change with `Car.wear`; dirt on a car was only seen on its picture, not in a race; the levels of detail were never watched while they switch. Never run on a real graphics card.
+- Not solved: seen from behind the grid (`shot=own,at@4135:0:4:60&ticks=5`), the second car on the right, about 22 m away, stands apart from its shadow, and the shadow of its wheels is missing. The sim puts the car on the road (0.29 m, as all others) and in the lab the same car at 22 m has a whole shadow, so look at the sun's maps with road and land. A single `at@` as the first view of a still shows the own camera: put `own` before it.

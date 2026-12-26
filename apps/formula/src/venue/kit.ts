@@ -80,7 +80,7 @@ export const glass: Stuff = {
 };
 /** For faces with uvs of brands.ts only. */
 export const print: Stuff = {
-  surface: "boards",
+  surface: "prints",
   repeat: [1, 1],
   roughness: 1,
   baseColor: [1, 1, 1],

@@ -1,0 +1,334 @@
+import { type Desk, Phase, Pit } from "@vektor/formula-wasm";
+import { expect, test } from "vite-plus/test";
+import { createFinish, createFlow } from "./flow";
+import type { Theme } from "../sound";
+import type { Card, MenuView, Screen } from "./menu";
+import { ROUNDS } from "./season";
+import { createStore } from "./store";
+
+function set() {
+  const calls: string[] = [];
+  /** Help is told after each new session; kept apart so that the other calls read plainly. */
+  const helps: string[] = [];
+  let screen: Screen | null = null;
+  let focus = 0;
+  let card: Card | null = null;
+  const toasts: (string | null)[] = [];
+  const themes: Theme[] = [];
+  const car = { pit: Pit.none as number };
+  const view: MenuView = {
+    show: (s, f) => ((screen = s), (focus = f)),
+    hide: () => (screen = null),
+    scroll: () => {},
+    lesson: (c) => (card = c),
+    toast: (t) => void toasts.push(t),
+  };
+  const desk: Desk = {
+    help: (bits) => void helps.push(`help ${bits}`),
+    race: (...a) => void calls.push(`race ${a.join(" ")}`),
+    trial: () => void calls.push("trial"),
+    wet: () => {},
+    autopilot: () => {},
+    recover: () => {},
+    qualify: (...a) => void calls.push(`qualify ${a.join(" ")}`),
+    sky: (p) => void calls.push(`sky ${p}`),
+    setup: (...a) => void calls.push(`setup ${a.join(" ")}`),
+    box: (c) => void calls.push(`box ${c}`),
+    driver: () => {},
+    hold: () => {},
+    settle: () => {},
+    prop: () => {},
+  };
+  const session = { paused: false };
+  const store = createStore({ getItem: () => null, setItem: () => {} });
+  const flow = createFlow({
+    desk,
+    session,
+    store,
+    view,
+    changed: () => {},
+    pit: () => car.pit,
+    music: (t) => void themes.push(t),
+  });
+  const labels = (): string[] => screen?.items.map((i) => i.label) ?? [];
+  /** Walks to the item with this label by nav alone. */
+  const go = (label: string): void => {
+    const to = labels().indexOf(label);
+    expect(labels()).toContain(label);
+    const key = focus < to ? "down" : "up";
+    for (let n = Math.abs(to - focus); n > 0; n--) flow.nav(key);
+  };
+  const choose = (label: string): void => (go(label), flow.nav("ok"));
+  const flag = (): void =>
+    flow.finished(
+      Array.from({ length: 20 }, (_, i) => ({ car: i, time: i < 10 ? 200 + i : 0 })),
+      9,
+      70,
+    );
+  return {
+    flow,
+    calls,
+    helps,
+    session,
+    store,
+    go,
+    choose,
+    flag,
+    labels,
+    screen: () => screen,
+    card: () => card,
+    toasts,
+    themes,
+    car,
+  };
+}
+
+test("the first visit is on the grid; after the flag the result, then the menu", () => {
+  const t = set();
+  expect(t.flow.open).toBe(false);
+  expect(t.calls.filter((c) => c.startsWith("race"))).toEqual([]);
+  t.flag();
+  expect(t.flow.open).toBe(true);
+  expect(t.screen()!.table!.rows).toHaveLength(20);
+  expect(t.screen()!.table!.rows[9]!.own).toBe(true);
+  t.flow.nav("ok");
+  expect(t.labels()).toEqual([
+    "Quick race",
+    "Race weekend",
+    "Championship",
+    "Time trial",
+    "Garage",
+    "How to drive",
+    "Credits",
+  ]);
+});
+
+test("a quick race takes laps and skill by nav alone", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Quick race");
+  t.go("Laps");
+  t.flow.nav("right");
+  t.flow.nav("right");
+  t.go("Opponents");
+  for (let i = 0; i < 9; i++) t.flow.nav("right");
+  t.choose("Start");
+  expect(t.calls.at(-1)).toBe("race 10 9 19 1");
+  expect([t.flow.open, t.session.paused]).toEqual([false, false]);
+});
+
+test("pause: resume, restart and quit", () => {
+  const t = set();
+  t.flow.pause();
+  expect([t.flow.open, t.session.paused]).toEqual([true, true]);
+  t.flow.nav("back");
+  expect([t.flow.open, t.session.paused]).toEqual([false, false]);
+  t.flow.pause();
+  t.choose("Restart from your grid place");
+  expect(t.calls.at(-1)).toBe("race 3 9 19 0.6");
+  t.flow.pause();
+  t.choose("Quit");
+  expect(t.labels()).toContain("Quick race");
+});
+
+test("the championship counts each flag once and ends with the trophy", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  for (let i = 0; i < ROUNDS.length; i++) {
+    t.choose("Championship");
+    t.choose("Start round");
+    t.choose("Start qualifying");
+    t.flag();
+    expect(t.store.champ!.results).toHaveLength(i);
+    t.choose("Start race");
+    t.flag();
+    t.flag();
+    expect(t.store.champ!.results).toHaveLength(i + 1);
+    t.flow.nav("ok");
+    expect(t.screen()!.table!.rows[0]!.cells).toContain("30");
+    t.flow.nav("ok");
+  }
+  t.choose("Championship");
+  expect(t.labels()).toContain("New championship");
+});
+
+test("time trial laps make best times and medals; race laps do not", () => {
+  const t = set();
+  t.flow.lap(60);
+  expect(t.store.best("spielberg")).toBe(0);
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Time trial");
+  t.choose("Start");
+  expect(t.calls.at(-1)).toBe("trial");
+  t.flow.lap(70);
+  expect(t.store.best("spielberg")).toBe(70);
+});
+
+test("the lesson runs on the road and ok steps through it", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("How to drive");
+  expect([t.flow.open, t.session.paused, t.calls.at(-1)]).toEqual([false, false, "trial"]);
+  expect(t.card()!.at).toBe(0);
+  for (let i = 0; i < 5; i++) t.flow.nav("ok");
+  expect(t.card()).toBeNull();
+});
+
+test("the garage changes help bit by bit and tells the car", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Garage");
+  t.go("Steering");
+  t.flow.nav("right");
+  expect(t.store.settings.help).toBe(63);
+  expect(t.helps.at(-1)).toBe("help 63");
+  t.flow.nav("back");
+  expect(t.labels()).toContain("Garage");
+});
+
+/** A qualifying result: the player is `place`th, from 0. */
+const qualified = (t: ReturnType<typeof set>, place: number): void => {
+  const cars = Array.from({ length: 20 }, (_, i) => i).filter((c) => c !== 0);
+  cars.splice(place, 0, 0);
+  t.flow.finished(
+    cars.map((car, i) => ({ car, time: 0, best: 66 + i / 10 })),
+    0,
+    0,
+  );
+};
+
+test("a race weekend: one lap for the grid, then the race from there", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Race weekend");
+  t.go("Laps");
+  t.flow.nav("right");
+  t.go("Weather");
+  t.flow.nav("right");
+  t.flow.nav("right");
+  t.go("Start tyre");
+  t.flow.nav("right");
+  t.go("Front wing");
+  t.flow.nav("right");
+  t.choose("Start qualifying");
+  // Rain picks the inter; one step on is the rain tyre.
+  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "qualify 19 0.5"]);
+  qualified(t, 4);
+  expect(t.screen()!.title).toBe("Qualified P5");
+  expect(t.screen()!.table!.rows[0]!.cells.at(-1)).toBe("1:06.000");
+  expect(t.screen()!.table!.rows[4]!.cells.at(-1)).toBe("+0.400");
+  t.choose("Start race");
+  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "race 10 255 19 0.5"]);
+  // Again: the order of the sim is the race's by now, so the place is named.
+  t.flow.pause();
+  t.choose("Restart from your grid place");
+  expect(t.calls.at(-1)).toBe("race 10 4 19 0.5");
+});
+
+test("the tyre follows the weather until one is picked, in a quick race too", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Quick race");
+  t.go("Weather");
+  t.flow.nav("right");
+  t.flow.nav("right");
+  t.choose("Start");
+  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 3 0", "race 3 9 19 0.5"]);
+});
+
+test("box this lap and cancel, by the pause menu and by one press", () => {
+  const t = set();
+  t.flow.pause();
+  t.go("Stop tyres");
+  t.flow.nav("right");
+  t.choose("Box this lap");
+  expect(t.calls.at(-1)).toBe("box 2");
+  expect([t.flow.open, t.toasts.at(-1)]).toEqual([false, "Box this lap: hard tyres"]);
+  t.car.pit = Pit.called;
+  t.flow.pause();
+  t.choose("Cancel the stop");
+  expect([t.calls.at(-1), t.toasts.at(-1)]).toEqual(["box null", "Stop cancelled"]);
+  t.car.pit = Pit.none;
+  t.flow.box();
+  expect(t.calls.at(-1)).toBe("box 2");
+  t.car.pit = Pit.called;
+  t.flow.box();
+  expect(t.calls.at(-1)).toBe("box null");
+  t.car.pit = Pit.standing;
+  t.flow.box();
+  t.flow.pause();
+  expect(t.calls.at(-1)).toBe("box null");
+  expect(t.labels()).not.toContain("Box this lap");
+  expect(t.labels()).not.toContain("Cancel the stop");
+});
+
+test("no stops in a time trial", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Time trial");
+  t.choose("Start");
+  t.flow.box();
+  expect(t.calls.at(-1)).toBe("trial");
+  t.flow.pause();
+  expect(t.labels()).not.toContain("Box this lap");
+});
+
+test("music: menu, podium at results and standings, none on the road", () => {
+  const t = set();
+  t.flow.pause();
+  expect(t.themes.at(-1)).toBe("menu");
+  t.flow.nav("back");
+  expect(t.themes.at(-1)).toBe("off");
+  t.flag();
+  expect(t.themes.at(-1)).toBe("podium");
+  t.flow.nav("ok");
+  expect(t.themes.at(-1)).toBe("menu");
+});
+
+test("penalties are shown in the result", () => {
+  const t = set();
+  t.flow.finished(
+    [
+      { car: 0, time: 200, penalty: 0 },
+      { car: 1, time: 201, penalty: 5 },
+    ],
+    0,
+    0,
+  );
+  expect(t.screen()!.table!.head).toContain("Penalty");
+  expect(t.screen()!.table!.rows[1]!.cells.at(-1)).toBe("+5 s");
+});
+
+test("the camera has four places", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Garage");
+  t.go("Camera");
+  for (const camera of ["cockpit", "nose", "pod", "chase"]) {
+    t.flow.nav("right");
+    expect(t.store.settings.camera).toBe(camera);
+  }
+});
+
+test("at the flag all are settled, and the classification is read a frame later", () => {
+  const said: string[] = [];
+  const see = createFinish(
+    () => said.push("settle"),
+    () => said.push("read"),
+  );
+  see(Phase.race);
+  see(Phase.finished);
+  expect(said).toEqual(["settle"]);
+  see(Phase.finished);
+  see(Phase.finished);
+  expect(said).toEqual(["settle", "read"]);
+});

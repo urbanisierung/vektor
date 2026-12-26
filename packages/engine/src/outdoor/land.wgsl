@@ -13,8 +13,17 @@ struct Land {
   layers: array<vec4u, 4>, // material per layer
   tide: f32, // seconds that running water has run
   detail: f32, // 1: a second, larger pattern in the normals up close
+  // `Terrain.fields`, two each: tint and layer; direction of the rows, metres between them, kind of work + strength.
+  fields: array<vec4f, 480>,
 }
 const DRY = -100.0;
+// The layer that a value of the cover stands for: from 16 on it names a field.
+fn layer_of(cover: u32) -> u32 {
+  if cover < 16u {
+    return cover;
+  }
+  return u32(land.fields[(cover - 16u) * 2u].w);
+}
 
 fn ground_at(xz: vec2f) -> vec2f {
   return (xz - land.origin) / land.spacing;

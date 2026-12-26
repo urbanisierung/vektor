@@ -5,7 +5,7 @@ use netplay::solid::Solid;
 use netplay::{DT, Host, Input, View};
 
 /// Floats of one car.
-pub const CAR: usize = 51;
+pub const CAR: usize = 56;
 /// Offsets within them. What they mean stands in index.ts.
 pub mod at {
     pub const POS: usize = 0;
@@ -39,6 +39,8 @@ pub mod at {
     pub const PENALTY: usize = 48;
     pub const BOOST: usize = 49;
     pub const POWER: usize = 50;
+    pub const LOAD: usize = 51;
+    pub const FLOOR: usize = 55;
 }
 /// Offsets from `CARS * CAR` on, of the player.
 pub mod own {
@@ -70,7 +72,7 @@ const WATER: usize = CARS * CAR + own::COUNT;
 /// Marshal posts: `Facts::posts` in track.rs.
 pub const POSTS: usize = 16;
 /// J that a car within a second may spend more on a lap.
-pub const BOOST: f32 = 0.5e6;
+pub const BOOST: f32 = 1.0e6;
 pub mod word {
     pub const TICK: usize = 0;
     pub const PHASE: usize = 1;
@@ -117,7 +119,7 @@ pub mod course {
 
 impl World {
     /// Seconds that `behind` is after `ahead`: by their speed on the road, by the clock where that decides.
-    fn behind(&self, track: &Track, ahead: &Racer, behind: &Racer) -> f32 {
+    pub(crate) fn behind(&self, track: &Track, ahead: &Racer, behind: &Racer) -> f32 {
         if self.session == Session::Qualify {
             return if behind.clock.best > 0.0 {
                 behind.clock.best - ahead.clock.best
@@ -141,7 +143,7 @@ impl World {
 }
 
 impl Host for World {
-    const ABI: u32 = 802;
+    const ABI: u32 = 803;
     const FLOATS: usize = WATER + 2 * CELLS;
     const WORDS: usize = WORDS;
 
@@ -211,6 +213,12 @@ impl Host for World {
             o[at::PENALTY] = r.penalty;
             o[at::BOOST] = r.boost / BOOST;
             o[at::POWER] = b.power;
+            for w in 0..4 {
+                o[at::LOAD + w] = b.wheels[w].load;
+            }
+            // The springs that far in: the floor is on the ground.
+            let low = |w: usize| 0.5 * (o[at::PRESS + w] + o[at::PRESS + w + 1]);
+            o[at::FLOOR] = racing::maths::smooth(0.036, 0.056, low(0).max(low(2)));
             let bit = |on: bool, at: u32| u32::from(on) << at;
             words[word::STATUS + i] = (r.compound as u32) << status::COMPOUND
                 | u32::from(r.age.min(127)) << status::AGE

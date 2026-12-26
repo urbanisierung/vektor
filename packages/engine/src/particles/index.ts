@@ -1,8 +1,9 @@
 import { testedDepth } from "../gpu/depth";
-import type { Effects, EngineContext, Feature, Frame, Targets } from "../api";
+import type { OutdoorEffects, EngineContext, Feature, Frame, Targets } from "../api";
 import compositeShader from "./composite.wgsl?raw";
 import { createEmitQueue, createNoise, createSkids, SEGMENT_FLOATS, SKID_SEGMENTS } from "./cpu";
 import { createDemo } from "./demo";
+import { createPlumes } from "./plumes";
 import drawShader from "./draw.wgsl?raw";
 import simShader from "./sim.wgsl?raw";
 import skidShader from "./skid.wgsl?raw";
@@ -31,18 +32,35 @@ const PREWARM_DT = 1 / 30;
 export function createParticles(
   ctx: EngineContext,
   stadium: () => boolean = () => false,
-): { effects: Effects; feature: Feature } {
+): { effects: OutdoorEffects; feature: Feature } {
   const { device } = ctx;
   const capacity = ctx.quality.maxParticles;
   const rainCount = Math.min(MAX_DROPS, capacity >> 2);
   const queue = createEmitQueue(capacity, seeded(9));
   const skids = createSkids();
   let now = 0;
+  let plumes: ReturnType<typeof createPlumes> | undefined;
+  let sizedFor: Targets | undefined;
 
-  const effects: Effects = {
+  const effects: OutdoorEffects = {
     emit: queue.emit,
-    skid(wheel, x, y, z, strength) {
-      skids.add(wheel, x, y, z, strength, now);
+    skid(wheel, x, y, z, strength, mark) {
+      if (mark) {
+        const { width, step: least, hold } = mark;
+        skids.add(wheel, x, y, z, strength, now, width / 2, least, hold);
+      } else skids.add(wheel, x, y, z, strength, now);
+    },
+    plumes(looks) {
+      plumes?.destroy();
+      plumes = createPlumes(ctx, looks, noise, repeat);
+      if (sizedFor) plumes.resize(sizedFor);
+    },
+    undrawn(dt) {
+      plumes?.undrawn(dt);
+    },
+    // Named one by one: collecting them would allocate.
+    plume(look, x, y, z, vx, vy, vz, amount, floor, thick) {
+      plumes?.emit(look, x, y, z, vx, vy, vz, amount, floor, thick);
     },
   };
   const demo =
@@ -396,6 +414,8 @@ export function createParticles(
     resize(targets) {
       sized?.textures.forEach((t) => t.destroy());
       sized = createSized(targets);
+      sizedFor = targets;
+      plumes?.resize(targets);
     },
     passes: {
       simulate(frame) {
@@ -417,6 +437,7 @@ export function createParticles(
         demo?.(frame.time, dt);
         uploadSkids();
         step(frame.encoder, frame.globals, frame.time, dt, true, frame);
+        plumes?.step(frame, dt);
       },
 
       opaque(frame) {
@@ -432,22 +453,26 @@ export function createParticles(
       },
 
       transparent(frame) {
-        if (!sized || (!puffsLive && !rainOn)) return;
-        if (puffsLive) {
+        const flying = plumes?.live ?? false;
+        if (!sized || (!puffsLive && !rainOn && !flying)) return;
+        if (puffsLive || flying) {
           stamp(frame, sized.oitPass);
           const oit = frame.encoder.beginRenderPass(sized.oitPass);
           oit.setBindGroup(0, frame.globals);
-          oit.setBindGroup(1, sized.drawGroup);
-          oit.setPipeline(smokePipeline);
-          oit.drawIndirect(args, DRAW_SMOKE);
-          oit.setPipeline(splashPipeline);
-          oit.drawIndirect(args, DRAW_SPLASH);
+          if (puffsLive) {
+            oit.setBindGroup(1, sized.drawGroup);
+            oit.setPipeline(smokePipeline);
+            oit.drawIndirect(args, DRAW_SMOKE);
+            oit.setPipeline(splashPipeline);
+            oit.drawIndirect(args, DRAW_SPLASH);
+          }
+          if (flying) plumes!.draw(oit);
           oit.end();
         }
         stamp(frame, sized.addPass);
         const pass = frame.encoder.beginRenderPass(sized.addPass);
         pass.setBindGroup(0, frame.globals);
-        if (puffsLive) {
+        if (puffsLive || flying) {
           pass.setPipeline(compositePipeline);
           pass.setBindGroup(1, sized.compositeGroup);
           pass.draw(3);
@@ -469,6 +494,7 @@ export function createParticles(
       },
     },
     destroy() {
+      plumes?.destroy();
       sized?.textures.forEach((t) => t.destroy());
       owned.forEach((r) => r.destroy());
     },
