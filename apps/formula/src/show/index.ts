@@ -231,6 +231,7 @@ export function createShow(stage: Stage): Broadcast {
   };
   const begin = (next: Mode): void => {
     mode = next;
+    boxed = -1;
     t = 0;
     picture = -1;
     cut = true;
@@ -323,6 +324,8 @@ export function createShow(stage: Stage): Broadcast {
   };
   /** Who is at its box in the picture, or -1. */
   let boxed = -1;
+  /** When the last stop had been seen. */
+  let stopped = -99;
   const { pit } = road.facts;
   /** Over the pit wall at the crew, from when the car turns in until it has left. False: it is not there. */
   const boxShot = (car: number): boolean => {
@@ -353,19 +356,32 @@ export function createShow(stage: Stage): Broadcast {
     shot.aperture = 0.02;
     return true;
   };
-  /** Pictures that are not the director's: the grid before the lights, and stops from the pit wall. */
-  const another = (car: number): boolean => {
+  /** Pictures that are not the director's: the grid before the lights, and stops from the pit wall. Whose it is, CARS for the grid, or -1. */
+  const another = (d: Director): number => {
     const { words } = sim;
-    if (wish.only === "heli") return false;
-    if (wish.only === "track" || words[Word.phase] !== Phase.lights) return boxShot(car);
-    if (words[Word.since]! > GRID_SHOT) return false;
-    flight((words[Word.since]! / GRID_SHOT) * FLIGHT, words[Word.order + 5]!);
-    return true;
+    if (wish.only !== "all") return -1;
+    if (words[Word.phase] === Phase.lights) {
+      if (words[Word.since]! > GRID_SHOT) return -1;
+      flight((words[Word.since]! / GRID_SHOT) * FLIGHT, words[Word.order + 5]!);
+      return CARS;
+    }
+    if (boxed >= 0 && boxed < CARS) {
+      if (boxShot(boxed)) return boxed;
+      stopped = clock;
+      return -1;
+    }
+    // Not away from something, not at once after the last cut, and not one stop after the other.
+    const early = d.since > 0.05 && d.since < 2.6;
+    if (d.busy || early || Math.abs(clock - stopped) < 15) return -1;
+    for (let p = 0; p < words[Word.count]!; p++) {
+      const car = words[Word.order + p]!;
+      if (pitOf(words[Word.status + car]!) !== Pit.out && boxShot(car)) return car;
+    }
+    return -1;
   };
   /** The director's picture: in `shot`, or a camera on a car. */
   const film = (step: number): void => {
     const was = boxed;
-    boxed = -1;
     const d = directorOf();
     wish.calm = view.calm;
     d.update(step, sim.floats, sim.words, wish);
@@ -374,9 +390,9 @@ export function createShow(stage: Stage): Broadcast {
     const on = d.kind === "track" || d.kind === "heli";
     take(on ? "tv" : d.kind === "rear" ? "pod" : (d.kind as View["camera"]));
     view.back = d.kind === "rear";
-    if (another(d.car)) {
-      // The grid has one of its own for all cars.
-      boxed = sim.words[Word.phase] === Phase.lights ? CARS : d.car;
+    boxed = another(d);
+    if (boxed >= 0) {
+      if (boxed < CARS) view.car = boxed;
       view.back = false;
       take("tv");
       put(shot, lean);
@@ -402,9 +418,18 @@ export function createShow(stage: Stage): Broadcast {
     wish.calm = view.calm;
     d.update(1 / 60, sim.floats, sim.words, wish);
     if (log.length / LOG > tape.to * 10) return;
-    const box = another(d.car);
+    boxed = another(d);
+    const box = boxed >= 0;
     const s = box ? shot : d.shot;
-    log.push(...s.eye, ...s.at, s.fov, s.roll, s.focus, s.aperture, d.car);
+    log.push(
+      ...s.eye,
+      ...s.at,
+      s.fov,
+      s.roll,
+      s.focus,
+      s.aperture,
+      boxed >= 0 && boxed < CARS ? boxed : d.car,
+    );
     log.push(box ? 0 : ["track", "heli", "pod", "rear"].indexOf(d.kind), d.other, d.since);
   };
   const readStill = (): void => {
@@ -720,7 +745,7 @@ export function createShow(stage: Stage): Broadcast {
         wish.car = -1;
         wish.only = "all";
         film(dt);
-        introduce(view.car, directorOf().other, dt);
+        introduce(view.car, boxed < 0 ? directorOf().other : -1, dt);
         if (has(words[Word.status + words[Word.order]!]!, Status.done)) rolled += dt;
         if (rolled > ROLLS) {
           rolled = 0;
