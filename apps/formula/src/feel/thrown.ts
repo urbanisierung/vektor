@@ -131,6 +131,17 @@ export const LOOKS = {
     carry: 0.7,
     spread: 4,
   },
+  /** Painted pieces: they flash where carbon is black on black. */
+  shard: {
+    ...base,
+    form: chip,
+    color: [0.62, 0.62, 0.66],
+    thick: 1,
+    size: 0.028,
+    life: 2.5,
+    carry: 0.7,
+    spread: 4,
+  },
   thread: {
     ...base,
     form: trail,
@@ -150,9 +161,8 @@ const L = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<Name, 
 /** A lap and a half: who comes round again finds the marks. */
 const FRONT: SkidMark = { width: 0.27, step: 2.2, hold: 110 };
 const REAR: SkidMark = { ...FRONT, width: 0.36 };
-/** Metres pressed in at the back from which the floor touches, and m/s. */
-const STRIKES = 0.029;
-const FAST = 52;
+/** N on a wheel in a fast bend: from there on it smokes and marks as much as it can. */
+const PRESSED = 3000;
 
 const share = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -237,6 +247,9 @@ export function createThrower(effects: OutdoorEffects, sim: Sim, amount: number)
       return;
     }
     burn(slip, spin, speed, wet, burnt);
+    const press = share(floats[o + Car.load + w]! / PRESSED);
+    burnt.smoke *= press;
+    burnt.mark *= press;
     effects.skid(id, x, y, z, burnt.mark * 0.75, mark);
     if (burnt.smoke > 0.02) {
       effects.plume(
@@ -296,11 +309,13 @@ export function createThrower(effects: OutdoorEffects, sim: Sim, amount: number)
         0.35 + 0.65 * full,
       );
     }
-    const low = 0.5 * (floats[o + Car.press + 2]! + floats[o + Car.press + 3]!);
-    if (speed > FAST && low > STRIKES && wet < 0.4) {
-      const hard = share((low - STRIKES) / 0.012) * 0.8 + 0.2;
-      // The blocks at the back: there it lies lowest.
-      for (let i = 2; i < SCRAPE.length; i++) {
+    const strike = floats[o + Car.floor]!;
+    if (strike > 0 && speed > 15) {
+      // Under braking the front strikes, over crests and at full speed the back. Most strikes are light ones.
+      const front = floats[o + Car.press]! + floats[o + Car.press + 1]!;
+      const back = floats[o + Car.press + 2]! + floats[o + Car.press + 3]!;
+      const hard = Math.sqrt(strike) * share(1 - wet * 0.8) * going;
+      for (let i = front > back ? 0 : 2, end = i + 2; i < end; i++) {
         const block = SCRAPE[i]!;
         place(o, block[0], block[1], block[2]);
         effects.emit(
@@ -311,7 +326,7 @@ export function createThrower(effects: OutdoorEffects, sim: Sim, amount: number)
           vx * 0.8,
           1.2,
           vz * 0.8,
-          750 * hard * many,
+          2200 * hard * many,
         );
       }
     }
@@ -347,8 +362,10 @@ export function createThrower(effects: OutdoorEffects, sim: Sim, amount: number)
       for (let i = 0; i < cues; i++) {
         const c = i * CUE_STRIDE;
         const { cues: all } = sim;
-        if (all[c + Cue.kind] !== CueKind.hit) continue;
-        const hard = share((all[c + Cue.strength]! - 1.5) / 10);
+        const kind = all[c + Cue.kind];
+        if (kind !== CueKind.hit && kind !== CueKind.break) continue;
+        // A wing that breaks comes without a strength.
+        const hard = kind === CueKind.break ? 1 : share((all[c + Cue.strength]! - 1.5) / 10);
         if (hard <= 0) continue;
         const o = all[c + Cue.seat]! * CAR_STRIDE;
         const [vx, vy, vz] = [
@@ -357,9 +374,16 @@ export function createThrower(effects: OutdoorEffects, sim: Sim, amount: number)
           floats[o + Car.vel + 2]!,
         ];
         const [x, y, z] = [all[c + Cue.pos]!, all[c + Cue.pos + 1]!, all[c + Cue.pos + 2]!];
-        effects.plume(L.carbon, x, y + 0.2, z, vx, vy + 2, vz, 36 * hard * amount, y - 0.3);
-        effects.plume(L.sand, x, y, z, vx, vy + 1, vz, 6 * hard * amount, y - 0.3, 0.5);
-        effects.emit(ParticleKind.spark, x, y, z, vx * 0.7, 1.5, vz * 0.7, 160 * hard * amount);
+        const ground = floats[o + 1]! - 0.35;
+        // What breaks off flies out from between the two.
+        const [ax, az] = [x - floats[o]!, z - floats[o + 2]!];
+        const out = (2 + 5 * hard) / Math.max(0.5, Math.hypot(ax, az));
+        const [ox, oz] = [vx * 0.8 - ax * out, vz * 0.8 - az * out];
+        effects.plume(L.carbon, x, y + 0.1, z, ox, vy + 2.5, oz, 60 * hard * amount, ground);
+        effects.plume(L.shard, x, y + 0.1, z, ox, vy + 3, oz, 30 * hard * amount, ground);
+        effects.plume(L.rubber, x, y, z, ox, vy + 1.5, oz, 40 * hard * amount, ground);
+        effects.plume(L.sand, x, y, z, vx, vy + 1, vz, 6 * hard * amount, ground, 0.5);
+        effects.emit(ParticleKind.spark, x, y, z, ox * 0.9, 1.5, oz * 0.9, 260 * hard * amount);
       }
     },
   };

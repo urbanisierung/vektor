@@ -29,7 +29,8 @@ export function createFeel(stage: Stage): Feel {
     // z is back there, ahead here.
     cockpit: cockpitCamera({ eye: [EYE[0], EYE[1], -EYE[2]], fov: 66 }),
     pod: mountCamera({ eye: [0, 0.86, -0.35], fov: 58, fovFast: 68, fast: 90, down: 0.12 }),
-    nose: mountCamera({ eye: [0, 0.24, 1.55], fov: 60, fovFast: 74, fast: 90, down: 0.03 }),
+    // A hand above the skin, between the front wheels.
+    nose: mountCamera({ eye: [0, 0.42, 1.35], fov: 60, fovFast: 74, fast: 90, down: 0.05 }),
   };
   const car: Required<Followed> = {
     pos: new Float32Array(3),
@@ -60,7 +61,7 @@ export function createFeel(stage: Stage): Feel {
     update(dt, _, cues) {
       const { floats } = sim;
       const o = view.car * CAR_STRIDE;
-      inputs.rumble(dt);
+      inputs.rumble(dt, cues);
       const { felt } = inputs;
       for (let k = 0; k < 3; k++) {
         car.pos[k] = floats[o + Car.pos + k]!;
@@ -68,7 +69,7 @@ export function createFeel(stage: Stage): Feel {
       }
       for (let k = 0; k < 4; k++) car.rot[k] = floats[o + Car.rot + k]!;
       car.steer = floats[OWN_AT + Own.steer]!;
-      car.rough = Math.max(0.6 * felt.kerb, felt.rough);
+      car.rough = Math.max(0.6 * felt.kerb, 0.5 * felt.floor, felt.rough);
       car.hit = felt.hit;
       car.shake = prefs.shake;
       const s = floats[o + Car.s]!;

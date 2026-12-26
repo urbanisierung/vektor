@@ -242,8 +242,11 @@ fn rain_vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> St
   let fade = saturate((distance - 0.8) / 1.5) * (1.0 - smoothstep(17.0, 24.0, distance));
   // Close to the lens they smear into long soft strokes.
   let near = 1.0 - smoothstep(2.5, 9.0, distance);
-  let tail = d.pos - vec3f(0.08, -1.0, 0.03) * d.len * (1.0 + 0.6 * near);
-  let color = min(d.color, vec3f(0.6)) * (1.0 - 0.65 * near) * fade;
+  let whole = d.len * (1.0 + 0.6 * near);
+  // Who drives fast flies into them: they come out of the distance, longer and fainter.
+  let tail = d.pos - vec3f(0.08, -1.0, 0.03) * whole + sim.flight.xyz;
+  let thin = sqrt(whole / (whole + length(sim.flight.xyz)));
+  let color = min(d.color, vec3f(0.6)) * (1.0 - 0.65 * near) * fade * thin;
   return streak(v, d.pos, tail, 0.0028 + 0.01 * near, color, 0.35);
 }
 
