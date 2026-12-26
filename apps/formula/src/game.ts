@@ -60,9 +60,12 @@ export async function create(
       back: false,
       delta: 0,
       ghost: null,
+      air: "own",
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
     },
     ground: null,
+    growth: null,
+    show: null,
     mood: { name: "evening", lamps: 0 },
   };
   await loadSurfaces(engine, Number(params.get("texels")));

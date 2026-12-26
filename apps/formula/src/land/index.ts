@@ -33,6 +33,7 @@ export async function createLand(stage: Stage): Promise<Part> {
       [0, -reach],
     ].every(([a, b]) => at(x + a!, z + b!) === Taken.free);
   const height = (x: number, z: number): number => heightAt(ground, x, z);
+  stage.growth = { trees: all.trees, free };
 
   createGround(engine, ground, all, readFar(far!), taken);
   // For stills: `without=trees,houses` finds out what costs or hides something.
