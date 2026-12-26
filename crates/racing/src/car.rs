@@ -492,8 +492,13 @@ impl Car {
             }
             self.wheels[i].spin = spin;
             self.wheels[i].slip = s;
-            // Rolling, and digging into what is soft.
-            let resist = load * (sheet.rolling + soft);
+            // Rolling, and digging into what is soft. Gravel is thrown up, the more the faster; a slow car gets out.
+            let dig = if self.wheels[i].surface == Surface::Gravel {
+                1.0 + self.vel.length_squared() / 600.0
+            } else {
+                1.0
+            };
+            let resist = load * (sheet.rolling + soft * dig);
             // A tyre may take away its slip within a step, but never turn it round.
             let meets = |r: Vec3, n: Vec3| (1.0 / self.yields(sheet, r, n)).min(0.25 * sheet.mass);
             let most = meets(t.r, fwd) * (long - spin * radius).abs() / H;
