@@ -139,6 +139,8 @@ export const revs = (rpm: number): number =>
 export interface Heard {
   /** Place from 1 after the flag, else 0. */
   finished: number;
+  /** The player's race is over before the flag. */
+  out: boolean;
   qualify: boolean;
   wrong: boolean;
   cut: boolean;
@@ -214,7 +216,9 @@ export function createMessages() {
       if (heard.finished) {
         if (heard.finished !== place) {
           place = heard.finished;
-          flag = `Chequered flag: you ${heard.qualify ? "qualify" : "finish"} P${place}`;
+          flag = heard.out
+            ? "Out of the race"
+            : `Chequered flag: you ${heard.qualify ? "qualify" : "finish"} P${place}`;
         }
         return flag;
       }
@@ -232,7 +236,7 @@ export function createMessages() {
       if (pit && (time < pitUntil || pit === Pit.in || pit === Pit.standing)) return PIT_SAYS[pit]!;
       if (time < greenUntil) return "Green flag";
       if (time < wetUntil) return "Rain: the track is wet";
-      if (heard.broken) return "Front wing broken";
+      if (heard.broken) return "Front wing broken: box for a new one";
       if (heard.aero < 0.95) return "Front wing damaged";
       return heard.wear > 0.7 ? "Tyres are going off" : "";
     },
@@ -483,6 +487,7 @@ export function createHud(
   const own: [number, number, number] = [0, 0, 0];
   const heard: Heard = {
     finished: 0,
+    out: false,
     qualify: false,
     wrong: false,
     cut: false,
@@ -680,6 +685,7 @@ export function createHud(
       const course = words[Word.course]!;
       const s = floats[o + Car.s]!;
       heard.finished = phase === Phase.finished ? placeOf(word) + 1 : 0;
+      heard.out = has(status, Status.out);
       heard.qualify = qualify;
       heard.wrong = !!(flags & Flag.wrong);
       heard.cut = !!(flags & Flag.cut);

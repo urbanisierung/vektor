@@ -151,7 +151,7 @@ impl World {
                 me.stood += DT;
                 if me.stood >= work && !traffic {
                     (me.compound, me.wear, me.age) = (me.next, 0.0, 0);
-                    (me.heat, me.car.aero) = ([75.0; 4], 1.0);
+                    (me.heat, me.car.aero, me.harm) = ([75.0; 4], 1.0, 0.0);
                     (me.penalty, me.pit) = (0.0, Pit::Out);
                     me.stops += 1;
                 }

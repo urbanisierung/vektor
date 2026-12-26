@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createRepeat, navOfKey, NavBit, padNav } from "./input";
+import { createRepeat, createStuck, navOfKey, NavBit, padNav } from "./input";
 
 describe("keys in a menu", () => {
   it("move, confirm and go back", () => {
@@ -15,6 +15,14 @@ describe("keys in a menu", () => {
 
 const buttons = (...down: number[]) =>
   Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) }));
+
+it("the way back is shown to who stands for two seconds in a race", () => {
+  const stuck = createStuck();
+  expect(stuck(1.5, true, 1)).toBe(false);
+  expect(stuck(1, true, 1)).toBe(true);
+  expect(stuck(0.1, true, 20)).toBe(false);
+  expect(stuck(9, false, 0)).toBe(false);
+});
 
 describe("gamepad in a menu", () => {
   it("reads d-pad, stick, A, B and Start", () => {

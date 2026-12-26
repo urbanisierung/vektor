@@ -7,6 +7,8 @@
     "dev": "vp dev",
     "build": "vp build",
     "shot": "node ../../packages/shell/shot.mjs",
+    "play": "node scripts/play.mjs",
+    "bench": "node bench.mjs",
     "drive": "node scripts/drive.mjs",
     "show": "node scripts/show.mjs",
     "strip": "node scripts/strip.mjs",

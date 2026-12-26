@@ -126,7 +126,7 @@ test("pause: resume, restart and quit", () => {
   expect([t.flow.open, t.session.paused]).toEqual([false, false]);
   t.flow.pause();
   t.choose("Restart from your grid place");
-  expect(t.calls.at(-1)).toBe("race 3 9 19 0.6");
+  expect(t.calls.at(-1)).toBe("race 3 9 19 0.25");
   t.flow.pause();
   t.choose("Quit");
   expect(t.labels()).toContain("Quick race");
@@ -218,17 +218,17 @@ test("a race weekend: one lap for the grid, then the race from there", () => {
   t.flow.nav("right");
   t.choose("Start qualifying");
   // Rain picks the inter; one step on is the rain tyre.
-  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "qualify 19 0.5"]);
+  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "qualify 19 0.25"]);
   qualified(t, 4);
   expect(t.screen()!.title).toBe("Qualified P5");
   expect(t.screen()!.table!.rows[0]!.cells.at(-1)).toBe("1:06.000");
   expect(t.screen()!.table!.rows[4]!.cells.at(-1)).toBe("+0.400");
   t.choose("Start race");
-  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "race 10 255 19 0.5"]);
+  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "race 10 255 19 0.25"]);
   // Again: the order of the sim is the race's by now, so the place is named.
   t.flow.pause();
   t.choose("Restart from your grid place");
-  expect(t.calls.at(-1)).toBe("race 10 4 19 0.5");
+  expect(t.calls.at(-1)).toBe("race 10 4 19 0.25");
 });
 
 test("the tyre follows the weather until one is picked, in a quick race too", () => {
@@ -240,7 +240,7 @@ test("the tyre follows the weather until one is picked, in a quick race too", ()
   t.flow.nav("right");
   t.flow.nav("right");
   t.choose("Start");
-  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 3 0", "race 3 9 19 0.5"]);
+  expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 3 0", "race 3 9 19 0.25"]);
 });
 
 test("box this lap and cancel, by the pause menu and by one press", () => {
@@ -291,6 +291,29 @@ test("music: menu, podium at results and standings, none on the road", () => {
   expect(t.themes.at(-1)).toBe("podium");
   t.flow.nav("ok");
   expect(t.themes.at(-1)).toBe("menu");
+});
+
+test("a lost lap can be driven again, and a race can end before its flag", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Race weekend");
+  t.choose("Start qualifying");
+  qualified(t, 19);
+  t.choose("Qualify again");
+  expect(t.calls.at(-1)).toBe("qualify 19 0.25");
+  qualified(t, 4);
+  expect(t.screen()!.title).toBe("Qualified P5");
+  t.choose("Start race");
+  t.flow.finished(
+    [
+      { car: 1, time: 200 },
+      { car: 0, time: 0 },
+    ],
+    0,
+    0,
+  );
+  expect(t.screen()!.title).toBe("Out of the race");
 });
 
 test("penalties are shown in the result", () => {

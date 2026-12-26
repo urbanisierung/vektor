@@ -1,17 +1,27 @@
 /** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
 import { createDevices } from "@vektor/engine";
-import { Car, CAR_STRIDE, Own, OWN_AT, Phase, pitOf, Session, Word } from "@vektor/formula-wasm";
+import {
+  Car,
+  CAR_STRIDE,
+  Own,
+  OWN_AT,
+  Phase,
+  Pit,
+  pitOf,
+  Session,
+  Word,
+} from "@vektor/formula-wasm";
 import { createTape } from "@vektor/formula-wasm/tape";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
 import { createFinish, createFlow, type Flow } from "./flow";
 import { createHud } from "./hud";
-import { createInput } from "./input";
+import { createInput, createStuck } from "./input";
 import { createGhost, createStore } from "./store";
 import type { Finisher, Settings } from "./types";
 
-/** Back / Select: the gamepad's button that driving leaves free. F on the keys. */
-const BOX_BUTTON = 8;
+/** D-pad up: driving has all others of the gamepad (feel/controls.ts), and input.ts the one below. F on the keys. */
+const BOX_BUTTON = 12;
 
 export function createPlay(stage: Stage): Part {
   const { sim, desk, view, session, still, show } = stage;
@@ -26,6 +36,9 @@ export function createPlay(stage: Stage): Part {
   let boxHeld = false;
   /** No menu was open in the last frame. */
   let bare = false;
+  let canBox = false;
+  const standing = createStuck();
+  let stuck = false;
 
   // A still has no menu, and takes what its address says.
   if (!still) {
@@ -54,6 +67,7 @@ export function createPlay(stage: Stage): Part {
       onNav: (n) => show!.busy || home() || menus.nav(n),
       onPause: () => show!.busy || home() || menus.pause(),
       onRecover: () => show!.busy || desk.recover(),
+      onBox: () => show!.busy || home() || menus.box(),
       menuOpen: () => menus.open && !show!.busy,
     });
     // Not the click that has just closed the menu.
@@ -114,6 +128,17 @@ export function createPlay(stage: Stage): Part {
         // Scenes and replays have the picture for themselves.
         bare = !flow.open;
         hud.show(bare && (view.air === "own" || view.air === "watch"));
+        const phase = words[Word.phase]!;
+        const me = words[Word.own]!;
+        const racing =
+          driven &&
+          !session.paused &&
+          (phase === Phase.race || phase === Phase.trial || phase === Phase.qualify) &&
+          pitOf(words[Word.status + me]!) < Pit.in &&
+          floats[OWN_AT + Own.time]! > 5;
+        const stands = standing(dt, racing, floats[me * CAR_STRIDE + Car.speed]!);
+        if (stands !== stuck) root.classList.toggle("stuck", (stuck = stands));
+        if (flow.canBox !== canBox) root.classList.toggle("boxes", (canBox = flow.canBox));
       }
       hud.update(dt, settings);
     },

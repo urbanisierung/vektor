@@ -96,6 +96,7 @@ describe("tyres", () => {
 describe("race control", () => {
   const calm: Heard = {
     finished: 0,
+    out: false,
     qualify: false,
     wrong: false,
     cut: false,
@@ -134,6 +135,9 @@ describe("race control", () => {
     expect(messages.next({ ...calm, wet: 0.4 }, 10)).toContain("wet");
     expect(messages.next({ ...calm, wet: 0.4, aero: 0.9 }, 30)).toContain("wing damaged");
     expect(messages.next({ ...calm, finished: 3 }, 31)).toContain("P3");
+  });
+  it("says that a race is over before the flag", () => {
+    expect(createMessages().next({ ...calm, finished: 19, out: true }, 1)).toBe("Out of the race");
   });
   it("shows flags, penalties, the last lap and the pits", () => {
     const messages = createMessages();

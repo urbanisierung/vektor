@@ -345,7 +345,8 @@ export function createCockpit({ engine, sim, road, view }: Stage): Cockpit {
       lamps.write(lit);
       visor(inside, floats[OWN_AT + Own.wet]!, floats[car * CAR_STRIDE + Car.speed]!, dt);
       beat += dt;
-      if (beat < (lean ? 0.1 : 0.05) && drawn) return;
+      // Nobody reads the wheel's display from behind the car.
+      if (beat < (inside ? (lean ? 0.1 : 0.05) : 0.5) && drawn) return;
       beat = 0;
       drawn = true;
       // One after the other: never two uploads in a frame, except for the first.

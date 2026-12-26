@@ -30,8 +30,8 @@ export function stage(sim: Sim, params: URLSearchParams): void {
   if (params.has("sky")) desk.sky(n("sky", 0));
   desk.setup(n("compound", 1), 0);
   if (params.has("trial")) desk.trial();
-  else if (params.has("qualify")) desk.qualify(n("rivals", 19), n("level", 0.6));
-  else desk.race(n("laps", 3), n("place", 9), n("rivals", 19), n("level", 0.6));
+  else if (params.has("qualify")) desk.qualify(n("rivals", 19), n("level", 0.25));
+  else desk.race(n("laps", 3), n("place", 9), n("rivals", 19), n("level", 0.25));
   for (const [name, kind] of Object.entries(Prop))
     if (params.has(name)) desk.prop(kind, n(name, 1));
   desk.autopilot((params.has("shot") && !params.has("hands")) || params.has("auto"));
@@ -44,6 +44,8 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
+  const test = params.has("bench") ? await import("./bench") : undefined;
+  test?.prepare(params);
   const track = Number(params.get("track") ?? 0);
   if (!still) stage(sim, params);
   const all: Stage = {
@@ -78,10 +80,12 @@ export async function create(
   const feel = createFeel(all);
   const play = createPlay(all);
   const sound = createSound(all);
+  const bench = test?.createBench(engine, all);
   // Play says which car, or show/ does; feel puts the camera there; others ask where it stands.
   const parts: Part[] = [
     show,
     feel,
+    ...(bench ? [bench.part] : []),
     createSky(all),
     createRoad(all),
     await createLand(all),
@@ -90,6 +94,12 @@ export async function create(
     createCrew(all, engine.context.quality.tier === "phone"),
   ];
   show.prepare();
+  if (bench) {
+    // The test begins when everything that its first picture shows is there.
+    bench.part.update(0, 0, 0);
+    await Promise.all(parts.map((part) => part.settle?.()));
+    bench.begin();
+  }
   if (!still) {
     session.paused = false;
     if (params.has("watch")) show.watch(true);
@@ -97,6 +107,7 @@ export async function create(
   }
   return {
     controls: feel.controls,
+    bench: bench?.overlay,
     async settle() {
       await Promise.all(parts.map((part) => part.settle?.()));
     },

@@ -253,3 +253,14 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - See it: `shot=own@flight:4`, `own@podium:5`, `own@flag:2` (with `laps=1` and enough `ticks`), `watch&shot=own@tv:80` as the director filmed second 80. `node scripts/strip.mjs out/ 0 60 2` makes a sheet of a race. `node scripts/show.mjs`
   plays all scenes in the page by keys, gamepad and thumb without drawing. Podium alone: `PAGE=podium.html node lab.mjs out.png "view=front&t=4"`, crew: `PAGE=crew.html node lab.mjs out.png "t=0.7"`.
 - Traps: the page starts with the flight (`auto`, `bench`, `trial`, `watch` do not), and the start lights wait for it. The phase on the tape goes back: whoever acts on `Word.phase` has to ask `stage.show.busy` first.
+
+## Notes: final
+
+- The built game played by keys, every menu, a weekend with a shower and a stop, a season, the ghost: `PICTURES=0 pnpm --filter @vektor/formula play out/ [part ...]`, half a minute to a minute a part;
+  the parts are `opening weekend season trial garage`, and up to three run side by side. `THUMBS=1` before it: the same by fingers on the emulated iPhone, which also fails on a button that is covered or too small.
+  Without `PICTURES=0` the scene is drawn for the pictures: minutes a part.
+- `scripts/pilot.mjs` is who drives there and in `drive`. It sees the other cars, unlike before. `beginner` meets his match at level 0, `casual` at 0.25, `quick` between 0.5 and 0.75: ask them after each change to the levels (`World::skill`).
+- What the computers qualify with is `share` in `World::qualify`; a test holds it to what they drive in a race.
+- Found by playing: two blows ended the player's race, now about seven; the rookies were 12 s a lap faster than a beginner; a shower came in the one qualifying lap; F did nothing, and the gamepad's Back both changed
+  the camera and called a stop (now d-pad up); a second finger could not press Pause in Safari; thumbs had no way back onto the road.
+- Speed test: `?bench`, `src/bench.ts`. That it runs, about 3 min: `pnpm --filter @vektor/formula bench out.png`.

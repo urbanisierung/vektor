@@ -132,6 +132,25 @@ fn a_blow_on_the_nose_breaks_the_wing_and_a_hard_one_ends_the_race() {
 }
 
 #[test]
+fn the_player_is_not_out_after_two_hard_blows() {
+    let (tracks, mut w) = start(3, Plan::Dry, 3, 3, 0.7);
+    w.command(&tracks, Command::Autopilot(false));
+    while w.time < 5.0 {
+        step(&mut w, &tracks);
+    }
+    let blow = |w: &mut World| {
+        let car = &mut w.racers[0].car;
+        (car.hit, car.hit_at) = (25.0, car.pos + car.forward() * 2.5);
+        w.damage(0);
+    };
+    blow(&mut w);
+    blow(&mut w);
+    assert!(w.racers[0].car.aero < 0.6 && !w.racers[0].out);
+    (0..8).for_each(|_| blow(&mut w));
+    assert!(w.racers[0].out);
+}
+
+#[test]
 fn who_is_lapped_sees_blue_and_who_is_close_gets_a_boost() {
     let (tracks, mut w) = start(3, Plan::Dry, 6, 9, 0.7);
     let mut boosts = 0;
@@ -212,6 +231,42 @@ fn twenty_cars_share_the_road() {
     assert!(hard < 10, "{hard} hard touches");
     let out = w.racers.iter().filter(|r| r.out).count();
     assert!(out < 4, "{out} are out");
+}
+
+#[test]
+fn on_paper_a_driver_is_as_fast_as_on_the_road() {
+    let rivals = 19;
+    let fastest = |w: &World| {
+        let laps = w.racers[1..].iter().map(|r| r.clock.best);
+        laps.filter(|t| *t > 0.0).fold(999.0, f32::min)
+    };
+    for level in [0.0, 0.5] {
+        let (tracks, mut w) = start(3, Plan::Dry, 3, rivals, level);
+        while w.time < 200.0 {
+            step(&mut w, &tracks);
+        }
+        let road = fastest(&w);
+        w.command(&tracks, Command::Qualify { rivals, level });
+        let paper = fastest(&w);
+        assert!((road - paper).abs() < 1.2, "{level}: {road} {paper}");
+    }
+}
+
+#[test]
+fn a_shower_waits_for_the_race() {
+    let (tracks, mut w) = start(3, Plan::Shower, 5, 5, 0.7);
+    let rivals = 5;
+    let level = 0.7;
+    w.command(&tracks, Command::Qualify { rivals, level });
+    assert_eq!((w.sky.plan, w.plan), (Plan::Dry, Plan::Shower));
+    let race = Command::Race {
+        laps: 5,
+        place: 0,
+        rivals,
+        level,
+    };
+    w.command(&tracks, race);
+    assert_eq!(w.sky.plan, Plan::Shower);
 }
 
 #[test]

@@ -342,13 +342,13 @@ impl World {
     fn skill(&self, i: usize, level: f32) -> Skill {
         let luck = dice(self.seed, i as u32) - 0.5;
         let own = self.drivers[i];
-        // From a careful amateur to somebody who leaves nothing on the road: 1.12 is the most that the car can do.
+        // From somebody on their first day (a lap of about 88 s, as `drive.mjs beginner`) to somebody who leaves nothing on the road: 1.12 is the most that the car can do.
         let best = racing::maths::table(
             &[
-                (0.0, 0.76),
-                (0.25, 0.86),
-                (0.5, 0.95),
-                (0.75, 1.03),
+                (0.0, 0.62),
+                (0.25, 0.74),
+                (0.5, 0.88),
+                (0.75, 1.0),
                 (1.0, 1.08),
             ],
             level,
@@ -368,7 +368,12 @@ impl World {
             2.0
         };
         if self.sky.plan != Plan::Still {
-            self.sky = Sky::new(self.plan, self.seed, laps * track.line.lap_time() * 1.08);
+            // The shower is for the race: a single lap on the wrong tyres could not be saved by a stop.
+            let plan = match self.plan {
+                Plan::Shower if session == Session::Qualify => Plan::Dry,
+                plan => plan,
+            };
+            self.sky = Sky::new(plan, self.seed, laps * track.line.lap_time() * 1.08);
         }
         self.lap_time = track.line.lap_time() * 1.08;
         // A medium set is good for a bit more than half of a race, or for ten laps.
@@ -387,7 +392,18 @@ impl World {
         for i in 1..usize::from(self.count) {
             let skill = self.skill(i, level);
             let luck = 0.004 * dice(self.seed, 400 + i as u32);
-            let best = track.line.lap_time() * (1.055 + 0.22 * (1.12 - skill.pace) + luck)
+            // What such a driver's best lap in a race is (`examples/races.rs`).
+            let share = racing::maths::table(
+                &[
+                    (0.62, 1.455),
+                    (0.74, 1.247),
+                    (0.88, 1.137),
+                    (1.0, 1.086),
+                    (1.1, 1.068),
+                ],
+                skill.pace,
+            );
+            let best = track.line.lap_time() * (share + luck)
                 / racing::maths::sqrt(racing::maths::sqrt(friction));
             self.racers[i] = Racer {
                 gone: true,

@@ -43,6 +43,8 @@ export interface Flow {
   lap(time: number): void;
   /** The one press on the road: box this lap for the tyre last chosen, or cancel the stop. */
   box(): void;
+  /** Whether that press does something now. */
+  readonly canBox: boolean;
   update(dt: number): void;
 }
 
@@ -72,6 +74,7 @@ const CREDITS = [
   "Road centre line and widths: racetrack-database, TU Munich, LGPL-3.0, made from OpenStreetMap. © OpenStreetMap contributors, ODbL.",
   "Where the circuit lies on the map: circuit data by bacinger, MIT licence.",
   "Heights: Terrain Tiles on AWS Open Data; in Austria from data.gv.at (CC BY).",
+  "Woods, fields, houses, roads and water around it: © OpenStreetMap contributors, Overture Maps Foundation, ODbL.",
   "All teams, drivers, sponsors and trophies are invented. Kerbs, run-off and barriers are our own, not measured.",
 ];
 
@@ -112,7 +115,7 @@ export function createFlow(deps: FlowDeps): Flow {
   let run = {
     mode: "race" as Mode,
     laps: 3,
-    level: 0.6,
+    level: 0.25,
     weather: Plan.dry as number,
     tyre: Compound.medium as number,
     wing: 0,
@@ -125,7 +128,7 @@ export function createFlow(deps: FlowDeps): Flow {
   /** Step of the lesson, or -1. */
   let lesson = -1;
   let toast = 0;
-  const quick = { laps: 0, level: 2 };
+  const quick = { laps: 0, level: 1 };
   /** What the next session is run in; `tyre` null: as the weather asks. */
   const chosen = { weather: 0, tyre: null as number | null, wing: 2 };
   let weekendLaps = 0;
@@ -362,7 +365,7 @@ export function createFlow(deps: FlowDeps): Flow {
   };
 
   /** Level chosen for a championship not yet begun. */
-  let champSkill = 2;
+  let champSkill = 1;
   const championship = (): Screen => {
     const champ = store.champ;
     const done = champ?.results.length ?? 0;
@@ -621,6 +624,8 @@ export function createFlow(deps: FlowDeps): Flow {
           },
           true,
         ),
+        // One lap over the line of the road must not decide a whole weekend.
+        button("Qualify again", () => start(run)),
         button("Quit", () => open(main)),
       ],
     };
@@ -632,13 +637,14 @@ export function createFlow(deps: FlowDeps): Flow {
   };
   const result = (order: Finisher[], own: number, lapBest: number) => (): Screen => {
     const place = order.findIndex((f) => f.car === own);
+    const out = !(order[place]!.time > 0);
     const leader = order[0]?.time ?? 0;
     const penalties = order.some((f) => (f.penalty ?? 0) > 0);
     const head = ["Pos", "Driver", "Team", "Gap"];
     if (penalties) head.push("Penalty");
     return {
       id: "result",
-      title: place === 0 ? "You win" : `Finished P${place + 1}`,
+      title: place === 0 ? "You win" : out ? "Out of the race" : `Finished P${place + 1}`,
       kicker: "Classification",
       lines: lapBest > 0 ? [`Your best lap ${clock(lapBest)}`] : undefined,
       table: {
@@ -683,6 +689,9 @@ export function createFlow(deps: FlowDeps): Flow {
   return {
     get open() {
       return screen !== null;
+    },
+    get canBox() {
+      return screen === null && stopNow() !== null;
     },
     settings,
     nav(n) {
