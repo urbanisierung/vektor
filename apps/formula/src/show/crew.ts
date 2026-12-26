@@ -915,6 +915,8 @@ interface Slot {
   readonly moves: Choreography;
   /** The first character of each group, whose bones all others of it share. */
   readonly like: (Character | undefined)[];
+  /** By look and group: characters that a new team only recolours. */
+  readonly twins: Map<string, Character>;
   readonly sets: Record<Thing, Set>;
   /** Drawn whatever the team. */
   neutral: Batch[];
@@ -1102,6 +1104,7 @@ export function createCrew(stage: Stage, lean: boolean): Part {
       car: -1,
       moves: createChoreography(small),
       like: [],
+      twins: new Map(),
       sets,
       neutral: [
         ...batches(m.visor, visor, sets.helmet),
@@ -1128,7 +1131,14 @@ export function createCrew(stage: Stage, lean: boolean): Part {
     const characters: Character[] = [];
     for (let g = 0; g < 2; g++)
       for (const part of LOOKS) {
-        const character = engine.addCharacter(m.skins[part], look[part], slot.like[g]);
+        // Another team's over the same shape: no more memory.
+        const twin = `${part} ${g}`;
+        const character = engine.addCharacter(
+          m.skins[part],
+          look[part],
+          slot.twins.get(twin) ?? slot.like[g],
+        );
+        slot.twins.set(twin, character);
         character.visible = false;
         slot.like[g] ??= character;
         characters.push(character);
@@ -1460,6 +1470,12 @@ export function createCrew(stage: Stage, lean: boolean): Part {
     }
   };
 
+  if (small) {
+    // On phones with the page: buffers that grow later need room for two of them.
+    while (done < slices.length) work();
+    const first = (slots[0] = createSlot());
+    first.kits[0] = createKit(first, 0);
+  }
   return {
     update,
     async settle() {

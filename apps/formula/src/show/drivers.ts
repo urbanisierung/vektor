@@ -261,6 +261,28 @@ function moved(mesh: MeshData, uv: (u: number, v: number) => [number, number]): 
   return { vertices, indices: mesh.indices };
 }
 
+/** Only the vertices that a triangle uses: sheets of three materials each bring all of theirs. */
+export function used({ mesh, joints, weights }: Skinned): Skinned {
+  const floats = 8;
+  const count = mesh.vertices.length / floats;
+  const at = new Int32Array(count).fill(-1);
+  let n = 0;
+  const indices = mesh.indices.map((i) => (at[i]! < 0 ? (at[i] = n++) : at[i]!));
+  const out = {
+    mesh: { ...mesh, vertices: new Float32Array(n * floats), indices },
+    joints: new Uint8Array(n * 4),
+    weights: new Uint8Array(n * 4),
+  };
+  for (let i = 0; i < count; i++) {
+    const to = at[i]!;
+    if (to < 0) continue;
+    out.mesh.vertices.set(mesh.vertices.subarray(i * floats, (i + 1) * floats), to * floats);
+    out.joints.set(joints.subarray(i * 4, i * 4 + 4), to * 4);
+    out.weights.set(weights.subarray(i * 4, i * 4 + 4), to * 4);
+  }
+  return out;
+}
+
 /** All meshes of a driver. `fine`: 1 for the close view. */
 export function mouldDriver(fine = 1): Moulded {
   const cells = (n: number): number => Math.max(6, Math.round(n * fine));
@@ -447,7 +469,7 @@ export function mouldDriver(fine = 1): Moulded {
     pull: () => [[HEAD, 1]],
   });
   return {
-    skins: Object.fromEntries(ROLES.map((r) => [r, m[r].build()])) as Record<Role, Skinned>,
+    skins: Object.fromEntries(ROLES.map((r) => [r, used(m[r].build())])) as Record<Role, Skinned>,
     helmet: painted,
     badges: badges.build().mesh,
   };

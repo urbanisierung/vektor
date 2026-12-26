@@ -57,6 +57,8 @@ const name = (car: number): string => {
 const touch = (): boolean => matchMedia("(pointer: coarse)").matches;
 
 export interface Broadcast extends Part, Show {
+  /** Once all parts are made: what the podium needs, so that no memory has to grow in a race. */
+  prepare(): void;
   /** Before all parts, with what the sim did. Answers how much time goes by in the picture. */
   direct(dt: number, cues: number): number;
   /** Seconds that have gone by in the picture. */
@@ -432,7 +434,7 @@ export function createShow(stage: Stage): Broadcast {
         number,
         number,
       ];
-      put(shot);
+      put(shot, lean);
     } else if (what === "flight") {
       view.camera = "tv";
       flight(at);
@@ -443,7 +445,7 @@ export function createShow(stage: Stage): Broadcast {
       podium!.invite(winnersOf([0, 1, 2].map((k) => words[Word.order + k]!)));
       podium!.update(at);
       podiumShot(podium!.stand, at, shot);
-      put(shot);
+      put(shot, lean);
     } else if (what === "flag") {
       view.camera = "tv";
       flagShot();
@@ -493,6 +495,10 @@ export function createShow(stage: Stage): Broadcast {
   };
 
   const show: Broadcast = {
+    prepare() {
+      podium = prepare();
+      podium.invite([0, 1, 2].map((team) => ({ team, seat: 0 })));
+    },
     get busy() {
       return canSkip() || mode === "deck";
     },
@@ -629,7 +635,6 @@ export function createShow(stage: Stage): Broadcast {
     },
 
     update(dt) {
-      if (stage.ground && !podium) podium = prepare();
       if (still) {
         if (pose) placeStill();
         return;

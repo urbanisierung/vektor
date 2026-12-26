@@ -953,7 +953,7 @@ export function createPodium(
     invite(winners) {
       hide();
       if (!moulded) {
-        const made = mouldDriver(fine ? 0.62 : 1);
+        const made = mouldDriver(fine ? 0.5 : 1);
         moulded = made;
         skins = Object.fromEntries(
           ROLES.map((role) => [role, engine.addSkin({ ...made.skins[role], bones: BONES })]),
@@ -980,7 +980,9 @@ export function createPodium(
           const key = `${role} ${look[role]}`;
           let character = person.made.get(key);
           if (!character) {
-            const [like] = person.made.values();
+            // The same shape in another colour costs nothing, another shape shares at least the bones.
+            const twin = [...person.made.keys()].find((it) => it.startsWith(`${role} `));
+            const like = twin ? person.made.get(twin) : person.made.values().next().value;
             character = engine.addCharacter(skins![role], look[role], like);
             character.visible = false;
             person.made.set(key, character);

@@ -68,3 +68,10 @@ test("a driver is moulded whole, and what carries the picture is small enough fo
   }
   for (const mesh of [helmet, badges]) expect(mesh.indices.length / 3).toBeLessThanOrEqual(4096);
 });
+
+test("no mesh brings vertices that nothing uses", () => {
+  for (const { mesh, joints } of Object.values(mouldDriver(0.62).skins)) {
+    expect(new Set(mesh.indices).size).toBe(mesh.vertices.length / 8);
+    expect(joints.length).toBe(mesh.vertices.length / 2);
+  }
+});

@@ -89,6 +89,7 @@ export async function create(
     createCars(all),
     createCrew(all, engine.context.quality.tier === "phone"),
   ];
+  show.prepare();
   if (!still) {
     session.paused = false;
     if (params.has("watch")) show.watch(true);
