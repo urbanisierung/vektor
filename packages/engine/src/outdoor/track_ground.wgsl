@@ -221,7 +221,7 @@ fn asphalt(p: Spot, half_width: f32, racing: f32) -> Stuff {
     // Cracks in old sheets, sealed with a brush.
     let place = noise(p.xz / 23.0 + 70.0) * 0.6 + age * 0.4;
     let vein = abs(noise(p.xz * 0.8 + 13.0) * 0.8 + noise(p.xz * 2.9) * 0.2 - 0.5) / 0.9;
-    tar = max(tar, band(vein, 0.016, p.foot + 0.01) * smoothstep(0.68, 0.74, place) * 0.75 * seen(0.25, p.foot));
+    tar = max(tar, band(vein, 0.016, p.foot + 0.01) * smoothstep(0.73, 0.79, place) * 0.75 * seen(0.25, p.foot));
   }
   var base = vec3f(tone) * mix(vec3f(0.95, 0.985, 1.05), vec3f(1.06, 1.0, 0.92), 0.65 * age + 0.35 * broad);
   // Stones show where the bitumen is worn off.

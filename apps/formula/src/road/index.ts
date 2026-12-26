@@ -14,7 +14,8 @@ import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { createBarriers, SPIELBERG } from "./barriers";
 import { COLUMNS, EDGES, KERB, layCover, layFacts, layPoints, LINE } from "./lay";
-import { PAINTED } from "./spielberg";
+import { createHumps } from "./humps";
+import { HUMPS, PAINTED } from "./spielberg";
 import { GROUND } from "./surfaces";
 
 export function createRoad(stage: Stage): Part {
@@ -47,6 +48,7 @@ export function createRoad(stage: Stage): Part {
     seed: 7,
   });
   createBarriers(stage, SPIELBERG);
+  createHumps(stage, HUMPS);
 
   // TRACK_STATES is a multiple of the sim's pieces: between two of them the water rises evenly.
   const fine = TRACK_STATES / CELLS;
