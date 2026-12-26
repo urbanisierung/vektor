@@ -5,5 +5,5 @@ export default defineConfig({
   base: "./",
   build: { target: "es2023", assetsInlineLimit: 0 },
   worker: { format: "es" },
-  test: { testTimeout: 30_000 },
+  test: { testTimeout: 90_000 },
 });

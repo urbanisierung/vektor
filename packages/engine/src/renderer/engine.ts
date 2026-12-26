@@ -1,4 +1,5 @@
 import {
+  MAX_HEAT,
   type Engine,
   type Environment,
   type Feature,
@@ -148,6 +149,9 @@ export async function createEngine({
     aperture: 0,
     shutter: 0,
     speed: 1,
+    rush: 0,
+    heat: new Float32Array(MAX_HEAT * 4),
+    heats: 0,
     cut: false,
     shade: [0, 0, 0],
     lit: [0, 0, 0],
@@ -183,7 +187,7 @@ export async function createEngine({
     sight,
     () => floodLight.desc,
   );
-  const particles = createParticles(context, stadium);
+  const particles = createParticles(context, stadium, camera);
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
   const panes = createPanes(context, stats);
@@ -278,6 +282,7 @@ export async function createEngine({
     addCrowd: outdoor.addCrowd,
     addFans: outdoor.addFans,
     setTurf: outdoor.setTurf,
+    setTrack: outdoor.setTrack,
     addFigures: outdoor.addFigures,
     addOverlay: overlay.add,
     overlayField: overlay.field,

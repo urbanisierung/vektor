@@ -27,6 +27,7 @@ struct Sim {
   high_water: u32,
   rain_count: u32,
   pad: u32,
+  flight: vec4f, // metres that the camera flies while the shutter is open
 }
 // Rain: falling drops from the front of the array, splashes from its back.
 struct Drop {

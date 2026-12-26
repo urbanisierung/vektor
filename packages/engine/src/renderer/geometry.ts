@@ -68,6 +68,8 @@ const FIRST_SLACK = 1 << 16;
 
 /** Phones: matrices are counted closely, half a megabyte at a time. */
 const FEW_MATRICES = 1 << 12;
+/** And what comes after the first fit, two megabytes at a time. */
+const FEW_WORDS = 1 << 19;
 
 /** Append-only allocator over a capacity that doubles, later in steps of `most`. */
 export function createArena(capacity: number, most = MOST_GROWTH) {
@@ -323,7 +325,7 @@ export function createGeometry(device: GPUDevice, packed = false) {
     return made;
   };
 
-  const words = createArena(1 << 16); // vertices, indices and cluster records
+  const words = createArena(1 << 16, packed ? FEW_WORDS : undefined); // vertices, indices and cluster records
   const matrices = createArena(64, packed ? FEW_MATRICES : undefined);
   const materialSlots = createArena(16);
   words.alloc(HEADER_WORDS);

@@ -4,17 +4,23 @@
 pub mod clock;
 pub mod command;
 pub mod draw;
+pub mod pit;
+mod rules;
+pub mod sky;
 pub mod track;
+pub mod tyres;
 
 use clock::Clock;
-use command::{Command, help};
+use command::{Command, help, prop};
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, DT, Game, Input, MAX_SEATS, Reader, Turn, Who, Writer};
 use racing::car::{Control, Help};
 use racing::driver::{Mind, Rival, Skill, drive};
 use racing::laps::{Progress, drafts};
 use racing::{Car, FORMULA, Surface, Weather, contact};
+use sky::{Plan, Sky};
 use track::{FACTS, Track};
+use tyres::Compound;
 
 pub const CARS: usize = 20;
 
@@ -38,6 +44,28 @@ pub mod cue {
     pub const FINISH: u32 = 6;
     pub const SHIFT: u32 = 7;
     pub const CUT: u32 = 8;
+    /// A piece of a front wing comes off.
+    pub const BREAK: u32 = 9;
+    /// The race is over for this car.
+    pub const OUT: u32 = 10;
+    pub const WARNING: u32 = 11;
+    pub const PENALTY: u32 = 12;
+    /// Into the pit lane, onto the box, off it again.
+    pub const PIT: u32 = 13;
+    pub const BOX: u32 = 14;
+    pub const SERVED: u32 = 15;
+    /// Of a marshal post.
+    pub const YELLOW: u32 = 16;
+    pub const GREEN: u32 = 17;
+    pub const BLUE: u32 = 18;
+    /// Within a second of the car ahead: more electric power on this lap.
+    pub const BOOST: u32 = 19;
+    /// The player wins or loses a place.
+    pub const PLACE: u32 = 20;
+    /// Nobody was faster on a lap of this race.
+    pub const FASTEST: u32 = 21;
+    /// It begins to rain.
+    pub const RAIN: u32 = 22;
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,6 +79,32 @@ pub enum Phase {
     Finished = 2,
     /// Alone on the road, no end.
     Trial = 3,
+    /// Alone on the road for one lap that counts; the times of the others are known at its end.
+    Qualify = 4,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Session {
+    #[default]
+    Race = 0,
+    Qualify = 1,
+    Trial = 2,
+}
+
+/// Where a car is on its way through the pits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Pit {
+    #[default]
+    None = 0,
+    /// Comes in at the end of this lap.
+    Called = 1,
+    /// In the lane, on the way to its box.
+    In = 2,
+    Standing = 3,
+    /// Back onto the road.
+    Out = 4,
 }
 
 /// Ticks from the start to the first light, and between two.
@@ -66,10 +120,43 @@ pub struct Racer {
     pub skill: Skill,
     /// 0 new .. 1 done.
     pub wear: f32,
+    pub compound: Compound,
+    /// The set for the next stop.
+    pub next: Compound,
+    /// Laps on this set.
+    pub age: u8,
+    /// Degrees of the tyres and of the brake discs, front and rear.
+    pub heat: [f32; 4],
+    pub discs: [f32; 2],
+    pub pit: Pit,
+    pub stops: u8,
+    /// Seconds that it stands or stood at its box.
+    pub stood: f32,
+    /// Seconds to add at the finish or to wait at the next stop, and warnings for cutting.
+    pub penalty: f32,
+    pub warnings: u8,
+    /// Blows so far; 1 ends the race.
+    pub harm: f32,
+    /// Ticks since it last touched something, and beyond the edge of the road without a break.
+    pub calm: u16,
+    pub beyond: u16,
+    /// Ticks of a mistake that are left, and that it stands after its end.
+    pub slip: u8,
+    pub stands: u16,
+    /// Its race is over; `gone`: not on the road at all.
+    pub out: bool,
+    pub gone: bool,
+    /// J of extra energy left on this lap.
+    pub boost: f32,
+    /// Has to let a faster car by.
+    pub blue: bool,
+    /// Throttle and brake of the last tick.
+    pub pedals: [f32; 2],
     /// Place in the race, 0 is first; after the finish it stays.
     pub place: u8,
-    /// Has run all its laps.
+    /// Has run all its laps, and how many these were.
     pub done: bool,
+    pub run: i16,
     /// All wheels are beyond the edge.
     pub wide: bool,
 }
@@ -98,14 +185,40 @@ impl Racer {
             trust: 1.0,
             steer: 0.0,
             stuck: 0,
+            side: 0,
+            firm: 0,
+            guard: 0,
+            yields: false,
+            calm: false,
         },
         skill: Skill {
             pace: 0.97,
             nerve: 0.5,
         },
         wear: 0.0,
+        compound: Compound::Medium,
+        next: Compound::Medium,
+        age: 0,
+        heat: [80.0; 4],
+        discs: [250.0; 2],
+        pit: Pit::None,
+        stops: 0,
+        stood: 0.0,
+        penalty: 0.0,
+        warnings: 0,
+        harm: 0.0,
+        calm: 999,
+        beyond: 0,
+        slip: 0,
+        stands: 0,
+        out: false,
+        gone: false,
+        boost: 0.0,
+        blue: false,
+        pedals: [0.0; 2],
         place: 0,
         done: false,
+        run: 0,
         wide: false,
     };
 }
@@ -128,15 +241,52 @@ pub struct World {
     pub own: u8,
     pub help: u8,
     pub autopilot: bool,
-    pub wet: f32,
+    pub session: Session,
+    pub plan: Plan,
+    pub sky: Sky,
+    /// The lights wait.
+    pub hold_on: bool,
+    /// The player's front wing, -1 little .. 1 much.
+    pub wing: f32,
+    /// Marshal posts, a bit each: yellow, twice yellow, green.
+    pub yellow: u16,
+    pub double: u16,
+    pub green: u16,
+    /// Yellow flags that a picture wants.
+    pub shown: u16,
+    /// Quarters of a second that each post still shows green.
+    pub clear: [u8; draw::POSTS],
+    /// Seconds of a usual lap, and what it wears off a medium set.
+    pub lap_time: f32,
+    pub wear_of_lap: f32,
+    /// Best of the session: lap, sectors, and whose lap it is.
+    pub fastest: f32,
+    pub fastest_sectors: [f32; 3],
+    pub fastest_car: u8,
+    /// Strength of every driver: added to the pace, and the nerve. The player's is not used.
+    pub drivers: [Skill; CARS],
     pub racers: [Racer; CARS],
     /// Cars by place.
     pub order: [u8; CARS],
+    /// Cars as the last qualifying ended.
+    pub qualified: [u8; CARS],
     /// What the player's hands did last tick, for the wheel in the cockpit and the display.
     pub hands: Control,
     /// The buttons of the last tick: gears change once per press.
     pub held: u16,
 }
+
+const NUMBERS: [u8; CARS] = {
+    let mut all = [0; CARS];
+    let mut i = 0;
+    while i < CARS {
+        all[i] = i as u8;
+        i += 1;
+    }
+    all
+};
+/// A place on the grid that says: as qualified.
+pub const QUALIFIED: u8 = 255;
 
 /// The same numbers from the same seed.
 fn dice(seed: u32, salt: u32) -> f32 {
@@ -150,29 +300,34 @@ impl World {
     /// Everybody on the grid.
     fn grid(&mut self, track: &Track, place: u8, level: f32) {
         let count = usize::from(self.count);
-        let place = usize::from(place).min(count - 1);
         self.own = 0;
-        for slot in 0..count {
-            // Car 0 is the player's; the others fill the places from the front.
-            let i = match slot.cmp(&place) {
-                core::cmp::Ordering::Less => slot + 1,
-                core::cmp::Ordering::Equal => 0,
-                core::cmp::Ordering::Greater => slot,
-            };
+        // Car 0 is the player's; the others fill the places from the front.
+        let mut order = NUMBERS;
+        if place == QUALIFIED {
+            // Fewer cars than then: the others move up.
+            order = self.qualified;
+            order.sort_by_key(|i| usize::from(*i) >= count);
+        } else {
+            order[..=usize::from(place).min(count - 1)].rotate_left(1);
+        }
+        self.begin(track, Session::Race);
+        for (slot, i) in order.into_iter().enumerate().take(count) {
+            let i = usize::from(i);
             let (first, side) = track.facts.pole;
             let side = if slot % 2 == 0 { side } else { -side };
             let s = track.road.length() - first - 8.0 * slot as f32;
             let car = Car::place(&FORMULA, &track.road, s, side * 2.9);
-            // The front of the grid is the faster one, more or less.
-            let luck = dice(self.seed, i as u32) - 0.5;
-            let pace = 0.90 + 0.085 * level - 0.0011 * slot as f32 + 0.006 * luck;
+            let compound = if i == 0 {
+                self.racers[0].next
+            } else {
+                self.first_set(track, i)
+            };
             self.racers[i] = Racer {
                 car,
                 progress: Progress::begin(&car, &track.road, 0.0),
-                skill: Skill {
-                    pace,
-                    nerve: (0.35 + 0.4 * level + 0.3 * luck).clamp(0.0, 1.0),
-                },
+                skill: self.skill(i, level),
+                compound,
+                next: compound,
                 place: slot as u8,
                 ..Racer::EMPTY
             };
@@ -183,9 +338,92 @@ impl World {
         self.hold = 40 + (dice(self.seed, 99) * 110.0) as u32;
     }
 
+    /// How the computer drives car `i`, at a level 0..1.
+    fn skill(&self, i: usize, level: f32) -> Skill {
+        let luck = dice(self.seed, i as u32) - 0.5;
+        let own = self.drivers[i];
+        // From somebody on their first day (a lap of about 88 s, as `drive.mjs beginner`) to somebody who leaves nothing on the road: 1.12 is the most that the car can do.
+        let best = racing::maths::table(
+            &[
+                (0.0, 0.62),
+                (0.25, 0.74),
+                (0.5, 0.88),
+                (0.75, 1.0),
+                (1.0, 1.08),
+            ],
+            level,
+        );
+        Skill {
+            pace: best + own.pace + 0.012 * luck,
+            nerve: (own.nerve + 0.4 * level - 0.1 + 0.2 * luck).clamp(0.0, 1.0),
+        }
+    }
+
+    /// Everything that is new in a new session.
+    fn begin(&mut self, track: &Track, session: Session) {
+        self.session = session;
+        let laps = if session == Session::Race {
+            f32::from(self.laps)
+        } else {
+            2.0
+        };
+        if self.sky.plan != Plan::Still {
+            // The shower is for the race: a single lap on the wrong tyres could not be saved by a stop.
+            let plan = match self.plan {
+                Plan::Shower if session == Session::Qualify => Plan::Dry,
+                plan => plan,
+            };
+            self.sky = Sky::new(plan, self.seed, laps * track.line.lap_time() * 1.08);
+        }
+        self.lap_time = track.line.lap_time() * 1.08;
+        // A medium set is good for a bit more than half of a race, or for ten laps.
+        self.wear_of_lap = 0.75 / (0.55 * f32::from(self.laps)).max(10.0);
+        (self.yellow, self.double, self.green) = (0, 0, 0);
+        self.clear = [0; draw::POSTS];
+        (self.fastest, self.fastest_sectors) = (0.0, [0.0; 3]);
+    }
+
+    /// One lap that counts. The others drive theirs on paper.
+    fn qualify(&mut self, track: &Track, level: f32) {
+        self.trial(track);
+        self.begin(track, Session::Qualify);
+        self.phase = Phase::Qualify;
+        let friction = self.friction();
+        for i in 1..usize::from(self.count) {
+            let skill = self.skill(i, level);
+            let luck = 0.004 * dice(self.seed, 400 + i as u32);
+            // What such a driver's best lap in a race is (`examples/races.rs`).
+            let share = racing::maths::table(
+                &[
+                    (0.62, 1.455),
+                    (0.74, 1.247),
+                    (0.88, 1.137),
+                    (1.0, 1.086),
+                    (1.1, 1.068),
+                ],
+                skill.pace,
+            );
+            let best = track.line.lap_time() * (share + luck)
+                / racing::maths::sqrt(racing::maths::sqrt(friction));
+            self.racers[i] = Racer {
+                gone: true,
+                clock: Clock {
+                    last: best,
+                    best,
+                    ..Clock::default()
+                },
+                next: self.racers[i].next,
+                ..Racer::EMPTY
+            };
+            self.racers[i].car.pos.y = -1000.0;
+        }
+        self.places(track);
+    }
+
     /// Alone, rolling towards the start line.
     fn trial(&mut self, track: &Track) {
-        (self.count, self.own, self.phase) = (1, 0, Phase::Trial);
+        (self.own, self.phase) = (0, Phase::Trial);
+        self.begin(track, Session::Trial);
         (self.since, self.time) = (0, 0.0);
         let mut car = Car::place(&FORMULA, &track.road, track.road.length() - 160.0, 0.0);
         car.vel = car.forward() * 55.0;
@@ -193,12 +431,16 @@ impl World {
         for w in &mut car.wheels {
             w.spin = 55.0 / FORMULA.wheel_radius;
         }
+        let next = self.racers[0].next;
         self.racers[0] = Racer {
             car,
+            compound: next,
+            next,
             progress: Progress::begin(&car, &track.road, 0.0),
             ..Racer::EMPTY
         };
-        self.order[0] = 0;
+        // Everybody once, also after a race with its own order.
+        self.order = NUMBERS;
     }
 
     pub fn command(&mut self, tracks: &[Track], command: Command) {
@@ -208,7 +450,9 @@ impl World {
                 self.help = bits;
                 self.racers[0].car.manual = bits & help::GEARS == 0;
             }
-            Command::Wet(wet) => self.wet = wet,
+            Command::Wet(wet) => {
+                self.sky = Sky::still(wet);
+            }
             Command::Race {
                 laps,
                 place,
@@ -219,9 +463,75 @@ impl World {
                 self.count = 1 + rivals.min(CARS as u8 - 1);
                 self.grid(track, place, level);
             }
-            Command::Trial => self.trial(track),
+            Command::Trial => {
+                self.count = 1;
+                self.trial(track);
+            }
+            Command::Qualify { rivals, level } => {
+                self.count = 1 + rivals.min(CARS as u8 - 1);
+                self.qualify(track, level);
+            }
+            Command::Sky(plan) => {
+                self.plan = plan;
+                self.sky = Sky::DRY;
+            }
+            Command::Setup { compound, wing } => {
+                self.racers[usize::from(self.own)].next = compound;
+                self.wing = wing;
+            }
+            Command::Box(compound) => {
+                let me = &mut self.racers[usize::from(self.own)];
+                me.pit = match (me.pit, compound) {
+                    (Pit::None | Pit::Called, Some(_)) => Pit::Called,
+                    (Pit::Called, None) => Pit::None,
+                    (now, _) => now,
+                };
+                me.next = compound.unwrap_or(me.next);
+            }
+            Command::Driver { car, pace, nerve } => {
+                if let Some(d) = self.drivers.get_mut(usize::from(car)) {
+                    *d = Skill {
+                        pace: 0.035 * pace,
+                        nerve: 0.5 + 0.25 * nerve,
+                    };
+                }
+            }
+            Command::Hold(on) => self.hold_on = on,
+            Command::Settle => self.settle(track),
+            Command::Prop { kind, value } => self.prop(kind, value),
             Command::Autopilot(on) => self.autopilot = on,
             Command::Recover => self.recover(track, usize::from(self.own)),
+        }
+    }
+
+    /// The player is in and does not want to wait: the others finish at the pace they had.
+    fn settle(&mut self, track: &Track) {
+        if self.phase != Phase::Finished {
+            return;
+        }
+        let whole = f32::from(self.laps) * track.road.length();
+        for r in &mut self.racers[..usize::from(self.count)] {
+            if r.done || r.out || r.gone {
+                continue;
+            }
+            let run = r.progress.distance(&track.road, 0.0).max(100.0);
+            r.clock.finish = self.time * (whole / run).max(1.0);
+            (r.done, r.run) = (true, i16::from(self.laps));
+        }
+        self.places(track);
+    }
+
+    /// Something to look at, for pictures and tests.
+    fn prop(&mut self, kind: u8, value: f32) {
+        let own = usize::from(self.own);
+        match kind {
+            prop::WEAR => self.racers.iter_mut().for_each(|r| r.wear = value),
+            prop::WING => self.racers[own].car.aero = value,
+            prop::YELLOW => self.shown ^= 1 << (value as u16).min(15),
+            prop::PENALTY => self.racers[own].penalty = value,
+            prop::BLUE => self.racers[own].blue = value > 0.0,
+            prop::OUT => self.racers[(value as usize).min(CARS - 1)].out = true,
+            _ => {}
         }
     }
 
@@ -244,24 +554,26 @@ impl World {
 
     fn weather(&self, track: &Track) -> Weather {
         Weather {
-            wet: self.wet,
+            wet: self.sky.mean(),
             thin: track.facts.air,
         }
     }
     /// Of the tyres on this road now, as a share of dry ones.
     fn friction(&self) -> f32 {
-        Surface::Asphalt.feel(self.wet).0
+        Surface::Asphalt.feel(self.sky.mean()).0
     }
 
     /// What the computer would do in car `i`.
     fn mind(&mut self, track: &Track, i: usize, blind: bool) -> Control {
         let me = self.racers[i];
-        let friction = self.friction() * grip(me.wear);
+        // What the tyres hold here, wear, heat and water included.
+        let hold = me.car.wheels.iter().map(|w| w.grip).sum::<f32>() / 4.0;
+        let friction = self.friction() * hold;
         let others = if blind { 0 } else { usize::from(self.count) };
         let rivals = self.racers[..others]
             .iter()
             .enumerate()
-            .filter(|(j, _)| *j != i)
+            .filter(|(j, o)| *j != i && !o.gone)
             .map(|(_, o)| Rival {
                 ahead: track.road.gap(me.car.s, o.car.s),
                 d: o.car.d,
@@ -270,12 +582,25 @@ impl World {
         // After the finish everybody rolls out.
         let limit = if me.done { 45.0 } else { f32::MAX };
         let mut mind = me.mind;
+        let post = 1 << track.post(me.car.s);
+        mind.calm = (self.yellow | self.double) & post != 0;
+        mind.yields = me.blue || me.done;
+        let mut skill = me.skill;
+        if me.slip > 0 {
+            skill.pace *= 1.09;
+        } else if mind.calm {
+            skill.pace *= if self.double & post != 0 { 0.85 } else { 0.94 };
+        } else if me.blue {
+            skill.pace *= 0.95;
+        }
+        let mut car = me.car;
+        car.store = (car.store + me.boost).min(FORMULA.store);
         let c = drive(
-            &me.car,
+            &car,
             &FORMULA,
             &track.road,
             &track.line,
-            &me.skill,
+            &skill,
             &mut mind,
             rivals,
             friction,
@@ -288,6 +613,12 @@ impl World {
     /// The player's hands, and what the car does for them.
     fn hands(&mut self, track: &Track, input: Input) -> Control {
         let i = usize::from(self.own);
+        if self.racers[i].out {
+            return self.park(track, i);
+        }
+        if self.in_pits(i) {
+            return self.pit_drive(track, i);
+        }
         if self.autopilot || self.racers[i].done {
             return self.mind(track, i, false);
         }
@@ -346,82 +677,6 @@ impl World {
         c
     }
 
-    fn rules(&mut self, track: &Track, tick_start: f32) {
-        let road = &track.road;
-        for i in 0..usize::from(self.count) {
-            let racer = &mut self.racers[i];
-            let car = &mut racer.car;
-            // A hard blow breaks something in front.
-            if car.hit > 7.0 {
-                car.aero = (car.aero - 0.03 * (car.hit - 7.0)).max(0.6);
-            }
-            // A set lasts about 25 laps; sliding costs more.
-            let slip = car
-                .wheels
-                .iter()
-                .map(|w| (w.slip - 0.5).max(0.0))
-                .sum::<f32>();
-            racer.wear =
-                (racer.wear + car.vel.length() * DT * (0.8 + 0.9 * slip) * 7.5e-6).min(1.0);
-            let hold = grip(racer.wear);
-            car.wheels.iter_mut().for_each(|w| w.grip = hold);
-
-            let (left, right) = road.edges(usize::from(car.seg), 0.5);
-            racer.wide = car.d < -left.width - 1.2 || car.d > right.width + 1.2;
-            racer.clock.cut |= racer.wide;
-            if self.phase == Phase::Lights {
-                continue;
-            }
-            racer.clock.lap += DT;
-            let before = racer.progress.s;
-            let crossed = racer.progress.step(car, road, 0.0);
-            if let Some(x) = crossed.filter(|x| x.lap) {
-                let rest = (1.0 - x.share) * DT;
-                racer.clock.line(rest, racer.progress.lap > 1);
-                let over = racer.progress.lap > i16::from(self.laps);
-                if self.phase != Phase::Trial && over && !racer.done {
-                    racer.done = true;
-                    racer.clock.finish = tick_start + x.share * DT;
-                }
-            }
-            for (k, at) in track.facts.sectors.iter().enumerate() {
-                if before < *at && car.s >= *at && car.s - before < 20.0 {
-                    if k == 0 {
-                        racer.clock.fresh();
-                    }
-                    racer.clock.split(k as u8 + 1);
-                }
-            }
-        }
-        self.places(track);
-    }
-
-    fn places(&mut self, track: &Track) {
-        let count = usize::from(self.count);
-        // Nearly sorted already: insertion, no allocation.
-        let ahead = |a: &Racer, b: &Racer| match (a.done, b.done) {
-            (true, true) => a.clock.finish < b.clock.finish,
-            (true, false) => true,
-            (false, true) => false,
-            _ => a.progress.distance(&track.road, 0.0) > b.progress.distance(&track.road, 0.0),
-        };
-        for i in 1..count {
-            let mut j = i;
-            while j > 0
-                && ahead(
-                    &self.racers[usize::from(self.order[j])],
-                    &self.racers[usize::from(self.order[j - 1])],
-                )
-            {
-                self.order.swap(j, j - 1);
-                j -= 1;
-            }
-        }
-        for (place, i) in self.order[..count].iter().enumerate() {
-            self.racers[usize::from(*i)].place = place as u8;
-        }
-    }
-
     /// Lights that are on, 0..=5; 0 again once they are out.
     pub fn lights(&self) -> u32 {
         if self.phase != Phase::Lights || self.since < FIRST_LIGHT {
@@ -430,11 +685,6 @@ impl World {
             (1 + (self.since - FIRST_LIGHT) / LIGHT).min(5)
         }
     }
-}
-
-/// Of a tyre: strong at first, then slowly less, then suddenly.
-pub fn grip(wear: f32) -> f32 {
-    1.0 - 0.055 * wear - 0.16 * racing::maths::smooth(0.7, 1.0, wear)
 }
 
 impl Game for World {
@@ -463,9 +713,28 @@ impl Game for World {
             own: 0,
             help: help::USUAL,
             autopilot: false,
-            wet: 0.0,
+            session: Session::Race,
+            plan: Plan::Dry,
+            sky: Sky::DRY,
+            hold_on: false,
+            wing: 0.0,
+            yellow: 0,
+            double: 0,
+            green: 0,
+            shown: 0,
+            clear: [0; draw::POSTS],
+            lap_time: 70.0,
+            wear_of_lap: 0.08,
+            fastest: 0.0,
+            fastest_sectors: [0.0; 3],
+            fastest_car: 0,
+            drivers: core::array::from_fn(|i| Skill {
+                pace: 0.07 * (0.5 - (i.max(1) - 1) as f32 / 18.0),
+                nerve: 0.35 + 0.3 * (i * 7 % CARS) as f32 / CARS as f32,
+            }),
             racers: [Racer::EMPTY; CARS],
-            order: core::array::from_fn(|i| i as u8),
+            order: NUMBERS,
+            qualified: NUMBERS,
             hands: Control::default(),
             held: 0,
         }
@@ -482,7 +751,7 @@ impl Game for World {
     fn step(&mut self, tracks: &Vec<Track>, turn: &Turn<'_, Self>) {
         let track = &tracks[usize::from(self.track)];
         self.tick = turn.tick;
-        self.since += 1;
+        self.since += u32::from(!(self.hold_on && self.phase == Phase::Lights));
         let input = turn.inputs[0];
         let count = usize::from(self.count);
         if self.phase == Phase::Lights && self.since >= FIRST_LIGHT + 4 * LIGHT + self.hold {
@@ -494,8 +763,15 @@ impl Game for World {
         }
         let mut controls = [Control::default(); CARS];
         for (i, c) in controls.iter_mut().enumerate().take(count) {
+            if self.racers[i].gone {
+                continue;
+            }
             *c = if i == usize::from(self.own) {
                 self.hands(track, input)
+            } else if self.racers[i].out {
+                self.park(track, i)
+            } else if self.in_pits(i) {
+                self.pit_drive(track, i)
             } else {
                 self.mind(track, i, false)
             };
@@ -503,7 +779,12 @@ impl Game for World {
                 // Held on the clutch: the engine howls, the car stands.
                 c.brake = 1.0;
                 (c.push, c.reverse, c.steer) = (false, false, 0.0);
-                self.racers[i].mind = Racer::EMPTY.mind;
+                let mut mind = Racer::EMPTY.mind;
+                let car = &self.racers[i].car;
+                let (seg, t) = track.road.seek(car.s);
+                // Off in its own lane.
+                mind.beside = car.d - track.line.at(seg, t).0;
+                self.racers[i].mind = mind;
             } else if self.phase == Phase::Race
                 && i != usize::from(self.own)
                 && self.since < 8 + (dice(self.seed, 200 + i as u32) * 16.0) as u32
@@ -514,30 +795,61 @@ impl Game for World {
         }
         self.held = input.buttons;
         self.hands = controls[usize::from(self.own)];
+        for (r, c) in self.racers.iter_mut().zip(&controls) {
+            r.pedals = [c.throttle, c.brake];
+        }
 
-        let mut cars: [Car; CARS] = core::array::from_fn(|i| self.racers[i].car);
+        // Only the cars that are on the road, one after the other.
+        let mut who = [0; CARS];
+        let mut active = 0;
+        for i in 0..count {
+            if !self.racers[i].gone && !self.in_pits(i) {
+                who[active] = i;
+                active += 1;
+            }
+        }
+        // Those in the pits after them: they keep their distance by themselves and touch nobody.
+        let racing = active;
+        for i in 0..count {
+            if !self.racers[i].gone && self.in_pits(i) {
+                who[active] = i;
+                active += 1;
+            }
+        }
+        let who = &who[..active];
+        let mut cars = [Car::DEFAULT; CARS];
+        let mut feet = [Control::default(); CARS];
+        for (k, i) in who.iter().enumerate() {
+            (cars[k], feet[k]) = (self.racers[*i].car, controls[*i]);
+        }
         let standing = cars.map(|c| (c.pos, c.rot));
-        drafts(&mut cars[..count]);
-        contact::step(
-            &mut cars[..count],
-            &mut controls[..count],
-            |_| &FORMULA,
-            &track.road,
-            &self.weather(track),
-            &[],
-        );
-        for (i, car) in cars.into_iter().enumerate().take(count) {
-            self.racers[i].car = car;
+        drafts(&mut cars[..active]);
+        let weather = self.weather(track);
+        let mut go = |from: usize, to: usize| {
+            contact::step(
+                &mut cars[from..to],
+                &mut feet[from..to],
+                |_| &FORMULA,
+                &track.road,
+                &weather,
+                &track.pit_wall,
+            );
+        };
+        go(0, racing);
+        (racing..active).for_each(|k| go(k, k + 1));
+        for (k, i) in who.iter().enumerate() {
+            let own = &mut self.racers[*i].car;
+            *own = cars[k];
             if self.phase == Phase::Lights {
-                let own = &mut self.racers[i].car;
-                (own.pos.x, own.pos.z) = (standing[i].0.x, standing[i].0.z);
-                own.rot = standing[i].1;
+                (own.pos.x, own.pos.z) = (standing[k].0.x, standing[k].0.z);
+                own.rot = standing[k].1;
                 (own.vel.x, own.vel.z, own.spin) = (0.0, 0.0, Vec3::ZERO);
                 own.wheels.iter_mut().for_each(|w| w.spin = 0.0);
             }
         }
         self.rules(track, start);
-        if self.phase == Phase::Race && self.racers[usize::from(self.own)].done {
+        let me = &self.racers[usize::from(self.own)];
+        if matches!(self.phase, Phase::Race | Phase::Qualify) && (me.done || me.out) {
             (self.phase, self.since) = (Phase::Finished, 0);
         }
     }
@@ -581,7 +893,11 @@ impl Game for World {
             out.push(Cue {
                 kind,
                 seat: seat as u32,
-                pos: car.pos,
+                pos: if matches!(kind, cue::HIT | cue::BREAK) {
+                    car.hit_at
+                } else {
+                    car.pos
+                },
                 dir: car.vel,
                 strength,
             });
@@ -592,7 +908,7 @@ impl Game for World {
         }
         match (old.phase, new.phase) {
             (Phase::Lights, Phase::Race) => push(cue::GO, own, 0.0),
-            (Phase::Race, Phase::Finished) => {
+            (Phase::Race | Phase::Qualify, Phase::Finished) => {
                 push(cue::FINISH, own, f32::from(new.racers[own].place) + 1.0);
             }
             _ => {}
@@ -610,10 +926,54 @@ impl Game for World {
         if a.car.gear != b.car.gear {
             push(cue::SHIFT, own, f32::from(b.car.gear));
         }
+        if b.warnings > a.warnings {
+            push(cue::WARNING, own, f32::from(b.warnings));
+        }
+        if b.penalty > a.penalty {
+            push(cue::PENALTY, own, b.penalty - a.penalty);
+        }
+        if b.blue && !a.blue {
+            push(cue::BLUE, own, 0.0);
+        }
+        if b.boost > 0.0 && a.boost == 0.0 {
+            push(cue::BOOST, own, 0.0);
+        }
+        if a.place != b.place && new.phase == Phase::Race {
+            push(cue::PLACE, own, f32::from(b.place));
+        }
+        if new.fastest < old.fastest || new.fastest > 0.0 && old.fastest == 0.0 {
+            push(cue::FASTEST, usize::from(new.fastest_car), new.fastest);
+        }
+        if new.sky.rain(new.time) > 0.05 && old.sky.rain(old.time) <= 0.05 {
+            push(cue::RAIN, own, 0.0);
+        }
+        for post in 0..draw::POSTS {
+            let on = |flags: u16| flags >> post & 1 != 0;
+            if on(new.yellow | new.double) && !on(old.yellow | old.double) {
+                push(cue::YELLOW, own, post as f32);
+            }
+            if on(new.green) && !on(old.green) {
+                push(cue::GREEN, own, post as f32);
+            }
+        }
         for i in 0..usize::from(new.count) {
-            let hit = new.racers[i].car.hit;
-            if hit > 1.0 && old.racers[i].car.hit < 0.5 * hit {
-                push(cue::HIT, i, hit);
+            let (a, b) = (&old.racers[i], &new.racers[i]);
+            if b.car.hit > 1.0 && a.car.hit < 0.5 * b.car.hit {
+                push(cue::HIT, i, b.car.hit);
+            }
+            if b.car.aero < 0.86 && a.car.aero >= 0.86 {
+                push(cue::BREAK, i, 0.0);
+            }
+            if b.out && !a.out {
+                push(cue::OUT, i, 0.0);
+            }
+            if a.pit != b.pit {
+                match b.pit {
+                    Pit::In => push(cue::PIT, i, 0.0),
+                    Pit::Standing => push(cue::BOX, i, 0.0),
+                    Pit::Out => push(cue::SERVED, i, b.stood),
+                    _ => {}
+                }
             }
         }
     }
@@ -622,140 +982,6 @@ impl Game for World {
 const _: () = assert!(World::SEATS <= MAX_SEATS);
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn run(world: &mut World, tracks: &Vec<Track>, ticks: u32, input: Input) {
-        for _ in 0..ticks {
-            let mut inputs = [Input::default(); MAX_SEATS];
-            inputs[0] = input;
-            world.step(tracks, &Turn::new(world.tick + 1, &inputs));
-        }
-    }
-    fn race(tracks: &[Track], laps: u8, place: u8, rivals: u8) -> World {
-        let mut world = World::new(5, 0);
-        let level = 0.8;
-        world.command(
-            tracks,
-            Command::Race {
-                laps,
-                place,
-                rivals,
-                level,
-            },
-        );
-        world
-    }
-
-    #[test]
-    fn nobody_moves_before_the_lights_are_out() {
-        let tracks = World::level();
-        let mut world = race(&tracks, 1, 4, 19);
-        let before = world.racers.map(|r| r.car.pos);
-        let full = Input {
-            y: 127,
-            ..Input::default()
-        };
-        let mut seen = 0;
-        while world.phase == Phase::Lights {
-            seen = seen.max(world.lights());
-            for (r, p) in world.racers.iter().zip(before) {
-                assert!(r.car.pos.distance(p) < 0.1);
-            }
-            run(&mut world, &tracks, 1, full);
-        }
-        assert_eq!(seen, 5);
-        run(&mut world, &tracks, 240, full);
-        assert!(world.racers[0].car.speed() > 35.0);
-    }
-
-    #[test]
-    fn a_race_is_run_to_its_end_and_the_places_are_those_of_the_times() {
-        let tracks = World::level();
-        let mut world = race(&tracks, 2, 19, 19);
-        world.autopilot = true;
-        run(&mut world, &tracks, 60 * 200, Input::default());
-        assert_eq!(world.phase, Phase::Finished);
-        let done = world.racers.iter().filter(|r| r.done).count();
-        assert_eq!(done, CARS);
-        for pair in world.order.windows(2) {
-            let [a, b] = [pair[0], pair[1]].map(|i| world.racers[usize::from(i)].clock.finish);
-            assert!(a <= b && a > 130.0, "{a} {b}");
-        }
-        let best = world
-            .racers
-            .iter()
-            .map(|r| r.clock.best)
-            .fold(f32::MAX, |a, b| if b > 0.0 { a.min(b) } else { a });
-        assert!((66.0..80.0).contains(&best), "{best}");
-        for r in &world.racers {
-            let sum: f32 = r.clock.best_sectors.iter().sum();
-            assert!(r.clock.best == 0.0 || sum <= r.clock.best + 0.01);
-        }
-    }
-
-    #[test]
-    fn a_trial_times_whole_laps_only() {
-        let tracks = World::level();
-        let mut world = World::new(1, 0);
-        world.command(&tracks, Command::Trial);
-        world.autopilot = true;
-        run(&mut world, &tracks, 60 * 10, Input::default());
-        assert_eq!(world.racers[0].clock.last, 0.0);
-        run(&mut world, &tracks, 60 * 90, Input::default());
-        let clock = world.racers[0].clock;
-        assert!((66.0..80.0).contains(&clock.last), "{clock:?}");
-        assert_eq!(clock.last, clock.best);
-    }
-
-    #[test]
-    fn help_drives_a_beginner_round() {
-        // Full throttle and no steering: brakes and steering help do the rest.
-        let tracks = World::level();
-        let mut world = World::new(1, 0);
-        world.command(&tracks, Command::Trial);
-        world.command(&tracks, Command::Help(255));
-        let full = Input {
-            y: 127,
-            ..Input::default()
-        };
-        run(&mut world, &tracks, 60 * 100, full);
-        let clock = world.racers[0].clock;
-        assert!(
-            (66.0..90.0).contains(&clock.last) && !clock.cut,
-            "{clock:?}"
-        );
-    }
-
-    #[test]
-    fn the_same_inputs_give_the_same_race() {
-        let tracks = World::level();
-        let play = || {
-            let mut world = race(&tracks, 3, 9, 19);
-            for tick in 0..60 * 40 {
-                let input = World::drive(&world, &tracks, &mut (), 0, 1);
-                run(&mut world, &tracks, 1, input);
-                assert_eq!(world.tick, tick + 1);
-            }
-            world
-        };
-        assert_eq!(play(), play());
-        assert!(size_of::<World>() < 12_000, "{}", size_of::<World>());
-    }
-
-    #[test]
-    fn who_is_stuck_gets_back_onto_the_road() {
-        let tracks = World::level();
-        let mut world = World::new(1, 0);
-        world.command(&tracks, Command::Trial);
-        let into_the_wall = Input {
-            x: 127,
-            y: 127,
-            ..Input::default()
-        };
-        run(&mut world, &tracks, 600, into_the_wall);
-        world.command(&tracks, Command::Recover);
-        let car = world.racers[0].car;
-        assert!(car.d.abs() < 5.0 && car.speed() == 0.0 && car.up().y > 0.9);
-    }
-}
+mod tests;
+#[cfg(test)]
+mod weekend;

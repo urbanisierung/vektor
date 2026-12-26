@@ -1,7 +1,7 @@
 /** CPU side of the particles and skid marks: plain arrays and counters, no GPU. */
 
 export const MAX_EMISSIONS = 256;
-/** Per emission: position, first; velocity, count; kind, padding. */
+/** Per emission: position, first; velocity, count; kind, and three free ones. */
 export const EMISSION_FLOATS = 12;
 export const MAX_SPAWN = 4096;
 /** Longest life per particle kind in seconds; sim.wgsl stays within it. */
@@ -11,8 +11,13 @@ export const MAX_LIFE = [4, 1.4, 1.1] as const;
  * Collects one frame of emissions and places them in the particle ring. `count`, `total`, `start` and
  * `highWater` describe the last `flush`, except `count` and `total`, which grow while collecting.
  */
-export function createEmitQueue(capacity: number, random: () => number = Math.random) {
-  const data = new Float32Array(MAX_EMISSIONS * EMISSION_FLOATS);
+export function createEmitQueue(
+  capacity: number,
+  random: () => number = Math.random,
+  lives: ArrayLike<number> = MAX_LIFE,
+  most = MAX_EMISSIONS,
+) {
+  const data = new Float32Array(most * EMISSION_FLOATS);
   const words = new Uint32Array(data.buffer);
   const budget = Math.min(capacity, MAX_SPAWN);
   let head = 0;
@@ -29,8 +34,9 @@ export function createEmitQueue(capacity: number, random: () => number = Math.ra
     /** Slots to simulate, zero when nothing lives. */
     highWater: 0,
 
+    /** `a` and `b` go into the free places. */
     emit(
-      kind: 0 | 1 | 2,
+      kind: number,
       x: number,
       y: number,
       z: number,
@@ -38,12 +44,14 @@ export function createEmitQueue(capacity: number, random: () => number = Math.ra
       vy: number,
       vz: number,
       amount: number,
+      a = 0,
+      b = 0,
     ): void {
       if (!pending) {
         queue.count = queue.total = 0;
         pending = true;
       }
-      if (queue.count >= MAX_EMISSIONS || !(amount > 0)) return;
+      if (queue.count >= most || !(amount > 0)) return;
       let n = Math.floor(amount);
       if (random() < amount - n) n++;
       n = Math.min(n, budget - queue.total);
@@ -58,9 +66,18 @@ export function createEmitQueue(capacity: number, random: () => number = Math.ra
       data[o + 6] = vz;
       words[o + 7] = n;
       words[o + 8] = kind;
+      data[o + 9] = a;
+      data[o + 10] = b;
       queue.count++;
       queue.total += n;
-      longest = Math.max(longest, MAX_LIFE[kind]);
+      longest = Math.max(longest, lives[kind]!);
+    },
+
+    /** Forgets what was collected since the last `flush`: its frame is never drawn. */
+    drop(): void {
+      queue.count = queue.total = 0;
+      pending = false;
+      longest = 0;
     },
 
     /** Call once per frame. The records stay readable until the next `emit`. */
@@ -84,13 +101,13 @@ export function createEmitQueue(capacity: number, random: () => number = Math.ra
 }
 
 export const SKID_SEGMENTS = 4096;
-/** Per segment: a, strength; b, strength; side at a, side at b; birth, u at a, u at b. */
+/** Per segment: a, strength; b, strength; side at a, side at b; when it begins to fade, u at a, u at b. */
 export const SEGMENT_FLOATS = 16;
 export const SKID_HOLD = 30;
 export const SKID_FADE = 4;
-const WHEELS = 32;
+const WHEELS = 128;
 const MIN_STEP = 0.12;
-const MAX_STEP = 8;
+const MAX_STEP = 12;
 const HALF_WIDTH = 0.13;
 
 /** Skid ribbons of all wheels in one ring of segments. */
@@ -98,7 +115,7 @@ export function createSkids() {
   const data = new Float32Array(SKID_SEGMENTS * SEGMENT_FLOATS);
   // Per wheel: last point, strength, side xz, distance, state (0 lifted, 1 one point, 2 has side).
   const wheels = new Float32Array(WHEELS * 8);
-  let newest = -Infinity;
+  let last = -Infinity;
 
   const skids = {
     data,
@@ -107,7 +124,18 @@ export function createSkids() {
     dirtyStart: 0,
     dirtyCount: 0,
 
-    add(wheel: number, x: number, y: number, z: number, strength: number, time: number): void {
+    /** Metres: `half` of its width, `least` between two points. `hold`: seconds that it stays. */
+    add(
+      wheel: number,
+      x: number,
+      y: number,
+      z: number,
+      strength: number,
+      time: number,
+      half = HALF_WIDTH,
+      least = MIN_STEP,
+      hold = SKID_HOLD,
+    ): void {
       if (wheel < 0 || wheel >= WHEELS) return;
       const w = wheel * 8;
       if (!(strength > 0)) {
@@ -122,7 +150,7 @@ export function createSkids() {
       const dz = z - pz;
       const step = Math.hypot(dx, y - py, dz);
       const flat = Math.hypot(dx, dz);
-      if (state > 0 && step < MIN_STEP) return;
+      if (state > 0 && step < least) return;
       const s = Math.min(strength, 1);
       if (state === 0 || step > MAX_STEP || flat === 0) {
         wheels[w] = x;
@@ -133,8 +161,8 @@ export function createSkids() {
         wheels[w + 7] = 1;
         return;
       }
-      const sx = (-dz / flat) * HALF_WIDTH;
-      const sz = (dx / flat) * HALF_WIDTH;
+      const sx = (-dz / flat) * half;
+      const sz = (dx / flat) * half;
       const u = wheels[w + 6] ?? 0;
       const o = skids.head * SEGMENT_FLOATS;
       data[o] = px;
@@ -149,7 +177,7 @@ export function createSkids() {
       data[o + 9] = state === 2 ? (wheels[w + 5] ?? 0) : sz;
       data[o + 10] = sx;
       data[o + 11] = sz;
-      data[o + 12] = time;
+      data[o + 12] = time + hold;
       data[o + 13] = u;
       data[o + 14] = u + step;
       wheels[w] = x;
@@ -164,7 +192,7 @@ export function createSkids() {
       skids.dirtyCount = Math.min(SKID_SEGMENTS, skids.dirtyCount + 1);
       skids.head = (skids.head + 1) % SKID_SEGMENTS;
       skids.count = Math.min(SKID_SEGMENTS, skids.count + 1);
-      newest = time;
+      last = Math.max(last, time + hold);
     },
 
     /** Marks the dirty range as sent to the GPU. */
@@ -174,8 +202,9 @@ export function createSkids() {
 
     /** Segments to draw at `time`; forgets everything once all of it has faded. */
     visible(time: number): number {
-      if (skids.count > 0 && time > newest + SKID_HOLD + SKID_FADE) {
+      if (skids.count > 0 && time > last + SKID_FADE) {
         skids.count = skids.head = skids.dirtyCount = 0;
+        last = -Infinity;
       }
       return skids.count;
     },

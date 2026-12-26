@@ -63,7 +63,8 @@ export interface Material {
   /**
    * Light that comes through from behind, 0..1: leaves, linen. Default 0. Above 0 the mesh's normals are
    * not turned on back faces (crowns have normals that point out of them), and `floor(uv.x)`, 0..7, is how
-   * much crown shade a card has.
+   * much crown shade a card has. On a layer of a terrain: how much of it is plants, 0..1. Those have no sheen
+   * against the light, it comes through them.
    */
   translucency?: number;
   /**
@@ -197,8 +198,42 @@ export interface Terrain {
    * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
    */
   streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
+  /** Worked land, at most 240: a value of `cover` from 16 on is `fields[value - 16]`. Not with `streets`. */
+  fields?: readonly LandField[];
+  /**
+   * The baked look of the ground (slope, colour, borders of the cover) has every second sample only, a quarter of the
+   * memory: 21 MB less at a side of 1025. The shape stays as it is. Not with `streets`, and `addWater` soaks no shore.
+   */
+  halved?: boolean;
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
+}
+
+/** What was done to a field, and what one sees of it. */
+export const FieldWork = {
+  /** Mown in swaths that lie to and fro. */
+  swaths: 0,
+  /** The ruts of a tractor through corn. */
+  ruts: 1,
+  /** Hay raked together. */
+  hay: 2,
+  /** Furrows, or plants in rows. */
+  furrows: 3,
+} as const;
+export interface LandField {
+  /** Index into `Terrain.layers`. What grows there is that of the layer (`GrassDesc.kinds`). */
+  layer: number;
+  /** Times the layer's colour. Default 1. */
+  tint?: Rgb;
+  rows?: {
+    work: keyof typeof FieldWork;
+    /** Radians from x towards z. */
+    direction: number;
+    /** Metres between them. */
+    apart: number;
+    /** 0..1 */
+    strength: number;
+  };
 }
 
 /**
@@ -224,6 +259,23 @@ export interface Beyond {
   layers: { low: number; steep: number; high: number; wood: number };
   /** Height of the snow line. */
   snow: number;
+  /** A real country instead: `peaks` then only say how high it gets. */
+  map?: BeyondMap;
+}
+
+/**
+ * Heights and cover around the terrain, `rows` rows of `columns` places: columns by bearing, clockwise from north, rows outwards. Where each
+ * place lies: `map_point` in outdoor/beyond.wgsl.
+ */
+export interface BeyondMap {
+  /** 2048. */
+  columns: number;
+  /** 512. */
+  rows: number;
+  /** Metres, in the terrain's own zero. */
+  heights: Float32Array<ArrayBuffer>;
+  /** Four a place, 0..255: wood, fields, town, bare rock. The rest is meadow. */
+  cover: Uint8Array<ArrayBuffer>;
 }
 
 /** One surface of water. It is clipped by whatever stands in it. */
@@ -503,7 +555,8 @@ export const PaneLook = {
    * along z, and the light that instruments throw up at night. Blades: angle in radians, twist at the root, twist at the tip in radians, 0.
    */
   mirrored: 8,
-  /** Glass: how far the drops have crept, metres: the sum of speed and time as one likes it. Blades: colour of the tips' band and its share of the radius. */
+  /** Glass: how far the drops have crept, metres: the sum of speed and time as one likes it, and then 1 for the visor of a helmet, whose mesh lies
+   * around the eye: few small drops with bright rims, a middle that speed blows free, hardly any low down. Blades: colour of the tips' band and its share of the radius. */
   crept: 12,
 } as const;
 
@@ -753,6 +806,62 @@ export interface Turf {
   mend(): void;
 }
 
+/** The ground of a race track from wall to wall, painted along the road: outdoor/track.ts. At most one. */
+export interface TrackDesc {
+  /** Metres of one lap; the end of the road is its start. */
+  length: number;
+  /**
+   * Rows across the road, evenly along it, from the start to the end (the same places as the start), a multiple of 24 and one more. Per
+   * point: x, y, z, normal, metres right of the road's middle, metres along it. Columns run from left to right.
+   */
+  points: Float32Array<ArrayBuffer>;
+  columns: number;
+  /** The columns that run along the left and the right edge of the road. */
+  edges: readonly [number, number];
+  /**
+   * Evenly along the road, two rows of four numbers: half width left and right, height of the kerb left and right; then of the ideal
+   * line: metres right of the middle, m/s, how hard cars brake there 0..1, 1/m to the right.
+   */
+  facts: Float32Array<ArrayBuffer>;
+  /**
+   * What lies beyond the edges, rgba8: shares of asphalt, gravel, painted asphalt, concrete; the rest is grass. `width` texels along the
+   * road; the upper half of the rows is the left side from the edge outwards to `reach` metres, the lower half the right one. Soften it over some
+   * texels: the edge is drawn sharp where a share is a half.
+   */
+  cover: {
+    width: number;
+    height: number;
+    reach: number;
+    data: Uint8Array<ArrayBuffer>;
+  };
+  /** Across a kerb, and of the painted lines along the road, metres. */
+  kerb: number;
+  line: number;
+  /** Layers in `setMaterialTextures`, and metres that one repeat covers: asphalt, gravel, grass, concrete. Only their relief is used. */
+  layers: readonly [number, number, number, number];
+  repeats: readonly [number, number, number, number];
+  /** Linear colours in the mean. Kerbs and painted ground have two each. */
+  grass: Rgb;
+  gravel: Rgb;
+  kerbs: readonly [Rgb, Rgb];
+  paint: readonly [Rgb, Rgb];
+  /** Places on the grid: metres from the finish line back to the first, to the next one, from the middle, side of the first (-1 left). */
+  grid?: { first: number; step: number; d: number; side: number; places: number };
+  seed: number;
+}
+export interface Track {
+  /**
+   * Evenly along the road, four bytes each: water beside the ideal line and on it (255: standing), rubber that this race has laid down, crumbs of
+   * it beside the line. Set `changed` after writing.
+   */
+  readonly state: Uint8Array<ArrayBuffer>;
+  changed: boolean;
+  /** The ideal line as arrows on the road, 0..1, for a car at `s` metres with `speed` m/s: green, yellow, and red where it is too fast. */
+  readonly guide: { on: number; s: number; speed: number };
+}
+/** Places of `Track.state`. */
+export const TRACK_STATES = 256;
+
 /** A mesh that bends with bones. */
 /** The look of up to `count` people, see outdoor/figures.wgsl. */
 export interface FiguresDesc {
@@ -929,6 +1038,8 @@ export interface Sun {
   direction: [number, number, number];
   /** Linear colour times intensity, same unit as `Light.color` at one metre. Black: no sun, no cost. */
   color: [number, number, number];
+  /** Something here moves at racing speed: the outer shadow maps keep up with it, at some cost. Default false. */
+  racing?: boolean;
 }
 
 export interface Environment {
@@ -1045,6 +1156,7 @@ export interface Floods {
   cold: number;
 }
 
+export const MAX_HEAT = 8;
 /** What the camera's glass, shutter and picture desk do. Written like `Camera`. All 0, the default: nothing, at no cost. */
 export interface Lens {
   /** Metres from the camera to what is sharp. */
@@ -1055,6 +1167,11 @@ export interface Lens {
   shutter: number;
   /** Speed of the picture, 1 or slower: in slow motion things smear less far. */
   speed: number;
+  /** 0..1: things that rush by smear towards the edges of the picture, what goes along stays sharp. Cheap, for playing. */
+  rush: number;
+  /** Air that shimmers over something hot: x, y, z, metres of radius each, and how many. At most `MAX_HEAT`. */
+  readonly heat: Float32Array<ArrayBuffer>;
+  heats: number;
   /** Set it in a frame that shows another place or time: exposure and history begin anew. The engine takes it back. */
   cut: boolean;
   /** Colour of the shade and of what is lit, added to 1: [0.02, 0, -0.03] is a little warmer. */
@@ -1085,6 +1202,40 @@ export interface Quality {
 
 export const ParticleKind = { smoke: 0, spark: 1, splash: 2 } as const;
 
+export const PlumeForm = { cloud: 0, chip: 1, trail: 2 } as const;
+/**
+ * A thing that wheels, floors and wings throw into the air outdoors: dust, spray, stones, threads of mist. A cloud rolls and
+ * thins out, a chip falls and bounces, a trail hangs where its source went and joins piece to piece.
+ */
+export interface Plume {
+  form: (typeof PlumeForm)[keyof typeof PlumeForm];
+  /** Linear, of what it is made of. */
+  color: Rgb;
+  /** Opacity 0..1 when it is born. */
+  thick: number;
+  /** Radius in metres, and what a cloud gains in its life. */
+  size: number;
+  grows: number;
+  /** Seconds, at most. */
+  life: number;
+  /** m/s^2 upwards, for clouds. */
+  rise: number;
+  /** 1/s. */
+  drag: number;
+  /** Share of its source's speed that it takes along. */
+  carry: number;
+  /** m/s to all sides. */
+  spread: number;
+}
+export const MAX_PLUMES = 16;
+
+/** Of a tyre: metres of width, metres between two points (the more, the longer marks stay), seconds until it fades. */
+export interface SkidMark {
+  width: number;
+  step: number;
+  hold: number;
+}
+
 /** Never allocates; drops emissions beyond the per-frame budget. */
 export interface Effects {
   /** `amount` is the number of particles, fractions accumulate as probability. */
@@ -1098,8 +1249,30 @@ export interface Effects {
     vz: number,
     amount: number,
   ): void;
-  /** Extends the skid mark of `wheel` (car * 4 + wheel) to this ground point. 0 lifts the wheel. */
+  /** Extends the skid mark of `wheel` (car * 4 + wheel, below 128) to this ground point. 0 lifts the wheel. */
   skid(wheel: number, x: number, y: number, z: number, strength: number): void;
+}
+
+/** What races outdoors need more. */
+export interface OutdoorEffects extends Effects {
+  skid(wheel: number, x: number, y: number, z: number, strength: number, mark?: SkidMark): void;
+  /** What `plume` can throw, once, before the first frame. Costs memory only for who calls it. */
+  plumes(looks: readonly Plume[]): void;
+  /** For stills, before each frame's plumes: another `dt` may have passed without `Engine.render`. */
+  undrawn(dt: number): void;
+  /** `look`: index into `plumes`. The speed is the source's. `floor`: height of the ground; `thick` scales the opacity. */
+  plume(
+    look: number,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    amount: number,
+    floor: number,
+    thick?: number,
+  ): void;
 }
 
 /**
@@ -1220,7 +1393,7 @@ export interface Engine {
   readonly camera: Camera;
   readonly lights: Lights;
   readonly environment: Environment;
-  readonly effects: Effects;
+  readonly effects: OutdoorEffects;
   readonly beams: Beams;
   readonly lens: Lens;
   readonly stats: Stats;
@@ -1295,6 +1468,7 @@ export interface Engine {
   addFans(desc: FansDesc): Fans;
   addNet(net: NetDesc): Net;
   setTurf(turf: TurfDesc): Turf;
+  setTrack(track: TrackDesc): Track;
   /** For at most `capacity` shapes. Once per use, they are never taken away. */
   addOverlay(capacity: number): OverlayLayer;
   readonly overlayField: OverlayField;

@@ -5,6 +5,7 @@
 @group(1) @binding(2) var beyond_map: texture_2d<f32>;
 @group(1) @binding(3) var near_map: texture_2d_array<f32>; // `ground_map` of land.wgsl
 @group(1) @binding(4) var<storage, read> materials: array<MaterialData>;
+@group(1) @binding(5) var cover_map: texture_2d<f32>; // of a `BeyondMap`: wood, fields, town, rock
 var<private> material: MaterialData;
 
 const SECTOR = 16u; // columns of the mesh
@@ -146,6 +147,8 @@ fn surface(in: Varying) -> Surface {
   let shape = textureSampleGrad(beyond_map, material_sampler, at.uv, at.dx, at.dy);
   let land = up_from(shape.xy);
   let ridge = shape.a;
+  let real = beyond.natural > 1.5;
+  let lies_here = textureSampleGrad(cover_map, material_sampler, at.uv, at.dx, at.dy);
 
   let warp = vec2f(noise(p / 170.0), noise(p / 170.0 + 9.0)) - 0.5;
   let detail = crags(p + warp * 90.0, footprint);
@@ -172,16 +175,28 @@ fn surface(in: Varying) -> Surface {
     let q = vec2f(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) + 120.0 * warp;
     let own = hash2(vec2i(floor(q / vec2f(310.0, 130.0))));
     let crop = mix(vec3f(1.0), select(vec3f(0.7, 1.05, 0.8), vec3f(2.0, 1.55, 1.7), own > 0.62), smoothstep(0.35, 0.5, own));
-    let flat_ = smoothstep(0.985, 0.998, land.y);
+    let flat_ = select(smoothstep(0.985, 0.998, land.y), lies_here.g, real);
     base *= mix(vec3f(1.0), crop, flat_ * (1.0 - 0.6 * smoothstep(60.0, 200.0, footprint)));
   }
   var rough = low.a;
+  if real {
+    // High up the meadows are thin and brown.
+    base *= mix(vec3f(1.0), vec3f(1.25, 0.95, 0.8), smoothstep(0.45, 0.8, h / beyond.snow));
+    // Roofs and walls among gardens.
+    let plot = hash2(vec2i(floor(p / 17.0)));
+    let roof = select(vec3f(0.26, 0.11, 0.07), vec3f(0.5, 0.48, 0.44), hash2(vec2i(floor(p / 17.0)) + 71) > 0.55);
+    let share = mix(0.32, step(0.68, plot), 1.0 - smoothstep(5.0, 17.0, footprint));
+    base = mix(base, mix(base * 0.8, roof, share), lies_here.b);
+  }
 
   // Forest: clumps of dark crowns with clearings, thinning towards its upper edge.
   let treeline = 0.6 * beyond.snow;
-  let wood = smoothstep(-0.18, 0.02, patchy + 0.5 * fine + 0.25 * (0.5 - ridge))
+  var wood = smoothstep(-0.18, 0.02, patchy + 0.5 * fine + 0.25 * (0.5 - ridge))
     * (1.0 - smoothstep(treeline - 45.0, treeline + 20.0, h)) * smoothstep(3.0, 12.0, in.world.y)
     * smoothstep(0.6, 0.72, up);
+  if real {
+    wood = smoothstep(0.38, 0.62, lies_here.r + 0.3 * fine);
+  }
   if wood > 0.0 {
     let trees = mean_of(beyond.layers.w);
     let crown = gnoise(p / 11.0);
@@ -191,8 +206,11 @@ fn surface(in: Varying) -> Surface {
     n = normalize(n + vec3f(-crown.y, 0.0, -crown.z) * 0.18 * wood * seen * (1.0 - in.seam));
   }
 
-  let stone = max(1.0 - smoothstep(0.68, 0.82, up + 0.12 * detail.height),
+  var stone = max(1.0 - smoothstep(0.68, 0.82, up + 0.12 * detail.height),
     smoothstep(treeline, beyond.snow, h) * (1.0 - smoothstep(0.82, 0.95, up)));
+  if real {
+    stone = max(stone * (1.0 - 0.85 * wood), smoothstep(0.4, 0.7, lies_here.a + 0.5 * fine));
+  }
   if stone > 0.0 {
     let rock = mean_of(beyond.layers.y);
     // Beds of rock, gently folded, and the debris in the gullies.
@@ -240,5 +258,8 @@ fn surface(in: Varying) -> Surface {
   out.occlusion = mix(1.0, mix(0.55, 1.0, smoothstep(0.1, 0.6, ridge)), (1.0 - in.seam) * (1.0 - snow * 0.6));
   out.coat_roughness = 0.05;
   out.puddle = 0.0;
+  if real {
+    plants = (1.0 - stone) * (1.0 - snow) * (1.0 - lies_here.b) * (1.0 - 0.6 * rain);
+  }
   return out;
 }

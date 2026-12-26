@@ -1,10 +1,18 @@
 /** Trees, boulders and what grows and lies under them. Where trees and boulders stand comes from the sim. */
+import {
+  growBoulder,
+  growBush,
+  growFallenBranch,
+  growFern,
+  growStone,
+  growTree,
+  type Tree,
+  type TreeKind,
+} from "@vektor/plants";
 import type { Engine, Material, MaterialId, MeshData, Transforms } from "@vektor/engine";
 import { Cover, PLANT_STRIDE, PlantKind, type Valley } from "@vektor/longshadow-wasm";
 import { SURFACES } from "../../surfaces";
 import { GROUND } from "../ground";
-import { growBoulder, growBush, growFallenBranch, growFern, growStone } from "./growUnder";
-import { growTree, type Tree, type TreeKind } from "./trees";
 import { type Spot, undergrowth, Under } from "./under";
 
 const SHAPES = 3;

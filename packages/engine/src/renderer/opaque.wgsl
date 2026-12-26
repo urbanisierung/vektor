@@ -43,9 +43,13 @@ fn sunlight(
     return vec3f(0.0);
   }
   let source = sun_disk(r);
-  let f = fresnel(s.f0, dot(v, normalize(v + source.to_light)));
+  let f = mix(fresnel(s.f0, dot(v, normalize(v + source.to_light))), vec3f(0.01), plants);
   var shaded = diffuse * (1.0 - f) * max(nl, 0.0) / PI
     + f * energy * ggx(glint, v, source.to_light, s.roughness, source);
+  if plants > 0.0 {
+    let towards = saturate(-dot(v, l));
+    shaded += diffuse * vec3f(1.1, 1.0, 0.5) * (0.35 * plants * towards * towards * towards / PI);
+  }
   let coat = material.clearcoat;
   if coat > 0.0 {
     let top = sun_disk(coat_r);
@@ -150,7 +154,7 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   if !coated {
     around = reflected.rgb + around * (1.0 - reflected.a);
   }
-  let mirrored = (s.f0 * terms.x + terms.y) * energy;
+  let mirrored = (s.f0 * terms.x + terms.y) * energy * (1.0 - 0.85 * plants);
   // Without probes the environment is flat, and none of the directional dimming applies.
   let probed = probe_set.count > 0u;
   var shut = open;

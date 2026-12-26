@@ -1,13 +1,13 @@
 # Landing page: the Vektor site
 
-Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the eleven
-games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/` and `/happypath/` are their pages (`layouts/GamePage.astro`, colours per
+Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the twelve
+games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/formula/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/` and `/happypath/` are their pages (`layouts/GamePage.astro`, colours per
 `data-mood` in `styles/page.css`; `tag` and `rugrailway` are light). The pages are static HTML; the only
 hydrated island is `Play` (`src/components/play.tsx`). `pnpm build` writes everything a static host
 needs to `dist/`, the game included.
 
-- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway` and `happypath`, copied to
-  `public/{,tag/,heist/,longshadow/,crashloop/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/}play/`
+- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `formula`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway` and `happypath`, copied to
+  `public/{,tag/,heist/,longshadow/,crashloop/,formula/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/}play/`
   by `scripts/game.mjs`. A page
   loads one into an iframe when somebody presses a play button and removes it when they leave. Links
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
@@ -39,6 +39,7 @@ needs to `dist/`, the game included.
 - `football-*` come from `apps/football` `shot` (hero, night: `shot=own@walkout:6,own@lineup:3&home=lanterns&away=belvedere&sky=rain&hour=21&tier=high`; pitch, corner:
   `shot=own,middle&hour=18&ticks=700&seed=3&tier=medium`), `wayleave-*` from `apps/wayleave` (hero: `shot=crossing&town=moving&days=400&day=140&hour=9.5&sky=clear&tier=high&settle=14`; avenue, skyline:
   `shot=avenue,skyline&town=parade&days=300&tier=medium&settle=8`), all with `hud=0`.
+- `formula-*` come from `apps/formula` `shot`, 960x540, `hud=0` (hero `shot=own&ticks=1700`, start `shot=own@dusk&ticks=5`, cockpit with `camera=cockpit`, `shot=valley`).
 - `greenwave-*` come from `apps/greenwave` `shot`: commands in `docs/plan/greenwave/README.md`.
 - `rugrailway-*` come from `apps/rugrailway` `shot`: commands in `docs/plan/rugrailway.md`.
 - `happypath-*` are pictures of the game itself at 1280x720 (hero: case 5 with both twins on their way). It is `flat` in `GAMES`: no WebGPU,

@@ -3,10 +3,14 @@ import type { Layout, Sim } from "@vektor/shell";
 
 /** `CARS`, `CAR` and `own::COUNT` in crates/formula/src/draw.rs. */
 export const CARS = 20;
-export const CAR_STRIDE = 34;
+export const CAR_STRIDE = 56;
 export const OWN_AT = CARS * CAR_STRIDE;
+/** Pieces of the lap, evenly from the start line: water on it beside the ideal line, then on it, 0 dry .. 1 standing. */
+export const CELLS = 64;
+export const WATER_AT = OWN_AT + 31;
+export const LINE_WATER_AT = WATER_AT + CELLS;
 /** `Host` in draw.rs. */
-export const LAYOUT: Layout = { abi: 801, floats: OWN_AT + 16, words: 28 + CARS };
+export const LAYOUT: Layout = { abi: 803, floats: WATER_AT + 2 * CELLS, words: 74 };
 
 /** Of one car, at `car * CAR_STRIDE`: `at` in draw.rs. Metres, seconds, radians; shares are 0..1. Wheels: front left, front right, rear left, rear right. */
 export const Car = {
@@ -41,6 +45,32 @@ export const Car = {
   speed: 32,
   /** Race time at the finish, 0 before. */
   finish: 33,
+  /** What its driver does with the feet, 0..1. */
+  throttle: 34,
+  brake: 35,
+  /** Four tyres, degrees; good at about 100, for rain at about 75. */
+  heat: 36,
+  /** Brake discs front and rear, degrees; they glow from about 500. */
+  discs: 40,
+  /** On the road under it, 0 dry .. 1 standing. */
+  water: 42,
+  /** Seconds after the leader (after qualifying: after the best) and after the next car ahead. */
+  gap: 43,
+  interval: 44,
+  last: 45,
+  best: 46,
+  /** Seconds that it stands or last stood at its box. */
+  stood: 47,
+  /** Seconds that are added to its time or that it waits at its next stop. */
+  penalty: 48,
+  /** What is left of the extra energy for a car within a second, a share. */
+  boost: 49,
+  /** Of the engine: 1 whole. */
+  power: 50,
+  /** Of four wheels, N; about 1900 standing. */
+  load: 51,
+  /** How hard the floor strikes the ground, 0..1: sparks. */
+  floor: 55,
 } as const;
 
 /** The player's, from `OWN_AT` on: `own` in draw.rs. Times in seconds, 0 where there is none yet. */
@@ -60,8 +90,21 @@ export const Own = {
   steer: 12,
   throttle: 13,
   brake: 14,
-  /** Of the road. */
+  /** Of the road, everywhere on average. */
   wet: 15,
+  /** Falling now, 0 none .. 1 a downpour; then six numbers: in 2, 4, .. 12 minutes. */
+  rain: 16,
+  forecast: 17,
+  /** Degrees. */
+  roadHeat: 23,
+  airHeat: 24,
+  /** Of all cars in this session. */
+  fastest: 25,
+  fastestSectors: 26,
+  /** What a stop costs, s. */
+  pitLoss: 29,
+  /** The front wing as set, -1 little .. 1 much. */
+  wing: 30,
 } as const;
 
 /** `word` in draw.rs. */
@@ -80,11 +123,62 @@ export const Word = {
   order: 8,
   /** One word per car: see `carWord`. */
   cars: 28,
+  /** One word per car: `Status`. */
+  status: 48,
+  /** `Session`. */
+  session: 68,
+  /** Marshal posts (`Facts.posts`): a bit each for a yellow flag, 16 bits higher for two. */
+  yellow: 69,
+  /** The same for a green one. */
+  green: 70,
+  /** Bits of `Course`. */
+  course: 71,
+  /** Whose lap is the fastest one. */
+  fastest: 72,
+  /** The `Compound` for the player's next stop. */
+  next: 73,
 } as const;
-export const Phase = { lights: 0, race: 1, finished: 2, trial: 3 } as const;
+export const POSTS = 16;
+export const Session = { race: 0, qualify: 1, trial: 2 } as const;
+export const Course = { chequered: 1, lastLap: 2, wet: 4, hold: 8 } as const;
+/** Alone on the lap that counts for the grid: `qualify`. */
+export const Phase = { lights: 0, race: 1, finished: 2, trial: 3, qualify: 4 } as const;
+export const Compound = { soft: 0, medium: 1, hard: 2, inter: 3, rain: 4 } as const;
+/** Way through the pits: comes in at the end of this lap, in the lane, at the box, on the way out. */
+export const Pit = { none: 0, called: 1, in: 2, standing: 3, out: 4 } as const;
+/** `status` in draw.rs: where numbers begin (compound to warnings), and single bits, for `has`. */
+export const Status = {
+  compound: 0,
+  age: 3,
+  pit: 10,
+  stops: 13,
+  warnings: 16,
+  /** Its race is over; it may still stand beside the road. */
+  out: 18,
+  /** Not on the road at all: do not draw it. */
+  gone: 19,
+  /** May spend extra energy on this lap. */
+  boost: 20,
+  /** Sees blue flags. */
+  blue: 21,
+  /** A piece of the front wing is missing. */
+  broken: 22,
+  done: 23,
+  /** The rear light blinks. */
+  lamp: 24,
+} as const;
+/** Out of `Word.status`. */
+export const compoundOf = (word: number): number => word & 7;
+/** Laps on this set. */
+export const ageOf = (word: number): number => (word >> 3) & 127;
+export const pitOf = (word: number): number => (word >> 10) & 7;
+export const stopsOf = (word: number): number => (word >> 13) & 7;
+export const warningsOf = (word: number): number => (word >> 16) & 3;
+export const has = (word: number, bit: number): boolean => ((word >> bit) & 1) === 1;
 /** Bits of `Word.flags`: beyond the edge now, this lap does not count, wrong way, the computer drives, all laps run. */
 export const Flag = { wide: 1, cut: 2, wrong: 4, autopilot: 8, done: 16 } as const;
-/** `cue` in crates/formula/src/lib.rs. Strength: lights on; -; m/s; seconds; sector just begun; place; gear; -. */
+/** `cue` in crates/formula/src/lib.rs. Strength: lights on; -; m/s; seconds; sector just begun; place; gear; -;
+ * m/s; -; warnings so far; seconds; -; -; seconds stood; post; post; -; -; new place; seconds; -. */
 export const CueKind = {
   light: 1,
   go: 2,
@@ -94,6 +188,22 @@ export const CueKind = {
   finish: 6,
   shift: 7,
   cut: 8,
+  /** A piece of a front wing comes off. */
+  break: 9,
+  out: 10,
+  warning: 11,
+  penalty: 12,
+  /** Into the lane, onto the box, off it. */
+  pit: 13,
+  box: 14,
+  served: 15,
+  yellow: 16,
+  green: 17,
+  blue: 18,
+  boost: 19,
+  place: 20,
+  fastest: 21,
+  rain: 22,
 } as const;
 /** Bits of `Controls.buttons`. The stick: x steers, y drives and brakes. */
 export const Button = { push: 1, wings: 2, up: 4, down: 8, reverse: 16 } as const;
@@ -108,7 +218,7 @@ export const Help = {
   slowing: 64,
   steering: 128,
 } as const;
-export const USUAL_HELP = 63;
+export const USUAL_HELP = 191;
 export const Surface = {
   asphalt: 0,
   kerb: 1,
@@ -145,13 +255,46 @@ export interface Node {
   left: Edge;
   right: Edge;
 }
-export const KERB = 1.2;
+export const KERB = 1.3;
 /** Most places in one call of `Road.at`. */
 export const ASKED = 4096;
 export const ANSWER = 8;
 
+/** The pit lane, right of the road; places as everywhere, s may go over the start line. */
+export interface PitLane {
+  /** Where it leaves the road and where it joins it. */
+  entry: number;
+  exit: number;
+  /** Speed limit from here to there, m/s. */
+  slow: readonly [number, number];
+  limit: number;
+  /** The wall between road and lane. */
+  wall: readonly [number, number];
+  wallD: number;
+  laneD: number;
+  boxD: number;
+  doorsD: number;
+  /** The middle of the first of ten boxes, metres to the next. Car i stops at box i % 10. */
+  first: number;
+  step: number;
+}
+export interface Facts {
+  /** Where sectors 2 and 3 begin. */
+  sectors: readonly [number, number];
+  /** Where the gap for the extra energy is taken. */
+  detection: number;
+  /** First place on the grid: metres before the line, its side (-1 left), metres to the next, metres from the middle. */
+  grid: { first: number; side: number; step: number; d: number };
+  pit: PitLane;
+  /** Seconds that the ideal lap takes. */
+  lap: number;
+  /** Where the 16 marshal posts stand; a flag holds from its post to the next one. */
+  posts: readonly number[];
+}
+
 export interface Road {
   readonly length: number;
+  readonly facts: Facts;
   readonly nodes: readonly Node[];
   /**
    * For pairs s, d (metres from the start line, metres right of the centre): x, y, z of the ground, its normal, `Surface`, 0
@@ -168,6 +311,7 @@ interface Exports {
   track_file(track: number): number;
   track_file_size(track: number): number;
   track_length(track: number): number;
+  facts(track: number): void;
   road(track: number, n: number): void;
   ideal(track: number, n: number): void;
   command(kind: number, a: number, b: number, c: number, d: number): void;
@@ -192,12 +336,39 @@ export function readNodes(file: DataView): Node[] {
   }));
 }
 
+/** In the order of `facts` in crates/formula-wasm. */
+function readFacts(desk: Float32Array): Facts {
+  const n = (i: number): number => desk[i]!;
+  return {
+    sectors: [n(0), n(1)],
+    detection: n(2),
+    grid: { first: n(3), side: n(4), step: n(5), d: n(6) },
+    pit: {
+      entry: n(7),
+      exit: n(8),
+      slow: [n(9), n(10)],
+      limit: n(11),
+      wall: [n(12), n(13)],
+      wallD: n(14),
+      laneD: n(15),
+      boxD: n(16),
+      doorsD: n(17),
+      first: n(18),
+      step: n(19),
+    },
+    lap: n(20),
+    posts: Array.from(desk.subarray(21, 21 + POSTS)),
+  };
+}
+
 export function openRoad(sim: Pick<Sim, "exports">, track: number): Road {
   const x = sim.exports as unknown as Exports;
   const { buffer } = x.memory;
   const desk = new Float32Array(buffer as ArrayBuffer, x.desk(), ASKED * ANSWER);
+  x.facts(track);
   return {
     length: x.track_length(track),
+    facts: readFacts(desk),
     nodes: readNodes(new DataView(buffer, x.track_file(track), x.track_file_size(track))),
     at(places) {
       const n = places.length / 2;
@@ -219,15 +390,36 @@ export function openRoad(sim: Pick<Sim, "exports">, track: number): Road {
 export interface Desk {
   /** Bits of `Help`. */
   help(bits: number): void;
-  /** 0 dry .. 1 standing water. */
+  /** Keeps the road so wet, 0 dry .. 1 standing water, until `sky`. */
   wet(share: number): void;
-  /** `place` on the grid from 0, `rivals` up to 19, `level` 0..1. */
+  /** `place` on the grid from 0 or `QUALIFIED`, `rivals` up to 19, `level` 0..1. */
   race(laps: number, place: number, rivals: number, level: number): void;
   trial(): void;
   autopilot(on: boolean): void;
   /** Back onto the road. */
   recover(): void;
+  /** One lap alone for the grid; the others' times stand in `Car.best` at once, `Phase.finished` at its end. */
+  qualify(rivals: number, level: number): void;
+  /** Weather of the sessions that begin after it: `Plan`. */
+  sky(plan: number): void;
+  /** `Compound` for the start (call it before `race`) and the front wing -1..1. */
+  setup(compound: number, wing: number): void;
+  /** The player comes in at the end of the lap for this `Compound`; null: not after all. The computer drives in the lane. */
+  box(compound: number | null): void;
+  /** Strength of a driver among the others, both -1..1. Car 0 is the player's. Stays until changed. */
+  driver(car: number, pace: number, nerve: number): void;
+  /** The start lights wait. */
+  hold(on: boolean): void;
+  /** After the player's finish: all results at once. */
+  settle(): void;
+  /** For pictures: `Prop`. */
+  prop(kind: number, value: number): void;
 }
+/** The place on the grid that says: as the last qualifying ended. */
+export const QUALIFIED = 255;
+export const Plan = { dry: 0, shower: 1, rain: 2, drying: 3 } as const;
+/** `prop` in command.rs: wear of all tyres; what is left of the front wing; turns a yellow post on or off; seconds; blue flag; this car is out. */
+export const Prop = { wear: 0, wing: 1, yellow: 2, penalty: 3, blue: 4, out: 5 } as const;
 export function openDesk(sim: Pick<Sim, "exports">): Desk {
   const { command } = sim.exports as unknown as Exports;
   return {
@@ -237,5 +429,13 @@ export function openDesk(sim: Pick<Sim, "exports">): Desk {
     trial: () => command(3, 0, 0, 0, 0),
     autopilot: (on) => command(4, on ? 1 : 0, 0, 0, 0),
     recover: () => command(5, 0, 0, 0, 0),
+    qualify: (rivals, level) => command(6, rivals, level, 0, 0),
+    sky: (plan) => command(7, plan, 0, 0, 0),
+    setup: (compound, wing) => command(8, compound, wing, 0, 0),
+    box: (compound) => command(9, compound ?? -1, 0, 0, 0),
+    driver: (car, pace, nerve) => command(10, car, pace, nerve, 0),
+    hold: (on) => command(11, on ? 1 : 0, 0, 0, 0),
+    settle: () => command(12, 0, 0, 0, 0),
+    prop: (kind, value) => command(13, kind, value, 0, 0),
   };
 }

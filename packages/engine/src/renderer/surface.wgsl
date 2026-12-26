@@ -14,6 +14,9 @@ struct Surface {
   coat_roughness: f32,
   puddle: f32,
 }
+// 0..1: how much of the surface is blades and leaves lying to all sides. They have no sheen against the light, which
+// comes through them instead. Only land sets it.
+var<private> plants = 0.0;
 
 fn hash2(p: vec2i) -> f32 {
   let q = bitcast<vec2u>(p) * vec2u(1597334673u, 3812015801u);

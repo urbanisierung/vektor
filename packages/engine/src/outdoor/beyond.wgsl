@@ -9,7 +9,7 @@ struct Beyond {
   snow: f32,
   spacing: f32, // of the terrain's samples
   cells: u32, // of the terrain along one side
-  natural: f32, // 1: around a `NaturalLand`
+  natural: f32, // 1: around a `NaturalLand`, 2: by a `BeyondMap`
   peaks: array<vec4f, 16>, // 64 bearings
 }
 

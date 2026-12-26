@@ -8,8 +8,7 @@ import { Mesher } from "@vektor/shell";
 import { AIRS } from "../../sky";
 import { loadSurfaces, SURFACES } from "../../surfaces";
 import { plantMatrix, treeMaterials } from "./index";
-import { PLANTS } from "./surfaces";
-import { growTree, type TreeKind } from "./trees";
+import { growTree, PLANTS, type TreeKind } from "@vektor/plants";
 
 const params = new URLSearchParams(location.search);
 const n = (key: string, or: number): number => Number(params.get(key) ?? or);
