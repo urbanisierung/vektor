@@ -7,6 +7,7 @@ import type { Part, Stage } from "./part";
 import { createPlay } from "./play";
 import { createRoad } from "./road";
 import { createSky } from "./sky";
+import { createSound } from "./sound";
 import { loadSurfaces } from "./surfaces";
 
 /** Folders under public/, in the order of `FACTS` in crates/formula/src/track.rs. */
@@ -61,6 +62,8 @@ export async function create(
     createRoad(all),
     await createLand(all),
     createCars(all),
+    // Last: it hears from where the camera stands.
+    createSound(all),
   ];
   if (!still) session.paused = false;
   return {
