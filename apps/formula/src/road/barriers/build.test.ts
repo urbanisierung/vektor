@@ -190,7 +190,8 @@ describe.each([
       for (let s = 3; s < road.length; s += 10) {
         if (side.openings.some((o) => wrap(s - o + 1, road.length) < 3.6)) continue;
         const bare = (b: Span & { kind: string }): boolean =>
-          b.kind === "none" && wrap(s - b.from + 1, road.length) < wrap(b.to - b.from, road.length) + 2;
+          b.kind === "none" &&
+          wrap(s - b.from + 1, road.length) < wrap(b.to - b.from, road.length) + 2;
         if (side.base.some(bare)) continue;
         let closest = Infinity;
         const middle = curve.at(s);

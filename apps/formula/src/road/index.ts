@@ -21,8 +21,7 @@ export function createRoad(stage: Stage): Part {
   const { engine, road, sim, view } = stage;
   const { grid } = road.facts;
   const layers = ["asphalt", "gravel", "turf", "concrete"];
-  const four = (of: (name: string) => number) =>
-    layers.map(of) as [number, number, number, number];
+  const four = (of: (name: string) => number) => layers.map(of) as [number, number, number, number];
   const track = engine.setTrack({
     length: road.length,
     points: layPoints(road, isLean(engine.context.quality.tier) ? 3 : 2),
@@ -34,7 +33,7 @@ export function createRoad(stage: Stage): Part {
     line: LINE,
     layers: four((name) => SURFACES[name]!),
     repeats: four((name) => GROUND.layers[name]!),
-    grass: [0.07, 0.115, 0.024],
+    grass: [0.085, 0.118, 0.03],
     gravel: [0.4, 0.35, 0.27],
     kerbs: [
       [0.45, 0.022, 0.02],
@@ -62,7 +61,8 @@ export function createRoad(stage: Stage): Part {
         const t = at - a;
         for (let k = 0; k < 2; k++) {
           const from = k ? LINE_WATER_AT : WATER_AT;
-          const water = floats[from + (a % CELLS)]! * (1 - t) + floats[from + ((a + 1) % CELLS)]! * t;
+          const water =
+            floats[from + (a % CELLS)]! * (1 - t) + floats[from + ((a + 1) % CELLS)]! * t;
           const byte = Math.round(Math.max(0, Math.min(1, water)) * 255);
           if (state[i * 4 + k] === byte) continue;
           state[i * 4 + k] = byte;

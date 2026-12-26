@@ -13,7 +13,7 @@ the workstreams of `docs/plan/longshadow` run. All of it is off until its `Engin
 | `panes.ts`   | `addPane`                 | glass with rain, scratches and mirrored panel; blades as a blur         |
 | `fans.ts`    | `addFans`                 | a stadium's crowd: acts on the GPU, bodies near, pictures of them far   |
 | `turf.ts`    | `setTurf`                 | football pitch: mowing, wear, lines, marks that stay, blades up close   |
-| `track.ts`   | `setTrack`                | race track: asphalt, rubber, kerbs, gravel, verges, water, grass blades  |
+| `track.ts`   | `setTrack`                | race track: asphalt, rubber, kerbs, gravel, verges, water, grass blades |
 | `skin.ts`    | `addSkin`, `addCharacter` | bent in compute, four bones per vertex, `rate` for far ones             |
 
 `outdoor.feature` runs before the scene: `simulate` is the place to write transforms.

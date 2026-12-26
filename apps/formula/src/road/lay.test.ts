@@ -118,6 +118,6 @@ test("nothing pokes through the ground anywhere on the lap", async () => {
           buried.push(`road ${others[i]! * 2} over s ${p[7]!.toFixed(0)}, d ${p[6]!.toFixed(1)}`);
       }
     }
-  
+
   expect(buried.slice(0, 20)).toEqual([]);
 });

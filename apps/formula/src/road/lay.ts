@@ -147,8 +147,8 @@ export function layFacts(road: Road): Float32Array<ArrayBuffer> {
     };
     const [a, b, c] = [p(-8), p(0), p(8)];
     const [ux, uz, vx, vz] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
-    const sides_ = Math.hypot(ux, uz) * Math.hypot(vx, vz) * Math.hypot(ux + vx, uz + vz);
-    return (2 * (ux * vz - uz * vx)) / Math.max(sides_, 1e-6);
+    const around = Math.hypot(ux, uz) * Math.hypot(vx, vz) * Math.hypot(ux + vx, uz + vz);
+    return (2 * (ux * vz - uz * vx)) / Math.max(around, 1e-6);
   };
   for (let i = 0; i < n; i++) {
     const s = i * step;
@@ -211,8 +211,7 @@ export function layCover(road: Road, painted: readonly Painted[]): TrackDesc["co
   const long = 4;
   for (let y = 0; y < HALF * 2; y++)
     for (let k = 0; k < 4; k++) {
-      const at = (x: number): number =>
-        raw[(y * width + (((x % width) + width) % width)) * 4 + k]!;
+      const at = (x: number): number => raw[(y * width + (((x % width) + width) % width)) * 4 + k]!;
       let sum = 0;
       for (let x = -long; x <= long; x++) sum += at(x);
       for (let x = 0; x < width; x++) {

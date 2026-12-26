@@ -77,12 +77,16 @@ fn seen(size: f32, foot: f32) -> f32 {
 
 // The grass in the mean: fed better here than there, mown along the road, dry and yellow where it is poor.
 fn grass_color(xz: vec2f, beyond: f32) -> vec3f {
-  let broad = noise(xz / 17.0);
-  let small = noise(xz / 2.3 + 9.0);
-  let poor = saturate(1.6 * (0.62 * broad + 0.38 * small) - 0.55);
-  var c = track.grass * mix(vec3f(0.78, 0.92, 0.95), vec3f(1.5, 1.16, 1.02), poor);
+  let broad = noise(xz / 23.0);
+  let middle = noise(xz / 5.1 + 21.0);
+  let small = noise(xz / 1.1 + 9.0);
+  // Straw between the green where the ground is dry, clover in darker patches.
+  let dry = smoothstep(0.42, 0.8, 0.45 * broad + 0.35 * middle + 0.2 * small + 0.08);
+  let lush = smoothstep(0.55, 0.75, 0.6 * noise(xz / 7.7 + 50.0) + 0.4 * small);
+  var c = track.grass * mix(vec3f(1.0), vec3f(2.0, 1.45, 1.75), dry);
+  c = mix(c, track.grass * vec3f(0.62, 0.8, 0.8), 0.6 * lush * (1.0 - dry));
   let mown = clamp((abs(fract(beyond / 5.6) - 0.5) - 0.25) * 22.0, -1.0, 1.0);
-  return c * (1.0 + 0.09 * mown);
+  return c * (1.0 + 0.1 * mown) * (0.78 + 0.44 * small);
 }
 // How torn it is, 0..1: beside kerbs and hard edges, most where cars run wide.
 fn torn_at(xz: vec2f, beyond: f32, hard: f32, load: f32) -> f32 {
