@@ -13,6 +13,8 @@ const [north, tower0, , tower1, south] = deck.stations as [number, number, numbe
 const X = [-14.6, -6.1, 6.1, 14.6] as const;
 const TOP = 97;
 const LOWER = 7.3;
+/** The map's ramps leave the anchorages this much lower than the deck. */
+const FALL = 4;
 const CABLES: Cables = {
   towers: [tower0, tower1],
   ends: [north, south],
@@ -44,7 +46,7 @@ export const manhattanBridge: Model = {
       [north, -1],
       [south, 1],
     ] as const) {
-      anchorage(kit, deck, "granite", z, out, [46, 64, 28]);
+      anchorage(kit, deck, "granite", z, out, [46, 64, 38], FALL);
       colonnade(kit, z, out);
     }
     touch(kit, deck, CABLES, [-14.6, -6.1, 6.1, 14.6], [37, LOWER + 1, 1.5], 1);

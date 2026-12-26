@@ -60,9 +60,13 @@ export function roadway(
   kit.far("road").road(deck.path(from, to, 110, x, 0.02 - drop), wide, lanes);
 }
 
+/** How wide the flanks are beside a falling roadway, and how far it lies under the map's own roads there, metres. */
+const FLANK = 4.6;
+const UNDER = 0.35;
+
 /**
  * The block of masonry where the cables end, reaching `long` metres beyond the station `z` (`out` is -1 or 1), with its roadway on top
- * and pilasters along its flanks.
+ * and pilasters along its flanks. With `fall` the roadway goes down by so much on its way out, between the flanks, which stay high.
  */
 export function anchorage(
   kit: Kit,
@@ -71,22 +75,30 @@ export function anchorage(
   z: number,
   out: number,
   [wide, long, road]: readonly [number, number, number],
+  fall = 0,
 ): void {
   const y = deck.y(z);
   const mid = z + (out * long) / 2;
-  taper(kit.both(stuff), [0, mid, wide + 3, long + 3], [0, mid, wide, long], -4, y - 2);
+  const low = y - fall;
+  taper(kit.both(stuff), [0, mid, wide + 3, long + 3], [0, mid, wide, long], -4, low - 2);
   kit
     .both(stuff)
-    .walls(rect(0, mid, wide + 2, long + 2), { from: y - 2, to: y - 0.5, bottom: true });
+    .walls(rect(0, mid, wide + 2, long + 2), { from: low - 2, to: low - 0.5, bottom: true });
+  if (fall > 0)
+    for (const x of [-1, 1])
+      kit.both(stuff).walls(rect((x * (wide + 2 - FLANK)) / 2, mid, FLANK, long + 2), {
+        from: low - 2,
+        to: y - 0.5,
+      });
   for (let i = 0; i <= 4; i++)
     for (const x of [-wide / 2, wide / 2])
       kit
         .near(stuff)
-        .walls(rect(x, z + out * (3 + (i * (long - 6)) / 4), 2.6, 4), { from: -3, to: y - 2.6 });
+        .walls(rect(x, z + out * (3 + (i * (long - 6)) / 4), 2.6, 4), { from: -3, to: low - 2.6 });
   kit.near("road").road(
     [
-      [0, y + 0.02, z],
-      [0, y + 0.02, z + out * long],
+      [0, y + (fall ? -UNDER : 0.02), z],
+      [0, low + (fall ? -UNDER : 0.02), z + out * long],
     ],
     road,
     8,

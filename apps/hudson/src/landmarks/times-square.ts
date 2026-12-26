@@ -258,13 +258,30 @@ function cased(kit: Parameters<Model["build"]>[0], s: Screen): void {
     .bar(before(s, s.to - 1, s.roof - 0.5, -0.5), before(s, s.to - 1, s.low, -0.5), 1);
 }
 
-/** Lit shop windows along the foot of the fronts: the canyon's floor at night. */
+/** Shops along the foot of the fronts, the canyon's floor at night: bays of lit glass, every third one a screen, dark posts between. */
 function shops(kit: Parameters<Model["build"]>[0]): void {
-  for (const [a, b, ground] of FRONTS) {
+  FRONTS.forEach(([a, b, ground], k) => {
     const { long, ...front } = wall(a, b);
+    const bays = Math.max(1, Math.round(long / 4.4));
+    const wide = (long - 0.8) / bays;
+    for (let i = 0; i < bays; i++) {
+      const from = 0.4 + wide * i;
+      const bay: Screen = {
+        ...front,
+        from: from + 0.14,
+        to: from + wide - 0.14,
+        low: ground + 0.4,
+        high: ground + 2.7,
+        corner: [false, false],
+        roof: 0,
+      };
+      const pick = i + k;
+      if (pick % 3 === 1) kit.near("screen").face(corners(bay, 0.15), uvs(bay, pick * 5));
+      else kit.near(pick % 3 ? "warmWindow" : "lampWindow").face(corners(bay, 0.15));
+    }
     const foot = { ...front, from: 0.4, to: long - 0.4, low: ground + 0.4, high: ground + 2.7 };
-    kit.near("warmWindow").face(corners({ ...foot, corner: [false, false], roof: 0 }, 0.15));
-  }
+    kit.near("black").face(corners({ ...foot, corner: [false, false], roof: 0 }, 0.1, 0.12));
+  });
 }
 
 /** Rows of lamps above and below the great screens. */
@@ -296,7 +313,8 @@ function step(v: number): [number, number, number] {
   return [1, 2, 3].map((k) => a[k]! + (b[k]! - a[k]!) * t) as [number, number, number];
 }
 
-function stairs(shape: Shape, count: number): void {
+/** `walls` takes the sides and the back, which are glass; only the steps are red. */
+function stairs(shape: Shape, walls: Shape, count: number): void {
   const [first, last] = [STEPS[0]![0], STEPS.at(-1)![0]];
   for (let i = 0; i < count; i++) {
     const [v0, v1] = [
@@ -322,7 +340,7 @@ function stairs(shape: Shape, count: number): void {
       [west, -1],
       [east, 1],
     ] as const)
-      shape.facing(
+      walls.facing(
         [
           [x, -3, -v0],
           [x, high, -v0],
@@ -333,12 +351,45 @@ function stairs(shape: Shape, count: number): void {
       );
   }
   const [high, west, east] = step(last);
-  shape.face([
+  walls.face([
     [east, -3, -last],
     [west, -3, -last],
     [west, high, -last],
     [east, high, -last],
   ]);
+}
+
+/** The back of the booth under the steps: counters behind lit glass, posts between, a red edge of light along the top. */
+function booth(kit: Parameters<Model["build"]>[0]): void {
+  const last = STEPS.at(-1)![0];
+  const [high, west, east] = step(last);
+  const bays = 8;
+  const wide = (east - west) / bays;
+  const z = -last - 0.06;
+  for (let i = 0; i < bays; i++) {
+    const [a, b] = [west + wide * i + 0.25, west + wide * (i + 1) - 0.25];
+    for (const [low, top] of [
+      [1.1, 2.7],
+      [3.6, 6.6],
+    ] as const)
+      kit.near(low < 2 ? "lampWindow" : "clearGlass").face([
+        [b, low, z],
+        [a, low, z],
+        [a, top, z],
+        [b, top, z],
+      ]);
+  }
+  for (let i = 0; i <= bays; i++)
+    kit.near("steelGrey").bar([west + wide * i, -3, z], [west + wide * i, high, z], 0.16);
+  for (const y of [3.1, 7])
+    kit.near("steelGrey").bar([west, y, z - 0.05], [east, y, z - 0.05], 0.2);
+  kit.near("lineLampRed").line(
+    [
+      [west, high + 0.05, z - 0.05],
+      [east, high + 0.05, z - 0.05],
+    ],
+    0.09,
+  );
 }
 
 /** The profile of a ball of radius `r` about `y`, for `lathe`. */
@@ -451,8 +502,9 @@ export const timesSquare: Model = {
     }
     for (const s of TICKERS) kit.both("black").face(corners(s, 0.22, 0.2));
     shops(kit);
-    stairs(kit.near("floodRed"), 27);
-    stairs(kit.far("floodRed"), 3);
+    stairs(kit.near("floodRed"), kit.near("glass"), 27);
+    booth(kit);
+    stairs(kit.far("floodRed"), kit.far("glass"), 3);
     for (const x of [-19.6, -30.6])
       kit.near("lineWhite").line(
         [

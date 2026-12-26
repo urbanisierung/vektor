@@ -163,6 +163,26 @@
     --cascivo-color-accent-active: #ffe59e;
   }
 
+  [data-mood="greenwave"] {
+    --deck-blue: #1f3d5c;
+    --deck-yellow: #3df08a;
+    --deck-dark: #070a10;
+    --deck-pillar: linear-gradient(90deg, #111826, #1c2638 35%, #0b101a);
+    --deck-pillar-edge: #2f3d55;
+    --deck-number: #fff;
+    --deck-scrim: rgb(5 8 14 / 82%);
+    --cascivo-color-background: #070a10;
+    --cascivo-color-surface: #0e131d;
+    --cascivo-color-surface-2: #172030;
+    --cascivo-color-foreground: #f1f5f8;
+    --cascivo-color-foreground-muted: #b6c1cf;
+    --cascivo-color-accent: #3df08a;
+    --cascivo-color-accent-foreground: #03170b;
+    --cascivo-color-text-on-accent: #03170b;
+    --cascivo-color-accent-hover: #6cf5a7;
+    --cascivo-color-accent-active: #97f8c1;
+  }
+
   [data-mood="wayleave"] {
     --deck-blue: #24584f;
     --deck-yellow: #7fc8a9;

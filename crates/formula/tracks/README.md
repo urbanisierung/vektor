@@ -1,0 +1,12 @@
+# Circuits
+
+`<name>.json` is written by hand, `<name>.bin` ("TRK1", see `crates/racing/src/ribbon.rs`) and `<name>.place.json`
+are made from it by `tool/build.py`; its first lines say how. Sources:
+
+- Centre line and widths: [racetrack-database](https://github.com/TUMFTM/racetrack-database), TU Munich, LGPL-3.0,
+  made from OpenStreetMap, © OpenStreetMap contributors, ODbL.
+- Where it lies on the map: [f1-circuits](https://github.com/bacinger/f1-circuits), MIT.
+- Heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS; in Austria from data.gv.at (CC BY).
+
+The game shows these credits. Its names are its own: no name, logo or corner name of a circuit's owner, none of the
+championship. Kerbs, run-off areas and barriers are by our own rules, not measured.

@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./modelled": "./src/modelled.ts",
+    "./tile": "./src/tile.ts",
     "./worker": "./src/worker.ts"
   },
   "scripts": {

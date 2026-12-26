@@ -1,0 +1,35 @@
+import type { Engine } from "@vektor/engine";
+import type { Desk, Road } from "@vektor/formula-wasm";
+import type { Session, Sim } from "@vektor/shell";
+
+/** Every part of the picture: `update` runs once per frame after `sim.view`, in the order of game.ts, and must not allocate. */
+export interface Part {
+  update(dt: number, time: number, cues: number): void;
+  /** For stills: loads what the camera sees from where it is now. */
+  settle?(): Promise<void>;
+}
+
+/** What all parts share. Whoever adds a field says here who writes it. */
+export interface Stage {
+  readonly engine: Engine;
+  readonly sim: Sim;
+  readonly session: Session;
+  /** A still: no menu, no sound. */
+  readonly still: boolean;
+  readonly params: URLSearchParams;
+  readonly road: Road;
+  readonly desk: Desk;
+  /** Of the circuit: its folder under public/. */
+  readonly track: string;
+  readonly view: View;
+}
+
+/** Which camera is on. Written by play/, read by all. */
+export interface View {
+  camera: "chase" | "cockpit" | "tv";
+  /** The car it follows: the player's, or after the finish another one. */
+  car: number;
+  back: boolean;
+  /** Less movement of the picture. */
+  calm: boolean;
+}

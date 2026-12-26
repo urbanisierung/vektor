@@ -1,0 +1,15 @@
+{
+  "name": "@vektor/greenwave-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p greenwave",
+    "lint": "cargo clippy -p greenwave --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p greenwave --check",
+    "typecheck": "cargo check -p greenwave --all-targets",
+    "test": "if [ -n \"$CI\" ] && [ -z \"$GREENWAVE\" ]; then echo in .github/workflows/greenwave.yml; else cargo nextest run --release -p greenwave; fi"
+  },
+  "dependencies": {
+    "@vektor/racing-crate": "workspace:*"
+  }
+}

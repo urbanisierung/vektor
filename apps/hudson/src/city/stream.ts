@@ -45,7 +45,14 @@ export function ringOf(rings: readonly number[], distance: number, now: number):
   return -1;
 }
 
-export function createStream(engine: Engine, city: City) {
+export function createStream(
+  engine: Engine,
+  city: Pick<City, "tile">,
+  /** Buildings left out, by the first point of their outline: something else stands there. */
+  gone: Order["gone"] = [],
+  /** Raised roads left out, see `Order`. */
+  under: Order["bare"] = [],
+) {
   const held = Array.from({ length: COLUMNS * COLUMNS }, (): Held => ({
     ring: -1,
     block: null,
@@ -125,7 +132,7 @@ export function createStream(engine: Engine, city: City) {
     }
   };
   for (const w of workers) w.addEventListener("message", receive);
-  const tall: TallOrder = { tall: new URL("tall.bin", document.baseURI).href };
+  const tall: TallOrder = { gone, tall: new URL("tall.bin", document.baseURI).href };
   workers[0]!.postMessage(tall, []);
 
   /** Orders the nearest tile that is missing. False: none. */
@@ -168,6 +175,8 @@ export function createStream(engine: Engine, city: City) {
       column,
       row,
       level: wanted as Order["level"],
+      gone,
+      bare: under,
       raw: nearest < (SOLID + 1) * TILE * 1.5,
     };
     held[best]!.ordered = true;
