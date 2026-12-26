@@ -151,3 +151,14 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - After a change: `NODE_PATH=$(npm root -g) node src/sound/render.mjs` in `apps/formula` writes WAV files and spectrograms to `/mnt/project-files/formula/sound`.
 - Open: the crowd stands at fixed places (`CROWDS` in `hear.ts`), take them from `venue`'s data; who drags and who pulls among the others is guessed from how their speed changes.
 - Never heard by a person, never run on a phone or in Safari.
+
+## Notes: race
+
+- Whole races of the computers, about ten seconds each: `cargo run --release -p formula --example races [races] [laps] [level] [weather 0..3] [place]`
+  (`OWN=1.08` drives car 0 at that pace, `TRACE=1` names hard touches). Look at the spread, touches, sets and wins after each change to the car, the tyres or the drivers.
+- Where to tune: tyres `tyres.rs`, wear of a lap `World::begin`, levels `World::skill`, mistakes, failures, damage and limits `rules.rs`,
+  stops and strategy `pit.rs`, weather `sky.rs`; how they fight `crates/racing/src/driver.rs` (`chance` decides on a move).
+- The computer drives the player's car in the pits, from 70 m before the entry until it is back on the road; `desk.box` calls it in.
+- Level 0.7, dry: 6 laps on soft or medium and 10 on medium or hard have no stop, 20 have one. 20 to 40 light touches a race, one to five hard ones, every third race loses a car.
+  A driver 1.7 s a lap faster than the field gets from place 20 to 14 in 10 laps.
+- Open: a race without stops is mostly won from the first two places. Never driven by a person against the others.

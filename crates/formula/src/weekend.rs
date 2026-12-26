@@ -23,7 +23,7 @@ fn start(seed: u32, plan: Plan, laps: u8, rivals: u8, level: f32) -> (Vec<Track>
     w.command(&tracks, Command::Autopilot(true));
     (tracks, w)
 }
-fn set(w: &mut World, tracks: &Vec<Track>, kind: u8, value: f32) {
+fn set(w: &mut World, tracks: &[Track], kind: u8, value: f32) {
     w.command(tracks, Command::Prop { kind, value });
 }
 
@@ -140,7 +140,8 @@ fn who_is_lapped_sees_blue_and_who_is_close_gets_a_boost() {
         boosts += u32::from(w.racers[..10].iter().any(|r| r.boost > 0.0));
     }
     assert!(boosts > 100);
-    let last = usize::from(w.order[9]);
+    let out = w.racers[..10].iter().filter(|r| r.out).count();
+    let last = usize::from(w.order[9 - out]);
     assert!(!w.racers[last].blue);
     // Far behind, and the first right behind it.
     let first = usize::from(w.order[0]);

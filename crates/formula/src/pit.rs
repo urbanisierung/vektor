@@ -87,7 +87,7 @@ impl World {
             }
         }
         let look = 4.0 + 0.28 * v;
-        let own = Some(stop).filter(|_| coming || x < stop + 20.0);
+        let own = (coming || x < stop + 20.0).then_some(stop);
         let mut d = if (d - track.way(x + look, own)).abs() < 1e-3 {
             d
         } else {
