@@ -45,6 +45,8 @@ export interface Session {
   paused: boolean;
   /** Offline, the world stands still, but the controls are asked: replays and scenes. Default false. */
   hold?: boolean;
+  /** How fast the picture's own things go, smoke for example: below 1 in slow motion. Default 1. */
+  pace?: number;
   /** Stay connected to the server. Set it when the player picks online play. */
   online: boolean;
   /** The local player's name. */
@@ -323,7 +325,7 @@ async function start(setup: GameSetup): Promise<void> {
     advance(dt, ticks, owed / TICK);
     online?.pump();
     tour?.fly();
-    engine.render(dt);
+    engine.render(dt * (session.pace ?? 1));
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
@@ -379,7 +381,14 @@ async function shoot(
   for (let i = 0; i < ticks; i++) {
     advance(TICK, 1, 1);
     if (i >= ticks - settle) place(views[0]!);
-    if (i < ticks - settle) continue;
+    if (i < ticks - settle) {
+      // What the parts write to buffers piles up until something is submitted, and thousands of ticks crash the page.
+      if (i % 256 === 255) {
+        engine.context.device.queue.submit([]);
+        await engine.context.device.queue.onSubmittedWorkDone();
+      }
+      continue;
+    }
     // Only now it is known where the ticks have led.
     if (i === ticks - settle) await parts.settle?.();
     engine.render(TICK);

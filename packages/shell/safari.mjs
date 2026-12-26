@@ -16,11 +16,13 @@ const GAMES = {
   heist: "/heist/play/",
   crashloop: "/crashloop/play/",
   longshadow: "/longshadow/play/",
+  formula: "/formula/play/",
   hudson: "/hudson/play/",
   gallery: "/gallery/play/",
   football: "/football/play/",
   wayleave: "/wayleave/play/",
   greenwave: "/greenwave/play/",
+  rugrailway: "/rugrailway/play/",
   keeplight: "/keeplight/play/",
 };
 /** Pretends that fingers play, so that the games choose what a phone gets. */

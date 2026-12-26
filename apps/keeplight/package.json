@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@vektor/engine": "workspace:*",
-    "@vektor/nature": "workspace:*",
+    "@vektor/plants": "workspace:*",
     "@vektor/shell": "workspace:*",
     "ts-fsrs": "catalog:",
     "uqr": "catalog:"

@@ -1,6 +1,6 @@
 /** White cottages. Their windows light up as the island around them is remembered. */
 import type { Engine, MeshData } from "@vektor/engine";
-import { GROUND } from "@vektor/nature";
+import { GROUND } from "@vektor/plants";
 import { Mesher, type V3 } from "@vektor/shell";
 import type { Land } from "./sites";
 import { createSlots } from "./slots";

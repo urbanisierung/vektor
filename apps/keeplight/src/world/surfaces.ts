@@ -1,6 +1,6 @@
 /** The one array of surface textures: ground, leaves and bark. */
 import { type Engine, isLean } from "@vektor/engine";
-import { GROUND, PLANTS } from "@vektor/nature";
+import { GROUND, PLANTS } from "@vektor/plants";
 import { paintSurfaces } from "@vektor/shell";
 
 const SETS = [GROUND, PLANTS];

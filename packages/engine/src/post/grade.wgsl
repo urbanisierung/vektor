@@ -9,8 +9,13 @@ struct LensLook {
   lit: vec3f,
   saturation: f32,
   cut: f32,
+  rush: f32,
+  heats: f32,
+  heat: array<vec4f, 8>, // MAX_HEAT: place and radius
 }
 @group(1) @binding(3) var<uniform> look: LensLook;
+@group(1) @binding(4) var velocity: texture_2d<f32>;
+@group(1) @binding(5) var scene_depth: texture_depth_2d;
 
 const BLOOM = 0.05;
 // In the corner, of the picture height: 1.5 pixels at 1440p.
@@ -111,6 +116,67 @@ fn hash(v: vec3u) -> vec2f {
   return vec2f(h.xy >> vec2u(8u)) / 16777216.0;
 }
 
+fn inside(uv: vec2f) -> vec2u {
+  let size = vec2f(textureDimensions(scene_depth));
+  return vec2u(clamp(uv * size, vec2f(0.0), size - 1.0));
+}
+
+// How far hot air bends the ray of this pixel, in UV: only for what lies behind it.
+fn shimmer(uv: vec2f) -> vec2f {
+  var bent = vec2f(0.0);
+  let aspect = g.resolution.x / g.resolution.y;
+  for (var i = 0u; i < u32(look.heats); i++) {
+    let source = look.heat[i];
+    let clip = g.view_proj * vec4f(source.xyz, 1.0);
+    if clip.w < 1.0 {
+      continue;
+    }
+    let centre = vec2f(clip.x, -clip.y) / clip.w * 0.5 + 0.5;
+    let radius = source.w * g.proj[1][1] * 0.5 / clip.w;
+    let d = (uv - centre) * vec2f(aspect, 1.0) / radius;
+    let near = saturate(1.0 - dot(d, d));
+    if near <= 0.0 {
+      continue;
+    }
+    let back = view_distance(textureLoad(scene_depth, inside(uv), 0)) - clip.w;
+    // Waves that rise, of two sizes, in the measure of the source. Air bends light by an angle however near one stands: close by
+    // the waves stay as fine and as low as from afar, or straight walls behind would look melted.
+    let far = min(radius, 0.08);
+    let p = d * vec2f(5.0, 3.5) * radius / far;
+    let t = g.time * 9.0 + f32(i) * 2.1;
+    let wave = vec2f(sin(p.y * 2.3 + t + sin(p.x * 1.7 + t * 0.6)), cos(p.x * 2.9 - t * 0.8 + sin(p.y * 3.1 + t)));
+    bent += wave * near * near * far * 0.028 * saturate(back / 2.0);
+  }
+  return bent / vec2f(aspect, 1.0);
+}
+
+// Along the way that this place of the picture goes. What travels with the camera has no way, stays sharp, and
+// gives no colour to what rushes by behind it.
+fn rushing(uv: vec2f, r: f32, sharp: vec3f, pixel: vec2u) -> vec3f {
+  let share = look.rush * smoothstep(0.3, 0.95, r);
+  if share <= 0.0 {
+    return sharp;
+  }
+  let way = textureLoad(velocity, inside(uv), 0).rg;
+  let long = length(way * g.resolution);
+  if long < 1.5 {
+    return sharp;
+  }
+  // At most a twentieth of the picture: speed, not fog.
+  let reach = way * min(share, 0.05 * g.resolution.x / long);
+  let shift = hash(vec3u(pixel, g.frame + 104729u)).x;
+  var sum = sharp;
+  var total = 1.0;
+  for (var i = 0; i < 8; i++) {
+    let at = uv + reach * ((f32(i) + shift) / 8.0 - 0.5);
+    let other = textureLoad(velocity, inside(at), 0).rg;
+    let w = smoothstep(0.15, 0.5, length(other * g.resolution) / long);
+    sum += load(at) * w;
+    total += w;
+  }
+  return sum / total;
+}
+
 @fragment
 fn fs(in: Fullscreen) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(picture));
@@ -118,11 +184,18 @@ fn fs(in: Fullscreen) -> @location(0) vec4f {
   let r = length(from_centre) / length(0.5 * size);
   // Red spreads outwards, blue inwards.
   let fringe = from_centre / max(length(from_centre), 1e-3) * FRINGE * size.y * r * r * r / size;
-  let centre = load(in.uv);
-  var color = vec3f(load(in.uv - fringe).r, centre.g, load(in.uv + fringe).b);
+  var uv = in.uv;
+  if look.heats > 0.0 {
+    uv += shimmer(uv);
+  }
+  let centre = load(uv);
+  var color = vec3f(load(uv - fringe).r, centre.g, load(uv + fringe).b);
+  if look.rush > 0.0 {
+    color = rushing(uv, r, color, vec2u(in.position.xy));
+  }
   if SHARPEN > 0.0 {
     // Television sharpens more than film.
-    color = max(color + sharpening(in.uv, centre) * select(1.0, 1.8, floods.on != 0u), vec3f(0.0));
+    color = max(color + sharpening(uv, centre) * select(1.0, 1.8, floods.on != 0u), vec3f(0.0));
   }
   color = mix(color, textureSampleLevel(bloom, linear_clamp, in.uv, 0.0).rgb, BLOOM);
   color *= g.exposure * adapted * EXPOSURE_BIAS * (1.0 - VIGNETTE * r * r);

@@ -1,1 +1,1 @@
-export { GROUND } from "@vektor/nature";
+export { GROUND } from "@vektor/plants";

@@ -26,8 +26,10 @@ fn pull(vertex: u32, instance: u32) -> GroundVertex {
   return ground_vertex(vertex, instance);
 }
 fn vary(in: GroundVertex) -> Varying {
-  let shape = textureLoad(ground_map, min(in.at >> vec2u(in.level),
-    textureDimensions(ground_map, in.level) - 1u), 0, in.level);
+  let halved = land.map_step - 1u;
+  let level = max(in.level, halved);
+  let shape = textureLoad(ground_map, min(in.at >> vec2u(level),
+    textureDimensions(ground_map, level - halved) - 1u), 0, level - halved);
   var out: Varying;
   out.clip = g.view_proj * vec4f(in.position, 1.0);
   out.world = in.position;
@@ -47,8 +49,9 @@ struct Pair {
   b: u32,
   share: f32, // 0..0.5
 }
-fn pair_at(q: vec2f) -> Pair {
-  let last = f32(land.side) - 2.0;
+fn pair_at(samples: vec2f) -> Pair {
+  let q = samples / f32(land.map_step);
+  let last = f32((land.side - 1u) / land.map_step) - 1.0;
   let cell = clamp(floor(q), vec2f(0.0), vec2f(last));
   let f = saturate(q - cell);
   let c = vec2u(cell);
@@ -85,8 +88,12 @@ fn pair_at(q: vec2f) -> Pair {
   return Pair(which.x, which.y, rest.y / max(rest.x + rest.y, 1e-4));
 }
 
-fn choose(layer: u32) {
+fn choose(cover: u32) {
+  let layer = layer_of(cover);
   material = materials[land.layers[layer / 4u][layer % 4u]];
+  if cover >= 16u {
+    material.base *= land.fields[(cover - 16u) * 2u].rgb;
+  }
   if material.tiling <= 0.0 {
     material.tiling = 0.25;
   }
@@ -188,6 +195,11 @@ fn surface(in: Varying) -> Surface {
   var height = 0.5;
   var tilt = vec3f(0.0);
   let gone = smoothstep(0.55 * land.far, land.far, d);
+  plants = 0.0;
+  if gone >= 1.0 {
+    choose(u32(textureLoad(ground_map, vec2u(uv * vec2f(textureDimensions(ground_map))), 0, 0).a + 0.5));
+    plants = material.translucency;
+  }
   if gone < 1.0 {
     // Borders wander by a metre or two, so that the grid of samples does not show.
     let q = in.world.xz;
@@ -226,12 +238,16 @@ fn surface(in: Varying) -> Surface {
         layer.tilt += 0.7 * wide.tilt;
         layer.occlusion *= mix(1.0, wide.occlusion, 0.6);
       }
+      let work = worked(select(both.a, both.b, i == 1u), q, v, length(max(abs(dx.xz), abs(dy.xz))));
+      layer.albedo = vec4f(layer.albedo.rgb * work.tone, layer.albedo.a);
+      layer.tilt += work.tilt;
       let reach = share * (0.35 + layer.albedo.a);
       // What the higher one of two wins at the border.
       let weight = max(reach - (top - 0.12), 0.0);
       let old = max(top - (max(reach, top) - 0.12), 0.0);
       let t = select(weight / max(weight + old, 1e-4), 1.0, i == 0u || top == 0.0);
       tinted = mix(tinted, material.base * layer.albedo.rgb, t);
+      plants = mix(plants, material.translucency, t);
       near = Layer(mix(near.albedo, layer.albedo, t), mix(near.rough, layer.rough * material.roughness, t),
         mix(near.occlusion, layer.occlusion, t), mix(near.tilt, layer.tilt, t));
       top = max(top, reach);
@@ -245,6 +261,7 @@ fn surface(in: Varying) -> Surface {
   choose(0u);
   material.clearcoat = 0.0;
   material.metallic = 0.0;
+  material.translucency = 0.0; // the ground is no leaf
   material.emissive = vec3f(0.0);
 
   if shape.b > -1.0 {
@@ -276,5 +293,6 @@ fn surface(in: Varying) -> Surface {
   out.occlusion = occlusion;
   out.coat_roughness = 0.05;
   out.puddle = 0.0;
+  plants *= 1.0 - 0.6 * rain;
   return out;
 }

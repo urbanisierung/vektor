@@ -3,7 +3,7 @@
  * lamps share: iron and stone once, glass and flame once per step of brightness.
  */
 import { addLight, type Engine, isLean, LightKind, type MeshData, type Rgb } from "@vektor/engine";
-import { GROUND } from "@vektor/nature";
+import { GROUND } from "@vektor/plants";
 import { Mesher, type V3 } from "@vektor/shell";
 import type { Spot } from "./sites";
 import { createSlots, type Slots } from "./slots";

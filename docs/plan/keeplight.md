@@ -22,7 +22,7 @@ No wasm, no server, no accounts. Ages 10 to 14, menus in English (our choices).
 | `src/world`       | islands, sea, lamps, houses, lighthouse, boats, stars, the three rings  |
 | `src/fly`         | flight, the paper bird, the camera                                      |
 | `src/play`        | round (fly, ask, through, read), card, menus, editor, sound             |
-| `packages/nature` | trees, grass and ground, shared with Longshadow                         |
+| `packages/plants` | trees, grass and ground, shared with Longshadow                         |
 
 ## Seeing and playing it
 

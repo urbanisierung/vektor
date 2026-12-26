@@ -1,7 +1,7 @@
 /** Trees, boulders and bushes of all islands. Those of a sunken island have no place yet. */
 import type { Engine, Material, MaterialId, MeshData } from "@vektor/engine";
 import { isLean } from "@vektor/engine";
-import { GROUND, growBoulder, growBush, growTree, type TreeKind } from "@vektor/nature";
+import { GROUND, growBoulder, growBush, growTree, type TreeKind } from "@vektor/plants";
 import type { Land } from "./sites";
 import { createSlots, type Slots } from "./slots";
 import { layer } from "./surfaces";

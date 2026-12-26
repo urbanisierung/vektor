@@ -83,6 +83,12 @@ test("Longshadow is played alone, from its own folder", () => {
   expect(soloOnly("tag")).toBe(false);
 });
 
+test("Purple Sector is driven alone, from its own folder", () => {
+  expect(pageUrl("/", "formula")).toBe("/formula/");
+  expect(gameUrl("/", "solo", "", "", "formula")).toBe("/formula/play/index.html?offline=");
+  expect(soloOnly("formula")).toBe(true);
+});
+
 test("Hudson is played alone, from its own folder", () => {
   expect(pageUrl("/", "hudson")).toBe("/hudson/");
   expect(gameUrl("/x", "solo", "?tier=low", "", "hudson")).toBe(
@@ -109,6 +115,12 @@ test("Wayleave is played alone, from its own folder", () => {
   expect(pageUrl("/", "wayleave")).toBe("/wayleave/");
   expect(gameUrl("/", "solo", "", "", "wayleave")).toBe("/wayleave/play/index.html?offline=");
   expect(soloOnly("wayleave")).toBe(true);
+});
+
+test("Rug Railway is played from its own folder, without a server", () => {
+  expect(pageUrl("/", "rugrailway")).toBe("/rugrailway/");
+  expect(gameUrl("/", "solo", "", "", "rugrailway")).toBe("/rugrailway/play/index.html?offline=");
+  expect(soloOnly("rugrailway")).toBe(true);
 });
 
 test("Green Wave is driven alone, from its own folder", () => {

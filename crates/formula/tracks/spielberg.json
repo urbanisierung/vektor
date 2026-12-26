@@ -13,6 +13,8 @@
   ],
   "rules": [
     { "from": 4060, "to": 330, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 4094, "to": 336, "side": "right", "to wall": 27, "near": "asphalt" },
+    { "from": 4070, "to": 376, "side": "right", "near": "asphalt", "verge": -0.008 },
     { "from": 4060, "to": 330, "side": "left", "wall": 9, "far": "grass" },
     { "from": 400, "to": 560, "side": "left", "near": "asphalt", "apron": 16, "far": "gravel" },
     { "from": 1340, "to": 1500, "side": "left", "near": "asphalt", "apron": 20, "far": "gravel" },

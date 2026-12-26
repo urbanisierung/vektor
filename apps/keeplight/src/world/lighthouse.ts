@@ -1,6 +1,6 @@
 /** The tower in the middle of the sea, its turning light and the jetty. */
 import { addLight, type Engine, LightKind, type MeshData, type Rgb } from "@vektor/engine";
-import { GROUND } from "@vektor/nature";
+import { GROUND } from "@vektor/plants";
 import { Mesher, type V3 } from "@vektor/shell";
 import { HOME, type Land } from "./sites";
 import { createSlots } from "./slots";

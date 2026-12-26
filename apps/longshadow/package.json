@@ -18,8 +18,8 @@
   "dependencies": {
     "@vektor/longshadow-wasm": "workspace:*",
     "@vektor/engine": "workspace:*",
-    "@vektor/nature": "workspace:*",
     "@vektor/people": "workspace:*",
+    "@vektor/plants": "workspace:*",
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {

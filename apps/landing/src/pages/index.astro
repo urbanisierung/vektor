@@ -10,8 +10,10 @@ import crashloop from "../stills/crashloop-hero.webp";
 import football from "../stills/football-hero.webp";
 import deck9 from "../stills/hero.webp";
 import gallery from "../stills/gallery-hero.webp";
+import formula from "../stills/formula-hero.webp";
 import heist from "../stills/heist-hero.webp";
 import greenwave from "../stills/greenwave-hero.webp";
+import rugrailway from "../stills/rugrailway-hero.webp";
 import happypath from "../stills/happypath-hero.webp";
 import keeplight from "../stills/keeplight-hero.webp";
 import hudson from "../stills/hudson-hero.webp";
@@ -58,6 +60,13 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     text: "You are on call in a building that is a Kubernetes cluster. Something is broken. Walk there and fix it with the real kubectl.",
   },
   {
+    game: "formula",
+    still: formula,
+    alt: "A violet and orange single-seater next to a pink one at full speed, evening sun behind clouds over a wooded valley",
+    stripe: "#b44cff",
+    text: "Single-seaters on a circuit with the true shape of a real one, in the hills of Styria. Qualify, race nineteen others, stop for tyres before the rain does it for you.",
+  },
+  {
     game: "hudson",
     still: hudson,
     alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds",
@@ -86,6 +95,13 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     text: "Race five rivals through New York at night. The traffic lights run in waves: ride the green and it carries you. Send your drive to a friend as a link.",
   },
   {
+    game: "rugrailway",
+    still: rugrailway,
+    alt: "A wooden toy train on a patterned rug in morning sun, with a knitted bear beside the track",
+    stripe: "#e9ae3a",
+    text: "For children from about four to seven. Draw a line on the rug, and it becomes wooden track. A small train drives over it, and one tap gets you in.",
+  },
+  {
     game: "happypath",
     still: happypath,
     alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right",
@@ -110,8 +126,8 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
 ---
 
 <Page
-  title="Vektor: eleven games and a museum in your browser"
-  description="Vektor is a WebGPU engine with eleven browser games and a museum: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Hudson, Floodlight, Wayleave, Green Wave, Happy Path, Keeplight and After Hours. Play each on your own, with nothing to install."
+  title="Vektor: thirteen games and a museum in your browser"
+  description="Vektor is a WebGPU engine with thirteen browser games and a museum: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Purple Sector, Hudson, Floodlight, Wayleave, Green Wave, Rug Railway, Happy Path, Keeplight and After Hours. Play each on your own, with nothing to install."
   color="#0a0c10"
   mood="vektor"
 >
@@ -119,8 +135,8 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     <header class="intro">
       <h1>Vektor</h1>
       <p class="lead">
-        A WebGPU engine with eleven games and a museum made for it. They run in the browser with nothing to install,
-        and you can play each one alone: race, drift, climb, fly, play football, build a city, repair a cluster, walk through a diagram, learn for school, or only look at the art.
+        A WebGPU engine with thirteen games and a museum made for it. They run in the browser with nothing to install,
+        and you can play each one alone: drift, race, climb, fly, play football, build a city, repair a cluster, walk through a diagram, lay a toy railway, learn for school, or only look at the art.
       </p>
       <Play client:load base={base} server={server} hub />
     </header>

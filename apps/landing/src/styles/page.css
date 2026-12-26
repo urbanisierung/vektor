@@ -163,6 +163,27 @@
     --cascivo-color-accent-active: #ffe59e;
   }
 
+  [data-mood="formula"] {
+    --still-position: 45%;
+    --deck-blue: #43217a;
+    --deck-yellow: #b44cff;
+    --deck-dark: #0d0a14;
+    --deck-pillar: linear-gradient(90deg, #1d1730, #2c2247 35%, #130f20);
+    --deck-pillar-edge: #4a3a72;
+    --deck-number: #fff;
+    --deck-scrim: rgb(10 7 18 / 82%);
+    --cascivo-color-background: #0d0a14;
+    --cascivo-color-surface: #15111f;
+    --cascivo-color-surface-2: #211a31;
+    --cascivo-color-foreground: #f5f2fa;
+    --cascivo-color-foreground-muted: #bfb6d0;
+    --cascivo-color-accent: #c57aff;
+    --cascivo-color-accent-foreground: #17062b;
+    --cascivo-color-text-on-accent: #17062b;
+    --cascivo-color-accent-hover: #d49bff;
+    --cascivo-color-accent-active: #e2bcff;
+  }
+
   [data-mood="greenwave"] {
     --deck-blue: #1f3d5c;
     --deck-yellow: #3df08a;
@@ -181,6 +202,30 @@
     --cascivo-color-text-on-accent: #03170b;
     --cascivo-color-accent-hover: #6cf5a7;
     --cascivo-color-accent-active: #97f8c1;
+  }
+
+  /* A child's room in the morning: paper, beech and the red of the engine. */
+  [data-mood="rugrailway"] {
+    --deck-blue: #33668f;
+    --deck-yellow: #e9ae3a;
+    --deck-dark: #3b2f2a;
+    --deck-pillar: linear-gradient(90deg, #e4c08f, #f1d7ae 35%, #d8b07b);
+    --deck-pillar-edge: #c99a63;
+    --deck-number: #fff;
+    --deck-scrim: rgb(251 244 228 / 86%);
+    --cascivo-color-background: #fbf4e4;
+    --cascivo-color-surface: #fffaf0;
+    --cascivo-color-surface-2: #f3e6cb;
+    --cascivo-color-foreground: #33271f;
+    --cascivo-color-text: #33271f;
+    --cascivo-color-foreground-muted: #5c4c41;
+    --cascivo-color-text-subtle: #65554a;
+    --cascivo-color-border: #dcc9a6;
+    --cascivo-color-accent: #b23a27;
+    --cascivo-color-accent-foreground: #fff;
+    --cascivo-color-text-on-accent: #fff;
+    --cascivo-color-accent-hover: #98301f;
+    --cascivo-color-accent-active: #7f2618;
   }
 
   [data-mood="wayleave"] {
@@ -390,7 +435,7 @@
   }
 
   /* Two words stand on two lines. */
-  :is([data-mood="tag"], [data-mood="heist"]) h1 {
+  :is([data-mood="tag"], [data-mood="heist"], [data-mood="formula"], [data-mood="rugrailway"]) h1 {
     font-size: clamp(4.5rem, 10vw, 9rem);
     line-height: 0.85;
     white-space: normal;
@@ -406,7 +451,9 @@
     display: inline;
   }
 
-  :is([data-mood="tag"], [data-mood="heist"]) h1 b {
+  :is([data-mood="tag"], [data-mood="heist"], [data-mood="formula"], [data-mood="rugrailway"])
+    h1
+    b {
     display: block;
   }
 
@@ -474,6 +521,16 @@
     padding-block-start: clamp(0.75rem, 3vw, 3rem);
   }
 
+  [data-mood="rugrailway"] .hero picture::after {
+    background:
+      linear-gradient(0deg, var(--cascivo-color-background), transparent 40%),
+      linear-gradient(75deg, var(--deck-scrim) 25%, transparent 60%);
+  }
+  @media (width < 700px) {
+    [data-mood="rugrailway"] .hero picture::after {
+      background: linear-gradient(0deg, var(--cascivo-color-background) 22%, transparent 66%);
+    }
+  }
   [data-mood="tag"] .hero picture::after {
     content: none;
   }

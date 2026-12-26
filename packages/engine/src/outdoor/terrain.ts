@@ -2,7 +2,15 @@
  * The ground: patches of a quadtree picked on the GPU (terrainplan.ts), drawn inside the scene's passes, painted
  * with up to 16 materials (terrain_shade.wgsl).
  */
-import { type EngineContext, type MeshData, type Stats, type Terrain, type Tier } from "../api";
+import {
+  type EngineContext,
+  type LandField,
+  FieldWork,
+  type MeshData,
+  type Stats,
+  type Terrain,
+  type Tier,
+} from "../api";
 import { mat4 } from "../math";
 import brdfShader from "../renderer/brdf.wgsl?raw";
 import { frustumPlanes } from "../renderer/cull";
@@ -19,6 +27,7 @@ import groundShader from "./terrain.wgsl?raw";
 import bakeShader from "./terrain_bake.wgsl?raw";
 import cullShader from "./terrain_cull.wgsl?raw";
 import passShader from "./terrain_passes.wgsl?raw";
+import fieldsShader from "./fields.wgsl?raw";
 import shadeShader from "./terrain_shade.wgsl?raw";
 import sunShader from "./terrain_sun.wgsl?raw";
 import { flood, surfaceAt } from "./waterplan";
@@ -38,6 +47,9 @@ const MAP_FORMAT = "rgba16float";
 const NORMALS_FORMAT = "rg16float";
 const VIEW_FLOATS = 64;
 const LAND_FLOATS = 28;
+/** `Terrain.fields`: cover values from 16 to 254 or 255. */
+export const MAX_FIELDS = 240;
+const FIELD_FLOATS = 8;
 const ARGUMENT_WORDS = 5;
 const TIDE = 24;
 
@@ -52,6 +64,32 @@ export function structOf(code: string, name: string): string {
   const at = code.indexOf(`struct ${name} {`);
   if (at < 0) throw new Error(`no struct ${name} in the shader`);
   return `${code.slice(at, code.indexOf("\n}", at))}\n}\n`;
+}
+
+/** Of `Land.fields` in land.wgsl. */
+export function packFields(
+  fields: readonly LandField[],
+  layers: number,
+): Float32Array<ArrayBuffer> {
+  if (fields.length > MAX_FIELDS)
+    throw new RangeError(`a terrain has at most ${MAX_FIELDS} fields`);
+  const out = new Float32Array(fields.length * FIELD_FLOATS);
+  fields.forEach(({ layer, tint, rows }, i) => {
+    if (!(layer >= 0 && layer < layers)) throw new RangeError(`field ${i} has no layer ${layer}`);
+    out.set([...(tint ?? [1, 1, 1]), layer], i * FIELD_FLOATS);
+    if (!rows) return;
+    const strength = Math.min(Math.max(rows.strength, 0), 0.99);
+    out.set(
+      [
+        Math.cos(rows.direction),
+        Math.sin(rows.direction),
+        rows.apart,
+        FieldWork[rows.work] + strength,
+      ],
+      i * FIELD_FLOATS + 4,
+    );
+  });
+  return out;
 }
 
 /** What others read of the ground; `land.wgsl` explains it. */
@@ -138,7 +176,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
 
     const ground = landShader + groundShader;
     const helpers = before(surfaceShader, "surface");
-    const painted = structOf(vertexShader, "MaterialData") + helpers + shadeShader;
+    const painted = structOf(vertexShader, "MaterialData") + helpers + fieldsShader + shadeShader;
     const shown = paint ? structOf(vertexShader, "MaterialData") + helpers + paint.shader : painted;
     const lit =
       ctx.common + ground + shown + brdfShader + probeLookup + mirrorLookup + opaqueShader;
@@ -391,16 +429,20 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       ]);
     const heightMap = grid("heights", "r32float");
     const coverMap = grid("cover", "r8uint");
+    const halved = !!terrain.halved && !terrain.streets;
     // Streets know their own water.
-    const waterMap = grid("water", "r32float", normals ? 1 : side);
+    const dry = normals || halved;
+    const waterMap = grid("water", "r32float", dry ? 1 : side);
     fill(heightMap, heights);
     fill(coverMap, cover);
-    if (!normals) fill(waterMap, new Float32Array(side * side).fill(DRY));
-    const mips = Math.floor(Math.log2(side)) + 1;
+    if (dry) device.queue.writeTexture({ texture: waterMap }, new Float32Array([DRY]), {}, [1]);
+    else fill(waterMap, new Float32Array(side * side).fill(DRY));
+    const across = halved ? (side - 1) / 2 + 1 : side;
+    const mips = Math.floor(Math.log2(across)) + 1;
     const map = device.createTexture({
       label: "ground map",
       format: normals ? NORMALS_FORMAT : MAP_FORMAT,
-      size: [side, side, normals ? 1 : 2],
+      size: [across, across, normals ? 1 : 2],
       mipLevelCount: mips,
       usage: TEXTURE_BINDING | RENDER_ATTACHMENT,
     });
@@ -412,7 +454,8 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     device.queue.writeBuffer(bounds, 0, nodes.bounds);
-    const info = new Float32Array(LAND_FLOATS);
+    const info = new Float32Array(LAND_FLOATS + MAX_FIELDS * FIELD_FLOATS);
+    info.set(packFields(terrain.fields ?? [], layers.length), LAND_FLOATS);
     const infoWords = new Uint32Array(info.buffer);
     info.set([min[0], min[1], spacing]);
     infoWords[3] = side;
@@ -423,6 +466,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     info[7] = tier.relief;
     infoWords.set(layers, 8);
     info[TIDE + 1] = tier.detail;
+    infoWords[TIDE + 2] = halved ? 2 : 1;
     const land = device.createBuffer({
       label: "land",
       size: info.byteLength,
@@ -529,7 +573,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         device.queue.writeBuffer(bounds, 0, nodes.bounds);
       },
       sendWater: (depth: Float32Array<ArrayBuffer>): void => {
-        if (!normals) fill(waterMap, depth);
+        if (!dry) fill(waterMap, depth);
       },
       bake(encoder: GPUCommandEncoder, globals: GPUBindGroup): void {
         const group = device.createBindGroup({

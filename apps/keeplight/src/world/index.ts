@@ -1,6 +1,6 @@
 /** The night sea: puts islands into it, keeps their lamps, houses and animals as bright as what is remembered. */
 import type { Engine, GrassKind, MaterialId, MeshData, Rgb } from "@vektor/engine";
-import { GROUND } from "@vektor/nature";
+import { GROUND } from "@vektor/plants";
 import { PER_ISLAND } from "../cards/set";
 import { createHouses } from "./houses";
 import { createLamps, FLAME, type Shown } from "./lamps";

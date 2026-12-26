@@ -1,0 +1,508 @@
+"""Makes what lies around a circuit out of open data: land.bin, country.bin and far.bin in apps/formula/public/<name>.
+
+    /tmp/fv/bin/python crates/formula/tool/fetch.py spielberg /tmp/map
+    /tmp/fv/bin/python crates/formula/tool/country.py spielberg /tmp/map
+
+Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
+
+country.bin: "CTY1", u32 length of the JSON, the JSON, then
+  SIDE * SIDE u8: what covers the ground, a `COVER`, from 16 on the field `fields[v - 16]`;
+  `trees` times u8 kind (`TREES`), u8 size (100: full grown), i16 x, i16 z (eighths of a metre), sorted by kind;
+  `outer` times the same and i16 decimetres above the start line: trees past the edge of land.bin.
+JSON: fields [kind in FIELDS, degrees of its rows], houses [kind in HOUSES, x, z, half length, half width, degrees, height
+of the eaves] in decimetres, roads [kind in ROADS, width, x, z, x, z ..] in decimetres, water {points [x, y, z ..] in decimetres,
+triangles}, pylons [x, z], hedges [x, z, x, z].
+
+far.bin: "FAR1", u32 columns, u32 rows, f32 reach, then i16 heights in half metres, delta coded along a row, then per
+place u8 wood, u8 crops, u8 town, u8 bare rock. Places as `map_point` in packages/engine/src/outdoor/beyond.wgsl has them. What lies far
+is lowered as the earth bends, and between two rows of the mesh the summits count, so that the skyline is the true one.
+"""
+
+import gzip
+import json
+import math
+import pathlib
+import struct
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import pyarrow.parquet as pq
+import shapely
+from PIL import Image, ImageDraw
+from scipy import ndimage
+from scipy.spatial import cKDTree
+from shapely import affinity
+from shapely.ops import split
+
+from build import HERE, Heights
+from land import SIDE, SPACING, make, save
+
+COVER = ["turf", "meadow", "wood", "gravel", "asphalt", "stones", "soil"]
+FIELDS = ["mown", "hay", "grass", "wheat", "barley", "maize", "soil"]
+TREES = ["spruce", "larch", "beech", "small", "bush", "spruces", "mixed", "beeches"]
+HOUSES = ["house", "farm", "shed", "hall", "flats", "church", "hangar"]
+ROADS = {"motorway": 11, "secondary": 6.8, "tertiary": 5.6, "unclassified": 4.6, "residential": 4.8, "service": 3.6, "track": 2.8, "cycleway": 2.4}
+HALF = (SIDE - 1) * SPACING / 2
+NEAR_WOOD = 330  # metres from the road up to which trees stand on their own; further out six share an instance
+OUTER = 700  # metres past the edge that still get trees
+COLUMNS, ROWS, REACH = 2048, 512, 40000
+SPREAD, INSET, MESH_ROWS = 36, 12, 5  # as in beyond.wgsl and beyond.ts
+EARTH = 6_371_000 / 0.87  # its radius, as light bends
+
+
+class Map:
+    def __init__(self, folder, where):
+        self.folder, self.where = folder, where
+
+    def rows(self, kind):
+        lon, lat = self.where["lon"], self.where["lat"]
+        east, north = self.where["metresEast"], self.where["metresNorth"]
+        for row in pq.read_table(self.folder / f"{kind}.parquet").to_pylist():
+            shape = shapely.from_wkb(row["geometry"])
+            shape = affinity.affine_transform(shape, [east, 0, 0, -north, -lon * east, lat * north])
+            yield row, shape if shape.is_valid else shapely.make_valid(shape)
+
+
+def parts(shape, kind="Polygon"):
+    if shape.geom_type == kind:
+        return [shape] if not shape.is_empty else []
+    return [p for g in getattr(shape, "geoms", []) for p in parts(g, kind)]
+
+
+class Raster:
+    """Shapes drawn on a square grid whose first sample lies at `low` on both axes."""
+
+    def __init__(self, side, spacing, low):
+        self.side, self.spacing, self.low = side, spacing, low
+
+    def points(self, ring):
+        return [((x - self.low) / self.spacing, (y - self.low) / self.spacing) for x, y in ring.coords]
+
+    def mask(self, shapes, width=None):
+        image = Image.new("L", (self.side, self.side))
+        draw = ImageDraw.Draw(image)
+        for shape in shapes:
+            for line in parts(shape, "LineString"):
+                draw.line(self.points(line), fill=1, width=max(1, round(width / self.spacing)))
+            for polygon in parts(shape):
+                if polygon.interiors:
+                    own = Image.new("L", image.size)
+                    pen = ImageDraw.Draw(own)
+                    pen.polygon(self.points(polygon.exterior), fill=1)
+                    for hole in polygon.interiors:
+                        pen.polygon(self.points(hole), fill=0)
+                    image.paste(1, (0, 0), own.point(lambda v: v * 255))
+                else:
+                    draw.polygon(self.points(polygon.exterior), fill=1)
+        return np.asarray(image).astype(bool)
+
+
+def noise(shape, sigma, rng):
+    v = ndimage.gaussian_filter(rng.standard_normal(shape), sigma, mode="wrap")
+    return v / v.std()
+
+
+def longest(shape):
+    """The rectangle around a shape: middle, unit vector of its longer side, half length, half width."""
+    c = np.array(shape.minimum_rotated_rectangle.exterior.coords)[:4]
+    a, b = c[1] - c[0], c[2] - c[1]
+    if np.hypot(*a) < np.hypot(*b):
+        a, b = b, a
+    long = max(np.hypot(*a), 0.1)
+    return c.mean(0), a / long, long / 2, np.hypot(*b) / 2
+
+
+def strips(shape, size, rng):
+    """Cuts land into fields of about `size` square metres, across its longer side."""
+    if shape.area < 700:
+        return []
+    if shape.area < 1.5 * size:
+        return [shape]
+    middle, way, long, _ = longest(shape)
+    at = middle + way * long * rng.uniform(-0.25, 0.25)
+    across = np.array([-way[1], way[0]]) * 5000
+    halves = parts(split(shape, shapely.LineString([at - across, at + across])))
+    if len(halves) < 2:
+        return [shape]
+    return [f for half in halves for f in strips(half, size, rng)]
+
+
+def boxes(shape, depth=0):
+    """A building's outline as one to four rectangles."""
+    middle, way, long, wide = longest(shape)
+    if shape.area > 0.8 * 4 * long * wide or depth == 2 or shape.area < 60:
+        return [(middle, way, long, wide)]
+    best = None
+    for share in np.linspace(-0.6, 0.6, 9):
+        for axis, reach in ((way, long), (np.array([-way[1], way[0]]), wide)):
+            at, across = middle + axis * reach * share, np.array([-axis[1], axis[0]]) * 1000
+            pieces = parts(split(shape, shapely.LineString([at - across, at + across])))
+            rest = sum(p.minimum_rotated_rectangle.area - p.area for p in pieces)
+            if len(pieces) > 1 and (best is None or rest < best[0]):
+                best = rest, pieces
+    if best is None:
+        return [(middle, way, long, wide)]
+    return [b for p in best[1] if p.area > 12 for b in boxes(p, depth + 1)]
+
+
+def ring_radius(angle, row):
+    square = 1 / np.maximum(np.abs(np.sin(angle)), np.abs(np.cos(angle)))
+    edge = HALF * square
+    t = (np.maximum(row, 1) - 1) / (ROWS - 2)
+    r = edge + (REACH - edge) * ((SPREAD**t - 1) / (SPREAD - 1))
+    return np.where(row < 0.5, (HALF - INSET) * square, r)
+
+
+class Wide(Heights):
+    """The same heights, coarser, for many places at once."""
+
+    zoom = 12
+
+    def many(self, lon, lat):
+        n = 256 * 2**self.zoom
+        x = (lon + 180) / 360 * n - 0.5
+        y = (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n - 0.5
+        x0, y0 = int(x.min()) // 256, int(y.min()) // 256
+        x1, y1 = int(x.max() + 1) // 256, int(y.max() + 1) // 256
+        names = [(i, j) for j in range(y0, y1 + 1) for i in range(x0, x1 + 1)]
+        with ThreadPoolExecutor(16) as pool:
+            tiles = list(pool.map(lambda t: self.tile(*t), names))
+        w = x1 - x0 + 1
+        sheet = np.block([[tiles[j * w + i] for i in range(w)] for j in range(y1 - y0 + 1)])
+        return ndimage.map_coordinates(sheet, [y - y0 * 256, x - x0 * 256], order=1)
+
+
+def far(name, where, chart, out):
+    angle = np.arange(COLUMNS) / COLUMNS * 2 * math.pi
+    row = np.arange(ROWS)[:, None]
+    r = ring_radius(angle[None], row)
+    x, z = np.sin(angle) * r, -np.cos(angle) * r
+    lon, lat = where["lon"] + x / where["metresEast"], where["lat"] - z / where["metresNorth"]
+    h = Wide().many(lon, lat) - where["height"] - r * r / (2 * EARTH)
+    # The mesh has every fifth row: a summit between two of them counts for both, more so where they lie far apart.
+    k = np.exp(-0.5 * (np.arange(-4, 5) / 1.8) ** 2)[:, None]
+    soft = 40.0
+    top = np.exp((h - h.max()) / soft)
+    top = np.log(ndimage.convolve(top, k / k.sum(), mode="nearest")) * soft + h.max()
+    share = np.clip((np.gradient(r, axis=0) * MESH_ROWS - 60) / 200, 0, 1)
+    h = h + (top - h) * share
+    grid = Raster(4096, 20.0, -20.0 * 2048)
+    wanted = {"forest": "wood", "crop": "crops", "grass": "crops", "urban": "town", "barren": "rock", "snow": "rock", "moss": "rock"}
+    shapes = {"wood": [], "crops": [], "town": [], "rock": []}
+    for land, shape in chart.rows("land_cover"):
+        # The same land is in there once more for each scale of a map, ever coarser.
+        if land["subtype"] in wanted and land["cartography"]["max_zoom"] >= 15:
+            shapes[wanted[land["subtype"]]].append(shape)
+    bytes_ = []
+    for kind in shapes:
+        mask = grid.mask(shapes[kind]).astype(np.float32)
+        near = ndimage.gaussian_filter(mask, 1.0)
+        wide = ndimage.gaussian_filter(mask, 4.0)
+        at = [(z - grid.low) / grid.spacing, (x - grid.low) / grid.spacing]
+        t = np.clip((r - 6000) / 14000, 0, 1)
+        v = ndimage.map_coordinates(near, at, order=1) * (1 - t) + ndimage.map_coordinates(wide, at, order=1) * t
+        bytes_.append(np.round(np.clip(v, 0, 1) * 255).astype(np.uint8))
+    steps = np.round(h * 2).astype(np.int64)
+    delta = np.diff(steps, axis=1, prepend=0).astype("<i2")
+    data = b"FAR1" + struct.pack("<IIf", COLUMNS, ROWS, REACH) + delta.tobytes() + np.stack(bytes_, 2).tobytes()
+    (out / "far.bin").write_bytes(gzip.compress(data, 9, mtime=0))
+    return h, bytes_[0]
+
+
+def main():
+    name, folder = sys.argv[1], pathlib.Path(sys.argv[2]) / sys.argv[1]
+    where = json.loads((HERE / "tracks" / f"{name}.place.json").read_text())
+    out = HERE.parents[1] / "apps/formula/public" / name
+    chart = Map(folder, where)
+    rng = np.random.default_rng(1969)
+    land, nodes = make(name)
+    far_heights, far_wood = far(name, where, chart, out)
+
+    grid = Raster(SIDE, SPACING, -HALF)
+    square = shapely.box(-HALF, -HALF, HALF, HALF)
+    axis = np.arange(SIDE) * SPACING - HALF
+    gx, gz = np.meshgrid(axis, axis)
+
+    # The road: metres past its wall, and what the pits need, right of the start straight.
+    p = nodes[:, [0, 2]]
+    tree = cKDTree(p)
+    ahead = np.roll(p, -1, 0) - p
+    step = np.hypot(*ahead.T)
+    ahead /= step[:, None]
+    along = np.r_[0, np.cumsum(step)[:-1]]
+    total = step.sum()
+
+    def beside(x, z):
+        """Metres past the wall; whether the pits stand there; metres from the middle of the road."""
+        d, i = tree.query(np.stack([x, z], -1))
+        ox, oz = x - p[i, 0], z - p[i, 1]
+        right = -ahead[i, 1] * ox + ahead[i, 0] * oz > 0
+        wall = np.where(right, nodes[i, 11 + 5], nodes[i, 3 + 5])
+        pits = right & (d < 95) & ((along[i] > total - 240) | (along[i] < 350))
+        return d - wall, pits, d
+
+    past, pits, middle = beside(gx, gz)
+
+    use, wild = {}, {}
+    for row, shape in chart.rows("land_use"):
+        use.setdefault(row["class"], []).append(shape)
+    for row, shape in chart.rows("land"):
+        wild.setdefault(row["class"], []).append(shape)
+    things = list(chart.rows("infrastructure"))
+    lines = {}
+    for row, shape in chart.rows("segment"):
+        if row["class"] in ROADS and shape.geom_type == "LineString":
+            lines.setdefault(row["class"], []).append(shape)
+    streams, ponds = [], []
+    for row, shape in chart.rows("water"):
+        if row["class"] == "swimming_pool":
+            continue
+        (ponds if parts(shape) else streams).append(shape)
+    ponds = [q for s in ponds for q in parts(s.intersection(square)) if q.area > 150]
+
+    # Fields: farmland and meadows, cut by roads and streams, then by those who inherited them.
+    cuts = shapely.union_all(
+        [shapely.union_all(v).buffer(ROADS[k] / 2 + 1.5) for k, v in lines.items()]
+        + [shapely.union_all(streams).buffer(4)]
+        + [shapely.union_all([s for k in ("forest", "wood", "scrub") for s in wild.get(k, [])])]
+        + [shapely.union_all([s for k in ("residential", "farmyard", "industrial", "commercial") for s in use.get(k, [])])]
+        + [shapely.LineString(np.r_[p, p[:1]]).buffer(34)]
+    )
+    ploughed = [("farmland", 34000), ("meadow", 26000)]
+    fields, taken = [], []
+    cover = np.full((SIDE, SIDE), COVER.index("meadow"), np.uint8)
+    for kind in ("grass", "residential", "pitch", "golf_course", "cemetery", "park", "theme_park"):
+        cover[grid.mask(use.get(kind, []))] = COVER.index("turf")
+    for row, shape in things:
+        if row["class"] == "military_airport":
+            cover[grid.mask([shape])] = COVER.index("turf")
+    for kind, size in ploughed:
+        whole = shapely.union_all(use.get(kind, [])).intersection(square).difference(cuts)
+        for piece in parts(whole):
+            for field in strips(piece.buffer(-0.5), size, rng):
+                for f in parts(field):
+                    taken.append((kind, f))
+    taken.sort(key=lambda t: -t[1].area)
+    for kind, f in taken[:239]:
+        _, way, _, _ = longest(f)
+        chance = [0.04, 0.06, 0.05, 0.33, 0.2, 0.27, 0.05] if kind == "farmland" else [0.34, 0.22, 0.44, 0, 0, 0, 0]
+        cover[grid.mask([f])] = 16 + len(fields)
+        fields.append([int(rng.choice(len(FIELDS), p=chance)), round(math.degrees(math.atan2(way[1], way[0])) % 180)])
+    # Around the circuit people mow.
+    cover[past < 60] = COVER.index("turf")
+
+    wood = grid.mask(wild.get("forest", []) + wild.get("wood", []))
+    scrub = grid.mask(wild.get("scrub", []))
+    cover[scrub] = COVER.index("meadow")
+    for kind in ("farmyard", "quarry", "industrial"):
+        cover[grid.mask(use.get(kind, []))] = COVER.index("gravel")
+    cover[grid.mask(wild.get("shingle", [])) & (past > 60)] = COVER.index("stones")
+    clear = (past < 7) | pits
+    wood &= ~clear
+    cover[wood] = COVER.index("wood")
+
+    roads = []
+    paved = np.zeros_like(wood)
+    around = shapely.Polygon(np.r_[p, p[:1]]).buffer(0)
+    ribbon = shapely.LineString(np.r_[p, p[:1]])
+    widest = nodes[:, [3 + 5, 11 + 5]].max() * 0.7
+    gravel = grid.mask([g for g in lines.get("track", [])], 3)
+    cover[gravel & ~clear] = COVER.index("gravel")
+    for kind, ways in lines.items():
+        for way in ways:
+            # The circuit's own road and its service lanes belong to others.
+            for piece in parts(way.intersection(square.buffer(-6)).difference(ribbon.buffer(widest)), "LineString"):
+                if piece.length < 12 or (kind == "service" and around.contains(piece)):
+                    continue
+                c = np.array(shapely.segmentize(piece.simplify(0.4), 12).coords)
+                roads.append([list(ROADS).index(kind), round(ROADS[kind] * 10), *np.round(c * 10).astype(int).ravel().tolist()])
+        if kind != "track":
+            paved |= grid.mask([w for w in ways if not around.contains(w)], ROADS[kind])
+    for row, shape in things:
+        if row["class"] in ("runway", "taxiway") and shape.geom_type == "LineString":
+            width = 42 if row["class"] == "runway" else 14
+            for piece in parts(shape.intersection(square.buffer(-6)), "LineString"):
+                c = np.array(shapely.segmentize(piece, 12).coords)
+                roads.append([1, width * 10, *np.round(c * 10).astype(int).ravel().tolist()])
+            paved |= grid.mask([shape], width)
+        if row["class"] in ("apron", "parking") and parts(shape):
+            paved |= grid.mask([shape])
+    cover[paved & (past > 1) & ~pits] = COVER.index("asphalt")
+
+    # Water lies level across and falls with the valley; the ground goes down under it.
+    points, triangles = [], []
+    if ponds:
+        wet = grid.mask(ponds)
+        weight = ndimage.gaussian_filter(wet.astype(float), 12)
+        level = ndimage.gaussian_filter(np.where(wet, land, 0), 12) / np.maximum(weight, 1e-6) - 0.5
+        inside = ndimage.distance_transform_edt(wet) * SPACING
+        land = np.where(wet, np.minimum(land, level - np.clip(inside * 0.25, 0.3, 1.6)), land)
+        cover[wet] = COVER.index("stones")
+        for pond in ponds:
+            for t in parts(shapely.constrained_delaunay_triangles(shapely.segmentize(pond.simplify(1.5), 40))):
+                c = np.array(t.exterior.coords)[:3]
+                if t.exterior.is_ccw:
+                    c = c[::-1]
+                y = ndimage.map_coordinates(level, [(c[:, 1] + HALF) / SPACING, (c[:, 0] + HALF) / SPACING], order=1, mode="nearest")
+                for (a, b), v in zip(c, y):
+                    points.append((round(a * 10), round(v * 10), round(b * 10)))
+        index = {q: i for i, q in enumerate(dict.fromkeys(points))}
+        triangles, points = [index[q] for q in points], [v for q in index for v in q]
+
+    # Houses. Stands and pits are the venue's.
+    houses, built = [], []
+    for row, shape in chart.rows("building"):
+        c = shape.centroid
+        if not square.contains(c) or row["class"] in ("grandstand", "roof", "parking"):
+            continue
+        away, pit, _ = beside(np.array(c.x), np.array(c.y))
+        if pit or away < 90 and (shape.area > 500 or away < 12) or around.contains(c):
+            continue
+        for polygon in parts(shape):
+            for at, way, long, wide in boxes(polygon):
+                if long * wide * 4 < 9:
+                    continue
+                area = polygon.area
+                kind = {"garage": "shed", "shed": "shed", "hut": "shed", "hangar": "hangar", "cowshed": "farm", "farm": "farm", "stable": "farm",
+                    "apartments": "flats", "chapel": "church", "commercial": "hall"}.get(row["class"])
+                if row["subtype"] == "religious":
+                    kind = "church"
+                kind = kind or ("shed" if area < 45 else "house" if area < 330 else "farm" if area < 900 and wide < 9 else "hall")
+                eaves = {"house": 5.6, "farm": 5.2, "shed": 2.5, "hall": 7, "flats": 11, "church": 7, "hangar": 8}[kind]
+                if row.get("height"):
+                    eaves = max(2.4, row["height"] * (0.95 if kind == "hall" else 0.7))
+                eaves *= rng.uniform(0.92, 1.1)
+                angle = round(math.degrees(math.atan2(way[1], way[0])) % 180)
+                houses.append([HOUSES.index(kind), *(round(v * 10) for v in (*at, long, wide)), angle, round(eaves * 10)])
+            built.append(polygon)
+    occupied = grid.mask([shapely.union_all(built).buffer(4)])
+
+    # Trees.
+    stand = noise((SIDE, SIDE), 22, rng)
+    mix = noise((SIDE, SIDE), 30, rng)
+    edge = ndimage.distance_transform_edt(wood) * SPACING
+    free = ~paved & ~occupied & ~clear & ~grid.mask(ponds)
+    free &= ~grid.mask(lines.get("track", []), 4)
+    found = []
+
+    def look(grid_, x, z):
+        i = np.clip(np.round((np.stack([z, x]) + HALF) / SPACING).astype(int), 0, SIDE - 1)
+        return grid_[i[0], i[1]]
+
+    def sow(step_, low=-HALF, high=HALF):
+        n = int((high - low) / step_)
+        a, b = np.meshgrid(np.arange(n), np.arange(n))
+        # Every second row is shifted, or lines of sight open through the wood.
+        x = low + (a + 0.5 * (b % 2) + rng.uniform(0.1, 0.9, a.shape)) * step_
+        z = low + (b + rng.uniform(0.1, 0.9, a.shape)) * step_
+        return x.ravel(), z.ravel()
+
+    def add(kind, size, x, z):
+        found.append((np.broadcast_to(kind, x.shape).astype(np.uint8), np.clip(np.broadcast_to(size, x.shape), 5, 250).astype(np.uint8), x, z))
+
+    S = {k: i for i, k in enumerate(TREES)}
+    x, z = sow(5.2)
+    ok = look(wood & free, x, z) & (look(middle, x, z) < NEAR_WOOD)
+    x, z = x[ok], z[ok]
+    rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
+    leafy = dice < np.where(rim < 9, 0.5, np.where(how > 1.1, 0.45, 0.05))
+    larch = ~leafy & (rng.random(len(x)) < np.where(how < -0.8, 0.5, 0.12))
+    size = (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.78, 1.14, len(x)) * np.where(rim < 6, 0.82, 1)
+    add(np.where(leafy, np.where((rim < 6) & (dice < 0.2), S["small"], S["beech"]), np.where(larch, S["larch"], S["spruce"])), size, x, z)
+
+    x, z = sow(13.5)
+    ok = look(wood, x, z) & (look(middle, x, z) >= NEAR_WOOD - 6) & (look(edge, x, z) > 5) & ~look(clear | occupied | paved, x, z)
+    x, z = x[ok], z[ok]
+    rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
+    kind = np.where(dice < np.where(rim < 12, 0.4, np.where(how > 1.1, 0.5, 0.04)), S["beeches"], np.where(dice > np.where(how < -0.8, 0.4, 0.86), S["mixed"], S["spruces"]))
+    add(kind, (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.88, 1.08, len(x)), x, z)
+
+    # Clearings grow over; streams run between alders; hedges and single trees stand where fields meet.
+    x, z = sow(7)
+    ok = look(scrub & free, x, z) & (rng.random(len(x)) < 0.62)
+    x, z = x[ok], z[ok]
+    dice = rng.random(len(x))
+    add(np.where(dice < 0.55, S["bush"], np.where(dice < 0.8, S["small"], S["spruce"])), np.where(dice < 0.8, rng.uniform(70, 130, len(x)), rng.uniform(18, 50, len(x))), x, z)
+    banks = []
+    for s in streams:
+        for line in parts(s.intersection(square), "LineString"):
+            n = int(line.length / 5.5)
+            banks += [np.array(line.interpolate(rng.uniform(0, line.length)).coords[0]) + rng.normal(0, 2.6, 2) for _ in range(n)]
+    for row, shape in things:
+        if row["class"] == "hedge":
+            banks += [np.array(shape.interpolate(d).coords[0]) for d in np.arange(0, shape.length, 1.6)]
+    for shape in wild.get("tree_row", []):
+        banks += [np.array(shape.interpolate(d).coords[0]) for d in np.arange(0, shape.length, 9)]
+    if banks:
+        b = np.array(banks)
+        ok = look(free & ~wood, b[:, 0], b[:, 1]) & (np.abs(b).max(1) < HALF - 4)
+        x, z = b[ok].T
+        dice = rng.random(len(x))
+        add(np.where(dice < 0.42, S["bush"], np.where(dice < 0.86, S["small"], S["beech"])), rng.uniform(70, 125, len(x)), x, z)
+    for polygons, gap, kinds in (
+        (use.get("residential", []) + use.get("farmyard", []), 17, [S["small"], S["small"], S["bush"], S["beech"], S["spruce"]]),
+        (use.get("golf_course", []) + use.get("park", []) + use.get("theme_park", []), 34, [S["beech"], S["small"], S["spruce"], S["larch"]]),
+    ):
+        x, z = sow(gap)
+        ok = look(grid.mask(polygons) & free & ~wood, x, z) & (rng.random(len(x)) < 0.7)
+        x, z = x[ok], z[ok]
+        add(rng.choice(kinds, len(x)), rng.uniform(45, 100, len(x)), x, z)
+    borders = [f.exterior for _, f in taken[:239]]
+    lone = []
+    for border in borders:
+        at = rng.uniform(0, border.length)
+        for _ in range(int(rng.integers(0, 5))):
+            lone.append(border.interpolate((at + rng.uniform(0, 60)) % border.length).coords[0])
+    x, z = np.array(lone).T
+    ok = look(free & ~wood, x, z) & (look(past, x, z) > 70)
+    dice = rng.random(ok.sum())
+    add(np.where(dice < 0.45, S["small"], np.where(dice < 0.75, S["bush"], S["beech"])), rng.uniform(75, 115, ok.sum()), x[ok], z[ok])
+
+    # Past the edge, thinning out, standing on the far land's own mesh.
+    x, z = sow(17, -HALF - OUTER, HALF + OUTER)
+    off = np.maximum(np.abs(x), np.abs(z)) - HALF
+    ok = (off > 1) & (rng.random(len(x)) < 1.05 - off / OUTER)
+    x, z = x[ok], z[ok]
+    angle, r = np.arctan2(x, -z) % (2 * math.pi), np.hypot(x, z)
+    edge_at = ring_radius(angle, 1.0)
+    row = 1 + np.log(1 + (r - edge_at) / (REACH - edge_at) * (SPREAD - 1)) / math.log(SPREAD) * (ROWS - 2)
+    at = [row, angle / (2 * math.pi) * COLUMNS]
+    ok = ndimage.map_coordinates(far_wood.astype(float), at, order=1, mode="nearest") > 128
+    y = ndimage.map_coordinates(far_heights, at, order=1, mode="nearest") - 1.2
+    dice = rng.random(len(x))
+    kinds = np.where(dice < 0.76, S["spruces"], np.where(dice < 0.9, S["mixed"], S["beeches"]))
+    outer = np.zeros(int(ok.sum()), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2"), ("y", "<i2")])
+    outer["kind"], outer["size"] = kinds[ok], (rng.uniform(90, 122, len(x)))[ok]
+    outer["x"], outer["z"], outer["y"] = np.round(x[ok] * 8), np.round(z[ok] * 8), np.round(y[ok] * 10)
+
+    trees = np.zeros(sum(len(f[0]) for f in found), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2")])
+    for i, key in enumerate(("kind", "size", "x", "z")):
+        v = np.concatenate([f[i] for f in found])
+        trees[key] = np.round(v * 8) if i > 1 else v
+    trees = trees[np.argsort(trees["kind"], kind="stable")]
+    outer = outer[np.argsort(outer["kind"], kind="stable")]
+
+    text = json.dumps(
+        {
+            "fields": fields,
+            "houses": houses,
+            "roads": roads,
+            "water": {"points": points, "triangles": triangles},
+            "pylons": [[round(s.x), round(s.y)] for r_, s in things if r_["class"] == "power_tower" and square.contains(s)],
+            "trees": len(trees),
+            "outer": len(outer),
+        },
+        separators=(",", ":"),
+    ).encode()
+    data = b"CTY1" + struct.pack("<I", len(text)) + text + cover.tobytes() + trees.tobytes() + outer.tobytes()
+    (out / "country.bin").write_bytes(gzip.compress(data, 9, mtime=0))
+    save(name, land)
+    count = dict(zip(TREES, np.bincount(trees["kind"], minlength=len(TREES)).tolist()))
+    print(f"{len(fields)} of {len(taken)} fields, {len(houses)} houses, {len(roads)} roads, {len(triangles) // 3} triangles of water")
+    print(count, f"{len(outer)} outside")
+    print({f.name: f.stat().st_size for f in out.iterdir()})
+
+
+if __name__ == "__main__":
+    main()

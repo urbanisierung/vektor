@@ -115,6 +115,11 @@ impl Racer {
             trust: 1.0,
             steer: 0.0,
             stuck: 0,
+            side: 0,
+            firm: 0,
+            guard: 0,
+            yields: false,
+            calm: false,
         },
         skill: Skill {
             pace: 0.95,
