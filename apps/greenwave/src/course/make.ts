@@ -1,5 +1,7 @@
 /** Makes a course out of the map: the way through its roads, rounded, with heights, room to both sides and signals. Used by `tool/course.ts` only. */
 import { cornerOf, HALF, type Land, LAND_SIDE, type Tile, UNIT } from "@vektor/newyork/tile";
+import { MODELLED } from "@vektor/newyork/modelled";
+import { isPassage } from "./passages.ts";
 import { type Course, type CoursePoint, SPACING } from "./course.ts";
 
 /** A place to come by: x and z in metres, see docs/plan/hudson/README.md. */
@@ -16,7 +18,6 @@ interface Edge {
   /** Metres above the sea at the far end; 0 on the ground. */
   deck: number;
   bridge: number;
-  way: number;
 }
 interface Node {
   x: number;
@@ -24,14 +25,17 @@ interface Node {
   edges: Edge[];
 }
 
-/** Corners are rounded with a bell this wide, metres: 90 degrees become a bend of about 10 m. */
-const ROUND = 11;
+/** Corners are rounded with a bell this wide, metres: 90 degrees become a bend of about 12 m. */
+const ROUND = 14;
 /** Heights are smoothed over this much of the way: the land has a point every 40 m only. */
 const LEVEL = 14;
 /** What of the pavement may be driven on. */
 const KERB = 3.5;
 /** From the edge of what may be driven on to a front. */
 const FRONT = 0.6;
+/** Room on the ramps, and between the trusses of the Manhattan Bridge. */
+const RAMP = 6.5;
+const BRIDGE = 5.2;
 /** Two junctions closer than this share a signal. */
 const APART = 60;
 /** Service roads and paths make no junction. */
@@ -64,7 +68,7 @@ function graphOf(tiles: readonly PlacedTile[]): Node[] {
   };
   for (const { column, row, tile } of tiles) {
     const [x0, z0] = cornerOf(column, row);
-    const { sizes, points, kind, width, height, bridge, way } = tile.roads;
+    const { sizes, points, kind, width, height, bridge } = tile.roads;
     let p = 0;
     sizes.forEach((size, road) => {
       let last = -1;
@@ -77,7 +81,6 @@ function graphOf(tiles: readonly PlacedTile[]): Node[] {
             length: Math.hypot(a.x - b.x, a.z - b.z),
             width: width[road]! / 4,
             bridge: bridge[road]!,
-            way: way[road]!,
           };
           a.edges.push({ ...all, to: here, deck: height[p]! / 10 });
           b.edges.push({ ...all, to: last, deck: height[p - 1]! / 10 });
@@ -141,7 +144,7 @@ function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
   const cells = new Map<string, number[]>();
   for (const { column, row, tile } of tiles) {
     const [x0, z0] = cornerOf(column, row);
-    const { rings, sizes, points, base } = tile.buildings;
+    const { rings, sizes, points, base, mark } = tile.buildings;
     let ring = 0;
     let p = 0;
     rings.forEach((count, building) => {
@@ -149,7 +152,8 @@ function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
         const size = sizes[ring++]!;
         for (let k = 0; k < size; k++) {
           // What begins above a lorry's height can be driven under.
-          if (base[building]! > 45) continue;
+          if (base[building]! > 45 || MODELLED.has(mark[building]!)) continue;
+          if (isPassage(x0 + points[p * 2]! / UNIT, z0 + points[p * 2 + 1]! / UNIT)) continue;
           const [i, j] = [p + k, p + ((k + 1) % size)];
           const wall = [i, i, j, j].map(
             (q, n) => points[q * 2 + (n % 2)]! / UNIT + (n % 2 ? z0 : x0),
@@ -192,6 +196,8 @@ export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
   waypoints: readonly Waypoint[],
+  /** Straight over a square, where the map leads around its islands: from one of its points to another. */
+  links: readonly (readonly [Waypoint, Waypoint])[] = [],
 ): Course {
   const nodes = graphOf(tiles);
   const nearest = ([x, z]: Waypoint): number => {
@@ -203,14 +209,28 @@ export function courseFrom(
     });
     return best;
   };
+  for (const [a, b] of links) {
+    const ends = [nearest(a), nearest(b)] as const;
+    const [p, q] = [nodes[ends[0]]!, nodes[ends[1]]!];
+    const link = { length: Math.hypot(p.x - q.x, p.z - q.z), width: 14, deck: 0, bridge: 0 };
+    p.edges.push({ ...link, to: ends[1] });
+    q.edges.push({ ...link, to: ends[0] });
+  }
   const stops = waypoints.map(nearest);
   const way = stops.slice(1).flatMap((stop, i) => {
     const part = wayBetween(nodes, stops[i]!, stop);
     return i === 0 ? part : part.slice(1);
   });
 
+  // A waypoint beside the way: into a side street and back.
+  for (let i = 1; i < way.length - 1; )
+    if (way[i - 1] === way[i + 1]) {
+      way.splice(i, 2);
+      i = Math.max(1, i - 1);
+    } else i++;
+
   // Every metre of the way.
-  const raw: { x: number; z: number; y: number; half: number; bridge: number }[] = [];
+  const raw: { x: number; z: number; y: number; half: number; deck: number }[] = [];
   const junctions: { at: number; turn: number }[] = [];
   let left = 0;
   for (let i = 1; i < way.length; i++) {
@@ -232,7 +252,7 @@ export function courseFrom(
       const from = start || heightOf(land, a.x, a.z);
       const to = edge.deck || heightOf(land, b.x, b.z);
       const y = start || edge.deck ? from + (to - from) * t : ground;
-      raw.push({ x, z, y, half: edge.width / 2, bridge: edge.bridge });
+      raw.push({ x, z, y, half: edge.width / 2, deck: edge.bridge ? BRIDGE : start || edge.deck ? RAMP : 0 });
     }
     left -= edge.length;
   }
@@ -251,10 +271,15 @@ export function courseFrom(
       const t = (points.length * SPACING - along[i - 1]!) / (along[i]! - along[i - 1]! || 1);
       const mix = (v: readonly number[]): number => v[i - 1]! + (v[i]! - v[i - 1]!) * t;
       const [x, z] = [mix(xs), mix(zs)];
-      const { half, bridge } = raw[i]!;
-      const room = bridge ? half : Math.min(half + KERB, clearance(walls, x, z) - FRONT);
+      const { half, deck } = raw[i]!;
+      const room = deck || Math.min(half + KERB, clearance(walls, x, z) - FRONT);
       points.push({ x, y: mix(ys), z, half: room });
     }
+  // It narrows gently: a wall never sticks out into the road.
+  const tight = points.map((_, i) =>
+    Math.min(...points.slice(Math.max(0, i - 3), i + 4).map(({ half }) => half)),
+  );
+  smooth(tight, 1, 1).forEach((half, i) => (points[i]!.half = half));
   const signals: Course["signals"] = [];
   for (const { at, turn } of junctions) {
     const s = along[at]!;

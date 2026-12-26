@@ -382,6 +382,37 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/greenwave:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/hudson':
+        specifier: workspace:*
+        version: link:../hudson
+      '@vektor/hudson-wasm':
+        specifier: workspace:*
+        version: link:../../packages/hudson-wasm
+      '@vektor/newyork':
+        specifier: workspace:*
+        version: link:../../packages/newyork
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
   apps/happypath:
     dependencies:
       '@fontsource/barlow-condensed':

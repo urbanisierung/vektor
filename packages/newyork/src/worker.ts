@@ -3,7 +3,8 @@ import type { CityBlockDesc, StreetTileDesc } from "@vektor/engine";
 import { buildBlock } from "./block";
 import { buildGround } from "./ground";
 import { unpackTall } from "./tall";
-import { COLUMNS, readTile, unpack } from "./tile";
+import { MODELLED } from "./modelled";
+import { COLUMNS, cornerOf, readTile, type Tile, UNIT, unpack } from "./tile";
 
 export interface Order {
   id: number;
@@ -12,12 +13,15 @@ export interface Order {
   row: number;
   /** How far away it is, see `buildBlock`. */
   level: 0 | 1 | 2 | 3;
+  /** Buildings to leave out: x and z of the first point of the outline, metres. */
+  gone: readonly (readonly [number, number])[];
   /** Send the unpacked file back too, for the sim. */
   raw: boolean;
 }
 /** Instead of a tile: `tall.bin`, answered by a `Skyline`. */
 export interface TallOrder {
   tall: string;
+  gone: Order["gone"];
 }
 /** The tallest buildings of all tiles, at level 3. */
 export interface Skyline {
@@ -32,15 +36,30 @@ export interface Delivery {
   error?: string;
 }
 
+/** Marks the buildings of `gone` as if a model took their place. */
+function clear(tile: Tile, column: number, row: number, gone: Order["gone"]): Tile {
+  if (gone.length === 0) return tile;
+  const { rings, sizes, points, mark } = tile.buildings;
+  const [x0, z0] = cornerOf(column, row);
+  let [ring, at] = [0, 0];
+  for (let b = 0; b < rings.length; b++) {
+    const [x, z] = [x0 + points[at * 2]! / UNIT, z0 + points[at * 2 + 1]! / UNIT];
+    if (gone.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2)) mark[b] = MODELLED.values().next().value!;
+    for (let r = rings[b]!; r > 0; r--) at += sizes[ring++]!;
+  }
+  return tile;
+}
+
 const scope = self as unknown as {
   addEventListener(kind: "message", listen: (event: MessageEvent<Order | TallOrder>) => void): void;
   postMessage(message: Delivery | Skyline, transfer: Transferable[]): void;
 };
-const deliverTall = async ({ tall }: TallOrder): Promise<void> => {
+const deliverTall = async ({ tall, gone }: TallOrder): Promise<void> => {
   const skyline: Skyline["skyline"] = [];
   try {
     for (const [id, tile] of unpackTall(await unpack(await fetch(tall)))) {
-      const block = buildBlock(readTile(tile), id % COLUMNS, Math.floor(id / COLUMNS), 3);
+      const [column, row] = [id % COLUMNS, Math.floor(id / COLUMNS)];
+      const block = buildBlock(clear(readTile(tile), column, row, gone), column, row, 3);
       if (block) skyline.push({ id, block });
     }
     scope.postMessage(
@@ -51,10 +70,10 @@ const deliverTall = async ({ tall }: TallOrder): Promise<void> => {
     scope.postMessage({ skyline: [], error: String(error) }, []);
   }
 };
-const deliver = async ({ id, url, column, row, level, raw }: Order): Promise<void> => {
+const deliver = async ({ id, url, column, row, level, gone, raw }: Order): Promise<void> => {
   try {
     const bytes = await unpack(await fetch(url));
-    const tile = readTile(bytes);
+    const tile = clear(readTile(bytes), column, row, gone);
     const block = buildBlock(tile, column, row, level);
     const ground = level < 3 ? buildGround(tile, column, row, level === 0) : null;
     const transfer: Transferable[] = block ? [block.data.buffer] : [];

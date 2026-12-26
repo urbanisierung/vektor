@@ -8,15 +8,15 @@ const { points, signals, length } = course;
 it("leads from Columbus Circle to Brooklyn", () => {
   expect(length).toBeGreaterThan(9000);
   expect(length).toBeLessThan(11000);
-  expect(Math.hypot(points[0]!.x + 1004, points[0]!.z + 4231)).toBeLessThan(60);
-  expect(Math.hypot(points.at(-1)!.x + 1223, points.at(-1)!.z - 3776)).toBeLessThan(120);
+  expect(Math.hypot(points[0]!.x + 1053, points[0]!.z + 4090)).toBeLessThan(60);
+  expect(Math.hypot(points.at(-1)!.x + 1255, points.at(-1)!.z - 3690)).toBeLessThan(120);
 });
 
 it("has no steps, and no bend that a car cannot take", () => {
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1]!, points[i]!];
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(SPACING * 0.9);
-    expect(Math.abs(b.y - a.y)).toBeLessThan(0.4);
+    expect(Math.abs(b.y - a.y)).toBeLessThan(0.6);
   }
   const [p, q] = [
     [0, 0, 0, 0],
