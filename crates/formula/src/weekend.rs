@@ -213,3 +213,67 @@ fn twenty_cars_share_the_road() {
     let out = w.racers.iter().filter(|r| r.out).count();
     assert!(out < 4, "{out} are out");
 }
+
+#[test]
+fn qualifying_after_a_race_lists_everybody_once_and_a_restart_keeps_its_grid() {
+    let (tracks, mut w) = start(3, Plan::Dry, 3, 19, 0.7);
+    while w.time < 60.0 {
+        step(&mut w, &tracks);
+    }
+    let qualify = Command::Qualify {
+        rivals: 19,
+        level: 0.7,
+    };
+    w.command(&tracks, qualify);
+    while w.time < 95.0 {
+        step(&mut w, &tracks);
+    }
+    assert!(w.racers[0].done);
+    let grid = w.order;
+    let mut all = grid;
+    all.sort_unstable();
+    assert_eq!(all, NUMBERS);
+    let again = |rivals| Command::Race {
+        laps: 3,
+        place: QUALIFIED,
+        rivals,
+        level: 0.7,
+    };
+    w.command(&tracks, again(19));
+    assert_eq!(w.order, grid);
+    while w.time < 60.0 {
+        step(&mut w, &tracks);
+    }
+    assert_ne!(w.order, grid);
+    w.command(&tracks, again(19));
+    assert_eq!(w.order, grid);
+    // With fewer cars the order among them stays.
+    w.command(&tracks, again(5));
+    let few: Vec<u8> = grid.into_iter().filter(|i| *i < 6).collect();
+    assert_eq!(w.order[..6], few);
+}
+
+#[test]
+fn strong_drivers_fight_without_driving_into_each_other() {
+    let (tracks, mut w) = start(6, Plan::Dry, 20, 19, 0.9);
+    let (mut hard, mut calm) = (0, [0_u16; CARS]);
+    // Seven laps with everybody close together: a third of a race, and more than a third of its touches.
+    while w.time < 490.0 {
+        step(&mut w, &tracks);
+        for (r, calm) in w.racers.iter().zip(&mut calm) {
+            hard += u32::from(r.calm < *calm && r.car.hit > 4.0 && !r.gone);
+            *calm = r.calm;
+        }
+    }
+    let [first, last] = [w.order[0], w.order[17]].map(|i| {
+        w.racers[usize::from(i)]
+            .progress
+            .distance(&tracks[0].road, 0.0)
+    });
+    assert!(hard <= 5, "{hard} hard touches");
+    assert!(
+        first - last < 0.75 * tracks[0].road.length(),
+        "{}",
+        first - last
+    );
+}
