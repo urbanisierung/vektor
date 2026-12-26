@@ -246,6 +246,9 @@ def main():
                 elif key in ("camber", "kerb"):
                     e[key][span] = value
 
+    # How near a wall comes to the centre of a bend, as a share of its radius. `round`: how softly walls change, in nodes.
+    tight = how.get("tight", 0.9)
+    between = 6 if "tight" in how else 1.5  # metres between the walls of two parts of the road, halved
     # Where one part of the road crosses another on a bridge, neither gives way to the other.
     crosses = np.zeros((n, n), bool)
     if bridge:
@@ -273,14 +276,18 @@ def main():
             others = line[(gap[i] > 90) & ~crosses[i]]
             for out in np.arange(8, 90, 1.0):
                 p = line[i] + right[i] * sign * out
-                if np.hypot(*(others - p).T).min() < out + 1.5:
+                if np.hypot(*(others - p).T).min() < out + between:
                     most[i] = out
                     break
         inner = np.maximum.reduce([bend * sign, curve * sign, np.full(n, 1e-4)])
-        most = np.minimum(most, 0.86 / inner)
+        most = np.minimum(most, (tight - 0.04) / inner)
         wall = np.minimum(e["wall"], most)
         wall = np.minimum.reduce([np.roll(wall, j) for j in range(-3, 4)])
-        wall = np.minimum(blur(wall, 2.5), 0.9 / inner)
+        wall = np.minimum(blur(wall, how.get("round", 2.5)), tight / inner)
+        if "tight" in how:
+            # No wall runs across the way of a car: at most 1.2 m sideways every 4 m, and round.
+            wall = np.minimum.reduce([np.roll(wall, j) + 1.2 * abs(j) for j in range(-30, 31)])
+            wall = np.minimum(blur(wall, 1.5), wall + 0.3)
         e["wall"] = np.maximum(wall, e["width"] + 1.6)
         for key in ("camber", "apron"):
             e[key] = blur(e[key], 3)

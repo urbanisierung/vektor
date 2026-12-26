@@ -6,25 +6,26 @@ import { LAYOUT, openRoad } from "@vektor/formula-wasm";
 import { loadSim } from "@vektor/shell";
 import { readCountry, readLand } from "../land/read";
 import { prepare, Taken } from "../venue/ground";
-import { VENUES } from "../venue/tracks";
+import { CIRCUITS } from "../circuits";
 import { createAir } from "./air";
 
 const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
-async function open(name: string): Promise<ArrayBuffer> {
-  const file = await readFile(at(`../../public/spielberg/${name}.bin`));
+async function open(folder: string, name: string): Promise<ArrayBuffer> {
+  const file = await readFile(at(`../../public/${folder}/${name}.bin`));
   const bytes = file[0] === 0x1f ? gunzipSync(file) : file;
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-export async function circuit() {
+export async function circuit(track = 0) {
+  const { folder, venue, barriers } = CIRCUITS[track]!;
   const sim = await loadSim(
     await readFile(at("../../../../packages/formula-wasm/dist/sim.wasm")),
     LAYOUT,
   );
-  const road = openRoad(sim, 0);
-  const ground = readLand(await open("land"));
-  const taken = prepare(road, "spielberg", ground);
-  const { trees } = readCountry(await open("country"), ground.side);
+  const road = openRoad(sim, track);
+  const ground = readLand(await open(folder, "land"));
+  const taken = prepare(road, venue, ground);
+  const { trees } = readCountry(await open(folder, "country"), ground.side);
   const half = ((ground.side - 1) * ground.spacing) / 2;
   const cell = (v: number): number => Math.round((v + half) / ground.spacing);
   const free = (x: number, z: number, reach: number): boolean =>
@@ -35,7 +36,6 @@ export async function circuit() {
       [0, reach],
       [0, -reach],
     ].every(([a, b]) => taken[cell(z + b!) * ground.side + cell(x + a!)] === Taken.free);
-  const venue = VENUES["spielberg"]!;
   const air = createAir(road, ground, venue, { trees, free });
-  return { sim, road, ground, venue, air };
+  return { sim, road, ground, venue, barriers, air };
 }

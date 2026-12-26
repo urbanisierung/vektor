@@ -21,7 +21,7 @@ export const mark = (sim: Sim, says: string): void => {
     hour.name = says as MoodName;
     return;
   }
-  road ??= openRoad(sim, 0);
+  road ??= openRoad(sim, Number(new URLSearchParams(location.search).get("track") ?? 0));
   spot = says.split(":").map(Number);
 };
 export const arrived = ({ camera }: Engine): void => {

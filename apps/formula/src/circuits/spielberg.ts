@@ -2,7 +2,9 @@
  * Spielberg: pits and paddock on the flat ground inside the start straight, the main stand across from them, stands on the outside of
  * the bends, and hills full of people wherever the land rises behind the wall. Our own arrangement.
  */
-import type { Side, Venue } from "./plan";
+import type { BarrierSide } from "../road/barriers";
+import type { Side, Venue } from "../venue/plan";
+import type { Circuit } from "./circuit";
 
 /** As many as the sim has bits for: `Word.flags` by post. */
 const POSTS: readonly (readonly [number, Side])[] = [
@@ -24,7 +26,21 @@ const POSTS: readonly (readonly [number, Side])[] = [
   [4040, "right"],
 ];
 
-export const SPIELBERG: Venue = {
+/** The start straight is walled, the rest has guard rails. */
+const base: BarrierSide["base"] = [
+  { from: 4060, to: 330, kind: "concrete" },
+  { from: 330, to: 4060, kind: "rail" },
+];
+
+/** The pit building's doors are the wall, right of the start straight. */
+const pits: BarrierSide["base"] = [
+  { from: 4060, to: 4156, kind: "concrete" },
+  { from: 4156, to: 40, kind: "none" },
+  { from: 40, to: 330, kind: "concrete" },
+  { from: 330, to: 4060, kind: "rail" },
+];
+
+const venue: Venue = {
   pits: {
     side: "right",
     from: -235,
@@ -110,4 +126,52 @@ export const SPIELBERG: Venue = {
     { kind: "parking", at: [330, 700], size: [200, 110], yaw: 0.26 },
   ],
   helipad: { s: -260, side: "right", behind: 95 },
+};
+
+export const SPIELBERG: Circuit = {
+  folder: "spielberg",
+  name: "Styria",
+  laps: 5,
+  medals: { gold: 68, silver: 72, bronze: 78 },
+  venue,
+  barriers: {
+    left: {
+      base,
+      tyres: [
+        { from: 440, to: 600, rows: 3 },
+        { from: 1360, to: 1520, rows: 3 },
+        { from: 2190, to: 2330, rows: 3 },
+        { from: 3790, to: 3920, rows: 2 },
+        { from: 4000, to: 4080, rows: 2 },
+      ],
+      openings: [760, 1060, 1760, 2050, 2500, 2850, 3150, 3450, 3700],
+    },
+    right: {
+      base: pits,
+      tyres: [
+        { from: 2680, to: 2900, rows: 3 },
+        { from: 2980, to: 3200, rows: 3 },
+      ],
+      openings: [610, 910, 1210, 1590, 1890, 2150, 2430, 3300, 3600, 3900],
+    },
+    braking: [
+      { s: 340, side: "left" },
+      { s: 1250, side: "left" },
+      { s: 2045, side: "left" },
+      { s: 2585, side: "right" },
+      { s: 3665, side: "left" },
+      { s: 3880, side: "left" },
+    ],
+    boards: [150, 100, 50],
+  },
+  // Where cars run wide.
+  painted: [
+    { from: 455, to: 575, side: "left", out: [2.4, 9.5] },
+    { from: 1385, to: 1475, side: "left", out: [2.4, 12] },
+  ],
+  humps: [
+    { from: 1378, to: 1412, side: "right" },
+    { from: 2198, to: 2232, side: "right" },
+    { from: 3822, to: 3846, side: "right" },
+  ],
 };

@@ -6,8 +6,8 @@ import { lineUp } from "./spots";
 import { circuit } from "./testing";
 
 test("films a whole race without a bad cut", async () => {
-  const { sim, road, ground, venue, air } = await circuit();
-  const lineups = lineUp(road, ground, venue, air);
+  const { sim, road, ground, venue, barriers, air } = await circuit();
+  const lineups = lineUp(road, ground, { venue, barriers }, air);
   for (const seed of [1, 5]) {
     const director = createDirector({ length: road.length, air, lineups, aspect: () => 16 / 9 });
     sim.solo(0, 1, 0, seed);

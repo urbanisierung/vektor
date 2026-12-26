@@ -45,6 +45,8 @@ HOUSES = ["house", "farm", "shed", "hall", "flats", "church", "hangar"]
 ROADS = {"motorway": 11, "secondary": 6.8, "tertiary": 5.6, "unclassified": 4.6, "residential": 4.8, "service": 3.6, "track": 2.8, "cycleway": 2.4}
 HALF = (SIDE - 1) * SPACING / 2
 NEAR_WOOD = 330  # metres from the road up to which trees stand on their own; further out six share an instance
+MOST_HOUSES = 1500
+SMALL_ROADS = 700  # metres from the circuit up to which lanes and driveways are drawn
 OUTER = 700  # metres past the edge that still get trees
 COLUMNS, ROWS, REACH = 2048, 512, 40000
 SPREAD, INSET, MESH_ROWS = 36, 12, 5  # as in beyond.wgsl and beyond.ts
@@ -213,10 +215,14 @@ def far(name, where, chart, out):
 def main():
     name, folder = sys.argv[1], pathlib.Path(sys.argv[2]) / sys.argv[1]
     where = json.loads((HERE / "tracks" / f"{name}.place.json").read_text())
+    how = json.loads((HERE / "tracks" / f"{name}.json").read_text())
     out = HERE.parents[1] / "apps/formula/public" / name
+    out.mkdir(parents=True, exist_ok=True)
     chart = Map(folder, where)
     rng = np.random.default_rng(1969)
     land, nodes = make(name)
+    # How many trees of ten have leaves, in the woods; Styria's are spruces.
+    leafy_share = how.get("leafy", 0) / 10
     far_heights, far_wood = far(name, where, chart, out)
 
     grid = Raster(SIDE, SPACING, -HALF)
@@ -231,7 +237,7 @@ def main():
     step = np.hypot(*ahead.T)
     ahead /= step[:, None]
     along = np.r_[0, np.cumsum(step)[:-1]]
-    total = step.sum()
+    start = how["rules"][0]  # the pits' side of the start straight
 
     def beside(x, z):
         """Metres past the wall; whether the pits stand there; metres from the middle of the road."""
@@ -239,7 +245,7 @@ def main():
         ox, oz = x - p[i, 0], z - p[i, 1]
         right = -ahead[i, 1] * ox + ahead[i, 0] * oz > 0
         wall = np.where(right, nodes[i, 11 + 5], nodes[i, 3 + 5])
-        pits = right & (d < 95) & ((along[i] > total - 240) | (along[i] < 350))
+        pits = right & (d < 95) & ((along[i] > start["from"] - 14) | (along[i] < start["to"] + 20))
         return d - wall, pits, d
 
     past, pits, middle = beside(gx, gz)
@@ -313,7 +319,8 @@ def main():
         for way in ways:
             # The circuit's own road and its service lanes belong to others.
             for piece in parts(way.intersection(square.buffer(-6)).difference(ribbon.buffer(widest)), "LineString"):
-                if piece.length < 12 or (kind == "service" and around.contains(piece)):
+                far_off = kind in ("service", "cycleway") and piece.distance(ribbon) > SMALL_ROADS
+                if piece.length < 12 or far_off or (kind == "service" and around.contains(piece)):
                     continue
                 c = np.array(shapely.segmentize(piece.simplify(0.4), 12).coords)
                 roads.append([list(ROADS).index(kind), round(ROADS[kind] * 10), *np.round(c * 10).astype(int).ravel().tolist()])
@@ -352,7 +359,11 @@ def main():
 
     # Houses. Stands and pits are the venue's.
     houses, built = [], []
-    for row, shape in chart.rows("building"):
+    # A town has more than a page can show: all near the road, then ever fewer, the large ones first.
+    buildings = [(row, shape) for row, shape in chart.rows("building") if square.contains(shape.centroid)]
+    spot = np.array([shape.centroid.coords[0] for _, shape in buildings])
+    away = beside(spot[:, 0], spot[:, 1])[2] / np.array([max(shape.area, 40) for _, shape in buildings]) ** 0.25
+    for row, shape in [buildings[i] for i in np.sort(np.argsort(away, kind="stable")[:MOST_HOUSES])]:
         c = shape.centroid
         if not square.contains(c) or row["class"] in ("grandstand", "roof", "parking"):
             continue
@@ -406,7 +417,7 @@ def main():
     ok = look(wood & free, x, z) & (look(middle, x, z) < NEAR_WOOD)
     x, z = x[ok], z[ok]
     rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
-    leafy = dice < np.where(rim < 9, 0.5, np.where(how > 1.1, 0.45, 0.05))
+    leafy = dice < np.maximum(np.where(rim < 9, 0.5, np.where(how > 1.1, 0.45, 0.05)), leafy_share)
     larch = ~leafy & (rng.random(len(x)) < np.where(how < -0.8, 0.5, 0.12))
     size = (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.78, 1.14, len(x)) * np.where(rim < 6, 0.82, 1)
     add(np.where(leafy, np.where((rim < 6) & (dice < 0.2), S["small"], S["beech"]), np.where(larch, S["larch"], S["spruce"])), size, x, z)
@@ -415,7 +426,7 @@ def main():
     ok = look(wood, x, z) & (look(middle, x, z) >= NEAR_WOOD - 6) & (look(edge, x, z) > 5) & ~look(clear | occupied | paved, x, z)
     x, z = x[ok], z[ok]
     rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
-    kind = np.where(dice < np.where(rim < 12, 0.4, np.where(how > 1.1, 0.5, 0.04)), S["beeches"], np.where(dice > np.where(how < -0.8, 0.4, 0.86), S["mixed"], S["spruces"]))
+    kind = np.where(dice < np.maximum(np.where(rim < 12, 0.4, np.where(how > 1.1, 0.5, 0.04)), leafy_share), S["beeches"], np.where(dice > np.where(how < -0.8, 0.4, 0.86), S["mixed"], S["spruces"]))
     add(kind, (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.88, 1.08, len(x)), x, z)
 
     # Clearings grow over; streams run between alders; hedges and single trees stand where fields meet.
@@ -431,8 +442,9 @@ def main():
             banks += [np.array(line.interpolate(rng.uniform(0, line.length)).coords[0]) + rng.normal(0, 2.6, 2) for _ in range(n)]
     for row, shape in things:
         if row["class"] == "hedge":
-            banks += [np.array(shape.interpolate(d).coords[0]) for d in np.arange(0, shape.length, 1.6)]
-    for shape in wild.get("tree_row", []):
+            for line in parts(shape, "LineString") + [p.exterior for p in parts(shape)]:
+                banks += [np.array(line.interpolate(d).coords[0]) for d in np.arange(0, line.length, 1.6)]
+    for shape in [line for row in wild.get("tree_row", []) for line in parts(row, "LineString")]:
         banks += [np.array(shape.interpolate(d).coords[0]) for d in np.arange(0, shape.length, 9)]
     if banks:
         b = np.array(banks)
@@ -471,7 +483,7 @@ def main():
     ok = ndimage.map_coordinates(far_wood.astype(float), at, order=1, mode="nearest") > 128
     y = ndimage.map_coordinates(far_heights, at, order=1, mode="nearest") - 1.2
     dice = rng.random(len(x))
-    kinds = np.where(dice < 0.76, S["spruces"], np.where(dice < 0.9, S["mixed"], S["beeches"]))
+    kinds = np.where(dice > 1 - leafy_share, S["beeches"], np.where(dice < 0.76, S["spruces"], np.where(dice < 0.9, S["mixed"], S["beeches"])))
     outer = np.zeros(int(ok.sum()), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2"), ("y", "<i2")])
     outer["kind"], outer["size"] = kinds[ok], (rng.uniform(90, 122, len(x)))[ok]
     outer["x"], outer["z"], outer["y"] = np.round(x[ok] * 8), np.round(z[ok] * 8), np.round(y[ok] * 10)
@@ -480,6 +492,7 @@ def main():
     for i, key in enumerate(("kind", "size", "x", "z")):
         v = np.concatenate([f[i] for f in found])
         trees[key] = np.round(v * 8) if i > 1 else v
+    trees = trees[(np.abs(trees["x"]) < HALF * 8) & (np.abs(trees["z"]) < HALF * 8)]
     trees = trees[np.argsort(trees["kind"], kind="stable")]
     outer = outer[np.argsort(outer["kind"], kind="stable")]
 

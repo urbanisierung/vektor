@@ -12,12 +12,14 @@ import {
   Word,
 } from "@vektor/formula-wasm";
 import { createTape } from "@vektor/formula-wasm/tape";
+import { CIRCUITS } from "../circuits";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
 import { createFinish, createFlow, type Flow } from "./flow";
 import { createHud } from "./hud";
 import { createInput, createStuck } from "./input";
 import { createGhost, createStore } from "./store";
+import { arrival, travel } from "./travel";
 import type { Finisher, Settings } from "./types";
 
 /** D-pad up: driving has all others of the gamepad (feel/controls.ts), and input.ts the one below. F on the keys. */
@@ -44,6 +46,9 @@ export function createPlay(stage: Stage): Part {
   if (!still) {
     flow = createFlow({
       desk,
+      track: CIRCUITS.indexOf(stage.circuit),
+      travel,
+      arrive: arrival(CIRCUITS.indexOf(stage.circuit)),
       session,
       store,
       root,
@@ -76,7 +81,7 @@ export function createPlay(stage: Stage): Part {
       if (document.hidden && !show!.watching && !show!.busy) menus.pause();
     });
     devices = createDevices();
-    ghost = createGhost(createTape(sim, stage.road.length), store, stage.track);
+    ghost = createGhost(createTape(sim, stage.road.length), store, stage.circuit.folder);
   }
 
   let best = 0;

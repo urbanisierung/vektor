@@ -238,18 +238,25 @@ export function layCover(
 export function sinkUnder(points: Float32Array, { side, spacing, heights }: Ground): void {
   const half = ((side - 1) * spacing) / 2;
   const under = 0.2;
-  // Lowering a corner helps its neighbours: the second round finds little, the third nothing.
-  for (let round = 0; round < 3; round++)
+  // Lowering a corner helps its neighbours: the second round finds little, on a steep slope the fifth still something.
+  for (let round = 0, found = true; found && round < 8; round++) {
+    found = false;
     for (let o = 0; o < points.length; o += 8) {
       const c = (o / 8) % COLUMNS;
       if (c < 3 || c > COLUMNS - 4) continue;
       const [u, v] = [(points[o]! + half) / spacing, (points[o + 2]! + half) / spacing];
       const i = Math.floor(v) * side + Math.floor(u);
+      // As it is drawn: each cell is split from its first corner to its last.
       const [a, b] = [u - Math.floor(u), v - Math.floor(v)];
+      const [first, last] = [heights[i]!, heights[i + side + 1]!];
       const land =
-        (heights[i]! * (1 - a) + heights[i + 1]! * a) * (1 - b) +
-        (heights[i + side]! * (1 - a) + heights[i + side + 1]! * a) * b;
+        a > b
+          ? first + (heights[i + 1]! - first) * a + (last - heights[i + 1]!) * b
+          : first + (heights[i + side]! - first) * b + (last - heights[i + side]!) * a;
       const much = land - points[o + 1]! + under;
-      if (much > 0) for (const k of [i, i + 1, i + side, i + side + 1]) heights[k]! -= much;
+      if (much <= 0.01) continue;
+      found = true;
+      for (const k of [i, i + 1, i + side, i + side + 1]) heights[k]! -= much;
     }
+  }
 }

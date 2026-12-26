@@ -10,16 +10,16 @@ import { createBales, createRoads, createWater } from "./things";
 import { createTrees } from "./trees";
 
 export async function createLand(stage: Stage): Promise<Part> {
-  const { engine, road, track } = stage;
+  const { engine, road, circuit } = stage;
   const [land, country, far] = await Promise.all(
     ["land", "country", "far"].map((name) =>
-      fetchFile(`${import.meta.env.BASE_URL}${track}/${name}.bin`),
+      fetchFile(`${import.meta.env.BASE_URL}${circuit.folder}/${name}.bin`),
     ),
   );
   const ground = readLand(land!);
   const { side, spacing } = ground;
   const all = readCountry(country!, side);
-  const taken = prepare(road, track, ground);
+  const taken = prepare(road, circuit.venue, ground);
   sinkUnder(layPoints(road), ground);
   stage.ground = ground;
 

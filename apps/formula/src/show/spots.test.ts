@@ -4,8 +4,8 @@ import { lineUp } from "./spots";
 import { circuit } from "./testing";
 
 test("cameras hand the cars on around the whole lap, and see them", async () => {
-  const { road, ground, venue, air } = await circuit();
-  const { takes, covers } = lineUp(road, ground, venue, air);
+  const { road, ground, venue, barriers, air } = await circuit();
+  const { takes, covers } = lineUp(road, ground, { venue, barriers }, air);
   expect(covers).toBeGreaterThan(0.95);
   for (const list of takes) {
     expect(list.length).toBeGreaterThan(8);

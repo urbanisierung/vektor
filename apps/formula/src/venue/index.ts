@@ -11,7 +11,6 @@ import { createSignals } from "./signals";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
 import { createPeople, seatPeople } from "./people";
-import { VENUES } from "./tracks";
 import { yardOf } from "./yard";
 
 /** All instances of one model. */
@@ -22,10 +21,10 @@ export interface Placed {
 }
 
 export async function createVenue(stage: Stage): Promise<Part> {
-  const { engine, road, ground, track, params, still } = stage;
-  const venue = VENUES[track];
+  const { engine, road, ground, circuit, params, still } = stage;
+  const { venue } = circuit;
   // `off=venue` for stills of other parts.
-  if (!venue || !ground || params.get("off")?.includes("venue")) return { update() {} };
+  if (!ground || params.get("off")?.includes("venue")) return { update() {} };
   const lean = isLean(engine.context.quality.tier);
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   const moulded = new Promise<Moulded>((resolve, reject) => {

@@ -1,0 +1,35 @@
+/** All that the page knows about a circuit and the sim does not. One file per circuit beside this one; places are metres `s` along its road. */
+import type { BarrierPlaces, Span, Side } from "../road/barriers";
+import type { Painted } from "../road/lay";
+import type { Venue } from "../venue/plan";
+
+export interface Circuit {
+  /** Under public/, and the key of records and ghosts: never change it. */
+  readonly folder: string;
+  /** Ours, as `FACTS` in crates/formula/src/track.rs has it. Never the circuit's own. */
+  readonly name: string;
+  /** Of its race in the championship. */
+  readonly laps: number;
+  /** Seconds of a flying lap alone, dry, on medium tyres. */
+  readonly medals: Medals;
+  readonly venue: Venue;
+  readonly barriers: BarrierPlaces;
+  /** Stripes on the asphalt outside of the bends. */
+  readonly painted: readonly Painted[];
+  /** Raised blocks behind the kerb inside of tight bends, so that nobody cuts them. Only seen: the sim has none. */
+  readonly humps: readonly (Span & { readonly side: Side })[];
+  /** Colours of the ground, linear, where they are not Styria's. */
+  readonly colours?: Partial<Colours>;
+}
+export interface Medals {
+  readonly gold: number;
+  readonly silver: number;
+  readonly bronze: number;
+}
+type Colour = [number, number, number];
+export interface Colours {
+  grass: Colour;
+  gravel: Colour;
+  kerbs: [Colour, Colour];
+  paint: [Colour, Colour];
+}

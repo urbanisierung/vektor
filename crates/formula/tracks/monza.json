@@ -14,6 +14,9 @@
     { "from": 3768, "to": 3858 },
     { "from": 4438, "to": 4558 }
   ],
+  "leafy": 9.7,
+  "round": 6,
+  "tight": 0.5,
   "soften": [
     { "s": 950, "sigma": 6, "reach": 70 },
     { "s": 1430, "sigma": 40, "reach": 280 },

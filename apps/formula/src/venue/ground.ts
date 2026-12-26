@@ -13,7 +13,6 @@ import {
   type Venue,
   wallAt,
 } from "./plan";
-import { VENUES } from "./tracks";
 
 /** What `prepare` answers per sample of the land. */
 export const Taken = { free: 0, built: 1, people: 2 } as const;
@@ -143,10 +142,8 @@ export const groupsIn = (ground: Ground): Group[] => groups.get(ground.heights) 
  * For land/: shapes `ground.heights` in place and says for each sample what is there (`Taken`). Nothing grows on 1; on 2 people sit
  * on short grass. Call it before `setTerrain` and before trees are placed.
  */
-export function prepare(road: Road, track: string, ground: Ground): Uint8Array<ArrayBuffer> {
+export function prepare(road: Road, venue: Venue, ground: Ground): Uint8Array<ArrayBuffer> {
   const taken = new Uint8Array(ground.side * ground.side);
-  const venue = VENUES[track];
-  if (!venue) return taken;
   const { heights } = ground;
   const free = freedom(road, ground);
   const level = (spot: Spot, box: readonly [number, number, number, number], y: number): void =>

@@ -12,14 +12,14 @@ import {
 import { isLean, TRACK_STATES } from "@vektor/engine";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
-import { createBarriers, SPIELBERG } from "./barriers";
+import { createBarriers } from "./barriers";
 import { COLUMNS, EDGES, KERB, layCover, layFacts, layPoints, LINE } from "./lay";
 import { createHumps } from "./humps";
-import { HUMPS, PAINTED } from "./spielberg";
 import { GROUND } from "./surfaces";
 
 export function createRoad(stage: Stage): Part {
-  const { engine, road, sim, view } = stage;
+  const { engine, road, sim, view, circuit } = stage;
+  const { colours } = circuit;
   const { grid } = road.facts;
   const lean = isLean(engine.context.quality.tier);
   const layers = ["asphalt", "gravel", "turf", "concrete"];
@@ -30,26 +30,26 @@ export function createRoad(stage: Stage): Part {
     columns: COLUMNS,
     edges: EDGES,
     facts: layFacts(road),
-    cover: layCover(road, PAINTED, lean),
+    cover: layCover(road, circuit.painted, lean),
     kerb: KERB,
     line: LINE,
     layers: four((name) => SURFACES[name]!),
     repeats: four((name) => GROUND.layers[name]!),
-    grass: [0.085, 0.118, 0.03],
-    gravel: [0.4, 0.35, 0.27],
-    kerbs: [
+    grass: colours?.grass ?? [0.085, 0.118, 0.03],
+    gravel: colours?.gravel ?? [0.4, 0.35, 0.27],
+    kerbs: colours?.kerbs ?? [
       [0.45, 0.022, 0.02],
       [0.68, 0.68, 0.65],
     ],
-    paint: [
+    paint: colours?.paint ?? [
       [0.012, 0.15, 0.18],
       [0.55, 0.46, 0.31],
     ],
     grid: { first: grid.first, step: grid.step, d: grid.d, side: grid.side, places: 20 },
     seed: 7,
   });
-  createBarriers(stage, SPIELBERG);
-  createHumps(stage, HUMPS);
+  createBarriers(stage, circuit.barriers);
+  createHumps(stage, circuit.humps);
 
   // TRACK_STATES is a multiple of the sim's pieces: between two of them the water rises evenly.
   const fine = TRACK_STATES / CELLS;

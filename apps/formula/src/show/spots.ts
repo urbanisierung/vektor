@@ -4,7 +4,7 @@
  */
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
-import { SPIELBERG as BARRIERS } from "../road/barriers/spielberg";
+import type { Circuit } from "../circuits";
 import { heightAt } from "../venue/ground";
 import { behindWall, outOf, sign, type Venue, wrap } from "../venue/plan";
 import type { Air } from "./air";
@@ -44,13 +44,14 @@ interface Seen {
   to: number;
 }
 
-const fenced = (s: number, side: "left" | "right"): boolean =>
-  BARRIERS[side].base.some(
+type Places = Pick<Circuit, "venue" | "barriers">;
+const fenced = (barriers: Circuit["barriers"], s: number, side: "left" | "right"): boolean =>
+  barriers[side].base.some(
     ({ from, to, kind }) =>
       kind === "concrete" &&
       (from < to ? s >= from - 6 && s <= to + 6 : s >= from - 6 || s <= to + 6),
   );
-function candidates(road: Road, ground: Ground, venue: Venue, air: Air): Spotter[] {
+function candidates(road: Road, ground: Ground, { venue, barriers }: Places, air: Air): Spotter[] {
   const out: Spotter[] = [];
   for (const { model, s, side, behind, turn } of venue.things) {
     if (model !== "camera-tower") continue;
@@ -69,7 +70,8 @@ function candidates(road: Road, ground: Ground, venue: Venue, air: Air): Spotter
       ] as const) {
         const { x, y, z } = behindWall(road, s, side, behind);
         // Near the concrete wall it stands on a scaffold, to look over the fence.
-        const lift = behind < 5 && fenced(s, side) ? Math.max(up, 3.8 + 0.4 * behind) : up;
+        const lift =
+          behind < 5 && fenced(barriers, s, side) ? Math.max(up, 3.8 + 0.4 * behind) : up;
         const eye = Math.max(y + lift, heightAt(ground, x, z) + (behind > 5 ? up : 2));
         let free = true;
         for (const [dx, dz] of [
@@ -93,8 +95,8 @@ export interface Lineups {
 }
 
 /** All at once: `lineUpSteps` in slices, for a page that is drawing meanwhile. */
-export function lineUp(road: Road, ground: Ground, venue: Venue, air: Air): Lineups {
-  const steps = lineUpSteps(road, ground, venue, air);
+export function lineUp(road: Road, ground: Ground, places: Places, air: Air): Lineups {
+  const steps = lineUpSteps(road, ground, places, air);
   for (;;) {
     const { done, value } = steps.next();
     if (done) return value;
@@ -103,7 +105,7 @@ export function lineUp(road: Road, ground: Ground, venue: Venue, air: Air): Line
 export function* lineUpSteps(
   road: Road,
   ground: Ground,
-  venue: Venue,
+  places: Places,
   air: Air,
 ): Generator<undefined, Lineups, undefined> {
   const count = Math.floor(road.length / NODE);
@@ -119,7 +121,7 @@ export function* lineUpSteps(
 
   const seen: Seen[] = [];
   const reach = Math.ceil(LOOKS / node);
-  for (const camera of candidates(road, ground, venue, air)) {
+  for (const camera of candidates(road, ground, places, air)) {
     yield;
     const middle = Math.round(camera.s / node);
     let from = Number.NaN;

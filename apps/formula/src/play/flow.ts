@@ -1,6 +1,7 @@
 /** Which screen is on and what every press does. Draws nothing itself: see `menu.ts`. */
 import { Compound, type Desk, Help, Phase, Pit, Plan, QUALIFIED } from "@vektor/formula-wasm";
 import type { Session } from "@vektor/shell";
+import { CIRCUITS, type Circuit } from "../circuits";
 import { DRIVERS, TEAMS, TROPHY, teamOf } from "../names";
 import type { Theme } from "../sound";
 import type { Show } from "../part";
@@ -9,11 +10,17 @@ import { LESSON } from "./learn";
 import { prefs, savePrefs } from "../feel/prefs";
 import { createMenu, type Item, type MenuView, type Screen, type Table } from "./menu";
 import { addResult, isOver, newChampionship, ROUNDS, standings } from "./season";
-import { CAMERA_NAMES, HELMETS, medalFor, MEDALS, type Store, TEXT_SIZES } from "./store";
+import { CAMERA_NAMES, HELMETS, medalFor, type Store, TEXT_SIZES } from "./store";
 import type { Finisher, Mode, Nav, Settings } from "./types";
 
 export interface FlowDeps {
   desk: Desk;
+  /** Which of `CIRCUITS` this page is about. */
+  track?: number;
+  /** Leaves for the page of another circuit, where `run` begins by itself. */
+  travel?(run: Run): void;
+  /** Came from there. */
+  arrive?: Run | null;
   session: Pick<Session, "paused">;
   store: Store;
   /** #hud. */
@@ -57,7 +64,22 @@ const SKILLS = ["Rookie", "Amateur", "Racer", "Pro", "Elite"];
 /** On the grid from 0, and how many others. */
 const GRID = 9;
 const RIVALS = 19;
-const TRACK = ROUNDS[0];
+
+/** What is being driven. */
+export interface Run {
+  /** Which of `CIRCUITS`. */
+  track: number;
+  mode: Mode;
+  laps: number;
+  level: number;
+  weather: number;
+  tyre: number;
+  wing: number;
+  /** A weekend begins with `qualify` on, for one lap; then its race. */
+  qualify: boolean;
+  /** On the grid from 0, or as qualified. */
+  place: number;
+}
 
 const HELPS: readonly (readonly [number, string, string])[] = [
   [Help.traction, "Traction", "Stops the rear wheels spinning out of bends."],
@@ -111,17 +133,17 @@ export function createFlow(deps: FlowDeps): Flow {
 
   let screen: (() => Screen) | null = null;
   let focus = 0;
-  /** What is being driven. The page starts on the grid of a race: see game.ts. */
-  let run = {
-    mode: "race" as Mode,
+  const here = deps.track ?? 0;
+  /** The page starts on the grid of a race: see game.ts. */
+  let run: Run = {
+    track: here,
+    mode: "race",
     laps: 3,
     level: 0.25,
-    weather: Plan.dry as number,
-    tyre: Compound.medium as number,
+    weather: Plan.dry,
+    tyre: Compound.medium,
     wing: 0,
-    /** A weekend begins with `qualify` on, for one lap; then its race. */
     qualify: false,
-    /** On the grid from 0, or as qualified. */
     place: GRID,
   };
   let flagged = false;
@@ -131,6 +153,9 @@ export function createFlow(deps: FlowDeps): Flow {
   const quick = { laps: 0, level: 1 };
   /** What the next session is run in; `tyre` null: as the weather asks. */
   const chosen = { weather: 0, tyre: null as number | null, wing: 2 };
+  /** Which circuit the menu is about. */
+  let track = here;
+  const circuit = (): Circuit => CIRCUITS[track]!;
   let weekendLaps = 0;
   /** For the next stop, as last chosen. */
   let stop: number = Compound.medium;
@@ -173,7 +198,8 @@ export function createFlow(deps: FlowDeps): Flow {
     session.paused = false;
     step();
   };
-  const start = (next: typeof run): void => {
+  const start = (next: Run): void => {
+    if (next.track !== here && deps.travel) return deps.travel(next);
     show?.watch(false);
     run = next;
     flagged = false;
@@ -188,9 +214,10 @@ export function createFlow(deps: FlowDeps): Flow {
   const tyre = (): number =>
     chosen.tyre ?? (chosen.weather === Plan.rain || chosen.weather === Plan.drying ? 3 : 1);
   /** A session as chosen on the screens. */
-  const enter = (mode: Mode, laps: number, level: number, qualify = false): void => {
+  const enter = (mode: Mode, laps: number, level: number, qualify = false, where = track): void => {
     lesson = -1;
     start({
+      track: where,
       mode,
       laps,
       level,
@@ -202,8 +229,16 @@ export function createFlow(deps: FlowDeps): Flow {
     });
   };
   /** Dry, medium tyres, no wing either way: what medals are measured in. */
-  const alone = (): void =>
-    start({ ...run, mode: "trial", qualify: false, weather: Plan.dry, tyre: 1, wing: 0 });
+  const alone = (where = track): void =>
+    start({
+      ...run,
+      track: where,
+      mode: "trial",
+      qualify: false,
+      weather: Plan.dry,
+      tyre: 1,
+      wing: 0,
+    });
 
   const back = (to: () => Screen): Item => button("Back", () => open(to));
   const pick = (
@@ -229,7 +264,7 @@ export function createFlow(deps: FlowDeps): Flow {
   const main = (): Screen => ({
     id: "main",
     title: "Purple Sector",
-    kicker: `${TRACK.name} circuit`,
+    kicker: `${circuit().name} circuit`,
     items: [
       button("Quick race", () => open(quickRace), true),
       button("Race weekend", () => open(weekend)),
@@ -238,7 +273,7 @@ export function createFlow(deps: FlowDeps): Flow {
       button("Garage", () => open(garage)),
       button("How to drive", () => {
         lesson = 0;
-        alone();
+        alone(here);
       }),
       ...(show
         ? [
@@ -273,6 +308,10 @@ export function createFlow(deps: FlowDeps): Flow {
     pick("Weather", WEATHERS[chosen.weather]!, (n) => {
       chosen.weather = wrap(chosen.weather + n, WEATHERS.length);
     });
+  const where = (): Item =>
+    pick("Circuit", circuit().name, (n) => {
+      track = wrap(track + n, CIRCUITS.length);
+    });
   const carItems = (): Item[] => [
     weather(),
     pick("Start tyre", TYRES[tyre()]!, (n) => (chosen.tyre = wrap(tyre() + n, TYRES.length))),
@@ -285,9 +324,10 @@ export function createFlow(deps: FlowDeps): Flow {
   const weekend = (): Screen => ({
     id: "weekend",
     title: "Race weekend",
-    kicker: `${TRACK.name}: one lap for the grid, then the race`,
+    kicker: `${circuit().name}: one lap for the grid, then the race`,
     back: () => open(main),
     items: [
+      where(),
       pick("Laps", String(WEEKEND_LAPS[weekendLaps]), (n) => {
         weekendLaps = clamp(weekendLaps + n, 0, WEEKEND_LAPS.length - 1);
       }),
@@ -315,7 +355,7 @@ export function createFlow(deps: FlowDeps): Flow {
         () => {
           const next =
             store.champ ?? (store.champ = newChampionship(champSkill / (SKILLS.length - 1)));
-          enter("championship", round().laps, next.level, true);
+          enter("championship", round().laps, next.level, true, ROUNDS.indexOf(round()));
         },
         true,
       ),
@@ -326,9 +366,10 @@ export function createFlow(deps: FlowDeps): Flow {
   const quickRace = (): Screen => ({
     id: "quick",
     title: "Quick race",
-    kicker: `${TRACK.name}, 20 cars, tenth on the grid`,
+    kicker: `${circuit().name}, 20 cars, tenth on the grid`,
     back: () => open(main),
     items: [
+      where(),
       pick("Laps", String(LAPS[quick.laps]), (n) => {
         quick.laps = clamp(quick.laps + n, 0, LAPS.length - 1);
       }),
@@ -414,18 +455,20 @@ export function createFlow(deps: FlowDeps): Flow {
   };
 
   const trial = (): Screen => {
-    const best = store.best(TRACK.track);
-    const medal = medalFor(best);
+    const { medals } = circuit();
+    const best = store.best(circuit().folder);
+    const medal = medalFor(medals, best);
     return {
       id: "trial",
       title: "Time trial",
-      kicker: `${TRACK.name}, alone against the clock`,
+      kicker: `${circuit().name}, alone against the clock`,
       lines: [
         `Best lap ${clock(best)}${medal ? `, ${medal} medal` : ""}`,
-        `Gold ${clock(MEDALS.gold)}   Silver ${clock(MEDALS.silver)}   Bronze ${clock(MEDALS.bronze)}`,
+        `Gold ${clock(medals.gold)}   Silver ${clock(medals.silver)}   Bronze ${clock(medals.bronze)}`,
       ],
       back: () => open(main),
       items: [
+        where(),
         button(
           "Start",
           () => {
@@ -579,7 +622,7 @@ export function createFlow(deps: FlowDeps): Flow {
     kicker:
       run.mode === "trial"
         ? "Time trial"
-        : `${TRACK.name}, ${run.qualify ? "qualifying" : `${run.laps} laps`}`,
+        : `${CIRCUITS[run.track]!.name}, ${run.qualify ? "qualifying" : `${run.laps} laps`}`,
     back: drive,
     items: [
       button("Resume", drive, true),
@@ -685,6 +728,7 @@ export function createFlow(deps: FlowDeps): Flow {
   };
 
   apply();
+  if (deps.arrive) start(deps.arrive);
 
   return {
     get open() {
@@ -728,7 +772,7 @@ export function createFlow(deps: FlowDeps): Flow {
     },
     lap(time) {
       if (run.mode !== "trial") return;
-      const { best, medal } = store.record(TRACK.track, time);
+      const { best, medal } = store.record(CIRCUITS[here]!, time);
       if (!best) return;
       say(medal ? `${medal} medal, ${clock(time)}` : `New best lap ${clock(time)}`);
     },

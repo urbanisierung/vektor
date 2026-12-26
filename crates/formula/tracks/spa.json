@@ -15,6 +15,9 @@
   "bumps": [
     { "s": 1015, "height": -2.5, "reach": 45 }
   ],
+  "leafy": 3,
+  "round": 6,
+  "tight": 0.5,
   "soften": [
     { "s": 404, "sigma": 8, "reach": 80 },
     { "s": 1064, "sigma": 20, "reach": 90 },

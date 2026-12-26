@@ -6,6 +6,9 @@
   "smooth": 26,
   "bank": 1.6,
   "room": 16,
+  "leafy": 9.5,
+  "round": 6,
+  "tight": 0.5,
   "soften": [
     { "s": 410, "sigma": 34, "reach": 150 },
     { "s": 640, "sigma": 24, "reach": 120 },

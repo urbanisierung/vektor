@@ -1,12 +1,13 @@
 import { type Desk, Phase, Pit } from "@vektor/formula-wasm";
 import { expect, test } from "vite-plus/test";
-import { createFinish, createFlow } from "./flow";
+import { CIRCUITS } from "../circuits";
+import { createFinish, createFlow, type FlowDeps, type Run } from "./flow";
 import type { Theme } from "../sound";
 import type { Card, MenuView, Screen } from "./menu";
 import { ROUNDS } from "./season";
 import { createStore } from "./store";
 
-function set() {
+function set(more: Partial<FlowDeps> = {}) {
   const calls: string[] = [];
   /** Help is told after each new session; kept apart so that the other calls read plainly. */
   const helps: string[] = [];
@@ -49,6 +50,7 @@ function set() {
     changed: () => {},
     pit: () => car.pit,
     music: (t) => void themes.push(t),
+    ...more,
   });
   const labels = (): string[] => screen?.items.map((i) => i.label) ?? [];
   /** Walks to the item with this label by nav alone. */
@@ -147,7 +149,7 @@ test("the championship counts each flag once and ends with the trophy", () => {
     t.flag();
     expect(t.store.champ!.results).toHaveLength(i + 1);
     t.flow.nav("ok");
-    expect(t.screen()!.table!.rows[0]!.cells).toContain("30");
+    expect(t.screen()!.table!.rows[0]!.cells).toContain(String(30 * (i + 1)));
     t.flow.nav("ok");
   }
   t.choose("Championship");
@@ -354,4 +356,46 @@ test("at the flag all are settled, and the classification is read a frame later"
   see(Phase.finished);
   see(Phase.finished);
   expect(said).toEqual(["settle", "read"]);
+});
+
+test("another circuit is another page, and what was chosen begins there", () => {
+  const gone: Run[] = [];
+  const t = set({ travel: (run) => void gone.push(run) });
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Quick race");
+  t.go("Circuit");
+  t.flow.nav("right");
+  t.choose("Start");
+  expect(gone).toEqual([expect.objectContaining({ track: 1, mode: "race", laps: 3 })]);
+  expect(t.calls).toEqual([]);
+
+  const there = set({ track: 1, arrive: gone[0]! });
+  expect(there.calls.at(-1)).toContain("race 3 9 19");
+  expect(there.flow.open).toBe(false);
+  there.flow.pause();
+  expect(there.screen()!.kicker).toContain(CIRCUITS[1]!.name);
+});
+
+test("the season goes from circuit to circuit", () => {
+  const gone: Run[] = [];
+  const t = set({ travel: (run) => void gone.push(run) });
+  t.store.champ = { level: 0.25, own: 0, results: [Array.from({ length: 20 }, (_, i) => i)] };
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Championship");
+  t.choose("Start round");
+  t.choose("Start qualifying");
+  expect(gone[0]).toMatchObject({ track: 1, mode: "championship", qualify: true });
+});
+
+test("times count for the circuit they were driven on", () => {
+  const t = set({ track: 2 });
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Time trial");
+  t.choose("Start");
+  t.flow.lap(90);
+  expect(t.store.best(CIRCUITS[2]!.folder)).toBe(90);
+  expect(t.store.best(CIRCUITS[0].folder)).toBe(0);
 });

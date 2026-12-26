@@ -21,7 +21,6 @@ import type { Part, Show, Stage, View } from "../part";
 import { music } from "../sound";
 import { heightAt } from "../venue/ground";
 import { behindWall, sign, spotAt, wrap } from "../venue/plan";
-import { VENUES } from "../venue/tracks";
 import { type Air, createAir } from "./air";
 import { createDeck, type Deck } from "./deck";
 import { createDirector, type Director, type Only } from "./director";
@@ -71,7 +70,7 @@ export function createShow(stage: Stage): Broadcast {
   const lean = isLean(engine.context.quality.tier);
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const root = document.getElementById("hud")!;
-  const venue = VENUES[stage.track]!;
+  const { venue } = stage.circuit;
   const tape = createTape();
   const marks = createMarks(road.length);
   const aspect = (): number => canvas.clientWidth / Math.max(1, canvas.clientHeight);
@@ -85,7 +84,7 @@ export function createShow(stage: Stage): Broadcast {
   const airOf = (): Air => (air ??= createAir(road, stage.ground!, venue, stage.growth));
   const search = (ms: number): void => {
     if (director) return;
-    steps ??= lineUpSteps(road, stage.ground!, venue, airOf());
+    steps ??= lineUpSteps(road, stage.ground!, stage.circuit, airOf());
     const until = performance.now() + ms;
     for (;;) {
       const { done, value } = steps.next();

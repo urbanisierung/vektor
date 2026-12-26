@@ -2,6 +2,7 @@ import type { Engine } from "@vektor/engine";
 import { openDesk, openRoad, Prop, USUAL_HELP } from "@vektor/formula-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createCars } from "./cars";
+import { CIRCUITS } from "./circuits";
 import { CAMERAS, createFeel } from "./feel";
 import { createLand } from "./land";
 import type { Part, Stage } from "./part";
@@ -14,8 +15,11 @@ import { createSound } from "./sound";
 import { loadSurfaces } from "./surfaces";
 import { createVenue } from "./venue";
 
-/** Folders under public/, in the order of `FACTS` in crates/formula/src/track.rs. */
-const TRACKS = ["spielberg"] as const;
+/** Which of `CIRCUITS` this page is about. */
+const trackOf = (params: URLSearchParams): number => {
+  const track = trackOf(params);
+  return CIRCUITS[track] ? track : 0;
+};
 
 /**
  * For stills: `?shot=own&ticks=900&camera=cockpit`, the computer drives; with `hands`, `x`, `y` and `buttons` do. `laps`, `place`, `rivals`, `level`, `seed`; `trial`: alone, `qualify`.
@@ -24,7 +28,7 @@ const TRACKS = ["spielberg"] as const;
 export function stage(sim: Sim, params: URLSearchParams): void {
   const n = (key: string, fallback: number): number => Number(params.get(key) ?? fallback);
   const desk = openDesk(sim);
-  sim.solo(0, 1, n("track", 0), n("seed", 1));
+  sim.solo(0, 1, trackOf(params), n("seed", 1));
   desk.help(n("help", USUAL_HELP));
   desk.wet(n("wet", 0));
   if (params.has("sky")) desk.sky(n("sky", 0));
@@ -46,7 +50,7 @@ export async function create(
   const params = new URLSearchParams(location.search);
   const test = params.has("bench") ? await import("./bench") : undefined;
   test?.prepare(params);
-  const track = Number(params.get("track") ?? 0);
+  const track = trackOf(params);
   if (!still) stage(sim, params);
   const all: Stage = {
     engine,
@@ -56,7 +60,7 @@ export async function create(
     params,
     road: openRoad(sim, track),
     desk: openDesk(sim),
-    track: TRACKS[track] ?? TRACKS[0],
+    circuit: CIRCUITS[track]!,
     view: {
       camera: CAMERAS.find((it) => it === params.get("camera")) ?? "chase",
       car: 0,
@@ -104,7 +108,13 @@ export async function create(
   if (!still) {
     session.paused = false;
     if (params.has("watch")) show.watch(true);
-    else if (!params.has("bench") && !params.has("auto") && !params.has("trial")) show.flight();
+    else if (
+      !params.has("bench") &&
+      !params.has("auto") &&
+      !params.has("trial") &&
+      !params.has("go")
+    )
+      show.flight();
   }
   return {
     controls: feel.controls,
