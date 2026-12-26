@@ -4,6 +4,7 @@ import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { arrange, matrixOf } from "./arrange";
 import { createField } from "./field";
+import { createFloodlights } from "./floodlights";
 import { createHelicopter } from "./helicopter";
 import { createScreens } from "./screens";
 import { createSignals } from "./signals";
@@ -94,6 +95,7 @@ export async function createVenue(stage: Stage): Promise<Part> {
     people,
     field,
     createSignals(stage, placed),
+    createFloodlights(stage, ground),
     createScreens(stage, placed.get("screen")),
     createHelicopter(stage, placed.get("helicopter")),
   ];

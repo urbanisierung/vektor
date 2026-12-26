@@ -89,6 +89,10 @@ export interface View {
   car: number;
   /** The player's team: see `teamOf` in names/. */
   team: number;
+  /** On the player's car, 0: that of its team. Written by play/. */
+  number: number;
+  /** The player's: into `HELMETS` of play/store.ts, -1: that of its team. Written by play/. */
+  helmet: number;
   back: boolean;
   /** Seconds that this lap is behind the ghost here, negative ahead; 0 without one. */
   delta: number;

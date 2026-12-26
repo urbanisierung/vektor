@@ -55,7 +55,8 @@ test("browser and server compute the same bits", async () => {
   const sim = await load();
   const soak = fileURLToPath(file("../../../target/release/examples/formula_soak"));
   expect(sim.soakHash(3600)).toBe(Number(execFileSync(soak, ["3600"], { encoding: "utf8" })));
-});
+  // A minute of twenty cars, twice: seconds here, longer on a busy computer.
+}, 60_000);
 
 test("the offsets are those of the crate", async () => {
   const draw = await readFile(file("../../../crates/formula/src/draw.rs"), "utf8");

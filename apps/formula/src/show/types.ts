@@ -1,4 +1,5 @@
 /** What the pieces of show/ say to each other. */
+import type { Team } from "../cars/teams";
 
 /** Something on the tape that one may want to see again. */
 export interface Mark {
@@ -61,4 +62,6 @@ export const createShot = (): Shot => ({
 export interface Winner {
   team: number;
   seat: number;
+  /** Instead of the team's: the player's own number and helmet. */
+  look?: Team;
 }

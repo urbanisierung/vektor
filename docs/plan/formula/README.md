@@ -172,7 +172,8 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - A lap by arrow keys only, in seconds: `node scripts/drive.mjs beginner|casual|quick 4 "trial"` in `apps/formula` (after a change to the car, the help or the hands). The built page itself, about a minute: `PAGE=1 SECONDS=15` before it.
 - Where to tune: keys `packages/racing/src/hands.ts`; shake `shake.ts`, cameras `camera.ts` beside it; how much smoke, dust, spray and sparks `LOOKS` in `apps/formula/src/feel/thrown.ts`, how they are lit `packages/engine/src/particles/plumes_draw.wgsl`; blur and heat `Lens.rush`, `Lens.heats`.
 - For `play`: `prefs` and `savePrefs` from `src/feel` (steerBy, autoThrottle, sensitivity, rumble, shake, blur, wheel). Assigning a wheel: `feel.inputs.wheel.teach(role)`, result in `prefs.wheel`. The display must clear the pads under `#hud.touching`: speed and map cover them now. Phones have no pause button yet.
-- For `race`: a car crosses about 60 m of gravel at 280 km/h and loses only about 40 km/h. Once floor strikes and places of hits are in the car's floats, `thrown.ts` should use them for sparks and debris.
+- Sparks come from `Car.floor`, smoke, marks and rumble weigh with `Car.load`, blows from the `hit` and `break` cues at their place. A blow in a still: `ticks` a few after it and `settle=8`, as sparks fly only in drawn frames.
+- Rain streaks towards a fast camera in every game that uses the engine's plain rain (`rain_vs` in `particles/draw.wgsl`), Deck 9 too.
 - Traps: smoke is stepped on the GPU, so a still must run `settle` frames before it shows; heat over the own car bends its wing, so its source lies in front of it.
 - Never tried: a real graphics card, a real gamepad's rumble, a real steering wheel, tilt on an iPhone.
 
@@ -194,5 +195,46 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - The picture of the skin runs by metres along the skin from a line on the flank (`datum` in `skin.ts`), not from the top, or letters tear where the airbox begins.
 - **Trap:** the engine's pictures do not show on batches with `near` or `far`. So each car writes its matrices only for its level of detail (`index.ts`). Pictures are at most 4096 triangles a batch (`split`) and have to fit pages of 2048.
 - Numbers, software only: at the start the whole frame has 169,792 triangles from the own camera (tenth on the grid) and 319,872 from behind all 20 cars (`shot=own,at@4135:0:4:60&ticks=5`), land and road included; a car has about 36,000, 10,000 or 2,500. Emulated iPhone at pixel ratio 2: 163 MB for the whole game, 22 MB of it pictures.
-- Open: tyres do not change with `Car.wear`; dirt on a car was only seen on its picture, not in a race; the levels of detail were never watched while they switch. Never run on a real graphics card.
+- The player's car has places of its own in every list (`SLOTS` in `index.ts`) and a sharp picture of its own, painted anew when `view.team`, `number` or `helmet` change (`play` writes them; in stills `team=3&number=44&helmet=2`). All other cars lie by team, so the two teams that trade places need no new picture.
+- The ghost (`ghost.ts`) is drawn from `view.ghost` in two thicknesses and hides near the camera and the own car. In the lab: `ghost=9` metres ahead, `wear=0.1&more=0.3` for the tyres.
+- Tyres have four steps of wear (`WORN`), one material each. The switches between the levels of detail were looked at in pairs of stills just before and behind 13 and 55 m.
+- Open: dirt on a car was only seen on its picture, not in a race; the ghost was only seen in the lab, not in a time trial with a tape. Never run on a real graphics card.
 - Not solved: seen from behind the grid (`shot=own,at@4135:0:4:60&ticks=5`), the second car on the right, about 22 m away, stands apart from its shadow, and the shadow of its wheels is missing. The sim puts the car on the road (0.29 m, as all others) and in the lab the same car at 22 m has a whole shadow, so look at the sun's maps with road and land. A single `at@` as the first view of a still shows the own camera: put `own` before it.
+- Open: tyres do not change with `Car.wear`; dirt on a car was only seen on its picture, not in a race; the levels of detail were never watched while they switch. Never run on a real graphics card.
+- A single `at@` as the first view of a still shows the own camera: put `own` before it.
+
+## Notes: land
+
+- The country out of open map data, about a minute: `crates/formula/tool/fetch.py spielberg /tmp/map`, then `country.py spielberg /tmp/map` beside it
+  (needs numpy pillow scipy shapely pyarrow). It writes `land.bin`, `country.bin` and `far.bin`; formats at its top. `land.py` is its library. For the
+  other tracks: check the names of crops and the tree line, both are Styria's.
+- Light: `HOURS` in `src/sky.ts`, on the stage as `mood` (name, lamps). The sim's weather draws clouds and haze over any hour.
+- Stills: `mood=dusk` or by view `shot=own@dusk,valley@mist` (with `settle=5` when the hour changes, the sky takes three frames); `without=trees,houses,roads,water,bales`;
+  views `valley`, `tauern`, `fields`, `village`. Use `tier=medium`: `high` does not finish here with the trees. Two at a time, four starve each other.
+- Trees are in `packages/plants`, shared with Longshadow. Woods far from the road are pictures of six trees (`growGroup`).
+- Engine: `Terrain.fields` (worked land), `Terrain.halved` (phones), `Beyond.map` (the true skyline), `Material.translucency` on a layer of the ground (plants: no sheen, light comes
+  through), `sun.racing` (outer shadow maps every frame or every second; before, a car's shadow lay metres away from it).
+- Skyline against the height data: 0.06 degrees off on average, 0.24 at most.
+- Emulated iPhone: 209 MB for the whole game, about 65 of it land and trees. Longshadow and Parkour Tag draw the same picture as before, to the pixel, at `medium`.
+- Open: never run on a real graphics card, so nobody knows what trees and shadows cost; how levels of trees change while driving was not watched; no cows, no god rays.
+
+## Notes: venue
+
+- `apps/formula/src/venue`. A track's data file is `spielberg.ts` (types in `plan.ts`, listed in `tracks.ts`): stands, banks, posts, bridges, boards, camping by `s` and side. `arrange.ts` turns it into places, `models/` are moulded in a worker
+  and know no track. `prepare` in `ground.ts` shapes the land's heights before it is drawn; it pushes stands back until they are clear of every wall.
+- People: `people.ts` over the engine's fans; bodies and poses are shared with football, `packages/people/src/fans`. Marshal posts and their flags: `signals.ts`, stills with `?flag=1..4` (all panels) or `?yellow=<bit>` (one post).
+- Stills: `at@95:3:7:-40:28:9` stands at s, d, height and looks at the place so many metres on, across and up. `off=venue` leaves all of this out. Screens show the race only from the third drawn frame on: `settle=3`, more `ticks` than that.
+- Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
+  the line of the garage doors.
+- Open: nobody stands on the podium yet (`show`), pit crews do not move for a stop, camera towers do not turn. Never measured on a real graphics card or phone.
+## Notes: road
+
+- The ground from wall to wall is one sheet along the road (`Engine.setTrack`, `packages/engine/src/outdoor/track*`). A pixel knows its `s` and `d` and works out the rest: sheets, seams, rubber, marks, kerbs, lines,
+  furrows, water. Nothing follows the mesh. `apps/formula/src/road/lay.ts` makes its points, facts (widths, kerbs, ideal line) and `cover`, a softened map of asphalt, gravel, paint and concrete: an edge is where a share is a half.
+- Another circuit needs data only: `road/<track>.ts` (painted run-off, humps) and `road/barriers/<track>.ts` (rails, concrete, tyres, openings, boards, by `s`). `none` in a barrier's `base` leaves the wall to venue/.
+- `Track.state`: 256 pieces of water beside and on the ideal line, rubber and crumbs. `Track.guide` is the ideal line as arrows, on with `View.line` (`?line`).
+- The fragment stage has 16 of 16 textures. More data for the road goes into its uniform or the two maps that are there.
+- `sinkUnder` lowers the land where its 4 m grid came through the road; `lay.test.ts` looks at every 2 m.
+- Stills throw the sparks of all skipped ticks in the first drawn frame: two golden lines along a car's path. Not in play.
+- Grass and pebbles stand from tier `medium` on. The yellow humps are only seen, the sim has none.
+- Never run on a real graphics card; the shader's cost there is unknown. To save: `lean` in `track_ground.wgsl` leaves out patches, cracks and texture mixing.

@@ -10,8 +10,6 @@ export const LINE = 0.15;
 export const SKIRT = 5;
 /** Metres beyond the edge of the road that the map knows. */
 export const REACH = 52;
-/** Rows of the map for each side. */
-const HALF = 104;
 /** Quads along the road that belong together, see `trackplan.ts`. */
 const PIECE = 24;
 /** Columns: across the road as shares of its half width, and beyond its edge in metres. */
@@ -169,8 +167,14 @@ export function layFacts(road: Road): Float32Array<ArrayBuffer> {
 }
 
 /** What lies beside the road: `TrackDesc.cover`. */
-export function layCover(road: Road, painted: readonly Painted[]): TrackDesc["cover"] {
-  const width = Math.min(8192, Math.round(road.length));
+export function layCover(
+  road: Road,
+  painted: readonly Painted[],
+  coarse = false,
+): TrackDesc["cover"] {
+  // Rows for each side; metres along the road for a texel. Phones get a quarter of the memory.
+  const HALF = coarse ? 52 : 104;
+  const width = Math.min(8192, Math.round(road.length / (coarse ? 2 : 1)));
   const raw = new Float32Array(width * HALF * 2 * 4);
   const sides = sidesOf(road);
   const cell = REACH / HALF;
@@ -208,7 +212,7 @@ export function layCover(road: Road, painted: readonly Painted[]): TrackDesc["co
   }
   // Round corners: a box over 9 m along the road and 1.5 m across, on each side for itself.
   const soft = new Float32Array(raw.length);
-  const long = 4;
+  const long = coarse ? 2 : 4;
   for (let y = 0; y < HALF * 2; y++)
     for (let k = 0; k < 4; k++) {
       const at = (x: number): number => raw[(y * width + (((x % width) + width) % width)) * 4 + k]!;

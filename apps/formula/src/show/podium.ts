@@ -970,7 +970,7 @@ export function createPodium(
           continue;
         }
         const person = (people[i] ??= createPerson(i));
-        const team = TEAMS[winner.team]!;
+        const team = winner.look ?? TEAMS[winner.team]!;
         paintTeam(whole, sheet.width, sheet.height, team);
         paintDriver(person.ink, sheet, team, winner.seat);
         person.picture.update(person.canvas);

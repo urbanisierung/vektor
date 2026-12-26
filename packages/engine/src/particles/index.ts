@@ -1,3 +1,4 @@
+import { velocityOf } from "../outdoor/fall";
 import { testedDepth } from "../gpu/depth";
 import type { OutdoorEffects, EngineContext, Feature, Frame, Targets } from "../api";
 import compositeShader from "./composite.wgsl?raw";
@@ -28,10 +29,14 @@ const SPLASH_VERTICES = 6 * 7;
 const PREWARM_SECONDS = 2.5;
 const PREWARM_DT = 1 / 30;
 
+/** Seconds, for drops of rain that a fast camera flies through. */
+const SHUTTER = 1 / 60;
+
 /** GPU particles, rain and skid marks. */
 export function createParticles(
   ctx: EngineContext,
   stadium: () => boolean = () => false,
+  camera?: { readonly position: ArrayLike<number> },
 ): { effects: OutdoorEffects; feature: Feature } {
   const { device } = ctx;
   const capacity = ctx.quality.maxParticles;
@@ -39,6 +44,8 @@ export function createParticles(
   const queue = createEmitQueue(capacity, seeded(9));
   const skids = createSkids();
   let now = 0;
+  const velocity = new Float64Array(3);
+  const last = new Float64Array(3).fill(Number.NaN);
   let plumes: ReturnType<typeof createPlumes> | undefined;
   let sizedFor: Targets | undefined;
 
@@ -80,7 +87,7 @@ export function createParticles(
   const lists = buffer("particle lists", capacity * 3 * 4, STORAGE);
   const drops = buffer("rain", rainCount * DROP_BYTES, STORAGE);
   const args = buffer("particle draws", 80, STORAGE | INDIRECT);
-  const uniform = buffer("particle sim", 32, UNIFORM);
+  const uniform = buffer("particle sim", 48, UNIFORM);
   const cloud = buffer("smoke density", CLOUD_BYTES, STORAGE);
   const segments = buffer("skid marks", skids.data.byteLength, STORAGE);
 
@@ -108,7 +115,7 @@ export function createParticles(
   const resetArgs = new Uint32Array(
     [6, 6, 6 * DROPLETS, 6, SPLASH_VERTICES].flatMap((vertices) => [vertices, 0, 0, 0]),
   );
-  const simData = new ArrayBuffer(32);
+  const simData = new ArrayBuffer(48);
   const simF = new Float32Array(simData);
   const simU = new Uint32Array(simData);
 
@@ -384,6 +391,9 @@ export function createParticles(
     simU[4] = capacity;
     simU[5] = queue.highWater;
     simU[6] = rainCount;
+    // Paused, the drops keep their streaks.
+    if (camera && dt > 0) velocityOf(velocity, last, camera.position, dt);
+    for (let c = 0; c < 3; c++) simF[8 + c] = velocity[c]! * SHUTTER;
     device.queue.writeBuffer(uniform, 0, simData);
     device.queue.writeBuffer(args, 0, resetArgs);
 

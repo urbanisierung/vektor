@@ -4,8 +4,8 @@
  */
 import { isLean } from "@vektor/engine";
 import { Car, CAR_STRIDE, has, Phase, placeOf, Status, Word } from "@vektor/formula-wasm";
-import { seatOf, teamOf as liveryOf, TEAMS } from "../cars/teams";
-import { DRIVERS } from "../names";
+import { dressed, TEAMS } from "../cars/teams";
+import { DRIVERS, teamOf as teamFor } from "../names";
 import type { Part, Show, Stage, View } from "../part";
 import { music } from "../sound";
 import { heightAt } from "../venue/ground";
@@ -19,7 +19,7 @@ import { createPodium, type Podium } from "./podium";
 import { CEREMONY, FLIGHT, flightShot, podiumShot } from "./scenes";
 import { type Lineups, lineUpSteps } from "./spots";
 import { createTape } from "./tape";
-import { createShot, type Player, type Shot } from "./types";
+import { createShot, type Player, type Shot, type Winner } from "./types";
 import "./show.css";
 
 /** For stills, after an @: `tv:80` (seconds on the tape, as the director filmed them), `flight:4`, `podium:6`. */
@@ -42,8 +42,6 @@ const name = (car: number): string => {
   return `${who.first} ${who.last}`;
 };
 const touch = (): boolean => matchMedia("(pointer: coarse)").matches;
-const winnersOf = (cars: readonly number[]) =>
-  cars.slice(0, 3).map((car) => ({ team: liveryOf(car), seat: seatOf(car) }));
 
 export interface Broadcast extends Part, Show {
   /** Before all parts, with what the sim did. Answers how much time goes by in the picture. */
@@ -153,10 +151,10 @@ export function createShow(stage: Stage): Broadcast {
       namedFor = 0;
       if (car >= 0) {
         const [bar, who, place, more] = [...caption.children] as HTMLElement[];
-        bar!.style.backgroundColor = TEAMS[liveryOf(car)]!.colors[0];
-        who!.textContent = name(car);
+        bar!.style.backgroundColor = TEAMS[teamOf(car)]!.colors[0];
+        who!.textContent = car === sim.words[Word.own] && !watching ? "You" : name(car);
         place!.textContent = `P${placeOf(sim.words[Word.cars + car]!) + 1}`;
-        more!.textContent = TEAMS[liveryOf(car)]!.name;
+        more!.textContent = TEAMS[teamOf(car)]!.name;
         if (other >= 0) {
           const ahead =
             placeOf(sim.words[Word.cars + other]!) < placeOf(sim.words[Word.cars + car]!);
@@ -388,6 +386,15 @@ export function createShow(stage: Stage): Broadcast {
     }
   };
 
+  const teamOf = (car: number): number => teamFor(car, sim.words[Word.own]!, view.team);
+  const winnersOf = (cars: readonly number[]): Winner[] =>
+    cars.slice(0, 3).map((car) => ({
+      team: teamOf(car),
+      seat: Math.floor(car / TEAMS.length),
+      ...(car === sim.words[Word.own] && {
+        look: dressed(view.team, view.number, view.helmet),
+      }),
+    }));
   const carAt = { s: 0, d: 0, at: new Float32Array(3), rot: new Float32Array(4) };
   const flight = (at: number): void => {
     const { floats, words } = sim;

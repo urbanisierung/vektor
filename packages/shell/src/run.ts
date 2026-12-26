@@ -375,7 +375,14 @@ async function shoot(
   for (let i = 0; i < ticks; i++) {
     advance(TICK, 1, 1);
     if (i >= ticks - settle) place(views[0]!);
-    if (i < ticks - settle) continue;
+    if (i < ticks - settle) {
+      // What the parts write to buffers piles up until something is submitted, and thousands of ticks crash the page.
+      if (i % 256 === 255) {
+        engine.context.device.queue.submit([]);
+        await engine.context.device.queue.onSubmittedWorkDone();
+      }
+      continue;
+    }
     // Only now it is known where the ticks have led.
     if (i === ticks - settle) await parts.settle?.();
     engine.render(TICK);

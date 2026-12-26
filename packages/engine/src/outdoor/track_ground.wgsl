@@ -218,16 +218,27 @@ fn asphalt(p: Spot, half_width: f32, racing: f32) -> Stuff {
       );
       tar = max(tar, rim * 0.95);
     }
-    // Cracks in old sheets, sealed with a brush.
-    let place = noise(p.xz / 23.0 + 70.0) * 0.6 + age * 0.4;
-    let vein = abs(noise(p.xz * 0.8 + 13.0) * 0.8 + noise(p.xz * 2.9) * 0.2 - 0.5) / 0.9;
-    tar = max(tar, band(vein, 0.016, p.foot + 0.01) * smoothstep(0.68, 0.74, place) * 0.75 * seen(0.25, p.foot));
+    // A crack here and there, along the road or across it, some sealed with a brush.
+    let part = i32(floor(p.s / 26.0));
+    let luck = random(part, lane * 5 + 400);
+    if luck < 0.045 * age {
+      let u = fract(p.s / 26.0) * 26.0 - 13.0;
+      let v = (fract(lane_at) - 0.5) * 4.1;
+      let across = random(part, lane + 420) > 0.6;
+      let run = select(u, v, across);
+      let long = select(3.0 + 6.0 * random(part, lane + 440), 1.6, across);
+      let bent = (noise(vec2f(run * 0.7, luck * 900.0)) - 0.5) * 1.1 + (noise(vec2f(run * 3.7, luck * 700.0)) - 0.5) * 0.16;
+      let gap = select(v, u, across) - bent * select(1.0, 0.5, across);
+      let fades = 1.0 - smoothstep(0.7 * long, long, abs(run));
+      let brushed = random(part, lane + 460) > 0.6;
+      tar = max(tar, band(gap, select(0.003, 0.009, brushed), p.foot) * fades * select(0.7, 0.5, brushed));
+    }
   }
   var base = vec3f(tone) * mix(vec3f(0.95, 0.985, 1.05), vec3f(1.06, 1.0, 0.92), 0.65 * age + 0.35 * broad);
   // Stones show where the bitumen is worn off.
   base *= mix(vec3f(1.0), t.albedo.rgb, 0.85);
   base = mix(base, vec3f(0.016, 0.016, 0.018), tar);
-  rough = mix(rough, 0.8, tar);
+  rough = max(rough, mix(rough, 0.86, tar));
 
   // Rubber: a dark groove on the ideal line, broadest and blackest where they brake and turn.
   let off = p.d - p.line.x;
@@ -268,7 +279,8 @@ fn asphalt(p: Spot, half_width: f32, racing: f32) -> Stuff {
   // Slid over the stones, not into the gaps between them.
   rubber *= mix(1.0, 0.72 + 0.45 * t.albedo.a, grain);
   base = mix(base, vec3f(0.0145, 0.0145, 0.016), 0.88 * rubber);
-  rough = mix(rough, 0.72, 0.7 * rubber);
+  // Never smoother than the asphalt: against a low sun a smooth streak glares white.
+  rough = max(rough, mix(rough, 0.88, rubber));
 
   // Crumbs of tyres lie where nobody drives, outside of the bends.
   let outer = -sign(p.line.w) * off;
@@ -289,9 +301,9 @@ fn asphalt(p: Spot, half_width: f32, racing: f32) -> Stuff {
   base = mix(base, vec3f(0.155, 0.125, 0.09), edge * mix(0.5, 0.32, racing));
 
   let bumps = vec2f(noise(p.xz / 1.9), noise(p.xz / 1.9 + 60.0)) - 0.5;
-  let worn = 1.0 - 0.6 * rubber - 0.7 * tar;
+  let worn = 1.0 - 0.3 * rubber - 0.4 * tar;
   let tilt = slope(t.data) * mix(0.75, 1.0, age) * worn + bumps * 0.016;
-  return Stuff(base, rough, tilt, t.albedo.a, mix(1.0, t.data.a, 0.7), 1.0);
+  return Stuff(base, rough, tilt, t.albedo.a, mix(1.0, t.data.a, 0.7), 1.0 - 0.65 * max(rubber, tar));
 }
 
 // Paint on asphalt: chipped, grey from tyres.

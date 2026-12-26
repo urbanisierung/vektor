@@ -18,7 +18,7 @@ const TRACKS = ["spielberg"] as const;
 
 /**
  * For stills: `?shot=own&ticks=900&camera=cockpit`, the computer drives; with `hands`, `x`, `y` and `buttons` do. `laps`, `place`, `rivals`, `level`, `seed`; `trial`: alone, `qualify`.
- * `sky=1..3` a weather plan, `compound=0..4`, and to look at: `wear=0.8`, `wing=0.6` (broken), `yellow=5` (a post), `blue`, `out=3` (a car).
+ * `sky=1..3` a weather plan, `compound=0..4`, and to look at: `wear=0.8`, `wing=0.6` (broken), `yellow=5` (a post), `blue`, `out=3` (a car). The player's: `team`, `number`, `helmet`.
  */
 export function stage(sim: Sim, params: URLSearchParams): void {
   const n = (key: string, fallback: number): number => Number(params.get(key) ?? fallback);
@@ -57,7 +57,9 @@ export async function create(
     view: {
       camera: CAMERAS.find((it) => it === params.get("camera")) ?? "chase",
       car: 0,
-      team: 0,
+      team: Number(params.get("team") ?? 0),
+      number: Number(params.get("number") ?? 0),
+      helmet: Number(params.get("helmet") ?? -1),
       back: false,
       delta: 0,
       ghost: null,

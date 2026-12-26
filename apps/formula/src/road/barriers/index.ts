@@ -10,8 +10,8 @@ export type { BarrierPlaces, BarrierSide, Side, Span } from "./places";
 export { SPIELBERG } from "./spielberg";
 
 const materials = (): Record<Look, Material> => ({
-  steel: { baseColor: [0.3, 0.32, 0.335], roughness: 0.5, metallic: 0.75 },
-  steelDull: { baseColor: [0.23, 0.245, 0.255], roughness: 0.58, metallic: 0.7 },
+  steel: { baseColor: [0.3, 0.32, 0.335], roughness: 0.64, metallic: 0.6 },
+  steelDull: { baseColor: [0.23, 0.245, 0.255], roughness: 0.7, metallic: 0.55 },
   bolt: { baseColor: [0.07, 0.07, 0.075], roughness: 0.45, metallic: 0.8 },
   concrete: {
     baseColor: [1.25, 1.22, 1.15],

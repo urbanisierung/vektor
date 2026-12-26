@@ -1,6 +1,6 @@
 import type { OutdoorEffects, Lens } from "@vektor/engine";
-import { Car, CAR_STRIDE, LAYOUT, Surface, Word } from "@vektor/formula-wasm";
-import type { Sim } from "@vektor/shell";
+import { Car, CAR_STRIDE, CueKind, LAYOUT, Surface, Word } from "@vektor/formula-wasm";
+import { Cue, type Sim } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
 import { createHeat } from "./heat";
 import { burn, createThrower, LOOKS } from "./thrown";
@@ -23,7 +23,7 @@ function cars(speed: number, surface: number, count = 1) {
   }
   return { floats, words, cues: new Float32Array(90) } as unknown as Sim;
 }
-function thrown(sim: Sim) {
+function thrown(sim: Sim, cues = 0) {
   const names = Object.keys(LOOKS);
   const plumes: Record<string, number> = {};
   const marks: number[] = [];
@@ -37,7 +37,7 @@ function thrown(sim: Sim) {
       if (amount > 0) plumes[names[look]!] = (plumes[names[look]!] ?? 0) + amount;
     },
   };
-  createThrower(effects, sim, 1).update(1 / 60, 0, [0, 0, 0]);
+  createThrower(effects, sim, 1).update(1 / 60, cues, [0, 0, 0]);
   return { plumes, marks, sparks };
 }
 
@@ -66,7 +66,7 @@ test("gravel gives sand and stones, water spray, the floor sparks", () => {
   wet.floats[Car.water] = 0.8;
   expect(thrown(wet).plumes["spray"]).toBeGreaterThan(0.8);
   const low = cars(80, Surface.asphalt);
-  low.floats.fill(0.04, Car.press, Car.press + 4);
+  low.floats[Car.floor] = 0.3;
   expect(thrown(low).sparks).toBe(2);
 });
 
@@ -77,4 +77,18 @@ test("the air shimmers over the eight nearest cars, not at full speed", () => {
   expect(lens.heat[0]).toBeCloseTo(50);
   createHeat(lens, cars(80, 0, 12)).update([50, 0, 0]);
   expect(lens.heats).toBe(0);
+});
+
+test("a blow throws pieces and sparks off the place where it was, a light touch does not", () => {
+  const sim = cars(0, Surface.asphalt);
+  sim.cues.set([CueKind.hit, 0, 0, 0, -2], 0);
+  sim.cues[Cue.strength] = 1.2;
+  expect(thrown(sim, 1).sparks).toBe(0);
+  sim.cues[Cue.strength] = 8;
+  const { plumes, sparks } = thrown(sim, 1);
+  expect(plumes["carbon"]).toBeGreaterThan(20);
+  expect(sparks).toBe(1);
+  sim.cues[Cue.kind] = CueKind.break;
+  sim.cues[Cue.strength] = 0;
+  expect(thrown(sim, 1).plumes["carbon"]).toBeGreaterThan(50);
 });
