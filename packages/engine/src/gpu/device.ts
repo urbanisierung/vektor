@@ -1,3 +1,5 @@
+import { forgetModules } from "./modules";
+
 export class WebGpuUnavailable extends Error {}
 
 /** Features the engine uses when present. Every use needs a fallback. */
@@ -46,11 +48,14 @@ export async function requestDevice(): Promise<GPUDevice> {
   // SwiftShader draws parts of clipped triangles outside their tile, which fills the shadow atlas, and reads packed
   // textures as black.
   const software = adapter.info.architecture === "swiftshader";
-  return adapter.requestDevice({
-    requiredFeatures: usable(adapter.features, software, isWebKit(navigator.userAgent)),
+  const webkit = isWebKit(navigator.userAgent);
+  const device = await adapter.requestDevice({
+    requiredFeatures: usable(adapter.features, software, webkit),
     requiredLimits: {
       maxStorageBufferBindingSize: Math.min(BUFFER, adapter.limits.maxStorageBufferBindingSize),
       maxBufferSize: Math.min(BUFFER, adapter.limits.maxBufferSize),
     },
   });
+  if (webkit) forgetModules(device);
+  return device;
 }

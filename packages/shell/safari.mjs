@@ -346,12 +346,12 @@ function footprint() {
       } catch {
         continue; // it has just ended
       }
-      const read = (what) => {
+      const word = (what) => {
         const [, value = 0, unit] = text.match(new RegExp(`${what}: ([\\d.]+) (\\w+)`)) ?? [];
         return Number(value) * ({ KB: 1 / 1024, GB: 1024 }[unit] ?? 1);
       };
-      now = Math.max(now, read("phys_footprint"));
-      peak = Math.max(peak, read("phys_footprint_peak"));
+      now = Math.max(now, word("phys_footprint"));
+      peak = Math.max(peak, word("phys_footprint_peak"));
     }
     return `${now.toFixed(0)}/${peak.toFixed(0)}`;
   };
