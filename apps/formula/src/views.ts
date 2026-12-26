@@ -35,7 +35,7 @@ export const arrived = ({ camera }: Engine): void => {
 export const VIEWS: Readonly<Record<string, Pose>> = {
   above: { eye: [-300, 1300, 1500], at: [0, 0, 100] },
   // The land: from the wood's edge over the circuit into the valley, back at the Tauern, fields, a village.
-  valley: { eye: [-350, 225, -900], at: [100, 0, 600] },
+  valley: { eye: [-350, 262, -900], at: [100, 0, 600] },
   tauern: { eye: [250, 130, 1500], at: [-200, 40, -600] },
   fields: { eye: [500, 40, 1250], at: [100, -20, 1900] },
   village: { eye: [-1000, 60, 250], at: [-780, 0, 700] },

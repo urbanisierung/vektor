@@ -92,7 +92,7 @@ function materials(engine: Engine) {
       sway,
     });
   return {
-    needles: { wood: bark(0.9, 0.85, 0.8), leaves: leaf("twigs", [0.98, 1.08, 1], 0.45, 0.08) },
+    needles: { wood: bark(0.9, 0.85, 0.8), leaves: leaf("twigs", [1.4, 1.55, 1.35], 0.55, 0.08) },
     larch: { wood: bark(1, 0.95, 0.9), leaves: leaf("twigs", [1.45, 1.6, 1.05], 0.8, 0.12) },
     leaves: { wood: bark(0.85, 0.95, 1.05), leaves: leaf("twigs", [0.66, 0.74, 0.74], 0.7, 0.16) },
     bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("brush", [0.8, 0.95, 0.9], 0.6, 2) },

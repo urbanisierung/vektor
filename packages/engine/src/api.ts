@@ -981,6 +981,8 @@ export interface Sun {
   direction: [number, number, number];
   /** Linear colour times intensity, same unit as `Light.color` at one metre. Black: no sun, no cost. */
   color: [number, number, number];
+  /** Something here moves at racing speed: the outer shadow maps keep up with it, at some cost. Default false. */
+  racing?: boolean;
 }
 
 export interface Environment {

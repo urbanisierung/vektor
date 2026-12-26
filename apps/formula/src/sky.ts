@@ -37,7 +37,7 @@ export const HOURS: Readonly<Record<MoodName, Hour>> = {
     up: 58,
     from: 195,
     sun: [3.5, 3.3, 3],
-    sky: 3.4,
+    sky: 3.7,
     clouds: 0.42,
     haze: 0.00003,
     mist: { density: 0, height: 0, depth: 40 },
@@ -136,6 +136,7 @@ export function createSky({ engine, sim, params, mood, still }: Stage): Part {
     environment.exposure = now.exposure;
     environment.lamps = mood.lamps = Math.max(now.lamps, mix(0, wet.lamps, t));
   };
+  environment.sun.racing = true;
   environment.fogColor = [0, 0, 0];
   environment.wind = [2.2, 0.9];
 

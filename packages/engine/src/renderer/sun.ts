@@ -352,7 +352,7 @@ export function createSun(
     const { shade, city } = wide!;
     focus.set(camera.position);
     if (city) focus[1] = Math.min(focus[1]!, FLIGHT_HEIGHT);
-    if (on) turns.next(focus, moved, reaches);
+    if (on) turns.next(focus, moved, reaches, environment.sun.racing);
     else turns.reset();
     const first = wideTier.ends.length;
     for (let i = 0; i < reaches.length; i++) {
