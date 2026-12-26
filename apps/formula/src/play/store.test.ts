@@ -1,6 +1,6 @@
 import { USUAL_HELP } from "@vektor/formula-wasm";
 import { expect, test } from "vite-plus/test";
-import type { Tape } from "@vektor/formula-wasm";
+import type { Tape } from "@vektor/formula-wasm/tape";
 import { createGhost, createStore, medalFor, MEDALS } from "./store";
 
 const memory = (start?: string) => {

@@ -1,5 +1,6 @@
 /** What the browser keeps: settings, best laps and the championship. Bad data and no storage do no harm. */
-import { type Tape, USUAL_HELP } from "@vektor/formula-wasm";
+import { USUAL_HELP } from "@vektor/formula-wasm";
+import { type Tape } from "@vektor/formula-wasm/tape";
 import { DRIVERS, TEAMS } from "../names";
 import type { Championship } from "./season";
 import type { Settings } from "./types";

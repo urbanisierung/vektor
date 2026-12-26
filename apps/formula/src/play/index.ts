@@ -1,6 +1,7 @@
 /** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
 import { createDevices } from "@vektor/engine";
-import { Car, CAR_STRIDE, createTape, Own, OWN_AT, Phase, pitOf, Word } from "@vektor/formula-wasm";
+import { Car, CAR_STRIDE, Own, OWN_AT, Phase, pitOf, Word } from "@vektor/formula-wasm";
+import { createTape } from "@vektor/formula-wasm/tape";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
 import { createFinish, createFlow, type Flow } from "./flow";

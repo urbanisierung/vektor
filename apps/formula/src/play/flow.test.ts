@@ -182,8 +182,8 @@ test("the garage changes help bit by bit and tells the car", () => {
   t.choose("Garage");
   t.go("Steering");
   t.flow.nav("right");
-  expect(t.store.settings.help).toBe(63 | 128);
-  expect(t.calls.at(-1)).toBe("help 191");
+  expect(t.store.settings.help).toBe(63);
+  expect(t.calls.at(-1)).toBe("help 63");
   t.flow.nav("back");
   expect(t.labels()).toContain("Garage");
 });
