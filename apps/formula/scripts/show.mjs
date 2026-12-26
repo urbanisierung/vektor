@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 import { preview } from "vite-plus";
 import { PHONES, viewportOf } from "../../../packages/shell/phone.mjs";
+import { undrawn } from "./pilot.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -99,6 +100,29 @@ async function choose(page, label) {
   }
   throw new Error(`no "${label}" in the menu`);
 }
+/** A finger on the first such thing in sight, which must be large enough and not lie under another. */
+async function tap(page, selector, words = "") {
+  const at = await page.evaluate(
+    ([s, text]) => {
+      const it = [...document.querySelectorAll(s)].find(
+        (e) => on(e) && e.textContent.includes(text),
+      );
+      if (!it) return null;
+      it.scrollIntoView({ block: "nearest" });
+      const { left, top, width, height } = it.getBoundingClientRect();
+      const [x, y] = [left + width / 2, top + height / 2];
+      const hit = document.elementFromPoint(x, y);
+      return { x, y, width, height, free: it.contains(hit), by: hit?.className };
+    },
+    [selector, words],
+  );
+  if (!at) throw new Error(`nothing to tap: ${selector} ${words}`);
+  if (!at.free) throw new Error(`${selector} ${words} lies under ${at.by}`);
+  if (at.width < 40 || at.height < 40)
+    console.log(`     small: ${selector} ${Math.round(at.width)}x${Math.round(at.height)}`);
+  await page.touchscreen.tap(at.x, at.y);
+  await frames(page, 4);
+}
 const menu = (title) => (now) => now.title.startsWith(title) && !now.deck;
 const road = (now) => !now.scene && now.display;
 
@@ -186,6 +210,33 @@ const PARTS = {
     await until(page, "own race", road, 30);
     await until(page, "the lights", (now) => now.lights > 0, 600);
   },
+  async "pause: replay and photo by thumb"(page) {
+    await until(page, "flight", (now) => now.scene);
+    await page.touchscreen.tap(300, 150);
+    await frames(page, 600);
+    for (const label of ["Replay", "Photo mode"]) {
+      await tap(page, "#hud .pause");
+      await until(page, "pause", menu("Paused"), 60);
+      await tap(page, ".ps-row", label);
+      await until(page, label, (now) => now.deck, 60);
+      // Every button in sight can be hit, and none of them ends it but the last one.
+      const acts = await page.evaluate(() =>
+        [...document.querySelectorAll("[data-do]")].filter(on).map((b) => b.dataset.do),
+      );
+      if (acts.length < 3) throw new Error(`${label}: only ${acts.join()}`);
+      for (const act of acts)
+        if (!["photo", "close", "save", "hide"].includes(act))
+          await tap(page, `[data-do="${act}"]`);
+      if (acts.includes("hide")) {
+        await tap(page, '[data-do="hide"]');
+        await tap(page, '[data-do="hide"]');
+      }
+      await tap(page, '[data-do="close"]');
+      await until(page, "pause again", menu("Paused"), 60);
+      await tap(page, ".ps-row", "Resume");
+      await until(page, "the road", road, 60);
+    }
+  },
   async "watch: a race, its podium, the next one"(page) {
     await until(page, "watching", (now) => now.scene && now.display);
     await until(page, "podium", (now) => now.scene && !now.display, 25_000);
@@ -215,6 +266,7 @@ try {
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await page.addInitScript(undrawn);
     await page.addInitScript(prepare);
     const query = QUERY[name.split(":")[0]] ?? "";
     await page.goto(`${server.resolvedUrls.local[0]}?texels=64&tier=low&scale=0.3&${query}`);

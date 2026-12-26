@@ -10,7 +10,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite-plus";
 import { phonePage } from "../../../packages/shell/phone.mjs";
-import { ordersFor, pilot, prepare } from "./pilot.mjs";
+import { ordersFor, pilot, prepare, undrawn } from "./pilot.mjs";
 
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
 mkdirSync(out, { recursive: true });
@@ -41,7 +41,9 @@ async function sit(context, query = "") {
   page.setDefaultTimeout(300_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.addInitScript(prepare, thumbs || process.env.PICTURES === "0");
+  const dry = thumbs || process.env.PICTURES === "0";
+  if (dry) await page.addInitScript(undrawn);
+  await page.addInitScript(prepare, dry);
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&texels=64&scale=0.6&${query}`);
   await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
   const frames = (n) => page.evaluate((k) => window.frames(k), n);

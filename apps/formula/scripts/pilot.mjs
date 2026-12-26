@@ -14,6 +14,34 @@ const PEOPLE = {
   quick: { late: 0.16, tap: 0.05, line: 0.95, nerve: 0.96, early: 0.9, loose: 0.014, lift: 1 },
 };
 
+/** For a page that is never drawn; before `prepare`. Building the shaders alone takes half a minute in software. */
+export function undrawn() {
+  for (const name of ["createRenderPipeline", "createComputePipeline"]) {
+    const none = { getBindGroupLayout: () => ({}) };
+    GPUDevice.prototype[name] = () => none;
+    GPUDevice.prototype[`${name}Async`] = async () => none;
+  }
+  GPUDevice.prototype.createBindGroup = () => ({});
+  GPUQueue.prototype.writeBuffer = GPUQueue.prototype.writeTexture = () => {};
+  // Nor does the GPU's process hear of the passes: it would fall behind by minutes.
+  const nothing = () => {};
+  const pass = new Proxy({}, { get: () => nothing });
+  const encoder = GPUCommandEncoder.prototype;
+  encoder.beginRenderPass = encoder.beginComputePass = () => pass;
+  for (const name of Object.keys(encoder)) if (/^(copy|clear)/.test(name)) encoder[name] = nothing;
+  const { submit } = GPUQueue.prototype;
+  GPUQueue.prototype.submit = function () {
+    submit.call(this, []);
+  };
+  GPUQueue.prototype.copyExternalImageToTexture = () => {};
+  const { getCurrentTexture } = GPUCanvasContext.prototype;
+  const kept = new WeakMap();
+  GPUCanvasContext.prototype.getCurrentTexture = function () {
+    if (!kept.has(this)) kept.set(this, getCurrentTexture.call(this));
+    return kept.get(this);
+  };
+}
+
 /**
  * Runs in the page before its scripts: no draws but while `window.drawing`, and up to a few frames after the first
  * draw (surfaces and sky are painted then); a clock that goes a thirtieth per frame, that stands while
@@ -62,23 +90,6 @@ export function prepare(dry = false) {
     if (window.drawing || loading || !kept.has(this)) kept.set(this, getCurrentTexture.call(this));
     return kept.get(this);
   };
-  // Building the shaders takes half a minute in software.
-  if (dry) {
-    for (const name of ["createRenderPipeline", "createComputePipeline"]) {
-      const none = { getBindGroupLayout: () => ({}) };
-      GPUDevice.prototype[name] = () => none;
-      GPUDevice.prototype[`${name}Async`] = async () => none;
-    }
-    GPUDevice.prototype.createBindGroup = () => ({});
-    GPUQueue.prototype.writeBuffer = GPUQueue.prototype.writeTexture = () => {};
-    // Nor does the GPU's process hear of the passes: it would fall behind by minutes.
-    const nothing = () => {};
-    const pass = new Proxy({}, { get: () => nothing });
-    const encoder = GPUCommandEncoder.prototype;
-    encoder.beginRenderPass = encoder.beginComputePass = () => pass;
-    for (const name of Object.keys(encoder))
-      if (/^(copy|clear)/.test(name)) encoder[name] = nothing;
-  }
   let clock = performance.now();
   const { port1, port2 } = new MessageChannel();
   const waiting = [];

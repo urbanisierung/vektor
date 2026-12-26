@@ -199,12 +199,23 @@ button.ps-row:hover {
 }
 /* The way on stays in sight under a long table. */
 .ps-menu:is([data-screen="result"], [data-screen="standings"]) .ps-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 6px;
+  align-content: start;
   padding-bottom: 0;
+}
+.ps-menu:is([data-screen="result"], [data-screen="standings"]) .ps-body > :not(button) {
+  grid-column: 1 / -1;
 }
 .ps-menu:is([data-screen="result"], [data-screen="standings"]) button.ps-row {
   position: sticky;
   bottom: 0;
   background: #5b2d86;
+}
+/* Two of them share the line, for both stick to the bottom. */
+.ps-menu:is([data-screen="result"], [data-screen="standings"]) button.ps-row:only-of-type {
+  grid-column: 1 / -1;
 }
 .ps-trophy {
   width: 56px;

@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite-plus";
-import { ordersFor, pilot, prepare } from "./pilot.mjs";
+import { ordersFor, pilot, prepare, undrawn } from "./pilot.mjs";
 
 const [name = "beginner", laps = "4", query = "trial"] = process.argv.slice(2);
 const { Button, Car, CAR_STRIDE, LAYOUT, openDesk, USUAL_HELP, Word } =
@@ -95,6 +95,7 @@ async function inPage() {
     page.setDefaultTimeout(600_000);
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await page.addInitScript(undrawn);
     await page.addInitScript(prepare, true);
     await page.goto(`${server.resolvedUrls.local[0]}?texels=16&scale=0.5&${query}`);
     await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
