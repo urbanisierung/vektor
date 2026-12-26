@@ -11,11 +11,11 @@ import ride from "../../stills/rugrailway-ride.webp";
 import toys from "../../stills/rugrailway-toys.webp";
 
 const hands: [string, string[], string][] = [
-  ["Lay track", ["One finger", "Mouse"], "None"],
-  ["Get in and out", ["Train button", "Space"], "None"],
-  ["Look around on the train", ["Drag"], "None"],
-  ["Day and night", ["Moon button", "N"], "None"],
-  ["Turn a switch, wake a toy, whistle", ["Tap it"], "None"],
+  ["Lay track", ["Drag"], "Draw with a finger"],
+  ["Get in and out", ["Space"], "Tap the train button"],
+  ["Look around on the train", ["Drag"], "Drag"],
+  ["Day and night", ["N"], "Tap the sun or the moon"],
+  ["Turn a switch, wake a toy, whistle", ["Click"], "Tap it"],
 ];
 const questions: Question[] = [
   [
@@ -47,7 +47,8 @@ const questions: Question[] = [
   name={["Rug", "Railway"]}
   lead="Draw a line on the rug, and it becomes wooden track. A small train drives over it. One tap, and you sit in it."
   level={2}
-  controls={[{ title: "With one finger", rows: hands }]}
+  controls={[{ rows: hands }]}
+  other="Touch"
   controlsNote="On a phone, hold it sideways. Sound starts with the first touch."
   questionsTitle="For grown-ups"
   questions={questions}
@@ -63,7 +64,7 @@ const questions: Question[] = [
         <figcaption>From the train the rug is a meadow, and under the bed it is dark.</figcaption>
       </figure>
       <figure>
-        <Picture src={night} alt="The bedroom at night by lamplight, stars glowing on the ceiling, the train with its lamp lit" {...wide} />
+        <Picture src={night} alt="The bedroom rug at night by lamplight, two toy trains on a winding wooden railway between books" {...wide} />
         <figcaption>One button makes it night. Somebody has been waiting for that.</figcaption>
       </figure>
     </div>
