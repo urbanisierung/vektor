@@ -5,6 +5,8 @@
 @group(0) @binding(1) var<storage, read> border: array<vec4f>;
 @group(0) @binding(2) var source: texture_2d<f32>;
 
+@group(0) @binding(3) var real: texture_2d<f32>; // the heights of a `BeyondMap`
+
 const SEA_BED = -30.0;
 const TWIST = mat2x2f(0.8, 0.6, -0.6, 0.8);
 
@@ -118,6 +120,26 @@ fn fs_height(@builtin(position) position: vec4f) -> @location(0) f32 {
   }
   let far = mix(SEA_BED + 8.0 * fbm(p / 500.0), land, dry);
   return mix(edge, far, smoothstep(150.0, 900.0, d));
+}
+
+// The true land, joined to the terrain's edge.
+@fragment
+fn fs_real(@builtin(position) position: vec4f) -> @location(0) f32 {
+  let texel = vec2u(position.xy);
+  let q = map_point(texel) - beyond.centre;
+  let h = beyond.half;
+  var on = clamp(q, vec2f(-h), vec2f(h));
+  var d = distance(q, on);
+  if texel.y == 0u {
+    if abs(q.x) > abs(q.y) { on.x = sign(q.x) * h; } else { on.y = sign(q.y) * h; }
+    d = -distance(q, on);
+  }
+  let here = border_at(around(on));
+  if d <= 0.0 {
+    return here.x + here.z * d;
+  }
+  let edge = here.x + here.z * d * exp(-d / 60.0);
+  return mix(edge, textureLoad(real, texel, 0).r, smoothstep(0.0, 130.0, d));
 }
 
 fn place(x: i32, y: i32) -> vec3f {

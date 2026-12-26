@@ -1,8 +1,6 @@
-"""Makes the land around a circuit, for the page: apps/formula/public/<name>/land.bin.
+"""The heights around a circuit, for the page: apps/formula/public/<name>/land.bin. country.py calls it.
 
-    /tmp/fv/bin/python crates/formula/tool/land.py spielberg
-
-Run it after build.py, with the same Python. The file: "LND1", u32 samples a side, f32 metres between them, then
+The file: "LND1", u32 samples a side, f32 metres between them, then
 side * side heights as u16 (decimetres above -200 m), rows along x from the north-west corner, delta coded along x.
 Under the road (up to its walls) the land lies half a metre lower, beside it it meets the edge of the road.
 """
@@ -10,7 +8,6 @@ Under the road (up to its walls) the land lies half a metre lower, beside it it 
 import json
 import pathlib
 import struct
-import sys
 
 import numpy as np
 
@@ -37,8 +34,8 @@ def rise(edge, out):
     return np.where(beyond <= 0, camber * out, camber * width + np.where(beyond > 6, far, mean * beyond))
 
 
-def main():
-    name = sys.argv[1]
+def make(name):
+    """The heights, and the nodes of the road."""
     where = json.loads((HERE / "tracks" / f"{name}.place.json").read_text())
     nodes = ribbon(name)
     ground = Heights()
@@ -82,7 +79,10 @@ def main():
     t = np.clip(1 - near / MEETS, 0, 1)
     share = t * t * (3 - 2 * t)
     land = land + (goal - land) * share - LOWER * np.clip(-near / 3, 0, 1)
+    return land, nodes
 
+
+def save(name, land):
     steps = np.round((land + 200) * 10).astype(np.int64)
     assert steps.min() >= 0 and steps.max() < 65536
     delta = np.diff(steps, axis=1, prepend=0).astype("<i8").astype("<u2", casting="unsafe")
@@ -90,7 +90,3 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / "land.bin").write_bytes(b"LND1" + struct.pack("<If", SIDE, SPACING) + delta.tobytes())
     print(f"{name}: {land.min():.0f} to {land.max():.0f} m")
-
-
-if __name__ == "__main__":
-    main()

@@ -1,172 +1,146 @@
-/** Hands, cameras and a plain display: enough to drive. Menus, sound and the broadcast look come from their own sessions. */
+/** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
 import { createDevices } from "@vektor/engine";
 import {
-  Button,
   Car,
   CAR_STRIDE,
-  Flag,
-  gearOf,
-  lapOf,
   Own,
   OWN_AT,
   Phase,
-  placeOf,
+  Pit,
+  pitOf,
+  Session,
   Word,
 } from "@vektor/formula-wasm";
-import { chaseCamera, cockpitCamera, createHands, type Followed, planOf } from "@vektor/racing";
-import type { Controls } from "@vektor/shell";
+import { createTape } from "@vektor/formula-wasm/tape";
 import type { Part, Stage } from "../part";
-import { clock } from "./clock";
-import "./play.css";
+import { music, setVolumes } from "../sound";
+import { createFinish, createFlow, type Flow } from "./flow";
+import { createHud } from "./hud";
+import { createInput, createStuck } from "./input";
+import { createGhost, createStore } from "./store";
+import type { Finisher, Settings } from "./types";
 
-export interface Play extends Part {
-  controls(out: Controls): void;
-}
+/** D-pad up: driving has all others of the gamepad (feel/controls.ts), and input.ts the one below. F on the keys. */
+const BOX_BUTTON = 12;
 
-export function createPlay(stage: Stage): Play {
-  const { engine, sim, desk, view, road, session, still } = stage;
-  const cameras = {
-    chase: chaseCamera({ back: 5.4, up: 1.75, fov: 50, fovFast: 66, fast: 90 }),
-    cockpit: cockpitCamera({ eye: [0, 0.42, 0.05], fov: 62 }),
-  };
-  const car: Followed = {
-    pos: new Float32Array(3),
-    rot: new Float32Array(4),
-    vel: new Float32Array(3),
-    steer: 0,
-  };
-  const hands = createHands();
-  const devices = createDevices();
-  const key = (...codes: string[]): number =>
-    codes.some((code) => devices.keys.has(code)) ? 1 : 0;
-
+export function createPlay(stage: Stage): Part {
+  const { sim, desk, view, session, still, show } = stage;
   const root = document.getElementById("hud")!;
-  const box = document.createElement("div");
-  box.className = "drive";
-  box.innerHTML = `<div class="lights">${"<i></i>".repeat(5)}</div>
-<div class="corner"><b data-place></b><span data-laps></span><output data-lap></output><span data-last></span><span data-best></span><em data-note></em></div>
-<div class="speed"><b data-speed></b><span>km/h</span><b data-gear></b><meter data-store min="0" max="1"></meter><span data-wings></span></div>
-<svg viewBox="0 0 200 200"><path/><g></g></svg>`;
-  if (!still || stage.params.has("hud")) root.append(box);
-  const put = (name: string): ((text: string) => void) => {
-    const node = box.querySelector(`[data-${name}]`)!;
-    let shown = "";
-    return (text) => {
-      if (text !== shown) node.textContent = shown = text;
-    };
-  };
-  const shows = {
-    place: put("place"),
-    laps: put("laps"),
-    lap: put("lap"),
-    last: put("last"),
-    best: put("best"),
-    note: put("note"),
-    speed: put("speed"),
-    gear: put("gear"),
-    wings: put("wings"),
-  };
-  const lights = [...box.querySelectorAll("i")];
-  const store = box.querySelector("meter")!;
-  const plan = planOf(road.nodes, true, 200, 12);
-  box.querySelector("path")!.setAttribute("d", plan.path);
-  const dots = Array.from({ length: 20 }, () => {
-    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    dot.setAttribute("r", "3.4");
-    return dot;
-  });
-  box.querySelector("g")!.append(...dots.toReversed());
-  const at: [number, number] = [0, 0];
+  const hud = createHud(stage, root);
+  const store = createStore();
+  let settings: Settings = store.settings;
+  let flow: Flow | null = null;
+  let input: ReturnType<typeof createInput> | null = null;
+  let ghost: ReturnType<typeof createGhost> | null = null;
+  let devices: ReturnType<typeof createDevices> | null = null;
+  let boxHeld = false;
+  /** No menu was open in the last frame. */
+  let bare = false;
+  let canBox = false;
+  const standing = createStuck();
+  let stuck = false;
 
-  addEventListener("keydown", (e) => {
-    if (e.repeat) return;
-    if (e.code === "KeyC") view.camera = view.camera === "chase" ? "cockpit" : "chase";
-    if (e.code === "KeyR") desk.recover();
-    if (e.code === "KeyP" || e.code === "Escape") session.paused = !session.paused;
-    if (e.code === "KeyT") desk.trial();
-    if (e.code === "Enter") desk.race(3, 9, 19, 0.6);
-  });
+  // A still has no menu, and takes what its address says.
+  if (!still) {
+    flow = createFlow({
+      desk,
+      session,
+      store,
+      root,
+      music,
+      pit: () => pitOf(sim.words[Word.status + sim.words[Word.own]!]!),
+      show,
+      changed(next) {
+        setVolumes({ master: next.volume });
+        settings = next;
+        view.team = next.team;
+        view.number = next.number;
+        view.helmet = next.helmet;
+        view.calm = next.calm;
+        if (!stage.params.has("camera")) view.camera = next.camera;
+      },
+    });
+    const menus = flow;
+    /** The race that nobody drives has the main menu for a pause. */
+    const home = (): boolean => !menus.open && show!.watching && (menus.home(), true);
+    input = createInput({
+      onNav: (n) => show!.busy || home() || menus.nav(n),
+      onPause: () => show!.busy || home() || menus.pause(),
+      onRecover: () => show!.busy || desk.recover(),
+      onBox: () => show!.busy || home() || menus.box(),
+      menuOpen: () => menus.open && !show!.busy,
+    });
+    // Not the click that has just closed the menu.
+    addEventListener("click", () => bare && home());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && !show!.watching && !show!.busy) menus.pause();
+    });
+    devices = createDevices();
+    ghost = createGhost(createTape(sim, stage.road.length), store, stage.track);
+  }
 
-  let beat = 0;
+  let best = 0;
+  const flag = (): void => {
+    const { floats, words } = sim;
+    const order: Finisher[] = [];
+    for (let i = 0; i < words[Word.count]!; i++) {
+      const at = words[Word.order + i]!;
+      const o = at * CAR_STRIDE;
+      order.push({
+        car: at,
+        time: floats[o + Car.finish]!,
+        best: floats[o + Car.best]!,
+        penalty: floats[o + Car.penalty]!,
+      });
+    }
+    const own = words[Word.own]!;
+    const lap = floats[OWN_AT + Own.best]!;
+    const result = (): void => flow!.finished(order, own, lap);
+    if (words[Word.session] === Session.race)
+      show!.finale(
+        order.map((f) => f.car),
+        result,
+      );
+    else result();
+  };
+
+  const finish = createFinish(() => desk.settle(), flag);
+
   return {
-    controls(out) {
-      const pad = devices.gamepad();
-      const steer = key("ArrowRight", "KeyD") - key("ArrowLeft", "KeyA");
-      const pedal = key("ArrowUp", "KeyW") - key("ArrowDown", "KeyS");
-      const speed = sim.floats[view.car * CAR_STRIDE + Car.speed]!;
-      const stick = pad?.axes[0] ?? 0;
-      const pull = (pad?.buttons[7]?.value ?? 0) - (pad?.buttons[6]?.value ?? 0);
-      const keys = !!(steer || pedal) || (Math.abs(stick) < 0.06 && Math.abs(pull) < 0.03);
-      hands.update(keys ? steer : stick, keys ? pedal : pull, keys, speed, 1 / 60);
-      out.x = hands.steer;
-      out.y = hands.pedal;
-      const on = (i: number): number => (pad?.buttons[i]?.pressed ? 1 : 0);
-      out.buttons =
-        (key("Space") || on(0)) * Button.push +
-        (key("ShiftLeft") || on(3)) * Button.wings +
-        (key("KeyE") || on(5)) * Button.up +
-        (key("KeyQ") || on(4)) * Button.down;
-      view.back = key("KeyB") > 0 || on(1) > 0;
-    },
     update(dt) {
       const { floats, words } = sim;
+      input?.poll();
       view.car = words[Word.own]!;
-      const o = view.car * CAR_STRIDE;
-      for (let k = 0; k < 3; k++) {
-        car.pos[k] = floats[o + Car.pos + k]!;
-        car.vel[k] = floats[o + Car.vel + k]!;
+      if (flow) {
+        flow.update(dt);
+        const driven = !show!.busy && !show!.watching;
+        // Only a clean lap moves the best one.
+        const lap = floats[OWN_AT + Own.best]!;
+        if (driven && lap !== best) {
+          best = lap;
+          if (lap > 0) flow.lap(lap);
+        }
+        if (driven) finish(words[Word.phase]!);
+        if (driven) ghost?.(view, words[Word.phase] === Phase.trial, floats[OWN_AT + Own.lap]!);
+        const held = devices?.gamepad()?.buttons[BOX_BUTTON]?.pressed ?? false;
+        if (held && !boxHeld && driven) flow.box();
+        boxHeld = held;
+        // Scenes and replays have the picture for themselves.
+        bare = !flow.open;
+        hud.show(bare && (view.air === "own" || view.air === "watch"));
+        const phase = words[Word.phase]!;
+        const me = words[Word.own]!;
+        const racing =
+          driven &&
+          !session.paused &&
+          (phase === Phase.race || phase === Phase.trial || phase === Phase.qualify) &&
+          pitOf(words[Word.status + me]!) < Pit.in &&
+          floats[OWN_AT + Own.time]! > 5;
+        const stands = standing(dt, racing, floats[me * CAR_STRIDE + Car.speed]!);
+        if (stands !== stuck) root.classList.toggle("stuck", (stuck = stands));
+        if (flow.canBox !== canBox) root.classList.toggle("boxes", (canBox = flow.canBox));
       }
-      for (let k = 0; k < 4; k++) car.rot[k] = floats[o + Car.rot + k]!;
-      car.steer = floats[OWN_AT + Own.steer]!;
-      cameras[view.camera === "cockpit" ? "cockpit" : "chase"].update(
-        engine.camera,
-        car,
-        dt,
-        view.back,
-        view.calm,
-      );
-
-      // The display changes ten times a second, the clock with every frame.
-      const phase = words[Word.phase]!;
-      shows.lap(clock(floats[OWN_AT + Own.lap]!));
-      beat += dt;
-      if (beat < 0.1 && !still) return;
-      beat = 0;
-      const word = words[Word.cars + view.car]!;
-      const own = OWN_AT;
-      shows.speed(String(Math.max(0, Math.round(floats[o + Car.speed]! * 3.6))));
-      const gear = gearOf(word);
-      shows.gear(gear < 0 ? "R" : String(gear));
-      store.value = floats[o + Car.store]!;
-      shows.wings(floats[o + Car.wings]! > 0.5 ? "Wings open" : "");
-      const racing = phase !== Phase.trial;
-      shows.place(racing ? `P${placeOf(word) + 1}` : "Time trial");
-      const laps = words[Word.laps]!;
-      shows.laps(racing ? `Lap ${Math.min(Math.max(1, lapOf(word)), laps)} of ${laps}` : "");
-      shows.last(`Last ${clock(floats[own + Own.last]!)}`);
-      shows.best(`Best ${clock(floats[own + Own.best]!)}`);
-      const flags = words[Word.flags]!;
-      shows.note(
-        phase === Phase.finished
-          ? `Finished in place ${placeOf(word) + 1}. Enter: again`
-          : flags & Flag.wrong
-            ? "Wrong way"
-            : flags & Flag.cut
-              ? "Track limits: this lap does not count"
-              : "",
-      );
-      const lit = words[Word.lights]!;
-      lights.forEach((light, i) => light.classList.toggle("on", i < lit));
-      lights[0]!.parentElement!.hidden = phase !== Phase.lights;
-      const count = words[Word.count]!;
-      dots.forEach((dot, i) => {
-        dot.style.display = i < count ? "" : "none";
-        if (i >= count) return;
-        plan.place(floats[i * CAR_STRIDE]!, floats[i * CAR_STRIDE + 2]!, at);
-        dot.setAttribute("cx", at[0].toFixed(1));
-        dot.setAttribute("cy", at[1].toFixed(1));
-        dot.classList.toggle("own", i === view.car);
-      });
+      hud.update(dt, settings);
     },
   };
 }

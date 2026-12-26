@@ -24,6 +24,14 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  formula: {
+    name: "Purple Sector",
+    dir: "formula",
+    path: "formula/",
+    page: "formula/",
+    socket: "",
+    soloOnly: true,
+  },
   hudson: {
     name: "Hudson",
     dir: "hudson",

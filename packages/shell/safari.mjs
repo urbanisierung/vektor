@@ -16,6 +16,7 @@ const GAMES = {
   heist: "/heist/play/",
   crashloop: "/crashloop/play/",
   longshadow: "/longshadow/play/",
+  formula: "/formula/play/",
   hudson: "/hudson/play/",
   gallery: "/gallery/play/",
   football: "/football/play/",

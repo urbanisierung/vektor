@@ -23,6 +23,7 @@ import { createSkin } from "./skin";
 import { worldHalf } from "./streetplan";
 import { createStreets } from "./streets";
 import { createTerrain } from "./terrain";
+import { createTrack } from "./track";
 import { createTurf } from "./turf";
 import { createWater } from "./water";
 
@@ -49,6 +50,7 @@ export function createOutdoor(
   const crowd = createCrowd(ctx, scene, camera, stats);
   const fans = createFans(ctx, scene, camera, stats);
   const turf = createTurf(ctx, scene, camera, stats);
+  const track = createTrack(ctx, scene, camera, stats);
   const figures = createFigures(ctx, scene);
   const feature: Feature = {
     name: "outdoor",
@@ -70,6 +72,7 @@ export function createOutdoor(
       crowd.destroy();
       fans.destroy();
       turf.destroy();
+      track.destroy();
       figures.destroy();
       beyond.destroy();
       grass.destroy();
@@ -118,6 +121,7 @@ export function createOutdoor(
     addCrowd: crowd.add,
     addFans: fans.add,
     setTurf: turf.set,
+    setTrack: track.set,
     addFigures: figures.add,
     addSkin: skin.addSkin,
     addCharacter: skin.addCharacter,

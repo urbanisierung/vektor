@@ -81,6 +81,21 @@ Branch from the branch of the whole, `claude/project-thread-cpxqa1`; push your o
 
 Second wave, after a merge of all: `show` (television cameras, start, finish and podium, replays) and `final` (whole weekends played, phones, speed, landing page, the pull request).
 
+### show (second wave): the broadcast
+
+Owns `apps/formula/src/show` (new), may add to `packages/racing` (new files). Opus 5.6. Works on `view.camera === "tv"` and `view.car`; the race's numbers come from the sim, never from the picture.
+
+- **Television cameras** at the venue's camera towers and beside the road, long lenses that follow with a human's lag and hunt a little for focus, a helicopter shot, cameras on other cars; a director who cuts to the fight that matters. Never through a wall, a stand or a tree; no cut while something happens.
+- **The start:** a short flight along the grid (skipped by any key, only before a first race and a weekend's), then the player's own camera before the first light.
+- **Finish and podium:** the flag, the lap back with waving crowds, the three on the podium with helmets, flags of no nation, confetti; skipped by any key, then the result.
+- **Replays:** the last 30 s and the whole race from a tape of positions (no picture, no second sim), with cameras to choose, slow, pause and free camera; a hit or an overtaking can be seen again from pause. Photo mode with focal length, focus and hour.
+- **Watching:** `?watch` runs a race of the computer with the director, also behind the menu in place of a still car. Kind to phones: no second picture, tapes under 10 MB.
+- Done when: a whole race watched by the director in strips of stills without a bad cut, every scene skippable by keys, pad and thumb, tests for the director's choice and the tape.
+
+### final (second wave): one game, one pull request
+
+- Whole weekends played by keys and by thumbs in the built page; every menu reached; memory on the emulated phone (250 MB at most), Safari workflow, `?bench` like Longshadow's, credits complete, landing page and `scripts/game.mjs`, every other game that shares engine files or `packages/people` seen once in a still, then the pull request.
+
 ### race: what one races against
 
 - **R0 (first, a day's blocker for others): contracts.** Everything the page will need, with sensible values behind it: compound and age of tyres, pit phase, flags per sector, penalties, damage, delta to the best lap, extra electric power, session (qualifying, race, trial), forecast; commands for sessions, setup, pause between; ghost of the best lap as a tape the page can keep.
@@ -143,3 +158,113 @@ Second wave, after a merge of all: `show` (television cameras, start, finish and
 
 Tests green, `vp lint`, `tsc`, `vp fmt` in your packages, stills looked at (own camera, cockpit, three places on the lap, in the wet), emulated phone looked at (`node ../../packages/shell/phone.mjs out.png "shot=own"`), numbers of
 draws, triangles and memory in the report, notes for those after you at the end of this file or in project memory. Never measured on a real graphics card: say so.
+
+## Notes: sound
+
+- Shared voices: `@vektor/racing/sound` (`engineLoops`, `engineVoice`, `tyreVoice`; a car's data is `EngineSheet`, `TyreSheet`). The game's mix: `apps/formula/src/sound`.
+- For `play`: `music("menu" | "podium" | "off")`, `setVolumes({ master, cars, world, music })`. For whoever adds pit stops: `pitGun()`.
+- After a change: `NODE_PATH=$(npm root -g) node src/sound/render.mjs` in `apps/formula` writes WAV files and spectrograms to `/mnt/project-files/formula/sound`.
+- Open: the crowd stands at fixed places (`CROWDS` in `hear.ts`), take them from `venue`'s data; who drags and who pulls among the others is guessed from how their speed changes.
+- Never heard by a person, never run on a phone or in Safari.
+
+## Notes: feel
+
+- A lap by arrow keys only, in seconds: `node scripts/drive.mjs beginner|casual|quick 4 "trial"` in `apps/formula` (after a change to the car, the help or the hands). The built page itself, about a minute: `PAGE=1 SECONDS=15` before it.
+- Where to tune: keys `packages/racing/src/hands.ts`; shake `shake.ts`, cameras `camera.ts` beside it; how much smoke, dust, spray and sparks `LOOKS` in `apps/formula/src/feel/thrown.ts`, how they are lit `packages/engine/src/particles/plumes_draw.wgsl`; blur and heat `Lens.rush`, `Lens.heats`.
+- For `play`: `prefs` and `savePrefs` from `src/feel` (steerBy, autoThrottle, sensitivity, rumble, shake, blur, wheel). Assigning a wheel: `feel.inputs.wheel.teach(role)`, result in `prefs.wheel`. The display must clear the pads under `#hud.touching`: speed and map cover them now. Phones have no pause button yet.
+- Sparks come from `Car.floor`, smoke, marks and rumble weigh with `Car.load`, blows from the `hit` and `break` cues at their place. A blow in a still: `ticks` a few after it and `settle=8`, as sparks fly only in drawn frames.
+- Rain streaks towards a fast camera in every game that uses the engine's plain rain (`rain_vs` in `particles/draw.wgsl`), Deck 9 too.
+- Traps: smoke is stepped on the GPU, so a still must run `settle` frames before it shows; heat over the own car bends its wing, so its source lies in front of it.
+- Never tried: a real graphics card, a real gamepad's rumble, a real steering wheel, tilt on an iPhone.
+
+## Notes: race
+
+- Whole races of the computers, about ten seconds each: `cargo run --release -p formula --example races [races] [laps] [level] [weather 0..3] [place]`
+  (`OWN=1.08` drives car 0 at that pace, `TRACE=1` names hard touches). Look at the spread, touches, sets and wins after each change to the car, the tyres or the drivers.
+- Where to tune: tyres `tyres.rs`, wear of a lap `World::begin`, levels `World::skill`, mistakes, failures, damage and limits `rules.rs`,
+  stops and strategy `pit.rs`, weather `sky.rs`; how they fight `crates/racing/src/driver.rs` (`chance` decides on a move).
+- The computer drives the player's car in the pits, from 70 m before the entry until it is back on the road; `desk.box` calls it in.
+- Level 0.7, dry: 6 laps on soft or medium and 10 on medium or hard have no stop, 20 have one. 20 to 40 light touches a race, up to one hard one, every third race loses a car; at 0.9 over 20 laps about 110 and four.
+  A driver 1.7 s a lap faster than the field gets from place 20 to 14 in 10 laps.
+- Open: a race without stops is mostly won from the first two places. Never driven by a person against the others.
+
+## Notes: cars
+
+- See a car alone, without the game: `node lab.mjs out.png "cars=0,3&view=rear,left&settle=4&tier=low" 800x450` in `apps/formula` (about a minute); `sheet=N` shows a team's picture in 2 s. Views and parameters: top of `src/cars/lab.ts`.
+- Teams, numbers, helmets, seats and compounds: `src/cars/teams.ts`; the names there are stand-ins for `play`'s. `teams.test.ts` measures that any two teams differ, also for the colour-blind: a new colour must pass it.
+- The picture of the skin runs by metres along the skin from a line on the flank (`datum` in `skin.ts`), not from the top, or letters tear where the airbox begins.
+- **Trap:** the engine's pictures do not show on batches with `near` or `far`. So each car writes its matrices only for its level of detail (`index.ts`). Pictures are at most 4096 triangles a batch (`split`) and have to fit pages of 2048.
+- Numbers, software only: at the start the whole frame has 169,792 triangles from the own camera (tenth on the grid) and 319,872 from behind all 20 cars (`shot=own,at@4135:0:4:60&ticks=5`), land and road included; a car has about 36,000, 10,000 or 2,500. Emulated iPhone at pixel ratio 2: 163 MB for the whole game, 22 MB of it pictures.
+- The player's car has places of its own in every list (`SLOTS` in `index.ts`) and a sharp picture of its own, painted anew when `view.team`, `number` or `helmet` change (`play` writes them; in stills `team=3&number=44&helmet=2`). All other cars lie by team, so the two teams that trade places need no new picture.
+- The ghost (`ghost.ts`) is drawn from `view.ghost` in two thicknesses and hides near the camera and the own car. In the lab: `ghost=9` metres ahead, `wear=0.1&more=0.3` for the tyres.
+- Tyres have four steps of wear (`WORN`), one material each. The switches between the levels of detail were looked at in pairs of stills just before and behind 13 and 55 m.
+- Open: dirt on a car was only seen on its picture, not in a race; the ghost was only seen in the lab, not in a time trial with a tape. Never run on a real graphics card.
+- Not solved: seen from behind the grid (`shot=own,at@4135:0:4:60&ticks=5`), the second car on the right, about 22 m away, stands apart from its shadow, and the shadow of its wheels is missing. The sim puts the car on the road (0.29 m, as all others) and in the lab the same car at 22 m has a whole shadow, so look at the sun's maps with road and land. A single `at@` as the first view of a still shows the own camera: put `own` before it.
+- Open: tyres do not change with `Car.wear`; dirt on a car was only seen on its picture, not in a race; the levels of detail were never watched while they switch. Never run on a real graphics card.
+- A single `at@` as the first view of a still shows the own camera: put `own` before it.
+
+## Notes: land
+
+- The country out of open map data, about a minute: `crates/formula/tool/fetch.py spielberg /tmp/map`, then `country.py spielberg /tmp/map` beside it
+  (needs numpy pillow scipy shapely pyarrow). It writes `land.bin`, `country.bin` and `far.bin`; formats at its top. `land.py` is its library. For the
+  other tracks: check the names of crops and the tree line, both are Styria's.
+- Light: `HOURS` in `src/sky.ts`, on the stage as `mood` (name, lamps). The sim's weather draws clouds and haze over any hour.
+- Stills: `mood=dusk` or by view `shot=own@dusk,valley@mist` (with `settle=5` when the hour changes, the sky takes three frames); `without=trees,houses,roads,water,bales`;
+  views `valley`, `tauern`, `fields`, `village`. Use `tier=medium`: `high` does not finish here with the trees. Two at a time, four starve each other.
+- Trees are in `packages/plants`, shared with Longshadow. Woods far from the road are pictures of six trees (`growGroup`).
+- Engine: `Terrain.fields` (worked land), `Terrain.halved` (phones), `Beyond.map` (the true skyline), `Material.translucency` on a layer of the ground (plants: no sheen, light comes
+  through), `sun.racing` (outer shadow maps every frame or every second; before, a car's shadow lay metres away from it).
+- `trees=2` in a still draws every tree at that level of detail, `trees=9` as its picture: colours of both agree within 6 %. `trees=1` near a wood is too much for the
+  engine's lists and loses crowns; the game itself draws that level only from 32 to 90 m.
+- Drops on a pane nearer than 0.35 m to the eye (the visor) bend the view little, `panes.wgsl`; with the lens of a windscreen they were black.
+- Skyline against the height data: 0.06 degrees off on average, 0.24 at most.
+- Emulated iPhone: 209 MB for the whole game, about 65 of it land and trees. Longshadow and Parkour Tag draw the same picture as before, to the pixel, at `medium`.
+- Open: never run on a real graphics card, so nobody knows what trees and shadows cost; how levels of trees change while driving was not watched; no cows, no god rays.
+
+## Notes: venue
+
+- `apps/formula/src/venue`. A track's data file is `spielberg.ts` (types in `plan.ts`, listed in `tracks.ts`): stands, banks, posts, bridges, boards, camping by `s` and side. `arrange.ts` turns it into places, `models/` are moulded in a worker
+  and know no track. `prepare` in `ground.ts` shapes the land's heights before it is drawn; it pushes stands back until they are clear of every wall.
+- People: `people.ts` over the engine's fans; bodies and poses are shared with football, `packages/people/src/fans`. Marshal posts and their flags: `signals.ts`, stills with `?flag=1..4` (all panels) or `?yellow=<bit>` (one post).
+- Stills: `at@95:3:7:-40:28:9` stands at s, d, height and looks at the place so many metres on, across and up. `off=venue` leaves all of this out. Screens show the race only from the third drawn frame on: `settle=3`, more `ticks` than that.
+- Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
+  the line of the garage doors.
+- Open: camera towers do not turn. Never measured on a real graphics card or phone.
+
+## Notes: road
+
+- The ground from wall to wall is one sheet along the road (`Engine.setTrack`, `packages/engine/src/outdoor/track*`). A pixel knows its `s` and `d` and works out the rest: sheets, seams, rubber, marks, kerbs, lines,
+  furrows, water. Nothing follows the mesh. `apps/formula/src/road/lay.ts` makes its points, facts (widths, kerbs, ideal line) and `cover`, a softened map of asphalt, gravel, paint and concrete: an edge is where a share is a half.
+- Another circuit needs data only: `road/<track>.ts` (painted run-off, humps) and `road/barriers/<track>.ts` (rails, concrete, tyres, openings, boards, by `s`). `none` in a barrier's `base` leaves the wall to venue/.
+- `Track.state`: 256 pieces of water beside and on the ideal line, rubber and crumbs. `Track.guide` is the ideal line as arrows, on with `View.line` (`?line`).
+- The fragment stage has 16 of 16 textures. More data for the road goes into its uniform or the two maps that are there.
+- `sinkUnder` lowers the land where its 4 m grid came through the road; `lay.test.ts` looks at every 2 m.
+- Stills throw the sparks of all skipped ticks in the first drawn frame: two golden lines along a car's path. Not in play.
+- Grass and pebbles stand from tier `medium` on. The yellow humps are only seen, the sim has none.
+- Never run on a real graphics card; the shader's cost there is unknown. To save: `lean` in `track_ground.wgsl` leaves out patches, cracks and texture mixing.
+- Open: never run on a real graphics card, so nobody knows what trees and shadows cost; levels of trees were compared in stills, never watched in motion; no cows, no god rays.
+
+## Notes: show
+
+- `apps/formula/src/show`. `index.ts` is the only piece that knows the game. `game.ts` calls `show.direct` before every part: it tapes the frame, or puts another moment of the tape into the sim's floats and words, and answers how much
+  time passes in the picture. Its `update` runs after play/ and before feel/ and places the camera. `view.air` says whose picture it is.
+- `tape.ts`: 10 words a car; the last 30 s at 30 pictures a second, the whole session at 10 and fewer the longer it lasts; under 9 MB. A part that draws a new number of the sim has to add it there, or replays show the live one.
+- `spots.ts` finds camera places beside the road that see it past stands, trees, walls (`air.ts`, a 2 m raster), about a second of work in slices of 1.5 ms, or at once when a scene needs it. `director.ts` chooses car and camera, `operator.ts` is
+  the hand on the camera. The director's test runs whole races and counts hidden cars, short shots, cuts while something happens. All tuning at the tops of these files.
+- `scenes.ts` flight and podium, `podium.ts` and `drivers.ts` the three people, `deck.ts` replay bar and photo mode, `marks.ts` what the bar can jump to, `crew.ts` the pit crew (its clock is `cars/service.ts`, the seconds of `Car.stood`).
+- See it: `shot=own@flight:4`, `own@podium:5`, `own@flag:2` (with `laps=1` and enough `ticks`), `watch&shot=own@tv:80` as the director filmed second 80. `node scripts/strip.mjs out/ 0 60 2` makes a sheet of a race. A pit stop: `99.6 106 0.6 "laps=5&sky=1"`
+  (`another()` in `src/show/index.ts` decides which stop is filmed from the pit wall). `node scripts/show.mjs`
+  plays all scenes in the page by keys, gamepad and thumb without drawing. Podium alone: `PAGE=podium.html node lab.mjs out.png "view=front&t=4"`, crew: `PAGE=crew.html node lab.mjs out.png "t=0.7"`.
+- Traps: the page starts with the flight (`auto`, `bench`, `trial`, `watch` do not), and the start lights wait for it. The phase on the tape goes back: whoever acts on `Word.phase` has to ask `stage.show.busy` first.
+
+## Notes: final
+
+- The built game played by keys, every menu, a weekend with a shower and a stop, a season, the ghost: `PICTURES=0 pnpm --filter @vektor/formula play out/ [part ...]`, half a minute to a minute a part;
+  the parts are `opening weekend season trial garage`, and up to three run side by side. `THUMBS=1` before it: the same by fingers on the emulated iPhone, which also fails on a button that is covered or too small.
+  Without `PICTURES=0` the scene is drawn for the pictures: minutes a part.
+- `scripts/pilot.mjs` is who drives there and in `drive`. It sees the other cars, unlike before. `beginner` meets his match at level 0, `casual` at 0.25, `quick` between 0.5 and 0.75: ask them after each change to the levels (`World::skill`).
+- What the computers qualify with is `share` in `World::qualify`; a test holds it to what they drive in a race.
+- Found by playing: two blows ended the player's race, now about seven; the rookies were 12 s a lap faster than a beginner; a shower came in the one qualifying lap; F did nothing, and the gamepad's Back both changed
+  the camera and called a stop (now d-pad up); a second finger could not press Pause in Safari; thumbs had no way back onto the road.
+- Speed test: `?bench`, `src/bench.ts`. That it runs, about 3 min: `pnpm --filter @vektor/formula bench out.png`.
+- `play.mjs` with pictures shows menus and display right, but the scene behind them black (something drawn only once is skipped while it does not draw). For the scene take stills, `team=4&number=77&helmet=4` for another car.

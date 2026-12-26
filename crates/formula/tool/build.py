@@ -182,7 +182,10 @@ def main():
                     e[key][span] = SURFACE[value]
                 elif key in ("wall", "apron"):
                     e[key][span] = e["width"][span] + value
-                elif key in ("camber", "verge", "kerb"):
+                elif key == "to wall":
+                    # From the centre line, and the near surface up to there.
+                    e["wall"][span], e["apron"][span] = value, value + 2
+                elif key in ("camber", "kerb"):
                     e[key][span] = value
 
     for side, sign in (("left", -1), ("right", 1)):
@@ -194,7 +197,11 @@ def main():
             q = line[i] + right[i] * sign * (e["width"][i] + 4)
             h = [ground.at(lon0 + v[0] / east, lat0 + v[1] / 111_130) for v in (p, q)]
             lie.append((h[0] - h[1]) / 18)
-        e["verge"] = np.clip(blur(np.array(lie), 5), -0.12, 0.12)
+        verge = np.array(lie)
+        for rule in how["rules"]:
+            if "verge" in rule and rule["side"] in (side, "both"):
+                verge[((s - rule["from"]) % length) <= (rule["to"] - rule["from"]) % length] = rule["verge"]
+        e["verge"] = np.clip(blur(verge, 5), -0.12, 0.12)
         # Never over another part of the road, nor past the centre of a bend.
         most = np.full(n, 400.0)
         gap = np.abs((s[:, None] - s[None] + length / 2) % length - length / 2)

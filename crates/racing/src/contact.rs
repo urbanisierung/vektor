@@ -126,7 +126,7 @@ pub fn walls(car: &mut Car, sheet: &Sheet, road: &Ribbon) {
             Vec3::new(r.x, 0.0, r.z),
             Vec3::new(push.x, 0.0, push.z),
         );
-        car.hit = car.hit.max(into);
+        car.struck(into, r);
     }
 }
 
@@ -152,8 +152,8 @@ pub fn cars(a: &mut Car, sheet_a: &Sheet, b: &mut Car, sheet_b: &Sheet) {
     let (push, into) = blow(relative, n, yields, CAR_FRICTION);
     a.push(sheet_a, ra, push);
     b.push(sheet_b, rb, -push);
-    a.hit = a.hit.max(into);
-    b.hit = b.hit.max(into);
+    a.struck(into, ra);
+    b.struck(into, rb);
 }
 
 pub fn block(car: &mut Car, sheet: &Sheet, block: &Block) {
@@ -177,7 +177,7 @@ pub fn block(car: &mut Car, sheet: &Sheet, block: &Block) {
     let relative = Vec3::new(relative.x, 0.0, relative.z);
     let (push, into) = blow(relative, n, |v| car.yields(sheet, r, v), CAR_FRICTION);
     car.push(sheet, r, push);
-    car.hit = car.hit.max(into);
+    car.struck(into, r);
 }
 
 /// One substep of all cars: forces, contacts, movement. `sheet_of` gives each car's data sheet.

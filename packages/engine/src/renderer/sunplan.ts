@@ -87,8 +87,11 @@ export function createTurns(every: readonly number[]) {
       first = true;
       late = true;
     },
-    /** Once per frame. `moved`: sun or scene differ from the last frame. */
-    next(eye: ArrayLike<number>, moved: boolean, reach: readonly number[]): void {
+    /**
+     * Once per frame. `moved`: sun or scene differ from the last frame. `racing`: at 80 m/s a map of four frames ago shows a
+     * car's shadow 5 m behind it, so the nearest is drawn in every frame and one of the others in every second.
+     */
+    next(eye: ArrayLike<number>, moved: boolean, reach: readonly number[], racing = false): void {
       due.fill(0);
       let best = -1;
       let most = 1;
@@ -101,8 +104,9 @@ export function createTurns(every: readonly number[]) {
           eye[2]! - at[i * 3 + 2]!,
         );
         const strayed = away / (STRAYED * reach[i]!);
-        const score = Math.max(age[i]! / (stale[i] ? 1 : every[i]!), strayed);
-        if (first || strayed > 4) {
+        const gap = racing ? 2 : every[i]!;
+        const score = Math.max(age[i]! / (stale[i] ? 1 : gap), strayed);
+        if (first || strayed > 4 || (racing && i === 0)) {
           due[i] = 1;
         } else if (score >= most) {
           most = score;
