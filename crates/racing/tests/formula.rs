@@ -169,3 +169,39 @@ fn a_beginner_with_help_keeps_it_and_without_help_one_can_lose_it() {
     assert!(with.0 < 0.2, "{with:?}");
     assert!(without.0 > 0.8, "{without:?}");
 }
+
+#[test]
+fn gravel_takes_most_of_the_speed_and_lets_a_slow_car_out() {
+    let edge = Edge {
+        width: 0.4,
+        wall: 220.0,
+        apron: 210.0,
+        near: Surface::Gravel,
+        far: Surface::Gravel,
+        ..Edge::default()
+    };
+    let mut nodes = plain().nodes;
+    for node in &mut nodes {
+        (node.left, node.right) = (edge, edge);
+    }
+    let bed = Ribbon::new(nodes, false);
+    let mut car = rolling(&bed, 280.0, 8, ALL_HELP);
+    let from = car.s;
+    let idle = Control {
+        throttle: 0.0,
+        push: false,
+        ..FULL
+    };
+    while car.s < from + 60.0 && car.speed() > 1.0 {
+        step(&mut car, &bed, idle);
+    }
+    println!("after 60 m of gravel {:.0} km/h", car.speed() * 3.6);
+    assert!(car.speed() * 3.6 < 140.0 && car.up().y > 0.9);
+    let mut car = Car::place(&FORMULA, &bed, 20.0, 0.0);
+    car.help = ALL_HELP;
+    for _ in 0..60 * 5 {
+        step(&mut car, &bed, FULL);
+    }
+    println!("out of it after 5 s with {:.0} km/h", car.speed() * 3.6);
+    assert!(car.speed() * 3.6 > 25.0 && car.s > 35.0);
+}

@@ -98,4 +98,6 @@ export interface View {
   air: OnAir;
   /** Less movement of the picture. */
   calm: boolean;
+  /** The ideal line as arrows on the road. Written by play/. */
+  line: boolean;
 }

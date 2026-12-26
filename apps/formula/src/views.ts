@@ -6,17 +6,17 @@ import type { Pose, Sim } from "@vektor/shell";
 let spot: number[] | null = null;
 let road: Road | null = null;
 
-/** `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead. */
+/** `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead; a fifth number is what it looks at right of the centre. */
 export const mark = (sim: Sim, says: string): void => {
   road ??= openRoad(sim, 0);
   spot = says.split(":").map(Number);
 };
 export const arrived = ({ camera }: Engine): void => {
   if (!spot || !road) return;
-  const [s = 0, d = 0, up = 1.6, ahead = 60] = spot;
-  const found = road.at([s, d, s + ahead, 0]);
+  const [s = 0, d = 0, up = 1.6, ahead = 60, aside = 0] = spot;
+  const found = road.at([s, d, s + ahead, aside]);
   camera.position.set([found[0]!, found[1]! + up, found[2]!]);
-  camera.target.set([found[ANSWER]!, found[ANSWER + 1]! + 1, found[ANSWER + 2]!]);
+  camera.target.set([found[ANSWER]!, found[ANSWER + 1]! + (aside ? 0.2 : 1), found[ANSWER + 2]!]);
   camera.roll = 0;
   spot = null;
 };

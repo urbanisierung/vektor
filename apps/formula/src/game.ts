@@ -62,6 +62,7 @@ export async function create(
       ghost: null,
       air: "own",
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      line: params.has("line"),
     },
     ground: null,
     growth: null,
