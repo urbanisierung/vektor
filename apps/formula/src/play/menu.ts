@@ -86,7 +86,6 @@ export function createMenu(root: HTMLElement, textSize: () => number): MenuView 
   root.append(menu, card, note);
   let shown = "";
   let body: HTMLElement | null = null;
-  let next: (() => void) | null = null;
   const row = (item: Item, index: number, press: (index: number, nav: Nav) => void) => {
     const label = el("span", "ps-label", item.label);
     if (item.hint) label.append(el("small", "", item.hint));
@@ -155,7 +154,6 @@ export function createMenu(root: HTMLElement, textSize: () => number): MenuView 
     lesson(step) {
       card.style.setProperty("--text", String(textSize()));
       card.hidden = !step;
-      next = step?.next ?? null;
       if (!step) return;
       card.replaceChildren(
         el("p", "ps-kicker", `How to drive ${step.at + 1} / ${step.of}`),
