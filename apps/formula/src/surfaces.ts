@@ -4,9 +4,10 @@
  */
 import { type Engine, isLean } from "@vektor/engine";
 import { indexLayers, loadLayers, SIZE, type SurfaceSet } from "@vektor/shell/surfaces";
+import { CAR_SURFACES } from "./cars/surfaces";
 import { GROUND } from "./road/surfaces";
 
-const SETS: readonly SurfaceSet[] = [GROUND];
+const SETS: readonly SurfaceSet[] = [GROUND, CAR_SURFACES];
 
 /** Index of each layer, for `Material.layer`. */
 export const SURFACES = indexLayers(SETS);
