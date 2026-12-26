@@ -1,5 +1,5 @@
 /** Woods, hedges and single trees: real meshes near the road, six trees to a picture further out. */
-import { type BatchDesc, type Engine, isLean, type MaterialId } from "@vektor/engine";
+import { type BatchDesc, type Engine, isLean, type MaterialId, type Rgb } from "@vektor/engine";
 import { growBush, growConifer, growGroup, growTree, type Level } from "@vektor/plants";
 import { SURFACES } from "../surfaces";
 import { type Country, TREES, type TreeName, type Trees } from "./read";
@@ -69,7 +69,9 @@ const KINDS = (lean: boolean): Record<TreeName, Kind> => {
   };
 };
 
-function materials(engine: Engine) {
+export type LeafTints = Partial<Record<Kind["leaves"], Rgb>>;
+
+function materials(engine: Engine, tints: LeafTints) {
   const bark = (r: number, g: number, b: number): MaterialId =>
     engine.addMaterial({
       baseColor: [r, g, b],
@@ -78,13 +80,14 @@ function materials(engine: Engine) {
       sway: 0.08,
     });
   const leaf = (
+    name: Kind["leaves"],
     layer: string,
     baseColor: readonly [number, number, number],
     translucency: number,
     sway: number,
   ): MaterialId =>
     engine.addMaterial({
-      baseColor,
+      baseColor: baseColor.map((v, c) => v * (tints[name]?.[c] ?? 1)) as [number, number, number],
       layer: SURFACES[layer]!,
       roughness: 1,
       cutout: 0.5,
@@ -92,10 +95,19 @@ function materials(engine: Engine) {
       sway,
     });
   return {
-    needles: { wood: bark(0.9, 0.85, 0.8), leaves: leaf("twigs", [1.4, 1.55, 1.35], 0.55, 0.08) },
-    larch: { wood: bark(1, 0.95, 0.9), leaves: leaf("twigs", [1.45, 1.6, 1.05], 0.8, 0.12) },
-    leaves: { wood: bark(0.85, 0.95, 1.05), leaves: leaf("twigs", [0.66, 0.74, 0.74], 0.7, 0.16) },
-    bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("brush", [0.8, 0.95, 0.9], 0.6, 2) },
+    needles: {
+      wood: bark(0.9, 0.85, 0.8),
+      leaves: leaf("needles", "twigs", [1.4, 1.55, 1.35], 0.55, 0.08),
+    },
+    larch: {
+      wood: bark(1, 0.95, 0.9),
+      leaves: leaf("larch", "twigs", [1.45, 1.6, 1.05], 0.8, 0.12),
+    },
+    leaves: {
+      wood: bark(0.85, 0.95, 1.05),
+      leaves: leaf("leaves", "twigs", [0.66, 0.74, 0.74], 0.7, 0.16),
+    },
+    bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("bush", "brush", [0.8, 0.95, 0.9], 0.6, 2) },
   };
 }
 
@@ -125,10 +137,11 @@ export function createTrees(
   only: number | null,
   /** Whether something that reaches so far may stand at x, z. */
   free: (x: number, z: number, reach: number) => boolean,
+  tints: LeafTints = {},
 ): void {
   const lean = isLean(engine.context.quality.tier);
   const kinds = KINDS(lean);
-  const made = materials(engine);
+  const made = materials(engine, tints);
   const grown = TREES.map((name) => kinds[name].shapes());
   const firstGroup = TREES.indexOf("spruces");
   /** On a phone two of five groups are left out, and their neighbours are larger; of single trees every fourth. */

@@ -3,6 +3,7 @@ import type { BarrierPlaces, Span, Side } from "../road/barriers";
 import type { Painted } from "../road/lay";
 import type { Hours } from "../sky";
 import type { Dress } from "../land/ground";
+import type { LeafTints } from "../land/trees";
 import type { WallColours } from "../land/houses";
 import type { Stuff as Mould } from "../venue/kit";
 import type { Venue } from "../venue/plan";
@@ -32,6 +33,8 @@ export interface Look {
   readonly hours?: Hours;
   /** By the names of `STUFF` in land/ground.ts: fields, meadows, the floor of the woods. */
   readonly ground?: Dress;
+  /** Times the usual colour of leaves and needles. */
+  readonly trees?: LeafTints;
   /** Linear colours of the villages' walls and roofs. */
   readonly houses?: WallColours;
   /** Pits, stands and paddock in other colours: a stuff of venue/kit.ts or of a model, and its new linear colour. */

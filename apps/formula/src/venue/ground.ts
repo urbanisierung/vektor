@@ -159,6 +159,15 @@ export function prepare(road: Road, venue: Venue, ground: Ground): Uint8Array<Ar
     const wide = (group.bays * BAY) / 2;
     level(group, [-wide, wide, -1, TRIBUNE_DEPTH[group.tribune.kind] + 3], group.y - 0.05);
   }
+  // On a steep road the bank of the next bay may bury this one: dug free again.
+  for (const group of stands) {
+    const wide = (group.bays * BAY) / 2;
+    const box = [-wide, wide, -1, TRIBUNE_DEPTH[group.tribune.kind]] as const;
+    around(ground, group, box, 0, (i) => {
+      const over = heights[i]! - group.y;
+      if (Math.abs(over) > 0.35) heights[i] = heights[i]! - (over + 0.05) * free[i]!;
+    });
+  }
   for (const { s, side, behind, turn, pad } of venue.things) {
     const spot = behindWall(road, s, side, behind, turn);
     const [w, d] = pad ?? [4, 4];
