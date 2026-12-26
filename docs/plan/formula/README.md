@@ -213,6 +213,9 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Trees are in `packages/plants`, shared with Longshadow. Woods far from the road are pictures of six trees (`growGroup`).
 - Engine: `Terrain.fields` (worked land), `Terrain.halved` (phones), `Beyond.map` (the true skyline), `Material.translucency` on a layer of the ground (plants: no sheen, light comes
   through), `sun.racing` (outer shadow maps every frame or every second; before, a car's shadow lay metres away from it).
+- `trees=2` in a still draws every tree at that level of detail, `trees=9` as its picture: colours of both agree within 6 %. `trees=1` near a wood is too much for the
+  engine's lists and loses crowns; the game itself draws that level only from 32 to 90 m.
+- Drops on a pane nearer than 0.35 m to the eye (the visor) bend the view little, `panes.wgsl`; with the lens of a windscreen they were black.
 - Skyline against the height data: 0.06 degrees off on average, 0.24 at most.
 - Emulated iPhone: 209 MB for the whole game, about 65 of it land and trees. Longshadow and Parkour Tag draw the same picture as before, to the pixel, at `medium`.
-- Open: never run on a real graphics card, so nobody knows what trees and shadows cost; how levels of trees change while driving was not watched; no cows, no god rays.
+- Open: never run on a real graphics card, so nobody knows what trees and shadows cost; levels of trees were compared in stills, never watched in motion; no cows, no god rays.
