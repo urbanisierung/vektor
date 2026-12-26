@@ -272,7 +272,8 @@ impl Car {
             let most = 1.05 * sheet.tyre.peak[1];
             // The further the rear has left, the less the front may pull into the bend; at last it steers against.
             let slide = self.slide();
-            let less = most * (1.0 - ((slide.abs() - 0.07) / 0.08).clamp(0.0, 1.6));
+            let [from, over] = sheet.catch;
+            let less = most * (1.0 - ((slide.abs() - from) / over).clamp(0.0, 1.6));
             let (left, right) = if slide > 0.0 {
                 (less, most)
             } else {
