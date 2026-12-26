@@ -28,6 +28,8 @@ export interface Saved {
   memories: [string, Memory][];
   /** Islands whose hidden light was found, `<set>/<n>`. */
   finds: string[];
+  /** Which places in the sea a set's islands have, by the set's id: an island stays where one has learned to find it. */
+  places: [string, number[]][];
   evenings: number;
   settings: Settings;
   /** The first flight was explained. */
@@ -41,6 +43,7 @@ export const fresh = (): Saved => ({
   sets: [],
   memories: [],
   finds: [],
+  places: [],
   evenings: 0,
   settings: { volume: 0.7, typing: true, invert: false, tier: "auto" },
   taught: false,
@@ -101,6 +104,8 @@ function readMemory(v: unknown): [string, Memory] | null {
   return [v[0], { due, last, stability, difficulty, reps, lapses, held: m["held"] === true }];
 }
 
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+
 /** Whatever a file or an older version holds, made whole. Null when it is nothing of ours. */
 export function read(v: unknown): Saved | null {
   if (!isObject(v) || v["version"] !== 1 || !Array.isArray(v["sets"])) return null;
@@ -108,7 +113,6 @@ export function read(v: unknown): Saved | null {
   const settings = isObject(v["settings"]) ? v["settings"] : {};
   const backup = isObject(v["backup"]) ? v["backup"] : {};
   const { volume, typing, invert, tier } = settings;
-  const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
   return {
     version: 1,
     sets: list(v["sets"]).flatMap((s) => readSet(s) ?? []),
@@ -117,6 +121,11 @@ export function read(v: unknown): Saved | null {
       return one ? [one] : [];
     }),
     finds: list(v["finds"]).filter((f) => typeof f === "string"),
+    places: list(v["places"]).flatMap((p): [string, number[]][] =>
+      Array.isArray(p) && typeof p[0] === "string" && Array.isArray(p[1])
+        ? [[p[0], p[1].filter((n) => Number.isInteger(n) && n >= 0 && n < ISLANDS)]]
+        : [],
+    ),
     evenings: count(v["evenings"]),
     settings: {
       volume:
@@ -203,6 +212,8 @@ export interface Library {
   readonly sets: readonly CardSet[];
   readonly memories: Memories;
   readonly finds: Set<string>;
+  /** See `Saved.places`. */
+  readonly places: Map<string, number[]>;
   readonly settings: Settings;
   evenings: number;
   taught: boolean;
@@ -222,23 +233,26 @@ export interface Library {
   fromFile(content: string): number | null;
 }
 
+const islands = (sets: readonly CardSet[]): number =>
+  sets.reduce((n, s) => n + (s.asleep ? 0 : islandsOf(s.cards.length)), 0);
+
 export async function openLibrary(shelf: Shelf, starters: () => CardSet[]): Promise<Library> {
   const stored = read(await shelf.get());
   const saved = stored ?? { ...fresh(), sets: starters() };
   const memories: Memories = new Map(saved.memories);
   const finds = new Set(saved.finds);
+  const places = new Map(saved.places);
   let { sets } = saved;
   let safe = true;
   let saving: Promise<void> | null = null;
   let again = false;
 
-  const islands = (list: readonly CardSet[]): number =>
-    list.reduce((n, s) => n + (s.asleep ? 0 : islandsOf(s.cards.length)), 0);
   const all = (): Saved => ({
     version: 1,
     sets,
     memories: [...memories],
     finds: [...finds],
+    places: [...places],
     evenings: library.evenings,
     settings: library.settings,
     taught: library.taught,
@@ -265,6 +279,7 @@ export async function openLibrary(shelf: Shelf, starters: () => CardSet[]): Prom
     },
     memories,
     finds,
+    places,
     settings: saved.settings,
     evenings: saved.evenings,
     taught: saved.taught,

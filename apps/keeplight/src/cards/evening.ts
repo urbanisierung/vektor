@@ -209,8 +209,8 @@ export function createEvening(
     },
     open() {
       const all = waiting();
-      const now = all.filter((v) => v.from <= turn);
-      if (now.length) return now.map((v) => v.key);
+      const ready = all.filter((v) => v.from <= turn);
+      if (ready.length) return ready.map((v) => v.key);
       // Nothing else to do meanwhile.
       const next = Math.min(...all.map((v) => v.from));
       return all.filter((v) => v.from === next).map((v) => v.key);
