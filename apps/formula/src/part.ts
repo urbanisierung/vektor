@@ -33,9 +33,10 @@ export interface Ground {
   readonly heights: Float32Array<ArrayBuffer>;
 }
 
-/** Which camera is on. Written by play/, read by all. */
+/** Which camera is on. `camera` and `back` are written by feel/ (its keys), the rest by play/, which may set all; read by all. */
 export interface View {
-  camera: "chase" | "cockpit" | "tv";
+  /** `nose` and `pod` are cameras on the car: over its nose, and over the driver's head. `tv`: somebody else moves the camera. */
+  camera: "chase" | "cockpit" | "nose" | "pod" | "tv";
   /** The car it follows: the player's, or after the finish another one. */
   car: number;
   back: boolean;
