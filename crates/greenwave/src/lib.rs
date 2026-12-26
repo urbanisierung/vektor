@@ -26,6 +26,9 @@ pub(crate) const SEATS_OF_A_RACE: usize = MAX_SEATS;
 pub const CHARGE: f32 = 280_000.0;
 /// The car: `ROAD` with a boost, and tyres that hold on in a slide.
 pub const STREET: Sheet = Sheet {
+    // The body is Deck 9's.
+    half: Vec3::new(0.93, 0.5, 2.2),
+    axle: [1.34, 1.38],
     store: 4.0 * CHARGE,
     push: 190_000.0,
     push_fade: [70.0, 88.0],

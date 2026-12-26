@@ -94,6 +94,21 @@ export const placeOf = (word: number): number => word & 15;
 export const gearOf = (word: number): number => ((word >> 4) & 15) - 1;
 export const onGround = (word: number, wheel: number): boolean => ((word >> (8 + wheel)) & 1) === 1;
 
+/** Ticks of a cycle of the lights, and of it green and amber: `CYCLE`, `GREEN`, `AMBER` in wave.rs. */
+export const CYCLE = 24 * 60;
+export const GREEN = 8 * 60;
+export const AMBER = 2 * 60;
+/** `light` in wave.rs. `late` of the junction, see `openLate`; `tick` is `Word.race`. */
+export const lightAt = (late: number, tick: number): number => {
+  const t = (tick + CYCLE - (late % CYCLE)) % CYCLE;
+  return t < GREEN ? Light.green : t < GREEN + AMBER ? Light.amber : Light.red;
+};
+/** Of `count` junctions: ticks after the start at which the first green comes. */
+export function openLate(sim: Pick<Sim, "exports">, count: number): number[] {
+  const { late } = sim.exports as unknown as { late(i: number): number };
+  return Array.from({ length: count }, (_, i) => late(i));
+}
+
 /** `Command` in crates/greenwave/src/command.rs. */
 export interface Desk {
   /** `rivals` up to 5, `level` 0..1. */

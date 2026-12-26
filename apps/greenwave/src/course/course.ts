@@ -56,16 +56,18 @@ export const packCourse = ({ points, signals }: Course): Packed => ({
 
 export const readCourse = ({ points, signals }: Packed): Course => ({
   length: (points.length - 1) * SPACING,
-  points: points.map(([x = 0, y = 0, z = 0, half = 0, road = 0, left = 0, right = 0, deck = 0]) => ({
-    x: x / 100,
-    y: y / 100,
-    z: z / 100,
-    half: half / 100,
-    road: road / 100,
-    left: left / 1000,
-    right: right / 1000,
-    deck: deck === 1,
-  })),
+  points: points.map(
+    ([x = 0, y = 0, z = 0, half = 0, road = 0, left = 0, right = 0, deck = 0]) => ({
+      x: x / 100,
+      y: y / 100,
+      z: z / 100,
+      half: half / 100,
+      road: road / 100,
+      left: left / 1000,
+      right: right / 1000,
+      deck: deck === 1,
+    }),
+  ),
   signals: signals.map(([s = 0, x = 0, z = 0, turn = 0, through = 0]) => ({
     s: s / 100,
     x: x / 100,
@@ -85,7 +87,7 @@ export function simFile({ points, signals }: Course): Uint8Array {
   view.setUint32(4, points.length, true);
   let at = 12;
   const put = (...values: number[]): void => {
-    for (const v of values) view.setFloat32(at, v, true), (at += 4);
+    for (const v of values) (view.setFloat32(at, v, true), (at += 4));
   };
   for (const { x, y, z, half, road, left, right } of points) {
     put(x, y, z);
@@ -94,7 +96,14 @@ export function simFile({ points, signals }: Course): Uint8Array {
   view.setUint32(at, signals.length, true);
   at += 4;
   for (const { s, x, z, turn, through } of signals)
-    put(s, x, points[Math.min(points.length - 1, Math.round(s / SPACING))]!.y, z, turn, Number(through));
+    put(
+      s,
+      x,
+      points[Math.min(points.length - 1, Math.round(s / SPACING))]!.y,
+      z,
+      turn,
+      Number(through),
+    );
   return out;
 }
 

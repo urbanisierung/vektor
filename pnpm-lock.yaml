@@ -412,9 +412,15 @@ importers:
 
   apps/greenwave:
     dependencies:
+      '@vektor/client':
+        specifier: workspace:*
+        version: link:../client
       '@vektor/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@vektor/greenwave-wasm':
+        specifier: workspace:*
+        version: link:../../packages/greenwave-wasm
       '@vektor/hudson':
         specifier: workspace:*
         version: link:../hudson
@@ -424,6 +430,9 @@ importers:
       '@vektor/newyork':
         specifier: workspace:*
         version: link:../../packages/newyork
+      '@vektor/racing':
+        specifier: workspace:*
+        version: link:../../packages/racing
       '@vektor/shell':
         specifier: workspace:*
         version: link:../../packages/shell

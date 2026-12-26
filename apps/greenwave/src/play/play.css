@@ -1,0 +1,325 @@
+.gw {
+  --green: #2dff8c;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #000b;
+}
+.gw > * {
+  position: absolute;
+}
+.gw[data-page="menu"] {
+  display: none;
+}
+.gw-place {
+  top: max(1.2rem, env(safe-area-inset-top));
+  left: max(1.4rem, env(safe-area-inset-left));
+  display: grid;
+  gap: 0.05rem;
+  line-height: 1.25;
+}
+.gw-place b {
+  font-size: 2.3rem;
+  font-style: italic;
+  line-height: 1;
+}
+.gw-place output {
+  margin-top: 0.4rem;
+  font-size: 1.35rem;
+}
+.gw-place [data-ghost] {
+  color: #7ff0e0;
+}
+.gw-light {
+  top: max(1.1rem, env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  min-width: 11.5rem;
+  padding: 0.5rem 1rem 0.5rem 0.7rem;
+  background: #05090bb0;
+  border-radius: 2rem;
+  transform: translateX(-50%);
+}
+.gw-light i {
+  width: 1.7rem;
+  height: 1.7rem;
+  background: var(--light);
+  border-radius: 50%;
+  box-shadow: 0 0 1.1rem var(--light);
+}
+.gw-light div {
+  display: grid;
+  line-height: 1.2;
+}
+.gw-light b {
+  font-size: 1.05rem;
+}
+.gw-light[data-advice="good"] b {
+  color: var(--green);
+}
+.gw-light[data-advice="early"] b,
+.gw-light[data-advice="late"] b {
+  color: #ffc46b;
+}
+.gw-light span {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+.gw-shout {
+  top: 24%;
+  left: 50%;
+  font-size: 3.4rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+.gw-shout.on {
+  opacity: 1;
+  animation: gw-in 0.18s ease-out;
+}
+.gw-shout.count {
+  font-size: 7rem;
+}
+.gw-shout.go,
+.gw-shout.green {
+  color: var(--green);
+}
+.gw-shout.red {
+  font-size: 2.2rem;
+  color: #ff5a48;
+}
+@keyframes gw-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.5);
+  }
+}
+.gw-speed {
+  right: max(1.6rem, env(safe-area-inset-right));
+  bottom: max(1.3rem, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0 0.5rem;
+  align-items: baseline;
+  width: 15rem;
+}
+.gw-speed > b {
+  font-size: 4rem;
+  font-style: italic;
+  line-height: 0.95;
+  text-align: right;
+}
+.gw-speed em {
+  width: 1.6rem;
+  font-size: 1.8rem;
+  text-align: center;
+}
+.gw-boost {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.3rem;
+  margin-bottom: 0.3rem;
+}
+.gw-boost i {
+  flex: 1;
+  height: 0.6rem;
+  overflow: hidden;
+  background: #0008;
+  border-radius: 0.2rem;
+  box-shadow: 0 0 0 1px #fff3;
+  transform: skewX(-18deg);
+}
+.gw-boost b {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transform-origin: left;
+}
+.gw.burns .gw-boost b {
+  background: #d8ffe9;
+  box-shadow: 0 0 1rem var(--green);
+}
+.gw svg {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: max(1.2rem, env(safe-area-inset-left));
+  height: min(13rem, 34vh);
+  overflow: visible;
+  fill: none;
+  stroke: #fffb;
+  stroke-width: 3;
+}
+.gw circle {
+  fill: #ff7a5c;
+  stroke: #000a;
+  stroke-width: 1;
+}
+.gw circle.own {
+  fill: var(--green);
+}
+.gw circle.ghost {
+  fill: #7ff0e0;
+}
+.gw-panel {
+  position: absolute;
+  top: 50%;
+  left: clamp(1rem, 7vw, 7rem);
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.75rem;
+  width: min(25rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.6rem 1.8rem;
+  overflow: auto;
+  pointer-events: auto;
+  background: #060a0ce0;
+  border: 1px solid #ffffff1c;
+  border-radius: 0.9rem;
+  transform: translateY(-50%);
+}
+.gw-panel h1,
+.gw-panel h2,
+.gw-panel p,
+.gw-panel ol {
+  margin: 0;
+}
+.gw-panel h1 {
+  font-size: 2.9rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.gw-panel h1 em {
+  color: #2dff8c;
+}
+.gw-panel h2 {
+  font-size: 2rem;
+  font-style: italic;
+  line-height: 1.1;
+}
+.gw-panel button {
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: #ffffff14;
+  border: 1px solid #ffffff24;
+  border-radius: 0.5rem;
+}
+.gw-panel button:hover {
+  background: #ffffff24;
+}
+.gw-panel button.main {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #03150b;
+  background: #2dff8c;
+  border: 0;
+}
+.gw-panel :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.gw-panel label {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.8rem;
+  align-items: center;
+}
+.gw-panel input {
+  min-width: 0;
+  font: inherit;
+  accent-color: #2dff8c;
+}
+.gw-panel input[type="text"] {
+  padding: 0.45rem 0.7rem;
+  font-size: 1rem;
+  color: inherit;
+  background: #ffffff10;
+  border: 1px solid #ffffff24;
+  border-radius: 0.5rem;
+}
+.gw-choice {
+  display: flex;
+  gap: 0.35rem;
+}
+.gw-choice button {
+  flex: 1;
+  padding: 0.3rem;
+}
+.gw-choice button[aria-pressed="true"] {
+  color: #2dff8c;
+  border-color: #2dff8c;
+}
+.gw-ghost {
+  color: #7ff0e0;
+}
+.gw-keys {
+  font-size: 0.85rem;
+  line-height: 1.9;
+  opacity: 0.85;
+}
+.gw-keys kbd {
+  padding: 0.1rem 0.4rem;
+  margin-right: 0.3rem;
+  font: inherit;
+  background: #ffffff18;
+  border-radius: 0.25rem;
+}
+.gw-credit {
+  font-size: 0.75rem;
+  color: #aab6bd;
+}
+.gw-time b {
+  font-size: 1.8rem;
+}
+.gw-panel ol {
+  padding: 0;
+  list-style-position: inside;
+}
+.gw-panel li span {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+.gw-panel li.own {
+  color: #2dff8c;
+}
+@media (pointer: coarse) {
+  .gw-keys {
+    display: none;
+  }
+  .gw-speed {
+    right: 50%;
+    bottom: max(0.6rem, env(safe-area-inset-bottom));
+    transform: translateX(50%);
+    width: 12rem;
+  }
+  .gw-speed > b {
+    font-size: 2.8rem;
+  }
+  .gw svg {
+    top: max(0.8rem, env(safe-area-inset-top));
+    right: max(8.5rem, calc(env(safe-area-inset-right) + 7.5rem));
+    bottom: auto;
+    left: auto;
+    height: 6.5rem;
+  }
+  .gw-shout {
+    font-size: 2.4rem;
+  }
+}
+@media (max-height: 460px) {
+  .gw-panel {
+    gap: 0.5rem;
+    padding: 1rem 1.3rem;
+  }
+  .gw-panel h1 {
+    font-size: 2rem;
+  }
+}

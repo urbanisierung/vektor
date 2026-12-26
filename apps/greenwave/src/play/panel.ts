@@ -1,0 +1,213 @@
+/** The menu, the pause and the result: one box over the picture. */
+import { PAINT } from "../cars";
+import { clock } from "./clock";
+import type { Ghost } from "./ghost";
+import type { Saved } from "./save";
+
+export type Page = "menu" | "pause" | "result" | null;
+export interface Result {
+  place: number;
+  count: number;
+  time: number;
+  greens: number;
+  lights: number;
+  best: boolean;
+  /** Names and times in the order over the line; 0 for those under way. */
+  table: { name: string; time: number; own: boolean }[];
+}
+export interface Panel {
+  show(page: Page, result?: Result): void;
+}
+export interface PanelActions {
+  saved: Saved;
+  changed(): void;
+  start(): void;
+  resume(): void;
+  menu(): void;
+  /** Link to the last drive. */
+  link(): string;
+  /** From the link one came by. */
+  rival: Ghost | null;
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const LEVELS = ["Easy", "Fair", "Fast"] as const;
+const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th", "6th"] as const;
+export const ordinal = (place: number): string => ORDINAL[place - 1] ?? `${place}th`;
+
+export function createPanel(root: HTMLElement, act: PanelActions): Panel {
+  const { saved } = act;
+  const box = el("section", { className: "gw-panel", hidden: true });
+  root.append(box);
+  const button = (text: string, run: () => void, main = false): HTMLButtonElement =>
+    el("button", {
+      type: "button",
+      textContent: text,
+      className: main ? "main" : "",
+      onclick: run,
+    });
+
+  const options = (): Node[] => {
+    const level = el("div", { className: "gw-choice" });
+    level.setAttribute("role", "group");
+    level.setAttribute("aria-label", "Rivals");
+    const buttons = LEVELS.map((name, i) =>
+      button(name, () => {
+        saved.level = i;
+        act.changed();
+        mark();
+      }),
+    );
+    const mark = (): void =>
+      buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === saved.level)));
+    mark();
+    level.append(...buttons);
+    const volume = el("input", {
+      type: "range",
+      min: "0",
+      max: "1",
+      step: "0.05",
+      value: String(saved.volume),
+      oninput: () => {
+        saved.volume = Number(volume.value);
+        act.changed();
+      },
+    });
+    const name = el("input", {
+      type: "text",
+      maxLength: 16,
+      value: saved.name,
+      placeholder: "Name on your ghost",
+      autocomplete: "off",
+      oninput: () => {
+        saved.name = name.value;
+        act.changed();
+      },
+    });
+    return [
+      el("label", {}, "Rivals", level),
+      el("label", {}, "Sound", volume),
+      el("label", {}, "Your name", name),
+    ];
+  };
+  const keys = (): HTMLElement =>
+    el(
+      "p",
+      { className: "gw-keys" },
+      ...(
+        [
+          ["W A S D", "drive"],
+          ["Shift", "boost"],
+          ["Space", "handbrake"],
+          ["C", "camera"],
+          ["R", "back on the road"],
+          ["P", "pause"],
+        ] as const
+      ).flatMap(([key, what]) => [el("kbd", { textContent: key }), `${what} `]),
+    );
+  const credit = (): HTMLElement =>
+    el("a", {
+      className: "gw-credit",
+      href: "https://www.openstreetmap.org/copyright",
+      target: "_blank",
+      rel: "noopener",
+      textContent: "© OpenStreetMap contributors, Overture Maps Foundation",
+    });
+  const share = (): HTMLButtonElement => {
+    const b = button("Copy a link to this drive", () => {
+      const link = act.link();
+      const say = (text: string): void => void (b.textContent = text);
+      const nav = navigator as Partial<Navigator>;
+      if (matchMedia("(pointer: coarse)").matches && nav.share)
+        nav.share({ title: "Green Wave", url: link }).catch(() => {});
+      else if (nav.clipboard)
+        nav.clipboard.writeText(link).then(
+          () => say("Copied. Whoever opens it races your ghost"),
+          () => prompt("The link", link),
+        );
+      else prompt("The link", link);
+    });
+    return b;
+  };
+
+  const pages = {
+    menu: (): Node[] => [
+      el("h1", {}, "Green ", el("em", {}, "Wave")),
+      el(
+        "p",
+        {},
+        "Columbus Circle to the Manhattan Bridge, at night. Pass a light while it is green and it charges your boost. At red somebody crosses.",
+      ),
+      ...(act.rival
+        ? [
+            el(
+              "p",
+              { className: "gw-ghost" },
+              `You race the ghost of ${act.rival.name || "a friend"}: ${clock(act.rival.time)}, ${act.rival.greens} greens.`,
+            ),
+          ]
+        : saved.best
+          ? [el("p", { className: "gw-ghost" }, `Your best: ${clock(saved.best.time)}.`)]
+          : []),
+      button("Race", act.start, true),
+      ...options(),
+      keys(),
+      credit(),
+    ],
+    pause: (): Node[] => [
+      el("h2", { textContent: "Paused" }),
+      button("Go on", act.resume, true),
+      button("Start again", act.start),
+      button("Menu", act.menu),
+      ...options(),
+      credit(),
+    ],
+    result: (r: Result): Node[] => [
+      el("h2", { textContent: `${ordinal(r.place)} of ${r.count}` }),
+      el(
+        "p",
+        { className: "gw-time" },
+        el("b", { textContent: clock(r.time) }),
+        r.best ? " your best" : "",
+      ),
+      el("p", {}, `${r.greens} of ${r.lights} lights on green.`),
+      el(
+        "ol",
+        {},
+        ...r.table.map(({ name, time, own }) =>
+          el(
+            "li",
+            { className: own ? "own" : "" },
+            name,
+            el("span", { textContent: time > 0 ? clock(time) : "on the road" }),
+          ),
+        ),
+      ),
+      button("Race again", act.start, true),
+      share(),
+      button("Menu", act.menu),
+    ],
+  };
+
+  return {
+    show(page, result) {
+      box.hidden = page === null;
+      if (page === null) return;
+      box.className = `gw-panel ${page}`;
+      box.replaceChildren(...(page === "result" ? pages.result(result!) : pages[page]()));
+      box.scrollTop = 0;
+      // Enter starts, without a ring around the button on a phone.
+      box.querySelector<HTMLButtonElement>("button.main")?.focus({ preventScroll: true });
+    },
+  };
+}
+/** By car. */
+export const NAMES = PAINT.map(({ name }) => name);

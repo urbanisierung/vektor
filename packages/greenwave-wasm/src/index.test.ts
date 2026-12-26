@@ -10,8 +10,9 @@ import {
   CueKind,
   gearOf,
   LAYOUT,
-  Light,
+  lightAt,
   openDesk,
+  openLate,
   Own,
   Phase,
   placeOf,
@@ -70,5 +71,14 @@ test("a race is started and driven, and the first light is green", async () => {
   sim.view(1);
   expect(sim.floats[Car.s]).toBeGreaterThan(1499);
   const lights = [...sim.words.subarray(Word.lights, Word.carsAt)];
-  expect(lights.every((l) => l <= Light.green)).toBe(true);
+  const late = openLate(sim, 80);
+  const first = sim.words[Word.first]!;
+  for (let tick = 0; tick < 1500; tick += 1) {
+    sim.step();
+    sim.view(1);
+    if (sim.words[Word.first] !== first) break;
+    lights.forEach((_, i) =>
+      expect(lightAt(late[first + i]!, sim.words[Word.race]!)).toBe(sim.words[Word.lights + i]),
+    );
+  }
 });

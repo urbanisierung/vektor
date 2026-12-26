@@ -15,10 +15,13 @@
     "course": "node tool/course.ts"
   },
   "dependencies": {
+    "@vektor/client": "workspace:*",
     "@vektor/engine": "workspace:*",
+    "@vektor/greenwave-wasm": "workspace:*",
     "@vektor/hudson": "workspace:*",
     "@vektor/hudson-wasm": "workspace:*",
     "@vektor/newyork": "workspace:*",
+    "@vektor/racing": "workspace:*",
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {

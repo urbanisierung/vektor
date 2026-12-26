@@ -1,14 +1,19 @@
 import "@vektor/shell/shell.css";
+import { LAYOUT } from "@vektor/greenwave-wasm";
+import wasm from "@vektor/greenwave-wasm/sim.wasm?url";
 import { runGame } from "@vektor/shell";
-import { create, retune } from "./game";
-import { createRide } from "./ride";
+import { create, retune, stage } from "./game";
 import { viewsAlong } from "./views";
 
 runGame({
-  sim: createRide,
+  wasm,
+  layout: LAYOUT,
+  // Rooms come later: `session.online` stays false.
+  socket: "",
   views: viewsAlong(new URLSearchParams(location.search)),
   tier: () => null,
   phone: { shadowSize: 512 },
   create,
+  stage,
   mark: (_sim, says) => retune(says),
 });

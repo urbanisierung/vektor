@@ -14,3 +14,8 @@ pub extern "C" fn command(kind: u32, a: f32, b: f32) {
         with(|s| s.client.game.command(&s.client.level, command));
     }
 }
+/// Ticks after the start at which the first green reaches junction `i`: with it the page shows all lights, not only the near ones.
+#[unsafe(no_mangle)]
+pub extern "C" fn late(i: usize) -> u32 {
+    with(|s| s.client.level.junctions.get(i).map_or(0, |j| j.late))
+}

@@ -32,9 +32,7 @@ it("has no steps, and no bend that a car cannot take", () => {
 });
 
 it("leaves room for two cars everywhere", () => {
-  points.forEach(({ half }, i) =>
-    expect(half, `room at ${i * SPACING} m`).toBeGreaterThan(4.5),
-  );
+  points.forEach(({ half }, i) => expect(half, `room at ${i * SPACING} m`).toBeGreaterThan(4.5));
 });
 
 it("has signals in order and not too close", () => {

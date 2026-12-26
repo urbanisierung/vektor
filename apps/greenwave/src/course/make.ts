@@ -162,8 +162,16 @@ function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
             (q, n) => points[q * 2 + (n % 2)]! / UNIT + (n % 2 ? z0 : x0),
           );
           const cell = (a: number): number => Math.floor(a / 32);
-          for (let x = cell(Math.min(wall[0]!, wall[2]!)); x <= cell(Math.max(wall[0]!, wall[2]!)); x++)
-            for (let z = cell(Math.min(wall[1]!, wall[3]!)); z <= cell(Math.max(wall[1]!, wall[3]!)); z++) {
+          for (
+            let x = cell(Math.min(wall[0]!, wall[2]!));
+            x <= cell(Math.max(wall[0]!, wall[2]!));
+            x++
+          )
+            for (
+              let z = cell(Math.min(wall[1]!, wall[3]!));
+              z <= cell(Math.max(wall[1]!, wall[3]!));
+              z++
+            ) {
               const key = `${x},${z}`;
               const list = cells.get(key) ?? [];
               if (list.length === 0) cells.set(key, list);
@@ -188,7 +196,10 @@ function clearance(cells: ReadonlyMap<string, number[]>, x: number, z: number): 
       for (let w = 0; w < walls.length; w += 4) {
         const [ax, az, bx, bz] = walls.slice(w, w + 4) as [number, number, number, number];
         const [dx, dz] = [bx - ax, bz - az];
-        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const t = Math.max(
+          0,
+          Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)),
+        );
         best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
       }
     }
@@ -242,7 +253,7 @@ export function courseFrom(
   });
 
   // A waypoint beside the way: into a side street and back.
-  for (let i = 1; i < way.length - 1; )
+  for (let i = 1; i < way.length - 1;)
     if (way[i - 1] === way[i + 1]) {
       way.splice(i, 2);
       i = Math.max(1, i - 1);
@@ -255,7 +266,9 @@ export function courseFrom(
   for (let i = 1; i < way.length; i++) {
     const [a, b] = [nodes[way[i - 1]!]!, nodes[way[i]!]!];
     const edge = a.edges.find(({ to }) => to === way[i])!;
-    const start = b.edges.find(({ to, length }) => to === way[i - 1] && length === edge.length)!.deck;
+    const start = b.edges.find(
+      ({ to, length }) => to === way[i - 1] && length === edge.length,
+    )!.deck;
     // A street that crosses: two ways off that are neither where we come from nor where we go.
     if (i > 1) {
       const aside = a.edges.filter(({ to }) => to !== way[i] && to !== way[i - 2]);
@@ -274,13 +287,27 @@ export function courseFrom(
       const from = start || heightOf(land, a.x, a.z);
       const to = edge.deck || heightOf(land, b.x, b.z);
       const y = start || edge.deck ? from + (to - from) * t : ground;
-      raw.push({ x, z, y, half: edge.width / 2, deck: edge.bridge ? BRIDGE : start || edge.deck ? RAMP : 0 });
+      raw.push({
+        x,
+        z,
+        y,
+        half: edge.width / 2,
+        deck: edge.bridge ? BRIDGE : start || edge.deck ? RAMP : 0,
+      });
     }
     left -= edge.length;
   }
 
-  const xs = smooth(raw.map(({ x }) => x), 1, ROUND);
-  const zs = smooth(raw.map(({ z }) => z), 1, ROUND);
+  const xs = smooth(
+    raw.map(({ x }) => x),
+    1,
+    ROUND,
+  );
+  const zs = smooth(
+    raw.map(({ z }) => z),
+    1,
+    ROUND,
+  );
   const ys = heights(raw);
   // Rounding made it shorter: measured anew, a point every `SPACING`.
   const along = [0];
