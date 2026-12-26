@@ -350,6 +350,14 @@ def main():
     for kind in ("farmyard", "quarry", "industrial"):
         cover[grid.mask(use.get(kind, []))] = COVER.index("gravel")
     cover[grid.mask(wild.get("shingle", [])) & (past > 60)] = COVER.index("stones")
+    if "grown" in how:
+        # Where nobody sows, mows or lives, and above all on slopes, a warm and wet country is wood.
+        lived = grid.mask([s.buffer(16) for _, s in chart.rows("building") if square.contains(s.centroid)])
+        lived |= grid.mask([shapely.union_all(v) for v in lines.values()], 12) | grid.mask(ponds)
+        steep = np.hypot(*np.gradient(ndimage.gaussian_filter(land, 3), SPACING))
+        idle = (cover == COVER.index("meadow")) & ~lived & (past > how["grown"]["from"])
+        idle &= steep * 9 + noise(idle.shape, 14, np.random.default_rng(7)) > how["grown"]["least"]
+        wood |= ndimage.binary_opening(idle, iterations=3)
     clear = (past < 7) | pits
     wood &= ~clear
     cover[wood] = COVER.index("wood")
