@@ -20,12 +20,7 @@
   "houses": 70,
   "overgrown": { "from": 110, "least": 0.1 },
   "sown": {
-    "within": 1500,
-    "long": 130,
-    "wide": 78,
-    "path": 1.8,
-    "most": 239,
-    "slope": 0.075,
+    "within": 1500, "long": 130, "wide": 78, "path": 1.8, "most": 239, "slope": 0.075,
     "flat": [0.05, 0.05, 0.06, 0.62, 0.06, 0.08, 0.08],
     "steep": [0.05, 0, 0.05, 0.08, 0, 0.78, 0.04]
   },
@@ -54,133 +49,21 @@
     { "from": 5540, "to": 371, "side": "right", "to wall": 27, "near": "asphalt" },
     { "from": 5516, "to": 411, "side": "right", "near": "asphalt", "verge": -0.008 },
     { "from": 5506, "to": 365, "side": "left", "wall": 9, "far": "grass" },
-    {
-      "from": 430,
-      "to": 760,
-      "side": "left",
-      "near": "asphalt",
-      "apron": 4,
-      "far": "gravel",
-      "wall": 34
-    },
-    {
-      "from": 850,
-      "to": 965,
-      "side": "right",
-      "near": "grass",
-      "apron": 3,
-      "far": "gravel",
-      "wall": 22
-    },
-    {
-      "from": 965,
-      "to": 1090,
-      "side": "left",
-      "near": "grass",
-      "apron": 3,
-      "far": "gravel",
-      "wall": 24
-    },
-    {
-      "from": 1100,
-      "to": 1255,
-      "side": "right",
-      "near": "grass",
-      "apron": 3,
-      "far": "gravel",
-      "wall": 24
-    },
-    {
-      "from": 1265,
-      "to": 1460,
-      "side": "left",
-      "near": "grass",
-      "apron": 3,
-      "far": "gravel",
-      "wall": 26
-    },
-    {
-      "from": 1470,
-      "to": 1660,
-      "side": "right",
-      "near": "grass",
-      "apron": 3,
-      "far": "gravel",
-      "wall": 28
-    },
-    {
-      "from": 2040,
-      "to": 2140,
-      "side": "left",
-      "near": "asphalt",
-      "apron": 2.5,
-      "far": "gravel",
-      "wall": 26
-    },
-    {
-      "from": 2195,
-      "to": 2300,
-      "side": "left",
-      "near": "asphalt",
-      "apron": 2.5,
-      "far": "gravel",
-      "wall": 26
-    },
-    {
-      "from": 2650,
-      "to": 2790,
-      "side": "right",
-      "near": "asphalt",
-      "apron": 4,
-      "far": "gravel",
-      "wall": 26
-    },
+    { "from": 430, "to": 760, "side": "left", "near": "asphalt", "apron": 4, "far": "gravel", "wall": 34 },
+    { "from": 850, "to": 965, "side": "right", "near": "grass", "apron": 3, "far": "gravel", "wall": 22 },
+    { "from": 965, "to": 1090, "side": "left", "near": "grass", "apron": 3, "far": "gravel", "wall": 24 },
+    { "from": 1100, "to": 1255, "side": "right", "near": "grass", "apron": 3, "far": "gravel", "wall": 24 },
+    { "from": 1265, "to": 1460, "side": "left", "near": "grass", "apron": 3, "far": "gravel", "wall": 26 },
+    { "from": 1470, "to": 1660, "side": "right", "near": "grass", "apron": 3, "far": "gravel", "wall": 28 },
+    { "from": 2040, "to": 2140, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 26 },
+    { "from": 2195, "to": 2300, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 26 },
+    { "from": 2650, "to": 2790, "side": "right", "near": "asphalt", "apron": 4, "far": "gravel", "wall": 26 },
     { "from": 3200, "to": 3440, "side": "left", "near": "grass", "apron": 3, "far": "grass" },
-    {
-      "from": 3530,
-      "to": 3910,
-      "side": "right",
-      "near": "asphalt",
-      "apron": 3,
-      "far": "gravel",
-      "wall": 30
-    },
-    {
-      "from": 4685,
-      "to": 4880,
-      "side": "right",
-      "near": "asphalt",
-      "apron": 10,
-      "far": "gravel",
-      "wall": 32
-    },
-    {
-      "from": 5120,
-      "to": 5190,
-      "side": "left",
-      "near": "asphalt",
-      "apron": 10,
-      "far": "gravel",
-      "wall": 24
-    },
-    {
-      "from": 5183,
-      "to": 5250,
-      "side": "right",
-      "near": "asphalt",
-      "apron": 6,
-      "far": "gravel",
-      "wall": 22
-    },
-    {
-      "from": 5240,
-      "to": 5440,
-      "side": "left",
-      "near": "asphalt",
-      "apron": 3,
-      "far": "gravel",
-      "wall": 24
-    },
+    { "from": 3530, "to": 3910, "side": "right", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 30 },
+    { "from": 4685, "to": 4880, "side": "right", "near": "asphalt", "apron": 10, "far": "gravel", "wall": 32 },
+    { "from": 5120, "to": 5190, "side": "left", "near": "asphalt", "apron": 10, "far": "gravel", "wall": 24 },
+    { "from": 5183, "to": 5250, "side": "right", "near": "asphalt", "apron": 6, "far": "gravel", "wall": 22 },
+    { "from": 5240, "to": 5440, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 24 },
     { "from": 1800, "to": 1900, "side": "right", "wall": 16, "far": "gravel" },
     { "from": 4630, "to": 4746, "side": "both", "wall": 3, "far": "grass" },
     { "from": 2262, "to": 2386, "side": "both", "wall": 5, "far": "grass" }
