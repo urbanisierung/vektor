@@ -1,4 +1,5 @@
 import {
+  MAX_HEAT,
   type Engine,
   type Environment,
   type Feature,
@@ -148,6 +149,9 @@ export async function createEngine({
     aperture: 0,
     shutter: 0,
     speed: 1,
+    rush: 0,
+    heat: new Float32Array(MAX_HEAT * 4),
+    heats: 0,
     cut: false,
     shade: [0, 0, 0],
     lit: [0, 0, 0],

@@ -12,6 +12,8 @@ export interface FeelPrefs {
   rumble: number;
   /** 0..1, for the cameras. */
   shake: number;
+  /** 0..1: how much things that rush by smear at the edges of the picture. */
+  blur: number;
   /** As taught; null: the usual layout. */
   wheel: WheelMap | null;
 }
@@ -22,6 +24,7 @@ const usual = (): FeelPrefs => ({
   sensitivity: 1,
   rumble: 1,
   shake: 1,
+  blur: 1,
   wheel: null,
 });
 
@@ -65,6 +68,7 @@ export function loadPrefs(): void {
     sensitivity: within(saved.sensitivity, 0.5, 1.5, d.sensitivity),
     rumble: within(saved.rumble, 0, 1, d.rumble),
     shake: within(saved.shake, 0, 1, d.shake),
+    blur: within(saved.blur, 0, 1, d.blur),
     wheel: wheel(saved.wheel),
   } satisfies FeelPrefs);
 }

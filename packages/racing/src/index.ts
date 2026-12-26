@@ -4,6 +4,7 @@ export * from "./gamepad";
 export * from "./hands";
 export * from "./minimap";
 export * from "./rotate";
+export * from "./shake";
 export * from "./rumble";
 export * from "./strips";
 export * from "./tilt";

@@ -26,6 +26,8 @@ export interface Inputs {
   readonly device: Device;
   /** For the menu that teaches the pedals: `teach`, then keep the map in `prefs.wheel`. */
   readonly wheel: Wheel;
+  /** What the followed car runs over and into in this frame, 0..1 each. Written by `rumble`. */
+  readonly felt: Readonly<Required<Feeling>>;
   /** Once per frame, paused or not, after the sim's view. */
   rumble(dt: number): void;
 }
@@ -177,6 +179,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
 
   return {
     wheel,
+    felt: feel,
     get device() {
       return device;
     },
@@ -252,7 +255,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       poll();
       touch?.sync(session.paused, gamepad ?? wheelPad);
       const at = device === "gamepad" ? gamepad : device === "wheel" ? wheelPad : null;
-      if (session.paused || stage.still) {
+      if (session.paused && !stage.still) {
         memory.car = -1;
         feel.kerb = feel.slip = feel.lock = feel.rough = feel.hit = feel.shift = 0;
         rumble.update(dt, gamepad ?? wheelPad, feel, 0);

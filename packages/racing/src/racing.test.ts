@@ -5,7 +5,9 @@ import {
   cockpitCamera,
   type Course,
   createHands,
+  createShake,
   extrude,
+  mountCamera,
   type Followed,
   planOf,
   strip,
@@ -76,6 +78,57 @@ test("cameras look where the car goes", () => {
   cockpitCamera({ eye: [0, 0.5, 0.3], fov: 60 }).update(view, car(), 0.016);
   expect(view.position[2]).toBeCloseTo(-50.3);
   expect(view.target[2]).toBeLessThan(-60);
+});
+
+test("the head leans out of the bend and looks along the road", () => {
+  const view = camera();
+  const it = car();
+  const head = cockpitCamera({ eye: [0, 0.5, 0], fov: 60 });
+  head.update(view, it, 1 / 60);
+  // 3 g to the right, straight on over a level road.
+  for (let i = 0; i < 40; i++) {
+    it.vel[0] = it.vel[0]! + 0.5;
+    head.update(view, { ...it, gaze: 0.3, shake: 0 }, 1 / 60);
+  }
+  expect(view.position[0]).toBeLessThan(9.98);
+  expect(view.position[0]).toBeGreaterThan(9.9);
+  expect(view.target[0]).toBeGreaterThan(10.8);
+  const level = camera();
+  cockpitCamera({ eye: [0, 0.5, 0], fov: 60 }).update(
+    level,
+    { ...it, hit: 1 },
+    1 / 60,
+    false,
+    true,
+  );
+  expect(level.position[0]).toBeCloseTo(10);
+  expect(level.roll).toBeCloseTo(0);
+});
+
+test("gravel and blows shake, calm does not, and it passes", () => {
+  const shake = createShake();
+  let most = 0;
+  for (let i = 0; i < 60; i++) {
+    shake.update(1 / 60, 1, 1, 0, 1);
+    most = Math.max(most, Math.abs(shake.y));
+  }
+  expect(most).toBeGreaterThan(0.008);
+  expect(most).toBeLessThan(0.03);
+  shake.update(1 / 60, 1, 1, 1, 0);
+  expect([shake.x, shake.y, shake.roll, shake.pitch].every((v) => v === 0)).toBe(true);
+  for (let i = 0; i < 120; i++) shake.update(1 / 60, 0, 0, 0, 1);
+  expect(Math.abs(shake.y)).toBeLessThan(1e-4);
+});
+
+test("a mounted camera sits on the car and can look back", () => {
+  const view = camera();
+  const nose = mountCamera({ eye: [0, 0.4, 2], fov: 60, fovFast: 70, fast: 90, down: 0.05 });
+  nose.update(view, car(), 0.016, false, true);
+  expect(view.position[2]).toBeCloseTo(-52);
+  expect(view.target[2]).toBeCloseTo(-62);
+  expect(view.target[1]).toBeLessThan(view.position[1]!);
+  nose.update(view, car(), 0.016, true, true);
+  expect(view.target[2]).toBeCloseTo(-42);
 });
 
 test("keys turn the wheel gradually, and slower at speed", () => {

@@ -5,7 +5,7 @@ struct Segment {
   strength_b: f32,
   side_a: vec2f,
   side_b: vec2f,
-  birth: f32,
+  until: f32,
   u_a: f32,
   u_b: f32,
   pad: f32,
@@ -29,8 +29,8 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Mark {
   let far = ends[v] == 1u;
   let side = select(s.side_a, s.side_b, far) * sides[v];
   let p = select(s.a, s.b, far) + vec3f(side.x, 0.012, side.y);
-  // Fade between 30 and 34 seconds (SKID_HOLD, SKID_FADE).
-  let fade = 1.0 - smoothstep(30.0, 34.0, g.time - s.birth);
+  // SKID_FADE seconds.
+  let fade = 1.0 - smoothstep(0.0, 4.0, g.time - s.until);
   return Mark(
     g.view_proj * vec4f(p, 1.0),
     vec2f(select(s.u_a, s.u_b, far), sides[v]),

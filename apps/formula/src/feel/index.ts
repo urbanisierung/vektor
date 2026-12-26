@@ -1,74 +1,93 @@
 /** Speed in the stomach: hands, cameras, and what the tyres throw up. */
-import { createDevices } from "@vektor/engine";
-import { Button, Car, CAR_STRIDE, Own, OWN_AT } from "@vektor/formula-wasm";
-import { chaseCamera, cockpitCamera, createHands, type Followed } from "@vektor/racing";
+import { Car, CAR_STRIDE, Own, OWN_AT } from "@vektor/formula-wasm";
+import { chaseCamera, cockpitCamera, type Followed, mountCamera, type Watch } from "@vektor/racing";
 import type { Controls } from "@vektor/shell";
 import type { Part, Stage, View } from "../part";
+import { createControls, type Inputs } from "./controls";
+import { createLane } from "./lane";
+import { createHeat } from "./heat";
+import { prefs } from "./prefs";
+import { createThrower } from "./thrown";
+
+export { prefs, savePrefs } from "./prefs";
 
 /** In the order of the C key. */
-export const CAMERAS = ["chase", "cockpit"] as const satisfies readonly View["camera"][];
+export const CAMERAS = ["chase", "cockpit", "pod", "nose"] as const satisfies View["camera"][];
+type Ours = (typeof CAMERAS)[number];
 
 export interface Feel extends Part {
   controls(out: Controls): void;
+  /** For the settings: which device was used last, and the wheel to be taught. */
+  readonly inputs: Inputs;
 }
 
-export function createFeel({ engine, sim, view }: Stage): Feel {
-  const cameras = {
-    chase: chaseCamera({ back: 5.4, up: 1.75, fov: 50, fovFast: 66, fast: 90 }),
+export function createFeel(stage: Stage): Feel {
+  const { engine, sim, view, road, session, still } = stage;
+  const cameras: Record<Ours, Watch> = {
+    chase: chaseCamera({ back: 5.2, up: 1.55, fov: 50, fovFast: 70, fast: 90 }),
     cockpit: cockpitCamera({ eye: [0, 0.42, 0.05], fov: 62 }),
+    pod: mountCamera({ eye: [0, 0.86, -0.35], fov: 58, fovFast: 68, fast: 90, down: 0.12 }),
+    nose: mountCamera({ eye: [0, 0.24, 1.55], fov: 60, fovFast: 74, fast: 90, down: 0.03 }),
   };
-  const car: Followed = {
+  const car: Required<Followed> = {
     pos: new Float32Array(3),
     rot: new Float32Array(4),
     vel: new Float32Array(3),
     steer: 0,
+    rough: 0,
+    hit: 0,
+    gaze: 0,
+    shake: 1,
   };
-  const hands = createHands();
-  const devices = createDevices();
-  const key = (...codes: string[]): number =>
-    codes.some((code) => devices.keys.has(code)) ? 1 : 0;
-  addEventListener("keydown", (e) => {
-    if (e.repeat || e.code !== "KeyC") return;
-    view.camera = CAMERAS[(CAMERAS.indexOf(view.camera as "chase") + 1) % CAMERAS.length]!;
-  });
+  const nextCamera = (): void => {
+    view.camera = CAMERAS[(CAMERAS.indexOf(view.camera as Ours) + 1) % CAMERAS.length]!;
+  };
+  const inputs = createControls(stage, nextCamera);
+  const lane = createLane(road);
+  const { tier } = engine.context.quality;
+  const thrower = createThrower(
+    engine.effects,
+    sim,
+    tier === "phone" ? 0.4 : tier === "low" ? 0.6 : 1,
+  );
+  const heat = createHeat(engine.lens, sim);
 
   return {
-    controls(out) {
-      const pad = devices.gamepad();
-      const steer = key("ArrowRight", "KeyD") - key("ArrowLeft", "KeyA");
-      const pedal = key("ArrowUp", "KeyW") - key("ArrowDown", "KeyS");
-      const speed = sim.floats[view.car * CAR_STRIDE + Car.speed]!;
-      const stick = pad?.axes[0] ?? 0;
-      const pull = (pad?.buttons[7]?.value ?? 0) - (pad?.buttons[6]?.value ?? 0);
-      const keys = !!(steer || pedal) || (Math.abs(stick) < 0.06 && Math.abs(pull) < 0.03);
-      hands.update(keys ? steer : stick, keys ? pedal : pull, keys, speed, 1 / 60);
-      out.x = hands.steer;
-      out.y = hands.pedal;
-      const on = (i: number): number => (pad?.buttons[i]?.pressed ? 1 : 0);
-      out.buttons =
-        (key("Space") || on(0)) * Button.push +
-        (key("ShiftLeft") || on(3)) * Button.wings +
-        (key("KeyE") || on(5)) * Button.up +
-        (key("KeyQ") || on(4)) * Button.down;
-      view.back = key("KeyB") > 0 || on(1) > 0;
-    },
-    update(dt) {
+    inputs,
+    controls: inputs.update,
+    update(dt, _, cues) {
       const { floats } = sim;
       const o = view.car * CAR_STRIDE;
+      inputs.rumble(dt);
+      const { felt } = inputs;
       for (let k = 0; k < 3; k++) {
         car.pos[k] = floats[o + Car.pos + k]!;
         car.vel[k] = floats[o + Car.vel + k]!;
       }
       for (let k = 0; k < 4; k++) car.rot[k] = floats[o + Car.rot + k]!;
       car.steer = floats[OWN_AT + Own.steer]!;
-      if (view.camera === "tv") return;
-      cameras[view.camera === "cockpit" ? "cockpit" : "chase"].update(
-        engine.camera,
-        car,
-        dt,
-        view.back,
-        view.calm,
-      );
+      car.rough = Math.max(0.6 * felt.kerb, felt.rough);
+      car.hit = felt.hit;
+      car.shake = prefs.shake;
+      const s = floats[o + Car.s]!;
+      const speed = floats[o + Car.speed]!;
+      if (speed > 5) {
+        const ahead = lane.bearing(s + 8 + 0.8 * speed) - Math.atan2(car.vel[0]!, -car.vel[2]!);
+        car.gaze = Math.atan2(Math.sin(ahead), Math.cos(ahead));
+      } else car.gaze = 0;
+      const { camera, effects, lens } = engine;
+      if (view.camera !== "tv") {
+        cameras[view.camera].update(camera, car, dt, view.back, view.calm);
+        if (view.camera === "chase") lane.keep(camera.position, s);
+      }
+      // From 100 km/h on, all of it at 300; whoever films from beside the road does without.
+      const rush =
+        view.calm || view.camera === "tv" ? 0 : Math.min(1, Math.max(0, speed - 28) / 55);
+      lens.rush = rush * prefs.blur;
+      heat.update(camera.position);
+      if (session.paused && !still) return;
+      if (still && dt > 0) effects.undrawn(dt);
+      thrower.update(dt, cues, camera.position);
     },
   };
 }
