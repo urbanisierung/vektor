@@ -78,6 +78,7 @@ try {
     const found = await page.evaluate((f) => {
       const { round, sim, chart, chase, world } = window.tour;
       if (!round.evening) return false;
+      round.start(round.evening);
       for (let k = 0; k < 400; k++) {
         const open = round.evening.open();
         const key = open.find((o) => round.evening.ask(o).form === f) ?? open[0];
@@ -133,7 +134,7 @@ try {
     });
     await shoot("fly", 6);
   }
-  for (const form of ["gates", "say", "write", "learn"])
+  for (const form of ["write", "gates", "say", "learn"])
     if (want(form) && (await ask(form))) await shoot(form, 7);
   if (want("letter")) {
     await page.evaluate(() => {

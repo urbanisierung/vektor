@@ -36,7 +36,14 @@ export function createSea(): Sea {
   const grass = new Uint8Array(SIDE * SIDE);
   for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) heights[j * SIDE + i] = bed(i, j);
   const lands = new Map<number, Land>();
-  const stamp = (land: Land, share: number): readonly [number, number, number, number] => {
+  // The patches of neighbours overlap where they are only sea bed: the higher ground has the say.
+  const owner = new Uint8Array(SIDE * SIDE);
+  const claims = new Float32Array(SIDE * SIDE).fill(BED);
+  const stamp = (
+    land: Land,
+    me: number,
+    share: number,
+  ): readonly [number, number, number, number] => {
     const i0 = (land.x - HALF - FROM) / SPACING;
     const j0 = (land.z - HALF - FROM) / SPACING;
     for (let j = 0; j < PATCH; j++) {
@@ -45,6 +52,11 @@ export function createSea(): Sea {
         const at = (j0 + j) * SIDE + i0 + i;
         const under = bed(i0 + i, j0 + j);
         const wanted = land.heights[k]!;
+        if (owner[at] !== me) {
+          if (wanted <= claims[at]!) continue;
+          owner[at] = me;
+          claims[at] = wanted;
+        }
         // The whole block comes up at once, its rim blends into the bed.
         const mine = smooth(BED, BED + 4, wanted);
         heights[at] = under + (wanted - (1 - share) * 52 * mine - under) * mine;
@@ -56,7 +68,7 @@ export function createSea(): Sea {
     return [land.x - HALF, land.z - HALF, land.x + HALF, land.z + HALF];
   };
   const home = homeland();
-  stamp(home, 1);
+  stamp(home, 1, 1);
   const land = (site: number): Land => {
     let made = lands.get(site);
     if (!made) lands.set(site, (made = island(site)));
@@ -68,7 +80,7 @@ export function createSea(): Sea {
     grass,
     home,
     land,
-    raise: (site, share) => stamp(land(site), share),
+    raise: (site, share) => stamp(land(site), site + 2, share),
     height: (x, z) => {
       const [u, v] = [(x - FROM) / SPACING, (z - FROM) / SPACING];
       return u < 0 || v < 0 || u > SIDE - 1 || v > SIDE - 1 ? BED : between(heights, SIDE, u, v);
