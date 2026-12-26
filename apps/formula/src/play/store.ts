@@ -1,11 +1,15 @@
 /** What the browser keeps: settings, best laps and the championship. Bad data and no storage do no harm. */
-import { USUAL_HELP } from "@vektor/formula-wasm";
+import { type Tape, USUAL_HELP } from "@vektor/formula-wasm";
 import { DRIVERS, TEAMS } from "../names";
 import type { Championship } from "./season";
 import type { Settings } from "./types";
 
 const KEY = "purple-sector";
 const VERSION = 1;
+/** Under keys of their own, so that a full storage loses a ghost and nothing else. */
+const TAPE = `${KEY}.tape.`;
+/** Bytes: the longest tape of tape.ts is 105616. */
+const MOST_TAPE = 128 * 1024;
 
 /** Time-trial lap times in seconds. The computer's lap is 72 s today, the strongest target about 66 s. */
 export const MEDALS = { gold: 68, silver: 72, bronze: 78 } as const;
@@ -25,6 +29,13 @@ export const HELMETS = [
   "#1c1a24",
 ] as const;
 export const TEXT_SIZES = [0.85, 1, 1.2] as const;
+/** In the order of the garage, with what it says for each. */
+export const CAMERA_NAMES: readonly (readonly [Settings["camera"], string])[] = [
+  ["chase", "Chase"],
+  ["cockpit", "Helmet"],
+  ["nose", "Nose"],
+  ["pod", "Overhead"],
+];
 
 export interface Store {
   /** Changed in place, then `save`. */
@@ -35,6 +46,9 @@ export interface Store {
   /** A clean time-trial lap. `medal`: one won just now that was not held before. */
   record(track: string, time: number): { best: boolean; medal: Medal | null };
   champ: Championship | null;
+  /** The ghost's tape of a track, or none. */
+  tape(track: string): ArrayBuffer | null;
+  keepTape(track: string, tape: ArrayBuffer): void;
 }
 
 type Disk = Pick<Storage, "getItem" | "setItem">;
@@ -70,7 +84,8 @@ function readSettings(raw: unknown): Settings {
   if (whole(from.team, 0, TEAMS.length - 1)) out.team = from.team;
   if (whole(from.number, 2, 99)) out.number = from.number;
   if (whole(from.helmet, 0, HELMETS.length - 1)) out.helmet = from.helmet;
-  if (from.camera === "chase" || from.camera === "cockpit") out.camera = from.camera;
+  const camera = CAMERA_NAMES.find(([id]) => id === from.camera);
+  if (camera) out.camera = camera[0];
   for (const key of ["calm", "reduced", "colourBlind"] as const) {
     const v = from[key];
     if (typeof v === "boolean") out[key] = v;
@@ -106,6 +121,17 @@ export function createStore(disk: Disk | undefined = own()): Store {
     if (typeof time === "number" && time > 0 && Number.isFinite(time)) best[track] = time;
   }
   let champ = readChampionship(data.champ);
+  /** Also what the storage would not take, for as long as the page. */
+  const tapes = new Map<string, ArrayBuffer>();
+  const readTape = (track: string): ArrayBuffer | null => {
+    try {
+      const text = disk?.getItem(TAPE + track);
+      if (!text || text.length > (MOST_TAPE * 4) / 3 + 4) return null;
+      return Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
+    } catch {
+      return null;
+    }
+  };
 
   const save = (): void => {
     try {
@@ -117,6 +143,18 @@ export function createStore(disk: Disk | undefined = own()): Store {
   return {
     settings,
     save,
+    tape: (track) => tapes.get(track) ?? readTape(track),
+    keepTape(track, tape) {
+      if (tape.byteLength > MOST_TAPE) return;
+      tapes.set(track, tape);
+      let text = "";
+      for (const byte of new Uint8Array(tape)) text += String.fromCharCode(byte);
+      try {
+        disk?.setItem(TAPE + track, btoa(text));
+      } catch {
+        // Full or forbidden.
+      }
+    },
     best: (track) => best[track] ?? 0,
     record(track, time) {
       const before = best[track] ?? 0;
@@ -133,5 +171,27 @@ export function createStore(disk: Disk | undefined = own()): Store {
       champ = next;
       save();
     },
+  };
+}
+
+/**
+ * The ghost of a time trial: puts the kept tape back, and then once a frame records, keeps a better
+ * lap and says where the taped car is at `lapTime`.
+ */
+export function createGhost(tape: Tape, store: Store, track: string) {
+  const kept = store.tape(track);
+  if (kept) tape.open(kept);
+  const at = new Float32Array(9);
+  return (
+    view: { delta: number; ghost: Float32Array | null },
+    trial: boolean,
+    lapTime: number,
+  ): void => {
+    if (trial && tape.update()) {
+      const better = tape.save();
+      if (better) store.keepTape(track, better);
+    }
+    view.delta = trial ? tape.delta : 0;
+    view.ghost = trial && tape.at(lapTime, at) ? at : null;
   };
 }

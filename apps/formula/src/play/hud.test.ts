@@ -1,25 +1,40 @@
+import { Compound, Pit, Status } from "@vektor/formula-wasm";
 import { describe, expect, it } from "vite-plus/test";
 import {
   bendsOf,
+  COMPOUNDS,
   createDelta,
   createMessages,
-  createSectorTimer,
+  deltaOf,
+  flagAt,
   gapText,
+  heatState,
+  markerOf,
+  postAt,
   markOf,
   revs,
-  travelled,
   towerRows,
+  type Heard,
 } from "./hud";
 
 describe("tower", () => {
-  it("counts metres from the start line, also before it", () => {
-    expect(travelled(4300, 0, 4318)).toBe(-18);
-    expect(travelled(10, 2, 4318)).toBe(4328);
-  });
   it("writes a gap in seconds or laps", () => {
-    expect(gapText(100, 50, 4318)).toBe("+2.0");
-    expect(gapText(30, 0, 4318)).toBe("+2.0");
-    expect(gapText(5000, 50, 4318)).toBe("+1 LAP");
+    expect(gapText(2.04, 65)).toBe("+2.0");
+    expect(gapText(-0.1, 65)).toBe("+0.0");
+    expect(gapText(140, 65)).toBe("+2 LAP");
+  });
+  it("marks a car that is out, in the pits or has a penalty", () => {
+    expect(markerOf(0)).toBe("");
+    expect(markerOf(Pit.called << Status.pit)).toBe("");
+    expect(markerOf(Pit.in << Status.pit)).toBe("PIT");
+    expect(markerOf(Pit.out << Status.pit)).toBe("PIT");
+    expect(markerOf((1 << Status.out) | (Pit.in << Status.pit))).toBe("OUT");
+  });
+  it("tells the five compounds apart without colour", () => {
+    expect(COMPOUNDS).toHaveLength(5);
+    expect(new Set(COMPOUNDS.map((c) => c.letter)).size).toBe(5);
+    expect(new Set(COMPOUNDS.map((c) => c.shape)).size).toBe(5);
+    expect(new Set(COMPOUNDS.map((c) => c.colour)).size).toBe(5);
   });
   it("shows the leaders and those around the player when there is no room", () => {
     const out: number[] = [];
@@ -38,13 +53,13 @@ describe("sectors", () => {
     expect(markOf(25, 25, 24)).toBe("green");
     expect(markOf(26, 25, 30)).toBe("yellow");
   });
-  it("times the others, but not the lap they joined in", () => {
-    const timer = createSectorTimer([100, 200], 300);
-    let t = 0;
-    for (let d = 50; d <= 660; d += 10) timer.see(1, d % 300, (t += 0.5));
-    expect([...timer.best]).toEqual([5, 5, 5]);
-    timer.reset();
-    expect([...timer.best]).toEqual([0, 0, 0]);
+  it("does not mark a sector as best on a lap that does not count", () => {
+    expect(markOf(25, 0, 0)).toBe("yellow");
+  });
+  it("takes the ghost's difference where there is one", () => {
+    expect(deltaOf(-0.4, 1)).toBe(-0.4);
+    expect(deltaOf(0, 1)).toBe(1);
+    expect(deltaOf(0, Number.NaN)).toBeNaN();
   });
   it("gives the delta to the best lap at each mark and at the line", () => {
     const delta = createDelta();
@@ -69,8 +84,47 @@ describe("car", () => {
   });
 });
 
+describe("tyres", () => {
+  it("says cold or hot against what the compound likes", () => {
+    expect(heatState(100, Compound.medium)).toBe("good");
+    expect(heatState(70, Compound.medium)).toBe("cold");
+    expect(heatState(70, Compound.rain)).toBe("good");
+    expect(heatState(100, Compound.rain)).toBe("hot");
+  });
+});
+
 describe("race control", () => {
-  const calm = { finished: 0, wrong: false, cut: false, wet: 0, wear: 0, aero: 1 };
+  const calm: Heard = {
+    finished: 0,
+    qualify: false,
+    wrong: false,
+    cut: false,
+    yellow: 0,
+    green: false,
+    blue: false,
+    penalty: 0,
+    warnings: 0,
+    broken: false,
+    lastLap: false,
+    chequered: false,
+    pit: Pit.none,
+    wet: 0,
+    wear: 0,
+    aero: 1,
+  };
+  const posts = [40, 330, 520, 800];
+  it("knows the post of a place, round the lap", () => {
+    expect(postAt(posts, 40)).toBe(0);
+    expect(postAt(posts, 400)).toBe(1);
+    expect(postAt(posts, 10)).toBe(3);
+  });
+  it("hears a yellow flag here or at the next post only", () => {
+    expect(flagAt(1 << 2, posts, 400)).toBe(1);
+    expect(flagAt(1 << 1, posts, 400)).toBe(1);
+    expect(flagAt((1 << 1) | (1 << 17), posts, 400)).toBe(2);
+    expect(flagAt(1 << 3, posts, 400)).toBe(0);
+    expect(flagAt(1 << 0, posts, 900)).toBe(1);
+  });
   it("says what matters, the urgent first, and lets news go", () => {
     const messages = createMessages();
     expect(messages.next(calm, 0)).toBe("");
@@ -78,8 +132,32 @@ describe("race control", () => {
     expect(messages.next({ ...calm, cut: true }, 8)).toBe("");
     expect(messages.next({ ...calm, cut: true, wrong: true }, 9)).toBe("Wrong way");
     expect(messages.next({ ...calm, wet: 0.4 }, 10)).toContain("wet");
-    expect(messages.next({ ...calm, wet: 0.4, aero: 0.8 }, 30)).toContain("wing");
+    expect(messages.next({ ...calm, wet: 0.4, aero: 0.9 }, 30)).toContain("wing damaged");
     expect(messages.next({ ...calm, finished: 3 }, 31)).toContain("P3");
+  });
+  it("shows flags, penalties, the last lap and the pits", () => {
+    const messages = createMessages();
+    expect(messages.next({ ...calm, yellow: 1 }, 1)).toContain("Yellow");
+    expect(messages.next({ ...calm, yellow: 2 }, 2)).toContain("Double yellow");
+    expect(messages.next({ ...calm, green: true }, 3)).toContain("Green");
+    expect(messages.next({ ...calm, blue: true }, 10)).toContain("Blue");
+    expect(messages.next({ ...calm, warnings: 1 }, 11)).toContain("Warning 1");
+    expect(messages.next({ ...calm, warnings: 1, penalty: 5 }, 12)).toContain("5 s");
+    expect(messages.next({ ...calm, warnings: 1, penalty: 5, broken: true }, 30)).toContain(
+      "broken",
+    );
+    expect(messages.next({ ...calm, lastLap: true }, 40)).toBe("Last lap");
+    expect(messages.next({ ...calm, chequered: true }, 50)).toContain("Chequered");
+    expect(messages.next({ ...calm, pit: Pit.called }, 60)).toContain("Box");
+    expect(messages.next({ ...calm, pit: Pit.called }, 70)).toBe("");
+    expect(messages.next({ ...calm, pit: Pit.in }, 71)).toContain("Pit lane");
+    expect(messages.next({ ...calm, pit: Pit.in }, 90)).toContain("Pit lane");
+  });
+  it("forgets with a new race", () => {
+    const messages = createMessages();
+    expect(messages.next({ ...calm, warnings: 1 }, 1)).toContain("Warning");
+    messages.reset();
+    expect(messages.next(calm, 0)).toBe("");
   });
 });
 

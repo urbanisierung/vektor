@@ -7,7 +7,7 @@ export interface Settings {
   /** On the car, 2..99. */
   number: number;
   helmet: number;
-  camera: "chase" | "cockpit";
+  camera: "chase" | "cockpit" | "nose" | "pod";
   calm: boolean;
   /** Display: everything, or only speed, gear, place and lap time. */
   reduced: boolean;
@@ -19,7 +19,8 @@ export interface Settings {
   volume: number;
 }
 
-export type Mode = "race" | "championship" | "trial";
+/** `race` is a quick one; `weekend` and `championship` have qualifying first. */
+export type Mode = "race" | "weekend" | "championship" | "trial";
 
 /** What the menu asks the game to do. */
 export type Choice =
@@ -32,6 +33,10 @@ export type Choice =
 export interface Finisher {
   car: number;
   time: number;
+  /** Its best lap, what counts in qualifying; 0 or absent without one. */
+  best?: number;
+  /** Seconds added to its time. */
+  penalty?: number;
 }
 
 /** One press, from keys, gamepad or a finger: what moves through menus. */

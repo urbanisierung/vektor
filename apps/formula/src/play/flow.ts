@@ -1,12 +1,13 @@
 /** Which screen is on and what every press does. Draws nothing itself: see `menu.ts`. */
-import { type Desk, Help } from "@vektor/formula-wasm";
+import { Compound, type Desk, Help, Phase, Pit, Plan, QUALIFIED } from "@vektor/formula-wasm";
 import type { Session } from "@vektor/shell";
 import { DRIVERS, TEAMS, TROPHY, teamOf } from "../names";
+import type { Theme } from "../sound";
 import { clock } from "./clock";
 import { LESSON } from "./learn";
 import { createMenu, type Item, type MenuView, type Screen, type Table } from "./menu";
 import { addResult, isOver, newChampionship, ROUNDS, standings } from "./season";
-import { HELMETS, medalFor, MEDALS, type Store, TEXT_SIZES } from "./store";
+import { CAMERA_NAMES, HELMETS, medalFor, MEDALS, type Store, TEXT_SIZES } from "./store";
 import type { Finisher, Mode, Nav, Settings } from "./types";
 
 export interface FlowDeps {
@@ -19,6 +20,10 @@ export interface FlowDeps {
   view?: MenuView;
   /** The settings hold from now on: at once on creation, and after each change. */
   changed(settings: Settings): void;
+  /** `pitOf` the player's car now. */
+  pit?(): number;
+  /** What plays under the screen that is on, "off" on the road. */
+  music?(theme: Theme): void;
 }
 
 export interface Flow {
@@ -30,10 +35,16 @@ export interface Flow {
   finished(order: Finisher[], own: number, lapBest: number): void;
   /** A clean lap of the player. */
   lap(time: number): void;
+  /** The one press on the road: box this lap for the tyre last chosen, or cancel the stop. */
+  box(): void;
   update(dt: number): void;
 }
 
 const LAPS = [3, 5, 10, 20];
+const WEEKEND_LAPS = [5, 10, 20];
+const WEATHERS = ["Dry", "Shower", "Rain", "Drying"] as const satisfies readonly string[];
+const TYRES = ["Soft", "Medium", "Hard", "Inter", "Rain"] as const;
+const WINGS = ["Very low", "Low", "Middle", "High", "Very high"] as const;
 const SKILLS = ["Rookie", "Amateur", "Racer", "Pro", "Elite"];
 /** On the grid from 0, and how many others. */
 const GRID = 9;
@@ -60,8 +71,29 @@ const CREDITS = [
 
 const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 const wrap = (v: number, n: number): number => ((v % n) + n) % n;
+const gapTo = (time: number, leader: number, first: boolean): string =>
+  first ? clock(time) : `+${(time - leader).toFixed(3)}`;
 const onOff = (on: boolean): string => (on ? "On" : "Off");
 const button = (label: string, ok: () => void, primary = false): Item => ({ label, ok, primary });
+
+/**
+ * For the sim's phase of each frame: at the player's flag `settle`, and `read` the classification
+ * in the frame after, when the sim has written it.
+ */
+export function createFinish(settle: () => void, read: () => void): (phase: number) => void {
+  let was = -1;
+  let due = false;
+  return (phase) => {
+    if (due && phase === Phase.finished) read();
+    due = false;
+    if (phase === was) return;
+    was = phase;
+    if (phase === Phase.finished) {
+      settle();
+      due = true;
+    }
+  };
+}
 
 export function createFlow(deps: FlowDeps): Flow {
   const { desk, session, store, changed } = deps;
@@ -71,12 +103,28 @@ export function createFlow(deps: FlowDeps): Flow {
   let screen: (() => Screen) | null = null;
   let focus = 0;
   /** What is being driven. The page starts on the grid of a race: see game.ts. */
-  let run = { mode: "race" as Mode, laps: 3, level: 0.6 };
+  let run = {
+    mode: "race" as Mode,
+    laps: 3,
+    level: 0.6,
+    weather: Plan.dry as number,
+    tyre: Compound.medium as number,
+    wing: 0,
+    /** A weekend begins with `qualify` on, for one lap; then its race. */
+    qualify: false,
+    /** On the grid from 0, or as qualified. */
+    place: GRID,
+  };
   let flagged = false;
   /** Step of the lesson, or -1. */
   let lesson = -1;
   let toast = 0;
   const quick = { laps: 0, level: 2 };
+  /** What the next session is run in; `tyre` null: as the weather asks. */
+  const chosen = { weather: 0, tyre: null as number | null, wing: 2 };
+  let weekendLaps = 0;
+  /** For the next stop, as last chosen. */
+  let stop: number = Compound.medium;
 
   const apply = (): void => {
     desk.help(settings.help);
@@ -89,7 +137,10 @@ export function createFlow(deps: FlowDeps): Flow {
     act(n);
   };
   const draw = (): void => {
-    if (screen) view.show(screen(), focus, press);
+    if (!screen) return;
+    const now = screen();
+    deps.music?.(now.id === "result" || now.id === "standings" ? "podium" : "menu");
+    view.show(now, focus, press);
   };
   const open = (next: () => Screen): void => {
     screen = next;
@@ -108,17 +159,40 @@ export function createFlow(deps: FlowDeps): Flow {
   const drive = (): void => {
     screen = null;
     view.hide();
+    deps.music?.("off");
     session.paused = false;
     step();
   };
-  const start = (mode: Mode, laps = 0, level = 0): void => {
-    run = { mode, laps, level };
+  const start = (next: typeof run): void => {
+    run = next;
     flagged = false;
     desk.help(settings.help);
-    if (mode === "trial") desk.trial();
-    else desk.race(laps, GRID, RIVALS, level);
+    desk.sky(run.weather);
+    desk.setup(run.tyre, run.wing);
+    if (run.mode === "trial") desk.trial();
+    else if (run.qualify) desk.qualify(RIVALS, run.level);
+    else desk.race(run.laps, run.place, RIVALS, run.level);
     drive();
   };
+  const tyre = (): number =>
+    chosen.tyre ?? (chosen.weather === Plan.rain || chosen.weather === Plan.drying ? 3 : 1);
+  /** A session as chosen on the screens. */
+  const enter = (mode: Mode, laps: number, level: number, qualify = false): void => {
+    lesson = -1;
+    start({
+      mode,
+      laps,
+      level,
+      qualify,
+      weather: chosen.weather,
+      tyre: tyre(),
+      wing: (chosen.wing - 2) / 2,
+      place: qualify ? QUALIFIED : GRID,
+    });
+  };
+  /** Dry, medium tyres, no wing either way: what medals are measured in. */
+  const alone = (): void =>
+    start({ ...run, mode: "trial", qualify: false, weather: Plan.dry, tyre: 1, wing: 0 });
 
   const back = (to: () => Screen): Item => button("Back", () => open(to));
   const pick = (
@@ -147,12 +221,13 @@ export function createFlow(deps: FlowDeps): Flow {
     kicker: `${TRACK.name} circuit`,
     items: [
       button("Quick race", () => open(quickRace), true),
+      button("Race weekend", () => open(weekend)),
       button("Championship", () => open(championship)),
       button("Time trial", () => open(trial)),
       button("Garage", () => open(garage)),
       button("How to drive", () => {
         lesson = 0;
-        start("trial");
+        alone();
       }),
       button("Credits", () => open(credits)),
     ],
@@ -160,6 +235,60 @@ export function createFlow(deps: FlowDeps): Flow {
 
   const skill = (at: number, to: (v: number) => void): Item =>
     pick("Opponents", SKILLS[at]!, (n) => to(clamp(at + n, 0, SKILLS.length - 1)));
+
+  const weather = (): Item =>
+    pick("Weather", WEATHERS[chosen.weather]!, (n) => {
+      chosen.weather = wrap(chosen.weather + n, WEATHERS.length);
+    });
+  const carItems = (): Item[] => [
+    weather(),
+    pick("Start tyre", TYRES[tyre()]!, (n) => (chosen.tyre = wrap(tyre() + n, TYRES.length))),
+    pick("Front wing", WINGS[chosen.wing]!, (n) => {
+      chosen.wing = clamp(chosen.wing + n, 0, WINGS.length - 1);
+    }),
+  ];
+
+  /** Before qualifying: a single race weekend, or with `round` one of the championship. */
+  const weekend = (): Screen => ({
+    id: "weekend",
+    title: "Race weekend",
+    kicker: `${TRACK.name}: one lap for the grid, then the race`,
+    back: () => open(main),
+    items: [
+      pick("Laps", String(WEEKEND_LAPS[weekendLaps]), (n) => {
+        weekendLaps = clamp(weekendLaps + n, 0, WEEKEND_LAPS.length - 1);
+      }),
+      skill(quick.level, (v) => (quick.level = v)),
+      ...carItems(),
+      button(
+        "Start qualifying",
+        () => enter("weekend", WEEKEND_LAPS[weekendLaps]!, quick.level / (SKILLS.length - 1), true),
+        true,
+      ),
+      back(main),
+    ],
+  });
+
+  const round = () => ROUNDS[Math.min(store.champ?.results.length ?? 0, ROUNDS.length - 1)]!;
+  const champRound = (): Screen => ({
+    id: "round",
+    title: round().name,
+    kicker: `One lap for the grid, then ${round().laps} laps`,
+    back: () => open(championship),
+    items: [
+      ...carItems(),
+      button(
+        "Start qualifying",
+        () => {
+          const next =
+            store.champ ?? (store.champ = newChampionship(champSkill / (SKILLS.length - 1)));
+          enter("championship", round().laps, next.level, true);
+        },
+        true,
+      ),
+      back(championship),
+    ],
+  });
 
   const quickRace = (): Screen => ({
     id: "quick",
@@ -171,11 +300,14 @@ export function createFlow(deps: FlowDeps): Flow {
         quick.laps = clamp(quick.laps + n, 0, LAPS.length - 1);
       }),
       skill(quick.level, (v) => (quick.level = v)),
+      weather(),
       button(
         "Start",
         () => {
-          lesson = -1;
-          start("race", LAPS[quick.laps]!, quick.level / (SKILLS.length - 1));
+          // Tyre and wing are the weekend's business: here they follow the weather.
+          chosen.tyre = null;
+          chosen.wing = 2;
+          enter("race", LAPS[quick.laps]!, quick.level / (SKILLS.length - 1));
         },
         true,
       ),
@@ -205,22 +337,12 @@ export function createFlow(deps: FlowDeps): Flow {
     const champ = store.champ;
     const done = champ?.results.length ?? 0;
     const over = champ !== null && isOver(champ);
-    const round = ROUNDS[Math.min(done, ROUNDS.length - 1)]!;
     const fresh = button("New championship", () => {
       store.champ = null;
       focus = 0;
       draw();
     });
-    const go = button(
-      "Start round",
-      () => {
-        const next =
-          store.champ ?? (store.champ = newChampionship(champSkill / (SKILLS.length - 1)));
-        lesson = -1;
-        start("championship", round.laps, next.level);
-      },
-      true,
-    );
+    const go = button("Start round", () => open(champRound), true);
     const items = over ? [fresh] : [go];
     if (!champ) items.push(skill(champSkill, (v) => (champSkill = v)));
     else if (!over) items.push(fresh);
@@ -230,7 +352,7 @@ export function createFlow(deps: FlowDeps): Flow {
       title: "Championship",
       kicker: over
         ? "Season complete"
-        : `Round ${done + 1} of ${ROUNDS.length}: ${round.name}, ${round.laps} laps`,
+        : `Round ${done + 1} of ${ROUNDS.length}: ${round().name}, ${round().laps} laps`,
       lines: [`${TROPHY.name}. ${TROPHY.story}`],
       table: champ && done > 0 ? points() : undefined,
       back: () => open(main),
@@ -275,7 +397,7 @@ export function createFlow(deps: FlowDeps): Flow {
           "Start",
           () => {
             lesson = -1;
-            start("trial");
+            alone();
           },
           true,
         ),
@@ -312,8 +434,11 @@ export function createFlow(deps: FlowDeps): Flow {
         ),
         pick(
           "Camera",
-          s.camera === "chase" ? "Chase" : "Helmet",
-          () => set("camera", s.camera === "chase" ? "cockpit" : "chase"),
+          CAMERA_NAMES.find(([id]) => id === s.camera)![1],
+          (n) => {
+            const at = CAMERA_NAMES.findIndex(([id]) => id === s.camera);
+            set("camera", CAMERA_NAMES[wrap(at + n, CAMERA_NAMES.length)]![0]);
+          },
           { group: "Picture and sound" },
         ),
         toggle("Calm picture", "calm", "Less shake and movement."),
@@ -345,20 +470,97 @@ export function createFlow(deps: FlowDeps): Flow {
     items: [...CREDITS.map((label) => ({ label, text: true })), back(main)],
   });
 
+  /** The stop can be called or cancelled: in a race, before the lane. */
+  const inRace = (): boolean => run.mode !== "trial" && !run.qualify && !flagged;
+  const stopNow = (): number | null => {
+    const pit = deps.pit?.() ?? Pit.none;
+    return inRace() && (pit === Pit.none || pit === Pit.called) ? pit : null;
+  };
+  const say = (text: string): void => {
+    view.toast(text);
+    toast = 4;
+  };
+  const call = (compound: number | null): void => {
+    desk.box(compound);
+    say(
+      compound === null
+        ? "Stop cancelled"
+        : `Box this lap: ${TYRES[compound]!.toLowerCase()} tyres`,
+    );
+  };
+  /** From the pause menu: back on the road, and said there. */
+  const resumeAndCall = (compound: number | null) => (): void => {
+    drive();
+    call(compound);
+  };
+  const stops = (): Item[] => {
+    const pit = stopNow();
+    if (pit === null) return [];
+    const items = [
+      pick("Stop tyres", TYRES[stop]!, (n) => {
+        stop = wrap(stop + n, TYRES.length);
+        // Already called: the crew hears of the change at once.
+        if (pit === Pit.called) desk.box(stop);
+      }),
+    ];
+    items.push(
+      pit === Pit.called
+        ? button("Cancel the stop", resumeAndCall(null))
+        : button("Box this lap", resumeAndCall(stop)),
+    );
+    return items;
+  };
+
   const paused = (): Screen => ({
     id: "pause",
     title: "Paused",
-    kicker: run.mode === "trial" ? "Time trial" : `${TRACK.name}, ${run.laps} laps`,
+    kicker:
+      run.mode === "trial"
+        ? "Time trial"
+        : `${TRACK.name}, ${run.qualify ? "qualifying" : `${run.laps} laps`}`,
     back: drive,
     items: [
       button("Resume", drive, true),
-      button("Restart", () => start(run.mode, run.laps, run.level)),
+      ...stops(),
+      button("Restart", () => start(run)),
       button("Quit", () => {
         lesson = -1;
         open(main);
       }),
     ],
   });
+
+  const grid = (order: Finisher[], own: number) => (): Screen => {
+    const pole = order[0]?.best ?? 0;
+    return {
+      id: "grid",
+      title: `Qualified P${order.findIndex((f) => f.car === own) + 1}`,
+      kicker: "Qualifying",
+      table: {
+        head: ["Pos", "Driver", "Team", "Time"],
+        rows: order.map(({ car: at, best = 0 }, i) => ({
+          cells: [
+            String(i + 1),
+            ...driver(at, own),
+            best > 0 ? gapTo(best, pole, i === 0) : "No time",
+          ],
+          own: at === own,
+        })),
+      },
+      items: [
+        button(
+          "Start race",
+          () => {
+            const { place } = run;
+            start({ ...run, qualify: false, place: QUALIFIED });
+            run.place = place;
+          },
+          true,
+        ),
+        button("Quit", () => open(main)),
+      ],
+    };
+  };
 
   const leave = (): void => {
     session.paused = true;
@@ -367,21 +569,25 @@ export function createFlow(deps: FlowDeps): Flow {
   const result = (order: Finisher[], own: number, lapBest: number) => (): Screen => {
     const place = order.findIndex((f) => f.car === own);
     const leader = order[0]?.time ?? 0;
+    const penalties = order.some((f) => (f.penalty ?? 0) > 0);
+    const head = ["Pos", "Driver", "Team", "Gap"];
+    if (penalties) head.push("Penalty");
     return {
       id: "result",
       title: place === 0 ? "You win" : `Finished P${place + 1}`,
       kicker: "Classification",
       lines: lapBest > 0 ? [`Your best lap ${clock(lapBest)}`] : undefined,
       table: {
-        head: ["Pos", "Driver", "Team", "Gap"],
-        rows: order.map(({ car, time }, i) => ({
-          cells: [
+        head,
+        rows: order.map(({ car: at, time, penalty = 0 }, i) => {
+          const cells = [
             String(i + 1),
-            ...driver(car, own),
-            !(time > 0) ? "on track" : i === 0 ? clock(time) : `+${(time - leader).toFixed(3)}`,
-          ],
-          own: car === own,
-        })),
+            ...driver(at, own),
+            time > 0 ? gapTo(time, leader, i === 0) : "DNF",
+          ];
+          if (penalties) cells.push(penalty > 0 ? `+${penalty} s` : "");
+          return { cells, own: at === own };
+        }),
       },
       back: leave,
       items: [button("Continue", leave, true)],
@@ -431,21 +637,30 @@ export function createFlow(deps: FlowDeps): Flow {
     finished(order, own, lapBest) {
       if (flagged || run.mode === "trial") return;
       flagged = true;
+      lesson = -1;
+      // The cars roll on behind the result.
+      session.paused = false;
+      if (run.qualify) {
+        // For a restart of the race: the sim's order will be the race's by then.
+        run.place = order.findIndex((f) => f.car === own);
+        open(grid(order, own));
+        return;
+      }
       if (run.mode === "championship" && store.champ) {
         const cars = order.map((f) => f.car);
         store.champ = addResult({ ...store.champ, own }, cars);
       }
-      lesson = -1;
-      // The cars roll on behind the result.
-      session.paused = false;
       open(result(order, own, lapBest));
     },
     lap(time) {
       if (run.mode !== "trial") return;
       const { best, medal } = store.record(TRACK.track, time);
       if (!best) return;
-      view.toast(medal ? `${medal} medal, ${clock(time)}` : `New best lap ${clock(time)}`);
-      toast = 4;
+      say(medal ? `${medal} medal, ${clock(time)}` : `New best lap ${clock(time)}`);
+    },
+    box() {
+      const pit = screen ? null : stopNow();
+      if (pit !== null) call(pit === Pit.called ? null : stop);
     },
     update(dt) {
       if (toast > 0 && (toast -= dt) <= 0) view.toast(null);

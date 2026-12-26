@@ -57,6 +57,8 @@ export async function create(
       car: 0,
       team: 0,
       back: false,
+      delta: 0,
+      ghost: null,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
     },
     ground: null,

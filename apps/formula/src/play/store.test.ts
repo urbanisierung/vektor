@@ -1,6 +1,7 @@
 import { USUAL_HELP } from "@vektor/formula-wasm";
 import { expect, test } from "vite-plus/test";
-import { createStore, medalFor, MEDALS } from "./store";
+import type { Tape } from "@vektor/formula-wasm";
+import { createGhost, createStore, medalFor, MEDALS } from "./store";
 
 const memory = (start?: string) => {
   const map = new Map<string, string>(start === undefined ? [] : [["purple-sector", start]]);
@@ -55,4 +56,69 @@ test("medals by lap time, told once", () => {
   expect(store.record("spielberg", MEDALS.silver)).toEqual({ best: true, medal: "silver" });
   expect(store.record("spielberg", MEDALS.bronze)).toEqual({ best: false, medal: null });
   expect(store.record("spielberg", MEDALS.silver - 0.1)).toEqual({ best: true, medal: null });
+});
+
+const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => i % 251).buffer;
+
+test("a tape is kept per track and comes back", () => {
+  const disk = memory();
+  createStore(disk).keepTape("spielberg", bytes(105_616));
+  const again = createStore(disk);
+  expect(new Uint8Array(again.tape("spielberg")!)).toEqual(new Uint8Array(bytes(105_616)));
+  expect(again.tape("monza")).toBeNull();
+});
+
+test("a tape too large or spoilt is none, and a full storage does no harm", () => {
+  const disk = memory();
+  const store = createStore(disk);
+  store.keepTape("spielberg", bytes(200_000));
+  expect(store.tape("spielberg")).toBeNull();
+  disk.setItem("purple-sector.tape.spielberg", "%%%");
+  expect(store.tape("spielberg")).toBeNull();
+  const full = createStore({
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("full");
+    },
+  });
+  full.keepTape("spielberg", bytes(100));
+  expect(full.tape("spielberg")!.byteLength).toBe(100);
+});
+
+test("the ghost: the tape is put back, a better lap kept, the view written in a trial only", () => {
+  const store = createStore(memory());
+  store.keepTape("spielberg", bytes(100));
+  let opened = 0;
+  let better = false;
+  const tape: Tape = {
+    time: 70,
+    delta: 0.5,
+    update: () => better,
+    at: (time, out) => time < 70 && ((out[0] = time), true),
+    save: () => bytes(60),
+    open: (t) => ((opened = t.byteLength), true),
+    clear: () => {},
+  };
+  const view = { delta: 0, ghost: null as Float32Array | null };
+  const ghost = createGhost(tape, store, "spielberg");
+  expect(opened).toBe(100);
+  ghost(view, true, 12);
+  expect([view.delta, view.ghost![0], view.ghost!.length]).toEqual([0.5, 12, 9]);
+  ghost(view, true, 80);
+  expect(view.ghost).toBeNull();
+  better = true;
+  ghost(view, true, 1);
+  expect(store.tape("spielberg")!.byteLength).toBe(60);
+  ghost(view, false, 1);
+  expect([view.delta, view.ghost]).toEqual([0, null]);
+});
+
+test("every camera comes back", () => {
+  for (const camera of ["cockpit", "nose", "pod"] as const) {
+    const disk = memory();
+    const store = createStore(disk);
+    store.settings.camera = camera;
+    store.save();
+    expect(createStore(disk).settings.camera).toBe(camera);
+  }
 });

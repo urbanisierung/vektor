@@ -1,14 +1,23 @@
 /** The television picture's display: tower, clocks, sectors, the car's dials, the map and race control. */
 import {
+  ageOf,
   Car,
   CAR_STRIDE,
+  compoundOf,
+  Course,
   Flag,
   gearOf,
+  has,
   lapOf,
   Own,
   OWN_AT,
   Phase,
+  Pit,
+  pitOf,
   placeOf,
+  Session,
+  Status,
+  warningsOf,
   Word,
 } from "@vektor/formula-wasm";
 import { planOf } from "@vektor/racing";
@@ -18,9 +27,6 @@ import { clock } from "./clock";
 import "./hud.css";
 import type { Settings } from "./types";
 
-/** Metres from the start line where sectors 1 and 2 end: `FACTS` in crates/formula/src/track.rs, by folder. */
-const SECTORS: Record<string, readonly [number, number]> = { spielberg: [1160, 2900] };
-
 /** violet, navy, red, teal, orange, white, dark green, light blue, yellow, black. */
 const COLOURS = "#8b5cf6 #27408f #e0362c #14b8a6 #ff8a1f #f2f4f7 #1f6b3a #7cc8ff #ffd21f #14161a";
 /** Told apart by lightness and blue against yellow; every second one is striped as well. */
@@ -28,12 +34,29 @@ const BLIND = "#cc79a7 #0050a0 #d55e00 #00a087 #e69f00 #ffffff #4b4b4b #66ccff #
 const PLAIN = COLOURS.split(" ");
 const SAFE = BLIND.split(" ");
 
-/** Metres driven since the start line; `lap` from 1, 0 before the line. */
-export const travelled = (s: number, lap: number, length: number): number => (lap - 1) * length + s;
+/** `lap`: seconds of a whole one. */
+export const gapText = (seconds: number, lap: number): string =>
+  seconds >= lap ? `+${Math.floor(seconds / lap)} LAP` : `+${Math.max(0, seconds).toFixed(1)}`;
 
-export function gapText(metres: number, speed: number, length: number): string {
-  if (metres >= length) return `+${Math.floor(metres / length)} LAP`;
-  return `+${(Math.max(0, metres) / Math.max(speed, 15)).toFixed(1)}`;
+/** Beside a car in the tower, out of `Word.status`. */
+export function markerOf(status: number): "" | "PIT" | "OUT" {
+  if (has(status, Status.out)) return "OUT";
+  return pitOf(status) >= Pit.in ? "PIT" : "";
+}
+
+/** In the order of `Compound`. Our own scheme: letter, shape and colour all differ. */
+export const COMPOUNDS = [
+  { name: "Soft", letter: "S", shape: "triangle", colour: "#ff6fb5", ideal: 95 },
+  { name: "Medium", letter: "M", shape: "circle", colour: "#2dd4bf", ideal: 100 },
+  { name: "Hard", letter: "H", shape: "square", colour: "#d6bd94", ideal: 105 },
+  { name: "Inter", letter: "I", shape: "hexagon", colour: "#b7a1ff", ideal: 80 },
+  { name: "Rain", letter: "W", shape: "diamond", colour: "#ff9a3d", ideal: 70 },
+] as const;
+
+/** Of a tyre at `heat` degrees; `ideal` is of crates/formula/src/tyres.rs. */
+export function heatState(heat: number, compound: number): "cold" | "good" | "hot" {
+  const off = heat - COMPOUNDS[compound]!.ideal;
+  return off < -20 ? "cold" : off > 20 ? "hot" : "good";
 }
 
 /** The places (from 0) that the tower shows in `rows` lines: all, or the first three and those around `own`. */
@@ -46,54 +69,36 @@ export function towerRows(count: number, own: number, rows: number, out: number[
 }
 
 export type Mark = "none" | "purple" | "green" | "yellow";
-/** `best`: the player's own of this sector; `others`: the fastest of anyone else, 0 where none. */
-export function markOf(time: number, best: number, others: number): Mark {
+/** `best`: the player's own of this sector; `fastest`: of all cars, the player too. 0 where none. */
+export function markOf(time: number, best: number, fastest: number): Mark {
   if (!(time > 0)) return "none";
-  if (best > 0 && time > best + 0.001) return "yellow";
-  // A lap off the road does not move `best`: faster than it, and still not one that counts.
-  if (time < best - 0.001) return "yellow";
-  return others > 0 && time > others + 0.02 ? "green" : "purple";
+  // A lap off the road does not move `best`: slower or faster than it, it does not count.
+  if (!(best > 0) || Math.abs(time - best) > 0.001) return "yellow";
+  return fastest > 0 && time > fastest + 0.001 ? "green" : "purple";
 }
 
-/** Times the sectors of the other cars from where they are: the sim tells only the player's. */
-export function createSectorTimer(marks: readonly [number, number], length: number, cars = 20) {
-  const best = new Float32Array(3);
-  const was = new Float32Array(cars).fill(-1);
-  const then = new Float64Array(cars);
-  const since = new Float64Array(cars).fill(-1);
-  return {
-    best,
-    see(car: number, s: number, now: number): void {
-      const before = was[car]!;
-      const last = then[car]!;
-      was[car] = s;
-      then[car] = now;
-      if (before < 0) return;
-      for (let k = 0; k < 3; k++) {
-        const at = k < 2 ? marks[k]! : 0;
-        const crossed =
-          k < 2 ? before < at && s >= at && s - before < 100 : before > length - 100 && s < 100;
-        if (!crossed) continue;
-        const moved = k < 2 ? s - before : s + length - before;
-        const t = now - (moved > 0 ? (s - at) / moved : 0) * (now - last);
-        const time = t - since[car]!;
-        if (since[car]! >= 0 && (best[k] === 0 || time < best[k]!)) best[k] = time;
-        since[car] = t;
-      }
-    },
-    reset(): void {
-      best.fill(0);
-      was.fill(-1);
-      since.fill(-1);
-    },
-  };
+/** The difference to the ghost where there is one (0: none), else the estimate from the sectors. */
+export const deltaOf = (ghost: number, estimate: number): number => ghost || estimate;
+
+/** The marshal post whose flags hold at `s`. */
+export function postAt(posts: readonly number[], s: number): number {
+  let past = 0;
+  while (past < posts.length && posts[past]! <= s) past++;
+  return (past + posts.length - 1) % posts.length;
+}
+
+/** Yellow flags of `Word.yellow` at the car's post or the next one: 0 none, 1, 2 double. */
+export function flagAt(yellow: number, posts: readonly number[], s: number): number {
+  const here = postAt(posts, s);
+  const bits = (1 << here) | (1 << ((here + 1) % posts.length));
+  return (yellow >>> 16) & bits ? 2 : yellow & bits ? 1 : 0;
 }
 
 /** Against the best lap, at every sector's end and at the line. NaN until there is a lap to compare with. */
 export function createDelta() {
   const reference = new Float64Array(3);
   const seen = new Float64Array(3);
-  let has = false;
+  let ready = false;
   let known = 0;
   let delta = Number.NaN;
   return {
@@ -108,11 +113,11 @@ export function createDelta() {
           sum += sectors[k]!;
           ref += reference[k]!;
         }
-        if (has && sum > 0) delta = sum - ref;
+        if (ready && sum > 0) delta = sum - ref;
       }
       if (best > 0 && best !== known && seen[2]! > 0) {
         known = best;
-        has = true;
+        ready = true;
         reference.set(seen);
       }
       return delta;
@@ -120,7 +125,7 @@ export function createDelta() {
     reset(): void {
       reference.fill(0);
       seen.fill(0);
-      has = false;
+      ready = false;
       known = 0;
       delta = Number.NaN;
     },
@@ -135,43 +140,108 @@ export const revs = (rpm: number): number =>
 export interface Heard {
   /** Place from 1 after the flag, else 0. */
   finished: number;
+  qualify: boolean;
   wrong: boolean;
   cut: boolean;
+  /** See `flagAt`. */
+  yellow: number;
+  green: boolean;
+  blue: boolean;
+  /** Seconds. */
+  penalty: number;
+  warnings: number;
+  /** A piece of the front wing is missing. */
+  broken: boolean;
+  lastLap: boolean;
+  chequered: boolean;
+  /** `Pit`. */
+  pit: number;
   wet: number;
   wear: number;
   aero: number;
 }
 
+const PIT_SAYS = [
+  "",
+  "Box at the end of this lap",
+  "Pit lane: speed limit",
+  "In the box",
+  "Leaving the pits",
+];
+
 /** Race control: one line at a time, the urgent first. News go after a few seconds. */
 export function createMessages() {
   let cut = false;
   let wet = false;
+  let green = false;
+  let lastLap = false;
   let cutUntil = 0;
   let wetUntil = 0;
+  let greenUntil = 0;
+  let lastUntil = 0;
+  let pitUntil = 0;
+  let penaltyUntil = 0;
+  let warningUntil = 0;
+  let pit: number = Pit.none;
+  let penalty = 0;
+  let warnings = 0;
+  let penaltySays = "";
+  let warningSays = "";
   let place = 0;
   let flag = "";
   return {
     next(heard: Heard, time: number): string {
       if (heard.cut && !cut) cutUntil = time + 5;
       if (heard.wet > 0.1 && !wet) wetUntil = time + 6;
+      if (heard.green && !green) greenUntil = time + 4;
+      if (heard.lastLap && !lastLap) lastUntil = time + 6;
+      if (heard.pit !== pit) pitUntil = time + 5;
+      if (heard.penalty > penalty) {
+        penaltyUntil = time + 6;
+        penaltySays = `Penalty: ${Math.round(heard.penalty)} s`;
+      }
+      if (heard.warnings > warnings) {
+        warningUntil = time + 5;
+        warningSays = `Warning ${heard.warnings}: track limits`;
+      }
       cut = heard.cut;
       wet = heard.wet > 0.1;
+      green = heard.green;
+      lastLap = heard.lastLap;
+      pit = heard.pit;
+      penalty = heard.penalty;
+      warnings = heard.warnings;
+
       if (heard.finished) {
         if (heard.finished !== place) {
           place = heard.finished;
-          flag = `Chequered flag: you finish P${place}`;
+          flag = `Chequered flag: you ${heard.qualify ? "qualify" : "finish"} P${place}`;
         }
         return flag;
       }
       if (heard.wrong) return "Wrong way";
+      if (heard.yellow) {
+        return heard.yellow > 1 ? "Double yellow flag: slow down" : "Yellow flag ahead";
+      }
+      if (time < penaltyUntil) return penaltySays;
+      if (time < warningUntil) return warningSays;
       if (time < cutUntil) return "Track limits: this lap does not count";
+      if (heard.blue) return "Blue flag: let the faster car by";
+      if (heard.chequered) return "Chequered flag is out";
+      if (time < lastUntil) return "Last lap";
+      // In the lane and at the box it stays; the call and the way out are news.
+      if (pit && (time < pitUntil || pit === Pit.in || pit === Pit.standing)) return PIT_SAYS[pit]!;
+      if (time < greenUntil) return "Green flag";
       if (time < wetUntil) return "Rain: the track is wet";
+      if (heard.broken) return "Front wing broken";
       if (heard.aero < 0.95) return "Front wing damaged";
       return heard.wear > 0.7 ? "Tyres are going off" : "";
     },
     reset(): void {
-      cut = wet = false;
-      cutUntil = wetUntil = 0;
+      cut = wet = green = lastLap = false;
+      cutUntil = wetUntil = greenUntil = lastUntil = pitUntil = penaltyUntil = warningUntil = 0;
+      pit = Pit.none;
+      penalty = warnings = place = 0;
     },
   };
 }
@@ -232,8 +302,15 @@ const writer = (node: Element): ((text: string) => void) => {
   };
 };
 
+function dressBadge(node: HTMLElement, compound: number): void {
+  const kind = COMPOUNDS[compound]!;
+  node.dataset["shape"] = kind.shape;
+  node.style.backgroundColor = kind.colour;
+  node.textContent = kind.letter;
+}
+
 const TEMPLATE = `
-<div class="tower"><header><b data-place></b><span data-laps></span></header><ol></ol></div>
+<div class="tower"><header><b data-place></b><span data-laps></span><small data-column></small></header><ol></ol></div>
 <div class="timing">
 <div class="now"><output data-lap></output></div>
 <div class="delta"><i></i><span data-delta></span></div>
@@ -242,13 +319,19 @@ const TEMPLATE = `
 </div>
 <div class="lights">${"<i></i>".repeat(5)}</div>
 <div class="message" role="status"><span data-message></span></div>
-<div class="map"><svg viewBox="0 0 200 200"><path class="road"/><g class="bends"></g><g class="dots"></g></svg></div>
+<div class="map"><svg viewBox="0 0 200 200"><path class="road"/><path class="ends"/><g class="bends"></g><g class="dots"></g></svg></div>
 <div class="dash">
 <div class="revs">${"<i></i>".repeat(REV_LIGHTS)}</div>
 <div class="main"><b data-speed></b><small>km/h</small><b data-gear></b></div>
 <div class="battery"><small>Battery</small><i><b></b></i><span data-flow></span></div>
+<div class="boost"><small>Extra</small><i><b></b></i><span data-boost></span></div>
+<div class="rubber">
+<div class="set"><u data-compound></u><span data-set></span><span data-age></span></div>
+<div class="heat">${'<span data-state="good"></span>'.repeat(4)}</div>
+</div>
 <div class="tyres"><small>Tyres</small><i><b></b></i><span data-tyres></span></div>
-<div class="chips"><span class="wing" data-wing></span><span class="rain" data-rain></span><span class="damage" data-damage></span></div>
+<div class="sky"><span data-rain></span><div class="forecast">${[2, 4, 6, 8, 10, 12].map((m) => `<i><b></b><small>${m}</small></i>`).join("")}</div></div>
+<div class="chips"><span class="wing" data-wing></span><span class="damage" data-damage></span></div>
 </div>`;
 
 const svg = (tag: string): SVGElement =>
@@ -285,8 +368,28 @@ export function createHud(
   const gear = number("gear", (g) => (g < 0 ? "R" : g === 0 ? "N" : String(g)));
   const deltaText = number("delta", (cs) => `${cs > 0 ? "+" : ""}${(cs / 100).toFixed(2)}`);
   const tyres = number("tyres", (v) => `${v}%`);
-  const rain = number("rain", (v) => (v > 0 ? `Wet ${v}%` : ""));
+  const rain = number("rain", (v) => `Rain ${v % 1000}% · road ${Math.floor(v / 1000)}% wet`);
+  const age = number("age", (v) => `${v} ${v === 1 ? "lap" : "laps"} old`);
+  const boostText = number("boost", (v) => `${v}%`);
   const times = [1, 2, 3].map((k) => number(`s${k}`, (v) => (v > 0 ? v.toFixed(3) : "--.---")));
+  const column = put("column");
+  const set = put("set");
+  const badge = find("[data-compound]");
+  const heats = [...box.querySelectorAll<HTMLElement>(".heat span")].map((node) => {
+    const write = writer(node);
+    let had = Number.NaN;
+    return (degrees: number, compound: number): void => {
+      const state = heatState(degrees, compound);
+      if (node.dataset["state"] !== state) node.dataset["state"] = state;
+      if (degrees === had) return;
+      had = degrees;
+      write(`${degrees}°`);
+    };
+  });
+  const boostRow = find(".boost");
+  const boostBar = find(".boost b");
+  const skyBox = find(".sky");
+  const forecast = [...box.querySelectorAll<HTMLElement>(".forecast b")];
   const place = put("place");
   const laps = put("laps");
   const flow = put("flow");
@@ -308,16 +411,26 @@ export function createHud(
 
   const rows = Array.from({ length: DRIVERS.length }, () => {
     const li = document.createElement("li");
-    li.innerHTML = "<b></b><i></i><span></span><output></output>";
+    li.innerHTML = "<b></b><i></i><span></span><u></u><s></s><em></em><output></output>";
     tower.append(li);
-    const [at, , code, gap] = [...li.children];
+    const [at, bar, code, tyre, fastest, penalty, gap] = [...li.children] as HTMLElement[];
+    const seconds = writer(penalty!);
+    let had = 0;
     return {
       li,
-      bar: li.children[1] as HTMLElement,
+      bar: bar!,
+      tyre: tyre!,
+      fastest: fastest!,
       at: writer(at!),
       code: writer(code!),
       gap: writer(gap!),
+      penalty(v: number): void {
+        if (v === had) return;
+        had = v;
+        seconds(v > 0 ? `+${v}s` : "");
+      },
       team: -1,
+      compound: -1,
       own: false,
     };
   });
@@ -346,17 +459,53 @@ export function createHud(
   // The leader on top.
   find(".dots").append(...dots.toReversed());
 
-  const marks = SECTORS[stage.track];
-  const timer = marks && createSectorTimer(marks, road.length);
+  // Where the sectors end, as strokes across the road.
+  const { sectors: ends, posts, lap: lapSeconds } = road.facts;
+  find<SVGPathElement>(".ends").setAttribute(
+    "d",
+    [0, ...ends]
+      .map((s) => {
+        const node = Math.round((s / road.length) * n) % n;
+        const a = road.nodes[(node + n - 2) % n]!.pos;
+        const b = road.nodes[(node + 2) % n]!.pos;
+        plan.place(road.nodes[node]!.pos[0], road.nodes[node]!.pos[2], at);
+        plan.place(a[0], a[2], inner);
+        const [x, y] = [inner[0], inner[1]];
+        plan.place(b[0], b[2], inner);
+        const long = Math.hypot(inner[0] - x, inner[1] - y) || 1;
+        const [dx, dy] = [(-(inner[1] - y) * 6) / long, ((inner[0] - x) * 6) / long];
+        return `M${(at[0] - dx).toFixed(1)} ${(at[1] - dy).toFixed(1)}L${(at[0] + dx).toFixed(1)} ${(at[1] + dy).toFixed(1)}`;
+      })
+      .join(""),
+  );
+
   const delta = createDelta();
   const messages = createMessages();
   const own: [number, number, number] = [0, 0, 0];
-  const heard: Heard = { finished: 0, wrong: false, cut: false, wet: 0, wear: 0, aero: 1 };
+  const heard: Heard = {
+    finished: 0,
+    qualify: false,
+    wrong: false,
+    cut: false,
+    yellow: 0,
+    green: false,
+    blue: false,
+    penalty: 0,
+    warnings: 0,
+    broken: false,
+    lastLap: false,
+    chequered: false,
+    pit: Pit.none,
+    wet: 0,
+    wear: 0,
+    aero: 1,
+  };
   const shown: number[] = [];
   let beat = 1;
   let slow = 1;
   let before = 0;
   let revving = -1;
+  let mounted = -1;
   let reduced: boolean | null = null;
   let blind: boolean | null = null;
   let size = 0;
@@ -377,7 +526,9 @@ export function createHud(
 
   const towerAt = (settings: Settings, count: number, me: number, phase: number): void => {
     const { floats, words } = sim;
-    const length = road.length;
+    const qualify = words[Word.session] === Session.qualify;
+    const quickest = floats[OWN_AT + Own.fastest]! > 0 ? words[Word.fastest]! : -1;
+    column(phase === Phase.trial ? "" : qualify ? "Best" : "Interval");
     // Short and narrow screens have room for a few lines only.
     const small = innerHeight < 620 || innerWidth < 700;
     towerRows(count, placeOf(words[Word.cars + me]!), small ? 7 : rows.length, shown);
@@ -402,21 +553,23 @@ export function createHud(
       const code = DRIVERS[car]!.code;
       // Without colours to go by, the team is written as well.
       row.code(settings.colourBlind ? `${code} ${TEAMS[team]!.short}` : code);
-      if (p === 0) {
-        row.gap(phase === Phase.lights ? "" : "Leader");
-        continue;
+      const status = words[Word.status + car]!;
+      const compound = compoundOf(status);
+      if (compound !== row.compound) {
+        row.compound = compound;
+        dressBadge(row.tyre, compound);
       }
-      const front = words[Word.order + p - 1]! * CAR_STRIDE;
-      const done = floats[o + Car.finish]!;
-      if (done > 0 && floats[front + Car.finish]! > 0) {
-        row.gap(`+${(done - floats[front + Car.finish]!).toFixed(1)}`);
-        continue;
-      }
-      const ahead = words[Word.order + p - 1]!;
-      const metres =
-        travelled(floats[front + Car.s]!, lapOf(words[Word.cars + ahead]!), length) -
-        travelled(floats[o + Car.s]!, lapOf(words[Word.cars + car]!), length);
-      row.gap(phase === Phase.lights ? "" : gapText(metres, floats[o + Car.speed]!, length));
+      row.fastest.classList.toggle("on", car === quickest);
+      row.penalty(floats[o + Car.penalty]!);
+      const marker = markerOf(status);
+      const time = floats[o + Car.best]!;
+      if (marker) row.gap(marker);
+      else if (qualify) {
+        if (!(time > 0)) row.gap("No time");
+        else row.gap(p === 0 ? clock(time) : gapText(floats[o + Car.gap]!, Infinity));
+      } else if (phase === Phase.lights) row.gap("");
+      else if (p === 0) row.gap("Leader");
+      else row.gap(gapText(floats[o + Car.interval]!, lapSeconds));
     }
   };
 
@@ -431,19 +584,12 @@ export function createHud(
       const time = floats[OWN_AT + Own.time]!;
       // Time went back: a new race.
       if (time < before) {
-        timer?.reset();
         delta.reset();
         messages.reset();
       }
       before = time;
       const me = words[Word.own]!;
       const count = words[Word.count]!;
-      if (timer && phase !== Phase.lights) {
-        for (let i = 0; i < count; i++) {
-          if (i !== me) timer.see(i, floats[i * CAR_STRIDE + Car.s]!, time);
-        }
-      }
-
       lapClock(Math.round(floats[OWN_AT + Own.lap]! * 1000));
       const o = me * CAR_STRIDE;
       const lit = revs(floats[o + Car.rpm]!);
@@ -461,19 +607,30 @@ export function createHud(
       speed(Math.max(0, Math.round(floats[o + Car.speed]! * 3.6)));
       gear(gearOf(word));
       const trial = phase === Phase.trial;
-      place(trial ? "Time trial" : `P${placeOf(word) + 1}`);
+      const qualify = words[Word.session] === Session.qualify;
+      place(trial ? "Time trial" : qualify ? "Qualifying" : `P${placeOf(word) + 1}`);
       const total = words[Word.laps]!;
-      laps(trial ? "" : `Lap ${Math.min(Math.max(1, lapOf(word)), total)}/${total}`);
+      laps(
+        trial
+          ? ""
+          : qualify
+            ? "One lap"
+            : `Lap ${Math.min(Math.max(1, lapOf(word)), total)}/${total}`,
+      );
       last(floats[OWN_AT + Own.last]!);
       best(floats[OWN_AT + Own.best]!);
 
       for (let k = 0; k < 3; k++) {
         own[k] = floats[OWN_AT + Own.sectors + k]!;
         times[k]!(own[k]!);
-        const mark = markOf(own[k]!, floats[OWN_AT + Own.bestSectors + k]!, timer?.best[k] ?? 0);
+        const mark = markOf(
+          own[k]!,
+          floats[OWN_AT + Own.bestSectors + k]!,
+          floats[OWN_AT + Own.fastestSectors + k]!,
+        );
         if (sectors[k]!.dataset["mark"] !== mark) sectors[k]!.dataset["mark"] = mark;
       }
-      const d = delta.update(own, floats[OWN_AT + Own.best]!);
+      const d = deltaOf(stage.view.delta, delta.update(own, floats[OWN_AT + Own.best]!));
       deltaBox.classList.toggle("empty", Number.isNaN(d));
       if (!Number.isNaN(d)) {
         deltaText(Math.round(d * 100));
@@ -491,15 +648,51 @@ export function createHud(
       const open = floats[o + Car.wings]! > 0.5;
       wing(open ? "Wing open" : "Wing shut");
       wingChip.classList.toggle("open", open);
+      const status = words[Word.status + me]!;
+      const compound = compoundOf(status);
+      if (compound !== mounted) {
+        mounted = compound;
+        dressBadge(badge, compound);
+        set(COMPOUNDS[compound]!.name);
+      }
+      age(ageOf(status));
+      for (let w = 0; w < 4; w++) heats[w]!(Math.round(floats[o + Car.heat + w]!), compound);
+      const boost = floats[o + Car.boost]!;
+      boostRow.hidden = !has(status, Status.boost);
+      boostBar.style.transform = `scaleX(${boost})`;
+      boostText(Math.round(boost * 100));
+
       const wet = floats[OWN_AT + Own.wet]!;
-      rain(Math.round(wet * 100));
+      const falling = floats[OWN_AT + Own.rain]!;
+      let coming = Math.max(wet, falling);
+      for (let k = 0; k < forecast.length; k++) {
+        const share = floats[OWN_AT + Own.forecast + k]!;
+        coming = Math.max(coming, share);
+        forecast[k]!.style.transform = `scaleY(${share})`;
+      }
+      skyBox.hidden = coming < 0.02;
+      // Two numbers in one, so that one comparison sees either change.
+      rain(Math.round(wet * 100) * 1000 + Math.round(falling * 100));
       const aero = floats[o + Car.aero]!;
-      damage(aero < 0.95 ? "Damage" : "");
+      const broken = has(status, Status.broken);
+      damage(broken ? "Wing broken" : aero < 0.95 ? "Damage" : "");
 
       const flags = words[Word.flags]!;
+      const course = words[Word.course]!;
+      const s = floats[o + Car.s]!;
       heard.finished = phase === Phase.finished ? placeOf(word) + 1 : 0;
+      heard.qualify = qualify;
       heard.wrong = !!(flags & Flag.wrong);
       heard.cut = !!(flags & Flag.cut);
+      heard.yellow = flagAt(words[Word.yellow]!, posts, s);
+      heard.green = !!((words[Word.green]! >>> postAt(posts, s)) & 1);
+      heard.blue = has(status, Status.blue);
+      heard.penalty = floats[o + Car.penalty]!;
+      heard.warnings = warningsOf(status);
+      heard.broken = broken;
+      heard.lastLap = !!(course & Course.lastLap);
+      heard.chequered = !!(course & Course.chequered);
+      heard.pit = pitOf(status);
       heard.wet = wet;
       heard.wear = wear;
       heard.aero = aero;
@@ -513,8 +706,9 @@ export function createHud(
 
       for (let i = 0; i < dots.length; i++) {
         const dot = dots[i]!;
-        dot.style.display = i < count ? "" : "none";
-        if (i >= count) continue;
+        const there = i < count && !has(words[Word.status + i]!, Status.gone);
+        dot.style.display = there ? "" : "none";
+        if (!there) continue;
         plan.place(floats[i * CAR_STRIDE]!, floats[i * CAR_STRIDE + 2]!, at);
         dot.setAttribute("cx", at[0].toFixed(1));
         dot.setAttribute("cy", at[1].toFixed(1));
