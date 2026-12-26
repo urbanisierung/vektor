@@ -250,17 +250,20 @@ fn fs_glass(in: Seen, @builtin(front_facing) front: bool) -> @location(0) vec4f 
       let to_v = vec2f(-dv.x, du.x) / turn;
       let bent = normalize(to_u) * drop.slope.x + normalize(to_v) * drop.slope.y;
       // A drop is a strong lens: it shows the view upside down, the sky at its foot.
-      let at = clamp(screen_uv(in.clip) - bent * vec2f(0.16, 0.22), vec2f(0.01), vec2f(0.99));
+      // On a visor, a hand's breadth from the eye, it is a blur that hides little; as a lens it would show only the dark cockpit.
+      let lens = smoothstep(0.2, 0.35, distance(g.camera, in.world));
+      let at = clamp(screen_uv(in.clip) - bent * vec2f(0.16, 0.22) * mix(0.2, 1.0, lens), vec2f(0.01), vec2f(0.99));
       var through = textureSampleLevel(last_picture, linear_clamp, at, 0.0).rgb;
       let rim = saturate(dot(drop.slope, drop.slope) * 0.6);
-      through *= 1.0 - 0.55 * rim;
+      through *= mix(1.12, 1.0, lens) - mix(0.3, 0.55, lens) * rim;
       let t1 = normalize(along_u) * sign(turn);
       let t2 = normalize(along_v) * sign(turn);
       let skin = normalize(n + (t1 * drop.slope.x + t2 * drop.slope.y) * 0.9);
       let source = sun_disk(reflect(-v, skin));
       through += sun * 0.05 * ggx(skin, v, source.to_light, 0.12, source);
-      color = mix(color, through, drop.cover);
-      alpha = mix(alpha, 1.0, drop.cover);
+      let solid = mix(0.7, 1.0, lens);
+      color = mix(color, through * solid, drop.cover);
+      alpha = mix(alpha, solid, drop.cover);
     }
   }
   return seen_through_air(vec4f(color, alpha), in);
