@@ -469,7 +469,7 @@ function floor({ carbon, matte }: Stuffs, level: Level): void {
     // They end well over the road and rise with the floor.
     for (const x of [-0.5, -0.34, -0.17, 0.17, 0.34, 0.5])
       plate(
-        carbon,
+        matte,
         [
           [1.45, 0.09],
           [1.52, 0.07],

@@ -151,3 +151,12 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - After a change: `NODE_PATH=$(npm root -g) node src/sound/render.mjs` in `apps/formula` writes WAV files and spectrograms to `/mnt/project-files/formula/sound`.
 - Open: the crowd stands at fixed places (`CROWDS` in `hear.ts`), take them from `venue`'s data; who drags and who pulls among the others is guessed from how their speed changes.
 - Never heard by a person, never run on a phone or in Safari.
+
+## Notes: cars
+
+- See a car alone, without the game: `node lab.mjs out.png "cars=0,3&view=rear,left&settle=4&tier=low" 800x450` in `apps/formula` (about a minute); `sheet=N` shows a team's picture in 2 s. Views and parameters: top of `src/cars/lab.ts`.
+- Teams, numbers, helmets, seats and compounds: `src/cars/teams.ts`; the names there are stand-ins for `play`'s. `teams.test.ts` measures that any two teams differ, also for the colour-blind: a new colour must pass it.
+- The picture of the skin runs by metres along the skin from a line on the flank (`datum` in `skin.ts`), not from the top, or letters tear where the airbox begins.
+- **Trap:** the engine's pictures do not show on batches with `near` or `far`. So each car writes its matrices only for its level of detail (`index.ts`). Pictures are at most 4096 triangles a batch (`split`) and have to fit pages of 2048.
+- Numbers, software only: 169,792 triangles in the whole frame at the start, all 20 cars on the grid, own camera (medium tier); a car has about 36,000, 10,000 or 2,500. Emulated iPhone at pixel ratio 2: 163 MB for the whole game, 22 MB of it pictures.
+- Open: tyres do not change with `Car.wear`; dirt on a car was only seen on its picture, not in a race; the levels of detail were never watched while they switch. Never run on a real graphics card.
