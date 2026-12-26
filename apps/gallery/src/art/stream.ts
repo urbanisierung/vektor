@@ -32,10 +32,28 @@ async function bitmap(url: string): Promise<ImageBitmap> {
   return createImageBitmap(await response.blob());
 }
 
+/** Lets `most` at a time in: decoded, the pictures of the whole house take 175 MB. */
+function gate(most: number) {
+  let free = most;
+  const waiting: (() => void)[] = [];
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (free > 0) free--;
+    else await new Promise<void>((go) => waiting.push(go));
+    try {
+      return await work();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free++;
+    }
+  };
+}
+
 export function createStream(engine: Engine) {
   const works: Hung[] = [];
   const { tier } = engine.context.quality;
   const budget = BUDGET[tier];
+  const inTurn = gate(tier === "phone" ? 2 : 6);
   let busy = 0;
   let wait = 0;
 
@@ -84,19 +102,22 @@ export function createStream(engine: Engine) {
       const sheet = SHEETS[id]!;
       const w: Hung = { id, sheet, materials, at, room, small: [], sharp: [], state: "small" };
       works.push(w);
-      const image = await bitmap(`./art/${id}.avif`);
-      const [cols, rows] = sheet.grid;
-      const [tw, th] = [Math.floor(image.width / cols), Math.floor(image.height / rows)];
-      for (let i = 0; i < materials.length; i++) {
-        const [wide, high] = [Math.round(tw * SMALL[tier]), Math.round(th * SMALL[tier])];
-        const canvas = new OffscreenCanvas(wide, high);
-        const [x, y] = [(i % cols) * tw, Math.floor(i / cols) * th];
-        canvas.getContext("2d")!.drawImage(image, x, y, tw, th, 0, 0, wide, high);
-        const picture = engine.createPicture(wide, high);
-        picture.update(canvas);
-        w.small.push(picture);
-      }
-      image.close();
+      await inTurn(async () => {
+        const image = await bitmap(`./art/${id}.avif`);
+        const [cols, rows] = sheet.grid;
+        const [tw, th] = [Math.floor(image.width / cols), Math.floor(image.height / rows)];
+        for (let i = 0; i < materials.length; i++) {
+          const [wide, high] = [Math.round(tw * SMALL[tier]), Math.round(th * SMALL[tier])];
+          const canvas = new OffscreenCanvas(wide, high);
+          const [x, y] = [(i % cols) * tw, Math.floor(i / cols) * th];
+          canvas.getContext("2d")!.drawImage(image, x, y, tw, th, 0, 0, wide, high);
+          const picture = engine.createPicture(wide, high);
+          picture.update(canvas);
+          canvas.width = 0; // gives its memory back at once
+          w.small.push(picture);
+        }
+        image.close();
+      });
       if (w.state === "small") show(w, w.small);
     },
 

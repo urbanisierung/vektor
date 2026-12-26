@@ -37,6 +37,8 @@ const MAX_TRIANGLES = 4096;
 const FORMAT = "rgba8unorm-srgb";
 /** Uploads wait for each other until they hold this many texels: hundreds of small submits hang some phones. */
 const MOST_WAITING = 1 << 22;
+/** On phones, where the textures that wait count against a page's 300 MB. */
+const FEW_WAITING = 1 << 20;
 /** Reflections and bounced light see a glowing picture as an even glow of this strength. */
 const EVEN_GLOW = 0.25;
 
@@ -271,7 +273,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
     }
     used.push(from, scratch, size);
     texels += width * height + scratch.width * scratch.height * 1.4;
-    if (texels > MOST_WAITING) flush();
+    if (texels > (phone ? FEW_WAITING : MOST_WAITING)) flush();
   };
 
   const groupOf = (g: NonNullable<typeof gpu>): GPUBindGroup =>

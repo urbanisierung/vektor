@@ -1,4 +1,5 @@
 import { forgetModules } from "./modules";
+import { sendInParts } from "./steady";
 
 export class WebGpuUnavailable extends Error {}
 
@@ -56,6 +57,9 @@ export async function requestDevice(): Promise<GPUDevice> {
       maxBufferSize: Math.min(BUFFER, adapter.limits.maxBufferSize),
     },
   });
-  if (webkit) forgetModules(device);
+  if (webkit) {
+    forgetModules(device);
+    sendInParts(device.queue);
+  }
   return device;
 }

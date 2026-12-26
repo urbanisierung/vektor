@@ -145,7 +145,78 @@ function inPage({ lacking, limits, apple, dry }) {
     },
   };
   window.__phone = phone;
+
+  // Canvases and bitmaps: in Safari they are memory of the same process as WebGPU's.
+  const canvases = [];
+  const sized = (c) => (c.width * c.height * 4) / 1e6;
+  for (const type of [HTMLCanvasElement, OffscreenCanvas]) {
+    const context = type.prototype.getContext;
+    type.prototype.getContext = function (kind, ...rest) {
+      if (kind === "2d" && !this.counted) {
+        this.counted = true;
+        canvases.push({
+          ref: new WeakRef(this),
+          made: sized(this),
+          read: !!rest[0]?.willReadFrequently,
+        });
+      }
+      return context.call(this, kind, ...rest);
+    };
+  }
+  const bitmaps = [];
+  const bitmap = window.createImageBitmap;
+  window.createImageBitmap = async (...args) => {
+    const made = await bitmap(...args);
+    bitmaps.push({ made: sized(made), ref: new WeakRef(made) });
+    return made;
+  };
+  const sum = (list, of) => Math.round(list.reduce((a, c) => a + of(c), 0));
+  phone.pictures = () => ({
+    canvases: canvases.length,
+    canvasesMade: sum(canvases, (c) => c.made),
+    canvasesHeld: sum(canvases, (c) => (c.ref.deref() ? sized(c.ref.deref()) : 0)),
+    largestHeld: canvases
+      .map((c) =>
+        c.ref.deref() ? `${c.ref.deref().width}x${c.ref.deref().height}${c.read ? "r" : ""}` : "",
+      )
+      .filter(Boolean)
+      .toSorted(
+        (a, b) =>
+          b.split("x")[0] * parseInt(b.split("x")[1]) - a.split("x")[0] * parseInt(a.split("x")[1]),
+      )
+      .slice(0, 12)
+      .join(" "),
+    bitmaps: bitmaps.length,
+    bitmapsMade: sum(bitmaps, (b) => b.made),
+    bitmapsHeld: sum(bitmaps, (b) => (b.ref.deref() ? sized(b.ref.deref()) : 0)),
+    written: Math.round(phone.written / 1e6),
+    mostBetweenSubmits: Math.round(phone.most / 1e6),
+    atOnce: phone.big
+      .toSorted((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([l, n]) => `${l} ${Math.round(n / 1e5) / 10}`),
+  });
+  phone.written = 0;
+  phone.since = 0;
+  phone.most = 0;
+  phone.big = [];
   if (!window.GPUAdapter) return;
+  const wrote = (label, n) => {
+    phone.written += n;
+    phone.since += n;
+    phone.most = Math.max(phone.most, phone.since);
+    if (n > 5e5) phone.big.push([label, n]);
+  };
+  const { writeBuffer, writeTexture } = GPUQueue.prototype;
+  GPUQueue.prototype.writeBuffer = function (to, at, data, from = 0, size = undefined) {
+    const unit = data.BYTES_PER_ELEMENT ?? 1;
+    wrote(to.label, size === undefined ? data.byteLength - from * unit : size * unit);
+    return writeBuffer.call(this, to, at, data, from, size);
+  };
+  GPUQueue.prototype.writeTexture = function (to, data, ...rest) {
+    wrote(to.texture.label, data.byteLength);
+    return writeTexture.call(this, to, data, ...rest);
+  };
 
   const real = (name) => Object.getOwnPropertyDescriptor(GPUAdapter.prototype, name).get;
   const features = real("features");
@@ -189,6 +260,7 @@ function inPage({ lacking, limits, apple, dry }) {
   const { submit } = GPUQueue.prototype;
   GPUQueue.prototype.submit = function (buffers) {
     phone.submits++;
+    phone.since = 0;
     if (!dry) submit.call(this, buffers);
   };
 
@@ -386,6 +458,7 @@ async function main([out = "phone.png", query = "", name = "iphone-18-pro", upri
           pipelines: p.pipelines,
           latePipelines: p.late,
           wasmMB: mb(p.wasm),
+          pictures: p.pictures(),
           jsHeapMB: mb(p.jsHeap),
           top: p
             .byLabel()

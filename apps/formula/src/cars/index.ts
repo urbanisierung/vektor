@@ -249,19 +249,16 @@ export function createCars(stage: Stage): Part {
     lean ? (pot === POTS ? [1016, 504] : [504, 248]) : pot === POTS ? [2032, 1016] : [1016, 504];
   const mineNow = { team: view.team, number: view.number, helmet: view.helmet };
   const looks = [...TEAMS, dressed(view.team, view.number, view.helmet)];
-  const clean = looks.map((team, i) => {
+  /** A team's clean picture, for a moment only: canvases count against what a phone gives a page's graphics. */
+  const painted = (i: number, use: (canvas: OffscreenCanvas) => void): void => {
     const canvas = new OffscreenCanvas(...size(i));
-    paintTeam(
-      canvas.getContext("2d", { willReadFrequently: false })!,
-      canvas.width,
-      canvas.height,
-      team,
-    );
-    return canvas;
-  });
-  const pictures = clean.map((canvas) => {
-    const picture = engine.createPicture(canvas.width, canvas.height);
-    picture.update(canvas);
+    paintTeam(canvas.getContext("2d")!, canvas.width, canvas.height, looks[i]!);
+    use(canvas);
+    canvas.width = 0; // gives its memory back at once
+  };
+  const pictures = looks.map((_, i) => {
+    const picture = engine.createPicture(...size(i));
+    painted(i, (canvas) => picture.update(canvas));
     return picture;
   });
   const paints = [...TEAMS, ...[0.17, 0.39].map((rough) => ({ ...looks[POTS]!, rough }))].map(
@@ -518,13 +515,12 @@ export function createCars(stage: Stage): Part {
       dirt = new OffscreenCanvas(1024, 512);
       paintDirt(dirt.getContext("2d")!, 1024, 512);
     }
-    const from = clean[team]!;
-    const canvas = new OffscreenCanvas(from.width, from.height);
-    const ink = canvas.getContext("2d")!;
-    ink.drawImage(from, 0, 0);
-    ink.globalAlpha = Math.min(1, dirty[team]!);
-    ink.drawImage(dirt, 0, 0, from.width, from.height);
-    pictures[team]!.update(canvas);
+    painted(team, (canvas) => {
+      const ink = canvas.getContext("2d")!;
+      ink.globalAlpha = Math.min(1, dirty[team]!);
+      ink.drawImage(dirt!, 0, 0, canvas.width, canvas.height);
+      pictures[team]!.update(canvas);
+    });
     shown[team] = dirty[team]!;
   };
 
@@ -533,13 +529,7 @@ export function createCars(stage: Stage): Part {
     mineNow.team = view.team;
     mineNow.number = view.number;
     mineNow.helmet = view.helmet;
-    const canvas = clean[POTS]!;
-    paintTeam(
-      canvas.getContext("2d")!,
-      canvas.width,
-      canvas.height,
-      dressed(view.team, view.number, view.helmet),
-    );
+    looks[POTS] = dressed(view.team, view.number, view.helmet);
     soil(POTS);
   };
 
