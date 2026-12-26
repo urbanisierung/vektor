@@ -16,7 +16,7 @@ interface Kind {
 }
 const CONIFER = [32, 90, 210];
 
-const group = (name: "spruces" | "mixed" | "beeches") => (): (readonly Level[])[] => [
+const inGroup = (name: "spruces" | "mixed" | "beeches") => (): (readonly Level[])[] => [
   [growGroup(name)],
 ];
 
@@ -63,9 +63,9 @@ const KINDS = (lean: boolean): Record<TreeName, Kind> => {
       size: 2.1,
       leaves: "bush",
     },
-    spruces: { shapes: group("spruces"), ends: [1], picture: true, size: 1, leaves: "needles" },
-    mixed: { shapes: group("mixed"), ends: [1], picture: true, size: 1, leaves: "needles" },
-    beeches: { shapes: group("beeches"), ends: [1], picture: true, size: 1, leaves: "leaves" },
+    spruces: { shapes: inGroup("spruces"), ends: [1], picture: true, size: 1, leaves: "needles" },
+    mixed: { shapes: inGroup("mixed"), ends: [1], picture: true, size: 1, leaves: "needles" },
+    beeches: { shapes: inGroup("beeches"), ends: [1], picture: true, size: 1, leaves: "leaves" },
   };
 };
 
