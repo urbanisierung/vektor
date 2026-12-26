@@ -15,6 +15,8 @@ import {
   has,
   Own,
   OWN_AT,
+  Pit,
+  pitOf,
   Status,
   surfaceOf,
   Surface,
@@ -54,6 +56,7 @@ import {
 } from "./matrix";
 import { split } from "./mesh";
 import { LAMP } from "./places";
+import { liftAt, noseOnCar, servedBy, wheelOnCar, workTime } from "./service";
 import { GROUND } from "./skin";
 import { createGhost } from "./ghost";
 import { COMPOUNDS, dressed, SEATS, TEAMS } from "./teams";
@@ -94,6 +97,8 @@ const GLOW: readonly Rgb[] = [
 /** Share of the front wing that is left, below which its first and its second half are gone. */
 const BREAKS = [0.8, 0.4] as const;
 const SHARDS = 18;
+/** Share of the front wing below which the crew changes the nose, as pit.rs does. */
+const NOSE_HURT = 0.97;
 /**
  * Places in every list: for each team two, first all first cars, then for the player's own car, which has a picture of its own, one of
  * lacquer and one that is matte.
@@ -562,6 +567,7 @@ export function createCars(stage: Stage): Part {
     put(places.data, i, f);
   };
 
+  const served = servedBy(sim);
   return {
     async settle() {
       look?.next();
@@ -597,6 +603,13 @@ export function createCars(stage: Stage): Part {
         if (has(status, Status.gone)) continue;
         const steer = floats[o + Car.steer]!;
         fromCar(car_, floats, o + Car.pos, o + Car.rot);
+        // At its box the jacks raise it, and the crew takes wheels and nose (service.ts).
+        const standing = pitOf(status) === Pit.standing;
+        const work = standing ? workTime(floats[o + Car.stood]!, floats[o + Car.penalty]!) : 0;
+        if (standing) jack(car_, liftAt(work, true), liftAt(work, false));
+        const bare = standing && served[car] === 1;
+        const wheelsOff = bare && !wheelOnCar(work);
+        const newNose = bare && floats[o + Car.aero]! < NOSE_HURT;
         // A little farther to go down a level than to come up.
         const away = Math.hypot(car_[9]! - eye[0]!, car_[10]! - eye[1]!, car_[11]! - eye[2]!);
         const was = seen[car]!;
@@ -624,7 +637,7 @@ export function createCars(stage: Stage): Part {
         const open = floats[o + Car.wings]!;
         for (const side of [-1, 1]) {
           const i = side < 0 ? slot : right;
-          if (!wreck.whole(car, floats[o + Car.aero]!, side)) continue;
+          if (newNose || !wreck.whole(car, floats[o + Car.aero]!, side)) continue;
           set("front", i, car_);
           m.set(car_);
           move(m, 0, FLAP.front[0], FLAP.front[1]);
@@ -632,6 +645,15 @@ export function createCars(stage: Stage): Part {
           set("flaps", i, m);
         }
         wreck.update(car, floats[o + Car.aero]!, car_, floats, o + Car.vel, dt);
+        // After the debris, which has the same places: the nose that has just been put on.
+        if (newNose && noseOnCar(work))
+          for (let k = 0; k < 2; k++) {
+            const i = k ? right : slot;
+            set("front", i, car_);
+            m.set(car_);
+            move(m, 0, FLAP.front[0], FLAP.front[1]);
+            set("flaps", i, m);
+          }
         m.set(car_);
         move(m, 0, FLAP.rear[0], FLAP.rear[1]);
         turnX(m, -OPEN.rear * open);
@@ -663,13 +685,15 @@ export function createCars(stage: Stage): Part {
           if (side < 0) turnY(m, Math.PI);
           turnX(m, -side * turned[wheel]!);
           if (!front) stretch(m, WIDER, 1, 1);
-          set("wheels", i, m);
-          set(TREADS[tread]!, i, m);
-          const fast = Math.abs(spin) > FAST ? 1 : 0;
-          set("covers", i + fast * SLOTS * 4, m);
-          set(MARKS[compound]!, i + fast * SLOTS * 4, m);
-          const glow = Math.floor((floats[o + Car.discs + (front ? 0 : 1)]! - 480) / 120);
-          if (glow >= 0) set(GLOWS[Math.min(GLOW.length - 1, glow)]!, i, m);
+          if (!wheelsOff) {
+            set("wheels", i, m);
+            set(TREADS[tread]!, i, m);
+            const fast = Math.abs(spin) > FAST ? 1 : 0;
+            set("covers", i + fast * SLOTS * 4, m);
+            set(MARKS[compound]!, i + fast * SLOTS * 4, m);
+            const glow = Math.floor((floats[o + Car.discs + (front ? 0 : 1)]! - 480) / 120);
+            if (glow >= 0) set(GLOWS[Math.min(GLOW.length - 1, glow)]!, i, m);
+          }
           const hinge = front ? HINGE.front : HINGE.rear;
           m.set(car_);
           move(m, side * hinge[0], hinge[1], hinge[2]);
@@ -732,6 +756,14 @@ export function createCars(stage: Stage): Part {
       soil(worst);
     },
   };
+}
+
+/** Raises the ends of a car, front and rear, metres. */
+function jack(m: Frame, front: number, rear: number): void {
+  const [z0, z1] = [WHEELS[0]![2], WHEELS[2]![2]];
+  const slope = (rear - front) / (z1 - z0);
+  move(m, 0, front - slope * z0, 0);
+  turnX(m, -Math.atan(slope));
 }
 
 /** `back`: that far behind the lit ones, which then hide it. */
