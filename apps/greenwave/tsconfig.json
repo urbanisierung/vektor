@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "@webgpu/types", "vite-plus/client"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "tool"]
+}

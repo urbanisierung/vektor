@@ -31,6 +31,7 @@
     "@vektor/crashloop": "workspace:*",
     "@vektor/football": "workspace:*",
     "@vektor/formula": "workspace:*",
+    "@vektor/greenwave": "workspace:*",
     "@vektor/happypath": "workspace:*",
     "@vektor/heist": "workspace:*",
     "@vektor/gallery": "workspace:*",

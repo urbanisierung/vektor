@@ -1,6 +1,6 @@
 # Vektor
 
-A small WebGPU engine and ten games and a museum made for it:
+A small WebGPU engine and eleven games and a museum made for it:
 
 - **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
 - **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
@@ -15,6 +15,8 @@ A small WebGPU engine and ten games and a museum made for it:
 - **Floodlight**: football, eleven against eleven, with sixteen invented clubs from European cities: friendlies, a cup, a league, penalties, training.
   For one player, or two at one screen.
 - **Wayleave**: a city builder. Draw roads, paint zones, watch who moves in; ten scenarios with a story and free play on fifteen lands.
+- **Green Wave**: a street race through New York at night against five rivals. Traffic lights run in waves: green charges the boost, at red the cross traffic comes.
+  A finished drive goes to a friend as a link, no server needed.
 - **Happy Path**: a puzzle game made for the phone. You are the token in a BPMN diagram, and redraw the process while you stand in it. Every level is a BPMN file.
 - **After Hours**: a museum after closing time, eight rooms with real paintings, gold screens and scanned sculptures from Smithsonian
   Open Access (CC0). Walk, look closely, step into one of the frames.
@@ -30,6 +32,8 @@ A small WebGPU engine and ten games and a museum made for it:
 - `crates/{hudson,hudson-wasm}`, `packages/{hudson-wasm,newyork}`, `apps/hudson`: flight, the city as data and screen of Hudson, no server
 - `crates/{football,football-wasm}`, `packages/{football-wasm,people}`, `apps/football`: rules, people and screen of Floodlight, no server
 - `crates/{wayleave,wayleave-wasm}`, `packages/wayleave-wasm`, `apps/wayleave`: economy and screen of Wayleave, no server
+- `crates/{greenwave,greenwave-wasm}`, `packages/greenwave-wasm`, `apps/greenwave`: rules and screen of Green Wave, no server; car, road and
+  drivers come from `crates/racing` and `packages/racing`, the city from `packages/newyork` and `apps/hudson`
 - `apps/happypath`: Happy Path; rules, solver and cases need no engine, the picture is drawn on a flat canvas
 - `apps/gallery`: After Hours; `scripts/assets` there prepares the works
 - `crates/{solid,netplay}`, `packages/shell`: what the games share: collision, netcode, page frame
@@ -37,7 +41,7 @@ A small WebGPU engine and ten games and a museum made for it:
   kubectl as WebAssembly (the build needs Go), `packages/incidents` has its ten incidents with all texts
 - `packages/arena`: the same incidents as a benchmark for AI agents, over MCP; [how to play](packages/arena/README.md)
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/longshadow/play/`, `/crashloop/play/`,
-  `/formula/play/`, `/hudson/play/`, `/gallery/play/`, `/football/play/`, `/wayleave/play/`, `/happypath/play/`
+  `/formula/play/`, `/hudson/play/`, `/gallery/play/`, `/football/play/`, `/wayleave/play/`, `/greenwave/play/`, `/happypath/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
@@ -45,7 +49,7 @@ A small WebGPU engine and ten games and a museum made for it:
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm, the client and the landing page
-pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/happypath
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/greenwave, @vektor/happypath
 cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests

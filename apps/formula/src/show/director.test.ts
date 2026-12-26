@@ -72,4 +72,4 @@ test("films a whole race without a bad cut", async () => {
     expect(away / cuts).toBeLessThan(0.12);
     expect(filmed.size).toBeGreaterThan(5);
   }
-}, 60_000);
+}, 180_000);

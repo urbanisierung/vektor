@@ -117,6 +117,12 @@ test("Wayleave is played alone, from its own folder", () => {
   expect(soloOnly("wayleave")).toBe(true);
 });
 
+test("Green Wave is driven alone, from its own folder", () => {
+  expect(pageUrl("/", "greenwave")).toBe("/greenwave/");
+  expect(gameUrl("/", "solo", "", "", "greenwave")).toBe("/greenwave/play/index.html?offline=");
+  expect(soloOnly("greenwave")).toBe(true);
+});
+
 test("Happy Path needs no graphics card, the others do", () => {
   expect(gameUrl("/", "solo", "", "", "happypath")).toBe("/happypath/play/index.html?offline=");
   expect(soloOnly("happypath")).toBe(true);

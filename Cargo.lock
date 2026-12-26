@@ -482,6 +482,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "greenwave"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "netplay",
+ "racing",
+]
+
+[[package]]
+name = "greenwave-wasm"
+version = "0.0.0"
+dependencies = [
+ "greenwave",
+ "netplay",
+]
+
+[[package]]
 name = "heist"
 version = "0.0.0"
 dependencies = [
