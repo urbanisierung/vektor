@@ -13,6 +13,7 @@ on:
       - crates/netplay/**
       - packages/longshadow-wasm/**
       - packages/engine/**
+      - packages/plants/**
       - packages/people/**
       - packages/shell/**
       - Cargo.lock

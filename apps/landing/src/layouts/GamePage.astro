@@ -23,6 +23,8 @@ interface Props {
   hero: { src: ImageMetadata; alt: string };
   /** The name, split where the accent colour starts. */
   name: [string, string];
+  /** The name is one word. */
+  joined?: boolean;
   lead: string;
   /** Tables of action, keys and gamepad. A heading only where there is more than one. */
   controls: { title?: string; rows: [string, string[], string][] }[];
@@ -35,7 +37,7 @@ interface Props {
   level: number;
 }
 
-const { game, title, description, color, theme, hero, name, lead, level } = Astro.props;
+const { game, title, description, color, theme, hero, name, joined, lead, level } = Astro.props;
 const { controls, other = "Gamepad", controlsNote, questionsTitle, questions } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const server = import.meta.env.PUBLIC_GAME_SERVER ?? "";
@@ -53,7 +55,7 @@ const server = import.meta.env.PUBLIC_GAME_SERVER ?? "";
         class="hero-still"
       />
       <div class="hero-text">
-        <h1>{name[0]} <b>{name[1]}</b></h1>
+        <h1>{name[0]}{joined ? "" : " "}<b>{name[1]}</b></h1>
         <p class="lead">{lead}</p>
         <Play client:load base={base} server={server} game={game} />
       </div>
