@@ -713,6 +713,14 @@ importers:
 
   crates/formula-wasm: {}
 
+  crates/greenwave:
+    dependencies:
+      '@vektor/racing-crate':
+        specifier: workspace:*
+        version: link:../racing
+
+  crates/greenwave-wasm: {}
+
   crates/heist:
     dependencies:
       '@vektor/netplay':
@@ -871,6 +879,31 @@ importers:
       '@vektor/formula-wasm-crate':
         specifier: workspace:*
         version: link:../../crates/formula-wasm
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/greenwave-wasm:
+    dependencies:
+      '@vektor/greenwave-crate':
+        specifier: workspace:*
+        version: link:../../crates/greenwave
+      '@vektor/greenwave-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/greenwave-wasm
       '@vektor/shell':
         specifier: workspace:*
         version: link:../shell

@@ -123,7 +123,8 @@ impl Host for World {
             };
             words[word::LIGHTS + k] = wave::light(j, new.race) as u32;
             for lane in 0..wave::LANES {
-                let o = &mut floats[own::VEHICLES + (k * wave::LANES + lane) * VEHICLE..][..VEHICLE];
+                let o =
+                    &mut floats[own::VEHICLES + (k * wave::LANES + lane) * VEHICLE..][..VEHICLE];
                 o[5] = 0.0;
                 if let Some(v) = wave::traffic(course, first + k, lane, new.race) {
                     let back = if new.race == old.race {

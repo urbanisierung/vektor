@@ -1,15 +1,16 @@
 //! The green wave: lights and cross traffic, both from the tick alone.
 
-use crate::course::{Course, Junction, START};
+use crate::course::{Course, Junction};
 use netplay::glam::{Vec2, Vec3};
 use netplay::{DT, TICK_HZ};
 use racing::contact::Block;
 
-/// m/s: how fast the green travels along the course.
-pub const PACE: f32 = 45.0;
+/// How much slower than the ideal line the green travels: a clean drive without boost keeps up with it, a
+/// boost runs ahead of it and into the red.
+pub const PACE: f32 = 1.17;
 /// Ticks of a whole cycle, and of it green and amber; the rest is red.
 pub const CYCLE: u32 = 24 * TICK_HZ;
-pub const GREEN: u32 = 10 * TICK_HZ;
+pub const GREEN: u32 = 8 * TICK_HZ;
 pub const AMBER: u32 = 2 * TICK_HZ;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,15 +21,13 @@ pub enum Light {
     Green = 2,
 }
 
-/// Ticks into the cycle of the light at `s`, `tick` ticks after the start. 0: it has just turned green.
-fn clock(s: f32, tick: u32) -> u32 {
-    let late = ((s - START).max(0.0) / PACE / DT) as u32;
-    // The first wave starts with the cars.
-    (tick + CYCLE - late % CYCLE) % CYCLE
+/// Ticks into the cycle of this light, `tick` ticks after the start. 0: it has just turned green.
+fn clock(junction: &Junction, tick: u32) -> u32 {
+    (tick + CYCLE - junction.late % CYCLE) % CYCLE
 }
 
 pub fn light(junction: &Junction, tick: u32) -> Light {
-    match clock(junction.s, tick) {
+    match clock(junction, tick) {
         t if t < GREEN => Light::Green,
         t if t < GREEN + AMBER => Light::Amber,
         _ => Light::Red,
@@ -70,7 +69,7 @@ pub fn traffic(course: &Course, i: usize, lane: usize, tick: u32) -> Option<Vehi
     if !j.through {
         return None;
     }
-    let now = clock(j.s, tick);
+    let now = clock(j, tick);
     // The round tells one red from the next.
     let round = tick.saturating_sub(now) / CYCLE;
     let luck = dice(i, lane, round);
@@ -106,15 +105,22 @@ mod tests {
     #[test]
     fn at_the_pace_of_the_wave_every_light_is_green() {
         let course = Course::new_york();
-        // Behind the front of the green by 2 to 8 s.
-        for behind in [2.0, 5.0, 8.0] {
+        // Behind the front of the green by up to 7 s.
+        for behind in [0, 3 * TICK_HZ, 7 * TICK_HZ] {
             for j in &course.junctions {
-                let tick = (((j.s - START).max(0.0) / PACE + behind) / DT) as u32;
-                assert_eq!(light(j, tick), Light::Green, "{} m, {behind} s", j.s);
+                assert_eq!(light(j, j.late + behind), Light::Green, "{} m", j.s);
             }
         }
+        // It travels: from one end of the course to the other in about three and a half minutes, never back.
+        assert!(course.junctions.windows(2).all(|j| j[0].late < j[1].late));
+        let last = course.junctions[course.junctions.len() - 1].late / TICK_HZ;
+        assert!((170..230).contains(&last), "{last} s");
         // Standing in front of one of them, one sees everything.
-        let seen = |l| (0..CYCLE).filter(|t| light(&course.junctions[9], *t) == l).count() as u32;
+        let seen = |l| {
+            (0..CYCLE)
+                .filter(|t| light(&course.junctions[9], *t) == l)
+                .count() as u32
+        };
         assert_eq!(seen(Light::Green), GREEN);
         assert_eq!(seen(Light::Amber), AMBER);
     }

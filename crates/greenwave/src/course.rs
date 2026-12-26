@@ -1,6 +1,8 @@
 //! The course: the road of `crates/racing`, and the junctions with their lights. Made by apps/greenwave/tool/course.ts.
 
+use crate::wave::PACE;
 use crate::{SEATS_OF_A_RACE, STREET};
+use netplay::DT;
 use netplay::glam::{Vec2, Vec3};
 use racing::Ribbon;
 use racing::line::Line;
@@ -12,6 +14,8 @@ pub struct Junction {
     pub pos: Vec3,
     /// Along the crossing street, level.
     pub across: Vec2,
+    /// Ticks after the start at which the first green reaches it.
+    pub late: u32,
     /// It goes on on both sides, so there is cross traffic.
     pub through: bool,
 }
@@ -41,7 +45,7 @@ impl Course {
         let road = Ribbon::read(road)?;
         let (count, rest) = rest.split_at_checked(4)?;
         let count = u32::from_le_bytes(count.try_into().ok()?) as usize;
-        let junctions: Vec<Junction> = rest
+        let mut junctions: Vec<Junction> = rest
             .as_chunks::<24>()
             .0
             .iter()
@@ -54,6 +58,7 @@ impl Course {
                     s: v[0],
                     pos: Vec3::new(v[1], v[2], v[3]),
                     across: Vec2::new(libm::sinf(v[4]), libm::cosf(v[4])),
+                    late: 0,
                     through: v[5] > 0.5,
                 }
             })
@@ -62,6 +67,13 @@ impl Course {
             return None;
         }
         let line = Line::new(&road, &STREET, STREET.half.x + 0.25);
+        let clock = |s: f32| {
+            let (seg, t) = road.seek(s);
+            line.time[seg] + (line.time[seg + 1] - line.time[seg]) * t
+        };
+        for j in &mut junctions {
+            j.late = ((clock(j.s) - clock(START)).max(0.0) * PACE / DT) as u32;
+        }
         Some(Self {
             finish: road.length() - RUN_OUT,
             road,
@@ -88,7 +100,8 @@ mod tests {
         assert!((9_000.0..11_000.0).contains(&course.road.length()));
         assert!(course.junctions.len() > 40);
         assert!(course.junctions.windows(2).all(|j| j[1].s - j[0].s >= 60.0));
-        let time = course.line.lap_time();
+        // The last entry of `time` is the way back to the start.
+        let time = course.line.time[course.road.nodes.len() - 1];
         assert!((130.0..230.0).contains(&time), "{time}");
         for (i, node) in course.road.nodes.iter().enumerate() {
             for e in [node.left, node.right] {

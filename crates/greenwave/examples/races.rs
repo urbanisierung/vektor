@@ -19,7 +19,7 @@ fn main() {
         "{:.0} m, {} junctions, ideal {:.0} s",
         course.road.length(),
         course.junctions.len(),
-        course.line.lap_time()
+        course.line.time[course.road.nodes.len() - 1]
     );
     for seed in 0..races {
         let mut w = World::new(seed, 0);
@@ -45,7 +45,9 @@ fn main() {
             }
         }
         let us = clock.elapsed().as_secs_f64() * 1e6 / f64::from(tick);
-        println!("race {seed}: {us:.0} us a tick, {hits} touches, {hard} hard, {resets} put back, {passes} passes");
+        println!(
+            "race {seed}: {us:.0} us a tick, {hits} touches, {hard} hard, {resets} put back, {passes} passes"
+        );
         for i in w.order {
             let r = &w.racers[usize::from(i)];
             println!(

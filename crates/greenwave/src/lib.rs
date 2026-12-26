@@ -238,7 +238,7 @@ impl World {
                     let then = self.race + (soon / DT) as u32;
                     let here = wave::traffic(course, usize::from(me.next), lane, then);
                     let Some(v) = here else { continue };
-                    let spot = road.locate(v.block.pos, usize::from(me.car.seg));
+                    let spot = road.locate(v.block.pos, me.car.seg);
                     if spot.d.abs() < 12.0 {
                         rivals[CARS + lane] = Rival {
                             ahead: j.s - me.car.s,
@@ -336,7 +336,7 @@ impl World {
             let below = course.road.at(car.s, car.d).0.y - 3.0;
             let bad = car.up().y < 0.3
                 || car.pos.y < below
-                || racer.progress.wrong > PATIENCE
+                || racer.progress.wrong > 0
                 || i > 0 && car.vel.length() < 1.0;
             racer.lost = if bad { racer.lost + 1 } else { 0 };
             if racer.lost > PATIENCE {
