@@ -22,6 +22,15 @@ export interface Stage {
   /** Of the circuit: its folder under public/. */
   readonly track: string;
   readonly view: View;
+  /** The land as it is drawn. Written by land/ after `prepare` of venue/ground.ts, before the parts behind it are made. */
+  ground: Ground | null;
+}
+
+/** A square grid of heights around the origin, rows along x, then z, metres. */
+export interface Ground {
+  readonly side: number;
+  readonly spacing: number;
+  readonly heights: Float32Array<ArrayBuffer>;
 }
 
 /** Which camera is on. `camera` and `back` are written by feel/ (its keys), the rest by play/, which may set all; read by all. */
