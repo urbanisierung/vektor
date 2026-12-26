@@ -2,11 +2,13 @@ import type { Engine } from "@vektor/engine";
 import { openDesk, openRoad, Prop, USUAL_HELP } from "@vektor/formula-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createCars } from "./cars";
+import { CAMERAS, createFeel } from "./feel";
 import { createLand } from "./land";
 import type { Part, Stage } from "./part";
 import { createPlay } from "./play";
 import { createRoad } from "./road";
 import { createSky } from "./sky";
+import { createSound } from "./sound";
 import { loadSurfaces } from "./surfaces";
 
 /** Folders under public/, in the order of `FACTS` in crates/formula/src/track.rs. */
@@ -51,25 +53,29 @@ export async function create(
     desk: openDesk(sim),
     track: TRACKS[track] ?? TRACKS[0],
     view: {
-      camera: params.get("camera") === "cockpit" ? "cockpit" : "chase",
+      camera: CAMERAS.find((it) => it === params.get("camera")) ?? "chase",
       car: 0,
       back: false,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
     },
+    ground: null,
   };
   await loadSurfaces(engine, Number(params.get("texels")));
-  const play = createPlay(all);
-  // The camera first: others ask where it stands.
+  const feel = createFeel(all);
+  // Play says which car, feel puts the camera there; others ask where it stands.
   const parts: Part[] = [
-    play,
+    createPlay(all),
+    feel,
     createSky(all),
     createRoad(all),
     await createLand(all),
     createCars(all),
+    // Last: it hears from where the camera stands.
+    createSound(all),
   ];
   if (!still) session.paused = false;
   return {
-    controls: play.controls,
+    controls: feel.controls,
     async settle() {
       await Promise.all(parts.map((part) => part.settle?.()));
     },

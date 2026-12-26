@@ -143,3 +143,11 @@ Second wave, after a merge of all: `show` (television cameras, start, finish and
 
 Tests green, `vp lint`, `tsc`, `vp fmt` in your packages, stills looked at (own camera, cockpit, three places on the lap, in the wet), emulated phone looked at (`node ../../packages/shell/phone.mjs out.png "shot=own"`), numbers of
 draws, triangles and memory in the report, notes for those after you at the end of this file or in project memory. Never measured on a real graphics card: say so.
+
+## Notes: sound
+
+- Shared voices: `@vektor/racing/sound` (`engineLoops`, `engineVoice`, `tyreVoice`; a car's data is `EngineSheet`, `TyreSheet`). The game's mix: `apps/formula/src/sound`.
+- For `play`: `music("menu" | "podium" | "off")`, `setVolumes({ master, cars, world, music })`. For whoever adds pit stops: `pitGun()`.
+- After a change: `NODE_PATH=$(npm root -g) node src/sound/render.mjs` in `apps/formula` writes WAV files and spectrograms to `/mnt/project-files/formula/sound`.
+- Open: the crowd stands at fixed places (`CROWDS` in `hear.ts`), take them from `venue`'s data; who drags and who pulls among the others is guessed from how their speed changes.
+- Never heard by a person, never run on a phone or in Safari.

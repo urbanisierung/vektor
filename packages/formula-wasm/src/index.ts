@@ -12,7 +12,7 @@ export const CELLS = 64;
 export const WATER_AT = OWN_AT + 31;
 export const LINE_WATER_AT = WATER_AT + CELLS;
 /** `Host` in draw.rs. */
-export const LAYOUT: Layout = { abi: 801, floats: WATER_AT + 2 * CELLS, words: 74 };
+export const LAYOUT: Layout = { abi: 802, floats: WATER_AT + 2 * CELLS, words: 74 };
 
 /** Of one car, at `car * CAR_STRIDE`: `at` in draw.rs. Metres, seconds, radians; shares are 0..1. Wheels: front left, front right, rear left, rear right. */
 export const Car = {

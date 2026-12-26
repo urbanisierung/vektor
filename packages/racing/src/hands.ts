@@ -25,12 +25,15 @@ export function createHands(): Hands {
         this.pedal = pedal;
         return;
       }
-      const fast = Math.min(1, speed / 70);
       const back = steer === 0 || Math.sign(steer) !== Math.sign(this.steer);
-      const rate = back ? 7 - 2 * fast : 3.6 - 1.7 * fast;
+      // Measured with `drive` of apps/formula: a faster wheel makes people weave, and costs them seconds a lap.
+      const rate = back ? 7 : 3 / (1 + speed / 40);
       this.steer = towards(this.steer, steer, rate * dt);
-      const lifts = Math.abs(pedal) < Math.abs(this.pedal) || pedal * this.pedal < 0;
-      this.pedal = towards(this.pedal, pedal, (lifts ? 14 : 7) * dt);
+      // Tyres cannot brake and turn with all they have: a foot that knows only all or nothing would spin the car.
+      const share = pedal < 0 ? 0.75 : 0.45;
+      const want = pedal * (1 - share * this.steer * this.steer * Math.min(1, speed / 12));
+      const lifts = Math.abs(want) < Math.abs(this.pedal) || want * this.pedal < 0;
+      this.pedal = towards(this.pedal, want, (lifts ? 14 : 7) * dt);
     },
   };
 }
