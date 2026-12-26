@@ -113,4 +113,30 @@ describe("flight", () => {
     run(4);
     expect(sim.floats[0]).toBeGreaterThan(8);
   });
+
+  it("never circles a lamp for ever, from wherever one comes and however warm the air is", () => {
+    const slow: string[] = [];
+    const aim = { x: 0, y: 12, z: 0 };
+    for (const lit of [0, 1])
+      for (let k = 0; k < 24; k++) {
+        const far = [10, 13, 18, 40][k % 4]!;
+        const high = [14, 35, 50][k % 3]!;
+        sim = createFlight(() => 5);
+        for (let i = 0; i < 6; i++)
+          sim.lifts.set([Math.cos(i) * 14, 9, Math.sin(i) * 14, lit], i * 4);
+        sim.liftCount = lit * 6;
+        sim.place(0, high, far, (k * Math.PI) / 12);
+        sim.aim = aim;
+        let t = 0;
+        for (; t < 40; t += 0.1) {
+          const [x, y, z] = [sim.floats[0]!, sim.floats[1]!, sim.floats[2]!];
+          if (Math.hypot(x, z) < 9 && y > 4.5 && y < 25) break;
+          const off = Math.atan2(x, z) - at("yaw");
+          const turn = -2 * Math.atan2(Math.sin(off), Math.cos(off));
+          run(0.1, Math.max(-1, Math.min(1, turn)), 0, y < aim.y ? Button.flap : 0);
+        }
+        if (t > 16) slow.push(`${k} ${lit}: ${t.toFixed(0)} s`);
+      }
+    expect(slow).toEqual([]);
+  });
 });

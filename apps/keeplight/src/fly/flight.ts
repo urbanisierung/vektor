@@ -2,6 +2,7 @@
  * How the paper bird flies: a `Sim` for the shell, 60 steps a second, without allocation. A game, not an aeroplane: it
  * cannot crash or fall, whoever does nothing glides.
  */
+import { smooth } from "../world/noise";
 import {
   type Controls,
   CUE_STRIDE,
@@ -154,6 +155,14 @@ export function createFlight(height: (x: number, z: number) => number): FlightSi
         if (Math.abs(off) < 0.5) want = clamp(slope, -0.4, 0.12);
       }
     }
+    // Close to where it is meant to go: slower, tighter and lower, or it would circle there for ever.
+    let close = 0;
+    if (sim.aim && target.left <= 0 && !(input.buttons & Button.dive) && climb < 0.3) {
+      const [dx, dz] = [sim.aim.x - x, sim.aim.z - z];
+      close = 1 - smooth(24, 44, Math.hypot(dx, dz));
+      const over = y - sim.aim.y;
+      if (close > 0 && !flap && over > 6 && climb > -0.08) want = Math.min(want, -0.55 * close);
+    }
     // The edge of the sea: the wind turns it round.
     const out = Math.hypot(x, z);
     if (out > EDGE) {
@@ -164,7 +173,8 @@ export function createFlight(height: (x: number, z: number) => number): FlightSi
     const speed = now[Fly.speed]!;
     now[Fly.bank]! += (turn * 0.95 - now[Fly.bank]!) * 4.5 * DT;
     // Radians to the left; slower when fast, as with everything that has weight.
-    now[Fly.yaw]! -= (now[Fly.bank]! / 0.95) * TURN * clamp(17 / speed, 0.75, 1.3) * DT;
+    now[Fly.yaw]! -=
+      (now[Fly.bank]! / 0.95) * TURN * (1 + 0.9 * close) * clamp(17 / speed, 0.75, 1.3) * DT;
     now[Fly.pitch]! += (want - now[Fly.pitch]!) * agile * DT;
 
     const warm = warmth();
@@ -174,11 +184,14 @@ export function createFlight(height: (x: number, z: number) => number): FlightSi
     now[Fly.beat]! += ((flap ? 1 : 0) - now[Fly.beat]!) * 7 * DT;
     const beat = now[Fly.beat]!;
     const pitch = now[Fly.pitch]!;
-    const gain = -Math.sin(pitch) * (pitch < 0 ? 15 : 9) + (CRUISE + 5 * beat - speed) * 0.42;
+    const gain =
+      -Math.sin(pitch) * (pitch < 0 ? 15 : 9) +
+      (CRUISE - 5 * close + 5 * beat - speed) * (0.42 + close);
     now[Fly.speed] = clamp(speed + gain * DT, SLOWEST, FASTEST);
     rise *= Math.exp(-1.1 * DT);
     const ahead = now[Fly.speed]! * Math.cos(pitch);
-    let up = now[Fly.speed]! * Math.sin(pitch) + rise + now[Fly.warm]! * DRAFT.lift;
+    let up = now[Fly.speed]! * Math.sin(pitch) + rise;
+    up += now[Fly.warm]! * DRAFT.lift * (flap ? 1 : 1 - 0.75 * close);
     up += beat * 4.6 - SINK * (1 - beat);
     if (y > CEILING - 30) up -= clamp((y - CEILING + 30) / 30, 0, 1) * Math.max(0, up);
     const [dx, dz] = [-Math.sin(now[Fly.yaw]!), -Math.cos(now[Fly.yaw]!)];

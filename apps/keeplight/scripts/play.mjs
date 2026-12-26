@@ -101,7 +101,12 @@ try {
               if (round.state === "ask") return done("ask");
               if (round.state === "read") return done("read");
               const low = sim.aim ? sim.aim.y + 4 - sim.floats[1] : 0;
-              sim.setControls({ x: 0, y: 0, buttons: low > 0 ? 1 : 0, yaw: 0, pitch: 0 });
+              // Steers like somebody who sees where the light calls.
+              const off = sim.aim
+                ? Math.atan2(sim.floats[0] - sim.aim.x, sim.floats[2] - sim.aim.z) - sim.floats[3]
+                : 0;
+              const x = Math.max(-1, Math.min(1, -2 * Math.atan2(Math.sin(off), Math.cos(off))));
+              sim.setControls({ x, y: 0, buttons: low > 0 ? 1 : 0, yaw: 0, pitch: 0 });
               for (let i = 0; i < 6; i++) sim.step();
               sim.view(1);
               chase.update(sim.floats, 0.1);
