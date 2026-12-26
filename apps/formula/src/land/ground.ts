@@ -6,6 +6,7 @@ import {
   type Material,
   type Rgb,
   type Terrain,
+  isLean,
 } from "@vektor/engine";
 import { GROUND } from "../road/surfaces";
 import { SURFACES } from "../surfaces";
@@ -139,7 +140,11 @@ export function createGround(
   const sizes: Record<string, number> = { ...GROUND.layers, ...LAND.layers };
   const layers = NAMES.map((name) => {
     const { layer, color, size = 1, roughness = 1 } = STUFF[name]!;
-    const material: Material = { baseColor: color, roughness };
+    const material: Material = {
+      baseColor: color,
+      roughness,
+      ...(STUFF[name]!.grass && { translucency: 1 }),
+    };
     if (layer) {
       material.layer = SURFACES[layer]!;
       material.tiling = 1 / (sizes[layer]! * size);
@@ -163,6 +168,7 @@ export function createGround(
     cover,
     layers,
     fields: landFields(fields),
+    halved: isLean(engine.context.quality.tier),
     beyond: {
       reach: far.reach,
       peaks: [1700],

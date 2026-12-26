@@ -3,7 +3,7 @@
     /tmp/fv/bin/python crates/formula/tool/fetch.py spielberg /tmp/map
     /tmp/fv/bin/python crates/formula/tool/country.py spielberg /tmp/map
 
-Run it after build.py. Everything is gzipped but land.bin, metres are from the start line, x east, z south.
+Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
 country.bin: "CTY1", u32 length of the JSON, the JSON, then
   SIDE * SIDE u8: what covers the ground, a `COVER`, from 16 on the field `fields[v - 16]`;

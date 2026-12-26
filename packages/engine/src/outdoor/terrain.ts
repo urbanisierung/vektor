@@ -429,16 +429,20 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       ]);
     const heightMap = grid("heights", "r32float");
     const coverMap = grid("cover", "r8uint");
+    const halved = !!terrain.halved && !terrain.streets;
     // Streets know their own water.
-    const waterMap = grid("water", "r32float", normals ? 1 : side);
+    const dry = normals || halved;
+    const waterMap = grid("water", "r32float", dry ? 1 : side);
     fill(heightMap, heights);
     fill(coverMap, cover);
-    if (!normals) fill(waterMap, new Float32Array(side * side).fill(DRY));
-    const mips = Math.floor(Math.log2(side)) + 1;
+    if (dry) device.queue.writeTexture({ texture: waterMap }, new Float32Array([DRY]), {}, [1]);
+    else fill(waterMap, new Float32Array(side * side).fill(DRY));
+    const across = halved ? (side - 1) / 2 + 1 : side;
+    const mips = Math.floor(Math.log2(across)) + 1;
     const map = device.createTexture({
       label: "ground map",
       format: normals ? NORMALS_FORMAT : MAP_FORMAT,
-      size: [side, side, normals ? 1 : 2],
+      size: [across, across, normals ? 1 : 2],
       mipLevelCount: mips,
       usage: TEXTURE_BINDING | RENDER_ATTACHMENT,
     });
@@ -462,6 +466,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     info[7] = tier.relief;
     infoWords.set(layers, 8);
     info[TIDE + 1] = tier.detail;
+    infoWords[TIDE + 2] = halved ? 2 : 1;
     const land = device.createBuffer({
       label: "land",
       size: info.byteLength,
@@ -568,7 +573,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
         device.queue.writeBuffer(bounds, 0, nodes.bounds);
       },
       sendWater: (depth: Float32Array<ArrayBuffer>): void => {
-        if (!normals) fill(waterMap, depth);
+        if (!dry) fill(waterMap, depth);
       },
       bake(encoder: GPUCommandEncoder, globals: GPUBindGroup): void {
         const group = device.createBindGroup({

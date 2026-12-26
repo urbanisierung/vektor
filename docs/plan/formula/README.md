@@ -199,3 +199,20 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Tyres have four steps of wear (`WORN`), one material each. The switches between the levels of detail were looked at in pairs of stills just before and behind 13 and 55 m.
 - Open: dirt on a car was only seen on its picture, not in a race; the ghost was only seen in the lab, not in a time trial with a tape. Never run on a real graphics card.
 - Not solved: seen from behind the grid (`shot=own,at@4135:0:4:60&ticks=5`), the second car on the right, about 22 m away, stands apart from its shadow, and the shadow of its wheels is missing. The sim puts the car on the road (0.29 m, as all others) and in the lab the same car at 22 m has a whole shadow, so look at the sun's maps with road and land. A single `at@` as the first view of a still shows the own camera: put `own` before it.
+- Open: tyres do not change with `Car.wear`; dirt on a car was only seen on its picture, not in a race; the levels of detail were never watched while they switch. Never run on a real graphics card.
+- A single `at@` as the first view of a still shows the own camera: put `own` before it.
+
+## Notes: land
+
+- The country out of open map data, about a minute: `crates/formula/tool/fetch.py spielberg /tmp/map`, then `country.py spielberg /tmp/map` beside it
+  (needs numpy pillow scipy shapely pyarrow). It writes `land.bin`, `country.bin` and `far.bin`; formats at its top. `land.py` is its library. For the
+  other tracks: check the names of crops and the tree line, both are Styria's.
+- Light: `HOURS` in `src/sky.ts`, on the stage as `mood` (name, lamps). The sim's weather draws clouds and haze over any hour.
+- Stills: `mood=dusk` or by view `shot=own@dusk,valley@mist` (with `settle=5` when the hour changes, the sky takes three frames); `without=trees,houses,roads,water,bales`;
+  views `valley`, `tauern`, `fields`, `village`. Use `tier=medium`: `high` does not finish here with the trees. Two at a time, four starve each other.
+- Trees are in `packages/plants`, shared with Longshadow. Woods far from the road are pictures of six trees (`growGroup`).
+- Engine: `Terrain.fields` (worked land), `Terrain.halved` (phones), `Beyond.map` (the true skyline), `Material.translucency` on a layer of the ground (plants: no sheen, light comes
+  through), `sun.racing` (outer shadow maps every frame or every second; before, a car's shadow lay metres away from it).
+- Skyline against the height data: 0.06 degrees off on average, 0.24 at most.
+- Emulated iPhone: 209 MB for the whole game, about 65 of it land and trees. Longshadow and Parkour Tag draw the same picture as before, to the pixel, at `medium`.
+- Open: never run on a real graphics card, so nobody knows what trees and shadows cost; how levels of trees change while driving was not watched; no cows, no god rays.

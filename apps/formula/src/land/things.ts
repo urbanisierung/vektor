@@ -171,8 +171,22 @@ export function createWater(engine: Engine, { points, triangles }: Country["wate
       i * 8,
     );
   }
+  const mesh: MeshData = { vertices, indices: new Uint32Array(triangles) };
+  if (isLean(engine.context.quality.tier)) {
+    // Real water keeps a copy of the picture and its waves, 8 MB of a phone, for a stream seen from afar.
+    const transforms = engine.createTransforms(1);
+    transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+    engine.addBatch({
+      mesh: engine.addMesh(mesh),
+      material: engine.addMaterial({ baseColor: [0.012, 0.022, 0.018], roughness: 0.08 }),
+      transforms,
+      instances: new Uint32Array([0]),
+      castsShadow: false,
+    });
+    return;
+  }
   engine.addWater({
-    mesh: { vertices, indices: new Uint32Array(triangles) },
+    mesh,
     kind: "still",
     clarity: [0.5, 0.66, 0.55],
   });

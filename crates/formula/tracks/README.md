@@ -7,6 +7,8 @@ are made from it by `tool/build.py`; its first lines say how. Sources:
   made from OpenStreetMap, © OpenStreetMap contributors, ODbL.
 - Where it lies on the map: [f1-circuits](https://github.com/bacinger/f1-circuits), MIT.
 - Heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS; in Austria from data.gv.at (CC BY).
+- Woods, fields, houses, roads, water and power lines around it: [Overture Maps](https://overturemaps.org), release
+  2026-12-16.0, © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`tool/fetch.py`, `tool/country.py`).
 
 The game shows these credits. Its names are its own: no name, logo or corner name of a circuit's owner, none of the
 championship. Kerbs, run-off areas and barriers are by our own rules, not measured.
