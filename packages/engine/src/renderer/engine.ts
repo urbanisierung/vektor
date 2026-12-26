@@ -49,7 +49,7 @@ export interface EngineOptions {
   /** Room for `Picture`s, in pages of 2048 x 2048 texels (21 MiB each) by tier. Default 1 to 4. */
   picturePages?: Readonly<Record<Tier, number>>;
   /** The GPU device is gone and nothing more will be drawn. Default: a message over the canvas. */
-  onLost?: (message: string) => void;
+  onLost?: (message: string, why: string) => void;
   /** The GPU refused something: a shader, a pipeline, a pass. The picture may be black. */
   onError?: (message: string) => void;
 }
@@ -77,11 +77,13 @@ export async function createEngine({
 }: EngineOptions): Promise<Engine> {
   const device = await requestDevice();
   let lost = false;
+  let closed = false;
   void device.lost.then(({ reason, message }) => {
-    if (reason === "destroyed") return; // our own destroy()
+    // Our own destroy(), but not by its reason: an iPhone that takes the graphics away says "destroyed", too.
+    if (closed) return;
     lost = true;
-    console.warn(`WebGPU device lost: ${message}`);
-    onLost(LOST);
+    console.warn(`WebGPU device lost: ${reason} ${message}`);
+    onLost(LOST, `${reason} ${message}`.trim());
   });
   device.addEventListener("uncapturederror", (e) => {
     console.error(e.error.message);
@@ -346,6 +348,7 @@ export async function createEngine({
     },
     measureSun: (points) => measureSun(context, globals.group, points),
     destroy() {
+      closed = true;
       for (const f of features) f.destroy?.();
       impostors.destroy();
       timestamps.destroy();

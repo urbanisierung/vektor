@@ -66,17 +66,14 @@ export function createTextures(engine: Engine, scans: number, texels?: number): 
   }
   const layers = SIZES.length + scans;
   // `createSurfaceTextures` may have made them smaller, and packed the colours.
-  const side0 = painted.albedo.width;
   const packed = painted.albedo.format.startsWith("etc2");
-  /** Levels left out at the top: phones have no room for sharp normals. */
-  const skip = { albedo: 0, surface: quality.tier === "phone" ? 1 : 0 };
   const { TEXTURE_BINDING, COPY_DST } = GPUTextureUsage;
   const make = (kind: "albedo" | "surface"): GPUTexture =>
     device.createTexture({
       label: `gallery: ${kind}`,
-      size: [side0 >> skip[kind], side0 >> skip[kind], layers],
+      size: [painted[kind].width, painted[kind].width, layers],
       format: painted[kind].format,
-      mipLevelCount: painted[kind].mipLevelCount - skip[kind],
+      mipLevelCount: painted[kind].mipLevelCount,
       usage: TEXTURE_BINDING | COPY_DST,
     });
   const textures = { albedo: make("albedo"), surface: make("surface") };
@@ -87,7 +84,7 @@ export function createTextures(engine: Engine, scans: number, texels?: number): 
       // A packed level has at least one block of 4 texels.
       const across = packed && kind === "albedo" ? Math.max(4, side) : side;
       encoder.copyTextureToTexture(
-        { texture: painted[kind], mipLevel: mipLevel + skip[kind] },
+        { texture: painted[kind], mipLevel },
         { texture: textures[kind], mipLevel },
         [across, across, SIZES.length],
       );

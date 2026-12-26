@@ -7,7 +7,7 @@ import {
   type Quality,
   type Tier,
 } from "@vektor/engine";
-import { loadsLess, onGpuLost, sayLess } from "./comeback";
+import { loadsLess, onGpuLost, pixelRatio, sayLess } from "./comeback";
 import { createParty, type Party, socketAddress } from "./party";
 import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
@@ -127,7 +127,7 @@ export function qualityFrom(
       quality[name] = false;
   }
   // Shadow maps are the largest that the engine makes by itself.
-  if (loadsLess()) quality.shadowSize = Math.min(quality.shadowSize ?? 1024, 1024);
+  if (loadsLess()) quality.shadowSize = Math.min(quality.shadowSize ?? 512, 512);
   return quality;
 }
 
@@ -260,7 +260,7 @@ async function start(setup: GameSetup): Promise<void> {
   const made = (parts = await setup.create(engine, sim, session, still));
   const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0 };
   const fit = (): void => {
-    const scale = Math.min(devicePixelRatio, 2);
+    const scale = pixelRatio();
     engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
   };
   fit();

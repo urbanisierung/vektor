@@ -2,6 +2,7 @@
  * The crowd of a stadium. Once per frame the GPU decides what everybody does (fans_act.wgsl) and sorts whoever is seen into lists:
  * bodies close by, simpler bodies, and from some 60 pixels down pictures, taken at the start of the same bodies in every pose.
  */
+import { splitArguments } from "../gpu/indirect";
 import {
   type Camera,
   type EngineContext,
@@ -133,7 +134,7 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
   function create({ seats, bodies, poses }: FansDesc) {
     if (bodies.length !== FAN_TYPES * 2) throw new RangeError(`${FAN_TYPES * 2} bodies`);
     const { COMPUTE, VERTEX } = GPUShaderStage;
-    const { STORAGE, UNIFORM, INDIRECT, VERTEX: AS_VERTEX, INDEX, COPY_SRC } = GPUBufferUsage;
+    const { STORAGE, UNIFORM, VERTEX: AS_VERTEX, INDEX, COPY_SRC } = GPUBufferUsage;
     const detail = DETAIL[ctx.quality.tier];
     const plan = planLists(seats, detail);
     const frame = upload("frame", UNIFORM, new Float32Array(FRAME_FLOATS));
@@ -152,7 +153,9 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
     counts.forEach((n, i) => {
       reset[i * ARGUMENT_WORDS] = n;
     });
-    const args = upload("arguments", STORAGE | INDIRECT | COPY_SRC, reset);
+    const args = upload("arguments", STORAGE | COPY_SRC, reset);
+    const drawn = splitArguments(device, "fans", args, counts.length, ARGUMENT_WORDS);
+    owned.push(...drawn.buffers);
     const instances = device.createBuffer({
       label: "fans instances",
       size: plan.instances * INSTANCE_BYTES,
@@ -281,6 +284,7 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
     return {
       frame,
       args,
+      drawn,
       reset,
       groups,
       meshes,
@@ -484,7 +488,7 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
   };
 
   const draw = (pass: GPURenderPassEncoder, pipelines: readonly GPURenderPipeline[]): void => {
-    const { args, meshes, groups, pictures } = made!;
+    const { drawn, meshes, groups, pictures } = made!;
     pass.setBindGroup(3, pictures);
     const lists = groups.length;
     for (let i = 0; i < lists; i++) {
@@ -494,8 +498,8 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
       pass.setBindGroup(1, groups[i]!);
       if (mesh) {
         pass.setIndexBuffer(mesh.indices, "uint32");
-        pass.drawIndexedIndirect(args, i * ARGUMENT_WORDS * 4);
-      } else pass.drawIndirect(args, i * ARGUMENT_WORDS * 4);
+        pass.drawIndexedIndirect(drawn.buffers[i]!, 0);
+      } else pass.drawIndirect(drawn.buffers[i]!, 0);
       stats.drawCalls++;
     }
   };
@@ -525,6 +529,7 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
       pass.setPipeline(state.clamp);
       pass.dispatchWorkgroups(1);
       pass.end();
+      state.drawn.split(frame.encoder);
       count(frame.encoder);
     },
     prepass(pass) {

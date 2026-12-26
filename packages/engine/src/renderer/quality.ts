@@ -4,7 +4,7 @@ const TIERS: Record<Tier, Omit<Quality, "tier">> = {
   // Sharp surfaces and soft shadows before effects of the screen: resolution.ts takes pixels away where they are too many.
   phone: {
     renderScale: 0.75,
-    shadowSize: 2048,
+    shadowSize: 1024,
     ao: false,
     reflections: false,
     volumetrics: false,

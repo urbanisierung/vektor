@@ -1,26 +1,16 @@
 /**
  * Coming back after the GPU was lost, or the page with it: phones take both from pages in the background or too large.
- * The game saves and one tap loads it again. After two losses in a minute it starts with less.
+ * The game saves and one tap loads it again, with less.
  */
 import { isPhone } from "./phone";
 
-const KEY = "vektor.losses";
+const KEY = "vektor.lost";
 const ALIVE = "vektor.alive";
-const MINUTE = 60_000;
-const MANY = 2;
 /** The page notes that it lives this often; it was ended when the note is this fresh and nothing said goodbye. */
 const BEAT = 5000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const lossesIn = (store: Store): number[] => {
-  try {
-    const kept: unknown = JSON.parse(store.getItem(KEY) ?? "[]");
-    return Array.isArray(kept) ? kept.filter((t) => typeof t === "number") : [];
-  } catch {
-    return [];
-  }
-};
 /** Private windows may refuse to store: then every loss is the first. */
 const keep = (store: Store, key: string, value: string): void => {
   try {
@@ -28,20 +18,17 @@ const keep = (store: Store, key: string, value: string): void => {
   } catch {}
 };
 
-export function noteLoss(store: Store, now: number): void {
-  keep(store, KEY, JSON.stringify([...lossesIn(store), now].slice(-MANY)));
-}
+export const noteLoss = (store: Store): void => keep(store, KEY, "1");
 
 /**
- * At the start of a page: whether to load less, because the last two losses came within a minute. It holds until the
- * tab is closed: with everything it would only happen again. A page that ended without a goodbye counts as a loss.
+ * At the start of a page: whether to load less, because the graphics were lost before. It holds until the tab is
+ * closed: with everything it would only happen again. A page that ended without a goodbye counts as a loss.
  */
 export function startsLean(store: Store, now: number): boolean {
   const alive = Number(store.getItem(ALIVE));
-  if (alive > 0 && now - alive < 2 * BEAT) noteLoss(store, now);
+  if (alive > 0 && now - alive < 2 * BEAT) noteLoss(store);
   store.removeItem(ALIVE);
-  const losses = lossesIn(store);
-  return losses.length >= MANY && losses.at(-1)! - losses[0]! <= MINUTE;
+  return store.getItem(KEY) !== null;
 }
 
 const stores = (): Store | undefined => {
@@ -71,20 +58,30 @@ export function loadsLess(): boolean {
   return lean;
 }
 
+/**
+ * Pixels of the picture per CSS pixel. A phone has three, but the picture and all that is as large would take a third
+ * of what Safari gives a page's graphics.
+ */
+export const pixelRatio = (): number =>
+  Math.min(devicePixelRatio, isPhone() ? (loadsLess() ? 1 : 1.5) : 2);
+
 const PANEL =
   "position:fixed;inset:0;z-index:40;display:grid;place-content:center;gap:0.75rem;padding:1.5rem;border:0;" +
   "background:rgb(5 8 12 / 88%);color:#eef3f8;font:1.1rem/1.5 system-ui,sans-serif;text-align:center";
 
-/** Says that the graphics are gone; one tap anywhere, or a key, loads the page again. */
-export function offerReload(again: () => void = () => location.reload()): void {
+/** Says that the graphics are gone; one tap anywhere, or a key, loads the page again. `why` is for us, on a screenshot. */
+export function offerReload(why: string, again: () => void = () => location.reload()): void {
   const panel = document.createElement("button");
   panel.type = "button";
   panel.style.cssText = PANEL;
-  const why = document.createElement("span");
-  why.textContent = `Your ${isPhone() ? "phone" : "browser"} took the graphics away from the game.`;
-  const what = document.createElement("strong");
-  what.textContent = "Tap to go on";
-  panel.append(why, what);
+  const what = document.createElement("span");
+  what.textContent = `Your ${isPhone() ? "phone" : "browser"} took the graphics away from the game.`;
+  const go = document.createElement("strong");
+  go.textContent = "Tap to go on with simpler graphics";
+  const detail = document.createElement("small");
+  detail.textContent = why;
+  detail.style.opacity = "0.6";
+  panel.append(what, go, detail);
   panel.addEventListener("click", again, { once: true });
   document.body.append(panel);
   panel.focus();
@@ -104,12 +101,13 @@ export function sayLess(): void {
 }
 
 /** For `createEngine`: saves, then offers to load again, at once if the player looks, else when they come back. */
-export function onGpuLost(save?: () => void): () => void {
-  return () => {
+export function onGpuLost(save?: () => void): (message: string, why: string) => void {
+  return (_, why) => {
     save?.();
     const store = stores();
     // Taken while hidden is normal and says nothing about the memory.
-    if (store && !document.hidden) noteLoss(store, Date.now());
-    offerReload();
+    if (store && !document.hidden) noteLoss(store);
+    const after = Math.round(performance.now() / 1000);
+    offerReload(`${why}, after ${after} s${loadsLess() ? ", with less" : ""}`);
   };
 }
