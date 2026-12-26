@@ -127,3 +127,14 @@ test("the noise tile is deterministic and wraps without a seam", () => {
   const at = (x: number, y: number): number => n[(y * 64 + x) * 4] ?? 0;
   for (let y = 0; y < 64; y++) expect(Math.abs(at(63, y) - at(0, y))).toBeLessThan(40);
 });
+
+test("what a skipped frame threw is forgotten, what lives goes on", () => {
+  const q = createEmitQueue(100);
+  emit(q, 6);
+  q.flush(0);
+  emit(q, 50);
+  q.drop();
+  emit(q, 2);
+  q.flush(0.1);
+  expect([q.start, q.count, q.total, q.highWater]).toEqual([6, 1, 2, 8]);
+});

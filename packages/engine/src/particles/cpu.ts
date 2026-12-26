@@ -73,6 +73,13 @@ export function createEmitQueue(
       longest = Math.max(longest, lives[kind]!);
     },
 
+    /** Forgets what was collected since the last `flush`: its frame is never drawn. */
+    drop(): void {
+      queue.count = queue.total = 0;
+      pending = false;
+      longest = 0;
+    },
+
     /** Call once per frame. The records stay readable until the next `emit`. */
     flush(time: number): void {
       if (!pending) queue.count = queue.total = 0;

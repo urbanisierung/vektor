@@ -63,6 +63,8 @@ export function createParticles(
       if (sizedFor) plumes.resize(sizedFor);
     },
     undrawn(dt) {
+      // Sparks live shorter than a still takes to settle; kept, those of all skipped ticks would fly at once.
+      queue.drop();
       plumes?.undrawn(dt);
     },
     // Named one by one: collecting them would allocate.
