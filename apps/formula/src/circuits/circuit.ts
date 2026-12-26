@@ -36,6 +36,10 @@ export interface Look {
   readonly houses?: WallColours;
   /** Pits, stands and paddock in other colours: a stuff of venue/kit.ts or of a model, and its new linear colour. */
   readonly venue?: readonly (readonly [Mould, Colour])[];
+  /** Tints of the leaves of beeches, one per shape of the tree. Phones have one shape. Default green. */
+  readonly leaves?: readonly Colour[];
+  /** sRGB, 0..1: shirts and second colours of the two camps, 12 numbers. */
+  readonly crowd?: readonly number[];
 }
 export interface Medals {
   readonly gold: number;

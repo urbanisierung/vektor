@@ -3,6 +3,10 @@
     /tmp/fv/bin/python crates/formula/tool/fetch.py spielberg /tmp/map
     /tmp/fv/bin/python crates/formula/tool/country.py spielberg /tmp/map
 
+What the json of a circuit may say about its woods: `leafy` trees of ten with leaves; `grown` times the usual size of those, that much
+further apart; `clear` metres behind the wall without trees; `belts` [from, to, side, near, deep] of trees behind the wall that the map lacks;
+`oval` the file with the line of an old track, kept free and overgrown at its edges; `lone` trees of the map one by one; `crops` shares of FIELDS.
+
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
 country.bin: "CTY1", u32 length of the JSON, the JSON, then
@@ -231,6 +235,11 @@ def main():
     gx, gz = np.meshgrid(axis, axis)
 
     # The road: metres past its wall, and what the pits need, right of the start straight.
+    grown, lone_ones = how.get("grown", 1), how.get("lone")
+    oval = None
+    if "oval" in how:
+        oval = shapely.LineString(json.loads((HERE.parents[1] / how["oval"]).read_text()))
+
     p = nodes[:, [0, 2]]
     tree = cKDTree(p)
     ahead = np.roll(p, -1, 0) - p
@@ -292,7 +301,7 @@ def main():
     taken.sort(key=lambda t: -t[1].area)
     for kind, f in taken[:239]:
         _, way, _, _ = longest(f)
-        chance = [0.04, 0.06, 0.05, 0.33, 0.2, 0.27, 0.05] if kind == "farmland" else [0.34, 0.22, 0.44, 0, 0, 0, 0]
+        chance = how.get("crops", [0.04, 0.06, 0.05, 0.33, 0.2, 0.27, 0.05]) if kind == "farmland" else [0.34, 0.22, 0.44, 0, 0, 0, 0]
         cover[grid.mask([f])] = 16 + len(fields)
         fields.append([int(rng.choice(len(FIELDS), p=chance)), round(math.degrees(math.atan2(way[1], way[0])) % 180)])
     # Around the circuit people mow.
@@ -304,7 +313,15 @@ def main():
     for kind in ("farmyard", "quarry", "industrial"):
         cover[grid.mask(use.get(kind, []))] = COVER.index("gravel")
     cover[grid.mask(wild.get("shingle", [])) & (past > 60)] = COVER.index("stones")
-    clear = (past < 7) | pits
+    clear = (past < how.get("clear", 7)) | pits
+    for a, b, side, near, deep in how.get("belts", []):
+        d, i = tree.query(np.stack([gx, gz], -1))
+        right = -ahead[i, 1] * (gx - p[i, 0]) + ahead[i, 0] * (gz - p[i, 1]) > 0
+        within = (along[i] >= a) & (along[i] <= b) & (right == (side == "right"))
+        wood |= within & (past > near) & (past < near + deep)
+    if oval:
+        # The line is its inner edge; what lies outside of it is on the right, with z as y.
+        clear |= grid.mask([shapely.union_all([oval.buffer(-12, single_sided=True), oval.buffer(3)])])
     wood &= ~clear
     cover[wood] = COVER.index("wood")
 
@@ -413,21 +430,22 @@ def main():
         found.append((np.broadcast_to(kind, x.shape).astype(np.uint8), np.clip(np.broadcast_to(size, x.shape), 5, 250).astype(np.uint8), x, z))
 
     S = {k: i for i, k in enumerate(TREES)}
-    x, z = sow(5.2)
+    x, z = sow(5.2 * grown)
     ok = look(wood & free, x, z) & (look(middle, x, z) < NEAR_WOOD)
     x, z = x[ok], z[ok]
     rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
     leafy = dice < np.maximum(np.where(rim < 9, 0.5, np.where(how > 1.1, 0.45, 0.05)), leafy_share)
     larch = ~leafy & (rng.random(len(x)) < np.where(how < -0.8, 0.5, 0.12))
-    size = (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.78, 1.14, len(x)) * np.where(rim < 6, 0.82, 1)
+    size = (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.78, 1.14, len(x)) * np.where(rim < 6, 0.82 if grown == 1 else 0.95, 1)
+    size = np.where(leafy, size * grown, size)
     add(np.where(leafy, np.where((rim < 6) & (dice < 0.2), S["small"], S["beech"]), np.where(larch, S["larch"], S["spruce"])), size, x, z)
 
-    x, z = sow(13.5)
+    x, z = sow(13.5 * grown**0.5)
     ok = look(wood, x, z) & (look(middle, x, z) >= NEAR_WOOD - 6) & (look(edge, x, z) > 5) & ~look(clear | occupied | paved, x, z)
     x, z = x[ok], z[ok]
     rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
     kind = np.where(dice < np.maximum(np.where(rim < 12, 0.4, np.where(how > 1.1, 0.5, 0.04)), leafy_share), S["beeches"], np.where(dice > np.where(how < -0.8, 0.4, 0.86), S["mixed"], S["spruces"]))
-    add(kind, (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.88, 1.08, len(x)), x, z)
+    add(kind, (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.88, 1.08, len(x)) * grown**0.5, x, z)
 
     # Clearings grow over; streams run between alders; hedges and single trees stand where fields meet.
     x, z = sow(7)
@@ -446,6 +464,11 @@ def main():
                 banks += [np.array(line.interpolate(d).coords[0]) for d in np.arange(0, line.length, 1.6)]
     for shape in [line for row in wild.get("tree_row", []) for line in parts(row, "LineString")]:
         banks += [np.array(shape.interpolate(d).coords[0]) for d in np.arange(0, shape.length, 9)]
+    if oval:
+        # Brambles and young trees at its foot and behind its wall.
+        for side, gap, n in ((3.5, 7, 1.0), (-15.5, 6, 1.6)):
+            edge_ = oval.offset_curve(side)
+            banks += [np.array(edge_.interpolate(d).coords[0]) + rng.normal(0, n, 2) for d in np.arange(0, edge_.length, gap)]
     if banks:
         b = np.array(banks)
         ok = look(free & ~wood, b[:, 0], b[:, 1]) & (np.abs(b).max(1) < HALF - 4)
@@ -460,6 +483,11 @@ def main():
         ok = look(grid.mask(polygons) & free & ~wood, x, z) & (rng.random(len(x)) < 0.7)
         x, z = x[ok], z[ok]
         add(rng.choice(kinds, len(x)), rng.uniform(45, 100, len(x)), x, z)
+    if lone_ones:
+        b = np.array([s.coords[0] for s in wild.get("tree", []) if s.geom_type == "Point" and square.contains(s)])
+        x, z = b[look(free & ~wood, b[:, 0], b[:, 1])].T
+        dice = rng.random(len(x))
+        add(np.where(dice < 0.7, S["beech"], S["small"]), rng.uniform(75, 110, len(x)) * np.where(dice < 0.7, grown, 1), x, z)
     borders = [f.exterior for _, f in taken[:239]]
     lone = []
     for border in borders:

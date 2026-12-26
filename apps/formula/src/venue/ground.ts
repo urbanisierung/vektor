@@ -1,6 +1,7 @@
 /** Makes room for the venue in the land: level ground under what is built, and a map of what is taken. */
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
+import { bed } from "./banking";
 import { TRIBUNE_DEPTH } from "./places";
 import {
   BAY,
@@ -177,6 +178,7 @@ export function prepare(road: Road, venue: Venue, ground: Ground): Uint8Array<Ar
     );
 
   pave(road, venue, ground, taken, free);
+  if (venue.banking) bed(road, ground, venue.banking, taken, free);
 
   for (const { from, to, side, near, deep } of venue.banks)
     for (let s = from; s < to; s += 3) {

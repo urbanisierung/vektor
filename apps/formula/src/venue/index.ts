@@ -3,6 +3,7 @@ import { type Batch, isLean, type MaterialId, type Transforms } from "@vektor/en
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { arrange, matrixOf } from "./arrange";
+import { bankingIn, piecesOf } from "./banking";
 import { createField } from "./field";
 import { createFloodlights } from "./floodlights";
 import { createHelicopter } from "./helicopter";
@@ -64,6 +65,8 @@ export async function createVenue(stage: Stage): Promise<Part> {
     });
 
   for (const piece of yardOf(road, venue)) add(piece, once, { castsShadow: false });
+  const banking = bankingIn(ground);
+  if (banking) for (const piece of piecesOf(banking, ground, lean)) add(piece, once);
   const places = arrange(road, ground, venue);
   const seated = seatPeople(road, ground, venue);
   const people = createPeople(stage, seated);

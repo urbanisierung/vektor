@@ -44,7 +44,7 @@ export async function createLand(stage: Stage): Promise<Part> {
     if (!without.includes(name)) by();
   };
   const treeLevel = stage.params.has("trees") ? Number(stage.params.get("trees")) : null;
-  make("trees", () => createTrees(engine, all, height, treeLevel, free));
+  make("trees", () => createTrees(engine, all, height, treeLevel, free, circuit.look?.leaves));
   make("houses", () =>
     createHouses(engine, all.houses, all.pylons, height, free, SURFACES, circuit.look?.houses),
   );

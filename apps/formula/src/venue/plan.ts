@@ -1,5 +1,6 @@
 /** What a circuit's venue is made of, placed by `s` and `d` (metres along the road, and right of its centre). One file per circuit. */
 import type { Road } from "@vektor/formula-wasm";
+import type { Banking } from "./banking";
 
 export type Side = "left" | "right";
 
@@ -80,6 +81,8 @@ export interface Venue {
   fields: readonly Field[];
   /** Where the helicopter's pad is. */
   helipad: { s: number; side: Side; behind: number };
+  /** An old banked oval in the woods. */
+  banking?: Banking;
 }
 
 /** Metres. */

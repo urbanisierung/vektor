@@ -2,6 +2,7 @@
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground, Growth } from "../part";
 import { TREES } from "../land/read";
+import { bankingIn, lift, OVER, WIDE } from "../venue/banking";
 import { groupsIn, heightAt } from "../venue/ground";
 import { TRIBUNE_DEPTH } from "../venue/places";
 import { BAY, behindWall, outOf, sign, type Spot, spotAt, type Venue, wallAt } from "../venue/plan";
@@ -33,6 +34,9 @@ const THINGS: Readonly<Record<string, readonly [number, number, number]>> = {
 };
 /** Of the barriers over the road's edge. */
 const RAIL = 1.35;
+
+/** The banked bridge of an old oval: from its lowest beam to the rail on its high side. */
+const BRIDGE = 9;
 
 /** Something over the road: a spot whose x runs across it, half its width, half its depth, its lower and its upper edge. */
 interface Slab extends Spot {
@@ -146,6 +150,35 @@ export function createAir(road: Road, ground: Ground, venue: Venue, growth: Grow
     for (const x of [-27, 27]) box(over, [x - 1, x + 1, -1.5, 1.5], 10);
     return { ...over, half: 28, deep: 2.2, low: 6.2, high: 9.9 };
   });
+  const banking = bankingIn(ground);
+  if (banking) {
+    const { rows, crossing } = banking;
+    for (const r of rows) {
+      if (r.t > crossing.from && r.t < crossing.to) continue;
+      const bank = r.bank > 0.12 ? 1.4 : 0;
+      for (let w = 0; w <= WIDE + 1; w += 1)
+        for (const along of [-1.5, 0.5])
+          raise(
+            r.x + r.out[0] * w - r.out[1] * along,
+            r.z + r.out[1] * w + r.out[0] * along,
+            lift(Math.min(w, WIDE), r.bank) + (w > 8 ? bank : 0),
+            r.y,
+          );
+    }
+    const over = rows.reduce((a, b) =>
+      Math.abs(a.t - crossing.at) < Math.abs(b.t - crossing.at) ? a : b,
+    );
+    slabs.push({
+      x: over.x + over.out[0] * (WIDE / 2),
+      y: road.at([crossing.s, 0])[1]!,
+      z: over.z + over.out[1] * (WIDE / 2),
+      yaw: Math.atan2(-over.out[1], over.out[0]) + Math.PI / 2,
+      half: (crossing.to - crossing.from) / 2 + 2,
+      deep: WIDE / 2 + 0.6,
+      low: OVER - 0.3,
+      high: OVER + BRIDGE,
+    });
+  }
   const gantry = spotAt(road, 14, 0.01);
   slabs.push({
     ...gantry,

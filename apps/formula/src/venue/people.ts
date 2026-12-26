@@ -169,10 +169,10 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
 /** sRGB: shirts and second colours of the two camps, then four unused ones. */
 const COLOURS = [0.96, 0.42, 0.05, 0.93, 0.9, 0.85, 0.08, 0.3, 0.72, 0.95, 0.76, 0.12];
 
-export function createPeople({ engine, sim, view }: Stage, { seats }: People): Part {
+export function createPeople({ engine, sim, view, circuit }: Stage, { seats }: People): Part {
   const fans: Fans = engine.addFans({ seats, bodies: sewBodies(), poses: packPoses() });
   const { state } = fans;
-  state.set(COLOURS, FanState.colours);
+  state.set(circuit.look?.crowd ?? COLOURS, FanState.colours);
   state[FanState.taken] = isLean(engine.context.quality.tier) ? 0.62 : 0.95;
   state[FanState.cold] = 0.08;
   let crest = 0;
