@@ -55,8 +55,8 @@ function candidates(road: Road, ground: Ground, venue: Venue, air: Air): Spotter
   for (const { model, s, side, behind, turn } of venue.things) {
     if (model !== "camera-tower") continue;
     const spot = behindWall(road, s, side, behind, turn);
-    // Before the rail of the platform, or it stands in the picture.
-    const [x, z] = outOf(spot, 0, -0.25);
+    // Well before the platform: on it stand its rail and the camera that people see.
+    const [x, z] = outOf(spot, 0, -1.2);
     out.push({ x, y: heightAt(ground, spot.x, spot.z) + 6.6, z, s, side: sign(side), tower: true });
   }
   for (let s = 0; s < road.length; s += 24)
