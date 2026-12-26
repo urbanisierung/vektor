@@ -39,6 +39,10 @@ One-way rules do not count, the streets are closed. `apps/greenwave/tool/course.
   link and races against the ghost, about 3 min. `node scripts/play.mjs out/ fingers` drives the first 1500 m by two thumbs on the emulated iPhone.
 - Stills: `pnpm shot out.png "shot=own&s=1000&speed=40&ticks=40&settle=2&tier=medium&reach=1200"`. The computer drives from metre `s`; `hud` shows
   the display, `camera=cockpit` looks over the bonnet, `shot=at:<metres>` stands on the course. Two to ten minutes each without a graphics card.
+- The landing page's pictures: hero `shot=own&ticks=900`, start `shot=own&ticks=290`, square `shot=own&s=1000&speed=40&ticks=40`, bridge
+  `shot=own&s=7760&speed=60&ticks=40`, all with `settle=2&tier=medium&reach=1200&hud=0`.
+- What the map has in the way of the course is left out by `PASSAGES` (buildings) and `strip` in `packages/newyork/src/bare.ts` (raised roads and rails).
+  The physics knows none of it, so tests stay green while a post stands in the road: look at stills with `reach=1200`.
 - A new course: `pnpm --filter @vektor/greenwave course`, then build the wasm package.
 - Tuning: rivals by level and rubber band in `crates/greenwave/src/lib.rs`, the lights' times in `wave.rs`, the car in `STREET`.
 
