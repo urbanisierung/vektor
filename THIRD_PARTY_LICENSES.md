@@ -8,16 +8,17 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1 |
 | Apache-2.0 | 35 |
 | Apache-2.0 AND ISC | 1 |
-| Apache-2.0 OR ISC OR MIT | 2 |
+| Apache-2.0 OR ISC OR MIT | 3 |
 | Apache-2.0 OR MIT | 10 |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 3 |
 | BSD-2-Clause | 2 |
 | BSD-2-Clause OR Apache-2.0 OR MIT | 2 |
 | BSD-3-Clause | 2 |
+| CDLA-Permissive-2.0 | 1 |
 | ISC | 5 |
-| MIT | 196 |
+| MIT | 198 |
 | MIT AND BSD-3-Clause | 1 |
-| MIT OR Apache-2.0 | 117 |
+| MIT OR Apache-2.0 | 119 |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 2 |
 | MIT OR Apache-2.0 OR Zlib | 1 |
 | MIT/Apache-2.0 | 4 |
@@ -66,6 +67,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | errno | 0.3.15 | MIT OR Apache-2.0 | no | no | https://github.com/lambda-fairy/rust-errno |
 | cargo | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/cc-rs |
 | cargo | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | no | no | https://github.com/servo/rust-url |
+| cargo | futures-channel | 0.3.34 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/futures-rs |
 | cargo | futures-core | 0.3.34 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/futures-rs |
 | cargo | futures-sink | 0.3.34 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/futures-rs |
 | cargo | futures-task | 0.3.34 | MIT OR Apache-2.0 | no | no | https://github.com/rust-lang/futures-rs |
@@ -78,12 +80,13 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | httlib-huffman | 0.3.4 | MIT | no | no | https://github.com/xpepermint/httlib-rs |
 | cargo | http | 1.6.0 | MIT OR Apache-2.0 | no | no | https://github.com/hyperium/http |
 | cargo | http-body | 1.1.0 | MIT | no | no | https://github.com/hyperium/http-body |
-| cargo | http-body-util | 0.1.5 | MIT | no | no | https://github.com/hyperium/http-body |
+| cargo | http-body-util | 0.1.5 | MIT | yes | no | https://github.com/hyperium/http-body |
 | cargo | http-range-header | 0.4.2 | MIT | no | no | https://github.com/MarcusGrass/parse-range-headers |
 | cargo | httparse | 1.10.1 | MIT OR Apache-2.0 | no | no | https://github.com/seanmonstar/httparse |
 | cargo | httpdate | 1.0.4 | MIT OR Apache-2.0 | no | no | https://github.com/pyfisch/httpdate |
 | cargo | hybrid-array | 0.4.16 | MIT OR Apache-2.0 | no | no | https://github.com/RustCrypto/hybrid-array |
 | cargo | hyper | 1.13.1 | MIT | yes | no | https://github.com/hyperium/hyper |
+| cargo | hyper-rustls | 0.27.11 | Apache-2.0 OR ISC OR MIT | yes | no | https://github.com/rustls/hyper-rustls |
 | cargo | hyper-util | 0.1.22 | MIT | yes | no | https://github.com/hyperium/hyper-util |
 | cargo | icu_collections | 2.4.0 | Unicode-3.0 | no | no | https://github.com/unicode-org/icu4x |
 | cargo | icu_locale_core | 2.4.0 | Unicode-3.0 | no | no | https://github.com/unicode-org/icu4x |
@@ -141,7 +144,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | ring | 0.17.14 | Apache-2.0 AND ISC | no | no | https://github.com/briansmith/ring |
 | cargo | rustc-hash | 2.1.5 | Apache-2.0 OR MIT | no | no | https://github.com/rust-lang/rustc-hash |
 | cargo | rusticata-macros | 4.1.0 | MIT/Apache-2.0 | no | no | https://github.com/rusticata/rusticata-macros.git |
-| cargo | rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | no | no | https://github.com/rustls/rustls |
+| cargo | rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | yes | no | https://github.com/rustls/rustls |
 | cargo | rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | no | no | https://github.com/rustls/rustls-native-certs |
 | cargo | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | no | no | https://github.com/rustls/pki-types |
 | cargo | rustls-webpki | 0.103.17 | ISC | no | no | https://github.com/rustls/webpki |
@@ -152,7 +155,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | serde | 1.0.230 | MIT OR Apache-2.0 | yes | no | https://github.com/serde-rs/serde |
 | cargo | serde_core | 1.0.230 | MIT OR Apache-2.0 | no | no | https://github.com/serde-rs/serde |
 | cargo | serde_derive | 1.0.230 | MIT OR Apache-2.0 | no | no | https://github.com/serde-rs/serde |
-| cargo | serde_json | 1.0.157 | MIT OR Apache-2.0 | no | no | https://github.com/serde-rs/json |
+| cargo | serde_json | 1.0.157 | MIT OR Apache-2.0 | yes | no | https://github.com/serde-rs/json |
 | cargo | sha1 | 0.10.7 | MIT OR Apache-2.0 | no | no | https://github.com/RustCrypto/hashes |
 | cargo | sha2 | 0.11.3 | MIT OR Apache-2.0 | no | no | https://github.com/RustCrypto/hashes |
 | cargo | sharded-slab | 0.1.7 | MIT | no | no | https://github.com/hawkw/sharded-slab |
@@ -178,6 +181,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | no | no | https://github.com/Lokathor/tinyvec |
 | cargo | tokio | 1.54.2 | MIT | yes | no | https://github.com/tokio-rs/tokio |
 | cargo | tokio-macros | 2.7.2 | MIT | no | no | https://github.com/tokio-rs/tokio |
+| cargo | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 | no | no | https://github.com/rustls/tokio-rustls |
 | cargo | tokio-tungstenite | 0.29.0 | MIT | yes | no | https://github.com/snapview/tokio-tungstenite |
 | cargo | tokio-util | 0.7.20 | MIT | no | no | https://github.com/tokio-rs/tokio |
 | cargo | tower | 0.5.3 | MIT | yes | no | https://github.com/tower-rs/tower |
@@ -189,6 +193,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | tracing-core | 0.1.37 | MIT | no | no | https://github.com/tokio-rs/tracing |
 | cargo | tracing-serde | 0.2.1 | MIT | no | no | https://github.com/tokio-rs/tracing |
 | cargo | tracing-subscriber | 0.3.24 | MIT | yes | no | https://github.com/tokio-rs/tracing |
+| cargo | try-lock | 0.2.5 | MIT | no | no | https://github.com/seanmonstar/try-lock |
 | cargo | tungstenite | 0.29.0 | MIT OR Apache-2.0 | no | no | https://github.com/snapview/tungstenite-rs |
 | cargo | typenum | 1.20.1 | MIT OR Apache-2.0 | no | no | https://github.com/paholg/typenum |
 | cargo | unicase | 2.10.0 | MIT OR Apache-2.0 | no | no | https://github.com/seanmonstar/unicase |
@@ -199,6 +204,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | utf_types | 1.0.0 | Apache-2.0 OR MIT | no | no | https://github.com/hsivonen/utf_types |
 | cargo | valuable | 0.1.1 | MIT | no | no | https://github.com/tokio-rs/valuable |
 | cargo | version_check | 0.9.5 | MIT/Apache-2.0 | no | no | https://github.com/SergioBenitez/version_check |
+| cargo | want | 0.3.2 | MIT | no | no | https://github.com/seanmonstar/want |
 | cargo | wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | no | no | https://github.com/bytecodealliance/wasi |
 | cargo | wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | no | no | https://github.com/bytecodealliance/wasi-rs |
 | cargo | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | no | no | https://github.com/wasm-bindgen/wasm-bindgen |
@@ -206,6 +212,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 | no | no | https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support |
 | cargo | wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 | no | no | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared |
 | cargo | web-time | 1.1.0 | MIT OR Apache-2.0 | no | no | https://github.com/daxpedda/web-time |
+| cargo | webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | no | no | https://github.com/rustls/webpki-roots |
 | cargo | windows-link | 0.2.1 | MIT OR Apache-2.0 | no | no | https://github.com/microsoft/windows-rs |
 | cargo | windows-sys | 0.52.0 | MIT OR Apache-2.0 | no | no | https://github.com/microsoft/windows-rs |
 | cargo | windows-sys | 0.61.2 | MIT OR Apache-2.0 | no | no | https://github.com/microsoft/windows-rs |

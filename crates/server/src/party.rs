@@ -9,7 +9,7 @@
 //!
 //! | type | name | body |
 //! |------|------|------|
-//! | 0x40 | Command | command u8, value u8: 1 start, 2 stop, 3 choose mode, 4 remove member, 5 leave |
+//! | 0x40 | Command | command u8, value u8: 1 start, 2 stop, 3 choose mode, 4 remove member, 5 leave, 6 microphone (0 off, 1 open, 2 muted) |
 //! | 0x90 | State | JSON, see `Party::state`; `{"gone":"removed"}` for who was removed |
 
 use std::fmt::Write;
@@ -42,13 +42,17 @@ pub const PACE: Duration = Duration::from_millis(250);
 /// Keys of removed members that are remembered.
 const MAX_REMOVED: usize = 32;
 
+/// Requests for voice that a member can make at once, and seconds until there is another one.
+const VOICE_TURNS: f64 = 12.0;
+const VOICE_REFILL: f64 = 3.0;
+
 pub type Code = [u8; 6];
 
 /// What a connection to a private room brings along.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ticket {
     pub code: Code,
-    key: String,
+    pub key: String,
 }
 
 impl Ticket {
@@ -78,13 +82,74 @@ impl Ticket {
     }
 }
 
-struct Member {
+/// A member's microphone, a session at Cloudflare.
+pub struct Mouth {
+    session: String,
+    mid: String,
+    /// Another one for each connection: who hears number 3 has to ask again for number 4.
+    number: u32,
+    /// 0 not yet connected, 1 open, 2 muted.
+    mic: u8,
+}
+
+impl Mouth {
+    pub fn new(session: String, mid: String) -> Self {
+        Self {
+            session,
+            mid,
+            number: 0,
+            mic: 0,
+        }
+    }
+}
+
+/// What a member hears with, another session.
+pub struct Ears {
+    pub session: String,
+    /// The voices by number, with the `mid` of the track.
+    pub heard: Vec<(u32, String)>,
+}
+
+pub struct Voice {
+    pub place: usize,
+    pub number: u32,
+    pub session: String,
+}
+
+/// Tracks to end at Cloudflare: whoever left must not go on listening.
+pub struct Hangup {
+    pub session: String,
+    pub mids: Vec<String>,
+}
+
+pub struct Member {
     key: String,
     name: [u8; 16],
     out: mpsc::Sender<Bytes>,
     /// Which connection is the member's; those before it have nothing to say any more.
     connection: u64,
     away: Option<Instant>,
+    mouth: Option<Mouth>,
+    pub ears: Option<Ears>,
+    /// A request for voice runs.
+    pub busy: bool,
+    /// How many more there can be, and as of when.
+    turns: (f64, Instant),
+}
+
+impl Member {
+    /// False when the last request still runs or there were too many.
+    pub fn take_turn(&mut self) -> bool {
+        let now = Instant::now();
+        let more = now.duration_since(self.turns.1).as_secs_f64() / VOICE_REFILL;
+        self.turns = ((self.turns.0 + more).min(VOICE_TURNS), now);
+        let free = !self.busy && self.turns.0 >= 1.0;
+        if free {
+            self.turns.0 -= 1.0;
+            self.busy = true;
+        }
+        free
+    }
 }
 
 struct Playing {
@@ -108,6 +173,10 @@ pub struct Party {
     connections: u64,
     told_at: Instant,
     renamed: bool,
+    /// Whether this server and this game have voice.
+    voice: bool,
+    voices: u32,
+    hangups: Vec<Hangup>,
 }
 
 /// Why somebody does not get in.
@@ -138,7 +207,7 @@ fn packet(json: &str) -> Bytes {
 }
 
 impl Party {
-    pub fn new(code: Code, kind: Kind) -> Self {
+    pub fn new(code: Code, kind: Kind, voice: bool) -> Self {
         Self {
             code,
             kind,
@@ -152,7 +221,83 @@ impl Party {
             connections: 0,
             told_at: Instant::now(),
             renamed: false,
+            voice,
+            voices: 0,
+            hangups: Vec::new(),
         }
+    }
+
+    pub fn member(&mut self, key: &str) -> Option<&mut Member> {
+        self.members.iter_mut().flatten().find(|m| m.key == key)
+    }
+
+    /// False when the member has left; the session then ends.
+    pub fn set_mouth(&mut self, key: &str, mut mouth: Mouth) -> bool {
+        self.voices += 1;
+        mouth.number = self.voices;
+        let old = match self.member(key) {
+            Some(member) => member.mouth.replace(mouth),
+            None => {
+                self.hang_up(Some(mouth), None);
+                return false;
+            }
+        };
+        self.hang_up(old, None);
+        true
+    }
+
+    /// The session this member hears with and the voices missing there. `None`: no such member.
+    pub fn unheard(&mut self, key: &str, fresh: bool) -> Option<(Option<String>, Vec<Voice>)> {
+        let member = self.member(key)?;
+        let old = if fresh { member.ears.take() } else { None };
+        let ears = member.ears.as_ref();
+        let session = ears.map(|e| e.session.clone());
+        let heard: Vec<u32> = ears
+            .iter()
+            .flat_map(|e| e.heard.iter().map(|(number, _)| *number))
+            .collect();
+        self.hang_up(None, old);
+        let voices = self.members.iter().enumerate().filter_map(|(place, m)| {
+            let m = m.as_ref().filter(|m| m.key != key)?;
+            let mouth = m.mouth.as_ref().filter(|v| v.mic != 0)?;
+            (!heard.contains(&mouth.number)).then(|| Voice {
+                place,
+                number: mouth.number,
+                session: mouth.session.clone(),
+            })
+        });
+        Some((session, voices.collect()))
+    }
+
+    /// What `unheard` gave can now be heard. False when the member has left; the tracks then end.
+    pub fn add_ears(&mut self, key: &str, new: Ears) -> bool {
+        match self.member(key) {
+            Some(member) => match &mut member.ears {
+                Some(ears) if ears.session == new.session => ears.heard.extend(new.heard),
+                ears => *ears = Some(new),
+            },
+            None => {
+                self.hang_up(None, Some(new));
+                return false;
+            }
+        }
+        true
+    }
+
+    fn hang_up(&mut self, mouth: Option<Mouth>, ears: Option<Ears>) {
+        self.hangups.extend(mouth.map(|m| Hangup {
+            session: m.session,
+            mids: vec![m.mid],
+        }));
+        let ears = ears.filter(|e| !e.heard.is_empty());
+        self.hangups.extend(ears.map(|e| Hangup {
+            session: e.session,
+            mids: e.heard.into_iter().map(|(_, mid)| mid).collect(),
+        }));
+    }
+
+    pub fn take_hangups(&mut self) -> Vec<Hangup> {
+        std::mem::take(&mut self.hangups)
     }
 
     pub fn is(&self, code: Code, kind: Kind) -> bool {
@@ -203,6 +348,10 @@ impl Party {
                 out: out.clone(),
                 connection,
                 away: None,
+                mouth: None,
+                ears: None,
+                busy: false,
+                turns: (VOICE_TURNS, Instant::now()),
             });
             if first {
                 self.maker.clone_from(&ticket.key);
@@ -226,13 +375,14 @@ impl Party {
         let code = str::from_utf8(&self.code).unwrap_or_default();
         let _ = write!(
             s,
-            r#"{{"code":"{code}","you":{you},"host":{},"round":{},"playing":{},"mode":{},"least":{},"seats":{},"members":["#,
+            r#"{{"code":"{code}","you":{you},"host":{},"round":{},"playing":{},"mode":{},"least":{},"seats":{},"voice":{},"members":["#,
             self.host,
             self.round,
             self.playing.is_some(),
             self.mode,
             self.kind.least(),
             self.kind.seats(),
+            self.voice,
         );
         for (i, member) in self.members.iter().enumerate() {
             let Some(member) = member else { continue };
@@ -255,7 +405,11 @@ impl Party {
                 }
                 s.push(c);
             }
-            s.push_str("\"}");
+            s.push('"');
+            if let Some(mouth) = member.mouth.as_ref().filter(|m| m.mic != 0) {
+                let _ = write!(s, r#","voice":{},"mic":{}"#, mouth.number, mouth.mic);
+            }
+            s.push('}');
         }
         s.push_str("]}");
         s
@@ -272,7 +426,9 @@ impl Party {
 
     /// Frees a place.
     fn drop_member(&mut self, place: usize) {
-        self.members[place] = None;
+        if let Some(member) = self.members[place].take() {
+            self.hang_up(member.mouth, member.ears);
+        }
         if let Some(playing) = &self.playing {
             lock(&playing.room).leave(place);
         }
@@ -323,6 +479,7 @@ impl Party {
                 3 if host && value < self.kind.modes() => self.mode = value,
                 4 if host && usize::from(value) != place => self.remove(usize::from(value)),
                 5 => self.drop_member(place),
+                6 if value <= 2 => self.set_mic(place, value),
                 1..=4 => return true,
                 _ => return false,
             }
@@ -346,6 +503,18 @@ impl Party {
             Some(playing) => lock(&playing.room).receive(place, bytes),
             // Nobody answers before the match, so the client keeps asking.
             None => self.kind.may_send(bytes),
+        }
+    }
+
+    fn set_mic(&mut self, place: usize, mic: u8) {
+        let Some(member) = &mut self.members[place] else {
+            return;
+        };
+        if mic == 0 {
+            let old = member.mouth.take();
+            self.hang_up(old, None);
+        } else if let Some(mouth) = &mut member.mouth {
+            mouth.mic = mic;
         }
     }
 
@@ -522,7 +691,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn they_wait_until_the_host_starts_and_get_their_places_as_seats() {
-        let hub = Hub::new(2);
+        let hub = Hub::new(2, None);
         let mut a = enter(&hub, DECK9, 'a').unwrap();
         a.command(1, 0);
         sleep(Duration::from_secs(1)).await;
@@ -550,7 +719,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn who_comes_back_finds_the_own_seat_and_who_does_not_loses_it() {
-        let hub = Hub::new(2);
+        let hub = Hub::new(2, None);
         let a = enter(&hub, DECK9, 'a').unwrap();
         let b = enter(&hub, DECK9, 'b').unwrap();
         a.command(1, 0);
@@ -578,7 +747,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_old_connection_has_no_say_after_the_new_one() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let mut old = enter(&hub, DECK9, 'a').unwrap();
         let new = enter(&hub, DECK9, 'a').unwrap();
         while old.queue.try_recv().is_ok() {}
@@ -590,7 +759,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn the_removed_stay_out_and_the_match_can_end_and_start_again() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let mut a = enter(&hub, DECK9, 'a').unwrap();
         let mut b = enter(&hub, DECK9, 'b').unwrap();
         let _c = enter(&hub, DECK9, 'c').unwrap();
@@ -608,7 +777,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn rooms_waiting_count_and_end_when_everybody_left() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let a = enter(&hub, Kind::Tag, 'a').unwrap();
         assert!(hub.join(DECK9, mpsc::channel(8).0).is_none());
         // The same code in another game is another room, and there is no space for one.
@@ -620,7 +789,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_party_has_as_many_places_as_the_game_has_seats() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let all: Vec<_> = "abcdefgh"
             .chars()
             .map(|who| enter(&hub, DECK9, who).unwrap())

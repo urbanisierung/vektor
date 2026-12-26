@@ -76,3 +76,6 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
   `party-panel.ts`. Played by two browsers, about 70 s a game: `node packages/shell/rooms.mjs out/ [deck9|tag|heist]` (its first lines say what
   to build). One game at a time: more starve each other in software and lose the connection.
+- Voice in Parkour Tag's private rooms: `crates/server/src/voice.rs`, `packages/shell/src/voice.ts`, `voice-chip.ts`. Two browsers hear each
+  other, with a page in Cloudflare's place, about 1 min: `node packages/shell/voice.mjs out/`. Another game: `Kind::has_voice`, the route in
+  `app.rs`, `voice` for the room's panel, `createVoiceChip`.

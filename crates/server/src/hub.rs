@@ -9,7 +9,8 @@ use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
 
 use crate::game::{AnyRoom, Kind};
-use crate::party::{PACE, Party, Pass, Refused, SharedParty, Ticket};
+use crate::party::{Hangup, PACE, Party, Pass, Refused, SharedParty, Ticket};
+use crate::sfu::Sfu;
 
 /// A clock further behind than this starts again instead of catching up.
 const REBASE_AFTER: Duration = Duration::from_millis(250);
@@ -26,6 +27,7 @@ pub struct Seat {
 /// Lock order: `parties`, a party, `rooms`, a room.
 pub struct Hub {
     /// Private rooms, waiting or playing. Each counts as one room.
+    voice: Option<Sfu>,
     parties: Mutex<Vec<SharedParty>>,
     /// The kind of a private room's match is `None`: quick play passes it by.
     rooms: Mutex<Vec<(u64, Option<Kind>, SharedRoom)>>,
@@ -39,8 +41,9 @@ pub fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Hub {
-    pub fn new(max_rooms: usize) -> Arc<Self> {
+    pub fn new(max_rooms: usize, voice: Option<Sfu>) -> Arc<Self> {
         Arc::new(Self {
+            voice,
             parties: Mutex::default(),
             rooms: Mutex::default(),
             next_id: Mutex::default(),
@@ -84,6 +87,20 @@ impl Hub {
         })
     }
 
+    /// What passes voices on, for a game that has voice.
+    pub fn voice(&self, kind: Kind) -> Option<&Sfu> {
+        self.voice.as_ref().filter(|_| kind.has_voice())
+    }
+
+    /// The private room of this ticket, if it is open.
+    pub fn party(&self, kind: Kind, ticket: &Ticket) -> Option<SharedParty> {
+        let parties = lock(&self.parties);
+        parties
+            .iter()
+            .find(|p| lock(p).is(ticket.code, kind))
+            .cloned()
+    }
+
     fn new_id(&self) -> u64 {
         let mut next = lock(&self.next_id);
         *next += 1;
@@ -109,7 +126,7 @@ impl Hub {
         if public + parties.len() >= self.max_rooms {
             return Err(Refused::Full);
         }
-        let mut party = Party::new(ticket.code, kind);
+        let mut party = Party::new(ticket.code, kind, self.voice(kind).is_some());
         let place = party.enter(ticket, out)?;
         let party = Arc::new(Mutex::new(party));
         parties.push(Arc::clone(&party));
@@ -158,7 +175,19 @@ impl Hub {
 async fn keep(hub: Arc<Hub>, party: SharedParty) {
     loop {
         tokio::time::sleep(PACE).await;
-        if !lock(&party).beat(&hub) {
+        let going_on = lock(&party).beat(&hub);
+        let hangups = lock(&party).take_hangups();
+        if !hangups.is_empty() {
+            let hub = Arc::clone(&hub);
+            tokio::spawn(async move {
+                for Hangup { session, mids } in hangups {
+                    if let Some(sfu) = &hub.voice {
+                        sfu.close(&session, &mids).await;
+                    }
+                }
+            });
+        }
+        if !going_on {
             let mut parties = lock(&hub.parties);
             // Somebody may have come in between; nobody can while the list is locked.
             if lock(&party).is_empty() {
@@ -235,7 +264,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn each_mode_has_its_own_rooms() {
-        let hub = Hub::new(2);
+        let hub = Hub::new(2, None);
         let (infected, _a) = join(&hub).unwrap();
         let (king, _b) = join_mode(&hub, Mode::King).unwrap();
         assert_ne!(infected.room_id, king.room_id);
@@ -246,7 +275,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn quick_join_fills_the_fullest_open_room() {
-        let hub = Hub::new(3);
+        let hub = Hub::new(3, None);
         let mut seats: Vec<_> = (0..10).map(|_| join(&hub).unwrap()).collect();
         assert_eq!(hub.room_count(), 2);
         let (first, second) = (seats[0].0.room_id, seats[9].0.room_id);
@@ -257,7 +286,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn games_never_share_a_room() {
-        let hub = Hub::new(3);
+        let hub = Hub::new(3, None);
         let mut ids: Vec<_> = [Kind::Deck9(Mode::King), Kind::Tag, Kind::Heist, Kind::Tag]
             .map(|kind| hub.join(kind, mpsc::channel(8).0).unwrap().room_id)
             .into();
@@ -269,7 +298,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_full_server_refuses_until_a_receiver_closes() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let mut seats: Vec<_> = (0..8).map(|_| join(&hub).unwrap()).collect();
         assert!(join(&hub).is_none());
         seats.pop();
@@ -278,7 +307,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_room_whose_clock_panics_leaves_the_list_and_lets_its_players_go() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let (seat, mut queue) = join(&hub).unwrap();
         lock(&seat.room).break_it();
         sleep(Duration::from_millis(100)).await;
@@ -293,7 +322,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_empty_room_ends_and_its_clock_does_not_drift() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let seat = join(&hub).unwrap();
         sleep(Duration::from_millis(10_005)).await;
         assert_eq!(lock(&seat.0.room).now(), 600);

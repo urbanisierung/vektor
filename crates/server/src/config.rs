@@ -4,6 +4,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use crate::app::OriginLock;
+use crate::sfu::{App, CLOUDFLARE};
 use axum::http::HeaderName;
 use tracing_subscriber::filter::LevelFilter;
 
@@ -47,6 +48,9 @@ pub struct Config {
     pub allowed_origins: Option<Vec<String>>,
     /// WebTransport (`WT_PORT`, unset: off; `WT_CERT` + `WT_KEY`, both or neither).
     pub web_transport: Option<WtConfig>,
+    /// Voice in private rooms through Cloudflare Realtime (`VOICE_APP_ID` + `VOICE_APP_SECRET`, both or
+    /// neither; unset: off). `VOICE_API`: another address, for tests.
+    pub voice: Option<App>,
 }
 
 impl Config {
@@ -135,7 +139,17 @@ impl Config {
                 pem,
             }),
         };
+        let voice = match (set("VOICE_APP_ID"), set("VOICE_APP_SECRET")) {
+            (None, None) => None,
+            (Some(id), Some(secret)) if id.bytes().all(|b| b.is_ascii_alphanumeric()) => {
+                let api = set("VOICE_API").unwrap_or_else(|| CLOUDFLARE.to_owned());
+                Some(App { api, id, secret })
+            }
+            (Some(_), Some(_)) => return Err("VOICE_APP_ID must be letters and digits".to_owned()),
+            _ => return Err("set VOICE_APP_ID and VOICE_APP_SECRET together".to_owned()),
+        };
         Ok(Self {
+            voice,
             web_transport,
             max_rooms,
             max_per_address,
@@ -183,6 +197,22 @@ mod tests {
         assert_eq!(config.port, 9090);
         assert_eq!(config.log_level, LevelFilter::DEBUG);
         assert_eq!(config.static_dir, Some("/srv/web".into()));
+    }
+
+    #[test]
+    fn voice_needs_both_values_and_never_shows_the_secret() {
+        let with = |id: &'static str, secret: &'static str| {
+            Config::from_lookup(move |k| match k {
+                "VOICE_APP_ID" => Some(id.to_owned()),
+                "VOICE_APP_SECRET" => Some(secret.to_owned()),
+                _ => None,
+            })
+        };
+        assert_eq!(with("", "").unwrap().voice, None);
+        assert!(with("abc1", "").is_err() && with("", "s3cret").is_err());
+        assert!(with("a/b", "s3cret").is_err());
+        let config = with("abc1", "s3cret").unwrap();
+        assert!(config.voice.is_some() && !format!("{config:?}").contains("s3cret"));
     }
 
     #[test]
