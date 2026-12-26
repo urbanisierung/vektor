@@ -1,6 +1,6 @@
 //! What the page sees. packages/formula-wasm/src/index.ts has the same offsets: change both, raise ABI.
 
-use crate::{CARS, FORMULA, Racer, Session, World, track::Track};
+use crate::{CARS, FORMULA, Racer, Session, World, track::Track, track::Tracks};
 use netplay::solid::Solid;
 use netplay::{DT, Host, Input, View};
 
@@ -148,13 +148,13 @@ impl Host for World {
     const WORDS: usize = WORDS;
 
     /// The road is not made of boxes: see the exports of crates/formula-wasm.
-    fn solids(_: &Vec<Track>) -> &[Solid] {
+    fn solids(_: &Tracks) -> &[Solid] {
         &[]
     }
 
     fn draw(
         view: &View<'_, Self>,
-        tracks: &Vec<Track>,
+        tracks: &Tracks,
         _: Input,
         floats: &mut [f32],
         words: &mut [u32],

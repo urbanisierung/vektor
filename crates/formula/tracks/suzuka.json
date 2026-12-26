@@ -1,0 +1,58 @@
+{
+  "layout": "Suzuka.csv",
+  "circuit": "jp-1962",
+  "length": 5807,
+  "start": 200,
+  "heights": "radar",
+  "smooth": 32,
+  "bank": 1.6,
+  "room": 11,
+  "pins": [
+    { "s": 2324, "y": 42.3 },
+    { "s": 4688, "y": 49.7 }
+  ],
+  "bridge": { "over": 4688, "under": 2324 },
+  "hidden": [
+    { "from": 4000, "to": 4110 },
+    { "from": 4320, "to": 4560 }
+  ],
+  "soften": [
+    { "s": 716, "sigma": 16, "reach": 90 },
+    { "s": 880, "sigma": 16, "reach": 120 },
+    { "s": 1104, "sigma": 16, "reach": 80 },
+    { "s": 1240, "sigma": 16, "reach": 90 },
+    { "s": 1400, "sigma": 18, "reach": 100 },
+    { "s": 1600, "sigma": 16, "reach": 120 },
+    { "s": 1735, "sigma": 18, "reach": 100 },
+    { "s": 2299, "sigma": 18, "reach": 90 },
+    { "s": 2459, "sigma": 12, "reach": 80 },
+    { "s": 2919, "sigma": 8, "reach": 90 },
+    { "s": 3215, "sigma": 30, "reach": 140 },
+    { "s": 3950, "sigma": 16, "reach": 200 },
+    { "s": 4974, "sigma": 38, "reach": 170 },
+    { "s": 5386, "sigma": 7, "reach": 50 },
+    { "s": 5442, "sigma": 7, "reach": 50 },
+    { "s": 5600, "sigma": 24, "reach": 130 }
+  ],
+  "rules": [
+    { "from": 5506, "to": 365, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 5540, "to": 371, "side": "right", "to wall": 27, "near": "asphalt" },
+    { "from": 5516, "to": 411, "side": "right", "near": "asphalt", "verge": -0.008 },
+    { "from": 5506, "to": 365, "side": "left", "wall": 9, "far": "grass" },
+    { "from": 430, "to": 760, "side": "left", "near": "asphalt", "apron": 4, "far": "gravel", "wall": 34 },
+    { "from": 850, "to": 965, "side": "right", "near": "grass", "apron": 3, "far": "gravel", "wall": 22 },
+    { "from": 965, "to": 1090, "side": "left", "near": "grass", "apron": 3, "far": "gravel", "wall": 24 },
+    { "from": 1100, "to": 1255, "side": "right", "near": "grass", "apron": 3, "far": "gravel", "wall": 24 },
+    { "from": 1265, "to": 1460, "side": "left", "near": "grass", "apron": 3, "far": "gravel", "wall": 26 },
+    { "from": 1470, "to": 1660, "side": "right", "near": "grass", "apron": 3, "far": "gravel", "wall": 28 },
+    { "from": 2040, "to": 2140, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 26 },
+    { "from": 2195, "to": 2300, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 26 },
+    { "from": 2650, "to": 2790, "side": "right", "near": "asphalt", "apron": 4, "far": "gravel", "wall": 26 },
+    { "from": 3200, "to": 3440, "side": "left", "near": "grass", "apron": 3, "far": "grass" },
+    { "from": 3530, "to": 3910, "side": "right", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 30 },
+    { "from": 4685, "to": 4880, "side": "right", "near": "asphalt", "apron": 10, "far": "gravel", "wall": 32 },
+    { "from": 5120, "to": 5190, "side": "left", "near": "asphalt", "apron": 10, "far": "gravel", "wall": 24 },
+    { "from": 5183, "to": 5250, "side": "right", "near": "asphalt", "apron": 6, "far": "gravel", "wall": 22 },
+    { "from": 5240, "to": 5440, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 24 }
+  ]
+}

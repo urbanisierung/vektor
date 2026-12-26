@@ -19,7 +19,7 @@ use racing::driver::{Mind, Rival, Skill, drive};
 use racing::laps::{Progress, drafts};
 use racing::{Car, FORMULA, Surface, Weather, contact};
 use sky::{Plan, Sky};
-use track::{FACTS, Track};
+use track::{FACTS, Track, Tracks};
 use tyres::Compound;
 
 pub const CARS: usize = 20;
@@ -443,7 +443,7 @@ impl World {
         self.order = NUMBERS;
     }
 
-    pub fn command(&mut self, tracks: &[Track], command: Command) {
+    pub fn command(&mut self, tracks: &Tracks, command: Command) {
         let track = &tracks[usize::from(self.track)];
         match command {
             Command::Help(bits) => {
@@ -692,11 +692,11 @@ impl Game for World {
     /// Online play comes later: a grid of 20 needs a smaller state on the wire.
     const SEATS: usize = 1;
     const FILL: usize = 0;
-    type Level = Vec<Track>;
+    type Level = Tracks;
     type Bots = ();
 
-    fn level() -> Vec<Track> {
-        (0..FACTS.len()).map(Track::load).collect()
+    fn level() -> Tracks {
+        Tracks::default()
     }
     /// `options`: the track.
     fn new(seed: u32, options: u32) -> Self {
@@ -739,7 +739,7 @@ impl Game for World {
             held: 0,
         }
     }
-    fn join(&mut self, tracks: &Vec<Track>, _: usize) {
+    fn join(&mut self, tracks: &Tracks, _: usize) {
         self.count = CARS as u8;
         self.grid(&tracks[usize::from(self.track)], 9, 0.6);
     }
@@ -748,7 +748,7 @@ impl Game for World {
         seat == 0
     }
 
-    fn step(&mut self, tracks: &Vec<Track>, turn: &Turn<'_, Self>) {
+    fn step(&mut self, tracks: &Tracks, turn: &Turn<'_, Self>) {
         let track = &tracks[usize::from(self.track)];
         self.tick = turn.tick;
         self.since += u32::from(!(self.hold_on && self.phase == Phase::Lights));
@@ -853,7 +853,7 @@ impl Game for World {
             (self.phase, self.since) = (Phase::Finished, 0);
         }
     }
-    fn predict(&mut self, _: &Vec<Track>, _: usize, _: Input, _: u32) {}
+    fn predict(&mut self, _: &Tracks, _: usize, _: Input, _: u32) {}
 
     /// Only to compare server and browser: the game is not played online yet.
     fn write(&self, _: Option<&Self>, w: &mut Writer<'_>) {
@@ -875,7 +875,7 @@ impl Game for World {
         self.racers[usize::from(self.own)].car.pos
     }
     /// Full speed, straight ahead: for tests, the page drives by `Autopilot`.
-    fn drive(&self, _: &Vec<Track>, (): &mut (), _: usize, _: u32) -> Input {
+    fn drive(&self, _: &Tracks, (): &mut (), _: usize, _: u32) -> Input {
         let turn = (self.tick / 200 % 3) as i8 - 1;
         Input {
             x: turn * 20,

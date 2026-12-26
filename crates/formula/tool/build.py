@@ -1,6 +1,6 @@
 """Makes tracks/<name>.bin from open map and height data. See tracks/README.md.
 
-    python3 -m venv /tmp/fv && /tmp/fv/bin/pip install numpy pillow
+    python3 -m venv /tmp/fv && /tmp/fv/bin/pip install numpy pillow rasterio
     git clone --depth 1 https://github.com/TUMFTM/racetrack-database /tmp/tum
     git clone --depth 1 https://github.com/bacinger/f1-circuits /tmp/circuits
     /tmp/fv/bin/python crates/formula/tool/build.py /tmp/tum /tmp/circuits spielberg
@@ -80,6 +80,52 @@ class Heights:
         return total
 
 
+class Radar:
+    """https://registry.opendata.aws/copernicus-dem/, 30 m, for where the tiles above are coarse. It sees treetops and stands."""
+
+    def __init__(self):
+        self.sheets = {}
+
+    def sheet(self, lon, lat):
+        import rasterio  # only the circuits with this source need it
+
+        name = f"{'N' if lat >= 0 else 'S'}{abs(lat):02d}_00_{'E' if lon >= 0 else 'W'}{abs(lon):03d}_00"
+        if name not in self.sheets:
+            tile = f"Copernicus_DSM_COG_10_{name}_DEM"
+            url = f"https://copernicus-dem-30m.s3.amazonaws.com/{tile}/{tile}.tif"
+            with urllib.request.urlopen(url, timeout=120) as r, rasterio.MemoryFile(r.read()) as file, file.open() as image:
+                self.sheets[name] = image.read(1), ~image.transform
+        return self.sheets[name]
+
+    def at(self, lon, lat):
+        heights, inverse = self.sheet(math.floor(lon), math.floor(lat))
+        x, y = inverse * (lon, lat)
+        x, y = x - 0.5, y - 0.5
+        x0 = min(max(math.floor(x), 0), heights.shape[1] - 2)
+        y0 = min(max(math.floor(y), 0), heights.shape[0] - 2)
+        (a, b), (c, d) = heights[y0 : y0 + 2, x0 : x0 + 2].astype(float)
+        fx, fy = x - x0, y - y0
+        return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+def grade(up, stiff, pins, hidden):
+    """A road over the ground `up`: as smooth as roads are built, `stiff` in nodes, and below what stands on the ground.
+    `pins`: node, height. `hidden`: nodes under trees, where `up` says nothing."""
+    n = len(up)
+    # Smallest squares with a weight on the change of the slope, on a closed line.
+    bend = 2 * np.eye(n) - np.roll(np.eye(n), 1, 1) - np.roll(np.eye(n), -1, 1)
+    bend = bend.T @ bend * stiff**4
+    y, weight = up.copy(), np.ones(n)
+    held = np.zeros(n)
+    for node, height in pins:
+        held[node], up[node] = 30.0, height
+    for _ in range(12):
+        off = up - y
+        weight = np.where(off > 0, 1 / (1 + (off / 1.0) ** 2), 1 / (1 + (off / 3.0) ** 2)) * np.where(hidden, 0.001, 1) + held
+        y = np.linalg.solve(np.diag(weight) + bend, weight * up)
+    return y
+
+
 def place(line, circuit):
     """Moves the line (metres, no place on earth) onto the circuit's degrees: returns the shift and the origin."""
     c = np.array(circuit["geometry"]["coordinates"])[:, :2]
@@ -120,6 +166,8 @@ def main():
         share = share * share * (3 - 2 * share)
         line = line + (blur(line, rule["sigma"] / STEP) - line) * share
     line, width = resample(line, width, STEP)
+    # `soften` counts from the line in the source, all the rest from ours.
+    line, width = (np.roll(v, -round(how.get("start", 0) / STEP), 0) for v in (line, width))
     n = len(line)
     s = np.arange(n) * lengths(line)[-1] / n
     length = lengths(line)[-1]
@@ -128,11 +176,21 @@ def main():
     # Heights along the road, without the steps of the grid.
     ground = Heights()
     up = np.array([ground.at(lon0 + x / east, lat0 + y / 111_130) for x, y in line])
-    y = blur(up, how["smooth"] / STEP)
+    bridge = how.get("bridge")
+    if how.get("heights") == "radar":
+        radar = Radar()
+        up = np.array([radar.at(lon0 + x / east, lat0 + y / 111_130) for x, y in line])
+        hidden = np.any([(s >= h["from"]) & (s <= h["to"]) for h in how.get("hidden", [])] or [s < 0], axis=0)
+        y = grade(up, how["smooth"] / STEP, [(round(p["s"] / STEP), p["y"]) for p in how.get("pins", [])], hidden)
+    else:
+        y = blur(up, how["smooth"] / STEP)
     for bump in how.get("bumps", []):
         # A crest or a dip that the grid is too coarse for.
         far = (s - bump["s"] + length / 2) % length - length / 2
         y += bump["height"] * np.exp(-0.5 * (far / bump["reach"]) ** 2)
+    if bridge:
+        over, under = (round(bridge[k] / STEP) % n for k in ("over", "under"))
+        print(f"  the bridge: {y[over] - y[under]:.1f} m over the road below")
     low = y.min()
     y -= low
     rise = (np.roll(y, -1) - np.roll(y, 1)) / (2 * STEP) * 100
@@ -188,6 +246,12 @@ def main():
                 elif key in ("camber", "kerb"):
                     e[key][span] = value
 
+    # Where one part of the road crosses another on a bridge, neither gives way to the other.
+    crosses = np.zeros((n, n), bool)
+    if bridge:
+        near = [np.abs((s - bridge[k] + length / 2) % length - length / 2) < 70 for k in ("over", "under")]
+        crosses = np.outer(*near) | np.outer(*near[::-1])
+
     for side, sign in (("left", -1), ("right", 1)):
         e = sides[side]
         # The verge follows the land beside the road.
@@ -206,7 +270,7 @@ def main():
         most = np.full(n, 400.0)
         gap = np.abs((s[:, None] - s[None] + length / 2) % length - length / 2)
         for i in range(n):
-            others = line[gap[i] > 90]
+            others = line[(gap[i] > 90) & ~crosses[i]]
             for out in np.arange(8, 90, 1.0):
                 p = line[i] + right[i] * sign * out
                 if np.hypot(*(others - p).T).min() < out + 1.5:

@@ -1,0 +1,45 @@
+{
+  "layout": "Monza.csv",
+  "circuit": "it-1922",
+  "length": 5793,
+  "start": 232,
+  "heights": "radar",
+  "smooth": 40,
+  "bank": 1.6,
+  "room": 11,
+  "hidden": [
+    { "from": 2088, "to": 2288 },
+    { "from": 2908, "to": 3088 },
+    { "from": 3378, "to": 3658 },
+    { "from": 3768, "to": 3858 },
+    { "from": 4438, "to": 4558 }
+  ],
+  "soften": [
+    { "s": 950, "sigma": 6, "reach": 70 },
+    { "s": 1430, "sigma": 40, "reach": 280 },
+    { "s": 2168, "sigma": 6, "reach": 70 },
+    { "s": 2580, "sigma": 14, "reach": 120 },
+    { "s": 2884, "sigma": 16, "reach": 100 },
+    { "s": 3952, "sigma": 12, "reach": 70 },
+    { "s": 4080, "sigma": 18, "reach": 130 },
+    { "s": 5160, "sigma": 26, "reach": 190 }
+  ],
+  "rules": [
+    { "from": 5529, "to": 385, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 5563, "to": 391, "side": "right", "to wall": 27, "near": "asphalt" },
+    { "from": 5539, "to": 431, "side": "right", "near": "asphalt", "verge": -0.008 },
+    { "from": 5529, "to": 385, "side": "left", "wall": 9, "far": "grass" },
+    { "from": 628, "to": 728, "side": "left", "near": "asphalt", "apron": 18, "far": "grass" },
+    { "from": 718, "to": 808, "side": "right", "near": "asphalt", "apron": 12, "far": "grass" },
+    { "from": 1078, "to": 1468, "side": "left", "near": "grass", "apron": 3, "far": "gravel", "wall": 26 },
+    { "from": 1848, "to": 1938, "side": "right", "near": "asphalt", "apron": 10, "far": "gravel", "wall": 24 },
+    { "from": 1928, "to": 2028, "side": "left", "near": "asphalt", "apron": 6, "far": "gravel", "wall": 20 },
+    { "from": 2228, "to": 2448, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 30 },
+    { "from": 2588, "to": 2748, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 28 },
+    { "from": 3658, "to": 3748, "side": "right", "near": "asphalt", "apron": 4, "far": "gravel", "wall": 28 },
+    { "from": 3748, "to": 3878, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 26 },
+    { "from": 3868, "to": 4018, "side": "right", "near": "asphalt", "apron": 12, "far": "gravel", "wall": 24 },
+    { "from": 4828, "to": 5098, "side": "left", "near": "asphalt", "apron": 14, "far": "gravel", "wall": 40 },
+    { "from": 5098, "to": 5248, "side": "left", "near": "asphalt", "apron": 8, "far": "grass" }
+  ]
+}

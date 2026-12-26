@@ -61,6 +61,10 @@ impl World {
         } else {
             sqrt(p.limit * p.limit + 2.0 * 22.0 * hold * hold * to_slow.max(0.0))
         };
+        if !(0.0..track.lane(p.slow[1])).contains(&x) {
+            // The road may bend before the entry, and right after the exit.
+            speed = speed.min(0.95 * track.line.speed[usize::from(me.car.seg)]);
+        }
         // Behind the other car of the team, if that one stands there.
         let mate = self.racers[..usize::from(self.count)]
             .iter()
@@ -100,7 +104,7 @@ impl World {
         let car = me.car;
         let mut mind = me.mind;
         let mut c = follow(&car, &FORMULA, &track.road, &mut mind, look, d, speed);
-        if speed == f32::MAX {
+        if x > track.lane(p.slow[1]) && speed > v + 5.0 {
             c.throttle = 1.0;
         }
         self.racers[i].mind = mind;

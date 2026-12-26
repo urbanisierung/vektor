@@ -1,0 +1,61 @@
+{
+  "layout": "Spa.csv",
+  "circuit": "be-1925",
+  "length": 7004,
+  "start": 60,
+  "heights": "radar",
+  "smooth": 28,
+  "bank": 1.6,
+  "room": 11,
+  "hidden": [
+    { "from": 1460, "to": 1570 },
+    { "from": 1990, "to": 2060 },
+    { "from": 6160, "to": 6450 }
+  ],
+  "bumps": [
+    { "s": 1015, "height": -2.5, "reach": 45 }
+  ],
+  "soften": [
+    { "s": 404, "sigma": 8, "reach": 80 },
+    { "s": 1064, "sigma": 20, "reach": 90 },
+    { "s": 1180, "sigma": 20, "reach": 120 },
+    { "s": 1290, "sigma": 24, "reach": 100 },
+    { "s": 2428, "sigma": 14, "reach": 80 },
+    { "s": 2510, "sigma": 14, "reach": 70 },
+    { "s": 2676, "sigma": 14, "reach": 90 },
+    { "s": 3060, "sigma": 12, "reach": 130 },
+    { "s": 3307, "sigma": 18, "reach": 100 },
+    { "s": 3880, "sigma": 34, "reach": 220 },
+    { "s": 4030, "sigma": 20, "reach": 150 },
+    { "s": 4530, "sigma": 18, "reach": 120 },
+    { "s": 4680, "sigma": 18, "reach": 110 },
+    { "s": 4955, "sigma": 16, "reach": 100 },
+    { "s": 5190, "sigma": 26, "reach": 140 },
+    { "s": 6190, "sigma": 40, "reach": 180 },
+    { "s": 6751, "sigma": 6, "reach": 50 },
+    { "s": 6797, "sigma": 6, "reach": 50 }
+  ],
+  "rules": [
+    { "from": 6770, "to": 210, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 6804, "to": 216, "side": "right", "to wall": 27, "near": "asphalt" },
+    { "from": 6780, "to": 256, "side": "right", "near": "asphalt", "verge": -0.008 },
+    { "from": 6770, "to": 210, "side": "left", "wall": 9, "far": "grass" },
+    { "from": 280, "to": 410, "side": "left", "near": "asphalt", "apron": 22, "far": "grass", "wall": 30 },
+    { "from": 1035, "to": 1190, "side": "left", "near": "asphalt", "apron": 10, "far": "gravel", "wall": 24 },
+    { "from": 1195, "to": 1340, "side": "right", "near": "asphalt", "apron": 16, "far": "gravel", "wall": 26 },
+    { "from": 2300, "to": 2410, "side": "left", "near": "asphalt", "apron": 24, "far": "grass", "wall": 34 },
+    { "from": 2395, "to": 2500, "side": "right", "near": "asphalt", "apron": 10, "far": "gravel", "wall": 22 },
+    { "from": 2530, "to": 2670, "side": "left", "near": "asphalt", "apron": 8, "far": "gravel", "wall": 26 },
+    { "from": 2895, "to": 3130, "side": "left", "near": "asphalt", "apron": 4, "far": "gravel", "wall": 30 },
+    { "from": 3165, "to": 3310, "side": "right", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 24 },
+    { "from": 3670, "to": 4110, "side": "right", "near": "asphalt", "apron": 14, "far": "gravel", "wall": 38 },
+    { "from": 4340, "to": 4510, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 28 },
+    { "from": 4505, "to": 4680, "side": "right", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 26 },
+    { "from": 4800, "to": 4950, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel", "wall": 28 },
+    { "from": 4990, "to": 5200, "side": "left", "near": "asphalt", "apron": 8, "far": "gravel", "wall": 32 },
+    { "from": 5700, "to": 5900, "side": "right", "near": "asphalt", "apron": 6, "far": "grass" },
+    { "from": 6020, "to": 6230, "side": "right", "near": "asphalt", "apron": 12, "far": "gravel", "wall": 32 },
+    { "from": 6600, "to": 6680, "side": "left", "near": "asphalt", "apron": 16, "far": "grass", "wall": 28 },
+    { "from": 6668, "to": 6740, "side": "right", "near": "asphalt", "apron": 10, "far": "grass" }
+  ]
+}

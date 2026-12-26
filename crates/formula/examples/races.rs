@@ -1,5 +1,6 @@
 //! Whole races between computers: `cargo run --release -p formula --example races [races] [laps] [level] [weather 0..3] [place]`.
 //! `place`: where car 0 starts (the computer drives it, too); `OWN` is its pace, 0.76..1.12; `TRACE=1` names every hard touch of the first race.
+//! `TRACK=0..4`: which circuit.
 
 use formula::command::Command;
 use formula::sky::Plan;
@@ -122,7 +123,8 @@ fn main() {
 
 fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> Tally {
     let tracks = World::level();
-    let mut w = World::new(seed, 0);
+    let circuit = std::env::var("TRACK").map_or(0, |v| v.parse().expect("a number"));
+    let mut w = World::new(seed, circuit);
     w.command(&tracks, Command::Sky(plan));
     let start = Command::Race {
         laps,
@@ -132,7 +134,7 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
     };
     w.command(&tracks, start);
     // Car 0 starts on what the computer would take.
-    let compound = w.first_set(&tracks[0], 0);
+    let compound = w.first_set(&tracks[circuit as usize], 0);
     w.command(
         &tracks,
         Command::Setup {
@@ -151,7 +153,7 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
     let mut before = w.order;
     let mut sets = [[false; 5]; CARS];
     let inputs = [Input::default(); MAX_SEATS];
-    let limit = 60 * (95 * u32::from(laps) + 90);
+    let limit = 60 * (140 * u32::from(laps) + 90);
     while w.tick < limit
         && !w.racers[..usize::from(w.count)]
             .iter()
