@@ -48,7 +48,7 @@ export const PLACES = {
   honey: { at: [-15.6, 0, -5.4] as P3, r: 0.6 },
   water: { at: [16.6, 5.5, -7.2] as P3, r: 1.3 },
   high: { at: [-8.9, 7.6, -14.9] as P3, r: 0.45 },
-  curtain: { at: [8.3, 0, -14.6] as P3, r: 0.4 },
+  curtain: { at: [10.2, 0, -14.6] as P3, r: 0.4 },
   box: { at: [14.0, 0, 13.4] as P3, r: 0.1 },
 } as const;
 export type PlaceId = keyof typeof PLACES;

@@ -62,6 +62,7 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
   football: { loading: "Switching on the floodlights" },
   wayleave: { loading: "Surveying the land" },
   greenwave: { loading: "Waiting for green" },
+  rugrailway: { loading: "Emptying the toy box" },
   happypath: { loading: "Unrolling the diagram" },
   gallery: { loading: "Unlocking the doors" },
 };

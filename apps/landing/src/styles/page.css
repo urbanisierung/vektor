@@ -183,6 +183,27 @@
     --cascivo-color-accent-active: #97f8c1;
   }
 
+  /* A child's room in the morning: paper, beech and the red of the engine. */
+  [data-mood="rugrailway"] {
+    --deck-blue: #33668f;
+    --deck-yellow: #e9ae3a;
+    --deck-dark: #3b2f2a;
+    --deck-pillar: linear-gradient(90deg, #e4c08f, #f1d7ae 35%, #d8b07b);
+    --deck-pillar-edge: #c99a63;
+    --deck-number: #3b2f2a;
+    --deck-scrim: rgb(251 244 228 / 86%);
+    --cascivo-color-background: #fbf4e4;
+    --cascivo-color-surface: #fffaf0;
+    --cascivo-color-surface-2: #f3e6cb;
+    --cascivo-color-foreground: #33271f;
+    --cascivo-color-foreground-muted: #65554a;
+    --cascivo-color-accent: #b23a27;
+    --cascivo-color-accent-foreground: #fff;
+    --cascivo-color-text-on-accent: #fff;
+    --cascivo-color-accent-hover: #98301f;
+    --cascivo-color-accent-active: #7f2618;
+  }
+
   [data-mood="wayleave"] {
     --deck-blue: #24584f;
     --deck-yellow: #7fc8a9;

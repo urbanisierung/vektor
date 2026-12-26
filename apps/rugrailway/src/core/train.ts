@@ -68,7 +68,7 @@ export class Train {
         { edge: first, back: leg.back },
         { edge: second, back: leg.back },
       ];
-      return leg.back ? both.reverse() : both;
+      return leg.back ? both.toReversed() : both;
     });
     this.trim();
   }

@@ -111,6 +111,12 @@ test("Wayleave is played alone, from its own folder", () => {
   expect(soloOnly("wayleave")).toBe(true);
 });
 
+test("Rug Railway is played from its own folder, without a server", () => {
+  expect(pageUrl("/", "rugrailway")).toBe("/rugrailway/");
+  expect(gameUrl("/", "solo", "", "", "rugrailway")).toBe("/rugrailway/play/index.html?offline=");
+  expect(soloOnly("rugrailway")).toBe(true);
+});
+
 test("Green Wave is driven alone, from its own folder", () => {
   expect(pageUrl("/", "greenwave")).toBe("/greenwave/");
   expect(gameUrl("/", "solo", "", "", "greenwave")).toBe("/greenwave/play/index.html?offline=");

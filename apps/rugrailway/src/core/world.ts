@@ -85,10 +85,14 @@ export class World {
   }
   /** Everything back into the box. */
   clear(): void {
-    for (const edge of [...this.net.edges]) this.net.remove(edge);
+    this.empty();
     this.riders = passengers();
     this.strokes.clear();
     this.begin();
+  }
+
+  private empty(): void {
+    while (this.net.edges.length > 0) this.net.remove(this.net.edges[0]!);
   }
 
   get length(): number {
@@ -316,6 +320,8 @@ export class World {
         if (p.train === 1) {
           p.pos.set(gone.bodies.at(-1)!.pos);
           this.out(p, null);
+          // It has not been where it wanted to.
+          p.train = -1;
         }
       return true;
     }
@@ -337,6 +343,7 @@ export class World {
     const owl = this.riders.find((p) => p.who === "owl")!;
     if (on && owl.mood === "wishing") {
       owl.trips++;
+      owl.wants = false;
       set(owl, "happy");
       this.events.push({ kind: "arrive", who: "owl", at: owl.pos });
     }
@@ -477,8 +484,9 @@ export class World {
         if (this.hop(p)) {
           const arrived = p.train >= 0;
           p.train = -1;
-          set(p, arrived ? "happy" : p.trips === 0 ? "wishing" : "idle");
+          set(p, arrived ? "happy" : p.wants ? "wishing" : "idle");
           if (arrived) {
+            p.wants = false;
             p.trips++;
             this.events.push({ kind: "arrive", who: p.who, at: p.pos });
           }
@@ -535,7 +543,7 @@ export class World {
   }
   /** What does not make sense is left out: a railway from an older version must not stop the game. */
   load(saved: Saved): void {
-    for (const edge of [...this.net.edges]) this.net.remove(edge);
+    this.empty();
     this.events.length = 0;
     this.net.load(saved.track);
     this.trains.length = 0;
@@ -547,7 +555,7 @@ export class World {
       this.trains.push(train);
     }
     if (this.trains.length === 0) {
-      for (const edge of [...this.net.edges]) this.net.remove(edge);
+      this.empty();
       this.begin();
     } else this.events.push({ kind: "laid", edges: [...this.net.edges], at: [] });
     for (const s of saved.riders) {

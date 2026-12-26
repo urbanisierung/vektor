@@ -37,6 +37,8 @@ export interface Passenger {
   since: number;
   /** How often it has arrived. */
   trips: number;
+  /** It has told its wish, and has not been there yet. */
+  wants: boolean;
 }
 
 export const HOME: Readonly<Record<Who, { at: P3; yaw: number; wish: Wish }>> = {
@@ -92,6 +94,7 @@ export const passengers = (): Passenger[] =>
       seat: 0,
       since: 0,
       trips: 0,
+      wants: false,
     };
   });
 
@@ -113,6 +116,7 @@ export function wishes(all: readonly Passenger[], night: boolean): Passenger | n
   const next = due.toSorted((a, b) => a.trips - b.trips)[0];
   if (!next) return null;
   if (next.trips > 0) next.wish = another(next);
+  next.wants = true;
   set(next, "wishing");
   return next;
 }

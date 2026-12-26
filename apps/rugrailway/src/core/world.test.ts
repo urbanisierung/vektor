@@ -230,3 +230,27 @@ describe("passengers", () => {
     expect(world.net.near(bear.pos[0]!, bear.pos[1]!, bear.pos[2]!, 0.9)).toBeNull();
   });
 });
+
+describe("wishes", () => {
+  it("never outnumber the seats, also when track pushes toys aside", () => {
+    const world = new World();
+    // Right through the bird and the sock.
+    draw(world, [
+      [2.1, Y, -0.2],
+      [6, Y, -2],
+      [5, Y, -5.6],
+      [1.4, Y, -5.6],
+      [-4, Y, -5],
+      [-6.4, Y, -4.6],
+      [-8, Y, -2],
+      [-5.3, Y, -0.4],
+    ]);
+    let most = 0;
+    run(world, 120, () => {
+      const busy = world.riders.filter((p) => p.wants).length;
+      most = Math.max(most, busy);
+    });
+    expect(most).toBe(2);
+    expect(world.riders.find((p) => p.who === "bear")!.wants).toBe(true);
+  });
+});

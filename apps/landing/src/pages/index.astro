@@ -12,6 +12,7 @@ import deck9 from "../stills/hero.webp";
 import gallery from "../stills/gallery-hero.webp";
 import heist from "../stills/heist-hero.webp";
 import greenwave from "../stills/greenwave-hero.webp";
+import rugrailway from "../stills/rugrailway-hero.webp";
 import happypath from "../stills/happypath-hero.webp";
 import hudson from "../stills/hudson-hero.webp";
 import longshadow from "../stills/longshadow-haverley.webp";
@@ -85,6 +86,13 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     text: "Race five rivals through New York at night. The traffic lights run in waves: ride the green and it carries you. Send your drive to a friend as a link.",
   },
   {
+    game: "rugrailway",
+    still: rugrailway,
+    alt: "A wooden toy train on a patterned rug in morning sun, with a knitted bear beside the track",
+    stripe: "#e9ae3a",
+    text: "For children from about four to seven. Draw a line on the rug, and it becomes wooden track. A small train drives over it, and one tap gets you in.",
+  },
+  {
     game: "happypath",
     still: happypath,
     alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right",
@@ -102,8 +110,8 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
 ---
 
 <Page
-  title="Vektor: ten games and a museum in your browser"
-  description="Vektor is a WebGPU engine with ten browser games and a museum: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Hudson, Floodlight, Wayleave, Green Wave, Happy Path and After Hours. Play each on your own, with nothing to install."
+  title="Vektor: eleven games and a museum in your browser"
+  description="Vektor is a WebGPU engine with eleven browser games and a museum: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Hudson, Floodlight, Wayleave, Green Wave, Rug Railway, Happy Path and After Hours. Play each on your own, with nothing to install."
   color="#0a0c10"
   mood="vektor"
 >
@@ -111,8 +119,8 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     <header class="intro">
       <h1>Vektor</h1>
       <p class="lead">
-        A WebGPU engine with ten games and a museum made for it. They run in the browser with nothing to install,
-        and you can play each one alone: race, drift, climb, fly, play football, build a city, repair a cluster, walk through a diagram, or only look at the art.
+        A WebGPU engine with eleven games and a museum made for it. They run in the browser with nothing to install,
+        and you can play each one alone: race, drift, climb, fly, play football, build a city, repair a cluster, walk through a diagram, lay a toy railway, or only look at the art.
       </p>
       <Play client:load base={base} server={server} hub />
     </header>

@@ -594,6 +594,9 @@ importers:
       '@vektor/longshadow':
         specifier: workspace:*
         version: link:../longshadow
+      '@vektor/rugrailway':
+        specifier: workspace:*
+        version: link:../rugrailway
       '@vektor/tag':
         specifier: workspace:*
         version: link:../tag

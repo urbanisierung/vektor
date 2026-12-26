@@ -56,6 +56,14 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  rugrailway: {
+    name: "Rug Railway",
+    dir: "rugrailway",
+    path: "rugrailway/",
+    page: "rugrailway/",
+    socket: "",
+    soloOnly: true,
+  },
   happypath: {
     name: "Happy Path",
     dir: "happypath",

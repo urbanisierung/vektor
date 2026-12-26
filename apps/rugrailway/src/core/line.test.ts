@@ -24,6 +24,13 @@ const steepest = (p: Float32Array): number => {
 };
 const Y = 0.16;
 
+const over = (p: Float32Array, x: number, z: number): number[] => {
+  const found: number[] = [];
+  for (let i = 0; i < p.length; i += 3)
+    if (Math.hypot(p[i]! - x, p[i + 2]! - z) < 0.3) found.push(p[i + 1]!);
+  return found;
+};
+
 describe("a line becomes track", () => {
   it("is nothing when it is only a tap", () => {
     expect(lay([0, Y, 0, 0.2, Y, 0.1], null, null)).toBeNull();
@@ -128,12 +135,6 @@ describe("a line becomes track", () => {
       null,
       [{ points: low }],
     )!;
-    const over = (p: Float32Array, x: number, z: number): number[] => {
-      const found: number[] = [];
-      for (let i = 0; i < p.length; i += 3)
-        if (Math.hypot(p[i]! - x, p[i + 2]! - z) < 0.3) found.push(p[i + 1]!);
-      return found;
-    };
     expect(Math.min(...over(points, -6, -1))).toBeGreaterThan(Y + CLEAR - 0.1);
     const eight = lay(
       drawn([
