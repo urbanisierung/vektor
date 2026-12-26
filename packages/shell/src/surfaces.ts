@@ -97,29 +97,6 @@ function drawPicture(
   return new Float32Array(data.buffer as ArrayBuffer);
 }
 
-/** Without its finest level: a quarter of the memory. Normals and roughness of half the texels, colours keep all. */
-function halved(device: GPUDevice, from: GPUTexture): GPUTexture {
-  const { width, height, depthOrArrayLayers, mipLevelCount, format, label } = from;
-  const to = device.createTexture({
-    label,
-    format,
-    size: [width / 2, height / 2, depthOrArrayLayers],
-    mipLevelCount: mipLevelCount - 1,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  const encoder = device.createCommandEncoder();
-  for (let level = 1; level < mipLevelCount; level++) {
-    encoder.copyTextureToTexture(
-      { texture: from, mipLevel: level },
-      { texture: to, mipLevel: level - 1 },
-      [width >> level, height >> level, depthOrArrayLayers],
-    );
-  }
-  device.queue.submit([encoder.finish()]);
-  from.destroy();
-  return to;
-}
-
 /** `texels` a side. The textures are the game's: a part may write into its own layers later on (screens). */
 export async function loadLayers(
   engine: Engine,
@@ -128,8 +105,6 @@ export async function loadLayers(
 ): Promise<MaterialTextures> {
   const jobs = surfaceJobs(sets, drawPicture, texels);
   const textures = await paintSurfaces(engine.context.device, jobs, texels);
-  if (engine.context.quality.tier === "phone")
-    textures.surface = halved(engine.context.device, textures.surface);
   engine.setMaterialTextures(textures);
   return textures;
 }

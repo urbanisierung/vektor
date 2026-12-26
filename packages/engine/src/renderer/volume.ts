@@ -22,7 +22,7 @@ const TILE = 10;
 /** Pieces tested per frame, over all views: a small level is captured at once, a large one in turns. */
 const PIECE_VIEWS = 4_000_000;
 /** On phones, where a row of pictures is taken in parts if it would be more. */
-const LEAN_PIECE_VIEWS = 1 << 21;
+const LEAN_PIECE_VIEWS = 1 << 20;
 const ALBEDO = "rgba8unorm";
 const SHAPE = "rgba16float";
 

@@ -17,11 +17,11 @@ interface Hung {
 }
 
 /** Texels of sharp tiles that may be there at once. */
-const BUDGET = { phone: 3e6, low: 4e6, medium: 9e6, high: 15e6, ultra: 24e6 } as const;
+const BUDGET = { phone: 1.8e6, low: 4e6, medium: 9e6, high: 15e6, ultra: 24e6 } as const;
 /** The small ones, all together 16 million texels, are made smaller still where memory is short. */
-const SMALL = { phone: 0.35, low: 0.5, medium: 0.7, high: 1, ultra: 1 } as const;
+const SMALL = { phone: 0.25, low: 0.5, medium: 0.7, high: 1, ultra: 1 } as const;
 /** Pages of 4 million for them, the valley and the labels: see `picturePages` of the engine. */
-export const PAGES = { phone: 3, low: 6, medium: 9, high: 14, ultra: 17 } as const;
+export const PAGES = { phone: 2, low: 6, medium: 9, high: 14, ultra: 17 } as const;
 
 const texels = ({ sheet }: Hung): number =>
   sheet.sharp[0] * sheet.sharp[1] * sheet.grid[0] * sheet.grid[1];
