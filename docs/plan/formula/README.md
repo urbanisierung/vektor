@@ -266,3 +266,4 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Found by playing: two blows ended the player's race, now about seven; the rookies were 12 s a lap faster than a beginner; a shower came in the one qualifying lap; F did nothing, and the gamepad's Back both changed
   the camera and called a stop (now d-pad up); a second finger could not press Pause in Safari; thumbs had no way back onto the road.
 - Speed test: `?bench`, `src/bench.ts`. That it runs, about 3 min: `pnpm --filter @vektor/formula bench out.png`.
+- `play.mjs` with pictures shows menus and display right, but the scene behind them black (something drawn only once is skipped while it does not draw). For the scene take stills, `team=4&number=77&helmet=4` for another car.
