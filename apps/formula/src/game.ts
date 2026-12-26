@@ -50,6 +50,7 @@ export async function create(
       back: false,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
     },
+    ground: null,
   };
   await loadSurfaces(engine, Number(params.get("texels")));
   const play = createPlay(all);
