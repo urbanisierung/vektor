@@ -57,6 +57,7 @@ export async function create(
       car: 0,
       back: false,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      line: params.has("line"),
     },
     ground: null,
   };
