@@ -22,11 +22,21 @@ export interface Stage {
   /** Of the circuit: its folder under public/. */
   readonly track: string;
   readonly view: View;
+  /** The land as it is drawn. Written by land/ after `prepare` of venue/ground.ts, before the parts behind it are made. */
+  ground: Ground | null;
 }
 
-/** Which camera is on. Written by play/, read by all. */
+/** A square grid of heights around the origin, rows along x, then z, metres. */
+export interface Ground {
+  readonly side: number;
+  readonly spacing: number;
+  readonly heights: Float32Array<ArrayBuffer>;
+}
+
+/** Which camera is on. `camera` and `back` are written by feel/ (its keys), the rest by play/, which may set all; read by all. */
 export interface View {
-  camera: "chase" | "cockpit" | "tv";
+  /** `nose` and `pod` are cameras on the car: over its nose, and over the driver's head. `tv`: somebody else moves the camera. */
+  camera: "chase" | "cockpit" | "nose" | "pod" | "tv";
   /** The car it follows: the player's, or after the finish another one. */
   car: number;
   back: boolean;
