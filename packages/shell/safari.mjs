@@ -359,6 +359,24 @@ function footprint() {
   return `MEMORY graphics ${of("WebKit.GPU")} page ${of("WebKit.WebContent")}`;
 }
 
+/** What the process for graphics holds, by kind, the largest first. */
+function kinds() {
+  const pid = execFileSync("ps", ["-axo", "pid=,comm="], { encoding: "utf8" })
+    .split("\n")
+    .find((l) => l.includes("WebKit.GPU"))
+    ?.trim()
+    .split(" ")[0];
+  if (!pid) return "";
+  const text = execFileSync("sudo", ["footprint", pid], { encoding: "utf8" });
+  const from = text.indexOf("Dirty");
+  return text
+    .slice(from)
+    .split("\n")
+    .slice(0, 14)
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .join("\n    ");
+}
+
 mkdirSync(out, { recursive: true });
 const browser = await { mac, webkit, iphone }[where]();
 let bad = 0;
@@ -372,6 +390,7 @@ for (const [game, path] of Object.entries(GAMES)) {
       await sleep(5000);
       if (process.platform === "darwin") console.log(`${waited + 5} s ${footprint()}`);
     }
+    if (process.platform === "darwin") console.log(`MEMORY by kind: ${kinds()}`);
     await browser.shut(join(out, `${where}-${game}.png`));
   } catch (error) {
     log.push(`driver: ${error}`);
