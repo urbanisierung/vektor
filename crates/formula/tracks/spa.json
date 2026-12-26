@@ -15,7 +15,11 @@
   "bumps": [
     { "s": 1015, "height": -2.5, "reach": 45 }
   ],
-  "leafy": 3,
+  "leafy": 1.5,
+  "alone": 160,
+  "bushes": 280,
+  "larches": false,
+  "streams": 3.4,
   "round": 6,
   "tight": 0.5,
   "soften": [

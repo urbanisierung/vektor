@@ -223,6 +223,14 @@ def main():
     land, nodes = make(name)
     # How many trees of ten have leaves, in the woods; Styria's are spruces.
     leafy_share = how.get("leafy", 0) / 10
+    # Where the woods are large, trees of their own cost a phone more memory than they show.
+    alone = how.get("alone", NEAR_WOOD)
+    # Metres from the road up to which bushes grow: they have no picture for the distance.
+    bushes = how.get("bushes", math.inf)
+    # Without larches their two pictures (their own, that of the mixed wood) need no memory either.
+    larches = how.get("larches", True)
+    # Metres of water that a stream shows, where the map has only its line. None by default.
+    stream_width = how.get("streams", 0)
     far_heights, far_wood = far(name, where, chart, out)
 
     grid = Raster(SIDE, SPACING, -HALF)
@@ -266,6 +274,12 @@ def main():
             continue
         (ponds if parts(shape) else streams).append(shape)
     ponds = [q for s in ponds for q in parts(s.intersection(square)) if q.area > 150]
+    if stream_width:
+        # Not under roads and circuit, and not in the woods' ditches: they count from 60 m on.
+        dry = shapely.union_all([shapely.LineString(np.r_[p, p[:1]]).buffer(32)] + [w.buffer(5) for ways in lines.values() for w in ways])
+        for bed in parts(shapely.union_all([s.buffer(stream_width / 2) for s in streams]).intersection(square).difference(dry)):
+            if bed.area > 60 * stream_width:
+                ponds.append(bed)
 
     # Fields: farmland and meadows, cut by roads and streams, then by those who inherited them.
     cuts = shapely.union_all(
@@ -414,19 +428,21 @@ def main():
 
     S = {k: i for i, k in enumerate(TREES)}
     x, z = sow(5.2)
-    ok = look(wood & free, x, z) & (look(middle, x, z) < NEAR_WOOD)
+    ok = look(wood & free, x, z) & (look(middle, x, z) < alone)
     x, z = x[ok], z[ok]
     rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
     leafy = dice < np.maximum(np.where(rim < 9, 0.5, np.where(how > 1.1, 0.45, 0.05)), leafy_share)
-    larch = ~leafy & (rng.random(len(x)) < np.where(how < -0.8, 0.5, 0.12))
+    larch = ~leafy & (rng.random(len(x)) < np.where(how < -0.8, 0.5, 0.12)) & larches
     size = (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.78, 1.14, len(x)) * np.where(rim < 6, 0.82, 1)
     add(np.where(leafy, np.where((rim < 6) & (dice < 0.2), S["small"], S["beech"]), np.where(larch, S["larch"], S["spruce"])), size, x, z)
 
     x, z = sow(13.5)
-    ok = look(wood, x, z) & (look(middle, x, z) >= NEAR_WOOD - 6) & (look(edge, x, z) > 5) & ~look(clear | occupied | paved, x, z)
+    ok = look(wood, x, z) & (look(middle, x, z) >= alone - 6) & (look(edge, x, z) > 5) & ~look(clear | occupied | paved, x, z)
     x, z = x[ok], z[ok]
     rim, old, how, dice = look(edge, x, z), look(stand, x, z), look(mix, x, z), rng.random(len(x))
     kind = np.where(dice < np.maximum(np.where(rim < 12, 0.4, np.where(how > 1.1, 0.5, 0.04)), leafy_share), S["beeches"], np.where(dice > np.where(how < -0.8, 0.4, 0.86), S["mixed"], S["spruces"]))
+    if not larches:
+        kind = np.where(kind == S["mixed"], S["spruces"], kind)
     add(kind, (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.88, 1.08, len(x)), x, z)
 
     # Clearings grow over; streams run between alders; hedges and single trees stand where fields meet.
@@ -483,7 +499,7 @@ def main():
     ok = ndimage.map_coordinates(far_wood.astype(float), at, order=1, mode="nearest") > 128
     y = ndimage.map_coordinates(far_heights, at, order=1, mode="nearest") - 1.2
     dice = rng.random(len(x))
-    kinds = np.where(dice > 1 - leafy_share, S["beeches"], np.where(dice < 0.76, S["spruces"], np.where(dice < 0.9, S["mixed"], S["beeches"])))
+    kinds = np.where(dice > 1 - leafy_share, S["beeches"], np.where(dice < 0.76, S["spruces"], np.where((dice < 0.9) & larches, S["mixed"], S["beeches"])))
     outer = np.zeros(int(ok.sum()), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2"), ("y", "<i2")])
     outer["kind"], outer["size"] = kinds[ok], (rng.uniform(90, 122, len(x)))[ok]
     outer["x"], outer["z"], outer["y"] = np.round(x[ok] * 8), np.round(z[ok] * 8), np.round(y[ok] * 10)
@@ -493,6 +509,9 @@ def main():
         v = np.concatenate([f[i] for f in found])
         trees[key] = np.round(v * 8) if i > 1 else v
     trees = trees[(np.abs(trees["x"]) < HALF * 8) & (np.abs(trees["z"]) < HALF * 8)]
+    trees = trees[(trees["kind"] != S["bush"]) | (tree.query(np.stack([trees["x"], trees["z"]], -1) / 8)[0] < bushes)]
+    if not larches:
+        trees["kind"][trees["kind"] == S["larch"]] = S["spruce"]
     trees = trees[np.argsort(trees["kind"], kind="stable")]
     outer = outer[np.argsort(outer["kind"], kind="stable")]
 
