@@ -8,6 +8,7 @@ import type { Part, Stage } from "./part";
 import { createPlay } from "./play";
 import { createRoad } from "./road";
 import { createShow } from "./show";
+import { createCrew } from "./show/crew";
 import { createSky } from "./sky";
 import { createSound } from "./sound";
 import { loadSurfaces } from "./surfaces";
@@ -86,6 +87,7 @@ export async function create(
     await createLand(all),
     await createVenue(all),
     createCars(all),
+    createCrew(all, engine.context.quality.tier === "phone"),
   ];
   if (!still) {
     session.paused = false;

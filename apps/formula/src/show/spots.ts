@@ -4,6 +4,7 @@
  */
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
+import { SPIELBERG as BARRIERS } from "../road/barriers/spielberg";
 import { heightAt } from "../venue/ground";
 import { behindWall, outOf, sign, type Venue, wrap } from "../venue/plan";
 import type { Air } from "./air";
@@ -43,6 +44,12 @@ interface Seen {
   to: number;
 }
 
+const fenced = (s: number, side: "left" | "right"): boolean =>
+  BARRIERS[side].base.some(
+    ({ from, to, kind }) =>
+      kind === "concrete" &&
+      (from < to ? s >= from - 6 && s <= to + 6 : s >= from - 6 || s <= to + 6),
+  );
 function candidates(road: Road, ground: Ground, venue: Venue, air: Air): Spotter[] {
   const out: Spotter[] = [];
   for (const { model, s, side, behind, turn } of venue.things) {
@@ -61,7 +68,9 @@ function candidates(road: Road, ground: Ground, venue: Venue, air: Air): Spotter
         [22, 12],
       ] as const) {
         const { x, y, z } = behindWall(road, s, side, behind);
-        const eye = Math.max(y + up, heightAt(ground, x, z) + (behind > 5 ? up : 2));
+        // Near the concrete wall it stands on a scaffold, to look over the fence.
+        const lift = behind < 5 && fenced(s, side) ? Math.max(up, 3.8 + 0.4 * behind) : up;
+        const eye = Math.max(y + lift, heightAt(ground, x, z) + (behind > 5 ? up : 2));
         let free = true;
         for (const [dx, dz] of [
           [0, 0],

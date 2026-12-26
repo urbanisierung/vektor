@@ -2,7 +2,7 @@
  * What the cars did, for replays: no picture and no second sim. The last 30 s finely, the whole session coarser; `read` puts any
  * moment back into the sim's floats and words, and every part draws it as if it happened now.
  */
-import { Car, CAR_STRIDE, CARS, Own, OWN_AT, Word } from "@vektor/formula-wasm";
+import { Car, CAR_STRIDE, CARS, Own, OWN_AT, Pit, pitOf, Word } from "@vektor/formula-wasm";
 
 /** Words of a car on the tape, and of what is there once: race time, lap time, `HEAD`. */
 const CAR_WORDS = 10;
@@ -36,6 +36,8 @@ const pack = (v: number, most: number, bits: number): number => {
 };
 const unpack = (n: number, most: number, bits: number): number =>
   ((n & (2 ** bits - 1)) * most) / (2 ** bits - 1);
+
+const standing = (status: number): boolean => pitOf(status) === Pit.standing;
 
 function write(out: Uint32Array, at: number, floats: Float32Array, words: Uint32Array): void {
   let o = at;
@@ -73,6 +75,11 @@ function write(out: Uint32Array, at: number, floats: Float32Array, words: Uint32
       wheels |= pack(n(Car.slip + w), 2, 4) << (16 + w * 4);
     }
     out[o + 4] = press;
+    // The wheels of a car at its box stand still: how long it has stood and what it waits for take their place.
+    if (standing(words[Word.status + car]!))
+      wheels =
+        Math.round(clamp(n(Car.stood) * 256, 0, 65535)) |
+        (Math.round(clamp(n(Car.penalty) * 8, 0, 65535)) << 16);
     out[o + 5] = wheels;
     out[o + 6] =
       (Math.round(clamp(n(Car.steer) * 250, -127, 127)) & 255) |
@@ -248,10 +255,19 @@ export function createTape(): Tape {
         const [qx, qy, qz, qw] = [p[0]! / long, p[1]! / long, p[2]! / long, p[3]! / long];
         const speed = -2 * (qx * qz + qw * qy) * vx - (1 - 2 * (qx * qx + qy * qy)) * vz;
         floats[f + Car.speed] = speed;
+        const [stands, stood] = [standing(w[a + 8]!), standing(w[b + 8]!)];
+        const [turnA, turnB] = [stands ? 0 : w[a + 5]!, stood ? 0 : w[b + 5]!];
+        const turned = (shift: number, most: number): number =>
+          mix(unpack(turnA >>> shift, most, 4), unpack(turnB >>> shift, most, 4));
+        if (stands || stood) {
+          const it = w[(stands ? a : b) + 5]!;
+          floats[f + Car.stood] = Math.max(0, (it & 65535) / 256 + time - (stands ? ta : tb));
+          floats[f + Car.penalty] = (it >>> 16) / 8;
+        }
         for (let k = 0; k < 4; k++) {
           floats[f + Car.press + k] = mix(small(w[a + 4]!, k * 8), small(w[b + 4]!, k * 8)) / 1000;
-          floats[f + Car.spin + k] = (share(5, k * 4, 1.5) * speed) / 0.355;
-          floats[f + Car.slip + k] = share(5, 16 + k * 4, 2);
+          floats[f + Car.spin + k] = (turned(k * 4, 1.5) * speed) / 0.355;
+          floats[f + Car.slip + k] = turned(16 + k * 4, 2);
         }
         floats[f + Car.steer] = mix(small(w[a + 6]!, 0), small(w[b + 6]!, 0)) / 250;
         floats[f + Car.rpm] = mix((w[a + 6]! >>> 8) & 255, (w[b + 6]! >>> 8) & 255) * 60;

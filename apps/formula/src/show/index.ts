@@ -3,13 +3,24 @@
  * another moment of the race into the sim's floats; `update` places the camera after play/ and before feel/.
  */
 import { isLean } from "@vektor/engine";
-import { Car, CAR_STRIDE, has, Phase, placeOf, Status, Word } from "@vektor/formula-wasm";
+import {
+  Car,
+  CAR_STRIDE,
+  CARS,
+  has,
+  Phase,
+  Pit,
+  pitOf,
+  placeOf,
+  Status,
+  Word,
+} from "@vektor/formula-wasm";
 import { dressed, TEAMS } from "../cars/teams";
 import { DRIVERS, teamOf as teamFor } from "../names";
 import type { Part, Show, Stage, View } from "../part";
 import { music } from "../sound";
 import { heightAt } from "../venue/ground";
-import { behindWall, sign, spotAt } from "../venue/plan";
+import { behindWall, sign, spotAt, wrap } from "../venue/plan";
 import { VENUES } from "../venue/tracks";
 import { type Air, createAir } from "./air";
 import { createDeck, type Deck } from "./deck";
@@ -30,6 +41,8 @@ const FLAG = { waits: 1.3, before: 2.4, after: 1.1, pace: 0.65 } as const;
 const BACK = 6.5;
 /** The computer's own race behind the menu. */
 const WATCHED = { laps: 5, place: 9, rivals: 19, level: 0.75 } as const;
+/** Ticks of the start lights: along the grid until shortly before they go out. */
+const GRID_SHOT = 270;
 /** Seconds that it goes on after the winner. */
 const ROLLS = 9;
 /** ms a frame for the search of camera places, while nobody needs them yet. */
@@ -306,8 +319,51 @@ export function createShow(stage: Stage): Broadcast {
     lens.focus = sharp ? 0 : from.focus;
     lens.aperture = sharp || from.focus <= 0 ? 0 : from.aperture;
   };
+  /** Who is at its box in the picture, or -1. */
+  let boxed = -1;
+  const { pit } = road.facts;
+  /** Over the pit wall at the crew, from when the car turns in until it has left. False: it is not there. */
+  const boxShot = (car: number): boolean => {
+    const { floats, words } = sim;
+    const at = pitOf(words[Word.status + car]!);
+    if (at < Pit.in) return false;
+    const o = car * CAR_STRIDE;
+    const box = wrap(pit.first + pit.step * (car % 10), road.length);
+    let to = wrap(box - floats[o + Car.s]!, road.length);
+    if (to > road.length / 2) to -= road.length;
+    if (to > 45 || to < -14) return false;
+    const found = road.at([wrap(box + 7.5, road.length), pit.wallD + 0.6, box, pit.boxD]);
+    // It comes closer while they work.
+    const near = at === Pit.standing ? Math.min(1, floats[o + Car.stood]! / 3) : 0;
+    for (let k = 0; k < 3; k++) {
+      const middle = found[8 + k]! + (k === 1 ? 0.55 : 0);
+      shot.eye[k] = found[k]! + (k === 1 ? 3 : 0);
+      // Before and after it the eyes go with the car.
+      shot.at[k] = middle + (floats[o + k]! - middle) * Math.min(1, Math.abs(to) / 12) * 0.8;
+    }
+    shot.fov = 0.72 - 0.14 * near;
+    shot.roll = 0;
+    shot.focus = Math.hypot(
+      shot.eye[0]! - shot.at[0]!,
+      shot.eye[1]! - shot.at[1]!,
+      shot.eye[2]! - shot.at[2]!,
+    );
+    shot.aperture = 0.02;
+    return true;
+  };
+  /** Pictures that are not the director's: the grid before the lights, and stops from the pit wall. */
+  const another = (car: number): boolean => {
+    const { words } = sim;
+    if (wish.only === "heli") return false;
+    if (wish.only === "track" || words[Word.phase] !== Phase.lights) return boxShot(car);
+    if (words[Word.since]! > GRID_SHOT) return false;
+    flight((words[Word.since]! / GRID_SHOT) * FLIGHT, words[Word.order + 5]!);
+    return true;
+  };
   /** The director's picture: in `shot`, or a camera on a car. */
   const film = (step: number): void => {
+    const was = boxed;
+    boxed = -1;
     const d = directorOf();
     wish.calm = view.calm;
     d.update(step, sim.floats, sim.words, wish);
@@ -316,6 +372,15 @@ export function createShow(stage: Stage): Broadcast {
     const on = d.kind === "track" || d.kind === "heli";
     take(on ? "tv" : d.kind === "rear" ? "pod" : (d.kind as View["camera"]));
     view.back = d.kind === "rear";
+    if (another(d.car)) {
+      // The grid has one of its own for all cars.
+      boxed = sim.words[Word.phase] === Phase.lights ? CARS : d.car;
+      view.back = false;
+      take("tv");
+      put(shot, lean);
+    }
+    cut ||= boxed !== was;
+    if (boxed >= 0) return;
     // Phones have no lens to blur with.
     if (on) put(d.shot, lean);
     else lens.focus = lens.aperture = 0;
@@ -335,9 +400,10 @@ export function createShow(stage: Stage): Broadcast {
     wish.calm = view.calm;
     d.update(1 / 60, sim.floats, sim.words, wish);
     if (log.length / LOG > tape.to * 10) return;
-    const { shot: s } = d;
+    const box = another(d.car);
+    const s = box ? shot : d.shot;
     log.push(...s.eye, ...s.at, s.fov, s.roll, s.focus, s.aperture, d.car);
-    log.push(["track", "heli", "pod", "rear"].indexOf(d.kind), d.other, d.since);
+    log.push(box ? 0 : ["track", "heli", "pod", "rear"].indexOf(d.kind), d.other, d.since);
   };
   const readStill = (): void => {
     const [what, n] = pose.split(":");
@@ -355,6 +421,8 @@ export function createShow(stage: Stage): Broadcast {
       view.car = log[o + 10]!;
       view.camera = kind < 2 ? "tv" : "pod";
       view.back = kind === 3;
+      document.documentElement.dataset["film"] =
+        `${["track", "heli", "pod", "rear"][kind]} car ${view.car}`;
       if (kind > 1) return;
       shot.eye.set(log.slice(o, o + 3));
       shot.at.set(log.slice(o + 3, o + 6));
@@ -365,8 +433,6 @@ export function createShow(stage: Stage): Broadcast {
         number,
       ];
       put(shot);
-      document.documentElement.dataset["film"] =
-        `${["track", "heli", "pod", "rear"][kind]} car ${view.car}`;
     } else if (what === "flight") {
       view.camera = "tv";
       flight(at);
@@ -396,9 +462,9 @@ export function createShow(stage: Stage): Broadcast {
       }),
     }));
   const carAt = { s: 0, d: 0, at: new Float32Array(3), rot: new Float32Array(4) };
-  const flight = (at: number): void => {
-    const { floats, words } = sim;
-    const o = words[Word.own]! * CAR_STRIDE;
+  const flight = (at: number, car = sim.words[Word.own]!): void => {
+    const { floats } = sim;
+    const o = car * CAR_STRIDE;
     carAt.s = floats[o + Car.s]!;
     carAt.d = floats[o + Car.d]!;
     for (let k = 0; k < 3; k++) carAt.at[k] = floats[o + k]!;

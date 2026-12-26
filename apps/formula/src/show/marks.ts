@@ -86,6 +86,7 @@ export function createMarks(length: number): Marks {
           tell(car, 1);
           add({ time, kind: "out", car, other: -1 });
         } else if (kind === CueKind.box) add({ time, kind: "stop", car, other: -1 });
+        else if (kind === CueKind.pit) tell(car, 0.8);
         else if (kind === CueKind.fastest && racing > 30)
           add({ time, kind: "fastest", car, other: -1 });
       }

@@ -229,7 +229,7 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Stills: `at@95:3:7:-40:28:9` stands at s, d, height and looks at the place so many metres on, across and up. `off=venue` leaves all of this out. Screens show the race only from the third drawn frame on: `settle=3`, more `ticks` than that.
 - Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
   the line of the garage doors.
-- Open: nobody stands on the podium yet (`show`), pit crews do not move for a stop, camera towers do not turn. Never measured on a real graphics card or phone.
+- Open: camera towers do not turn. Never measured on a real graphics card or phone.
 ## Notes: road
 
 - The ground from wall to wall is one sheet along the road (`Engine.setTrack`, `packages/engine/src/outdoor/track*`). A pixel knows its `s` and `d` and works out the rest: sheets, seams, rubber, marks, kerbs, lines,
@@ -242,3 +242,14 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Grass and pebbles stand from tier `medium` on. The yellow humps are only seen, the sim has none.
 - Never run on a real graphics card; the shader's cost there is unknown. To save: `lean` in `track_ground.wgsl` leaves out patches, cracks and texture mixing.
 - Open: never run on a real graphics card, so nobody knows what trees and shadows cost; levels of trees were compared in stills, never watched in motion; no cows, no god rays.
+## Notes: show
+
+- `apps/formula/src/show`. `index.ts` is the only piece that knows the game. `game.ts` calls `show.direct` before every part: it tapes the frame, or puts another moment of the tape into the sim's floats and words, and answers how much
+  time passes in the picture. Its `update` runs after play/ and before feel/ and places the camera. `view.air` says whose picture it is.
+- `tape.ts`: 10 words a car; the last 30 s at 30 pictures a second, the whole session at 10 and fewer the longer it lasts; under 9 MB. A part that draws a new number of the sim has to add it there, or replays show the live one.
+- `spots.ts` finds camera places beside the road that see it past stands, trees, walls (`air.ts`, a 2 m raster), about a second of work in slices of 1.5 ms, or at once when a scene needs it. `director.ts` chooses car and camera, `operator.ts` is
+  the hand on the camera. The director's test runs whole races and counts hidden cars, short shots, cuts while something happens. All tuning at the tops of these files.
+- `scenes.ts` flight and podium, `podium.ts` and `drivers.ts` the three people, `deck.ts` replay bar and photo mode, `marks.ts` what the bar can jump to, `crew.ts` the pit crew (its clock is `cars/service.ts`, the seconds of `Car.stood`).
+- See it: `shot=own@flight:4`, `own@podium:5`, `own@flag:2` (with `laps=1` and enough `ticks`), `watch&shot=own@tv:80` as the director filmed second 80. `node scripts/strip.mjs out/ 0 60 2` makes a sheet of a race. `node scripts/show.mjs`
+  plays all scenes in the page by keys, gamepad and thumb without drawing. Podium alone: `PAGE=podium.html node lab.mjs out.png "view=front&t=4"`, crew: `PAGE=crew.html node lab.mjs out.png "t=0.7"`.
+- Traps: the page starts with the flight (`auto`, `bench`, `trial`, `watch` do not), and the start lights wait for it. The phase on the tape goes back: whoever acts on `Word.phase` has to ask `stage.show.busy` first.

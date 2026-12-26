@@ -64,7 +64,7 @@ const PATIENCE = 18;
 /** Two cars side by side: metres along, and at least so far apart across. */
 const [ALONG, ASIDE] = [6.5, 0.9];
 /** The helicopter's camera beside and over its car. */
-const HELI = { beside: 58, high: 40 } as const;
+const HELI = { beside: 74, high: 38 } as const;
 
 const clamp = (v: number, low: number, high: number): number =>
   v < low ? low : v > high ? high : v;
@@ -175,20 +175,22 @@ export function createDirector({ length, air, lineups, aspect }: DirectorDeps): 
     aim.vx = vx;
     aim.vy = vy;
     aim.vz = vz;
-    aim.wide = kind === "heli" ? 34 : 13;
+    aim.wide = kind === "heli" ? 46 : 13;
     if (other >= 0) {
-      const share = 0.42;
+      const share = 0.5;
       const [ox, oy, oz] = [f(other, 0), f(other, 1), f(other, 2)];
       const apart = Math.hypot(ox - x, oz - z);
-      if (apart < 45) {
+      if (apart < 60) {
         // A little of the partner, less the farther it is.
-        const t = share * clamp(1.4 - apart / 45, 0, 1);
+        const t = share * clamp(1.8 - apart / 33, 0, 1);
         aim.x += (ox - x) * t;
         aim.y += (oy - y) * t;
         aim.z += (oz - z) * t;
         aim.vx += (f(other, Car.vel) - vx) * t;
         aim.vz += (f(other, Car.vel + 2) - vz) * t;
-        aim.wide = Math.max(aim.wide, Math.min(38, apart * 1.25 + 9));
+        // From the air they may stand one above the other in the picture.
+        const room = (kind === "heli" ? 2 : 1.35) * apart + 9;
+        aim.wide = Math.max(aim.wide, Math.min(kind === "heli" ? 85 : 50, room));
       }
     } else if (go > 5) {
       // Room before the nose.

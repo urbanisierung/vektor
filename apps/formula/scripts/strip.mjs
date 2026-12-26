@@ -29,7 +29,7 @@ try {
   const views = times.map((t) => `own@tv:${t}`).join(",");
   const ticks = Math.ceil((Number(to) + 1) * 60);
   await page.goto(
-    `${server.resolvedUrls.local[0]}?watch&settle=3&texels=64&ticks=${ticks}&${more}&shot=${views}`,
+    `${server.resolvedUrls.local[0]}?watch&settle=3&texels=64&tier=low&ticks=${ticks}&${more}&shot=${views}`,
   );
   await page.addStyleTag({ content: "#hud { display: none }" });
   await mkdir(dir, { recursive: true });

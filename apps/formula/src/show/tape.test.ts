@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { Car, CAR_STRIDE, LAYOUT, openDesk, Word } from "@vektor/formula-wasm";
+import { Car, CAR_STRIDE, LAYOUT, openDesk, OWN_AT, Pit, Status, Word } from "@vektor/formula-wasm";
 import { loadSim } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
 import { createTape } from "./tape";
@@ -8,6 +8,25 @@ import { createTape } from "./tape";
 const file = fileURLToPath(
   new URL("../../../../packages/formula-wasm/dist/sim.wasm", import.meta.url),
 );
+
+test("a stop is on the tape: how long it has stood, and what it waits for", () => {
+  const floats = new Float32Array(OWN_AT + 200);
+  const words = new Uint32Array(74);
+  words[Word.count] = 2;
+  const tape = createTape();
+  for (let i = 0; i < 120; i++) {
+    const stood = i / 60 - 0.5;
+    words[Word.status + 1] = (stood > 0 ? Pit.standing : Pit.in) << Status.pit;
+    floats[CAR_STRIDE + Car.stood] = Math.max(0, stood);
+    floats[CAR_STRIDE + Car.penalty] = 5;
+    floats[CAR_STRIDE + Car.speed] = stood > 0 ? 0 : 10;
+    tape.record(1 / 60, floats, words);
+  }
+  tape.read(1.5, floats, words);
+  expect(floats[CAR_STRIDE + Car.stood]).toBeCloseTo(1, 1);
+  expect(floats[CAR_STRIDE + Car.penalty]).toBe(5);
+  expect(floats[CAR_STRIDE + Car.spin]).toBeCloseTo(0);
+});
 
 test("puts a race back: finely what was just now, closely what was long ago", async () => {
   const sim = await loadSim(await readFile(file), LAYOUT);

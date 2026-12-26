@@ -8,6 +8,8 @@
     "build": "vp build",
     "shot": "node ../../packages/shell/shot.mjs",
     "drive": "node scripts/drive.mjs",
+    "show": "node scripts/show.mjs",
+    "strip": "node scripts/strip.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",
     "typecheck": "tsc --noEmit",
