@@ -47,6 +47,7 @@ export async function create(
     view: {
       camera: params.get("camera") === "cockpit" ? "cockpit" : "chase",
       car: 0,
+      team: 0,
       back: false,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
     },

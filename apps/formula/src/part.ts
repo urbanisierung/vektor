@@ -38,6 +38,8 @@ export interface View {
   camera: "chase" | "cockpit" | "tv";
   /** The car it follows: the player's, or after the finish another one. */
   car: number;
+  /** The player's team: see `teamOf` in names/. */
+  team: number;
   back: boolean;
   /** Less movement of the picture. */
   calm: boolean;

@@ -1,0 +1,407 @@
+/* The broadcast display. `--k`: the chosen text size. */
+.tv {
+  --t: max(8px, env(safe-area-inset-top, 0px));
+  --r: max(10px, env(safe-area-inset-right, 0px));
+  --b: max(10px, env(safe-area-inset-bottom, 0px));
+  --l: max(10px, env(safe-area-inset-left, 0px));
+  --plate: linear-gradient(160deg, #191a22e6, #0b0c11d9);
+  --accent: #b44cff;
+  --faster: #2fd36a;
+  --slower: #ffd21f;
+  position: absolute;
+  inset: 0;
+  font-size: calc(13px * var(--k, 1));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  color: #f4f6fa;
+}
+.tv.blind {
+  --faster: #3aa0ff;
+}
+.tv small {
+  font-size: 0.72em;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.tv .tower {
+  position: absolute;
+  top: var(--t);
+  left: var(--l);
+  width: 11em;
+}
+.tv .tower header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.3em 0.6em;
+  background: var(--plate);
+  border-top: 3px solid var(--accent);
+  border-radius: 0 0.7em 0 0;
+}
+.tv .tower header b {
+  font-size: 1.6em;
+  font-style: italic;
+}
+.tv .tower ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tv .tower li {
+  display: grid;
+  grid-template-columns: 1.6em 0.35em 1fr auto;
+  gap: 0.4em;
+  align-items: center;
+  padding: 0.08em 0.5em 0.08em 0.2em;
+  background: #0e0f15cc;
+  border-bottom: 1px solid #ffffff14;
+}
+.tv .tower li b {
+  text-align: right;
+}
+.tv .tower li i {
+  height: 1em;
+  box-shadow: 0 0 0 1px #ffffff55;
+}
+.tv .tower li i.striped {
+  background-image: repeating-linear-gradient(0deg, #000a 0 2px, #0000 2px 4px);
+}
+.tv.blind .tower {
+  width: 13em;
+}
+.tv .tower li span {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.tv .tower li output {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+.tv .tower li.own {
+  background: linear-gradient(90deg, #7a27c9, #4b1a80);
+}
+
+.tv .timing {
+  position: absolute;
+  top: var(--t);
+  left: 50%;
+  width: 17em;
+  translate: -50%;
+  background: var(--plate);
+  border-radius: 0 0 0.9em 0.9em;
+  border-top: 3px solid var(--accent);
+  text-align: center;
+}
+.tv .now output {
+  font-size: 2.1em;
+  font-weight: 700;
+  font-style: italic;
+}
+.tv .delta {
+  position: relative;
+  height: 1.2em;
+  margin: 0 0.5em;
+  background: #ffffff14;
+}
+.tv .delta i {
+  position: absolute;
+  inset: 0 0 0 50%;
+  background: var(--faster);
+  transform-origin: left;
+}
+.tv .delta.slower i {
+  background: var(--slower);
+}
+.tv .delta span {
+  position: relative;
+  display: block;
+  font-size: 0.9em;
+  font-weight: 700;
+  text-shadow: 0 0 3px #000;
+}
+.tv .delta.empty > * {
+  visibility: hidden;
+}
+.tv .sectors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 0.3em 0.5em;
+}
+.tv .sectors > div {
+  --mark: #ffffff30;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 0.3em;
+  border-bottom: 3px solid var(--mark);
+  font-size: 0.85em;
+}
+/* Colour and shape: diamond is fastest of all, triangle own best, square slower. */
+.tv .sectors i {
+  width: 0.7em;
+  height: 0.7em;
+  background: var(--mark);
+}
+.tv .sectors [data-mark="purple"] {
+  --mark: var(--accent);
+}
+.tv .sectors [data-mark="purple"] i {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.tv .sectors [data-mark="green"] {
+  --mark: var(--faster);
+}
+.tv .sectors [data-mark="green"] i {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.tv .sectors [data-mark="yellow"] {
+  --mark: var(--slower);
+}
+.tv .laps {
+  display: flex;
+  justify-content: space-around;
+  padding: 0 0 0.3em;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+.tv .lights {
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  display: flex;
+  gap: 0.5em;
+  padding: 0.6em 0.8em;
+  translate: -50%;
+  background: #0b0c10;
+  border: 1px solid #ffffff22;
+  border-radius: 0.6em;
+}
+.tv .lights i {
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: radial-gradient(circle, #33363e, #16171c);
+}
+.tv .lights i.on {
+  background: radial-gradient(circle at 40% 35%, #ffb3a8, #ff1c0f 45%, #a50800);
+  box-shadow: 0 0 1.5em #ff1c0f;
+}
+.tv .message {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: max-content;
+  max-width: min(24em, 80vw);
+  translate: -50%;
+  padding: 0.4em 1em;
+  background: var(--plate);
+  border-left: 4px solid var(--slower);
+  font-weight: 700;
+  text-align: center;
+  visibility: hidden;
+}
+.tv .message.on {
+  visibility: visible;
+}
+
+.tv .map {
+  position: absolute;
+  top: var(--t);
+  right: var(--r);
+  width: clamp(96px, 24vmin, 220px);
+}
+.tv .map svg {
+  display: block;
+  overflow: visible;
+}
+.tv .map .road {
+  fill: none;
+  stroke: #fffd;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px #000);
+}
+.tv .map text {
+  font-size: 12px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: #000b;
+  stroke-width: 3;
+}
+.tv .map circle {
+  stroke: #000a;
+  stroke-width: 1.5;
+}
+.tv .map circle.own {
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.tv .dash {
+  position: absolute;
+  right: var(--r);
+  bottom: var(--b);
+  width: 18em;
+  padding: 0.5em 0.8em;
+  box-sizing: border-box;
+  background: var(--plate);
+  border-bottom: 3px solid var(--accent);
+  border-radius: 0.9em 0.9em 0 0;
+}
+.tv .revs {
+  display: flex;
+  gap: 3px;
+}
+.tv .revs i {
+  --on: var(--faster);
+  flex: 1;
+  height: 0.55em;
+  border-radius: 2px;
+  background: #ffffff1f;
+}
+.tv .revs i:nth-child(n + 6) {
+  --on: #ff3b30;
+}
+.tv.blind .revs i:nth-child(n + 6) {
+  --on: var(--slower);
+}
+.tv .revs i:nth-child(n + 10) {
+  --on: var(--accent);
+}
+.tv .revs i.on {
+  background: var(--on);
+  box-shadow: 0 0 0.5em var(--on);
+}
+.tv .main {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+}
+.tv .main b {
+  font-size: 3.2em;
+  font-style: italic;
+  line-height: 1.15;
+}
+.tv .main [data-speed] {
+  min-width: 1.7em;
+  text-align: right;
+}
+.tv .main [data-gear] {
+  margin-left: auto;
+  color: var(--slower);
+}
+.tv .battery,
+.tv .tyres {
+  display: grid;
+  grid-template-columns: 4.6em 1fr 3.8em;
+  gap: 0.5em;
+  align-items: center;
+}
+.tv .dash i {
+  overflow: hidden;
+}
+.tv .battery > i,
+.tv .tyres > i {
+  height: 0.55em;
+  background: #ffffff1f;
+}
+.tv .battery > i b,
+.tv .tyres > i b {
+  display: block;
+  height: 100%;
+  background: #35d0ff;
+  transform-origin: left;
+}
+.tv .tyres > i b {
+  background: #f4f6fa;
+}
+.tv .battery span,
+.tv .tyres span {
+  font-size: 0.85em;
+  text-align: right;
+}
+.tv .chips {
+  display: flex;
+  gap: 0.4em;
+  min-height: 1.5em;
+  margin-top: 0.25em;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.tv .chips span:not(:empty) {
+  padding: 0 0.5em;
+  border: 1px solid #ffffff55;
+  border-radius: 0.3em;
+}
+.tv .chips .open {
+  background: #f4f6fa;
+  color: #0b0c10;
+}
+.tv .chips .damage {
+  color: var(--slower);
+}
+
+.tv.reduced .tower ol,
+.tv.reduced .delta,
+.tv.reduced .sectors,
+.tv.reduced .laps,
+.tv.reduced .map,
+.tv.reduced .revs,
+.tv.reduced .battery,
+.tv.reduced .tyres,
+.tv.reduced .chips {
+  display: none;
+}
+.tv.reduced .dash {
+  width: 12em;
+}
+
+/* Thumbs below and buttons top right: the pad of @vektor/shell. A menu takes it away. */
+.menus .pad {
+  display: none;
+}
+.touching .tv .map {
+  top: calc(var(--t) + 58px);
+  width: 92px;
+}
+.touching .tv .dash {
+  right: auto;
+  left: 50%;
+  translate: -50%;
+}
+@media (orientation: portrait) {
+  .tv .timing {
+    left: auto;
+    right: var(--r);
+    width: 15em;
+    translate: none;
+  }
+  .tv .map {
+    top: calc(var(--t) + 10.5em);
+    width: 96px;
+  }
+  .touching .tv .timing {
+    top: calc(var(--t) + 56px);
+  }
+  .touching .tv .map {
+    top: calc(var(--t) + 56px + 10.5em);
+  }
+  .tv .lights {
+    top: 40%;
+  }
+  .tv .message {
+    top: 50%;
+  }
+  /* Above the thumbs. */
+  .touching .tv .dash {
+    bottom: calc(var(--b) + 190px);
+  }
+}
