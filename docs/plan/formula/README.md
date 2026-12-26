@@ -324,3 +324,14 @@ Bends below: metres `s`, L or R.
   the camera and called a stop (now d-pad up); a second finger could not press Pause in Safari; thumbs had no way back onto the road.
 - Speed test: `?bench`, `src/bench.ts`. That it runs, about 3 min: `pnpm --filter @vektor/formula bench out.png`.
 - `play.mjs` with pictures shows menus and display right, but the scene behind them black (something drawn only once is skipped while it does not draw). For the scene take stills, `team=4&number=77&helmet=4` for another car.
+
+## Notes: Lombardy
+
+- The old oval is `venue/banking.ts` (`Venue.banking`): its line, `circuits/monza-oval.json`, runs through the gaps that the mapped woods have to this day. It lies on the land, climbs over 220 m to the bridge at
+  3352 and shapes the land under itself (`bed`, called by `prepare`). `banking.test.ts` holds free height, walls, slopes and triangles (27,000, phones 9,000). `show/air.ts` knows it, so no camera looks or flies through it.
+- Woods: keys in `monza.json`, explained at the top of `country.py`: `grown` (taller trees, further apart: 17,000 fewer than before), `clear`, `belts`, `lone` (trees that the map has one by one), `oval`, `crops`. Without the keys nothing changes.
+- New in `look`: `leaves`, a tint per shape of beech (every second one turns gold; phones have one shape, so one tint), and `crowd`, the colours of shirts.
+- A tyre wall must not end inside a tight bend: the rail behind it folds (`build.test.ts` says "faces turn outwards").
+- See the oval: `at@3410:45:4:-50:75:3` from the wood, `at@3290:-14:9:62:0:6` the bridge, `valley` its arc between the trees.
+- Small stills show dashes of light along backlit trunks and rails: the picture's edges at one sample, on every circuit.
+- Never run on a real graphics card.

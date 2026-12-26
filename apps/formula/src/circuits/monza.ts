@@ -191,7 +191,7 @@ export const MONZA: Circuit = {
   ],
   colours: {
     grass: [0.135, 0.135, 0.045],
-    gravel: [0.47, 0.42, 0.33],
+    gravel: [0.43, 0.365, 0.27],
     paint: [
       [0.02, 0.13, 0.055],
       [0.6, 0.57, 0.48],
@@ -245,7 +245,7 @@ export const MONZA: Circuit = {
     },
     leaves: [
       [0.78, 0.76, 0.62],
-      [1.12, 0.84, 0.48],
+      [0.98, 0.72, 0.42],
     ],
     // Yellow plaster, brick and clay tiles.
     houses: {

@@ -71,23 +71,24 @@ function soften(values: readonly number[], sigma: number): number[] {
   });
 }
 
+const even = (x: readonly number[], z: readonly number[], step: number) => {
+  const out = { x: [x[0]!], z: [z[0]!] };
+  let left = step;
+  for (let i = 1; i < x.length; i++) {
+    const [dx, dz] = [x[i]! - x[i - 1]!, z[i]! - z[i - 1]!];
+    const long = Math.hypot(dx, dz);
+    let at = left;
+    for (; at <= long; at += step) {
+      out.x.push(x[i - 1]! + (dx * at) / long);
+      out.z.push(z[i - 1]! + (dz * at) / long);
+    }
+    left = at - long;
+  }
+  return out;
+};
+
 /** Even steps along a line that is rounded where its points are. */
 function trace(line: Banking["line"]): { x: number[]; z: number[] } {
-  const even = (x: readonly number[], z: readonly number[], step: number) => {
-    const out = { x: [x[0]!], z: [z[0]!] };
-    let left = step;
-    for (let i = 1; i < x.length; i++) {
-      const [dx, dz] = [x[i]! - x[i - 1]!, z[i]! - z[i - 1]!];
-      const long = Math.hypot(dx, dz);
-      let at = left;
-      for (; at <= long; at += step) {
-        out.x.push(x[i - 1]! + (dx * at) / long);
-        out.z.push(z[i - 1]! + (dz * at) / long);
-      }
-      left = at - long;
-    }
-    return out;
-  };
   const fine = even(
     line.map((p) => p[0]!),
     line.map((p) => p[1]!),
@@ -222,8 +223,8 @@ export function bed(
   }
 }
 
-const OLD: Stuff = { ...cast([0.36, 0.335, 0.285]), repeat: [8, 8] };
-const DAMP: Stuff = { ...cast([0.21, 0.205, 0.15]), repeat: [8, 8] };
+const OLD: Stuff = { ...cast([0.33, 0.295, 0.235]), repeat: [8, 8] };
+const DAMP: Stuff = { ...cast([0.17, 0.165, 0.11]), repeat: [8, 8] };
 const RUST = paint([0.17, 0.075, 0.035], 0.9);
 /** Metres of it in one mesh, so that what is out of sight is not drawn. */
 const PART = 320;
@@ -234,16 +235,17 @@ const chance = (i: number, k: number): number => {
   return v - Math.floor(v);
 };
 
+const point = (r: Row, w: number, up = 0): V3 => [
+  r.x + r.out[0] * w,
+  r.y + lift(w, r.bank) + up,
+  r.z + r.out[1] * w,
+];
+
 export function piecesOf({ rows, crossing }: Laid, ground: Ground, lean: boolean): Piece[] {
   const out: Piece[] = [];
   const every = lean ? 2 : 1;
   const across = lean ? [0, 2.6, 5.2, 7.8, WIDE] : [0, 1.5, 3, 4.5, 6, 7.5, 9, WIDE];
   const kept = rows.filter((_, i) => i % every === 0);
-  const point = (r: Row, w: number, up = 0): V3 => [
-    r.x + r.out[0] * w,
-    r.y + lift(w, r.bank) + up,
-    r.z + r.out[1] * w,
-  ];
   const each = Math.round(PART / (STEP * every));
   for (let first = 0; first < kept.length - 1; first += each) {
     const part = kept.slice(first, first + each + 1);
@@ -291,9 +293,14 @@ export function piecesOf({ rows, crossing }: Laid, ground: Ground, lean: boolean
           return [at.x + at.out[0] * v, (n ? b : a)[1], at.z + at.out[1] * v] as V3;
         }) as [V3, V3];
         const high = (p: V3): V3 => [p[0], p[1] + up, p[2]];
-        old.facing([a, b, high(b), high(a)], front);
-        old.facing([high(a), high(b), high(d), high(c)], [0, 1, 0]);
-        old.facing([high(c), high(d), [d[0], foot(next, w), d[2]], [c[0], foot(r, w), c[2]]], back);
+        // Rain has run down it for a lifetime.
+        const face = chance(Math.floor(r.t / 4), back === outward ? 7 : 8) < 0.42 ? damp : old;
+        face.facing([a, b, high(b), high(a)], front);
+        face.facing([high(a), high(b), high(d), high(c)], [0, 1, 0]);
+        face.facing(
+          [high(c), high(d), [d[0], foot(next, w), d[2]], [c[0], foot(r, w), c[2]]],
+          back,
+        );
       };
       if (lip) edge(WIDE, 0.35, 0.45, outward, inward);
       else wall(WIDE, 0, outward);
@@ -330,6 +337,16 @@ export function piecesOf({ rows, crossing }: Laid, ground: Ground, lean: boolean
         old.facing([f[0]!, g[0]!, g[2]!, f[2]!], outward);
       }
       if (!bridge) continue;
+      // Ribs on its faces, as the wall has buttresses.
+      for (const [w, faces] of [
+        [WIDE + 0.35, 1],
+        [-0.3, -1],
+      ] as const) {
+        const inner = faces > 0 ? WIDE : 0;
+        const [x, , z] = point(r, w + 0.14 * faces);
+        const [high, low] = [r.y + lift(inner, r.bank) + (faces > 0 ? 0.35 : 0.7), foot(r, inner)];
+        old.bar([x, low, z], [x, high, z], 0.42, 0.42, true);
+      }
       // Underneath: the slab's lower face, and beams that run along.
       damp.facing(
         [point(r, 0, -0.4), point(next, 0, -0.4), point(next, WIDE, -0.4), point(r, WIDE, -0.4)],

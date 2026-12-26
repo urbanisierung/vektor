@@ -62,6 +62,6 @@ test("the land carries it: below the slab, never far below, and no tree in it", 
 
 test("it stays cheap", () => {
   const triangles = pieces.map((all) => all.reduce((n, p) => n + p.indices.length / 3, 0));
-  expect(triangles[0]).toBeLessThan(26000);
+  expect(triangles[0]).toBeLessThan(27000);
   expect(triangles[1]).toBeLessThan(9000);
 });
