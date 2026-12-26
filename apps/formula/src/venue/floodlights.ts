@@ -10,7 +10,7 @@ const EDGE = { main: [6, 20], roofed: [1.6, 13.2] } as const;
 const AIM = 15;
 /** At one metre, warm white; what reaches the road is a fifth of a low sun. */
 const COLOUR: Rgb = [1, 0.93, 0.8];
-const LUX = 1.5;
+const LUX = 1.1;
 
 export function createFloodlights({ engine, mood }: Stage, ground: Ground): Part {
   const { lights } = engine;
