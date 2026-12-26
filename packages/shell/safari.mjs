@@ -17,6 +17,7 @@ const GAMES = {
   crashloop: "/crashloop/play/",
   longshadow: "/longshadow/play/",
   formula: "/formula/play/",
+  "formula-test": "/formula/play/?bench",
   hudson: "/hudson/play/",
   gallery: "/gallery/play/",
   football: "/football/play/",
