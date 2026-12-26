@@ -59,6 +59,16 @@ export interface Forwarding {
   connection(local: number): void;
 }
 
+/** The time that passes for a program that waits. Without one it is the real time. */
+export interface Timers {
+  /** Milliseconds since some beginning. */
+  now(): number;
+  set(done: () => void, ms: number): unknown;
+  clear(timer: unknown): void;
+  /** Around work that only the browser sees: until its end nobody waits, although nothing happens. */
+  during<T>(work: Promise<T>): Promise<T>;
+}
+
 export interface Run {
   host: Host;
   files: Files;
@@ -71,6 +81,9 @@ export interface Run {
   now?(): number;
   /** Ctrl-C. */
   signal?: AbortSignal;
+  timers?: Timers | undefined;
+  /** Fills it with random bytes. Default: those of the browser. */
+  random?(bytes: Uint8Array): void;
 }
 
 export interface Kubectl {
@@ -86,7 +99,8 @@ interface Go {
   run(instance: WebAssembly.Instance): Promise<void>;
   mem: DataView;
   _resume(): void;
-  _scheduledTimeouts: Map<number, ReturnType<typeof setTimeout>>;
+  _nextCallbackTimeoutID: number;
+  _scheduledTimeouts: Map<number, unknown>;
 }
 
 /** Pages of 64 KB that the module asks for at least. */
@@ -116,11 +130,48 @@ function setClock(go: Go, now: () => number): void {
   };
 }
 
+/** The program's timers and the clock that they go by. */
+function setTimers(go: Go, timers: Timers): void {
+  const imports = go.importObject["gojs"]!;
+  // Go's garbage collector shares out its work by the time that has passed, so a little always has.
+  let calls = 0;
+  imports["runtime.nanotime1"] = (stack: number) => {
+    const nanoseconds = BigInt(Math.floor(timers.now() * 1000) + ++calls) * 1000n;
+    go.mem.setBigInt64((stack >>> 0) + 8, nanoseconds, true);
+  };
+  imports["runtime.scheduleTimeoutEvent"] = (stack: number) => {
+    const at = stack >>> 0;
+    // Go's own names, here and below.
+    // oxlint-disable-next-line no-underscore-dangle
+    const id = go._nextCallbackTimeoutID++;
+    // oxlint-disable-next-line no-underscore-dangle
+    const timer = timers.set(() => go._resume(), Number(go.mem.getBigInt64(at + 8, true)));
+    // oxlint-disable-next-line no-underscore-dangle
+    go._scheduledTimeouts.set(id, timer);
+    go.mem.setInt32(at + 16, id, true);
+  };
+  imports["runtime.clearTimeoutEvent"] = (stack: number) => {
+    const id = go.mem.getInt32((stack >>> 0) + 8, true);
+    // oxlint-disable-next-line no-underscore-dangle
+    timers.clear(go._scheduledTimeouts.get(id));
+    // oxlint-disable-next-line no-underscore-dangle
+    go._scheduledTimeouts.delete(id);
+  };
+}
+
+function setRandom(go: Go, random: (bytes: Uint8Array) => void): void {
+  go.importObject["gojs"]!["runtime.getRandomData"] = (stack: number) => {
+    const at = stack >>> 0;
+    const [start, length] = [go.mem.getBigInt64(at + 8, true), go.mem.getBigInt64(at + 16, true)];
+    random(new Uint8Array(go.mem.buffer, Number(start), Number(length)));
+  };
+}
+
 /** Timers and promises outlive the program, for instance after a watch, and would throw. */
-function silence(go: Go): void {
+function silence(go: Go, clear: (timer: unknown) => void): void {
   // Go's own names.
   // oxlint-disable-next-line no-underscore-dangle
-  for (const timer of go._scheduledTimeouts.values()) clearTimeout(timer);
+  for (const timer of go._scheduledTimeouts.values()) clear(timer);
   // oxlint-disable-next-line no-underscore-dangle
   go._resume = () => {};
 }
@@ -146,23 +197,26 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
     return used;
   };
   return {
-    async run(args, { host, files, cwd, env, stdin = "", write, now, signal }) {
+    async run(args, { host, files, cwd, env, stdin = "", write, now, signal, timers, random }) {
       const go = new scope.Go();
+      const clear = (timer: unknown): void =>
+        timers ? timers.clear(timer) : clearTimeout(timer as ReturnType<typeof setTimeout>);
       let code = 0;
       let over = false;
       go.argv = ["kubectl", ...args];
       go.env = env;
       go.exit = (c) => {
         code = c;
-        // At once: a promise that is already settled would still call into the ended program.
-        silence(go);
         // At once: an answer may still come in before `run` below goes on.
-        silence(go);
+        silence(go, clear);
       };
       if (now) setClock(go, now);
       const room = memory();
       go.importObject["gojs"]!["memory"] = room;
-      const instance = await WebAssembly.instantiate(module, go.importObject);
+      if (timers) setTimers(go, timers);
+      if (random) setRandom(go, random);
+      const loading = WebAssembly.instantiate(module, go.importObject);
+      const instance = await (timers ? timers.during(loading) : loading);
       const own: Record<string, unknown> = {
         kubectlHost: outside(host, (from, to) =>
           diffDirectories(files, from, to, (p) => resolvePath(cwd, p), (now ?? Date.now)()),
@@ -172,6 +226,8 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
         }),
         path: { resolve: (path: string) => resolvePath(cwd, path) },
         process: { cwd: () => cwd, pid: 1, ppid: 0, getuid: () => 0, getgid: () => 0 },
+        // Without it Go has no network: `create -f https://…` would leave the simulation.
+        fetch: undefined,
       };
       // The program takes these once, before `run` first gives way, so runs do not get in each other's way.
       const before = Object.fromEntries(Object.keys(own).map((name) => [name, scope[name]]));
@@ -192,7 +248,7 @@ export async function createKubectl(wasm: BufferSource | Response): Promise<Kube
       }
       // One that was given up may still be written to.
       else spare.push(room);
-      silence(go);
+      silence(go, clear);
       return code;
     },
   };

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { beforeAll, expect, test } from "vite-plus/test";
+import { beforeAll, expect, test, vi } from "vite-plus/test";
 import { createKubectl, Files, type Host, type Kubectl } from "./index";
 
 let kubectl: Kubectl;
@@ -148,3 +148,12 @@ test("commands one after another share a memory, at once they do not", async () 
     WebAssembly.Memory = real;
   }
 }, 60_000);
+
+test("does not leave the simulation", async () => {
+  const outside = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("the real network"));
+  const { code, out } = await run("create -f https://loaf.example/pod.yaml");
+  expect(outside).not.toHaveBeenCalled();
+  expect(out).toContain("lookup loaf.example");
+  expect(code).toBe(1);
+  outside.mockRestore();
+});

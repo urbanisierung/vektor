@@ -2,7 +2,7 @@
  * The contract of the simulated cluster. It behaves like Kubernetes 1.38 as far as a person with
  * kubectl can tell. Deterministic: time passes only in `advance`, randomness comes from a seed.
  */
-import type { HttpReply } from "@vektor/kubectl";
+import type { HttpReply, Timers } from "@vektor/kubectl";
 
 /** Any Kubernetes object, as JSON. */
 export interface Manifest {
@@ -261,6 +261,8 @@ export interface TerminalIo {
   signal?: AbortSignal;
   /** An editor (vi, nano, `kubectl edit`): resolves with the new text, null for no change. */
   edit?(name: string, text: string): Promise<string | null>;
+  /** What `sleep`, `watch` and a waiting kubectl go by. Default: the real time. */
+  timers?: Timers | undefined;
 }
 
 /** Another program for the terminals: helm, vault, argocd, … */
@@ -282,6 +284,7 @@ export interface Program {
       write(fd: 1 | 2, text: string): void;
       signal?: AbortSignal;
       edit?: TerminalIo["edit"];
+      timers?: TerminalIo["timers"];
     },
   ): Promise<number>;
 }

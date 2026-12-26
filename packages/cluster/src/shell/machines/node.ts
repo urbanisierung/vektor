@@ -104,6 +104,7 @@ export const ssh: Builtin = async (args, context) => {
         err: (t) => context.write(2, t),
         stdin: context.piped ? context.stdin : null,
         signal: context.signal,
+        timers: context.timers,
       });
     } finally {
       if (before === undefined) shell.vars.delete("NODE");

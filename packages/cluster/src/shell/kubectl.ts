@@ -1,8 +1,11 @@
 /** The original kubectl, wired to the simulated cluster. */
+import type { Cluster } from "../api";
 import type { ExecReply, Host, Kubectl } from "@vektor/kubectl";
 import { CERTIFICATE } from "../controlplane/pki";
+import { Random } from "../util/random";
 import { START } from "../util/time";
 import { attach, portForward, type Running } from "./attach";
+import { computing } from "./pause";
 import { enter } from "./session";
 import type { Builtin } from "./types";
 
@@ -45,10 +48,11 @@ function knock(url: URL): string {
 
 function host(running: Running): Host {
   const { context } = running;
-  const { cluster, user, shell } = context;
+  const { cluster, user, shell, timers } = context;
   // Not `cluster.exec`: this needs the right to do it.
   const exec = async (uri: string, stdin: string): Promise<ExecReply> => {
-    const reply = await cluster.request("POST", uri, { authorization: `Bearer ${user}` }, stdin);
+    const asked = cluster.request("POST", uri, { authorization: `Bearer ${user}` }, stdin);
+    const reply = await computing(timers, asked);
     const body = JSON.parse((await reply.body.next()) ?? "{}");
     if (reply.status < 400) return body;
     const stderr = `Error from server (${body.reason}): ${body.message}\n`;
@@ -58,11 +62,14 @@ function host(running: Running): Host {
     attach: attach(running),
     portForward: portForward(running),
     request: (method, uri, headers, body) =>
-      cluster.request(
-        method,
-        uri,
-        { ...headers, authorization: authorization(user, headers) },
-        body,
+      computing(
+        timers,
+        cluster.request(
+          method,
+          uri,
+          { ...headers, authorization: authorization(user, headers) },
+          body,
+        ),
       ),
     async exec(uri, stdin) {
       const url = new URL(uri, "http://cluster");
@@ -87,6 +94,20 @@ function host(running: Running): Host {
       if (text !== null) context.files.write(path, text);
     },
   };
+}
+
+const randoms = new WeakMap<Cluster, (bytes: Uint8Array) => void>();
+/** The names that kubectl makes up are the same each time, like everything in this cluster. */
+function randomOf(cluster: Cluster): (bytes: Uint8Array) => void {
+  let fill = randoms.get(cluster);
+  if (!fill) {
+    const random = new Random(1);
+    fill = (bytes) => {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = random.next() * 256;
+    };
+    randoms.set(cluster, fill);
+  }
+  return fill;
 }
 
 export const kubectlProgram =
@@ -116,6 +137,8 @@ export const kubectlProgram =
       stdin: context.stdin,
       now: () => START + context.cluster.now * 1000,
       signal: context.signal,
+      timers: context.timers,
+      random: randomOf(context.cluster),
       write,
     });
     return Promise.race([done, left]);

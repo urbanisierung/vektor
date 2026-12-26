@@ -14,6 +14,8 @@ import {
   evaluate,
   type Grant,
   grant,
+  harmed,
+  healthy,
   type Incident,
   type Line,
   type Problem,
@@ -27,7 +29,6 @@ import {
 import type { Right } from "../building/plan";
 import { badgeOf, badgeTalk } from "./badges";
 import { type Content, isOpen, problemsOf, tierOf } from "./content";
-import { harmed, healthy } from "./health";
 import type { Deed, Phase, Said, Save, Score, StoryView, TalkView } from "./view";
 
 export interface StoryWorld {

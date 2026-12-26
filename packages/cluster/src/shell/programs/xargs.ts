@@ -17,6 +17,7 @@ export const xargs: Builtin = async (args, context) => {
       err: (t) => context.write(2, t),
       stdin: null,
       signal: context.signal,
+      timers: context.timers,
       edit: context.edit,
     });
     if (status !== 0) code = 123;

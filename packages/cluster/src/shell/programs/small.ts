@@ -32,6 +32,7 @@ export const sudo: Builtin = (args, context) => {
       err: (t) => context.write(2, t),
       stdin: context.piped ? context.stdin : null,
       signal: context.signal,
+      timers: context.timers,
     });
   const { history } = context.shell;
   const again = args[0] === "!!" || history.at(-1) === `sudo ${history.at(-2)}`;

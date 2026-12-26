@@ -3,6 +3,7 @@ import { Files, resolvePath } from "@vektor/kubectl";
 import type { Cluster, TerminalIo } from "../api";
 import { type Forwarded, forwardsOf } from "./attach";
 import { expand, type Scope } from "./expand";
+import { pause } from "./pause";
 import { type Command, type Item, parse, SyntaxFault, type Word } from "./parse";
 import type { Session } from "./session";
 import type { Builtin, Context } from "./types";
@@ -18,6 +19,7 @@ export interface Streams {
   stdin: string | null;
   signal?: AbortSignal;
   edit?: TerminalIo["edit"];
+  timers?: TerminalIo["timers"];
 }
 
 const FOLLOW = /^(-f|-w|--follow|--watch)(=true)?$/;
@@ -156,7 +158,7 @@ export class Shell {
       .finally(() => (job.done = true));
     this.status = 0;
     // Long enough for a port to be open when the next command wants it.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await pause(0.05, { timers: streams.timers });
   }
 
   /** Says once which jobs have ended since the last line. */
@@ -305,6 +307,7 @@ export class Shell {
       piped: streams.stdin !== null,
       signal: streams.signal,
       edit: streams.edit,
+      timers: streams.timers,
       files: this.files,
       shell: this,
       path,
