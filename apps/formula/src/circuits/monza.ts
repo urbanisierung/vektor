@@ -214,8 +214,8 @@ export const MONZA: Circuit = {
     },
     ground: {
       turf: {
-        color: [1.45, 1.22, 1],
-        grass: { height: 0.07, color: [0.17, 0.18, 0.055], dry: 0.45 },
+        color: [1.95, 1.34, 0.95],
+        grass: { height: 0.07, color: [0.185, 0.175, 0.055], dry: 0.55 },
       },
       mown: {
         color: [1.6, 1.35, 1.05],

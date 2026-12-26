@@ -3,7 +3,7 @@
     /tmp/fv/bin/python crates/formula/tool/fetch.py spielberg /tmp/map
     /tmp/fv/bin/python crates/formula/tool/country.py spielberg /tmp/map
 
-What the json of a circuit may say about its woods: `leafy` trees of ten with leaves; `grown` times the usual size of those, that much
+What the json of a circuit may say about its woods: `leafy` trees of ten with leaves (10: no conifer at all); `grown` times the usual size of those, that much
 further apart; `clear` metres behind the wall without trees; `belts` [from, to, side, near, deep] of trees behind the wall that the map lacks;
 `oval` the file with the line of an old track, kept free and overgrown at its edges; `lone` trees of the map one by one; `crops` shares of FIELDS.
 
@@ -515,6 +515,13 @@ def main():
     outer = np.zeros(int(ok.sum()), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2"), ("y", "<i2")])
     outer["kind"], outer["size"] = kinds[ok], (rng.uniform(90, 122, len(x)))[ok]
     outer["x"], outer["z"], outer["y"] = np.round(x[ok] * 8), np.round(z[ok] * 8), np.round(y[ok] * 10)
+
+    if leafy_share >= 1:
+        # A land without conifers has none in its gardens either.
+        broad = np.arange(len(TREES))
+        broad[[S["spruce"], S["larch"], S["spruces"], S["mixed"]]] = [S["beech"], S["small"], S["beeches"], S["beeches"]]
+        found = [(broad[kind].astype(np.uint8), *rest) for kind, *rest in found]
+        outer["kind"] = broad[outer["kind"]]
 
     trees = np.zeros(sum(len(f[0]) for f in found), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2")])
     for i, key in enumerate(("kind", "size", "x", "z")):
