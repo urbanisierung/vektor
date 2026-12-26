@@ -240,6 +240,11 @@ export const SUZUKA: Circuit = {
       dusk: { from: 262, haze: 0.00012 },
     },
     ground: {
+      // Late October: the mown grass is turning.
+      turf: {
+        color: [1.06, 0.93, 0.8],
+        grass: { height: 0.07, color: [0.125, 0.155, 0.04], dry: 0.3 },
+      },
       meadow: {
         color: [0.86, 1, 0.8],
         grass: { height: 0.55, color: [0.1, 0.16, 0.035], flowers: [0.6, 0.5, 0.2], dry: 0.35 },
