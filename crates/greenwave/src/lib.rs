@@ -255,10 +255,16 @@ impl World {
         // Those far behind find a little more speed, those far ahead lose some: a race stays one.
         let far = road.gap(self.racers[0].car.s, me.car.s);
         let mut skill = me.skill;
-        if i > 0 && !self.autopilot {
+        if i > 0 {
             skill.pace *= 1.0 - (far / 5_000.0).clamp(-0.05, 0.05);
         }
-        let limit = if me.done { 18.0 } else { f32::MAX };
+        // How good they are shows most in how far they dare to go on the straights.
+        let dare = 47.0 + 30.0 * self.level + 6.0 * (me.skill.nerve - 0.5) - far / 60.0;
+        let limit = match i {
+            _ if me.done => 18.0,
+            0 => f32::MAX,
+            _ => dare.max(38.0),
+        };
         let mut mind = me.mind;
         let mut c = drive(
             &me.car,
@@ -340,7 +346,7 @@ impl World {
             let bad = car.up().y < 0.3
                 || car.pos.y < below
                 || racer.progress.wrong > 0
-                || i > 0 && car.vel.length() < 1.0;
+                || (i > 0 || self.autopilot) && car.speed() < 1.0;
             racer.lost = if bad { racer.lost + 1 } else { 0 };
             if racer.lost > PATIENCE {
                 let s = car.s;

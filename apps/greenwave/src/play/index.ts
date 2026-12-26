@@ -51,7 +51,7 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
   view.inside = params.has("camera") ? params.get("camera") === "cockpit" : saved.inside;
   const cameras = {
     chase: chaseCamera({ back: 5.3, up: 1.75, fov: 56, fovFast: 78, fast: 75 }),
-    cockpit: cockpitCamera({ eye: [-0.36, 0.55, -0.32], fov: 64 }),
+    cockpit: cockpitCamera({ eye: [0, 0.66, 0.9], fov: 66 }),
   };
   const car: Followed = {
     pos: new Float32Array(3),
@@ -134,6 +134,8 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
     phantom.ghost = rival ?? saved.best;
     desk.autopilot(params.has("auto"));
     desk.race(Number(params.get("rivals") ?? CARS - 1), LEVELS[saved.level as 0 | 1 | 2]);
+    // For tests: `?auto&s=9000` begins there.
+    if (params.has("s")) desk.put(Number(params.get("s")), 40);
     recorder.begin();
     last = null;
     open(null);
@@ -374,7 +376,6 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
   return {
     controls(out) {
       const gamepad = devices.gamepad();
-      pad?.sync(page !== null, gamepad);
       const touch = pad?.shown ?? false;
       const thumb = touch ? pad!.buttons : 0;
       const steer = key("ArrowRight", "KeyD") - key("ArrowLeft", "KeyA");
@@ -406,6 +407,7 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
       for (let k = 0; k < 4; k++) car.rot[k] = floats[Car.rot + k]!;
       car.steer = floats[Car.steer]! / 0.62;
       camera(frame.dt);
+      pad?.sync(page !== null, devices.gamepad());
       sound?.update(frame, session.paused);
       tell(frame);
       if (words[Word.phase] === Phase.race && page === null) {

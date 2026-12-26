@@ -44,6 +44,25 @@ fn six_computers_finish_and_none_stands_for_long() {
 }
 
 #[test]
+fn the_level_tells_in_the_times() {
+    let course = Course::new_york();
+    let best = |level| {
+        let mut w = race(&course, 5, level);
+        w.command(&course, Command::Autopilot(true));
+        while w.racers[1..].iter().all(|r| !r.done) {
+            step(&mut w, &course, Input::default());
+        }
+        let time = w.race as f32 / 60.0;
+        (time, w.racers[0].car.s)
+    };
+    let (easy, fair, fast) = (best(0.0), best(0.5), best(1.0));
+    assert!(
+        easy.0 > fair.0 + 6.0 && fair.0 > fast.0 + 4.0,
+        "{easy:?} {fair:?} {fast:?}"
+    );
+}
+
+#[test]
 fn the_same_hands_give_the_same_race() {
     let course = Course::new_york();
     let play = || {
@@ -140,7 +159,7 @@ fn whoever_drives_back_or_lies_on_the_roof_is_put_back() {
         },
     );
     let car = &mut w.racers[0].car;
-    car.rot = car.rot * netplay::glam::Quat::from_rotation_z(core::f32::consts::PI);
+    car.rot *= netplay::glam::Quat::from_rotation_z(core::f32::consts::PI);
     car.pos.y += 1.0;
     for _ in 0..60 * 5 {
         step(&mut w, &course, Input::default());

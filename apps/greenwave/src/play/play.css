@@ -6,7 +6,9 @@
 .gw > * {
   position: absolute;
 }
-.gw[data-page="menu"] {
+.gw[data-page="menu"],
+.gw[data-page="pause"],
+.gw[data-page="result"] {
   display: none;
 }
 .gw-place {
@@ -163,8 +165,13 @@
 .gw circle.ghost {
   fill: #7ff0e0;
 }
+/* Fingers belong to the menu while it is open. */
+#hud:has(.gw-panel:not([hidden])) .pad {
+  display: none;
+}
 .gw-panel {
   position: absolute;
+  z-index: 2;
   top: 50%;
   left: clamp(1rem, 7vw, 7rem);
   box-sizing: border-box;
