@@ -368,6 +368,9 @@ importers:
       '@vektor/formula-wasm':
         specifier: workspace:*
         version: link:../../packages/formula-wasm
+      '@vektor/people':
+        specifier: workspace:*
+        version: link:../../packages/people
       '@vektor/plants':
         specifier: workspace:*
         version: link:../../packages/plants

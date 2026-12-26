@@ -12,14 +12,6 @@ import {
 /** Cars heard besides the own one. */
 export const VOICES = 6;
 const WHEEL = 0.36;
-/** Places along the road (m) where people stand, and how many. */
-const CROWDS: readonly (readonly [s: number, size: number])[] = [
-  [0, 1],
-  [455, 0.6],
-  [1388, 0.9],
-  [2212, 0.7],
-  [3830, 0.6],
-];
 
 export interface Listening extends Where {
   /** The car the camera follows. */
@@ -69,7 +61,11 @@ export const createFrame = (): Frame => ({
 });
 
 /** `lap`: metres round the track. */
-export function createHearing(lap = 4318) {
+export function createHearing(
+  lap = 4318,
+  /** Places along the road (m) where people stand, and how many, 0..1: `crowdsOf` of the venue. */
+  crowds: readonly (readonly [s: number, size: number])[] = [[0, 1]],
+) {
   const level = new Float32Array(CARS);
   const voices = new Int16Array(VOICES).fill(-1);
   const speeds = new Float32Array(CARS);
@@ -209,7 +205,7 @@ export function createHearing(lap = 4318) {
       // The crowd: near where people stand, and on its feet when cars come by.
       const s = floats[o + Car.s]!;
       let people = 0;
-      for (const [at, size] of CROWDS) {
+      for (const [at, size] of crowds) {
         const away = Math.abs(s - at);
         people = Math.max(people, size * falloff(Math.min(away, Math.abs(away - lap)) / 5));
       }

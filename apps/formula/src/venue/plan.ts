@@ -84,6 +84,8 @@ export interface Venue {
 
 /** Metres. */
 export const BAY = 12;
+/** Of the five columns of lamps on the gantry: metres right of its middle as the grid sees them from the left, and over the road. */
+export const START_LIGHT = { x: (i: number): number => (2 - i) * 1.3, y: 6.7 } as const;
 export const sign = (side: Side): 1 | -1 => (side === "right" ? 1 : -1);
 
 /** A place in the world; models look along -z, so `yaw` 0 looks north and grows to the left. */

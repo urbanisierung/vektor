@@ -1,7 +1,7 @@
 /** Who does something special among the supporters: flags, the choreography of the home end, and those who work beside the pitch. */
 import { FanSeat } from "@vektor/engine";
 import type { Places } from "../part";
-import { poseIndex } from "./poses";
+import { poseIndex } from "@vektor/people/fans";
 import { Camp, packSeat, SEAT_WORDS, SeatFlag, type Seats, Stand } from "./seats";
 
 /** Colour 1..4 of the card at a place of the home end: u from its left to its right as the pitch sees it, v upwards, both 0..1. */

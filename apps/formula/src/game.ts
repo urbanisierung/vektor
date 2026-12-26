@@ -10,6 +10,7 @@ import { createRoad } from "./road";
 import { createSky } from "./sky";
 import { createSound } from "./sound";
 import { loadSurfaces } from "./surfaces";
+import { createVenue } from "./venue";
 
 /** Folders under public/, in the order of `FACTS` in crates/formula/src/track.rs. */
 const TRACKS = ["spielberg"] as const;
@@ -74,6 +75,7 @@ export async function create(
     createSky(all),
     createRoad(all),
     await createLand(all),
+    await createVenue(all),
     createCars(all),
     // Last: it hears from where the camera stands.
     createSound(all),

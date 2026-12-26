@@ -383,7 +383,7 @@ function createVisor(
 ): (inside: boolean, wet: number, speed: number, dt: number) => void {
   const shape = new Shape([1, 1]);
   const [n, far] = [12, 0.16];
-  const rows = Array.from({ length: n + 1 }, (_, r) =>
+  const rows = Array.from({ length: n + 1 }, (_row, r) =>
     Array.from({ length: n + 1 }, (_, i): V3 => {
       const a = (i / n - 0.5) * 2.6;
       return [Math.sin(a) * far, (0.5 - r / n) * 0.3, -Math.cos(a) * far];
