@@ -134,8 +134,24 @@ export function airbox(share: number, n: number): P2[] {
   });
 }
 
+/** A line along the car, h over z, from which the way along the skin is measured: so the picture runs on where airbox and sidepods begin. */
+const datum = curves([
+  [-2.7, 0.245],
+  [-2.2, 0.36],
+  [-1.4, 0.52],
+  [-0.66, 0.622],
+  [-0.36, 0.645],
+  [0.36, 0.645],
+  [0.8, 0.57],
+  [1.3, 0.455],
+  [1.8, 0.36],
+  [2.12, 0.32],
+]);
+/** Where that line lies in the picture: what is above it needs this much room. */
+const DATUM = 0.51;
+
 export interface Section {
-  /** x, y and metres along the skin from the middle of its top, thousands of them, from the top down. */
+  /** x, y and metres along the skin, some 200 of them, from the top down: `DATUM` where the skin crosses the line. */
   readonly x: number[];
   readonly y: number[];
   readonly arc: number[];
@@ -211,6 +227,8 @@ export function section(z: number, after = true): Section {
   add(0, highest + GROUND);
   for (const h of heights) add(widthAt(h), h + GROUND);
   if (!side) add(0, low + GROUND);
+  const shift = DATUM - lookUp(out.y, out.arc, datum(z)[0]! + GROUND, true);
+  for (let i = 0; i < out.arc.length; i++) out.arc[i]! += shift;
   return out;
 }
 
@@ -233,6 +251,8 @@ const lookUp = (from: number[], to: number[], v: number, down: boolean): number 
   }
   return to.at(-1)!;
 };
+/** Metres along the skin of the middle of its top. */
+export const arcAtTop = (z: number): number => near(z).arc[0]!;
 /** Metres along the skin of a place seen from the side, or from above. */
 export const arcAtHeight = (z: number, h: number): number => {
   const { y, arc } = near(z);
@@ -263,10 +283,10 @@ export const placeAt = (z: number, arc: number, side: number, lift = 0): V3 => {
 /** Where a place of the skin lies in the livery's picture. */
 export const skinUv = (z: number, arc: number, side: number): P2 => {
   const [u, v, w, h] = side > 0 ? ISLAND.right : ISLAND.left;
-  return [u + ((z - NOSE) / (TAIL - NOSE)) * w, v + Math.min(1, arc / ARC) * h];
+  return [u + ((z - NOSE) / (TAIL - NOSE)) * w, v + Math.min(1, Math.max(0, arc / ARC)) * h];
 };
-/** Metres of skin from the top to an island's edge. */
-export const ARC = 1.36;
+/** Metres of skin that an island is high. */
+export const ARC = 1.58;
 
 /** `n` + 1 points of a half section from `from` metres on: closer together where it bends. */
 export function points(

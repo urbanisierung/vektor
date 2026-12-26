@@ -33,6 +33,25 @@ const shell = (azimuth: number, up: number, lift = 0): V3 => {
     -(0.143 + lift + chin + ridge + neck) * c * f ** 0.92,
   ];
 };
+/** A part of the shell between two angles around and two up. */
+const patch = (
+  shape: Shape,
+  a0: number,
+  a1: number,
+  e0: number,
+  e1: number,
+  nn: number,
+  mm: number,
+  lift: number,
+  uv?: (a: number, e: number) => P2,
+): void => {
+  const row = (j: number): number => e1 + ((e0 - e1) * j) / mm;
+  const col = (i: number): number => a0 + ((a1 - a0) * i) / nn;
+  const rows = Array.from({ length: mm + 1 }, (_row, j) =>
+    Array.from({ length: nn + 1 }, (_, i) => shell(col(i), row(j), lift)),
+  );
+  sheet(shape, rows, uv && ((r, i) => uv(col(i), row(r))));
+};
 /** `paint` with the team's picture, `visor` dark and glossy. */
 export function helmet(which: "helmetA" | "helmetB", level: Level): { paint: Shape; visor: Shape } {
   const [paint, visor] = [new Shape([1, 1]), new Shape([1, 1])];
@@ -42,24 +61,6 @@ export function helmet(which: "helmetA" | "helmetB", level: Level): { paint: Sha
     [9, 5],
   ][level] as [number, number];
   const [lo, hi] = [-0.95, Math.PI / 2];
-  const patch = (
-    shape: Shape,
-    a0: number,
-    a1: number,
-    e0: number,
-    e1: number,
-    nn: number,
-    mm: number,
-    lift: number,
-    uv?: (a: number, e: number) => P2,
-  ): void => {
-    const row = (j: number): number => e1 + ((e0 - e1) * j) / mm;
-    const col = (i: number): number => a0 + ((a1 - a0) * i) / nn;
-    const rows = Array.from({ length: mm + 1 }, (_, j) =>
-      Array.from({ length: nn + 1 }, (_, i) => shell(col(i), row(j), lift)),
-    );
-    sheet(shape, rows, uv && ((r, i) => uv(col(i), row(r))));
-  };
   patch(
     paint,
     -Math.PI,
@@ -88,10 +89,11 @@ export function helmet(which: "helmetA" | "helmetB", level: Level): { paint: Sha
   return { paint, visor };
 }
 
+const above = (h: number): number => h + GROUND;
+
 /** Shoulders, collar, belts: fixed in the car. */
 export function torso(level: Level): { suit: Shape; belts: Shape } {
   const [suit, belts] = [new Shape([1, 1]), new Shape([1, 1])];
-  const y = (h: number): number => h + GROUND;
   const n = level ? 8 : 18;
   const rows = [
     [0.625, 0.055, 0.06, 0.08],
@@ -103,7 +105,7 @@ export function torso(level: Level): { suit: Shape; belts: Shape } {
   ].map(([h, w, d, z]) =>
     Array.from({ length: n + 1 }, (_, i): V3 => {
       const a = (i / n) * Math.PI * 2;
-      return [Math.sin(a) * w!, y(h!), z! - Math.cos(a) * d!];
+      return [Math.sin(a) * w!, above(h!), z! - Math.cos(a) * d!];
     }),
   );
   sheet(suit, rows);
@@ -112,8 +114,8 @@ export function torso(level: Level): { suit: Shape; belts: Shape } {
     tube(
       suit,
       [
-        [side * 0.165, y(0.555), 0.05],
-        [side * 0.215, y(0.52), 0.045],
+        [side * 0.165, above(0.555), 0.05],
+        [side * 0.215, above(0.52), 0.045],
         [side * ELBOW[0], ELBOW[1], ELBOW[2]],
       ],
       (t) => 0.056 - 0.012 * t,
@@ -129,7 +131,7 @@ export function torso(level: Level): { suit: Shape; belts: Shape } {
         ].map((w, k) =>
           w.map((x): V3 => [
             side * (0.095 - 0.02 * k) + x,
-            y(0.605 - 0.17 * k),
+            above(0.605 - 0.17 * k),
             k ? -0.118 : -0.035,
           ]),
         ),

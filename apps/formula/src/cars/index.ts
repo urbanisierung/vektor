@@ -443,7 +443,12 @@ export function createCars(stage: Stage): Part {
     roughness: 0.3,
     emissive: [16, 0.35, 0.2],
   });
-  for (const level of levels) batch(lampShape().build(), red, "lamps", all, level, false);
+  // Unlit, they are red glass.
+  const glass = material({ baseColor: [0.22, 0.006, 0.008], roughness: 0.15, clearcoat: 1 });
+  for (const level of levels) {
+    batch(lampShape().build(), red, "lamps", all, level, false);
+    if (level < 2) batch(lampShape(0.004).build(), glass, "body", all, level, false);
+  }
   shards().forEach((s, k) =>
     batch(
       s.build(),
@@ -646,11 +651,13 @@ export function createCars(stage: Stage): Part {
   };
 }
 
-function lampShape(): Shape {
+/** `back`: that far behind the lit ones, which then hide it. */
+function lampShape(back = 0): Shape {
   const s = new Shape([1, 1]);
   const [x, y, z] = LAMP;
-  s.box([x, y, z], [0.075, 0.075, 0.006]);
-  for (const side of [-1, 1]) s.box([side * 0.505, 0.76 + GROUND, 2.417], [0.012, 0.2, 0.006]);
+  s.box([x, y, z - back], [0.075, 0.075, 0.006]);
+  for (const side of [-1, 1])
+    s.box([side * 0.505, 0.76 + GROUND, 2.417 - back], [0.012, 0.2, 0.006]);
   return s;
 }
 
