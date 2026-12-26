@@ -1,13 +1,20 @@
 import type { Engine } from "@vektor/engine";
 import { ANSWER, openRoad, type Road } from "@vektor/formula-wasm";
 import type { Pose, Sim } from "@vektor/shell";
+import type { MoodName } from "./part";
 
 /** Set by `mark`: metres along the road, right of its centre, over the ground, and how far ahead it looks. */
 let spot: number[] | null = null;
 let road: Road | null = null;
+/** `shot=own@dusk,valley@dusk,own@mist`: the hour of a still. Go somewhere else between two hours, or the lens keeps the old light. */
+export const hour: { name: MoodName | null } = { name: null };
 
 /** `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead. */
 export const mark = (sim: Sim, says: string): void => {
+  if (Number.isNaN(Number.parseFloat(says))) {
+    hour.name = says as MoodName;
+    return;
+  }
   road ??= openRoad(sim, 0);
   spot = says.split(":").map(Number);
 };
@@ -28,7 +35,7 @@ export const arrived = ({ camera }: Engine): void => {
 export const VIEWS: Readonly<Record<string, Pose>> = {
   above: { eye: [-300, 1300, 1500], at: [0, 0, 100] },
   // The land: from the wood's edge over the circuit into the valley, back at the Tauern, fields, a village.
-  valley: { eye: [-350, 190, -900], at: [100, 0, 600] },
+  valley: { eye: [-350, 225, -900], at: [100, 0, 600] },
   tauern: { eye: [250, 130, 1500], at: [-200, 40, -600] },
   fields: { eye: [500, 40, 1250], at: [100, -20, 1900] },
   village: { eye: [-1000, 60, 250], at: [-780, 0, 700] },
