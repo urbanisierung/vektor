@@ -366,6 +366,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "formula"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "netplay",
+ "racing",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1024,6 +1033,14 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "racing"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "netplay",
+]
 
 [[package]]
 name = "rand"

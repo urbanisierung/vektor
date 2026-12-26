@@ -646,6 +646,12 @@ importers:
 
   crates/football-wasm: {}
 
+  crates/formula:
+    dependencies:
+      '@vektor/racing-crate':
+        specifier: workspace:*
+        version: link:../racing
+
   crates/heist:
     dependencies:
       '@vektor/netplay':
@@ -675,6 +681,12 @@ importers:
       '@vektor/solid':
         specifier: workspace:*
         version: link:../solid
+
+  crates/racing:
+    dependencies:
+      '@vektor/netplay':
+        specifier: workspace:*
+        version: link:../netplay
 
   crates/server:
     dependencies:

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "src/**",
+        "tracks/**",
+        "$TURBO_ROOT$/crates/{solid,netplay,racing}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ],
+      "outputs": []
+    },
+    "lint": {
+      "inputs": [
+        "src/**",
+        "tracks/**",
+        "$TURBO_ROOT$/crates/{solid,netplay,racing}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ]
+    },
+    "format:check": {
+      "inputs": ["src/**", "Cargo.toml"]
+    },
+    "typecheck": {
+      "inputs": [
+        "src/**",
+        "tracks/**",
+        "$TURBO_ROOT$/crates/{solid,netplay,racing}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ]
+    },
+    "test": {
+      "env": ["CI", "FORMULA"],
+      "inputs": [
+        "src/**",
+        "tracks/**",
+        "tests/**",
+        "$TURBO_ROOT$/crates/{solid,netplay,racing}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ]
+    }
+  }
+}

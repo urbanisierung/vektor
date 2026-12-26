@@ -1,0 +1,15 @@
+{
+  "name": "@vektor/racing-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p racing",
+    "lint": "cargo clippy -p racing --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p racing --check",
+    "typecheck": "cargo check -p racing --all-targets",
+    "test": "cargo nextest run --release -p racing"
+  },
+  "dependencies": {
+    "@vektor/netplay": "workspace:*"
+  }
+}
