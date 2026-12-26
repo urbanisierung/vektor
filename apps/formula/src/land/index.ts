@@ -43,7 +43,8 @@ export async function createLand(stage: Stage): Promise<Part> {
   const make = (name: string, by: () => void): void => {
     if (!without.includes(name)) by();
   };
-  make("trees", () => createTrees(engine, all, height, free));
+  const treeLevel = stage.params.has("trees") ? Number(stage.params.get("trees")) : null;
+  make("trees", () => createTrees(engine, all, height, treeLevel, free));
   make("houses", () => createHouses(engine, all.houses, all.pylons, height, free, SURFACES));
   make("roads", () => createRoads(engine, all.roads, height, free));
   make("water", () => createWater(engine, all.water));

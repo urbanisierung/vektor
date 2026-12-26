@@ -555,7 +555,8 @@ export const PaneLook = {
    * along z, and the light that instruments throw up at night. Blades: angle in radians, twist at the root, twist at the tip in radians, 0.
    */
   mirrored: 8,
-  /** Glass: how far the drops have crept, metres: the sum of speed and time as one likes it. Blades: colour of the tips' band and its share of the radius. */
+  /** Glass: how far the drops have crept, metres: the sum of speed and time as one likes it, and then 1 for the visor of a helmet, whose mesh lies
+   * around the eye: few small drops with bright rims, a middle that speed blows free, hardly any low down. Blades: colour of the tips' band and its share of the radius. */
   crept: 12,
 } as const;
 

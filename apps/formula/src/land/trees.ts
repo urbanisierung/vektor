@@ -121,6 +121,8 @@ export function createTrees(
   engine: Engine,
   { trees, outer }: Pick<Country, "trees" | "outer">,
   heightAt: (x: number, z: number) => number,
+  /** For stills: every tree at this level of detail, one past the last for its picture. */
+  only: number | null,
   /** Whether something that reaches so far may stand at x, z. */
   free: (x: number, z: number, reach: number) => boolean,
 ): void {
@@ -156,7 +158,9 @@ export function createTrees(
   let next = 0;
   for (const [key, which] of groups) {
     const k = key >> 4;
-    const { ends, picture, size, leaves } = kinds[TREES[k]!];
+    const { ends: usual, picture, size, leaves } = kinds[TREES[k]!];
+    const ends =
+      only === null ? usual : usual.map((_, l) => (l < only ? 0.01 * (l + 1) : 5000 + l));
     const instances = new Uint32Array(which.length);
     which.forEach((i, n) => {
       const [x, z] = [all.x[i]!, all.z[i]!];

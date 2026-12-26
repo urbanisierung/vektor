@@ -220,7 +220,14 @@ export function createCockpit({ engine, sim, road, view }: Stage): Cockpit {
     }
     const found = road.at(places);
     const sun = engine.environment.sun;
-    const day = Math.min(1, Math.max(0.12, sun.direction[1] * 2.5 + 0.35));
+    // Clouds take the blue and a part of the light.
+    const { clouds, sky: light } = engine.environment;
+    const grey = Math.min(1, Math.max(0, (clouds - 0.45) / 0.45));
+    const day =
+      Math.min(1, Math.max(0.12, sun.direction[1] * 2.5 + 0.35)) *
+      (1 - grey * (1 - Math.min(1, Math.sqrt(light / 3.7))));
+    const pale = (r: number, g: number, b: number, to: number, share = grey): string =>
+      tone(r + (to - r) * share, g + (to + 2 - g) * share, b + (to + 6 - b) * share, day);
     const wet = floats[OWN_AT + Own.wet]!;
     for (const side of [-1, 1]) {
       const left = side < 0 ? 0 : MW;
@@ -230,8 +237,8 @@ export function createCockpit({ engine, sim, road, view }: Stage): Cockpit {
       glass.clip();
       glass.translate(left, 0);
       const sky = glass.createLinearGradient(0, 0, 0, MH * 0.45);
-      sky.addColorStop(0, tone(95, 135, 185, day));
-      sky.addColorStop(1, tone(205, 205, 200, day));
+      sky.addColorStop(0, pale(95, 135, 185, 138));
+      sky.addColorStop(1, pale(205, 205, 200, 172));
       glass.fillStyle = sky;
       glass.fillRect(0, 0, MW, MH);
       // Turned out a little, so that the own rear wheel fills only its edge.
@@ -258,8 +265,8 @@ export function createCockpit({ engine, sim, road, view }: Stage): Cockpit {
       look(found[end]!, found[end + 1]!, found[end + 2]!);
       const horizon = Math.min(MH * 0.6, Math.max(MH * 0.2, py));
       const land = glass.createLinearGradient(0, horizon, 0, MH);
-      land.addColorStop(0, tone(110, 130, 95, day));
-      land.addColorStop(1, tone(62, 88, 38, day));
+      land.addColorStop(0, pale(110, 130, 95, 135, grey * 0.8));
+      land.addColorStop(1, pale(62, 88, 38, 70, grey * 0.35));
       glass.fillStyle = land;
       glass.fillRect(0, horizon - 3, MW, MH);
       const strip = (from: number, grow: number, color: string): void => {
@@ -395,6 +402,7 @@ function createVisor(
   pane.look.set([0.02, 0.022, 0.025], PaneLook.color);
   pane.look[PaneLook.opacity] = 0.04;
   pane.look[PaneLook.inside] = 1;
+  pane.look[PaneLook.crept + 1] = 1;
   let crept = 0;
   const m = frame();
   return (inside, wet, speed, dt) => {
