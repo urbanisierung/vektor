@@ -227,4 +227,5 @@ def main():
     print(f"  {len(out)} bytes; walls {min(sides['left']['wall'].min(), sides['right']['wall'].min()):.0f} m and more")
 
 
-main()
+if __name__ == "__main__":
+    main()

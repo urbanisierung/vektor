@@ -1,0 +1,145 @@
+# Purple Sector: plan
+
+**Goal:** a single-seater race one wants to drive again, on circuits with the true shape of real ones, that looks like the best television picture of a Sunday
+evening. In the browser, with keyboard, gamepad or thumbs. Decided by Adam on 2026-12-26: real layouts, our own names, **Spielberg first, complete**; the other four
+(Silverstone, Monza, Suzuka, Spa) only after Adam has driven it. The title is a working title: `play` checks it.
+
+**How to use this plan.** Each workstream is one session. Read this file with your brief below and `docs/agents/project.md`, nothing else up front. Use the superpowers skills
+(`subagent-driven-development`, `test-driven-development`, `verification-before-completion`) and the caveman skill for chat. The design is approved: no
+questions about taste, decide and note it. Subagents: Sonnet 5.6 to implement, Haiku 5.5 to search, at most three at once on different files. Code, comments, commits and docs are
+normal English. Write only what is needed. Say when a compact helps.
+
+Standing wish of Adam: "absolutely stunning and outstanding", "much more realistic". A plain colour or a bare primitive is never done. What stands on the page now is a stand-in for proportions.
+
+## The game
+
+- **The first minute:** no menu. You stand on the grid in evening sun, five lights come on and go out, three laps against 19 others. Menus come after the flag.
+- **The car** follows the rules of 2026: 768 kg, 400 kW from the engine and 350 kW from a battery that fills under braking, wings that open on straights, more electric power within a second of the car ahead.
+- **A weekend:** one lap to qualify, a race of 5, 10 or 20 laps with tyre wear, pit stops, changing weather, flags, penalties for cutting. A championship. A time trial against the own ghost with purple, green and yellow sectors.
+- **Help for beginners**, each on its own: braking, steering, gears, wings, battery, ideal line on the road. With all of it, full throttle gets you round.
+- **Cameras:** chase, helmet, television; replays. No voice, no team radio, no safety car. No server yet; races by link with up to 8 people come after the five tracks.
+
+**Law and tone.** Never "Formula 1", "F1", "Grand Prix", no real team, driver, sponsor, tyre maker, livery or helmet, nothing that resembles one. The circuit is "Styria": no logo, no official corner names, not its big
+sculpture. Front wings break, drivers are never hurt, nothing burns. The game shows "© OpenStreetMap contributors" and the credits of `crates/formula/tracks/README.md`.
+
+## What exists
+
+A race of 20 cars can be driven from the lights to the flag, on the right road in the right land. Picture: `/mnt/project-files/formula/base/first-drive.png`.
+
+| Piece                                                 | Where                                                                      |
+| ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| Car, tyres, road, contacts, laps, ideal line, drivers | `crates/racing`, its `README.md`; shared with a street racing game to come |
+| Rules, grid, lights, clocks, wear, help               | `crates/formula/src`                                                       |
+| Spielberg: road and land from open data               | `crates/formula/{tool,tracks}`, `apps/formula/public/spielberg`            |
+| Wasm module, offsets, road, commands                  | `crates/formula-wasm`, `packages/formula-wasm`                             |
+| Cameras, hands, meshes along a road, minimap          | `packages/racing`, shared too: no names and no rules in it                 |
+| The page, one folder per part                         | `apps/formula/src/{road,land,cars,play}`                                   |
+
+```bash
+bash scripts/setup.sh                                    # once, in the background
+cargo test --release -p racing -p formula                # 10 s
+cargo run --release -p racing --example lap -- crates/formula/tracks/spielberg.bin        # also race, see its README
+pnpm --filter @vektor/formula-wasm build && pnpm --filter @vektor/formula build
+cd apps/formula && pnpm shot /tmp/a.png "shot=own,at@1388&ticks=1500&texels=128&settle=2" 768x432   # 20 s a view, the first one 40
+```
+
+Stills: `own` is the game's camera (`camera=cockpit`), the computer drives until `ticks`, always the same for a `seed`. `at@s:d:height:ahead` stands at s metres along the road, or `eye=x,y,z&at=x,y,z`.
+Also `laps place rivals level wet trial sun from help hud`. One at a time; judge the final look on `tier=high` without `texels`. In the browser: arrows or WASD, space battery, shift wings, Q and E gears, C camera, B back, R onto the road, T time trial, Enter new race.
+
+## How it works
+
+- **Places:** metres, x east, z south, y above the start line. Along the road `s` from the start line, `d` right of its centre. Bends of Spielberg by `s`: 455 right, 1100 kink, 1388 right (slowest), 2212 right, 2700 and 3000 left, 3830 and 4050 right.
+- **The sim** decides everything that matters for the race: 60 ticks a second, no clock, no std maths, no allocation; chance only from `dice(seed, ..)`. A lap by the computer takes 72 s, the real race lap record about 66 s.
+- **The road** on screen comes from `Road.at`, the same formulas as the wheels stand on. The land lies half a metre lower under it.
+
+## Contracts
+
+| Between           | Where                                                                             | Rule on change                                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| sim ↔ page        | `crates/formula/src/{draw,lib,command}.rs` = `packages/formula-wasm/src/index.ts` | both together, add at the end, never renumber; only `race` and the merging thread touch them, others ask; the merging thread raises `ABI` |
+| parts of the page | `Stage`, `View`, `Part` in `apps/formula/src/part.ts`, `game.ts`                  | additions only                                                                                                                            |
+| surface textures  | `src/surfaces.ts`: one array for all                                              | each part has a set of its own; at most 24 layers together                                                                                |
+| shared base       | `crates/racing`, `packages/racing`                                                | additions only; the street racing game builds on it                                                                                       |
+| engine ↔ game     | `packages/engine/src/api.ts`                                                      | additions only, in new files                                                                                                              |
+
+Commit a contract change alone as `contract: ...`, push it and say so at once.
+
+## Workstreams, first wave
+
+Branch from the branch of the whole, `claude/project-thread-cpxqa1`; push your own branch; tell the thread "Design Formula 1 game with five tracks" at each milestone, it merges. No pull request of your own.
+
+| Name    | Owns                                                                                     | Model      |
+| ------- | ---------------------------------------------------------------------------------------- | ---------- |
+| `race`  | `crates/formula`, `crates/racing`, `packages/formula-wasm`                               | Opus 5.6   |
+| `cars`  | `apps/formula/src/cars`                                                                  | Opus 5.6   |
+| `road`  | `apps/formula/src/road`, new engine files `outdoor/track*`                               | Opus 5.6   |
+| `land`  | `apps/formula/src/land`, `src/sky.ts`, `crates/formula/tool/land.py`                     | Opus 5.6   |
+| `venue` | `apps/formula/src/venue` (new)                                                           | Opus 5.6   |
+| `feel`  | `packages/racing/src/{camera,hands}.ts`, `apps/formula/src/feel` (new), engine particles | Opus 5.6   |
+| `play`  | `apps/formula/src/play`, `src/names` (new)                                               | Sonnet 5.6 |
+| `sound` | `packages/racing/src/sound`, `apps/formula/src/sound` (new)                              | Sonnet 5.6 |
+
+Second wave, after a merge of all: `show` (television cameras, start, finish and podium, replays) and `final` (whole weekends played, phones, speed, landing page, the pull request).
+
+### race: what one races against
+
+- **R0 (first, a day's blocker for others): contracts.** Everything the page will need, with sensible values behind it: compound and age of tyres, pit phase, flags per sector, penalties, damage, delta to the best lap, extra electric power, session (qualifying, race, trial), forecast; commands for sessions, setup, pause between; ghost of the best lap as a tape the page can keep.
+- **R1, drivers.** Today they touch too often (about 2900 touches in 4 laps of 20 cars) and run nose to tail. Overtakes should come from slipstream, late braking and the over-under, leave room, defend once. Skill in five levels; the strongest within 1 % of the best lap that the car can do. Mistakes under pressure. A start that sorts itself without a pile-up.
+- **R2, the car against facts:** top speed about 320 km/h with open wings at the end of the climb, 0 to 100 in 2.6 s, 200 to 0 within 65 m, up to 5 g; corner speeds of published laps. Qualifying lap about 66 s by the best driver. A beginner with the usual help must not spin on every exit; without help it must be possible to lose it. Tests for each number.
+- **R3, a race weekend:** three compounds with wear and temperature, stops of 2 to 4 s with a pit lane beside the start straight (it is missing in the track file: `tool/build.py`), limiter, wet road that dries on the line, intermediate and rain tyres, yellow and blue flags, cutting with a warning and then 5 s, front wing damage and its change, retirements by contact that end beside the road.
+- **R4, balance** by whole races: strategy matters, grid place matters, every place can be won.
+
+### cars: ten teams
+
+- A body of 2026: narrow nose, front wing with two elements that move, floor with edges, sidepods with inlets, halo, engine cover with fin, rear wing with a moving element, suspension arms that move with the wheels, mirrors, lamps (rear light: harvesting, wet). Panel gaps, carbon weave, stickers, dirt that gathers.
+- Ten liveries of invented teams with numbers and invented sponsors (drawn by code), told apart at 200 m, also by the colour-blind; two cars differ by a stripe and the helmet. Data in `cars/teams.ts`, read by `play`.
+- Wheels: covers, tyre marks of the compounds in our own colours and shapes, blur by speed, brake discs that glow, wear, marbles; tyres that flex.
+- Cockpit: wheel with working display (gear, delta, battery, lights for shifting), hands that turn it, mirrors that show the rear (a small second picture is too dear: find an honest way), halo in the view, helmet visor with drops.
+- A driver with helmet who leans and looks into the bend. Broken front wings, sparks' places, debris. Levels of detail: 20 cars at the start within 300,000 triangles, phones a third.
+
+### road: the surface
+
+- Asphalt with a face: older and newer sheets with seams, rubber on the ideal line (`Road.ideal`) darker into braking zones, skid marks into bends, marbles off the line, patches, grain that holds at 320 km/h without shimmer (anisotropy, distance fade). Own shader in the engine as `outdoor/turf.ts` did it, with the road's own coordinates (uv = d, s).
+- Wet: film, puddles where the camber holds them, a drying line; reflections. The state of the road comes from `race` along `s`.
+- Kerbs with ribs, sausage kerbs, painted run-off in stripes of our own, white lines with wear, grid places with numbers, start line, brake marker boards, grass edge with torn verge, gravel with furrows and pebbles near the camera, grass blades beside the road.
+- Barriers: three rails with posts, tyre walls with belts, concrete with fence and cables, gates, marshal openings. Ideal line as coloured help on the road (green, yellow, red by braking), switched by `View`.
+- The change of surface follows the edge, not steps of 4 m. Nothing pokes through anywhere on the lap: a test looks at every 10 m.
+
+### land: Styria in the evening
+
+- What really stands there: woods, fields, meadows, farms, villages, roads, streams from Overture Maps (S3 is reachable, `packages/newyork/README.md` tells how it was read), on our heights. The mountains to the north and south with the true skyline: today's are far too jagged; use height data up to 40 km as a far ring.
+- Woods of spruce and larch by the ten thousand (impostors as in Longshadow), single trees, hedges, mown fields with stripes and bales, tall grass.
+- Light: golden hour as the first picture of the game, with noon, morning mist, overcast, dusk and rain behind the same data (`mood`: hour and weather, on the stage, read by all). Clouds, haze in the valley, god rays through woods where cheap.
+- Memory: the land under 60 MB on phones.
+
+### venue: the circuit as a place
+
+- Start and finish: pit building with garages, pit wall with stands and screens, gantry with the five lights (the real start lights: they follow `Word.lights`), podium, control tower of our own design, paddock with trucks and hospitality.
+- Grandstands on the hills where spectators sit, natural banks full of people with umbrellas and flags (`addFans` of the football game, if it can stand on slopes, else crowds), camping, big screens that show the race, bridges, camera towers, a helicopter, marshals with flags and light panels that follow the sim's flags, ambulances that never drive.
+- Boards and bridges with invented sponsors (`src/names` is `play`'s; until then your own list).
+- Placed by `s` and `d` in a data file per track, so the other four circuits need data, not code. Nothing inside the walls. Budget: 400,000 triangles in view, phones a third.
+
+### feel: speed in the stomach
+
+- Chase camera, helmet camera with head movement, nose and pod cameras, look back; field of view, shake by speed, kerbs and gravel, calm mode without it. Never through a wall or the ground.
+- Hands: keyboard that allows a clean lap, gamepad curves and rumble (kerb, slip, lock-up, shift), steering wheels if the browser shows them, phone by thumbs and by tilting.
+- Effects: tyre smoke of lock-ups and wheelspin, skid marks of 20 cars (`WHEELS` in the engine's particles is 32), sparks from the floor, dust from grass and gravel, spray that hides the car ahead in the wet, heat over engines, flying rubber, tip vortices in damp air, blur by speed at the edges of the picture.
+- **F0 first:** drive it yourself by script with keys in the real page and measure what a beginner does: laps within the limits, spins, time. Tell `race` what the car should do otherwise.
+
+### play: everything around the race
+
+- Names: check "Purple Sector" and all others by web search. Ten teams with a story of a line each, twenty drivers from twenty countries (invented, none a known racing driver's), sponsors, a trophy. Data in `src/names`.
+- Display like a broadcast of our own: timing tower with gaps and tyres, lap and sector colours, delta bar, speed, gear, revolutions, battery, wings, minimap with bends, flags, messages of race control, tyre wear, rain. Readable on a phone; can be reduced.
+- Flow: straight onto the grid, then result, then the menu: quick race, weekend, championship (first with one track), time trial with ghost and medals, garage (team, helmet, number, help, controls, sound, picture), how to drive in five steps on the road. Pause, restart, quit. Saves in the browser. Keyboard, gamepad and touch reach everything; reduced motion, colours for the colour-blind, text sizes.
+- Credits with the data's licences. Loading in under 8 s at 50 Mbit/s with something to look at.
+
+### sound: one hears the gear
+
+- All by code, 0 bytes to load (as `apps/football/src/sound`, `apps/hudson/src/sound`): V6 with turbo and electric whine from `rpm`, load and `flow`, shifts with a crack, limiter, overrun; other cars with distance, direction and Doppler, in a pack too (at most 6 voices of full quality).
+- Tyres on asphalt, kerb, grass, gravel, sliding, locking; wind by speed, helmet damping in the cockpit; hits, sparks, rain, spray; lights, crowd that rises as cars pass, helicopter, pit gun, horn at the flag, an own theme for menus and podium.
+- Engine and tyre voices in `packages/racing/src/sound` with a data sheet per car, for the street racing game too. Starts after a gesture, also in Safari, comes back after a call (`resumeSound`). An offline render to WAV to look at spectra, as nobody can listen in the cloud.
+
+## Done, per workstream
+
+Tests green, `vp lint`, `tsc`, `vp fmt` in your packages, stills looked at (own camera, cockpit, three places on the lap, in the wet), emulated phone looked at (`node ../../packages/shell/phone.mjs out.png "shot=own"`), numbers of
+draws, triangles and memory in the report, notes for those after you at the end of this file or in project memory. Never measured on a real graphics card: say so.

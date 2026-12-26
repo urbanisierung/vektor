@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/crates/{solid,netplay,racing,formula,formula-wasm}/**"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["build", "@vektor/sim-wasm#target"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/crates/{solid,netplay,racing,formula,formula-wasm}/**"
+      ]
+    },
+    "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/formula-wasm/**"] },
+    "test": {
+      "env": ["CI", "FORMULA"],
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/crates/{solid,netplay,racing,formula,formula-wasm}/**"
+      ]
+    }
+  }
+}
