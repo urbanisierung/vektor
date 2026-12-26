@@ -1,6 +1,7 @@
 /** The screen of a private room, the same in every game. Its look comes from the menu around it: see party.css. */
 import "./party.css";
 import { codeFrom, type Party } from "./party";
+import type { Voice } from "./voice";
 
 export interface PartyPanelOptions {
   /** Titles of the modes the host can choose from, in the game's order. Fewer than two: no choice. */
@@ -18,6 +19,8 @@ export interface PartyPanelOptions {
   wait(): void;
   /** What is wrong with the connection, "" for nothing. */
   notice(): string;
+  /** For games whose players can talk. */
+  voice?: Voice | undefined;
 }
 
 export interface PartyPanel {
@@ -49,6 +52,10 @@ export function createPartyPanel(
     <p class="party-code" aria-label="Room code"></p>
     <button type="button" class="party-share"></button>
   </div>
+  <div class="party-voice" role="group" aria-label="Voice" hidden>
+    <button type="button" class="party-talk"></button>
+    <button type="button" class="party-hush">Microphone off</button>
+  </div>
   <ul class="party-list" aria-label="In the room"></ul>
   <div class="party-modes" role="group" aria-label="Mode"></div>
   <button type="button" class="party-start primary"></button>
@@ -63,6 +70,8 @@ export function createPartyPanel(
   const start = q<HTMLButtonElement>(".party-start");
   const stop = q<HTMLButtonElement>(".party-stop");
   const status = q(".party-status");
+  const talk = q<HTMLButtonElement>(".party-talk");
+  const { voice } = options;
   const list = q(".party-list");
   const { navigator } = doc.defaultView ?? globalThis.window;
   /** Phones have a sheet with all the messengers; on a computer the clipboard is quicker. */
@@ -123,6 +132,11 @@ export function createPartyPanel(
     else party.start();
   });
   stop.addEventListener("click", () => party.stop());
+  talk.addEventListener("click", () => {
+    if (voice?.mic === "off") voice.talk();
+    else voice?.mute(voice.mic === "open");
+  });
+  q(".party-hush").addEventListener("click", () => voice?.off());
   q(".party-leave").addEventListener("click", () => {
     party.leave();
     options.connect(false);
@@ -140,14 +154,16 @@ export function createPartyPanel(
       const who = member.name || `${options.nobody} ${member.place + 1}`;
       const label = row.appendChild(doc.createElement("span"));
       label.textContent = who;
-      const marks = [
-        member.place === state!.you && "you",
-        member.place === state!.host && "host",
-        !member.here && "away",
-      ].filter(Boolean);
-      const note = row.appendChild(doc.createElement("small"));
-      note.textContent = marks.join(", ");
+      row.appendChild(doc.createElement("small"));
       row.classList.toggle("away", !member.here);
+      if (voice && member.voice && member.place !== state!.you) {
+        const button = row.appendChild(doc.createElement("button"));
+        const silent = voice.silenced(member.place);
+        button.type = "button";
+        button.textContent = silent ? "Hear" : "Mute";
+        button.setAttribute("aria-label", `${button.textContent} ${who}`);
+        button.addEventListener("click", () => voice.silence(member.place, !silent));
+      }
       if (party.isHost && member.place !== state!.you) {
         const button = row.appendChild(doc.createElement("button"));
         button.type = "button";
@@ -160,8 +176,25 @@ export function createPartyPanel(
     list.replaceChildren(...rows);
   }
 
+  function showMarks(): void {
+    const { state } = party;
+    for (const [i, member] of (state?.members ?? []).entries()) {
+      const marks = [
+        member.place === state!.you && "you",
+        member.place === state!.host && "host",
+        !member.here && "away",
+        member.mic === 1 && (voice?.speaking(member.place) ? "talking" : "microphone on"),
+        member.mic === 2 && "muted",
+      ].filter(Boolean);
+      const text = marks.join(", ");
+      const note = list.children[i]!.querySelector("small")!;
+      if (note.textContent !== text) note.textContent = text;
+    }
+  }
+
   function statusLine(): string {
     if (problem) return problem;
+    if (voice?.problem) return voice.problem;
     if (party.removed) return "The host has removed you from the room.";
     if (!party.code) return "";
     const { state } = party;
@@ -180,17 +213,32 @@ export function createPartyPanel(
     q(".party-out").hidden = code !== null;
     q(".party-in").hidden = code === null;
     q(".party-code").textContent = code ?? "";
-    // Only when something changed: a list built anew would take the focus away.
-    const now = JSON.stringify([state?.members, state?.host, state?.you]);
+    // Only when something changed: a list built anew would take the focus away, and a click half done.
+    const now = JSON.stringify([
+      state?.members.map((m) => [m.place, m.name, m.here, !!m.voice, voice?.silenced(m.place)]),
+      state?.host,
+      state?.you,
+    ]);
     if (now !== shown) {
       shown = now;
       showMembers();
     }
+    showMarks();
     for (const [i, button] of modeButtons.entries()) {
       button.setAttribute("aria-pressed", String(state?.mode === i));
       button.disabled = !isHost || state?.playing === true;
     }
     q(".party-modes").hidden = !state || modeButtons.length === 0;
+    q(".party-voice").hidden = !voice || !state?.voice;
+    const mic = voice?.mic ?? "off";
+    talk.textContent = {
+      off: "Talk",
+      asking: "Opening the microphone",
+      open: "Mute me",
+      muted: "Unmute me",
+    }[mic];
+    talk.disabled = mic === "asking";
+    q(".party-hush").hidden = mic === "off" || mic === "asking";
     const here = state?.members.filter((m) => m.here).length ?? 0;
     start.hidden = !state || (!isHost && !state.playing);
     start.disabled = !state?.playing && here < (state?.least ?? 1);
@@ -214,6 +262,7 @@ export function createPartyPanel(
     }
   };
   const forget = party.onChange(changed);
+  const forgetVoice = voice?.onChange(update);
   if (party.code) options.connect(true);
   update();
   return {
@@ -221,6 +270,7 @@ export function createPartyPanel(
     update,
     destroy() {
       forget();
+      forgetVoice?.();
       element.remove();
     },
   };

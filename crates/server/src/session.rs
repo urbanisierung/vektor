@@ -331,7 +331,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn silence_drops_before_and_after_hello_and_frees_the_seat() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         assert_eq!(connect(&hub).dropped_after().await, 10);
         let mut peer = connect(&hub);
         assert!(peer.send(HELLO).await);
@@ -346,7 +346,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn hello_must_come_first_with_the_right_version() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let peer = connect(&hub);
         for _ in 0..100 {
             peer.send(Packet::Ping { stamp: 1 }).await;
@@ -371,7 +371,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_full_server_says_so() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         let _seats: Vec<_> = (0..8)
             .map(|_| {
                 let (tx, rx) = mpsc::channel(8);
@@ -396,7 +396,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn floods_and_garbage_are_closed_after_2000_ignored_packets() {
-        let hub = Hub::new(1);
+        let hub = Hub::new(1, None);
         for packet in [&[0u8][..], &[0x03, 0, 0, 0, 0]] {
             let peer = connect(&hub);
             peer.send(HELLO).await;

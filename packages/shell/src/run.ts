@@ -9,6 +9,7 @@ import {
 } from "@vektor/engine";
 import { loadsLess, onGpuLost, sayLess } from "./comeback";
 import { createParty, type Party, socketAddress } from "./party";
+import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
 import { createFrameCap, createResolution, displayInterval } from "./resolution";
 import {
@@ -54,6 +55,8 @@ export interface Session {
   notice: string;
   /** Private rooms; missing where there is no online play. Set `online` to go into one. */
   party?: Party;
+  /** Talking to each other in a private room; there wherever `party` is. */
+  voice?: Voice;
 }
 
 export interface Pose {
@@ -250,7 +253,10 @@ async function start(setup: GameSetup): Promise<void> {
   ]);
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
   const { socket } = setup;
-  if (!still && socket !== undefined && !params.has("offline")) session.party = createParty(sim);
+  if (!still && socket !== undefined && !params.has("offline")) {
+    session.party = createParty(sim);
+    session.voice = createVoice(session.party, socketAddress(params, socket));
+  }
   const made = (parts = await setup.create(engine, sim, session, still));
   const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0 };
   const fit = (): void => {

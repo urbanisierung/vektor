@@ -13,5 +13,7 @@ export * from "./resolution";
 export * from "./run";
 export * from "./sim";
 export * from "./surface";
+export * from "./voice";
+export * from "./voice-chip";
 export type { Overlay } from "./stats";
 export { loadsLess, onGpuLost, sayLess } from "./comeback";

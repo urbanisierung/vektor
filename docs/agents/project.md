@@ -79,3 +79,6 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Purple Sector, the formula game (`formula`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
   and no names in them. In CI its tests run in `.github/workflows/formula.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FORMULA` is set, too.
   Played whole by keys or thumbs, about a minute a part: `[THUMBS=1] PICTURES=0 pnpm --filter @vektor/formula play out/ [opening|weekend|season|trial|garage]`.
+- Voice in Parkour Tag's private rooms: `crates/server/src/voice.rs`, `packages/shell/src/voice.ts`, `voice-chip.ts`. Two browsers hear each
+  other, with a page in Cloudflare's place, about 1 min: `node packages/shell/voice.mjs out/`. Another game: `Kind::has_voice`, the route in
+  `app.rs`, `voice` for the room's panel, `createVoiceChip`.

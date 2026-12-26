@@ -107,12 +107,18 @@
 }
 .party .party-list button {
   width: auto;
-  margin-inline-start: auto;
   padding: 0 14px;
   font-size: 14px;
 }
 .party-list .away span {
   opacity: 0.55;
+}
+.party-voice {
+  display: flex;
+  gap: 8px;
+}
+.party-voice .party-talk {
+  flex: 1;
 }
 .party-modes {
   display: flex;
@@ -131,4 +137,58 @@
   min-height: 1.5em;
   color: var(--dim-);
   overflow-wrap: anywhere;
+}
+
+/* Voice during the match. The game says where. */
+.voice-chip {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--party-ink, #eef3f8);
+}
+.voice-chip[hidden],
+.voice-chip [hidden] {
+  display: none;
+}
+.voice-chip button {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  color: inherit;
+  background: rgb(12 14 17 / 78%);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.voice-chip svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.voice-chip button:not(.muted) .cut {
+  display: none;
+}
+.voice-chip .talking {
+  outline: 3px solid var(--party-accent, #6fd3ff);
+}
+.voice-chip ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-chip li {
+  max-width: 11em;
+  margin-bottom: 3px;
+  padding: 4px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  background: rgb(12 14 17 / 78%);
+  border-inline-start: 3px solid var(--party-accent, #6fd3ff);
 }
