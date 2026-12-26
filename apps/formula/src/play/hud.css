@@ -556,7 +556,8 @@
 }
 
 /* The way out for a thumb; keys and gamepads have their own. */
-#hud .pause {
+#hud .pause,
+#hud .box {
   position: absolute;
   top: calc(0.6rem + env(safe-area-inset-top));
   right: calc(226px + env(safe-area-inset-right));
@@ -570,10 +571,15 @@
   border-radius: 0.5rem;
   pointer-events: auto;
 }
-#hud.touching .pause {
+#hud .box {
+  right: calc(278px + env(safe-area-inset-right));
+}
+#hud.touching .pause,
+#hud.touching.boxes .box {
   display: block;
 }
 #hud.menus .pause,
+#hud.menus .box,
 #hud.menus .touchpad {
   display: none;
 }

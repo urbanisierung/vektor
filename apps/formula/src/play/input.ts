@@ -68,6 +68,8 @@ export interface InputOptions {
   onNav(n: Nav): void;
   onPause(): void;
   onRecover(): void;
+  /** The one press for a stop. */
+  onBox(): void;
   menuOpen(): boolean;
 }
 
@@ -94,6 +96,7 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
       // How to drive goes on; elsewhere nobody listens.
       if (e.code === "Enter") opts.onNav("ok");
       if (e.code === "KeyR") opts.onRecover();
+      if (e.code === "KeyF") opts.onBox();
       if (e.code === "KeyP" || e.code === "Escape") opts.onPause();
       // Space and arrows would otherwise press a focused button or scroll.
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
@@ -107,7 +110,12 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
   pause.textContent = "II";
   pause.ariaLabel = "Pause";
   pause.addEventListener("click", () => opts.onPause(), { signal: abort.signal });
-  root.append(pause);
+  const box = document.createElement("button");
+  box.className = "box";
+  box.textContent = "Box";
+  box.ariaLabel = "Pit stop at the end of this lap, or not";
+  box.addEventListener("click", () => opts.onBox(), { signal: abort.signal });
+  root.append(pause, box);
 
   const repeat = createRepeat();
   const emit = (nav: Nav): void => opts.onNav(nav);
@@ -139,6 +147,7 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
       abort.abort();
       devices.destroy();
       pause.remove();
+      box.remove();
       root.classList.remove("menus");
     },
   };

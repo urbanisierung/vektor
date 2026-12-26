@@ -32,9 +32,10 @@ export const LESSON: readonly Step[] = [
     touch: "Hold Battery for extra power out of bends; braking fills it again.",
   },
   {
-    title: "Kerbs and limits",
-    keys: "Kerbs are fair; if you leave the road the lap does not count. R puts you back.",
-    pad: "Kerbs are fair; if you leave the road the lap does not count. X puts you back.",
-    touch: "Kerbs are fair; if you leave the road the lap does not count. Reset puts you back.",
+    title: "Kerbs, limits and stops",
+    keys: "Kerbs are fair; if you leave the road the lap does not count. R puts you back. In a race, F calls a pit stop.",
+    pad: "Kerbs are fair; if you leave the road the lap does not count. X puts you back. In a race, Back calls a pit stop.",
+    touch:
+      "Kerbs are fair; if you leave the road the lap does not count. Reset puts you back. In a race, Box calls a pit stop.",
   },
 ];

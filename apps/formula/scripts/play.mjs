@@ -1,0 +1,382 @@
+// Plays the built game by keys only, as a person would: every menu, whole weekends, a season, the ghost.
+//   pnpm --filter @vektor/formula-wasm build && pnpm --filter @vektor/formula build
+//   pnpm --filter @vektor/formula play out/ [opening|weekend|season|trial|garage ...]     all parts without a name
+// Nothing is drawn but the pictures (`PICTURES=0`: none), and the clock runs as fast as the computer can; between
+// two orders it stands. Exits 1 on a failed check or a console error. Needs Playwright, like shot.mjs.
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { preview } from "vite-plus";
+import { ordersFor, pilot, prepare } from "./pilot.mjs";
+
+const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
+mkdirSync(out, { recursive: true });
+const { chromium } = createRequire(import.meta.url)("playwright");
+const server = await preview({
+  root: fileURLToPath(new URL("..", import.meta.url)),
+  preview: { port: 0 },
+});
+const browser = await chromium.launch({
+  // This exact set: see packages/shell/shot.mjs.
+  args: [
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--use-vulkan=swiftshader",
+    "--use-angle=swiftshader",
+  ],
+});
+const errors = [];
+const check = (ok, what) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) errors.push(what);
+};
+
+/** A page with the game on the grid, and what one can do with it. */
+async function sit(context, query = "") {
+  const page = await context.newPage();
+  page.setDefaultTimeout(300_000);
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await page.addInitScript(prepare, process.env.PICTURES === "0");
+  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&texels=64&scale=0.6&${query}`);
+  await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
+  const frames = (n) => page.evaluate((k) => window.frames(k), n);
+  await frames(5);
+  const press = async (code) => {
+    await page.keyboard.press(code);
+    await frames(3);
+  };
+  const text = (selector) =>
+    page.evaluate((s) => document.querySelector(s)?.textContent ?? "", selector);
+  /** The menu's screen, "" on the road. */
+  const screen = () =>
+    page.evaluate(() => {
+      const menu = document.querySelector(".ps-menu");
+      return menu.hidden ? "" : menu.dataset.screen;
+    });
+  const focused = () =>
+    page.evaluate(() => {
+      const row = document.querySelector(".ps-focus");
+      const label = row?.querySelector(".ps-label")?.firstChild?.textContent ?? row?.textContent;
+      return { label, value: row?.querySelector(".ps-value")?.textContent };
+    });
+  /** Down, or up, to the row of that name. */
+  const to = async (label) => {
+    for (const way of ["ArrowDown", "ArrowUp"])
+      for (let i = 0; i < 40; i++) {
+        if ((await focused()).label === label) return;
+        await page.keyboard.press(way);
+      }
+    throw new Error(`No row "${label}" on ${await screen()}`);
+  };
+  return {
+    page,
+    frames,
+    press,
+    text,
+    screen,
+    focused,
+    async on(id, what = id) {
+      const now = await screen();
+      check(now === id, `${what}${now === id ? "" : `: the screen is "${now}"`}`);
+    },
+    async ok(label) {
+      await to(label);
+      await press("Enter");
+    },
+    /** Steps a choice until it says `value`. */
+    async set(label, value) {
+      await to(label);
+      for (const way of ["ArrowRight", "ArrowLeft"])
+        for (let i = 0; i < 12; i++) {
+          if ((await focused()).value === String(value)) return;
+          await page.keyboard.press(way);
+        }
+      check(false, `${label} can be ${value}`);
+    },
+    /** Drives by keys; the clock stands afterwards. */
+    async drive(who, more = {}) {
+      const report = await page.evaluate(
+        pilot,
+        ordersFor(who, { seconds: 900, laps: 99, ...more }),
+      );
+      await frames(5);
+      const laps = report.laps.map((lap) => lap.time.toFixed(1)).join(" ");
+      const wrong = report.wrongs.slice(0, 6).join("; ");
+      console.log(
+        `     ${who}, ${Math.round(report.time)} s, laps ${laps}${wrong && `; ${wrong}`}`,
+      );
+      console.log(`     ${JSON.stringify(report.seen)}`);
+      return report;
+    },
+    async rows() {
+      return page.evaluate(() =>
+        [...document.querySelectorAll(".ps-menu tbody tr")].map((row) => ({
+          own: row.className === "ps-own",
+          cells: [...row.children].map((cell) => cell.textContent),
+        })),
+      );
+    },
+    async picture(name) {
+      if (process.env.PICTURES === "0") return;
+      await page.evaluate(() => (window.drawing = true));
+      await frames(4);
+      await page.screenshot({ path: join(out, `${name}.png`), timeout: 300_000 });
+      await page.evaluate(() => (window.drawing = false));
+    },
+  };
+}
+
+const PARTS = {
+  /** Straight onto the grid, three laps, the flag, the menu. */
+  async opening(context) {
+    const g = await sit(context);
+    await g.on("", "starts on the grid without a menu");
+    await g.picture("opening-grid");
+    await g.drive("casual", { seconds: 40 });
+    await g.picture("opening-race");
+    const race = await g.drive("casual");
+    check(race.flagged, "opening race reaches the flag");
+    await g.on("result", "result after the flag");
+    const rows = await g.rows();
+    check(
+      rows.length === 20 && rows.filter((r) => r.own).length === 1,
+      "result: 20 cars, one is mine",
+    );
+    await g.picture("opening-result");
+    await g.ok("Continue");
+    await g.on("main", "menu after the result");
+    await g.picture("menu");
+    for (const [label, id] of [
+      ["Quick race", "quick"],
+      ["Race weekend", "weekend"],
+      ["Championship", "championship"],
+      ["Time trial", "trial"],
+      ["Garage", "garage"],
+      ["Credits", "credits"],
+    ]) {
+      await g.ok(label);
+      await g.on(id, `menu: ${label}`);
+      await g.picture(`menu-${id}`);
+      await g.press("Escape");
+      await g.on("main", `menu: back from ${label}`);
+    }
+    await g.ok("How to drive");
+    await g.on("", "how to drive: on the road");
+    const card = (n) => g.page.getByText(`How to drive ${n} / 5`).isVisible();
+    for (let n = 1; n <= 5; n++) {
+      check(await card(n), `how to drive: step ${n}`);
+      if (n === 1) await g.picture("lesson");
+      await g.press("Enter");
+    }
+    check(!(await g.page.locator(".ps-lesson").isVisible()), "how to drive: ends");
+    // A race that is stopped and begun anew, and left.
+    await g.press("Escape");
+    await g.on("pause", "pause");
+    await g.ok("Quit");
+    await g.ok("Quick race");
+    await g.set("Laps", 3);
+    await g.set("Weather", "Rain");
+    await g.ok("Start");
+    await g.drive("beginner", { seconds: 45, key: "Escape" });
+    await g.on("pause", "pause in a quick race");
+    await g.picture("pause");
+    await g.ok("Restart from your grid place");
+    check((await g.text("[data-place]")) === "P10", "restart: tenth on the grid again");
+    const wet = await g.drive("beginner");
+    check(
+      wet.flagged && wet.seen.compounds.some((c) => c > 2),
+      "rain race: on wet tyres to the flag",
+    );
+    await g.on("result", "rain race: result");
+  },
+
+  /** Qualifying, then a race in a shower with a stop for other tyres. */
+  async weekend(context) {
+    const g = await sit(context);
+    await g.press("Escape");
+    await g.ok("Quit");
+    await g.ok("Race weekend");
+    await g.set("Laps", 5);
+    await g.set("Opponents", "Amateur");
+    await g.set("Weather", "Shower");
+    await g.set("Start tyre", "Soft");
+    await g.set("Front wing", "High");
+    await g.ok("Start qualifying");
+    await g.on("", "qualifying: on the road");
+    const lap = await g.drive("casual");
+    check(
+      lap.flagged && lap.seen.compounds[0] === 0,
+      "qualifying: over after a lap, on soft tyres",
+    );
+    await g.on("grid", "qualifying: the grid");
+    let mine = (await g.rows()).findIndex((r) => r.own) + 1;
+    if (mine === 20) {
+      await g.ok("Qualify again");
+      await g.drive("beginner");
+      await g.on("grid", "qualifying: the grid again");
+      mine = (await g.rows()).findIndex((r) => r.own) + 1;
+    }
+    const row = (await g.rows())[mine - 1];
+    check(row.cells[3] !== "No time", `qualifying: P${mine}, ${row.cells[3]}`);
+    await g.picture("weekend-grid");
+    await g.ok("Start race");
+    check((await g.text("[data-place]")) === `P${mine}`, "race: starts from the place earned");
+    await g.drive("casual", { laps: 2, key: "Escape" });
+    await g.on("pause", "race: pause");
+    await g.set("Stop tyres", "Inter");
+    await g.picture("weekend-pause");
+    await g.ok("Box this lap");
+    await g.on("", "race: goes on after the call");
+    check((await g.text(".ps-toast")).includes("inter"), "race: the call is said");
+    const race = await g.drive("casual");
+    check(
+      [1, 2, 3, 4].every((p) => race.seen.pits.includes(p)),
+      "race: called, lane, box, out",
+    );
+    check(race.seen.compounds.includes(3), "race: on inter tyres after the stop");
+    check(race.seen.wet > 0.1, "race: the road was wet");
+    await g.on("result", "race: result");
+    await g.picture("weekend-result");
+    await g.ok("Continue");
+    await g.on("main", "race: menu");
+  },
+
+  /** A championship over its rounds, kept over a reload. */
+  async season(context) {
+    const g = await sit(context);
+    await g.press("Escape");
+    await g.ok("Quit");
+    await g.ok("Championship");
+    await g.set("Opponents", "Rookie");
+    await g.ok("Start round");
+    await g.on("round", "championship: the round");
+    await g.ok("Start qualifying");
+    await g.drive("quick");
+    await g.on("grid", "championship: the grid");
+    await g.ok("Start race");
+    const race = await g.drive("quick");
+    check(race.flagged, "championship: race to the flag");
+    await g.on("result", "championship: result");
+    const own = (await g.rows()).findIndex((r) => r.own) + 1;
+    await g.ok("Continue");
+    await g.on("standings", "championship: standings");
+    const table = await g.rows();
+    const points = [30, 24, 20, 17, 14, 12, 10, 8, 6, 4, 2, 1][own - 1] ?? 0;
+    check(
+      Number(table.find((r) => r.own).cells[3]) === points,
+      `championship: P${own} gives ${points} points`,
+    );
+    await g.picture("season-trophy");
+    await g.page.close();
+    const again = await sit(context);
+    await again.press("Escape");
+    await again.ok("Quit");
+    await again.ok("Championship");
+    check(
+      (await again.text(".ps-kicker")) === "Season complete",
+      "championship: kept over a reload",
+    );
+  },
+
+  /** Laps against the own ghost, and the ghost again after a reload. */
+  async trial(context) {
+    const g = await sit(context);
+    await g.press("Escape");
+    await g.ok("Quit");
+    await g.ok("Time trial");
+    await g.ok("Start");
+    const first = await g.drive("casual", { laps: 2 });
+    check((await g.text("[data-best]")) !== "--.---", "trial: a best lap");
+    check(!first.seen.says.some((s) => s.startsWith("Chequered")), "trial: no flag");
+    const faster = await g.drive("quick", { laps: 1, seconds: 100 });
+    check(faster.seen.delta, "trial: the difference to the ghost");
+    await g.drive("casual", { laps: 9, seconds: 20 });
+    await g.picture("trial-ghost");
+    await g.press("Escape");
+    await g.on("pause", "trial: pause");
+    await g.ok("Quit");
+    await g.ok("Time trial");
+    const says = await g.text(".ps-line");
+    check(/Best lap 1:\d\d/.test(says), `trial: ${says}`);
+    await g.picture("trial-medal");
+    await g.page.close();
+    const again = await sit(context);
+    await again.press("Escape");
+    await again.ok("Quit");
+    await again.ok("Time trial");
+    check((await again.text(".ps-line")) === says, "trial: best lap kept over a reload");
+    await again.ok("Start");
+    const lap = await again.drive("casual", { laps: 9, seconds: 30 });
+    check(lap.seen.delta, "trial: the ghost is there after a reload, from the first lap");
+    await again.picture("trial-ghost-again");
+  },
+
+  /** Another team, number and helmet while the page runs, and every help off. */
+  async garage(context) {
+    const g = await sit(context);
+    await g.drive("casual", { seconds: 6 });
+    await g.picture("garage-before");
+    await g.press("Escape");
+    await g.ok("Quit");
+    await g.ok("Garage");
+    for (let i = 0; i < 3; i++) {
+      await g.press("ArrowRight");
+    }
+    const team = (await g.focused()).value;
+    await g.set("Car number", 12);
+    await g.set("Helmet", "4 of 8");
+    await g.picture("garage");
+    await g.press("Escape");
+    await g.ok("Quick race");
+    await g.ok("Start");
+    await g.drive("casual", { seconds: 6 });
+    await g.picture("garage-after");
+    for (const name of ["cockpit", "nose", "pod"]) {
+      await g.press("KeyC");
+      await g.picture(`camera-${name}`);
+    }
+    await g.press("Escape");
+    await g.ok("Quit");
+    await g.ok("Garage");
+    check((await g.focused()).value === team, `garage: ${team} is kept`);
+    // Every row takes a step to the right and back again.
+    const count = await g.page.locator(".ps-pick").count();
+    let stuck = "";
+    for (let i = 0; i < count; i++) {
+      const before = await g.focused();
+      await g.page.keyboard.press("ArrowRight");
+      let after = await g.focused();
+      if (after.value !== before.value) await g.page.keyboard.press("ArrowLeft");
+      else {
+        await g.page.keyboard.press("ArrowLeft");
+        after = await g.focused();
+        if (after.value === before.value) stuck += ` ${before.label}`;
+        await g.page.keyboard.press("ArrowRight");
+      }
+      if ((await g.focused()).value !== before.value) stuck += ` ${before.label} (back)`;
+      await g.page.keyboard.press("ArrowDown");
+    }
+    check(stuck === "", `garage: all ${count} choices move and come back${stuck}`);
+  },
+};
+
+const wanted = process.argv.slice(3);
+try {
+  for (const name of wanted.length > 0 ? wanted : Object.keys(PARTS)) {
+    const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
+    const from = Date.now();
+    console.log(`-- ${name}`);
+    await PARTS[name](context).catch((e) => check(false, `${name}: ${e}`));
+    console.log(`     ${Math.round((Date.now() - from) / 1000)} s`);
+    await context.close();
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+if (errors.length > 0) {
+  console.error(["", ...new Set(errors)].slice(0, 20).join("\n"));
+  process.exit(1);
+}

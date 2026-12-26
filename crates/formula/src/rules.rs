@@ -115,8 +115,8 @@ impl World {
             car.aero = (car.aero - 0.035 * (car.hit - WING)).max(0.55);
         }
         if car.hit > BODY {
-            // Whoever plays may hit harder things than the others.
-            let soft = if own && !self.autopilot { 0.45 } else { 1.0 };
+            // Whoever plays loses a wing in the first bend, and hardly ever the race.
+            let soft = if own && !self.autopilot { 0.15 } else { 1.0 };
             racer.harm += soft * (0.25 + (car.hit - BODY) / 18.0);
             racer.out |= racer.harm >= 1.0 && !racer.done;
         }

@@ -24,6 +24,7 @@ export function createPlay(stage: Stage): Part {
   let ghost: ReturnType<typeof createGhost> | null = null;
   let devices: ReturnType<typeof createDevices> | null = null;
   let boxHeld = false;
+  let canBox = false;
 
   // A still has no menu, and takes what its address says.
   if (!still) {
@@ -49,6 +50,7 @@ export function createPlay(stage: Stage): Part {
       onNav: (n) => menus.nav(n),
       onPause: () => menus.pause(),
       onRecover: () => desk.recover(),
+      onBox: () => menus.box(),
       menuOpen: () => menus.open,
     });
     document.addEventListener("visibilitychange", () => {
@@ -96,6 +98,7 @@ export function createPlay(stage: Stage): Part {
         if (held && !boxHeld) flow.box();
         boxHeld = held;
         hud.show(!flow.open);
+        if (flow.canBox !== canBox) root.classList.toggle("boxes", (canBox = flow.canBox));
       }
       hud.update(dt, settings);
     },

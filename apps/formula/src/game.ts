@@ -28,8 +28,8 @@ export function stage(sim: Sim, params: URLSearchParams): void {
   if (params.has("sky")) desk.sky(n("sky", 0));
   desk.setup(n("compound", 1), 0);
   if (params.has("trial")) desk.trial();
-  else if (params.has("qualify")) desk.qualify(n("rivals", 19), n("level", 0.6));
-  else desk.race(n("laps", 3), n("place", 9), n("rivals", 19), n("level", 0.6));
+  else if (params.has("qualify")) desk.qualify(n("rivals", 19), n("level", 0.25));
+  else desk.race(n("laps", 3), n("place", 9), n("rivals", 19), n("level", 0.25));
   for (const [name, kind] of Object.entries(Prop))
     if (params.has(name)) desk.prop(kind, n(name, 1));
   desk.autopilot((params.has("shot") && !params.has("hands")) || params.has("auto"));
