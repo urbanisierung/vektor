@@ -94,6 +94,7 @@ export async function create(
     createCrew(all, engine.context.quality.tier === "phone"),
   ];
   show.prepare();
+  let blind = still && params.has("watch") ? Number(params.get("ticks")) - 200 : 0;
   if (bench) {
     // The test begins when everything that its first picture shows is there.
     bench.part.update(0, 0, 0);
@@ -112,6 +113,8 @@ export async function create(
       await Promise.all(parts.map((part) => part.settle?.()));
     },
     update({ dt, time, cues }) {
+      // Stills of what the director filmed: until shortly before them only the tape runs.
+      if (blind-- > 0) return void show.direct(dt, cues);
       // A replay may be slow, or stand still; hands, menus and sound go on.
       const step = show.direct(dt, cues);
       session.pace = dt > 0 ? step / dt : 1;
