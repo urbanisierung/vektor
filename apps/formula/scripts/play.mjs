@@ -44,10 +44,13 @@ async function sit(context, query = "") {
   const dry = thumbs || process.env.PICTURES === "0";
   if (dry) await page.addInitScript(undrawn);
   await page.addInitScript(prepare, dry);
-  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&texels=64&scale=0.6&${query}`);
-  await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
   const frames = (n) => page.evaluate((k) => window.frames(k), n);
-  await frames(5);
+  const seated = async () => {
+    await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
+    await frames(5);
+  };
+  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&texels=64&scale=0.6&${query}`);
+  await seated();
   /** A finger on the middle of what `find` gives, once it is in sight and nothing lies over it. */
   const tap = async (selector, label = "", arrow = -1) => {
     const at = await page.evaluate(
@@ -144,6 +147,14 @@ async function sit(context, query = "") {
     text,
     screen,
     focused,
+    /** `go` leads to another circuit, which is another page. */
+    async travel(track, go) {
+      const there = page.waitForURL((url) => url.searchParams.get("track") === String(track));
+      // The page may be gone before the press has ended.
+      await go().catch(() => {});
+      await there;
+      await seated();
+    },
     async on(id, what = id) {
       const now = await screen();
       check(now === id, `${what}${now === id ? "" : `: the screen is "${now}"`}`);
@@ -345,40 +356,46 @@ const PARTS = {
 
   /** A championship over its rounds, kept over a reload. */
   async season(context) {
+    const POINTS = [30, 24, 20, 17, 14, 12, 10, 8, 6, 4, 2, 1];
     const g = await sit(context);
     await g.press("Escape");
     await g.ok("Quit");
     await g.ok("Championship");
     await g.set("Opponents", "Rookie");
-    await g.ok("Start round");
-    await g.on("round", "championship: the round");
-    await g.ok("Start qualifying");
-    await g.drive("quick");
-    await g.on("grid", "championship: the grid");
-    await g.ok("Start race");
-    await g.skip();
-    const race = await g.drive("quick");
-    check(race.flagged, "championship: race to the flag");
-    await g.on("result", "championship: result");
-    const own = (await g.rows()).findIndex((r) => r.own) + 1;
-    await g.ok("Continue");
-    await g.on("standings", "championship: standings");
-    const table = await g.rows();
-    const points = [30, 24, 20, 17, 14, 12, 10, 8, 6, 4, 2, 1][own - 1] ?? 0;
-    check(
-      Number(table.find((r) => r.own).cells[3]) === points,
-      `championship: P${own} gives ${points} points`,
-    );
+    let points = 0;
+    // As many as `CIRCUITS`; `ROUNDS=1` for the first alone.
+    const rounds = Number(process.env.ROUNDS ?? 5);
+    for (let round = 0; round < rounds; round++) {
+      const says = (what) => `championship, round ${round + 1}: ${what}`;
+      await g.ok("Start round");
+      await g.on("round", says("round"));
+      if (round) await g.travel(round, () => g.ok("Start qualifying"));
+      else await g.ok("Start qualifying");
+      await g.on("", says("qualifying"));
+      await g.drive("quick");
+      await g.on("grid", says("the grid"));
+      await g.ok("Start race");
+      await g.skip();
+      const race = await g.drive("quick", { seconds: 1500 });
+      check(race.flagged, says("race to the flag"));
+      await g.on("result", says("result"));
+      const own = (await g.rows()).findIndex((r) => r.own) + 1;
+      await g.ok("Continue");
+      await g.on("standings", says("standings"));
+      points += POINTS[own - 1] ?? 0;
+      const got = Number((await g.rows()).find((r) => r.own).cells[3]);
+      check(got === points, says(`P${own}, ${got} points in all`));
+      if (round + 1 < rounds) await g.ok("Continue");
+    }
     await g.picture("season-trophy");
     await g.page.close();
     const again = await sit(context);
     await again.press("Escape");
     await again.ok("Quit");
     await again.ok("Championship");
-    check(
-      (await again.text(".ps-kicker")) === "Season complete",
-      "championship: kept over a reload",
-    );
+    const kicker = await again.text(".ps-kicker");
+    const kept = rounds < 5 ? `Round ${rounds + 1} of 5` : "Season complete";
+    check(kicker.startsWith(kept), `championship: kept over a reload, "${kicker}"`);
   },
 
   /** Laps against the own ghost, and the ghost again after a reload. */

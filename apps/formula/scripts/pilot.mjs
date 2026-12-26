@@ -157,17 +157,20 @@ export function pilot({
   own: O,
   word: W,
   ownAt,
+  track = 0,
 }) {
   const x = globalThis.sim;
   const { buffer } = x.memory;
   const f = new Float32Array(buffer, x.floats(), ownAt + 31);
   const w = new Uint32Array(buffer, x.words(), 74);
   const desk = new Float32Array(buffer, x.desk(), 4096 * 8);
-  const ROAD = x.track_length(0);
+  if (globalThis.document)
+    track = Number(new URLSearchParams(globalThis.location.search).get("track") ?? 0);
+  const ROAD = x.track_length(track);
   /** Once every 5 m: the ideal line's d and speed. */
   const N = Math.floor(ROAD / 5);
   for (let i = 0; i < N; i++) desk[i * 2] = i * 5;
-  x.ideal(0, N);
+  x.ideal(track, N);
   const ideal = desk.slice(0, N * 2);
   const at = (s) => (((Math.round(s / 5) % N) + N) % N) * 2;
   /** Seconds between two looks: a page shows 30 pictures a second here, see `prepare`. */
@@ -268,7 +271,7 @@ export function pilot({
       }
       aim = Math.max(-5, Math.min(5, aim));
       desk[1] = aim;
-      x.road(0, 1);
+      x.road(track, 1);
       const bearing = Math.atan2(desk[0] - px, -(desk[2] - pz));
       // They know that the car goes on turning until their hands follow.
       const turning = wrap(way - wayBefore) / dt;

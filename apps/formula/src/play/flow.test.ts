@@ -138,8 +138,8 @@ test("the championship counts each flag once and ends with the trophy", () => {
   const t = set();
   t.flag();
   t.flow.nav("ok");
+  t.choose("Championship");
   for (let i = 0; i < ROUNDS.length; i++) {
-    t.choose("Championship");
     t.choose("Start round");
     t.choose("Start qualifying");
     t.flag();

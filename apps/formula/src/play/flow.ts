@@ -451,7 +451,7 @@ export function createFlow(deps: FlowDeps): Flow {
       trophy: isOver(champ),
       table: points(),
       back: toMain,
-      items: [button("Continue", toMain, true)],
+      items: [button("Continue", () => open(isOver(champ) ? main : championship), true)],
     };
   };
 
