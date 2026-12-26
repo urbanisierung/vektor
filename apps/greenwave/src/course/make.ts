@@ -1,0 +1,265 @@
+/** Makes a course out of the map: the way through its roads, rounded, with heights, room to both sides and signals. Used by `tool/course.ts` only. */
+import { cornerOf, HALF, type Land, LAND_SIDE, type Tile, UNIT } from "@vektor/newyork/tile";
+import { type Course, type CoursePoint, SPACING } from "./course.ts";
+
+/** A place to come by: x and z in metres, see docs/plan/hudson/README.md. */
+export type Waypoint = readonly [number, number];
+export interface PlacedTile {
+  column: number;
+  row: number;
+  tile: Tile;
+}
+interface Edge {
+  to: number;
+  length: number;
+  width: number;
+  /** Metres above the sea at the far end; 0 on the ground. */
+  deck: number;
+  bridge: number;
+  way: number;
+}
+interface Node {
+  x: number;
+  z: number;
+  edges: Edge[];
+}
+
+/** Corners are rounded with a bell this wide, metres: 90 degrees become a bend of about 10 m. */
+const ROUND = 11;
+/** Heights are smoothed over this much of the way: the land has a point every 40 m only. */
+const LEVEL = 14;
+/** What of the pavement may be driven on. */
+const KERB = 3.5;
+/** From the edge of what may be driven on to a front. */
+const FRONT = 0.6;
+/** Two junctions closer than this share a signal. */
+const APART = 60;
+/** Service roads and paths make no junction. */
+const STREET = 6;
+
+const heightOf = (land: Land, x: number, z: number): number => {
+  const spacing = (2 * HALF) / (LAND_SIDE - 1);
+  const [u, v] = [(x + HALF) / spacing, (z + HALF) / spacing];
+  const [i, j] = [Math.floor(u), Math.floor(v)];
+  const [a, b] = [u - i, v - j];
+  const h = (di: number, dj: number): number =>
+    Math.max(1, land.heights[(j + dj) * LAND_SIDE + i + di]!);
+  // Two triangles, as the picture has them.
+  return a > b
+    ? h(0, 0) + (h(1, 0) - h(0, 0)) * a + (h(1, 1) - h(1, 0)) * b
+    : h(0, 0) + (h(0, 1) - h(0, 0)) * b + (h(1, 1) - h(0, 1)) * a;
+};
+
+function graphOf(tiles: readonly PlacedTile[]): Node[] {
+  const nodes: Node[] = [];
+  const index = new Map<string, number>();
+  const nodeAt = (x: number, z: number): number => {
+    const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
+    let i = index.get(key);
+    if (i === undefined) {
+      index.set(key, (i = nodes.length));
+      nodes.push({ x, z, edges: [] });
+    }
+    return i;
+  };
+  for (const { column, row, tile } of tiles) {
+    const [x0, z0] = cornerOf(column, row);
+    const { sizes, points, kind, width, height, bridge, way } = tile.roads;
+    let p = 0;
+    sizes.forEach((size, road) => {
+      let last = -1;
+      for (let k = 0; k < size; k++, p++) {
+        if (kind[road]! > STREET) continue;
+        const here = nodeAt(x0 + points[p * 2]! / UNIT, z0 + points[p * 2 + 1]! / UNIT);
+        if (last >= 0 && here !== last) {
+          const [a, b] = [nodes[last]!, nodes[here]!];
+          const all = {
+            length: Math.hypot(a.x - b.x, a.z - b.z),
+            width: width[road]! / 4,
+            bridge: bridge[road]!,
+            way: way[road]!,
+          };
+          a.edges.push({ ...all, to: here, deck: height[p]! / 10 });
+          b.edges.push({ ...all, to: last, deck: height[p - 1]! / 10 });
+        }
+        last = here;
+      }
+    });
+  }
+  return nodes;
+}
+
+/** Narrow streets cost more, so that the way keeps to the avenues between two waypoints. */
+const cost = ({ length, width }: Edge): number => length * (width >= 12 ? 1 : width >= 8 ? 2 : 6);
+
+function wayBetween(nodes: readonly Node[], from: number, to: number): number[] {
+  const far = new Map([[from, 0]]);
+  const back = new Map<number, number>();
+  const done = new Set<number>();
+  const open = [{ node: from, d: 0 }];
+  while (open.length > 0) {
+    let best = 0;
+    for (let i = 1; i < open.length; i++) if (open[i]!.d < open[best]!.d) best = i;
+    const { node, d } = open.splice(best, 1)[0]!;
+    if (done.has(node)) continue;
+    done.add(node);
+    if (node === to) break;
+    for (const edge of nodes[node]!.edges) {
+      const there = d + cost(edge);
+      if (there >= (far.get(edge.to) ?? Infinity)) continue;
+      far.set(edge.to, there);
+      back.set(edge.to, node);
+      open.push({ node: edge.to, d: there });
+    }
+  }
+  const way = [to];
+  while (way[0] !== from) {
+    const before = back.get(way[0]!);
+    if (before === undefined) throw new Error(`no way from ${from} to ${to}`);
+    way.unshift(before);
+  }
+  return way;
+}
+
+/** Bell-weighted mean of `values` at every point; both ends stay where they are. */
+function smooth(values: readonly number[], step: number, wide: number): number[] {
+  const reach = Math.ceil((3 * wide) / step);
+  return values.map((_, i) => {
+    const r = Math.min(reach, i, values.length - 1 - i);
+    let [sum, weight] = [0, 0];
+    for (let k = -r; k <= r; k++) {
+      const w = Math.exp(-0.5 * ((k * step) / wide) ** 2);
+      sum += w * values[i + k]!;
+      weight += w;
+    }
+    return sum / weight;
+  });
+}
+
+/** Walls of houses by squares of 32 m, for `clearance`. */
+function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
+  const cells = new Map<string, number[]>();
+  for (const { column, row, tile } of tiles) {
+    const [x0, z0] = cornerOf(column, row);
+    const { rings, sizes, points, base } = tile.buildings;
+    let ring = 0;
+    let p = 0;
+    rings.forEach((count, building) => {
+      for (let r = 0; r < count; r++) {
+        const size = sizes[ring++]!;
+        for (let k = 0; k < size; k++) {
+          // What begins above a lorry's height can be driven under.
+          if (base[building]! > 45) continue;
+          const [i, j] = [p + k, p + ((k + 1) % size)];
+          const wall = [i, i, j, j].map(
+            (q, n) => points[q * 2 + (n % 2)]! / UNIT + (n % 2 ? z0 : x0),
+          );
+          const cell = (a: number): number => Math.floor(a / 32);
+          for (let x = cell(Math.min(wall[0]!, wall[2]!)); x <= cell(Math.max(wall[0]!, wall[2]!)); x++)
+            for (let z = cell(Math.min(wall[1]!, wall[3]!)); z <= cell(Math.max(wall[1]!, wall[3]!)); z++) {
+              const key = `${x},${z}`;
+              const list = cells.get(key) ?? [];
+              if (list.length === 0) cells.set(key, list);
+              list.push(...wall);
+            }
+        }
+        p += size;
+      }
+    });
+  }
+  return cells;
+}
+
+/** Metres to the nearest wall, at most 32. */
+function clearance(cells: ReadonlyMap<string, number[]>, x: number, z: number): number {
+  let best = 32;
+  const [cx, cz] = [Math.floor(x / 32), Math.floor(z / 32)];
+  for (let i = cx - 1; i <= cx + 1; i++)
+    for (let j = cz - 1; j <= cz + 1; j++) {
+      const walls = cells.get(`${i},${j}`);
+      if (!walls) continue;
+      for (let w = 0; w < walls.length; w += 4) {
+        const [ax, az, bx, bz] = walls.slice(w, w + 4) as [number, number, number, number];
+        const [dx, dz] = [bx - ax, bz - az];
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
+      }
+    }
+  return best;
+}
+
+export function courseFrom(
+  tiles: readonly PlacedTile[],
+  land: Land,
+  waypoints: readonly Waypoint[],
+): Course {
+  const nodes = graphOf(tiles);
+  const nearest = ([x, z]: Waypoint): number => {
+    let best = -1;
+    let d = Infinity;
+    nodes.forEach((n, i) => {
+      const away = Math.hypot(n.x - x, n.z - z);
+      if (away < d && n.edges.some(({ width }) => width >= 8)) [best, d] = [i, away];
+    });
+    return best;
+  };
+  const stops = waypoints.map(nearest);
+  const way = stops.slice(1).flatMap((stop, i) => {
+    const part = wayBetween(nodes, stops[i]!, stop);
+    return i === 0 ? part : part.slice(1);
+  });
+
+  // Every metre of the way.
+  const raw: { x: number; z: number; y: number; half: number; bridge: number }[] = [];
+  const junctions: { at: number; turn: number }[] = [];
+  let left = 0;
+  for (let i = 1; i < way.length; i++) {
+    const [a, b] = [nodes[way[i - 1]!]!, nodes[way[i]!]!];
+    const edge = a.edges.find(({ to }) => to === way[i])!;
+    const start = b.edges.find(({ to, length }) => to === way[i - 1] && length === edge.length)!.deck;
+    // A street that crosses: two ways off that are neither where we come from nor where we go.
+    if (i > 1) {
+      const aside = a.edges.filter(({ to }) => to !== way[i] && to !== way[i - 2]);
+      if (aside.length > 0 && !edge.bridge && !start) {
+        const { to } = aside.reduce((m, e) => (e.width > m.width ? e : m));
+        junctions.push({ at: raw.length, turn: Math.atan2(nodes[to]!.x - a.x, nodes[to]!.z - a.z) });
+      }
+    }
+    for (; left < edge.length; left++) {
+      const t = left / edge.length;
+      const [x, z] = [a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t];
+      const ground = heightOf(land, x, z);
+      const from = start || heightOf(land, a.x, a.z);
+      const to = edge.deck || heightOf(land, b.x, b.z);
+      const y = start || edge.deck ? from + (to - from) * t : ground;
+      raw.push({ x, z, y, half: edge.width / 2, bridge: edge.bridge });
+    }
+    left -= edge.length;
+  }
+
+  const xs = smooth(raw.map(({ x }) => x), 1, ROUND);
+  const zs = smooth(raw.map(({ z }) => z), 1, ROUND);
+  const ys = smooth(raw.map(({ y }) => y), 1, LEVEL);
+  // Rounding made it shorter: measured anew, a point every `SPACING`.
+  const along = [0];
+  for (let i = 1; i < xs.length; i++)
+    along.push(along[i - 1]! + Math.hypot(xs[i]! - xs[i - 1]!, zs[i]! - zs[i - 1]!));
+  const walls = wallsOf(tiles);
+  const points: CoursePoint[] = [];
+  for (let i = 1; i < xs.length; i++)
+    while (points.length * SPACING <= along[i]!) {
+      const t = (points.length * SPACING - along[i - 1]!) / (along[i]! - along[i - 1]! || 1);
+      const mix = (v: readonly number[]): number => v[i - 1]! + (v[i]! - v[i - 1]!) * t;
+      const [x, z] = [mix(xs), mix(zs)];
+      const { half, bridge } = raw[i]!;
+      const room = bridge ? half : Math.min(half + KERB, clearance(walls, x, z) - FRONT);
+      points.push({ x, y: mix(ys), z, half: room });
+    }
+  const signals: Course["signals"] = [];
+  for (const { at, turn } of junctions) {
+    const s = along[at]!;
+    if (s - (signals.at(-1)?.s ?? 0) < APART || along.at(-1)! - s < APART) continue;
+    signals.push({ s, x: xs[at]!, z: zs[at]!, turn });
+  }
+  return { length: (points.length - 1) * SPACING, points, signals };
+}
