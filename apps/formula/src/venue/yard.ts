@@ -1,15 +1,76 @@
 /** The paved ground of pits and paddock with its painted lines, in the same formulas as the pit lane that cars drive on. */
 import type { MeshData } from "@vektor/engine";
 import type { Road } from "@vektor/formula-wasm";
-import { strip } from "@vektor/racing";
+import { extrude, strip } from "@vektor/racing";
+import { Shape } from "@vektor/shell/shape";
+import { Print, printed } from "./brands";
 import type { Stuff } from "./kit";
-import { cast, paint } from "./kit";
+import { cast, paint, print } from "./kit";
 import { sign, type Venue, wallAt } from "./plan";
 
-const TARMAC = { ...cast([0.17, 0.17, 0.178]), porosity: 0.8 };
-const LANE = { ...cast([0.105, 0.105, 0.112]), porosity: 0.8 };
+const TARMAC = { ...cast([0.095, 0.095, 0.1]), porosity: 0.8 };
+const LANE = { ...cast([0.075, 0.075, 0.08]), porosity: 0.8 };
 const LINE = paint([0.7, 0.7, 0.68], 0.6);
 const STOP = paint([0.75, 0.42, 0.02], 0.6);
+
+/** The wall between road and pit lane: concrete with a steel rail, boards towards the road. */
+function pitWall(road: Road): (MeshData & { stuff: Stuff })[] {
+  const { wall, wallD } = road.facts.pit;
+  const { length } = road;
+  const from = wall[0] > length / 2 ? wall[0] - length : wall[0];
+  const to = wall[1];
+  const side = (data: MeshData, stuff: Stuff) => ({ ...data, stuff });
+  const half = 0.13;
+  const steps = Math.round((to - from) / 4);
+  const made = [
+    side(
+      extrude(road, from, to, (to - from) / steps, () => wallD, [
+        [-half - 0.12, -0.3],
+        [-half - 0.12, 0.18],
+        [-half, 0.42],
+        [-half, 1.02],
+        [half, 1.02],
+        [half, 0.42],
+        [half + 0.12, 0.18],
+        [half + 0.12, -0.3],
+      ]),
+      { ...cast([0.5, 0.49, 0.47]), repeat: [1, 1] },
+    ),
+    side(
+      extrude(road, from, to, (to - from) / steps, () => wallD, [
+        [-0.03, 1.02],
+        [-0.03, 1.3],
+        [0.03, 1.3],
+        [0.03, 1.02],
+      ]),
+      paint([0.5, 0.52, 0.54], 0.4, 0.8),
+    ),
+  ];
+  for (const piece of made)
+    if (piece.stuff.repeat)
+      for (let i = 0; i < piece.vertices.length; i += 8) {
+        piece.vertices[i + 6]! /= 4;
+        piece.vertices[i + 7]! /= 4;
+      }
+  const boards = new Shape([1, 1]);
+  for (let s = from + 4, n = 0; s < to - 6; s += 7, n++) {
+    const found = Float32Array.from(
+      road.at([s, wallD - half - 0.02, s + 2.3, wallD - half - 0.02]),
+    );
+    const [a, b] = [found.subarray(0, 3), found.subarray(8, 11)] as [Float32Array, Float32Array];
+    const at = (p: Float32Array, up: number): [number, number, number] => [
+      p[0]!,
+      p[1]! + up,
+      p[2]!,
+    ];
+    // Seen from the road the way goes to the right.
+    boards.face(
+      [at(a, 0.44), at(b, 0.44), at(b, 1.0), at(a, 1.0)],
+      printed(Print.sponsor((n * 3) % 8)),
+    );
+  }
+  return [...made, { ...boards.build(), stuff: print }];
+}
 
 /** Heights of the paved ground are those of the wall's foot, all the way across: as `pave` of ground.ts shapes the land. */
 export function yardOf(road: Road, { pits }: Venue): (MeshData & { stuff: Stuff })[] {
@@ -39,6 +100,11 @@ export function yardOf(road: Road, { pits }: Venue): (MeshData & { stuff: Stuff 
       const y = road.at([s, out * (wallAt(road, s, pits.side) + 1)])[1]! + lift;
       for (const k of [0, 1]) {
         const o = (r * 2 + k) * 8;
+        // Within the wall the road's own ground counts.
+        if (Math.abs(data.vertices[o + 6]!) < wallAt(road, s, pits.side)) {
+          data.vertices[o + 1]! += lift;
+          continue;
+        }
         data.vertices.set([0, 1, 0], o + 3);
         data.vertices[o + 1] = y;
       }
@@ -66,5 +132,5 @@ export function yardOf(road: Road, { pits }: Venue): (MeshData & { stuff: Stuff 
   }
   add(LINE, first - 6, first - 5.7, lane - 2.25, lane + 2.25, 0.3, 0.012);
   add(LINE, last + 24, last + 24.3, lane - 2.25, lane + 2.25, 0.3, 0.012);
-  return made;
+  return [...made, ...pitWall(road)];
 }

@@ -139,9 +139,26 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
           0.02,
         );
     // At the pit wall they look at screens, with their backs to the lane.
-    const wall = spotAt(road, s, out * (pits.lane - 4.2));
+    const wall = spotAt(road, s, out * (pits.lane - 3.95));
     for (let k = -2; k <= 2; k++)
       if (roll() < 0.9) work(wall, k * 0.85, 0.2, 0, "stool", Outfit.dark, 0.5);
+  }
+  // Guests on the terraces over the garages, and on the podium's balcony nobody yet.
+  for (let i = 0; i < 10; i++) {
+    const doors = spotAt(road, pits.first + i * pits.bay, out * pits.doors);
+    for (let k = 0; k < 26; k++) {
+      const [x, z] = outOf(
+        doors,
+        -8.4 + k * 0.66,
+        roll() < 0.75 ? 0.85 + roll() * 0.3 : 1.6 + roll() * 4,
+      );
+      if (roll() < 0.62)
+        list.add(
+          { x, y: doors.y + 9.45, z, yaw: doors.yaw + (roll() - 0.5) * 0.8 },
+          Camp.mixed,
+          terrace,
+        );
+    }
   }
   return { seats: list.pack(), chairs, parasols };
 }

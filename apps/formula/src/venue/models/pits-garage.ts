@@ -3,7 +3,17 @@
  * the roof terrace under one thin roof. The bays touch at x = ±9 and make one house.
  */
 import { Print, TEAMS } from "../brands";
-import { CAST, DARK, type Kit, lit, type Model, paint, type Stuff, WARM_LIGHT } from "../kit";
+import {
+  CAST,
+  DARK,
+  type Kit,
+  lit,
+  type Model,
+  paint,
+  STEEL,
+  type Stuff,
+  WARM_LIGHT,
+} from "../kit";
 import { block, CLEAR, drum, front, INSIDE, rear, rgb, sign, TIMBER, top } from "./pits-parts";
 
 /** Heights: the fascia above the openings, the lounge's floor, the terrace, the underside and top of the roof. */
@@ -19,6 +29,7 @@ export const LEVEL = {
 export const EAVE = -1.3;
 export const DEEP = 18;
 
+const SOLAR = paint([0.012, 0.018, 0.04], 0.12);
 const COLUMNS = [
   [-9, -8.65],
   [-3.25, -2.75],
@@ -207,6 +218,52 @@ function lounge(kit: Kit): void {
   }
 }
 
+/** What lies on the roof, as cameras in the air see it: solar panels in rows, a walk between them, skylights, air handling. */
+function rooftop(kit: Kit, level: number): void {
+  const [panes, dark] = [kit.of(SOLAR), kit.of(DARK)];
+  const y = LEVEL.roof;
+  if (level === 2) {
+    for (const z of [3.2, 8.4]) top(panes, -8.4, 8.4, z - 1.9, z + 1.9, y + 0.12);
+    return;
+  }
+  for (let row = 0; row < 5; row++) {
+    const z = 0.9 + row * 2.1;
+    const across = level || kit.lean ? 1 : 8;
+    for (let i = 0; i < across; i++) {
+      const [x0, x1] = [-8.4 + (i * 16.8) / across + 0.03, -8.4 + ((i + 1) * 16.8) / across - 0.03];
+      // Tilted to the noon sun, their backs and frames dark.
+      panes.face([
+        [x0, y + 0.52, z + 1.5],
+        [x1, y + 0.52, z + 1.5],
+        [x1, y + 0.16, z],
+        [x0, y + 0.16, z],
+      ]);
+      dark.face([
+        [x1, y + 0.02, z + 1.52],
+        [x1, y + 0.5, z + 1.52],
+        [x0, y + 0.5, z + 1.52],
+        [x0, y + 0.02, z + 1.52],
+      ]);
+    }
+  }
+  for (const x of [-5.5, 5.5]) {
+    block(kit.of(CAST), [x - 1.4, x + 1.4], [y, y + 1.15], [12.6, 14.4], false);
+    if (level) continue;
+    block(dark, [x - 1.1, x + 1.1], [y + 0.25, y + 0.95], [12.55, 12.6], false);
+    kit.of(CAST).lathe(
+      [x, y + 1.15, 13.5],
+      [
+        [0, 0.62],
+        [0.16, 0.62],
+        [0.16, 0.5],
+        [0.02, 0.45],
+      ],
+      kit.lean ? 8 : 14,
+    );
+  }
+  block(panes, [-2.2, 2.2], [y, y + 0.3], [12.4, 16.4], false);
+}
+
 function terrace(kit: Kit, team: Stuff): void {
   const [cast, dark, wood] = [kit.of(CAST), kit.of(DARK), kit.of(TIMBER)];
   const { terrace: y, soffit, roof } = LEVEL;
@@ -338,11 +395,24 @@ export function garage(i: number): Model {
           ground(kit, team, i);
           lounge(kit);
           terrace(kit, team);
+          rooftop(kit, 0);
           back(kit, team);
         },
       },
-      { to: 350, build: (kit) => middle(kit, team, i) },
-      { to: 3000, build: (kit) => far(kit, team) },
+      {
+        to: 350,
+        build: (kit) => {
+          middle(kit, team, i);
+          rooftop(kit, 1);
+        },
+      },
+      {
+        to: 3000,
+        build: (kit) => {
+          far(kit, team);
+          rooftop(kit, 2);
+        },
+      },
     ],
   };
 }

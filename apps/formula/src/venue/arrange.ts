@@ -43,7 +43,7 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
   put("control-tower", spotAt(road, last, out * pits.doors));
   put("pits-end", spotAt(road, pits.first - 0.5 * pits.bay, out * pits.doors));
   for (let i = 0; i < 10; i++)
-    put(`pit-stand-${i}`, spotAt(road, pits.first + i * pits.bay, out * (pits.lane - 4.2)));
+    put(`pit-stand-${i}`, spotAt(road, pits.first + i * pits.bay, out * (pits.lane - 3.95)));
   // Over the road, just after the line, seen by those who stand on the grid. Its origin is the road's middle; the front looks back at them.
   const gantry = spotAt(road, 14, 0.01);
   put("start-gantry", { ...gantry, yaw: gantry.yaw + Math.PI / 2 });

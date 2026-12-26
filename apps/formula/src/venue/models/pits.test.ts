@@ -31,7 +31,7 @@ const budget = (name: string, most: number[]): void => {
       expect(kit.triangles, `${name} ${level} ${lean}`).toBeGreaterThan(0);
       expect(kit.triangles, `${name} ${level} ${lean}`).toBeLessThanOrEqual(limit);
       expect(kit.pieces().length, `${name} ${level} stuffs`).toBeLessThanOrEqual(
-        level === 2 ? 3 : 8,
+        level === 2 ? 4 : 9,
       );
     }
   });
@@ -64,7 +64,7 @@ test("bays are 18 m wide and the row's ends do not reach into them", () => {
       const { low, high } = bounds(name, level);
       expect(low[0], name).toBeCloseTo(-9, 1);
       expect(high[0], name).toBeCloseTo(9, 1);
-      expect(high[1], name).toBeLessThanOrEqual(12.51);
+      expect(high[1], name).toBeLessThanOrEqual(13.9);
     }
     // Model +x runs from bay 0 towards bay 9 (see `arrange`): the entry end is at -x.
     expect(bounds("pits-end", level).high[0]).toBeLessThanOrEqual(0.01);

@@ -101,7 +101,7 @@ export const glow = (emissive: Rgb): Stuff => ({ baseColor: [0.05, 0.05, 0.05], 
 export const CAST = cast([0.45, 0.44, 0.42]);
 export const DARK_CAST = cast([0.16, 0.16, 0.165]);
 export const WHITE = paint([0.72, 0.73, 0.73], 0.45);
-export const DARK = paint([0.035, 0.037, 0.042], 0.5);
+export const DARK = paint([0.016, 0.017, 0.02], 0.68);
 export const GREY = paint([0.24, 0.25, 0.26], 0.5, 0.2);
 /** Galvanised steel. */
 export const STEEL = paint([0.46, 0.48, 0.5], 0.42, 0.85);

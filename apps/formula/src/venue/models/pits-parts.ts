@@ -13,8 +13,8 @@ export const rgb = (hex: string): Rgb => {
 
 /** White inside a lit room: a little light of its own, or the garages are black holes against the evening sun. */
 export const INSIDE: Stuff = {
-  ...paint([0.7, 0.71, 0.72], 0.35),
-  emissive: [0.3, 0.28, 0.25],
+  ...paint([0.5, 0.51, 0.52], 0.4),
+  emissive: [0.07, 0.066, 0.058],
 };
 export const TIMBER = paint([0.23, 0.11, 0.045], 0.7);
 /** Glass one looks through: balustrades and lounges. */
