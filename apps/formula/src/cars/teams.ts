@@ -2,6 +2,7 @@
  * Ten teams: colours, patterns, numbers. `play` reads this for its tower and menus. The names are those of `src/names`. Colours are sRGB. Told apart by brightness and pattern too, not only by hue: teams.test.ts.
  */
 import { TEAMS as NAMES } from "../names";
+import { HELMETS } from "../play/store";
 
 export type Pattern =
   | "blade"
@@ -158,11 +159,21 @@ export const TEAMS: readonly Team[] = [
     ],
   },
 ];
-/** Two cars each: the first ten cars are the teams' first ones. */
-export const teamOf = (car: number): number => car % TEAMS.length;
-/** 0 or 1: which of the two. */
-export const seatOf = (car: number): number => (car < TEAMS.length ? 0 : 1);
-export const numberOf = (car: number): number => TEAMS[teamOf(car)]!.numbers[seatOf(car)]!;
+/** The player's car: a team with the number (0: the team's) and the helmet (-1: the team's) of the garage. */
+export const dressed = (team: number, number: number, helm: number): Team => {
+  const it = TEAMS[team]!;
+  const ground = HELMETS[helm];
+  const [ink, trim] = ground && isDark(ground) ? ["#f4f2f8", it.colors[1]] : ["#15131c", "#ffffff"];
+  const worn = ground ? helmet((helm % 5) as Helmet["style"], ground, ink!, trim!) : it.helmets[0];
+  return {
+    ...it,
+    numbers: number ? [number, number] : it.numbers,
+    helmets: [worn, ground ? worn : it.helmets[1]],
+  };
+};
+const isDark = (hex: string): boolean =>
+  [1, 3, 5].reduce((sum, i) => sum + Number.parseInt(hex.slice(i, i + 2), 16), 0) < 384;
+
 /** The camera over the airbox and the plate behind the number: what differs in every team. */
 export const SEATS = ["#111111", "#f7ea48"] as const;
 
