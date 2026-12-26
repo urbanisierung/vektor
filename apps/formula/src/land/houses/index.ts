@@ -36,7 +36,7 @@ function materials(surfaces: Readonly<Record<string, number>>): Record<Stuff, Ma
     wall2: wall([0.78, 0.53, 0.2]),
     wall3: wall([0.64, 0.44, 0.24]),
     wall4: wall([0.52, 0.66, 0.44]),
-    roofRed: layered("tiles", [0.33, 0.09, 0.047]),
+    roofRed: layered("tiles", [0.25, 0.1, 0.062]),
     roofGrey: layered("tiles", [0.085, 0.085, 0.097]),
     roofMetal: layered("boards", [0.36, 0.38, 0.4], { metallic: 0.6, roughness: 0.6 }),
     roofFlat: stone([0.45, 0.45, 0.46]),

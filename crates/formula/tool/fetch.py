@@ -26,7 +26,7 @@ KINDS = {
     "land": ("base", [], NEAR),
     "infrastructure": ("base", [], NEAR),
     "segment": ("transportation", ["subclass"], NEAR),
-    "land_cover": ("base", [], FAR),
+    "land_cover": ("base", ["cartography"], FAR),
 }
 
 
@@ -77,7 +77,7 @@ def main():
         pq.write_table(table, out / f"{kind}.parquet", compression="zstd")
         print(kind, table.num_rows, flush=True)
 
-    for kind in KINDS:
+    for kind in sys.argv[3:] or KINDS:
         get(kind)
 
 

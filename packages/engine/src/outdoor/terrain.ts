@@ -67,8 +67,12 @@ export function structOf(code: string, name: string): string {
 }
 
 /** Of `Land.fields` in land.wgsl. */
-export function packFields(fields: readonly LandField[], layers: number): Float32Array<ArrayBuffer> {
-  if (fields.length > MAX_FIELDS) throw new RangeError(`a terrain has at most ${MAX_FIELDS} fields`);
+export function packFields(
+  fields: readonly LandField[],
+  layers: number,
+): Float32Array<ArrayBuffer> {
+  if (fields.length > MAX_FIELDS)
+    throw new RangeError(`a terrain has at most ${MAX_FIELDS} fields`);
   const out = new Float32Array(fields.length * FIELD_FLOATS);
   fields.forEach(({ layer, tint, rows }, i) => {
     if (!(layer >= 0 && layer < layers)) throw new RangeError(`field ${i} has no layer ${layer}`);
@@ -76,7 +80,12 @@ export function packFields(fields: readonly LandField[], layers: number): Float3
     if (!rows) return;
     const strength = Math.min(Math.max(rows.strength, 0), 0.99);
     out.set(
-      [Math.cos(rows.direction), Math.sin(rows.direction), rows.apart, FieldWork[rows.work] + strength],
+      [
+        Math.cos(rows.direction),
+        Math.sin(rows.direction),
+        rows.apart,
+        FieldWork[rows.work] + strength,
+      ],
       i * FIELD_FLOATS + 4,
     );
   });
@@ -167,8 +176,7 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
 
     const ground = landShader + groundShader;
     const helpers = before(surfaceShader, "surface");
-    const painted =
-      structOf(vertexShader, "MaterialData") + helpers + fieldsShader + shadeShader;
+    const painted = structOf(vertexShader, "MaterialData") + helpers + fieldsShader + shadeShader;
     const shown = paint ? structOf(vertexShader, "MaterialData") + helpers + paint.shader : painted;
     const lit =
       ctx.common + ground + shown + brdfShader + probeLookup + mirrorLookup + opaqueShader;

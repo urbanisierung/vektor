@@ -16,15 +16,16 @@ interface Kind {
 }
 const CONIFER = [32, 90, 210];
 
+const group = (name: "spruces" | "mixed" | "beeches") => (): (readonly Level[])[] => [
+  [growGroup(name)],
+];
+
 const KINDS = (lean: boolean): Record<TreeName, Kind> => {
   const shapes = (n: number, few: number, make: (i: number) => readonly Level[]) => () =>
     Array.from({ length: lean ? few : n }, (_, i) => make(i));
   /** A phone starts with the second level: its screen shows no more. */
   const from = (levels: readonly Level[]) => (lean ? levels.slice(1) : levels);
   const ends = (all: readonly number[]) => (lean ? [55, 150] : all);
-  const group = (name: "spruces" | "mixed" | "beeches") => (): (readonly Level[])[] => [
-    [growGroup(name)],
-  ];
   return {
     spruce: {
       shapes: shapes(3, 2, (i) => from(growConifer("spruce", i).levels)),
@@ -91,10 +92,10 @@ function materials(engine: Engine) {
       sway,
     });
   return {
-    needles: { wood: bark(0.9, 0.85, 0.8), leaves: leaf("twigs", [0.72, 0.86, 0.8], 0.4, 0.08) },
-    larch: { wood: bark(1, 0.95, 0.9), leaves: leaf("twigs", [1.5, 1.75, 1], 1, 0.12) },
-    leaves: { wood: bark(0.85, 0.95, 1.05), leaves: leaf("twigs", [1, 1.02, 0.9], 1.1, 0.16) },
-    bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("brush", [0.95, 1.05, 0.9], 0.8, 2) },
+    needles: { wood: bark(0.9, 0.85, 0.8), leaves: leaf("twigs", [0.98, 1.08, 1], 0.45, 0.08) },
+    larch: { wood: bark(1, 0.95, 0.9), leaves: leaf("twigs", [1.45, 1.6, 1.05], 0.8, 0.12) },
+    leaves: { wood: bark(0.85, 0.95, 1.05), leaves: leaf("twigs", [0.66, 0.74, 0.74], 0.7, 0.16) },
+    bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("brush", [0.8, 0.95, 0.9], 0.6, 2) },
   };
 }
 

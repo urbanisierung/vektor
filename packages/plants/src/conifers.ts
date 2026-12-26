@@ -152,7 +152,14 @@ function grow(r: Rng, { height, trunk, skirt, crown, gap, boughs, lift }: Habit)
         const axis = blend([out, 0.7], [across, s * r(0.5, 0.9)], [UP, rise - r(0.25, 0.6)]);
         const reach = long * r(0.42, 0.6);
         const hang = blend([from, 1], [unit(axis), reach * 0.42]);
-        card(side, hang, axis, blend([UP, 0.8], [across, -s], [jitter(r, 0.3), 1]), reach, reach * 0.7);
+        card(
+          side,
+          hang,
+          axis,
+          blend([UP, 0.8], [across, -s], [jitter(r, 0.3), 1]),
+          reach,
+          reach * 0.7,
+        );
       }
     }
   }

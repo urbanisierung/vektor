@@ -191,7 +191,8 @@ def far(name, where, chart, out):
     wanted = {"forest": "wood", "crop": "crops", "grass": "crops", "urban": "town", "barren": "rock", "snow": "rock", "moss": "rock"}
     shapes = {"wood": [], "crops": [], "town": [], "rock": []}
     for land, shape in chart.rows("land_cover"):
-        if land["subtype"] in wanted:
+        # The same land is in there once more for each scale of a map, ever coarser.
+        if land["subtype"] in wanted and land["cartography"]["max_zoom"] >= 15:
             shapes[wanted[land["subtype"]]].append(shape)
     bytes_ = []
     for kind in shapes:
@@ -296,7 +297,7 @@ def main():
     cover[scrub] = COVER.index("meadow")
     for kind in ("farmyard", "quarry", "industrial"):
         cover[grid.mask(use.get(kind, []))] = COVER.index("gravel")
-    cover[grid.mask(wild.get("shingle", []))] = COVER.index("stones")
+    cover[grid.mask(wild.get("shingle", [])) & (past > 60)] = COVER.index("stones")
     clear = (past < 7) | pits
     wood &= ~clear
     cover[wood] = COVER.index("wood")

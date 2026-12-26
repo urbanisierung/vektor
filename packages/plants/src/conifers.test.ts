@@ -21,8 +21,9 @@ test.each(["spruce", "larch"] as const)("a %s is tall, and cheaper with every le
   }
 });
 
+const leaves = (shape: number) => growConifer("spruce", shape).levels[0]!.leaves!.vertices;
+
 test("shapes differ, and every machine grows the same", () => {
-  const leaves = (shape: number) => growConifer("spruce", shape).levels[0]!.leaves!.vertices;
   expect(leaves(1)).not.toEqual(leaves(0));
   expect(leaves(1)).toEqual(leaves(1));
 });
