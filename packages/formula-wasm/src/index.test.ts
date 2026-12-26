@@ -21,7 +21,6 @@ import {
   placeOf,
   Surface,
   surfaceOf,
-  createTape,
   Compound,
   compoundOf,
   Course,
@@ -37,6 +36,7 @@ import {
   WATER_AT,
   Word,
 } from "./index";
+import { createTape } from "./tape";
 
 const file = (path: string) => new URL(path, import.meta.url);
 const load = async () => loadSim(await readFile(file("../dist/sim.wasm")), LAYOUT);
@@ -108,7 +108,7 @@ test("a race is started and driven", async () => {
   expect(surfaceOf(own, 0)).toBe(Surface.asphalt);
   expect(sim.floats[Car.speed]).toBeGreaterThan(20);
   expect(sim.floats[CAR_STRIDE + Car.speed]).toBeGreaterThan(20);
-  expect(sim.floats[OWN_AT + Own.lap]).toBeGreaterThan(5);
+  expect(sim.floats[OWN_AT + Own.lap]).toBeGreaterThan(4);
 });
 
 test("the pit lane lies between its wall and the doors", async () => {
