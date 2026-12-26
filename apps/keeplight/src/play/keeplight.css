@@ -16,11 +16,11 @@
   /* What the keyboard of a phone hides, set by the script. */
   --keys: 0px;
 }
-#hud :is(h1, h2, h3, p, ul, ol) {
+:where(#hud) :where(h1, h2, h3, p, ul, ol) {
   margin: 0;
   padding: 0;
 }
-#hud :is(button, input, select, textarea) {
+:where(#hud) :where(button, input, select, textarea) {
   font: inherit;
   color: inherit;
 }
@@ -143,8 +143,8 @@
   border: 0;
   border-radius: 6px;
   background: rgb(8 16 32 / 0.62);
-  color: #fff4da !important;
-  font: 600 clamp(15px, calc(var(--ring) * 0.3), 30px) / 1.15 var(--read) !important;
+  color: #fff4da;
+  font: 600 clamp(15px, calc(var(--ring) * 0.3), 30px) / 1.15 var(--read);
   overflow-wrap: anywhere;
   text-wrap: balance;
   pointer-events: auto;
@@ -152,7 +152,7 @@
   touch-action: manipulation;
 }
 .gate.long {
-  font-size: clamp(13px, calc(var(--ring) * 0.17), 19px) !important;
+  font-size: clamp(13px, calc(var(--ring) * 0.17), 19px);
 }
 .gate kbd {
   display: none;
@@ -169,7 +169,7 @@
 }
 .gate.right {
   background: var(--lamp);
-  color: #241405 !important;
+  color: #241405;
 }
 .gate.wrong {
   opacity: 0.55;
@@ -521,6 +521,8 @@
 #hud :is(input[type="text"], input[type="date"], select, textarea) {
   min-height: 44px;
   box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   padding: 8px 12px;
   border: 1px solid rgb(201 214 234 / 0.3);
   border-radius: 5px;
@@ -564,7 +566,7 @@
   cursor: pointer;
 }
 .paste details > * + * {
-  margin-top: 10px !important;
+  margin-top: 10px;
 }
 .preview {
   list-style: none;

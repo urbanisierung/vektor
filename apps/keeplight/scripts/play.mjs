@@ -109,7 +109,8 @@ try {
               steps++;
               window.flown = (window.flown ?? 0) + 0.1;
             }
-            if (steps > 9000) return done(`lost at ${[...sim.floats.slice(0, 3)].map(Math.round)}`);
+            if (steps > 9000)
+              return done(`lost at ${Array.from(sim.floats.slice(0, 3), Math.round)}`);
             setTimeout(go, 0);
           };
           go();
