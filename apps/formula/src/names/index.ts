@@ -9,16 +9,16 @@ export const TEAMS = [
   { name: "Fathom", short: "FTH", story: "Boat builders who took their carbon ashore." },
   { name: "Cinnabar", short: "CIN", story: "The old red shed: many trophies, long ago." },
   { name: "Verdigris", short: "VDG", story: "A foundry team that improves with weather." },
+  { name: "Gorsefield", short: "GRS", story: "Farmers' sons with the fastest pit crew around." },
+  { name: "Yewdale", short: "YEW", story: "A valley workshop that does everything by hand." },
+  { name: "Nightjar", short: "NJR", story: "Works through the night and says little." },
+  { name: "Kittiwake", short: "KIT", story: "Former glider makers who trust air more than power." },
   { name: "Kilnfire", short: "KLN", story: "Potters' money, and a temper to match." },
   {
     name: "Hoarfrost",
     short: "HOA",
     story: "From the far north, quickest when the track is cold.",
   },
-  { name: "Yewdale", short: "YEW", story: "A valley workshop that does everything by hand." },
-  { name: "Kittiwake", short: "KIT", story: "Former glider makers who trust air more than power." },
-  { name: "Gorsefield", short: "GRS", story: "Farmers' sons with the fastest pit crew around." },
-  { name: "Nightjar", short: "NJR", story: "Works through the night and says little." },
 ] as const;
 
 export const DRIVERS = [

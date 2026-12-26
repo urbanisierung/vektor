@@ -49,11 +49,6 @@ export function createPlay(stage: Stage): Part {
       onRecover: () => desk.recover(),
       menuOpen: () => menus.open,
     });
-    // How to drive goes on with Enter; in a menu, input.ts has the keys.
-    addEventListener("keydown", (e) => {
-      if (e.code === "Enter" && !e.repeat && !menus.open) menus.nav("ok");
-      if (e.code === "KeyF" && !e.repeat && !menus.open) menus.box();
-    });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) menus.pause();
     });

@@ -87,13 +87,6 @@ export function createMenu(root: HTMLElement, textSize: () => number): MenuView 
   let shown = "";
   let body: HTMLElement | null = null;
   let next: (() => void) | null = null;
-  // On the road the keys drive; Enter alone turns the lesson's page.
-  addEventListener("keydown", (e) => {
-    if (e.code !== "Enter" || e.repeat || !next) return;
-    e.preventDefault();
-    next();
-  });
-
   const row = (item: Item, index: number, press: (index: number, nav: Nav) => void) => {
     const label = el("span", "ps-label", item.label);
     if (item.hint) label.append(el("small", "", item.hint));

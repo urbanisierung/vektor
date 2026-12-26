@@ -1,7 +1,8 @@
 /**
- * Ten teams: colours, patterns, numbers. `play` reads this for its tower and menus. The names are stand-ins until `src/names` has the
- * checked ones. Colours are sRGB. Told apart by brightness and pattern too, not only by hue: teams.test.ts.
+ * Ten teams: colours, patterns, numbers. `play` reads this for its tower and menus. The names are those of `src/names`. Colours are sRGB. Told apart by brightness and pattern too, not only by hue: teams.test.ts.
  */
+import { TEAMS as NAMES } from "../names";
+
 export type Pattern =
   | "blade"
   | "split"
@@ -37,120 +38,120 @@ const helmet = (style: Helmet["style"], ...colors: [string, string, string]): He
 
 export const TEAMS: readonly Team[] = [
   {
-    name: "Vesper",
+    name: NAMES[0].name,
     colors: ["#35148c", "#ff7a14", "#f5f1ff"],
     pattern: "blade",
     rough: 0.16,
     numbers: [8, 41],
-    sponsors: ["LUMENA", "OKTAL", "BRISK"],
+    sponsors: ["QUELLBROOK", "NIMBREL", "OTTERY"],
     helmets: [
       helmet(0, "#ff7a14", "#ffffff", "#35148c"),
       helmet(3, "#f5f1ff", "#35148c", "#18b7c9"),
     ],
   },
   {
-    name: "Halden",
+    name: NAMES[1].name,
     colors: ["#f3f4f2", "#14264f", "#f2b01e"],
     pattern: "split",
     rough: 0.18,
     numbers: [12, 67],
-    sponsors: ["NORDRYE", "ZEPHA", "TANGEN"],
+    sponsors: ["KESTROVA", "PALLIDINE", "BRIMSOLE"],
     helmets: [
       helmet(1, "#14264f", "#f2b01e", "#ffffff"),
       helmet(2, "#e9462f", "#ffffff", "#14264f"),
     ],
   },
   {
-    name: "Tessera",
+    name: NAMES[2].name,
     colors: ["#a8381f", "#f1e4c8", "#1d1a18"],
     pattern: "waterline",
     rough: 0.2,
     numbers: [5, 28],
-    sponsors: ["MARENA", "CIRCA", "FORNO"],
+    sponsors: ["TOVAQ", "MARROWBY", "FENNIQUE"],
     helmets: [
       helmet(4, "#f1e4c8", "#a8381f", "#1d1a18"),
       helmet(0, "#1e7f78", "#f1e4c8", "#a8381f"),
     ],
   },
   {
-    name: "Juniper",
+    name: NAMES[3].name,
     colors: ["#8adcbb", "#0b342d", "#ffffff"],
     pattern: "leaf",
     rough: 0.18,
     numbers: [19, 90],
-    sponsors: ["FERNWAY", "HOLLIN", "MOSS"],
+    sponsors: ["HEXALUME", "DRUMLOW", "ORVESSA"],
     helmets: [
       helmet(2, "#0b342d", "#8adcbb", "#ffffff"),
       helmet(1, "#ffffff", "#f06a8a", "#0b342d"),
     ],
   },
   {
-    name: "Kestrel",
+    name: NAMES[4].name,
     colors: ["#f4c20a", "#121212", "#d9d9d6"],
     pattern: "zebra",
     rough: 0.17,
     numbers: [3, 52],
-    sponsors: ["TANTIVY", "VOLTRA", "GRIP"],
+    sponsors: ["ZIBELINE", "COBBLEWREN", "SUNDREL"],
     helmets: [
       helmet(3, "#121212", "#f4c20a", "#ffffff"),
       helmet(4, "#2f6fe0", "#f4c20a", "#121212"),
     ],
   },
   {
-    name: "Aurora",
+    name: NAMES[5].name,
     colors: ["#eceeea", "#86c60a", "#3a3f44"],
     pattern: "hoops",
     rough: 0.16,
     numbers: [24, 77],
-    sponsors: ["PARALLAX", "SOLENE", "KITE"],
+    sponsors: ["VELLICHOR", "QUELLBROOK", "NIMBREL"],
     helmets: [
       helmet(1, "#86c60a", "#ffffff", "#3a3f44"),
       helmet(0, "#3a3f44", "#86c60a", "#ffffff"),
     ],
   },
   {
-    name: "Nocturne",
+    name: NAMES[6].name,
     colors: ["#111216", "#e3127a", "#c9ccd2"],
     pattern: "bands",
     rough: 0.42,
     numbers: [13, 66],
-    sponsors: ["OPALINE", "RIVET", "NACHT"],
+    sponsors: ["OTTERY", "KESTROVA", "PALLIDINE"],
     helmets: [
       helmet(2, "#e3127a", "#111216", "#ffffff"),
       helmet(4, "#c9ccd2", "#111216", "#e3127a"),
     ],
   },
   {
-    name: "Cirrus",
+    name: NAMES[7].name,
     colors: ["#55aeea", "#46261a", "#fff3dd"],
     pattern: "spine",
     rough: 0.18,
     numbers: [31, 9],
-    sponsors: ["MILLWARD", "ALTO", "PIKO"],
+    sponsors: ["BRIMSOLE", "TOVAQ", "MARROWBY"],
     helmets: [
       helmet(0, "#fff3dd", "#55aeea", "#46261a"),
       helmet(3, "#46261a", "#ffb23e", "#55aeea"),
     ],
   },
   {
-    name: "Rosalind",
+    name: NAMES[8].name,
     colors: ["#f2a5b4", "#560d28", "#ffe9c9"],
     pattern: "skirt",
     rough: 0.2,
     numbers: [16, 84],
-    sponsors: ["BELLAMY", "CORAL", "TWILL"],
+    sponsors: ["FENNIQUE", "HEXALUME", "DRUMLOW"],
     helmets: [
       helmet(4, "#560d28", "#f2a5b4", "#ffffff"),
       helmet(2, "#ffe9c9", "#560d28", "#3f7fd0"),
     ],
   },
   {
-    name: "Ironside",
+    name: NAMES[9].name,
     colors: ["#7d858c", "#f23c14", "#15171a"],
     pattern: "chevron",
     rough: 0.36,
     numbers: [58, 21],
-    sponsors: ["GRANITE", "HAMMOND", "ANVIL"],
+    sponsors: ["ORVESSA", "ZIBELINE", "COBBLEWREN"],
     helmets: [
       helmet(3, "#f23c14", "#ffffff", "#15171a"),
       helmet(1, "#15171a", "#7d858c", "#f23c14"),

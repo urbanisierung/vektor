@@ -21,17 +21,16 @@ import {
   Word,
 } from "@vektor/formula-wasm";
 import { planOf } from "@vektor/racing";
+import { COMPOUNDS as TYRES, TEAMS as LIVERIES } from "../cars/teams";
 import { DRIVERS, TEAMS, teamOf } from "../names";
 import type { Stage } from "../part";
 import { clock } from "./clock";
 import "./hud.css";
 import type { Settings } from "./types";
 
-/** violet, navy, red, teal, orange, white, dark green, light blue, yellow, black. */
-const COLOURS = "#8b5cf6 #27408f #e0362c #14b8a6 #ff8a1f #f2f4f7 #1f6b3a #7cc8ff #ffd21f #14161a";
-/** Told apart by lightness and blue against yellow; every second one is striped as well. */
+/** The liveries' main colours, and a set in the same order that tells apart without red and green. */
 const BLIND = "#cc79a7 #0050a0 #d55e00 #00a087 #e69f00 #ffffff #4b4b4b #66ccff #f0e442 #000000";
-const PLAIN = COLOURS.split(" ");
+const PLAIN = LIVERIES.map((team) => team.colors[0]);
 const SAFE = BLIND.split(" ");
 
 /** `lap`: seconds of a whole one. */
@@ -46,11 +45,11 @@ export function markerOf(status: number): "" | "PIT" | "OUT" {
 
 /** In the order of `Compound`. Our own scheme: letter, shape and colour all differ. */
 export const COMPOUNDS = [
-  { name: "Soft", letter: "S", shape: "triangle", colour: "#ff6fb5", ideal: 95 },
-  { name: "Medium", letter: "M", shape: "circle", colour: "#2dd4bf", ideal: 100 },
-  { name: "Hard", letter: "H", shape: "square", colour: "#d6bd94", ideal: 105 },
-  { name: "Inter", letter: "I", shape: "hexagon", colour: "#b7a1ff", ideal: 80 },
-  { name: "Rain", letter: "W", shape: "diamond", colour: "#ff9a3d", ideal: 70 },
+  { name: "Soft", letter: "S", shape: "triangle", colour: TYRES[0]!.color, ideal: 95 },
+  { name: "Medium", letter: "M", shape: "circle", colour: TYRES[1]!.color, ideal: 100 },
+  { name: "Hard", letter: "H", shape: "square", colour: TYRES[2]!.color, ideal: 105 },
+  { name: "Inter", letter: "I", shape: "hexagon", colour: TYRES[3]!.color, ideal: 80 },
+  { name: "Rain", letter: "W", shape: "diamond", colour: TYRES[4]!.color, ideal: 70 },
 ] as const;
 
 /** Of a tyre at `heat` degrees; `ideal` is of crates/formula/src/tyres.rs. */

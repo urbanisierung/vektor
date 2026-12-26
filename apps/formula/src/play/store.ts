@@ -34,8 +34,6 @@ export const TEXT_SIZES = [0.85, 1, 1.2] as const;
 export const CAMERA_NAMES: readonly (readonly [Settings["camera"], string])[] = [
   ["chase", "Chase"],
   ["cockpit", "Helmet"],
-  ["nose", "Nose"],
-  ["pod", "Overhead"],
 ];
 
 export interface Store {

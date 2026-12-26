@@ -71,6 +71,9 @@ export interface InputOptions {
   menuOpen(): boolean;
 }
 
+const on = (gamepad: Gamepad | null | undefined, i: number): boolean =>
+  gamepad?.buttons[i]?.pressed ?? false;
+
 export function createInput(opts: InputOptions): { poll(): void; destroy(): void } {
   const root = document.getElementById("hud")!;
   const devices = createDevices();
@@ -88,6 +91,8 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
         return;
       }
       if (e.repeat) return;
+      // How to drive goes on; elsewhere nobody listens.
+      if (e.code === "Enter") opts.onNav("ok");
       if (e.code === "KeyR") opts.onRecover();
       if (e.code === "KeyP" || e.code === "Escape") opts.onPause();
       // Space and arrows would otherwise press a focused button or scroll.
@@ -106,7 +111,7 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
 
   const repeat = createRepeat();
   const emit = (nav: Nav): void => opts.onNav(nav);
-  /** Start, X and A of the gamepad at the last poll, so that a press counts once. */
+  /** Start, X and d-pad down of the gamepad at the last poll, so that a press counts once. */
   let had = 0;
   let open = false;
 
@@ -121,8 +126,7 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
       const held = gamepad ? padNav(gamepad.buttons, gamepad.axes) : 0;
       // Followed also while driving: what is held when a menu opens is no press in it.
       repeat(held, performance.now() / 1000, menu ? emit : ignore);
-      const on = (i: number): boolean => gamepad?.buttons[i]?.pressed ?? false;
-      const now = (on(9) ? 1 : 0) | (on(2) ? 2 : 0) | (on(0) ? 4 : 0);
+      const now = (on(gamepad, 9) ? 1 : 0) | (on(gamepad, 2) ? 2 : 0) | (on(gamepad, 13) ? 4 : 0);
       const fresh = now & ~had;
       had = now;
       if (menu) return;

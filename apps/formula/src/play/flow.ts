@@ -166,12 +166,12 @@ export function createFlow(deps: FlowDeps): Flow {
   const start = (next: typeof run): void => {
     run = next;
     flagged = false;
-    desk.help(settings.help);
     desk.sky(run.weather);
     desk.setup(run.tyre, run.wing);
     if (run.mode === "trial") desk.trial();
     else if (run.qualify) desk.qualify(RIVALS, run.level);
     else desk.race(run.laps, run.place, RIVALS, run.level);
+    desk.help(settings.help);
     drive();
   };
   const tyre = (): number =>
@@ -522,7 +522,9 @@ export function createFlow(deps: FlowDeps): Flow {
     items: [
       button("Resume", drive, true),
       ...stops(),
-      button("Restart", () => start(run)),
+      button(run.mode === "trial" || run.qualify ? "Restart" : "Restart from your grid place", () =>
+        start(run),
+      ),
       button("Quit", () => {
         lesson = -1;
         open(main);
@@ -638,8 +640,8 @@ export function createFlow(deps: FlowDeps): Flow {
       if (flagged || run.mode === "trial") return;
       flagged = true;
       lesson = -1;
-      // The cars roll on behind the result.
-      session.paused = false;
+      // After a race the cars roll on behind the result; after qualifying waiting must not improve the lap.
+      session.paused = run.qualify;
       if (run.qualify) {
         // For a restart of the race: the sim's order will be the race's by then.
         run.place = order.findIndex((f) => f.car === own);

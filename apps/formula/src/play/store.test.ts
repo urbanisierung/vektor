@@ -114,7 +114,7 @@ test("the ghost: the tape is put back, a better lap kept, the view written in a 
 });
 
 test("every camera comes back", () => {
-  for (const camera of ["cockpit", "nose", "pod"] as const) {
+  for (const camera of ["cockpit"] as const) {
     const disk = memory();
     const store = createStore(disk);
     store.settings.camera = camera;

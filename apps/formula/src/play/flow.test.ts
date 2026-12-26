@@ -8,6 +8,8 @@ import { createStore } from "./store";
 
 function set() {
   const calls: string[] = [];
+  /** Help is told after each new session; kept apart so that the other calls read plainly. */
+  const helps: string[] = [];
   let screen: Screen | null = null;
   let focus = 0;
   let card: Card | null = null;
@@ -22,7 +24,7 @@ function set() {
     toast: (t) => void toasts.push(t),
   };
   const desk: Desk = {
-    help: (bits) => void calls.push(`help ${bits}`),
+    help: (bits) => void helps.push(`help ${bits}`),
     race: (...a) => void calls.push(`race ${a.join(" ")}`),
     trial: () => void calls.push("trial"),
     wet: () => {},
@@ -66,6 +68,7 @@ function set() {
   return {
     flow,
     calls,
+    helps,
     session,
     store,
     go,
@@ -122,7 +125,7 @@ test("pause: resume, restart and quit", () => {
   t.flow.nav("back");
   expect([t.flow.open, t.session.paused]).toEqual([false, false]);
   t.flow.pause();
-  t.choose("Restart");
+  t.choose("Restart from your grid place");
   expect(t.calls.at(-1)).toBe("race 3 9 19 0.6");
   t.flow.pause();
   t.choose("Quit");
@@ -183,7 +186,7 @@ test("the garage changes help bit by bit and tells the car", () => {
   t.go("Steering");
   t.flow.nav("right");
   expect(t.store.settings.help).toBe(63);
-  expect(t.calls.at(-1)).toBe("help 63");
+  expect(t.helps.at(-1)).toBe("help 63");
   t.flow.nav("back");
   expect(t.labels()).toContain("Garage");
 });
@@ -224,7 +227,7 @@ test("a race weekend: one lap for the grid, then the race from there", () => {
   expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "race 10 255 19 0.5"]);
   // Again: the order of the sim is the race's by now, so the place is named.
   t.flow.pause();
-  t.choose("Restart");
+  t.choose("Restart from your grid place");
   expect(t.calls.at(-1)).toBe("race 10 4 19 0.5");
 });
 
@@ -304,13 +307,13 @@ test("penalties are shown in the result", () => {
   expect(t.screen()!.table!.rows[1]!.cells.at(-1)).toBe("+5 s");
 });
 
-test("the camera has four places", () => {
+test("the camera has two places", () => {
   const t = set();
   t.flag();
   t.flow.nav("ok");
   t.choose("Garage");
   t.go("Camera");
-  for (const camera of ["cockpit", "nose", "pod", "chase"]) {
+  for (const camera of ["cockpit", "chase"]) {
     t.flow.nav("right");
     expect(t.store.settings.camera).toBe(camera);
   }
