@@ -173,7 +173,8 @@ describe("a railway", () => {
       expect(again.net.nodes).toHaveLength(world.net.nodes.length);
       run(again, 5);
     }
-  });
+    // A second of computing, but five and more where a dozen packages are tested at once.
+  }, 30_000);
 });
 
 describe("passengers", () => {
