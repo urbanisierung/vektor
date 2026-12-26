@@ -31,7 +31,8 @@ export const ICONS = [180, 512];
 
 /** The web app manifest of one game, written beside its `index.html`. */
 export function manifest(game: string, name: string) {
-  const color = game === "hudson" ? "#0b1016" : "#07090d";
+  const colors: Record<string, string> = { hudson: "#0b1016", rugrailway: "#f3e3c8" };
+  const color = colors[game] ?? "#07090d";
   return {
     name,
     start_url: "./index.html?offline",

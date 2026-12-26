@@ -10,5 +10,6 @@
 - A sixth game: Hudson, a flight over the real New York.
 - Happy Path, a flat puzzle game in BPMN diagrams, with five cases. It needs no WebGPU.
 - After Hours, a museum to walk through: eight rooms with real paintings, gold screens and scanned sculptures (Smithsonian Open Access).
+- Rug Railway, a toy railway for young children: draw track with a finger, get into the train, bring six toys where they want to go.
 - Private rooms in Deck 9, Parkour Tag and Drone Heist: send a link, wait together, keep the seat after a lost connection.
 - Voice in private rooms of Parkour Tag: talk, mute yourself or others, and see who is talking.
