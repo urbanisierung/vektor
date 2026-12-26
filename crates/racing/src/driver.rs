@@ -6,7 +6,7 @@ use crate::line::Line;
 use crate::maths::{lerp, sqrt};
 use crate::ribbon::Ribbon;
 use crate::sheet::Sheet;
-use netplay::glam::Vec2;
+use netplay::glam::{Vec2, Vec3};
 
 /// Who drives.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,10 +36,12 @@ pub struct Mind {
     pub guard: i8,
     /// The rules of a game set it: lets faster ones by, off the ideal line.
     pub yields: bool,
+    /// So do they: no attacks here, such as under yellow flags.
+    pub calm: bool,
 }
 
 /// Of the speed, beside another car: no lane is as round as the ideal line, and a slide would hit somebody.
-const SHARED: f32 = 0.92;
+const SHARED: f32 = 0.95;
 /// At most so many others are looked at.
 const NEAR: usize = 24;
 
@@ -50,6 +52,55 @@ pub struct Rival {
     pub ahead: f32,
     pub d: f32,
     pub speed: f32,
+}
+
+/// Steers on the arc through a point.
+fn steer_to(car: &Car, sheet: &Sheet, aim: Vec3, mind: &mut Mind) -> f32 {
+    let v = car.speed().max(0.0);
+    let to = Vec2::new(
+        (aim - car.pos).dot(car.right()),
+        (aim - car.pos).dot(car.forward()),
+    );
+    let bend = 2.0 * to.x / to.length_squared().max(1.0);
+    let turning = -car.spin.dot(car.up());
+    let hold_g = sheet.tyre.mu[0] * (GRAVITY + 0.5 * AIR * sheet.lift[0] * v * v / sheet.mass);
+    let needed = sheet.wheelbase() * hold_g / (v * v).max(1.0);
+    let full = (needed + 1.15 * sheet.tyre.peak[1]).min(sheet.max_steer);
+    // The angle for the arc, and more while the car turns less than it should.
+    let less = bend - turning / v.max(6.0);
+    let angle = bend * sheet.wheelbase() + less * (0.5 + 0.045 * v) * 1.6;
+    let steer = (angle / full).clamp(-1.0, 1.0);
+    mind.steer += (steer - mind.steer).clamp(-0.12, 0.12);
+    mind.steer
+}
+
+/// The speed in a bend that is taken at `v` with all the grip, when there is only a share of it. More than the root: less
+/// speed is less air, too.
+fn less_grip(sheet: &Sheet, v: f32, friction: f32) -> f32 {
+    let air = 0.42 * AIR * sheet.lift[0] / sheet.mass * v * v;
+    v * sqrt(friction * GRAVITY / (GRAVITY + air * (1.0 - friction)).max(1.0))
+}
+
+/// Goes where the rules of a game want it: towards `d` metres right of the centre `look` metres ahead, no faster than `speed`.
+#[allow(clippy::too_many_arguments)]
+pub fn follow(
+    car: &Car,
+    sheet: &Sheet,
+    road: &Ribbon,
+    mind: &mut Mind,
+    look: f32,
+    d: f32,
+    speed: f32,
+) -> Control {
+    let (aim, _) = road.at(car.s + look, d);
+    let steer = steer_to(car, sheet, aim, mind);
+    let over = car.speed() - speed;
+    Control {
+        steer,
+        throttle: (0.25 - 0.5 * over).clamp(0.0, 0.7),
+        brake: (0.22 * (over - 0.15)).clamp(0.0, 1.0),
+        ..Control::default()
+    }
 }
 
 /// The controls for one tick. `limit` is a speed not to exceed, such as in the pit lane.
@@ -136,7 +187,7 @@ pub fn drive(
     while far < 300.0 {
         let at = road.seek(car.s + far);
         let (_, may, curve) = line.at(at.0, at.1);
-        if bend_in == f32::MAX && may * skill.pace < 0.93 * v {
+        if bend_in == f32::MAX && less_grip(sheet, may, friction) * skill.pace < 0.93 * v {
             bend_in = far;
         }
         if bend_in < f32::MAX && curve.abs() > 0.005 {
@@ -150,8 +201,10 @@ pub fn drive(
     // Side by side: the road is shared in the middle between the two, and nobody crosses it.
     let abreast = |r: &Rival| {
         let closing = v - r.speed;
-        r.ahead.abs() < long + 0.4 + (closing * r.ahead.signum() * 0.25).clamp(0.0, 4.0)
-            && (r.d - car.d).abs() > 1.2 * sheet.half.x
+        let (far, off) = (r.ahead.abs(), (r.d - car.d).abs());
+        let soon = (closing * r.ahead.signum() * 0.25).clamp(0.0, 4.0);
+        // Behind it and not yet clear of it is not beside it.
+        far < long - 0.3 && off > 1.2 * sheet.half.x || far < long + 0.4 + soon && off > wide - 0.3
     };
     let mut squeezed = false;
     for r in near.iter().filter(|r| abreast(r)) {
@@ -194,14 +247,25 @@ pub fn drive(
             };
             (fits && near.iter().filter(|o| o.ahead > 0.0).all(free)).then_some(d)
         };
-        let slow = f.speed < 0.7 * v;
+        // In trouble, not only on the brakes for a bend that is still to come for this one.
+        let usual = less_grip(sheet, line.at(at.0, at.1).1, friction) * skill.pace;
+        let slow = f.speed < 0.6 * usual.min(60.0) && f.speed < 0.8 * v;
         // From the slipstream, or with more speed; not into a bend that comes too soon.
+        // Worth it only if it is beside the other one before the brakes come on.
+        let time = (bend_in.min(300.0) - 0.12 * v).max(0.0) / v.max(1.0);
+        let pull = closing + 1.8 * car.draft * time.min(3.0);
+        let straight = |far: f32| {
+            let at = road.seek(car.s + far);
+            line.at(at.0, at.1).2.abs() < 0.004
+        };
         let chance = slow
             || v > 38.0
-                && (closing > lerp(2.5, 0.8, skill.nerve) && room < closing * 3.2 + 4.0
-                    || car.draft > 0.25 && room < 0.16 * v && closing > -0.5)
-                && !turning_in;
-        if mind.side == 0 && chance && mind.firm == 0 && !mind.yields {
+                && straight(0.0)
+                && straight(0.4 * v)
+                && room < 0.45 * v
+                && pull > lerp(1.6, 0.6, skill.nerve)
+                && room + lerp(3.0, 0.5, skill.nerve) < pull * time;
+        if mind.side == 0 && chance && mind.firm == 0 && !mind.yields && !mind.calm {
             let first = if bend_in < 260.0 && inside != 0.0 {
                 inside
             } else if car.d < f.d {
@@ -223,7 +287,15 @@ pub fn drive(
             passing = f32::from(mind.side);
             match lane(passing) {
                 // Not beside it when the bend begins: back behind it.
-                Some(d) if !(turning_in && room > 0.0 && !slow) => want = d - there,
+                // Nor when it gets away, or when it will not be reached before the bend.
+                Some(d)
+                    if slow
+                        || !(turning_in && room > 0.0)
+                            && room < 0.5 * v
+                            && room < 4.0 + pull * time =>
+                {
+                    want = d - there;
+                }
                 _ => (mind.side, mind.firm, passing) = (0, 30, 0.0),
             }
         }
@@ -257,10 +329,7 @@ pub fn drive(
         want = side * (if side < 0.0 { left.width } else { right.width } - edge) - there;
     }
 
-    // Slowly back to the line, faster away from trouble.
-    let rate = if want == 0.0 {
-        1.1
-    } else if passing != 0.0 {
+    let rate = if want == 0.0 || passing != 0.0 {
         5.0
     } else {
         3.0
@@ -282,7 +351,7 @@ pub fn drive(
     // Slow after a mistake, and others come: stay on this side until they are by.
     let (_, may_here, _) = line.at(seg, t);
     let faster = |r: &Rival| r.ahead < 0.0 && -r.ahead < 3.0 * (r.speed - v);
-    if v < 0.62 * may_here.min(75.0) && near.iter().any(faster) {
+    if v < 0.62 * less_grip(sheet, may_here, friction).min(75.0) && near.iter().any(faster) {
         d = if beyond {
             car.d
         } else {
@@ -291,6 +360,7 @@ pub fn drive(
         mind.beside = d - there;
     }
 
+    let in_bend = turning_in || line.at(seg, t).2.abs() > 0.003;
     // Not into the back of anybody: a speed from which it can still slow down to theirs.
     let mut hold = f32::MAX;
     for r in near.iter().filter(|r| r.ahead > 0.5 * long && !abreast(r)) {
@@ -298,10 +368,18 @@ pub fn drive(
         // Where the two will be when it gets there: in between, both still move across.
         let when = (r.ahead / look).clamp(0.0, 1.0);
         let mine = lerp(car.d, d, when);
-        if (mine - r.d).abs() > wide - 0.25 && (car.d - r.d).abs() > wide - 0.25 {
+        // In a bend they go back to the ideal line and do not see who is behind them.
+        let to = if in_bend && room > 0.0 {
+            let at = road.seek(car.s + r.ahead + 0.3 * r.speed.max(0.0));
+            line.at(at.0, at.1).0
+        } else {
+            r.d
+        };
+        let clear = |d: f32| d < r.d.min(to) - wide + 0.25 || d > r.d.max(to) + wide - 0.25;
+        if clear(mine) && clear(car.d) {
             continue;
         }
-        let calm = lerp(7.0, 15.0, skill.nerve);
+        let calm = lerp(7.0, 15.0, skill.nerve) * friction;
         let safe = room - 0.6 - lerp(0.07, 0.035, skill.nerve) * v;
         hold = hold.min(if safe > 0.0 {
             sqrt(r.speed.max(0.0) * r.speed.max(0.0) + 2.0 * calm * safe)
@@ -311,40 +389,40 @@ pub fn drive(
     }
     let (aim, _) = road.at(car.s + look, d);
 
-    // Steer on the arc through that point.
-    let to = Vec2::new(
-        (aim - car.pos).dot(car.right()),
-        (aim - car.pos).dot(car.forward()),
-    );
-    let bend = 2.0 * to.x / to.length_squared().max(1.0);
-    let turning = -car.spin.dot(car.up());
-    let hold_g = sheet.tyre.mu[0] * (GRAVITY + 0.5 * AIR * sheet.lift[0] * v * v / sheet.mass);
-    let needed = sheet.wheelbase() * hold_g / (v * v).max(1.0);
-    let full = (needed + 1.15 * sheet.tyre.peak[1]).min(sheet.max_steer);
-    // The angle for the arc, and more while the car turns less than it should.
-    let less = bend - turning / v.max(6.0);
-    let angle = bend * sheet.wheelbase() + less * (0.5 + 0.045 * v) * 1.6;
-    let mut steer = (angle / full).clamp(-1.0, 1.0);
-    steer = mind.steer + (steer - mind.steer).clamp(-0.12, 0.12);
-    mind.steer = steer;
+    let steer = steer_to(car, sheet, aim, mind);
 
     // Speed: what the line allows here and a moment ahead, and the pedal that gets there.
-    let grip = sqrt(friction);
     let off = (car.d - own_line).abs();
     let (near_left, near_right) = road.edges(seg, t);
     // Carried out of the bend: slower with every metre, to have grip left for the way back.
     let out = (car.d - near_right.width).max(-near_left.width - car.d) + sheet.half.x;
     let careful = skill.pace
-        * grip
         * (1.0 - 0.013 * (off - 0.5).clamp(0.0, 7.0))
         * (1.0 - 0.12 * out.clamp(0.0, 3.5))
         * if squeezed { SHARED } else { 1.0 };
     let may = |far: f32| {
         let (seg, t) = road.seek(car.s + far);
-        line.at(seg, t).1 * careful
+        less_grip(sheet, line.at(seg, t).1, friction) * careful
     };
     let reach = 2.0 + 0.18 * v;
     let soon = may(reach);
+    if squeezed || (d - there).abs() > 1.2 {
+        // In a lane of its own the bend is as tight as the road there, not as wide as the ideal line.
+        let mu = 0.90 * careful * careful * friction * sheet.tyre.mu[0];
+        let q = 0.5 * AIR * sheet.lift[0] / sheet.mass;
+        for far in [0.0, 12.0, 26.0, 44.0, 68.0, 100.0] {
+            let (seg, _) = road.seek(car.s + far);
+            let n = road.nodes.len();
+            let round = [n - 3, n - 1, 1, 3].map(|i| road.curve[(seg + i) % n]);
+            let k = 0.25 * round.iter().sum::<f32>();
+            let k = (k / (1.0 - k * d).max(0.3)).abs();
+            let grown = k - 0.85 * mu * q;
+            if grown > 1e-4 {
+                let most = mu * GRAVITY / grown;
+                hold = hold.min(sqrt(most + 2.0 * 24.0 * friction * far));
+            }
+        }
+    }
     let target = may(0.05 * v).min(hold).min(limit);
     let over = v - target;
     let slowing = (v * v - soon * soon) / (2.0 * reach);
@@ -367,7 +445,9 @@ pub fn drive(
     }
     // The store is worth most out of slow bends; what is there beyond a reserve goes on the straights.
     let share = car.store / sheet.store.max(1.0);
-    let worth = v < 45.0 + 60.0 * share;
+    // Close behind another one everything goes.
+    let hunts = car.draft > 0.4 && !mind.calm && !mind.yields;
+    let worth = v < 45.0 + 60.0 * share || hunts && share > 0.1;
     let straight = steer.abs() < 0.12 && line.at(seg, t).2.abs() < 0.0015;
     Control {
         steer,

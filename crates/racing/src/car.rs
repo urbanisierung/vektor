@@ -109,8 +109,9 @@ pub struct Car {
     pub s: f32,
     pub d: f32,
     pub seg: u16,
-    /// Hardest blow of this tick, m/s.
+    /// Hardest blow of this tick, m/s, and where it was.
     pub hit: f32,
+    pub hit_at: Vec3,
 }
 
 impl Car {
@@ -144,6 +145,7 @@ impl Car {
         d: 0.0,
         seg: 0,
         hit: 0.0,
+        hit_at: Vec3::ZERO,
     };
 
     /// Standing on the road at `s`, `d` metres to the right of its line, looking ahead.
@@ -202,6 +204,12 @@ impl Car {
     pub fn push(&mut self, sheet: &Sheet, r: Vec3, impulse: Vec3) {
         self.vel += impulse / sheet.mass;
         self.spin += self.turn(sheet, r.cross(impulse));
+    }
+    /// A blow of `into` m/s at `r` from the centre.
+    pub(crate) fn struck(&mut self, into: f32, r: Vec3) {
+        if into > self.hit {
+            (self.hit, self.hit_at) = (into, self.pos + r);
+        }
     }
     pub fn speed_at(&self, r: Vec3) -> Vec3 {
         self.vel + self.spin.cross(r)
