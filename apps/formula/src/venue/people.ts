@@ -56,7 +56,10 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
           let flags = (kind === "open" ? open : 0) | (row === 0 ? front : 0);
           if (roll() < 0.05) flags |= empty;
           else if (camp !== Camp.mixed && roll() < 0.006) flags |= flag;
-          list.add({ x: px, y: group.y + y, z: pz, yaw: group.yaw }, camp, flags);
+          // Friends of both sit among the others, or a mixed stand would wear one colour.
+          const mine =
+            camp === Camp.mixed && roll() < 0.4 ? (roll() < 0.5 ? Camp.home : Camp.away) : camp;
+          list.add({ x: px, y: group.y + y, z: pz, yaw: group.yaw }, mine, flags);
         }
     });
   });
@@ -164,7 +167,7 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
 }
 
 /** sRGB: shirts and second colours of the two camps, then four unused ones. */
-const COLOURS = [0.98, 0.45, 0.05, 0.1, 0.1, 0.12, 0.45, 0.06, 0.6, 0.98, 0.8, 0.2];
+const COLOURS = [0.96, 0.42, 0.05, 0.93, 0.9, 0.85, 0.08, 0.3, 0.72, 0.95, 0.76, 0.12];
 
 export function createPeople({ engine, sim, view }: Stage, { seats }: People): Part {
   const fans: Fans = engine.addFans({ seats, bodies: sewBodies(), poses: packPoses() });

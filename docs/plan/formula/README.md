@@ -196,3 +196,13 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Numbers, software only: at the start the whole frame has 169,792 triangles from the own camera (tenth on the grid) and 319,872 from behind all 20 cars (`shot=own,at@4135:0:4:60&ticks=5`), land and road included; a car has about 36,000, 10,000 or 2,500. Emulated iPhone at pixel ratio 2: 163 MB for the whole game, 22 MB of it pictures.
 - Open: tyres do not change with `Car.wear`; dirt on a car was only seen on its picture, not in a race; the levels of detail were never watched while they switch. Never run on a real graphics card.
 - Not solved: seen from behind the grid (`shot=own,at@4135:0:4:60&ticks=5`), the second car on the right, about 22 m away, stands apart from its shadow, and the shadow of its wheels is missing. The sim puts the car on the road (0.29 m, as all others) and in the lab the same car at 22 m has a whole shadow, so look at the sun's maps with road and land. A single `at@` as the first view of a still shows the own camera: put `own` before it.
+
+## Notes: venue
+
+- `apps/formula/src/venue`. A track's data file is `spielberg.ts` (types in `plan.ts`, listed in `tracks.ts`): stands, banks, posts, bridges, boards, camping by `s` and side. `arrange.ts` turns it into places, `models/` are moulded in a worker
+  and know no track. `prepare` in `ground.ts` shapes the land's heights before it is drawn; it pushes stands back until they are clear of every wall.
+- People: `people.ts` over the engine's fans; bodies and poses are shared with football, `packages/people/src/fans`. Marshal posts and their flags: `signals.ts`, stills with `?flag=1..4` (all panels) or `?yellow=<bit>` (one post).
+- Stills: `at@95:3:7:-40:28:9` stands at s, d, height and looks at the place so many metres on, across and up. `off=venue` leaves all of this out. Screens show the race only from the third drawn frame on: `settle=3`, more `ticks` than that.
+- Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
+  the line of the garage doors.
+- Open: nobody stands on the podium yet (`show`), pit crews do not move for a stop, camera towers do not turn. Never measured on a real graphics card or phone.

@@ -86,7 +86,7 @@ fn paint_seat(uv: vec2f, px: f32) -> Surf {
   s.tint = mix(vec3f(0.05), s.tint, shell * (1.0 - slot));
   s.height = 0.5;
   s.relief = shell * (14.0 + 9.0 * lip - 22.0 * hollow) - 12.0 * slot;
-  s.rough = 0.42 + 0.2 * grime + 0.1 * wear;
+  s.rough = 0.72 + 0.15 * grime + 0.1 * wear; // dull, or whole rows glare against the sun
   s.occ = mix(0.35, 1.0 - 0.15 * hollow, shell);
   return s;
 }

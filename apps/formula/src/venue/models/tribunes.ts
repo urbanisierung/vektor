@@ -6,6 +6,7 @@ import type { P2, Shape, V3 } from "@vektor/shell/shape";
 import { Print, printed } from "../brands";
 import {
   CAST,
+  cast as concrete,
   DARK,
   DARK_CLADDING,
   glass,
@@ -32,6 +33,8 @@ const YELLOW = paint([0.75, 0.48, 0.02], 0.6);
 const SKIN = paint([0.42, 0.5, 0.55], 0.2);
 const TUBE = line([0.46, 0.48, 0.5]);
 
+/** Trodden and dusty: pale steps between people who stand against the light look like paper, too. */
+const DECK = concrete([0.2, 0.195, 0.185]);
 /** Not white: single white seats between people in the shade look like paper. */
 const PALE = [0.24, 0.245, 0.26] as const;
 
@@ -182,7 +185,7 @@ function terrace(kit: Kit, kind: TribuneKind, level: "near" | "mid", deck: Stuff
         // SEATS lists each half from the aisle outwards.
         const column = i < SEATS.length / 2 ? SEATS.length / 2 - 1 - i : i;
         const colour = colours[second(column, index) ? 1 : 0];
-        shell(kit.of(paint(colour, 0.45)), x, y, z, kind === "main");
+        shell(kit.of(paint(colour, 0.7)), x, y, z, kind === "main");
       });
       // The beam the shells are bolted to.
       for (const side of [-1, 1]) {
@@ -216,7 +219,7 @@ function front(kit: Kit, kind: TribuneKind, detail: boolean, brands: readonly nu
   band(kit.of(open ? DARK_CLADDING : CAST), -HALF, HALF, [0.25, -3], [0.25, deck]);
   band(kit.of(open ? STEEL : CAST), -HALF, HALF, [0.25, deck], [first.z, deck]);
   brands.forEach((brand, i) => board(kit, (i - 1) * 4, deck - 0.55, 0.22, 3.8, brand));
-  if (detail) rail(kit.of(STEEL), deck, 0.32, 1.1, !kit.lean);
+  if (detail) rail(kit.of(DARK), deck, 0.32, 1.1, !kit.lean);
 }
 
 /** Heights of the main stand's roof: z and y of its front edge and of its back. */
@@ -324,7 +327,7 @@ function mainBody(kit: Kit, level: "near" | "mid"): void {
   band(cast, -HALF, HALF, [25.2, 15.4], [25.2, 16.5]);
   if (level === "mid") return;
   const steel = kit.of(STEEL);
-  rail(steel, 9.4, 13.48, 0.9, !kit.lean);
+  rail(kit.of(DARK), 9.4, 13.48, 0.9, !kit.lean);
   rail(steel, 16.5, 25.2, 0.25, false);
   if (kit.lean) return;
   for (let x = -4.5; x <= 4.5; x += 3) white.bar([x, 6.74, 13.95], [x, 9, 13.95], 0.16);
@@ -408,7 +411,7 @@ function roofedShell(kit: Kit, level: "near" | "mid"): void {
     steel.bar([x, -3, 10], [x, 8.6, 17.6], 0.1);
     steel.bar([x, -3, 18.6], [x, 4.4, 10], 0.1);
   }
-  rail(steel, 9.58, 17.7, 1.1, !kit.lean);
+  rail(kit.of(DARK), 9.58, 17.7, 1.1, !kit.lean);
 }
 
 function openShell(kit: Kit, level: "near" | "mid"): void {
@@ -519,7 +522,7 @@ function farBay(kit: Kit, kind: TribuneKind): void {
 function bay(kit: Kit, kind: TribuneKind, level: Level): void {
   if (level === "far") return farBay(kit, kind);
   const brands = { main: [0, 1, 2], roofed: [3, 4, 5], open: [6, 7, 1] }[kind];
-  terrace(kit, kind, level, kind === "open" ? STEEL : CAST);
+  terrace(kit, kind, level, kind === "open" ? STEEL : DECK);
   front(kit, kind, level === "near", brands);
   if (kind === "main") {
     mainBody(kit, level);
