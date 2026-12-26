@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./tape": "./src/tape.ts",
     "./sim.wasm": "./dist/sim.wasm"
   },
   "scripts": {

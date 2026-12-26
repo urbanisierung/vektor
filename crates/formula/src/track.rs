@@ -1,7 +1,35 @@
 //! The circuits: roads from `tracks/*.bin`, and what the rules need to know about them.
 
+use crate::draw::{CELLS, POSTS};
+use netplay::glam::Vec3;
+use racing::contact::Block;
 use racing::line::Line;
 use racing::{FORMULA, Ribbon};
+
+/// Metres between two places on the grid, and of each from the middle of the road.
+pub const GRID: (f32, f32) = (8.0, 2.9);
+
+/// The pit lane, on the right of the road. `s` and `d` as everywhere; it may go over the start line.
+#[derive(Clone, Copy, Debug)]
+pub struct PitLane {
+    /// Where it leaves the road, and where it is back on it.
+    pub entry: f32,
+    pub exit: f32,
+    /// The speed limit holds from here to there, m/s.
+    pub slow: [f32; 2],
+    pub limit: f32,
+    /// The wall between road and lane: from, to, and its middle; half as thick.
+    pub wall: [f32; 2],
+    pub wall_d: f32,
+    /// The middle of the lane, of the boxes, and the doors behind them.
+    pub lane_d: f32,
+    pub box_d: f32,
+    pub doors_d: f32,
+    /// The first of ten boxes, and metres to the next.
+    pub first: f32,
+    pub step: f32,
+}
+pub const WALL_HALF: f32 = 0.3;
 
 /// What one says about a circuit. The game uses its own name, never the circuit's.
 pub struct Facts {
@@ -13,6 +41,9 @@ pub struct Facts {
     pub detection: f32,
     /// Of the grid's first place from the start line, and its side: -1 left, 1 right.
     pub pole: (f32, f32),
+    pub pit: PitLane,
+    /// Where the marshals stand. A flag holds from its post to the next one.
+    pub posts: [f32; POSTS],
     /// Density of the air at this height as a share of that at the sea.
     pub air: f32,
     file: &'static [u8],
@@ -24,6 +55,23 @@ pub const FACTS: [Facts; 1] = [Facts {
     sectors: [1160.0, 2900.0],
     detection: 3700.0,
     pole: (9.0, -1.0),
+    pit: PitLane {
+        entry: 4080.0,
+        exit: 345.0,
+        slow: [4125.0, 60.0],
+        limit: 80.0 / 3.6,
+        wall: [4126.0, 300.0],
+        wall_d: 12.0,
+        lane_d: 17.0,
+        box_d: 22.5,
+        doors_d: 27.0,
+        first: 4133.0,
+        step: 18.0,
+    },
+    posts: [
+        40.0, 330.0, 520.0, 800.0, 1090.0, 1330.0, 1520.0, 1830.0, 2140.0, 2330.0, 2620.0, 2850.0,
+        3110.0, 3420.0, 3790.0, 4040.0,
+    ],
     air: 0.93,
     file: include_bytes!("../tracks/spielberg.bin"),
 }];
@@ -32,6 +80,24 @@ pub struct Track {
     pub facts: &'static Facts,
     pub road: Ribbon,
     pub line: Line,
+    pub pit_wall: Vec<Block>,
+}
+
+fn pit_wall(road: &Ribbon, pit: &PitLane) -> Vec<Block> {
+    let long = road.wrap(pit.wall[1] - pit.wall[0]);
+    let count = (long / 12.0) as usize;
+    let half = 0.5 * long / count as f32;
+    let piece = |i: usize| {
+        let s = road.wrap(pit.wall[0] + (2 * i + 1) as f32 * half);
+        let (p, spot) = road.at(s, pit.wall_d);
+        Block {
+            pos: p + Vec3::Y * 0.5,
+            vel: Vec3::ZERO,
+            ahead: road.heading(usize::from(spot.seg), spot.t),
+            half: Vec3::new(WALL_HALF, 0.6, half),
+        }
+    };
+    (0..count).map(piece).collect()
 }
 
 impl Track {
@@ -39,7 +105,37 @@ impl Track {
         let facts = &FACTS[index];
         let road = Ribbon::read(facts.file).expect("checked by the test below");
         let line = Line::new(&road, &FORMULA, FORMULA.half.x + 0.1);
-        Self { facts, road, line }
+        let pit_wall = pit_wall(&road, &facts.pit);
+        Self {
+            facts,
+            road,
+            line,
+            pit_wall,
+        }
+    }
+    /// Which of `CELLS` pieces of the lap this is.
+    pub fn cell(&self, s: f32) -> usize {
+        ((s / self.road.length() * CELLS as f32) as usize).min(CELLS - 1)
+    }
+    /// The post whose flags hold here.
+    pub fn post(&self, s: f32) -> usize {
+        let past = self.facts.posts.iter().take_while(|p| **p <= s).count();
+        (past + POSTS - 1) % POSTS
+    }
+    /// Seconds from the start line to a distance that may be some laps long, at the ideal speed.
+    pub fn after(&self, distance: f32) -> f32 {
+        let long = self.road.length();
+        let laps = (distance / long).floor();
+        let (seg, t) = self.road.seek(distance - laps * long);
+        let time = &self.line.time;
+        laps * self.line.lap_time() + time[seg] + (time[seg + 1] - time[seg]) * t
+    }
+    /// Seconds that a stop costs, the standing included.
+    pub fn pit_loss(&self) -> f32 {
+        let pit = &self.facts.pit;
+        let slow = self.road.wrap(pit.slow[1] - pit.slow[0]);
+        let road = self.after(pit.slow[1] + self.road.length()) - self.after(pit.slow[0]);
+        slow / pit.limit - road + 5.5
     }
     /// The node file, for the page.
     pub fn file(&self) -> &'static [u8] {
